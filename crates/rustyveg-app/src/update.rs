@@ -410,6 +410,34 @@ pub fn open_page(url: &str) {
     let _ = Command::new("xdg-open").arg(url).spawn();
 }
 
+/// Ligne de notes de version (Markdown) en texte simple : `**`, `` ` `` retirés, puces « • ».
+/// Renvoie le niveau de titre (0 : texte) et le texte.
+pub fn plain_line(line: &str) -> (usize, String) {
+    let trimmed = line.trim_start();
+    let level = trimmed.chars().take_while(|c| *c == '#').count();
+    let text = if level > 0 { trimmed[level..].trim_start() } else { line.trim_end() };
+    let mut text = text.replace("**", "").replace('`', "");
+    let indent = line.len() - trimmed.len();
+    if level == 0 && (trimmed.starts_with("- ") || trimmed.starts_with("* ")) {
+        let bullet = if indent >= 2 { "    ◦ " } else { "• " };
+        text = format!("{bullet}{}", text.trim_start()[2..].trim_start());
+    }
+    (level, text)
+}
+
+fn notes_ui(ui: &mut egui::Ui, notes: &str) {
+    for line in notes.trim().lines() {
+        let (level, text) = plain_line(line);
+        if text.trim().is_empty() {
+            ui.add_space(4.0);
+        } else if level > 0 {
+            ui.label(RichText::new(text).strong());
+        } else {
+            ui.label(text);
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Préférences
 
@@ -632,7 +660,7 @@ impl Updater {
                     if !r.notes.trim().is_empty() {
                         ui.add_space(4.0);
                         egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
-                            ui.label(r.notes.trim());
+                            notes_ui(ui, &r.notes);
                         });
                     }
                     ui.add_space(8.0);
@@ -773,6 +801,14 @@ mod tests {
         assert!(older.is_some());
         let only_020 = r#"[{"tag_name": "0.2.0", "assets": []}]"#;
         assert_eq!(newest(only_020, &current).unwrap().unwrap().title, "Rustyveg 0.2.0");
+    }
+
+    #[test]
+    fn release_notes_are_shown_as_plain_text() {
+        assert_eq!(plain_line("## Installer"), (2, "Installer".to_owned()));
+        assert_eq!(plain_line("- **`Rustyveg-0.1.0-setup.exe`** : installeur"), (0, "• Rustyveg-0.1.0-setup.exe : installeur".to_owned()));
+        assert_eq!(plain_line("  - Cliquez « Exécuter quand même »."), (0, "    ◦ Cliquez « Exécuter quand même ».".to_owned()));
+        assert_eq!(plain_line("Une **version** inachevée"), (0, "Une version inachevée".to_owned()));
     }
 
     #[test]
