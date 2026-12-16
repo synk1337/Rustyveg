@@ -1,0 +1,598 @@
+//! Rendu vidéo d'une image de la timeline.
+//!
+//! Le rendu est une **fonction pure** du projet, des médias et du temps : aucune image ne dépend
+//! de la précédente. On peut donc rendre dans n'importe quel ordre et en parallèle, et l'aperçu
+//! est garanti identique à l'export (à la résolution près).
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use rveg_core::{Params, PluginRef, Time};
+use rveg_video::pancrop::render_rect;
+use rveg_video::color::{ColorSpace, Grade, GradeOp};
+use rveg_video::secondary::MaskView;
+use rveg_video::transition::CROSSFADE_ID;
+use rveg_video::{CropRect, Frame, FxContext, Rgba, VideoSource};
+
+use crate::model::{BlendMode, Id, Project, ProjectSettings, Resample, VideoEvent, VideoTrack};
+use crate::runtime::Runtime;
+
+/// Qualité de rendu : pleine pour l'export, réduite pour l'aperçu.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct Quality {
+    /// Résolution relative à celle du projet (1 = pleine, 0,5 = demie…).
+    pub scale: f32,
+    pub motion_blur: bool,
+    /// Étalonnages appliqués (sinon : seulement l'interprétation des sources).
+    pub grades: bool,
+    /// Comparaison avant / après : à gauche de cette fraction de la largeur, l'image sans
+    /// étalonnage.
+    pub compare: Option<f32>,
+    /// Masque d'une couche de correction montré à la place du résultat (panneau Couleur).
+    pub mask_view: Option<(GradeSlot, MaskView)>,
+}
+
+/// Où se trouve un étalonnage.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum GradeSlot {
+    Event(Id),
+    Track(Id),
+    Output,
+}
+
+impl Quality {
+    pub const FULL: Quality = Quality { scale: 1.0, motion_blur: true, grades: true, compare: None, mask_view: None };
+
+    /// Aperçu : résolution réduite, sans flou de mouvement.
+    pub fn preview(scale: f32) -> Quality {
+        Quality { scale: scale.clamp(0.05, 1.0), motion_blur: false, grades: true, compare: None, mask_view: None }
+    }
+}
+
+/// Étalonnage prêt à appliquer (LUT lue sur le disque ; absente ou illisible, elle est ignorée).
+pub fn grade_op(rt: &Runtime, g: &Grade, t: Time, detected: ColorSpace) -> GradeOp {
+    let lut = g.lut.as_ref().and_then(|l| rveg_video::color::load_cube(&rt.resolve(std::path::Path::new(&l.path))).ok());
+    GradeOp::new(g, t, detected, lut)
+}
+
+/// Taille de l'image rendue pour une qualité donnée.
+pub fn output_size(s: &ProjectSettings, q: Quality) -> (u32, u32) {
+    if q.scale >= 1.0 {
+        return (s.width, s.height);
+    }
+    (((s.width as f32 * q.scale).round() as u32).max(2), ((s.height as f32 * q.scale).round() as u32).max(2))
+}
+
+struct Ctx<'a> {
+    project: &'a Project,
+    rt: &'a Runtime,
+    width: u32,
+    height: u32,
+    scale: f32,
+    grades: bool,
+    mask_view: Option<(GradeSlot, MaskView)>,
+}
+
+impl Ctx<'_> {
+    /// Vue du masque demandée pour cet étalonnage.
+    fn view(&self, slot: GradeSlot) -> Option<MaskView> {
+        self.mask_view.filter(|(s, _)| *s == slot).map(|(_, v)| v)
+    }
+
+    fn fx(&self, time: Time, scale: f32) -> FxContext {
+        FxContext { time, scale, frame_rate: self.project.settings.frame_rate }
+    }
+
+    /// Applique une chaîne d'effets ; les effets désactivés ou inconnus sont ignorés.
+    fn apply_chain(&self, chain: &[PluginRef], frame: &mut Frame, ctx: &FxContext) {
+        for r in chain.iter().filter(|r| r.enabled) {
+            if let Some(fx) = self.rt.registry.video_fx(&r.plugin) {
+                fx.apply(frame, &Params::new(fx.info().params, &r.params), ctx);
+            }
+        }
+    }
+}
+
+/// Rend l'image numéro `index` du projet.
+pub fn render_frame(project: &Project, rt: &Runtime, index: i64, q: Quality) -> Frame {
+    let s = &project.settings;
+    let t = s.frame_rate.time_of_frame(index);
+    match s.motion_blur {
+        Some(mb) if q.motion_blur && mb.samples > 1 && mb.shutter > 0.0 => {
+            let open = s.frame_rate.frame_duration().scale(mb.shutter as f64);
+            let n = mb.samples;
+            let (w, h) = output_size(s, q);
+            let mut acc = Frame::new(w, h);
+            for k in 0..n {
+                let sub = render_at(project, rt, t + open.scale(k as f64 / n as f64), q);
+                for (a, p) in acc.pixels_mut().iter_mut().zip(sub.pixels()) {
+                    *a = *a + *p;
+                }
+            }
+            acc.map_in_place(|p| p.scale(1.0 / n as f32));
+            acc
+        }
+        _ => render_at(project, rt, t, q),
+    }
+}
+
+/// Rend plusieurs images en parallèle (une par cœur), dans l'ordre demandé.
+pub fn render_frames(project: &Project, rt: &Runtime, indices: &[i64], q: Quality) -> Vec<Frame> {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(indices.len().max(1));
+    let next = AtomicUsize::new(0);
+    let results: Mutex<Vec<Option<Frame>>> = Mutex::new(vec![None; indices.len()]);
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(&index) = indices.get(i) else { break };
+                    let frame = render_frame(project, rt, index, q);
+                    results.lock().expect("verrou empoisonné")[i] = Some(frame);
+                }
+            });
+        }
+    });
+    results.into_inner().expect("verrou empoisonné").into_iter().map(|f| f.expect("image rendue")).collect()
+}
+
+/// Rend la timeline à l'instant exact `t` (sans flou de mouvement).
+pub fn render_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Frame {
+    if let Some(split) = q.compare {
+        let after = render_at(project, rt, t, Quality { compare: None, ..q });
+        let before = render_at(project, rt, t, Quality { compare: None, grades: false, ..q });
+        let x0 = (split.clamp(0.0, 1.0) * after.width() as f32).round() as u32;
+        let (w, h) = after.size();
+        return Frame::from_fn(w, h, |x, y| if x < x0 { before.get(x, y) } else { after.get(x, y) });
+    }
+    let (width, height) = output_size(&project.settings, q);
+    let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: q.mask_view.filter(|_| q.grades) };
+    let mut out = Frame::filled(width, height, Rgba::BLACK);
+    // De la piste du bas vers celle du haut.
+    let solo = project.video_tracks.iter().any(|t| t.solo);
+    for track in project.video_tracks.iter().rev().filter(|t| t.plays(solo)) {
+        if let Some(mut layer) = render_track(&c, track, t) {
+            if let Some(g) = track.grade.as_ref().filter(|g| g.enabled && c.grades) {
+                grade_op(rt, g, t, ColorSpace::Rec709).apply_with(&mut layer, c.view(GradeSlot::Track(track.id)));
+            }
+            c.apply_chain(&track.fx, &mut layer, &c.fx(t, c.scale));
+            let opacity = track.opacity.value_at(t).clamp(0.0, 1.0);
+            composite(&mut out, &layer, opacity, track.blend);
+        }
+    }
+    if let Some(g) = project.video_output_grade.as_ref().filter(|g| g.enabled && c.grades) {
+        grade_op(rt, g, t, ColorSpace::Rec709).apply_with(&mut out, c.view(GradeSlot::Output));
+    }
+    c.apply_chain(&project.video_output_fx, &mut out, &c.fx(t, c.scale));
+    out
+}
+
+/// Couche d'une piste à l'instant `t` : un événement, une transition, ou rien.
+fn render_track(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Frame> {
+    let events = &track.events;
+    let active = |e: &&VideoEvent| e.start <= t && t < e.end();
+    // L'événement le plus récent qui couvre `t`, et éventuellement un plus ancien encore actif
+    // (si plus de deux se chevauchent pendant un glisser, seuls les deux derniers comptent).
+    let i = events.iter().rposition(|e| active(&e))?;
+    let earlier = events[..i].iter().rposition(|e| active(&e));
+    let a = &events[earlier.unwrap_or(i)];
+    if let Some(b) = earlier.map(|_| &events[i]) {
+        // Chevauchement : transition de `a` vers `b`.
+        let (from, to) = (b.start, a.end().min(b.end()));
+        let x = ((t - from).seconds() / (to - from).seconds()).clamp(0.0, 1.0);
+        let p = b.transition_curve.shape(x) as f32;
+        let (fa, fb) = (render_event(c, a, t), render_event(c, b, t));
+        let reg = &c.rt.registry;
+        let chosen = b.transition.as_ref().filter(|r| r.enabled);
+        let plugin = chosen.and_then(|r| reg.transition(&r.plugin)).or_else(|| reg.transition(CROSSFADE_ID));
+        let empty = Default::default();
+        let values = chosen.map_or(&empty, |r| &r.params);
+        return Some(match plugin {
+            Some(tr) => tr.apply(&fa, &fb, p, &Params::new(tr.info().params, values), &c.fx(t - b.start, c.scale)),
+            None => fa.lerp(&fb, p),
+        });
+    }
+    let mut frame = render_event(c, a, t);
+    // Les fondus propres à l'événement ne s'appliquent pas du côté d'un chevauchement.
+    let overlaps_prev = events[..i].iter().any(|e| e.end() > a.start);
+    let overlaps_next = events[i + 1..].iter().any(|n| n.start < a.end());
+    let mut gain = 1.0;
+    if !overlaps_prev {
+        gain *= a.fade_in.gain_in(t - a.start);
+    }
+    if !overlaps_next {
+        gain *= a.fade_out.gain_out(a.end() - t);
+    }
+    if gain < 1.0 {
+        frame.map_in_place(|p| p.scale(gain));
+    }
+    Some(frame)
+}
+
+/// Image d'un événement à la taille de sortie : vélocité → FX d'événement → Pan/Crop.
+fn render_event(c: &Ctx, e: &VideoEvent, t: Time) -> Frame {
+    let src = c.rt.video(e.media);
+    let local = t - e.start;
+    let pos = source_position(src.as_ref(), e, local);
+    let mut frame = match e.resample {
+        Resample::Nearest => src.frame(clamp_index(src.as_ref(), e, (pos + 1e-6).floor() as i64)),
+        Resample::Blend => {
+            let f0 = pos.floor();
+            let w = (pos - f0) as f32;
+            let i0 = clamp_index(src.as_ref(), e, f0 as i64);
+            let i1 = clamp_index(src.as_ref(), e, f0 as i64 + 1);
+            if w < 1e-3 || i0 == i1 {
+                src.frame(i0)
+            } else if w > 1.0 - 1e-3 {
+                src.frame(i1)
+            } else {
+                src.frame(i0).lerp(&src.frame(i1), w)
+            }
+        }
+    };
+    let (sw, sh) = frame.size();
+    // Aperçu réduit : la source est réduite avant les effets (bien plus rapide), et les
+    // paramètres en pixels comme le cadre Pan/Crop sont mis à la même échelle.
+    let mut k = 1.0f64;
+    if c.scale < 1.0 && sw > 4 && sh > 4 {
+        let nw = ((sw as f32 * c.scale).round() as u32).max(2);
+        let nh = ((sh as f32 * c.scale).round() as u32).max(2);
+        frame = frame.downscale(nw, nh);
+        k = nw as f64 / sw as f64;
+    }
+    // Étalonnage. Sans étalonnage (ou en comparaison « avant »), une source HDR est tout de même
+    // ramenée à l'écran : c'est son interprétation, pas une correction.
+    let detected = src.color_space();
+    let op = match e.grade.as_ref().filter(|g| g.enabled) {
+        Some(g) if c.grades => Some(grade_op(c.rt, g, local, detected)),
+        Some(g) => Some(grade_op(c.rt, &g.input_only(), local, detected)),
+        None if detected != ColorSpace::Rec709 => Some(grade_op(c.rt, &Grade::default(), local, detected)),
+        None => None,
+    };
+    if let Some(op) = op {
+        op.apply_with(&mut frame, c.view(GradeSlot::Event(e.id)));
+    }
+    c.apply_chain(&e.fx, &mut frame, &c.fx(local, k as f32));
+    let s = &c.project.settings;
+    let (rect, stretch) = match &e.pan_crop {
+        Some(pc) => (pc.frame.value_at(local), pc.stretch_to_fill),
+        None => (CropRect::fit(sw, sh, s.width as f64 / s.height as f64), false),
+    };
+    render_rect(&frame, &rect.scaled(k), stretch, c.width, c.height)
+}
+
+/// Position fractionnaire (en images source) atteinte à l'instant local `local`.
+fn source_position(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> f64 {
+    let mut secs = e.source_seconds(local);
+    if let Some(d) = src.duration() {
+        let d = d.seconds();
+        secs = if e.loop_media { secs.rem_euclid(d) } else { secs.clamp(0.0, d) };
+    }
+    secs * src.frame_rate().fps()
+}
+
+/// Ramène un numéro d'image dans le média (bouclé ou bloqué sur la première/dernière image).
+fn clamp_index(src: &dyn VideoSource, e: &VideoEvent, index: i64) -> i64 {
+    match src.duration() {
+        None => index.max(0),
+        Some(d) => {
+            let count = src.frame_rate().frame_at(d).max(1);
+            if e.loop_media { index.rem_euclid(count) } else { index.clamp(0, count - 1) }
+        }
+    }
+}
+
+/// Compose `layer` sur `out` (tout est prémultiplié ; `out` est opaque).
+fn composite(out: &mut Frame, layer: &Frame, opacity: f32, mode: BlendMode) {
+    for (dst, src) in out.pixels_mut().iter_mut().zip(layer.pixels()) {
+        let s = src.scale(opacity);
+        if s.a <= 0.0 && mode != BlendMode::Add {
+            continue;
+        }
+        let d = *dst;
+        *dst = match mode {
+            BlendMode::SourceAlpha => s.over(d),
+            BlendMode::Add => Rgba { r: d.r + s.r, g: d.g + s.g, b: d.b + s.b, a: d.a },
+            BlendMode::Multiply => Rgba {
+                r: s.r * d.r + d.r * (1.0 - s.a),
+                g: s.g * d.g + d.g * (1.0 - s.a),
+                b: s.b * d.b + d.b * (1.0 - s.a),
+                a: d.a,
+            },
+            BlendMode::Screen => Rgba { r: s.r + d.r - s.r * d.r, g: s.g + d.g - s.g * d.g, b: s.b + d.b - s.b * d.b, a: d.a },
+        };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::*;
+    use rveg_core::params::values;
+    use rveg_core::{Curve, Envelope, FrameRate, Keyframe};
+    use rveg_video::PanCrop;
+
+    fn settings() -> ProjectSettings {
+        ProjectSettings { width: 32, height: 18, frame_rate: FrameRate::FPS_30, sample_rate: 48_000, channels: 2, motion_blur: None }
+    }
+
+    fn s(x: f64) -> Time {
+        Time::from_seconds(x)
+    }
+
+    fn solid(p: &mut Project, rgba: [f32; 4]) -> Id {
+        let generator = PluginRef::new("rveg.gen.solid", values([("color", rgba.into())]));
+        p.add_media("couleur", MediaSource::VideoGenerator { generator, width: 32, height: 18 })
+    }
+
+    /// Mire horloge à 30 i/s : l'aiguille fait un tour par seconde ; on lit l'image source via le
+    /// compteur rouge d'une source de test injectée dans le registre.
+    #[derive(Debug)]
+    struct Counter;
+    impl VideoSource for Counter {
+        fn size(&self) -> (u32, u32) {
+            (32, 18)
+        }
+        fn frame_rate(&self) -> FrameRate {
+            FrameRate::FPS_30
+        }
+        fn duration(&self) -> Option<Time> {
+            Some(s(10.0))
+        }
+        fn frame(&self, index: i64) -> Frame {
+            Frame::filled(32, 18, Rgba::rgb(index as f32 / 1000.0, 0.0, 0.0))
+        }
+    }
+
+    #[derive(Debug)]
+    struct CounterGen;
+    static COUNTER: rveg_core::PluginInfo = rveg_core::PluginInfo { id: "test.counter", name: "Compteur", category: "Test", params: &[] };
+    impl rveg_video::VideoGenerator for CounterGen {
+        fn info(&self) -> &'static rveg_core::PluginInfo {
+            &COUNTER
+        }
+        fn create(&self, _: &Params, _: u32, _: u32, _: FrameRate) -> std::sync::Arc<dyn VideoSource> {
+            std::sync::Arc::new(Counter)
+        }
+    }
+
+    fn counter_project() -> (Project, Runtime, Id) {
+        let mut p = Project::new(settings());
+        let m = p.add_media("compteur", MediaSource::VideoGenerator { generator: PluginRef::new("test.counter", Default::default()), width: 32, height: 18 });
+        let mut reg = crate::Registry::builtin();
+        reg.video_generators.push(std::sync::Arc::new(CounterGen));
+        let mut rt = Runtime::new(std::sync::Arc::new(reg));
+        rt.sync(&p);
+        (p, rt, m)
+    }
+
+    fn red_at(p: &Project, rt: &Runtime, frame: i64) -> f32 {
+        render_frame(p, rt, frame, Quality::FULL).get(16, 9).r * 1000.0
+    }
+
+    #[test]
+    fn velocity_drives_the_source_frame() {
+        let (mut p, rt, m) = counter_project();
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        // 1 s à 100 %, puis 1 s à 50 %, puis 1 s à −100 %.
+        track.add(VideoEvent::new(eid, m, Time::ZERO, s(3.0)).with_resample(Resample::Nearest).with_velocity(Envelope::from_keys([
+            Keyframe::at(0.0, 1.0, Curve::Hold),
+            Keyframe::at(1.0, 0.5, Curve::Hold),
+            Keyframe::at(2.0, -1.0, Curve::Hold),
+        ])));
+        p.video_tracks.push(track);
+        assert!((red_at(&p, &rt, 15) - 15.0).abs() < 0.01); // 0,5 s → image 15
+        assert!((red_at(&p, &rt, 45) - 37.0).abs() < 0.01); // 1 s + 0,5 s × 50 % = 1,25 s → image 37
+        assert!((red_at(&p, &rt, 75) - 30.0).abs() < 0.01); // 1,5 s − 0,5 s = 1 s → image 30
+    }
+
+    #[test]
+    fn blend_resampling_mixes_neighbour_frames() {
+        let (mut p, rt, m) = counter_project();
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        track.add(VideoEvent::new(eid, m, Time::ZERO, s(2.0)).with_velocity(Envelope::constant(0.5)));
+        p.video_tracks.push(track);
+        // Image 1 à 50 % → source 0,5 : moitié image 0, moitié image 1.
+        assert!((red_at(&p, &rt, 1) - 0.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn overlap_creates_a_transition() {
+        let mut p = Project::new(settings());
+        let red = solid(&mut p, [1.0, 0.0, 0.0, 1.0]);
+        let blue = solid(&mut p, [0.0, 0.0, 1.0, 1.0]);
+        let ids: Vec<Id> = (0..3).map(|_| p.new_id()).collect();
+        let mut track = VideoTrack::new(ids[0], "V1");
+        track.add(VideoEvent::new(ids[1], red, Time::ZERO, s(2.0)));
+        track.add(VideoEvent::new(ids[2], blue, s(1.0), s(2.0)));
+        p.video_tracks.push(track);
+        let rt = Runtime::for_project(&p);
+        let mid = render_at(&p, &rt, s(1.5), Quality::FULL).get(5, 5);
+        assert!((mid.r - 0.5).abs() < 1e-3 && (mid.b - 0.5).abs() < 1e-3, "fondu enchaîné par défaut");
+        assert_eq!(render_at(&p, &rt, s(0.5), Quality::FULL).get(5, 5), Rgba::rgb(1.0, 0.0, 0.0));
+        assert_eq!(render_at(&p, &rt, s(2.5), Quality::FULL).get(5, 5), Rgba::rgb(0.0, 0.0, 1.0));
+        // Volet linéaire choisi : à mi-parcours, gauche = nouvelle image, droite = ancienne.
+        p.video_tracks[0].events[1].transition = Some(PluginRef::new("rveg.linear_wipe", values([("feather", 0.0.into())])));
+        let f = render_at(&p, &rt, s(1.5), Quality::FULL);
+        assert!(f.get(2, 9).b > 0.99 && f.get(29, 9).r > 0.99);
+    }
+
+    #[test]
+    fn fades_and_track_stacking() {
+        let mut p = Project::new(settings());
+        let white = solid(&mut p, [1.0; 4]);
+        let ids: Vec<Id> = (0..4).map(|_| p.new_id()).collect();
+        let mut top = VideoTrack::new(ids[0], "Haut");
+        top.opacity = 0.5.into();
+        top.add(VideoEvent::new(ids[1], white, Time::ZERO, s(1.0)));
+        let mut bottom = VideoTrack::new(ids[2], "Bas");
+        bottom.add(VideoEvent::new(ids[3], white, Time::ZERO, s(2.0)).with_fades(Fade::new(s(1.0), Curve::Linear), Fade::NONE));
+        p.video_tracks.push(top);
+        p.video_tracks.push(bottom);
+        let rt = Runtime::for_project(&p);
+        // t = 0,5 s : fond à 50 % (fondu), puis blanc à 50 % d'opacité par-dessus → 0,75.
+        assert!((render_at(&p, &rt, s(0.5), Quality::FULL).get(1, 1).r - 0.75).abs() < 1e-3);
+        assert_eq!(render_at(&p, &rt, s(5.0), Quality::FULL).get(1, 1), Rgba::BLACK);
+
+        // Solo sur la piste du haut : le fond disparaît (blanc à 50 % sur noir) ; sur celle du
+        // bas : seul le fond reste (fondu à 50 %). Muette l'emporte sur solo.
+        let at = |p: &Project| render_at(p, &rt, s(0.5), Quality::FULL).get(1, 1).r;
+        p.video_tracks[0].solo = true;
+        assert!((at(&p) - 0.5).abs() < 1e-3);
+        p.video_tracks[0].solo = false;
+        p.video_tracks[1].solo = true;
+        assert!((at(&p) - 0.5).abs() < 1e-3);
+        p.video_tracks[1].muted = true;
+        assert!(at(&p) < 1e-3, "la seule piste en solo est muette : rien");
+    }
+
+    #[test]
+    fn grades_apply_per_event_track_and_output_and_compare_splits_the_image() {
+        use rveg_video::color::{Grade, Wheel};
+        let mut p = Project::new(settings());
+        let grey = solid(&mut p, [0.5, 0.5, 0.5, 1.0]);
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        let g = Grade { exposure: Envelope::constant(1.0), ..Grade::default() };
+        track.add(VideoEvent { grade: Some(g), ..VideoEvent::new(eid, grey, Time::ZERO, s(2.0)) });
+        p.video_tracks.push(track);
+        let rt = Runtime::for_project(&p);
+        let at = |p: &Project, q: Quality, x: u32| render_at(p, &rt, s(0.5), q).get(x, 4);
+        // Un diaph de plus : 0,5 → 0,5 × 2^(1/2,4) ≈ 0,667 (gamma 2,4).
+        let brighter = at(&p, Quality::FULL, 4);
+        assert!((brighter.r - 0.667).abs() < 0.01 && (brighter.r - brighter.b).abs() < 1e-4, "{brighter:?}");
+        // Avant / après : la moitié gauche sans étalonnage.
+        let split = Quality { compare: Some(0.5), ..Quality::FULL };
+        assert!((at(&p, split, 4).r - 0.5).abs() < 1e-4);
+        assert!((at(&p, split, 28).r - brighter.r).abs() < 1e-4);
+        // Désactivé : rien.
+        p.video_tracks[0].events[0].grade.as_mut().unwrap().enabled = false;
+        assert!((at(&p, Quality::FULL, 4).r - 0.5).abs() < 1e-4);
+        // Piste puis sortie : un gain vers le rouge, puis la sortie désaturée.
+        p.video_tracks[0].grade = Some(Grade { gain: Envelope::constant(Wheel { x: -0.1, y: 0.6, master: 0.0 }), ..Grade::default() });
+        let warm = at(&p, Quality::FULL, 4);
+        assert!(warm.r > 0.52 && warm.b < 0.49, "{warm:?}");
+        p.video_output_grade = Some(Grade { saturation: Envelope::constant(0.0), ..Grade::default() });
+        let out = at(&p, Quality::FULL, 4);
+        assert!((out.r - out.g).abs() < 1e-4 && (out.g - out.b).abs() < 1e-4, "{out:?}");
+        // Le fichier garde tout.
+        let back = crate::document::from_json(&crate::document::to_json(&p)).unwrap();
+        assert_eq!(back, p);
+        // Couper l'événement garde son étalonnage des deux côtés.
+        p.video_tracks[0].events[0].grade.as_mut().unwrap().enabled = true;
+        crate::edit::split(&mut p, eid, s(1.0));
+        assert!(p.video_tracks[0].events.iter().all(|e| e.grade.as_ref().is_some_and(|g| (g.exposure.value_at(Time::ZERO) - 1.0).abs() < 1e-6)));
+    }
+
+    #[test]
+    fn correction_layers_render_in_preview_and_export_and_show_their_mask() {
+        use rveg_video::color::Grade;
+        use rveg_video::secondary::{Layer, MaskStyle, MaskView, Window, WindowKind};
+        let mut p = Project::new(settings());
+        let red = solid(&mut p, [0.8, 0.2, 0.15, 1.0]);
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        // Une fenêtre elliptique au centre, qui désature.
+        let layer = Layer { windows: vec![Window::new(WindowKind::Ellipse)], correction: Grade { saturation: Envelope::constant(0.0), ..Grade::default() }, ..Layer::default() };
+        track.add(VideoEvent { grade: Some(Grade { layers: vec![layer], ..Grade::default() }), ..VideoEvent::new(eid, red, Time::ZERO, s(2.0)) });
+        p.video_tracks.push(track);
+        let rt = Runtime::for_project(&p);
+        let full = render_at(&p, &rt, s(0.5), Quality::FULL);
+        let (centre, corner) = (full.get(16, 9), full.get(0, 0));
+        assert!((centre.r - centre.g).abs() < 1e-3, "centre désaturé : {centre:?}");
+        assert!((corner.r - 0.8).abs() < 1e-4, "coin intact : {corner:?}");
+        // L'aperçu ½ donne la même chose, réduite.
+        let half = render_at(&p, &rt, s(0.5), Quality::preview(0.5));
+        assert!((half.get(8, 4).r - half.get(8, 4).g).abs() < 0.02);
+        // Vue du masque : seulement pour l'étalonnage visé.
+        let view = |slot| Quality { mask_view: Some((slot, MaskView { layer: 0, style: MaskStyle::Matte })), ..Quality::FULL };
+        let matte = render_at(&p, &rt, s(0.5), view(GradeSlot::Event(eid)));
+        assert!(matte.get(16, 9).r > 0.99 && matte.get(0, 0).r < 0.01);
+        assert_eq!(render_at(&p, &rt, s(0.5), view(GradeSlot::Track(tid))), full, "la piste n'a pas de couche");
+        // Le fichier garde les couches.
+        let back = crate::document::from_json(&crate::document::to_json(&p)).unwrap();
+        assert_eq!(back, p);
+    }
+
+    #[test]
+    fn effects_are_resolved_and_unknown_ones_ignored() {
+        let mut p = Project::new(settings());
+        let grey = solid(&mut p, [0.25, 0.25, 0.25, 1.0]);
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        track.add(
+            VideoEvent::new(eid, grey, Time::ZERO, s(1.0))
+                .with_fx(PluginRef::new("rveg.invert", Default::default()))
+                .with_fx(PluginRef::new("plugin.qui.nexiste.pas", Default::default())),
+        );
+        p.video_tracks.push(track);
+        let rt = Runtime::for_project(&p);
+        assert!((render_at(&p, &rt, s(0.5), Quality::FULL).get(4, 4).r - 0.75).abs() < 1e-4);
+        p.video_tracks[0].events[0].fx[0].enabled = false;
+        assert!((render_at(&p, &rt, s(0.5), Quality::FULL).get(4, 4).r - 0.25).abs() < 1e-4);
+    }
+
+    #[test]
+    fn preview_matches_full_render_downscaled() {
+        let mut p = Project::new(ProjectSettings { width: 64, height: 36, ..settings() });
+        let photo = p.add_media(
+            "photo",
+            MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.landscape", Default::default()), width: 256, height: 144 },
+        );
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        let rect = CropRect::fill(256, 144, 16.0 / 9.0).zoom(1.5).centered_at(100.0, 60.0);
+        track.add(
+            VideoEvent::new(eid, photo, Time::ZERO, s(1.0))
+                .with_pan_crop(PanCrop::new(Envelope::constant(rect)))
+                .with_fx(PluginRef::new("rveg.gaussian_blur", values([("radius", 6.0.into())]))),
+        );
+        p.video_tracks.push(track);
+        let rt = Runtime::for_project(&p);
+        let full = render_at(&p, &rt, s(0.5), Quality::FULL).downscale(32, 18);
+        let half = render_at(&p, &rt, s(0.5), Quality::preview(0.5));
+        assert_eq!(half.size(), (32, 18));
+        let err: f32 = half.pixels().iter().zip(full.pixels()).map(|(a, b)| (a.r - b.r).abs() + (a.g - b.g).abs()).sum::<f32>() / (32.0 * 18.0);
+        assert!(err < 0.04, "écart moyen aperçu/export : {err}");
+    }
+
+    #[test]
+    fn pan_crop_and_motion_blur_render_in_parallel() {
+        let mut settings = settings();
+        settings.motion_blur = Some(MotionBlur { samples: 4, shutter: 0.5 });
+        let mut p = Project::new(settings);
+        let clock = p.add_media("horloge", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.clock", Default::default()), width: 64, height: 36 });
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        track.add(VideoEvent::new(eid, clock, Time::ZERO, s(1.0)).with_pan_crop(PanCrop::new(Envelope::ramp(
+            Time::ZERO,
+            CropRect::full(64, 36),
+            s(1.0),
+            CropRect::full(64, 36).zoom(2.0).rotated(20.0),
+            Curve::Smooth,
+        ))));
+        p.video_tracks.push(track);
+        let rt = Runtime::for_project(&p);
+        let frames = render_frames(&p, &rt, &[0, 10, 20], Quality::FULL);
+        assert_eq!(frames.len(), 3);
+        assert!(frames.iter().all(|f| f.size() == (32, 18)));
+        assert_ne!(frames[0], frames[2]);
+        assert_eq!(frames[1], render_frame(&p, &rt, 10, Quality::FULL), "le rendu parallèle est déterministe");
+    }
+
+    #[test]
+    fn validation_reports_problems_instead_of_crashing() {
+        let mut p = Project::new(settings());
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        track.add(VideoEvent::new(eid, Id(999), Time::ZERO, Time::ZERO));
+        p.video_tracks.push(track);
+        let errors = p.validate().unwrap_err();
+        assert_eq!(errors.len(), 2, "{errors:?}");
+        // Le rendu d'un projet invalide ne plante pas : mire hors ligne.
+        let rt = Runtime::for_project(&p);
+        let _ = render_at(&p, &rt, s(0.0), Quality::FULL);
+    }
+}

@@ -1,0 +1,24 @@
+[package]
+name = "rustyveg-app"
+description = "Rustyveg : l'application de montage (timeline, aperçu, lecture)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "rustyveg"
+path = "src/main.rs"
+
+[dependencies]
+rveg-core.workspace = true
+rveg-video.workspace = true
+rveg-audio.workspace = true
+rveg-engine.workspace = true
+rveg-media.workspace = true
+eframe = "0.38"
+cpal = "0.18"
+rfd = "0.18"
+serde_json.workspace = true

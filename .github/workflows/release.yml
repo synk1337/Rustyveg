@@ -1,0 +1,62 @@
+# Publication d'une version : poussez une étiquette vX.Y.Z (packaging/release.ps1 le fait).
+# Construit le zip et l'installeur, les essaie, puis crée la version GitHub avec les empreintes.
+# Les versions 0.x et les préversions (1.0.0-beta.1) sont marquées « pre-release ».
+name: Publication
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Étiquette = version du projet
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart('v')
+          $cargo = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($tag -ne $cargo) { throw "étiquette v$tag, mais Cargo.toml dit $cargo" }
+
+      - name: Rust stable
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: cargo-registry-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-registry-
+
+      - name: Tests
+        run: cargo test --workspace --release
+
+      - name: Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Paquet (zip, installeur, empreintes)
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging/package.ps1 -RequireInstaller
+
+      - name: Essai de l'installeur
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging/test-installer.ps1
+
+      - name: Publier la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $v = $tag.TrimStart('v')
+          $files = @("target/paquet/Rustyveg-$v-setup.exe", "target/paquet/Rustyveg-$v-windows-x64.zip", "target/paquet/SHA256SUMS.txt")
+          $opts = @("--title", "Rustyveg $v", "--verify-tag")
+          if (Test-Path "packaging/notes/$v.md") { $opts += @("--notes-file", "packaging/notes/$v.md") } else { $opts += "--generate-notes" }
+          if ($v.StartsWith("0.") -or $v.Contains("-")) { $opts += "--prerelease" }
+          gh release create $tag @files @opts
+          if ($LASTEXITCODE -ne 0) { throw "gh release create a échoué" }

@@ -1,0 +1,38 @@
+//! Rustyveg — éditeur vidéo.
+//!
+//! `rustyveg [PROJET.rveg]` : ouvre un projet, ou le projet de démonstration ;
+//! `rustyveg --version` : affiche la version.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod app;
+mod color_ui;
+mod dock;
+mod export_ui;
+mod inspector;
+mod layers_ui;
+mod mixer;
+mod pancrop_ui;
+mod panels;
+mod playback;
+mod preview;
+mod scopes;
+mod thumbs;
+mod timeline;
+mod update;
+
+use eframe::egui;
+
+fn main() -> eframe::Result {
+    if std::env::args().nth(1).as_deref() == Some("--version") {
+        println!("Rustyveg {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    let path = std::env::args_os().nth(1).map(std::path::PathBuf::from);
+    let icon = egui::IconData { rgba: include_bytes!("../assets/icone-64.rgba").to_vec(), width: 64, height: 64 };
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default().with_title("Rustyveg").with_icon(icon).with_inner_size([1500.0, 920.0]).with_min_inner_size([900.0, 600.0]),
+        ..Default::default()
+    };
+    eframe::run_native("Rustyveg", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, path)))))
+}

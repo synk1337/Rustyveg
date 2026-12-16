@@ -1,0 +1,1593 @@
+//! Fenêtre principale : menus, aperçu et transport, timeline ; autour, les panneaux ancrables
+//! (voir `dock`).
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use rveg_core::Time;
+use rveg_engine::edit::{self, Kind};
+use rveg_engine::{Document, Id, Project, Quality, Runtime, document};
+use eframe::egui::{self, Color32, Key, Modifiers};
+
+use crate::color_ui::{self, ColorPanel, Pick};
+use crate::dock::{Dock, Tab};
+use crate::export_ui::ExportDialog;
+use crate::mixer::Mixer;
+use crate::pancrop_ui::PanCropEditor;
+use crate::playback::Playback;
+use crate::preview::Preview;
+use crate::scopes::{self, Scopes};
+use crate::timeline::{Timeline, snap_to_frame};
+use crate::update::{self, Updater};
+use crate::{inspector, panels};
+
+/// Ce qu'on peut glisser depuis les panneaux vers la timeline.
+#[derive(Clone, Debug)]
+pub enum Payload {
+    Media(Id),
+    VideoFx(&'static str),
+    AudioFx(&'static str),
+    Transition(&'static str),
+}
+
+/// Chaîne d'effets affichée dans le panneau « Effets ».
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FxTarget {
+    /// Un événement vidéo.
+    Event(Id),
+    VideoTrack(Id),
+    AudioTrack(Id),
+    /// Sortie vidéo du projet.
+    VideoOutput,
+    /// Bus maître audio.
+    Master,
+}
+
+/// État partagé par tous les panneaux.
+pub struct State {
+    pub doc: Document,
+    pub rt: Arc<Runtime>,
+    rt_revision: u64,
+    pub cursor: Time,
+    /// Le curseur a été déplacé par l'utilisateur (la lecture repart de là).
+    pub cursor_moved: bool,
+    pub selection: Vec<Id>,
+    pub selected_track: Option<(Kind, usize)>,
+    pub selected_media: Option<Id>,
+    pub snapping: bool,
+    /// Édition ondulante (Ctrl+L) : ce qui suit un montage se décale avec lui.
+    pub ripple: edit::Ripple,
+    /// Portée choisie pour l'ondulation, retrouvée quand on la réactive.
+    pub ripple_scope: edit::Ripple,
+    pub status: String,
+    /// Modification « en direct » en cours (curseur d'un réglage…) : enregistrée dans
+    /// l'historique quand la souris est relâchée.
+    pub live_label: Option<&'static str>,
+    /// Événement affiché dans le panneau Pan/Crop (sinon : l'événement sélectionné).
+    pub pancrop: Option<Id>,
+    /// Chaîne affichée dans le panneau « Effets » (sinon : la sélection).
+    pub fx_target: Option<FxTarget>,
+    /// Panneaux à montrer (ou à basculer, `true`) à la fin de l'image.
+    pub tab_requests: Vec<(Tab, bool)>,
+    /// Fichiers choisis dans un panneau, importés par l'application à l'image suivante.
+    pub import: Option<Vec<PathBuf>>,
+    /// Région de rendu (début < fin), tracée dans la bande au-dessus de la règle : l'export peut
+    /// s'y limiter, et la lecture en boucle la répète.
+    pub region: Option<(Time, Time)>,
+    /// La région vient d'être tracée (ou choisie) : la tête de lecture est à son début et la
+    /// lecture s'arrête à sa fin. Placer le curseur ailleurs désactive ce mode.
+    pub region_play: bool,
+    /// Cible du panneau Couleur choisie à la main (piste, sortie) ; sinon le clip.
+    pub color_target: Option<FxTarget>,
+    /// Comparaison avant / après : position du rideau dans l'aperçu (0..1).
+    pub compare: Option<f32>,
+    /// Zébras sur les hautes lumières écrêtées de l'aperçu.
+    pub zebra: bool,
+    /// Pipette en cours : le prochain clic dans l'aperçu mesure une couleur.
+    pub pick: Option<Pick>,
+    /// Étalonnage copié (« Coller » dans le panneau Couleur ou le menu d'un clip).
+    pub grade_clipboard: Option<rveg_video::color::Grade>,
+    /// Couche réglée dans le panneau Couleur : 0 = correction primaire, n = n-ième couche.
+    pub color_layer: usize,
+    /// Fenêtre de cette couche réglée (poignées dans l'aperçu).
+    pub color_window: Option<usize>,
+    /// Masque de la couche montré dans l'aperçu.
+    pub mask_style: Option<rveg_video::secondary::MaskStyle>,
+}
+
+impl State {
+    fn new(doc: Document) -> State {
+        let rt = runtime_for(&doc);
+        // Région de rendu et curseur retrouvés tels qu'enregistrés avec le projet.
+        let view = doc.view;
+        State {
+            rt_revision: doc.revision(),
+            doc,
+            rt: Arc::new(rt),
+            cursor: view.cursor,
+            cursor_moved: true,
+            selection: Vec::new(),
+            selected_track: None,
+            selected_media: None,
+            snapping: true,
+            ripple: edit::Ripple::Off,
+            ripple_scope: edit::Ripple::Tracks,
+            status: String::new(),
+            live_label: None,
+            pancrop: None,
+            fx_target: None,
+            tab_requests: Vec::new(),
+            import: None,
+            region: view.region,
+            region_play: false,
+            color_target: None,
+            compare: None,
+            zebra: false,
+            pick: None,
+            grade_clipboard: None,
+            color_layer: 0,
+            color_window: None,
+            mask_style: None,
+        }
+    }
+
+    /// Montre un panneau (au premier plan dans son groupe, ou en fenêtre s'il était fermé).
+    pub fn show_tab(&mut self, tab: Tab) {
+        self.tab_requests.push((tab, false));
+    }
+
+    /// Place le curseur (geste de l'utilisateur : la lecture limitée à la région s'arrête).
+    pub fn set_cursor(&mut self, t: Time) {
+        self.cursor = t.max(Time::ZERO);
+        self.cursor_moved = true;
+        self.region_play = false;
+    }
+
+    /// Région de rendu tracée ou choisie : la tête de lecture va à son début, et la lecture
+    /// s'arrêtera à sa fin (pour revenir à son début), tant que le curseur n'est pas déplacé.
+    pub fn use_region(&mut self) {
+        if let Some((a, _)) = self.region {
+            self.set_cursor(a);
+            self.region_play = true;
+        }
+    }
+
+    /// Remplace le projet pendant un geste (glisser), seulement s'il a changé : sinon l'aperçu
+    /// recommencerait son rendu à chaque image sans jamais l'afficher.
+    pub fn set_live_project(&mut self, project: Project) {
+        if project != self.doc.project {
+            self.doc.project = project;
+            self.doc.touch();
+        }
+    }
+
+    /// Signale une modification en direct (voir `live_label`).
+    pub fn live(&mut self, label: &'static str) {
+        self.doc.touch();
+        self.live_label = Some(label);
+    }
+
+    fn sync_runtime(&mut self) {
+        if self.rt_revision == self.doc.revision() {
+            return;
+        }
+        self.rt_revision = self.doc.revision();
+        let mut rt = (*self.rt).clone();
+        if rt.sync(&self.doc.project) {
+            self.rt = Arc::new(rt);
+        }
+    }
+
+    /// Coupe au curseur : les événements sélectionnés, ou à défaut tous ceux sous le curseur.
+    pub fn split_selection(&mut self) {
+        let t = snap_to_frame(self.cursor, self.doc.project.settings.frame_rate);
+        let under = |p: &Project, id: Id| edit::span(p, id).is_some_and(|(s, e, _)| s < t && t < e);
+        let mut targets: Vec<Id> = self.selection.iter().copied().filter(|id| under(&self.doc.project, *id)).collect();
+        if targets.is_empty() {
+            let p = &self.doc.project;
+            targets = p.video_tracks.iter().flat_map(|tr| tr.events.iter().map(|e| e.id)).chain(p.audio_tracks.iter().flat_map(|tr| tr.events.iter().map(|e| e.id))).filter(|id| under(p, *id)).collect();
+        }
+        if targets.is_empty() {
+            self.status = "Rien à couper sous le curseur".into();
+            return;
+        }
+        let mut right = Vec::new();
+        self.doc.edit("Couper", |p| {
+            for id in &targets {
+                // Un membre de groupe a pu être coupé avec le précédent.
+                if under(p, *id) {
+                    right.extend(edit::split(p, *id, t));
+                }
+            }
+        });
+        self.selection = right;
+    }
+
+    pub fn delete_selection(&mut self) {
+        if self.selection.is_empty() {
+            return;
+        }
+        let ids = std::mem::take(&mut self.selection);
+        let ripple = self.ripple;
+        self.doc.edit(if ripple.is_on() { "Supprimer en ondulant" } else { "Supprimer" }, |p| edit::delete_ripple(p, &ids, ripple));
+        if self.pancrop.is_some_and(|id| ids.contains(&id)) {
+            self.pancrop = None;
+        }
+    }
+
+    /// Ctrl+L : active ou coupe l'édition ondulante (avec la dernière portée choisie).
+    pub fn toggle_ripple(&mut self) {
+        self.set_ripple(if self.ripple.is_on() { edit::Ripple::Off } else { self.ripple_scope });
+    }
+
+    pub fn set_ripple(&mut self, mode: edit::Ripple) {
+        self.ripple = mode;
+        if mode.is_on() {
+            self.ripple_scope = mode;
+        }
+        self.status = match mode {
+            edit::Ripple::Off => "Édition ondulante désactivée".into(),
+            m => format!("Édition ondulante : {}  ·  supprimer referme le trou, rogner ou déplacer entraîne la suite, poser un média l'insère (Ctrl+L)", m.label().to_lowercase()),
+        };
+    }
+
+    pub fn group_selection(&mut self) {
+        let ids = self.selection.clone();
+        self.doc.edit("Grouper", |p| {
+            let g = p.new_id();
+            for id in &ids {
+                set_group(p, *id, Some(g));
+            }
+        });
+    }
+
+    pub fn ungroup_selection(&mut self) {
+        let ids: Vec<Id> = self.selection.iter().flat_map(|id| edit::with_group(&self.doc.project, *id)).collect();
+        self.doc.edit("Dégrouper", |p| {
+            for id in &ids {
+                set_group(p, *id, None);
+            }
+        });
+    }
+}
+
+fn set_group(p: &mut Project, id: Id, g: Option<Id>) {
+    if let Some(e) = edit::video_event_mut(p, id) {
+        e.group = g;
+    } else if let Some(e) = edit::audio_event_mut(p, id) {
+        e.group = g;
+    }
+}
+
+const VIDEO_EXT: [&str; 14] = ["mp4", "mov", "m4v", "mkv", "avi", "webm", "mts", "m2ts", "mxf", "wmv", "flv", "mpg", "mpeg", "3gp"];
+const IMAGE_EXT: [&str; 9] = ["png", "jpg", "jpeg", "bmp", "tif", "tiff", "webp", "tga", "gif"];
+const AUDIO_EXT: [&str; 10] = ["wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "aif", "aiff", "wma"];
+
+/// Images par seconde que l'aperçu calcule au plus pendant la lecture (l'écran n'en montre pas plus).
+const PREVIEW_MAX_FPS: f64 = 120.0;
+/// Navette : vitesse maximale (L ou J répétés) et ralenti (K + J ou L).
+const MAX_SHUTTLE: f64 = 8.0;
+const SLOW_SHUTTLE: f64 = 0.25;
+
+/// Vitesse de navette affichée : « ×¼ », « ×2 »…
+fn speed_label(speed: f64) -> String {
+    let s = speed.abs();
+    if (s - 0.25).abs() < 1e-9 { "×¼".to_owned() } else if (s - 0.5).abs() < 1e-9 { "×½".to_owned() } else { format!("×{s}") }
+}
+
+/// Boîte de dialogue d'import : vidéos, images et sons.
+pub fn pick_media() -> Option<Vec<PathBuf>> {
+    let all: Vec<&str> = VIDEO_EXT.iter().chain(&IMAGE_EXT).chain(&AUDIO_EXT).copied().collect();
+    rfd::FileDialog::new()
+        .set_title("Importer des médias")
+        .add_filter("Médias", &all)
+        .add_filter("Vidéos", &VIDEO_EXT)
+        .add_filter("Images", &IMAGE_EXT)
+        .add_filter("Sons", &AUDIO_EXT)
+        .add_filter("Tous les fichiers", &["*"])
+        .pick_files()
+}
+
+/// « 29,97 », « 25 »…
+pub fn fps_label(rate: rveg_core::FrameRate) -> String {
+    let fps = rate.fps();
+    if (fps - fps.round()).abs() < 1e-6 { format!("{}", fps.round()) } else { format!("{fps:.3}").trim_end_matches('0').replace('.', ",") }
+}
+
+fn runtime_for(doc: &Document) -> Runtime {
+    let mut rt = Runtime::new(Arc::new(rveg_engine::Registry::builtin()));
+    rt.base_dir = doc.path.as_ref().and_then(|p| p.parent().map(|d| d.to_path_buf()));
+    rt.sync(&doc.project);
+    rt
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum QualityMode {
+    Draft,
+    Preview,
+    Good,
+    Best,
+}
+
+impl QualityMode {
+    const ALL: [QualityMode; 4] = [QualityMode::Draft, QualityMode::Preview, QualityMode::Good, QualityMode::Best];
+
+    fn label(self) -> &'static str {
+        match self {
+            QualityMode::Draft => "Brouillon (¼)",
+            QualityMode::Preview => "Aperçu (½)",
+            QualityMode::Good => "Bonne (pleine)",
+            QualityMode::Best => "Optimale (pleine + flou)",
+        }
+    }
+
+    fn quality(self) -> Quality {
+        match self {
+            QualityMode::Draft => Quality::preview(0.25),
+            QualityMode::Preview => Quality::preview(0.5),
+            QualityMode::Good => Quality::preview(1.0),
+            QualityMode::Best => Quality::FULL,
+        }
+    }
+}
+
+/// Action en attente d'une réponse à « Enregistrer les modifications ? ».
+enum Pending {
+    New,
+    Open(Option<PathBuf>),
+    Demo,
+    Quit,
+    /// Lancer l'installeur vérifié d'une nouvelle version, puis fermer.
+    Update(PathBuf),
+}
+
+pub struct App {
+    st: State,
+    timeline: Timeline,
+    preview: Preview,
+    playback: Playback,
+    pancrop: PanCropEditor,
+    dock: Dock,
+    mixer: Mixer,
+    color: ColorPanel,
+    scopes: Scopes,
+    updater: Updater,
+    quality: QualityMode,
+    snapshot: (u64, Arc<Project>),
+    autosave: (Instant, (u64, Option<(Time, Time)>)),
+    pending: Option<Pending>,
+    allow_close: bool,
+    fit: bool,
+    loop_playback: bool,
+    /// Ralenti en cours (K maintenu avec J ou L) : relâcher met en pause.
+    slow_shuttle: bool,
+    export: ExportDialog,
+    /// Vérification automatique : capture d'écran PNG puis fermeture (`RUSTYVEG_CAPTURE`).
+    capture: Option<Capture>,
+}
+
+struct Capture {
+    /// Entrées simulées (`RUSTYVEG_SCRIPT`), une étape par image.
+    script: std::collections::VecDeque<String>,
+    modifiers: Modifiers,
+    shot: Option<PathBuf>,
+    path: PathBuf,
+    frames: u32,
+    min_frames: u32,
+    requested: bool,
+}
+
+impl App {
+    pub fn new(cc: &eframe::CreationContext<'_>, path: Option<PathBuf>) -> App {
+        style(&cc.egui_ctx);
+        let (doc, status) = match path {
+            Some(p) => match Document::open(&p) {
+                Ok(d) => {
+                    let status = opened_status(&p, &d);
+                    (d, status)
+                }
+                Err(e) => (demo_doc(), format!("Impossible d'ouvrir {} : {e}", p.display())),
+            },
+            None => (demo_doc(), "Projet de démonstration : Espace pour lire, S pour couper, Ctrl+Z pour annuler".into()),
+        };
+        let mut st = State::new(doc);
+        st.status = status;
+        let snapshot = Arc::new(st.doc.project.clone());
+        let playback = Playback::new(snapshot.clone(), st.rt.clone());
+        let audio = playback.device.clone();
+        st.status = format!("{}   ·   Audio : {audio}", st.status);
+        let mut app = App {
+            snapshot: (st.doc.revision(), snapshot),
+            st,
+            timeline: Timeline::default(),
+            preview: Preview::new(&cc.egui_ctx),
+            playback,
+            pancrop: PanCropEditor::default(),
+            // Les vérifications automatiques partent toujours de la disposition par défaut.
+            dock: Dock::load(std::env::var_os("RUSTYVEG_CAPTURE").is_none()),
+            mixer: Mixer::default(),
+            color: ColorPanel::new(),
+            scopes: Scopes::new(),
+            updater: Updater::new(std::env::var_os("RUSTYVEG_CAPTURE").is_none()),
+            quality: QualityMode::Preview,
+            autosave: (Instant::now(), (0, None)),
+            pending: None,
+            allow_close: false,
+            fit: true,
+            loop_playback: false,
+            slow_shuttle: false,
+            export: ExportDialog::default(),
+            capture: std::env::var_os("RUSTYVEG_CAPTURE").map(|p| Capture { script: std::env::var("RUSTYVEG_SCRIPT").unwrap_or_default().split(';').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect(), modifiers: Modifiers::NONE, shot: None, path: p.into(), frames: 0, min_frames: 20, requested: false }),
+        }
+        .with_setup(&cc.egui_ctx, std::env::var("RUSTYVEG_SETUP").unwrap_or_default());
+        let capture = app.capture.is_some();
+        app.updater.start(&cc.egui_ctx, capture);
+        app
+    }
+
+    /// État de départ pour les vérifications automatiques : `select:N` (N-ième événement
+    /// vidéo), `audio:N`, `track:N`, `media:N`, `cursor:SECONDES`, `pancrop`, `play`, `quality:N`,
+    /// `new` (projet vide), `import:FICHIER`, `place` (média sélectionné au curseur),
+    /// `export:FICHIER`, `wait:N` ; couleur : `color`, `scopes:N`, `compare:F`, `zebra`, `output`,
+    /// `grade:exposure=1,saturation=1.2` (`layer=sec|ellipse|…` : voir `color_ui::apply_text`),
+    /// `pick` (pipette), `qpick` (pipette du qualificateur), `clayer:N` (couche réglée), `mask`,
+    /// `matte` (vue du masque), `curve:N`. Les chemins ne doivent pas contenir d'espace.
+    fn with_setup(mut self, ctx: &egui::Context, setup: String) -> App {
+        for token in setup.split_whitespace() {
+            let (k, v) = token.split_once(':').unwrap_or((token, ""));
+            let n: usize = v.parse().unwrap_or(0);
+            let p = &self.st.doc.project;
+            match k {
+                "new" => self.replace_document(Document::new(Project::new(Default::default()))),
+                "import" => self.import_files(vec![PathBuf::from(v)], ctx),
+                "place" => {
+                    if let Some(m) = self.st.selected_media {
+                        let (rt, at) = (self.st.rt.clone(), self.st.cursor);
+                        self.st.doc.edit("Placer", |p| {
+                            edit::place_media(p, &rt, m, at, 0, 0);
+                        });
+                        self.fit = true;
+                    }
+                }
+                "select" => self.st.selection = p.video_tracks.iter().flat_map(|t| &t.events).nth(n).map(|e| e.id).into_iter().collect(),
+                "audio" => self.st.selection = p.audio_tracks.iter().flat_map(|t| &t.events).nth(n).map(|e| e.id).into_iter().collect(),
+                "track" => self.st.selected_track = Some((Kind::Video, n)),
+                "atrack" => self.st.selected_track = Some((Kind::Audio, n)),
+                "media" => self.st.selected_media = p.media.get(n).map(|m| m.id),
+                "cursor" => self.st.set_cursor(Time::from_seconds(v.parse().unwrap_or(0.0))),
+                "pancrop" => {
+                    self.st.pancrop = self.st.selection.first().copied();
+                    self.st.show_tab(Tab::PanCrop);
+                }
+                "props" => self.st.show_tab(Tab::Project),
+                "fx" => self.st.show_tab(Tab::Fx),
+                "color" => self.st.show_tab(Tab::Color),
+                "scopes" => {
+                    self.scopes.mode = scopes::ScopeMode::ALL[n.min(3)];
+                    self.st.show_tab(Tab::Scopes);
+                }
+                "compare" => self.st.compare = Some(v.replace(',', ".").parse().unwrap_or(0.5)),
+                "zebra" => self.st.zebra = true,
+                "output" => self.st.color_target = Some(FxTarget::VideoOutput),
+                "grade" => color_ui::apply_text(&mut self.st, v),
+                "pick" => self.st.pick = Some(Pick::WhiteBalance),
+                "qpick" => self.st.pick = Some(Pick::Qualifier { extend: false }),
+                "clayer" => self.st.color_layer = n,
+                "maj" => self.updater.window = true,
+                "mask" => self.st.mask_style = Some(rveg_video::secondary::MaskStyle::Highlight),
+                "matte" => self.st.mask_style = Some(rveg_video::secondary::MaskStyle::Matte),
+                "curve" => self.color.curve = rveg_video::color::CurveKind::ALL[n.min(8)],
+                "solo" => {
+                    self.st.doc.edit("Solo", |p| p.audio_tracks.get_mut(n).into_iter().for_each(|t| t.solo = true));
+                }
+                "vsolo" => {
+                    self.st.doc.edit("Solo", |p| p.video_tracks.get_mut(n).into_iter().for_each(|t| t.solo = true));
+                }
+                "region" => {
+                    let (a, b) = v.split_once('-').unwrap_or((v, v));
+                    let (a, b) = (a.replace(',', ".").parse().unwrap_or(0.0), b.replace(',', ".").parse().unwrap_or(0.0));
+                    self.st.region = Some((Time::from_seconds(a), Time::from_seconds(b))).filter(|(a, b)| a < b);
+                }
+                "loop" => self.loop_playback = true,
+                "ripple" => self.st.set_ripple(if n >= 2 { edit::Ripple::All } else { edit::Ripple::Tracks }),
+                "play" => self.start_play(self.st.cursor, 1.0),
+                "quality" => self.quality = QualityMode::ALL[n.min(3)],
+                "export" => {
+                    let project = self.project_arc();
+                    self.export.open = true;
+                    self.export.start(PathBuf::from(v), project, self.st.rt.clone(), self.st.region);
+                }
+                "wait" => {
+                    if let Some(c) = &mut self.capture {
+                        c.min_frames = n as u32;
+                    }
+                }
+                _ => {}
+            }
+        }
+        self
+    }
+
+    fn project_arc(&mut self) -> Arc<Project> {
+        if self.snapshot.0 != self.st.doc.revision() {
+            self.snapshot = (self.st.doc.revision(), Arc::new(self.st.doc.project.clone()));
+        }
+        self.snapshot.1.clone()
+    }
+
+    fn replace_document(&mut self, doc: Document) {
+        self.playback.stop();
+        self.st = State::new(doc);
+        self.fit = true;
+        self.pancrop = PanCropEditor::default();
+        self.snapshot = (u64::MAX, self.snapshot.1.clone());
+        let p = self.project_arc();
+        self.playback.update(p, self.st.rt.clone());
+    }
+
+    /// Exécute une action qui ferme le projet courant (après confirmation éventuelle).
+    fn run(&mut self, action: Pending, ctx: &egui::Context) {
+        match action {
+            Pending::New => {
+                self.replace_document(Document::new(Project::new(Default::default())));
+                self.st.status = "Nouveau projet : importez un média ou ajoutez un générateur (panneau de gauche)".into();
+            }
+            Pending::Demo => {
+                self.replace_document(demo_doc());
+                self.st.status = "Projet de démonstration".into();
+            }
+            Pending::Open(path) => {
+                let path = path.or_else(|| rfd::FileDialog::new().add_filter("Projet Rustyveg", &[document::EXTENSION]).pick_file());
+                if let Some(path) = path {
+                    match Document::open(&path) {
+                        Ok(d) => {
+                            let status = opened_status(&path, &d);
+                            self.replace_document(d);
+                            self.st.status = status;
+                        }
+                        Err(e) => self.st.status = format!("Impossible d'ouvrir : {e}"),
+                    }
+                }
+            }
+            Pending::Quit => {
+                self.allow_close = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Pending::Update(setup) => match update::launch_installer(&setup, self.st.doc.path.as_deref()) {
+                Ok(()) => {
+                    self.allow_close = true;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+                Err(e) => self.updater.failed(format!("Impossible de lancer l'installeur : {e}")),
+            },
+        }
+    }
+
+    fn request(&mut self, action: Pending, ctx: &egui::Context) {
+        if self.st.doc.is_dirty() {
+            self.pending = Some(action);
+        } else {
+            self.run(action, ctx);
+        }
+    }
+
+    fn save(&mut self, save_as: bool) -> bool {
+        let path = match (&self.st.doc.path, save_as) {
+            (Some(p), false) => Some(p.clone()),
+            _ => rfd::FileDialog::new().add_filter("Projet Rustyveg", &[document::EXTENSION]).set_file_name(format!("projet.{}", document::EXTENSION)).save_file(),
+        };
+        let Some(mut path) = path else { return false };
+        if path.extension().is_none() {
+            path.set_extension(document::EXTENSION);
+        }
+        self.st.doc.view = document::View { region: self.st.region, cursor: self.st.cursor };
+        match self.st.doc.save_as(&path) {
+            Ok(()) => {
+                self.st.status = format!("Enregistré : {}", path.display());
+                true
+            }
+            Err(e) => {
+                self.st.status = format!("Échec de l'enregistrement : {e}");
+                false
+            }
+        }
+    }
+
+    fn import_files(&mut self, paths: Vec<PathBuf>, ctx: &egui::Context) {
+        if let Some(project) = paths.iter().find(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(document::EXTENSION))) {
+            self.request(Pending::Open(Some(project.clone())), ctx);
+            return;
+        }
+        if paths.is_empty() {
+            return;
+        }
+        // Comme Vegas : un projet encore vide prend la taille et la cadence de la première vidéo.
+        let empty = self.st.doc.project.video_tracks.iter().all(|t| t.events.is_empty()) && self.st.doc.project.audio_tracks.iter().all(|t| t.events.is_empty());
+        let matched = if empty {
+            paths.iter().find_map(|p| rveg_media::probe(p).ok().and_then(|i| i.video).filter(|v| !v.still))
+        } else {
+            None
+        };
+        let mut ids = Vec::new();
+        let label = if paths.len() == 1 { "Importer un média" } else { "Importer des médias" };
+        self.st.doc.edit(label, |p| {
+            for path in &paths {
+                let name = path.file_name().map_or("média".into(), |n| n.to_string_lossy().into_owned());
+                ids.push((p.add_media(&name, rveg_engine::MediaSource::File { path: path.clone() }), name));
+            }
+            if let Some(v) = &matched {
+                p.settings.width = v.width;
+                p.settings.height = v.height;
+                p.settings.frame_rate = v.frame_rate;
+            }
+        });
+        // Ouverture (en parallèle) : lecture des en-têtes et décodage du son.
+        self.st.sync_runtime();
+        let errors: Vec<String> = ids.iter().filter_map(|(id, name)| self.st.rt.error(*id).map(|e| format!("{name} : {e}"))).collect();
+        self.st.selected_media = ids.last().map(|(id, _)| *id);
+        self.st.status = if let Some(e) = errors.first() {
+            if errors.len() > 1 { format!("{e} (et {} autre(s) problème(s))", errors.len() - 1) } else { e.clone() }
+        } else {
+            let what = if ids.len() == 1 { format!("{} importé", ids[0].1) } else { format!("{} médias importés", ids.len()) };
+            match &matched {
+                Some(v) => format!("{what} — projet réglé sur {}×{} à {} im/s comme la vidéo", v.width, v.height, fps_label(v.frame_rate)),
+                None => format!("{what} : glissez-le sur la timeline"),
+            }
+        };
+    }
+
+    fn toggle_play(&mut self) {
+        if self.playback.is_playing() {
+            self.playback.stop();
+            // Comme Vegas : Espace arrête et ramène le curseur au point de départ (le début de la
+            // région, si on la lisait : elle reste active).
+            let region_play = self.st.region_play;
+            self.st.set_cursor(self.playback.started_at);
+            self.st.region_play = region_play;
+        } else {
+            self.start_play(self.st.cursor, 1.0);
+        }
+    }
+
+    /// Lecture depuis `from` à la vitesse `speed` (1 = normale, négative = marche arrière). Au
+    /// bout du projet, l'avant repart du début ; au début, l'arrière repart de la fin.
+    fn start_play(&mut self, from: Time, speed: f64) {
+        let end = self.st.doc.project.duration();
+        let from = if speed > 0.0 && from >= end {
+            Time::ZERO
+        } else if speed < 0.0 && from <= Time::ZERO {
+            end
+        } else {
+            from
+        };
+        let p = self.project_arc();
+        self.playback.update(p, self.st.rt.clone());
+        if speed == 1.0 && !self.playback.is_playing() {
+            self.playback.play(from);
+        } else {
+            self.playback.shuttle(from, speed);
+        }
+        self.st.cursor = from;
+        self.st.cursor_moved = false;
+    }
+
+    /// J / L : part dans ce sens, ou accélère si l'on y va déjà (×1, ×2, ×4, ×8).
+    fn shuttle(&mut self, direction: f64) {
+        let current = if self.playback.is_playing() { self.playback.speed() } else { 0.0 };
+        let speed = if current * direction > 0.0 && current.abs() >= 1.0 { (current.abs() * 2.0).min(MAX_SHUTTLE) * direction } else { direction };
+        self.shuttle_at(speed);
+    }
+
+    /// Navette à la vitesse `speed`, depuis la position actuelle.
+    fn shuttle_at(&mut self, speed: f64) {
+        let from = if self.playback.is_playing() { self.playback.position() } else { self.st.cursor };
+        self.start_play(from, speed);
+        self.st.status = format!(
+            "Navette {} {}{}  ·  L : avant / plus vite · J : arrière · K : pause · K + J ou L maintenus : ralenti",
+            if speed < 0.0 { "arrière" } else { "avant" },
+            speed_label(speed),
+            if speed.abs() > crate::playback::MAX_AUDIBLE_SPEED { " (sans le son)" } else { "" }
+        );
+    }
+
+    /// K / Entrée : pause, le curseur reste où en est la lecture.
+    fn pause_here(&mut self) {
+        let rate = self.st.doc.project.settings.frame_rate;
+        self.playback.stop();
+        let t = self.playback.position().clamp(Time::ZERO, self.st.doc.project.duration());
+        self.st.set_cursor(snap_to_frame(t, rate));
+    }
+
+    fn shortcuts(&mut self, ctx: &egui::Context) {
+        let rate = self.st.doc.project.settings.frame_rate;
+        let cmd = Modifiers::COMMAND;
+        let consume = |m: Modifiers, k: Key| ctx.input_mut(|i| i.consume_key(m, k));
+        if consume(cmd, Key::S) {
+            self.save(false);
+        }
+        if consume(cmd | Modifiers::SHIFT, Key::S) {
+            self.save(true);
+        }
+        if consume(cmd, Key::O) {
+            self.request(Pending::Open(None), ctx);
+        }
+        if consume(cmd, Key::N) {
+            self.request(Pending::New, ctx);
+        }
+        if consume(cmd, Key::Z) {
+            self.undo();
+        }
+        if consume(cmd, Key::Y) || consume(cmd | Modifiers::SHIFT, Key::Z) {
+            self.redo();
+        }
+        if consume(cmd, Key::I) {
+            if let Some(paths) = pick_media() {
+                self.import_files(paths, ctx);
+            }
+        }
+        if consume(cmd, Key::E) {
+            self.export.open(&self.st);
+        }
+        if consume(cmd, Key::L) {
+            self.st.toggle_ripple();
+        }
+        if consume(cmd, Key::K) {
+            self.st.tab_requests.push((Tab::Project, true));
+        }
+        if consume(cmd | Modifiers::SHIFT, Key::C) {
+            self.st.tab_requests.push((Tab::Color, true));
+        }
+        if consume(cmd | Modifiers::SHIFT, Key::O) {
+            self.st.tab_requests.push((Tab::Scopes, true));
+        }
+        if ctx.egui_wants_keyboard_input() {
+            return;
+        }
+        let pressed = |k: Key| ctx.input(|i| i.key_pressed(k) && i.modifiers.is_none());
+        if pressed(Key::Space) {
+            self.toggle_play();
+        }
+        if pressed(Key::Enter) && self.playback.is_playing() {
+            // Entrée : arrêter en laissant le curseur où il est.
+            self.pause_here();
+        }
+        // J / K / L, comme Vegas : L = avant, J = arrière, chaque nouvel appui double la vitesse ;
+        // K = pause sur place ; K maintenu avec J ou L = ralenti (×¼) tant qu'on les tient.
+        let (k, j, l) = ctx.input(|i| (i.key_down(Key::K), i.key_down(Key::J), i.key_down(Key::L)));
+        if k && (j || l) && ctx.input(|i| i.modifiers.is_none()) {
+            let speed = if l { SLOW_SHUTTLE } else { -SLOW_SHUTTLE };
+            if !self.playback.is_playing() || self.playback.speed() != speed {
+                self.shuttle_at(speed);
+            }
+            self.slow_shuttle = true;
+        } else if self.slow_shuttle {
+            self.slow_shuttle = false;
+            if self.playback.is_playing() {
+                self.pause_here();
+            }
+        } else {
+            if pressed(Key::L) {
+                self.shuttle(1.0);
+            }
+            if pressed(Key::J) {
+                self.shuttle(-1.0);
+            }
+            if pressed(Key::K) && self.playback.is_playing() {
+                self.pause_here();
+            }
+        }
+        if pressed(Key::S) {
+            self.st.split_selection();
+        }
+        if pressed(Key::Delete) || pressed(Key::Backspace) {
+            self.st.delete_selection();
+        }
+        if pressed(Key::G) && self.st.selection.len() > 1 {
+            self.st.group_selection();
+        }
+        // Enveloppes de la piste sélectionnée : V = volume (opacité en vidéo), P = balance.
+        if pressed(Key::V) {
+            crate::timeline::toggle_envelope(&mut self.st, false);
+        }
+        if pressed(Key::P) {
+            crate::timeline::toggle_envelope(&mut self.st, true);
+        }
+        if pressed(Key::U) {
+            self.st.ungroup_selection();
+        }
+        if pressed(Key::M) {
+            let t = snap_to_frame(self.st.cursor, rate);
+            self.st.doc.edit("Ajouter un repère", |p| {
+                let n = p.markers.len() + 1;
+                p.markers.push(rveg_engine::Marker { time: t, label: format!("{n}") });
+                p.markers.sort_by_key(|m| m.time);
+            });
+        }
+        if pressed(Key::Home) {
+            self.st.set_cursor(Time::ZERO);
+        }
+        if pressed(Key::End) {
+            self.st.set_cursor(self.st.doc.project.duration());
+        }
+        if pressed(Key::ArrowLeft) {
+            let f = rate.frame_at(snap_to_frame(self.st.cursor, rate));
+            self.st.set_cursor(rate.time_of_frame((f - 1).max(0)));
+        }
+        if pressed(Key::ArrowRight) {
+            let f = rate.frame_at(snap_to_frame(self.st.cursor, rate));
+            self.st.set_cursor(rate.time_of_frame(f + 1));
+        }
+        if pressed(Key::ArrowUp) || pressed(Key::Plus) || pressed(Key::Equals) {
+            self.timeline.zoom(1.5, Some(self.st.cursor.seconds()));
+        }
+        if pressed(Key::ArrowDown) || pressed(Key::Minus) {
+            self.timeline.zoom(1.0 / 1.5, Some(self.st.cursor.seconds()));
+        }
+        if pressed(Key::Backtick) || pressed(Key::Num0) {
+            self.fit = true;
+        }
+        if pressed(Key::Escape) && self.st.pick.is_some() {
+            self.st.pick = None;
+            self.st.status = "Pipette annulée".into();
+        } else if pressed(Key::Escape) && self.timeline_idle() {
+            self.st.selection.clear();
+        }
+    }
+
+    fn timeline_idle(&self) -> bool {
+        !self.st.doc.is_live()
+    }
+
+    fn undo(&mut self) {
+        match self.st.doc.undo() {
+            Some(l) => self.st.status = format!("Annulé : {l}"),
+            None => self.st.status = "Rien à annuler".into(),
+        }
+        self.clean_selection();
+    }
+
+    fn redo(&mut self) {
+        match self.st.doc.redo() {
+            Some(l) => self.st.status = format!("Rétabli : {l}"),
+            None => self.st.status = "Rien à rétablir".into(),
+        }
+        self.clean_selection();
+    }
+
+    fn clean_selection(&mut self) {
+        let p = &self.st.doc.project;
+        self.st.selection.retain(|id| edit::locate(p, *id).is_some());
+        if self.st.pancrop.is_some_and(|id| edit::video_event(p, id).is_none()) {
+            self.st.pancrop = None;
+        }
+        if let Some((k, t)) = self.st.selected_track {
+            let n = match k {
+                Kind::Video => p.video_tracks.len(),
+                Kind::Audio => p.audio_tracks.len(),
+            };
+            if t >= n {
+                self.st.selected_track = None;
+            }
+        }
+    }
+
+    fn menu_bar(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        egui::MenuBar::new().ui(ui, |ui| {
+            ui.menu_button("Fichier", |ui| {
+                if ui.button("Nouveau\tCtrl+N").clicked() {
+                    self.request(Pending::New, &ctx);
+                }
+                if ui.button("Ouvrir…\tCtrl+O").clicked() {
+                    self.request(Pending::Open(None), &ctx);
+                }
+                if ui.button("Projet de démonstration").clicked() {
+                    self.request(Pending::Demo, &ctx);
+                }
+                ui.separator();
+                if ui.button("Enregistrer\tCtrl+S").clicked() {
+                    self.save(false);
+                }
+                if ui.button("Enregistrer sous…\tCtrl+Maj+S").clicked() {
+                    self.save(true);
+                }
+                ui.separator();
+                if ui.button("Importer un média…\tCtrl+I").clicked() {
+                    if let Some(paths) = pick_media() {
+                        self.import_files(paths, &ctx);
+                    }
+                }
+                if ui.button("Exporter la vidéo…\tCtrl+E").clicked() {
+                    self.export.open(&self.st);
+                }
+                ui.separator();
+                if ui.button("Propriétés du projet…\tCtrl+K").clicked() {
+                    self.st.show_tab(Tab::Project);
+                }
+                ui.separator();
+                if ui.button("Quitter").clicked() {
+                    self.request(Pending::Quit, &ctx);
+                }
+            });
+            ui.menu_button("Édition", |ui| {
+                let undo = self.st.doc.history.undo_label().map(|l| format!("Annuler « {l} »\tCtrl+Z"));
+                if ui.add_enabled(undo.is_some(), egui::Button::new(undo.unwrap_or("Annuler\tCtrl+Z".into()))).clicked() {
+                    self.undo();
+                }
+                let redo = self.st.doc.history.redo_label().map(|l| format!("Rétablir « {l} »\tCtrl+Y"));
+                if ui.add_enabled(redo.is_some(), egui::Button::new(redo.unwrap_or("Rétablir\tCtrl+Y".into()))).clicked() {
+                    self.redo();
+                }
+                ui.separator();
+                if ui.button("Couper au curseur\tS").clicked() {
+                    self.st.split_selection();
+                }
+                if ui.button("Supprimer\tSuppr").clicked() {
+                    self.st.delete_selection();
+                }
+                if ui.button("Grouper\tG").clicked() {
+                    self.st.group_selection();
+                }
+                if ui.button("Dégrouper\tU").clicked() {
+                    self.st.ungroup_selection();
+                }
+                ui.separator();
+                ui.menu_button("Édition ondulante\tCtrl+L", |ui| self.ripple_menu(ui));
+                ui.separator();
+                if ui.button("Ajouter un repère\tM").clicked() {
+                    let t = snap_to_frame(self.st.cursor, self.st.doc.project.settings.frame_rate);
+                    self.st.doc.edit("Ajouter un repère", |p| {
+                        let n = p.markers.len() + 1;
+                        p.markers.push(rveg_engine::Marker { time: t, label: format!("{n}") });
+                        p.markers.sort_by_key(|m| m.time);
+                    });
+                }
+                ui.checkbox(&mut self.st.snapping, "Magnétisme (Maj pour l'ignorer)");
+            });
+            ui.menu_button("Insertion", |ui| {
+                if ui.button("Piste vidéo").clicked() {
+                    self.st.doc.edit("Ajouter une piste", |p| {
+                        let n = p.video_tracks.len() + 1;
+                        p.add_video_track(&format!("Vidéo {n}"));
+                    });
+                }
+                if ui.button("Piste audio").clicked() {
+                    self.st.doc.edit("Ajouter une piste", |p| {
+                        let n = p.audio_tracks.len() + 1;
+                        p.add_audio_track(&format!("Audio {n}"));
+                    });
+                }
+            });
+            ui.menu_button("Affichage", |ui| {
+                if ui.button("Tout le projet\t0").clicked() {
+                    self.fit = true;
+                }
+                if ui.button("Zoom avant\t↑").clicked() {
+                    self.timeline.zoom(1.5, Some(self.st.cursor.seconds()));
+                }
+                if ui.button("Zoom arrière\t↓").clicked() {
+                    self.timeline.zoom(1.0 / 1.5, Some(self.st.cursor.seconds()));
+                }
+                ui.separator();
+                if ui.button("Couleur\tCtrl+Maj+C").clicked() {
+                    self.st.tab_requests.push((Tab::Color, false));
+                    ui.close();
+                }
+                if ui.button("Oscilloscopes\tCtrl+Maj+O").clicked() {
+                    self.st.tab_requests.push((Tab::Scopes, false));
+                    ui.close();
+                }
+                let mut compare = self.st.compare.is_some();
+                if ui.checkbox(&mut compare, "Comparer avant / après").changed() {
+                    self.st.compare = compare.then_some(0.5);
+                }
+                ui.checkbox(&mut self.st.zebra, "Zébras (hautes lumières écrêtées)");
+            });
+            ui.menu_button("Fenêtres", |ui| {
+                let screen = ui.ctx().viewport_rect();
+                self.dock.windows_menu(ui, screen);
+            });
+            ui.menu_button("Aide", |ui| {
+                self.updater.help_menu(ui);
+                ui.separator();
+                ui.label(HELP);
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.edit_buttons(ui);
+                self.updater.badge(ui);
+            });
+        });
+    }
+
+    /// Barre sous l'aperçu : lecture, temps, qualité, et à droite les infos du rendu.
+    fn transport(&mut self, ui: &mut egui::Ui, frame: i64) {
+        let rate = self.st.doc.project.settings.frame_rate;
+        ui.horizontal(|ui| {
+            let playing = self.playback.is_playing();
+            if icon_button(ui, if playing { Icon::Pause } else { Icon::Play }, false).on_hover_text("Lecture / arrêt (Espace)").clicked() {
+                self.toggle_play();
+            }
+            if icon_button(ui, Icon::Stop, false).on_hover_text("Arrêter et revenir au début de la lecture").clicked() && playing {
+                self.toggle_play();
+            }
+            if icon_button(ui, Icon::ToStart, false).on_hover_text("Début (Origine)").clicked() {
+                self.st.set_cursor(Time::ZERO);
+            }
+            if icon_button(ui, Icon::ToEnd, false).on_hover_text("Fin (Fin)").clicked() {
+                self.st.set_cursor(self.st.doc.project.duration());
+            }
+            if icon_button(ui, Icon::Loop, self.loop_playback).on_hover_text("Lecture en boucle (de la région de rendu, s'il y en a une)").clicked() {
+                self.loop_playback ^= true;
+            }
+            ui.separator();
+            ui.label(egui::RichText::new(rate.timecode(self.st.cursor)).monospace().size(20.0).color(Color32::from_rgb(255, 150, 60)));
+            ui.label(egui::RichText::new(format!("/ {}", rate.timecode(self.st.doc.project.duration()))).monospace().color(Color32::GRAY));
+            let speed = self.playback.speed();
+            if playing && speed != 1.0 {
+                let arrows = if speed < 0.0 { "◀◀" } else { "▶▶" };
+                ui.label(egui::RichText::new(format!("{arrows} {}", speed_label(speed))).monospace().strong().color(Color32::from_rgb(120, 200, 255)))
+                    .on_hover_text("Navette (J / K / L)");
+            }
+            ui.separator();
+            ui.label("Qualité :");
+            egui::ComboBox::from_id_salt("qualite").selected_text(self.quality.label()).show_ui(ui, |ui| {
+                for q in QualityMode::ALL {
+                    ui.selectable_value(&mut self.quality, q, q.label());
+                }
+            });
+            let s = &self.st.doc.project.settings;
+            let info = format!(
+                "{}×{} · {} im/s · image {frame}{} · {:.0} ms/image",
+                s.width,
+                s.height,
+                fps_label(rate),
+                if self.preview.is_ready(frame) { "" } else { " (rendu…)" },
+                self.preview.last_ms
+            );
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add(egui::Label::new(egui::RichText::new(info).size(12.0).color(Color32::GRAY)).truncate());
+            });
+        });
+    }
+
+    /// Magnétisme, annuler et rétablir : à droite de la barre de menus.
+    fn edit_buttons(&mut self, ui: &mut egui::Ui) {
+        let redo = self.st.doc.history.redo_label().map(|l| format!("Rétablir « {l} »  (Ctrl+Y)")).unwrap_or_else(|| "Rien à rétablir".into());
+        if ui.add_enabled(self.st.doc.history.redo_label().is_some(), egui::Button::new("↷")).on_hover_text(redo).clicked() {
+            self.redo();
+        }
+        let undo = self.st.doc.history.undo_label().map(|l| format!("Annuler « {l} »  (Ctrl+Z)")).unwrap_or_else(|| "Rien à annuler".into());
+        if ui.add_enabled(self.st.doc.history.undo_label().is_some(), egui::Button::new("↶")).on_hover_text(undo).clicked() {
+            self.undo();
+        }
+        ui.separator();
+        ui.toggle_value(&mut self.st.snapping, "🧲 Magnétisme").on_hover_text("Accroche aux bords, au curseur et aux repères (Maj pour l'ignorer)");
+        let on = self.st.ripple.is_on();
+        let resp = ui
+            .selectable_label(on, "⇶ Ondulation")
+            .on_hover_text(format!("Édition ondulante (Ctrl+L) : {}\nSupprimer referme le trou, rogner ou déplacer entraîne la suite, poser un média l'insère.\nClic droit : portée", self.st.ripple.label().to_lowercase()));
+        if resp.clicked() {
+            self.st.toggle_ripple();
+        }
+        resp.context_menu(|ui| self.ripple_menu(ui));
+    }
+
+    /// Choix de la portée de l'édition ondulante.
+    fn ripple_menu(&mut self, ui: &mut egui::Ui) {
+        for mode in [edit::Ripple::Off, edit::Ripple::Tracks, edit::Ripple::All] {
+            if ui.radio(self.st.ripple == mode, mode.label()).clicked() {
+                self.st.set_ripple(mode);
+                ui.close();
+            }
+        }
+    }
+
+    fn preview_panel(&mut self, ui: &mut egui::Ui) {
+        let rate = self.st.doc.project.settings.frame_rate;
+        let s = &self.st.doc.project.settings;
+        let (w, h) = (s.width as f32, s.height as f32);
+        let frame = rate.frame_at(snap_to_frame(self.st.cursor, rate));
+        let avail = ui.available_rect_before_wrap();
+        // Sous l'image : la barre de transport (lecture, temps, qualité).
+        let bar_h = 34.0;
+        let (area, _) = ui.allocate_exact_size(egui::vec2(avail.width(), (avail.height() - bar_h).max(40.0)), egui::Sense::hover());
+        ui.painter().rect_filled(area, 0.0, Color32::from_rgb(12, 12, 14));
+        let k = (area.width() / w).min(area.height() / h);
+        let img = egui::Rect::from_center_size(area.center(), egui::vec2(w * k, h * k));
+        let ctx = ui.ctx().clone();
+        if let Some(tex) = self.preview.texture(&ctx, frame) {
+            ui.painter().image(tex.id(), img, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+        }
+        if self.dock.is_visible(Tab::Color) {
+            crate::layers_ui::window_overlay(ui, &mut self.st, img, area);
+        }
+        self.color_overlays(ui, img);
+        ui.add_space(5.0);
+        self.transport(ui, frame);
+    }
+
+    /// Par-dessus l'aperçu : zébras, rideau avant / après, pipette.
+    fn color_overlays(&mut self, ui: &mut egui::Ui, img: egui::Rect) {
+        let ctx = ui.ctx().clone();
+        let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+        if self.st.zebra {
+            if let Some((stamp, image)) = self.preview.shown() {
+                let tex = self.scopes.zebra(&ctx, stamp, image);
+                ui.painter().image(tex.id(), img, uv, Color32::WHITE);
+            }
+        }
+        if let Some(f) = self.st.compare {
+            let x = img.left() + f * img.width();
+            let grip = egui::Rect::from_center_size(egui::pos2(x, img.center().y), egui::vec2(16.0, img.height()));
+            let resp = ui.interact(grip, ui.scope_id().with("rideau avant-apres"), egui::Sense::drag());
+            if resp.hovered() || resp.dragged() {
+                ctx.set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            }
+            if resp.dragged() {
+                if let Some(p) = resp.interact_pointer_pos() {
+                    self.st.compare = Some(((p.x - img.left()) / img.width()).clamp(0.0, 1.0));
+                }
+            }
+            let painter = ui.painter();
+            painter.line_segment([egui::pos2(x, img.top()), egui::pos2(x, img.bottom())], egui::Stroke::new(2.0, Color32::from_white_alpha(230)));
+            painter.circle(egui::pos2(x, img.center().y), 7.0, Color32::from_rgb(40, 42, 50), egui::Stroke::new(2.0, Color32::WHITE));
+            for (text, pos, align) in [("Avant", img.left_top() + egui::vec2(8.0, 8.0), egui::Align2::LEFT_TOP), ("Après", img.right_top() + egui::vec2(-8.0, 8.0), egui::Align2::RIGHT_TOP)] {
+                let galley = painter.layout_no_wrap(text.to_owned(), egui::FontId::proportional(12.5), Color32::WHITE);
+                let r = align.anchor_size(pos, galley.size());
+                painter.rect_filled(r.expand2(egui::vec2(5.0, 2.0)), 3.0, Color32::from_black_alpha(160));
+                painter.galley(r.min, galley, Color32::WHITE);
+            }
+        }
+        if let Some(pick) = self.st.pick {
+            let resp = ui.interact(img, ui.scope_id().with("pipette"), egui::Sense::click());
+            if resp.hovered() {
+                ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
+            }
+            if resp.clicked() {
+                if let (Some(p), Some((_, image))) = (resp.interact_pointer_pos(), self.preview.shown()) {
+                    let rgb = scopes::sample(image, (p.x - img.left()) / img.width(), (p.y - img.top()) / img.height());
+                    color_ui::picked(&mut self.st, pick, rgb);
+                }
+                self.st.pick = None;
+            }
+        }
+    }
+
+    fn close_dialog(&mut self, ctx: &egui::Context) {
+        let Some(_) = &self.pending else { return };
+        let mut choice = None;
+        egui::Modal::new(egui::Id::unique("enregistrer?")).show(ctx, |ui| {
+            ui.set_width(380.0);
+            ui.heading("Enregistrer les modifications ?");
+            ui.label(format!("« {} » a été modifié.", self.st.doc.title()));
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if ui.button("Enregistrer").clicked() {
+                    choice = Some(0);
+                }
+                if ui.button("Ne pas enregistrer").clicked() {
+                    choice = Some(1);
+                }
+                if ui.button("Annuler").clicked() {
+                    choice = Some(2);
+                }
+            });
+        });
+        match choice {
+            Some(0) => {
+                if self.save(false) {
+                    let a = self.pending.take().expect("action");
+                    self.run(a, ctx);
+                }
+            }
+            Some(1) => {
+                let a = self.pending.take().expect("action");
+                // On repart d'un document propre : l'action n'est plus bloquée.
+                self.st.doc = Document::new(self.st.doc.project.clone());
+                self.run(a, ctx);
+            }
+            Some(2) => self.pending = None,
+            _ => {}
+        }
+    }
+}
+
+impl eframe::App for App {
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let Some(c) = &mut self.capture else { return };
+        if c.frames < 20 {
+            return;
+        }
+        let Some(step) = c.script.pop_front() else { return };
+        let w: Vec<&str> = step.split_whitespace().collect();
+        let num = |i: usize| w.get(i).and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.0);
+        let pos = egui::pos2(num(1), num(2));
+        match w.first().copied() {
+            Some("move") => raw.events.push(egui::Event::PointerMoved(pos)),
+            Some("down" | "up" | "rdown" | "rup") => {
+                let button = if w[0].starts_with('r') { egui::PointerButton::Secondary } else { egui::PointerButton::Primary };
+                raw.events.push(egui::Event::PointerMoved(pos));
+                raw.events.push(egui::Event::PointerButton { pos, button, pressed: w[0].ends_with("down"), modifiers: c.modifiers });
+            }
+            Some("drag") => {
+                // drag X0 Y0 X1 Y1 N : appui, N déplacements, relâchement (sur N+2 images).
+                let (x1, y1, n) = (num(3), num(4), num(5).max(1.0) as usize);
+                let mut steps = vec![format!("down {} {}", pos.x, pos.y)];
+                for k in 1..=n {
+                    let t = k as f32 / n as f32;
+                    steps.push(format!("move {} {}", pos.x + (x1 - pos.x) * t, pos.y + (y1 - pos.y) * t));
+                }
+                steps.push(format!("up {x1} {y1}"));
+                for s in steps.into_iter().rev() {
+                    c.script.push_front(s);
+                }
+            }
+            Some("mods") => {
+                c.modifiers = Modifiers { ctrl: w.contains(&"ctrl"), command: w.contains(&"ctrl"), shift: w.contains(&"shift"), alt: w.contains(&"alt"), ..Modifiers::NONE };
+                raw.events.push(egui::Event::ModifiersChanged(c.modifiers));
+            }
+            Some("key") => {
+                if let Some(key) = w.get(1).and_then(|k| Key::from_name(k)) {
+                    for pressed in [true, false] {
+                        raw.events.push(egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: c.modifiers });
+                    }
+                }
+            }
+            // keydown / keyup NOM : touche maintenue puis relâchée (K + L…).
+            Some(step @ ("keydown" | "keyup")) => {
+                if let Some(key) = w.get(1).and_then(|k| Key::from_name(k)) {
+                    raw.events.push(egui::Event::Key { key, physical_key: None, pressed: step == "keydown", repeat: false, modifiers: c.modifiers });
+                }
+            }
+            Some("text") => raw.events.push(egui::Event::Text(w[1..].join(" "))),
+            Some("wheel") => {
+                // wheel X Y CRANS : molette (avec les modificateurs en cours) au point X Y.
+                raw.events.push(egui::Event::PointerMoved(pos));
+                raw.events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Line, delta: egui::vec2(0.0, num(3)), modifiers: c.modifiers, phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Wheel });
+            }
+            Some("wait") => {
+                for _ in 1..num(1) as usize {
+                    c.script.push_front("noop".into());
+                }
+            }
+            Some("shot") => c.shot = w.get(1).map(PathBuf::from),
+            _ => {}
+        }
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+
+        // Fermeture de la fenêtre : demander s'il faut enregistrer.
+        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && self.st.doc.is_dirty() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.pending = Some(Pending::Quit);
+        }
+        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
+        if !dropped.is_empty() {
+            self.import_files(dropped, &ctx);
+        }
+        if let Some(paths) = self.st.import.take() {
+            self.import_files(paths, &ctx);
+        }
+        if self.pending.is_none() {
+            self.shortcuts(&ctx);
+        }
+
+        // Lecture : la position vient de l'horloge audio.
+        if self.playback.is_playing() {
+            if self.st.cursor_moved {
+                // L'utilisateur a cliqué ailleurs pendant la lecture : on repart de là, même vitesse.
+                self.start_play(self.st.cursor, self.playback.speed());
+            }
+            let t = self.playback.position();
+            let speed = self.playback.speed();
+            // En boucle, une région de rendu se répète ; une région qui vient d'être tracée se
+            // lit jusqu'à sa fin ; sinon tout le projet.
+            let region = self.st.region.filter(|_| self.loop_playback || self.st.region_play);
+            let (loop_start, end) = region.unwrap_or((Time::ZERO, self.st.doc.project.duration()));
+            if speed < 0.0 && t <= loop_start {
+                // Marche arrière : au début (de la région), on s'arrête, ou on boucle par la fin.
+                if self.loop_playback {
+                    self.start_play(end, speed);
+                } else {
+                    self.playback.stop();
+                    self.st.cursor = loop_start;
+                }
+            } else if speed > 0.0 && t >= end {
+                if self.loop_playback {
+                    self.start_play(loop_start, speed);
+                } else if region.is_some() {
+                    // Fin de la région : retour à son début, prête à être relue.
+                    self.playback.stop();
+                    self.st.cursor = loop_start;
+                } else {
+                    self.playback.stop();
+                    self.st.cursor = end;
+                }
+            } else {
+                self.st.cursor = t;
+            }
+            self.timeline.follow(self.st.cursor, speed < 0.0);
+            ctx.request_repaint();
+        }
+        self.st.cursor_moved = false;
+
+        // ---- Panneaux --------------------------------------------------------------------------
+        egui::Panel::top("menus").show(ui, |ui| {
+            self.menu_bar(ui);
+        });
+        egui::Panel::bottom("etat").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(&self.st.status).size(12.0));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let n = self.st.doc.history.len();
+                    ui.label(egui::RichText::new(format!("{n} étape(s) d'historique")).size(12.0).color(Color32::GRAY));
+                });
+            });
+        });
+        egui::Panel::bottom("timeline").resizable(true).default_size(330.0).min_size(160.0).show(ui, |ui| {
+            if self.fit {
+                self.timeline.zoom_to_fit(&self.st.doc.project);
+                self.fit = false;
+            }
+            self.timeline.show(ui, &mut self.st);
+        });
+        // Vu-mètres : crêtes du son joué depuis l'image précédente.
+        if self.mixer.update(&self.playback.take_levels()) {
+            ctx.request_repaint_after(Duration::from_millis(16));
+        }
+        {
+            let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, preview: &self.preview };
+            let mut show = |ui: &mut egui::Ui, tab: Tab| panels.show(ui, tab);
+            self.dock.side_panels(ui, &mut show);
+        }
+        let center = egui::CentralPanel::default().show(ui, |ui| self.preview_panel(ui)).response.rect;
+        self.dock.center_targets(center);
+        {
+            let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, preview: &self.preview };
+            let mut show = |ui: &mut egui::Ui, tab: Tab| panels.show(ui, tab);
+            self.dock.floating_windows(&ctx, &mut show);
+        }
+        // Panneaux demandés pendant l'image (icônes des clips, Ctrl+K…), dépôt d'un onglet glissé.
+        let screen = ctx.viewport_rect();
+        for (tab, toggle) in std::mem::take(&mut self.st.tab_requests) {
+            if toggle {
+                self.dock.toggle_tab(tab, screen);
+            } else {
+                self.dock.show_tab(tab, screen);
+            }
+            ctx.request_repaint();
+        }
+        self.dock.finish(&ctx);
+
+        // Fin de geste : enregistrer la modification en direct dans l'historique.
+        let idle = ctx.input(|i| !i.pointer.any_down()) && !ctx.egui_wants_keyboard_input();
+        if idle {
+            if let Some(label) = self.st.live_label.take() {
+                self.st.doc.checkpoint(label);
+            }
+        }
+        self.clean_selection();
+        self.dock.save_if_changed(idle);
+
+        // Contenu modifié → runtime, aperçu et audio à jour.
+        self.st.sync_runtime();
+        let revision = self.st.doc.revision();
+        let project = self.project_arc();
+        let rt = self.st.rt.clone();
+        self.export.show(&ctx, &mut self.st, || (project.clone(), rt.clone()));
+        if self.playback.is_playing() {
+            self.playback.update(project.clone(), rt.clone());
+        }
+        let mask_view = crate::layers_ui::mask_view(&self.st, self.dock.is_visible(Tab::Color));
+        let quality = Quality { compare: self.st.compare, mask_view, ..self.quality.quality() };
+        self.preview.set_content(revision, quality, || (project, rt));
+        let rate = self.st.doc.project.settings.frame_rate;
+        let current = rate.frame_at(snap_to_frame(self.st.cursor, rate));
+        let frames: Vec<i64> = if self.playback.is_playing() {
+            // L'écran n'affiche pas plus de ~120 images par seconde : à 1000 im/s, on ne calcule
+            // qu'une image sur 9, sur une grille fixe pour que le cache serve d'une image à l'autre.
+            // En navette rapide, on saute d'autant plus d'images ; en arrière, on prépare celles d'avant.
+            let speed = self.playback.speed();
+            let step = (rate.fps() * speed.abs().max(1.0) / PREVIEW_MAX_FPS).ceil().max(1.0) as i64;
+            let base = current.div_euclid(step) * step;
+            let dir = if speed < 0.0 { -1 } else { 1 };
+            (0..24).map(|k| base + dir * k * step).filter(|f| *f >= 0).collect()
+        } else {
+            vec![current]
+        };
+        self.preview.request(&frames);
+
+        // Région et curseur partent avec le projet ; une région changée le marque « modifié ».
+        self.st.doc.view = document::View { region: self.st.region, cursor: self.st.cursor };
+        // Titre et sauvegarde automatique (toutes les 30 s s'il y a du nouveau).
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("{} — Rustyveg", self.st.doc.title())));
+        if self.st.doc.is_dirty() && self.autosave.1 != (revision, self.st.region) && self.autosave.0.elapsed() > Duration::from_secs(30) && idle {
+            if let Err(e) = self.st.doc.autosave() {
+                self.st.status = format!("Sauvegarde automatique impossible : {e}");
+            }
+            self.autosave = (Instant::now(), (revision, self.st.region));
+        }
+
+        self.close_dialog(&ctx);
+        if let Some(update::Action::Install(setup)) = self.updater.show(&ctx) {
+            self.request(Pending::Update(setup), &ctx);
+        }
+        self.capture_step(&ctx, current);
+    }
+}
+
+/// Ce dont les panneaux ancrables ont besoin.
+struct Panels<'a> {
+    st: &'a mut State,
+    pancrop: &'a mut PanCropEditor,
+    mixer: &'a mut Mixer,
+    color: &'a mut ColorPanel,
+    scopes: &'a mut Scopes,
+    preview: &'a Preview,
+}
+
+impl Panels<'_> {
+    /// Contenu d'un panneau ancrable.
+    fn show(&mut self, ui: &mut egui::Ui, tab: Tab) {
+        let st = &mut *self.st;
+        match tab {
+            Tab::Media | Tab::Effects | Tab::Transitions | Tab::AudioFx => panels::show(ui, st, tab),
+            Tab::Properties => inspector::show(ui, st),
+            Tab::Mixer => self.mixer.show(ui, st),
+            Tab::PanCrop => self.pancrop.panel(ui, st),
+            Tab::Fx => inspector::fx_panel(ui, st),
+            Tab::Project => inspector::project_panel(ui, st),
+            Tab::Color => self.color.show(ui, st),
+            Tab::Scopes => self.scopes.show(ui, st, self.preview.shown()),
+        }
+    }
+}
+
+/// Message d'ouverture d'un projet (avec l'historique retrouvé, s'il y en a un).
+fn opened_status(path: &std::path::Path, d: &Document) -> String {
+    match d.history.len() {
+        0 => format!("Ouvert : {}", path.display()),
+        n => format!("Ouvert : {}  ·  historique retrouvé : {n} étape(s), Ctrl+Z pour remonter", path.display()),
+    }
+}
+
+fn demo_doc() -> Document {
+    Document::new(rveg_engine::demo::build())
+}
+
+fn style(ctx: &egui::Context) {
+    let mut v = egui::Visuals::dark();
+    v.panel_fill = Color32::from_rgb(36, 38, 45);
+    v.window_fill = Color32::from_rgb(40, 42, 50);
+    v.extreme_bg_color = Color32::from_rgb(24, 25, 30);
+    v.selection.bg_fill = Color32::from_rgb(70, 96, 170);
+    ctx.set_visuals(v);
+}
+
+const HELP: &str = "Lecture : Espace (arrêt = retour au départ), Entrée (arrêt sur place)
+Navette : L = avant, J = arrière (chaque appui double la vitesse, jusqu'à ×8), K = pause ; K + J ou L maintenus = ralenti
+Curseur : clic dans la règle ou la timeline, ← → image par image, Origine / Fin ; glisser la tête de lecture
+Couper : S   ·   Supprimer : Suppr   ·   Grouper : G   ·   Dégrouper : U   ·   Repère : M
+Déplacer : glisser l'événement (Maj : sans magnétisme), aussi vers une autre piste
+Rogner : glisser un bord (dans un chevauchement, la fin du clip recouvert passe devant)   ·   Débit (ralenti/accéléré) : Ctrl + glisser le bord droit
+Fondus : tirer le coin supérieur d'un événement, puis glisser la barre jaune ; clic droit sur elle : sa courbe
+Transition : superposer deux événements (fondu enchaîné) ; autre effet : le glisser du panneau dessus
+Courbe d'un fondu ou d'une transition : clic droit dedans (linéaire, rapide, lente, douce, nette)
+Glisser vers un bord de la timeline : elle défile (plus vite en s'éloignant)
+Région de rendu : glisser dans le vide des pistes ou la bande du haut ; points bleus = ajuster ; double-clic = enlever
+  une fois tracée, la tête de lecture est à son début et Espace la lit jusqu'à sa fin (« ▶ ») ; cliquer ailleurs : lecture normale
+Vélocité : clic droit sur l'événement → enveloppe ; double-clic sur la ligne : point
+Enveloppes de piste : V = volume (opacité en vidéo), P = balance (sur une vidéo : celle de son son), ou clic droit sur l'en-tête
+  glisser la ligne = monter / descendre ; double-clic = point ; glisser un point ; clic droit = courbe, supprimer, masquer
+Pan/Crop, effets et étalonnage d'un clip : ses icônes en haut à droite (panneaux « Pan/Crop », « Effets », « Couleur »)
+Couleur : Ctrl+Maj+C — le clip sous le curseur (ou sélectionné), sa piste ou la sortie ; espace de la source (log, HDR),
+  roues lift / gamma / gain / offset et log, exposition, température, teinte, contraste, saturation, vibrance (◇ = image clé)
+  pipette : un clic sur un gris règle la balance des blancs ; courbes RVB et teinte / saturation (point posé depuis l'aperçu)
+  LUT .cube (avant ou après), export de l'étalonnage en LUT, copier / coller ; ◧ avant / après (glisser le rideau)
+  Couches : + Secondaire (cliquer la couleur à isoler), + Zone (fenêtre à placer dans l'aperçu : glisser, poignées ;
+  polygone : double-clic = sommet, clic droit = le retirer) ; série ou parallèle, opacité, masque en surbrillance ou N&B
+Oscilloscopes : Ctrl+Maj+O — forme d'onde, parade RVB, vecteurscope (ligne des tons chair), histogramme ; zébras
+Pistes : M = muette, S = solo (vidéo et audio séparément), FX = effets de la piste
+Panneaux : glisser un onglet par son titre pour le ranger ailleurs ou le détacher ; menu « Fenêtres » pour en rouvrir
+Mixeur : faders en dB (double-clic : 0 dB), vu-mètres, témoin de saturation (clic : éteint)
+Zoom : molette   ·   Défiler : Ctrl + molette   ·   Pistes : Maj + molette   ·   Tout : 0
+Hauteur d'une piste : glisser le bord inférieur de son en-tête (double-clic : normale)
+Propriétés du projet (format, cadence jusqu'à 1000 im/s, son) : Ctrl+K
+Échap pendant un glisser : annule le geste
+Édition ondulante : Ctrl+L (bouton « Ondulation », clic droit : pistes concernées ou toutes les pistes et repères)
+  supprimer referme le trou, rogner ou déplacer entraîne la suite, poser un média l'insère (et coupe ce qui est à cheval)
+Annuler : Ctrl+Z (300 étapes, gardées avec le projet à l'enregistrement)";
+
+impl App {
+    /// Mode vérification : attend que l'aperçu soit prêt, enregistre une capture, puis quitte.
+    fn capture_step(&mut self, ctx: &egui::Context, frame: i64) {
+        let Some(c) = &mut self.capture else { return };
+        c.frames += 1;
+        ctx.request_repaint();
+        if let Some(path) = c.shot.take() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| save_png(&path, &img))));
+        }
+        if !c.script.is_empty() {
+            return;
+        }
+        if c.requested || c.frames < c.min_frames || (!self.preview.is_ready(frame) && c.frames < 600) || self.export.is_running() {
+            return;
+        }
+        c.requested = true;
+        self.allow_close = true;
+        let path = c.path.clone();
+        // État final du projet et de l'historique, pour vérifier les gestes simulés.
+        let report = format!("{}\n// historique : {:?}\n// sélection : {:?}\n// curseur : {:.3} s\n// lecture : {}\n// région : {}\n// aperçu : {:.1} ms/image ({})\n", document::to_json(&self.st.doc.project), self.st.doc.history.labels().collect::<Vec<_>>(), self.st.selection, self.st.cursor.seconds(), if self.playback.is_playing() { format!("en cours ×{}", self.playback.speed()) } else { "arrêtée".to_owned() }, self.st.region.map_or("aucune".to_owned(), |(a, b)| format!("{:.3} → {:.3} s", a.seconds(), b.seconds())), self.preview.last_ms, self.quality.label());
+        let _ = std::fs::write(path.with_extension("txt"), report);
+        let ctx2 = ctx.clone();
+        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
+            save_png(&path, &img);
+            ctx2.send_viewport_cmd(egui::ViewportCommand::Close);
+            ctx2.request_repaint();
+        })));
+    }
+}
+
+#[derive(Copy, Clone)]
+enum Icon {
+    Play,
+    Pause,
+    Stop,
+    ToStart,
+    ToEnd,
+    Loop,
+}
+
+/// Bouton de transport dessiné (pas de dépendance aux polices d'icônes).
+fn icon_button(ui: &mut egui::Ui, icon: Icon, active: bool) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(32.0, 24.0), egui::Sense::click());
+    let visuals = ui.style().interact_selectable(&resp, active);
+    let p = ui.painter();
+    p.rect(rect, 4.0, visuals.weak_bg_fill, visuals.bg_stroke, egui::StrokeKind::Inside);
+    let c = rect.center();
+    let col = if active { Color32::WHITE } else { visuals.fg_stroke.color };
+    let tri = |dir: f32, x: f32| egui::Shape::convex_polygon(vec![egui::pos2(x - 4.0 * dir, c.y - 6.0), egui::pos2(x + 5.0 * dir, c.y), egui::pos2(x - 4.0 * dir, c.y + 6.0)], col, egui::Stroke::NONE);
+    match icon {
+        Icon::Play => {
+            p.add(tri(1.0, c.x));
+        }
+        Icon::Pause => {
+            for dx in [-3.5, 3.5] {
+                p.rect_filled(egui::Rect::from_center_size(c + egui::vec2(dx, 0.0), egui::vec2(3.5, 12.0)), 0.0, col);
+            }
+        }
+        Icon::Stop => {
+            p.rect_filled(egui::Rect::from_center_size(c, egui::vec2(11.0, 11.0)), 1.0, col);
+        }
+        Icon::ToStart => {
+            p.rect_filled(egui::Rect::from_center_size(c + egui::vec2(-6.0, 0.0), egui::vec2(2.5, 12.0)), 0.0, col);
+            p.add(tri(-1.0, c.x + 1.5));
+        }
+        Icon::ToEnd => {
+            p.rect_filled(egui::Rect::from_center_size(c + egui::vec2(6.0, 0.0), egui::vec2(2.5, 12.0)), 0.0, col);
+            p.add(tri(1.0, c.x - 1.5));
+        }
+        Icon::Loop => {
+            let r = 6.0;
+            let pts: Vec<egui::Pos2> = (0..=20).map(|k| {
+                let a = 0.4 + k as f32 / 20.0 * 5.2;
+                c + egui::vec2(a.cos() * r, a.sin() * r)
+            }).collect();
+            let end = *pts.last().expect("points");
+            p.add(egui::Shape::line(pts, egui::Stroke::new(1.8, col)));
+            p.add(egui::Shape::convex_polygon(vec![end + egui::vec2(-1.0, -4.0), end + egui::vec2(4.5, 0.5), end + egui::vec2(-1.5, 3.5)], col, egui::Stroke::NONE));
+        }
+    }
+    resp
+}
+
+fn save_png(path: &std::path::Path, img: &egui::ColorImage) {
+    let [w, h] = img.resolution();
+    let rgb: Vec<u8> = img.pixels().iter().flat_map(|p| [p.r(), p.g(), p.b()]).collect();
+    if let Err(e) = std::fs::write(path, rveg_video::png::encode_rgb8(w as u32, h as u32, &rgb)) {
+        eprintln!("capture : {e}");
+    }
+}

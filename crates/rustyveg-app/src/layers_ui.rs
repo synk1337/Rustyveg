@@ -1,0 +1,936 @@
+//! Couches de correction du panneau Couleur : la pile (primaire en tête), le panneau d'une
+//! couche (opacité, série / parallèle, vue du masque), le qualificateur TSL et les fenêtres, que
+//! l'on place aussi à la souris dans l'aperçu. Le calcul est dans `rveg_video::secondary`.
+
+use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, Vec2, pos2, vec2};
+use rveg_core::{FrameRate, Time};
+use rveg_engine::{GradeSlot, edit};
+use rveg_video::CropRect;
+use rveg_video::color::{ColorSpace, Grade};
+use rveg_video::secondary::{Layer, MaskStyle, MaskView, Qualifier, Window, WindowKind, WindowShape};
+
+use crate::app::{FxTarget, State};
+use crate::color_ui::{LABEL_W, Pick, color_target, float_row, grade_of, key_buttons, local_time, slider, slot};
+use crate::inspector::{half_frame, set_at};
+
+const HEAD: Color32 = Color32::from_rgb(150, 170, 220);
+const WINDOW_LINE: Color32 = Color32::from_rgb(235, 235, 240);
+const WINDOW_SELECTED: Color32 = Color32::from_rgb(255, 205, 90);
+
+/// Nom affiché d'une couche.
+pub fn layer_name(l: &Layer, i: usize) -> String {
+    if !l.name.trim().is_empty() {
+        return l.name.clone();
+    }
+    let kind = if l.qualifier.is_some() {
+        "Secondaire"
+    } else if !l.windows.is_empty() {
+        "Zone"
+    } else {
+        "Couche"
+    };
+    format!("{kind} {}", i + 1)
+}
+
+/// Pile des couches, la primaire en tête ; `st.color_layer` est celle qu'on règle (0 = primaire).
+/// Renvoie l'étiquette d'une modification.
+pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: FrameRate) -> Option<&'static str> {
+    let mut changed = None;
+    st.color_layer = st.color_layer.min(g.layers.len());
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Couches").strong().color(HEAD));
+        ui.label(RichText::new("de haut en bas").color(Color32::GRAY).size(11.0));
+    });
+    let sel = st.color_layer;
+    if ui.selectable_label(sel == 0, "Primaire").on_hover_text("La correction de base : source, roues, réglages, courbes, LUT").clicked() {
+        st.color_layer = 0;
+        st.color_window = None;
+    }
+    let n = g.layers.len();
+    // (couche, déplacement) : −1 monter, +1 descendre, 0 supprimer.
+    let mut action: Option<(usize, i32)> = None;
+    for (i, l) in g.layers.iter_mut().enumerate() {
+        ui.horizontal(|ui| {
+            if ui.checkbox(&mut l.enabled, "").on_hover_text("Activer la couche").changed() {
+                changed = Some("Activer une couche");
+            }
+            let mut marks = String::new();
+            if l.qualifier.is_some() {
+                marks.push_str(" 🎨");
+            }
+            if !l.windows.is_empty() {
+                marks.push_str(" ⭕");
+            }
+            let mode = if l.parallel && i > 0 { "‖ " } else { "" };
+            let text = RichText::new(format!("{mode}{}{marks}", layer_name(l, i)));
+            let text = if l.enabled { text } else { text.color(Color32::GRAY) };
+            if ui.selectable_label(sel == i + 1, text).on_hover_text("Régler cette couche").clicked() {
+                st.color_layer = i + 1;
+                st.color_window = None;
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.small_button("✕").on_hover_text("Supprimer la couche").clicked() {
+                    action = Some((i, 0));
+                }
+                if ui.add_enabled(i + 1 < n, egui::Button::new("↓").small()).on_hover_text("Descendre (appliquée plus tard)").clicked() {
+                    action = Some((i, 1));
+                }
+                if ui.add_enabled(i > 0, egui::Button::new("↑").small()).on_hover_text("Monter (appliquée plus tôt)").clicked() {
+                    action = Some((i, -1));
+                }
+                let mut v = l.opacity.value_at(t);
+                ui.spacing_mut().slider_width = 46.0;
+                let r = ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false)).on_hover_text(format!("Opacité : {:.0} %", v * 100.0));
+                if r.changed() {
+                    set_at(&mut l.opacity, t, half_frame(rate), v);
+                    changed = Some("Opacité d'une couche");
+                }
+            });
+        });
+    }
+    if let Some((i, d)) = action {
+        match d {
+            0 => {
+                g.layers.remove(i);
+                st.color_layer = st.color_layer.min(g.layers.len());
+                if st.color_layer > i {
+                    st.color_layer -= 1;
+                }
+                changed = Some("Supprimer une couche");
+            }
+            d => {
+                let j = (i as i32 + d) as usize;
+                g.layers.swap(i, j);
+                if st.color_layer == i + 1 {
+                    st.color_layer = j + 1;
+                } else if st.color_layer == j + 1 {
+                    st.color_layer = i + 1;
+                }
+                changed = Some("Déplacer une couche");
+            }
+        }
+        st.color_window = None;
+    }
+    ui.horizontal_wrapped(|ui| {
+        let mut add = |st: &mut State, layer: Layer| {
+            g.layers.push(layer);
+            st.color_layer = g.layers.len();
+            st.color_window = None;
+            changed = Some("Ajouter une couche");
+        };
+        if ui.button("+ Couche").on_hover_text("Une correction de plus sur toute l'image").clicked() {
+            add(st, Layer::default());
+        }
+        if ui.button("+ Secondaire").on_hover_text("Corriger une seule couleur (une peau, un ciel) : cliquez-la ensuite dans l'aperçu").clicked() {
+            add(st, Layer { qualifier: Some(Qualifier::default()), ..Layer::default() });
+            st.pick = Some(Pick::Qualifier { extend: false });
+            st.status = "Cliquez dans l'aperçu la couleur à isoler (l'aperçu montre l'image qui entre dans la couche).".into();
+        }
+        if ui.button("+ Zone").on_hover_text("Corriger une zone de l'image : une ellipse adoucie, à placer dans l'aperçu").clicked() {
+            add(st, Layer { windows: vec![Window::new(WindowKind::Ellipse)], ..Layer::default() });
+            st.color_window = Some(0);
+        }
+    });
+    changed
+}
+
+/// Réglages d'une couche (nom, mode, opacité, masque, qualificateur, fenêtres).
+pub fn layer_panel(ui: &mut egui::Ui, st: &mut State, l: &mut Layer, index: usize, t: Time, rate: FrameRate) -> Option<&'static str> {
+    let mut changed = None;
+    ui.add_space(6.0);
+    ui.label(RichText::new(format!("Couche : {}", layer_name(l, index))).strong().color(HEAD));
+    ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_min_width(LABEL_W);
+            ui.label("Nom");
+        });
+        let hint = layer_name(&Layer { name: String::new(), ..l.clone() }, index);
+        if ui.add(egui::TextEdit::singleline(&mut l.name).hint_text(hint).desired_width(ui.available_width() - 8.0)).changed() {
+            changed = Some("Renommer une couche");
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_min_width(LABEL_W);
+            ui.label("Mode").on_hover_text("Ce que la couche lit");
+        });
+        ui.add_enabled_ui(index > 0, |ui| {
+            if ui.selectable_value(&mut l.parallel, false, "Série").on_hover_text("La couche corrige l'image déjà corrigée par celle du dessus").changed() {
+                changed = Some("Mode d'une couche");
+            }
+            if ui.selectable_value(&mut l.parallel, true, "‖ Parallèle").on_hover_text("La couche lit la même image que celle du dessus et leurs corrections s'additionnent : deux couleurs isolées ne se gênent pas").changed() {
+                changed = Some("Mode d'une couche");
+            }
+        });
+    });
+    if float_row(ui, "Opacité", "Dosage de la couche", &mut l.opacity, 0.0..=1.0, 1.0, t, rate, 2) {
+        changed = Some("Opacité d'une couche");
+    }
+    ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_min_width(LABEL_W);
+            ui.label("Masque").on_hover_text("Montrer dans l'aperçu ce que la couche touche");
+        });
+        for (style, text, tip) in [
+            (None, "Caché", "L'image corrigée"),
+            (Some(MaskStyle::Highlight), "Surbrillance", "La zone choisie en couleur, le reste en gris"),
+            (Some(MaskStyle::Matte), "N&B", "Le masque lui-même, en noir et blanc : blanc = corrigé"),
+        ] {
+            if ui.selectable_label(st.mask_style == style, text).on_hover_text(tip).clicked() {
+                st.mask_style = style;
+            }
+        }
+    });
+
+    // Qualificateur.
+    ui.add_space(6.0);
+    match &mut l.qualifier {
+        None => {
+            if ui.button("+ Qualificateur : isoler une couleur").clicked() {
+                l.qualifier = Some(Qualifier::default());
+                st.pick = Some(Pick::Qualifier { extend: false });
+                changed = Some("Ajouter un qualificateur");
+            }
+        }
+        Some(q) => {
+            let mut remove = false;
+            if let Some(c) = qualifier_ui(ui, st, q, &mut remove) {
+                changed = Some(c);
+            }
+            if remove {
+                l.qualifier = None;
+                changed = Some("Retirer le qualificateur");
+            }
+        }
+    }
+
+    // Fenêtres.
+    ui.add_space(6.0);
+    if let Some(c) = windows_ui(ui, st, &mut l.windows, t, rate) {
+        changed = Some(c);
+    }
+    ui.add_space(4.0);
+    ui.label(RichText::new("La correction de la couche se règle ci-dessous (roues, réglages, courbes).").color(Color32::GRAY).size(11.0));
+    changed
+}
+
+/// Ligne d'un réglage simple (non animé) : nom, curseur ; double-clic = `neutral`.
+fn plain_row(ui: &mut egui::Ui, label: &str, tip: &str, v: &mut f32, range: std::ops::RangeInclusive<f32>, neutral: f32, digits: usize) -> bool {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_min_width(LABEL_W);
+            ui.label(label).on_hover_text(format!("{tip}\nDouble-clic : valeur neutre"));
+        });
+        ui.spacing_mut().slider_width = (ui.available_width() - 70.0).max(50.0);
+        let r = ui.add(slider(v, range, digits));
+        if r.double_clicked() {
+            *v = neutral;
+            changed = true;
+        } else if r.changed() {
+            changed = true;
+        }
+    });
+    changed
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Band {
+    Hue,
+    Sat,
+    Lum,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum BandGrab {
+    Low,
+    High,
+    Middle,
+}
+
+fn hue_color(h: f32) -> Color32 {
+    let h = h.rem_euclid(1.0) * 6.0;
+    let f = |n: f32| {
+        let k = (n + h) % 6.0;
+        1.0 - k.min(4.0 - k).clamp(0.0, 1.0)
+    };
+    Color32::from_rgb((f(5.0) * 235.0) as u8, (f(3.0) * 235.0) as u8, (f(1.0) * 235.0) as u8)
+}
+
+/// Barre de plage : le fond montre ce qu'on choisit (spectre, saturation, luminance), ce qui est
+/// hors de la plage est assombri. Glisser un bord le déplace ; glisser l'intérieur déplace la
+/// plage entière. `lo` et `hi` peuvent sortir de 0..1 pour la teinte (elle fait le tour).
+fn range_bar(ui: &mut egui::Ui, band: Band, lo: &mut f32, hi: &mut f32, soft: f32, active: bool) -> bool {
+    let width = (ui.available_width() - 64.0).max(60.0);
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, 16.0), Sense::click_and_drag());
+    let painter = ui.painter_at(rect.expand(2.0));
+    let strips = 72;
+    let weight = |x: f32| -> f32 {
+        let soft = soft.max(1e-3);
+        if band == Band::Hue {
+            let c = (*lo + *hi) * 0.5;
+            let half = (*hi - *lo) * 0.5;
+            if half >= 0.5 {
+                return 1.0;
+            }
+            let d = (x - c).rem_euclid(1.0);
+            let d = d.min(1.0 - d);
+            1.0 - ((d - half) / soft).clamp(0.0, 1.0)
+        } else {
+            let low = if *lo <= 0.0 { 1.0 } else { ((x - (*lo - soft)) / soft).clamp(0.0, 1.0) };
+            let high = if *hi >= 1.0 { 1.0 } else { 1.0 - ((x - *hi) / soft).clamp(0.0, 1.0) };
+            low * high
+        }
+    };
+    for k in 0..strips {
+        let x = (k as f32 + 0.5) / strips as f32;
+        let col = match band {
+            Band::Hue => hue_color(x),
+            Band::Sat => {
+                let v = |c: f32| ((0.5 + (c - 0.5) * x) * 235.0) as u8;
+                Color32::from_rgb(v(0.95), v(0.35), v(0.3))
+            }
+            Band::Lum => Color32::from_gray((x * 240.0) as u8 + 8),
+        };
+        let x0 = rect.left() + rect.width() * k as f32 / strips as f32;
+        let x1 = rect.left() + rect.width() * (k + 1) as f32 / strips as f32;
+        let r = Rect::from_min_max(pos2(x0, rect.top()), pos2(x1 + 0.5, rect.bottom()));
+        painter.rect_filled(r, 0.0, col);
+        let dim = if active { (1.0 - weight(x)) * 0.78 } else { 0.6 };
+        painter.rect_filled(r, 0.0, Color32::from_black_alpha((dim * 255.0) as u8));
+    }
+    let at = |v: f32| rect.left() + rect.width() * if band == Band::Hue { v.rem_euclid(1.0) } else { v.clamp(0.0, 1.0) };
+    if active {
+        for v in [*lo, *hi] {
+            let x = at(v);
+            painter.line_segment([pos2(x, rect.top() - 1.0), pos2(x, rect.bottom() + 1.0)], Stroke::new(2.0, Color32::WHITE));
+        }
+    }
+    painter.rect_stroke(rect, 2.0, Stroke::new(1.0, Color32::from_gray(70)), egui::StrokeKind::Outside);
+    if !active {
+        return false;
+    }
+    let id = resp.id.with("prise");
+    let mut grab: Option<BandGrab> = ui.data(|d| d.get_temp::<Option<BandGrab>>(id)).flatten();
+    if resp.drag_started() {
+        if let Some(q) = ui.input(|i| i.pointer.press_origin()) {
+            let near = |v: f32| (at(v) - q.x).abs() < 7.0;
+            grab = Some(if near(*lo) && !near(*hi) {
+                BandGrab::Low
+            } else if near(*hi) && !near(*lo) {
+                BandGrab::High
+            } else if near(*lo) {
+                // Les deux bords se touchent : on écarte du côté où l'on tire.
+                if q.x < at(*lo) { BandGrab::Low } else { BandGrab::High }
+            } else {
+                BandGrab::Middle
+            });
+        }
+    }
+    let mut changed = false;
+    if resp.dragged() {
+        if let Some(g) = grab {
+            let d = resp.drag_delta().x / rect.width();
+            if d != 0.0 {
+                match g {
+                    BandGrab::Low => *lo = (*lo + d).min(*hi - 0.01),
+                    BandGrab::High => *hi = (*hi + d).max(*lo + 0.01),
+                    BandGrab::Middle => {
+                        *lo += d;
+                        *hi += d;
+                    }
+                }
+                if band != Band::Hue {
+                    let w = *hi - *lo;
+                    if g == BandGrab::Middle {
+                        let shift = (-*lo).max(0.0) - (*hi - 1.0).max(0.0);
+                        *lo += shift;
+                        *hi += shift;
+                    }
+                    *lo = lo.clamp(0.0, 1.0);
+                    *hi = hi.clamp(0.0, 1.0);
+                    if *hi - *lo < 0.01 {
+                        *hi = (*lo + w.max(0.01)).min(1.0);
+                    }
+                } else {
+                    *hi = hi.min(*lo + 1.0);
+                }
+                changed = true;
+            }
+        }
+    }
+    if resp.drag_stopped() {
+        grab = None;
+    }
+    ui.data_mut(|d| d.insert_temp(id, grab));
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+    }
+    changed
+}
+
+/// Une ligne du qualificateur : case, nom, barre de plage, douceur.
+#[allow(clippy::too_many_arguments)]
+fn band_row(ui: &mut egui::Ui, band: Band, label: &str, tip: &str, used: &mut bool, lo: &mut f32, hi: &mut f32, soft: &mut f32) -> bool {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_min_width(LABEL_W);
+            changed |= ui.checkbox(used, label).on_hover_text(tip).changed();
+        });
+        changed |= range_bar(ui, band, lo, hi, *soft, *used);
+        ui.spacing_mut().slider_width = 40.0;
+        let max = if band == Band::Hue { 0.25 } else { 0.4 };
+        let r = ui.add_enabled(*used, egui::Slider::new(soft, 0.0..=max).show_value(false)).on_hover_text(format!("Douceur des bords : {:.2}\nDouble-clic : valeur d'origine", soft));
+        if r.double_clicked() {
+            *soft = if band == Band::Hue { 0.06 } else { 0.08 };
+            changed = true;
+        } else if r.changed() {
+            changed = true;
+        }
+    });
+    changed
+}
+
+fn qualifier_ui(ui: &mut egui::Ui, st: &mut State, q: &mut Qualifier, remove: &mut bool) -> Option<&'static str> {
+    let mut changed = None;
+    ui.horizontal(|ui| {
+        if ui.checkbox(&mut q.enabled, RichText::new("Qualificateur").strong().color(HEAD)).on_hover_text("Isoler une couleur : teinte, saturation, luminance").changed() {
+            changed = Some("Activer le qualificateur");
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.small_button("✕").on_hover_text("Retirer le qualificateur").clicked() {
+                *remove = true;
+            }
+        });
+    });
+    ui.horizontal_wrapped(|ui| {
+        for (extend, text, tip) in [(false, "Pipette", "Cliquez dans l'aperçu la couleur à isoler"), (true, "+ Élargir", "Cliquez une autre nuance à ajouter à la sélection")] {
+            let on = st.pick == Some(Pick::Qualifier { extend });
+            if ui.selectable_label(on, text).on_hover_text(tip).clicked() {
+                st.pick = if on { None } else { Some(Pick::Qualifier { extend }) };
+            }
+        }
+        if ui.checkbox(&mut q.invert, "Inverser").on_hover_text("Tout sauf la couleur choisie").changed() {
+            changed = Some("Inverser le qualificateur");
+        }
+    });
+    let (mut lo, mut hi) = (q.hue_center - q.hue_width * 0.5, q.hue_center + q.hue_width * 0.5);
+    if band_row(ui, Band::Hue, "Teinte", "Plage de teintes (elle fait le tour du cercle)", &mut q.use_hue, &mut lo, &mut hi, &mut q.hue_soft) {
+        q.hue_width = (hi - lo).clamp(0.01, 1.0);
+        q.hue_center = ((lo + hi) * 0.5).rem_euclid(1.0);
+        changed = Some("Qualificateur");
+    }
+    if band_row(ui, Band::Sat, "Saturation", "Plage de saturation (à gauche : les gris)", &mut q.use_sat, &mut q.sat_low, &mut q.sat_high, &mut q.sat_soft) {
+        changed = Some("Qualificateur");
+    }
+    if band_row(ui, Band::Lum, "Luminance", "Plage de luminance (à gauche : les noirs)", &mut q.use_lum, &mut q.lum_low, &mut q.lum_high, &mut q.lum_soft) {
+        changed = Some("Qualificateur");
+    }
+    egui::CollapsingHeader::new("Affinage du masque").default_open(false).show(ui, |ui| {
+        let rows: [(&str, &str, &mut f32, std::ops::RangeInclusive<f32>, usize); 3] = [
+            ("Flou", "Adoucit le masque (rayon en % de la hauteur de l'image)", &mut q.blur, 0.0..=10.0, 1),
+            ("Nettoyer noirs", "Supprime les points isolés pris par erreur", &mut q.clean_black, 0.0..=0.5, 2),
+            ("Nettoyer blancs", "Bouche les petits trous dans la zone choisie", &mut q.clean_white, 0.0..=0.5, 2),
+        ];
+        for (label, tip, v, range, digits) in rows {
+            if plain_row(ui, label, tip, v, range, 0.0, digits) {
+                changed = Some("Affinage du masque");
+            }
+        }
+    });
+    changed
+}
+
+fn windows_ui(ui: &mut egui::Ui, st: &mut State, windows: &mut Vec<Window>, t: Time, rate: FrameRate) -> Option<&'static str> {
+    let mut changed = None;
+    ui.label(RichText::new("Fenêtres").strong().color(HEAD)).on_hover_text("Limiter la correction à une zone ; plusieurs fenêtres s'additionnent");
+    ui.horizontal_wrapped(|ui| {
+        for kind in WindowKind::ALL {
+            let tip = match kind {
+                WindowKind::Ellipse => "Un visage, un objet : l'intérieur est corrigé",
+                WindowKind::Rectangle => "Une bande, un cadre",
+                WindowKind::Polygon => "Une forme libre : glissez ses sommets dans l'aperçu",
+                WindowKind::Gradient => "Un ciel, un sol : corrigé du côté de la flèche, en fondu",
+            };
+            if ui.button(format!("+ {}", kind.label())).on_hover_text(tip).clicked() {
+                windows.push(Window::new(kind));
+                st.color_window = Some(windows.len() - 1);
+                changed = Some("Ajouter une fenêtre");
+            }
+        }
+    });
+    let sel = selected_window(st, windows.len());
+    let mut remove = None;
+    let tol = half_frame(rate);
+    for (i, w) in windows.iter_mut().enumerate() {
+        ui.horizontal(|ui| {
+            if ui.checkbox(&mut w.enabled, "").on_hover_text("Activer la fenêtre").changed() {
+                changed = Some("Activer une fenêtre");
+            }
+            if ui.selectable_label(sel == Some(i), format!("{} {}", w.kind.label(), i + 1)).on_hover_text("La régler (poignées dans l'aperçu)").clicked() {
+                st.color_window = Some(i);
+            }
+            if ui.checkbox(&mut w.invert, "Inverser").on_hover_text("L'extérieur de la fenêtre").changed() {
+                changed = Some("Inverser une fenêtre");
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.small_button("✕").on_hover_text("Supprimer la fenêtre").clicked() {
+                    remove = Some(i);
+                }
+                if key_buttons(ui, &mut w.shape, t, rate) {
+                    changed = Some("Animer une fenêtre");
+                }
+            });
+        });
+        if sel == Some(i) {
+            let mut s = w.shape.value_at(t);
+            let before = s;
+            let soft_max = if w.kind == WindowKind::Gradient { 2.0 } else { 0.6 };
+            plain_row(ui, "Douceur", "Largeur du bord adouci (fraction de la hauteur de l'image)", &mut s.soft, 0.0..=soft_max, if w.kind == WindowKind::Gradient { 0.5 } else { 0.08 }, 2);
+            egui::CollapsingHeader::new("Position exacte").id_salt(("fenetre_position", i)).default_open(false).show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    let field = |ui: &mut egui::Ui, label: &str, v: &mut f32, speed: f64, suffix: &str| {
+                        ui.label(label);
+                        ui.add(egui::DragValue::new(v).speed(speed).max_decimals(3).suffix(suffix));
+                    };
+                    field(ui, "X", &mut s.x, 0.005, "");
+                    field(ui, "Y", &mut s.y, 0.005, "");
+                    if w.kind != WindowKind::Gradient {
+                        field(ui, "Larg.", &mut s.width, 0.005, "");
+                        field(ui, "Haut.", &mut s.height, 0.005, "");
+                    }
+                    field(ui, "Angle", &mut s.angle, 0.5, "°");
+                });
+                ui.label(RichText::new("Unité : la hauteur de l'image, depuis son centre.").color(Color32::GRAY).size(11.0));
+            });
+            s.width = s.width.max(0.01);
+            s.height = s.height.max(0.01);
+            s.soft = s.soft.max(0.0);
+            if s != before {
+                set_at(&mut w.shape, t, tol, s);
+                changed = Some("Régler une fenêtre");
+            }
+        }
+    }
+    if let Some(i) = remove {
+        windows.remove(i);
+        st.color_window = None;
+        changed = Some("Supprimer une fenêtre");
+    }
+    if !windows.is_empty() {
+        ui.label(RichText::new("Dans l'aperçu : glisser la fenêtre, ses poignées (taille, rotation) ; polygone : glisser un sommet, double-clic sur un côté = sommet, clic droit = le retirer.").color(Color32::GRAY).size(11.0));
+    }
+    changed
+}
+
+/// Fenêtre réglée : celle choisie, sinon la première.
+fn selected_window(st: &State, n: usize) -> Option<usize> {
+    st.color_window.filter(|i| *i < n).or((n > 0).then_some(0))
+}
+
+/// Ce que l'aperçu doit montrer pour la couche réglée : son masque (ou l'image qui y entre,
+/// pendant une pipette). `visible` : le panneau Couleur est à l'écran.
+pub fn mask_view(st: &State, visible: bool) -> Option<(GradeSlot, MaskView)> {
+    if !visible || st.color_layer == 0 {
+        return None;
+    }
+    let target = color_target(st)?;
+    let g = grade_of(&st.doc.project, target)?;
+    let layer = st.color_layer - 1;
+    g.layers.get(layer)?;
+    let style = if st.pick.is_some() { MaskStyle::Input } else { st.mask_style? };
+    let slot = match target {
+        FxTarget::Event(id) => GradeSlot::Event(id),
+        FxTarget::VideoTrack(id) => GradeSlot::Track(id),
+        _ => GradeSlot::Output,
+    };
+    Some((slot, MaskView { layer, style }))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Fenêtres dans l'aperçu
+
+/// Passage du repère des fenêtres (hauteurs d'image, depuis le centre de l'image étalonnée) à
+/// l'écran : une application affine (Pan/Crop compris pour un clip).
+#[derive(Clone, Copy)]
+struct Map {
+    o: Pos2,
+    /// Colonnes : images de (1, 0) et (0, 1).
+    a: Vec2,
+    b: Vec2,
+}
+
+impl Map {
+    fn screen(&self, p: [f32; 2]) -> Pos2 {
+        self.o + self.a * p[0] + self.b * p[1]
+    }
+
+    /// Déplacement à l'écran → déplacement dans le repère des fenêtres.
+    fn delta(&self, d: Vec2) -> [f32; 2] {
+        let det = self.a.x * self.b.y - self.b.x * self.a.y;
+        if det.abs() < 1e-9 {
+            return [0.0, 0.0];
+        }
+        [(d.x * self.b.y - self.b.x * d.y) / det, (self.a.x * d.y - d.x * self.a.y) / det]
+    }
+
+    fn window(&self, p: Pos2) -> [f32; 2] {
+        self.delta(p - self.o)
+    }
+}
+
+/// Repère des fenêtres de la cible, dans le rectangle `img` de l'aperçu.
+fn frame_map(st: &State, target: FxTarget, img: Rect) -> Option<Map> {
+    let p = &st.doc.project;
+    let (w, h) = (p.settings.width as f64, p.settings.height as f64);
+    let normalized: Box<dyn Fn(f64, f64) -> (f64, f64)> = match target {
+        FxTarget::Event(id) => {
+            let e = edit::video_event(p, id)?;
+            let (sw, sh) = st.rt.video(e.media).size();
+            let (sw, sh) = (sw as f64, sh as f64);
+            let local = local_time(st, target);
+            let (rect, stretch) = match &e.pan_crop {
+                Some(pc) => (pc.frame.value_at(local), pc.stretch_to_fill),
+                None => (CropRect::fit(sw as u32, sh as u32, w / h), false),
+            };
+            let (mut sx, mut sy) = (w / rect.width, h / rect.height);
+            if !stretch {
+                let k = sx.min(sy);
+                (sx, sy) = (k, k);
+            }
+            let (sin, cos) = rect.rotation.to_radians().sin_cos();
+            Box::new(move |u, v| {
+                let (x, y) = (sw / 2.0 + u * sh - rect.center_x, sh / 2.0 + v * sh - rect.center_y);
+                let (dx, dy) = (x * cos + y * sin, -x * sin + y * cos);
+                ((dx * sx + w / 2.0) / w, (dy * sy + h / 2.0) / h)
+            })
+        }
+        _ => Box::new(move |u, v| ((w / 2.0 + u * h) / w, (h / 2.0 + v * h) / h)),
+    };
+    let screen = |u: f64, v: f64| {
+        let (nx, ny) = normalized(u, v);
+        pos2(img.left() + nx as f32 * img.width(), img.top() + ny as f32 * img.height())
+    };
+    let o = screen(0.0, 0.0);
+    Some(Map { o, a: screen(1.0, 0.0) - o, b: screen(0.0, 1.0) - o })
+}
+
+/// Repère local d'une fenêtre → repère des fenêtres.
+fn to_world(s: &WindowShape, l: [f32; 2]) -> [f32; 2] {
+    let (sin, cos) = s.angle.to_radians().sin_cos();
+    [s.x + l[0] * cos - l[1] * sin, s.y + l[0] * sin + l[1] * cos]
+}
+
+fn to_local(s: &WindowShape, p: [f32; 2]) -> [f32; 2] {
+    let (sin, cos) = s.angle.to_radians().sin_cos();
+    let (dx, dy) = (p[0] - s.x, p[1] - s.y);
+    [dx * cos + dy * sin, -dx * sin + dy * cos]
+}
+
+/// Contour d'une fenêtre (repère des fenêtres), agrandi de `grow` (pour montrer la douceur).
+fn outline(w: &Window, s: &WindowShape, grow: f32) -> Vec<[f32; 2]> {
+    let (a, b) = ((s.width * 0.5 + grow).max(0.002), (s.height * 0.5 + grow).max(0.002));
+    let local: Vec<[f32; 2]> = match w.kind {
+        WindowKind::Ellipse => (0..72).map(|k| k as f32 / 72.0 * std::f32::consts::TAU).map(|t| [t.cos() * a, t.sin() * b]).collect(),
+        WindowKind::Rectangle => vec![[-a, -b], [a, -b], [a, b], [-a, b]],
+        WindowKind::Polygon => {
+            let k = |v: f32, half: f32| if half > 1e-6 { v * (half + grow) / half } else { v };
+            w.points.iter().map(|p| [k(p[0] * s.width, s.width * 0.5), k(p[1] * s.height, s.height * 0.5)]).collect()
+        }
+        WindowKind::Gradient => vec![[grow, -4.0], [grow, 4.0]],
+    };
+    local.into_iter().map(|l| to_world(s, l)).collect()
+}
+
+fn inside(w: &Window, s: &WindowShape, p: [f32; 2]) -> bool {
+    let l = to_local(s, p);
+    let (a, b) = ((s.width * 0.5).max(1e-4), (s.height * 0.5).max(1e-4));
+    match w.kind {
+        WindowKind::Ellipse => (l[0] / a).powi(2) + (l[1] / b).powi(2) <= 1.0,
+        WindowKind::Rectangle => l[0].abs() <= a && l[1].abs() <= b,
+        WindowKind::Polygon => {
+            let pts: Vec<[f32; 2]> = w.points.iter().map(|q| [q[0] * s.width, q[1] * s.height]).collect();
+            let mut c = false;
+            let mut j = pts.len().wrapping_sub(1);
+            for i in 0..pts.len() {
+                let (pi, pj) = (pts[i], pts[j]);
+                if (pi[1] > l[1]) != (pj[1] > l[1]) && l[0] < (pj[0] - pi[0]) * (l[1] - pi[1]) / (pj[1] - pi[1]) + pi[0] {
+                    c = !c;
+                }
+                j = i;
+            }
+            c
+        }
+        WindowKind::Gradient => l[0].abs() < 0.03,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Grab {
+    Move,
+    Width(f32),
+    Height(f32),
+    Rotate,
+    Vertex(usize),
+}
+
+/// Poignée de rotation et son point d'attache : au-dessus de la fenêtre, sinon (hors de la zone
+/// visible `bounds`) au-dessous, à droite ou à gauche, sinon près du centre.
+fn rotate_handle(map: &Map, w: &Window, s: &WindowShape, bounds: Rect) -> (Pos2, Pos2) {
+    let at = |l: [f32; 2]| map.screen(to_world(s, l));
+    let centre = at([0.0, 0.0]);
+    if w.kind == WindowKind::Gradient {
+        // La flèche du dégradé montre le côté corrigé.
+        return (centre, at([-0.15, 0.0]));
+    }
+    let (a, b) = (s.width * 0.5, s.height * 0.5);
+    let inner = bounds.shrink(8.0);
+    for edge in [[0.0, -b], [0.0, b], [a, 0.0], [-a, 0.0]] {
+        let anchor = at(edge);
+        let p = anchor + (anchor - centre).normalized() * 24.0;
+        if inner.contains(p) {
+            return (anchor, p);
+        }
+    }
+    (centre, centre + vec2(0.0, -30.0))
+}
+
+/// Poignées de la fenêtre choisie, à l'écran.
+fn handles(map: &Map, w: &Window, s: &WindowShape, bounds: Rect) -> Vec<(Grab, Pos2)> {
+    let at = |l: [f32; 2]| map.screen(to_world(s, l));
+    let centre = at([0.0, 0.0]);
+    let mut out = vec![(Grab::Rotate, rotate_handle(map, w, s, bounds).1)];
+    match w.kind {
+        WindowKind::Gradient => {}
+        _ => {
+            let (a, b) = (s.width * 0.5, s.height * 0.5);
+            let top = at([0.0, -b]);
+            if w.kind == WindowKind::Polygon {
+                for (i, p) in w.points.iter().enumerate() {
+                    out.push((Grab::Vertex(i), at([p[0] * s.width, p[1] * s.height])));
+                }
+            } else {
+                out.push((Grab::Width(1.0), at([a, 0.0])));
+                out.push((Grab::Width(-1.0), at([-a, 0.0])));
+                out.push((Grab::Height(1.0), at([0.0, b])));
+                out.push((Grab::Height(-1.0), top));
+            }
+        }
+    }
+    out.push((Grab::Move, centre));
+    out
+}
+
+/// Fenêtres de la couche réglée, dessinées sur l'aperçu `img` et déplaçables à la souris dans
+/// toute la zone d'aperçu `area` (les poignées peuvent sortir de l'image).
+pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
+    if st.pick.is_some() || st.color_layer == 0 {
+        return;
+    }
+    let Some(target) = color_target(st) else { return };
+    let Some(map) = frame_map(st, target, img) else { return };
+    let layer = st.color_layer - 1;
+    let Some(mut g) = grade_of(&st.doc.project, target).cloned() else { return };
+    let Some(l) = g.layers.get_mut(layer) else { return };
+    if l.windows.is_empty() {
+        return;
+    }
+    let t = local_time(st, target);
+    let tol = half_frame(st.doc.project.settings.frame_rate);
+    let sel = selected_window(st, l.windows.len());
+    let painter = ui.painter_at(area);
+
+    // Contours.
+    for (i, w) in l.windows.iter().enumerate() {
+        let s = w.shape.value_at(t);
+        let color = if sel == Some(i) { WINDOW_SELECTED } else { WINDOW_LINE };
+        let alpha = if w.enabled { 255 } else { 90 };
+        let color = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), alpha);
+        let closed = w.kind != WindowKind::Gradient;
+        let line = |pts: Vec<[f32; 2]>, stroke: Stroke| {
+            let pts: Vec<Pos2> = pts.into_iter().map(|p| map.screen(p)).collect();
+            if closed {
+                painter.add(egui::Shape::closed_line(pts, stroke));
+            } else {
+                painter.add(egui::Shape::line(pts, stroke));
+            }
+        };
+        // Ombre pour rester lisible sur une image claire.
+        line(outline(w, &s, 0.0), Stroke::new(3.0, Color32::from_black_alpha(110)));
+        line(outline(w, &s, 0.0), Stroke::new(1.5, color));
+        if s.soft > 0.002 {
+            let faint = Stroke::new(1.0, Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), alpha / 3));
+            line(outline(w, &s, s.soft * 0.5), faint);
+            line(outline(w, &s, -s.soft * 0.5), faint);
+        }
+        if w.kind == WindowKind::Gradient {
+            let (c, tip) = (map.screen(to_world(&s, [0.0, 0.0])), map.screen(to_world(&s, [-0.15, 0.0])));
+            painter.arrow(c, tip - c, Stroke::new(1.5, color));
+        }
+    }
+    if let Some(i) = sel {
+        let w = &l.windows[i];
+        let s = w.shape.value_at(t);
+        for (grab, p) in handles(&map, w, &s, area) {
+            match grab {
+                Grab::Rotate => {
+                    if w.kind != WindowKind::Gradient {
+                        painter.line_segment([rotate_handle(&map, w, &s, area).0, p], Stroke::new(1.0, WINDOW_SELECTED));
+                    }
+                    painter.circle(p, 5.0, Color32::from_rgb(40, 42, 50), Stroke::new(1.5, WINDOW_SELECTED));
+                }
+                Grab::Move => {
+                    painter.rect(Rect::from_center_size(p, vec2(9.0, 9.0)), 1.0, Color32::from_rgb(40, 42, 50), Stroke::new(1.5, WINDOW_SELECTED), egui::StrokeKind::Middle);
+                }
+                _ => {
+                    painter.circle(p, 4.5, WINDOW_SELECTED, Stroke::new(1.0, Color32::from_black_alpha(160)));
+                }
+            }
+        }
+    }
+
+    // Souris.
+    let resp = ui.interact(area, ui.scope_id().with("fenetres de couche"), Sense::click_and_drag());
+    let id = resp.id.with("prise");
+    let mut grab: Option<(usize, Grab)> = ui.data(|d| d.get_temp::<Option<(usize, Grab)>>(id)).flatten();
+    let hit = |q: Pos2, l: &Layer| -> Option<(usize, Grab)> {
+        if let Some(i) = sel {
+            let w = &l.windows[i];
+            let s = w.shape.value_at(t);
+            if let Some((g, _)) = handles(&map, w, &s, area).into_iter().find(|(_, p)| p.distance(q) < 9.0) {
+                return Some((i, g));
+            }
+        }
+        let p = map.window(q);
+        // La fenêtre choisie d'abord, puis les autres (la dernière est au-dessus).
+        let order = sel.into_iter().chain((0..l.windows.len()).rev());
+        order.into_iter().find(|i| inside(&l.windows[*i], &l.windows[*i].shape.value_at(t), p)).map(|i| (i, Grab::Move))
+    };
+    if let Some(q) = resp.hover_pos() {
+        if grab.is_none() {
+            match hit(q, l) {
+                Some((_, Grab::Move)) => ui.ctx().set_cursor_icon(egui::CursorIcon::Move),
+                Some(_) => ui.ctx().set_cursor_icon(egui::CursorIcon::Grab),
+                None => {}
+            }
+        }
+    }
+    let mut changed = false;
+    if resp.drag_started() {
+        grab = ui.input(|i| i.pointer.press_origin()).and_then(|q| hit(q, l));
+        if let Some((i, _)) = grab {
+            st.color_window = Some(i);
+        }
+    }
+    if resp.dragged() {
+        if let (Some((i, g)), Some(q)) = (grab, resp.interact_pointer_pos()) {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            let w = &mut l.windows[i];
+            let mut s = w.shape.value_at(t);
+            let d = map.delta(resp.drag_delta());
+            let p = map.window(q);
+            match g {
+                Grab::Move => {
+                    s.x += d[0];
+                    s.y += d[1];
+                }
+                Grab::Width(sign) => {
+                    let ld = to_local(&WindowShape { x: 0.0, y: 0.0, ..s }, d);
+                    s.width = (s.width + 2.0 * sign * ld[0]).max(0.01);
+                }
+                Grab::Height(sign) => {
+                    let ld = to_local(&WindowShape { x: 0.0, y: 0.0, ..s }, d);
+                    s.height = (s.height + 2.0 * sign * ld[1]).max(0.01);
+                }
+                Grab::Rotate => {
+                    // Rotation relative : l'angle balayé par la souris autour du centre.
+                    let before = map.window(q - resp.drag_delta());
+                    let turn = |p: [f32; 2]| (p[1] - s.y).atan2(p[0] - s.x).to_degrees();
+                    let d = (turn(p) - turn(before) + 540.0).rem_euclid(360.0) - 180.0;
+                    s.angle = (s.angle + d + 540.0).rem_euclid(360.0) - 180.0;
+                }
+                Grab::Vertex(k) => {
+                    let lp = to_local(&s, p);
+                    if let Some(v) = w.points.get_mut(k) {
+                        *v = [lp[0] / s.width.max(1e-4), lp[1] / s.height.max(1e-4)];
+                    }
+                }
+            }
+            if s != w.shape.value_at(t) {
+                set_at(&mut w.shape, t, tol, s);
+            }
+            changed = true;
+        }
+    }
+    if resp.drag_stopped() {
+        grab = None;
+    }
+    ui.data_mut(|d| d.insert_temp(id, grab));
+    // Polygone : double-clic sur un côté = nouveau sommet ; clic droit sur un sommet = le retirer.
+    let mut step: Option<&'static str> = None;
+    if let (Some(i), Some(q)) = (sel, resp.interact_pointer_pos().or(resp.hover_pos())) {
+        let w = &mut l.windows[i];
+        if w.kind == WindowKind::Polygon {
+            let s = w.shape.value_at(t);
+            let screen: Vec<Pos2> = w.points.iter().map(|p| map.screen(to_world(&s, [p[0] * s.width, p[1] * s.height]))).collect();
+            if resp.secondary_clicked() && w.points.len() > 3 {
+                if let Some(k) = screen.iter().position(|p| p.distance(q) < 9.0) {
+                    w.points.remove(k);
+                    step = Some("Retirer un sommet");
+                }
+            } else if resp.double_clicked() {
+                let n = screen.len();
+                let best = (0..n)
+                    .map(|k| {
+                        let (a, b) = (screen[k], screen[(k + 1) % n]);
+                        let ab = b - a;
+                        let u = ((q - a).dot(ab) / ab.length_sq().max(1e-6)).clamp(0.0, 1.0);
+                        (k, (a + ab * u).distance(q))
+                    })
+                    .min_by(|x, y| x.1.total_cmp(&y.1));
+                if let Some((k, dist)) = best.filter(|(_, d)| *d < 10.0) {
+                    let lp = to_local(&s, map.window(q));
+                    w.points.insert(k + 1, [lp[0] / s.width.max(1e-4), lp[1] / s.height.max(1e-4)]);
+                    let _ = dist;
+                    step = Some("Ajouter un sommet");
+                }
+            }
+        }
+    }
+    if changed || step.is_some() {
+        if let Some(s) = slot(&mut st.doc.project, target) {
+            *s = Some(g);
+            st.live(step.unwrap_or("Placer une fenêtre"));
+        }
+    }
+}
+
+/// Pipette dans une couche : l'aperçu montrait l'image qui y entre, la couleur cliquée est donc
+/// celle que la couche lit.
+pub fn picked_in_layer(l: &mut Layer, pick: Pick, rgb: [f32; 3], t: Time, tol: Time) -> Option<String> {
+    match pick {
+        Pick::Qualifier { extend } => {
+            let q = l.qualifier.get_or_insert_with(Qualifier::default);
+            q.pick(rgb, extend);
+            let (h, s) = rveg_video::color::hue_sat(rgb);
+            Some(if extend {
+                "Sélection élargie à cette nuance.".to_owned()
+            } else if q.use_hue {
+                format!("Couleur isolée : teinte {:.0}°, saturation {:.0} %. Réglez les plages au besoin ; « Masque : surbrillance » montre la sélection.", h * 360.0, s * 100.0)
+            } else {
+                "Gris isolé (par saturation et luminance).".to_owned()
+            })
+        }
+        Pick::WhiteBalance => {
+            let lin = rveg_video::color::GradeOp::new(&Grade { input: ColorSpace::Rec709, ..Grade::default() }, t, ColorSpace::Rec709, None).input_linear(rgb);
+            let (temp, tint) = rveg_video::color::neutralize(lin)?;
+            let (temp, tint) = (temp.clamp(-2.0, 2.0), tint.clamp(-2.0, 2.0));
+            set_at(&mut l.correction.temperature, t, tol, temp);
+            set_at(&mut l.correction.tint, t, tol, tint);
+            Some(format!("Balance des blancs de la couche : température {temp:+.2}, teinte {tint:+.2}"))
+        }
+        Pick::Curve(_) => None,
+    }
+}

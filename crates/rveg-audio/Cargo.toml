@@ -1,0 +1,12 @@
+[package]
+name = "rveg-audio"
+description = "Rustyveg : effets audio (SFX), sources et mixage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+rveg-core.workspace = true

@@ -1,0 +1,542 @@
+//! Effets vidéo (priorité n°5), sous forme de plug-ins à paramètres déclarés.
+//!
+//! Un effet est **sans état** : l'image `n` ne dépend que de l'image source, des paramètres et du
+//! temps. C'est ce qui permet de rendre n'importe quelle image dans n'importe quel ordre, en
+//! parallèle, avec un aperçu identique à l'export.
+//!
+//! Les paramètres exprimés en pixels sont multipliés par [`FxContext::scale`] : un flou de 10 px
+//! sur un projet 1080p reste visuellement identique dans un aperçu à demi-résolution.
+
+use std::fmt::Debug;
+use std::sync::Arc;
+
+use rveg_core::{FrameRate, ParamSpec, Params, PluginInfo, Time};
+
+use crate::text::{draw_label, text_height, text_width};
+use crate::{Frame, Rgba};
+
+/// Contexte de rendu passé aux effets et transitions.
+#[derive(Copy, Clone, Debug)]
+pub struct FxContext {
+    /// Temps local au propriétaire de la chaîne (événement, piste ou sortie).
+    pub time: Time,
+    /// Pixels de rendu par pixel de projet (1 = pleine résolution, 0,5 = aperçu « demi »).
+    pub scale: f32,
+    pub frame_rate: FrameRate,
+}
+
+impl FxContext {
+    /// Contexte pleine résolution à 30 i/s (tests, outils).
+    pub fn at(time: Time) -> FxContext {
+        FxContext { time, scale: 1.0, frame_rate: FrameRate::FPS_30 }
+    }
+}
+
+pub trait VideoFx: Debug + Send + Sync {
+    fn info(&self) -> &'static PluginInfo;
+    /// Traite l'image en place.
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext);
+}
+
+/// Tous les effets vidéo intégrés.
+pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
+    vec![
+        Arc::new(BrightnessContrast),
+        Arc::new(ColorCorrector),
+        Arc::new(BlackAndWhite),
+        Arc::new(Sepia),
+        Arc::new(Invert),
+        Arc::new(GaussianBlur),
+        Arc::new(Sharpen),
+        Arc::new(Glow),
+        Arc::new(ChromaKey),
+        Arc::new(Vignette),
+        Arc::new(Pixelate),
+        Arc::new(Shake),
+        Arc::new(Timecode),
+    ]
+}
+
+fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+}
+
+fn luma3(c: [f32; 3]) -> f32 {
+    0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+}
+
+macro_rules! plugin {
+    ($name:ident, $id:literal, $label:literal, $cat:literal, [$($spec:expr),* $(,)?]) => {
+        #[derive(Debug, Clone, Copy)]
+        pub struct $name;
+        impl $name {
+            pub const INFO: PluginInfo = PluginInfo { id: $id, name: $label, category: $cat, params: &[$($spec),*] };
+        }
+    };
+}
+
+plugin!(BrightnessContrast, "rveg.brightness_contrast", "Luminosité et contraste", "Couleur", [
+    ParamSpec::float("brightness", "Luminosité", "", -1.0, 1.0, 0.0),
+    ParamSpec::float("contrast", "Contraste", "", -1.0, 1.0, 0.0),
+]);
+
+impl VideoFx for BrightnessContrast {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let (b, c) = (p.float("brightness", ctx.time), 1.0 + p.float("contrast", ctx.time));
+        frame.map_straight(|rgb| rgb.map(|v| (v - 0.5) * c + 0.5 + b));
+    }
+}
+
+plugin!(ColorCorrector, "rveg.color_corrector", "Correcteur colorimétrique", "Couleur", [
+    ParamSpec::float("saturation", "Saturation", "", 0.0, 4.0, 1.0),
+    ParamSpec::float("gamma", "Gamma", "", 0.1, 4.0, 1.0),
+    ParamSpec::float("gain", "Gain", "", 0.0, 4.0, 1.0),
+    ParamSpec::float("offset", "Décalage", "", -1.0, 1.0, 0.0),
+    ParamSpec::color("tint", "Teinte", [1.0, 1.0, 1.0, 1.0]),
+]);
+
+impl VideoFx for ColorCorrector {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let t = ctx.time;
+        let sat = p.float("saturation", t);
+        let inv_gamma = 1.0 / p.float("gamma", t);
+        let (gain, offset) = (p.float("gain", t), p.float("offset", t));
+        let tint = p.color("tint");
+        frame.map_straight(|rgb| {
+            let mut c = [0.0; 3];
+            for i in 0..3 {
+                c[i] = (rgb[i] * gain * tint[i] + offset).max(0.0).powf(inv_gamma);
+            }
+            let y = luma3(c);
+            c.map(|v| y + (v - y) * sat)
+        });
+    }
+}
+
+plugin!(BlackAndWhite, "rveg.black_white", "Noir et blanc", "Couleur", [
+    ParamSpec::float("amount", "Dosage", "", 0.0, 1.0, 1.0),
+]);
+
+impl VideoFx for BlackAndWhite {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let k = p.float("amount", ctx.time);
+        frame.map_straight(|c| mix3(c, [luma3(c); 3], k));
+    }
+}
+
+plugin!(Sepia, "rveg.sepia", "Sépia", "Couleur", [ParamSpec::float("amount", "Dosage", "", 0.0, 1.0, 1.0)]);
+
+impl VideoFx for Sepia {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let k = p.float("amount", ctx.time);
+        frame.map_straight(|c| {
+            let s = [
+                0.393 * c[0] + 0.769 * c[1] + 0.189 * c[2],
+                0.349 * c[0] + 0.686 * c[1] + 0.168 * c[2],
+                0.272 * c[0] + 0.534 * c[1] + 0.131 * c[2],
+            ];
+            mix3(c, s, k)
+        });
+    }
+}
+
+plugin!(Invert, "rveg.invert", "Négatif", "Couleur", [ParamSpec::float("amount", "Dosage", "", 0.0, 1.0, 1.0)]);
+
+impl VideoFx for Invert {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let k = p.float("amount", ctx.time);
+        if k > 0.0 {
+            frame.map_straight(|c| mix3(c, c.map(|v| 1.0 - v), k));
+        }
+    }
+}
+
+plugin!(GaussianBlur, "rveg.gaussian_blur", "Flou gaussien", "Flou", [
+    ParamSpec::float("radius", "Rayon", "px", 0.0, 200.0, 8.0),
+]);
+
+impl VideoFx for GaussianBlur {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let sigma = p.float("radius", ctx.time) * ctx.scale / 3.0;
+        if sigma > 0.15 {
+            *frame = gaussian_blur(frame, sigma);
+        }
+    }
+}
+
+plugin!(Sharpen, "rveg.sharpen", "Netteté", "Flou", [
+    ParamSpec::float("amount", "Intensité", "", 0.0, 5.0, 1.0),
+    ParamSpec::float("radius", "Rayon", "px", 0.0, 50.0, 2.0),
+]);
+
+impl VideoFx for Sharpen {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let k = p.float("amount", ctx.time);
+        let sigma = p.float("radius", ctx.time) * ctx.scale / 3.0;
+        if k <= 0.0 || sigma <= 0.15 {
+            return;
+        }
+        let blurred = gaussian_blur(frame, sigma);
+        for (px, b) in frame.pixels_mut().iter_mut().zip(blurred.pixels()) {
+            let a = px.a;
+            *px = *px + (*px + b.scale(-1.0)).scale(k);
+            px.a = a;
+        }
+    }
+}
+
+plugin!(Glow, "rveg.glow", "Lueur", "Lumière", [
+    ParamSpec::float("threshold", "Seuil", "", 0.0, 0.99, 0.7),
+    ParamSpec::float("intensity", "Intensité", "", 0.0, 5.0, 0.8),
+    ParamSpec::float("radius", "Rayon", "px", 0.0, 200.0, 12.0),
+]);
+
+impl VideoFx for Glow {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let t = ctx.time;
+        let (th, k) = (p.float("threshold", t), p.float("intensity", t));
+        let sigma = p.float("radius", t) * ctx.scale / 3.0;
+        if k <= 0.0 {
+            return;
+        }
+        let mut bright = frame.clone();
+        bright.map_in_place(|c| {
+            let f = |v: f32| (v - th * c.a).max(0.0) / (1.0 - th);
+            Rgba { r: f(c.r), g: f(c.g), b: f(c.b), a: 0.0 }
+        });
+        let halo = if sigma > 0.15 { gaussian_blur(&bright, sigma) } else { bright };
+        for (px, h) in frame.pixels_mut().iter_mut().zip(halo.pixels()) {
+            px.r += h.r * k;
+            px.g += h.g * k;
+            px.b += h.b * k;
+        }
+    }
+}
+
+plugin!(ChromaKey, "rveg.chroma_key", "Incrustation chromatique", "Incrustation", [
+    ParamSpec::color("key", "Couleur clé", [0.0, 1.0, 0.0, 1.0]),
+    ParamSpec::float("tolerance", "Tolérance", "", 0.0, 1.0, 0.25),
+    ParamSpec::float("softness", "Douceur", "", 0.0, 1.0, 0.1),
+]);
+
+impl VideoFx for ChromaKey {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let chroma = |c: [f32; 3]| {
+            let y = luma3(c);
+            ((c[2] - y) * 0.5389, (c[0] - y) * 0.6350)
+        };
+        let key = p.color("key");
+        let (kb, kr) = chroma([key[0], key[1], key[2]]);
+        let tol = p.float("tolerance", ctx.time);
+        let soft = p.float("softness", ctx.time).max(1e-4);
+        for px in frame.pixels_mut() {
+            if px.a <= 1e-6 {
+                continue;
+            }
+            let (cb, cr) = chroma(px.straight());
+            let d = ((cb - kb).powi(2) + (cr - kr).powi(2)).sqrt();
+            *px = px.scale(((d - tol) / soft).clamp(0.0, 1.0));
+        }
+    }
+}
+
+plugin!(Vignette, "rveg.vignette", "Vignettage", "Stylisation", [
+    ParamSpec::float("amount", "Intensité", "", 0.0, 1.0, 0.5),
+    ParamSpec::float("radius", "Rayon", "", 0.0, 1.5, 0.75),
+    ParamSpec::float("softness", "Douceur", "", 0.0, 1.5, 0.5),
+]);
+
+impl VideoFx for Vignette {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let t = ctx.time;
+        let (amount, radius) = (p.float("amount", t), p.float("radius", t));
+        let soft = p.float("softness", t).max(1e-3);
+        let (w, h) = (frame.width() as f32, frame.height() as f32);
+        let half_diag = (w * w + h * h).sqrt() / 2.0;
+        let width = frame.width();
+        for (i, px) in frame.pixels_mut().iter_mut().enumerate() {
+            let (x, y) = ((i as u32 % width) as f32 + 0.5, (i as u32 / width) as f32 + 0.5);
+            let d = ((x - w / 2.0).powi(2) + (y - h / 2.0).powi(2)).sqrt() / half_diag;
+            let e = ((d - radius + soft / 2.0) / soft).clamp(0.0, 1.0);
+            let k = 1.0 - amount * e * e * (3.0 - 2.0 * e);
+            let a = px.a;
+            *px = px.scale(k);
+            px.a = a;
+        }
+    }
+}
+
+plugin!(Pixelate, "rveg.pixelate", "Pixelliser", "Stylisation", [
+    ParamSpec::float("size", "Taille des blocs", "px", 1.0, 256.0, 12.0),
+]);
+
+impl VideoFx for Pixelate {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let size = (p.float("size", ctx.time) * ctx.scale).round().max(1.0) as u32;
+        if size <= 1 {
+            return;
+        }
+        let (w, h) = frame.size();
+        for by in (0..h).step_by(size as usize) {
+            for bx in (0..w).step_by(size as usize) {
+                let (x1, y1) = ((bx + size).min(w), (by + size).min(h));
+                let mut acc = Rgba::TRANSPARENT;
+                for y in by..y1 {
+                    for x in bx..x1 {
+                        acc = acc + frame.get(x, y);
+                    }
+                }
+                let avg = acc.scale(1.0 / ((x1 - bx) * (y1 - by)) as f32);
+                for y in by..y1 {
+                    for x in bx..x1 {
+                        frame.set(x, y, avg);
+                    }
+                }
+            }
+        }
+    }
+}
+
+plugin!(Shake, "rveg.shake", "Tremblement", "Mouvement", [
+    ParamSpec::float("amplitude", "Amplitude", "px", 0.0, 200.0, 8.0),
+    ParamSpec::float("rotation", "Rotation", "°", 0.0, 45.0, 0.0),
+    ParamSpec::float("frequency", "Fréquence", "Hz", 0.1, 60.0, 12.0),
+    ParamSpec::float("seed", "Graine", "", 0.0, 9999.0, 1.0),
+]);
+
+impl VideoFx for Shake {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let t = ctx.time;
+        let amp = p.float("amplitude", t) * ctx.scale;
+        let rot = p.float("rotation", t);
+        if amp < 1e-3 && rot < 1e-3 {
+            return;
+        }
+        let seed = p.float("seed", t) as u32;
+        let x = t.seconds() as f32 * p.float("frequency", t);
+        let dx = amp * value_noise(x, seed);
+        let dy = amp * value_noise(x, seed.wrapping_add(17));
+        let (sin, cos) = (rot * value_noise(x, seed.wrapping_add(31))).to_radians().sin_cos();
+        let src = frame.clone();
+        let (cx, cy) = (src.width() as f32 / 2.0, src.height() as f32 / 2.0);
+        let (maxx, maxy) = (src.width() as f32 - 0.5, src.height() as f32 - 0.5);
+        *frame = Frame::from_fn(src.width(), src.height(), |ox, oy| {
+            let (px, py) = (ox as f32 + 0.5 - cx - dx, oy as f32 + 0.5 - cy - dy);
+            // Les bords révélés reprennent le pixel le plus proche (pas de bandes noires).
+            let (sx, sy) = (cx + px * cos + py * sin, cy - px * sin + py * cos);
+            src.sample(sx.clamp(0.5, maxx), sy.clamp(0.5, maxy))
+        });
+    }
+}
+
+/// Bruit de valeur 1D lissé, dans [−1, 1].
+fn value_noise(x: f32, seed: u32) -> f32 {
+    let hash = |i: i32| {
+        let mut h = (i as u32).wrapping_mul(0x9E37_79B9) ^ seed.wrapping_mul(0x85EB_CA6B);
+        h ^= h >> 15;
+        h = h.wrapping_mul(0x2C1B_3C6D);
+        h ^= h >> 12;
+        (h & 0xFFFF) as f32 / 32767.5 - 1.0
+    };
+    let i = x.floor();
+    let f = x - i;
+    let s = f * f * (3.0 - 2.0 * f);
+    hash(i as i32) + (hash(i as i32 + 1) - hash(i as i32)) * s
+}
+
+const CORNERS: &[&str] = &["Haut gauche", "Haut droite", "Bas gauche", "Bas droite"];
+
+plugin!(Timecode, "rveg.timecode", "Code temporel", "Texte", [
+    ParamSpec::float("size", "Taille", "", 1.0, 8.0, 2.0),
+    ParamSpec::choice("corner", "Position", CORNERS, 3),
+]);
+
+impl VideoFx for Timecode {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let scale = (p.float("size", ctx.time) * ctx.scale).round().max(1.0) as u32;
+        let tc = ctx.frame_rate.timecode(ctx.time);
+        let margin = 4 * scale as i64;
+        let (w, h) = (text_width(&tc, scale) as i64, text_height(scale) as i64);
+        let corner = p.choice("corner");
+        let x = if corner % 2 == 0 { margin } else { frame.width() as i64 - w - margin };
+        let y = if corner < 2 { margin } else { frame.height() as i64 - h - margin };
+        draw_label(frame, x, y, scale, Rgba::WHITE, &tc);
+    }
+}
+
+/// Flou gaussien séparable, bords étendus. Partagé par le flou, la netteté et la lueur.
+pub fn gaussian_blur(src: &Frame, sigma: f32) -> Frame {
+    let radius = (sigma * 3.0).ceil() as i64;
+    let mut kernel: Vec<f32> = (-radius..=radius).map(|i| (-(i * i) as f32 / (2.0 * sigma * sigma)).exp()).collect();
+    let sum: f32 = kernel.iter().sum();
+    kernel.iter_mut().for_each(|k| *k /= sum);
+    let (w, h) = src.size();
+    let pass = |img: &Frame, horizontal: bool| {
+        Frame::from_fn(w, h, |x, y| {
+            let mut acc = Rgba::TRANSPARENT;
+            for (k, weight) in kernel.iter().enumerate() {
+                let o = k as i64 - radius;
+                let c = if horizontal {
+                    img.get_clamped(x as i64 + o, y as i64)
+                } else {
+                    img.get_clamped(x as i64, y as i64 + o)
+                };
+                acc = acc + c.scale(*weight);
+            }
+            acc
+        })
+    };
+    pass(&pass(src, true), false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rveg_core::params::values;
+    use rveg_core::{Curve, Envelope, ParamValues};
+
+    fn checker() -> Frame {
+        Frame::from_fn(32, 32, |x, y| if (x / 4 + y / 4) % 2 == 0 { Rgba::BLACK } else { Rgba::WHITE })
+    }
+
+    fn run(fx: &dyn VideoFx, frame: &mut Frame, v: &ParamValues, t: f64) {
+        fx.apply(frame, &Params::new(fx.info().params, v), &FxContext::at(Time::from_seconds(t)));
+    }
+
+    #[test]
+    fn identifiers_are_unique_and_params_declared() {
+        let all = builtin();
+        let mut ids: Vec<_> = all.iter().map(|f| f.info().id).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), all.len());
+        // Avec les valeurs par défaut, aucun effet ne panique.
+        for fx in all {
+            let mut f = checker();
+            run(fx.as_ref(), &mut f, &rveg_core::params::defaults(fx.info().params), 0.4);
+        }
+    }
+
+    #[test]
+    fn neutral_settings_do_not_change_the_image() {
+        let src = checker();
+        let cases: Vec<(Arc<dyn VideoFx>, ParamValues)> = vec![
+            (Arc::new(BrightnessContrast), ParamValues::new()),
+            (Arc::new(ColorCorrector), ParamValues::new()),
+            (Arc::new(BlackAndWhite), values([("amount", 0.0.into())])),
+            (Arc::new(Sepia), values([("amount", 0.0.into())])),
+            (Arc::new(Invert), values([("amount", 0.0.into())])),
+            (Arc::new(GaussianBlur), values([("radius", 0.0.into())])),
+            (Arc::new(Sharpen), values([("amount", 0.0.into())])),
+            (Arc::new(Glow), values([("intensity", 0.0.into())])),
+            (Arc::new(Vignette), values([("amount", 0.0.into())])),
+            (Arc::new(Pixelate), values([("size", 1.0.into())])),
+            (Arc::new(Shake), values([("amplitude", 0.0.into())])),
+        ];
+        for (fx, v) in cases {
+            let mut f = src.clone();
+            run(fx.as_ref(), &mut f, &v, 0.3);
+            for (a, b) in f.pixels().iter().zip(src.pixels()) {
+                assert!((a.r - b.r).abs() < 1e-4 && (a.a - b.a).abs() < 1e-6, "{}", fx.info().name);
+            }
+        }
+    }
+
+    #[test]
+    fn blur_preserves_energy_and_softens_edges() {
+        let src = checker();
+        let out = gaussian_blur(&src, 2.0);
+        let sum = |f: &Frame| f.pixels().iter().map(|p| p.r).sum::<f32>();
+        assert!((sum(&out) - sum(&src)).abs() / sum(&src) < 0.02);
+        let p = out.get(4, 10).r;
+        assert!(p > 0.2 && p < 0.8, "bord adouci : {p}");
+    }
+
+    #[test]
+    fn pixel_parameters_follow_the_preview_scale() {
+        // Un flou de 8 px à mi-résolution doit ressembler au flou de 8 px réduit.
+        let big = Frame::from_fn(64, 64, |x, y| if (x / 8 + y / 8) % 2 == 0 { Rgba::BLACK } else { Rgba::WHITE });
+        let v = values([("radius", 8.0.into())]);
+        let mut full = big.clone();
+        GaussianBlur.apply(&mut full, &Params::new(GaussianBlur::INFO.params, &v), &FxContext::at(Time::ZERO));
+        let mut half = big.downscale(32, 32);
+        let ctx = FxContext { scale: 0.5, ..FxContext::at(Time::ZERO) };
+        GaussianBlur.apply(&mut half, &Params::new(GaussianBlur::INFO.params, &v), &ctx);
+        let reference = full.downscale(32, 32);
+        let err: f32 = half.pixels().iter().zip(reference.pixels()).map(|(a, b)| (a.r - b.r).abs()).sum::<f32>() / 1024.0;
+        assert!(err < 0.03, "écart moyen {err}");
+    }
+
+    #[test]
+    fn black_and_white_removes_saturation() {
+        let mut f = Frame::filled(4, 4, Rgba::rgb(1.0, 0.2, 0.1));
+        run(&BlackAndWhite, &mut f, &ParamValues::new(), 0.0);
+        let p = f.get(0, 0);
+        assert!((p.r - p.g).abs() < 1e-6 && (p.g - p.b).abs() < 1e-6);
+    }
+
+    #[test]
+    fn chroma_key_removes_green_keeps_skin() {
+        let mut f = Frame::from_fn(2, 1, |x, _| if x == 0 { Rgba::rgb(0.1, 0.8, 0.15) } else { Rgba::rgb(0.9, 0.6, 0.5) });
+        run(&ChromaKey, &mut f, &ParamValues::new(), 0.0);
+        assert_eq!(f.get(0, 0).a, 0.0);
+        assert_eq!(f.get(1, 0).a, 1.0);
+    }
+
+    #[test]
+    fn animated_parameters_follow_their_envelope() {
+        let env = Envelope::ramp(Time::ZERO, 0.0, Time::from_seconds(1.0), 1.0, Curve::Linear);
+        let mut a = Frame::filled(1, 1, Rgba::BLACK);
+        run(&Invert, &mut a, &values([("amount", env.into())]), 0.25);
+        assert!((a.get(0, 0).r - 0.25).abs() < 1e-6);
+    }
+
+    #[test]
+    fn shake_is_deterministic() {
+        let v = values([("amplitude", 6.0.into()), ("rotation", 2.0.into()), ("seed", 7.0.into())]);
+        let (mut a, mut b) = (checker(), checker());
+        run(&Shake, &mut a, &v, 0.4);
+        run(&Shake, &mut b, &v, 0.4);
+        assert_eq!(a, b);
+        assert_ne!(a, checker());
+    }
+}

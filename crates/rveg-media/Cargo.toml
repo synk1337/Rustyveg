@@ -1,0 +1,15 @@
+[package]
+name = "rveg-media"
+description = "Rustyveg : import et export des médias via FFmpeg, hors processus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+rveg-core.workspace = true
+rveg-video.workspace = true
+rveg-audio.workspace = true
+serde_json.workspace = true

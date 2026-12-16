@@ -1,0 +1,46 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/rveg-core",
+    "crates/rveg-video",
+    "crates/rveg-audio",
+    "crates/rveg-media",
+    "crates/rveg-engine",
+    "crates/rustyveg-cli",
+    "crates/rustyveg-app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/synk1337/Rustyveg"
+authors = ["The Rustyveg contributors"]
+
+[workspace.dependencies]
+rveg-core = { path = "crates/rveg-core" }
+rveg-video = { path = "crates/rveg-video" }
+rveg-audio = { path = "crates/rveg-audio" }
+rveg-media = { path = "crates/rveg-media" }
+rveg-engine = { path = "crates/rveg-engine" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Les tests rendent de vraies images : un minimum d'optimisation les garde rapides.
+[profile.dev]
+opt-level = 1
+
+# Les dépendances (interface, audio) sont toujours optimisées, même en debug.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+debug = "line-tables-only"
+
+# Les binaires publiés (zip, installeur) : sans informations de débogage, liés en une fois.
+[profile.dist]
+inherits = "release"
+debug = false
+strip = true
+lto = "thin"

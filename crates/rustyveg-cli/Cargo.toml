@@ -1,0 +1,19 @@
+[package]
+name = "rustyveg-cli"
+description = "Rustyveg : démo en ligne de commande (rendu PNG, WAV, Y4M)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "rustyveg-render"
+path = "src/main.rs"
+
+[dependencies]
+rveg-core.workspace = true
+rveg-video.workspace = true
+rveg-audio.workspace = true
+rveg-engine.workspace = true

@@ -1,0 +1,426 @@
+# Rustyveg — note d'architecture
+
+> Objectif : un logiciel de montage libre, écrit en Rust, qui garde **ce qui fait préférer Vegas
+> à Premiere Pro** — pas une copie de Vegas. Formats de fichiers maison, pas d'import `.veg`.
+> Priorités : vélocité, SFX, Pan/Crop, transitions, effets vidéo.
+
+## 0. L'ADN à garder (et ce qu'on ne copie pas)
+
+Les principes qui guident chaque choix d'interface :
+
+1. **Tout se passe sur la timeline.** Poignées de fondu aux coins de l'événement, chevauchement =
+   fondu enchaîné, enveloppes (vélocité, volume, pan, opacité) dessinées directement sur l'événement.
+2. **Zéro cérémonie.** Pas de séquence ni de chutier imposés : on glisse un fichier, il est sur la
+   timeline ; cadences, tailles et formats mélangés sans conversion préalable.
+3. **La vitesse au bout de la souris.** Ctrl + glisser le bord d'un événement change sa vitesse ;
+   l'enveloppe de vélocité fait les rampes.
+4. **Les outils sont sur l'événement.** Boutons FX et Pan/Crop sur l'événement lui-même.
+5. **Un vrai moteur audio.** Précision à l'échantillon, effets de piste, fondus enchaînés automatiques.
+6. **Le clavier d'abord.** `S` couper, `J`/`K`/`L`, `Ctrl+Z` illimité, édition ondulante facultative.
+7. **Léger et stable.** Ouverture instantanée, peu de concepts, et aucun crash qui fait perdre du travail.
+
+Ce qu'on ne reprend pas : le code, les ressources graphiques, les noms de préréglages, et les
+défauts (fenêtres modales bloquantes, dépendance au GPU sans repli, plug-ins dans le même processus).
+
+**Vegas 2026 comme référence, en boîte noire.** Le droit français autorise celui qui a la licence
+d'un logiciel à l'observer, l'étudier et le tester pendant son utilisation normale pour en comprendre
+les principes (art. L122-6-1 III du CPI). On s'en sert donc pour **mesurer** (rendus de projets de
+test, comparés image par image et échantillon par échantillon), pas pour le décompiler : du code
+dérivé d'un désassemblage exposerait tout le projet libre à une plainte. L'API de script officielle
+de Vegas peut générer ces projets de test automatiquement.
+
+## 1. Verdict de l'exploration
+
+**C'est faisable, et Rust est un bon choix — mais pas pour les raisons qu'on croit.**
+
+- Les cinq fonctions prioritaires ne sont *pas* la partie difficile. Le prototype de ce dépôt
+  les implémente toutes, testées, en environ 5 000 lignes sans aucune dépendance, et rend la démo
+  en 640×360 à **40 images/s sur CPU** avec un flou de mouvement à 6 sous-images (Ryzen 9 9900X).
+- Les parties difficiles d'un logiciel de montage sont ailleurs : **décodage** précis à l'image près
+  (GOP longs, cadence variable des téléphones), **lecture temps réel** synchronisée A/V,
+  **pipeline GPU**, et une **timeline** aussi réactive que celle de Vegas.
+- Le gain principal de Rust est la **stabilité** : pas de corruption mémoire, parallélisme vérifié
+  par le compilateur. Mais la stabilité vient surtout de l'architecture : isoler ce qui plante.
+
+## 2. Pourquoi Vegas plante, et la réponse de Rustyveg
+
+Causes souvent citées par la communauté Vegas (à confirmer avec vos propres crashs) :
+
+| Cause de plantage dans Vegas | Réponse de Rustyveg |
+|---|---|
+| Plug-in tiers (OFX, VST) qui plante **dans** le processus de Vegas | Plug-ins **hors processus** (comme les onglets d'un navigateur). Un plug-in qui plante est désactivé, le projet survit. |
+| Décodage de fichiers exotiques, cadence variable (OBS, téléphones) | FFmpeg lancé en **processus séparés** (`ffprobe`, `ffmpeg`, images brutes par tubes) : un fichier qui fait planter le décodeur ne touche pas l'éditeur. Cadence variable rendue constante au décodage, rotation des téléphones appliquée. |
+| Accélération GPU / pilotes (le fameux « désactive le GPU ») | GPU via `wgpu` avec **repli automatique sur le moteur CPU** de ce prototype ; tests qui comparent GPU et CPU image par image. |
+| Projet perdu ou corrompu après un crash | **Journal d'opérations** append-only écrit à chaque modification + sauvegarde atomique (écriture puis renommage). Rouvrir = rejouer le journal. |
+| Mémoire qui gonfle sur les longues sessions | Caches bornés (LRU) avec budget mémoire explicite ; possession Rust, pas de fuite par oubli. |
+| Projet incohérent qui plante au milieu d'un rendu | `Project::validate()` refuse le rendu **avant** de commencer, avec la liste des problèmes. |
+
+## 3. Ce que contient le prototype
+
+```
+rustyveg/
+├── crates/rveg-core     temps exact, courbes, enveloppes, vélocité      (0 dépendance)
+├── crates/rveg-video    rendu CPU de référence : Pan/Crop, transitions, effets, générateurs, étalonnage
+├── crates/rveg-audio    tampons, sources, effets (EQ, compresseur, porte, délai, réverb), SFX
+├── crates/rveg-media    import/export par FFmpeg hors processus : analyse, accès image exact, son, encodage
+├── crates/rveg-engine   projet sérialisable, registre, édition, annuler/rétablir, rendu vidéo et audio, export
+├── crates/rustyveg-app  l'éditeur : timeline, aperçu, panneaux ancrables, mixeur, Pan/Crop, Couleur, oscilloscopes, lecture (egui + cpal)
+├── crates/rustyveg-cli  rendu en ligne de commande : PNG, WAV, Y4M, export MP4/MOV
+├── packaging/           paquet Windows (zip, installeur Inno Setup), publication, notes de version
+└── .github/workflows/   tests à chaque envoi, publication à chaque étiquette vX.Y.Z
+```
+
+Chaîne de rendu d'une image (fonction **pure** du projet et du temps → rendu parallèle,
+aperçu identique à l'export) :
+
+```
+média ─▶ vélocité + rééchantillonnage ─▶ étalonnage d'événement (+ couches) ─▶ FX d'événement ─▶ Pan/Crop
+      ─▶ fondu / transition ─▶ étalonnage + FX de piste ─▶ opacité + mode de fusion
+      ─▶ composition (bas → haut) ─▶ étalonnage + FX de sortie ─▶ (× N sous-images si flou de mouvement)
+```
+
+Chaîne audio (avec état, par blocs de 512 échantillons) :
+
+```
+événements (gain, fondus, fondus enchaînés auto) ─▶ FX de piste ─▶ volume/pan de piste
+      ─▶ bus maître ─▶ FX maître ─▶ volume maître
+```
+
+Choix de fond qui comptent pour la suite :
+
+- **Temps en flicks** (`i64`, 1/705 600 000 s) : exact pour 23,976 → 240 i/s et 44,1 → 192 kHz.
+  Couper/déplacer un événement ne décale jamais d'une image.
+- **Une seule abstraction d'enveloppe** (`Envelope<T>`) pour tout : volume, vélocité, rayon de flou,
+  cadre de Pan/Crop complet. Les six courbes de Vegas (Linear, Fast, Slow, Smooth, Sharp, Hold).
+- **Effets vidéo sans état** : condition du rendu parallèle et de l'accès aléatoire.
+- **Effets audio en deux parties** (description sauvegardée / processeur DSP), comme CLAP et VST3 :
+  héberger des plug-ins externes plus tard ne changera pas le modèle.
+- **Images flottantes à alpha prémultiplié** : fondus et bords transparents corrects.
+
+## 4. Les priorités
+
+### 4.1 Vélocité
+
+**Fait.** Enveloppe −100 % … +1000 % avec les six courbes, débit de lecture d'événement, bouclage.
+La position source est l'intégrale de la vitesse ; comme chaque courbe est un polynôme de degré ≤ 3,
+la règle de Simpson donne l'intégrale **exacte** de chaque segment (pas de dérive, même sur des
+heures). Rééchantillonnage « image la plus proche » ou « mélange » ; flou de mouvement par
+suréchantillonnage temporel (sources haute cadence type capture 240 i/s → vrai flou).
+Voir `out/velocite.png` et `out/images/1_velocite_400pc.png`.
+
+**À faire.**
+- Interpolation par **flux optique** pour des ralentis fluides depuis une source 30/60 i/s
+  (classique type Farnebäck, ou réseau RIFE — licence MIT — via ONNX Runtime).
+- **Nombre de sous-images adaptatif** : proportionnel à la vitesse (à 400 % on voit encore les
+  6 positions de l'aiguille ; il en faudrait ~24, inutile à 20 %).
+- Outils d'edit : accrocher les points d'enveloppe aux marqueurs de beat de la musique,
+  préréglages de rampes (« ease in/out »), affichage de la position source sous la courbe.
+
+### 4.2 SFX (audio)
+
+**Fait.** Événements audio, fondus et **fondus enchaînés automatiques** au chevauchement (comme
+Vegas), enveloppes de volume/pan, chaîne d'effets de piste et maître : égaliseur paramétrique
+(biquads RBJ, mêmes bandes que l'EQ de piste Vegas), compresseur, porte de bruit, délai, réverb
+(Freeverb). Bruitages synthétisés (whoosh, impact) et petit synthé pour la démo. Pistes muettes ou
+en **solo** (le solo audio ne coupe que l'audio, le solo vidéo que la vidéo). **Mixeur** : une
+tranche par piste audio (fader en dB, balance, M/S, effets) et le bus maître ; vu-mètres
+stéréo alimentés par les crêtes du mixage réellement joué (`Levels`), maintien de crête 1,5 s,
+chute 24 dB/s, témoin de saturation au-delà de 0 dBFS. **Enveloppes de piste dessinées sur la
+timeline**, comme dans Vegas : volume (graduation des faders, bas = silence) et balance (gauche
+en haut) sur les pistes audio, opacité sur les pistes vidéo ; affichées par `V` / `P` ou le menu de
+l'en-tête (l'affichage est enregistré dans le `.rveg`), elles passent devant les événements :
+glisser la ligne déplace le segment, double-clic = point, clic droit = courbe, valeurs rondes,
+suppression.
+Voir `out/forme_onde.png` : les whooshes tombent pile au milieu des transitions.
+
+**À faire.**
+- Hébergement **CLAP** et **VST3** hors processus (le SDK VST3 est passé sous licence MIT avec la
+  version 3.8 fin 2025 — à confirmer au moment de l'intégration), compensation de latence.
+- Bus et envois auxiliaires, rééchantillonnage (`rubato`), étirement temporel / hauteur
+  (Signalsmith Stretch, MIT ; Rubber Band, GPL).
+- Navigateur de banque de SFX avec pré-écoute et glisser-déposer, cache de formes d'onde.
+
+### 4.3 Pan/Crop
+
+**Fait.** Cadre animé (centre, largeur, hauteur, rotation) avec images clés et courbes, modes
+« contenir » (bandes) et « remplir », étirement optionnel, suréchantillonnage 4×4 au dézoom
+(équivalent qualité « Optimale »). Voir la séquence photo de la planche contact.
+
+**À faire.** Masques de Bézier (onglet Masque de Vegas), lissage des trajectoires (« smoothness »),
+saisie numérique, mouvement de piste 2D/3D, suivi de mouvement.
+
+### 4.4 Transitions
+
+**Fait.** Transition = chevauchement de deux événements sur une piste, avec courbe de progression.
+Fondu enchaîné, fondu par couleur, volet linéaire, iris, horloge, poussée, zoom avec flou radial.
+Sur la timeline, le chevauchement est dessiné par-dessus les deux plans (voile ambré, courbes en X) :
+c'est un fondu enchaîné classique par défaut ; pour un autre effet, on glisse une transition du
+panneau sur le chevauchement (il s'entoure de jaune quand elle y tomberait). Les fondus d'entrée et
+de sortie ont une barre verticale jaune à leur limite, à glisser sur toute sa hauteur ; sans fondu,
+on la tire du coin supérieur de l'événement. Un clic droit sur la barre, dans un fondu ou dans un
+chevauchement choisit sa courbe (linéaire, rapide, lente, douce, nette).
+Le son a aussi sa courbe de fondu enchaîné par événement (douce par défaut : niveau constant).
+
+**À faire.** Portage en shaders WGSL ; transitions définies par **fichiers shader** chargés à chaud
+(la collection gl-transitions, majoritairement sous licence MIT — à vérifier une par une — se
+convertit en WGSL avec `naga`) ; préréglages ; prévisualisation animée dans le navigateur.
+
+### 4.5 Effets vidéo
+
+**Fait.** 13 effets animables : luminosité/contraste, correcteur colorimétrique, noir et blanc,
+sépia, négatif, flou gaussien, netteté, lueur, incrustation chromatique, vignettage, pixellisation,
+tremblement procédural, code temporel. Chaînes sur événement, piste et sortie.
+
+**À faire.** Versions GPU ; hébergement **OFX** hors processus pour réutiliser les plug-ins
+achetés (Boris FX, NewBlue…). La couleur (LUT, pipeline linéaire, oscilloscopes) a désormais sa
+propre section, ci-dessous.
+
+### 4.6 Colorimétrie : étalonner sans quitter Rustyveg
+
+C'est ce qui manque le plus à Vegas : un vrai outil de correction et d'étalonnage. L'objectif est
+de ne plus jamais passer par After Effects ou DaVinci Resolve pour la couleur.
+
+**État (étape 5, deuxième livraison)** : les points 1, 2, 3, 4, 5, 7 et 8 sont faits, ainsi que
+l'avant / après et le copier-coller du point 6 ; les écarts sont signalés point par point. Le
+moteur est `rveg_video::color` et `rveg_video::secondary` (couverts par des tests
+d'exactitude). L'interface est faite des modules `color_ui`, `layers_ui` et `scopes` de
+l'éditeur. L'étalonnage est enregistré dans le `.rveg` (champ
+`grade` d'un événement ou d'une piste, `video_output_grade` du projet) et suit les coupes et les
+rognages.
+
+1. **Pipeline couleur exact.** Calcul en flottant, sans écrêtage dans la chaîne (seule l'entrée
+   d'une LUT est bornée à son domaine). L'exposition et la balance des blancs se font en lumière
+   linéaire, l'offset, le contraste et les roues log en ACEScct.
+   - Entrée — **fait** : l'espace est lu dans le fichier (HLG, PQ, Rec.2020, via ffprobe) ou choisi
+     à la main. Choix possibles : Rec.709, sRGB, Rec.2020, HLG, PQ, S-Log3 / S-Gamut3.Cine,
+     V-Log / V-Gamut, Log C3 / AWG3, Canon Log 3 / Cinema Gamut, D-Log / D-Gamut, N-Log, ACEScct.
+     Les gamuts passent en AP1 par matrices exactes, avec adaptation de Bradford.
+   - Sources log et HDR : un rendu filmique (courbe ACES approchée) adoucit les hautes lumières.
+     On peut le couper.
+   - Précision : calcul exact pour chaque pixel, sans LUT intermédiaire. Un cube 33³ s'écartait de
+     0,2 sur du V-Log. Coût sur 24 fils (Ryzen 9 9900X) : ~26 ms pour une image 1080p avec un
+     étalonnage complet.
+   - Sortie : Rec.709 seulement. **À faire** : sortie Rec.2020 et HDR PQ / HLG, avec export
+     10 bits ; Log C4 et les autres log récents.
+2. **Panneau « Couleur »** (onglet ancrable, Ctrl+Maj+C), sur l'événement, la piste ou la
+   sortie. **Fait**, en entier :
+   - roues Lift / Gamma / Gain / Offset ;
+   - roues log (ombres, tons moyens, hautes lumières) aux plages réglables ;
+   - exposition, température / teinte, contraste avec pivot, saturation, vibrance ;
+   - pipette de balance des blancs, qui retrouve la couleur de la source sous l'étalonnage en
+     cours (inversion par Newton) ;
+   - courbes RVB + luminance ;
+   - courbes Teinte/Teinte, Teinte/Saturation, Teinte/Luminance, Luminance/Saturation et
+     Saturation/Saturation. Un clic dans l'aperçu pose le point de la courbe sur la couleur
+     cliquée. Les courbes sont monotones (Fritsch–Carlson) et ne dépassent pas leurs points.
+3. **Oscilloscopes en direct** (onglet ancrable, Ctrl+Maj+O). **Fait** :
+   - forme d'onde de luminance et parade RVB ;
+   - vecteurscope, avec les cibles à 75 % et la ligne des tons chair ;
+   - histogramme ;
+   - zébras sur les hautes lumières écrêtées.
+
+   Ils lisent l'image affichée, donc à la qualité d'aperçu et en 8 bits. **À faire** :
+   - diagramme CIE avec les gamuts, et signalement du hors-gamut ;
+   - oscilloscopes superposés à l'aperçu ;
+   - mesure en flottant sur l'image pleine.
+4. **Corrections secondaires.**
+   - **Fait** : qualificateur TSL. Il isole une couleur (une peau, un ciel) par plages de teinte
+     (circulaire), de saturation et de luminance, aux bords adoucis.
+     - Pipette et « Élargir » dans l'aperçu : il montre alors l'image qui entre dans la couche.
+     - Affinage du masque : flou (trois passes de flou en boîte, rayon en fraction de la hauteur,
+       donc identique en aperçu et à l'export), puis nettoyage des noirs et des blancs.
+     - Inversion.
+   - **Fait** : fenêtres adoucies, ellipse, rectangle, polygone et dégradé (distance signée, bord
+     d'une largeur fixe).
+     - Unités : la hauteur de l'image, depuis son centre. Une fenêtre ne dépend donc ni de la
+       résolution de l'aperçu ni de celle de la source.
+     - Animables, inversibles, réunies par maximum.
+     - Placées à la souris dans l'aperçu, à travers le Pan/Crop du clip.
+   - **À faire** : suivi de mouvement des fenêtres.
+5. **Couches de correction** — **fait**.
+   - Une pile sous la correction primaire, appliquée sur l'image déjà rendue (Rec.709).
+   - Chaque couche a sa correction (roues, réglages, courbes), son opacité animable et un masque :
+     le qualificateur × la réunion des fenêtres × l'opacité.
+   - En série, une couche lit le résultat de la précédente. En parallèle, elle lit la même image,
+     et les écarts s'additionnent.
+   - L'intensité de l'étalonnage dose aussi les couches.
+   - Vue du masque dans l'aperçu (surbrillance ou noir et blanc), demandée au rendu par
+     `Quality::mask_view`.
+   - Plus lisible qu'un graphe de nœuds, et suffisant pour l'essentiel des usages.
+   - Limites : l'export en LUT, la pipette de balance des blancs de la primaire et l'inversion ne
+     portent que sur la correction primaire. Une couche ne peut pas recevoir de LUT.
+   - Coût : ~70 ms pour une image 1080p avec deux couches (secondaire flouté, deux fenêtres),
+     contre ~25 ms pour la primaire seule. L'aperçu, réduit, reste fluide.
+6. **Comparer et harmoniser.**
+   - **Fait** : avant / après partagé, avec un rideau qu'on glisse dans l'aperçu (le rendu « avant »
+     garde la conversion de la source).
+   - **Fait** : copier / coller l'étalonnage, aussi vers toute la sélection.
+   - **À faire** : galerie d'images de référence.
+   - **À faire** : « Égaliser sur ce plan », la correspondance automatique d'un plan sur un autre,
+     d'après leurs statistiques de couleur.
+7. **LUT `.cube`** — **fait** :
+   - 1D ou 3D, interpolation tétraédrique ;
+   - avant l'étalonnage (LUT de caméra) ou après (look) ;
+   - intensité animable ;
+   - export de l'étalonnage d'un plan en cube 33³.
+
+   **À faire** : des looks prêts à l'emploi, faits maison.
+8. **Animation** — **fait**. Tout s'anime par images clés au curseur, roues comprises (◇ à côté de
+   chaque réglage). Exemple : un étalonnage qui suit un changement de lumière.
+
+La référence de calcul est sur le processeur, couverte par des tests d'exactitude. La première
+version tourne sur le processeur en qualité d'aperçu. Le temps réel en 4K, oscilloscopes compris,
+arrive avec le moteur GPU (étape 6), qui portera ces calculs en WGSL.
+
+## 5. Architecture cible
+
+| Couche | Choix proposé | Pourquoi |
+|---|---|---|
+| Décodage / encodage | FFmpeg en **programmes externes** (`ffprobe`, `ffmpeg`), images brutes par tubes — fait. Plus tard : décodage matériel (`-hwaccel` D3D11VA, NVDEC…) | Tous les formats ; aucune édition de liens, donc aucune contrainte de licence et FFmpeg se met à jour à part. |
+| Accès aux images | Index des images à l'import + cache LRU d'images décodées + **proxies** | Recherche précise à l'image près ; scrub fluide sur des GOP longs. |
+| Rendu | `wgpu` (DX12 / Vulkan / Metal) + shaders WGSL, graphe de rendu par image | Multiplateforme ; le moteur CPU actuel sert de repli et de **référence de test**. |
+| Audio temps réel | `cpal` + anneau de tranches sans verrou (atomiques, sans `unsafe`), mixage dans un fil de rendu à part ; aucune allocation ni verrou dans le fil audio — fait | L'horloge audio pilote la lecture : pas de dérive A/V, et un projet lourd ne fait jamais craquer la carte son. |
+| Interface | `egui` / `eframe` pour la v0, panneaux ancrables maison (module `dock`) | Itération rapide, texture `wgpu` affichée directement ; le moteur ne dépend pas de l'UI, on pourra changer. |
+| Projet | Texte versionné (RON/JSON) + journal d'opérations | Lisible, diffable, migrations de schéma, annuler/rétablir et récupération après crash gratuits. |
+| Plug-ins | CLAP + VST3 (audio), OFX (vidéo), effets natifs = shader WGSL + manifeste de paramètres | Les plug-ins externes sont isolés ; les natifs ne peuvent pas planter le programme. |
+| Scripts | Langage embarqué (Rhai ou Lua) | L'équivalent des scripts C# de Vegas, sans dépendre de .NET. |
+
+Lecture temps réel : thread audio maître → l'horloge demande l'image *n* → cache ou rendu GPU →
+affichage. En cas de retard, on baisse la qualité d'aperçu (Brouillon / Aperçu / Bonne / Optimale,
+pleine / demi / quart) comme Vegas, au lieu de désynchroniser le son.
+
+## 6. Format de projet maison
+
+Fichier texte JSON (extension `.rveg`), versionné (`"version": 1` + migrations), lisible
+et comparable ligne à ligne. Il ne contient que des **données** : les effets, transitions et
+générateurs y sont référencés par identifiant de plug-in (`"rveg.gaussian_blur"`) avec leurs
+paramètres ; le programme les retrouve dans un registre. Un fichier inconnu ou abîmé est refusé
+avec un message clair, jamais chargé à moitié.
+
+- **Annuler/rétablir** par instantanés du document (300 étapes, copies peu coûteuses),
+  **enregistré avec le projet** dans `.rveg.history` : chaque état n'y est que sa différence de
+  lignes JSON avec le suivant, et le fichier n'est repris que s'il mène exactement au projet ouvert.
+- **Sauvegarde atomique** : écriture dans un fichier temporaire puis renommage — un crash pendant
+  l'enregistrement ne peut pas abîmer le projet existant.
+- **Sauvegarde automatique** toutes les 30 s s'il y a du nouveau, dans un fichier voisin
+  (`.autosave`) ; la proposition de récupération à la réouverture reste à faire.
+
+## 7. Points à calibrer contre Vegas 2026 (en boîte noire)
+
+Le prototype fait des hypothèses raisonnables ; elles doivent être mesurées sur de vrais rendus
+Vegas (projets de référence → comparaison numérique image par image, intégrée aux tests) :
+
+1. La forme exacte des courbes Fast / Slow / Smooth / Sharp (ici, des cubiques).
+2. L'ordre FX d'événement ↔ Pan/Crop (ici : FX **avant** Pan/Crop).
+3. Les courbes par défaut des fondus enchaînés audio et la loi de panoramique.
+4. Le rééchantillonnage « intelligent » et le modèle de flou de mouvement / suréchantillonnage
+   du bus vidéo.
+5. Les niveaux vidéo (RVB studio 16–235 contre RVB ordinateur 0–255).
+
+## 8. Feuille de route proposée
+
+L'ordre privilégie ce qui se **sent** à l'usage (la timeline) le plus tôt possible, pour pouvoir
+juger le « feeling Vegas » avant d'investir dans le reste.
+
+| Étape | Livrable | Ce qui est prouvé |
+|---|---|---|
+| 0 — fait | Moteur de référence | Les cinq priorités, le rendu exact. |
+| 1 — fait | Paramètres déclaratifs + registre de plug-ins, format `.rveg`, annuler/rétablir, sauvegarde atomique | Un projet est une donnée sûre ; l'interface peut générer les réglages de n'importe quel effet. |
+| 2 — fait (v0) | Interface v0 : timeline (déplacer, rogner, `S`, poignées de fondu, Ctrl + glisser = vitesse, chevauchements), aperçu, lecture vidéo + audio | Le « feeling Vegas » se juge en vrai. |
+| 3 — fait (v0) | Import de vrais médias (FFmpeg hors processus : vidéos, images, sons) + export MP4/MOV | Monter ses propres rushes. |
+| 4 — fait | Outils : Pan/Crop interactif, chaîne FX avec images clés, enveloppes de vélocité, de volume, de balance et d'opacité sur la timeline, navette J/K/L, édition ondulante, lecture audio sans verrou, transitions par glisser-déposer, panneaux ancrables, mixeur | Les cinq priorités utilisables à la souris. |
+| 5 — en cours | **Colorimétrie** (§ 4.6) — fait : pipeline exact et espaces caméra log / HDR, panneau Couleur (roues, réglages, pipette, courbes), oscilloscopes, avant / après, LUT, animation, corrections secondaires (qualificateur, fenêtres), couches série / parallèle ; reste : suivi des fenêtres, égalisation, galerie, sortie HDR | L'étalonnage complet se fait dans Rustyveg. |
+| 6 | Moteur `wgpu` + portage WGSL, tests GPU = CPU | Aperçu et étalonnage 1080p/4K en temps réel. |
+| 7 | Calibrage contre Vegas 2026 en boîte noire | Courbes, fondus et niveaux identiques au ressenti Vegas. |
+| 8 | Plug-ins CLAP/VST3/OFX hors processus, flux optique, masques | Usages avancés. |
+
+État au 16 décembre 2026 : l'éditeur v0 fonctionne (timeline façon Vegas, aperçu multi-fils avec
+qualités Brouillon → Optimale, lecture calée sur l'horloge audio, inspecteur aux réglages générés,
+enveloppe de vélocité sur la timeline, Pan/Crop à images clés) et monte de vrais fichiers :
+import par FFmpeg (accès à l'image exacte vérifié par des tests, jusqu'à 4 positions de lecture par
+fichier, vignettes calculées en arrière-plan), réglage du projet sur la première vidéo, export
+H.264 / HEVC / ProRes en arrière-plan. Mesures sur un clip 1080p à 29,97 im/s (Ryzen 9 9900X) : en
+lecture, 11 / 18 / 43 ms par image en qualité ¼ / ½ / pleine ; export à ~50 im/s. Limites connues de
+l'import : un saut loin dans une vidéo coûte ~0,5 s en 1080p (relance de FFmpeg et décodage depuis
+l'image clé) ; le son est décodé entièrement en mémoire (~23 Mo par minute) ; l'aperçu réduit décode
+quand même l'image en pleine taille ; pas encore de décodage matériel ni de proxies. Cadence de
+projet libre de 1 à 1000 im/s (Ctrl+K) : un enregistrement à 1000 im/s s'importe, se relit et
+s'exporte à l'image près, mais sa **lecture** en temps réel ne suit pas encore (~400 ms par image
+d'aperçu en 720p) — FFmpeg décode ce fichier à 1263 im/s, et à 3651 im/s s'il ne garde qu'une image
+sur 9 : le goulot est notre pilotage des décodeurs pendant la lecture. Pendant un glisser (tête de lecture,
+région, événement, bord, fondu), la timeline défile d'elle-même près des bords, plus vite à mesure
+que la souris s'éloigne. Région de rendu tracée sur
+la timeline (vide des pistes ou bande du haut, poignées aux deux bouts) : l'export s'y limite à
+l'image près (`--de` / `--a` en ligne de commande) et la lecture en boucle la répète ; une fois
+tracée ou choisie, la tête de lecture va à son début et la lecture s'arrête à sa fin pour y revenir
+(« ▶ » dans la bande), jusqu'à ce qu'on place le curseur ailleurs. Pendant un glisser (événement,
+bord, fondu), le projet n'est remplacé que s'il change et l'aperçu affiche la dernière image
+terminée, même d'une génération à peine dépassée : il suit le geste. La région de rendu et la
+position du curseur sont enregistrées dans le `.rveg` (section `view`, hors historique : Ctrl+Z
+ne revient pas sur la région ; une région changée marque le projet comme modifié ;
+`rustyveg-render --export film.mp4 --region` exporte la région enregistrée). Les clips vidéo portent leurs icônes Pan/Crop et effets ; les
+en-têtes de piste, M (muette), S (solo) et FX. Tous les panneaux sont des onglets ancrables (module
+`dock`, sans dépendance : colonnes gauche / droite de groupes empilés, fenêtres flottantes, glisser
+un onglet pour le déplacer, disposition enregistrée dans `%APPDATA%\Rustyveg\disposition.txt`) ;
+le panneau de droite par défaut est le mixeur. Les enveloppes de piste (volume, balance,
+opacité) se dessinent et s'éditent sur la timeline (`V` / `P` ; P sur une piste vidéo agit sur la
+balance de son son). **Navette `J` / `K` / `L`** comme Vegas : avant, arrière, ×1 → ×2 → ×4 → ×8,
+ralenti ×¼ avec K maintenu ; le son suit jusqu'à ×2 (aigu ou grave, comme une bande), au-delà la
+navette est muette ; l'aperçu prépare les images dans le sens et au rythme de la lecture.
+**Édition ondulante** (Ctrl+L, fonctions `*_ripple` de `edit`, testées) : supprimer referme le
+trou sans rien tirer avant lui, rogner un bord ou déplacer entraîne la suite (le début rogné garde
+l'événement en place), poser un média l'insère en coupant ce qui est à cheval ; portée « pistes
+concernées » ou « toutes les pistes et repères » ; les enveloppes de piste suivent. **Fil audio
+sans verrou** : un fil de rendu mixe le projet (à la vitesse et dans le sens demandés) et dépose
+des tranches de 256 trames dans un anneau de 16 (~85 ms) ; le rappel de la carte son ne fait que
+les recopier et jette celles d'avant un saut. L'étape 4 est terminée. **Colorimétrie** (étape 5,
+§ 4.6) : panneau Couleur, oscilloscopes, corrections secondaires et couches livrés ; restent le
+suivi des fenêtres, l'égalisation de plans, la galerie et la sortie HDR.
+
+Honnêtement : un premier usage quotidien pour des edits simples (étapes 1 à 4) représente des
+**mois** de travail à temps plein, pas des semaines. Chaque étape livre quelque chose d'utilisable.
+
+## 9. Juridique et nom
+
+- **Réécriture « propre »** : on reproduit des comportements observables, jamais le code, les DLL,
+  les icônes, les préréglages ou les textes de Vegas. Ne pas désassembler Vegas.
+- **Le nom** : **Rustyveg**, projets en `.rveg` (choisi le 16 décembre 2026, à la place du nom de
+  code CSVEGAS). Il ne reprend pas la marque « VEGAS ». Avant la première publication, une
+  recherche d'antériorité (marques, dépôts GitHub, extension `.rveg`) reste prudente.
+- **Licence** : MIT ou Apache-2.0 au choix, pour tout le code (décidé le 16 décembre 2026, à la
+  première publication). FFmpeg n'est ni lié ni livré : il est lancé à part s'il est installé. Le
+  paquet joint `THIRD-PARTY-LICENSES.txt`, les licences des bibliothèques liées.
+
+## 10. Distribution et mises à jour
+
+- **Dépôt** : <https://github.com/synk1337/Rustyveg>, public.
+- **Paquet** : `packaging/package.ps1` construit le profil `dist` (sans débogage, LTO léger), puis
+  produit dans `target/paquet` :
+  - une copie portable (zip) ;
+  - un installeur Inno Setup (`packaging/rustyveg.iss`), sans droits d'administrateur, qui
+    installe dans `%LOCALAPPDATA%\Programs\Rustyveg`, associe les `.rveg` et propose FFmpeg par
+    winget ;
+  - `SHA256SUMS.txt`.
+
+  `rustyveg.exe` porte son icône et ses informations de version, compilées par `build.rs` avec le
+  `rc.exe` du kit Windows : aucune dépendance de plus.
+- **Publier une version** : `packaging/release.ps1 0.2.0`. Le script change la version, lance les
+  tests, valide, pose l'étiquette `v0.2.0` et pousse. Le workflow `release.yml` construit alors,
+  essaie l'installeur (installation silencieuse, `--version`, désinstallation), puis crée la
+  version GitHub avec les notes de `packaging/notes/0.2.0.md`. Les versions 0.x sont marquées
+  « pre-release ».
+- **Mise à jour automatique** (`rustyveg-app/src/update.rs`) :
+  - au démarrage, l'éditeur demande la liste des versions à l'API GitHub, par `curl.exe` (fourni
+    avec Windows), donc sans pile réseau ni TLS à embarquer ;
+  - s'il en existe une plus récente, un bouton vert l'annonce. « Mettre à jour » télécharge
+    l'installeur et compare son SHA-256 à `SHA256SUMS.txt` ;
+  - l'installeur est lancé en silence, une fois le projet enregistré et l'éditeur fermé. Il
+    rouvre l'éditeur sur le projet (`/OUVRIR=`) ;
+  - une copie portable ouvre la page de la version ;
+  - la vérification au démarrage se désactive dans le menu Aide, et une version peut être
+    ignorée ;
+  - seule l'adresse des versions publiées du dépôt est acceptée pour le téléchargement.
+- **À faire** :
+  - signer l'exécutable et l'installeur (Authenticode), pour que SmartScreen ne les signale plus ;
+  - paquets Linux et macOS ;
+  - signature des empreintes, pour ne plus dépendre de la seule confiance dans GitHub.

@@ -1,0 +1,200 @@
+//! Aperçu vidéo : des fils de rendu en arrière-plan, un cache d'images et du pré-calcul.
+//!
+//! L'interface ne rend jamais elle-même : elle demande des numéros d'image (celle du curseur,
+//! plus les suivantes pendant la lecture) et affiche la plus récente disponible. Une
+//! modification du projet ouvre une nouvelle « génération » : les images obsolètes sortent du
+//! cache, mais restent affichées jusqu'à l'arrivée des nouvelles (pas de clignotement). Pendant
+//! un glisser, le projet change à chaque mouvement de souris : la dernière image terminée, même
+//! d'une génération à peine dépassée, s'affiche aussitôt, pour que l'aperçu suive le geste.
+
+use std::collections::{BTreeMap, HashSet};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Instant;
+
+use rveg_engine::{Project, Quality, Runtime, render_frame};
+use eframe::egui;
+
+struct Snapshot {
+    project: Arc<Project>,
+    rt: Arc<Runtime>,
+    quality: Quality,
+    generation: u64,
+}
+
+#[derive(Default)]
+struct Jobs {
+    snapshot: Option<Arc<Snapshot>>,
+    wanted: Vec<i64>,
+    in_flight: HashSet<i64>,
+    quit: bool,
+}
+
+struct Shared {
+    jobs: Mutex<Jobs>,
+    cv: Condvar,
+}
+
+struct Done {
+    generation: u64,
+    frame: i64,
+    image: egui::ColorImage,
+    millis: f32,
+}
+
+pub struct Preview {
+    shared: Arc<Shared>,
+    rx: Receiver<Done>,
+    generation: u64,
+    key: Option<(u64, Quality)>,
+    cache: BTreeMap<i64, egui::ColorImage>,
+    /// Dernière image terminée d'une génération dépassée : (génération, image, pixels).
+    late: Option<(u64, i64, egui::ColorImage)>,
+    texture: Option<egui::TextureHandle>,
+    shown: Option<(u64, i64)>,
+    /// Copie de l'image affichée (oscilloscopes, pipette) et son numéro, qui change avec elle.
+    shown_image: Option<egui::ColorImage>,
+    stamp: u64,
+    /// Durée du dernier rendu (ms), pour l'affichage.
+    pub last_ms: f32,
+    workers: Vec<std::thread::JoinHandle<()>>,
+}
+
+impl Preview {
+    pub fn new(ctx: &egui::Context) -> Preview {
+        let shared = Arc::new(Shared { jobs: Mutex::new(Jobs::default()), cv: Condvar::new() });
+        let (tx, rx) = channel();
+        let n = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(2, 8);
+        let workers = (0..n)
+            .map(|i| {
+                let (shared, tx, ctx) = (shared.clone(), tx.clone(), ctx.clone());
+                std::thread::Builder::new().name(format!("apercu-{i}")).spawn(move || worker(&shared, &tx, &ctx)).expect("fil de rendu")
+            })
+            .collect();
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), late: None, texture: None, shown: None, shown_image: None, stamp: 0, last_ms: 0.0, workers }
+    }
+
+    /// Indique le contenu à rendre ; `revision` change à chaque modification du projet.
+    pub fn set_content(&mut self, revision: u64, quality: Quality, project: impl FnOnce() -> (Arc<Project>, Arc<Runtime>)) {
+        if self.key == Some((revision, quality)) {
+            return;
+        }
+        self.key = Some((revision, quality));
+        self.generation += 1;
+        self.cache.clear();
+        let (project, rt) = project();
+        let mut jobs = self.shared.jobs.lock().expect("file de rendu");
+        jobs.snapshot = Some(Arc::new(Snapshot { project, rt, quality, generation: self.generation }));
+        jobs.in_flight.clear();
+        self.shared.cv.notify_all();
+    }
+
+    /// Récupère les images terminées et demande `frames` (dans l'ordre de priorité).
+    pub fn request(&mut self, frames: &[i64]) {
+        while let Ok(done) = self.rx.try_recv() {
+            self.last_ms = done.millis;
+            if done.generation == self.generation {
+                self.cache.insert(done.frame, done.image);
+            } else if self.late.as_ref().is_none_or(|(g, _, _)| done.generation >= *g) {
+                self.late = Some((done.generation, done.frame, done.image));
+            }
+        }
+        // On garde un peu d'avance et de recul autour des images demandées (espacées à haute
+        // cadence : une sur 9 à 1000 im/s).
+        if let (Some(&first), Some(&last)) = (frames.first(), frames.last()) {
+            let span = last - first;
+            let keep = (first - 30.max(span / 4))..=(first + 120.max(span + 1));
+            self.cache.retain(|k, _| keep.contains(k));
+        }
+        let wanted: Vec<i64> = frames.iter().copied().filter(|f| !self.cache.contains_key(f)).collect();
+        let mut jobs = self.shared.jobs.lock().expect("file de rendu");
+        if jobs.wanted != wanted {
+            jobs.wanted = wanted;
+            self.shared.cv.notify_all();
+        }
+    }
+
+    /// Texture de l'image `frame`, ou à défaut de la plus proche déjà rendue avant elle.
+    pub fn texture(&mut self, ctx: &egui::Context, frame: i64) -> Option<&egui::TextureHandle> {
+        let best = self.cache.range(..=frame).next_back().map(|(k, _)| *k).or_else(|| self.cache.keys().next().copied());
+        // L'image exacte de la génération courante d'abord ; sinon une image juste dépassée de
+        // cette position, si elle est plus récente que celle à l'écran (glisser en cours).
+        let late = self.late.as_ref().filter(|(g, f, _)| *f == frame && self.shown.is_none_or(|(sg, _)| *g > sg)).map(|(g, f, _)| (*g, *f));
+        let pick = match (best, late) {
+            (Some(k), _) if k == frame => Some((self.generation, k)),
+            (_, Some(l)) => Some(l),
+            (Some(k), None) => Some((self.generation, k)),
+            (None, None) => None,
+        };
+        if let Some((g, k)) = pick {
+            if self.shown != Some((g, k)) {
+                let image = if g == self.generation { self.cache[&k].clone() } else { self.late.as_ref().map(|(_, _, i)| i.clone()).expect("image tardive") };
+                self.shown_image = Some(image.clone());
+                self.stamp += 1;
+                match &mut self.texture {
+                    Some(t) => t.set(image, egui::TextureOptions::LINEAR),
+                    None => self.texture = Some(ctx.load_texture("apercu", image, egui::TextureOptions::LINEAR)),
+                }
+                self.shown = Some((g, k));
+            }
+        }
+        self.texture.as_ref()
+    }
+
+    /// Image affichée et son numéro (il change à chaque nouvelle image).
+    pub fn shown(&self) -> Option<(u64, &egui::ColorImage)> {
+        self.shown_image.as_ref().map(|i| (self.stamp, i))
+    }
+
+    /// L'image `frame` de la génération courante est-elle prête ?
+    pub fn is_ready(&self, frame: i64) -> bool {
+        self.cache.contains_key(&frame)
+    }
+}
+
+impl Drop for Preview {
+    fn drop(&mut self) {
+        self.shared.jobs.lock().expect("file de rendu").quit = true;
+        self.shared.cv.notify_all();
+        for w in self.workers.drain(..) {
+            let _ = w.join();
+        }
+    }
+}
+
+fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context) {
+    loop {
+        let (snap, frame) = {
+            let mut jobs = shared.jobs.lock().expect("file de rendu");
+            loop {
+                if jobs.quit {
+                    return;
+                }
+                let next = jobs.wanted.iter().copied().find(|f| !jobs.in_flight.contains(f));
+                if let (Some(f), Some(snap)) = (next, jobs.snapshot.clone()) {
+                    jobs.in_flight.insert(f);
+                    break (snap, f);
+                }
+                jobs = shared.cv.wait(jobs).expect("file de rendu");
+            }
+        };
+        let t0 = Instant::now();
+        // render_frame applique le flou de mouvement quand la qualité le demande.
+        let image = render_frame(&snap.project, &snap.rt, frame, snap.quality);
+        let rgb = image.to_rgb8(rveg_video::Rgba::BLACK);
+        let image = egui::ColorImage::from_rgb([image.width() as usize, image.height() as usize], &rgb);
+        let millis = t0.elapsed().as_secs_f32() * 1000.0;
+        // Envoyer avant de libérer la place : l'interface ne redemandera pas une image en route.
+        if tx.send(Done { generation: snap.generation, frame, image, millis }).is_err() {
+            return;
+        }
+        {
+            let mut jobs = shared.jobs.lock().expect("file de rendu");
+            if jobs.snapshot.as_ref().is_some_and(|s| s.generation == snap.generation) {
+                jobs.in_flight.remove(&frame);
+                jobs.wanted.retain(|f| *f != frame);
+            }
+        }
+        ctx.request_repaint();
+    }
+}
