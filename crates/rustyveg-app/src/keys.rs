@@ -466,7 +466,7 @@ impl Cmd {
             ShowProperties => "Propriétés de l'événement",
             ShowColor => "Étalonnage (panneau Couleur)",
             GalleryCapture => "Capturer l'aperçu dans la galerie",
-            LayoutChord => "puis D ou V : disposition des fenêtres par défaut",
+            LayoutChord => "puis D ou V : disposition par défaut ; 1 à 4 : dispositions toutes prêtes",
             ToggleEventButtons => "Afficher / masquer les boutons des événements",
             ToggleWaveforms => "Afficher / masquer les formes d'onde",
             ToggleEnvelopes => "Afficher / masquer les enveloppes",

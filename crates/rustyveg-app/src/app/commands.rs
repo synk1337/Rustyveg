@@ -124,6 +124,16 @@ impl App {
                 self.dock.show_tab(Tab::Scopes, screen);
                 self.st.status = "Disposition d'étalonnage : couleur et oscilloscopes".into();
             }
+            Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4 => {
+                let preset = crate::dock::Preset::ALL[match key {
+                    Key::Num1 => 0,
+                    Key::Num2 => 1,
+                    Key::Num3 => 2,
+                    _ => 3,
+                }];
+                self.dock.apply(preset);
+                self.st.status = format!("Disposition « {} » (menu Fenêtres → Dispositions pour revenir à celle d'avant)", preset.title());
+            }
             _ => self.st.status.clear(),
         }
         ctx.request_repaint();
@@ -169,7 +179,7 @@ impl App {
             }
             Cmd::LayoutChord => {
                 self.layout_chord = Some(ctx.input(|i| i.time));
-                self.st.status = "Alt+D, puis : D ou V = disposition par défaut · A = mixage · C = étalonnage".into();
+                self.st.status = "Alt+D, puis : D ou V = disposition par défaut · 1 à 4 = dispositions toutes prêtes · A = mixage · C = étalonnage".into();
             }
 
             // ---- Affichage ------------------------------------------------------------------

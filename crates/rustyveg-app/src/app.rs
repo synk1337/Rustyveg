@@ -470,7 +470,7 @@ impl App {
     /// vidéo), `audio:N`, `track:N`, `media:N`, `cursor:SECONDES`, `pancrop`, `play`, `quality:N`,
     /// `new` (projet vide), `import:FICHIER`, `place` (média sélectionné au curseur),
     /// `export:FICHIER`, `wait:N` ; couleur : `color`, `scopes:N`, `compare:F`, `zebra`, `output`,
-    /// `grade:exposure=1,saturation=1.2` (`layer=sec|ellipse|…` : voir `color_ui::apply_text`),
+    /// `layout:N` (disposition toute prête), `grade:exposure=1,saturation=1.2` (`layer=sec|ellipse|…` : voir `color_ui::apply_text`),
     /// `pick` (pipette), `qpick` (pipette du qualificateur), `clayer:N` (couche réglée), `cwin:N`
     /// (fenêtre réglée), `trackfwd`, `trackback`, `trackone` (suivre cette fenêtre), `mask`,
     /// `matte` (vue du masque), `curve:N`. Les chemins ne doivent pas contenir d'espace.
@@ -510,6 +510,7 @@ impl App {
                 }
                 "compare" => self.st.compare = Some(v.replace(',', ".").parse().unwrap_or(0.5)),
                 "gallery" => self.st.show_tab(Tab::Gallery),
+                "layout" => self.dock.apply(crate::dock::Preset::ALL[n.min(crate::dock::Preset::ALL.len() - 1)]),
                 "still" => self.st.gallery_requests.push(GalleryRequest::Capture),
                 "refimg" => self.gallery.import(PathBuf::from(v), &self.st, ctx),
                 "stillcmp" => self.gallery.auto.push(crate::gallery::Auto::Compare),

@@ -35,8 +35,14 @@ fn main() -> eframe::Result {
     // Pavé numérique distingué des chiffres du clavier (raccourcis de Vegas).
     keys::install();
     let icon = egui::IconData { rgba: include_bytes!("../assets/icone-64.rgba").to_vec(), width: 64, height: 64 };
+    // Vérification automatique : taille de fenêtre imposée (`RUSTYVEG_WINDOW=2560x1360`).
+    let size = std::env::var("RUSTYVEG_WINDOW")
+        .ok()
+        .filter(|_| std::env::var_os("RUSTYVEG_CAPTURE").is_some())
+        .and_then(|v| v.split_once('x').and_then(|(w, h)| Some([w.parse().ok()?, h.parse().ok()?])))
+        .unwrap_or([1500.0, 920.0]);
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title("Rustyveg").with_icon(icon).with_inner_size([1500.0, 920.0]).with_min_inner_size([900.0, 600.0]),
+        viewport: egui::ViewportBuilder::default().with_title("Rustyveg").with_icon(icon).with_inner_size(size).with_min_inner_size([900.0, 600.0]),
         ..Default::default()
     };
     eframe::run_native("Rustyveg", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, path)))))

@@ -10,8 +10,9 @@
 //!   poignée).
 //!
 //! Clic droit sur un onglet : les mêmes choix en menu, et « Fermer » ; le menu « Fenêtres »
-//! rouvre ce qui a été fermé. L'aperçu et la timeline restent au centre. La disposition est
-//! enregistrée et retrouvée au lancement suivant.
+//! rouvre ce qui a été fermé et propose des dispositions toutes prêtes ([`Preset`]). L'aperçu et
+//! la timeline restent au centre. La disposition est enregistrée et retrouvée au lancement
+//! suivant.
 
 use std::path::PathBuf;
 
@@ -96,6 +97,69 @@ impl Tab {
     }
 }
 
+/// Dispositions toutes prêtes : tous les onglets ancrés, rangés par usage.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Preset {
+    /// Monter à gauche, finir à droite (couleur et son), oscilloscopes toujours visibles.
+    Finishing,
+    /// Ce qu'on glisse à gauche (médias et effets visibles ensemble), le clip à droite.
+    Sources,
+    /// Comme Vegas Pro : zone d'ancrage à gauche, mixeur étroit à droite.
+    Vegas,
+    /// Tout dans une colonne à droite, l'aperçu le plus grand possible.
+    OneSide,
+}
+
+/// Un groupe d'une disposition : part de la hauteur, onglet de devant, onglets.
+type PresetGroup = (f32, Tab, &'static [Tab]);
+
+impl Preset {
+    pub const ALL: [Preset; 4] = [Preset::Finishing, Preset::Sources, Preset::Vegas, Preset::OneSide];
+    /// La disposition d'origine (premier lancement, Alt+D puis D).
+    pub const DEFAULT: Preset = Preset::Sources;
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Preset::Finishing => "Montage | finitions",
+            Preset::Sources => "Sources | réglages du clip",
+            Preset::Vegas => "Comme Vegas Pro",
+            Preset::OneSide => "Tout à droite",
+        }
+    }
+
+    pub fn hint(self) -> &'static str {
+        match self {
+            Preset::Finishing => "À gauche, monter : médias, transitions et effets à poser ; propriétés, réglages d'effets et Pan/Crop du clip. À droite, finir : couleur, mixeur et galerie ensemble, oscilloscopes toujours visibles en dessous.",
+            Preset::Sources => "À gauche, tout ce qu'on glisse sur la timeline, médias et effets visibles en même temps. À droite, tout ce qui règle le clip sélectionné au même endroit ; mixeur et oscilloscopes en dessous.",
+            Preset::Vegas => "Comme Vegas Pro : une large zone d'onglets à gauche de l'aperçu (bibliothèques en haut, réglages en bas), le mixeur en colonne étroite à droite comme le bus maître.",
+            Preset::OneSide => "L'aperçu le plus grand possible, à gauche ; tous les panneaux en une colonne à droite, du haut (ce qu'on ajoute) vers le bas (ce qu'on mesure).",
+        }
+    }
+
+    /// Colonnes gauche et droite : part de la largeur de la fenêtre, groupes de haut en bas.
+    fn columns(self) -> [(f32, &'static [PresetGroup]); 2] {
+        use Tab::*;
+        match self {
+            Preset::Finishing => [
+                (0.21, &[(0.58, Media, &[Media, Transitions, Effects, AudioFx]), (0.42, Properties, &[Properties, Fx, PanCrop, Project])]),
+                (0.30, &[(0.64, Color, &[Color, Mixer, Gallery]), (0.36, Scopes, &[Scopes])]),
+            ],
+            Preset::Sources => [
+                (0.21, &[(0.45, Media, &[Media, Gallery]), (0.55, Transitions, &[Transitions, Effects, AudioFx])]),
+                (0.30, &[(0.62, Properties, &[Properties, Fx, PanCrop, Color, Project]), (0.38, Mixer, &[Mixer, Scopes])]),
+            ],
+            Preset::Vegas => [
+                (0.30, &[(0.5, Media, &[Media, Transitions, Effects, AudioFx, Gallery]), (0.5, Properties, &[Properties, Fx, PanCrop, Color, Scopes, Project])]),
+                (0.11, &[(1.0, Mixer, &[Mixer])]),
+            ],
+            Preset::OneSide => [
+                (0.0, &[]),
+                (0.34, &[(0.36, Media, &[Media, Transitions, Effects, AudioFx, Gallery]), (0.40, Properties, &[Properties, Fx, PanCrop, Color, Project]), (0.24, Mixer, &[Mixer, Scopes])]),
+            ],
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Side {
     Left,
@@ -118,11 +182,13 @@ struct Group {
     active: usize,
     /// Part de la hauteur de la colonne.
     weight: f32,
+    /// Onglet qui était devant avant qu'un raccourci en montre un autre (pour y revenir).
+    back: Option<Tab>,
 }
 
 impl Group {
     fn new(tabs: Vec<Tab>) -> Group {
-        Group { tabs, active: 0, weight: 1.0 }
+        Group { tabs, active: 0, weight: 1.0, back: None }
     }
 
     fn active_tab(&self) -> Tab {
@@ -170,6 +236,12 @@ pub struct Dock {
     /// Dernière disposition écrite (on n'écrit le fichier que s'il y a du nouveau).
     saved: String,
     persist: bool,
+    /// Largeurs des colonnes à fixer à la prochaine image, en part de la fenêtre.
+    widths: Option<(f32, f32)>,
+    /// Change à chaque nouvelle disposition : les colonnes reprennent alors leur largeur prévue.
+    generation: u32,
+    /// Disposition remplacée par la dernière disposition toute prête (pour y revenir).
+    previous: Option<String>,
 }
 
 const TAB_H: f32 = 24.0;
@@ -178,9 +250,16 @@ const ACCENT: Color32 = Color32::from_rgb(110, 150, 240);
 
 impl Default for Dock {
     fn default() -> Self {
+        Dock::from_preset(Preset::DEFAULT)
+    }
+}
+
+impl Dock {
+    /// Sans aucun onglet (base pour relire un fichier).
+    fn empty() -> Dock {
         Dock {
-            left: vec![Group::new(vec![Tab::Media, Tab::Effects, Tab::Transitions, Tab::AudioFx])],
-            right: vec![Group::new(vec![Tab::Mixer, Tab::Properties, Tab::Color])],
+            left: Vec::new(),
+            right: Vec::new(),
             floating: Vec::new(),
             left_width: 250.0,
             right_width: 340.0,
@@ -189,7 +268,19 @@ impl Default for Dock {
             actions: Vec::new(),
             saved: String::new(),
             persist: false,
+            widths: None,
+            generation: 0,
+            previous: None,
         }
+    }
+
+    /// Une disposition toute prête ; les colonnes prennent leur largeur à la première image.
+    fn from_preset(preset: Preset) -> Dock {
+        let [(l, left), (r, right)] = preset.columns().map(|(fraction, groups)| {
+            let groups = groups.iter().map(|&(weight, front, tabs)| Group { active: tabs.iter().position(|t| *t == front).unwrap_or(0), weight, ..Group::new(tabs.to_vec()) }).collect::<Vec<_>>();
+            (fraction, groups)
+        });
+        Dock { left, right, widths: Some((l, r)), ..Dock::empty() }
     }
 }
 
@@ -209,8 +300,31 @@ impl Dock {
 
     /// Revient à la disposition d'origine.
     pub fn reset(&mut self) {
-        let persist = self.persist;
-        *self = Dock { persist, ..Dock::default() };
+        self.replace_with(Dock::default());
+    }
+
+    /// Range tous les onglets selon une disposition toute prête.
+    pub fn apply(&mut self, preset: Preset) {
+        self.replace_with(Dock::from_preset(preset));
+    }
+
+    /// La disposition d'avant la dernière disposition toute prête, s'il y en a une.
+    pub fn can_restore(&self) -> bool {
+        self.previous.is_some()
+    }
+
+    pub fn restore(&mut self) {
+        if let Some(dock) = self.previous.take().and_then(|text| Dock::parse(&text)) {
+            self.replace_with(dock);
+            self.previous = None;
+        }
+    }
+
+    /// Nouvelle disposition, en gardant de quoi revenir à l'actuelle.
+    fn replace_with(&mut self, dock: Dock) {
+        let previous = Some(self.serialize());
+        let (persist, saved, generation) = (self.persist, std::mem::take(&mut self.saved), self.generation + 1);
+        *self = Dock { persist, saved, generation, previous, ..dock };
     }
 
     fn serialize(&self) -> String {
@@ -242,7 +356,7 @@ impl Dock {
         if lines.next()?.trim() != "rustyveg-disposition 1" {
             return None;
         }
-        let mut dock = Dock { left: Vec::new(), right: Vec::new(), ..Dock::default() };
+        let mut dock = Dock::empty();
         let mut seen: Vec<Tab> = Vec::new();
         // Sans ligne « connus » : fichier d'avant les onglets Couleur et Oscilloscopes.
         let mut known: Vec<Tab> = Tab::ALL.into_iter().filter(|t| !matches!(t, Tab::Color | Tab::Scopes)).collect();
@@ -346,7 +460,11 @@ impl Dock {
     /// flottante au milieu de l'écran s'il était fermé.
     pub fn show_tab(&mut self, tab: Tab, screen: Rect) {
         if let Some((side, gi, k)) = self.find(tab) {
-            self.groups(side)[gi].active = k;
+            let g = &mut self.groups(side)[gi];
+            if g.active != k {
+                g.back = Some(g.active_tab());
+                g.active = k;
+            }
         } else if let Some(f) = self.floating.iter_mut().find(|f| f.tab == tab) {
             f.raise = true;
         } else {
@@ -356,12 +474,19 @@ impl Dock {
         }
     }
 
-    /// Ctrl+K et compagnie : ferme l'onglet s'il est affiché, sinon le montre.
+    /// Alt+Entrée, Alt+3 et compagnie : montre l'onglet ; s'il est déjà devant, un onglet ancré
+    /// laisse la place à celui d'avant (il reste dans son groupe), une fenêtre se ferme.
     pub fn toggle_tab(&mut self, tab: Tab, screen: Rect) {
-        if self.is_visible(tab) {
-            self.close(tab);
-        } else {
+        if !self.is_visible(tab) {
             self.show_tab(tab, screen);
+        } else if let Some((side, gi, k)) = self.find(tab) {
+            let g = &mut self.groups(side)[gi];
+            let back = g.back.take().and_then(|b| g.tabs.iter().position(|t| *t == b)).filter(|b| *b != k);
+            if let Some(b) = back.or((g.tabs.len() > 1).then(|| (k + 1) % g.tabs.len())) {
+                g.active = b;
+            }
+        } else {
+            self.close(tab);
         }
     }
 
@@ -430,12 +555,17 @@ impl Dock {
     /// Les deux colonnes ancrées (à appeler à la place des anciens panneaux latéraux).
     pub fn side_panels(&mut self, ui: &mut egui::Ui, show: &mut dyn FnMut(&mut egui::Ui, Tab)) {
         self.targets.clear();
+        if let Some((l, r)) = self.widths.take() {
+            let w = ui.ctx().content_rect().width();
+            self.left_width = (l * w).round().max(220.0);
+            self.right_width = (r * w).round().max(260.0);
+        }
         if !self.left.is_empty() {
-            let r = egui::Panel::left("dock_gauche").resizable(true).default_size(self.left_width).min_size(150.0).show(ui, |ui| self.column(ui, Side::Left, show));
+            let r = egui::Panel::left(("dock_gauche", self.generation)).resizable(true).default_size(self.left_width).min_size(150.0).show(ui, |ui| self.column(ui, Side::Left, show));
             self.left_width = r.response.rect.width().round();
         }
         if !self.right.is_empty() {
-            let r = egui::Panel::right("dock_droite").resizable(true).default_size(self.right_width).min_size(150.0).show(ui, |ui| self.column(ui, Side::Right, show));
+            let r = egui::Panel::right(("dock_droite", self.generation)).resizable(true).default_size(self.right_width).min_size(150.0).show(ui, |ui| self.column(ui, Side::Right, show));
             self.right_width = r.response.rect.width().round();
         }
     }
@@ -695,6 +825,20 @@ impl Dock {
             }
         }
         ui.separator();
+        ui.menu_button("Dispositions", |ui| {
+            for preset in Preset::ALL {
+                let title = if preset == Preset::DEFAULT { format!("{}  (par défaut)", preset.title()) } else { preset.title().to_owned() };
+                if ui.button(title).on_hover_text(preset.hint()).clicked() {
+                    self.apply(preset);
+                    ui.close();
+                }
+            }
+            ui.separator();
+            if ui.add_enabled(self.can_restore(), egui::Button::new("Revenir à la disposition d'avant")).clicked() {
+                self.restore();
+                ui.close();
+            }
+        });
         if ui.button("Disposition par défaut\tAlt+D, D").clicked() {
             self.reset();
             ui.close();
@@ -710,9 +854,64 @@ mod tests {
         groups.iter().map(|g| g.tabs.clone()).collect()
     }
 
+    /// Une disposition fixe pour les tests (celle par défaut peut changer).
+    fn sample() -> Dock {
+        Dock {
+            left: vec![Group::new(vec![Tab::Media, Tab::Effects, Tab::Transitions, Tab::AudioFx])],
+            right: vec![Group::new(vec![Tab::Mixer, Tab::Properties, Tab::Color])],
+            ..Dock::empty()
+        }
+    }
+
+    #[test]
+    fn shortcuts_bring_a_docked_tab_forward_and_back() {
+        let mut d = Dock::default();
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(2560.0, 1360.0));
+        assert!(d.is_visible(Tab::Properties));
+        // Alt+Entrée : le panneau Projet passe devant, puis rend la place aux Propriétés.
+        d.toggle_tab(Tab::Project, screen);
+        assert!(d.is_visible(Tab::Project) && !d.is_visible(Tab::Properties));
+        d.toggle_tab(Tab::Project, screen);
+        assert!(d.is_visible(Tab::Properties));
+        assert!(d.is_open(Tab::Project), "il reste rangé dans son groupe");
+        assert!(d.floating.is_empty());
+    }
+
+    #[test]
+    fn default_layout_docks_every_tab() {
+        let d = Dock::default();
+        assert!(Tab::ALL.iter().all(|t| d.is_open(*t)) && d.floating.is_empty());
+        // Médias et effets à gauche, réglages du clip puis mixeur à droite.
+        assert_eq!(tabs(&d.left), vec![vec![Tab::Media, Tab::Gallery], vec![Tab::Transitions, Tab::Effects, Tab::AudioFx]]);
+        assert_eq!(tabs(&d.right), vec![vec![Tab::Properties, Tab::Fx, Tab::PanCrop, Tab::Color, Tab::Project], vec![Tab::Mixer, Tab::Scopes]]);
+        // Une disposition relue garde ses largeurs : rien à recalculer.
+        assert!(Dock::parse(&d.serialize()).expect("relu").widths.is_none());
+    }
+
+    #[test]
+    fn presets_dock_every_tab_once() {
+        for preset in Preset::ALL {
+            let mut d = sample();
+            d.apply(preset);
+            let mut seen: Vec<Tab> = d.left.iter().chain(&d.right).flat_map(|g| g.tabs.clone()).collect();
+            assert_eq!(seen.len(), Tab::ALL.len(), "{preset:?}");
+            seen.sort_by_key(|t| Tab::ALL.iter().position(|a| a == t));
+            assert_eq!(seen, Tab::ALL.to_vec(), "{preset:?}");
+            assert!(d.floating.is_empty());
+            assert!(Tab::ALL.iter().all(|t| d.is_open(*t)));
+            // Relue depuis son fichier, elle est identique.
+            let back = Dock::parse(&d.serialize()).expect("relu");
+            assert_eq!((back.left, back.right), (d.left.clone(), d.right.clone()), "{preset:?}");
+            // Et l'on revient à celle d'avant.
+            d.restore();
+            assert_eq!(tabs(&d.left), tabs(&sample().left));
+            assert!(!d.can_restore());
+        }
+    }
+
     #[test]
     fn moving_tabs_between_groups_columns_and_windows() {
-        let mut d = Dock::default();
+        let mut d = sample();
         // Transitions rejoint le groupe de droite.
         d.place(Tab::Transitions, Drop::Join(Side::Right, 0));
         assert_eq!(tabs(&d.left), vec![vec![Tab::Media, Tab::Effects, Tab::AudioFx]]);
@@ -745,7 +944,7 @@ mod tests {
 
     #[test]
     fn layout_round_trips_through_its_file() {
-        let mut d = Dock::default();
+        let mut d = sample();
         d.place(Tab::Properties, Drop::Insert(Side::Right, 1));
         d.place(Tab::PanCrop, Drop::Float(pos2(300.0, 120.0)));
         d.right[0].weight = 2.5;
@@ -767,7 +966,7 @@ mod tests {
         assert_eq!(tabs(&old.right), vec![vec![Tab::Mixer, Tab::Properties, Tab::Color]]);
         assert_eq!(old.right[0].active, 0, "l'onglet actif ne change pas");
         // Fermé exprès depuis : il reste fermé.
-        let mut closed = Dock::default();
+        let mut closed = sample();
         closed.close(Tab::Color);
         let back = Dock::parse(&closed.serialize()).expect("relu");
         assert!(!back.is_open(Tab::Color));

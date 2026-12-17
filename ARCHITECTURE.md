@@ -405,8 +405,13 @@ ne revient pas sur la région ; une région changée marque le projet comme modi
 `rustyveg-render --export film.mp4 --region` exporte la région enregistrée). Les clips vidéo portent leurs icônes Pan/Crop et effets ; les
 en-têtes de piste, M (muette), S (solo) et FX. Tous les panneaux sont des onglets ancrables (module
 `dock`, sans dépendance : colonnes gauche / droite de groupes empilés, fenêtres flottantes, glisser
-un onglet pour le déplacer, disposition enregistrée dans `%APPDATA%\Rustyveg\disposition.txt`) ;
-le panneau de droite par défaut est le mixeur. Les enveloppes de piste (volume, balance,
+un onglet pour le déplacer, disposition enregistrée dans `%APPDATA%\Rustyveg\disposition.txt`).
+Par défaut, tous les onglets sont ancrés, rangés par usage (« Sources | réglages du clip ») : à
+gauche ce qu'on glisse sur la timeline, médias et effets visibles ensemble ; à droite tout ce qui
+règle le clip sélectionné, puis le mixeur et les oscilloscopes. Trois autres dispositions toutes
+prêtes (menu Fenêtres, Alt+D puis 1 à 4) ; la largeur des colonnes suit celle de la fenêtre. Un
+raccourci de panneau (Alt+Entrée, Alt+3…) fait passer l'onglet devant, puis rend la place à celui
+d'avant sans le sortir de son groupe. Les enveloppes de piste (volume, balance,
 opacité) se dessinent et s'éditent sur la timeline (`V` / `P` ; P sur une piste vidéo agit sur la
 balance de son son). **Navette `J` / `K` / `L`** comme Vegas : avant, arrière, ×1 → ×2 → ×4 → ×8,
 ralenti ×¼ avec K maintenu ; le son suit jusqu'à ×2 (aigu ou grave, comme une bande), au-delà la
