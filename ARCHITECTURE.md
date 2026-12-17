@@ -180,11 +180,11 @@ propre section, ci-dessous.
 C'est ce qui manque le plus à Vegas : un vrai outil de correction et d'étalonnage. L'objectif est
 de ne plus jamais passer par After Effects ou DaVinci Resolve pour la couleur.
 
-**État (étape 5, deuxième livraison)** : les points 1, 2, 3, 4, 5, 7 et 8 sont faits, ainsi que
-l'avant / après et le copier-coller du point 6 ; les écarts sont signalés point par point. Le
-moteur est `rveg_video::color` et `rveg_video::secondary` (couverts par des tests
-d'exactitude). L'interface est faite des modules `color_ui`, `layers_ui` et `scopes` de
-l'éditeur. L'étalonnage est enregistré dans le `.rveg` (champ
+**État (étape 5, troisième livraison)** : les points 1 à 8 sont faits ; restent le suivi des
+fenêtres (point 4) et des looks prêts à l'emploi (point 7). Les écarts sont signalés point par
+point. Le moteur est `rveg_video::color`, `rveg_video::secondary` et `rveg_video::matching`
+(couverts par des tests d'exactitude). L'interface est faite des modules `color_ui`, `layers_ui`,
+`gallery` et `scopes` de l'éditeur. L'étalonnage est enregistré dans le `.rveg` (champ
 `grade` d'un événement ou d'une piste, `video_output_grade` du projet) et suit les coupes et les
 rognages.
 
@@ -255,9 +255,27 @@ rognages.
    - **Fait** : avant / après partagé, avec un rideau qu'on glisse dans l'aperçu (le rendu « avant »
      garde la conversion de la source).
    - **Fait** : copier / coller l'étalonnage, aussi vers toute la sélection.
-   - **À faire** : galerie d'images de référence.
-   - **À faire** : « Égaliser sur ce plan », la correspondance automatique d'un plan sur un autre,
-     d'après leurs statistiques de couleur.
+   - **Fait** : galerie d'images de référence (onglet « Galerie », module `gallery`).
+     - Une image vient de l'aperçu (Ctrl+Maj+G, avec l'étalonnage du clip) ou d'un fichier (une
+       photo, l'image d'un film), lu par FFmpeg.
+     - Double-clic : elle remplace l'« avant » du rideau, pour comparer un plan à la référence.
+     - « Reprendre son étalonnage » le pose sur le clip ou la sélection.
+     - Gardée entre les projets dans `%APPDATA%\Rustyveg\galerie` (un `.json` et des pixels 8 bits
+       bruts, 960 pixels de côté au plus).
+   - **Fait** : « Égaliser sur ce plan » (`rveg_video::matching`, `rveg_engine::match_event`).
+     - Une image est résumée par sept quantiles par canal, des ombres aux hautes lumières, et par
+       sa chrominance (médiane, 90ᵉ centile), mesurés sur l'image réduite à 72 pixels de côté.
+     - L'égalisation cherche, par moindres carrés (Levenberg-Marquardt, dérivées numériques), les
+       roues lift, gamma, gain et la saturation qui donnent au plan les statistiques de la
+       référence. Le reste de l'étalonnage du plan (entrée, exposition, courbes, LUT, couches)
+       est gardé et compté. Le résultat est un réglage ordinaire, posé au curseur s'il est animé.
+     - La référence : une image de la galerie, ou un autre clip avec son étalonnage (clic droit
+       sur ce clip, les clips à égaliser étant sélectionnés avec lui).
+     - Le calcul tourne sur un fil à part, en une fraction de seconde. Une seule étape
+       d'historique pour toute la sélection.
+     - Limites : on compare l'image du clip étalonné, sans ses effets, son Pan/Crop ni
+       l'étalonnage de sa piste ou de la sortie. Les roues restent dans leur disque : deux plans
+       très différents ne se rejoignent qu'en partie (l'écart restant est affiché).
 7. **LUT `.cube`** — **fait** :
    - 1D ou 3D, interpolation tétraédrique ;
    - avant l'étalonnage (LUT de caméra) ou après (look) ;
@@ -329,7 +347,7 @@ juger le « feeling Vegas » avant d'investir dans le reste.
 | 2 — fait (v0) | Interface v0 : timeline (déplacer, rogner, `S`, poignées de fondu, Ctrl + glisser = vitesse, chevauchements), aperçu, lecture vidéo + audio | Le « feeling Vegas » se juge en vrai. |
 | 3 — fait (v0) | Import de vrais médias (FFmpeg hors processus : vidéos, images, sons) + export MP4/MOV | Monter ses propres rushes. |
 | 4 — fait | Outils : Pan/Crop interactif, chaîne FX avec images clés, enveloppes de vélocité, de volume, de balance et d'opacité sur la timeline, navette J/K/L, édition ondulante, lecture audio sans verrou, transitions par glisser-déposer, panneaux ancrables, mixeur | Les cinq priorités utilisables à la souris. |
-| 5 — en cours | **Colorimétrie** (§ 4.6) — fait : pipeline exact et espaces caméra log / HDR, panneau Couleur (roues, réglages, pipette, courbes), oscilloscopes, avant / après, LUT, animation, corrections secondaires (qualificateur, fenêtres), couches série / parallèle ; reste : suivi des fenêtres, égalisation, galerie, sortie HDR | L'étalonnage complet se fait dans Rustyveg. |
+| 5 — en cours | **Colorimétrie** (§ 4.6) — fait : pipeline exact et espaces caméra log / HDR, panneau Couleur (roues, réglages, pipette, courbes), oscilloscopes, avant / après, LUT, animation, corrections secondaires (qualificateur, fenêtres), couches série / parallèle, galerie de références, égalisation de plans ; reste : suivi des fenêtres, sortie HDR | L'étalonnage complet se fait dans Rustyveg. |
 | 6 | Moteur `wgpu` + portage WGSL, tests GPU = CPU | Aperçu et étalonnage 1080p/4K en temps réel. |
 | 7 | Calibrage contre Vegas 2026 en boîte noire | Courbes, fondus et niveaux identiques au ressenti Vegas. |
 | 8 | Plug-ins CLAP/VST3/OFX hors processus, flux optique, masques | Usages avancés. |
@@ -374,8 +392,8 @@ concernées » ou « toutes les pistes et repères » ; les enveloppes de piste 
 sans verrou** : un fil de rendu mixe le projet (à la vitesse et dans le sens demandés) et dépose
 des tranches de 256 trames dans un anneau de 16 (~85 ms) ; le rappel de la carte son ne fait que
 les recopier et jette celles d'avant un saut. L'étape 4 est terminée. **Colorimétrie** (étape 5,
-§ 4.6) : panneau Couleur, oscilloscopes, corrections secondaires et couches livrés ; restent le
-suivi des fenêtres, l'égalisation de plans, la galerie et la sortie HDR.
+§ 4.6) : panneau Couleur, oscilloscopes, corrections secondaires, couches, galerie de références
+et égalisation de plans livrés ; restent le suivi des fenêtres et la sortie HDR.
 
 Honnêtement : un premier usage quotidien pour des edits simples (étapes 1 à 4) représente des
 **mois** de travail à temps plein, pas des semaines. Chaque étape livre quelque chose d'utilisable.

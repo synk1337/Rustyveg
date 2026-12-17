@@ -9,7 +9,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rveg_core::{Params, PluginRef, Time};
 use rveg_video::pancrop::render_rect;
-use rveg_video::color::{ColorSpace, Grade, GradeOp};
+use rveg_video::color::{ColorSpace, Grade, GradeOp, Lut};
+use rveg_video::matching::{ColorStats, Matched, SAMPLE, match_shot, reduce};
 use rveg_video::secondary::MaskView;
 use rveg_video::transition::CROSSFADE_ID;
 use rveg_video::{CropRect, Frame, FxContext, Rgba, VideoSource};
@@ -51,8 +52,48 @@ impl Quality {
 
 /// Étalonnage prêt à appliquer (LUT lue sur le disque ; absente ou illisible, elle est ignorée).
 pub fn grade_op(rt: &Runtime, g: &Grade, t: Time, detected: ColorSpace) -> GradeOp {
-    let lut = g.lut.as_ref().and_then(|l| rveg_video::color::load_cube(&rt.resolve(std::path::Path::new(&l.path))).ok());
-    GradeOp::new(g, t, detected, lut)
+    GradeOp::new(g, t, detected, grade_lut(rt, g))
+}
+
+fn grade_lut(rt: &Runtime, g: &Grade) -> Option<std::sync::Arc<Lut>> {
+    g.lut.as_ref().and_then(|l| rveg_video::color::load_cube(&rt.resolve(std::path::Path::new(&l.path))).ok())
+}
+
+/// Instant local d'un événement pour l'instant `t` du projet, ramené dans l'événement.
+fn local_in(e: &VideoEvent, t: Time) -> Time {
+    (t - e.start).max(Time::ZERO).min((e.length - Time(1)).max(Time::ZERO))
+}
+
+/// Image source d'un événement à l'instant `t` du projet (avant étalonnage, effets et Pan/Crop),
+/// réduite pour que son plus grand côté ne dépasse pas `max`, et l'espace de couleur repéré dans
+/// son fichier.
+pub fn event_source(rt: &Runtime, e: &VideoEvent, t: Time, max: u32) -> (Frame, ColorSpace) {
+    let src = rt.video(e.media);
+    let frame = source_frame(src.as_ref(), e, local_in(e, t));
+    (reduce(&frame, max), src.color_space())
+}
+
+/// Image d'un événement avec son étalonnage (couches comprises), sans effets ni Pan/Crop : la
+/// référence d'une égalisation sur ce plan.
+pub fn event_graded(rt: &Runtime, e: &VideoEvent, t: Time, max: u32) -> Frame {
+    let (mut frame, detected) = event_source(rt, e, t, max);
+    let local = local_in(e, t);
+    match e.grade.as_ref().filter(|g| g.enabled) {
+        Some(g) => grade_op(rt, g, local, detected).apply(&mut frame),
+        None if detected != ColorSpace::Rec709 => grade_op(rt, &Grade::default(), local, detected).apply(&mut frame),
+        None => {}
+    }
+    frame
+}
+
+/// Égalise un événement sur des statistiques de référence, mesurées à l'instant `t` du projet :
+/// les roues et la saturation à poser à l'instant local renvoyé. Un étalonnage désactivé est
+/// compté comme actif (l'égalisation le réactive).
+pub fn match_event(rt: &Runtime, e: &VideoEvent, t: Time, target: &ColorStats) -> Option<(Time, Matched)> {
+    let (source, detected) = event_source(rt, e, t, SAMPLE);
+    let grade = e.grade.clone().unwrap_or_default();
+    let local = local_in(e, t);
+    match_shot(&grade, local, detected, grade_lut(rt, &grade), &source, target).map(|m| (local, m))
 }
 
 /// Taille de l'image rendue pour une qualité donnée.
@@ -209,18 +250,16 @@ fn render_track(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Frame> {
     Some(frame)
 }
 
-/// Image d'un événement à la taille de sortie : vélocité → FX d'événement → Pan/Crop.
-fn render_event(c: &Ctx, e: &VideoEvent, t: Time) -> Frame {
-    let src = c.rt.video(e.media);
-    let local = t - e.start;
-    let pos = source_position(src.as_ref(), e, local);
-    let mut frame = match e.resample {
-        Resample::Nearest => src.frame(clamp_index(src.as_ref(), e, (pos + 1e-6).floor() as i64)),
+/// Image source d'un événement à l'instant local `local` (vélocité et rééchantillonnage compris).
+fn source_frame(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Frame {
+    let pos = source_position(src, e, local);
+    match e.resample {
+        Resample::Nearest => src.frame(clamp_index(src, e, (pos + 1e-6).floor() as i64)),
         Resample::Blend => {
             let f0 = pos.floor();
             let w = (pos - f0) as f32;
-            let i0 = clamp_index(src.as_ref(), e, f0 as i64);
-            let i1 = clamp_index(src.as_ref(), e, f0 as i64 + 1);
+            let i0 = clamp_index(src, e, f0 as i64);
+            let i1 = clamp_index(src, e, f0 as i64 + 1);
             if w < 1e-3 || i0 == i1 {
                 src.frame(i0)
             } else if w > 1.0 - 1e-3 {
@@ -229,7 +268,14 @@ fn render_event(c: &Ctx, e: &VideoEvent, t: Time) -> Frame {
                 src.frame(i0).lerp(&src.frame(i1), w)
             }
         }
-    };
+    }
+}
+
+/// Image d'un événement à la taille de sortie : vélocité → FX d'événement → Pan/Crop.
+fn render_event(c: &Ctx, e: &VideoEvent, t: Time) -> Frame {
+    let src = c.rt.video(e.media);
+    let local = t - e.start;
+    let mut frame = source_frame(src.as_ref(), e, local);
     let (sw, sh) = frame.size();
     // Aperçu réduit : la source est réduite avant les effets (bien plus rapide), et les
     // paramètres en pixels comme le cadre Pan/Crop sont mis à la même échelle.
@@ -307,6 +353,7 @@ fn composite(out: &mut Frame, layer: &Frame, opacity: f32, mode: BlendMode) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::edit;
     use crate::model::*;
     use rveg_core::params::values;
     use rveg_core::{Curve, Envelope, FrameRate, Keyframe};
@@ -484,6 +531,37 @@ mod tests {
         p.video_tracks[0].events[0].grade.as_mut().unwrap().enabled = true;
         crate::edit::split(&mut p, eid, s(1.0));
         assert!(p.video_tracks[0].events.iter().all(|e| e.grade.as_ref().is_some_and(|g| (g.exposure.value_at(Time::ZERO) - 1.0).abs() < 1e-6)));
+    }
+
+    #[test]
+    fn a_shot_is_matched_to_another_through_its_grade() {
+        use rveg_video::color::{Grade, Wheel};
+        let mut p = Project::new(settings());
+        let warm = solid(&mut p, [0.62, 0.45, 0.28, 1.0]);
+        let cool = solid(&mut p, [0.3, 0.42, 0.55, 1.0]);
+        let (tid, a, b) = (p.new_id(), p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        track.add(VideoEvent::new(a, warm, Time::ZERO, s(1.0)));
+        // La référence a déjà son étalonnage : c'est son image étalonnée qu'on vise.
+        let look = Grade { gain: Envelope::constant(Wheel { x: 0.0, y: 0.2, master: 0.1 }), ..Grade::default() };
+        track.add(VideoEvent { grade: Some(look), ..VideoEvent::new(b, cool, s(1.0), s(1.0)) });
+        p.video_tracks.push(track);
+        let rt = Runtime::for_project(&p);
+        let reference = edit::video_event(&p, b).unwrap().clone();
+        let target = ColorStats::of(&event_graded(&rt, &reference, s(1.5), SAMPLE)).unwrap();
+        let shot = edit::video_event(&p, a).unwrap().clone();
+        let (local, m) = match_event(&rt, &shot, s(0.5), &target).unwrap();
+        assert_eq!(local, s(0.5));
+        assert!(m.after < m.before / 10.0, "{m:?}");
+        let mut g = Grade::default();
+        (g.lift, g.gamma, g.gain, g.saturation) = (Envelope::constant(m.lift), Envelope::constant(m.gamma), Envelope::constant(m.gain), Envelope::constant(m.saturation));
+        edit::video_event_mut(&mut p, a).unwrap().grade = Some(g);
+        let (got, want) = (render_at(&p, &rt, s(0.5), Quality::FULL).get(8, 8), render_at(&p, &rt, s(1.5), Quality::FULL).get(8, 8));
+        for (x, y) in [(got.r, want.r), (got.g, want.g), (got.b, want.b)] {
+            assert!((x - y).abs() < 0.01, "plan égalisé {got:?}, référence {want:?}");
+        }
+        // Hors de l'événement, l'instant est ramené dedans.
+        assert_eq!(match_event(&rt, &shot, s(9.0), &target).unwrap().0, s(1.0) - Time(1));
     }
 
     #[test]

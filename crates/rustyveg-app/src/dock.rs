@@ -31,10 +31,11 @@ pub enum Tab {
     Project,
     Color,
     Scopes,
+    Gallery,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 11] = [Tab::Media, Tab::Effects, Tab::Transitions, Tab::AudioFx, Tab::Mixer, Tab::Properties, Tab::Fx, Tab::PanCrop, Tab::Color, Tab::Scopes, Tab::Project];
+    pub const ALL: [Tab; 12] = [Tab::Media, Tab::Effects, Tab::Transitions, Tab::AudioFx, Tab::Mixer, Tab::Properties, Tab::Fx, Tab::PanCrop, Tab::Color, Tab::Scopes, Tab::Gallery, Tab::Project];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -49,6 +50,7 @@ impl Tab {
             Tab::Project => "Projet",
             Tab::Color => "Couleur",
             Tab::Scopes => "Oscilloscopes",
+            Tab::Gallery => "Galerie",
         }
     }
 
@@ -66,6 +68,7 @@ impl Tab {
             Tab::Project => "projet",
             Tab::Color => "couleur",
             Tab::Scopes => "oscilloscopes",
+            Tab::Gallery => "galerie",
         }
     }
 
@@ -82,6 +85,7 @@ impl Tab {
             Tab::Mixer => vec2(460.0, 420.0),
             Tab::Color => vec2(440.0, 820.0),
             Tab::Scopes => vec2(520.0, 360.0),
+            Tab::Gallery => vec2(440.0, 520.0),
             _ => vec2(300.0, 460.0),
         }
     }

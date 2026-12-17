@@ -9,6 +9,7 @@
 //! - [`fx`] : effets vidéo animables (plug-ins à paramètres déclarés) ;
 //! - [`color`] : colorimétrie (espaces des caméras, étalonnage, courbes, LUT 3D) ;
 //! - [`secondary`] : corrections secondaires (qualificateur, fenêtres) et couches de correction ;
+//! - [`matching`] : égalisation de plans (statistiques de couleur, réglages qui rapprochent un plan d'une référence) ;
 //! - [`generator`] : sources vidéo et générateurs de médias (plug-ins).
 
 pub mod color;
@@ -16,6 +17,7 @@ pub mod draw;
 pub mod frame;
 pub mod fx;
 pub mod generator;
+pub mod matching;
 pub mod pancrop;
 pub mod png;
 pub mod secondary;

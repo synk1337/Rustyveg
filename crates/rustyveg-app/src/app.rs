@@ -13,6 +13,7 @@ use eframe::egui::{self, Color32, Key, Modifiers};
 use crate::color_ui::{self, ColorPanel, Pick};
 use crate::dock::{Dock, Tab};
 use crate::export_ui::ExportDialog;
+use crate::gallery::{CompareRef, Gallery, GalleryRequest};
 use crate::mixer::Mixer;
 use crate::pancrop_ui::PanCropEditor;
 use crate::playback::Playback;
@@ -82,6 +83,10 @@ pub struct State {
     pub color_target: Option<FxTarget>,
     /// Comparaison avant / après : position du rideau dans l'aperçu (0..1).
     pub compare: Option<f32>,
+    /// Image de la galerie montrée à gauche du rideau (à la place de l'« avant »).
+    pub compare_ref: Option<CompareRef>,
+    /// Demandes à la galerie (capture, égalisation), traitées à la fin de l'image.
+    pub gallery_requests: Vec<GalleryRequest>,
     /// Zébras sur les hautes lumières écrêtées de l'aperçu.
     pub zebra: bool,
     /// Pipette en cours : le prochain clic dans l'aperçu mesure une couleur.
@@ -123,6 +128,8 @@ impl State {
             region_play: false,
             color_target: None,
             compare: None,
+            compare_ref: None,
+            gallery_requests: Vec::new(),
             zebra: false,
             pick: None,
             grade_clipboard: None,
@@ -260,8 +267,8 @@ fn set_group(p: &mut Project, id: Id, g: Option<Id>) {
     }
 }
 
-const VIDEO_EXT: [&str; 14] = ["mp4", "mov", "m4v", "mkv", "avi", "webm", "mts", "m2ts", "mxf", "wmv", "flv", "mpg", "mpeg", "3gp"];
-const IMAGE_EXT: [&str; 9] = ["png", "jpg", "jpeg", "bmp", "tif", "tiff", "webp", "tga", "gif"];
+pub(crate) const VIDEO_EXT: [&str; 14] = ["mp4", "mov", "m4v", "mkv", "avi", "webm", "mts", "m2ts", "mxf", "wmv", "flv", "mpg", "mpeg", "3gp"];
+pub(crate) const IMAGE_EXT: [&str; 9] = ["png", "jpg", "jpeg", "bmp", "tif", "tiff", "webp", "tga", "gif"];
 const AUDIO_EXT: [&str; 10] = ["wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "aif", "aiff", "wma"];
 
 /// Images par seconde que l'aperçu calcule au plus pendant la lecture (l'écran n'en montre pas plus).
@@ -352,6 +359,7 @@ pub struct App {
     mixer: Mixer,
     color: ColorPanel,
     scopes: Scopes,
+    gallery: Gallery,
     updater: Updater,
     quality: QualityMode,
     snapshot: (u64, Arc<Project>),
@@ -409,6 +417,7 @@ impl App {
             mixer: Mixer::default(),
             color: ColorPanel::new(),
             scopes: Scopes::new(),
+            gallery: Gallery::new(&cc.egui_ctx, std::env::var_os("RUSTYVEG_CAPTURE").is_none()),
             updater: Updater::new(std::env::var_os("RUSTYVEG_CAPTURE").is_none()),
             quality: QualityMode::Preview,
             autosave: (Instant::now(), (0, None)),
@@ -468,6 +477,18 @@ impl App {
                     self.st.show_tab(Tab::Scopes);
                 }
                 "compare" => self.st.compare = Some(v.replace(',', ".").parse().unwrap_or(0.5)),
+                "gallery" => self.st.show_tab(Tab::Gallery),
+                "still" => self.st.gallery_requests.push(GalleryRequest::Capture),
+                "refimg" => self.gallery.import(PathBuf::from(v), &self.st, ctx),
+                "stillcmp" => self.gallery.auto.push(crate::gallery::Auto::Compare),
+                "stillmatch" => self.gallery.auto.push(crate::gallery::Auto::Match),
+                "matchto" => {
+                    // matchto:N : égaliser la sélection sur le N-ième événement vidéo.
+                    if let Some(reference) = p.video_tracks.iter().flat_map(|t| &t.events).nth(n).map(|e| e.id) {
+                        let targets = self.st.selection.iter().copied().filter(|id| *id != reference).collect();
+                        self.st.gallery_requests.push(GalleryRequest::MatchToEvent { reference, targets });
+                    }
+                }
                 "zebra" => self.st.zebra = true,
                 "output" => self.st.color_target = Some(FxTarget::VideoOutput),
                 "grade" => color_ui::apply_text(&mut self.st, v),
@@ -741,6 +762,10 @@ impl App {
         if consume(cmd | Modifiers::SHIFT, Key::O) {
             self.st.tab_requests.push((Tab::Scopes, true));
         }
+        if consume(cmd | Modifiers::SHIFT, Key::G) {
+            self.st.gallery_requests.push(GalleryRequest::Capture);
+            self.st.show_tab(Tab::Gallery);
+        }
         if ctx.egui_wants_keyboard_input() {
             return;
         }
@@ -978,9 +1003,15 @@ impl App {
                     self.st.tab_requests.push((Tab::Scopes, false));
                     ui.close();
                 }
-                let mut compare = self.st.compare.is_some();
+                if ui.button("Capturer l'aperçu dans la galerie\tCtrl+Maj+G").clicked() {
+                    self.st.gallery_requests.push(GalleryRequest::Capture);
+                    self.st.show_tab(Tab::Gallery);
+                    ui.close();
+                }
+                let mut compare = self.st.compare.is_some() && self.st.compare_ref.is_none();
                 if ui.checkbox(&mut compare, "Comparer avant / après").changed() {
-                    self.st.compare = compare.then_some(0.5);
+                    self.st.compare_ref = None;
+                    self.st.compare = compare.then_some(self.st.compare.unwrap_or(0.5));
                 }
                 ui.checkbox(&mut self.st.zebra, "Zébras (hautes lumières écrêtées)");
             });
@@ -1119,6 +1150,15 @@ impl App {
         }
         if let Some(f) = self.st.compare {
             let x = img.left() + f * img.width();
+            if let Some(r) = &self.st.compare_ref {
+                // Image de la galerie à gauche du rideau, à ses proportions.
+                let left = egui::Rect::from_min_max(img.min, egui::pos2(x, img.max.y));
+                let painter = ui.painter().with_clip_rect(left.intersect(ui.clip_rect()));
+                painter.rect_filled(left, 0.0, Color32::BLACK);
+                let (w, h) = (r.size[0] as f32, r.size[1] as f32);
+                let k = (img.width() / w).min(img.height() / h);
+                painter.image(r.texture.id(), egui::Rect::from_center_size(img.center(), egui::vec2(w * k, h * k)), uv, Color32::WHITE);
+            }
             let grip = egui::Rect::from_center_size(egui::pos2(x, img.center().y), egui::vec2(16.0, img.height()));
             let resp = ui.interact(grip, ui.scope_id().with("rideau avant-apres"), egui::Sense::drag());
             if resp.hovered() || resp.dragged() {
@@ -1132,7 +1172,8 @@ impl App {
             let painter = ui.painter();
             painter.line_segment([egui::pos2(x, img.top()), egui::pos2(x, img.bottom())], egui::Stroke::new(2.0, Color32::from_white_alpha(230)));
             painter.circle(egui::pos2(x, img.center().y), 7.0, Color32::from_rgb(40, 42, 50), egui::Stroke::new(2.0, Color32::WHITE));
-            for (text, pos, align) in [("Avant", img.left_top() + egui::vec2(8.0, 8.0), egui::Align2::LEFT_TOP), ("Après", img.right_top() + egui::vec2(-8.0, 8.0), egui::Align2::RIGHT_TOP)] {
+            let (left, right) = if self.st.compare_ref.is_some() { ("Référence", "Plan") } else { ("Avant", "Après") };
+            for (text, pos, align) in [(left, img.left_top() + egui::vec2(8.0, 8.0), egui::Align2::LEFT_TOP), (right, img.right_top() + egui::vec2(-8.0, 8.0), egui::Align2::RIGHT_TOP)] {
                 let galley = painter.layout_no_wrap(text.to_owned(), egui::FontId::proportional(12.5), Color32::WHITE);
                 let r = align.anchor_size(pos, galley.size());
                 painter.rect_filled(r.expand2(egui::vec2(5.0, 2.0)), 3.0, Color32::from_black_alpha(160));
@@ -1339,14 +1380,14 @@ impl eframe::App for App {
             ctx.request_repaint_after(Duration::from_millis(16));
         }
         {
-            let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, preview: &self.preview };
+            let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, gallery: &mut self.gallery, preview: &self.preview };
             let mut show = |ui: &mut egui::Ui, tab: Tab| panels.show(ui, tab);
             self.dock.side_panels(ui, &mut show);
         }
         let center = egui::CentralPanel::default().show(ui, |ui| self.preview_panel(ui)).response.rect;
         self.dock.center_targets(center);
         {
-            let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, preview: &self.preview };
+            let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, gallery: &mut self.gallery, preview: &self.preview };
             let mut show = |ui: &mut egui::Ui, tab: Tab| panels.show(ui, tab);
             self.dock.floating_windows(&ctx, &mut show);
         }
@@ -1377,12 +1418,21 @@ impl eframe::App for App {
         let revision = self.st.doc.revision();
         let project = self.project_arc();
         let rt = self.st.rt.clone();
+        for r in std::mem::take(&mut self.st.gallery_requests) {
+            self.gallery.request(r, &mut self.st, project.clone(), rt.clone(), &ctx);
+        }
+        self.gallery.poll(&mut self.st, &ctx);
+        if self.st.compare.is_none() {
+            self.st.compare_ref = None;
+        }
         self.export.show(&ctx, &mut self.st, || (project.clone(), rt.clone()));
         if self.playback.is_playing() {
             self.playback.update(project.clone(), rt.clone());
         }
         let mask_view = crate::layers_ui::mask_view(&self.st, self.dock.is_visible(Tab::Color));
-        let quality = Quality { compare: self.st.compare, mask_view, ..self.quality.quality() };
+        // Comparaison avec une image de la galerie : le rendu est entier, l'image est posée par-dessus.
+        let compare = self.st.compare.filter(|_| self.st.compare_ref.is_none());
+        let quality = Quality { compare, mask_view, ..self.quality.quality() };
         self.preview.set_content(revision, quality, || (project, rt));
         let rate = self.st.doc.project.settings.frame_rate;
         let current = rate.frame_at(snap_to_frame(self.st.cursor, rate));
@@ -1426,6 +1476,7 @@ struct Panels<'a> {
     mixer: &'a mut Mixer,
     color: &'a mut ColorPanel,
     scopes: &'a mut Scopes,
+    gallery: &'a mut Gallery,
     preview: &'a Preview,
 }
 
@@ -1442,6 +1493,7 @@ impl Panels<'_> {
             Tab::Project => inspector::project_panel(ui, st),
             Tab::Color => self.color.show(ui, st),
             Tab::Scopes => self.scopes.show(ui, st, self.preview.shown()),
+            Tab::Gallery => self.gallery.show(ui, st),
         }
     }
 }
@@ -1489,6 +1541,9 @@ Couleur : Ctrl+Maj+C — le clip sous le curseur (ou sélectionné), sa piste ou
   LUT .cube (avant ou après), export de l'étalonnage en LUT, copier / coller ; ◧ avant / après (glisser le rideau)
   Couches : + Secondaire (cliquer la couleur à isoler), + Zone (fenêtre à placer dans l'aperçu : glisser, poignées ;
   polygone : double-clic = sommet, clic droit = le retirer) ; série ou parallèle, opacité, masque en surbrillance ou N&B
+Galerie : Ctrl+Maj+G capture l'aperçu (avec l'étalonnage du clip) ; « Importer une image… » pour une référence
+  double-clic = la comparer dans l'aperçu (rideau) ; ≈ Égaliser = rapprocher le clip (ou la sélection) de ses couleurs ;
+  reprendre son étalonnage ; clic droit sur un clip sélectionné avec d'autres : « Égaliser la sélection sur ce plan »
 Oscilloscopes : Ctrl+Maj+O — forme d'onde, parade RVB, vecteurscope (ligne des tons chair), histogramme ; zébras
 Pistes : M = muette, S = solo (vidéo et audio séparément), FX = effets de la piste
 Panneaux : glisser un onglet par son titre pour le ranger ailleurs ou le détacher ; menu « Fenêtres » pour en rouvrir

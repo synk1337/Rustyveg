@@ -9,6 +9,7 @@ mod app;
 mod color_ui;
 mod dock;
 mod export_ui;
+mod gallery;
 mod inspector;
 mod layers_ui;
 mod mixer;

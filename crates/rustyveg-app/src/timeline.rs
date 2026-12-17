@@ -2064,6 +2064,21 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
                 ui.close();
             }
         }
+        // Les autres clips sélectionnés prennent les couleurs de celui-ci.
+        let others: Vec<Id> = st.selection.iter().copied().filter(|s| *s != id && edit::video_event(&st.doc.project, *s).is_some()).collect();
+        let what = match others.len() {
+            0 | 1 => "Égaliser la sélection sur ce plan".to_owned(),
+            n => format!("Égaliser les {n} autres clips sur ce plan"),
+        };
+        if ui
+            .add_enabled(!others.is_empty(), egui::Button::new(what))
+            .on_hover_text("Rapproche les couleurs des autres clips sélectionnés de celles de ce plan (roues et saturation du panneau Couleur)")
+            .on_disabled_hover_text("Sélectionnez aussi les clips à égaliser (Ctrl+clic), puis faites un clic droit sur ce plan")
+            .clicked()
+        {
+            st.gallery_requests.push(crate::gallery::GalleryRequest::MatchToEvent { reference: id, targets: others });
+            ui.close();
+        }
         if grade.is_some() && ui.button("Retirer l'étalonnage").clicked() {
             st.doc.edit("Retirer l'étalonnage", |p| {
                 if let Some(e) = edit::video_event_mut(p, id) {

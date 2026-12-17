@@ -25,5 +25,5 @@ pub use document::{Document, History};
 pub use model::*;
 pub use registry::Registry;
 pub use render_audio::{AudioRenderer, Levels, render_audio};
-pub use render_video::{GradeSlot, Quality, grade_op, output_size, render_at, render_frame, render_frames};
+pub use render_video::{GradeSlot, Quality, event_graded, event_source, grade_op, match_event, output_size, render_at, render_frame, render_frames};
 pub use runtime::Runtime;

@@ -473,13 +473,18 @@ impl ColorPanel {
             if ui.checkbox(&mut g.enabled, "Actif").on_hover_text("Désactiver pour voir le clip sans son étalonnage").changed() {
                 live = Some("Activer l'étalonnage");
             }
-            let mut compare = st.compare.is_some();
+            let mut compare = st.compare.is_some() && st.compare_ref.is_none();
             if ui.toggle_value(&mut compare, "◧ Avant / après").on_hover_text("Partage l'aperçu : à gauche sans étalonnage, à droite avec. Glissez le rideau.").changed() {
-                st.compare = compare.then_some(0.5);
+                st.compare_ref = None;
+                st.compare = compare.then_some(st.compare.unwrap_or(0.5));
             }
             ui.toggle_value(&mut st.zebra, "Zébras").on_hover_text("Hachures sur les hautes lumières écrêtées");
             if ui.button("Oscilloscopes").on_hover_text("Forme d'onde, parade, vecteurscope, histogramme (Ctrl+Maj+O)").clicked() {
                 st.show_tab(crate::dock::Tab::Scopes);
+            }
+            if ui.button("📷 Galerie").on_hover_text("Capture l'aperçu dans la galerie, avec cet étalonnage (Ctrl+Maj+G) : pour y comparer et égaliser d'autres plans").clicked() {
+                st.gallery_requests.push(crate::gallery::GalleryRequest::Capture);
+                st.show_tab(crate::dock::Tab::Gallery);
             }
         });
         ui.horizontal_wrapped(|ui| {
