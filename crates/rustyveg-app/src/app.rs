@@ -470,7 +470,8 @@ impl App {
     /// vidéo), `audio:N`, `track:N`, `media:N`, `cursor:SECONDES`, `pancrop`, `play`, `quality:N`,
     /// `new` (projet vide), `import:FICHIER`, `place` (média sélectionné au curseur),
     /// `export:FICHIER`, `wait:N` ; couleur : `color`, `scopes:N`, `compare:F`, `zebra`, `output`,
-    /// `layout:N` (disposition toute prête), `grade:exposure=1,saturation=1.2` (`layer=sec|ellipse|…` : voir `color_ui::apply_text`),
+    /// `layout:N` (disposition toute prête), `looks` (section des looks ouverte), `look:N` (le N-ième
+    /// look sur l'événement sélectionné), `grade:exposure=1,saturation=1.2` (`layer=sec|ellipse|…` : voir `color_ui::apply_text`),
     /// `pick` (pipette), `qpick` (pipette du qualificateur), `clayer:N` (couche réglée), `cwin:N`
     /// (fenêtre réglée), `trackfwd`, `trackback`, `trackone` (suivre cette fenêtre), `mask`,
     /// `matte` (vue du masque), `curve:N`. Les chemins ne doivent pas contenir d'espace.
@@ -510,6 +511,17 @@ impl App {
                 }
                 "compare" => self.st.compare = Some(v.replace(',', ".").parse().unwrap_or(0.5)),
                 "gallery" => self.st.show_tab(Tab::Gallery),
+                "looks" => self.color.looks.open = true,
+                "look" => {
+                    // look:N : le N-ième look sur l'événement sélectionné.
+                    if let Some(id) = self.st.selection.first().copied() {
+                        self.st.doc.edit("Appliquer un look", |p| {
+                            if let Some(e) = edit::video_event_mut(p, id) {
+                                rveg_video::looks::apply(e.grade.get_or_insert_with(Default::default), &rveg_video::looks::LOOKS[n.min(rveg_video::looks::LOOKS.len() - 1)]);
+                            }
+                        });
+                    }
+                }
                 "layout" => self.dock.apply(crate::dock::Preset::ALL[n.min(crate::dock::Preset::ALL.len() - 1)]),
                 "still" => self.st.gallery_requests.push(GalleryRequest::Capture),
                 "refimg" => self.gallery.import(PathBuf::from(v), &self.st, ctx),

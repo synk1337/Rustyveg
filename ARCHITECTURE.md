@@ -181,11 +181,11 @@ propre section, ci-dessous.
 C'est ce qui manque le plus à Vegas : un vrai outil de correction et d'étalonnage. L'objectif est
 de ne plus jamais passer par After Effects ou DaVinci Resolve pour la couleur.
 
-**État (étape 5, quatrième livraison)** : les points 1 à 8 sont faits, suivi des fenêtres
-compris ; restent la sortie HDR (point 1) et des looks prêts à l'emploi (point 7). Les écarts sont
-signalés point par point. Le moteur est `rveg_video::color`, `rveg_video::secondary`,
-`rveg_video::matching` et `rveg_video::tracking` (couverts par des tests d'exactitude).
-L'interface est faite des modules `color_ui`, `layers_ui`, `gallery`, `tracker` et `scopes` de
+**État (étape 5, cinquième livraison)** : les points 1 à 8 sont faits, suivi des fenêtres et
+looks prêts à l'emploi compris ; reste la sortie HDR (point 1). Les écarts sont signalés point
+par point. Le moteur est `rveg_video::color`, `rveg_video::secondary`, `rveg_video::matching`,
+`rveg_video::tracking` et `rveg_video::looks` (couverts par des tests d'exactitude). L'interface
+est faite des modules `color_ui`, `layers_ui`, `looks_ui`, `gallery`, `tracker` et `scopes` de
 l'éditeur. L'étalonnage est enregistré dans le `.rveg` (champ
 `grade` d'un événement ou d'une piste, `video_output_grade` du projet) et suit les coupes et les
 rognages.
@@ -308,7 +308,19 @@ rognages.
    - intensité animable ;
    - export de l'étalonnage d'un plan en cube 33³.
 
-   **À faire** : des looks prêts à l'emploi, faits maison.
+   **Looks prêts à l'emploi** — **fait** (`rveg_video::looks`, section « Looks » du panneau
+   Couleur) : Blockbuster, Ciné doux, Pellicule chaude, Délavé, Sans blanchiment, Couleurs pop,
+   Été, Hiver, Nuit américaine, Thriller, Procédé croisé, Noir et blanc, Sépia.
+   - Faits maison avec nos outils, pas en LUT : un look est une couche de correction (deux pour
+     le sépia, la saturation passant après les roues), nommée « Look : … », posée au bas de la
+     pile. Il reste exact sur toutes les sources, se règle et s'anime comme une couche ; son
+     intensité est l'opacité de ses couches. En choisir un autre le remplace et garde
+     l'intensité ; les autres couches restent.
+   - Contraste par courbes en S et virages par les roues lift / gamma / gain, sur l'image vue :
+     ni noirs écrasés sous zéro ni couleurs saturées sorties de la gamme (testé sur six
+     couleurs, dont un vert et un bleu saturés).
+   - Vignettes calculées sur un fil à part, sur l'image au curseur sans le look posé : l'image
+     du clip étalonné (sans effets ni Pan/Crop), ou celle du projet pour une piste ou la sortie.
 8. **Animation** — **fait**. Tout s'anime par images clés au curseur, roues comprises (◇ à côté de
    chaque réglage). Exemple : un étalonnage qui suit un changement de lumière.
 
@@ -373,7 +385,7 @@ juger le « feeling Vegas » avant d'investir dans le reste.
 | 2 — fait (v0) | Interface v0 : timeline (déplacer, rogner, `S`, poignées de fondu, Ctrl + glisser = vitesse, chevauchements), aperçu, lecture vidéo + audio | Le « feeling Vegas » se juge en vrai. |
 | 3 — fait (v0) | Import de vrais médias (FFmpeg hors processus : vidéos, images, sons) + export MP4/MOV | Monter ses propres rushes. |
 | 4 — fait | Outils : Pan/Crop interactif, chaîne FX avec images clés, enveloppes de vélocité, de volume, de balance et d'opacité sur la timeline, navette J/K/L, édition ondulante, lecture audio sans verrou, transitions par glisser-déposer, panneaux ancrables, mixeur | Les cinq priorités utilisables à la souris. |
-| 5 — en cours | **Colorimétrie** (§ 4.6) — fait : pipeline exact et espaces caméra log / HDR, panneau Couleur (roues, réglages, pipette, courbes), oscilloscopes, avant / après, LUT, animation, corrections secondaires (qualificateur, fenêtres), couches série / parallèle, galerie de références, égalisation de plans, suivi de mouvement des fenêtres ; reste : sortie HDR, looks prêts à l'emploi | L'étalonnage complet se fait dans Rustyveg. |
+| 5 — en cours | **Colorimétrie** (§ 4.6) — fait : pipeline exact et espaces caméra log / HDR, panneau Couleur (roues, réglages, pipette, courbes), oscilloscopes, avant / après, LUT, animation, corrections secondaires (qualificateur, fenêtres), couches série / parallèle, galerie de références, égalisation de plans, suivi de mouvement des fenêtres, looks prêts à l'emploi ; reste : sortie HDR | L'étalonnage complet se fait dans Rustyveg. |
 | 6 | Moteur `wgpu` + portage WGSL, tests GPU = CPU | Aperçu et étalonnage 1080p/4K en temps réel. |
 | 7 | Calibrage contre Vegas 2026 en boîte noire | Courbes, fondus et niveaux identiques au ressenti Vegas. |
 | 8 | Plug-ins CLAP/VST3/OFX hors processus, flux optique, masques | Usages avancés. |
@@ -439,8 +451,8 @@ sans verrou** : un fil de rendu mixe le projet (à la vitesse et dans le sens de
 des tranches de 256 trames dans un anneau de 16 (~85 ms) ; le rappel de la carte son ne fait que
 les recopier et jette celles d'avant un saut. L'étape 4 est terminée. **Colorimétrie** (étape 5,
 § 4.6) : panneau Couleur, oscilloscopes, corrections secondaires, couches, galerie de références
-et égalisation de plans, suivi de mouvement des fenêtres livrés ; restent la sortie HDR et des
-looks prêts à l'emploi.
+et égalisation de plans, suivi de mouvement des fenêtres, looks prêts à l'emploi livrés ; reste
+la sortie HDR.
 
 Honnêtement : un premier usage quotidien pour des edits simples (étapes 1 à 4) représente des
 **mois** de travail à temps plein, pas des semaines. Chaque étape livre quelque chose d'utilisable.

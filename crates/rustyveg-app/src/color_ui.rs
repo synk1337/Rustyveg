@@ -37,11 +37,12 @@ pub struct ColorPanel {
     pub log_wheels: bool,
     /// Cible affichée à l'image précédente : en changer revient à la correction primaire.
     last_target: Option<FxTarget>,
+    pub looks: crate::looks_ui::LookBrowser,
 }
 
 impl ColorPanel {
     pub fn new() -> ColorPanel {
-        ColorPanel { curve: CurveKind::Master, log_wheels: false, last_target: None }
+        ColorPanel { curve: CurveKind::Master, log_wheels: false, last_target: None, looks: crate::looks_ui::LookBrowser::new() }
     }
 }
 
@@ -515,6 +516,9 @@ impl ColorPanel {
 
         // Couches.
         if let Some(label) = layers_ui::stack(ui, st, &mut g, t, rate) {
+            live = Some(label);
+        }
+        if let Some(label) = self.looks.show(ui, st, target, &mut g, t, rate) {
             live = Some(label);
         }
         let layer = st.color_layer.checked_sub(1).filter(|i| *i < g.layers.len());

@@ -18,6 +18,7 @@ pub mod draw;
 pub mod frame;
 pub mod fx;
 pub mod generator;
+pub mod looks;
 pub mod matching;
 pub mod pancrop;
 pub mod png;

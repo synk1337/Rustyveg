@@ -13,6 +13,7 @@ mod gallery;
 mod inspector;
 mod keys;
 mod layers_ui;
+mod looks_ui;
 mod mixer;
 mod pancrop_ui;
 mod panels;
