@@ -20,6 +20,7 @@ mod preview;
 mod scopes;
 mod thumbs;
 mod timeline;
+mod tracker;
 mod update;
 
 use eframe::egui;

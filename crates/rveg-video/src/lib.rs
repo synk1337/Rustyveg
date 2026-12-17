@@ -10,6 +10,7 @@
 //! - [`color`] : colorimétrie (espaces des caméras, étalonnage, courbes, LUT 3D) ;
 //! - [`secondary`] : corrections secondaires (qualificateur, fenêtres) et couches de correction ;
 //! - [`matching`] : égalisation de plans (statistiques de couleur, réglages qui rapprochent un plan d'une référence) ;
+//! - [`tracking`] : suivi de mouvement des fenêtres de correction ;
 //! - [`generator`] : sources vidéo et générateurs de médias (plug-ins).
 
 pub mod color;
@@ -22,6 +23,7 @@ pub mod pancrop;
 pub mod png;
 pub mod secondary;
 pub mod text;
+pub mod tracking;
 pub mod transition;
 
 pub use frame::{Frame, Rgba};

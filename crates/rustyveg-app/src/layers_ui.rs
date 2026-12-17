@@ -12,6 +12,7 @@ use rveg_video::secondary::{Layer, MaskStyle, MaskView, Qualifier, Window, Windo
 use crate::app::{FxTarget, State};
 use crate::color_ui::{LABEL_W, Pick, color_target, float_row, grade_of, key_buttons, local_time, slider, slot};
 use crate::inspector::{half_frame, set_at};
+use crate::tracker::{TrackRequest, TrackTarget};
 
 const HEAD: Color32 = Color32::from_rgb(150, 170, 220);
 const WINDOW_LINE: Color32 = Color32::from_rgb(235, 235, 240);
@@ -207,7 +208,7 @@ pub fn layer_panel(ui: &mut egui::Ui, st: &mut State, l: &mut Layer, index: usiz
 
     // Fenêtres.
     ui.add_space(6.0);
-    if let Some(c) = windows_ui(ui, st, &mut l.windows, t, rate) {
+    if let Some(c) = windows_ui(ui, st, &mut l.windows, index, t, rate) {
         changed = Some(c);
     }
     ui.add_space(4.0);
@@ -443,7 +444,7 @@ fn qualifier_ui(ui: &mut egui::Ui, st: &mut State, q: &mut Qualifier, remove: &m
     changed
 }
 
-fn windows_ui(ui: &mut egui::Ui, st: &mut State, windows: &mut Vec<Window>, t: Time, rate: FrameRate) -> Option<&'static str> {
+fn windows_ui(ui: &mut egui::Ui, st: &mut State, windows: &mut Vec<Window>, layer: usize, t: Time, rate: FrameRate) -> Option<&'static str> {
     let mut changed = None;
     ui.label(RichText::new("Fenêtres").strong().color(HEAD)).on_hover_text("Limiter la correction à une zone ; plusieurs fenêtres s'additionnent");
     ui.horizontal_wrapped(|ui| {
@@ -512,6 +513,9 @@ fn windows_ui(ui: &mut egui::Ui, st: &mut State, windows: &mut Vec<Window>, t: T
                 set_at(&mut w.shape, t, tol, s);
                 changed = Some("Régler une fenêtre");
             }
+            if let Some(c) = tracking_ui(ui, st, w, layer, i, rate) {
+                changed = Some(c);
+            }
         }
     }
     if let Some(i) = remove {
@@ -523,6 +527,87 @@ fn windows_ui(ui: &mut egui::Ui, st: &mut State, windows: &mut Vec<Window>, t: T
         ui.label(RichText::new("Dans l'aperçu : glisser la fenêtre, ses poignées (taille, rotation) ; polygone : glisser un sommet, double-clic sur un côté = sommet, clic droit = le retirer.").color(Color32::GRAY).size(11.0));
     }
     changed
+}
+
+/// Suivi de mouvement de la fenêtre `i` de la couche `layer` (sur un clip seulement).
+fn tracking_ui(ui: &mut egui::Ui, st: &mut State, w: &mut Window, layer: usize, i: usize, rate: FrameRate) -> Option<&'static str> {
+    let mut changed = None;
+    let note = |ui: &mut egui::Ui, text: String| {
+        ui.label(RichText::new(text).color(Color32::GRAY).size(11.0));
+    };
+    let Some(FxTarget::Event(event)) = color_target(st) else {
+        ui.label(RichText::new("Suivi de mouvement : sur l'étalonnage d'un clip.").color(Color32::GRAY).size(11.0));
+        return None;
+    };
+    let target = TrackTarget { event, layer, window: i };
+    let start = edit::video_event(&st.doc.project, event).map_or(Time::ZERO, |e| e.start);
+    ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_min_width(LABEL_W);
+            ui.label("Suivi").on_hover_text("La fenêtre suit ce qu'elle entoure (un visage, un objet) : placez-la dessus, puis suivez-le");
+        });
+        if let Some((done, total)) = st.tracking.progress(target) {
+            let frac = if total > 0 { done as f32 / total as f32 } else { 0.0 };
+            ui.add(egui::ProgressBar::new(frac).desired_width((ui.available_width() - 90.0).max(60.0)).text(format!("{done} / {total} images")));
+            if ui.button("■ Arrêter").on_hover_text("Arrêter le suivi (Échap) : les images déjà suivies sont gardées").clicked() {
+                st.tracking.stop();
+            }
+            return;
+        }
+        let ask = |st: &mut State, forward: bool, single: bool| st.tracking.requests.push(TrackRequest { target, forward, single });
+        let idle = !st.tracking.busy();
+        ui.add_enabled_ui(idle, |ui| {
+            for (forward, single, tip) in [
+                (false, false, "Suivre en arrière jusqu'au début du clip (Échap arrête)"),
+                (false, true, "Suivre une image en arrière"),
+                (true, true, "Suivre une image en avant"),
+                (true, false, "Suivre en avant jusqu'à la fin du clip (Échap arrête)"),
+            ] {
+                if track_button(ui, forward, single, tip) {
+                    ask(st, forward, single);
+                }
+            }
+        });
+    });
+    ui.horizontal(|ui| {
+        ui.add_space(LABEL_W + ui.spacing().item_spacing.x);
+        ui.checkbox(&mut st.tracking.allow.scale, "Taille").on_hover_text("Suivre aussi le zoom : l'objet s'approche ou s'éloigne");
+        ui.checkbox(&mut st.tracking.allow.rotation, "Rotation").on_hover_text("Suivre aussi la rotation de l'objet");
+        if w.track.is_some() && ui.small_button("Effacer le suivi").on_hover_text("La fenêtre reprend sa place, sans le mouvement suivi").clicked() {
+            w.track = None;
+            changed = Some("Effacer le suivi");
+        }
+    });
+    match &w.track {
+        Some(m) => {
+            let keys = m.keys();
+            let (a, b) = (keys[0].time, keys[keys.len() - 1].time);
+            note(ui, format!("Suivie de {} à {} ({} images). Elle reste réglable : on la déplace par-dessus le suivi.", rate.timecode(start + a), rate.timecode(start + b), keys.len()));
+        }
+        None => note(ui, "Placez la fenêtre sur l'objet au curseur, puis suivez-le en avant ou en arrière : elle l'accompagne dans le plan.".into()),
+    }
+    changed
+}
+
+/// Bouton de suivi dessiné (les flèches du texte sortent en émojis) : deux triangles pour aller
+/// jusqu'au bord du clip, un triangle et une barre pour une seule image.
+fn track_button(ui: &mut egui::Ui, forward: bool, single: bool, tip: &str) -> bool {
+    let r = ui.add(egui::Button::new("").min_size(vec2(32.0, 20.0))).on_hover_text(tip);
+    let color = if ui.is_enabled() { ui.style().interact(&r).fg_stroke.color } else { Color32::from_gray(90) };
+    let (c, dir) = (r.rect.center(), if forward { 1.0 } else { -1.0 });
+    let triangle = |x: f32| {
+        let (tip, back) = (c.x + x + dir * 3.5, c.x + x - dir * 3.5);
+        egui::Shape::convex_polygon(vec![pos2(back, c.y - 5.0), pos2(tip, c.y), pos2(back, c.y + 5.0)], color, Stroke::NONE)
+    };
+    let painter = ui.painter();
+    if single {
+        painter.add(triangle(-dir * 2.0));
+        painter.line_segment([pos2(c.x + dir * 4.5, c.y - 5.0), pos2(c.x + dir * 4.5, c.y + 5.0)], Stroke::new(1.6, color));
+    } else {
+        painter.add(triangle(-dir * 3.5));
+        painter.add(triangle(dir * 3.5));
+    }
+    r.clicked()
 }
 
 /// Fenêtre réglée : celle choisie, sinon la première.
@@ -742,9 +827,23 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
     let sel = selected_window(st, l.windows.len());
     let painter = ui.painter_at(area);
 
+    // Trajet de la fenêtre choisie, si elle est suivie.
+    if let Some(w) = sel.and_then(|i| l.windows.get(i)) {
+        if let Some(track) = &w.track {
+            let path: Vec<Pos2> = track.keys().iter().map(|k| map.screen(k.value.apply({
+                let s = w.shape.value_at(k.time);
+                [s.x, s.y]
+            }))).collect();
+            painter.add(egui::Shape::line(path.clone(), Stroke::new(1.0, Color32::from_rgba_unmultiplied(WINDOW_SELECTED.r(), WINDOW_SELECTED.g(), WINDOW_SELECTED.b(), 110))));
+            for p in path.iter().step_by(5) {
+                painter.circle_filled(*p, 1.5, Color32::from_rgba_unmultiplied(WINDOW_SELECTED.r(), WINDOW_SELECTED.g(), WINDOW_SELECTED.b(), 150));
+            }
+        }
+    }
+
     // Contours.
     for (i, w) in l.windows.iter().enumerate() {
-        let s = w.shape.value_at(t);
+        let s = w.shape_at(t);
         let color = if sel == Some(i) { WINDOW_SELECTED } else { WINDOW_LINE };
         let alpha = if w.enabled { 255 } else { 90 };
         let color = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), alpha);
@@ -772,7 +871,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
     }
     if let Some(i) = sel {
         let w = &l.windows[i];
-        let s = w.shape.value_at(t);
+        let s = w.shape_at(t);
         for (grab, p) in handles(&map, w, &s, area) {
             match grab {
                 Grab::Rotate => {
@@ -798,7 +897,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
     let hit = |q: Pos2, l: &Layer| -> Option<(usize, Grab)> {
         if let Some(i) = sel {
             let w = &l.windows[i];
-            let s = w.shape.value_at(t);
+            let s = w.shape_at(t);
             if let Some((g, _)) = handles(&map, w, &s, area).into_iter().find(|(_, p)| p.distance(q) < 9.0) {
                 return Some((i, g));
             }
@@ -806,7 +905,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
         let p = map.window(q);
         // La fenêtre choisie d'abord, puis les autres (la dernière est au-dessus).
         let order = sel.into_iter().chain((0..l.windows.len()).rev());
-        order.into_iter().find(|i| inside(&l.windows[*i], &l.windows[*i].shape.value_at(t), p)).map(|i| (i, Grab::Move))
+        order.into_iter().find(|i| inside(&l.windows[*i], &l.windows[*i].shape_at(t), p)).map(|i| (i, Grab::Move))
     };
     if let Some(q) = resp.hover_pos() {
         if grab.is_none() {
@@ -828,7 +927,8 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
         if let (Some((i, g)), Some(q)) = (grab, resp.interact_pointer_pos()) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
             let w = &mut l.windows[i];
-            let mut s = w.shape.value_at(t);
+            // On règle la place vue (suivi compris) ; la fenêtre garde sa place sous le suivi.
+            let mut s = w.shape_at(t);
             let d = map.delta(resp.drag_delta());
             let p = map.window(q);
             match g {
@@ -858,8 +958,9 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
                     }
                 }
             }
-            if s != w.shape.value_at(t) {
-                set_at(&mut w.shape, t, tol, s);
+            if s != w.shape_at(t) {
+                let base = w.motion_at(t).inverse().shape(&s);
+                set_at(&mut w.shape, t, tol, base);
             }
             changed = true;
         }
@@ -873,7 +974,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
     if let (Some(i), Some(q)) = (sel, resp.interact_pointer_pos().or(resp.hover_pos())) {
         let w = &mut l.windows[i];
         if w.kind == WindowKind::Polygon {
-            let s = w.shape.value_at(t);
+            let s = w.shape_at(t);
             let screen: Vec<Pos2> = w.points.iter().map(|p| map.screen(to_world(&s, [p[0] * s.width, p[1] * s.height]))).collect();
             if resp.secondary_clicked() && w.points.len() > 3 {
                 if let Some(k) = screen.iter().position(|p| p.distance(q) < 9.0) {

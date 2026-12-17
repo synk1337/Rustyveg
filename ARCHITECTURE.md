@@ -180,11 +180,12 @@ propre section, ci-dessous.
 C'est ce qui manque le plus à Vegas : un vrai outil de correction et d'étalonnage. L'objectif est
 de ne plus jamais passer par After Effects ou DaVinci Resolve pour la couleur.
 
-**État (étape 5, troisième livraison)** : les points 1 à 8 sont faits ; restent le suivi des
-fenêtres (point 4) et des looks prêts à l'emploi (point 7). Les écarts sont signalés point par
-point. Le moteur est `rveg_video::color`, `rveg_video::secondary` et `rveg_video::matching`
-(couverts par des tests d'exactitude). L'interface est faite des modules `color_ui`, `layers_ui`,
-`gallery` et `scopes` de l'éditeur. L'étalonnage est enregistré dans le `.rveg` (champ
+**État (étape 5, quatrième livraison)** : les points 1 à 8 sont faits, suivi des fenêtres
+compris ; restent la sortie HDR (point 1) et des looks prêts à l'emploi (point 7). Les écarts sont
+signalés point par point. Le moteur est `rveg_video::color`, `rveg_video::secondary`,
+`rveg_video::matching` et `rveg_video::tracking` (couverts par des tests d'exactitude).
+L'interface est faite des modules `color_ui`, `layers_ui`, `gallery`, `tracker` et `scopes` de
+l'éditeur. L'étalonnage est enregistré dans le `.rveg` (champ
 `grade` d'un événement ou d'une piste, `video_output_grade` du projet) et suit les coupes et les
 rognages.
 
@@ -236,7 +237,31 @@ rognages.
        résolution de l'aperçu ni de celle de la source.
      - Animables, inversibles, réunies par maximum.
      - Placées à la souris dans l'aperçu, à travers le Pan/Crop du clip.
-   - **À faire** : suivi de mouvement des fenêtres.
+   - **Fait** : suivi de mouvement des fenêtres (`rveg_video::tracking`,
+     `rveg_engine::track_window`, module `tracker` de l'éditeur).
+     - Calcul : des coins de Shi-Tomasi dans la fenêtre, suivis d'une image à la suivante par
+       Lucas-Kanade pyramidal (15 × 15 pixels, 4 niveaux), vérifiés par un aller-retour (écart
+       < 1 pixel). Le mouvement d'ensemble, une similitude, est estimé par RANSAC (tirages
+       déterministes) puis affiné par moindres carrés. Les mouvements s'enchaînent d'image en
+       image, et celui d'une image prédit le suivant.
+     - Il porte sur la position, et au choix la taille et la rotation. Il lit la luminance de la
+       source réduite à 960 pixels de côté, dans le repère des fenêtres (avant effets et Pan/Crop).
+       Un dégradé suit l'image entière.
+     - Enregistrement : champ `track` de la fenêtre, une clé par image suivie (4 nombres :
+       déplacement, échelle, angle). Il s'ajoute à sa place animée, qui reste réglable : la
+       déplacer dans l'aperçu décale tout le suivi. Coupes et rognages l'emportent.
+     - Interface : en avant ou en arrière, jusqu'au bord du clip ou d'une image. Le calcul tourne
+       sur un fil à part, le curseur et l'aperçu suivent, Échap arrête. Une étape d'historique,
+       que Ctrl+Z pendant le suivi annule en entier. Relancer depuis le curseur ne refait que la
+       suite. En arrière, les images sont lues par paquets de 24, dans l'ordre, pour ne pas
+       relancer le décodeur à chaque image.
+     - Mesures (Ryzen 9 9900X) : un objet en 720p qui traverse l'image, tourne de 43° et grossit
+       de 30 % en 5 s est suivi à 1–4 pixels près, à 0,2 % près en taille et 0,5° près en angle,
+       en 3,2 s pour 149 images (décodage compris). Sur des images de synthèse, l'écart est de
+       0,02 pixel en 8 images.
+     - Limites : la dérive s'accumule d'image en image (pas d'image de référence) ; le suivi
+       s'arrête si l'objet sort, est caché ou change trop (on replace la fenêtre et on relance) ;
+       pas de perspective ; sur un clip seulement, pas sur une piste ni la sortie.
 5. **Couches de correction** — **fait**.
    - Une pile sous la correction primaire, appliquée sur l'image déjà rendue (Rec.709).
    - Chaque couche a sa correction (roues, réglages, courbes), son opacité animable et un masque :
@@ -347,7 +372,7 @@ juger le « feeling Vegas » avant d'investir dans le reste.
 | 2 — fait (v0) | Interface v0 : timeline (déplacer, rogner, `S`, poignées de fondu, Ctrl + glisser = vitesse, chevauchements), aperçu, lecture vidéo + audio | Le « feeling Vegas » se juge en vrai. |
 | 3 — fait (v0) | Import de vrais médias (FFmpeg hors processus : vidéos, images, sons) + export MP4/MOV | Monter ses propres rushes. |
 | 4 — fait | Outils : Pan/Crop interactif, chaîne FX avec images clés, enveloppes de vélocité, de volume, de balance et d'opacité sur la timeline, navette J/K/L, édition ondulante, lecture audio sans verrou, transitions par glisser-déposer, panneaux ancrables, mixeur | Les cinq priorités utilisables à la souris. |
-| 5 — en cours | **Colorimétrie** (§ 4.6) — fait : pipeline exact et espaces caméra log / HDR, panneau Couleur (roues, réglages, pipette, courbes), oscilloscopes, avant / après, LUT, animation, corrections secondaires (qualificateur, fenêtres), couches série / parallèle, galerie de références, égalisation de plans ; reste : suivi des fenêtres, sortie HDR | L'étalonnage complet se fait dans Rustyveg. |
+| 5 — en cours | **Colorimétrie** (§ 4.6) — fait : pipeline exact et espaces caméra log / HDR, panneau Couleur (roues, réglages, pipette, courbes), oscilloscopes, avant / après, LUT, animation, corrections secondaires (qualificateur, fenêtres), couches série / parallèle, galerie de références, égalisation de plans, suivi de mouvement des fenêtres ; reste : sortie HDR, looks prêts à l'emploi | L'étalonnage complet se fait dans Rustyveg. |
 | 6 | Moteur `wgpu` + portage WGSL, tests GPU = CPU | Aperçu et étalonnage 1080p/4K en temps réel. |
 | 7 | Calibrage contre Vegas 2026 en boîte noire | Courbes, fondus et niveaux identiques au ressenti Vegas. |
 | 8 | Plug-ins CLAP/VST3/OFX hors processus, flux optique, masques | Usages avancés. |
@@ -393,7 +418,8 @@ sans verrou** : un fil de rendu mixe le projet (à la vitesse et dans le sens de
 des tranches de 256 trames dans un anneau de 16 (~85 ms) ; le rappel de la carte son ne fait que
 les recopier et jette celles d'avant un saut. L'étape 4 est terminée. **Colorimétrie** (étape 5,
 § 4.6) : panneau Couleur, oscilloscopes, corrections secondaires, couches, galerie de références
-et égalisation de plans livrés ; restent le suivi des fenêtres et la sortie HDR.
+et égalisation de plans, suivi de mouvement des fenêtres livrés ; restent la sortie HDR et des
+looks prêts à l'emploi.
 
 Honnêtement : un premier usage quotidien pour des edits simples (étapes 1 à 4) représente des
 **mois** de travail à temps plein, pas des semaines. Chaque étape livre quelque chose d'utilisable.

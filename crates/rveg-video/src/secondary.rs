@@ -19,6 +19,7 @@ use rveg_core::{Envelope, Lerp, Time};
 use serde::{Deserialize, Serialize};
 
 use crate::color::{ColorSpace, Grade, GradeOp, Rendering, hue_sat};
+use crate::tracking::Motion;
 
 // ---------------------------------------------------------------------------------------------
 // Qualificateur
@@ -211,6 +212,10 @@ pub struct Window {
     /// hauteur), qui suivent donc sa place, sa taille et sa rotation.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub points: Vec<[f32; 2]>,
+    /// Suivi de mouvement (module [`crate::tracking`]) : le déplacement de ce que la fenêtre
+    /// entoure, une clé par image suivie. Il s'ajoute à sa place, qui reste réglable.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub track: Option<Envelope<Motion>>,
 }
 
 impl Default for Window {
@@ -232,7 +237,23 @@ impl Window {
             // Correction en haut de l'image, qui s'efface vers le bas (un ciel).
             WindowKind::Gradient => (shape(0.6, 0.6, 90.0, 0.5), Vec::new()),
         };
-        Window { kind, enabled: true, invert: false, shape, points }
+        Window { kind, enabled: true, invert: false, shape, points, track: None }
+    }
+
+    /// Mouvement suivi à l'instant `t` (l'identité sans suivi).
+    pub fn motion_at(&self, t: Time) -> Motion {
+        self.track.as_ref().map_or(Motion::IDENTITY, |m| m.value_at(t))
+    }
+
+    /// Place de la fenêtre à l'instant `t`, suivi compris.
+    pub fn shape_at(&self, t: Time) -> WindowShape {
+        self.motion_at(t).shape(&self.shape.value_at(t))
+    }
+
+    /// Distance signée au bord de la fenêtre placée en `s` (négative dedans), en hauteurs
+    /// d'image, sans tenir compte de l'inversion.
+    pub fn distance(&self, s: &WindowShape, u: f32, v: f32) -> f32 {
+        WindowOp::with_shape(self, *s).distance(u, v)
     }
 
     /// Sommets du polygone dans le repère de l'image (unité : hauteur), à une place donnée.
@@ -261,7 +282,10 @@ struct WindowOp {
 
 impl WindowOp {
     fn new(w: &Window, t: Time) -> WindowOp {
-        let shape = w.shape.value_at(t);
+        WindowOp::with_shape(w, w.shape_at(t))
+    }
+
+    fn with_shape(w: &Window, shape: WindowShape) -> WindowOp {
         let (sin, cos) = shape.angle.to_radians().sin_cos();
         let local = w.points.iter().map(|p| [p[0] * shape.width, p[1] * shape.height]).collect();
         WindowOp { kind: w.kind, invert: w.invert, shape, sin, cos, local }
@@ -366,6 +390,7 @@ impl Layer {
         l.correction = self.correction.shifted(dt);
         for w in &mut l.windows {
             w.shape = w.shape.shifted(dt);
+            w.track = w.track.as_ref().map(|m| m.shifted(dt));
         }
         l
     }
@@ -377,12 +402,16 @@ impl Layer {
         (a.correction, b.correction) = self.correction.split_at(at);
         for ((wa, wb), w) in a.windows.iter_mut().zip(b.windows.iter_mut()).zip(&self.windows) {
             (wa.shape, wb.shape) = w.shape.split_at(at);
+            if let Some(m) = &w.track {
+                let (ma, mb) = m.split_at(at);
+                (wa.track, wb.track) = (Some(ma), Some(mb));
+            }
         }
         (a, b)
     }
 
     pub fn is_animated(&self) -> bool {
-        !self.opacity.is_constant() || self.correction.is_animated() || self.windows.iter().any(|w| !w.shape.is_constant())
+        !self.opacity.is_constant() || self.correction.is_animated() || self.windows.iter().any(|w| !w.shape.is_constant() || w.track.is_some())
     }
 }
 

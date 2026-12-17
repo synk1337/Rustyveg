@@ -99,6 +99,8 @@ pub struct State {
     pub color_window: Option<usize>,
     /// Masque de la couche montré dans l'aperçu.
     pub mask_style: Option<rveg_video::secondary::MaskStyle>,
+    /// Suivi de mouvement des fenêtres (demandes, calcul en cours).
+    pub tracking: crate::tracker::Tracking,
 }
 
 impl State {
@@ -136,6 +138,7 @@ impl State {
             color_layer: 0,
             color_window: None,
             mask_style: None,
+            tracking: Default::default(),
         }
     }
 
@@ -440,7 +443,8 @@ impl App {
     /// `new` (projet vide), `import:FICHIER`, `place` (média sélectionné au curseur),
     /// `export:FICHIER`, `wait:N` ; couleur : `color`, `scopes:N`, `compare:F`, `zebra`, `output`,
     /// `grade:exposure=1,saturation=1.2` (`layer=sec|ellipse|…` : voir `color_ui::apply_text`),
-    /// `pick` (pipette), `qpick` (pipette du qualificateur), `clayer:N` (couche réglée), `mask`,
+    /// `pick` (pipette), `qpick` (pipette du qualificateur), `clayer:N` (couche réglée), `cwin:N`
+    /// (fenêtre réglée), `trackfwd`, `trackback`, `trackone` (suivre cette fenêtre), `mask`,
     /// `matte` (vue du masque), `curve:N`. Les chemins ne doivent pas contenir d'espace.
     fn with_setup(mut self, ctx: &egui::Context, setup: String) -> App {
         for token in setup.split_whitespace() {
@@ -495,6 +499,14 @@ impl App {
                 "pick" => self.st.pick = Some(Pick::WhiteBalance),
                 "qpick" => self.st.pick = Some(Pick::Qualifier { extend: false }),
                 "clayer" => self.st.color_layer = n,
+                "cwin" => self.st.color_window = Some(n),
+                "trackfwd" | "trackback" | "trackone" => {
+                    // Suivre la fenêtre réglée de la couche réglée, sur le clip du panneau Couleur.
+                    if let (Some(FxTarget::Event(event)), Some(layer)) = (color_ui::color_target(&self.st), self.st.color_layer.checked_sub(1)) {
+                        let target = crate::tracker::TrackTarget { event, layer, window: self.st.color_window.unwrap_or(0) };
+                        self.st.tracking.requests.push(crate::tracker::TrackRequest { target, forward: k != "trackback", single: k == "trackone" });
+                    }
+                }
                 "maj" => self.updater.window = true,
                 "mask" => self.st.mask_style = Some(rveg_video::secondary::MaskStyle::Highlight),
                 "matte" => self.st.mask_style = Some(rveg_video::secondary::MaskStyle::Matte),
@@ -865,6 +877,11 @@ impl App {
     }
 
     fn undo(&mut self) {
+        // Pendant un suivi, Ctrl+Z l'arrête et l'annule en entier (et seulement lui).
+        if crate::tracker::cancel(&mut self.st) == Some(false) {
+            self.st.status = "Suivi annulé".into();
+            return;
+        }
         match self.st.doc.undo() {
             Some(l) => self.st.status = format!("Annulé : {l}"),
             None => self.st.status = "Rien à annuler".into(),
@@ -873,6 +890,7 @@ impl App {
     }
 
     fn redo(&mut self) {
+        crate::tracker::cancel(&mut self.st);
         match self.st.doc.redo() {
             Some(l) => self.st.status = format!("Rétabli : {l}"),
             None => self.st.status = "Rien à rétablir".into(),
@@ -1413,8 +1431,10 @@ impl eframe::App for App {
         self.clean_selection();
         self.dock.save_if_changed(idle);
 
-        // Contenu modifié → runtime, aperçu et audio à jour.
+        // Contenu modifié → runtime, aperçu et audio à jour (le suivi de mouvement lit les
+        // médias du runtime, et ses images suivies entrent dans le projet).
         self.st.sync_runtime();
+        crate::tracker::poll(&mut self.st, &ctx);
         let revision = self.st.doc.revision();
         let project = self.project_arc();
         let rt = self.st.rt.clone();
@@ -1541,6 +1561,8 @@ Couleur : Ctrl+Maj+C — le clip sous le curseur (ou sélectionné), sa piste ou
   LUT .cube (avant ou après), export de l'étalonnage en LUT, copier / coller ; ◧ avant / après (glisser le rideau)
   Couches : + Secondaire (cliquer la couleur à isoler), + Zone (fenêtre à placer dans l'aperçu : glisser, poignées ;
   polygone : double-clic = sommet, clic droit = le retirer) ; série ou parallèle, opacité, masque en surbrillance ou N&B
+  Suivi d'une fenêtre (ligne « Suivi ») : en avant ou en arrière, jusqu'au bord du clip ou d'une image (Échap arrête) ;
+  la fenêtre suit l'objet (position, taille, rotation) et reste réglable par-dessus le suivi
 Galerie : Ctrl+Maj+G capture l'aperçu (avec l'étalonnage du clip) ; « Importer une image… » pour une référence
   double-clic = la comparer dans l'aperçu (rideau) ; ≈ Égaliser = rapprocher le clip (ou la sélection) de ses couleurs ;
   reprendre son étalonnage ; clic droit sur un clip sélectionné avec d'autres : « Égaliser la sélection sur ce plan »
@@ -1568,6 +1590,11 @@ impl App {
         if !c.script.is_empty() {
             return;
         }
+        // Un suivi en cours : on attend sa fin, puis l'aperçu de sa dernière image.
+        if self.st.tracking.busy() {
+            c.frames = 0;
+            return;
+        }
         if c.requested || c.frames < c.min_frames || (!self.preview.is_ready(frame) && c.frames < 600) || self.export.is_running() {
             return;
         }
@@ -1575,7 +1602,7 @@ impl App {
         self.allow_close = true;
         let path = c.path.clone();
         // État final du projet et de l'historique, pour vérifier les gestes simulés.
-        let report = format!("{}\n// historique : {:?}\n// sélection : {:?}\n// curseur : {:.3} s\n// lecture : {}\n// région : {}\n// aperçu : {:.1} ms/image ({})\n", document::to_json(&self.st.doc.project), self.st.doc.history.labels().collect::<Vec<_>>(), self.st.selection, self.st.cursor.seconds(), if self.playback.is_playing() { format!("en cours ×{}", self.playback.speed()) } else { "arrêtée".to_owned() }, self.st.region.map_or("aucune".to_owned(), |(a, b)| format!("{:.3} → {:.3} s", a.seconds(), b.seconds())), self.preview.last_ms, self.quality.label());
+        let report = format!("{}\n// historique : {:?}\n// sélection : {:?}\n// curseur : {:.3} s\n// lecture : {}\n// région : {}\n// aperçu : {:.1} ms/image ({})\n// état : {}\n", document::to_json(&self.st.doc.project), self.st.doc.history.labels().collect::<Vec<_>>(), self.st.selection, self.st.cursor.seconds(), if self.playback.is_playing() { format!("en cours ×{}", self.playback.speed()) } else { "arrêtée".to_owned() }, self.st.region.map_or("aucune".to_owned(), |(a, b)| format!("{:.3} → {:.3} s", a.seconds(), b.seconds())), self.preview.last_ms, self.quality.label(), self.st.status);
         let _ = std::fs::write(path.with_extension("txt"), report);
         let ctx2 = ctx.clone();
         ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
