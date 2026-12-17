@@ -1,4 +1,4 @@
-//! Panneau « Couleur » (Ctrl+Maj+C) : l'étalonnage d'un clip, d'une piste ou de la sortie.
+//! Panneau « Couleur » (Alt+G) : l'étalonnage d'un clip, d'une piste ou de la sortie.
 //!
 //! Roues lift / gamma / gain / offset et roues log (ombres, tons moyens, hautes lumières),
 //! réglages animables à l'instant du curseur, pipette de balance des blancs, courbes (RVB,
@@ -192,7 +192,7 @@ fn ring_color(cb: f32, cr: f32) -> Color32 {
     Color32::from_rgb(v[0], v[1], v[2])
 }
 
-/// Une roue : disque coloré (glisser le point ; Maj = fin ; double-clic = centre) et niveau.
+/// Une roue : disque coloré (glisser le point ; Ctrl ou Maj = fin ; double-clic = centre) et niveau.
 #[allow(clippy::too_many_arguments)]
 fn wheel_ui(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Envelope<Wheel>, t: Time, rate: FrameRate, size: f32) -> bool {
     let mut changed = false;
@@ -214,7 +214,8 @@ fn wheel_ui(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Envelope<Wheel>
         let r = size * 0.5 - 2.0;
         paint_wheel(ui.painter(), c, r);
         if resp.dragged() {
-            let k = if ui.input(|i| i.modifiers.shift) { 0.12 } else { 0.5 };
+            // Réglage fin : Ctrl (comme Vegas) ou Maj.
+            let k = if ui.input(|i| i.modifiers.ctrl || i.modifiers.shift) { 0.12 } else { 0.5 };
             let d = resp.drag_delta() * k / r;
             w.x += d.x;
             w.y -= d.y;
@@ -236,7 +237,7 @@ fn wheel_ui(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Envelope<Wheel>
         let puck = c + vec2(w.x, -w.y) * r;
         ui.painter().line_segment([c, puck], Stroke::new(1.0, Color32::from_white_alpha(120)));
         ui.painter().circle(puck, 5.0, ring_color(w.x, w.y), Stroke::new(1.5, Color32::WHITE));
-        resp.on_hover_text("Glisser : décaler la couleur (Maj : réglage fin) · double-clic : centre");
+        resp.on_hover_text("Glisser : décaler la couleur (Ctrl : réglage fin) · double-clic : centre");
         ui.horizontal(|ui| {
             ui.spacing_mut().slider_width = size - 64.0;
             let r = ui.add(slider(&mut w.master, -1.0..=1.0, 2)).on_hover_text("Niveau (double-clic : 0)");
@@ -482,7 +483,7 @@ impl ColorPanel {
             if ui.button("Oscilloscopes").on_hover_text("Forme d'onde, parade, vecteurscope, histogramme (Ctrl+Maj+O)").clicked() {
                 st.show_tab(crate::dock::Tab::Scopes);
             }
-            if ui.button("📷 Galerie").on_hover_text("Capture l'aperçu dans la galerie, avec cet étalonnage (Ctrl+Maj+G) : pour y comparer et égaliser d'autres plans").clicked() {
+            if ui.button("📷 Galerie").on_hover_text("Capture l'aperçu dans la galerie, avec cet étalonnage (Ctrl+Alt+G) : pour y comparer et égaliser d'autres plans").clicked() {
                 st.gallery_requests.push(crate::gallery::GalleryRequest::Capture);
                 st.show_tab(crate::dock::Tab::Gallery);
             }

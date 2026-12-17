@@ -695,7 +695,7 @@ impl Dock {
             }
         }
         ui.separator();
-        if ui.button("Disposition par défaut").clicked() {
+        if ui.button("Disposition par défaut\tAlt+D, D").clicked() {
             self.reset();
             ui.close();
         }

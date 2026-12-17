@@ -15,8 +15,8 @@ use crate::dock::Tab;
 use crate::inspector::{half_frame, set_at};
 
 /// Silence affiché (en dessous : vu-mètre éteint).
-const FLOOR_DB: f32 = -60.0;
-const TOP_DB: f32 = 12.0;
+pub(crate) const FLOOR_DB: f32 = -60.0;
+pub(crate) const TOP_DB: f32 = 12.0;
 /// Chute de l'aiguille, en dB par seconde.
 const DECAY_DB_S: f32 = 24.0;
 /// Durée du maintien de crête.
@@ -286,7 +286,8 @@ impl Mixer {
             if resp.double_clicked() {
                 new_pan = Some(0.0);
             } else if resp.dragged() {
-                let fine = if ui.input(|i| i.modifiers.shift) { 0.2 } else { 1.0 };
+                // Réglage fin : Ctrl (comme Vegas) ou Maj.
+                let fine = if ui.input(|i| i.modifiers.ctrl || i.modifiers.shift) { 0.2 } else { 1.0 };
                 new_pan = Some((pan + resp.drag_delta().x / (bar.width() / 2.0) * fine).clamp(-1.0, 1.0));
             }
             if let Some(v) = new_pan {
@@ -365,12 +366,13 @@ impl Mixer {
         painter.rect_filled(cap, 2.0, if hot { Color32::from_rgb(235, 238, 245) } else { Color32::from_rgb(200, 204, 214) });
         painter.hline(cap.shrink2(vec2(3.0, 0.0)).x_range(), cap.center().y, Stroke::new(1.5, Color32::from_rgb(30, 32, 40)));
         let what = if which == Strip::Master { "Volume maître" } else { "Volume de la piste" };
-        let fresp = fresp.on_hover_text(format!("{what} : {} dB (double-clic : 0 dB ; Maj : réglage fin)", db_text(volume)));
+        let fresp = fresp.on_hover_text(format!("{what} : {} dB (double-clic : 0 dB ; Ctrl : réglage fin)", db_text(volume)));
         let mut new_volume = None;
         if fresp.double_clicked() {
             new_volume = Some(0.0);
         } else if fresp.dragged() {
-            let fine = if ui.input(|i| i.modifiers.shift) { 0.2 } else { 1.0 };
+            // Réglage fin : Ctrl (comme Vegas) ou Maj.
+                let fine = if ui.input(|i| i.modifiers.ctrl || i.modifiers.shift) { 0.2 } else { 1.0 };
             new_volume = Some(db_of(pos_of(volume) - fresp.drag_delta().y / zone.height() * fine).clamp(FLOOR_DB, TOP_DB));
         }
         if let Some(v) = new_volume {

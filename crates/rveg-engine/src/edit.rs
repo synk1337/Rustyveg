@@ -472,10 +472,11 @@ pub fn delete_ripple(p: &mut Project, ids: &[Id], mode: Ripple) {
     }
 }
 
-/// Insertion en ondulant : `created` vient d'être posé à `at` ; ce qui commençait à `at` ou après
-/// sur les pistes concernées recule de sa durée, et ce qui chevauchait `at` est coupé en deux.
+/// Insertion en ondulant : `created` vient d'être posé à partir de `at` ; ce qui commençait à
+/// `at` ou après sur les pistes concernées recule jusqu'après sa fin, et ce qui chevauchait `at`
+/// est coupé en deux.
 pub fn insert_ripple(p: &mut Project, created: &[Id], at: Time, mode: Ripple) {
-    let Some(len) = created.iter().filter_map(|id| span(p, *id)).map(|(s, e, _)| e - s).max() else { return };
+    let Some(len) = created.iter().filter_map(|id| span(p, *id)).map(|(_, e, _)| e - at).max() else { return };
     if !mode.is_on() {
         return;
     }

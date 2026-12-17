@@ -1,4 +1,4 @@
-//! Galerie d'images de référence (panneau « Galerie », Ctrl+Maj+G pour y capturer l'aperçu).
+//! Galerie d'images de référence (panneau « Galerie », Ctrl+Alt+G pour y capturer l'aperçu).
 //!
 //! Une image vient de l'aperçu (avec l'étalonnage du clip d'où elle vient) ou d'un fichier (une
 //! photo, l'image d'un film qu'on aime). On s'en sert pour :
@@ -328,7 +328,7 @@ impl Gallery {
     pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State) {
         let ctx = ui.ctx().clone();
         ui.horizontal_wrapped(|ui| {
-            if ui.button("📷 Capturer l'aperçu").on_hover_text("Ajoute l'image au curseur, avec l'étalonnage du clip (Ctrl+Maj+G)").clicked() {
+            if ui.button("📷 Capturer l'aperçu").on_hover_text("Ajoute l'image au curseur, avec l'étalonnage du clip (Ctrl+Alt+G)").clicked() {
                 st.gallery_requests.push(GalleryRequest::Capture);
             }
             if ui.button("Importer une image…").on_hover_text("Une image de référence : une photo, l'image d'un film…").clicked() {
@@ -344,7 +344,7 @@ impl Gallery {
         ui.add_space(4.0);
         if self.stills.is_empty() {
             ui.label(
-                RichText::new("Aucune image. Capturez l'aperçu (Ctrl+Maj+G) ou importez une image de référence : vous pourrez y comparer vos plans, les égaliser sur elle, ou reprendre son étalonnage.")
+                RichText::new("Aucune image. Capturez l'aperçu (Ctrl+Alt+G) ou importez une image de référence : vous pourrez y comparer vos plans, les égaliser sur elle, ou reprendre son étalonnage.")
                     .color(Color32::GRAY),
             );
             return;

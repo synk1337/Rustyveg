@@ -20,8 +20,11 @@ use crate::playback::Playback;
 use crate::preview::Preview;
 use crate::scopes::{self, Scopes};
 use crate::timeline::{Timeline, snap_to_frame};
+use crate::keys::Cmd;
 use crate::update::{self, Updater};
-use crate::{inspector, panels};
+use crate::{inspector, keys, panels};
+
+mod commands;
 
 /// Ce qu'on peut glisser depuis les panneaux vers la timeline.
 #[derive(Clone, Debug)]
@@ -101,6 +104,8 @@ pub struct State {
     pub mask_style: Option<rveg_video::secondary::MaskStyle>,
     /// Suivi de mouvement des fenêtres (demandes, calcul en cours).
     pub tracking: crate::tracker::Tracking,
+    /// Rognage au clavier (pavé 7 / 9, [ / ]) : l'événement et son bord (`true` : le début).
+    pub trim_edge: Option<(Id, bool)>,
 }
 
 impl State {
@@ -139,6 +144,7 @@ impl State {
             color_window: None,
             mask_style: None,
             tracking: Default::default(),
+            trim_edge: None,
         }
     }
 
@@ -189,7 +195,7 @@ impl State {
         }
     }
 
-    /// Coupe au curseur : les événements sélectionnés, ou à défaut tous ceux sous le curseur.
+    /// Fractionne au curseur (S) : les événements sélectionnés, ou à défaut tous ceux sous le curseur.
     pub fn split_selection(&mut self) {
         let t = snap_to_frame(self.cursor, self.doc.project.settings.frame_rate);
         let under = |p: &Project, id: Id| edit::span(p, id).is_some_and(|(s, e, _)| s < t && t < e);
@@ -199,11 +205,11 @@ impl State {
             targets = p.video_tracks.iter().flat_map(|tr| tr.events.iter().map(|e| e.id)).chain(p.audio_tracks.iter().flat_map(|tr| tr.events.iter().map(|e| e.id))).filter(|id| under(p, *id)).collect();
         }
         if targets.is_empty() {
-            self.status = "Rien à couper sous le curseur".into();
+            self.status = "Rien à fractionner sous le curseur".into();
             return;
         }
         let mut right = Vec::new();
-        self.doc.edit("Couper", |p| {
+        self.doc.edit("Fractionner", |p| {
             for id in &targets {
                 // Un membre de groupe a pu être coupé avec le précédent.
                 if under(p, *id) {
@@ -344,7 +350,8 @@ impl QualityMode {
 
 /// Action en attente d'une réponse à « Enregistrer les modifications ? ».
 enum Pending {
-    New,
+    /// Nouveau projet ; `properties` : ouvrir ensuite ses propriétés (Ctrl+N, comme Vegas).
+    New { properties: bool },
     Open(Option<PathBuf>),
     Demo,
     Quit,
@@ -376,6 +383,20 @@ pub struct App {
     export: ExportDialog,
     /// Vérification automatique : capture d'écran PNG puis fermeture (`RUSTYVEG_CAPTURE`).
     capture: Option<Capture>,
+    /// Fenêtre des raccourcis (F1).
+    help: bool,
+    /// « Aller à » (Ctrl+G) : texte tapé, et le champ a-t-il déjà reçu le focus.
+    goto: Option<(String, bool)>,
+    /// Alt+D tapé à cet instant : la touche suivante choisit une disposition.
+    layout_chord: Option<f64>,
+    /// Événements copiés (Ctrl+C), gardés d'un projet à l'autre.
+    clipboard: Option<commands::EventClip>,
+    /// Régions précédentes (Retour arrière), la plus récente à la fin.
+    regions: Vec<(Time, Time)>,
+    /// Région connue à la fin du dernier geste.
+    settled_region: Option<(Time, Time)>,
+    /// Aperçu du curseur (pavé 0) : la lecture s'arrête à cet instant.
+    preview_until: Option<Time>,
 }
 
 struct Capture {
@@ -400,7 +421,7 @@ impl App {
                 }
                 Err(e) => (demo_doc(), format!("Impossible d'ouvrir {} : {e}", p.display())),
             },
-            None => (demo_doc(), "Projet de démonstration : Espace pour lire, S pour couper, Ctrl+Z pour annuler".into()),
+            None => (demo_doc(), "Projet de démonstration : Espace pour lire, S pour fractionner, Ctrl+Z pour annuler, F1 pour les raccourcis".into()),
         };
         let mut st = State::new(doc);
         st.status = status;
@@ -430,6 +451,13 @@ impl App {
             loop_playback: false,
             slow_shuttle: false,
             export: ExportDialog::default(),
+            help: false,
+            goto: None,
+            layout_chord: None,
+            clipboard: None,
+            regions: Vec::new(),
+            settled_region: None,
+            preview_until: None,
             capture: std::env::var_os("RUSTYVEG_CAPTURE").map(|p| Capture { script: std::env::var("RUSTYVEG_SCRIPT").unwrap_or_default().split(';').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect(), modifiers: Modifiers::NONE, shot: None, path: p.into(), frames: 0, min_frames: 20, requested: false }),
         }
         .with_setup(&cc.egui_ctx, std::env::var("RUSTYVEG_SETUP").unwrap_or_default());
@@ -552,6 +580,8 @@ impl App {
     fn replace_document(&mut self, doc: Document) {
         self.playback.stop();
         self.st = State::new(doc);
+        self.regions.clear();
+        self.settled_region = self.st.region;
         self.fit = true;
         self.pancrop = PanCropEditor::default();
         self.snapshot = (u64::MAX, self.snapshot.1.clone());
@@ -562,9 +592,12 @@ impl App {
     /// Exécute une action qui ferme le projet courant (après confirmation éventuelle).
     fn run(&mut self, action: Pending, ctx: &egui::Context) {
         match action {
-            Pending::New => {
+            Pending::New { properties } => {
                 self.replace_document(Document::new(Project::new(Default::default())));
                 self.st.status = "Nouveau projet : importez un média ou ajoutez un générateur (panneau de gauche)".into();
+                if properties {
+                    self.st.show_tab(Tab::Project);
+                }
             }
             Pending::Demo => {
                 self.replace_document(demo_doc());
@@ -610,7 +643,11 @@ impl App {
             (Some(p), false) => Some(p.clone()),
             _ => rfd::FileDialog::new().add_filter("Projet Rustyveg", &[document::EXTENSION]).set_file_name(format!("projet.{}", document::EXTENSION)).save_file(),
         };
-        let Some(mut path) = path else { return false };
+        let Some(path) = path else { return false };
+        self.save_to(path)
+    }
+
+    fn save_to(&mut self, mut path: PathBuf) -> bool {
         if path.extension().is_none() {
             path.set_extension(document::EXTENSION);
         }
@@ -732,146 +769,6 @@ impl App {
         self.st.set_cursor(snap_to_frame(t, rate));
     }
 
-    fn shortcuts(&mut self, ctx: &egui::Context) {
-        let rate = self.st.doc.project.settings.frame_rate;
-        let cmd = Modifiers::COMMAND;
-        let consume = |m: Modifiers, k: Key| ctx.input_mut(|i| i.consume_key(m, k));
-        if consume(cmd, Key::S) {
-            self.save(false);
-        }
-        if consume(cmd | Modifiers::SHIFT, Key::S) {
-            self.save(true);
-        }
-        if consume(cmd, Key::O) {
-            self.request(Pending::Open(None), ctx);
-        }
-        if consume(cmd, Key::N) {
-            self.request(Pending::New, ctx);
-        }
-        if consume(cmd, Key::Z) {
-            self.undo();
-        }
-        if consume(cmd, Key::Y) || consume(cmd | Modifiers::SHIFT, Key::Z) {
-            self.redo();
-        }
-        if consume(cmd, Key::I) {
-            if let Some(paths) = pick_media() {
-                self.import_files(paths, ctx);
-            }
-        }
-        if consume(cmd, Key::E) {
-            self.export.open(&self.st);
-        }
-        if consume(cmd, Key::L) {
-            self.st.toggle_ripple();
-        }
-        if consume(cmd, Key::K) {
-            self.st.tab_requests.push((Tab::Project, true));
-        }
-        if consume(cmd | Modifiers::SHIFT, Key::C) {
-            self.st.tab_requests.push((Tab::Color, true));
-        }
-        if consume(cmd | Modifiers::SHIFT, Key::O) {
-            self.st.tab_requests.push((Tab::Scopes, true));
-        }
-        if consume(cmd | Modifiers::SHIFT, Key::G) {
-            self.st.gallery_requests.push(GalleryRequest::Capture);
-            self.st.show_tab(Tab::Gallery);
-        }
-        if ctx.egui_wants_keyboard_input() {
-            return;
-        }
-        let pressed = |k: Key| ctx.input(|i| i.key_pressed(k) && i.modifiers.is_none());
-        if pressed(Key::Space) {
-            self.toggle_play();
-        }
-        if pressed(Key::Enter) && self.playback.is_playing() {
-            // Entrée : arrêter en laissant le curseur où il est.
-            self.pause_here();
-        }
-        // J / K / L, comme Vegas : L = avant, J = arrière, chaque nouvel appui double la vitesse ;
-        // K = pause sur place ; K maintenu avec J ou L = ralenti (×¼) tant qu'on les tient.
-        let (k, j, l) = ctx.input(|i| (i.key_down(Key::K), i.key_down(Key::J), i.key_down(Key::L)));
-        if k && (j || l) && ctx.input(|i| i.modifiers.is_none()) {
-            let speed = if l { SLOW_SHUTTLE } else { -SLOW_SHUTTLE };
-            if !self.playback.is_playing() || self.playback.speed() != speed {
-                self.shuttle_at(speed);
-            }
-            self.slow_shuttle = true;
-        } else if self.slow_shuttle {
-            self.slow_shuttle = false;
-            if self.playback.is_playing() {
-                self.pause_here();
-            }
-        } else {
-            if pressed(Key::L) {
-                self.shuttle(1.0);
-            }
-            if pressed(Key::J) {
-                self.shuttle(-1.0);
-            }
-            if pressed(Key::K) && self.playback.is_playing() {
-                self.pause_here();
-            }
-        }
-        if pressed(Key::S) {
-            self.st.split_selection();
-        }
-        if pressed(Key::Delete) || pressed(Key::Backspace) {
-            self.st.delete_selection();
-        }
-        if pressed(Key::G) && self.st.selection.len() > 1 {
-            self.st.group_selection();
-        }
-        // Enveloppes de la piste sélectionnée : V = volume (opacité en vidéo), P = balance.
-        if pressed(Key::V) {
-            crate::timeline::toggle_envelope(&mut self.st, false);
-        }
-        if pressed(Key::P) {
-            crate::timeline::toggle_envelope(&mut self.st, true);
-        }
-        if pressed(Key::U) {
-            self.st.ungroup_selection();
-        }
-        if pressed(Key::M) {
-            let t = snap_to_frame(self.st.cursor, rate);
-            self.st.doc.edit("Ajouter un repère", |p| {
-                let n = p.markers.len() + 1;
-                p.markers.push(rveg_engine::Marker { time: t, label: format!("{n}") });
-                p.markers.sort_by_key(|m| m.time);
-            });
-        }
-        if pressed(Key::Home) {
-            self.st.set_cursor(Time::ZERO);
-        }
-        if pressed(Key::End) {
-            self.st.set_cursor(self.st.doc.project.duration());
-        }
-        if pressed(Key::ArrowLeft) {
-            let f = rate.frame_at(snap_to_frame(self.st.cursor, rate));
-            self.st.set_cursor(rate.time_of_frame((f - 1).max(0)));
-        }
-        if pressed(Key::ArrowRight) {
-            let f = rate.frame_at(snap_to_frame(self.st.cursor, rate));
-            self.st.set_cursor(rate.time_of_frame(f + 1));
-        }
-        if pressed(Key::ArrowUp) || pressed(Key::Plus) || pressed(Key::Equals) {
-            self.timeline.zoom(1.5, Some(self.st.cursor.seconds()));
-        }
-        if pressed(Key::ArrowDown) || pressed(Key::Minus) {
-            self.timeline.zoom(1.0 / 1.5, Some(self.st.cursor.seconds()));
-        }
-        if pressed(Key::Backtick) || pressed(Key::Num0) {
-            self.fit = true;
-        }
-        if pressed(Key::Escape) && self.st.pick.is_some() {
-            self.st.pick = None;
-            self.st.status = "Pipette annulée".into();
-        } else if pressed(Key::Escape) && self.timeline_idle() {
-            self.st.selection.clear();
-        }
-    }
-
     fn timeline_idle(&self) -> bool {
         !self.st.doc.is_live()
     }
@@ -901,6 +798,9 @@ impl App {
     fn clean_selection(&mut self) {
         let p = &self.st.doc.project;
         self.st.selection.retain(|id| edit::locate(p, *id).is_some());
+        if self.st.trim_edge.is_some_and(|(id, _)| edit::locate(p, id).is_none()) {
+            self.st.trim_edge = None;
+        }
         if self.st.pancrop.is_some_and(|id| edit::video_event(p, id).is_none()) {
             self.st.pancrop = None;
         }
@@ -917,39 +817,40 @@ impl App {
 
     fn menu_bar(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        // Une entrée de menu : son texte, la touche de la commande, et la commande elle-même.
+        let item = |ui: &mut egui::Ui, text: &str, cmd: Cmd| ui.button(format!("{text}\t{}", keys::key_of(cmd))).clicked();
+        let mut run: Option<Cmd> = None;
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("Fichier", |ui| {
-                if ui.button("Nouveau\tCtrl+N").clicked() {
-                    self.request(Pending::New, &ctx);
-                }
-                if ui.button("Ouvrir…\tCtrl+O").clicked() {
-                    self.request(Pending::Open(None), &ctx);
+                for (text, cmd) in [("Nouveau…", Cmd::NewProject), ("Ouvrir…", Cmd::Open)] {
+                    if item(ui, text, cmd) {
+                        run = Some(cmd);
+                    }
                 }
                 if ui.button("Projet de démonstration").clicked() {
                     self.request(Pending::Demo, &ctx);
                 }
-                ui.separator();
-                if ui.button("Enregistrer\tCtrl+S").clicked() {
-                    self.save(false);
-                }
-                if ui.button("Enregistrer sous…\tCtrl+Maj+S").clicked() {
-                    self.save(true);
+                if item(ui, "Fermer le projet", Cmd::CloseProject) {
+                    run = Some(Cmd::CloseProject);
                 }
                 ui.separator();
-                if ui.button("Importer un média…\tCtrl+I").clicked() {
-                    if let Some(paths) = pick_media() {
-                        self.import_files(paths, &ctx);
+                for (text, cmd) in [("Enregistrer", Cmd::Save), ("Enregistrer sous…", Cmd::SaveAs), ("Enregistrer une version", Cmd::SaveVersion)] {
+                    if item(ui, text, cmd) {
+                        run = Some(cmd);
                     }
                 }
-                if ui.button("Exporter la vidéo…\tCtrl+E").clicked() {
-                    self.export.open(&self.st);
+                ui.separator();
+                for (text, cmd) in [("Importer un média…", Cmd::Import), ("Exporter la vidéo…", Cmd::Export)] {
+                    if item(ui, text, cmd) {
+                        run = Some(cmd);
+                    }
                 }
                 ui.separator();
-                if ui.button("Propriétés du projet…\tCtrl+K").clicked() {
+                if item(ui, "Propriétés du projet…", Cmd::ProjectProperties) {
                     self.st.show_tab(Tab::Project);
                 }
                 ui.separator();
-                if ui.button("Quitter").clicked() {
+                if ui.button("Quitter\tAlt+F4").clicked() {
                     self.request(Pending::Quit, &ctx);
                 }
             });
@@ -963,67 +864,55 @@ impl App {
                     self.redo();
                 }
                 ui.separator();
-                if ui.button("Couper au curseur\tS").clicked() {
-                    self.st.split_selection();
-                }
-                if ui.button("Supprimer\tSuppr").clicked() {
-                    self.st.delete_selection();
-                }
-                if ui.button("Grouper\tG").clicked() {
-                    self.st.group_selection();
-                }
-                if ui.button("Dégrouper\tU").clicked() {
-                    self.st.ungroup_selection();
+                for (text, cmd) in [("Couper", Cmd::Cut), ("Copier", Cmd::Copy), ("Coller", Cmd::Paste), ("Coller en insérant", Cmd::PasteInsert), ("Supprimer", Cmd::Delete)] {
+                    if item(ui, text, cmd) {
+                        run = Some(cmd);
+                    }
                 }
                 ui.separator();
-                ui.menu_button("Édition ondulante\tCtrl+L", |ui| self.ripple_menu(ui));
-                ui.separator();
-                if ui.button("Ajouter un repère\tM").clicked() {
-                    let t = snap_to_frame(self.st.cursor, self.st.doc.project.settings.frame_rate);
-                    self.st.doc.edit("Ajouter un repère", |p| {
-                        let n = p.markers.len() + 1;
-                        p.markers.push(rveg_engine::Marker { time: t, label: format!("{n}") });
-                        p.markers.sort_by_key(|m| m.time);
-                    });
+                for (text, cmd) in [("Tout sélectionner", Cmd::SelectAll), ("Ne rien sélectionner", Cmd::SelectNone)] {
+                    if item(ui, text, cmd) {
+                        run = Some(cmd);
+                    }
                 }
-                ui.checkbox(&mut self.st.snapping, "Magnétisme (Maj pour l'ignorer)");
+                ui.separator();
+                for (text, cmd) in [("Fractionner au curseur", Cmd::Split), ("Rogner à la région", Cmd::TrimToRegion), ("Grouper", Cmd::Group), ("Sortir du groupe", Cmd::Ungroup), ("Défaire tout le groupe", Cmd::ClearGroup)] {
+                    if item(ui, text, cmd) {
+                        run = Some(cmd);
+                    }
+                }
+                ui.separator();
+                ui.menu_button(format!("Édition ondulante\t{}", keys::key_of(Cmd::Ripple)), |ui| self.ripple_menu(ui));
+                ui.checkbox(&mut self.st.snapping, format!("Magnétisme (Maj pour l'ignorer)\t{}", keys::key_of(Cmd::Snapping)));
             });
             ui.menu_button("Insertion", |ui| {
-                if ui.button("Piste vidéo").clicked() {
-                    self.st.doc.edit("Ajouter une piste", |p| {
-                        let n = p.video_tracks.len() + 1;
-                        p.add_video_track(&format!("Vidéo {n}"));
-                    });
-                }
-                if ui.button("Piste audio").clicked() {
-                    self.st.doc.edit("Ajouter une piste", |p| {
-                        let n = p.audio_tracks.len() + 1;
-                        p.add_audio_track(&format!("Audio {n}"));
-                    });
+                for (text, cmd) in [("Piste vidéo", Cmd::InsertVideoTrack), ("Piste audio", Cmd::InsertAudioTrack), ("Repère", Cmd::Marker)] {
+                    if item(ui, text, cmd) {
+                        run = Some(cmd);
+                    }
                 }
             });
             ui.menu_button("Affichage", |ui| {
-                if ui.button("Tout le projet\t0").clicked() {
-                    self.fit = true;
-                }
-                if ui.button("Zoom avant\t↑").clicked() {
-                    self.timeline.zoom(1.5, Some(self.st.cursor.seconds()));
-                }
-                if ui.button("Zoom arrière\t↓").clicked() {
-                    self.timeline.zoom(1.0 / 1.5, Some(self.st.cursor.seconds()));
+                for (text, cmd) in [("Tout le projet", Cmd::ZoomAll), ("Zoom avant", Cmd::ZoomIn), ("Zoom arrière", Cmd::ZoomOut), ("Centrer sur le curseur", Cmd::CenterCursor), ("Aller à…", Cmd::GoTo)] {
+                    if item(ui, text, cmd) {
+                        run = Some(cmd);
+                    }
                 }
                 ui.separator();
-                if ui.button("Couleur\tCtrl+Maj+C").clicked() {
-                    self.st.tab_requests.push((Tab::Color, false));
+                ui.checkbox(&mut self.timeline.show_buttons, format!("Boutons des événements\t{}", keys::key_of(Cmd::ToggleEventButtons)));
+                ui.checkbox(&mut self.timeline.show_waves, format!("Formes d'onde\t{}", keys::key_of(Cmd::ToggleWaveforms)));
+                ui.checkbox(&mut self.timeline.show_envs, format!("Enveloppes\t{}", keys::key_of(Cmd::ToggleEnvelopes)));
+                ui.separator();
+                if item(ui, "Couleur", Cmd::ShowColor) {
+                    self.st.show_tab(Tab::Color);
                     ui.close();
                 }
-                if ui.button("Oscilloscopes\tCtrl+Maj+O").clicked() {
-                    self.st.tab_requests.push((Tab::Scopes, false));
+                if item(ui, "Oscilloscopes", Cmd::ShowScopes) {
+                    self.st.show_tab(Tab::Scopes);
                     ui.close();
                 }
-                if ui.button("Capturer l'aperçu dans la galerie\tCtrl+Maj+G").clicked() {
-                    self.st.gallery_requests.push(GalleryRequest::Capture);
-                    self.st.show_tab(Tab::Gallery);
+                if item(ui, "Capturer l'aperçu dans la galerie", Cmd::GalleryCapture) {
+                    run = Some(Cmd::GalleryCapture);
                     ui.close();
                 }
                 let mut compare = self.st.compare.is_some() && self.st.compare_ref.is_none();
@@ -1038,15 +927,21 @@ impl App {
                 self.dock.windows_menu(ui, screen);
             });
             ui.menu_button("Aide", |ui| {
-                self.updater.help_menu(ui);
+                if item(ui, "Raccourcis clavier et souris", Cmd::Help) {
+                    self.help = true;
+                    ui.close();
+                }
                 ui.separator();
-                ui.label(HELP);
+                self.updater.help_menu(ui);
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 self.edit_buttons(ui);
                 self.updater.badge(ui);
             });
         });
+        if let Some(cmd) = run {
+            self.run_cmd(cmd, &ctx);
+        }
     }
 
     /// Barre sous l'aperçu : lecture, temps, qualité, et à droite les infos du rendu.
@@ -1057,16 +952,16 @@ impl App {
             if icon_button(ui, if playing { Icon::Pause } else { Icon::Play }, false).on_hover_text("Lecture / arrêt (Espace)").clicked() {
                 self.toggle_play();
             }
-            if icon_button(ui, Icon::Stop, false).on_hover_text("Arrêter et revenir au début de la lecture").clicked() && playing {
+            if icon_button(ui, Icon::Stop, false).on_hover_text("Arrêter et revenir au début de la lecture (Échap)").clicked() && playing {
                 self.toggle_play();
             }
-            if icon_button(ui, Icon::ToStart, false).on_hover_text("Début (Origine)").clicked() {
+            if icon_button(ui, Icon::ToStart, false).on_hover_text("Début du projet (Ctrl+Origine ou W)").clicked() {
                 self.st.set_cursor(Time::ZERO);
             }
-            if icon_button(ui, Icon::ToEnd, false).on_hover_text("Fin (Fin)").clicked() {
+            if icon_button(ui, Icon::ToEnd, false).on_hover_text("Fin du projet (Ctrl+Fin)").clicked() {
                 self.st.set_cursor(self.st.doc.project.duration());
             }
-            if icon_button(ui, Icon::Loop, self.loop_playback).on_hover_text("Lecture en boucle (de la région de rendu, s'il y en a une)").clicked() {
+            if icon_button(ui, Icon::Loop, self.loop_playback).on_hover_text("Lecture en boucle (Q) : de la région de rendu, s'il y en a une").clicked() {
                 self.loop_playback ^= true;
             }
             ui.separator();
@@ -1286,7 +1181,11 @@ impl eframe::App for App {
                 c.modifiers = Modifiers { ctrl: w.contains(&"ctrl"), command: w.contains(&"ctrl"), shift: w.contains(&"shift"), alt: w.contains(&"alt"), ..Modifiers::NONE };
                 raw.events.push(egui::Event::ModifiersChanged(c.modifiers));
             }
-            Some("key") => {
+            // numpad N : chiffre N du pavé numérique ; key N : celui du clavier principal.
+            Some(step @ ("key" | "numpad")) => {
+                if let Some(d) = w.get(1).and_then(|k| k.parse::<u8>().ok()).filter(|d| *d <= 9) {
+                    keys::simulate_pad(d, step == "numpad");
+                }
                 if let Some(key) = w.get(1).and_then(|k| Key::from_name(k)) {
                     for pressed in [true, false] {
                         raw.events.push(egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: c.modifiers });
@@ -1427,7 +1326,9 @@ impl eframe::App for App {
             if let Some(label) = self.st.live_label.take() {
                 self.st.doc.checkpoint(label);
             }
+            self.remember_region();
         }
+        self.cursor_preview();
         self.clean_selection();
         self.dock.save_if_changed(idle);
 
@@ -1481,6 +1382,8 @@ impl eframe::App for App {
             self.autosave = (Instant::now(), (revision, self.st.region));
         }
 
+        self.help_window(&ctx);
+        self.goto_window(&ctx);
         self.close_dialog(&ctx);
         if let Some(update::Action::Install(setup)) = self.updater.show(&ctx) {
             self.request(Pending::Update(setup), &ctx);
@@ -1539,44 +1442,32 @@ fn style(ctx: &egui::Context) {
     ctx.set_visuals(v);
 }
 
-const HELP: &str = "Lecture : Espace (arrêt = retour au départ), Entrée (arrêt sur place)
-Navette : L = avant, J = arrière (chaque appui double la vitesse, jusqu'à ×8), K = pause ; K + J ou L maintenus = ralenti
-Curseur : clic dans la règle ou la timeline, ← → image par image, Origine / Fin ; glisser la tête de lecture
-Couper : S   ·   Supprimer : Suppr   ·   Grouper : G   ·   Dégrouper : U   ·   Repère : M
+/// La souris, dans l'aide (F1) ; les raccourcis clavier viennent de `keys::BINDINGS`.
+const MOUSE_HELP: &str = "Curseur : clic dans la règle ou la timeline ; glisser la tête de lecture
+Sélection : clic ; Ctrl + clic = ajouter / retirer ; Maj + clic = plage (des pistes et des instants entre les deux)
 Déplacer : glisser l'événement (Maj : sans magnétisme), aussi vers une autre piste
 Rogner : glisser un bord (dans un chevauchement, la fin du clip recouvert passe devant)   ·   Débit (ralenti/accéléré) : Ctrl + glisser le bord droit
 Fondus : tirer le coin supérieur d'un événement, puis glisser la barre jaune ; clic droit sur elle : sa courbe
 Transition : superposer deux événements (fondu enchaîné) ; autre effet : le glisser du panneau dessus
 Courbe d'un fondu ou d'une transition : clic droit dedans (linéaire, rapide, lente, douce, nette)
 Glisser vers un bord de la timeline : elle défile (plus vite en s'éloignant)
-Région de rendu : glisser dans le vide des pistes ou la bande du haut ; points bleus = ajuster ; double-clic = enlever
-  une fois tracée, la tête de lecture est à son début et Espace la lit jusqu'à sa fin (« ▶ ») ; cliquer ailleurs : lecture normale
+Région de rendu : glisser dans le vide des pistes, la bande du haut, ou Ctrl + Maj + glisser sur un événement ;
+  points bleus = ajuster ; double-clic = enlever ; une fois tracée, la tête de lecture est à son début et Espace la lit
+  jusqu'à sa fin (« ▶ ») ; cliquer ailleurs : lecture normale
 Vélocité : clic droit sur l'événement → enveloppe ; double-clic sur la ligne : point
-Enveloppes de piste : V = volume (opacité en vidéo), P = balance (sur une vidéo : celle de son son), ou clic droit sur l'en-tête
-  glisser la ligne = monter / descendre ; double-clic = point ; glisser un point ; clic droit = courbe, supprimer, masquer
+Enveloppes de piste (V, P ou clic droit sur l'en-tête) : glisser la ligne = monter / descendre ; double-clic = point ;
+  glisser un point ; clic droit = courbe, supprimer, masquer
 Pan/Crop, effets et étalonnage d'un clip : ses icônes en haut à droite (panneaux « Pan/Crop », « Effets », « Couleur »)
-Couleur : Ctrl+Maj+C — le clip sous le curseur (ou sélectionné), sa piste ou la sortie ; espace de la source (log, HDR),
-  roues lift / gamma / gain / offset et log, exposition, température, teinte, contraste, saturation, vibrance (◇ = image clé)
-  pipette : un clic sur un gris règle la balance des blancs ; courbes RVB et teinte / saturation (point posé depuis l'aperçu)
-  LUT .cube (avant ou après), export de l'étalonnage en LUT, copier / coller ; ◧ avant / après (glisser le rideau)
-  Couches : + Secondaire (cliquer la couleur à isoler), + Zone (fenêtre à placer dans l'aperçu : glisser, poignées ;
-  polygone : double-clic = sommet, clic droit = le retirer) ; série ou parallèle, opacité, masque en surbrillance ou N&B
-  Suivi d'une fenêtre (ligne « Suivi ») : en avant ou en arrière, jusqu'au bord du clip ou d'une image (Échap arrête) ;
-  la fenêtre suit l'objet (position, taille, rotation) et reste réglable par-dessus le suivi
-Galerie : Ctrl+Maj+G capture l'aperçu (avec l'étalonnage du clip) ; « Importer une image… » pour une référence
-  double-clic = la comparer dans l'aperçu (rideau) ; ≈ Égaliser = rapprocher le clip (ou la sélection) de ses couleurs ;
-  reprendre son étalonnage ; clic droit sur un clip sélectionné avec d'autres : « Égaliser la sélection sur ce plan »
-Oscilloscopes : Ctrl+Maj+O — forme d'onde, parade RVB, vecteurscope (ligne des tons chair), histogramme ; zébras
-Pistes : M = muette, S = solo (vidéo et audio séparément), FX = effets de la piste
+Couleur : le clip sous le curseur (ou sélectionné), sa piste ou la sortie ; roues (Ctrl : réglage fin), courbes, LUT,
+  couches secondaires et fenêtres (placées dans l'aperçu), suivi d'une fenêtre (Échap arrête) ; ◧ avant / après
+Galerie : « Importer une image… » pour une référence ; double-clic = la comparer dans l'aperçu ; ≈ Égaliser
+Pistes : M = muette, S = solo, FX = effets de la piste ; hauteur : glisser le bord inférieur de l'en-tête (double-clic : normale)
 Panneaux : glisser un onglet par son titre pour le ranger ailleurs ou le détacher ; menu « Fenêtres » pour en rouvrir
-Mixeur : faders en dB (double-clic : 0 dB), vu-mètres, témoin de saturation (clic : éteint)
-Zoom : molette   ·   Défiler : Ctrl + molette   ·   Pistes : Maj + molette   ·   Tout : 0
-Hauteur d'une piste : glisser le bord inférieur de son en-tête (double-clic : normale)
-Propriétés du projet (format, cadence jusqu'à 1000 im/s, son) : Ctrl+K
+Mixeur : faders en dB (double-clic : 0 dB ; Ctrl : réglage fin), vu-mètres, témoin de saturation (clic : éteint)
+Molette : zoom   ·   Ctrl : pistes   ·   Maj : défiler   ·   Ctrl + Maj : curseur (ou bord en rognage au clavier) ;
+  avec Alt en plus : image par image   ·   barre de défilement : double-clic = tout le projet
 Échap pendant un glisser : annule le geste
-Édition ondulante : Ctrl+L (bouton « Ondulation », clic droit : pistes concernées ou toutes les pistes et repères)
-  supprimer referme le trou, rogner ou déplacer entraîne la suite, poser un média l'insère (et coupe ce qui est à cheval)
-Annuler : Ctrl+Z (300 étapes, gardées avec le projet à l'enregistrement)";
+Annuler : 300 étapes, gardées avec le projet à l'enregistrement";
 
 impl App {
     /// Mode vérification : attend que l'aperçu soit prêt, enregistre une capture, puis quitte.

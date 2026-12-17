@@ -633,7 +633,7 @@ fn project_ui(ui: &mut egui::Ui, st: &mut State) -> Changed {
     ui.label(RichText::new("Rien n'est sélectionné.").color(Color32::GRAY));
     ui.add_space(4.0);
     ui.label(format!("{}×{} · {} im/s · {} Hz", s.width, s.height, fps_label(s.frame_rate), s.sample_rate));
-    if ui.button("Propriétés du projet…   Ctrl+K").on_hover_text("Format, cadence, son, effets de sortie").clicked() {
+    if ui.button("Propriétés du projet…   Alt+Entrée").on_hover_text("Format, cadence, son, effets de sortie").clicked() {
         st.show_tab(Tab::Project);
     }
     let p = &mut st.doc.project;
@@ -743,7 +743,7 @@ fn frame_rate_error(ui: &mut egui::Ui) {
 
 /// Panneau « Projet » (Ctrl+K) : format, son, effets de sortie.
 pub fn project_panel(ui: &mut egui::Ui, st: &mut State) {
-    ui.label(RichText::new("Ctrl+K pour l'ouvrir ou le fermer").size(11.5).color(Color32::GRAY));
+    ui.label(RichText::new("Alt+Entrée (ou Ctrl+K) pour l'ouvrir ou le fermer").size(11.5).color(Color32::GRAY));
     if let Some(label) = project_settings(ui, st) {
         st.live(label);
     }

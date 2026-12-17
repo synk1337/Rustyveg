@@ -11,7 +11,9 @@
 //! - superposer deux événements : fondu enchaîné automatique ; y déposer une transition : la changer ;
 //! - clic droit sur la barre d'un fondu, dedans, ou dans un chevauchement : sa courbe ;
 //! - glisser près d'un bord : la timeline défile d'elle-même ;
-//! - molette : zoom autour de la souris ; Ctrl + molette : défilement ; Maj + molette : pistes ;
+//! - molette : zoom autour de la souris ; Ctrl + molette : pistes ; Maj + molette : défilement ;
+//!   Ctrl + Maj + molette : curseur (ou bord en rognage au clavier) ; avec Alt : image par image ;
+//! - Maj + clic : sélection par plage ; Ctrl + Maj + glisser sur un événement : région ;
 //! - clic dans la règle : déplacer le curseur ; clic droit : menu de l'événement ;
 //! - glisser-déposer depuis les panneaux : médias, effets, transitions.
 
@@ -228,6 +230,18 @@ pub struct Timeline {
     heights: HashMap<Id, f32>,
     /// Piste en cours de redimensionnement : (piste, hauteur de départ, y de départ).
     resizing: Option<(Id, f32, f32)>,
+    /// Hauteurs d'avant la réduction de toutes les pistes (touche ²), pour les rétablir.
+    saved_heights: Option<HashMap<Id, f32>>,
+    /// Hauteur visible des pistes (image précédente).
+    view_h: f32,
+    /// Boutons des événements (couleur, Pan/Crop, effets) affichés (Ctrl+Maj+C).
+    pub show_buttons: bool,
+    /// Formes d'onde affichées (Ctrl+Maj+W).
+    pub show_waves: bool,
+    /// Enveloppes de piste affichées (Ctrl+Maj+E).
+    pub show_envs: bool,
+    /// Agrandissement vertical des formes d'onde (Maj+↑ / Maj+↓).
+    pub wave_zoom: f32,
 }
 
 /// Échantillons par case de forme d'onde.
@@ -250,12 +264,28 @@ impl Default for Timeline {
             lanes_width: 800.0,
             heights: HashMap::new(),
             resizing: None,
+            saved_heights: None,
+            view_h: 300.0,
+            show_buttons: true,
+            show_waves: true,
+            show_envs: true,
+            wave_zoom: 1.0,
         }
     }
 }
 
 fn secs(t: Time) -> f64 {
     t.seconds()
+}
+
+/// Pas des graduations de la règle : celui des étiquettes (le plus petit qui laisse ~90 px entre
+/// deux) et celui des petits traits.
+fn ruler_steps(rate: FrameRate, px_per_sec: f32) -> (f64, f64) {
+    let fps = rate.fps();
+    let steps = [1.0 / fps, 5.0 / fps, 10.0 / fps, 0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1800.0, 3600.0];
+    let label = steps.iter().copied().find(|s| s * px_per_sec as f64 >= 90.0).unwrap_or(3600.0);
+    let minor = steps.iter().copied().rev().find(|s| *s < label && s * px_per_sec as f64 >= 8.0).unwrap_or(label);
+    (label, minor)
 }
 
 /// Arrondi à l'image la plus proche.
@@ -297,16 +327,94 @@ impl Timeline {
         }
     }
 
+    /// Temps (s) visible : début et fin.
+    pub fn visible_span(&self) -> (f64, f64) {
+        (self.scroll, self.scroll + self.lanes_width as f64 / self.px_per_sec as f64)
+    }
+
+    /// Montre l'intervalle `[a, b]` (s) sur toute la largeur, avec un peu de marge.
+    pub fn zoom_to(&mut self, a: f64, b: f64) {
+        let d = (b - a).max(1e-3);
+        self.px_per_sec = ((self.lanes_width - 40.0) / d as f32).clamp(2.0, 6000.0);
+        self.scroll = (a - 20.0 / self.px_per_sec as f64).max(0.0);
+    }
+
+    /// Centre la vue sur l'instant `t` (s).
+    pub fn center_on(&mut self, t: f64) {
+        self.scroll = (t - self.lanes_width as f64 / 2.0 / self.px_per_sec as f64).max(0.0);
+    }
+
+    /// Durée d'un pixel (s).
+    pub fn pixel(&self) -> f64 {
+        1.0 / self.px_per_sec as f64
+    }
+
+    /// Écart (s) entre deux graduations étiquetées de la règle (Pg préc. / Pg suiv.).
+    pub fn grid_step(&self, rate: FrameRate) -> f64 {
+        let (label, _) = ruler_steps(rate, self.px_per_sec);
+        label
+    }
+
+    /// Hauteur d'une piste (normale si elle n'a pas été changée).
+    fn height_of(&self, kind: Kind, id: Id) -> f32 {
+        self.heights.get(&id).copied().unwrap_or(match kind {
+            Kind::Video => VIDEO_H,
+            Kind::Audio => AUDIO_H,
+        })
+    }
+
+    /// Toutes les pistes plus hautes (`factor` > 1) ou plus basses.
+    pub fn scale_heights(&mut self, project: &Project, factor: f32) {
+        self.saved_heights = None;
+        for r in self.rows(project, 0.0) {
+            self.heights.insert(r.id, (r.height * factor).clamp(MIN_TRACK_H, MAX_TRACK_H).round());
+        }
+    }
+
+    /// Touche ² : toutes les pistes au minimum, ou rétablies comme avant.
+    pub fn toggle_minimized(&mut self, project: &Project) -> bool {
+        if let Some(saved) = self.saved_heights.take() {
+            self.heights = saved;
+            return false;
+        }
+        self.saved_heights = Some(self.heights.clone());
+        for r in self.rows(project, 0.0) {
+            self.heights.insert(r.id, MIN_TRACK_H);
+        }
+        true
+    }
+
+    /// Ctrl+² : hauteur normale partout.
+    pub fn default_heights(&mut self) {
+        self.heights.clear();
+        self.saved_heights = None;
+    }
+
+    /// Formes d'onde recalculées à la prochaine image (Maj+F5).
+    pub fn clear_peaks(&mut self) {
+        self.peaks.clear();
+    }
+
+    /// Fait défiler verticalement pour que la piste soit visible.
+    pub fn reveal_track(&mut self, project: &Project, kind: Kind, track: usize) {
+        let Some(r) = self.rows(project, 0.0).into_iter().find(|r| r.kind == kind && r.track == track) else { return };
+        if r.top < self.scroll_y {
+            self.scroll_y = r.top;
+        } else if r.top + r.height > self.scroll_y + self.view_h {
+            self.scroll_y = r.top + r.height - self.view_h;
+        }
+    }
+
     fn rows(&self, project: &Project, top: f32) -> Vec<Row> {
         let mut y = top - self.scroll_y;
         let mut rows = Vec::new();
         for (track, t) in project.video_tracks.iter().enumerate() {
-            let height = self.heights.get(&t.id).copied().unwrap_or(VIDEO_H);
+            let height = self.height_of(Kind::Video, t.id);
             rows.push(Row { kind: Kind::Video, track, id: t.id, top: y, height });
             y += height;
         }
         for (track, t) in project.audio_tracks.iter().enumerate() {
-            let height = self.heights.get(&t.id).copied().unwrap_or(AUDIO_H);
+            let height = self.height_of(Kind::Audio, t.id);
             rows.push(Row { kind: Kind::Audio, track, id: t.id, top: y, height });
             y += height;
         }
@@ -332,7 +440,7 @@ impl Timeline {
                 continue;
             }
             let near_top = p.y < row.top + STRIP_H + 2.0;
-            if row.kind == Kind::Video && near_top {
+            if row.kind == Kind::Video && near_top && self.show_buttons {
                 if let Some([color, pan_crop, fx]) = event_icons(x0.max(lane_left), open_right.min(lane_left + self.lanes_width), row.top + 2.0) {
                     if color.expand(1.0).contains(p) {
                         return Some(Hit { id, kind: row.kind, zone: Zone::ColorIcon });
@@ -479,10 +587,23 @@ impl Timeline {
                         egui::MouseWheelUnit::Point => delta.x / 60.0,
                         _ => delta.x,
                     };
-                    if modifiers.ctrl || modifiers.command {
-                        self.scroll -= d as f64 * 80.0 / self.px_per_sec as f64;
-                    } else if modifiers.shift || hover.x < lane_left {
+                    // Comme Vegas : Ctrl = pistes, Maj = défilement, Ctrl + Maj = curseur (ou bord
+                    // en rognage au clavier) par petits pas, avec Alt image par image.
+                    let ctrl = modifiers.ctrl || modifiers.command;
+                    if ctrl && modifiers.shift {
+                        let notches = if d.abs() < 1.0 { d.signum() } else { d.round() } as f64;
+                        let frame = rate.frame_duration().seconds();
+                        if st.trim_edge.is_some() {
+                            let step = if modifiers.alt { frame } else { self.pixel().max(frame) };
+                            st.nudge_edge(step * notches);
+                        } else if notches != 0.0 {
+                            let step = if modifiers.alt { frame } else { (5.0 * self.pixel()).max(frame) };
+                            st.set_cursor(snap_to_frame(Time::from_seconds((secs(st.cursor) + step * notches).max(0.0)), rate));
+                        }
+                    } else if ctrl || hover.x < lane_left {
                         self.scroll_y -= d * 30.0;
+                    } else if modifiers.shift {
+                        self.scroll -= d as f64 * 80.0 / self.px_per_sec as f64;
                     } else {
                         let around = self.t_of(lane_left, hover.x);
                         self.zoom(1.2f32.powf(d), Some(around));
@@ -492,6 +613,7 @@ impl Timeline {
         }
         // On ne remonte pas avant 0 (ni à la molette, ni en glissant, ni au zoom).
         self.scroll = self.scroll.max(0.0);
+        self.view_h = tracks_area.height();
         let rows_height: f32 = self.rows(&st.doc.project, 0.0).iter().map(|r| r.height).sum();
         self.scroll_y = self.scroll_y.clamp(0.0, (rows_height - tracks_area.height() + 40.0).max(0.0));
         let rows = self.rows(&st.doc.project, tracks_area.top());
@@ -832,11 +954,7 @@ impl Timeline {
     fn paint_ruler(&self, painter: &egui::Painter, ruler: Rect, rate: FrameRate, project: &Project) {
         painter.rect_filled(ruler, 0.0, Color32::from_rgb(40, 43, 51));
         let p = painter.with_clip_rect(ruler);
-        let fps = rate.fps();
-        // Pas des graduations : le plus petit qui laisse ~90 px entre deux étiquettes.
-        let steps = [1.0 / fps, 5.0 / fps, 10.0 / fps, 0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1800.0, 3600.0];
-        let label_step = steps.iter().copied().find(|s| s * self.px_per_sec as f64 >= 90.0).unwrap_or(3600.0);
-        let minor = steps.iter().copied().rev().find(|s| *s < label_step && s * self.px_per_sec as f64 >= 8.0).unwrap_or(label_step);
+        let (label_step, minor) = ruler_steps(rate, self.px_per_sec);
         let t_start = (self.scroll / minor).floor() * minor;
         let t_end = self.scroll + ruler.width() as f64 / self.px_per_sec as f64;
         let mut k = 0;
@@ -948,7 +1066,7 @@ impl Timeline {
                             label += "  pan/crop";
                         }
                         // Icônes Pan/Crop et effets en haut à droite ; le nom s'arrête avant.
-                        let icons = event_icons(x0.max(clip.left()), open_right.min(clip.right()), r.top());
+                        let icons = event_icons(x0.max(clip.left()), open_right.min(clip.right()), r.top()).filter(|_| self.show_buttons);
                         let label_right = icons.map_or(r.right(), |[c, _, _]| c.left() - 4.0);
                         let text_clip = painter.with_clip_rect(Rect::from_min_max(r.min, pos2(label_right, r.bottom())).intersect(clip));
                         text_clip.text(pos2(r.left() + 5.0, r.top() + STRIP_H / 2.0), Align2::LEFT_CENTER, label, FontId::proportional(11.5), Color32::WHITE);
@@ -986,14 +1104,14 @@ impl Timeline {
                             (Color32::from_rgb(38, 82, 70), Color32::from_rgb(58, 124, 104), Color32::from_rgb(140, 220, 180))
                         };
                         painter.rect_filled(r, 3.0, body);
-                        // Forme d'onde.
-                        if let Some(src) = st.rt.audio(e.media) {
+                        // Forme d'onde (agrandie par Maj+↑, masquée par Ctrl+Maj+W).
+                        if let Some(src) = st.rt.audio(e.media).filter(|_| self.show_waves) {
                             let peaks = self.peaks_for(&src);
                             if let Some(peaks) = peaks {
                                 let sr = project.settings.sample_rate as f64;
                                 let mid = (r.top() + STRIP_H + r.bottom()) / 2.0;
                                 let half = (r.bottom() - r.top() - STRIP_H) / 2.0 - 1.0;
-                                let gain = rveg_audio::db_to_gain(e.gain_db);
+                                let gain = rveg_audio::db_to_gain(e.gain_db) * self.wave_zoom;
                                 let px0 = r.left().max(clip.left()).floor() as i32;
                                 let px1 = r.right().min(clip.right()).ceil() as i32;
                                 for px in px0..px1 {
@@ -1030,9 +1148,10 @@ impl Timeline {
             self.paint_track_envs(painter, project, row, lane_left, hover);
             // Bord survolé ou en cours de rognage : par-dessus tout, même la fin d'un événement
             // recouverte par le suivant. Petits crochets tournés vers l'événement concerné.
+            // Rognage au clavier (pavé 7 / 9, [ / ]) : le bord choisi reste marqué.
             let edge = match &self.drag {
                 Drag::Trim { id, left, .. } => Some((*id, *left)),
-                Drag::None => hover.filter(|h| matches!(h.zone, Zone::Left | Zone::Right)).map(|h| (h.id, h.zone == Zone::Left)),
+                Drag::None => hover.filter(|h| matches!(h.zone, Zone::Left | Zone::Right)).map(|h| (h.id, h.zone == Zone::Left)).or(st.trim_edge),
                 _ => None,
             };
             if let Some((id, left)) = edge {
@@ -1190,13 +1309,17 @@ impl Timeline {
     }
 
     fn scrollbar(&mut self, ui: &mut egui::Ui, st: &State, painter: &egui::Painter, bar: Rect) {
+        let id = ui.scope_id().with("defilement");
         painter.rect_filled(bar, 0.0, Color32::from_rgb(26, 28, 33));
         let visible = bar.width() as f64 / self.px_per_sec as f64;
         let total = (secs(st.doc.project.duration()) + visible * 0.5).max(self.scroll + visible).max(visible);
         let x0 = bar.left() + (self.scroll.max(0.0) / total) as f32 * bar.width();
         let w = ((visible / total) as f32 * bar.width()).clamp(20.0, bar.width());
         let thumb = Rect::from_min_size(pos2(x0.min(bar.right() - w), bar.top() + 2.0), vec2(w, bar.height() - 4.0));
-        let resp = ui.interact(bar, ui.scope_id().with("defilement"), Sense::click_and_drag());
+        let resp = ui.interact(bar, id, Sense::click_and_drag()).on_hover_text("Glisser : défiler · double-clic : tout le projet");
+        if resp.double_clicked() {
+            self.zoom_to_fit(&st.doc.project);
+        }
         painter.rect_filled(thumb, 4.0, if resp.hovered() || resp.dragged() { Color32::from_rgb(110, 116, 132) } else { Color32::from_rgb(78, 84, 98) });
         if resp.drag_started() {
             self.drag = Drag::ScrollBar { scroll0: self.scroll, x0: resp.interact_pointer_pos().map_or(0.0, |p| p.x), secs_per_px: total / bar.width() as f64 };
@@ -1385,6 +1508,11 @@ impl Timeline {
                                 } else {
                                     st.selection.push(h.id);
                                 }
+                            } else if modifiers.shift && !st.selection.is_empty() {
+                                // Maj + clic : tout ce qui commence entre l'événement de départ et
+                                // celui-ci, sur les pistes qui les séparent.
+                                let anchor = *st.selection.last().expect("sélection");
+                                st.selection = range_selection(&st.doc.project, anchor, h.id);
                             } else {
                                 st.selection = vec![h.id];
                             }
@@ -1505,6 +1633,9 @@ impl Timeline {
                         Zone::EnvLine(env) => Drag::EnvLine { kind: h.kind, track: h.id, env, t0: t, y0: p.y },
                         _ => Drag::None,
                     };
+                } else if lanes.contains(p) && modifiers.shift && (modifiers.ctrl || modifiers.command) {
+                    // Ctrl + Maj + glisser, même sur un événement : région (sélection temporelle).
+                    self.drag = Drag::Region { anchor: self.region_time(st, t, st.snapping) };
                 } else if let Some(h) = self.hit(&st.doc.project, rows, lane_left, p) {
                     if !st.selection.contains(&h.id) {
                         if !modifiers.ctrl {
@@ -1756,6 +1887,26 @@ impl Timeline {
 }
 
 /// Étendue des événements sélectionnés (début du premier, fin du dernier).
+/// Maj + clic : les événements qui commencent entre le début de `anchor` et celui de `to`, sur
+/// les pistes de l'une à l'autre (vidéo puis audio, dans l'ordre de l'écran).
+pub fn range_selection(p: &Project, anchor: Id, to: Id) -> Vec<Id> {
+    let row_of = |id: Id| {
+        edit::locate(p, id).map(|l| match l.kind {
+            Kind::Video => l.track,
+            Kind::Audio => p.video_tracks.len() + l.track,
+        })
+    };
+    let (Some(ra), Some(rb), Some((sa, ..)), Some((sb, ..))) = (row_of(anchor), row_of(to), edit::span(p, anchor), edit::span(p, to)) else { return vec![to] };
+    let (r0, r1, t0, t1) = (ra.min(rb), ra.max(rb), sa.min(sb), sa.max(sb));
+    let video = p.video_tracks.iter().enumerate().flat_map(|(i, t)| t.events.iter().map(move |e| (i, e.id, e.start)));
+    let audio = p.audio_tracks.iter().enumerate().flat_map(|(i, t)| t.events.iter().map(move |e| (p.video_tracks.len() + i, e.id, e.start)));
+    let mut ids: Vec<Id> = video.chain(audio).filter(|&(r, _, s)| r >= r0 && r <= r1 && s >= t0 && s <= t1).map(|(_, id, _)| id).collect();
+    // L'événement de départ reste le dernier : un autre Maj + clic repart de lui.
+    ids.retain(|id| *id != anchor);
+    ids.push(anchor);
+    ids
+}
+
 fn selection_span(st: &State) -> Option<(Time, Time)> {
     st.selection.iter().filter_map(|id| edit::span(&st.doc.project, *id)).fold(None, |acc, (s, e, _)| Some(acc.map_or((s, e), |(a, b): (Time, Time)| (a.min(s), b.max(e)))))
 }
@@ -1964,7 +2115,7 @@ fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize) {
 
 /// Menu contextuel d'un événement.
 fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
-    if ui.button("Couper au curseur\tS").clicked() {
+    if ui.button("Fractionner au curseur\tS").clicked() {
         st.split_selection();
         ui.close();
     }
@@ -2039,7 +2190,7 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
     if let Some(e) = edit::video_event(&st.doc.project, id) {
         let grade = e.grade.clone();
         ui.separator();
-        if ui.button("Étalonner…\tCtrl+Maj+C").clicked() {
+        if ui.button("Étalonner…\tAlt+G").clicked() {
             st.selection = vec![id];
             st.color_target = None;
             st.show_tab(Tab::Color);
@@ -2427,6 +2578,104 @@ pub fn toggle_envelope(st: &mut State, pan: bool) {
     st.status = format!("{} {}  ·  glisser la ligne : monter / descendre · double-clic : point · clic droit : options", env.undo_label(), if on { "affichée" } else { "masquée" });
 }
 
+/// Pistes visées par un raccourci de piste : la piste choisie, sinon celles des événements
+/// sélectionnés. Volume (`pan` = faux) : opacité sur une piste vidéo. Balance : sur une piste
+/// vidéo, celle des pistes audio qui portent son son.
+fn env_targets(st: &State, pan: bool) -> Vec<(Kind, Id, TrackEnv)> {
+    let p = &st.doc.project;
+    let mut tracks: Vec<(Kind, usize)> = match st.selected_track {
+        Some(t) => vec![t],
+        None => st.selection.iter().filter_map(|id| edit::locate(p, *id)).map(|l| (l.kind, l.track)).collect(),
+    };
+    tracks.sort_by_key(|(k, t)| (*k == Kind::Audio, *t));
+    tracks.dedup();
+    let mut out: Vec<(Kind, Id, TrackEnv)> = Vec::new();
+    for (kind, index) in tracks {
+        match (kind, pan) {
+            (Kind::Video, false) => out.extend(p.video_tracks.get(index).map(|t| (Kind::Video, t.id, TrackEnv::Opacity))),
+            (Kind::Audio, false) => out.extend(p.audio_tracks.get(index).map(|t| (Kind::Audio, t.id, TrackEnv::Volume))),
+            (Kind::Audio, true) => out.extend(p.audio_tracks.get(index).map(|t| (Kind::Audio, t.id, TrackEnv::Pan))),
+            (Kind::Video, true) => {
+                let groups = if st.selected_track.is_some() {
+                    video_track_groups(p, index)
+                } else {
+                    st.selection.iter().filter_map(|id| edit::video_event(p, *id)).filter(|e| p.video_tracks.get(index).is_some_and(|t| t.events.iter().any(|x| x.id == e.id))).filter_map(|e| e.group).collect()
+                };
+                out.extend(linked_audio_tracks(p, &groups).into_iter().map(|t| (Kind::Audio, t, TrackEnv::Pan)));
+            }
+        }
+    }
+    out.dedup();
+    out
+}
+
+fn track_name(p: &Project, kind: Kind, track: Id) -> String {
+    match kind {
+        Kind::Video => p.video_tracks.iter().find(|t| t.id == track).map(|t| t.name.clone()),
+        Kind::Audio => p.audio_tracks.iter().find(|t| t.id == track).map(|t| t.name.clone()),
+    }
+    .unwrap_or_default()
+}
+
+/// Maj+V / Maj+P : retire l'enveloppe de volume (d'opacité en vidéo) ou de balance : ses points
+/// disparaissent (la valeur normale revient) et elle est masquée. Une valeur fixe (réglée au
+/// mixeur) est gardée : c'est le fader de la piste.
+pub fn remove_envelope(st: &mut State, pan: bool) {
+    let targets = env_targets(st, pan);
+    if targets.is_empty() {
+        st.status = if pan { "Sélectionnez une piste audio, ou une vidéo qui a du son, pour retirer sa balance".into() } else { "Sélectionnez une piste (ou un de ses événements) pour retirer son enveloppe".into() };
+        return;
+    }
+    let env = targets[0].2;
+    st.doc.edit(if pan { "Retirer l'enveloppe de balance" } else { "Retirer l'enveloppe" }, |p| {
+        for &(kind, track, env) in &targets {
+            if let Some(e) = track_env_mut(p, kind, track, env) {
+                if !e.is_constant() {
+                    *e = Envelope::constant(env.default_value());
+                }
+            }
+            match (kind, env) {
+                (Kind::Video, _) => p.video_tracks.iter_mut().filter(|t| t.id == track).for_each(|t| t.show_opacity = false),
+                (Kind::Audio, TrackEnv::Pan) => p.audio_tracks.iter_mut().filter(|t| t.id == track).for_each(|t| t.show_pan = false),
+                (Kind::Audio, _) => p.audio_tracks.iter_mut().filter(|t| t.id == track).for_each(|t| t.show_volume = false),
+            }
+        }
+    });
+    st.status = format!("{} retirée", env.undo_label());
+}
+
+/// Ctrl+← / → (volume, ou niveau d'une piste vidéo) et Ctrl+Maj+← / → (balance) sur la piste
+/// choisie : un cran de plus ou de moins à l'instant du curseur, comme son fader.
+pub fn nudge_track(st: &mut State, pan: bool, dir: f32) {
+    let targets = env_targets(st, pan);
+    if targets.is_empty() {
+        st.status = "Cette vidéo n'a pas de son lié : la balance se règle sur une piste audio".into();
+        return;
+    }
+    let (t, rate) = (st.cursor, st.doc.project.settings.frame_rate);
+    let mut shown = Vec::new();
+    st.doc.edit(if pan { "Balance" } else { "Niveau de la piste" }, |p| {
+        for &(kind, track, env) in &targets {
+            let Some(e) = track_env_mut(p, kind, track, env) else { continue };
+            let v = e.value_at(t);
+            let v = match env {
+                TrackEnv::Volume => (if v <= crate::mixer::FLOOR_DB && dir > 0.0 { crate::mixer::FLOOR_DB } else { v } + dir).clamp(SILENCE_DB, crate::mixer::TOP_DB),
+                TrackEnv::Opacity => (v + 0.05 * dir).clamp(0.0, 1.0),
+                TrackEnv::Pan => (v + 0.05 * dir).clamp(-1.0, 1.0),
+            };
+            // Arrondi au cran : 1 dB, 5 %.
+            let v = match env {
+                TrackEnv::Volume if v > crate::mixer::FLOOR_DB => v.round(),
+                TrackEnv::Volume => SILENCE_DB,
+                _ => (v * 20.0).round() / 20.0,
+            };
+            crate::inspector::set_at(e, t, crate::inspector::half_frame(rate), v);
+            shown.push(format!("« {} » {}", track_name(p, kind, track), env.text(v)));
+        }
+    });
+    st.status = format!("{} : {}", if pan { "Balance" } else { targets[0].2.name() }, shown.join(", "));
+}
+
 /// Menu d'une enveloppe de piste : courbe, valeurs rondes, suppression d'un point ; ou, sur la
 /// ligne, ajout d'un point, remise à zéro, masquage.
 fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
@@ -2505,7 +2754,7 @@ impl Timeline {
     /// d'abord).
     fn env_zone(&self, project: &Project, row: &Row, lane_left: f32, p: Pos2) -> Option<Zone> {
         let shown = env_shown(project, row.kind, row.id);
-        if shown.is_empty() || p.x < lane_left {
+        if shown.is_empty() || p.x < lane_left || !self.show_envs {
             return None;
         }
         let (top, bottom) = env_band(row);
@@ -2536,7 +2785,7 @@ impl Timeline {
     /// au bord gauche.
     fn paint_track_envs(&self, painter: &egui::Painter, project: &Project, row: &Row, lane_left: f32, hover: Option<Hit>) {
         let shown = env_shown(project, row.kind, row.id);
-        if shown.is_empty() {
+        if shown.is_empty() || !self.show_envs {
             return;
         }
         let clip = painter.clip_rect();

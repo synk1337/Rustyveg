@@ -16,7 +16,8 @@ Les principes qui guident chaque choix d'interface :
    l'enveloppe de vélocité fait les rampes.
 4. **Les outils sont sur l'événement.** Boutons FX et Pan/Crop sur l'événement lui-même.
 5. **Un vrai moteur audio.** Précision à l'échantillon, effets de piste, fondus enchaînés automatiques.
-6. **Le clavier d'abord.** `S` couper, `J`/`K`/`L`, `Ctrl+Z` illimité, édition ondulante facultative.
+6. **Le clavier d'abord.** Les raccourcis de Vegas (`S` fractionner, `J`/`K`/`L`, pavé numérique,
+   rognage au clavier…), `Ctrl+Z` illimité, édition ondulante facultative.
 7. **Léger et stable.** Ouverture instantanée, peu de concepts, et aucun crash qui fait perdre du travail.
 
 Ce qu'on ne reprend pas : le code, les ressources graphiques, les noms de préréglages, et les
@@ -203,7 +204,7 @@ rognages.
      étalonnage complet.
    - Sortie : Rec.709 seulement. **À faire** : sortie Rec.2020 et HDR PQ / HLG, avec export
      10 bits ; Log C4 et les autres log récents.
-2. **Panneau « Couleur »** (onglet ancrable, Ctrl+Maj+C), sur l'événement, la piste ou la
+2. **Panneau « Couleur »** (onglet ancrable, Alt+G), sur l'événement, la piste ou la
    sortie. **Fait**, en entier :
    - roues Lift / Gamma / Gain / Offset ;
    - roues log (ombres, tons moyens, hautes lumières) aux plages réglables ;
@@ -281,7 +282,7 @@ rognages.
      garde la conversion de la source).
    - **Fait** : copier / coller l'étalonnage, aussi vers toute la sélection.
    - **Fait** : galerie d'images de référence (onglet « Galerie », module `gallery`).
-     - Une image vient de l'aperçu (Ctrl+Maj+G, avec l'étalonnage du clip) ou d'un fichier (une
+     - Une image vient de l'aperçu (Ctrl+Alt+G, avec l'étalonnage du clip) ou d'un fichier (une
        photo, l'image d'un film), lu par FFmpeg.
      - Double-clic : elle remplace l'« avant » du rideau, pour comparer un plan à la référence.
      - « Reprendre son étalonnage » le pose sur le clip ou la sélection.
@@ -413,7 +414,22 @@ navette est muette ; l'aperçu prépare les images dans le sens et au rythme de 
 **Édition ondulante** (Ctrl+L, fonctions `*_ripple` de `edit`, testées) : supprimer referme le
 trou sans rien tirer avant lui, rogner un bord ou déplacer entraîne la suite (le début rogné garde
 l'événement en place), poser un média l'insère en coupant ce qui est à cheval ; portée « pistes
-concernées » ou « toutes les pistes et repères » ; les enveloppes de piste suivent. **Fil audio
+concernées » ou « toutes les pistes et repères » ; les enveloppes de piste suivent. **Raccourcis
+de Vegas** (modules `keys` et `app::commands`) : une seule table de touches sert au clavier, aux
+menus et à l'aide (F1). Quand Vegas utilise une touche pour une fonction que Rustyveg possède, elle
+fait la même chose ici ; nos raccourcis propres (Ctrl+I, Ctrl+E, Ctrl+K…) restent sur des touches
+sans équivalent. Modificateurs comparés exactement ; touches prises à leur place sur le clavier
+(AZERTY : `[` = ^, `]` = $, `\` = *, `` ` `` = ²). egui confond le pavé numérique et les chiffres du
+haut : un crochet clavier Windows propre au fil de la fenêtre (`SetWindowsHookExW`, sans
+dépendance) note d'où vient chaque chiffre. Couverts : lecture (Espace, Entrée, Échap, Q, pavé 0),
+curseur (repères 1–9, Ctrl+← →, points de montage, graduations, Ctrl+G), région (I, O, Retour
+arrière = 5 régions précédentes, Ctrl+T), presse-papiers d'événements (Ctrl+X / C / V, Ctrl+Maj+V
+en insérant), pavé numérique (déplacer d'une image, d'un pixel, d'une piste) et rognage au clavier
+(pavé 7 / 9, `[` / `]`, F3 / F9), pistes (Z / X muette et solo, avec Maj exclusifs, Ctrl+Q, niveau et
+balance au clavier, Maj+V / Maj+P), affichage (Ctrl+Maj+C / W / E, hauteurs, ², molette comme
+Vegas), fenêtres (Alt+3…9, Ctrl+Alt+1…5, Alt+G, Alt+D puis D). Les fonctions que Vegas a et pas
+Rustyveg (Trimmer, prises, enregistrement, slip, pistes de bus, timelines imbriquées…) n'ont pas
+de touche. **Fil audio
 sans verrou** : un fil de rendu mixe le projet (à la vitesse et dans le sens demandés) et dépose
 des tranches de 256 trames dans un anneau de 16 (~85 ms) ; le rappel de la carte son ne fait que
 les recopier et jette celles d'avant un saut. L'étape 4 est terminée. **Colorimétrie** (étape 5,

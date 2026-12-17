@@ -11,6 +11,7 @@ mod dock;
 mod export_ui;
 mod gallery;
 mod inspector;
+mod keys;
 mod layers_ui;
 mod mixer;
 mod pancrop_ui;
@@ -31,6 +32,8 @@ fn main() -> eframe::Result {
         return Ok(());
     }
     let path = std::env::args_os().nth(1).map(std::path::PathBuf::from);
+    // Pavé numérique distingué des chiffres du clavier (raccourcis de Vegas).
+    keys::install();
     let icon = egui::IconData { rgba: include_bytes!("../assets/icone-64.rgba").to_vec(), width: 64, height: 64 };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_title("Rustyveg").with_icon(icon).with_inner_size([1500.0, 920.0]).with_min_inner_size([900.0, 600.0]),
