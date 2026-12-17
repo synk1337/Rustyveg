@@ -5,7 +5,8 @@
 //! lance FFmpeg avec un saut précis (`-ss` avant `-i` : saut à l'image clé puis décodage jusqu'à
 //! l'image voulue). Jusqu'à [`MAX_DECODERS`] décodeurs par fichier : un même fichier est souvent lu
 //! à plusieurs endroits à la fois (clip coupé en deux avec une transition entre les morceaux, export
-//! pendant que l'aperçu tourne). Les images décodées restent dans un petit cache, en 8 bits.
+//! pendant que l'aperçu tourne). Les images décodées restent dans un petit cache : en 8 bits, ou
+//! en 10 bits pour les sources qui en ont plus (log des caméras, HDR, ProRes), au même débit.
 //!
 //! La cadence est rendue constante (`fps`) : l'image *n* est toujours celle de l'instant n / cadence,
 //! même pour une vidéo de téléphone à cadence variable.
@@ -74,9 +75,52 @@ struct State {
     spawns: u32,
 }
 
+/// Pixels demandés à FFmpeg : 8 bits, ou 10 bits tassés dans 32 (même débit, sans
+/// transparence), ou 16 bits avec transparence.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pixels {
+    Rgba8,
+    Rgb10,
+    Rgba16,
+}
+
+impl Pixels {
+    fn of(info: &VideoInfo) -> Pixels {
+        match (info.deep(), info.has_alpha()) {
+            (false, _) => Pixels::Rgba8,
+            (true, false) => Pixels::Rgb10,
+            (true, true) => Pixels::Rgba16,
+        }
+    }
+
+    fn ffmpeg(self) -> &'static str {
+        match self {
+            Pixels::Rgba8 => "rgba",
+            Pixels::Rgb10 => "x2rgb10le",
+            Pixels::Rgba16 => "rgba64le",
+        }
+    }
+
+    fn bytes(self) -> usize {
+        match self {
+            Pixels::Rgba8 | Pixels::Rgb10 => 4,
+            Pixels::Rgba16 => 8,
+        }
+    }
+
+    fn frame(self, width: u32, height: u32, data: &[u8]) -> Frame {
+        match self {
+            Pixels::Rgba8 => Frame::from_rgba8(width, height, data),
+            Pixels::Rgb10 => Frame::from_x2rgb10(width, height, data),
+            Pixels::Rgba16 => Frame::from_rgba16(width, height, data),
+        }
+    }
+}
+
 pub struct FfmpegVideo {
     path: PathBuf,
     info: VideoInfo,
+    pixels: Pixels,
     frames: i64,
     cache_frames: usize,
     state: Mutex<State>,
@@ -90,9 +134,11 @@ impl std::fmt::Debug for FfmpegVideo {
 
 impl FfmpegVideo {
     pub fn new(path: &Path, info: VideoInfo) -> FfmpegVideo {
-        let bytes = info.width as usize * info.height as usize * 4;
+        let pixels = Pixels::of(&info);
+        let bytes = info.width as usize * info.height as usize * pixels.bytes();
         FfmpegVideo {
             path: path.to_path_buf(),
+            pixels,
             frames: info.frame_count(),
             cache_frames: (CACHE_BYTES / bytes.max(1)).clamp(4, 240),
             info,
@@ -115,7 +161,7 @@ impl FfmpegVideo {
     }
 
     fn frame_bytes(&self) -> usize {
-        self.info.width as usize * self.info.height as usize * 4
+        self.info.width as usize * self.info.height as usize * self.pixels.bytes()
     }
 
     fn spawn(&self, index: i64) -> Result<Decoder, String> {
@@ -128,7 +174,7 @@ impl FfmpegVideo {
             .arg(&self.path)
             .args(["-map", "0:v:0", "-an", "-sn", "-dn"])
             .args(["-vf", &filter])
-            .args(["-pix_fmt", "rgba", "-f", "rawvideo", "-"])
+            .args(["-pix_fmt", self.pixels.ffmpeg(), "-f", "rawvideo", "-"])
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         let mut child = cmd.spawn().map_err(|e| format!("ffmpeg : {e}"))?;
@@ -226,7 +272,7 @@ impl VideoSource for FfmpegVideo {
     fn frame(&self, index: i64) -> Frame {
         let n = index.clamp(0, self.frames - 1);
         match self.rgba(n) {
-            Some(data) => Frame::from_rgba8(self.info.width, self.info.height, &data),
+            Some(data) => self.pixels.frame(self.info.width, self.info.height, &data),
             None => Frame::new(self.info.width, self.info.height),
         }
     }
@@ -237,7 +283,7 @@ impl VideoSource for FfmpegVideo {
         // Déjà décodée pour la lecture : on la réduit.
         let cached = self.state.lock().unwrap_or_else(|e| e.into_inner()).cache.iter().find(|(i, _)| *i == n).map(|(_, d)| d.clone());
         if let Some(data) = cached {
-            return Frame::from_rgba8(self.info.width, self.info.height, &data).downscale(width, height);
+            return self.pixels.frame(self.info.width, self.info.height, &data).downscale(width, height);
         }
         // Sinon, un décodage à part, réduit par FFmpeg : la lecture n'est pas dérangée.
         let Some(tools) = tools() else { return Frame::new(width, height) };
@@ -273,16 +319,16 @@ impl StillImage {
         let out = command(&tools.ffmpeg)
             .args(["-v", "error", "-nostdin", "-i"])
             .arg(path)
-            .args(["-map", "0:v:0", "-frames:v", "1", "-pix_fmt", "rgba", "-f", "rawvideo", "-"])
+            .args(["-map", "0:v:0", "-frames:v", "1", "-pix_fmt", "rgba64le", "-f", "rawvideo", "-"])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .output()
             .map_err(|e| format!("ffmpeg : {e}"))?;
-        let expected = info.width as usize * info.height as usize * 4;
+        let expected = info.width as usize * info.height as usize * 8;
         if !out.status.success() || out.stdout.len() != expected {
             return Err(format!("image illisible ({})", first_error(&out.stderr)));
         }
-        Ok(StillImage { frame: Frame::from_rgba8(info.width, info.height, &out.stdout), rate })
+        Ok(StillImage { frame: Frame::from_rgba16(info.width, info.height, &out.stdout), rate })
     }
 }
 

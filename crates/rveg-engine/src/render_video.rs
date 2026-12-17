@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rveg_core::{Params, PluginRef, Time};
 use rveg_video::pancrop::render_rect;
-use rveg_video::color::{ColorSpace, Grade, GradeOp, Lut};
+use rveg_video::color::{ColorSpace, Grade, GradeOp, Hdr, Lut};
 use rveg_video::matching::{ColorStats, Matched, SAMPLE, match_shot, reduce};
 use rveg_video::secondary::MaskView;
 use rveg_video::transition::CROSSFADE_ID;
@@ -51,8 +51,8 @@ impl Quality {
 }
 
 /// Étalonnage prêt à appliquer (LUT lue sur le disque ; absente ou illisible, elle est ignorée).
-pub fn grade_op(rt: &Runtime, g: &Grade, t: Time, detected: ColorSpace) -> GradeOp {
-    GradeOp::new(g, t, detected, grade_lut(rt, g))
+pub fn grade_op(rt: &Runtime, g: &Grade, t: Time, detected: ColorSpace, hdr: Option<&Hdr>) -> GradeOp {
+    GradeOp::new(g, t, detected, grade_lut(rt, g)).for_output(hdr)
 }
 
 fn grade_lut(rt: &Runtime, g: &Grade) -> Option<std::sync::Arc<Lut>> {
@@ -74,13 +74,13 @@ pub fn event_source(rt: &Runtime, e: &VideoEvent, t: Time, max: u32) -> (Frame, 
 }
 
 /// Image d'un événement avec son étalonnage (couches comprises), sans effets ni Pan/Crop : la
-/// référence d'une égalisation sur ce plan.
-pub fn event_graded(rt: &Runtime, e: &VideoEvent, t: Time, max: u32) -> Frame {
+/// référence d'une égalisation sur ce plan. `hdr` : la sortie HDR du projet.
+pub fn event_graded(rt: &Runtime, e: &VideoEvent, t: Time, max: u32, hdr: Option<&Hdr>) -> Frame {
     let (mut frame, detected) = event_source(rt, e, t, max);
     let local = local_in(e, t);
     match e.grade.as_ref().filter(|g| g.enabled) {
-        Some(g) => grade_op(rt, g, local, detected).apply(&mut frame),
-        None if detected != ColorSpace::Rec709 => grade_op(rt, &Grade::default(), local, detected).apply(&mut frame),
+        Some(g) => grade_op(rt, g, local, detected, hdr).apply(&mut frame),
+        None if detected != ColorSpace::Rec709 => grade_op(rt, &Grade::default(), local, detected, hdr).apply(&mut frame),
         None => {}
     }
     frame
@@ -189,12 +189,13 @@ pub fn render_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Frame 
     let (width, height) = output_size(&project.settings, q);
     let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: q.mask_view.filter(|_| q.grades) };
     let mut out = Frame::filled(width, height, Rgba::BLACK);
+    let hdr = project.settings.hdr.as_ref();
     // De la piste du bas vers celle du haut.
     let solo = project.video_tracks.iter().any(|t| t.solo);
     for track in project.video_tracks.iter().rev().filter(|t| t.plays(solo)) {
         if let Some(mut layer) = render_track(&c, track, t) {
             if let Some(g) = track.grade.as_ref().filter(|g| g.enabled && c.grades) {
-                grade_op(rt, g, t, ColorSpace::Rec709).apply_with(&mut layer, c.view(GradeSlot::Track(track.id)));
+                grade_op(rt, g, t, ColorSpace::Rec709, hdr).apply_with(&mut layer, c.view(GradeSlot::Track(track.id)));
             }
             c.apply_chain(&track.fx, &mut layer, &c.fx(t, c.scale));
             let opacity = track.opacity.value_at(t).clamp(0.0, 1.0);
@@ -202,7 +203,7 @@ pub fn render_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Frame 
         }
     }
     if let Some(g) = project.video_output_grade.as_ref().filter(|g| g.enabled && c.grades) {
-        grade_op(rt, g, t, ColorSpace::Rec709).apply_with(&mut out, c.view(GradeSlot::Output));
+        grade_op(rt, g, t, ColorSpace::Rec709, hdr).apply_with(&mut out, c.view(GradeSlot::Output));
     }
     c.apply_chain(&project.video_output_fx, &mut out, &c.fx(t, c.scale));
     out
@@ -289,10 +290,11 @@ fn render_event(c: &Ctx, e: &VideoEvent, t: Time) -> Frame {
     // Étalonnage. Sans étalonnage (ou en comparaison « avant »), une source HDR est tout de même
     // ramenée à l'écran : c'est son interprétation, pas une correction.
     let detected = src.color_space();
+    let hdr = c.project.settings.hdr.as_ref();
     let op = match e.grade.as_ref().filter(|g| g.enabled) {
-        Some(g) if c.grades => Some(grade_op(c.rt, g, local, detected)),
-        Some(g) => Some(grade_op(c.rt, &g.input_only(), local, detected)),
-        None if detected != ColorSpace::Rec709 => Some(grade_op(c.rt, &Grade::default(), local, detected)),
+        Some(g) if c.grades => Some(grade_op(c.rt, g, local, detected, hdr)),
+        Some(g) => Some(grade_op(c.rt, &g.input_only(), local, detected, hdr)),
+        None if detected != ColorSpace::Rec709 => Some(grade_op(c.rt, &Grade::default(), local, detected, hdr)),
         None => None,
     };
     if let Some(op) = op {
@@ -360,7 +362,7 @@ mod tests {
     use rveg_video::PanCrop;
 
     fn settings() -> ProjectSettings {
-        ProjectSettings { width: 32, height: 18, frame_rate: FrameRate::FPS_30, sample_rate: 48_000, channels: 2, motion_blur: None }
+        ProjectSettings { width: 32, height: 18, frame_rate: FrameRate::FPS_30, sample_rate: 48_000, channels: 2, motion_blur: None, hdr: None }
     }
 
     fn s(x: f64) -> Time {
@@ -548,7 +550,7 @@ mod tests {
         p.video_tracks.push(track);
         let rt = Runtime::for_project(&p);
         let reference = edit::video_event(&p, b).unwrap().clone();
-        let target = ColorStats::of(&event_graded(&rt, &reference, s(1.5), SAMPLE)).unwrap();
+        let target = ColorStats::of(&event_graded(&rt, &reference, s(1.5), SAMPLE, None)).unwrap();
         let shot = edit::video_event(&p, a).unwrap().clone();
         let (local, m) = match_event(&rt, &shot, s(0.5), &target).unwrap();
         assert_eq!(local, s(0.5));

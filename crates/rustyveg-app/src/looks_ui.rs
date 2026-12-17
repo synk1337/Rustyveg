@@ -8,9 +8,9 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use eframe::egui::{self, Color32, CornerRadius, FontId, RichText, Sense, Stroke, StrokeKind, TextureHandle, pos2, vec2};
 use rveg_core::{FrameRate, Time};
 use rveg_engine::{Quality, edit, event_graded, render_at};
-use rveg_video::color::{ColorSpace, Grade, GradeOp};
+use rveg_video::color::{ColorSpace, Grade, GradeOp, Hdr};
 use rveg_video::looks::{self, LOOKS, Look};
-use rveg_video::{Frame, Rgba};
+use rveg_video::Frame;
 
 use crate::app::{FxTarget, State};
 use crate::color_ui::slot;
@@ -163,17 +163,18 @@ impl LookBrowser {
         let (tx, rx) = channel();
         let rt = st.rt.clone();
         let at = st.cursor;
+        let hdr = st.doc.project.settings.hdr;
         std::thread::Builder::new()
             .name("vignettes des looks".into())
             .spawn(move || {
                 let frame = match base {
-                    Base::Event(e) => event_graded(&rt, &e, at, (THUMB_W * 2.0) as u32),
+                    Base::Event(e) => event_graded(&rt, &e, at, (THUMB_W * 2.0) as u32, hdr.as_ref()),
                     Base::Project(p) => {
                         let scale = THUMB_W * 2.0 / p.settings.width.max(1) as f32;
                         render_at(&p, &rt, at, Quality::preview(scale))
                     }
                 };
-                let _ = tx.send(thumbnails(&frame));
+                let _ = tx.send(thumbnails(&frame, hdr.as_ref()));
             })
             .ok();
         self.job = Some((key, rx));
@@ -208,8 +209,8 @@ impl Base {
 }
 
 /// L'image sans look, puis l'image de chaque look.
-fn thumbnails(base: &Frame) -> Vec<egui::ColorImage> {
-    let image = |f: &Frame| egui::ColorImage::from_rgb([f.width() as usize, f.height() as usize], &f.to_rgb8(Rgba::BLACK));
+fn thumbnails(base: &Frame, hdr: Option<&Hdr>) -> Vec<egui::ColorImage> {
+    let image = |f: &Frame| crate::preview::display_image(f, hdr);
     let mut out = vec![image(base)];
     for look in &LOOKS {
         let g = Grade { layers: look.layers(), ..Grade::default() };

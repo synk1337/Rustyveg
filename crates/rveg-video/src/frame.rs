@@ -126,6 +126,35 @@ impl Frame {
         Frame { width, height, pixels }
     }
 
+    /// Image depuis des pixels RVBA 16 bits petit-boutistes (`rgba64le`) à alpha « droit ».
+    pub fn from_rgba16(width: u32, height: u32, rgba: &[u8]) -> Frame {
+        assert_eq!(rgba.len(), width as usize * height as usize * 8, "taille des pixels");
+        let v = |p: &[u8], i: usize| u16::from_le_bytes([p[2 * i], p[2 * i + 1]]) as f32 / 65535.0;
+        let pixels = rgba
+            .chunks_exact(8)
+            .map(|p| {
+                let a = v(p, 3);
+                Rgba { r: v(p, 0) * a, g: v(p, 1) * a, b: v(p, 2) * a, a }
+            })
+            .collect();
+        Frame { width, height, pixels }
+    }
+
+    /// Image opaque depuis des pixels RVB 10 bits tassés dans 32 bits (`x2rgb10le` : 2 bits
+    /// inutilisés, puis R, V, B de 10 bits).
+    pub fn from_x2rgb10(width: u32, height: u32, data: &[u8]) -> Frame {
+        assert_eq!(data.len(), width as usize * height as usize * 4, "taille des pixels");
+        let k = 1.0 / 1023.0;
+        let pixels = data
+            .chunks_exact(4)
+            .map(|p| {
+                let w = u32::from_le_bytes([p[0], p[1], p[2], p[3]]);
+                Rgba { r: ((w >> 20) & 0x3ff) as f32 * k, g: ((w >> 10) & 0x3ff) as f32 * k, b: (w & 0x3ff) as f32 * k, a: 1.0 }
+            })
+            .collect();
+        Frame { width, height, pixels }
+    }
+
     pub fn width(&self) -> u32 {
         self.width
     }
@@ -256,11 +285,41 @@ impl Frame {
         }
         out
     }
+
+    /// Conversion 16 bits RVB petit-boutiste (`rgb48le`), composée sur `background`.
+    pub fn to_rgb16(&self, background: Rgba) -> Vec<u8> {
+        let q = |v: f32| ((v.clamp(0.0, 1.0) * 65535.0 + 0.5) as u16).to_le_bytes();
+        let mut out = Vec::with_capacity(self.pixels.len() * 6);
+        for p in &self.pixels {
+            let c = p.over(background);
+            for v in [c.r, c.g, c.b] {
+                out.extend_from_slice(&q(v));
+            }
+        }
+        out
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deep_pixel_formats_decode_exactly() {
+        // x2rgb10le : R = 1023, V = 512, B = 1.
+        let w: u32 = (1023 << 20) | (512 << 10) | 1;
+        let f = Frame::from_x2rgb10(1, 1, &w.to_le_bytes());
+        let p = f.get(0, 0);
+        assert_eq!((p.r, p.a), (1.0, 1.0));
+        assert!((p.g - 512.0 / 1023.0).abs() < 1e-6 && (p.b - 1.0 / 1023.0).abs() < 1e-6);
+        // rgba64le, alpha à moitié : couleurs prémultipliées.
+        let px: Vec<u8> = [65535u16, 0, 32768, 32768].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let p = Frame::from_rgba16(1, 1, &px).get(0, 0);
+        assert!((p.a - 0.5).abs() < 1e-4 && (p.r - 0.5).abs() < 1e-4 && (p.b - 0.25).abs() < 1e-4);
+        // Et retour en 16 bits.
+        let out = Frame::filled(1, 1, Rgba::rgb(1.0, 0.5, 0.0)).to_rgb16(Rgba::BLACK);
+        assert_eq!(out, [255, 255, 0, 128, 0, 0]);
+    }
 
     #[test]
     fn over_is_porter_duff() {

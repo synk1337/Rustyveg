@@ -867,6 +867,40 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
             }
         });
         ui.end_row();
+        ui.label("Sortie");
+        ui.horizontal(|ui| {
+            use rveg_video::color::{Hdr, HdrTransfer};
+            let current = s.hdr.map(|h| h.transfer);
+            let text = s.hdr.map_or("SDR — Rec.709", |h| h.transfer.label());
+            egui::ComboBox::from_id_salt("sortie_hdr").selected_text(text).width(190.0).show_ui(ui, |ui| {
+                if ui.selectable_label(current.is_none(), "SDR — Rec.709").on_hover_text("Vidéo standard, 8 bits : partout.").clicked() && current.is_some() {
+                    s.hdr = None;
+                    changed = Some("Sortie SDR");
+                }
+                for tr in HdrTransfer::ALL {
+                    let hint = match tr {
+                        HdrTransfer::Pq => "Rec.2020, 10 bits, métadonnées HDR10 : plateformes vidéo, téléviseurs HDR.",
+                        HdrTransfer::Hlg => "Rec.2020, 10 bits : télévision et téléphones ; reste regardable sur un écran SDR.",
+                    };
+                    if ui.selectable_label(current == Some(tr), tr.label()).on_hover_text(hint).clicked() && current != Some(tr) {
+                        s.hdr = Some(Hdr { transfer: tr, peak: s.hdr.map_or(1000.0, |h| h.peak) });
+                        changed = Some("Sortie HDR");
+                    }
+                }
+            });
+            if let Some(h) = &mut s.hdr {
+                egui::ComboBox::from_id_salt("crete_hdr").selected_text(format!("{} cd/m²", h.peak.round())).width(96.0).show_ui(ui, |ui| {
+                    for peak in [600.0, 1000.0, 2000.0, 4000.0] {
+                        if ui.selectable_value(&mut h.peak, peak, format!("{peak} cd/m²")).changed() {
+                            changed = Some("Crête du HDR");
+                        }
+                    }
+                })
+                .response
+                .on_hover_text("Luminance de crête : celle de l'écran de mastering. 1000 cd/m² convient presque toujours.");
+            }
+        });
+        ui.end_row();
         ui.label("Volume maître");
         if float_env(ui, &mut p.master_volume_db, -60.0, 12.0, "dB", t, rate) {
             changed = Some("Volume maître");
@@ -875,6 +909,15 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
     });
     frame_rate_error(ui);
     ui.label(RichText::new("Le flou de mouvement n'apparaît qu'en qualité « Optimale » et à l'export.").size(11.5).color(Color32::GRAY));
+    if p.settings.hdr.is_some() {
+        ui.label(
+            RichText::new(
+                "HDR : export en HEVC ou ProRes, Rec.2020 en 10 bits. Titres et sources SDR ont leur blanc à 203 cd/m² ; les sources HDR et log gardent leurs hautes lumières jusqu'à la crête. L'aperçu les adoucit sur cet écran SDR ; les oscilloscopes mesurent en cd/m².",
+            )
+            .size(11.5)
+            .color(Color32::GRAY),
+        );
+    }
 
     section(ui, "Effets de sortie vidéo");
     let video = fx_summary(ui, &rt.registry, &p.video_output_fx);

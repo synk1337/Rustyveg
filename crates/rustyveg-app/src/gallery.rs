@@ -63,10 +63,11 @@ pub struct Still {
 }
 
 impl Still {
-    fn from_frame(frame: &Frame, label: String, origin: String, grade: Option<Grade>) -> Still {
+    /// `hdr` : sortie HDR du projet, dont l'image est gardée comme l'aperçu la montre.
+    fn from_frame(frame: &Frame, label: String, origin: String, grade: Option<Grade>, hdr: Option<&rveg_video::color::Hdr>) -> Still {
         let small = reduce(frame, STILL_SIDE);
         let size = [small.width() as usize, small.height() as usize];
-        let rgb = small.to_rgb8(Rgba::BLACK);
+        let rgb = crate::preview::display_rgb(&small, hdr);
         let mut s = Still { id: new_id(), label, origin, grade, size, rgb, stats: None, texture: None };
         s.stats = ColorStats::of(&s.frame());
         s
@@ -202,9 +203,10 @@ impl Gallery {
                 let name = event_name(&project, &e);
                 let t = shot_time(&e, st.cursor);
                 let shots = shots(&project, &targets, st.cursor);
+                let hdr = project.settings.hdr;
                 st.status = format!("Égalisation sur « {name} »…");
                 self.spawn(ctx, move || {
-                    let target = ColorStats::of(&rveg_engine::event_graded(&rt, &e, t, SAMPLE));
+                    let target = ColorStats::of(&rveg_engine::event_graded(&rt, &e, t, SAMPLE, hdr.as_ref()));
                     let label = format!("Égaliser sur « {name} »");
                     match target {
                         Some(target) => match_all(&rt, shots, &target, label),
@@ -231,7 +233,7 @@ impl Gallery {
         let side = project.settings.width.max(project.settings.height).max(1) as f32;
         let quality = Quality::preview((STILL_SIDE as f32 / side).min(1.0));
         st.status = "Capture de l'aperçu dans la galerie…".into();
-        self.spawn(ctx, move || Done::Added(Ok(Box::new(Still::from_frame(&rveg_engine::render_at(&project, &rt, t, quality), label, origin, grade)))));
+        self.spawn(ctx, move || Done::Added(Ok(Box::new(Still::from_frame(&rveg_engine::render_at(&project, &rt, t, quality), label, origin, grade, project.settings.hdr.as_ref())))));
     }
 
     /// Ajoute une image prise dans un fichier (sa première image, pour une vidéo).
@@ -240,7 +242,7 @@ impl Gallery {
         self.spawn(ctx, move || {
             let name = path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
             let opened = rveg_media::open(&path, 48_000, 2, rate).and_then(|o| o.video.ok_or_else(|| "pas d'image dans ce fichier".to_owned()));
-            Done::Added(opened.map(|v| Box::new(Still::from_frame(&v.frame(0), name, "Image importée".into(), None))).map_err(|e| format!("{}: {e}", path.display())))
+            Done::Added(opened.map(|v| Box::new(Still::from_frame(&v.frame(0), name, "Image importée".into(), None, None))).map_err(|e| format!("{}: {e}", path.display())))
         });
     }
 
@@ -550,7 +552,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rustyveg-galerie-essai-{}", std::process::id()));
         let frame = Frame::from_fn(1920, 1080, |x, y| Rgba::from_straight([x as f32 / 1919.0, y as f32 / 1079.0, 0.3], 1.0));
         let grade = Grade { saturation: Envelope::constant(1.4), ..Grade::default() };
-        let s = Still::from_frame(&frame, "Plan · 00:00:01:00".into(), "Projet".into(), Some(grade));
+        let s = Still::from_frame(&frame, "Plan · 00:00:01:00".into(), "Projet".into(), Some(grade), None);
         assert_eq!(s.size, [960, 540], "réduite à 960 pixels de côté");
         assert!(s.stats.is_some());
         s.save(&dir).unwrap();

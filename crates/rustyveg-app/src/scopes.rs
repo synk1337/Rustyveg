@@ -2,9 +2,14 @@
 //! affichée dans l'aperçu ; zébras sur les hautes lumières écrêtées.
 //!
 //! Tout est calculé depuis l'image de l'aperçu (celle qu'on voit), une seule fois par image
-//! affichée : rien n'est recalculé tant que l'aperçu ne change pas.
+//! affichée : rien n'est recalculé tant que l'aperçu ne change pas. Projet HDR : la forme d'onde,
+//! la parade, l'histogramme et les zébras lisent le signal de l'image (luminance de chaque
+//! composante sur l'échelle PQ, graduée en cd/m²) et non l'aperçu adouci ; les zébras marquent
+//! ce qui atteint la crête, écrêté à l'export.
 
 use eframe::egui::{self, Align2, Color32, ColorImage, FontId, Rect, Stroke, TextureHandle, TextureOptions, pos2, vec2};
+
+use rveg_video::color::{Hdr, REFERENCE_WHITE};
 
 use crate::app::State;
 
@@ -175,14 +180,19 @@ fn histogram(img: &ColorImage) -> Box<[[u32; 256]; 4]> {
     hist
 }
 
-/// Hachures sur les hautes lumières écrêtées (une composante ≥ 98 %).
-fn zebra_image(img: &ColorImage) -> ColorImage {
+/// Seuil des zébras (8 bits) : 98 % en SDR ; en HDR, 98 % de la crête sur l'échelle PQ.
+pub fn zebra_threshold(hdr: Option<&Hdr>) -> u8 {
+    hdr.map_or(250, |h| (Hdr::pq_signal(h.peak * 0.98) * 255.0) as u8)
+}
+
+/// Hachures sur les hautes lumières écrêtées (une composante ≥ `threshold`).
+fn zebra_image(img: &ColorImage, threshold: u8) -> ColorImage {
     let (w, h) = (img.resolution()[0], img.resolution()[1]);
     let pixels = (0..w * h)
         .map(|i| {
             let p = img.pixels()[i];
             let (x, y) = (i % w, i / w);
-            if p.r().max(p.g()).max(p.b()) >= 250 {
+            if p.r().max(p.g()).max(p.b()) >= threshold {
                 if (x + y) / 4 % 2 == 0 { Color32::from_black_alpha(170) } else { Color32::from_white_alpha(170) }
             } else {
                 Color32::TRANSPARENT
@@ -198,9 +208,9 @@ impl Scopes {
     }
 
     /// Calque de zébras de l'image affichée (`stamp` : numéro de cette image).
-    pub fn zebra(&mut self, ctx: &egui::Context, stamp: u64, img: &ColorImage) -> &TextureHandle {
+    pub fn zebra(&mut self, ctx: &egui::Context, stamp: u64, img: &ColorImage, threshold: u8) -> &TextureHandle {
         if self.zebra.as_ref().is_none_or(|(s, _)| *s != stamp) {
-            let image = zebra_image(img);
+            let image = zebra_image(img, threshold);
             match &mut self.zebra {
                 Some((s, t)) => {
                     t.set(image, TextureOptions::LINEAR);
@@ -212,18 +222,27 @@ impl Scopes {
         &self.zebra.as_ref().expect("zébras").1
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State, image: Option<(u64, &ColorImage)>) {
+    /// `signal` : en HDR, le signal de l'image affichée (voir l'en-tête du module).
+    pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State, image: Option<(u64, &ColorImage)>, signal: Option<&ColorImage>) {
+        let hdr = st.doc.project.settings.hdr;
         ui.horizontal_wrapped(|ui| {
             for m in ScopeMode::ALL {
                 ui.selectable_value(&mut self.mode, m, m.label());
             }
             ui.separator();
-            ui.toggle_value(&mut st.zebra, "Zébras").on_hover_text("Hachures dans l'aperçu sur les hautes lumières écrêtées (≥ 98 %)");
+            let hint = if hdr.is_some() { "Hachures dans l'aperçu sur ce qui atteint la crête du HDR (écrêté à l'export)" } else { "Hachures dans l'aperçu sur les hautes lumières écrêtées (≥ 98 %)" };
+            ui.toggle_value(&mut st.zebra, "Zébras").on_hover_text(hint);
+            if let Some(h) = &hdr {
+                ui.label(egui::RichText::new(format!("{} · échelle en cd/m²", h.label())).size(11.0).color(Color32::from_rgb(255, 196, 120)));
+            }
         });
-        let Some((stamp, img)) = image else {
+        let Some((stamp, display)) = image else {
             ui.label("L'aperçu n'a pas encore d'image.");
             return;
         };
+        // Les niveaux se lisent sur le signal HDR ; le vecteurscope (teintes) sur l'image vue.
+        let levels = signal.filter(|_| hdr.is_some()).unwrap_or(display);
+        let img = if self.mode == ScopeMode::Vector { display } else { levels };
         let avail = ui.available_rect_before_wrap();
         let rect = Rect::from_min_size(avail.min, vec2(avail.width(), avail.height().max(140.0)));
         ui.allocate_rect(rect, egui::Sense::hover());
@@ -261,7 +280,10 @@ impl Scopes {
             _ => {
                 let r = rect.shrink2(vec2(30.0, 8.0)).translate(vec2(12.0, 0.0));
                 painter.image(tex.id(), r, uv, Color32::WHITE);
-                paint_level_graticule(&painter, r, self.mode == ScopeMode::Parade);
+                match &hdr {
+                    Some(h) => paint_nits_graticule(&painter, r, self.mode == ScopeMode::Parade, h),
+                    None => paint_level_graticule(&painter, r, self.mode == ScopeMode::Parade),
+                }
             }
         }
     }
@@ -274,6 +296,31 @@ fn paint_level_graticule(painter: &egui::Painter, r: Rect, parade: bool) {
         let y = r.bottom() - r.height() * k as f32 / 4.0;
         painter.line_segment([pos2(r.left(), y), pos2(r.right(), y)], line);
         painter.text(pos2(r.left() - 4.0, y), Align2::RIGHT_CENTER, format!("{}", k * 25), FontId::proportional(10.0), Color32::from_gray(120));
+    }
+    if parade {
+        for k in 1..3 {
+            let x = r.left() + r.width() * k as f32 / 3.0;
+            painter.line_segment([pos2(x, r.top()), pos2(x, r.bottom())], Stroke::new(1.0, Color32::from_white_alpha(40)));
+        }
+    }
+}
+
+/// Graduations en cd/m² (échelle PQ) d'une forme d'onde HDR ; le blanc de référence et la crête
+/// du projet sont soulignés.
+fn paint_nits_graticule(painter: &egui::Painter, r: Rect, parade: bool, h: &Hdr) {
+    let y = |nits: f32| r.bottom() - r.height() * Hdr::pq_signal(nits);
+    let label = |nits: f32| if nits >= 1000.0 { format!("{}k", nits / 1000.0) } else { format!("{nits}") };
+    for nits in [0.0, 10.0, 100.0, 1000.0, 4000.0, 10_000.0] {
+        if (nits - h.peak).abs() < 1.0 {
+            continue;
+        }
+        painter.line_segment([pos2(r.left(), y(nits)), pos2(r.right(), y(nits))], Stroke::new(1.0, Color32::from_white_alpha(28)));
+        painter.text(pos2(r.left() - 4.0, y(nits)), Align2::RIGHT_CENTER, label(nits), FontId::proportional(10.0), Color32::from_gray(120));
+    }
+    for (nits, color, name) in [(REFERENCE_WHITE, Color32::from_rgba_unmultiplied(140, 190, 255, 90), "blanc"), (h.peak, Color32::from_rgba_unmultiplied(255, 170, 80, 120), "crête")] {
+        painter.line_segment([pos2(r.left(), y(nits)), pos2(r.right(), y(nits))], Stroke::new(1.0, color));
+        painter.text(pos2(r.left() - 4.0, y(nits)), Align2::RIGHT_CENTER, label(nits.round()), FontId::proportional(10.0), color.to_opaque());
+        painter.text(pos2(r.right() - 3.0, y(nits) - 1.0), Align2::RIGHT_BOTTOM, name, FontId::proportional(9.5), color.to_opaque());
     }
     if parade {
         for k in 1..3 {
@@ -364,7 +411,7 @@ mod tests {
         // Histogramme et zébras.
         let h = histogram(&image(|x, _| if x < 32 { Color32::BLACK } else { Color32::WHITE }));
         assert_eq!(h[3][0] + h[3][255], 64 * 36);
-        let z = zebra_image(&image(|x, _| if x < 32 { Color32::from_gray(100) } else { Color32::WHITE }));
+        let z = zebra_image(&image(|x, _| if x < 32 { Color32::from_gray(100) } else { Color32::WHITE }), zebra_threshold(None));
         assert_eq!(z.pixels()[5], Color32::TRANSPARENT);
         assert_ne!(z.pixels()[40], Color32::TRANSPARENT);
         assert_eq!(sample(&grey, 0.5, 0.5), [128.0 / 255.0; 3]);

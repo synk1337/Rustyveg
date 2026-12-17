@@ -181,9 +181,9 @@ propre section, ci-dessous.
 C'est ce qui manque le plus à Vegas : un vrai outil de correction et d'étalonnage. L'objectif est
 de ne plus jamais passer par After Effects ou DaVinci Resolve pour la couleur.
 
-**État (étape 5, cinquième livraison)** : les points 1 à 8 sont faits, suivi des fenêtres et
-looks prêts à l'emploi compris ; reste la sortie HDR (point 1). Les écarts sont signalés point
-par point. Le moteur est `rveg_video::color`, `rveg_video::secondary`, `rveg_video::matching`,
+**État (étape 5, terminée)** : les points 1 à 8 sont faits, suivi des fenêtres, looks prêts à
+l'emploi et sortie HDR compris. Les compléments encore possibles sont signalés point par point
+(« À faire »). Le moteur est `rveg_video::color`, `rveg_video::secondary`, `rveg_video::matching`,
 `rveg_video::tracking` et `rveg_video::looks` (couverts par des tests d'exactitude). L'interface
 est faite des modules `color_ui`, `layers_ui`, `looks_ui`, `gallery`, `tracker` et `scopes` de
 l'éditeur. L'étalonnage est enregistré dans le `.rveg` (champ
@@ -194,16 +194,44 @@ rognages.
    d'une LUT est bornée à son domaine). L'exposition et la balance des blancs se font en lumière
    linéaire, l'offset, le contraste et les roues log en ACEScct.
    - Entrée — **fait** : l'espace est lu dans le fichier (HLG, PQ, Rec.2020, via ffprobe) ou choisi
-     à la main. Choix possibles : Rec.709, sRGB, Rec.2020, HLG, PQ, S-Log3 / S-Gamut3.Cine,
-     V-Log / V-Gamut, Log C3 / AWG3, Canon Log 3 / Cinema Gamut, D-Log / D-Gamut, N-Log, ACEScct.
-     Les gamuts passent en AP1 par matrices exactes, avec adaptation de Bradford.
+     à la main. Choix possibles : Rec.709, sRGB, Rec.2020, HLG, PQ, S-Log3 / S-Gamut3.Cine et
+     S-Gamut3, V-Log / V-Gamut, Log C3 / AWG3, Log C4 / AWG4, Canon Log 2 et 3 / Cinema Gamut,
+     D-Log / D-Gamut, N-Log, F-Log et F-Log2 / F-Gamut, Apple Log (iPhone), Blackmagic Film
+     Gen 5 / Wide Gamut, RED Log3G10 / RED Wide Gamut, DaVinci Intermediate / Wide Gamut,
+     ACEScct. Les gamuts passent en AP1 par matrices exactes, avec adaptation de Bradford. Les
+     courbes sont testées : aller-retour, gris 18 % publiés, continuité aux raccords.
+   - Décodage : une source de plus de 8 bits (log, HDR, ProRes, HEVC 10 bits) est lue en 10 bits
+     (`x2rgb10le`, même débit que le 8 bits, sans surcoût mesuré), ou en 16 bits si elle a une
+     transparence ; les images fixes en 16 bits. Plus de marches dans les dégradés étalonnés.
    - Sources log et HDR : un rendu filmique (courbe ACES approchée) adoucit les hautes lumières.
      On peut le couper.
    - Précision : calcul exact pour chaque pixel, sans LUT intermédiaire. Un cube 33³ s'écartait de
      0,2 sur du V-Log. Coût sur 24 fils (Ryzen 9 9900X) : ~26 ms pour une image 1080p avec un
      étalonnage complet.
-   - Sortie : Rec.709 seulement. **À faire** : sortie Rec.2020 et HDR PQ / HLG, avec export
-     10 bits ; Log C4 et les autres log récents.
+   - Sortie — **fait** : SDR Rec.709, ou HDR (propriétés du projet, champ `hdr` du `.rveg`) :
+     HDR10 PQ ou HLG, Rec.2020, crête de 600 à 4000 cd/m² (1000 par défaut).
+     - Image de travail : même codage qu'en SDR (primaires Rec.709, gamma 2,4), 1,0 étant le blanc
+       de référence (203 cd/m², BT.2408) ; elle monte au-delà jusqu'à la crête et sort des
+       primaires Rec.709 par des valeurs négatives. Titres, générateurs, effets et sources SDR
+       n'ont rien à changer : leur blanc tombe sur 203 cd/m².
+     - Rendu des sources « scène » vers la crête au lieu du filmique SDR : PQ passe tel quel, HLG
+       par l'OOTF de BT.2100 (gamma 1,2 à 1000 cd/m²), le log par un épaulement doux (linéaire
+       jusqu'à la moitié de la crête) ; le gris 18 % tombe sur 26 cd/m². Une source PQ ou HLG
+       ressort identique d'un projet de même sortie (testé, bout en bout par l'export).
+     - Export (`Hdr::encode`) : Rec.709 → Rec.2020, écrêtage à la crête, PQ ou HLG (OOTF inverse),
+       envoyé en 16 bits à FFmpeg ; HEVC Main 10 en 4:2:0 ou ProRes 422 HQ, étiquettes BT.2020 /
+       ST 2084 ou ARIB B67. En HEVC PQ, métadonnées HDR10 dans le flux : écran de mastering
+       P3-D65 à la crête, MaxCLL = crête (l'image ne la dépasse jamais). H.264 reste SDR : le choix
+       passe en HEVC. Le ProRes SDR est lui aussi nourri en 16 bits.
+     - Étiquettes : posées sur les images par `setparams`, car ce FFmpeg remplace les options de
+       sortie par celles des images filtrées (« unknown ») ; les exports SDR n'étaient pas
+       étiquetés BT.709 avant.
+     - Aperçu : l'écran de l'éditeur est SDR ; au-delà de 0,75 × le blanc, les hautes lumières
+       sont ramenées en douceur sous 1,0 (la crête juste sur 1,0, teintes gardées par le rapport
+       des composantes). La pipette défait cet adoucissement. Les vignettes des looks et la
+       galerie montrent l'image de la même façon.
+     - **À faire** : métadonnées HDR10 en ProRes (le MOV n'a que les étiquettes), MaxFALL mesuré,
+       Dolby Vision ; affichage HDR réel sur un écran HDR (la surface d'egui est en 8 bits).
 2. **Panneau « Couleur »** (onglet ancrable, Alt+G), sur l'événement, la piste ou la
    sortie. **Fait**, en entier :
    - roues Lift / Gamma / Gain / Offset ;
@@ -221,7 +249,11 @@ rognages.
    - histogramme ;
    - zébras sur les hautes lumières écrêtées.
 
-   Ils lisent l'image affichée, donc à la qualité d'aperçu et en 8 bits. **À faire** :
+   Ils lisent l'image affichée, donc à la qualité d'aperçu et en 8 bits. Projet HDR : forme
+   d'onde, parade, histogramme et zébras lisent le signal de l'image — la luminance de chaque
+   composante sur l'échelle PQ, graduée en cd/m² (10, 100, 1000…), blanc de référence et crête
+   soulignés — et non l'aperçu adouci ; les zébras marquent ce qui atteint la crête. Le
+   vecteurscope garde l'image vue. **À faire** :
    - diagramme CIE avec les gamuts, et signalement du hors-gamut ;
    - oscilloscopes superposés à l'aperçu ;
    - mesure en flottant sur l'image pleine.
@@ -385,7 +417,7 @@ juger le « feeling Vegas » avant d'investir dans le reste.
 | 2 — fait (v0) | Interface v0 : timeline (déplacer, rogner, `S`, poignées de fondu, Ctrl + glisser = vitesse, chevauchements), aperçu, lecture vidéo + audio | Le « feeling Vegas » se juge en vrai. |
 | 3 — fait (v0) | Import de vrais médias (FFmpeg hors processus : vidéos, images, sons) + export MP4/MOV | Monter ses propres rushes. |
 | 4 — fait | Outils : Pan/Crop interactif, chaîne FX avec images clés, enveloppes de vélocité, de volume, de balance et d'opacité sur la timeline, navette J/K/L, édition ondulante, lecture audio sans verrou, transitions par glisser-déposer, panneaux ancrables, mixeur | Les cinq priorités utilisables à la souris. |
-| 5 — en cours | **Colorimétrie** (§ 4.6) — fait : pipeline exact et espaces caméra log / HDR, panneau Couleur (roues, réglages, pipette, courbes), oscilloscopes, avant / après, LUT, animation, corrections secondaires (qualificateur, fenêtres), couches série / parallèle, galerie de références, égalisation de plans, suivi de mouvement des fenêtres, looks prêts à l'emploi ; reste : sortie HDR | L'étalonnage complet se fait dans Rustyveg. |
+| 5 — fait | **Colorimétrie** (§ 4.6) : pipeline exact et espaces caméra log / HDR (Log C4, Apple Log, F-Log2…), décodage 10 bits, panneau Couleur (roues, réglages, pipette, courbes), oscilloscopes, avant / après, LUT, animation, corrections secondaires (qualificateur, fenêtres), couches série / parallèle, galerie de références, égalisation de plans, suivi de mouvement des fenêtres, looks prêts à l'emploi, sortie HDR10 PQ / HLG en 10 bits | L'étalonnage complet se fait dans Rustyveg. |
 | 6 | Moteur `wgpu` + portage WGSL, tests GPU = CPU | Aperçu et étalonnage 1080p/4K en temps réel. |
 | 7 | Calibrage contre Vegas 2026 en boîte noire | Courbes, fondus et niveaux identiques au ressenti Vegas. |
 | 8 | Plug-ins CLAP/VST3/OFX hors processus, flux optique, masques | Usages avancés. |
@@ -451,8 +483,8 @@ sans verrou** : un fil de rendu mixe le projet (à la vitesse et dans le sens de
 des tranches de 256 trames dans un anneau de 16 (~85 ms) ; le rappel de la carte son ne fait que
 les recopier et jette celles d'avant un saut. L'étape 4 est terminée. **Colorimétrie** (étape 5,
 § 4.6) : panneau Couleur, oscilloscopes, corrections secondaires, couches, galerie de références
-et égalisation de plans, suivi de mouvement des fenêtres, looks prêts à l'emploi livrés ; reste
-la sortie HDR.
+et égalisation de plans, suivi de mouvement des fenêtres, looks prêts à l'emploi, sortie HDR10 PQ
+/ HLG en 10 bits livrés : l'étape 5 est terminée.
 
 Honnêtement : un premier usage quotidien pour des edits simples (étapes 1 à 4) représente des
 **mois** de travail à temps plein, pas des semaines. Chaque étape livre quelque chose d'utilisable.

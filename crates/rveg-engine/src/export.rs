@@ -65,6 +65,11 @@ pub fn export(project: &Project, rt: &Runtime, out: &Path, opts: &EncodeOptions,
     let (first, total) = (frames.start, frames.end - frames.start);
     progress.total.store(total, Ordering::Relaxed);
     progress.done.store(0, Ordering::Relaxed);
+    // La sortie (SDR ou HDR) est celle du projet.
+    let opts = &EncodeOptions { hdr: s.hdr, ..*opts };
+    if opts.hdr.is_some() && !opts.codec.supports_hdr() {
+        return Err(rveg_media::NO_HDR_H264.into());
+    }
     let audio = render_audio(project, rt, s.frame_rate.time_of_frame(frames.start), s.frame_rate.time_of_frame(frames.end));
     let (w, h) = output_size(s, Quality::FULL);
     let mut enc = Encoder::start(out, w, h, s.frame_rate, Some((&audio, s.sample_rate)), opts)?;
@@ -132,6 +137,9 @@ mod tests {
         assert!((rt2.duration(film).unwrap().seconds() - 2.0).abs() < 0.05);
         let v = rt2.video(film);
         assert_eq!(v.size(), (96, 54));
+        // Étiqueté BT.709 de bout en bout (sans quoi les lecteurs devinent).
+        let info = rveg_media::probe(&out).unwrap().video.unwrap();
+        assert_eq!((info.transfer.as_str(), info.primaries.as_str(), info.pix_fmt.as_str()), ("bt709", "bt709", "yuv420p"));
         let px = |n: i64| v.frame(n).get(48, 27);
         assert!(px(10).r > 0.8 && px(10).b < 0.2, "rouge : {:?}", px(10));
         assert!(px(50).b > 0.8 && px(50).r < 0.2, "bleu : {:?}", px(50));
@@ -167,6 +175,64 @@ mod tests {
         let audio = rt3.audio(film).unwrap();
         audio.read(2_400, &mut buf);
         assert!(buf.rms() > 0.01, "le bip commence avec la région");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn an_hdr_project_exports_10_bit_pq_and_hlg_with_its_metadata_and_reimports() {
+        use rveg_video::color::{ColorSpace, Hdr, HdrTransfer};
+        let Some(tools) = rveg_media::tools() else {
+            return eprintln!("FFmpeg absent : test ignoré");
+        };
+        let dir = std::env::temp_dir().join(format!("rustyveg-hdr-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let grey = [0.5, 0.35, 0.65, 1.0];
+        for (transfer, codec, file, trc, pix) in [
+            (HdrTransfer::Pq, VideoCodec::Hevc, "pq.mp4", "smpte2084", "yuv420p10le"),
+            (HdrTransfer::Hlg, VideoCodec::ProRes, "hlg.mov", "arib-std-b67", "yuv422p10le"),
+        ] {
+            let hdr = Some(Hdr { transfer, peak: 1000.0 });
+            let settings = ProjectSettings { width: 128, height: 72, hdr, ..Default::default() };
+            let mut p = Project::new(settings.clone());
+            let solid = p.add_media("Gris", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.solid", values([("color", grey.into())])), width: 128, height: 72 });
+            p.add_video_track("V");
+            let id = p.new_id();
+            p.video_tracks[0].add(VideoEvent::new(id, solid, Time::ZERO, Time::from_seconds(0.5)));
+            let rt = Runtime::for_project(&p);
+            let out = dir.join(file);
+            // H.264 ne porte pas le HDR : refusé avant tout rendu.
+            let h264 = EncodeOptions { codec: VideoCodec::H264, ..Default::default() };
+            assert_eq!(export(&p, &rt, &out, &h264, None, &Progress::default()), Err(rveg_media::NO_HDR_H264.into()));
+            export(&p, &rt, &out, &EncodeOptions { codec, ..Default::default() }, None, &Progress::default()).unwrap();
+            // Étiquettes de couleur et 10 bits.
+            let info = rveg_media::probe(&out).unwrap().video.unwrap();
+            assert_eq!((info.transfer.as_str(), info.primaries.as_str(), info.pix_fmt.as_str()), (trc, "bt2020", pix));
+            assert!(info.deep());
+            // HDR10 : écran de mastering et MaxCLL dans le flux HEVC.
+            if transfer == HdrTransfer::Pq {
+                let side = std::process::Command::new(&tools.ffprobe)
+                    .args(["-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1", "-show_frames", "-show_entries", "frame=side_data_list", "-of", "json"])
+                    .arg(&out)
+                    .output()
+                    .unwrap();
+                let text = String::from_utf8_lossy(&side.stdout);
+                assert!(text.contains("Mastering display metadata"), "{text}");
+                assert!(text.contains("\"max_content\": 1000"), "{text}");
+            }
+            // Réimporté dans un projet de même sortie, il ressort comme il est entré.
+            let mut q = Project::new(settings);
+            let film = q.add_media("Film", MediaSource::File { path: out.clone() });
+            q.add_video_track("V");
+            let id = q.new_id();
+            q.video_tracks[0].add(VideoEvent::new(id, film, Time::ZERO, Time::from_seconds(0.5)));
+            let rt2 = Runtime::for_project(&q);
+            let expected = if transfer == HdrTransfer::Pq { ColorSpace::Pq } else { ColorSpace::Hlg };
+            assert_eq!(rt2.video(film).color_space(), expected);
+            let px = crate::render_at(&q, &rt2, Time::from_seconds(0.2), Quality::FULL).get(64, 36);
+            for (got, want) in [px.r, px.g, px.b].into_iter().zip(grey) {
+                assert!((got - want).abs() < 0.012, "{transfer:?} : {px:?} au lieu de {grey:?}");
+            }
+        }
         std::fs::remove_dir_all(dir).ok();
     }
 

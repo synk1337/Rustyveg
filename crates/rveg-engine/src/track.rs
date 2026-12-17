@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn a_still_picture_is_followed_frame_by_frame_in_both_directions() {
-        let settings = ProjectSettings { width: 320, height: 180, frame_rate: FrameRate::FPS_25, sample_rate: 48_000, channels: 2, motion_blur: None };
+        let settings = ProjectSettings { width: 320, height: 180, frame_rate: FrameRate::FPS_25, sample_rate: 48_000, channels: 2, motion_blur: None, hdr: None };
         let mut p = Project::new(settings);
         let checker = PluginRef::new("rveg.gen.checker", Default::default());
         let id = p.add_media("Damier", MediaSource::VideoGenerator { generator: checker, width: 320, height: 180 });

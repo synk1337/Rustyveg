@@ -20,7 +20,7 @@ use rveg_core::FrameRate;
 use rveg_video::VideoSource;
 
 pub use audio::decode_audio;
-pub use encode::{EncodeOptions, Encoder, VideoCodec};
+pub use encode::{EncodeOptions, Encoder, NO_HDR_H264, VideoCodec};
 pub use probe::{AudioInfo, MediaInfo, VideoInfo, probe};
 pub use tools::{NO_FFMPEG, Tools, tools};
 pub use video::{FfmpegVideo, StillImage};

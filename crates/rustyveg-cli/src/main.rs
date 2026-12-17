@@ -79,7 +79,7 @@ fn main() -> ExitCode {
         Some(file) => {
             let is_mov = file.extension().is_some_and(|e| e.eq_ignore_ascii_case("mov"));
             opts.codec = codec.unwrap_or(if is_mov { VideoCodec::ProRes } else { VideoCodec::H264 });
-            export_film(project_path.as_deref(), &file, &opts, (from, to), region)
+            export_film(project_path.as_deref(), &file, &opts, codec.is_some(), (from, to), region)
         }
         None => run(project_path.as_deref(), &out_dir, video),
     };
@@ -127,15 +127,22 @@ fn load(project_path: Option<&Path>) -> Result<(Project, Runtime, document::View
 
 /// `--export` : le film (en entier, de `--de` à `--a`, ou sur la région de rendu enregistrée),
 /// encodé par FFmpeg, avec l'avancement.
-fn export_film(project_path: Option<&Path>, file: &Path, opts: &EncodeOptions, (from, to): (Option<f64>, Option<f64>), region: bool) -> Result<(), Box<dyn std::error::Error>> {
+fn export_film(project_path: Option<&Path>, file: &Path, opts: &EncodeOptions, chosen: bool, (from, to): (Option<f64>, Option<f64>), region: bool) -> Result<(), Box<dyn std::error::Error>> {
     let (project, rt, view) = load(project_path)?;
     let s = &project.settings;
+    // Un projet HDR passe en HEVC si aucun codec n'a été demandé (H.264 ne porte pas le HDR).
+    let mut opts = *opts;
+    if s.hdr.is_some() && !chosen && !opts.codec.supports_hdr() {
+        opts.codec = VideoCodec::Hevc;
+    }
+    let opts = &opts;
     let range = if region {
         Some(view.region.ok_or("--region : ce projet n'a pas de région de rendu enregistrée")?)
     } else {
         (from.is_some() || to.is_some()).then(|| (Time::from_seconds(from.unwrap_or(0.0)), to.map_or(project.duration(), Time::from_seconds)))
     };
-    println!("Rustyveg — export {} : {}×{} à {:.3} i/s, {:.1} s → {}", opts.codec.label(), s.width, s.height, s.frame_rate.fps(), range.map_or(project.duration(), |(a, b)| (b - a).max(Time::ZERO)).seconds(), file.display());
+    let output = s.hdr.map_or("SDR Rec.709".to_owned(), |h| h.label());
+    println!("Rustyveg — export {} ({output}) : {}×{} à {:.3} i/s, {:.1} s → {}", opts.codec.label(), s.width, s.height, s.frame_rate.fps(), range.map_or(project.duration(), |(a, b)| (b - a).max(Time::ZERO)).seconds(), file.display());
     let progress = Progress::default();
     let report = std::thread::scope(|scope| {
         let job = scope.spawn(|| rveg_engine::export::export(&project, &rt, file, opts, range, &progress));

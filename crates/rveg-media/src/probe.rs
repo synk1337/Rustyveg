@@ -22,6 +22,10 @@ pub struct VideoInfo {
     pub transfer: String,
     /// Primaires déclarées (`color_primaries` : « bt2020 »…).
     pub primaries: String,
+    /// Format des pixels décodés (`pix_fmt` : « yuv420p10le »…).
+    pub pix_fmt: String,
+    /// Bits par composante annoncés (0 : inconnu).
+    pub bits: u32,
 }
 
 impl VideoInfo {
@@ -39,6 +43,24 @@ impl VideoInfo {
 }
 
 impl VideoInfo {
+    /// Plus de 8 bits par composante (log des caméras, HDR, ProRes) : à décoder sans les
+    /// ramener à 8 bits, qui feraient des marches dans les dégradés une fois étalonnés.
+    pub fn deep(&self) -> bool {
+        let f = self.pix_fmt.as_str();
+        let core = f.strip_suffix("le").or_else(|| f.strip_suffix("be"));
+        let bits = core.map_or(0, |c| {
+            let n = c.len() - c.trim_end_matches(|ch: char| ch.is_ascii_digit()).len();
+            c[c.len() - n..].parse::<u32>().unwrap_or(0)
+        });
+        self.bits > 8 || (9..=64).contains(&bits) || ["p21", "p41", "y21", "xv3", "v210", "x2rgb10", "x2bgr10"].iter().any(|k| f.starts_with(k))
+    }
+
+    /// Le format porte une transparence.
+    pub fn has_alpha(&self) -> bool {
+        let f = self.pix_fmt.as_str();
+        ["yuva", "gbrap", "ya", "rgba", "bgra", "argb", "abgr"].iter().any(|k| f.starts_with(k))
+    }
+
     /// Nombre d'images (au moins 1).
     pub fn frame_count(&self) -> i64 {
         match self.duration {
@@ -151,6 +173,8 @@ pub(crate) fn parse(v: &Value) -> Result<MediaInfo, String> {
                 codec,
                 transfer: s["color_transfer"].as_str().unwrap_or("").to_owned(),
                 primaries: s["color_primaries"].as_str().unwrap_or("").to_owned(),
+                pix_fmt: s["pix_fmt"].as_str().unwrap_or("").to_owned(),
+                bits: num(&s["bits_per_raw_sample"]).unwrap_or(0.0) as u32,
             }
         })
         .filter(|v| v.width > 0 && v.height > 0);

@@ -62,6 +62,7 @@ impl ExportDialog {
             // Une région tracée sur la timeline : c'est elle qu'on veut exporter, a priori.
             self.only_region = st.region.is_some();
         }
+        self.fit_output(st);
         if self.path.is_none() {
             let stem = st.doc.path.as_ref().and_then(|p| p.file_stem()).map_or_else(|| st.doc.title(), |s| s.to_string_lossy().into_owned());
             let dir = st.doc.path.as_ref().and_then(|p| p.parent().map(Path::to_path_buf)).or_else(|| std::env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join("Videos")));
@@ -69,10 +70,23 @@ impl ExportDialog {
         }
     }
 
+    /// Un projet HDR ne s'exporte pas en H.264 : on passe en HEVC.
+    fn fit_output(&mut self, st: &State) {
+        if st.doc.project.settings.hdr.is_some() && !self.codec.supports_hdr() {
+            self.codec = VideoCodec::Hevc;
+            if let Some(p) = &mut self.path {
+                p.set_extension(self.codec.extension());
+            }
+        }
+    }
+
     /// Lance l'export vers `path` (utilisé aussi par le mode de vérification automatique).
     pub fn start(&mut self, path: PathBuf, project: Arc<Project>, rt: Arc<Runtime>, range: Option<(Time, Time)>) {
         if self.job.is_some() {
             return;
+        }
+        if project.settings.hdr.is_some() && !self.codec.supports_hdr() {
+            self.codec = VideoCodec::Hevc;
         }
         let progress = Arc::new(Progress::default());
         let opts = EncodeOptions { codec: self.codec, crf: self.crf, ..Default::default() };
@@ -111,6 +125,9 @@ impl ExportDialog {
             self.only_region = false;
         }
         let range = st.region.filter(|_| self.only_region);
+        if !running {
+            self.fit_output(st);
+        }
         let mut window = egui::Window::new("Exporter la vidéo").id(egui::Id::unique("export")).collapsible(false).resizable(false).default_width(420.0);
         if !running {
             window = window.open(&mut open);
@@ -119,6 +136,12 @@ impl ExportDialog {
             let s = &st.doc.project.settings;
             let length = range.map_or(st.doc.project.duration(), |(a, b)| b - a);
             ui.label(format!("{}×{} à {} im/s · {} · son {} Hz", s.width, s.height, fps_label(s.frame_rate), s.frame_rate.timecode(length), s.sample_rate));
+            let hdr = s.hdr;
+            match &hdr {
+                Some(h) => ui.label(RichText::new(format!("Sortie : {}, Rec.2020, 10 bits", h.label())).color(Color32::from_rgb(255, 196, 120))),
+                None => ui.label(RichText::new("Sortie SDR : Rec.709").color(Color32::GRAY)),
+            }
+            .on_hover_text("Se règle dans les propriétés du projet (Alt+Entrée).");
             ui.add_space(6.0);
             ui.add_enabled_ui(!running, |ui| {
                 egui::Grid::new("export_grid").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
@@ -141,7 +164,8 @@ impl ExportDialog {
                     let before = self.codec;
                     egui::ComboBox::from_id_salt("export_codec").selected_text(self.codec.label()).width(240.0).show_ui(ui, |ui| {
                         for c in VideoCodec::ALL {
-                            ui.selectable_value(&mut self.codec, c, c.label());
+                            let ok = hdr.is_none() || c.supports_hdr();
+                            ui.add_enabled_ui(ok, |ui| ui.selectable_value(&mut self.codec, c, c.label())).response.on_disabled_hover_text("H.264 ne porte pas le HDR : HEVC ou ProRes.");
                         }
                     });
                     if self.codec != before {

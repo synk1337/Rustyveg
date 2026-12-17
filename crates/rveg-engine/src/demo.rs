@@ -59,6 +59,7 @@ pub fn build() -> Project {
         sample_rate: SAMPLE_RATE,
         channels: 2,
         motion_blur: Some(MotionBlur { samples: 6, shutter: 0.5 }),
+        hdr: None,
     });
 
     // --- Médias ---------------------------------------------------------------------------

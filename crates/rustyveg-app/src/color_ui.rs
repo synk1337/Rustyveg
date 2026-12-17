@@ -772,7 +772,8 @@ fn project_relative(st: &State, path: PathBuf) -> String {
 
 fn export_lut(st: &mut State, g: &Grade, t: Time, detected: ColorSpace, name: &str) {
     let Some(path) = rfd::FileDialog::new().add_filter("LUT", &["cube"]).set_file_name("etalonnage.cube").save_file() else { return };
-    let mut lut = rveg_engine::grade_op(&st.rt, g, t, detected).bake(33);
+    // La LUT vise un autre logiciel : en SDR, quelle que soit la sortie du projet.
+    let mut lut = rveg_engine::grade_op(&st.rt, g, t, detected, None).bake(33);
     lut.title = format!("Rustyveg — {name}");
     st.status = match std::fs::write(&path, lut.to_cube()) {
         Ok(()) => format!("LUT exportée : {}", path.display()),
@@ -819,7 +820,7 @@ pub fn picked(st: &mut State, pick: Pick, rgb: [f32; 3]) {
         Pick::WhiteBalance => {
             // On retrouve la couleur de la source sous cet étalonnage, puis la balance qui la
             // rend neutre (exacte pour l'étalonnage du clip ; approchée si d'autres s'ajoutent).
-            let op = rveg_engine::grade_op(&st.rt, &g, t, detected);
+            let op = rveg_engine::grade_op(&st.rt, &g, t, detected, st.doc.project.settings.hdr.as_ref());
             let src = op.invert(rgb).unwrap_or(rgb);
             let Some((temp, tint)) = color::neutralize(op.input_linear(src)) else {
                 st.status = "Pipette : cliquez sur un gris ou un blanc, pas sur du noir.".into();

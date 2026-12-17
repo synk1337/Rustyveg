@@ -7,8 +7,8 @@
 //! 3. en linéaire : exposition, balance des blancs (température, teinte) ;
 //! 4. en ACEScct (log) : offset, contraste autour d'un pivot, roues log ombres / tons moyens /
 //!    hautes lumières ;
-//! 5. rendu filmique (sources « scène » : log, HDR), retour aux primaires Rec.709 et encodage
-//!    gamma 2,4 ;
+//! 5. rendu (sources « scène » : log, HDR) — filmique vers l'écran SDR, ou vers la crête d'une
+//!    sortie HDR ([`Hdr`]) —, retour aux primaires Rec.709 et encodage gamma 2,4 ;
 //! 6. sur l'image vue : lift / gamma / gain, courbes RVB, courbes teinte et saturation,
 //!    saturation, vibrance ;
 //! 7. LUT « sortie » éventuelle (look) ;
@@ -18,12 +18,18 @@
 //! Aucune étape n'écrête : une haute lumière poussée trop loin se rattrape plus loin. Sans
 //! réglage, une source Rec.709 ressort à l'identique (les étapes 2 à 5 sont sautées).
 //!
+//! Sortie HDR : l'image de travail garde le même codage (primaires Rec.709, gamma 2,4), 1,0 étant
+//! le blanc de référence (203 cd/m², BT.2408) ; elle monte au-delà jusqu'à la crête du projet et
+//! sort des primaires Rec.709 par des valeurs négatives. Titres, générateurs et sources SDR
+//! n'ont rien à changer : leur blanc tombe sur le blanc de référence. [`Hdr::encode`] la
+//! convertit en Rec.2020 PQ ou HLG à l'export.
+//!
 //! Le calcul est exact pour chaque pixel (pas de LUT intermédiaire, qui perd en précision sur
 //! les sources log), l'image étant partagée entre les cœurs. Une LUT 3D de l'étalonnage peut
 //! être exportée en `.cube`.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::SystemTime;
 
 use rveg_core::{Envelope, Lerp, Time};
@@ -94,6 +100,11 @@ const V_GAMUT: Gamut = Gamut { r: (0.730, 0.280), g: (0.165, 0.840), b: (0.100, 
 const AWG3: Gamut = Gamut { r: (0.6840, 0.3130), g: (0.2210, 0.8480), b: (0.0861, -0.1020), white: D65 };
 const CINEMA_GAMUT: Gamut = Gamut { r: (0.740, 0.270), g: (0.170, 1.140), b: (0.080, -0.100), white: D65 };
 const D_GAMUT: Gamut = Gamut { r: (0.71, 0.31), g: (0.21, 0.88), b: (0.09, -0.08), white: D65 };
+const S_GAMUT3: Gamut = Gamut { r: (0.730, 0.280), g: (0.140, 0.855), b: (0.100, -0.050), white: D65 };
+const AWG4: Gamut = Gamut { r: (0.7347, 0.2653), g: (0.1424, 0.8576), b: (0.0991, -0.0308), white: D65 };
+const BMD_WG: Gamut = Gamut { r: (0.717_721_5, 0.317_118_1), g: (0.228_041, 0.861_569), b: (0.100_584_1, -0.082_045_2), white: (0.312_717, 0.329_031_2) };
+const RED_WG: Gamut = Gamut { r: (0.780_308, 0.304_253), g: (0.121_595, 1.493_994), b: (0.095_612, -0.084_589), white: D65 };
+const DAVINCI_WG: Gamut = Gamut { r: (0.8000, 0.3130), g: (0.1682, 0.9877), b: (0.0790, -0.1155), white: D65 };
 
 fn xyz(c: (f64, f64)) -> [f64; 3] {
     [c.0 / c.1, 1.0, (1.0 - c.0 - c.1) / c.1]
@@ -175,6 +186,37 @@ const HLG_SCENE: f32 = 3.74;
 /// Luminance PQ (cd/m²) qui devient 1,0 : le gris de référence (26 cd/m²) tombe vers 0,18.
 const PQ_SCENE_NITS: f32 = 145.0;
 
+/// Blanc de référence d'une sortie HDR (cd/m², BT.2408) : la valeur 1,0 de l'image de travail.
+pub const REFERENCE_WHITE: f32 = 203.0;
+
+/// Signal PQ (0..1) → luminance (cd/m²), SMPTE ST 2084.
+fn pq_eotf(y: f32) -> f32 {
+    let (m1, m2, c1, c2, c3) = (0.159_301_76, 78.843_75, 0.835_937_5, 18.851_563, 18.6875);
+    let e = fpow(y, 1.0 / m2);
+    fpow((e - c1).max(0.0) / (c2 - c3 * e), 1.0 / m1) * 10000.0
+}
+
+/// Luminance (cd/m²) → signal PQ.
+fn pq_inverse_eotf(nits: f32) -> f32 {
+    let (m1, m2, c1, c2, c3) = (0.159_301_76, 78.843_75, 0.835_937_5, 18.851_563, 18.6875);
+    let y = fpow((nits / 10000.0).max(0.0), m1);
+    fpow((c1 + c2 * y) / (1.0 + c3 * y), m2)
+}
+
+/// Lumière de scène HLG (0..1) → signal, BT.2100.
+fn hlg_oetf(e: f32) -> f32 {
+    let (a, b, c) = (0.178_832_77, 0.284_668_92, 0.559_910_7);
+    let e = e.max(0.0);
+    if e <= 1.0 / 12.0 { (3.0 * e).sqrt() } else { a * (12.0 * e - b).ln() + c }
+}
+
+/// Signal HLG → lumière de scène (0..1).
+fn hlg_inverse_oetf(y: f32) -> f32 {
+    let (a, b, c) = (0.178_832_77, 0.284_668_92, 0.559_910_7);
+    let y = y.max(0.0);
+    if y <= 0.5 { y * y / 3.0 } else { (f32::exp2((y - c) / a * LOG2_E) + b) / 12.0 }
+}
+
 /// Espace d'une source : primaires et courbe d'encodage.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -188,16 +230,25 @@ pub enum ColorSpace {
     Hlg,
     Pq,
     SLog3,
+    SLog3SGamut3,
     VLog,
     LogC3,
+    LogC4,
+    CanonLog2,
     CanonLog3,
     DLog,
     NLog,
+    FLog,
+    FLog2,
+    AppleLog,
+    BmdFilm5,
+    Log3G10,
+    DavinciIntermediate,
     AcesCct,
 }
 
 impl ColorSpace {
-    pub const ALL: [ColorSpace; 13] = [
+    pub const ALL: [ColorSpace; 22] = [
         ColorSpace::Auto,
         ColorSpace::Rec709,
         ColorSpace::Srgb,
@@ -205,11 +256,20 @@ impl ColorSpace {
         ColorSpace::Hlg,
         ColorSpace::Pq,
         ColorSpace::SLog3,
+        ColorSpace::SLog3SGamut3,
         ColorSpace::VLog,
         ColorSpace::LogC3,
+        ColorSpace::LogC4,
+        ColorSpace::CanonLog2,
         ColorSpace::CanonLog3,
         ColorSpace::DLog,
         ColorSpace::NLog,
+        ColorSpace::FLog,
+        ColorSpace::FLog2,
+        ColorSpace::AppleLog,
+        ColorSpace::BmdFilm5,
+        ColorSpace::Log3G10,
+        ColorSpace::DavinciIntermediate,
         ColorSpace::AcesCct,
     ];
 
@@ -222,11 +282,20 @@ impl ColorSpace {
             ColorSpace::Hlg => "Rec.2020 HLG (HDR des téléphones)",
             ColorSpace::Pq => "Rec.2020 PQ (HDR10)",
             ColorSpace::SLog3 => "Sony S-Log3 / S-Gamut3.Cine",
+            ColorSpace::SLog3SGamut3 => "Sony S-Log3 / S-Gamut3",
             ColorSpace::VLog => "Panasonic V-Log / V-Gamut",
             ColorSpace::LogC3 => "ARRI LogC3 / Wide Gamut 3",
+            ColorSpace::LogC4 => "ARRI LogC4 / Wide Gamut 4",
+            ColorSpace::CanonLog2 => "Canon Log 2 / Cinema Gamut",
             ColorSpace::CanonLog3 => "Canon Log 3 / Cinema Gamut",
             ColorSpace::DLog => "DJI D-Log / D-Gamut",
             ColorSpace::NLog => "Nikon N-Log / Rec.2020",
+            ColorSpace::FLog => "Fujifilm F-Log / F-Gamut",
+            ColorSpace::FLog2 => "Fujifilm F-Log2 / F-Gamut",
+            ColorSpace::AppleLog => "Apple Log (iPhone) / Rec.2020",
+            ColorSpace::BmdFilm5 => "Blackmagic Film Gen 5 / Wide Gamut",
+            ColorSpace::Log3G10 => "RED Log3G10 / RED Wide Gamut",
+            ColorSpace::DavinciIntermediate => "DaVinci Intermediate / Wide Gamut",
             ColorSpace::AcesCct => "ACEScct",
         }
     }
@@ -241,11 +310,20 @@ impl ColorSpace {
             ColorSpace::Hlg => "HLG",
             ColorSpace::Pq => "PQ",
             ColorSpace::SLog3 => "S-Log3",
+            ColorSpace::SLog3SGamut3 => "S-Log3 S-Gamut3",
             ColorSpace::VLog => "V-Log",
             ColorSpace::LogC3 => "LogC3",
+            ColorSpace::LogC4 => "LogC4",
+            ColorSpace::CanonLog2 => "Canon Log 2",
             ColorSpace::CanonLog3 => "Canon Log 3",
             ColorSpace::DLog => "D-Log",
             ColorSpace::NLog => "N-Log",
+            ColorSpace::FLog => "F-Log",
+            ColorSpace::FLog2 => "F-Log2",
+            ColorSpace::AppleLog => "Apple Log",
+            ColorSpace::BmdFilm5 => "BMD Film Gen 5",
+            ColorSpace::Log3G10 => "Log3G10",
+            ColorSpace::DavinciIntermediate => "DaVinci Intermediate",
             ColorSpace::AcesCct => "ACEScct",
         }
     }
@@ -266,18 +344,36 @@ impl ColorSpace {
 
     /// Les formules du constructeur portent sur les valeurs de code 10 bits (noir vidéo à 64).
     fn code_domain(self) -> bool {
-        matches!(self, ColorSpace::SLog3 | ColorSpace::VLog | ColorSpace::LogC3 | ColorSpace::NLog)
+        matches!(
+            self,
+            ColorSpace::SLog3
+                | ColorSpace::SLog3SGamut3
+                | ColorSpace::VLog
+                | ColorSpace::LogC3
+                | ColorSpace::LogC4
+                | ColorSpace::NLog
+                | ColorSpace::FLog
+                | ColorSpace::FLog2
+                | ColorSpace::BmdFilm5
+                | ColorSpace::Log3G10
+                | ColorSpace::DavinciIntermediate
+        )
     }
 
     fn gamut(self) -> &'static Gamut {
         match self {
             ColorSpace::Auto | ColorSpace::Rec709 | ColorSpace::Srgb => &REC709,
-            ColorSpace::Rec2020 | ColorSpace::Hlg | ColorSpace::Pq | ColorSpace::NLog => &REC2020,
+            ColorSpace::Rec2020 | ColorSpace::Hlg | ColorSpace::Pq | ColorSpace::NLog | ColorSpace::FLog | ColorSpace::FLog2 | ColorSpace::AppleLog => &REC2020,
             ColorSpace::SLog3 => &S_GAMUT3_CINE,
+            ColorSpace::SLog3SGamut3 => &S_GAMUT3,
             ColorSpace::VLog => &V_GAMUT,
             ColorSpace::LogC3 => &AWG3,
-            ColorSpace::CanonLog3 => &CINEMA_GAMUT,
+            ColorSpace::LogC4 => &AWG4,
+            ColorSpace::CanonLog2 | ColorSpace::CanonLog3 => &CINEMA_GAMUT,
             ColorSpace::DLog => &D_GAMUT,
+            ColorSpace::BmdFilm5 => &BMD_WG,
+            ColorSpace::Log3G10 => &RED_WG,
+            ColorSpace::DavinciIntermediate => &DAVINCI_WG,
             ColorSpace::AcesCct => &AP1,
         }
     }
@@ -298,19 +394,9 @@ impl ColorSpace {
                 let l = if a <= 0.040_45 { a / 12.92 } else { fpow((a + 0.055) / 1.055, 2.4) };
                 l.copysign(y)
             }
-            ColorSpace::Hlg => {
-                let (a, b, c) = (0.178_832_77, 0.284_668_92, 0.559_910_7);
-                let y = y.max(0.0);
-                let l = if y <= 0.5 { y * y / 3.0 } else { (f32::exp2((y - c) / a * LOG2_E) + b) / 12.0 };
-                l * HLG_SCENE
-            }
-            ColorSpace::Pq => {
-                let (m1, m2, c1, c2, c3) = (0.159_301_76, 78.843_75, 0.835_937_5, 18.851_563, 18.6875);
-                let e = fpow(y, 1.0 / m2);
-                let n = fpow((e - c1).max(0.0) / (c2 - c3 * e), 1.0 / m1) * 10000.0;
-                n / PQ_SCENE_NITS
-            }
-            ColorSpace::SLog3 => {
+            ColorSpace::Hlg => hlg_inverse_oetf(y) * HLG_SCENE,
+            ColorSpace::Pq => pq_eotf(y) / PQ_SCENE_NITS,
+            ColorSpace::SLog3 | ColorSpace::SLog3SGamut3 => {
                 if y >= 171.210_3 / 1023.0 {
                     f32::exp2((y * 1023.0 - 420.0) / 261.5 * LOG2_10) * 0.19 - 0.01
                 } else {
@@ -323,6 +409,39 @@ impl ColorSpace {
             ColorSpace::LogC3 => {
                 let (cut, a, b, c, d, e, f) = (0.010_591, 5.555_556, 0.052_272, 0.247_19, 0.385_537, 5.367_655, 0.092_809);
                 if y > e * cut + f { (f32::exp2((y - d) / c * LOG2_10) - b) / a } else { (y - f) / e }
+            }
+            ColorSpace::LogC4 => {
+                let (a, b, c, s, t) = (2_231.826_3, 0.907_135_9, 0.092_864_125, 0.113_597_2, -0.018_057);
+                if y >= 0.0 { (f32::exp2(14.0 * (y - c) / b + 6.0) - 64.0) / a } else { y * s + t }
+            }
+            ColorSpace::CanonLog2 => {
+                let (k, a, c) = (87.099_37, 0.241_360_77, 0.092_864_125);
+                let x = if y < c { -(f32::exp2((c - y) / a * LOG2_10) - 1.0) / k } else { (f32::exp2((y - c) / a * LOG2_10) - 1.0) / k };
+                x * 0.9
+            }
+            ColorSpace::FLog => {
+                if y >= 0.100_537_78 { (f32::exp2((y - 0.790_453) / 0.344_676 * LOG2_10) - 0.009_468) / 0.555_556 } else { (y - 0.092_864) / 8.735_631 }
+            }
+            ColorSpace::FLog2 => {
+                if y >= 0.100_686_69 { (f32::exp2((y - 0.384_316) / 0.245_281 * LOG2_10) - 0.064_829) / 5.555_556 } else { (y - 0.092_864) / 8.799_461 }
+            }
+            ColorSpace::AppleLog => {
+                let (r0, c, beta, gamma, delta) = (-0.056_410_88, 47.287_113, 0.009_640_52, 0.085_504_79, 0.693_369_45);
+                if y >= 0.208_555_32 {
+                    f32::exp2((y - delta) / gamma) - beta
+                } else {
+                    (y.max(0.0) / c).sqrt() + r0
+                }
+            }
+            ColorSpace::BmdFilm5 => {
+                let (a, b, c, d, e) = (0.086_928_76, 0.005_494_072, 0.530_013_3, 8.283_606, 0.092_465_75);
+                if y < 0.133_883_78 { (y - e) / d } else { f32::exp2((y - c) / a * LOG2_E) - b }
+            }
+            ColorSpace::Log3G10 => {
+                if y < 0.0 { y / 15.1927 - 0.01 } else { (f32::exp2(y / 0.224_282 * LOG2_10) - 1.0) / 155.975_33 - 0.01 }
+            }
+            ColorSpace::DavinciIntermediate => {
+                if y <= 0.027_406_7 { y / 10.444_269 } else { f32::exp2(y / 0.073_292_48 - 7.0) - 0.0075 }
             }
             ColorSpace::CanonLog3 => {
                 let x = if y < 0.040_761_62 {
@@ -354,17 +473,9 @@ impl ColorSpace {
                 let v = if a <= 0.003_130_8 { a * 12.92 } else { 1.055 * a.powf(1.0 / 2.4) - 0.055 };
                 v.copysign(x)
             }
-            ColorSpace::Hlg => {
-                let (a, b, c) = (0.178_832_77, 0.284_668_92, 0.559_910_7);
-                let l = (x / HLG_SCENE).max(0.0);
-                if l <= 1.0 / 12.0 { (3.0 * l).sqrt() } else { a * (12.0 * l - b).ln() + c }
-            }
-            ColorSpace::Pq => {
-                let (m1, m2, c1, c2, c3) = (0.159_301_76, 78.843_75, 0.835_937_5, 18.851_563, 18.6875);
-                let y = (x * PQ_SCENE_NITS / 10000.0).max(0.0).powf(m1);
-                ((c1 + c2 * y) / (1.0 + c3 * y)).powf(m2)
-            }
-            ColorSpace::SLog3 => {
+            ColorSpace::Hlg => hlg_oetf(x / HLG_SCENE),
+            ColorSpace::Pq => pq_inverse_eotf(x * PQ_SCENE_NITS),
+            ColorSpace::SLog3 | ColorSpace::SLog3SGamut3 => {
                 if x >= 0.01125 {
                     (420.0 + ((x + 0.01) / 0.19).log10() * 261.5) / 1023.0
                 } else {
@@ -376,6 +487,42 @@ impl ColorSpace {
             }
             ColorSpace::LogC3 => {
                 if x > 0.010_591 { 0.247_19 * (5.555_556 * x + 0.052_272).log10() + 0.385_537 } else { 5.367_655 * x + 0.092_809 }
+            }
+            ColorSpace::LogC4 => {
+                let (a, b, c, s, t) = (2_231.826_3, 0.907_135_9, 0.092_864_125, 0.113_597_2, -0.018_057);
+                if x >= t { ((a * x + 64.0).log2() - 6.0) / 14.0 * b + c } else { (x - t) / s }
+            }
+            ColorSpace::CanonLog2 => {
+                let (k, a, c) = (87.099_37, 0.241_360_77, 0.092_864_125);
+                let r = x / 0.9;
+                if r < 0.0 { -a * (-r * k + 1.0).log10() + c } else { a * (r * k + 1.0).log10() + c }
+            }
+            ColorSpace::FLog => {
+                if x >= 0.000_89 { 0.344_676 * (0.555_556 * x + 0.009_468).log10() + 0.790_453 } else { 8.735_631 * x + 0.092_864 }
+            }
+            ColorSpace::FLog2 => {
+                if x >= 0.000_889 { 0.245_281 * (5.555_556 * x + 0.064_829).log10() + 0.384_316 } else { 8.799_461 * x + 0.092_864 }
+            }
+            ColorSpace::AppleLog => {
+                let (r0, rt, c, beta, gamma, delta) = (-0.056_410_88, 0.01, 47.287_113, 0.009_640_52, 0.085_504_79, 0.693_369_45);
+                if x >= rt {
+                    gamma * (x + beta).log2() + delta
+                } else if x >= r0 {
+                    c * (x - r0) * (x - r0)
+                } else {
+                    0.0
+                }
+            }
+            ColorSpace::BmdFilm5 => {
+                let (a, b, c, d, e) = (0.086_928_76, 0.005_494_072, 0.530_013_3, 8.283_606, 0.092_465_75);
+                if x < 0.005 { d * x + e } else { a * (x + b).ln() + c }
+            }
+            ColorSpace::Log3G10 => {
+                let x = x + 0.01;
+                if x < 0.0 { x * 15.1927 } else { 0.224_282 * (x * 155.975_33 + 1.0).log10() }
+            }
+            ColorSpace::DavinciIntermediate => {
+                if x <= 0.002_624_09 { x * 10.444_269 } else { ((x + 0.0075).log2() + 7.0) * 0.073_292_48 }
             }
             ColorSpace::CanonLog3 => {
                 let r = x / 0.9;
@@ -407,6 +554,227 @@ fn filmic(x: f32) -> f32 {
         return x * (0.03 / 0.14);
     }
     (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sortie HDR
+
+/// Courbe de transfert d'une sortie HDR.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HdrTransfer {
+    /// PQ (SMPTE ST 2084) : HDR10, plateformes vidéo, téléviseurs.
+    #[default]
+    Pq,
+    /// HLG (BT.2100) : télévision, téléphones ; s'affiche aussi sur un écran SDR.
+    Hlg,
+}
+
+impl HdrTransfer {
+    pub const ALL: [HdrTransfer; 2] = [HdrTransfer::Pq, HdrTransfer::Hlg];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            HdrTransfer::Pq => "HDR10 — PQ (ST 2084)",
+            HdrTransfer::Hlg => "HDR — HLG (BT.2100)",
+        }
+    }
+}
+
+/// Sortie HDR d'un projet : Rec.2020, PQ ou HLG, jusqu'à `peak` cd/m².
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Hdr {
+    pub transfer: HdrTransfer,
+    /// Luminance de crête visée (cd/m²) : celle de l'écran de mastering.
+    pub peak: f32,
+}
+
+impl Default for Hdr {
+    fn default() -> Self {
+        Hdr { transfer: HdrTransfer::Pq, peak: 1000.0 }
+    }
+}
+
+/// Primaires Rec.709 → Rec.2020 (sortie HDR).
+static REC709_TO_2020: LazyLock<M3> = LazyLock::new(|| conversion(&REC709, &REC2020));
+static REC2020_TO_709: LazyLock<M3> = LazyLock::new(|| conversion(&REC2020, &REC709));
+/// Luminance (au sens de Rec.2020) d'une couleur AP1 linéaire.
+static AP1_LUMA: LazyLock<[f32; 3]> = LazyLock::new(|| {
+    let m = conversion(&AP1, &REC2020);
+    [0, 1, 2].map(|j| LUMA_2020[0] * m[0][j] + LUMA_2020[1] * m[1][j] + LUMA_2020[2] * m[2][j])
+});
+const LUMA_2020: [f32; 3] = [0.2627, 0.6780, 0.0593];
+
+fn dot3(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// Genou de l'aperçu SDR d'une image HDR (lumière relative au blanc de référence), et sa
+/// valeur d'image (0,75^(1/2,4)).
+const PREVIEW_KNEE: f32 = 0.75;
+const PREVIEW_KNEE_VALUE: f32 = 0.887_038;
+
+impl Hdr {
+    /// « HDR10 (PQ) · 1000 cd/m² », « HDR HLG · 1000 cd/m² ».
+    pub fn label(&self) -> String {
+        let t = match self.transfer {
+            HdrTransfer::Pq => "HDR10 (PQ)",
+            HdrTransfer::Hlg => "HDR HLG",
+        };
+        format!("{t} · {} cd/m²", self.peak.round())
+    }
+
+    /// Crête en lumière relative au blanc de référence (4,93 pour 1000 cd/m²).
+    pub fn peak_relative(&self) -> f32 {
+        self.peak.max(REFERENCE_WHITE) / REFERENCE_WHITE
+    }
+
+    /// Valeur d'image de la crête (1,94 pour 1000 cd/m²).
+    pub fn peak_value(&self) -> f32 {
+        display_encode(self.peak_relative())
+    }
+
+    /// Gamma du système HLG pour cette crête (1,2 à 1000 cd/m², BT.2390).
+    fn hlg_gamma(&self) -> f32 {
+        1.2 * 1.111f32.powf((self.peak.max(100.0) / 1000.0).log2())
+    }
+
+    /// Luminance (cd/m²) d'une valeur d'image.
+    pub fn nits(value: f32) -> f32 {
+        display_decode(value) * REFERENCE_WHITE
+    }
+
+    /// Valeur d'image d'une luminance (cd/m²).
+    pub fn value_of_nits(nits: f32) -> f32 {
+        display_encode(nits / REFERENCE_WHITE)
+    }
+
+    /// Signal PQ (0..1) d'une luminance : l'échelle des oscilloscopes HDR.
+    pub fn pq_signal(nits: f32) -> f32 {
+        pq_inverse_eotf(nits)
+    }
+
+    /// Couleur d'image (Rec.709 étendu, codée écran) → signal de sortie Rec.2020 (0..1), écrêté à
+    /// la crête.
+    pub fn encode(&self, c: [f32; 3]) -> [f32; 3] {
+        let nits = mul3(&REC709_TO_2020, c.map(display_decode)).map(|v| (v * REFERENCE_WHITE).clamp(0.0, self.peak));
+        match self.transfer {
+            HdrTransfer::Pq => nits.map(pq_inverse_eotf),
+            HdrTransfer::Hlg => {
+                // OOTF inverse (BT.2100) : lumière d'écran → lumière de scène.
+                let y = dot3(LUMA_2020, nits);
+                if y <= 0.0 {
+                    return [0.0; 3];
+                }
+                let g = self.hlg_gamma();
+                let k = fpow(y / self.peak, (1.0 - g) / g) / self.peak;
+                nits.map(|v| hlg_oetf(v * k))
+            }
+        }
+    }
+
+    /// Signal de sortie → couleur d'image (inverse de [`Hdr::encode`] sous la crête).
+    pub fn decode(&self, s: [f32; 3]) -> [f32; 3] {
+        let nits = match self.transfer {
+            HdrTransfer::Pq => s.map(pq_eotf),
+            HdrTransfer::Hlg => {
+                let e = s.map(hlg_inverse_oetf);
+                let y = dot3(LUMA_2020, e);
+                let k = self.peak * fpow(y, self.hlg_gamma() - 1.0);
+                e.map(|v| v * k)
+            }
+        };
+        mul3(&REC2020_TO_709, nits.map(|v| v / REFERENCE_WHITE)).map(display_encode)
+    }
+
+    /// Image entière → RVB 16 bits petit-boutiste (`rgb48le`) pour l'encodeur, composée sur du
+    /// noir ; partagée entre les cœurs.
+    pub fn rgb48(&self, frame: &Frame) -> Vec<u8> {
+        let pixels = frame.pixels();
+        let mut out = vec![0u8; pixels.len() * 6];
+        par_chunks(&mut out, 6, |start, chunk| {
+            for (i, px) in chunk.chunks_exact_mut(6).enumerate() {
+                let p = pixels[start / 6 + i];
+                let s = self.encode([p.r, p.g, p.b]);
+                for (k, v) in s.into_iter().enumerate() {
+                    let q = (v.clamp(0.0, 1.0) * 65535.0 + 0.5) as u16;
+                    px[2 * k..2 * k + 2].copy_from_slice(&q.to_le_bytes());
+                }
+            }
+        });
+        out
+    }
+
+    /// Aperçu sur un écran SDR : les hautes lumières au-delà de 0,75 × le blanc de référence
+    /// sont ramenées en douceur sous 1,0 (la crête tombe juste sur 1,0), teintes conservées.
+    pub fn to_sdr(&self, c: [f32; 3]) -> [f32; 3] {
+        // Presque toute l'image est sous le genou : un seul test, sans calcul.
+        if c[0].max(c[1]).max(c[2]) <= PREVIEW_KNEE_VALUE {
+            return c;
+        }
+        let lin = c.map(display_decode);
+        let m = lin[0].max(lin[1]).max(lin[2]);
+        let k = PREVIEW_KNEE;
+        let u = (m - k) / (1.0 - k);
+        let w = self.preview_span();
+        let f = k + (1.0 - k) * (u * (1.0 + u / (w * w)) / (1.0 + u)).min(1.0);
+        let r = f / m;
+        lin.map(|v| display_encode(v * r))
+    }
+
+    /// Inverse de [`Hdr::to_sdr`] : la couleur d'image d'un point de l'aperçu (pipette).
+    pub fn from_sdr(&self, c: [f32; 3]) -> [f32; 3] {
+        if c[0].max(c[1]).max(c[2]) <= PREVIEW_KNEE_VALUE {
+            return c;
+        }
+        let lin = c.map(display_decode);
+        let m = lin[0].max(lin[1]).max(lin[2]);
+        let k = PREVIEW_KNEE;
+        let f = ((m - k) / (1.0 - k)).clamp(0.0, 1.0);
+        // u (1 + u / w²) / (1 + u) = f  ⇔  u² / w² + (1 − f) u − f = 0.
+        let w2 = self.preview_span().powi(2);
+        let u = (-(1.0 - f) + ((1.0 - f).powi(2) + 4.0 * f / w2).sqrt()) * w2 / 2.0;
+        let r = (k + (1.0 - k) * u) / m;
+        lin.map(|v| display_encode(v * r))
+    }
+
+    /// Étendue des hautes lumières de l'aperçu, du genou à la crête (en largeurs du genou au blanc).
+    fn preview_span(&self) -> f32 {
+        ((self.peak_relative() - PREVIEW_KNEE) / (1.0 - PREVIEW_KNEE)).max(1.0)
+    }
+}
+
+/// Rendu des sources « scène » vers une sortie HDR (lumière relative au blanc de référence).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum HdrRender {
+    /// Lumière × `scale` (PQ : exactement l'inverse du décodage).
+    Linear(f32),
+    /// Comme `Linear`, avec un épaulement qui mène les hautes lumières vers la crête.
+    Shoulder(f32, f32),
+    /// Lumière de scène HLG → écran par l'OOTF de BT.2100.
+    Hlg { peak: f32, gamma: f32 },
+}
+
+impl HdrRender {
+    fn apply(self, lin: [f32; 3]) -> [f32; 3] {
+        match self {
+            HdrRender::Linear(k) => lin.map(|v| v * k),
+            HdrRender::Shoulder(k, p) => lin.map(|v| shoulder(v * k, p)),
+            HdrRender::Hlg { peak, gamma } => {
+                let e = lin.map(|v| v / HLG_SCENE);
+                let y = dot3(*AP1_LUMA, e);
+                let k = if y > 0.0 { peak * fpow(y, gamma - 1.0) / REFERENCE_WHITE } else { 0.0 };
+                e.map(|v| v * k)
+            }
+        }
+    }
+}
+
+/// Linéaire jusqu'à la moitié de la crête `p`, puis approche exponentielle de `p` (pente continue).
+fn shoulder(d: f32, p: f32) -> f32 {
+    let knee = 0.5 * p;
+    if d <= knee { d } else { knee + (p - knee) * (1.0 - (-(d - knee) / (p - knee)).exp()) }
 }
 
 fn luma709(c: [f32; 3]) -> f32 {
@@ -1059,7 +1427,10 @@ pub struct GradeOp {
     contrast: f32,
     pivot: f32,
     log_wheels: Option<LogWheels>,
+    rendering: Rendering,
     filmic: bool,
+    /// Rendu vers une sortie HDR (remplace le filmique SDR).
+    hdr: Option<HdrRender>,
     /// Lift, gain, 1 / gamma.
     lgg: Option<([f32; 3], [f32; 3], [f32; 3])>,
     tone: Option<[Option<Spline>; 4]>,
@@ -1128,7 +1499,9 @@ impl GradeOp {
             contrast,
             pivot,
             log_wheels,
+            rendering: g.rendering,
             filmic,
+            hdr: None,
             lgg,
             tone,
             color,
@@ -1138,6 +1511,31 @@ impl GradeOp {
             layers,
             identity,
         }
+    }
+
+    /// Pour une sortie HDR (`None` : SDR, rien ne change). Les sources « scène » (log, HLG, PQ)
+    /// visent alors la crête au lieu du blanc SDR : PQ passe tel quel, HLG par l'OOTF de BT.2100,
+    /// le log par un épaulement doux ; le gris 18 % tombe sur 26 cd/m² (BT.2408). Les sources SDR
+    /// ne changent pas : leur blanc devient le blanc de référence.
+    pub fn for_output(mut self, hdr: Option<&Hdr>) -> GradeOp {
+        let Some(h) = hdr else { return self };
+        if !self.scene {
+            return self;
+        }
+        let scene_referred = self.input.is_scene_referred();
+        let scale = if scene_referred { PQ_SCENE_NITS / REFERENCE_WHITE } else { 1.0 };
+        let p = h.peak_relative();
+        self.hdr = Some(match self.rendering {
+            Rendering::None => HdrRender::Linear(scale),
+            Rendering::Filmic => HdrRender::Shoulder(scale, p),
+            Rendering::Auto => match self.input {
+                ColorSpace::Pq => HdrRender::Linear(scale),
+                ColorSpace::Hlg => HdrRender::Hlg { peak: h.peak, gamma: h.hlg_gamma() },
+                _ if scene_referred => HdrRender::Shoulder(scale, p),
+                _ => HdrRender::Linear(scale),
+            },
+        });
+        self
     }
 
     /// Ne change aucun pixel.
@@ -1193,8 +1591,10 @@ impl GradeOp {
                 }
                 lin = x.map(cct_to_lin);
             }
-            if self.filmic {
-                lin = lin.map(filmic);
+            match self.hdr {
+                Some(h) => lin = h.apply(lin),
+                None if self.filmic => lin = lin.map(filmic),
+                None => {}
             }
             c = mul3(&self.to_709, lin).map(display_encode);
         } else if let Some((lut, k, LutStage::Source)) = &self.lut {
@@ -1363,6 +1763,84 @@ mod tests {
         // HLG : 38 % = gris, 75 % = blanc diffus.
         assert!((ColorSpace::Hlg.decode(0.38) - 0.18).abs() < 0.005);
         assert!((ColorSpace::Hlg.decode(0.75) - 0.99).abs() < 0.02);
+        // Log récents (gris publiés, ou fixés par construction : 1/3 pour Log3G10).
+        assert!((ColorSpace::LogC4.encode(0.18) - 0.278_396).abs() < 1e-4);
+        assert!((ColorSpace::FLog.encode(0.18) - 470.0 / 1023.0).abs() < 1e-3);
+        assert!((ColorSpace::Log3G10.encode(0.18) - 1.0 / 3.0).abs() < 1e-4);
+        assert!((ColorSpace::DavinciIntermediate.encode(0.18) - 0.336).abs() < 1e-3);
+        assert!((ColorSpace::BmdFilm5.encode(0.18) - 0.3836).abs() < 1e-3);
+        assert!((ColorSpace::AppleLog.encode(0.18) - 0.4883).abs() < 1e-3);
+        // Courbes continues à leurs raccords (une marche se verrait dans les ombres).
+        for (cs, cut) in [(ColorSpace::LogC4, -0.018_057), (ColorSpace::FLog, 0.000_89), (ColorSpace::FLog2, 0.000_889), (ColorSpace::AppleLog, 0.01), (ColorSpace::BmdFilm5, 0.005), (ColorSpace::DavinciIntermediate, 0.002_624_09), (ColorSpace::Log3G10, -0.01)] {
+            let (a, b) = (cs.encode(cut - 1e-5), cs.encode(cut + 1e-5));
+            assert!((a - b).abs() < 1e-3, "{cs:?} : {a} / {b}");
+        }
+    }
+
+    #[test]
+    fn hdr_output_passes_hdr_sources_through_and_puts_sdr_white_at_203_nits() {
+        let pq = Hdr::default();
+        let hlg = Hdr { transfer: HdrTransfer::Hlg, peak: 1000.0 };
+        // Une source PQ (ou HLG) sans réglage ressort à l'identique d'un projet PQ (ou HLG).
+        for (input, out) in [(ColorSpace::Pq, pq), (ColorSpace::Hlg, hlg)] {
+            let op = GradeOp::new(&Grade::default(), Time::ZERO, input, None).for_output(Some(&out));
+            for s in [[0.3, 0.5, 0.7], [0.62, 0.62, 0.62], [0.1, 0.05, 0.2], [0.0, 0.0, 0.0]] {
+                let back = out.encode(op.pixel(s));
+                assert!(close(back, s, 2e-3), "{input:?} : {s:?} → {back:?}");
+            }
+        }
+        // Blanc SDR (titres, générateurs) = blanc de référence : PQ 58 %, HLG 75 % (BT.2408).
+        assert!(close(pq.encode([1.0; 3]), [0.5807; 3], 1e-3), "{:?}", pq.encode([1.0; 3]));
+        assert!(close(hlg.encode([1.0; 3]), [0.75; 3], 3e-3), "{:?}", hlg.encode([1.0; 3]));
+        // Retour : decode ∘ encode = identité sous la crête, couleurs hors Rec.709 comprises.
+        for out in [pq, hlg] {
+            for c in [[0.4, 0.2, 0.9], [1.5, 1.2, 1.0], [-0.05, 0.8, 0.3]] {
+                assert!(close(out.decode(out.encode(c)), c, 3e-3), "{out:?} {c:?} → {:?}", out.decode(out.encode(c)));
+            }
+            // Au-delà de la crête : écrêté.
+            assert!(close(out.encode([5.0; 3]), out.encode([out.peak_value(); 3]), 1e-4));
+        }
+        // Log : le gris 18 % tombe sur 26 cd/m², une haute lumière extrême reste sous la crête.
+        let op = GradeOp::new(&Grade::default(), Time::ZERO, ColorSpace::SLog3, None).for_output(Some(&pq));
+        let grey = op.pixel([ColorSpace::SLog3.encode(0.18); 3].map(|v| (v * 1023.0 - 64.0) / 876.0));
+        assert!((Hdr::nits(grey[1]) - 26.0).abs() < 1.0, "{}", Hdr::nits(grey[1]));
+        let hot = op.pixel([ColorSpace::SLog3.encode(40.0); 3].map(|v| (v * 1023.0 - 64.0) / 876.0));
+        let nits = Hdr::nits(hot[1]);
+        assert!(nits > 850.0 && nits <= 1000.0, "{nits}");
+        // Sans sortie HDR, rien ne change (filmique SDR).
+        let sdr = GradeOp::new(&Grade::default(), Time::ZERO, ColorSpace::SLog3, None).for_output(None);
+        assert!(sdr.pixel([0.9; 3])[0] < 1.0);
+    }
+
+    #[test]
+    fn hdr_preview_rolls_highlights_off_below_white() {
+        let h = Hdr::default();
+        let mid = [0.5, 0.4, 0.3];
+        assert_eq!(h.to_sdr(mid), mid);
+        let peak = h.to_sdr([h.peak_value(); 3]);
+        assert!(close(peak, [1.0; 3], 1e-3), "{peak:?}");
+        let mut last = 0.0;
+        for i in 0..=40 {
+            let v = i as f32 / 40.0 * h.peak_value();
+            let o = h.to_sdr([v; 3])[0];
+            assert!(o >= last - 1e-6 && o <= 1.0 + 1e-4, "{v} → {o}");
+            last = o;
+        }
+        assert!((PREVIEW_KNEE_VALUE - display_encode(PREVIEW_KNEE)).abs() < 1e-6);
+        // La pipette retrouve la couleur d'image sous l'aperçu.
+        for c in [[0.5, 0.4, 0.3], [1.2, 0.9, 0.5], [1.8, 1.7, 1.6], [0.95, 0.95, 0.95]] {
+            assert!(close(h.from_sdr(h.to_sdr(c)), c, 2e-3), "{c:?} → {:?}", h.from_sdr(h.to_sdr(c)));
+        }
+        // Teinte conservée : le rapport des composantes linéaires ne change pas.
+        let c = h.to_sdr([1.6, 1.2, 0.8]).map(display_decode);
+        let src = [1.6f32, 1.2, 0.8].map(display_decode);
+        assert!((c[1] / c[0] - src[1] / src[0]).abs() < 1e-3);
+        // Image entière en 16 bits : blanc de référence PQ = 0,5807 × 65535.
+        let f = Frame::filled(4, 2, Rgba::WHITE);
+        let bytes = h.rgb48(&f);
+        assert_eq!(bytes.len(), 4 * 2 * 6);
+        let v = u16::from_le_bytes([bytes[6], bytes[7]]) as f32 / 65535.0;
+        assert!((v - 0.5807).abs() < 1e-3, "{v}");
     }
 
     #[test]

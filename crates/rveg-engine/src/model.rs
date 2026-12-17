@@ -11,7 +11,7 @@ use std::path::PathBuf;
 
 use rveg_core::{Curve, Envelope, FrameRate, Param, PluginRef, Time, VelocityMap};
 use rveg_video::PanCrop;
-use rveg_video::color::Grade;
+use rveg_video::color::{Grade, Hdr};
 use serde::{Deserialize, Serialize};
 
 /// Identifiant stable (média, piste, événement). Ne change jamais, même après déplacement ou
@@ -38,11 +38,14 @@ pub struct ProjectSettings {
     /// Flou de mouvement (`None` = désactivé).
     #[serde(default)]
     pub motion_blur: Option<MotionBlur>,
+    /// Sortie HDR (Rec.2020 PQ ou HLG) ; `None` : SDR Rec.709.
+    #[serde(default)]
+    pub hdr: Option<Hdr>,
 }
 
 impl Default for ProjectSettings {
     fn default() -> Self {
-        ProjectSettings { width: 1920, height: 1080, frame_rate: FrameRate::FPS_30, sample_rate: 48_000, channels: 2, motion_blur: None }
+        ProjectSettings { width: 1920, height: 1080, frame_rate: FrameRate::FPS_30, sample_rate: 48_000, channels: 2, motion_blur: None, hdr: None }
     }
 }
 

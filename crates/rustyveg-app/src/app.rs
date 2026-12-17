@@ -470,6 +470,7 @@ impl App {
     /// vidéo), `audio:N`, `track:N`, `media:N`, `cursor:SECONDES`, `pancrop`, `play`, `quality:N`,
     /// `new` (projet vide), `import:FICHIER`, `place` (média sélectionné au curseur),
     /// `export:FICHIER`, `wait:N` ; couleur : `color`, `scopes:N`, `compare:F`, `zebra`, `output`,
+    /// `hdr:CRÊTE` (sortie HDR10 PQ, 1000 cd/m² par défaut), `hlg:CRÊTE` (sortie HLG),
     /// `layout:N` (disposition toute prête), `looks` (section des looks ouverte), `look:N` (le N-ième
     /// look sur l'événement sélectionné), `grade:exposure=1,saturation=1.2` (`layer=sec|ellipse|…` : voir `color_ui::apply_text`),
     /// `pick` (pipette), `qpick` (pipette du qualificateur), `clayer:N` (couche réglée), `cwin:N`
@@ -535,6 +536,13 @@ impl App {
                     }
                 }
                 "zebra" => self.st.zebra = true,
+                "hdr" | "hlg" => {
+                    let transfer = if k == "hlg" { rveg_video::color::HdrTransfer::Hlg } else { rveg_video::color::HdrTransfer::Pq };
+                    let peak = v.parse().unwrap_or(1000.0);
+                    let mut s = self.st.doc.project.settings.clone();
+                    s.hdr = Some(rveg_video::color::Hdr { transfer, peak });
+                    self.st.doc.edit("Sortie HDR", |p| p.settings = s);
+                }
                 "output" => self.st.color_target = Some(FxTarget::VideoOutput),
                 "grade" => color_ui::apply_text(&mut self.st, v),
                 "pick" => self.st.pick = Some(Pick::WhiteBalance),
@@ -1002,7 +1010,12 @@ impl App {
                 if self.preview.is_ready(frame) { "" } else { " (rendu…)" },
                 self.preview.last_ms
             );
+            let hdr = s.hdr;
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if let Some(h) = hdr {
+                    ui.label(egui::RichText::new(h.label()).size(12.0).strong().color(Color32::from_rgb(255, 196, 120)))
+                        .on_hover_text("Projet HDR : sur cet écran SDR, les hautes lumières au-delà du blanc sont adoucies dans l'aperçu.\nLes oscilloscopes et l'export gardent l'image entière.\nRéglage : propriétés du projet (Alt+Entrée).");
+                }
                 ui.add(egui::Label::new(egui::RichText::new(info).size(12.0).color(Color32::GRAY)).truncate());
             });
         });
@@ -1070,7 +1083,10 @@ impl App {
         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
         if self.st.zebra {
             if let Some((stamp, image)) = self.preview.shown() {
-                let tex = self.scopes.zebra(&ctx, stamp, image);
+                // En HDR, les zébras lisent le signal de l'image (ce qui touche la crête).
+                let hdr = self.st.doc.project.settings.hdr;
+                let levels = self.preview.shown_signal().filter(|_| hdr.is_some()).unwrap_or(image);
+                let tex = self.scopes.zebra(&ctx, stamp, levels, scopes::zebra_threshold(hdr.as_ref()));
                 ui.painter().image(tex.id(), img, uv, Color32::WHITE);
             }
         }
@@ -1114,6 +1130,8 @@ impl App {
             if resp.clicked() {
                 if let (Some(p), Some((_, image))) = (resp.interact_pointer_pos(), self.preview.shown()) {
                     let rgb = scopes::sample(image, (p.x - img.left()) / img.width(), (p.y - img.top()) / img.height());
+                    // En HDR, l'aperçu est adouci : on retrouve la couleur de l'image.
+                    let rgb = self.st.doc.project.settings.hdr.map_or(rgb, |h| h.from_sdr(rgb));
                     color_ui::picked(&mut self.st, pick, rgb);
                 }
                 self.st.pick = None;
@@ -1428,7 +1446,7 @@ impl Panels<'_> {
             Tab::Fx => inspector::fx_panel(ui, st),
             Tab::Project => inspector::project_panel(ui, st),
             Tab::Color => self.color.show(ui, st),
-            Tab::Scopes => self.scopes.show(ui, st, self.preview.shown()),
+            Tab::Scopes => self.scopes.show(ui, st, self.preview.shown(), self.preview.shown_signal()),
             Tab::Gallery => self.gallery.show(ui, st),
         }
     }
