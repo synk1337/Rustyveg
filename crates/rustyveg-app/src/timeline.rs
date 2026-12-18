@@ -10,6 +10,8 @@
 //!   les événements ; glisser la ligne ou un point, double-clic = point, clic droit = courbe ;
 //! - superposer deux événements : fondu enchaîné automatique ; y déposer une transition : la changer ;
 //! - clic droit sur la barre d'un fondu, dedans, ou dans un chevauchement : sa courbe ;
+//! - point de vélocité : sa vitesse au survol ; clic droit : la taper (champ déjà sélectionné),
+//!   vitesses toutes faites, supprimer, courbe ;
 //! - glisser près d'un bord : la timeline défile d'elle-même ;
 //! - molette : zoom autour de la souris ; Ctrl + molette : pistes ; Maj + molette : défilement ;
 //!   Ctrl + Maj + molette : curseur (ou bord en rognage au clavier) ; avec Alt : image par image ;
@@ -23,7 +25,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use rveg_core::{Curve, Envelope, FrameRate, PluginRef, Time};
+use rveg_core::{Curve, Envelope, FrameRate, MAX_VELOCITY, MIN_VELOCITY, PluginRef, Time};
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::{Fade, Id, Project, VideoEvent};
 use rveg_video::VideoSource;
@@ -221,6 +223,8 @@ pub struct Timeline {
     drag: Drag,
     context: Option<Id>,
     context_key: Option<(Id, usize)>,
+    /// Champ « Vitesse » du menu d'un point de vélocité : texte tapé, et déjà mis au clavier ?
+    vel_entry: (String, bool),
     /// Clic droit dans la bande de la région.
     context_region: bool,
     /// Clic droit dans un fondu ou un chevauchement.
@@ -280,6 +284,7 @@ impl Default for Timeline {
             drag: Drag::None,
             context: None,
             context_key: None,
+            vel_entry: (String::new(), false),
             context_region: false,
             context_fade: None,
             context_env: None,
@@ -1524,7 +1529,14 @@ impl Timeline {
                 (Zone::Left | Zone::Right, _) => ui.ctx().set_cursor_icon(if modifiers.ctrl && h.zone == Zone::Right && h.kind == Kind::Video { CursorIcon::ResizeColumn } else { CursorIcon::ResizeHorizontal }),
                 (Zone::FadeIn | Zone::FadeOut, _) => ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal),
                 (Zone::Body, Drag::None) => ui.ctx().set_cursor_icon(CursorIcon::Grab),
-                (Zone::VelKey(_), _) => ui.ctx().set_cursor_icon(CursorIcon::Crosshair),
+                (Zone::VelKey(i), drag) => {
+                    ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+                    // Au survol, la vitesse du point, rien d'autre.
+                    let key = edit::video_event(&st.doc.project, h.id).and_then(|e| e.velocity.as_ref()).and_then(|env| env.keys().get(i));
+                    if let (Some(k), Drag::None) = (key, drag) {
+                        resp.clone().on_hover_text_at_pointer(velocity_text(k.value));
+                    }
+                }
                 (Zone::VelLine, Drag::None) => ui.ctx().set_cursor_icon(CursorIcon::PointingHand),
                 (Zone::EnvKey(env, i), Drag::None) => {
                     ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
@@ -1655,6 +1667,11 @@ impl Timeline {
             self.context_region = resp.interact_pointer_pos().is_some_and(|p| region_bar.contains(p));
             let hit = resp.interact_pointer_pos().filter(|_| !self.context_region).and_then(|p| self.hit(&st.doc.project, rows, lane_left, p));
             self.context_key = hit.and_then(|h| if let Zone::VelKey(i) = h.zone { Some((h.id, i)) } else { None });
+            if let Some((id, i)) = self.context_key {
+                // Champ « Vitesse » du menu : la valeur du point, toute sélectionnée.
+                let v = edit::video_event(&st.doc.project, id).and_then(|e| e.velocity.as_ref()).and_then(|env| env.keys().get(i)).map_or(1.0, |k| k.value);
+                self.vel_entry = (velocity_number(v), false);
+            }
             let t = Time::from_seconds(resp.interact_pointer_pos().map_or(0.0, |p| self.t_of(lane_left, p.x)).max(0.0));
             self.context_env = hit.and_then(|h| match h.zone {
                 Zone::EnvKey(env, i) => Some(EnvContext { kind: h.kind, track: h.id, env, key: Some(i), t }),
@@ -1679,7 +1696,7 @@ impl Timeline {
         resp.context_menu(|ui| match (context, context_key, context_fade) {
             _ if context_region => region_menu(ui, st),
             _ if context_env.is_some() => env_menu(ui, st, context_env.expect("enveloppe")),
-            (_, Some((id, index)), _) => velocity_key_menu(ui, st, id, index),
+            (_, Some((id, index)), _) => velocity_key_menu(ui, st, id, index, &mut self.vel_entry),
             (_, None, Some(spot)) => fade_menu(ui, st, spot),
             (Some(id), None, None) => event_menu(ui, st, id),
             (None, None, None) => {
@@ -2174,35 +2191,98 @@ fn fade_menu(ui: &mut egui::Ui, st: &mut State, spot: FadeSpot) {
     }
 }
 
-/// Menu d'un point de l'enveloppe de vélocité.
-fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize) {
+/// Nombre d'un pourcentage de vitesse, à la française : « 250 », « 37,5 », « −100 ».
+fn velocity_number(v: f64) -> String {
+    let p = (v * 1000.0).round() / 10.0;
+    let digits = if p.fract() == 0.0 { format!("{:.0}", p.abs()) } else { format!("{:.1}", p.abs()).replace('.', ",") };
+    if p < 0.0 { format!("−{digits}") } else { digits }
+}
+
+/// Vitesse d'un point de vélocité : « 250 % ».
+fn velocity_text(v: f64) -> String {
+    format!("{} %", velocity_number(v))
+}
+
+/// Pourcentage tapé (« 250 », « 37,5 % », « -100 ») ; `None` si ce n'est pas un nombre.
+fn parse_percent(text: &str) -> Option<f64> {
+    let t = text.trim().trim_end_matches('%').trim().replace(',', ".").replace('−', "-");
+    t.parse::<f64>().ok().filter(|p| p.is_finite())
+}
+
+/// Menu d'un point de l'enveloppe de vélocité. En haut, ce qui sert le plus : la vitesse à taper
+/// (champ déjà sélectionné : on tape, Entrée), des vitesses toutes faites et la suppression ; en
+/// dessous, la courbe vers le point suivant.
+fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize, (text, focused): &mut (String, bool)) {
     let Some(key) = edit::video_event(&st.doc.project, id).and_then(|e| e.velocity.as_ref()).and_then(|env| env.keys().get(index).cloned()) else {
         ui.close();
         return;
     };
-    ui.label(format!("Point de vélocité : {:.0} %", key.value * 100.0));
-    ui.separator();
+    ui.set_min_width(250.0);
     type Change = Box<dyn FnOnce(&mut Envelope<f64>)>;
     let mut change: Option<Change> = None;
-    for c in Curve::ALL {
-        if ui.selectable_label(key.curve == c, c.label()).clicked() {
-            change = Some(Box::new(move |env| env.set_curve(index, c)));
+    let t = key.time;
+    let set = move |v: f64| -> Change {
+        Box::new(move |env: &mut Envelope<f64>| {
+            env.move_key(index, t, v);
+        })
+    };
+    let typed = parse_percent(text);
+    ui.horizontal(|ui| {
+        ui.label("Vitesse");
+        let mut out = egui::TextEdit::singleline(text).desired_width(70.0).align(Align2::RIGHT_CENTER).show(ui);
+        let r = out.response.response.clone();
+        if !*focused {
+            // Comme Ctrl+G : la valeur est toute sélectionnée, ce qu'on tape la remplace.
+            r.request_focus();
+            let n = text.chars().count();
+            out.state.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(n))));
+            out.state.store(ui.ctx(), r.id);
+            *focused = true;
         }
-    }
-    ui.separator();
-    for (label, v) in [("100 % (normal)", 1.0), ("0 % (arrêt sur image)", 0.0), ("−100 % (marche arrière)", -1.0), ("50 %", 0.5), ("200 %", 2.0)] {
-        if ui.button(label).clicked() {
-            let t = key.time;
-            change = Some(Box::new(move |env| {
-                env.move_key(index, t, v);
-            }));
+        ui.label("%");
+        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if (enter || ui.add_enabled(typed.is_some(), egui::Button::new("OK")).clicked())
+            && let Some(p) = typed
+        {
+            change = Some(set((p / 100.0).clamp(MIN_VELOCITY, MAX_VELOCITY)));
         }
+    });
+    match typed {
+        None if !text.trim().is_empty() => {
+            ui.colored_label(Color32::from_rgb(255, 140, 120), "Tapez un pourcentage, par exemple 250");
+        }
+        Some(p) if !(MIN_VELOCITY * 100.0..=MAX_VELOCITY * 100.0).contains(&p) => {
+            ui.colored_label(Color32::from_rgb(255, 200, 110), "De −100 % (marche arrière) à 1000 % : ramené à la limite");
+        }
+        _ => {}
     }
-    ui.separator();
+    let current = |v: f64| (key.value - v).abs() < 1e-9;
+    ui.horizontal(|ui| {
+        for v in [0.25, 0.5, 1.0, 2.0, 4.0] {
+            if ui.selectable_label(current(v), velocity_text(v)).clicked() {
+                change = Some(set(v));
+            }
+        }
+    });
+    ui.horizontal(|ui| {
+        if ui.selectable_label(current(0.0), "Arrêt sur image (0 %)").clicked() {
+            change = Some(set(0.0));
+        }
+        if ui.selectable_label(current(-1.0), "Arrière (−100 %)").clicked() {
+            change = Some(set(-1.0));
+        }
+    });
     if ui.button("Supprimer le point").clicked() {
         change = Some(Box::new(move |env| {
             env.remove(index);
         }));
+    }
+    ui.separator();
+    ui.weak("Courbe jusqu'au point suivant");
+    for c in Curve::ALL {
+        if ui.selectable_label(key.curve == c, c.label()).clicked() {
+            change = Some(Box::new(move |env| env.set_curve(index, c)));
+        }
     }
     if let Some(f) = change {
         st.doc.edit("Vélocité", |p| {
@@ -2967,5 +3047,23 @@ mod tests {
         assert_eq!(TrackEnv::Opacity.value_of_frac(0.99), 1.0);
         assert_eq!(TrackEnv::Volume.text(SILENCE_DB), "−∞ dB");
         assert_eq!(TrackEnv::Pan.text(-0.74), "74 % gauche");
+    }
+
+    /// Vitesse d'un point de vélocité : affichée au survol, tapée dans son menu.
+    #[test]
+    fn velocity_percent_text_and_typing() {
+        assert_eq!(velocity_text(2.5), "250 %");
+        assert_eq!(velocity_text(0.375), "37,5 %");
+        assert_eq!(velocity_text(-1.0), "−100 %");
+        assert_eq!(velocity_text(0.0), "0 %");
+        for (typed, percent) in [("250", 250.0), (" 37,5 % ", 37.5), ("-100", -100.0), ("−50%", -50.0), ("12.5", 12.5)] {
+            assert_eq!(parse_percent(typed), Some(percent), "« {typed} »");
+        }
+        assert_eq!(parse_percent("vite"), None);
+        assert_eq!(parse_percent(""), None);
+        // Ce qui s'affiche se relit tel quel.
+        for v in [0.2, 2.5, -1.0, 0.375, 10.0] {
+            assert_eq!(parse_percent(&velocity_number(v)).map(|p| p / 100.0), Some(v));
+        }
     }
 }

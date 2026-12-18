@@ -1,6 +1,8 @@
 //! Rustyveg — éditeur vidéo.
 //!
-//! `rustyveg [PROJET.rveg]` : ouvre un projet, ou le projet de démonstration ;
+//! `rustyveg [PROJET.rveg]` : ouvre un projet, sinon un projet vide ;
+//! `rustyveg --demo` (ou `RUSTYVEG_DEMO=1`) : part du projet de démonstration, pour le
+//! développement et les vérifications automatiques ;
 //! `rustyveg --version` : affiche la version.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -34,7 +36,9 @@ fn main() -> eframe::Result {
         println!("Rustyveg {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
-    let path = std::env::args_os().nth(1).map(std::path::PathBuf::from);
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    let demo = args.iter().any(|a| a == "--demo") || std::env::var_os("RUSTYVEG_DEMO").is_some();
+    let path = args.into_iter().find(|a| !a.to_string_lossy().starts_with("--")).map(std::path::PathBuf::from);
     // Pavé numérique distingué des chiffres du clavier (raccourcis de Vegas).
     keys::install();
     let icon = egui::IconData { rgba: include_bytes!("../assets/icone-64.rgba").to_vec(), width: 64, height: 64 };
@@ -48,5 +52,5 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default().with_title("Rustyveg").with_icon(icon).with_inner_size(size).with_min_inner_size([900.0, 600.0]),
         ..Default::default()
     };
-    eframe::run_native("Rustyveg", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, path)))))
+    eframe::run_native("Rustyveg", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, path, demo)))))
 }

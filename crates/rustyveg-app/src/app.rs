@@ -453,17 +453,21 @@ impl egui::DroppedFile for ScriptedFile {
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>, path: Option<PathBuf>) -> App {
+    /// `path` : projet à ouvrir ; sinon un projet vide, ou celui de démonstration si `demo`
+    /// (développement : `--demo`).
+    pub fn new(cc: &eframe::CreationContext<'_>, path: Option<PathBuf>, demo: bool) -> App {
         style(&cc.egui_ctx);
+        let empty = || Document::new(Project::new(Default::default()));
         let (doc, status) = match path {
             Some(p) => match Document::open(&p) {
                 Ok(d) => {
                     let status = opened_status(&p, &d);
                     (d, status)
                 }
-                Err(e) => (demo_doc(), format!("Impossible d'ouvrir {} : {e}", p.display())),
+                Err(e) => (empty(), format!("Impossible d'ouvrir {} : {e}", p.display())),
             },
-            None => (demo_doc(), "Projet de démonstration : Espace pour lire, S pour fractionner, Ctrl+Z pour annuler, F1 pour les raccourcis".into()),
+            None if demo => (demo_doc(), "Projet de démonstration : Espace pour lire, S pour fractionner, Ctrl+Z pour annuler, F1 pour les raccourcis".into()),
+            None => (empty(), "Nouveau projet : importez un média (Ctrl+I, ou glissez-le depuis l'Explorateur) · Ctrl+O : ouvrir un projet · F1 : raccourcis".into()),
         };
         let mut st = State::new(doc);
         st.status = status;
@@ -1702,6 +1706,7 @@ Région de rendu : glisser dans le vide des pistes, la bande du haut, ou Ctrl + 
   points bleus = ajuster ; double-clic dans la bande du haut = enlever ; une fois tracée, la tête de lecture est à son début et Espace la lit
   jusqu'à sa fin (« ▶ ») ; cliquer ailleurs : lecture normale
 Vélocité : clic droit sur l'événement → enveloppe ; double-clic sur la ligne : point
+  survol d'un point : sa vitesse ; clic droit dessus : taper la vitesse (Entrée), vitesses toutes faites, supprimer, courbe
 Enveloppes de piste (V, P ou clic droit sur l'en-tête) : glisser la ligne = monter / descendre ; double-clic = point ;
   glisser un point ; clic droit = courbe, supprimer, masquer
 Pan/Crop, effets et étalonnage d'un clip : ses icônes en haut à droite (panneaux « Pan/Crop », « Effets », « Couleur »)
