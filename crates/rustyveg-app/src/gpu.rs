@@ -1061,8 +1061,11 @@ mod tests {
     use rveg_video::color::{ColorSpace, Grade, Wheel};
     use rveg_video::CropRect;
 
+    /// La carte de la machine. Le rendu logiciel (WARP) seulement avec RUSTYVEG_GPU_LOGICIEL=1 :
+    /// sur les machines d'intégration GitHub, sans carte, ces essais ont planté (violation
+    /// d'accès) ; ils y passent dans une étape à part, non bloquante.
     fn gpu() -> Option<Gpu> {
-        match Gpu::new(true) {
+        match Gpu::new(std::env::var_os("RUSTYVEG_GPU_LOGICIEL").is_some()) {
             Ok(g) => {
                 eprintln!("essai sur {}", g.name);
                 Some(g)

@@ -34,6 +34,23 @@ jobs:
       - name: Tests
         run: cargo test --workspace --release
 
+      # Tests GPU = CPU sur le rendu logiciel de Windows (WARP) : ils ont planté sur ces machines
+      # (violation d'accès) ; essayés ici à part, sans bloquer, avec le compilateur de shaders
+      # choisi par défaut puis avec FXC, le temps de comprendre.
+      - name: Tests GPU sur rendu logiciel (non bloquant)
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          RUSTYVEG_GPU_LOGICIEL: "1"
+        run: |
+          Get-Command dxcompiler.dll -All -ErrorAction SilentlyContinue | ForEach-Object Source
+          cargo test -p rustyveg-app --release -- gpu:: --nocapture --test-threads=1
+          if ($LASTEXITCODE -ne 0) {
+            $env:WGPU_DX12_COMPILER = "fxc"
+            cargo test -p rustyveg-app --release -- gpu:: --nocapture --test-threads=1
+          }
+          exit $LASTEXITCODE
+
       - name: Clippy
         run: cargo clippy --workspace --release --all-targets
 
