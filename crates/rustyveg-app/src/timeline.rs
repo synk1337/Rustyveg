@@ -1396,8 +1396,6 @@ impl Timeline {
                 painter.rect_stroke(r, 1.0, Stroke::new(1.0, Color32::BLACK), StrokeKind::Outside);
             }
         }
-        let label = format!("{:.0} %", env.value_at(Time::from_seconds(((a - x0) / self.px_per_sec) as f64)) * 100.0);
-        painter.text(pos2(a + 4.0, bottom + 1.0), Align2::LEFT_BOTTOM, label, FontId::proportional(10.0), green);
     }
 
     fn scrollbar(&mut self, ui: &mut egui::Ui, st: &State, painter: &egui::Painter, bar: Rect) {
@@ -1531,10 +1529,11 @@ impl Timeline {
                 (Zone::Body, Drag::None) => ui.ctx().set_cursor_icon(CursorIcon::Grab),
                 (Zone::VelKey(i), drag) => {
                     ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
-                    // Au survol, la vitesse du point, rien d'autre.
+                    // Au survol, la vitesse du point, rien d'autre, et tout de suite : dessinée
+                    // comme pendant un glisser, sans le délai d'une infobulle.
                     let key = edit::video_event(&st.doc.project, h.id).and_then(|e| e.velocity.as_ref()).and_then(|env| env.keys().get(i));
-                    if let (Some(k), Drag::None) = (key, drag) {
-                        resp.clone().on_hover_text_at_pointer(velocity_text(k.value));
+                    if let (Some(k), Drag::None, Some(p)) = (key, drag, resp.hover_pos()) {
+                        drag_tip(ui, p, velocity_text(k.value), Color32::from_rgb(120, 255, 150));
                     }
                 }
                 (Zone::VelLine, Drag::None) => ui.ctx().set_cursor_icon(CursorIcon::PointingHand),
@@ -2464,8 +2463,9 @@ fn source_frame(e: &VideoEvent, src: &dyn VideoSource, local: Time) -> i64 {
     ((s * 10.0).floor() / 10.0 * fps).floor() as i64
 }
 
-/// Petite étiquette près de la souris pendant un glisser (durée du fondu, valeur de vélocité),
-/// sur fond sombre pour rester lisible au-dessus de la règle et des vignettes.
+/// Petite étiquette près de la souris pendant un glisser (durée du fondu, valeur de vélocité) ou
+/// au survol d'un point de vélocité, sur fond sombre pour rester lisible au-dessus de la règle et
+/// des vignettes. Dessinée à l'image près, sans délai d'infobulle.
 fn drag_tip(ui: &egui::Ui, p: Pos2, text: String, color: Color32) {
     let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("rveg_drag_tip")));
     let galley = painter.layout_no_wrap(text, FontId::proportional(12.5), color);

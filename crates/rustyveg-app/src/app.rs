@@ -1374,6 +1374,26 @@ impl App {
 impl eframe::App for App {
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
         let Some(c) = &mut self.capture else { return };
+        // Seuls les gestes du script comptent : la vraie souris (et le vrai clavier) de qui se
+        // sert du PC pendant la vérification ne doivent pas déplacer le pointeur simulé.
+        raw.events.retain(|e| {
+            !matches!(
+                e,
+                egui::Event::PointerMoved(_)
+                    | egui::Event::MouseMoved(_)
+                    | egui::Event::PointerButton { .. }
+                    | egui::Event::PointerGone
+                    | egui::Event::MouseWheel { .. }
+                    | egui::Event::Key { .. }
+                    | egui::Event::Text(_)
+                    | egui::Event::ModifiersChanged(_)
+                    | egui::Event::Copy
+                    | egui::Event::Cut
+                    | egui::Event::Paste(_)
+                    | egui::Event::Zoom(_)
+                    | egui::Event::Touch { .. }
+            )
+        });
         // Fichiers « glissés depuis l'Explorateur » : ils survolent la fenêtre à chaque image.
         raw.hovered_files = c.files.iter().map(|p| egui::HoveredFile { path: Some(p.clone()), ..Default::default() }).collect();
         if c.frames < 20 {
