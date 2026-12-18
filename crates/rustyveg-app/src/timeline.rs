@@ -14,6 +14,7 @@
 //! - molette : zoom autour de la souris ; Ctrl + molette : pistes ; Maj + molette : défilement ;
 //!   Ctrl + Maj + molette : curseur (ou bord en rognage au clavier) ; avec Alt : image par image ;
 //! - Maj + clic : sélection par plage ; Ctrl + Maj + glisser sur un événement : région ;
+//!   double-clic sur un événement : région sur toute son étendue ;
 //! - clic dans la règle : déplacer le curseur ; clic droit : menu de l'événement ;
 //! - glisser-déposer depuis les panneaux : médias, effets, transitions ; depuis l'Explorateur :
 //!   des fichiers, posés là où on les lâche. Un média glissé montre son fantôme : la place qu'il
@@ -1634,6 +1635,15 @@ impl Timeline {
                             edit::add_key_keeping_value(e, t);
                         }
                     });
+                }
+                // Comme Vegas : la région de rendu prend l'étendue du clip, la tête de lecture
+                // va à son début (Espace le lit jusqu'à sa fin).
+                Some(Hit { id, zone: Zone::Body | Zone::Left | Zone::Right, .. }) => {
+                    if let Some((a, b, _)) = edit::span(&st.doc.project, id).filter(|(a, b, _)| a < b) {
+                        st.region = Some((a, b));
+                        st.use_region();
+                        st.status = format!("Région de rendu sur le clip : {} → {} ({})  ·  Espace : le lire  ·  Maj+B : aperçu RAM", rate.timecode(a), rate.timecode(b), rate.timecode(b - a));
+                    }
                 }
                 _ => {}
             }

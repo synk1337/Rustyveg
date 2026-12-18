@@ -1696,7 +1696,8 @@ Médias : les glisser du panneau « Médias du projet » ou de l'Explorateur Win
   d'un projet neuf propose d'y régler le projet (taille, cadence)
 Aperçu RAM (Maj+B) : la région (sinon 10 s au curseur) est calculée en mémoire, puis lue sans à-coups
 Région de rendu : glisser dans le vide des pistes, la bande du haut, ou Ctrl + Maj + glisser sur un événement ;
-  points bleus = ajuster ; double-clic = enlever ; une fois tracée, la tête de lecture est à son début et Espace la lit
+  double-clic sur un clip : région sur tout le clip ;
+  points bleus = ajuster ; double-clic dans la bande du haut = enlever ; une fois tracée, la tête de lecture est à son début et Espace la lit
   jusqu'à sa fin (« ▶ ») ; cliquer ailleurs : lecture normale
 Vélocité : clic droit sur l'événement → enveloppe ; double-clic sur la ligne : point
 Enveloppes de piste (V, P ou clic droit sur l'en-tête) : glisser la ligne = monter / descendre ; double-clic = point ;

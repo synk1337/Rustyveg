@@ -494,7 +494,8 @@ d'aperçu en 720p) — FFmpeg décode ce fichier à 1263 im/s, et à 3651 im/s s
 sur 9 : le goulot est notre pilotage des décodeurs pendant la lecture. Pendant un glisser (tête de lecture,
 région, événement, bord, fondu), la timeline défile d'elle-même près des bords, plus vite à mesure
 que la souris s'éloigne. Région de rendu tracée sur
-la timeline (vide des pistes ou bande du haut, poignées aux deux bouts) : l'export s'y limite à
+la timeline (vide des pistes ou bande du haut, poignées aux deux bouts ; double-clic sur un clip : son
+étendue, comme Vegas) : l'export s'y limite à
 l'image près (`--de` / `--a` en ligne de commande) et la lecture en boucle la répète ; une fois
 tracée ou choisie, la tête de lecture va à son début et la lecture s'arrête à sa fin pour y revenir
 (« ▶ » dans la bande), jusqu'à ce qu'on place le curseur ailleurs. Pendant un glisser (événement,
