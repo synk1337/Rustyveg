@@ -1,9 +1,10 @@
 //! Formes d'interpolation entre deux points d'enveloppe ou deux images clés.
 //!
 //! Ce sont les six types proposés par Vegas (clic droit sur un point d'enveloppe).
-//! Les formules ci-dessous sont des approximations polynomiales de degré ≤ 3 ; elles devront
-//! être calibrées en mesurant les rendus de Vegas Pro 16 (voir ARCHITECTURE.md). Le degré ≤ 3
-//! est voulu : il rend l'intégrale de la vélocité exacte (règle de Simpson).
+//! Les formules sont celles mesurées sur les rendus de Vegas Pro 2026 (décembre 2026, fondus
+//! audio en flottant 32 bits : écart < 1e-4 ; fondus vidéo et enveloppe de vélocité concordants,
+//! voir ARCHITECTURE.md § 7) : rapide et lente sont des paraboles, douce et nette des cubiques.
+//! Le degré ≤ 3 rend l'intégrale de la vélocité exacte (règle de Simpson).
 
 /// Type d'interpolation d'un segment, porté par le point de **départ** du segment.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -39,8 +40,8 @@ impl Curve {
         let x = x.clamp(0.0, 1.0);
         match self {
             Curve::Linear => x,
-            Curve::Fast => 1.0 - (1.0 - x).powi(3),
-            Curve::Slow => x * x * x,
+            Curve::Fast => 1.0 - (1.0 - x) * (1.0 - x),
+            Curve::Slow => x * x,
             Curve::Smooth => x * x * (3.0 - 2.0 * x),
             Curve::Sharp => 0.5 + 4.0 * (x - 0.5).powi(3),
             Curve::Hold => {
@@ -56,6 +57,17 @@ impl Curve {
     /// Version `f32`, pratique pour les fondus et transitions.
     pub fn shape_f32(self, x: f32) -> f32 {
         self.shape(x as f64) as f32
+    }
+
+    /// Courbe réciproque, celle du plan qui sort d'un fondu enchaîné audio : rapide ↔ lente,
+    /// les autres sont leur propre réciproque. `1 − réciproque(x) = courbe(1 − x)` : le son qui
+    /// sort suit la courbe de celui qui entre, retournée dans le temps (comme Vegas).
+    pub fn reciprocal(self) -> Curve {
+        match self {
+            Curve::Fast => Curve::Slow,
+            Curve::Slow => Curve::Fast,
+            c => c,
+        }
     }
 
     /// Nom affiché dans les menus.
@@ -97,5 +109,35 @@ mod tests {
         assert_eq!(Curve::Sharp.shape(0.5), 0.5);
         assert!(Curve::Sharp.shape(0.1) > Curve::Smooth.shape(0.1));
         assert_eq!(Curve::Hold.shape(0.999), 0.0);
+    }
+
+    /// Valeurs relevées sur des fondus audio rendus par Vegas Pro 2026 (source constante,
+    /// WAV 32 bits flottant, fondu d'une seconde lu tous les dixièmes).
+    #[test]
+    fn shapes_match_vegas_2026_renders() {
+        let measured: [(Curve, [f64; 11]); 5] = [
+            (Curve::Linear, [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]),
+            (Curve::Fast, [0.0, 0.19, 0.36, 0.51, 0.64, 0.75, 0.84, 0.91, 0.96, 0.99, 1.0]),
+            (Curve::Slow, [0.0, 0.01, 0.04, 0.09, 0.16, 0.25, 0.36, 0.49, 0.64, 0.81, 1.0]),
+            (Curve::Smooth, [0.0, 0.028, 0.104, 0.216, 0.352, 0.5, 0.648, 0.784, 0.896, 0.972, 1.0]),
+            (Curve::Sharp, [0.0, 0.244, 0.392, 0.468, 0.496, 0.5, 0.504, 0.532, 0.608, 0.756, 1.0]),
+        ];
+        for (c, values) in measured {
+            for (i, v) in values.iter().enumerate() {
+                let x = i as f64 / 10.0;
+                assert!((c.shape(x) - v).abs() < 1e-4, "{c:?} à {x} : {} au lieu de {v}", c.shape(x));
+            }
+        }
+    }
+
+    #[test]
+    fn reciprocal_mirrors_in_time() {
+        for c in Curve::ALL.into_iter().filter(|c| *c != Curve::Hold) {
+            assert_eq!(c.reciprocal().reciprocal(), c);
+            for i in 0..=20 {
+                let x = i as f64 / 20.0;
+                assert!((1.0 - c.reciprocal().shape(x) - c.shape(1.0 - x)).abs() < 1e-12, "{c:?} à {x}");
+            }
+        }
     }
 }

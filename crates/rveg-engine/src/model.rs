@@ -73,6 +73,24 @@ impl Fade {
         self.length <= Time::ZERO
     }
 
+    /// Courbe d'un fondu tiré d'un bord d'événement, comme Vegas Pro 2026 (mesuré) : douce pour
+    /// la vidéo ; pour le son, rapide à l'entrée et lente à la sortie, la paire qui garde la
+    /// puissance à peu près constante dans un fondu enchaîné (le « +3 dB » de Premiere ou
+    /// Resolve).
+    pub fn default_curve(audio: bool, fade_in: bool) -> Curve {
+        match (audio, fade_in) {
+            (false, _) => Curve::Smooth,
+            (true, true) => Curve::Fast,
+            (true, false) => Curve::Slow,
+        }
+    }
+
+    /// Courbe que prendra ce fondu : la sienne, ou celle par défaut s'il est encore nul et
+    /// qu'aucune autre n'a été choisie.
+    pub fn curve_or_default(&self, audio: bool, fade_in: bool) -> Curve {
+        if self.is_none() && self.curve == Fade::NONE.curve { Fade::default_curve(audio, fade_in) } else { self.curve }
+    }
+
     /// Gain d'un fondu d'entrée à `x` du début.
     pub fn gain_in(&self, x: Time) -> f32 {
         if self.length <= Time::ZERO || x >= self.length {
@@ -158,7 +176,7 @@ pub struct VideoEvent {
     /// Transition utilisée quand cet événement chevauche le précédent (`None` = fondu enchaîné).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transition: Option<PluginRef>,
-    /// Forme de la progression de la transition.
+    /// Forme de la progression de la transition (douce pour un nouvel événement, comme Vegas).
     #[serde(default)]
     pub transition_curve: Curve,
     /// Étalonnage (panneau Couleur), appliqué à la source avant les effets.
@@ -184,7 +202,7 @@ impl VideoEvent {
             fade_in: Fade::NONE,
             fade_out: Fade::NONE,
             transition: None,
-            transition_curve: Curve::Linear,
+            transition_curve: Curve::Smooth,
             grade: None,
         }
     }
@@ -316,8 +334,11 @@ pub struct AudioEvent {
     pub fade_in: Fade,
     #[serde(default, skip_serializing_if = "Fade::is_none")]
     pub fade_out: Fade,
-    /// Forme du fondu enchaîné quand cet événement chevauche le précédent (douce par défaut :
-    /// le niveau reste constant).
+    /// Forme du fondu enchaîné quand cet événement chevauche le précédent : le son qui entre
+    /// suit cette courbe, celui qui sort sa réciproque ([`Curve::reciprocal`]), comme Vegas.
+    /// Rapide pour un nouvel événement : puissance à peu près constante, pour enchaîner deux
+    /// sons différents ; douce (ou linéaire) garde le niveau d'un même son raccordé. Absente du
+    /// fichier, elle vaut « douce » (projets d'avant ce réglage).
     #[serde(default = "smooth_curve", skip_serializing_if = "is_smooth_curve")]
     pub transition_curve: Curve,
 }
@@ -332,7 +353,7 @@ fn is_smooth_curve(c: &Curve) -> bool {
 
 impl AudioEvent {
     pub fn new(id: Id, media: Id, start: Time, length: Time) -> AudioEvent {
-        AudioEvent { id, media, start, length, group: None, take_offset: Time::ZERO, gain_db: 0.0, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Smooth }
+        AudioEvent { id, media, start, length, group: None, take_offset: Time::ZERO, gain_db: 0.0, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast }
     }
 
     pub fn end(&self) -> Time {
@@ -582,5 +603,33 @@ impl Project {
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Courbes par défaut des fondus et fondus enchaînés, relevées dans Vegas Pro 2026.
+    #[test]
+    fn default_fade_curves_follow_vegas() {
+        assert_eq!(Fade::NONE.curve_or_default(false, true), Curve::Smooth);
+        assert_eq!(Fade::NONE.curve_or_default(true, true), Curve::Fast);
+        assert_eq!(Fade::NONE.curve_or_default(true, false), Curve::Slow);
+        // Une courbe déjà choisie, ou un fondu déjà tiré, garde la sienne.
+        assert_eq!(Fade { curve: Curve::Linear, ..Fade::NONE }.curve_or_default(true, true), Curve::Linear);
+        assert_eq!(Fade::new(Time::from_seconds(1.0), Curve::Smooth).curve_or_default(true, true), Curve::Smooth);
+        assert_eq!(AudioEvent::new(Id(1), Id(2), Time::ZERO, Time::from_seconds(1.0)).transition_curve, Curve::Fast);
+        assert_eq!(VideoEvent::new(Id(1), Id(2), Time::ZERO, Time::from_seconds(1.0)).transition_curve, Curve::Smooth);
+    }
+
+    /// Un fichier d'avant ce réglage (fondu enchaîné audio absent) garde sa courbe douce.
+    #[test]
+    fn old_audio_crossfades_stay_smooth() {
+        let json = r#"{"id":1,"media":2,"start":0,"length":705600000}"#;
+        let e: AudioEvent = serde_json::from_str(json).unwrap();
+        assert_eq!(e.transition_curve, Curve::Smooth);
+        let saved = serde_json::to_string(&AudioEvent::new(Id(1), Id(2), Time::ZERO, Time::from_seconds(1.0))).unwrap();
+        assert!(saved.contains("\"transition_curve\":\"fast\""), "{saved}");
     }
 }

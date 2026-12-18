@@ -1690,6 +1690,8 @@ Rogner : glisser un bord (dans un chevauchement, la fin du clip recouvert passe 
 Fondus : tirer le coin supérieur d'un événement, puis glisser la barre jaune ; clic droit sur elle : sa courbe
 Transition : superposer deux événements (fondu enchaîné) ; autre effet : le glisser du panneau dessus
 Courbe d'un fondu ou d'une transition : clic droit dedans (linéaire, rapide, lente, douce, nette)
+  par défaut, comme Vegas : douce pour l'image ; son : rapide à l'entrée, lente à la sortie, fondu enchaîné rapide
+  (puissance constante entre deux sons différents ; douce garde le niveau d'un même son raccordé)
 Glisser vers un bord de la timeline : elle défile (plus vite en s'éloignant)
 Médias : les glisser du panneau « Médias du projet » ou de l'Explorateur Windows sur la timeline ; leur fantôme montre
   la place qu'ils prendront (image, son, durée), sur la piste visée ou sur de nouvelles pistes ; le premier média

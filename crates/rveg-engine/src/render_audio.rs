@@ -164,7 +164,8 @@ impl AudioRenderer {
         self.event_buf.resize(src_channels, (to - from) as usize);
         src.read(event.take_offset.to_samples(sr) + (from - ev_start), &mut self.event_buf);
 
-        // Un chevauchement sur la piste devient un fondu enchaîné automatique.
+        // Un chevauchement sur la piste devient un fondu enchaîné automatique : le son qui entre
+        // suit la courbe du chevauchement, celui qui sort sa réciproque (retournée dans le temps).
         let prev = index.checked_sub(1).map(|i| &track.events[i]).filter(|p| p.end() > event.start);
         let next = track.events.get(index + 1).filter(|nx| nx.start < event.end());
         let (fade_in_len, fade_in_curve) = match prev {
@@ -172,7 +173,7 @@ impl AudioRenderer {
             None => (event.fade_in.length, event.fade_in.curve),
         };
         let (fade_out_len, fade_out_curve) = match next {
-            Some(nx) => (event.end() - nx.start, nx.transition_curve),
+            Some(nx) => (event.end() - nx.start, nx.transition_curve.reciprocal()),
             None => (event.fade_out.length, event.fade_out.curve),
         };
         let gain = db_to_gain(event.gain_db);
@@ -204,9 +205,22 @@ fn run_chain(rt: &Runtime, chain: &[PluginRef], procs: &mut Chain, buf: &mut Aud
     }
 }
 
-/// Volume et panoramique de piste (loi « balance » : le centre est à gain unité), en rampe
-/// sur le bloc pour éviter les clics quand l'enveloppe bouge. Renvoie la crête de ce que la
-/// piste ajoute (gauche, droite).
+/// Balance d'un échantillon stéréo, `pan` de −1 (gauche) à +1 (droite).
+///
+/// Comme dans Vegas (mode « ajouter les canaux », celui par défaut), le côté qu'on quitte se
+/// replie dans l'autre au lieu de disparaître : une guitare seule à droite reste audible quand on
+/// tire la piste à gauche. Vegas ajoute sans compenser, si bien qu'un son centré (mono) monte de
+/// +6 dB tout à gauche et sature vite (mesuré sur Vegas Pro 2026) ; ici l'ensemble est divisé par
+/// `√(1 + pan²)`, ce qui garde exactement la puissance d'un son centré (+3 dB du côté choisi,
+/// même sensation de volume). Au centre, gain unité.
+fn balance(l: f32, r: f32, pan: f32) -> (f32, f32) {
+    let u = pan.abs().min(1.0);
+    let g = 1.0 / (1.0 + u * u).sqrt();
+    if pan < 0.0 { ((l + u * r) * g, (1.0 - u) * r * g) } else { ((1.0 - u) * l * g, (r + u * l) * g) }
+}
+
+/// Volume et balance de piste ([`balance`]), en rampe sur le bloc pour éviter les clics quand
+/// l'enveloppe bouge. Renvoie la crête de ce que la piste ajoute (gauche, droite).
 fn apply_volume_pan(track: &AudioTrack, src: &AudioBuffer, out: &mut AudioBuffer, ctx: &AudioContext) -> [f32; 2] {
     let n = src.frames();
     let t1 = ctx.end(n);
@@ -217,13 +231,13 @@ fn apply_volume_pan(track: &AudioTrack, src: &AudioBuffer, out: &mut AudioBuffer
     for i in 0..n {
         let k = i as f32 / n as f32;
         let (v, p) = (v0 + (v1 - v0) * k, p0 + (p1 - p0) * k);
+        let lr = stereo.then(|| balance(src.channel(0)[i], src.channel(1)[i], p));
         for ch in 0..out.channels() {
-            let pan_gain = match (stereo, ch) {
-                (true, 0) => 1.0 - p.max(0.0),
-                (true, 1) => 1.0 + p.min(0.0),
-                _ => 1.0,
+            let x = v * match (lr, ch) {
+                (Some((l, _)), 0) => l,
+                (Some((_, r)), 1) => r,
+                _ => src.channel(ch)[i],
             };
-            let x = src.channel(ch)[i] * v * pan_gain;
             out.channel_mut(ch)[i] += x;
             let side = ch.min(1);
             peak[side] = peak[side].max(x.abs());
@@ -327,48 +341,81 @@ mod tests {
         assert_eq!(r.take_levels().master, [0.0; 2], "remis à zéro après lecture");
     }
 
-    #[test]
-    fn overlap_is_a_smooth_crossfade() {
+    /// Deux prises du même son, en phase, qui se chevauchent d'une seconde (de 1 à 2 s).
+    fn coherent_overlap(curve: Option<Curve>) -> (Project, Runtime) {
         let (mut p, tone, _) = project();
         let (a, b) = (p.new_id(), p.new_id());
         p.audio_tracks[0].add(AudioEvent::new(a, tone, Time::ZERO, s(2.0)));
         // Même phase : prise décalée d'une seconde pour rester cohérent avec le premier.
         let mut ev = AudioEvent::new(b, tone, s(1.0), s(2.0));
         ev.take_offset = s(1.0);
+        if let Some(c) = curve {
+            ev.transition_curve = c;
+        }
         p.audio_tracks[0].add(ev);
         let rt = Runtime::for_project(&p);
+        (p, rt)
+    }
+
+    /// Niveau (crête du bip à −6 dB × gain) autour de `t`.
+    fn level_at(out: &AudioBuffer, t: f64) -> f32 {
+        peak(out, 0, t - 0.003, t + 0.003)
+    }
+
+    /// Fondu enchaîné par défaut : la paire rapide / lente de Vegas Pro 2026. Sur un même son en
+    /// phase, la somme des gains relevée dans Vegas monte à 1,5 au milieu ; sur deux sons
+    /// différents, la puissance reste à 0,5 dB près celle d'un seul.
+    #[test]
+    fn default_crossfade_matches_vegas_2026() {
+        let (p, rt) = coherent_overlap(None);
+        assert_eq!(p.audio_tracks[0].events[1].transition_curve, Curve::Fast);
+        let vegas = [1.0, 1.18, 1.32, 1.42, 1.48, 1.5, 1.48, 1.42, 1.32, 1.18, 1.0];
         let out = render_audio(&p, &rt, Time::ZERO, s(3.0));
-        // Courbes douces complémentaires : le niveau reste constant pendant le chevauchement.
+        for (k, want) in vegas.iter().enumerate().skip(1).take(9) {
+            let t = 1.0 + k as f64 / 10.0;
+            assert!((level_at(&out, t) - 0.5 * want).abs() < 0.01, "à {t} s : {} au lieu de {}", level_at(&out, t), 0.5 * want);
+        }
+        // Chaque côté seul : l'entrée suit la courbe, la sortie sa réciproque.
+        let mut only_b = p.clone();
+        only_b.audio_tracks[0].events[0].gain_db = -200.0;
+        let mut only_a = p.clone();
+        only_a.audio_tracks[0].events[1].gain_db = -200.0;
+        let (ob, oa) = (render_audio(&only_b, &rt, Time::ZERO, s(3.0)), render_audio(&only_a, &rt, Time::ZERO, s(3.0)));
+        for k in 1..10 {
+            let x = k as f64 / 10.0;
+            let (gi, go) = (level_at(&ob, 1.0 + x) / 0.5, level_at(&oa, 1.0 + x) / 0.5);
+            assert!((gi - Curve::Fast.shape(x) as f32).abs() < 0.02 && (go - Curve::Fast.shape(1.0 - x) as f32).abs() < 0.02, "à {x} : entrée {gi}, sortie {go}");
+            let power = gi * gi + go * go;
+            assert!((0.98..1.15).contains(&power), "puissance {power} à {x}");
+        }
+    }
+
+    /// Douce (comme linéaire) : le niveau d'un même son raccordé reste constant.
+    #[test]
+    fn smooth_crossfade_keeps_the_level_of_one_sound() {
+        let (p, rt) = coherent_overlap(Some(Curve::Smooth));
+        let out = render_audio(&p, &rt, Time::ZERO, s(3.0));
         for k in 0..10 {
             let t = 1.0 + k as f64 * 0.1;
             assert!((peak(&out, 0, t, t + 0.05) - 0.5).abs() < 5e-3, "à {t} s");
         }
     }
 
+    /// Balance : le côté quitté se replie dans l'autre, et un son centré garde sa puissance.
     #[test]
-    fn crossfade_follows_the_chosen_curve() {
-        let (mut p, tone, _) = project();
-        let (a, b) = (p.new_id(), p.new_id());
-        p.audio_tracks[0].add(AudioEvent::new(a, tone, Time::ZERO, s(2.0)));
-        let mut ev = AudioEvent::new(b, tone, s(1.0), s(2.0));
-        ev.take_offset = s(1.0);
-        ev.transition_curve = Curve::Fast;
-        p.audio_tracks[0].add(ev);
-        let rt = Runtime::for_project(&p);
-        // Même signal en phase : le niveau vaut (sortie + entrée) × 0,5 = 0,5 pour toute courbe
-        // complémentaire ; on isole donc l'entrée en coupant la première prise.
-        let mut only_b = p.clone();
-        only_b.audio_tracks[0].events[0].gain_db = -200.0;
-        let out = render_audio(&only_b, &rt, Time::ZERO, s(3.0));
-        let x = 0.25;
-        let expected = 0.5 * Curve::Fast.shape(x) as f32;
-        assert!((peak(&out, 0, 1.0 + x - 0.005, 1.0 + x + 0.005) - expected).abs() < 0.01, "entrée rapide à 25 % : {expected}");
-        assert!(expected > 0.5 * 0.4, "une courbe rapide est déjà bien montée à 25 %");
-        let out = render_audio(&p, &rt, Time::ZERO, s(3.0));
-        for k in 0..10 {
-            let t = 1.0 + k as f64 * 0.1;
-            assert!((peak(&out, 0, t, t + 0.05) - 0.5).abs() < 5e-3, "courbes complémentaires à {t} s");
+    fn balance_moves_the_sound_without_getting_louder() {
+        for k in 0..=20 {
+            let pan = -1.0 + k as f32 / 10.0;
+            let (l, r) = balance(0.5, 0.5, pan);
+            assert!((l * l + r * r - 0.5).abs() < 1e-6, "son centré, balance {pan} : {l} {r}");
         }
+        assert_eq!(balance(0.3, -0.2, 0.0), (0.3, -0.2), "gain unité au centre");
+        // Tout à gauche : la droite seule se retrouve à gauche, rien ne sort à droite.
+        let (l, r) = balance(0.0, 0.5, -1.0);
+        assert!((l - 0.5 / 2f32.sqrt()).abs() < 1e-6 && r == 0.0);
+        // Vegas : mi-gauche = (L + R/2, R/2) ; ici le même partage, compensé.
+        let (l, r) = balance(0.5, 0.5, -0.5);
+        assert!((l / r - 3.0).abs() < 1e-5);
     }
 
     #[test]
@@ -379,7 +426,8 @@ mod tests {
         p.audio_tracks[0].add(AudioEvent::new(id, tone, Time::ZERO, s(2.0)).with_fades(Fade::new(s(1.0), Curve::Linear), Fade::NONE));
         let rt = Runtime::for_project(&p);
         let out = render_audio(&p, &rt, Time::ZERO, s(2.0));
-        assert!((peak(&out, 0, 0.49, 0.51) - 0.25).abs() < 0.01, "fondu linéaire à mi-course");
+        // Fondu linéaire à mi-course (0,25), son mono tout à gauche : +3 dB à gauche.
+        assert!((peak(&out, 0, 0.49, 0.51) - 0.25 * 2f32.sqrt()).abs() < 0.01, "fondu linéaire à mi-course");
         assert_eq!(peak(&out, 1, 0.0, 2.0), 0.0, "pan tout à gauche");
 
         // Le même moteur, bloc après bloc : un changement de volume est pris en compte aussitôt.

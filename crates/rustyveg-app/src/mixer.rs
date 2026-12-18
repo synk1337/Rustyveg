@@ -276,7 +276,7 @@ impl Mixer {
             let bar = Rect::from_min_size(pos2(r.left() + 8.0, y + 2.0), vec2(r.width() - 16.0, 10.0));
             let resp = ui.interact(bar.expand2(vec2(0.0, 3.0)), uid.with("pan"), Sense::click_and_drag()).on_hover_cursor(CursorIcon::ResizeHorizontal);
             let label = balance_text(pan);
-            let resp = resp.on_hover_text(format!("Balance : {label} (double-clic : centre)"));
+            let resp = resp.on_hover_text(format!("Balance : {label} (double-clic : centre)\nLe côté quitté se replie dans l'autre, au même volume ressenti"));
             painter.rect_filled(bar, 3.0, Color32::from_rgb(26, 28, 34));
             let cx = bar.center().x + pan * bar.width() / 2.0;
             painter.rect_filled(Rect::from_x_y_ranges(cx.min(bar.center().x)..=cx.max(bar.center().x), bar.y_range()), 2.0, Color32::from_rgb(90, 130, 210));

@@ -1170,7 +1170,7 @@ impl Timeline {
                     for (e, n) in events.iter().zip(events.iter().skip(1)).filter(|(e, n)| n.start < e.end()) {
                         let name = n.transition.as_ref().and_then(|t| st.rt.registry.transition(&t.plugin)).map_or("Fondu enchaîné", |t| t.info().name);
                         let end = e.end().min(n.end());
-                        self.paint_crossfade(painter, lane_left, (n.start, end), y0, y1, n.transition_curve, name, cross_hot(spot, n.id), drop_target == Some(n.id));
+                        self.paint_crossfade(painter, lane_left, (n.start, end), y0, y1, (n.transition_curve, false), name, cross_hot(spot, n.id), drop_target == Some(n.id));
                     }
                 }
                 Kind::Audio => {
@@ -1225,7 +1225,7 @@ impl Timeline {
                     }
                     for (e, n) in events.iter().zip(events.iter().skip(1)).filter(|(e, n)| n.start < e.end()) {
                         let end = e.end().min(n.end());
-                        self.paint_crossfade(painter, lane_left, (n.start, end), y0, y1, n.transition_curve, "Fondu enchaîné", cross_hot(spot, n.id), false);
+                        self.paint_crossfade(painter, lane_left, (n.start, end), y0, y1, (n.transition_curve, true), "Fondu enchaîné", cross_hot(spot, n.id), false);
                     }
                 }
             }
@@ -1328,9 +1328,11 @@ impl Timeline {
 
     /// Chevauchement de deux événements : les deux plans « fusionnent ». Voile ambré et courbes
     /// en X (le plan sortant s'efface, l'entrant apparaît). Plus vif au survol (clic droit :
-    /// courbe) et quand une transition glissée depuis le panneau y tomberait (`drop`).
+    /// courbe) et quand une transition glissée depuis le panneau y tomberait (`drop`). Pour le
+    /// son (`audio`), la sortie est la courbe d'entrée retournée dans le temps (réciproque) ;
+    /// pour l'image, le complément de la progression.
     #[allow(clippy::too_many_arguments)]
-    fn paint_crossfade(&self, painter: &egui::Painter, lane_left: f32, (start, end): (Time, Time), y0: f32, y1: f32, curve: Curve, name: &str, hot: bool, drop: bool) {
+    fn paint_crossfade(&self, painter: &egui::Painter, lane_left: f32, (start, end): (Time, Time), y0: f32, y1: f32, (curve, audio): (Curve, bool), name: &str, hot: bool, drop: bool) {
         let (x0, x1) = (self.x_of(lane_left, secs(start)), self.x_of(lane_left, secs(end)));
         let clip = painter.clip_rect();
         if x1 < clip.left() - 8.0 || x0 > clip.right() + 8.0 {
@@ -1341,7 +1343,8 @@ impl Timeline {
         let top = y0 + STRIP_H;
         p.rect_filled(area, 0.0, Color32::from_rgba_unmultiplied(255, 186, 50, if drop { 120 } else if hot { 72 } else { 46 }));
         let line = if hot || drop { HANDLE_HOT } else { Color32::from_rgb(255, 214, 96) };
-        curve_shade(&p, x0, x1, top, y1, |u| 1.0 - curve.shape_f32(u), Color32::from_black_alpha(70), line);
+        let outgoing = |u: f32| if audio { curve.shape_f32(1.0 - u) } else { 1.0 - curve.shape_f32(u) };
+        curve_shade(&p, x0, x1, top, y1, outgoing, Color32::from_black_alpha(70), line);
         curve_shade(&p, x0, x1, top, y1, |u| curve.shape_f32(u), Color32::TRANSPARENT, line);
         for x in [x0, x1] {
             p.vline(x, y0..=y1, Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 214, 96, 170)));
@@ -1855,7 +1858,10 @@ impl Timeline {
                     let t = Time::from_seconds(t_ptr);
                     let (id, fade_in) = (*id, *fade_in);
                     if let Some((start, end, _)) = edit::span(&project, id) {
+                        let audio = edit::audio_event(&project, id).is_some();
                         if let Some(fade) = fade_mut(&mut project, id, fade_in) {
+                            // Un fondu tiré d'un bord nu prend la courbe par défaut, comme Vegas.
+                            fade.curve = fade.curve_or_default(audio, fade_in);
                             let l = if fade_in { t - start } else { end - t };
                             fade.length = snap_to_frame(l.max(Time::ZERO).min(end - start), rate);
                             let tip = format!("{} {}", if fade_in { "Fondu d'entrée" } else { "Fondu de sortie" }, rate.timecode(fade.length));
@@ -2024,13 +2030,20 @@ fn region_menu(ui: &mut egui::Ui, st: &mut State) {
 }
 
 /// Courbes proposées pour un fondu ou une transition (le maintien n'a pas de sens ici), avec leur
-/// effet pour un fondu d'entrée, un fondu de sortie et un fondu enchaîné.
-const FADE_CURVES: [(Curve, [&str; 3]); 5] = [
-    (Curve::Linear, ["Apparition régulière", "Disparition régulière", "Mélange régulier du début à la fin"]),
-    (Curve::Fast, ["Apparaît vite, puis s'adoucit", "Disparaît vite, puis s'adoucit", "Le nouveau plan arrive vite, puis le mélange ralentit"]),
-    (Curve::Slow, ["Apparaît doucement, puis accélère", "S'efface doucement, puis accélère", "Le nouveau plan arrive doucement, puis accélère"]),
-    (Curve::Smooth, ["Départ et arrivée en douceur", "Départ et arrivée en douceur", "Départ et arrivée en douceur (idéal pour le son)"]),
-    (Curve::Sharp, ["Vive aux deux bouts, stable au milieu", "Vive aux deux bouts, stable au milieu", "Bascule vive aux deux bouts, mélange stable au milieu"]),
+/// effet pour un fondu d'entrée, un fondu de sortie, un fondu enchaîné vidéo et un fondu enchaîné
+/// audio (où le son qui sort suit la courbe réciproque).
+const FADE_CURVES: [(Curve, [&str; 4]); 5] = [
+    (Curve::Linear, ["Apparition régulière", "Disparition régulière", "Mélange régulier du début à la fin", "Niveau constant pour un même son ; creux de 3 dB entre deux sons différents"]),
+    (
+        Curve::Fast,
+        ["Apparaît vite, puis s'adoucit (par défaut pour le son)", "Disparaît vite, puis s'adoucit", "Le nouveau plan arrive vite, puis le mélange ralentit", "Puissance constante : idéal entre deux sons différents (par défaut)"],
+    ),
+    (Curve::Slow, ["Apparaît doucement, puis accélère", "S'efface doucement, puis accélère (par défaut pour le son)", "Le nouveau plan arrive doucement, puis accélère", "Creux au milieu : les deux sons s'effacent ensemble"]),
+    (
+        Curve::Smooth,
+        ["Départ et arrivée en douceur (par défaut pour l'image)", "Départ et arrivée en douceur (par défaut pour l'image)", "Départ et arrivée en douceur (par défaut)", "Niveau constant : idéal pour raccorder un même son"],
+    ),
+    (Curve::Sharp, ["Vive aux deux bouts, stable au milieu", "Vive aux deux bouts, stable au milieu", "Bascule vive aux deux bouts, mélange stable au milieu", "Bascule vive aux deux bouts, niveau constant"]),
 ];
 
 /// `Some(true)` si `spot` est le fondu d'entrée de `id`, `Some(false)` son fondu de sortie.
@@ -2090,14 +2103,15 @@ fn curve_icon(ui: &mut egui::Ui, curve: Curve, selected: bool, falling: bool) {
 fn fade_menu(ui: &mut egui::Ui, st: &mut State, spot: FadeSpot) {
     let Some(curve) = spot_curve(&st.doc.project, spot) else { return ui.close() };
     let rate = st.doc.project.settings.frame_rate;
-    // 0 : entrée, 1 : sortie, 2 : fondu enchaîné.
+    // 0 : entrée, 1 : sortie, 2 : fondu enchaîné vidéo, 3 : fondu enchaîné audio.
     let (title, length, which) = match spot {
         FadeSpot::Edge { fade_in: true, length, .. } => ("Fondu d'entrée", length, 0),
         FadeSpot::Edge { fade_in: false, length, .. } => ("Fondu de sortie", length, 1),
         FadeSpot::Cross { incoming, length, .. } => {
             let registry = &st.rt.registry;
+            let audio = edit::audio_event(&st.doc.project, incoming).is_some();
             let name = edit::video_event(&st.doc.project, incoming).and_then(|e| e.transition.as_ref()).and_then(|t| registry.transition(&t.plugin)).map_or("Fondu enchaîné", |t| t.info().name);
-            (name, length, 2)
+            (name, length, if audio { 3 } else { 2 })
         }
     };
     ui.set_min_width(230.0);
@@ -2113,7 +2127,7 @@ fn fade_menu(ui: &mut egui::Ui, st: &mut State, spot: FadeSpot) {
             .on_hover_text(hints[which])
             .clicked();
         if clicked {
-            st.doc.edit(if which == 2 { "Courbe de transition" } else { "Courbe de fondu" }, |p| match spot {
+            st.doc.edit(if which >= 2 { "Courbe de transition" } else { "Courbe de fondu" }, |p| match spot {
                 FadeSpot::Edge { id, fade_in, .. } => {
                     if let Some(f) = fade_mut(p, id, fade_in) {
                         f.curve = c;

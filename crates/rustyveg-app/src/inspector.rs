@@ -212,16 +212,23 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
     changed
 }
 
-fn fade_ui(ui: &mut egui::Ui, label: &str, fade: &mut Fade, max: Time, salt: &str) -> bool {
+/// Longueur et courbe d'un fondu (`audio`, `fade_in` : lequel). Tant qu'il est nul, il montre
+/// la courbe qu'il prendra ([`Fade::curve_or_default`], comme Vegas).
+fn fade_ui(ui: &mut egui::Ui, label: &str, fade: &mut Fade, max: Time, salt: &str, (audio, fade_in): (bool, bool)) -> bool {
     let mut changed = false;
+    let mut curve = fade.curve_or_default(audio, fade_in);
     ui.label(label);
     ui.horizontal(|ui| {
         let mut s = fade.length.seconds();
         if ui.add(egui::DragValue::new(&mut s).range(0.0..=max.seconds()).speed(0.01).suffix(" s").fixed_decimals(2)).changed() {
             fade.length = Time::from_seconds(s);
+            fade.curve = curve;
             changed = true;
         }
-        changed |= curve_combo(ui, &mut fade.curve, salt);
+        if curve_combo(ui, &mut curve, salt) {
+            fade.curve = curve;
+            changed = true;
+        }
     });
     ui.end_row();
     changed
@@ -377,7 +384,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     section(ui, "Fondus");
     grid(ui, "fondus_v", |ui| {
         let max = e.length;
-        if fade_ui(ui, "Entrée", &mut e.fade_in, max, "fi_v") || fade_ui(ui, "Sortie", &mut e.fade_out, max, "fo_v") {
+        if fade_ui(ui, "Entrée", &mut e.fade_in, max, "fi_v", (false, true)) || fade_ui(ui, "Sortie", &mut e.fade_out, max, "fo_v", (false, false)) {
             changed = Some("Fondu");
         }
     });
@@ -450,7 +457,7 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         }
         ui.end_row();
         let max = e.length;
-        if fade_ui(ui, "Fondu d'entrée", &mut e.fade_in, max, "fi_a") || fade_ui(ui, "Fondu de sortie", &mut e.fade_out, max, "fo_a") {
+        if fade_ui(ui, "Fondu d'entrée", &mut e.fade_in, max, "fi_a", (true, true)) || fade_ui(ui, "Fondu de sortie", &mut e.fade_out, max, "fo_a", (true, false)) {
             changed = Some("Fondu");
         }
     });

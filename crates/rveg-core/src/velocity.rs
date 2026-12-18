@@ -144,6 +144,27 @@ mod tests {
         }
     }
 
+    /// Images source montrées par Vegas Pro 2026 (30 im/s, rééchantillonnage désactivé) pour une
+    /// vitesse qui passe de 100 % à 300 % en 1 s selon chaque courbe, puis reste à 300 %. Vegas
+    /// prend l'image source qui couvre l'instant (partie entière), comme `Resample::Nearest`.
+    #[test]
+    fn frames_match_vegas_2026_renders() {
+        let measured: [(Curve, [i64; 41]); 5] = [
+            (Curve::Linear, [0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 13, 15, 16, 18, 20, 22, 24, 26, 28, 31, 33, 35, 38, 40, 43, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78, 81, 84, 87, 90]),
+            (Curve::Fast, [0, 1, 2, 3, 5, 6, 8, 10, 11, 13, 15, 18, 20, 22, 25, 27, 30, 32, 35, 37, 40, 43, 46, 49, 52, 55, 58, 61, 64, 67, 70, 73, 76, 79, 82, 85, 88, 91, 94, 97, 100]),
+            (Curve::Slow, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 16, 17, 19, 20, 22, 24, 25, 27, 29, 32, 34, 36, 39, 41, 44, 47, 50, 53, 56, 59, 62, 65, 68, 71, 74, 77, 80]),
+            (Curve::Smooth, [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 15, 16, 18, 20, 22, 24, 27, 29, 31, 34, 36, 39, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78, 81, 84, 87, 90]),
+            (Curve::Sharp, [0, 1, 2, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 49, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78, 81, 84, 87, 90]),
+        ];
+        for (curve, frames) in measured {
+            let map = VelocityMap::new(Envelope::ramp(s(0.0), 1.0, s(1.0), 3.0, curve));
+            for (n, want) in frames.iter().enumerate() {
+                let got = (map.source_offset(s(n as f64 / 30.0)) * 30.0 + 1e-6).floor() as i64;
+                assert_eq!(got, *want, "{curve:?}, image {n}");
+            }
+        }
+    }
+
     #[test]
     fn keys_after_event_start() {
         // Avant la première clé, la vitesse vaut celle de la première clé.

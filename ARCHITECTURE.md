@@ -120,7 +120,8 @@ Voir `out/velocite.png` et `out/images/1_velocite_400pc.png`.
 ### 4.2 SFX (audio)
 
 **Fait.** Événements audio, fondus et **fondus enchaînés automatiques** au chevauchement (comme
-Vegas), enveloppes de volume/pan, chaîne d'effets de piste et maître : égaliseur paramétrique
+Vegas), enveloppes de volume et de balance (le côté quitté se replie dans l'autre, à puissance
+constante : § 7), chaîne d'effets de piste et maître : égaliseur paramétrique
 (biquads RBJ, mêmes bandes que l'EQ de piste Vegas), compresseur, porte de bruit, délai, réverb
 (Freeverb). Bruitages synthétisés (whoosh, impact) et petit synthé pour la démo. Pistes muettes ou
 en **solo** (le solo audio ne coupe que l'audio, le solo vidéo que la vidéo). **Mixeur** : une
@@ -160,7 +161,11 @@ panneau sur le chevauchement (il s'entoure de jaune quand elle y tomberait). Les
 de sortie ont une barre verticale jaune à leur limite, à glisser sur toute sa hauteur ; sans fondu,
 on la tire du coin supérieur de l'événement. Un clic droit sur la barre, dans un fondu ou dans un
 chevauchement choisit sa courbe (linéaire, rapide, lente, douce, nette).
-Le son a aussi sa courbe de fondu enchaîné par événement (douce par défaut : niveau constant).
+Le son a aussi sa courbe de fondu enchaîné par événement : le son qui entre la suit, celui qui
+sort suit sa réciproque (retournée dans le temps), comme Vegas. Par défaut, rapide : la puissance
+reste à 0,5 dB près constante entre deux sons différents (le « +3 dB » de Premiere ou Resolve) ;
+douce garde le niveau d'un même son raccordé. Les fondus tirés d'un bord prennent, comme dans
+Vegas, rapide à l'entrée et lente à la sortie pour le son, douce pour l'image (§ 7).
 
 Toutes tournent aussi sur la carte graphique (shaders WGSL, § 5.1).
 
@@ -449,17 +454,47 @@ avec un message clair, jamais chargé à moitié.
 - **Sauvegarde automatique** toutes les 30 s s'il y a du nouveau, dans un fichier voisin
   (`.autosave`) ; la proposition de récupération à la réouverture reste à faire.
 
-## 7. Points à calibrer contre Vegas 2026 (en boîte noire)
+## 7. Calibrage contre Vegas Pro 2026 (en boîte noire)
 
-Le prototype fait des hypothèses raisonnables ; elles doivent être mesurées sur de vrais rendus
-Vegas (projets de référence → comparaison numérique image par image, intégrée aux tests) :
+**Principe** : garder la façon de travailler de Vegas, ce que la main et l'oreille attendent, sans
+reprendre ses défauts ; là où Vegas se trompe, faire mieux et le dire.
 
-1. La forme exacte des courbes Fast / Slow / Smooth / Sharp (ici, des cubiques).
-2. L'ordre FX d'événement ↔ Pan/Crop (ici : FX **avant** Pan/Crop).
-3. Les courbes par défaut des fondus enchaînés audio et la loi de panoramique.
-4. Le rééchantillonnage « intelligent » et le modèle de flou de mouvement / suréchantillonnage
-   du bus vidéo.
-5. Les niveaux vidéo (RVB studio 16–235 contre RVB ordinateur 0–255).
+**Méthode** (18 décembre 2026, Vegas Pro 2026.0.0.143) : un script C# lancé par
+`vegas2026.exe -SCRIPT:fichier.cs` construit des projets de test avec l'interface publique de
+scripts de Vegas (`ScriptPortal.Vegas`), sans rien enregistrer ni désassembler, et les rend :
+image blanche fondue avec chaque courbe (AVI non compressé 160 × 90, 30 im/s), signal constant
+fondu, enchaîné et balancé (WAV 48 kHz en flottant 32 bits), barres de luminance Y = 16 … 254, et
+une vidéo dont chaque image porte son numéro (4 chiffres en base 4) jouée avec des enveloppes de
+vélocité. Les valeurs relevées sont dans les tests (`shapes_match_vegas_2026_renders`,
+`frames_match_vegas_2026_renders`, `default_crossfade_matches_vegas_2026`).
+
+1. **Courbes** — linéaire, douce (3x² − 2x³) et nette (½ + 4(x − ½)³) étaient déjà exactes.
+   Rapide et lente sont des **paraboles** dans Vegas (1 − (1 − x)², x²) et non des cubiques :
+   corrigé, écart < 1e-4. Un fondu de sortie est le complément (1 − courbe), comme ici. Les fondus
+   vidéo (8 bits) et l'enveloppe de vélocité suivent les mêmes formes.
+2. **Vélocité** — les 300 images relevées (5 courbes × 60 images) sont reproduites **à l'image
+   près** : Vegas intègre exactement la vitesse, comme nous, et, rééchantillonnage désactivé, montre
+   l'image source qui couvre l'instant (partie entière), comme `Resample::Nearest`.
+3. **Fondus par défaut** — vidéo : douce. Son : rapide à l'entrée, lente à la sortie ; fondu
+   enchaîné : rapide pour le son qui entre, sa réciproque (lente) pour celui qui sort. Repris : c'est
+   à peu près la puissance constante, le choix par défaut de Premiere et Resolve aussi. Les anciens
+   projets gardent leurs fondus enchaînés doux (champ absent = douce). Les fondus enchaînés vidéo
+   sont désormais doux par défaut eux aussi.
+4. **Balance** — Vegas (mode « ajouter les canaux », par défaut) replie le côté quitté dans l'autre :
+   tout à gauche, gauche = G + D, droite = 0. Le contenu ne disparaît pas (repris : avant, la
+   droite était simplement coupée), mais un son centré monte de **+6 dB** et sature vite : défaut
+   **non repris**. Ici le même partage est divisé par √(1 + pan²), ce qui garde exactement la
+   puissance d'un son centré (+3 dB du côté choisi).
+5. **Niveaux** — Vegas 2026 lit une vidéo H.264 en RVB ordinateur (Y = 16 → 0, 235 → 255) dans
+   tous les modes de pixels, préférence « plage complète en 8 bits » active par défaut ; les
+   super-blancs sont écrêtés. C'est ce que fait déjà Rustyveg. L'ancien piège de Vegas (RVB studio
+   16–235 en 8 bits, rendus délavés) n'a jamais été repris.
+6. **Bords d'événement audio** — Vegas a une préférence de micro-fondu (10 ms) aux bords, mais
+   les rendus n'en montrent aucun sur ces événements : rien à reprendre.
+
+**Reste à mesurer** : l'ordre FX d'événement ↔ Pan/Crop (ici : FX **avant** Pan/Crop) ; le
+rééchantillonnage « intelligent » (mélange d'images) et le flou de mouvement du bus vidéo ; le
+fondu enchaîné vidéo (Vegas compose-t-il A et B sans creux de luminosité ?).
 
 ## 8. Feuille de route proposée
 
@@ -475,10 +510,10 @@ juger le « feeling Vegas » avant d'investir dans le reste.
 | 4 — fait | Outils : Pan/Crop interactif, chaîne FX avec images clés, enveloppes de vélocité, de volume, de balance et d'opacité sur la timeline, navette J/K/L, édition ondulante, lecture audio sans verrou, transitions par glisser-déposer, panneaux ancrables, mixeur | Les cinq priorités utilisables à la souris. |
 | 5 — fait | **Colorimétrie** (§ 4.6) : pipeline exact et espaces caméra log / HDR (Log C4, Apple Log, F-Log2…), décodage 10 bits, panneau Couleur (roues, réglages, pipette, courbes), oscilloscopes, avant / après, LUT, animation, corrections secondaires (qualificateur, fenêtres), couches série / parallèle, galerie de références, égalisation de plans, suivi de mouvement des fenêtres, looks prêts à l'emploi, sortie HDR10 PQ / HLG en 10 bits | L'étalonnage complet se fait dans Rustyveg. |
 | 6 — fait (v1) | Moteur `wgpu` + portage WGSL, tests GPU = CPU (§ 5.1) : aperçu et export sur la carte, repli processeur | Aperçu et étalonnage 1080p en temps réel (13 ms par image contre 130). |
-| 7 | Calibrage contre Vegas 2026 en boîte noire | Courbes, fondus et niveaux identiques au ressenti Vegas. |
+| 7 — fait (v1) | Calibrage contre Vegas 2026 en boîte noire (§ 7) : courbes, vélocité à l'image près, fondus et fondus enchaînés par défaut, balance sans le +6 dB de Vegas, niveaux | Courbes, fondus et niveaux identiques au ressenti Vegas, sans ses défauts. |
 | 8 | Plug-ins CLAP/VST3/OFX hors processus, flux optique, masques | Usages avancés. |
 
-État au 17 décembre 2026 : l'éditeur v0 fonctionne (timeline façon Vegas, aperçu multi-fils avec
+État au 18 décembre 2026 : l'éditeur v0 fonctionne (timeline façon Vegas, aperçu multi-fils avec
 qualités Brouillon → Optimale, lecture calée sur l'horloge audio, inspecteur aux réglages générés,
 enveloppe de vélocité sur la timeline, Pan/Crop à images clés) et monte de vrais fichiers :
 import par FFmpeg (accès à l'image exacte vérifié par des tests, jusqu'à 4 positions de lecture par
