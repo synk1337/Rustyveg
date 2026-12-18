@@ -41,7 +41,7 @@ jobs:
         timeout-minutes: 15
         env:
           RUSTYVEG_GPU_LOGICIEL: "1"
-        run: cargo test -p rustyveg-app --release -- gpu:: --nocapture
+        run: 'cargo test -p rustyveg-app --release -- gpu:: --nocapture'
 
       - name: Clippy
         run: cargo clippy --workspace --release --all-targets
