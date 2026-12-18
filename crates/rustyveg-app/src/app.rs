@@ -13,6 +13,7 @@ use eframe::egui::{self, Color32, Key, Modifiers};
 use crate::color_ui::{self, ColorPanel, Pick};
 use crate::dock::{Dock, Tab};
 use crate::export_ui::ExportDialog;
+use crate::gpu;
 use crate::gallery::{CompareRef, Gallery, GalleryRequest};
 use crate::mixer::Mixer;
 use crate::pancrop_ui::PanCropEditor;
@@ -372,6 +373,8 @@ pub struct App {
     gallery: Gallery,
     updater: Updater,
     quality: QualityMode,
+    /// Carte graphique (rendu de l'aperçu et de l'export), ouverte en arrière-plan.
+    gpu: gpu::Shared,
     snapshot: (u64, Arc<Project>),
     autosave: (Instant, (u64, Option<(Time, Time)>)),
     pending: Option<Pending>,
@@ -429,11 +432,13 @@ impl App {
         let playback = Playback::new(snapshot.clone(), st.rt.clone());
         let audio = playback.device.clone();
         st.status = format!("{}   ·   Audio : {audio}", st.status);
+        let updater = Updater::new(std::env::var_os("RUSTYVEG_CAPTURE").is_none());
+        let gpu = gpu::Shared::open(&cc.egui_ctx, updater.prefs().gpu);
         let mut app = App {
             snapshot: (st.doc.revision(), snapshot),
             st,
             timeline: Timeline::default(),
-            preview: Preview::new(&cc.egui_ctx),
+            preview: Preview::new(&cc.egui_ctx, gpu.clone()),
             playback,
             pancrop: PanCropEditor::default(),
             // Les vérifications automatiques partent toujours de la disposition par défaut.
@@ -442,15 +447,16 @@ impl App {
             color: ColorPanel::new(),
             scopes: Scopes::new(),
             gallery: Gallery::new(&cc.egui_ctx, std::env::var_os("RUSTYVEG_CAPTURE").is_none()),
-            updater: Updater::new(std::env::var_os("RUSTYVEG_CAPTURE").is_none()),
+            updater,
             quality: QualityMode::Preview,
+            gpu: gpu.clone(),
             autosave: (Instant::now(), (0, None)),
             pending: None,
             allow_close: false,
             fit: true,
             loop_playback: false,
             slow_shuttle: false,
-            export: ExportDialog::default(),
+            export: ExportDialog::with_gpu(gpu),
             help: false,
             goto: None,
             layout_chord: None,
@@ -1001,14 +1007,16 @@ impl App {
                     ui.selectable_value(&mut self.quality, q, q.label());
                 }
             });
+            self.engine_choice(ui);
             let s = &self.st.doc.project.settings;
             let info = format!(
-                "{}×{} · {} im/s · image {frame}{} · {:.0} ms/image",
+                "{}×{} · {} im/s · image {frame}{} · {:.0} ms/image ({})",
                 s.width,
                 s.height,
                 fps_label(rate),
                 if self.preview.is_ready(frame) { "" } else { " (rendu…)" },
-                self.preview.last_ms
+                self.preview.last_ms,
+                if self.preview.last_gpu { "GPU" } else { "CPU" }
             );
             let hdr = s.hdr;
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1019,6 +1027,34 @@ impl App {
                 ui.add(egui::Label::new(egui::RichText::new(info).size(12.0).color(Color32::GRAY)).truncate());
             });
         });
+    }
+
+    /// Choix du moteur de rendu : carte graphique (GPU) ou processeur (CPU).
+    fn engine_choice(&mut self, ui: &mut egui::Ui) {
+        let (ready, about) = self.gpu.status();
+        let on = self.gpu.enabled.load(std::sync::atomic::Ordering::Relaxed);
+        let shown = match (on, ready) {
+            (false, _) => "CPU",
+            (true, true) => "GPU",
+            (true, false) if self.gpu.opening() => "GPU (ouverture…)",
+            (true, false) => "GPU (indisponible)",
+        };
+        let hover = format!(
+            "Moteur de rendu de l'aperçu et de l'export.\nCarte graphique : {about}\n\nLes deux moteurs donnent la même image ; la carte graphique est bien plus rapide.\nCe qu'elle ne sait pas encore calculer (couches de correction, code temporel) passe par le processeur."
+        );
+        let mut choice = on;
+        egui::ComboBox::from_id_salt("moteur").selected_text(shown).show_ui(ui, |ui| {
+            ui.selectable_value(&mut choice, true, "Carte graphique (GPU)");
+            ui.selectable_value(&mut choice, false, "Processeur (CPU)");
+        })
+        .response
+        .on_hover_text(hover);
+        if choice != on {
+            self.gpu.enabled.store(choice, std::sync::atomic::Ordering::Relaxed);
+            self.updater.set_gpu(choice);
+            // Même image : seule la vitesse change, on recalcule pour la montrer.
+            self.preview.invalidate();
+        }
     }
 
     /// Magnétisme, annuler et rétablir : à droite de la barre de menus.
@@ -1495,6 +1531,7 @@ Galerie : « Importer une image… » pour une référence ; double-clic = la co
 Pistes : M = muette, S = solo, FX = effets de la piste ; hauteur : glisser le bord inférieur de l'en-tête (double-clic : normale)
 Panneaux : glisser un onglet par son titre pour le ranger ailleurs ou le détacher ; menu « Fenêtres » pour en rouvrir
 Mixeur : faders en dB (double-clic : 0 dB ; Ctrl : réglage fin), vu-mètres, témoin de saturation (clic : éteint)
+Moteur de rendu (sous l'aperçu, à côté de la qualité) : GPU = carte graphique, CPU = processeur ; même image, choix retenu
 Molette : zoom   ·   Ctrl : pistes   ·   Maj : défiler   ·   Ctrl + Maj : curseur (ou bord en rognage au clavier) ;
   avec Alt en plus : image par image   ·   barre de défilement : double-clic = tout le projet
 Échap pendant un glisser : annule le geste

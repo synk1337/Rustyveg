@@ -10,6 +10,7 @@ mod color_ui;
 mod dock;
 mod export_ui;
 mod gallery;
+mod gpu;
 mod inspector;
 mod keys;
 mod layers_ui;

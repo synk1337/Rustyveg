@@ -3,6 +3,7 @@
 //! Le son est mixé d'abord, en entier ; les images sont rendues par lots en parallèle et envoyées
 //! dans l'ordre à l'encodeur, qui travaille dans son propre processus pendant qu'on rend le lot
 //! suivant. L'export lit une copie du projet : on peut continuer à monter pendant qu'il tourne.
+//! [`export_with`] rend les images avec un autre moteur (l'éditeur passe la carte graphique).
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
@@ -13,7 +14,7 @@ use rveg_media::Encoder;
 pub use rveg_media::{EncodeOptions, VideoCodec};
 
 use crate::render_video::output_size;
-use crate::{Project, Quality, Runtime, render_audio, render_frames};
+use crate::{Project, Quality, Runtime, render_audio, render_frame, render_frames_with};
 
 /// Avancement partagé avec l'interface (lu depuis un autre fil).
 #[derive(Debug, Default)]
@@ -59,6 +60,12 @@ pub fn frame_range(project: &Project, range: Option<(Time, Time)>) -> std::ops::
 /// Exporte dans `out` tout le projet, ou seulement `range` (la région de rendu tracée sur la
 /// timeline). En cas d'échec ou d'annulation, le fichier incomplet est supprimé.
 pub fn export(project: &Project, rt: &Runtime, out: &Path, opts: &EncodeOptions, range: Option<(Time, Time)>, progress: &Progress) -> Result<Report, String> {
+    export_with(project, rt, out, opts, range, progress, &|index| render_frame(project, rt, index, Quality::FULL))
+}
+
+/// Comme [`export`], les images (pleine qualité) étant rendues par `render` : le même graphe
+/// exécuté par un autre moteur. Appelé en parallèle depuis plusieurs fils.
+pub fn export_with(project: &Project, rt: &Runtime, out: &Path, opts: &EncodeOptions, range: Option<(Time, Time)>, progress: &Progress, render: &(dyn Fn(i64) -> rveg_video::Frame + Sync)) -> Result<Report, String> {
     let started = Instant::now();
     let s = &project.settings;
     let frames = frame_range(project, range);
@@ -82,7 +89,7 @@ pub fn export(project: &Project, rt: &Runtime, out: &Path, opts: &EncodeOptions,
             return Err(CANCELLED.into());
         }
         let indices: Vec<i64> = (first + next..first + (next + batch).min(total)).collect();
-        for frame in render_frames(project, rt, &indices, Quality::FULL) {
+        for frame in render_frames_with(&indices, render) {
             if let Err(e) = enc.write(&frame) {
                 enc.cancel();
                 return Err(e);

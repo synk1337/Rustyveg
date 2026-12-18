@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use rveg_core::{FrameRate, ParamSpec, Params, PluginInfo, Time};
 
+use crate::gpu::FxKernel;
 use crate::text::{draw_label, text_height, text_width};
 use crate::{Frame, Rgba};
 
@@ -36,6 +37,10 @@ pub trait VideoFx: Debug + Send + Sync {
     fn info(&self) -> &'static PluginInfo;
     /// Traite l'image en place.
     fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext);
+    /// Le même calcul pour le moteur GPU (None : l'effet reste sur le processeur).
+    fn kernel(&self, _p: &Params, _ctx: &FxContext) -> Option<FxKernel> {
+        None
+    }
 }
 
 /// Tous les effets vidéo intégrés.
@@ -88,6 +93,10 @@ impl VideoFx for BrightnessContrast {
         let (b, c) = (p.float("brightness", ctx.time), 1.0 + p.float("contrast", ctx.time));
         frame.map_straight(|rgb| rgb.map(|v| (v - 0.5) * c + 0.5 + b));
     }
+    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+        let (b, c) = (p.float("brightness", ctx.time), 1.0 + p.float("contrast", ctx.time));
+        Some(affine(scaled_identity(c), [0.5 - 0.5 * c + b; 3]))
+    }
 }
 
 plugin!(ColorCorrector, "rveg.color_corrector", "Correcteur colorimétrique", "Couleur", [
@@ -117,6 +126,17 @@ impl VideoFx for ColorCorrector {
             c.map(|v| y + (v - y) * sat)
         });
     }
+    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+        let t = ctx.time;
+        let tint = p.color("tint");
+        Some(FxKernel::ColorCorrector {
+            saturation: p.float("saturation", t),
+            inv_gamma: 1.0 / p.float("gamma", t),
+            gain: p.float("gain", t),
+            offset: p.float("offset", t),
+            tint: [tint[0], tint[1], tint[2]],
+        })
+    }
 }
 
 plugin!(BlackAndWhite, "rveg.black_white", "Noir et blanc", "Couleur", [
@@ -130,6 +150,11 @@ impl VideoFx for BlackAndWhite {
     fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
         let k = p.float("amount", ctx.time);
         frame.map_straight(|c| mix3(c, [luma3(c); 3], k));
+    }
+    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+        let k = p.float("amount", ctx.time);
+        let l = [0.2126, 0.7152, 0.0722];
+        Some(affine(mix_matrix(k, [l, l, l]), [0.0; 3]))
     }
 }
 
@@ -150,6 +175,10 @@ impl VideoFx for Sepia {
             mix3(c, s, k)
         });
     }
+    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+        let k = p.float("amount", ctx.time);
+        Some(affine(mix_matrix(k, [[0.393, 0.769, 0.189], [0.349, 0.686, 0.168], [0.272, 0.534, 0.131]]), [0.0; 3]))
+    }
 }
 
 plugin!(Invert, "rveg.invert", "Négatif", "Couleur", [ParamSpec::float("amount", "Dosage", "", 0.0, 1.0, 1.0)]);
@@ -163,6 +192,10 @@ impl VideoFx for Invert {
         if k > 0.0 {
             frame.map_straight(|c| mix3(c, c.map(|v| 1.0 - v), k));
         }
+    }
+    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+        let k = p.float("amount", ctx.time);
+        Some(if k > 0.0 { affine(scaled_identity(1.0 - 2.0 * k), [k; 3]) } else { FxKernel::Identity })
     }
 }
 
@@ -179,6 +212,10 @@ impl VideoFx for GaussianBlur {
         if sigma > 0.15 {
             *frame = gaussian_blur(frame, sigma);
         }
+    }
+    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+        let sigma = p.float("radius", ctx.time) * ctx.scale / 3.0;
+        Some(if sigma > 0.15 { FxKernel::Blur { sigma } } else { FxKernel::Identity })
     }
 }
 
@@ -203,6 +240,11 @@ impl VideoFx for Sharpen {
             *px = *px + (*px + b.scale(-1.0)).scale(k);
             px.a = a;
         }
+    }
+    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+        let k = p.float("amount", ctx.time);
+        let sigma = p.float("radius", ctx.time) * ctx.scale / 3.0;
+        Some(if k <= 0.0 || sigma <= 0.15 { FxKernel::Identity } else { FxKernel::Sharpen { amount: k, sigma } })
     }
 }
 
@@ -235,6 +277,12 @@ impl VideoFx for Glow {
             px.b += h.b * k;
         }
     }
+    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+        let t = ctx.time;
+        let (threshold, intensity) = (p.float("threshold", t), p.float("intensity", t));
+        let sigma = p.float("radius", t) * ctx.scale / 3.0;
+        Some(if intensity <= 0.0 { FxKernel::Identity } else { FxKernel::Glow { threshold, intensity, sigma } })
+    }
 }
 
 plugin!(ChromaKey, "rveg.chroma_key", "Incrustation chromatique", "Incrustation", [
@@ -265,6 +313,16 @@ impl VideoFx for ChromaKey {
             *px = px.scale(((d - tol) / soft).clamp(0.0, 1.0));
         }
     }
+    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+        let key = p.color("key");
+        let y = luma3([key[0], key[1], key[2]]);
+        Some(FxKernel::ChromaKey {
+            kb: (key[2] - y) * 0.5389,
+            kr: (key[0] - y) * 0.6350,
+            tolerance: p.float("tolerance", ctx.time),
+            softness: p.float("softness", ctx.time).max(1e-4),
+        })
+    }
 }
 
 plugin!(Vignette, "rveg.vignette", "Vignettage", "Stylisation", [
@@ -293,6 +351,10 @@ impl VideoFx for Vignette {
             *px = px.scale(k);
             px.a = a;
         }
+    }
+    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+        let t = ctx.time;
+        Some(FxKernel::Vignette { amount: p.float("amount", t), radius: p.float("radius", t), softness: p.float("softness", t).max(1e-3) })
     }
 }
 
@@ -328,6 +390,10 @@ impl VideoFx for Pixelate {
             }
         }
     }
+    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+        let size = (p.float("size", ctx.time) * ctx.scale).round().max(1.0) as u32;
+        Some(if size <= 1 { FxKernel::Identity } else { FxKernel::Pixelate { size } })
+    }
 }
 
 plugin!(Shake, "rveg.shake", "Tremblement", "Mouvement", [
@@ -348,11 +414,7 @@ impl VideoFx for Shake {
         if amp < 1e-3 && rot < 1e-3 {
             return;
         }
-        let seed = p.float("seed", t) as u32;
-        let x = t.seconds() as f32 * p.float("frequency", t);
-        let dx = amp * value_noise(x, seed);
-        let dy = amp * value_noise(x, seed.wrapping_add(17));
-        let (sin, cos) = (rot * value_noise(x, seed.wrapping_add(31))).to_radians().sin_cos();
+        let (dx, dy, sin, cos) = shake_motion(p, ctx, amp, rot);
         let src = frame.clone();
         let (cx, cy) = (src.width() as f32 / 2.0, src.height() as f32 / 2.0);
         let (maxx, maxy) = (src.width() as f32 - 0.5, src.height() as f32 - 0.5);
@@ -363,6 +425,45 @@ impl VideoFx for Shake {
             src.sample(sx.clamp(0.5, maxx), sy.clamp(0.5, maxy))
         });
     }
+    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+        let t = ctx.time;
+        let (amp, rot) = (p.float("amplitude", t) * ctx.scale, p.float("rotation", t));
+        if amp < 1e-3 && rot < 1e-3 {
+            return Some(FxKernel::Identity);
+        }
+        let (dx, dy, sin, cos) = shake_motion(p, ctx, amp, rot);
+        Some(FxKernel::Shake { dx, dy, sin, cos })
+    }
+}
+
+/// Décalage et rotation (sinus, cosinus) du tremblement à l'instant rendu.
+fn shake_motion(p: &Params, ctx: &FxContext, amp: f32, rot: f32) -> (f32, f32, f32, f32) {
+    let t = ctx.time;
+    let seed = p.float("seed", t) as u32;
+    let x = t.seconds() as f32 * p.float("frequency", t);
+    let dx = amp * value_noise(x, seed);
+    let dy = amp * value_noise(x, seed.wrapping_add(17));
+    let (sin, cos) = (rot * value_noise(x, seed.wrapping_add(31))).to_radians().sin_cos();
+    (dx, dy, sin, cos)
+}
+
+fn affine(m: [[f32; 3]; 3], o: [f32; 3]) -> FxKernel {
+    FxKernel::Affine { m, o }
+}
+
+fn scaled_identity(k: f32) -> [[f32; 3]; 3] {
+    [[k, 0.0, 0.0], [0.0, k, 0.0], [0.0, 0.0, k]]
+}
+
+/// Matrice de mix3(c, M·c, k).
+fn mix_matrix(k: f32, m: [[f32; 3]; 3]) -> [[f32; 3]; 3] {
+    let mut r = scaled_identity(1.0 - k);
+    for (i, row) in r.iter_mut().enumerate() {
+        for (j, v) in row.iter_mut().enumerate() {
+            *v += k * m[i][j];
+        }
+    }
+    r
 }
 
 /// Bruit de valeur 1D lissé, dans [−1, 1].
@@ -405,10 +506,8 @@ impl VideoFx for Timecode {
 
 /// Flou gaussien séparable, bords étendus. Partagé par le flou, la netteté et la lueur.
 pub fn gaussian_blur(src: &Frame, sigma: f32) -> Frame {
-    let radius = (sigma * 3.0).ceil() as i64;
-    let mut kernel: Vec<f32> = (-radius..=radius).map(|i| (-(i * i) as f32 / (2.0 * sigma * sigma)).exp()).collect();
-    let sum: f32 = kernel.iter().sum();
-    kernel.iter_mut().for_each(|k| *k /= sum);
+    let kernel = gaussian_kernel(sigma);
+    let radius = (kernel.len() / 2) as i64;
     let (w, h) = src.size();
     let pass = |img: &Frame, horizontal: bool| {
         Frame::from_fn(w, h, |x, y| {
@@ -426,6 +525,15 @@ pub fn gaussian_blur(src: &Frame, sigma: f32) -> Frame {
         })
     };
     pass(&pass(src, true), false)
+}
+
+/// Poids normalisés du flou gaussien, de −rayon à +rayon (rayon = ⌈3σ⌉).
+pub fn gaussian_kernel(sigma: f32) -> Vec<f32> {
+    let radius = (sigma * 3.0).ceil() as i64;
+    let mut kernel: Vec<f32> = (-radius..=radius).map(|i| (-(i * i) as f32 / (2.0 * sigma * sigma)).exp()).collect();
+    let sum: f32 = kernel.iter().sum();
+    kernel.iter_mut().for_each(|k| *k /= sum);
+    kernel
 }
 
 #[cfg(test)]

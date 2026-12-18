@@ -11,13 +11,15 @@
 //! - [`secondary`] : corrections secondaires (qualificateur, fenêtres) et couches de correction ;
 //! - [`matching`] : égalisation de plans (statistiques de couleur, réglages qui rapprochent un plan d'une référence) ;
 //! - [`tracking`] : suivi de mouvement des fenêtres de correction ;
-//! - [`generator`] : sources vidéo et générateurs de médias (plug-ins).
+//! - [`generator`] : sources vidéo et générateurs de médias (plug-ins) ;
+//! - [`gpu`] : le portage WGSL de ce rendu, exécuté par le moteur GPU de l'application.
 
 pub mod color;
 pub mod draw;
 pub mod frame;
 pub mod fx;
 pub mod generator;
+pub mod gpu;
 pub mod looks;
 pub mod matching;
 pub mod pancrop;

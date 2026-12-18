@@ -11,13 +11,16 @@
 //! ramenées en douceur ([`Hdr::to_sdr`]). Chaque image rendue garde en plus son « signal » —
 //! la luminance de chaque composante sur l'échelle PQ —, que lisent les oscilloscopes et les
 //! zébras : ils mesurent l'image exportée, pas l'aperçu adouci.
+//!
+//! Les images sont calculées sur la carte graphique quand elle est disponible ([`crate::gpu`]),
+//! sinon sur le processeur : le résultat est le même.
 
 use std::collections::{BTreeMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Instant;
 
-use rveg_engine::{Project, Quality, Runtime, render_frame};
+use rveg_engine::{Project, Quality, Runtime};
 use rveg_video::color::Hdr;
 use rveg_video::{Frame, Rgba};
 use eframe::egui;
@@ -42,14 +45,14 @@ struct Shared {
     cv: Condvar,
 }
 
-/// Image à afficher et, en HDR, son signal (luminances sur l'échelle PQ).
-type Picture = (egui::ColorImage, Option<egui::ColorImage>);
+use crate::gpu::{self, Picture};
 
 struct Done {
     generation: u64,
     frame: i64,
     image: Picture,
     millis: f32,
+    on_gpu: bool,
 }
 
 /// Pixels RVB 8 bits à montrer sur l'écran (SDR) de l'éditeur : en HDR, hautes lumières adoucies.
@@ -72,7 +75,7 @@ pub fn display_image(frame: &Frame, hdr: Option<&Hdr>) -> egui::ColorImage {
 
 /// Signal d'une image HDR pour les oscilloscopes : la luminance de chaque composante (cd/m²)
 /// sur l'échelle PQ (0..255 = 0..10 000 cd/m²), écrêtée à la crête comme à l'export.
-fn signal_image(frame: &Frame, h: &Hdr) -> egui::ColorImage {
+pub fn signal_image(frame: &Frame, h: &Hdr) -> egui::ColorImage {
     const N: usize = 2048;
     let top = h.peak_value();
     let lut: Vec<u8> = (0..N).map(|i| (Hdr::pq_signal(Hdr::nits(i as f32 / (N - 1) as f32 * top)) * 255.0 + 0.5) as u8).collect();
@@ -96,21 +99,23 @@ pub struct Preview {
     stamp: u64,
     /// Durée du dernier rendu (ms), pour l'affichage.
     pub last_ms: f32,
+    /// Le dernier rendu s'est-il fait sur la carte graphique ?
+    pub last_gpu: bool,
     workers: Vec<std::thread::JoinHandle<()>>,
 }
 
 impl Preview {
-    pub fn new(ctx: &egui::Context) -> Preview {
+    pub fn new(ctx: &egui::Context, gpu: gpu::Shared) -> Preview {
         let shared = Arc::new(Shared { jobs: Mutex::new(Jobs::default()), cv: Condvar::new() });
         let (tx, rx) = channel();
         let n = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(2, 8);
         let workers = (0..n)
             .map(|i| {
-                let (shared, tx, ctx) = (shared.clone(), tx.clone(), ctx.clone());
-                std::thread::Builder::new().name(format!("apercu-{i}")).spawn(move || worker(&shared, &tx, &ctx)).expect("fil de rendu")
+                let (shared, tx, ctx, gpu) = (shared.clone(), tx.clone(), ctx.clone(), gpu.clone());
+                std::thread::Builder::new().name(format!("apercu-{i}")).spawn(move || worker(&shared, &tx, &ctx, &gpu)).expect("fil de rendu")
             })
             .collect();
-        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), late: None, texture: None, shown: None, shown_image: None, stamp: 0, last_ms: 0.0, workers }
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), late: None, texture: None, shown: None, shown_image: None, stamp: 0, last_ms: 0.0, last_gpu: false, workers }
     }
 
     /// Indique le contenu à rendre ; `revision` change à chaque modification du projet.
@@ -128,10 +133,16 @@ impl Preview {
         self.shared.cv.notify_all();
     }
 
+    /// Recalcule les images (même contenu : celles à l'écran restent jusqu'aux nouvelles).
+    pub fn invalidate(&mut self) {
+        self.key = None;
+    }
+
     /// Récupère les images terminées et demande `frames` (dans l'ordre de priorité).
     pub fn request(&mut self, frames: &[i64]) {
         while let Ok(done) = self.rx.try_recv() {
             self.last_ms = done.millis;
+            self.last_gpu = done.on_gpu;
             if done.generation == self.generation {
                 self.cache.insert(done.frame, done.image);
             } else if self.late.as_ref().is_none_or(|(g, _, _)| done.generation >= *g) {
@@ -206,7 +217,7 @@ impl Drop for Preview {
     }
 }
 
-fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context) {
+fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context, gpu: &gpu::Shared) {
     loop {
         let (snap, frame) = {
             let mut jobs = shared.jobs.lock().expect("file de rendu");
@@ -223,13 +234,11 @@ fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context) {
             }
         };
         let t0 = Instant::now();
-        // render_frame applique le flou de mouvement quand la qualité le demande.
-        let rendered = render_frame(&snap.project, &snap.rt, frame, snap.quality);
-        let hdr = snap.project.settings.hdr.as_ref();
-        let image = (display_image(&rendered, hdr), hdr.map(|h| signal_image(&rendered, h)));
+        // Le flou de mouvement est appliqué quand la qualité le demande.
+        let (image, on_gpu) = gpu.render_display(&snap.project, &snap.rt, frame, snap.quality);
         let millis = t0.elapsed().as_secs_f32() * 1000.0;
         // Envoyer avant de libérer la place : l'interface ne redemandera pas une image en route.
-        if tx.send(Done { generation: snap.generation, frame, image, millis }).is_err() {
+        if tx.send(Done { generation: snap.generation, frame, image, millis, on_gpu }).is_err() {
             return;
         }
         {

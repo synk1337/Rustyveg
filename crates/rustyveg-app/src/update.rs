@@ -452,15 +452,18 @@ pub struct Prefs {
     pub auto: bool,
     /// Version que l'utilisateur a choisi d'ignorer.
     pub skip: Option<String>,
+    /// Rendre sur la carte graphique (sinon sur le processeur).
+    pub gpu: bool,
 }
 
 impl Prefs {
     pub fn parse(text: &str) -> Prefs {
-        let mut p = Prefs { auto: true, skip: None };
+        let mut p = Prefs::default();
         for line in text.lines() {
             match line.split_once('=') {
                 Some(("maj_auto", v)) => p.auto = v.trim() != "0",
                 Some(("maj_ignoree", v)) if !v.trim().is_empty() => p.skip = Some(v.trim().to_owned()),
+                Some(("moteur_gpu", v)) => p.gpu = v.trim() != "0",
                 _ => {}
             }
         }
@@ -468,7 +471,13 @@ impl Prefs {
     }
 
     pub fn serialize(&self) -> String {
-        format!("maj_auto={}\nmaj_ignoree={}\n", u8::from(self.auto), self.skip.as_deref().unwrap_or(""))
+        format!("maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\n", u8::from(self.auto), self.skip.as_deref().unwrap_or(""), u8::from(self.gpu))
+    }
+}
+
+impl Default for Prefs {
+    fn default() -> Prefs {
+        Prefs { auto: true, skip: None, gpu: true }
     }
 }
 
@@ -505,7 +514,7 @@ pub enum Action {
 impl Updater {
     /// `persist` : lire et écrire les préférences (pas pendant les captures automatiques).
     pub fn new(persist: bool) -> Updater {
-        let prefs = if persist { Prefs::parse(&std::fs::read_to_string(prefs_path()).unwrap_or_default()) } else { Prefs { auto: true, skip: None } };
+        let prefs = if persist { Prefs::parse(&std::fs::read_to_string(prefs_path()).unwrap_or_default()) } else { Prefs::default() };
         Updater { phase: Arc::new(Mutex::new(Phase::Idle)), prefs, persist, window: false, snoozed: false }
     }
 
@@ -526,6 +535,17 @@ impl Updater {
 
     fn set(&self, p: Phase) {
         *self.phase.lock().expect("état de la mise à jour") = p;
+    }
+
+    /// Préférences de l'éditeur (lues au démarrage).
+    pub fn prefs(&self) -> &Prefs {
+        &self.prefs
+    }
+
+    /// Choix du moteur de rendu, gardé pour les prochains démarrages.
+    pub fn set_gpu(&mut self, on: bool) {
+        self.prefs.gpu = on;
+        self.save_prefs();
     }
 
     fn save_prefs(&self) {
@@ -816,9 +836,11 @@ mod tests {
         let sums = "0000000000000000000000000000000000000000000000000000000000000000  autre.zip\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad *Rustyveg-0.2.1-setup.exe\n";
         assert_eq!(to_hex(&expected_hash(sums, "Rustyveg-0.2.1-setup.exe").unwrap()), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert!(expected_hash(sums, "absent.exe").is_none());
-        let p = Prefs { auto: false, skip: Some("0.2.1".into()) };
+        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false };
         assert_eq!(Prefs::parse(&p.serialize()), p);
-        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None });
+        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true });
+        // Fichier d'une version précédente : la carte graphique par défaut.
+        assert!(Prefs::parse("maj_auto=0\nmaj_ignoree=\n").gpu);
     }
 
     /// De bout en bout avec `curl` sur des fichiers locaux : liste, téléchargement, empreinte ;

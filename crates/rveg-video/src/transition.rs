@@ -135,6 +135,10 @@ fn smooth(x: f32) -> f32 {
 pub trait TransitionFx: Debug + Send + Sync {
     fn info(&self) -> &'static PluginInfo;
     fn apply(&self, a: &Frame, b: &Frame, progress: f32, p: &Params, ctx: &FxContext) -> Frame;
+    /// La transition intégrée équivalente, que le moteur GPU sait rendre (None : processeur).
+    fn builtin(&self, _p: &Params, _ctx: &FxContext) -> Option<Transition> {
+        None
+    }
 }
 
 /// Plug-in intégré : construit la [`Transition`] à partir des paramètres.
@@ -150,6 +154,9 @@ impl TransitionFx for BuiltinTransition {
     }
     fn apply(&self, a: &Frame, b: &Frame, progress: f32, p: &Params, ctx: &FxContext) -> Frame {
         (self.build)(p, ctx).apply(a, b, progress)
+    }
+    fn builtin(&self, p: &Params, ctx: &FxContext) -> Option<Transition> {
+        Some((self.build)(p, ctx))
     }
 }
 

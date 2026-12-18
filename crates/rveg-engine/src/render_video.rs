@@ -3,17 +3,23 @@
 //! Le rendu est une **fonction pure** du projet, des médias et du temps : aucune image ne dépend
 //! de la précédente. On peut donc rendre dans n'importe quel ordre et en parallèle, et l'aperçu
 //! est garanti identique à l'export (à la résolution près).
+//!
+//! Il se fait en deux temps. [`plan_frame`] lit les sources (décodage, vélocité) et décrit le
+//! reste du calcul sous forme d'un **graphe de rendu** ([`Node`]) : étalonnages, effets, Pan/Crop,
+//! transitions, fondus, composition des pistes. [`run`] exécute ce graphe sur le processeur ; le
+//! moteur GPU de l'application exécute le même graphe sur la carte graphique, ce qui garantit
+//! qu'ils rendent la même image.
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
-use rveg_core::{Params, PluginRef, Time};
-use rveg_video::pancrop::render_rect;
+use rveg_core::{ParamValues, Params, PluginRef, Time};
 use rveg_video::color::{ColorSpace, Grade, GradeOp, Hdr, Lut};
 use rveg_video::matching::{ColorStats, Matched, SAMPLE, match_shot, reduce};
+use rveg_video::pancrop::render_rect;
 use rveg_video::secondary::MaskView;
-use rveg_video::transition::CROSSFADE_ID;
-use rveg_video::{CropRect, Frame, FxContext, Rgba, VideoSource};
+use rveg_video::transition::{CROSSFADE_ID, TransitionFx};
+use rveg_video::{CropRect, Frame, FxContext, Rgba, VideoFx, VideoSource};
 
 use crate::model::{BlendMode, Id, Project, ProjectSettings, Resample, VideoEvent, VideoTrack};
 use crate::runtime::Runtime;
@@ -47,6 +53,36 @@ impl Quality {
     /// Aperçu : résolution réduite, sans flou de mouvement.
     pub fn preview(scale: f32) -> Quality {
         Quality { scale: scale.clamp(0.05, 1.0), motion_blur: false, grades: true, compare: None, mask_view: None }
+    }
+}
+
+/// Graphe de rendu d'une image : ce qu'il reste à calculer une fois les sources lues.
+pub enum Node {
+    /// Image toute prête (source décodée, vélocité et rééchantillonnage appliqués).
+    Image(Frame),
+    /// Réduction par moyenne de zone (aperçu à résolution réduite).
+    Downscale { input: Box<Node>, width: u32, height: u32 },
+    /// Étalonnage ; `view` : le masque d'une couche montré à la place du résultat.
+    Grade { input: Box<Node>, op: Box<GradeOp>, view: Option<MaskView> },
+    /// Un effet vidéo.
+    Fx { input: Box<Node>, fx: Arc<dyn VideoFx>, params: ParamValues, ctx: FxContext },
+    /// Pan/Crop : le cadre `rect` de la source posé dans une image `width × height`.
+    Place { input: Box<Node>, rect: CropRect, stretch: bool, width: u32, height: u32 },
+    /// Transition de `a` vers `b` (fondu enchaîné sans plug-in).
+    Transition { a: Box<Node>, b: Box<Node>, fx: Option<Arc<dyn TransitionFx>>, params: ParamValues, progress: f32, ctx: FxContext },
+    /// Opacité (fondus d'entrée et de sortie).
+    Gain { input: Box<Node>, gain: f32 },
+    /// Pistes composées sur du noir, de la plus basse à la plus haute : (image, opacité, mode).
+    Stack { width: u32, height: u32, layers: Vec<(Node, f32, BlendMode)> },
+    /// Avant / après : les colonnes à gauche de `x` viennent de `before`.
+    Split { before: Box<Node>, after: Box<Node>, x: u32 },
+    /// Moyenne de plusieurs instants (flou de mouvement).
+    Average(Vec<Node>),
+}
+
+impl Node {
+    fn boxed(self) -> Box<Node> {
+        Box::new(self)
     }
 }
 
@@ -124,41 +160,48 @@ impl Ctx<'_> {
         FxContext { time, scale, frame_rate: self.project.settings.frame_rate }
     }
 
-    /// Applique une chaîne d'effets ; les effets désactivés ou inconnus sont ignorés.
-    fn apply_chain(&self, chain: &[PluginRef], frame: &mut Frame, ctx: &FxContext) {
+    /// Ajoute une chaîne d'effets ; les effets désactivés ou inconnus sont ignorés.
+    fn chain(&self, chain: &[PluginRef], mut node: Node, ctx: FxContext) -> Node {
         for r in chain.iter().filter(|r| r.enabled) {
             if let Some(fx) = self.rt.registry.video_fx(&r.plugin) {
-                fx.apply(frame, &Params::new(fx.info().params, &r.params), ctx);
+                node = Node::Fx { input: node.boxed(), fx: fx.clone(), params: r.params.clone(), ctx };
             }
         }
+        node
     }
+}
+
+/// Ajoute un étalonnage, s'il change quelque chose à l'image.
+fn graded(node: Node, op: GradeOp, view: Option<MaskView>) -> Node {
+    if op.changes(view) { Node::Grade { input: node.boxed(), op: Box::new(op), view } } else { node }
 }
 
 /// Rend l'image numéro `index` du projet.
 pub fn render_frame(project: &Project, rt: &Runtime, index: i64, q: Quality) -> Frame {
+    run(plan_frame(project, rt, index, q))
+}
+
+/// Graphe de rendu de l'image numéro `index` (flou de mouvement compris si la qualité le demande).
+pub fn plan_frame(project: &Project, rt: &Runtime, index: i64, q: Quality) -> Node {
     let s = &project.settings;
     let t = s.frame_rate.time_of_frame(index);
     match s.motion_blur {
         Some(mb) if q.motion_blur && mb.samples > 1 && mb.shutter > 0.0 => {
             let open = s.frame_rate.frame_duration().scale(mb.shutter as f64);
             let n = mb.samples;
-            let (w, h) = output_size(s, q);
-            let mut acc = Frame::new(w, h);
-            for k in 0..n {
-                let sub = render_at(project, rt, t + open.scale(k as f64 / n as f64), q);
-                for (a, p) in acc.pixels_mut().iter_mut().zip(sub.pixels()) {
-                    *a = *a + *p;
-                }
-            }
-            acc.map_in_place(|p| p.scale(1.0 / n as f32));
-            acc
+            Node::Average((0..n).map(|k| plan_at(project, rt, t + open.scale(k as f64 / n as f64), q)).collect())
         }
-        _ => render_at(project, rt, t, q),
+        _ => plan_at(project, rt, t, q),
     }
 }
 
 /// Rend plusieurs images en parallèle (une par cœur), dans l'ordre demandé.
 pub fn render_frames(project: &Project, rt: &Runtime, indices: &[i64], q: Quality) -> Vec<Frame> {
+    render_frames_with(indices, |index| render_frame(project, rt, index, q))
+}
+
+/// Rend plusieurs images en parallèle avec `render` (moteur CPU, carte graphique…), dans l'ordre.
+pub fn render_frames_with(indices: &[i64], render: impl Fn(i64) -> Frame + Sync) -> Vec<Frame> {
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(indices.len().max(1));
     let next = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<Frame>>> = Mutex::new(vec![None; indices.len()]);
@@ -168,7 +211,7 @@ pub fn render_frames(project: &Project, rt: &Runtime, indices: &[i64], q: Qualit
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     let Some(&index) = indices.get(i) else { break };
-                    let frame = render_frame(project, rt, index, q);
+                    let frame = render(index);
                     results.lock().expect("verrou empoisonné")[i] = Some(frame);
                 }
             });
@@ -179,38 +222,43 @@ pub fn render_frames(project: &Project, rt: &Runtime, indices: &[i64], q: Qualit
 
 /// Rend la timeline à l'instant exact `t` (sans flou de mouvement).
 pub fn render_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Frame {
+    run(plan_at(project, rt, t, q))
+}
+
+/// Graphe de rendu de la timeline à l'instant exact `t` (sans flou de mouvement).
+pub fn plan_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Node {
     if let Some(split) = q.compare {
-        let after = render_at(project, rt, t, Quality { compare: None, ..q });
-        let before = render_at(project, rt, t, Quality { compare: None, grades: false, ..q });
-        let x0 = (split.clamp(0.0, 1.0) * after.width() as f32).round() as u32;
-        let (w, h) = after.size();
-        return Frame::from_fn(w, h, |x, y| if x < x0 { before.get(x, y) } else { after.get(x, y) });
+        let after = plan_at(project, rt, t, Quality { compare: None, ..q });
+        let before = plan_at(project, rt, t, Quality { compare: None, grades: false, ..q });
+        let (w, _) = output_size(&project.settings, q);
+        let x = (split.clamp(0.0, 1.0) * w as f32).round() as u32;
+        return Node::Split { before: before.boxed(), after: after.boxed(), x };
     }
     let (width, height) = output_size(&project.settings, q);
     let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: q.mask_view.filter(|_| q.grades) };
-    let mut out = Frame::filled(width, height, Rgba::BLACK);
     let hdr = project.settings.hdr.as_ref();
+    let mut layers = Vec::new();
     // De la piste du bas vers celle du haut.
     let solo = project.video_tracks.iter().any(|t| t.solo);
     for track in project.video_tracks.iter().rev().filter(|t| t.plays(solo)) {
-        if let Some(mut layer) = render_track(&c, track, t) {
+        if let Some(mut layer) = plan_track(&c, track, t) {
             if let Some(g) = track.grade.as_ref().filter(|g| g.enabled && c.grades) {
-                grade_op(rt, g, t, ColorSpace::Rec709, hdr).apply_with(&mut layer, c.view(GradeSlot::Track(track.id)));
+                layer = graded(layer, grade_op(rt, g, t, ColorSpace::Rec709, hdr), c.view(GradeSlot::Track(track.id)));
             }
-            c.apply_chain(&track.fx, &mut layer, &c.fx(t, c.scale));
+            layer = c.chain(&track.fx, layer, c.fx(t, c.scale));
             let opacity = track.opacity.value_at(t).clamp(0.0, 1.0);
-            composite(&mut out, &layer, opacity, track.blend);
+            layers.push((layer, opacity, track.blend));
         }
     }
+    let mut out = Node::Stack { width, height, layers };
     if let Some(g) = project.video_output_grade.as_ref().filter(|g| g.enabled && c.grades) {
-        grade_op(rt, g, t, ColorSpace::Rec709, hdr).apply_with(&mut out, c.view(GradeSlot::Output));
+        out = graded(out, grade_op(rt, g, t, ColorSpace::Rec709, hdr), c.view(GradeSlot::Output));
     }
-    c.apply_chain(&project.video_output_fx, &mut out, &c.fx(t, c.scale));
-    out
+    c.chain(&project.video_output_fx, out, c.fx(t, c.scale))
 }
 
 /// Couche d'une piste à l'instant `t` : un événement, une transition, ou rien.
-fn render_track(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Frame> {
+fn plan_track(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Node> {
     let events = &track.events;
     let active = |e: &&VideoEvent| e.start <= t && t < e.end();
     // L'événement le plus récent qui couvre `t`, et éventuellement un plus ancien encore actif
@@ -222,19 +270,15 @@ fn render_track(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Frame> {
         // Chevauchement : transition de `a` vers `b`.
         let (from, to) = (b.start, a.end().min(b.end()));
         let x = ((t - from).seconds() / (to - from).seconds()).clamp(0.0, 1.0);
-        let p = b.transition_curve.shape(x) as f32;
-        let (fa, fb) = (render_event(c, a, t), render_event(c, b, t));
+        let progress = b.transition_curve.shape(x) as f32;
         let reg = &c.rt.registry;
         let chosen = b.transition.as_ref().filter(|r| r.enabled);
-        let plugin = chosen.and_then(|r| reg.transition(&r.plugin)).or_else(|| reg.transition(CROSSFADE_ID));
-        let empty = Default::default();
-        let values = chosen.map_or(&empty, |r| &r.params);
-        return Some(match plugin {
-            Some(tr) => tr.apply(&fa, &fb, p, &Params::new(tr.info().params, values), &c.fx(t - b.start, c.scale)),
-            None => fa.lerp(&fb, p),
-        });
+        let fx = chosen.and_then(|r| reg.transition(&r.plugin)).or_else(|| reg.transition(CROSSFADE_ID)).cloned();
+        let params = chosen.map(|r| r.params.clone()).unwrap_or_default();
+        let (na, nb) = (plan_event(c, a, t), plan_event(c, b, t));
+        return Some(Node::Transition { a: na.boxed(), b: nb.boxed(), fx, params, progress, ctx: c.fx(t - b.start, c.scale) });
     }
-    let mut frame = render_event(c, a, t);
+    let node = plan_event(c, a, t);
     // Les fondus propres à l'événement ne s'appliquent pas du côté d'un chevauchement.
     let overlaps_prev = events[..i].iter().any(|e| e.end() > a.start);
     let overlaps_next = events[i + 1..].iter().any(|n| n.start < a.end());
@@ -245,10 +289,7 @@ fn render_track(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Frame> {
     if !overlaps_next {
         gain *= a.fade_out.gain_out(a.end() - t);
     }
-    if gain < 1.0 {
-        frame.map_in_place(|p| p.scale(gain));
-    }
-    Some(frame)
+    Some(if gain < 1.0 { Node::Gain { input: node.boxed(), gain } } else { node })
 }
 
 /// Image source d'un événement à l'instant local `local` (vélocité et rééchantillonnage compris).
@@ -272,19 +313,20 @@ fn source_frame(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Frame {
     }
 }
 
-/// Image d'un événement à la taille de sortie : vélocité → FX d'événement → Pan/Crop.
-fn render_event(c: &Ctx, e: &VideoEvent, t: Time) -> Frame {
+/// Image d'un événement à la taille de sortie : vélocité → étalonnage → FX d'événement → Pan/Crop.
+fn plan_event(c: &Ctx, e: &VideoEvent, t: Time) -> Node {
     let src = c.rt.video(e.media);
     let local = t - e.start;
-    let mut frame = source_frame(src.as_ref(), e, local);
+    let frame = source_frame(src.as_ref(), e, local);
     let (sw, sh) = frame.size();
+    let mut node = Node::Image(frame);
     // Aperçu réduit : la source est réduite avant les effets (bien plus rapide), et les
     // paramètres en pixels comme le cadre Pan/Crop sont mis à la même échelle.
     let mut k = 1.0f64;
     if c.scale < 1.0 && sw > 4 && sh > 4 {
         let nw = ((sw as f32 * c.scale).round() as u32).max(2);
         let nh = ((sh as f32 * c.scale).round() as u32).max(2);
-        frame = frame.downscale(nw, nh);
+        node = Node::Downscale { input: node.boxed(), width: nw, height: nh };
         k = nw as f64 / sw as f64;
     }
     // Étalonnage. Sans étalonnage (ou en comparaison « avant »), une source HDR est tout de même
@@ -298,15 +340,15 @@ fn render_event(c: &Ctx, e: &VideoEvent, t: Time) -> Frame {
         None => None,
     };
     if let Some(op) = op {
-        op.apply_with(&mut frame, c.view(GradeSlot::Event(e.id)));
+        node = graded(node, op, c.view(GradeSlot::Event(e.id)));
     }
-    c.apply_chain(&e.fx, &mut frame, &c.fx(local, k as f32));
+    node = c.chain(&e.fx, node, c.fx(local, k as f32));
     let s = &c.project.settings;
     let (rect, stretch) = match &e.pan_crop {
         Some(pc) => (pc.frame.value_at(local), pc.stretch_to_fill),
         None => (CropRect::fit(sw, sh, s.width as f64 / s.height as f64), false),
     };
-    render_rect(&frame, &rect.scaled(k), stretch, c.width, c.height)
+    Node::Place { input: node.boxed(), rect: rect.scaled(k), stretch, width: c.width, height: c.height }
 }
 
 /// Position fractionnaire (en images source) atteinte à l'instant local `local`.
@@ -330,8 +372,69 @@ fn clamp_index(src: &dyn VideoSource, e: &VideoEvent, index: i64) -> i64 {
     }
 }
 
+/// Exécute un graphe de rendu sur le processeur : le moteur de référence.
+pub fn run(node: Node) -> Frame {
+    match node {
+        Node::Image(frame) => frame,
+        Node::Downscale { input, width, height } => run(*input).downscale(width, height),
+        Node::Grade { input, op, view } => {
+            let mut frame = run(*input);
+            op.apply_with(&mut frame, view);
+            frame
+        }
+        Node::Fx { input, fx, params, ctx } => {
+            let mut frame = run(*input);
+            fx.apply(&mut frame, &Params::new(fx.info().params, &params), &ctx);
+            frame
+        }
+        Node::Place { input, rect, stretch, width, height } => render_rect(&run(*input), &rect, stretch, width, height),
+        Node::Transition { a, b, fx, params, progress, ctx } => {
+            let (fa, fb) = (run(*a), run(*b));
+            match fx {
+                Some(tr) => tr.apply(&fa, &fb, progress, &Params::new(tr.info().params, &params), &ctx),
+                None => fa.lerp(&fb, progress),
+            }
+        }
+        Node::Gain { input, gain } => {
+            let mut frame = run(*input);
+            frame.map_in_place(|p| p.scale(gain));
+            frame
+        }
+        Node::Stack { width, height, layers } => {
+            let mut out = Frame::filled(width, height, Rgba::BLACK);
+            for (node, opacity, mode) in layers {
+                composite(&mut out, &run(node), opacity, mode);
+            }
+            out
+        }
+        Node::Split { before, after, x } => {
+            let (before, after) = (run(*before), run(*after));
+            let (w, h) = after.size();
+            Frame::from_fn(w, h, |px, py| if px < x { before.get(px, py) } else { after.get(px, py) })
+        }
+        Node::Average(nodes) => {
+            let n = nodes.len().max(1) as f32;
+            let mut acc: Option<Frame> = None;
+            for node in nodes {
+                let sub = run(node);
+                match &mut acc {
+                    None => acc = Some(sub),
+                    Some(a) => {
+                        for (p, q) in a.pixels_mut().iter_mut().zip(sub.pixels()) {
+                            *p = *p + *q;
+                        }
+                    }
+                }
+            }
+            let mut acc = acc.unwrap_or_else(|| Frame::new(2, 2));
+            acc.map_in_place(|p| p.scale(1.0 / n));
+            acc
+        }
+    }
+}
+
 /// Compose `layer` sur `out` (tout est prémultiplié ; `out` est opaque).
-fn composite(out: &mut Frame, layer: &Frame, opacity: f32, mode: BlendMode) {
+pub fn composite(out: &mut Frame, layer: &Frame, opacity: f32, mode: BlendMode) {
     for (dst, src) in out.pixels_mut().iter_mut().zip(layer.pixels()) {
         let s = src.scale(opacity);
         if s.a <= 0.0 && mode != BlendMode::Add {

@@ -61,11 +61,11 @@ Causes souvent citées par la communauté Vegas (à confirmer avec vos propres c
 ```
 rustyveg/
 ├── crates/rveg-core     temps exact, courbes, enveloppes, vélocité      (0 dépendance)
-├── crates/rveg-video    rendu CPU de référence : Pan/Crop, transitions, effets, générateurs, étalonnage
+├── crates/rveg-video    rendu CPU de référence : Pan/Crop, transitions, effets, générateurs, étalonnage ; shaders WGSL
 ├── crates/rveg-audio    tampons, sources, effets (EQ, compresseur, porte, délai, réverb), SFX
 ├── crates/rveg-media    import/export par FFmpeg hors processus : analyse, accès image exact, son, encodage
 ├── crates/rveg-engine   projet sérialisable, registre, édition, annuler/rétablir, rendu vidéo et audio, export
-├── crates/rustyveg-app  l'éditeur : timeline, aperçu, panneaux ancrables, mixeur, Pan/Crop, Couleur, oscilloscopes, lecture (egui + cpal)
+├── crates/rustyveg-app  l'éditeur : timeline, aperçu, panneaux ancrables, mixeur, Pan/Crop, Couleur, oscilloscopes, lecture (egui + cpal), moteur GPU (wgpu)
 ├── crates/rustyveg-cli  rendu en ligne de commande : PNG, WAV, Y4M, export MP4/MOV
 ├── packaging/           paquet Windows (zip, installeur Inno Setup), publication, notes de version
 └── .github/workflows/   tests à chaque envoi, publication à chaque étiquette vX.Y.Z
@@ -162,7 +162,9 @@ on la tire du coin supérieur de l'événement. Un clic droit sur la barre, dans
 chevauchement choisit sa courbe (linéaire, rapide, lente, douce, nette).
 Le son a aussi sa courbe de fondu enchaîné par événement (douce par défaut : niveau constant).
 
-**À faire.** Portage en shaders WGSL ; transitions définies par **fichiers shader** chargés à chaud
+Toutes tournent aussi sur la carte graphique (shaders WGSL, § 5.1).
+
+**À faire.** Transitions définies par **fichiers shader** chargés à chaud
 (la collection gl-transitions, majoritairement sous licence MIT — à vérifier une par une — se
 convertit en WGSL avec `naga`) ; préréglages ; prévisualisation animée dans le navigateur.
 
@@ -172,7 +174,9 @@ convertit en WGSL avec `naga`) ; préréglages ; prévisualisation animée dans 
 sépia, négatif, flou gaussien, netteté, lueur, incrustation chromatique, vignettage, pixellisation,
 tremblement procédural, code temporel. Chaînes sur événement, piste et sortie.
 
-**À faire.** Versions GPU ; hébergement **OFX** hors processus pour réutiliser les plug-ins
+Tous sauf le code temporel tournent aussi sur la carte graphique (§ 5.1).
+
+**À faire.** Code temporel sur la carte (texte) ; hébergement **OFX** hors processus pour réutiliser les plug-ins
 achetés (Boris FX, NewBlue…). La couleur (LUT, pipeline linéaire, oscilloscopes) a désormais sa
 propre section, ci-dessous.
 
@@ -356,9 +360,10 @@ rognages.
 8. **Animation** — **fait**. Tout s'anime par images clés au curseur, roues comprises (◇ à côté de
    chaque réglage). Exemple : un étalonnage qui suit un changement de lumière.
 
-La référence de calcul est sur le processeur, couverte par des tests d'exactitude. La première
-version tourne sur le processeur en qualité d'aperçu. Le temps réel en 4K, oscilloscopes compris,
-arrive avec le moteur GPU (étape 6), qui portera ces calculs en WGSL.
+La référence de calcul est sur le processeur, couverte par des tests d'exactitude. Le moteur GPU
+(étape 6, § 5.1) calcule l'étalonnage primaire en WGSL : décodage des 19 espaces caméra, roues,
+courbes, LUT 1D / 3D, sortie HDR. Restent sur le processeur : les couches de correction (qualificateur,
+fenêtres, suivi), la vue d'un masque et les oscilloscopes.
 
 ## 5. Architecture cible
 
@@ -366,7 +371,7 @@ arrive avec le moteur GPU (étape 6), qui portera ces calculs en WGSL.
 |---|---|---|
 | Décodage / encodage | FFmpeg en **programmes externes** (`ffprobe`, `ffmpeg`), images brutes par tubes — fait. Plus tard : décodage matériel (`-hwaccel` D3D11VA, NVDEC…) | Tous les formats ; aucune édition de liens, donc aucune contrainte de licence et FFmpeg se met à jour à part. |
 | Accès aux images | Index des images à l'import + cache LRU d'images décodées + **proxies** | Recherche précise à l'image près ; scrub fluide sur des GOP longs. |
-| Rendu | `wgpu` (DX12 / Vulkan / Metal) + shaders WGSL, graphe de rendu par image | Multiplateforme ; le moteur CPU actuel sert de repli et de **référence de test**. |
+| Rendu | `wgpu` (DX12 / Vulkan / Metal) + shaders WGSL, graphe de rendu par image — fait (§ 5.1) | Multiplateforme ; le moteur CPU actuel sert de repli et de **référence de test**. |
 | Audio temps réel | `cpal` + anneau de tranches sans verrou (atomiques, sans `unsafe`), mixage dans un fil de rendu à part ; aucune allocation ni verrou dans le fil audio — fait | L'horloge audio pilote la lecture : pas de dérive A/V, et un projet lourd ne fait jamais craquer la carte son. |
 | Interface | `egui` / `eframe` pour la v0, panneaux ancrables maison (module `dock`) | Itération rapide, texture `wgpu` affichée directement ; le moteur ne dépend pas de l'UI, on pourra changer. |
 | Projet | Texte versionné (RON/JSON) + journal d'opérations | Lisible, diffable, migrations de schéma, annuler/rétablir et récupération après crash gratuits. |
@@ -376,6 +381,55 @@ arrive avec le moteur GPU (étape 6), qui portera ces calculs en WGSL.
 Lecture temps réel : thread audio maître → l'horloge demande l'image *n* → cache ou rendu GPU →
 affichage. En cas de retard, on baisse la qualité d'aperçu (Brouillon / Aperçu / Bonne / Optimale,
 pleine / demi / quart) comme Vegas, au lieu de désynchroniser le son.
+
+### 5.1 Le moteur GPU
+
+**Un graphe, deux exécutants.** `rveg_engine::plan_frame` / `plan_at` lisent les sources (décodage,
+générateurs) et décrivent le reste de l'image en un graphe (`Node`) : réduction d'aperçu,
+étalonnage, effet, Pan/Crop, transition, gain de fondu, pile de pistes, avant / après, moyenne
+des sous-images du flou de mouvement. `rveg_engine::run` l'exécute sur le processeur : c'est la
+référence. Le module `gpu` de l'éditeur exécute le même graphe sur la carte graphique (`wgpu`,
+réexporté par eframe : aucune dépendance de plus). Les shaders WGSL et la description de leurs
+réglages sont dans `rveg_video::gpu` (prélude, passes, étalonnage, affichage). Chaque passe est le
+portage d'une fonction CPU : les effets décrivent leur noyau (`VideoFx::kernel`), les transitions
+leur variante intégrée (`TransitionFx::builtin`), l'étalonnage ses réglages et tables
+(`GradeOp::gpu`).
+
+**Repli.** Ce qui n'est pas encore porté (couches de correction, vue d'un masque, code temporel,
+plug-ins sans noyau GPU) passe par le processeur au milieu du graphe : l'image redescend, est
+traitée, remonte. Sans carte utilisable (ou rendu logiciel seulement), après une erreur de la
+carte (pilote, mémoire, carte perdue) ou si on le choisit, tout passe par le processeur. La carte
+s'ouvre sur un fil à part au démarrage ; le choix GPU / CPU est sous l'aperçu, retenu dans
+`%APPDATA%\Rustyveg\preferences.txt` (`RUSTYVEG_GPU=0` / `1` l'impose, `WGPU_BACKEND=dx12` choisit
+l'interface graphique).
+
+**Mémoire et envois.** Images = tampons `array<vec4<f32>>` (RVBA prémultiplié, comme `Frame`),
+échantillonnées à la main pour reproduire `Frame::sample`. Plusieurs fils de rendu partagent la
+carte : chacun lit et prépare ses sources en parallèle, puis calcule tant que la mémoire estimée
+des images en cours tient dans 768 Mo. Une source identique (flou de mouvement d'une image fixe,
+même image d'une vidéo) n'est envoyée qu'une fois. Les envois passent par des tampons de 16 Mo
+réutilisés : une mémoire d'envoi neuve à chaque image plafonnait à 1,3 Go/s en 4K, contre 12 Go/s.
+L'aperçu reçoit directement des pixels 8 bits (et le signal HDR des oscilloscopes) ; l'export
+relit l'image flottante.
+
+**Tests GPU = CPU** (5 tests, chaque cas comparé au moteur CPU) : Pan/Crop tourné, fondus, les 7
+transitions, 4 modes de fusion, avant / après, flou de mouvement, les 13 effets en pleine qualité
+et en aperçu ½, étalonnage depuis les 19 espaces caméra (courbes de teinte comprises), sortie
+HDR PQ / HLG, LUT d'entrée et de sortie, couche de correction en repli, pixels d'affichage SDR et
+HDR, sources partagées et sources de plus de 16 Mo. Ils passent sur Vulkan et DX12 (RTX 5070) et
+sur le rendu logiciel de Windows (WARP), celui des machines d'intégration ; sans carte, ils sont
+sautés.
+
+**Mesures** (RTX 5070, Ryzen 9 9900X, 1080p, deux pistes : étalonnage, Pan/Crop tourné, fondu
+enchaîné) : **13 ms par image sur la carte contre 130 ms sur le processeur**, affichage compris
+(10 ms contre 41 ms en aperçu ½). Il reste ~10 ms de lecture des sources sur le processeur, que la
+carte n'accélère pas : l'export du projet de démonstration (générateurs, flou de mouvement à
+6 sous-images) va aussi vite sur la carte que sur le processeur (~7,4 s), limité par ses
+générateurs.
+
+**À faire.** Couches de correction et oscilloscopes en WGSL ; afficher la texture de la carte sans
+relecture ; envoyer les images décodées en 8 / 10 bits (4 octets par pixel au lieu de 16) ;
+conversion pour l'encodeur sur la carte ; la ligne de commande rend encore sur le processeur.
 
 ## 6. Format de projet maison
 
@@ -418,11 +472,11 @@ juger le « feeling Vegas » avant d'investir dans le reste.
 | 3 — fait (v0) | Import de vrais médias (FFmpeg hors processus : vidéos, images, sons) + export MP4/MOV | Monter ses propres rushes. |
 | 4 — fait | Outils : Pan/Crop interactif, chaîne FX avec images clés, enveloppes de vélocité, de volume, de balance et d'opacité sur la timeline, navette J/K/L, édition ondulante, lecture audio sans verrou, transitions par glisser-déposer, panneaux ancrables, mixeur | Les cinq priorités utilisables à la souris. |
 | 5 — fait | **Colorimétrie** (§ 4.6) : pipeline exact et espaces caméra log / HDR (Log C4, Apple Log, F-Log2…), décodage 10 bits, panneau Couleur (roues, réglages, pipette, courbes), oscilloscopes, avant / après, LUT, animation, corrections secondaires (qualificateur, fenêtres), couches série / parallèle, galerie de références, égalisation de plans, suivi de mouvement des fenêtres, looks prêts à l'emploi, sortie HDR10 PQ / HLG en 10 bits | L'étalonnage complet se fait dans Rustyveg. |
-| 6 | Moteur `wgpu` + portage WGSL, tests GPU = CPU | Aperçu et étalonnage 1080p/4K en temps réel. |
+| 6 — fait (v1) | Moteur `wgpu` + portage WGSL, tests GPU = CPU (§ 5.1) : aperçu et export sur la carte, repli processeur | Aperçu et étalonnage 1080p en temps réel (13 ms par image contre 130). |
 | 7 | Calibrage contre Vegas 2026 en boîte noire | Courbes, fondus et niveaux identiques au ressenti Vegas. |
 | 8 | Plug-ins CLAP/VST3/OFX hors processus, flux optique, masques | Usages avancés. |
 
-État au 16 décembre 2026 : l'éditeur v0 fonctionne (timeline façon Vegas, aperçu multi-fils avec
+État au 17 décembre 2026 : l'éditeur v0 fonctionne (timeline façon Vegas, aperçu multi-fils avec
 qualités Brouillon → Optimale, lecture calée sur l'horloge audio, inspecteur aux réglages générés,
 enveloppe de vélocité sur la timeline, Pan/Crop à images clés) et monte de vrais fichiers :
 import par FFmpeg (accès à l'image exacte vérifié par des tests, jusqu'à 4 positions de lecture par
@@ -484,7 +538,9 @@ des tranches de 256 trames dans un anneau de 16 (~85 ms) ; le rappel de la carte
 les recopier et jette celles d'avant un saut. L'étape 4 est terminée. **Colorimétrie** (étape 5,
 § 4.6) : panneau Couleur, oscilloscopes, corrections secondaires, couches, galerie de références
 et égalisation de plans, suivi de mouvement des fenêtres, looks prêts à l'emploi, sortie HDR10 PQ
-/ HLG en 10 bits livrés : l'étape 5 est terminée.
+/ HLG en 10 bits livrés : l'étape 5 est terminée. **Moteur GPU** (étape 6, § 5.1) : aperçu et export
+sur la carte graphique, même image qu'au processeur (tests GPU = CPU), repli automatique ; une image
+1080p étalonnée à deux pistes passe de 130 à 13 ms.
 
 Honnêtement : un premier usage quotidien pour des edits simples (étapes 1 à 4) représente des
 **mois** de travail à temps plein, pas des semaines. Chaque étape livre quelque chose d'utilisable.

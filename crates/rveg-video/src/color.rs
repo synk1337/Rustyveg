@@ -360,6 +360,31 @@ impl ColorSpace {
         )
     }
 
+    /// Numéro de la formule de décodage dans le shader d'étalonnage (`wgsl/grade.wgsl`).
+    fn gpu_id(self) -> u32 {
+        match self {
+            ColorSpace::Auto | ColorSpace::Rec709 | ColorSpace::Rec2020 => 0,
+            ColorSpace::Srgb => 1,
+            ColorSpace::Hlg => 2,
+            ColorSpace::Pq => 3,
+            ColorSpace::SLog3 | ColorSpace::SLog3SGamut3 => 4,
+            ColorSpace::VLog => 5,
+            ColorSpace::LogC3 => 6,
+            ColorSpace::LogC4 => 7,
+            ColorSpace::CanonLog2 => 8,
+            ColorSpace::FLog => 9,
+            ColorSpace::FLog2 => 10,
+            ColorSpace::AppleLog => 11,
+            ColorSpace::BmdFilm5 => 12,
+            ColorSpace::Log3G10 => 13,
+            ColorSpace::DavinciIntermediate => 14,
+            ColorSpace::CanonLog3 => 15,
+            ColorSpace::DLog => 16,
+            ColorSpace::NLog => 17,
+            ColorSpace::AcesCct => 18,
+        }
+    }
+
     fn gamut(self) -> &'static Gamut {
         match self {
             ColorSpace::Auto | ColorSpace::Rec709 | ColorSpace::Srgb => &REC709,
@@ -740,7 +765,7 @@ impl Hdr {
     }
 
     /// Étendue des hautes lumières de l'aperçu, du genou à la crête (en largeurs du genou au blanc).
-    fn preview_span(&self) -> f32 {
+    pub fn preview_span(&self) -> f32 {
         ((self.peak_relative() - PREVIEW_KNEE) / (1.0 - PREVIEW_KNEE)).max(1.0)
     }
 }
@@ -1543,6 +1568,11 @@ impl GradeOp {
         self.identity
     }
 
+    /// Change l'image, ou montre le masque `view` d'une de ses couches.
+    pub fn changes(&self, view: Option<MaskView>) -> bool {
+        !self.identity || view.is_some_and(|v| self.layers.iter().any(|l| l.index == v.layer))
+    }
+
     /// Espace d'entrée effectif.
     pub fn input(&self) -> ColorSpace {
         self.input
@@ -1670,6 +1700,86 @@ impl GradeOp {
             }
         }
         Lut { title: String::new(), size, three_d: true, min: [0.0; 3], max: [1.0; 3], data }
+    }
+
+    /// Réglages de la passe GPU `grade` (rangement décrit dans `wgsl/grade.wgsl`). `None` si des
+    /// couches de correction agissent : elles restent pour l'instant sur le processeur.
+    pub fn gpu(&self) -> Option<crate::gpu::Block> {
+        if !self.layers.iter().all(LayerOp::is_noop) {
+            return None;
+        }
+        let mut p = vec![0.0f32; 112];
+        let mut t: Vec<f32> = Vec::new();
+        let flag = |b: bool| if b { 1.0 } else { 0.0 };
+        fn put(p: &mut [f32], i: usize, v: [f32; 3]) {
+            p[i..i + 3].copy_from_slice(&v);
+        }
+        for r in 0..3 {
+            put(&mut p, 3 * r, self.to_ap1[r]);
+            put(&mut p, 9 + 3 * r, self.to_709[r]);
+        }
+        put(&mut p, 18, self.lin_gain);
+        put(&mut p, 21, self.offset);
+        (p[24], p[25]) = (self.contrast, self.pivot);
+        if let Some((s, m, h, lo, hi)) = self.log_wheels {
+            put(&mut p, 26, s);
+            put(&mut p, 29, m);
+            put(&mut p, 32, h);
+            (p[35], p[36], p[42]) = (lo, hi, 1.0);
+        }
+        p[37] = self.input.gpu_id() as f32;
+        p[38] = flag(self.data_levels);
+        p[39] = flag(self.input.code_domain());
+        p[40] = flag(self.scene);
+        p[41] = flag(self.cct);
+        (p[43], p[44], p[45]) = match self.hdr {
+            Some(HdrRender::Linear(k)) => (2.0, k, 0.0),
+            Some(HdrRender::Shoulder(k, peak)) => (3.0, k, peak),
+            Some(HdrRender::Hlg { peak, gamma }) => (4.0, peak, gamma),
+            None if self.filmic => (1.0, 0.0, 0.0),
+            None => (0.0, 0.0, 0.0),
+        };
+        if let Some((lift, gain, inv_gamma)) = self.lgg {
+            p[46] = 1.0;
+            put(&mut p, 47, lift);
+            put(&mut p, 50, gain);
+            put(&mut p, 53, inv_gamma);
+        }
+        // Courbes : points, pentes, puis l'en-tête (début dans les tables, nombre de points,
+        // prolongée, circulaire).
+        let mut curve = |p: &mut [f32], k: usize, s: &Option<Spline>| {
+            if let Some(s) = s {
+                let h = 76 + 4 * k;
+                (p[h], p[h + 1], p[h + 2], p[h + 3]) = (t.len() as f32, s.xs.len() as f32, flag(s.extend), flag(s.periodic));
+                t.extend(s.xs.iter().chain(&s.ys).chain(&s.ms));
+            }
+        };
+        if let Some(tone) = &self.tone {
+            p[56] = 1.0;
+            for (k, s) in tone.iter().enumerate() {
+                curve(&mut p, k, s);
+            }
+        }
+        if let Some(c) = &self.color {
+            (p[57], p[58], p[59]) = (1.0, c.saturation, c.vibrance);
+            for (k, s) in [&c.hue_hue, &c.hue_sat, &c.hue_lum, &c.lum_sat, &c.sat_sat].into_iter().enumerate() {
+                curve(&mut p, 4 + k, s);
+            }
+        }
+        if let Some((lut, k, stage)) = &self.lut {
+            p[60] = match stage {
+                LutStage::Source => 1.0,
+                LutStage::Output => 2.0,
+            };
+            (p[61], p[62], p[63]) = (*k, lut.size as f32, flag(lut.three_d));
+            put(&mut p, 64, lut.min);
+            put(&mut p, 67, lut.max);
+            p[70] = t.len() as f32;
+            t.extend(lut.data.iter().flatten());
+        }
+        (p[71], p[72]) = (self.mix, flag(self.base_identity));
+        put(&mut p, 73, *AP1_LUMA);
+        Some(crate::gpu::Block { params: p, tables: t })
     }
 
     /// Étalonne une image (alpha prémultiplié conservé) ; une grande image est partagée entre

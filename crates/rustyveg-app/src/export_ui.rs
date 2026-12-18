@@ -12,15 +12,18 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Color32, RichText};
 use rveg_engine::export::{EncodeOptions, Progress, Report, VideoCodec};
 use rveg_core::Time;
-use rveg_engine::{Project, Runtime};
+use rveg_engine::{Project, Quality, Runtime};
 
 use crate::app::{State, fps_label};
+use crate::gpu;
 
 struct Job {
     progress: Arc<Progress>,
     handle: JoinHandle<Result<Report, String>>,
     path: PathBuf,
     started: Instant,
+    /// Moteur au départ de l'export (« carte graphique » ou « processeur »).
+    engine: &'static str,
 }
 
 pub struct ExportDialog {
@@ -32,11 +35,13 @@ pub struct ExportDialog {
     only_region: bool,
     job: Option<Job>,
     result: Option<Result<(PathBuf, Report), String>>,
+    /// Carte graphique de l'éditeur : l'export s'en sert quand elle est choisie.
+    pub gpu: gpu::Shared,
 }
 
 impl Default for ExportDialog {
     fn default() -> Self {
-        ExportDialog { open: false, codec: VideoCodec::H264, crf: 18, path: None, only_region: false, job: None, result: None }
+        ExportDialog { open: false, codec: VideoCodec::H264, crf: 18, path: None, only_region: false, job: None, result: None, gpu: gpu::Shared::default() }
     }
 }
 
@@ -50,6 +55,10 @@ fn quality_label(crf: u8) -> &'static str {
 }
 
 impl ExportDialog {
+    pub fn with_gpu(gpu: gpu::Shared) -> ExportDialog {
+        ExportDialog { gpu, ..ExportDialog::default() }
+    }
+
     pub fn is_running(&self) -> bool {
         self.job.is_some()
     }
@@ -90,14 +99,14 @@ impl ExportDialog {
         }
         let progress = Arc::new(Progress::default());
         let opts = EncodeOptions { codec: self.codec, crf: self.crf, ..Default::default() };
-        let (p, out) = (progress.clone(), path.clone());
-        let handle = std::thread::Builder::new()
-            .name("export".into())
-            .spawn(move || rveg_engine::export::export(&project, &rt, &out, &opts, range, &p))
-            .expect("fil d'export");
+        let (p, out, gpu) = (progress.clone(), path.clone(), self.gpu.clone());
+        let engine = if gpu.get().is_some() { "carte graphique" } else { "processeur" };
+        // Chaque image passe par la carte si elle est choisie et prête, sinon par le processeur.
+        let render = move || rveg_engine::export::export_with(&project, &rt, &out, &opts, range, &p, &|i| gpu.render_frame(&project, &rt, i, Quality::FULL).0);
+        let handle = std::thread::Builder::new().name("export".into()).spawn(render).expect("fil d'export");
         self.result = None;
         self.path = Some(path.clone());
-        self.job = Some(Job { progress, handle, path, started: Instant::now() });
+        self.job = Some(Job { progress, handle, path, started: Instant::now(), engine });
     }
 
     /// Affiche la fenêtre ; `snapshot` fournit la copie du projet à exporter.
@@ -107,7 +116,7 @@ impl ExportDialog {
             let job = self.job.take().expect("export en cours");
             let result = job.handle.join().unwrap_or_else(|_| Err("le rendu a planté".into()));
             st.status = match &result {
-                Ok(r) => format!("Export terminé en {:.1} s → {}", r.seconds, job.path.display()),
+                Ok(r) => format!("Export terminé en {:.1} s ({}) → {}", r.seconds, job.engine, job.path.display()),
                 Err(e) => format!("Export : {e}"),
             };
             self.result = Some(result.map(|r| (job.path, r)));
