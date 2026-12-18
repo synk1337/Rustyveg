@@ -482,7 +482,7 @@ juger le « feeling Vegas » avant d'investir dans le reste.
 qualités Brouillon → Optimale, lecture calée sur l'horloge audio, inspecteur aux réglages générés,
 enveloppe de vélocité sur la timeline, Pan/Crop à images clés) et monte de vrais fichiers :
 import par FFmpeg (accès à l'image exacte vérifié par des tests, jusqu'à 4 positions de lecture par
-fichier, vignettes calculées en arrière-plan), réglage du projet sur la première vidéo, export
+fichier, vignettes calculées en arrière-plan), réglage du projet proposé sur le premier média, export
 H.264 / HEVC / ProRes en arrière-plan. Mesures sur un clip 1080p à 29,97 im/s (Ryzen 9 9900X) : en
 lecture, 11 / 18 / 43 ms par image en qualité ¼ / ½ / pleine ; export à ~50 im/s. Limites connues de
 l'import : un saut loin dans une vidéo coûte ~0,5 s en 1080p (relance de FFmpeg et décodage depuis
@@ -516,6 +516,18 @@ opacité) se dessinent et s'éditent sur la timeline (`V` / `P` ; P sur une pist
 balance de son son). **Navette `J` / `K` / `L`** comme Vegas : avant, arrière, ×1 → ×2 → ×4 → ×8,
 ralenti ×¼ avec K maintenu ; le son suit jusqu'à ×2 (aigu ou grave, comme une bande), au-delà la
 navette est muette ; l'aperçu prépare les images dans le sens et au rythme de la lecture.
+**Aperçu RAM** (Maj+B, comme Vegas, module `preview`) : toutes les images de la région (sinon des
+10 s qui suivent le curseur) sont calculées par les fils de rendu, à la qualité de l'aperçu, sur la
+même grille que la lecture (une sur 9 à 1000 im/s), et gardées en mémoire ; la lecture les reprend
+telles quelles, la région en boucle. Mémoire allouée : la moitié de la mémoire libre
+(`GlobalMemoryStatusEx`), entre 256 Mo et 16 Go ; pleine, le passage est raccourci à son début prêt
+d'un seul tenant. Le numéro de révision du document (clé de l'aperçu, du runtime et de la sauvegarde
+automatique) vient d'un compteur global : deux documents n'en partagent jamais, si bien qu'un
+nouveau projet ne montre plus les images de l'ancien. **Glisser depuis l'Explorateur** (module
+`file_drop`) : pendant un glisser OLE, Windows n'envoie pas la position de la souris à la fenêtre ;
+elle est lue par `GetCursorPos`. Chaque fichier survolé est sondé par FFprobe en arrière-plan
+(~0,4 s) et la timeline dessine son fantôme (image, son, durée) là où il sera posé, comme pour un
+média glissé du panneau ; un projet neuf propose ensuite de se régler sur le premier média.
 **Édition ondulante** (Ctrl+L, fonctions `*_ripple` de `edit`, testées) : supprimer referme le
 trou sans rien tirer avant lui, rogner un bord ou déplacer entraîne la suite (le début rogné garde
 l'événement en place), poser un média l'insère en coupant ce qui est à cheval ; portée « pistes
@@ -526,7 +538,7 @@ fait la même chose ici ; nos raccourcis propres (Ctrl+I, Ctrl+E, Ctrl+K…) res
 sans équivalent. Modificateurs comparés exactement ; touches prises à leur place sur le clavier
 (AZERTY : `[` = ^, `]` = $, `\` = *, `` ` `` = ²). egui confond le pavé numérique et les chiffres du
 haut : un crochet clavier Windows propre au fil de la fenêtre (`SetWindowsHookExW`, sans
-dépendance) note d'où vient chaque chiffre. Couverts : lecture (Espace, Entrée, Échap, Q, pavé 0),
+dépendance) note d'où vient chaque chiffre. Couverts : lecture (Espace, Entrée, Échap, Q, pavé 0, Maj+B),
 curseur (repères 1–9, Ctrl+← →, points de montage, graduations, Ctrl+G), région (I, O, Retour
 arrière = 5 régions précédentes, Ctrl+T), presse-papiers d'événements (Ctrl+X / C / V, Ctrl+Maj+V
 en insérant), pavé numérique (déplacer d'une image, d'un pixel, d'une piste) et rognage au clavier

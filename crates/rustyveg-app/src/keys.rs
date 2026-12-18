@@ -371,6 +371,7 @@ pub enum Cmd {
     Stop,
     Loop,
     PreviewCursor,
+    RamPreview,
 }
 
 /// Rubriques de l'aide.
@@ -438,7 +439,7 @@ impl Cmd {
             Cut | Copy | Paste | PasteInsert | Undo | Redo | Delete | SelectAll | SelectNone | Split | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | Marker => Section::Edit,
             EdgeStart | EdgeEnd | EdgeExit | NudgeFrameLeft | NudgeFrameRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown => Section::Events,
             PrevTrack | NextTrack | InsertAudioTrack | InsertVideoTrack | Mute | MuteOnly | Solo | SoloOnly | Snapping | Ripple | VolumeEnvelope | RemoveVolumeEnvelope | BalanceEnvelope | RemoveBalanceEnvelope | BalanceLeft | BalanceRight => Section::Tracks,
-            PlayStop | PlayAnywhere | PlayFromStart | PlayPause | Stop | Loop | PreviewCursor => Section::Playback,
+            PlayStop | PlayAnywhere | PlayFromStart | PlayPause | Stop | Loop | PreviewCursor | RamPreview => Section::Playback,
         }
     }
 
@@ -561,6 +562,7 @@ impl Cmd {
             Stop => "Arrêt (retour au départ)",
             Loop => "Lecture en boucle",
             PreviewCursor => "Écouter / voir une seconde au curseur",
+            RamPreview => "Aperçu RAM : calculer la région (sinon la suite du curseur) en mémoire, puis la lire sans à-coups",
         }
     }
 }
@@ -580,6 +582,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::Q), Cmd::Loop),
     (k(Key::L).ctrl().shift(), Cmd::Loop),
     (k(Key::Num0).pad(), Cmd::PreviewCursor),
+    (k(Key::B).shift(), Cmd::RamPreview),
     // Curseur et région
     (k(Key::ArrowLeft), Cmd::FrameLeft),
     (k(Key::ArrowRight), Cmd::FrameRight),

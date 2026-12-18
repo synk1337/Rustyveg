@@ -9,6 +9,7 @@ mod app;
 mod color_ui;
 mod dock;
 mod export_ui;
+mod file_drop;
 mod gallery;
 mod gpu;
 mod inspector;

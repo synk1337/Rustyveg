@@ -21,6 +21,18 @@ const CLIP_TEXT: &str = "Rustyveg : événements copiés";
 /// Durée lue par l'aperçu du curseur (pavé 0).
 const CURSOR_PREVIEW: f64 = 1.0;
 
+/// Aperçu en RAM sans région : le passage qui suit le curseur (s).
+const RAM_SPAN: f64 = 10.0;
+
+/// Aperçu en RAM (Maj+B) en calcul : ce qu'on lira une fois prêt.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct RamPlay {
+    from: Time,
+    to: Time,
+    /// La région de rendu : elle se lit en boucle.
+    region: bool,
+}
+
 /// Événements copiés (Ctrl+C) : leur piste, et leurs instants comptés depuis le premier.
 pub(super) struct EventClip {
     video: Vec<(usize, VideoEvent)>,
@@ -158,7 +170,7 @@ impl App {
             Cmd::ProjectProperties => self.st.tab_requests.push((Tab::Project, true)),
             Cmd::Import => {
                 if let Some(paths) = pick_media() {
-                    self.import_files(paths, ctx);
+                    self.import_files(paths, ctx, None);
                 }
             }
             Cmd::Export => self.export.open(&self.st),
@@ -452,6 +464,7 @@ impl App {
                 self.start_play(cursor, 1.0);
                 self.preview_until = Some(cursor + Time::from_seconds(CURSOR_PREVIEW));
             }
+            Cmd::RamPreview => self.ram_preview(),
         }
         // Le curseur déplacé reste visible.
         if self.st.cursor != cursor && !self.playback.is_playing() {
@@ -883,7 +896,7 @@ impl App {
             .add_filter("Tous les fichiers", &["*"])
             .pick_files();
         if let Some(paths) = paths {
-            self.import_files(paths, ctx);
+            self.import_files(paths, ctx, None);
         }
     }
 
@@ -989,6 +1002,88 @@ impl App {
         if close {
             self.goto = None;
         }
+    }
+
+    /// Maj+B : calcule en mémoire toutes les images de la région (sans région : les
+    /// [`RAM_SPAN`] secondes qui suivent le curseur), à la qualité de l'aperçu, puis les lit
+    /// sans à-coups. Pendant le calcul, Maj+B l'arrête et lit ce qui est prêt.
+    fn ram_preview(&mut self) {
+        let rate = self.st.doc.project.settings.frame_rate;
+        if self.preview.ram_status().is_some_and(|s| s.building) {
+            // La suite (lecture de ce qui est prêt) se fait dans `ram_preview_poll`.
+            self.preview.stop_ram();
+            return;
+        }
+        let end = self.st.doc.project.duration();
+        if end <= Time::ZERO {
+            self.st.status = "Aperçu RAM : le projet est vide".into();
+            return;
+        }
+        let (from, to, region) = match self.st.region {
+            Some((a, b)) if a < end => (a, b.min(end), true),
+            _ => {
+                let from = if self.st.cursor >= end { Time::ZERO } else { snap_to_frame(self.st.cursor, rate) };
+                (from, (from + Time::from_seconds(RAM_SPAN)).min(end), false)
+            }
+        };
+        if self.playback.is_playing() {
+            self.playback.stop();
+        }
+        self.preview_until = None;
+        let first = rate.frame_at(from);
+        let last = (rate.frame_at(to) - i64::from(rate.time_of_frame(rate.frame_at(to)) >= to)).max(first);
+        self.preview.build_ram(first, last, super::preview_step(rate, 1.0), crate::preview::ram_budget());
+        self.ram_play = Some(RamPlay { from, to, region });
+        self.st.set_cursor(from);
+        if region {
+            self.st.use_region();
+        }
+        self.ram_preview_status();
+    }
+
+    /// État du calcul de l'aperçu en RAM dans la barre d'état.
+    fn ram_preview_status(&mut self) {
+        if let Some(s) = self.preview.ram_status() {
+            self.st.status = format!("Aperçu RAM : {} / {} images en mémoire ({} Mo)… Maj+B : arrêter et lire", s.ready, s.total, s.bytes >> 20);
+        }
+    }
+
+    /// Chaque image : suit le calcul de l'aperçu en RAM, et le lit dès qu'il est prêt.
+    pub(super) fn ram_preview_poll(&mut self) {
+        let Some(play) = self.ram_play else { return };
+        let Some(s) = self.preview.ram_status() else {
+            // Projet ou qualité changés pendant le calcul : l'aperçu est effacé.
+            self.ram_play = None;
+            self.st.status = "Aperçu RAM abandonné : le projet a changé".into();
+            return;
+        };
+        if s.building {
+            self.ram_preview_status();
+            return;
+        }
+        self.ram_play = None;
+        if s.ready == 0 {
+            self.preview.clear_ram();
+            self.st.status = "Aperçu RAM : aucune image prête (mémoire insuffisante ?)".into();
+            return;
+        }
+        let rate = self.st.doc.project.settings.frame_rate;
+        // Passage entier en mémoire : la région se lit en boucle ; sinon, jusqu'à ce qui est prêt.
+        let complete = !s.cut;
+        let until = if complete { play.to } else { rate.time_of_frame(s.last + 1).min(play.to) };
+        self.start_play(play.from, 1.0);
+        if play.region && complete {
+            self.loop_playback = true;
+        } else {
+            self.preview_until = Some(until);
+        }
+        self.st.status = format!(
+            "Aperçu RAM prêt : {} images, {} Mo{} · {} · une modification du projet l'efface",
+            s.ready,
+            s.bytes >> 20,
+            if s.full { " (mémoire pleine : passage raccourci)" } else if !complete { " (arrêté avant la fin)" } else { "" },
+            if play.region && complete { "lecture de la région en boucle" } else { "lecture" }
+        );
     }
 
     /// Fin de l'aperçu du curseur (pavé 0) : arrêt et retour au départ.

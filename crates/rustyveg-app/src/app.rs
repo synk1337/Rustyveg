@@ -13,6 +13,7 @@ use eframe::egui::{self, Color32, Key, Modifiers};
 use crate::color_ui::{self, ColorPanel, Pick};
 use crate::dock::{Dock, Tab};
 use crate::export_ui::ExportDialog;
+use crate::file_drop::{self, Files};
 use crate::gpu;
 use crate::gallery::{CompareRef, Gallery, GalleryRequest};
 use crate::mixer::Mixer;
@@ -20,7 +21,7 @@ use crate::pancrop_ui::PanCropEditor;
 use crate::playback::Playback;
 use crate::preview::Preview;
 use crate::scopes::{self, Scopes};
-use crate::timeline::{Timeline, snap_to_frame};
+use crate::timeline::{DropSpot, Timeline, snap_to_frame};
 use crate::keys::Cmd;
 use crate::update::{self, Updater};
 use crate::{inspector, keys, panels};
@@ -283,6 +284,12 @@ const AUDIO_EXT: [&str; 10] = ["wav", "mp3", "flac", "ogg", "opus", "m4a", "aac"
 
 /// Images par seconde que l'aperçu calcule au plus pendant la lecture (l'écran n'en montre pas plus).
 const PREVIEW_MAX_FPS: f64 = 120.0;
+
+/// Pendant la lecture à `speed`, l'aperçu ne calcule qu'une image sur `preview_step` (sur une
+/// grille fixe, pour que le cache et l'aperçu en RAM servent d'une image à l'autre).
+fn preview_step(rate: rveg_core::FrameRate, speed: f64) -> i64 {
+    (rate.fps() * speed.abs().max(1.0) / PREVIEW_MAX_FPS).ceil().max(1.0) as i64
+}
 /// Navette : vitesse maximale (L ou J répétés) et ralenti (K + J ou L).
 const MAX_SHUTTLE: f64 = 8.0;
 const SLOW_SHUTTLE: f64 = 0.25;
@@ -400,6 +407,21 @@ pub struct App {
     settled_region: Option<(Time, Time)>,
     /// Aperçu du curseur (pavé 0) : la lecture s'arrête à cet instant.
     preview_until: Option<Time>,
+    /// Aperçu en RAM (Maj+B) en calcul : le passage à lire une fois prêt.
+    ram_play: Option<commands::RamPlay>,
+    /// Fichiers glissés depuis l'Explorateur (fantôme sur la timeline).
+    files: Files,
+    /// Premier média d'un projet neuf : proposer de régler le projet sur lui.
+    match_offer: Option<MatchOffer>,
+}
+
+/// Réglages qu'un projet neuf pourrait prendre de son premier média.
+struct MatchOffer {
+    name: String,
+    width: u32,
+    height: u32,
+    /// Cadence de la vidéo (`None` : image fixe, la cadence du projet ne change pas).
+    rate: Option<rveg_core::FrameRate>,
 }
 
 struct Capture {
@@ -411,6 +433,23 @@ struct Capture {
     frames: u32,
     min_frames: u32,
     requested: bool,
+    /// Fichiers « glissés depuis l'Explorateur » (`hoverfile`), et la position de la souris.
+    files: Vec<PathBuf>,
+    file_pos: Option<egui::Pos2>,
+}
+
+/// Fichier « lâché » par une vérification automatique (`dropfile`).
+#[derive(Debug)]
+struct ScriptedFile(PathBuf);
+
+impl egui::DroppedFile for ScriptedFile {
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        std::fs::read(&self.0).map_err(|e| e.to_string())
+    }
 }
 
 impl App {
@@ -464,7 +503,20 @@ impl App {
             regions: Vec::new(),
             settled_region: None,
             preview_until: None,
-            capture: std::env::var_os("RUSTYVEG_CAPTURE").map(|p| Capture { script: std::env::var("RUSTYVEG_SCRIPT").unwrap_or_default().split(';').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect(), modifiers: Modifiers::NONE, shot: None, path: p.into(), frames: 0, min_frames: 20, requested: false }),
+            ram_play: None,
+            files: Files::default(),
+            match_offer: None,
+            capture: std::env::var_os("RUSTYVEG_CAPTURE").map(|p| Capture {
+                script: std::env::var("RUSTYVEG_SCRIPT").unwrap_or_default().split(';').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect(),
+                modifiers: Modifiers::NONE,
+                shot: None,
+                path: p.into(),
+                frames: 0,
+                min_frames: 20,
+                requested: false,
+                files: Vec::new(),
+                file_pos: None,
+            }),
         }
         .with_setup(&cc.egui_ctx, std::env::var("RUSTYVEG_SETUP").unwrap_or_default());
         let capture = app.capture.is_some();
@@ -474,7 +526,8 @@ impl App {
 
     /// État de départ pour les vérifications automatiques : `select:N` (N-ième événement
     /// vidéo), `audio:N`, `track:N`, `media:N`, `cursor:SECONDES`, `pancrop`, `play`, `quality:N`,
-    /// `new` (projet vide), `import:FICHIER`, `place` (média sélectionné au curseur),
+    /// `new` (projet vide), `import:FICHIER`, `adapt` / `keep` (réponse à « Régler le projet
+    /// sur ce média ? »), `place` (média sélectionné au curseur),
     /// `export:FICHIER`, `wait:N` ; couleur : `color`, `scopes:N`, `compare:F`, `zebra`, `output`,
     /// `hdr:CRÊTE` (sortie HDR10 PQ, 1000 cd/m² par défaut), `hlg:CRÊTE` (sortie HLG),
     /// `layout:N` (disposition toute prête), `looks` (section des looks ouverte), `look:N` (le N-ième
@@ -489,7 +542,10 @@ impl App {
             let p = &self.st.doc.project;
             match k {
                 "new" => self.replace_document(Document::new(Project::new(Default::default()))),
-                "import" => self.import_files(vec![PathBuf::from(v)], ctx),
+                "import" => self.import_files(vec![PathBuf::from(v)], ctx, None),
+                // Réponse à « Régler le projet sur ce média ? ».
+                "adapt" => self.answer_match(true),
+                "keep" => self.answer_match(false),
                 "place" => {
                     if let Some(m) = self.st.selected_media {
                         let (rt, at) = (self.st.rt.clone(), self.st.cursor);
@@ -607,6 +663,7 @@ impl App {
     fn replace_document(&mut self, doc: Document) {
         self.playback.stop();
         self.st = State::new(doc);
+        self.match_offer = None;
         self.regions.clear();
         self.settled_region = self.st.region;
         self.fit = true;
@@ -691,47 +748,73 @@ impl App {
         }
     }
 
-    fn import_files(&mut self, paths: Vec<PathBuf>, ctx: &egui::Context) {
-        if let Some(project) = paths.iter().find(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(document::EXTENSION))) {
+    /// Importe des fichiers dans les médias du projet ; `spot` : les poser aussi sur la timeline,
+    /// à la suite les uns des autres (fichiers lâchés sur les pistes). Un projet `.rveg` s'ouvre.
+    fn import_files(&mut self, paths: Vec<PathBuf>, ctx: &egui::Context, spot: Option<DropSpot>) {
+        if let Some(project) = paths.iter().find(|p| file_drop::is_project(p)) {
             self.request(Pending::Open(Some(project.clone())), ctx);
             return;
         }
         if paths.is_empty() {
             return;
         }
-        // Comme Vegas : un projet encore vide prend la taille et la cadence de la première vidéo.
-        let empty = self.st.doc.project.video_tracks.iter().all(|t| t.events.is_empty()) && self.st.doc.project.audio_tracks.iter().all(|t| t.events.is_empty());
-        let matched = if empty {
-            paths.iter().find_map(|p| rveg_media::probe(p).ok().and_then(|i| i.video).filter(|v| !v.still))
-        } else {
-            None
+        // Projet neuf (ni média ni événement) : on proposera de le régler sur son premier média.
+        let p = &self.st.doc.project;
+        let fresh = p.media.is_empty() && p.video_tracks.iter().all(|t| t.events.is_empty()) && p.audio_tracks.iter().all(|t| t.events.is_empty());
+        let label = match (spot.is_some(), paths.len()) {
+            (true, 1) => "Ajouter un média",
+            (true, _) => "Ajouter des médias",
+            (false, 1) => "Importer un média",
+            (false, _) => "Importer des médias",
         };
+        // Une seule étape d'annulation : import, ouverture des fichiers, pose.
+        self.st.doc.checkpoint("Modification");
+        let before = self.st.doc.project.clone();
         let mut ids = Vec::new();
-        let label = if paths.len() == 1 { "Importer un média" } else { "Importer des médias" };
-        self.st.doc.edit(label, |p| {
-            for path in &paths {
-                let name = path.file_name().map_or("média".into(), |n| n.to_string_lossy().into_owned());
-                ids.push((p.add_media(&name, rveg_engine::MediaSource::File { path: path.clone() }), name));
-            }
-            if let Some(v) = &matched {
-                p.settings.width = v.width;
-                p.settings.height = v.height;
-                p.settings.frame_rate = v.frame_rate;
-            }
-        });
+        for path in &paths {
+            let name = path.file_name().map_or("média".into(), |n| n.to_string_lossy().into_owned());
+            ids.push((self.st.doc.project.add_media(&name, rveg_engine::MediaSource::File { path: path.clone() }), name));
+        }
+        self.st.doc.touch();
         // Ouverture (en parallèle) : lecture des en-têtes et décodage du son.
         self.st.sync_runtime();
-        let errors: Vec<String> = ids.iter().filter_map(|(id, name)| self.st.rt.error(*id).map(|e| format!("{name} : {e}"))).collect();
+        let rt = self.st.rt.clone();
+        let mut placed = Vec::new();
+        if let Some(spot) = spot {
+            let mut at = spot.at;
+            for (id, _) in ids.iter().filter(|(id, _)| rt.error(*id).is_none()) {
+                let created = edit::place_media(&mut self.st.doc.project, &rt, *id, at, spot.video_track, spot.audio_track);
+                edit::insert_ripple(&mut self.st.doc.project, &created, at, self.st.ripple);
+                at += edit::footprint(&rt, *id).length;
+                placed.extend(created);
+            }
+        }
+        self.st.doc.commit(label, before);
+        let errors: Vec<String> = ids.iter().filter_map(|(id, name)| rt.error(*id).map(|e| format!("{name} : {e}"))).collect();
         self.st.selected_media = ids.last().map(|(id, _)| *id);
+        if !placed.is_empty() {
+            self.st.selection = placed.clone();
+        }
         self.st.status = if let Some(e) = errors.first() {
             if errors.len() > 1 { format!("{e} (et {} autre(s) problème(s))", errors.len() - 1) } else { e.clone() }
         } else {
-            let what = if ids.len() == 1 { format!("{} importé", ids[0].1) } else { format!("{} médias importés", ids.len()) };
-            match &matched {
-                Some(v) => format!("{what} — projet réglé sur {}×{} à {} im/s comme la vidéo", v.width, v.height, fps_label(v.frame_rate)),
-                None => format!("{what} : glissez-le sur la timeline"),
+            let what = if ids.len() == 1 { format!("« {} »", ids[0].1) } else { format!("{} médias", ids.len()) };
+            match (placed.is_empty(), self.st.ripple.is_on()) {
+                (true, _) if ids.len() == 1 => format!("{what} importé : glissez-le sur la timeline"),
+                (true, _) => format!("{what} importés : glissez-les sur la timeline"),
+                (false, false) => format!("{what} ajouté(s) à la timeline"),
+                (false, true) => format!("{what} inséré(s) : la suite a reculé d'autant (édition ondulante)"),
             }
         };
+        // Comme Vegas : le premier média d'un projet neuf propose ses réglages (taille, cadence).
+        if fresh {
+            let settings = &self.st.doc.project.settings;
+            self.match_offer = ids
+                .iter()
+                .find_map(|(id, name)| rt.video_format(*id).map(|(w, h, r)| (name, w, h, rt.duration(*id).map(|_| r))))
+                .filter(|(_, w, h, rate)| (*w, *h) != (settings.width, settings.height) || rate.is_some_and(|r| r != settings.frame_rate))
+                .map(|(name, width, height, rate)| MatchOffer { name: name.clone(), width, height, rate });
+        }
     }
 
     fn toggle_play(&mut self) {
@@ -942,6 +1025,10 @@ impl App {
                     run = Some(Cmd::GalleryCapture);
                     ui.close();
                 }
+                if item(ui, "Aperçu RAM (région, ou 10 s au curseur)", Cmd::RamPreview) {
+                    run = Some(Cmd::RamPreview);
+                    ui.close();
+                }
                 let mut compare = self.st.compare.is_some() && self.st.compare_ref.is_none();
                 if ui.checkbox(&mut compare, "Comparer avant / après").changed() {
                     self.st.compare_ref = None;
@@ -1014,12 +1101,24 @@ impl App {
                 s.width,
                 s.height,
                 fps_label(rate),
-                if self.preview.is_ready(frame) { "" } else { " (rendu…)" },
+                if self.preview.in_ram(frame) {
+                    " (RAM)"
+                } else if self.preview.is_ready(frame) {
+                    ""
+                } else {
+                    " (rendu…)"
+                },
                 self.preview.last_ms,
                 if self.preview.last_gpu { "GPU" } else { "CPU" }
             );
             let hdr = s.hdr;
+            let ram = self.preview.ram_status();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if let Some(r) = ram {
+                    let text = if r.building { format!("RAM {} %", r.ready * 100 / r.total.max(1)) } else { format!("RAM ✔ {} im", r.ready) };
+                    ui.label(egui::RichText::new(text).size(12.0).strong().color(Color32::from_rgb(120, 220, 150)))
+                        .on_hover_text(format!("Aperçu RAM (Maj+B) : {} images prêtes sur {}, {} Mo.\nToute modification du projet l'efface.", r.ready, r.total, r.bytes >> 20));
+                }
                 if let Some(h) = hdr {
                     ui.label(egui::RichText::new(h.label()).size(12.0).strong().color(Color32::from_rgb(255, 196, 120)))
                         .on_hover_text("Projet HDR : sur cet écran SDR, les hautes lumières au-delà du blanc sont adoucies dans l'aperçu.\nLes oscilloscopes et l'export gardent l'image entière.\nRéglage : propriétés du projet (Alt+Entrée).");
@@ -1175,6 +1274,60 @@ impl App {
         }
     }
 
+    /// Premier média d'un projet neuf (comme Vegas) : régler le projet sur lui ? Entrée : oui ;
+    /// Échap ou clic à côté : garder les réglages.
+    fn match_dialog(&mut self, ctx: &egui::Context) {
+        let Some(offer) = &self.match_offer else { return };
+        if self.pending.is_some() {
+            return;
+        }
+        let s = &self.st.doc.project.settings;
+        let mut choice = None;
+        let modal = egui::Modal::new(egui::Id::unique("adapter-projet")).show(ctx, |ui| {
+            ui.set_width(420.0);
+            ui.heading("Régler le projet sur ce média ?");
+            let what = match offer.rate {
+                Some(r) => format!("vidéo {}×{} à {} im/s", offer.width, offer.height, fps_label(r)),
+                None => format!("image {}×{}", offer.width, offer.height),
+            };
+            ui.label(format!("« {} » : {what}.", offer.name));
+            ui.label(format!("Projet actuel : {}×{} à {} im/s.", s.width, s.height, fps_label(s.frame_rate)));
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if ui.button("Régler le projet").clicked() {
+                    choice = Some(true);
+                }
+                if ui.button("Garder les réglages").clicked() {
+                    choice = Some(false);
+                }
+            });
+        });
+        if ctx.input(|i| i.key_pressed(Key::Enter)) {
+            choice = Some(true);
+        } else if modal.should_close() {
+            choice = Some(false);
+        }
+        if let Some(accept) = choice {
+            self.answer_match(accept);
+        }
+    }
+
+    /// Réponse à la proposition de régler le projet sur son premier média.
+    fn answer_match(&mut self, accept: bool) {
+        let Some(offer) = self.match_offer.take() else { return };
+        if !accept {
+            self.st.status = "Réglages du projet conservés (Ctrl+K pour les changer)".into();
+            return;
+        }
+        let rate = offer.rate.unwrap_or(self.st.doc.project.settings.frame_rate);
+        self.st.doc.edit("Régler le projet sur le média", |p| {
+            p.settings.width = offer.width;
+            p.settings.height = offer.height;
+            p.settings.frame_rate = rate;
+        });
+        self.st.status = format!("Projet réglé sur {}×{} à {} im/s, comme « {} »", offer.width, offer.height, fps_label(rate), offer.name);
+    }
+
     fn close_dialog(&mut self, ctx: &egui::Context) {
         let Some(_) = &self.pending else { return };
         let mut choice = None;
@@ -1217,6 +1370,8 @@ impl App {
 impl eframe::App for App {
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
         let Some(c) = &mut self.capture else { return };
+        // Fichiers « glissés depuis l'Explorateur » : ils survolent la fenêtre à chaque image.
+        raw.hovered_files = c.files.iter().map(|p| egui::HoveredFile { path: Some(p.clone()), ..Default::default() }).collect();
         if c.frames < 20 {
             return;
         }
@@ -1277,6 +1432,17 @@ impl eframe::App for App {
                 }
             }
             Some("shot") => c.shot = w.get(1).map(PathBuf::from),
+            // hoverfile X Y CHEMIN… : des fichiers de l'Explorateur survolent la fenêtre en X Y ;
+            // dropfile : on les lâche là.
+            Some("hoverfile") => {
+                c.files = w.iter().skip(3).map(PathBuf::from).collect();
+                c.file_pos = Some(pos);
+                raw.hovered_files = c.files.iter().map(|p| egui::HoveredFile { path: Some(p.clone()), ..Default::default() }).collect();
+            }
+            Some("dropfile") => {
+                raw.hovered_files.clear();
+                raw.dropped_files = std::mem::take(&mut c.files).into_iter().map(|p| Arc::new(ScriptedFile(p)) as egui::DroppedFileHandle).collect();
+            }
             _ => {}
         }
     }
@@ -1289,14 +1455,19 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.pending = Some(Pending::Quit);
         }
+        // Fichiers glissés depuis l'Explorateur : leur fantôme sur la timeline pendant le survol ;
+        // lâchés sur les pistes, ils s'y posent (ailleurs, ils rejoignent les médias du projet).
+        let scripted = self.capture.as_ref().and_then(|c| c.file_pos);
+        self.timeline.file_drag = self.files.hover(&ctx).map(|d| file_drop::FileDrag { pos: scripted.or(d.pos), ..d });
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
         if !dropped.is_empty() {
-            self.import_files(dropped, &ctx);
+            let spot = scripted.or_else(|| file_drop::pointer(&ctx)).and_then(|p| self.timeline.drop_spot(&self.st.doc.project, p));
+            self.import_files(dropped, &ctx, spot);
         }
         if let Some(paths) = self.st.import.take() {
-            self.import_files(paths, &ctx);
+            self.import_files(paths, &ctx, None);
         }
-        if self.pending.is_none() {
+        if self.pending.is_none() && self.match_offer.is_none() {
             self.shortcuts(&ctx);
         }
 
@@ -1429,7 +1600,7 @@ impl eframe::App for App {
             // qu'une image sur 9, sur une grille fixe pour que le cache serve d'une image à l'autre.
             // En navette rapide, on saute d'autant plus d'images ; en arrière, on prépare celles d'avant.
             let speed = self.playback.speed();
-            let step = (rate.fps() * speed.abs().max(1.0) / PREVIEW_MAX_FPS).ceil().max(1.0) as i64;
+            let step = preview_step(rate, speed);
             let base = current.div_euclid(step) * step;
             let dir = if speed < 0.0 { -1 } else { 1 };
             (0..24).map(|k| base + dir * k * step).filter(|f| *f >= 0).collect()
@@ -1437,6 +1608,7 @@ impl eframe::App for App {
             vec![current]
         };
         self.preview.request(&frames);
+        self.ram_preview_poll();
 
         // Région et curseur partent avec le projet ; une région changée le marque « modifié ».
         self.st.doc.view = document::View { region: self.st.region, cursor: self.st.cursor };
@@ -1452,6 +1624,7 @@ impl eframe::App for App {
         self.help_window(&ctx);
         self.goto_window(&ctx);
         self.close_dialog(&ctx);
+        self.match_dialog(&ctx);
         if let Some(update::Action::Install(setup)) = self.updater.show(&ctx) {
             self.request(Pending::Update(setup), &ctx);
         }
@@ -1518,6 +1691,10 @@ Fondus : tirer le coin supérieur d'un événement, puis glisser la barre jaune 
 Transition : superposer deux événements (fondu enchaîné) ; autre effet : le glisser du panneau dessus
 Courbe d'un fondu ou d'une transition : clic droit dedans (linéaire, rapide, lente, douce, nette)
 Glisser vers un bord de la timeline : elle défile (plus vite en s'éloignant)
+Médias : les glisser du panneau « Médias du projet » ou de l'Explorateur Windows sur la timeline ; leur fantôme montre
+  la place qu'ils prendront (image, son, durée), sur la piste visée ou sur de nouvelles pistes ; le premier média
+  d'un projet neuf propose d'y régler le projet (taille, cadence)
+Aperçu RAM (Maj+B) : la région (sinon 10 s au curseur) est calculée en mémoire, puis lue sans à-coups
 Région de rendu : glisser dans le vide des pistes, la bande du haut, ou Ctrl + Maj + glisser sur un événement ;
   points bleus = ajuster ; double-clic = enlever ; une fois tracée, la tête de lecture est à son début et Espace la lit
   jusqu'à sa fin (« ▶ ») ; cliquer ailleurs : lecture normale
@@ -1561,7 +1738,7 @@ impl App {
         self.allow_close = true;
         let path = c.path.clone();
         // État final du projet et de l'historique, pour vérifier les gestes simulés.
-        let report = format!("{}\n// historique : {:?}\n// sélection : {:?}\n// curseur : {:.3} s\n// lecture : {}\n// région : {}\n// aperçu : {:.1} ms/image ({})\n// état : {}\n", document::to_json(&self.st.doc.project), self.st.doc.history.labels().collect::<Vec<_>>(), self.st.selection, self.st.cursor.seconds(), if self.playback.is_playing() { format!("en cours ×{}", self.playback.speed()) } else { "arrêtée".to_owned() }, self.st.region.map_or("aucune".to_owned(), |(a, b)| format!("{:.3} → {:.3} s", a.seconds(), b.seconds())), self.preview.last_ms, self.quality.label(), self.st.status);
+        let report = format!("{}\n// historique : {:?}\n// sélection : {:?}\n// curseur : {:.3} s\n// lecture : {}\n// région : {}\n// aperçu : {:.1} ms/image ({})\n// aperçu RAM : {}\n// état : {}\n", document::to_json(&self.st.doc.project), self.st.doc.history.labels().collect::<Vec<_>>(), self.st.selection, self.st.cursor.seconds(), if self.playback.is_playing() { format!("en cours ×{}", self.playback.speed()) } else { "arrêtée".to_owned() }, self.st.region.map_or("aucune".to_owned(), |(a, b)| format!("{:.3} → {:.3} s", a.seconds(), b.seconds())), self.preview.last_ms, self.quality.label(), self.preview.ram_status().map_or("aucun".to_owned(), |r| format!("{}/{} images ({}…{}){}{}", r.ready, r.total, r.first, r.last, if r.building { ", calcul en cours" } else { "" }, if r.full { ", mémoire pleine" } else { "" })), self.st.status);
         let _ = std::fs::write(path.with_extension("txt"), report);
         let ctx2 = ctx.clone();
         ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {

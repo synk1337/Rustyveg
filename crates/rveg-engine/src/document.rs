@@ -18,6 +18,7 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 
@@ -326,7 +327,7 @@ impl History {
 /// - modification « en direct » de `project` (glisser un événement, un curseur), signalée par
 ///   [`Document::touch`] pour que l'aperçu suive, puis [`Document::checkpoint`] au relâchement :
 ///   tout le geste devient **une seule** étape d'annulation.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Document {
     pub project: Project,
     pub path: Option<PathBuf>,
@@ -341,9 +342,33 @@ pub struct Document {
     saved_revision: u64,
 }
 
+/// Numéros de version uniques dans tout le programme. L'aperçu, le moteur et l'audio gardent
+/// leur copie du projet tant que le numéro ne change pas : un document neuf (Nouveau, Ouvrir)
+/// qui reprendrait le numéro de l'ancien laisserait l'aperçu sur l'ancien projet.
+fn next_revision() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+impl Default for Document {
+    fn default() -> Document {
+        Document::new(Project::default())
+    }
+}
+
 impl Document {
     pub fn new(project: Project) -> Document {
-        Document { baseline: project.clone(), project, ..Default::default() }
+        let revision = next_revision();
+        Document {
+            baseline: project.clone(),
+            project,
+            path: None,
+            history: History::default(),
+            view: View::default(),
+            saved_view: View::default(),
+            revision,
+            saved_revision: revision,
+        }
     }
 
     pub fn open(path: &Path) -> Result<Document, String> {
@@ -367,7 +392,7 @@ impl Document {
 
     /// Signale une modification en direct (pas encore dans l'historique).
     pub fn touch(&mut self) {
-        self.revision += 1;
+        self.revision = next_revision();
     }
 
     /// État du projet au dernier point d'historique (point de départ d'un geste en cours).
@@ -382,7 +407,7 @@ impl Document {
         }
         let before = std::mem::replace(&mut self.baseline, self.project.clone());
         self.history.record(label, before);
-        self.revision += 1;
+        self.revision = next_revision();
         true
     }
 
@@ -395,7 +420,7 @@ impl Document {
     pub fn revert_live(&mut self) {
         if self.project != self.baseline {
             self.project = self.baseline.clone();
-            self.revision += 1;
+            self.revision = next_revision();
         }
     }
 
@@ -406,7 +431,7 @@ impl Document {
         }
         self.history.record(label, before);
         self.baseline = self.project.clone();
-        self.revision += 1;
+        self.revision = next_revision();
         true
     }
 
@@ -414,7 +439,7 @@ impl Document {
         self.checkpoint("Modification");
         let l = self.history.undo(&mut self.project)?;
         self.baseline = self.project.clone();
-        self.revision += 1;
+        self.revision = next_revision();
         Some(l)
     }
 
@@ -422,11 +447,12 @@ impl Document {
         self.revert_live();
         let l = self.history.redo(&mut self.project)?;
         self.baseline = self.project.clone();
-        self.revision += 1;
+        self.revision = next_revision();
         Some(l)
     }
 
-    /// Numéro de version du contenu (change à chaque modification, annulation comprise).
+    /// Numéro de version du contenu (change à chaque modification, annulation comprise) ; jamais
+    /// le même pour deux documents différents.
     pub fn revision(&self) -> u64 {
         self.revision
     }
@@ -493,6 +519,27 @@ mod tests {
         assert!(text.contains("\"format\": \"rustyveg-project\""));
         assert!(text.contains("rveg.gaussian_blur"));
         assert_eq!(from_json(&text).unwrap(), p);
+    }
+
+    /// Nouveau projet après un projet ouvert sans modification : l'aperçu ne repart que si le
+    /// numéro de version change, il ne doit donc jamais être repris d'un document à l'autre.
+    #[test]
+    fn a_new_document_never_reuses_another_documents_revision() {
+        let opened = Document::new(sample());
+        let fresh = Document::new(Project::default());
+        assert_ne!(fresh.revision(), opened.revision());
+        assert!(!fresh.is_dirty() && !Document::default().is_dirty(), "un document neuf n'est pas modifié");
+        // Autant de modifications de part et d'autre : toujours des numéros différents.
+        let (mut a, mut b) = (Document::new(sample()), Document::new(sample()));
+        let mut seen = std::collections::HashSet::from([a.revision(), b.revision()]);
+        for k in 0..3 {
+            a.edit("a", |p| p.video_tracks[0].name = format!("A{k}"));
+            b.edit("b", |p| p.video_tracks[0].name = format!("B{k}"));
+            assert!(seen.insert(a.revision()) && seen.insert(b.revision()));
+        }
+        // Annuler change aussi le numéro, sans revenir à un ancien.
+        a.undo();
+        assert!(seen.insert(a.revision()));
     }
 
     #[test]

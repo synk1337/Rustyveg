@@ -264,11 +264,25 @@ pub fn delete(p: &mut Project, ids: &[Id]) {
     }
 }
 
+/// Place qu'un média prend une fois posé sur la timeline (fantôme d'un glisser, pose).
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct Footprint {
+    /// Un événement vidéo (images, et tout média sans son).
+    pub video: bool,
+    /// Un événement audio.
+    pub audio: bool,
+    pub length: Time,
+}
+
+/// Ce que [`place_media`] posera pour `media`.
+pub fn footprint(rt: &Runtime, media: Id) -> Footprint {
+    Footprint { video: rt.has_video(media) || !rt.has_audio(media), audio: rt.has_audio(media), length: rt.duration(media).unwrap_or(DEFAULT_STILL_LENGTH) }
+}
+
 /// Pose un média sur la timeline à `at` : un événement vidéo et/ou audio, groupés.
 /// Crée les pistes manquantes. Renvoie les identifiants créés.
 pub fn place_media(p: &mut Project, rt: &Runtime, media: Id, at: Time, video_track: usize, audio_track: usize) -> Vec<Id> {
-    let (has_v, has_a) = (rt.has_video(media) || !rt.has_audio(media), rt.has_audio(media));
-    let length = rt.duration(media).unwrap_or(DEFAULT_STILL_LENGTH);
+    let Footprint { video: has_v, audio: has_a, length } = footprint(rt, media);
     let group = if has_v && has_a { Some(p.new_id()) } else { None };
     let mut created = Vec::new();
     if has_v {

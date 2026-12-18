@@ -14,6 +14,11 @@
 //!
 //! Les images sont calculées sur la carte graphique quand elle est disponible ([`crate::gpu`]),
 //! sinon sur le processeur : le résultat est le même.
+//!
+//! Aperçu en RAM (Maj+B, comme Vegas) : toutes les images d'un passage sont calculées d'avance,
+//! à la qualité de l'aperçu, et gardées en mémoire ; la lecture les reprend telles quelles, sans
+//! à-coups même quand une image prend plus que sa durée à calculer. La moindre modification du
+//! projet (ou de la qualité) les efface.
 
 use std::collections::{BTreeMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -84,12 +89,148 @@ pub fn signal_image(frame: &Frame, h: &Hdr) -> egui::ColorImage {
     egui::ColorImage::new([frame.width() as usize, frame.height() as usize], pixels)
 }
 
+/// Images d'un aperçu en RAM : celles de `first..=last` sur une grille de `step` images (une
+/// sur 9 à 1000 im/s : l'écran n'en montre pas plus), comme pendant la lecture.
+struct Ram {
+    first: i64,
+    /// Dernière image du passage (comprise) ; avancée si la mémoire allouée ne suffit pas.
+    last: i64,
+    step: i64,
+    frames: BTreeMap<i64, Picture>,
+    bytes: usize,
+    budget: usize,
+    /// La mémoire allouée a manqué : le passage a été raccourci.
+    full: bool,
+    /// Arrêté avant la fin (Maj+B pendant le calcul).
+    stopped: bool,
+}
+
+/// Où en est l'aperçu en RAM.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RamStatus {
+    pub first: i64,
+    pub last: i64,
+    /// Images prêtes, sur combien.
+    pub ready: usize,
+    pub total: usize,
+    pub bytes: usize,
+    /// Calcul en cours.
+    pub building: bool,
+    /// Passage raccourci faute de mémoire.
+    pub full: bool,
+    /// Passage raccourci : mémoire pleine, ou calcul arrêté avant la fin.
+    pub cut: bool,
+}
+
+/// Mémoire d'une image prête (pixels affichés, et signal HDR s'il y en a un).
+fn picture_bytes(p: &Picture) -> usize {
+    let size = |i: &egui::ColorImage| i.pixels().len() * 4;
+    size(&p.0) + p.1.as_ref().map_or(0, size)
+}
+
+impl Ram {
+    fn new(first: i64, last: i64, step: i64, budget: usize) -> Ram {
+        let step = step.max(1);
+        let first = first.div_euclid(step) * step;
+        Ram { first, last: last.max(first), step, frames: BTreeMap::new(), bytes: 0, budget, full: false, stopped: false }
+    }
+
+    /// Les images du passage, dans l'ordre.
+    fn grid(&self) -> impl Iterator<Item = i64> + use<> {
+        (self.first..=self.last).step_by(self.step as usize)
+    }
+
+    fn total(&self) -> usize {
+        ((self.last - self.first) / self.step + 1) as usize
+    }
+
+    fn add(&mut self, frame: i64, image: &Picture) {
+        if frame < self.first || frame > self.last || (frame - self.first) % self.step != 0 || self.frames.contains_key(&frame) {
+            return;
+        }
+        let size = picture_bytes(image);
+        if self.bytes + size > self.budget {
+            // Mémoire pleine : on garde le début d'un seul tenant.
+            self.full = true;
+            self.cut_to_ready();
+            return;
+        }
+        self.bytes += size;
+        self.frames.insert(frame, image.clone());
+    }
+
+    /// Le passage s'arrête à sa dernière image prête d'un seul tenant depuis le début.
+    fn cut_to_ready(&mut self) {
+        let mut end = self.first - self.step;
+        while end + self.step <= self.last && self.frames.contains_key(&(end + self.step)) {
+            end += self.step;
+        }
+        self.last = end;
+        self.frames.retain(|f, _| *f <= end);
+        self.bytes = self.frames.values().map(picture_bytes).sum();
+    }
+
+    fn building(&self) -> bool {
+        !self.stopped && !self.full && self.frames.len() < self.total()
+    }
+
+    /// Image à montrer pour `frame` : celle de la grille juste avant (ou elle-même).
+    fn get(&self, frame: i64) -> Option<(i64, &Picture)> {
+        if frame < self.first || frame >= self.last + self.step {
+            return None;
+        }
+        self.frames.range(..=frame).next_back().filter(|(k, _)| frame - **k < self.step).map(|(k, p)| (*k, p))
+    }
+}
+
+/// Mémoire allouée à l'aperçu en RAM : la moitié de la mémoire libre, entre 256 Mo et 16 Go.
+pub fn ram_budget() -> usize {
+    (os::available_memory().unwrap_or(4 << 30) / 2).clamp(256 << 20, 16 << 30)
+}
+
+#[cfg(windows)]
+mod os {
+    #[repr(C)]
+    struct MemoryStatusEx {
+        length: u32,
+        memory_load: u32,
+        total_phys: u64,
+        avail_phys: u64,
+        total_page_file: u64,
+        avail_page_file: u64,
+        total_virtual: u64,
+        avail_virtual: u64,
+        avail_extended_virtual: u64,
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GlobalMemoryStatusEx(status: *mut MemoryStatusEx) -> i32;
+    }
+
+    /// Mémoire physique libre (octets).
+    pub fn available_memory() -> Option<usize> {
+        let mut s = MemoryStatusEx { length: std::mem::size_of::<MemoryStatusEx>() as u32, memory_load: 0, total_phys: 0, avail_phys: 0, total_page_file: 0, avail_page_file: 0, total_virtual: 0, avail_virtual: 0, avail_extended_virtual: 0 };
+        // SAFETY : MEMORYSTATUSEX valide, sa taille renseignée comme l'exige Windows.
+        (unsafe { GlobalMemoryStatusEx(&mut s) } != 0).then_some(s.avail_phys as usize)
+    }
+}
+
+#[cfg(not(windows))]
+mod os {
+    pub fn available_memory() -> Option<usize> {
+        None
+    }
+}
+
 pub struct Preview {
     shared: Arc<Shared>,
     rx: Receiver<Done>,
     generation: u64,
     key: Option<(u64, Quality)>,
     cache: BTreeMap<i64, Picture>,
+    /// Aperçu en RAM (Maj+B) de la génération courante.
+    ram: Option<Ram>,
     /// Dernière image terminée d'une génération dépassée : (génération, image, pixels).
     late: Option<(u64, i64, Picture)>,
     texture: Option<egui::TextureHandle>,
@@ -115,7 +256,7 @@ impl Preview {
                 std::thread::Builder::new().name(format!("apercu-{i}")).spawn(move || worker(&shared, &tx, &ctx, &gpu)).expect("fil de rendu")
             })
             .collect();
-        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), late: None, texture: None, shown: None, shown_image: None, stamp: 0, last_ms: 0.0, last_gpu: false, workers }
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), ram: None, late: None, texture: None, shown: None, shown_image: None, stamp: 0, last_ms: 0.0, last_gpu: false, workers }
     }
 
     /// Indique le contenu à rendre ; `revision` change à chaque modification du projet.
@@ -126,6 +267,7 @@ impl Preview {
         self.key = Some((revision, quality));
         self.generation += 1;
         self.cache.clear();
+        self.ram = None;
         let (project, rt) = project();
         let mut jobs = self.shared.jobs.lock().expect("file de rendu");
         jobs.snapshot = Some(Arc::new(Snapshot { project, rt, quality, generation: self.generation }));
@@ -138,12 +280,42 @@ impl Preview {
         self.key = None;
     }
 
+    /// Aperçu en RAM des images `first..=last`, une toutes les `step` (au plus `budget` octets),
+    /// à calculer avec la qualité courante ; celles déjà prêtes sont reprises.
+    pub fn build_ram(&mut self, first: i64, last: i64, step: i64, budget: usize) {
+        let mut ram = Ram::new(first, last, step, budget);
+        for (f, image) in self.cache.range(ram.first..=ram.last) {
+            ram.add(*f, image);
+        }
+        self.ram = Some(ram);
+    }
+
+    /// Arrête le calcul de l'aperçu en RAM : le début prêt d'un seul tenant reste.
+    pub fn stop_ram(&mut self) {
+        if let Some(ram) = &mut self.ram {
+            ram.stopped = true;
+            ram.cut_to_ready();
+        }
+    }
+
+    /// Libère l'aperçu en RAM.
+    pub fn clear_ram(&mut self) {
+        self.ram = None;
+    }
+
+    pub fn ram_status(&self) -> Option<RamStatus> {
+        self.ram.as_ref().map(|r| RamStatus { first: r.first, last: r.last, ready: r.frames.len(), total: r.total(), bytes: r.bytes, building: r.building(), full: r.full, cut: r.full || r.stopped })
+    }
+
     /// Récupère les images terminées et demande `frames` (dans l'ordre de priorité).
     pub fn request(&mut self, frames: &[i64]) {
         while let Ok(done) = self.rx.try_recv() {
             self.last_ms = done.millis;
             self.last_gpu = done.on_gpu;
             if done.generation == self.generation {
+                if let Some(ram) = &mut self.ram {
+                    ram.add(done.frame, &done.image);
+                }
                 self.cache.insert(done.frame, done.image);
             } else if self.late.as_ref().is_none_or(|(g, _, _)| done.generation >= *g) {
                 self.late = Some((done.generation, done.frame, done.image));
@@ -156,7 +328,15 @@ impl Preview {
             let keep = (first - 30.max(span / 4))..=(first + 120.max(span + 1));
             self.cache.retain(|k, _| keep.contains(k));
         }
-        let wanted: Vec<i64> = frames.iter().copied().filter(|f| !self.cache.contains_key(f)).collect();
+        let ram = self.ram.as_ref();
+        let in_ram = |f: &i64| ram.is_some_and(|r| r.get(*f).is_some());
+        let mut wanted: Vec<i64> = frames.iter().copied().filter(|f| !self.cache.contains_key(f) && !in_ram(f)).collect();
+        // Aperçu en RAM : après les images demandées, la suite du passage, quelques-unes
+        // d'avance pour chaque fil de rendu.
+        if let Some(r) = ram.filter(|r| r.building()) {
+            let ahead: Vec<i64> = r.grid().filter(|f| !r.frames.contains_key(f) && !wanted.contains(f)).take(2 * self.workers.len()).collect();
+            wanted.extend(ahead);
+        }
         let mut jobs = self.shared.jobs.lock().expect("file de rendu");
         if jobs.wanted != wanted {
             jobs.wanted = wanted;
@@ -166,6 +346,14 @@ impl Preview {
 
     /// Texture de l'image `frame`, ou à défaut de la plus proche déjà rendue avant elle.
     pub fn texture(&mut self, ctx: &egui::Context, frame: i64) -> Option<&egui::TextureHandle> {
+        // Aperçu en RAM : l'image déjà prête.
+        if let Some((k, image)) = self.ram.as_ref().and_then(|r| r.get(frame)) {
+            if self.shown != Some((self.generation, k)) {
+                let image = image.clone();
+                self.show_image(ctx, image, (self.generation, k));
+            }
+            return self.texture.as_ref();
+        }
         let best = self.cache.range(..=frame).next_back().map(|(k, _)| *k).or_else(|| self.cache.keys().next().copied());
         // L'image exacte de la génération courante d'abord ; sinon une image juste dépassée de
         // cette position, si elle est plus récente que celle à l'écran (glisser en cours).
@@ -179,16 +367,21 @@ impl Preview {
         if let Some((g, k)) = pick {
             if self.shown != Some((g, k)) {
                 let image = if g == self.generation { self.cache[&k].clone() } else { self.late.as_ref().map(|(_, _, i)| i.clone()).expect("image tardive") };
-                self.shown_image = Some(image.clone());
-                self.stamp += 1;
-                match &mut self.texture {
-                    Some(t) => t.set(image.0, egui::TextureOptions::LINEAR),
-                    None => self.texture = Some(ctx.load_texture("apercu", image.0, egui::TextureOptions::LINEAR)),
-                }
-                self.shown = Some((g, k));
+                self.show_image(ctx, image, (g, k));
             }
         }
         self.texture.as_ref()
+    }
+
+    /// Met `image` à l'écran ; `key` : sa génération et son numéro.
+    fn show_image(&mut self, ctx: &egui::Context, image: Picture, key: (u64, i64)) {
+        self.shown_image = Some(image.clone());
+        self.stamp += 1;
+        match &mut self.texture {
+            Some(t) => t.set(image.0, egui::TextureOptions::LINEAR),
+            None => self.texture = Some(ctx.load_texture("apercu", image.0, egui::TextureOptions::LINEAR)),
+        }
+        self.shown = Some(key);
     }
 
     /// Image affichée et son numéro (il change à chaque nouvelle image).
@@ -203,7 +396,12 @@ impl Preview {
 
     /// L'image `frame` de la génération courante est-elle prête ?
     pub fn is_ready(&self, frame: i64) -> bool {
-        self.cache.contains_key(&frame)
+        self.cache.contains_key(&frame) || self.ram.as_ref().is_some_and(|r| r.frames.contains_key(&frame))
+    }
+
+    /// L'image `frame` est-elle dans l'aperçu en RAM (lecture sans calcul) ?
+    pub fn in_ram(&self, frame: i64) -> bool {
+        self.ram.as_ref().is_some_and(|r| r.get(frame).is_some())
     }
 }
 
@@ -249,5 +447,71 @@ fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context, gpu: &gpu::Sh
             }
         }
         ctx.request_repaint();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Image de 10 × 10 : 400 octets.
+    fn picture() -> Picture {
+        (egui::ColorImage::filled([10, 10], egui::Color32::WHITE), None)
+    }
+
+    #[test]
+    fn ram_fills_its_span_and_serves_every_frame_of_the_grid() {
+        // 1000 im/s : une image sur 9, la grille partant d'un multiple de 9.
+        let mut ram = Ram::new(20, 60, 9, usize::MAX);
+        assert_eq!(ram.first, 18);
+        assert_eq!(ram.grid().collect::<Vec<_>>(), [18, 27, 36, 45, 54]);
+        assert_eq!(ram.total(), 5);
+        for f in ram.grid().collect::<Vec<_>>() {
+            assert!(ram.building());
+            ram.add(f, &picture());
+        }
+        assert!(!ram.building());
+        // Hors grille ou hors passage : rien n'est gardé.
+        ram.add(19, &picture());
+        ram.add(90, &picture());
+        assert_eq!(ram.frames.len(), 5);
+        assert_eq!(ram.bytes, 5 * 400);
+        // Chaque image lue prend celle de la grille juste avant.
+        assert_eq!(ram.get(18).map(|(k, _)| k), Some(18));
+        assert_eq!(ram.get(26).map(|(k, _)| k), Some(18));
+        assert_eq!(ram.get(62).map(|(k, _)| k), Some(54));
+        assert_eq!(ram.get(63).map(|(k, _)| k), None);
+        assert_eq!(ram.get(17).map(|(k, _)| k), None);
+    }
+
+    #[test]
+    fn ram_full_keeps_the_ready_start_of_the_span() {
+        // Place pour 3 images : la 4e déborde.
+        let mut ram = Ram::new(0, 9, 1, 3 * 400);
+        // Les fils de rendu finissent dans le désordre : 0, 1, 3, puis 2 ne tient plus.
+        for f in [0, 1, 3] {
+            ram.add(f, &picture());
+        }
+        ram.add(2, &picture());
+        assert!(ram.full);
+        assert!(!ram.building());
+        assert_eq!(ram.last, 1, "le passage s'arrête à la dernière image prête d'un seul tenant");
+        assert_eq!(ram.frames.keys().copied().collect::<Vec<_>>(), [0, 1]);
+        assert_eq!(ram.bytes, 2 * 400);
+        assert!(ram.get(2).is_none());
+    }
+
+    #[test]
+    fn stopped_ram_keeps_what_is_ready() {
+        let mut ram = Ram::new(0, 99, 1, usize::MAX);
+        for f in [0, 1, 2, 5] {
+            ram.add(f, &picture());
+        }
+        ram.stopped = true;
+        ram.cut_to_ready();
+        assert!(!ram.building());
+        assert_eq!(ram.last, 2);
+        assert_eq!(ram.total(), 3);
+        assert_eq!(ram.frames.len(), 3);
     }
 }

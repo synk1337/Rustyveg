@@ -15,7 +15,9 @@
 //!   Ctrl + Maj + molette : curseur (ou bord en rognage au clavier) ; avec Alt : image par image ;
 //! - Maj + clic : sélection par plage ; Ctrl + Maj + glisser sur un événement : région ;
 //! - clic dans la règle : déplacer le curseur ; clic droit : menu de l'événement ;
-//! - glisser-déposer depuis les panneaux : médias, effets, transitions.
+//! - glisser-déposer depuis les panneaux : médias, effets, transitions ; depuis l'Explorateur :
+//!   des fichiers, posés là où on les lâche. Un média glissé montre son fantôme : la place qu'il
+//!   prendra (image, son, durée).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,6 +30,7 @@ use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Sense,
 
 use crate::app::{FxTarget, Payload, State};
 use crate::dock::Tab;
+use crate::file_drop::FileDrag;
 use crate::thumbs::Thumbs;
 
 const HEADER_W: f32 = 176.0;
@@ -242,6 +245,26 @@ pub struct Timeline {
     pub show_envs: bool,
     /// Agrandissement vertical des formes d'onde (Maj+↑ / Maj+↓).
     pub wave_zoom: f32,
+    /// Fichiers glissés depuis l'Explorateur au-dessus de la fenêtre (leur fantôme).
+    pub file_drag: Option<FileDrag>,
+    /// Pistes à l'image précédente : où tomberait un fichier lâché.
+    geom: Option<Geom>,
+}
+
+/// Disposition des pistes à la dernière image.
+struct Geom {
+    lanes: Rect,
+    lane_left: f32,
+    rows: Vec<Row>,
+}
+
+/// Où se pose un média lâché sur la timeline : l'instant et les pistes (une piste qui n'existe
+/// pas encore sera créée).
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct DropSpot {
+    pub at: Time,
+    pub video_track: usize,
+    pub audio_track: usize,
 }
 
 /// Échantillons par case de forme d'onde.
@@ -270,6 +293,8 @@ impl Default for Timeline {
             show_waves: true,
             show_envs: true,
             wave_zoom: 1.0,
+            file_drag: None,
+            geom: None,
         }
     }
 }
@@ -301,6 +326,57 @@ impl Timeline {
 
     fn t_of(&self, lane_left: f32, x: f32) -> f64 {
         self.scroll + (x - lane_left) as f64 / self.px_per_sec as f64
+    }
+
+    /// Instant (calé sur une image) et pistes où tomberait un média lâché en `p` : sur une piste
+    /// vidéo, elle (et la première piste audio pour le son) ; sur une piste audio, elle (et la
+    /// première piste vidéo pour l'image) ; sous les pistes, de nouvelles pistes.
+    fn spot_at(&self, project: &Project, rows: &[Row], lane_left: f32, p: Pos2) -> DropSpot {
+        let at = snap_to_frame(Time::from_seconds(self.t_of(lane_left, p.x).max(0.0)), project.settings.frame_rate);
+        let (video_track, audio_track) = match rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height) {
+            Some(Row { kind: Kind::Video, track, .. }) => (*track, 0),
+            Some(Row { kind: Kind::Audio, track, .. }) => (0, *track),
+            None => (project.video_tracks.len(), project.audio_tracks.len()),
+        };
+        DropSpot { at, video_track, audio_track }
+    }
+
+    /// Où se poseraient des fichiers lâchés en `p` (`None` : hors des pistes), d'après la
+    /// disposition des pistes à la dernière image.
+    pub fn drop_spot(&self, project: &Project, p: Pos2) -> Option<DropSpot> {
+        let g = self.geom.as_ref()?;
+        g.lanes.contains(p).then(|| self.spot_at(project, &g.rows, g.lane_left, p))
+    }
+
+    /// Fantôme des médias glissés en `p` : la place que chacun prendra, à la suite les uns des
+    /// autres (encore en lecture : la durée d'une image fixe, en plus pâle).
+    #[allow(clippy::too_many_arguments)]
+    fn paint_ghost(&self, painter: &egui::Painter, project: &Project, rows: &[Row], lanes: Rect, rows_bottom: f32, p: Pos2, items: &[(String, Option<edit::Footprint>)]) {
+        let spot = self.spot_at(project, rows, lanes.left(), p);
+        let lane = |kind: Kind, track: usize| rows.iter().find(|r| r.kind == kind && r.track == track).map(|r| ((r.top, r.height), false));
+        // Pistes à créer : dessinées sous les autres.
+        let any_video = items.iter().any(|(_, f)| f.is_none_or(|f| f.video));
+        let video_lane = lane(Kind::Video, spot.video_track).unwrap_or(((rows_bottom, VIDEO_H), true));
+        let below = if video_lane.1 && any_video { rows_bottom + VIDEO_H } else { rows_bottom };
+        let audio_lane = lane(Kind::Audio, spot.audio_track).unwrap_or(((below, AUDIO_H), true));
+        let color = Color32::from_rgb(120, 200, 255);
+        let mut start = spot.at;
+        for (name, footprint) in items {
+            let f = footprint.unwrap_or(edit::Footprint { video: true, audio: false, length: edit::DEFAULT_STILL_LENGTH });
+            let strength = if footprint.is_some() { 1.0 } else { 0.45 };
+            let (x0, x1) = (self.x_of(lanes.left(), secs(start)), self.x_of(lanes.left(), secs(start + f.length)));
+            for (on, ((top, height), new)) in [(f.video, video_lane), (f.audio, audio_lane)] {
+                if !on {
+                    continue;
+                }
+                let r = Rect::from_min_max(pos2(x0, top + 3.0), pos2(x1.max(x0 + 3.0), top + height - 3.0));
+                painter.rect(r, 4.0, color.gamma_multiply(0.18 * strength), Stroke::new(1.5, color.gamma_multiply(strength)), StrokeKind::Inside);
+                let label = if new { format!("{name} — nouvelle piste") } else { name.clone() };
+                painter.with_clip_rect(r.intersect(painter.clip_rect())).text(r.left_top() + vec2(6.0, 4.0), Align2::LEFT_TOP, label, FontId::proportional(12.0), TEXT.gamma_multiply(strength));
+            }
+            start += f.length;
+        }
+        painter.vline(self.x_of(lanes.left(), secs(spot.at)), lanes.y_range(), Stroke::new(2.0, color));
     }
 
     /// Ajuste le zoom pour voir tout le projet.
@@ -635,6 +711,7 @@ impl Timeline {
         };
         // Colonne des en-têtes : fond propre et séparateur jusqu'en bas, même sous la dernière piste.
         let rows_bottom = rows.last().map_or(tracks_area.top(), |r| r.top + r.height).max(tracks_area.top());
+        self.geom = Some(Geom { lanes, lane_left, rows: rows.clone() });
         if rows_bottom < tracks_area.bottom() {
             head_painter.rect_filled(Rect::from_min_max(pos2(rect.left(), rows_bottom), pos2(lane_left - 1.0, tracks_area.bottom())), 0.0, Color32::from_rgb(37, 39, 47));
         }
@@ -697,8 +774,12 @@ impl Timeline {
             painter.text(pos2(rect.left() + 10.0, region_bar.center().y + 1.0), Align2::LEFT_CENTER, format!("Région  {}", rate.timecode(b - a)), FontId::proportional(10.5), REGION);
         }
 
-        if st.doc.project.video_tracks.is_empty() && st.doc.project.audio_tracks.is_empty() {
-            painter.text(lanes.center(), Align2::CENTER_CENTER, "Glissez un média ici depuis « Médias du projet »", FontId::proportional(16.0), DIM);
+        // Fichiers glissés depuis l'Explorateur : leur fantôme, là où ils tomberaient.
+        let file_ghost = self.file_drag.as_ref().and_then(|d| d.pos.filter(|p| lanes.contains(*p)).map(|p| (p, &d.items)));
+        if let Some((p, items)) = file_ghost {
+            self.paint_ghost(&lane_painter, &st.doc.project, &rows, lanes, rows_bottom, p, items);
+        } else if st.doc.project.video_tracks.is_empty() && st.doc.project.audio_tracks.is_empty() && !egui::DragAndDrop::has_any_payload(ui.ctx()) {
+            painter.text(lanes.center(), Align2::CENTER_CENTER, "Glissez un média ici, depuis « Médias du projet » ou l'Explorateur", FontId::proportional(16.0), DIM);
         }
 
         // ---- Barre de défilement -------------------------------------------------------------
@@ -707,10 +788,12 @@ impl Timeline {
         // ---- Glisser-déposer depuis les panneaux ---------------------------------------------
         if let Some(payload) = resp.dnd_hover_payload::<Payload>() {
             if let Some(p) = ui.ctx().pointer_hover_pos() {
-                let t = self.t_of(lane_left, p.x).max(0.0);
-                let x = self.x_of(lane_left, t);
-                if matches!(*payload, Payload::Media(_)) {
-                    painter.vline(x, tracks_area.y_range(), Stroke::new(2.0, Color32::from_rgb(120, 200, 255)));
+                if let Payload::Media(media) = *payload
+                    && lanes.contains(p)
+                {
+                    let name = st.doc.project.media_item(media).map_or_else(String::new, |m| m.name.clone());
+                    let items = [(name, Some(edit::footprint(&st.rt, media)))];
+                    self.paint_ghost(&lane_painter, &st.doc.project, &rows, lanes, rows_bottom, p, &items);
                 }
                 if matches!(*payload, Payload::Transition(_)) && drop_target.is_none() && lanes.contains(p) {
                     let hint = "Déposez la transition sur le chevauchement de deux clips vidéo";
@@ -1335,23 +1418,17 @@ impl Timeline {
     }
 
     fn drop_payload(&mut self, st: &mut State, rows: &[Row], lane_left: f32, p: Pos2, payload: &Payload) {
-        let rate = st.doc.project.settings.frame_rate;
-        let t = snap_to_frame(Time::from_seconds(self.t_of(lane_left, p.x).max(0.0)), rate);
+        let spot = self.spot_at(&st.doc.project, rows, lane_left, p);
+        let t = spot.at;
         let row = rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height).copied();
         let hit = self.hit(&st.doc.project, rows, lane_left, p);
         match payload {
             Payload::Media(media) => {
-                let (vt, at) = match row {
-                    Some(Row { kind: Kind::Video, track, .. }) => (track, 0),
-                    Some(Row { kind: Kind::Audio, track, .. }) => (0, track),
-                    // Hors des pistes : nouvelles pistes.
-                    None => (st.doc.project.video_tracks.len(), st.doc.project.audio_tracks.len()),
-                };
                 let rt = st.rt.clone();
                 let mut created = Vec::new();
                 let ripple = st.ripple;
                 st.doc.edit(if ripple.is_on() { "Insérer un média" } else { "Ajouter un média" }, |p| {
-                    created = edit::place_media(p, &rt, *media, t, vt, at);
+                    created = edit::place_media(p, &rt, *media, t, spot.video_track, spot.audio_track);
                     edit::insert_ripple(p, &created, t, ripple);
                 });
                 st.selection = created;
