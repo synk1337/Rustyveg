@@ -1061,15 +1061,34 @@ mod tests {
     use rveg_video::color::{ColorSpace, Grade, Wheel};
     use rveg_video::CropRect;
 
-    /// La carte de la machine. Le rendu logiciel (WARP) seulement avec RUSTYVEG_GPU_LOGICIEL=1 :
-    /// sur les machines d'intégration GitHub, sans carte, ces essais ont planté (violation
-    /// d'accès) ; ils y passent dans une étape à part, non bloquante.
-    fn gpu() -> Option<Gpu> {
-        match Gpu::new(std::env::var_os("RUSTYVEG_GPU_LOGICIEL").is_some()) {
-            Ok(g) => {
-                eprintln!("essai sur {}", g.name);
-                Some(g)
+    /// Un seul essai GPU à la fois : plusieurs rendus logiciels (WARP) ouverts ensemble dans le
+    /// même programme ont planté sur les machines d'intégration GitHub (violation d'accès).
+    static SEUL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// La carte d'un essai et son tour : la carte est fermée avant de rendre la main.
+    struct Essai {
+        gpu: Gpu,
+        _tour: std::sync::MutexGuard<'static, ()>,
+    }
+
+    impl std::ops::Deref for Essai {
+        type Target = Gpu;
+        fn deref(&self) -> &Gpu {
+            &self.gpu
+        }
+    }
+
+    /// La carte de la machine. Le rendu logiciel (WARP) seulement avec RUSTYVEG_GPU_LOGICIEL=1 ;
+    /// l'essai échoue alors s'il ne peut pas l'ouvrir, pour que la CI ne le saute pas en silence.
+    fn gpu() -> Option<Essai> {
+        let tour = SEUL.lock().unwrap_or_else(|e| e.into_inner());
+        let software = std::env::var_os("RUSTYVEG_GPU_LOGICIEL").is_some();
+        match Gpu::new(software) {
+            Ok(gpu) => {
+                eprintln!("essai sur {}", gpu.name);
+                Some(Essai { gpu, _tour: tour })
             }
+            Err(e) if software => panic!("RUSTYVEG_GPU_LOGICIEL=1, mais le rendu logiciel ne s'ouvre pas : {e}"),
             Err(e) => {
                 eprintln!("pas de carte graphique, test ignoré : {e}");
                 None

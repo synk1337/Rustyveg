@@ -418,9 +418,9 @@ et en aperçu ½, étalonnage depuis les 19 espaces caméra (courbes de teinte c
 HDR PQ / HLG, LUT d'entrée et de sortie, couche de correction en repli, pixels d'affichage SDR et
 HDR, sources partagées et sources de plus de 16 Mo. Ils passent sur Vulkan et DX12 (RTX 5070) et
 sur le rendu logiciel de Windows (WARP, avec `RUSTYVEG_GPU_LOGICIEL=1`) ; sans carte, ils sont
-sautés. Sur les machines d'intégration GitHub, sans carte, ils ont planté sur ce rendu logiciel
-(violation d'accès, alors qu'ils passent sur WARP en local) : ils y passent dans une étape à
-part, non bloquante, le temps de trouver la cause.
+sautés. Les machines d'intégration GitHub, sans carte, les passent sur WARP dans une étape à
+part, bloquante ; un seul essai GPU à la fois (verrou), car plusieurs rendus logiciels ouverts
+ensemble y plantaient (violation d'accès).
 
 **Mesures** (RTX 5070, Ryzen 9 9900X, 1080p, deux pistes : étalonnage, Pan/Crop tourné, fondu
 enchaîné) : **13 ms par image sur la carte contre 130 ms sur le processeur**, affichage compris
