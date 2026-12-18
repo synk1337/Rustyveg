@@ -1,14 +1,14 @@
-//! Enveloppes et images clés génériques.
+//! Generic envelopes and keyframes.
 //!
-//! Le même type sert pour une enveloppe de volume, la vélocité, un rayon de flou ou un cadre de
-//! Pan/Crop complet : il suffit que la valeur sache s'interpoler ([`Lerp`]).
-//! Les temps sont **locaux** au propriétaire (début de l'événement, de la piste ou du projet).
+//! The same type serves a volume envelope, velocity, a blur radius or a full Pan/Crop frame: the
+//! value only needs to know how to interpolate ([`Lerp`]).
+//! Times are **local** to the owner (start of the event, track or project).
 
 use serde::{Deserialize, Serialize};
 
 use crate::{Curve, Time};
 
-/// Valeur interpolable linéairement ; la forme de la courbe est appliquée avant l'appel.
+/// Linearly interpolable value; the curve shape is applied before the call.
 pub trait Lerp: Copy {
     fn lerp(a: Self, b: Self, t: f64) -> Self;
 }
@@ -25,7 +25,7 @@ impl Lerp for f32 {
     }
 }
 
-/// Une image clé : à `time`, le paramètre vaut `value` ; `curve` façonne le segment qui suit.
+/// A keyframe: at `time` the parameter equals `value`; `curve` shapes the segment that follows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Keyframe<T> {
     pub time: Time,
@@ -38,16 +38,16 @@ impl<T> Keyframe<T> {
         Keyframe { time, value, curve }
     }
 
-    /// Raccourci : temps exprimé en secondes.
+    /// Shortcut: time given in seconds.
     pub fn at(seconds: f64, value: T, curve: Curve) -> Self {
         Keyframe::new(Time::from_seconds(seconds), value, curve)
     }
 }
 
-/// Suite d'images clés triées par temps, jamais vide.
-/// Avant la première clé et après la dernière, la valeur est constante.
+/// Sequence of keyframes sorted by time, never empty.
+/// Before the first key and after the last one, the value is constant.
 ///
-/// Dans un fichier, une enveloppe est une simple liste de clés ; une liste vide est refusée.
+/// In a file, an envelope is a plain list of keys; an empty list is rejected.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "Vec<Keyframe<T>>", into = "Vec<Keyframe<T>>")]
 #[serde(bound(serialize = "T: Clone + Serialize", deserialize = "T: Lerp + Deserialize<'de>"))]
@@ -59,7 +59,7 @@ impl<T: Lerp> TryFrom<Vec<Keyframe<T>>> for Envelope<T> {
     type Error = String;
     fn try_from(keys: Vec<Keyframe<T>>) -> Result<Self, String> {
         if keys.is_empty() {
-            return Err("une enveloppe doit avoir au moins une clé".into());
+            return Err(crate::tr!("an envelope must have at least one point").into());
         }
         Ok(Envelope::from_keys(keys))
     }
@@ -71,41 +71,41 @@ impl<T> From<Envelope<T>> for Vec<Keyframe<T>> {
     }
 }
 
-/// Paramètre d'effet animable.
+/// Animatable effect parameter.
 pub type Param = Envelope<f32>;
 
 impl<T: Lerp> Envelope<T> {
-    /// Valeur fixe (une seule clé à t = 0).
+    /// Fixed value (a single key at t = 0).
     pub fn constant(value: T) -> Self {
         Envelope { keys: vec![Keyframe::new(Time::ZERO, value, Curve::Linear)] }
     }
 
-    /// Construit une enveloppe à partir de clés dans n'importe quel ordre.
-    /// Deux clés au même instant : la dernière fournie l'emporte.
+    /// Builds an envelope from keys in any order.
+    /// Two keys at the same instant: the last one supplied wins.
     ///
     /// # Panics
-    /// Si `keys` est vide.
+    /// If `keys` is empty.
     pub fn from_keys(keys: impl IntoIterator<Item = Keyframe<T>>) -> Self {
         let mut env = Envelope { keys: Vec::new() };
         for k in keys {
             env.insert(k);
         }
-        assert!(!env.keys.is_empty(), "une enveloppe a au moins une clé");
+        assert!(!env.keys.is_empty(), "an envelope has at least one key");
         env
     }
 
-    /// Rampe de `from` (à `t0`) vers `to` (à `t1`) avec la forme `curve`.
+    /// Ramp from `from` (at `t0`) to `to` (at `t1`) with the `curve` shape.
     pub fn ramp(t0: Time, from: T, t1: Time, to: T, curve: Curve) -> Self {
         Envelope::from_keys([Keyframe::new(t0, from, curve), Keyframe::new(t1, to, Curve::Linear)])
     }
 
-    /// Ajoute (ou remplace) une clé ; style constructeur.
+    /// Adds (or replaces) a key; builder style.
     pub fn key(mut self, time: Time, value: T, curve: Curve) -> Self {
         self.insert(Keyframe::new(time, value, curve));
         self
     }
 
-    /// Ajoute (ou remplace) une clé.
+    /// Adds (or replaces) a key.
     pub fn insert(&mut self, key: Keyframe<T>) {
         match self.keys.binary_search_by_key(&key.time, |k| k.time) {
             Ok(i) => self.keys[i] = key,
@@ -121,7 +121,7 @@ impl<T: Lerp> Envelope<T> {
         self.keys.len() == 1
     }
 
-    /// Supprime la clé `index` (la dernière clé restante ne peut pas être supprimée).
+    /// Removes the key at `index` (the last remaining key cannot be removed).
     pub fn remove(&mut self, index: usize) -> bool {
         if self.keys.len() <= 1 || index >= self.keys.len() {
             return false;
@@ -130,11 +130,11 @@ impl<T: Lerp> Envelope<T> {
         true
     }
 
-    /// Déplace la clé `index` ; renvoie son nouvel index après retri.
+    /// Moves the key at `index`; returns its new index after re-sorting.
     pub fn move_key(&mut self, index: usize, time: Time, value: T) -> usize {
         let curve = self.keys[index].curve;
         self.keys.remove(index);
-        // Une clé déjà présente à cet instant est remplacée.
+        // A key already present at that instant is replaced.
         self.insert(Keyframe::new(time, value, curve));
         self.keys.binary_search_by_key(&time, |k| k.time).unwrap_or(0)
     }
@@ -145,24 +145,23 @@ impl<T: Lerp> Envelope<T> {
         }
     }
 
-    /// Décale toutes les clés de `dt`.
+    /// Shifts all keys by `dt`.
     pub fn shifted(&self, dt: Time) -> Self {
         Envelope { keys: self.keys.iter().map(|k| Keyframe { time: k.time + dt, ..k.clone() }).collect() }
     }
 
-    /// Coupe l'enveloppe à l'instant `t` (quand on coupe un événement) ; la partie droite est
-    /// ramenée à 0. La coupe est **exacte** : chaque partie garde les clés qui encadrent `t`
-    /// (une clé peut donc dépasser de la partie), car une portion de courbe douce ou rapide
-    /// n'est pas elle-même une courbe douce ou rapide.
+    /// Splits the envelope at instant `t` (when an event is split); the right part is rebased to 0.
+    /// The split is **exact**: each part keeps the keys that bracket `t` (so a key may extend past
+    /// the part), because a slice of a smooth or fast curve is not itself a smooth or fast curve.
     pub fn split_at(&self, t: Time) -> (Self, Self) {
-        let after = self.keys.partition_point(|k| k.time < t); // première clé ≥ t
-        let before = self.keys.partition_point(|k| k.time <= t).saturating_sub(1); // dernière ≤ t
+        let after = self.keys.partition_point(|k| k.time < t); // first key ≥ t
+        let before = self.keys.partition_point(|k| k.time <= t).saturating_sub(1); // last key ≤ t
         let left = self.keys[..=after.min(self.keys.len() - 1)].to_vec();
         let right = self.keys[before..].iter().map(|k| Keyframe { time: k.time - t, ..k.clone() }).collect();
         (Envelope { keys: left }, Envelope { keys: right })
     }
 
-    /// Valeur du paramètre à l'instant `t`.
+    /// Value of the parameter at instant `t`.
     pub fn value_at(&self, t: Time) -> T {
         let keys = &self.keys;
         let i = keys.partition_point(|k| k.time <= t);
@@ -224,7 +223,7 @@ mod tests {
                 for k in 0..=40 {
                     let t = k as f64 * 0.1;
                     let part = if t <= cut { left.value_at(s(t)) } else { right.value_at(s(t - cut)) };
-                    assert!((part - env.value_at(s(t))).abs() < 1e-12, "{curve:?}, coupe {cut}, t {t}");
+                    assert!((part - env.value_at(s(t))).abs() < 1e-12, "{curve:?}, cut {cut}, t {t}");
                 }
             }
         }

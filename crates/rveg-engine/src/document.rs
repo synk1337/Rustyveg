@@ -1,19 +1,19 @@
-//! Fichier projet `.rveg`, sauvegarde atomique, sauvegarde automatique et historique.
+//! `.rveg` project file, atomic save, autosave and history.
 //!
-//! Format : JSON lisible, avec un en-tête `format` / `version`. Un fichier d'une version plus
-//! récente est refusé avec un message clair plutôt que mal interprété.
+//! Format: readable JSON, with a `format` / `version` header. A file from a newer version is
+//! refused with a clear message rather than misinterpreted.
 //!
-//! Sauvegarde **atomique** : le projet est écrit dans un fichier temporaire, vidé sur le disque,
-//! puis renommé par-dessus l'ancien (l'ancien devient `.rveg.bak`). Une coupure de courant pendant
-//! la sauvegarde laisse toujours un fichier valide.
+//! **Atomic** save: the project is written to a temporary file, flushed to disk, then renamed
+//! over the old one (the old one becomes `.rveg.bak`). A power cut during the save always leaves
+//! a valid file.
 //!
-//! Annuler / rétablir : par instantanés du projet entier. Un projet pèse quelques kilo-octets à
-//! quelques méga-octets ; c'est simple, sans cas particulier, et impossible à désynchroniser.
+//! Undo / redo: by snapshots of the whole project. A project weighs a few kilobytes to a few
+//! megabytes; it is simple, has no special cases, and can't get out of sync.
 //!
-//! L'historique est **enregistré avec le projet**, dans `projet.rveg.history` : à la réouverture,
-//! Ctrl+Z remonte les étapes des séances précédentes. Sur disque, chaque état n'est décrit que
-//! par sa différence avec le suivant (quelques lignes de JSON), pas en entier. Le fichier ne
-//! sert que s'il correspond exactement au projet ouvert ; sinon il est ignoré.
+//! The history is **saved with the project**, in `project.rveg.history`: on reopening,
+//! Ctrl+Z goes back through the steps of previous sessions. On disk, each state is described only
+//! by its difference from the next one (a few lines of JSON), not in full. The file is only
+//! used if it matches the open project exactly; otherwise it is ignored.
 
 use std::fs;
 use std::io::Write;
@@ -23,6 +23,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde::{Deserialize, Serialize};
 
 use rveg_core::Time;
+use rveg_core::i18n::n_;
+use rveg_core::tr;
 
 use crate::model::Project;
 
@@ -30,11 +32,11 @@ pub const FORMAT: &str = "rustyveg-project";
 pub const VERSION: u32 = 1;
 pub const EXTENSION: &str = "rveg";
 
-/// Ce qui n'est pas le montage mais se retrouve à la réouverture : la région de rendu et la
-/// position du curseur. Hors historique : comme dans Vegas, Ctrl+Z ne revient pas sur la région.
+/// What isn't the edit but is restored on reopening: the render region and the
+/// cursor position. Outside the history: as in Vegas, Ctrl+Z does not undo the region.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct View {
-    /// Région de rendu (début, fin).
+        /// Render region (start, end).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub region: Option<(Time, Time)>,
     #[serde(default)]
@@ -70,41 +72,42 @@ struct FileIn {
     view: View,
 }
 
-/// Projet → texte du fichier.
+/// Project → file text.
 pub fn to_json(project: &Project) -> String {
     to_json_with_view(project, &View::default())
 }
 
-/// Projet et vue (région, curseur) → texte du fichier.
+/// Project and view (region, cursor) → file text.
 pub fn to_json_with_view(project: &Project, view: &View) -> String {
     let out = FileOut { format: FORMAT, version: VERSION, generator: format!("Rustyveg {}", env!("CARGO_PKG_VERSION")), project, view };
-    serde_json::to_string_pretty(&out).expect("un projet est toujours sérialisable")
+    serde_json::to_string_pretty(&out).expect("a project is always serializable")
 }
 
-/// Texte du fichier → projet.
+/// File text → project.
 pub fn from_json(text: &str) -> Result<Project, String> {
     from_json_with_view(text).map(|(p, _)| p)
 }
 
-/// Texte du fichier → projet et vue (région, curseur).
+/// File text → project and view (region, cursor).
 pub fn from_json_with_view(text: &str) -> Result<(Project, View), String> {
-    let header: FileHeader = serde_json::from_str(text).map_err(|e| format!("fichier illisible : {e}"))?;
+    let header: FileHeader = serde_json::from_str(text).map_err(|e| tr!("unreadable file: {error}", error = e))?;
     if header.format != FORMAT {
-        return Err(format!("ce n'est pas un projet Rustyveg (format « {} »)", header.format));
+        return Err(tr!("not a Rustyveg project (format “{format}”)", format = header.format));
     }
     if header.version > VERSION {
-        return Err(format!(
-            "projet créé par une version plus récente de Rustyveg (format {} ; cette version lit jusqu'au format {VERSION})",
-            header.version
+        return Err(tr!(
+            "project created by a newer version of Rustyveg (format {format}; this version reads up to format {max})",
+            format = header.version,
+            max = VERSION
         ));
     }
-    let file: FileIn = serde_json::from_str(text).map_err(|e| format!("projet corrompu : {e}"))?;
+    let file: FileIn = serde_json::from_str(text).map_err(|e| tr!("corrupted project: {error}", error = e))?;
     let mut project = file.project;
     let mut view = file.view;
-    // Une région vide ou à l'envers ne sert à rien.
+    // An empty or reversed region is useless.
     view.region = view.region.filter(|(a, b)| b > a && *a >= Time::ZERO);
     view.cursor = view.cursor.max(Time::ZERO);
-    // Réparations sans risque : ordre des événements et compteur d'identifiants.
+    // Risk-free repairs: event order and identifier counter.
     for t in &mut project.video_tracks {
         t.sort();
     }
@@ -123,7 +126,7 @@ pub fn from_json_with_view(text: &str) -> Result<(Project, View), String> {
     Ok((project, view))
 }
 
-/// Écrit `contents` dans `path` de façon atomique, en gardant l'ancienne version en `.bak`.
+/// Writes `contents` to `path` atomically, keeping the previous version as `.bak`.
 pub fn write_atomic(path: &Path, contents: &[u8], keep_backup: bool) -> std::io::Result<()> {
     let tmp = sibling(path, "tmp");
     {
@@ -137,7 +140,7 @@ pub fn write_atomic(path: &Path, contents: &[u8], keep_backup: bool) -> std::io:
     fs::rename(&tmp, path)
 }
 
-/// `projet.rveg` → `projet.rveg.<suffix>`.
+/// `project.rveg` → `project.rveg.<suffix>`.
 fn sibling(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
     name.push(".");
@@ -150,7 +153,7 @@ pub fn save(project: &Project, path: &Path) -> Result<(), String> {
 }
 
 pub fn save_with_view(project: &Project, view: &View, path: &Path) -> Result<(), String> {
-    write_atomic(path, to_json_with_view(project, view).as_bytes(), true).map_err(|e| format!("impossible d'enregistrer {} : {e}", path.display()))
+    write_atomic(path, to_json_with_view(project, view).as_bytes(), true).map_err(|e| tr!("can't save {file}: {error}", file = path.display(), error = e))
 }
 
 pub fn load(path: &Path) -> Result<Project, String> {
@@ -158,11 +161,11 @@ pub fn load(path: &Path) -> Result<Project, String> {
 }
 
 pub fn load_with_view(path: &Path) -> Result<(Project, View), String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("impossible d'ouvrir {} : {e}", path.display()))?;
+    let text = fs::read_to_string(path).map_err(|e| tr!("can't open {file}: {error}", file = path.display(), error = e))?;
     from_json_with_view(&text)
 }
 
-/// Fichier de sauvegarde automatique associé à un projet (ou au projet sans nom).
+/// Autosave file associated with a project (or with the unnamed project).
 pub fn autosave_path(path: Option<&Path>) -> PathBuf {
     match path {
         Some(p) => sibling(p, "autosave"),
@@ -170,15 +173,15 @@ pub fn autosave_path(path: Option<&Path>) -> PathBuf {
     }
 }
 
-/// Fichier de l'historique d'un projet : `projet.rveg` → `projet.rveg.history`.
+/// History file of a project: `project.rveg` → `project.rveg.history`.
 pub fn history_path(path: &Path) -> PathBuf {
     sibling(path, "history")
 }
 
 pub const HISTORY_FORMAT: &str = "rustyveg-history";
 
-/// Un état de l'historique sur disque : son texte JSON, décrit par différence avec l'état voisin
-/// (lignes communes gardées au début et à la fin, le milieu remplacé).
+/// A history state on disk: its JSON text, described by its difference from the neighboring state
+/// (common lines kept at the start and end, the middle replaced).
 #[derive(Serialize, Deserialize)]
 struct StepFile {
     label: String,
@@ -191,20 +194,20 @@ struct StepFile {
 struct HistoryFile {
     format: String,
     version: u32,
-    /// État auquel mène l'historique : il doit être identique au projet ouvert.
+        /// State the history leads to: it must be identical to the open project.
     project: Project,
-    /// Du plus récent au plus ancien ; chaque état est décrit par rapport au précédent de la
-    /// liste (le premier, par rapport à `project`).
+        /// From most recent to oldest; each state is described relative to the previous one in
+        /// the list (the first, relative to `project`).
     undo: Vec<StepFile>,
-    /// Du plus proche au plus lointain, même principe.
+        /// From nearest to farthest, same principle.
     redo: Vec<StepFile>,
 }
 
 fn json_lines(p: &Project) -> Vec<String> {
-    serde_json::to_string_pretty(p).expect("un projet est toujours sérialisable").lines().map(str::to_owned).collect()
+    serde_json::to_string_pretty(p).expect("a project is always serializable").lines().map(str::to_owned).collect()
 }
 
-/// `to` décrit par rapport à `from`.
+/// `to` described relative to `from`.
 fn diff_lines(label: &str, from: &[String], to: &[String]) -> StepFile {
     let head = from.iter().zip(to).take_while(|(a, b)| a == b).count();
     let room = from.len().min(to.len()) - head;
@@ -212,7 +215,7 @@ fn diff_lines(label: &str, from: &[String], to: &[String]) -> StepFile {
     StepFile { label: label.to_owned(), head, tail, lines: to[head..to.len() - tail].to_vec() }
 }
 
-/// Inverse de [`diff_lines`] ; `None` si l'étape ne s'applique pas à `from`.
+/// Inverse of [`diff_lines`]; `None` if the step doesn't apply to `from`.
 fn patch_lines(from: &[String], step: &StepFile) -> Option<Vec<String>> {
     if step.head + step.tail > from.len() {
         return None;
@@ -224,7 +227,7 @@ fn patch_lines(from: &[String], step: &StepFile) -> Option<Vec<String>> {
     Some(out)
 }
 
-/// Historique d'annulation par instantanés.
+/// Undo history by snapshots.
 #[derive(Clone, Debug, Default)]
 pub struct History {
     undo: Vec<(String, Project)>,
@@ -234,7 +237,7 @@ pub struct History {
 const HISTORY_LIMIT: usize = 300;
 
 impl History {
-    /// Enregistre l'état **d'avant** une modification nommée `label`.
+        /// Records the state from **before** a modification named `label`.
     pub fn record(&mut self, label: &str, before: Project) {
         self.undo.push((label.to_owned(), before));
         if self.undo.len() > HISTORY_LIMIT {
@@ -263,7 +266,7 @@ impl History {
         self.redo.last().map(|(l, _)| l.as_str())
     }
 
-    /// Libellés des étapes annulables, de la plus ancienne à la plus récente.
+        /// Labels of the undoable steps, from oldest to most recent.
     pub fn labels(&self) -> impl Iterator<Item = &str> {
         self.undo.iter().map(|(l, _)| l.as_str())
     }
@@ -276,7 +279,7 @@ impl History {
         self.undo.is_empty()
     }
 
-    /// Texte du fichier d'historique, pour un projet dans l'état `current`.
+        /// Text of the history file, for a project in state `current`.
     pub fn to_file(&self, current: &Project) -> String {
         let base = json_lines(current);
         let chain = |stack: &[(String, Project)]| {
@@ -293,10 +296,10 @@ impl History {
                 .collect()
         };
         let file = HistoryFile { format: HISTORY_FORMAT.into(), version: VERSION, project: current.clone(), undo: chain(&self.undo), redo: chain(&self.redo) };
-        serde_json::to_string(&file).expect("un historique est toujours sérialisable")
+        serde_json::to_string(&file).expect("a history is always serializable")
     }
 
-    /// Historique lu dans un fichier, s'il mène bien au projet `current` (sinon `None`).
+        /// History read from a file, if it does lead to the project `current` (otherwise `None`).
     pub fn from_file(text: &str, current: &Project) -> Option<History> {
         let file: HistoryFile = serde_json::from_str(text).ok()?;
         if file.format != HISTORY_FORMAT || file.version > VERSION || file.project != *current {
@@ -320,31 +323,31 @@ impl History {
     }
 }
 
-/// Un projet ouvert : contenu, chemin, historique, état « modifié ».
+/// An open project: content, path, history, "modified" state.
 ///
-/// Deux façons de modifier le projet :
-/// - [`Document::edit`] : une opération ponctuelle (couper, supprimer…), une étape d'historique ;
-/// - modification « en direct » de `project` (glisser un événement, un curseur), signalée par
-///   [`Document::touch`] pour que l'aperçu suive, puis [`Document::checkpoint`] au relâchement :
-///   tout le geste devient **une seule** étape d'annulation.
+/// Two ways to modify the project:
+/// - [`Document::edit`]: a one-off operation (cut, delete…), one history step;
+/// - "live" modification of `project` (dragging an event, a slider), signaled by
+///   [`Document::touch`] so the preview follows, then [`Document::checkpoint`] on release:
+///   the whole gesture becomes **a single** undo step.
 #[derive(Clone, Debug)]
 pub struct Document {
     pub project: Project,
     pub path: Option<PathBuf>,
     pub history: History,
-    /// Région de rendu et curseur, enregistrés avec le projet (hors historique).
+        /// Render region and cursor, saved with the project (outside the history).
     pub view: View,
-    /// Vue au dernier enregistrement (seule la région compte pour « modifié »).
+        /// View at the last save (only the region counts for "modified").
     saved_view: View,
-    /// État au dernier point d'historique.
+        /// State at the last history point.
     baseline: Project,
     revision: u64,
     saved_revision: u64,
 }
 
-/// Numéros de version uniques dans tout le programme. L'aperçu, le moteur et l'audio gardent
-/// leur copie du projet tant que le numéro ne change pas : un document neuf (Nouveau, Ouvrir)
-/// qui reprendrait le numéro de l'ancien laisserait l'aperçu sur l'ancien projet.
+/// Version numbers unique across the whole program. The preview, the engine and the audio keep
+/// their copy of the project as long as the number doesn't change: a new document (New, Open)
+/// that reused the old one's number would leave the preview on the old project.
 fn next_revision() -> u64 {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     NEXT.fetch_add(1, Ordering::Relaxed)
@@ -376,31 +379,31 @@ impl Document {
         let mut d = Document::new(project);
         d.path = Some(path.to_path_buf());
         (d.view, d.saved_view) = (view, view);
-        // L'historique des séances précédentes, s'il a été enregistré avec ce projet.
+        // The history of previous sessions, if it was saved with this project.
         if let Some(h) = fs::read_to_string(history_path(path)).ok().and_then(|t| History::from_file(&t, &d.project)) {
             d.history = h;
         }
         Ok(d)
     }
 
-    /// Modifie le projet ; l'étape n'entre dans l'historique que si quelque chose a changé.
+        /// Modifies the project; the step only enters the history if something changed.
     pub fn edit(&mut self, label: &str, f: impl FnOnce(&mut Project)) -> bool {
-        self.checkpoint("Modification");
+        self.checkpoint(n_("Change"));
         f(&mut self.project);
         self.checkpoint(label)
     }
 
-    /// Signale une modification en direct (pas encore dans l'historique).
+        /// Signals a live modification (not in the history yet).
     pub fn touch(&mut self) {
         self.revision = next_revision();
     }
 
-    /// État du projet au dernier point d'historique (point de départ d'un geste en cours).
+        /// State of the project at the last history point (starting point of a gesture in progress).
     pub fn baseline(&self) -> &Project {
         &self.baseline
     }
 
-    /// Enregistre les modifications en direct comme une étape nommée `label`.
+        /// Records the live modifications as a step named `label`.
     pub fn checkpoint(&mut self, label: &str) -> bool {
         if self.project == self.baseline {
             return false;
@@ -411,12 +414,12 @@ impl Document {
         true
     }
 
-    /// Des modifications en direct attendent-elles un point d'historique ?
+        /// Are live modifications waiting for a history point?
     pub fn is_live(&self) -> bool {
         self.project != self.baseline
     }
 
-    /// Abandonne les modifications en direct (Échap pendant un glisser).
+        /// Abandons the live modifications (Esc during a drag).
     pub fn revert_live(&mut self) {
         if self.project != self.baseline {
             self.project = self.baseline.clone();
@@ -424,7 +427,7 @@ impl Document {
         }
     }
 
-    /// Termine une modification commencée sur `before`.
+        /// Finishes a modification started on `before`.
     pub fn commit(&mut self, label: &str, before: Project) -> bool {
         if self.project == before {
             return false;
@@ -436,7 +439,7 @@ impl Document {
     }
 
     pub fn undo(&mut self) -> Option<String> {
-        self.checkpoint("Modification");
+        self.checkpoint(n_("Change"));
         let l = self.history.undo(&mut self.project)?;
         self.baseline = self.project.clone();
         self.revision = next_revision();
@@ -451,13 +454,13 @@ impl Document {
         Some(l)
     }
 
-    /// Numéro de version du contenu (change à chaque modification, annulation comprise) ; jamais
-    /// le même pour deux documents différents.
+        /// Version number of the content (changes on every modification, undo included); never
+        /// the same for two different documents.
     pub fn revision(&self) -> u64 {
         self.revision
     }
 
-    /// Modifié depuis l'enregistrement ? Le montage, ou la région de rendu (pas le curseur).
+        /// Modified since saving? The edit, or the render region (not the cursor).
     pub fn is_dirty(&self) -> bool {
         self.revision != self.saved_revision || self.view.region != self.saved_view.region
     }
@@ -468,17 +471,17 @@ impl Document {
         self.saved_revision = self.revision;
         self.saved_view = self.view;
         fs::remove_file(autosave_path(Some(path))).ok();
-        // L'historique accompagne le projet ; s'il ne peut pas être écrit, le projet, lui, l'est.
+        // The history goes with the project; if it can't be written, the project still is.
         let history = history_path(path);
         if self.history.undo.is_empty() && self.history.redo.is_empty() {
             fs::remove_file(history).ok();
         } else if let Err(e) = write_atomic(&history, self.history.to_file(&self.project).as_bytes(), false) {
-            eprintln!("historique non enregistré ({}) : {e}", history.display());
+            eprintln!("history not saved ({}): {e}", history.display());
         }
         Ok(())
     }
 
-    /// Sauvegarde automatique (n'écrase jamais le fichier du projet lui-même).
+        /// Autosave (never overwrites the project file itself).
     pub fn autosave(&self) -> Result<PathBuf, String> {
         let path = autosave_path(self.path.as_deref());
         write_atomic(&path, to_json_with_view(&self.project, &self.view).as_bytes(), false).map_err(|e| e.to_string())?;
@@ -486,7 +489,7 @@ impl Document {
     }
 
     pub fn title(&self) -> String {
-        let name = self.path.as_ref().and_then(|p| p.file_stem()).map_or("Sans titre".into(), |s| s.to_string_lossy().into_owned());
+        let name = self.path.as_ref().and_then(|p| p.file_stem()).map_or(tr!("Untitled").into(), |s| s.to_string_lossy().into_owned());
         if self.is_dirty() { format!("{name} *") } else { name }
     }
 }
@@ -500,7 +503,7 @@ mod tests {
 
     fn sample() -> Project {
         let mut p = Project::default();
-        let m = p.add_media("Titre", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.text", values([("text", "SALUT".into())])), width: 1920, height: 1080 });
+        let m = p.add_media("Title", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.text", values([("text", "HELLO".into())])), width: 1920, height: 1080 });
         let (eid, tid) = (p.new_id(), p.new_id());
         let mut t = VideoTrack::new(tid, "V1");
         t.add(
@@ -521,15 +524,15 @@ mod tests {
         assert_eq!(from_json(&text).unwrap(), p);
     }
 
-    /// Nouveau projet après un projet ouvert sans modification : l'aperçu ne repart que si le
-    /// numéro de version change, il ne doit donc jamais être repris d'un document à l'autre.
+        /// New project after an unmodified open project: the preview only restarts if the
+        /// version number changes, so it must never be carried over from one document to another.
     #[test]
     fn a_new_document_never_reuses_another_documents_revision() {
         let opened = Document::new(sample());
         let fresh = Document::new(Project::default());
         assert_ne!(fresh.revision(), opened.revision());
-        assert!(!fresh.is_dirty() && !Document::default().is_dirty(), "un document neuf n'est pas modifié");
-        // Autant de modifications de part et d'autre : toujours des numéros différents.
+        assert!(!fresh.is_dirty() && !Document::default().is_dirty(), "a new document is not modified");
+        // As many modifications on each side: always different numbers.
         let (mut a, mut b) = (Document::new(sample()), Document::new(sample()));
         let mut seen = std::collections::HashSet::from([a.revision(), b.revision()]);
         for k in 0..3 {
@@ -537,7 +540,7 @@ mod tests {
             b.edit("b", |p| p.video_tracks[0].name = format!("B{k}"));
             assert!(seen.insert(a.revision()) && seen.insert(b.revision()));
         }
-        // Annuler change aussi le numéro, sans revenir à un ancien.
+        // Undo also changes the number, without going back to an old one.
         a.undo();
         assert!(seen.insert(a.revision()));
     }
@@ -549,20 +552,20 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("vue.rveg");
         let mut d = Document::new(sample());
-        // Sans région, le fichier reste celui d'avant (pas de section « view »).
+        // Without a region, the file stays as before (no "view" section).
         assert!(!to_json_with_view(&d.project, &d.view).contains("\"view\""));
         d.view = View { region: Some((s(1.5), s(3.0))), cursor: s(2.0) };
-        assert!(d.is_dirty(), "une région changée est à enregistrer");
-        assert!(d.history.is_empty(), "la région n'entre pas dans l'historique");
+        assert!(d.is_dirty(), "a changed region needs saving");
+        assert!(d.history.is_empty(), "the region stays out of the history");
         d.save_as(&path).unwrap();
         assert!(!d.is_dirty());
         d.view.cursor = s(4.0);
-        assert!(!d.is_dirty(), "déplacer le curseur ne modifie pas le projet");
+        assert!(!d.is_dirty(), "moving the cursor does not modify the project");
         let back = Document::open(&path).unwrap();
         assert_eq!(back.view, View { region: Some((s(1.5), s(3.0))), cursor: s(2.0) });
         assert_eq!(back.project, sample());
         assert!(!back.is_dirty());
-        // Les anciens fichiers (sans vue) s'ouvrent ; une région absurde est ignorée.
+        // Old files (without a view) open; an absurd region is ignored.
         assert_eq!(from_json_with_view(&to_json(&sample())).unwrap().1, View::default());
         let bad = to_json_with_view(&sample(), &View { region: Some((s(3.0), s(1.0))), cursor: Time::ZERO });
         assert_eq!(from_json_with_view(&bad).unwrap().1.region, None);
@@ -572,8 +575,8 @@ mod tests {
     #[test]
     fn newer_or_foreign_files_are_refused_clearly() {
         let newer = to_json(&sample()).replace("\"version\": 1", "\"version\": 99");
-        assert!(from_json(&newer).unwrap_err().contains("plus récente"));
-        assert!(from_json(r#"{"format":"autre","version":1}"#).unwrap_err().contains("pas un projet"));
+        assert!(from_json(&newer).unwrap_err().contains("newer version"));
+        assert!(from_json(r#"{"format":"autre","version":1}"#).unwrap_err().contains("not a Rustyveg project"));
         assert!(from_json("{{{").is_err());
     }
 
@@ -591,37 +594,37 @@ mod tests {
     fn undo_redo_and_dirty_state() {
         let mut d = Document::new(sample());
         assert!(!d.is_dirty());
-        assert!(!d.edit("Rien", |_| {}), "une étape sans effet n'est pas enregistrée");
-        d.edit("Déplacer", |p| p.video_tracks[0].events[0].start = Time::from_seconds(2.0));
-        d.edit("Renommer", |p| p.video_tracks[0].name = "Images".into());
+        assert!(!d.edit("Nothing", |_| {}), "a step without effect is not recorded");
+        d.edit("Move", |p| p.video_tracks[0].events[0].start = Time::from_seconds(2.0));
+        d.edit("Rename", |p| p.video_tracks[0].name = "Images".into());
         assert!(d.is_dirty());
-        assert_eq!(d.history.undo_label(), Some("Renommer"));
-        assert_eq!(d.undo().as_deref(), Some("Renommer"));
-        assert_eq!(d.undo().as_deref(), Some("Déplacer"));
+        assert_eq!(d.history.undo_label(), Some("Rename"));
+        assert_eq!(d.undo().as_deref(), Some("Rename"));
+        assert_eq!(d.undo().as_deref(), Some("Move"));
         assert_eq!(d.project, sample());
-        assert_eq!(d.redo().as_deref(), Some("Déplacer"));
+        assert_eq!(d.redo().as_deref(), Some("Move"));
         assert_eq!(d.project.video_tracks[0].events[0].start, Time::from_seconds(2.0));
-        // Une nouvelle modification efface la branche « rétablir ».
-        d.edit("Couper", |p| p.video_tracks[0].events[0].length = Time::from_seconds(1.0));
+        // A new modification erases the "redo" branch.
+        d.edit("Cut", |p| p.video_tracks[0].events[0].length = Time::from_seconds(1.0));
         assert!(d.redo().is_none());
     }
 
     #[test]
     fn a_live_gesture_is_one_undo_step() {
         let mut d = Document::new(sample());
-        // Glisser : 30 positions intermédiaires, une seule étape.
+        // Drag: 30 intermediate positions, a single step.
         for k in 1..=30 {
             d.project = d.baseline().clone();
             d.project.video_tracks[0].events[0].start = Time::from_seconds(1.0 + k as f64 * 0.1);
             d.touch();
         }
-        assert!(d.checkpoint("Déplacer"));
-        assert!(!d.checkpoint("Déplacer"), "rien de nouveau");
+        assert!(d.checkpoint("Move"));
+        assert!(!d.checkpoint("Move"), "nothing new");
         assert_eq!(d.history.len(), 1);
         assert_eq!(d.project.video_tracks[0].events[0].start, Time::from_seconds(4.0));
         d.undo();
         assert_eq!(d.project, sample());
-        // Échap pendant un geste : retour à l'état de départ, rien dans l'historique.
+        // Esc during a gesture: back to the starting state, nothing in the history.
         d.project.video_tracks[0].name = "temp".into();
         d.revert_live();
         assert_eq!(d.project, sample());
@@ -646,34 +649,34 @@ mod tests {
         let mut d = Document::new(sample());
         let mut states = vec![d.project.clone()];
         for k in 1..=40 {
-            d.edit(&format!("Étape {k}"), |p| p.video_tracks[0].events[0].start = Time::from_seconds(1.0 + k as f64 / 10.0));
+            d.edit(&format!("Step {k}"), |p| p.video_tracks[0].events[0].start = Time::from_seconds(1.0 + k as f64 / 10.0));
             states.push(d.project.clone());
         }
-        d.edit("Renommer", |p| p.video_tracks[0].name = "Images".into());
+        d.edit("Rename", |p| p.video_tracks[0].name = "Images".into());
         states.push(d.project.clone());
         d.undo();
         d.save_as(&path).unwrap();
-        // Sur disque, les états ne sont que des différences : bien plus petit que 41 projets.
+        // On disk, states are only differences: much smaller than 41 projects.
         let size = fs::metadata(history_path(&path)).unwrap().len() as usize;
-        assert!(size < to_json(&d.project).len() * 8, "historique trop gros : {size} octets");
+        assert!(size < to_json(&d.project).len() * 8, "history too large: {size} bytes");
 
         let mut r = Document::open(&path).unwrap();
         assert!(!r.is_dirty());
         assert_eq!(r.history.labels().collect::<Vec<_>>(), d.history.labels().collect::<Vec<_>>());
-        assert_eq!(r.history.redo_label(), Some("Renommer"));
-        assert_eq!(r.redo().as_deref(), Some("Renommer"));
+        assert_eq!(r.history.redo_label(), Some("Rename"));
+        assert_eq!(r.redo().as_deref(), Some("Rename"));
         assert_eq!(r.project, states[41]);
         r.undo();
         for k in (0..40).rev() {
-            assert_eq!(r.undo().as_deref(), Some(format!("Étape {}", k + 1).as_str()));
+            assert_eq!(r.undo().as_deref(), Some(format!("Step {}", k + 1).as_str()));
             assert_eq!(r.project, states[k]);
         }
         assert!(r.undo().is_none());
 
-        // Projet modifié ailleurs (sans son historique) : l'historique est ignoré.
+        // Project modified elsewhere (without its history): the history is ignored.
         save(&states[3], &path).unwrap();
         assert!(Document::open(&path).unwrap().history.is_empty());
-        // Projet enregistré sans historique : l'ancien fichier d'historique disparaît.
+        // Project saved without history: the old history file disappears.
         let mut fresh = Document::new(sample());
         fresh.save_as(&path).unwrap();
         assert!(!history_path(&path).exists());
@@ -688,7 +691,7 @@ mod tests {
         let mut d = Document::new(sample());
         d.save_as(&path).unwrap();
         assert!(!d.is_dirty());
-        d.edit("Renommer", |p| p.video_tracks[0].name = "B".into());
+        d.edit("Rename", |p| p.video_tracks[0].name = "B".into());
         assert_eq!(d.title(), "essai *");
         let auto = d.autosave().unwrap();
         assert_eq!(load(&auto).unwrap().video_tracks[0].name, "B");
@@ -696,7 +699,7 @@ mod tests {
         assert_eq!(load(&path).unwrap().video_tracks[0].name, "B");
         assert_eq!(load(&sibling(&path, "bak")).unwrap().video_tracks[0].name, "V1");
         assert!(!sibling(&path, "tmp").exists());
-        assert!(!auto.exists(), "la sauvegarde manuelle remplace l'automatique");
+        assert!(!auto.exists(), "the manual save replaces the autosave");
         fs::remove_dir_all(dir).ok();
     }
 }

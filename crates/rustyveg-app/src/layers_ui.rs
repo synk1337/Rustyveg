@@ -1,9 +1,10 @@
-//! Couches de correction du panneau Couleur : la pile (primaire en tête), le panneau d'une
-//! couche (opacité, série / parallèle, vue du masque), le qualificateur TSL et les fenêtres, que
-//! l'on place aussi à la souris dans l'aperçu. Le calcul est dans `rveg_video::secondary`.
+//! Correction layers of the Color panel: the stack (primary on top), a layer's panel
+//! (opacity, serial / parallel, mask view), the HSL qualifier and the windows, which
+//! can also be placed with the mouse in the preview. The computation is in `rveg_video::secondary`.
 
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, Vec2, pos2, vec2};
-use rveg_core::{FrameRate, Time};
+use rveg_core::i18n::n_;
+use rveg_core::{FrameRate, Time, tr, trn};
 use rveg_engine::{GradeSlot, edit};
 use rveg_video::CropRect;
 use rveg_video::color::{ColorSpace, Grade};
@@ -18,43 +19,46 @@ const HEAD: Color32 = Color32::from_rgb(150, 170, 220);
 const WINDOW_LINE: Color32 = Color32::from_rgb(235, 235, 240);
 const WINDOW_SELECTED: Color32 = Color32::from_rgb(255, 205, 90);
 
-/// Nom affiché d'une couche.
+/// Displayed name of a layer.
 pub fn layer_name(l: &Layer, i: usize) -> String {
+    // A look keeps its English name in the project: shown in the current language.
+    if let Some(name) = rveg_video::looks::display_name(l) {
+        return name;
+    }
     if !l.name.trim().is_empty() {
         return l.name.clone();
     }
-    let kind = if l.qualifier.is_some() {
-        "Secondaire"
+    if l.qualifier.is_some() {
+        tr!("Secondary {number}", number = i + 1)
     } else if !l.windows.is_empty() {
-        "Zone"
+        tr!("Area {number}", number = i + 1)
     } else {
-        "Couche"
-    };
-    format!("{kind} {}", i + 1)
+        tr!("Layer {number}", number = i + 1)
+    }
 }
 
-/// Pile des couches, la primaire en tête ; `st.color_layer` est celle qu'on règle (0 = primaire).
-/// Renvoie l'étiquette d'une modification.
+/// Stack of layers, the primary on top; `st.color_layer` is the one being adjusted (0 = primary).
+/// Returns the label of a modification.
 pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: FrameRate) -> Option<&'static str> {
     let mut changed = None;
     st.color_layer = st.color_layer.min(g.layers.len());
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Couches").strong().color(HEAD));
-        ui.label(RichText::new("de haut en bas").color(Color32::GRAY).size(11.0));
+        ui.label(RichText::new(tr!("Layers")).strong().color(HEAD));
+        ui.label(RichText::new(tr!("top to bottom")).color(Color32::GRAY).size(11.0));
     });
     let sel = st.color_layer;
-    if ui.selectable_label(sel == 0, "Primaire").on_hover_text("La correction de base : source, roues, réglages, courbes, LUT").clicked() {
+    if ui.selectable_label(sel == 0, tr!("Primary")).on_hover_text(tr!("The base correction: source, wheels, settings, curves, LUT")).clicked() {
         st.color_layer = 0;
         st.color_window = None;
     }
     let n = g.layers.len();
-    // (couche, déplacement) : −1 monter, +1 descendre, 0 supprimer.
+    // (layer, move): −1 up, +1 down, 0 delete.
     let mut action: Option<(usize, i32)> = None;
     for (i, l) in g.layers.iter_mut().enumerate() {
         ui.horizontal(|ui| {
-            if ui.checkbox(&mut l.enabled, "").on_hover_text("Activer la couche").changed() {
-                changed = Some("Activer une couche");
+            if ui.checkbox(&mut l.enabled, "").on_hover_text(tr!("Enable layer")).changed() {
+                changed = Some(n_("Enable layer"));
             }
             let mut marks = String::new();
             if l.qualifier.is_some() {
@@ -66,26 +70,26 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
             let mode = if l.parallel && i > 0 { "‖ " } else { "" };
             let text = RichText::new(format!("{mode}{}{marks}", layer_name(l, i)));
             let text = if l.enabled { text } else { text.color(Color32::GRAY) };
-            if ui.selectable_label(sel == i + 1, text).on_hover_text("Régler cette couche").clicked() {
+            if ui.selectable_label(sel == i + 1, text).on_hover_text(tr!("Adjust this layer")).clicked() {
                 st.color_layer = i + 1;
                 st.color_window = None;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("✕").on_hover_text("Supprimer la couche").clicked() {
+                if ui.small_button("✕").on_hover_text(tr!("Delete layer")).clicked() {
                     action = Some((i, 0));
                 }
-                if ui.add_enabled(i + 1 < n, egui::Button::new("↓").small()).on_hover_text("Descendre (appliquée plus tard)").clicked() {
+                if ui.add_enabled(i + 1 < n, egui::Button::new("↓").small()).on_hover_text(tr!("Move down (applied later)")).clicked() {
                     action = Some((i, 1));
                 }
-                if ui.add_enabled(i > 0, egui::Button::new("↑").small()).on_hover_text("Monter (appliquée plus tôt)").clicked() {
+                if ui.add_enabled(i > 0, egui::Button::new("↑").small()).on_hover_text(tr!("Move up (applied earlier)")).clicked() {
                     action = Some((i, -1));
                 }
                 let mut v = l.opacity.value_at(t);
                 ui.spacing_mut().slider_width = 46.0;
-                let r = ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false)).on_hover_text(format!("Opacité : {:.0} %", v * 100.0));
+                let r = ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false)).on_hover_text(tr!("Opacity: {value}%", value = format!("{:.0}", v * 100.0)));
                 if r.changed() {
                     set_at(&mut l.opacity, t, half_frame(rate), v);
-                    changed = Some("Opacité d'une couche");
+                    changed = Some(n_("Layer opacity"));
                 }
             });
         });
@@ -98,7 +102,7 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
                 if st.color_layer > i {
                     st.color_layer -= 1;
                 }
-                changed = Some("Supprimer une couche");
+                changed = Some(n_("Delete layer"));
             }
             d => {
                 let j = (i as i32 + d) as usize;
@@ -108,7 +112,7 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
                 } else if st.color_layer == j + 1 {
                     st.color_layer = i + 1;
                 }
-                changed = Some("Déplacer une couche");
+                changed = Some(n_("Move layer"));
             }
         }
         st.color_window = None;
@@ -118,17 +122,17 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
             g.layers.push(layer);
             st.color_layer = g.layers.len();
             st.color_window = None;
-            changed = Some("Ajouter une couche");
+            changed = Some(n_("Add layer"));
         };
-        if ui.button("+ Couche").on_hover_text("Une correction de plus sur toute l'image").clicked() {
+        if ui.button(tr!("+ Layer")).on_hover_text(tr!("One more correction over the whole frame")).clicked() {
             add(st, Layer::default());
         }
-        if ui.button("+ Secondaire").on_hover_text("Corriger une seule couleur (une peau, un ciel) : cliquez-la ensuite dans l'aperçu").clicked() {
+        if ui.button(tr!("+ Secondary")).on_hover_text(tr!("Correct a single color (skin, sky): then click it in the preview")).clicked() {
             add(st, Layer { qualifier: Some(Qualifier::default()), ..Layer::default() });
             st.pick = Some(Pick::Qualifier { extend: false });
-            st.status = "Cliquez dans l'aperçu la couleur à isoler (l'aperçu montre l'image qui entre dans la couche).".into();
+            st.status = tr!("Click the color to isolate in the preview (the preview shows the image entering the layer).").into();
         }
-        if ui.button("+ Zone").on_hover_text("Corriger une zone de l'image : une ellipse adoucie, à placer dans l'aperçu").clicked() {
+        if ui.button(tr!("+ Area")).on_hover_text(tr!("Correct an area of the frame: a soft ellipse to place in the preview")).clicked() {
             add(st, Layer { windows: vec![Window::new(WindowKind::Ellipse)], ..Layer::default() });
             st.color_window = Some(0);
         }
@@ -136,47 +140,47 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
     changed
 }
 
-/// Réglages d'une couche (nom, mode, opacité, masque, qualificateur, fenêtres).
+/// Settings of a layer (name, mode, opacity, mask, qualifier, windows).
 pub fn layer_panel(ui: &mut egui::Ui, st: &mut State, l: &mut Layer, index: usize, t: Time, rate: FrameRate) -> Option<&'static str> {
     let mut changed = None;
     ui.add_space(6.0);
-    ui.label(RichText::new(format!("Couche : {}", layer_name(l, index))).strong().color(HEAD));
+    ui.label(RichText::new(tr!("Layer: {name}", name = layer_name(l, index))).strong().color(HEAD));
     ui.horizontal(|ui| {
         ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_min_width(LABEL_W);
-            ui.label("Nom");
+            ui.label(tr!("Name"));
         });
         let hint = layer_name(&Layer { name: String::new(), ..l.clone() }, index);
         if ui.add(egui::TextEdit::singleline(&mut l.name).hint_text(hint).desired_width(ui.available_width() - 8.0)).changed() {
-            changed = Some("Renommer une couche");
+            changed = Some(n_("Rename layer"));
         }
     });
     ui.horizontal(|ui| {
         ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_min_width(LABEL_W);
-            ui.label("Mode").on_hover_text("Ce que la couche lit");
+            ui.label(tr!("Mode")).on_hover_text(tr!("What the layer reads"));
         });
         ui.add_enabled_ui(index > 0, |ui| {
-            if ui.selectable_value(&mut l.parallel, false, "Série").on_hover_text("La couche corrige l'image déjà corrigée par celle du dessus").changed() {
-                changed = Some("Mode d'une couche");
+            if ui.selectable_value(&mut l.parallel, false, tr!("Serial")).on_hover_text(tr!("The layer corrects the image already corrected by the layer above")).changed() {
+                changed = Some(n_("Layer mode"));
             }
-            if ui.selectable_value(&mut l.parallel, true, "‖ Parallèle").on_hover_text("La couche lit la même image que celle du dessus et leurs corrections s'additionnent : deux couleurs isolées ne se gênent pas").changed() {
-                changed = Some("Mode d'une couche");
+            if ui.selectable_value(&mut l.parallel, true, tr!("‖ Parallel")).on_hover_text(tr!("The layer reads the same image as the layer above and their corrections add up: two isolated colors don't get in each other's way")).changed() {
+                changed = Some(n_("Layer mode"));
             }
         });
     });
-    if float_row(ui, "Opacité", "Dosage de la couche", &mut l.opacity, 0.0..=1.0, 1.0, t, rate, 2) {
-        changed = Some("Opacité d'une couche");
+    if float_row(ui, tr!("Opacity"), tr!("Layer strength"), &mut l.opacity, 0.0..=1.0, 1.0, t, rate, 2) {
+        changed = Some(n_("Layer opacity"));
     }
     ui.horizontal(|ui| {
         ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_min_width(LABEL_W);
-            ui.label("Masque").on_hover_text("Montrer dans l'aperçu ce que la couche touche");
+            ui.label(tr!("Mask")).on_hover_text(tr!("Show in the preview what the layer affects"));
         });
         for (style, text, tip) in [
-            (None, "Caché", "L'image corrigée"),
-            (Some(MaskStyle::Highlight), "Surbrillance", "La zone choisie en couleur, le reste en gris"),
-            (Some(MaskStyle::Matte), "N&B", "Le masque lui-même, en noir et blanc : blanc = corrigé"),
+            (None, tr!("Hidden"), tr!("The corrected image")),
+            (Some(MaskStyle::Highlight), tr!("Highlight"), tr!("The selected area in color, the rest in gray")),
+            (Some(MaskStyle::Matte), tr!("B&W"), tr!("The mask itself, in black and white: white = corrected")),
         ] {
             if ui.selectable_label(st.mask_style == style, text).on_hover_text(tip).clicked() {
                 st.mask_style = style;
@@ -184,14 +188,14 @@ pub fn layer_panel(ui: &mut egui::Ui, st: &mut State, l: &mut Layer, index: usiz
         }
     });
 
-    // Qualificateur.
+    // Qualifier.
     ui.add_space(6.0);
     match &mut l.qualifier {
         None => {
-            if ui.button("+ Qualificateur : isoler une couleur").clicked() {
+            if ui.button(tr!("+ Qualifier: isolate a color")).clicked() {
                 l.qualifier = Some(Qualifier::default());
                 st.pick = Some(Pick::Qualifier { extend: false });
-                changed = Some("Ajouter un qualificateur");
+                changed = Some(n_("Add qualifier"));
             }
         }
         Some(q) => {
@@ -201,28 +205,28 @@ pub fn layer_panel(ui: &mut egui::Ui, st: &mut State, l: &mut Layer, index: usiz
             }
             if remove {
                 l.qualifier = None;
-                changed = Some("Retirer le qualificateur");
+                changed = Some(n_("Remove qualifier"));
             }
         }
     }
 
-    // Fenêtres.
+    // Windows.
     ui.add_space(6.0);
     if let Some(c) = windows_ui(ui, st, &mut l.windows, index, t, rate) {
         changed = Some(c);
     }
     ui.add_space(4.0);
-    ui.label(RichText::new("La correction de la couche se règle ci-dessous (roues, réglages, courbes).").color(Color32::GRAY).size(11.0));
+    ui.label(RichText::new(tr!("The layer's correction is set below (wheels, settings, curves).")).color(Color32::GRAY).size(11.0));
     changed
 }
 
-/// Ligne d'un réglage simple (non animé) : nom, curseur ; double-clic = `neutral`.
+/// Row of a simple (non-animated) setting: name, slider; double-click = `neutral`.
 fn plain_row(ui: &mut egui::Ui, label: &str, tip: &str, v: &mut f32, range: std::ops::RangeInclusive<f32>, neutral: f32, digits: usize) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_min_width(LABEL_W);
-            ui.label(label).on_hover_text(format!("{tip}\nDouble-clic : valeur neutre"));
+            ui.label(label).on_hover_text(format!("{tip}\n{}", tr!("Double-click: neutral value")));
         });
         ui.spacing_mut().slider_width = (ui.available_width() - 70.0).max(50.0);
         let r = ui.add(slider(v, range, digits));
@@ -259,9 +263,9 @@ fn hue_color(h: f32) -> Color32 {
     Color32::from_rgb((f(5.0) * 235.0) as u8, (f(3.0) * 235.0) as u8, (f(1.0) * 235.0) as u8)
 }
 
-/// Barre de plage : le fond montre ce qu'on choisit (spectre, saturation, luminance), ce qui est
-/// hors de la plage est assombri. Glisser un bord le déplace ; glisser l'intérieur déplace la
-/// plage entière. `lo` et `hi` peuvent sortir de 0..1 pour la teinte (elle fait le tour).
+/// Range bar: the background shows what is being chosen (spectrum, saturation, luminance),
+/// what is outside the range is darkened. Dragging an edge moves it; dragging the inside moves
+/// the whole range. `lo` and `hi` may go outside 0..1 for hue (it wraps around).
 fn range_bar(ui: &mut egui::Ui, band: Band, lo: &mut f32, hi: &mut f32, soft: f32, active: bool) -> bool {
     let width = (ui.available_width() - 64.0).max(60.0);
     let (rect, resp) = ui.allocate_exact_size(vec2(width, 16.0), Sense::click_and_drag());
@@ -322,7 +326,7 @@ fn range_bar(ui: &mut egui::Ui, band: Band, lo: &mut f32, hi: &mut f32, soft: f3
             } else if near(*hi) && !near(*lo) {
                 BandGrab::High
             } else if near(*lo) {
-                // Les deux bords se touchent : on écarte du côté où l'on tire.
+                // The two edges touch: spread them on the side we are pulling toward.
                 if q.x < at(*lo) { BandGrab::Low } else { BandGrab::High }
             } else {
                 BandGrab::Middle
@@ -371,7 +375,7 @@ fn range_bar(ui: &mut egui::Ui, band: Band, lo: &mut f32, hi: &mut f32, soft: f3
     changed
 }
 
-/// Une ligne du qualificateur : case, nom, barre de plage, douceur.
+/// A qualifier row: checkbox, name, range bar, softness.
 #[allow(clippy::too_many_arguments)]
 fn band_row(ui: &mut egui::Ui, band: Band, label: &str, tip: &str, used: &mut bool, lo: &mut f32, hi: &mut f32, soft: &mut f32) -> bool {
     let mut changed = false;
@@ -383,7 +387,7 @@ fn band_row(ui: &mut egui::Ui, band: Band, label: &str, tip: &str, used: &mut bo
         changed |= range_bar(ui, band, lo, hi, *soft, *used);
         ui.spacing_mut().slider_width = 40.0;
         let max = if band == Band::Hue { 0.25 } else { 0.4 };
-        let r = ui.add_enabled(*used, egui::Slider::new(soft, 0.0..=max).show_value(false)).on_hover_text(format!("Douceur des bords : {:.2}\nDouble-clic : valeur d'origine", soft));
+        let r = ui.add_enabled(*used, egui::Slider::new(soft, 0.0..=max).show_value(false)).on_hover_text(format!("{}\n{}", tr!("Edge softness: {value}", value = format!("{:.2}", soft)), tr!("Double-click: default value")));
         if r.double_clicked() {
             *soft = if band == Band::Hue { 0.06 } else { 0.08 };
             changed = true;
@@ -397,47 +401,47 @@ fn band_row(ui: &mut egui::Ui, band: Band, label: &str, tip: &str, used: &mut bo
 fn qualifier_ui(ui: &mut egui::Ui, st: &mut State, q: &mut Qualifier, remove: &mut bool) -> Option<&'static str> {
     let mut changed = None;
     ui.horizontal(|ui| {
-        if ui.checkbox(&mut q.enabled, RichText::new("Qualificateur").strong().color(HEAD)).on_hover_text("Isoler une couleur : teinte, saturation, luminance").changed() {
-            changed = Some("Activer le qualificateur");
+        if ui.checkbox(&mut q.enabled, RichText::new(tr!("Qualifier")).strong().color(HEAD)).on_hover_text(tr!("Isolate a color: hue, saturation, luminance")).changed() {
+            changed = Some(n_("Enable qualifier"));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.small_button("✕").on_hover_text("Retirer le qualificateur").clicked() {
+            if ui.small_button("✕").on_hover_text(tr!("Remove qualifier")).clicked() {
                 *remove = true;
             }
         });
     });
     ui.horizontal_wrapped(|ui| {
-        for (extend, text, tip) in [(false, "Pipette", "Cliquez dans l'aperçu la couleur à isoler"), (true, "+ Élargir", "Cliquez une autre nuance à ajouter à la sélection")] {
+        for (extend, text, tip) in [(false, tr!("Eyedropper"), tr!("Click the color to isolate in the preview")), (true, tr!("+ Extend"), tr!("Click another shade to add to the selection"))] {
             let on = st.pick == Some(Pick::Qualifier { extend });
             if ui.selectable_label(on, text).on_hover_text(tip).clicked() {
                 st.pick = if on { None } else { Some(Pick::Qualifier { extend }) };
             }
         }
-        if ui.checkbox(&mut q.invert, "Inverser").on_hover_text("Tout sauf la couleur choisie").changed() {
-            changed = Some("Inverser le qualificateur");
+        if ui.checkbox(&mut q.invert, tr!("Invert")).on_hover_text(tr!("Everything but the chosen color")).changed() {
+            changed = Some(n_("Invert qualifier"));
         }
     });
     let (mut lo, mut hi) = (q.hue_center - q.hue_width * 0.5, q.hue_center + q.hue_width * 0.5);
-    if band_row(ui, Band::Hue, "Teinte", "Plage de teintes (elle fait le tour du cercle)", &mut q.use_hue, &mut lo, &mut hi, &mut q.hue_soft) {
+    if band_row(ui, Band::Hue, tr!("Hue"), tr!("Hue range (it wraps around the circle)"), &mut q.use_hue, &mut lo, &mut hi, &mut q.hue_soft) {
         q.hue_width = (hi - lo).clamp(0.01, 1.0);
         q.hue_center = ((lo + hi) * 0.5).rem_euclid(1.0);
-        changed = Some("Qualificateur");
+        changed = Some(n_("Qualifier"));
     }
-    if band_row(ui, Band::Sat, "Saturation", "Plage de saturation (à gauche : les gris)", &mut q.use_sat, &mut q.sat_low, &mut q.sat_high, &mut q.sat_soft) {
-        changed = Some("Qualificateur");
+    if band_row(ui, Band::Sat, tr!("Saturation"), tr!("Saturation range (left: grays)"), &mut q.use_sat, &mut q.sat_low, &mut q.sat_high, &mut q.sat_soft) {
+        changed = Some(n_("Qualifier"));
     }
-    if band_row(ui, Band::Lum, "Luminance", "Plage de luminance (à gauche : les noirs)", &mut q.use_lum, &mut q.lum_low, &mut q.lum_high, &mut q.lum_soft) {
-        changed = Some("Qualificateur");
+    if band_row(ui, Band::Lum, tr!("Luminance"), tr!("Luminance range (left: blacks)"), &mut q.use_lum, &mut q.lum_low, &mut q.lum_high, &mut q.lum_soft) {
+        changed = Some(n_("Qualifier"));
     }
-    egui::CollapsingHeader::new("Affinage du masque").default_open(false).show(ui, |ui| {
+    egui::CollapsingHeader::new(tr!("Mask refinement")).id_salt("affinage_masque").default_open(false).show(ui, |ui| {
         let rows: [(&str, &str, &mut f32, std::ops::RangeInclusive<f32>, usize); 3] = [
-            ("Flou", "Adoucit le masque (rayon en % de la hauteur de l'image)", &mut q.blur, 0.0..=10.0, 1),
-            ("Nettoyer noirs", "Supprime les points isolés pris par erreur", &mut q.clean_black, 0.0..=0.5, 2),
-            ("Nettoyer blancs", "Bouche les petits trous dans la zone choisie", &mut q.clean_white, 0.0..=0.5, 2),
+            (tr!("Blur"), tr!("Softens the mask (radius in % of the frame height)"), &mut q.blur, 0.0..=10.0, 1),
+            (tr!("Clean blacks"), tr!("Removes isolated specks picked by mistake"), &mut q.clean_black, 0.0..=0.5, 2),
+            (tr!("Clean whites"), tr!("Fills small holes in the selected area"), &mut q.clean_white, 0.0..=0.5, 2),
         ];
         for (label, tip, v, range, digits) in rows {
             if plain_row(ui, label, tip, v, range, 0.0, digits) {
-                changed = Some("Affinage du masque");
+                changed = Some(n_("Mask refinement"));
             }
         }
     });
@@ -446,19 +450,19 @@ fn qualifier_ui(ui: &mut egui::Ui, st: &mut State, q: &mut Qualifier, remove: &m
 
 fn windows_ui(ui: &mut egui::Ui, st: &mut State, windows: &mut Vec<Window>, layer: usize, t: Time, rate: FrameRate) -> Option<&'static str> {
     let mut changed = None;
-    ui.label(RichText::new("Fenêtres").strong().color(HEAD)).on_hover_text("Limiter la correction à une zone ; plusieurs fenêtres s'additionnent");
+    ui.label(RichText::new(tr!("Windows")).strong().color(HEAD)).on_hover_text(tr!("Limit the correction to an area; several windows add up"));
     ui.horizontal_wrapped(|ui| {
         for kind in WindowKind::ALL {
             let tip = match kind {
-                WindowKind::Ellipse => "Un visage, un objet : l'intérieur est corrigé",
-                WindowKind::Rectangle => "Une bande, un cadre",
-                WindowKind::Polygon => "Une forme libre : glissez ses sommets dans l'aperçu",
-                WindowKind::Gradient => "Un ciel, un sol : corrigé du côté de la flèche, en fondu",
+                WindowKind::Ellipse => tr!("A face, an object: the inside is corrected"),
+                WindowKind::Rectangle => tr!("A strip, a frame"),
+                WindowKind::Polygon => tr!("A free shape: drag its vertices in the preview"),
+                WindowKind::Gradient => tr!("A sky, the ground: corrected on the arrow side, with a soft transition"),
             };
             if ui.button(format!("+ {}", kind.label())).on_hover_text(tip).clicked() {
                 windows.push(Window::new(kind));
                 st.color_window = Some(windows.len() - 1);
-                changed = Some("Ajouter une fenêtre");
+                changed = Some(n_("Add window"));
             }
         }
     });
@@ -467,21 +471,21 @@ fn windows_ui(ui: &mut egui::Ui, st: &mut State, windows: &mut Vec<Window>, laye
     let tol = half_frame(rate);
     for (i, w) in windows.iter_mut().enumerate() {
         ui.horizontal(|ui| {
-            if ui.checkbox(&mut w.enabled, "").on_hover_text("Activer la fenêtre").changed() {
-                changed = Some("Activer une fenêtre");
+            if ui.checkbox(&mut w.enabled, "").on_hover_text(tr!("Enable window")).changed() {
+                changed = Some(n_("Enable window"));
             }
-            if ui.selectable_label(sel == Some(i), format!("{} {}", w.kind.label(), i + 1)).on_hover_text("La régler (poignées dans l'aperçu)").clicked() {
+            if ui.selectable_label(sel == Some(i), format!("{} {}", w.kind.label(), i + 1)).on_hover_text(tr!("Adjust it (handles in the preview)")).clicked() {
                 st.color_window = Some(i);
             }
-            if ui.checkbox(&mut w.invert, "Inverser").on_hover_text("L'extérieur de la fenêtre").changed() {
-                changed = Some("Inverser une fenêtre");
+            if ui.checkbox(&mut w.invert, tr!("Invert")).on_hover_text(tr!("The outside of the window")).changed() {
+                changed = Some(n_("Invert window"));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("✕").on_hover_text("Supprimer la fenêtre").clicked() {
+                if ui.small_button("✕").on_hover_text(tr!("Delete window")).clicked() {
                     remove = Some(i);
                 }
                 if key_buttons(ui, &mut w.shape, t, rate) {
-                    changed = Some("Animer une fenêtre");
+                    changed = Some(n_("Animate window"));
                 }
             });
         });
@@ -489,8 +493,8 @@ fn windows_ui(ui: &mut egui::Ui, st: &mut State, windows: &mut Vec<Window>, laye
             let mut s = w.shape.value_at(t);
             let before = s;
             let soft_max = if w.kind == WindowKind::Gradient { 2.0 } else { 0.6 };
-            plain_row(ui, "Douceur", "Largeur du bord adouci (fraction de la hauteur de l'image)", &mut s.soft, 0.0..=soft_max, if w.kind == WindowKind::Gradient { 0.5 } else { 0.08 }, 2);
-            egui::CollapsingHeader::new("Position exacte").id_salt(("fenetre_position", i)).default_open(false).show(ui, |ui| {
+            plain_row(ui, tr!("Softness"), tr!("Width of the soft edge (fraction of the frame height)"), &mut s.soft, 0.0..=soft_max, if w.kind == WindowKind::Gradient { 0.5 } else { 0.08 }, 2);
+            egui::CollapsingHeader::new(tr!("Exact position")).id_salt(("fenetre_position", i)).default_open(false).show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     let field = |ui: &mut egui::Ui, label: &str, v: &mut f32, speed: f64, suffix: &str| {
                         ui.label(label);
@@ -499,19 +503,19 @@ fn windows_ui(ui: &mut egui::Ui, st: &mut State, windows: &mut Vec<Window>, laye
                     field(ui, "X", &mut s.x, 0.005, "");
                     field(ui, "Y", &mut s.y, 0.005, "");
                     if w.kind != WindowKind::Gradient {
-                        field(ui, "Larg.", &mut s.width, 0.005, "");
-                        field(ui, "Haut.", &mut s.height, 0.005, "");
+                        field(ui, tr!("W"), &mut s.width, 0.005, "");
+                        field(ui, tr!("H"), &mut s.height, 0.005, "");
                     }
-                    field(ui, "Angle", &mut s.angle, 0.5, "°");
+                    field(ui, tr!("Angle"), &mut s.angle, 0.5, "°");
                 });
-                ui.label(RichText::new("Unité : la hauteur de l'image, depuis son centre.").color(Color32::GRAY).size(11.0));
+                ui.label(RichText::new(tr!("Unit: the frame height, from its center.")).color(Color32::GRAY).size(11.0));
             });
             s.width = s.width.max(0.01);
             s.height = s.height.max(0.01);
             s.soft = s.soft.max(0.0);
             if s != before {
                 set_at(&mut w.shape, t, tol, s);
-                changed = Some("Régler une fenêtre");
+                changed = Some(n_("Adjust window"));
             }
             if let Some(c) = tracking_ui(ui, st, w, layer, i, rate) {
                 changed = Some(c);
@@ -521,22 +525,22 @@ fn windows_ui(ui: &mut egui::Ui, st: &mut State, windows: &mut Vec<Window>, laye
     if let Some(i) = remove {
         windows.remove(i);
         st.color_window = None;
-        changed = Some("Supprimer une fenêtre");
+        changed = Some(n_("Delete window"));
     }
     if !windows.is_empty() {
-        ui.label(RichText::new("Dans l'aperçu : glisser la fenêtre, ses poignées (taille, rotation) ; polygone : glisser un sommet, double-clic sur un côté = sommet, clic droit = le retirer.").color(Color32::GRAY).size(11.0));
+        ui.label(RichText::new(tr!("In the preview: drag the window or its handles (size, rotation); polygon: drag a vertex, double-click an edge = new vertex, right-click = remove it.")).color(Color32::GRAY).size(11.0));
     }
     changed
 }
 
-/// Suivi de mouvement de la fenêtre `i` de la couche `layer` (sur un clip seulement).
+/// Motion tracking of window `i` of layer `layer` (on a clip only).
 fn tracking_ui(ui: &mut egui::Ui, st: &mut State, w: &mut Window, layer: usize, i: usize, rate: FrameRate) -> Option<&'static str> {
     let mut changed = None;
     let note = |ui: &mut egui::Ui, text: String| {
         ui.label(RichText::new(text).color(Color32::GRAY).size(11.0));
     };
     let Some(FxTarget::Event(event)) = color_target(st) else {
-        ui.label(RichText::new("Suivi de mouvement : sur l'étalonnage d'un clip.").color(Color32::GRAY).size(11.0));
+        ui.label(RichText::new(tr!("Motion tracking: on the color grade of a clip.")).color(Color32::GRAY).size(11.0));
         return None;
     };
     let target = TrackTarget { event, layer, window: i };
@@ -544,12 +548,12 @@ fn tracking_ui(ui: &mut egui::Ui, st: &mut State, w: &mut Window, layer: usize, 
     ui.horizontal(|ui| {
         ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.set_min_width(LABEL_W);
-            ui.label("Suivi").on_hover_text("La fenêtre suit ce qu'elle entoure (un visage, un objet) : placez-la dessus, puis suivez-le");
+            ui.label(tr!("Tracking")).on_hover_text(tr!("The window follows what it surrounds (a face, an object): place it over it, then track it"));
         });
         if let Some((done, total)) = st.tracking.progress(target) {
             let frac = if total > 0 { done as f32 / total as f32 } else { 0.0 };
-            ui.add(egui::ProgressBar::new(frac).desired_width((ui.available_width() - 90.0).max(60.0)).text(format!("{done} / {total} images")));
-            if ui.button("■ Arrêter").on_hover_text("Arrêter le suivi (Échap) : les images déjà suivies sont gardées").clicked() {
+            ui.add(egui::ProgressBar::new(frac).desired_width((ui.available_width() - 90.0).max(60.0)).text(trn!("{done} / {n} frame", "{done} / {n} frames", total, done = done)));
+            if ui.button(tr!("■ Stop")).on_hover_text(tr!("Stop tracking (Esc): frames already tracked are kept")).clicked() {
                 st.tracking.stop();
             }
             return;
@@ -558,10 +562,10 @@ fn tracking_ui(ui: &mut egui::Ui, st: &mut State, w: &mut Window, layer: usize, 
         let idle = !st.tracking.busy();
         ui.add_enabled_ui(idle, |ui| {
             for (forward, single, tip) in [
-                (false, false, "Suivre en arrière jusqu'au début du clip (Échap arrête)"),
-                (false, true, "Suivre une image en arrière"),
-                (true, true, "Suivre une image en avant"),
-                (true, false, "Suivre en avant jusqu'à la fin du clip (Échap arrête)"),
+                (false, false, tr!("Track backward to the start of the clip (Esc stops)")),
+                (false, true, tr!("Track one frame backward")),
+                (true, true, tr!("Track one frame forward")),
+                (true, false, tr!("Track forward to the end of the clip (Esc stops)")),
             ] {
                 if track_button(ui, forward, single, tip) {
                     ask(st, forward, single);
@@ -571,26 +575,26 @@ fn tracking_ui(ui: &mut egui::Ui, st: &mut State, w: &mut Window, layer: usize, 
     });
     ui.horizontal(|ui| {
         ui.add_space(LABEL_W + ui.spacing().item_spacing.x);
-        ui.checkbox(&mut st.tracking.allow.scale, "Taille").on_hover_text("Suivre aussi le zoom : l'objet s'approche ou s'éloigne");
-        ui.checkbox(&mut st.tracking.allow.rotation, "Rotation").on_hover_text("Suivre aussi la rotation de l'objet");
-        if w.track.is_some() && ui.small_button("Effacer le suivi").on_hover_text("La fenêtre reprend sa place, sans le mouvement suivi").clicked() {
+        ui.checkbox(&mut st.tracking.allow.scale, tr!("Size")).on_hover_text(tr!("Also track zoom: the object moves closer or farther away"));
+        ui.checkbox(&mut st.tracking.allow.rotation, tr!("Rotation")).on_hover_text(tr!("Also track the rotation of the object"));
+        if w.track.is_some() && ui.small_button(tr!("Clear tracking")).on_hover_text(tr!("The window goes back to its place, without the tracked motion")).clicked() {
             w.track = None;
-            changed = Some("Effacer le suivi");
+            changed = Some(n_("Clear tracking"));
         }
     });
     match &w.track {
         Some(m) => {
             let keys = m.keys();
             let (a, b) = (keys[0].time, keys[keys.len() - 1].time);
-            note(ui, format!("Suivie de {} à {} ({} images). Elle reste réglable : on la déplace par-dessus le suivi.", rate.timecode(start + a), rate.timecode(start + b), keys.len()));
+            note(ui, trn!("Tracked from {from} to {to} ({n} frame). It stays adjustable: moving it shifts it on top of the tracking.", "Tracked from {from} to {to} ({n} frames). It stays adjustable: moving it shifts it on top of the tracking.", keys.len(), from = rate.timecode(start + a), to = rate.timecode(start + b)));
         }
-        None => note(ui, "Placez la fenêtre sur l'objet au curseur, puis suivez-le en avant ou en arrière : elle l'accompagne dans le plan.".into()),
+        None => note(ui, tr!("Place the window over the object at the cursor, then track it forward or backward: it follows the object through the shot.").into()),
     }
     changed
 }
 
-/// Bouton de suivi dessiné (les flèches du texte sortent en émojis) : deux triangles pour aller
-/// jusqu'au bord du clip, un triangle et une barre pour une seule image.
+/// Drawn tracking button (the text arrows come out as emoji): two triangles to go
+/// to the clip's edge, a triangle and a bar for a single frame.
 fn track_button(ui: &mut egui::Ui, forward: bool, single: bool, tip: &str) -> bool {
     let r = ui.add(egui::Button::new("").min_size(vec2(32.0, 20.0))).on_hover_text(tip);
     let color = if ui.is_enabled() { ui.style().interact(&r).fg_stroke.color } else { Color32::from_gray(90) };
@@ -610,13 +614,13 @@ fn track_button(ui: &mut egui::Ui, forward: bool, single: bool, tip: &str) -> bo
     r.clicked()
 }
 
-/// Fenêtre réglée : celle choisie, sinon la première.
+/// Adjusted window: the chosen one, otherwise the first.
 fn selected_window(st: &State, n: usize) -> Option<usize> {
     st.color_window.filter(|i| *i < n).or((n > 0).then_some(0))
 }
 
-/// Ce que l'aperçu doit montrer pour la couche réglée : son masque (ou l'image qui y entre,
-/// pendant une pipette). `visible` : le panneau Couleur est à l'écran.
+/// What the preview must show for the adjusted layer: its mask (or the image entering it,
+/// during an eyedropper). `visible`: the Color panel is on screen.
 pub fn mask_view(st: &State, visible: bool) -> Option<(GradeSlot, MaskView)> {
     if !visible || st.color_layer == 0 {
         return None;
@@ -635,14 +639,14 @@ pub fn mask_view(st: &State, visible: bool) -> Option<(GradeSlot, MaskView)> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Fenêtres dans l'aperçu
+// Windows in the preview
 
-/// Passage du repère des fenêtres (hauteurs d'image, depuis le centre de l'image étalonnée) à
-/// l'écran : une application affine (Pan/Crop compris pour un clip).
+/// Mapping from the windows' coordinate frame (frame heights, from the center of the graded frame)
+/// to the screen: an affine transform (Pan/Crop included for a clip).
 #[derive(Clone, Copy)]
 struct Map {
     o: Pos2,
-    /// Colonnes : images de (1, 0) et (0, 1).
+    /// Columns: images of (1, 0) and (0, 1).
     a: Vec2,
     b: Vec2,
 }
@@ -652,7 +656,7 @@ impl Map {
         self.o + self.a * p[0] + self.b * p[1]
     }
 
-    /// Déplacement à l'écran → déplacement dans le repère des fenêtres.
+    /// Movement on screen → movement in the windows' coordinate frame.
     fn delta(&self, d: Vec2) -> [f32; 2] {
         let det = self.a.x * self.b.y - self.b.x * self.a.y;
         if det.abs() < 1e-9 {
@@ -666,7 +670,7 @@ impl Map {
     }
 }
 
-/// Repère des fenêtres de la cible, dans le rectangle `img` de l'aperçu.
+/// Windows' coordinate frame of the target, in the preview's rectangle `img`.
 fn frame_map(st: &State, target: FxTarget, img: Rect) -> Option<Map> {
     let p = &st.doc.project;
     let (w, h) = (p.settings.width as f64, p.settings.height as f64);
@@ -702,7 +706,7 @@ fn frame_map(st: &State, target: FxTarget, img: Rect) -> Option<Map> {
     Some(Map { o, a: screen(1.0, 0.0) - o, b: screen(0.0, 1.0) - o })
 }
 
-/// Repère local d'une fenêtre → repère des fenêtres.
+/// A window's local frame → the windows' coordinate frame.
 fn to_world(s: &WindowShape, l: [f32; 2]) -> [f32; 2] {
     let (sin, cos) = s.angle.to_radians().sin_cos();
     [s.x + l[0] * cos - l[1] * sin, s.y + l[0] * sin + l[1] * cos]
@@ -714,7 +718,7 @@ fn to_local(s: &WindowShape, p: [f32; 2]) -> [f32; 2] {
     [dx * cos + dy * sin, -dx * sin + dy * cos]
 }
 
-/// Contour d'une fenêtre (repère des fenêtres), agrandi de `grow` (pour montrer la douceur).
+/// Outline of a window (windows' coordinate frame), enlarged by `grow` (to show the softness).
 fn outline(w: &Window, s: &WindowShape, grow: f32) -> Vec<[f32; 2]> {
     let (a, b) = ((s.width * 0.5 + grow).max(0.002), (s.height * 0.5 + grow).max(0.002));
     let local: Vec<[f32; 2]> = match w.kind {
@@ -761,13 +765,13 @@ enum Grab {
     Vertex(usize),
 }
 
-/// Poignée de rotation et son point d'attache : au-dessus de la fenêtre, sinon (hors de la zone
-/// visible `bounds`) au-dessous, à droite ou à gauche, sinon près du centre.
+/// Rotation handle and its attachment point: above the window, otherwise (outside the visible
+/// area `bounds`) below, to the right or to the left, otherwise near the center.
 fn rotate_handle(map: &Map, w: &Window, s: &WindowShape, bounds: Rect) -> (Pos2, Pos2) {
     let at = |l: [f32; 2]| map.screen(to_world(s, l));
     let centre = at([0.0, 0.0]);
     if w.kind == WindowKind::Gradient {
-        // La flèche du dégradé montre le côté corrigé.
+        // The gradient's arrow shows the corrected side.
         return (centre, at([-0.15, 0.0]));
     }
     let (a, b) = (s.width * 0.5, s.height * 0.5);
@@ -782,7 +786,7 @@ fn rotate_handle(map: &Map, w: &Window, s: &WindowShape, bounds: Rect) -> (Pos2,
     (centre, centre + vec2(0.0, -30.0))
 }
 
-/// Poignées de la fenêtre choisie, à l'écran.
+/// Handles of the chosen window, on screen.
 fn handles(map: &Map, w: &Window, s: &WindowShape, bounds: Rect) -> Vec<(Grab, Pos2)> {
     let at = |l: [f32; 2]| map.screen(to_world(s, l));
     let centre = at([0.0, 0.0]);
@@ -808,8 +812,8 @@ fn handles(map: &Map, w: &Window, s: &WindowShape, bounds: Rect) -> Vec<(Grab, P
     out
 }
 
-/// Fenêtres de la couche réglée, dessinées sur l'aperçu `img` et déplaçables à la souris dans
-/// toute la zone d'aperçu `area` (les poignées peuvent sortir de l'image).
+/// Windows of the adjusted layer, drawn on the preview `img` and movable with the mouse in
+/// the whole preview area `area` (handles may go outside the image).
 pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
     if st.pick.is_some() || st.color_layer == 0 {
         return;
@@ -827,7 +831,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
     let sel = selected_window(st, l.windows.len());
     let painter = ui.painter_at(area);
 
-    // Trajet de la fenêtre choisie, si elle est suivie.
+    // Path of the chosen window, if it is tracked.
     if let Some(w) = sel.and_then(|i| l.windows.get(i)) {
         if let Some(track) = &w.track {
             let path: Vec<Pos2> = track.keys().iter().map(|k| map.screen(k.value.apply({
@@ -841,7 +845,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
         }
     }
 
-    // Contours.
+    // Outlines.
     for (i, w) in l.windows.iter().enumerate() {
         let s = w.shape_at(t);
         let color = if sel == Some(i) { WINDOW_SELECTED } else { WINDOW_LINE };
@@ -856,7 +860,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
                 painter.add(egui::Shape::line(pts, stroke));
             }
         };
-        // Ombre pour rester lisible sur une image claire.
+        // Shadow to stay legible on a light image.
         line(outline(w, &s, 0.0), Stroke::new(3.0, Color32::from_black_alpha(110)));
         line(outline(w, &s, 0.0), Stroke::new(1.5, color));
         if s.soft > 0.002 {
@@ -890,7 +894,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
         }
     }
 
-    // Souris.
+    // Mouse.
     let resp = ui.interact(area, ui.scope_id().with("fenetres de couche"), Sense::click_and_drag());
     let id = resp.id.with("prise");
     let mut grab: Option<(usize, Grab)> = ui.data(|d| d.get_temp::<Option<(usize, Grab)>>(id)).flatten();
@@ -903,7 +907,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
             }
         }
         let p = map.window(q);
-        // La fenêtre choisie d'abord, puis les autres (la dernière est au-dessus).
+        // The chosen window first, then the others (the last one is on top).
         let order = sel.into_iter().chain((0..l.windows.len()).rev());
         order.into_iter().find(|i| inside(&l.windows[*i], &l.windows[*i].shape_at(t), p)).map(|i| (i, Grab::Move))
     };
@@ -927,7 +931,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
         if let (Some((i, g)), Some(q)) = (grab, resp.interact_pointer_pos()) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
             let w = &mut l.windows[i];
-            // On règle la place vue (suivi compris) ; la fenêtre garde sa place sous le suivi.
+            // We adjust the seen position (tracking included); the window keeps its place under the tracking.
             let mut s = w.shape_at(t);
             let d = map.delta(resp.drag_delta());
             let p = map.window(q);
@@ -945,7 +949,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
                     s.height = (s.height + 2.0 * sign * ld[1]).max(0.01);
                 }
                 Grab::Rotate => {
-                    // Rotation relative : l'angle balayé par la souris autour du centre.
+                    // Relative rotation: the angle swept by the mouse around the center.
                     let before = map.window(q - resp.drag_delta());
                     let turn = |p: [f32; 2]| (p[1] - s.y).atan2(p[0] - s.x).to_degrees();
                     let d = (turn(p) - turn(before) + 540.0).rem_euclid(360.0) - 180.0;
@@ -969,7 +973,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
         grab = None;
     }
     ui.data_mut(|d| d.insert_temp(id, grab));
-    // Polygone : double-clic sur un côté = nouveau sommet ; clic droit sur un sommet = le retirer.
+    // Polygon: double-click on a side = new vertex; right-click on a vertex = remove it.
     let mut step: Option<&'static str> = None;
     if let (Some(i), Some(q)) = (sel, resp.interact_pointer_pos().or(resp.hover_pos())) {
         let w = &mut l.windows[i];
@@ -979,7 +983,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
             if resp.secondary_clicked() && w.points.len() > 3 {
                 if let Some(k) = screen.iter().position(|p| p.distance(q) < 9.0) {
                     w.points.remove(k);
-                    step = Some("Retirer un sommet");
+                    step = Some(n_("Remove vertex"));
                 }
             } else if resp.double_clicked() {
                 let n = screen.len();
@@ -995,7 +999,7 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
                     let lp = to_local(&s, map.window(q));
                     w.points.insert(k + 1, [lp[0] / s.width.max(1e-4), lp[1] / s.height.max(1e-4)]);
                     let _ = dist;
-                    step = Some("Ajouter un sommet");
+                    step = Some(n_("Add vertex"));
                 }
             }
         }
@@ -1003,13 +1007,13 @@ pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) 
     if changed || step.is_some() {
         if let Some(s) = slot(&mut st.doc.project, target) {
             *s = Some(g);
-            st.live(step.unwrap_or("Placer une fenêtre"));
+            st.live(step.unwrap_or(n_("Place window")));
         }
     }
 }
 
-/// Pipette dans une couche : l'aperçu montrait l'image qui y entre, la couleur cliquée est donc
-/// celle que la couche lit.
+/// Eyedropper in a layer: the preview showed the image entering it, so the clicked color is
+/// the one the layer reads.
 pub fn picked_in_layer(l: &mut Layer, pick: Pick, rgb: [f32; 3], t: Time, tol: Time) -> Option<String> {
     match pick {
         Pick::Qualifier { extend } => {
@@ -1017,11 +1021,11 @@ pub fn picked_in_layer(l: &mut Layer, pick: Pick, rgb: [f32; 3], t: Time, tol: T
             q.pick(rgb, extend);
             let (h, s) = rveg_video::color::hue_sat(rgb);
             Some(if extend {
-                "Sélection élargie à cette nuance.".to_owned()
+                tr!("Selection extended to this shade.").to_owned()
             } else if q.use_hue {
-                format!("Couleur isolée : teinte {:.0}°, saturation {:.0} %. Réglez les plages au besoin ; « Masque : surbrillance » montre la sélection.", h * 360.0, s * 100.0)
+                tr!("Color isolated: hue {hue}°, saturation {saturation}%. Adjust the ranges if needed; “Mask: Highlight” shows the selection.", hue = format!("{:.0}", h * 360.0), saturation = format!("{:.0}", s * 100.0))
             } else {
-                "Gris isolé (par saturation et luminance).".to_owned()
+                tr!("Gray isolated (by saturation and luminance).").to_owned()
             })
         }
         Pick::WhiteBalance => {
@@ -1030,7 +1034,7 @@ pub fn picked_in_layer(l: &mut Layer, pick: Pick, rgb: [f32; 3], t: Time, tol: T
             let (temp, tint) = (temp.clamp(-2.0, 2.0), tint.clamp(-2.0, 2.0));
             set_at(&mut l.correction.temperature, t, tol, temp);
             set_at(&mut l.correction.tint, t, tol, tint);
-            Some(format!("Balance des blancs de la couche : température {temp:+.2}, teinte {tint:+.2}"))
+            Some(tr!("Layer white balance: temperature {temperature}, tint {tint}", temperature = format!("{temp:+.2}"), tint = format!("{tint:+.2}")))
         }
         Pick::Curve(_) => None,
     }

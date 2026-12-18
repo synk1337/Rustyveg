@@ -1,18 +1,18 @@
-//! Lecture temps réel : l'audio est l'horloge maîtresse.
+//! Real-time playback: the audio is the master clock.
 //!
-//! Trois fils se partagent le travail :
-//! - l'**interface** demande lecture, arrêt et vitesse (`J` / `K` / `L`), et lit la position ;
-//! - le fil de **rendu** mixe le projet bloc par bloc, le rééchantillonne à la fréquence de la
-//!   carte son et à la vitesse demandée (ralenti, accéléré, marche arrière), puis dépose le
-//!   résultat dans un anneau de tranches préallouées ;
-//! - le fil **audio** (cpal) ne fait que recopier ces tranches : ni verrou, ni allocation, ni
-//!   calcul. Un projet trop lourd fait manquer des tranches (un silence) ; il ne bloque jamais la
-//!   carte son.
+//! Three threads share the work:
+//! - the **interface** requests play, stop and speed (`J` / `K` / `L`), and reads the position;
+//! - the **render** thread mixes the project block by block, resamples it to the sound card's
+//!   rate and to the requested speed (slow motion, fast forward, reverse), then puts the
+//!   result into a ring of preallocated slices;
+//! - the **audio** thread (cpal) only copies these slices: no lock, no allocation, no
+//!   computation. A project that is too heavy misses slices (a silence); it never blocks the
+//!   sound card.
 //!
-//! La position de lecture est celle de la dernière tranche envoyée à la carte son. La vidéo la
-//! suit (et saute des images si l'aperçu ne suit pas), jamais l'inverse.
+//! The playback position is that of the last slice sent to the sound card. The video follows
+//! it (and drops frames if the preview cannot keep up), never the other way round.
 //!
-//! Sans carte son utilisable, une horloge murale prend le relais (lecture muette).
+//! Without a usable sound card, a wall clock takes over (silent playback).
 
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -21,34 +21,34 @@ use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use rveg_audio::AudioBuffer;
-use rveg_core::Time;
+use rveg_core::{Time, tr, trn};
 use rveg_engine::render_audio::BLOCK;
 use rveg_engine::{AudioRenderer, Levels, Project, Runtime};
 
-/// Trames de sortie par tranche de l'anneau.
+/// Output frames per slice of the ring.
 const CHUNK: usize = 256;
-/// Tranches de l'anneau : ~85 ms d'avance à 48 kHz, le délai avant qu'un réglage s'entende.
+/// Slices of the ring: ~85 ms ahead at 48 kHz, the delay before a setting is heard.
 const SLOTS: usize = 16;
-/// Au-delà de cette vitesse, la navette est muette : le mixage coûterait cher pour un son
+/// Beyond this speed, shuttle is muted: mixing would be costly for a sound that is
 /// inaudible.
 pub const MAX_AUDIBLE_SPEED: f64 = 2.0;
 
-/// Anneau à un producteur (le fil de rendu écrit la tranche `head`) et un consommateur (le fil
-/// audio lit la tranche `tail`), sans verrou. Tout y est atomique : pas de code `unsafe`.
+/// Ring with one producer (the render thread writes slice `head`) and one consumer (the audio
+/// thread reads slice `tail`), lock-free. Everything is atomic: no `unsafe` code.
 struct Ring {
-    /// Canaux de la carte son.
+    /// Channels of the sound card.
     channels: usize,
-    /// `SLOTS` tranches de `CHUNK` trames entrelacées (bits des `f32`).
+    /// `SLOTS` slices of `CHUNK` interleaved frames (bits of the `f32`s).
     data: Box<[AtomicU32]>,
-    /// Par tranche : position du projet (échantillons, bits d'un `f64`) de sa première trame.
+    /// Per slice: project position (samples, bits of an `f64`) of its first frame.
     start: Box<[AtomicU64]>,
-    /// Par tranche : avance par trame en échantillons du projet (négative en marche arrière).
+    /// Per slice: advance per frame in project samples (negative when reversing).
     step: Box<[AtomicU64]>,
-    /// Par tranche : génération de lecture. Celle d'une génération dépassée est jetée.
+    /// Per slice: playback generation. A slice of an outdated generation is discarded.
     generation: Box<[AtomicU64]>,
-    /// Tranches écrites depuis le début (compteur, jamais remis à zéro).
+    /// Slices written since the start (counter, never reset).
     head: AtomicUsize,
-    /// Tranches entièrement lues.
+    /// Slices fully read.
     tail: AtomicUsize,
 }
 
@@ -66,12 +66,12 @@ impl Ring {
         }
     }
 
-    /// Le producteur peut-il écrire une tranche de plus ?
+    /// Can the producer write one more slice?
     fn has_room(&self) -> bool {
         self.head.load(Ordering::Relaxed) - self.tail.load(Ordering::Acquire) < SLOTS
     }
 
-    /// Publie une tranche (côté rendu) : `samples` = `CHUNK` trames entrelacées.
+    /// Publishes a slice (render side): `samples` = `CHUNK` interleaved frames.
     fn push(&self, samples: &[f32], start: f64, step: f64, generation: u64) {
         let head = self.head.load(Ordering::Relaxed);
         let slot = head % SLOTS;
@@ -86,21 +86,21 @@ impl Ring {
     }
 }
 
-/// Ce que se partagent l'interface, le fil de rendu et le fil audio.
+/// What the interface, the render thread and the audio thread share.
 struct Shared {
     ring: Ring,
     playing: AtomicBool,
-    /// Change à chaque départ, saut ou changement de vitesse.
+    /// Changes at every start, jump or speed change.
     generation: AtomicU64,
-    /// Départ (échantillons du projet) et vitesse (bits d'un `f64`) de la génération courante.
+    /// Start (project samples) and speed (bits of an `f64`) of the current generation.
     from: AtomicI64,
     speed: AtomicU64,
-    /// Position entendue, en échantillons du projet.
+    /// Position heard, in project samples.
     position: AtomicI64,
     quit: AtomicBool,
-    /// Projet à jouer : seuls l'interface et le fil de rendu y touchent, jamais le fil audio.
+    /// Project to play: only the interface and the render thread touch it, never the audio thread.
     content: Mutex<(Arc<Project>, Arc<Runtime>)>,
-    /// Crêtes mixées depuis la dernière lecture par l'interface (vu-mètres).
+    /// Peaks mixed since the last read by the interface (VU meters).
     levels: Mutex<Levels>,
 }
 
@@ -125,12 +125,12 @@ pub struct Playback {
     stream: Option<cpal::Stream>,
     render: Option<JoinHandle<()>>,
     pub device: String,
-    /// Horloge murale de secours : (instant de départ, position de départ).
+    /// Fallback wall clock: (start instant, start position).
     wall: Option<(Instant, i64)>,
     sample_rate: u32,
-    /// Vitesse de la lecture en cours (1 = normale, négative = marche arrière).
+    /// Speed of the current playback (1 = normal, negative = reverse).
     speed: f64,
-    /// Où la lecture a commencé (Espace ramène le curseur ici, comme dans Vegas).
+    /// Where playback started (Space brings the cursor back here, as in Vegas).
     pub started_at: Time,
 }
 
@@ -145,14 +145,14 @@ impl Playback {
             let stream = build_stream(&device, config, shared.clone())?;
             let worker = shared.clone();
             let render = std::thread::Builder::new()
-                .name("rustyveg-rendu-audio".into())
+                .name("rustyveg-audio-render".into())
                 .spawn(move || render_loop(&worker, device_rate))
                 .map_err(|e| e.to_string())?;
             Ok((stream, render, name))
         });
         let (stream, render, device) = match started {
             Ok((s, r, name)) => (Some(s), Some(r), name),
-            Err(e) => (None, None, format!("aucune sortie audio ({e}) : lecture muette")),
+            Err(e) => (None, None, tr!("no audio output ({error}): silent playback", error = e)),
         };
         Playback { shared, stream, render, device, wall: None, sample_rate, speed: 1.0, started_at: Time::ZERO }
     }
@@ -161,22 +161,22 @@ impl Playback {
         self.shared.playing.load(Ordering::Relaxed)
     }
 
-    /// Vitesse de la lecture en cours.
+    /// Speed of the current playback.
     pub fn speed(&self) -> f64 {
         self.speed
     }
 
-    /// Nouveau contenu du projet (modifié pendant la lecture : entendu ~85 ms plus tard).
+    /// New project content (modified during playback: heard ~85 ms later).
     pub fn update(&mut self, project: Arc<Project>, rt: Arc<Runtime>) {
         let rate = project.settings.sample_rate;
         {
-            let mut content = self.shared.content.lock().expect("contenu audio");
+            let mut content = self.shared.content.lock().expect("audio content");
             if Arc::ptr_eq(&content.0, &project) && Arc::ptr_eq(&content.1, &rt) {
                 return;
             }
             *content = (project, rt);
         }
-        // Autre fréquence : la position en échantillons change d'échelle ; on repart du même instant.
+        // Other sample rate: the position in samples changes scale; we restart from the same instant.
         if rate != self.sample_rate {
             let (t, playing) = (self.position(), self.is_playing());
             self.sample_rate = rate;
@@ -188,13 +188,13 @@ impl Playback {
         }
     }
 
-    /// Lecture à vitesse normale depuis `from`.
+    /// Playback at normal speed from `from`.
     pub fn play(&mut self, from: Time) {
         self.shuttle(from, 1.0);
         self.started_at = from;
     }
 
-    /// Lecture depuis `from` à la vitesse `speed` (2 = deux fois plus vite, −1 = marche arrière).
+    /// Playback from `from` at speed `speed` (2 = twice as fast, −1 = reverse).
     pub fn shuttle(&mut self, from: Time, speed: f64) {
         let pos = from.to_samples(self.sample_rate);
         if !self.is_playing() {
@@ -204,8 +204,8 @@ impl Playback {
         sh.from.store(pos, Ordering::Relaxed);
         sh.speed.store(speed.to_bits(), Ordering::Relaxed);
         sh.position.store(pos, Ordering::Relaxed);
-        // La nouvelle génération publie départ et vitesse (Release) ; ce qui était déjà dans
-        // l'anneau est jeté par le fil audio.
+        // The new generation publishes start and speed (Release); what was already in
+        // the ring is discarded by the audio thread.
         sh.generation.fetch_add(1, Ordering::Release);
         sh.playing.store(true, Ordering::Release);
         self.speed = speed;
@@ -220,12 +220,12 @@ impl Playback {
         self.wall = None;
     }
 
-    /// Crêtes (maître et pistes) depuis l'appel précédent, pour les vu-mètres du mixeur.
+    /// Peaks (master and tracks) since the previous call, for the mixer's VU meters.
     pub fn take_levels(&self) -> Levels {
         self.shared.levels.lock().map(|mut l| std::mem::take(&mut *l)).unwrap_or_default()
     }
 
-    /// Position de lecture actuelle.
+    /// Current playback position.
     pub fn position(&self) -> Time {
         let samples = match self.wall {
             Some((t0, p0)) => p0 + (t0.elapsed().as_secs_f64() * self.sample_rate as f64 * self.speed) as i64,
@@ -249,12 +249,12 @@ impl Drop for Playback {
     }
 }
 
-/// Périphérique de sortie et configuration : la fréquence du projet si possible, sinon celle du
-/// périphérique (avec rééchantillonnage).
+/// Output device and configuration: the project's rate if possible, otherwise the device's
+/// (with resampling).
 fn pick_output(project_rate: u32) -> Result<(cpal::Device, cpal::StreamConfig, String), String> {
     let host = cpal::default_host();
-    let device = host.default_output_device().ok_or("pas de périphérique de sortie")?;
-    let name = device.description().map(|d| d.name().to_string()).unwrap_or_else(|_| "sortie audio".into());
+    let device = host.default_output_device().ok_or(tr!("no output device"))?;
+    let name = device.description().map(|d| d.name().to_string()).unwrap_or_else(|_| tr!("audio output").into());
     let default = device.default_output_config().map_err(|e| e.to_string())?;
     let config = device
         .supported_output_configs()
@@ -266,24 +266,24 @@ fn pick_output(project_rate: u32) -> Result<(cpal::Device, cpal::StreamConfig, S
         .unwrap_or(default);
     let mut config = config.config();
     config.buffer_size = cpal::BufferSize::Default;
-    let label = format!("{name} — {} Hz, {} canaux", config.sample_rate, config.channels);
+    let label = trn!("{name} — {rate} Hz, {n} channel", "{name} — {rate} Hz, {n} channels", config.channels, name = name, rate = config.sample_rate);
     Ok((device, config, label))
 }
 
 fn build_stream(device: &cpal::Device, config: cpal::StreamConfig, shared: Arc<Shared>) -> Result<cpal::Stream, String> {
-    // Tests automatiques : on avance sans rien envoyer aux haut-parleurs (lu une fois ici : le
-    // fil audio, lui, n'alloue rien).
+    // Automated tests: we advance without sending anything to the speakers (read once here: the
+    // audio thread itself allocates nothing).
     let mute = std::env::var_os("RUSTYVEG_MUTE").is_some();
     let mut offset = 0usize;
     let stream = device
-        .build_output_stream::<f32, _, _>(config, move |data: &mut [f32], _| fill(data, &shared, &mut offset, mute), |e| eprintln!("erreur audio : {e}"), None)
+        .build_output_stream::<f32, _, _>(config, move |data: &mut [f32], _| fill(data, &shared, &mut offset, mute), |e| eprintln!("audio error: {e}"), None)
         .map_err(|e| e.to_string())?;
     stream.play().map_err(|e| e.to_string())?;
     Ok(stream)
 }
 
-/// Remplit le tampon de la carte son (fil audio) : recopie des tranches prêtes, rien d'autre.
-/// `offset` : trames déjà lues dans la tranche courante.
+/// Fills the sound card buffer (audio thread): copies ready slices, nothing else.
+/// `offset`: frames already read in the current slice.
 fn fill(data: &mut [f32], shared: &Shared, offset: &mut usize, mute: bool) {
     data.fill(0.0);
     if !shared.playing.load(Ordering::Acquire) {
@@ -298,11 +298,11 @@ fn fill(data: &mut [f32], shared: &Shared, offset: &mut usize, mute: bool) {
     while done < frames {
         let tail = ring.tail.load(Ordering::Relaxed);
         if tail == ring.head.load(Ordering::Acquire) {
-            break; // rien de prêt : le reste est du silence
+            break; // nothing ready: the rest is silence
         }
         let slot = tail % SLOTS;
         if ring.generation[slot].load(Ordering::Relaxed) != generation {
-            // Tranche d'avant un saut ou un changement de vitesse.
+            // Slice from before a jump or a speed change.
             *offset = 0;
             ring.tail.store(tail + 1, Ordering::Release);
             continue;
@@ -325,13 +325,13 @@ fn fill(data: &mut [f32], shared: &Shared, offset: &mut usize, mute: bool) {
     if mute {
         data.fill(0.0);
     }
-    // Pas de position périmée si l'interface vient de relancer la lecture ailleurs.
+    // No stale position if the interface has just restarted playback elsewhere.
     if let Some(p) = heard.filter(|_| shared.generation.load(Ordering::Acquire) == generation) {
         shared.position.store(p.round() as i64, Ordering::Relaxed);
     }
 }
 
-/// Fil de rendu : garde l'anneau plein tant que la lecture dure.
+/// Render thread: keeps the ring full while playback lasts.
 fn render_loop(shared: &Shared, device_rate: u32) {
     let ring = &shared.ring;
     let mut mixdown = Mixdown::default();
@@ -355,7 +355,7 @@ fn render_loop(shared: &Shared, device_rate: u32) {
             continue;
         }
         let (project, rt) = {
-            let c = shared.content.lock().expect("contenu audio");
+            let c = shared.content.lock().expect("audio content");
             (c.0.clone(), c.1.clone())
         };
         let step = speed * project.settings.sample_rate as f64 / device_rate as f64;
@@ -369,26 +369,26 @@ fn render_loop(shared: &Shared, device_rate: u32) {
     }
 }
 
-/// Mixage du projet à n'importe quelle position fractionnaire, dans les deux sens : garde les
-/// derniers blocs rendus (alignés sur `BLOCK`) et interpole entre deux échantillons.
+/// Mixes the project at any fractional position, in both directions: keeps the
+/// last rendered blocks (aligned on `BLOCK`) and interpolates between two samples.
 #[derive(Default)]
 struct Mixdown {
     renderer: AudioRenderer,
-    /// (premier échantillon, bloc mixé), le plus récent en dernier.
+    /// (first sample, mixed block), the most recent last.
     blocks: Vec<(i64, AudioBuffer)>,
-    /// Dernier bloc rendu : le suivant est-il contigu (effets sans coupure) ?
+    /// Last rendered block: is the next one contiguous (effects without a cut)?
     last: Option<i64>,
 }
 
 impl Mixdown {
-    /// Oublie les blocs rendus (saut ou changement de vitesse). Un réglage modifié pendant la
-    /// lecture, lui, s'entend dès le bloc suivant : les blocs gardés couvrent quelques ms.
+    /// Forgets the rendered blocks (jump or speed change). A setting changed during
+    /// playback, however, is heard from the next block: the kept blocks cover a few ms.
     fn forget(&mut self) {
         self.blocks.clear();
         self.last = None;
     }
 
-    /// Échantillon `i` du canal `ch` du mixage (silence avant le début).
+    /// Sample `i` of channel `ch` of the mix (silence before the start).
     fn sample(&mut self, project: &Project, rt: &Runtime, levels: &mut Levels, i: i64, ch: usize) -> f32 {
         if i < 0 {
             return 0.0;
@@ -397,7 +397,7 @@ impl Mixdown {
         let k = match self.blocks.iter().position(|(s, _)| *s == start) {
             Some(k) => k,
             None => {
-                // Bloc non contigu (marche arrière, saut) : les effets repartent de zéro.
+                // Non-contiguous block (reverse, jump): effects restart from zero.
                 if self.last != Some(start - BLOCK as i64) {
                     self.renderer.reset();
                 }
@@ -413,8 +413,8 @@ impl Mixdown {
         if ch < block.channels() { block.channel(ch)[(i - start) as usize] } else { 0.0 }
     }
 
-    /// Remplit `out` (trames entrelacées sur `out_channels`) depuis `pos`, qui avance de `step`
-    /// échantillons du projet par trame. Sans son si `audible` est faux (navette rapide).
+    /// Fills `out` (interleaved frames over `out_channels`) from `pos`, which advances by `step`
+    /// project samples per frame. Silent if `audible` is false (fast shuttle).
     #[allow(clippy::too_many_arguments)]
     fn chunk(&mut self, project: &Project, rt: &Runtime, pos: &mut f64, step: f64, audible: bool, out: &mut [f32], out_channels: usize, levels: &mut Levels) {
         let channels = project.settings.channels;
@@ -460,23 +460,23 @@ mod tests {
         let sh = shared(2);
         let mut offset = 0;
         let mut out = vec![1.0f32; 2 * 100];
-        // Rien de prêt : silence, position inchangée.
+        // Nothing ready: silence, position unchanged.
         fill(&mut out, &sh, &mut offset, false);
         assert!(out.iter().all(|v| *v == 0.0));
-        // Une tranche périmée (génération 0) puis une bonne (génération 1), en marche arrière.
+        // A stale slice (generation 0) then a good one (generation 1), in reverse.
         sh.ring.push(&[0.9; CHUNK * 2], 0.0, 1.0, 0);
         sh.ring.push(&[0.25; CHUNK * 2], 1000.0, -2.0, 1);
         fill(&mut out, &sh, &mut offset, false);
-        assert!(out.iter().all(|v| *v == 0.25), "la tranche périmée est jetée");
-        assert_eq!(sh.position.load(Ordering::Relaxed), 1000 - 200, "marche arrière : la position recule");
+        assert!(out.iter().all(|v| *v == 0.25), "the stale chunk is dropped");
+        assert_eq!(sh.position.load(Ordering::Relaxed), 1000 - 200, "reverse: the position goes back");
         assert_eq!(offset, 100);
-        // La suite de la même tranche, puis plus rien : silence au-delà.
+        // The rest of the same slice, then nothing: silence beyond.
         let mut long = vec![1.0f32; 2 * 300];
         fill(&mut long, &sh, &mut offset, false);
         assert!(long[..2 * (CHUNK - 100)].iter().all(|v| *v == 0.25));
         assert!(long[2 * (CHUNK - 100)..].iter().all(|v| *v == 0.0));
-        assert_eq!(sh.ring.tail.load(Ordering::Relaxed), 2, "les deux tranches sont rendues à l'anneau");
-        // Lecture arrêtée : silence, même avec des tranches prêtes.
+        assert_eq!(sh.ring.tail.load(Ordering::Relaxed), 2, "both chunks are given back to the ring");
+        // Playback stopped: silence, even with ready slices.
         sh.ring.push(&[0.5; CHUNK * 2], 0.0, 1.0, 1);
         sh.playing.store(false, Ordering::Relaxed);
         fill(&mut out, &sh, &mut offset, false);
@@ -490,20 +490,20 @@ mod tests {
             assert!(sh.ring.has_room());
             sh.ring.push(&[k as f32; CHUNK], 0.0, 1.0, 1);
         }
-        assert!(!sh.ring.has_room(), "anneau plein : le rendu attend");
+        assert!(!sh.ring.has_room(), "ring full: rendering waits");
         let mut offset = 0;
         let mut out = vec![9.0f32; CHUNK];
         fill(&mut out, &sh, &mut offset, false);
         assert!(sh.ring.has_room());
-        assert!(out.iter().all(|v| *v == 0.0), "première tranche : des zéros, intacts");
+        assert!(out.iter().all(|v| *v == 0.0), "first chunk: zeros, untouched");
         fill(&mut out, &sh, &mut offset, false);
-        assert!(out.iter().all(|v| *v == 1.0), "deuxième tranche, dans l'ordre");
+        assert!(out.iter().all(|v| *v == 1.0), "second chunk, in order");
     }
 
     #[test]
     fn shuttle_mixes_forward_backward_and_fast() {
         let mut project = rveg_engine::demo::build();
-        // Sans effets (dont l'état dépend du sens de lecture), l'arrière est l'avant retourné.
+        // Without effects (whose state depends on the playback direction), reverse is the forward mix flipped.
         project.master_fx.clear();
         project.audio_tracks.iter_mut().for_each(|t| t.fx.clear());
         let mut rt = Runtime::new(Arc::new(rveg_engine::Registry::builtin()));
@@ -511,7 +511,7 @@ mod tests {
         let (ch, sr) = (project.settings.channels, project.settings.sample_rate);
         let start = sr as f64 * 1.5;
         let reference = rveg_engine::render_audio::render_audio(&project, &rt, Time::from_samples(start as i64, sr), Time::from_samples(start as i64 + 2 * CHUNK as i64, sr));
-        assert!(reference.channel(0).iter().any(|v| v.abs() > 1e-3), "la démo a du son à 1,5 s");
+        assert!(reference.channel(0).iter().any(|v| v.abs() > 1e-3), "the demo has sound at 1.5 s");
         let run = |pos: f64, step: f64, audible: bool| {
             let mut out = vec![7.0; CHUNK * ch];
             let mut p = pos;
@@ -519,27 +519,27 @@ mod tests {
             (out, p)
         };
 
-        // Avant, vitesse 1 : le mixage lui-même.
+        // Forward, speed 1: the mix itself.
         let (fwd, end) = run(start, 1.0, true);
         assert_eq!(end, start + CHUNK as f64);
         for (f, frame) in fwd.chunks_exact(ch).enumerate() {
-            assert!((frame[0] - reference.channel(0)[f]).abs() < 1e-5, "trame {f}");
+            assert!((frame[0] - reference.channel(0)[f]).abs() < 1e-5, "frame {f}");
         }
-        // Arrière : les mêmes échantillons, dans l'autre sens.
+        // Reverse: the same samples, in the other direction.
         let (back, _) = run(start + (CHUNK - 1) as f64, -1.0, true);
         for f in 0..CHUNK {
-            assert!((back[f * ch] - fwd[(CHUNK - 1 - f) * ch]).abs() < 1e-5, "trame {f} à l'envers");
+            assert!((back[f * ch] - fwd[(CHUNK - 1 - f) * ch]).abs() < 1e-5, "frame {f} reversed");
         }
-        // Deux fois plus vite : un échantillon sur deux.
+        // Twice as fast: every other sample.
         let (fast, _) = run(start, 2.0, true);
         for f in 0..CHUNK {
             assert!((fast[f * ch] - reference.channel(0)[2 * f]).abs() < 1e-5);
         }
-        // Navette rapide : muette, mais la position avance.
+        // Fast shuttle: muted, but the position advances.
         let (silent, end) = run(start, 8.0, false);
         assert!(silent.iter().all(|v| *v == 0.0));
         assert_eq!(end, start + 8.0 * CHUNK as f64);
-        // Avant le début du projet : silence.
+        // Before the start of the project: silence.
         let (before, _) = run(-300.0, 1.0, true);
         assert!(before[..ch * 200].iter().all(|v| *v == 0.0));
     }

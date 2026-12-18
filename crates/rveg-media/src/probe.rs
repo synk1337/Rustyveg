@@ -1,8 +1,9 @@
-//! Ce que contient un fichier (`ffprobe`).
+//! What a file contains (`ffprobe`).
 
 use std::path::Path;
 use std::process::Stdio;
 
+use rveg_core::i18n::tr;
 use rveg_core::{FrameRate, Time};
 use serde_json::Value;
 
@@ -10,27 +11,27 @@ use crate::tools::{NO_FFMPEG, command, first_error, tools};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct VideoInfo {
-    /// Taille affichée (rotation des vidéos de téléphone déjà appliquée).
+        /// Displayed size (phone video rotation already applied).
     pub width: u32,
     pub height: u32,
     pub frame_rate: FrameRate,
     pub duration: Option<Time>,
-    /// Image fixe (PNG, JPEG…) plutôt que vidéo.
+        /// Still image (PNG, JPEG…) rather than video.
     pub still: bool,
     pub codec: String,
-    /// Courbe de transfert déclarée (`color_transfer` de FFmpeg : « arib-std-b67 » = HLG…).
+        /// Declared transfer curve (FFmpeg's `color_transfer`: "arib-std-b67" = HLG…).
     pub transfer: String,
-    /// Primaires déclarées (`color_primaries` : « bt2020 »…).
+        /// Declared primaries (`color_primaries`: "bt2020"…).
     pub primaries: String,
-    /// Format des pixels décodés (`pix_fmt` : « yuv420p10le »…).
+        /// Decoded pixel format (`pix_fmt`: "yuv420p10le"…).
     pub pix_fmt: String,
-    /// Bits par composante annoncés (0 : inconnu).
+        /// Declared bits per component (0: unknown).
     pub bits: u32,
 }
 
 impl VideoInfo {
-    /// Espace de couleur d'après les étiquettes du fichier (les log des caméras ne sont jamais
-    /// étiquetés : on les choisit à la main dans le panneau Couleur).
+        /// Color space from the file's tags (camera log footage is never tagged:
+        /// it is picked by hand in the Color panel).
     pub fn color_space(&self) -> rveg_video::color::ColorSpace {
         use rveg_video::color::ColorSpace;
         match (self.transfer.as_str(), self.primaries.as_str()) {
@@ -43,8 +44,8 @@ impl VideoInfo {
 }
 
 impl VideoInfo {
-    /// Plus de 8 bits par composante (log des caméras, HDR, ProRes) : à décoder sans les
-    /// ramener à 8 bits, qui feraient des marches dans les dégradés une fois étalonnés.
+        /// More than 8 bits per component (camera log, HDR, ProRes): to be decoded without reducing
+        /// to 8 bits, which would cause banding in gradients once graded.
     pub fn deep(&self) -> bool {
         let f = self.pix_fmt.as_str();
         let core = f.strip_suffix("le").or_else(|| f.strip_suffix("be"));
@@ -55,13 +56,13 @@ impl VideoInfo {
         self.bits > 8 || (9..=64).contains(&bits) || ["p21", "p41", "y21", "xv3", "v210", "x2rgb10", "x2bgr10"].iter().any(|k| f.starts_with(k))
     }
 
-    /// Le format porte une transparence.
+        /// The format carries transparency.
     pub fn has_alpha(&self) -> bool {
         let f = self.pix_fmt.as_str();
         ["yuva", "gbrap", "ya", "rgba", "bgra", "argb", "abgr"].iter().any(|k| f.starts_with(k))
     }
 
-    /// Nombre d'images (au moins 1).
+        /// Number of frames (at least 1).
     pub fn frame_count(&self) -> i64 {
         match self.duration {
             Some(d) if !self.still => ((d.seconds() * self.frame_rate.fps()).round() as i64).max(1),
@@ -87,9 +88,9 @@ pub struct MediaInfo {
 }
 
 pub fn probe(path: &Path) -> Result<MediaInfo, String> {
-    let tools = tools().ok_or(NO_FFMPEG)?;
+    let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
     if !path.is_file() {
-        return Err("fichier introuvable".into());
+        return Err(rveg_core::tr!("file not found").into());
     }
     let out = command(&tools.ffprobe)
         .args(["-v", "error", "-print_format", "json", "-show_format", "-show_streams"])
@@ -97,11 +98,11 @@ pub fn probe(path: &Path) -> Result<MediaInfo, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
-        .map_err(|e| format!("ffprobe : {e}"))?;
+        .map_err(|e| format!("ffprobe: {e}"))?;
     if !out.status.success() {
-        return Err(format!("fichier illisible ({})", first_error(&out.stderr)));
+        return Err(rveg_core::tr!("unreadable file ({error})", error = first_error(&out.stderr)));
     }
-    let v: Value = serde_json::from_slice(&out.stdout).map_err(|e| format!("réponse de ffprobe illisible : {e}"))?;
+    let v: Value = serde_json::from_slice(&out.stdout).map_err(|e| rveg_core::tr!("unreadable ffprobe output: {error}", error = e))?;
     parse(&v)
 }
 
@@ -118,17 +119,17 @@ fn seconds(v: &Value) -> Option<Time> {
     num(v).filter(|s| *s > 0.0).map(Time::from_seconds)
 }
 
-/// « 30000/1001 » → cadence, si elle est plausible (1 à 1000 im/s).
+/// "30000/1001" → frame rate, if plausible (1 to 1000 fps).
 fn rate(v: &Value) -> Option<FrameRate> {
     let s = v.as_str()?;
     let (n, d) = s.split_once('/').unwrap_or((s, "1"));
     FrameRate::reduced(n.trim().parse().ok()?, d.trim().parse().ok()?)
 }
 
-/// Cadence d'un flux vidéo. `r_frame_rate` est la cadence de base ; mais quand elle est très
-/// haute et dépasse nettement la moyenne, c'est l'horloge du conteneur (1000 pour un WebM à
-/// cadence variable, 90 000 pour un téléphone…) et non une vraie cadence : on prend la
-/// moyenne. Une vraie vidéo à 1000 im/s a ses deux valeurs égales.
+/// Frame rate of a video stream. `r_frame_rate` is the base rate; but when it is very
+/// high and clearly above the average, it is the container's clock (1000 for a variable-rate
+/// WebM, 90,000 for a phone) and not a real frame rate: we take the average. A real
+/// 1000 fps video has both values equal.
 fn stream_rate(s: &Value) -> FrameRate {
     match (rate(&s["r_frame_rate"]), rate(&s["avg_frame_rate"])) {
         (Some(r), Some(avg)) if r.fps() > 240.0 && r.fps() > avg.fps() * 1.5 => avg,
@@ -152,7 +153,7 @@ pub(crate) fn parse(v: &Value) -> Result<MediaInfo, String> {
         .map(|s| {
             let codec = s["codec_name"].as_str().unwrap_or("?").to_owned();
             let (mut w, mut h) = (num(&s["width"]).unwrap_or(0.0) as u32, num(&s["height"]).unwrap_or(0.0) as u32);
-            // Rotation des vidéos de téléphone : FFmpeg la corrige au décodage.
+            // Phone video rotation: FFmpeg corrects it when decoding.
             let rotation = s["side_data_list"]
                 .as_array()
                 .and_then(|l| l.iter().find_map(|d| num(&d["rotation"])))
@@ -187,7 +188,7 @@ pub(crate) fn parse(v: &Value) -> Result<MediaInfo, String> {
     });
 
     if video.is_none() && audio.is_none() {
-        return Err("aucune piste vidéo ni audio".into());
+        return Err(rveg_core::tr!("no video or audio track").into());
     }
     Ok(MediaInfo { video, audio, duration, format: format_name })
 }
@@ -225,15 +226,15 @@ mod tests {
             .unwrap();
             parse(&v).unwrap().video.unwrap().frame_rate
         };
-        // Vraie cadence élevée : les deux valeurs concordent.
+        // Real high frame rate: both values agree.
         assert_eq!(stream("1000/1", "1000/1"), FrameRate::new(1000, 1));
         assert_eq!(stream("600/1", "600/1"), FrameRate::new(600, 1));
         assert_eq!(stream("960/1", "0/0"), FrameRate::new(960, 1));
-        // Horloge du conteneur (WebM à cadence variable) : on garde la moyenne.
+        // Container clock (variable-rate WebM): we keep the average.
         assert_eq!(stream("1000/1", "30/1"), FrameRate::FPS_30);
-        // Cadence variable ordinaire : la cadence de base, comme avant.
+        // Ordinary variable rate: the base rate, as before.
         assert_eq!(stream("60/1", "24/1"), FrameRate::FPS_60);
-        // Au-delà de 1000 im/s : pas une cadence plausible.
+        // Above 1000 fps: not a plausible frame rate.
         assert_eq!(stream("90000/1", "0/0"), FrameRate::FPS_30);
     }
 
@@ -243,7 +244,7 @@ mod tests {
         let info = parse(&png).unwrap();
         assert!(info.video.as_ref().unwrap().still);
         assert_eq!(info.video.unwrap().frame_count(), 1);
-        // Une pochette d'album n'est pas une vidéo.
+        // An album cover is not a video.
         let mp3: Value = serde_json::from_str(r#"{"format":{"format_name":"mp3","duration":"3.0"},"streams":[{"codec_type":"audio","codec_name":"mp3","sample_rate":"44100","channels":2},{"codec_type":"video","codec_name":"mjpeg","width":500,"height":500,"disposition":{"attached_pic":1}}]}"#).unwrap();
         let info = parse(&mp3).unwrap();
         assert!(info.video.is_none());

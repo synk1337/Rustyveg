@@ -1,6 +1,6 @@
 [package]
 name = "rveg-engine"
-description = "Rustyveg : projet, registre de plug-ins, historique et moteurs de rendu"
+description = "Rustyveg: project model, plug-in registry, undo history and render engines"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

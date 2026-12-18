@@ -1,13 +1,14 @@
-//! Sources vidéo et « générateurs de médias ».
+//! Video sources and "media generators".
 //!
-//! [`VideoSource`] est le contrat de tout média vidéo : accès **aléatoire** à n'importe quelle image
-//! par son numéro. Le futur décodeur FFmpeg (hors processus, avec cache d'images) l'implémentera
-//! aussi ; en attendant, la démo utilise des générateurs synthétiques.
+//! [`VideoSource`] is the contract of every video media: **random** access to any frame by its
+//! number. The future FFmpeg decoder (out of process, with a frame cache) will implement it too;
+//! in the meantime the demo uses synthetic generators.
 
 use std::f32::consts::{PI, TAU};
 use std::fmt::Debug;
 use std::sync::Arc;
 
+use rveg_core::i18n::n_;
 use rveg_core::{FrameRate, ParamSpec, Params, PluginInfo, Time};
 
 use crate::draw::{fill_circle, fill_rect, stroke_circle, stroke_line};
@@ -15,26 +16,26 @@ use crate::text::{draw_text, text_height, text_width};
 use crate::{Frame, Rgba};
 
 pub trait VideoSource: Debug + Send + Sync {
-    /// Taille native en pixels.
+    /// Native size in pixels.
     fn size(&self) -> (u32, u32);
-    /// Cadence native (une image fixe en a une aussi : celle du projet).
+    /// Native frame rate (a still image has one too: the project's).
     fn frame_rate(&self) -> FrameRate;
-    /// Durée du média ; `None` pour un générateur sans fin.
+    /// Media duration; `None` for an endless generator.
     fn duration(&self) -> Option<Time>;
-    /// Image numéro `index`, sans dépendre des images précédentes.
+    /// Frame number `index`, without depending on the previous frames.
     fn frame(&self, index: i64) -> Frame;
-    /// Petite image pour la timeline. Un décodeur peut la produire à part, sans déranger la
-    /// lecture en cours ; appelée hors du fil de l'interface.
+    /// Small image for the timeline. A decoder can produce it separately, without disturbing the
+    /// playback in progress; called off the interface thread.
     fn thumbnail(&self, index: i64, width: u32, height: u32) -> Frame {
         self.frame(index).downscale(width.max(1), height.max(1))
     }
-    /// Espace de couleur repéré dans le fichier (HDR, Rec.2020) ; Rec.709 par défaut.
+    /// Color space detected in the file (HDR, Rec.2020); Rec.709 by default.
     fn color_space(&self) -> crate::color::ColorSpace {
         crate::color::ColorSpace::Rec709
     }
 }
 
-/// Couleur unie (« Solid Color »).
+/// Solid color ("Solid Color").
 #[derive(Debug, Clone)]
 pub struct SolidColor {
     pub width: u32,
@@ -57,7 +58,7 @@ impl VideoSource for SolidColor {
     }
 }
 
-/// Image fixe (photo importée) : rendue une fois, servie à chaque image.
+/// Still image (imported photo): rendered once, served for every frame.
 #[derive(Debug, Clone)]
 pub struct StillImage {
     pub image: Frame,
@@ -78,7 +79,7 @@ impl VideoSource for StillImage {
     }
 }
 
-/// Carton de titre : texte centré sur fond transparent (« Titres et texte »).
+/// Title card: centered text on a transparent background ("Titles & Text").
 #[derive(Debug, Clone)]
 pub struct TextCard {
     image: Frame,
@@ -111,9 +112,9 @@ impl VideoSource for TextCard {
     }
 }
 
-/// Mire « horloge » : une aiguille fait un tour par seconde de média, une balle traverse l'écran
-/// en deux secondes et le numéro de l'image source est affiché. Idéale pour vérifier la vélocité
-/// (ralenti, arrêt, marche arrière) et le flou de mouvement.
+/// "Clock" test pattern: a hand makes one turn per second of media, a ball crosses the screen
+/// in two seconds and the source frame number is displayed. Ideal for checking velocity
+/// (slow motion, freeze, reverse) and motion blur.
 #[derive(Debug, Clone)]
 pub struct ClockPattern {
     pub width: u32,
@@ -160,8 +161,8 @@ impl VideoSource for ClockPattern {
     }
 }
 
-/// Plasma animé (somme de sinusoïdes) : beaucoup de couleurs et de détails, parfait pour juger
-/// les effets colorimétriques, le flou et la netteté.
+/// Animated plasma (sum of sinusoids): lots of colors and detail, perfect for judging color
+/// effects, blur and sharpening.
 #[derive(Debug, Clone)]
 pub struct Plasma {
     pub width: u32,
@@ -195,7 +196,7 @@ impl VideoSource for Plasma {
                 0.5 + 0.5 * (p + 2.0 * TAU / 3.0).sin(),
             )
         });
-        // Fines lignes nettes : le flou et la netteté se voient tout de suite.
+        // Fine sharp lines: blur and sharpening show up right away.
         for i in 0..8 {
             let x = (i as f32 + 0.5) * self.width as f32 / 8.0;
             stroke_line(&mut f, (x, 0.0), (x, self.height as f32), 1.0, Rgba::with_alpha(1.0, 1.0, 1.0, 0.6));
@@ -204,8 +205,8 @@ impl VideoSource for Plasma {
     }
 }
 
-/// Paysage synthétique haute définition (ciel, soleil, montagnes, lac) : la « photo » de la démo
-/// Pan/Crop. Rendu une seule fois puis servi par [`StillImage`].
+/// High-definition synthetic landscape (sky, sun, mountains, lake): the demo's Pan/Crop "photo".
+/// Rendered once then served by [`StillImage`].
 pub fn landscape(width: u32, height: u32) -> Frame {
     let (w, h) = (width as f32, height as f32);
     let horizon = h * 0.62;
@@ -236,7 +237,7 @@ pub fn landscape(width: u32, height: u32) -> Frame {
         fill_circle(&mut f, sx, sy, sr * (1.0 + i as f32 * 0.35), Rgba::with_alpha(1.0, 0.8, 0.4, 0.06));
     }
     fill_circle(&mut f, sx, sy, sr, Rgba::hex(0xFFF1C1));
-    // Reflet du soleil sur le lac.
+    // Reflection of the sun on the lake.
     for i in 0..14 {
         let y = horizon + 8.0 + i as f32 * h * 0.02;
         let half = sr * (1.2 - i as f32 * 0.06);
@@ -245,8 +246,8 @@ pub fn landscape(width: u32, height: u32) -> Frame {
     f
 }
 
-/// Média hors ligne (fichier introuvable, décodeur en échec) : une mire rouge explicite plutôt
-/// qu'un plantage — comme « Média hors ligne » dans les autres logiciels.
+/// Offline media (file not found, decoder failure): an explicit red test pattern rather than a
+/// crash — like "Media Offline" in other software.
 #[derive(Debug, Clone)]
 pub struct OfflineMedia {
     image: Frame,
@@ -258,10 +259,15 @@ impl OfflineMedia {
             if (x / 24 + y / 24) % 2 == 0 { Rgba::hex(0x5A1010) } else { Rgba::hex(0x3A0A0A) }
         });
         let scale = (height / 120).max(1);
-        let title = "MEDIA HORS LIGNE";
+        // The bitmap font is Latin only: a translation it cannot draw stays in English.
+        let title = match rveg_core::tr!("MEDIA OFFLINE") {
+            t if crate::text::can_draw(t) => t,
+            _ => "MEDIA OFFLINE",
+        };
         let x = (width as i64 - text_width(title, scale * 2) as i64) / 2;
         draw_text(&mut image, x, height as i64 / 2 - 20 * scale as i64, scale * 2, Rgba::WHITE, title);
-        let reason: String = reason.chars().take(60).collect();
+        // Same for the reason given by the caller (translated there).
+        let reason: String = if crate::text::can_draw(reason) { reason } else { "MEDIA NOT FOUND" }.chars().take(60).collect();
         let x = (width as i64 - text_width(&reason, scale) as i64) / 2;
         draw_text(&mut image, x.max(4), height as i64 / 2 + 10 * scale as i64, scale, Rgba::hex(0xFFB0B0), &reason);
         OfflineMedia { image }
@@ -283,10 +289,10 @@ impl VideoSource for OfflineMedia {
     }
 }
 
-/// Générateur de média sous forme de plug-in (« Générateurs de médias »).
+/// Media generator as a plug-in ("Media Generators").
 pub trait VideoGenerator: Debug + Send + Sync {
     fn info(&self) -> &'static PluginInfo;
-    /// Crée la source à la taille et à la cadence demandées.
+    /// Creates the source at the requested size and frame rate.
     fn create(&self, p: &Params, width: u32, height: u32, rate: FrameRate) -> Arc<dyn VideoSource>;
 }
 
@@ -311,45 +317,45 @@ fn rgba(c: [f32; 4]) -> Rgba {
 
 static SOLID: PluginInfo = PluginInfo {
     id: "rveg.gen.solid",
-    name: "Couleur unie",
-    category: "Générateurs",
-    params: &[ParamSpec::color("color", "Couleur", [0.1, 0.1, 0.12, 1.0])],
+    name: n_("Solid color"),
+    category: n_("Generators"),
+    params: &[ParamSpec::color("color", n_("Color"), [0.1, 0.1, 0.12, 1.0])],
 };
-const CLOCK_RATES: &[&str] = &["30 i/s", "60 i/s", "120 i/s", "240 i/s"];
+const CLOCK_RATES: &[&str] = &[n_("30 fps"), n_("60 fps"), n_("120 fps"), n_("240 fps")];
 static CLOCK: PluginInfo = PluginInfo {
     id: "rveg.gen.clock",
-    name: "Mire horloge",
-    category: "Générateurs",
+    name: n_("Clock test pattern"),
+    category: n_("Generators"),
     params: &[
-        ParamSpec::color("accent", "Couleur de l'aiguille", [1.0, 0.42, 0.21, 1.0]),
-        ParamSpec::choice("rate", "Cadence", CLOCK_RATES, 3),
+        ParamSpec::color("accent", n_("Hand color"), [1.0, 0.42, 0.21, 1.0]),
+        ParamSpec::choice("rate", n_("Frame rate"), CLOCK_RATES, 3),
     ],
 };
-static PLASMA: PluginInfo = PluginInfo { id: "rveg.gen.plasma", name: "Plasma", category: "Générateurs", params: &[] };
+static PLASMA: PluginInfo = PluginInfo { id: "rveg.gen.plasma", name: n_("Plasma"), category: n_("Generators"), params: &[] };
 static TEXT: PluginInfo = PluginInfo {
     id: "rveg.gen.text",
-    name: "Texte",
-    category: "Générateurs",
+    name: n_("Text"),
+    category: n_("Generators"),
     params: &[
-        ParamSpec::text("text", "Texte", "TITRE"),
-        ParamSpec::float("size", "Taille", "", 1.0, 20.0, 4.0),
-        ParamSpec::color("color", "Couleur", [1.0, 1.0, 1.0, 1.0]),
-        ParamSpec::color("background", "Fond", [0.0, 0.0, 0.0, 0.55]),
+        ParamSpec::text("text", n_("Text"), "TITLE"),
+        ParamSpec::float("size", n_("Size"), "", 1.0, 20.0, 4.0),
+        ParamSpec::color("color", n_("Color"), [1.0, 1.0, 1.0, 1.0]),
+        ParamSpec::color("background", n_("Background"), [0.0, 0.0, 0.0, 0.55]),
     ],
 };
-static LANDSCAPE: PluginInfo = PluginInfo { id: "rveg.gen.landscape", name: "Paysage (photo test)", category: "Générateurs", params: &[] };
+static LANDSCAPE: PluginInfo = PluginInfo { id: "rveg.gen.landscape", name: n_("Landscape (test photo)"), category: n_("Generators"), params: &[] };
 static CHECKER: PluginInfo = PluginInfo {
     id: "rveg.gen.checker",
-    name: "Damier",
-    category: "Générateurs",
+    name: n_("Checkerboard"),
+    category: n_("Generators"),
     params: &[
-        ParamSpec::float("cell", "Taille des cases", "px", 2.0, 512.0, 40.0),
-        ParamSpec::color("a", "Couleur 1", [0.9, 0.9, 0.9, 1.0]),
-        ParamSpec::color("b", "Couleur 2", [0.2, 0.2, 0.2, 1.0]),
+        ParamSpec::float("cell", n_("Square size"), n_("px"), 2.0, 512.0, 40.0),
+        ParamSpec::color("a", n_("Color 1"), [0.9, 0.9, 0.9, 1.0]),
+        ParamSpec::color("b", n_("Color 2"), [0.2, 0.2, 0.2, 1.0]),
     ],
 };
 
-/// Tous les générateurs intégrés.
+/// All built-in generators.
 pub fn builtin() -> Vec<Arc<dyn VideoGenerator>> {
     let g = |info: &'static PluginInfo, create: fn(&Params, u32, u32, FrameRate) -> Arc<dyn VideoSource>| -> Arc<dyn VideoGenerator> {
         Arc::new(BuiltinGenerator { info, create })
@@ -390,7 +396,7 @@ mod tests {
     #[test]
     fn generators_are_random_access() {
         let clock = ClockPattern { width: 64, height: 36, rate: FrameRate::FPS_60, accent: Rgba::WHITE };
-        // Même index → même image, quel que soit l'ordre des demandes.
+        // Same index → same frame, whatever the order of requests.
         let a = clock.frame(17);
         let _ = clock.frame(3);
         assert_eq!(a, clock.frame(17));

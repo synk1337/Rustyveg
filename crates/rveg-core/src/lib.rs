@@ -1,15 +1,17 @@
 //! # rveg-core
 //!
-//! Fondations de Rustyveg :
+//! Foundations of Rustyveg:
 //!
-//! - [`Time`] / [`FrameRate`] : temps entier exact (flicks), jamais de dérive ;
-//! - [`Curve`] : les six formes d'interpolation (linéaire, rapide, lente, douce, nette, maintien) ;
-//! - [`Envelope`] : enveloppes et images clés génériques, pour tout paramètre animable ;
-//! - [`params`] : paramètres déclaratifs des plug-ins et lecture sûre de leurs valeurs ;
-//! - [`VelocityMap`] : l'enveloppe de vélocité (remappage temporel) et son intégrale exacte.
+//! - [`Time`] / [`FrameRate`]: exact integer time (flicks), never any drift;
+//! - [`Curve`]: the six interpolation shapes (linear, fast, slow, smooth, sharp, hold);
+//! - [`Envelope`]: generic envelopes and keyframes, for any animatable parameter;
+//! - [`params`]: declarative plug-in parameters and safe reading of their values;
+//! - [`VelocityMap`]: the velocity envelope (time remapping) and its exact integral;
+//! - [`i18n`]: interface translations (English at the source, gettext catalogs).
 
 pub mod curve;
 pub mod envelope;
+pub mod i18n;
 pub mod params;
 pub mod time;
 pub mod velocity;

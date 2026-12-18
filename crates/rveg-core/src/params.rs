@@ -1,11 +1,11 @@
-//! Paramètres déclaratifs des plug-ins (effets, transitions, générateurs).
+//! Declarative plug-in parameters (effects, transitions, generators).
 //!
-//! Un plug-in **déclare** ses paramètres ([`ParamSpec`] : identifiant, libellé, bornes, défaut).
-//! Le projet ne stocke que les **valeurs** ([`ParamValues`]), par identifiant. Conséquences :
-//! - l'interface génère automatiquement la fenêtre de réglages de n'importe quel effet ;
-//! - un fichier de projet reste lisible et ne dépend pas de la structure interne du code ;
-//! - une valeur absente prend le défaut, une valeur hors bornes ou corrompue est ramenée dans les
-//!   bornes : un fichier abîmé ne peut pas bloquer le rendu (flou de rayon 10⁹, NaN…).
+//! A plug-in **declares** its parameters ([`ParamSpec`]: identifier, label, bounds, default).
+//! The project only stores the **values** ([`ParamValues`]), by identifier. Consequences:
+//! - the UI automatically generates the settings window of any effect;
+//! - a project file stays readable and does not depend on the internal structure of the code;
+//! - a missing value takes the default, an out-of-range or corrupted value is clamped into the
+//!   bounds: a damaged file cannot block rendering (blur radius of 10⁹, NaN…).
 
 use std::collections::BTreeMap;
 
@@ -13,24 +13,24 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Envelope, Time};
 
-/// Nature et bornes d'un paramètre.
+/// Kind and bounds of a parameter.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ParamKind {
-    /// Réel animable.
+    /// Animatable real number.
     Float { min: f32, max: f32, default: f32 },
     Toggle { default: bool },
-    /// Couleur droite RVBA (0..1).
+    /// Straight (non-premultiplied) RGBA color (0..1).
     Color { default: [f32; 4] },
     Choice { options: &'static [&'static str], default: u32 },
     Text { default: &'static str },
 }
 
-/// Déclaration d'un paramètre.
+/// Declaration of a parameter.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParamSpec {
     pub id: &'static str,
     pub label: &'static str,
-    /// Unité affichée (« px », « dB », « % »…).
+    /// Displayed unit ("px", "dB", "%"…).
     pub unit: &'static str,
     pub kind: ParamKind,
 }
@@ -56,7 +56,7 @@ impl ParamSpec {
         ParamSpec { id, label, unit: "", kind: ParamKind::Text { default } }
     }
 
-    /// Valeur par défaut, sous la forme stockée dans un projet.
+    /// Default value, in the form stored in a project.
     pub fn default_value(&self) -> ParamValue {
         match &self.kind {
             ParamKind::Float { default, .. } => ParamValue::Float(Envelope::constant(*default)),
@@ -68,7 +68,7 @@ impl ParamSpec {
     }
 }
 
-/// Valeur stockée dans un projet.
+/// Value stored in a project.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ParamValue {
@@ -109,21 +109,21 @@ impl From<&str> for ParamValue {
     }
 }
 
-/// Valeurs d'une instance de plug-in, par identifiant de paramètre (ordre stable dans le fichier).
+/// Values of a plug-in instance, by parameter identifier (stable order in the file).
 pub type ParamValues = BTreeMap<String, ParamValue>;
 
-/// Construit des valeurs à partir de paires `(id, valeur)`.
+/// Builds values from `(id, value)` pairs.
 pub fn values<const N: usize>(pairs: [(&str, ParamValue); N]) -> ParamValues {
     pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
 
-/// Toutes les valeurs par défaut d'une liste de paramètres.
+/// All the default values of a parameter list.
 pub fn defaults(specs: &[ParamSpec]) -> ParamValues {
     specs.iter().map(|s| (s.id.to_owned(), s.default_value())).collect()
 }
 
-/// Lecture sûre des valeurs d'une instance : défaut si absent ou d'un mauvais type, bornes
-/// appliquées, NaN remplacé par le défaut.
+/// Safe reading of an instance's values: default if missing or of the wrong type, bounds
+/// applied, NaN replaced by the default.
 #[derive(Copy, Clone, Debug)]
 pub struct Params<'a> {
     specs: &'a [ParamSpec],
@@ -139,13 +139,13 @@ impl<'a> Params<'a> {
         self.specs
             .iter()
             .find(|s| s.id == id)
-            .unwrap_or_else(|| panic!("paramètre « {id} » non déclaré par le plug-in"))
+            .unwrap_or_else(|| panic!("parameter “{id}” not declared by the plug-in"))
     }
 
-    /// Réel à l'instant `t` (temps local au propriétaire du plug-in).
+    /// Real number at instant `t` (time local to the plug-in's owner).
     pub fn float(&self, id: &str, t: Time) -> f32 {
         let ParamKind::Float { min, max, default } = self.spec(id).kind else {
-            panic!("« {id} » n'est pas un réel");
+            panic!("“{id}” is not a number");
         };
         let v = match self.values.get(id) {
             Some(ParamValue::Float(env)) => env.value_at(t),
@@ -158,7 +158,7 @@ impl<'a> Params<'a> {
         match (self.values.get(id), &self.spec(id).kind) {
             (Some(ParamValue::Toggle(v)), _) => *v,
             (_, ParamKind::Toggle { default }) => *default,
-            _ => panic!("« {id} » n'est pas une case à cocher"),
+            _ => panic!("“{id}” is not a checkbox"),
         }
     }
 
@@ -166,7 +166,7 @@ impl<'a> Params<'a> {
         match (self.values.get(id), &self.spec(id).kind) {
             (Some(ParamValue::Color(c)), _) if c.iter().all(|v| v.is_finite()) => c.map(|v| v.clamp(0.0, 1.0)),
             (_, ParamKind::Color { default }) => *default,
-            _ => panic!("« {id} » n'est pas une couleur"),
+            _ => panic!("“{id}” is not a color"),
         }
     }
 
@@ -176,7 +176,7 @@ impl<'a> Params<'a> {
                 Some(ParamValue::Choice(c)) if (*c as usize) < options.len() => *c,
                 _ => *default,
             },
-            _ => panic!("« {id} » n'est pas une liste de choix"),
+            _ => panic!("“{id}” is not a choice list"),
         }
     }
 
@@ -184,24 +184,24 @@ impl<'a> Params<'a> {
         match (self.values.get(id), &self.spec(id).kind) {
             (Some(ParamValue::Text(s)), _) => s,
             (_, ParamKind::Text { default }) => default,
-            _ => panic!("« {id} » n'est pas un texte"),
+            _ => panic!("“{id}” is not a text"),
         }
     }
 }
 
-/// Fiche d'identité d'un plug-in.
+/// Identity card of a plug-in.
 #[derive(Debug)]
 pub struct PluginInfo {
-    /// Identifiant stable écrit dans les fichiers (`"rveg.gaussian_blur"`).
+    /// Stable identifier written in files (`"rveg.gaussian_blur"`).
     pub id: &'static str,
-    /// Nom affiché.
+    /// Display name.
     pub name: &'static str,
-    /// Catégorie dans le navigateur (« Flou », « Couleur »…).
+    /// Category in the browser ("Blur", "Color"…).
     pub category: &'static str,
     pub params: &'static [ParamSpec],
 }
 
-/// Référence à un plug-in dans un projet : identifiant + valeurs.
+/// Reference to a plug-in in a project: identifier + values.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PluginRef {
     pub plugin: String,
@@ -224,7 +224,7 @@ impl PluginRef {
         PluginRef { plugin: plugin.to_owned(), enabled: true, params }
     }
 
-    /// Instance avec tous les paramètres à leur valeur par défaut.
+    /// Instance with all parameters at their default value.
     pub fn with_defaults(info: &PluginInfo) -> Self {
         PluginRef::new(info.id, defaults(info.params))
     }
@@ -236,11 +236,11 @@ mod tests {
     use crate::Curve;
 
     const SPECS: &[ParamSpec] = &[
-        ParamSpec::float("radius", "Rayon", "px", 0.0, 100.0, 6.0),
-        ParamSpec::toggle("invert", "Inverser", false),
-        ParamSpec::color("tint", "Teinte", [1.0, 1.0, 1.0, 1.0]),
+        ParamSpec::float("radius", "Radius", "px", 0.0, 100.0, 6.0),
+        ParamSpec::toggle("invert", "Invert", false),
+        ParamSpec::color("tint", "Tint", [1.0, 1.0, 1.0, 1.0]),
         ParamSpec::choice("mode", "Mode", &["A", "B", "C"], 1),
-        ParamSpec::text("label", "Texte", "BONJOUR"),
+        ParamSpec::text("label", "Text", "HELLO"),
     ];
 
     #[test]
@@ -250,7 +250,7 @@ mod tests {
         assert_eq!(p.float("radius", Time::ZERO), 6.0);
         assert!(!p.toggle("invert"));
         assert_eq!(p.choice("mode"), 1);
-        assert_eq!(p.text("label"), "BONJOUR");
+        assert_eq!(p.text("label"), "HELLO");
     }
 
     #[test]
@@ -259,7 +259,7 @@ mod tests {
             ("radius", 1e9.into()),
             ("tint", [2.0, -1.0, 0.5, f32::NAN].into()),
             ("mode", ParamValue::Choice(99)),
-            ("invert", 3.0.into()), // mauvais type → défaut
+            ("invert", 3.0.into()), // wrong type → default
         ]);
         let p = Params::new(SPECS, &v);
         assert_eq!(p.float("radius", Time::ZERO), 100.0);
@@ -273,13 +273,13 @@ mod tests {
     #[test]
     fn animated_values_and_json_round_trip() {
         let env = Envelope::ramp(Time::ZERO, 0.0, Time::from_seconds(2.0), 50.0, Curve::Linear);
-        let r = PluginRef::new("rveg.blur", values([("radius", env.into()), ("label", "SALUT".into())]));
+        let r = PluginRef::new("rveg.blur", values([("radius", env.into()), ("label", "HI".into())]));
         let json = serde_json::to_string(&r).unwrap();
         let back: PluginRef = serde_json::from_str(&json).unwrap();
         assert_eq!(back, r);
         let p = Params::new(SPECS, &back.params);
         assert_eq!(p.float("radius", Time::from_seconds(1.0)), 25.0);
-        assert!(!json.contains("enabled"), "valeur par défaut omise : {json}");
+        assert!(!json.contains("enabled"), "default value omitted: {json}");
     }
 
     #[test]

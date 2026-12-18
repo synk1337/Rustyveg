@@ -1,14 +1,14 @@
 //! # rveg-engine
 //!
-//! Le projet (modèle sérialisable), le registre des plug-ins, les médias ouverts, l'historique,
-//! et les moteurs de rendu qui assemblent vélocité, Pan/Crop, transitions, effets vidéo et
-//! chaîne audio.
+//! The project (serializable model), the plug-in registry, the open media, the history,
+//! and the render engines that assemble velocity, Pan/Crop, transitions, video effects and the
+//! audio chain.
 //!
-//! Ordre de traitement d'un événement vidéo :
+//! Processing order of a video event:
 //!
 //! ```text
-//! média ─▶ vélocité/rééchantillonnage ─▶ FX d'événement ─▶ Pan/Crop ─▶ fondu / transition
-//!       ─▶ FX de piste ─▶ opacité + mode de fusion ─▶ composition ─▶ FX de sortie
+//! media ─▶ velocity/resampling ─▶ event FX ─▶ Pan/Crop ─▶ fade / transition
+//!       ─▶ track FX ─▶ opacity + blend mode ─▶ compositing ─▶ output FX
 //! ```
 
 pub mod demo;

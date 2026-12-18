@@ -1,36 +1,36 @@
-//! Enveloppe de vélocité : remappage temporel d'un événement vidéo (priorité n°1).
+//! Velocity envelope: time remapping of a video event (priority #1).
 //!
-//! Comme dans Vegas, l'enveloppe donne la vitesse de lecture instantanée `v(t)` en fonction du
-//! temps local de l'événement : `1.0` = 100 %, `0.0` = arrêt sur image, `-1.0` = lecture inverse.
-//! La plage est celle de Vegas : −100 % à +1000 %.
+//! As in Vegas, the envelope gives the instantaneous playback speed `v(t)` as a function of the
+//! event's local time: `1.0` = 100 %, `0.0` = freeze frame, `-1.0` = reverse playback.
+//! The range is Vegas's: −100 % to +1000 %.
 //!
-//! La position dans le média est l'**intégrale** de la vitesse :
+//! The position in the media is the **integral** of the speed:
 //!
 //! ```text
-//! source(t) = décalage de prise + débit × ∫₀ᵗ v(τ) dτ
+//! source(t) = take offset + rate × ∫₀ᵗ v(τ) dτ
 //! ```
 //!
-//! Chaque forme de [`Curve`] est un polynôme de degré ≤ 3, donc la règle de Simpson sur un seul
-//! intervalle donne l'intégrale **exacte** de chaque segment. On précalcule l'intégrale cumulée à
-//! chaque clé : une évaluation coûte une recherche dichotomique + 3 évaluations de courbe, et la
-//! position reste exacte même après des heures de média (pas d'accumulation d'erreurs).
+//! Every [`Curve`] shape is a polynomial of degree ≤ 3, so Simpson's rule over a single interval
+//! gives the **exact** integral of each segment. The cumulative integral is precomputed at each
+//! key: an evaluation costs one binary search + 3 curve evaluations, and the position stays exact
+//! even after hours of media (no error accumulation).
 
 use crate::{Curve, Envelope, Keyframe, Time};
 
-/// Vitesse minimale (−100 %, lecture inverse).
+/// Minimum speed (−100 %, reverse playback).
 pub const MIN_VELOCITY: f64 = -1.0;
-/// Vitesse maximale (+1000 %).
+/// Maximum speed (+1000 %).
 pub const MAX_VELOCITY: f64 = 10.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct VelocityMap {
     envelope: Envelope<f64>,
-    /// `cumulative[i]` = ∫ v de la clé 0 à la clé `i`, en secondes de média.
+    /// `cumulative[i]` = ∫ v from key 0 to key `i`, in seconds of media.
     cumulative: Vec<f64>,
 }
 
 impl VelocityMap {
-    /// Construit la carte ; les vitesses hors plage sont ramenées dans [−100 %, +1000 %].
+    /// Builds the map; speeds outside the range are clamped into [−100 %, +1000 %].
     pub fn new(envelope: Envelope<f64>) -> Self {
         let envelope = Envelope::from_keys(envelope.keys().iter().map(|k| Keyframe {
             value: k.value.clamp(MIN_VELOCITY, MAX_VELOCITY),
@@ -52,17 +52,17 @@ impl VelocityMap {
         &self.envelope
     }
 
-    /// Vitesse instantanée (1.0 = 100 %).
+    /// Instantaneous speed (1.0 = 100 %).
     pub fn velocity_at(&self, t: Time) -> f64 {
         self.envelope.value_at(t)
     }
 
-    /// Avance dans le média, en secondes, entre le début de l'événement et l'instant local `t`.
+    /// Advance in the media, in seconds, between the start of the event and local instant `t`.
     pub fn source_offset(&self, t: Time) -> f64 {
         self.antiderivative(t) - self.antiderivative(Time::ZERO)
     }
 
-    /// Primitive `F(t) = ∫ v` depuis la première clé.
+    /// Primitive `F(t) = ∫ v` from the first key.
     fn antiderivative(&self, t: Time) -> f64 {
         let keys = self.envelope.keys();
         let first = &keys[0];
@@ -78,7 +78,7 @@ impl VelocityMap {
     }
 }
 
-/// ∫ de `a.time` à `t` (avec `a.time ≤ t ≤ b.time`) de la vitesse interpolée entre `a` et `b`.
+/// ∫ from `a.time` to `t` (with `a.time ≤ t ≤ b.time`) of the speed interpolated between `a` and `b`.
 fn segment_integral(a: &Keyframe<f64>, b: &Keyframe<f64>, t: Time) -> f64 {
     let span = (b.time - a.time).seconds();
     let h = (t - a.time).seconds();
@@ -89,7 +89,7 @@ fn segment_integral(a: &Keyframe<f64>, b: &Keyframe<f64>, t: Time) -> f64 {
         return a.value * h;
     }
     let v = |dt: f64| a.value + (b.value - a.value) * a.curve.shape(dt / span);
-    // Simpson : exact pour un polynôme de degré ≤ 3.
+    // Simpson: exact for a polynomial of degree ≤ 3.
     h / 6.0 * (v(0.0) + 4.0 * v(h / 2.0) + v(h))
 }
 
@@ -115,11 +115,11 @@ mod tests {
 
     #[test]
     fn linear_ramp_is_trapezoid() {
-        // 100 % → 300 % sur 2 s : v(t) = 1 + t.
+        // 100 % → 300 % over 2 s: v(t) = 1 + t.
         let map = VelocityMap::new(Envelope::ramp(s(0.0), 1.0, s(2.0), 3.0, Curve::Linear));
         assert!(close(map.source_offset(s(1.0)), 1.5));
         assert!(close(map.source_offset(s(2.0)), 4.0));
-        // Après la dernière clé : 300 % constant.
+        // After the last key: constant 300 %.
         assert!(close(map.source_offset(s(3.0)), 7.0));
     }
 
@@ -144,9 +144,9 @@ mod tests {
         }
     }
 
-    /// Images source montrées par Vegas Pro 2026 (30 im/s, rééchantillonnage désactivé) pour une
-    /// vitesse qui passe de 100 % à 300 % en 1 s selon chaque courbe, puis reste à 300 %. Vegas
-    /// prend l'image source qui couvre l'instant (partie entière), comme `Resample::Nearest`.
+    /// Source frames shown by Vegas Pro 2026 (30 fps, resampling disabled) for a speed that goes
+    /// from 100 % to 300 % in 1 s along each curve, then stays at 300 %. Vegas takes the source
+    /// frame that covers the instant (integer part), like `Resample::Nearest`.
     #[test]
     fn frames_match_vegas_2026_renders() {
         let measured: [(Curve, [i64; 41]); 5] = [
@@ -160,14 +160,14 @@ mod tests {
             let map = VelocityMap::new(Envelope::ramp(s(0.0), 1.0, s(1.0), 3.0, curve));
             for (n, want) in frames.iter().enumerate() {
                 let got = (map.source_offset(s(n as f64 / 30.0)) * 30.0 + 1e-6).floor() as i64;
-                assert_eq!(got, *want, "{curve:?}, image {n}");
+                assert_eq!(got, *want, "{curve:?}, frame {n}");
             }
         }
     }
 
     #[test]
     fn keys_after_event_start() {
-        // Avant la première clé, la vitesse vaut celle de la première clé.
+        // Before the first key, the speed equals that of the first key.
         let map = VelocityMap::new(Envelope::constant(2.0).key(s(1.0), 2.0, Curve::Linear));
         assert!(close(map.source_offset(s(0.5)), 1.0));
         assert!(close(map.source_offset(s(1.5)), 3.0));
@@ -180,7 +180,7 @@ mod tests {
             Keyframe::at(1.0, 0.0, Curve::Hold),
             Keyframe::at(2.0, -1.0, Curve::Hold),
         ]));
-        // 1 s de lecture, 1 s figée, puis recul.
+        // 1 s of playback, 1 s frozen, then backwards.
         assert!(close(map.source_offset(s(1.0)), 1.0));
         assert!(close(map.source_offset(s(2.0)), 1.0));
         assert!(close(map.source_offset(s(2.5)), 0.5));

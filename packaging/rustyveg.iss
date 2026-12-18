@@ -1,10 +1,13 @@
-﻿; Installeur Windows de Rustyveg (Inno Setup 6), construit par packaging/package.ps1 :
+﻿; Windows installer of Rustyveg (Inno Setup 6), built by packaging/package.ps1:
 ;   ISCC /DVersion=0.1.0 /DNumericVersion=0.1.0.0 /DSourceDir=... /DOutputDir=... rustyveg.iss
 ;
-; Installation par utilisateur, sans droits d'administrateur (%LOCALAPPDATA%\Programs\Rustyveg).
-; La mise à jour automatique de l'éditeur lance ce même installeur en silence :
-;   Rustyveg-x.y.z-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- [/OUVRIR=projet.rveg]
-; puis l'éditeur est relancé, sur le projet donné par /OUVRIR.
+; Per-user install, no administrator rights (%LOCALAPPDATA%\Programs\Rustyveg).
+; The editor's automatic update runs this same installer silently:
+;   Rustyveg-x.y.z-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- [/OUVRIR=project.rveg]
+; then the editor starts again, on the project given by /OUVRIR.
+;
+; The installer speaks the 12 languages of Rustyveg when Inno Setup ships their messages
+; (a language whose .isl file is missing is left out instead of failing the build).
 
 #ifndef Version
   #define Version "0.0.0"
@@ -26,13 +29,13 @@ AppId={{6E0B7C1F-3A9D-4F52-8C47-2D1E9B5A7F30}
 AppName=Rustyveg
 AppVersion={#Version}
 AppVerName=Rustyveg {#Version}
-AppPublisher=Les contributeurs de Rustyveg
+AppPublisher=The Rustyveg contributors
 AppPublisherURL={#Repo}
 AppSupportURL={#Repo}/issues
 AppUpdatesURL={#Repo}/releases
 VersionInfoVersion={#NumericVersion}
 VersionInfoProductName=Rustyveg
-VersionInfoDescription=Installeur de Rustyveg
+VersionInfoDescription=Rustyveg installer
 DefaultDirName={autopf}\Rustyveg
 DefaultGroupName=Rustyveg
 DisableProgramGroupPage=yes
@@ -55,18 +58,113 @@ CloseApplications=yes
 RestartApplications=no
 
 [Languages]
-Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+; English first: the language used when Windows' language is not one of these.
 Name: "en"; MessagesFile: "compiler:Default.isl"
+#if FileExists(AddBackslash(CompilerPath) + "Languages\French.isl")
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Spanish.isl")
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\BrazilianPortuguese.isl")
+Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\German.isl")
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Italian.isl")
+Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Polish.isl")
+Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Turkish.isl")
+Name: "tr"; MessagesFile: "compiler:Languages\Turkish.isl"
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Russian.isl")
+Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Japanese.isl")
+Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Korean.isl")
+Name: "ko"; MessagesFile: "compiler:Languages\Korean.isl"
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\ChineseSimplified.isl")
+Name: "zhcn"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+#endif
 
 [CustomMessages]
-fr.Associate=Ouvrir les projets .rveg avec Rustyveg
 en.Associate=Open .rveg projects with Rustyveg
-fr.ProjectType=Projet Rustyveg
 en.ProjectType=Rustyveg project
-fr.FfmpegTask=Installer FFmpeg avec winget (nécessaire pour importer et exporter vos vidéos)
 en.FfmpegTask=Install FFmpeg with winget (needed to import and export videos)
-fr.InstallingFfmpeg=Installation de FFmpeg…
 en.InstallingFfmpeg=Installing FFmpeg…
+#if FileExists(AddBackslash(CompilerPath) + "Languages\French.isl")
+fr.Associate=Ouvrir les projets .rveg avec Rustyveg
+fr.ProjectType=Projet Rustyveg
+fr.FfmpegTask=Installer FFmpeg avec winget (nécessaire pour importer et exporter vos vidéos)
+fr.InstallingFfmpeg=Installation de FFmpeg…
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Spanish.isl")
+es.Associate=Abrir los proyectos .rveg con Rustyveg
+es.ProjectType=Proyecto de Rustyveg
+es.FfmpegTask=Instalar FFmpeg con winget (necesario para importar y exportar vídeos)
+es.InstallingFfmpeg=Instalando FFmpeg…
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\BrazilianPortuguese.isl")
+ptbr.Associate=Abrir os projetos .rveg com o Rustyveg
+ptbr.ProjectType=Projeto do Rustyveg
+ptbr.FfmpegTask=Instalar o FFmpeg com o winget (necessário para importar e exportar vídeos)
+ptbr.InstallingFfmpeg=Instalando o FFmpeg…
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\German.isl")
+de.Associate=.rveg-Projekte mit Rustyveg öffnen
+de.ProjectType=Rustyveg-Projekt
+de.FfmpegTask=FFmpeg mit winget installieren (zum Importieren und Exportieren von Videos nötig)
+de.InstallingFfmpeg=FFmpeg wird installiert…
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Italian.isl")
+it.Associate=Apri i progetti .rveg con Rustyveg
+it.ProjectType=Progetto Rustyveg
+it.FfmpegTask=Installa FFmpeg con winget (necessario per importare ed esportare i video)
+it.InstallingFfmpeg=Installazione di FFmpeg…
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Polish.isl")
+pl.Associate=Otwieraj projekty .rveg w programie Rustyveg
+pl.ProjectType=Projekt Rustyveg
+pl.FfmpegTask=Zainstaluj FFmpeg za pomocą winget (potrzebny do importu i eksportu filmów)
+pl.InstallingFfmpeg=Instalowanie FFmpeg…
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Turkish.isl")
+tr.Associate=.rveg projelerini Rustyveg ile aç
+tr.ProjectType=Rustyveg projesi
+tr.FfmpegTask=FFmpeg'i winget ile yükle (videoları içe ve dışa aktarmak için gerekli)
+tr.InstallingFfmpeg=FFmpeg yükleniyor…
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Russian.isl")
+ru.Associate=Открывать проекты .rveg в Rustyveg
+ru.ProjectType=Проект Rustyveg
+ru.FfmpegTask=Установить FFmpeg через winget (нужен для импорта и экспорта видео)
+ru.InstallingFfmpeg=Установка FFmpeg…
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Japanese.isl")
+ja.Associate=.rveg プロジェクトを Rustyveg で開く
+ja.ProjectType=Rustyveg プロジェクト
+ja.FfmpegTask=winget で FFmpeg をインストール（動画の読み込みと書き出しに必要）
+ja.InstallingFfmpeg=FFmpeg をインストールしています…
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Korean.isl")
+ko.Associate=.rveg 프로젝트를 Rustyveg로 열기
+ko.ProjectType=Rustyveg 프로젝트
+ko.FfmpegTask=winget으로 FFmpeg 설치 (동영상 가져오기 및 내보내기에 필요)
+ko.InstallingFfmpeg=FFmpeg 설치 중…
+#endif
+#if FileExists(AddBackslash(CompilerPath) + "Languages\ChineseSimplified.isl")
+zhcn.Associate=使用 Rustyveg 打开 .rveg 项目
+zhcn.ProjectType=Rustyveg 项目
+zhcn.FfmpegTask=使用 winget 安装 FFmpeg（导入和导出视频所需）
+zhcn.InstallingFfmpeg=正在安装 FFmpeg…
+#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -92,13 +190,13 @@ Filename: "{app}\rustyveg.exe"; Parameters: """{param:OUVRIR}"""; Description: "
 Filename: "{app}\rustyveg.exe"; Description: "{cm:LaunchProgram,Rustyveg}"; Flags: nowait postinstall; Check: NoProject and Launch
 
 [Code]
-{ FFmpeg n'est proposé que s'il manque, et jamais pendant une mise à jour silencieuse. }
+{ FFmpeg is offered only if it is missing, and never during a silent update. }
 function NeedFfmpeg: Boolean;
 begin
   Result := (FileSearch('ffmpeg.exe', GetEnv('PATH')) = '') and (not WizardSilent);
 end;
 
-{ Projet à rouvrir après une mise à jour (/OUVRIR=chemin). }
+{ Project to reopen after an update (/OUVRIR=path). }
 function HasProject: Boolean;
 begin
   Result := ExpandConstant('{param:OUVRIR}') <> '';
@@ -109,7 +207,7 @@ begin
   Result := not HasProject;
 end;
 
-{ /LANCER=0 : ne pas lancer l'éditeur à la fin (essais automatiques). }
+{ /LANCER=0: do not start the editor at the end (automated tests). }
 function Launch: Boolean;
 begin
   Result := ExpandConstant('{param:LANCER|1}') <> '0';

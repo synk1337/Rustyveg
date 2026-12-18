@@ -1,15 +1,15 @@
-//! Moteur de rendu GPU : exécute sur la carte graphique (wgpu) le graphe de rendu du moteur
-//! ([`Node`]), avec les shaders WGSL de `rveg_video::gpu`.
+//! GPU render engine: runs the engine's render graph ([`Node`]) on the GPU (wgpu), with the WGSL
+//! shaders of `rveg_video::gpu`.
 //!
-//! Il rend la même image que le moteur CPU (tests GPU = CPU plus bas) : chaque passe est le
-//! portage d'une fonction CPU. Ce qui n'est pas encore porté (couches de correction, vue d'un
-//! masque, code temporel, plug-ins sans équivalent GPU) est calculé sur le processeur au milieu
-//! du graphe : l'image redescend, est traitée, puis remonte. Sans carte graphique utilisable, ou
-//! après une erreur de la carte, l'éditeur repasse sur le processeur.
+//! It renders the same frame as the CPU engine (the GPU = CPU tests below): each pass is a
+//! port of a CPU function. What is not ported yet (correction layers, mask view, timecode,
+//! plug-ins with no GPU equivalent) is computed on the CPU in the middle of the graph: the
+//! frame is read back, processed, then uploaded again. Without a usable GPU, or after a GPU
+//! error, the editor falls back to the CPU.
 //!
-//! Plusieurs fils de rendu partagent la carte : chacun lit ses sources (décodage) et les prépare
-//! en parallèle, puis les images sont calculées sur la carte tant que leur mémoire vidéo tient
-//! dans [`BUDGET`] (beaucoup de petites images à la fois, une seule très grande).
+//! Several render threads share the GPU: each reads its sources (decoding) and prepares them
+//! in parallel, then frames are computed on the GPU as long as their video memory fits in
+//! [`BUDGET`] (many small frames at once, a single very large one).
 
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,25 +21,27 @@ use eframe::egui;
 use eframe::wgpu;
 use eframe::wgpu::util::DeviceExt;
 use rveg_core::Params;
+use rveg_core::i18n::tr;
+use rveg_core::tr;
 use rveg_engine::{BlendMode, Node, Project, Quality, Runtime, plan_frame};
 use rveg_video::color::Hdr;
 use rveg_video::gpu::{self as wg, FxKernel, K, PARAMS};
 use rveg_video::{Direction, Frame, Rgba, Transition};
 
-/// Image pour l'écran et, en HDR, son signal (voir [`crate::preview`]).
+/// Frame for the screen and, in HDR, its signal (see [`crate::preview`]).
 pub type Picture = (egui::ColorImage, Option<egui::ColorImage>);
 
-/// Taille d'un tampon d'envoi (octets) : une image plus grande part en plusieurs morceaux.
+/// Size of an upload buffer (bytes): a larger frame is sent in several chunks.
 const STAGING: u64 = 16 << 20;
-/// Tampons d'envoi gardés pour les images suivantes.
+/// Upload buffers kept for the following frames.
 const STAGING_KEPT: usize = 24;
 
-/// Mémoire vidéo des images calculées en même temps (octets).
+/// Video memory of the frames computed at the same time (bytes).
 const BUDGET: u64 = 768 << 20;
-/// Mémoire gardée en réserve pour les images suivantes (octets).
+/// Memory kept in reserve for the following frames (bytes).
 const POOL_BYTES: u64 = 512 << 20;
 
-/// Passes du module principal (prélude + `kernels.wgsl`).
+/// Passes of the main module (prelude + `kernels.wgsl`).
 const KERNELS: [&str; 19] = [
     "downscale",
     "place",
@@ -62,7 +64,7 @@ const KERNELS: [&str; 19] = [
     "fx_shake",
 ];
 
-/// Attend un futur sur le fil courant (wgpu natif les résout sans boucle d'événements).
+/// Waits for a future on the current thread (native wgpu resolves them without an event loop).
 fn block_on<F: Future>(f: F) -> F::Output {
     struct Unpark(std::thread::Thread);
     impl Wake for Unpark {
@@ -84,9 +86,9 @@ fn block_on<F: Future>(f: F) -> F::Output {
 pub struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
-    /// Nom de la carte et de l'interface graphique (« NVIDIA GeForce … · Dx12 »).
+    /// Name of the GPU and of the graphics API ("NVIDIA GeForce … · Dx12").
     pub name: String,
-    /// Rendu logiciel (pas de vraie carte graphique) : plus lent que le moteur CPU.
+    /// Software rendering (no real GPU): slower than the CPU engine.
     pub software: bool,
     layout: wgpu::BindGroupLayout,
     display_layout: wgpu::BindGroupLayout,
@@ -95,17 +97,17 @@ pub struct Gpu {
     dummy: wgpu::Buffer,
     pool: Mutex<Vec<wgpu::Buffer>>,
     staging: Mutex<Vec<wgpu::Buffer>>,
-    /// Tampons d'envoi prêts à écrire (mémoire visible du processeur), réutilisés : une
-    /// mémoire neuve à chaque envoi coûte cher (mesuré : 133 Mo envoyés à 1,3 Go/s, contre
-    /// 12 Go/s dans une mémoire déjà servie).
+    /// Upload buffers ready to write (CPU-visible memory), reused: fresh memory for every
+    /// upload is expensive (measured: 133 MB uploaded at 1.3 GB/s, versus 12 GB/s into memory that
+    /// was already served).
     uploads: Arc<Mutex<Vec<wgpu::Buffer>>>,
-    /// Erreur de la carte (pilote, mémoire, carte perdue) : on ne s'en sert plus.
+    /// GPU error (driver, memory, device lost): it is no longer used.
     failed: Arc<Mutex<Option<String>>>,
-    /// Mémoire vidéo réservée par les images en cours (octets).
+    /// Video memory reserved by the frames in progress (bytes).
     slots: (Mutex<u64>, Condvar),
-    /// Images en cours de rendu (sur la carte ou en préparation).
+    /// Frames being rendered (on the GPU or being prepared).
     active: std::sync::atomic::AtomicUsize,
-    /// Plus grand tableau de pixels qu'une passe peut lire (octets).
+    /// Largest pixel array a pass can read (bytes).
     max_binding: u64,
 }
 
@@ -131,14 +133,14 @@ fn f32_bytes(v: &[f32]) -> Vec<u8> {
     v.iter().flat_map(|x| x.to_le_bytes()).collect()
 }
 
-/// Fils pour convertir une image : plusieurs quand la carte n'a qu'une ou deux images en cours
-/// (image par image, glisser), un seul quand beaucoup se rendent déjà en parallèle (export).
+/// Threads to convert a frame: several when the GPU has only one or two frames in progress
+/// (frame by frame, scrubbing), a single one when many are already rendering in parallel (export).
 fn threads_for(pixels: usize, active: usize) -> usize {
     if pixels < 1 << 16 || active > 2 { 1 } else { std::thread::available_parallelism().map_or(4, |n| n.get()).min(8) }
 }
 
-/// Écrit `px` dans `out` tels que les lit le GPU (4 flottants petit-boutistes par pixel), par
-/// petits morceaux : sans copie intermédiaire de toute l'image.
+/// Writes `px` into `out` as the GPU reads them (4 little-endian floats per pixel), in
+/// small chunks: without an intermediate copy of the whole frame.
 fn write_pixels(mut out: wgpu::WriteOnly<'_, [u8]>, px: &[Rgba]) {
     const N: usize = 1024;
     let mut tmp = [0u8; N * 16];
@@ -154,7 +156,7 @@ fn write_pixels(mut out: wgpu::WriteOnly<'_, [u8]>, px: &[Rgba]) {
     }
 }
 
-/// Image relue de la carte (4 flottants petit-boutistes par pixel).
+/// Frame read back from the GPU (4 little-endian floats per pixel).
 fn bytes_frame(w: u32, h: u32, bytes: &[u8], threads: usize) -> Frame {
     let mut frame = Frame::new(w, h);
     let f = |b: &[u8], i: usize| f32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
@@ -179,52 +181,52 @@ fn bytes_frame(w: u32, h: u32, bytes: &[u8], threads: usize) -> Frame {
 }
 
 impl Gpu {
-    /// Ouvre la carte graphique la plus puissante. `software` : accepter un rendu logiciel
-    /// (WARP…) faute de vraie carte (tests).
+    /// Opens the most powerful GPU. `software`: accept software rendering
+    /// (WARP…) when there is no real GPU (tests).
     pub fn new(software: bool) -> Result<Gpu, String> {
         let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
-        // WGPU_BACKEND=dx12, vulkan… : choisir l'interface graphique (dépannage).
+        // WGPU_BACKEND=dx12, vulkan…: choose the graphics API (troubleshooting).
         desc.backends = wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY);
         let instance = wgpu::Instance::new(desc);
         let options = |fallback| wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, force_fallback_adapter: fallback, ..Default::default() };
-        // Essais : RUSTYVEG_GPU_LOGICIEL=1 force le rendu logiciel (celui des machines d'intégration).
+        // Tests: RUSTYVEG_GPU_LOGICIEL=1 forces software rendering (that of the integration machines).
         let forced = software && std::env::var_os("RUSTYVEG_GPU_LOGICIEL").is_some();
         let adapter = match block_on(instance.request_adapter(&options(forced))) {
             Ok(a) => a,
-            Err(_) if software => block_on(instance.request_adapter(&options(true))).map_err(|e| format!("aucune carte graphique ({e})"))?,
-            Err(e) => return Err(format!("aucune carte graphique ({e})")),
+            Err(_) if software => block_on(instance.request_adapter(&options(true))).map_err(|e| tr!("no graphics card ({error})", error = e))?,
+            Err(e) => return Err(tr!("no graphics card ({error})", error = e)),
         };
         let info = adapter.get_info();
         let is_software = info.device_type == wgpu::DeviceType::Cpu;
         if is_software && !software {
-            return Err(format!("{} : rendu logiciel, plus lent que le processeur", info.name));
+            return Err(tr!("{name}: software rendering, slower than the CPU", name = info.name));
         }
         let limits = adapter.limits();
         let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor { label: Some("rustyveg"), required_limits: limits.clone(), ..Default::default() }))
-            .map_err(|e| format!("{} : {e}", info.name))?;
+            .map_err(|e| tr!("{name}: {error}", name = info.name, error = e))?;
         let failed: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
         let on_error = failed.clone();
         device.on_uncaptured_error(Arc::new(move |e: wgpu::Error| {
-            on_error.lock().expect("état de la carte").get_or_insert_with(|| e.to_string());
+            on_error.lock().expect("GPU state").get_or_insert_with(|| e.to_string());
         }));
         let on_lost = failed.clone();
         device.set_device_lost_callback(move |_, msg| {
-            on_lost.lock().expect("état de la carte").get_or_insert_with(|| format!("carte graphique perdue : {msg}"));
+            on_lost.lock().expect("GPU state").get_or_insert_with(|| tr!("graphics card lost: {message}", message = msg));
         });
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("passe"),
+            label: Some("pass"),
             entries: &[storage(0, true), storage(1, true), storage(2, false), uniform(3), storage(4, true)],
         });
         let display_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("affichage"),
+            label: Some("display"),
             entries: &[storage(0, true), storage(2, false), uniform(3), storage(4, true)],
         });
         let pipeline_layout = |l: &wgpu::BindGroupLayout| device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(l)], immediate_size: 0 });
         let module = |label: &str, src: String| device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(label), source: wgpu::ShaderSource::Wgsl(src.into()) });
         let kernels = module("passes", format!("{}\n{}", wg::PRELUDE, wg::KERNELS));
-        let grade = module("étalonnage", format!("{}\n{}", wg::PRELUDE, wg::GRADE));
-        let display = module("affichage", wg::DISPLAY.to_owned());
+        let grade = module("grade", format!("{}\n{}", wg::PRELUDE, wg::GRADE));
+        let display = module("display", wg::DISPLAY.to_owned());
         let (main, disp) = (pipeline_layout(&layout), pipeline_layout(&display_layout));
         let pipe = |m: &wgpu::ShaderModule, l: &wgpu::PipelineLayout, entry: &str| {
             device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
@@ -240,9 +242,9 @@ impl Gpu {
         pipes.push(("grade", pipe(&grade, &main, "grade")));
         let display = pipe(&display, &disp, "display");
         if let Some(e) = block_on(scope.pop()) {
-            return Err(format!("shaders refusés par {} : {e}", info.name));
+            return Err(tr!("shaders rejected by {name}: {error}", name = info.name, error = e));
         }
-        let dummy = device.create_buffer(&wgpu::BufferDescriptor { label: Some("vide"), size: 16, usage: wgpu::BufferUsages::STORAGE, mapped_at_creation: false });
+        let dummy = device.create_buffer(&wgpu::BufferDescriptor { label: Some("empty"), size: 16, usage: wgpu::BufferUsages::STORAGE, mapped_at_creation: false });
         let name = format!("{} · {:?}", info.name, info.backend);
         let max_binding = limits.max_storage_buffer_binding_size.min(limits.max_buffer_size);
         Ok(Gpu {
@@ -265,12 +267,12 @@ impl Gpu {
         })
     }
 
-    /// Erreur de la carte survenue depuis l'ouverture : il faut repasser sur le processeur.
+    /// GPU error since it was opened: the CPU must take over again.
     pub fn failure(&self) -> Option<String> {
-        self.failed.lock().expect("état de la carte").clone()
+        self.failed.lock().expect("GPU state").clone()
     }
 
-    /// Rend un graphe en image flottante (export, tests).
+    /// Renders a graph to a float frame (export, tests).
     pub fn render(&self, node: Node) -> Result<Frame, String> {
         let (w, h, data) = self.frame(node, |x, img| {
             let (w, h) = (img.w, img.h);
@@ -278,12 +280,12 @@ impl Gpu {
             x.free(img);
             Ok((w, h, data))
         })?;
-        // Conversion après avoir libéré la place sur la carte.
+        // Conversion after freeing the room on the GPU.
         let threads = threads_for((w * h) as usize, self.active.load(Ordering::Relaxed));
         Ok(bytes_frame(w, h, &data, threads))
     }
 
-    /// Rend un graphe en pixels pour l'écran de l'éditeur, et en HDR le signal des oscilloscopes.
+    /// Renders a graph to pixels for the editor screen, and in HDR the scopes signal.
     pub fn render_display(&self, node: Node, hdr: Option<&Hdr>) -> Result<Picture, String> {
         let (size, shown, signal) = self.frame(node, |x, img| {
             let shown = x.display(&img, hdr.map_or(0, |_| 1), hdr)?;
@@ -299,8 +301,8 @@ impl Gpu {
         Ok((image(shown), signal.map(image)))
     }
 
-    /// Une image : ses sources préparées, puis une place sur la carte pour calculer `node` et
-    /// relire le résultat avec `f` ; les erreurs de la carte relevées.
+    /// One frame: its sources prepared, then a slot on the GPU to compute `node` and
+    /// read the result back with `f`; GPU errors are collected.
     fn frame<T>(&self, node: Node, f: impl FnOnce(&mut Exec, Img) -> Result<T, String>) -> Result<T, String> {
         if let Some(e) = self.failure() {
             return Err(e);
@@ -312,15 +314,15 @@ impl Gpu {
     }
 
     fn frame_inner<T>(&self, node: Node, f: impl FnOnce(&mut Exec, Img) -> Result<T, String>) -> Result<T, String> {
-        // Les sources identiques (flou de mouvement d'une image fixe, même image de la vidéo)
-        // ne sont envoyées qu'une fois.
+        // Identical sources (motion blur of a still image, same frame of the video)
+        // are uploaded only once.
         let (sources, frames) = Sources::find(&node);
         let need = sources.peak;
         let (lock, cv) = &self.slots;
         {
-            let mut used = lock.lock().expect("places sur la carte");
+            let mut used = lock.lock().expect("GPU memory slots");
             while *used > 0 && *used + need > BUDGET {
-                used = cv.wait(used).expect("places sur la carte");
+                used = cv.wait(used).expect("GPU memory slots");
             }
             *used += need;
         }
@@ -342,11 +344,11 @@ impl Gpu {
         x.dead.extend(shared);
         x.submit();
         let errors = [block_on(validation.pop()), block_on(oom.pop())];
-        *lock.lock().expect("places sur la carte") -= need;
+        *lock.lock().expect("GPU memory slots") -= need;
         cv.notify_all();
         if let Some(e) = errors.into_iter().flatten().next() {
             let msg = e.to_string();
-            self.failed.lock().expect("état de la carte").get_or_insert_with(|| msg.clone());
+            self.failed.lock().expect("GPU state").get_or_insert_with(|| msg.clone());
             return Err(msg);
         }
         result
@@ -357,27 +359,27 @@ impl Gpu {
     }
 
     fn pipe(&self, entry: &str) -> &wgpu::ComputePipeline {
-        &self.pipes.iter().find(|(e, _)| *e == entry).expect("passe connue").1
+        &self.pipes.iter().find(|(e, _)| *e == entry).expect("known pass").1
     }
 
-    /// Un tampon d'envoi de [`STAGING`] octets, prêt à écrire.
+    /// An upload buffer of [`STAGING`] bytes, ready to write.
     fn upload_buffer(&self) -> wgpu::Buffer {
-        // Récupère les tampons que la carte a fini de lire.
+        // Take back the buffers the GPU has finished reading.
         let _ = self.device.poll(wgpu::PollType::Poll);
-        if let Some(b) = self.uploads.lock().expect("tampons d'envoi").pop() {
+        if let Some(b) = self.uploads.lock().expect("upload buffers").pop() {
             return b;
         }
         self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("envoi"),
+            label: Some("upload"),
             size: STAGING,
             usage: wgpu::BufferUsages::MAP_WRITE | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: true,
         })
     }
 
-    /// Tampon d'image d'au moins `bytes` octets (réserve, sinon neuf).
+    /// Frame buffer of at least `bytes` bytes (from the reserve, otherwise new).
     fn take(&self, bytes: u64) -> wgpu::Buffer {
-        let mut pool = self.pool.lock().expect("réserve d'images");
+        let mut pool = self.pool.lock().expect("image pool");
         if let Some(i) = pool.iter().position(|b| b.size() == bytes) {
             return pool.swap_remove(i);
         }
@@ -390,13 +392,13 @@ impl Gpu {
         })
     }
 
-    /// Rend des tampons à la réserve (seulement après l'envoi des commandes qui s'en servent).
+    /// Returns buffers to the reserve (only after submitting the commands that use them).
     fn give(&self, bufs: impl IntoIterator<Item = wgpu::Buffer>) {
-        let mut pool = self.pool.lock().expect("réserve d'images");
+        let mut pool = self.pool.lock().expect("image pool");
         for b in bufs {
             pool.push(b);
         }
-        // Les plus anciens partent d'abord si la réserve grossit trop.
+        // The oldest go first if the reserve grows too large.
         let mut total: u64 = pool.iter().map(|b| b.size()).sum();
         while total > POOL_BYTES && !pool.is_empty() {
             total -= pool.remove(0).size();
@@ -404,8 +406,8 @@ impl Gpu {
     }
 }
 
-/// Deux images identiques ? Une centaine de pixels répartis d'abord : deux images différentes
-/// sont écartées sans tout comparer.
+/// Two identical frames? About a hundred pixels spread out are compared first: two different
+/// frames are discarded without comparing everything.
 fn same(a: &Frame, b: &Frame) -> bool {
     if a.size() != b.size() {
         return false;
@@ -415,23 +417,23 @@ fn same(a: &Frame, b: &Frame) -> bool {
     (0..pa.len()).step_by(step).all(|i| pa[i] == pb[i]) && pa == pb
 }
 
-/// Une image sur la carte : `w × h` pixels RVBA flottants.
+/// A frame on the GPU: `w × h` floating-point RGBA pixels.
 struct Img {
     buf: wgpu::Buffer,
     w: u32,
     h: u32,
-    /// Source envoyée une fois et lue à plusieurs endroits : rendue à la fin de l'image.
+    /// Source uploaded once and read in several places: rendered at the end of the frame.
     shared: bool,
 }
 
-/// Sources d'un graphe, prêtes à envoyer : leurs octets, sans doublons.
+/// Sources of a graph, ready to upload: their bytes, without duplicates.
 struct Sources {
-    /// Pour chaque source, dans l'ordre où [`Exec::exec`] les rencontre : son envoi.
+    /// For each source, in the order [`Exec::exec`] meets them: its upload.
     order: Vec<usize>,
     next: usize,
     data: Vec<Upload>,
-    /// Mémoire vidéo estimée au plus fort du calcul : les sources, et quelques images de la
-    /// plus grande taille du graphe pour les étapes intermédiaires.
+    /// Video memory estimated at the peak of the computation: the sources, and a few frames of the
+    /// largest size in the graph for the intermediate steps.
     peak: u64,
 }
 
@@ -439,12 +441,12 @@ struct Upload {
     w: u32,
     h: u32,
     uses: usize,
-    /// La source sur la carte.
+    /// The source on the GPU.
     buf: Option<wgpu::Buffer>,
 }
 
 impl Sources {
-    /// Les sources de `node`, et les images à envoyer (une par source distincte).
+    /// The sources of `node`, and the frames to upload (one per distinct source).
     fn find(node: &Node) -> (Sources, Vec<&Frame>) {
         fn collect<'a>(node: &'a Node, out: &mut Vec<&'a Frame>, largest: &mut u64) {
             let mut collect = |n, out: &mut Vec<&'a Frame>| collect(n, out, largest);
@@ -492,7 +494,7 @@ impl Sources {
         (Sources { order, next: 0, data, peak: sources + 5 * largest }, unique.into_iter().map(|(f, _)| f).collect())
     }
 
-    /// La prochaine source du graphe (son envoi), dans l'ordre de parcours.
+    /// The next source of the graph (its upload), in traversal order.
     fn next(&mut self) -> Option<usize> {
         let i = self.order.get(self.next).copied();
         self.next += 1;
@@ -504,15 +506,15 @@ fn image_bytes(w: u32, h: u32) -> u64 {
     (w as u64 * h as u64 * 16).max(16)
 }
 
-/// Exécution d'un graphe : les passes s'enregistrent dans `enc`, envoyé à la fin ou quand une
-/// image doit redescendre.
+/// Execution of a graph: passes are recorded into `enc`, submitted at the end or when a
+/// frame has to be read back.
 struct Exec<'g> {
     gpu: &'g Gpu,
     enc: wgpu::CommandEncoder,
-    /// Images mortes depuis le dernier envoi : réutilisables par les passes de cet envoi
-    /// (les commandes s'exécutent dans l'ordre), pas pour un envoi de pixels.
+    /// Frames dead since the last submit: reusable by the passes of this submit
+    /// (commands run in order), not for a pixel upload.
     dead: Vec<wgpu::Buffer>,
-    /// Tampons d'envoi utilisés par les commandes en cours d'enregistrement.
+    /// Upload buffers used by the commands being recorded.
     staged: Vec<wgpu::Buffer>,
     sources: Sources,
 }
@@ -521,7 +523,7 @@ impl Exec<'_> {
     fn alloc(&mut self, w: u32, h: u32) -> Result<Img, String> {
         let bytes = image_bytes(w, h);
         if bytes > self.gpu.max_binding {
-            return Err(format!("image de {w}×{h} trop grande pour la carte"));
+            return Err(format!("{w}×{h} image too large for the GPU"));
         }
         let buf = match self.dead.iter().position(|b| b.size() == bytes) {
             Some(i) => self.dead.swap_remove(i),
@@ -536,7 +538,7 @@ impl Exec<'_> {
         }
     }
 
-    /// Source du graphe, déjà envoyée (partagée si elle revient plusieurs fois).
+    /// Graph source, already uploaded (shared if it comes back several times).
     fn source(&mut self, frame: Frame) -> Result<Img, String> {
         let Some(i) = self.sources.next() else { return self.upload(&frame) };
         let u = &mut self.sources.data[i];
@@ -556,13 +558,13 @@ impl Exec<'_> {
         Ok(Img { buf: self.send(frame)?, w, h, shared: false })
     }
 
-    /// Envoie une image dans un tampon neuf ou de la réserve : écrite dans des tampons d'envoi,
-    /// puis recopiée par la carte avant les passes suivantes.
+    /// Uploads a frame into a new buffer or one from the reserve: written into upload buffers,
+    /// then copied by the GPU before the following passes.
     fn send(&mut self, frame: &Frame) -> Result<wgpu::Buffer, String> {
         let (w, h) = frame.size();
         let bytes = image_bytes(w, h);
         if bytes > self.gpu.max_binding {
-            return Err(format!("image de {w}×{h} trop grande pour la carte"));
+            return Err(format!("{w}×{h} image too large for the GPU"));
         }
         let buf = self.gpu.take(bytes);
         const PIXELS: usize = STAGING as usize / 16;
@@ -577,16 +579,16 @@ impl Exec<'_> {
         Ok(buf)
     }
 
-    /// Envoie les commandes enregistrées ; les images mortes retournent à la réserve.
+    /// Submits the recorded commands; dead frames go back to the reserve.
     fn submit(&mut self) -> wgpu::SubmissionIndex {
         let enc = std::mem::replace(&mut self.enc, self.gpu.encoder());
         let index = self.gpu.queue.submit([enc.finish()]);
         self.gpu.give(self.dead.drain(..));
-        // Les tampons d'envoi reviennent dans la réserve quand la carte les a lus.
+        // Upload buffers return to the reserve once the GPU has read them.
         for staging in self.staged.drain(..) {
             let (pool, b) = (self.gpu.uploads.clone(), staging.clone());
             staging.map_async(wgpu::MapMode::Write, .., move |r| {
-                let mut pool = pool.lock().expect("tampons d'envoi");
+                let mut pool = pool.lock().expect("upload buffers");
                 if r.is_ok() && pool.len() < STAGING_KEPT {
                     pool.push(b);
                 }
@@ -595,14 +597,14 @@ impl Exec<'_> {
         index
     }
 
-    /// Relit `bytes` octets d'un tampon (attend la fin des calculs).
+    /// Reads back `bytes` bytes from a buffer (waits for the computations to finish).
     fn read(&mut self, buf: &wgpu::Buffer, bytes: u64) -> Result<Vec<u8>, String> {
         let staging = {
-            let mut pool = self.gpu.staging.lock().expect("réserve de relecture");
+            let mut pool = self.gpu.staging.lock().expect("readback pool");
             match pool.iter().position(|b| b.size() == bytes) {
                 Some(i) => pool.swap_remove(i),
                 None => self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("relecture"),
+                    label: Some("readback"),
                     size: bytes,
                     usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
                     mapped_at_creation: false,
@@ -632,11 +634,11 @@ impl Exec<'_> {
         match mapped {
             Some(Ok(())) => {}
             Some(Err(e)) => return Err(e.to_string()),
-            None => return Err("la carte graphique ne répond plus".into()),
+            None => return Err("the GPU no longer responds".into()),
         }
         let data = staging.get_mapped_range(..).map_err(|e| e.to_string())?.to_vec();
         staging.unmap();
-        let mut pool = self.gpu.staging.lock().expect("réserve de relecture");
+        let mut pool = self.gpu.staging.lock().expect("readback pool");
         if pool.len() < 8 {
             pool.push(staging);
         }
@@ -650,7 +652,7 @@ impl Exec<'_> {
         Ok(frame)
     }
 
-    /// Une passe : `out` ← `entry`(`a`, `b`) avec ses réglages (à partir de `K`) et ses tables.
+    /// A pass: `out` ← `entry`(`a`, `b`) with its settings (from `K`) and its tables.
     fn pass(&mut self, entry: &str, out: &Img, a: Option<&Img>, b: Option<&Img>, params: &[f32], tables: &[f32]) {
         let mut block = [0f32; PARAMS];
         block[..6].copy_from_slice(&[
@@ -680,7 +682,7 @@ impl Exec<'_> {
         cp.dispatch_workgroups(out.w.div_ceil(16), out.h.div_ceil(16), 1);
     }
 
-    /// Passe à une entrée vers une nouvelle image de même taille ; `a` est libérée.
+    /// Single-input pass into a new frame of the same size; `a` is freed.
     fn map(&mut self, entry: &str, a: Img, params: &[f32], tables: &[f32]) -> Result<Img, String> {
         let out = self.alloc(a.w, a.h)?;
         self.pass(entry, &out, Some(&a), None, params, tables);
@@ -688,7 +690,7 @@ impl Exec<'_> {
         Ok(out)
     }
 
-    /// Calcule `input` sur la carte, puis `f` sur le processeur (calcul pas encore porté).
+    /// Computes `input` on the GPU, then `f` on the CPU (computation not ported yet).
     fn on_cpu(&mut self, input: Node, f: impl FnOnce(&mut Frame)) -> Result<Img, String> {
         let mut frame = match input {
             Node::Image(frame) => {
@@ -761,7 +763,7 @@ impl Exec<'_> {
                         Ok(out)
                     }
                     None => {
-                        let t = fx.expect("transition sans équivalent GPU");
+                        let t = fx.expect("transition without a GPU equivalent");
                         let (fa, fb) = (self.download(ia)?, self.download(ib)?);
                         self.upload(&t.apply(&fa, &fb, progress, &Params::new(t.info().params, &params), &ctx))
                     }
@@ -824,7 +826,7 @@ impl Exec<'_> {
         }
     }
 
-    /// Flou gaussien séparable de `a` (gardée).
+    /// Separable Gaussian blur of `a` (kept).
     fn blur(&mut self, a: &Img, sigma: f32) -> Result<Img, String> {
         let kernel = rveg_video::fx::gaussian_kernel(sigma);
         let radius = (kernel.len() / 2) as f32;
@@ -890,7 +892,7 @@ impl Exec<'_> {
         }
     }
 
-    /// Pixels 8 bits (RVBA) pour l'écran : `mode` 0 SDR, 1 aperçu HDR, 2 signal HDR.
+    /// 8-bit pixels (RGBA) for the screen: `mode` 0 SDR, 1 HDR preview, 2 HDR signal.
     fn display(&mut self, img: &Img, mode: u32, hdr: Option<&Hdr>) -> Result<Vec<u8>, String> {
         let (w, h) = (img.w, img.h);
         let bytes = (w as u64 * h as u64 * 4).max(16);
@@ -916,7 +918,7 @@ impl Exec<'_> {
         ];
         let bg = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &self.gpu.display_layout, entries: &entries });
         {
-            let mut cp = self.enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("affichage"), timestamp_writes: None });
+            let mut cp = self.enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("display"), timestamp_writes: None });
             cp.set_pipeline(&self.gpu.display);
             cp.set_bind_group(0, &bg, &[]);
             cp.dispatch_workgroups(w.div_ceil(16), h.div_ceil(16), 1);
@@ -927,7 +929,7 @@ impl Exec<'_> {
     }
 }
 
-/// Réglages de la passe `transition` (voir `kernels.wgsl`).
+/// Settings of the `transition` pass (see `kernels.wgsl`).
 fn transition_params(t: Transition, progress: f32, w: u32, h: u32) -> Vec<f32> {
     let (wf, hf) = (w as f32, h as f32);
     match t {
@@ -952,11 +954,11 @@ fn transition_params(t: Transition, progress: f32, w: u32, h: u32) -> Vec<f32> {
     }
 }
 
-/// Carte partagée par l'éditeur, ouverte en arrière-plan au démarrage.
+/// GPU shared by the editor, opened in the background at startup.
 #[derive(Clone, Default)]
 pub struct Shared {
     state: Arc<Mutex<State>>,
-    /// Moteur choisi : carte graphique (si elle est prête) ou processeur.
+    /// Chosen engine: GPU (if it is ready) or CPU.
     pub enabled: Arc<AtomicBool>,
 }
 
@@ -969,8 +971,8 @@ enum State {
 }
 
 impl Shared {
-    /// Ouvre la carte sur un fil à part (la compilation des shaders prend un moment) ;
-    /// `enabled` : moteur choisi. `RUSTYVEG_GPU=0` ou `1` impose le processeur ou la carte.
+    /// Opens the GPU on a separate thread (shader compilation takes a while);
+    /// `enabled`: chosen engine. `RUSTYVEG_GPU=0` or `1` forces the CPU or the GPU.
     pub fn open(ctx: &egui::Context, enabled: bool) -> Shared {
         let shared = Shared::default();
         let enabled = match std::env::var("RUSTYVEG_GPU").as_deref() {
@@ -980,15 +982,15 @@ impl Shared {
         };
         shared.enabled.store(enabled, Ordering::Relaxed);
         let (state, ctx) = (shared.state.clone(), ctx.clone());
-        let _ = std::thread::Builder::new().name("carte-graphique".into()).spawn(move || {
-            let opened = std::panic::catch_unwind(|| Gpu::new(false)).unwrap_or_else(|_| Err("le pilote graphique a planté à l'ouverture".into()));
-            *state.lock().expect("carte graphique") = match opened {
+        let _ = std::thread::Builder::new().name("gpu-open".into()).spawn(move || {
+            let opened = std::panic::catch_unwind(|| Gpu::new(false)).unwrap_or_else(|_| Err(tr("the graphics driver crashed while opening").into()));
+            *state.lock().expect("GPU state") = match opened {
                 Ok(g) => {
-                    eprintln!("Rendu sur la carte graphique : {}", g.name);
+                    eprintln!("Rendering on the GPU: {}", g.name);
                     State::Ready(Arc::new(g))
                 }
                 Err(e) => {
-                    eprintln!("Carte graphique indisponible, rendu sur le processeur : {e}");
+                    eprintln!("GPU unavailable, rendering on the CPU: {e}");
                     State::Unavailable(e)
                 }
             };
@@ -997,19 +999,19 @@ impl Shared {
         shared
     }
 
-    /// La carte, si elle est prête, choisie et sans erreur.
+    /// The GPU, if it is ready, chosen and error-free.
     pub fn get(&self) -> Option<Arc<Gpu>> {
         if !self.enabled.load(Ordering::Relaxed) {
             return None;
         }
-        match &*self.state.lock().expect("carte graphique") {
+        match &*self.state.lock().expect("GPU state") {
             State::Ready(g) if g.failure().is_none() => Some(g.clone()),
             _ => None,
         }
     }
 
-    /// Image `index` de la timeline, sur la carte si possible (sinon sur le processeur) ;
-    /// `true` si la carte l'a rendue.
+    /// Frame `index` of the timeline, on the GPU if possible (otherwise on the CPU);
+    /// `true` if the GPU rendered it.
     pub fn render_frame(&self, project: &Project, rt: &Runtime, index: i64, q: Quality) -> (Frame, bool) {
         if let Some(g) = self.get()
             && let Ok(frame) = g.render(plan_frame(project, rt, index, q))
@@ -1019,7 +1021,7 @@ impl Shared {
         (rveg_engine::render_frame(project, rt, index, q), false)
     }
 
-    /// Image `index` prête pour l'écran de l'éditeur (voir [`crate::preview`]).
+    /// Frame `index` ready for the editor screen (see [`crate::preview`]).
     pub fn render_display(&self, project: &Project, rt: &Runtime, index: i64, q: Quality) -> (Picture, bool) {
         let hdr = project.settings.hdr.as_ref();
         if let Some(g) = self.get()
@@ -1031,19 +1033,19 @@ impl Shared {
         ((crate::preview::display_image(&frame, hdr), hdr.map(|h| crate::preview::signal_image(&frame, h))), false)
     }
 
-    /// La carte est-elle encore en cours d'ouverture ?
+    /// Is the GPU still opening?
     pub fn opening(&self) -> bool {
-        matches!(*self.state.lock().expect("carte graphique"), State::Opening)
+        matches!(*self.state.lock().expect("GPU state"), State::Opening)
     }
 
-    /// Pour la barre d'état : (prête à l'emploi, description).
+    /// For the status bar: (ready to use, description).
     pub fn status(&self) -> (bool, String) {
-        match &*self.state.lock().expect("carte graphique") {
-            State::Opening => (false, "Ouverture de la carte graphique…".into()),
-            State::Unavailable(e) => (false, format!("Carte graphique indisponible : {e}")),
+        match &*self.state.lock().expect("GPU state") {
+            State::Opening => (false, tr("Opening the GPU…").into()),
+            State::Unavailable(e) => (false, tr!("GPU unavailable: {error}", error = e)),
             State::Ready(g) => match g.failure() {
-                Some(e) => (false, format!("Erreur de la carte graphique, rendu sur le processeur : {e}")),
-                None if g.software => (true, format!("{} (rendu logiciel)", g.name)),
+                Some(e) => (false, tr!("GPU error, rendering on the CPU: {error}", error = e)),
+                None if g.software => (true, tr!("{name} (software rendering)", name = g.name)),
                 None => (true, g.name.clone()),
             },
         }
@@ -1061,11 +1063,11 @@ mod tests {
     use rveg_video::color::{ColorSpace, Grade, Wheel};
     use rveg_video::CropRect;
 
-    /// Un seul essai GPU à la fois : plusieurs rendus logiciels (WARP) ouverts ensemble dans le
-    /// même programme ont planté sur les machines d'intégration GitHub (violation d'accès).
+    /// One GPU test at a time: several software renderers (WARP) opened together in the same
+    /// program crashed on the GitHub integration machines (access violation).
     static SEUL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-    /// La carte d'un essai et son tour : la carte est fermée avant de rendre la main.
+    /// The GPU of a test and its turn: the GPU is closed before handing control back.
     struct Essai {
         gpu: Gpu,
         _tour: std::sync::MutexGuard<'static, ()>,
@@ -1078,19 +1080,19 @@ mod tests {
         }
     }
 
-    /// La carte de la machine. Le rendu logiciel (WARP) seulement avec RUSTYVEG_GPU_LOGICIEL=1 ;
-    /// l'essai échoue alors s'il ne peut pas l'ouvrir, pour que la CI ne le saute pas en silence.
+    /// The machine's GPU. Software rendering (WARP) only with RUSTYVEG_GPU_LOGICIEL=1;
+    /// the test then fails if it cannot open it, so that CI does not skip it silently.
     fn gpu() -> Option<Essai> {
         let tour = SEUL.lock().unwrap_or_else(|e| e.into_inner());
         let software = std::env::var_os("RUSTYVEG_GPU_LOGICIEL").is_some();
         match Gpu::new(software) {
             Ok(gpu) => {
-                eprintln!("essai sur {}", gpu.name);
+                eprintln!("testing on {}", gpu.name);
                 Some(Essai { gpu, _tour: tour })
             }
-            Err(e) if software => panic!("RUSTYVEG_GPU_LOGICIEL=1, mais le rendu logiciel ne s'ouvre pas : {e}"),
+            Err(e) if software => panic!("RUSTYVEG_GPU_LOGICIEL=1, but software rendering does not open: {e}"),
             Err(e) => {
-                eprintln!("pas de carte graphique, test ignoré : {e}");
+                eprintln!("no graphics card, test skipped: {e}");
                 None
             }
         }
@@ -1100,7 +1102,7 @@ mod tests {
         Time::from_seconds(x)
     }
 
-    /// Écart moyen et maximal entre deux images.
+    /// Mean and maximum difference between two frames.
     fn diff(a: &Frame, b: &Frame) -> (f32, f32) {
         assert_eq!(a.size(), b.size());
         let mut sum = 0.0f32;
@@ -1123,16 +1125,16 @@ mod tests {
     }
 
     fn clock(p: &mut Project) -> Id {
-        p.add_media("horloge", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.clock", Default::default()), width: 160, height: 90 })
+        p.add_media("clock", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.clock", Default::default()), width: 160, height: 90 })
     }
 
-    /// Le même instant rendu par les deux moteurs.
+    /// The same instant rendered by both engines.
     fn compare(g: &Gpu, p: &Project, t: Time, q: Quality, tol: (f32, f32), what: &str) {
         let rt = Runtime::for_project(p);
         let cpu = run(plan_at(p, &rt, t, q));
-        let gpu = g.render(plan_at(p, &rt, t, q)).unwrap_or_else(|e| panic!("{what} : {e}"));
+        let gpu = g.render(plan_at(p, &rt, t, q)).unwrap_or_else(|e| panic!("{what}: {e}"));
         let (mean, max) = diff(&cpu, &gpu);
-        assert!(mean <= tol.0 && max <= tol.1, "{what} : écart moyen {mean}, maximal {max}");
+        assert!(mean <= tol.0 && max <= tol.1, "{what}: mean difference {mean}, maximum {max}");
     }
 
     const TIGHT: (f32, f32) = (2e-5, 2e-3);
@@ -1153,7 +1155,7 @@ mod tests {
         v2.add(VideoEvent::new(ids[4], ck, Time::ZERO, s(3.0)).with_pan_crop(PanCrop::new(Envelope::constant(CropRect::full(160, 90).zoom(0.5)))));
         p.video_tracks.push(v2);
         p.video_tracks.push(v1);
-        compare(&g, &p, s(0.25), Quality::FULL, TIGHT, "fondu d'entrée, Pan/Crop tourné, piste en mode écran");
+        compare(&g, &p, s(0.25), Quality::FULL, TIGHT, "fade-in, rotated Pan/Crop, track in screen mode");
         for (id, params) in [
             ("rveg.crossfade", values([])),
             ("rveg.dip_to_color", values([])),
@@ -1168,24 +1170,24 @@ mod tests {
         }
         for mode in [BlendMode::SourceAlpha, BlendMode::Add, BlendMode::Multiply] {
             p.video_tracks[0].blend = mode;
-            compare(&g, &p, s(1.7), Quality::preview(0.5), TIGHT, &format!("aperçu ½, mode {mode:?}"));
+            compare(&g, &p, s(1.7), Quality::preview(0.5), TIGHT, &format!("preview ½, mode {mode:?}"));
         }
-        // Avant / après et flou de mouvement.
+        // Before / after and motion blur.
         let split = Quality { compare: Some(0.4), ..Quality::FULL };
-        compare(&g, &p, s(0.7), split, TIGHT, "avant / après");
+        compare(&g, &p, s(0.7), split, TIGHT, "before / after");
         p.settings.motion_blur = Some(MotionBlur { samples: 3, shutter: 0.5 });
         let rt = Runtime::for_project(&p);
         let (cpu, gpu) = (run(plan_frame(&p, &rt, 20, Quality::FULL)), g.render(plan_frame(&p, &rt, 20, Quality::FULL)).unwrap());
         let (mean, max) = diff(&cpu, &gpu);
-        assert!(mean <= TIGHT.0 && max <= TIGHT.1, "flou de mouvement : {mean} {max}");
+        assert!(mean <= TIGHT.0 && max <= TIGHT.1, "motion blur: {mean} {max}");
     }
 
     #[test]
     fn shared_and_large_sources_match_the_cpu() {
         let Some(g) = gpu() else { return };
         let mut p = project(160, 90);
-        // 1600 × 900 : 23 Mo, envoyés en deux morceaux.
-        let big = p.add_media("grande", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.landscape", Default::default()), width: 1600, height: 900 });
+        // 1600 × 900: 23 MB, sent in two chunks.
+        let big = p.add_media("large", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.landscape", Default::default()), width: 1600, height: 900 });
         let ids: Vec<Id> = (0..4).map(|_| p.new_id()).collect();
         let mut v1 = VideoTrack::new(ids[0], "V1");
         v1.add(VideoEvent::new(ids[1], big, Time::ZERO, s(2.0)).with_fx(PluginRef::new("rveg.invert", values([("amount", 0.0.into())]))));
@@ -1196,17 +1198,17 @@ mod tests {
         p.video_tracks.push(v1);
         p.settings.motion_blur = Some(MotionBlur { samples: 4, shutter: 0.5 });
         let rt = Runtime::for_project(&p);
-        // Image fixe, deux pistes, quatre instants : une seule source envoyée.
+        // Still image, two tracks, four instants: a single source uploaded.
         let plan = plan_frame(&p, &rt, 10, Quality::FULL);
         let (sources, frames) = Sources::find(&plan);
         assert_eq!((frames.len(), sources.order.len()), (1, 8));
         let (cpu, gpu) = (run(plan_frame(&p, &rt, 10, Quality::FULL)), g.render(plan_frame(&p, &rt, 10, Quality::FULL)).unwrap());
         let (mean, max) = diff(&cpu, &gpu);
-        assert!(mean <= TIGHT.0 && max <= TIGHT.1, "source partagée : {mean} {max}");
-        // Sans flou : la grande source passe aussi par le repli processeur (code temporel).
+        assert!(mean <= TIGHT.0 && max <= TIGHT.1, "shared source: {mean} {max}");
+        // Without blur: the large source also goes through the CPU fallback (timecode).
         p.settings.motion_blur = None;
         p.video_tracks[1].events[0].fx.push(PluginRef::new("rveg.timecode", values([])));
-        compare(&g, &p, s(0.5), Quality::FULL, TIGHT, "grande source et repli processeur");
+        compare(&g, &p, s(0.5), Quality::FULL, TIGHT, "large source and CPU fallback");
     }
 
     #[test]
@@ -1236,13 +1238,13 @@ mod tests {
         for (id, params) in cases {
             p.video_tracks[0].events[0].fx = vec![PluginRef::new(id, params)];
             compare(&g, &p, s(0.6), Quality::FULL, TIGHT, id);
-            compare(&g, &p, s(0.6), Quality::preview(0.5), TIGHT, &format!("{id} en aperçu ½"));
+            compare(&g, &p, s(0.6), Quality::preview(0.5), TIGHT, &format!("{id} at preview ½"));
         }
-        // Sur la piste et la sortie aussi.
+        // On the track and the output too.
         p.video_tracks[0].events[0].fx.clear();
         p.video_tracks[0].fx = vec![PluginRef::new("rveg.vignette", values([]))];
         p.video_output_fx = vec![PluginRef::new("rveg.timecode", values([])), PluginRef::new("rveg.sepia", values([]))];
-        compare(&g, &p, s(0.6), Quality::FULL, TIGHT, "effets de piste et de sortie");
+        compare(&g, &p, s(0.6), Quality::FULL, TIGHT, "track and output effects");
     }
 
     #[test]
@@ -1280,14 +1282,14 @@ mod tests {
             p.video_tracks[0].events[0].grade = Some(Grade { input: space, ..look.clone() });
             compare(&g, &p, s(0.5), Quality::FULL, (2e-4, 6e-3), space.short());
         }
-        // Sortie HDR (rendus linéaire, épaulement, HLG).
+        // HDR output (linear renders, shoulder, HLG).
         for (space, transfer) in [(ColorSpace::Pq, rveg_video::color::HdrTransfer::Pq), (ColorSpace::SLog3, rveg_video::color::HdrTransfer::Pq), (ColorSpace::Hlg, rveg_video::color::HdrTransfer::Hlg)] {
             p.settings.hdr = Some(Hdr { transfer, peak: 1000.0 });
             p.video_tracks[0].events[0].grade = Some(Grade { input: space, ..Grade::default() });
-            compare(&g, &p, s(0.5), Quality::FULL, (2e-4, 6e-3), &format!("HDR depuis {}", space.short()));
+            compare(&g, &p, s(0.5), Quality::FULL, (2e-4, 6e-3), &format!("HDR from {}", space.short()));
         }
         p.settings.hdr = None;
-        // LUT 3D et 1D (source et sortie), par un fichier .cube.
+        // 3D and 1D LUT (source and output), through a .cube file.
         let dir = std::env::temp_dir().join(format!("rustyveg-gpu-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let op = rveg_video::color::GradeOp::new(&Grade { saturation: Envelope::constant(0.6), gamma: Envelope::constant(Wheel { x: 0.0, y: 0.0, master: 0.3 }), ..Grade::default() }, Time::ZERO, ColorSpace::Rec709, None);
@@ -1299,15 +1301,15 @@ mod tests {
             compare(&g, &p, s(0.5), Quality::FULL, (2e-4, 6e-3), &format!("LUT {stage:?}"));
         }
         let _ = std::fs::remove_dir_all(&dir);
-        // Piste et sortie, et une couche de correction (calculée sur le processeur).
+        // Track and output, and a correction layer (computed on the CPU).
         p.video_tracks[0].events[0].grade = None;
         p.video_tracks[0].grade = Some(look.clone());
         p.video_output_grade = Some(Grade { saturation: Envelope::constant(0.5), ..Grade::default() });
-        compare(&g, &p, s(0.5), Quality::FULL, (2e-4, 6e-3), "piste et sortie");
+        compare(&g, &p, s(0.5), Quality::FULL, (2e-4, 6e-3), "track and output");
         use rveg_video::secondary::{Layer, Window, WindowKind};
         let layer = Layer { windows: vec![Window::new(WindowKind::Ellipse)], correction: Grade { saturation: Envelope::constant(0.0), ..Grade::default() }, ..Layer::default() };
         p.video_tracks[0].grade = Some(Grade { layers: vec![layer], ..look });
-        compare(&g, &p, s(0.5), Quality::FULL, (2e-4, 6e-3), "couche de correction (repli processeur)");
+        compare(&g, &p, s(0.5), Quality::FULL, (2e-4, 6e-3), "correction layer (CPU fallback)");
     }
 
     #[test]
@@ -1327,10 +1329,10 @@ mod tests {
             let want = crate::preview::display_image(&frame, hdr.as_ref());
             let close = |a: &egui::ColorImage, b: &egui::ColorImage| a.pixels().iter().zip(b.pixels()).all(|(x, y)| (0..3).all(|k| x[k].abs_diff(y[k]) <= 1));
             assert_eq!(shown.resolution(), want.resolution());
-            assert!(close(&shown, &want), "aperçu {hdr:?}");
+            assert!(close(&shown, &want), "preview {hdr:?}");
             assert_eq!(signal.is_some(), hdr.is_some());
             if let (Some(sig), Some(h)) = (signal, hdr.as_ref()) {
-                assert!(close(&sig, &crate::preview::signal_image(&frame, h)), "signal HDR");
+                assert!(close(&sig, &crate::preview::signal_image(&frame, h)), "HDR signal");
             }
         }
     }

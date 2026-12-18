@@ -1,15 +1,15 @@
-// Rustyveg — étalonnage primaire (portage de `color::GradeOp::pixel`).
+// Rustyveg — primary grading (port of `color::GradeOp::pixel`).
 //
-// Paramètres (à partir de K, rangés par `GradeOp::gpu`) :
-//   0 matrice source → AP1 (9), 9 matrice AP1 → Rec.709 (9), 18 gains linéaires (3),
-//   21 offset (3), 24 contraste, 25 pivot, 26/29/32 roues log (3 × 3), 35 plage basse,
-//   36 plage haute, 37 espace d'entrée, 38 niveaux « données », 39 formule en valeurs de code,
-//   40 étapes de scène, 41 étapes ACEScct, 42 roues log, 43 rendu, 44-45 réglages du rendu,
-//   46 lift/gamma/gain, 47 lift (3), 50 gain (3), 53 1/gamma (3), 56 courbes de tonalité,
-//   57 étape couleur, 58 saturation, 59 vibrance, 60 étape de la LUT, 61 intensité de la LUT,
-//   62 taille, 63 LUT 3D, 64 domaine min (3), 67 domaine max (3), 70 début dans T,
-//   71 intensité, 72 correction neutre, 73 luminance AP1 (3), 76 neuf courbes (début, points,
-//   prolongée, circulaire) : maître, R, V, B, teinte/teinte, teinte/sat., teinte/lum.,
+// Parameters (from K, laid out by `GradeOp::gpu`):
+//   0 source → AP1 matrix (9), 9 AP1 → Rec.709 matrix (9), 18 linear gains (3),
+//   21 offset (3), 24 contrast, 25 pivot, 26/29/32 log wheels (3 × 3), 35 low range,
+//   36 high range, 37 input space, 38 "data" levels, 39 code-value formula,
+//   40 scene stages, 41 ACEScct stages, 42 log wheels, 43 rendering, 44-45 rendering settings,
+//   46 lift/gamma/gain, 47 lift (3), 50 gain (3), 53 1/gamma (3), 56 tone curves,
+//   57 color stage, 58 saturation, 59 vibrance, 60 LUT stage, 61 LUT intensity,
+//   62 size, 63 3D LUT, 64 domain min (3), 67 domain max (3), 70 start in T,
+//   71 intensity, 72 neutral correction, 73 AP1 luminance (3), 76 nine curves (start, points,
+//   extended, circular): master, R, G, B, hue/hue, hue/sat., hue/lum.,
 //   lum./sat., sat./sat.
 
 const G: u32 = K;
@@ -64,7 +64,7 @@ fn hlg_inverse_oetf(y0: f32) -> f32 {
     return (exp2((y - c) / a * LOG2_E) + b) / 12.0;
 }
 
-/// Valeur décodée → valeur attendue par la formule de l'espace d'entrée.
+/// Decoded value → value expected by the input space's formula.
 fn signal(v: f32) -> f32 {
     var code = v;
     if (!gon(38u)) { code = (v * 876.0 + 64.0) / 1023.0; }
@@ -72,7 +72,7 @@ fn signal(v: f32) -> f32 {
     return (code * 1023.0 - 64.0) / 876.0;
 }
 
-/// `ColorSpace::decode` (même numérotation que `ColorSpace::gpu_id`).
+/// `ColorSpace::decode` (same numbering as `ColorSpace::gpu_id`).
 fn decode(space: u32, y: f32) -> f32 {
     switch space {
         case 1u: {
@@ -175,7 +175,7 @@ fn gsmoothstep(a: f32, b: f32, x: f32) -> f32 {
     return t * t * (3.0 - 2.0 * t);
 }
 
-/// Courbe d'Hermite monotone (`Spline::eval`) ; `h` : début dans T, points, prolongée, circulaire.
+/// Monotone Hermite curve (`Spline::eval`); `h`: start in T, points, extended, circular.
 fn spline(h: vec4<f32>, x0: f32) -> f32 {
     let off = u32(h.x);
     let n = u32(h.y);
@@ -210,7 +210,7 @@ fn lut_at(off: u32, n: u32, r: u32, gg: u32, b: u32) -> vec3<f32> {
     return vec3<f32>(T[i], T[i + 1u], T[i + 2u]);
 }
 
-/// `Lut::apply` : 1D linéaire, 3D tétraédrique.
+/// `Lut::apply`: linear 1D, tetrahedral 3D.
 fn lut(c: vec3<f32>) -> vec3<f32> {
     let n = gu(62u);
     let s = f32(n - 1u);
@@ -258,7 +258,7 @@ fn lut(c: vec3<f32>) -> vec3<f32> {
     return c000 + wa * (a - c000) + wb * (b - a) + wc * (c111 - b);
 }
 
-/// Teinte (0..1) et saturation d'une couleur (`hue_sat`).
+/// Hue (0..1) and saturation of a color (`hue_sat`).
 fn hue_sat(c: vec3<f32>) -> vec2<f32> {
     let mx = max(max(c.r, c.g), c.b);
     let mn = min(min(c.r, c.g), c.b);
@@ -278,7 +278,7 @@ fn hue_sat(c: vec3<f32>) -> vec2<f32> {
     return vec2<f32>(h / 6.0, s);
 }
 
-/// `ColorStage::apply` : courbes teinte / saturation, saturation, vibrance.
+/// `ColorStage::apply`: hue / saturation curves, saturation, vibrance.
 fn color_stage(c: vec3<f32>) -> vec3<f32> {
     let y = luma709(c);
     var cb = (c.b - y) / 1.8556;
@@ -308,7 +308,7 @@ fn color_stage(c: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(r, (yy - 0.2126 * r - 0.0722 * b) / 0.7152, b);
 }
 
-/// Correction primaire, sans le mélange de l'intensité (`GradeOp::base`).
+/// Primary correction, without the intensity mix (`GradeOp::base`).
 fn base(src: vec3<f32>) -> vec3<f32> {
     var c = src;
     let stage = gu(60u);

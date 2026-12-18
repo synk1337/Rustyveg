@@ -1,18 +1,19 @@
-//! Opérations de montage, indépendantes de l'interface (et donc testées).
+//! Editing operations, independent of the interface (and therefore tested).
 //!
-//! Elles reproduisent les gestes qui font la vitesse du montage « tout sur la timeline » :
-//! couper (S), rogner un bord, Ctrl + glisser un bord pour changer le débit, déplacer,
-//! poser un média (vidéo + audio groupés), supprimer.
+//! They reproduce the gestures that make the "everything on the timeline" editing fast:
+//! cut (S), trim an edge, Ctrl + drag an edge to change the rate, move,
+//! drop a media (video + audio grouped), delete.
 
-use rveg_core::{Envelope, Keyframe, ParamValue, PluginRef, Time};
+use rveg_core::i18n::trc;
+use rveg_core::{Envelope, Keyframe, ParamValue, PluginRef, Time, tr};
 
 use crate::model::{AudioEvent, Fade, Id, Project, VideoEvent};
 use crate::runtime::Runtime;
 
-/// Durée d'un événement créé à partir d'un média sans durée (image fixe, générateur).
+/// Duration of an event created from a media without a duration (still image, generator).
 pub const DEFAULT_STILL_LENGTH: Time = Time(5 * rveg_core::FLICKS_PER_SECOND);
 
-/// Débit de lecture autorisé par Ctrl + glisser.
+/// Playback rate allowed by Ctrl + drag.
 pub const MIN_RATE: f64 = 0.05;
 pub const MAX_RATE: f64 = 20.0;
 
@@ -22,7 +23,7 @@ pub enum Kind {
     Audio,
 }
 
-/// Emplacement d'un événement : type de piste, index de piste, index dans la piste.
+/// Location of an event: track type, track index, index within the track.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Loc {
     pub kind: Kind,
@@ -60,14 +61,14 @@ pub fn audio_event_mut(p: &mut Project, id: Id) -> Option<&mut AudioEvent> {
     p.audio_tracks.iter_mut().flat_map(|t| &mut t.events).find(|e| e.id == id)
 }
 
-/// Début, fin et groupe d'un événement, quel que soit son type.
+/// Start, end and group of an event, whatever its type.
 pub fn span(p: &Project, id: Id) -> Option<(Time, Time, Option<Id>)> {
     video_event(p, id)
         .map(|e| (e.start, e.end(), e.group))
         .or_else(|| audio_event(p, id).map(|e| (e.start, e.end(), e.group)))
 }
 
-/// L'événement et ceux de son groupe.
+/// The event and those of its group.
 pub fn with_group(p: &Project, id: Id) -> Vec<Id> {
     let Some((_, _, Some(g))) = span(p, id) else { return vec![id] };
     let v = p.video_tracks.iter().flat_map(|t| &t.events).filter(|e| e.group == Some(g)).map(|e| e.id);
@@ -104,8 +105,8 @@ fn split_params(fx: &[PluginRef], at: Time) -> (Vec<PluginRef>, Vec<PluginRef>) 
     (left, right)
 }
 
-/// Coupe l'événement `id` (et son groupe) à l'instant `t` de la timeline.
-/// Renvoie les identifiants des nouvelles parties droites.
+/// Cuts event `id` (and its group) at timeline time `t`.
+/// Returns the identifiers of the new right-hand parts.
 pub fn split(p: &mut Project, id: Id, t: Time) -> Vec<Id> {
     let members = with_group(p, id);
     let new_group = if members.len() > 1 { Some(p.new_id()) } else { None };
@@ -134,7 +135,7 @@ pub fn split(p: &mut Project, id: Id, t: Time) -> Vec<Id> {
             if let Some(pc) = &mut e.pan_crop {
                 let (a, b) = pc.frame.split_at(local);
                 pc.frame = a;
-                right.pan_crop.as_mut().expect("cloné").frame = b;
+                right.pan_crop.as_mut().expect("cloned").frame = b;
             }
             let (l, r) = split_params(&e.fx, local);
             e.fx = l;
@@ -146,7 +147,7 @@ pub fn split(p: &mut Project, id: Id, t: Time) -> Vec<Id> {
             }
             e.length = local;
             e.fade_out = Fade::NONE;
-            let track = p.video_tracks.iter_mut().find(|tr| tr.events.iter().any(|x| x.id == m)).expect("piste");
+            let track = p.video_tracks.iter_mut().find(|tr| tr.events.iter().any(|x| x.id == m)).expect("track");
             track.add(right);
         } else if let Some(e) = audio_event_mut(p, m) {
             let mut right = e.clone();
@@ -158,7 +159,7 @@ pub fn split(p: &mut Project, id: Id, t: Time) -> Vec<Id> {
             right.group = new_group.or(e.group);
             e.length = local;
             e.fade_out = Fade::NONE;
-            let track = p.audio_tracks.iter_mut().find(|tr| tr.events.iter().any(|x| x.id == m)).expect("piste");
+            let track = p.audio_tracks.iter_mut().find(|tr| tr.events.iter().any(|x| x.id == m)).expect("track");
             track.add(right);
         }
         created.push(right_id);
@@ -166,7 +167,7 @@ pub fn split(p: &mut Project, id: Id, t: Time) -> Vec<Id> {
     created
 }
 
-/// Déplace l'événement (et son groupe) de `dt`, sans passer avant 0.
+/// Moves the event (and its group) by `dt`, without going before 0.
 pub fn move_by(p: &mut Project, ids: &[Id], dt: Time) {
     let mut all: Vec<Id> = ids.iter().flat_map(|id| with_group(p, *id)).collect();
     all.sort();
@@ -183,7 +184,7 @@ pub fn move_by(p: &mut Project, ids: &[Id], dt: Time) {
     resort(p);
 }
 
-/// Change de piste (même type) un événement seul.
+/// Moves a single event to another track (same type).
 pub fn move_to_track(p: &mut Project, id: Id, track: usize) {
     let Some(loc) = locate(p, id) else { return };
     match loc.kind {
@@ -199,7 +200,7 @@ pub fn move_to_track(p: &mut Project, id: Id, track: usize) {
     }
 }
 
-/// Rogne (ou rallonge) le début : le contenu reste en place sur la timeline.
+/// Trims (or extends) the start: the content stays in place on the timeline.
 pub fn trim_start(p: &mut Project, id: Id, new_start: Time, min_len: Time) {
     for m in with_group(p, id) {
         let Some((start, end, _)) = span(p, m) else { continue };
@@ -227,7 +228,7 @@ pub fn trim_start(p: &mut Project, id: Id, new_start: Time, min_len: Time) {
     resort(p);
 }
 
-/// Rogne (ou rallonge) la fin.
+/// Trims (or extends) the end.
 pub fn trim_end(p: &mut Project, id: Id, new_end: Time, min_len: Time) {
     for m in with_group(p, id) {
         let Some((start, _, _)) = span(p, m) else { continue };
@@ -240,8 +241,8 @@ pub fn trim_end(p: &mut Project, id: Id, new_end: Time, min_len: Time) {
     }
 }
 
-/// Ctrl + glisser la fin : le même contenu remplit la nouvelle durée (le débit change).
-/// Seuls les événements vidéo ont un débit ; l'audio groupé est simplement rogné.
+/// Ctrl + drag the end: the same content fills the new duration (the rate changes).
+/// Only video events have a rate; grouped audio is simply trimmed.
 pub fn stretch_end(p: &mut Project, id: Id, new_end: Time, min_len: Time) {
     let Some(e) = video_event_mut(p, id) else {
         trim_end(p, id, new_end, min_len);
@@ -250,7 +251,7 @@ pub fn stretch_end(p: &mut Project, id: Id, new_end: Time, min_len: Time) {
     let old = e.length.seconds();
     let length = (new_end - e.start).max(min_len);
     let rate = (e.playback_rate * old / length.seconds()).clamp(MIN_RATE, MAX_RATE);
-    // Si la borne de débit est atteinte, la durée suit le débit autorisé.
+    // If the rate limit is reached, the duration follows the allowed rate.
     e.length = Time::from_seconds(old * e.playback_rate / rate);
     e.playback_rate = rate;
 }
@@ -264,23 +265,23 @@ pub fn delete(p: &mut Project, ids: &[Id]) {
     }
 }
 
-/// Place qu'un média prend une fois posé sur la timeline (fantôme d'un glisser, pose).
+/// Place a media takes once dropped on the timeline (ghost of a drag, drop).
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Footprint {
-    /// Un événement vidéo (images, et tout média sans son).
+        /// A video event (images, and any media without sound).
     pub video: bool,
-    /// Un événement audio.
+        /// An audio event.
     pub audio: bool,
     pub length: Time,
 }
 
-/// Ce que [`place_media`] posera pour `media`.
+/// What [`place_media`] will place for `media`.
 pub fn footprint(rt: &Runtime, media: Id) -> Footprint {
     Footprint { video: rt.has_video(media) || !rt.has_audio(media), audio: rt.has_audio(media), length: rt.duration(media).unwrap_or(DEFAULT_STILL_LENGTH) }
 }
 
-/// Pose un média sur la timeline à `at` : un événement vidéo et/ou audio, groupés.
-/// Crée les pistes manquantes. Renvoie les identifiants créés.
+/// Places a media on the timeline at `at`: a video and/or audio event, grouped.
+/// Creates the missing tracks. Returns the identifiers created.
 pub fn place_media(p: &mut Project, rt: &Runtime, media: Id, at: Time, video_track: usize, audio_track: usize) -> Vec<Id> {
     let Footprint { video: has_v, audio: has_a, length } = footprint(rt, media);
     let group = if has_v && has_a { Some(p.new_id()) } else { None };
@@ -288,7 +289,7 @@ pub fn place_media(p: &mut Project, rt: &Runtime, media: Id, at: Time, video_tra
     if has_v {
         while p.video_tracks.len() <= video_track {
             let n = p.video_tracks.len() + 1;
-            p.add_video_track(&format!("Vidéo {n}"));
+            p.add_video_track(&tr!("Video {n}", n = n));
         }
         let id = p.new_id();
         let mut e = VideoEvent::new(id, media, at, length);
@@ -299,7 +300,7 @@ pub fn place_media(p: &mut Project, rt: &Runtime, media: Id, at: Time, video_tra
     if has_a {
         while p.audio_tracks.len() <= audio_track {
             let n = p.audio_tracks.len() + 1;
-            p.add_audio_track(&format!("Audio {n}"));
+            p.add_audio_track(&tr!("Audio {n}", n = n));
         }
         let id = p.new_id();
         let mut e = AudioEvent::new(id, media, at, length);
@@ -310,24 +311,24 @@ pub fn place_media(p: &mut Project, rt: &Runtime, media: Id, at: Time, video_tra
     created
 }
 
-/// Ajoute une clé à une enveloppe en conservant la valeur courante à cet instant.
+/// Adds a key to an envelope, keeping the current value at that time.
 pub fn add_key_keeping_value<T: rveg_core::Lerp>(env: &mut Envelope<T>, t: Time) {
     let v = env.value_at(t);
     let curve = env.keys()[env.keys().partition_point(|k| k.time <= t).saturating_sub(1)].curve;
     env.insert(rveg_core::Keyframe::new(t, v, curve));
 }
 
-// ---- Édition ondulante -------------------------------------------------------------------------
+// ---- Ripple editing ----------------------------------------------------------------------
 
-/// Édition ondulante (l'« Auto Ripple » de Vegas, Ctrl+L) : ce qui suit un montage se décale avec
-/// lui, sans laisser de trou ni recouvrir la suite.
+/// Ripple editing (Vegas's "Auto Ripple", Ctrl+L): what follows an edit shifts with
+/// it, leaving no gap and not overlapping what comes after.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub enum Ripple {
     #[default]
     Off,
-    /// Les pistes des événements touchés (et de leurs groupes).
+        /// The tracks of the affected events (and of their groups).
     Tracks,
-    /// Toutes les pistes, et les repères.
+        /// All tracks, and the markers.
     All,
 }
 
@@ -338,14 +339,14 @@ impl Ripple {
 
     pub fn label(self) -> &'static str {
         match self {
-            Ripple::Off => "Désactivée",
-            Ripple::Tracks => "Pistes concernées",
-            Ripple::All => "Toutes les pistes et les repères",
+            Ripple::Off => trc("ripple editing", "Off"),
+            Ripple::Tracks => tr!("Affected tracks"),
+            Ripple::All => tr!("All tracks and markers"),
         }
     }
 }
 
-/// Pistes (type, numéro) des événements `ids`, sans doublon.
+/// Tracks (type, number) of the events `ids`, without duplicates.
 fn tracks_of(p: &Project, ids: &[Id]) -> Vec<(Kind, usize)> {
     let mut v: Vec<(Kind, usize)> = ids.iter().filter_map(|id| locate(p, *id)).map(|l| (l.kind, l.track)).collect();
     v.dedup();
@@ -358,7 +359,7 @@ fn in_scope(mode: Ripple, tracks: &[(Kind, usize)], kind: Kind, track: usize) ->
     mode == Ripple::All || tracks.contains(&(kind, track))
 }
 
-/// Décale de `dt` les événements que `pick(type, piste, début, id)` désigne.
+/// Shifts by `dt` the events that `pick(type, track, start, id)` selects.
 fn shift_events(p: &mut Project, dt: Time, mut pick: impl FnMut(Kind, usize, Time, Id) -> bool) {
     for (ti, t) in p.video_tracks.iter_mut().enumerate() {
         for e in t.events.iter_mut().filter(|e| pick(Kind::Video, ti, e.start, e.id)).collect::<Vec<_>>() {
@@ -373,15 +374,15 @@ fn shift_events(p: &mut Project, dt: Time, mut pick: impl FnMut(Kind, usize, Tim
     resort(p);
 }
 
-/// Plus petit début parmi les événements que `pick` désigne.
+/// Smallest start among the events that `pick` selects.
 fn earliest(p: &Project, mut pick: impl FnMut(Kind, usize, Time, Id) -> bool) -> Option<Time> {
     let v = p.video_tracks.iter().enumerate().flat_map(|(ti, t)| t.events.iter().map(move |e| (Kind::Video, ti, e.start, e.id)));
     let a = p.audio_tracks.iter().enumerate().flat_map(|(ti, t)| t.events.iter().map(move |e| (Kind::Audio, ti, e.start, e.id)));
     v.chain(a).filter(|(k, t, s, id)| pick(*k, *t, *s, *id)).map(|(_, _, s, _)| s).min()
 }
 
-/// Les points d'une enveloppe de piste à `at` ou après se décalent de `dt`. En refermant un trou
-/// (`close`, `dt` < 0), ceux de la partie retirée `[at + dt, at)` disparaissent.
+/// Points of a track envelope at or after `at` shift by `dt`. When closing a gap
+/// (`close`, `dt` < 0), those in the removed part `[at + dt, at)` disappear.
 fn ripple_envelope<T: rveg_core::Lerp>(env: &mut Envelope<T>, at: Time, dt: Time, close: bool) {
     if dt == Time::ZERO || env.is_constant() {
         return;
@@ -404,8 +405,8 @@ fn ripple_envelope<T: rveg_core::Lerp>(env: &mut Envelope<T>, at: Time, dt: Time
     }
 }
 
-/// Enveloppes des pistes concernées et, en mode « tout », repères : ce qui est à `at` ou après
-/// se décale de `dt`.
+/// Envelopes of the affected tracks and, in "all" mode, markers: whatever is at or after `at`
+/// shifts by `dt`.
 fn shift_lanes(p: &mut Project, mode: Ripple, tracks: &[(Kind, usize)], at: Time, dt: Time, close: bool) {
     for (ti, t) in p.video_tracks.iter_mut().enumerate() {
         if in_scope(mode, tracks, Kind::Video, ti) {
@@ -423,7 +424,7 @@ fn shift_lanes(p: &mut Project, mode: Ripple, tracks: &[(Kind, usize)], at: Time
             if m.time >= at {
                 m.time = (m.time + dt).max(Time::ZERO);
             } else if close && dt < Time::ZERO && m.time >= at + dt {
-                // Repère dans la partie retirée : il reste au point de coupe.
+                // Marker in the removed part: it stays at the cut point.
                 m.time = at + dt;
             }
         }
@@ -431,9 +432,9 @@ fn shift_lanes(p: &mut Project, mode: Ripple, tracks: &[(Kind, usize)], at: Time
     }
 }
 
-/// Ce qui suit un événement modifié (`group`, qui commençait à `start` et finissait à `end`) se
-/// décale de `dt` : sur ses pistes, tout ce qui commence après son début ; ailleurs (mode
-/// « tout »), ce qui commence à sa fin ou après. Rien ne passe avant 0.
+/// What follows a modified event (`group`, which started at `start` and ended at `end`)
+/// shifts by `dt`: on its tracks, everything that starts after its start; elsewhere ("all"
+/// mode), what starts at its end or after. Nothing goes before 0.
 fn follow(p: &mut Project, mode: Ripple, group: &[Id], start: Time, end: Time, dt: Time) {
     if !mode.is_on() || dt == Time::ZERO {
         return;
@@ -445,8 +446,8 @@ fn follow(p: &mut Project, mode: Ripple, group: &[Id], start: Time, end: Time, d
     shift_lanes(p, mode, &tracks, end, dt, true);
 }
 
-/// Supprime `ids` ; en ondulation, la suite recule pour refermer le temps qu'ils occupaient, sans
-/// rien tirer avant le début du trou (ni recouvrir ce qui y commence déjà).
+/// Deletes `ids`; when rippling, what follows moves back to close the time they occupied, without
+/// pulling anything before the start of the gap (nor overlapping what already starts there).
 pub fn delete_ripple(p: &mut Project, ids: &[Id], mode: Ripple) {
     let spans: Vec<(Kind, usize, Time, Time)> = ids
         .iter()
@@ -461,7 +462,7 @@ pub fn delete_ripple(p: &mut Project, ids: &[Id], mode: Ripple) {
     if !mode.is_on() {
         return;
     }
-    // Chaque piste à part (mode « pistes »), ou toutes ensemble.
+    // Each track separately ("tracks" mode), or all together.
     let scopes: Vec<Vec<(Kind, usize)>> = if mode == Ripple::All { vec![tracks.clone()] } else { tracks.iter().map(|t| vec![*t]).collect() };
     for scope in scopes {
         let mut ranges: Vec<(Time, Time)> = spans.iter().filter(|s| mode == Ripple::All || scope.contains(&(s.0, s.1))).map(|s| (s.2, s.3)).collect();
@@ -473,7 +474,7 @@ pub fn delete_ripple(p: &mut Project, ids: &[Id], mode: Ripple) {
                 _ => merged.push((a, b)),
             }
         }
-        // De droite à gauche : les trous de gauche ne sont pas déplacés par ceux de droite.
+        // Right to left: gaps on the left aren't shifted by those on the right.
         for (a, b) in merged.into_iter().rev() {
             let pick = |k: Kind, t: usize, s: Time, _: Id| in_scope(mode, &scope, k, t) && s >= a;
             let shift = earliest(p, pick).map_or(b - a, |first| (b - a).min(first - a));
@@ -486,9 +487,9 @@ pub fn delete_ripple(p: &mut Project, ids: &[Id], mode: Ripple) {
     }
 }
 
-/// Insertion en ondulant : `created` vient d'être posé à partir de `at` ; ce qui commençait à
-/// `at` ou après sur les pistes concernées recule jusqu'après sa fin, et ce qui chevauchait `at`
-/// est coupé en deux.
+/// Insertion while rippling: `created` was just placed starting at `at`; what started at
+/// `at` or after on the affected tracks moves back until after its end, and what overlapped `at`
+/// is cut in two.
 pub fn insert_ripple(p: &mut Project, created: &[Id], at: Time, mode: Ripple) {
     let Some(len) = created.iter().filter_map(|id| span(p, *id)).map(|(_, e, _)| e - at).max() else { return };
     if !mode.is_on() {
@@ -505,7 +506,7 @@ pub fn insert_ripple(p: &mut Project, created: &[Id], at: Time, mode: Ripple) {
         .map(|(.., id)| id)
         .collect();
     for id in straddling {
-        // Un membre de groupe a pu être coupé avec le précédent.
+        // A group member may have been cut along with the previous one.
         if span(p, id).is_some_and(|(s, e, _)| s < at && e > at) {
             split(p, id, at);
         }
@@ -514,7 +515,7 @@ pub fn insert_ripple(p: &mut Project, created: &[Id], at: Time, mode: Ripple) {
     shift_lanes(p, mode, &tracks, at, len, false);
 }
 
-/// Rognage de la fin (ou changement de débit, `stretch`) ; en ondulation, la suite suit la fin.
+/// Trimming the end (or rate change, `stretch`); when rippling, what follows tracks the end.
 pub fn trim_end_ripple(p: &mut Project, id: Id, new_end: Time, min_len: Time, stretch: bool, mode: Ripple) {
     let group = with_group(p, id);
     let Some((s0, e0, _)) = span(p, id) else { return };
@@ -527,8 +528,8 @@ pub fn trim_end_ripple(p: &mut Project, id: Id, new_end: Time, min_len: Time, st
     follow(p, mode, &group, s0, e0, e1 - e0);
 }
 
-/// Rognage du début ; en ondulation, l'événement reste à sa place (son contenu commence plus tôt
-/// ou plus tard) et la suite se décale d'autant.
+/// Trimming the start; when rippling, the event stays in place (its content starts earlier
+/// or later) and what follows shifts by the same amount.
 pub fn trim_start_ripple(p: &mut Project, id: Id, new_start: Time, min_len: Time, mode: Ripple) {
     let group = with_group(p, id);
     let Some((s0, e0, _)) = span(p, id) else { return };
@@ -544,8 +545,8 @@ pub fn trim_start_ripple(p: &mut Project, id: Id, new_start: Time, min_len: Time
     follow(p, mode, &group, s0, e0, s0 - s1);
 }
 
-/// Déplacement ; en ondulation, ce qui suit les événements déplacés sur leurs pistes (ou partout)
-/// les accompagne.
+/// Move; when rippling, what follows the moved events on their tracks (or everywhere)
+/// goes with them.
 pub fn move_ripple(p: &mut Project, ids: &[Id], dt: Time, mode: Ripple) {
     let mut all: Vec<Id> = ids.iter().flat_map(|id| with_group(p, *id)).collect();
     all.sort();
@@ -581,8 +582,8 @@ mod tests {
 
     fn project() -> (Project, Runtime, Id, Id) {
         let mut p = Project::new(ProjectSettings { width: 64, height: 36, ..Default::default() });
-        let clock = p.add_media("horloge", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.clock", Default::default()), width: 64, height: 36 });
-        let tone = p.add_media("bip", MediaSource::AudioGenerator { generator: PluginRef::new("rveg.gen.tone", values([("length", 8.0.into())])) });
+        let clock = p.add_media("clock", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.clock", Default::default()), width: 64, height: 36 });
+        let tone = p.add_media("beep", MediaSource::AudioGenerator { generator: PluginRef::new("rveg.gen.tone", values([("length", 8.0.into())])) });
         let rt = Runtime::for_project(&p);
         (p, rt, clock, tone)
     }
@@ -604,7 +605,7 @@ mod tests {
         let after: Vec<_> = [1.5, 2.9, 3.3, 5.5].iter().map(|t| render_at(&p, &rt, s(*t), Quality::FULL)).collect();
         for (a, b) in before.iter().zip(&after) {
             let err = a.pixels().iter().zip(b.pixels()).fold(0.0f32, |m, (x, y)| m.max((x.r - y.r).abs()));
-            assert!(err < 0.02, "une coupe ne doit rien changer à l'image ({err})");
+            assert!(err < 0.02, "a split must not change the picture ({err})");
         }
         assert!(p.validate().is_ok());
     }
@@ -612,10 +613,10 @@ mod tests {
     #[test]
     fn grouped_events_move_and_split_together() {
         let (mut p, rt, _, tone) = project();
-        // Un média audio seul ne crée pas de vidéo.
+        // A lone audio media doesn't create video.
         assert_eq!(place_media(&mut p, &rt, tone, s(0.0), 0, 0).len(), 1);
         assert!(p.video_tracks.is_empty());
-        // Vidéo + audio groupés « à la main ».
+        // Video + audio grouped "by hand".
         let (mut p, rt, clock, tone) = project();
         let v = place_media(&mut p, &rt, clock, s(0.0), 0, 0)[0];
         let a = place_media(&mut p, &rt, tone, s(0.0), 0, 0)[0];
@@ -625,10 +626,10 @@ mod tests {
         move_by(&mut p, &[v], s(2.0));
         assert_eq!(audio_event(&p, a).unwrap().start, s(2.0));
         move_by(&mut p, &[v], s(-10.0));
-        assert_eq!(video_event(&p, v).unwrap().start, Time::ZERO, "jamais avant 0");
+        assert_eq!(video_event(&p, v).unwrap().start, Time::ZERO, "never before 0");
         let right = split(&mut p, a, s(1.0));
-        assert_eq!(right.len(), 2, "la coupe s'applique au groupe");
-        assert_eq!(span(&p, right[0]).unwrap().2, span(&p, right[1]).unwrap().2, "les parties droites forment un nouveau groupe");
+        assert_eq!(right.len(), 2, "the split applies to the group");
+        assert_eq!(span(&p, right[0]).unwrap().2, span(&p, right[1]).unwrap().2, "the right parts form a new group");
         assert_ne!(span(&p, right[0]).unwrap().2, Some(g));
         assert_eq!(audio_event(&p, right[1]).unwrap().take_offset, s(1.0));
     }
@@ -646,7 +647,7 @@ mod tests {
         let err = before.pixels().iter().zip(after.pixels()).fold(0.0f32, |m, (x, y)| m.max((x.r - y.r).abs()));
         assert!(err < 0.02, "{err}");
         trim_end(&mut p, id, s(1.0), s(0.1));
-        assert_eq!(video_event(&p, id).unwrap().length, s(0.1), "durée minimale respectée");
+        assert_eq!(video_event(&p, id).unwrap().length, s(0.1), "minimum length kept");
     }
 
     #[test]
@@ -659,7 +660,7 @@ mod tests {
         stretch_end(&mut p, id, s(0.01), s(0.1));
         let e = video_event(&p, id).unwrap();
         assert_eq!(e.playback_rate, MAX_RATE);
-        assert!((e.length.seconds() - 0.25).abs() < 1e-6, "la durée suit la borne de débit");
+        assert!((e.length.seconds() - 0.25).abs() < 1e-6, "the length follows the rate limit");
     }
 
     #[test]
@@ -673,7 +674,7 @@ mod tests {
         assert_eq!(env.keys().len(), 3);
         assert_eq!(env.value_at(s(1.0)), 0.5);
     }
-    /// Piste vidéo `track` faite d'événements aux intervalles donnés (en secondes).
+        /// Video track `track` made of events at the given intervals (in seconds).
     fn strip(p: &mut Project, rt: &Runtime, clock: Id, track: usize, spans: &[(f64, f64)]) -> Vec<Id> {
         spans
             .iter()
@@ -694,16 +695,16 @@ mod tests {
         let (mut p, rt, clock, _) = project();
         let ids = strip(&mut p, &rt, clock, 0, &[(0.0, 2.0), (2.0, 5.0), (6.0, 8.0)]);
         strip(&mut p, &rt, clock, 1, &[(3.0, 4.0)]);
-        p.markers.push(Marker { time: s(7.0), label: "fin".into() });
+        p.markers.push(Marker { time: s(7.0), label: "end".into() });
         p.video_tracks[0].opacity = Envelope::from_keys([Keyframe::at(0.0, 1.0, Curve::Linear), Keyframe::at(3.0, 0.2, Curve::Linear), Keyframe::at(7.0, 0.5, Curve::Linear)]);
 
-        // Sans ondulation : un trou.
+        // Without ripple: a gap.
         let mut off = p.clone();
         delete_ripple(&mut off, &[ids[1]], Ripple::Off);
         assert_eq!(spans_of(&off, 0), [(0.0, 2.0), (6.0, 8.0)]);
 
-        // Pistes concernées : la suite de la piste recule des 3 s retirées ; l'autre piste et le
-        // repère ne bougent pas ; le point d'enveloppe dans la partie retirée disparaît.
+        // Affected tracks: the rest of the track moves back by the 3 s removed; the other track and the
+        // marker don't move; the envelope point in the removed part disappears.
         let mut tracks = p.clone();
         delete_ripple(&mut tracks, &[ids[1]], Ripple::Tracks);
         assert_eq!(spans_of(&tracks, 0), [(0.0, 2.0), (3.0, 5.0)]);
@@ -712,8 +713,8 @@ mod tests {
         let keys: Vec<f64> = tracks.video_tracks[0].opacity.keys().iter().map(|k| k.time.seconds()).collect();
         assert_eq!(keys, [0.0, 4.0]);
 
-        // Toutes les pistes : l'événement de la piste 2 commence dans le trou, 1 s après son
-        // début ; tout ne recule donc que d'1 s (rien ne passe avant le trou).
+        // All tracks: the event on track 2 starts inside the gap, 1 s after its
+        // start; so everything only moves back 1 s (nothing goes before the gap).
         let mut all = p.clone();
         delete_ripple(&mut all, &[ids[1]], Ripple::All);
         assert_eq!(spans_of(&all, 0), [(0.0, 2.0), (5.0, 7.0)]);
@@ -725,21 +726,21 @@ mod tests {
     fn ripple_trims_keep_what_follows_attached() {
         let (mut p, rt, clock, _) = project();
         let ids = strip(&mut p, &rt, clock, 0, &[(0.0, 2.0), (2.0, 5.0), (6.0, 8.0)]);
-        // Fin raccourcie d'1 s : la suite recule d'1 s.
+        // End shortened by 1 s: what follows moves back 1 s.
         let mut end = p.clone();
         trim_end_ripple(&mut end, ids[1], s(4.0), s(0.1), false, Ripple::Tracks);
         assert_eq!(spans_of(&end, 0), [(0.0, 2.0), (2.0, 4.0), (5.0, 7.0)]);
-        // Rallongée : la suite avance d'autant.
+        // Extended: what follows moves forward by the same amount.
         let mut longer = p.clone();
         trim_end_ripple(&mut longer, ids[1], s(5.5), s(0.1), false, Ripple::Tracks);
         assert_eq!(spans_of(&longer, 0), [(0.0, 2.0), (2.0, 5.5), (6.5, 8.5)]);
-        // Début rogné d'1 s : l'événement reste à 2 s, son contenu commence 1 s plus loin.
+        // Start trimmed by 1 s: the event stays at 2 s, its content starts 1 s later.
         let mut start = p.clone();
         let offset0 = video_event(&p, ids[1]).unwrap().take_offset;
         trim_start_ripple(&mut start, ids[1], s(3.0), s(0.1), Ripple::Tracks);
         assert_eq!(spans_of(&start, 0), [(0.0, 2.0), (2.0, 4.0), (5.0, 7.0)]);
-        assert!(video_event(&start, ids[1]).unwrap().take_offset > offset0, "le contenu est rogné au début");
-        // Sans ondulation, les rognages restent locaux.
+        assert!(video_event(&start, ids[1]).unwrap().take_offset > offset0, "the content is trimmed at the start");
+        // Without ripple, trims stay local.
         let mut plain = p.clone();
         trim_start_ripple(&mut plain, ids[1], s(3.0), s(0.1), Ripple::Off);
         assert_eq!(spans_of(&plain, 0), [(0.0, 2.0), (3.0, 5.0), (6.0, 8.0)]);
@@ -752,17 +753,17 @@ mod tests {
         let mut moved = p.clone();
         move_ripple(&mut moved, &[ids[1]], s(1.0), Ripple::Tracks);
         assert_eq!(spans_of(&moved, 0), [(0.0, 2.0), (3.0, 6.0), (7.0, 9.0)]);
-        // Vers la gauche, la suite suit, sans passer avant 0.
+        // Leftwards, what follows tracks it, without going before 0.
         let mut left = p.clone();
         move_ripple(&mut left, &[ids[2]], s(-10.0), Ripple::Tracks);
         assert_eq!(spans_of(&left, 0), [(0.0, 2.0), (0.0, 2.0), (2.0, 5.0)]);
 
-        // Insertion à 3 s d'un média de 5 s : l'événement à cheval est coupé, la suite recule.
+        // Insertion at 3 s of a 5 s media: the straddling event is cut, what follows moves back.
         let mut ins = p.clone();
         let created = place_media(&mut ins, &rt, clock, s(3.0), 0, 0);
         insert_ripple(&mut ins, &created, s(3.0), Ripple::Tracks);
         assert_eq!(spans_of(&ins, 0), [(0.0, 2.0), (2.0, 3.0), (3.0, 8.0), (8.0, 10.0), (11.0, 13.0)]);
-        // Sans ondulation, rien d'autre ne bouge.
+        // Without ripple, nothing else moves.
         let mut plain = p.clone();
         let created = place_media(&mut plain, &rt, clock, s(3.0), 0, 0);
         insert_ripple(&mut plain, &created, s(3.0), Ripple::Off);

@@ -1,24 +1,26 @@
-//! Disposition des panneaux : des onglets que l'on range où l'on veut.
+//! Panel layout: tabs that you arrange wherever you want.
 //!
-//! Deux colonnes, à gauche et à droite de l'aperçu, faites de groupes d'onglets empilés (la
-//! limite entre deux groupes se glisse), et des fenêtres flottantes. Un onglet se **glisse par
-//! son titre** :
-//! - sur la barre ou le milieu d'un groupe : il rejoint ce groupe ;
-//! - sur le haut ou le bas d'un groupe : nouveau groupe au-dessus ou en dessous ;
-//! - sur le bord gauche ou droit de l'aperçu : il s'ancre dans cette colonne ;
-//! - ailleurs : il devient une fenêtre flottante (qui se ré-ancre de la même façon, par sa
-//!   poignée).
+//! Two columns, left and right of the preview, made of stacked tab groups (the boundary between
+//! two groups can be dragged), plus floating windows. A tab is **dragged by its
+//! title**:
+//! - onto the bar or the middle of a group: it joins that group;
+//! - onto the top or bottom of a group: new group above or below;
+//! - onto the left or right edge of the preview: it docks into that column;
+//! - anywhere else: it becomes a floating window (which re-docks the same way, by its
+//!   handle).
 //!
-//! Clic droit sur un onglet : les mêmes choix en menu, et « Fermer » ; le menu « Fenêtres »
-//! rouvre ce qui a été fermé et propose des dispositions toutes prêtes ([`Preset`]). L'aperçu et
-//! la timeline restent au centre. La disposition est enregistrée et retrouvée au lancement
-//! suivant.
+//! Right-click on a tab: the same choices as a menu, and "Close"; the "Window" menu
+//! reopens what was closed and offers ready-made layouts ([`Preset`]). The preview and
+//! the timeline stay in the center. The layout is saved and restored at the next
+//! launch.
 
 use std::path::PathBuf;
 
 use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
+use rveg_core::i18n::{n_, tr};
+use rveg_core::tr;
 
-/// Un panneau de l'interface.
+/// A panel of the interface.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Tab {
     Media,
@@ -39,23 +41,23 @@ impl Tab {
     pub const ALL: [Tab; 12] = [Tab::Media, Tab::Effects, Tab::Transitions, Tab::AudioFx, Tab::Mixer, Tab::Properties, Tab::Fx, Tab::PanCrop, Tab::Color, Tab::Scopes, Tab::Gallery, Tab::Project];
 
     pub fn title(self) -> &'static str {
-        match self {
-            Tab::Media => "Médias",
-            Tab::Effects => "Effets vidéo",
-            Tab::Transitions => "Transitions",
-            Tab::AudioFx => "Effets audio",
-            Tab::Properties => "Propriétés",
-            Tab::Mixer => "Mixeur",
-            Tab::PanCrop => "Pan/Crop",
-            Tab::Fx => "Effets",
-            Tab::Project => "Projet",
-            Tab::Color => "Couleur",
-            Tab::Scopes => "Oscilloscopes",
-            Tab::Gallery => "Galerie",
-        }
+        tr(match self {
+            Tab::Media => n_("Project media"),
+            Tab::Effects => n_("Video FX"),
+            Tab::Transitions => n_("Transitions"),
+            Tab::AudioFx => n_("Audio FX"),
+            Tab::Properties => n_("Properties"),
+            Tab::Mixer => n_("Mixer"),
+            Tab::PanCrop => n_("Pan/Crop"),
+            Tab::Fx => n_("Effects"),
+            Tab::Project => n_("Project"),
+            Tab::Color => n_("Color"),
+            Tab::Scopes => n_("Scopes"),
+            Tab::Gallery => n_("Gallery"),
+        })
     }
 
-    /// Nom dans le fichier de disposition.
+    /// Name in the layout file.
     fn key(self) -> &'static str {
         match self {
             Tab::Media => "medias",
@@ -77,7 +79,7 @@ impl Tab {
         Tab::ALL.into_iter().find(|t| t.key() == key)
     }
 
-    /// Taille d'une fenêtre flottante neuve.
+    /// Size of a new floating window.
     fn float_size(self) -> Vec2 {
         match self {
             Tab::PanCrop => vec2(660.0, 600.0),
@@ -91,52 +93,52 @@ impl Tab {
         }
     }
 
-    /// Le panneau gère lui-même sa place (sinon : défilement vertical automatique).
+    /// The panel manages its own space (otherwise: automatic vertical scrolling).
     fn fills(self) -> bool {
         matches!(self, Tab::PanCrop | Tab::Mixer | Tab::Scopes)
     }
 }
 
-/// Dispositions toutes prêtes : tous les onglets ancrés, rangés par usage.
+/// Ready-made layouts: all tabs docked, arranged by use.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Preset {
-    /// Monter à gauche, finir à droite (couleur et son), oscilloscopes toujours visibles.
+    /// Edit on the left, finish on the right (color and sound), scopes always visible.
     Finishing,
-    /// Ce qu'on glisse à gauche (médias et effets visibles ensemble), le clip à droite.
+    /// What you drag on the left (media and effects visible together), the clip on the right.
     Sources,
-    /// Comme Vegas Pro : zone d'ancrage à gauche, mixeur étroit à droite.
+    /// Like Vegas Pro: docking area on the left, narrow mixer on the right.
     Vegas,
-    /// Tout dans une colonne à droite, l'aperçu le plus grand possible.
+    /// Everything in one column on the right, the preview as large as possible.
     OneSide,
 }
 
-/// Un groupe d'une disposition : part de la hauteur, onglet de devant, onglets.
+/// A group of a layout: share of the height, front tab, tabs.
 type PresetGroup = (f32, Tab, &'static [Tab]);
 
 impl Preset {
     pub const ALL: [Preset; 4] = [Preset::Finishing, Preset::Sources, Preset::Vegas, Preset::OneSide];
-    /// La disposition d'origine (premier lancement, Alt+D puis D).
+    /// The original layout (first launch, Alt+D then D).
     pub const DEFAULT: Preset = Preset::Sources;
 
     pub fn title(self) -> &'static str {
-        match self {
-            Preset::Finishing => "Montage | finitions",
-            Preset::Sources => "Sources | réglages du clip",
-            Preset::Vegas => "Comme Vegas Pro",
-            Preset::OneSide => "Tout à droite",
-        }
+        tr(match self {
+            Preset::Finishing => n_("Editing | finishing"),
+            Preset::Sources => n_("Sources | clip settings"),
+            Preset::Vegas => n_("Like Vegas Pro"),
+            Preset::OneSide => n_("All on the right"),
+        })
     }
 
     pub fn hint(self) -> &'static str {
-        match self {
-            Preset::Finishing => "À gauche, monter : médias, transitions et effets à poser ; propriétés, réglages d'effets et Pan/Crop du clip. À droite, finir : couleur, mixeur et galerie ensemble, oscilloscopes toujours visibles en dessous.",
-            Preset::Sources => "À gauche, tout ce qu'on glisse sur la timeline, médias et effets visibles en même temps. À droite, tout ce qui règle le clip sélectionné au même endroit ; mixeur et oscilloscopes en dessous.",
-            Preset::Vegas => "Comme Vegas Pro : une large zone d'onglets à gauche de l'aperçu (bibliothèques en haut, réglages en bas), le mixeur en colonne étroite à droite comme le bus maître.",
-            Preset::OneSide => "L'aperçu le plus grand possible, à gauche ; tous les panneaux en une colonne à droite, du haut (ce qu'on ajoute) vers le bas (ce qu'on mesure).",
-        }
+        tr(match self {
+            Preset::Finishing => n_("Left, editing: media, transitions and effects to add; the clip's properties, effect settings and Pan/Crop. Right, finishing: color, mixer and gallery together, scopes always visible below."),
+            Preset::Sources => n_("Left, everything you drag onto the timeline, with media and effects visible at the same time. Right, everything that adjusts the selected clip in one place; mixer and scopes below."),
+            Preset::Vegas => n_("Like Vegas Pro: a wide tab area left of the preview (libraries at the top, settings at the bottom), the mixer in a narrow column on the right like the master bus."),
+            Preset::OneSide => n_("The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."),
+        })
     }
 
-    /// Colonnes gauche et droite : part de la largeur de la fenêtre, groupes de haut en bas.
+    /// Left and right columns: share of the window width, groups from top to bottom.
     fn columns(self) -> [(f32, &'static [PresetGroup]); 2] {
         use Tab::*;
         match self {
@@ -175,14 +177,14 @@ impl Side {
     }
 }
 
-/// Onglets empilés au même endroit (un seul visible à la fois).
+/// Tabs stacked in the same place (only one visible at a time).
 #[derive(Clone, Debug, PartialEq)]
 struct Group {
     tabs: Vec<Tab>,
     active: usize,
-    /// Part de la hauteur de la colonne.
+    /// Share of the column height.
     weight: f32,
-    /// Onglet qui était devant avant qu'un raccourci en montre un autre (pour y revenir).
+    /// Tab that was in front before a shortcut showed another one (to go back to it).
     back: Option<Tab>,
 }
 
@@ -200,20 +202,20 @@ impl Group {
 struct Floating {
     tab: Tab,
     pos: Pos2,
-    /// Position imposée à la prochaine image (fenêtre neuve ou déplacée par le programme).
+    /// Position forced on the next frame (new window or moved by the program).
     place: bool,
-    /// À mettre au premier plan à la prochaine image.
+    /// To bring to the front on the next frame.
     raise: bool,
 }
 
-/// Où un onglet glissé (ou déplacé par menu) atterrit.
+/// Where a dragged tab (or one moved through the menu) lands.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Drop {
-    /// Dans un groupe existant.
+    /// In an existing group.
     Join(Side, usize),
-    /// Nouveau groupe à la place `n` de la colonne (0 : tout en haut).
+    /// New group at position `n` of the column (0: at the very top).
     Insert(Side, usize),
-    /// Fenêtre flottante, coin haut gauche à ce point.
+    /// Floating window, top-left corner at this point.
     Float(Pos2),
 }
 
@@ -228,19 +230,19 @@ pub struct Dock {
     floating: Vec<Floating>,
     left_width: f32,
     right_width: f32,
-    /// Onglet en cours de glisser.
+    /// Tab being dragged.
     dragging: Option<Tab>,
-    /// Zones de dépôt de l'image en cours (calculées en dessinant).
+    /// Drop zones of the current frame (computed while drawing).
     targets: Vec<(Rect, Drop)>,
     actions: Vec<Action>,
-    /// Dernière disposition écrite (on n'écrit le fichier que s'il y a du nouveau).
+    /// Last layout written (the file is only written if something changed).
     saved: String,
     persist: bool,
-    /// Largeurs des colonnes à fixer à la prochaine image, en part de la fenêtre.
+    /// Column widths to set on the next frame, as a share of the window.
     widths: Option<(f32, f32)>,
-    /// Change à chaque nouvelle disposition : les colonnes reprennent alors leur largeur prévue.
+    /// Changes with every new layout: the columns then take their intended width again.
     generation: u32,
-    /// Disposition remplacée par la dernière disposition toute prête (pour y revenir).
+    /// Layout replaced by the last ready-made layout (to go back to it).
     previous: Option<String>,
 }
 
@@ -255,7 +257,7 @@ impl Default for Dock {
 }
 
 impl Dock {
-    /// Sans aucun onglet (base pour relire un fichier).
+    /// With no tab at all (a base for reading a file back).
     fn empty() -> Dock {
         Dock {
             left: Vec::new(),
@@ -274,7 +276,7 @@ impl Dock {
         }
     }
 
-    /// Une disposition toute prête ; les colonnes prennent leur largeur à la première image.
+    /// A ready-made layout; the columns take their width on the first frame.
     fn from_preset(preset: Preset) -> Dock {
         let [(l, left), (r, right)] = preset.columns().map(|(fraction, groups)| {
             let groups = groups.iter().map(|&(weight, front, tabs)| Group { active: tabs.iter().position(|t| *t == front).unwrap_or(0), weight, ..Group::new(tabs.to_vec()) }).collect::<Vec<_>>();
@@ -290,7 +292,7 @@ fn layout_path() -> PathBuf {
 }
 
 impl Dock {
-    /// Disposition enregistrée (ou celle par défaut) ; `persist` : la retrouver et l'enregistrer.
+    /// Saved layout (or the default one); `persist`: restore it and save it.
     pub fn load(persist: bool) -> Dock {
         let mut dock = if persist { std::fs::read_to_string(layout_path()).ok().and_then(|t| Dock::parse(&t)).unwrap_or_default() } else { Dock::default() };
         dock.persist = persist;
@@ -298,17 +300,17 @@ impl Dock {
         dock
     }
 
-    /// Revient à la disposition d'origine.
+    /// Goes back to the original layout.
     pub fn reset(&mut self) {
         self.replace_with(Dock::default());
     }
 
-    /// Range tous les onglets selon une disposition toute prête.
+    /// Arranges all tabs according to a ready-made layout.
     pub fn apply(&mut self, preset: Preset) {
         self.replace_with(Dock::from_preset(preset));
     }
 
-    /// La disposition d'avant la dernière disposition toute prête, s'il y en a une.
+    /// The layout from before the last ready-made layout, if there is one.
     pub fn can_restore(&self) -> bool {
         self.previous.is_some()
     }
@@ -320,7 +322,7 @@ impl Dock {
         }
     }
 
-    /// Nouvelle disposition, en gardant de quoi revenir à l'actuelle.
+    /// New layout, keeping what is needed to go back to the current one.
     fn replace_with(&mut self, dock: Dock) {
         let previous = Some(self.serialize());
         let (persist, saved, generation) = (self.persist, std::mem::take(&mut self.saved), self.generation + 1);
@@ -341,8 +343,8 @@ impl Dock {
         for f in &self.floating {
             out += &format!("flottant {:.0} {:.0} {}\n", f.pos.x, f.pos.y, f.tab.key());
         }
-        // Onglets existants à l'enregistrement : un onglet apparu depuis sera rangé à sa place
-        // par défaut, sans rouvrir ceux qu'on a fermés exprès.
+        // Tabs that exist at save time: a tab that appeared since is placed in its default position,
+        // without reopening the ones that were closed on purpose.
         out += "connus";
         for t in Tab::ALL {
             out += &format!(" {}", t.key());
@@ -358,7 +360,7 @@ impl Dock {
         }
         let mut dock = Dock::empty();
         let mut seen: Vec<Tab> = Vec::new();
-        // Sans ligne « connus » : fichier d'avant les onglets Couleur et Oscilloscopes.
+        // Without a "connus" line: file from before the Color and Scopes tabs.
         let mut known: Vec<Tab> = Tab::ALL.into_iter().filter(|t| !matches!(t, Tab::Color | Tab::Scopes)).collect();
         for line in lines {
             let w: Vec<&str> = line.split_whitespace().collect();
@@ -395,7 +397,7 @@ impl Dock {
         if seen.is_empty() {
             return None;
         }
-        // Nouvel onglet ancré par défaut : Couleur, avec le mixeur et les propriétés.
+        // New tab docked by default: Color, with the mixer and the properties.
         if !known.contains(&Tab::Color) && !seen.contains(&Tab::Color) {
             match dock.right.first_mut() {
                 Some(g) => g.tabs.push(Tab::Color),
@@ -405,7 +407,7 @@ impl Dock {
         Some(dock)
     }
 
-    /// Enregistre la disposition si elle a changé (souris relâchée : pas pendant un geste).
+    /// Saves the layout if it changed (mouse released: not during a gesture).
     pub fn save_if_changed(&mut self, idle: bool) {
         if !self.persist || !idle {
             return;
@@ -417,7 +419,7 @@ impl Dock {
                 std::fs::create_dir_all(dir).ok();
             }
             if let Err(e) = std::fs::write(&path, &text) {
-                eprintln!("disposition non enregistrée ({}) : {e}", path.display());
+                eprintln!("layout not saved ({}): {e}", path.display());
             }
             self.saved = text;
         }
@@ -441,7 +443,7 @@ impl Dock {
         None
     }
 
-    /// L'onglet est-il affiché (au premier plan de son groupe, ou en fenêtre) ?
+    /// Is the tab displayed (in front of its group, or as a window)?
     pub fn is_visible(&self, tab: Tab) -> bool {
         match self.find(tab) {
             Some((side, gi, k)) => {
@@ -456,8 +458,8 @@ impl Dock {
         self.find(tab).is_some() || self.floating.iter().any(|f| f.tab == tab)
     }
 
-    /// Montre un onglet : devant dans son groupe, fenêtre au premier plan, ou nouvelle fenêtre
-    /// flottante au milieu de l'écran s'il était fermé.
+    /// Shows a tab: in front in its group, window to the front, or a new floating window
+    /// in the middle of the screen if it was closed.
     pub fn show_tab(&mut self, tab: Tab, screen: Rect) {
         if let Some((side, gi, k)) = self.find(tab) {
             let g = &mut self.groups(side)[gi];
@@ -474,8 +476,8 @@ impl Dock {
         }
     }
 
-    /// Alt+Entrée, Alt+3 et compagnie : montre l'onglet ; s'il est déjà devant, un onglet ancré
-    /// laisse la place à celui d'avant (il reste dans son groupe), une fenêtre se ferme.
+    /// Alt+Enter, Alt+3 and the like: shows the tab; if it is already in front, a docked tab
+    /// gives way to the previous one (it stays in its group), a window closes.
     pub fn toggle_tab(&mut self, tab: Tab, screen: Rect) {
         if !self.is_visible(tab) {
             self.show_tab(tab, screen);
@@ -494,7 +496,7 @@ impl Dock {
         self.detach(tab);
     }
 
-    /// Retire l'onglet de là où il est (les groupes vides disparaissent).
+    /// Removes the tab from where it is (empty groups disappear).
     fn detach(&mut self, tab: Tab) {
         for side in [Side::Left, Side::Right] {
             let groups = self.groups(side);
@@ -512,15 +514,15 @@ impl Dock {
     }
 
     fn place(&mut self, tab: Tab, drop: Drop) {
-        // Déposé sur son propre groupe : il y passe simplement devant.
+        // Dropped on its own group: it simply comes to the front.
         if let (Drop::Join(side, gi), Some((s, g, k))) = (drop, self.find(tab)) {
             if s == side && g == gi {
                 self.groups(side)[gi].active = k;
                 return;
             }
         }
-        // Les indices visés sont ceux d'avant le retrait : on repère le groupe cible par son
-        // contenu, qui ne change pas.
+        // The target indices are those from before the removal: the target group is found by its
+        // content, which does not change.
         let anchor = match drop {
             Drop::Join(side, gi) | Drop::Insert(side, gi) => self.groups(side).get(gi).map(|g| g.tabs.clone()),
             Drop::Float(_) => None,
@@ -543,7 +545,7 @@ impl Dock {
             }
             Drop::Insert(side, gi) => {
                 let groups = self.groups(side);
-                // Insertion avant le groupe repéré, ou en fin de colonne.
+                // Insertion before the located group, or at the end of the column.
                 let at = if anchor.is_none() { gi.min(groups.len()) } else { locate(groups, &anchor, gi) };
                 let weight = groups.iter().map(|g| g.weight).sum::<f32>().max(1.0) / (groups.len() + 1) as f32;
                 groups.insert(at.min(groups.len()), Group { weight, ..Group::new(vec![tab]) });
@@ -552,7 +554,7 @@ impl Dock {
         }
     }
 
-    /// Les deux colonnes ancrées (à appeler à la place des anciens panneaux latéraux).
+    /// The two docked columns (to call in place of the old side panels).
     pub fn side_panels(&mut self, ui: &mut egui::Ui, show: &mut dyn FnMut(&mut egui::Ui, Tab)) {
         self.targets.clear();
         if let Some((l, r)) = self.widths.take() {
@@ -604,7 +606,7 @@ impl Dock {
     #[allow(clippy::too_many_arguments)]
     fn group_ui(&mut self, ui: &mut egui::Ui, side: Side, index: usize, g: &mut Group, rect: Rect, show: &mut dyn FnMut(&mut egui::Ui, Tab)) {
         let painter = ui.painter().with_clip_rect(rect);
-        // ---- Barre d'onglets (sur plusieurs lignes si la colonne est étroite) ----
+        // ---- Tab bar (on several lines if the column is narrow) ----
         let font = FontId::proportional(12.5);
         let mut chips = Vec::new();
         let (mut x, mut y) = (rect.left() + 2.0, rect.top());
@@ -643,10 +645,10 @@ impl Dock {
             if resp.drag_started() {
                 self.dragging = Some(tab);
             }
-            let resp = resp.on_hover_text("Glisser pour ranger ailleurs · clic droit : options");
+            let resp = resp.on_hover_text(tr!("Drag to move elsewhere · right-click: options"));
             resp.context_menu(|ui| self.tab_menu(ui, tab, Some(side)));
         }
-        // ---- Contenu ----
+        // ---- Content ----
         let content = Rect::from_min_max(pos2(rect.left(), bar.bottom()), rect.max);
         if self.dragging.is_some() {
             let third = content.height() / 3.0;
@@ -664,37 +666,37 @@ impl Dock {
         }
     }
 
-    /// Menu d'un onglet (clic droit) : où le ranger, ou le fermer.
+    /// Menu of a tab (right-click): where to put it, or close it.
     fn tab_menu(&mut self, ui: &mut egui::Ui, tab: Tab, docked: Option<Side>) {
         ui.label(egui::RichText::new(tab.title()).strong());
         ui.separator();
         let float_at = ui.ctx().pointer_latest_pos().unwrap_or(pos2(200.0, 150.0));
-        if docked != Some(Side::Left) && ui.button("Ancrer à gauche").clicked() {
+        if docked != Some(Side::Left) && ui.button(tr!("Dock left")).clicked() {
             self.actions.push(Action::Move(tab, Drop::Join(Side::Left, usize::MAX)));
             ui.close();
         }
-        if docked != Some(Side::Right) && ui.button("Ancrer à droite").clicked() {
+        if docked != Some(Side::Right) && ui.button(tr!("Dock right")).clicked() {
             self.actions.push(Action::Move(tab, Drop::Join(Side::Right, usize::MAX)));
             ui.close();
         }
         if let Some(side) = docked {
-            if ui.button("Dans son propre groupe (en dessous)").clicked() {
+            if ui.button(tr!("In its own group (below)")).clicked() {
                 self.actions.push(Action::Move(tab, Drop::Insert(side, usize::MAX)));
                 ui.close();
             }
         }
-        if docked.is_some() && ui.button("Fenêtre flottante").clicked() {
+        if docked.is_some() && ui.button(tr!("Floating window")).clicked() {
             self.actions.push(Action::Move(tab, Drop::Float(float_at - vec2(40.0, 10.0))));
             ui.close();
         }
         ui.separator();
-        if ui.button("Fermer\tclic molette").clicked() {
+        if ui.button(tr!("Close\tMiddle-click")).clicked() {
             self.actions.push(Action::Close(tab));
             ui.close();
         }
     }
 
-    /// Bords de l'aperçu : pendant un glisser, on peut y ancrer un onglet dans la colonne voisine.
+    /// Preview edges: during a drag, a tab can be docked there into the neighboring column.
     pub fn center_targets(&mut self, center: Rect) {
         if self.dragging.is_none() {
             return;
@@ -706,7 +708,7 @@ impl Dock {
         self.targets.push((right, Drop::Insert(Side::Right, if self.right.is_empty() { 0 } else { usize::MAX })));
     }
 
-    /// Fenêtres flottantes.
+    /// Floating windows.
     pub fn floating_windows(&mut self, ctx: &egui::Context, show: &mut dyn FnMut(&mut egui::Ui, Tab)) {
         let mut floating = std::mem::take(&mut self.floating);
         let mut closed = Vec::new();
@@ -724,8 +726,8 @@ impl Dock {
             let resp = win.show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     let grip = ui
-                        .add(egui::Button::new(egui::RichText::new("⠿ Ancrer").size(12.0)).sense(Sense::click_and_drag()))
-                        .on_hover_text("Glissez sur une colonne (ou un bord de l'aperçu) pour ancrer ce panneau ; clic : options");
+                        .add(egui::Button::new(egui::RichText::new(tr!("⠿ Dock")).size(12.0)).sense(Sense::click_and_drag()))
+                        .on_hover_text(tr!("Drag onto a column (or an edge of the preview) to dock this panel; click: options"));
                     if grip.drag_started() {
                         self.dragging = Some(tab);
                     }
@@ -750,7 +752,7 @@ impl Dock {
                 closed.push(tab);
             }
         }
-        // Les fenêtres créées pendant cette image (menus) restent dans self.floating.
+        // Windows created during this frame (menus) stay in self.floating.
         floating.append(&mut self.floating);
         self.floating = floating;
         for tab in closed {
@@ -758,14 +760,14 @@ impl Dock {
         }
     }
 
-    /// Fin d'image : dépôt de l'onglet glissé, actions des menus.
+    /// End of frame: drop of the dragged tab, menu actions.
     pub fn finish(&mut self, ctx: &egui::Context) {
         if let Some(tab) = self.dragging {
             ctx.set_cursor_icon(CursorIcon::Grabbing);
             let pointer = ctx.pointer_latest_pos();
             let target = pointer.and_then(|p| self.targets.iter().rev().find(|(r, _)| r.contains(p)).copied());
             let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("rveg_dock_overlay")));
-            // Toutes les zones possibles, discrètes ; celle visée, bien visible.
+            // All possible zones, discreet; the targeted one, clearly visible.
             for (r, d) in &self.targets {
                 if matches!(d, Drop::Insert(..)) {
                     painter.rect_stroke(r.shrink(2.0), 4.0, Stroke::new(1.0, Color32::from_rgba_unmultiplied(110, 150, 240, 70)), StrokeKind::Inside);
@@ -783,12 +785,12 @@ impl Dock {
                     };
                     painter.rect_stroke(shown, 4.0, Stroke::new(2.0, ACCENT), StrokeKind::Inside);
                     match d {
-                        Drop::Join(..) => "Ajouter à ce groupe",
-                        Drop::Insert(..) => "Nouveau groupe ici",
-                        Drop::Float(_) => "Fenêtre flottante",
+                        Drop::Join(..) => tr!("Add to this group"),
+                        Drop::Insert(..) => tr!("New group here"),
+                        Drop::Float(_) => tr!("Floating window"),
                     }
                 }
-                None => "Lâcher : fenêtre flottante",
+                None => tr!("Release: floating window"),
             };
             if let Some(p) = pointer {
                 let text = format!("{}  —  {label}", tab.title());
@@ -812,7 +814,7 @@ impl Dock {
         }
     }
 
-    /// Menu « Fenêtres » de la barre de menus.
+    /// "Window" menu of the menu bar.
     pub fn windows_menu(&mut self, ui: &mut egui::Ui, screen: Rect) {
         for tab in Tab::ALL {
             let mut open = self.is_open(tab);
@@ -825,21 +827,21 @@ impl Dock {
             }
         }
         ui.separator();
-        ui.menu_button("Dispositions", |ui| {
+        ui.menu_button(tr!("Layouts"), |ui| {
             for preset in Preset::ALL {
-                let title = if preset == Preset::DEFAULT { format!("{}  (par défaut)", preset.title()) } else { preset.title().to_owned() };
+                let title = if preset == Preset::DEFAULT { tr!("{layout}  (default)", layout = preset.title()) } else { preset.title().to_owned() };
                 if ui.button(title).on_hover_text(preset.hint()).clicked() {
                     self.apply(preset);
                     ui.close();
                 }
             }
             ui.separator();
-            if ui.add_enabled(self.can_restore(), egui::Button::new("Revenir à la disposition d'avant")).clicked() {
+            if ui.add_enabled(self.can_restore(), egui::Button::new(tr!("Back to the previous layout"))).clicked() {
                 self.restore();
                 ui.close();
             }
         });
-        if ui.button("Disposition par défaut\tAlt+D, D").clicked() {
+        if ui.button(tr!("Default layout\tAlt+D, D")).clicked() {
             self.reset();
             ui.close();
         }
@@ -854,7 +856,7 @@ mod tests {
         groups.iter().map(|g| g.tabs.clone()).collect()
     }
 
-    /// Une disposition fixe pour les tests (celle par défaut peut changer).
+    /// A fixed layout for the tests (the default one may change).
     fn sample() -> Dock {
         Dock {
             left: vec![Group::new(vec![Tab::Media, Tab::Effects, Tab::Transitions, Tab::AudioFx])],
@@ -868,12 +870,12 @@ mod tests {
         let mut d = Dock::default();
         let screen = Rect::from_min_size(Pos2::ZERO, vec2(2560.0, 1360.0));
         assert!(d.is_visible(Tab::Properties));
-        // Alt+Entrée : le panneau Projet passe devant, puis rend la place aux Propriétés.
+        // Alt+Enter: the Project panel comes to the front, then gives the place back to Properties.
         d.toggle_tab(Tab::Project, screen);
         assert!(d.is_visible(Tab::Project) && !d.is_visible(Tab::Properties));
         d.toggle_tab(Tab::Project, screen);
         assert!(d.is_visible(Tab::Properties));
-        assert!(d.is_open(Tab::Project), "il reste rangé dans son groupe");
+        assert!(d.is_open(Tab::Project), "it stays in its group");
         assert!(d.floating.is_empty());
     }
 
@@ -881,11 +883,11 @@ mod tests {
     fn default_layout_docks_every_tab() {
         let d = Dock::default();
         assert!(Tab::ALL.iter().all(|t| d.is_open(*t)) && d.floating.is_empty());
-        // Médias et effets à gauche, réglages du clip puis mixeur à droite.
+        // Media and effects on the left, clip settings then mixer on the right.
         assert_eq!(tabs(&d.left), vec![vec![Tab::Media, Tab::Gallery], vec![Tab::Transitions, Tab::Effects, Tab::AudioFx]]);
         assert_eq!(tabs(&d.right), vec![vec![Tab::Properties, Tab::Fx, Tab::PanCrop, Tab::Color, Tab::Project], vec![Tab::Mixer, Tab::Scopes]]);
-        // Une disposition relue garde ses largeurs : rien à recalculer.
-        assert!(Dock::parse(&d.serialize()).expect("relu").widths.is_none());
+        // A layout read back keeps its widths: nothing to recompute.
+        assert!(Dock::parse(&d.serialize()).expect("read back").widths.is_none());
     }
 
     #[test]
@@ -899,10 +901,10 @@ mod tests {
             assert_eq!(seen, Tab::ALL.to_vec(), "{preset:?}");
             assert!(d.floating.is_empty());
             assert!(Tab::ALL.iter().all(|t| d.is_open(*t)));
-            // Relue depuis son fichier, elle est identique.
-            let back = Dock::parse(&d.serialize()).expect("relu");
+            // Read back from its file, it is identical.
+            let back = Dock::parse(&d.serialize()).expect("read back");
             assert_eq!((back.left, back.right), (d.left.clone(), d.right.clone()), "{preset:?}");
-            // Et l'on revient à celle d'avant.
+            // And we go back to the previous one.
             d.restore();
             assert_eq!(tabs(&d.left), tabs(&sample().left));
             assert!(!d.can_restore());
@@ -912,29 +914,29 @@ mod tests {
     #[test]
     fn moving_tabs_between_groups_columns_and_windows() {
         let mut d = sample();
-        // Transitions rejoint le groupe de droite.
+        // Transitions joins the right-hand group.
         d.place(Tab::Transitions, Drop::Join(Side::Right, 0));
         assert_eq!(tabs(&d.left), vec![vec![Tab::Media, Tab::Effects, Tab::AudioFx]]);
         assert_eq!(tabs(&d.right), vec![vec![Tab::Mixer, Tab::Properties, Tab::Color, Tab::Transitions]]);
-        assert!(d.is_visible(Tab::Transitions), "l'onglet déposé passe devant");
-        // Propriétés : nouveau groupe sous le mixeur.
+        assert!(d.is_visible(Tab::Transitions), "the dropped tab comes to the front");
+        // Properties: new group below the mixer.
         d.place(Tab::Properties, Drop::Insert(Side::Right, 1));
         assert_eq!(tabs(&d.right), vec![vec![Tab::Mixer, Tab::Color, Tab::Transitions], vec![Tab::Properties]]);
-        // Fenêtre flottante, puis retour à gauche (nouveau groupe en haut).
+        // Floating window, then back to the left (new group at the top).
         d.place(Tab::Properties, Drop::Float(pos2(10.0, 20.0)));
-        assert_eq!(d.right.len(), 1, "le groupe vide disparaît");
+        assert_eq!(d.right.len(), 1, "the empty group disappears");
         assert!(d.floating.iter().any(|f| f.tab == Tab::Properties));
         d.place(Tab::Properties, Drop::Insert(Side::Left, 0));
         assert_eq!(tabs(&d.left), vec![vec![Tab::Properties], vec![Tab::Media, Tab::Effects, Tab::AudioFx]]);
         assert!(d.floating.is_empty());
-        // Colonne vidée : elle disparaît ; un onglet s'y ré-ancre par le bord de l'aperçu.
+        // Emptied column: it disappears; a tab re-docks into it through the preview edge.
         for t in [Tab::Mixer, Tab::Color, Tab::Transitions] {
             d.close(t);
         }
         assert!(d.right.is_empty());
         d.place(Tab::Mixer, Drop::Insert(Side::Right, 0));
         assert_eq!(tabs(&d.right), vec![vec![Tab::Mixer]]);
-        // Montrer un onglet fermé : fenêtre flottante ; Ctrl+K le referme.
+        // Showing a closed tab: floating window; Ctrl+K closes it again.
         let screen = Rect::from_min_size(Pos2::ZERO, vec2(1500.0, 900.0));
         d.toggle_tab(Tab::Project, screen);
         assert!(d.is_visible(Tab::Project));
@@ -951,24 +953,24 @@ mod tests {
         d.left[0].active = 2;
         d.left_width = 280.0;
         let text = d.serialize();
-        let back = Dock::parse(&text).expect("relu");
+        let back = Dock::parse(&text).expect("read back");
         assert_eq!(back.left, d.left);
         assert_eq!(back.right, d.right);
         assert_eq!(back.floating.len(), 1);
         assert_eq!(back.floating[0].tab, Tab::PanCrop);
         assert_eq!(back.left_width, 280.0);
-        assert!(Dock::parse("autre chose").is_none());
-        // Un onglet en double ou inconnu est ignoré, pas fatal.
-        let odd = Dock::parse("rustyveg-disposition 1\ngauche 1 *medias inconnu medias\n").expect("relu");
+        assert!(Dock::parse("something else").is_none());
+        // A duplicate or unknown tab is ignored, not fatal.
+        let odd = Dock::parse("rustyveg-disposition 1\ngauche 1 *medias inconnu medias\n").expect("read back");
         assert_eq!(tabs(&odd.left), vec![vec![Tab::Media]]);
-        // Disposition d'avant l'onglet Couleur : il rejoint le premier groupe de droite.
-        let old = Dock::parse("rustyveg-disposition 1\ndroite 1.000 *mixeur proprietes\n").expect("relu");
+        // Layout from before the Color tab: it joins the first right-hand group.
+        let old = Dock::parse("rustyveg-disposition 1\ndroite 1.000 *mixeur proprietes\n").expect("read back");
         assert_eq!(tabs(&old.right), vec![vec![Tab::Mixer, Tab::Properties, Tab::Color]]);
-        assert_eq!(old.right[0].active, 0, "l'onglet actif ne change pas");
-        // Fermé exprès depuis : il reste fermé.
+        assert_eq!(old.right[0].active, 0, "the active tab does not change");
+        // Closed on purpose since: it stays closed.
         let mut closed = sample();
         closed.close(Tab::Color);
-        let back = Dock::parse(&closed.serialize()).expect("relu");
+        let back = Dock::parse(&closed.serialize()).expect("read back");
         assert!(!back.is_open(Tab::Color));
     }
 }

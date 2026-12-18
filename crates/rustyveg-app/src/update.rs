@@ -1,20 +1,20 @@
-//! Mises à jour : Rustyveg demande à GitHub les versions publiées, propose la plus récente,
-//! télécharge son installeur, vérifie son empreinte puis l'installe.
+//! Updates: Rustyveg asks GitHub for the published releases, offers the newest one,
+//! downloads its installer, checks its fingerprint, then installs it.
 //!
-//! - Les requêtes passent par `curl.exe`, fourni avec Windows 10 et 11 : pas de bibliothèque
-//!   réseau ni TLS à embarquer. Rien d'autre n'est envoyé que la requête elle-même, avec l'agent
-//!   « Rustyveg/x.y.z ».
-//! - La vérification a lieu au démarrage (version publiée seulement, désactivable dans le menu
-//!   Aide) et sur demande.
-//! - L'installeur est téléchargé dans le dossier temporaire. Son SHA-256 doit correspondre à
-//!   `SHA256SUMS.txt`, publié avec la version. Il est ensuite lancé en silence, une fois le
-//!   projet enregistré et l'éditeur fermé ; il rouvre l'éditeur sur le projet.
-//! - Une copie portable (zip, sans désinstalleur à côté de l'exécutable) ne s'installe pas
-//!   d'elle-même : on ouvre la page de la version.
+//! - Requests go through `curl.exe`, shipped with Windows 10 and 11: no network or TLS library
+//!   to embed. Nothing else is sent than the request itself, with the agent
+//!   "Rustyveg/x.y.z".
+//! - The check happens at startup (published releases only, can be turned off in the Help
+//!   menu) and on demand.
+//! - The installer is downloaded into the temporary folder. Its SHA-256 must match
+//!   `SHA256SUMS.txt`, published with the release. It is then run silently, once the
+//!   project is saved and the editor closed; it reopens the editor on the project.
+//! - A portable copy (zip, no uninstaller next to the executable) does not install
+//!   itself: the release page is opened instead.
 //!
-//! Pour les essais : `RUSTYVEG_UPDATE_FEED` remplace l'adresse de la liste (un `file:///` est
-//! accepté, et toute adresse de téléchargement), `RUSTYVEG_UPDATE_CURRENT` remplace la version en
-//! cours, `RUSTYVEG_UPDATE_DRYRUN` s'arrête avant de lancer l'installeur.
+//! For tests: `RUSTYVEG_UPDATE_FEED` replaces the list address (a `file:///` is
+//! accepted, and any download address), `RUSTYVEG_UPDATE_CURRENT` replaces the running
+//! version, `RUSTYVEG_UPDATE_DRYRUN` stops before launching the installer.
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -24,18 +24,20 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 
 use eframe::egui::{self, Color32, RichText};
+use rveg_core::i18n::tr;
+use rveg_core::tr;
 
-/// Dépôt GitHub des versions publiées.
+/// GitHub repository of the published releases.
 pub const REPO: &str = "synk1337/Rustyveg";
 
-/// Version de cet exécutable.
+/// Version of this executable.
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
 // ---------------------------------------------------------------------------------------------
 // Versions
 
-/// Numéro de version `MAJEUR.MINEUR.CORRECTIF[-préversion]` ; une préversion précède la version
-/// finale du même numéro.
+/// Version number `MAJOR.MINOR.PATCH[-prerelease]`; a prerelease precedes the final version
+/// of the same number.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Version {
     pub major: u64,
@@ -45,7 +47,7 @@ pub struct Version {
 }
 
 impl Version {
-    /// `v0.2.0`, `0.2`, `1.0.0-beta.2`, `1.0.0+build` (les métadonnées sont ignorées).
+    /// `v0.2.0`, `0.2`, `1.0.0-beta.2`, `1.0.0+build` (metadata is ignored).
     pub fn parse(text: &str) -> Option<Version> {
         let text = text.trim().trim_start_matches(['v', 'V']);
         let text = text.split('+').next()?;
@@ -64,7 +66,7 @@ impl Version {
     }
 
     pub fn current() -> Version {
-        std::env::var("RUSTYVEG_UPDATE_CURRENT").ok().and_then(|v| Version::parse(&v)).or_else(|| Version::parse(CURRENT)).expect("version du paquet")
+        std::env::var("RUSTYVEG_UPDATE_CURRENT").ok().and_then(|v| Version::parse(&v)).or_else(|| Version::parse(CURRENT)).expect("package version")
     }
 }
 
@@ -87,7 +89,7 @@ impl PartialOrd for Version {
     }
 }
 
-/// Préversions : champ par champ, les nombres comme des nombres (`beta.10` > `beta.9`).
+/// Prereleases: field by field, numbers compared as numbers (`beta.10` > `beta.9`).
 fn cmp_pre(a: &str, b: &str) -> Ordering {
     let (mut x, mut y) = (a.split('.'), b.split('.'));
     loop {
@@ -121,7 +123,7 @@ impl fmt::Display for Version {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Liste des versions publiées
+// List of published releases
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Asset {
@@ -142,13 +144,13 @@ pub struct Release {
     pub sums: Option<Asset>,
 }
 
-/// La version publiée la plus récente, si elle est plus récente que `current`. `json` est la
-/// réponse de l'API GitHub `releases` (les brouillons sont ignorés, les préversions comptent).
+/// The newest published version, if it is newer than `current`. `json` is the
+/// response of the GitHub `releases` API (drafts are ignored, prereleases count).
 pub fn newest(json: &str, current: &Version) -> Result<Option<Release>, String> {
-    let list: serde_json::Value = serde_json::from_str(json).map_err(|e| format!("réponse illisible : {e}"))?;
+    let list: serde_json::Value = serde_json::from_str(json).map_err(|e| tr!("unreadable response: {error}", error = e))?;
     let Some(list) = list.as_array() else {
-        let message = list.get("message").and_then(|m| m.as_str()).unwrap_or("réponse inattendue");
-        return Err(format!("GitHub : {message}"));
+        let message = list.get("message").and_then(|m| m.as_str()).unwrap_or(tr("unexpected response"));
+        return Err(tr!("GitHub: {message}", message = message));
     };
     let text = |v: &serde_json::Value, k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or_default().to_owned();
     let mut best: Option<Release> = None;
@@ -181,7 +183,7 @@ pub fn newest(json: &str, current: &Version) -> Result<Option<Release>, String> 
     Ok(best)
 }
 
-/// Empreinte attendue de `file` dans un `SHA256SUMS.txt` (`<hex>  <nom>` ou `<hex> *<nom>`).
+/// Expected fingerprint of `file` in a `SHA256SUMS.txt` (`<hex>  <name>` or `<hex> *<name>`).
 pub fn expected_hash(sums: &str, file: &str) -> Option<[u8; 32]> {
     sums.lines().find_map(|line| {
         let (hex, name) = line.trim().split_once(char::is_whitespace)?;
@@ -242,7 +244,7 @@ impl Sha256 {
         }
         let mut chunks = data.chunks_exact(64);
         for block in &mut chunks {
-            self.block(block.try_into().expect("bloc de 64 octets"));
+            self.block(block.try_into().expect("64-byte block"));
         }
         let rest = chunks.remainder();
         self.buf[..rest.len()].copy_from_slice(rest);
@@ -304,9 +306,9 @@ pub fn sha256_file(path: &Path) -> std::io::Result<[u8; 32]> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Réseau (curl.exe)
+// Network (curl.exe)
 
-/// Adresse de la liste des versions, et si elle a été remplacée pour un essai.
+/// Address of the release list, and whether it was replaced for a test.
 fn feed() -> (String, bool) {
     match std::env::var("RUSTYVEG_UPDATE_FEED") {
         Ok(url) if !url.is_empty() => (url, true),
@@ -331,63 +333,63 @@ fn curl(test: bool) -> Command {
 }
 
 fn run(mut c: Command) -> Result<Vec<u8>, String> {
-    let out = c.output().map_err(|e| format!("curl introuvable ({e})"))?;
+    let out = c.output().map_err(|e| tr!("curl not found ({error})", error = e))?;
     if out.status.success() {
         Ok(out.stdout)
     } else {
         let err = String::from_utf8_lossy(&out.stderr);
-        let line = err.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("échec du téléchargement");
+        let line = err.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or(tr("download failed"));
         Err(line.trim_start_matches("curl: ").to_owned())
     }
 }
 
-/// Texte d'une adresse (liste des versions, empreintes).
+/// Text of an address (release list, fingerprints).
 fn get(url: &str, test: bool) -> Result<String, String> {
     let mut c = curl(test);
     c.args(["--max-time", "20", "--header", "Accept: application/vnd.github+json", url]);
-    String::from_utf8(run(c)?).map_err(|_| "réponse illisible".to_owned())
+    String::from_utf8(run(c)?).map_err(|_| tr("unreadable response").to_owned())
 }
 
-/// Version plus récente que `current` à `feed_url`.
+/// Version newer than `current` at `feed_url`.
 pub fn check_feed(feed_url: &str, current: &Version, test: bool) -> Result<Option<Release>, String> {
     newest(&get(feed_url, test)?, current)
 }
 
-/// Les téléchargements doivent venir des versions publiées du dépôt (sauf essai).
+/// Downloads must come from the repository's published releases (except in a test).
 fn allowed(url: &str, test: bool) -> bool {
     test || url.starts_with(&format!("https://github.com/{REPO}/releases/download/"))
 }
 
-/// Télécharge l'installeur de `release` dans `dir` et vérifie son empreinte.
+/// Downloads the installer of `release` into `dir` and checks its fingerprint.
 pub fn download(release: &Release, dir: &Path, test: bool) -> Result<PathBuf, String> {
     let (Some(installer), Some(sums)) = (&release.installer, &release.sums) else {
-        return Err("cette version n'a pas d'installeur vérifiable".into());
+        return Err(tr("this version has no verifiable installer").into());
     };
     if !allowed(&installer.url, test) || !allowed(&sums.url, test) {
-        return Err("adresse de téléchargement inattendue".into());
+        return Err(tr("unexpected download address").into());
     }
-    let expected = expected_hash(&get(&sums.url, test)?, &installer.name).ok_or("empreinte de l'installeur absente de SHA256SUMS.txt")?;
+    let expected = expected_hash(&get(&sums.url, test)?, &installer.name).ok_or(tr("installer checksum missing from SHA256SUMS.txt"))?;
     let name: String = installer.name.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')).collect();
-    std::fs::create_dir_all(dir).map_err(|e| format!("dossier temporaire : {e}"))?;
+    std::fs::create_dir_all(dir).map_err(|e| tr!("temporary folder: {error}", error = e))?;
     let path = dir.join(if name.is_empty() { "Rustyveg-setup.exe".to_owned() } else { name });
     let _ = std::fs::remove_file(&path);
     let mut c = curl(test);
     c.args(["--max-time", "1800", "--output"]).arg(&path).arg(&installer.url);
     run(c)?;
-    let actual = sha256_file(&path).map_err(|e| format!("lecture de l'installeur : {e}"))?;
+    let actual = sha256_file(&path).map_err(|e| tr!("reading the installer: {error}", error = e))?;
     if actual != expected {
         let _ = std::fs::remove_file(&path);
-        return Err(format!("l'empreinte de l'installeur ne correspond pas ({} au lieu de {}) : fichier supprimé", &to_hex(&actual)[..12], &to_hex(&expected)[..12]));
+        return Err(tr!("the installer checksum does not match ({actual} instead of {expected}): file deleted", actual = &to_hex(&actual)[..12], expected = &to_hex(&expected)[..12]));
     }
     Ok(path)
 }
 
-/// Éditeur installé (désinstalleur à côté de l'exécutable) plutôt que copie portable.
+/// Editor installed (uninstaller next to the executable) rather than a portable copy.
 pub fn installed() -> bool {
     std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("unins000.exe").is_file())).unwrap_or(false)
 }
 
-/// Lance l'installeur en silence ; il rouvrira l'éditeur, sur `project` s'il y en a un.
+/// Runs the installer silently; it will reopen the editor, on `project` if there is one.
 pub fn launch_installer(setup: &Path, project: Option<&Path>) -> std::io::Result<()> {
     let mut c = Command::new(setup);
     c.args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"]);
@@ -397,7 +399,7 @@ pub fn launch_installer(setup: &Path, project: Option<&Path>) -> std::io::Result
     c.spawn().map(|_| ())
 }
 
-/// Ouvre une page dans le navigateur.
+/// Opens a page in the browser.
 pub fn open_page(url: &str) {
     if !url.starts_with("https://") {
         return;
@@ -410,8 +412,8 @@ pub fn open_page(url: &str) {
     let _ = Command::new("xdg-open").arg(url).spawn();
 }
 
-/// Ligne de notes de version (Markdown) en texte simple : `**`, `` ` `` retirés, puces « • ».
-/// Renvoie le niveau de titre (0 : texte) et le texte.
+/// Release-notes line (Markdown) as plain text: `**`, `` ` `` removed, bullets "•".
+/// Returns the heading level (0: text) and the text.
 pub fn plain_line(line: &str) -> (usize, String) {
     let trimmed = line.trim_start();
     let level = trimmed.chars().take_while(|c| *c == '#').count();
@@ -439,7 +441,7 @@ fn notes_ui(ui: &mut egui::Ui, notes: &str) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Préférences
+// Preferences
 
 fn prefs_path() -> PathBuf {
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
@@ -448,11 +450,11 @@ fn prefs_path() -> PathBuf {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Prefs {
-    /// Vérifier au démarrage.
+    /// Check at startup.
     pub auto: bool,
-    /// Version que l'utilisateur a choisi d'ignorer.
+    /// Version the user chose to ignore.
     pub skip: Option<String>,
-    /// Rendre sur la carte graphique (sinon sur le processeur).
+    /// Render on the GPU (otherwise on the CPU).
     pub gpu: bool,
 }
 
@@ -482,7 +484,7 @@ impl Default for Prefs {
 }
 
 // ---------------------------------------------------------------------------------------------
-// État et interface
+// State and interface
 
 #[derive(Clone, Debug)]
 enum Phase {
@@ -499,28 +501,28 @@ pub struct Updater {
     phase: Arc<Mutex<Phase>>,
     prefs: Prefs,
     persist: bool,
-    /// Fenêtre de mise à jour ouverte.
+    /// Update window open.
     pub window: bool,
-    /// « Plus tard » : plus de rappel jusqu'au prochain démarrage.
+    /// "Later": no more reminders until the next startup.
     snoozed: bool,
 }
 
-/// Ce que l'application doit faire pour la mise à jour.
+/// What the application must do for the update.
 pub enum Action {
-    /// Enregistrer le projet si besoin, lancer cet installeur et fermer l'éditeur.
+    /// Save the project if needed, run this installer and close the editor.
     Install(PathBuf),
 }
 
 impl Updater {
-    /// `persist` : lire et écrire les préférences (pas pendant les captures automatiques).
+    /// `persist`: read and write the preferences (not during automatic captures).
     pub fn new(persist: bool) -> Updater {
         let prefs = if persist { Prefs::parse(&std::fs::read_to_string(prefs_path()).unwrap_or_default()) } else { Prefs::default() };
         Updater { phase: Arc::new(Mutex::new(Phase::Idle)), prefs, persist, window: false, snoozed: false }
     }
 
-    /// Vérification au démarrage : version publiée et préférence active, ou adresse d'essai.
+    /// Check at startup: published version and preference enabled, or test address.
     pub fn start(&mut self, ctx: &egui::Context, capture: bool) {
-        // Installeur d'une mise à jour précédente (déjà installé : l'éditeur a été relancé).
+        // Installer of a previous update (already installed: the editor was relaunched).
         let _ = std::fs::remove_dir_all(std::env::temp_dir().join("rustyveg-mise-a-jour"));
         let test = feed().1;
         let allowed = std::env::var_os("RUSTYVEG_NO_UPDATE").is_none() && !capture && !cfg!(debug_assertions) && self.prefs.auto;
@@ -530,19 +532,19 @@ impl Updater {
     }
 
     fn phase(&self) -> Phase {
-        self.phase.lock().expect("état de la mise à jour").clone()
+        self.phase.lock().expect("update state").clone()
     }
 
     fn set(&self, p: Phase) {
-        *self.phase.lock().expect("état de la mise à jour") = p;
+        *self.phase.lock().expect("update state") = p;
     }
 
-    /// Préférences de l'éditeur (lues au démarrage).
+    /// Editor preferences (read at startup).
     pub fn prefs(&self) -> &Prefs {
         &self.prefs
     }
 
-    /// Choix du moteur de rendu, gardé pour les prochains démarrages.
+    /// Render engine choice, kept for the next startups.
     pub fn set_gpu(&mut self, on: bool) {
         self.prefs.gpu = on;
         self.save_prefs();
@@ -558,8 +560,8 @@ impl Updater {
         }
     }
 
-    /// Demande la liste des versions en arrière-plan. `manual` : le résultat s'affiche même s'il
-    /// n'y a rien de neuf, et une version ignorée est quand même proposée.
+    /// Requests the release list in the background. `manual`: the result is shown even if there is
+    /// nothing new, and an ignored version is still offered.
     pub fn check(&mut self, ctx: &egui::Context, manual: bool) {
         if matches!(self.phase(), Phase::Checking | Phase::Downloading(_)) {
             return;
@@ -575,10 +577,10 @@ impl Updater {
             let next = match check_feed(&url, &Version::current(), test) {
                 Ok(Some(r)) if manual || skip.as_deref() != Some(&r.version.to_string()) => Phase::Available(r),
                 Ok(_) if manual => Phase::UpToDate,
-                Err(e) if manual => Phase::Failed(format!("Vérification impossible : {e}")),
+                Err(e) if manual => Phase::Failed(tr!("Could not check for updates: {error}", error = e)),
                 _ => Phase::Idle,
             };
-            *phase.lock().expect("état de la mise à jour") = next;
+            *phase.lock().expect("update state") = next;
             ctx.request_repaint();
         });
     }
@@ -590,47 +592,47 @@ impl Updater {
             let dir = std::env::temp_dir().join("rustyveg-mise-a-jour");
             let next = match download(&release, &dir, feed().1) {
                 Ok(path) => Phase::Ready(release, path),
-                Err(e) => Phase::Failed(format!("Mise à jour impossible : {e}")),
+                Err(e) => Phase::Failed(tr!("Could not update: {error}", error = e)),
             };
-            *phase.lock().expect("état de la mise à jour") = next;
+            *phase.lock().expect("update state") = next;
             ctx.request_repaint();
         });
     }
 
-    /// L'installeur n'a pas pu être lancé.
+    /// The installer could not be launched.
     pub fn failed(&mut self, message: String) {
         self.set(Phase::Failed(message));
         self.window = true;
     }
 
-    /// Bouton dans la barre de menus quand une version plus récente existe.
+    /// Button in the menu bar when a newer version exists.
     pub fn badge(&mut self, ui: &mut egui::Ui) {
         let text = match self.phase() {
-            Phase::Available(r) if !self.snoozed => format!("⬆ Rustyveg {} disponible", r.version),
+            Phase::Available(r) if !self.snoozed => tr!("⬆ Rustyveg {version} available", version = r.version),
             Phase::Downloading(r) => format!("⬇ Rustyveg {}…", r.version),
-            Phase::Ready(r, _) => format!("⬆ Installer Rustyveg {}", r.version),
+            Phase::Ready(r, _) => tr!("⬆ Install Rustyveg {version}", version = r.version),
             _ => return,
         };
         let button = egui::Button::new(RichText::new(text).color(Color32::BLACK)).fill(Color32::from_rgb(120, 200, 120));
-        if ui.add(button).on_hover_text("Nouvelle version de Rustyveg").clicked() {
+        if ui.add(button).on_hover_text(tr("New version of Rustyveg")).clicked() {
             self.window = true;
         }
     }
 
-    /// Entrées du menu Aide.
+    /// Entries of the Help menu.
     pub fn help_menu(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new(format!("Rustyveg {CURRENT}")).strong());
-        if ui.button("Rechercher des mises à jour…").clicked() {
+        if ui.button(tr("Check for updates…")).clicked() {
             let ctx = ui.ctx().clone();
             self.check(&ctx, true);
             ui.close();
         }
-        if ui.checkbox(&mut self.prefs.auto, "Vérifier au démarrage").on_hover_text("Demande à GitHub s'il existe une version plus récente (aucune autre donnée n'est envoyée)").changed() {
+        if ui.checkbox(&mut self.prefs.auto, tr("Check at startup")).on_hover_text(tr("Asks GitHub whether a newer version exists (no other data is sent)")).changed() {
             self.save_prefs();
         }
     }
 
-    /// Fenêtre de mise à jour ; renvoie l'action à mener par l'application.
+    /// Update window; returns the action for the application to carry out.
     pub fn show(&mut self, ctx: &egui::Context) -> Option<Action> {
         if !self.window {
             return None;
@@ -644,39 +646,39 @@ impl Updater {
         let mut action = None;
         let mut retry = false;
         let mut next: Option<Phase> = None;
-        egui::Window::new("Mise à jour de Rustyveg").collapsible(false).resizable(false).default_width(440.0).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).open(&mut open).show(ctx, |ui| {
+        egui::Window::new(tr("Rustyveg update")).collapsible(false).resizable(false).default_width(440.0).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).open(&mut open).show(ctx, |ui| {
             ui.set_width(440.0);
             match &phase {
                 Phase::Idle => {}
                 Phase::Checking => {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label("Recherche d'une nouvelle version…");
+                        ui.label(tr("Looking for a new version…"));
                     });
                 }
                 Phase::UpToDate => {
-                    ui.label(format!("Rustyveg est à jour (version {}).", Version::current()));
-                    if ui.button("Fermer").clicked() {
+                    ui.label(tr!("Rustyveg is up to date (version {version}).", version = Version::current()));
+                    if ui.button(tr("Close")).clicked() {
                         next = Some(Phase::Idle);
                     }
                 }
                 Phase::Failed(e) => {
                     ui.label(RichText::new(e).color(Color32::from_rgb(255, 140, 120)));
                     ui.horizontal(|ui| {
-                        if ui.button("Réessayer").clicked() {
+                        if ui.button(tr("Retry")).clicked() {
                             retry = true;
                         }
-                        if ui.button("Page des versions").clicked() {
+                        if ui.button(tr("Releases page")).clicked() {
                             open_page(&format!("https://github.com/{REPO}/releases"));
                         }
-                        if ui.button("Fermer").clicked() {
+                        if ui.button(tr("Close")).clicked() {
                             next = Some(Phase::Idle);
                         }
                     });
                 }
                 Phase::Available(r) | Phase::Downloading(r) | Phase::Ready(r, _) => {
                     ui.heading(&r.title);
-                    ui.label(RichText::new(format!("Version installée : {}", Version::current())).color(Color32::GRAY));
+                    ui.label(RichText::new(tr!("Installed version: {version}", version = Version::current())).color(Color32::GRAY));
                     if !r.notes.trim().is_empty() {
                         ui.add_space(4.0);
                         egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
@@ -688,35 +690,38 @@ impl Updater {
                         Phase::Downloading(_) => {
                             ui.horizontal(|ui| {
                                 ui.spinner();
-                                let size = r.installer.as_ref().map_or(String::new(), |a| format!(" ({:.0} Mo)", a.size as f64 / 1e6));
-                                ui.label(format!("Téléchargement et vérification{size}…"));
+                                let text = match &r.installer {
+                                    Some(a) => tr!("Downloading and verifying ({size} MB)…", size = format!("{:.0}", a.size as f64 / 1e6)),
+                                    None => tr("Downloading and verifying…").to_owned(),
+                                };
+                                ui.label(text);
                             });
                         }
                         Phase::Ready(_, path) => {
-                            ui.label("L'installeur est prêt et vérifié. L'éditeur va se fermer (le projet est d'abord enregistré) puis se rouvrir à jour.");
-                            if ui.button("Installer et redémarrer").clicked() {
+                            ui.label(tr("The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."));
+                            if ui.button(tr("Install and restart")).clicked() {
                                 action = Some(Action::Install(path.clone()));
                             }
                         }
                         _ => {
                             ui.horizontal_wrapped(|ui| {
                                 if installed() && r.installer.is_some() && r.sums.is_some() {
-                                    if ui.button("Mettre à jour").on_hover_text("Télécharge l'installeur, vérifie son empreinte, puis l'installe").clicked() {
+                                    if ui.button(tr("Update")).on_hover_text(tr("Downloads the installer, verifies its checksum, then installs it")).clicked() {
                                         next = Some(Phase::Downloading(r.clone()));
                                     }
-                                } else if ui.button("Télécharger…").on_hover_text("Copie portable : ouvre la page de la version").clicked() {
+                                } else if ui.button(tr("Download…")).on_hover_text(tr("Portable copy: opens the release page")).clicked() {
                                     open_page(&r.page);
                                 }
-                                if ui.button("Plus tard").clicked() {
+                                if ui.button(tr("Later")).clicked() {
                                     self.snoozed = true;
                                     self.window = false;
                                 }
-                                if ui.button("Ignorer cette version").clicked() {
+                                if ui.button(tr("Skip this version")).clicked() {
                                     self.prefs.skip = Some(r.version.to_string());
                                     self.save_prefs();
                                     next = Some(Phase::Idle);
                                 }
-                                if !r.page.is_empty() && ui.link("Notes sur GitHub").clicked() {
+                                if !r.page.is_empty() && ui.link(tr("Release notes on GitHub")).clicked() {
                                     open_page(&r.page);
                                 }
                             });
@@ -742,7 +747,7 @@ impl Updater {
         }
         if let Some(Action::Install(path)) = &action {
             if std::env::var_os("RUSTYVEG_UPDATE_DRYRUN").is_some() {
-                self.set(Phase::Failed(format!("Essai : l'installeur vérifié serait lancé ({}).", path.display())));
+                self.set(Phase::Failed(tr!("Dry run: the verified installer would be launched ({path}).", path = path.display())));
                 return None;
             }
         }
@@ -765,7 +770,7 @@ mod tests {
         assert_eq!(hash(b""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
         assert_eq!(hash(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert_eq!(hash(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"), "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
-        // Un million de « a », donné par morceaux de tailles irrégulières.
+        // A million "a"s, given in chunks of irregular sizes.
         let data = vec![b'a'; 1_000_000];
         let mut h = Sha256::default();
         for chunk in data.chunks(997) {
@@ -790,8 +795,8 @@ mod tests {
     }
 
     const FEED: &str = r#"[
-        {"tag_name": "v0.3.0", "draft": true, "name": "brouillon", "assets": []},
-        {"tag_name": "v0.2.1", "draft": false, "prerelease": true, "name": "Rustyveg 0.2.1", "body": "Corrections",
+        {"tag_name": "v0.3.0", "draft": true, "name": "draft", "assets": []},
+        {"tag_name": "v0.2.1", "draft": false, "prerelease": true, "name": "Rustyveg 0.2.1", "body": "Fixes",
          "html_url": "https://github.com/synk1337/Rustyveg/releases/tag/v0.2.1",
          "assets": [
             {"name": "Rustyveg-0.2.1-windows-x64.zip", "browser_download_url": "https://github.com/synk1337/Rustyveg/releases/download/v0.2.1/Rustyveg-0.2.1-windows-x64.zip", "size": 9000000},
@@ -806,17 +811,17 @@ mod tests {
     fn the_newest_published_release_is_offered() {
         let current = Version::parse("0.1.0").unwrap();
         let r = newest(FEED, &current).unwrap().unwrap();
-        assert_eq!(r.version.to_string(), "0.2.1", "le brouillon 0.3.0 est ignoré");
+        assert_eq!(r.version.to_string(), "0.2.1", "the 0.3.0 draft is ignored");
         assert_eq!(r.installer.as_ref().unwrap().name, "Rustyveg-0.2.1-setup.exe");
         assert_eq!(r.sums.as_ref().unwrap().size, 300);
         assert!(allowed(&r.installer.unwrap().url, false));
         assert!(!allowed("https://example.com/Rustyveg-0.2.1-setup.exe", false));
-        // À jour, ou plus récent que tout ce qui est publié : rien.
+        // Up to date, or newer than everything published: nothing.
         assert_eq!(newest(FEED, &Version::parse("0.2.1").unwrap()).unwrap(), None);
         assert_eq!(newest("[]", &current).unwrap(), None);
-        // Erreur de l'API (limite de requêtes…) : le message est rendu.
+        // API error (rate limit…): the message is returned.
         assert!(newest(r#"{"message": "API rate limit exceeded"}"#, &current).unwrap_err().contains("rate limit"));
-        // Une version sans titre en reçoit un.
+        // A release without a title gets one.
         let older = newest(FEED, &Version::parse("0.1.0").unwrap()).unwrap();
         assert!(older.is_some());
         let only_020 = r#"[{"tag_name": "0.2.0", "assets": []}]"#;
@@ -826,9 +831,9 @@ mod tests {
     #[test]
     fn release_notes_are_shown_as_plain_text() {
         assert_eq!(plain_line("## Installer"), (2, "Installer".to_owned()));
-        assert_eq!(plain_line("- **`Rustyveg-0.1.0-setup.exe`** : installeur"), (0, "• Rustyveg-0.1.0-setup.exe : installeur".to_owned()));
-        assert_eq!(plain_line("  - Cliquez « Exécuter quand même »."), (0, "    ◦ Cliquez « Exécuter quand même ».".to_owned()));
-        assert_eq!(plain_line("Une **version** inachevée"), (0, "Une version inachevée".to_owned()));
+        assert_eq!(plain_line("- **`Rustyveg-0.1.0-setup.exe`**: installer"), (0, "• Rustyveg-0.1.0-setup.exe: installer".to_owned()));
+        assert_eq!(plain_line("  - Click “Run anyway”."), (0, "    ◦ Click “Run anyway”.".to_owned()));
+        assert_eq!(plain_line("An **unfinished** version"), (0, "An unfinished version".to_owned()));
     }
 
     #[test]
@@ -839,12 +844,12 @@ mod tests {
         let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false };
         assert_eq!(Prefs::parse(&p.serialize()), p);
         assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true });
-        // Fichier d'une version précédente : la carte graphique par défaut.
+        // File from a previous version: the GPU by default.
         assert!(Prefs::parse("maj_auto=0\nmaj_ignoree=\n").gpu);
     }
 
-    /// De bout en bout avec `curl` sur des fichiers locaux : liste, téléchargement, empreinte ;
-    /// un installeur altéré est refusé et supprimé.
+    /// End to end with `curl` on local files: list, download, fingerprint;
+    /// a tampered installer is refused and deleted.
     #[test]
     fn download_verifies_the_installer() {
         let dir = std::env::temp_dir().join(format!("rustyveg-maj-tests-{}", std::process::id()));
@@ -864,14 +869,14 @@ mod tests {
         let feed_file = dir.join("versions.json");
         std::fs::write(&feed_file, feed).unwrap();
         let release = check_feed(&url(&feed_file), &Version::parse("0.1.0").unwrap(), true).unwrap().unwrap();
-        // Hors essai, une adresse locale est refusée.
+        // Outside a test, a local address is refused.
         assert!(download(&release, &dir.join("recu"), false).is_err());
         let got = download(&release, &dir.join("recu"), true).unwrap();
         assert_eq!(std::fs::read(&got).unwrap(), b"faux installeur");
-        // Installeur altéré après la publication des empreintes.
+        // Installer tampered with after the fingerprints were published.
         std::fs::write(&setup, b"installeur piege").unwrap();
         let err = download(&release, &dir.join("recu"), true).unwrap_err();
-        assert!(err.contains("empreinte"), "{err}");
+        assert!(err.contains("checksum"), "{err}");
         assert!(!dir.join("recu").join("Rustyveg-9.9.9-setup.exe").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }

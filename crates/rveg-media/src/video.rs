@@ -1,15 +1,15 @@
-//! Décodage vidéo à accès aléatoire par un processus `ffmpeg`.
+//! Random-access video decoding through an `ffmpeg` process.
 //!
-//! Le moteur demande l'image *n* dans n'importe quel ordre. On garde des processus de décodage
-//! ouverts tant que les demandes avancent (lecture, rendu) ; une demande en arrière ou loin devant
-//! lance FFmpeg avec un saut précis (`-ss` avant `-i` : saut à l'image clé puis décodage jusqu'à
-//! l'image voulue). Jusqu'à [`MAX_DECODERS`] décodeurs par fichier : un même fichier est souvent lu
-//! à plusieurs endroits à la fois (clip coupé en deux avec une transition entre les morceaux, export
-//! pendant que l'aperçu tourne). Les images décodées restent dans un petit cache : en 8 bits, ou
-//! en 10 bits pour les sources qui en ont plus (log des caméras, HDR, ProRes), au même débit.
+//! The engine asks for frame *n* in any order. Decoder processes are kept open while requests move
+//! forward (playback, rendering); a request backwards or far ahead starts FFmpeg with a precise
+//! seek (`-ss` before `-i`: jump to the keyframe, then decode up to the wanted frame). Up to
+//! [`MAX_DECODERS`] decoders per file: the same file is often read at several places at once (a
+//! clip cut in two with a transition between the pieces, an export while the preview runs).
+//! Decoded frames stay in a small cache: in 8 bits, or in 10 bits for sources that have more
+//! (camera log, HDR, ProRes), at the same bit rate.
 //!
-//! La cadence est rendue constante (`fps`) : l'image *n* est toujours celle de l'instant n / cadence,
-//! même pour une vidéo de téléphone à cadence variable.
+//! The frame rate is made constant (`fps`): frame *n* is always the one at time n / rate, even for
+//! a variable-rate phone video.
 
 use std::collections::VecDeque;
 use std::io::Read;
@@ -17,28 +17,29 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Stdio};
 use std::sync::{Arc, Mutex};
 
+use rveg_core::i18n::tr;
 use rveg_core::{FrameRate, Time};
 use rveg_video::{Frame, VideoSource};
 
 use crate::probe::VideoInfo;
 use crate::tools::{NO_FFMPEG, command, first_error, tools};
 
-/// Mémoire maximale du cache d'images d'un média.
+/// Maximum memory of a media's frame cache.
 const CACHE_BYTES: usize = 384 << 20;
-/// Au-delà de cet écart vers l'avant, relancer avec un saut coûte moins que décoder.
+/// Beyond this forward gap, restarting with a seek costs less than decoding.
 const MAX_FORWARD: i64 = 90;
-/// Images décodées avant celle demandée lors d'un saut.
+/// Frames decoded before the requested one after a seek.
 const PREROLL: i64 = 8;
-/// Positions de lecture simultanées d'un même fichier.
+/// Simultaneous read positions of the same file.
 pub const MAX_DECODERS: usize = 4;
 
-/// Saut vers l'image `index` et filtre de cadence qui fait de la première image sortie exactement
-/// celle-là.
+/// Seek to frame `index`, plus a frame-rate filter that makes the first output frame exactly
+/// that one.
 ///
-/// Le saut vise ¼ d'image avant la cible (FFmpeg décale alors les horodatages pour que ce point
-/// devienne 0) et la grille de sortie est ancrée sur la cible (`start_time` = ¼ d'image) : la case
-/// *k* de la grille est l'instant (index + k) / cadence du fichier, comme pour un décodage depuis
-/// le début. Viser une demi-image laisserait l'arrondi du filtre hésiter entre deux images.
+/// The seek aims ¼ frame before the target (FFmpeg then shifts the timestamps so that this point
+/// becomes 0) and the output grid is anchored on the target (`start_time` = ¼ frame): grid slot
+/// *k* is the file's time (index + k) / rate, as with decoding from the start. Aiming half a
+/// frame would leave the filter's rounding hesitating between two frames.
 fn seek_args(cmd: &mut std::process::Command, index: i64, rate: FrameRate) -> String {
     let frame = 1.0 / rate.fps();
     if index > 0 {
@@ -53,7 +54,7 @@ struct Decoder {
     child: Child,
     out: ChildStdout,
     next: i64,
-    /// Dernière utilisation (le plus ancien est fermé en premier).
+        /// Last use (the oldest is closed first).
     used: u64,
 }
 
@@ -69,14 +70,14 @@ struct State {
     decoders: Vec<Decoder>,
     clock: u64,
     cache: VecDeque<(i64, Arc<Vec<u8>>)>,
-    /// Dernière image réellement présente (la durée annoncée peut être un peu optimiste).
+        /// Last frame actually present (the announced duration may be a bit optimistic).
     end: Option<i64>,
     error: Option<String>,
     spawns: u32,
 }
 
-/// Pixels demandés à FFmpeg : 8 bits, ou 10 bits tassés dans 32 (même débit, sans
-/// transparence), ou 16 bits avec transparence.
+/// Pixels requested from FFmpeg: 8 bits, or 10 bits packed into 32 (same bit rate, no
+/// transparency), or 16 bits with transparency.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pixels {
     Rgba8,
@@ -150,12 +151,12 @@ impl FfmpegVideo {
         &self.info
     }
 
-    /// Nombre de lancements de FFmpeg (pour les tests de performance).
+        /// Number of FFmpeg launches (for performance tests).
     pub fn spawns(&self) -> u32 {
         self.state.lock().unwrap_or_else(|e| e.into_inner()).spawns
     }
 
-    /// Dernière erreur de décodage, s'il y en a eu une.
+        /// Last decoding error, if there was one.
     pub fn error(&self) -> Option<String> {
         self.state.lock().unwrap_or_else(|e| e.into_inner()).error.clone()
     }
@@ -165,7 +166,7 @@ impl FfmpegVideo {
     }
 
     fn spawn(&self, index: i64) -> Result<Decoder, String> {
-        let tools = tools().ok_or(NO_FFMPEG)?;
+        let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
         let rate = self.info.frame_rate;
         let mut cmd = command(&tools.ffmpeg);
         cmd.args(["-v", "error", "-nostdin"]);
@@ -177,12 +178,12 @@ impl FfmpegVideo {
             .args(["-pix_fmt", self.pixels.ffmpeg(), "-f", "rawvideo", "-"])
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
-        let mut child = cmd.spawn().map_err(|e| format!("ffmpeg : {e}"))?;
-        let out = child.stdout.take().ok_or("ffmpeg : pas de sortie")?;
+        let mut child = cmd.spawn().map_err(|e| format!("ffmpeg: {e}"))?;
+        let out = child.stdout.take().ok_or_else(|| rveg_core::tr!("ffmpeg: no output"))?;
         Ok(Decoder { child, out, next: index, used: 0 })
     }
 
-    /// Pixels RVBA de l'image `n` (déjà bornée).
+        /// RGBA pixels of frame `n` (already clamped).
     fn rgba(&self, n: i64) -> Option<Arc<Vec<u8>>> {
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let n = st.end.map_or(n, |end| n.min(end));
@@ -191,7 +192,7 @@ impl FfmpegVideo {
         }
         st.clock += 1;
         let clock = st.clock;
-        // Le décodeur le plus proche en amont de l'image voulue, sinon un nouveau.
+        // The nearest decoder upstream of the wanted frame, otherwise a new one.
         let best = st.decoders.iter().enumerate().filter(|(_, d)| d.next <= n && n - d.next <= MAX_FORWARD).max_by_key(|(_, d)| d.next).map(|(i, _)| i);
         let mut decoder = match best {
             Some(i) => st.decoders.swap_remove(i),
@@ -201,7 +202,7 @@ impl FfmpegVideo {
                         st.decoders.swap_remove(oldest);
                     }
                 }
-                // Quelques images d'avance : les fils de rendu demandent les images dans le désordre.
+                // A few frames ahead: render threads ask for frames out of order.
                 match self.spawn((n - PREROLL).max(0)) {
                     Ok(d) => {
                         st.spawns += 1;
@@ -235,11 +236,11 @@ impl FfmpegVideo {
                     }
                 }
                 Err(_) => {
-                    // Fin du fichier avant l'image voulue : la vidéo est plus courte qu'annoncé.
+                    // End of file before the wanted frame: the video is shorter than announced.
                     let last = decoder.next - 1;
                     drop(decoder);
                     if last < 0 {
-                        st.error.get_or_insert_with(|| "décodage impossible".into());
+                        st.error.get_or_insert_with(|| rveg_core::tr!("decoding failed").into());
                         return None;
                     }
                     let end = st.end.map_or(last, |e| e.min(last));
@@ -280,12 +281,12 @@ impl VideoSource for FfmpegVideo {
     fn thumbnail(&self, index: i64, width: u32, height: u32) -> Frame {
         let (width, height) = (width.max(1), height.max(1));
         let n = index.clamp(0, self.frames - 1);
-        // Déjà décodée pour la lecture : on la réduit.
+        // Already decoded for playback: we shrink it.
         let cached = self.state.lock().unwrap_or_else(|e| e.into_inner()).cache.iter().find(|(i, _)| *i == n).map(|(_, d)| d.clone());
         if let Some(data) = cached {
             return self.pixels.frame(self.info.width, self.info.height, &data).downscale(width, height);
         }
-        // Sinon, un décodage à part, réduit par FFmpeg : la lecture n'est pas dérangée.
+        // Otherwise, a separate decode, shrunk by FFmpeg: playback is not disturbed.
         let Some(tools) = tools() else { return Frame::new(width, height) };
         let mut cmd = command(&tools.ffmpeg);
         cmd.args(["-v", "error", "-nostdin"]);
@@ -306,7 +307,7 @@ impl VideoSource for FfmpegVideo {
     }
 }
 
-/// Image fixe (PNG, JPEG…), transparence comprise.
+/// Still image (PNG, JPEG…), transparency included.
 #[derive(Debug)]
 pub struct StillImage {
     frame: Frame,
@@ -315,7 +316,7 @@ pub struct StillImage {
 
 impl StillImage {
     pub fn load(path: &Path, info: &VideoInfo, rate: FrameRate) -> Result<StillImage, String> {
-        let tools = tools().ok_or(NO_FFMPEG)?;
+        let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
         let out = command(&tools.ffmpeg)
             .args(["-v", "error", "-nostdin", "-i"])
             .arg(path)
@@ -323,10 +324,10 @@ impl StillImage {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .output()
-            .map_err(|e| format!("ffmpeg : {e}"))?;
+            .map_err(|e| format!("ffmpeg: {e}"))?;
         let expected = info.width as usize * info.height as usize * 8;
         if !out.status.success() || out.stdout.len() != expected {
-            return Err(format!("image illisible ({})", first_error(&out.stderr)));
+            return Err(rveg_core::tr!("unreadable image ({error})", error = first_error(&out.stderr)));
         }
         Ok(StillImage { frame: Frame::from_rgba16(info.width, info.height, &out.stdout), rate })
     }

@@ -1,6 +1,6 @@
 [package]
 name = "rveg-core"
-description = "Rustyveg : temps exact, courbes, enveloppes, paramètres et vélocité"
+description = "Rustyveg: exact time, curves, envelopes, parameters, velocity and translations"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

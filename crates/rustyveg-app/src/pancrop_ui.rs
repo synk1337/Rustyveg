@@ -1,17 +1,18 @@
-//! Panneau Pan/Crop : le cadre « F » posé sur l'image source (ouvert par l'icône Pan/Crop d'un
-//! événement vidéo ; ancrable comme les autres panneaux).
+//! Pan/Crop panel: the "F" frame placed on the source image (opened by a video event's
+//! Pan/Crop icon; dockable like the other panels).
 //!
-//! - glisser dans le cadre : le déplacer (panoramique) ;
-//! - glisser un coin : le redimensionner autour du centre (zoom), proportions verrouillées
-//!   par défaut ;
-//! - glisser hors du cadre : rotation ;
-//! - molette : zoom.
+//! - drag inside the frame: move it (pan);
+//! - drag a corner: resize it around the center (zoom), proportions locked
+//!   by default;
+//! - drag outside the frame: rotate;
+//! - mouse wheel: zoom.
 //!
-//! Comme dans Vegas, toute modification se fait **à l'instant du curseur** : si aucune image
-//! clé n'y existe, elle est créée. Placer le curseur à la fin et zoomer suffit donc à faire un
-//! « effet Ken Burns ».
+//! As in Vegas, every change is made **at the cursor instant**: if no keyframe
+//! exists there, one is created. Placing the cursor at the end and zooming is therefore enough
+//! to make a "Ken Burns effect".
 
-use rveg_core::{Curve, Time};
+use rveg_core::i18n::{n_, trc};
+use rveg_core::{Curve, Time, tr, trn};
 use rveg_engine::edit;
 use rveg_engine::{Id, VideoEvent};
 use rveg_video::{CropRect, PanCrop, VideoSource};
@@ -54,7 +55,7 @@ fn corners(r: &CropRect) -> [(f64, f64); 4] {
     [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)].map(|(dx, dy)| (r.center_x + dx * cos - dy * sin, r.center_y + dx * sin + dy * cos))
 }
 
-/// Coordonnées dans le repère du cadre (non tourné, origine au centre).
+/// Coordinates in the frame's coordinate system (not rotated, origin at the center).
 fn to_local(r: &CropRect, x: f64, y: f64) -> (f64, f64) {
     let (sin, cos) = r.rotation.to_radians().sin_cos();
     let (dx, dy) = (x - r.center_x, y - r.center_y);
@@ -62,8 +63,8 @@ fn to_local(r: &CropRect, x: f64, y: f64) -> (f64, f64) {
 }
 
 impl PanCropEditor {
-    /// Contenu du panneau : l'événement choisi par son icône, sinon l'événement vidéo
-    /// sélectionné.
+    /// Contents of the panel: the event chosen through its icon, otherwise the selected
+    /// video event.
     pub fn panel(&mut self, ui: &mut egui::Ui, st: &mut State) {
         if st.pancrop.is_some_and(|id| edit::video_event(&st.doc.project, id).is_none()) {
             st.pancrop = None;
@@ -75,7 +76,7 @@ impl PanCropEditor {
         });
         let Some(id) = target else {
             ui.add_space(8.0);
-            ui.label(egui::RichText::new("Cliquez l'icône Pan/Crop d'un événement vidéo (en haut à droite du clip) pour le recadrer ici.").color(Color32::GRAY));
+            ui.label(egui::RichText::new(tr!("Click the Pan/Crop icon of a video event (top right of the clip) to reframe it here.")).color(Color32::GRAY));
             return;
         };
         let Some(e) = edit::video_event(&st.doc.project, id).cloned() else { return };
@@ -97,20 +98,20 @@ impl PanCropEditor {
         let mut new_rect: Option<CropRect> = None;
         let mut new_pc: Option<PanCrop> = None;
 
-        // ---- Barre d'outils ----
+        // ---- Toolbar ----
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Ajuster à la sortie").on_hover_text("Toute la source visible, bandes si besoin").clicked() {
+            if ui.button(tr!("Fit to output")).on_hover_text(tr!("The whole source visible, with bars if needed")).clicked() {
                 new_rect = Some(CropRect::fit(sw, sh, out_aspect).rotated(rect.rotation));
             }
-            if ui.button("Remplir la sortie").on_hover_text("Recadrer pour supprimer les bandes").clicked() {
+            if ui.button(tr!("Fill output")).on_hover_text(tr!("Crop to remove the bars")).clicked() {
                 new_rect = Some(CropRect::fill(sw, sh, out_aspect).rotated(rect.rotation));
             }
-            if ui.button("Centrer").clicked() {
+            if ui.button(trc("verb", "Center")).clicked() {
                 new_rect = Some(rect.centered_at(sw as f64 / 2.0, sh as f64 / 2.0));
             }
-            ui.checkbox(&mut self.lock_aspect, "Proportions verrouillées");
+            ui.checkbox(&mut self.lock_aspect, tr!("Lock aspect ratio"));
             let mut stretch = pc.stretch_to_fill;
-            if ui.checkbox(&mut stretch, "Étirer pour remplir").changed() {
+            if ui.checkbox(&mut stretch, tr!("Stretch to fill")).changed() {
                 let mut p = pc.clone();
                 p.stretch_to_fill = stretch;
                 new_pc = Some(p);
@@ -119,10 +120,10 @@ impl PanCropEditor {
         ui.horizontal_wrapped(|ui| {
             let mut r = rect;
             let mut c = false;
-            ui.label("Centre");
+            ui.label(tr!("Center"));
             c |= ui.add(egui::DragValue::new(&mut r.center_x).speed(1.0).fixed_decimals(1)).changed();
             c |= ui.add(egui::DragValue::new(&mut r.center_y).speed(1.0).fixed_decimals(1)).changed();
-            ui.label("Taille");
+            ui.label(tr!("Size"));
             let w0 = r.width;
             c |= ui.add(egui::DragValue::new(&mut r.width).range(1.0..=100_000.0).speed(1.0).fixed_decimals(1)).changed();
             if self.lock_aspect && r.width != w0 {
@@ -133,16 +134,16 @@ impl PanCropEditor {
             if self.lock_aspect && r.height != h0 && r.width == w0 {
                 r.width *= r.height / h0;
             }
-            ui.label("Rotation");
+            ui.label(tr!("Rotation"));
             c |= ui.add(egui::DragValue::new(&mut r.rotation).speed(0.5).suffix("°").fixed_decimals(1)).changed();
             let zoom = (CropRect::fit(sw, sh, out_aspect).width / r.width) * 100.0;
-            ui.label(egui::RichText::new(format!("zoom {zoom:.0} %")).color(Color32::GRAY));
+            ui.label(egui::RichText::new(tr!("zoom {value}%", value = format!("{zoom:.0}"))).color(Color32::GRAY));
             if c {
                 new_rect = Some(r);
             }
         });
 
-        // ---- Zone de travail ----
+        // ---- Work area ----
         let avail = ui.available_size();
         let strip_h = 46.0;
         let (canvas, resp) = ui.allocate_exact_size(vec2(avail.x, (avail.y - strip_h - 36.0).max(160.0)), Sense::click_and_drag());
@@ -153,7 +154,7 @@ impl PanCropEditor {
         let to_screen = |x: f64, y: f64| pos2(origin.x + (x * k) as f32, origin.y + (y * k) as f32);
         let to_src = |p: Pos2| (((p.x - origin.x) as f64) / k, ((p.y - origin.y) as f64) / k);
 
-        // Image source à l'instant du curseur.
+        // Source image at the cursor instant.
         let index = source_index(e, src.as_ref(), local);
         let key = (std::sync::Arc::as_ptr(&src) as *const () as usize, index);
         if self.texture.as_ref().is_none_or(|(k, _)| *k != key) {
@@ -176,7 +177,7 @@ impl PanCropEditor {
         }
         painter.rect_stroke(src_rect, 0.0, Stroke::new(1.0, Color32::from_gray(90)), egui::StrokeKind::Outside);
 
-        // Le cadre.
+        // The frame.
         let shown = new_rect.unwrap_or(rect);
         let pts: Vec<Pos2> = corners(&shown).iter().map(|(x, y)| to_screen(*x, *y)).collect();
         let orange = Color32::from_rgb(255, 160, 60);
@@ -188,7 +189,7 @@ impl PanCropEditor {
         painter.text(center, Align2::CENTER_CENTER, "F", FontId::proportional((22.0 * (shown.height * k) as f32 / 200.0).clamp(12.0, 64.0)), orange.gamma_multiply(0.8));
         painter.circle_stroke(center, 4.0, Stroke::new(1.0, orange));
 
-        // ---- Interaction avec le cadre ----
+        // ---- Interaction with the frame ----
         let hover_corner = |p: Pos2| pts.iter().position(|c| c.distance(p) < 10.0);
         let inside = |p: Pos2| {
             let (x, y) = to_src(p);
@@ -250,7 +251,7 @@ impl PanCropEditor {
             }
         }
 
-        // ---- Images clés ----
+        // ---- Keyframes ----
         ui.add_space(4.0);
         let (strip, sresp) = ui.allocate_exact_size(vec2(avail.x, strip_h), Sense::click_and_drag());
         let sp = ui.painter_at(strip);
@@ -299,11 +300,11 @@ impl PanCropEditor {
         }
         let mut menu_pc = None;
         if let Some(i) = hovered_key {
-            sresp.clone().on_hover_text(format!("Image clé {} — glisser pour la déplacer, clic droit pour la courbe", rate.timecode(keys[i].time)));
+            sresp.clone().on_hover_text(tr!("Keyframe {time} — drag to move it, right-click for the curve", time = rate.timecode(keys[i].time)));
         }
         sresp.context_menu(|ui| {
             let i = keys.iter().rposition(|k| k.time <= local + tolerance).unwrap_or(0);
-            ui.label(format!("Image clé {}", rate.timecode(keys[i].time)));
+            ui.label(tr!("Keyframe {time}", time = rate.timecode(keys[i].time)));
             for c in Curve::ALL {
                 if ui.selectable_label(keys[i].curve == c, c.label()).clicked() {
                     let mut p2 = pc.clone();
@@ -312,7 +313,7 @@ impl PanCropEditor {
                     ui.close();
                 }
             }
-            if keys.len() > 1 && ui.button("Supprimer cette image clé").clicked() {
+            if keys.len() > 1 && ui.button(tr!("Delete this keyframe")).clicked() {
                 let mut p2 = pc.clone();
                 p2.frame.remove(i);
                 menu_pc = Some(p2);
@@ -323,36 +324,36 @@ impl PanCropEditor {
             new_pc = menu_pc;
         }
         ui.horizontal(|ui| {
-            if ui.button("◆ Image clé au curseur").clicked() {
+            if ui.button(format!("◆ {}", tr!("Keyframe at cursor"))).clicked() {
                 let mut p2 = pc.clone();
                 edit::add_key_keeping_value(&mut p2.frame, local);
                 new_pc = Some(p2);
             }
             let at = keys.iter().position(|k| (k.time - local).0.abs() <= tolerance.0);
-            if ui.add_enabled(at.is_some() && keys.len() > 1, egui::Button::new("Supprimer la clé")).clicked() {
+            if ui.add_enabled(at.is_some() && keys.len() > 1, egui::Button::new(tr!("Delete keyframe"))).clicked() {
                 let mut p2 = pc.clone();
                 p2.frame.remove(at.unwrap_or(0));
                 new_pc = Some(p2);
             }
-            ui.label(egui::RichText::new(format!("{} image(s) clé(s) · modifier le cadre crée une clé au curseur", keys.len())).size(11.5).color(Color32::GRAY));
+            ui.label(egui::RichText::new(trn!("{n} keyframe · changing the frame creates a key at the cursor", "{n} keyframes · changing the frame creates a key at the cursor", keys.len())).size(11.5).color(Color32::GRAY));
         });
 
         if resp.drag_stopped() || sresp.drag_stopped() {
             self.drag = None;
         }
 
-        // ---- Application ----
+        // ---- Applying ----
         if new_rect.is_some() || new_pc.is_some() {
             let mut pc = new_pc.unwrap_or(pc);
             if let Some(r) = new_rect {
-                // Pendant un glisser on repart du cadre de départ : la clé au curseur est
-                // créée au premier mouvement puis mise à jour.
+                // During a drag we start again from the starting frame: the key at the cursor is
+                // created at the first movement, then updated.
                 set_at(&mut pc.frame, local, tolerance, r);
             }
             if let Some(ev) = edit::video_event_mut(&mut st.doc.project, id) {
                 ev.pan_crop = Some(pc);
             }
-            st.live("Pan/Crop");
+            st.live(n_("Pan/Crop"));
         }
     }
 }

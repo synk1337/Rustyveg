@@ -1,7 +1,7 @@
-//! Exports sans dépendance : PNG (voir `rveg_video::png`) et vidéo brute Y4M.
+//! Dependency-free exports: PNG (see `rveg_video::png`) and raw Y4M video.
 //!
-//! Le vrai produit passera par FFmpeg pour l'encodage (H.264/HEVC/ProRes…) ; ces formats simples
-//! suffisent à vérifier le moteur et se lisent partout (VLC et mpv lisent le Y4M).
+//! The real product will go through FFmpeg for encoding (H.264/HEVC/ProRes…); these simple formats
+//! are enough to check the engine and play anywhere (VLC and mpv play Y4M).
 
 use std::io::{self, Write};
 
@@ -13,7 +13,7 @@ pub use rveg_video::png::png;
 // ---------------------------------------------------------------------------------------------
 // Y4M
 
-/// Écrit l'en-tête d'un flux YUV4MPEG2 (4:2:0, BT.601 plage limitée).
+/// Writes the header of a YUV4MPEG2 stream (4:2:0, BT.601 limited range).
 pub fn y4m_header(out: &mut impl Write, width: u32, height: u32, rate: FrameRate) -> io::Result<()> {
     writeln!(out, "YUV4MPEG2 W{width} H{height} F{}:{} Ip A1:1 C420jpeg XCOLORRANGE=LIMITED", rate.num, rate.den)
 }

@@ -1,18 +1,19 @@
 //! # rveg-video
 //!
-//! Rendu vidéo **de référence** sur CPU. Il est volontairement simple et déterministe : c'est la
-//! « vérité » contre laquelle le futur moteur GPU (wgpu/WGSL) sera comparé image par image.
+//! **Reference** CPU video renderer. It is deliberately simple and deterministic: it is the "truth"
+//! the GPU engine (wgpu/WGSL) is compared against, frame by frame.
 //!
-//! - [`Frame`] / [`Rgba`] : images flottantes à alpha prémultiplié ;
-//! - [`pancrop`] : l'outil Pan/Crop (cadre animé, rotation, suréchantillonnage) ;
-//! - [`transition`] : fondu, volets, iris, horloge, poussée, zoom (plug-ins) ;
-//! - [`fx`] : effets vidéo animables (plug-ins à paramètres déclarés) ;
-//! - [`color`] : colorimétrie (espaces des caméras, étalonnage, courbes, LUT 3D) ;
-//! - [`secondary`] : corrections secondaires (qualificateur, fenêtres) et couches de correction ;
-//! - [`matching`] : égalisation de plans (statistiques de couleur, réglages qui rapprochent un plan d'une référence) ;
-//! - [`tracking`] : suivi de mouvement des fenêtres de correction ;
-//! - [`generator`] : sources vidéo et générateurs de médias (plug-ins) ;
-//! - [`gpu`] : le portage WGSL de ce rendu, exécuté par le moteur GPU de l'application.
+//! - [`Frame`] / [`Rgba`]: floating-point frames with premultiplied alpha;
+//! - [`pancrop`]: the Pan/Crop tool (animated frame, rotation, supersampling);
+//! - [`transition`]: fade, wipes, iris, clock, push, zoom (plug-ins);
+//! - [`fx`]: animatable video effects (plug-ins with declared parameters);
+//! - [`color`]: color science (camera spaces, grading, curves, 3D LUTs);
+//! - [`secondary`]: secondary corrections (qualifier, windows) and correction layers;
+//! - [`matching`]: shot matching (color statistics, adjustments that bring a shot closer to a
+//!   reference);
+//! - [`tracking`]: motion tracking of correction windows;
+//! - [`generator`]: video sources and media generators (plug-ins);
+//! - [`gpu`]: the WGSL port of this renderer, run by the application's GPU engine.
 
 pub mod color;
 pub mod draw;

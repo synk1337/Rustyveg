@@ -1,11 +1,11 @@
-﻿# Empaquetage de Rustyveg pour Windows (x64), dans target\paquet :
-#   - Rustyveg-<version>-windows-x64.zip : copie portable ;
-#   - Rustyveg-<version>-setup.exe : installeur (si Inno Setup 6 est installé) ;
-#   - SHA256SUMS.txt : empreintes, vérifiées par la mise à jour automatique.
+﻿# Packages Rustyveg for Windows (x64), into target\paquet:
+#   - Rustyveg-<version>-windows-x64.zip: portable copy;
+#   - Rustyveg-<version>-setup.exe: installer (if Inno Setup 6 is installed);
+#   - SHA256SUMS.txt: checksums, verified by the automatic update.
 #
-#   powershell -File packaging\package.ps1 [-SkipBuild] [-RequireInstaller] [-Iscc chemin\ISCC.exe]
+#   powershell -File packaging\package.ps1 [-SkipBuild] [-RequireInstaller] [-Iscc path\ISCC.exe]
 #
-# Compatible Windows PowerShell 5.1 et PowerShell 7.
+# Works with Windows PowerShell 5.1 and PowerShell 7.
 
 param(
     [switch]$SkipBuild,
@@ -17,9 +17,9 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-# Version : celle de [workspace.package].
+# Version: the one of [workspace.package].
 $match = Select-String -Path "Cargo.toml" -Pattern '^version = "([^"]+)"' | Select-Object -First 1
-if (-not $match) { throw "version introuvable dans Cargo.toml" }
+if (-not $match) { throw "no version in Cargo.toml" }
 $version = $match.Matches[0].Groups[1].Value
 $core = ($version -split '[-+]')[0].Split('.')
 while ($core.Count -lt 4) { $core += "0" }
@@ -28,7 +28,7 @@ Write-Host "Rustyveg $version"
 
 if (-not $SkipBuild) {
     cargo build --profile dist -p rustyveg-app -p rustyveg-cli
-    if ($LASTEXITCODE -ne 0) { throw "la compilation a échoué" }
+    if ($LASTEXITCODE -ne 0) { throw "the build failed" }
 }
 
 $out = Join-Path $root "target\paquet"
@@ -39,11 +39,11 @@ foreach ($f in @("target\dist\rustyveg.exe", "target\dist\rustyveg-render.exe", 
     Copy-Item (Join-Path $root $f) $stage
 }
 
-# Licences des dépendances liées dans les exécutables : chaque texte n'est écrit qu'une fois.
+# Licenses of the dependencies linked into the executables: each text is written once.
 $cargoHome = $env:CARGO_HOME
 if (-not $cargoHome) { $cargoHome = Join-Path $env:USERPROFILE ".cargo" }
 $tree = cargo tree -p rustyveg-app -p rustyveg-cli -e normal --prefix none --format "{p}|{l}" --target x86_64-pc-windows-msvc
-if ($LASTEXITCODE -ne 0) { throw "cargo tree a échoué" }
+if ($LASTEXITCODE -ne 0) { throw "cargo tree failed" }
 $seen = @{}
 $texts = New-Object System.Collections.Generic.List[string]
 $index = @{}
@@ -51,7 +51,7 @@ $lines = New-Object System.Collections.Generic.List[string]
 foreach ($line in ($tree | Sort-Object -Unique)) {
     if ($line -notmatch '^(\S+) v(\S+)( \([^)]*\))?\|(.*?)( \(\*\))?$') { continue }
     $name = $Matches[1]; $ver = $Matches[2]; $local = $Matches[3]; $license = $Matches[4]
-    if ($local) { continue }   # crates du projet
+    if ($local) { continue }   # crates of the project
     $key = "$name $ver"
     if ($seen.ContainsKey($key)) { continue }
     $seen[$key] = $true
@@ -68,15 +68,15 @@ foreach ($line in ($tree | Sort-Object -Unique)) {
             $refs += "[$($index[$text])]"
         }
     }
-    if ($refs.Count -eq 0) { $refs = @("(pas de fichier de licence dans le paquet : texte standard de la licence indiquee, voir LICENSE-MIT et LICENSE-APACHE pour MIT et Apache-2.0)") }
+    if ($refs.Count -eq 0) { $refs = @("(no license file in the package: standard text of the stated license, see LICENSE-MIT and LICENSE-APACHE for MIT and Apache-2.0)") }
     $lines.Add("$name $ver - $license - " + ($refs -join ", "))
 }
 $doc = New-Object System.Text.StringBuilder
-[void]$doc.AppendLine("Rustyveg $version - licences des composants tiers")
+[void]$doc.AppendLine("Rustyveg $version - third-party licenses")
 [void]$doc.AppendLine("")
-[void]$doc.AppendLine("Rustyveg est distribue sous licence MIT ou Apache-2.0 (LICENSE-MIT, LICENSE-APACHE).")
-[void]$doc.AppendLine("Il contient les bibliotheques suivantes ; [n] renvoie au n-ieme texte de licence plus bas.")
-[void]$doc.AppendLine("FFmpeg n'est pas inclus : il est lance a part s'il est installe.")
+[void]$doc.AppendLine("Rustyveg is distributed under the MIT or Apache-2.0 license (LICENSE-MIT, LICENSE-APACHE).")
+[void]$doc.AppendLine("It contains the following libraries; [n] refers to the n-th license text below.")
+[void]$doc.AppendLine("FFmpeg is not included: it runs as a separate program if it is installed.")
 [void]$doc.AppendLine("")
 foreach ($l in $lines) { [void]$doc.AppendLine($l) }
 for ($i = 0; $i -lt $texts.Count; $i++) {
@@ -87,14 +87,14 @@ for ($i = 0; $i -lt $texts.Count; $i++) {
     [void]$doc.AppendLine($texts[$i])
 }
 [IO.File]::WriteAllText((Join-Path $stage "THIRD-PARTY-LICENSES.txt"), $doc.ToString())
-Write-Host "$($lines.Count) composants tiers, $($texts.Count) textes de licence"
+Write-Host "$($lines.Count) third-party components, $($texts.Count) license texts"
 
-# Copie portable.
+# Portable copy.
 $zip = Join-Path $out "Rustyveg-$version-windows-x64.zip"
 Compress-Archive -Path $stage -DestinationPath $zip
 $artifacts = @($zip)
 
-# Installeur.
+# Installer.
 if (-not $Iscc) {
     $candidates = @(
         (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"),
@@ -105,15 +105,15 @@ if (-not $Iscc) {
 }
 if ($Iscc) {
     & $Iscc /Q "/DVersion=$version" "/DNumericVersion=$numeric" "/DSourceDir=$stage" "/DOutputDir=$out" (Join-Path $PSScriptRoot "rustyveg.iss")
-    if ($LASTEXITCODE -ne 0) { throw "Inno Setup a échoué" }
+    if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
     $artifacts += (Join-Path $out "Rustyveg-$version-setup.exe")
 } elseif ($RequireInstaller) {
-    throw "Inno Setup 6 (ISCC.exe) introuvable"
+    throw "Inno Setup 6 (ISCC.exe) not found"
 } else {
-    Write-Warning "Inno Setup 6 introuvable : pas d'installeur (seulement le zip)."
+    Write-Warning "Inno Setup 6 not found: no installer (zip only)."
 }
 
-# Empreintes (format de sha256sum, fins de ligne LF, sans BOM).
+# Checksums (sha256sum format, LF line endings, no BOM).
 $sums = ($artifacts | ForEach-Object { (Get-FileHash -Algorithm SHA256 $_).Hash.ToLower() + "  " + (Split-Path -Leaf $_) }) -join "`n"
 [IO.File]::WriteAllText((Join-Path $out "SHA256SUMS.txt"), $sums + "`n")
-Get-ChildItem $out -File | ForEach-Object { "{0,-40} {1,8:N1} Mo" -f $_.Name, ($_.Length / 1MB) }
+Get-ChildItem $out -File | ForEach-Object { "{0,-40} {1,8:N1} MB" -f $_.Name, ($_.Length / 1MB) }

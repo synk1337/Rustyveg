@@ -1,5 +1,5 @@
-//! Suivi de mouvement d'une fenêtre de correction sur les images d'un clip
-//! (`rveg_video::tracking` fait le calcul ; ici, on lit les images du clip dans l'ordre voulu).
+//! Motion tracking of a correction window over a clip's frames
+//! (`rveg_video::tracking` does the computation; here we read the clip's frames in the needed order).
 
 use rveg_core::{FrameRate, Time};
 use rveg_video::secondary::Window;
@@ -9,22 +9,22 @@ use crate::model::VideoEvent;
 use crate::render_video::event_source;
 use crate::runtime::Runtime;
 
-/// Images lues d'un coup pour suivre en arrière : un saut en arrière relance le décodeur, on lit
-/// donc des paquets dans l'ordre, traités ensuite à rebours.
+/// Frames read at once when tracking backwards: a backward seek restarts the decoder, so we read
+/// packets in order and process them in reverse afterwards.
 const BACKWARD_CHUNK: usize = 24;
 
-/// Fin d'un suivi.
+/// End of a tracking run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrackEnd {
-    /// Arrivé au bout demandé.
+        /// Reached the requested end.
     Done,
-    /// Perdu à cet instant du projet (l'objet est sorti, caché, ou l'image a trop changé).
+        /// Lost at this project time (the object left, hid, or the image changed too much).
     Lost(Time),
-    /// Arrêté par l'appelant.
+        /// Stopped by the caller.
     Stopped,
 }
 
-/// Images du projet couvertes par un événement (première, dernière).
+/// Project frames covered by an event (first, last).
 pub fn event_frames(e: &VideoEvent, rate: FrameRate) -> Option<(i64, i64)> {
     let mut first = rate.frame_at(e.start);
     if rate.time_of_frame(first) < e.start {
@@ -34,12 +34,12 @@ pub fn event_frames(e: &VideoEvent, rate: FrameRate) -> Option<(i64, i64)> {
     (first <= last).then_some((first, last))
 }
 
-/// Suit la fenêtre `window` (d'une couche de l'étalonnage de `e`) depuis l'image du projet sous
-/// `from`, en avant ou en arrière, sur `count` images au plus (sinon jusqu'au bord du clip).
+/// Tracks the `window` (of a layer of `e`'s color grade) from the project frame under
+/// `from`, forwards or backwards, over at most `count` frames (otherwise to the clip's edge).
 ///
-/// `each(local, motion, done, total)` reçoit chaque image, la première étant le point de départ :
-/// `local` est l'instant dans l'événement, `motion` le mouvement de la fenêtre à cet instant.
-/// Renvoyer `false` arrête le suivi.
+/// `each(local, motion, done, total)` receives each frame, the first being the starting point:
+/// `local` is the time within the event, `motion` the window's motion at that time.
+/// Returning `false` stops the tracking.
 #[allow(clippy::too_many_arguments)]
 pub fn track_window(rt: &Runtime, e: &VideoEvent, rate: FrameRate, window: &Window, from: Time, forward: bool, count: Option<usize>, allow: Allow, mut each: impl FnMut(Time, Motion, usize, usize) -> bool) -> TrackEnd {
     let Some((first, last)) = event_frames(e, rate) else { return TrackEnd::Done };
@@ -55,7 +55,7 @@ pub fn track_window(rt: &Runtime, e: &VideoEvent, rate: FrameRate, window: &Wind
         let batch: Vec<(i64, Gray)> = if forward || done == 0 {
             vec![(frames[done], gray(frames[done]))]
         } else {
-            // Paquet lu dans l'ordre croissant, puis rendu dans l'ordre du suivi.
+            // Packet read in increasing order, then rendered in tracking order.
             let n = (total - done).min(BACKWARD_CHUNK);
             let mut b: Vec<(i64, Gray)> = frames[done..done + n].iter().rev().map(|f| (*f, gray(*f))).collect();
             b.reverse();
@@ -94,10 +94,10 @@ mod tests {
         let settings = ProjectSettings { width: 320, height: 180, frame_rate: FrameRate::FPS_25, sample_rate: 48_000, channels: 2, motion_blur: None, hdr: None };
         let mut p = Project::new(settings);
         let checker = PluginRef::new("rveg.gen.checker", Default::default());
-        let id = p.add_media("Damier", MediaSource::VideoGenerator { generator: checker, width: 320, height: 180 });
+        let id = p.add_media("Checker", MediaSource::VideoGenerator { generator: checker, width: 320, height: 180 });
         let (tid, eid) = (p.new_id(), p.new_id());
         let mut track = VideoTrack::new(tid, "V1");
-        // Un événement qui ne commence pas sur une image du projet.
+        // An event that doesn't start on a project frame.
         track.add(VideoEvent::new(eid, id, s(1.01), s(1.0)));
         p.video_tracks.push(track);
         let rt = Runtime::for_project(&p);
@@ -111,13 +111,13 @@ mod tests {
             true
         });
         assert_eq!(end, TrackEnd::Done);
-        // L'image sous le curseur, puis 4 images ; les instants sont locaux à l'événement.
+        // The frame under the cursor, then 4 frames; times are local to the event.
         assert_eq!(seen.iter().map(|x| x.0).collect::<Vec<_>>(), (37..=41).map(|f| rate.time_of_frame(f) - s(1.01)).collect::<Vec<_>>());
         assert!(seen.iter().all(|x| x.3 == 5));
         for (_, m, _, _) in &seen {
-            assert!(m.x.abs() < 1e-3 && m.y.abs() < 1e-3 && (m.scale - 1.0).abs() < 1e-3 && m.angle.abs() < 0.05, "image fixe : {m:?}");
+            assert!(m.x.abs() < 1e-3 && m.y.abs() < 1e-3 && (m.scale - 1.0).abs() < 1e-3 && m.angle.abs() < 0.05, "still picture: {m:?}");
         }
-        // En arrière jusqu'au début du clip, en partant du suivi déjà fait à cet instant.
+        // Backwards to the start of the clip, starting from the tracking already done at that time.
         let start = Motion { x: 0.1, ..Motion::IDENTITY };
         let tracked = Window { track: Some(Envelope::constant(start)), ..window.clone() };
         let mut back = Vec::new();
@@ -130,7 +130,7 @@ mod tests {
         assert_eq!(back.last().unwrap().0, rate.time_of_frame(26) - s(1.01));
         assert!(back.windows(2).all(|w| w[0].0 > w[1].0));
         assert!(back.iter().all(|(_, m)| (m.x - 0.1).abs() < 1e-3));
-        // Arrêt demandé.
+        // Stop requested.
         let end = track_window(&rt, &e, rate, &window, s(1.5), true, None, Allow::default(), |_, _, done, _| done < 2);
         assert_eq!(end, TrackEnd::Stopped);
     }

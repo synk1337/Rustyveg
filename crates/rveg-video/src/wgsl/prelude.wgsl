@@ -1,10 +1,10 @@
-// Rustyveg — prélude commun des shaders de rendu (portage WGSL du moteur de référence CPU).
+// Rustyveg — shared prelude of the render shaders (WGSL port of the CPU reference engine).
 //
-// Une image est un tableau de pixels RVBA flottants à alpha prémultiplié, rangés ligne par ligne,
-// comme `Frame`. Chaque passe lit jusqu'à deux images (`img_a`, `img_b`), écrit `img_out`, et
-// reçoit ses paramètres dans un bloc de 256 valeurs (`P`) et, au besoin, des tables (`T` :
-// courbes, LUT, noyau de flou). Les 8 premières valeurs de `P` décrivent les tailles :
-// sortie (0, 1), image a (2, 3), image b (4, 5) ; celles de la passe commencent à `K`.
+// A frame is an array of floating-point RGBA pixels with premultiplied alpha, stored row by row,
+// like `Frame`. Each pass reads up to two frames (`img_a`, `img_b`), writes `img_out`, and
+// receives its parameters in a block of 256 values (`P`) and, if needed, tables (`T`: curves,
+// LUTs, blur kernel). The first 8 values of `P` describe the sizes: output (0, 1), frame a (2, 3),
+// frame b (4, 5); the pass's own values start at `K`.
 
 struct Params { v: array<vec4<f32>, 64> }
 
@@ -28,7 +28,7 @@ fn a_h() -> u32 { return pu(3u); }
 fn b_w() -> u32 { return pu(4u); }
 fn b_h() -> u32 { return pu(5u); }
 
-/// Pixel de `img_a`, transparent hors de l'image.
+/// Pixel of `img_a`, transparent outside the frame.
 fn get_a(x: i32, y: i32) -> vec4<f32> {
     if (x < 0 || y < 0 || x >= i32(a_w()) || y >= i32(a_h())) { return vec4<f32>(0.0); }
     return img_a[u32(y) * a_w() + u32(x)];
@@ -39,7 +39,7 @@ fn get_b(x: i32, y: i32) -> vec4<f32> {
     return img_b[u32(y) * b_w() + u32(x)];
 }
 
-/// Pixel de `img_a` le plus proche à l'intérieur de l'image (bords étendus).
+/// Nearest pixel of `img_a` inside the frame (extended edges).
 fn get_a_clamped(x: i32, y: i32) -> vec4<f32> {
     let cx = u32(clamp(x, 0, i32(a_w()) - 1));
     let cy = u32(clamp(y, 0, i32(a_h()) - 1));
@@ -49,7 +49,7 @@ fn get_a_clamped(x: i32, y: i32) -> vec4<f32> {
 fn lerp4(a: vec4<f32>, b: vec4<f32>, t: f32) -> vec4<f32> { return a + (b - a) * t; }
 fn lerp3(a: vec3<f32>, b: vec3<f32>, t: f32) -> vec3<f32> { return a + (b - a) * t; }
 
-/// Échantillonnage bilinéaire de `img_a` en coordonnées pixel (centre du pixel (0,0) en (0,5, 0,5)).
+/// Bilinear sampling of `img_a` in pixel coordinates (center of pixel (0,0) at (0.5, 0.5)).
 fn sample_a(x: f32, y: f32) -> vec4<f32> {
     let fx = x - 0.5;
     let fy = y - 0.5;
@@ -78,7 +78,7 @@ fn sample_b(x: f32, y: f32) -> vec4<f32> {
     return lerp4(top, bottom, ty);
 }
 
-/// Couleur « droite » d'un pixel prémultiplié (noir s'il est transparent).
+/// "Straight" color of a premultiplied pixel (black if transparent).
 fn straight(p: vec4<f32>) -> vec3<f32> {
     if (p.a <= 1e-6) { return vec3<f32>(0.0); }
     return vec3<f32>(p.r / p.a, p.g / p.a, p.b / p.a);
@@ -86,14 +86,14 @@ fn straight(p: vec4<f32>) -> vec3<f32> {
 
 fn premul(c: vec3<f32>, a: f32) -> vec4<f32> { return vec4<f32>(c * a, a); }
 
-/// « source sur destination » (Porter-Duff over).
+/// "source over destination" (Porter-Duff over).
 fn over(s: vec4<f32>, d: vec4<f32>) -> vec4<f32> { return s + d * (1.0 - s.a); }
 
 fn smooth01(x: f32) -> f32 { return x * x * (3.0 - 2.0 * x); }
 
 fn luma709(c: vec3<f32>) -> f32 { return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; }
 
-/// x^p pour x > 0 (0 sinon).
+/// x^p for x > 0 (0 otherwise).
 fn fpow(x: f32, p: f32) -> f32 {
     if (x > 0.0) { return exp2(p * log2(x)); }
     return 0.0;
@@ -105,7 +105,7 @@ const TOE: f32 = 0.001;
 const TOE_Y: f32 = 0.05623413;
 const TOE_SLOPE: f32 = 56.23413;
 
-/// Courbe d'écran gamma 2,4 avec pied linéaire (comme `display_encode` du CPU).
+/// Gamma 2.4 display curve with a linear toe (like the CPU's `display_encode`).
 fn display_encode(x: f32) -> f32 {
     let a = abs(x);
     var y: f32;
@@ -120,5 +120,5 @@ fn display_decode(y: f32) -> f32 {
     return copysign(x, y);
 }
 
-/// Identifiant du pixel traité (hors image : `false`).
+/// Id of the pixel being processed (outside the frame: `false`).
 fn pixel_index(id: vec3<u32>) -> bool { return id.x < out_w() && id.y < out_h(); }

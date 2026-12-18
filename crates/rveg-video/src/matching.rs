@@ -1,15 +1,15 @@
-//! Égalisation de plans (« Égaliser sur ce plan ») : statistiques de couleur d'une image, et
-//! réglages de la correction primaire qui rapprochent un plan d'une référence.
+//! Shot matching ("Match to this shot"): color statistics of a frame, and primary-grade settings
+//! that bring a shot closer to a reference.
 //!
-//! Une image est résumée par des quantiles par canal (des ombres aux hautes lumières) et par sa
-//! chrominance (médiane et 90ᵉ centile de la distance au gris). L'égalisation cherche, par moindres
-//! carrés (Levenberg-Marquardt, dérivées numériques), les roues lift, gamma et gain et la saturation
-//! qui donnent au plan les statistiques de la référence. Le reste de l'étalonnage (entrée,
-//! exposition, courbes, LUT, couches) est gardé et compté dans le calcul. Le résultat est un réglage
-//! ordinaire du panneau Couleur, qu'on peut retoucher.
+//! A frame is summarized by per-channel quantiles (from shadows to highlights) and by its
+//! chrominance (median and 90th percentile of the distance from gray). Matching searches, by
+//! least squares (Levenberg-Marquardt, numerical derivatives), for the lift, gamma and gain wheels
+//! and the saturation that give the shot the reference's statistics. The rest of the grade (input,
+//! exposure, curves, LUT, layers) is kept and counted in the computation. The result is an
+//! ordinary Color panel setting that can be touched up.
 //!
-//! Les mesures se font sur l'image réduite à [`SAMPLE`] pixels de côté : quelques milliers de
-//! pixels suffisent, et l'égalisation prend une fraction de seconde.
+//! Measurements are made on the frame reduced to [`SAMPLE`] pixels on a side: a few thousand
+//! pixels are enough, and matching takes a fraction of a second.
 
 use std::sync::Arc;
 
@@ -18,31 +18,31 @@ use rveg_core::{Envelope, Time};
 use crate::color::{ColorSpace, Grade, GradeOp, Lut, Wheel};
 use crate::frame::Frame;
 
-/// Quantiles mesurés sur chaque canal.
+/// Quantiles measured on each channel.
 pub const QUANTILES: [f32; 7] = [0.02, 0.1, 0.25, 0.5, 0.75, 0.9, 0.98];
 
-/// Plus grand côté de l'image sur laquelle on mesure.
+/// Longest side of the frame on which we measure.
 pub const SAMPLE: u32 = 72;
 
-/// Poids de la chrominance face aux quantiles des canaux.
+/// Weight of the chrominance against the channel quantiles.
 const CHROMA_WEIGHT: f64 = 2.0;
-/// Rappel vers les réglages de départ (évite de dériver là où les mesures ne disent rien).
+/// Pull back toward the starting settings (avoids drifting where the measurements say nothing).
 const PULL: f64 = 0.02;
-/// Lift, gamma, gain (trois valeurs chacune) et saturation.
+/// Lift, gamma, gain (three values each) and saturation.
 const N: usize = 10;
 
-/// Statistiques de couleur d'une image (valeurs d'écran, pixels opaques seulement).
+/// Color statistics of a frame (screen values, opaque pixels only).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ColorStats {
-    /// Quantiles [`QUANTILES`] de chaque canal (R, V, B).
+    /// [`QUANTILES`] quantiles of each channel (R, G, B).
     pub channels: [[f32; 7]; 3],
-    /// Médiane et 90ᵉ centile de la chrominance.
+    /// Median and 90th percentile of the chrominance.
     pub chroma: [f32; 2],
 }
 
 impl ColorStats {
-    /// Mesure une image (réduite d'abord à [`SAMPLE`] pixels de côté). `None` si elle est presque
-    /// entièrement transparente.
+    /// Measures a frame (first reduced to [`SAMPLE`] pixels on a side). `None` if it is almost
+    /// entirely transparent.
     pub fn of(frame: &Frame) -> Option<ColorStats> {
         let small = reduce(frame, SAMPLE);
         let px: Vec<[f32; 3]> = small.pixels().iter().filter(|p| p.a > 0.5).map(|p| p.straight()).collect();
@@ -69,7 +69,7 @@ impl ColorStats {
         Some(ColorStats { channels, chroma: [quantile(&v, 0.5), quantile(&v, 0.9)] })
     }
 
-    /// Écart avec une autre mesure : moyenne quadratique des écarts (0 = mêmes statistiques).
+    /// Difference from another measurement: root mean square of the differences (0 = same statistics).
     pub fn distance(&self, other: &ColorStats) -> f32 {
         let r = self.residuals(other);
         (r.iter().map(|x| x * x).sum::<f64>() / r.len() as f64).sqrt() as f32
@@ -85,7 +85,7 @@ impl ColorStats {
     }
 }
 
-/// Image réduite pour que son plus grand côté ne dépasse pas `side` (proportions gardées).
+/// Frame reduced so that its longest side does not exceed `side` (proportions kept).
 pub fn reduce(frame: &Frame, side: u32) -> Frame {
     let (w, h) = frame.size();
     if w.max(h) <= side || w == 0 || h == 0 {
@@ -102,23 +102,23 @@ fn quantile(sorted: &[f32], q: f32) -> f32 {
     sorted[i] + (sorted[j] - sorted[i]) * (x - i as f32)
 }
 
-/// Distance au gris (Cb, Cr de Rec.709).
+/// Distance from gray (Cb, Cr of Rec.709).
 fn chroma(c: [f32; 3]) -> f32 {
     let y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     let (cb, cr) = ((c[2] - y) / 1.8556, (c[0] - y) / 1.5748);
     (cb * cb + cr * cr).sqrt()
 }
 
-/// Réglages trouvés par l'égalisation, à poser au même instant que la mesure.
+/// Settings found by matching, to be applied at the same instant as the measurement.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Matched {
     pub lift: Wheel,
     pub gamma: Wheel,
     pub gain: Wheel,
     pub saturation: f32,
-    /// Écart aux statistiques de la référence avant l'égalisation (voir [`ColorStats::distance`]).
+    /// Difference from the reference's statistics before matching (see [`ColorStats::distance`]).
     pub before: f32,
-    /// Écart restant après.
+    /// Difference remaining afterwards.
     pub after: f32,
 }
 
@@ -134,7 +134,7 @@ fn wheel(p: &Params, i: usize) -> Wheel {
     Wheel { x: p[i] as f32, y: p[i + 1] as f32, master: p[i + 2] as f32 }
 }
 
-/// Garde les réglages dans les plages du panneau Couleur (disque des roues, saturation 0..2).
+/// Keeps the settings within the Color panel's ranges (wheel disc, saturation 0..2).
 fn clamp(mut p: Params) -> Params {
     for i in [0, 3, 6] {
         let r = (p[i] * p[i] + p[i + 1] * p[i + 1]).sqrt();
@@ -148,11 +148,11 @@ fn clamp(mut p: Params) -> Params {
     p
 }
 
-/// Égalise un plan sur des statistiques de référence.
+/// Matches a shot to reference statistics.
 ///
-/// `grade` : l'étalonnage actuel du plan (évalué à l'instant local `t`) ; `detected` et `lut` comme
-/// pour [`GradeOp::new`] ; `source` : l'image du plan avant étalonnage. Seuls lift, gamma, gain et
-/// saturation changent. `None` si l'image du plan est presque entièrement transparente.
+/// `grade`: the shot's current grade (evaluated at local time `t`); `detected` and `lut` as for
+/// [`GradeOp::new`]; `source`: the shot's frame before grading. Only lift, gamma, gain and
+/// saturation change. `None` if the shot's frame is almost entirely transparent.
 pub fn match_shot(grade: &Grade, t: Time, detected: ColorSpace, lut: Option<Arc<Lut>>, source: &Frame, target: &ColorStats) -> Option<Matched> {
     let source = reduce(source, SAMPLE);
     let start = to_params(grade, t);
@@ -180,7 +180,7 @@ pub fn match_shot(grade: &Grade, t: Time, detected: ColorSpace, lut: Option<Arc<
     let mut lambda = 1e-2;
     const H: f64 = 1e-3;
     for _ in 0..40 {
-        // Jacobien par différences finies.
+        // Jacobian by finite differences.
         let mut jac = vec![[0.0f64; N]; r.len()];
         for k in 0..N {
             let mut q = p;
@@ -234,7 +234,7 @@ pub fn match_shot(grade: &Grade, t: Time, detected: ColorSpace, lut: Option<Arc<
     Some(Matched { lift: wheel(&p, 0), gamma: wheel(&p, 3), gain: wheel(&p, 6), saturation: p[9] as f32, before, after })
 }
 
-/// Résout `a x = b` (pivot de Gauss partiel) ; `None` si la matrice est singulière.
+/// Solves `a x = b` (partial-pivot Gauss); `None` if the matrix is singular.
 fn solve(mut a: [[f64; N]; N], mut b: [f64; N]) -> Option<[f64; N]> {
     for c in 0..N {
         let pivot = (c..N).max_by(|&i, &j| a[i][c].abs().total_cmp(&a[j][c].abs()))?;
@@ -266,7 +266,7 @@ mod tests {
     use super::*;
     use crate::frame::Rgba;
 
-    /// Une scène variée : rampe de luminance de gauche à droite, teintes de haut en bas.
+    /// A varied scene: luminance ramp from left to right, hues from top to bottom.
     fn scene() -> Frame {
         Frame::from_fn(192, 108, |x, y| {
             let l = 0.05 + 0.9 * x as f32 / 191.0;
@@ -312,12 +312,12 @@ mod tests {
         let start = std::time::Instant::now();
         let m = match_shot(&Grade::default(), Time::ZERO, ColorSpace::Rec709, None, &scene(), &target).unwrap();
         let took = start.elapsed();
-        assert!(m.before > 0.03, "le plan de départ est loin de la référence : {}", m.before);
-        assert!(m.after < 0.004, "les statistiques sont atteintes : {m:?}");
-        // Et l'image elle-même : pixel par pixel, le plan égalisé ressemble à la référence.
+        assert!(m.before > 0.03, "the starting shot is far from the reference: {}", m.before);
+        assert!(m.after < 0.004, "the statistics are reached: {m:?}");
+        // And the image itself: pixel by pixel, the matched shot looks like the reference.
         let diff = mean_abs_diff(&graded(&with(&m, &Grade::default()), &scene()), &target_image);
-        assert!(diff < 0.015, "écart moyen par pixel {diff} ({m:?})");
-        assert!(took.as_secs_f32() < 2.0, "égalisation en {took:?}");
+        assert!(diff < 0.015, "mean error per pixel {diff} ({m:?})");
+        assert!(took.as_secs_f32() < 2.0, "matched in {took:?}");
     }
 
     #[test]
@@ -333,7 +333,7 @@ mod tests {
 
     #[test]
     fn a_warm_dark_shot_is_matched_to_a_neutral_reference() {
-        // Même scène, filmée plus chaude et plus sombre.
+        // Same scene, shot warmer and darker.
         let mut warm = scene();
         warm.map_straight(|c| [c[0] * 0.95, c[1] * 0.8, c[2] * 0.6]);
         let target = ColorStats::of(&scene()).unwrap();
@@ -342,14 +342,14 @@ mod tests {
         let fixed = ColorStats::of(&graded(&with(&m, &Grade::default()), &warm)).unwrap();
         for c in 0..3 {
             let (got, want) = (fixed.channels[c][3], target.channels[c][3]);
-            assert!((got - want).abs() < 0.01, "médiane du canal {c} : {got} au lieu de {want}");
+            assert!((got - want).abs() < 0.01, "median of channel {c}: {got} instead of {want}");
         }
-        assert!(m.gain.x > 0.0, "le bleu est relevé (vers la droite du disque) : {m:?}");
+        assert!(m.gain.x > 0.0, "blue is raised (toward the right of the wheel): {m:?}");
     }
 
     #[test]
     fn the_rest_of_the_grade_is_kept_and_counted() {
-        // Un plan déjà poussé (exposition, contraste) : l'égalisation part de là et le compte.
+        // An already pushed shot (exposure, contrast): matching starts from there and accounts for it.
         let base = Grade { exposure: Envelope::constant(0.7), contrast: Envelope::constant(1.3), ..Grade::default() };
         let target = ColorStats::of(&scene()).unwrap();
         let m = match_shot(&base, Time::ZERO, ColorSpace::Rec709, None, &scene(), &target).unwrap();

@@ -1,9 +1,9 @@
-//! Où trouver `ffmpeg` et `ffprobe`.
+//! Where to find `ffmpeg` and `ffprobe`.
 //!
-//! Ordre de recherche : variable `RUSTYVEG_FFMPEG` (le programme ou son dossier), dossier de
-//! l'exécutable (FFmpeg livré avec Rustyveg), `PATH`, puis les dossiers de winget. Ce dernier cas
-//! couvre un FFmpeg installé pendant que l'éditeur ou le terminal tournait déjà (leur `PATH` date
-//! d'avant l'installation).
+//! Search order: the `RUSTYVEG_FFMPEG` variable (the program or its folder), the executable's
+//! folder (FFmpeg shipped with Rustyveg), `PATH`, then the winget folders. The last case covers an
+//! FFmpeg installed while the editor or terminal was already running (their `PATH` predates the
+//! installation).
 
 use std::env;
 use std::fs;
@@ -11,15 +11,18 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
+use rveg_core::i18n::n_;
+use rveg_core::tr;
+
 #[derive(Clone, Debug)]
 pub struct Tools {
     pub ffmpeg: PathBuf,
     pub ffprobe: PathBuf,
 }
 
-pub const NO_FFMPEG: &str = "FFmpeg introuvable : installez-le (winget install Gyan.FFmpeg) ou indiquez son dossier dans RUSTYVEG_FFMPEG";
+pub const NO_FFMPEG: &str = n_("FFmpeg not found: install it (winget install Gyan.FFmpeg) or set its folder in RUSTYVEG_FFMPEG");
 
-/// Les outils FFmpeg, cherchés une fois pour toutes.
+/// The FFmpeg tools, looked up once and for all.
 pub fn tools() -> Option<&'static Tools> {
     static TOOLS: OnceLock<Option<Tools>> = OnceLock::new();
     TOOLS.get_or_init(find).as_ref()
@@ -34,7 +37,7 @@ fn in_dir(dir: &Path) -> Option<Tools> {
     (ffmpeg.is_file() && ffprobe.is_file()).then(|| Tools { ffmpeg: resolve(ffmpeg), ffprobe: resolve(ffprobe) })
 }
 
-/// Suit les liens (winget installe des liens symboliques) sans garder le préfixe `\\?\`.
+/// Follows links (winget installs symbolic links) without keeping the `\\?\` prefix.
 fn resolve(p: PathBuf) -> PathBuf {
     match fs::canonicalize(&p) {
         Ok(c) => {
@@ -78,7 +81,7 @@ fn find() -> Option<Tools> {
     dirs.iter().find_map(|d| in_dir(d))
 }
 
-/// Commande sans fenêtre de console (l'éditeur est une application graphique).
+/// Command without a console window (the editor is a graphical application).
 pub(crate) fn command(program: &Path) -> Command {
     let mut c = Command::new(program);
     c.stdin(Stdio::null());
@@ -91,8 +94,8 @@ pub(crate) fn command(program: &Path) -> Command {
     c
 }
 
-/// Première ligne utile d'une sortie d'erreur FFmpeg.
+/// First useful line of an FFmpeg error output.
 pub(crate) fn first_error(stderr: &[u8]) -> String {
     let text = String::from_utf8_lossy(stderr);
-    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("erreur inconnue").chars().take(200).collect()
+    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or(tr!("unknown error")).chars().take(200).collect()
 }

@@ -1,16 +1,16 @@
-//! Projet de démonstration : 12 secondes qui exercent les cinq priorités.
+//! Demo project: 12 seconds that exercise the five priorities.
 //!
-//! | Temps        | Piste « Images »                          | Audio                          |
+//! | Time         | "Images" track                            | Audio                          |
 //! |--------------|-------------------------------------------|--------------------------------|
-//! | 0 – 3,5 s    | Mire 240 i/s, rampes de vélocité          | Impact, musique                |
-//! | 3 – 3,5 s    | Transition iris                           | Whoosh                         |
-//! | 3 – 6,5 s    | Photo HD, Pan/Crop en 3 images clés       |                                |
-//! | 6 – 6,5 s    | Volet linéaire                            | Whoosh                         |
-//! | 6 – 9,5 s    | Plasma : flou animé, couleur, lueur…      |                                |
-//! | 9 – 9,5 s    | Zoom avec flou radial                     | Whoosh                         |
-//! | 9 – 12 s     | Mire + sépia, tremblement, flash, fondu   | Impact à 10 s                  |
+//! | 0 – 3.5 s    | 240 fps test pattern, velocity ramps      | Impact, music                  |
+//! | 3 – 3.5 s    | Iris transition                           | Whoosh                         |
+//! | 3 – 6.5 s    | HD photo, Pan/Crop with 3 keyframes       |                                |
+//! | 6 – 6.5 s    | Linear wipe                               | Whoosh                         |
+//! | 6 – 9.5 s    | Plasma: animated blur, color, glow…       |                                |
+//! | 9 – 9.5 s    | Zoom with radial blur                     | Whoosh                         |
+//! | 9 – 12 s     | Test pattern + sepia, shake, flash, fade  | Impact at 10 s                 |
 //!
-//! Tous les médias sont des générateurs : le projet ne dépend d'aucun fichier.
+//! All media are generators: the project depends on no file.
 
 use rveg_core::params::values;
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, PluginRef, Time};
@@ -34,8 +34,8 @@ fn fx(id: &str, params: rveg_core::ParamValues) -> PluginRef {
     PluginRef::new(id, params)
 }
 
-/// Enveloppe de vélocité de la première séquence : normal → ralenti → accélération à 400 %
-/// → marche arrière → reprise.
+/// Velocity envelope of the first sequence: normal → slow motion → 400 % speed-up
+/// → reverse → resume.
 pub fn velocity_envelope() -> Envelope<f64> {
     Envelope::from_keys([
         Keyframe::at(0.0, 1.0, Curve::Linear),
@@ -62,39 +62,39 @@ pub fn build() -> Project {
         hdr: None,
     });
 
-    // --- Médias ---------------------------------------------------------------------------
+    // --- Media ----------------------------------------------------------------------------
     let video = |p: &mut Project, name: &str, id: &str, params, w, h| {
         p.add_media(name, MediaSource::VideoGenerator { generator: PluginRef::new(id, params), width: w, height: h })
     };
-    let clock = video(&mut p, "Mire 240 i/s", "rveg.gen.clock", values([("accent", [1.0, 0.42, 0.21, 1.0].into())]), WIDTH, HEIGHT);
-    let photo = video(&mut p, "Photo HD", "rveg.gen.landscape", Default::default(), 1920, 1080);
+    let clock = video(&mut p, "Test pattern 240 fps", "rveg.gen.clock", values([("accent", [1.0, 0.42, 0.21, 1.0].into())]), WIDTH, HEIGHT);
+    let photo = video(&mut p, "HD photo", "rveg.gen.landscape", Default::default(), 1920, 1080);
     let plasma = video(&mut p, "Plasma", "rveg.gen.plasma", Default::default(), WIDTH, HEIGHT);
-    let clock2 = video(&mut p, "Mire bleue", "rveg.gen.clock", values([("accent", [0.25, 0.82, 1.0, 1.0].into())]), WIDTH, HEIGHT);
-    let titles: Vec<Id> = ["1 / VELOCITE", "2 / PAN-CROP", "3 / EFFETS VIDEO", "4 / TRANSITIONS + SFX"]
+    let clock2 = video(&mut p, "Blue test pattern", "rveg.gen.clock", values([("accent", [0.25, 0.82, 1.0, 1.0].into())]), WIDTH, HEIGHT);
+    let titles: Vec<Id> = ["1 / VELOCITY", "2 / PAN-CROP", "3 / VIDEO FX", "4 / TRANSITIONS + SFX"]
         .iter()
         .map(|t| video(&mut p, t, "rveg.gen.text", values([("text", (*t).into()), ("size", 3.0.into())]), WIDTH, HEIGHT))
         .collect();
     let audio = |p: &mut Project, name: &str, id: &str, params| p.add_media(name, MediaSource::AudioGenerator { generator: PluginRef::new(id, params) });
-    let music = audio(&mut p, "Musique", "rveg.gen.demo_song", values([("length", 12.0.into())]));
+    let music = audio(&mut p, "Music", "rveg.gen.demo_song", values([("length", 12.0.into())]));
     let whoosh = audio(&mut p, "Whoosh", "rveg.gen.whoosh", values([("length", 0.9.into()), ("seed", 7.0.into())]));
     let impact = audio(&mut p, "Impact", "rveg.gen.impact", values([("length", 1.4.into()), ("seed", 11.0.into())]));
 
-    // --- Piste de titres (premier plan) ------------------------------------------------------
+    // --- Titles track (foreground) ----------------------------------------------------------
     let text_id = p.new_id();
-    let mut text = VideoTrack::new(text_id, "Titres");
+    let mut text = VideoTrack::new(text_id, "Titles");
     for (media, (from, to)) in titles.iter().zip([(0.15, 2.6), (3.6, 5.6), (6.6, 8.6), (9.6, 11.2)]) {
         let fade = Fade::new(s(0.25), Curve::Smooth);
         text.add(VideoEvent::new(p.new_id(), *media, s(from), s(to - from)).with_fades(fade, fade));
     }
 
-    // --- Piste d'images ----------------------------------------------------------------------
+    // --- Images track ------------------------------------------------------------------------
     let images_id = p.new_id();
     let mut images = VideoTrack::new(images_id, "Images");
 
-    // 1. Vélocité : mire à 240 i/s (comme une capture de jeu haute cadence).
+    // 1. Velocity: test pattern at 240 fps (like a high-frame-rate game capture).
     images.add(VideoEvent::new(p.new_id(), clock, s(0.0), s(3.5)).with_velocity(velocity_envelope()));
 
-    // 2. Pan/Crop : vue d'ensemble → lac → zoom sur le soleil avec rotation.
+    // 2. Pan/Crop: overview → lake → zoom on the sun with rotation.
     let full = CropRect::fill(1920, 1080, WIDTH as f64 / HEIGHT as f64);
     let pan_crop = PanCrop::new(Envelope::from_keys([
         Keyframe::at(0.0, full, Curve::Smooth),
@@ -107,7 +107,7 @@ pub fn build() -> Project {
             .with_transition(fx("rveg.iris", values([("feather", 0.08.into())])), Curve::Smooth),
     );
 
-    // 3. Effets vidéo animés : mise au point (flou → net), noir et blanc → couleurs saturées.
+    // 3. Animated video effects: focus pull (blur → sharp), black and white → saturated colors.
     images.add(
         VideoEvent::new(p.new_id(), plasma, s(6.0), s(3.5))
             .with_transition(fx("rveg.linear_wipe", values([("angle", 25.0.into()), ("feather", 0.12.into())])), Curve::Linear)
@@ -124,8 +124,8 @@ pub fn build() -> Project {
             .with_fx(fx("rveg.vignette", values([("amount", 0.65.into()), ("radius", 0.7.into()), ("softness", 0.6.into())]))),
     );
 
-    // 4. Transition zoom + secousse et flash sur l'impact à 10 s, fondu au noir final.
-    let hit = 1.0; // temps local de l'impact
+    // 4. Zoom transition + shake and flash on the impact at 10 s, final fade to black.
+    let hit = 1.0; // local time of the impact
     images.add(
         VideoEvent::new(p.new_id(), clock2, s(9.0), s(3.0))
             .with_take_offset(s(2.0))
@@ -145,12 +145,12 @@ pub fn build() -> Project {
     );
 
     p.video_tracks = vec![text, images];
-    // Code temporel incrusté : présent mais désactivé, on le coche dans Propriétés du projet.
+    // Burned-in timecode: present but disabled, enabled in Project Properties.
     p.video_output_fx.push(PluginRef { enabled: false, ..fx("rveg.timecode", values([("size", 2.0.into())])) });
 
     // --- Audio --------------------------------------------------------------------------------
     let music_id = p.new_id();
-    let mut music_track = AudioTrack::new(music_id, "Musique");
+    let mut music_track = AudioTrack::new(music_id, "Music");
     music_track.fx = vec![
         fx("rveg.eq", values([("low_gain", 3.0.into()), ("mid1_gain", (-2.0).into()), ("high_gain", 2.0.into())])),
         fx("rveg.compressor", values([("threshold", (-18.0).into()), ("ratio", 3.0.into()), ("makeup", 3.0.into())])),
@@ -175,7 +175,7 @@ pub fn build() -> Project {
     p.master_volume_db = (-1.0).into();
     p.markers = vec![
         Marker { time: s(3.25), label: "Iris".into() },
-        Marker { time: s(6.25), label: "Volet".into() },
+        Marker { time: s(6.25), label: "Wipe".into() },
         Marker { time: s(9.25), label: "Zoom".into() },
         Marker { time: s(10.0), label: "Impact".into() },
     ];
@@ -193,7 +193,7 @@ mod tests {
         assert_eq!(p.validate(), Ok(()));
         let rt = Runtime::for_project(&p);
         for m in &p.media {
-            assert!(rt.error(m.id).is_none(), "{} : {:?}", m.name, rt.error(m.id));
+            assert!(rt.error(m.id).is_none(), "{}: {:?}", m.name, rt.error(m.id));
         }
         assert_eq!(crate::document::from_json(&crate::document::to_json(&p)).unwrap(), p);
     }

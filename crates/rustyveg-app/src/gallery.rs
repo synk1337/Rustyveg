@@ -1,21 +1,22 @@
-//! Galerie d'images de référence (panneau « Galerie », Ctrl+Alt+G pour y capturer l'aperçu).
+//! Reference image gallery ("Gallery" panel, Ctrl+Alt+G to capture the preview into it).
 //!
-//! Une image vient de l'aperçu (avec l'étalonnage du clip d'où elle vient) ou d'un fichier (une
-//! photo, l'image d'un film qu'on aime). On s'en sert pour :
-//! - comparer : elle prend la place de l'« avant » du rideau dans l'aperçu ;
-//! - égaliser des clips sur elle (`rveg_video::matching`) ;
-//! - reprendre son étalonnage sur d'autres clips.
+//! An image comes from the preview (with the grade of the clip it comes from) or from a file (a
+//! photo, a frame of a film you like). It is used to:
+//! - compare: it takes the place of the curtain's "before" in the preview;
+//! - match clips to it (`rveg_video::matching`);
+//! - reuse its grade on other clips.
 //!
-//! Les images sont gardées entre les projets dans `%APPDATA%\Rustyveg\galerie` : pour chacune, un
-//! `.json` (nom, origine, étalonnage) et un `.rgb` (pixels 8 bits, 960 pixels de côté au plus).
-//! Les captures, les imports et les égalisations se font hors de l'interface, sur un fil à part.
+//! Images are kept across projects in `%APPDATA%\Rustyveg\galerie`: for each one, a
+//! `.json` (name, origin, grade) and a `.rgb` (8-bit pixels, at most 960 pixels on a side).
+//! Captures, imports and matching run outside the interface, on a separate thread.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use eframe::egui::{self, Color32, RichText, Sense, vec2};
-use rveg_core::Time;
+use rveg_core::i18n::{decimal, n_};
+use rveg_core::{Time, tr, trn};
 use rveg_engine::{Id, Project, Quality, Runtime, VideoEvent, edit};
 use rveg_video::color::Grade;
 use rveg_video::matching::{ColorStats, Matched, SAMPLE, reduce};
@@ -26,23 +27,23 @@ use crate::color_ui;
 use crate::inspector::{half_frame, set_at};
 use crate::timeline::snap_to_frame;
 
-/// Plus grand côté d'une image gardée.
+/// Longest side of a kept image.
 const STILL_SIDE: u32 = 960;
-/// Largeur d'une vignette dans le panneau.
+/// Width of a thumbnail in the panel.
 const THUMB_W: f32 = 128.0;
 const ACCENT: Color32 = Color32::from_rgb(110, 150, 240);
 const COMPARED: Color32 = Color32::from_rgb(255, 170, 80);
 
-/// Ce qu'un autre panneau demande à la galerie (traité à l'image suivante).
+/// What another panel asks of the gallery (handled on the next frame).
 #[derive(Clone, Debug, PartialEq)]
 pub enum GalleryRequest {
-    /// Ajouter l'image de l'aperçu au curseur.
+    /// Add the preview frame at the cursor.
     Capture,
-    /// Égaliser des clips sur un autre (« Égaliser la sélection sur ce plan »).
+    /// Match clips to another one ("Match selection to this shot").
     MatchToEvent { reference: Id, targets: Vec<Id> },
 }
 
-/// Image de la galerie comparée dans l'aperçu (à gauche du rideau).
+/// Gallery image compared in the preview (left of the curtain).
 #[derive(Clone)]
 pub struct CompareRef {
     pub id: String,
@@ -50,7 +51,7 @@ pub struct CompareRef {
     pub size: [usize; 2],
 }
 
-/// Une image de la galerie.
+/// A gallery image.
 pub struct Still {
     id: String,
     label: String,
@@ -63,7 +64,7 @@ pub struct Still {
 }
 
 impl Still {
-    /// `hdr` : sortie HDR du projet, dont l'image est gardée comme l'aperçu la montre.
+    /// `hdr`: the project's HDR output, whose image is kept as the preview shows it.
     fn from_frame(frame: &Frame, label: String, origin: String, grade: Option<Grade>, hdr: Option<&rveg_video::color::Hdr>) -> Still {
         let small = reduce(frame, STILL_SIDE);
         let size = [small.width() as usize, small.height() as usize];
@@ -73,7 +74,7 @@ impl Still {
         s
     }
 
-    /// L'image (opaque), pour la mesurer.
+    /// The (opaque) image, to measure it.
     fn frame(&self) -> Frame {
         let w = self.size[0];
         Frame::from_fn(self.size[0] as u32, self.size[1] as u32, |x, y| {
@@ -106,7 +107,7 @@ impl Still {
         let meta: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(json).ok()?).ok()?;
         let text = |k: &str| meta[k].as_str().unwrap_or_default().to_owned();
         let (width, height) = (meta["width"].as_u64()? as usize, meta["height"].as_u64()? as usize);
-        // Un étalonnage illisible (fichier d'une version future…) n'empêche pas de garder l'image.
+        // An unreadable grade (file from a future version…) does not prevent keeping the image.
         let grade = serde_json::from_value::<Option<Grade>>(meta["grade"].clone()).ok().flatten();
         let id = json.file_stem()?.to_string_lossy().into_owned();
         let rgb = std::fs::read(json.with_extension("rgb")).ok()?;
@@ -119,7 +120,7 @@ impl Still {
     }
 }
 
-/// Identifiant d'une nouvelle image : l'heure en millisecondes (les plus récentes d'abord).
+/// Identifier of a new image: the time in milliseconds (most recent first).
 fn new_id() -> String {
     static COUNT: AtomicU64 = AtomicU64::new(0);
     let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
@@ -131,26 +132,26 @@ fn gallery_dir() -> PathBuf {
     base.join("Rustyveg").join("galerie")
 }
 
-/// Résultat d'un travail fait hors de l'interface.
+/// Result of work done outside the interface.
 enum Done {
     Loaded(Vec<Still>),
     Added(Result<Box<Still>, String>),
     Matched { label: String, results: Vec<(Id, Time, Matched)>, failed: usize },
 }
 
-/// Action automatique des captures d'écran de test (`RUSTYVEG_SETUP`).
+/// Automatic action of the test screenshots (`RUSTYVEG_SETUP`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Auto {
-    /// Comparer avec la première image arrivée.
+    /// Compare with the first image that arrives.
     Compare,
-    /// Égaliser le clip du panneau Couleur sur la première image arrivée.
+    /// Match the Color panel's clip to the first image that arrives.
     Match,
 }
 
 pub struct Gallery {
     stills: Vec<Still>,
     selected: Option<String>,
-    /// Dossier où les images sont gardées (aucun pendant les captures de test).
+    /// Folder where the images are kept (none during test captures).
     dir: Option<PathBuf>,
     done: Arc<Mutex<Vec<Done>>>,
     busy: Arc<AtomicUsize>,
@@ -158,7 +159,7 @@ pub struct Gallery {
 }
 
 impl Gallery {
-    /// `persist` : retrouver et garder les images dans le dossier de l'utilisateur.
+    /// `persist`: restore and keep the images in the user's folder.
     pub fn new(ctx: &egui::Context, persist: bool) -> Gallery {
         let mut g = Gallery { stills: Vec::new(), selected: None, dir: persist.then(gallery_dir), done: Arc::default(), busy: Arc::default(), auto: Vec::new() };
         if let Some(dir) = g.dir.clone() {
@@ -178,13 +179,13 @@ impl Gallery {
         g
     }
 
-    /// Lance un travail sur un fil à part ; son résultat est repris par [`Gallery::poll`].
+    /// Starts a job on a separate thread; its result is picked up by [`Gallery::poll`].
     fn spawn(&mut self, ctx: &egui::Context, job: impl FnOnce() -> Done + Send + 'static) {
         let (done, busy, ctx) = (self.done.clone(), self.busy.clone(), ctx.clone());
         busy.fetch_add(1, Ordering::SeqCst);
         std::thread::spawn(move || {
             let result = job();
-            done.lock().expect("galerie").push(result);
+            done.lock().expect("gallery").push(result);
             busy.fetch_sub(1, Ordering::SeqCst);
             ctx.request_repaint();
         });
@@ -194,7 +195,7 @@ impl Gallery {
         self.busy.load(Ordering::SeqCst) > 0
     }
 
-    /// Traite une demande d'un autre panneau.
+    /// Handles a request from another panel.
     pub fn request(&mut self, r: GalleryRequest, st: &mut State, project: Arc<Project>, rt: Arc<Runtime>, ctx: &egui::Context) {
         match r {
             GalleryRequest::Capture => self.capture(st, project, rt, ctx),
@@ -204,10 +205,10 @@ impl Gallery {
                 let t = shot_time(&e, st.cursor);
                 let shots = shots(&project, &targets, st.cursor);
                 let hdr = project.settings.hdr;
-                st.status = format!("Égalisation sur « {name} »…");
+                st.status = tr!("Matching to “{name}”…", name = name);
                 self.spawn(ctx, move || {
                     let target = ColorStats::of(&rveg_engine::event_graded(&rt, &e, t, SAMPLE, hdr.as_ref()));
-                    let label = format!("Égaliser sur « {name} »");
+                    let label = tr!("Match to “{name}”", name = name);
                     match target {
                         Some(target) => match_all(&rt, shots, &target, label),
                         None => Done::Matched { label, failed: shots.len(), results: Vec::new() },
@@ -217,8 +218,8 @@ impl Gallery {
         }
     }
 
-    /// Image de l'aperçu au curseur, rendue à part (sans rideau ni masque), avec l'étalonnage de
-    /// la cible du panneau Couleur.
+    /// Preview frame at the cursor, rendered separately (without curtain or mask), with the grade of
+    /// the Color panel's target.
     fn capture(&mut self, st: &mut State, project: Arc<Project>, rt: Arc<Runtime>, ctx: &egui::Context) {
         let rate = project.settings.frame_rate;
         let t = snap_to_frame(st.cursor, rate);
@@ -232,23 +233,23 @@ impl Gallery {
         let origin = st.doc.title().trim_end_matches(" *").to_owned();
         let side = project.settings.width.max(project.settings.height).max(1) as f32;
         let quality = Quality::preview((STILL_SIDE as f32 / side).min(1.0));
-        st.status = "Capture de l'aperçu dans la galerie…".into();
+        st.status = tr!("Capturing the preview into the gallery…").into();
         self.spawn(ctx, move || Done::Added(Ok(Box::new(Still::from_frame(&rveg_engine::render_at(&project, &rt, t, quality), label, origin, grade, project.settings.hdr.as_ref())))));
     }
 
-    /// Ajoute une image prise dans un fichier (sa première image, pour une vidéo).
+    /// Adds an image taken from a file (its first frame, for a video).
     pub fn import(&mut self, path: PathBuf, st: &State, ctx: &egui::Context) {
         let rate = st.doc.project.settings.frame_rate;
         self.spawn(ctx, move || {
             let name = path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
-            let opened = rveg_media::open(&path, 48_000, 2, rate).and_then(|o| o.video.ok_or_else(|| "pas d'image dans ce fichier".to_owned()));
-            Done::Added(opened.map(|v| Box::new(Still::from_frame(&v.frame(0), name, "Image importée".into(), None, None))).map_err(|e| format!("{}: {e}", path.display())))
+            let opened = rveg_media::open(&path, 48_000, 2, rate).and_then(|o| o.video.ok_or_else(|| tr!("no image in this file").to_owned()));
+            Done::Added(opened.map(|v| Box::new(Still::from_frame(&v.frame(0), name, tr!("Imported image").into(), None, None))).map_err(|e| format!("{}: {e}", path.display())))
         });
     }
 
-    /// Reprend les travaux terminés : images ajoutées, égalisations à poser dans le projet.
+    /// Picks up finished jobs: images added, matchings to apply to the project.
     pub fn poll(&mut self, st: &mut State, ctx: &egui::Context) {
-        let done = std::mem::take(&mut *self.done.lock().expect("galerie"));
+        let done = std::mem::take(&mut *self.done.lock().expect("gallery"));
         for d in done {
             match d {
                 Done::Loaded(mut stills) => {
@@ -260,15 +261,15 @@ impl Gallery {
                     let still = *still;
                     if let Some(dir) = &self.dir {
                         if let Err(e) = still.save(dir) {
-                            st.status = format!("Image gardée pour cette séance seulement : {e}");
+                            st.status = tr!("Image kept for this session only: {error}", error = e);
                         }
                     }
-                    st.status = format!("Ajouté à la galerie : {}", still.label);
+                    st.status = tr!("Added to the gallery: {name}", name = still.label);
                     self.selected = Some(still.id.clone());
                     self.stills.insert(0, still);
                     self.run_auto(st, ctx);
                 }
-                Done::Added(Err(e)) => st.status = format!("Image illisible : {e}"),
+                Done::Added(Err(e)) => st.status = tr!("Unreadable image: {error}", error = e),
                 Done::Matched { label, results, failed } => apply_matches(st, &label, &results, failed),
             }
         }
@@ -307,35 +308,35 @@ impl Gallery {
         }
     }
 
-    /// Égalise les clips choisis (voir [`targets`]) sur l'image `i`.
+    /// Matches the chosen clips (see [`targets`]) to image `i`.
     fn match_to(&mut self, i: usize, st: &mut State, ctx: &egui::Context) {
         let ids = targets(st);
         let s = &self.stills[i];
         let Some(target) = s.stats.clone() else {
-            st.status = "Cette image ne peut pas servir de référence.".into();
+            st.status = tr!("This image can't be used as a reference.").into();
             return;
         };
         if ids.is_empty() {
-            st.status = "Sélectionnez les clips à égaliser (ou placez le curseur sur un clip).".into();
+            st.status = tr!("Select the clips to match (or put the cursor on a clip).").into();
             return;
         }
         let shots = shots(&st.doc.project, &ids, st.cursor);
         let rt = st.rt.clone();
-        let label = format!("Égaliser sur « {} »", s.label);
-        st.status = format!("Égalisation sur « {} »…", s.label);
+        let label = tr!("Match to “{name}”", name = s.label);
+        st.status = tr!("Matching to “{name}”…", name = s.label);
         self.spawn(ctx, move || match_all(&rt, shots, &target, label));
     }
 
-    /// Contenu du panneau.
+    /// Contents of the panel.
     pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State) {
         let ctx = ui.ctx().clone();
         ui.horizontal_wrapped(|ui| {
-            if ui.button("📷 Capturer l'aperçu").on_hover_text("Ajoute l'image au curseur, avec l'étalonnage du clip (Ctrl+Alt+G)").clicked() {
+            if ui.button(tr!("📷 Capture preview")).on_hover_text(tr!("Adds the frame at the cursor, with the clip's grade (Ctrl+Alt+G)")).clicked() {
                 st.gallery_requests.push(GalleryRequest::Capture);
             }
-            if ui.button("Importer une image…").on_hover_text("Une image de référence : une photo, l'image d'un film…").clicked() {
+            if ui.button(tr!("Import image…")).on_hover_text(tr!("A reference image: a photo, a frame from a film…")).clicked() {
                 let ext: Vec<&str> = crate::app::IMAGE_EXT.iter().chain(&crate::app::VIDEO_EXT).copied().collect();
-                if let Some(path) = rfd::FileDialog::new().set_title("Image de référence").add_filter("Images et vidéos", &ext).pick_file() {
+                if let Some(path) = rfd::FileDialog::new().set_title(tr!("Reference image")).add_filter(tr!("Images and videos"), &ext).pick_file() {
                     self.import(path, st, &ctx);
                 }
             }
@@ -346,7 +347,7 @@ impl Gallery {
         ui.add_space(4.0);
         if self.stills.is_empty() {
             ui.label(
-                RichText::new("Aucune image. Capturez l'aperçu (Ctrl+Alt+G) ou importez une image de référence : vous pourrez y comparer vos plans, les égaliser sur elle, ou reprendre son étalonnage.")
+                RichText::new(tr!("No images. Capture the preview (Ctrl+Alt+G) or import a reference image: you can then compare your shots with it, match them to it, or reuse its grade."))
                     .color(Color32::GRAY),
             );
             return;
@@ -375,7 +376,7 @@ impl Gallery {
                 let galley = painter.layout(s.label.clone(), egui::FontId::proportional(11.0), Color32::from_gray(200), THUMB_W);
                 let line = egui::Rect::from_min_max(egui::pos2(rect.left(), frame.bottom() + 2.0), rect.max);
                 painter.with_clip_rect(line).galley(line.min, galley, Color32::from_gray(200));
-                let resp = resp.on_hover_text(format!("{}\n{}\nDouble-clic : comparer dans l'aperçu", s.label, s.origin));
+                let resp = resp.on_hover_text(format!("{}\n{}\n{}", s.label, s.origin, tr!("Double-click: compare in the preview")));
                 if resp.clicked() {
                     self.selected = Some(s.id.clone());
                 }
@@ -416,14 +417,14 @@ impl Gallery {
                     let s = &self.stills[i];
                     let ids = targets(st);
                     let grade = s.grade.clone();
-                    st.doc.edit("Reprendre l'étalonnage de la galerie", |p| {
+                    st.doc.edit(n_("Apply gallery grade"), |p| {
                         for id in &ids {
                             if let Some(e) = edit::video_event_mut(p, *id) {
                                 e.grade = grade.clone();
                             }
                         }
                     });
-                    st.status = format!("Étalonnage de « {} » repris sur {} clip(s).", s.label, ids.len());
+                    st.status = trn!("Grade of “{name}” applied to {n} clip.", "Grade of “{name}” applied to {n} clips.", ids.len(), name = s.label);
                 }
                 Action::Delete => {
                     let s = self.stills.remove(i);
@@ -436,7 +437,7 @@ impl Gallery {
                         st.compare = None;
                     }
                     self.selected = None;
-                    st.status = format!("Retiré de la galerie : {}", s.label);
+                    st.status = tr!("Removed from the gallery: {name}", name = s.label);
                 }
             }
         }
@@ -451,33 +452,33 @@ enum Action {
     Delete,
 }
 
-/// Boutons d'une image (sous la grille, ou dans son menu).
+/// Buttons of an image (under the grid, or in its menu).
 fn actions(ui: &mut egui::Ui, s: &Still, st: &State, compared: bool) -> Option<Action> {
     let n = targets(st).len();
     let mut out = None;
-    if ui.selectable_label(compared, "◧ Comparer").on_hover_text("Dans l'aperçu : cette image à gauche du rideau, le plan à droite").clicked() {
+    if ui.selectable_label(compared, tr!("◧ Compare")).on_hover_text(tr!("In the preview: this image left of the divider, the shot on the right")).clicked() {
         out = Some(Action::Compare);
     }
-    let what = if n > 1 { format!("≈ Égaliser les {n} clips") } else { "≈ Égaliser le clip".to_owned() };
-    let tip = "Rapproche les couleurs du clip (ou des clips sélectionnés) de cette image : roues lift, gamma, gain et saturation du panneau Couleur";
-    if ui.add_enabled(n > 0 && s.stats.is_some(), egui::Button::new(what)).on_hover_text(tip).on_disabled_hover_text("Sélectionnez un clip vidéo, ou placez le curseur sur l'un d'eux").clicked() {
+    let what = if n > 1 { trn!("≈ Match {n} clip", "≈ Match the {n} clips", n) } else { tr!("≈ Match the clip").to_owned() };
+    let tip = tr!("Brings the colors of the clip (or the selected clips) closer to this image: lift, gamma and gain wheels and saturation in the Color panel");
+    if ui.add_enabled(n > 0 && s.stats.is_some(), egui::Button::new(what)).on_hover_text(tip).on_disabled_hover_text(tr!("Select a video clip, or put the cursor on one")).clicked() {
         out = Some(Action::Match);
     }
     if ui
-        .add_enabled(n > 0 && s.grade.is_some(), egui::Button::new("Reprendre son étalonnage"))
-        .on_hover_text("Pose l'étalonnage du plan capturé sur le clip (ou les clips sélectionnés)")
-        .on_disabled_hover_text("Une image importée, ou capturée sans étalonnage, n'en a pas")
+        .add_enabled(n > 0 && s.grade.is_some(), egui::Button::new(tr!("Apply its grade")))
+        .on_hover_text(tr!("Applies the grade of the captured shot to the clip (or the selected clips)"))
+        .on_disabled_hover_text(tr!("An imported image, or one captured without a grade, has none"))
         .clicked()
     {
         out = Some(Action::ApplyGrade);
     }
-    if ui.button("🗑").on_hover_text("Retirer de la galerie").clicked() {
+    if ui.button("🗑").on_hover_text(tr!("Remove from the gallery")).clicked() {
         out = Some(Action::Delete);
     }
     out
 }
 
-/// Clips à égaliser : les clips vidéo sélectionnés, sinon celui du panneau Couleur.
+/// Clips to match: the selected video clips, otherwise the Color panel's.
 fn targets(st: &State) -> Vec<Id> {
     let p = &st.doc.project;
     let selected: Vec<Id> = st.selection.iter().copied().filter(|id| edit::video_event(p, *id).is_some()).collect();
@@ -490,7 +491,7 @@ fn targets(st: &State) -> Vec<Id> {
     }
 }
 
-/// Instant mesuré d'un clip : le curseur s'il est dessus, sinon son milieu.
+/// Measured instant of a clip: the cursor if it is over it, otherwise its middle.
 fn shot_time(e: &VideoEvent, cursor: Time) -> Time {
     if e.start <= cursor && cursor < e.end() { cursor } else { e.start + e.length.scale(0.5) }
 }
@@ -500,7 +501,7 @@ fn shots(p: &Project, ids: &[Id], cursor: Time) -> Vec<(VideoEvent, Time)> {
 }
 
 fn event_name(p: &Project, e: &VideoEvent) -> String {
-    p.media_item(e.media).map_or_else(|| "clip".to_owned(), |m| m.name.clone())
+    p.media_item(e.media).map_or_else(|| tr!("clip").to_owned(), |m| m.name.clone())
 }
 
 fn match_all(rt: &Runtime, shots: Vec<(VideoEvent, Time)>, target: &ColorStats, label: String) -> Done {
@@ -515,8 +516,8 @@ fn match_all(rt: &Runtime, shots: Vec<(VideoEvent, Time)>, target: &ColorStats, 
     Done::Matched { label, results, failed }
 }
 
-/// Pose les réglages trouvés (une seule étape d'historique) : à l'instant mesuré si le réglage
-/// est animé, sinon comme valeur fixe.
+/// Applies the settings found (a single history step): at the measured instant if the setting
+/// is animated, otherwise as a fixed value.
 fn apply_matches(st: &mut State, label: &str, results: &[(Id, Time, Matched)], failed: usize) {
     let tol = half_frame(st.doc.project.settings.frame_rate);
     if !results.is_empty() {
@@ -535,10 +536,18 @@ fn apply_matches(st: &mut State, label: &str, results: &[(Id, Time, Matched)], f
     }
     let n = results.len() as f32;
     let (before, after) = results.iter().fold((0.0, 0.0), |(b, a), (_, _, m)| (b + m.before / n, a + m.after / n));
+    let (before, after) = (decimal(f64::from(before), 3), decimal(f64::from(after), 3));
     st.status = match (results.len(), failed) {
-        (0, _) => "Égalisation impossible : l'image du clip est vide ou transparente.".to_owned(),
-        (k, 0) => format!("{label} : {k} clip(s), écart {before:.3} → {after:.3}. Retouchez les roues dans le panneau Couleur si besoin."),
-        (k, f) => format!("{label} : {k} clip(s) ({f} sans image), écart {before:.3} → {after:.3}."),
+        (0, _) => tr!("Can't match: the clip's image is empty or transparent.").to_owned(),
+        (k, 0) => trn!(
+            "{label}: {n} clip, difference {before} → {after}. Fine-tune the wheels in the Color panel if needed.",
+            "{label}: {n} clips, difference {before} → {after}. Fine-tune the wheels in the Color panel if needed.",
+            k,
+            label = label,
+            before = before,
+            after = after
+        ),
+        (k, f) => trn!("{label}: {n} clip ({failed} without image), difference {before} → {after}.", "{label}: {n} clips ({failed} without image), difference {before} → {after}.", k, label = label, failed = f, before = before, after = after),
     };
 }
 
@@ -552,8 +561,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rustyveg-galerie-essai-{}", std::process::id()));
         let frame = Frame::from_fn(1920, 1080, |x, y| Rgba::from_straight([x as f32 / 1919.0, y as f32 / 1079.0, 0.3], 1.0));
         let grade = Grade { saturation: Envelope::constant(1.4), ..Grade::default() };
-        let s = Still::from_frame(&frame, "Plan · 00:00:01:00".into(), "Projet".into(), Some(grade), None);
-        assert_eq!(s.size, [960, 540], "réduite à 960 pixels de côté");
+        let s = Still::from_frame(&frame, "Shot · 00:00:01:00".into(), "Project".into(), Some(grade), None);
+        assert_eq!(s.size, [960, 540], "reduced to 960 pixels on its longest side");
         assert!(s.stats.is_some());
         s.save(&dir).unwrap();
         let json = dir.join(format!("{}.json", s.id));
@@ -561,7 +570,7 @@ mod tests {
         assert_eq!((&back.id, &back.label, &back.origin, &back.grade, back.size), (&s.id, &s.label, &s.origin, &s.grade, s.size));
         assert_eq!(back.rgb, s.rgb);
         assert_eq!(back.stats, s.stats);
-        // Pixels tronqués : l'image est ignorée au lieu de faire planter la galerie.
+        // Truncated pixels: the image is ignored instead of crashing the gallery.
         std::fs::write(json.with_extension("rgb"), [0u8; 10]).unwrap();
         assert!(Still::load(&json).is_none());
         std::fs::remove_dir_all(&dir).ok();
@@ -570,7 +579,7 @@ mod tests {
     #[test]
     fn newer_stills_sort_first() {
         let (a, b) = (new_id(), new_id());
-        assert!(b > a, "{a} puis {b}");
+        assert!(b > a, "{a} then {b}");
     }
 
     #[test]
@@ -581,6 +590,6 @@ mod tests {
         let e = VideoEvent::new(id, media, s(2.0), s(4.0));
         assert_eq!(shot_time(&e, s(3.0)), s(3.0));
         assert_eq!(shot_time(&e, s(9.0)), s(4.0));
-        assert_eq!(shot_time(&e, s(6.0)), s(4.0), "la fin de l'événement n'en fait plus partie");
+        assert_eq!(shot_time(&e, s(6.0)), s(4.0), "the end of the event is no longer part of it");
     }
 }

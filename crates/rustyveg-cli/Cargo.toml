@@ -1,6 +1,6 @@
 [package]
 name = "rustyveg-cli"
-description = "Rustyveg : démo en ligne de commande (rendu PNG, WAV, Y4M)"
+description = "Rustyveg: command-line renderer (PNG, WAV, Y4M, video export)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

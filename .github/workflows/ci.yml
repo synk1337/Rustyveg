@@ -1,4 +1,4 @@
-# Tests, clippy et paquet complet (zip + installeur essayé) à chaque envoi sur main.
+# Tests, clippy and the full package (zip + tried installer) on every push to main.
 name: Tests
 
 on:
@@ -34,10 +34,10 @@ jobs:
       - name: Tests
         run: cargo test --workspace --release
 
-      # Tests GPU = CPU sur le rendu logiciel de Windows (WARP), ces machines n'ayant pas de carte.
-      # Un seul à la fois (verrou dans les tests) : plusieurs ensemble y plantaient (violation
-      # d'accès). Sans rendu logiciel, l'essai échoue au lieu d'être sauté.
-      - name: Tests GPU sur rendu logiciel
+      # GPU = CPU tests on Windows' software renderer (WARP): these machines have no GPU.
+      # One at a time (a lock in the tests): several together crashed there (access
+      # violation). Without the software renderer, the test fails instead of being skipped.
+      - name: GPU tests on the software renderer
         timeout-minutes: 15
         env:
           RUSTYVEG_GPU_LOGICIEL: "1"
@@ -49,8 +49,8 @@ jobs:
       - name: Inno Setup
         run: choco install innosetup -y --no-progress
 
-      - name: Paquet (zip, installeur, empreintes)
+      - name: Package (zip, installer, checksums)
         run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging/package.ps1 -RequireInstaller
 
-      - name: Essai de l'installeur
+      - name: Try the installer
         run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging/test-installer.ps1

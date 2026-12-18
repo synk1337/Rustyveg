@@ -1,8 +1,8 @@
-//! Primitives de dessin anti-crénelées (générateurs, titres, graphiques de la démo).
+//! Anti-aliased drawing primitives (generators, titles, demo graphics).
 
 use crate::{Frame, Rgba};
 
-/// Rectangle plein `[x0, x1) × [y0, y1)` en pixels entiers.
+/// Filled rectangle `[x0, x1) × [y0, y1)` in integer pixels.
 pub fn fill_rect(frame: &mut Frame, x0: i64, y0: i64, x1: i64, y1: i64, color: Rgba) {
     let (w, h) = (frame.width() as i64, frame.height() as i64);
     for y in y0.max(0)..y1.min(h) {
@@ -13,14 +13,14 @@ pub fn fill_rect(frame: &mut Frame, x0: i64, y0: i64, x1: i64, y1: i64, color: R
     }
 }
 
-/// Disque plein, bord anti-crénelé.
+/// Filled disc with an anti-aliased edge.
 pub fn fill_circle(frame: &mut Frame, cx: f32, cy: f32, radius: f32, color: Rgba) {
     cover(frame, cx - radius, cy - radius, cx + radius, cy + radius, color, |px, py| {
         radius - ((px - cx).powi(2) + (py - cy).powi(2)).sqrt()
     });
 }
 
-/// Cercle (anneau) d'épaisseur `width`.
+/// Circle (ring) of thickness `width`.
 pub fn stroke_circle(frame: &mut Frame, cx: f32, cy: f32, radius: f32, width: f32, color: Rgba) {
     let r = radius + width;
     cover(frame, cx - r, cy - r, cx + r, cy + r, color, |px, py| {
@@ -28,7 +28,7 @@ pub fn stroke_circle(frame: &mut Frame, cx: f32, cy: f32, radius: f32, width: f3
     });
 }
 
-/// Segment épais aux extrémités arrondies.
+/// Thick line segment with rounded ends.
 pub fn stroke_line(frame: &mut Frame, a: (f32, f32), b: (f32, f32), width: f32, color: Rgba) {
     let half = width / 2.0;
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
@@ -48,15 +48,15 @@ pub fn stroke_line(frame: &mut Frame, a: (f32, f32), b: (f32, f32), width: f32, 
     );
 }
 
-/// Ligne brisée (courbes de la démo).
+/// Polyline (demo curves).
 pub fn polyline(frame: &mut Frame, points: &[(f32, f32)], width: f32, color: Rgba) {
     for pair in points.windows(2) {
         stroke_line(frame, pair[0], pair[1], width, color);
     }
 }
 
-/// Remplit les pixels de la boîte selon une distance signée (positive à l'intérieur) :
-/// la couverture d'un pixel vaut `clamp(distance + 0.5, 0, 1)`.
+/// Fills the pixels of the box from a signed distance (positive inside): a pixel's coverage is
+/// `clamp(distance + 0.5, 0, 1)`.
 fn cover(
     frame: &mut Frame,
     x0: f32,

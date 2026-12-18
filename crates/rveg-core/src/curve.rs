@@ -1,27 +1,29 @@
-//! Formes d'interpolation entre deux points d'enveloppe ou deux images clés.
+//! Interpolation shapes between two envelope points or two keyframes.
 //!
-//! Ce sont les six types proposés par Vegas (clic droit sur un point d'enveloppe).
-//! Les formules sont celles mesurées sur les rendus de Vegas Pro 2026 (décembre 2026, fondus
-//! audio en flottant 32 bits : écart < 1e-4 ; fondus vidéo et enveloppe de vélocité concordants,
-//! voir ARCHITECTURE.md § 7) : rapide et lente sont des paraboles, douce et nette des cubiques.
-//! Le degré ≤ 3 rend l'intégrale de la vélocité exacte (règle de Simpson).
+//! These are the six types Vegas offers (right-click on an envelope point).
+//! The formulas are the ones measured on Vegas Pro 2026 renders (December 2026, 32-bit float
+//! audio fades: deviation < 1e-4; video fades and velocity envelope match, see
+//! ARCHITECTURE.md § 7): fast and slow are parabolas, smooth and sharp are cubics.
+//! A degree ≤ 3 makes the velocity integral exact (Simpson's rule).
 
-/// Type d'interpolation d'un segment, porté par le point de **départ** du segment.
+use crate::i18n::{n_, tr};
+
+/// Interpolation type of a segment, carried by the **start** point of the segment.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Curve {
-    /// Droite.
+    /// Straight line.
     #[default]
     Linear,
-    /// Rapide : change vite au début puis ralentit (« Fast »).
+    /// Fast: changes quickly at first, then slows down ("Fast").
     Fast,
-    /// Lente : démarre doucement puis accélère (« Slow »).
+    /// Slow: starts gently, then accelerates ("Slow").
     Slow,
-    /// Douce : départ et arrivée en douceur (« Smooth »).
+    /// Smooth: eases in and out ("Smooth").
     Smooth,
-    /// Nette : rapide aux extrémités, plate au milieu (« Sharp »).
+    /// Sharp: fast at the ends, flat in the middle ("Sharp").
     Sharp,
-    /// Maintien : garde la valeur jusqu'au point suivant (« Hold »).
+    /// Hold: keeps the value until the next point ("Hold").
     Hold,
 }
 
@@ -35,7 +37,7 @@ impl Curve {
         Curve::Hold,
     ];
 
-    /// Progression façonnée : `x ∈ [0, 1]` (fraction du segment) → `[0, 1]`.
+    /// Shaped progress: `x ∈ [0, 1]` (fraction of the segment) → `[0, 1]`.
     pub fn shape(self, x: f64) -> f64 {
         let x = x.clamp(0.0, 1.0);
         match self {
@@ -54,14 +56,14 @@ impl Curve {
         }
     }
 
-    /// Version `f32`, pratique pour les fondus et transitions.
+    /// `f32` version, handy for fades and transitions.
     pub fn shape_f32(self, x: f32) -> f32 {
         self.shape(x as f64) as f32
     }
 
-    /// Courbe réciproque, celle du plan qui sort d'un fondu enchaîné audio : rapide ↔ lente,
-    /// les autres sont leur propre réciproque. `1 − réciproque(x) = courbe(1 − x)` : le son qui
-    /// sort suit la courbe de celui qui entre, retournée dans le temps (comme Vegas).
+    /// Reciprocal curve, used by the clip that leaves an audio crossfade: fast ↔ slow, the others
+    /// are their own reciprocal. `1 − reciprocal(x) = curve(1 − x)`: the outgoing sound follows the
+    /// curve of the incoming one, reversed in time (like Vegas).
     pub fn reciprocal(self) -> Curve {
         match self {
             Curve::Fast => Curve::Slow,
@@ -70,16 +72,16 @@ impl Curve {
         }
     }
 
-    /// Nom affiché dans les menus.
+    /// Name shown in menus.
     pub fn label(self) -> &'static str {
-        match self {
-            Curve::Linear => "Linéaire",
-            Curve::Fast => "Rapide",
-            Curve::Slow => "Lente",
-            Curve::Smooth => "Douce",
-            Curve::Sharp => "Nette",
-            Curve::Hold => "Maintien",
-        }
+        tr(match self {
+            Curve::Linear => n_("Linear"),
+            Curve::Fast => n_("Fast"),
+            Curve::Slow => n_("Slow"),
+            Curve::Smooth => n_("Smooth"),
+            Curve::Sharp => n_("Sharp"),
+            Curve::Hold => n_("Hold"),
+        })
     }
 }
 
@@ -95,7 +97,7 @@ mod tests {
             let mut prev = 0.0;
             for i in 0..=100 {
                 let y = c.shape(i as f64 / 100.0);
-                assert!(y >= prev - 1e-12, "{c:?} n'est pas monotone");
+                assert!(y >= prev - 1e-12, "{c:?} is not monotonic");
                 prev = y;
             }
         }
@@ -111,8 +113,8 @@ mod tests {
         assert_eq!(Curve::Hold.shape(0.999), 0.0);
     }
 
-    /// Valeurs relevées sur des fondus audio rendus par Vegas Pro 2026 (source constante,
-    /// WAV 32 bits flottant, fondu d'une seconde lu tous les dixièmes).
+    /// Values measured on audio fades rendered by Vegas Pro 2026 (constant source,
+    /// 32-bit float WAV, one-second fade sampled every tenth).
     #[test]
     fn shapes_match_vegas_2026_renders() {
         let measured: [(Curve, [f64; 11]); 5] = [
@@ -125,7 +127,7 @@ mod tests {
         for (c, values) in measured {
             for (i, v) in values.iter().enumerate() {
                 let x = i as f64 / 10.0;
-                assert!((c.shape(x) - v).abs() < 1e-4, "{c:?} à {x} : {} au lieu de {v}", c.shape(x));
+                assert!((c.shape(x) - v).abs() < 1e-4, "{c:?} at {x}: {} instead of {v}", c.shape(x));
             }
         }
     }
@@ -136,7 +138,7 @@ mod tests {
             assert_eq!(c.reciprocal().reciprocal(), c);
             for i in 0..=20 {
                 let x = i as f64 / 20.0;
-                assert!((1.0 - c.reciprocal().shape(x) - c.shape(1.0 - x)).abs() < 1e-12, "{c:?} à {x}");
+                assert!((1.0 - c.reciprocal().shape(x) - c.shape(1.0 - x)).abs() < 1e-12, "{c:?} at {x}");
             }
         }
     }

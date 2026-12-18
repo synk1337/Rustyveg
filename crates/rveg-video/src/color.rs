@@ -1,37 +1,38 @@
-//! Colorimétrie (étape 5) : espaces des caméras, étalonnage, courbes et LUT 3D `.cube`.
+//! Color science (step 5): camera spaces, grading, curves and `.cube` 3D LUTs.
 //!
-//! Chaîne d'un pixel (couleur « droite », non prémultipliée), dans cet ordre :
-//! 1. LUT « source » éventuelle (LUT de caméra) ;
-//! 2. décodage de l'espace d'entrée (Rec.709, sRGB, HLG, PQ, log des caméras) → lumière
-//!    linéaire, convertie dans les primaires ACES AP1 ;
-//! 3. en linéaire : exposition, balance des blancs (température, teinte) ;
-//! 4. en ACEScct (log) : offset, contraste autour d'un pivot, roues log ombres / tons moyens /
-//!    hautes lumières ;
-//! 5. rendu (sources « scène » : log, HDR) — filmique vers l'écran SDR, ou vers la crête d'une
-//!    sortie HDR ([`Hdr`]) —, retour aux primaires Rec.709 et encodage gamma 2,4 ;
-//! 6. sur l'image vue : lift / gamma / gain, courbes RVB, courbes teinte et saturation,
-//!    saturation, vibrance ;
-//! 7. LUT « sortie » éventuelle (look) ;
-//! 8. couches de correction (secondaires, fenêtres : module [`crate::secondary`]), puis
-//!    intensité (mélange avec l'image d'origine).
+//! Per-pixel chain ("straight", non-premultiplied color), in this order:
+//! 1. optional "source" LUT (camera LUT);
+//! 2. decoding of the input space (Rec.709, sRGB, HLG, PQ, camera logs) → linear light,
+//!    converted to the ACES AP1 primaries;
+//! 3. in linear: exposure, white balance (temperature, tint);
+//! 4. in ACEScct (log): offset, contrast around a pivot, shadows / midtones / highlights log
+//!    wheels;
+//! 5. rendering ("scene" sources: log, HDR) — filmic to the SDR screen, or to the peak of an HDR
+//!    output ([`Hdr`]) —, back to the Rec.709 primaries and gamma 2.4 encoding;
+//! 6. on the viewed image: lift / gamma / gain, RGB curves, hue and saturation curves,
+//!    saturation, vibrance;
+//! 7. optional "output" LUT (look);
+//! 8. correction layers (secondaries, windows: [`crate::secondary`] module), then
+//!    intensity (blend with the original image).
 //!
-//! Aucune étape n'écrête : une haute lumière poussée trop loin se rattrape plus loin. Sans
-//! réglage, une source Rec.709 ressort à l'identique (les étapes 2 à 5 sont sautées).
+//! No step clips: a highlight pushed too far can be recovered later. With no
+//! adjustment, a Rec.709 source comes out identical (steps 2 to 5 are skipped).
 //!
-//! Sortie HDR : l'image de travail garde le même codage (primaires Rec.709, gamma 2,4), 1,0 étant
-//! le blanc de référence (203 cd/m², BT.2408) ; elle monte au-delà jusqu'à la crête du projet et
-//! sort des primaires Rec.709 par des valeurs négatives. Titres, générateurs et sources SDR
-//! n'ont rien à changer : leur blanc tombe sur le blanc de référence. [`Hdr::encode`] la
-//! convertit en Rec.2020 PQ ou HLG à l'export.
+//! HDR output: the working image keeps the same encoding (Rec.709 primaries, gamma 2.4), 1.0 being
+//! the reference white (203 cd/m², BT.2408); it goes beyond that up to the project's peak and
+//! leaves the Rec.709 primaries through negative values. Titles, generators and SDR sources
+//! need no change: their white lands on the reference white. [`Hdr::encode`] converts it to
+//! Rec.2020 PQ or HLG at export.
 //!
-//! Le calcul est exact pour chaque pixel (pas de LUT intermédiaire, qui perd en précision sur
-//! les sources log), l'image étant partagée entre les cœurs. Une LUT 3D de l'étalonnage peut
-//! être exportée en `.cube`.
+//! The computation is exact for each pixel (no intermediate LUT, which loses precision on log
+//! sources), the image being shared between the cores. A 3D LUT of the grade can be exported as
+//! `.cube`.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::SystemTime;
 
+use rveg_core::i18n::{n_, tr};
 use rveg_core::{Envelope, Lerp, Time};
 use serde::{Deserialize, Serialize};
 
@@ -39,7 +40,7 @@ use crate::secondary::{Layer, LayerOp, MaskView, apply_layers, par_chunks};
 use crate::{Frame, Rgba};
 
 // ---------------------------------------------------------------------------------------------
-// Matrices et gamuts
+// Matrices and gamuts
 
 type M3 = [[f32; 3]; 3];
 type D3 = [[f64; 3]; 3];
@@ -81,7 +82,7 @@ fn dinv(m: &D3) -> D3 {
     ]
 }
 
-/// Primaires et blanc d'un espace (coordonnées xy CIE 1931).
+/// Primaries and white point of a space (CIE 1931 xy coordinates).
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Gamut {
     r: (f64, f64),
@@ -121,23 +122,23 @@ impl Gamut {
 
 const BRADFORD: D3 = [[0.8951, 0.2664, -0.1614], [-0.7502, 1.7135, 0.0367], [0.0389, -0.0685, 1.0296]];
 
-/// Adaptation chromatique (Bradford) d'un blanc à l'autre.
+/// Chromatic adaptation (Bradford) from one white point to another.
 fn adaptation(from: (f64, f64), to: (f64, f64)) -> D3 {
     let (s, d) = (dmulv(&BRADFORD, xyz(from)), dmulv(&BRADFORD, xyz(to)));
     let scale = [[d[0] / s[0], 0.0, 0.0], [0.0, d[1] / s[1], 0.0], [0.0, 0.0, d[2] / s[2]]];
     dmul(&dinv(&BRADFORD), &dmul(&scale, &BRADFORD))
 }
 
-/// Matrice RVB linéaire `from` → RVB linéaire `to`.
+/// Linear RGB matrix `from` → linear RGB `to`.
 fn conversion(from: &Gamut, to: &Gamut) -> M3 {
     let m = dmul(&dinv(&to.matrix()), &dmul(&adaptation(from.white, to.white), &from.matrix()));
     m.map(|row| row.map(|x| x as f32))
 }
 
 // ---------------------------------------------------------------------------------------------
-// Fonctions de transfert
+// Transfer functions
 
-/// x^p pour x > 0 (0 sinon) : log2 puis exp2, un quart plus rapide que `powf`.
+/// x^p for x > 0 (0 otherwise): log2 then exp2, a quarter faster than `powf`.
 #[inline]
 fn fpow(x: f32, p: f32) -> f32 {
     if x > 0.0 { (p * x.log2()).exp2() } else { 0.0 }
@@ -146,9 +147,9 @@ fn fpow(x: f32, p: f32) -> f32 {
 const LOG2_10: f32 = std::f32::consts::LOG2_10;
 const LOG2_E: f32 = std::f32::consts::LOG2_E;
 
-/// Courbe d'écran (BT.1886, gamma 2,4) avec un court pied linéaire sous 0,001 : la puissance
-/// pure a une pente infinie au noir, qui amplifierait la moindre erreur de calcul. Symétrique
-/// autour de zéro : une couleur hors gamut (composante négative) n'est ni perdue ni amplifiée.
+/// Display curve (BT.1886, gamma 2.4) with a short linear toe below 0.001: the pure power has an
+/// infinite slope at black, which would amplify the slightest computation error. Symmetric
+/// around zero: an out-of-gamut color (negative component) is neither lost nor amplified.
 const TOE: f32 = 0.001;
 const TOE_Y: f32 = 0.056_234_13;
 const TOE_SLOPE: f32 = TOE_Y / TOE;
@@ -163,65 +164,65 @@ fn display_decode(y: f32) -> f32 {
     (if a >= TOE_Y { fpow(a, 2.4) } else { a / TOE_SLOPE }).copysign(y)
 }
 
-/// Puissance appliquée aux seules valeurs positives (le reste passe tel quel).
+/// Power applied to positive values only (the rest passes through unchanged).
 fn gpow(x: f32, p: f32) -> f32 {
     if x > 0.0 { fpow(x, p) } else { x }
 }
 
-/// Lumière linéaire → ACEScct.
+/// Linear light → ACEScct.
 pub fn lin_to_cct(x: f32) -> f32 {
     if x <= 0.007_812_5 { 10.540_237 * x + 0.072_905_53 } else { (f32::log2(x) + 9.72) / 17.52 }
 }
 
-/// ACEScct → lumière linéaire.
+/// ACEScct → linear light.
 pub fn cct_to_lin(y: f32) -> f32 {
     if y <= 0.155_251_14 { (y - 0.072_905_53) / 10.540_237 } else { f32::exp2(y * 17.52 - 9.72).min(65504.0) }
 }
 
-/// Pivot du contraste par défaut : le gris 18 % en ACEScct.
+/// Default contrast pivot: 18% gray in ACEScct.
 pub const GREY_CCT: f32 = 0.413_588_4;
 
-/// Gain appliqué au HLG décodé : le gris de référence (38 %) tombe sur 0,18.
+/// Gain applied to decoded HLG: reference gray (38%) lands on 0.18.
 const HLG_SCENE: f32 = 3.74;
-/// Luminance PQ (cd/m²) qui devient 1,0 : le gris de référence (26 cd/m²) tombe vers 0,18.
+/// PQ luminance (cd/m²) that becomes 1.0: reference gray (26 cd/m²) lands near 0.18.
 const PQ_SCENE_NITS: f32 = 145.0;
 
-/// Blanc de référence d'une sortie HDR (cd/m², BT.2408) : la valeur 1,0 de l'image de travail.
+/// Reference white of an HDR output (cd/m², BT.2408): the value 1.0 of the working image.
 pub const REFERENCE_WHITE: f32 = 203.0;
 
-/// Signal PQ (0..1) → luminance (cd/m²), SMPTE ST 2084.
+/// PQ signal (0..1) → luminance (cd/m²), SMPTE ST 2084.
 fn pq_eotf(y: f32) -> f32 {
     let (m1, m2, c1, c2, c3) = (0.159_301_76, 78.843_75, 0.835_937_5, 18.851_563, 18.6875);
     let e = fpow(y, 1.0 / m2);
     fpow((e - c1).max(0.0) / (c2 - c3 * e), 1.0 / m1) * 10000.0
 }
 
-/// Luminance (cd/m²) → signal PQ.
+/// Luminance (cd/m²) → PQ signal.
 fn pq_inverse_eotf(nits: f32) -> f32 {
     let (m1, m2, c1, c2, c3) = (0.159_301_76, 78.843_75, 0.835_937_5, 18.851_563, 18.6875);
     let y = fpow((nits / 10000.0).max(0.0), m1);
     fpow((c1 + c2 * y) / (1.0 + c3 * y), m2)
 }
 
-/// Lumière de scène HLG (0..1) → signal, BT.2100.
+/// HLG scene light (0..1) → signal, BT.2100.
 fn hlg_oetf(e: f32) -> f32 {
     let (a, b, c) = (0.178_832_77, 0.284_668_92, 0.559_910_7);
     let e = e.max(0.0);
     if e <= 1.0 / 12.0 { (3.0 * e).sqrt() } else { a * (12.0 * e - b).ln() + c }
 }
 
-/// Signal HLG → lumière de scène (0..1).
+/// HLG signal → scene light (0..1).
 fn hlg_inverse_oetf(y: f32) -> f32 {
     let (a, b, c) = (0.178_832_77, 0.284_668_92, 0.559_910_7);
     let y = y.max(0.0);
     if y <= 0.5 { y * y / 3.0 } else { (f32::exp2((y - c) / a * LOG2_E) + b) / 12.0 }
 }
 
-/// Espace d'une source : primaires et courbe d'encodage.
+/// Space of a source: primaries and encoding curve.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ColorSpace {
-    /// D'après le fichier (HDR repéré par FFmpeg), sinon Rec.709.
+    /// From the file (HDR detected by FFmpeg), otherwise Rec.709.
     #[default]
     Auto,
     Rec709,
@@ -274,12 +275,12 @@ impl ColorSpace {
     ];
 
     pub fn label(self) -> &'static str {
-        match self {
-            ColorSpace::Auto => "Automatique (d'après le fichier)",
-            ColorSpace::Rec709 => "Rec.709 (vidéo standard)",
-            ColorSpace::Srgb => "sRGB (images, captures d'écran)",
+        tr(match self {
+            ColorSpace::Auto => n_("Automatic (from the file)"),
+            ColorSpace::Rec709 => n_("Rec.709 (standard video)"),
+            ColorSpace::Srgb => n_("sRGB (images, screenshots)"),
             ColorSpace::Rec2020 => "Rec.2020 SDR",
-            ColorSpace::Hlg => "Rec.2020 HLG (HDR des téléphones)",
+            ColorSpace::Hlg => n_("Rec.2020 HLG (phone HDR)"),
             ColorSpace::Pq => "Rec.2020 PQ (HDR10)",
             ColorSpace::SLog3 => "Sony S-Log3 / S-Gamut3.Cine",
             ColorSpace::SLog3SGamut3 => "Sony S-Log3 / S-Gamut3",
@@ -297,13 +298,13 @@ impl ColorSpace {
             ColorSpace::Log3G10 => "RED Log3G10 / RED Wide Gamut",
             ColorSpace::DavinciIntermediate => "DaVinci Intermediate / Wide Gamut",
             ColorSpace::AcesCct => "ACEScct",
-        }
+        })
     }
 
-    /// Nom court.
+    /// Short name.
     pub fn short(self) -> &'static str {
         match self {
-            ColorSpace::Auto => "Auto",
+            ColorSpace::Auto => tr(n_("Auto")),
             ColorSpace::Rec709 => "Rec.709",
             ColorSpace::Srgb => "sRGB",
             ColorSpace::Rec2020 => "Rec.2020",
@@ -328,7 +329,7 @@ impl ColorSpace {
         }
     }
 
-    /// `Auto` remplacé par l'espace repéré dans le fichier (Rec.709 à défaut).
+    /// `Auto` replaced by the space detected in the file (Rec.709 by default).
     pub fn resolve(self, detected: ColorSpace) -> ColorSpace {
         match (self, detected) {
             (ColorSpace::Auto, ColorSpace::Auto) => ColorSpace::Rec709,
@@ -337,12 +338,12 @@ impl ColorSpace {
         }
     }
 
-    /// Lumière « de scène » (log, HDR) : elle passe par le rendu filmique pour tenir sur un écran.
+    /// "Scene" light (log, HDR): it goes through the filmic rendering to fit on a screen.
     pub fn is_scene_referred(self) -> bool {
         !matches!(self, ColorSpace::Auto | ColorSpace::Rec709 | ColorSpace::Srgb | ColorSpace::Rec2020)
     }
 
-    /// Les formules du constructeur portent sur les valeurs de code 10 bits (noir vidéo à 64).
+    /// The manufacturer's formulas work on 10-bit code values (video black at 64).
     fn code_domain(self) -> bool {
         matches!(
             self,
@@ -360,7 +361,7 @@ impl ColorSpace {
         )
     }
 
-    /// Numéro de la formule de décodage dans le shader d'étalonnage (`wgsl/grade.wgsl`).
+    /// Number of the decoding formula in the grading shader (`wgsl/grade.wgsl`).
     fn gpu_id(self) -> u32 {
         match self {
             ColorSpace::Auto | ColorSpace::Rec709 | ColorSpace::Rec2020 => 0,
@@ -403,14 +404,14 @@ impl ColorSpace {
         }
     }
 
-    /// Signal décodé (0..1, noir à 0) → valeur attendue par la formule. `data_levels` : le
-    /// fichier est lu tel quel (0..1023) alors que la caméra a écrit des niveaux vidéo (64..940).
+    /// Decoded signal (0..1, black at 0) → value expected by the formula. `data_levels`: the file is
+    /// read as is (0..1023) while the camera wrote video levels (64..940).
     fn signal(self, v: f32, data_levels: bool) -> f32 {
         let code = if data_levels { v } else { (v * 876.0 + 64.0) / 1023.0 };
         if self.code_domain() { code } else { (code * 1023.0 - 64.0) / 876.0 }
     }
 
-    /// Valeur de la formule → lumière linéaire (gris 18 % = 0,18 ; blanc diffus ≈ 1).
+    /// Formula value → linear light (18% gray = 0.18; diffuse white ≈ 1).
     pub fn decode(self, y: f32) -> f32 {
         match self {
             ColorSpace::Auto | ColorSpace::Rec709 | ColorSpace::Rec2020 => display_decode(y),
@@ -489,7 +490,7 @@ impl ColorSpace {
         }
     }
 
-    /// Lumière linéaire → valeur de la formule (inverse de [`ColorSpace::decode`]).
+    /// Linear light → formula value (inverse of [`ColorSpace::decode`]).
     pub fn encode(self, x: f32) -> f32 {
         match self {
             ColorSpace::Auto | ColorSpace::Rec709 | ColorSpace::Rec2020 => display_encode(x),
@@ -571,8 +572,8 @@ impl ColorSpace {
     }
 }
 
-/// Rendu filmique (courbe ACES ajustée) : lumière de scène → lumière d'écran, hautes lumières
-/// adoucies au lieu d'être coupées.
+/// Filmic rendering (adjusted ACES curve): scene light → display light, highlights softened
+/// instead of being cut.
 fn filmic(x: f32) -> f32 {
     let x = x * 0.6;
     if x <= 0.0 {
@@ -582,16 +583,16 @@ fn filmic(x: f32) -> f32 {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Sortie HDR
+// HDR output
 
-/// Courbe de transfert d'une sortie HDR.
+/// Transfer curve of an HDR output.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HdrTransfer {
-    /// PQ (SMPTE ST 2084) : HDR10, plateformes vidéo, téléviseurs.
+    /// PQ (SMPTE ST 2084): HDR10, video platforms, TVs.
     #[default]
     Pq,
-    /// HLG (BT.2100) : télévision, téléphones ; s'affiche aussi sur un écran SDR.
+    /// HLG (BT.2100): television, phones; also displays on an SDR screen.
     Hlg,
 }
 
@@ -606,12 +607,12 @@ impl HdrTransfer {
     }
 }
 
-/// Sortie HDR d'un projet : Rec.2020, PQ ou HLG, jusqu'à `peak` cd/m².
+/// HDR output of a project: Rec.2020, PQ or HLG, up to `peak` cd/m².
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Hdr {
     pub transfer: HdrTransfer,
-    /// Luminance de crête visée (cd/m²) : celle de l'écran de mastering.
+    /// Target peak luminance (cd/m²): that of the mastering display.
     pub peak: f32,
 }
 
@@ -621,10 +622,10 @@ impl Default for Hdr {
     }
 }
 
-/// Primaires Rec.709 → Rec.2020 (sortie HDR).
+/// Rec.709 primaries → Rec.2020 (HDR output).
 static REC709_TO_2020: LazyLock<M3> = LazyLock::new(|| conversion(&REC709, &REC2020));
 static REC2020_TO_709: LazyLock<M3> = LazyLock::new(|| conversion(&REC2020, &REC709));
-/// Luminance (au sens de Rec.2020) d'une couleur AP1 linéaire.
+/// Luminance (in the Rec.2020 sense) of a linear AP1 color.
 static AP1_LUMA: LazyLock<[f32; 3]> = LazyLock::new(|| {
     let m = conversion(&AP1, &REC2020);
     [0, 1, 2].map(|j| LUMA_2020[0] * m[0][j] + LUMA_2020[1] * m[1][j] + LUMA_2020[2] * m[2][j])
@@ -635,13 +636,13 @@ fn dot3(a: [f32; 3], b: [f32; 3]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-/// Genou de l'aperçu SDR d'une image HDR (lumière relative au blanc de référence), et sa
-/// valeur d'image (0,75^(1/2,4)).
+/// Knee of the SDR preview of an HDR image (light relative to the reference white), and its
+/// image value (0.75^(1/2.4)).
 const PREVIEW_KNEE: f32 = 0.75;
 const PREVIEW_KNEE_VALUE: f32 = 0.887_038;
 
 impl Hdr {
-    /// « HDR10 (PQ) · 1000 cd/m² », « HDR HLG · 1000 cd/m² ».
+    /// "HDR10 (PQ) · 1000 cd/m²", "HDR HLG · 1000 cd/m²".
     pub fn label(&self) -> String {
         let t = match self.transfer {
             HdrTransfer::Pq => "HDR10 (PQ)",
@@ -650,44 +651,44 @@ impl Hdr {
         format!("{t} · {} cd/m²", self.peak.round())
     }
 
-    /// Crête en lumière relative au blanc de référence (4,93 pour 1000 cd/m²).
+    /// Peak in light relative to the reference white (4.93 for 1000 cd/m²).
     pub fn peak_relative(&self) -> f32 {
         self.peak.max(REFERENCE_WHITE) / REFERENCE_WHITE
     }
 
-    /// Valeur d'image de la crête (1,94 pour 1000 cd/m²).
+    /// Image value of the peak (1.94 for 1000 cd/m²).
     pub fn peak_value(&self) -> f32 {
         display_encode(self.peak_relative())
     }
 
-    /// Gamma du système HLG pour cette crête (1,2 à 1000 cd/m², BT.2390).
+    /// HLG system gamma for this peak (1.2 at 1000 cd/m², BT.2390).
     fn hlg_gamma(&self) -> f32 {
         1.2 * 1.111f32.powf((self.peak.max(100.0) / 1000.0).log2())
     }
 
-    /// Luminance (cd/m²) d'une valeur d'image.
+    /// Luminance (cd/m²) of an image value.
     pub fn nits(value: f32) -> f32 {
         display_decode(value) * REFERENCE_WHITE
     }
 
-    /// Valeur d'image d'une luminance (cd/m²).
+    /// Image value of a luminance (cd/m²).
     pub fn value_of_nits(nits: f32) -> f32 {
         display_encode(nits / REFERENCE_WHITE)
     }
 
-    /// Signal PQ (0..1) d'une luminance : l'échelle des oscilloscopes HDR.
+    /// PQ signal (0..1) of a luminance: the scale of the HDR scopes.
     pub fn pq_signal(nits: f32) -> f32 {
         pq_inverse_eotf(nits)
     }
 
-    /// Couleur d'image (Rec.709 étendu, codée écran) → signal de sortie Rec.2020 (0..1), écrêté à
-    /// la crête.
+    /// Image color (extended Rec.709, screen-encoded) → Rec.2020 output signal (0..1), clipped at
+    /// the peak.
     pub fn encode(&self, c: [f32; 3]) -> [f32; 3] {
         let nits = mul3(&REC709_TO_2020, c.map(display_decode)).map(|v| (v * REFERENCE_WHITE).clamp(0.0, self.peak));
         match self.transfer {
             HdrTransfer::Pq => nits.map(pq_inverse_eotf),
             HdrTransfer::Hlg => {
-                // OOTF inverse (BT.2100) : lumière d'écran → lumière de scène.
+                // Inverse OOTF (BT.2100): display light → scene light.
                 let y = dot3(LUMA_2020, nits);
                 if y <= 0.0 {
                     return [0.0; 3];
@@ -699,7 +700,7 @@ impl Hdr {
         }
     }
 
-    /// Signal de sortie → couleur d'image (inverse de [`Hdr::encode`] sous la crête).
+    /// Output signal → image color (inverse of [`Hdr::encode`] below the peak).
     pub fn decode(&self, s: [f32; 3]) -> [f32; 3] {
         let nits = match self.transfer {
             HdrTransfer::Pq => s.map(pq_eotf),
@@ -713,8 +714,8 @@ impl Hdr {
         mul3(&REC2020_TO_709, nits.map(|v| v / REFERENCE_WHITE)).map(display_encode)
     }
 
-    /// Image entière → RVB 16 bits petit-boutiste (`rgb48le`) pour l'encodeur, composée sur du
-    /// noir ; partagée entre les cœurs.
+    /// Whole image → 16-bit little-endian RGB (`rgb48le`) for the encoder, composited over black;
+    /// shared between the cores.
     pub fn rgb48(&self, frame: &Frame) -> Vec<u8> {
         let pixels = frame.pixels();
         let mut out = vec![0u8; pixels.len() * 6];
@@ -731,10 +732,10 @@ impl Hdr {
         out
     }
 
-    /// Aperçu sur un écran SDR : les hautes lumières au-delà de 0,75 × le blanc de référence
-    /// sont ramenées en douceur sous 1,0 (la crête tombe juste sur 1,0), teintes conservées.
+    /// Preview on an SDR screen: highlights beyond 0.75 × the reference white are gently brought
+    /// back under 1.0 (the peak lands exactly on 1.0), hues preserved.
     pub fn to_sdr(&self, c: [f32; 3]) -> [f32; 3] {
-        // Presque toute l'image est sous le genou : un seul test, sans calcul.
+        // Almost the whole image is below the knee: a single test, no computation.
         if c[0].max(c[1]).max(c[2]) <= PREVIEW_KNEE_VALUE {
             return c;
         }
@@ -748,7 +749,7 @@ impl Hdr {
         lin.map(|v| display_encode(v * r))
     }
 
-    /// Inverse de [`Hdr::to_sdr`] : la couleur d'image d'un point de l'aperçu (pipette).
+    /// Inverse of [`Hdr::to_sdr`]: the image color of a point of the preview (eyedropper).
     pub fn from_sdr(&self, c: [f32; 3]) -> [f32; 3] {
         if c[0].max(c[1]).max(c[2]) <= PREVIEW_KNEE_VALUE {
             return c;
@@ -764,20 +765,20 @@ impl Hdr {
         lin.map(|v| display_encode(v * r))
     }
 
-    /// Étendue des hautes lumières de l'aperçu, du genou à la crête (en largeurs du genou au blanc).
+    /// Extent of the preview's highlights, from the knee to the peak (in widths from knee to white).
     pub fn preview_span(&self) -> f32 {
         ((self.peak_relative() - PREVIEW_KNEE) / (1.0 - PREVIEW_KNEE)).max(1.0)
     }
 }
 
-/// Rendu des sources « scène » vers une sortie HDR (lumière relative au blanc de référence).
+/// Rendering of "scene" sources to an HDR output (light relative to the reference white).
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum HdrRender {
-    /// Lumière × `scale` (PQ : exactement l'inverse du décodage).
+    /// Light × `scale` (PQ: exactly the inverse of decoding).
     Linear(f32),
-    /// Comme `Linear`, avec un épaulement qui mène les hautes lumières vers la crête.
+    /// Like `Linear`, with a shoulder that leads the highlights toward the peak.
     Shoulder(f32, f32),
-    /// Lumière de scène HLG → écran par l'OOTF de BT.2100.
+    /// HLG scene light → display through the BT.2100 OOTF.
     Hlg { peak: f32, gamma: f32 },
 }
 
@@ -796,7 +797,7 @@ impl HdrRender {
     }
 }
 
-/// Linéaire jusqu'à la moitié de la crête `p`, puis approche exponentielle de `p` (pente continue).
+/// Linear up to half the peak `p`, then exponential approach to `p` (continuous slope).
 fn shoulder(d: f32, p: f32) -> f32 {
     let knee = 0.5 * p;
     if d <= knee { d } else { knee + (p - knee) * (1.0 - (-(d - knee) / (p - knee)).exp()) }
@@ -806,7 +807,7 @@ fn luma709(c: [f32; 3]) -> f32 {
     0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 }
 
-/// Teinte (0..1, rouge = 0, vert = ⅓, bleu = ⅔) et saturation (0..1) d'une couleur.
+/// Hue (0..1, red = 0, green = ⅓, blue = ⅔) and saturation (0..1) of a color.
 pub fn hue_sat(c: [f32; 3]) -> (f32, f32) {
     let [r, g, b] = c;
     let (mx, mn) = (r.max(g).max(b), r.min(g).min(b));
@@ -830,16 +831,16 @@ fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Réglages enregistrés dans le projet
+// Settings saved in the project
 
-/// Une roue : décalage de couleur (disque, orientation du vecteurscope) et niveau général.
+/// A wheel: color offset (disc, vectorscope orientation) and overall level.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Wheel {
-    /// Axe bleu − luminance (vers la droite).
+    /// Blue − luminance axis (to the right).
     pub x: f32,
-    /// Axe rouge − luminance (vers le haut).
+    /// Red − luminance axis (upward).
     pub y: f32,
-    /// Niveau général (−1..1).
+    /// Overall level (−1..1).
     pub master: f32,
 }
 
@@ -857,24 +858,24 @@ impl Wheel {
         *self == Wheel::ZERO
     }
 
-    /// Décalage RVB de luminance nulle dans la direction du disque (rouge en haut à gauche,
-    /// bleu à droite, vert en bas à gauche, comme sur le vecteurscope).
+    /// Zero-luminance RGB offset in the disc's direction (red at top left,
+    /// blue at right, green at bottom left, as on the vectorscope).
     pub fn chroma(&self) -> [f32; 3] {
         let (cb, cr) = (self.x, self.y);
         [1.5748 * cr, -0.187_324 * cb - 0.468_124 * cr, 1.8556 * cb]
     }
 
-    /// Valeur par canal : `master × m + chroma × k`.
+    /// Per-channel value: `master × m + chroma × k`.
     fn rgb(&self, m: f32, k: f32) -> [f32; 3] {
         self.chroma().map(|c| self.master * m + c * k)
     }
 }
 
-/// Rendu des sources « scène » (log, HDR).
+/// Rendering of "scene" sources (log, HDR).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Rendering {
-    /// Filmique pour les sources log et HDR, aucun pour la vidéo standard.
+    /// Filmic for log and HDR sources, none for standard video.
     #[default]
     Auto,
     Filmic,
@@ -885,35 +886,35 @@ impl Rendering {
     pub const ALL: [Rendering; 3] = [Rendering::Auto, Rendering::Filmic, Rendering::None];
 
     pub fn label(self) -> &'static str {
-        match self {
-            Rendering::Auto => "Automatique",
-            Rendering::Filmic => "Filmique (hautes lumières adoucies)",
-            Rendering::None => "Aucun (linéaire)",
-        }
+        tr(match self {
+            Rendering::Auto => n_("Automatic"),
+            Rendering::Filmic => n_("Filmic (soft highlights)"),
+            Rendering::None => n_("None (linear)"),
+        })
     }
 }
 
-/// Place de la LUT dans la chaîne.
+/// Position of the LUT in the chain.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LutStage {
-    /// Sur l'image source, avant tout (LUT de caméra : log → Rec.709).
+    /// On the source image, before anything else (camera LUT: log → Rec.709).
     Source,
-    /// Sur l'image étalonnée (look créatif).
+    /// On the graded image (creative look).
     #[default]
     Output,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LutRef {
-    /// Chemin du fichier `.cube` (relatif au projet si possible).
+    /// Path of the `.cube` file (relative to the project if possible).
     pub path: String,
     pub intensity: Envelope<f32>,
     #[serde(default)]
     pub stage: LutStage,
 }
 
-/// Courbes : points `[x, y]` dans 0..1. Une liste vide = courbe neutre.
+/// Curves: `[x, y]` points in 0..1. An empty list = neutral curve.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Curves {
@@ -955,25 +956,25 @@ impl CurveKind {
         [CurveKind::Master, CurveKind::Red, CurveKind::Green, CurveKind::Blue, CurveKind::HueHue, CurveKind::HueSat, CurveKind::HueLum, CurveKind::LumSat, CurveKind::SatSat];
 
     pub fn label(self) -> &'static str {
-        match self {
-            CurveKind::Master => "Luminance",
-            CurveKind::Red => "Rouge",
-            CurveKind::Green => "Vert",
-            CurveKind::Blue => "Bleu",
-            CurveKind::HueHue => "Teinte / Teinte",
-            CurveKind::HueSat => "Teinte / Saturation",
-            CurveKind::HueLum => "Teinte / Luminance",
-            CurveKind::LumSat => "Luminance / Saturation",
-            CurveKind::SatSat => "Saturation / Saturation",
-        }
+        tr(match self {
+            CurveKind::Master => n_("Luminance"),
+            CurveKind::Red => n_("Red"),
+            CurveKind::Green => n_("Green"),
+            CurveKind::Blue => n_("Blue"),
+            CurveKind::HueHue => n_("Hue / Hue"),
+            CurveKind::HueSat => n_("Hue / Saturation"),
+            CurveKind::HueLum => n_("Hue / Luminance"),
+            CurveKind::LumSat => n_("Luminance / Saturation"),
+            CurveKind::SatSat => n_("Saturation / Saturation"),
+        })
     }
 
-    /// Courbe de tonalité (diagonale par défaut) plutôt que de valeur (plate à ½).
+    /// Tone curve (diagonal by default) rather than value curve (flat at ½).
     pub fn is_tone(self) -> bool {
         matches!(self, CurveKind::Master | CurveKind::Red | CurveKind::Green | CurveKind::Blue)
     }
 
-    /// L'axe horizontal est une teinte (la courbe boucle).
+    /// The horizontal axis is a hue (the curve wraps around).
     pub fn is_hue(self) -> bool {
         matches!(self, CurveKind::HueHue | CurveKind::HueSat | CurveKind::HueLum)
     }
@@ -1006,25 +1007,25 @@ impl CurveKind {
         }
     }
 
-    /// Fonction lisse passant par les points (`None` : courbe neutre).
+    /// Smooth function through the points (`None`: neutral curve).
     pub fn spline(self, points: &[[f32; 2]]) -> Option<Spline> {
         if self.is_tone() { Spline::tone(points) } else { Spline::value(points, self.is_hue()) }
     }
 }
 
-/// Étalonnage d'un événement, d'une piste ou de la sortie. Les réglages numériques et les roues
-/// s'animent par images clés ; les courbes et la LUT ne s'animent pas (sauf l'intensité).
+/// Grade of an event, a track or the output. Numeric settings and wheels are animated by
+/// keyframes; curves and the LUT are not animated (except the intensity).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Grade {
     pub enabled: bool,
     pub input: ColorSpace,
-    /// Fichier lu en niveaux « données » alors que la caméra a écrit des niveaux vidéo.
+    /// File read at "data" levels while the camera wrote video levels.
     pub data_levels: bool,
     pub rendering: Rendering,
-    /// Mélange avec l'image d'origine (0..1).
+    /// Blend with the original image (0..1).
     pub intensity: Envelope<f32>,
-    /// Diaphs.
+    /// Exposure, in stops.
     pub exposure: Envelope<f32>,
     pub temperature: Envelope<f32>,
     pub tint: Envelope<f32>,
@@ -1039,13 +1040,13 @@ pub struct Grade {
     pub shadows: Envelope<Wheel>,
     pub midtones: Envelope<Wheel>,
     pub highlights: Envelope<Wheel>,
-    /// Limites (ACEScct) entre ombres et tons moyens, et entre tons moyens et hautes lumières.
+    /// Limits (ACEScct) between shadows and midtones, and between midtones and highlights.
     pub low_range: f32,
     pub high_range: f32,
     pub curves: Curves,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lut: Option<LutRef>,
-    /// Couches de correction, appliquées après la correction primaire, de haut en bas.
+    /// Correction layers, applied after the primary correction, from top to bottom.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub layers: Vec<Layer>,
 }
@@ -1090,17 +1091,17 @@ macro_rules! each_envelope {
 }
 
 impl Grade {
-    /// Seulement l'interprétation de la source (comparaison avant / après).
+    /// Only the source's interpretation (before / after comparison).
     pub fn input_only(&self) -> Grade {
         Grade { input: self.input, data_levels: self.data_levels, rendering: self.rendering, ..Grade::default() }
     }
 
-    /// Aucun réglage (l'interprétation de la source mise à part).
+    /// No adjustment (the source's interpretation aside).
     pub fn is_neutral(&self) -> bool {
         Grade { layers: Vec::new(), ..self.clone() } == self.input_only() && self.layers.iter().all(Layer::is_neutral)
     }
 
-    /// Les enveloppes décalées de `dt` (début d'événement rogné).
+    /// The envelopes shifted by `dt` (trimmed event start).
     pub fn shifted(&self, dt: Time) -> Grade {
         let mut g = self.clone();
         macro_rules! shift {
@@ -1114,7 +1115,7 @@ impl Grade {
         g
     }
 
-    /// Coupe à l'instant local `at` (événement coupé en deux).
+    /// Cuts at local time `at` (event split in two).
     pub fn split_at(&self, at: Time) -> (Grade, Grade) {
         let (mut l, mut r) = (self.clone(), self.clone());
         macro_rules! split {
@@ -1130,7 +1131,7 @@ impl Grade {
         (l, r)
     }
 
-    /// Réglages animés (au moins une enveloppe à plusieurs clés).
+    /// Animated settings (at least one envelope with several keys).
     pub fn is_animated(&self) -> bool {
         let mut any = false;
         macro_rules! anim {
@@ -1141,7 +1142,7 @@ impl Grade {
     }
 }
 
-/// Température et teinte qui rendent neutre une couleur linéaire (avant balance des blancs).
+/// Temperature and tint that make a linear color neutral (before white balance).
 pub fn neutralize(lin: [f32; 3]) -> Option<(f32, f32)> {
     if lin.iter().any(|v| *v <= 1e-6 || !v.is_finite()) {
         return None;
@@ -1150,23 +1151,23 @@ pub fn neutralize(lin: [f32; 3]) -> Option<(f32, f32)> {
     Some((b - r, (2.0 * g - r - b) / 1.5))
 }
 
-/// Gains (log2) de la balance des blancs : température chaude = rouge ↑ bleu ↓, teinte
-/// positive = magenta (vert ↓).
+/// White balance gains (log2): warm temperature = red ↑ blue ↓, positive tint =
+/// magenta (green ↓).
 fn white_balance(temperature: f32, tint: f32) -> [f32; 3] {
     [0.5 * temperature + 0.25 * tint, -0.5 * tint, -0.5 * temperature + 0.25 * tint]
 }
 
 // ---------------------------------------------------------------------------------------------
-// Courbes lisses
+// Smooth curves
 
-/// Courbe d'Hermite cubique monotone par morceaux (Fritsch-Carlson) : elle passe par les points
-/// sans dépasser entre eux.
+/// Piecewise monotone cubic Hermite curve (Fritsch-Carlson): it passes through the points
+/// without overshooting between them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Spline {
     xs: Vec<f32>,
     ys: Vec<f32>,
     ms: Vec<f32>,
-    /// Hors des points : prolongée en ligne droite (tonalité) ou à plat (valeur).
+    /// Outside the points: extended as a straight line (tone) or flat (value).
     extend: bool,
     periodic: bool,
 }
@@ -1206,14 +1207,14 @@ impl Spline {
         Some(Spline { xs, ys, ms, extend, periodic })
     }
 
-    /// Courbe de tonalité : neutre sans au moins deux points, prolongée en ligne droite.
+    /// Tone curve: neutral without at least two points, extended as a straight line.
     pub fn tone(points: &[[f32; 2]]) -> Option<Spline> {
         let s = Spline::build(points.to_vec(), true, false)?;
         let identity = s.xs.iter().zip(&s.ys).all(|(x, y)| (x - y).abs() < 1e-6);
         (!identity).then_some(s)
     }
 
-    /// Courbe de valeur (½ = neutre), éventuellement circulaire (teinte).
+    /// Value curve (½ = neutral), possibly circular (hue).
     pub fn value(points: &[[f32; 2]], periodic: bool) -> Option<Spline> {
         if points.iter().all(|p| (p[1] - 0.5).abs() < 1e-6) {
             return None;
@@ -1222,7 +1223,7 @@ impl Spline {
             [] => None,
             [p] => Spline::build(vec![[0.0, p[1]], [1.0, p[1]]], false, false),
             _ if periodic => {
-                // Points recopiés de part et d'autre : la courbe se referme sans cassure.
+                // Points copied on both sides: the curve closes without a break.
                 let mut ext: Vec<[f32; 2]> = Vec::with_capacity(points.len() * 3);
                 for shift in [-1.0, 0.0, 1.0] {
                     ext.extend(points.iter().map(|p| [p[0].rem_euclid(1.0) + shift, p[1]]));
@@ -1253,7 +1254,7 @@ impl Spline {
 // ---------------------------------------------------------------------------------------------
 // LUT
 
-/// LUT 1D ou 3D (format `.cube` d'Adobe / Resolve).
+/// 1D or 3D LUT (Adobe / Resolve `.cube` format).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Lut {
     pub title: String,
@@ -1261,7 +1262,7 @@ pub struct Lut {
     pub three_d: bool,
     pub min: [f32; 3],
     pub max: [f32; 3],
-    /// 3D : rouge le plus rapide, puis vert, puis bleu.
+    /// 3D: red fastest, then green, then blue.
     pub data: Vec<[f32; 3]>,
 }
 
@@ -1283,7 +1284,7 @@ impl Lut {
                 continue;
             }
             let words: Vec<&str> = line.split_whitespace().collect();
-            let bad = || format!("ligne {} illisible : « {line} »", n + 1);
+            let bad = || rveg_core::tr!("line {n} is unreadable: “{text}”", n = n + 1, text = line);
             match words[0] {
                 "TITLE" => title = line[5..].trim().trim_matches('"').to_owned(),
                 "LUT_3D_SIZE" | "LUT_1D_SIZE" => {
@@ -1298,30 +1299,30 @@ impl Lut {
                     (min, max) = ([lo; 3], [hi; 3]);
                 }
                 w if w.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '+' | '.')) => data.push(triple(&words).ok_or_else(bad)?),
-                _ => {} // mot-clé inconnu : ignoré, comme le font les autres logiciels
+                _ => {} // unknown keyword: ignored, as other software does
             }
         }
-        let size = size.ok_or("LUT_3D_SIZE ou LUT_1D_SIZE manquant")?;
+        let size = size.ok_or_else(|| rveg_core::tr!("LUT_3D_SIZE or LUT_1D_SIZE missing").to_owned())?;
         if !(2..=256).contains(&size) {
-            return Err(format!("taille de LUT invalide : {size}"));
+            return Err(rveg_core::tr!("invalid LUT size: {size}", size = size));
         }
         let expected = if three_d { size * size * size } else { size };
         if data.len() != expected {
-            return Err(format!("{} valeurs au lieu de {expected}", data.len()));
+            return Err(rveg_core::tr!("{count} values instead of {expected}", count = data.len(), expected = expected));
         }
         if (0..3).any(|i| max[i] <= min[i]) {
-            return Err("domaine de la LUT invalide".into());
+            return Err(rveg_core::tr!("invalid LUT domain").into());
         }
         Ok(Lut { title, size, three_d, min, max, data })
     }
 
-    /// Texte `.cube`.
+    /// `.cube` text.
     pub fn to_cube(&self) -> String {
         let mut s = String::new();
         if !self.title.is_empty() {
             s.push_str(&format!("TITLE \"{}\"\n", self.title.replace('"', "'")));
         }
-        s.push_str(&format!("# Créée par Rustyveg\n{} {}\n", if self.three_d { "LUT_3D_SIZE" } else { "LUT_1D_SIZE" }, self.size));
+        s.push_str(&format!("# Created by Rustyveg\n{} {}\n", if self.three_d { "LUT_3D_SIZE" } else { "LUT_1D_SIZE" }, self.size));
         if self.min != [0.0; 3] || self.max != [1.0; 3] {
             s.push_str(&format!("DOMAIN_MIN {} {} {}\nDOMAIN_MAX {} {} {}\n", self.min[0], self.min[1], self.min[2], self.max[0], self.max[1], self.max[2]));
         }
@@ -1331,7 +1332,7 @@ impl Lut {
         s
     }
 
-    /// Couleur transformée (entrée ramenée au domaine de la LUT).
+    /// Transformed color (input brought back to the LUT's domain).
     pub fn apply(&self, c: [f32; 3]) -> [f32; 3] {
         let n = self.size;
         let s = (n - 1) as f32;
@@ -1347,7 +1348,7 @@ impl Lut {
         let [fr, fg, fb] = [u[0] - ix[0] as f32, u[1] - ix[1] as f32, u[2] - ix[2] as f32];
         let at = |dr: usize, dg: usize, db: usize| self.data[(ix[0] + dr) + (ix[1] + dg) * n + (ix[2] + db) * n * n];
         let (c000, c111) = (at(0, 0, 0), at(1, 1, 1));
-        // Interpolation tétraédrique : 4 sommets du cube, selon l'ordre des fractions.
+        // Tetrahedral interpolation: 4 cube vertices, according to the order of the fractions.
         let (a, b, cc, wa, wb, wc) = if fr > fg {
             if fg > fb {
                 (at(1, 0, 0), at(1, 1, 0), c111, fr, fg, fb)
@@ -1367,11 +1368,11 @@ impl Lut {
     }
 }
 
-/// LUT lues sur le disque (chemin, date de modification, résultat).
+/// LUTs read from disk (path, modification date, result).
 type LutFile = (PathBuf, Option<SystemTime>, Result<Arc<Lut>, String>);
 static FILES: Mutex<Vec<LutFile>> = Mutex::new(Vec::new());
 
-/// Lit un fichier `.cube` (gardé en mémoire tant qu'il ne change pas sur le disque).
+/// Reads a `.cube` file (kept in memory as long as it does not change on disk).
 pub fn load_cube(path: &Path) -> Result<Arc<Lut>, String> {
     let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok();
     let mut files = FILES.lock().unwrap_or_else(|e| e.into_inner());
@@ -1380,7 +1381,7 @@ pub fn load_cube(path: &Path) -> Result<Arc<Lut>, String> {
             return r.clone();
         }
     }
-    let r = std::fs::read_to_string(path).map_err(|e| format!("{} : {e}", path.display())).and_then(|t| Lut::parse_cube(&t)).map(Arc::new);
+    let r = std::fs::read_to_string(path).map_err(|e| rveg_core::tr!("{file}: {error}", file = path.display(), error = e)).and_then(|t| Lut::parse_cube(&t)).map(Arc::new);
     files.retain(|(p, _, _)| p != path);
     files.push((path.to_owned(), modified, r.clone()));
     if files.len() > 16 {
@@ -1390,7 +1391,7 @@ pub fn load_cube(path: &Path) -> Result<Arc<Lut>, String> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Évaluation
+// Evaluation
 
 struct ColorStage {
     hue_hue: Option<Spline>,
@@ -1419,7 +1420,7 @@ impl ColorStage {
         }
         let mut yy = y;
         if let Some(sp) = &self.hue_lum {
-            // Les gris ne bougent pas : l'effet suit la saturation.
+            // Grays do not move: the effect follows the saturation.
             yy *= f32::exp2(2.0 * (sp.eval(h).clamp(0.0, 1.0) - 0.5) * s);
         }
         if let Some(sp) = &self.hue_hue {
@@ -1435,16 +1436,16 @@ impl ColorStage {
     }
 }
 
-/// Roues log en ACEScct : ombres, tons moyens, hautes lumières, plages basse et haute.
+/// Log wheels in ACEScct: shadows, midtones, highlights, low and high ranges.
 type LogWheels = ([f32; 3], [f32; 3], [f32; 3], f32, f32);
 
-/// Étalonnage évalué à un instant : prêt à traiter des pixels.
+/// Grade evaluated at an instant: ready to process pixels.
 pub struct GradeOp {
     input: ColorSpace,
     data_levels: bool,
     to_ap1: M3,
     to_709: M3,
-    /// Étapes 2 à 5 (sautées pour une source Rec.709 sans réglage de scène).
+    /// Steps 2 to 5 (skipped for a Rec.709 source with no scene adjustment).
     scene: bool,
     lin_gain: [f32; 3],
     cct: bool,
@@ -1454,7 +1455,7 @@ pub struct GradeOp {
     log_wheels: Option<LogWheels>,
     rendering: Rendering,
     filmic: bool,
-    /// Rendu vers une sortie HDR (remplace le filmique SDR).
+    /// Rendering to an HDR output (replaces the SDR filmic).
     hdr: Option<HdrRender>,
     /// Lift, gain, 1 / gamma.
     lgg: Option<([f32; 3], [f32; 3], [f32; 3])>,
@@ -1462,14 +1463,14 @@ pub struct GradeOp {
     color: Option<ColorStage>,
     lut: Option<(Arc<Lut>, f32, LutStage)>,
     mix: f32,
-    /// La correction primaire ne change rien.
+    /// The primary correction changes nothing.
     base_identity: bool,
     layers: Vec<LayerOp>,
     identity: bool,
 }
 
 impl GradeOp {
-    /// `detected` : espace repéré dans le fichier source ; `lut` : la LUT de `g.lut`, déjà lue.
+    /// `detected`: space detected in the source file; `lut`: the LUT of `g.lut`, already read.
     pub fn new(g: &Grade, t: Time, detected: ColorSpace, lut: Option<Arc<Lut>>) -> GradeOp {
         let input = g.input.resolve(detected);
         let e = g.exposure.value_at(t);
@@ -1538,10 +1539,10 @@ impl GradeOp {
         }
     }
 
-    /// Pour une sortie HDR (`None` : SDR, rien ne change). Les sources « scène » (log, HLG, PQ)
-    /// visent alors la crête au lieu du blanc SDR : PQ passe tel quel, HLG par l'OOTF de BT.2100,
-    /// le log par un épaulement doux ; le gris 18 % tombe sur 26 cd/m² (BT.2408). Les sources SDR
-    /// ne changent pas : leur blanc devient le blanc de référence.
+    /// For an HDR output (`None`: SDR, nothing changes). "Scene" sources (log, HLG, PQ) then
+    /// aim for the peak instead of SDR white: PQ passes as is, HLG through the BT.2100 OOTF,
+    /// log through a soft shoulder; 18% gray lands on 26 cd/m² (BT.2408). SDR sources
+    /// do not change: their white becomes the reference white.
     pub fn for_output(mut self, hdr: Option<&Hdr>) -> GradeOp {
         let Some(h) = hdr else { return self };
         if !self.scene {
@@ -1563,22 +1564,22 @@ impl GradeOp {
         self
     }
 
-    /// Ne change aucun pixel.
+    /// Changes no pixel.
     pub fn is_identity(&self) -> bool {
         self.identity
     }
 
-    /// Change l'image, ou montre le masque `view` d'une de ses couches.
+    /// Changes the image, or shows the mask `view` of one of its layers.
     pub fn changes(&self, view: Option<MaskView>) -> bool {
         !self.identity || view.is_some_and(|v| self.layers.iter().any(|l| l.index == v.layer))
     }
 
-    /// Espace d'entrée effectif.
+    /// Effective input space.
     pub fn input(&self) -> ColorSpace {
         self.input
     }
 
-    /// Lumière linéaire (AP1) d'une couleur source, avant exposition et balance des blancs.
+    /// Linear light (AP1) of a source color, before exposure and white balance.
     pub fn input_linear(&self, src: [f32; 3]) -> [f32; 3] {
         let mut c = src;
         if let Some((lut, k, LutStage::Source)) = &self.lut {
@@ -1587,8 +1588,8 @@ impl GradeOp {
         mul3(&self.to_ap1, c.map(|v| self.input.decode(self.input.signal(v, self.data_levels))))
     }
 
-    /// Couleur droite source → couleur étalonnée par la correction primaire (les couches, qui
-    /// dépendent de la place du pixel et de ses voisins, n'y sont pas).
+    /// Straight source color → color graded by the primary correction (layers, which depend on the
+    /// pixel's position and its neighbors, are not included).
     pub fn pixel(&self, src: [f32; 3]) -> [f32; 3] {
         if self.mix == 0.0 || self.base_identity {
             return src;
@@ -1597,7 +1598,7 @@ impl GradeOp {
         if self.mix < 1.0 { mix3(src, c, self.mix) } else { c }
     }
 
-    /// Correction primaire, sans le mélange de l'intensité.
+    /// Primary correction, without the intensity blend.
     fn base(&self, src: [f32; 3]) -> [f32; 3] {
         let mut c = src;
         if self.scene {
@@ -1656,8 +1657,8 @@ impl GradeOp {
         c
     }
 
-    /// Couleur source qui donne `out` (inversion numérique) ; `None` si l'étalonnage écrase
-    /// l'information (saturation nulle…).
+    /// Source color that gives `out` (numerical inversion); `None` if the grade destroys the
+    /// information (zero saturation…).
     pub fn invert(&self, out: [f32; 3]) -> Option<[f32; 3]> {
         let mut x = out.map(|v| v.clamp(0.0, 1.0));
         for _ in 0..30 {
@@ -1688,7 +1689,7 @@ impl GradeOp {
         (0..3).all(|i| (f[i] - out[i]).abs() < 2e-3).then_some(x)
     }
 
-    /// LUT 3D de la correction primaire (`size`³ points sur 0..1).
+    /// 3D LUT of the primary correction (`size`³ points over 0..1).
     pub fn bake(&self, size: usize) -> Lut {
         let s = (size - 1) as f32;
         let mut data = Vec::with_capacity(size * size * size);
@@ -1702,8 +1703,8 @@ impl GradeOp {
         Lut { title: String::new(), size, three_d: true, min: [0.0; 3], max: [1.0; 3], data }
     }
 
-    /// Réglages de la passe GPU `grade` (rangement décrit dans `wgsl/grade.wgsl`). `None` si des
-    /// couches de correction agissent : elles restent pour l'instant sur le processeur.
+    /// Settings of the `grade` GPU pass (layout described in `wgsl/grade.wgsl`). `None` if
+    /// correction layers are active: for now they stay on the CPU.
     pub fn gpu(&self) -> Option<crate::gpu::Block> {
         if !self.layers.iter().all(LayerOp::is_noop) {
             return None;
@@ -1745,8 +1746,8 @@ impl GradeOp {
             put(&mut p, 50, gain);
             put(&mut p, 53, inv_gamma);
         }
-        // Courbes : points, pentes, puis l'en-tête (début dans les tables, nombre de points,
-        // prolongée, circulaire).
+        // Curves: points, slopes, then the header (start in the tables, number of points,
+        // extended, circular).
         let mut curve = |p: &mut [f32], k: usize, s: &Option<Spline>| {
             if let Some(s) = s {
                 let h = 76 + 4 * k;
@@ -1782,14 +1783,14 @@ impl GradeOp {
         Some(crate::gpu::Block { params: p, tables: t })
     }
 
-    /// Étalonne une image (alpha prémultiplié conservé) ; une grande image est partagée entre
-    /// les cœurs.
+    /// Grades a frame (premultiplied alpha preserved); a large frame is shared between
+    /// the cores.
     pub fn apply(&self, frame: &mut Frame) {
         self.apply_with(frame, None);
     }
 
-    /// Comme [`GradeOp::apply`] ; avec `view`, montre le masque d'une couche (ou l'image qui y
-    /// entre) au lieu du résultat.
+    /// Like [`GradeOp::apply`]; with `view`, shows a layer's mask (or the image entering it)
+    /// instead of the result.
     pub fn apply_with(&self, frame: &mut Frame, view: Option<MaskView>) {
         let view = view.filter(|v| self.layers.iter().any(|l| l.index == v.layer));
         if self.identity && view.is_none() {
@@ -1820,8 +1821,8 @@ impl GradeOp {
         });
     }
 
-    /// Correction primaire puis couches (qui ont besoin de l'image entière : flou du masque,
-    /// fenêtres).
+    /// Primary correction then layers (which need the whole frame: mask blur,
+    /// windows).
     fn apply_layered(&self, frame: &mut Frame, view: Option<MaskView>) {
         let (w, h) = (frame.width() as usize, frame.height() as usize);
         let pixels = frame.pixels_mut();
@@ -1865,22 +1866,22 @@ mod tests {
                 assert!((back - x).abs() <= 1e-3 * x.max(1.0), "{cs:?} : {x} → {back}");
             }
         }
-        // Gris 18 % publiés par les constructeurs (valeurs de code 10 bits / 1023).
+        // 18% grays published by the manufacturers (10-bit code values / 1023).
         assert!((ColorSpace::SLog3.encode(0.18) - 420.0 / 1023.0).abs() < 1e-3);
         assert!((ColorSpace::VLog.encode(0.18) - 0.4232).abs() < 1e-3);
         assert!((ColorSpace::LogC3.encode(0.18) - 0.3910).abs() < 1e-3);
         assert!((ColorSpace::AcesCct.encode(0.18) - GREY_CCT).abs() < 1e-5);
-        // HLG : 38 % = gris, 75 % = blanc diffus.
+        // HLG: 38% = gray, 75% = diffuse white.
         assert!((ColorSpace::Hlg.decode(0.38) - 0.18).abs() < 0.005);
         assert!((ColorSpace::Hlg.decode(0.75) - 0.99).abs() < 0.02);
-        // Log récents (gris publiés, ou fixés par construction : 1/3 pour Log3G10).
+        // Recent logs (published grays, or fixed by construction: 1/3 for Log3G10).
         assert!((ColorSpace::LogC4.encode(0.18) - 0.278_396).abs() < 1e-4);
         assert!((ColorSpace::FLog.encode(0.18) - 470.0 / 1023.0).abs() < 1e-3);
         assert!((ColorSpace::Log3G10.encode(0.18) - 1.0 / 3.0).abs() < 1e-4);
         assert!((ColorSpace::DavinciIntermediate.encode(0.18) - 0.336).abs() < 1e-3);
         assert!((ColorSpace::BmdFilm5.encode(0.18) - 0.3836).abs() < 1e-3);
         assert!((ColorSpace::AppleLog.encode(0.18) - 0.4883).abs() < 1e-3);
-        // Courbes continues à leurs raccords (une marche se verrait dans les ombres).
+        // Curves continuous at their joins (a step would show in the shadows).
         for (cs, cut) in [(ColorSpace::LogC4, -0.018_057), (ColorSpace::FLog, 0.000_89), (ColorSpace::FLog2, 0.000_889), (ColorSpace::AppleLog, 0.01), (ColorSpace::BmdFilm5, 0.005), (ColorSpace::DavinciIntermediate, 0.002_624_09), (ColorSpace::Log3G10, -0.01)] {
             let (a, b) = (cs.encode(cut - 1e-5), cs.encode(cut + 1e-5));
             assert!((a - b).abs() < 1e-3, "{cs:?} : {a} / {b}");
@@ -1891,7 +1892,7 @@ mod tests {
     fn hdr_output_passes_hdr_sources_through_and_puts_sdr_white_at_203_nits() {
         let pq = Hdr::default();
         let hlg = Hdr { transfer: HdrTransfer::Hlg, peak: 1000.0 };
-        // Une source PQ (ou HLG) sans réglage ressort à l'identique d'un projet PQ (ou HLG).
+        // A PQ (or HLG) source with no adjustment comes out identical in a PQ (or HLG) project.
         for (input, out) in [(ColorSpace::Pq, pq), (ColorSpace::Hlg, hlg)] {
             let op = GradeOp::new(&Grade::default(), Time::ZERO, input, None).for_output(Some(&out));
             for s in [[0.3, 0.5, 0.7], [0.62, 0.62, 0.62], [0.1, 0.05, 0.2], [0.0, 0.0, 0.0]] {
@@ -1899,25 +1900,25 @@ mod tests {
                 assert!(close(back, s, 2e-3), "{input:?} : {s:?} → {back:?}");
             }
         }
-        // Blanc SDR (titres, générateurs) = blanc de référence : PQ 58 %, HLG 75 % (BT.2408).
+        // SDR white (titles, generators) = reference white: PQ 58%, HLG 75% (BT.2408).
         assert!(close(pq.encode([1.0; 3]), [0.5807; 3], 1e-3), "{:?}", pq.encode([1.0; 3]));
         assert!(close(hlg.encode([1.0; 3]), [0.75; 3], 3e-3), "{:?}", hlg.encode([1.0; 3]));
-        // Retour : decode ∘ encode = identité sous la crête, couleurs hors Rec.709 comprises.
+        // Round trip: decode ∘ encode = identity below the peak, non-Rec.709 colors included.
         for out in [pq, hlg] {
             for c in [[0.4, 0.2, 0.9], [1.5, 1.2, 1.0], [-0.05, 0.8, 0.3]] {
                 assert!(close(out.decode(out.encode(c)), c, 3e-3), "{out:?} {c:?} → {:?}", out.decode(out.encode(c)));
             }
-            // Au-delà de la crête : écrêté.
+            // Beyond the peak: clipped.
             assert!(close(out.encode([5.0; 3]), out.encode([out.peak_value(); 3]), 1e-4));
         }
-        // Log : le gris 18 % tombe sur 26 cd/m², une haute lumière extrême reste sous la crête.
+        // Log: 18% gray lands on 26 cd/m², an extreme highlight stays under the peak.
         let op = GradeOp::new(&Grade::default(), Time::ZERO, ColorSpace::SLog3, None).for_output(Some(&pq));
         let grey = op.pixel([ColorSpace::SLog3.encode(0.18); 3].map(|v| (v * 1023.0 - 64.0) / 876.0));
         assert!((Hdr::nits(grey[1]) - 26.0).abs() < 1.0, "{}", Hdr::nits(grey[1]));
         let hot = op.pixel([ColorSpace::SLog3.encode(40.0); 3].map(|v| (v * 1023.0 - 64.0) / 876.0));
         let nits = Hdr::nits(hot[1]);
         assert!(nits > 850.0 && nits <= 1000.0, "{nits}");
-        // Sans sortie HDR, rien ne change (filmique SDR).
+        // Without HDR output, nothing changes (SDR filmic).
         let sdr = GradeOp::new(&Grade::default(), Time::ZERO, ColorSpace::SLog3, None).for_output(None);
         assert!(sdr.pixel([0.9; 3])[0] < 1.0);
     }
@@ -1937,15 +1938,15 @@ mod tests {
             last = o;
         }
         assert!((PREVIEW_KNEE_VALUE - display_encode(PREVIEW_KNEE)).abs() < 1e-6);
-        // La pipette retrouve la couleur d'image sous l'aperçu.
+        // The eyedropper finds the image color under the preview.
         for c in [[0.5, 0.4, 0.3], [1.2, 0.9, 0.5], [1.8, 1.7, 1.6], [0.95, 0.95, 0.95]] {
             assert!(close(h.from_sdr(h.to_sdr(c)), c, 2e-3), "{c:?} → {:?}", h.from_sdr(h.to_sdr(c)));
         }
-        // Teinte conservée : le rapport des composantes linéaires ne change pas.
+        // Hue preserved: the ratio of the linear components does not change.
         let c = h.to_sdr([1.6, 1.2, 0.8]).map(display_decode);
         let src = [1.6f32, 1.2, 0.8].map(display_decode);
         assert!((c[1] / c[0] - src[1] / src[0]).abs() < 1e-3);
-        // Image entière en 16 bits : blanc de référence PQ = 0,5807 × 65535.
+        // Whole image in 16 bits: PQ reference white = 0.5807 × 65535.
         let f = Frame::filled(4, 2, Rgba::WHITE);
         let bytes = h.rgb48(&f);
         assert_eq!(bytes.len(), 4 * 2 * 6);
@@ -1957,7 +1958,7 @@ mod tests {
     fn gamut_matrices_keep_white_and_match_aces() {
         let m = conversion(&REC709, &AP1);
         assert!(close(mul3(&m, [1.0; 3]), [1.0; 3], 1e-4));
-        // Matrice Rec.709 → AP1 publiée (Bradford).
+        // Published Rec.709 → AP1 matrix (Bradford).
         assert!(close(m[0], [0.6131, 0.3395, 0.0474], 2e-3), "{:?}", m[0]);
         let back = conversion(&AP1, &REC709);
         assert!(close(mul3(&back, mul3(&m, [0.2, 0.5, 0.9])), [0.2, 0.5, 0.9], 1e-4));
@@ -1970,8 +1971,8 @@ mod tests {
     fn a_neutral_grade_changes_nothing() {
         let op = GradeOp::new(&Grade::default(), Time::ZERO, ColorSpace::Rec709, None);
         assert!(op.is_identity());
-        // Pas d'identité court-circuitée : une exposition nulle et une température revenue à 0
-        // ne doivent rien changer non plus, au calcul exact près.
+        // No short-circuited identity: zero exposure and a temperature back at 0 must not change
+        // anything either, up to the exact computation.
         let mut g = Grade { rendering: Rendering::None, ..Grade::default() };
         g.contrast = Envelope::constant(1.0001);
         let op = GradeOp::new(&g, Time::ZERO, ColorSpace::Rec709, None);
@@ -1995,16 +1996,16 @@ mod tests {
         assert!(warm[0] > 0.5 && warm[2] < 0.5);
         let lifted = at(&|g| g.lift = Envelope::constant(Wheel { master: 0.4, ..Wheel::ZERO }));
         assert!(lifted[1] > 0.55);
-        // Une roue poussée vers le rouge (en haut à gauche) rougit l'image.
+        // A wheel pushed toward red (top left) reddens the image.
         let red = at(&|g| g.gain = Envelope::constant(Wheel { x: -0.1, y: 0.6, master: 0.0 }));
         assert!(red[0] > 0.55 && red[1] < 0.5 && red[2] < 0.5);
-        // Le contraste écarte du pivot (gris 18 %) sans toucher au pivot lui-même.
+        // Contrast moves values away from the pivot (18% gray) without touching the pivot itself.
         let pivot = 0.18f32.powf(1.0 / 2.4);
         let g = Grade { contrast: Envelope::constant(1.5), ..Grade::default() };
         let op = GradeOp::new(&g, Time::ZERO, ColorSpace::Rec709, None);
         assert!(close(op.pixel([pivot; 3]), [pivot; 3], 1e-3));
         assert!(op.pixel([0.8; 3])[0] > 0.8 && op.pixel([0.2; 3])[0] < 0.2);
-        // Désaturer garde la luminance.
+        // Desaturating keeps the luminance.
         let c = [0.8, 0.3, 0.2];
         let g = Grade { saturation: Envelope::constant(0.0), ..Grade::default() };
         let o = GradeOp::new(&g, Time::ZERO, ColorSpace::Rec709, None).pixel(c);
@@ -2013,8 +2014,8 @@ mod tests {
 
     #[test]
     fn log_footage_is_rendered_for_the_screen() {
-        // Un gris 18 % filmé en S-Log3 ressort en gris moyen sur l'écran, et le blanc diffus
-        // est adouci mais pas écrêté.
+        // An 18% gray shot in S-Log3 comes out as mid gray on screen, and the diffuse white
+        // is softened but not clipped.
         let g = Grade { input: ColorSpace::SLog3, ..Grade::default() };
         let op = GradeOp::new(&g, Time::ZERO, ColorSpace::Rec709, None);
         let code = |x: f32| (ColorSpace::SLog3.encode(x) * 1023.0 - 64.0) / 876.0;
@@ -2035,10 +2036,10 @@ mod tests {
             assert!(v >= last - 1e-6, "monotone");
             last = v;
         }
-        // Prolongée au-delà de 1 : pas d'écrêtage.
+        // Extended beyond 1: no clipping.
         assert!(s.eval(1.2) > 1.0);
         assert!(Spline::tone(&[[0.0, 0.0], [1.0, 1.0]]).is_none());
-        // Courbe de teinte : elle boucle.
+        // Hue curve: it wraps around.
         let h = Spline::value(&[[0.0, 0.8], [0.5, 0.5]], true).unwrap();
         assert!((h.eval(0.999) - h.eval(0.0)).abs() < 0.02);
         assert!(Spline::value(&[[0.3, 0.5]], true).is_none());
@@ -2047,14 +2048,14 @@ mod tests {
     #[test]
     fn hue_curves_only_touch_the_chosen_hue() {
         let mut g = Grade::default();
-        // Teinte / Saturation : les rouges désaturés, le reste intact.
+        // Hue / Saturation: the reds desaturated, the rest intact.
         g.curves.hue_sat = vec![[0.0, 0.0], [0.15, 0.5], [0.85, 0.5]];
         let op = GradeOp::new(&g, Time::ZERO, ColorSpace::Rec709, None);
         let red = op.pixel([0.8, 0.2, 0.2]);
         assert!((red[0] - red[1]).abs() < 0.02, "{red:?}");
         let blue = [0.2, 0.3, 0.8];
         assert!(close(op.pixel(blue), blue, 1e-3));
-        // Teinte / Teinte : un demi-tour change le rouge en cyan.
+        // Hue / Hue: a half turn changes red into cyan.
         g.curves.hue_sat.clear();
         g.curves.hue_hue = vec![[0.0, 1.0], [0.25, 1.0], [0.5, 1.0], [0.75, 1.0]];
         let op = GradeOp::new(&g, Time::ZERO, ColorSpace::Rec709, None);
@@ -2091,7 +2092,7 @@ mod tests {
     fn eyedropper_finds_the_balance_that_neutralizes_a_colour() {
         let mut g = Grade { contrast: Envelope::constant(1.3), ..Grade::default() };
         let op = GradeOp::new(&g, Time::ZERO, ColorSpace::Rec709, None);
-        let cast = [0.55, 0.5, 0.38]; // gris jaunâtre
+        let cast = [0.55, 0.5, 0.38]; // yellowish gray
         let seen = op.pixel(cast);
         let src = op.invert(seen).unwrap();
         assert!(close(src, cast, 1e-3));
@@ -2136,18 +2137,18 @@ mod bench {
             let c = op.pixel([(k % 997) as f32 / 997.0, (k % 991) as f32 / 991.0, (k % 983) as f32 / 983.0]);
             acc += c[0];
         }
-        eprintln!("complet : {:.1} ns/pixel ({acc})", t0.elapsed().as_nanos() as f64 / n as f64);
+        eprintln!("full: {:.1} ns/pixel ({acc})", t0.elapsed().as_nanos() as f64 / n as f64);
         let simple = GradeOp::new(&Grade { exposure: Envelope::constant(0.5), ..Grade::default() }, Time::ZERO, ColorSpace::Rec709, None);
         let t0 = std::time::Instant::now();
         for k in 0..n {
             acc += simple.pixel([(k % 997) as f32 / 997.0, 0.5, 0.25])[0];
         }
-        eprintln!("exposition seule : {:.1} ns/pixel ({acc})", t0.elapsed().as_nanos() as f64 / n as f64);
+        eprintln!("exposure only: {:.1} ns/pixel ({acc})", t0.elapsed().as_nanos() as f64 / n as f64);
         let mut frame = Frame::from_fn(1920, 1080, |x, y| Rgba::rgb(x as f32 / 1920.0, y as f32 / 1080.0, 0.4));
         let t0 = std::time::Instant::now();
         op.apply(&mut frame);
-        eprintln!("image 1080p, tous les cœurs : {:.1} ms", t0.elapsed().as_secs_f64() * 1000.0);
-        // Deux couches : un secondaire (qualificateur flouté) et une fenêtre, en parallèle.
+        eprintln!("1080p frame, all cores: {:.1} ms", t0.elapsed().as_secs_f64() * 1000.0);
+        // Two layers: a secondary (blurred qualifier) and a window, in parallel.
         use crate::secondary::{Layer, Qualifier, Window, WindowKind};
         let skin = Layer { qualifier: Some(Qualifier { blur: 1.0, hue_center: 0.05, ..Qualifier::default() }), correction: Grade { saturation: Envelope::constant(0.8), ..Grade::default() }, ..Layer::default() };
         let sky = Layer { parallel: true, windows: vec![Window::new(WindowKind::Gradient), Window::new(WindowKind::Polygon)], correction: Grade { exposure: Envelope::constant(-0.5), ..Grade::default() }, ..Layer::default() };
@@ -2155,7 +2156,7 @@ mod bench {
         let mut frame = Frame::from_fn(1920, 1080, |x, y| Rgba::rgb(x as f32 / 1920.0, y as f32 / 1080.0, 0.4));
         let t0 = std::time::Instant::now();
         layered.apply(&mut frame);
-        eprintln!("avec deux couches (secondaire flouté, fenêtres) : {:.1} ms", t0.elapsed().as_secs_f64() * 1000.0);
+        eprintln!("with two layers (blurred secondary, windows): {:.1} ms", t0.elapsed().as_secs_f64() * 1000.0);
     }
 }
 

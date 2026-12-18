@@ -27,18 +27,18 @@ rveg-engine = { path = "crates/rveg-engine" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-# Les tests rendent de vraies images : un minimum d'optimisation les garde rapides.
+# Tests render real images: a little optimization keeps them fast.
 [profile.dev]
 opt-level = 1
 
-# Les dépendances (interface, audio) sont toujours optimisées, même en debug.
+# Dependencies (UI, audio) are always optimized, even in debug builds.
 [profile.dev.package."*"]
 opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"
 
-# Les binaires publiés (zip, installeur) : sans informations de débogage, liés en une fois.
+# Published binaries (zip, installer): no debug info, linked in one unit.
 [profile.dist]
 inherits = "release"
 debug = false

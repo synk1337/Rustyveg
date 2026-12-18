@@ -1,8 +1,8 @@
-//! Lecture des fichiers WAV (PCM 8/16/24/32 bits, flottant 32/64 bits, WAVE_FORMAT_EXTENSIBLE)
-//! et rééchantillonnage de qualité (sinus cardinal fenêtré).
+//! Reading WAV files (8/16/24/32-bit PCM, 32/64-bit float, WAVE_FORMAT_EXTENSIBLE) and
+//! high-quality resampling (windowed sinc).
 //!
-//! Les banques de bruitages sont presque toujours en WAV : c'est le format audio à savoir lire
-//! sans dépendance. Les autres formats passeront par FFmpeg (étape 3).
+//! Sound-effect libraries are almost always WAV: it is the audio format to be able to read
+//! without a dependency. Other formats will go through FFmpeg (step 3).
 
 use std::f64::consts::PI;
 
@@ -17,10 +17,10 @@ fn u32_at(b: &[u8], i: usize) -> u32 {
     u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]])
 }
 
-/// Décode un fichier WAV complet.
+/// Decodes a complete WAV file.
 pub fn decode_wav(bytes: &[u8]) -> Result<Clip, String> {
     if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
-        return Err("ce n'est pas un fichier WAV (en-tête RIFF/WAVE absent)".into());
+        return Err(rveg_core::tr!("not a WAV file (RIFF/WAVE header missing)").into());
     }
     let mut fmt: Option<(u16, usize, u32, u16)> = None;
     let mut data: Option<&[u8]> = None;
@@ -33,19 +33,19 @@ pub fn decode_wav(bytes: &[u8]) -> Result<Clip, String> {
             b"fmt " if body.len() >= 16 => {
                 let mut format = u16_at(body, 0);
                 if format == 0xFFFE && body.len() >= 26 {
-                    format = u16_at(body, 24); // sous-format de WAVE_FORMAT_EXTENSIBLE
+                    format = u16_at(body, 24); // sub-format of WAVE_FORMAT_EXTENSIBLE
                 }
                 fmt = Some((format, u16_at(body, 2) as usize, u32_at(body, 4), u16_at(body, 14)));
             }
             b"data" => data = Some(body),
             _ => {}
         }
-        pos += 8 + size + (size & 1); // les blocs sont alignés sur 2 octets
+        pos += 8 + size + (size & 1); // chunks are 2-byte aligned
     }
-    let (format, channels, sample_rate, bits) = fmt.ok_or("bloc « fmt » manquant")?;
-    let data = data.ok_or("bloc « data » manquant")?;
+    let (format, channels, sample_rate, bits) = fmt.ok_or_else(|| rveg_core::tr!("“fmt” chunk missing").to_owned())?;
+    let data = data.ok_or_else(|| rveg_core::tr!("“data” chunk missing").to_owned())?;
     if channels == 0 || channels > 32 || sample_rate == 0 {
-        return Err(format!("format incohérent : {channels} canaux à {sample_rate} Hz"));
+        return Err(rveg_core::tr!("inconsistent format: {channels} channels at {rate} Hz", channels = channels, rate = sample_rate));
     }
     let bytes_per_sample = (bits as usize).div_ceil(8);
     let decode: fn(&[u8]) -> f32 = match (format, bits) {
@@ -55,7 +55,7 @@ pub fn decode_wav(bytes: &[u8]) -> Result<Clip, String> {
         (1, 32) => |b| i32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f32 / 2_147_483_648.0,
         (3, 32) => |b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]),
         (3, 64) => |b| f64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]) as f32,
-        _ => return Err(format!("format WAV non géré (code {format}, {bits} bits)")),
+        _ => return Err(rveg_core::tr!("unsupported WAV format (code {format}, {bits} bits)", format = format, bits = bits)),
     };
     let frame_bytes = bytes_per_sample * channels;
     let frames = data.len() / frame_bytes;
@@ -71,8 +71,8 @@ pub fn decode_wav(bytes: &[u8]) -> Result<Clip, String> {
     Ok(Clip { sample_rate, data: buf })
 }
 
-/// Encode en WAV 16 bits (avec dither triangulaire léger pour éviter la distorsion de
-/// quantification sur les fondus).
+/// Encodes to 16-bit WAV (with light triangular dither to avoid quantization distortion on
+/// fades).
 pub fn encode_wav16(buf: &AudioBuffer, sample_rate: u32) -> Vec<u8> {
     let channels = buf.channels();
     let data_len = buf.frames() * channels * 2;
@@ -106,8 +106,8 @@ pub fn encode_wav16(buf: &AudioBuffer, sample_rate: u32) -> Vec<u8> {
     out
 }
 
-/// Rééchantillonne par sinus cardinal fenêtré (Blackman, 32 points par côté), avec filtre
-/// anti-repliement quand on descend en fréquence.
+/// Resamples with a windowed sinc (Blackman, 32 points per side), with an anti-aliasing filter
+/// when going down in frequency.
 pub fn resample(clip: &Clip, target_rate: u32) -> Clip {
     if clip.sample_rate == target_rate || clip.data.frames() == 0 {
         return clip.clone();
@@ -173,11 +173,11 @@ mod tests {
         let out = resample(&src, 48_000);
         assert_eq!(out.data.frames(), 48_000);
         let reference = sine(48_000, 1000.0, 0.5, 48_000);
-        // Hors des bords, l'erreur est négligeable (< −60 dB).
+        // Away from the edges, the error is negligible (< −60 dB).
         let err = out.data.channel(0)[1000..47_000]
             .iter()
             .zip(&reference.channel(0)[1000..47_000])
             .fold(0.0f32, |m, (a, b)| m.max((a - b).abs()));
-        assert!(err < 0.0005, "erreur {err}");
+        assert!(err < 0.0005, "error {err}");
     }
 }

@@ -1,5 +1,5 @@
-//! Registre des plug-ins : résout les identifiants écrits dans les projets (`"rveg.gaussian_blur"`)
-//! en implémentations. Les plug-ins externes (étape 8) s'y ajouteront au démarrage.
+//! Plug-in registry: resolves the identifiers written in projects (`"rveg.gaussian_blur"`)
+//! to implementations. External plug-ins (step 8) will be added to it at startup.
 
 use std::sync::Arc;
 
@@ -17,7 +17,7 @@ pub struct Registry {
 }
 
 impl Registry {
-    /// Tous les plug-ins intégrés à Rustyveg.
+    /// All the plug-ins built into Rustyveg.
     pub fn builtin() -> Registry {
         Registry {
             video_fx: rveg_video::fx::builtin(),
@@ -48,7 +48,7 @@ impl Registry {
         self.audio_generators.iter().find(|p| p.info().id == id)
     }
 
-    /// Fiche d'un plug-in, quel que soit son type.
+    /// A plug-in's descriptor, whatever its type.
     pub fn info(&self, id: &str) -> Option<&'static PluginInfo> {
         None.or_else(|| self.video_fx(id).map(|p| p.info()))
             .or_else(|| self.transition(id).map(|p| p.info()))
@@ -77,16 +77,16 @@ mod tests {
         let n = ids.len();
         ids.sort();
         ids.dedup();
-        assert_eq!(ids.len(), n, "identifiant en double");
+        assert_eq!(ids.len(), n, "duplicate identifier");
         assert!(ids.iter().all(|id| id.starts_with("rveg.")));
-        // Chaque paramètre d'un plug-in a un identifiant unique.
+        // Every parameter of a plug-in has a unique identifier.
         for id in ids {
             let info = r.info(id).unwrap();
             let mut p: Vec<_> = info.params.iter().map(|s| s.id).collect();
             let m = p.len();
             p.sort();
             p.dedup();
-            assert_eq!(p.len(), m, "paramètre en double dans {id}");
+            assert_eq!(p.len(), m, "duplicate parameter in {id}");
         }
     }
 }

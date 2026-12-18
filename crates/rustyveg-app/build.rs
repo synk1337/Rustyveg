@@ -1,6 +1,6 @@
-//! Sous Windows (MSVC) : icône et informations de version de `rustyveg.exe`, compilées par le
-//! `rc.exe` du kit Windows puis passées à l'éditeur de liens. Sans `rc.exe`, l'exécutable est
-//! construit sans icône (la fenêtre garde la sienne).
+//! On Windows (MSVC): icon and version information of `rustyveg.exe`, compiled by the Windows
+//! kit's `rc.exe` and then passed to the linker. Without `rc.exe`, the executable is built
+//! without an icon (the window keeps its own).
 
 use std::env;
 use std::path::{Path, PathBuf};
@@ -64,7 +64,7 @@ END
     }
 }
 
-/// `RC`, sinon le `rc.exe` x64 le plus récent du kit Windows 10/11.
+/// `RC`, otherwise the most recent x64 `rc.exe` of the Windows 10/11 kit.
 fn find_rc() -> Option<PathBuf> {
     if let Some(rc) = env::var_os("RC").map(PathBuf::from).filter(|p| p.is_file()) {
         return Some(rc);
@@ -72,7 +72,7 @@ fn find_rc() -> Option<PathBuf> {
     let base = env::var_os("ProgramFiles(x86)").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Program Files (x86)"));
     let bin = base.join(r"Windows Kits\10\bin");
     let mut versions: Vec<PathBuf> = std::fs::read_dir(&bin).ok()?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.join(r"x64\rc.exe").is_file()).collect();
-    // Les dossiers sont nommés 10.0.N.0 : on compare les nombres, pas le texte.
+    // The folders are named 10.0.N.0: compare the numbers, not the text.
     versions.sort_by_key(|p| p.file_name().and_then(|n| n.to_str()).map(|n| n.split('.').map(|x| x.parse::<u32>().unwrap_or(0)).collect::<Vec<_>>()));
     versions.pop().map(|p| p.join(r"x64\rc.exe"))
 }

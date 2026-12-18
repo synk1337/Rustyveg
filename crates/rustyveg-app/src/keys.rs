@@ -1,37 +1,42 @@
-//! Raccourcis clavier : ceux de Vegas Pro (configuration par défaut), pour tout ce que Rustyveg
-//! sait faire. Une seule table, [`BINDINGS`], sert à la fois à reconnaître les touches et à
-//! afficher l'aide (F1).
+//! Keyboard shortcuts: those of Vegas Pro (default configuration), for everything Rustyveg
+//! can do. A single table, [`BINDINGS`], serves both to recognize keys and to
+//! display the help (F1).
 //!
-//! Règle suivie : quand Vegas utilise une touche pour une fonction que Rustyveg possède, la
-//! touche fait la même chose ici. Les raccourcis propres à Rustyveg (Ctrl+I, Ctrl+E…) restent
-//! sur des touches dont la fonction Vegas n'existe pas ici.
+//! Rule followed: when Vegas uses a key for a function that Rustyveg has, the
+//! key does the same thing here. Rustyveg's own shortcuts (Ctrl+I, Ctrl+E…) stay
+//! on keys whose Vegas function does not exist here.
 //!
-//! Les modificateurs sont comparés exactement : Ctrl+S n'est pas déclenché par Ctrl+Maj+S.
+//! Modifiers are compared exactly: Ctrl+S is not triggered by Ctrl+Shift+S.
 //!
-//! **Pavé numérique** : Vegas distingue les chiffres du pavé (déplacer, rogner) de ceux du
-//! clavier (aller à un repère), mais egui les confond. Sous Windows, un crochet clavier propre au
-//! fil de la fenêtre (`SetWindowsHookExW`, sans bibliothèque de plus) note d'où vient la dernière
-//! frappe de chaque chiffre.
+//! **Numeric keypad**: Vegas tells the keypad digits (move, trim) apart from those of the
+//! keyboard (go to a marker), but egui mixes them up. On Windows, a keyboard hook specific to the
+//! window thread (`SetWindowsHookExW`, no extra library) records where the last keystroke of
+//! each digit came from.
 //!
-//! **Clavier AZERTY** : les touches de ponctuation sont prises à leur place sur un clavier
-//! américain, comme le fait egui quand la touche ne donne pas de caractère connu : `[` est la
-//! touche ^, `]` la touche $, `\` la touche *, et `` ` `` la touche ². Les chiffres du haut
-//! valent sans Maj (& = 1, é = 2…).
+//! **AZERTY keyboard**: punctuation keys are taken at their place on a US keyboard, as egui
+//! does when the key gives no known character: `[` is the ^ key, `]` the $ key, `\` the * key.
+//! The top-row digits count without Shift (& = 1, é = 2…).
+//!
+//! **The key left of 1** (`` ` `` in the US, ² in France, ^ in Germany, \ in Italy, º in Spain,
+//! ' in Brazil, Ё in Russia) is always taken by its place, whatever it types, and is shown with
+//! the character printed on the user's keyboard.
 
 use eframe::egui::{self, Key, Modifiers};
+use rveg_core::i18n::{n_, tr, trc};
+use rveg_core::tr;
 
-/// D'où doit venir un chiffre.
+/// Where a digit must come from.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Pad {
-    /// Du clavier principal ou du pavé numérique.
+    /// From the main keyboard or the numeric keypad.
     Any,
-    /// Du pavé numérique seulement.
+    /// From the numeric keypad only.
     Numpad,
-    /// Du clavier principal seulement.
+    /// From the main keyboard only.
     Main,
 }
 
-/// Une combinaison de touches.
+/// A key combination.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Chord {
     pub key: Key,
@@ -61,34 +66,38 @@ impl Chord {
         self
     }
 
-    /// Chiffre du pavé numérique.
+    /// Numeric keypad digit.
     const fn pad(mut self) -> Chord {
         self.pad = Pad::Numpad;
         self
     }
 
-    /// Chiffre du clavier principal.
+    /// Main keyboard digit.
     const fn main(mut self) -> Chord {
         self.pad = Pad::Main;
         self
     }
 
-    /// Texte affiché : « Ctrl+Maj+Q », « Pavé 4 »…
+    /// Displayed text: "Ctrl+Shift+Q", "Numpad 4"…
     pub fn label(self) -> String {
         let mut s = String::new();
         if self.ctrl {
-            s += "Ctrl+";
+            s += trc("key", "Ctrl");
+            s += "+";
         }
         if self.alt {
-            s += "Alt+";
+            s += trc("key", "Alt");
+            s += "+";
         }
         if self.shift {
-            s += "Maj+";
+            s += trc("key", "Shift");
+            s += "+";
         }
         if self.pad == Pad::Numpad {
-            s += "Pavé ";
+            s += &tr!("Numpad {key}", key = key_name(self.key));
+        } else {
+            s += key_name(self.key);
         }
-        s += key_name(self.key);
         s
     }
 
@@ -96,10 +105,16 @@ impl Chord {
         if m.ctrl != self.ctrl || m.shift != self.shift || m.alt != self.alt {
             return false;
         }
-        // Les chiffres du haut d'un clavier AZERTY donnent « & », « é », « " »… : egui les
-        // reconnaît souvent à leur place (touche physique), parfois comme un autre signe (« - »).
+        // The top-row digits of an AZERTY keyboard give "&", "é", "\""…: egui often recognizes them
+        // by their position (physical key), sometimes as another sign ("-").
         let digit = digit_of(self.key);
-        let same = key == self.key || (digit.is_some() && physical == Some(self.key));
+        let same = if self.key == Key::Backtick || physical == Some(Key::Backtick) {
+            // The key left of 1 answers only to its own place (its character varies with the layout;
+            // without a physical key, as in scripted checks, the character decides).
+            self.key == Key::Backtick && physical.map_or(key == Key::Backtick, |p| p == Key::Backtick)
+        } else {
+            key == self.key || (digit.is_some() && physical == Some(self.key))
+        };
         if !same {
             return false;
         }
@@ -111,19 +126,19 @@ impl Chord {
     }
 }
 
-/// Nom d'une touche, en français.
+/// Name of a key (translated).
 pub fn key_name(key: Key) -> &'static str {
     match key {
-        Key::Space => "Espace",
-        Key::Enter => "Entrée",
-        Key::Escape => "Échap",
-        Key::Delete => "Suppr",
-        Key::Insert => "Inser",
-        Key::Backspace => "Retour arrière",
-        Key::Home => "Origine",
-        Key::End => "Fin",
-        Key::PageUp => "Pg préc.",
-        Key::PageDown => "Pg suiv.",
+        Key::Space => trc("key", "Space"),
+        Key::Enter => trc("key", "Enter"),
+        Key::Escape => trc("key", "Esc"),
+        Key::Delete => trc("key", "Delete"),
+        Key::Insert => trc("key", "Insert"),
+        Key::Backspace => trc("key", "Backspace"),
+        Key::Home => trc("key", "Home"),
+        Key::End => trc("key", "End"),
+        Key::PageUp => trc("key", "Page Up"),
+        Key::PageDown => trc("key", "Page Down"),
         Key::ArrowLeft => "←",
         Key::ArrowRight => "→",
         Key::ArrowUp => "↑",
@@ -131,7 +146,7 @@ pub fn key_name(key: Key) -> &'static str {
         Key::OpenBracket => "[",
         Key::CloseBracket => "]",
         Key::Backslash => "\\",
-        Key::Backtick => "`",
+        Key::Backtick => layout::left_of_one(),
         other => other.name(),
     }
 }
@@ -141,13 +156,13 @@ fn digit_of(key: Key) -> Option<u8> {
     DIGITS.iter().position(|d| *d == key).map(|d| d as u8)
 }
 
-/// La dernière frappe du chiffre `d` venait-elle du pavé numérique ?
+/// Did the last keystroke of digit `d` come from the numeric keypad?
 pub fn numpad(d: u8) -> bool {
     pad::PAD.load(std::sync::atomic::Ordering::Relaxed) & (1 << d) != 0
 }
 
-/// Pour les vérifications automatiques : la prochaine frappe du chiffre `d` vient du pavé
-/// numérique (`true`) ou du clavier principal.
+/// For automated checks: the next keystroke of digit `d` comes from the numeric
+/// keypad (`true`) or from the main keyboard.
 pub fn simulate_pad(d: u8, numpad: bool) {
     use std::sync::atomic::Ordering;
     if numpad {
@@ -157,8 +172,60 @@ pub fn simulate_pad(d: u8, numpad: bool) {
     }
 }
 
-/// Installe le crochet clavier qui reconnaît le pavé numérique (Windows ; ailleurs, rien).
-/// À appeler depuis le fil de la fenêtre, avant d'ouvrir celle-ci.
+/// Is the keyboard an AZERTY one (the key at the place of the US Q types A)?
+pub fn azerty() -> bool {
+    layout::azerty()
+}
+
+/// What the keyboard layout prints on some keys (Windows; elsewhere, a US keyboard).
+#[cfg(windows)]
+mod layout {
+    use std::sync::OnceLock;
+
+    const MAPVK_VSC_TO_VK: u32 = 1;
+    const MAPVK_VK_TO_CHAR: u32 = 2;
+    /// Scan codes: the key left of 1, and the key of the US Q.
+    const SC_LEFT_OF_ONE: u32 = 0x29;
+    const SC_Q: u32 = 0x10;
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        safe fn MapVirtualKeyW(code: u32, map_type: u32) -> u32;
+    }
+
+    /// The character the key at scan code `sc` types without Shift (dead keys included).
+    fn char_of(sc: u32) -> Option<char> {
+        let vk = MapVirtualKeyW(sc, MAPVK_VSC_TO_VK);
+        // Bit 31 marks a dead key (^, `…): the character is in the low word all the same.
+        let c = MapVirtualKeyW(vk, MAPVK_VK_TO_CHAR) & 0xFFFF;
+        char::from_u32(c).filter(|c| !c.is_control() && !c.is_whitespace())
+    }
+
+    /// Label of the key left of 1, as printed on the keyboard: "`", "²", "^", "\\", "º", "Ё"…
+    pub fn left_of_one() -> &'static str {
+        static LABEL: OnceLock<String> = OnceLock::new();
+        LABEL.get_or_init(|| char_of(SC_LEFT_OF_ONE).map_or_else(|| "`".to_string(), |c| c.to_uppercase().collect()))
+    }
+
+    pub fn azerty() -> bool {
+        static AZERTY: OnceLock<bool> = OnceLock::new();
+        *AZERTY.get_or_init(|| matches!(char_of(SC_Q), Some('a' | 'A')))
+    }
+}
+
+#[cfg(not(windows))]
+mod layout {
+    pub fn left_of_one() -> &'static str {
+        "`"
+    }
+
+    pub fn azerty() -> bool {
+        false
+    }
+}
+
+/// Installs the keyboard hook that recognizes the numeric keypad (Windows; elsewhere, nothing).
+/// To call from the window thread, before opening the window.
 pub fn install() {
     pad::install();
 }
@@ -168,7 +235,7 @@ mod pad {
     use std::ffi::c_void;
     use std::sync::atomic::{AtomicU16, Ordering};
 
-    /// Bit `d` : la dernière frappe du chiffre `d` venait du pavé numérique.
+    /// Bit `d`: the last keystroke of digit `d` came from the numeric keypad.
     pub static PAD: AtomicU16 = AtomicU16::new(0);
 
     const WH_KEYBOARD: i32 = 2;
@@ -191,10 +258,10 @@ mod pad {
         safe fn GetCurrentThreadId() -> u32;
     }
 
-    /// Appelé par Windows quand la boucle de la fenêtre retire un message clavier de sa file,
-    /// juste avant que winit (puis egui) ne le traduise. Ne fait que noter le chiffre frappé.
+    /// Called by Windows when the window loop removes a keyboard message from its queue,
+    /// just before winit (then egui) translates it. Only records the digit that was typed.
     unsafe extern "system" fn on_key(code: i32, vk: usize, flags: isize) -> isize {
-        // Bit 31 des drapeaux à 0 : la touche est enfoncée (répétitions comprises).
+        // Bit 31 of the flags at 0: the key is down (repeats included).
         if code == HC_ACTION && (flags as u32) & 0x8000_0000 == 0 {
             match vk {
                 VK_NUMPAD0..=VK_NUMPAD9 => {
@@ -206,13 +273,13 @@ mod pad {
                 _ => {}
             }
         }
-        // SAFETY : on transmet tel quel au crochet suivant, comme l'exige Windows.
+        // SAFETY: we pass it on as is to the next hook, as Windows requires.
         unsafe { CallNextHookEx(std::ptr::null_mut(), code, vk, flags) }
     }
 
     pub fn install() {
-        // SAFETY : crochet propre au fil courant (module nul permis dans ce cas), fonction
-        // `extern "system"` à la bonne signature, qui vit aussi longtemps que le programme.
+        // SAFETY: hook specific to the current thread (null module allowed in this case), `extern "system"`
+        // function with the right signature, which lives as long as the program.
         unsafe {
             SetWindowsHookExW(WH_KEYBOARD, on_key, std::ptr::null_mut(), GetCurrentThreadId());
         }
@@ -228,8 +295,8 @@ mod pad {
     pub fn install() {}
 }
 
-/// Frappes de `chord` dans l'entrée de cette image ; `repeat` : en comptant la répétition d'une
-/// touche maintenue. `consume` : les retirer, pour que rien d'autre ne les voie.
+/// Keystrokes of `chord` in this frame's input; `repeat`: counting the repeat of a
+/// held key. `consume`: remove them, so that nothing else sees them.
 pub fn pressed(ctx: &egui::Context, chord: Chord, consume: bool, repeat: bool) -> usize {
     ctx.input_mut(|i| {
         let mut n = 0;
@@ -246,10 +313,10 @@ pub fn pressed(ctx: &egui::Context, chord: Chord, consume: bool, repeat: bool) -
     })
 }
 
-/// Commandes du clavier.
+/// Keyboard commands.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Cmd {
-    // Fichier
+    // File
     NewProject,
     NewProjectQuick,
     CloseProject,
@@ -261,7 +328,7 @@ pub enum Cmd {
     Import,
     Export,
     Help,
-    // Fenêtres
+    // Windows
     ShowMixer,
     ShowMedia,
     ShowTransitions,
@@ -271,9 +338,9 @@ pub enum Cmd {
     ShowProperties,
     ShowColor,
     GalleryCapture,
-    /// Alt+D : attend la touche suivante (D ou V : disposition par défaut).
+    /// Alt+D: waits for the next key (D or V: default layout).
     LayoutChord,
-    // Affichage
+    // View
     ToggleEventButtons,
     ToggleWaveforms,
     ToggleEnvelopes,
@@ -293,7 +360,7 @@ pub enum Cmd {
     PrevTrack,
     NextTrack,
     RebuildPeaks,
-    // Curseur, région
+    // Cursor, region
     GoTo,
     SelectionStart,
     SelectionEnd,
@@ -315,7 +382,7 @@ pub enum Cmd {
     RegionIn,
     RegionOut,
     RegionSelect,
-    // Édition
+    // Edit
     Cut,
     Copy,
     Paste,
@@ -363,7 +430,7 @@ pub enum Cmd {
     RemoveBalanceEnvelope,
     BalanceLeft,
     BalanceRight,
-    // Lecture
+    // Playback
     PlayStop,
     PlayAnywhere,
     PlayFromStart,
@@ -374,7 +441,7 @@ pub enum Cmd {
     RamPreview,
 }
 
-/// Rubriques de l'aide.
+/// Help sections.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Section {
     File,
@@ -391,21 +458,22 @@ impl Section {
     pub const ALL: [Section; 8] = [Section::Playback, Section::Cursor, Section::Edit, Section::Events, Section::Tracks, Section::View, Section::Windows, Section::File];
 
     pub fn title(self) -> &'static str {
-        match self {
-            Section::File => "Fichier",
-            Section::Windows => "Fenêtres",
-            Section::View => "Affichage",
-            Section::Cursor => "Curseur et région",
-            Section::Edit => "Édition",
-            Section::Events => "Événements (pavé numérique, rognage au clavier)",
-            Section::Tracks => "Pistes",
-            Section::Playback => "Lecture",
-        }
+        tr(match self {
+            Section::File => n_("File"),
+            // The panel commands are those of the Window menu: same title, same translation.
+            Section::Windows => return rveg_core::i18n::trc("menu", "Window"),
+            Section::View => n_("View"),
+            Section::Cursor => n_("Cursor and region"),
+            Section::Edit => n_("Edit"),
+            Section::Events => n_("Events (numpad, keyboard trimming)"),
+            Section::Tracks => n_("Tracks"),
+            Section::Playback => n_("Playback"),
+        })
     }
 }
 
 impl Cmd {
-    /// Se répète tant que la touche est maintenue (déplacements, zoom, réglages).
+    /// Repeats while the key is held (moves, zoom, adjustments).
     pub fn repeats(self) -> bool {
         use Cmd::*;
         matches!(
@@ -414,13 +482,13 @@ impl Cmd {
         )
     }
 
-    /// La touche reste visible du reste de l'interface : Échap annule aussi un glisser en
-    /// cours et arrête un suivi de mouvement.
+    /// The key stays visible to the rest of the interface: Esc also cancels a drag in
+    /// progress and stops a motion track.
     pub fn keep_event(self) -> bool {
         self == Cmd::Stop
     }
 
-    /// Marche aussi pendant la saisie d'un texte (enregistrer, ouvrir une fenêtre…).
+    /// Also works while typing text (save, open a window…).
     pub fn global(self) -> bool {
         use Cmd::*;
         matches!(
@@ -443,134 +511,134 @@ impl Cmd {
         }
     }
 
-    /// Ce que fait la commande (aide F1).
+    /// What the command does (F1 help).
     pub fn label(self) -> &'static str {
         use Cmd::*;
-        match self {
-            NewProject => "Nouveau projet (puis ses propriétés)",
-            NewProjectQuick => "Nouveau projet, sans ouvrir ses propriétés",
-            CloseProject => "Fermer le projet",
-            Open => "Ouvrir un projet ou un média",
-            Save => "Enregistrer",
-            SaveAs => "Enregistrer sous",
-            SaveVersion => "Enregistrer une version (projet_01, _02…)",
-            ProjectProperties => "Propriétés du projet",
-            Import => "Importer des médias",
-            Export => "Exporter la vidéo",
-            Help => "Cette liste des raccourcis",
-            ShowMixer => "Mixeur (bus maître)",
-            ShowMedia => "Médias du projet (et générateurs)",
-            ShowTransitions => "Transitions",
-            ShowVideoFx => "Effets vidéo",
-            ShowAudioFx => "Effets audio (plug-ins)",
-            ShowScopes => "Oscilloscopes",
-            ShowProperties => "Propriétés de l'événement",
-            ShowColor => "Étalonnage (panneau Couleur)",
-            GalleryCapture => "Capturer l'aperçu dans la galerie",
-            LayoutChord => "puis D ou V : disposition par défaut ; 1 à 4 : dispositions toutes prêtes",
-            ToggleEventButtons => "Afficher / masquer les boutons des événements",
-            ToggleWaveforms => "Afficher / masquer les formes d'onde",
-            ToggleEnvelopes => "Afficher / masquer les enveloppes",
-            ZoomIn => "Zoom avant",
-            ZoomOut => "Zoom arrière",
-            ZoomInLarge => "Zoom avant rapide, ou sur la région",
-            ZoomOutLarge => "Zoom arrière rapide",
-            ZoomFrames => "Zoom jusqu'à une vignette par image",
-            ZoomAll => "Tout le projet",
-            CenterCursor => "Centrer la vue sur le curseur",
-            TallerTracks => "Agrandir toutes les pistes",
-            ShorterTracks => "Réduire toutes les pistes",
-            MinimizeTracks => "Pistes réduites au minimum / rétablies",
-            DefaultTrackHeights => "Hauteur normale des pistes",
-            WaveformsTaller => "Formes d'onde plus hautes",
-            WaveformsShorter => "Formes d'onde plus basses",
-            PrevTrack => "Piste précédente",
-            NextTrack => "Piste suivante",
-            RebuildPeaks => "Recalculer les formes d'onde",
-            GoTo => "Aller à un instant (code temporel)",
-            SelectionStart => "Début de la région (sinon de la vue)",
-            SelectionEnd => "Fin de la région (sinon de la vue)",
-            ProjectStart => "Début du projet",
-            ProjectEnd => "Fin du projet",
-            PreviousRegion => "Région précédente (jusqu'à 5)",
-            GridLeft => "Graduation précédente de la règle",
-            GridRight => "Graduation suivante de la règle",
-            FrameLeft => "Image précédente",
-            FrameRight => "Image suivante",
-            MarkerLeft => "Repère précédent (piste choisie : son volume / niveau)",
-            MarkerRight => "Repère suivant (piste choisie : son volume / niveau)",
-            EditPointLeft => "Point de montage précédent (bords, fondus)",
-            EditPointRight => "Point de montage suivant (bords, fondus)",
-            JogLeft => "Pas à pas en arrière (rognage : bord à gauche)",
-            JogRight => "Pas à pas en avant (rognage : bord à droite)",
-            CursorToPlayback => "Pendant la lecture : le point de retour devient la position lue",
-            GoToMarker(_) => "Aller au repère 1 à 9, 0 = repère 10",
-            RegionIn => "Début de la région au curseur",
-            RegionOut => "Fin de la région au curseur",
-            RegionSelect => "Reprendre la région (curseur à son début, lecture jusqu'à sa fin)",
-            Cut => "Couper les événements sélectionnés",
-            Copy => "Copier les événements sélectionnés",
-            Paste => "Coller au curseur (sur la piste choisie)",
-            PasteInsert => "Coller en insérant (la suite se décale)",
-            Undo => "Annuler",
-            Redo => "Rétablir",
-            Delete => "Supprimer la sélection",
-            SelectAll => "Tout sélectionner",
-            SelectNone => "Ne rien sélectionner",
-            Split => "Fractionner au curseur",
-            TrimToRegion => "Rogner la sélection à la région",
-            CursorPrevSelectedEdge => "Curseur au bord précédent d'un événement sélectionné",
-            CursorNextSelectedEdge => "Curseur au bord suivant d'un événement sélectionné",
-            TrimStartToCursor => "Rogner le début de la sélection au curseur",
-            TrimEndToCursor => "Rogner la fin de la sélection au curseur",
-            RegionPrevSelected => "Région sur l'événement sélectionné précédent",
-            RegionNextSelected => "Région sur l'événement sélectionné suivant",
-            EdgeStart => "Rognage au clavier : début de l'événement (encore : bord précédent)",
-            EdgeEnd => "Rognage au clavier : fin de l'événement (encore : bord suivant)",
-            EdgeExit => "Quitter le rognage au clavier (aussi Échap)",
-            NudgeFrameLeft => "Déplacer d'une image à gauche (en rognage : le bord)",
-            NudgeFrameRight => "Déplacer d'une image à droite (en rognage : le bord)",
-            NudgePixelLeft => "Déplacer d'un pixel à gauche (en rognage : le bord)",
-            NudgePixelRight => "Déplacer d'un pixel à droite (en rognage : le bord)",
-            StretchFrameLeft => "Compresser d'une image (débit de la vidéo)",
-            StretchFrameRight => "Étirer d'une image (débit de la vidéo)",
-            EventsTrackUp => "Événements sur la piste du dessus",
-            EventsTrackDown => "Événements sur la piste du dessous",
-            Group => "Grouper",
-            Ungroup => "Sortir la sélection de son groupe",
-            ClearGroup => "Défaire tout le groupe",
-            SelectGroup => "Sélectionner tout le groupe",
-            Marker => "Ajouter un repère",
-            InsertAudioTrack => "Ajouter une piste audio",
-            InsertVideoTrack => "Ajouter une piste vidéo",
-            Mute => "Rendre muette la piste choisie",
-            MuteOnly => "Seule cette piste muette",
-            Solo => "Solo de la piste choisie",
-            SoloOnly => "Seule cette piste en solo",
-            Snapping => "Magnétisme",
-            Ripple => "Édition ondulante",
-            VolumeEnvelope => "Enveloppe de volume (opacité en vidéo)",
-            RemoveVolumeEnvelope => "Retirer l'enveloppe de volume (opacité)",
-            BalanceEnvelope => "Enveloppe de balance (vidéo : celle de son son)",
-            RemoveBalanceEnvelope => "Retirer l'enveloppe de balance",
-            BalanceLeft => "Piste choisie : balance à gauche",
-            BalanceRight => "Piste choisie : balance à droite",
-            PlayStop => "Lecture / arrêt (retour au départ)",
-            PlayAnywhere => "Lecture / arrêt, même pendant une saisie",
-            PlayFromStart => "Lire depuis le début (de la région en boucle)",
-            PlayPause => "Lecture / pause (le curseur reste)",
-            Stop => "Arrêt (retour au départ)",
-            Loop => "Lecture en boucle",
-            PreviewCursor => "Écouter / voir une seconde au curseur",
-            RamPreview => "Aperçu RAM : calculer la région (sinon la suite du curseur) en mémoire, puis la lire sans à-coups",
-        }
+        tr(match self {
+            NewProject => n_("New project (then its properties)"),
+            NewProjectQuick => n_("New project, without opening its properties"),
+            CloseProject => n_("Close project"),
+            Open => n_("Open a project or media file"),
+            Save => n_("Save"),
+            SaveAs => n_("Save as"),
+            SaveVersion => n_("Save a version (project_01, _02…)"),
+            ProjectProperties => n_("Project properties"),
+            Import => n_("Import media"),
+            Export => n_("Export video"),
+            Help => n_("This list of shortcuts"),
+            ShowMixer => n_("Mixer (master bus)"),
+            ShowMedia => n_("Project media (and generators)"),
+            ShowTransitions => n_("Transitions"),
+            ShowVideoFx => n_("Video FX"),
+            ShowAudioFx => n_("Audio FX (plug-ins)"),
+            ShowScopes => n_("Scopes"),
+            ShowProperties => n_("Event properties"),
+            ShowColor => n_("Color grading (Color panel)"),
+            GalleryCapture => n_("Capture the preview to the gallery"),
+            LayoutChord => n_("then D or V: default layout; 1 to 4: ready-made layouts"),
+            ToggleEventButtons => n_("Show / hide event buttons"),
+            ToggleWaveforms => n_("Show / hide waveforms"),
+            ToggleEnvelopes => n_("Show / hide envelopes"),
+            ZoomIn => n_("Zoom in"),
+            ZoomOut => n_("Zoom out"),
+            ZoomInLarge => n_("Fast zoom in, or zoom to the region"),
+            ZoomOutLarge => n_("Fast zoom out"),
+            ZoomFrames => n_("Zoom in to one thumbnail per frame"),
+            ZoomAll => n_("Whole project"),
+            CenterCursor => n_("Center the view on the cursor"),
+            TallerTracks => n_("Make all tracks taller"),
+            ShorterTracks => n_("Make all tracks shorter"),
+            MinimizeTracks => n_("Minimize / restore tracks"),
+            DefaultTrackHeights => n_("Normal track height"),
+            WaveformsTaller => n_("Taller waveforms"),
+            WaveformsShorter => n_("Shorter waveforms"),
+            PrevTrack => n_("Previous track"),
+            NextTrack => n_("Next track"),
+            RebuildPeaks => n_("Rebuild waveforms"),
+            GoTo => n_("Go to a time (timecode)"),
+            SelectionStart => n_("Start of the region (otherwise of the view)"),
+            SelectionEnd => n_("End of the region (otherwise of the view)"),
+            ProjectStart => n_("Start of the project"),
+            ProjectEnd => n_("End of the project"),
+            PreviousRegion => n_("Previous region (up to 5)"),
+            GridLeft => n_("Previous ruler tick"),
+            GridRight => n_("Next ruler tick"),
+            FrameLeft => n_("Previous frame"),
+            FrameRight => n_("Next frame"),
+            MarkerLeft => n_("Previous marker (selected track: its volume / level)"),
+            MarkerRight => n_("Next marker (selected track: its volume / level)"),
+            EditPointLeft => n_("Previous edit point (edges, fades)"),
+            EditPointRight => n_("Next edit point (edges, fades)"),
+            JogLeft => n_("Jog backward (trimming: left edge)"),
+            JogRight => n_("Jog forward (trimming: right edge)"),
+            CursorToPlayback => n_("During playback: the return point becomes the playback position"),
+            GoToMarker(_) => n_("Go to marker 1 to 9, 0 = marker 10"),
+            RegionIn => n_("Region start at the cursor"),
+            RegionOut => n_("Region end at the cursor"),
+            RegionSelect => n_("Recall the region (cursor to its start, playback to its end)"),
+            Cut => n_("Cut the selected events"),
+            Copy => n_("Copy the selected events"),
+            Paste => n_("Paste at the cursor (on the selected track)"),
+            PasteInsert => n_("Paste and insert (what follows moves along)"),
+            Undo => n_("Undo"),
+            Redo => n_("Redo"),
+            Delete => n_("Delete the selection"),
+            SelectAll => n_("Select all"),
+            SelectNone => n_("Select none"),
+            Split => n_("Split at the cursor"),
+            TrimToRegion => n_("Trim the selection to the region"),
+            CursorPrevSelectedEdge => n_("Cursor to the previous edge of a selected event"),
+            CursorNextSelectedEdge => n_("Cursor to the next edge of a selected event"),
+            TrimStartToCursor => n_("Trim the start of the selection to the cursor"),
+            TrimEndToCursor => n_("Trim the end of the selection to the cursor"),
+            RegionPrevSelected => n_("Region over the previous selected event"),
+            RegionNextSelected => n_("Region over the next selected event"),
+            EdgeStart => n_("Keyboard trimming: start of the event (again: previous edge)"),
+            EdgeEnd => n_("Keyboard trimming: end of the event (again: next edge)"),
+            EdgeExit => n_("Leave keyboard trimming (also Esc)"),
+            NudgeFrameLeft => n_("Move one frame left (when trimming: the edge)"),
+            NudgeFrameRight => n_("Move one frame right (when trimming: the edge)"),
+            NudgePixelLeft => n_("Move one pixel left (when trimming: the edge)"),
+            NudgePixelRight => n_("Move one pixel right (when trimming: the edge)"),
+            StretchFrameLeft => n_("Compress by one frame (video playback rate)"),
+            StretchFrameRight => n_("Stretch by one frame (video playback rate)"),
+            EventsTrackUp => n_("Events to the track above"),
+            EventsTrackDown => n_("Events to the track below"),
+            Group => n_("Group"),
+            Ungroup => n_("Take the selection out of its group"),
+            ClearGroup => n_("Break up the whole group"),
+            SelectGroup => n_("Select the whole group"),
+            Marker => n_("Add a marker"),
+            InsertAudioTrack => n_("Add an audio track"),
+            InsertVideoTrack => n_("Add a video track"),
+            Mute => n_("Mute the selected track"),
+            MuteOnly => n_("Mute only this track"),
+            Solo => n_("Solo the selected track"),
+            SoloOnly => n_("Solo only this track"),
+            Snapping => n_("Snapping"),
+            Ripple => n_("Ripple editing"),
+            VolumeEnvelope => n_("Volume envelope (opacity for video)"),
+            RemoveVolumeEnvelope => n_("Remove the volume envelope (opacity)"),
+            BalanceEnvelope => n_("Pan envelope (video: that of its audio)"),
+            RemoveBalanceEnvelope => n_("Remove the pan envelope"),
+            BalanceLeft => n_("Selected track: pan left"),
+            BalanceRight => n_("Selected track: pan right"),
+            PlayStop => n_("Play / stop (back to the start point)"),
+            PlayAnywhere => n_("Play / stop, even while typing"),
+            PlayFromStart => n_("Play from the start (of the region when looping)"),
+            PlayPause => n_("Play / pause (the cursor stays)"),
+            Stop => n_("Stop (back to the start point)"),
+            Loop => n_("Loop playback"),
+            PreviewCursor => n_("Hear / see one second at the cursor"),
+            RamPreview => n_("RAM preview: render the region (otherwise what follows the cursor) to memory, then play it back smoothly"),
+        })
     }
 }
 
-/// Les raccourcis, dans l'ordre de l'aide. Les plus précis d'abord n'importe plus : les
-/// modificateurs sont comparés exactement.
+/// The shortcuts, in help order. Putting the most specific first no longer matters: modifiers
+/// are compared exactly.
 pub const BINDINGS: &[(Chord, Cmd)] = &[
-    // Lecture (J, K, L : voir l'aide)
+    // Playback (J, K, L: see the help)
     (k(Key::Space), Cmd::PlayStop),
     (k(Key::Space).ctrl(), Cmd::PlayAnywhere),
     (k(Key::F12), Cmd::PlayAnywhere),
@@ -583,7 +651,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::L).ctrl().shift(), Cmd::Loop),
     (k(Key::Num0).pad(), Cmd::PreviewCursor),
     (k(Key::B).shift(), Cmd::RamPreview),
-    // Curseur et région
+    // Cursor and region
     (k(Key::ArrowLeft), Cmd::FrameLeft),
     (k(Key::ArrowRight), Cmd::FrameRight),
     (k(Key::ArrowLeft).alt(), Cmd::FrameLeft),
@@ -618,7 +686,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::Q).shift(), Cmd::RegionSelect),
     (k(Key::Backspace), Cmd::PreviousRegion),
     (k(Key::ArrowDown).alt(), Cmd::CursorToPlayback),
-    // Édition
+    // Edit
     (k(Key::X).ctrl(), Cmd::Cut),
     (k(Key::Delete).shift(), Cmd::Cut),
     (k(Key::C).ctrl(), Cmd::Copy),
@@ -646,7 +714,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::U).ctrl(), Cmd::ClearGroup),
     (k(Key::G).shift(), Cmd::SelectGroup),
     (k(Key::M), Cmd::Marker),
-    // Événements au pavé numérique
+    // Events on the numeric keypad
     (k(Key::Num1).pad(), Cmd::NudgeFrameLeft),
     (k(Key::Num3).pad(), Cmd::NudgeFrameRight),
     (k(Key::Num4).pad(), Cmd::NudgePixelLeft),
@@ -660,7 +728,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::Num9).pad(), Cmd::EdgeEnd),
     (k(Key::CloseBracket), Cmd::EdgeEnd),
     (k(Key::Num5).pad(), Cmd::EdgeExit),
-    // Pistes
+    // Tracks
     (k(Key::ArrowUp).alt().shift(), Cmd::PrevTrack),
     (k(Key::ArrowDown).alt().shift(), Cmd::NextTrack),
     (k(Key::Q).ctrl(), Cmd::InsertAudioTrack),
@@ -677,7 +745,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::ArrowRight).ctrl().shift(), Cmd::BalanceRight),
     (k(Key::F8), Cmd::Snapping),
     (k(Key::L).ctrl(), Cmd::Ripple),
-    // Affichage
+    // View
     (k(Key::ArrowUp), Cmd::ZoomIn),
     (k(Key::ArrowDown), Cmd::ZoomOut),
     (k(Key::ArrowUp).ctrl(), Cmd::ZoomInLarge),
@@ -695,7 +763,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::W).ctrl().shift(), Cmd::ToggleWaveforms),
     (k(Key::E).ctrl().shift(), Cmd::ToggleEnvelopes),
     (k(Key::F5).shift(), Cmd::RebuildPeaks),
-    // Fenêtres
+    // Windows
     (k(Key::Num3).alt(), Cmd::ShowMixer),
     (k(Key::Num5).alt().ctrl(), Cmd::ShowMixer),
     (k(Key::Num5).alt(), Cmd::ShowMedia),
@@ -709,7 +777,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::G).alt(), Cmd::ShowColor),
     (k(Key::G).ctrl().alt(), Cmd::GalleryCapture),
     (k(Key::D).alt(), Cmd::LayoutChord),
-    // Fichier
+    // File
     (k(Key::N).ctrl(), Cmd::NewProject),
     (k(Key::N).ctrl().shift(), Cmd::NewProjectQuick),
     (k(Key::F4).ctrl(), Cmd::CloseProject),
@@ -724,12 +792,12 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::F1), Cmd::Help),
 ];
 
-/// Les touches d'une commande, pour les menus : « Ctrl+Maj+Q », « G ou Maj+G »…
+/// The keys of a command, for menus: "Ctrl+Shift+Q", "G or Shift+G"…
 pub fn keys_of(cmd: Cmd) -> String {
-    BINDINGS.iter().filter(|(_, c)| *c == cmd).map(|(chord, _)| chord.label()).collect::<Vec<_>>().join(" ou ")
+    BINDINGS.iter().filter(|(_, c)| *c == cmd).map(|(chord, _)| chord.label()).reduce(|a, b| tr!("{a} or {b}", a = a, b = b)).unwrap_or_default()
 }
 
-/// La première touche d'une commande, pour les menus.
+/// The first key of a command, for menus.
 pub fn key_of(cmd: Cmd) -> String {
     BINDINGS.iter().find(|(_, c)| *c == cmd).map_or(String::new(), |(chord, _)| chord.label())
 }
@@ -742,7 +810,7 @@ mod tests {
     fn no_chord_is_bound_twice() {
         for (i, (a, ca)) in BINDINGS.iter().enumerate() {
             for (b, cb) in &BINDINGS[i + 1..] {
-                assert!(a != b, "{} sert à la fois à {ca:?} et à {cb:?}", a.label());
+                assert!(a != b, "{} is bound to both {ca:?} and {cb:?}", a.label());
             }
         }
     }
@@ -758,8 +826,21 @@ mod tests {
     }
 
     #[test]
+    fn the_key_left_of_one_answers_by_its_place_only() {
+        let minimize = k(Key::Backtick);
+        // Italian keyboard: that key types "\\", Brazilian: "'"; the command follows the place.
+        assert!(minimize.matches(Key::Backslash, Some(Key::Backtick), Modifiers::NONE));
+        assert!(minimize.matches(Key::Quote, Some(Key::Backtick), Modifiers::NONE));
+        assert!(!k(Key::Backslash).matches(Key::Backslash, Some(Key::Backtick), Modifiers::NONE));
+        // Elsewhere, a "`" typed by another key (dead key on a Brazilian keyboard) does nothing.
+        assert!(!minimize.matches(Key::Backtick, Some(Key::OpenBracket), Modifiers::NONE));
+        // Scripted keystrokes, without a physical key.
+        assert!(minimize.matches(Key::Backtick, None, Modifiers::NONE));
+    }
+
+    #[test]
     fn top_row_digits_match_by_position_and_numpad_is_told_apart() {
-        // AZERTY : la touche du 6 donne « - » ; elle reste le 6.
+        // AZERTY: the 6 key gives "-"; it stays the 6.
         assert!(k(Key::Num6).main().matches(Key::Minus, Some(Key::Num6), Modifiers::NONE));
         assert!(!k(Key::ArrowUp).matches(Key::Minus, Some(Key::Num6), Modifiers::NONE));
         simulate_pad(4, true);
@@ -772,8 +853,8 @@ mod tests {
 
     #[test]
     fn labels_are_readable() {
-        assert_eq!(k(Key::Q).ctrl().shift().label(), "Ctrl+Maj+Q");
-        assert_eq!(k(Key::Num4).pad().label(), "Pavé 4");
-        assert_eq!(keys_of(Cmd::Redo), "Ctrl+Maj+Z ou Ctrl+Y");
+        assert_eq!(k(Key::Q).ctrl().shift().label(), "Ctrl+Shift+Q");
+        assert_eq!(k(Key::Num4).pad().label(), "Numpad 4");
+        assert_eq!(keys_of(Cmd::Redo), "Ctrl+Shift+Z or Ctrl+Y");
     }
 }

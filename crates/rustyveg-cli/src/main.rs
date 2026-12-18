@@ -1,21 +1,21 @@
-//! `rustyveg-render` : rendu en ligne de commande d'un projet Rustyveg (ou de la démo).
+//! `rustyveg-render`: command-line rendering of a Rustyveg project (or of the demo).
 //!
 //! ```text
-//! rustyveg-render [PROJET.rveg] [--out DOSSIER] [--video]
-//! rustyveg-render [PROJET.rveg] --export FILM.mp4 [--codec h264|hevc|prores] [--crf N] [--de S] [--a S | --region]
+//! rustyveg-render [PROJECT.rveg] [--out DIR] [--video]
+//! rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|prores] [--crf N] [--from S] [--to S | --region]
 //! ```
 //!
-//! Sans projet, rend la démo intégrée et l'enregistre aussi en `demo.rveg` (à ouvrir dans
-//! l'application). Produit dans le dossier de sortie (par défaut `out/`) :
-//! - `planche.png`   : 24 images réparties sur le projet ;
-//! - `images/*.png`  : quelques images pleine taille (démo) ;
-//! - `velocite.png`  : la courbe de vélocité et le temps source qu'elle produit (démo) ;
-//! - `mixage.wav`    : le mixage audio ;
-//! - `video.y4m`     : avec `--video`, la vidéo complète non compressée (VLC, mpv).
+//! Without a project, renders the built-in demo and also saves it as `demo.rveg` (to open in
+//! the application). Writes to the output folder (`out/` by default):
+//! - `planche.png`   : 24 frames spread over the project;
+//! - `images/*.png`  : a few full-size frames (demo);
+//! - `velocite.png`  : the velocity curve and the source time it produces (demo);
+//! - `mixage.wav`    : the audio mix;
+//! - `video.y4m`     : with `--video`, the complete uncompressed video (VLC, mpv).
 //!
-//! Avec `--export`, encode seulement le film (image et son) par FFmpeg : H.264 par défaut,
-//! ProRes si le fichier finit par `.mov`. `--de` / `--a` (en secondes) n'exportent qu'une partie ;
-//! `--region`, la région de rendu enregistrée dans le projet.
+//! With `--export`, only encodes the movie (picture and sound) through FFmpeg: H.264 by default,
+//! ProRes if the file ends in `.mov`. `--from` / `--to` (in seconds; `--de` / `--a` also work)
+//! export only a part; `--region`, the render region saved in the project.
 
 mod export;
 
@@ -26,7 +26,7 @@ use std::process::ExitCode;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
-use rveg_core::{Time, VelocityMap};
+use rveg_core::{Time, VelocityMap, tr, trn};
 use rveg_engine::export::{EncodeOptions, Progress, VideoCodec};
 use rveg_engine::{Project, Quality, Runtime, demo, document, render_audio, render_frames};
 use rveg_video::draw::{fill_circle, fill_rect, polyline, stroke_line};
@@ -47,32 +47,33 @@ fn main() -> ExitCode {
         match arg.as_str() {
             "--out" => match args.next() {
                 Some(dir) => out_dir = PathBuf::from(dir),
-                None => return usage("--out attend un dossier"),
+                None => return usage(tr!("--out expects a folder")),
             },
             "--video" => video = true,
             "--export" => match args.next() {
                 Some(file) => export_to = Some(PathBuf::from(file)),
-                None => return usage("--export attend un fichier (film.mp4)"),
+                None => return usage(tr!("--export expects a file (movie.mp4)")),
             },
             "--codec" => match args.next().as_deref() {
                 Some("h264") => codec = Some(VideoCodec::H264),
                 Some("hevc" | "h265") => codec = Some(VideoCodec::Hevc),
                 Some("prores") => codec = Some(VideoCodec::ProRes),
-                _ => return usage("--codec attend h264, hevc ou prores"),
+                _ => return usage(tr!("--codec expects h264, hevc or prores")),
             },
             "--crf" => match args.next().and_then(|v| v.parse::<u8>().ok()).filter(|v| *v <= 51) {
                 Some(v) => opts.crf = v,
-                None => return usage("--crf attend un nombre de 0 (sans perte) à 51"),
+                None => return usage(tr!("--crf expects a number from 0 (lossless) to 51")),
             },
-            "--de" | "--a" => match args.next().and_then(|v| v.replace(',', ".").parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.0) {
-                Some(v) if arg == "--de" => from = Some(v),
+            // `--de` / `--a`: the first names (French), still accepted.
+            "--from" | "--to" | "--de" | "--a" => match args.next().and_then(|v| v.replace(',', ".").parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.0) {
+                Some(v) if arg == "--from" || arg == "--de" => from = Some(v),
                 Some(v) => to = Some(v),
-                None => return usage(&format!("{arg} attend un temps en secondes (ex. 2,5)")),
+                None => return usage(&tr!("{arg} expects a time in seconds (e.g. 2.5)", arg = arg)),
             },
             "--region" => region = true,
             "-h" | "--help" => return usage(""),
             other if !other.starts_with('-') && project_path.is_none() => project_path = Some(PathBuf::from(other)),
-            other => return usage(&format!("argument inconnu : {other}")),
+            other => return usage(&tr!("unknown argument: {arg}", arg = other)),
         }
     }
     let result = match export_to {
@@ -86,7 +87,7 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("erreur : {e}");
+            eprintln!("{}", tr!("error: {error}", error = e));
             ExitCode::FAILURE
         }
     }
@@ -96,13 +97,15 @@ fn usage(error: &str) -> ExitCode {
     if !error.is_empty() {
         eprintln!("{error}");
     }
-    eprintln!("usage : rustyveg-render [PROJET.rveg] [--out DOSSIER] [--video]");
-    eprintln!("        rustyveg-render [PROJET.rveg] --export FILM.mp4 [--codec h264|hevc|prores] [--crf N] [--de S] [--a S | --region]");
+    eprintln!(
+        "{}",
+        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|prores] [--crf N] [--from S] [--to S | --region]")
+    );
     if error.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
-/// Projet à rendre, son runtime (médias ouverts) et sa vue (région de rendu) ; la démo si aucun
-/// projet n'est donné.
+/// Project to render, its runtime (open media) and its view (render region); the demo if no
+/// project is given.
 fn load(project_path: Option<&Path>) -> Result<(Project, Runtime, document::View), Box<dyn std::error::Error>> {
     let (project, view, base_dir) = match project_path {
         Some(path) => {
@@ -112,54 +115,69 @@ fn load(project_path: Option<&Path>) -> Result<(Project, Runtime, document::View
         None => (demo::build(), document::View::default(), None),
     };
     if let Err(errors) = project.validate() {
-        return Err(format!("projet invalide :\n  {}", errors.join("\n  ")).into());
+        return Err(tr!("invalid project:\n  {errors}", errors = errors.join("\n  ")).into());
     }
     let mut rt = Runtime::new(std::sync::Arc::new(rveg_engine::Registry::builtin()));
     rt.base_dir = base_dir;
     rt.sync(&project);
     for m in &project.media {
         if let Some(e) = rt.error(m.id) {
-            println!("  attention : média « {} » : {e}", m.name);
+            println!("  {}", tr!("warning: media “{name}”: {error}", name = m.name, error = e));
         }
     }
     Ok((project, rt, view))
 }
 
-/// `--export` : le film (en entier, de `--de` à `--a`, ou sur la région de rendu enregistrée),
-/// encodé par FFmpeg, avec l'avancement.
+/// `--export`: the movie (whole, from `--from` to `--to`, or over the saved render region),
+/// encoded by FFmpeg, with progress.
 fn export_film(project_path: Option<&Path>, file: &Path, opts: &EncodeOptions, chosen: bool, (from, to): (Option<f64>, Option<f64>), region: bool) -> Result<(), Box<dyn std::error::Error>> {
     let (project, rt, view) = load(project_path)?;
     let s = &project.settings;
-    // Un projet HDR passe en HEVC si aucun codec n'a été demandé (H.264 ne porte pas le HDR).
+    // An HDR project goes to HEVC if no codec was requested (H.264 can't carry HDR).
     let mut opts = *opts;
     if s.hdr.is_some() && !chosen && !opts.codec.supports_hdr() {
         opts.codec = VideoCodec::Hevc;
     }
     let opts = &opts;
     let range = if region {
-        Some(view.region.ok_or("--region : ce projet n'a pas de région de rendu enregistrée")?)
+        Some(view.region.ok_or_else(|| tr!("--region: this project has no saved render region"))?)
     } else {
         (from.is_some() || to.is_some()).then(|| (Time::from_seconds(from.unwrap_or(0.0)), to.map_or(project.duration(), Time::from_seconds)))
     };
     let output = s.hdr.map_or("SDR Rec.709".to_owned(), |h| h.label());
-    println!("Rustyveg — export {} ({output}) : {}×{} à {:.3} i/s, {:.1} s → {}", opts.codec.label(), s.width, s.height, s.frame_rate.fps(), range.map_or(project.duration(), |(a, b)| (b - a).max(Time::ZERO)).seconds(), file.display());
+    println!(
+        "{}",
+        tr!(
+            "Rustyveg — export {codec} ({output}): {width}×{height} at {fps} fps, {length} s → {file}",
+            codec = opts.codec.label(),
+            output = output,
+            width = s.width,
+            height = s.height,
+            fps = format!("{:.3}", s.frame_rate.fps()),
+            length = format!("{:.1}", range.map_or(project.duration(), |(a, b)| (b - a).max(Time::ZERO)).seconds()),
+            file = file.display()
+        )
+    );
     let progress = Progress::default();
     let report = std::thread::scope(|scope| {
         let job = scope.spawn(|| rveg_engine::export::export(&project, &rt, file, opts, range, &progress));
         while !job.is_finished() {
             std::thread::sleep(std::time::Duration::from_millis(250));
-            print!("\r  {}/{} images ({:.0} %)", progress.done.load(Ordering::Relaxed), progress.total.load(Ordering::Relaxed), progress.fraction() * 100.0);
+            print!("\r  {}", tr!("{done}/{total} frames ({percent}%)", done = progress.done.load(Ordering::Relaxed), total = progress.total.load(Ordering::Relaxed), percent = format!("{:.0}", progress.fraction() * 100.0)));
             let _ = std::io::stdout().flush();
         }
-        job.join().unwrap_or_else(|_| Err("le rendu a planté".into()))
+        job.join().unwrap_or_else(|_| Err(tr!("the render crashed").into()))
     })?;
     println!(
-        "\r  {} images en {:.1} s ({:.1} i/s), {:.1} Mo → {}",
-        report.frames,
-        report.seconds,
-        report.frames as f64 / report.seconds.max(1e-6),
-        report.bytes as f64 / 1e6,
-        file.display()
+        "\r  {}",
+        tr!(
+            "{frames} frames in {seconds} s ({fps} fps), {size} MB → {file}",
+            frames = report.frames,
+            seconds = format!("{:.1}", report.seconds),
+            fps = format!("{:.1}", report.frames as f64 / report.seconds.max(1e-6)),
+            size = format!("{:.1}", report.bytes as f64 / 1e6),
+            file = file.display()
+        )
     );
     Ok(())
 }
@@ -171,35 +189,47 @@ fn run(project_path: Option<&Path>, out_dir: &Path, video: bool) -> Result<(), B
     let (project, rt, _) = load(project_path)?;
     if is_demo {
         document::save(&project, &out_dir.join("demo.rveg"))?;
-        println!("  écrit {}", out_dir.join("demo.rveg").display());
+        println!("  {}", tr!("wrote {file}", file = out_dir.join("demo.rveg").display()));
     }
     let s = &project.settings;
     let rate = s.frame_rate;
     let blur = s.motion_blur.map_or(1, |m| m.samples);
     println!(
-        "Rustyveg — {} : {}×{} à {} i/s, {} images, {:.1} s, flou de mouvement {} sous-images",
-        if is_demo { "projet de démo" } else { "projet" },
-        s.width,
-        s.height,
-        rate.fps(),
-        project.frame_count(),
-        project.duration().seconds(),
-        blur
+        "{}",
+        tr!(
+            "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {samples} subframes",
+            kind = if is_demo { tr!("demo project") } else { tr!("project") },
+            width = s.width,
+            height = s.height,
+            fps = rate.fps(),
+            frames = project.frame_count(),
+            length = format!("{:.1}", project.duration().seconds()),
+            samples = blur
+        )
     );
 
-    // Planche contact : 24 images réparties sur la durée du projet.
+    // Contact sheet: 24 frames spread over the project's duration.
     let step = project.duration().seconds() / 24.0;
     let times: Vec<f64> = (0..24).map(|i| (i as f64 + 0.5) * step).collect();
     let indices: Vec<i64> = times.iter().map(|t| rate.frame_at(Time::from_seconds(*t))).collect();
     let t0 = Instant::now();
     let frames = render_frames(&project, &rt, &indices, Quality::FULL);
     let dt = t0.elapsed().as_secs_f64();
-    println!("  {} images rendues en {:.2} s ({:.1} i/s, {} rendus de timeline)", frames.len(), dt, frames.len() as f64 / dt, frames.len() as u32 * blur);
+    println!(
+        "  {}",
+        tr!(
+            "{frames} frames rendered in {seconds} s ({fps} fps, {renders} timeline renders)",
+            frames = frames.len(),
+            seconds = format!("{dt:.2}"),
+            fps = format!("{:.1}", frames.len() as f64 / dt),
+            renders = frames.len() as u32 * blur
+        )
+    );
     let sheet = contact_sheet(&frames, &times, is_demo);
     write(out_dir.join("planche.png"), &export::png(&sheet))?;
 
     if is_demo {
-        // Quelques images pleine taille, choisies sur les moments forts.
+        // A few full-size frames, chosen at the highlights.
         for (name, t) in [("1_velocite_400pc", 2.15), ("2_iris", 3.25), ("3_pancrop", 6.0), ("4_effets", 8.4), ("5_zoom", 9.2), ("6_impact", 10.05)] {
             let frame = &render_frames(&project, &rt, &[rate.frame_at(Time::from_seconds(t))], Quality::FULL)[0];
             write(out_dir.join("images").join(format!("{name}.png")), &export::png(frame))?;
@@ -210,10 +240,13 @@ fn run(project_path: Option<&Path>, out_dir: &Path, video: bool) -> Result<(), B
     let t0 = Instant::now();
     let audio = render_audio(&project, &rt, Time::ZERO, project.duration());
     println!(
-        "  audio : {:.1} s mixées en {:.2} s, crête {:.1} dBFS",
-        audio.frames() as f64 / s.sample_rate as f64,
-        t0.elapsed().as_secs_f64(),
-        rveg_audio::gain_to_db(audio.peak())
+        "  {}",
+        tr!(
+            "audio: {length} s mixed in {seconds} s, peak {peak} dBFS",
+            length = format!("{:.1}", audio.frames() as f64 / s.sample_rate as f64),
+            seconds = format!("{:.2}", t0.elapsed().as_secs_f64()),
+            peak = format!("{:.1}", rveg_audio::gain_to_db(audio.peak()))
+        )
     );
     write(out_dir.join("mixage.wav"), &rveg_audio::wav::encode_wav16(&audio, s.sample_rate))?;
     write(out_dir.join("forme_onde.png"), &export::png(&waveform(&audio, s.sample_rate, is_demo)))?;
@@ -221,17 +254,17 @@ fn run(project_path: Option<&Path>, out_dir: &Path, video: bool) -> Result<(), B
     if video {
         render_video(&project, &rt, &out_dir.join("video.y4m"))?;
     }
-    println!("Terminé en {:.1} s → {}", started.elapsed().as_secs_f64(), out_dir.display());
+    println!("{}", tr!("Done in {seconds} s → {folder}", seconds = format!("{:.1}", started.elapsed().as_secs_f64()), folder = out_dir.display()));
     Ok(())
 }
 
 fn write(path: PathBuf, bytes: &[u8]) -> std::io::Result<()> {
     fs::write(&path, bytes)?;
-    println!("  écrit {} ({} Ko)", path.display(), bytes.len() / 1024);
+    println!("  {}", tr!("wrote {file} ({size} KB)", file = path.display(), size = bytes.len() / 1024));
     Ok(())
 }
 
-/// Rend toute la timeline en Y4M, par lots parallèles écrits dans l'ordre.
+/// Renders the whole timeline to Y4M, in parallel batches written in order.
 fn render_video(project: &Project, rt: &Runtime, path: &Path) -> std::io::Result<()> {
     let s = &project.settings;
     let mut out = BufWriter::new(fs::File::create(path)?);
@@ -245,21 +278,21 @@ fn render_video(project: &Project, rt: &Runtime, path: &Path) -> std::io::Result
             export::y4m_frame(&mut out, &frame)?;
         }
         next += batch.len() as i64;
-        print!("\r  vidéo : {next}/{total} images");
+        print!("\r  {}", trn!("video: {done}/{total} frame", "video: {done}/{total} frames", total, done = next, total = total));
         std::io::stdout().flush()?;
     }
     out.flush()?;
     let dt = t0.elapsed().as_secs_f64();
-    println!("\r  vidéo : {total} images en {dt:.1} s ({:.1} i/s) → {}", total as f64 / dt, path.display());
+    println!("\r  {}", trn!("video: {frames} frame in {seconds} s ({fps} fps) → {file}", "video: {frames} frames in {seconds} s ({fps} fps) → {file}", total, frames = total, seconds = format!("{dt:.1}"), fps = format!("{:.1}", total as f64 / dt), file = path.display()));
     Ok(())
 }
 
-/// Forme d'onde du mixage (gauche en haut, droite en bas) avec les repères des SFX.
+/// Waveform of the mix (left on top, right at the bottom) with the SFX markers.
 fn waveform(audio: &rveg_audio::AudioBuffer, sample_rate: u32, is_demo: bool) -> Frame {
     let (w, lane, top, left) = (1600u32, 140u32, 50u32, 20u32);
     let h = top + 2 * lane + 50;
     let mut f = Frame::filled(w, h, Rgba::hex(0x15171C));
-    let title = if is_demo { "MIXAGE FINAL - CANAL GAUCHE / DROIT  (W = WHOOSH, I = IMPACT)" } else { "MIXAGE FINAL - CANAL GAUCHE / DROIT" };
+    let title = if is_demo { tr!("FINAL MIX - LEFT / RIGHT CHANNEL  (W = WHOOSH, I = IMPACT)") } else { tr!("FINAL MIX - LEFT / RIGHT CHANNEL") };
     draw_text(&mut f, 20, 16, 2, Rgba::WHITE, title);
     let plot_w = (w - 2 * left) as usize;
     let seconds = (audio.frames() as f32 / sample_rate as f32).max(1e-3);
@@ -299,7 +332,7 @@ fn contact_sheet(frames: &[Frame], times: &[f64], is_demo: bool) -> Frame {
     let width = cols as u32 * tw + (cols as u32 + 1) * gap;
     let height = header + rows * (th + label_h + gap) + gap;
     let mut sheet = Frame::filled(width, height, Rgba::hex(0x15171C));
-    draw_text(&mut sheet, gap as i64, 14, 2, Rgba::WHITE, "RUSTYVEG 0.1 - PLANCHE CONTACT");
+    draw_text(&mut sheet, gap as i64, 14, 2, Rgba::WHITE, tr!("RUSTYVEG 0.1 - CONTACT SHEET"));
     for (i, (frame, t)) in frames.iter().zip(times).enumerate() {
         let (c, r) = ((i % cols) as u32, (i / cols) as u32);
         let x = (gap + c * (tw + gap)) as i64;
@@ -307,13 +340,13 @@ fn contact_sheet(frames: &[Frame], times: &[f64], is_demo: bool) -> Frame {
         sheet.blit(&frame.downscale(tw, th), x, y);
         let section = match *t {
             _ if !is_demo => "",
-            t if t < 3.0 => "VELOCITE",
-            t if t < 3.5 => "TRANSITION IRIS",
+            t if t < 3.0 => tr!("VELOCITY"),
+            t if t < 3.5 => tr!("IRIS TRANSITION"),
             t if t < 6.0 => "PAN/CROP",
-            t if t < 6.5 => "VOLET LINEAIRE",
-            t if t < 9.0 => "EFFETS VIDEO",
-            t if t < 9.5 => "TRANSITION ZOOM",
-            _ => "SEPIA + SECOUSSE",
+            t if t < 6.5 => tr!("LINEAR WIPE"),
+            t if t < 9.0 => tr!("VIDEO FX"),
+            t if t < 9.5 => tr!("ZOOM TRANSITION"),
+            _ => tr!("SEPIA + SHAKE"),
         };
         draw_text(&mut sheet, x, y + th as i64 + 6, 2, LABEL, &format!("{t:5.2}S"));
         let sw = text_width(section, 2) as i64;
@@ -322,7 +355,7 @@ fn contact_sheet(frames: &[Frame], times: &[f64], is_demo: bool) -> Frame {
     sheet
 }
 
-/// Graphique : vitesse v(t) en haut, temps source ∫v en bas, pour la première séquence.
+/// Chart: speed v(t) on top, source time ∫v at the bottom, for the first sequence.
 fn velocity_chart() -> Frame {
     let env = demo::velocity_envelope();
     let map = VelocityMap::new(env.clone());
@@ -331,13 +364,13 @@ fn velocity_chart() -> Frame {
     let (left, right) = (90.0f32, w as f32 - 30.0);
     let span = 3.5f32;
     let x_of = |t: f32| left + (right - left) * t / span;
-    draw_text(&mut f, 20, 16, 2, Rgba::WHITE, "ENVELOPPE DE VELOCITE (EN HAUT) ET TEMPS SOURCE INTEGRE (EN BAS)");
+    draw_text(&mut f, 20, 16, 2, Rgba::WHITE, tr!("VELOCITY ENVELOPE (TOP) AND INTEGRATED SOURCE TIME (BOTTOM)"));
 
-    // (titre, haut, bas, min, max, graduation, couleur, fonction)
+    // (title, top, bottom, min, max, tick, color, function)
     type Series<'a> = (&'a str, f32, f32, f32, f32, f32, Rgba, Box<dyn Fn(f32) -> f32 + 'a>);
     let panels: [Series; 2] = [
-        ("VITESSE (%)", 60.0, 300.0, -200.0, 500.0, 100.0, Rgba::hex(0xFF6B35), Box::new(|t| map.velocity_at(Time::from_seconds(t as f64)) as f32 * 100.0)),
-        ("SOURCE (S)", 350.0, 560.0, 0.0, 4.0, 0.5, Rgba::hex(0x3FD0FF), Box::new(|t| map.source_offset(Time::from_seconds(t as f64)) as f32)),
+        (tr!("SPEED (%)"), 60.0, 300.0, -200.0, 500.0, 100.0, Rgba::hex(0xFF6B35), Box::new(|t| map.velocity_at(Time::from_seconds(t as f64)) as f32 * 100.0)),
+        (tr!("SOURCE (S)"), 350.0, 560.0, 0.0, 4.0, 0.5, Rgba::hex(0x3FD0FF), Box::new(|t| map.source_offset(Time::from_seconds(t as f64)) as f32)),
     ];
     for (n, (title, top, bottom, lo, hi, step, color, value)) in panels.iter().enumerate() {
         let y_of = |v: f32| bottom - (bottom - top) * (v - lo) / (hi - lo);
@@ -358,19 +391,19 @@ fn velocity_chart() -> Frame {
         }).collect();
         polyline(&mut f, &points, 3.0, *color);
         if n == 0 {
-            // Images clés sur la courbe de vitesse.
+            // Keyframes on the speed curve.
             for k in env.keys() {
                 fill_circle(&mut f, x_of(k.time.seconds() as f32), y_of(k.value as f32 * 100.0), 6.0, Rgba::WHITE);
             }
         }
     }
-    // Axe du temps.
+    // Time axis.
     for i in 0..=7 {
         let t = i as f32 * 0.5;
         let label = format!("{t:.1}");
         draw_text(&mut f, x_of(t) as i64 - text_width(&label, 2) as i64 / 2, 572, 2, DIM, &label);
     }
-    let axis = "TEMPS DE LA TIMELINE (S)";
+    let axis = tr!("TIMELINE TIME (S)");
     draw_text(&mut f, right as i64 - text_width(axis, 2) as i64, 598, 2, LABEL, axis);
     f
 }

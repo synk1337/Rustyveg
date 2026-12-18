@@ -1,30 +1,30 @@
-//! Modèle de projet : **exactement** ce qui est écrit dans un fichier `.rveg`.
+//! Project model: **exactly** what is written in a `.rveg` file.
 //!
-//! Le modèle ne contient que des données (pas de décodeur, pas de processeur DSP) : il se clone,
-//! se compare et se sérialise. Les médias ouverts vivent à côté, dans le [`Runtime`](crate::Runtime).
+//! The model only holds data (no decoder, no DSP processor): it can be cloned, compared and
+//! serialized. Open media live alongside, in the [`Runtime`](crate::Runtime).
 //!
-//! Les pistes vidéo sont rangées de haut en bas : la piste 0 est au premier plan. Sur une piste,
-//! deux événements qui se chevauchent forment une transition (fondu enchaîné par défaut) : c'est
-//! le « chevauchement automatique » qui rend le montage si rapide.
+//! Video tracks are ordered top to bottom: track 0 is in the foreground. On a track, two
+//! overlapping events form a transition (crossfade by default): this "auto-overlap" is what makes
+//! editing so fast.
 
 use std::path::PathBuf;
 
-use rveg_core::{Curve, Envelope, FrameRate, Param, PluginRef, Time, VelocityMap};
+use rveg_core::{Curve, Envelope, FrameRate, Param, PluginRef, Time, VelocityMap, tr};
 use rveg_video::PanCrop;
 use rveg_video::color::{Grade, Hdr};
 use serde::{Deserialize, Serialize};
 
-/// Identifiant stable (média, piste, événement). Ne change jamais, même après déplacement ou
-/// réordonnancement : l'interface et l'historique s'y réfèrent.
+/// Stable identifier (media, track, event). Never changes, even after a move or a
+/// reorder: the interface and the history refer to it.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Id(pub u64);
 
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MotionBlur {
-    /// Sous-images moyennées par image (suréchantillonnage temporel).
+        /// Sub-frames averaged per frame (temporal oversampling).
     pub samples: u32,
-    /// Ouverture de l'obturateur en fraction de durée d'image (0,5 = 180°).
+        /// Shutter opening as a fraction of the frame duration (0.5 = 180°).
     pub shutter: f32,
 }
 
@@ -35,10 +35,10 @@ pub struct ProjectSettings {
     pub frame_rate: FrameRate,
     pub sample_rate: u32,
     pub channels: usize,
-    /// Flou de mouvement (`None` = désactivé).
+        /// Motion blur (`None` = disabled).
     #[serde(default)]
     pub motion_blur: Option<MotionBlur>,
-    /// Sortie HDR (Rec.2020 PQ ou HLG) ; `None` : SDR Rec.709.
+        /// HDR output (Rec.2020 PQ or HLG); `None`: SDR Rec.709.
     #[serde(default)]
     pub hdr: Option<Hdr>,
 }
@@ -49,7 +49,7 @@ impl Default for ProjectSettings {
     }
 }
 
-/// Fondu d'entrée ou de sortie d'un événement (la « poignée » de coin dans la timeline).
+/// Fade-in or fade-out of an event (the corner "handle" in the timeline).
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Fade {
     pub length: Time,
@@ -73,10 +73,10 @@ impl Fade {
         self.length <= Time::ZERO
     }
 
-    /// Courbe d'un fondu tiré d'un bord d'événement, comme Vegas Pro 2026 (mesuré) : douce pour
-    /// la vidéo ; pour le son, rapide à l'entrée et lente à la sortie, la paire qui garde la
-    /// puissance à peu près constante dans un fondu enchaîné (le « +3 dB » de Premiere ou
-    /// Resolve).
+        /// Curve of a fade dragged from an event edge, like Vegas Pro 2026 (measured): smooth for
+        /// video; for audio, fast at the entry and slow at the exit, the pair that keeps the
+        /// power roughly constant in a crossfade (the "+3 dB" of Premiere or
+        /// Resolve).
     pub fn default_curve(audio: bool, fade_in: bool) -> Curve {
         match (audio, fade_in) {
             (false, _) => Curve::Smooth,
@@ -85,13 +85,13 @@ impl Fade {
         }
     }
 
-    /// Courbe que prendra ce fondu : la sienne, ou celle par défaut s'il est encore nul et
-    /// qu'aucune autre n'a été choisie.
+        /// Curve this fade will use: its own, or the default one if it is still zero and
+        /// no other has been chosen.
     pub fn curve_or_default(&self, audio: bool, fade_in: bool) -> Curve {
         if self.is_none() && self.curve == Fade::NONE.curve { Fade::default_curve(audio, fade_in) } else { self.curve }
     }
 
-    /// Gain d'un fondu d'entrée à `x` du début.
+        /// Gain of a fade-in at `x` from the start.
     pub fn gain_in(&self, x: Time) -> f32 {
         if self.length <= Time::ZERO || x >= self.length {
             1.0
@@ -100,7 +100,7 @@ impl Fade {
         }
     }
 
-    /// Gain d'un fondu de sortie à `remaining` de la fin.
+        /// Gain of a fade-out at `remaining` from the end.
     pub fn gain_out(&self, remaining: Time) -> f32 {
         if self.length <= Time::ZERO || remaining >= self.length {
             1.0
@@ -110,13 +110,13 @@ impl Fade {
     }
 }
 
-/// Choix de l'image source quand la vélocité tombe entre deux images.
+/// Choice of the source frame when the velocity falls between two frames.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Resample {
-    /// Image la plus proche : saccadé au ralenti mais net.
+        /// Nearest frame: choppy in slow motion but sharp.
     Nearest,
-    /// Mélange des deux images voisines.
+        /// Blend of the two neighboring frames.
     #[default]
     Blend,
 }
@@ -147,39 +147,39 @@ pub struct VideoEvent {
     pub media: Id,
     pub start: Time,
     pub length: Time,
-    /// Événements liés (vidéo + audio d'un même fichier) : déplacés et coupés ensemble.
+        /// Linked events (video + audio of the same file): moved and cut together.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<Id>,
-    /// Position dans le média au début de l'événement.
+        /// Position in the media at the start of the event.
     #[serde(default, skip_serializing_if = "is_zero_time")]
     pub take_offset: Time,
-    /// Débit de lecture (Ctrl + glisser le bord), multiplie la vélocité.
+        /// Playback rate (Ctrl + drag the edge), multiplies the velocity.
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub playback_rate: f64,
-    /// Enveloppe de vélocité (−100 % .. 1000 %).
+        /// Velocity envelope (−100 % .. 1000 %).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub velocity: Option<Envelope<f64>>,
-    /// Boucler le média s'il est plus court que ce que l'événement consomme.
+        /// Loop the media if it is shorter than what the event consumes.
     #[serde(default = "yes")]
     pub loop_media: bool,
     #[serde(default)]
     pub resample: Resample,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fx: Vec<PluginRef>,
-    /// `None` = réglage par défaut (source entière au ratio de la sortie).
+        /// `None` = default setting (whole source at the output's aspect ratio).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pan_crop: Option<PanCrop>,
     #[serde(default, skip_serializing_if = "Fade::is_none")]
     pub fade_in: Fade,
     #[serde(default, skip_serializing_if = "Fade::is_none")]
     pub fade_out: Fade,
-    /// Transition utilisée quand cet événement chevauche le précédent (`None` = fondu enchaîné).
+        /// Transition used when this event overlaps the previous one (`None` = crossfade).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transition: Option<PluginRef>,
-    /// Forme de la progression de la transition (douce pour un nouvel événement, comme Vegas).
+        /// Shape of the transition's progress (smooth for a new event, like Vegas).
     #[serde(default)]
     pub transition_curve: Curve,
-    /// Étalonnage (panneau Couleur), appliqué à la source avant les effets.
+        /// Color grade (Color panel), applied to the source before the effects.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grade: Option<Grade>,
 }
@@ -248,7 +248,7 @@ impl VideoEvent {
         self
     }
 
-    /// Position dans le média (secondes, avant bouclage) à l'instant local `local`.
+        /// Position in the media (seconds, before looping) at local time `local`.
     pub fn source_seconds(&self, local: Time) -> f64 {
         let advance = match &self.velocity {
             Some(env) => VelocityMap::new(env.clone()).source_offset(local),
@@ -261,7 +261,7 @@ impl VideoEvent {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BlendMode {
-    /// Alpha de la source (mode normal).
+        /// Source alpha (normal mode).
     #[default]
     SourceAlpha,
     Add,
@@ -273,24 +273,24 @@ pub enum BlendMode {
 pub struct VideoTrack {
     pub id: Id,
     pub name: String,
-    /// Triés par début.
+        /// Sorted by start.
     pub events: Vec<VideoEvent>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fx: Vec<PluginRef>,
-    /// Niveau de composition 0..1.
+        /// Compositing level 0..1.
     pub opacity: Param,
     #[serde(default)]
     pub blend: BlendMode,
     #[serde(default)]
     pub muted: bool,
-    /// Solo : s'il y a au moins une piste vidéo en solo, seules celles-là sont rendues.
+        /// Solo: if at least one video track is soloed, only those are rendered.
     #[serde(default, skip_serializing_if = "is_false")]
     pub solo: bool,
-    /// Enveloppe d'opacité dessinée sur la timeline (affichage seulement : masquée, elle agit
-    /// toujours).
+        /// Opacity envelope drawn on the timeline (display only: hidden, it still
+        /// applies).
     #[serde(default, skip_serializing_if = "is_false")]
     pub show_opacity: bool,
-    /// Étalonnage de toute la piste, avant ses effets.
+        /// Color grade of the whole track, before its effects.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grade: Option<Grade>,
 }
@@ -300,13 +300,13 @@ impl VideoTrack {
         VideoTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), opacity: 1.0.into(), blend: BlendMode::SourceAlpha, muted: false, solo: false, show_opacity: false, grade: None }
     }
 
-    /// La piste est-elle rendue ? `any_solo` : une piste vidéo au moins est en solo.
-    /// Une piste muette reste muette, même en solo.
+        /// Is the track rendered? `any_solo`: at least one video track is soloed.
+        /// A muted track stays muted, even when soloed.
     pub fn plays(&self, any_solo: bool) -> bool {
         !self.muted && (self.solo || !any_solo)
     }
 
-    /// Ajoute un événement en gardant l'ordre chronologique.
+        /// Adds an event, keeping chronological order.
     pub fn add(&mut self, event: VideoEvent) -> &mut Self {
         let i = self.events.partition_point(|e| e.start <= event.start);
         self.events.insert(i, event);
@@ -334,11 +334,11 @@ pub struct AudioEvent {
     pub fade_in: Fade,
     #[serde(default, skip_serializing_if = "Fade::is_none")]
     pub fade_out: Fade,
-    /// Forme du fondu enchaîné quand cet événement chevauche le précédent : le son qui entre
-    /// suit cette courbe, celui qui sort sa réciproque ([`Curve::reciprocal`]), comme Vegas.
-    /// Rapide pour un nouvel événement : puissance à peu près constante, pour enchaîner deux
-    /// sons différents ; douce (ou linéaire) garde le niveau d'un même son raccordé. Absente du
-    /// fichier, elle vaut « douce » (projets d'avant ce réglage).
+        /// Shape of the crossfade when this event overlaps the previous one: the incoming sound
+        /// follows this curve, the outgoing one its reciprocal ([`Curve::reciprocal`]), like Vegas.
+        /// Fast for a new event: roughly constant power, to chain two different
+        /// sounds; smooth (or linear) keeps the level of the same sound spliced together. Absent from the
+        /// file, it is "smooth" (projects from before this setting).
     #[serde(default = "smooth_curve", skip_serializing_if = "is_smooth_curve")]
     pub transition_curve: Curve,
 }
@@ -376,19 +376,19 @@ impl AudioEvent {
 pub struct AudioTrack {
     pub id: Id,
     pub name: String,
-    /// Triés par début.
+        /// Sorted by start.
     pub events: Vec<AudioEvent>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fx: Vec<PluginRef>,
     pub volume_db: Param,
-    /// −1 (gauche) .. 1 (droite).
+        /// −1 (left) .. 1 (right).
     pub pan: Param,
     #[serde(default)]
     pub muted: bool,
-    /// Solo : s'il y a au moins une piste audio en solo, seules celles-là s'entendent.
+        /// Solo: if at least one audio track is soloed, only those are heard.
     #[serde(default, skip_serializing_if = "is_false")]
     pub solo: bool,
-    /// Enveloppes de volume et de balance dessinées sur la timeline (affichage seulement).
+        /// Volume and pan envelopes drawn on the timeline (display only).
     #[serde(default, skip_serializing_if = "is_false")]
     pub show_volume: bool,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -400,8 +400,8 @@ impl AudioTrack {
         AudioTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, show_volume: false, show_pan: false }
     }
 
-    /// La piste s'entend-elle ? `any_solo` : une piste audio au moins est en solo.
-    /// Une piste muette reste muette, même en solo.
+        /// Is the track heard? `any_solo`: at least one audio track is soloed.
+        /// A muted track stays muted, even when soloed.
     pub fn plays(&self, any_solo: bool) -> bool {
         !self.muted && (self.solo || !any_solo)
     }
@@ -417,15 +417,15 @@ impl AudioTrack {
     }
 }
 
-/// D'où vient un média.
+/// Where a media comes from.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum MediaSource {
-    /// Fichier sur disque. Le chemin est stocké tel quel (absolu ou relatif au projet).
+        /// File on disk. The path is stored as-is (absolute or relative to the project).
     File { path: PathBuf },
-    /// Générateur vidéo (couleur unie, texte, mire…) à une taille donnée.
+        /// Video generator (solid color, text, test pattern…) at a given size.
     VideoGenerator { generator: PluginRef, width: u32, height: u32 },
-    /// Générateur audio (bruitage, tonalité…).
+        /// Audio generator (sound effect, tone…).
     AudioGenerator { generator: PluginRef },
 }
 
@@ -436,7 +436,7 @@ pub struct MediaItem {
     pub source: MediaSource,
 }
 
-/// Repère de la timeline (touche M).
+/// Timeline marker (M key).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Marker {
     pub time: Time,
@@ -449,24 +449,24 @@ pub struct Project {
     pub settings: ProjectSettings,
     #[serde(default)]
     pub media: Vec<MediaItem>,
-    /// Piste 0 = premier plan.
+        /// Track 0 = foreground.
     #[serde(default)]
     pub video_tracks: Vec<VideoTrack>,
     #[serde(default)]
     pub audio_tracks: Vec<AudioTrack>,
-    /// Effets du bus de sortie vidéo.
+        /// Effects of the video output bus.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub video_output_fx: Vec<PluginRef>,
-    /// Étalonnage de l'image finale, avant les effets de sortie.
+        /// Color grade of the final picture, before the output effects.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_output_grade: Option<Grade>,
-    /// Effets du bus maître audio.
+        /// Effects of the audio master bus.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub master_fx: Vec<PluginRef>,
     pub master_volume_db: Param,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub markers: Vec<Marker>,
-    /// Prochain identifiant libre.
+        /// Next free identifier.
     pub next_id: u64,
 }
 
@@ -498,7 +498,7 @@ impl Project {
         id
     }
 
-    /// Ajoute un média et renvoie son identifiant.
+        /// Adds a media and returns its identifier.
     pub fn add_media(&mut self, name: &str, source: MediaSource) -> Id {
         let id = self.new_id();
         self.media.push(MediaItem { id, name: name.to_owned(), source });
@@ -512,23 +512,23 @@ impl Project {
     pub fn add_video_track(&mut self, name: &str) -> &mut VideoTrack {
         let id = self.new_id();
         self.video_tracks.push(VideoTrack::new(id, name));
-        self.video_tracks.last_mut().expect("piste ajoutée")
+        self.video_tracks.last_mut().expect("track added")
     }
 
     pub fn add_audio_track(&mut self, name: &str) -> &mut AudioTrack {
         let id = self.new_id();
         self.audio_tracks.push(AudioTrack::new(id, name));
-        self.audio_tracks.last_mut().expect("piste ajoutée")
+        self.audio_tracks.last_mut().expect("track added")
     }
 
-    /// Fin du dernier événement.
+        /// End of the last event.
     pub fn duration(&self) -> Time {
         let v = self.video_tracks.iter().flat_map(|t| t.events.iter().map(|e| e.end()));
         let a = self.audio_tracks.iter().flat_map(|t| t.events.iter().map(|e| e.end()));
         v.chain(a).max().unwrap_or(Time::ZERO)
     }
 
-    /// Nombre d'images à rendre pour couvrir tout le projet.
+        /// Number of frames to render to cover the whole project.
     pub fn frame_count(&self) -> i64 {
         let rate = self.settings.frame_rate;
         let end = self.duration();
@@ -536,24 +536,24 @@ impl Project {
         if rate.time_of_frame(n) < end { n + 1 } else { n }
     }
 
-    /// Vérifie la cohérence du projet **avant** le rendu : un projet invalide est refusé avec
-    /// la liste des problèmes, au lieu de planter au milieu d'un export.
+        /// Checks the project's consistency **before** rendering: an invalid project is refused with
+        /// the list of problems, instead of crashing in the middle of an export.
     pub fn validate(&self) -> Result<(), Vec<String>> {
         let mut errors = Vec::new();
         let s = &self.settings;
         if s.width == 0 || s.height == 0 || s.width % 2 == 1 || s.height % 2 == 1 || s.width > 16384 || s.height > 16384 {
-            errors.push(format!("taille de sortie invalide : {}×{} (dimensions paires requises)", s.width, s.height));
+            errors.push(tr!("invalid output size: {width}×{height} (even dimensions required)", width = s.width, height = s.height));
         }
         if FrameRate::reduced(s.frame_rate.num as u64, s.frame_rate.den as u64).is_none() {
-            errors.push(format!("cadence d'images invalide : {}/{} (1 à {} im/s)", s.frame_rate.num, s.frame_rate.den, FrameRate::MAX_FPS));
+            errors.push(tr!("invalid frame rate: {num}/{den} (1 to {max} fps)", num = s.frame_rate.num, den = s.frame_rate.den, max = FrameRate::MAX_FPS));
         }
         if !(8_000..=384_000).contains(&s.sample_rate) || !(1..=8).contains(&s.channels) {
-            errors.push(format!("format audio invalide : {} Hz, {} canaux", s.sample_rate, s.channels));
+            errors.push(tr!("invalid audio format: {rate} Hz, {channels} channels", rate = s.sample_rate, channels = s.channels));
         }
         let mut ids = std::collections::HashSet::new();
         let mut check_id = |id: Id, errors: &mut Vec<String>| {
             if !ids.insert(id) || id.0 >= self.next_id {
-                errors.push(format!("identifiant {} en double ou hors plage", id.0));
+                errors.push(tr!("identifier {id} duplicated or out of range", id = id.0));
             }
         };
         for m in &self.media {
@@ -563,25 +563,25 @@ impl Project {
             check_id(track.id, &mut errors);
             for (i, e) in track.events.iter().enumerate() {
                 check_id(e.id, &mut errors);
-                let at = format!("piste vidéo « {} », événement {}", track.name, i + 1);
+                let at = tr!("video track “{track}”, event {event}", track = track.name, event = i + 1);
                 if self.media_item(e.media).is_none() {
-                    errors.push(format!("{at} : média {} introuvable", e.media.0));
+                    errors.push(tr!("{at}: media {media} not found", at = at, media = e.media.0));
                 }
                 if e.length <= Time::ZERO {
-                    errors.push(format!("{at} : durée nulle ou négative"));
+                    errors.push(tr!("{at}: zero or negative length", at = at));
                 }
                 if !(e.playback_rate.is_finite() && e.playback_rate > 0.0) {
-                    errors.push(format!("{at} : débit de lecture invalide ({})", e.playback_rate));
+                    errors.push(tr!("{at}: invalid playback rate ({rate})", at = at, rate = e.playback_rate));
                 }
                 if let Some(prev) = i.checked_sub(1).map(|p| &track.events[p]) {
                     if prev.start > e.start {
-                        errors.push(format!("{at} : événements dans le désordre"));
+                        errors.push(tr!("{at}: events out of order", at = at));
                     }
                     if i >= 2 && track.events[i - 2].end() > e.start {
-                        errors.push(format!("{at} : plus de deux événements se chevauchent"));
+                        errors.push(tr!("{at}: more than two events overlap", at = at));
                     }
                     if prev.end() >= e.end() {
-                        errors.push(format!("{at} : entièrement recouvert par l'événement précédent"));
+                        errors.push(tr!("{at}: entirely covered by the previous event", at = at));
                     }
                 }
             }
@@ -590,15 +590,15 @@ impl Project {
             check_id(track.id, &mut errors);
             for (i, e) in track.events.iter().enumerate() {
                 check_id(e.id, &mut errors);
-                let at = format!("piste audio « {} », événement {}", track.name, i + 1);
+                let at = tr!("audio track “{track}”, event {event}", track = track.name, event = i + 1);
                 if self.media_item(e.media).is_none() {
-                    errors.push(format!("{at} : média {} introuvable", e.media.0));
+                    errors.push(tr!("{at}: media {media} not found", at = at, media = e.media.0));
                 }
                 if e.length <= Time::ZERO {
-                    errors.push(format!("{at} : durée nulle ou négative"));
+                    errors.push(tr!("{at}: zero or negative length", at = at));
                 }
                 if i > 0 && track.events[i - 1].start > e.start {
-                    errors.push(format!("{at} : événements dans le désordre"));
+                    errors.push(tr!("{at}: events out of order", at = at));
                 }
             }
         }
@@ -610,20 +610,20 @@ impl Project {
 mod tests {
     use super::*;
 
-    /// Courbes par défaut des fondus et fondus enchaînés, relevées dans Vegas Pro 2026.
+        /// Default curves of fades and crossfades, measured in Vegas Pro 2026.
     #[test]
     fn default_fade_curves_follow_vegas() {
         assert_eq!(Fade::NONE.curve_or_default(false, true), Curve::Smooth);
         assert_eq!(Fade::NONE.curve_or_default(true, true), Curve::Fast);
         assert_eq!(Fade::NONE.curve_or_default(true, false), Curve::Slow);
-        // Une courbe déjà choisie, ou un fondu déjà tiré, garde la sienne.
+        // A curve already chosen, or a fade already dragged, keeps its own.
         assert_eq!(Fade { curve: Curve::Linear, ..Fade::NONE }.curve_or_default(true, true), Curve::Linear);
         assert_eq!(Fade::new(Time::from_seconds(1.0), Curve::Smooth).curve_or_default(true, true), Curve::Smooth);
         assert_eq!(AudioEvent::new(Id(1), Id(2), Time::ZERO, Time::from_seconds(1.0)).transition_curve, Curve::Fast);
         assert_eq!(VideoEvent::new(Id(1), Id(2), Time::ZERO, Time::from_seconds(1.0)).transition_curve, Curve::Smooth);
     }
 
-    /// Un fichier d'avant ce réglage (fondu enchaîné audio absent) garde sa courbe douce.
+        /// A file from before this setting (audio crossfade absent) keeps its smooth curve.
     #[test]
     fn old_audio_crossfades_stay_smooth() {
         let json = r#"{"id":1,"media":2,"start":0,"length":705600000}"#;

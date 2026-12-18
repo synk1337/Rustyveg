@@ -1,9 +1,9 @@
-// Rustyveg — passes de rendu : réduction, Pan/Crop, fondus, transitions, composition, effets.
-// Chaque passe reproduit la fonction CPU de même nom (voir les commentaires).
+// Rustyveg — render passes: reduction, Pan/Crop, fades, transitions, compositing, effects.
+// Each pass reproduces the CPU function of the same name (see the comments).
 
 // --- Image -----------------------------------------------------------------------------------
 
-/// `Frame::downscale` : moyenne de zone.
+/// `Frame::downscale`: area average.
 @compute @workgroup_size(16, 16)
 fn downscale(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -24,8 +24,8 @@ fn downscale(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[id.y * out_w() + id.x] = acc * (1.0 / f32((x1 - x0) * (y1 - y0)));
 }
 
-/// `pancrop::render_rect` : le cadre posé dans la sortie, suréchantillonné n × n.
-/// K : sx, sy, sin, cos, centre x, centre y, n.
+/// `pancrop::render_rect`: the frame placed in the output, supersampled n × n.
+/// K: sx, sy, sin, cos, center x, center y, n.
 @compute @workgroup_size(16, 16)
 fn place(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -53,7 +53,7 @@ fn place(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[id.y * out_w() + id.x] = acc * weight;
 }
 
-/// Opacité (fondus) et moyenne : tous les canaux × K.
+/// Opacity (fades) and average: all channels × K.
 @compute @workgroup_size(16, 16)
 fn gain(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -61,7 +61,7 @@ fn gain(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = img_a[i] * pf(K);
 }
 
-/// Somme de deux images (flou de mouvement).
+/// Sum of two frames (motion blur).
 @compute @workgroup_size(16, 16)
 fn add(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -69,14 +69,14 @@ fn add(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = img_a[i] + img_b[i];
 }
 
-/// Remplit la sortie d'une couleur (K..K+4).
+/// Fills the output with a color (K..K+4).
 @compute @workgroup_size(16, 16)
 fn fill(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
     img_out[id.y * out_w() + id.x] = p4(K);
 }
 
-/// Avant / après : les colonnes à gauche de K viennent de `img_a`, les autres de `img_b`.
+/// Before / after: columns left of K come from `img_a`, the others from `img_b`.
 @compute @workgroup_size(16, 16)
 fn split(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -84,8 +84,8 @@ fn split(@builtin(global_invocation_id) id: vec3<u32>) {
     if (id.x < pu(K)) { img_out[i] = img_a[i]; } else { img_out[i] = img_b[i]; }
 }
 
-/// `render_video::composite` : la couche `img_a` (opacité K, mode K+1) sur la sortie, en place.
-/// Modes : 0 source alpha, 1 addition, 2 produit, 3 écran.
+/// `render_video::composite`: layer `img_a` (opacity K, mode K+1) over the output, in place.
+/// Modes: 0 source alpha, 1 add, 2 multiply, 3 screen.
 @compute @workgroup_size(16, 16)
 fn composite(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -105,9 +105,9 @@ fn composite(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // --- Transitions (`transition::Transition::apply`) -------------------------------------------
-// K : genre, avancement p, puis les réglages du genre.
-// 0 fondu enchaîné ; 1 par une couleur (K+2..K+6) ; 2 volet linéaire (sinus, cosinus de l'angle, adoucissement) ;
-// 3 iris (adoucissement) ; 4 horloge (adoucissement) ; 5 poussée (dx, dy) ; 6 zoom (intensité, échantillons).
+// K: kind, progress p, then the kind's settings.
+// 0 crossfade; 1 through a color (K+2..K+6); 2 linear wipe (sine, cosine of the angle, softening);
+// 3 iris (softening); 4 clock (softening); 5 push (dx, dy); 6 zoom (strength, samples).
 
 fn mask_mix(i: u32, m0: f32) -> vec4<f32> {
     let a = img_a[i];
@@ -207,10 +207,10 @@ fn transition(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = r;
 }
 
-// --- Effets vidéo (`fx`) ---------------------------------------------------------------------
+// --- Video effects (`fx`) --------------------------------------------------------------------
 
-/// Couleur droite c' = M·c + o (luminosité et contraste, noir et blanc, sépia, négatif).
-/// K..K+9 : M ligne par ligne ; K+9..K+12 : o.
+/// Straight color c' = M·c + o (brightness and contrast, black and white, sepia, negative).
+/// K..K+9: M row by row; K+9..K+12: o.
 @compute @workgroup_size(16, 16)
 fn fx_affine(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -226,7 +226,7 @@ fn fx_affine(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = premul(d, p.a);
 }
 
-/// Correcteur colorimétrique. K : saturation, 1 / gamma, gain, décalage, teinte (3).
+/// Color corrector. K: saturation, 1 / gamma, gain, offset, tint (3).
 @compute @workgroup_size(16, 16)
 fn fx_color_corrector(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -247,7 +247,7 @@ fn fx_color_corrector(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = premul(y + (c - y) * sat, p.a);
 }
 
-/// Incrustation chromatique. K : clé (cb, cr), tolérance, douceur.
+/// Chroma key. K: key (cb, cr), tolerance, softness.
 @compute @workgroup_size(16, 16)
 fn fx_chroma_key(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -262,7 +262,7 @@ fn fx_chroma_key(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = p * clamp((d - pf(K + 2u)) / pf(K + 3u), 0.0, 1.0);
 }
 
-/// Vignettage. K : intensité, rayon, douceur.
+/// Vignette. K: strength, radius, softness.
 @compute @workgroup_size(16, 16)
 fn fx_vignette(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -280,7 +280,7 @@ fn fx_vignette(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = vec4<f32>(p.rgb * k, p.a);
 }
 
-/// Flou gaussien, une direction (K : 0 horizontal, 1 vertical ; K+1 : rayon) ; poids dans `T`.
+/// Gaussian blur, one direction (K: 0 horizontal, 1 vertical; K+1: radius); weights in `T`.
 @compute @workgroup_size(16, 16)
 fn fx_blur(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -296,7 +296,7 @@ fn fx_blur(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[id.y * out_w() + id.x] = acc;
 }
 
-/// Netteté : a + (a − flou) × K, alpha de a.
+/// Sharpen: a + (a − blur) × K, alpha of a.
 @compute @workgroup_size(16, 16)
 fn fx_sharpen(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -306,7 +306,7 @@ fn fx_sharpen(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = vec4<f32>(r.rgb, p.a);
 }
 
-/// Lueur, 1 : les hautes lumières (seuil K), alpha nul.
+/// Glow, 1: the highlights (threshold K), zero alpha.
 @compute @workgroup_size(16, 16)
 fn fx_glow_bright(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -316,7 +316,7 @@ fn fx_glow_bright(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = vec4<f32>(max(c.rgb - th * c.a, vec3<f32>(0.0)) / (1.0 - th), 0.0);
 }
 
-/// Lueur, 2 : a + halo × K (couleur seulement).
+/// Glow, 2: a + halo × K (color only).
 @compute @workgroup_size(16, 16)
 fn fx_glow_add(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -326,7 +326,7 @@ fn fx_glow_add(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = vec4<f32>(p.r + h.r * pf(K), p.g + h.g * pf(K), p.b + h.b * pf(K), p.a);
 }
 
-/// Pixelliser, 1 : la moyenne de chaque bloc (sortie : une valeur par bloc ; K : taille).
+/// Pixelate, 1: the average of each block (output: one value per block; K: size).
 @compute @workgroup_size(16, 16)
 fn fx_pixelate_blocks(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -344,7 +344,7 @@ fn fx_pixelate_blocks(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[id.y * out_w() + id.x] = acc * (1.0 / f32((x1 - bx) * (y1 - by)));
 }
 
-/// Pixelliser, 2 : chaque pixel prend la moyenne de son bloc (`img_b` : les blocs, K : taille).
+/// Pixelate, 2: each pixel takes the average of its block (`img_b`: the blocks, K: size).
 @compute @workgroup_size(16, 16)
 fn fx_pixelate_fill(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -352,7 +352,7 @@ fn fx_pixelate_fill(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[id.y * out_w() + id.x] = img_b[(id.y / size) * b_w() + id.x / size];
 }
 
-/// Tremblement : rééchantillonnage décalé et tourné, bords étendus. K : dx, dy, sin, cos.
+/// Shake: shifted and rotated resampling, extended edges. K: dx, dy, sin, cos.
 @compute @workgroup_size(16, 16)
 fn fx_shake(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }

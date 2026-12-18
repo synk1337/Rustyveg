@@ -1,9 +1,9 @@
-//! Rustyveg — éditeur vidéo.
+//! Rustyveg — video editor.
 //!
-//! `rustyveg [PROJET.rveg]` : ouvre un projet, sinon un projet vide ;
-//! `rustyveg --demo` (ou `RUSTYVEG_DEMO=1`) : part du projet de démonstration, pour le
-//! développement et les vérifications automatiques ;
-//! `rustyveg --version` : affiche la version.
+//! `rustyveg [PROJECT.rveg]`: opens a project, otherwise an empty one;
+//! `rustyveg --demo` (or `RUSTYVEG_DEMO=1`): starts from the demo project, for development and
+//! automated checks;
+//! `rustyveg --version`: prints the version.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -16,6 +16,7 @@ mod gallery;
 mod gpu;
 mod inspector;
 mod keys;
+mod lang;
 mod layers_ui;
 mod looks_ui;
 mod mixer;
@@ -39,10 +40,10 @@ fn main() -> eframe::Result {
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let demo = args.iter().any(|a| a == "--demo") || std::env::var_os("RUSTYVEG_DEMO").is_some();
     let path = args.into_iter().find(|a| !a.to_string_lossy().starts_with("--")).map(std::path::PathBuf::from);
-    // Pavé numérique distingué des chiffres du clavier (raccourcis de Vegas).
+    // Numeric keypad told apart from the keyboard's digit row (Vegas shortcuts).
     keys::install();
     let icon = egui::IconData { rgba: include_bytes!("../assets/icone-64.rgba").to_vec(), width: 64, height: 64 };
-    // Vérification automatique : taille de fenêtre imposée (`RUSTYVEG_WINDOW=2560x1360`).
+    // Automated check: forced window size (`RUSTYVEG_WINDOW=2560x1360`).
     let size = std::env::var("RUSTYVEG_WINDOW")
         .ok()
         .filter(|_| std::env::var_os("RUSTYVEG_CAPTURE").is_some())

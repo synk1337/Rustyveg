@@ -1,10 +1,11 @@
-//! Ce que font les raccourcis clavier (la table des touches est dans `keys`).
+//! What the keyboard shortcuts do (the key table is in `keys`).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use eframe::egui::{self, Key};
-use rveg_core::{FrameRate, Time};
+use rveg_core::i18n::{self, n_};
+use rveg_core::{FrameRate, Time, tr, trn};
 use rveg_engine::edit::{self, Kind, Ripple};
 use rveg_engine::{AudioEvent, Id, Project, VideoEvent, document};
 
@@ -14,42 +15,43 @@ use crate::gallery::GalleryRequest;
 use crate::keys::{self, BINDINGS, Cmd, Section};
 use crate::timeline::{self, snap_to_frame};
 
-/// Texte mis dans le presse-papiers du système quand on copie des événements : un Ctrl+V ne
-/// colle des événements que s'il le retrouve (sinon, c'est qu'on a copié autre chose ailleurs).
-const CLIP_TEXT: &str = "Rustyveg : événements copiés";
+/// Text put on the system clipboard when events are copied: a Ctrl+V only pastes events if it
+/// finds it there (otherwise something else was copied elsewhere).
+const CLIP_TEXT: &str = "Rustyveg: copied events";
 
-/// Durée lue par l'aperçu du curseur (pavé 0).
+/// Duration played by the cursor preview (numpad 0).
 const CURSOR_PREVIEW: f64 = 1.0;
 
-/// Aperçu en RAM sans région : le passage qui suit le curseur (s).
+/// RAM preview without a region: the span that follows the cursor (s).
 const RAM_SPAN: f64 = 10.0;
 
-/// Aperçu en RAM (Maj+B) en calcul : ce qu'on lira une fois prêt.
+/// RAM preview (Shift+B) being computed: what will be played once it is ready.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct RamPlay {
     from: Time,
     to: Time,
-    /// La région de rendu : elle se lit en boucle.
+    /// The render region: it plays in a loop.
     region: bool,
 }
 
-/// Événements copiés (Ctrl+C) : leur piste, et leurs instants comptés depuis le premier.
+/// Copied events (Ctrl+C): their track, and their times counted from the first one.
 pub(super) struct EventClip {
     video: Vec<(usize, VideoEvent)>,
     audio: Vec<(usize, AudioEvent)>,
     origin: Time,
 }
 
-/// Alt+D attend une seconde touche pendant ce temps (s).
+/// Alt+D waits for a second key during this time (s).
 const CHORD_DELAY: f64 = 3.0;
 
 impl App {
-    /// Raccourcis de l'image : ceux de la table `keys::BINDINGS`, Couper / Copier / Coller, et
-    /// la navette J / K / L.
+    /// Frame shortcuts: those of the `keys::BINDINGS` table, Cut / Copy / Paste, and the J / K
+    /// / L shuttle.
     pub(super) fn shortcuts(&mut self, ctx: &egui::Context) {
         self.layout_chord(ctx);
         let typing = ctx.egui_wants_keyboard_input();
-        // Ctrl+X / C / V (et Maj+Suppr, Ctrl+Inser, Maj+Inser) arrivent comme événements à part.
+        // Ctrl+X / C / V (and Shift+Delete, Ctrl+Insert, Shift+Insert) arrive as separate
+        // events.
         if !typing {
             let clipboard: Vec<egui::Event> = ctx.input(|i| i.events.iter().filter(|e| matches!(e, egui::Event::Cut | egui::Event::Copy | egui::Event::Paste(_))).cloned().collect());
             for e in clipboard {
@@ -74,8 +76,8 @@ impl App {
         }
     }
 
-    /// J / K / L, comme Vegas : L = avant, J = arrière, chaque nouvel appui double la vitesse ;
-    /// K = pause sur place ; K maintenu avec J ou L = ralenti (×¼) tant qu'on les tient.
+    /// J / K / L, like Vegas: L = forward, J = backward, each new press doubles the speed;
+    /// K = pause in place; K held with J or L = slow motion (×¼) while they are held.
     fn shuttle_keys(&mut self, ctx: &egui::Context) {
         let pressed = |k: Key| ctx.input(|i| i.key_pressed(k) && i.modifiers.is_none());
         let (k, j, l) = ctx.input(|i| (i.key_down(Key::K), i.key_down(Key::J), i.key_down(Key::L)));
@@ -103,7 +105,7 @@ impl App {
         }
     }
 
-    /// Alt+D, puis D ou V : disposition par défaut ; A : mixage ; C : étalonnage.
+    /// Alt+D, then D or V: default layout; A: mixing; C: color grading.
     fn layout_chord(&mut self, ctx: &egui::Context) {
         let Some(t0) = self.layout_chord else { return };
         if ctx.input(|i| i.time) - t0 > CHORD_DELAY {
@@ -124,17 +126,17 @@ impl App {
         match key {
             Key::D | Key::V => {
                 self.dock.reset();
-                self.st.status = "Disposition des fenêtres par défaut".into();
+                self.st.status = tr!("Default window layout").into();
             }
             Key::A => {
                 self.dock.show_tab(Tab::Mixer, screen);
                 self.dock.show_tab(Tab::AudioFx, screen);
-                self.st.status = "Disposition de mixage : mixeur et effets audio".into();
+                self.st.status = tr!("Mixing layout: mixer and audio FX").into();
             }
             Key::C => {
                 self.dock.show_tab(Tab::Color, screen);
                 self.dock.show_tab(Tab::Scopes, screen);
-                self.st.status = "Disposition d'étalonnage : couleur et oscilloscopes".into();
+                self.st.status = tr!("Color grading layout: color and scopes").into();
             }
             Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4 => {
                 let preset = crate::dock::Preset::ALL[match key {
@@ -144,7 +146,7 @@ impl App {
                     _ => 3,
                 }];
                 self.dock.apply(preset);
-                self.st.status = format!("Disposition « {} » (menu Fenêtres → Dispositions pour revenir à celle d'avant)", preset.title());
+                self.st.status = tr!("“{layout}” layout (Window menu → Layouts to go back to the previous one)", layout = preset.title());
             }
             _ => self.st.status.clear(),
         }
@@ -156,7 +158,7 @@ impl App {
         let frame = rate.frame_duration();
         let cursor = self.st.cursor;
         match cmd {
-            // ---- Fichier --------------------------------------------------------------------
+            // ---- File -----------------------------------------------------------------------
             Cmd::NewProject => self.request(Pending::New { properties: true }, ctx),
             Cmd::NewProjectQuick | Cmd::CloseProject => self.request(Pending::New { properties: false }, ctx),
             Cmd::Open => self.open_any(ctx),
@@ -176,7 +178,7 @@ impl App {
             Cmd::Export => self.export.open(&self.st),
             Cmd::Help => self.help ^= true,
 
-            // ---- Fenêtres -------------------------------------------------------------------
+            // ---- Windows --------------------------------------------------------------------
             Cmd::ShowMixer => self.st.tab_requests.push((Tab::Mixer, true)),
             Cmd::ShowMedia => self.st.tab_requests.push((Tab::Media, true)),
             Cmd::ShowTransitions => self.st.tab_requests.push((Tab::Transitions, true)),
@@ -191,21 +193,21 @@ impl App {
             }
             Cmd::LayoutChord => {
                 self.layout_chord = Some(ctx.input(|i| i.time));
-                self.st.status = "Alt+D, puis : D ou V = disposition par défaut · 1 à 4 = dispositions toutes prêtes · A = mixage · C = étalonnage".into();
+                self.st.status = tr!("Alt+D, then: D or V = default layout · 1 to 4 = ready-made layouts · A = mixing · C = color grading").into();
             }
 
-            // ---- Affichage ------------------------------------------------------------------
+            // ---- View -----------------------------------------------------------------------
             Cmd::ToggleEventButtons => {
                 self.timeline.show_buttons ^= true;
-                self.st.status = format!("Boutons des événements {}", if self.timeline.show_buttons { "affichés" } else { "masqués" });
+                self.st.status = if self.timeline.show_buttons { tr!("Event buttons shown") } else { tr!("Event buttons hidden") }.into();
             }
             Cmd::ToggleWaveforms => {
                 self.timeline.show_waves ^= true;
-                self.st.status = format!("Formes d'onde {}", if self.timeline.show_waves { "affichées" } else { "masquées" });
+                self.st.status = if self.timeline.show_waves { tr!("Waveforms shown") } else { tr!("Waveforms hidden") }.into();
             }
             Cmd::ToggleEnvelopes => {
                 self.timeline.show_envs ^= true;
-                self.st.status = format!("Enveloppes {}", if self.timeline.show_envs { "affichées" } else { "masquées (elles agissent toujours)" });
+                self.st.status = if self.timeline.show_envs { tr!("Envelopes shown") } else { tr!("Envelopes hidden (they still apply)") }.into();
             }
             Cmd::ZoomIn => self.timeline.zoom(1.5, Some(cursor.seconds())),
             Cmd::ZoomOut => self.timeline.zoom(1.0 / 1.5, Some(cursor.seconds())),
@@ -215,7 +217,7 @@ impl App {
             },
             Cmd::ZoomOutLarge => self.timeline.zoom(0.25, Some(cursor.seconds())),
             Cmd::ZoomFrames => {
-                // Une vignette (~100 px) par image.
+                // One thumbnail (~100 px) per frame.
                 let target = 100.0 * rate.fps() as f32;
                 self.timeline.zoom(target / self.timeline.px_per_sec, Some(cursor.seconds()));
             }
@@ -225,22 +227,22 @@ impl App {
             Cmd::ShorterTracks => self.timeline.scale_heights(&self.st.doc.project, 0.8),
             Cmd::MinimizeTracks => {
                 let min = self.timeline.toggle_minimized(&self.st.doc.project);
-                self.st.status = if min { "Pistes réduites (² pour les rétablir)".into() } else { "Hauteur des pistes rétablie".into() };
+                self.st.status = if min { tr!("Tracks minimized ({key} to restore them)", key = keys::key_name(egui::Key::Backtick)) } else { tr!("Track height restored").into() };
             }
             Cmd::DefaultTrackHeights => self.timeline.default_heights(),
             Cmd::WaveformsTaller | Cmd::WaveformsShorter => {
                 let z = if cmd == Cmd::WaveformsTaller { self.timeline.wave_zoom * 1.5 } else { self.timeline.wave_zoom / 1.5 };
                 self.timeline.wave_zoom = z.clamp(1.0, 16.0);
-                self.st.status = format!("Formes d'onde agrandies ×{:.1}", self.timeline.wave_zoom);
+                self.st.status = tr!("Waveforms enlarged ×{zoom}", zoom = i18n::decimal(f64::from(self.timeline.wave_zoom), 1));
             }
             Cmd::PrevTrack => self.focus_track(-1),
             Cmd::NextTrack => self.focus_track(1),
             Cmd::RebuildPeaks => {
                 self.timeline.clear_peaks();
-                self.st.status = "Formes d'onde recalculées".into();
+                self.st.status = tr!("Waveforms rebuilt").into();
             }
 
-            // ---- Curseur et région ----------------------------------------------------------
+            // ---- Cursor and region ----------------------------------------------------------
             Cmd::GoTo => self.goto = Some((rate.timecode(cursor), false)),
             Cmd::SelectionStart => {
                 let t = self.st.region.map_or(Time::from_seconds(self.timeline.visible_span().0), |r| r.0);
@@ -269,27 +271,27 @@ impl App {
                     self.step_frames(dir);
                 }
             }
-            // Piste choisie (clic sur son en-tête) : son volume ; sinon, les repères.
+            // Chosen track (click on its header): its volume; otherwise, the markers.
             Cmd::MarkerLeft | Cmd::MarkerRight => {
                 let dir = if cmd == Cmd::MarkerRight { 1.0 } else { -1.0 };
                 if self.st.selected_track.is_some() {
                     timeline::nudge_track(&mut self.st, false, dir);
                 } else {
                     let points: Vec<Time> = self.st.doc.project.markers.iter().map(|m| m.time).collect();
-                    self.jump(&points, dir > 0.0, "repère");
+                    self.jump(&points, dir > 0.0, (tr!("No other marker before the cursor"), tr!("No other marker after the cursor")));
                 }
             }
             Cmd::BalanceLeft => timeline::nudge_track(&mut self.st, true, -1.0),
             Cmd::BalanceRight => timeline::nudge_track(&mut self.st, true, 1.0),
             Cmd::EditPointLeft | Cmd::EditPointRight => {
                 let points = edit_points(&self.st.doc.project);
-                self.jump(&points, cmd == Cmd::EditPointRight, "point de montage");
+                self.jump(&points, cmd == Cmd::EditPointRight, (tr!("No other edit point before the cursor"), tr!("No other edit point after the cursor")));
             }
             Cmd::CursorToPlayback => {
                 if self.playback.is_playing() {
                     let t = snap_to_frame(self.playback.position(), rate);
                     self.playback.started_at = t;
-                    self.st.status = format!("Curseur d'édition posé à {} : l'arrêt y reviendra", rate.timecode(t));
+                    self.st.status = tr!("Edit cursor set at {time}: stopping will return here", time = rate.timecode(t));
                 }
             }
             Cmd::GoToMarker(n) => self.go_to_marker(n),
@@ -300,7 +302,7 @@ impl App {
                     _ => self.st.doc.project.duration().max(c + frame),
                 };
                 self.st.region = Some((c, end));
-                self.st.status = format!("Région : début à {}", rate.timecode(c));
+                self.st.status = tr!("Region: start at {time}", time = rate.timecode(c));
             }
             Cmd::RegionOut => {
                 let c = snap_to_frame(cursor, rate);
@@ -310,18 +312,18 @@ impl App {
                 };
                 if c > start {
                     self.st.region = Some((start, c));
-                    self.st.status = format!("Région : fin à {}", rate.timecode(c));
+                    self.st.status = tr!("Region: end at {time}", time = rate.timecode(c));
                 }
             }
             Cmd::RegionSelect => {
                 if self.st.region.is_some() {
                     self.st.use_region();
                 } else {
-                    self.st.status = "Pas de région : tracez-en une (glisser dans la bande du haut, ou I et O)".into();
+                    self.st.status = tr!("No region: draw one (drag in the top strip, or I and O)").into();
                 }
             }
 
-            // ---- Édition --------------------------------------------------------------------
+            // ---- Edit -----------------------------------------------------------------------
             Cmd::Cut => {
                 if self.copy_selection(ctx) {
                     let p = &self.st.doc.project;
@@ -330,7 +332,7 @@ impl App {
                     self.st.selection = all;
                     let n = self.st.selection.len();
                     self.st.delete_selection();
-                    self.st.status = format!("{n} événement(s) coupé(s) : Ctrl+V pour les coller au curseur");
+                    self.st.status = trn!("{n} event cut: Ctrl+V to paste it at the cursor", "{n} events cut: Ctrl+V to paste them at the cursor", n);
                 }
             }
             Cmd::Copy => {
@@ -354,7 +356,7 @@ impl App {
             Cmd::CursorPrevSelectedEdge | Cmd::CursorNextSelectedEdge => {
                 let p = &self.st.doc.project;
                 let points: Vec<Time> = self.st.selection.iter().filter_map(|id| edit::span(p, *id)).flat_map(|(s, e, _)| [s, e]).collect();
-                self.jump(&points, cmd == Cmd::CursorNextSelectedEdge, "bord d'événement sélectionné");
+                self.jump(&points, cmd == Cmd::CursorNextSelectedEdge, (tr!("No other selected event edge before the cursor"), tr!("No other selected event edge after the cursor")));
             }
             Cmd::TrimStartToCursor | Cmd::TrimEndToCursor => self.trim_to_cursor(cmd == Cmd::TrimStartToCursor),
             Cmd::RegionPrevSelected | Cmd::RegionNextSelected => self.region_on_selected(cmd == Cmd::RegionNextSelected),
@@ -365,7 +367,7 @@ impl App {
             }
             Cmd::Ungroup => {
                 let ids = self.st.selection.clone();
-                self.st.doc.edit("Sortir du groupe", |p| {
+                self.st.doc.edit(n_("Remove from group"), |p| {
                     for id in &ids {
                         set_group(p, *id, None);
                     }
@@ -380,17 +382,17 @@ impl App {
             }
             Cmd::Marker => self.add_marker(),
 
-            // ---- Événements au pavé numérique, rognage au clavier ---------------------------
+            // ---- Numpad events, keyboard trimming -------------------------------------------
             Cmd::EdgeStart => self.select_edge(false),
             Cmd::EdgeEnd => self.select_edge(true),
             Cmd::EdgeExit => {
                 if self.st.trim_edge.take().is_some() {
-                    self.st.status = "Rognage au clavier terminé".into();
+                    self.st.status = tr!("Keyboard trimming finished").into();
                 }
             }
             Cmd::NudgeFrameLeft | Cmd::NudgeFrameRight | Cmd::NudgePixelLeft | Cmd::NudgePixelRight => {
                 let dir = if matches!(cmd, Cmd::NudgeFrameRight | Cmd::NudgePixelRight) { 1.0 } else { -1.0 };
-                // Un pixel vaut au moins une image : tout reste calé sur les images.
+                // A pixel is worth at least one frame: everything stays aligned to frames.
                 let frames = if matches!(cmd, Cmd::NudgePixelLeft | Cmd::NudgePixelRight) { (self.timeline.pixel() / frame.seconds()).round().max(1.0) } else { 1.0 };
                 if self.st.trim_edge.is_some() {
                     self.st.nudge_edge(frame.seconds() * frames * dir);
@@ -402,18 +404,18 @@ impl App {
             Cmd::EventsTrackUp => self.move_to_next_track(-1),
             Cmd::EventsTrackDown => self.move_to_next_track(1),
 
-            // ---- Pistes ---------------------------------------------------------------------
+            // ---- Tracks ---------------------------------------------------------------------
             Cmd::InsertAudioTrack | Cmd::InsertVideoTrack => {
                 let kind = if cmd == Cmd::InsertVideoTrack { Kind::Video } else { Kind::Audio };
                 let mut index = 0;
-                self.st.doc.edit("Ajouter une piste", |p| match kind {
+                self.st.doc.edit(n_("Add track"), |p| match kind {
                     Kind::Video => {
                         index = p.video_tracks.len();
-                        p.add_video_track(&format!("Vidéo {}", index + 1));
+                        p.add_video_track(&tr!("Video {n}", n = index + 1));
                     }
                     Kind::Audio => {
                         index = p.audio_tracks.len();
-                        p.add_audio_track(&format!("Audio {}", index + 1));
+                        p.add_audio_track(&tr!("Audio {n}", n = index + 1));
                     }
                 });
                 self.st.selected_track = Some((kind, index));
@@ -425,7 +427,7 @@ impl App {
             Cmd::SoloOnly => self.toggle_track_flag(true, true),
             Cmd::Snapping => {
                 self.st.snapping ^= true;
-                self.st.status = format!("Magnétisme {}", if self.st.snapping { "activé" } else { "désactivé" });
+                self.st.status = if self.st.snapping { tr!("Snapping on") } else { tr!("Snapping off") }.into();
             }
             Cmd::Ripple => self.st.toggle_ripple(),
             Cmd::VolumeEnvelope | Cmd::BalanceEnvelope => {
@@ -435,7 +437,7 @@ impl App {
             Cmd::RemoveVolumeEnvelope => timeline::remove_envelope(&mut self.st, false),
             Cmd::RemoveBalanceEnvelope => timeline::remove_envelope(&mut self.st, true),
 
-            // ---- Lecture --------------------------------------------------------------------
+            // ---- Playback -------------------------------------------------------------------
             Cmd::PlayStop | Cmd::PlayAnywhere => self.toggle_play(),
             Cmd::PlayFromStart => {
                 let from = match self.st.region {
@@ -455,7 +457,7 @@ impl App {
             Cmd::Stop => self.escape(),
             Cmd::Loop => {
                 self.loop_playback ^= true;
-                self.st.status = format!("Lecture en boucle {}", if self.loop_playback { "activée" } else { "désactivée" });
+                self.st.status = if self.loop_playback { tr!("Loop playback on") } else { tr!("Loop playback off") }.into();
             }
             Cmd::PreviewCursor => {
                 if self.playback.is_playing() {
@@ -466,22 +468,22 @@ impl App {
             }
             Cmd::RamPreview => self.ram_preview(),
         }
-        // Le curseur déplacé reste visible.
+        // The moved cursor stays visible.
         if self.st.cursor != cursor && !self.playback.is_playing() {
             self.timeline.follow(self.st.cursor, self.st.cursor < cursor);
         }
     }
 
-    /// Échap : arrête la lecture ; sinon quitte le rognage au clavier, la pipette, l'aide, ou
-    /// vide la sélection.
+    /// Esc: stops playback; otherwise leaves keyboard trimming, the eyedropper, help, or
+    /// clears the selection.
     fn escape(&mut self) {
         if self.playback.is_playing() {
             self.toggle_play();
         } else if self.st.trim_edge.take().is_some() {
-            self.st.status = "Rognage au clavier terminé".into();
+            self.st.status = tr!("Keyboard trimming finished").into();
         } else if self.st.pick.is_some() {
             self.st.pick = None;
-            self.st.status = "Pipette annulée".into();
+            self.st.status = tr!("Eyedropper canceled").into();
         } else if self.help {
             self.help = false;
         } else if self.timeline_idle() && !self.st.tracking.busy() {
@@ -495,14 +497,14 @@ impl App {
         self.st.set_cursor(rate.time_of_frame((f + n).max(0)));
     }
 
-    /// Curseur au point suivant (ou précédent) de `points`.
-    fn jump(&mut self, points: &[Time], forward: bool, what: &str) {
+    /// Cursor to the next (or previous) point of `points`.
+    fn jump(&mut self, points: &[Time], forward: bool, (none_before, none_after): (&str, &str)) {
         let rate = self.st.doc.project.settings.frame_rate;
         let (c, eps) = (self.st.cursor, rate.frame_duration().scale(0.5));
         let target = if forward { points.iter().copied().filter(|t| *t > c + eps).min() } else { points.iter().copied().filter(|t| *t < c - eps).max() };
         match target {
             Some(t) => self.st.set_cursor(t),
-            None => self.st.status = format!("Pas d'autre {what} {}", if forward { "après le curseur" } else { "avant le curseur" }),
+            None => self.st.status = if forward { none_after } else { none_before }.to_owned(),
         }
     }
 
@@ -512,23 +514,23 @@ impl App {
         let found = markers.iter().find(|m| m.label == label).or_else(|| markers.get(n as usize - 1)).map(|m| m.time);
         match found {
             Some(t) => self.st.set_cursor(t),
-            None => self.st.status = format!("Pas de repère {n} (M pour en ajouter un)"),
+            None => self.st.status = tr!("No marker {n} (M to add one)", n = n),
         }
     }
 
     pub(super) fn add_marker(&mut self) {
         let t = snap_to_frame(self.st.cursor, self.st.doc.project.settings.frame_rate);
-        self.st.doc.edit("Ajouter un repère", |p| {
+        self.st.doc.edit(n_("Add marker"), |p| {
             let n = p.markers.len() + 1;
             p.markers.push(rveg_engine::Marker { time: t, label: format!("{n}") });
             p.markers.sort_by_key(|m| m.time);
         });
     }
 
-    /// Retour arrière : la région d'avant (jusqu'à 5, en boucle).
+    /// Backspace: the previous region (up to 5, cycling).
     fn previous_region(&mut self) {
         let Some(prev) = self.regions.pop() else {
-            self.st.status = "Pas de région précédente".into();
+            self.st.status = tr!("No previous region").into();
             return;
         };
         if let Some(current) = self.st.region {
@@ -538,10 +540,10 @@ impl App {
         self.settled_region = Some(prev);
         self.st.use_region();
         let rate = self.st.doc.project.settings.frame_rate;
-        self.st.status = format!("Région précédente : {} → {}", rate.timecode(prev.0), rate.timecode(prev.1));
+        self.st.status = tr!("Previous region: {start} → {end}", start = rate.timecode(prev.0), end = rate.timecode(prev.1));
     }
 
-    /// Note la région remplacée (une fois le geste fini), pour Retour arrière.
+    /// Records the replaced region (once the gesture is over), for Backspace.
     pub(super) fn remember_region(&mut self) {
         if self.st.region == self.settled_region {
             return;
@@ -556,7 +558,7 @@ impl App {
         self.settled_region = self.st.region;
     }
 
-    /// Alt+Maj+↑ / ↓ : piste précédente ou suivante (vidéo puis audio).
+    /// Alt+Shift+↑ / ↓: previous or next track (video then audio).
     fn focus_track(&mut self, dir: isize) {
         let p = &self.st.doc.project;
         let rows: Vec<(Kind, usize)> = (0..p.video_tracks.len()).map(|t| (Kind::Video, t)).chain((0..p.audio_tracks.len()).map(|t| (Kind::Audio, t))).collect();
@@ -573,7 +575,7 @@ impl App {
         self.timeline.reveal_track(&self.st.doc.project, kind, track);
     }
 
-    /// Pistes visées par Z / X : la piste choisie, sinon celles des événements sélectionnés.
+    /// Tracks targeted by Z / X: the chosen track, otherwise those of the selected events.
     fn track_targets(&self) -> Vec<(Kind, usize)> {
         if let Some(t) = self.st.selected_track {
             return vec![t];
@@ -585,11 +587,11 @@ impl App {
         v
     }
 
-    /// Z / X (muette, solo) ; avec Maj, seulement ces pistes-là.
+    /// Z / X (mute, solo); with Shift, only those tracks.
     fn toggle_track_flag(&mut self, solo: bool, exclusive: bool) {
         let targets = self.track_targets();
         if targets.is_empty() {
-            self.st.status = "Choisissez une piste (clic sur son en-tête) ou un de ses événements".into();
+            self.st.status = tr!("Choose a track (click its header) or one of its events").into();
             return;
         }
         let flag = |p: &Project, (k, t): (Kind, usize)| match k {
@@ -600,7 +602,7 @@ impl App {
         let all_on = targets.iter().all(|t| flag(p, *t));
         let others_on = (0..p.video_tracks.len()).map(|t| (Kind::Video, t)).chain((0..p.audio_tracks.len()).map(|t| (Kind::Audio, t))).any(|t| !targets.contains(&t) && flag(p, t));
         let on = if exclusive { !(all_on && !others_on) } else { !all_on };
-        self.st.doc.edit(if solo { "Solo" } else { "Rendre muette" }, |p| {
+        self.st.doc.edit(if solo { n_("Solo") } else { n_("Mute track") }, |p| {
             for (i, t) in p.video_tracks.iter_mut().enumerate() {
                 let f = if solo { &mut t.solo } else { &mut t.muted };
                 if targets.contains(&(Kind::Video, i)) {
@@ -618,23 +620,23 @@ impl App {
                 }
             }
         });
-        let what = match (solo, on) {
-            (true, true) => "en solo",
-            (true, false) => "hors solo",
-            (false, true) => "muette(s)",
-            (false, false) => "audible(s)",
+        let others = if exclusive { tr!(" (others off)") } else { "" };
+        self.st.status = match (solo, on) {
+            (true, true) => trn!("{n} track soloed{others}", "{n} tracks soloed{others}", targets.len(), others = others),
+            (true, false) => trn!("{n} track unsoloed{others}", "{n} tracks unsoloed{others}", targets.len(), others = others),
+            (false, true) => trn!("{n} track muted{others}", "{n} tracks muted{others}", targets.len(), others = others),
+            (false, false) => trn!("{n} track unmuted{others}", "{n} tracks unmuted{others}", targets.len(), others = others),
         };
-        self.st.status = format!("{} piste(s) {what}{}", targets.len(), if exclusive { " (les autres : non)" } else { "" });
     }
 
-    // ---- Couper, copier, coller -----------------------------------------------------------
+    // ---- Cut, copy, paste -----------------------------------------------------------------
 
-    /// Copie la sélection (avec les membres de ses groupes). `false` si rien n'est sélectionné.
+    /// Copies the selection (with the members of its groups). `false` if nothing is selected.
     fn copy_selection(&mut self, ctx: &egui::Context) -> bool {
         let p = &self.st.doc.project;
         let ids: Vec<Id> = self.st.selection.iter().flat_map(|id| edit::with_group(p, *id)).collect();
         if ids.is_empty() {
-            self.st.status = "Rien à copier : sélectionnez des événements".into();
+            self.st.status = tr!("Nothing to copy: select events").into();
             return false;
         }
         let video: Vec<(usize, VideoEvent)> = p.video_tracks.iter().enumerate().flat_map(|(ti, t)| t.events.iter().filter(|e| ids.contains(&e.id)).map(move |e| (ti, e.clone()))).collect();
@@ -642,24 +644,24 @@ impl App {
         let origin = video.iter().map(|(_, e)| e.start).chain(audio.iter().map(|(_, e)| e.start)).min().unwrap_or(Time::ZERO);
         let n = video.len() + audio.len();
         self.clipboard = Some(EventClip { video, audio, origin });
-        // Les vérifications automatiques ne touchent pas au presse-papiers du système.
+        // Automated checks do not touch the system clipboard.
         if self.capture.is_none() {
             ctx.copy_text(CLIP_TEXT.to_owned());
         }
-        self.st.status = format!("{n} événement(s) copié(s) : Ctrl+V pour les coller au curseur (sur la piste choisie)");
+        self.st.status = trn!("{n} event copied: Ctrl+V to paste it at the cursor (on the chosen track)", "{n} events copied: Ctrl+V to paste them at the cursor (on the chosen track)", n);
         true
     }
 
-    /// Colle au curseur ; sur la piste choisie s'il y en a une (la plus haute piste copiée de
-    /// ce type y tombe). `insert` (Ctrl+Maj+V) : la suite se décale pour faire la place.
+    /// Pastes at the cursor; on the chosen track if there is one (the highest copied track of that
+    /// type lands there). `insert` (Ctrl+Shift+V): what follows shifts to make room.
     fn paste(&mut self, insert: bool) {
         let Some(clip) = &self.clipboard else {
-            self.st.status = "Rien à coller : copiez d'abord des événements (Ctrl+C)".into();
+            self.st.status = tr!("Nothing to paste: copy events first (Ctrl+C)").into();
             return;
         };
         let p = &self.st.doc.project;
         if clip.video.iter().any(|(_, e)| p.media_item(e.media).is_none()) || clip.audio.iter().any(|(_, e)| p.media_item(e.media).is_none()) {
-            self.st.status = "Les médias des événements copiés ne sont pas dans ce projet".into();
+            self.st.status = tr!("The media of the copied events are not in this project").into();
             return;
         }
         let rate = p.settings.frame_rate;
@@ -679,13 +681,13 @@ impl App {
             Ripple::Tracks
         };
         let mut created = Vec::new();
-        self.st.doc.edit(if insert { "Coller en insérant" } else { "Coller" }, |p| {
+        self.st.doc.edit(if insert { n_("Paste insert") } else { n_("Paste") }, |p| {
             let mut groups: HashMap<Id, Id> = HashMap::new();
             for (track, mut e) in video {
                 let track = (track as isize + dv).max(0) as usize;
                 while p.video_tracks.len() <= track {
                     let n = p.video_tracks.len() + 1;
-                    p.add_video_track(&format!("Vidéo {n}"));
+                    p.add_video_track(&tr!("Video {n}", n = n));
                 }
                 e.id = p.new_id();
                 e.start = at + (e.start - origin);
@@ -697,7 +699,7 @@ impl App {
                 let track = (track as isize + da).max(0) as usize;
                 while p.audio_tracks.len() <= track {
                     let n = p.audio_tracks.len() + 1;
-                    p.add_audio_track(&format!("Audio {n}"));
+                    p.add_audio_track(&tr!("Audio {n}", n = n));
                 }
                 e.id = p.new_id();
                 e.start = at + (e.start - origin);
@@ -709,26 +711,26 @@ impl App {
                 edit::insert_ripple(p, &created, at, mode);
             }
         });
-        self.st.status = format!("{} événement(s) collé(s){}", created.len(), if insert { " en insérant : la suite a reculé d'autant" } else { "" });
+        self.st.status = if insert { trn!("{n} event inserted: what follows shifted to make room", "{n} events inserted: what follows shifted to make room", created.len()) } else { trn!("{n} event pasted", "{n} events pasted", created.len()) };
         self.st.selection = created;
         self.st.trim_edge = None;
     }
 
-    // ---- Rognages -------------------------------------------------------------------------
+    // ---- Trimming -------------------------------------------------------------------------
 
-    /// Ctrl+T : les événements sélectionnés gardent seulement leur partie dans la région.
+    /// Ctrl+T: the selected events keep only their part inside the region.
     fn trim_to_region(&mut self) {
         let Some((a, b)) = self.st.region else {
-            self.st.status = "Tracez d'abord une région (bande au-dessus de la règle, ou I et O)".into();
+            self.st.status = tr!("Draw a region first (strip above the ruler, or I and O)").into();
             return;
         };
         let ids = self.st.selection.clone();
         if ids.is_empty() {
-            self.st.status = "Sélectionnez les événements à rogner".into();
+            self.st.status = tr!("Select the events to trim").into();
             return;
         }
         let min = self.st.doc.project.settings.frame_rate.frame_duration();
-        self.st.doc.edit("Rogner à la région", |p| {
+        self.st.doc.edit(n_("Trim to region"), |p| {
             for id in &ids {
                 let Some((s, e, _)) = edit::span(p, *id) else { continue };
                 if e <= a || s >= b {
@@ -744,18 +746,18 @@ impl App {
         });
     }
 
-    /// Alt+[ / Alt+] : début (ou fin) des événements sélectionnés au curseur.
+    /// Alt+[ / Alt+]: start (or end) of the selected events at the cursor.
     fn trim_to_cursor(&mut self, start: bool) {
         let rate = self.st.doc.project.settings.frame_rate;
         let t = snap_to_frame(self.st.cursor, rate);
         let p = &self.st.doc.project;
         let ids: Vec<Id> = self.st.selection.iter().copied().filter(|id| edit::span(p, *id).is_some_and(|(s, e, _)| s < t && t < e)).collect();
         if ids.is_empty() {
-            self.st.status = "Placez le curseur dans un événement sélectionné".into();
+            self.st.status = tr!("Place the cursor inside a selected event").into();
             return;
         }
         let (min, ripple) = (rate.frame_duration(), self.st.ripple);
-        self.st.doc.edit(if start { "Rogner le début au curseur" } else { "Rogner la fin au curseur" }, |p| {
+        self.st.doc.edit(if start { n_("Trim start to cursor") } else { n_("Trim end to cursor") }, |p| {
             for id in &ids {
                 if start {
                     edit::trim_start_ripple(p, *id, t, min, ripple);
@@ -766,7 +768,7 @@ impl App {
         });
     }
 
-    /// Ctrl+Maj+[ / ] : la région devient l'événement sélectionné d'avant (ou d'après).
+    /// Ctrl+Shift+[ / ]: the region becomes the previous (or next) selected event.
     fn region_on_selected(&mut self, next: bool) {
         let p = &self.st.doc.project;
         let mut spans: Vec<(Time, Time)> = self.st.selection.iter().filter_map(|id| edit::span(p, *id)).map(|(s, e, _)| (s, e)).collect();
@@ -783,12 +785,12 @@ impl App {
                 self.st.region = Some((a, b));
                 self.st.use_region();
             }
-            None => self.st.status = "Pas d'autre événement sélectionné de ce côté".into(),
+            None => self.st.status = tr!("No other selected event on that side").into(),
         }
     }
 
-    /// Pavé 7 / [ (début) et pavé 9 / ] (fin) : rognage au clavier. Encore : bord précédent ou
-    /// suivant sur la piste.
+    /// Numpad 7 / [ (start) and numpad 9 / ] (end): keyboard trimming. Again: previous or next
+    /// edge on the track.
     fn select_edge(&mut self, end: bool) {
         let p = &self.st.doc.project;
         let current = self.st.trim_edge.filter(|(id, _)| edit::locate(p, *id).is_some());
@@ -808,42 +810,46 @@ impl App {
             }
         };
         let Some((id, left)) = target else {
-            self.st.status = "Sélectionnez un événement pour le rogner au clavier".into();
+            self.st.status = tr!("Select an event to trim it with the keyboard").into();
             return;
         };
         self.st.trim_edge = Some((id, left));
         self.st.selection = vec![id];
         self.st.selected_track = None;
         let name = event_name(&self.st.doc.project, id);
-        self.st.status = format!("Rognage au clavier : {} de « {name} »  ·  pavé 1 / 3 : une image · 4 / 6 : un pixel · F3 / F9 · pavé 7 / 9 : autre bord · pavé 5 ou Échap : terminer", if left { "début" } else { "fin" });
+        self.st.status = if left {
+            tr!("Keyboard trimming: start of “{name}”  ·  Numpad 1 / 3: one frame · 4 / 6: one pixel · F3 / F9 · Numpad 7 / 9: other edge · Numpad 5 or Esc: finish", name = name)
+        } else {
+            tr!("Keyboard trimming: end of “{name}”  ·  Numpad 1 / 3: one frame · 4 / 6: one pixel · F3 / F9 · Numpad 7 / 9: other edge · Numpad 5 or Esc: finish", name = name)
+        };
         if let Some((s, e, _)) = edit::span(&self.st.doc.project, id) {
             let x = if left { s } else { e };
             self.timeline.follow(x, false);
         }
     }
 
-    /// Pavé 1 / 3 / 4 / 6 hors rognage : déplace les événements sélectionnés.
+    /// Numpad 1 / 3 / 4 / 6 outside trimming: moves the selected events.
     fn move_selection(&mut self, dt: Time) {
         if self.st.selection.is_empty() {
-            self.st.status = "Sélectionnez les événements à déplacer".into();
+            self.st.status = tr!("Select the events to move").into();
             return;
         }
         let (ids, ripple) = (self.st.selection.clone(), self.st.ripple);
-        self.st.doc.edit("Déplacer", |p| edit::move_ripple(p, &ids, dt, ripple));
+        self.st.doc.edit(n_("Move"), |p| edit::move_ripple(p, &ids, dt, ripple));
     }
 
-    /// Ctrl + pavé 1 / 3 : la fin des événements vidéo sélectionnés recule ou avance d'une image
-    /// en gardant le même contenu (le débit change).
+    /// Ctrl + numpad 1 / 3: the end of the selected video events moves back or forward by one frame
+    /// keeping the same content (the rate changes).
     fn stretch_selection(&mut self, dir: i64) {
         let p = &self.st.doc.project;
         let ids: Vec<Id> = self.st.trim_edge.map(|(id, _)| vec![id]).unwrap_or_else(|| self.st.selection.clone()).into_iter().filter(|id| edit::video_event(p, *id).is_some()).collect();
         if ids.is_empty() {
-            self.st.status = "Sélectionnez des événements vidéo : leur débit change avec leur durée".into();
+            self.st.status = tr!("Select video events: their playback rate changes with their length").into();
             return;
         }
         let frame = p.settings.frame_rate.frame_duration();
         let ripple = self.st.ripple;
-        self.st.doc.edit("Changer le débit", |p| {
+        self.st.doc.edit(n_("Change playback rate"), |p| {
             for id in &ids {
                 if let Some((_, e, _)) = edit::span(p, *id) {
                     let new_end = if dir > 0 { e + frame } else { e - frame };
@@ -853,7 +859,7 @@ impl App {
         });
     }
 
-    /// Pavé 8 / 2 : les événements sélectionnés montent ou descendent d'une piste (même type).
+    /// Numpad 8 / 2: the selected events move up or down one track (same type).
     fn move_to_next_track(&mut self, dir: isize) {
         let p = &self.st.doc.project;
         let plan: Vec<(Id, usize)> = self
@@ -871,37 +877,37 @@ impl App {
             })
             .collect();
         if plan.is_empty() || plan.len() < self.st.selection.len() {
-            self.st.status = format!("Pas de piste {} pour ces événements", if dir < 0 { "au-dessus" } else { "en dessous" });
+            self.st.status = if dir < 0 { tr!("No track above for these events") } else { tr!("No track below for these events") }.into();
             return;
         }
-        self.st.doc.edit("Changer de piste", |p| {
+        self.st.doc.edit(n_("Change track"), |p| {
             for (id, t) in &plan {
                 edit::move_to_track(p, *id, *t);
             }
         });
     }
 
-    // ---- Fichiers ---------------------------------------------------------------------------
+    // ---- Files ------------------------------------------------------------------------------
 
-    /// Ctrl+O, comme Vegas : un projet, ou des médias à importer.
+    /// Ctrl+O, like Vegas: a project, or media to import.
     fn open_any(&mut self, ctx: &egui::Context) {
         let media: Vec<&str> = VIDEO_EXT.iter().chain(&IMAGE_EXT).chain(&AUDIO_EXT).copied().collect();
         let mut all = vec![document::EXTENSION];
         all.extend(&media);
         let paths = rfd::FileDialog::new()
-            .set_title("Ouvrir un projet ou des médias")
-            .add_filter("Projets et médias", &all)
-            .add_filter("Projet Rustyveg", &[document::EXTENSION])
-            .add_filter("Médias", &media)
-            .add_filter("Tous les fichiers", &["*"])
+            .set_title(tr!("Open a project or media"))
+            .add_filter(tr!("Projects and media"), &all)
+            .add_filter(tr!("Rustyveg project"), &[document::EXTENSION])
+            .add_filter(tr!("Media files"), &media)
+            .add_filter(tr!("All files"), &["*"])
             .pick_files();
         if let Some(paths) = paths {
             self.import_files(paths, ctx, None);
         }
     }
 
-    /// Ctrl+Alt+S : enregistre une nouvelle version (`projet_01.rveg`, `projet_02.rveg`…), qui
-    /// devient le projet ouvert.
+    /// Ctrl+Alt+S: saves a new version (`projet_01.rveg`, `projet_02.rveg`…), which becomes the
+    /// open project.
     fn save_version(&mut self) {
         match self.st.doc.path.clone() {
             Some(path) => {
@@ -913,24 +919,26 @@ impl App {
         }
     }
 
-    // ---- Fenêtres de l'aide et d'« Aller à » ------------------------------------------------
+    // ---- Help and "Go to" windows -----------------------------------------------------------
 
-    /// F1 : tous les raccourcis, par rubrique, puis la souris.
+    /// F1: all the shortcuts, by section, then the mouse.
     pub(super) fn help_window(&mut self, ctx: &egui::Context) {
         if !self.help {
             return;
         }
         let mut open = true;
         let screen = ctx.viewport_rect();
-        egui::Window::new("Raccourcis clavier et souris")
+        egui::Window::new(tr!("Keyboard and mouse shortcuts"))
             .open(&mut open)
             .default_size([860.0, (screen.height() - 140.0).min(720.0)])
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(screen.center())
             .vscroll(true)
             .show(ctx, |ui| {
-            ui.label("Les raccourcis de Vegas Pro, pour tout ce que Rustyveg sait faire. Pavé numérique : avec Verr Num.");
-            ui.label(egui::RichText::new("Clavier AZERTY : les touches sont prises à leur place sur le clavier ; [ = ^, ] = $, \\ = *, ` = ², chiffres sans Maj.").weak());
+            ui.label(tr!("Vegas Pro shortcuts, for everything Rustyveg can do. Numpad: with Num Lock on."));
+            if keys::azerty() {
+                ui.label(egui::RichText::new(tr!("AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift.")).weak());
+            }
             for section in Section::ALL {
                 ui.add_space(6.0);
                 ui.heading(section.title());
@@ -941,36 +949,37 @@ impl App {
                             continue;
                         }
                         seen.push(cmd);
-                        let keys = if matches!(cmd, Cmd::GoToMarker(_)) { "1 … 9, 0 (pas le pavé)".to_owned() } else { keys::keys_of(cmd) };
+                        let keys = if matches!(cmd, Cmd::GoToMarker(_)) { tr!("1 … 9, 0 (not the numpad)").to_owned() } else { keys::keys_of(cmd) };
                         ui.label(egui::RichText::new(keys).monospace().color(egui::Color32::from_rgb(255, 196, 110)));
                         ui.label(cmd.label());
                         ui.end_row();
                     }
                     if section == Section::Playback {
                         ui.label(egui::RichText::new("J / K / L").monospace().color(egui::Color32::from_rgb(255, 196, 110)));
-                        ui.label("Navette : L = avant, J = arrière (chaque appui double la vitesse, jusqu'à ×8), K = pause ; K + J ou L maintenus = ralenti");
+                        ui.label(tr!("Shuttle: L = forward, J = reverse (each press doubles the speed, up to ×8), K = pause; hold K + J or L = slow motion"));
                         ui.end_row();
                     }
                 });
             }
             ui.add_space(6.0);
-            ui.heading("Souris");
-            ui.label(super::MOUSE_HELP);
+            ui.heading(tr!("Mouse"));
+            let mouse: Vec<String> = super::MOUSE_HELP.iter().flat_map(|item| item.iter().enumerate().map(|(k, line)| format!("{}{}", if k > 0 { "  " } else { "" }, i18n::tr(line)))).collect();
+            ui.label(mouse.join("\n"));
         });
         self.help = open;
     }
 
-    /// Ctrl+G : aller à un instant tapé (code temporel ou secondes).
+    /// Ctrl+G: go to a typed time (timecode or seconds).
     pub(super) fn goto_window(&mut self, ctx: &egui::Context) {
         let Some((text, focused)) = &mut self.goto else { return };
         let rate = self.st.doc.project.settings.frame_rate;
         let (mut go, mut close) = (false, false);
-        egui::Window::new("Aller à").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_TOP, [0.0, 90.0]).show(ctx, |ui| {
-            ui.label("Code temporel (HH:MM:SS:II) ou secondes :");
+        egui::Window::new(tr!("Go to")).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_TOP, [0.0, 90.0]).show(ctx, |ui| {
+            ui.label(tr!("Timecode (HH:MM:SS:FF) or seconds:"));
             let mut out = egui::TextEdit::singleline(text).font(egui::TextStyle::Monospace).desired_width(220.0).show(ui);
             let r = out.response.response.clone();
             if !*focused {
-                // Comme Vegas : l'instant affiché est tout sélectionné, ce qu'on tape le remplace.
+                // Like Vegas: the displayed time is fully selected, what is typed replaces it.
                 r.request_focus();
                 let n = text.chars().count();
                 out.state.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(n))));
@@ -981,8 +990,8 @@ impl App {
                 go = true;
             }
             ui.horizontal(|ui| {
-                go |= ui.button("Aller").clicked();
-                close |= ui.button("Annuler").clicked();
+                go |= ui.button(tr!("Go")).clicked();
+                close |= ui.button(tr!("Cancel")).clicked();
             });
         });
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
@@ -993,10 +1002,10 @@ impl App {
                 Some(t) => {
                     self.st.set_cursor(t);
                     self.timeline.follow(t, false);
-                    self.st.status = format!("Curseur à {}", rate.timecode(t));
+                    self.st.status = tr!("Cursor at {time}", time = rate.timecode(t));
                     close = true;
                 }
-                None => self.st.status = format!("« {text} » : tapez un code temporel (00:01:30:12) ou des secondes (90,5)"),
+                None => self.st.status = tr!("“{text}”: type a timecode (00:01:30:12) or seconds (90.5)", text = text),
             }
         }
         if close {
@@ -1004,19 +1013,19 @@ impl App {
         }
     }
 
-    /// Maj+B : calcule en mémoire toutes les images de la région (sans région : les
-    /// [`RAM_SPAN`] secondes qui suivent le curseur), à la qualité de l'aperçu, puis les lit
-    /// sans à-coups. Pendant le calcul, Maj+B l'arrête et lit ce qui est prêt.
+    /// Shift+B: computes in memory all the frames of the region (without a region: the next
+    /// [`RAM_SPAN`] seconds after the cursor), at preview quality, then plays them back
+    /// smoothly. While computing, Shift+B stops it and plays what is ready.
     fn ram_preview(&mut self) {
         let rate = self.st.doc.project.settings.frame_rate;
         if self.preview.ram_status().is_some_and(|s| s.building) {
-            // La suite (lecture de ce qui est prêt) se fait dans `ram_preview_poll`.
+            // The rest (playing what is ready) happens in `ram_preview_poll`.
             self.preview.stop_ram();
             return;
         }
         let end = self.st.doc.project.duration();
         if end <= Time::ZERO {
-            self.st.status = "Aperçu RAM : le projet est vide".into();
+            self.st.status = tr!("RAM preview: the project is empty").into();
             return;
         }
         let (from, to, region) = match self.st.region {
@@ -1041,20 +1050,20 @@ impl App {
         self.ram_preview_status();
     }
 
-    /// État du calcul de l'aperçu en RAM dans la barre d'état.
+    /// State of the RAM preview computation in the status bar.
     fn ram_preview_status(&mut self) {
         if let Some(s) = self.preview.ram_status() {
-            self.st.status = format!("Aperçu RAM : {} / {} images en mémoire ({} Mo)… Maj+B : arrêter et lire", s.ready, s.total, s.bytes >> 20);
+            self.st.status = trn!("RAM preview: {ready} / {total} frame in memory ({mb} MB)… Shift+B: stop and play", "RAM preview: {ready} / {total} frames in memory ({mb} MB)… Shift+B: stop and play", s.total, ready = s.ready, total = s.total, mb = s.bytes >> 20);
         }
     }
 
-    /// Chaque image : suit le calcul de l'aperçu en RAM, et le lit dès qu'il est prêt.
+    /// Every frame: follows the RAM preview computation, and plays it as soon as it is ready.
     pub(super) fn ram_preview_poll(&mut self) {
         let Some(play) = self.ram_play else { return };
         let Some(s) = self.preview.ram_status() else {
-            // Projet ou qualité changés pendant le calcul : l'aperçu est effacé.
+            // Project or quality changed during the computation: the preview is discarded.
             self.ram_play = None;
-            self.st.status = "Aperçu RAM abandonné : le projet a changé".into();
+            self.st.status = tr!("RAM preview abandoned: the project changed").into();
             return;
         };
         if s.building {
@@ -1064,11 +1073,11 @@ impl App {
         self.ram_play = None;
         if s.ready == 0 {
             self.preview.clear_ram();
-            self.st.status = "Aperçu RAM : aucune image prête (mémoire insuffisante ?)".into();
+            self.st.status = tr!("RAM preview: no frames ready (not enough memory?)").into();
             return;
         }
         let rate = self.st.doc.project.settings.frame_rate;
-        // Passage entier en mémoire : la région se lit en boucle ; sinon, jusqu'à ce qui est prêt.
+        // Whole span in memory: the region plays in a loop; otherwise, up to what is ready.
         let complete = !s.cut;
         let until = if complete { play.to } else { rate.time_of_frame(s.last + 1).min(play.to) };
         self.start_play(play.from, 1.0);
@@ -1077,16 +1086,17 @@ impl App {
         } else {
             self.preview_until = Some(until);
         }
-        self.st.status = format!(
-            "Aperçu RAM prêt : {} images, {} Mo{} · {} · une modification du projet l'efface",
+        self.st.status = trn!(
+            "RAM preview ready: {n} frame, {mb} MB{note} · {playback} · any change to the project clears it",
+            "RAM preview ready: {n} frames, {mb} MB{note} · {playback} · any change to the project clears it",
             s.ready,
-            s.bytes >> 20,
-            if s.full { " (mémoire pleine : passage raccourci)" } else if !complete { " (arrêté avant la fin)" } else { "" },
-            if play.region && complete { "lecture de la région en boucle" } else { "lecture" }
+            mb = s.bytes >> 20,
+            note = if s.full { tr!(" (memory full: shortened)") } else if !complete { tr!(" (stopped before the end)") } else { "" },
+            playback = if play.region && complete { tr!("looped region playback") } else { tr!("playback") }
         );
     }
 
-    /// Fin de l'aperçu du curseur (pavé 0) : arrêt et retour au départ.
+    /// End of the cursor preview (numpad 0): stop and return to the start.
     pub(super) fn cursor_preview(&mut self) {
         let Some(end) = self.preview_until else { return };
         if !self.playback.is_playing() {
@@ -1099,8 +1109,8 @@ impl App {
 }
 
 impl State {
-    /// Rognage au clavier : le bord choisi avance (ou recule) de `dt` secondes, d'au moins une
-    /// image. Le curseur le suit, pour voir l'image du bord.
+    /// Keyboard trimming: the chosen edge moves forward (or back) by `dt` seconds, by at least one
+    /// frame. The cursor follows it, to see the edge's frame.
     pub fn nudge_edge(&mut self, dt: f64) {
         let Some((id, left)) = self.trim_edge else { return };
         let rate = self.doc.project.settings.frame_rate;
@@ -1113,7 +1123,7 @@ impl State {
         let edge = snap_to_frame(if left { s } else { e }, rate);
         let t = rate.time_of_frame(rate.frame_at(edge) + frames).max(Time::ZERO);
         let (min, ripple) = (rate.frame_duration(), self.ripple);
-        self.doc.edit("Rogner au clavier", |p| {
+        self.doc.edit(n_("Keyboard trim"), |p| {
             if left {
                 edit::trim_start_ripple(p, id, t, min, ripple);
             } else {
@@ -1126,7 +1136,7 @@ impl State {
     }
 }
 
-/// Bords des événements de la piste de `id`, dans l'ordre du temps : (instant, événement, début ?).
+/// Edges of the events of `id`'s track, in time order: (time, event, start?).
 fn track_edges(p: &Project, id: Id) -> Vec<(Time, Id, bool)> {
     let Some(l) = edit::locate(p, id) else { return Vec::new() };
     let spans: Vec<(Id, Time, Time)> = match l.kind {
@@ -1134,12 +1144,12 @@ fn track_edges(p: &Project, id: Id) -> Vec<(Time, Id, bool)> {
         Kind::Audio => p.audio_tracks[l.track].events.iter().map(|e| (e.id, e.start, e.end())).collect(),
     };
     let mut edges: Vec<(Time, Id, bool)> = spans.iter().flat_map(|&(id, s, e)| [(s, id, true), (e, id, false)]).collect();
-    // À un même instant, la fin d'un événement vient avant le début du suivant.
+    // At the same time, an event's end comes before the next one's start.
     edges.sort_by_key(|&(t, _, start)| (t, start));
     edges
 }
 
-/// Points de montage : bords des événements et des fondus.
+/// Edit points: edges of events and fades.
 fn edit_points(p: &Project) -> Vec<Time> {
     let mut v = Vec::new();
     for e in p.video_tracks.iter().flat_map(|t| &t.events) {
@@ -1156,8 +1166,8 @@ fn event_name(p: &Project, id: Id) -> String {
     media.and_then(|m| p.media_item(m)).map_or("?".to_owned(), |m| m.name.clone())
 }
 
-/// Version suivante d'un projet : `film.rveg` → `film_01.rveg`, `film_01.rveg` → `film_02.rveg`
-/// (sans écraser un fichier qui existe).
+/// Next version of a project: `film.rveg` → `film_01.rveg`, `film_01.rveg` → `film_02.rveg`
+/// (without overwriting an existing file).
 pub(super) fn next_version(path: &Path) -> PathBuf {
     let stem = path.file_stem().map_or("projet".into(), |s| s.to_string_lossy().into_owned());
     let ext = path.extension().map_or(document::EXTENSION.into(), |e| e.to_string_lossy().into_owned());
@@ -1168,11 +1178,11 @@ pub(super) fn next_version(path: &Path) -> PathBuf {
     (n..)
         .map(|k| path.with_file_name(format!("{base}_{k:02}.{ext}")))
         .find(|p| !p.exists())
-        .expect("une version libre")
+        .expect("a free version number")
 }
 
-/// Instant tapé dans « Aller à » : `HH:MM:SS:II` (comme l'affichage), ou des heures, minutes et
-/// secondes (`1:30`, `90`, `12,5`).
+/// Time typed in "Go to": `HH:MM:SS:FF` (like the display), or hours, minutes and seconds
+/// (`1:30`, `90`, `12,5`).
 pub(super) fn parse_time(text: &str, rate: FrameRate) -> Option<Time> {
     let t = text.trim().replace(',', ".");
     if t.is_empty() {
@@ -1219,12 +1229,12 @@ mod tests {
         assert_eq!(parse_time("00:01:30:12", rate), Some(rate.time_of_frame(90 * 25 + 12)));
         assert_eq!(parse_time("1:30", rate), Some(Time::from_seconds(90.0)));
         assert_eq!(parse_time(" 12,4 ", rate), Some(rate.time_of_frame(310)));
-        // Entre deux images : la plus proche.
+        // Between two frames: the nearest.
         assert_eq!(parse_time("12.5", rate), Some(rate.time_of_frame(313)));
         assert_eq!(parse_time("00:00:01:25", rate), None);
         assert_eq!(parse_time("abc", rate), None);
         assert_eq!(parse_time("", rate), None);
-        // L'affichage se relit tel quel, même en 29,97.
+        // The display reads back as is, even at 29.97.
         let ntsc = FrameRate::FPS_29_97;
         let t = ntsc.time_of_frame(12_345);
         assert_eq!(parse_time(&ntsc.timecode(t), ntsc), Some(t));

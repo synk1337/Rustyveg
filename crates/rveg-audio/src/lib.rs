@@ -1,13 +1,13 @@
 //! # rveg-audio
 //!
-//! Audio de Rustyveg (priorité n°2, « SFX ») :
+//! Rustyveg audio (priority #2, "SFX"):
 //!
-//! - [`AudioBuffer`] : tampons planaires `f32` ;
-//! - [`source`] : contrat des médias audio + générateurs (synthé, tonalité, bruitages
-//!   whoosh/impact), exposés comme plug-ins ;
-//! - [`fx`] : effets de piste (gain, égaliseur, compresseur, porte de bruit, délai,
-//!   réverbération), séparés en *plug-in* (paramètres déclarés) et *processeur* (état DSP),
-//!   comme les standards CLAP/VST3.
+//! - [`AudioBuffer`]: planar `f32` buffers;
+//! - [`source`]: contract for audio media + generators (synth, tone, whoosh/impact sound
+//!   effects), exposed as plug-ins;
+//! - [`fx`]: track effects (gain, equalizer, compressor, noise gate, delay, reverb), split into
+//!   a *plug-in* (declared parameters) and a *processor* (DSP state), like the CLAP/VST3
+//!   standards.
 
 pub mod buffer;
 pub mod fx;
@@ -18,12 +18,12 @@ pub use buffer::AudioBuffer;
 pub use fx::{AudioContext, AudioFx, AudioProcessor};
 pub use source::{AudioGenerator, AudioSource};
 
-/// Décibels → gain linéaire (−96 dB et moins = silence).
+/// Decibels → linear gain (−96 dB and below = silence).
 pub fn db_to_gain(db: f32) -> f32 {
     if db <= -96.0 { 0.0 } else { 10f32.powf(db / 20.0) }
 }
 
-/// Gain linéaire → décibels (plancher à −120 dB).
+/// Linear gain → decibels (floor at −120 dB).
 pub fn gain_to_db(gain: f32) -> f32 {
     20.0 * gain.abs().max(1e-6).log10()
 }

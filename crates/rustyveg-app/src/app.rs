@@ -1,11 +1,13 @@
-//! Fenêtre principale : menus, aperçu et transport, timeline ; autour, les panneaux ancrables
-//! (voir `dock`).
+//! Main window: menus, preview and transport, timeline; around them, the dockable panels
+//! (see `dock`).
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rveg_core::Time;
+use rveg_core::i18n::{self, n_};
+use rveg_core::{tr, trn};
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::{Document, Id, Project, Quality, Runtime, document};
 use eframe::egui::{self, Color32, Key, Modifiers};
@@ -28,7 +30,7 @@ use crate::{inspector, keys, panels};
 
 mod commands;
 
-/// Ce qu'on peut glisser depuis les panneaux vers la timeline.
+/// What can be dragged from the panels onto the timeline.
 #[derive(Clone, Debug)]
 pub enum Payload {
     Media(Id),
@@ -37,83 +39,83 @@ pub enum Payload {
     Transition(&'static str),
 }
 
-/// Chaîne d'effets affichée dans le panneau « Effets ».
+/// Effect chain shown in the "Effects" panel.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FxTarget {
-    /// Un événement vidéo.
+    /// A video event.
     Event(Id),
     VideoTrack(Id),
     AudioTrack(Id),
-    /// Sortie vidéo du projet.
+    /// The project's video output.
     VideoOutput,
-    /// Bus maître audio.
+    /// Audio master bus.
     Master,
 }
 
-/// État partagé par tous les panneaux.
+/// State shared by all the panels.
 pub struct State {
     pub doc: Document,
     pub rt: Arc<Runtime>,
     rt_revision: u64,
     pub cursor: Time,
-    /// Le curseur a été déplacé par l'utilisateur (la lecture repart de là).
+    /// The cursor was moved by the user (playback restarts from there).
     pub cursor_moved: bool,
     pub selection: Vec<Id>,
     pub selected_track: Option<(Kind, usize)>,
     pub selected_media: Option<Id>,
     pub snapping: bool,
-    /// Édition ondulante (Ctrl+L) : ce qui suit un montage se décale avec lui.
+    /// Ripple editing (Ctrl+L): what follows an edit shifts along with it.
     pub ripple: edit::Ripple,
-    /// Portée choisie pour l'ondulation, retrouvée quand on la réactive.
+    /// Scope chosen for rippling, restored when it is turned back on.
     pub ripple_scope: edit::Ripple,
     pub status: String,
-    /// Modification « en direct » en cours (curseur d'un réglage…) : enregistrée dans
-    /// l'historique quand la souris est relâchée.
+    /// "Live" change in progress (slider of a setting…): recorded in the history when the mouse
+    /// is released.
     pub live_label: Option<&'static str>,
-    /// Événement affiché dans le panneau Pan/Crop (sinon : l'événement sélectionné).
+    /// Event shown in the Pan/Crop panel (otherwise: the selected event).
     pub pancrop: Option<Id>,
-    /// Chaîne affichée dans le panneau « Effets » (sinon : la sélection).
+    /// Chain shown in the "Effects" panel (otherwise: the selection).
     pub fx_target: Option<FxTarget>,
-    /// Panneaux à montrer (ou à basculer, `true`) à la fin de l'image.
+    /// Panels to show (or to toggle, `true`) at the end of the frame.
     pub tab_requests: Vec<(Tab, bool)>,
-    /// Fichiers choisis dans un panneau, importés par l'application à l'image suivante.
+    /// Files chosen in a panel, imported by the application on the next frame.
     pub import: Option<Vec<PathBuf>>,
-    /// Région de rendu (début < fin), tracée dans la bande au-dessus de la règle : l'export peut
-    /// s'y limiter, et la lecture en boucle la répète.
+    /// Render region (start < end), drawn in the band above the ruler: export can be limited to
+    /// it, and looped playback repeats it.
     pub region: Option<(Time, Time)>,
-    /// La région vient d'être tracée (ou choisie) : la tête de lecture est à son début et la
-    /// lecture s'arrête à sa fin. Placer le curseur ailleurs désactive ce mode.
+    /// The region has just been drawn (or chosen): the playhead is at its start and playback
+    /// stops at its end. Placing the cursor elsewhere turns this mode off.
     pub region_play: bool,
-    /// Cible du panneau Couleur choisie à la main (piste, sortie) ; sinon le clip.
+    /// Target of the Color panel chosen by hand (track, output); otherwise the clip.
     pub color_target: Option<FxTarget>,
-    /// Comparaison avant / après : position du rideau dans l'aperçu (0..1).
+    /// Before / after comparison: position of the curtain in the preview (0..1).
     pub compare: Option<f32>,
-    /// Image de la galerie montrée à gauche du rideau (à la place de l'« avant »).
+    /// Gallery frame shown to the left of the curtain (in place of the "before").
     pub compare_ref: Option<CompareRef>,
-    /// Demandes à la galerie (capture, égalisation), traitées à la fin de l'image.
+    /// Requests to the gallery (capture, matching), handled at the end of the frame.
     pub gallery_requests: Vec<GalleryRequest>,
-    /// Zébras sur les hautes lumières écrêtées de l'aperçu.
+    /// Zebras on the clipped highlights of the preview.
     pub zebra: bool,
-    /// Pipette en cours : le prochain clic dans l'aperçu mesure une couleur.
+    /// Eyedropper active: the next click in the preview measures a color.
     pub pick: Option<Pick>,
-    /// Étalonnage copié (« Coller » dans le panneau Couleur ou le menu d'un clip).
+    /// Copied color grade ("Paste" in the Color panel or a clip's menu).
     pub grade_clipboard: Option<rveg_video::color::Grade>,
-    /// Couche réglée dans le panneau Couleur : 0 = correction primaire, n = n-ième couche.
+    /// Layer adjusted in the Color panel: 0 = primary correction, n = n-th layer.
     pub color_layer: usize,
-    /// Fenêtre de cette couche réglée (poignées dans l'aperçu).
+    /// Window of that adjusted layer (handles in the preview).
     pub color_window: Option<usize>,
-    /// Masque de la couche montré dans l'aperçu.
+    /// Mask of the layer shown in the preview.
     pub mask_style: Option<rveg_video::secondary::MaskStyle>,
-    /// Suivi de mouvement des fenêtres (demandes, calcul en cours).
+    /// Motion tracking of the windows (requests, computation in progress).
     pub tracking: crate::tracker::Tracking,
-    /// Rognage au clavier (pavé 7 / 9, [ / ]) : l'événement et son bord (`true` : le début).
+    /// Keyboard trimming (numpad 7 / 9, [ / ]): the event and its edge (`true`: the start).
     pub trim_edge: Option<(Id, bool)>,
 }
 
 impl State {
     fn new(doc: Document) -> State {
         let rt = runtime_for(&doc);
-        // Région de rendu et curseur retrouvés tels qu'enregistrés avec le projet.
+        // Render region and cursor restored as saved with the project.
         let view = doc.view;
         State {
             rt_revision: doc.revision(),
@@ -150,20 +152,20 @@ impl State {
         }
     }
 
-    /// Montre un panneau (au premier plan dans son groupe, ou en fenêtre s'il était fermé).
+    /// Shows a panel (in front in its group, or as a window if it was closed).
     pub fn show_tab(&mut self, tab: Tab) {
         self.tab_requests.push((tab, false));
     }
 
-    /// Place le curseur (geste de l'utilisateur : la lecture limitée à la région s'arrête).
+    /// Places the cursor (user gesture: playback limited to the region stops).
     pub fn set_cursor(&mut self, t: Time) {
         self.cursor = t.max(Time::ZERO);
         self.cursor_moved = true;
         self.region_play = false;
     }
 
-    /// Région de rendu tracée ou choisie : la tête de lecture va à son début, et la lecture
-    /// s'arrêtera à sa fin (pour revenir à son début), tant que le curseur n'est pas déplacé.
+    /// Render region drawn or chosen: the playhead goes to its start, and playback will stop at
+    /// its end (to return to its start), as long as the cursor is not moved.
     pub fn use_region(&mut self) {
         if let Some((a, _)) = self.region {
             self.set_cursor(a);
@@ -171,8 +173,8 @@ impl State {
         }
     }
 
-    /// Remplace le projet pendant un geste (glisser), seulement s'il a changé : sinon l'aperçu
-    /// recommencerait son rendu à chaque image sans jamais l'afficher.
+    /// Replaces the project during a gesture (drag), only if it changed: otherwise the preview
+    /// would restart its render every frame without ever displaying it.
     pub fn set_live_project(&mut self, project: Project) {
         if project != self.doc.project {
             self.doc.project = project;
@@ -180,7 +182,7 @@ impl State {
         }
     }
 
-    /// Signale une modification en direct (voir `live_label`).
+    /// Signals a live change (see `live_label`).
     pub fn live(&mut self, label: &'static str) {
         self.doc.touch();
         self.live_label = Some(label);
@@ -197,7 +199,7 @@ impl State {
         }
     }
 
-    /// Fractionne au curseur (S) : les événements sélectionnés, ou à défaut tous ceux sous le curseur.
+    /// Splits at the cursor (S): the selected events, or failing that all those under the cursor.
     pub fn split_selection(&mut self) {
         let t = snap_to_frame(self.cursor, self.doc.project.settings.frame_rate);
         let under = |p: &Project, id: Id| edit::span(p, id).is_some_and(|(s, e, _)| s < t && t < e);
@@ -207,13 +209,13 @@ impl State {
             targets = p.video_tracks.iter().flat_map(|tr| tr.events.iter().map(|e| e.id)).chain(p.audio_tracks.iter().flat_map(|tr| tr.events.iter().map(|e| e.id))).filter(|id| under(p, *id)).collect();
         }
         if targets.is_empty() {
-            self.status = "Rien à fractionner sous le curseur".into();
+            self.status = tr!("Nothing to split under the cursor").into();
             return;
         }
         let mut right = Vec::new();
-        self.doc.edit("Fractionner", |p| {
+        self.doc.edit(n_("Split"), |p| {
             for id in &targets {
-                // Un membre de groupe a pu être coupé avec le précédent.
+                // A group member may have been cut along with the previous one.
                 if under(p, *id) {
                     right.extend(edit::split(p, *id, t));
                 }
@@ -228,13 +230,13 @@ impl State {
         }
         let ids = std::mem::take(&mut self.selection);
         let ripple = self.ripple;
-        self.doc.edit(if ripple.is_on() { "Supprimer en ondulant" } else { "Supprimer" }, |p| edit::delete_ripple(p, &ids, ripple));
+        self.doc.edit(if ripple.is_on() { n_("Ripple delete") } else { n_("Delete") }, |p| edit::delete_ripple(p, &ids, ripple));
         if self.pancrop.is_some_and(|id| ids.contains(&id)) {
             self.pancrop = None;
         }
     }
 
-    /// Ctrl+L : active ou coupe l'édition ondulante (avec la dernière portée choisie).
+    /// Ctrl+L: turns ripple editing on or off (with the last chosen scope).
     pub fn toggle_ripple(&mut self) {
         self.set_ripple(if self.ripple.is_on() { edit::Ripple::Off } else { self.ripple_scope });
     }
@@ -245,14 +247,14 @@ impl State {
             self.ripple_scope = mode;
         }
         self.status = match mode {
-            edit::Ripple::Off => "Édition ondulante désactivée".into(),
-            m => format!("Édition ondulante : {}  ·  supprimer referme le trou, rogner ou déplacer entraîne la suite, poser un média l'insère (Ctrl+L)", m.label().to_lowercase()),
+            edit::Ripple::Off => tr!("Ripple editing off").into(),
+            m => tr!("Ripple editing: {mode}  ·  deleting closes the gap, trimming or moving pulls what follows, dropping media inserts it (Ctrl+L)", mode = m.label().to_lowercase()),
         };
     }
 
     pub fn group_selection(&mut self) {
         let ids = self.selection.clone();
-        self.doc.edit("Grouper", |p| {
+        self.doc.edit(n_("Group"), |p| {
             let g = p.new_id();
             for id in &ids {
                 set_group(p, *id, Some(g));
@@ -262,7 +264,7 @@ impl State {
 
     pub fn ungroup_selection(&mut self) {
         let ids: Vec<Id> = self.selection.iter().flat_map(|id| edit::with_group(&self.doc.project, *id)).collect();
-        self.doc.edit("Dégrouper", |p| {
+        self.doc.edit(n_("Ungroup"), |p| {
             for id in &ids {
                 set_group(p, *id, None);
             }
@@ -282,41 +284,41 @@ pub(crate) const VIDEO_EXT: [&str; 14] = ["mp4", "mov", "m4v", "mkv", "avi", "we
 pub(crate) const IMAGE_EXT: [&str; 9] = ["png", "jpg", "jpeg", "bmp", "tif", "tiff", "webp", "tga", "gif"];
 const AUDIO_EXT: [&str; 10] = ["wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "aif", "aiff", "wma"];
 
-/// Images par seconde que l'aperçu calcule au plus pendant la lecture (l'écran n'en montre pas plus).
+/// Frames per second that the preview computes at most during playback (the screen shows no more).
 const PREVIEW_MAX_FPS: f64 = 120.0;
 
-/// Pendant la lecture à `speed`, l'aperçu ne calcule qu'une image sur `preview_step` (sur une
-/// grille fixe, pour que le cache et l'aperçu en RAM servent d'une image à l'autre).
+/// During playback at `speed`, the preview only computes one frame out of `preview_step` (on a
+/// fixed grid, so that the cache and the RAM preview serve from one frame to the next).
 fn preview_step(rate: rveg_core::FrameRate, speed: f64) -> i64 {
     (rate.fps() * speed.abs().max(1.0) / PREVIEW_MAX_FPS).ceil().max(1.0) as i64
 }
-/// Navette : vitesse maximale (L ou J répétés) et ralenti (K + J ou L).
+/// Shuttle: maximum speed (repeated L or J) and slow motion (K + J or L).
 const MAX_SHUTTLE: f64 = 8.0;
 const SLOW_SHUTTLE: f64 = 0.25;
 
-/// Vitesse de navette affichée : « ×¼ », « ×2 »…
+/// Displayed shuttle speed: "×¼", "×2"…
 fn speed_label(speed: f64) -> String {
     let s = speed.abs();
     if (s - 0.25).abs() < 1e-9 { "×¼".to_owned() } else if (s - 0.5).abs() < 1e-9 { "×½".to_owned() } else { format!("×{s}") }
 }
 
-/// Boîte de dialogue d'import : vidéos, images et sons.
+/// Import dialog: videos, images and sounds.
 pub fn pick_media() -> Option<Vec<PathBuf>> {
     let all: Vec<&str> = VIDEO_EXT.iter().chain(&IMAGE_EXT).chain(&AUDIO_EXT).copied().collect();
     rfd::FileDialog::new()
-        .set_title("Importer des médias")
-        .add_filter("Médias", &all)
-        .add_filter("Vidéos", &VIDEO_EXT)
-        .add_filter("Images", &IMAGE_EXT)
-        .add_filter("Sons", &AUDIO_EXT)
-        .add_filter("Tous les fichiers", &["*"])
+        .set_title(tr!("Import media"))
+        .add_filter(tr!("Media files"), &all)
+        .add_filter(tr!("Video files"), &VIDEO_EXT)
+        .add_filter(tr!("Image files"), &IMAGE_EXT)
+        .add_filter(tr!("Audio files"), &AUDIO_EXT)
+        .add_filter(tr!("All files"), &["*"])
         .pick_files()
 }
 
-/// « 29,97 », « 25 »…
+/// "29.97", "25"… (the decimal separator follows the language).
 pub fn fps_label(rate: rveg_core::FrameRate) -> String {
     let fps = rate.fps();
-    if (fps - fps.round()).abs() < 1e-6 { format!("{}", fps.round()) } else { format!("{fps:.3}").trim_end_matches('0').replace('.', ",") }
+    if (fps - fps.round()).abs() < 1e-6 { format!("{}", fps.round()) } else { i18n::decimal(fps, 3).trim_end_matches('0').to_owned() }
 }
 
 fn runtime_for(doc: &Document) -> Runtime {
@@ -338,11 +340,16 @@ impl QualityMode {
     const ALL: [QualityMode; 4] = [QualityMode::Draft, QualityMode::Preview, QualityMode::Good, QualityMode::Best];
 
     fn label(self) -> &'static str {
+        i18n::tr(self.name())
+    }
+
+    /// English name (capture report).
+    fn name(self) -> &'static str {
         match self {
-            QualityMode::Draft => "Brouillon (¼)",
-            QualityMode::Preview => "Aperçu (½)",
-            QualityMode::Good => "Bonne (pleine)",
-            QualityMode::Best => "Optimale (pleine + flou)",
+            QualityMode::Draft => n_("Draft (¼)"),
+            QualityMode::Preview => n_("Preview (½)"),
+            QualityMode::Good => n_("Good (full)"),
+            QualityMode::Best => n_("Best (full + blur)"),
         }
     }
 
@@ -356,14 +363,14 @@ impl QualityMode {
     }
 }
 
-/// Action en attente d'une réponse à « Enregistrer les modifications ? ».
+/// Action waiting for an answer to "Save changes?".
 enum Pending {
-    /// Nouveau projet ; `properties` : ouvrir ensuite ses propriétés (Ctrl+N, comme Vegas).
+    /// New project; `properties`: then open its properties (Ctrl+N, like Vegas).
     New { properties: bool },
     Open(Option<PathBuf>),
     Demo,
     Quit,
-    /// Lancer l'installeur vérifié d'une nouvelle version, puis fermer.
+    /// Run the verified installer of a new version, then close.
     Update(PathBuf),
 }
 
@@ -380,7 +387,7 @@ pub struct App {
     gallery: Gallery,
     updater: Updater,
     quality: QualityMode,
-    /// Carte graphique (rendu de l'aperçu et de l'export), ouverte en arrière-plan.
+    /// GPU (rendering of the preview and the export), opened in the background.
     gpu: gpu::Shared,
     snapshot: (u64, Arc<Project>),
     autosave: (Instant, (u64, Option<(Time, Time)>)),
@@ -388,44 +395,44 @@ pub struct App {
     allow_close: bool,
     fit: bool,
     loop_playback: bool,
-    /// Ralenti en cours (K maintenu avec J ou L) : relâcher met en pause.
+    /// Slow motion in progress (K held with J or L): releasing pauses.
     slow_shuttle: bool,
     export: ExportDialog,
-    /// Vérification automatique : capture d'écran PNG puis fermeture (`RUSTYVEG_CAPTURE`).
+    /// Automated check: PNG screenshot then close (`RUSTYVEG_CAPTURE`).
     capture: Option<Capture>,
-    /// Fenêtre des raccourcis (F1).
+    /// Shortcuts window (F1).
     help: bool,
-    /// « Aller à » (Ctrl+G) : texte tapé, et le champ a-t-il déjà reçu le focus.
+    /// "Go to" (Ctrl+G): typed text, and whether the field has already received focus.
     goto: Option<(String, bool)>,
-    /// Alt+D tapé à cet instant : la touche suivante choisit une disposition.
+    /// Alt+D typed at this moment: the next key chooses a layout.
     layout_chord: Option<f64>,
-    /// Événements copiés (Ctrl+C), gardés d'un projet à l'autre.
+    /// Copied events (Ctrl+C), kept from one project to the next.
     clipboard: Option<commands::EventClip>,
-    /// Régions précédentes (Retour arrière), la plus récente à la fin.
+    /// Previous regions (Backspace), the most recent at the end.
     regions: Vec<(Time, Time)>,
-    /// Région connue à la fin du dernier geste.
+    /// Region known at the end of the last gesture.
     settled_region: Option<(Time, Time)>,
-    /// Aperçu du curseur (pavé 0) : la lecture s'arrête à cet instant.
+    /// Cursor preview (numpad 0): playback stops at that time.
     preview_until: Option<Time>,
-    /// Aperçu en RAM (Maj+B) en calcul : le passage à lire une fois prêt.
+    /// RAM preview (Shift+B) being computed: the span to play once ready.
     ram_play: Option<commands::RamPlay>,
-    /// Fichiers glissés depuis l'Explorateur (fantôme sur la timeline).
+    /// Files dragged from Explorer (ghost on the timeline).
     files: Files,
-    /// Premier média d'un projet neuf : proposer de régler le projet sur lui.
+    /// First media of a new project: offer to match the project to it.
     match_offer: Option<MatchOffer>,
 }
 
-/// Réglages qu'un projet neuf pourrait prendre de son premier média.
+/// Settings that a new project could take from its first media.
 struct MatchOffer {
     name: String,
     width: u32,
     height: u32,
-    /// Cadence de la vidéo (`None` : image fixe, la cadence du projet ne change pas).
+    /// Video frame rate (`None`: still image, the project's rate does not change).
     rate: Option<rveg_core::FrameRate>,
 }
 
 struct Capture {
-    /// Entrées simulées (`RUSTYVEG_SCRIPT`), une étape par image.
+    /// Simulated inputs (`RUSTYVEG_SCRIPT`), one step per frame.
     script: std::collections::VecDeque<String>,
     modifiers: Modifiers,
     shot: Option<PathBuf>,
@@ -433,12 +440,12 @@ struct Capture {
     frames: u32,
     min_frames: u32,
     requested: bool,
-    /// Fichiers « glissés depuis l'Explorateur » (`hoverfile`), et la position de la souris.
+    /// Files "dragged from Explorer" (`hoverfile`), and the mouse position.
     files: Vec<PathBuf>,
     file_pos: Option<egui::Pos2>,
 }
 
-/// Fichier « lâché » par une vérification automatique (`dropfile`).
+/// File "dropped" by an automated check (`dropfile`).
 #[derive(Debug)]
 struct ScriptedFile(PathBuf);
 
@@ -453,9 +460,11 @@ impl egui::DroppedFile for ScriptedFile {
 }
 
 impl App {
-    /// `path` : projet à ouvrir ; sinon un projet vide, ou celui de démonstration si `demo`
-    /// (développement : `--demo`).
+    /// `path`: project to open; otherwise an empty project, or the demo one if `demo`
+    /// (development: `--demo`).
     pub fn new(cc: &eframe::CreationContext<'_>, path: Option<PathBuf>, demo: bool) -> App {
+        // The language first: everything built below (status, audio device) speaks it.
+        crate::lang::init(&cc.egui_ctx);
         style(&cc.egui_ctx);
         let empty = || Document::new(Project::new(Default::default()));
         let (doc, status) = match path {
@@ -464,17 +473,17 @@ impl App {
                     let status = opened_status(&p, &d);
                     (d, status)
                 }
-                Err(e) => (empty(), format!("Impossible d'ouvrir {} : {e}", p.display())),
+                Err(e) => (empty(), tr!("Could not open {path}: {error}", path = p.display(), error = e)),
             },
-            None if demo => (demo_doc(), "Projet de démonstration : Espace pour lire, S pour fractionner, Ctrl+Z pour annuler, F1 pour les raccourcis".into()),
-            None => (empty(), "Nouveau projet : importez un média (Ctrl+I, ou glissez-le depuis l'Explorateur) · Ctrl+O : ouvrir un projet · F1 : raccourcis".into()),
+            None if demo => (demo_doc(), tr!("Demo project: Space to play, S to split, Ctrl+Z to undo, F1 for shortcuts").into()),
+            None => (empty(), tr!("New project: import media (Ctrl+I, or drag it from File Explorer) · Ctrl+O: open a project · F1: shortcuts").into()),
         };
         let mut st = State::new(doc);
         st.status = status;
         let snapshot = Arc::new(st.doc.project.clone());
         let playback = Playback::new(snapshot.clone(), st.rt.clone());
         let audio = playback.device.clone();
-        st.status = format!("{}   ·   Audio : {audio}", st.status);
+        st.status = tr!("{status}   ·   Audio: {device}", status = st.status, device = audio);
         let updater = Updater::new(std::env::var_os("RUSTYVEG_CAPTURE").is_none());
         let gpu = gpu::Shared::open(&cc.egui_ctx, updater.prefs().gpu);
         let mut app = App {
@@ -484,7 +493,7 @@ impl App {
             preview: Preview::new(&cc.egui_ctx, gpu.clone()),
             playback,
             pancrop: PanCropEditor::default(),
-            // Les vérifications automatiques partent toujours de la disposition par défaut.
+            // Automated checks always start from the default layout.
             dock: Dock::load(std::env::var_os("RUSTYVEG_CAPTURE").is_none()),
             mixer: Mixer::default(),
             color: ColorPanel::new(),
@@ -528,17 +537,18 @@ impl App {
         app
     }
 
-    /// État de départ pour les vérifications automatiques : `select:N` (N-ième événement
-    /// vidéo), `audio:N`, `track:N`, `media:N`, `cursor:SECONDES`, `pancrop`, `play`, `quality:N`,
-    /// `new` (projet vide), `import:FICHIER`, `adapt` / `keep` (réponse à « Régler le projet
-    /// sur ce média ? »), `place` (média sélectionné au curseur),
-    /// `export:FICHIER`, `wait:N` ; couleur : `color`, `scopes:N`, `compare:F`, `zebra`, `output`,
-    /// `hdr:CRÊTE` (sortie HDR10 PQ, 1000 cd/m² par défaut), `hlg:CRÊTE` (sortie HLG),
-    /// `layout:N` (disposition toute prête), `looks` (section des looks ouverte), `look:N` (le N-ième
-    /// look sur l'événement sélectionné), `grade:exposure=1,saturation=1.2` (`layer=sec|ellipse|…` : voir `color_ui::apply_text`),
-    /// `pick` (pipette), `qpick` (pipette du qualificateur), `clayer:N` (couche réglée), `cwin:N`
-    /// (fenêtre réglée), `trackfwd`, `trackback`, `trackone` (suivre cette fenêtre), `mask`,
-    /// `matte` (vue du masque), `curve:N`. Les chemins ne doivent pas contenir d'espace.
+    /// Starting state for automated checks: `select:N` (N-th video event),
+    /// `audio:N`, `track:N`, `media:N`, `cursor:SECONDS`, `pancrop`, `play`, `quality:N`,
+    /// `new` (empty project), `import:FILE`, `adapt` / `keep` (answer to "Match project settings to
+    /// this media?"), `place` (selected media at the cursor),
+    /// `export:FILE`, `wait:N`; color: `color`, `scopes:N`, `compare:F`, `zebra`, `output`,
+    /// `hdr:PEAK` (HDR10 PQ output, 1000 cd/m² by default), `hlg:PEAK` (HLG output),
+    /// `layout:N` (ready-made layout), `looks` (looks section open), `look:N` (the N-th look on the
+    /// selected event), `grade:exposure=1,saturation=1.2` (`layer=sec|ellipse|…`: see
+    /// `color_ui::apply_text`),
+    /// `pick` (eyedropper), `qpick` (qualifier eyedropper), `clayer:N` (adjusted layer), `cwin:N`
+    /// (adjusted window), `trackfwd`, `trackback`, `trackone` (track that window), `mask`,
+    /// `matte` (mask view), `curve:N`. Paths must not contain spaces.
     fn with_setup(mut self, ctx: &egui::Context, setup: String) -> App {
         for token in setup.split_whitespace() {
             let (k, v) = token.split_once(':').unwrap_or((token, ""));
@@ -547,13 +557,13 @@ impl App {
             match k {
                 "new" => self.replace_document(Document::new(Project::new(Default::default()))),
                 "import" => self.import_files(vec![PathBuf::from(v)], ctx, None),
-                // Réponse à « Régler le projet sur ce média ? ».
+                // Answer to "Match project settings to this media?".
                 "adapt" => self.answer_match(true),
                 "keep" => self.answer_match(false),
                 "place" => {
                     if let Some(m) = self.st.selected_media {
                         let (rt, at) = (self.st.rt.clone(), self.st.cursor);
-                        self.st.doc.edit("Placer", |p| {
+                        self.st.doc.edit(n_("Place"), |p| {
                             edit::place_media(p, &rt, m, at, 0, 0);
                         });
                         self.fit = true;
@@ -580,9 +590,9 @@ impl App {
                 "gallery" => self.st.show_tab(Tab::Gallery),
                 "looks" => self.color.looks.open = true,
                 "look" => {
-                    // look:N : le N-ième look sur l'événement sélectionné.
+                    // look:N: the N-th look on the selected event.
                     if let Some(id) = self.st.selection.first().copied() {
-                        self.st.doc.edit("Appliquer un look", |p| {
+                        self.st.doc.edit(n_("Apply look"), |p| {
                             if let Some(e) = edit::video_event_mut(p, id) {
                                 rveg_video::looks::apply(e.grade.get_or_insert_with(Default::default), &rveg_video::looks::LOOKS[n.min(rveg_video::looks::LOOKS.len() - 1)]);
                             }
@@ -595,7 +605,7 @@ impl App {
                 "stillcmp" => self.gallery.auto.push(crate::gallery::Auto::Compare),
                 "stillmatch" => self.gallery.auto.push(crate::gallery::Auto::Match),
                 "matchto" => {
-                    // matchto:N : égaliser la sélection sur le N-ième événement vidéo.
+                    // matchto:N: match the selection to the N-th video event.
                     if let Some(reference) = p.video_tracks.iter().flat_map(|t| &t.events).nth(n).map(|e| e.id) {
                         let targets = self.st.selection.iter().copied().filter(|id| *id != reference).collect();
                         self.st.gallery_requests.push(GalleryRequest::MatchToEvent { reference, targets });
@@ -607,7 +617,7 @@ impl App {
                     let peak = v.parse().unwrap_or(1000.0);
                     let mut s = self.st.doc.project.settings.clone();
                     s.hdr = Some(rveg_video::color::Hdr { transfer, peak });
-                    self.st.doc.edit("Sortie HDR", |p| p.settings = s);
+                    self.st.doc.edit(n_("HDR output"), |p| p.settings = s);
                 }
                 "output" => self.st.color_target = Some(FxTarget::VideoOutput),
                 "grade" => color_ui::apply_text(&mut self.st, v),
@@ -616,7 +626,7 @@ impl App {
                 "clayer" => self.st.color_layer = n,
                 "cwin" => self.st.color_window = Some(n),
                 "trackfwd" | "trackback" | "trackone" => {
-                    // Suivre la fenêtre réglée de la couche réglée, sur le clip du panneau Couleur.
+                    // Track the adjusted window of the adjusted layer, on the Color panel's clip.
                     if let (Some(FxTarget::Event(event)), Some(layer)) = (color_ui::color_target(&self.st), self.st.color_layer.checked_sub(1)) {
                         let target = crate::tracker::TrackTarget { event, layer, window: self.st.color_window.unwrap_or(0) };
                         self.st.tracking.requests.push(crate::tracker::TrackRequest { target, forward: k != "trackback", single: k == "trackone" });
@@ -627,10 +637,10 @@ impl App {
                 "matte" => self.st.mask_style = Some(rveg_video::secondary::MaskStyle::Matte),
                 "curve" => self.color.curve = rveg_video::color::CurveKind::ALL[n.min(8)],
                 "solo" => {
-                    self.st.doc.edit("Solo", |p| p.audio_tracks.get_mut(n).into_iter().for_each(|t| t.solo = true));
+                    self.st.doc.edit(n_("Solo"), |p| p.audio_tracks.get_mut(n).into_iter().for_each(|t| t.solo = true));
                 }
                 "vsolo" => {
-                    self.st.doc.edit("Solo", |p| p.video_tracks.get_mut(n).into_iter().for_each(|t| t.solo = true));
+                    self.st.doc.edit(n_("Solo"), |p| p.video_tracks.get_mut(n).into_iter().for_each(|t| t.solo = true));
                 }
                 "region" => {
                     let (a, b) = v.split_once('-').unwrap_or((v, v));
@@ -677,22 +687,22 @@ impl App {
         self.playback.update(p, self.st.rt.clone());
     }
 
-    /// Exécute une action qui ferme le projet courant (après confirmation éventuelle).
+    /// Runs an action that closes the current project (after confirmation if needed).
     fn run(&mut self, action: Pending, ctx: &egui::Context) {
         match action {
             Pending::New { properties } => {
                 self.replace_document(Document::new(Project::new(Default::default())));
-                self.st.status = "Nouveau projet : importez un média ou ajoutez un générateur (panneau de gauche)".into();
+                self.st.status = tr!("New project: import media or add a generator (left panel)").into();
                 if properties {
                     self.st.show_tab(Tab::Project);
                 }
             }
             Pending::Demo => {
                 self.replace_document(demo_doc());
-                self.st.status = "Projet de démonstration".into();
+                self.st.status = tr!("Demo project").into();
             }
             Pending::Open(path) => {
-                let path = path.or_else(|| rfd::FileDialog::new().add_filter("Projet Rustyveg", &[document::EXTENSION]).pick_file());
+                let path = path.or_else(|| rfd::FileDialog::new().add_filter(tr!("Rustyveg project"), &[document::EXTENSION]).pick_file());
                 if let Some(path) = path {
                     match Document::open(&path) {
                         Ok(d) => {
@@ -700,7 +710,7 @@ impl App {
                             self.replace_document(d);
                             self.st.status = status;
                         }
-                        Err(e) => self.st.status = format!("Impossible d'ouvrir : {e}"),
+                        Err(e) => self.st.status = tr!("Could not open: {error}", error = e),
                     }
                 }
             }
@@ -713,7 +723,7 @@ impl App {
                     self.allow_close = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
-                Err(e) => self.updater.failed(format!("Impossible de lancer l'installeur : {e}")),
+                Err(e) => self.updater.failed(tr!("Could not start the installer: {error}", error = e)),
             },
         }
     }
@@ -729,7 +739,7 @@ impl App {
     fn save(&mut self, save_as: bool) -> bool {
         let path = match (&self.st.doc.path, save_as) {
             (Some(p), false) => Some(p.clone()),
-            _ => rfd::FileDialog::new().add_filter("Projet Rustyveg", &[document::EXTENSION]).set_file_name(format!("projet.{}", document::EXTENSION)).save_file(),
+            _ => rfd::FileDialog::new().add_filter(tr!("Rustyveg project"), &[document::EXTENSION]).set_file_name(format!("{}.{}", i18n::trc("file name", "project"), document::EXTENSION)).save_file(),
         };
         let Some(path) = path else { return false };
         self.save_to(path)
@@ -742,18 +752,18 @@ impl App {
         self.st.doc.view = document::View { region: self.st.region, cursor: self.st.cursor };
         match self.st.doc.save_as(&path) {
             Ok(()) => {
-                self.st.status = format!("Enregistré : {}", path.display());
+                self.st.status = tr!("Saved: {path}", path = path.display());
                 true
             }
             Err(e) => {
-                self.st.status = format!("Échec de l'enregistrement : {e}");
+                self.st.status = tr!("Save failed: {error}", error = e);
                 false
             }
         }
     }
 
-    /// Importe des fichiers dans les médias du projet ; `spot` : les poser aussi sur la timeline,
-    /// à la suite les uns des autres (fichiers lâchés sur les pistes). Un projet `.rveg` s'ouvre.
+    /// Imports files into the project's media; `spot`: also place them on the timeline,
+    /// one after another (files dropped on the tracks). A `.rveg` project is opened.
     fn import_files(&mut self, paths: Vec<PathBuf>, ctx: &egui::Context, spot: Option<DropSpot>) {
         if let Some(project) = paths.iter().find(|p| file_drop::is_project(p)) {
             self.request(Pending::Open(Some(project.clone())), ctx);
@@ -762,25 +772,25 @@ impl App {
         if paths.is_empty() {
             return;
         }
-        // Projet neuf (ni média ni événement) : on proposera de le régler sur son premier média.
+        // New project (no media or events): offer to match it to its first media.
         let p = &self.st.doc.project;
         let fresh = p.media.is_empty() && p.video_tracks.iter().all(|t| t.events.is_empty()) && p.audio_tracks.iter().all(|t| t.events.is_empty());
         let label = match (spot.is_some(), paths.len()) {
-            (true, 1) => "Ajouter un média",
-            (true, _) => "Ajouter des médias",
-            (false, 1) => "Importer un média",
-            (false, _) => "Importer des médias",
+            (true, 1) => n_("Add media file"),
+            (true, _) => n_("Add media files"),
+            (false, 1) => n_("Import media file"),
+            (false, _) => n_("Import media files"),
         };
-        // Une seule étape d'annulation : import, ouverture des fichiers, pose.
-        self.st.doc.checkpoint("Modification");
+        // A single undo step: import, opening the files, placement.
+        self.st.doc.checkpoint(n_("Change"));
         let before = self.st.doc.project.clone();
         let mut ids = Vec::new();
         for path in &paths {
-            let name = path.file_name().map_or("média".into(), |n| n.to_string_lossy().into_owned());
+            let name = path.file_name().map_or(tr!("media").into(), |n| n.to_string_lossy().into_owned());
             ids.push((self.st.doc.project.add_media(&name, rveg_engine::MediaSource::File { path: path.clone() }), name));
         }
         self.st.doc.touch();
-        // Ouverture (en parallèle) : lecture des en-têtes et décodage du son.
+        // Opening (in parallel): reading the headers and decoding the sound.
         self.st.sync_runtime();
         let rt = self.st.rt.clone();
         let mut placed = Vec::new();
@@ -794,23 +804,25 @@ impl App {
             }
         }
         self.st.doc.commit(label, before);
-        let errors: Vec<String> = ids.iter().filter_map(|(id, name)| rt.error(*id).map(|e| format!("{name} : {e}"))).collect();
+        let errors: Vec<String> = ids.iter().filter_map(|(id, name)| rt.error(*id).map(|e| tr!("{name}: {error}", name = name, error = e))).collect();
         self.st.selected_media = ids.last().map(|(id, _)| *id);
         if !placed.is_empty() {
             self.st.selection = placed.clone();
         }
         self.st.status = if let Some(e) = errors.first() {
-            if errors.len() > 1 { format!("{e} (et {} autre(s) problème(s))", errors.len() - 1) } else { e.clone() }
+            if errors.len() > 1 { trn!("{error} (and {n} other problem)", "{error} (and {n} other problems)", errors.len() - 1, error = e) } else { e.clone() }
         } else {
-            let what = if ids.len() == 1 { format!("« {} »", ids[0].1) } else { format!("{} médias", ids.len()) };
+            let n = ids.len();
             match (placed.is_empty(), self.st.ripple.is_on()) {
-                (true, _) if ids.len() == 1 => format!("{what} importé : glissez-le sur la timeline"),
-                (true, _) => format!("{what} importés : glissez-les sur la timeline"),
-                (false, false) => format!("{what} ajouté(s) à la timeline"),
-                (false, true) => format!("{what} inséré(s) : la suite a reculé d'autant (édition ondulante)"),
+                (true, _) if n == 1 => tr!("“{name}” imported: drag it onto the timeline", name = ids[0].1),
+                (true, _) => trn!("{n} media file imported: drag it onto the timeline", "{n} media files imported: drag them onto the timeline", n),
+                (false, false) if n == 1 => tr!("“{name}” added to the timeline", name = ids[0].1),
+                (false, false) => trn!("{n} media file added to the timeline", "{n} media files added to the timeline", n),
+                (false, true) if n == 1 => tr!("“{name}” inserted: what follows shifted to make room (ripple editing)", name = ids[0].1),
+                (false, true) => trn!("{n} media file inserted: what follows shifted to make room (ripple editing)", "{n} media files inserted: what follows shifted to make room (ripple editing)", n),
             }
         };
-        // Comme Vegas : le premier média d'un projet neuf propose ses réglages (taille, cadence).
+        // Like Vegas: the first media of a new project offers its settings (size, frame rate).
         if fresh {
             let settings = &self.st.doc.project.settings;
             self.match_offer = ids
@@ -824,8 +836,8 @@ impl App {
     fn toggle_play(&mut self) {
         if self.playback.is_playing() {
             self.playback.stop();
-            // Comme Vegas : Espace arrête et ramène le curseur au point de départ (le début de la
-            // région, si on la lisait : elle reste active).
+            // Like Vegas: Space stops and returns the cursor to the starting point (the start of the
+            // region, if it was playing: it stays active).
             let region_play = self.st.region_play;
             self.st.set_cursor(self.playback.started_at);
             self.st.region_play = region_play;
@@ -834,8 +846,8 @@ impl App {
         }
     }
 
-    /// Lecture depuis `from` à la vitesse `speed` (1 = normale, négative = marche arrière). Au
-    /// bout du projet, l'avant repart du début ; au début, l'arrière repart de la fin.
+    /// Playback from `from` at `speed` (1 = normal, negative = reverse). At the end of the
+    /// project, forward restarts from the start; at the start, reverse restarts from the end.
     fn start_play(&mut self, from: Time, speed: f64) {
         let end = self.st.doc.project.duration();
         let from = if speed > 0.0 && from >= end {
@@ -856,26 +868,26 @@ impl App {
         self.st.cursor_moved = false;
     }
 
-    /// J / L : part dans ce sens, ou accélère si l'on y va déjà (×1, ×2, ×4, ×8).
+    /// J / L: starts in that direction, or speeds up if already going that way (×1, ×2, ×4, ×8).
     fn shuttle(&mut self, direction: f64) {
         let current = if self.playback.is_playing() { self.playback.speed() } else { 0.0 };
         let speed = if current * direction > 0.0 && current.abs() >= 1.0 { (current.abs() * 2.0).min(MAX_SHUTTLE) * direction } else { direction };
         self.shuttle_at(speed);
     }
 
-    /// Navette à la vitesse `speed`, depuis la position actuelle.
+    /// Shuttle at `speed`, from the current position.
     fn shuttle_at(&mut self, speed: f64) {
         let from = if self.playback.is_playing() { self.playback.position() } else { self.st.cursor };
         self.start_play(from, speed);
-        self.st.status = format!(
-            "Navette {} {}{}  ·  L : avant / plus vite · J : arrière · K : pause · K + J ou L maintenus : ralenti",
-            if speed < 0.0 { "arrière" } else { "avant" },
-            speed_label(speed),
-            if speed.abs() > crate::playback::MAX_AUDIBLE_SPEED { " (sans le son)" } else { "" }
+        self.st.status = tr!(
+            "Shuttle {direction} {speed}{muted}  ·  L: forward / faster · J: reverse · K: pause · hold K + J or L: slow motion",
+            direction = if speed < 0.0 { i18n::trc("shuttle", "reverse") } else { i18n::trc("shuttle", "forward") },
+            speed = speed_label(speed),
+            muted = if speed.abs() > crate::playback::MAX_AUDIBLE_SPEED { tr!(" (no sound)") } else { "" }
         );
     }
 
-    /// K / Entrée : pause, le curseur reste où en est la lecture.
+    /// K / Enter: pause, the cursor stays where playback is.
     fn pause_here(&mut self) {
         let rate = self.st.doc.project.settings.frame_rate;
         self.playback.stop();
@@ -888,14 +900,14 @@ impl App {
     }
 
     fn undo(&mut self) {
-        // Pendant un suivi, Ctrl+Z l'arrête et l'annule en entier (et seulement lui).
+        // During tracking, Ctrl+Z stops it and undoes it entirely (and only it).
         if crate::tracker::cancel(&mut self.st) == Some(false) {
-            self.st.status = "Suivi annulé".into();
+            self.st.status = tr!("Tracking canceled").into();
             return;
         }
         match self.st.doc.undo() {
-            Some(l) => self.st.status = format!("Annulé : {l}"),
-            None => self.st.status = "Rien à annuler".into(),
+            Some(l) => self.st.status = tr!("Undone: {action}", action = i18n::tr(&l)),
+            None => self.st.status = tr!("Nothing to undo").into(),
         }
         self.clean_selection();
     }
@@ -903,8 +915,8 @@ impl App {
     fn redo(&mut self) {
         crate::tracker::cancel(&mut self.st);
         match self.st.doc.redo() {
-            Some(l) => self.st.status = format!("Rétabli : {l}"),
-            None => self.st.status = "Rien à rétablir".into(),
+            Some(l) => self.st.status = tr!("Redone: {action}", action = i18n::tr(&l)),
+            None => self.st.status = tr!("Nothing to redo").into(),
         }
         self.clean_selection();
     }
@@ -931,121 +943,121 @@ impl App {
 
     fn menu_bar(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        // Une entrée de menu : son texte, la touche de la commande, et la commande elle-même.
+        // A menu entry: its text, the command's key, and the command itself.
         let item = |ui: &mut egui::Ui, text: &str, cmd: Cmd| ui.button(format!("{text}\t{}", keys::key_of(cmd))).clicked();
         let mut run: Option<Cmd> = None;
         egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button("Fichier", |ui| {
-                for (text, cmd) in [("Nouveau…", Cmd::NewProject), ("Ouvrir…", Cmd::Open)] {
+            ui.menu_button(i18n::trc("menu", "File"), |ui| {
+                for (text, cmd) in [(tr!("New…"), Cmd::NewProject), (tr!("Open…"), Cmd::Open)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
                 }
-                if ui.button("Projet de démonstration").clicked() {
+                if ui.button(tr!("Demo project")).clicked() {
                     self.request(Pending::Demo, &ctx);
                 }
-                if item(ui, "Fermer le projet", Cmd::CloseProject) {
+                if item(ui, tr!("Close project"), Cmd::CloseProject) {
                     run = Some(Cmd::CloseProject);
                 }
                 ui.separator();
-                for (text, cmd) in [("Enregistrer", Cmd::Save), ("Enregistrer sous…", Cmd::SaveAs), ("Enregistrer une version", Cmd::SaveVersion)] {
+                for (text, cmd) in [(tr!("Save"), Cmd::Save), (tr!("Save as…"), Cmd::SaveAs), (tr!("Save new version"), Cmd::SaveVersion)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
                 }
                 ui.separator();
-                for (text, cmd) in [("Importer un média…", Cmd::Import), ("Exporter la vidéo…", Cmd::Export)] {
+                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Export video…"), Cmd::Export)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
                 }
                 ui.separator();
-                if item(ui, "Propriétés du projet…", Cmd::ProjectProperties) {
+                if item(ui, tr!("Project properties…"), Cmd::ProjectProperties) {
                     self.st.show_tab(Tab::Project);
                 }
                 ui.separator();
-                if ui.button("Quitter\tAlt+F4").clicked() {
+                if ui.button(format!("{}\tAlt+F4", tr!("Exit"))).clicked() {
                     self.request(Pending::Quit, &ctx);
                 }
             });
-            ui.menu_button("Édition", |ui| {
-                let undo = self.st.doc.history.undo_label().map(|l| format!("Annuler « {l} »\tCtrl+Z"));
-                if ui.add_enabled(undo.is_some(), egui::Button::new(undo.unwrap_or("Annuler\tCtrl+Z".into()))).clicked() {
+            ui.menu_button(i18n::trc("menu", "Edit"), |ui| {
+                let undo = self.st.doc.history.undo_label().map(|l| format!("{}\tCtrl+Z", tr!("Undo “{action}”", action = i18n::tr(l))));
+                if ui.add_enabled(undo.is_some(), egui::Button::new(undo.unwrap_or_else(|| format!("{}\tCtrl+Z", tr!("Undo"))))).clicked() {
                     self.undo();
                 }
-                let redo = self.st.doc.history.redo_label().map(|l| format!("Rétablir « {l} »\tCtrl+Y"));
-                if ui.add_enabled(redo.is_some(), egui::Button::new(redo.unwrap_or("Rétablir\tCtrl+Y".into()))).clicked() {
+                let redo = self.st.doc.history.redo_label().map(|l| format!("{}\tCtrl+Y", tr!("Redo “{action}”", action = i18n::tr(l))));
+                if ui.add_enabled(redo.is_some(), egui::Button::new(redo.unwrap_or_else(|| format!("{}\tCtrl+Y", tr!("Redo"))))).clicked() {
                     self.redo();
                 }
                 ui.separator();
-                for (text, cmd) in [("Couper", Cmd::Cut), ("Copier", Cmd::Copy), ("Coller", Cmd::Paste), ("Coller en insérant", Cmd::PasteInsert), ("Supprimer", Cmd::Delete)] {
+                for (text, cmd) in [(tr!("Cut"), Cmd::Cut), (tr!("Copy"), Cmd::Copy), (tr!("Paste"), Cmd::Paste), (tr!("Paste insert"), Cmd::PasteInsert), (tr!("Delete"), Cmd::Delete)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
                 }
                 ui.separator();
-                for (text, cmd) in [("Tout sélectionner", Cmd::SelectAll), ("Ne rien sélectionner", Cmd::SelectNone)] {
+                for (text, cmd) in [(tr!("Select all"), Cmd::SelectAll), (tr!("Select none"), Cmd::SelectNone)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
                 }
                 ui.separator();
-                for (text, cmd) in [("Fractionner au curseur", Cmd::Split), ("Rogner à la région", Cmd::TrimToRegion), ("Grouper", Cmd::Group), ("Sortir du groupe", Cmd::Ungroup), ("Défaire tout le groupe", Cmd::ClearGroup)] {
+                for (text, cmd) in [(tr!("Split at cursor"), Cmd::Split), (tr!("Trim to region"), Cmd::TrimToRegion), (tr!("Group"), Cmd::Group), (tr!("Remove from group"), Cmd::Ungroup), (tr!("Clear group"), Cmd::ClearGroup)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
                 }
                 ui.separator();
-                ui.menu_button(format!("Édition ondulante\t{}", keys::key_of(Cmd::Ripple)), |ui| self.ripple_menu(ui));
-                ui.checkbox(&mut self.st.snapping, format!("Magnétisme (Maj pour l'ignorer)\t{}", keys::key_of(Cmd::Snapping)));
+                ui.menu_button(format!("{}\t{}", tr!("Ripple editing"), keys::key_of(Cmd::Ripple)), |ui| self.ripple_menu(ui));
+                ui.checkbox(&mut self.st.snapping, format!("{}\t{}", tr!("Snapping (Shift to ignore)"), keys::key_of(Cmd::Snapping)));
             });
-            ui.menu_button("Insertion", |ui| {
-                for (text, cmd) in [("Piste vidéo", Cmd::InsertVideoTrack), ("Piste audio", Cmd::InsertAudioTrack), ("Repère", Cmd::Marker)] {
+            ui.menu_button(i18n::trc("menu", "Insert"), |ui| {
+                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Marker"), Cmd::Marker)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
                 }
             });
-            ui.menu_button("Affichage", |ui| {
-                for (text, cmd) in [("Tout le projet", Cmd::ZoomAll), ("Zoom avant", Cmd::ZoomIn), ("Zoom arrière", Cmd::ZoomOut), ("Centrer sur le curseur", Cmd::CenterCursor), ("Aller à…", Cmd::GoTo)] {
+            ui.menu_button(i18n::trc("menu", "View"), |ui| {
+                for (text, cmd) in [(tr!("Whole project"), Cmd::ZoomAll), (tr!("Zoom in"), Cmd::ZoomIn), (tr!("Zoom out"), Cmd::ZoomOut), (tr!("Center on cursor"), Cmd::CenterCursor), (tr!("Go to…"), Cmd::GoTo)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
                 }
                 ui.separator();
-                ui.checkbox(&mut self.timeline.show_buttons, format!("Boutons des événements\t{}", keys::key_of(Cmd::ToggleEventButtons)));
-                ui.checkbox(&mut self.timeline.show_waves, format!("Formes d'onde\t{}", keys::key_of(Cmd::ToggleWaveforms)));
-                ui.checkbox(&mut self.timeline.show_envs, format!("Enveloppes\t{}", keys::key_of(Cmd::ToggleEnvelopes)));
+                ui.checkbox(&mut self.timeline.show_buttons, format!("{}\t{}", tr!("Event buttons"), keys::key_of(Cmd::ToggleEventButtons)));
+                ui.checkbox(&mut self.timeline.show_waves, format!("{}\t{}", tr!("Waveforms"), keys::key_of(Cmd::ToggleWaveforms)));
+                ui.checkbox(&mut self.timeline.show_envs, format!("{}\t{}", tr!("Envelopes"), keys::key_of(Cmd::ToggleEnvelopes)));
                 ui.separator();
-                if item(ui, "Couleur", Cmd::ShowColor) {
+                if item(ui, tr!("Color"), Cmd::ShowColor) {
                     self.st.show_tab(Tab::Color);
                     ui.close();
                 }
-                if item(ui, "Oscilloscopes", Cmd::ShowScopes) {
+                if item(ui, tr!("Scopes"), Cmd::ShowScopes) {
                     self.st.show_tab(Tab::Scopes);
                     ui.close();
                 }
-                if item(ui, "Capturer l'aperçu dans la galerie", Cmd::GalleryCapture) {
+                if item(ui, tr!("Capture preview to gallery"), Cmd::GalleryCapture) {
                     run = Some(Cmd::GalleryCapture);
                     ui.close();
                 }
-                if item(ui, "Aperçu RAM (région, ou 10 s au curseur)", Cmd::RamPreview) {
+                if item(ui, tr!("RAM preview (region, or 10 s from the cursor)"), Cmd::RamPreview) {
                     run = Some(Cmd::RamPreview);
                     ui.close();
                 }
                 let mut compare = self.st.compare.is_some() && self.st.compare_ref.is_none();
-                if ui.checkbox(&mut compare, "Comparer avant / après").changed() {
+                if ui.checkbox(&mut compare, tr!("Compare before / after")).changed() {
                     self.st.compare_ref = None;
                     self.st.compare = compare.then_some(self.st.compare.unwrap_or(0.5));
                 }
-                ui.checkbox(&mut self.st.zebra, "Zébras (hautes lumières écrêtées)");
+                ui.checkbox(&mut self.st.zebra, tr!("Zebras (clipped highlights)"));
             });
-            ui.menu_button("Fenêtres", |ui| {
+            ui.menu_button(i18n::trc("menu", "Window"), |ui| {
                 let screen = ui.ctx().viewport_rect();
                 self.dock.windows_menu(ui, screen);
             });
-            ui.menu_button("Aide", |ui| {
-                if item(ui, "Raccourcis clavier et souris", Cmd::Help) {
+            ui.menu_button(i18n::trc("menu", "Help"), |ui| {
+                if item(ui, tr!("Keyboard and mouse shortcuts"), Cmd::Help) {
                     self.help = true;
                     ui.close();
                 }
@@ -1053,6 +1065,8 @@ impl App {
                 self.updater.help_menu(ui);
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                // Language, at the far right under its own name: findable whatever the language shown.
+                ui.menu_button(format!("🌐 {}", i18n::language().native_name()), crate::lang::menu).response.on_hover_text("Language · Langue · Idioma · Sprache · Lingua · Język · Dil · Язык · 言語 · 언어 · 语言");
                 self.edit_buttons(ui);
                 self.updater.badge(ui);
             });
@@ -1062,24 +1076,24 @@ impl App {
         }
     }
 
-    /// Barre sous l'aperçu : lecture, temps, qualité, et à droite les infos du rendu.
+    /// Bar under the preview: playback, time, quality, and on the right the render info.
     fn transport(&mut self, ui: &mut egui::Ui, frame: i64) {
         let rate = self.st.doc.project.settings.frame_rate;
         ui.horizontal(|ui| {
             let playing = self.playback.is_playing();
-            if icon_button(ui, if playing { Icon::Pause } else { Icon::Play }, false).on_hover_text("Lecture / arrêt (Espace)").clicked() {
+            if icon_button(ui, if playing { Icon::Pause } else { Icon::Play }, false).on_hover_text(tr!("Play / stop (Space)")).clicked() {
                 self.toggle_play();
             }
-            if icon_button(ui, Icon::Stop, false).on_hover_text("Arrêter et revenir au début de la lecture (Échap)").clicked() && playing {
+            if icon_button(ui, Icon::Stop, false).on_hover_text(tr!("Stop and return to where playback started (Esc)")).clicked() && playing {
                 self.toggle_play();
             }
-            if icon_button(ui, Icon::ToStart, false).on_hover_text("Début du projet (Ctrl+Origine ou W)").clicked() {
+            if icon_button(ui, Icon::ToStart, false).on_hover_text(tr!("Start of project (Ctrl+Home or W)")).clicked() {
                 self.st.set_cursor(Time::ZERO);
             }
-            if icon_button(ui, Icon::ToEnd, false).on_hover_text("Fin du projet (Ctrl+Fin)").clicked() {
+            if icon_button(ui, Icon::ToEnd, false).on_hover_text(tr!("End of project (Ctrl+End)")).clicked() {
                 self.st.set_cursor(self.st.doc.project.duration());
             }
-            if icon_button(ui, Icon::Loop, self.loop_playback).on_hover_text("Lecture en boucle (Q) : de la région de rendu, s'il y en a une").clicked() {
+            if icon_button(ui, Icon::Loop, self.loop_playback).on_hover_text(tr!("Loop playback (Q): of the render region, if there is one")).clicked() {
                 self.loop_playback ^= true;
             }
             ui.separator();
@@ -1089,10 +1103,10 @@ impl App {
             if playing && speed != 1.0 {
                 let arrows = if speed < 0.0 { "◀◀" } else { "▶▶" };
                 ui.label(egui::RichText::new(format!("{arrows} {}", speed_label(speed))).monospace().strong().color(Color32::from_rgb(120, 200, 255)))
-                    .on_hover_text("Navette (J / K / L)");
+                    .on_hover_text(tr!("Shuttle (J / K / L)"));
             }
             ui.separator();
-            ui.label("Qualité :");
+            ui.label(tr!("Quality:"));
             egui::ComboBox::from_id_salt("qualite").selected_text(self.quality.label()).show_ui(ui, |ui| {
                 for q in QualityMode::ALL {
                     ui.selectable_value(&mut self.quality, q, q.label());
@@ -1100,89 +1114,91 @@ impl App {
             });
             self.engine_choice(ui);
             let s = &self.st.doc.project.settings;
-            let info = format!(
-                "{}×{} · {} im/s · image {frame}{} · {:.0} ms/image ({})",
-                s.width,
-                s.height,
-                fps_label(rate),
-                if self.preview.in_ram(frame) {
+            let info = tr!(
+                "{width}×{height} · {fps} fps · frame {frame}{state} · {ms} ms/frame ({engine})",
+                width = s.width,
+                height = s.height,
+                fps = fps_label(rate),
+                frame = frame,
+                state = if self.preview.in_ram(frame) {
                     " (RAM)"
                 } else if self.preview.is_ready(frame) {
                     ""
                 } else {
-                    " (rendu…)"
+                    tr!(" (rendering…)")
                 },
-                self.preview.last_ms,
-                if self.preview.last_gpu { "GPU" } else { "CPU" }
+                ms = format!("{:.0}", self.preview.last_ms),
+                engine = if self.preview.last_gpu { "GPU" } else { "CPU" }
             );
             let hdr = s.hdr;
             let ram = self.preview.ram_status();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if let Some(r) = ram {
-                    let text = if r.building { format!("RAM {} %", r.ready * 100 / r.total.max(1)) } else { format!("RAM ✔ {} im", r.ready) };
+                    let text = if r.building { tr!("RAM {percent}%", percent = r.ready * 100 / r.total.max(1)) } else { trn!("RAM ✔ {n} frame", "RAM ✔ {n} frames", r.ready) };
                     ui.label(egui::RichText::new(text).size(12.0).strong().color(Color32::from_rgb(120, 220, 150)))
-                        .on_hover_text(format!("Aperçu RAM (Maj+B) : {} images prêtes sur {}, {} Mo.\nToute modification du projet l'efface.", r.ready, r.total, r.bytes >> 20));
+                        .on_hover_text(trn!("RAM preview (Shift+B): {ready} of {total} frame ready, {mb} MB.\nAny change to the project clears it.", "RAM preview (Shift+B): {ready} of {total} frames ready, {mb} MB.\nAny change to the project clears it.", r.total, ready = r.ready, total = r.total, mb = r.bytes >> 20));
                 }
                 if let Some(h) = hdr {
                     ui.label(egui::RichText::new(h.label()).size(12.0).strong().color(Color32::from_rgb(255, 196, 120)))
-                        .on_hover_text("Projet HDR : sur cet écran SDR, les hautes lumières au-delà du blanc sont adoucies dans l'aperçu.\nLes oscilloscopes et l'export gardent l'image entière.\nRéglage : propriétés du projet (Alt+Entrée).");
+                        .on_hover_text(tr!("HDR project: on this SDR display, highlights above white are softened in the preview.\nScopes and export keep the full image.\nSetting: project properties (Alt+Enter)."));
                 }
                 ui.add(egui::Label::new(egui::RichText::new(info).size(12.0).color(Color32::GRAY)).truncate());
             });
         });
     }
 
-    /// Choix du moteur de rendu : carte graphique (GPU) ou processeur (CPU).
+    /// Render engine choice: GPU or CPU.
     fn engine_choice(&mut self, ui: &mut egui::Ui) {
         let (ready, about) = self.gpu.status();
         let on = self.gpu.enabled.load(std::sync::atomic::Ordering::Relaxed);
         let shown = match (on, ready) {
             (false, _) => "CPU",
             (true, true) => "GPU",
-            (true, false) if self.gpu.opening() => "GPU (ouverture…)",
-            (true, false) => "GPU (indisponible)",
+            (true, false) if self.gpu.opening() => tr!("GPU (opening…)"),
+            (true, false) => tr!("GPU (unavailable)"),
         };
-        let hover = format!(
-            "Moteur de rendu de l'aperçu et de l'export.\nCarte graphique : {about}\n\nLes deux moteurs donnent la même image ; la carte graphique est bien plus rapide.\nCe qu'elle ne sait pas encore calculer (couches de correction, code temporel) passe par le processeur."
+        let hover = tr!(
+            "Render engine for the preview and export.\nGraphics card: {about}\n\nBoth engines give the same image; the graphics card is much faster.\nWhat it cannot compute yet (correction layers, timecode) goes through the CPU.",
+            about = about
         );
         let mut choice = on;
         egui::ComboBox::from_id_salt("moteur").selected_text(shown).show_ui(ui, |ui| {
-            ui.selectable_value(&mut choice, true, "Carte graphique (GPU)");
-            ui.selectable_value(&mut choice, false, "Processeur (CPU)");
+            ui.selectable_value(&mut choice, true, tr!("Graphics card (GPU)"));
+            ui.selectable_value(&mut choice, false, tr!("Processor (CPU)"));
         })
         .response
         .on_hover_text(hover);
         if choice != on {
             self.gpu.enabled.store(choice, std::sync::atomic::Ordering::Relaxed);
             self.updater.set_gpu(choice);
-            // Même image : seule la vitesse change, on recalcule pour la montrer.
+            // Same frame: only the speed changes, recompute to show it.
             self.preview.invalidate();
         }
     }
 
-    /// Magnétisme, annuler et rétablir : à droite de la barre de menus.
+    /// Snapping, undo and redo: on the right of the menu bar.
     fn edit_buttons(&mut self, ui: &mut egui::Ui) {
-        let redo = self.st.doc.history.redo_label().map(|l| format!("Rétablir « {l} »  (Ctrl+Y)")).unwrap_or_else(|| "Rien à rétablir".into());
+        let redo = self.st.doc.history.redo_label().map(|l| format!("{}  (Ctrl+Y)", tr!("Redo “{action}”", action = i18n::tr(l)))).unwrap_or_else(|| tr!("Nothing to redo").into());
         if ui.add_enabled(self.st.doc.history.redo_label().is_some(), egui::Button::new("↷")).on_hover_text(redo).clicked() {
             self.redo();
         }
-        let undo = self.st.doc.history.undo_label().map(|l| format!("Annuler « {l} »  (Ctrl+Z)")).unwrap_or_else(|| "Rien à annuler".into());
+        let undo = self.st.doc.history.undo_label().map(|l| format!("{}  (Ctrl+Z)", tr!("Undo “{action}”", action = i18n::tr(l)))).unwrap_or_else(|| tr!("Nothing to undo").into());
         if ui.add_enabled(self.st.doc.history.undo_label().is_some(), egui::Button::new("↶")).on_hover_text(undo).clicked() {
             self.undo();
         }
         ui.separator();
-        ui.toggle_value(&mut self.st.snapping, "🧲 Magnétisme").on_hover_text("Accroche aux bords, au curseur et aux repères (Maj pour l'ignorer)");
+        ui.toggle_value(&mut self.st.snapping, format!("🧲 {}", tr!("Snapping"))).on_hover_text(tr!("Snaps to edges, the cursor and markers (Shift to ignore)"));
         let on = self.st.ripple.is_on();
         let resp = ui
-            .selectable_label(on, "⇶ Ondulation")
-            .on_hover_text(format!("Édition ondulante (Ctrl+L) : {}\nSupprimer referme le trou, rogner ou déplacer entraîne la suite, poser un média l'insère.\nClic droit : portée", self.st.ripple.label().to_lowercase()));
+            .selectable_label(on, format!("⇶ {}", tr!("Ripple")))
+            .on_hover_text(tr!("Ripple editing (Ctrl+L): {mode}\nDeleting closes the gap, trimming or moving pulls what follows, dropping media inserts it.\nRight-click: scope", mode = self.st.ripple.label()));
         if resp.clicked() {
             self.st.toggle_ripple();
         }
         resp.context_menu(|ui| self.ripple_menu(ui));
     }
 
-    /// Choix de la portée de l'édition ondulante.
+    /// Choice of the ripple editing scope.
     fn ripple_menu(&mut self, ui: &mut egui::Ui) {
         for mode in [edit::Ripple::Off, edit::Ripple::Tracks, edit::Ripple::All] {
             if ui.radio(self.st.ripple == mode, mode.label()).clicked() {
@@ -1198,7 +1214,7 @@ impl App {
         let (w, h) = (s.width as f32, s.height as f32);
         let frame = rate.frame_at(snap_to_frame(self.st.cursor, rate));
         let avail = ui.available_rect_before_wrap();
-        // Sous l'image : la barre de transport (lecture, temps, qualité).
+        // Under the frame: the transport bar (playback, time, quality).
         let bar_h = 34.0;
         let (area, _) = ui.allocate_exact_size(egui::vec2(avail.width(), (avail.height() - bar_h).max(40.0)), egui::Sense::hover());
         ui.painter().rect_filled(area, 0.0, Color32::from_rgb(12, 12, 14));
@@ -1216,13 +1232,13 @@ impl App {
         self.transport(ui, frame);
     }
 
-    /// Par-dessus l'aperçu : zébras, rideau avant / après, pipette.
+    /// Over the preview: zebras, before / after curtain, eyedropper.
     fn color_overlays(&mut self, ui: &mut egui::Ui, img: egui::Rect) {
         let ctx = ui.ctx().clone();
         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
         if self.st.zebra {
             if let Some((stamp, image)) = self.preview.shown() {
-                // En HDR, les zébras lisent le signal de l'image (ce qui touche la crête).
+                // In HDR, zebras read the frame's signal (what touches the peak).
                 let hdr = self.st.doc.project.settings.hdr;
                 let levels = self.preview.shown_signal().filter(|_| hdr.is_some()).unwrap_or(image);
                 let tex = self.scopes.zebra(&ctx, stamp, levels, scopes::zebra_threshold(hdr.as_ref()));
@@ -1232,7 +1248,7 @@ impl App {
         if let Some(f) = self.st.compare {
             let x = img.left() + f * img.width();
             if let Some(r) = &self.st.compare_ref {
-                // Image de la galerie à gauche du rideau, à ses proportions.
+                // Gallery frame to the left of the curtain, at its proportions.
                 let left = egui::Rect::from_min_max(img.min, egui::pos2(x, img.max.y));
                 let painter = ui.painter().with_clip_rect(left.intersect(ui.clip_rect()));
                 painter.rect_filled(left, 0.0, Color32::BLACK);
@@ -1253,7 +1269,7 @@ impl App {
             let painter = ui.painter();
             painter.line_segment([egui::pos2(x, img.top()), egui::pos2(x, img.bottom())], egui::Stroke::new(2.0, Color32::from_white_alpha(230)));
             painter.circle(egui::pos2(x, img.center().y), 7.0, Color32::from_rgb(40, 42, 50), egui::Stroke::new(2.0, Color32::WHITE));
-            let (left, right) = if self.st.compare_ref.is_some() { ("Référence", "Plan") } else { ("Avant", "Après") };
+            let (left, right) = if self.st.compare_ref.is_some() { (tr!("Reference"), tr!("Shot")) } else { (tr!("Before"), tr!("After")) };
             for (text, pos, align) in [(left, img.left_top() + egui::vec2(8.0, 8.0), egui::Align2::LEFT_TOP), (right, img.right_top() + egui::vec2(-8.0, 8.0), egui::Align2::RIGHT_TOP)] {
                 let galley = painter.layout_no_wrap(text.to_owned(), egui::FontId::proportional(12.5), Color32::WHITE);
                 let r = align.anchor_size(pos, galley.size());
@@ -1269,7 +1285,7 @@ impl App {
             if resp.clicked() {
                 if let (Some(p), Some((_, image))) = (resp.interact_pointer_pos(), self.preview.shown()) {
                     let rgb = scopes::sample(image, (p.x - img.left()) / img.width(), (p.y - img.top()) / img.height());
-                    // En HDR, l'aperçu est adouci : on retrouve la couleur de l'image.
+                    // In HDR, the preview is softened: the frame's color is restored.
                     let rgb = self.st.doc.project.settings.hdr.map_or(rgb, |h| h.from_sdr(rgb));
                     color_ui::picked(&mut self.st, pick, rgb);
                 }
@@ -1278,8 +1294,8 @@ impl App {
         }
     }
 
-    /// Premier média d'un projet neuf (comme Vegas) : régler le projet sur lui ? Entrée : oui ;
-    /// Échap ou clic à côté : garder les réglages.
+    /// First media of a new project (like Vegas): match the project to it? Enter: yes;
+    /// Esc or click elsewhere: keep the settings.
     fn match_dialog(&mut self, ctx: &egui::Context) {
         let Some(offer) = &self.match_offer else { return };
         if self.pending.is_some() {
@@ -1289,19 +1305,19 @@ impl App {
         let mut choice = None;
         let modal = egui::Modal::new(egui::Id::unique("adapter-projet")).show(ctx, |ui| {
             ui.set_width(420.0);
-            ui.heading("Régler le projet sur ce média ?");
+            ui.heading(tr!("Match project settings to this media?"));
             let what = match offer.rate {
-                Some(r) => format!("vidéo {}×{} à {} im/s", offer.width, offer.height, fps_label(r)),
-                None => format!("image {}×{}", offer.width, offer.height),
+                Some(r) => tr!("“{name}”: {width}×{height} video at {fps} fps.", name = offer.name, width = offer.width, height = offer.height, fps = fps_label(r)),
+                None => tr!("“{name}”: {width}×{height} image.", name = offer.name, width = offer.width, height = offer.height),
             };
-            ui.label(format!("« {} » : {what}.", offer.name));
-            ui.label(format!("Projet actuel : {}×{} à {} im/s.", s.width, s.height, fps_label(s.frame_rate)));
+            ui.label(what);
+            ui.label(tr!("Current project: {width}×{height} at {fps} fps.", width = s.width, height = s.height, fps = fps_label(s.frame_rate)));
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Régler le projet").clicked() {
+                if ui.button(tr!("Match project")).clicked() {
                     choice = Some(true);
                 }
-                if ui.button("Garder les réglages").clicked() {
+                if ui.button(tr!("Keep settings")).clicked() {
                     choice = Some(false);
                 }
             });
@@ -1316,20 +1332,20 @@ impl App {
         }
     }
 
-    /// Réponse à la proposition de régler le projet sur son premier média.
+    /// Answer to the offer to match the project to its first media.
     fn answer_match(&mut self, accept: bool) {
         let Some(offer) = self.match_offer.take() else { return };
         if !accept {
-            self.st.status = "Réglages du projet conservés (Ctrl+K pour les changer)".into();
+            self.st.status = tr!("Project settings kept (Ctrl+K to change them)").into();
             return;
         }
         let rate = offer.rate.unwrap_or(self.st.doc.project.settings.frame_rate);
-        self.st.doc.edit("Régler le projet sur le média", |p| {
+        self.st.doc.edit(n_("Match project to media"), |p| {
             p.settings.width = offer.width;
             p.settings.height = offer.height;
             p.settings.frame_rate = rate;
         });
-        self.st.status = format!("Projet réglé sur {}×{} à {} im/s, comme « {} »", offer.width, offer.height, fps_label(rate), offer.name);
+        self.st.status = tr!("Project set to {width}×{height} at {fps} fps, like “{name}”", width = offer.width, height = offer.height, fps = fps_label(rate), name = offer.name);
     }
 
     fn close_dialog(&mut self, ctx: &egui::Context) {
@@ -1337,17 +1353,17 @@ impl App {
         let mut choice = None;
         egui::Modal::new(egui::Id::unique("enregistrer?")).show(ctx, |ui| {
             ui.set_width(380.0);
-            ui.heading("Enregistrer les modifications ?");
-            ui.label(format!("« {} » a été modifié.", self.st.doc.title()));
+            ui.heading(tr!("Save changes?"));
+            ui.label(tr!("“{name}” has been modified.", name = self.st.doc.title()));
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Enregistrer").clicked() {
+                if ui.button(tr!("Save")).clicked() {
                     choice = Some(0);
                 }
-                if ui.button("Ne pas enregistrer").clicked() {
+                if ui.button(tr!("Don't save")).clicked() {
                     choice = Some(1);
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(tr!("Cancel")).clicked() {
                     choice = Some(2);
                 }
             });
@@ -1361,7 +1377,7 @@ impl App {
             }
             Some(1) => {
                 let a = self.pending.take().expect("action");
-                // On repart d'un document propre : l'action n'est plus bloquée.
+                // Starting from a clean document: the action is no longer blocked.
                 self.st.doc = Document::new(self.st.doc.project.clone());
                 self.run(a, ctx);
             }
@@ -1374,8 +1390,8 @@ impl App {
 impl eframe::App for App {
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
         let Some(c) = &mut self.capture else { return };
-        // Seuls les gestes du script comptent : la vraie souris (et le vrai clavier) de qui se
-        // sert du PC pendant la vérification ne doivent pas déplacer le pointeur simulé.
+        // Only the script's gestures count: the real mouse (and keyboard) of whoever is using the
+        // PC during the check must not move the simulated pointer.
         raw.events.retain(|e| {
             !matches!(
                 e,
@@ -1394,7 +1410,7 @@ impl eframe::App for App {
                     | egui::Event::Touch { .. }
             )
         });
-        // Fichiers « glissés depuis l'Explorateur » : ils survolent la fenêtre à chaque image.
+        // Files "dragged from Explorer": they hover over the window on every frame.
         raw.hovered_files = c.files.iter().map(|p| egui::HoveredFile { path: Some(p.clone()), ..Default::default() }).collect();
         if c.frames < 20 {
             return;
@@ -1411,7 +1427,7 @@ impl eframe::App for App {
                 raw.events.push(egui::Event::PointerButton { pos, button, pressed: w[0].ends_with("down"), modifiers: c.modifiers });
             }
             Some("drag") => {
-                // drag X0 Y0 X1 Y1 N : appui, N déplacements, relâchement (sur N+2 images).
+                // drag X0 Y0 X1 Y1 N: press, N moves, release (over N+2 frames).
                 let (x1, y1, n) = (num(3), num(4), num(5).max(1.0) as usize);
                 let mut steps = vec![format!("down {} {}", pos.x, pos.y)];
                 for k in 1..=n {
@@ -1427,7 +1443,7 @@ impl eframe::App for App {
                 c.modifiers = Modifiers { ctrl: w.contains(&"ctrl"), command: w.contains(&"ctrl"), shift: w.contains(&"shift"), alt: w.contains(&"alt"), ..Modifiers::NONE };
                 raw.events.push(egui::Event::ModifiersChanged(c.modifiers));
             }
-            // numpad N : chiffre N du pavé numérique ; key N : celui du clavier principal.
+            // numpad N: numpad digit N; key N: the main keyboard's.
             Some(step @ ("key" | "numpad")) => {
                 if let Some(d) = w.get(1).and_then(|k| k.parse::<u8>().ok()).filter(|d| *d <= 9) {
                     keys::simulate_pad(d, step == "numpad");
@@ -1438,7 +1454,7 @@ impl eframe::App for App {
                     }
                 }
             }
-            // keydown / keyup NOM : touche maintenue puis relâchée (K + L…).
+            // keydown / keyup NAME: key held then released (K + L…).
             Some(step @ ("keydown" | "keyup")) => {
                 if let Some(key) = w.get(1).and_then(|k| Key::from_name(k)) {
                     raw.events.push(egui::Event::Key { key, physical_key: None, pressed: step == "keydown", repeat: false, modifiers: c.modifiers });
@@ -1446,7 +1462,7 @@ impl eframe::App for App {
             }
             Some("text") => raw.events.push(egui::Event::Text(w[1..].join(" "))),
             Some("wheel") => {
-                // wheel X Y CRANS : molette (avec les modificateurs en cours) au point X Y.
+                // wheel X Y NOTCHES: wheel (with the current modifiers) at point X Y.
                 raw.events.push(egui::Event::PointerMoved(pos));
                 raw.events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Line, delta: egui::vec2(0.0, num(3)), modifiers: c.modifiers, phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Wheel });
             }
@@ -1456,8 +1472,8 @@ impl eframe::App for App {
                 }
             }
             Some("shot") => c.shot = w.get(1).map(PathBuf::from),
-            // hoverfile X Y CHEMIN… : des fichiers de l'Explorateur survolent la fenêtre en X Y ;
-            // dropfile : on les lâche là.
+            // hoverfile X Y PATH…: files from Explorer hover over the window at X Y;
+            // dropfile: they are dropped there.
             Some("hoverfile") => {
                 c.files = w.iter().skip(3).map(PathBuf::from).collect();
                 c.file_pos = Some(pos);
@@ -1474,13 +1490,13 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
 
-        // Fermeture de la fenêtre : demander s'il faut enregistrer.
+        // Window closing: ask whether to save.
         if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && self.st.doc.is_dirty() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.pending = Some(Pending::Quit);
         }
-        // Fichiers glissés depuis l'Explorateur : leur fantôme sur la timeline pendant le survol ;
-        // lâchés sur les pistes, ils s'y posent (ailleurs, ils rejoignent les médias du projet).
+        // Files dragged from Explorer: their ghost on the timeline while hovering;
+        // dropped on the tracks, they are placed there (elsewhere, they join the project's media).
         let scripted = self.capture.as_ref().and_then(|c| c.file_pos);
         self.timeline.file_drag = self.files.hover(&ctx).map(|d| file_drop::FileDrag { pos: scripted.or(d.pos), ..d });
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
@@ -1495,20 +1511,20 @@ impl eframe::App for App {
             self.shortcuts(&ctx);
         }
 
-        // Lecture : la position vient de l'horloge audio.
+        // Playback: the position comes from the audio clock.
         if self.playback.is_playing() {
             if self.st.cursor_moved {
-                // L'utilisateur a cliqué ailleurs pendant la lecture : on repart de là, même vitesse.
+                // The user clicked elsewhere during playback: restart from there, same speed.
                 self.start_play(self.st.cursor, self.playback.speed());
             }
             let t = self.playback.position();
             let speed = self.playback.speed();
-            // En boucle, une région de rendu se répète ; une région qui vient d'être tracée se
-            // lit jusqu'à sa fin ; sinon tout le projet.
+            // When looping, a render region repeats; a region that has just been drawn plays
+            // to its end; otherwise the whole project.
             let region = self.st.region.filter(|_| self.loop_playback || self.st.region_play);
             let (loop_start, end) = region.unwrap_or((Time::ZERO, self.st.doc.project.duration()));
             if speed < 0.0 && t <= loop_start {
-                // Marche arrière : au début (de la région), on s'arrête, ou on boucle par la fin.
+                // Reverse: at the start (of the region), stop, or loop around from the end.
                 if self.loop_playback {
                     self.start_play(end, speed);
                 } else {
@@ -1519,7 +1535,7 @@ impl eframe::App for App {
                 if self.loop_playback {
                     self.start_play(loop_start, speed);
                 } else if region.is_some() {
-                    // Fin de la région : retour à son début, prête à être relue.
+                    // End of the region: back to its start, ready to be replayed.
                     self.playback.stop();
                     self.st.cursor = loop_start;
                 } else {
@@ -1534,7 +1550,7 @@ impl eframe::App for App {
         }
         self.st.cursor_moved = false;
 
-        // ---- Panneaux --------------------------------------------------------------------------
+        // ---- Panels ----------------------------------------------------------------------------
         egui::Panel::top("menus").show(ui, |ui| {
             self.menu_bar(ui);
         });
@@ -1543,7 +1559,7 @@ impl eframe::App for App {
                 ui.label(egui::RichText::new(&self.st.status).size(12.0));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let n = self.st.doc.history.len();
-                    ui.label(egui::RichText::new(format!("{n} étape(s) d'historique")).size(12.0).color(Color32::GRAY));
+                    ui.label(egui::RichText::new(trn!("{n} history step", "{n} history steps", n)).size(12.0).color(Color32::GRAY));
                 });
             });
         });
@@ -1554,7 +1570,7 @@ impl eframe::App for App {
             }
             self.timeline.show(ui, &mut self.st);
         });
-        // Vu-mètres : crêtes du son joué depuis l'image précédente.
+        // VU meters: peaks of the sound played since the previous frame.
         if self.mixer.update(&self.playback.take_levels()) {
             ctx.request_repaint_after(Duration::from_millis(16));
         }
@@ -1570,7 +1586,7 @@ impl eframe::App for App {
             let mut show = |ui: &mut egui::Ui, tab: Tab| panels.show(ui, tab);
             self.dock.floating_windows(&ctx, &mut show);
         }
-        // Panneaux demandés pendant l'image (icônes des clips, Ctrl+K…), dépôt d'un onglet glissé.
+        // Panels requested during the frame (clip icons, Ctrl+K…), drop of a dragged tab.
         let screen = ctx.viewport_rect();
         for (tab, toggle) in std::mem::take(&mut self.st.tab_requests) {
             if toggle {
@@ -1582,7 +1598,7 @@ impl eframe::App for App {
         }
         self.dock.finish(&ctx);
 
-        // Fin de geste : enregistrer la modification en direct dans l'historique.
+        // End of gesture: record the live change in the history.
         let idle = ctx.input(|i| !i.pointer.any_down()) && !ctx.egui_wants_keyboard_input();
         if idle {
             if let Some(label) = self.st.live_label.take() {
@@ -1594,8 +1610,8 @@ impl eframe::App for App {
         self.clean_selection();
         self.dock.save_if_changed(idle);
 
-        // Contenu modifié → runtime, aperçu et audio à jour (le suivi de mouvement lit les
-        // médias du runtime, et ses images suivies entrent dans le projet).
+        // Content modified → runtime, preview and audio up to date (motion tracking reads the
+        // runtime's media, and its tracked frames enter the project).
         self.st.sync_runtime();
         crate::tracker::poll(&mut self.st, &ctx);
         let revision = self.st.doc.revision();
@@ -1613,16 +1629,17 @@ impl eframe::App for App {
             self.playback.update(project.clone(), rt.clone());
         }
         let mask_view = crate::layers_ui::mask_view(&self.st, self.dock.is_visible(Tab::Color));
-        // Comparaison avec une image de la galerie : le rendu est entier, l'image est posée par-dessus.
+        // Comparison with a gallery frame: the render is whole, the frame is placed on top of it.
         let compare = self.st.compare.filter(|_| self.st.compare_ref.is_none());
         let quality = Quality { compare, mask_view, ..self.quality.quality() };
         self.preview.set_content(revision, quality, || (project, rt));
         let rate = self.st.doc.project.settings.frame_rate;
         let current = rate.frame_at(snap_to_frame(self.st.cursor, rate));
         let frames: Vec<i64> = if self.playback.is_playing() {
-            // L'écran n'affiche pas plus de ~120 images par seconde : à 1000 im/s, on ne calcule
-            // qu'une image sur 9, sur une grille fixe pour que le cache serve d'une image à l'autre.
-            // En navette rapide, on saute d'autant plus d'images ; en arrière, on prépare celles d'avant.
+            // The screen shows no more than ~120 frames per second: at 1000 fps, only one frame out
+            // of 9 is computed, on a fixed grid so the cache serves from one frame to the next. In
+            // fast shuttle, even more frames are skipped; in reverse, the earlier ones are
+            // prepared.
             let speed = self.playback.speed();
             let step = preview_step(rate, speed);
             let base = current.div_euclid(step) * step;
@@ -1634,13 +1651,13 @@ impl eframe::App for App {
         self.preview.request(&frames);
         self.ram_preview_poll();
 
-        // Région et curseur partent avec le projet ; une région changée le marque « modifié ».
+        // Region and cursor leave with the project; a changed region marks it "modified".
         self.st.doc.view = document::View { region: self.st.region, cursor: self.st.cursor };
-        // Titre et sauvegarde automatique (toutes les 30 s s'il y a du nouveau).
+        // Title and autosave (every 30 s if there is something new).
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("{} — Rustyveg", self.st.doc.title())));
         if self.st.doc.is_dirty() && self.autosave.1 != (revision, self.st.region) && self.autosave.0.elapsed() > Duration::from_secs(30) && idle {
             if let Err(e) = self.st.doc.autosave() {
-                self.st.status = format!("Sauvegarde automatique impossible : {e}");
+                self.st.status = tr!("Autosave failed: {error}", error = e);
             }
             self.autosave = (Instant::now(), (revision, self.st.region));
         }
@@ -1656,7 +1673,7 @@ impl eframe::App for App {
     }
 }
 
-/// Ce dont les panneaux ancrables ont besoin.
+/// What the dockable panels need.
 struct Panels<'a> {
     st: &'a mut State,
     pancrop: &'a mut PanCropEditor,
@@ -1668,7 +1685,7 @@ struct Panels<'a> {
 }
 
 impl Panels<'_> {
-    /// Contenu d'un panneau ancrable.
+    /// Content of a dockable panel.
     fn show(&mut self, ui: &mut egui::Ui, tab: Tab) {
         let st = &mut *self.st;
         match tab {
@@ -1685,11 +1702,11 @@ impl Panels<'_> {
     }
 }
 
-/// Message d'ouverture d'un projet (avec l'historique retrouvé, s'il y en a un).
+/// Message when opening a project (with the recovered history, if there is one).
 fn opened_status(path: &std::path::Path, d: &Document) -> String {
     match d.history.len() {
-        0 => format!("Ouvert : {}", path.display()),
-        n => format!("Ouvert : {}  ·  historique retrouvé : {n} étape(s), Ctrl+Z pour remonter", path.display()),
+        0 => tr!("Opened: {path}", path = path.display()),
+        n => trn!("Opened: {path}  ·  history restored: {n} step, Ctrl+Z to go back", "Opened: {path}  ·  history restored: {n} steps, Ctrl+Z to go back", n, path = path.display()),
     }
 }
 
@@ -1706,44 +1723,60 @@ fn style(ctx: &egui::Context) {
     ctx.set_visuals(v);
 }
 
-/// La souris, dans l'aide (F1) ; les raccourcis clavier viennent de `keys::BINDINGS`.
-const MOUSE_HELP: &str = "Curseur : clic dans la règle ou la timeline ; glisser la tête de lecture
-Sélection : clic ; Ctrl + clic = ajouter / retirer ; Maj + clic = plage (des pistes et des instants entre les deux)
-Déplacer : glisser l'événement (Maj : sans magnétisme), aussi vers une autre piste
-Rogner : glisser un bord (dans un chevauchement, la fin du clip recouvert passe devant)   ·   Débit (ralenti/accéléré) : Ctrl + glisser le bord droit
-Fondus : tirer le coin supérieur d'un événement, puis glisser la barre jaune ; clic droit sur elle : sa courbe
-Transition : superposer deux événements (fondu enchaîné) ; autre effet : le glisser du panneau dessus
-Courbe d'un fondu ou d'une transition : clic droit dedans (linéaire, rapide, lente, douce, nette)
-  par défaut, comme Vegas : douce pour l'image ; son : rapide à l'entrée, lente à la sortie, fondu enchaîné rapide
-  (puissance constante entre deux sons différents ; douce garde le niveau d'un même son raccordé)
-Glisser vers un bord de la timeline : elle défile (plus vite en s'éloignant)
-Médias : les glisser du panneau « Médias du projet » ou de l'Explorateur Windows sur la timeline ; leur fantôme montre
-  la place qu'ils prendront (image, son, durée), sur la piste visée ou sur de nouvelles pistes ; le premier média
-  d'un projet neuf propose d'y régler le projet (taille, cadence)
-Aperçu RAM (Maj+B) : la région (sinon 10 s au curseur) est calculée en mémoire, puis lue sans à-coups
-Région de rendu : glisser dans le vide des pistes, la bande du haut, ou Ctrl + Maj + glisser sur un événement ;
-  double-clic sur un clip : région sur tout le clip ;
-  points bleus = ajuster ; double-clic dans la bande du haut = enlever ; une fois tracée, la tête de lecture est à son début et Espace la lit
-  jusqu'à sa fin (« ▶ ») ; cliquer ailleurs : lecture normale
-Vélocité : clic droit sur l'événement → enveloppe ; double-clic sur la ligne : point
-  survol d'un point : sa vitesse ; clic droit dessus : taper la vitesse (Entrée), vitesses toutes faites, supprimer, courbe
-Enveloppes de piste (V, P ou clic droit sur l'en-tête) : glisser la ligne = monter / descendre ; double-clic = point ;
-  glisser un point ; clic droit = courbe, supprimer, masquer
-Pan/Crop, effets et étalonnage d'un clip : ses icônes en haut à droite (panneaux « Pan/Crop », « Effets », « Couleur »)
-Couleur : le clip sous le curseur (ou sélectionné), sa piste ou la sortie ; roues (Ctrl : réglage fin), courbes, LUT,
-  couches secondaires et fenêtres (placées dans l'aperçu), suivi d'une fenêtre (Échap arrête) ; ◧ avant / après
-Galerie : « Importer une image… » pour une référence ; double-clic = la comparer dans l'aperçu ; ≈ Égaliser
-Pistes : M = muette, S = solo, FX = effets de la piste ; hauteur : glisser le bord inférieur de l'en-tête (double-clic : normale)
-Panneaux : glisser un onglet par son titre pour le ranger ailleurs ou le détacher ; menu « Fenêtres » pour en rouvrir
-Mixeur : faders en dB (double-clic : 0 dB ; Ctrl : réglage fin), vu-mètres, témoin de saturation (clic : éteint)
-Moteur de rendu (sous l'aperçu, à côté de la qualité) : GPU = carte graphique, CPU = processeur ; même image, choix retenu
-Molette : zoom   ·   Ctrl : pistes   ·   Maj : défiler   ·   Ctrl + Maj : curseur (ou bord en rognage au clavier) ;
-  avec Alt en plus : image par image   ·   barre de défilement : double-clic = tout le projet
-Échap pendant un glisser : annule le geste
-Annuler : 300 étapes, gardées avec le projet à l'enregistrement";
+/// The mouse, in the help (F1); the keyboard shortcuts come from `keys::BINDINGS`.
+const MOUSE_HELP: &[&[&str]] = &[
+    &[n_("Cursor: click in the ruler or the timeline; drag the playhead")],
+    &[n_("Selection: click; Ctrl + click = add / remove; Shift + click = range (the tracks and times in between)")],
+    &[n_("Move: drag the event (Shift: without snapping), also to another track")],
+    &[n_("Trim: drag an edge (in an overlap, the end of the covered clip comes to the front)   ·   Playback rate (slow/fast motion): Ctrl + drag the right edge")],
+    &[n_("Fades: pull the top corner of an event, then drag the yellow bar; right-click it: its curve")],
+    &[n_("Transition: overlap two events (crossfade); another effect: drag it from the panel onto them")],
+    &[
+        n_("Fade or transition curve: right-click inside it (linear, fast, slow, smooth, sharp)"),
+        n_("by default, like Vegas: smooth for video; audio: fast for fade-in, slow for fade-out, fast crossfade"),
+        n_("(constant power between two different sounds; smooth keeps the level across a cut in the same sound)"),
+    ],
+    &[n_("Drag toward an edge of the timeline: it scrolls (faster the further you go)")],
+    &[
+        n_("Media: drag them from the “Project media” panel or from Windows File Explorer onto the timeline;"),
+        n_("their ghost shows the space they will take (video, audio, length), on the target track or on new tracks;"),
+        n_("the first media file of a new project offers to match the project to it (size, frame rate)"),
+    ],
+    &[n_("RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly")],
+    &[
+        n_("Render region: drag in the empty part of the tracks, the top strip, or Ctrl + Shift + drag over an event;"),
+        n_("double-click a clip: region over the whole clip;"),
+        n_("blue dots = adjust; double-click in the top strip = remove;"),
+        n_("once drawn, the playhead is at its start and Space plays it to its end (“▶”); click elsewhere: normal playback"),
+    ],
+    &[
+        n_("Velocity: right-click the event → envelope; double-click the line: point"),
+        n_("hover a point: its speed; right-click it: type the speed (Enter), preset speeds, delete, curve"),
+    ],
+    &[
+        n_("Track envelopes (V, P or right-click the header): drag the line = raise / lower; double-click = point;"),
+        n_("drag a point; right-click = curve, delete, hide"),
+    ],
+    &[n_("A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)")],
+    &[
+        n_("Color: the clip under the cursor (or selected), its track or the output; wheels (Ctrl: fine adjustment), curves, LUT,"),
+        n_("secondary layers and windows (placed in the preview), window tracking (Esc stops); ◧ before / after"),
+    ],
+    &[n_("Gallery: “Import image…” for a reference; double-click = compare it in the preview; ≈ Match")],
+    &[n_("Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)")],
+    &[n_("Panels: drag a tab by its title to put it elsewhere or detach it; “Window” menu to reopen them")],
+    &[n_("Mixer: faders in dB (double-click: 0 dB; Ctrl: fine adjustment), meters, clipping indicator (click: reset)")],
+    &[n_("Render engine (below the preview, next to the quality): GPU = graphics card, CPU = processor; same image, choice remembered")],
+    &[
+        n_("Mouse wheel: zoom   ·   Ctrl: tracks   ·   Shift: scroll   ·   Ctrl + Shift: cursor (or edge in keyboard trimming);"),
+        n_("with Alt as well: frame by frame   ·   scroll bar: double-click = whole project"),
+    ],
+    &[n_("Esc during a drag: cancels the gesture")],
+    &[n_("Undo: 300 steps, kept with the project when saving")],
+];
 
 impl App {
-    /// Mode vérification : attend que l'aperçu soit prêt, enregistre une capture, puis quitte.
+    /// Check mode: waits for the preview to be ready, saves a screenshot, then quits.
     fn capture_step(&mut self, ctx: &egui::Context, frame: i64) {
         let Some(c) = &mut self.capture else { return };
         c.frames += 1;
@@ -1754,7 +1787,7 @@ impl App {
         if !c.script.is_empty() {
             return;
         }
-        // Un suivi en cours : on attend sa fin, puis l'aperçu de sa dernière image.
+        // A tracking in progress: wait for its end, then for the preview of its last frame.
         if self.st.tracking.busy() {
             c.frames = 0;
             return;
@@ -1765,8 +1798,8 @@ impl App {
         c.requested = true;
         self.allow_close = true;
         let path = c.path.clone();
-        // État final du projet et de l'historique, pour vérifier les gestes simulés.
-        let report = format!("{}\n// historique : {:?}\n// sélection : {:?}\n// curseur : {:.3} s\n// lecture : {}\n// région : {}\n// aperçu : {:.1} ms/image ({})\n// aperçu RAM : {}\n// état : {}\n", document::to_json(&self.st.doc.project), self.st.doc.history.labels().collect::<Vec<_>>(), self.st.selection, self.st.cursor.seconds(), if self.playback.is_playing() { format!("en cours ×{}", self.playback.speed()) } else { "arrêtée".to_owned() }, self.st.region.map_or("aucune".to_owned(), |(a, b)| format!("{:.3} → {:.3} s", a.seconds(), b.seconds())), self.preview.last_ms, self.quality.label(), self.preview.ram_status().map_or("aucun".to_owned(), |r| format!("{}/{} images ({}…{}){}{}", r.ready, r.total, r.first, r.last, if r.building { ", calcul en cours" } else { "" }, if r.full { ", mémoire pleine" } else { "" })), self.st.status);
+        // Final state of the project and of the history, to check the simulated gestures.
+        let report = format!("{}\n// history: {:?}\n// selection: {:?}\n// cursor: {:.3} s\n// playback: {}\n// region: {}\n// preview: {:.1} ms/frame ({})\n// RAM preview: {}\n// status: {}\n", document::to_json(&self.st.doc.project), self.st.doc.history.labels().collect::<Vec<_>>(), self.st.selection, self.st.cursor.seconds(), if self.playback.is_playing() { format!("playing ×{}", self.playback.speed()) } else { "stopped".to_owned() }, self.st.region.map_or("none".to_owned(), |(a, b)| format!("{:.3} → {:.3} s", a.seconds(), b.seconds())), self.preview.last_ms, self.quality.name(), self.preview.ram_status().map_or("none".to_owned(), |r| format!("{}/{} frames ({}…{}){}{}", r.ready, r.total, r.first, r.last, if r.building { ", computing" } else { "" }, if r.full { ", memory full" } else { "" })), self.st.status);
         let _ = std::fs::write(path.with_extension("txt"), report);
         let ctx2 = ctx.clone();
         ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
@@ -1787,7 +1820,7 @@ enum Icon {
     Loop,
 }
 
-/// Bouton de transport dessiné (pas de dépendance aux polices d'icônes).
+/// Drawn transport button (no dependency on icon fonts).
 fn icon_button(ui: &mut egui::Ui, icon: Icon, active: bool) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(32.0, 24.0), egui::Sense::click());
     let visuals = ui.style().interact_selectable(&resp, active);
@@ -1834,6 +1867,6 @@ fn save_png(path: &std::path::Path, img: &egui::ColorImage) {
     let [w, h] = img.resolution();
     let rgb: Vec<u8> = img.pixels().iter().flat_map(|p| [p.r(), p.g(), p.b()]).collect();
     if let Err(e) = std::fs::write(path, rveg_video::png::encode_rgb8(w as u32, h as u32, &rgb)) {
-        eprintln!("capture : {e}");
+        eprintln!("capture: {e}");
     }
 }

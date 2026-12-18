@@ -1,0 +1,5799 @@
+# Turkish translation of Rustyveg.
+# This file is distributed under the same license as Rustyveg (MIT OR Apache-2.0).
+# See README.md in this folder to correct or complete it.
+#
+# Sözlük / Glossary (English → Türkçe), after the Turkish UI of Premiere Pro, DaVinci Resolve
+# and CapCut, and the words Turkish Vegas Pro users use. Keep to it everywhere.
+#   event → klip (Vegas "event") · clip → klip · track → parça (video parçası / ses parçası)
+#   timeline → zaman çizelgesi · cursor → imleç · playhead → oynatma kafası · ruler → cetvel
+#   envelope → zarf · velocity → hız (hız zarfı) · playback rate → oynatma hızı
+#   transition → geçiş · crossfade → çapraz geçiş · fade → solma
+#   fade-in / fade-out → belirme / kaybolma · dissolve → erime · wipe → silme
+#   render → render (render bölgesi, render ediliyor) · render region → render bölgesi
+#   region → bölge · marker → işaretçi · snapping → yaslama · edit point → düzenleme noktası
+#   ripple editing → dalgalı düzenleme · trim → kırpma · split → böl · group → grupla
+#   Pan/Crop → Pan/Crop · video FX / audio FX → video efektleri / ses efektleri
+#   sound effect (SFX) → efekt sesi · generator → üreteç · project media → proje medyası
+#   keyframe → ana kare · animate → canlandır · frame → kare · shot → çekim
+#   color grading / grade → renk derecelendirme / derecelendirme · correction → düzeltme
+#   scopes → skoplar · waveform → dalga biçimi · vectorscope → vektörskop
+#   RGB parade → RGB parade · histogram → histogram · zebras → zebra
+#   qualifier → niteleyici · window (power window) → pencere · layer → katman
+#   gallery → galeri · match → eşleştir · tracking → izleme · look → look (look'lar) · LUT → LUT
+#   lift / gamma / gain / offset → lift / gamma / gain / offset · wheels → tekerlekler
+#   hue → ton · saturation → doygunluk · luminance → luminans · brightness → parlaklık
+#   highlights / midtones / shadows → vurgular / orta tonlar / gölgeler · tint → renk tonu
+#   master bus → ana çıkış · mixer → mikser · pan → pan · level → seviye · volume → ses düzeyi
+#   mute → sessiz (sessize al) · solo → solo · clipping → kırpılma · bypass → atla
+#   preview → önizleme · export → dışa aktar · import → içe aktar · layout → yerleşim
+#   undo / redo → geri al / yinele · history → geçmiş · properties → özellikler
+#   shuttle → mekik · numpad → Num (sayısal tuş takımı)
+# Style: imperative "siz" form in hints (sürükleyin, tıklayın), short verbs on buttons (Kaydet,
+# Sil); Turkish percent sign before the number (%50); “ ” quotes; units fps, dB, Hz, ms, sn, px.
+# Capital of i is İ, of ı is I (İçe aktar, İptal, Işık). Keys keep the names printed on Turkish
+# keyboards (Ctrl, Shift, Alt, Enter, Esc, Delete, Home, End…); Space → Boşluk.
+# ALL-CAPS demo picture titles use a Latin-only bitmap font: plain ASCII (C, G, I, O, S, U).
+msgid ""
+msgstr ""
+"Project-Id-Version: Rustyveg\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid " (memory full: shortened)"
+msgstr " (bellek dolu: kısaltıldı)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid " (no sound)"
+msgstr " (ses yok)"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid " (others off)"
+msgstr " (diğerleri kapalı)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid " (rendering…)"
+msgstr " (render ediliyor…)"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid " (stopped before the end)"
+msgstr " (sona varmadan durdu)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "(constant power between two different sounds; smooth keeps the level across a cut in the same sound)"
+msgstr "(iki farklı ses arasında sabit güç; yumuşak, aynı sesin kesildiği yerde seviyeyi korur)"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "(none)"
+msgstr "(yok)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "+ Area"
+msgstr "+ Alan"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "+ Extend"
+msgstr "+ Genişlet"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "+ Layer"
+msgstr "+ Katman"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "+ Qualifier: isolate a color"
+msgstr "+ Niteleyici: bir rengi ayır"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "+ Secondary"
+msgstr "+ İkincil"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "--codec expects h264, hevc or prores"
+msgstr "--codec için h264, hevc veya prores gerekir"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "--crf expects a number from 0 (lossless) to 51"
+msgstr "--crf için 0 (kayıpsız) ile 51 arasında bir sayı gerekir"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "--export expects a file (movie.mp4)"
+msgstr "--export için bir dosya gerekir (film.mp4)"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "--out expects a folder"
+msgstr "--out için bir klasör gerekir"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "--region: this project has no saved render region"
+msgstr "--region: bu projede kayıtlı render bölgesi yok"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "0 = black and white; luminance is preserved"
+msgstr "0 = siyah beyaz; luminans korunur"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "1 … 9, 0 (not the numpad)"
+msgstr "1 … 9, 0 (sayısal tuş takımı değil)"
+
+#: crates/rveg-video/src/generator.rs
+msgid "120 fps"
+msgstr "120 fps"
+
+#: crates/rveg-video/src/generator.rs
+msgid "240 fps"
+msgstr "240 fps"
+
+#: crates/rveg-video/src/generator.rs
+msgid "30 fps"
+msgstr "30 fps"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "33³ 3D LUT (.cube): source → graded image, for other software or the camera"
+msgstr "33³ 3D LUT (.cube): kaynak → derecelendirilmiş görüntü; başka bir yazılım ya da kamera için"
+
+#: crates/rveg-video/src/generator.rs
+msgid "60 fps"
+msgstr "60 fps"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
+msgstr "Bir klibin Pan/Crop, efekt ve renk derecelendirmesi: sağ üstteki simgeleri (“Pan/Crop”, “Efektler”, “Renk” panelleri)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "A face, an object: the inside is corrected"
+msgstr "Bir yüz, bir nesne: içi düzeltilir"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "A free shape: drag its vertices in the preview"
+msgstr "Serbest şekil: köşelerini önizlemede sürükleyin"
+
+#: crates/rveg-video/src/looks.rs
+msgid "A night shot in broad daylight: dark, bluish, low saturation."
+msgstr "Gündüz çekilmiş bir gece sahnesi: karanlık, mavimsi, düşük doygunluk."
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "A reference image: a photo, a frame from a film…"
+msgstr "Bir referans görüntü: bir fotoğraf, bir filmden bir kare…"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "A sky, the ground: corrected on the arrow side, with a soft transition"
+msgstr "Gökyüzü, zemin: ok tarafı yumuşak bir geçişle düzeltilir"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "A strip, a frame"
+msgstr "Bir şerit, bir çerçeve"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift."
+msgstr "AZERTY klavye: tuşlar klavyedeki konumlarına göre alınır; [ = ^, ] = $, \\ = *, ` = ², rakamlar Shift olmadan."
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Above the high range"
+msgstr "Yüksek aralığın üstü"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Add a keyframe at the cursor (animate this setting)"
+msgstr "İmlece ana kare ekle (bu ayarı canlandır)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Add a marker"
+msgstr "İşaretçi ekle"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Add a video track"
+msgstr "Video parçası ekle"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Add an audio track"
+msgstr "Ses parçası ekle"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Add audio track"
+msgstr "Ses parçası ekle"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Add effect"
+msgstr "Efekt ekle"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Add envelope"
+msgstr "Zarf ekle"
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "Add generator"
+msgstr "Üreteç ekle"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Add layer"
+msgstr "Katman ekle"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Add marker"
+msgstr "İşaretçi ekle"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Add master effect"
+msgstr "Ana çıkış efekti ekle"
+
+#: crates/rustyveg-app/src/panels.rs crates/rustyveg-app/src/timeline.rs
+msgid "Add media"
+msgstr "Medya ekle"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Add media file"
+msgstr "Medya dosyası ekle"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Add media files"
+msgstr "Medya dosyaları ekle"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Add output effect"
+msgstr "Çıkış efekti ekle"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Add point here\tdouble-click"
+msgstr "Buraya nokta ekle\tçift tıklama"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Add qualifier"
+msgstr "Niteleyici ekle"
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "Add sound effect"
+msgstr "Efekt sesi ekle"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Add to this group"
+msgstr "Bu gruba ekle"
+
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs
+msgid "Add track"
+msgstr "Parça ekle"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Add track effect"
+msgstr "Parça efekti ekle"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Add vertex"
+msgstr "Köşe ekle"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Add video track"
+msgstr "Video parçası ekle"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Add window"
+msgstr "Pencere ekle"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Added to the gallery: {name}"
+msgstr "Galeriye eklendi: {name}"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Adds the frame at the cursor, with the clip's grade (Ctrl+Alt+G)"
+msgstr "İmleçteki kareyi klibin derecelendirmesiyle ekler (Ctrl+Alt+G)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Adjust it (handles in the preview)"
+msgstr "Ayarlayın (önizlemedeki tutamaçlar)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Adjust this layer"
+msgstr "Bu katmanı ayarla"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Adjust window"
+msgstr "Pencereyi ayarla"
+
+#: crates/rveg-engine/src/edit.rs
+msgid "Affected tracks"
+msgstr "Etkilenen parçalar"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "After"
+msgstr "Sonra"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "After (look)"
+msgstr "Sonra (look)"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
+msgid "All files"
+msgstr "Tüm dosyalar"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "All on the right"
+msgstr "Tümü sağda"
+
+#: crates/rveg-engine/src/edit.rs
+msgid "All tracks and markers"
+msgstr "Tüm parçalar ve işaretçiler"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Also select the clips to match (Ctrl+click), then right-click this shot"
+msgstr "Eşleştirilecek klipleri de seçin (Ctrl+tıklama), sonra bu çekime sağ tıklayın"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Also track the rotation of the object"
+msgstr "Nesnenin dönüşünü de izle"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Also track zoom: the object moves closer or farther away"
+msgstr "Yakınlaşmayı da izle: nesne yaklaşır veya uzaklaşır"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Alt+D, then: D or V = default layout · 1 to 4 = ready-made layouts · A = mixing · C = color grading"
+msgstr "Alt+D, ardından: D veya V = varsayılan yerleşim · 1–4 = hazır yerleşimler · A = ses miksajı · C = renk derecelendirme"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Alt+Enter (or Ctrl+K) to open or close it"
+msgstr "Açmak veya kapatmak için Alt+Enter (veya Ctrl+K)"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Amount"
+msgstr "Miktar"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Amplitude"
+msgstr "Genlik"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "An imported image, or one captured without a grade, has none"
+msgstr "İçe aktarılan ya da derecelendirme olmadan yakalanan bir görüntüde bu yoktur"
+
+#: crates/rveg-video/src/looks.rs
+msgid "An old film stock: warm light, milky blacks, softened whites."
+msgstr "Eski bir film stoğu: sıcak ışık, sütlü siyahlar, yumuşamış beyazlar."
+
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/transition.rs
+msgid "Angle"
+msgstr "Açı"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Animate window"
+msgstr "Pencereyi canlandır"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Applies the grade of the captured shot to the clip (or the selected clips)"
+msgstr "Yakalanan çekimin derecelendirmesini klibe (veya seçili kliplere) uygular"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Apply gallery grade"
+msgstr "Galeri derecelendirmesini uygula"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Apply its grade"
+msgstr "Derecelendirmesini uygula"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/looks_ui.rs
+msgid "Apply look"
+msgstr "Look uygula"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Area {number}"
+msgstr "Alan {number}"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Around the pivot"
+msgstr "Pivot çevresinde"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Asks GitHub whether a newer version exists (no other data is sent)"
+msgstr "GitHub'a daha yeni bir sürüm olup olmadığını sorar (başka hiçbir veri gönderilmez)"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Attack"
+msgstr "Atak"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Audio"
+msgstr "Ses"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Audio FX"
+msgstr "Ses efektleri"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Audio FX (plug-ins)"
+msgstr "Ses efektleri (eklentiler)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Audio FX go on the track or on the master bus (select the track)."
+msgstr "Ses efektleri parçaya veya ana çıkışa eklenir (parçayı seçin)."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Audio FX, applied from top to bottom."
+msgstr "Ses efektleri yukarıdan aşağıya uygulanır."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Audio event"
+msgstr "Ses klibi"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Audio files"
+msgstr "Ses dosyaları"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Audio generator (sound effect)"
+msgstr "Ses üreteci (efekt sesi)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Audio master"
+msgstr "Ana ses çıkışı"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Audio master bus"
+msgstr "Ana ses çıkışı"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Audio track"
+msgstr "Ses parçası"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Audio track {number}"
+msgstr "Ses parçası {number}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Audio track {number} · {name}"
+msgstr "Ses parçası {number} · {name}"
+
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs
+msgid "Audio {n}"
+msgstr "Ses {n}"
+
+#: crates/rveg-video/src/color.rs
+msgid "Auto"
+msgstr "Oto"
+
+#: crates/rveg-video/src/color.rs
+msgid "Automatic"
+msgstr "Otomatik"
+
+#: crates/rveg-video/src/color.rs
+msgid "Automatic (from the file)"
+msgstr "Otomatik (dosyadan)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Automatic ({space})"
+msgstr "Otomatik ({space})"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Autosave failed: {error}"
+msgstr "Otomatik kaydetme başarısız: {error}"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "B&W"
+msgstr "S/B"
+
+#: crates/rveg-audio/src/source.rs
+msgid "BPM"
+msgstr "BPM"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Back to the previous layout"
+msgstr "Önceki yerleşime dön"
+
+#: crates/rveg-video/src/generator.rs
+msgid "Background"
+msgstr "Arka plan"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Before"
+msgstr "Önce"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Before grading"
+msgstr "Derecelendirmeden önce"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Best (full + blur)"
+msgstr "En iyi (tam + bulanıklık)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Between the two ranges"
+msgstr "İki aralık arasında"
+
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
+msgid "Black and white"
+msgstr "Siyah beyaz"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Black and white toned warm brown."
+msgstr "Sıcak kahverengiye boyanmış siyah beyaz."
+
+#: crates/rveg-video/src/looks.rs
+msgid "Bleach bypass"
+msgstr "Bleach bypass"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Block size"
+msgstr "Blok boyutu"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Blockbuster"
+msgstr "Blockbuster"
+
+#: crates/rveg-video/src/color.rs
+msgid "Blue"
+msgstr "Mavi"
+
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs
+msgid "Blur"
+msgstr "Bulanıklık"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Blur quality"
+msgstr "Bulanıklık kalitesi"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Bottom left"
+msgstr "Sol alt"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Bottom right"
+msgstr "Sağ alt"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Break up the whole group"
+msgstr "Tüm grubu dağıt"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Brightness"
+msgstr "Parlaklık"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Brightness and contrast"
+msgstr "Parlaklık ve kontrast"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Brings the colors of the clip (or the selected clips) closer to this image: lift, gamma and gain wheels and saturation in the Color panel"
+msgstr "Klibin (veya seçili kliplerin) renklerini bu görüntüye yaklaştırır: Renk panelindeki lift, gamma, gain tekerlekleri ve doygunluk"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Brings the colors of the other selected clips closer to this shot's (wheels and saturation of the Color panel)"
+msgstr "Diğer seçili kliplerin renklerini bu çekiminkine yaklaştırır (Renk panelindeki tekerlekler ve doygunluk)"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Browse…"
+msgstr "Gözat…"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Bus:"
+msgstr "Çıkış:"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "CPU"
+msgstr "CPU"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Camera LUT (log → Rec.709) or creative look"
+msgstr "Kamera LUT'u (log → Rec.709) veya yaratıcı look"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Camera LUT: then set the color space to Rec.709"
+msgstr "Kamera LUT'u: ardından renk uzayını Rec.709 yapın"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Can't match: the clip's image is empty or transparent."
+msgstr "Eşleştirilemiyor: klibin görüntüsü boş veya saydam."
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/export_ui.rs
+msgid "Cancel"
+msgstr "İptal"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Capture preview to gallery"
+msgstr "Önizlemeyi galeriye yakala"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Capture the preview to the gallery"
+msgstr "Önizlemeyi galeriye yakala"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Captures the preview into the gallery, with this grade (Ctrl+Alt+G): to compare other shots with it and match them"
+msgstr "Önizlemeyi bu derecelendirmeyle galeriye yakalar (Ctrl+Alt+G): diğer çekimleri onunla karşılaştırıp eşleştirmek için"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Capturing the preview into the gallery…"
+msgstr "Önizleme galeriye yakalanıyor…"
+
+#: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/timeline.rs
+msgid "Center"
+msgstr "Orta"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Center on cursor"
+msgstr "İmlece ortala"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Center the view on the cursor"
+msgstr "Görünümü imlece ortala"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
+msgid "Change"
+msgstr "Değişiklik"
+
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs
+msgid "Change playback rate"
+msgstr "Oynatma hızını değiştir"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Change track"
+msgstr "Parça değiştir"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Check at startup"
+msgstr "Açılışta denetle"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Check for updates…"
+msgstr "Güncellemeleri denetle…"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Check this if the log image looks washed out or too harsh: the file is read with “data” levels"
+msgstr "Log görüntü soluk veya fazla sert görünüyorsa bunu işaretleyin: dosya “veri” seviyeleriyle okunur"
+
+#: crates/rveg-video/src/generator.rs
+msgid "Checkerboard"
+msgstr "Dama tahtası"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Choose a track (click its header) or one of its events"
+msgstr "Bir parça (başlığına tıklayın) veya kliplerinden birini seçin"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Choose transition"
+msgstr "Geçiş seç"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Chroma key"
+msgstr "Kroma anahtar"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Clean blacks"
+msgstr "Siyahları temizle"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Clean whites"
+msgstr "Beyazları temizle"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Clear group"
+msgstr "Grubu dağıt"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Clear tracking"
+msgstr "İzlemeyi temizle"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Click a color in the preview: three points are placed on its hue; drag the middle one"
+msgstr "Önizlemede bir renge tıklayın: tonunun üzerine üç nokta yerleşir; ortadakini sürükleyin"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Click a gray or a white in the preview."
+msgstr "Önizlemede bir griye veya beyaza tıklayın."
+
+#: crates/rustyveg-app/src/looks_ui.rs
+msgid "Click a look to place it under the other layers; Ctrl+Z undoes it."
+msgstr "Bir look'a tıklayın, diğer katmanların altına yerleşir; Ctrl+Z geri alır."
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Click a shade to add in the preview."
+msgstr "Önizlemede eklenecek bir tona tıklayın."
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Click another shade to add to the selection"
+msgstr "Seçime eklemek için başka bir tona tıklayın"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click the Pan/Crop icon of a video event (top right of the clip) to reframe it here."
+msgstr "Burada yeniden kadrajlamak için bir video klibinin Pan/Crop simgesine (klibin sağ üstünde) tıklayın."
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Click the color to change in the preview."
+msgstr "Önizlemede değiştirilecek renge tıklayın."
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Click the color to isolate in the preview"
+msgstr "Önizlemede ayrılacak renge tıklayın"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Click the color to isolate in the preview (the preview shows the image entering the layer)."
+msgstr "Önizlemede ayrılacak renge tıklayın (önizleme, katmana giren görüntüyü gösterir)."
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Click the color to isolate in the preview."
+msgstr "Önizlemede ayrılacak renge tıklayın."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Click the “fx” icon of a video event, or the FX button of a track or of a mixer channel: its effects show here."
+msgstr "Bir video klibinin “fx” simgesine ya da bir parçanın veya mikser kanalının FX düğmesine tıklayın: efektleri burada görünür."
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Clipping (above 0 dB): click to clear"
+msgstr "Kırpılma (0 dB üstü): temizlemek için tıklayın"
+
+#: crates/rveg-video/src/generator.rs
+msgid "Clock test pattern"
+msgstr "Saatli test deseni"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Clock wipe"
+msgstr "Saat silme"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Close"
+msgstr "Kapat"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Close\tMiddle-click"
+msgstr "Kapat\tOrta tık"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgid "Close project"
+msgstr "Projeyi kapat"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Cold green tint, muted colors, hard contrast."
+msgstr "Soğuk yeşil ton, donuk renkler, sert kontrast."
+
+#: crates/rveg-video/src/looks.rs
+msgid "Cold, clear light, restrained colors."
+msgstr "Soğuk, berrak ışık, ölçülü renkler."
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/transition.rs
+msgid "Color"
+msgstr "Renk"
+
+#: crates/rveg-video/src/generator.rs
+msgid "Color 1"
+msgstr "Renk 1"
+
+#: crates/rveg-video/src/generator.rs
+msgid "Color 2"
+msgstr "Renk 2"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Color corrector"
+msgstr "Renk düzeltici"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Color grade copied"
+msgstr "Renk derecelendirmesi kopyalandı"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Color grade…\tAlt+G"
+msgstr "Renk derecelendirme…\tAlt+G"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Color grading (Color panel)"
+msgstr "Renk derecelendirme (Renk paneli)"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Color grading layout: color and scopes"
+msgstr "Renk derecelendirme yerleşimi: renk ve skoplar"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Color isolated: hue {hue}°, saturation {saturation}%. Adjust the ranges if needed; “Mask: Highlight” shows the selection."
+msgstr "Renk ayrıldı: ton {hue}°, doygunluk %{saturation}. Gerekirse aralıkları ayarlayın; “Maske: Vurgula” seçimi gösterir."
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Color setting"
+msgstr "Renk ayarı"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Color space"
+msgstr "Renk uzayı"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Color wheels"
+msgstr "Renk tekerlekleri"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Color: the clip under the cursor (or selected), its track or the output; wheels (Ctrl: fine adjustment), curves, LUT,"
+msgstr "Renk: imlecin altındaki (veya seçili) klip, parçası ya da çıkış; tekerlekler (Ctrl: ince ayar), eğriler, LUT,"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Common ▾"
+msgstr "Sık kullanılanlar ▾"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Compare before / after"
+msgstr "Önce / sonra karşılaştır"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Compositing mode"
+msgstr "Birleştirme modu"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Compress by one frame (video playback rate)"
+msgstr "Bir kare sıkıştır (video oynatma hızı)"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Compressor"
+msgstr "Kompresör"
+
+#: crates/rustyveg-app/src/looks_ui.rs
+msgid "Computing thumbnails…"
+msgstr "Küçük resimler hesaplanıyor…"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Constant level for the same sound; 3 dB dip between two different sounds"
+msgstr "Aynı ses için sabit seviye; iki farklı ses arasında 3 dB düşüş"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Constant level: ideal for joining the same sound"
+msgstr "Sabit seviye: aynı sesi birleştirmek için ideal"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Constant power: ideal between two different sounds (default)"
+msgstr "Sabit güç: iki farklı ses arasında ideal (varsayılan)"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Constant rate factor (CRF): the lower it is, the more faithful the image and the larger the file."
+msgstr "Sabit oran faktörü (CRF): ne kadar düşükse görüntü aslına o kadar sadık, dosya o kadar büyük olur."
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs
+msgid "Contrast"
+msgstr "Kontrast"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs
+msgid "Copy"
+msgstr "Kopyala"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Copy color grade"
+msgstr "Renk derecelendirmesini kopyala"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Copy the selected events"
+msgstr "Seçili klipleri kopyala"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Copy this grade"
+msgstr "Bu derecelendirmeyi kopyala"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Correct a single color (skin, sky): then click it in the preview"
+msgstr "Tek bir rengi düzelt (ten, gökyüzü): ardından önizlemede ona tıklayın"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Correct an area of the frame: a soft ellipse to place in the preview"
+msgstr "Karenin bir alanını düzelt: önizlemeye yerleştirilecek yumuşak bir elips"
+
+#: crates/rustyveg-app/src/lang.rs
+msgid "Correct or complete a translation on GitHub"
+msgstr "GitHub'da bir çeviriyi düzeltin veya tamamlayın"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Could not check for updates: {error}"
+msgstr "Güncellemeler denetlenemedi: {error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Could not open {path}: {error}"
+msgstr "{path} açılamadı: {error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Could not open: {error}"
+msgstr "Açılamadı: {error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Could not start the installer: {error}"
+msgstr "Yükleyici başlatılamadı: {error}"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Could not update: {error}"
+msgstr "Güncellenemedi: {error}"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Couldn't export the LUT: {error}"
+msgstr "LUT dışa aktarılamadı: {error}"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Crop to remove the bars"
+msgstr "Siyah bantları kaldırmak için kırp"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Cross process"
+msgstr "Çapraz işlem"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/transition.rs
+msgid "Crossfade"
+msgstr "Çapraz geçiş"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Ctrl+drag the right edge of the event to change the playback rate too"
+msgstr "Oynatma hızını da değiştirmek için klibin sağ kenarını Ctrl ile sürükleyin"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Current project: {width}×{height} at {fps} fps."
+msgstr "Geçerli proje: {width}×{height}, {fps} fps."
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Cursor and region"
+msgstr "İmleç ve bölge"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Cursor at {time}"
+msgstr "İmleç: {time}"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Cursor to the next edge of a selected event"
+msgstr "İmleci seçili bir klibin sonraki kenarına götür"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Cursor to the previous edge of a selected event"
+msgstr "İmleci seçili bir klibin önceki kenarına götür"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Cursor: click in the ruler or the timeline; drag the playhead"
+msgstr "İmleç: cetvele veya zaman çizelgesine tıklayın; oynatma kafasını sürükleyin"
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/timeline.rs
+msgid "Curve"
+msgstr "Eğri"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Curve point (preview)"
+msgstr "Eğri noktası (önizleme)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Curve to next point"
+msgstr "Sonraki noktaya kadar eğri"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Curves"
+msgstr "Eğriler"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Cut"
+msgstr "Kes"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Cut the selected events"
+msgstr "Seçili klipleri kes"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Damping"
+msgstr "Sönümleme"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Day for night"
+msgstr "Amerikan gecesi"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Default layout\tAlt+D, D"
+msgstr "Varsayılan yerleşim\tAlt+D, D"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Default window layout"
+msgstr "Varsayılan pencere yerleşimi"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Delete"
+msgstr "Sil"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Delete\tDelete"
+msgstr "Sil\tDelete"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Delete fade"
+msgstr "Solmayı sil"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Delete fade-in"
+msgstr "Belirmeyi sil"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Delete fade-out"
+msgstr "Kaybolmayı sil"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Delete keyframe"
+msgstr "Ana kareyi sil"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Delete layer"
+msgstr "Katmanı sil"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Delete marker"
+msgstr "İşaretçiyi sil"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Delete point"
+msgstr "Noktayı sil"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Delete the selection"
+msgstr "Seçimi sil"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Delete this keyframe"
+msgstr "Bu ana kareyi sil"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Delete this track"
+msgstr "Bu parçayı sil"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Delete track"
+msgstr "Parçayı sil"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Delete window"
+msgstr "Pencereyi sil"
+
+#: crates/rveg-audio/src/source.rs
+msgid "Demo music"
+msgstr "Demo müziği"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Demo project"
+msgstr "Demo projesi"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Demo project: Space to play, S to split, Ctrl+Z to undo, F1 for shortcuts"
+msgstr "Demo projesi: oynatmak için Boşluk, bölmek için S, geri almak için Ctrl+Z, kısayollar için F1"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Dip in the middle: both sounds fade together"
+msgstr "Ortada düşüş: iki ses birlikte azalır"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Dip to color"
+msgstr "Renge geçiş"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Direction"
+msgstr "Yön"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Disabled (sharp frames)"
+msgstr "Kapalı (net kareler)"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Dissolve"
+msgstr "Erime"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Dock left"
+msgstr "Sola yerleştir"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Dock right"
+msgstr "Sağa yerleştir"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Don't save"
+msgstr "Kaydetme"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "Done in {seconds} s → {folder}"
+msgstr "Tamamlandı ({seconds} sn) → {folder}"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Double-click: compare in the preview"
+msgstr "Çift tık: önizlemede karşılaştır"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Double-click: default value"
+msgstr "Çift tık: varsayılan değer"
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs
+msgid "Double-click: neutral value"
+msgstr "Çift tık: nötr değer"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Downloading and verifying ({size} MB)…"
+msgstr "İndiriliyor ve doğrulanıyor ({size} MB)…"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Downloading and verifying…"
+msgstr "İndiriliyor ve doğrulanıyor…"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Downloads the installer, verifies its checksum, then installs it"
+msgstr "Yükleyiciyi indirir, sağlama toplamını doğrular, ardından yükler"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Download…"
+msgstr "İndir…"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Downward"
+msgstr "Aşağı doğru"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Draft (¼)"
+msgstr "Taslak (¼)"
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "Drag an effect onto an audio track, or outside the tracks for the master bus."
+msgstr "Bir efekti bir ses parçasına sürükleyin ya da ana çıkış için parçaların dışına bırakın."
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "Drag an effect onto an event, onto the track header (empty area of a track), or outside the tracks for the video output."
+msgstr "Bir efekti bir klibe, parça başlığına (parçanın boş bir alanına) sürükleyin ya da video çıkışı için parçaların dışına bırakın."
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Drag in the strip above the timeline ruler to draw one."
+msgstr "Çizmek için zaman çizelgesi cetvelinin üstündeki şeritte sürükleyin."
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag media here, from “Project media” or File Explorer"
+msgstr "Medyayı buraya sürükleyin: “Proje medyası” panelinden veya Dosya Gezgini'nden"
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "Drag media onto the timeline, or double-click to place it at the cursor."
+msgstr "Medyayı zaman çizelgesine sürükleyin ya da imlece yerleştirmek için çift tıklayın."
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Drag onto a column (or an edge of the preview) to dock this panel; click: options"
+msgstr "Bu paneli yerleştirmek için bir sütuna (veya önizlemenin bir kenarına) sürükleyin; tık: seçenekler"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Drag them together, split them (S), group them (G) or delete them (Delete)."
+msgstr "Birlikte sürükleyin, bölün (S), gruplayın (G) veya silin (Delete)."
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Drag to move elsewhere · right-click: options"
+msgstr "Başka yere taşımak için sürükleyin · sağ tık: seçenekler"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Drag toward an edge of the timeline: it scrolls (faster the further you go)"
+msgstr "Zaman çizelgesinin bir kenarına doğru sürükleyin: kayar (uzaklaştıkça hızlanır)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: move · right-click: curve, delete"
+msgstr "Sürükle: taşı · sağ tık: eğri, sil"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: scroll · double-click: whole project"
+msgstr "Sürükle: kaydır · çift tık: tüm proje"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Drag: shift the color (Ctrl: fine adjustment) · double-click: center"
+msgstr "Sürükle: rengi kaydır (Ctrl: ince ayar) · çift tık: ortala"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: up / down · double-click: add point"
+msgstr "Sürükle: yukarı / aşağı · çift tık: nokta ekle"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Draw a region first (strip above the ruler, or I and O)"
+msgstr "Önce bir bölge çizin (cetvelin üstündeki şerit veya I ve O)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drop the transition on the overlap of two video clips"
+msgstr "Geçişi iki video klibinin örtüştüğü yere bırakın"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drop the transition on the overlap of two video clips (drag one clip over the other to create one)"
+msgstr "Geçişi iki video klibinin örtüştüğü yere bırakın (örtüşme oluşturmak için bir klibi diğerinin üzerine sürükleyin)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drops quickly, then eases off"
+msgstr "Hızla düşer, sonra yumuşar"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Dry level"
+msgstr "Kuru seviye"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Dry run: the verified installer would be launched ({path})."
+msgstr "Deneme çalıştırması: doğrulanan yükleyici başlatılırdı ({path})."
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "During playback: the return point becomes the playback position"
+msgstr "Oynatma sırasında: dönüş noktası oynatma konumu olur"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Dynamics"
+msgstr "Dinamikler"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "EQ"
+msgstr "EQ"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Earlier in the chain"
+msgstr "Zincirde daha önce"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Echo"
+msgstr "Yankı"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Edge softness: {value}"
+msgstr "Kenar yumuşaklığı: {value}"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Edit"
+msgstr "Düzen"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Edit cursor set at {time}: stopping will return here"
+msgstr "Düzenleme imleci {time} konumuna kondu: durdurunca buraya dönülür"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Editing | finishing"
+msgstr "Kurgu | son işlemler"
+
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
+msgid "Effects"
+msgstr "Efektler"
+
+#: crates/rveg-video/src/secondary.rs
+msgid "Ellipse"
+msgstr "Elips"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Enable / bypass"
+msgstr "Etkinleştir / atla"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Enable grade"
+msgstr "Derecelendirmeyi etkinleştir"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Enable layer"
+msgstr "Katmanı etkinleştir"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Enable qualifier"
+msgstr "Niteleyiciyi etkinleştir"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Enable window"
+msgstr "Pencereyi etkinleştir"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Enabled"
+msgstr "Etkin"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "End of project (Ctrl+End)"
+msgstr "Proje sonu (Ctrl+End)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "End of the project"
+msgstr "Projenin sonu"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "End of the region (otherwise of the view)"
+msgstr "Bölgenin sonu (yoksa görünümün)"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Enlarge the panel"
+msgstr "Paneli büyütün"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Envelope point"
+msgstr "Zarf noktası"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Envelopes"
+msgstr "Zarflar"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Envelopes hidden (they still apply)"
+msgstr "Zarflar gizlendi (yine de uygulanır)"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Envelopes shown"
+msgstr "Zarflar gösteriliyor"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Esc during a drag: cancels the gesture"
+msgstr "Sürükleme sırasında Esc: hareketi iptal eder"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Even blend from start to end"
+msgstr "Baştan sona eşit karışım"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Even fade-in"
+msgstr "Düzgün belirme"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Even fade-out"
+msgstr "Düzgün kaybolma"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Event FX"
+msgstr "Klip efektleri"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Event Pan/Crop"
+msgstr "Klip Pan/Crop"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Event buttons"
+msgstr "Klip düğmeleri"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Event buttons hidden"
+msgstr "Klip düğmeleri gizlendi"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Event buttons shown"
+msgstr "Klip düğmeleri gösteriliyor"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Event color grading (Color panel)"
+msgstr "Klip renk derecelendirmesi (Renk paneli)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Event properties"
+msgstr "Klip özellikleri"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Events (numpad, keyboard trimming)"
+msgstr "Klipler (sayısal tuş takımı, klavyeyle kırpma)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Events to the track above"
+msgstr "Klipleri üstteki parçaya taşı"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Events to the track below"
+msgstr "Klipleri alttaki parçaya taşı"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Everything but the chosen color"
+msgstr "Seçilen renk dışında her şey"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Exact position"
+msgstr "Tam konum"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Exit"
+msgstr "Çıkış"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Export"
+msgstr "Dışa aktar"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Export finished in {secs} s ({engine}) → {path}"
+msgstr "Dışa aktarma bitti: {secs} sn ({engine}) → {path}"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Export this grade as a LUT…"
+msgstr "Bu derecelendirmeyi LUT olarak dışa aktar…"
+
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs
+msgid "Export video"
+msgstr "Videoyu dışa aktar"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Export video…"
+msgstr "Videoyu dışa aktar…"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Export: {error}"
+msgstr "Dışa aktarma: {error}"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Exposure"
+msgstr "Pozlama"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Eyedropper"
+msgstr "Damlalık"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Eyedropper canceled"
+msgstr "Damlalık iptal edildi"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Eyedropper: click a gray or a white, not black."
+msgstr "Damlalık: siyaha değil, bir griye veya beyaza tıklayın."
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Eyedropper: white balance"
+msgstr "Damlalık: beyaz dengesi"
+
+#: crates/rveg-media/src/tools.rs
+msgid "FFmpeg not found: install it (winget install Gyan.FFmpeg) or set its folder in RUSTYVEG_FFMPEG"
+msgstr "FFmpeg bulunamadı: yükleyin (winget install Gyan.FFmpeg) veya klasörünü RUSTYVEG_FFMPEG değişkeninde belirtin"
+
+#: crates/rveg-media/src/encode.rs
+msgid "FFmpeg stopped"
+msgstr "FFmpeg durdu"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "FINAL MIX - LEFT / RIGHT CHANNEL"
+msgstr "SON MIKS - SOL / SAG KANAL"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "FINAL MIX - LEFT / RIGHT CHANNEL  (W = WHOOSH, I = IMPACT)"
+msgstr "SON MIKS - SOL / SAG KANAL  (W = WHOOSH, I = IMPACT)"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "FX (opens the Effects panel)"
+msgstr "FX (Efektler panelini açar)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "FX…"
+msgstr "FX…"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Fade"
+msgstr "Solma"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Fade curve"
+msgstr "Solma eğrisi"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Fade or transition curve: right-click inside it (linear, fast, slow, smooth, sharp)"
+msgstr "Solma veya geçiş eğrisi: içine sağ tıklayın (doğrusal, hızlı, yavaş, yumuşak, keskin)"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Fade-in"
+msgstr "Belirme"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Fade-out"
+msgstr "Kaybolma"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Faded"
+msgstr "Soluk"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Fades"
+msgstr "Belirme / kaybolma"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Fades gently, then speeds up (default for audio)"
+msgstr "Yavaşça azalır, sonra hızlanır (ses için varsayılan)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Fades: pull the top corner of an event, then drag the yellow bar; right-click it: its curve"
+msgstr "Belirme/kaybolma: bir klibin üst köşesini çekin, sonra sarı çubuğu sürükleyin; ona sağ tıklayın: eğrisi"
+
+#: crates/rveg-core/src/curve.rs
+msgid "Fast"
+msgstr "Hızlı"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Fast zoom in, or zoom to the region"
+msgstr "Hızlı yakınlaştır veya bölgeye yakınlaştır"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Fast zoom out"
+msgstr "Hızlı uzaklaştır"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Feather"
+msgstr "Yumuşatma"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Feedback"
+msgstr "Geri besleme"
+
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/keys.rs
+msgid "File"
+msgstr "Dosya"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Fill output"
+msgstr "Çıkışı doldur"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Fills small holes in the selected area"
+msgstr "Seçili alandaki küçük boşlukları doldurur"
+
+#: crates/rveg-video/src/color.rs
+msgid "Filmic (soft highlights)"
+msgstr "Filmik (yumuşak vurgular)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Filmic: highlights of a log or HDR source are rolled off instead of clipped"
+msgstr "Filmik: log veya HDR kaynağın vurguları kırpılmak yerine yumuşatılır"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Fit to output"
+msgstr "Çıkışa sığdır"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Floating window"
+msgstr "Kayan pencere"
+
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
+msgid "Format"
+msgstr "Biçim"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Format, frame rate, audio, output FX"
+msgstr "Biçim, kare hızı, ses, çıkış efektleri"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Frame blending"
+msgstr "Kare karıştırma"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/generator.rs
+msgid "Frame rate"
+msgstr "Kare hızı"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Frame size"
+msgstr "Kare boyutu"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Freeze frame"
+msgstr "Donmuş kare"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Freeze frame (0%)"
+msgstr "Donmuş kare (%0)"
+
+#: crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
+msgid "Frequency"
+msgstr "Frekans"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "From −100% (reverse) to 1000%: clamped to the limit"
+msgstr "−%100 (ters) ile %1000 arası: sınıra çekilir"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "GPU"
+msgstr "GPU"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "GPU (opening…)"
+msgstr "GPU (açılıyor…)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "GPU (unavailable)"
+msgstr "GPU (kullanılamıyor)"
+
+#: crates/rustyveg-app/src/gpu.rs
+msgid "GPU error, rendering on the CPU: {error}"
+msgstr "GPU hatası, CPU ile render ediliyor: {error}"
+
+#: crates/rustyveg-app/src/gpu.rs
+msgid "GPU unavailable: {error}"
+msgstr "GPU kullanılamıyor: {error}"
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
+msgid "Gain"
+msgstr "Gain"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Gallery"
+msgstr "Galeri"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Gallery: “Import image…” for a reference; double-click = compare it in the preview; ≈ Match"
+msgstr "Galeri: referans için “Görüntü içe aktar…”; çift tık = önizlemede karşılaştır; ≈ Eşleştir"
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs
+msgid "Gamma"
+msgstr "Gamma"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Gaussian blur"
+msgstr "Gauss bulanıklığı"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Generator"
+msgstr "Üreteç"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Generator size"
+msgstr "Üreteç boyutu"
+
+#: crates/rveg-audio/src/source.rs crates/rveg-video/src/generator.rs
+msgid "Generators"
+msgstr "Üreteçler"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Gentle S-curve, barely lifted blacks, rolled-off highlights, slightly restrained colors."
+msgstr "Yumuşak S eğrisi, hafifçe kaldırılmış siyahlar, yumuşatılmış vurgular, biraz ölçülü renkler."
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Gentle start and finish (default for video)"
+msgstr "Yumuşak başlangıç ve bitiş (video için varsayılan)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Gentle start and finish (default)"
+msgstr "Yumuşak başlangıç ve bitiş (varsayılan)"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "GitHub: {message}"
+msgstr "GitHub: {message}"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Glow"
+msgstr "Parıltı"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Go"
+msgstr "Git"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Go to"
+msgstr "Konuma git"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Go to a time (timecode)"
+msgstr "Bir zamana git (zaman kodu)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Go to marker"
+msgstr "İşaretçiye git"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Go to marker 1 to 9, 0 = marker 10"
+msgstr "1–9 numaralı işaretçiye git, 0 = işaretçi 10"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Go to…"
+msgstr "Konuma git…"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Good (full)"
+msgstr "İyi (tam)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Grade (script)"
+msgstr "Derecelendirme (betik)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Grade copied: “Paste” it on another clip, or on the whole selection."
+msgstr "Derecelendirme kopyalandı: başka bir klibe veya tüm seçime “Yapıştır”."
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Grade of “{name}” applied to {n} clip."
+msgid_plural "Grade of “{name}” applied to {n} clips."
+msgstr[0] "“{name}” derecelendirmesi {n} klibe uygulandı."
+msgstr[1] "“{name}” derecelendirmesi {n} klibe uygulandı."
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Grade pasted on {n} clip."
+msgid_plural "Grade pasted on {n} clips."
+msgstr[0] "Derecelendirme {n} klibe yapıştırıldı."
+msgstr[1] "Derecelendirme {n} klibe yapıştırıldı."
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Grade:"
+msgstr "Derecelendirme:"
+
+#: crates/rveg-video/src/secondary.rs
+msgid "Gradient"
+msgstr "Degrade"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Graphics card (GPU)"
+msgstr "Ekran kartı (GPU)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Gray isolated (by saturation and luminance)."
+msgstr "Gri ayrıldı (doygunluk ve luminansa göre)."
+
+#: crates/rveg-video/src/color.rs
+msgid "Green"
+msgstr "Yeşil"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgid "Group"
+msgstr "Grupla"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Group selection\tG"
+msgstr "Seçimi grupla\tG"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "H"
+msgstr "Y"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "H.264 can't carry HDR: use HEVC or ProRes."
+msgstr "H.264 HDR taşıyamaz: HEVC veya ProRes kullanın."
+
+#: crates/rveg-media/src/encode.rs
+msgid "HDR exports to HEVC or ProRes (H.264 stays 8-bit SDR)"
+msgstr "HDR, HEVC veya ProRes olarak dışa aktarılır (H.264 8 bit SDR kalır)"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs
+msgid "HDR output"
+msgstr "HDR çıkışı"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "HDR peak"
+msgstr "HDR tepe değeri"
+
+#: crates/rustyveg-app/src/app.rs
+msgid ""
+"HDR project: on this SDR display, highlights above white are softened in the preview.\n"
+"Scopes and export keep the full image.\n"
+"Setting: project properties (Alt+Enter)."
+msgstr ""
+"HDR proje: bu SDR ekranda, beyazın üstündeki vurgular önizlemede yumuşatılır.\n"
+"Skoplar ve dışa aktarma tam görüntüyü korur.\n"
+"Ayar: proje özellikleri (Alt+Enter)."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "HDR: exported as HEVC or ProRes, Rec.2020 in 10-bit. SDR titles and sources have their white at 203 cd/m²; HDR and log sources keep their highlights up to the peak. The preview softens them on this SDR screen; the scopes measure in cd/m²."
+msgstr "HDR: HEVC veya ProRes, 10 bit Rec.2020 olarak dışa aktarılır. SDR başlıklarda ve kaynaklarda beyaz 203 cd/m² seviyesindedir; HDR ve log kaynaklar vurgularını tepe değerine kadar korur. Önizleme bunları bu SDR ekranda yumuşatır; skoplar cd/m² cinsinden ölçer."
+
+#: crates/rveg-video/src/generator.rs
+msgid "Hand color"
+msgstr "İbre rengi"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgid "Hatching in the preview over clipped highlights (≥ 98%)"
+msgstr "Önizlemede kırpılan vurguların (≥ %98) üzerinde tarama çizgileri"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgid "Hatching in the preview over what reaches the HDR peak (clipped on export)"
+msgstr "Önizlemede HDR tepe değerine ulaşan yerlerin üzerinde tarama çizgileri (dışa aktarmada kırpılır)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Hear / see one second at the cursor"
+msgstr "İmleçte bir saniye dinle / gör"
+
+#: crates/rustyveg-app/src/lang.rs
+msgid "Help translate…"
+msgstr "Çeviriye yardım et…"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Hidden"
+msgstr "Gizli"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Hide envelope"
+msgstr "Zarfı gizle"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "High cut"
+msgstr "Yüksek kesme"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "High cut: frequency"
+msgstr "Yüksek kesme: frekans"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "High range"
+msgstr "Yüksek aralık"
+
+#: crates/rveg-video/src/looks.rs
+msgid "High-contrast black and white."
+msgstr "Yüksek kontrastlı siyah beyaz."
+
+#: crates/rveg-audio/src/fx.rs
+msgid "High: frequency"
+msgstr "Tiz: frekans"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "High: gain"
+msgstr "Tiz: gain"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Highlight"
+msgstr "Vurgula"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Highlights"
+msgstr "Vurgular"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgid "Histogram"
+msgstr "Histogram"
+
+#: crates/rveg-core/src/curve.rs
+msgid "Hold"
+msgstr "Tut"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "How to read the source: standard video, HDR, or your camera's log"
+msgstr "Kaynağın nasıl okunacağı: standart video, HDR veya kameranızın log biçimi"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Hue"
+msgstr "Ton"
+
+#: crates/rveg-video/src/color.rs
+msgid "Hue / Hue"
+msgstr "Ton / Ton"
+
+#: crates/rveg-video/src/color.rs
+msgid "Hue / Luminance"
+msgstr "Ton / Luminans"
+
+#: crates/rveg-video/src/color.rs
+msgid "Hue / Saturation"
+msgstr "Ton / Doygunluk"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Hue range (it wraps around the circle)"
+msgstr "Ton aralığı (çemberin etrafında döner)"
+
+#: crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
+msgid "Hz"
+msgstr "Hz"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "IRIS TRANSITION"
+msgstr "IRIS GECISI"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Image files"
+msgstr "Görüntü dosyaları"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Image kept for this session only: {error}"
+msgstr "Görüntü yalnızca bu oturum için tutuldu: {error}"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Image transitions go on video tracks; audio keeps its crossfade"
+msgstr "Görüntü geçişleri video parçalarına uygulanır; ses, çapraz geçişini korur"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Image {width}×{height}"
+msgstr "Görüntü {width}×{height}"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Images and videos"
+msgstr "Görüntüler ve videolar"
+
+#: crates/rveg-audio/src/source.rs
+msgid "Impact"
+msgstr "Darbe"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Import image…"
+msgstr "Görüntü içe aktar…"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgid "Import media"
+msgstr "Medya içe aktar"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Import media file"
+msgstr "Medya dosyası içe aktar"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Import media files"
+msgstr "Medya dosyaları içe aktar"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Import media…"
+msgstr "Medya içe aktar…"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Imported image"
+msgstr "İçe aktarılan görüntü"
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "Import…"
+msgstr "İçe aktar…"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "In its own group (below)"
+msgstr "Kendi grubunda (altta)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "In stops, on real light (before rendering)"
+msgstr "Stop cinsinden, gerçek ışık üzerinde (render öncesi)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "In the preview: drag the window or its handles (size, rotation); polygon: drag a vertex, double-click an edge = new vertex, right-click = remove it."
+msgstr "Önizlemede: pencereyi veya tutamaçlarını (boyut, dönüş) sürükleyin; çokgen: bir köşeyi sürükleyin, kenara çift tık = yeni köşe, sağ tık = köşeyi kaldır."
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "In the preview: this image left of the divider, the shot on the right"
+msgstr "Önizlemede: bu görüntü ayırıcının solunda, çekim sağında"
+
+#: crates/rustyveg-app/src/panels.rs crates/rustyveg-app/src/timeline.rs
+msgid "Insert media"
+msgstr "Medyayı araya ekle"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Insert velocity envelope"
+msgstr "Hız zarfı ekle"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Install and restart"
+msgstr "Yükle ve yeniden başlat"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Installed version: {version}"
+msgstr "Yüklü sürüm: {version}"
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/looks_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
+msgid "Intensity"
+msgstr "Yoğunluk"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Invert"
+msgstr "Ters çevir"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Invert colors"
+msgstr "Renkleri ters çevir"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Invert qualifier"
+msgstr "Niteleyiciyi ters çevir"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Invert window"
+msgstr "Pencereyi ters çevir"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Iris"
+msgstr "İris"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Isolate a color: hue, saturation, luminance"
+msgstr "Bir rengi ayır: ton, doygunluk, luminans"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "It keeps working; V or P (or the track header menu) shows it again"
+msgstr "Çalışmaya devam eder; V veya P (ya da parça başlığı menüsü) onu yeniden gösterir"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Jog backward (trimming: left edge)"
+msgstr "Geriye adım (kırpma: sol kenar)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Jog forward (trimming: right edge)"
+msgstr "İleriye adım (kırpma: sağ kenar)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Keep settings"
+msgstr "Ayarları koru"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Key color"
+msgstr "Anahtar renk"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
+msgid "Keyboard and mouse shortcuts"
+msgstr "Klavye ve fare kısayolları"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Keyboard trim"
+msgstr "Klavyeyle kırpma"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Keyboard trimming finished"
+msgstr "Klavyeyle kırpma bitti"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Keyboard trimming: end of the event (again: next edge)"
+msgstr "Klavyeyle kırpma: klibin sonu (tekrar: sonraki kenar)"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Keyboard trimming: end of “{name}”  ·  Numpad 1 / 3: one frame · 4 / 6: one pixel · F3 / F9 · Numpad 7 / 9: other edge · Numpad 5 or Esc: finish"
+msgstr "Klavyeyle kırpma: “{name}” sonu  ·  Num 1 / 3: bir kare · 4 / 6: bir piksel · F3 / F9 · Num 7 / 9: diğer kenar · Num 5 veya Esc: bitir"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Keyboard trimming: start of the event (again: previous edge)"
+msgstr "Klavyeyle kırpma: klibin başı (tekrar: önceki kenar)"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Keyboard trimming: start of “{name}”  ·  Numpad 1 / 3: one frame · 4 / 6: one pixel · F3 / F9 · Numpad 7 / 9: other edge · Numpad 5 or Esc: finish"
+msgstr "Klavyeyle kırpma: “{name}” başı  ·  Num 1 / 3: bir kare · 4 / 6: bir piksel · F3 / F9 · Num 7 / 9: diğer kenar · Num 5 veya Esc: bitir"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Keyframe at cursor"
+msgstr "İmleçte ana kare"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Keyframe at the cursor (animate this setting)"
+msgstr "İmleçte ana kare (bu ayarı canlandır)"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Keyframe {time}"
+msgstr "Ana kare {time}"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Keyframe {time} — drag to move it, right-click for the curve"
+msgstr "Ana kare {time} — taşımak için sürükleyin, eğri için sağ tıklayın"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Keying"
+msgstr "Anahtarlama"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "L {value}"
+msgstr "Sol {value}"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "LINEAR WIPE"
+msgstr "DOGRUSAL SILME"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "LUT amount"
+msgstr "LUT miktarı"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "LUT exported: {path}"
+msgstr "LUT dışa aktarıldı: {path}"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "LUT intensity"
+msgstr "LUT yoğunluğu"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "LUT loaded: {name} ({size}, 1D)"
+msgstr "LUT yüklendi: {name} ({size}, 1D)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "LUT loaded: {name} ({size}³)"
+msgstr "LUT yüklendi: {name} ({size}³)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "LUT position"
+msgstr "LUT konumu"
+
+#: crates/rveg-video/src/color.rs
+msgid "LUT_3D_SIZE or LUT_1D_SIZE missing"
+msgstr "LUT_3D_SIZE veya LUT_1D_SIZE eksik"
+
+#: crates/rveg-video/src/generator.rs
+msgid "Landscape (test photo)"
+msgstr "Manzara (test fotoğrafı)"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Later"
+msgstr "Daha sonra"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Later in the chain"
+msgstr "Zincirde daha sonra"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Layer mode"
+msgstr "Katman modu"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Layer opacity"
+msgstr "Katman opaklığı"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Layer strength"
+msgstr "Katman gücü"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Layer white balance: temperature {temperature}, tint {tint}"
+msgstr "Katman beyaz dengesi: sıcaklık {temperature}, renk tonu {tint}"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Layer {number}"
+msgstr "Katman {number}"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Layer: {name}"
+msgstr "Katman: {name}"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Layers"
+msgstr "Katmanlar"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Layouts"
+msgstr "Yerleşimler"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Leave keyboard trimming (also Esc)"
+msgstr "Klavyeyle kırpmadan çık (Esc ile de)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Left"
+msgstr "Sol"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Left, editing: media, transitions and effects to add; the clip's properties, effect settings and Pan/Crop. Right, finishing: color, mixer and gallery together, scopes always visible below."
+msgstr "Solda, kurgu: eklenecek medya, geçişler ve efektler; klibin özellikleri, efekt ayarları ve Pan/Crop. Sağda, son işlemler: renk, mikser ve galeri bir arada, skoplar her zaman altta görünür."
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Left, everything you drag onto the timeline, with media and effects visible at the same time. Right, everything that adjusts the selected clip in one place; mixer and scopes below."
+msgstr "Solda, zaman çizelgesine sürüklediğiniz her şey; medya ve efektler aynı anda görünür. Sağda, seçili klibi ayarlayan her şey tek bir yerde; mikser ve skoplar altta."
+
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/source.rs
+msgid "Length"
+msgstr "Süre"
+
+#: crates/rveg-audio/src/source.rs
+msgid "Level"
+msgstr "Seviye"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Level (double-click: 0)"
+msgstr "Seviye (çift tık: 0)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Level (opacity)"
+msgstr "Seviye (opaklık)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Level {value}%"
+msgstr "Seviye %{value}"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Lift"
+msgstr "Lift"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Lift (blacks), gamma (midtones), gain (whites), offset (everything)"
+msgstr "Lift (siyahlar), gamma (orta tonlar), gain (beyazlar), offset (her şey)"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Light"
+msgstr "Işık"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Like Vegas Pro"
+msgstr "Vegas Pro gibi"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Like Vegas Pro: a wide tab area left of the preview (libraries at the top, settings at the bottom), the mixer in a narrow column on the right like the master bus."
+msgstr "Vegas Pro gibi: önizlemenin solunda geniş bir sekme alanı (üstte kütüphaneler, altta ayarlar), mikser ise sağda, ana çıkış gibi dar bir sütunda."
+
+#: crates/rveg-video/src/looks.rs
+msgid "Like a bleach bypass print: muted colors, hard contrast, metallic look."
+msgstr "Bleach bypass baskısı gibi: donuk renkler, sert kontrast, metalik görünüm."
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Limit the correction to an area; several windows add up"
+msgstr "Düzeltmeyi bir alanla sınırla; birden çok pencere toplanır"
+
+#: crates/rveg-core/src/curve.rs
+msgid "Linear"
+msgstr "Doğrusal"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Linear wipe"
+msgstr "Doğrusal silme"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Load LUT"
+msgstr "LUT yükle"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Load a .cube LUT…"
+msgstr ".cube LUT yükle…"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Lock aspect ratio"
+msgstr "En-boy oranını kilitle"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Log"
+msgstr "Log"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Log wheel ranges"
+msgstr "Log tekerlek aralıkları"
+
+#: crates/rustyveg-app/src/looks_ui.rs
+msgid "Look intensity"
+msgstr "Look yoğunluğu"
+
+#: crates/rustyveg-app/src/looks_ui.rs
+msgid "Look removed."
+msgstr "Look kaldırıldı."
+
+#: crates/rustyveg-app/src/looks_ui.rs
+msgid "Look “{name}”: adjust its intensity here, or its layers in the stack."
+msgstr "“{name}” look'u: yoğunluğunu burada, katmanlarını yığında ayarlayın."
+
+#: crates/rveg-video/src/looks.rs
+msgid "Look: {name}"
+msgstr "Look: {name}"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Looking for a new version…"
+msgstr "Yeni sürüm aranıyor…"
+
+#: crates/rustyveg-app/src/looks_ui.rs
+msgid "Looks"
+msgstr "Look'lar"
+
+#: crates/rustyveg-app/src/looks_ui.rs
+msgid "Looks  ·  custom"
+msgstr "Look'lar  ·  özel"
+
+#: crates/rustyveg-app/src/looks_ui.rs
+msgid "Looks  ·  {name}"
+msgstr "Look'lar  ·  {name}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Loop"
+msgstr "Döngü"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Loop media"
+msgstr "Medyayı döngüye al"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Loop playback"
+msgstr "Döngülü oynatma"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Loop playback (Q): of the render region, if there is one"
+msgstr "Döngülü oynatma (Q): varsa render bölgesinin"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Loop playback off"
+msgstr "Döngülü oynatma kapalı"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Loop playback on"
+msgstr "Döngülü oynatma açık"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Low cut"
+msgstr "Alçak kesme"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Low cut: frequency"
+msgstr "Alçak kesme: frekans"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Low range"
+msgstr "Düşük aralık"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Low: frequency"
+msgstr "Bas: frekans"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Low: gain"
+msgstr "Bas: gain"
+
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/color.rs
+msgid "Luminance"
+msgstr "Luminans"
+
+#: crates/rveg-video/src/color.rs
+msgid "Luminance / Saturation"
+msgstr "Luminans / Doygunluk"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Luminance range (left: blacks)"
+msgstr "Luminans aralığı (sol: siyahlar)"
+
+#: crates/rveg-engine/src/runtime.rs
+msgid "MEDIA NOT FOUND"
+msgstr "MEDYA BULUNAMADI"
+
+#: crates/rveg-video/src/generator.rs
+msgid "MEDIA OFFLINE"
+msgstr "MEDYA CEVRIMDISI"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Magenta (+) or green (−)"
+msgstr "Macenta (+) veya yeşil (−)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Make all tracks shorter"
+msgstr "Tüm parçaların yüksekliğini azalt"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Make all tracks taller"
+msgstr "Tüm parçaların yüksekliğini artır"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Makeup gain"
+msgstr "Telafi kazancı"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Marker"
+msgstr "İşaretçi"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Markers (M)"
+msgstr "İşaretçiler (M)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Mask"
+msgstr "Maske"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Mask refinement"
+msgstr "Maske iyileştirme"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Master"
+msgstr "Ana çıkış"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Master bus FX (audio)"
+msgstr "Ana çıkış efektleri (ses)"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
+msgid "Master volume"
+msgstr "Ana ses düzeyi"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Match project"
+msgstr "Projeyi eşleştir"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Match project settings to this media?"
+msgstr "Proje ayarları bu medyaya göre ayarlansın mı?"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Match project to media"
+msgstr "Projeyi medyayla eşleştir"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Match selection to this shot"
+msgstr "Seçimi bu çekimle eşleştir"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Match the other {n} clip to this shot"
+msgid_plural "Match the other {n} clips to this shot"
+msgstr[0] "Diğer {n} klibi bu çekimle eşleştir"
+msgstr[1] "Diğer {n} klibi bu çekimle eşleştir"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Match to “{name}”"
+msgstr "“{name}” ile eşleştir"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Matching to “{name}”…"
+msgstr "“{name}” ile eşleştiriliyor…"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Media added to the timeline"
+msgstr "Medya zaman çizelgesine eklendi"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
+msgid "Media files"
+msgstr "Medya dosyaları"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Media inserted: what follows moved later by the same amount (ripple editing)"
+msgstr "Medya araya eklendi: sonrası aynı süre kadar ileri kaydı (dalgalı düzenleme)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Media: drag them from the “Project media” panel or from Windows File Explorer onto the timeline;"
+msgstr "Medya: “Proje medyası” panelinden veya Windows Dosya Gezgini'nden zaman çizelgesine sürükleyin;"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Mid 1: Q"
+msgstr "Orta 1: Q"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Mid 1: frequency"
+msgstr "Orta 1: frekans"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Mid 1: gain"
+msgstr "Orta 1: gain"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Mid 2: Q"
+msgstr "Orta 2: Q"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Mid 2: frequency"
+msgstr "Orta 2: frekans"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Mid 2: gain"
+msgstr "Orta 2: gain"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Midtones"
+msgstr "Orta tonlar"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Minimize / restore tracks"
+msgstr "Parçaları küçült / geri yükle"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Mix"
+msgstr "Karışım"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Mix with the original image (layers included)"
+msgstr "Özgün görüntüyle karıştır (katmanlar dahil)"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Mixer"
+msgstr "Mikser"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Mixer (master bus)"
+msgstr "Mikser (ana çıkış)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Mixer: faders in dB (double-click: 0 dB; Ctrl: fine adjustment), meters, clipping indicator (click: reset)"
+msgstr "Mikser: dB cinsinden fader'lar (çift tık: 0 dB; Ctrl: ince ayar), seviye ölçerler, kırpılma göstergesi (tık: sıfırla)"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Mixing audio…"
+msgstr "Ses miksleniyor…"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Mixing layout: mixer and audio FX"
+msgstr "Miks yerleşimi: mikser ve ses efektleri"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Mode"
+msgstr "Mod"
+
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
+msgid "Motion"
+msgstr "Hareket"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Motion blur"
+msgstr "Hareket bulanıklığı"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Motion blur only shows in “Best” quality and in exports."
+msgstr "Hareket bulanıklığı yalnızca “En iyi” kalitede ve dışa aktarmada görünür."
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Motion tracking: on the color grade of a clip."
+msgstr "Hareket izleme: bir klibin renk derecelendirmesi üzerinde."
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Mouse"
+msgstr "Fare"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Mouse wheel: zoom   ·   Ctrl: tracks   ·   Shift: scroll   ·   Ctrl + Shift: cursor (or edge in keyboard trimming);"
+msgstr "Fare tekerleği: yakınlaştırma   ·   Ctrl: parçalar   ·   Shift: kaydırma   ·   Ctrl + Shift: imleç (veya klavyeyle kırpmada kenar);"
+
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs
+msgid "Move"
+msgstr "Taşı"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Move down (applied later)"
+msgstr "Aşağı taşı (daha sonra uygulanır)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Move layer"
+msgstr "Katmanı taşı"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Move one frame left (when trimming: the edge)"
+msgstr "Bir kare sola taşı (kırparken: kenarı)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Move one frame right (when trimming: the edge)"
+msgstr "Bir kare sağa taşı (kırparken: kenarı)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Move one pixel left (when trimming: the edge)"
+msgstr "Bir piksel sola taşı (kırparken: kenarı)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Move one pixel right (when trimming: the edge)"
+msgstr "Bir piksel sağa taşı (kırparken: kenarı)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Move up (applied earlier)"
+msgstr "Yukarı taşı (daha önce uygulanır)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Move: drag the event (Shift: without snapping), also to another track"
+msgstr "Taşı: klibi sürükleyin (Shift: yaslamadan), başka bir parçaya da"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Multiply"
+msgstr "Çarp"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
+msgid "Mute"
+msgstr "Sessiz"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Mute / solo"
+msgstr "Sessiz / solo"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Mute only this track"
+msgstr "Yalnızca bu parçayı sessize al"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Mute the selected track"
+msgstr "Seçili parçayı sessize al"
+
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+msgid "Mute track"
+msgstr "Parçayı sessize al"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Mute: the track no longer plays"
+msgstr "Sessiz: parça artık çalmaz"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Muted"
+msgstr "Sessizde"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
+msgid "Name"
+msgstr "Ad"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Neutral curve"
+msgstr "Nötr eğri"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "New group here"
+msgstr "Burada yeni grup"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "New project (then its properties)"
+msgstr "Yeni proje (ardından özellikleri)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "New project, without opening its properties"
+msgstr "Yeni proje, özelliklerini açmadan"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "New project: import media (Ctrl+I, or drag it from File Explorer) · Ctrl+O: open a project · F1: shortcuts"
+msgstr "Yeni proje: medya içe aktarın (Ctrl+I veya Dosya Gezgini'nden sürükleyin) · Ctrl+O: proje aç · F1: kısayollar"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "New project: import media or add a generator (left panel)"
+msgstr "Yeni proje: medya içe aktarın veya bir üreteç ekleyin (sol panel)"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "New version of Rustyveg"
+msgstr "Yeni Rustyveg sürümü"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "New…"
+msgstr "Yeni…"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Next edit point (edges, fades)"
+msgstr "Sonraki düzenleme noktası (kenarlar, solmalar)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Next frame"
+msgstr "Sonraki kare"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Next marker (selected track: its volume / level)"
+msgstr "Sonraki işaretçi (seçili parça: ses düzeyi / seviye)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Next ruler tick"
+msgstr "Cetvelin sonraki çizgisi"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Next track"
+msgstr "Sonraki parça"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "No audio tracks"
+msgstr "Ses parçası yok"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "No effects."
+msgstr "Efekt yok."
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "No images. Capture the preview (Ctrl+Alt+G) or import a reference image: you can then compare your shots with it, match them to it, or reuse its grade."
+msgstr "Görüntü yok. Önizlemeyi yakalayın (Ctrl+Alt+G) veya bir referans görüntü içe aktarın: ardından çekimlerinizi onunla karşılaştırabilir, ona göre eşleştirebilir veya derecelendirmesini yeniden kullanabilirsiniz."
+
+#: crates/rustyveg-app/src/looks_ui.rs
+msgid "No look"
+msgstr "Look yok"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No marker {n} (M to add one)"
+msgstr "{n} numaralı işaretçi yok (eklemek için M)"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No other edit point after the cursor"
+msgstr "İmleçten sonra başka düzenleme noktası yok"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No other edit point before the cursor"
+msgstr "İmleçten önce başka düzenleme noktası yok"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No other marker after the cursor"
+msgstr "İmleçten sonra başka işaretçi yok"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No other marker before the cursor"
+msgstr "İmleçten önce başka işaretçi yok"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No other selected event edge after the cursor"
+msgstr "İmleçten sonra seçili başka klip kenarı yok"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No other selected event edge before the cursor"
+msgstr "İmleçten önce seçili başka klip kenarı yok"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No other selected event on that side"
+msgstr "O tarafta seçili başka klip yok"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No previous region"
+msgstr "Önceki bölge yok"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No region: draw one (drag in the top strip, or I and O)"
+msgstr "Bölge yok: bir tane çizin (üst şeritte sürükleyin veya I ve O)"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No track above for these events"
+msgstr "Bu klipler için üstte parça yok"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No track below for these events"
+msgstr "Bu klipler için altta parça yok"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Noise gate"
+msgstr "Gürültü kapısı"
+
+#: crates/rveg-video/src/color.rs
+msgid "None (linear)"
+msgstr "Yok (doğrusal)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Normal (alpha)"
+msgstr "Normal (alfa)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Normal playback rate"
+msgstr "Normal oynatma hızı"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Normal track height"
+msgstr "Normal parça yüksekliği"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Not soloed"
+msgstr "Solo değil"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Nothing is selected."
+msgstr "Hiçbir şey seçili değil."
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Nothing to copy: select events"
+msgstr "Kopyalanacak bir şey yok: klip seçin"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Nothing to paste: copy events first (Ctrl+C)"
+msgstr "Yapıştırılacak bir şey yok: önce klip kopyalayın (Ctrl+C)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Nothing to redo"
+msgstr "Yinelenecek bir şey yok"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Nothing to split under the cursor"
+msgstr "İmlecin altında bölünecek bir şey yok"
+
+#: crates/rustyveg-app/src/tracker.rs
+msgid "Nothing to track in this direction: the cursor is at the edge of the clip."
+msgstr "Bu yönde izlenecek bir şey yok: imleç klibin kenarında."
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Nothing to undo"
+msgstr "Geri alınacak bir şey yok"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Numpad {key}"
+msgstr "Num {key}"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "OK"
+msgstr "Tamam"
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "Offline: {error}"
+msgstr "Çevrimdışı: {error}"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Offset"
+msgstr "Offset"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
+msgstr "Zaman çizelgesinde: nokta eklemek için yeşil çizgiye çift tıklayın, ayarlamak için bir noktayı sürükleyin, eğrisi için noktaya sağ tıklayın."
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "One more correction over the whole frame"
+msgstr "Tüm karede bir düzeltme daha"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Only solo tracks play (video and audio separately)"
+msgstr "Yalnızca solo parçalar çalar (video ve ses ayrı ayrı)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Only the shadows (below the low range)"
+msgstr "Yalnızca gölgeler (düşük aralığın altı)"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs
+msgid "Opacity"
+msgstr "Opaklık"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Opacity envelope"
+msgstr "Opaklık zarfı"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Opacity envelope\tV"
+msgstr "Opaklık zarfı\tV"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Opacity: {value}%"
+msgstr "Opaklık: %{value}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Open Pan/Crop…"
+msgstr "Pan/Crop'u aç…"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Open a project or media"
+msgstr "Proje veya medya aç"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Open a project or media file"
+msgstr "Proje veya medya dosyası aç"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Opened: {path}"
+msgstr "Açıldı: {path}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Opened: {path}  ·  history restored: {n} step, Ctrl+Z to go back"
+msgid_plural "Opened: {path}  ·  history restored: {n} steps, Ctrl+Z to go back"
+msgstr[0] "Açıldı: {path}  ·  geçmiş geri yüklendi: {n} adım, geri gitmek için Ctrl+Z"
+msgstr[1] "Açıldı: {path}  ·  geçmiş geri yüklendi: {n} adım, geri gitmek için Ctrl+Z"
+
+#: crates/rustyveg-app/src/gpu.rs
+msgid "Opening the GPU…"
+msgstr "GPU açılıyor…"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Opens the “Effects” panel: add, adjust, reorder"
+msgstr "“Efektler” panelini açar: ekle, ayarla, yeniden sırala"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Open…"
+msgstr "Aç…"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Other transition: drag it here from the “Transitions” panel"
+msgstr "Başka bir geçiş: “Geçişler” panelinden buraya sürükleyin"
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+msgid "Output"
+msgstr "Çıkış"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Output file"
+msgstr "Çıkış dosyası"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Output: {hdr}, Rec.2020, 10-bit"
+msgstr "Çıkış: {hdr}, Rec.2020, 10 bit"
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "Overlap two events on the same track: a crossfade appears. To change it, drag a transition onto the overlap. Right-click in a fade: its curve."
+msgstr "Aynı parçadaki iki klibi örtüştürün: bir çapraz geçiş belirir. Değiştirmek için örtüşmenin üzerine bir geçiş sürükleyin. Bir solmanın içine sağ tık: eğrisi."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Overlap: {time}"
+msgstr "Örtüşme: {time}"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+msgid "Pan"
+msgstr "Pan"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Pan envelope"
+msgstr "Pan zarfı"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Pan envelope\tP"
+msgstr "Pan zarfı\tP"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Pan envelope (video: that of its audio)"
+msgstr "Pan zarfı (video: kendi sesininki)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Pan of the video's audio\tP"
+msgstr "Video sesinin pan ayarı\tP"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Pan of the video's audio hidden (track {tracks})  ·  drag the orange line: left at the top, right at the bottom"
+msgstr "Video sesinin pan ayarı gizlendi (parça {tracks})  ·  turuncu çizgiyi sürükleyin: sol üstte, sağ altta"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Pan of the video's audio shown (track {tracks})  ·  drag the orange line: left at the top, right at the bottom"
+msgstr "Video sesinin pan ayarı gösteriliyor (parça {tracks})  ·  turuncu çizgiyi sürükleyin: sol üstte, sağ altta"
+
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Pan/Crop"
+msgstr "Pan/Crop"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid ""
+"Pan: {pan} (double-click: center)\n"
+"The side you leave folds into the other one, at the same perceived loudness"
+msgstr ""
+"Pan: {pan} (çift tık: ortala)\n"
+"Bırakılan taraf, algılanan ses yüksekliği aynı kalarak diğerine katlanır"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Panels: drag a tab by its title to put it elsewhere or detach it; “Window” menu to reopen them"
+msgstr "Paneller: bir sekmeyi başlığından sürükleyerek başka yere taşıyın veya ayırın; yeniden açmak için “Pencere” menüsü"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Parametric EQ"
+msgstr "Parametrik EQ"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs
+msgid "Paste"
+msgstr "Yapıştır"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Paste and insert (what follows moves along)"
+msgstr "Yapıştır ve araya ekle (sonrası kayar)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Paste at the cursor (on the selected track)"
+msgstr "İmlece yapıştır (seçili parçaya)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Paste color grade"
+msgstr "Renk derecelendirmesini yapıştır"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Paste color grade onto {n} clip"
+msgid_plural "Paste color grade onto the {n} clips"
+msgstr[0] "Renk derecelendirmesini {n} klibe yapıştır"
+msgstr[1] "Renk derecelendirmesini {n} klibe yapıştır"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Paste grade"
+msgstr "Derecelendirmeyi yapıştır"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
+msgid "Paste insert"
+msgstr "Araya yapıştır"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Paste on {n} clip"
+msgid_plural "Paste on the {n} clips"
+msgstr[0] "{n} klibe yapıştır"
+msgstr[1] "{n} klibe yapıştır"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Peak luminance: that of the mastering display. 1000 cd/m² is almost always right."
+msgstr "Tepe luminans: mastering ekranınınki. 1000 cd/m² neredeyse her zaman doğrudur."
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Pick from the preview"
+msgstr "Önizlemeden seç"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Pivot"
+msgstr "Pivot"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Pixelate"
+msgstr "Pikselleştir"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Place"
+msgstr "Yerleştir"
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "Place at cursor"
+msgstr "İmlece yerleştir"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Place the cursor inside a selected event"
+msgstr "İmleci seçili bir klibin içine yerleştirin"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Place the window over the object at the cursor, then track it forward or backward: it follows the object through the shot."
+msgstr "Pencereyi imleçteki nesnenin üzerine yerleştirin, sonra ileri veya geri izleyin: pencere çekim boyunca nesneyi takip eder."
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Place window"
+msgstr "Pencere yerleştir"
+
+#: crates/rveg-video/src/generator.rs
+msgid "Plasma"
+msgstr "Plazma"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Play / pause (the cursor stays)"
+msgstr "Oynat / duraklat (imleç yerinde kalır)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Play / stop (Space)"
+msgstr "Oynat / durdur (Boşluk)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Play / stop (back to the start point)"
+msgstr "Oynat / durdur (başlangıç noktasına döner)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Play / stop, even while typing"
+msgstr "Oynat / durdur, yazarken bile"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Play from the start (of the region when looping)"
+msgstr "Baştan oynat (döngüde bölgenin başından)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Playback"
+msgstr "Oynatma"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Playback rate"
+msgstr "Oynatma hızı"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Point placed at {value}%: drag it in the “{curve}” curve."
+msgstr "Nokta %{value} konumuna kondu: “{curve}” eğrisinde sürükleyin."
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Point · {envelope} {value} · {time}"
+msgstr "Nokta · {envelope} {value} · {time}"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Points placed on hue {hue}°: drag the middle one in the “{curve}” curve."
+msgstr "Noktalar {hue}° tonuna kondu: ortadakini “{curve}” eğrisinde sürükleyin."
+
+#: crates/rveg-video/src/secondary.rs
+msgid "Polygon"
+msgstr "Çokgen"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Pop colors"
+msgstr "Pop renkler"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Portable copy: opens the release page"
+msgstr "Taşınabilir kopya: sürüm sayfasını açar"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Position"
+msgstr "Konum"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Preview (½)"
+msgstr "Önizleme (½)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Previous edit point (edges, fades)"
+msgstr "Önceki düzenleme noktası (kenarlar, solmalar)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Previous frame"
+msgstr "Önceki kare"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Previous marker (selected track: its volume / level)"
+msgstr "Önceki işaretçi (seçili parça: ses düzeyi / seviye)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Previous region (up to 5)"
+msgstr "Önceki bölge (en fazla 5)"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Previous region: {start} → {end}"
+msgstr "Önceki bölge: {start} → {end}"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Previous ruler tick"
+msgstr "Cetvelin önceki çizgisi"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Previous track"
+msgstr "Önceki parça"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Primary"
+msgstr "Birincil"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Processor (CPU)"
+msgstr "İşlemci (CPU)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Progress"
+msgstr "İlerleme"
+
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
+msgid "Project"
+msgstr "Proje"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Project media"
+msgstr "Proje medyası"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Project media (and generators)"
+msgstr "Proje medyası (ve üreteçler)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Project properties"
+msgstr "Proje özellikleri"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Project properties…"
+msgstr "Proje özellikleri…"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Project properties…   Alt+Enter"
+msgstr "Proje özellikleri…   Alt+Enter"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Project set to {width}×{height} at {fps} fps, like “{name}”"
+msgstr "Proje {width}×{height}, {fps} fps olarak ayarlandı (“{name}” gibi)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Project settings kept (Ctrl+K to change them)"
+msgstr "Proje ayarları korundu (değiştirmek için Ctrl+K)"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Projects and media"
+msgstr "Projeler ve medya"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Properties"
+msgstr "Özellikler"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Push"
+msgstr "İtme"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Put the cursor on a video clip (or select one): its grade shows here."
+msgstr "İmleci bir video klibinin üzerine getirin (veya birini seçin): derecelendirmesi burada görünür."
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Qualifier"
+msgstr "Niteleyici"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Qualifier (eyedropper)"
+msgstr "Niteleyici (damlalık)"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Quality"
+msgstr "Kalite"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Quality:"
+msgstr "Kalite:"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Quick at both ends, steady in the middle"
+msgstr "İki uçta hızlı, ortada sabit"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Quick switch at both ends, constant level"
+msgstr "İki uçta hızlı geçiş, sabit seviye"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Quick switch at both ends, steady blend in the middle"
+msgstr "İki uçta hızlı geçiş, ortada sabit karışım"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "R {value}"
+msgstr "Sağ {value}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly"
+msgstr "RAM önizleme (Shift+B): bölge (yoksa imleçten itibaren 10 sn) bellekte hesaplanır, sonra akıcı biçimde oynatılır"
+
+#: crates/rustyveg-app/src/app.rs
+msgid ""
+"RAM preview (Shift+B): {ready} of {total} frame ready, {mb} MB.\n"
+"Any change to the project clears it."
+msgid_plural ""
+"RAM preview (Shift+B): {ready} of {total} frames ready, {mb} MB.\n"
+"Any change to the project clears it."
+msgstr[0] ""
+"RAM önizleme (Shift+B): {total} karenin {ready} tanesi hazır, {mb} MB.\n"
+"Projedeki her değişiklik onu temizler."
+msgstr[1] ""
+"RAM önizleme (Shift+B): {total} karenin {ready} tanesi hazır, {mb} MB.\n"
+"Projedeki her değişiklik onu temizler."
+
+#: crates/rustyveg-app/src/app.rs
+msgid "RAM preview (region, or 10 s from the cursor)"
+msgstr "RAM önizleme (bölge veya imleçten itibaren 10 sn)"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview abandoned: the project changed"
+msgstr "RAM önizleme iptal edildi: proje değişti"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview ready: {n} frame, {mb} MB{note} · {playback} · any change to the project clears it"
+msgid_plural "RAM preview ready: {n} frames, {mb} MB{note} · {playback} · any change to the project clears it"
+msgstr[0] "RAM önizleme hazır: {n} kare, {mb} MB{note} · {playback} · projedeki her değişiklik onu temizler"
+msgstr[1] "RAM önizleme hazır: {n} kare, {mb} MB{note} · {playback} · projedeki her değişiklik onu temizler"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview: no frames ready (not enough memory?)"
+msgstr "RAM önizleme: hazır kare yok (bellek yetersiz mi?)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "RAM preview: render the region (otherwise what follows the cursor) to memory, then play it back smoothly"
+msgstr "RAM önizleme: bölgeyi (yoksa imleçten sonrasını) belleğe render edip akıcı biçimde oynat"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview: the project is empty"
+msgstr "RAM önizleme: proje boş"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview: {ready} / {total} frame in memory ({mb} MB)… Shift+B: stop and play"
+msgid_plural "RAM preview: {ready} / {total} frames in memory ({mb} MB)… Shift+B: stop and play"
+msgstr[0] "RAM önizleme: bellekte {ready} / {total} kare ({mb} MB)… Shift+B: durdur ve oynat"
+msgstr[1] "RAM önizleme: bellekte {ready} / {total} kare ({mb} MB)… Shift+B: durdur ve oynat"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "RAM {percent}%"
+msgstr "RAM %{percent}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "RAM ✔ {n} frame"
+msgid_plural "RAM ✔ {n} frames"
+msgstr[0] "RAM ✔ {n} kare"
+msgstr[1] "RAM ✔ {n} kare"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgid "RGB parade"
+msgstr "RGB parade"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "RUSTYVEG 0.1 - CONTACT SHEET"
+msgstr "RUSTYVEG 0.1 - KONTAKT BASKI"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Radius"
+msgstr "Yarıçap"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Ramp 100 → 25%"
+msgstr "Rampa %100 → %25"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Range"
+msgstr "Aralık"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Ratio"
+msgstr "Oran"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Raw levels (0-1023)"
+msgstr "Ham seviyeler (0-1023)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Rebuild waveforms"
+msgstr "Dalga biçimlerini yeniden oluştur"
+
+#: crates/rveg-video/src/color.rs
+msgid "Rec.2020 HLG (phone HDR)"
+msgstr "Rec.2020 HLG (telefon HDR'si)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Rec.2020, 10-bit, HDR10 metadata: video platforms, HDR TVs."
+msgstr "Rec.2020, 10 bit, HDR10 meta verileri: video platformları, HDR televizyonlar."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Rec.2020, 10-bit: broadcast and phones; still watchable on an SDR screen."
+msgstr "Rec.2020, 10 bit: yayın ve telefonlar; SDR ekranda da izlenebilir."
+
+#: crates/rveg-video/src/color.rs
+msgid "Rec.709 (standard video)"
+msgstr "Rec.709 (standart video)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Recall the region (cursor to its start, playback to its end)"
+msgstr "Bölgeyi geri çağır (imleç başına, oynatma sonuna kadar)"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Recent peak (dB)"
+msgstr "Son tepe (dB)"
+
+#: crates/rveg-video/src/secondary.rs
+msgid "Rectangle"
+msgstr "Dikdörtgen"
+
+#: crates/rveg-video/src/color.rs
+msgid "Red"
+msgstr "Kırmızı"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgid "Redo"
+msgstr "Yinele"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Redo “{action}”"
+msgstr "“{action}” işlemini yinele"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Redone: {action}"
+msgstr "Yinelendi: {action}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Reference"
+msgstr "Referans"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Reference image"
+msgstr "Referans görüntü"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Region  {length}"
+msgstr "Bölge  {length}"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Region = selected events"
+msgstr "Bölge = seçili klipler"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Region = whole project"
+msgstr "Bölge = tüm proje"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Region end at the cursor"
+msgstr "Bölge sonu imleçte"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Region over the next selected event"
+msgstr "Sonraki seçili klibin üzerinde bölge"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Region over the previous selected event"
+msgstr "Önceki seçili klibin üzerinde bölge"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Region start at the cursor"
+msgstr "Bölge başı imleçte"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Region: end at {time}"
+msgstr "Bölge: sonu {time}"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Region: start at {time}"
+msgstr "Bölge: başı {time}"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Region: {start} → {end}"
+msgstr "Bölge: {start} → {end}"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Release"
+msgstr "Bırakma"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Release notes on GitHub"
+msgstr "GitHub'daki sürüm notları"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Release: floating window"
+msgstr "Bırakınca: kayan pencere"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Releases page"
+msgstr "Sürümler sayfası"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs
+msgid "Remove"
+msgstr "Kaldır"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Remove LUT"
+msgstr "LUT'u kaldır"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Remove color grade"
+msgstr "Renk derecelendirmesini kaldır"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Remove envelope"
+msgstr "Zarfı kaldır"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
+msgid "Remove from group"
+msgstr "Gruptan çıkar"
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "Remove from project"
+msgstr "Projeden kaldır"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Remove from the gallery"
+msgstr "Galeriden kaldır"
+
+#: crates/rustyveg-app/src/looks_ui.rs
+msgid "Remove look"
+msgstr "Look'u kaldır"
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "Remove media"
+msgstr "Medyayı kaldır"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Remove pan envelope"
+msgstr "Pan zarfını kaldır"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Remove qualifier"
+msgstr "Niteleyiciyi kaldır"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Remove region\tdouble-click"
+msgstr "Bölgeyi kaldır\tçift tıklama"
+
+#: crates/rustyveg-app/src/looks_ui.rs
+msgid "Remove the look (its layers)"
+msgstr "Look'u kaldır (katmanlarını)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Remove the pan envelope"
+msgstr "Pan zarfını kaldır"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Remove the volume envelope (opacity)"
+msgstr "Ses düzeyi zarfını kaldır (opaklık)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Remove the whole grade"
+msgstr "Tüm derecelendirmeyi kaldır"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Remove velocity"
+msgstr "Hızı kaldır"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Remove velocity envelope"
+msgstr "Hız zarfını kaldır"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Remove vertex"
+msgstr "Köşeyi kaldır"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Removed from the gallery: {name}"
+msgstr "Galeriden kaldırıldı: {name}"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Removes isolated specks picked by mistake"
+msgstr "Yanlışlıkla seçilen tek tük noktaları kaldırır"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Rename layer"
+msgstr "Katmanı yeniden adlandır"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Rename marker"
+msgstr "İşaretçiyi yeniden adlandır"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Rename media"
+msgstr "Medyayı yeniden adlandır"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Rename track"
+msgstr "Parçayı yeniden adlandır"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Render engine (below the preview, next to the quality): GPU = graphics card, CPU = processor; same image, choice remembered"
+msgstr "Render motoru (önizlemenin altında, kalitenin yanında): GPU = ekran kartı, CPU = işlemci; görüntü aynı, seçim hatırlanır"
+
+#: crates/rustyveg-app/src/app.rs
+msgid ""
+"Render engine for the preview and export.\n"
+"Graphics card: {about}\n"
+"\n"
+"Both engines give the same image; the graphics card is much faster.\n"
+"What it cannot compute yet (correction layers, timecode) goes through the CPU."
+msgstr ""
+"Önizleme ve dışa aktarma için render motoru.\n"
+"Ekran kartı: {about}\n"
+"\n"
+"İki motor da aynı görüntüyü verir; ekran kartı çok daha hızlıdır.\n"
+"Ekran kartının henüz hesaplayamadıkları (düzeltme katmanları, zaman kodu) CPU üzerinden geçer."
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Render region"
+msgstr "Render bölgesi"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Render region on selection"
+msgstr "Seçime render bölgesi"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Render region on the clip: {start} → {end} ({length})  ·  Space: play it  ·  Shift+B: RAM preview"
+msgstr "Klip üzerinde render bölgesi: {start} → {end} ({length})  ·  Boşluk: oynat  ·  Shift+B: RAM önizleme"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Render region removed"
+msgstr "Render bölgesi kaldırıldı"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Render region: drag here, or in an empty area of the tracks"
+msgstr "Render bölgesi: buraya veya parçaların boş bir alanına sürükleyin"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Render region: drag in the empty part of the tracks, the top strip, or Ctrl + Shift + drag over an event;"
+msgstr "Render bölgesi: parçaların boş kısmında veya üst şeritte sürükleyin ya da bir klibin üzerinde Ctrl + Shift + sürükleyin;"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Render region: {start} → {end}"
+msgstr "Render bölgesi: {start} → {end}"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Render region: {start} → {end} ({length})  ·  Space: play it  ·  double-click in the top band to remove it"
+msgstr "Render bölgesi: {start} → {end} ({length})  ·  Boşluk: oynat  ·  kaldırmak için üst şeritte çift tıklayın"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Rendering"
+msgstr "Ton eşleme"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Resample"
+msgstr "Yeniden örnekleme"
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+msgid "Reset"
+msgstr "Sıfırla"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Reset (no points)"
+msgstr "Sıfırla (nokta yok)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Reset grade"
+msgstr "Derecelendirmeyi sıfırla"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Reset wheel"
+msgstr "Tekerleği sıfırla"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Restore normal playback rate (×1)"
+msgstr "Normal oynatma hızına dön (×1)"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Retry"
+msgstr "Yeniden dene"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Reverb"
+msgstr "Yankılanma"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Reverse (−100%)"
+msgstr "Ters (−%100)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Revert to crossfade"
+msgstr "Çapraz geçişe dön"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Right"
+msgstr "Sağ"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Ripple"
+msgstr "Dalgalı"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Ripple delete"
+msgstr "Dalgalı sil"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgid "Ripple editing"
+msgstr "Dalgalı düzenleme"
+
+#: crates/rustyveg-app/src/app.rs
+msgid ""
+"Ripple editing (Ctrl+L): {mode}\n"
+"Deleting closes the gap, trimming or moving pulls what follows, dropping media inserts it.\n"
+"Right-click: scope"
+msgstr ""
+"Dalgalı düzenleme (Ctrl+L): {mode}\n"
+"Silmek boşluğu kapatır, kırpmak veya taşımak sonrasını çeker, medya bırakmak onu araya ekler.\n"
+"Sağ tık: kapsam"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Ripple editing off"
+msgstr "Dalgalı düzenleme kapalı"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Ripple editing: {mode}  ·  deleting closes the gap, trimming or moving pulls what follows, dropping media inserts it (Ctrl+L)"
+msgstr "Dalgalı düzenleme: {mode}  ·  silmek boşluğu kapatır, kırpmak veya taşımak sonrasını çeker, medya bırakmak onu araya ekler (Ctrl+L)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Ripple move"
+msgstr "Dalgalı taşıma"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Ripple trim"
+msgstr "Dalgalı kırpma"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Rises gently, then speeds up"
+msgstr "Yavaşça yükselir, sonra hızlanır"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Rises quickly, then eases off (default for audio)"
+msgstr "Hızla yükselir, sonra yumuşar (ses için varsayılan)"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Room size"
+msgstr "Oda boyutu"
+
+#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs
+msgid "Rotation"
+msgstr "Döndürme"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Rustyveg is up to date (version {version})."
+msgstr "Rustyveg güncel (sürüm {version})."
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
+msgid "Rustyveg project"
+msgstr "Rustyveg projesi"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Rustyveg update"
+msgstr "Rustyveg güncellemesi"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "Rustyveg — export {codec} ({output}): {width}×{height} at {fps} fps, {length} s → {file}"
+msgstr "Rustyveg — dışa aktarma {codec} ({output}): {width}×{height}, {fps} fps, {length} sn → {file}"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {samples} subframes"
+msgstr "Rustyveg — {kind}: {width}×{height}, {fps} fps, {frames} kare, {length} sn, hareket bulanıklığı {samples} alt kare"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "SDR output"
+msgstr "SDR çıkışı"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "SDR output: Rec.709"
+msgstr "SDR çıkışı: Rec.709"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "SEPIA + SHAKE"
+msgstr "SEPYA + SARSINTI"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "SOURCE (S)"
+msgstr "KAYNAK (SN)"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "SPEED (%)"
+msgstr "HIZ (%)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Sample rate"
+msgstr "Örnekleme hızı"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Saturates mostly the dull colors (skin tones stay natural)"
+msgstr "Çoğunlukla donuk renkleri doyurur (ten tonları doğal kalır)"
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs
+msgid "Saturation"
+msgstr "Doygunluk"
+
+#: crates/rveg-video/src/color.rs
+msgid "Saturation / Saturation"
+msgstr "Doygunluk / Doygunluk"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Saturation range (left: grays)"
+msgstr "Doygunluk aralığı (sol: griler)"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgid "Save"
+msgstr "Kaydet"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Save a version (project_01, _02…)"
+msgstr "Bir sürüm kaydet (proje_01, _02…)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Save as"
+msgstr "Farklı kaydet"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Save as…"
+msgstr "Farklı kaydet…"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Save changes?"
+msgstr "Değişiklikler kaydedilsin mi?"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Save failed: {error}"
+msgstr "Kaydetme başarısız: {error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Save new version"
+msgstr "Yeni sürüm kaydet"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Saved: {path}"
+msgstr "Kaydedildi: {path}"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
+msgid "Scopes"
+msgstr "Skoplar"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Screen"
+msgstr "Ekran"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Secondary {number}"
+msgstr "İkincil {number}"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Seed"
+msgstr "Tohum"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Select a track (or one of its events) to remove its envelope"
+msgstr "Zarfını kaldırmak için bir parça (veya kliplerinden birini) seçin"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Select a track (or one of its events) to show its envelope"
+msgstr "Zarfını göstermek için bir parça (veya kliplerinden birini) seçin"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Select a video clip, or put the cursor on one"
+msgstr "Bir video klibi seçin veya imleci birinin üzerine getirin"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgid "Select all"
+msgstr "Tümünü seç"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Select an audio track, or a video that has audio, to remove its pan"
+msgstr "Pan ayarını kaldırmak için bir ses parçası veya sesi olan bir video seçin"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Select an event to trim it with the keyboard"
+msgstr "Klavyeyle kırpmak için bir klip seçin"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgid "Select none"
+msgstr "Seçimi kaldır"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Select the clips to match (or put the cursor on a clip)."
+msgstr "Eşleştirilecek klipleri seçin (veya imleci bir klibin üzerine getirin)."
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Select the events to move"
+msgstr "Taşınacak klipleri seçin"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Select the events to trim"
+msgstr "Kırpılacak klipleri seçin"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Select the whole group"
+msgstr "Tüm grubu seç"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Select video events: their playback rate changes with their length"
+msgstr "Video klipleri seçin: oynatma hızları süreleriyle birlikte değişir"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected track: pan left"
+msgstr "Seçili parça: pan sola"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected track: pan right"
+msgstr "Seçili parça: pan sağa"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Selection extended to this shade."
+msgstr "Seçim bu tona genişletildi."
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Selection: click; Ctrl + click = add / remove; Shift + click = range (the tracks and times in between)"
+msgstr "Seçim: tıklama; Ctrl + tıklama = ekle / çıkar; Shift + tıklama = aralık (aradaki parçalar ve zamanlar)"
+
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
+msgid "Sepia"
+msgstr "Sepya"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Serial"
+msgstr "Seri"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Set in the project properties (Alt+Enter)."
+msgstr "Proje özelliklerinden ayarlanır (Alt+Enter)."
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+msgid "Settings"
+msgstr "Ayarlar"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Shadows"
+msgstr "Gölgeler"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Shadows, midtones and highlights, over adjustable ranges"
+msgstr "Ayarlanabilir aralıklarda gölgeler, orta tonlar ve vurgular"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Shake"
+msgstr "Sarsıntı"
+
+#: crates/rveg-core/src/curve.rs
+msgid "Sharp"
+msgstr "Keskin"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Sharpen"
+msgstr "Keskinleştir"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Shifted colors of a slide film developed as a negative: blue shadows, yellow-green highlights."
+msgstr "Negatif olarak banyo edilmiş bir slayt filminin kaymış renkleri: mavi gölgeler, sarı-yeşil vurgular."
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Shorter waveforms"
+msgstr "Daha alçak dalga biçimleri"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Shot"
+msgstr "Çekim"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Show / hide envelopes"
+msgstr "Zarfları göster / gizle"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Show / hide event buttons"
+msgstr "Klip düğmelerini göster / gizle"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Show / hide waveforms"
+msgstr "Dalga biçimlerini göster / gizle"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Show envelope"
+msgstr "Zarfı göster"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Show in Explorer"
+msgstr "Dosya Gezgini'nde göster"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Show in the preview what the layer affects"
+msgstr "Katmanın neyi etkilediğini önizlemede göster"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Shown on the audio track that carries this video's audio"
+msgstr "Bu videonun sesini taşıyan ses parçasında gösterilir"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Shuttle (J / K / L)"
+msgstr "Mekik (J / K / L)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Shuttle {direction} {speed}{muted}  ·  L: forward / faster · J: reverse · K: pause · hold K + J or L: slow motion"
+msgstr "Mekik {direction} {speed}{muted}  ·  L: ileri / daha hızlı · J: geri · K: duraklat · K + J veya L basılı: ağır çekim"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Shuttle: L = forward, J = reverse (each press doubles the speed, up to ×8), K = pause; hold K + J or L = slow motion"
+msgstr "Mekik: L = ileri, J = geri (her basış hızı ikiye katlar, ×8'e kadar), K = duraklat; K + J veya L basılı = ağır çekim"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Silence (−∞)"
+msgstr "Sessizlik (−∞)"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Simple delay"
+msgstr "Basit gecikme"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs
+msgid "Size"
+msgstr "Boyut"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Skip this version"
+msgstr "Bu sürümü atla"
+
+#: crates/rveg-core/src/curve.rs
+msgid "Slow"
+msgstr "Yavaş"
+
+#: crates/rveg-core/src/curve.rs
+msgid "Smooth"
+msgstr "Yumuşak"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgid "Snapping"
+msgstr "Yaslama"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Snapping (Shift to ignore)"
+msgstr "Yaslama (yok saymak için Shift)"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Snapping off"
+msgstr "Yaslama kapalı"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Snapping on"
+msgstr "Yaslama açık"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Snaps to edges, the cursor and markers (Shift to ignore)"
+msgstr "Kenarlara, imlece ve işaretçilere yaslar (yok saymak için Shift)"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Soft cinema"
+msgstr "Yumuşak sinema"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Softens the mask (radius in % of the frame height)"
+msgstr "Maskeyi yumuşatır (yarıçap, kare yüksekliğinin yüzdesi olarak)"
+
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs
+msgid "Softness"
+msgstr "Yumuşaklık"
+
+#: crates/rveg-video/src/generator.rs
+msgid "Solid color"
+msgstr "Düz renk"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+msgid "Solo"
+msgstr "Solo"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Solo only this track"
+msgstr "Yalnızca bu parçayı solo yap"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Solo the selected track"
+msgstr "Seçili parçayı solo yap"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Solo: only soloed audio tracks play"
+msgstr "Solo: yalnızca solo ses parçaları çalar"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Solo: only this track plays (the other audio tracks are silent); several tracks can be soloed"
+msgstr "Solo: yalnızca bu parça çalar (diğer ses parçaları susar); birden çok parça solo olabilir"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Solo: only this track plays (the other video tracks are hidden); several tracks can be soloed"
+msgstr "Solo: yalnızca bu parça oynar (diğer video parçaları gizlenir); birden çok parça solo olabilir"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/panels.rs
+msgid "Sound effect"
+msgstr "Efekt sesi"
+
+#: crates/rveg-audio/src/source.rs
+msgid "Sound effects"
+msgstr "Efekt sesleri"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Source"
+msgstr "Kaynak"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Source color space"
+msgstr "Kaynak renk uzayı"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Source levels"
+msgstr "Kaynak seviyeleri"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Source rendering"
+msgstr "Kaynak ton eşleme"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Sources | clip settings"
+msgstr "Kaynaklar | klip ayarları"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Space"
+msgstr "Mekân"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Speed"
+msgstr "Hız"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Speed up, slow down, freeze or reverse time in the event (−100% to 1000%)."
+msgstr "Klipteki zamanı hızlandırın, yavaşlatın, dondurun veya tersine çevirin (−%100 ile %1000 arası)."
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Split"
+msgstr "Böl"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Split at cursor"
+msgstr "İmleçte böl"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Split at cursor\tS"
+msgstr "İmleçte böl\tS"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Split at the cursor"
+msgstr "İmleçte böl"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Splits the preview: left without the grade, right with it. Drag the divider."
+msgstr "Önizlemeyi ikiye ayırır: solda derecelendirmesiz, sağda derecelendirmeli. Ayırıcıyı sürükleyin."
+
+#: crates/rveg-video/src/generator.rs
+msgid "Square size"
+msgstr "Hücre boyutu"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Standard video, 8-bit: plays everywhere."
+msgstr "Standart video, 8 bit: her yerde oynar."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Start"
+msgstr "Başlangıç"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Start of project (Ctrl+Home or W)"
+msgstr "Proje başı (Ctrl+Home veya W)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Start of the project"
+msgstr "Projenin başı"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Start of the region (otherwise of the view)"
+msgstr "Bölgenin başı (yoksa görünümün)"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Stereo width"
+msgstr "Stereo genişliği"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Stop (back to the start point)"
+msgstr "Durdur (başlangıç noktasına dön)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Stop and return to where playback started (Esc)"
+msgstr "Durdur ve oynatmanın başladığı yere dön (Esc)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Stop tracking (Esc): frames already tracked are kept"
+msgstr "İzlemeyi durdur (Esc): izlenmiş kareler korunur"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Stretch by one frame (video playback rate)"
+msgstr "Bir kare uzat (video oynatma hızı)"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Stretch to fill"
+msgstr "Doldurmak için uzat"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Stripes over clipped highlights"
+msgstr "Kırpılan vurguların üzerinde çizgiler"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Stylize"
+msgstr "Stilize"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Summer"
+msgstr "Yaz"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "TIMELINE TIME (S)"
+msgstr "ZAMAN CIZELGESI ZAMANI (SN)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Take the selection out of its group"
+msgstr "Seçimi grubundan çıkar"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Taller waveforms"
+msgstr "Daha yüksek dalga biçimleri"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Teal shadows, orange skin tones and highlights, strong contrast: the look of big action movies."
+msgstr "Camgöbeği gölgeler, turuncu ten tonları ve vurgular, güçlü kontrast: büyük aksiyon filmlerinin look'u."
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Temperature"
+msgstr "Sıcaklık"
+
+#: crates/rveg-audio/src/source.rs
+msgid "Tempo"
+msgstr "Tempo"
+
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs
+msgid "Text"
+msgstr "Metin"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "The base correction: source, wheels, settings, curves, LUT"
+msgstr "Temel düzeltme: kaynak, tekerlekler, ayarlar, eğriler, LUT"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "The blacks (white doesn't move)"
+msgstr "Siyahlar (beyaz kıpırdamaz)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "The clip's whole video track"
+msgstr "Klibin tüm video parçası"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "The corrected image"
+msgstr "Düzeltilmiş görüntü"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "The final image, all tracks included"
+msgstr "Tüm parçalar dahil son görüntü"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
+msgstr "Yükleyici hazır ve doğrulandı. Düzenleyici kapanacak (önce proje kaydedilir), ardından güncel hâliyle yeniden açılacak."
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "The layer corrects the image already corrected by the layer above"
+msgstr "Katman, üstteki katmanın düzelttiği görüntüyü düzeltir"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "The layer reads the same image as the layer above and their corrections add up: two isolated colors don't get in each other's way"
+msgstr "Katman, üstteki katmanla aynı görüntüyü okur ve düzeltmeleri toplanır: ayrılmış iki renk birbirini etkilemez"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "The layer's correction is set below (wheels, settings, curves)."
+msgstr "Katmanın düzeltmesi aşağıda ayarlanır (tekerlekler, ayarlar, eğriler)."
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "The level contrast doesn't move (0.41 = 18% gray)"
+msgstr "Kontrastın sabit bıraktığı seviye (0,41 = %18 gri)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "The mask itself, in black and white: white = corrected"
+msgstr "Maskenin kendisi, siyah beyaz: beyaz = düzeltilen"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "The media of the copied events are not in this project"
+msgstr "Kopyalanan kliplerin medyası bu projede değil"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "The midtones (black and white don't move)"
+msgstr "Orta tonlar (siyah ve beyaz kıpırdamaz)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "The new shot comes in gently, then speeds up"
+msgstr "Yeni çekim yavaşça girer, sonra hızlanır"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "The new shot comes in quickly, then the blend slows down"
+msgstr "Yeni çekim hızla girer, sonra karışım yavaşlar"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "The outside of the window"
+msgstr "Pencerenin dışı"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."
+msgstr "Solda olabildiğince büyük önizleme; sağda tek sütunda tüm paneller, yukarıdan (eklediklerinizden) aşağıya (ölçtüklerinize)."
+
+#: crates/rustyveg-app/src/scopes.rs
+msgid "The preview has no frame yet."
+msgstr "Önizlemede henüz kare yok."
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "The selected area in color, the rest in gray"
+msgstr "Seçili alan renkli, geri kalanı gri"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "The selected clip, otherwise the one under the cursor"
+msgstr "Seçili klip, yoksa imlecin altındaki"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "The whites (black doesn't move)"
+msgstr "Beyazlar (siyah kıpırdamaz)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "The whole image, in log (like exposure and tint combined)"
+msgstr "Tüm görüntü, log olarak (pozlama ve renk tonu birlikte gibi)"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The whole source visible, with bars if needed"
+msgstr "Kaynağın tamamı görünür, gerekirse siyah bantlarla"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "The window follows what it surrounds (a face, an object): place it over it, then track it"
+msgstr "Pencere çevrelediği şeyi takip eder (bir yüz, bir nesne): üzerine yerleştirin, sonra izleyin"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "The window goes back to its place, without the tracked motion"
+msgstr "Pencere, izlenen hareket olmadan yerine döner"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Then click in the preview on something that should be gray or white"
+msgstr "Ardından önizlemede gri veya beyaz olması gereken bir şeye tıklayın"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "This image can't be used as a reference."
+msgstr "Bu görüntü referans olarak kullanılamaz."
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "This list of shortcuts"
+msgstr "Bu kısayol listesi"
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "This media is used on the timeline: delete its events first"
+msgstr "Bu medya zaman çizelgesinde kullanılıyor: önce kliplerini silin"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "This video has no linked audio: pan is set on an audio track"
+msgstr "Bu videonun bağlı sesi yok: pan bir ses parçasında ayarlanır"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "This video has no linked audio: pan is set on an audio track (select it, then press P)"
+msgstr "Bu videonun bağlı sesi yok: pan bir ses parçasında ayarlanır (parçayı seçip P'ye basın)"
+
+#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
+msgid "Threshold"
+msgstr "Eşik"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Thriller"
+msgstr "Gerilim"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/fx.rs
+msgid "Time"
+msgstr "Zaman"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Timecode"
+msgstr "Zaman kodu"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Timecode (HH:MM:SS:FF) or seconds:"
+msgstr "Zaman kodu (HH:MM:SS:FF) veya saniye:"
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs
+msgid "Tint"
+msgstr "Renk tonu"
+
+#: crates/rveg-video/src/transition.rs
+msgid "To the left"
+msgstr "Sola doğru"
+
+#: crates/rveg-video/src/transition.rs
+msgid "To the right"
+msgstr "Sağa doğru"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Tolerance"
+msgstr "Tolerans"
+
+#: crates/rveg-audio/src/source.rs
+msgid "Tone"
+msgstr "Ton sinyali"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Top left"
+msgstr "Sol üst"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Top right"
+msgstr "Sağ üst"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Track"
+msgstr "Parça"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Track FX"
+msgstr "Parça efektleri"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Track FX (audio)"
+msgstr "Parça efektleri (ses)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Track FX (opens the Effects panel)"
+msgstr "Parça efektleri (Efektler panelini açar)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Track backward to the start of the clip (Esc stops)"
+msgstr "Klibin başına kadar geriye doğru izle (Esc durdurur)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Track envelopes (V, P or right-click the header): drag the line = raise / lower; double-click = point;"
+msgstr "Parça zarfları (V, P veya başlığa sağ tık): çizgiyi sürükle = yükselt / alçalt; çift tık = nokta;"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Track forward to the end of the clip (Esc stops)"
+msgstr "Klibin sonuna kadar ileriye doğru izle (Esc durdurur)"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Track height restored"
+msgstr "Parça yüksekliği geri yüklendi"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Track level"
+msgstr "Parça seviyesi"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Track one frame backward"
+msgstr "Bir kare geriye izle"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Track one frame forward"
+msgstr "Bir kare ileriye izle"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Track volume"
+msgstr "Parça ses düzeyi"
+
+#: crates/rustyveg-app/src/tracker.rs
+msgid "Track window"
+msgstr "Pencereyi izle"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Tracked from {from} to {to} ({n} frame). It stays adjustable: moving it shifts it on top of the tracking."
+msgid_plural "Tracked from {from} to {to} ({n} frames). It stays adjustable: moving it shifts it on top of the tracking."
+msgstr[0] "{from} ile {to} arası izlendi ({n} kare). Ayarlanabilir kalır: taşırsanız izlemenin üzerine kaydırılır."
+msgstr[1] "{from} ile {to} arası izlendi ({n} kare). Ayarlanabilir kalır: taşırsanız izlemenin üzerine kaydırılır."
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Tracking"
+msgstr "İzleme"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Tracking canceled"
+msgstr "İzleme iptal edildi"
+
+#: crates/rustyveg-app/src/tracker.rs
+msgid "Tracking interrupted: the window no longer exists."
+msgstr "İzleme yarıda kesildi: pencere artık yok."
+
+#: crates/rustyveg-app/src/tracker.rs
+msgid "Tracking lost at {time}: the object left the frame, got hidden or changed too much. Put the window back on it and track again."
+msgstr "İzleme {time} konumunda kayboldu: nesne kadrajdan çıktı, gizlendi veya çok değişti. Pencereyi yeniden üzerine yerleştirip tekrar izleyin."
+
+#: crates/rustyveg-app/src/tracker.rs
+msgid "Tracking stopped after {n} frame."
+msgid_plural "Tracking stopped after {n} frames."
+msgstr[0] "İzleme {n} kare sonra durdu."
+msgstr[1] "İzleme {n} kare sonra durdu."
+
+#: crates/rustyveg-app/src/tracker.rs
+msgid "Tracking the window… (Esc stops)"
+msgstr "Pencere izleniyor… (Esc durdurur)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Tracks"
+msgstr "Parçalar"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Tracks minimized ({key} to restore them)"
+msgstr "Parçalar küçültüldü (geri yüklemek için {key})"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)"
+msgstr "Parçalar: M = sessiz, S = solo, FX = parça efektleri; yükseklik: başlığın alt kenarını sürükleyin (çift tık: normal)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Transition"
+msgstr "Geçiş"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Transition (with the previous event)"
+msgstr "Geçiş (önceki klip ile)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Transition curve"
+msgstr "Geçiş eğrisi"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Transition “{name}” applied  ·  right-click inside it for its curve"
+msgstr "“{name}” geçişi uygulandı  ·  eğrisi için içine sağ tıklayın"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Transition: overlap two events (crossfade); another effect: drag it from the panel onto them"
+msgstr "Geçiş: iki klibi örtüştürün (çapraz geçiş); başka bir efekt: panelden üzerlerine sürükleyin"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Transition: revert to crossfade"
+msgstr "Geçiş: çapraz geçişe dön"
+
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
+msgid "Transitions"
+msgstr "Geçişler"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Trim"
+msgstr "Kırp"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Trim end to cursor"
+msgstr "Sonu imlece kırp"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Trim start to cursor"
+msgstr "Başı imlece kırp"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Trim the end of the selection to the cursor"
+msgstr "Seçimin sonunu imlece kırp"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Trim the selection to the region"
+msgstr "Seçimi bölgeye kırp"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Trim the start of the selection to the cursor"
+msgstr "Seçimin başını imlece kırp"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
+msgid "Trim to region"
+msgstr "Bölgeye kırp"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Trim: drag an edge (in an overlap, the end of the covered clip comes to the front)   ·   Playback rate (slow/fast motion): Ctrl + drag the right edge"
+msgstr "Kırpma: bir kenarı sürükleyin (örtüşmede, örtülen klibin sonu öne gelir)   ·   Oynatma hızı (ağır/hızlı çekim): sağ kenarı Ctrl + sürükleyin"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Turn off to see the clip without its grade"
+msgstr "Klibi derecelendirmesi olmadan görmek için kapatın"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Type a frame rate from 1 to 1000 fps (29.97 · 144 · 1000…), then press Enter"
+msgstr "1 ile 1000 fps arasında bir kare hızı yazın (29,97 · 144 · 1000…), sonra Enter tuşuna basın"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Type a percentage, for example 250"
+msgstr "Bir yüzde yazın, örneğin 250"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgid "Undo"
+msgstr "Geri al"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Undo “{action}”"
+msgstr "“{action}” işlemini geri al"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Undo: 300 steps, kept with the project when saving"
+msgstr "Geri alma: 300 adım, kaydederken projeyle birlikte saklanır"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Undone: {action}"
+msgstr "Geri alındı: {action}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Ungroup"
+msgstr "Grubu çöz"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Ungroup\tU"
+msgstr "Grubu çöz\tU"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Unit: the frame height, from its center."
+msgstr "Birim: karenin yüksekliği, merkezinden itibaren."
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Unreadable LUT: {error}"
+msgstr "Okunamayan LUT: {error}"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Unreadable image: {error}"
+msgstr "Okunamayan görüntü: {error}"
+
+#: crates/rveg-engine/src/document.rs
+msgid "Untitled"
+msgstr "Adsız"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "Update"
+msgstr "Güncelle"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Upward"
+msgstr "Yukarı doğru"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Utility"
+msgstr "Yardımcı araçlar"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "VELOCITY"
+msgstr "HIZ"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "VELOCITY ENVELOPE (TOP) AND INTEGRATED SOURCE TIME (BOTTOM)"
+msgstr "HIZ ZARFI (USTTE) VE BIRIKIMLI KAYNAK ZAMANI (ALTTA)"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "VIDEO FX"
+msgstr "VIDEO EFEKTLERI"
+
+#: crates/rveg-audio/src/source.rs
+msgid "Variation"
+msgstr "Varyasyon"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgid "Vectorscope"
+msgstr "Vektörskop"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Vegas Pro shortcuts, for everything Rustyveg can do. Numpad: with Num Lock on."
+msgstr "Vegas Pro kısayolları, Rustyveg'in yapabildiği her şey için. Sayısal tuş takımı: Num Lock açıkken."
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Velocity"
+msgstr "Hız"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Velocity envelope"
+msgstr "Hız zarfı"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity point"
+msgstr "Hız noktası"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity {value}%  ·  {time}"
+msgstr "Hız %{value}  ·  {time}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Velocity: right-click the event → envelope; double-click the line: point"
+msgstr "Hız: klibe sağ tıklayın → zarf; çizgiye çift tık: nokta"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Vibrance"
+msgstr "Canlılık"
+
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
+msgid "Video FX"
+msgstr "Video efektleri"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Video FX, applied from top to bottom. An animated setting changes at the cursor time."
+msgstr "Video efektleri yukarıdan aşağıya uygulanır. Canlandırılmış bir ayar, imlecin bulunduğu anda değiştirilir."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Video event"
+msgstr "Video klibi"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Video files"
+msgstr "Video dosyaları"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/panels.rs
+msgid "Video generator"
+msgstr "Video üreteci"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Video output"
+msgstr "Video çıkışı"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Video output (whole frame)"
+msgstr "Video çıkışı (tüm kare)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Video output (whole image)"
+msgstr "Video çıkışı (tüm görüntü)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Video output FX"
+msgstr "Video çıkış efektleri"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Video track"
+msgstr "Video parçası"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Video track {number}"
+msgstr "Video parçası {number}"
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+msgid "Video track {number} · {name}"
+msgstr "Video parçası {number} · {name}"
+
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs
+msgid "Video {n}"
+msgstr "Video {n}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Video {width}×{height} at {fps} fps"
+msgstr "Video {width}×{height}, {fps} fps"
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "Videos, images, sounds (Ctrl+I); you can also drop them on the window"
+msgstr "Videolar, görüntüler, sesler (Ctrl+I); bunları pencereye de bırakabilirsiniz"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "View"
+msgstr "Görünüm"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Vignette"
+msgstr "Vinyet"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Vintage photo: gray blacks, faded colors, greenish shadows, warm highlights."
+msgstr "Vintage fotoğraf: gri siyahlar, solmuş renkler, yeşilimsi gölgeler, sıcak vurgular."
+
+#: crates/rveg-video/src/looks.rs
+msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
+msgstr "Ten tonlarını yakmayan canlı renkler (canlılık), vurucu kontrast."
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+msgid "Volume"
+msgstr "Ses düzeyi"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "Volume (dB)"
+msgstr "Ses düzeyi (dB)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Volume envelope"
+msgstr "Ses düzeyi zarfı"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Volume envelope\tV"
+msgstr "Ses düzeyi zarfı\tV"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Volume envelope (opacity for video)"
+msgstr "Ses düzeyi zarfı (video için opaklık)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "W"
+msgstr "G"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Warm (+) or cool (−). The eyedropper sets it from a gray"
+msgstr "Sıcak (+) veya soğuk (−). Damlalık bunu bir griden ayarlar"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Warm film"
+msgstr "Sıcak film"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Warm, golden light, vivid colors."
+msgstr "Sıcak, altın sarısı ışık, canlı renkler."
+
+#: crates/rustyveg-app/src/scopes.rs
+msgid "Waveform"
+msgstr "Dalga biçimi"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Waveform, parade, vectorscope, histogram (Ctrl+Shift+O)"
+msgstr "Dalga biçimi, parade, vektörskop, histogram (Ctrl+Shift+O)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Waveforms"
+msgstr "Dalga biçimleri"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Waveforms enlarged ×{zoom}"
+msgstr "Dalga biçimleri büyütüldü ×{zoom}"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Waveforms hidden"
+msgstr "Dalga biçimleri gizlendi"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Waveforms rebuilt"
+msgstr "Dalga biçimleri yeniden oluşturuldu"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Waveforms shown"
+msgstr "Dalga biçimleri gösteriliyor"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "Wet level"
+msgstr "Islak seviye"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "What the layer reads"
+msgstr "Katmanın okuduğu"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Wheels"
+msgstr "Tekerlekler"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "White balance (eyedropper)"
+msgstr "Beyaz dengesi (damlalık)"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "White balance: temperature {temperature}, tint {tint}"
+msgstr "Beyaz dengesi: sıcaklık {temperature}, renk tonu {tint}"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgid "Whole project"
+msgstr "Tüm proje"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Whole project ({length})"
+msgstr "Tüm proje ({length})"
+
+#: crates/rveg-audio/src/source.rs
+msgid "Whoosh"
+msgstr "Whoosh"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Width of the soft edge (fraction of the frame height)"
+msgstr "Yumuşak kenarın genişliği (kare yüksekliğinin kesri olarak)"
+
+#: crates/rustyveg-app/src/tracker.rs
+msgid "Window tracked over one frame."
+msgstr "Pencere bir kare boyunca izlendi."
+
+#: crates/rustyveg-app/src/tracker.rs
+msgid "Window tracked over {n} frame ({secs} s)."
+msgid_plural "Window tracked over {n} frames ({secs} s)."
+msgstr[0] "Pencere {n} kare boyunca izlendi ({secs} sn)."
+msgstr[1] "Pencere {n} kare boyunca izlendi ({secs} sn)."
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Windows"
+msgstr "Pencereler"
+
+#: crates/rveg-video/src/looks.rs
+msgid "Winter"
+msgstr "Kış"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Wipe"
+msgstr "Silme"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "With audio"
+msgstr "Sesli"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "ZOOM TRANSITION"
+msgstr "YAKINLASTIRMA GECISI"
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/scopes.rs
+msgid "Zebras"
+msgstr "Zebra"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Zebras (clipped highlights)"
+msgstr "Zebra (kırpılan vurgular)"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Zoom"
+msgstr "Yakınlaştırma"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgid "Zoom in"
+msgstr "Yakınlaştır"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Zoom in to one thumbnail per frame"
+msgstr "Kare başına bir küçük resme kadar yakınlaştır"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgid "Zoom out"
+msgstr "Uzaklaştır"
+
+#: crates/rveg-core/src/envelope.rs
+msgid "an envelope must have at least one point"
+msgstr "bir zarfın en az bir noktası olmalıdır"
+
+#: crates/rustyveg-app/src/playback.rs
+msgid "audio output"
+msgstr "ses çıkışı"
+
+#: crates/rveg-engine/src/model.rs
+msgid "audio track “{track}”, event {event}"
+msgstr "ses parçası “{track}”, klip {event}"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "audio: {length} s mixed in {seconds} s, peak {peak} dBFS"
+msgstr "ses: {length} sn miksaj ({seconds} sn sürdü), tepe {peak} dBFS"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "blue dots = adjust; double-click in the top strip = remove;"
+msgstr "mavi noktalar = ayarla; üst şeritte çift tık = kaldır;"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "by default, like Vegas: smooth for video; audio: fast for fade-in, slow for fade-out, fast crossfade"
+msgstr "varsayılan olarak, Vegas gibi: video için yumuşak; ses: belirme için hızlı, kaybolma için yavaş, hızlı çapraz geçiş"
+
+#: crates/rveg-engine/src/document.rs
+msgid "can't open {file}: {error}"
+msgstr "{file} açılamıyor: {error}"
+
+#: crates/rveg-engine/src/document.rs
+msgid "can't save {file}: {error}"
+msgstr "{file} kaydedilemiyor: {error}"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "center"
+msgstr "orta"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "clip"
+msgstr "klip"
+
+#: crates/rveg-engine/src/document.rs
+msgid "corrupted project: {error}"
+msgstr "bozuk proje: {error}"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "curl not found ({error})"
+msgstr "curl bulunamadı ({error})"
+
+#: crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs
+msgid "dB"
+msgstr "dB"
+
+#: crates/rveg-media/src/video.rs
+msgid "decoding failed"
+msgstr "kod çözme başarısız"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "default"
+msgstr "varsayılan"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "demo project"
+msgstr "demo projesi"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "disabled"
+msgstr "kapalı"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "double-click a clip: region over the whole clip;"
+msgstr "bir klibe çift tık: tüm klip üzerinde bölge;"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "download failed"
+msgstr "indirme başarısız"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "drag a point; right-click = curve, delete, hide"
+msgstr "bir noktayı sürükleyin; sağ tık = eğri, sil, gizle"
+
+#: crates/rveg-media/src/encode.rs
+msgid "encoder already closed"
+msgstr "kodlayıcı zaten kapalı"
+
+#: crates/rveg-media/src/encode.rs
+msgid "encoder closed"
+msgstr "kodlayıcı kapandı"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "error: {error}"
+msgstr "hata: {error}"
+
+#: crates/rveg-engine/src/export.rs
+msgid "export canceled"
+msgstr "dışa aktarma iptal edildi"
+
+#: crates/rveg-media/src/encode.rs
+msgid "ffmpeg: no error output"
+msgstr "ffmpeg: hata çıktısı yok"
+
+#: crates/rveg-media/src/video.rs
+msgid "ffmpeg: no output"
+msgstr "ffmpeg: çıktı yok"
+
+#: crates/rveg-media/src/probe.rs
+msgid "file not found"
+msgstr "dosya bulunamadı"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "fps"
+msgstr "fps"
+
+#: crates/rveg-media/src/encode.rs
+msgid "frame of {got} instead of {expected}"
+msgstr "{expected} yerine {got} boyutunda kare"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "grade.cube"
+msgstr "derecelendirme.cube"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "graded"
+msgstr "derecelendirilmiş"
+
+#: crates/rustyveg-app/src/gpu.rs
+msgid "graphics card lost: {message}"
+msgstr "ekran kartı kayboldu: {message}"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "high (recommended)"
+msgstr "yüksek (önerilen)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "hover a point: its speed; right-click it: type the speed (Enter), preset speeds, delete, curve"
+msgstr "bir noktanın üzerine gelin: hızı; sağ tıklayın: hızı yazın (Enter), hazır hızlar, sil, eğri"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "hue {hue}° → {shift}°"
+msgstr "ton {hue}° → {shift}°"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "hue {hue}° → ×{gain}"
+msgstr "ton {hue}° → ×{gain}"
+
+#: crates/rveg-engine/src/model.rs
+msgid "identifier {id} duplicated or out of range"
+msgstr "{id} tanımlayıcısı yinelenmiş veya aralık dışında"
+
+#: crates/rveg-audio/src/wav.rs
+msgid "inconsistent format: {channels} channels at {rate} Hz"
+msgstr "tutarsız biçim: {channels} kanal, {rate} Hz"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "installer checksum missing from SHA256SUMS.txt"
+msgstr "yükleyicinin sağlama toplamı SHA256SUMS.txt içinde yok"
+
+#: crates/rveg-video/src/color.rs
+msgid "invalid LUT domain"
+msgstr "geçersiz LUT tanım aralığı"
+
+#: crates/rveg-video/src/color.rs
+msgid "invalid LUT size: {size}"
+msgstr "geçersiz LUT boyutu: {size}"
+
+#: crates/rveg-engine/src/model.rs
+msgid "invalid audio format: {rate} Hz, {channels} channels"
+msgstr "geçersiz ses biçimi: {rate} Hz, {channels} kanal"
+
+#: crates/rveg-engine/src/model.rs
+msgid "invalid frame rate: {num}/{den} (1 to {max} fps)"
+msgstr "geçersiz kare hızı: {num}/{den} (1 ile {max} fps arası)"
+
+#: crates/rveg-engine/src/model.rs
+msgid "invalid output size: {width}×{height} (even dimensions required)"
+msgstr "geçersiz çıkış boyutu: {width}×{height} (boyutlar çift sayı olmalıdır)"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid ""
+"invalid project:\n"
+"  {errors}"
+msgstr ""
+"geçersiz proje:\n"
+"  {errors}"
+
+#: crates/rveg-video/src/color.rs
+msgid "line {n} is unreadable: “{text}”"
+msgstr "{n}. satır okunamıyor: “{text}”"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "looped region playback"
+msgstr "döngülü bölge oynatma"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "low"
+msgstr "düşük"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/file_drop.rs
+msgid "media"
+msgstr "medya"
+
+#: crates/rveg-audio/src/fx.rs
+msgid "ms"
+msgstr "ms"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "neutral"
+msgstr "nötr"
+
+#: crates/rustyveg-app/src/playback.rs
+msgid "no audio output ({error}): silent playback"
+msgstr "ses çıkışı yok ({error}): sessiz oynatma"
+
+#: crates/rustyveg-app/src/gpu.rs
+msgid "no graphics card ({error})"
+msgstr "ekran kartı yok ({error})"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "no image in this file"
+msgstr "bu dosyada görüntü yok"
+
+#: crates/rustyveg-app/src/playback.rs
+msgid "no output device"
+msgstr "çıkış aygıtı yok"
+
+#: crates/rveg-media/src/probe.rs
+msgid "no video or audio track"
+msgstr "video veya ses parçası yok"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "normal"
+msgstr "normal"
+
+#: crates/rveg-engine/src/document.rs
+msgid "not a Rustyveg project (format “{format}”)"
+msgstr "Rustyveg projesi değil (biçim “{format}”)"
+
+#: crates/rveg-audio/src/wav.rs
+msgid "not a WAV file (RIFF/WAVE header missing)"
+msgstr "WAV dosyası değil (RIFF/WAVE başlığı eksik)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "once drawn, the playhead is at its start and Space plays it to its end (“▶”); click elsewhere: normal playback"
+msgstr "çizildikten sonra oynatma kafası başındadır ve Boşluk onu sonuna kadar oynatır (“▶”); başka yere tıklama: normal oynatma"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgid "peak"
+msgstr "tepe"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "playback"
+msgstr "oynatma"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "project"
+msgstr "proje"
+
+#: crates/rveg-engine/src/document.rs
+msgid "project created by a newer version of Rustyveg (format {format}; this version reads up to format {max})"
+msgstr "proje, Rustyveg'in daha yeni bir sürümüyle oluşturulmuş (biçim {format}; bu sürüm en fazla {max} biçimini okur)"
+
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs
+msgid "px"
+msgstr "px"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "reading the installer: {error}"
+msgstr "yükleyici okunuyor: {error}"
+
+#: crates/rveg-audio/src/source.rs
+msgid "s"
+msgstr "sn"
+
+#: crates/rveg-video/src/color.rs
+msgid "sRGB (images, screenshots)"
+msgstr "sRGB (görüntüler, ekran görüntüleri)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "samples"
+msgstr "örnek"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "secondary layers and windows (placed in the preview), window tracking (Esc stops); ◧ before / after"
+msgstr "ikincil katmanlar ve pencereler (önizlemede yerleştirilir), pencere izleme (Esc durdurur); ◧ önce / sonra"
+
+#: crates/rustyveg-app/src/gpu.rs
+msgid "shaders rejected by {name}: {error}"
+msgstr "shader'lar {name} tarafından reddedildi: {error}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "shutter"
+msgstr "obtüratör"
+
+#: crates/rveg-media/src/encode.rs
+msgid "temporary audio file: {error}"
+msgstr "geçici ses dosyası: {error}"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "temporary folder: {error}"
+msgstr "geçici klasör: {error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "the first media file of a new project offers to match the project to it (size, frame rate)"
+msgstr "yeni bir projenin ilk medya dosyası, projeyi ona göre ayarlamayı önerir (boyut, kare hızı)"
+
+#: crates/rustyveg-app/src/gpu.rs
+msgid "the graphics driver crashed while opening"
+msgstr "grafik sürücüsü açılırken çöktü"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "the installer checksum does not match ({actual} instead of {expected}): file deleted"
+msgstr "yükleyicinin sağlama toplamı eşleşmiyor ({expected} yerine {actual}): dosya silindi"
+
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-cli/src/main.rs
+msgid "the render crashed"
+msgstr "render çöktü"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "their ghost shows the space they will take (video, audio, length), on the target track or on new tracks;"
+msgstr "hayaletleri kaplayacakları yeri gösterir (görüntü, ses, süre), hedef parçada veya yeni parçalarda;"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "then D or V: default layout; 1 to 4: ready-made layouts"
+msgstr "sonra D veya V: varsayılan yerleşim; 1–4: hazır yerleşimler"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "this version has no verifiable installer"
+msgstr "bu sürümün doğrulanabilir bir yükleyicisi yok"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "top to bottom"
+msgstr "yukarıdan aşağıya"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "unexpected download address"
+msgstr "beklenmeyen indirme adresi"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "unexpected response"
+msgstr "beklenmeyen yanıt"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "unknown argument: {arg}"
+msgstr "bilinmeyen bağımsız değişken: {arg}"
+
+#: crates/rveg-media/src/tools.rs
+msgid "unknown error"
+msgstr "bilinmeyen hata"
+
+#: crates/rveg-engine/src/runtime.rs
+msgid "unknown generator “{id}”"
+msgstr "bilinmeyen üreteç “{id}”"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "unlimited"
+msgstr "sınırsız"
+
+#: crates/rveg-media/src/audio.rs
+msgid "unreadable audio ({error})"
+msgstr "okunamayan ses ({error})"
+
+#: crates/rveg-media/src/probe.rs
+msgid "unreadable ffprobe output: {error}"
+msgstr "okunamayan ffprobe çıktısı: {error}"
+
+#: crates/rveg-media/src/probe.rs
+msgid "unreadable file ({error})"
+msgstr "okunamayan dosya ({error})"
+
+#: crates/rveg-engine/src/document.rs
+msgid "unreadable file: {error}"
+msgstr "okunamayan dosya: {error}"
+
+#: crates/rveg-media/src/video.rs
+msgid "unreadable image ({error})"
+msgstr "okunamayan görüntü ({error})"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "unreadable response"
+msgstr "okunamayan yanıt"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "unreadable response: {error}"
+msgstr "okunamayan yanıt: {error}"
+
+#: crates/rveg-audio/src/wav.rs
+msgid "unsupported WAV format (code {format}, {bits} bits)"
+msgstr "desteklenmeyen WAV biçimi (kod {format}, {bits} bit)"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid ""
+"usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n"
+"       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|prores] [--crf N] [--from S] [--to S | --region]"
+msgstr ""
+"kullanım: rustyveg-render [PROJE.rveg] [--out KLASÖR] [--video]\n"
+"          rustyveg-render [PROJE.rveg] --export FILM.mp4 [--codec h264|hevc|prores] [--crf N] [--from SN] [--to SN | --region]"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "velocity"
+msgstr "hız"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "very high"
+msgstr "çok yüksek"
+
+#: crates/rveg-engine/src/model.rs
+msgid "video track “{track}”, event {event}"
+msgstr "video parçası “{track}”, klip {event}"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "video: {done}/{total} frame"
+msgid_plural "video: {done}/{total} frames"
+msgstr[0] "video: {done}/{total} kare"
+msgstr[1] "video: {done}/{total} kare"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "video: {frames} frame in {seconds} s ({fps} fps) → {file}"
+msgid_plural "video: {frames} frames in {seconds} s ({fps} fps) → {file}"
+msgstr[0] "video: {frames} kare, {seconds} sn ({fps} fps) → {file}"
+msgstr[1] "video: {frames} kare, {seconds} sn ({fps} fps) → {file}"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "warning: media “{name}”: {error}"
+msgstr "uyarı: medya “{name}”: {error}"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgid "white"
+msgstr "beyaz"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "with Alt as well: frame by frame   ·   scroll bar: double-click = whole project"
+msgstr "Alt ile birlikte: kare kare   ·   kaydırma çubuğu: çift tık = tüm proje"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "wrote {file}"
+msgstr "yazıldı: {file}"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "wrote {file} ({size} KB)"
+msgstr "yazıldı: {file} ({size} KB)"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "zoom {value}%"
+msgstr "yakınlaştırma %{value}"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "{arg} expects a time in seconds (e.g. 2.5)"
+msgstr "{arg} saniye cinsinden bir süre bekler (örn. 2,5)"
+
+#: crates/rveg-engine/src/model.rs
+msgid "{at}: entirely covered by the previous event"
+msgstr "{at}: önceki klip tarafından tamamen örtülüyor"
+
+#: crates/rveg-engine/src/model.rs
+msgid "{at}: events out of order"
+msgstr "{at}: klipler sırasız"
+
+#: crates/rveg-engine/src/model.rs
+msgid "{at}: invalid playback rate ({rate})"
+msgstr "{at}: geçersiz oynatma hızı ({rate})"
+
+#: crates/rveg-engine/src/model.rs
+msgid "{at}: media {media} not found"
+msgstr "{at}: medya {media} bulunamadı"
+
+#: crates/rveg-engine/src/model.rs
+msgid "{at}: more than two events overlap"
+msgstr "{at}: ikiden fazla klip örtüşüyor"
+
+#: crates/rveg-engine/src/model.rs
+msgid "{at}: zero or negative length"
+msgstr "{at}: sıfır veya negatif süre"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "{a} or {b}"
+msgstr "{a} veya {b}"
+
+#: crates/rveg-video/src/color.rs
+msgid "{count} values instead of {expected}"
+msgstr "{expected} yerine {count} değer"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "{done} / {n} frame"
+msgid_plural "{done} / {n} frames"
+msgstr[0] "{done} / {n} kare"
+msgstr[1] "{done} / {n} kare"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{done} / {total} frame"
+msgid_plural "{done} / {total} frames"
+msgstr[0] "{done} / {total} kare"
+msgstr[1] "{done} / {total} kare"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{done} / {total} frame — about {secs} s left"
+msgid_plural "{done} / {total} frames — about {secs} s left"
+msgstr[0] "{done} / {total} kare — yaklaşık {secs} sn kaldı"
+msgstr[1] "{done} / {total} kare — yaklaşık {secs} sn kaldı"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "{done}/{total} frames ({percent}%)"
+msgstr "{done}/{total} kare (%{percent})"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{envelope} hidden  ·  drag the line: up / down · double-click: point · right-click: options"
+msgstr "{envelope} gizlendi  ·  çizgiyi sürükle: yukarı / aşağı · çift tık: nokta · sağ tık: seçenekler"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{envelope} removed"
+msgstr "{envelope} kaldırıldı"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{envelope} shown  ·  drag the line: up / down · double-click: point · right-click: options"
+msgstr "{envelope} gösteriliyor  ·  çizgiyi sürükle: yukarı / aşağı · çift tık: nokta · sağ tık: seçenekler"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{error} (and {n} other problem)"
+msgid_plural "{error} (and {n} other problems)"
+msgstr[0] "{error} (ve {n} sorun daha)"
+msgstr[1] "{error} (ve {n} sorun daha)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{fade}: {curve} curve"
+msgstr "{fade}: {curve} eğri"
+
+#: crates/rveg-video/src/color.rs
+msgid "{file}: {error}"
+msgstr "{file}: {error}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{fps} fps"
+msgstr "{fps} fps"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "{frames} frames in {seconds} s ({fps} fps), {size} MB → {file}"
+msgstr "{frames} kare, {seconds} sn ({fps} fps), {size} MB → {file}"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "{frames} frames rendered in {seconds} s ({fps} fps, {renders} timeline renders)"
+msgstr "{frames} kare render edildi: {seconds} sn ({fps} fps, {renders} zaman çizelgesi render'ı)"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgid "{hdr} · scale in cd/m²"
+msgstr "{hdr} · cd/m² cinsinden ölçek"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "{input}% → {output}%"
+msgstr "%{input} → %{output}"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "{input}% → ×{gain}"
+msgstr "%{input} → ×{gain}"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "{label}: {n} clip ({failed} without image), difference {before} → {after}."
+msgid_plural "{label}: {n} clips ({failed} without image), difference {before} → {after}."
+msgstr[0] "{label}: {n} klip ({failed} tanesi görüntüsüz), fark {before} → {after}."
+msgstr[1] "{label}: {n} klip ({failed} tanesi görüntüsüz), fark {before} → {after}."
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "{label}: {n} clip, difference {before} → {after}. Fine-tune the wheels in the Color panel if needed."
+msgid_plural "{label}: {n} clips, difference {before} → {after}. Fine-tune the wheels in the Color panel if needed."
+msgstr[0] "{label}: {n} klip, fark {before} → {after}. Gerekirse Renk panelinde tekerleklerde ince ayar yapın."
+msgstr[1] "{label}: {n} klip, fark {before} → {after}. Gerekirse Renk panelinde tekerleklerde ince ayar yapın."
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "{layout}  (default)"
+msgstr "{layout}  (varsayılan)"
+
+#: crates/rustyveg-app/src/gpu.rs
+msgid "{name} (software rendering)"
+msgstr "{name} (yazılımsal render)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{name} — new track"
+msgstr "{name} — yeni parça"
+
+#: crates/rustyveg-app/src/playback.rs
+msgid "{name} — {rate} Hz, {n} channel"
+msgid_plural "{name} — {rate} Hz, {n} channels"
+msgstr[0] "{name} — {rate} Hz, {n} kanal"
+msgstr[1] "{name} — {rate} Hz, {n} kanal"
+
+#: crates/rustyveg-app/src/gpu.rs
+msgid "{name}: software rendering, slower than the CPU"
+msgstr "{name}: yazılımsal render, CPU'dan daha yavaş"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs
+msgid "{name}: {error}"
+msgstr "{name}: {error}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{n} event"
+msgid_plural "{n} events"
+msgstr[0] "{n} klip"
+msgstr[1] "{n} klip"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "{n} event copied: Ctrl+V to paste it at the cursor (on the chosen track)"
+msgid_plural "{n} events copied: Ctrl+V to paste them at the cursor (on the chosen track)"
+msgstr[0] "{n} klip kopyalandı: imlece (seçili parçaya) yapıştırmak için Ctrl+V"
+msgstr[1] "{n} klip kopyalandı: imlece (seçili parçaya) yapıştırmak için Ctrl+V"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "{n} event cut: Ctrl+V to paste it at the cursor"
+msgid_plural "{n} events cut: Ctrl+V to paste them at the cursor"
+msgstr[0] "{n} klip kesildi: imlece yapıştırmak için Ctrl+V"
+msgstr[1] "{n} klip kesildi: imlece yapıştırmak için Ctrl+V"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "{n} event inserted: what follows shifted to make room"
+msgid_plural "{n} events inserted: what follows shifted to make room"
+msgstr[0] "{n} klip araya eklendi: sonrası yer açmak için kaydırıldı"
+msgstr[1] "{n} klip araya eklendi: sonrası yer açmak için kaydırıldı"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "{n} event pasted"
+msgid_plural "{n} events pasted"
+msgstr[0] "{n} klip yapıştırıldı"
+msgstr[1] "{n} klip yapıştırıldı"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{n} history step"
+msgid_plural "{n} history steps"
+msgstr[0] "{n} geçmiş adımı"
+msgstr[1] "{n} geçmiş adımı"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{n} keyframe"
+msgid_plural "{n} keyframes"
+msgstr[0] "{n} ana kare"
+msgstr[1] "{n} ana kare"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "{n} keyframe · changing the frame creates a key at the cursor"
+msgid_plural "{n} keyframes · changing the frame creates a key at the cursor"
+msgstr[0] "{n} ana kare · çerçeveyi değiştirmek imleçte bir ana kare oluşturur"
+msgstr[1] "{n} ana kare · çerçeveyi değiştirmek imleçte bir ana kare oluşturur"
+
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+msgid "{n} keyframe — remove the animation (keep the current value)"
+msgid_plural "{n} keyframes — remove the animation (keep the current value)"
+msgstr[0] "{n} ana kare — animasyonu kaldır (geçerli değeri koru)"
+msgstr[1] "{n} ana kare — animasyonu kaldır (geçerli değeri koru)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{n} media file added to the timeline"
+msgid_plural "{n} media files added to the timeline"
+msgstr[0] "{n} medya dosyası zaman çizelgesine eklendi"
+msgstr[1] "{n} medya dosyası zaman çizelgesine eklendi"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{n} media file imported: drag it onto the timeline"
+msgid_plural "{n} media files imported: drag them onto the timeline"
+msgstr[0] "{n} medya dosyası içe aktarıldı: zaman çizelgesine sürükleyin"
+msgstr[1] "{n} medya dosyası içe aktarıldı: zaman çizelgesine sürükleyin"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{n} media file inserted: what follows shifted to make room (ripple editing)"
+msgid_plural "{n} media files inserted: what follows shifted to make room (ripple editing)"
+msgstr[0] "{n} medya dosyası araya eklendi: sonrası yer açmak için kaydırıldı (dalgalı düzenleme)"
+msgstr[1] "{n} medya dosyası araya eklendi: sonrası yer açmak için kaydırıldı (dalgalı düzenleme)"
+
+#: crates/rustyveg-app/src/panels.rs
+msgid "{n} parameter — drag it onto the timeline"
+msgid_plural "{n} parameters — drag it onto the timeline"
+msgstr[0] "{n} parametre — zaman çizelgesine sürükleyin"
+msgstr[1] "{n} parametre — zaman çizelgesine sürükleyin"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "{n} track muted{others}"
+msgid_plural "{n} tracks muted{others}"
+msgstr[0] "{n} parça sessize alındı{others}"
+msgstr[1] "{n} parça sessize alındı{others}"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "{n} track soloed{others}"
+msgid_plural "{n} tracks soloed{others}"
+msgstr[0] "{n} parça solo yapıldı{others}"
+msgstr[1] "{n} parça solo yapıldı{others}"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "{n} track unmuted{others}"
+msgid_plural "{n} tracks unmuted{others}"
+msgstr[0] "{n} parçanın sesi açıldı{others}"
+msgstr[1] "{n} parçanın sesi açıldı{others}"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "{n} track unsoloed{others}"
+msgid_plural "{n} tracks unsoloed{others}"
+msgstr[0] "{n} parçanın solosu kaldırıldı{others}"
+msgstr[1] "{n} parçanın solosu kaldırıldı{others}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{status}   ·   Audio: {device}"
+msgstr "{status}   ·   Ses: {device}"
+
+#: crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
+msgid "{value}%"
+msgstr "%{value}"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{value}% (invisible)"
+msgstr "%{value} (görünmez)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{value}% left"
+msgstr "%{value} sol"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{value}% right"
+msgstr "%{value} sağ"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{volume} dB   pan {pan}"
+msgstr "{volume} dB   pan {pan}"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{what}: {values}"
+msgstr "{what}: {values}"
+
+#: crates/rustyveg-app/src/mixer.rs
+msgid "{what}: {value} dB (double-click: 0 dB; Ctrl: fine adjustment)"
+msgstr "{what}: {value} dB (çift tık: 0 dB; Ctrl: ince ayar)"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{width}×{height} at {fps} fps · {length} · audio {rate} Hz"
+msgstr "{width}×{height}, {fps} fps · {length} · ses {rate} Hz"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{width}×{height} · {fps} fps · frame {frame}{state} · {ms} ms/frame ({engine})"
+msgstr "{width}×{height} · {fps} fps · kare {frame}{state} · {ms} ms/kare ({engine})"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{width}×{height} · {fps} fps · {rate} Hz"
+msgstr "{width}×{height} · {fps} fps · {rate} Hz"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "‖ Parallel"
+msgstr "‖ Paralel"
+
+#: crates/rveg-audio/src/wav.rs
+msgid "“data” chunk missing"
+msgstr "“data” bloğu eksik"
+
+#: crates/rveg-audio/src/wav.rs
+msgid "“fmt” chunk missing"
+msgstr "“fmt” bloğu eksik"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "“{layout}” layout (Window menu → Layouts to go back to the previous one)"
+msgstr "“{layout}” yerleşimi (öncekine dönmek için Pencere menüsü → Yerleşimler)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "“{name}”"
+msgstr "“{name}”"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "“{name}” added to the audio track"
+msgstr "“{name}” ses parçasına eklendi"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "“{name}” added to the event"
+msgstr "“{name}” klibe eklendi"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "“{name}” added to the master bus"
+msgstr "“{name}” ana çıkışa eklendi"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "“{name}” added to the timeline"
+msgstr "“{name}” zaman çizelgesine eklendi"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "“{name}” added to the track"
+msgstr "“{name}” parçaya eklendi"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "“{name}” added to the video output"
+msgstr "“{name}” video çıkışına eklendi"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "“{name}” has been modified."
+msgstr "“{name}” değiştirildi."
+
+#: crates/rustyveg-app/src/app.rs
+msgid "“{name}” imported: drag it onto the timeline"
+msgstr "“{name}” içe aktarıldı: zaman çizelgesine sürükleyin"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "“{name}” inserted: what follows shifted to make room (ripple editing)"
+msgstr "“{name}” araya eklendi: sonrası yer açmak için kaydırıldı (dalgalı düzenleme)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "“{name}” {value}"
+msgstr "“{name}” {value}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "“{name}”: {width}×{height} image."
+msgstr "“{name}”: {width}×{height} görüntü."
+
+#: crates/rustyveg-app/src/app.rs
+msgid "“{name}”: {width}×{height} video at {fps} fps."
+msgstr "“{name}”: {width}×{height} video, {fps} fps."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "“{text}”: type a frame rate from 1 to {max} fps"
+msgstr "“{text}”: 1 ile {max} fps arasında bir kare hızı yazın"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "“{text}”: type a timecode (00:01:30:12) or seconds (90.5)"
+msgstr "“{text}”: bir zaman kodu (00:01:30:12) veya saniye (90,5) yazın"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "• {name} (bypassed)"
+msgstr "• {name} (atlanıyor)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "−1: full left · 0: center · 1: full right"
+msgstr "−1: tam sol · 0: orta · 1: tam sağ"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "≈ Match the clip"
+msgstr "≈ Klibi eşleştir"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "≈ Match {n} clip"
+msgid_plural "≈ Match the {n} clips"
+msgstr[0] "≈ {n} klibi eşleştir"
+msgstr[1] "≈ {n} klibi eşleştir"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "⏱ Velocity"
+msgstr "⏱ Hız"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "■ Stop"
+msgstr "■ Durdur"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "◆ Point at cursor"
+msgstr "◆ İmleçte nokta"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "◧ Before / after"
+msgstr "◧ Önce / sonra"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "◧ Compare"
+msgstr "◧ Karşılaştır"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "⚠ Offline: {error}"
+msgstr "⚠ Çevrimdışı: {error}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "⚠ {plugin} (unknown, ignored)"
+msgstr "⚠ {plugin} (bilinmiyor, yok sayıldı)"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "✔ Done: {frames} frames in {secs} s ({size} MB)"
+msgstr "✔ Bitti: {frames} kare, {secs} sn ({size} MB)"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "⠿ Dock"
+msgstr "⠿ Yerleştir"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "⬆ Install Rustyveg {version}"
+msgstr "⬆ Rustyveg {version} sürümünü yükle"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "⬆ Rustyveg {version} available"
+msgstr "⬆ Rustyveg {version} kullanılabilir"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "＋ Add effect"
+msgstr "＋ Efekt ekle"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "🎞 Clip"
+msgstr "🎞 Klip"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "📷 Capture preview"
+msgstr "📷 Önizlemeyi yakala"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "📷 Gallery"
+msgstr "📷 Galeri"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgctxt "blend mode"
+msgid "Add"
+msgstr "Toplama"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgctxt "color wheel"
+msgid "Offset"
+msgstr "Offset"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgctxt "fade"
+msgid "In"
+msgstr "Giriş"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgctxt "fade"
+msgid "Out"
+msgstr "Çıkış"
+
+#: crates/rustyveg-app/src/app.rs
+msgctxt "file name"
+msgid "project"
+msgstr "proje"
+
+#: crates/rustyveg-app/src/keys.rs
+msgctxt "key"
+msgid "Alt"
+msgstr "Alt"
+
+#: crates/rustyveg-app/src/keys.rs
+msgctxt "key"
+msgid "Backspace"
+msgstr "Backspace"
+
+#: crates/rustyveg-app/src/keys.rs
+msgctxt "key"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+#: crates/rustyveg-app/src/keys.rs
+msgctxt "key"
+msgid "Delete"
+msgstr "Delete"
+
+#: crates/rustyveg-app/src/keys.rs
+msgctxt "key"
+msgid "End"
+msgstr "End"
+
+#: crates/rustyveg-app/src/keys.rs
+msgctxt "key"
+msgid "Enter"
+msgstr "Enter"
+
+#: crates/rustyveg-app/src/keys.rs
+msgctxt "key"
+msgid "Esc"
+msgstr "Esc"
+
+#: crates/rustyveg-app/src/keys.rs
+msgctxt "key"
+msgid "Home"
+msgstr "Home"
+
+#: crates/rustyveg-app/src/keys.rs
+msgctxt "key"
+msgid "Insert"
+msgstr "Insert"
+
+#: crates/rustyveg-app/src/keys.rs
+msgctxt "key"
+msgid "Page Down"
+msgstr "Page Down"
+
+#: crates/rustyveg-app/src/keys.rs
+msgctxt "key"
+msgid "Page Up"
+msgstr "Page Up"
+
+#: crates/rustyveg-app/src/keys.rs
+msgctxt "key"
+msgid "Shift"
+msgstr "Shift"
+
+#: crates/rustyveg-app/src/keys.rs
+msgctxt "key"
+msgid "Space"
+msgstr "Boşluk"
+
+#: crates/rustyveg-app/src/looks_ui.rs
+msgctxt "look"
+msgid "None"
+msgstr "Yok"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgctxt "media item"
+msgid "Media"
+msgstr "Medya"
+
+#: crates/rustyveg-app/src/app.rs
+msgctxt "menu"
+msgid "Edit"
+msgstr "Düzen"
+
+#: crates/rustyveg-app/src/app.rs
+msgctxt "menu"
+msgid "File"
+msgstr "Dosya"
+
+#: crates/rustyveg-app/src/app.rs
+msgctxt "menu"
+msgid "Help"
+msgstr "Yardım"
+
+#: crates/rustyveg-app/src/app.rs
+msgctxt "menu"
+msgid "Insert"
+msgstr "Ekle"
+
+#: crates/rustyveg-app/src/app.rs
+msgctxt "menu"
+msgid "View"
+msgstr "Görünüm"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+msgctxt "menu"
+msgid "Window"
+msgstr "Pencere"
+
+#: crates/rveg-engine/src/edit.rs
+msgctxt "ripple editing"
+msgid "Off"
+msgstr "Kapalı"
+
+#: crates/rustyveg-app/src/app.rs
+msgctxt "shuttle"
+msgid "forward"
+msgstr "ileri"
+
+#: crates/rustyveg-app/src/app.rs
+msgctxt "shuttle"
+msgid "reverse"
+msgstr "geri"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgctxt "unit suffix"
+msgid "%"
+msgstr "%"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgctxt "vectorscope"
+msgid "B"
+msgstr "B"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgctxt "vectorscope"
+msgid "Cy"
+msgstr "Cy"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgctxt "vectorscope"
+msgid "G"
+msgstr "G"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgctxt "vectorscope"
+msgid "Mg"
+msgstr "Mg"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgctxt "vectorscope"
+msgid "R"
+msgstr "R"
+
+#: crates/rustyveg-app/src/scopes.rs
+msgctxt "vectorscope"
+msgid "Yl"
+msgstr "Yl"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "verb"
+msgid "Center"
+msgstr "Ortala"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgctxt "wheels"
+msgid "Primary"
+msgstr "Birincil"

@@ -1,17 +1,18 @@
-//! Décodage audio : toute la piste, en flottant 32 bits, à la fréquence et au nombre de canaux
-//! du projet. FFmpeg rééchantillonne et réduit le multicanal ; un son mono est copié tel quel sur
-//! chaque canal (FFmpeg le baisserait de 3 dB).
+//! Audio decoding: the whole track, as 32-bit float, at the project's sample rate and channel
+//! count. FFmpeg resamples and downmixes multichannel; mono sound is copied as-is onto every
+//! channel (FFmpeg would lower it by 3 dB).
 
 use std::path::Path;
 use std::process::Stdio;
 
 use rveg_audio::AudioBuffer;
 use rveg_audio::source::Clip;
+use rveg_core::i18n::tr;
 
 use crate::tools::{NO_FFMPEG, command, first_error, tools};
 
 pub fn decode_audio(path: &Path, sample_rate: u32, channels: usize, source_channels: usize) -> Result<Clip, String> {
-    let tools = tools().ok_or(NO_FFMPEG)?;
+    let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
     let out_channels = channels.max(1);
     let channels = if source_channels == 1 { 1 } else { out_channels };
     let out = command(&tools.ffmpeg)
@@ -22,9 +23,9 @@ pub fn decode_audio(path: &Path, sample_rate: u32, channels: usize, source_chann
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
-        .map_err(|e| format!("ffmpeg : {e}"))?;
+        .map_err(|e| format!("ffmpeg: {e}"))?;
     if !out.status.success() {
-        return Err(format!("audio illisible ({})", first_error(&out.stderr)));
+        return Err(rveg_core::tr!("unreadable audio ({error})", error = first_error(&out.stderr)));
     }
     let samples: Vec<f32> = out.stdout.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
     let frames = samples.len() / channels;

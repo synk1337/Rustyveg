@@ -1,7 +1,7 @@
-//! Fenêtre « Exporter la vidéo » : format, qualité, fichier, puis avancement.
+//! "Export video" window: format, quality, file, then progress.
 //!
-//! L'export tourne dans un fil à part sur une copie du projet : l'interface reste fluide et on
-//! peut continuer à monter (les changements ne touchent pas le film en cours d'export).
+//! The export runs on a separate thread on a copy of the project: the interface stays smooth and you
+//! can keep editing (changes do not touch the movie being exported).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, RichText};
 use rveg_engine::export::{EncodeOptions, Progress, Report, VideoCodec};
-use rveg_core::Time;
+use rveg_core::i18n::{decimal, n_, tr};
+use rveg_core::{Time, tr, trn};
 use rveg_engine::{Project, Quality, Runtime};
 
 use crate::app::{State, fps_label};
@@ -22,7 +23,7 @@ struct Job {
     handle: JoinHandle<Result<Report, String>>,
     path: PathBuf,
     started: Instant,
-    /// Moteur au départ de l'export (« carte graphique » ou « processeur »).
+    /// Engine at the start of the export ("GPU" or "CPU").
     engine: &'static str,
 }
 
@@ -31,11 +32,11 @@ pub struct ExportDialog {
     codec: VideoCodec,
     crf: u8,
     path: Option<PathBuf>,
-    /// N'exporter que la région de rendu tracée sur la timeline.
+    /// Export only the render region drawn on the timeline.
     only_region: bool,
     job: Option<Job>,
     result: Option<Result<(PathBuf, Report), String>>,
-    /// Carte graphique de l'éditeur : l'export s'en sert quand elle est choisie.
+    /// The editor's GPU: the export uses it when it is chosen.
     pub gpu: gpu::Shared,
 }
 
@@ -46,12 +47,12 @@ impl Default for ExportDialog {
 }
 
 fn quality_label(crf: u8) -> &'static str {
-    match crf {
-        0..=15 => "très haute",
-        16..=20 => "haute (conseillée)",
-        21..=24 => "normale",
-        _ => "légère",
-    }
+    tr(match crf {
+        0..=15 => n_("very high"),
+        16..=20 => n_("high (recommended)"),
+        21..=24 => n_("normal"),
+        _ => n_("low"),
+    })
 }
 
 impl ExportDialog {
@@ -63,12 +64,12 @@ impl ExportDialog {
         self.job.is_some()
     }
 
-    /// Ouvre la fenêtre, avec un nom de fichier proposé d'après le projet.
+    /// Opens the window, with a file name suggested from the project.
     pub fn open(&mut self, st: &State) {
         self.open = true;
         if self.job.is_none() {
             self.result = None;
-            // Une région tracée sur la timeline : c'est elle qu'on veut exporter, a priori.
+            // A region drawn on the timeline: that is what we want to export, presumably.
             self.only_region = st.region.is_some();
         }
         self.fit_output(st);
@@ -79,7 +80,7 @@ impl ExportDialog {
         }
     }
 
-    /// Un projet HDR ne s'exporte pas en H.264 : on passe en HEVC.
+    /// An HDR project is not exported as H.264: we switch to HEVC.
     fn fit_output(&mut self, st: &State) {
         if st.doc.project.settings.hdr.is_some() && !self.codec.supports_hdr() {
             self.codec = VideoCodec::Hevc;
@@ -89,7 +90,7 @@ impl ExportDialog {
         }
     }
 
-    /// Lance l'export vers `path` (utilisé aussi par le mode de vérification automatique).
+    /// Starts the export to `path` (also used by the automatic verification mode).
     pub fn start(&mut self, path: PathBuf, project: Arc<Project>, rt: Arc<Runtime>, range: Option<(Time, Time)>) {
         if self.job.is_some() {
             return;
@@ -100,24 +101,24 @@ impl ExportDialog {
         let progress = Arc::new(Progress::default());
         let opts = EncodeOptions { codec: self.codec, crf: self.crf, ..Default::default() };
         let (p, out, gpu) = (progress.clone(), path.clone(), self.gpu.clone());
-        let engine = if gpu.get().is_some() { "carte graphique" } else { "processeur" };
-        // Chaque image passe par la carte si elle est choisie et prête, sinon par le processeur.
+        let engine = if gpu.get().is_some() { n_("GPU") } else { n_("CPU") };
+        // Each frame goes through the GPU if it is chosen and ready, otherwise through the CPU.
         let render = move || rveg_engine::export::export_with(&project, &rt, &out, &opts, range, &p, &|i| gpu.render_frame(&project, &rt, i, Quality::FULL).0);
-        let handle = std::thread::Builder::new().name("export".into()).spawn(render).expect("fil d'export");
+        let handle = std::thread::Builder::new().name("export".into()).spawn(render).expect("export thread");
         self.result = None;
         self.path = Some(path.clone());
         self.job = Some(Job { progress, handle, path, started: Instant::now(), engine });
     }
 
-    /// Affiche la fenêtre ; `snapshot` fournit la copie du projet à exporter.
+    /// Shows the window; `snapshot` provides the copy of the project to export.
     pub fn show(&mut self, ctx: &egui::Context, st: &mut State, snapshot: impl FnOnce() -> (Arc<Project>, Arc<Runtime>)) {
-        // Fin de l'export ?
+        // End of the export?
         if self.job.as_ref().is_some_and(|j| j.handle.is_finished()) {
-            let job = self.job.take().expect("export en cours");
-            let result = job.handle.join().unwrap_or_else(|_| Err("le rendu a planté".into()));
+            let job = self.job.take().expect("export running");
+            let result = job.handle.join().unwrap_or_else(|_| Err(tr!("the render crashed").into()));
             st.status = match &result {
-                Ok(r) => format!("Export terminé en {:.1} s ({}) → {}", r.seconds, job.engine, job.path.display()),
-                Err(e) => format!("Export : {e}"),
+                Ok(r) => tr!("Export finished in {secs} s ({engine}) → {path}", secs = decimal(r.seconds, 1), engine = tr(job.engine), path = job.path.display()),
+                Err(e) => tr!("Export: {error}", error = e),
             };
             self.result = Some(result.map(|r| (job.path, r)));
         }
@@ -137,44 +138,44 @@ impl ExportDialog {
         if !running {
             self.fit_output(st);
         }
-        let mut window = egui::Window::new("Exporter la vidéo").id(egui::Id::unique("export")).collapsible(false).resizable(false).default_width(420.0);
+        let mut window = egui::Window::new(tr!("Export video")).id(egui::Id::unique("export")).collapsible(false).resizable(false).default_width(420.0);
         if !running {
             window = window.open(&mut open);
         }
         window.show(ctx, |ui| {
             let s = &st.doc.project.settings;
             let length = range.map_or(st.doc.project.duration(), |(a, b)| b - a);
-            ui.label(format!("{}×{} à {} im/s · {} · son {} Hz", s.width, s.height, fps_label(s.frame_rate), s.frame_rate.timecode(length), s.sample_rate));
+            ui.label(tr!("{width}×{height} at {fps} fps · {length} · audio {rate} Hz", width = s.width, height = s.height, fps = fps_label(s.frame_rate), length = s.frame_rate.timecode(length), rate = s.sample_rate));
             let hdr = s.hdr;
             match &hdr {
-                Some(h) => ui.label(RichText::new(format!("Sortie : {}, Rec.2020, 10 bits", h.label())).color(Color32::from_rgb(255, 196, 120))),
-                None => ui.label(RichText::new("Sortie SDR : Rec.709").color(Color32::GRAY)),
+                Some(h) => ui.label(RichText::new(tr!("Output: {hdr}, Rec.2020, 10-bit", hdr = h.label())).color(Color32::from_rgb(255, 196, 120))),
+                None => ui.label(RichText::new(tr!("SDR output: Rec.709")).color(Color32::GRAY)),
             }
-            .on_hover_text("Se règle dans les propriétés du projet (Alt+Entrée).");
+            .on_hover_text(tr!("Set in the project properties (Alt+Enter)."));
             ui.add_space(6.0);
             ui.add_enabled_ui(!running, |ui| {
                 egui::Grid::new("export_grid").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
                     let rate = st.doc.project.settings.frame_rate;
-                    ui.label("Partie");
+                    ui.label(tr!("Range"));
                     ui.vertical(|ui| {
-                        ui.radio_value(&mut self.only_region, false, format!("Tout le projet ({})", rate.timecode(st.doc.project.duration())));
+                        ui.radio_value(&mut self.only_region, false, tr!("Whole project ({length})", length = rate.timecode(st.doc.project.duration())));
                         match st.region {
                             Some((a, b)) => {
-                                ui.radio_value(&mut self.only_region, true, format!("Région de rendu : {} → {}", rate.timecode(a), rate.timecode(b)));
+                                ui.radio_value(&mut self.only_region, true, tr!("Render region: {start} → {end}", start = rate.timecode(a), end = rate.timecode(b)));
                             }
                             None => {
-                                ui.add_enabled(false, egui::RadioButton::new(false, "Région de rendu"))
-                                    .on_disabled_hover_text("Glissez dans la bande au-dessus de la règle de la timeline pour la tracer.");
+                                ui.add_enabled(false, egui::RadioButton::new(false, tr!("Render region")))
+                                    .on_disabled_hover_text(tr!("Drag in the strip above the timeline ruler to draw one."));
                             }
                         }
                     });
                     ui.end_row();
-                    ui.label("Format");
+                    ui.label(tr!("Format"));
                     let before = self.codec;
                     egui::ComboBox::from_id_salt("export_codec").selected_text(self.codec.label()).width(240.0).show_ui(ui, |ui| {
                         for c in VideoCodec::ALL {
                             let ok = hdr.is_none() || c.supports_hdr();
-                            ui.add_enabled_ui(ok, |ui| ui.selectable_value(&mut self.codec, c, c.label())).response.on_disabled_hover_text("H.264 ne porte pas le HDR : HEVC ou ProRes.");
+                            ui.add_enabled_ui(ok, |ui| ui.selectable_value(&mut self.codec, c, c.label())).response.on_disabled_hover_text(tr!("H.264 can't carry HDR: use HEVC or ProRes."));
                         }
                     });
                     if self.codec != before {
@@ -184,24 +185,24 @@ impl ExportDialog {
                     }
                     ui.end_row();
                     if self.codec != VideoCodec::ProRes {
-                        ui.label("Qualité");
+                        ui.label(tr!("Quality"));
                         let label = quality_label(self.crf);
-                        // Plage inversée voulue : vers la droite, meilleure qualité (CRF plus bas).
+                        // Reversed range wanted: to the right, better quality (lower CRF).
                         #[allow(clippy::reversed_empty_ranges)]
                         let range = 30..=12;
                         ui.add(egui::Slider::new(&mut self.crf, range).text(label))
-                            .on_hover_text("Facteur de qualité constante (CRF) : plus il est bas, plus l'image est fidèle et le fichier lourd.");
+                            .on_hover_text(tr!("Constant rate factor (CRF): the lower it is, the more faithful the image and the larger the file."));
                         ui.end_row();
                     }
-                    ui.label("Fichier");
+                    ui.label(tr!("File"));
                     ui.horizontal(|ui| {
-                        let shown = self.path.as_ref().map_or("(aucun)".to_owned(), |p| p.display().to_string());
-                        ui.add(egui::Label::new(RichText::new(shown).monospace().size(11.5)).truncate()).on_hover_text("Fichier de sortie");
+                        let shown = self.path.as_ref().map_or(tr!("(none)").to_owned(), |p| p.display().to_string());
+                        ui.add(egui::Label::new(RichText::new(shown).monospace().size(11.5)).truncate()).on_hover_text(tr!("Output file"));
                     });
                     ui.end_row();
                     ui.label("");
-                    if ui.button("Choisir…").clicked() {
-                        let mut dialog = rfd::FileDialog::new().set_title("Exporter la vidéo").add_filter(self.codec.label(), &[self.codec.extension()]);
+                    if ui.button(tr!("Browse…")).clicked() {
+                        let mut dialog = rfd::FileDialog::new().set_title(tr!("Export video")).add_filter(self.codec.label(), &[self.codec.extension()]);
                         if let Some(p) = &self.path {
                             if let Some(dir) = p.parent() {
                                 dialog = dialog.set_directory(dir);
@@ -223,18 +224,23 @@ impl ExportDialog {
                 let fraction = job.progress.fraction();
                 let (done, total) = (job.progress.done.load(Ordering::Relaxed), job.progress.total.load(Ordering::Relaxed));
                 let elapsed = job.started.elapsed().as_secs_f32();
-                let remaining = if fraction > 0.02 { format!(" — encore ~{:.0} s", elapsed / fraction - elapsed) } else { String::new() };
-                let text = if done == 0 { "Mixage du son…".to_owned() } else { format!("{done} / {total} images{remaining}") };
+                let text = if done == 0 {
+                    tr!("Mixing audio…").to_owned()
+                } else if fraction > 0.02 {
+                    trn!("{done} / {total} frame — about {secs} s left", "{done} / {total} frames — about {secs} s left", total, done = done, total = total, secs = format!("{:.0}", elapsed / fraction - elapsed))
+                } else {
+                    trn!("{done} / {total} frame", "{done} / {total} frames", total, done = done, total = total)
+                };
                 ui.add(egui::ProgressBar::new(fraction).text(text).animate(true));
                 ui.add_space(4.0);
-                if ui.button("Annuler").clicked() {
+                if ui.button(tr!("Cancel")).clicked() {
                     job.progress.cancel.store(true, Ordering::Relaxed);
                 }
             } else {
                 match &self.result {
                     Some(Ok((path, r))) => {
-                        ui.label(RichText::new(format!("✔ Terminé : {} images en {:.1} s ({:.1} Mo)", r.frames, r.seconds, r.bytes as f64 / 1e6)).color(Color32::from_rgb(130, 210, 140)));
-                        if ui.button("Afficher dans l'explorateur").clicked() {
+                        ui.label(RichText::new(tr!("✔ Done: {frames} frames in {secs} s ({size} MB)", frames = r.frames, secs = decimal(r.seconds, 1), size = decimal(r.bytes as f64 / 1e6, 1))).color(Color32::from_rgb(130, 210, 140)));
+                        if ui.button(tr!("Show in Explorer")).clicked() {
                             let _ = std::process::Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
                         }
                     }
@@ -245,10 +251,10 @@ impl ExportDialog {
                 }
                 ui.add_space(4.0);
                 if rveg_media::tools().is_none() {
-                    ui.label(RichText::new(rveg_media::NO_FFMPEG).color(Color32::from_rgb(240, 130, 100)));
+                    ui.label(RichText::new(tr(rveg_media::NO_FFMPEG)).color(Color32::from_rgb(240, 130, 100)));
                 } else {
                     let can = self.path.is_some() && range.map_or(st.doc.project.duration(), |(a, b)| b - a) > Time::ZERO;
-                    if ui.add_enabled(can, egui::Button::new(RichText::new("Exporter").strong())).clicked() {
+                    if ui.add_enabled(can, egui::Button::new(RichText::new(tr!("Export")).strong())).clicked() {
                         start = true;
                     }
                 }

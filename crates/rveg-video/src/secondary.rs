@@ -1,20 +1,21 @@
-//! Corrections secondaires et couches de correction (étape 5, § 4.6 points 4 et 5).
+//! Secondary corrections and correction layers (step 5, § 4.6 points 4 and 5).
 //!
-//! Une **couche** est une correction complète (les mêmes réglages que l'étalonnage primaire),
-//! limitée par un masque :
-//! - un **qualificateur** TSL isole une couleur (teinte, saturation, luminance), avec affinage du
-//!   masque (nettoyage des noirs et des blancs, flou) ;
-//! - des **fenêtres** adoucies (ellipse, rectangle, polygone, dégradé) limitent la correction à
-//!   une zone ; plusieurs fenêtres s'additionnent, et le qualificateur est restreint à leur zone.
+//! A **layer** is a complete correction (the same settings as the primary grade), limited by a
+//! mask:
+//! - an HSL **qualifier** isolates a color (hue, saturation, luminance), with mask refinement
+//!   (cleaning of blacks and whites, blur);
+//! - soft **windows** (ellipse, rectangle, polygon, gradient) limit the correction to an area;
+//!   several windows add up, and the qualifier is restricted to their area.
 //!
-//! Les couches s'appliquent après l'étalonnage primaire, sur l'image vue (Rec.709), de haut en
-//! bas. En **série**, une couche lit le résultat de la précédente ; en **parallèle**, elle lit la
-//! même image que la précédente et leurs corrections s'additionnent (deux secondaires sur des
-//! couleurs différentes ne se gênent pas).
+//! Layers apply after the primary grade, on the viewed image (Rec.709), from top to bottom. In
+//! **series**, a layer reads the result of the previous one; in **parallel**, it reads the same
+//! image as the previous one and their corrections add up (two secondaries on different colors
+//! do not get in each other's way).
 //!
-//! Tout se mesure en fraction de la hauteur de l'image (fenêtres, douceur, flou) : l'aperçu
-//! réduit donne le même masque que l'export.
+//! Everything is measured as a fraction of the image height (windows, softness, blur): the
+//! reduced preview gives the same mask as the export.
 
+use rveg_core::i18n::{n_, tr};
 use rveg_core::{Envelope, Lerp, Time};
 use serde::{Deserialize, Serialize};
 
@@ -22,17 +23,17 @@ use crate::color::{ColorSpace, Grade, GradeOp, Rendering, hue_sat};
 use crate::tracking::Motion;
 
 // ---------------------------------------------------------------------------------------------
-// Qualificateur
+// Qualifier
 
-/// Sélection d'une couleur par plages de teinte, saturation et luminance (sur l'image vue).
+/// Selection of a color by hue, saturation and luminance ranges (on the viewed image).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Qualifier {
     pub enabled: bool,
     pub use_hue: bool,
-    /// Centre de la plage de teintes (0..1, rouge = 0, vert = ⅓, bleu = ⅔).
+    /// Center of the hue range (0..1, red = 0, green = ⅓, blue = ⅔).
     pub hue_center: f32,
-    /// Largeur de la plage (0..1 ; 1 = toutes les teintes).
+    /// Width of the range (0..1; 1 = all hues).
     pub hue_width: f32,
     pub hue_soft: f32,
     pub use_sat: bool,
@@ -43,12 +44,12 @@ pub struct Qualifier {
     pub lum_low: f32,
     pub lum_high: f32,
     pub lum_soft: f32,
-    /// Tout sauf la couleur choisie.
+    /// Everything except the chosen color.
     pub invert: bool,
-    /// Flou du masque : rayon en % de la hauteur de l'image.
+    /// Mask blur: radius as a % of the image height.
     pub blur: f32,
-    /// Nettoyage, après le flou : sous `clean_black` le masque tombe à 0 (les points isolés
-    /// disparaissent), au-dessus de 1 − `clean_white` il monte à 1 (les petits trous se bouchent).
+    /// Cleaning, after the blur: below `clean_black` the mask falls to 0 (isolated dots disappear),
+    /// above 1 − `clean_white` it rises to 1 (small holes are filled).
     pub clean_black: f32,
     pub clean_white: f32,
 }
@@ -77,8 +78,8 @@ impl Default for Qualifier {
     }
 }
 
-/// 1 entre `lo` et `hi`, 0 au-delà de `soft`, transition douce ; une borne à 0 (ou 1) n'exclut
-/// rien en dessous (ou au-dessus).
+/// 1 between `lo` and `hi`, 0 beyond `soft`, smooth transition; a bound at 0 (or 1) excludes
+/// nothing below (or above).
 fn band(x: f32, lo: f32, hi: f32, soft: f32) -> f32 {
     let soft = soft.max(1e-4);
     let low = if lo <= 0.0 { 1.0 } else { smoothstep(lo - soft, lo, x) };
@@ -86,7 +87,7 @@ fn band(x: f32, lo: f32, hi: f32, soft: f32) -> f32 {
     low * high
 }
 
-/// Distance entre deux teintes (0..0,5).
+/// Distance between two hues (0..0.5).
 fn hue_distance(a: f32, b: f32) -> f32 {
     let d = (a - b).rem_euclid(1.0);
     d.min(1.0 - d)
@@ -97,7 +98,7 @@ fn luma(c: [f32; 3]) -> f32 {
 }
 
 impl Qualifier {
-    /// Poids (0..1) d'une couleur vue, avant affinage et inversion.
+    /// Weight (0..1) of a viewed color, before refinement and inversion.
     pub fn weight(&self, c: [f32; 3]) -> f32 {
         let c = c.map(|v| v.max(0.0));
         let (h, s) = hue_sat(c);
@@ -115,7 +116,7 @@ impl Qualifier {
         m
     }
 
-    /// Pipette : règle les plages sur une couleur vue ; `extend` les élargit pour l'inclure.
+    /// Eyedropper: sets the ranges to a viewed color; `extend` widens them to include it.
     pub fn pick(&mut self, c: [f32; 3], extend: bool) {
         let c = c.map(|v| v.max(0.0));
         let (h, s) = hue_sat(c);
@@ -123,7 +124,7 @@ impl Qualifier {
         if !extend {
             self.enabled = true;
             if s < 0.08 {
-                // Un gris : sa teinte ne veut rien dire, on choisit par saturation et luminance.
+                // A gray: its hue means nothing, so we select by saturation and luminance.
                 self.use_hue = false;
                 (self.sat_low, self.sat_high) = (0.0, (s + 0.08).min(1.0));
             } else {
@@ -138,7 +139,7 @@ impl Qualifier {
             return;
         }
         if self.use_hue && s >= 0.08 && hue_distance(h, self.hue_center) > self.hue_width * 0.5 {
-            // Élargir l'arc de teintes du côté le plus proche.
+            // Widen the hue arc on the nearest side.
             let (lo, hi) = (self.hue_center - self.hue_width * 0.5, self.hue_center + self.hue_width * 0.5);
             let up = (h - hi).rem_euclid(1.0);
             let down = (lo - h).rem_euclid(1.0);
@@ -154,7 +155,7 @@ impl Qualifier {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Fenêtres
+// Windows
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -169,26 +170,26 @@ impl WindowKind {
     pub const ALL: [WindowKind; 4] = [WindowKind::Ellipse, WindowKind::Rectangle, WindowKind::Polygon, WindowKind::Gradient];
 
     pub fn label(self) -> &'static str {
-        match self {
-            WindowKind::Ellipse => "Ellipse",
-            WindowKind::Rectangle => "Rectangle",
-            WindowKind::Polygon => "Polygone",
-            WindowKind::Gradient => "Dégradé",
-        }
+        tr(match self {
+            WindowKind::Ellipse => n_("Ellipse"),
+            WindowKind::Rectangle => n_("Rectangle"),
+            WindowKind::Polygon => n_("Polygon"),
+            WindowKind::Gradient => n_("Gradient"),
+        })
     }
 }
 
-/// Place d'une fenêtre (animable). Unité : la hauteur de l'image ; origine : son centre, y vers
-/// le bas. Pour un dégradé, `angle` est la direction vers laquelle la correction s'efface.
+/// Placement of a window (animatable). Unit: the image height; origin: its center, y pointing
+/// down. For a gradient, `angle` is the direction toward which the correction fades out.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WindowShape {
     pub x: f32,
     pub y: f32,
     pub width: f32,
     pub height: f32,
-    /// Degrés, sens horaire.
+    /// Degrees, clockwise.
     pub angle: f32,
-    /// Largeur de la transition douce.
+    /// Width of the soft transition.
     pub soft: f32,
 }
 
@@ -200,7 +201,7 @@ impl Lerp for WindowShape {
     }
 }
 
-/// Fenêtre adoucie : la correction ne s'applique qu'à l'intérieur (ou à l'extérieur).
+/// Soft window: the correction applies only inside (or outside).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Window {
@@ -208,12 +209,12 @@ pub struct Window {
     pub enabled: bool,
     pub invert: bool,
     pub shape: Envelope<WindowShape>,
-    /// Polygone : sommets dans le repère de la fenêtre (−0,5..0,5 sur sa largeur et sa
-    /// hauteur), qui suivent donc sa place, sa taille et sa rotation.
+    /// Polygon: vertices in the window's frame of reference (−0.5..0.5 across its width and
+    /// height), so they follow its placement, size and rotation.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub points: Vec<[f32; 2]>,
-    /// Suivi de mouvement (module [`crate::tracking`]) : le déplacement de ce que la fenêtre
-    /// entoure, une clé par image suivie. Il s'ajoute à sa place, qui reste réglable.
+    /// Motion tracking ([`crate::tracking`] module): the movement of what the window surrounds, one
+    /// key per tracked frame. It is added to its placement, which stays adjustable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub track: Option<Envelope<Motion>>,
 }
@@ -234,29 +235,29 @@ impl Window {
                 let pts = (0..5).map(|k| (k as f32 / 5.0 * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2).sin_cos()).map(|(s, c)| [c * 0.5, s * 0.5]).collect();
                 (shape(0.6, 0.6, 0.0, 0.04), pts)
             }
-            // Correction en haut de l'image, qui s'efface vers le bas (un ciel).
+            // Correction at the top of the image, fading toward the bottom (a sky).
             WindowKind::Gradient => (shape(0.6, 0.6, 90.0, 0.5), Vec::new()),
         };
         Window { kind, enabled: true, invert: false, shape, points, track: None }
     }
 
-    /// Mouvement suivi à l'instant `t` (l'identité sans suivi).
+    /// Tracked motion at time `t` (the identity without tracking).
     pub fn motion_at(&self, t: Time) -> Motion {
         self.track.as_ref().map_or(Motion::IDENTITY, |m| m.value_at(t))
     }
 
-    /// Place de la fenêtre à l'instant `t`, suivi compris.
+    /// Window placement at time `t`, tracking included.
     pub fn shape_at(&self, t: Time) -> WindowShape {
         self.motion_at(t).shape(&self.shape.value_at(t))
     }
 
-    /// Distance signée au bord de la fenêtre placée en `s` (négative dedans), en hauteurs
-    /// d'image, sans tenir compte de l'inversion.
+    /// Signed distance to the edge of the window placed at `s` (negative inside), in image heights,
+    /// ignoring inversion.
     pub fn distance(&self, s: &WindowShape, u: f32, v: f32) -> f32 {
         WindowOp::with_shape(self, *s).distance(u, v)
     }
 
-    /// Sommets du polygone dans le repère de l'image (unité : hauteur), à une place donnée.
+    /// Polygon vertices in the image's frame of reference (unit: height), for a given placement.
     pub fn polygon(&self, s: &WindowShape) -> Vec<[f32; 2]> {
         let (sin, cos) = s.angle.to_radians().sin_cos();
         self.points
@@ -269,14 +270,14 @@ impl Window {
     }
 }
 
-/// Fenêtre évaluée à un instant.
+/// Window evaluated at an instant.
 struct WindowOp {
     kind: WindowKind,
     invert: bool,
     shape: WindowShape,
     sin: f32,
     cos: f32,
-    /// Polygone, dans le repère local (centré, non tourné).
+    /// Polygon, in the local frame (centered, not rotated).
     local: Vec<[f32; 2]>,
 }
 
@@ -291,10 +292,10 @@ impl WindowOp {
         WindowOp { kind: w.kind, invert: w.invert, shape, sin, cos, local }
     }
 
-    /// Distance signée au bord (négative dedans), en hauteurs d'image.
+    /// Signed distance to the edge (negative inside), in image heights.
     fn distance(&self, u: f32, v: f32) -> f32 {
         let (dx, dy) = (u - self.shape.x, v - self.shape.y);
-        // Rotation inverse : repère de la fenêtre.
+        // Inverse rotation: the window's frame of reference.
         let lx = dx * self.cos + dy * self.sin;
         let ly = -dx * self.sin + dy * self.cos;
         let (a, b) = ((self.shape.width * 0.5).max(1e-4), (self.shape.height * 0.5).max(1e-4));
@@ -316,7 +317,7 @@ impl WindowOp {
         }
     }
 
-    /// Poids (0..1) au point (u, v) ; `pixel` : taille d'un pixel (douceur minimale).
+    /// Weight (0..1) at point (u, v); `pixel`: size of a pixel (minimum softness).
     fn weight(&self, u: f32, v: f32, pixel: f32) -> f32 {
         let soft = self.shape.soft.max(pixel);
         let m = 1.0 - smoothstep(-soft * 0.5, soft * 0.5, self.distance(u, v));
@@ -324,7 +325,7 @@ impl WindowOp {
     }
 }
 
-/// Distance signée d'un point à un polygone (négative dedans).
+/// Signed distance from a point to a polygon (negative inside).
 fn polygon_distance(poly: &[[f32; 2]], p: [f32; 2]) -> f32 {
     let n = poly.len();
     if n < 3 {
@@ -352,18 +353,18 @@ fn polygon_distance(poly: &[[f32; 2]], p: [f32; 2]) -> f32 {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Couches
+// Layers
 
-/// Une couche de correction : une correction complète, limitée par son masque.
+/// A correction layer: a complete correction, limited by its mask.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Layer {
     pub name: String,
     pub enabled: bool,
-    /// Lit la même image que la couche précédente (au lieu de son résultat).
+    /// Reads the same image as the previous layer (instead of its result).
     pub parallel: bool,
     pub opacity: Envelope<f32>,
-    /// Ses réglages (l'espace de la source, le rendu et la LUT sont ceux de la primaire).
+    /// Its settings (the source space, the rendering and the LUT are those of the primary).
     pub correction: Grade,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub qualifier: Option<Qualifier>,
@@ -378,12 +379,12 @@ impl Default for Layer {
 }
 
 impl Layer {
-    /// Ne change rien à l'image.
+    /// Changes nothing in the image.
     pub fn is_neutral(&self) -> bool {
         !self.enabled || self.correction.is_neutral() || (self.opacity.is_constant() && self.opacity.value_at(Time::ZERO) <= 0.0)
     }
 
-    /// Les enveloppes décalées de `dt` (début d'événement rogné).
+    /// The envelopes shifted by `dt` (trimmed event start).
     pub fn shifted(&self, dt: Time) -> Layer {
         let mut l = self.clone();
         l.opacity = self.opacity.shifted(dt);
@@ -395,7 +396,7 @@ impl Layer {
         l
     }
 
-    /// Coupe à l'instant local `at`.
+    /// Cuts at local time `at`.
     pub fn split_at(&self, at: Time) -> (Layer, Layer) {
         let (mut a, mut b) = (self.clone(), self.clone());
         (a.opacity, b.opacity) = self.opacity.split_at(at);
@@ -415,25 +416,25 @@ impl Layer {
     }
 }
 
-/// Montrer le masque d'une couche dans l'aperçu.
+/// Show a layer's mask in the preview.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MaskStyle {
-    /// La zone choisie en couleur (corrigée), le reste en gris.
+    /// The area chosen by color (corrected), the rest in gray.
     Highlight,
-    /// Le masque en noir et blanc.
+    /// The mask in black and white.
     Matte,
-    /// L'image qui entre dans la couche (pour les pipettes).
+    /// The image entering the layer (for the eyedroppers).
     Input,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MaskView {
-    /// Indice dans `Grade::layers`.
+    /// Index in `Grade::layers`.
     pub layer: usize,
     pub style: MaskStyle,
 }
 
-/// Couche évaluée à un instant.
+/// Layer evaluated at an instant.
 pub(crate) struct LayerOp {
     pub(crate) index: usize,
     parallel: bool,
@@ -459,12 +460,12 @@ impl LayerOp {
         })
     }
 
-    /// Ne change aucun pixel.
+    /// Changes no pixel.
     pub(crate) fn is_noop(&self) -> bool {
         self.opacity <= 0.0 || self.op.is_identity()
     }
 
-    /// Masque (0..1) de la couche sur l'image `colors` (couleurs droites, `w` × `h`).
+    /// Layer mask (0..1) on the image `colors` (straight colors, `w` × `h`).
     fn mask(&self, colors: &[[f32; 3]], w: usize, h: usize) -> Vec<f32> {
         let n = colors.len();
         let mut m = vec![self.opacity; n];
@@ -500,8 +501,8 @@ impl LayerOp {
     }
 }
 
-/// Applique les couches à l'image `colors` (couleurs droites, déjà étalonnées par la primaire).
-/// Avec `view`, s'arrête à la couche montrée et affiche son masque à la place.
+/// Applies the layers to the image `colors` (straight colors, already graded by the primary).
+/// With `view`, stops at the shown layer and displays its mask instead.
 pub(crate) fn apply_layers(layers: &[LayerOp], colors: &mut [[f32; 3]], w: usize, h: usize, view: Option<MaskView>) {
     let mut i = 0;
     while i < layers.len() {
@@ -539,7 +540,7 @@ pub(crate) fn apply_layers(layers: &[LayerOp], colors: &mut [[f32; 3]], w: usize
         });
         if let Some((k, style)) = target {
             let index = group[k].index;
-            let m = &masks[active.iter().position(|l| l.index == index).expect("couche montrée")];
+            let m = &masks[active.iter().position(|l| l.index == index).expect("shown layer")];
             par_chunks(colors, 1, |start, chunk| {
                 for (k, c) in chunk.iter_mut().enumerate() {
                     let m = m[start + k];
@@ -559,15 +560,15 @@ pub(crate) fn apply_layers(layers: &[LayerOp], colors: &mut [[f32; 3]], w: usize
 }
 
 // ---------------------------------------------------------------------------------------------
-// Outils
+// Tools
 
 pub(crate) fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
-/// Traite `data` par morceaux (multiples de `align`) répartis sur les cœurs ; `f` reçoit l'indice
-/// du premier élément de chaque morceau.
+/// Processes `data` in chunks (multiples of `align`) spread over the cores; `f` receives the
+/// index of the first element of each chunk.
 pub(crate) fn par_chunks<T: Send>(data: &mut [T], align: usize, f: impl Fn(usize, &mut [T]) + Sync) {
     let n = data.len();
     let threads = if n >= 150_000 { std::thread::available_parallelism().map_or(1, |t| t.get()).min(16) } else { 1 };
@@ -585,14 +586,14 @@ pub(crate) fn par_chunks<T: Send>(data: &mut [T], align: usize, f: impl Fn(usize
     });
 }
 
-/// Flou d'un masque (trois passes de moyenne glissante ≈ gaussienne), rayon en pixels.
+/// Blur of a mask (three passes of moving average ≈ Gaussian), radius in pixels.
 fn box_blur3(m: &mut [f32], w: usize, h: usize, radius: f32) {
     let b = (radius * 0.5).round() as usize;
     if b == 0 || w == 0 || h == 0 {
         return;
     }
     for _ in 0..3 {
-        // Lignes (en parallèle).
+        // Rows (in parallel).
         par_chunks(m, w, |_, rows| {
             let mut pre = vec![0.0f64; w + 1];
             for row in rows.chunks_mut(w) {
@@ -605,7 +606,7 @@ fn box_blur3(m: &mut [f32], w: usize, h: usize, radius: f32) {
                 }
             }
         });
-        // Colonnes : une somme glissante par colonne, ligne après ligne.
+        // Columns: a running sum per column, row after row.
         let src = m.to_vec();
         let mut acc = vec![0.0f64; w];
         for row in src.chunks(w).take(b.min(h - 1) + 1) {
@@ -662,27 +663,27 @@ mod tests {
 
     #[test]
     fn the_qualifier_isolates_one_hue() {
-        // Moitié gauche rouge, moitié droite bleue ; on désature seulement le rouge.
+        // Left half red, right half blue; we desaturate only the red.
         let frame = Frame::from_fn(40, 20, |x, _| if x < 20 { Rgba::rgb(0.8, 0.2, 0.15) } else { Rgba::rgb(0.15, 0.25, 0.8) });
         let mut l = layer(desaturate());
         let mut q = Qualifier::default();
         q.pick([0.8, 0.2, 0.15], false);
         l.qualifier = Some(q.clone());
         let out = render(&graded(vec![l.clone()]), &frame);
-        assert!(is_grey(out.get(5, 5)), "le rouge est désaturé : {:?}", out.get(5, 5));
-        assert_eq!(out.get(35, 5), frame.get(35, 5), "le bleu ne bouge pas");
-        // Inversé : l'inverse.
+        assert!(is_grey(out.get(5, 5)), "red is desaturated: {:?}", out.get(5, 5));
+        assert_eq!(out.get(35, 5), frame.get(35, 5), "blue does not move");
+        // Inverted: the opposite.
         l.qualifier = Some(Qualifier { invert: true, ..q.clone() });
         let out = render(&graded(vec![l.clone()]), &frame);
         assert_eq!(out.get(5, 5), frame.get(5, 5));
         assert!(is_grey(out.get(35, 5)));
-        // La pipette « élargir » inclut le bleu.
+        // The "extend" eyedropper includes the blue.
         let mut wide = q.clone();
         wide.pick([0.15, 0.25, 0.8], true);
         l.qualifier = Some(wide);
         let out = render(&graded(vec![l]), &frame);
         assert!(is_grey(out.get(5, 5)) && is_grey(out.get(35, 5)));
-        // Un gris n'est jamais pris pour une teinte.
+        // A gray is never taken for a hue.
         assert_eq!(q.weight([0.5, 0.5, 0.5]), 0.0);
     }
 
@@ -692,24 +693,24 @@ mod tests {
         let mut l = layer(desaturate());
         l.windows = vec![Window::new(WindowKind::Ellipse)];
         let out = render(&graded(vec![l.clone()]), &frame);
-        assert!(is_grey(out.get(32, 18)), "le centre est corrigé");
-        assert_eq!(out.get(1, 1), frame.get(1, 1), "le coin non");
-        // Entre les deux, la douceur donne un mélange.
+        assert!(is_grey(out.get(32, 18)), "the center is corrected");
+        assert_eq!(out.get(1, 1), frame.get(1, 1), "the corner is not");
+        // In between, the softness gives a blend.
         let edge = (0..32).map(|x| out.get(x, 18)).find(|p| !is_grey(*p) && *p != frame.get(0, 0));
-        assert!(edge.is_some(), "un bord adouci");
-        // Rectangle inversé : l'extérieur seulement.
+        assert!(edge.is_some(), "a softened edge");
+        // Inverted rectangle: the outside only.
         let mut rect = Window::new(WindowKind::Rectangle);
         rect.invert = true;
         l.windows = vec![rect];
         let out = render(&graded(vec![l.clone()]), &frame);
         assert_eq!(out.get(32, 18), frame.get(32, 18));
         assert!(is_grey(out.get(1, 1)));
-        // Dégradé vers le bas : corrigé en haut, intact en bas, entre-deux au milieu.
+        // Gradient downward: corrected at the top, untouched at the bottom, in-between in the middle.
         l.windows = vec![Window::new(WindowKind::Gradient)];
         let out = render(&graded(vec![l.clone()]), &frame);
         let sat = |p: Rgba| p.r - p.b;
         assert!(sat(out.get(32, 0)) < sat(out.get(32, 18)) && sat(out.get(32, 18)) < sat(out.get(32, 35)));
-        // Polygone : dedans / dehors.
+        // Polygon: inside / outside.
         l.windows = vec![Window::new(WindowKind::Polygon)];
         let out = render(&graded(vec![l]), &frame);
         assert!(is_grey(out.get(32, 18)));
@@ -725,7 +726,7 @@ mod tests {
 
     #[test]
     fn masks_do_not_depend_on_the_resolution() {
-        // Même image en 160×90 et 80×45 : même masque, au point près.
+        // Same image at 160×90 and 80×45: same mask, to the pixel.
         let make = |w: u32, h: u32| Frame::from_fn(w, h, |x, _| if x < w / 2 { Rgba::rgb(0.8, 0.2, 0.15) } else { Rgba::rgb(0.2, 0.6, 0.2) });
         let mut l = layer(desaturate());
         l.windows = vec![Window { shape: Envelope::constant(WindowShape { x: 0.3, y: -0.1, width: 0.5, height: 0.4, angle: 30.0, soft: 0.2 }), ..Window::new(WindowKind::Ellipse) }];
@@ -734,12 +735,12 @@ mod tests {
         let (big, small) = (render(&g, &make(160, 90)), render(&g, &make(80, 45)));
         let down = big.downscale(80, 45);
         let worst = down.pixels().iter().zip(small.pixels()).map(|(a, b)| (a.r - b.r).abs().max((a.g - b.g).abs())).fold(0.0f32, f32::max);
-        assert!(worst < 0.06, "écart {worst}");
+        assert!(worst < 0.06, "error {worst}");
     }
 
     #[test]
     fn refinement_cleans_and_blurs_the_mask() {
-        // Un rouge, avec un pixel bleu isolé dedans.
+        // A red, with an isolated blue pixel inside.
         let frame = Frame::from_fn(60, 40, |x, y| if (x, y) == (15, 20) { Rgba::rgb(0.2, 0.3, 0.8) } else if x < 30 { Rgba::rgb(0.8, 0.2, 0.15) } else { Rgba::rgb(0.2, 0.2, 0.2) });
         let q = Qualifier { hue_center: 0.02, ..Qualifier::default() };
         let mut l = layer(desaturate());
@@ -747,13 +748,13 @@ mod tests {
         let op = LayerOp::new(&l, 0, Time::ZERO).unwrap();
         let colors: Vec<[f32; 3]> = frame.pixels().iter().map(|p| p.straight()).collect();
         let hard = op.mask(&colors, 60, 40);
-        assert!(hard[20 * 60 + 15] < 0.01, "le trou est là");
-        // Flou : le trou se bouche à moitié, le bord devient progressif.
+        assert!(hard[20 * 60 + 15] < 0.01, "the hole is there");
+        // Blur: the hole is half filled, the edge becomes gradual.
         l.qualifier = Some(Qualifier { blur: 10.0, ..q.clone() });
         let soft = LayerOp::new(&l, 0, Time::ZERO).unwrap().mask(&colors, 60, 40);
         assert!(soft[20 * 60 + 15] > 0.5);
         assert!(soft[20 * 60 + 30] > 0.05 && soft[20 * 60 + 30] < 0.95);
-        // Nettoyage des blancs : ce qui était à moitié pris l'est entièrement.
+        // White cleaning: what was half selected becomes fully selected.
         l.qualifier = Some(Qualifier { blur: 10.0, clean_white: 0.5, ..q });
         let clean = LayerOp::new(&l, 0, Time::ZERO).unwrap().mask(&colors, 60, 40);
         assert!(clean[20 * 60 + 15] > 0.99);
@@ -765,14 +766,14 @@ mod tests {
         let red = Qualifier { hue_center: 0.0, ..Qualifier::default() };
         let mut second = layer(Grade { exposure: Envelope::constant(1.0), ..Grade::default() });
         second.qualifier = Some(red);
-        // Série : la première couche a tout désaturé, le qualificateur du rouge ne trouve rien.
+        // Series: the first layer desaturated everything, the red qualifier finds nothing.
         let serial = render(&graded(vec![layer(desaturate()), second.clone()]), &frame).get(4, 4);
         let grey = render(&graded(vec![layer(desaturate())]), &frame).get(4, 4);
         assert!((serial.r - grey.r).abs() < 1e-5);
-        // Parallèle : il voit le rouge d'origine, l'exposition s'ajoute à la désaturation.
+        // Parallel: it sees the original red, the exposure adds to the desaturation.
         second.parallel = true;
         let parallel = render(&graded(vec![layer(desaturate()), second]), &frame).get(4, 4);
-        assert!(parallel.r > grey.r + 0.1, "{parallel:?} contre {grey:?}");
+        assert!(parallel.r > grey.r + 0.1, "{parallel:?} vs {grey:?}");
     }
 
     #[test]
@@ -783,8 +784,8 @@ mod tests {
         l.opacity = Envelope::constant(0.5);
         let g = graded(vec![l]);
         let half = render(&g, &frame).get(2, 2);
-        assert!(half.r < 0.8 && half.r > luma([0.8, 0.2, 0.15]) + 0.05, "à moitié : {half:?}");
-        // L'intensité de l'étalonnage dose aussi les couches.
+        assert!(half.r < 0.8 && half.r > luma([0.8, 0.2, 0.15]) + 0.05, "halfway: {half:?}");
+        // The grade's intensity also doses the layers.
         let none = render(&Grade { intensity: Envelope::constant(0.0), ..g.clone() }, &frame);
         assert_eq!(none, frame);
         let op = GradeOp::new(&g, Time::ZERO, ColorSpace::Rec709, None);
@@ -796,8 +797,8 @@ mod tests {
         let matte = view(MaskStyle::Matte);
         assert!((matte.get(2, 2).r - 0.5).abs() < 1e-3 && matte.get(15, 2).r < 1e-3);
         let highlight = view(MaskStyle::Highlight);
-        assert!(is_grey(highlight.get(15, 2)), "hors masque : gris");
-        assert_eq!(view(MaskStyle::Input), frame, "entrée de la couche = image primaire");
+        assert!(is_grey(highlight.get(15, 2)), "outside the mask: gray");
+        assert_eq!(view(MaskStyle::Input), frame, "layer input = primary image");
     }
 
     #[test]
@@ -813,11 +814,11 @@ mod tests {
         let g = graded(vec![l]);
         assert!(g.is_animated());
         let (a, b) = g.split_at(Time::from_seconds(1.0));
-        assert!(b.layers[0].windows[0].shape.value_at(Time::ZERO).x.abs() < 1e-6, "la fenêtre reprend où on a coupé");
+        assert!(b.layers[0].windows[0].shape.value_at(Time::ZERO).x.abs() < 1e-6, "the window resumes where it was cut");
         assert!((a.layers[0].windows[0].shape.value_at(Time::ZERO).x + 0.5).abs() < 1e-6);
         let s = g.shifted(Time::ZERO - Time::from_seconds(1.0));
         assert!(s.layers[0].windows[0].shape.value_at(Time::ZERO).x.abs() < 1e-6);
-        // Enregistrement : tout revient à l'identique.
+        // Saving: everything comes back identical.
         let text = serde_json::to_string(&g).unwrap();
         assert_eq!(serde_json::from_str::<Grade>(&text).unwrap(), g);
     }

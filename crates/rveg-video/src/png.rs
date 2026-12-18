@@ -1,24 +1,24 @@
-//! Encodeur PNG sans dépendance (deflate maison, codes fixes) : planches de contact, captures
-//! d'écran de l'interface, images de test.
+//! Dependency-free PNG encoder (home-made deflate, fixed codes): contact sheets, UI screenshots,
+//! test images.
 
 use crate::{Frame, Rgba};
 
-/// Encode une image en PNG RVB 8 bits (sur fond noir).
+/// Encodes a frame as an 8-bit RGB PNG (on a black background).
 pub fn png(frame: &Frame) -> Vec<u8> {
     let (w, h) = frame.size();
     encode_rgb8(w, h, &frame.to_rgb8(Rgba::BLACK))
 }
 
-/// Encode des pixels RVB 8 bits entrelacés en PNG.
+/// Encodes interleaved 8-bit RGB pixels as a PNG.
 pub fn encode_rgb8(w: u32, h: u32, rgb: &[u8]) -> Vec<u8> {
-    assert_eq!(rgb.len(), w as usize * h as usize * 3, "taille des pixels");
+    assert_eq!(rgb.len(), w as usize * h as usize * 3, "pixel buffer size");
     let stride = w as usize * 3;
     let mut raw = Vec::with_capacity((stride + 1) * h as usize);
     let mut prev = vec![0u8; stride];
     let mut candidate = vec![0u8; stride];
     let mut best = vec![0u8; stride];
     for row in rgb.chunks(stride) {
-        // Choix du filtre par ligne : celui qui minimise la somme des |résidus|.
+        // Per-row filter choice: the one that minimizes the sum of the |residuals|.
         let mut best_score = u64::MAX;
         let mut best_filter = 0u8;
         for filter in 0..5u8 {
@@ -50,7 +50,7 @@ pub fn encode_rgb8(w: u32, h: u32, rgb: &[u8]) -> Vec<u8> {
     let mut ihdr = Vec::with_capacity(13);
     ihdr.extend_from_slice(&w.to_be_bytes());
     ihdr.extend_from_slice(&h.to_be_bytes());
-    ihdr.extend_from_slice(&[8, 2, 0, 0, 0]); // 8 bits, RVB, deflate, filtres standard, pas d'entrelacement
+    ihdr.extend_from_slice(&[8, 2, 0, 0, 0]); // 8 bits, RGB, deflate, standard filters, no interlacing
     chunk(&mut out, b"IHDR", &ihdr);
     chunk(&mut out, b"IDAT", &zlib(&raw));
     chunk(&mut out, b"IEND", &[]);
@@ -90,7 +90,7 @@ fn crc32(data: &[u8]) -> u32 {
     !data.iter().fold(!0u32, |c, &b| table[((c ^ b as u32) & 0xFF) as usize] ^ (c >> 8))
 }
 
-/// Flux zlib : en-tête, deflate à codes de Huffman fixes + LZ77, Adler-32.
+/// zlib stream: header, deflate with fixed Huffman codes + LZ77, Adler-32.
 fn zlib(data: &[u8]) -> Vec<u8> {
     let mut out = vec![0x78, 0x01];
     out.extend_from_slice(&deflate_fixed(data));
@@ -120,7 +120,7 @@ impl BitWriter {
         }
     }
 
-    /// Les codes de Huffman s'écrivent bit de poids fort en premier.
+    /// Huffman codes are written most significant bit first.
     fn put_code(&mut self, code: u32, len: u32) {
         self.put(code.reverse_bits() >> (32 - len), len);
     }
@@ -164,8 +164,8 @@ fn deflate_fixed(data: &[u8]) -> Vec<u8> {
         }
     };
     let mut bw = BitWriter { out: Vec::with_capacity(n / 4), acc: 0, bits: 0 };
-    bw.put(1, 1); // dernier bloc
-    bw.put(1, 2); // Huffman fixe
+    bw.put(1, 1); // last block
+    bw.put(1, 2); // fixed Huffman
     let mut i = 0;
     while i < n {
         let (mut best_len, mut best_dist) = (0, 0);
@@ -222,7 +222,7 @@ fn deflate_fixed(data: &[u8]) -> Vec<u8> {
 mod tests {
     use super::*;
 
-    /// Décodeur inflate minimal (codes fixes uniquement) pour vérifier l'encodeur.
+    /// Minimal inflate decoder (fixed codes only) to verify the encoder.
     fn inflate_fixed(data: &[u8]) -> Vec<u8> {
         let mut pos = 0usize;
         let mut bit = |n: u32| {
@@ -238,7 +238,7 @@ mod tests {
         assert_eq!(bit(2), 1);
         let mut out: Vec<u8> = Vec::new();
         loop {
-            // Lecture d'un code fixe bit à bit (MSB en premier).
+            // Reading a fixed code bit by bit (MSB first).
             let mut code = 0u32;
             let mut len = 0;
             let sym = loop {
@@ -274,7 +274,7 @@ mod tests {
 
     #[test]
     fn deflate_round_trips() {
-        let mut data = b"RUSTYVEG RUSTYVEG RUSTYVEG - velocite, pan/crop, transitions".to_vec();
+        let mut data = b"RUSTYVEG RUSTYVEG RUSTYVEG - velocity, pan/crop, transitions".to_vec();
         data.extend(std::iter::repeat_n(0u8, 5000));
         data.extend((0..3000u32).map(|i| (i * 7 % 251) as u8));
         let packed = deflate_fixed(&data);

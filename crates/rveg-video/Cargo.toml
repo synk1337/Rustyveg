@@ -1,6 +1,6 @@
 [package]
 name = "rveg-video"
-description = "Rustyveg : rendu vidéo de référence (CPU) — Pan/Crop, transitions, effets"
+description = "Rustyveg: reference video rendering (CPU) and GPU shaders: Pan/Crop, transitions, effects, color"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

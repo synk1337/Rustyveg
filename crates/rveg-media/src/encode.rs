@@ -1,9 +1,9 @@
-//! Export : les images rendues partent dans le tube d'entrée de `ffmpeg`, le son dans un fichier
-//! temporaire ; FFmpeg encode (H.264, HEVC ou ProRes) et multiplexe.
+//! Export: rendered frames go into `ffmpeg`'s input pipe, audio into a temporary file; FFmpeg
+//! encodes (H.264, HEVC or ProRes) and muxes.
 //!
-//! SDR : Rec.709, 8 bits (ProRes : 10 bits, nourri en 16 bits). HDR : Rec.2020 PQ ou HLG en
-//! 10 bits, HEVC Main 10 ou ProRes, avec les étiquettes de couleur ; en HEVC PQ, les
-//! métadonnées HDR10 (écran de mastering, MaxCLL) sont écrites dans le flux.
+//! SDR: Rec.709, 8 bits (ProRes: 10 bits, fed as 16 bits). HDR: Rec.2020 PQ or HLG in 10 bits,
+//! HEVC Main 10 or ProRes, with color tags; in PQ HEVC, the HDR10 metadata (mastering display,
+//! MaxCLL) is written into the stream.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -12,6 +12,7 @@ use std::thread::JoinHandle;
 
 use rveg_audio::AudioBuffer;
 use rveg_core::FrameRate;
+use rveg_core::i18n::{n_, tr};
 use rveg_video::color::{Hdr, HdrTransfer};
 use rveg_video::{Frame, Rgba};
 
@@ -19,11 +20,11 @@ use crate::tools::{NO_FFMPEG, command, first_error, tools};
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum VideoCodec {
-    /// H.264 (x264) : lisible partout.
+        /// H.264 (x264): plays everywhere.
     H264,
-    /// HEVC (x265) : fichiers deux fois plus petits à qualité égale.
+        /// HEVC (x265): files half the size at equal quality.
     Hevc,
-    /// ProRes 422 HQ : pour reprendre le montage ailleurs (fichiers lourds).
+        /// ProRes 422 HQ: to continue editing elsewhere (large files).
     ProRes,
 }
 
@@ -45,22 +46,22 @@ impl VideoCodec {
         }
     }
 
-    /// Le codec porte une sortie HDR (10 bits).
+        /// The codec carries HDR output (10 bits).
     pub fn supports_hdr(self) -> bool {
         self != VideoCodec::H264
     }
 }
 
-/// Message quand on demande du HDR en H.264.
-pub const NO_HDR_H264: &str = "le HDR s'exporte en HEVC ou en ProRes (H.264 reste en SDR 8 bits)";
+/// Message when HDR is requested with H.264.
+pub const NO_HDR_H264: &str = n_("HDR exports to HEVC or ProRes (H.264 stays 8-bit SDR)");
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct EncodeOptions {
     pub codec: VideoCodec,
-    /// Facteur de qualité constante (x264/x265 : 0 = sans perte, 18 ≈ transparent, 23 = défaut).
+        /// Constant quality factor (x264/x265: 0 = lossless, 18 ≈ transparent, 23 = default).
     pub crf: u8,
     pub audio_kbps: u32,
-    /// Sortie HDR (celle du projet) ; `None` : SDR Rec.709.
+        /// HDR output (the project's); `None`: SDR Rec.709.
     pub hdr: Option<Hdr>,
 }
 
@@ -70,7 +71,7 @@ impl Default for EncodeOptions {
     }
 }
 
-/// Ce que l'encodeur reçoit pour chaque image.
+/// What the encoder receives for each frame.
 #[derive(Copy, Clone, Debug, PartialEq)]
 enum Feed {
     Rgb8,
@@ -89,11 +90,11 @@ pub struct Encoder {
 }
 
 impl Encoder {
-    /// Démarre l'encodage de `out` ; `audio` est le mixage complet (ou `None` : sans son).
+        /// Starts encoding `out`; `audio` is the full mix (or `None`: no sound).
     pub fn start(out: &Path, width: u32, height: u32, rate: FrameRate, audio: Option<(&AudioBuffer, u32)>, opts: &EncodeOptions) -> Result<Encoder, String> {
-        let tools = tools().ok_or(NO_FFMPEG)?;
+        let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
         if opts.hdr.is_some() && !opts.codec.supports_hdr() {
-            return Err(NO_HDR_H264.into());
+            return Err(tr(NO_HDR_H264).into());
         }
         let feed = match opts.hdr {
             Some(h) => Feed::Hdr(h),
@@ -104,7 +105,7 @@ impl Encoder {
             Some((buf, _)) => {
                 let tmp = std::env::temp_dir().join(format!("rustyveg-export-{}-{}.f32", std::process::id(), out.file_stem().map_or("x".into(), |s| s.to_string_lossy().into_owned())));
                 let bytes: Vec<u8> = buf.interleaved().iter().flat_map(|s| s.to_le_bytes()).collect();
-                std::fs::write(&tmp, bytes).map_err(|e| format!("fichier son temporaire : {e}"))?;
+                std::fs::write(&tmp, bytes).map_err(|e| rveg_core::tr!("temporary audio file: {error}", error = e))?;
                 Some(tmp)
             }
             None => None,
@@ -119,7 +120,7 @@ impl Encoder {
         if audio_tmp.is_some() {
             cmd.args(["-map", "1:a:0"]);
         }
-        // Conversion RVB → YUV (BT.709, ou BT.2020 en HDR), plage vidéo, dimensions paires pour le
+        // RGB → YUV conversion (BT.709, or BT.2020 in HDR), video range, even dimensions for
         // 4:2:0.
         let (pix, even) = match opts.codec {
             VideoCodec::ProRes => ("yuv422p10le", "pad=ceil(iw/2)*2:ih"),
@@ -132,8 +133,8 @@ impl Encoder {
             Some(HdrTransfer::Hlg) => ("bt2020nc", "bt2020", "arib-std-b67", "arib-std-b67"),
         };
         let scale_matrix = if opts.hdr.is_some() { "bt2020" } else { "bt709" };
-        // Les étiquettes de couleur sont posées sur les images elles-mêmes (`setparams`) : les
-        // options de sortie seules sont écrasées par celles des images filtrées (« unknown »).
+        // Color tags are set on the frames themselves (`setparams`): output options alone are
+        // overridden by those of the filtered frames ("unknown").
         cmd.args([
             "-vf",
             &format!("{even},scale=out_color_matrix={scale_matrix}:out_range=tv,format={pix},setparams=color_primaries={primaries}:color_trc={trc}:colorspace={matrix}:range=tv"),
@@ -145,8 +146,8 @@ impl Encoder {
                 if let Some(h) = opts.hdr {
                     params.push_str(":repeat-headers=1");
                     if h.transfer == HdrTransfer::Pq {
-                        // Écran de mastering P3-D65 (unités de 0,00002 et de 0,0001 cd/m²) ; MaxCLL :
-                        // la crête, que l'image ne dépasse jamais (elle y est écrêtée).
+                        // P3-D65 mastering display (units of 0.00002 and 0.0001 cd/m²); MaxCLL:
+                        // the peak, which the picture never exceeds (it is clipped there).
                         let peak = h.peak.round() as u32;
                         params.push_str(&format!(":hdr10=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L({},1):max-cll={peak},0", peak * 10_000));
                     }
@@ -166,10 +167,10 @@ impl Encoder {
             cmd.args(["-movflags", "+faststart"]);
         }
         cmd.arg(out).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped());
-        let mut child = cmd.spawn().map_err(|e| format!("ffmpeg : {e}"))?;
+        let mut child = cmd.spawn().map_err(|e| format!("ffmpeg: {e}"))?;
         let stdin = child.stdin.take();
-        let mut err = child.stderr.take().ok_or("ffmpeg : pas de sortie d'erreur")?;
-        // La sortie d'erreur est vidée en continu, sinon FFmpeg pourrait se bloquer.
+        let mut err = child.stderr.take().ok_or_else(|| rveg_core::tr!("ffmpeg: no error output"))?;
+        // The error output is drained continuously, otherwise FFmpeg could block.
         let stderr = std::thread::spawn(move || {
             let mut v = Vec::new();
             let _ = err.read_to_end(&mut v);
@@ -180,18 +181,18 @@ impl Encoder {
 
     pub fn write(&mut self, frame: &Frame) -> Result<(), String> {
         if frame.size() != self.size {
-            return Err(format!("image de {:?} au lieu de {:?}", frame.size(), self.size));
+            return Err(rveg_core::tr!("frame of {got} instead of {expected}", got = format!("{:?}", frame.size()), expected = format!("{:?}", self.size)));
         }
         let bytes = match self.feed {
             Feed::Rgb8 => frame.to_rgb8(Rgba::BLACK),
             Feed::Rgb16 => frame.to_rgb16(Rgba::BLACK),
             Feed::Hdr(h) => h.rgb48(frame),
         };
-        let stdin = self.stdin.as_mut().ok_or("encodeur fermé")?;
+        let stdin = self.stdin.as_mut().ok_or_else(|| rveg_core::tr!("encoder closed"))?;
         if stdin.write_all(&bytes).is_err() {
-            // FFmpeg s'est arrêté : son message d'erreur dit pourquoi.
+            // FFmpeg stopped: its error message says why.
             self.stdin = None;
-            return Err(self.wait().err().unwrap_or_else(|| "FFmpeg s'est arrêté".into()));
+            return Err(self.wait().err().unwrap_or_else(|| rveg_core::tr!("FFmpeg stopped").into()));
         }
         Ok(())
     }
@@ -202,18 +203,18 @@ impl Encoder {
         let stderr = self.stderr.take().and_then(|h| h.join().ok()).unwrap_or_default();
         match status {
             Some(Ok(s)) if s.success() => Ok(()),
-            Some(Ok(_)) => Err(format!("FFmpeg : {}", first_error(&stderr))),
-            Some(Err(e)) => Err(format!("FFmpeg : {e}")),
-            None => Err("encodeur déjà fermé".into()),
+            Some(Ok(_)) => Err(format!("FFmpeg: {}", first_error(&stderr))),
+            Some(Err(e)) => Err(format!("FFmpeg: {e}")),
+            None => Err(rveg_core::tr!("encoder already closed").into()),
         }
     }
 
-    /// Termine le fichier.
+        /// Finishes the file.
     pub fn finish(mut self) -> Result<(), String> {
         self.wait()
     }
 
-    /// Abandonne : arrête FFmpeg et supprime le fichier incomplet.
+        /// Aborts: stops FFmpeg and deletes the incomplete file.
     pub fn cancel(mut self) {
         self.stdin = None;
         if let Some(mut c) = self.child.take() {

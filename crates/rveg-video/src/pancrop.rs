@@ -1,26 +1,26 @@
-//! Pan/Crop d'événement (priorité n°3).
+//! Event Pan/Crop (priority #3).
 //!
-//! Comme dans Vegas, on anime un **cadre** posé sur l'image source (position du centre, largeur,
-//! hauteur, rotation) ; ce que contient le cadre remplit l'image de sortie. Réduire le cadre
-//! zoome, le déplacer panoramique, le tourner fait tourner l'image dans l'autre sens.
-//! Les images clés utilisent les mêmes courbes que les enveloppes (Linear, Smooth, Hold…).
+//! As in Vegas, a **frame** placed on the source image is animated (center position, width,
+//! height, rotation); what the frame contains fills the output image. Shrinking the frame zooms
+//! in, moving it pans, rotating it turns the image the other way.
+//! Keyframes use the same curves as envelopes (Linear, Smooth, Hold…).
 //!
-//! Le rendu inverse la transformation pour chaque pixel de sortie, échantillonne la source en
-//! bilinéaire et suréchantillonne quand le cadre est plus grand que la sortie (anti-crénelage
-//! du dézoom, l'équivalent de la qualité « Optimale » de Vegas).
+//! Rendering inverts the transform for each output pixel, samples the source bilinearly and
+//! supersamples when the frame is larger than the output (anti-aliasing when zooming out, the
+//! equivalent of Vegas's "Best" quality).
 
 use rveg_core::{Envelope, Lerp, Time};
 
 use crate::{Frame, Rgba};
 
-/// Cadre de Pan/Crop, en pixels de la source.
+/// Pan/Crop frame, in source pixels.
 #[derive(Copy, Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CropRect {
     pub center_x: f64,
     pub center_y: f64,
     pub width: f64,
     pub height: f64,
-    /// Rotation du cadre en degrés (sens horaire à l'écran).
+    /// Frame rotation in degrees (clockwise on screen).
     pub rotation: f64,
 }
 
@@ -37,7 +37,7 @@ impl Lerp for CropRect {
 }
 
 impl CropRect {
-    /// Toute la source, sans recadrage.
+    /// The whole source, no cropping.
     pub fn full(src_w: u32, src_h: u32) -> CropRect {
         CropRect {
             center_x: src_w as f64 / 2.0,
@@ -48,8 +48,8 @@ impl CropRect {
         }
     }
 
-    /// Cadre au ratio `out_aspect` qui contient toute la source (« Faire correspondre au
-    /// rapport de sortie ») : la source apparaît entière, avec des bandes si besoin.
+    /// Frame with ratio `out_aspect` that contains the whole source ("Match output aspect"): the
+    /// source appears whole, with bars if needed.
     pub fn fit(src_w: u32, src_h: u32, out_aspect: f64) -> CropRect {
         let mut r = CropRect::full(src_w, src_h);
         if r.width / r.height > out_aspect {
@@ -60,7 +60,7 @@ impl CropRect {
         r
     }
 
-    /// Cadre au ratio `out_aspect` entièrement rempli par la source (recadrage, pas de bandes).
+    /// Frame with ratio `out_aspect` completely filled by the source (crop, no bars).
     pub fn fill(src_w: u32, src_h: u32, out_aspect: f64) -> CropRect {
         let mut r = CropRect::full(src_w, src_h);
         if r.width / r.height > out_aspect {
@@ -71,17 +71,17 @@ impl CropRect {
         r
     }
 
-    /// Zoom avant d'un facteur `factor` (> 1 rapproche) autour du centre actuel.
+    /// Zoom in by a factor `factor` (> 1 gets closer) around the current center.
     pub fn zoom(self, factor: f64) -> CropRect {
         CropRect { width: self.width / factor, height: self.height / factor, ..self }
     }
 
-    /// Déplace le centre du cadre.
+    /// Moves the frame's center.
     pub fn centered_at(self, x: f64, y: f64) -> CropRect {
         CropRect { center_x: x, center_y: y, ..self }
     }
 
-    /// Le même cadre, exprimé dans une source réduite d'un facteur `k` (aperçu basse résolution).
+    /// The same frame, expressed in a source reduced by a factor `k` (low-resolution preview).
     pub fn scaled(self, k: f64) -> CropRect {
         CropRect { center_x: self.center_x * k, center_y: self.center_y * k, width: self.width * k, height: self.height * k, ..self }
     }
@@ -93,10 +93,10 @@ impl CropRect {
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PanCrop {
-    /// Images clés du cadre (temps local à l'événement).
+    /// Frame keyframes (time local to the event).
     pub frame: Envelope<CropRect>,
-    /// `false` (défaut Vegas) : conserve les proportions, ajoute des bandes si le cadre n'a pas
-    /// le ratio de la sortie. `true` : étire le contenu pour remplir la sortie.
+    /// `false` (Vegas default): keeps the proportions, adds bars if the frame does not have the
+    /// output's ratio. `true`: stretches the content to fill the output.
     pub stretch_to_fill: bool,
 }
 
@@ -105,27 +105,27 @@ impl PanCrop {
         PanCrop { frame, stretch_to_fill: false }
     }
 
-    /// Réglage par défaut d'un nouvel événement : source entière, au ratio de la sortie.
+    /// Default setting of a new event: whole source, at the output's ratio.
     pub fn default_for(src: (u32, u32), out: (u32, u32)) -> PanCrop {
         PanCrop::new(Envelope::constant(CropRect::fit(src.0, src.1, out.0 as f64 / out.1 as f64)))
     }
 
-    /// Rend l'image de sortie à l'instant local `t`.
+    /// Renders the output frame at local time `t`.
     pub fn render(&self, src: &Frame, t: Time, out_w: u32, out_h: u32) -> Frame {
         render_rect(src, &self.frame.value_at(t), self.stretch_to_fill, out_w, out_h)
     }
 }
 
-/// Rend le contenu du cadre `rect` de `src` dans une image `out_w × out_h`.
+/// Renders the content of frame `rect` of `src` into an `out_w × out_h` image.
 pub fn render_rect(src: &Frame, rect: &CropRect, stretch: bool, out_w: u32, out_h: u32) -> Frame {
-    // Pixels de sortie par pixel source.
+    // Output pixels per source pixel.
     let (mut sx, mut sy) = (out_w as f64 / rect.width, out_h as f64 / rect.height);
     if !stretch {
         let s = sx.min(sy);
         (sx, sy) = (s, s);
     }
     let (sin, cos) = rect.rotation.to_radians().sin_cos();
-    // Plus le cadre est grand devant la sortie, plus on prend d'échantillons (max 4×4).
+    // The larger the frame relative to the output, the more samples are taken (max 4×4).
     let n = ((1.0 / sx.min(sy)).ceil() as usize).clamp(1, 4);
     let inv_n = 1.0 / n as f64;
     let weight = 1.0 / (n * n) as f32;
@@ -152,7 +152,7 @@ mod tests {
     use rveg_core::Curve;
 
     fn quadrants(w: u32, h: u32) -> Frame {
-        // Haut-gauche rouge, haut-droit vert, bas-gauche bleu, bas-droit blanc.
+        // Top-left red, top-right green, bottom-left blue, bottom-right white.
         Frame::from_fn(w, h, |x, y| match (x < w / 2, y < h / 2) {
             (true, true) => Rgba::rgb(1.0, 0.0, 0.0),
             (false, true) => Rgba::rgb(0.0, 1.0, 0.0),
@@ -173,7 +173,7 @@ mod tests {
         let src = quadrants(16, 8);
         let rect = CropRect::full(16, 8).zoom(2.0).centered_at(4.0, 2.0);
         let out = render_rect(&src, &rect, false, 16, 8);
-        // Le bord extérieur mélange (bilinéaire) avec les quadrants voisins ; l'intérieur est rouge.
+        // The outer edge blends (bilinear) with the neighboring quadrants; the inside is red.
         for y in 1..7 {
             for x in 1..15 {
                 assert_eq!(out.get(x, y), Rgba::rgb(1.0, 0.0, 0.0), "pixel ({x}, {y})");
@@ -192,7 +192,7 @@ mod tests {
 
     #[test]
     fn fit_letterboxes_a_square_source() {
-        // Source carrée dans une sortie 2:1 : bandes transparentes à gauche et à droite.
+        // Square source in a 2:1 output: transparent bars on the left and right.
         let src = Frame::filled(8, 8, Rgba::WHITE);
         let pc = PanCrop::default_for((8, 8), (16, 8));
         let out = pc.render(&src, Time::ZERO, 16, 8);

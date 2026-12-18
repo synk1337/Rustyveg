@@ -1,15 +1,15 @@
-//! Suivi de mouvement des fenêtres de correction (étape 5, § 4.6 point 4).
+//! Motion tracking of correction windows (step 5, § 4.6 point 4).
 //!
-//! Une fenêtre posée sur un visage ou un objet le suit d'image en image :
-//! - des coins (Shi-Tomasi) sont choisis à l'intérieur de la fenêtre ;
-//! - chacun est retrouvé dans l'image suivante par Lucas-Kanade pyramidal, puis vérifié en
-//!   repartant en arrière : un point qui ne revient pas à sa place est écarté ;
-//! - le mouvement d'ensemble (la position, et au choix la taille et la rotation) est estimé par
-//!   RANSAC, puis affiné par moindres carrés sur les points qui s'accordent ;
-//! - les mouvements d'une image à l'autre s'enchaînent.
+//! A window placed on a face or an object follows it from frame to frame:
+//! - corners (Shi-Tomasi) are chosen inside the window;
+//! - each one is found again in the next frame by pyramidal Lucas-Kanade, then verified by going
+//!   back: a point that does not return to its place is discarded;
+//! - the overall motion (position, and optionally size and rotation) is estimated by RANSAC,
+//!   then refined by least squares on the points that agree;
+//! - the frame-to-frame motions are chained.
 //!
-//! Le suivi lit la luminance de la source réduite à [`WORK`] pixels de côté. Une image coûte
-//! quelques millisecondes en plus de son décodage.
+//! Tracking reads the luminance of the source reduced to [`WORK`] pixels on a side. A frame costs
+//! a few milliseconds on top of its decoding.
 
 use rveg_core::Lerp;
 use serde::{Deserialize, Serialize};
@@ -17,33 +17,33 @@ use serde::{Deserialize, Serialize};
 use crate::Frame;
 use crate::secondary::{Window, WindowKind, WindowShape};
 
-/// Côté maximal de l'image analysée.
+/// Maximum side of the analyzed frame.
 pub const WORK: u32 = 960;
-/// Demi-largeur de la fenêtre de Lucas-Kanade (15 × 15 pixels).
+/// Half-width of the Lucas-Kanade window (15 × 15 pixels).
 const HALF: i32 = 7;
-/// Niveaux de la pyramide au-dessus de l'image (chacun deux fois plus petit).
+/// Pyramid levels above the frame (each half the size of the previous).
 const LEVELS: usize = 3;
-/// Nombre maximal de points suivis.
+/// Maximum number of tracked points.
 const MAX_POINTS: usize = 160;
-/// Écart maximal (pixels) d'un point avec le mouvement d'ensemble.
+/// Maximum deviation (pixels) of a point from the overall motion.
 const INLIER: f32 = 1.5;
-/// Écart maximal (pixels) d'un aller-retour.
+/// Maximum deviation (pixels) of a round trip.
 const ROUND_TRIP: f32 = 1.0;
-/// En dessous de ce nombre de points qui s'accordent, le suivi est perdu.
+/// Below this number of agreeing points, tracking is lost.
 const MIN_INLIERS: usize = 5;
 
 // ---------------------------------------------------------------------------------------------
-// Mouvement
+// Motion
 
-/// Mouvement d'une fenêtre : une similitude `p' = échelle · rotation · p + (x, y)`, dans le
-/// repère des fenêtres (hauteurs d'image, depuis le centre, y vers le bas).
+/// Motion of a window: a similarity `p' = scale · rotation · p + (x, y)`, in the windows' frame
+/// of reference (image heights, from the center, y pointing down).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(from = "[f32; 4]", into = "[f32; 4]")]
 pub struct Motion {
     pub x: f32,
     pub y: f32,
     pub scale: f32,
-    /// Degrés, sens horaire, comme l'angle des fenêtres.
+    /// Degrees, clockwise, like the windows' angle.
     pub angle: f32,
 }
 
@@ -86,7 +86,7 @@ impl Motion {
         [a * p[0] - b * p[1] + self.x, b * p[0] + a * p[1] + self.y]
     }
 
-    /// Ce mouvement, puis `next`.
+    /// This motion, then `next`.
     pub fn then(&self, next: &Motion) -> Motion {
         let t = next.apply([self.x, self.y]);
         Motion { x: t[0], y: t[1], scale: self.scale * next.scale, angle: self.angle + next.angle }
@@ -98,13 +98,13 @@ impl Motion {
         Motion { x: -t[0], y: -t[1], ..linear }
     }
 
-    /// Place d'une fenêtre emportée par ce mouvement (sa douceur suit sa taille).
+    /// Placement of a window carried by this motion (its softness follows its size).
     pub fn shape(&self, s: &WindowShape) -> WindowShape {
         let c = self.apply([s.x, s.y]);
         WindowShape { x: c[0], y: c[1], width: s.width * self.scale, height: s.height * self.scale, angle: s.angle + self.angle, soft: s.soft * self.scale }
     }
 
-    /// Le même mouvement exprimé en pixels d'une image `w` × `h` (centre du pixel `i` en `i`).
+    /// The same motion expressed in pixels of a `w` × `h` frame (center of pixel `i` at `i`).
     #[cfg(test)]
     fn window_to_pixels(self, w: usize, h: usize) -> Motion {
         let (c, k) = (center(w, h), h as f32);
@@ -113,7 +113,7 @@ impl Motion {
         Motion { x: self.x * k + c[0] - r[0], y: self.y * k + c[1] - r[1], ..self }
     }
 
-    /// Mouvement en pixels → repère des fenêtres.
+    /// Motion in pixels → windows' frame of reference.
     fn pixels_to_window(self, w: usize, h: usize) -> Motion {
         let (c, k) = (center(w, h), h as f32);
         let p = self.apply(c);
@@ -121,15 +121,15 @@ impl Motion {
     }
 }
 
-/// Centre de l'image en coordonnées de pixels.
+/// Center of the frame in pixel coordinates.
 fn center(w: usize, h: usize) -> [f32; 2] {
     [w as f32 * 0.5 - 0.5, h as f32 * 0.5 - 0.5]
 }
 
 // ---------------------------------------------------------------------------------------------
-// Images
+// Frames
 
-/// Image en niveaux de gris (luminance).
+/// Grayscale (luminance) frame.
 #[derive(Clone, Debug)]
 pub struct Gray {
     pub width: usize,
@@ -143,7 +143,7 @@ impl Gray {
         Gray { width: w as usize, height: h as usize, data: f.pixels().iter().map(|p| p.luma()).collect() }
     }
 
-    /// Réduite de moitié (moyenne de 2 × 2).
+    /// Halved (average of 2 × 2).
     fn half(&self) -> Gray {
         let (w, h) = (self.width / 2, self.height / 2);
         let mut data = Vec::with_capacity(w * h);
@@ -164,7 +164,7 @@ impl Gray {
     }
 }
 
-/// Valeur interpolée (bilinéaire, bords prolongés) d'une carte `w` × `h`.
+/// Interpolated value (bilinear, extended edges) of a `w` × `h` map.
 fn sample(map: &[f32], w: usize, h: usize, x: f32, y: f32) -> f32 {
     let x = x.clamp(0.0, (w - 1) as f32);
     let y = y.clamp(0.0, (h - 1) as f32);
@@ -176,7 +176,7 @@ fn sample(map: &[f32], w: usize, h: usize, x: f32, y: f32) -> f32 {
     top * (1.0 - fy) + bottom * fy
 }
 
-/// Un niveau de la pyramide et ses dérivées (Scharr).
+/// A pyramid level and its derivatives (Scharr).
 struct Level {
     img: Gray,
     gx: Vec<f32>,
@@ -200,7 +200,7 @@ impl Level {
     }
 }
 
-/// Pyramide d'une image : l'image, puis des réductions de moitié.
+/// Pyramid of a frame: the frame, then successive halvings.
 pub struct Pyramid {
     levels: Vec<Level>,
 }
@@ -228,8 +228,8 @@ impl Pyramid {
 // ---------------------------------------------------------------------------------------------
 // Points
 
-/// Coins de Shi-Tomasi du rectangle `bbox` (x0, y0, x1, y1 compris) où `inside` est vrai, les
-/// plus marqués d'abord, espacés d'au moins `spacing` pixels.
+/// Shi-Tomasi corners of rectangle `bbox` (x0, y0, x1, y1 inclusive) where `inside` is true,
+/// strongest first, at least `spacing` pixels apart.
 fn corners(lv: &Level, inside: &dyn Fn(f32, f32) -> bool, bbox: [i32; 4], max: usize, spacing: f32) -> Vec<[f32; 2]> {
     let (w, h) = (lv.img.width as i32, lv.img.height as i32);
     const R: i32 = 2;
@@ -239,7 +239,7 @@ fn corners(lv: &Level, inside: &dyn Fn(f32, f32) -> bool, bbox: [i32; 4], max: u
     if x1 - x0 < 4 || y1 - y0 < 4 {
         return Vec::new();
     }
-    // Tenseur de structure sommé sur 5 × 5, par sommes séparables.
+    // Structure tensor summed over 5 × 5, by separable sums.
     let (bw, bh) = ((x1 - x0 + 1 + 2 * R) as usize, (y1 - y0 + 1 + 2 * R) as usize);
     let mut prod = vec![[0.0f32; 3]; bw * bh];
     for j in 0..bh {
@@ -277,7 +277,7 @@ fn corners(lv: &Level, inside: &dyn Fn(f32, f32) -> bool, bbox: [i32; 4], max: u
             if !inside(x, y) {
                 continue;
             }
-            // Plus petite valeur propre.
+            // Smallest eigenvalue.
             let l = 0.5 * (s[0] + s[2]) - (0.25 * (s[0] - s[2]).powi(2) + s[1] * s[1]).sqrt();
             score[j * rw + i] = l;
             best = best.max(l);
@@ -300,7 +300,7 @@ fn corners(lv: &Level, inside: &dyn Fn(f32, f32) -> bool, bbox: [i32; 4], max: u
         }
     }
     cand.sort_by(|a, b| b.0.total_cmp(&a.0));
-    // Espacement : une grille de cases de `spacing` pixels.
+    // Spacing: a grid of cells of `spacing` pixels.
     let cell = spacing.max(1.0);
     let (gw, gh) = (((x1 - x0) as f32 / cell) as usize + 1, ((y1 - y0) as f32 / cell) as usize + 1);
     let mut grid: Vec<Vec<[f32; 2]>> = vec![Vec::new(); gw * gh];
@@ -322,8 +322,8 @@ fn corners(lv: &Level, inside: &dyn Fn(f32, f32) -> bool, bbox: [i32; 4], max: u
     out
 }
 
-/// Position dans l'image suivante du point `p` de l'image précédente (Lucas-Kanade pyramidal),
-/// en partant du déplacement supposé `guess`.
+/// Position in the next frame of point `p` of the previous frame (pyramidal Lucas-Kanade),
+/// starting from the assumed displacement `guess`.
 fn lucas_kanade(prev: &Pyramid, next: &Pyramid, p: [f32; 2], guess: [f32; 2]) -> Option<[f32; 2]> {
     let top = prev.levels.len().min(next.levels.len()) - 1;
     let side = (2 * HALF + 1) as usize;
@@ -382,9 +382,9 @@ fn lucas_kanade(prev: &Pyramid, next: &Pyramid, p: [f32; 2], guess: [f32; 2]) ->
 }
 
 // ---------------------------------------------------------------------------------------------
-// Mouvement d'ensemble
+// Overall motion
 
-/// Ce que le suivi peut changer en plus de la position.
+/// What tracking may change besides the position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Allow {
     pub scale: bool,
@@ -399,7 +399,7 @@ impl Default for Allow {
 
 type Pair = ([f32; 2], [f32; 2]);
 
-/// Similitude des moindres carrés qui envoie les premiers points des paires sur les seconds.
+/// Least-squares similarity that maps the first points of the pairs onto the second ones.
 fn fit(pairs: &[Pair], allow: Allow) -> Option<Motion> {
     if pairs.is_empty() {
         return None;
@@ -437,8 +437,8 @@ fn residual(m: &Motion, (p, q): &Pair) -> f32 {
     (r[0] - q[0]).hypot(r[1] - q[1])
 }
 
-/// Mouvement d'ensemble robuste (RANSAC puis moindres carrés) et nombre de points qui s'y
-/// accordent.
+/// Robust overall motion (RANSAC then least squares) and the number of points that agree
+/// with it.
 fn robust_fit(pairs: &[Pair], allow: Allow) -> Option<(Motion, usize)> {
     let n = pairs.len();
     if n < 2 {
@@ -446,7 +446,7 @@ fn robust_fit(pairs: &[Pair], allow: Allow) -> Option<(Motion, usize)> {
     }
     let minimal = if allow.scale || allow.rotation { 2 } else { 1 };
     let inliers = |m: &Motion| pairs.iter().filter(|pq| residual(m, pq) < INLIER).count();
-    // Tirages déterministes (xorshift) : le même suivi donne le même résultat.
+    // Deterministic draws (xorshift): the same tracking gives the same result.
     let mut seed = 0x9E37_79B9_7F4A_7C15u64 ^ n as u64;
     let mut rand = |k: usize| {
         seed ^= seed << 13;
@@ -482,9 +482,9 @@ fn robust_fit(pairs: &[Pair], allow: Allow) -> Option<(Motion, usize)> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Suivi
+// Tracking
 
-/// Zone où choisir les points : la fenêtre (en pixels de l'image analysée).
+/// Area in which to choose points: the window (in pixels of the analyzed frame).
 struct Region<'a> {
     window: &'a Window,
     shape: WindowShape,
@@ -520,9 +520,8 @@ impl Region<'_> {
     }
 }
 
-/// Mouvement d'une image à la suivante (pixels), dans la fenêtre placée en `shape` ; `predict` :
-/// le mouvement attendu (celui de l'image d'avant). Renvoie aussi le nombre de points qui
-/// s'accordent.
+/// Motion from one frame to the next (pixels), in the window placed at `shape`; `predict`: the
+/// expected motion (that of the previous frame). Also returns the number of points that agree.
 fn step(prev: &Pyramid, next: &Pyramid, window: &Window, shape: WindowShape, predict: Motion, allow: Allow) -> Option<(Motion, usize)> {
     let (w, h) = prev.size();
     if next.size() != (w, h) {
@@ -542,7 +541,7 @@ fn step(prev: &Pyramid, next: &Pyramid, window: &Window, shape: WindowShape, pre
         let back = lucas_kanade(next, prev, q, [p[0] - q[0], p[1] - q[1]])?;
         ((back[0] - p[0]).hypot(back[1] - p[1]) < ROUND_TRIP).then_some((p, q))
     };
-    // Les points sont suivis en parallèle.
+    // The points are tracked in parallel.
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8);
     let chunk = points.len().div_ceil(threads);
     let pairs: Vec<Pair> = std::thread::scope(|s| {
@@ -550,32 +549,32 @@ fn step(prev: &Pyramid, next: &Pyramid, window: &Window, shape: WindowShape, pre
         jobs.into_iter().flat_map(|j| j.join().unwrap_or_default()).collect()
     });
     let (m, inliers) = robust_fit(&pairs, allow)?;
-    // Un saut de taille ou de rotation énorme d'une image à l'autre est une erreur.
+    // A huge jump in size or rotation from one frame to the next is an error.
     let sane = (0.8..1.25).contains(&m.scale) && m.angle.abs() < 15.0;
     (sane && inliers >= MIN_INLIERS.max(pairs.len() / 4)).then_some((m, inliers))
 }
 
-/// Suit une fenêtre image après image. On lui donne les images dans l'ordre du suivi (en avant
-/// ou en arrière) ; la première est la référence.
+/// Tracks a window frame after frame. It is given the frames in tracking order (forward or
+/// backward); the first one is the reference.
 pub struct Tracker {
     window: Window,
     allow: Allow,
     motion: Motion,
     prev: Option<(Pyramid, WindowShape)>,
-    /// Mouvement en pixels de la dernière image (prédiction de la suivante).
+    /// Motion in pixels of the last frame (prediction for the next).
     velocity: Motion,
 }
 
 impl Tracker {
-    /// `start` : le mouvement de la fenêtre à la première image (l'identité, ou le suivi déjà
-    /// fait à cet instant).
+    /// `start`: the window's motion at the first frame (the identity, or the tracking already done
+    /// at that instant).
     pub fn new(window: &Window, start: Motion, allow: Allow) -> Tracker {
         Tracker { window: Window { track: None, ..window.clone() }, allow, motion: start, prev: None, velocity: Motion::IDENTITY }
     }
 
-    /// Image suivante, avec la place de la fenêtre (hors suivi) à cette image. Renvoie le
-    /// mouvement de la fenêtre à cette image, ou `None` si le suivi est perdu : l'objet est sorti,
-    /// caché, ou l'image a trop changé.
+    /// Next frame, with the window's placement (without tracking) at this frame. Returns the
+    /// window's motion at this frame, or `None` if tracking is lost: the object left, was hidden,
+    /// or the frame changed too much.
     pub fn push(&mut self, image: Gray, base: WindowShape) -> Option<Motion> {
         let pyramid = Pyramid::new(image);
         if let Some((prev, prev_base)) = &self.prev {
@@ -599,7 +598,7 @@ mod tests {
     const W: usize = 480;
     const H: usize = 270;
 
-    /// Texture lisse et riche en coins.
+    /// Smooth texture, rich in corners.
     fn texture(x: f32, y: f32) -> f32 {
         0.5 + 0.18 * (0.11 * x + 0.3).sin() * (0.13 * y).sin()
             + 0.12 * (0.037 * x + 0.05 * y).sin() * (0.07 * y - 0.021 * x).cos()
@@ -607,7 +606,7 @@ mod tests {
             + 0.06 * (0.31 * x - 0.17 * y + 2.0).sin()
     }
 
-    /// Image de la scène emportée par le mouvement `m` (en pixels).
+    /// Scene image carried by the motion `m` (in pixels).
     fn image(m: &Motion) -> Gray {
         let inv = m.inverse();
         let mut data = Vec::with_capacity(W * H);
@@ -624,8 +623,8 @@ mod tests {
         Window { shape: Envelope::constant(WindowShape { x: 0.1, y: -0.05, width: 0.6, height: 0.5, angle: 20.0, soft: 0.1 }), ..Window::new(WindowKind::Ellipse) }
     }
 
-    /// Suit `n` images où la scène bouge de `per_frame` (pixels, autour du centre) à chaque
-    /// image ; renvoie le mouvement trouvé et le vrai, en pixels.
+    /// Tracks `n` frames where the scene moves by `per_frame` (pixels, around the center) each
+    /// frame; returns the motion found and the true one, in pixels.
     fn run(window: &Window, per_frame: Motion, n: usize, allow: Allow) -> (Motion, Motion) {
         let base = window.shape.value_at(Time::ZERO);
         let mut tracker = Tracker::new(window, Motion::IDENTITY, allow);
@@ -633,7 +632,7 @@ mod tests {
         let mut found = tracker.push(image(&truth), base).unwrap();
         for _ in 0..n {
             truth = truth.then(&per_frame);
-            found = tracker.push(image(&truth), base).expect("suivi perdu");
+            found = tracker.push(image(&truth), base).expect("tracking lost");
         }
         (found.window_to_pixels(W, H), truth)
     }
@@ -659,11 +658,11 @@ mod tests {
         assert!((both[0] - step[0]).abs() < 1e-5 && (both[1] - step[1]).abs() < 1e-5);
         let back = a.inverse().apply(a.apply(p));
         assert!((back[0] - p[0]).abs() < 1e-5 && (back[1] - p[1]).abs() < 1e-5);
-        // Une fenêtre emportée : son centre suit le point, sa taille et son angle suivent.
+        // A carried window: its center follows the point, its size and angle follow.
         let s = WindowShape { x: 0.4, y: -0.7, width: 0.2, height: 0.3, angle: 10.0, soft: 0.1 };
         let t = a.shape(&s);
         assert!((t.x - a.apply(p)[0]).abs() < 1e-6 && (t.width - 0.26).abs() < 1e-6 && (t.angle - 35.0).abs() < 1e-6 && (t.soft - 0.13).abs() < 1e-6);
-        // Pixels ↔ repère des fenêtres.
+        // Pixels ↔ windows' frame of reference.
         let px = a.window_to_pixels(W, H);
         let q = [0.2, 0.1];
         let (c, k) = (center(W, H), H as f32);
@@ -678,11 +677,11 @@ mod tests {
     fn a_window_follows_a_moving_zooming_turning_scene() {
         let per_frame = about_center(2.5, -1.2, 1.008, 0.6);
         let (found, truth) = run(&ellipse(), per_frame, 15, Allow::default());
-        // Comparé là où se trouve la fenêtre (au centre et sur son pourtour).
+        // Compared where the window is (at the center and around its edge).
         let c = center(W, H);
         let pts = [[c[0] + 27.0, c[1] - 13.5], [c[0] - 60.0, c[1] - 50.0], [c[0] + 110.0, c[1] + 40.0]];
         let gap = worst_gap(&found, &truth, &pts);
-        assert!(gap < 0.8, "écart {gap} px : trouvé {found:?}, vrai {truth:?}");
+        assert!(gap < 0.8, "error {gap} px: found {found:?}, true {truth:?}");
         assert!((found.scale - truth.scale).abs() < 0.01, "{found:?} / {truth:?}");
         assert!((found.angle - truth.angle).abs() < 0.4, "{found:?} / {truth:?}");
     }
@@ -702,7 +701,7 @@ mod tests {
             let (found, truth) = run(&window, per_frame, 8, Allow::default());
             let c = center(W, H);
             let gap = worst_gap(&found, &truth, &[c, [c[0] + 50.0, c[1] + 30.0]]);
-            assert!(gap < 0.8, "{:?} : écart {gap}", window.kind);
+            assert!(gap < 0.8, "{:?}: error {gap}", window.kind);
         }
     }
 
@@ -712,9 +711,9 @@ mod tests {
         let base = w.shape.value_at(Time::ZERO);
         let mut tracker = Tracker::new(&w, Motion::IDENTITY, Allow::default());
         assert!(tracker.push(image(&Motion::IDENTITY), base).is_some());
-        // Un aplat : aucun point à retrouver.
+        // A flat area: no point to find.
         assert!(tracker.push(Gray { width: W, height: H, data: vec![0.4; W * H] }, base).is_none());
-        // Une autre scène.
+        // Another scene.
         let mut tracker = Tracker::new(&w, Motion::IDENTITY, Allow::default());
         tracker.push(image(&Motion::IDENTITY), base);
         let other = Gray { width: W, height: H, data: (0..W * H).map(|i| texture((i % W) as f32 * 1.7 + 300.0, (i / W) as f32 * 0.6 - 80.0)).collect() };
@@ -728,16 +727,16 @@ mod tests {
         w.track = Some(Envelope::constant(Motion::IDENTITY).key(Time::from_seconds(1.0), m, rveg_core::Curve::Linear));
         let s = w.shape_at(Time::from_seconds(1.0));
         assert_eq!(s, m.shape(&w.shape.value_at(Time::ZERO)));
-        // À mi-chemin, le mouvement est interpolé.
+        // Halfway, the motion is interpolated.
         assert!((w.shape_at(Time::from_seconds(0.5)).width - 0.6 * 1.25).abs() < 1e-5);
-        // Le mouvement s'écrit en quatre nombres.
+        // The motion is written as four numbers.
         let json = serde_json::to_string(&w).unwrap();
         assert!(json.contains("\"value\":[0.2,0.0,1.5,10.0]"), "{json}");
         let back: Window = serde_json::from_str(&json).unwrap();
         assert_eq!(back, w);
-        // Une fenêtre sans suivi s'écrit comme avant.
+        // A window without tracking is written as before.
         assert!(!serde_json::to_string(&ellipse()).unwrap().contains("track"));
-        // Le masque suit la fenêtre : au centre déplacé, la couche agit pleinement.
+        // The mask follows the window: at the moved center, the layer acts fully.
         let layer = crate::secondary::Layer { windows: vec![w.clone()], correction: crate::color::Grade { saturation: Envelope::constant(0.0), ..Default::default() }, ..Default::default() };
         let g = crate::color::Grade { layers: vec![layer.clone()], ..Default::default() };
         let mut f = Frame::filled(160, 90, Rgba::rgb(0.8, 0.2, 0.1));
@@ -745,8 +744,8 @@ mod tests {
         let c = m.shape(&w.shape.value_at(Time::ZERO));
         let (px, py) = ((80.0 + c.x * 90.0) as u32, (45.0 + c.y * 90.0) as u32);
         let v = f.get(px, py);
-        assert!((v.r - v.g).abs() < 0.02, "pas désaturé au centre suivi : {v:?}");
-        // Coupe et décalage emportent le suivi.
+        assert!((v.r - v.g).abs() < 0.02, "not desaturated at the tracked center: {v:?}");
+        // Cut and offset carry the tracking along.
         let (a, b) = layer.split_at(Time::from_seconds(0.5));
         assert_eq!(b.windows[0].shape_at(Time::from_seconds(0.5)), w.shape_at(Time::from_seconds(1.0)));
         assert_eq!(a.windows[0].shape_at(Time::ZERO), w.shape_at(Time::ZERO));

@@ -1,11 +1,11 @@
-//! Mixage audio par blocs : événements → FX de piste → volume/pan de piste → bus maître.
+//! Block-based audio mixing: events → track FX → track volume/pan → master bus.
 //!
-//! Contrairement à la vidéo, l'audio a de l'état (réverbération, compresseur…) : le rendu est
-//! séquentiel et [`AudioRenderer::reset`] doit être appelé à chaque saut de lecture.
+//! Unlike video, audio has state (reverb, compressor…): rendering is sequential and
+//! [`AudioRenderer::reset`] must be called on every playback jump.
 //!
-//! Le moteur reçoit le projet **à chaque bloc** : pendant la lecture, l'interface peut modifier
-//! un réglage (volume, paramètre d'effet) et l'effet est immédiat. Les processeurs DSP ne sont
-//! recréés que si la structure (pistes, chaînes d'effets) change.
+//! The engine receives the project **on every block**: during playback, the interface can change
+//! a setting (volume, effect parameter) and the effect is immediate. The DSP processors are
+//! only recreated if the structure (tracks, effect chains) changes.
 
 use rveg_audio::{AudioBuffer, AudioContext, AudioProcessor, db_to_gain};
 use rveg_core::{Params, PluginRef, Time};
@@ -13,35 +13,35 @@ use rveg_core::{Params, PluginRef, Time};
 use crate::model::{AudioEvent, AudioTrack, Id, Project};
 use crate::runtime::Runtime;
 
-/// Taille de bloc par défaut (≈ 10,7 ms à 48 kHz).
+/// Default block size (≈ 10.7 ms at 48 kHz).
 pub const BLOCK: usize = 512;
 
 type Chain = Vec<Option<Box<dyn AudioProcessor>>>;
 
 #[derive(Default)]
 pub struct AudioRenderer {
-    /// Signature de la structure pour laquelle les processeurs ont été créés.
+        /// Signature of the structure the processors were created for.
     layout: Vec<(Id, Vec<String>)>,
     format: (u32, usize),
     track_fx: Vec<Chain>,
     master_fx: Chain,
     track_buf: AudioBuffer,
     event_buf: AudioBuffer,
-    /// Crêtes mesurées depuis la dernière lecture de [`AudioRenderer::take_levels`].
+        /// Peaks measured since the last call to [`AudioRenderer::take_levels`].
     levels: Levels,
 }
 
-/// Crêtes (valeur absolue maximale, par canal gauche / droite) pour les vu-mètres du mixeur.
+/// Peaks (maximum absolute value, per left / right channel) for the mixer's VU meters.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Levels {
-    /// Sortie du bus maître, après son volume (au-delà de 1.0 : saturation).
+        /// Master bus output, after its volume (above 1.0: clipping).
     pub master: [f32; 2],
-    /// Chaque piste audio (par identifiant), après effets, volume et panoramique.
+        /// Each audio track (by identifier), after effects, volume and pan.
     pub tracks: Vec<(Id, [f32; 2])>,
 }
 
 impl Levels {
-    /// Garde le maximum de `self` et `other`.
+        /// Keeps the maximum of `self` and `other`.
     pub fn merge(&mut self, other: &Levels) {
         for c in 0..2 {
             self.master[c] = self.master[c].max(other.master[c]);
@@ -62,7 +62,7 @@ impl Levels {
     }
 }
 
-/// Crête d'un tampon, en stéréo (un tampon mono donne la même valeur aux deux côtés).
+/// Peak of a buffer, in stereo (a mono buffer gives the same value to both sides).
 fn peaks(buf: &AudioBuffer) -> [f32; 2] {
     let peak = |ch: usize| buf.channel(ch).iter().fold(0.0f32, |m, x| m.max(x.abs()));
     match buf.channels() {
@@ -84,7 +84,7 @@ impl AudioRenderer {
         Self::default()
     }
 
-    /// Recrée les processeurs si la structure du projet a changé.
+        /// Recreates the processors if the project's structure changed.
     fn prepare(&mut self, project: &Project, rt: &Runtime) {
         let format = (project.settings.sample_rate, project.settings.channels);
         let layout = layout_of(project);
@@ -100,18 +100,18 @@ impl AudioRenderer {
         self.format = format;
     }
 
-    /// Oublie l'état des effets (à appeler après un saut de lecture).
+        /// Forgets the effects' state (to call after a playback jump).
     pub fn reset(&mut self) {
         self.track_fx.iter_mut().flatten().flatten().for_each(|p| p.reset());
         self.master_fx.iter_mut().flatten().for_each(|p| p.reset());
     }
 
-    /// Crêtes mesurées depuis l'appel précédent (remises à zéro).
+        /// Peaks measured since the previous call (reset to zero).
     pub fn take_levels(&mut self) -> Levels {
         std::mem::take(&mut self.levels)
     }
 
-    /// Rend `out.frames()` échantillons à partir de l'échantillon `start` de la timeline.
+        /// Renders `out.frames()` samples starting at timeline sample `start`.
     pub fn render(&mut self, project: &Project, rt: &Runtime, start: i64, out: &mut AudioBuffer) {
         self.prepare(project, rt);
         let s = &project.settings;
@@ -140,7 +140,7 @@ impl AudioRenderer {
         for ch in out.channels_mut() {
             for (i, x) in ch.iter_mut().enumerate() {
                 *x *= g0 + (g1 - g0) * i as f32 / n as f32;
-                // Garde-fou : un effet qui diverge ne doit jamais envoyer NaN aux enceintes.
+                // Safeguard: a diverging effect must never send NaN to the speakers.
                 if !x.is_finite() {
                     *x = 0.0;
                 }
@@ -150,7 +150,7 @@ impl AudioRenderer {
         self.levels.merge(&levels);
     }
 
-    /// Ajoute la part de `event` qui tombe dans le bloc au tampon de piste.
+        /// Adds the part of `event` that falls in the block to the track buffer.
     fn mix_event(&mut self, project: &Project, rt: &Runtime, track: &AudioTrack, index: usize, event: &AudioEvent, block_start: i64) {
         let sr = project.settings.sample_rate;
         let n = self.track_buf.frames() as i64;
@@ -164,8 +164,8 @@ impl AudioRenderer {
         self.event_buf.resize(src_channels, (to - from) as usize);
         src.read(event.take_offset.to_samples(sr) + (from - ev_start), &mut self.event_buf);
 
-        // Un chevauchement sur la piste devient un fondu enchaîné automatique : le son qui entre
-        // suit la courbe du chevauchement, celui qui sort sa réciproque (retournée dans le temps).
+        // An overlap on the track becomes an automatic crossfade: the incoming sound
+        // follows the overlap's curve, the outgoing one its reciprocal (reversed in time).
         let prev = index.checked_sub(1).map(|i| &track.events[i]).filter(|p| p.end() > event.start);
         let next = track.events.get(index + 1).filter(|nx| nx.start < event.end());
         let (fade_in_len, fade_in_curve) = match prev {
@@ -189,7 +189,7 @@ impl AudioRenderer {
             }
             let dst = (from - block_start) as usize + i;
             for ch in 0..self.track_buf.channels() {
-                // Source mono → envoyée sur tous les canaux.
+                // Mono source → sent to all channels.
                 let sample = self.event_buf.channel(ch.min(src_channels - 1))[i];
                 self.track_buf.channel_mut(ch)[dst] += sample * g;
             }
@@ -205,22 +205,22 @@ fn run_chain(rt: &Runtime, chain: &[PluginRef], procs: &mut Chain, buf: &mut Aud
     }
 }
 
-/// Balance d'un échantillon stéréo, `pan` de −1 (gauche) à +1 (droite).
+/// Pan of a stereo sample, `pan` from −1 (left) to +1 (right).
 ///
-/// Comme dans Vegas (mode « ajouter les canaux », celui par défaut), le côté qu'on quitte se
-/// replie dans l'autre au lieu de disparaître : une guitare seule à droite reste audible quand on
-/// tire la piste à gauche. Vegas ajoute sans compenser, si bien qu'un son centré (mono) monte de
-/// +6 dB tout à gauche et sature vite (mesuré sur Vegas Pro 2026) ; ici l'ensemble est divisé par
-/// `√(1 + pan²)`, ce qui garde exactement la puissance d'un son centré (+3 dB du côté choisi,
-/// même sensation de volume). Au centre, gain unité.
+/// As in Vegas ("add channels" mode, the default), the side being left folds
+/// into the other instead of disappearing: a lone guitar on the right stays audible when you
+/// pull the track left. Vegas adds without compensating, so a centered (mono) sound rises
+/// +6 dB at full left and clips quickly (measured on Vegas Pro 2026); here everything is divided by
+/// `√(1 + pan²)`, which keeps the power of a centered sound exactly (+3 dB on the chosen side,
+/// same perceived loudness). At center, unity gain.
 fn balance(l: f32, r: f32, pan: f32) -> (f32, f32) {
     let u = pan.abs().min(1.0);
     let g = 1.0 / (1.0 + u * u).sqrt();
     if pan < 0.0 { ((l + u * r) * g, (1.0 - u) * r * g) } else { ((1.0 - u) * l * g, (r + u * l) * g) }
 }
 
-/// Volume et balance de piste ([`balance`]), en rampe sur le bloc pour éviter les clics quand
-/// l'enveloppe bouge. Renvoie la crête de ce que la piste ajoute (gauche, droite).
+/// Track volume and pan ([`balance`]), ramped over the block to avoid clicks when
+/// the envelope moves. Returns the peak of what the track adds (left, right).
 fn apply_volume_pan(track: &AudioTrack, src: &AudioBuffer, out: &mut AudioBuffer, ctx: &AudioContext) -> [f32; 2] {
     let n = src.frames();
     let t1 = ctx.end(n);
@@ -249,7 +249,7 @@ fn apply_volume_pan(track: &AudioTrack, src: &AudioBuffer, out: &mut AudioBuffer
     peak
 }
 
-/// Rend tout l'audio entre `start` et `end` (hors ligne, par blocs de [`BLOCK`]).
+/// Renders all the audio between `start` and `end` (offline, in blocks of [`BLOCK`]).
 pub fn render_audio(project: &Project, rt: &Runtime, start: Time, end: Time) -> AudioBuffer {
     let s = &project.settings;
     let (first, last) = (start.to_samples(s.sample_rate), end.to_samples(s.sample_rate));
@@ -283,11 +283,11 @@ mod tests {
         Time::from_seconds(x)
     }
 
-    /// Projet avec une tonalité de 1 kHz à −6 dB (amplitude ≈ 0,5) et une piste.
+        /// Project with a 1 kHz tone at −6 dB (amplitude ≈ 0.5) and one track.
     fn project() -> (Project, Id, Id) {
         let mut p = Project::new(ProjectSettings { width: 32, height: 18, ..Default::default() });
         let tone = p.add_media(
-            "bip",
+            "beep",
             MediaSource::AudioGenerator { generator: PluginRef::new("rveg.gen.tone", values([("level", (-6.0206).into()), ("length", 3.0.into())])) },
         );
         let track = p.add_audio_track("A1").id;
@@ -319,34 +319,34 @@ mod tests {
         p.audio_tracks[1].add(AudioEvent::new(b, tone, Time::ZERO, s(1.0)).with_gain(-6.0206));
         let rt = Runtime::for_project(&p);
         let level = |p: &Project| peak(&render_audio(p, &rt, Time::ZERO, s(0.5)), 0, 0.1, 0.5);
-        assert!((level(&p) - 0.75).abs() < 5e-3, "les deux pistes");
-        // Solo sur la seconde : on n'entend qu'elle.
+        assert!((level(&p) - 0.75).abs() < 5e-3, "both tracks");
+        // Solo on the second: only it is heard.
         p.audio_tracks[1].solo = true;
         assert!((level(&p) - 0.25).abs() < 5e-3);
-        // Deux pistes en solo : les deux.
+        // Two tracks soloed: both.
         p.audio_tracks[0].solo = true;
         assert!((level(&p) - 0.75).abs() < 5e-3);
-        // Muette l'emporte sur solo.
+        // Mute wins over solo.
         p.audio_tracks[0].muted = true;
         assert!((level(&p) - 0.25).abs() < 5e-3);
 
-        // Vu-mètres : crête de chaque piste (après volume) et du maître.
+        // VU meters: peak of each track (after volume) and of the master.
         let mut r = AudioRenderer::new();
         let mut block = AudioBuffer::new(p.settings.channels, BLOCK);
         r.render(&p, &rt, (0.2 * SR as f64) as i64, &mut block);
         let l = r.take_levels();
-        assert_eq!(l.track(p.audio_tracks[0].id), [0.0; 2], "piste muette");
+        assert_eq!(l.track(p.audio_tracks[0].id), [0.0; 2], "muted track");
         assert!((l.track(p.audio_tracks[1].id)[0] - 0.25).abs() < 5e-3);
         assert!((l.master[0] - 0.25).abs() < 5e-3 && (l.master[1] - 0.25).abs() < 5e-3);
-        assert_eq!(r.take_levels().master, [0.0; 2], "remis à zéro après lecture");
+        assert_eq!(r.take_levels().master, [0.0; 2], "reset after reading");
     }
 
-    /// Deux prises du même son, en phase, qui se chevauchent d'une seconde (de 1 à 2 s).
+        /// Two takes of the same sound, in phase, overlapping by one second (from 1 to 2 s).
     fn coherent_overlap(curve: Option<Curve>) -> (Project, Runtime) {
         let (mut p, tone, _) = project();
         let (a, b) = (p.new_id(), p.new_id());
         p.audio_tracks[0].add(AudioEvent::new(a, tone, Time::ZERO, s(2.0)));
-        // Même phase : prise décalée d'une seconde pour rester cohérent avec le premier.
+        // Same phase: take offset by one second to stay consistent with the first.
         let mut ev = AudioEvent::new(b, tone, s(1.0), s(2.0));
         ev.take_offset = s(1.0);
         if let Some(c) = curve {
@@ -357,14 +357,14 @@ mod tests {
         (p, rt)
     }
 
-    /// Niveau (crête du bip à −6 dB × gain) autour de `t`.
+        /// Level (peak of the −6 dB beep × gain) around `t`.
     fn level_at(out: &AudioBuffer, t: f64) -> f32 {
         peak(out, 0, t - 0.003, t + 0.003)
     }
 
-    /// Fondu enchaîné par défaut : la paire rapide / lente de Vegas Pro 2026. Sur un même son en
-    /// phase, la somme des gains relevée dans Vegas monte à 1,5 au milieu ; sur deux sons
-    /// différents, la puissance reste à 0,5 dB près celle d'un seul.
+        /// Default crossfade: Vegas Pro 2026's fast / slow pair. On the same in-phase sound,
+        /// the sum of gains measured in Vegas rises to 1.5 in the middle; on two different
+        /// sounds, the power stays within 0.5 dB of a single one's.
     #[test]
     fn default_crossfade_matches_vegas_2026() {
         let (p, rt) = coherent_overlap(None);
@@ -373,9 +373,9 @@ mod tests {
         let out = render_audio(&p, &rt, Time::ZERO, s(3.0));
         for (k, want) in vegas.iter().enumerate().skip(1).take(9) {
             let t = 1.0 + k as f64 / 10.0;
-            assert!((level_at(&out, t) - 0.5 * want).abs() < 0.01, "à {t} s : {} au lieu de {}", level_at(&out, t), 0.5 * want);
+            assert!((level_at(&out, t) - 0.5 * want).abs() < 0.01, "at {t} s: {} instead of {}", level_at(&out, t), 0.5 * want);
         }
-        // Chaque côté seul : l'entrée suit la courbe, la sortie sa réciproque.
+        // Each side alone: the entry follows the curve, the exit its reciprocal.
         let mut only_b = p.clone();
         only_b.audio_tracks[0].events[0].gain_db = -200.0;
         let mut only_a = p.clone();
@@ -384,36 +384,36 @@ mod tests {
         for k in 1..10 {
             let x = k as f64 / 10.0;
             let (gi, go) = (level_at(&ob, 1.0 + x) / 0.5, level_at(&oa, 1.0 + x) / 0.5);
-            assert!((gi - Curve::Fast.shape(x) as f32).abs() < 0.02 && (go - Curve::Fast.shape(1.0 - x) as f32).abs() < 0.02, "à {x} : entrée {gi}, sortie {go}");
+            assert!((gi - Curve::Fast.shape(x) as f32).abs() < 0.02 && (go - Curve::Fast.shape(1.0 - x) as f32).abs() < 0.02, "at {x}: in {gi}, out {go}");
             let power = gi * gi + go * go;
-            assert!((0.98..1.15).contains(&power), "puissance {power} à {x}");
+            assert!((0.98..1.15).contains(&power), "power {power} at {x}");
         }
     }
 
-    /// Douce (comme linéaire) : le niveau d'un même son raccordé reste constant.
+        /// Smooth (like linear): the level of the same sound spliced together stays constant.
     #[test]
     fn smooth_crossfade_keeps_the_level_of_one_sound() {
         let (p, rt) = coherent_overlap(Some(Curve::Smooth));
         let out = render_audio(&p, &rt, Time::ZERO, s(3.0));
         for k in 0..10 {
             let t = 1.0 + k as f64 * 0.1;
-            assert!((peak(&out, 0, t, t + 0.05) - 0.5).abs() < 5e-3, "à {t} s");
+            assert!((peak(&out, 0, t, t + 0.05) - 0.5).abs() < 5e-3, "at {t} s");
         }
     }
 
-    /// Balance : le côté quitté se replie dans l'autre, et un son centré garde sa puissance.
+        /// Pan: the side being left folds into the other, and a centered sound keeps its power.
     #[test]
     fn balance_moves_the_sound_without_getting_louder() {
         for k in 0..=20 {
             let pan = -1.0 + k as f32 / 10.0;
             let (l, r) = balance(0.5, 0.5, pan);
-            assert!((l * l + r * r - 0.5).abs() < 1e-6, "son centré, balance {pan} : {l} {r}");
+            assert!((l * l + r * r - 0.5).abs() < 1e-6, "centered sound, pan {pan}: {l} {r}");
         }
-        assert_eq!(balance(0.3, -0.2, 0.0), (0.3, -0.2), "gain unité au centre");
-        // Tout à gauche : la droite seule se retrouve à gauche, rien ne sort à droite.
+        assert_eq!(balance(0.3, -0.2, 0.0), (0.3, -0.2), "unity gain at the center");
+        // Full left: the right alone ends up on the left, nothing comes out on the right.
         let (l, r) = balance(0.0, 0.5, -1.0);
         assert!((l - 0.5 / 2f32.sqrt()).abs() < 1e-6 && r == 0.0);
-        // Vegas : mi-gauche = (L + R/2, R/2) ; ici le même partage, compensé.
+        // Vegas: half-left = (L + R/2, R/2); here the same split, compensated.
         let (l, r) = balance(0.5, 0.5, -0.5);
         assert!((l / r - 3.0).abs() < 1e-5);
     }
@@ -426,11 +426,11 @@ mod tests {
         p.audio_tracks[0].add(AudioEvent::new(id, tone, Time::ZERO, s(2.0)).with_fades(Fade::new(s(1.0), Curve::Linear), Fade::NONE));
         let rt = Runtime::for_project(&p);
         let out = render_audio(&p, &rt, Time::ZERO, s(2.0));
-        // Fondu linéaire à mi-course (0,25), son mono tout à gauche : +3 dB à gauche.
-        assert!((peak(&out, 0, 0.49, 0.51) - 0.25 * 2f32.sqrt()).abs() < 0.01, "fondu linéaire à mi-course");
-        assert_eq!(peak(&out, 1, 0.0, 2.0), 0.0, "pan tout à gauche");
+        // Linear fade at mid-course (0.25), mono sound full left: +3 dB on the left.
+        assert!((peak(&out, 0, 0.49, 0.51) - 0.25 * 2f32.sqrt()).abs() < 0.01, "linear fade halfway");
+        assert_eq!(peak(&out, 1, 0.0, 2.0), 0.0, "pan hard left");
 
-        // Le même moteur, bloc après bloc : un changement de volume est pris en compte aussitôt.
+        // The same engine, block after block: a volume change is picked up immediately.
         let mut r = AudioRenderer::new();
         let mut block = AudioBuffer::new(2, BLOCK);
         r.render(&p, &rt, SR as i64 * 3 / 2, &mut block);
@@ -448,7 +448,7 @@ mod tests {
         p.audio_tracks[0].add(AudioEvent::new(id, tone, Time::ZERO, s(0.05)));
         let rt = Runtime::for_project(&p);
         let out = render_audio(&p, &rt, Time::ZERO, s(0.3));
-        // L'écho arrive 100 ms plus tard, alors que l'événement est terminé.
+        // The echo arrives 100 ms later, when the event is already over.
         assert!(peak(&out, 0, 0.11, 0.14) > 0.2);
         assert!(peak(&out, 0, 0.16, 0.3) < 1e-6);
     }

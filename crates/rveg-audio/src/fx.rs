@@ -1,32 +1,33 @@
-//! Effets audio (priorité n°2 : SFX et chaîne d'effets de piste), sous forme de plug-ins.
+//! Audio effects (priority #2: SFX and the track effect chain), as plug-ins.
 //!
-//! Comme dans CLAP/VST3, un effet est séparé en deux :
-//! - le **plug-in** ([`AudioFx`]) : fiche d'identité et paramètres déclarés ; les valeurs sont
-//!   stockées dans le projet ;
-//! - le **processeur** ([`AudioProcessor`]) : l'état DSP (filtres, lignes à retard…) créé pour un
-//!   rendu ou une lecture, remis à zéro à chaque saut de lecture (`reset`).
+//! As in CLAP/VST3, an effect is split in two:
+//! - the **plug-in** ([`AudioFx`]): identity card and declared parameters; the values are
+//!   stored in the project;
+//! - the **processor** ([`AudioProcessor`]): the DSP state (filters, delay lines…) created for a
+//!   render or a playback, reset at every playback jump (`reset`).
 //!
-//! Les paramètres sont relus à chaque bloc : ils sont tous animables, et l'interface peut les
-//! changer pendant la lecture sans recréer le processeur.
+//! Parameters are re-read at every block: they are all animatable, and the UI can change them
+//! during playback without recreating the processor.
 
 use std::f32::consts::{PI, TAU};
 use std::fmt::Debug;
 use std::sync::Arc;
 
+use rveg_core::i18n::n_;
 use rveg_core::{ParamSpec, Params, PluginInfo, Time};
 
 use crate::{AudioBuffer, db_to_gain};
 
-/// Contexte d'un bloc audio.
+/// Context of an audio block.
 #[derive(Copy, Clone, Debug)]
 pub struct AudioContext {
     pub sample_rate: u32,
-    /// Instant du premier échantillon du bloc (temps local au propriétaire de la chaîne).
+    /// Instant of the first sample of the block (time local to the chain's owner).
     pub time: Time,
 }
 
 impl AudioContext {
-    /// Instant juste après le dernier échantillon d'un bloc de `frames` échantillons.
+    /// Instant just after the last sample of a block of `frames` samples.
     pub fn end(&self, frames: usize) -> Time {
         self.time + Time::from_samples(frames as i64, self.sample_rate)
     }
@@ -39,21 +40,21 @@ pub trait AudioFx: Debug + Send + Sync {
 
 pub trait AudioProcessor: Send {
     fn process(&mut self, buf: &mut AudioBuffer, p: &Params, ctx: &AudioContext);
-    /// Oublie l'historique (saut de lecture, nouveau rendu).
+    /// Forgets the history (playback jump, new render).
     fn reset(&mut self);
-    /// Latence introduite, en échantillons (compensation à venir dans le mixeur).
+    /// Latency introduced, in samples (compensation coming in the mixer).
     fn latency(&self) -> usize {
         0
     }
 }
 
-/// Tous les effets audio intégrés.
+/// All the built-in audio effects.
 pub fn builtin() -> Vec<Arc<dyn AudioFx>> {
     vec![Arc::new(Gain), Arc::new(ParametricEq), Arc::new(Compressor), Arc::new(NoiseGate), Arc::new(Delay), Arc::new(Reverb)]
 }
 
 macro_rules! plugin {
-    ($name:ident, $id:literal, $label:literal, $cat:literal, [$($spec:expr),* $(,)?]) => {
+    ($name:ident, $id:literal, $label:expr, $cat:expr, [$($spec:expr),* $(,)?]) => {
         #[derive(Debug, Clone, Copy)]
         pub struct $name;
         impl $name {
@@ -63,9 +64,9 @@ macro_rules! plugin {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Gain animé
+// Animated gain
 
-plugin!(Gain, "rveg.gain", "Gain", "Utilitaires", [ParamSpec::float("gain", "Gain", "dB", -96.0, 24.0, 0.0)]);
+plugin!(Gain, "rveg.gain", n_("Gain"), n_("Utility"), [ParamSpec::float("gain", n_("Gain"), n_("dB"), -96.0, 24.0, 0.0)]);
 
 impl AudioFx for Gain {
     fn info(&self) -> &'static PluginInfo {
@@ -79,7 +80,7 @@ impl AudioFx for Gain {
 struct GainProc;
 
 impl AudioProcessor for GainProc {
-    /// Gain interpolé linéairement dans le bloc : pas de « zipper noise » sur une rampe.
+    /// Gain interpolated linearly within the block: no "zipper noise" on a ramp.
     fn process(&mut self, buf: &mut AudioBuffer, p: &Params, ctx: &AudioContext) {
         let n = buf.frames();
         let g0 = db_to_gain(p.float("gain", ctx.time));
@@ -94,7 +95,7 @@ impl AudioProcessor for GainProc {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Égaliseur paramétrique (biquads RBJ)
+// Parametric equalizer (RBJ biquads)
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum BandKind {
@@ -113,7 +114,7 @@ pub struct EqBand {
     pub q: f32,
 }
 
-/// Coefficients normalisés (a0 = 1) d'un biquad.
+/// Normalized coefficients (a0 = 1) of a biquad.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Biquad {
     pub b0: f32,
@@ -126,7 +127,7 @@ pub struct Biquad {
 impl Biquad {
     pub const IDENTITY: Biquad = Biquad { b0: 1.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0 };
 
-    /// Formules du « Audio EQ Cookbook » de Robert Bristow-Johnson.
+    /// Formulas from Robert Bristow-Johnson's "Audio EQ Cookbook".
     pub fn design(band: &EqBand, sample_rate: u32) -> Biquad {
         let a = 10f32.powf(band.gain_db / 40.0);
         let w0 = TAU * band.freq.min(sample_rate as f32 * 0.49) / sample_rate as f32;
@@ -157,7 +158,7 @@ impl Biquad {
         Biquad { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0 }
     }
 
-    /// Réponse en amplitude (dB) à la fréquence `freq`.
+    /// Amplitude response (dB) at frequency `freq`.
     pub fn magnitude_db(&self, freq: f32, sample_rate: u32) -> f32 {
         let w = TAU * freq / sample_rate as f32;
         let (c1, s1, c2, s2) = (w.cos(), w.sin(), (2.0 * w).cos(), (2.0 * w).sin());
@@ -167,29 +168,29 @@ impl Biquad {
     }
 }
 
-// Égaliseur à bandes fixes, comme l'« EQ de piste » : coupe-bas, plateau grave, deux cloches,
-// plateau aigu, coupe-haut. Des bandes fixes donnent des identifiants de paramètres stables.
-plugin!(ParametricEq, "rveg.eq", "Égaliseur paramétrique", "Égalisation", [
-    ParamSpec::toggle("hp_on", "Coupe-bas", false),
-    ParamSpec::float("hp_freq", "Coupe-bas : fréquence", "Hz", 20.0, 2000.0, 80.0),
-    ParamSpec::float("low_freq", "Graves : fréquence", "Hz", 20.0, 1000.0, 120.0),
-    ParamSpec::float("low_gain", "Graves : gain", "dB", -24.0, 24.0, 0.0),
-    ParamSpec::float("mid1_freq", "Médium 1 : fréquence", "Hz", 40.0, 16000.0, 500.0),
-    ParamSpec::float("mid1_gain", "Médium 1 : gain", "dB", -24.0, 24.0, 0.0),
-    ParamSpec::float("mid1_q", "Médium 1 : Q", "", 0.1, 20.0, 1.0),
-    ParamSpec::float("mid2_freq", "Médium 2 : fréquence", "Hz", 40.0, 16000.0, 2500.0),
-    ParamSpec::float("mid2_gain", "Médium 2 : gain", "dB", -24.0, 24.0, 0.0),
-    ParamSpec::float("mid2_q", "Médium 2 : Q", "", 0.1, 20.0, 1.0),
-    ParamSpec::float("high_freq", "Aigus : fréquence", "Hz", 1000.0, 20000.0, 6000.0),
-    ParamSpec::float("high_gain", "Aigus : gain", "dB", -24.0, 24.0, 0.0),
-    ParamSpec::toggle("lp_on", "Coupe-haut", false),
-    ParamSpec::float("lp_freq", "Coupe-haut : fréquence", "Hz", 500.0, 22000.0, 16000.0),
+// Fixed-band equalizer, like the "track EQ": low cut, low shelf, two bells, high shelf, high cut.
+// Fixed bands give stable parameter identifiers.
+plugin!(ParametricEq, "rveg.eq", n_("Parametric EQ"), n_("EQ"), [
+    ParamSpec::toggle("hp_on", n_("Low cut"), false),
+    ParamSpec::float("hp_freq", n_("Low cut: frequency"), n_("Hz"), 20.0, 2000.0, 80.0),
+    ParamSpec::float("low_freq", n_("Low: frequency"), n_("Hz"), 20.0, 1000.0, 120.0),
+    ParamSpec::float("low_gain", n_("Low: gain"), n_("dB"), -24.0, 24.0, 0.0),
+    ParamSpec::float("mid1_freq", n_("Mid 1: frequency"), n_("Hz"), 40.0, 16000.0, 500.0),
+    ParamSpec::float("mid1_gain", n_("Mid 1: gain"), n_("dB"), -24.0, 24.0, 0.0),
+    ParamSpec::float("mid1_q", n_("Mid 1: Q"), "", 0.1, 20.0, 1.0),
+    ParamSpec::float("mid2_freq", n_("Mid 2: frequency"), n_("Hz"), 40.0, 16000.0, 2500.0),
+    ParamSpec::float("mid2_gain", n_("Mid 2: gain"), n_("dB"), -24.0, 24.0, 0.0),
+    ParamSpec::float("mid2_q", n_("Mid 2: Q"), "", 0.1, 20.0, 1.0),
+    ParamSpec::float("high_freq", n_("High: frequency"), n_("Hz"), 1000.0, 20000.0, 6000.0),
+    ParamSpec::float("high_gain", n_("High: gain"), n_("dB"), -24.0, 24.0, 0.0),
+    ParamSpec::toggle("lp_on", n_("High cut"), false),
+    ParamSpec::float("lp_freq", n_("High cut: frequency"), n_("Hz"), 500.0, 22000.0, 16000.0),
 ]);
 
 const EQ_SLOTS: usize = 6;
 
 impl ParametricEq {
-    /// Bandes actives à l'instant `t` (une bande neutre vaut `None`).
+    /// Bands active at instant `t` (a neutral band is `None`).
     pub fn bands(p: &Params, t: Time) -> [Option<EqBand>; EQ_SLOTS] {
         let shelf_q = std::f32::consts::FRAC_1_SQRT_2;
         let gain_band = |kind, f: &str, g: &str, q: Option<&str>| {
@@ -220,14 +221,14 @@ struct EqProc {
     sample_rate: u32,
     bands: [Option<EqBand>; EQ_SLOTS],
     filters: [Biquad; EQ_SLOTS],
-    /// État « forme directe II transposée » par canal et par bande.
+    /// "Transposed direct form II" state per channel and per band.
     state: Vec<[[f32; 2]; EQ_SLOTS]>,
 }
 
 impl AudioProcessor for EqProc {
     fn process(&mut self, buf: &mut AudioBuffer, p: &Params, ctx: &AudioContext) {
         let bands = ParametricEq::bands(p, ctx.time);
-        // Les coefficients ne sont recalculés que si les réglages ont changé.
+        // The coefficients are only recomputed if the settings changed.
         for (i, band) in bands.iter().enumerate() {
             if *band != self.bands[i] {
                 self.filters[i] = band.map_or(Biquad::IDENTITY, |b| Biquad::design(&b, self.sample_rate));
@@ -256,18 +257,18 @@ impl AudioProcessor for EqProc {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Dynamique
+// Dynamics
 
 fn time_coef(ms: f32, sample_rate: u32) -> f32 {
     (-1.0 / (ms.max(0.01) * 0.001 * sample_rate as f32)).exp()
 }
 
-plugin!(Compressor, "rveg.compressor", "Compresseur", "Dynamique", [
-    ParamSpec::float("threshold", "Seuil", "dB", -60.0, 0.0, -18.0),
-    ParamSpec::float("ratio", "Taux", ":1", 1.0, 30.0, 3.0),
-    ParamSpec::float("attack", "Attaque", "ms", 0.1, 200.0, 5.0),
-    ParamSpec::float("release", "Relâchement", "ms", 5.0, 2000.0, 120.0),
-    ParamSpec::float("makeup", "Gain de compensation", "dB", 0.0, 24.0, 0.0),
+plugin!(Compressor, "rveg.compressor", n_("Compressor"), n_("Dynamics"), [
+    ParamSpec::float("threshold", n_("Threshold"), n_("dB"), -60.0, 0.0, -18.0),
+    ParamSpec::float("ratio", n_("Ratio"), ":1", 1.0, 30.0, 3.0),
+    ParamSpec::float("attack", n_("Attack"), n_("ms"), 0.1, 200.0, 5.0),
+    ParamSpec::float("release", n_("Release"), n_("ms"), 5.0, 2000.0, 120.0),
+    ParamSpec::float("makeup", n_("Makeup gain"), n_("dB"), 0.0, 24.0, 0.0),
 ]);
 
 impl AudioFx for Compressor {
@@ -279,10 +280,10 @@ impl AudioFx for Compressor {
     }
 }
 
-/// Compresseur stéréo lié, détection crête, genou dur.
+/// Linked stereo compressor, peak detection, hard knee.
 struct CompressorProc {
     sample_rate: u32,
-    /// Enveloppe crête (linéaire) : attaque rapide, relâchement lent.
+    /// Peak envelope (linear): fast attack, slow release.
     env: f32,
 }
 
@@ -311,10 +312,10 @@ impl AudioProcessor for CompressorProc {
     }
 }
 
-plugin!(NoiseGate, "rveg.noise_gate", "Porte de bruit", "Dynamique", [
-    ParamSpec::float("threshold", "Seuil", "dB", -96.0, 0.0, -40.0),
-    ParamSpec::float("attack", "Attaque", "ms", 0.1, 200.0, 1.0),
-    ParamSpec::float("release", "Relâchement", "ms", 5.0, 2000.0, 60.0),
+plugin!(NoiseGate, "rveg.noise_gate", n_("Noise gate"), n_("Dynamics"), [
+    ParamSpec::float("threshold", n_("Threshold"), n_("dB"), -96.0, 0.0, -40.0),
+    ParamSpec::float("attack", n_("Attack"), n_("ms"), 0.1, 200.0, 1.0),
+    ParamSpec::float("release", n_("Release"), n_("ms"), 5.0, 2000.0, 60.0),
 ]);
 
 impl AudioFx for NoiseGate {
@@ -352,14 +353,14 @@ impl AudioProcessor for GateProc {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Délai
+// Delay
 
 const MAX_DELAY_MS: f32 = 2000.0;
 
-plugin!(Delay, "rveg.delay", "Délai simple", "Écho", [
-    ParamSpec::float("time", "Temps", "ms", 1.0, MAX_DELAY_MS, 250.0),
-    ParamSpec::float("feedback", "Réinjection", "", 0.0, 0.95, 0.3),
-    ParamSpec::float("mix", "Mélange", "", 0.0, 1.0, 0.3),
+plugin!(Delay, "rveg.delay", n_("Simple delay"), n_("Echo"), [
+    ParamSpec::float("time", n_("Time"), n_("ms"), 1.0, MAX_DELAY_MS, 250.0),
+    ParamSpec::float("feedback", n_("Feedback"), "", 0.0, 0.95, 0.3),
+    ParamSpec::float("mix", n_("Mix"), "", 0.0, 1.0, 0.3),
 ]);
 
 impl AudioFx for Delay {
@@ -372,7 +373,7 @@ impl AudioFx for Delay {
     }
 }
 
-/// Ligne à retard circulaire de longueur maximale ; le temps de délai est lu à chaque bloc.
+/// Circular delay line of maximum length; the delay time is read at every block.
 struct DelayProc {
     sample_rate: u32,
     lines: Vec<Vec<f32>>,
@@ -404,14 +405,14 @@ impl AudioProcessor for DelayProc {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Réverbération (Freeverb, domaine public)
+// Reverb (Freeverb, public domain)
 
-plugin!(Reverb, "rveg.reverb", "Réverbération", "Espace", [
-    ParamSpec::float("room_size", "Taille de la pièce", "", 0.0, 1.0, 0.5),
-    ParamSpec::float("damping", "Amortissement", "", 0.0, 1.0, 0.5),
-    ParamSpec::float("wet", "Niveau réverbéré", "", 0.0, 1.0, 0.25),
-    ParamSpec::float("dry", "Niveau direct", "", 0.0, 1.0, 1.0),
-    ParamSpec::float("width", "Largeur stéréo", "", 0.0, 1.0, 1.0),
+plugin!(Reverb, "rveg.reverb", n_("Reverb"), n_("Space"), [
+    ParamSpec::float("room_size", n_("Room size"), "", 0.0, 1.0, 0.5),
+    ParamSpec::float("damping", n_("Damping"), "", 0.0, 1.0, 0.5),
+    ParamSpec::float("wet", n_("Wet level"), "", 0.0, 1.0, 0.25),
+    ParamSpec::float("dry", n_("Dry level"), "", 0.0, 1.0, 1.0),
+    ParamSpec::float("width", n_("Stereo width"), "", 0.0, 1.0, 1.0),
 ]);
 
 const COMBS: [usize; 8] = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];
@@ -521,7 +522,7 @@ impl AudioProcessor for ReverbProc {
     }
 }
 
-/// Sinusoïde de test (utilisée par les tests de l'égaliseur et du compresseur).
+/// Test sine wave (used by the equalizer and compressor tests).
 pub fn sine(sample_rate: u32, freq: f32, amplitude: f32, frames: usize) -> AudioBuffer {
     let mut b = AudioBuffer::new(2, frames);
     for ch in b.channels_mut() {
@@ -540,7 +541,7 @@ mod tests {
 
     const SR: u32 = 48_000;
 
-    /// Traite `buf` par blocs de 512, comme le mixeur.
+    /// Processes `buf` in blocks of 512, like the mixer.
     fn run(fx: &dyn AudioFx, v: &ParamValues, mut buf: AudioBuffer) -> AudioBuffer {
         let mut proc = fx.instantiate(SR, buf.channels());
         let p = Params::new(fx.info().params, v);
@@ -582,7 +583,7 @@ mod tests {
             let q = if kind == BandKind::Peak { 1.0 } else { std::f32::consts::FRAC_1_SQRT_2 };
             let bq = Biquad::design(&EqBand { kind, freq, gain_db, q }, SR);
             let got = bq.magnitude_db(probe, SR);
-            assert!((got - expected).abs() < 0.15, "{kind:?} : {got} dB au lieu de {expected}");
+            assert!((got - expected).abs() < 0.15, "{kind:?}: {got} dB instead of {expected}");
         }
     }
 
@@ -604,12 +605,12 @@ mod tests {
 
     #[test]
     fn compressor_reduces_by_the_ratio() {
-        // Sinus à −6 dBFS, seuil −20 dB, ratio 4:1 → crête attendue −20 + 14/4 = −16,5 dB.
+        // Sine at −6 dBFS, threshold −20 dB, ratio 4:1 → expected peak −20 + 14/4 = −16.5 dB.
         let v = values([("threshold", (-20.0).into()), ("ratio", 4.0.into()), ("attack", 1.0.into()), ("release", 50.0.into())]);
         let out = run(&Compressor, &v, sine(SR, 200.0, 0.5, SR as usize));
         let settled = &out.channel(0)[SR as usize / 2..];
         let peak_db = crate::gain_to_db(settled.iter().fold(0.0f32, |m, s| m.max(s.abs())));
-        assert!((peak_db - -16.5).abs() < 1.0, "crête {peak_db} dB");
+        assert!((peak_db - -16.5).abs() < 1.0, "peak {peak_db} dB");
     }
 
     #[test]

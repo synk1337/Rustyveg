@@ -1,8 +1,8 @@
-//! Images RGBA en virgule flottante, alpha **prémultiplié**.
+//! Floating-point RGBA frames, **premultiplied** alpha.
 //!
-//! Le prémultiplié rend l'échantillonnage bilinéaire, les fondus et la composition corrects sans
-//! franges sombres sur les bords transparents. Les valeurs sont dans l'espace gamma de la source
-//! (comme le mode 8 bits de Vegas) ; un pipeline linéaire/ACES est prévu (voir ARCHITECTURE.md).
+//! Premultiplication makes bilinear sampling, fades and compositing correct without dark fringes
+//! on transparent edges. Values are in the source's gamma space (like Vegas's 8-bit mode); a
+//! linear/ACES pipeline is planned (see ARCHITECTURE.md).
 
 use std::ops::{Add, Mul};
 
@@ -19,23 +19,23 @@ impl Rgba {
     pub const BLACK: Rgba = Rgba::rgb(0.0, 0.0, 0.0);
     pub const WHITE: Rgba = Rgba::rgb(1.0, 1.0, 1.0);
 
-    /// Couleur opaque.
+    /// Opaque color.
     pub const fn rgb(r: f32, g: f32, b: f32) -> Rgba {
         Rgba { r, g, b, a: 1.0 }
     }
 
-    /// Couleur « droite » (non prémultipliée) avec opacité `a`.
+    /// "Straight" (non-premultiplied) color with opacity `a`.
     pub fn with_alpha(r: f32, g: f32, b: f32, a: f32) -> Rgba {
         Rgba { r: r * a, g: g * a, b: b * a, a }
     }
 
-    /// `0xRRGGBB` → couleur opaque.
+    /// `0xRRGGBB` → opaque color.
     pub fn hex(rgb: u32) -> Rgba {
         let c = |shift: u32| ((rgb >> shift) & 0xFF) as f32 / 255.0;
         Rgba::rgb(c(16), c(8), c(0))
     }
 
-    /// Multiplie tous les canaux (opacité appliquée à une couleur prémultipliée).
+    /// Multiplies all channels (opacity applied to a premultiplied color).
     pub fn scale(self, k: f32) -> Rgba {
         Rgba { r: self.r * k, g: self.g * k, b: self.b * k, a: self.a * k }
     }
@@ -44,12 +44,12 @@ impl Rgba {
         self + (other + self.scale(-1.0)).scale(t)
     }
 
-    /// Composition « source sur destination » (Porter-Duff over).
+    /// "Source over destination" compositing (Porter-Duff over).
     pub fn over(self, below: Rgba) -> Rgba {
         self + below.scale(1.0 - self.a)
     }
 
-    /// Couleur droite `[r, g, b]` (noir si totalement transparent).
+    /// Straight color `[r, g, b]` (black if fully transparent).
     pub fn straight(self) -> [f32; 3] {
         if self.a <= 1e-6 {
             [0.0; 3]
@@ -58,12 +58,12 @@ impl Rgba {
         }
     }
 
-    /// Reconstruit une couleur prémultipliée à partir d'une couleur droite et d'un alpha.
+    /// Rebuilds a premultiplied color from a straight color and an alpha.
     pub fn from_straight(rgb: [f32; 3], a: f32) -> Rgba {
         Rgba::with_alpha(rgb[0], rgb[1], rgb[2], a)
     }
 
-    /// Luminance Rec.709 (sur les valeurs prémultipliées).
+    /// Rec.709 luminance (on premultiplied values).
     pub fn luma(self) -> f32 {
         0.2126 * self.r + 0.7152 * self.g + 0.0722 * self.b
     }
@@ -83,7 +83,7 @@ impl Mul<f32> for Rgba {
     }
 }
 
-/// Image de `width × height` pixels, rangée ligne par ligne.
+/// Frame of `width × height` pixels, stored row by row.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
     width: u32,
@@ -92,7 +92,7 @@ pub struct Frame {
 }
 
 impl Frame {
-    /// Image transparente.
+    /// Transparent frame.
     pub fn new(width: u32, height: u32) -> Frame {
         Frame::filled(width, height, Rgba::TRANSPARENT)
     }
@@ -101,7 +101,7 @@ impl Frame {
         Frame { width, height, pixels: vec![color; width as usize * height as usize] }
     }
 
-    /// Image calculée pixel par pixel : `f(x, y)`.
+    /// Frame computed pixel by pixel: `f(x, y)`.
     pub fn from_fn(width: u32, height: u32, mut f: impl FnMut(u32, u32) -> Rgba) -> Frame {
         let mut pixels = Vec::with_capacity(width as usize * height as usize);
         for y in 0..height {
@@ -112,9 +112,9 @@ impl Frame {
         Frame { width, height, pixels }
     }
 
-    /// Image depuis des pixels RVBA 8 bits à alpha « droit » (sortie de décodeur, PNG…).
+    /// Frame from 8-bit RGBA pixels with "straight" alpha (decoder output, PNG…).
     pub fn from_rgba8(width: u32, height: u32, rgba: &[u8]) -> Frame {
-        assert_eq!(rgba.len(), width as usize * height as usize * 4, "taille des pixels");
+        assert_eq!(rgba.len(), width as usize * height as usize * 4, "pixel buffer size");
         let pixels = rgba
             .chunks_exact(4)
             .map(|p| {
@@ -126,9 +126,9 @@ impl Frame {
         Frame { width, height, pixels }
     }
 
-    /// Image depuis des pixels RVBA 16 bits petit-boutistes (`rgba64le`) à alpha « droit ».
+    /// Frame from 16-bit little-endian RGBA pixels (`rgba64le`) with "straight" alpha.
     pub fn from_rgba16(width: u32, height: u32, rgba: &[u8]) -> Frame {
-        assert_eq!(rgba.len(), width as usize * height as usize * 8, "taille des pixels");
+        assert_eq!(rgba.len(), width as usize * height as usize * 8, "pixel buffer size");
         let v = |p: &[u8], i: usize| u16::from_le_bytes([p[2 * i], p[2 * i + 1]]) as f32 / 65535.0;
         let pixels = rgba
             .chunks_exact(8)
@@ -140,10 +140,10 @@ impl Frame {
         Frame { width, height, pixels }
     }
 
-    /// Image opaque depuis des pixels RVB 10 bits tassés dans 32 bits (`x2rgb10le` : 2 bits
-    /// inutilisés, puis R, V, B de 10 bits).
+    /// Opaque frame from 10-bit RGB pixels packed in 32 bits (`x2rgb10le`: 2 unused bits, then 10-bit
+    /// R, G, B).
     pub fn from_x2rgb10(width: u32, height: u32, data: &[u8]) -> Frame {
-        assert_eq!(data.len(), width as usize * height as usize * 4, "taille des pixels");
+        assert_eq!(data.len(), width as usize * height as usize * 4, "pixel buffer size");
         let k = 1.0 / 1023.0;
         let pixels = data
             .chunks_exact(4)
@@ -186,7 +186,7 @@ impl Frame {
         self.pixels[y as usize * w + x as usize] = c;
     }
 
-    /// Pixel, ou transparent hors de l'image.
+    /// Pixel, or transparent outside the frame.
     #[inline]
     pub fn get_or_transparent(&self, x: i64, y: i64) -> Rgba {
         if x < 0 || y < 0 || x >= self.width as i64 || y >= self.height as i64 {
@@ -196,7 +196,7 @@ impl Frame {
         }
     }
 
-    /// Pixel le plus proche à l'intérieur de l'image (bords étendus).
+    /// Nearest pixel inside the frame (extended edges).
     #[inline]
     pub fn get_clamped(&self, x: i64, y: i64) -> Rgba {
         let x = x.clamp(0, self.width as i64 - 1) as u32;
@@ -204,8 +204,8 @@ impl Frame {
         self.get(x, y)
     }
 
-    /// Échantillonnage bilinéaire en coordonnées pixel (le centre du pixel (0,0) est (0.5, 0.5)).
-    /// Hors de l'image la couleur est transparente : les bords restent anti-crénelés.
+    /// Bilinear sampling in pixel coordinates (the center of pixel (0,0) is (0.5, 0.5)).
+    /// Outside the frame the color is transparent: edges stay anti-aliased.
     pub fn sample(&self, x: f32, y: f32) -> Rgba {
         let (fx, fy) = (x - 0.5, y - 0.5);
         let (x0, y0) = (fx.floor(), fy.floor());
@@ -217,14 +217,14 @@ impl Frame {
         top.lerp(bottom, ty)
     }
 
-    /// Applique `f` à chaque pixel.
+    /// Applies `f` to every pixel.
     pub fn map_in_place(&mut self, f: impl Fn(Rgba) -> Rgba) {
         for p in &mut self.pixels {
             *p = f(*p);
         }
     }
 
-    /// Applique `f` à la couleur **droite** de chaque pixel non transparent (effets colorimétriques).
+    /// Applies `f` to the **straight** color of every non-transparent pixel (color effects).
     pub fn map_straight(&mut self, f: impl Fn([f32; 3]) -> [f32; 3]) {
         for p in &mut self.pixels {
             if p.a > 1e-6 {
@@ -233,14 +233,14 @@ impl Frame {
         }
     }
 
-    /// Mélange linéaire de deux images de même taille.
+    /// Linear blend of two frames of the same size.
     pub fn lerp(&self, other: &Frame, t: f32) -> Frame {
-        assert_eq!(self.size(), other.size(), "tailles différentes");
+        assert_eq!(self.size(), other.size(), "different sizes");
         let pixels = self.pixels.iter().zip(&other.pixels).map(|(a, b)| a.lerp(*b, t)).collect();
         Frame { width: self.width, height: self.height, pixels }
     }
 
-    /// Réduction par moyenne de zone (vignettes, planches contact).
+    /// Area-average reduction (thumbnails, contact sheets).
     pub fn downscale(&self, width: u32, height: u32) -> Frame {
         let (sx, sy) = (self.width as f32 / width as f32, self.height as f32 / height as f32);
         Frame::from_fn(width, height, |x, y| {
@@ -257,7 +257,7 @@ impl Frame {
         })
     }
 
-    /// Pose `src` sur cette image à la position `(x, y)` (composition « over »).
+    /// Places `src` on this frame at position `(x, y)` ("over" compositing).
     pub fn blit(&mut self, src: &Frame, x: i64, y: i64) {
         for sy in 0..src.height {
             let dy = y + sy as i64;
@@ -275,7 +275,7 @@ impl Frame {
         }
     }
 
-    /// Conversion 8 bits RVB, composée sur `background` (pour l'export).
+    /// 8-bit RGB conversion, composited over `background` (for export).
     pub fn to_rgb8(&self, background: Rgba) -> Vec<u8> {
         let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
         let mut out = Vec::with_capacity(self.pixels.len() * 3);
@@ -286,7 +286,7 @@ impl Frame {
         out
     }
 
-    /// Conversion 16 bits RVB petit-boutiste (`rgb48le`), composée sur `background`.
+    /// 16-bit little-endian RGB conversion (`rgb48le`), composited over `background`.
     pub fn to_rgb16(&self, background: Rgba) -> Vec<u8> {
         let q = |v: f32| ((v.clamp(0.0, 1.0) * 65535.0 + 0.5) as u16).to_le_bytes();
         let mut out = Vec::with_capacity(self.pixels.len() * 6);
@@ -306,17 +306,17 @@ mod tests {
 
     #[test]
     fn deep_pixel_formats_decode_exactly() {
-        // x2rgb10le : R = 1023, V = 512, B = 1.
+        // x2rgb10le: R = 1023, G = 512, B = 1.
         let w: u32 = (1023 << 20) | (512 << 10) | 1;
         let f = Frame::from_x2rgb10(1, 1, &w.to_le_bytes());
         let p = f.get(0, 0);
         assert_eq!((p.r, p.a), (1.0, 1.0));
         assert!((p.g - 512.0 / 1023.0).abs() < 1e-6 && (p.b - 1.0 / 1023.0).abs() < 1e-6);
-        // rgba64le, alpha à moitié : couleurs prémultipliées.
+        // rgba64le, half alpha: premultiplied colors.
         let px: Vec<u8> = [65535u16, 0, 32768, 32768].iter().flat_map(|v| v.to_le_bytes()).collect();
         let p = Frame::from_rgba16(1, 1, &px).get(0, 0);
         assert!((p.a - 0.5).abs() < 1e-4 && (p.r - 0.5).abs() < 1e-4 && (p.b - 0.25).abs() < 1e-4);
-        // Et retour en 16 bits.
+        // And back to 16 bits.
         let out = Frame::filled(1, 1, Rgba::rgb(1.0, 0.5, 0.0)).to_rgb16(Rgba::BLACK);
         assert_eq!(out, [255, 255, 0, 128, 0, 0]);
     }
@@ -335,7 +335,7 @@ mod tests {
         assert_eq!(f.sample(1.5, 0.5), Rgba::WHITE);
         let mid = f.sample(1.0, 0.5);
         assert!((mid.r - 0.5).abs() < 1e-6 && (mid.a - 1.0).abs() < 1e-6);
-        // Au bord gauche exact, on est à mi-chemin entre le pixel et le vide transparent.
+        // At the exact left edge, we are halfway between the pixel and the transparent void.
         assert!((f.sample(0.0, 0.5).a - 0.5).abs() < 1e-6);
     }
 

@@ -1,4 +1,4 @@
-//! Tampon audio planaire : `channels` canaux de `frames` échantillons `f32` chacun.
+//! Planar audio buffer: `channels` channels of `frames` `f32` samples each.
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AudioBuffer {
@@ -28,7 +28,7 @@ impl AudioBuffer {
         &mut self.data[ch * self.frames..(ch + 1) * self.frames]
     }
 
-    /// Tous les canaux en même temps, modifiables (traitements stéréo liés).
+    /// All the channels at once, mutable (linked stereo processing).
     pub fn channels_mut(&mut self) -> Vec<&mut [f32]> {
         if self.frames == 0 {
             return (0..self.channels).map(|_| &mut [] as &mut [f32]).collect();
@@ -36,7 +36,7 @@ impl AudioBuffer {
         self.data.chunks_mut(self.frames).collect()
     }
 
-    /// Change la taille (contenu remis à zéro) ; ne réalloue que si nécessaire.
+    /// Resizes (content reset to zero); only reallocates when needed.
     pub fn resize(&mut self, channels: usize, frames: usize) {
         self.channels = channels;
         self.frames = frames;
@@ -48,7 +48,7 @@ impl AudioBuffer {
         self.data.fill(0.0);
     }
 
-    /// Ajoute `other × gain` (mêmes dimensions).
+    /// Adds `other × gain` (same dimensions).
     pub fn add_from(&mut self, other: &AudioBuffer, gain: f32) {
         assert_eq!((self.channels, self.frames), (other.channels, other.frames));
         for (d, s) in self.data.iter_mut().zip(&other.data) {
@@ -56,12 +56,12 @@ impl AudioBuffer {
         }
     }
 
-    /// Crête absolue, tous canaux confondus.
+    /// Absolute peak, all channels combined.
     pub fn peak(&self) -> f32 {
         self.data.iter().fold(0.0, |m, s| m.max(s.abs()))
     }
 
-    /// Valeur efficace (RMS), tous canaux confondus.
+    /// Root-mean-square (RMS) value, all channels combined.
     pub fn rms(&self) -> f32 {
         if self.data.is_empty() {
             return 0.0;
@@ -69,7 +69,7 @@ impl AudioBuffer {
         (self.data.iter().map(|s| s * s).sum::<f32>() / self.data.len() as f32).sqrt()
     }
 
-    /// Échantillons entrelacés (L R L R…), pour l'export WAV.
+    /// Interleaved samples (L R L R…), for WAV export.
     pub fn interleaved(&self) -> Vec<f32> {
         let mut out = Vec::with_capacity(self.data.len());
         for i in 0..self.frames {
@@ -80,7 +80,7 @@ impl AudioBuffer {
         out
     }
 
-    /// Copie `src` (même nombre de canaux) à partir de l'échantillon `offset` de ce tampon.
+    /// Copies `src` (same number of channels) starting at sample `offset` of this buffer.
     pub fn write_at(&mut self, offset: usize, src: &AudioBuffer) {
         assert_eq!(self.channels, src.channels);
         let n = src.frames.min(self.frames.saturating_sub(offset));

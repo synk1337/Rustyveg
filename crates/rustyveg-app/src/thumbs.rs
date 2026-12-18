@@ -1,9 +1,8 @@
-//! Vignettes de la timeline, calculées en arrière-plan.
+//! Timeline thumbnails, computed in the background.
 //!
-//! Une vignette d'un fichier vidéo demande un décodage (un lancement de FFmpeg) : sur le fil de
-//! l'interface, chaque défilement la ferait saccader. Les demandes vont dans une pile (la plus
-//! récente d'abord : ce qui est à l'écran maintenant) traitée par deux fils ; l'interface affiche
-//! les vignettes à mesure qu'elles arrivent.
+//! A thumbnail of a video file requires decoding (launching FFmpeg): on the interface thread,
+//! every scroll would make it stutter. Requests go onto a stack (most recent first: what is on
+//! screen now), handled by two threads; the interface shows the thumbnails as they arrive.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -12,7 +11,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use rveg_video::{Rgba, VideoSource};
 use eframe::egui;
 
-/// (source, image) : la source est identifiée par l'adresse de son `Arc`.
+/// (source, frame): the source is identified by the address of its `Arc`.
 pub type Key = (usize, i64);
 
 struct Job {
@@ -35,7 +34,7 @@ pub struct Thumbs {
     pending: HashSet<Key>,
 }
 
-/// Demandes en attente au-delà desquelles les plus anciennes (hors écran) sont oubliées.
+/// Pending requests beyond which the oldest ones (off screen) are dropped.
 const MAX_QUEUE: usize = 64;
 const MAX_TEXTURES: usize = 3000;
 
@@ -45,7 +44,7 @@ impl Default for Thumbs {
         let (tx, done) = channel();
         for i in 0..2 {
             let (queue, tx): (_, Sender<_>) = (queue.clone(), tx.clone());
-            let _ = std::thread::Builder::new().name(format!("vignettes-{i}")).spawn(move || work(&queue, &tx));
+            let _ = std::thread::Builder::new().name(format!("thumbnails-{i}")).spawn(move || work(&queue, &tx));
         }
         Thumbs { queue, done, textures: HashMap::new(), pending: HashSet::new() }
     }
@@ -86,18 +85,18 @@ fn work(queue: &(Mutex<Queue>, Condvar), tx: &Sender<(Key, egui::ColorImage)>) {
 }
 
 impl Thumbs {
-    /// Range les vignettes arrivées ; à appeler une fois par image affichée.
+    /// Stores the thumbnails that have arrived; call once per displayed frame.
     pub fn receive(&mut self, ctx: &egui::Context) {
         while let Ok((key, img)) = self.done.try_recv() {
             self.pending.remove(&key);
-            self.textures.insert(key, ctx.load_texture("vignette", img, egui::TextureOptions::LINEAR));
+            self.textures.insert(key, ctx.load_texture("thumbnail", img, egui::TextureOptions::LINEAR));
         }
         if self.textures.len() > MAX_TEXTURES {
             self.textures.clear();
         }
     }
 
-    /// La vignette si elle est prête ; sinon elle est demandée.
+    /// The thumbnail if it is ready; otherwise it is requested.
     pub fn get(&mut self, ctx: &egui::Context, src: &Arc<dyn VideoSource>, index: i64, size: (u32, u32)) -> Option<&egui::TextureHandle> {
         let key = (Arc::as_ptr(src) as *const () as usize, index);
         if !self.textures.contains_key(&key) && self.pending.insert(key) {

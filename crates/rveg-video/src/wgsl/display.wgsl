@@ -1,9 +1,9 @@
-// Rustyveg — conversion d'une image rendue en pixels 8 bits pour l'écran de l'éditeur
-// (portage de `preview::display_rgb` et du signal HDR des oscilloscopes).
+// Rustyveg — conversion of a rendered frame to 8-bit pixels for the editor screen
+// (port of `preview::display_rgb` and of the scopes' HDR signal).
 //
-// Paramètres : 0 largeur, 1 hauteur, 2 mode (0 SDR, 1 aperçu HDR, 2 signal HDR), 3 étendue de
-// l'aperçu HDR, 4 valeur de la crête. Sortie : un mot par pixel, octets R, V, B, 255. Mode 2 :
-// `T` contient la table du signal (2048 valeurs de 0 à 255).
+// Parameters: 0 width, 1 height, 2 mode (0 SDR, 1 HDR preview, 2 HDR signal), 3 extent of the HDR
+// preview, 4 peak value. Output: one word per pixel, bytes R, G, B, 255. Mode 2: `T` holds the
+// signal table (2048 values from 0 to 255).
 
 struct Params { v: array<vec4<f32>, 64> }
 
@@ -35,7 +35,7 @@ fn display_decode(y: f32) -> f32 {
     return copysign(x, y);
 }
 
-/// `Hdr::to_sdr` : hautes lumières ramenées en douceur sous 1,0.
+/// `Hdr::to_sdr`: highlights gently brought back under 1.0.
 fn to_sdr(c: vec3<f32>) -> vec3<f32> {
     if (max(max(c.r, c.g), c.b) <= 0.887038) { return c; }
     let lin = vec3<f32>(display_decode(c.r), display_decode(c.g), display_decode(c.b));

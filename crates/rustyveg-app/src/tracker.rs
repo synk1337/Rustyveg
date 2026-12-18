@@ -1,8 +1,8 @@
-//! Suivi de mouvement des fenêtres de correction (panneau Couleur).
+//! Motion tracking of correction windows (Color panel).
 //!
-//! Le calcul tourne sur un fil à part (`rveg_engine::track_window`). Chaque image suivie entre
-//! dans le projet dès qu'elle arrive, et le curseur l'accompagne : on voit la fenêtre suivre
-//! l'objet dans l'aperçu. Tout le suivi forme une seule étape d'historique.
+//! The computation runs on a separate thread (`rveg_engine::track_window`). Each tracked frame enters
+//! the project as soon as it arrives, and the cursor follows it: you see the window follow
+//! the object in the preview. The whole track forms a single history step.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,14 +10,15 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Instant;
 
 use eframe::egui;
-use rveg_core::{Curve, Envelope, Keyframe, Time};
+use rveg_core::i18n::{decimal, n_};
+use rveg_core::{Curve, Envelope, Keyframe, Time, tr, trn};
 use rveg_engine::{Id, Project, TrackEnd, edit, event_frames, track_window};
 use rveg_video::secondary::Window;
 use rveg_video::tracking::{Allow, Motion};
 
 use crate::app::State;
 
-/// Une fenêtre de l'étalonnage d'un clip : (clip, couche, fenêtre).
+/// A window of a clip's grade: (clip, layer, window).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TrackTarget {
     pub event: Id,
@@ -25,12 +26,12 @@ pub struct TrackTarget {
     pub window: usize,
 }
 
-/// Suivi demandé depuis le panneau, lancé à la fin de l'image.
+/// Tracking requested from the panel, started at the end of the frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TrackRequest {
     pub target: TrackTarget,
     pub forward: bool,
-    /// Une seule image (sinon jusqu'au bord du clip).
+    /// A single frame (otherwise up to the clip's edge).
     pub single: bool,
 }
 
@@ -48,7 +49,7 @@ struct Job {
     started: Instant,
 }
 
-/// État du suivi : ce qu'il suit (taille, rotation), les demandes et le calcul en cours.
+/// Tracking state: what it tracks (size, rotation), the requests and the computation in progress.
 #[derive(Default)]
 pub struct Tracking {
     pub allow: Allow,
@@ -61,8 +62,8 @@ impl Tracking {
         self.job.is_some()
     }
 
-    /// Avancement du suivi de cette fenêtre : (images suivies, à suivre), sans l'image de
-    /// départ.
+    /// Progress of this window's tracking: (frames tracked, to track), without the starting
+    /// frame.
     pub fn progress(&self, target: TrackTarget) -> Option<(usize, usize)> {
         self.job.as_ref().filter(|j| j.target == target).map(|j| (j.done.saturating_sub(1), j.total.saturating_sub(1)))
     }
@@ -74,13 +75,13 @@ impl Tracking {
     }
 }
 
-/// Arrête le suivi en cours sur-le-champ : les images déjà suivies forment son étape
-/// d'historique (un Ctrl+Z pendant un suivi l'annule donc en entier). Renvoie `None` sans
-/// suivi en cours, sinon si cette étape a été enregistrée.
+/// Stops the tracking in progress right away: the frames already tracked form its history
+/// step (a Ctrl+Z during tracking therefore undoes all of it). Returns `None` when
+/// no tracking is in progress, otherwise whether that step was recorded.
 pub fn cancel(st: &mut State) -> Option<bool> {
     let job = st.tracking.job.take()?;
     job.stop.store(true, Ordering::Relaxed);
-    Some(st.doc.checkpoint("Suivre une fenêtre"))
+    Some(st.doc.checkpoint(n_("Track window")))
 }
 
 fn window_of(p: &Project, t: TrackTarget) -> Option<&Window> {
@@ -91,14 +92,14 @@ fn window_mut(p: &mut Project, t: TrackTarget) -> Option<&mut Window> {
     edit::video_event_mut(p, t.event)?.grade.as_mut()?.layers.get_mut(t.layer)?.windows.get_mut(t.window)
 }
 
-/// Garde les clés du suivi d'un seul côté de `at` (compris) : on refait le suivi de l'autre côté.
+/// Keeps the tracking keys on one side only of `at` (inclusive): the other side is tracked again.
 fn keep_side(track: &Option<Envelope<Motion>>, at: Time, before: bool) -> Option<Envelope<Motion>> {
     let keys: Vec<Keyframe<Motion>> = track.as_ref()?.keys().iter().filter(|k| if before { k.time <= at } else { k.time >= at }).cloned().collect();
     (!keys.is_empty()).then(|| Envelope::from_keys(keys))
 }
 
-/// Lance les suivis demandés et range les images suivies. Appelé à la fin de chaque image de
-/// l'interface.
+/// Starts the requested tracks and stores the tracked frames. Called at the end of each frame of
+/// the interface.
 pub fn poll(st: &mut State, ctx: &egui::Context) {
     for r in std::mem::take(&mut st.tracking.requests) {
         start(st, r, ctx);
@@ -114,7 +115,7 @@ pub fn poll(st: &mut State, ctx: &egui::Context) {
             Ok(Msg::Key { local, motion, done, total }) => {
                 let Some(w) = window_mut(&mut st.doc.project, job.target) else {
                     job.stop.store(true, Ordering::Relaxed);
-                    st.status = "Suivi interrompu : la fenêtre n'existe plus.".into();
+                    st.status = tr!("Tracking interrupted: the window no longer exists.").into();
                     st.doc.touch();
                     return;
                 };
@@ -147,16 +148,16 @@ pub fn poll(st: &mut State, ctx: &egui::Context) {
         ctx.request_repaint();
         return;
     };
-    st.doc.checkpoint("Suivre une fenêtre");
+    st.doc.checkpoint(n_("Track window"));
     let frames = job.done.saturating_sub(1);
     let rate = st.doc.project.settings.frame_rate;
-    let secs = format!("{:.1}", job.started.elapsed().as_secs_f64()).replace('.', ",");
+    let secs = decimal(job.started.elapsed().as_secs_f64(), 1);
     st.status = match end {
-        TrackEnd::Done if frames == 0 => "Rien à suivre de ce côté : le curseur est au bord du clip.".into(),
-        TrackEnd::Done if frames == 1 => "Fenêtre suivie d'une image.".into(),
-        TrackEnd::Done => format!("Fenêtre suivie sur {frames} images ({secs} s)."),
-        TrackEnd::Stopped => format!("Suivi arrêté après {frames} images."),
-        TrackEnd::Lost(t) => format!("Suivi perdu à {} : l'objet est sorti, caché ou trop changé. Replacez la fenêtre sur lui et relancez.", rate.timecode(t)),
+        TrackEnd::Done if frames == 0 => tr!("Nothing to track in this direction: the cursor is at the edge of the clip.").into(),
+        TrackEnd::Done if frames == 1 => tr!("Window tracked over one frame.").into(),
+        TrackEnd::Done => trn!("Window tracked over {n} frame ({secs} s).", "Window tracked over {n} frames ({secs} s).", frames, secs = secs),
+        TrackEnd::Stopped => trn!("Tracking stopped after {n} frame.", "Tracking stopped after {n} frames.", frames),
+        TrackEnd::Lost(t) => tr!("Tracking lost at {time}: the object left the frame, got hidden or changed too much. Put the window back on it and track again.", time = rate.timecode(t)),
     };
 }
 
@@ -170,11 +171,11 @@ fn start(st: &mut State, r: TrackRequest, ctx: &egui::Context) {
     let Some((first, last)) = event_frames(&e, rate) else { return };
     let from = st.cursor;
     let count = r.single.then_some(1);
-    // Images à suivre, point de départ compris (comme `track_window`).
+    // Frames to track, starting point included (as in `track_window`).
     let f0 = rate.frame_at(from).clamp(first, last);
     let reach = count.map_or(i64::MAX / 4, |n| n as i64);
     let total = if r.forward { last.min(f0 + reach) - f0 + 1 } else { f0 - first.max(f0 - reach) + 1 };
-    // Le suivi déjà fait au-delà du point de départ, dans le sens du suivi, est refait.
+    // Tracking already done beyond the starting point, in the tracking direction, is redone.
     let local0 = (rate.time_of_frame(f0) - e.start).max(Time::ZERO);
     if let Some(w) = window_mut(&mut st.doc.project, r.target) {
         let kept = keep_side(&w.track, local0, r.forward);
@@ -196,7 +197,7 @@ fn start(st: &mut State, r: TrackRequest, ctx: &egui::Context) {
         ctx.request_repaint();
     });
     st.tracking.job = Some(Job { target: r.target, stop, rx, done: 0, total: total as usize, started: Instant::now() });
-    st.status = "Suivi de la fenêtre… (Échap arrête)".into();
+    st.status = tr!("Tracking the window… (Esc stops)").into();
 }
 
 #[cfg(test)]

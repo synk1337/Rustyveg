@@ -1,10 +1,10 @@
-//! Import et export des médias par FFmpeg, **hors processus**.
+//! Media import and export through FFmpeg, **out of process**.
 //!
-//! Rustyveg ne lie pas les bibliothèques FFmpeg : il lance `ffprobe` et `ffmpeg` et échange des
-//! images brutes par des tubes. Conséquences :
-//! - un fichier corrompu ou un décodeur qui plante ne peut pas faire tomber l'éditeur ;
-//! - aucune contrainte de licence liée à l'édition de liens, FFmpeg se met à jour séparément ;
-//! - tous les formats que FFmpeg sait lire (MP4, MOV, MKV, AVCHD, images, MP3, FLAC…).
+//! Rustyveg doesn't link the FFmpeg libraries: it launches `ffprobe` and `ffmpeg` and exchanges
+//! raw frames through pipes. Consequences:
+//! - a corrupt file or a crashing decoder can't bring the editor down;
+//! - no licensing constraint tied to linking, and FFmpeg is updated separately;
+//! - every format FFmpeg can read (MP4, MOV, MKV, AVCHD, images, MP3, FLAC…).
 
 mod audio;
 mod encode;
@@ -25,17 +25,17 @@ pub use probe::{AudioInfo, MediaInfo, VideoInfo, probe};
 pub use tools::{NO_FFMPEG, Tools, tools};
 pub use video::{FfmpegVideo, StillImage};
 
-/// Un fichier ouvert : ses flux prêts pour le moteur.
+/// An open file: its streams ready for the engine.
 pub struct Opened {
     pub info: MediaInfo,
     pub video: Option<Arc<dyn VideoSource>>,
     pub audio: Option<Arc<dyn AudioSource>>,
-    /// Problème non bloquant (piste audio illisible alors que l'image l'est…).
+        /// Non-blocking problem (unreadable audio track while the picture is readable…).
     pub warning: Option<String>,
 }
 
-/// Ouvre un fichier : l'audio est décodé à `sample_rate` / `channels` (ceux du projet), une image
-/// fixe prend la cadence du projet `project_rate`.
+/// Opens a file: audio is decoded at `sample_rate` / `channels` (the project's), a still
+/// image takes the project's frame rate `project_rate`.
 pub fn open(path: &Path, sample_rate: u32, channels: usize, project_rate: FrameRate) -> Result<Opened, String> {
     let info = probe(path)?;
     let video: Option<Arc<dyn VideoSource>> = match &info.video {
@@ -56,7 +56,7 @@ pub fn open(path: &Path, sample_rate: u32, channels: usize, project_rate: FrameR
 
 #[cfg(test)]
 mod tests {
-    //! Tests de bout en bout : ils fabriquent de vrais fichiers avec FFmpeg (ignorés sans lui).
+        //! End-to-end tests: they build real files with FFmpeg (ignored without it).
 
     use std::path::PathBuf;
     use std::process::Stdio;
@@ -79,31 +79,31 @@ mod tests {
         assert!(ok, "ffmpeg {args:?}");
     }
 
-    /// Image n° n de la rampe : gris (16 + 3n) / 255 (3 niveaux par image : l'aller-retour YUV peut en décaler 1).
+        /// Frame no. n of the ramp: gray (16 + 3n) / 255 (3 levels per frame: the YUV round trip can shift it by 1).
     fn ramp_index(f: &Frame) -> i64 {
         let p = f.get(f.width() / 2, f.height() / 2);
         ((p.g * 255.0 - 16.0) / 3.0).round() as i64
     }
 
-    /// Chaque saut, avec un décodeur neuf, tombe sur la bonne image ; vignettes comprises.
+        /// Each seek, with a fresh decoder, lands on the right frame; thumbnails included.
     fn check_every_seek(path: &std::path::Path, frames: i64) {
         let info = probe(path).unwrap().video.unwrap();
         assert_eq!(info.frame_count(), frames, "{}", path.display());
         for n in (0..frames).step_by(3).chain([frames - 1]) {
             let fresh = FfmpegVideo::new(path, info.clone());
-            assert_eq!(ramp_index(&fresh.frame(n)), n, "{} : image {n}", path.display());
-            assert_eq!(ramp_index(&fresh.thumbnail(n, 16, 12)), n, "{} : vignette {n}", path.display());
+            assert_eq!(ramp_index(&fresh.frame(n)), n, "{}: frame {n}", path.display());
+            assert_eq!(ramp_index(&fresh.thumbnail(n, 16, 12)), n, "{}: thumbnail {n}", path.display());
         }
     }
 
     #[test]
     fn seeking_lands_on_the_exact_frame_whatever_the_encoder() {
         let Some(d) = dir() else { return };
-        // Fichier de FFmpeg (x264, images B) à 29,97 im/s.
+        // FFmpeg file (x264, B-frames) at 29.97 fps.
         let lavfi = d.join("rampe-2997.mp4");
         ffmpeg(&["-f", "lavfi", "-i", "color=c=black:s=64x48:r=30000/1001:d=2.5,format=gray,geq=lum='16+3*N'", "-c:v", "libx264", "-qp", "0", "-g", "12", "-bf", "3", "-pix_fmt", "yuv420p", lavfi.to_str().unwrap()]);
         check_every_seek(&lavfi, 75);
-        // Fichier de notre propre export (timebase et liste d'édition différentes).
+        // File from our own export (different timebase and edit list).
         let ours = d.join("rampe-export.mp4");
         let mut enc = Encoder::start(&ours, 64, 48, FrameRate::FPS_25, None, &EncodeOptions { crf: 0, ..Default::default() }).unwrap();
         for n in 0..60 {
@@ -117,12 +117,12 @@ mod tests {
     #[test]
     fn a_thousand_frames_per_second_stay_exact() {
         let Some(d) = dir() else { return };
-        // Enregistrement à très haute cadence (jeu, caméra rapide) : 75 images en 75 ms.
+        // Very high frame rate recording (game, fast camera): 75 frames in 75 ms.
         let lavfi = d.join("rampe-1000.mp4");
         ffmpeg(&["-f", "lavfi", "-i", "color=c=black:s=64x48:r=1000:d=0.075,format=gray,geq=lum='16+3*N'", "-c:v", "libx264", "-qp", "0", "-g", "12", "-bf", "3", "-pix_fmt", "yuv420p", lavfi.to_str().unwrap()]);
         assert_eq!(probe(&lavfi).unwrap().video.unwrap().frame_rate, FrameRate::new(1000, 1));
         check_every_seek(&lavfi, 75);
-        // Notre export à 1000 im/s se relit à 1000 im/s, image par image.
+        // Our export at 1000 fps reads back at 1000 fps, frame by frame.
         let ours = d.join("rampe-export-1000.mp4");
         let mut enc = Encoder::start(&ours, 64, 48, FrameRate::new(1000, 1), None, &EncodeOptions { crf: 0, ..Default::default() }).unwrap();
         for n in 0..60 {
@@ -136,9 +136,9 @@ mod tests {
 
     #[test]
     fn random_access_is_frame_exact() {
-        let Some(d) = dir() else { return eprintln!("FFmpeg absent : test ignoré") };
+        let Some(d) = dir() else { return eprintln!("FFmpeg missing: test skipped") };
         let path = d.join("rampe.mp4");
-        // 80 images, une image clé toutes les 25, images B : le cas difficile pour les sauts.
+        // 80 frames, a keyframe every 25, B-frames: the hard case for seeking.
         ffmpeg(&["-f", "lavfi", "-i", "color=c=black:s=64x48:r=30,format=gray,geq=lum='16+3*N'", "-c:v", "libx264", "-qp", "0", "-frames:v", "80", "-g", "25", "-bf", "2", "-pix_fmt", "yuv420p", path.to_str().unwrap()]);
         let opened = open(&path, 48_000, 2, FrameRate::FPS_30).unwrap();
         let info = opened.info.video.clone().unwrap();
@@ -147,25 +147,25 @@ mod tests {
         assert!(opened.audio.is_none());
         let video = FfmpegVideo::new(&path, info);
         for n in [0, 1, 2, 3, 60, 61, 59, 24, 25, 26, 79, 10, 78, 5, 70] {
-            assert_eq!(ramp_index(&video.frame(n)), n, "image {n}");
+            assert_eq!(ramp_index(&video.frame(n)), n, "frame {n}");
         }
-        // Au-delà de la fin : la dernière image.
+        // Past the end: the last frame.
         assert_eq!(ramp_index(&video.frame(500)), 79);
-        // Lecture vers l'avant : un seul processus de décodage.
+        // Forward playback: a single decoding process.
         let before = video.spawns();
         for n in 20..50 {
             assert_eq!(ramp_index(&video.frame(n)), n);
         }
-        assert!(video.spawns() <= before + 1, "{} lancements", video.spawns() - before);
-        // Deux endroits du même fichier lus en alternance (fondu entre deux morceaux d'un clip) :
-        // un décodeur chacun, pas un lancement par image.
+        assert!(video.spawns() <= before + 1, "{} spawns", video.spawns() - before);
+        // Two places in the same file read alternately (crossfade between two pieces of a clip):
+        // one decoder each, not one launch per frame.
         let before = video.spawns();
         for k in 0..20 {
             assert_eq!(ramp_index(&video.frame(50 + k)), 50 + k);
             assert_eq!(ramp_index(&video.frame(5 + k)), 5 + k);
         }
-        assert!(video.spawns() <= before + 2, "{} lancements", video.spawns() - before);
-        // Vignette : décodage à part, réduit à la taille demandée.
+        assert!(video.spawns() <= before + 2, "{} spawns", video.spawns() - before);
+        // Thumbnail: separate decode, shrunk to the requested size.
         let thumb = video.thumbnail(33, 16, 12);
         assert_eq!(thumb.size(), (16, 12));
         assert_eq!(ramp_index(&thumb), 33);
@@ -180,11 +180,11 @@ mod tests {
         assert!(opened.video.is_none());
         let audio = opened.audio.unwrap();
         let d = audio.duration().unwrap().seconds();
-        assert!((d - 1.0).abs() < 0.03, "durée {d}");
+        assert!((d - 1.0).abs() < 0.03, "length {d}");
         let mut buf = AudioBuffer::new(2, 24_000);
         audio.read(12_000, &mut buf);
         let rms = buf.rms();
-        // Sinus d'amplitude 1/8 (celui de FFmpeg), au même niveau sur les deux canaux.
+        // Sine of amplitude 1/8 (FFmpeg's), at the same level on both channels.
         assert!((rms - 0.125 / 2f32.sqrt()).abs() < 0.005, "rms {rms}");
         assert!((buf.channel(0)[100] - buf.channel(1)[100]).abs() < 1e-6);
     }
@@ -225,7 +225,7 @@ mod tests {
             assert!(info.audio.is_some());
             let video = FfmpegVideo::new(&path, v);
             let p = video.frame(20).get(10, 10);
-            assert!((p.g * 255.0 - 136.0).abs() < 4.0, "{codec:?} : {}", p.g * 255.0);
+            assert!((p.g * 255.0 - 136.0).abs() < 4.0, "{codec:?}: {}", p.g * 255.0);
             let back = open(&path, 48_000, 2, FrameRate::FPS_30).unwrap().audio.unwrap();
             assert!((back.duration().unwrap() - Time::from_seconds(1.0)).seconds().abs() < 0.05);
         }

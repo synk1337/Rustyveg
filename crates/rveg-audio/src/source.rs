@@ -1,13 +1,14 @@
-//! Médias audio et générateurs.
+//! Audio media and generators.
 //!
-//! [`AudioSource`] est, comme pour la vidéo, un accès **aléatoire** : lire l'échantillon `n` ne
-//! dépend pas de ce qui a été lu avant. Le décodeur FFmpeg l'implémentera ; la démo utilise un
-//! petit synthétiseur et des bruitages (SFX) calculés en mémoire.
+//! [`AudioSource`] is, as for video, **random** access: reading sample `n` does not depend on
+//! what was read before. The FFmpeg decoder will implement it; the demo uses a small synthesizer
+//! and sound effects (SFX) computed in memory.
 
 use std::f32::consts::{PI, TAU};
 use std::fmt::Debug;
 use std::sync::Arc;
 
+use rveg_core::i18n::n_;
 use rveg_core::{ParamSpec, Params, PluginInfo, Time};
 
 use crate::AudioBuffer;
@@ -15,14 +16,14 @@ use crate::AudioBuffer;
 pub trait AudioSource: Debug + Send + Sync {
     fn sample_rate(&self) -> u32;
     fn channels(&self) -> usize;
-    /// Durée ; `None` pour un générateur sans fin.
+    /// Duration; `None` for an endless generator.
     fn duration(&self) -> Option<Time>;
-    /// Remplit `out` (qui a `self.channels()` canaux) à partir de l'échantillon `start`.
-    /// Hors du média (avant 0 ou après la fin) : silence.
+    /// Fills `out` (which has `self.channels()` channels) starting at sample `start`.
+    /// Outside the media (before 0 or after the end): silence.
     fn read(&self, start: i64, out: &mut AudioBuffer);
 }
 
-/// Clip en mémoire (fichier son déjà décodé, bruitage synthétisé…).
+/// In-memory clip (already decoded sound file, synthesized sound effect…).
 #[derive(Debug, Clone)]
 pub struct Clip {
     pub sample_rate: u32,
@@ -54,7 +55,7 @@ impl AudioSource for Clip {
     }
 }
 
-/// Note du synthétiseur : départ et durée en secondes, numéro MIDI, vélocité 0..1.
+/// Synthesizer note: start and duration in seconds, MIDI number, velocity 0..1.
 #[derive(Debug, Clone, Copy)]
 pub struct Note {
     pub start: f32,
@@ -63,13 +64,13 @@ pub struct Note {
     pub velocity: f32,
 }
 
-/// Petit synthétiseur sans état (chaque échantillon est calculé depuis le temps absolu) :
-/// des notes en dents de scie douces + une grosse caisse. Suffisant pour une musique de démo.
+/// Small stateless synthesizer (each sample is computed from the absolute time): soft sawtooth
+/// notes + a kick drum. Enough for demo music.
 #[derive(Debug, Clone)]
 pub struct Synth {
     pub sample_rate: u32,
     pub notes: Vec<Note>,
-    /// Instants (s) des coups de grosse caisse.
+    /// Instants (s) of the kick drum hits.
     pub kicks: Vec<f32>,
     pub length: f32,
 }
@@ -98,7 +99,7 @@ impl Synth {
         if !(0.0..0.45).contains(&local) {
             return 0.0;
         }
-        // Balayage exponentiel 150 → 45 Hz : la phase est l'intégrale exacte de la fréquence.
+        // Exponential sweep 150 → 45 Hz: the phase is the exact integral of the frequency.
         let (f0, f1, tau) = (150.0, 45.0, 0.04);
         let phase = TAU * (f1 * local + (f0 - f1) * tau * (1.0 - (-local / tau).exp()));
         phase.sin() * (-local / 0.12).exp() * 0.7
@@ -119,7 +120,7 @@ impl AudioSource for Synth {
         out.clear();
         let sr = self.sample_rate as f32;
         let (t0, t1) = (start as f32 / sr, (start + out.frames() as i64) as f32 / sr);
-        // Seules les notes qui sonnent dans ce bloc sont calculées.
+        // Only the notes sounding in this block are computed.
         let notes: Vec<&Note> =
             self.notes.iter().filter(|n| n.start < t1 && n.start + n.length + RELEASE > t0).collect();
         let kicks: Vec<f32> = self.kicks.iter().copied().filter(|k| *k < t1 && k + 0.45 > t0).collect();
@@ -130,7 +131,7 @@ impl AudioSource for Synth {
                 continue;
             }
             let kick: f32 = kicks.iter().map(|k| Synth::kick_sample(*k, t)).sum();
-            // Léger désaccord gauche/droite pour élargir la stéréo.
+            // Slight left/right detune to widen the stereo image.
             let l: f32 = notes.iter().map(|n| Synth::note_sample(n, t, 0.998)).sum();
             let r: f32 = notes.iter().map(|n| Synth::note_sample(n, t, 1.002)).sum();
             chans[0][i] = l + kick;
@@ -141,7 +142,7 @@ impl AudioSource for Synth {
     }
 }
 
-/// Générateur de bruit blanc déterministe (xorshift32).
+/// Deterministic white-noise generator (xorshift32).
 struct Noise(u32);
 
 impl Noise {
@@ -153,18 +154,18 @@ impl Noise {
     }
 }
 
-/// Bruitages synthétisés : l'équivalent des fichiers `.wav` d'une banque de SFX.
+/// Synthesized sound effects: the equivalent of the `.wav` files of an SFX library.
 pub mod sfx {
     use super::*;
 
-    /// « Whoosh » : bruit filtré passe-bande dont la fréquence monte puis redescend, avec un
-    /// panoramique de gauche à droite. Le pic d'énergie est au milieu du clip.
+    /// "Whoosh": band-pass filtered noise whose frequency rises then falls again, with a left-to-right
+    /// pan. The energy peak is in the middle of the clip.
     pub fn whoosh(sample_rate: u32, seconds: f32, seed: u32) -> Clip {
         let n = (seconds * sample_rate as f32) as usize;
         let sr = sample_rate as f32;
         let mut data = AudioBuffer::new(2, n);
         let mut noise = Noise(seed.max(1));
-        // Filtre à variables d'état (Chamberlin), bande passante modulée.
+        // State-variable filter (Chamberlin), modulated bandwidth.
         let (mut low, mut band) = (0.0f32, 0.0f32);
         let q = 0.35;
         for i in 0..n {
@@ -177,14 +178,14 @@ pub mod sfx {
             let high = input - low - q * band;
             band += f * high;
             let s = band * bell * 0.9;
-            let pan = x; // 0 = gauche, 1 = droite
+            let pan = x; // 0 = left, 1 = right
             data.channel_mut(0)[i] = s * (1.0 - pan).sqrt();
             data.channel_mut(1)[i] = s * pan.sqrt();
         }
         Clip { sample_rate, data }
     }
 
-    /// « Impact » : coup grave (balayage descendant) + claquement de bruit + queue.
+    /// "Impact": low thump (descending sweep) + noise crack + tail.
     pub fn impact(sample_rate: u32, seconds: f32, seed: u32) -> Clip {
         let n = (seconds * sample_rate as f32) as usize;
         let sr = sample_rate as f32;
@@ -206,7 +207,8 @@ pub mod sfx {
     }
 }
 
-/// Arpège à `bpm` sur Am – F – C – G (croches), basse tenue et grosse caisse à chaque temps.
+/// Arpeggio at `bpm` over Am – F – C – G (eighth notes), sustained bass and a kick drum on every
+/// beat.
 pub fn demo_song(sample_rate: u32, seconds: f32, bpm: f32) -> Synth {
     let beat = 60.0 / bpm.max(20.0);
     let chords: [[u8; 4]; 4] = [[57, 60, 64, 69], [53, 57, 60, 65], [60, 64, 67, 72], [55, 59, 62, 67]];
@@ -226,7 +228,7 @@ pub fn demo_song(sample_rate: u32, seconds: f32, bpm: f32) -> Synth {
     Synth { sample_rate, notes, kicks, length: seconds }
 }
 
-/// Sinusoïde pure (tonalité de test, « bip » de censure).
+/// Pure sine wave (test tone, censorship "bleep").
 #[derive(Debug, Clone)]
 pub struct Tone {
     pub sample_rate: u32,
@@ -251,7 +253,7 @@ impl AudioSource for Tone {
         for ch in out.channels_mut() {
             for (i, s) in ch.iter_mut().enumerate() {
                 let n = start + i as i64;
-                // Phase calculée en f64 depuis l'index absolu : pas de dérive sur les longs fichiers.
+                // Phase computed in f64 from the absolute index: no drift on long files.
                 *s = if (0..len).contains(&n) {
                     self.amplitude * (std::f64::consts::TAU * self.freq as f64 * n as f64 / sr).sin() as f32
                 } else {
@@ -262,7 +264,7 @@ impl AudioSource for Tone {
     }
 }
 
-/// Générateur audio sous forme de plug-in.
+/// Audio generator as a plug-in.
 pub trait AudioGenerator: Debug + Send + Sync {
     fn info(&self) -> &'static PluginInfo;
     fn create(&self, p: &Params, sample_rate: u32) -> Arc<dyn AudioSource>;
@@ -285,48 +287,48 @@ impl AudioGenerator for BuiltinGenerator {
 
 static WHOOSH: PluginInfo = PluginInfo {
     id: "rveg.gen.whoosh",
-    name: "Whoosh",
-    category: "Bruitages",
+    name: n_("Whoosh"),
+    category: n_("Sound effects"),
     params: &[
-        ParamSpec::float("length", "Durée", "s", 0.05, 10.0, 0.9),
-        ParamSpec::float("seed", "Variante", "", 1.0, 9999.0, 7.0),
+        ParamSpec::float("length", n_("Length"), n_("s"), 0.05, 10.0, 0.9),
+        ParamSpec::float("seed", n_("Variation"), "", 1.0, 9999.0, 7.0),
     ],
 };
 static IMPACT: PluginInfo = PluginInfo {
     id: "rveg.gen.impact",
-    name: "Impact",
-    category: "Bruitages",
+    name: n_("Impact"),
+    category: n_("Sound effects"),
     params: &[
-        ParamSpec::float("length", "Durée", "s", 0.05, 10.0, 1.4),
-        ParamSpec::float("seed", "Variante", "", 1.0, 9999.0, 11.0),
+        ParamSpec::float("length", n_("Length"), n_("s"), 0.05, 10.0, 1.4),
+        ParamSpec::float("seed", n_("Variation"), "", 1.0, 9999.0, 11.0),
     ],
 };
 static TONE: PluginInfo = PluginInfo {
     id: "rveg.gen.tone",
-    name: "Tonalité",
-    category: "Générateurs",
+    name: n_("Tone"),
+    category: n_("Generators"),
     params: &[
-        ParamSpec::float("freq", "Fréquence", "Hz", 20.0, 20000.0, 1000.0),
-        ParamSpec::float("level", "Niveau", "dB", -96.0, 0.0, -12.0),
-        ParamSpec::float("length", "Durée", "s", 0.05, 3600.0, 5.0),
+        ParamSpec::float("freq", n_("Frequency"), n_("Hz"), 20.0, 20000.0, 1000.0),
+        ParamSpec::float("level", n_("Level"), n_("dB"), -96.0, 0.0, -12.0),
+        ParamSpec::float("length", n_("Length"), n_("s"), 0.05, 3600.0, 5.0),
     ],
 };
 static SONG: PluginInfo = PluginInfo {
     id: "rveg.gen.demo_song",
-    name: "Musique de démonstration",
-    category: "Générateurs",
+    name: n_("Demo music"),
+    category: n_("Generators"),
     params: &[
-        ParamSpec::float("length", "Durée", "s", 1.0, 600.0, 12.0),
-        ParamSpec::float("bpm", "Tempo", "BPM", 40.0, 240.0, 120.0),
+        ParamSpec::float("length", n_("Length"), n_("s"), 1.0, 600.0, 12.0),
+        ParamSpec::float("bpm", n_("Tempo"), n_("BPM"), 40.0, 240.0, 120.0),
     ],
 };
 
-/// Tous les générateurs audio intégrés.
+/// All the built-in audio generators.
 pub fn builtin() -> Vec<Arc<dyn AudioGenerator>> {
     let g = |info: &'static PluginInfo, create: fn(&Params, u32) -> Arc<dyn AudioSource>| -> Arc<dyn AudioGenerator> {
         Arc::new(BuiltinGenerator { info, create })
     };
-    // Les paramètres d'un générateur ne sont pas animés : ils sont lus à t = 0.
+    // A generator's parameters are not animated: they are read at t = 0.
     const Z: Time = Time::ZERO;
     vec![
         g(&WHOOSH, |p, sr| Arc::new(sfx::whoosh(sr, p.float("length", Z), p.float("seed", Z) as u32))),
@@ -386,7 +388,7 @@ mod tests {
     fn sfx_are_audible_and_bounded() {
         for clip in [sfx::whoosh(48_000, 0.8, 3), sfx::impact(48_000, 1.0, 5)] {
             let p = clip.data.peak();
-            assert!(p > 0.05 && p < 4.0, "crête {p}");
+            assert!(p > 0.05 && p < 4.0, "peak {p}");
             assert!(clip.data.interleaved().iter().all(|s| s.is_finite()));
         }
     }

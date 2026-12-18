@@ -1,6 +1,6 @@
 [package]
 name = "rustyveg-app"
-description = "Rustyveg : l'application de montage (timeline, aperçu, lecture)"
+description = "Rustyveg: the video editor application (timeline, preview, playback)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

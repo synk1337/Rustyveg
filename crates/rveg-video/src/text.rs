@@ -1,5 +1,5 @@
-//! Police bitmap 5×7 minimale (titres de la démo, incrustation du code temporel).
-//! Majuscules sans accents, chiffres et ponctuation courante ; les minuscules sont converties.
+//! Minimal 5×7 bitmap font (demo titles, timecode overlay).
+//! Uppercase letters without accents, digits and common punctuation; lowercase is converted.
 
 use crate::draw::fill_rect;
 use crate::{Frame, Rgba};
@@ -7,18 +7,18 @@ use crate::{Frame, Rgba};
 const GLYPH_W: i64 = 5;
 const ADVANCE: i64 = 6;
 
-/// Largeur en pixels d'un texte dessiné à l'échelle `scale`.
+/// Width in pixels of a text drawn at `scale`.
 pub fn text_width(text: &str, scale: u32) -> u32 {
     let n = text.chars().count() as u32;
     if n == 0 { 0 } else { (n * ADVANCE as u32 - 1) * scale }
 }
 
-/// Hauteur en pixels d'une ligne de texte.
+/// Height in pixels of a line of text.
 pub fn text_height(scale: u32) -> u32 {
     7 * scale
 }
 
-/// Dessine `text` avec son coin supérieur gauche en `(x, y)`.
+/// Draws `text` with its top-left corner at `(x, y)`.
 pub fn draw_text(frame: &mut Frame, x: i64, y: i64, scale: u32, color: Rgba, text: &str) {
     let s = scale as i64;
     for (i, ch) in text.chars().enumerate() {
@@ -36,7 +36,12 @@ pub fn draw_text(frame: &mut Frame, x: i64, y: i64, scale: u32, color: Rgba, tex
     }
 }
 
-/// Texte sur un cartouche semi-transparent (lisible sur n'importe quel fond).
+/// Whether the font has a glyph for every character of `text` (spaces included).
+pub fn can_draw(text: &str) -> bool {
+    text.chars().all(|c| c == ' ' || glyph(c.to_ascii_uppercase()) != [0; 7])
+}
+
+/// Text on a semi-transparent plate (readable on any background).
 pub fn draw_label(frame: &mut Frame, x: i64, y: i64, scale: u32, color: Rgba, text: &str) {
     let pad = 2 * scale as i64;
     let (w, h) = (text_width(text, scale) as i64, text_height(scale) as i64);

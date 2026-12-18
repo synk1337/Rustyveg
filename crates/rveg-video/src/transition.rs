@@ -1,13 +1,14 @@
-//! Transitions vidéo (priorité n°4).
+//! Video transitions (priority #4).
 //!
-//! Comme dans Vegas, une transition vit dans le **chevauchement** de deux événements d'une même
-//! piste : `a` est l'événement sortant, `b` l'entrant, `progress` va de 0 (tout `a`) à 1 (tout `b`).
-//! Sans transition choisie, le chevauchement est un fondu enchaîné.
+//! As in Vegas, a transition lives in the **overlap** of two events on the same track: `a` is the
+//! outgoing event, `b` the incoming one, `progress` goes from 0 (all `a`) to 1 (all `b`).
+//! With no transition chosen, the overlap is a crossfade.
 
 use std::f32::consts::{PI, TAU};
 use std::fmt::Debug;
 use std::sync::Arc;
 
+use rveg_core::i18n::n_;
 use rveg_core::{ParamSpec, Params, PluginInfo};
 
 use crate::fx::FxContext;
@@ -23,26 +24,26 @@ pub enum Direction {
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub enum Transition {
-    /// Fondu enchaîné (« Cross Fade », défaut des chevauchements).
+    /// Crossfade ("Cross Fade", the default for overlaps).
     CrossFade,
-    /// Fondu par une couleur (fondu au noir, flash blanc…).
+    /// Fade through a color (fade to black, white flash…).
     DipToColor { color: Rgba },
-    /// Volet linéaire ; `angle` en degrés (0 = de gauche à droite), `feather` en fraction d'écran.
+    /// Linear wipe; `angle` in degrees (0 = left to right), `feather` as a fraction of the screen.
     LinearWipe { angle: f32, feather: f32 },
-    /// Iris circulaire qui s'ouvre depuis le centre.
+    /// Circular iris opening from the center.
     Iris { feather: f32 },
-    /// Volet d'horloge, dans le sens horaire depuis midi ; `feather` en fraction de tour.
+    /// Clock wipe, clockwise from twelve o'clock; `feather` as a fraction of a turn.
     ClockWipe { feather: f32 },
-    /// `b` pousse `a` hors de l'écran dans la direction donnée.
+    /// `b` pushes `a` off the screen in the given direction.
     Push { direction: Direction },
-    /// Zoom avant dans `a`, puis `b` arrive en dézoomant, avec flou radial (très utilisé en edit).
+    /// Zoom in on `a`, then `b` arrives zooming out, with radial blur (widely used in editing).
     Zoom { amount: f32, blur_samples: u32 },
 }
 
 impl Transition {
-    /// Mélange `a` et `b` (même taille) à l'avancement `progress ∈ [0, 1]`.
+    /// Blends `a` and `b` (same size) at progress `progress ∈ [0, 1]`.
     pub fn apply(&self, a: &Frame, b: &Frame, progress: f32) -> Frame {
-        assert_eq!(a.size(), b.size(), "les deux images d'une transition ont la taille du projet");
+        assert_eq!(a.size(), b.size(), "both frames of a transition have the project size");
         let p = progress.clamp(0.0, 1.0);
         let (w, h) = a.size();
         let (wf, hf) = (w as f32, h as f32);
@@ -57,7 +58,7 @@ impl Transition {
             }
             Transition::LinearWipe { angle, feather } => {
                 let (sin, cos) = angle.to_radians().sin_cos();
-                // Coordonnées normalisées par la hauteur pour un angle visuellement juste.
+                // Coordinates normalized by the height for a visually correct angle.
                 let aspect = wf / hf;
                 let reach = 0.5 * (cos.abs() * aspect + sin.abs());
                 let f = feather.max(1e-4);
@@ -131,17 +132,17 @@ fn smooth(x: f32) -> f32 {
     x * x * (3.0 - 2.0 * x)
 }
 
-/// Transition sous forme de plug-in (identifiant + paramètres déclarés).
+/// Transition as a plug-in (id + declared parameters).
 pub trait TransitionFx: Debug + Send + Sync {
     fn info(&self) -> &'static PluginInfo;
     fn apply(&self, a: &Frame, b: &Frame, progress: f32, p: &Params, ctx: &FxContext) -> Frame;
-    /// La transition intégrée équivalente, que le moteur GPU sait rendre (None : processeur).
+    /// The equivalent built-in transition that the GPU engine can render (None: CPU).
     fn builtin(&self, _p: &Params, _ctx: &FxContext) -> Option<Transition> {
         None
     }
 }
 
-/// Plug-in intégré : construit la [`Transition`] à partir des paramètres.
+/// Built-in plug-in: builds the [`Transition`] from the parameters.
 #[derive(Debug)]
 pub struct BuiltinTransition {
     info: &'static PluginInfo,
@@ -160,55 +161,55 @@ impl TransitionFx for BuiltinTransition {
     }
 }
 
-/// Identifiant de la transition par défaut d'un chevauchement.
+/// Id of the default transition of an overlap.
 pub const CROSSFADE_ID: &str = "rveg.crossfade";
 
-static CROSSFADE: PluginInfo = PluginInfo { id: CROSSFADE_ID, name: "Fondu enchaîné", category: "Fondu", params: &[] };
+static CROSSFADE: PluginInfo = PluginInfo { id: CROSSFADE_ID, name: n_("Crossfade"), category: n_("Dissolve"), params: &[] };
 static DIP: PluginInfo = PluginInfo {
     id: "rveg.dip_to_color",
-    name: "Fondu par une couleur",
-    category: "Fondu",
-    params: &[ParamSpec::color("color", "Couleur", [0.0, 0.0, 0.0, 1.0])],
+    name: n_("Dip to color"),
+    category: n_("Dissolve"),
+    params: &[ParamSpec::color("color", n_("Color"), [0.0, 0.0, 0.0, 1.0])],
 };
 static WIPE: PluginInfo = PluginInfo {
     id: "rveg.linear_wipe",
-    name: "Volet linéaire",
-    category: "Volet",
+    name: n_("Linear wipe"),
+    category: n_("Wipe"),
     params: &[
-        ParamSpec::float("angle", "Angle", "°", -180.0, 180.0, 0.0),
-        ParamSpec::float("feather", "Adoucissement", "", 0.0, 1.0, 0.1),
+        ParamSpec::float("angle", n_("Angle"), "°", -180.0, 180.0, 0.0),
+        ParamSpec::float("feather", n_("Feather"), "", 0.0, 1.0, 0.1),
     ],
 };
 static IRIS: PluginInfo = PluginInfo {
     id: "rveg.iris",
-    name: "Iris",
-    category: "Volet",
-    params: &[ParamSpec::float("feather", "Adoucissement", "", 0.0, 1.0, 0.05)],
+    name: n_("Iris"),
+    category: n_("Wipe"),
+    params: &[ParamSpec::float("feather", n_("Feather"), "", 0.0, 1.0, 0.05)],
 };
 static CLOCK: PluginInfo = PluginInfo {
     id: "rveg.clock_wipe",
-    name: "Volet horloge",
-    category: "Volet",
-    params: &[ParamSpec::float("feather", "Adoucissement", "", 0.0, 0.5, 0.02)],
+    name: n_("Clock wipe"),
+    category: n_("Wipe"),
+    params: &[ParamSpec::float("feather", n_("Feather"), "", 0.0, 0.5, 0.02)],
 };
-const DIRECTIONS: &[&str] = &["Vers la gauche", "Vers la droite", "Vers le haut", "Vers le bas"];
+const DIRECTIONS: &[&str] = &[n_("To the left"), n_("To the right"), n_("Upward"), n_("Downward")];
 static PUSH: PluginInfo = PluginInfo {
     id: "rveg.push",
-    name: "Poussée",
-    category: "Mouvement",
-    params: &[ParamSpec::choice("direction", "Direction", DIRECTIONS, 0)],
+    name: n_("Push"),
+    category: n_("Motion"),
+    params: &[ParamSpec::choice("direction", n_("Direction"), DIRECTIONS, 0)],
 };
 static ZOOM: PluginInfo = PluginInfo {
     id: "rveg.zoom",
-    name: "Zoom",
-    category: "Mouvement",
+    name: n_("Zoom"),
+    category: n_("Motion"),
     params: &[
-        ParamSpec::float("amount", "Intensité", "", 0.0, 4.0, 1.4),
-        ParamSpec::float("blur_samples", "Qualité du flou", "", 1.0, 32.0, 10.0),
+        ParamSpec::float("amount", n_("Intensity"), "", 0.0, 4.0, 1.4),
+        ParamSpec::float("blur_samples", n_("Blur quality"), "", 1.0, 32.0, 10.0),
     ],
 };
 
-/// Toutes les transitions intégrées.
+/// All built-in transitions.
 pub fn builtin() -> Vec<Arc<dyn TransitionFx>> {
     let t = |info: &'static PluginInfo, build: fn(&Params, &FxContext) -> Transition| -> Arc<dyn TransitionFx> {
         Arc::new(BuiltinTransition { info, build })
@@ -232,7 +233,7 @@ pub fn builtin() -> Vec<Arc<dyn TransitionFx>> {
     ]
 }
 
-/// Mélange par masque : `mask(x, y)` (centre de pixel) vaut ≤ 0 pour `a`, ≥ 1 pour `b`.
+/// Mask blend: `mask(x, y)` (pixel center) is ≤ 0 for `a`, ≥ 1 for `b`.
 fn mask_mix(a: &Frame, b: &Frame, mask: impl Fn(f32, f32) -> f32) -> Frame {
     let (w, _) = a.size();
     let mut out = a.clone();
@@ -268,11 +269,11 @@ mod tests {
         for t in ALL {
             let start = t.apply(&a, &b, 0.0);
             let end = t.apply(&a, &b, 1.0);
-            // On ignore la bordure : le zoom et la poussée rééchantillonnent les bords.
+            // The border is ignored: zoom and push resample the edges.
             for y in 2..16 {
                 for x in 2..30 {
-                    assert!((start.get(x, y).r - 1.0).abs() < 1e-4, "{t:?} au début");
-                    assert!((end.get(x, y).b - 1.0).abs() < 1e-4, "{t:?} à la fin");
+                    assert!((start.get(x, y).r - 1.0).abs() < 1e-4, "{t:?} at the start");
+                    assert!((end.get(x, y).b - 1.0).abs() < 1e-4, "{t:?} at the end");
                 }
             }
         }
@@ -301,7 +302,7 @@ mod tests {
         let a = Frame::filled(40, 20, Rgba::rgb(1.0, 0.0, 0.0));
         let b = Frame::filled(40, 20, Rgba::rgb(0.0, 0.0, 1.0));
         let mid = Transition::LinearWipe { angle: 0.0, feather: 0.01 }.apply(&a, &b, 0.5);
-        assert!(mid.get(2, 10).b > 0.99, "b entre par la gauche");
-        assert!(mid.get(37, 10).r > 0.99, "a reste à droite");
+        assert!(mid.get(2, 10).b > 0.99, "b enters from the left");
+        assert!(mid.get(37, 10).r > 0.99, "a stays on the right");
     }
 }

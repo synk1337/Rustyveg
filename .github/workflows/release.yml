@@ -1,8 +1,8 @@
-# Publication d'une version : poussez une étiquette vX.Y.Z (packaging/release.ps1 le fait).
-# Construit le zip et l'installeur, les essaie, puis crée la version GitHub avec les empreintes.
-# Seules les préversions (1.0.0-beta.1) sont marquées « pre-release » ; 0.2.0, 1.0.0… sont des
-# versions normales.
-name: Publication
+# Publishing a version: push a vX.Y.Z tag (packaging/release.ps1 does it).
+# Builds the zip and the installer, tries them, then creates the GitHub release with checksums.
+# Only pre-release versions (1.0.0-beta.1) are marked "pre-release"; 0.2.0, 1.0.0… are normal
+# releases.
+name: Release
 
 on:
   push:
@@ -18,11 +18,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Étiquette = version du projet
+      - name: Tag = project version
         run: |
           $tag = "${{ github.ref_name }}".TrimStart('v')
           $cargo = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
-          if ($tag -ne $cargo) { throw "étiquette v$tag, mais Cargo.toml dit $cargo" }
+          if ($tag -ne $cargo) { throw "tag v$tag, but Cargo.toml says $cargo" }
 
       - name: Rust stable
         run: |
@@ -43,13 +43,13 @@ jobs:
       - name: Inno Setup
         run: choco install innosetup -y --no-progress
 
-      - name: Paquet (zip, installeur, empreintes)
+      - name: Package (zip, installer, checksums)
         run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging/package.ps1 -RequireInstaller
 
-      - name: Essai de l'installeur
+      - name: Try the installer
         run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging/test-installer.ps1
 
-      - name: Publier la version
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -60,4 +60,4 @@ jobs:
           if (Test-Path "packaging/notes/$v.md") { $opts += @("--notes-file", "packaging/notes/$v.md") } else { $opts += "--generate-notes" }
           if ($v.Contains("-")) { $opts += "--prerelease" }
           gh release create $tag @files @opts
-          if ($LASTEXITCODE -ne 0) { throw "gh release create a échoué" }
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }

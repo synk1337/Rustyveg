@@ -1,6 +1,6 @@
 [package]
 name = "rveg-audio"
-description = "Rustyveg : effets audio (SFX), sources et mixage"
+description = "Rustyveg: audio effects, sources and mixing"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

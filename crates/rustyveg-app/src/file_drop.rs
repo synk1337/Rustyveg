@@ -1,24 +1,25 @@
-//! Fichiers glissés depuis l'Explorateur : leur fantôme sur la timeline pendant le survol, puis
-//! leur pose là où on les lâche (comme Vegas).
+//! Files dragged in from Explorer: their ghost on the timeline while hovering, then dropping them
+//! where they are released (like Vegas).
 //!
-//! Pendant un glisser de fichiers, Windows n'envoie pas la position de la souris à la fenêtre
-//! (winit ne signale que l'entrée des fichiers et leur dépôt) : on la lit au système. La place de
-//! chaque fichier (image, son, durée) vient de `ffprobe`, sur un fil à part, pour que le survol
-//! reste fluide ; en attendant, le fantôme prend la durée d'une image fixe.
+//! During a file drag, Windows does not send the mouse position to the window (winit only
+//! reports the files entering and being dropped): it is read from the system. Each file's size
+//! (image, sound, duration) comes from `ffprobe`, on a separate thread, so that hovering stays
+//! smooth; meanwhile, the ghost takes the duration of a still image.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use eframe::egui;
+use rveg_core::tr;
 use rveg_engine::document;
 use rveg_engine::edit::{DEFAULT_STILL_LENGTH, Footprint};
 
-/// Fichiers glissés au-dessus de la fenêtre, à cette image.
+/// Files dragged over the window, at this frame.
 pub struct FileDrag {
-    /// Nom et place de chaque fichier (`None` : encore en lecture).
+    /// Name and size of each file (`None`: still being read).
     pub items: Vec<(String, Option<Footprint>)>,
-    /// Position de la souris (points de l'interface).
+    /// Mouse position (interface points).
     pub pos: Option<egui::Pos2>,
 }
 
@@ -35,13 +36,13 @@ impl Default for Files {
     }
 }
 
-/// Un projet `.rveg` (glissé, il s'ouvre au lieu d'être posé).
+/// A `.rveg` project (when dropped, it is opened instead of being placed).
 pub fn is_project(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(document::EXTENSION))
 }
 
 impl Files {
-    /// Les médias qui survolent la fenêtre (aucun : `None`).
+    /// The media hovering over the window (none: `None`).
     pub fn hover(&mut self, ctx: &egui::Context) -> Option<FileDrag> {
         while let Ok((path, footprint)) = self.rx.try_recv() {
             self.known.insert(path, Some(footprint));
@@ -62,14 +63,14 @@ impl Files {
                 });
             }
         }
-        // Windows n'envoie rien pendant le glisser : on redessine pour suivre la souris.
+        // Windows sends nothing during the drag: we repaint to follow the mouse.
         ctx.request_repaint();
-        let items = paths.iter().map(|p| (p.file_name().map_or("média".into(), |n| n.to_string_lossy().into_owned()), self.known[p])).collect();
+        let items = paths.iter().map(|p| (p.file_name().map_or(tr!("media").into(), |n| n.to_string_lossy().into_owned()), self.known[p])).collect();
         Some(FileDrag { items, pos: pointer(ctx) })
     }
 }
 
-/// Ce que donnera un fichier une fois posé, d'après `ffprobe` (illisible : une image fixe).
+/// What a file will become once placed, according to `ffprobe` (unreadable: a still image).
 pub fn probe_footprint(path: &Path) -> Footprint {
     let Ok(info) = rveg_media::probe(path) else {
         return Footprint { video: true, audio: false, length: DEFAULT_STILL_LENGTH };
@@ -83,11 +84,11 @@ pub fn probe_footprint(path: &Path) -> Footprint {
     Footprint { video: info.video.is_some() || !audio, audio, length: length.unwrap_or(DEFAULT_STILL_LENGTH) }
 }
 
-/// Position de la souris en points de l'interface, lue au système (pendant un glisser de
-/// fichiers, celle d'egui est figée) ; ailleurs qu'à Windows, la dernière connue d'egui.
+/// Mouse position in interface points, read from the system (during a file drag, egui's is
+/// frozen); on platforms other than Windows, egui's last known one.
 pub fn pointer(ctx: &egui::Context) -> Option<egui::Pos2> {
     let from_os = os::cursor().and_then(|(x, y)| {
-        // Bord intérieur de la fenêtre, en points (zoom de l'interface compris, comme ici).
+        // Inner edge of the window, in points (interface zoom included, as here).
         let inner = ctx.input(|i| i.viewport().inner_rect)?;
         let ppp = ctx.pixels_per_point();
         Some(egui::pos2(x as f32 / ppp, y as f32 / ppp) - inner.min.to_vec2())
@@ -108,10 +109,10 @@ mod os {
         fn GetCursorPos(point: *mut Point) -> i32;
     }
 
-    /// Position de la souris sur l'écran, en pixels.
+    /// Mouse position on the screen, in pixels.
     pub fn cursor() -> Option<(i32, i32)> {
         let mut p = Point { x: 0, y: 0 };
-        // SAFETY : `p` est un POINT valide, que Windows remplit.
+        // SAFETY: `p` is a valid POINT, which Windows fills in.
         (unsafe { GetCursorPos(&mut p) } != 0).then_some((p.x, p.y))
     }
 }

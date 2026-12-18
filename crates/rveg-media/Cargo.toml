@@ -1,6 +1,6 @@
 [package]
 name = "rveg-media"
-description = "Rustyveg : import et export des médias via FFmpeg, hors processus"
+description = "Rustyveg: media import and export through FFmpeg, out of process"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
