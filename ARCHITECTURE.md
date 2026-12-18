@@ -574,8 +574,9 @@ Honnêtement : un premier usage quotidien pour des edits simples (étapes 1 à 4
 - **Publier une version** : `packaging/release.ps1 0.2.0`. Le script change la version, lance les
   tests, valide, pose l'étiquette `v0.2.0` et pousse. Le workflow `release.yml` construit alors,
   essaie l'installeur (installation silencieuse, `--version`, désinstallation), puis crée la
-  version GitHub avec les notes de `packaging/notes/0.2.0.md`. Les versions 0.x sont marquées
-  « pre-release ».
+  version GitHub avec les notes de `packaging/notes/0.2.0.md`. Seules les préversions
+  (`1.0.0-beta.1`) sont marquées « pre-release » ; depuis la 0.2.0, les autres sont des versions
+  normales (0.1.0 et 0.1.1 étaient des préversions).
 - **Mise à jour automatique** (`rustyveg-app/src/update.rs`) :
   - au démarrage, l'éditeur demande la liste des versions à l'API GitHub, par `curl.exe` (fourni
     avec Windows), donc sans pile réseau ni TLS à embarquer ;

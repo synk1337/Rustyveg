@@ -1,6 +1,7 @@
 # Publication d'une version : poussez une étiquette vX.Y.Z (packaging/release.ps1 le fait).
 # Construit le zip et l'installeur, les essaie, puis crée la version GitHub avec les empreintes.
-# Les versions 0.x et les préversions (1.0.0-beta.1) sont marquées « pre-release ».
+# Seules les préversions (1.0.0-beta.1) sont marquées « pre-release » ; 0.2.0, 1.0.0… sont des
+# versions normales.
 name: Publication
 
 on:
@@ -57,6 +58,6 @@ jobs:
           $files = @("target/paquet/Rustyveg-$v-setup.exe", "target/paquet/Rustyveg-$v-windows-x64.zip", "target/paquet/SHA256SUMS.txt")
           $opts = @("--title", "Rustyveg $v", "--verify-tag")
           if (Test-Path "packaging/notes/$v.md") { $opts += @("--notes-file", "packaging/notes/$v.md") } else { $opts += "--generate-notes" }
-          if ($v.StartsWith("0.") -or $v.Contains("-")) { $opts += "--prerelease" }
+          if ($v.Contains("-")) { $opts += "--prerelease" }
           gh release create $tag @files @opts
           if ($LASTEXITCODE -ne 0) { throw "gh release create a échoué" }
