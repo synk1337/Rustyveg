@@ -83,7 +83,7 @@ media ─▶ velocity + resampling ─▶ event color grading (+ layers) ─▶ 
 Audio chain (stateful, in blocks of 512 samples):
 
 ```
-events (gain, fades, automatic crossfades) ─▶ track FX ─▶ track volume/pan
+events (playback rate, gain, fades, automatic crossfades) ─▶ track FX ─▶ track volume/pan
       ─▶ master bus ─▶ master FX ─▶ master volume
 ```
 
@@ -152,10 +152,38 @@ See `out/forme_onde.png`: the whooshes land right in the middle of the transitio
 ### 4.4 Transitions
 
 **Done.** Transition = overlap of two events on a track, with a progress curve.
-Crossfade, dip to color, linear wipe, iris, clock, push, zoom with radial blur.
+22 transitions in four families: dissolves (crossfade, dip to color, additive, blur, noise,
+flash), wipes (linear, iris, clock, barn doors, shape iris — rectangle, diamond, cross —, blinds,
+checkerboard, luma wipe), motion (push, slide in or out, whip pan with motion blur, zoom with
+radial blur, spin) and stylized (glitch, pixelate, ripple dissolve); and 19 ready-made presets
+(dip to white, whip pan right, punch zoom, closing iris…). Sizes are fractions of the picture, so
+that the preview at ½ shows the same transition as the export.
+
+Settings, as in Premiere or Resolve: a **border** (thickness and color) along the moving edge of
+the wipes, of the same thickness all around even off center; a **center** (X, Y) for the iris,
+the shapes, the clock, the zoom, the spin and the ripples (an iris off center still covers the
+whole picture at the end); **Reverse** for the transitions where it means something (closing iris,
+doors that close, zoom that pulls back…: the engine swaps the two pictures and runs the progress
+backward, `TransitionFx::reversed`); diagonals for the slide (a diagonal push would leave two
+corners empty); a flash color. Whole-number settings (slats, columns, blur quality) move by whole
+steps (`ParamSpec::count`). In the Properties of the event: the transitions grouped by family,
+**▶ Preview** (plays the overlap with half a second before and after), the **duration**, changed
+around the middle of the overlap with each clip's own pictures (`edit::resize_overlap`; the rest
+of the timeline does not move), the presets of this transition (the library's and the user's),
+"Save as preset…" and ↺ back to the defaults.
+
+The **Transitions library** (`library.rs`) is a grid of thumbnails computed in the background by
+the CPU engine from two built-in pictures; hovering a tile plays it. Search (current language and
+English), favorites (right-click), and the user's own presets ("Save as preset…" in the Properties
+of an event): both kept in `%APPDATA%\Rustyveg\transitions.json`.
 On the timeline, the overlap is drawn on top of both shots (amber veil, X-shaped curves): it is a
-plain crossfade by default; for another effect, drag a transition from the panel onto the overlap
-(it gets a yellow outline when the transition would land there). Fade-ins and fade-outs have a
+plain crossfade by default; for another effect, drag a transition from the library onto the
+overlap (it gets a yellow outline when the transition would land there), or double-click it in
+the library to apply it at the cursor. Dropped on a **cut** (two clips that touch), it first makes
+them overlap, as Premiere does and Vegas does not: one second centered on the cut, each clip
+extended with its own pictures (`edit::overlap_cut`; never past the end of the media, never more
+than half of a clip — when one side has nothing left, the other gives more), grouped audio
+following with a crossfade; while dragging, the overlap to come is shown. Fade-ins and fade-outs have a
 yellow vertical bar at their boundary, which can be dragged along its whole height; with no fade,
 you pull it from the top corner of the event. Right-clicking the bar, inside a fade or inside an
 overlap picks its curve (linear, fast, slow, smooth, sharp).
@@ -165,11 +193,14 @@ within 0.5 dB between two different sounds (the "+3 dB" of Premiere or Resolve);
 level of a single sound joined back to itself. Fades pulled from an edge use, as in Vegas, fast
 for the fade-in and slow for the fade-out on audio, smooth on video (§ 7).
 
-All of them also run on the GPU (WGSL shaders, § 5.1).
+All of them also run on the GPU (WGSL shaders, § 5.1): what depends only on the progress is
+computed once on the CPU (`Transition::kernel_params`) for both engines; random patterns use an
+integer hash, identical on both.
 
 **To do.** Transitions defined by hot-loaded **shader files**
 (the gl-transitions collection, mostly MIT-licensed — to be checked one by one — converts to
-WGSL with `naga`); presets; animated preview in the browser.
+WGSL with `naga`); 3D transitions (cube, page curl); a default transition length setting;
+dragging the center of a transition directly in the preview.
 
 ### 4.5 Video FX
 
@@ -420,7 +451,7 @@ The preview receives 8-bit pixels directly (and the HDR signal for the scopes); 
 reads back the floating-point image.
 
 **GPU = CPU tests** (5 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
-the 7 transitions, 4 blend modes, before / after, motion blur, the 13 effects at full quality
+the 22 transitions (also at ½ preview), 4 blend modes, before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and
@@ -578,8 +609,29 @@ ruler ticks, Ctrl+G), region (I, O, Backspace = 5 previous regions, Ctrl+T), eve
 trimming (numpad 7 / 9, `[` / `]`, F3 / F9), tracks (Z / X mute and solo, exclusive with Shift,
 Ctrl+Q, level and pan from the keyboard, Shift+V / Shift+P), view (Ctrl+Shift+C / W / E, heights, ²,
 mouse wheel as in Vegas), windows (Alt+3…9, Ctrl+Alt+1…5, Alt+G, Alt+D then D). The features Vegas
-has and Rustyveg does not (Trimmer, takes, recording, slip, bus tracks, nested timelines…) have no
-key. **Lock-free audio thread**: a render thread mixes the project (at the requested speed and
+has and Rustyveg does not (Trimmer, takes, recording, bus tracks, nested timelines…) have no
+key. **Edit tools** (`tools` module: toolbar, menu, help and mouse cursors; gestures in `timeline`;
+the operations are pure functions of `edit`, tested): Vegas's Normal, Envelope, Selection and Zoom
+tools, picked from a small toolbar under the track headers, from Edit → Edit tool, or with D /
+Shift+D / Ctrl+D (next, previous, back to Normal). The arrow of the Normal tool gives its modes:
+Normal, Shuffle, Slip, Slide, Time stretch/compress, Split trim. Better than Vegas, the common modes
+are also modifiers of the Normal tool, so one rarely switches: Alt + drag = slip (`edit::slip`; on
+an edge, `slip_trim`), Ctrl+Alt + drag = slide (`edit::slide`: the neighbors that touch or overlap
+follow), Ctrl+Alt on a cut or a crossfade = rolling edit (`edit::roll`), Ctrl + edge = time
+stretch (`edit::stretch`) on picture and sound together: an audio event has a `playback_rate`
+(varispeed, the pitch follows like a tape; `render_audio` reads its media with linear
+interpolation). Shuffle (`edit::shuffle`) takes the events out, closes their gap and puts them back
+at the nearest cut, with no gap or overlap; split trim (`edit::split_trim`) splits under the mouse
+and removes what the drag covers. The Selection, Envelope and Zoom rectangles cross tracks; a
+right-click while dragging switches between rectangle, time range on all tracks and whole tracks
+(the rectangle is followed by hand, since egui ends a drag on any button release, and the context
+menu that the right-click would open is skipped). The Envelope tool locks the events and selects
+points of several envelopes; dragging one moves them all by the same time and the same share of
+the value range (`edit::move_keys` keeps each between the keys that stay); Delete / Ctrl+A / Esc
+act on points. The Zoom rectangle also fits the heights of the tracks it covers to the view. The
+mouse cursors are drawn in `tools` (a small SDF rasterizer, cached): an arrow, a resize or a
+magnifier with a badge of the active tool or mode; the status bar names the tool. Still to do: a
+pitch-preserving time stretch for sound. **Lock-free audio thread**: a render thread mixes the project (at the requested speed and
 direction) and drops slices of 256 frames into a ring of 16 (~85 ms); the sound card callback only
 copies them and discards those from before a jump. Stage 4 is complete. **Color grading** (stage 5,
 § 4.6): Color panel, scopes, secondary corrections, layers, reference gallery and shot matching,

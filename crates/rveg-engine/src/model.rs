@@ -328,6 +328,11 @@ pub struct AudioEvent {
     pub group: Option<Id>,
     #[serde(default, skip_serializing_if = "is_zero_time")]
     pub take_offset: Time,
+        /// Playback rate (time stretch tool, Ctrl + drag an edge): the sound plays faster or
+        /// slower and its pitch follows, like a tape (the same rate as the video it is grouped
+        /// with, so both stay in sync).
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub playback_rate: f64,
     #[serde(default)]
     pub gain_db: f32,
     #[serde(default, skip_serializing_if = "Fade::is_none")]
@@ -353,11 +358,16 @@ fn is_smooth_curve(c: &Curve) -> bool {
 
 impl AudioEvent {
     pub fn new(id: Id, media: Id, start: Time, length: Time) -> AudioEvent {
-        AudioEvent { id, media, start, length, group: None, take_offset: Time::ZERO, gain_db: 0.0, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast }
+        AudioEvent { id, media, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, gain_db: 0.0, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast }
     }
 
     pub fn end(&self) -> Time {
         self.start + self.length
+    }
+
+        /// Position in the media at local time `local` (the playback rate applied).
+    pub fn source_time(&self, local: Time) -> Time {
+        self.take_offset + local.scale(self.playback_rate)
     }
 
     pub fn with_gain(mut self, db: f32) -> Self {
@@ -596,6 +606,9 @@ impl Project {
                 }
                 if e.length <= Time::ZERO {
                     errors.push(tr!("{at}: zero or negative length", at = at));
+                }
+                if !(e.playback_rate.is_finite() && e.playback_rate > 0.0) {
+                    errors.push(tr!("{at}: invalid playback rate ({rate})", at = at, rate = e.playback_rate));
                 }
                 if i > 0 && track.events[i - 1].start > e.start {
                     errors.push(tr!("{at}: events out of order", at = at));

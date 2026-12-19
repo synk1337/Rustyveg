@@ -14,6 +14,7 @@ use crate::dock::Tab;
 use crate::gallery::GalleryRequest;
 use crate::keys::{self, BINDINGS, Cmd, Section};
 use crate::timeline::{self, snap_to_frame};
+use crate::tools::{Mode, Tool};
 
 /// Text put on the system clipboard when events are copied: a Ctrl+V only pastes events if it
 /// finds it there (otherwise something else was copied elsewhere).
@@ -342,7 +343,10 @@ impl App {
             Cmd::PasteInsert => self.paste(true),
             Cmd::Undo => self.undo(),
             Cmd::Redo => self.redo(),
+            // Envelope tool: the events stay locked, the selected points go.
+            Cmd::Delete if self.st.tool == Tool::Envelope => self.timeline.delete_env_points(&mut self.st),
             Cmd::Delete => self.st.delete_selection(),
+            Cmd::SelectAll if self.st.tool == Tool::Envelope => self.timeline.select_all_env_points(&mut self.st),
             Cmd::SelectAll => {
                 let p = &self.st.doc.project;
                 self.st.selection = p.video_tracks.iter().flat_map(|t| t.events.iter().map(|e| e.id)).chain(p.audio_tracks.iter().flat_map(|t| t.events.iter().map(|e| e.id))).collect();
@@ -350,6 +354,7 @@ impl App {
             Cmd::SelectNone => {
                 self.st.selection.clear();
                 self.st.trim_edge = None;
+                self.timeline.clear_env_points();
             }
             Cmd::Split => self.st.split_selection(),
             Cmd::TrimToRegion => self.trim_to_region(),
@@ -381,6 +386,9 @@ impl App {
                 self.st.selection = all;
             }
             Cmd::Marker => self.add_marker(),
+            Cmd::NextTool => self.st.set_tool(self.st.tool.cycle(1), self.st.mode),
+            Cmd::PrevTool => self.st.set_tool(self.st.tool.cycle(-1), self.st.mode),
+            Cmd::NormalTool => self.st.set_tool(Tool::Normal, Mode::Normal),
 
             // ---- Numpad events, keyboard trimming -------------------------------------------
             Cmd::EdgeStart => self.select_edge(false),
@@ -488,6 +496,7 @@ impl App {
             self.help = false;
         } else if self.timeline_idle() && !self.st.tracking.busy() {
             self.st.selection.clear();
+            self.timeline.clear_env_points();
         }
     }
 
@@ -838,13 +847,19 @@ impl App {
         self.st.doc.edit(n_("Move"), |p| edit::move_ripple(p, &ids, dt, ripple));
     }
 
-    /// Ctrl + numpad 1 / 3: the end of the selected video events moves back or forward by one frame
-    /// keeping the same content (the rate changes).
+    /// Ctrl + numpad 1 / 3: the end of the selected events moves back or forward by one frame
+    /// keeping the same content (the rate changes); a group stretches once, picture and sound
+    /// together.
     fn stretch_selection(&mut self, dir: i64) {
         let p = &self.st.doc.project;
-        let ids: Vec<Id> = self.st.trim_edge.map(|(id, _)| vec![id]).unwrap_or_else(|| self.st.selection.clone()).into_iter().filter(|id| edit::video_event(p, *id).is_some()).collect();
+        let mut ids: Vec<Id> = Vec::new();
+        for id in self.st.trim_edge.map(|(id, _)| vec![id]).unwrap_or_else(|| self.st.selection.clone()) {
+            if edit::span(p, id).is_some() && !ids.iter().any(|done| edit::with_group(p, *done).contains(&id)) {
+                ids.push(id);
+            }
+        }
         if ids.is_empty() {
-            self.st.status = tr!("Select video events: their playback rate changes with their length").into();
+            self.st.status = tr!("Select events: their playback rate changes with their length").into();
             return;
         }
         let frame = p.settings.frame_rate.frame_duration();

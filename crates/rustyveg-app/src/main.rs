@@ -17,6 +17,7 @@ mod gpu;
 mod inspector;
 mod keys;
 mod lang;
+mod library;
 mod layers_ui;
 mod looks_ui;
 mod mixer;
@@ -27,6 +28,7 @@ mod preview;
 mod scopes;
 mod thumbs;
 mod timeline;
+mod tools;
 mod tracker;
 mod update;
 

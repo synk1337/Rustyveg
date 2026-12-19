@@ -1,4 +1,4 @@
-//! "Library" panels: project media, video effects, transitions, audio effects.
+//! "Library" panels: project media, video effects, audio effects (transitions: `library`).
 //! Everything can be dragged onto the timeline. Each one is a dockable tab (see `dock`).
 
 use rveg_core::i18n::{n_, tr};
@@ -20,11 +20,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, tab: Tab) {
             let infos: Vec<&'static PluginInfo> = st.rt.registry.video_fx.iter().map(|f| f.info()).collect();
             plugin_list(ui, &infos, Payload::VideoFx);
         }
-        Tab::Transitions => {
-            hint(ui, tr!("Overlap two events on the same track: a crossfade appears. To change it, drag a transition onto the overlap. Right-click in a fade: its curve."));
-            let infos: Vec<&'static PluginInfo> = st.rt.registry.transitions.iter().map(|f| f.info()).collect();
-            plugin_list(ui, &infos, Payload::Transition);
-        }
+        Tab::Transitions => crate::library::show(ui, st),
         Tab::AudioFx => {
             hint(ui, tr!("Drag an effect onto an audio track, or outside the tracks for the master bus."));
             let infos: Vec<&'static PluginInfo> = st.rt.registry.audio_fx.iter().map(|f| f.info()).collect();

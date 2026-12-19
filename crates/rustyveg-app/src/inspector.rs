@@ -13,6 +13,8 @@ use rveg_engine::edit::{self, Kind};
 use rveg_engine::{BlendMode, Fade, MediaSource, MotionBlur, Registry, Resample};
 use eframe::egui::{self, Color32, RichText};
 
+use rveg_video::transition::{CROSSFADE_ID, PRESETS};
+
 use crate::app::{FxTarget, State, fps_label};
 use crate::dock::Tab;
 
@@ -75,11 +77,17 @@ pub(crate) fn half_frame(rate: FrameRate) -> Time {
 }
 
 /// An animatable real: slider + keyframe button.
-fn float_env(ui: &mut egui::Ui, env: &mut Envelope<f32>, min: f32, max: f32, unit: &str, t: Time, rate: FrameRate) -> bool {
+fn float_env(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f32, f32, f32), unit: &str, t: Time, rate: FrameRate) -> bool {
     let mut changed = false;
     let mut v = env.value_at(t);
     ui.horizontal(|ui| {
-        let slider = egui::Slider::new(&mut v, min..=max).logarithmic(unit == "Hz" && min > 0.0).suffix(if unit.is_empty() { String::new() } else { format!(" {}", i18n::tr(unit)) });
+        let mut slider = egui::Slider::new(&mut v, min..=max).logarithmic(unit == "Hz" && min > 0.0).suffix(if unit.is_empty() { String::new() } else { format!(" {}", i18n::tr(unit)) });
+        if step > 0.0 {
+            slider = slider.step_by(step as f64);
+            if step.fract() == 0.0 {
+                slider = slider.fixed_decimals(0);
+            }
+        }
         if ui.add(slider).changed() {
             set_at(env, t, half_frame(rate), v);
             changed = true;
@@ -120,7 +128,7 @@ fn params_ui(ui: &mut egui::Ui, info: &PluginInfo, values: &mut ParamValues, t: 
             let before = changed;
             changed = false;
             match (&spec.kind, &mut value) {
-                (ParamKind::Float { min, max, .. }, ParamValue::Float(env)) => changed |= float_env(ui, env, *min, *max, spec.unit, t, rate),
+                (ParamKind::Float { min, max, step, .. }, ParamValue::Float(env)) => changed |= float_env(ui, env, (*min, *max, *step), spec.unit, t, rate),
                 (ParamKind::Toggle { .. }, ParamValue::Toggle(b)) => changed |= ui.checkbox(b, "").changed(),
                 (ParamKind::Color { .. }, ParamValue::Color(c)) => changed |= ui.color_edit_button_rgba_unmultiplied(c).changed(),
                 (ParamKind::Choice { options, .. }, ParamValue::Choice(i)) => {
@@ -252,7 +260,8 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         let loc = edit::locate(&st.doc.project, id)?;
         let events = &st.doc.project.video_tracks[loc.track].events;
         let e = &events[loc.index];
-        events[..loc.index].iter().map(|p| p.end().min(e.end())).filter(|end| *end > e.start).max().map(|end| end - e.start)
+        // The outgoing event and the length of the overlap.
+        events[..loc.index].iter().map(|p| (p.id, p.end().min(e.end()))).filter(|(_, end)| *end > e.start).max_by_key(|(_, end)| *end).map(|(o, end)| (o, end - e.start))
     };
     let media_name = {
         let e = edit::video_event(&st.doc.project, id)?;
@@ -391,28 +400,95 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     });
 
     // ---- Transition ----
-    if let Some(overlap) = previous_overlap {
+    let mut request: Option<TransitionRequest> = None;
+    if let Some((outgoing, overlap)) = previous_overlap {
         section(ui, tr!("Transition (with the previous event)"));
-        ui.label(tr!("Overlap: {time}", time = rate.timecode(overlap)));
-        let current = e.transition.as_ref().and_then(|t| rt.registry.info(&t.plugin)).map_or(tr!("Crossfade"), |i| i18n::tr(i.name));
-        egui::ComboBox::from_id_salt("transition").selected_text(current).show_ui(ui, |ui| {
-            for tr in &rt.registry.transitions {
-                let info = tr.info();
-                let selected = e.transition.as_ref().is_some_and(|t| t.plugin == info.id) || (e.transition.is_none() && info.id == rveg_video::transition::CROSSFADE_ID);
-                if ui.selectable_label(selected, i18n::tr(info.name)).clicked() {
-                    e.transition = if info.id == rveg_video::transition::CROSSFADE_ID { None } else { Some(PluginRef::with_defaults(info)) };
-                    changed = Some(n_("Transition"));
+        let current_id = e.transition.as_ref().map_or(CROSSFADE_ID, |t| t.plugin.as_str()).to_owned();
+        let current = rt.registry.info(&current_id).map_or(tr!("Crossfade"), |i| i18n::tr(i.name));
+        ui.horizontal(|ui| {
+            // Grouped as in the library.
+            egui::ComboBox::from_id_salt("transition").selected_text(current).height(520.0).show_ui(ui, |ui| {
+                let mut category = "";
+                for t in &rt.registry.transitions {
+                    let info = t.info();
+                    if info.category != category {
+                        category = info.category;
+                        ui.label(RichText::new(i18n::tr(category)).small().color(Color32::from_rgb(150, 170, 220)));
+                    }
+                    let selected = info.id == current_id;
+                    if ui.selectable_label(selected, format!("   {}", i18n::tr(info.name))).clicked() && !selected {
+                        e.transition = if info.id == CROSSFADE_ID { None } else { Some(PluginRef::with_defaults(info)) };
+                        changed = Some(n_("Transition"));
+                    }
                 }
+            });
+            if ui.button(format!("▶ {}", tr!("Preview"))).on_hover_text(tr!("Play the transition, with half a second before and after")).clicked() {
+                request = Some(TransitionRequest::Preview(e.start, e.start + overlap));
             }
         });
-        ui.horizontal(|ui| {
+        grid(ui, "transition_time", |ui| {
+            ui.label(tr!("Duration"));
+            ui.horizontal(|ui| {
+                let mut seconds = overlap.seconds();
+                let frame = rate.frame_duration().seconds();
+                let drag = egui::DragValue::new(&mut seconds).range(frame..=30.0).speed(0.01).suffix(" s").fixed_decimals(2);
+                if ui.add(drag).on_hover_text(tr!("Both clips get longer or shorter around the middle of the transition, with their own pictures; the rest of the timeline does not move")).changed() {
+                    request = Some(TransitionRequest::Resize(outgoing, Time::from_seconds(seconds)));
+                }
+                ui.label(RichText::new(rate.timecode(overlap)).color(Color32::GRAY));
+            });
+            ui.end_row();
             ui.label(tr!("Progress"));
             if curve_combo(ui, &mut e.transition_curve, "courbe_tr") {
                 changed = Some(n_("Transition"));
             }
+            ui.end_row();
         });
         if let Some(tr) = &mut e.transition {
             if let Some(info) = rt.registry.info(&tr.plugin) {
+                ui.horizontal(|ui| {
+                    // The presets of this transition: the library's, then the user's.
+                    ui.menu_button(format!("{} ▾", tr!("Presets")), |ui| {
+                        let builtin: Vec<_> = PRESETS.iter().filter(|p| p.transition == info.id).collect();
+                        for preset in &builtin {
+                            if ui.button(i18n::tr(preset.name)).clicked() {
+                                let mut plugin = PluginRef::with_defaults(info);
+                                for (id, value) in preset.values {
+                                    plugin.params.insert((*id).to_owned(), (*value).into());
+                                }
+                                *tr = plugin;
+                                changed = Some(n_("Transition"));
+                                ui.close();
+                            }
+                        }
+                        let mine: Vec<_> = st.library.presets.iter().filter(|u| u.transition.plugin == info.id).collect();
+                        if !builtin.is_empty() && !mine.is_empty() {
+                            ui.separator();
+                        }
+                        for preset in mine {
+                            if ui.button(format!("✎ {}", preset.name)).clicked() {
+                                *tr = preset.transition.clone();
+                                changed = Some(n_("Transition"));
+                                ui.close();
+                            }
+                        }
+                        if builtin.is_empty() && !st.library.presets.iter().any(|u| u.transition.plugin == info.id) {
+                            ui.label(RichText::new(tr!("No preset yet: set it up, then “Save as preset…”")).color(Color32::GRAY));
+                        }
+                    });
+                    // These settings become a tile of the library ("My presets").
+                    let saved = ui
+                        .menu_button(format!("☆ {}", tr!("Save as preset…")), |ui| st.library.save_menu(ui, tr, i18n::tr(info.name)))
+                        .inner
+                        .flatten();
+                    if let Some(name) = saved {
+                        st.status = tr!("Preset “{name}” saved in the Transitions library", name = name);
+                    }
+                    if ui.small_button("↺").on_hover_text(tr!("Back to the default settings")).clicked() {
+                        *tr = PluginRef::with_defaults(info);
+                        changed = Some(n_("Transition"));
+                    }
+                });
                 if params_ui(ui, info, &mut tr.params, local, rate) {
                     changed = Some(n_("Transition"));
                 }
@@ -431,7 +507,28 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         st.fx_target = Some(FxTarget::Event(id));
         st.show_tab(Tab::Fx);
     }
+    match request {
+        Some(TransitionRequest::Resize(outgoing, length)) => {
+            edit::resize_overlap(&mut st.doc.project, &rt, outgoing, id, length, rate.frame_duration());
+            changed = Some(n_("Transition duration"));
+        }
+        Some(TransitionRequest::Preview(start, end)) => {
+            let margin = Time::from_seconds(0.5);
+            st.region = Some(((start - margin).max(Time::ZERO), end + margin));
+            st.use_region();
+            st.play = true;
+        }
+        None => {}
+    }
     changed
+}
+
+/// Asked from the transition settings, done once the event is no longer borrowed.
+enum TransitionRequest {
+    /// New length of the overlap with this outgoing event.
+    Resize(rveg_engine::Id, Time),
+    /// Play the overlap `(start, end)`.
+    Preview(Time, Time),
 }
 
 fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Changed {
@@ -487,7 +584,7 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
                     changed = Some(n_("Mute / solo"));
                 }
                 ui.label(tr!("Level (opacity)"));
-                if float_env(ui, &mut tr.opacity, 0.0, 1.0, "", t, rate) {
+                if float_env(ui, &mut tr.opacity, (0.0, 1.0, 0.0), "", t, rate) {
                     changed = Some(n_("Opacity"));
                 }
                 ui.end_row();
@@ -525,12 +622,12 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
                     changed = Some(n_("Mute / solo"));
                 }
                 ui.label(tr!("Volume"));
-                if float_env(ui, &mut tr.volume_db, -60.0, 12.0, "dB", t, rate) {
+                if float_env(ui, &mut tr.volume_db, (-60.0, 12.0, 0.0), "dB", t, rate) {
                     changed = Some(n_("Volume"));
                 }
                 ui.end_row();
                 ui.label(tr!("Pan")).on_hover_text(tr!("−1: full left · 0: center · 1: full right"));
-                if float_env(ui, &mut tr.pan, -1.0, 1.0, "", t, rate) {
+                if float_env(ui, &mut tr.pan, (-1.0, 1.0, 0.0), "", t, rate) {
                     changed = Some(n_("Pan"));
                 }
                 ui.end_row();
@@ -911,7 +1008,7 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
         });
         ui.end_row();
         ui.label(tr!("Master volume"));
-        if float_env(ui, &mut p.master_volume_db, -60.0, 12.0, "dB", t, rate) {
+        if float_env(ui, &mut p.master_volume_db, (-60.0, 12.0, 0.0), "dB", t, rate) {
             changed = Some(n_("Master volume"));
         }
         ui.end_row();

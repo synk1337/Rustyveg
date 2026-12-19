@@ -24,6 +24,7 @@ use crate::playback::Playback;
 use crate::preview::Preview;
 use crate::scopes::{self, Scopes};
 use crate::timeline::{DropSpot, Timeline, snap_to_frame};
+use crate::tools::{self, Mode, Tool};
 use crate::keys::Cmd;
 use crate::update::{self, Updater};
 use crate::{inspector, keys, panels};
@@ -36,7 +37,7 @@ pub enum Payload {
     Media(Id),
     VideoFx(&'static str),
     AudioFx(&'static str),
-    Transition(&'static str),
+    Transition(crate::library::Pick),
 }
 
 /// Effect chain shown in the "Effects" panel.
@@ -86,6 +87,8 @@ pub struct State {
     /// The region has just been drawn (or chosen): the playhead is at its start and playback
     /// stops at its end. Placing the cursor elsewhere turns this mode off.
     pub region_play: bool,
+    /// A panel asks to play from the cursor (done on the next frame).
+    pub play: bool,
     /// Target of the Color panel chosen by hand (track, output); otherwise the clip.
     pub color_target: Option<FxTarget>,
     /// Before / after comparison: position of the curtain in the preview (0..1).
@@ -110,6 +113,11 @@ pub struct State {
     pub tracking: crate::tracker::Tracking,
     /// Keyboard trimming (numpad 7 / 9, [ / ]): the event and its edge (`true`: the start).
     pub trim_edge: Option<(Id, bool)>,
+    /// Transitions library: favorites, presets, thumbnails (kept from one project to the next).
+    pub library: crate::library::Library,
+    /// Edit tool of the timeline (toolbar, D / Shift+D / Ctrl+D), and the Normal tool's mode.
+    pub tool: Tool,
+    pub mode: Mode,
 }
 
 impl State {
@@ -137,6 +145,7 @@ impl State {
             import: None,
             region: view.region,
             region_play: false,
+            play: false,
             color_target: None,
             compare: None,
             compare_ref: None,
@@ -149,7 +158,18 @@ impl State {
             mask_style: None,
             tracking: Default::default(),
             trim_edge: None,
+            library: Default::default(),
+            tool: Tool::Normal,
+            mode: Mode::Normal,
         }
+    }
+
+    /// Chooses the timeline's edit tool (and the Normal tool's mode); the status bar says what
+    /// it does.
+    pub fn set_tool(&mut self, tool: Tool, mode: Mode) {
+        self.tool = tool;
+        self.mode = mode;
+        self.status = tr!("{tool}: {help}", tool = tools::active_name(tool, mode), help = tools::active_help(tool, mode));
     }
 
     /// Shows a panel (in front in its group, or as a window if it was closed).
@@ -548,7 +568,9 @@ impl App {
     /// `color_ui::apply_text`),
     /// `pick` (eyedropper), `qpick` (qualifier eyedropper), `clayer:N` (adjusted layer), `cwin:N`
     /// (adjusted window), `trackfwd`, `trackback`, `trackone` (track that window), `mask`,
-    /// `matte` (mask view), `curve:N`. Paths must not contain spaces.
+    /// `matte` (mask view), `curve:N`; transitions: `transitions` (library tab), `tsearch:TEXT`,
+    /// `tfav:KEY` (favorite), `split` (the selection at the cursor), `tapply:KEY` (a library tile
+    /// at the cursor). Paths must not contain spaces.
     fn with_setup(mut self, ctx: &egui::Context, setup: String) -> App {
         for token in setup.split_whitespace() {
             let (k, v) = token.split_once(':').unwrap_or((token, ""));
@@ -636,6 +658,11 @@ impl App {
                 "mask" => self.st.mask_style = Some(rveg_video::secondary::MaskStyle::Highlight),
                 "matte" => self.st.mask_style = Some(rveg_video::secondary::MaskStyle::Matte),
                 "curve" => self.color.curve = rveg_video::color::CurveKind::ALL[n.min(8)],
+                "transitions" => self.st.show_tab(Tab::Transitions),
+                "tsearch" => self.st.library.search_for(v),
+                "tfav" => self.st.library.favorite(v),
+                "split" => self.st.split_selection(),
+                "tapply" => crate::library::apply_key(&mut self.st, v),
                 "solo" => {
                     self.st.doc.edit(n_("Solo"), |p| p.audio_tracks.get_mut(n).into_iter().for_each(|t| t.solo = true));
                 }
@@ -676,7 +703,11 @@ impl App {
 
     fn replace_document(&mut self, doc: Document) {
         self.playback.stop();
+        let library = std::mem::take(&mut self.st.library);
+        let (tool, mode) = (self.st.tool, self.st.mode);
         self.st = State::new(doc);
+        self.st.library = library;
+        (self.st.tool, self.st.mode) = (tool, mode);
         self.match_offer = None;
         self.regions.clear();
         self.settled_region = self.st.region;
@@ -1010,6 +1041,8 @@ impl App {
                 ui.separator();
                 ui.menu_button(format!("{}\t{}", tr!("Ripple editing"), keys::key_of(Cmd::Ripple)), |ui| self.ripple_menu(ui));
                 ui.checkbox(&mut self.st.snapping, format!("{}\t{}", tr!("Snapping (Shift to ignore)"), keys::key_of(Cmd::Snapping)));
+                ui.separator();
+                ui.menu_button(format!("{}\t{}", tr!("Edit tool"), tools::active_name(self.st.tool, self.st.mode)), |ui| tools::tool_menu(ui, &mut self.st));
             });
             ui.menu_button(i18n::trc("menu", "Insert"), |ui| {
                 for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Marker"), Cmd::Marker)] {
@@ -1560,6 +1593,11 @@ impl eframe::App for App {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let n = self.st.doc.history.len();
                     ui.label(egui::RichText::new(trn!("{n} history step", "{n} history steps", n)).size(12.0).color(Color32::GRAY));
+                    ui.separator();
+                    // The active edit tool, always in view.
+                    let (tool, mode) = (self.st.tool, self.st.mode);
+                    ui.label(egui::RichText::new(tr!("Tool: {tool}", tool = tools::active_name(tool, mode))).size(12.0).color(if tool == Tool::Normal && mode == Mode::Normal { Color32::GRAY } else { Color32::from_rgb(255, 204, 36) }))
+                        .on_hover_text(tools::active_help(tool, mode));
                 });
             });
         });
@@ -1585,6 +1623,11 @@ impl eframe::App for App {
             let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, gallery: &mut self.gallery, preview: &self.preview };
             let mut show = |ui: &mut egui::Ui, tab: Tab| panels.show(ui, tab);
             self.dock.floating_windows(&ctx, &mut show);
+        }
+        // Playback asked by a panel (preview of a transition).
+        if std::mem::take(&mut self.st.play) {
+            self.playback.stop();
+            self.start_play(self.st.cursor, 1.0);
         }
         // Panels requested during the frame (clip icons, Ctrl+K…), drop of a dragged tab.
         let screen = ctx.viewport_rect();

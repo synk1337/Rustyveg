@@ -105,9 +105,86 @@ fn composite(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // --- Transitions (`transition::Transition::apply`) -------------------------------------------
-// K: kind, progress p, then the kind's settings.
-// 0 crossfade; 1 through a color (K+2..K+6); 2 linear wipe (sine, cosine of the angle, softening);
-// 3 iris (softening); 4 clock (softening); 5 push (dx, dy); 6 zoom (strength, samples).
+// K: kind, progress p, then the kind's settings (`Transition::kernel_params`, which computes
+// everything that depends on the progress only).
+// 0 crossfade; 1 through a color (K+2..K+6); 2 linear wipe (sine, cosine of the angle,
+// softening, border); 3 iris (softening, cx, cy, reach, border); 4 clock (softening, cx, cy,
+// full border, border in pixels); 5 push (dx, dy); 6 zoom (strength, samples, cx, cy);
+// 7 additive dissolve; 9 noise dissolve (cell, softening); 10 flash (boost, mix, color);
+// 11 opening from a center (shape, softening, cx, cy, rx, ry, borders u, v, diagonal, full);
+// 13 blinds (vertical, count, softening, border); 14 checkerboard (cell, softening, border);
+// 15 luma wipe (bright first, softening); 16 slide (dx, dy, uncover); 17 whip pan (dx, dy, n;
+// positions in T); 18 spin (zoom, mix, n, cx, cy; cos and sin in T, n for a then n for b);
+// 19 glitch (strength, step, band, split, b); 20 pixelate (block, mix); 21 ripple (amplitude,
+// phase, waves, mix, cx, cy). Wipes with a border end with its premultiplied color (4 values).
+
+/// 32-bit integer hash (`transition::hash_u32`).
+fn hash_u32(v: u32) -> u32 {
+    var x = v;
+    x = x ^ (x >> 16u);
+    x = x * 0x7feb352du;
+    x = x ^ (x >> 15u);
+    x = x * 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+
+fn cell_noise(cx: u32, cy: u32, salt: u32) -> u32 { return hash_u32(cx ^ hash_u32(cy ^ salt)); }
+
+/// Position of a wipe's edge crossing a distance of 1 (`transition::edge_at`).
+fn edge_at(p: f32, f: f32, bw: f32) -> f32 {
+    return -(f + bw) / 2.0 + p * (1.0 + f + bw);
+}
+
+/// One pixel of a wipe with a border (`transition::wipe_pixel`): `s` is how far the edge has
+/// gone past the pixel (> 0: b), `bw` the border thickness, `c` its premultiplied color.
+fn wipe_pixel(i: u32, s: f32, f: f32, bw: f32, c: vec4<f32>) -> vec4<f32> {
+    let a = img_a[i];
+    if (bw <= 0.0) {
+        let m = smooth01(clamp(s / f + 0.5, 0.0, 1.0));
+        if (m > 0.0) { return lerp4(a, img_b[i], m); }
+        return a;
+    }
+    let mb = smooth01(clamp((s - bw / 2.0) / f + 0.5, 0.0, 1.0));
+    let ma = smooth01(clamp((-s - bw / 2.0) / f + 0.5, 0.0, 1.0));
+    return a * ma + img_b[i] * mb + c * max(1.0 - ma - mb, 0.0);
+}
+
+/// Mask where each pixel switches when the progress passes its threshold `t`.
+fn threshold_mask(p: f32, t: f32, f0: f32) -> f32 {
+    let f = max(f0, 1e-4);
+    return (p * (1.0 + f) - t) / f;
+}
+
+fn block_average_a(bx: u32, by: u32, block: u32) -> vec4<f32> {
+    var acc = vec4<f32>(0.0);
+    for (var j = 0u; j < 4u; j++) {
+        for (var k = 0u; k < 4u; k++) {
+            acc = acc + get_a_clamped(i32(bx + ((2u * k + 1u) * block) / 8u), i32(by + ((2u * j + 1u) * block) / 8u));
+        }
+    }
+    return acc * 0.0625;
+}
+
+fn block_average_b(bx: u32, by: u32, block: u32) -> vec4<f32> {
+    var acc = vec4<f32>(0.0);
+    for (var j = 0u; j < 4u; j++) {
+        for (var k = 0u; k < 4u; k++) {
+            acc = acc + get_b_clamped(i32(bx + ((2u * k + 1u) * block) / 8u), i32(by + ((2u * j + 1u) * block) / 8u));
+        }
+    }
+    return acc * 0.0625;
+}
+
+/// Channel-split sample of a glitch: red and blue taken `split` pixels apart.
+fn glitch_a(x: f32, y: f32, split: f32) -> vec4<f32> {
+    let c = sample_a(x, y);
+    return vec4<f32>(sample_a(x + split, y).r, c.g, sample_a(x - split, y).b, c.a);
+}
+
+fn glitch_b(x: f32, y: f32, split: f32) -> vec4<f32> {
+    let c = sample_b(x, y);
+    return vec4<f32>(sample_b(x + split, y).r, c.g, sample_b(x - split, y).b, c.a);
+}
 
 fn mask_mix(i: u32, m0: f32) -> vec4<f32> {
     let a = img_a[i];
@@ -116,9 +193,7 @@ fn mask_mix(i: u32, m0: f32) -> vec4<f32> {
     return a;
 }
 
-fn radial_a(zoom: f32, blur: f32, n: u32, x: f32, y: f32) -> vec4<f32> {
-    let cx = f32(out_w()) / 2.0;
-    let cy = f32(out_h()) / 2.0;
+fn radial_a(zoom: f32, blur: f32, n: u32, x: f32, y: f32, cx: f32, cy: f32) -> vec4<f32> {
     var acc = vec4<f32>(0.0);
     for (var k = 0u; k < n; k++) {
         let z = zoom * (1.0 + blur * f32(k) / f32(n));
@@ -127,9 +202,7 @@ fn radial_a(zoom: f32, blur: f32, n: u32, x: f32, y: f32) -> vec4<f32> {
     return acc * (1.0 / f32(n));
 }
 
-fn radial_b(zoom: f32, blur: f32, n: u32, x: f32, y: f32) -> vec4<f32> {
-    let cx = f32(out_w()) / 2.0;
-    let cy = f32(out_h()) / 2.0;
+fn radial_b(zoom: f32, blur: f32, n: u32, x: f32, y: f32, cx: f32, cy: f32) -> vec4<f32> {
     var acc = vec4<f32>(0.0);
     for (var k = 0u; k < n; k++) {
         let z = zoom * (1.0 + blur * f32(k) / f32(n));
@@ -160,24 +233,30 @@ fn transition(@builtin(global_invocation_id) id: vec3<u32>) {
             let aspect = wf / hf;
             let reach = 0.5 * (abs(cs) * aspect + abs(sn));
             let f = max(pf(K + 4u), 1e-4);
-            let edge = -reach - f / 2.0 + p * (2.0 * reach + f);
+            let bw = pf(K + 5u);
+            let edge = -reach - (f + bw) / 2.0 + p * (2.0 * reach + f + bw);
             let u = (x / wf - 0.5) * aspect;
             let v = y / hf - 0.5;
-            r = mask_mix(i, (edge - (u * cs + v * sn)) / f + 0.5);
+            r = wipe_pixel(i, edge - (u * cs + v * sn), f, bw, p4(K + 6u));
         }
         case 3u: {
             let f = max(pf(K + 2u), 1e-4);
-            let radius = -f / 2.0 + p * (1.0 + f);
-            let half_diag = sqrt(wf * wf + hf * hf) / 2.0;
-            let d = sqrt((x - wf / 2.0) * (x - wf / 2.0) + (y - hf / 2.0) * (y - hf / 2.0)) / half_diag;
-            r = mask_mix(i, (radius - d) / f + 0.5);
+            let cx = pf(K + 3u);
+            let cy = pf(K + 4u);
+            let bw = pf(K + 6u);
+            let d = sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / pf(K + 5u);
+            r = wipe_pixel(i, edge_at(p, f, bw) - d, f, bw, p4(K + 7u));
         }
         case 4u: {
             let f = max(pf(K + 2u), 1e-4);
-            let sweep = -f / 2.0 + p * (1.0 + f);
-            let t = atan2(x - wf / 2.0, hf / 2.0 - y) / 6.2831855;
+            let cx = pf(K + 3u);
+            let cy = pf(K + 4u);
+            let full = pf(K + 5u);
+            let t = atan2(x - cx, cy - y) / 6.2831855;
             let turn = t - floor(t);
-            r = mask_mix(i, (sweep - turn) / f + 0.5);
+            let rr = sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+            let bw = min(pf(K + 6u) / (6.2831855 * max(rr, 1e-3)), full);
+            r = wipe_pixel(i, edge_at(p, f, full) - turn, f, bw, p4(K + 7u));
         }
         case 5u: {
             let dx = pf(K + 2u);
@@ -190,17 +269,162 @@ fn transition(@builtin(global_invocation_id) id: vec3<u32>) {
         case 6u: {
             let amount = pf(K + 2u);
             let n = max(pu(K + 3u), 1u);
+            let cx = pf(K + 4u);
+            let cy = pf(K + 5u);
             let za = 1.0 + amount * smooth01(p);
             let zb = 1.0 + amount * (1.0 - smooth01(p));
             let m = clamp((p - 0.5) * 4.0 + 0.5, 0.0, 1.0);
             let blur = 0.25 * amount * sin(p * 3.1415927);
             if (m <= 0.0) {
-                r = radial_a(za, blur, n, x, y);
+                r = radial_a(za, blur, n, x, y, cx, cy);
             } else if (m >= 1.0) {
-                r = radial_b(zb, blur, n, x, y);
+                r = radial_b(zb, blur, n, x, y, cx, cy);
             } else {
-                r = lerp4(radial_a(za, blur, n, x, y), radial_b(zb, blur, n, x, y), m);
+                r = lerp4(radial_a(za, blur, n, x, y, cx, cy), radial_b(zb, blur, n, x, y, cx, cy), m);
             }
+        }
+        case 7u: {
+            let ka = min(1.0, 2.0 * (1.0 - p));
+            let kb = min(1.0, 2.0 * p);
+            var c = img_a[i] * ka + img_b[i] * kb;
+            c.a = min(c.a, 1.0);
+            r = c;
+        }
+        case 9u: {
+            let cell = max(pu(K + 2u), 1u);
+            let t = f32(cell_noise(id.x / cell, id.y / cell, 0u) >> 8u) / 16777216.0;
+            r = mask_mix(i, threshold_mask(p, t, pf(K + 3u)));
+        }
+        case 10u: {
+            let boost = pf(K + 2u);
+            let c = lerp4(img_a[i], img_b[i], pf(K + 3u));
+            let lift = boost * c.a;
+            r = vec4<f32>(c.rgb * (1.0 + boost) + lift * vec3<f32>(pf(K + 4u), pf(K + 5u), pf(K + 6u)), c.a);
+        }
+        case 11u: {
+            let f = max(pf(K + 3u), 1e-4);
+            let u = abs(x - pf(K + 4u)) / pf(K + 6u);
+            let v = abs(y - pf(K + 5u)) / pf(K + 7u);
+            let bu = pf(K + 8u);
+            let bv = pf(K + 9u);
+            var d: f32;
+            var bw: f32;
+            switch pu(K + 2u) {
+                case 0u: { d = u; bw = bu; }
+                case 1u: { d = v; bw = bv; }
+                case 2u: { if (u >= v) { d = u; bw = bu; } else { d = v; bw = bv; } }
+                case 3u: { d = (u + v) / 2.0; bw = pf(K + 10u); }
+                default: { if (u <= v) { d = u; bw = bu; } else { d = v; bw = bv; } }
+            }
+            r = wipe_pixel(i, edge_at(p, f, pf(K + 11u)) - d, f, bw, p4(K + 12u));
+        }
+        case 13u: {
+            let count = max(pu(K + 3u), 1u);
+            let f = max(pf(K + 4u), 1e-4);
+            let bw = pf(K + 5u);
+            var c = id.y;
+            var size = out_h();
+            if (pu(K + 2u) == 1u) { c = id.x; size = out_w(); }
+            let phase = f32(((2u * c + 1u) * count) % (2u * size)) / f32(2u * size);
+            r = wipe_pixel(i, edge_at(p, f, bw) - phase, f, bw, p4(K + 6u));
+        }
+        case 14u: {
+            let cell = max(pu(K + 2u), 1u);
+            let f = max(pf(K + 3u), 1e-4);
+            let bw = pf(K + 4u);
+            let parity = f32(((id.x / cell) + (id.y / cell)) & 1u);
+            let lp = clamp(p * 2.0 - parity, 0.0, 1.0);
+            let u = (f32(id.x % cell) + 0.5) / f32(cell);
+            r = wipe_pixel(i, edge_at(lp, f, bw) - u, f, bw, p4(K + 5u));
+        }
+        case 15u: {
+            let l = clamp(luma709(straight(img_a[i])), 0.0, 1.0);
+            var t = l;
+            if (pu(K + 2u) == 1u) { t = 1.0 - l; }
+            r = mask_mix(i, threshold_mask(p, t, pf(K + 3u)));
+        }
+        case 16u: {
+            let dx = pf(K + 2u);
+            let dy = pf(K + 3u);
+            let e = smooth01(p);
+            if (pu(K + 4u) == 1u) {
+                r = over(sample_a(x - dx * e, y - dy * e), img_b[i]);
+            } else {
+                r = over(sample_b(x - dx * (e - 1.0), y - dy * (e - 1.0)), img_a[i]);
+            }
+        }
+        case 17u: {
+            let dx = pf(K + 2u);
+            let dy = pf(K + 3u);
+            let n = max(pu(K + 4u), 1u);
+            var acc = vec4<f32>(0.0);
+            for (var k = 0u; k < n; k++) {
+                let e = T[k];
+                acc = acc + over(sample_b(x - dx * (e - 1.0), y - dy * (e - 1.0)), sample_a(x - dx * e, y - dy * e));
+            }
+            r = acc * (1.0 / f32(n));
+        }
+        case 18u: {
+            let scale = pf(K + 2u);
+            let m = pf(K + 3u);
+            let n = max(pu(K + 4u), 1u);
+            let cx = pf(K + 5u);
+            let cy = pf(K + 6u);
+            let u = (x - cx) / scale;
+            let v = (y - cy) / scale;
+            var ca = vec4<f32>(0.0);
+            var cb = vec4<f32>(0.0);
+            for (var k = 0u; k < n; k++) {
+                if (m < 1.0) {
+                    let c = T[2u * k];
+                    let s = T[2u * k + 1u];
+                    ca = ca + sample_a(cx + u * c + v * s, cy - u * s + v * c);
+                }
+                if (m > 0.0) {
+                    let c = T[2u * (n + k)];
+                    let s = T[2u * (n + k) + 1u];
+                    cb = cb + sample_b(cx + u * c + v * s, cy - u * s + v * c);
+                }
+            }
+            r = lerp4(ca * (1.0 / f32(n)), cb * (1.0 / f32(n)), m);
+        }
+        case 19u: {
+            let g = pf(K + 2u);
+            let band = max(pu(K + 4u), 1u);
+            let split = pf(K + 5u);
+            let h = cell_noise(id.y / band, pu(K + 3u), 0x5bd1e995u);
+            var shift = 0.0;
+            if (f32(h & 255u) < g * 180.0) { shift = (f32((h >> 8u) & 1023u) / 1023.0 - 0.5) * g * 0.25 * wf; }
+            let swap = f32((h >> 20u) & 255u) < g * 60.0;
+            let from_b = (pu(K + 6u) == 1u) != swap;
+            if (from_b) { r = glitch_b(x + shift, y, split); } else { r = glitch_a(x + shift, y, split); }
+        }
+        case 20u: {
+            let block = max(pu(K + 2u), 1u);
+            let m = pf(K + 3u);
+            let bx = (id.x / block) * block;
+            let by = (id.y / block) * block;
+            var ca = vec4<f32>(0.0);
+            var cb = vec4<f32>(0.0);
+            if (m < 1.0) { ca = block_average_a(bx, by, block); }
+            if (m > 0.0) { cb = block_average_b(bx, by, block); }
+            r = lerp4(ca, cb, m);
+        }
+        case 21u: {
+            let amp = pf(K + 2u);
+            let phase = pf(K + 3u);
+            let waves = pf(K + 4u);
+            let u = x - pf(K + 6u);
+            let v = y - pf(K + 7u);
+            let d = sqrt(u * u + v * v);
+            var sx = x;
+            var sy = y;
+            if (d > 1e-3) {
+                let o = amp * sin(d / hf * waves * 6.2831855 - phase) / d;
+                sx = x + u * o;
+                sy = y + v * o;
+            }
+            r = lerp4(sample_a(sx, sy), sample_b(sx, sy), pf(K + 5u));
         }
         default: { r = lerp4(img_a[i], img_b[i], p); }
     }

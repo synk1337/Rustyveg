@@ -161,8 +161,29 @@ impl AudioRenderer {
         }
         let Some(src) = rt.audio(event.media) else { return };
         let src_channels = src.channels().max(1);
-        self.event_buf.resize(src_channels, (to - from) as usize);
-        src.read(event.take_offset.to_samples(sr) + (from - ev_start), &mut self.event_buf);
+        let rate = event.playback_rate;
+        // Faster or slower (time stretch tool): the media is read over the span the block
+        // consumes, then resampled linearly, like a tape (the pitch follows the speed).
+        let varispeed = (rate - 1.0).abs() > 1e-9;
+        let read_from = |i: i64| event.take_offset.seconds() * sr as f64 + (from - ev_start + i) as f64 * rate;
+        let first = read_from(0).floor() as i64;
+        if varispeed {
+            let span = (read_from(to - from - 1).floor() as i64 - first + 2).max(1) as usize;
+            self.event_buf.resize(src_channels, span);
+        } else {
+            self.event_buf.resize(src_channels, (to - from) as usize);
+        }
+        src.read(if varispeed { first } else { event.take_offset.to_samples(sr) + (from - ev_start) }, &mut self.event_buf);
+        let sample_at = |buf: &AudioBuffer, ch: usize, i: usize| -> f32 {
+            if !varispeed {
+                return buf.channel(ch)[i];
+            }
+            let x = read_from(i as i64) - first as f64;
+            let (k, f) = (x.floor().max(0.0) as usize, (x - x.floor()) as f32);
+            let c = buf.channel(ch);
+            let a = c[k.min(c.len() - 1)];
+            a + (c[(k + 1).min(c.len() - 1)] - a) * f
+        };
 
         // An overlap on the track becomes an automatic crossfade: the incoming sound
         // follows the overlap's curve, the outgoing one its reciprocal (reversed in time).
@@ -190,7 +211,7 @@ impl AudioRenderer {
             let dst = (from - block_start) as usize + i;
             for ch in 0..self.track_buf.channels() {
                 // Mono source → sent to all channels.
-                let sample = self.event_buf.channel(ch.min(src_channels - 1))[i];
+                let sample = sample_at(&self.event_buf, ch.min(src_channels - 1), i);
                 self.track_buf.channel_mut(ch)[dst] += sample * g;
             }
         }
@@ -308,6 +329,24 @@ mod tests {
         assert_eq!(peak(&out, 0, 0.0, 0.499), 0.0);
         assert!((peak(&out, 0, 0.6, 1.4) - 0.25).abs() < 2e-3);
         assert_eq!(peak(&out, 0, 1.501, 2.0), 0.0);
+    }
+
+    #[test]
+    fn a_faster_event_reads_more_media_and_rises_in_pitch() {
+        let (mut p, tone, _) = project();
+        let id = p.new_id();
+        let mut e = AudioEvent::new(id, tone, Time::ZERO, s(1.0));
+        e.playback_rate = 2.0;
+        p.audio_tracks[0].add(e);
+        let rt = Runtime::for_project(&p);
+        let out = render_audio(&p, &rt, Time::ZERO, s(1.5));
+        // Twice the frequency of the 1 kHz tone: 4000 sign changes per second.
+        let c = &out.channel(0)[(0.1 * SR as f64) as usize..(0.9 * SR as f64) as usize];
+        let crossings = c.windows(2).filter(|w| (w[0] < 0.0) != (w[1] < 0.0)).count();
+        assert!((crossings as f64 - 3200.0).abs() < 20.0, "{crossings}");
+        // Same level, and silence once the event ends.
+        assert!((peak(&out, 0, 0.1, 0.9) - 0.5).abs() < 0.01);
+        assert_eq!(peak(&out, 0, 1.01, 1.5), 0.0);
     }
 
     #[test]

@@ -26,7 +26,7 @@ use rveg_core::tr;
 use rveg_engine::{BlendMode, Node, Project, Quality, Runtime, plan_frame};
 use rveg_video::color::Hdr;
 use rveg_video::gpu::{self as wg, FxKernel, K, PARAMS};
-use rveg_video::{Direction, Frame, Rgba, Transition};
+use rveg_video::{Frame, Rgba, Transition};
 
 /// Frame for the screen and, in HDR, its signal (see [`crate::preview`]).
 pub type Picture = (egui::ColorImage, Option<egui::ColorImage>);
@@ -753,11 +753,25 @@ impl Exec<'_> {
                     None => Some(Transition::CrossFade),
                     Some(t) => t.builtin(&Params::new(t.info().params, &params), &ctx),
                 };
-                let (ia, ib) = (self.exec(*a)?, self.exec(*b)?);
+                let (mut ia, mut ib) = (self.exec(*a)?, self.exec(*b)?);
                 match kind {
                     Some(tr) => {
+                        // Played backward: as `TransitionFx::apply` does on the processor.
+                        let progress = if fx.as_ref().is_some_and(|t| t.reversed(&Params::new(t.info().params, &params))) {
+                            std::mem::swap(&mut ia, &mut ib);
+                            1.0 - progress
+                        } else {
+                            progress
+                        };
+                        // Blur dissolve: both images are blurred first (separate passes).
+                        if let Some((sigma, _)) = tr.blur_stage(progress, ia.h).filter(|s| s.0 > 0.0) {
+                            let (ba, bb) = (self.blur(&ia, sigma)?, self.blur(&ib, sigma)?);
+                            self.free(std::mem::replace(&mut ia, ba));
+                            self.free(std::mem::replace(&mut ib, bb));
+                        }
                         let out = self.alloc(ia.w, ia.h)?;
-                        self.pass("transition", &out, Some(&ia), Some(&ib), &transition_params(tr, progress, ia.w, ia.h), &[]);
+                        let (params, table) = tr.kernel_params(progress, ia.w, ia.h);
+                        self.pass("transition", &out, Some(&ia), Some(&ib), &params, &table);
                         self.free(ia);
                         self.free(ib);
                         Ok(out)
@@ -929,31 +943,6 @@ impl Exec<'_> {
     }
 }
 
-/// Settings of the `transition` pass (see `kernels.wgsl`).
-fn transition_params(t: Transition, progress: f32, w: u32, h: u32) -> Vec<f32> {
-    let (wf, hf) = (w as f32, h as f32);
-    match t {
-        Transition::CrossFade => vec![0.0, progress],
-        Transition::DipToColor { color } => vec![1.0, progress, color.r, color.g, color.b, color.a],
-        Transition::LinearWipe { angle, feather } => {
-            let (sin, cos) = angle.to_radians().sin_cos();
-            vec![2.0, progress, sin, cos, feather]
-        }
-        Transition::Iris { feather } => vec![3.0, progress, feather],
-        Transition::ClockWipe { feather } => vec![4.0, progress, feather],
-        Transition::Push { direction } => {
-            let (dx, dy) = match direction {
-                Direction::Left => (-wf, 0.0),
-                Direction::Right => (wf, 0.0),
-                Direction::Up => (0.0, -hf),
-                Direction::Down => (0.0, hf),
-            };
-            vec![5.0, progress, dx, dy]
-        }
-        Transition::Zoom { amount, blur_samples } => vec![6.0, progress, amount, blur_samples as f32],
-    }
-}
-
 /// GPU shared by the editor, opened in the background at startup.
 #[derive(Clone, Default)]
 pub struct Shared {
@@ -1056,7 +1045,7 @@ impl Shared {
 mod tests {
     use super::*;
     use rveg_core::params::values;
-    use rveg_core::{Curve, Envelope, FrameRate, PluginRef, Time};
+    use rveg_core::{Curve, Envelope, FrameRate, ParamValue, PluginRef, Time};
     use rveg_engine::model::*;
     use rveg_engine::{plan_at, run};
     use rveg_video::PanCrop;
@@ -1160,13 +1149,48 @@ mod tests {
             ("rveg.crossfade", values([])),
             ("rveg.dip_to_color", values([])),
             ("rveg.linear_wipe", values([("angle", 30.0.into())])),
+            ("rveg.linear_wipe", values([("angle", (-150.0).into()), ("border", 2.0.into()), ("border_color", ParamValue::Color([0.2, 1.0, 0.4, 0.8]))])),
             ("rveg.iris", values([])),
+            ("rveg.iris", values([("center_x", (-30.0).into()), ("center_y", 20.0.into()), ("border", 3.0.into()), ("reverse", ParamValue::Toggle(true))])),
             ("rveg.clock_wipe", values([])),
+            ("rveg.clock_wipe", values([("center_x", 20.0.into()), ("border", 2.0.into()), ("feather", 0.0.into())])),
             ("rveg.push", values([])),
+            ("rveg.slide", values([("direction", ParamValue::Choice(5)), ("motion", ParamValue::Choice(1))])),
             ("rveg.zoom", values([])),
+            ("rveg.zoom", values([("center_x", 25.0.into()), ("center_y", (-10.0).into()), ("reverse", ParamValue::Toggle(true))])),
+            ("rveg.additive_dissolve", values([])),
+            ("rveg.blur_dissolve", values([("amount", 4.0.into())])),
+            ("rveg.noise_dissolve", values([])),
+            ("rveg.noise_dissolve", values([("grain", 0.0.into())])),
+            ("rveg.flash", values([])),
+            ("rveg.flash", values([("color", ParamValue::Color([1.0, 0.5, 0.1, 1.0]))])),
+            ("rveg.barn_doors", values([("opening", ParamValue::Choice(1))])),
+            ("rveg.barn_doors", values([("border", 1.5.into()), ("reverse", ParamValue::Toggle(true))])),
+            ("rveg.shape_iris", values([("shape", ParamValue::Choice(1))])),
+            ("rveg.shape_iris", values([("shape", ParamValue::Choice(1)), ("center_x", 15.0.into()), ("border", 2.0.into())])),
+            ("rveg.shape_iris", values([("shape", ParamValue::Choice(2))])),
+            ("rveg.shape_iris", values([("shape", ParamValue::Choice(0)), ("center_y", (-20.0).into()), ("border", 2.0.into())])),
+            ("rveg.shape_iris", values([("shape", ParamValue::Choice(2)), ("center_x", (-10.0).into()), ("border", 2.0.into())])),
+            ("rveg.blinds", values([("orientation", ParamValue::Choice(1)), ("count", 7.0.into())])),
+            ("rveg.blinds", values([("count", 5.0.into()), ("border", 1.0.into())])),
+            ("rveg.checkerboard", values([])),
+            ("rveg.checkerboard", values([("border", 1.0.into()), ("reverse", ParamValue::Toggle(true))])),
+            ("rveg.luma_wipe", values([])),
+            ("rveg.luma_wipe", values([("order", ParamValue::Choice(1))])),
+            ("rveg.slide", values([("direction", ParamValue::Choice(3))])),
+            ("rveg.slide", values([("motion", ParamValue::Choice(1))])),
+            ("rveg.whip_pan", values([])),
+            ("rveg.spin", values([("turns", (-1.0).into())])),
+            ("rveg.spin", values([("center_x", 20.0.into()), ("center_y", 10.0.into())])),
+            ("rveg.glitch", values([])),
+            ("rveg.mosaic", values([])),
+            ("rveg.ripple", values([])),
+            ("rveg.ripple", values([("center_x", (-25.0).into()), ("center_y", 15.0.into())])),
         ] {
             p.video_tracks[1].events[1].transition = Some(PluginRef::new(id, params));
+            // Before and after the cut (glitch, flash and pixelate change image at the middle).
             compare(&g, &p, s(1.4), Quality::FULL, TIGHT, id);
+            compare(&g, &p, s(1.65), Quality::preview(0.5), TIGHT, &format!("{id} in preview ½"));
         }
         for mode in [BlendMode::SourceAlpha, BlendMode::Add, BlendMode::Multiply] {
             p.video_tracks[0].blend = mode;

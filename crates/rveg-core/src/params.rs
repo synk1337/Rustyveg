@@ -16,8 +16,8 @@ use crate::{Envelope, Time};
 /// Kind and bounds of a parameter.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ParamKind {
-    /// Animatable real number.
-    Float { min: f32, max: f32, default: f32 },
+    /// Animatable real number; `step`: the slider moves by it (1: whole numbers), 0: freely.
+    Float { min: f32, max: f32, default: f32, step: f32 },
     Toggle { default: bool },
     /// Straight (non-premultiplied) RGBA color (0..1).
     Color { default: [f32; 4] },
@@ -37,7 +37,12 @@ pub struct ParamSpec {
 
 impl ParamSpec {
     pub const fn float(id: &'static str, label: &'static str, unit: &'static str, min: f32, max: f32, default: f32) -> Self {
-        ParamSpec { id, label, unit, kind: ParamKind::Float { min, max, default } }
+        ParamSpec { id, label, unit, kind: ParamKind::Float { min, max, default, step: 0.0 } }
+    }
+
+    /// A whole number (slats, samples…), stored as an animatable real number like the others.
+    pub const fn count(id: &'static str, label: &'static str, min: f32, max: f32, default: f32) -> Self {
+        ParamSpec { id, label, unit: "", kind: ParamKind::Float { min, max, default, step: 1.0 } }
     }
 
     pub const fn toggle(id: &'static str, label: &'static str, default: bool) -> Self {
@@ -144,7 +149,7 @@ impl<'a> Params<'a> {
 
     /// Real number at instant `t` (time local to the plug-in's owner).
     pub fn float(&self, id: &str, t: Time) -> f32 {
-        let ParamKind::Float { min, max, default } = self.spec(id).kind else {
+        let ParamKind::Float { min, max, default, .. } = self.spec(id).kind else {
             panic!("“{id}” is not a number");
         };
         let v = match self.values.get(id) {

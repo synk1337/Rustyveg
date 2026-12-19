@@ -154,7 +154,7 @@ pub fn split(p: &mut Project, id: Id, t: Time) -> Vec<Id> {
             right.id = right_id;
             right.start = t;
             right.length = e.end() - t;
-            right.take_offset = e.take_offset + local;
+            right.take_offset = e.source_time(local);
             right.fade_in = Fade::NONE;
             right.group = new_group.or(e.group);
             e.length = local;
@@ -203,57 +203,432 @@ pub fn move_to_track(p: &mut Project, id: Id, track: usize) {
 /// Trims (or extends) the start: the content stays in place on the timeline.
 pub fn trim_start(p: &mut Project, id: Id, new_start: Time, min_len: Time) {
     for m in with_group(p, id) {
-        let Some((start, end, _)) = span(p, m) else { continue };
-        let new_start = new_start.max(Time::ZERO).min(end - min_len);
-        let dt = new_start - start;
-        if dt == Time::ZERO {
-            continue;
-        }
-        if let Some(e) = video_event_mut(p, m) {
-            e.take_offset = Time::from_seconds(e.source_seconds(dt));
-            e.velocity = e.velocity.as_ref().map(|v| v.shifted(Time::ZERO - dt));
-            if let Some(pc) = &mut e.pan_crop {
-                pc.frame = pc.frame.shifted(Time::ZERO - dt);
-            }
-            shift_params(&mut e.fx, Time::ZERO - dt);
-            e.grade = e.grade.as_ref().map(|g| g.shifted(Time::ZERO - dt));
-            e.start = new_start;
-            e.length = end - new_start;
-        } else if let Some(e) = audio_event_mut(p, m) {
-            e.take_offset += dt;
-            e.start = new_start;
-            e.length = end - new_start;
-        }
+        trim_start_one(p, m, new_start, min_len);
     }
     resort(p);
+}
+
+/// [`trim_start`] of a single event, without its group (the track is not re-sorted).
+fn trim_start_one(p: &mut Project, m: Id, new_start: Time, min_len: Time) {
+    let Some((start, end, _)) = span(p, m) else { return };
+    let new_start = new_start.max(Time::ZERO).min(end - min_len);
+    let dt = new_start - start;
+    if dt == Time::ZERO {
+        return;
+    }
+    if let Some(e) = video_event_mut(p, m) {
+        e.take_offset = Time::from_seconds(e.source_seconds(dt));
+        e.velocity = e.velocity.as_ref().map(|v| v.shifted(Time::ZERO - dt));
+        if let Some(pc) = &mut e.pan_crop {
+            pc.frame = pc.frame.shifted(Time::ZERO - dt);
+        }
+        shift_params(&mut e.fx, Time::ZERO - dt);
+        e.grade = e.grade.as_ref().map(|g| g.shifted(Time::ZERO - dt));
+        e.start = new_start;
+        e.length = end - new_start;
+    } else if let Some(e) = audio_event_mut(p, m) {
+        e.take_offset = e.source_time(dt);
+        e.start = new_start;
+        e.length = end - new_start;
+    }
 }
 
 /// Trims (or extends) the end.
 pub fn trim_end(p: &mut Project, id: Id, new_end: Time, min_len: Time) {
     for m in with_group(p, id) {
-        let Some((start, _, _)) = span(p, m) else { continue };
-        let length = (new_end - start).max(min_len);
-        if let Some(e) = video_event_mut(p, m) {
-            e.length = length;
-        } else if let Some(e) = audio_event_mut(p, m) {
-            e.length = length;
-        }
+        trim_end_one(p, m, new_end, min_len);
+    }
+}
+
+/// [`trim_end`] of a single event, without its group.
+fn trim_end_one(p: &mut Project, m: Id, new_end: Time, min_len: Time) {
+    let Some((start, _, _)) = span(p, m) else { return };
+    let length = (new_end - start).max(min_len);
+    if let Some(e) = video_event_mut(p, m) {
+        e.length = length;
+    } else if let Some(e) = audio_event_mut(p, m) {
+        e.length = length;
     }
 }
 
 /// Ctrl + drag the end: the same content fills the new duration (the rate changes).
-/// Only video events have a rate; grouped audio is simply trimmed.
 pub fn stretch_end(p: &mut Project, id: Id, new_end: Time, min_len: Time) {
-    let Some(e) = video_event_mut(p, id) else {
-        trim_end(p, id, new_end, min_len);
-        return;
+    stretch(p, id, false, new_end, min_len);
+}
+
+/// Playback rate of an event, video or audio.
+pub fn rate_of(p: &Project, id: Id) -> Option<f64> {
+    video_event(p, id).map(|e| e.playback_rate).or_else(|| audio_event(p, id).map(|e| e.playback_rate))
+}
+
+/// Time stretch (Ctrl + drag an edge, or the time stretch tool): the edge (`left`: the start)
+/// goes to `edge` and the same content fills the new duration, so the playback rate changes; the
+/// other edge stays. The whole group stretches together, video and audio alike, so they stay in
+/// sync. At the rate limits ([`MIN_RATE`], [`MAX_RATE`]), the duration follows the allowed rate.
+pub fn stretch(p: &mut Project, id: Id, left: bool, edge: Time, min_len: Time) {
+    let Some((s0, e0, _)) = span(p, id) else { return };
+    let new = if left { e0 - edge.max(Time::ZERO).min(e0 - min_len) } else { (edge - s0).max(min_len) };
+    let members = with_group(p, id);
+    let mut f = new.seconds() / (e0 - s0).seconds();
+    for m in &members {
+        if let Some(r) = rate_of(p, *m) {
+            f = f.clamp(r / MAX_RATE, r / MIN_RATE);
+        }
+    }
+    // The group scales around the edge that stays.
+    let pivot = if left { e0 } else { s0 };
+    for m in members {
+        let Some((s, e, _)) = span(p, m) else { continue };
+        let (start, length) = (pivot + (s - pivot).scale(f), Time::from_seconds((e - s).seconds() * f));
+        let start = start.max(Time::ZERO);
+        if let Some(ev) = video_event_mut(p, m) {
+            (ev.start, ev.length, ev.playback_rate) = (start, length, ev.playback_rate / f);
+        } else if let Some(ev) = audio_event_mut(p, m) {
+            (ev.start, ev.length, ev.playback_rate) = (start, length, ev.playback_rate / f);
+        }
+    }
+    resort(p);
+}
+
+/// Stretching the start; when rippling, the event stays in place (its end moves instead) and
+/// what follows tracks its end.
+pub fn stretch_start_ripple(p: &mut Project, id: Id, new_start: Time, min_len: Time, mode: Ripple) {
+    let Some((s0, e0, _)) = span(p, id) else { return };
+    if mode.is_on() {
+        trim_end_ripple(p, id, s0 + (e0 - new_start), min_len, true, mode);
+    } else {
+        stretch(p, id, true, new_start, min_len);
+    }
+}
+
+// ---- Edit tools: slip, slide, roll, shuffle, split trim -----------------------------------
+
+/// What an event shows of its media: offset (s), media consumed up to its end (s), rate, media,
+/// and whether it loops (a video can repeat its media; audio goes silent past its end).
+struct Take {
+    offset: f64,
+    used: f64,
+    rate: f64,
+    media: Id,
+    loops: bool,
+}
+
+fn take_of(p: &Project, id: Id) -> Option<Take> {
+    if let Some(e) = video_event(p, id) {
+        let offset = e.take_offset.seconds();
+        return Some(Take { offset, used: e.source_seconds(e.length) - offset, rate: e.playback_rate, media: e.media, loops: e.loop_media });
+    }
+    audio_event(p, id).map(|e| Take { offset: e.take_offset.seconds(), used: (e.source_time(e.length) - e.take_offset).seconds(), rate: e.playback_rate, media: e.media, loops: false })
+}
+
+fn set_take_offset(p: &mut Project, id: Id, offset: f64) {
+    let offset = Time::from_seconds(offset.max(0.0));
+    if let Some(e) = video_event_mut(p, id) {
+        e.take_offset = offset;
+    } else if let Some(e) = audio_event_mut(p, id) {
+        e.take_offset = offset;
+    }
+}
+
+/// Slip (Alt + drag an event, or the slip tool): the media moves by `dt` under the event, which
+/// stays in place; its group slips along (picture and sound stay in sync). Every member keeps
+/// showing its own media: never before its first frame, nor past its end unless it loops.
+/// Returns the shift applied.
+pub fn slip(p: &mut Project, rt: &Runtime, id: Id, dt: Time) -> Time {
+    let members = with_group(p, id);
+    let (mut lo, mut hi) = (f64::NEG_INFINITY, f64::INFINITY);
+    for m in &members {
+        let Some(t) = take_of(p, *m) else { continue };
+        // The offset goes down by `dt × rate`: it stays ≥ 0 and the end stays in the media.
+        hi = hi.min(t.offset / t.rate);
+        if let (false, Some(d)) = (t.loops, rt.duration(t.media)) {
+            lo = lo.max((t.offset + t.used - d.seconds()) / t.rate);
+        }
+    }
+    let d = dt.seconds().clamp(lo.min(0.0), hi.max(0.0));
+    for m in members {
+        if let Some(t) = take_of(p, m) {
+            set_take_offset(p, m, t.offset - d * t.rate);
+        }
+    }
+    Time::from_seconds(d)
+}
+
+/// Slip trim (Alt + drag an edge, or an edge with the slip tool): the edge (`left`: the start)
+/// goes to `t` and the media moves with it, so the edge keeps its frame while the opposite edge,
+/// which stays in place, shows other media. The group follows. Returns the edge's shift.
+pub fn slip_trim(p: &mut Project, rt: &Runtime, id: Id, left: bool, t: Time, min_len: Time) -> Time {
+    let Some((s0, e0, _)) = span(p, id) else { return Time::ZERO };
+    let members = with_group(p, id);
+    let mut d = if left { t.max(Time::ZERO).min(e0 - min_len) - s0 } else { t.max(s0 + min_len) - e0 }.seconds();
+    for m in &members {
+        let (Some(tk), Some((s, e, _))) = (take_of(p, *m), span(p, *m)) else { continue };
+        let len = (e - s).seconds();
+        if left {
+            // The start keeps its frame: extending it lengthens what the end consumes.
+            d = d.max(-s.seconds()).min(len - min_len.seconds());
+            if let (false, Some(dur)) = (tk.loops, rt.duration(tk.media)) {
+                d = d.max(-((dur.seconds() - tk.offset - tk.used) / tk.rate).max(0.0));
+            }
+        } else {
+            // The end keeps its frame: the offset goes down by `d × rate`.
+            d = d.max(min_len.seconds() - len).min((tk.offset / tk.rate).max(0.0));
+        }
+    }
+    for m in members {
+        let (Some(tk), Some((s, e, _))) = (take_of(p, m), span(p, m)) else { continue };
+        let dt = Time::from_seconds(d);
+        if left {
+            if let Some(ev) = video_event_mut(p, m) {
+                (ev.start, ev.length) = (s + dt, e - s - dt);
+            } else if let Some(ev) = audio_event_mut(p, m) {
+                (ev.start, ev.length) = (s + dt, e - s - dt);
+            }
+        } else {
+            if let Some(ev) = video_event_mut(p, m) {
+                ev.length = e - s + dt;
+            } else if let Some(ev) = audio_event_mut(p, m) {
+                ev.length = e - s + dt;
+            }
+            set_take_offset(p, m, tk.offset - d * tk.rate);
+        }
+    }
+    resort(p);
+    Time::from_seconds(d)
+}
+
+/// The event of the same track that touches or overlaps the start (`left`) or the end of `id`,
+/// without covering it: the other side of its cut.
+pub fn neighbor(p: &Project, id: Id, left: bool) -> Option<Id> {
+    let loc = locate(p, id)?;
+    let (s, e, _) = span(p, id)?;
+    let spans: Vec<(Id, Time, Time)> = match loc.kind {
+        Kind::Video => p.video_tracks[loc.track].events.iter().map(|x| (x.id, x.start, x.end())).collect(),
+        Kind::Audio => p.audio_tracks[loc.track].events.iter().map(|x| (x.id, x.start, x.end())).collect(),
     };
-    let old = e.length.seconds();
-    let length = (new_end - e.start).max(min_len);
-    let rate = (e.playback_rate * old / length.seconds()).clamp(MIN_RATE, MAX_RATE);
-    // If the rate limit is reached, the duration follows the allowed rate.
-    e.length = Time::from_seconds(old * e.playback_rate / rate);
-    e.playback_rate = rate;
+    spans
+        .into_iter()
+        .filter(|&(n, ns, ne)| n != id && if left { ns < s && ne >= s && ne < e } else { ns > s && ns <= e && ne > e })
+        .max_by_key(|&(_, ns, ne)| if left { ne } else { Time::ZERO - ns })
+        .map(|(n, ..)| n)
+}
+
+/// Rolling edit (an edge with the slide tool): the cut between the edge of `id` (`left`: its
+/// start) and its [`neighbor`] moves by `dt`. Both keep their media in place on the timeline and
+/// an overlap keeps its length: only the moment of the cut changes. Without a neighbor, a plain
+/// trim. Groups follow. Returns the shift applied.
+pub fn roll(p: &mut Project, id: Id, left: bool, dt: Time, min_len: Time) -> Time {
+    let Some((s0, e0, _)) = span(p, id) else { return Time::ZERO };
+    let nb = neighbor(p, id, left).and_then(|n| span(p, n).map(|(ns, ne, _)| (n, ns, ne)));
+    let mut d = dt;
+    if left {
+        d = d.max(Time::ZERO - s0).min(e0 - s0 - min_len);
+        if let Some((_, ns, ne)) = nb {
+            d = d.max(min_len - (ne - ns));
+        }
+        trim_start(p, id, s0 + d, min_len);
+        if let Some((n, _, ne)) = nb {
+            trim_end(p, n, ne + d, min_len);
+        }
+    } else {
+        d = d.max(min_len - (e0 - s0));
+        if let Some((_, ns, ne)) = nb {
+            d = d.min(ne - ns - min_len);
+        }
+        trim_end(p, id, e0 + d, min_len);
+        if let Some((n, ns, _)) = nb {
+            trim_start(p, n, ns + d, min_len);
+        }
+    }
+    d
+}
+
+/// Slide (Ctrl + Alt + drag an event, or the slide tool): the event moves by `dt` while its media
+/// stays in place on the timeline, like a window sliding over it; the events that touch or overlap
+/// its edges follow (their cuts roll), so no gap or extra overlap appears and the rest of the
+/// timeline does not move. The group slides along. Returns the shift applied.
+pub fn slide(p: &mut Project, rt: &Runtime, id: Id, dt: Time, min_len: Time) -> Time {
+    let members = with_group(p, id);
+    let mut d = dt.seconds();
+    let mut plan: Vec<(Id, Option<Id>, Option<Id>)> = Vec::new();
+    for &m in &members {
+        let (Some((s, _, _)), Some(tk)) = (span(p, m), take_of(p, m)) else { continue };
+        d = d.max(-s.seconds());
+        // The media stays: the offset changes by `d × rate`, within the media.
+        d = d.max(-tk.offset / tk.rate);
+        if let (false, Some(dur)) = (tk.loops, rt.duration(tk.media)) {
+            d = d.min(((dur.seconds() - tk.offset - tk.used) / tk.rate).max(0.0));
+        }
+        let before = neighbor(p, m, true).filter(|n| !members.contains(n));
+        let after = neighbor(p, m, false).filter(|n| !members.contains(n));
+        if let Some((ns, ne, _)) = before.and_then(|n| span(p, n)) {
+            d = d.max((min_len - (ne - ns)).seconds());
+        }
+        if let Some((ns, ne, _)) = after.and_then(|n| span(p, n)) {
+            d = d.min((ne - ns - min_len).seconds());
+        }
+        plan.push((m, before, after));
+    }
+    let dt = Time::from_seconds(d);
+    for (m, before, after) in plan {
+        let Some((s, e, _)) = span(p, m) else { continue };
+        let length = e - s;
+        // Moving the start with the media in place, then restoring the length (in the order
+        // that never makes the event shorter than a frame).
+        if dt > Time::ZERO {
+            trim_end_one(p, m, e + dt, min_len);
+            trim_start_one(p, m, s + dt, min_len);
+        } else {
+            trim_start_one(p, m, s + dt, min_len);
+            trim_end_one(p, m, s + dt + length, min_len);
+        }
+        if let Some(n) = before {
+            if let Some((_, ne, _)) = span(p, n) {
+                trim_end_one(p, n, ne + dt, min_len);
+            }
+        }
+        if let Some(n) = after {
+            if let Some((ns, _, _)) = span(p, n) {
+                trim_start_one(p, n, ns + dt, min_len);
+            }
+        }
+    }
+    resort(p);
+    dt
+}
+
+/// Where the shuffle tool puts events back on a track: the cut nearest to `t` (inside an event,
+/// its start or its end, whichever is closer); on an empty track, `t` itself.
+fn shuffle_point(p: &Project, kind: Kind, track: usize, t: Time) -> Time {
+    let spans: Vec<(Time, Time)> = match kind {
+        Kind::Video => p.video_tracks[track].events.iter().map(|e| (e.start, e.end())).collect(),
+        Kind::Audio => p.audio_tracks[track].events.iter().map(|e| (e.start, e.end())).collect(),
+    };
+    if let Some(&(s, e)) = spans.iter().find(|(s, e)| t >= *s && t < *e) {
+        return if t - s < e - t { s } else { e };
+    }
+    spans.iter().flat_map(|&(s, e)| [s, e]).min_by_key(|c| (*c - t).0.abs()).unwrap_or(t)
+}
+
+/// Shuffle tool: `ids` (and their groups) leave their place, whose gap closes, then go back in at
+/// the cut of `anchor`'s track nearest to `t`, pushing what follows (an event straddling that point
+/// on another of their tracks is split). The order of the clips changes; no gap or overlap
+/// appears, and the track envelopes do not move. Returns where they went in.
+pub fn shuffle(p: &mut Project, ids: &[Id], anchor: Id, t: Time) -> Option<Time> {
+    let mut all: Vec<Id> = ids.iter().flat_map(|id| with_group(p, *id)).collect();
+    all.sort();
+    all.dedup();
+    let aloc = locate(p, anchor)?;
+    let block_start = all.iter().filter_map(|id| span(p, *id)).map(|s| s.0).min()?;
+    let block_end = all.iter().filter_map(|id| span(p, *id)).map(|s| s.1).max()?;
+    let tracks = tracks_of(p, &all);
+    // Lift the events.
+    let spans: Vec<(Kind, usize, Time, Time)> = all.iter().filter_map(|id| Some((locate(p, *id)?, span(p, *id)?))).map(|(l, s)| (l.kind, l.track, s.0, s.1)).collect();
+    let mut video: Vec<(usize, VideoEvent)> = Vec::new();
+    let mut audio: Vec<(usize, AudioEvent)> = Vec::new();
+    for (ti, track) in p.video_tracks.iter_mut().enumerate() {
+        let (lifted, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut track.events).into_iter().partition(|e| all.contains(&e.id));
+        track.events = kept;
+        video.extend(lifted.into_iter().map(|e| (ti, e)));
+    }
+    for (ti, track) in p.audio_tracks.iter_mut().enumerate() {
+        let (lifted, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut track.events).into_iter().partition(|e| all.contains(&e.id));
+        track.events = kept;
+        audio.extend(lifted.into_iter().map(|e| (ti, e)));
+    }
+    close_gaps(p, &spans, &tracks, Ripple::Tracks, false);
+    // Make room at the chosen cut.
+    let at = shuffle_point(p, aloc.kind, aloc.track, t);
+    let straddling: Vec<Id> = p
+        .video_tracks
+        .iter()
+        .enumerate()
+        .flat_map(|(ti, t)| t.events.iter().map(move |e| (Kind::Video, ti, e.start, e.end(), e.id)))
+        .chain(p.audio_tracks.iter().enumerate().flat_map(|(ti, t)| t.events.iter().map(move |e| (Kind::Audio, ti, e.start, e.end(), e.id))))
+        .filter(|(k, ti, s, e, _)| tracks.contains(&(*k, *ti)) && *s < at && *e > at)
+        .map(|(.., id)| id)
+        .collect();
+    for id in straddling {
+        if span(p, id).is_some_and(|(s, e, _)| s < at && e > at) {
+            split(p, id, at);
+        }
+    }
+    shift_events(p, block_end - block_start, |k, ti, s, _| tracks.contains(&(k, ti)) && s >= at);
+    // Put them back.
+    for (ti, mut e) in video {
+        e.start = e.start - block_start + at;
+        p.video_tracks[ti].add(e);
+    }
+    for (ti, mut e) in audio {
+        e.start = e.start - block_start + at;
+        p.audio_tracks[ti].add(e);
+    }
+    Some(at)
+}
+
+/// Split trim tool: splits `id` (and its group) at `at`, then removes what lies between `at` and
+/// `to`, on whichever side `to` is (up to the whole part on that side). When rippling, what
+/// follows closes the gap. `to == at`: a plain split.
+pub fn split_trim(p: &mut Project, id: Id, at: Time, to: Time, min_len: Time, mode: Ripple) {
+    let (Some(loc), Some((s, e, _))) = (locate(p, id), span(p, id)) else { return };
+    if at <= s || at >= e {
+        return;
+    }
+    let right = split(p, id, at).into_iter().find(|r| locate(p, *r).is_some_and(|l| l.kind == loc.kind && l.track == loc.track));
+    if to > at {
+        let Some(r) = right else { return };
+        if to > e - min_len {
+            let gone = with_group(p, r);
+            delete_ripple(p, &gone, mode);
+        } else {
+            trim_start_ripple(p, r, to, min_len, mode);
+        }
+    } else if to < at {
+        if to < s + min_len {
+            let gone = with_group(p, id);
+            delete_ripple(p, &gone, mode);
+        } else {
+            trim_end_ripple(p, id, to, min_len, false, mode);
+        }
+    }
+}
+
+/// Envelope tool: the keys `indices` of `env` move together, by `dt` and through `value`; each
+/// stays between the keys that do not move (at least `frame` apart), and a first key at 0 stays at
+/// 0 (only its value changes). Every key moves by the same time, so the selection keeps its
+/// shape. Returns that time.
+pub fn move_keys<T: rveg_core::Lerp>(env: &mut Envelope<T>, indices: &[usize], dt: Time, value: impl Fn(T) -> T, frame: Time) -> Time {
+    let keys = env.keys();
+    let selected = |i: usize| indices.contains(&i);
+    let moves = |i: usize| selected(i) && !(i == 0 && keys[0].time == Time::ZERO);
+    let (mut lo, mut hi) = (Time(i64::MIN), Time(i64::MAX));
+    for i in (0..keys.len()).filter(|i| moves(*i)) {
+        lo = lo.max(match (0..i).rev().find(|j| !moves(*j)) {
+            Some(j) => keys[j].time + frame - keys[i].time,
+            None => Time::ZERO - keys[i].time,
+        });
+        if let Some(j) = (i + 1..keys.len()).find(|j| !moves(*j)) {
+            hi = hi.min(keys[j].time - frame - keys[i].time);
+        }
+    }
+    let dt = dt.max(lo.min(Time::ZERO)).min(hi.max(Time::ZERO));
+    let moved: Vec<Keyframe<T>> = keys
+        .iter()
+        .enumerate()
+        .map(|(i, k)| Keyframe { time: if moves(i) { k.time + dt } else { k.time }, value: if selected(i) { value(k.value) } else { k.value }, curve: k.curve })
+        .collect();
+    *env = Envelope::from_keys(moved);
+    dt
+}
+
+/// Removes the keys `indices` of `env`; the envelope keeps at least one (the first one left).
+pub fn remove_keys<T: rveg_core::Lerp>(env: &mut Envelope<T>, indices: &[usize]) {
+    let mut sorted = indices.to_vec();
+    sorted.sort_unstable();
+    sorted.dedup();
+    for i in sorted.into_iter().rev() {
+        env.remove(i);
+    }
 }
 
 pub fn delete(p: &mut Project, ids: &[Id]) {
@@ -459,11 +834,18 @@ pub fn delete_ripple(p: &mut Project, ids: &[Id], mode: Ripple) {
         .collect();
     let tracks = tracks_of(p, ids);
     delete(p, ids);
+    close_gaps(p, &spans, &tracks, mode, true);
+}
+
+/// Closes the time that `spans` (type, track, start, end) occupied on `tracks` (each separately,
+/// or all together in "all" mode), without pulling anything before the start of a gap; `lanes`:
+/// the track envelopes (and markers) follow.
+fn close_gaps(p: &mut Project, spans: &[(Kind, usize, Time, Time)], tracks: &[(Kind, usize)], mode: Ripple, lanes: bool) {
     if !mode.is_on() {
         return;
     }
     // Each track separately ("tracks" mode), or all together.
-    let scopes: Vec<Vec<(Kind, usize)>> = if mode == Ripple::All { vec![tracks.clone()] } else { tracks.iter().map(|t| vec![*t]).collect() };
+    let scopes: Vec<Vec<(Kind, usize)>> = if mode == Ripple::All { vec![tracks.to_vec()] } else { tracks.iter().map(|t| vec![*t]).collect() };
     for scope in scopes {
         let mut ranges: Vec<(Time, Time)> = spans.iter().filter(|s| mode == Ripple::All || scope.contains(&(s.0, s.1))).map(|s| (s.2, s.3)).collect();
         ranges.sort();
@@ -482,7 +864,9 @@ pub fn delete_ripple(p: &mut Project, ids: &[Id], mode: Ripple) {
                 continue;
             }
             shift_events(p, Time::ZERO - shift, pick);
-            shift_lanes(p, mode, &scope, a + shift, Time::ZERO - shift, true);
+            if lanes {
+                shift_lanes(p, mode, &scope, a + shift, Time::ZERO - shift, true);
+            }
         }
     }
 }
@@ -568,6 +952,92 @@ pub fn move_ripple(p: &mut Project, ids: &[Id], dt: Time, mode: Ripple) {
     shift_lanes(p, mode, &tracks, s0, dt, false);
 }
 
+/// Two video events of a track that touch: `outgoing` ends where `incoming` starts.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct Cut {
+    pub outgoing: Id,
+    pub incoming: Id,
+    pub at: Time,
+}
+
+/// The cut of video track `track` nearest to `t`, at most `tolerance` away.
+pub fn video_cut_near(p: &Project, track: usize, t: Time, tolerance: Time) -> Option<Cut> {
+    let events = &p.video_tracks.get(track)?.events;
+    events
+        .iter()
+        .zip(events.iter().skip(1))
+        .filter(|(e, n)| e.end() == n.start)
+        .map(|(e, n)| Cut { outgoing: e.id, incoming: n.id, at: n.start })
+        .filter(|c| (c.at - t).0.abs() <= tolerance.0)
+        .min_by_key(|c| (c.at - t).0.abs())
+}
+
+/// Whether event-local time `local` of `e` still falls inside its media (`duration` in seconds,
+/// `None`: unlimited, as for a still image or a generator).
+fn inside_media(e: &VideoEvent, local: Time, duration: Option<f64>) -> bool {
+    let s = e.source_seconds(local);
+    s >= -1e-6 && duration.is_none_or(|d| s <= d + 1e-6)
+}
+
+/// How far (up to `max`) the event can be stretched, before its start (`before`) or after its
+/// end, while showing its own media (no loop, no frozen frame).
+fn media_reach(e: &VideoEvent, duration: Option<f64>, before: bool, max: Time) -> Time {
+    let at = |x: Time| if before { Time::ZERO - x } else { e.length + x };
+    if inside_media(e, at(max), duration) {
+        return max;
+    }
+    let (mut lo, mut hi) = (0i64, max.0);
+    while hi - lo > 1 {
+        let mid = lo + (hi - lo) / 2;
+        if inside_media(e, at(Time(mid)), duration) { lo = mid } else { hi = mid }
+    }
+    Time(lo)
+}
+
+/// The overlap that [`overlap_cut`] would create, `(start, end)`: `length` long if both media
+/// allow it, centered on the cut, in whole frames; shorter (or shifted to one side) when one
+/// clip has no media left past the cut. `None`: neither has any.
+pub fn cut_overlap(p: &Project, rt: &Runtime, cut: &Cut, length: Time, frame: Time) -> Option<(Time, Time)> {
+    let (e, n) = (video_event(p, cut.outgoing)?, video_event(p, cut.incoming)?);
+    let frames = |t: Time| t.0.max(0) / frame.0.max(1);
+    let duration = |m: Id| rt.duration(m).map(|d| d.seconds());
+    // Each clip gives at most half of its length: the overlap never swallows a whole clip.
+    let total = frames(length);
+    let head = frames(media_reach(n, duration(n.media), true, Time(e.length.0 / 2)));
+    let tail = frames(media_reach(e, duration(e.media), false, Time(n.length.0 / 2)));
+    let mut before = head.min(total / 2);
+    let after = tail.min(total - before);
+    before = head.min(total - after);
+    (before + after > 0).then(|| (cut.at - Time(before * frame.0), cut.at + Time(after * frame.0)))
+}
+
+/// Turns a cut into an overlap (see [`cut_overlap`]): the outgoing clip goes on past the cut,
+/// the incoming one starts before it; what they show at each instant does not move. Grouped
+/// audio follows, and gets a crossfade. Returns the overlap, `None` if nothing changed.
+pub fn overlap_cut(p: &mut Project, rt: &Runtime, cut: &Cut, length: Time, frame: Time) -> Option<(Time, Time)> {
+    let (start, end) = cut_overlap(p, rt, cut, length, frame)?;
+    trim_end(p, cut.outgoing, end, frame);
+    trim_start(p, cut.incoming, start, frame);
+    Some((start, end))
+}
+
+/// Gives the overlap of `outgoing` and `incoming` (two video events of one track) a new
+/// `length`, around its middle: both clips go back to the middle (a cut), then overlap again
+/// as with [`overlap_cut`], showing their own pictures; the rest of the timeline does not move.
+/// Returns the new overlap.
+pub fn resize_overlap(p: &mut Project, rt: &Runtime, outgoing: Id, incoming: Id, length: Time, frame: Time) -> Option<(Time, Time)> {
+    let (start, end) = (video_event(p, incoming)?.start, video_event(p, outgoing)?.end());
+    if end <= start {
+        return None;
+    }
+    // The middle, on the frame grid: the half that `cut_overlap` puts before the cut.
+    let f = frame.0.max(1);
+    let at = start + Time((end - start).0 / f / 2 * f);
+    trim_end(p, outgoing, at, frame);
+    trim_start(p, incoming, at, frame);
+    overlap_cut(p, rt, &Cut { outgoing, incoming, at }, length, frame)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -586,6 +1056,76 @@ mod tests {
         let tone = p.add_media("beep", MediaSource::AudioGenerator { generator: PluginRef::new("rveg.gen.tone", values([("length", 8.0.into())])) });
         let rt = Runtime::for_project(&p);
         (p, rt, clock, tone)
+    }
+
+    /// Two halves of a clock clip that touch at 4 s, the second one starting 4 s into the media.
+    fn cut_clock() -> (Project, Runtime, Cut) {
+        let (mut p, rt, clock, _) = project();
+        let first = place_media(&mut p, &rt, clock, s(0.0), 0, 0)[0];
+        video_event_mut(&mut p, first).unwrap().length = s(8.0);
+        let second = split(&mut p, first, s(4.0))[0];
+        let cut = video_cut_near(&p, 0, s(4.1), s(0.2)).expect("cut");
+        assert_eq!(cut, Cut { outgoing: first, incoming: second, at: s(4.0) });
+        (p, rt, cut)
+    }
+
+    #[test]
+    fn a_cut_becomes_a_centered_overlap_and_the_picture_stays_in_place() {
+        let (mut p, rt, cut) = cut_clock();
+        let frame = p.settings.frame_rate.frame_duration();
+        let before: Vec<_> = [1.0, 3.2, 5.0].iter().map(|t| render_at(&p, &rt, s(*t), Quality::FULL)).collect();
+        assert_eq!(video_cut_near(&p, 0, s(4.5), s(0.2)), None, "too far from the cut");
+        let (start, end) = overlap_cut(&mut p, &rt, &cut, s(1.0), frame).expect("overlap");
+        assert_eq!((start, end), (s(3.5), s(4.5)));
+        let (e, n) = (video_event(&p, cut.outgoing).unwrap(), video_event(&p, cut.incoming).unwrap());
+        assert_eq!((e.start, e.end()), (s(0.0), s(4.5)));
+        assert_eq!((n.start, n.end()), (s(3.5), s(8.0)));
+        assert!((n.take_offset.seconds() - 3.5).abs() < 1e-9, "the incoming clip shows the same instant");
+        let after: Vec<_> = [1.0, 3.2, 5.0].iter().map(|t| render_at(&p, &rt, s(*t), Quality::FULL)).collect();
+        assert_eq!(before, after, "outside the overlap, nothing moves");
+        assert!(p.validate().is_ok());
+    }
+
+    #[test]
+    fn a_cut_overlap_stays_inside_the_media() {
+        let (mut p, rt, cut) = cut_clock();
+        let frame = p.settings.frame_rate.frame_duration();
+        // The incoming clip starts at the first frame of its media: everything goes after the cut.
+        video_event_mut(&mut p, cut.incoming).unwrap().take_offset = Time::ZERO;
+        assert_eq!(cut_overlap(&p, &rt, &cut, s(1.0), frame), Some((s(4.0), s(5.0))));
+        // Twice as fast: one second of media is half a second before the clip; the rest of the
+        // overlap goes after the cut.
+        video_event_mut(&mut p, cut.incoming).unwrap().take_offset = s(1.0);
+        video_event_mut(&mut p, cut.incoming).unwrap().playback_rate = 2.0;
+        assert_eq!(cut_overlap(&p, &rt, &cut, s(2.0), frame), Some((s(3.5), s(5.5))));
+    }
+
+    #[test]
+    fn an_overlap_changes_length_around_its_middle() {
+        let (mut p, rt, cut) = cut_clock();
+        let frame = p.settings.frame_rate.frame_duration();
+        overlap_cut(&mut p, &rt, &cut, s(1.0), frame).unwrap();
+        let outside: Vec<_> = [1.0, 6.5].iter().map(|t| render_at(&p, &rt, s(*t), Quality::FULL)).collect();
+        let longer = resize_overlap(&mut p, &rt, cut.outgoing, cut.incoming, s(2.0), frame);
+        assert_eq!(longer, Some((s(3.0), s(5.0))));
+        assert_eq!(video_event(&p, cut.incoming).unwrap().start, s(3.0));
+        assert_eq!(video_event(&p, cut.outgoing).unwrap().end(), s(5.0));
+        let after: Vec<_> = [1.0, 6.5].iter().map(|t| render_at(&p, &rt, s(*t), Quality::FULL)).collect();
+        assert_eq!(outside, after, "outside the overlap, nothing moves");
+        // Back to one second: the same overlap as at first.
+        assert_eq!(resize_overlap(&mut p, &rt, cut.outgoing, cut.incoming, s(1.0), frame), Some((s(3.5), s(4.5))));
+        assert!((video_event(&p, cut.incoming).unwrap().take_offset.seconds() - 3.5).abs() < 1e-9);
+        assert!(p.validate().is_ok());
+    }
+
+    #[test]
+    fn a_cut_overlap_never_swallows_a_clip() {
+        let (mut p, rt, cut) = cut_clock();
+        let frame = p.settings.frame_rate.frame_duration();
+        video_event_mut(&mut p, cut.incoming).unwrap().length = s(0.4);
+        let (start, end) = cut_overlap(&p, &rt, &cut, s(1.0), frame).unwrap();
+        assert_eq!(end - s(4.0), s(0.2), "half of the short incoming clip at most");
+        assert_eq!(s(4.0) - start, s(0.8), "the rest before the cut");
     }
 
     #[test]
@@ -768,5 +1308,198 @@ mod tests {
         let created = place_media(&mut plain, &rt, clock, s(3.0), 0, 0);
         insert_ripple(&mut plain, &created, s(3.0), Ripple::Off);
         assert_eq!(plain.video_tracks[0].events.len(), 4);
+    }
+
+    /// A clock clip (picture) and a tone (sound) grouped, both from `start` for `length`.
+    fn av_pair(p: &mut Project, rt: &Runtime, clock: Id, tone: Id, start: f64, length: f64) -> (Id, Id) {
+        let v = place_media(p, rt, clock, s(start), 0, 0)[0];
+        let a = place_media(p, rt, tone, s(start), 0, 0)[0];
+        let g = p.new_id();
+        let ve = video_event_mut(p, v).unwrap();
+        (ve.group, ve.length) = (Some(g), s(length));
+        let ae = audio_event_mut(p, a).unwrap();
+        (ae.group, ae.length) = (Some(g), s(length));
+        (v, a)
+    }
+
+    fn frame_at(p: &Project, rt: &Runtime, t: f64) -> rveg_video::Frame {
+        render_at(p, rt, s(t), Quality::FULL)
+    }
+
+    #[test]
+    fn slip_moves_the_media_under_events_that_stay_put() {
+        let (mut p, rt, clock, tone) = project();
+        let (v, a) = av_pair(&mut p, &rt, clock, tone, 2.0, 4.0);
+        video_event_mut(&mut p, v).unwrap().take_offset = s(3.0);
+        audio_event_mut(&mut p, a).unwrap().take_offset = s(3.0);
+        let picture = frame_at(&p, &rt, 3.0);
+        // The media dragged 1 s to the right: the events don't move, the picture follows the mouse.
+        assert_eq!(slip(&mut p, &rt, v, s(1.0)), s(1.0));
+        assert_eq!(span(&p, v).unwrap().0, s(2.0));
+        assert_eq!(video_event(&p, v).unwrap().take_offset, s(2.0));
+        assert_eq!(audio_event(&p, a).unwrap().take_offset, s(2.0), "the grouped sound slips along");
+        assert_eq!(frame_at(&p, &rt, 4.0), picture);
+        // Never before the first frame of the media…
+        assert_eq!(slip(&mut p, &rt, v, s(5.0)), s(2.0));
+        assert_eq!(video_event(&p, v).unwrap().take_offset, Time::ZERO);
+        // …nor past the end of the 8 s tone (4 s used): the sound limits the group.
+        assert_eq!(slip(&mut p, &rt, a, s(-10.0)), s(-4.0));
+        assert_eq!(audio_event(&p, a).unwrap().take_offset, s(4.0));
+        assert!(p.validate().is_ok());
+    }
+
+    #[test]
+    fn slip_trim_carries_the_media_with_the_edge() {
+        let (mut p, rt, clock, _) = project();
+        let v = place_media(&mut p, &rt, clock, s(2.0), 0, 0)[0];
+        video_event_mut(&mut p, v).unwrap().take_offset = s(1.0);
+        let first = frame_at(&p, &rt, 2.0);
+        // Start pulled 1 s later: it keeps its frame, the end stays at 7 s.
+        slip_trim(&mut p, &rt, v, true, s(3.0), s(0.1));
+        let e = video_event(&p, v).unwrap();
+        assert_eq!((e.start, e.end(), e.take_offset), (s(3.0), s(7.0), s(1.0)));
+        assert_eq!(frame_at(&p, &rt, 3.0), first);
+        // End pulled 0.5 s later: it keeps its frame, the media moves with it.
+        let last = frame_at(&p, &rt, 6.9);
+        slip_trim(&mut p, &rt, v, false, s(7.5), s(0.1));
+        let e = video_event(&p, v).unwrap();
+        assert_eq!((e.start, e.end(), e.take_offset), (s(3.0), s(7.5), s(0.5)));
+        assert_eq!(frame_at(&p, &rt, 7.4), last);
+        // The first frame of the media limits how far the end goes.
+        slip_trim(&mut p, &rt, v, false, s(20.0), s(0.1));
+        let e = video_event(&p, v).unwrap();
+        assert_eq!((e.end(), e.take_offset), (s(8.0), Time::ZERO));
+    }
+
+    #[test]
+    fn roll_moves_a_cut_and_keeps_every_picture() {
+        let (mut p, rt, cut) = cut_clock();
+        let frame = p.settings.frame_rate.frame_duration();
+        let times = [1.0, 3.6, 4.3, 6.5];
+        let before: Vec<_> = times.iter().map(|t| frame_at(&p, &rt, *t)).collect();
+        assert_eq!(roll(&mut p, cut.incoming, true, s(0.5), frame), s(0.5));
+        assert_eq!(span(&p, cut.outgoing).unwrap().1, s(4.5));
+        assert_eq!(span(&p, cut.incoming).unwrap().0, s(4.5));
+        // From the other side of the cut, back before the start.
+        assert_eq!(roll(&mut p, cut.outgoing, false, s(-1.0), frame), s(-1.0));
+        assert_eq!((span(&p, cut.outgoing).unwrap().1, span(&p, cut.incoming).unwrap().0), (s(3.5), s(3.5)));
+        let after: Vec<_> = times.iter().map(|t| frame_at(&p, &rt, *t)).collect();
+        assert_eq!(before, after, "both halves keep their media in place");
+        // A clip is never swallowed.
+        roll(&mut p, cut.incoming, true, s(10.0), frame);
+        assert_eq!(span(&p, cut.incoming).unwrap().0, s(8.0) - frame);
+        // An overlap rolls whole: its length stays.
+        let (mut p, rt, cut) = cut_clock();
+        overlap_cut(&mut p, &rt, &cut, s(1.0), frame).unwrap();
+        roll(&mut p, cut.incoming, true, s(0.5), frame);
+        assert_eq!((span(&p, cut.incoming).unwrap().0, span(&p, cut.outgoing).unwrap().1), (s(4.0), s(5.0)));
+        assert!(p.validate().is_ok());
+    }
+
+    #[test]
+    fn slide_moves_the_window_and_the_neighbors_follow() {
+        let (mut p, rt, clock, _) = project();
+        let frame = p.settings.frame_rate.frame_duration();
+        let ids = strip(&mut p, &rt, clock, 0, &[(0.0, 2.0), (2.0, 5.0), (5.0, 8.0)]);
+        video_event_mut(&mut p, ids[1]).unwrap().take_offset = s(10.0);
+        let middle = frame_at(&p, &rt, 3.5);
+        assert_eq!(slide(&mut p, &rt, ids[1], s(1.0), frame), s(1.0));
+        assert_eq!(spans_of(&p, 0), [(0.0, 3.0), (3.0, 6.0), (6.0, 8.0)]);
+        assert_eq!(frame_at(&p, &rt, 3.5), middle, "the media stays where it was on the timeline");
+        // Leftwards, the clip before keeps at least a frame; the end of the timeline never moves.
+        slide(&mut p, &rt, ids[1], s(-10.0), frame);
+        assert_eq!(span(&p, ids[0]).unwrap(), (Time::ZERO, frame, None));
+        assert_eq!(span(&p, ids[1]).unwrap().0, frame);
+        assert_eq!(span(&p, ids[2]).unwrap().1, s(8.0));
+        assert!(p.validate().is_ok());
+    }
+
+    #[test]
+    fn shuffle_reorders_the_clips_without_gaps() {
+        let (mut p, rt, clock, _) = project();
+        let ids = strip(&mut p, &rt, clock, 0, &[(0.0, 2.0), (2.0, 5.0), (5.0, 6.0)]);
+        // The first clip dropped near the end of the last one: it goes after it.
+        let mut q = p.clone();
+        assert_eq!(shuffle(&mut q, &[ids[0]], ids[0], s(3.9)), Some(s(4.0)));
+        assert_eq!(spans_of(&q, 0), [(0.0, 3.0), (3.0, 4.0), (4.0, 6.0)]);
+        assert_eq!(q.video_tracks[0].events.iter().map(|e| e.id).collect::<Vec<_>>(), [ids[1], ids[2], ids[0]]);
+        // The last one dropped on the first half of the first: it goes in front.
+        let mut r = p.clone();
+        assert_eq!(shuffle(&mut r, &[ids[2]], ids[2], s(0.5)), Some(Time::ZERO));
+        assert_eq!(r.video_tracks[0].events.iter().map(|e| e.id).collect::<Vec<_>>(), [ids[2], ids[0], ids[1]]);
+        assert_eq!(spans_of(&r, 0), [(0.0, 1.0), (1.0, 3.0), (3.0, 6.0)]);
+        // A clip and its sound: both change places together.
+        let (mut p, rt, clock, tone) = project();
+        let (v1, a1) = av_pair(&mut p, &rt, clock, tone, 0.0, 2.0);
+        let (v2, a2) = av_pair(&mut p, &rt, clock, tone, 2.0, 1.0);
+        assert_eq!(shuffle(&mut p, &[v1], v1, s(2.9)), Some(s(1.0)));
+        assert_eq!(p.video_tracks[0].events.iter().map(|e| e.id).collect::<Vec<_>>(), [v2, v1]);
+        assert_eq!(p.audio_tracks[0].events.iter().map(|e| (e.id, e.start.seconds(), e.end().seconds())).collect::<Vec<_>>(), [(a2, 0.0, 1.0), (a1, 1.0, 3.0)]);
+        assert!(p.validate().is_ok());
+    }
+
+    #[test]
+    fn split_trim_removes_what_the_drag_covers() {
+        let (mut p, rt, clock, _) = project();
+        let frame = p.settings.frame_rate.frame_duration();
+        let ids = strip(&mut p, &rt, clock, 0, &[(0.0, 4.0), (4.0, 6.0)]);
+        // Rightwards, without ripple: the part between 1 and 2.5 s goes, a gap stays.
+        let mut a = p.clone();
+        split_trim(&mut a, ids[0], s(1.0), s(2.5), frame, Ripple::Off);
+        assert_eq!(spans_of(&a, 0), [(0.0, 1.0), (2.5, 4.0), (4.0, 6.0)]);
+        // Leftwards, with ripple: the gap closes.
+        let mut b = p.clone();
+        split_trim(&mut b, ids[0], s(3.0), s(2.0), frame, Ripple::Tracks);
+        assert_eq!(spans_of(&b, 0), [(0.0, 2.0), (2.0, 3.0), (3.0, 5.0)]);
+        // Past the end, the whole right part goes; a plain click only splits.
+        let mut c = p.clone();
+        split_trim(&mut c, ids[0], s(3.0), s(9.0), frame, Ripple::Off);
+        assert_eq!(spans_of(&c, 0), [(0.0, 3.0), (4.0, 6.0)]);
+        let mut d = p.clone();
+        split_trim(&mut d, ids[0], s(3.0), s(3.0), frame, Ripple::Off);
+        assert_eq!(spans_of(&d, 0), [(0.0, 3.0), (3.0, 4.0), (4.0, 6.0)]);
+        assert!(a.validate().is_ok() && b.validate().is_ok());
+    }
+
+    #[test]
+    fn time_stretch_keeps_picture_and_sound_together() {
+        let (mut p, rt, clock, tone) = project();
+        let (v, a) = av_pair(&mut p, &rt, clock, tone, 1.0, 5.0);
+        // The end pulled to 11 s: twice as long, half speed, picture and sound alike.
+        stretch(&mut p, v, false, s(11.0), s(0.1));
+        let (ve, ae) = (video_event(&p, v).unwrap(), audio_event(&p, a).unwrap());
+        assert_eq!((ve.start, ve.end(), ve.playback_rate), (s(1.0), s(11.0), 0.5));
+        assert_eq!((ae.start, ae.end(), ae.playback_rate), (s(1.0), s(11.0), 0.5));
+        // The start pulled to 6 s (from the sound): 5 s long again, the end stays.
+        stretch(&mut p, a, true, s(6.0), s(0.1));
+        let (ve, ae) = (video_event(&p, v).unwrap(), audio_event(&p, a).unwrap());
+        assert_eq!((ve.start, ve.end(), ve.playback_rate, ve.take_offset), (s(6.0), s(11.0), 1.0, Time::ZERO));
+        assert_eq!((ae.start, ae.end(), ae.playback_rate, ae.take_offset), (s(6.0), s(11.0), 1.0, Time::ZERO));
+        // A faster sound consumes its media faster: trims and splits follow its rate.
+        audio_event_mut(&mut p, a).unwrap().playback_rate = 2.0;
+        video_event_mut(&mut p, v).unwrap().group = None;
+        trim_start(&mut p, a, s(7.0), s(0.1));
+        assert_eq!(audio_event(&p, a).unwrap().take_offset, s(2.0));
+        let right = split(&mut p, a, s(8.0))[0];
+        assert_eq!(audio_event(&p, right).unwrap().take_offset, s(4.0));
+        assert!(p.validate().is_ok());
+    }
+
+    #[test]
+    fn envelope_keys_move_together_and_keep_their_order() {
+        let frame = s(0.1);
+        let mut env = Envelope::from_keys([Keyframe::at(0.0, 0.0f32, Curve::Linear), Keyframe::at(1.0, 0.5, Curve::Linear), Keyframe::at(2.0, 1.0, Curve::Linear), Keyframe::at(3.0, 0.2, Curve::Linear)]);
+        // Two keys 2 s later: they stop a frame before the next key, together.
+        assert_eq!(move_keys(&mut env, &[1, 2], s(2.0), |v| v + 0.25, frame), s(0.9));
+        let times: Vec<Time> = env.keys().iter().map(|k| k.time).collect();
+        assert_eq!(times, [s(0.0), s(1.9), s(2.9), s(3.0)]);
+        assert_eq!(env.keys()[1].value, 0.75);
+        // A first key at 0 keeps its time; only its value changes.
+        assert_eq!(move_keys(&mut env, &[0, 1], s(-5.0), |v| v - 0.5, frame), s(-1.8));
+        assert_eq!((env.keys()[0].time, env.keys()[0].value), (Time::ZERO, -0.5));
+        assert_eq!(env.keys()[1].time, s(0.1));
+        // Removing them all leaves one.
+        remove_keys(&mut env, &[3, 0, 1, 2]);
+        assert_eq!(env.keys().len(), 1);
     }
 }

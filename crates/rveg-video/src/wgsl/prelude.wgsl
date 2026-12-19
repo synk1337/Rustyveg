@@ -46,6 +46,12 @@ fn get_a_clamped(x: i32, y: i32) -> vec4<f32> {
     return img_a[cy * a_w() + cx];
 }
 
+fn get_b_clamped(x: i32, y: i32) -> vec4<f32> {
+    let cx = u32(clamp(x, 0, i32(b_w()) - 1));
+    let cy = u32(clamp(y, 0, i32(b_h()) - 1));
+    return img_b[cy * b_w() + cx];
+}
+
 fn lerp4(a: vec4<f32>, b: vec4<f32>, t: f32) -> vec4<f32> { return a + (b - a) * t; }
 fn lerp3(a: vec3<f32>, b: vec3<f32>, t: f32) -> vec3<f32> { return a + (b - a) * t; }
 

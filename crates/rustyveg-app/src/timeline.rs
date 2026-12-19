@@ -1,8 +1,13 @@
-//! The timeline: all the editing happens here, with the mouse, without switching tools.
+//! The timeline: all the editing happens here, with the mouse. The Normal tool does almost
+//! everything without switching tools; the toolbar at the bottom left (and D / Shift+D / Ctrl+D)
+//! gives its modes and the Envelope, Selection and Zoom tools (see `tools`).
 //!
-//! - drag an event: move it (and change track); Shift turns off snapping;
+//! - drag an event: move it (and change track); Shift turns off snapping; **Alt**: slip (the
+//!   media moves under it); **Ctrl + Alt**: slide (it moves over its media, its neighbors follow;
+//!   on a crossfade: the crossfade moves);
 //! - drag an edge: trim (in an overlap, the end of the covered clip comes in front of the next
-//!   clip, like its start); **Ctrl + drag** the right edge: change the rate;
+//!   clip, like its start); **Ctrl + drag** an edge: time stretch (the playback rate changes,
+//!   picture and sound together); **Alt**: slip trim; **Ctrl + Alt**: rolling edit;
 //! - pull an upper corner, then drag the yellow bar: fade-in / fade-out;
 //! - icons at the top right of a video clip: Pan/Crop and Effects panels;
 //! - track headers: M (mute), S (solo), FX (track effects);
@@ -36,6 +41,7 @@ use crate::app::{FxTarget, Payload, State};
 use crate::dock::Tab;
 use crate::file_drop::FileDrag;
 use crate::thumbs::Thumbs;
+use crate::tools::{self, Glyph, Mode, Tool};
 
 const HEADER_W: f32 = 176.0;
 const RULER_H: f32 = 28.0;
@@ -51,7 +57,11 @@ const MAX_TRACK_H: f32 = 360.0;
 const STRIP_H: f32 = 16.0;
 const EDGE: f32 = 6.0;
 const SNAP_PX: f32 = 9.0;
+/// A transition dragged this close (pixels) to a cut goes on it.
+const CUT_GRAB: f32 = 14.0;
 const SCROLLBAR_H: f32 = 12.0;
+/// Band at the bottom: the edit tools (under the headers) and the scroll bar.
+const BOTTOM_H: f32 = 24.0;
 
 const BG: Color32 = Color32::from_rgb(30, 32, 38);
 const LANE_A: Color32 = Color32::from_rgb(38, 41, 49);
@@ -189,12 +199,162 @@ struct Hit {
     zone: Zone,
 }
 
+/// What dragging an event does, given the tool, its mode and the held keys.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Action {
+    Move,
+    Shuffle,
+    Slip,
+    Slide,
+    Trim,
+    /// Trim that always ripples (shuffle mode).
+    RippleTrim,
+    Stretch,
+    SlipTrim,
+    Roll,
+    SplitTrim,
+}
+
+impl Action {
+    /// Mouse cursor: its base and its badge (`None`: the system's grab or resize cursor).
+    fn cursor(self) -> Option<(Glyph, Option<Glyph>)> {
+        match self {
+            Action::Move | Action::Trim => None,
+            Action::RippleTrim => Some((Glyph::Resize, Some(Glyph::Shuffle))),
+            Action::Stretch => Some((Glyph::Resize, Some(Glyph::Stretch))),
+            Action::SlipTrim => Some((Glyph::Resize, Some(Glyph::Slip))),
+            Action::Roll => Some((Glyph::Resize, Some(Glyph::Slide))),
+            Action::Shuffle => Some((Glyph::Arrow, Some(Glyph::Shuffle))),
+            Action::Slip => Some((Glyph::Arrow, Some(Glyph::Slip))),
+            Action::Slide => Some((Glyph::Arrow, Some(Glyph::Slide))),
+            Action::SplitTrim => Some((Glyph::Arrow, Some(Glyph::SplitTrim))),
+        }
+    }
+}
+
+/// What dragging `zone` (an edge, or else the body) of an event does with the Normal tool in
+/// `mode`. Held keys give the same actions in every mode: Alt slips, Ctrl + Alt slides (on an
+/// edge: rolls the cut), Ctrl on an edge stretches (in the stretch mode: trims).
+fn event_action(mode: Mode, zone: Zone, m: egui::Modifiers) -> Action {
+    let (ctrl, alt) = (m.ctrl || m.command, m.alt);
+    if matches!(zone, Zone::Left | Zone::Right) {
+        return match (ctrl, alt) {
+            (true, true) => Action::Roll,
+            (false, true) => Action::SlipTrim,
+            (true, false) if mode == Mode::Stretch => Action::Trim,
+            (true, false) => Action::Stretch,
+            (false, false) => match mode {
+                Mode::Normal | Mode::SplitTrim => Action::Trim,
+                Mode::Shuffle => Action::RippleTrim,
+                Mode::Slip => Action::SlipTrim,
+                Mode::Slide => Action::Roll,
+                Mode::Stretch => Action::Stretch,
+            },
+        };
+    }
+    match (ctrl, alt) {
+        (true, true) => Action::Slide,
+        (false, true) => Action::Slip,
+        _ => match mode {
+            Mode::Normal | Mode::Stretch => Action::Move,
+            Mode::Shuffle => Action::Shuffle,
+            Mode::Slip => Action::Slip,
+            Mode::Slide => Action::Slide,
+            Mode::SplitTrim => Action::SplitTrim,
+        },
+    }
+}
+
+/// What a rectangle drawn with the mouse does.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Sweep {
+    /// Selection tool: selects the events.
+    Select,
+    /// Envelope tool: selects the envelope points.
+    Envelope,
+    /// Zoom tool: zooms on that time and on those tracks.
+    Zoom,
+}
+
+impl Sweep {
+    fn glyph(self) -> Glyph {
+        match self {
+            Sweep::Select => Glyph::Selection,
+            Sweep::Envelope => Glyph::Envelope,
+            Sweep::Zoom => Glyph::ZoomIn,
+        }
+    }
+
+    fn color(self) -> Color32 {
+        match self {
+            Sweep::Select => Color32::from_rgb(120, 200, 255),
+            Sweep::Envelope => HANDLE,
+            Sweep::Zoom => Color32::from_rgb(235, 238, 245),
+        }
+    }
+}
+
+/// What a rectangle covers: what it encloses, its time range on every track, or its tracks over
+/// all their length. A right-click while drawing it goes from one to the next.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Axis {
+    Both,
+    Time,
+    Tracks,
+}
+
+impl Axis {
+    fn next(self) -> Axis {
+        match self {
+            Axis::Both => Axis::Time,
+            Axis::Time => Axis::Tracks,
+            Axis::Tracks => Axis::Both,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        tr(match self {
+            Axis::Both => n_("Rectangle"),
+            Axis::Time => n_("Time range, all tracks"),
+            Axis::Tracks => n_("Whole tracks"),
+        })
+    }
+}
+
+/// A selected point of a track envelope (Envelope tool).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct EnvPoint {
+    kind: Kind,
+    track: Id,
+    env: TrackEnv,
+    index: usize,
+}
+
 enum Drag {
     None,
     Scrub,
     Pan { scroll0: f64, x0: f32 },
     Move { ids: Vec<Id>, anchor: Id, t0: f64, row0: Option<usize> },
-    Trim { id: Id, left: bool, stretch: bool },
+    /// Trim (`stretch`: time stretch); `ripple`: a ripple mode that replaces the current one.
+    Trim { id: Id, left: bool, stretch: bool, ripple: Option<edit::Ripple> },
+    /// Slip: the media moves under the event, grabbed at `t0` (s).
+    Slip { id: Id, t0: f64 },
+    /// Slip trim: the edge moves with its media.
+    SlipTrim { id: Id, left: bool },
+    /// Slide: the event moves over its media, grabbed at `t0` (s); its neighbors follow.
+    Slide { id: Id, t0: f64 },
+    /// Rolling edit of the cut at an edge, grabbed at `t0` (s).
+    Roll { id: Id, left: bool, t0: f64 },
+    /// Shuffle: the selection goes in at the cut of `anchor`'s track nearest to where its start
+    /// is taken (grabbed at `t0`, s).
+    Shuffle { ids: Vec<Id>, anchor: Id, t0: f64 },
+    /// Split trim: split at `at`, then what the mouse covers goes.
+    SplitTrim { id: Id, at: Time },
+    /// Rectangle started at time `t0` (s) and at height `y0` in the tracks' content (scrolling
+    /// included); `add`: Ctrl held, what it covers is added to what was selected before.
+    Rect { sweep: Sweep, axis: Axis, t0: f64, y0: f32, add: bool, events: Vec<Id>, points: Vec<EnvPoint> },
+    /// The selected envelope points, grabbed at time `t0` (s) and at height `y0`.
+    EnvKeys { t0: f64, y0: f32 },
     VelKey { id: Id, index: usize },
     /// Point of a track envelope.
     EnvKey { kind: Kind, track: Id, env: TrackEnv, index: usize },
@@ -255,6 +415,10 @@ pub struct Timeline {
     pub file_drag: Option<FileDrag>,
     /// Tracks at the previous frame: where a dropped file would land.
     geom: Option<Geom>,
+    /// Envelope points selected with the Envelope tool.
+    env_sel: Vec<EnvPoint>,
+    /// A right-click changed what a rectangle covers: its release opens no menu.
+    menu_blocked: bool,
 }
 
 /// Layout of the tracks at the last frame.
@@ -302,8 +466,21 @@ impl Default for Timeline {
             wave_zoom: 1.0,
             file_drag: None,
             geom: None,
+            env_sel: Vec::new(),
+            menu_blocked: false,
         }
     }
+}
+
+/// `d` (s) rounded to whole frames.
+fn frames(d: f64, rate: FrameRate) -> Time {
+    let frame = rate.frame_duration();
+    frame.scale((d / frame.seconds()).round())
+}
+
+/// A shift, signed, as a timecode.
+fn signed(rate: FrameRate, d: Time) -> String {
+    format!("{}{}", if d < Time::ZERO { "−" } else { "+" }, rate.timecode(Time(d.0.abs())))
 }
 
 fn secs(t: Time) -> f64 {
@@ -620,6 +797,14 @@ impl Timeline {
         }
     }
 
+    /// The cut of a video track under the mouse (a few pixels around it), and its row.
+    fn cut_at(&self, st: &State, rows: &[Row], lane_left: f32, p: Pos2) -> Option<(edit::Cut, Row)> {
+        let row = *rows.iter().find(|r| r.kind == Kind::Video && p.y >= r.top && p.y < r.top + r.height)?;
+        let t = Time::from_seconds(self.t_of(lane_left, p.x));
+        let tolerance = Time::from_seconds(CUT_GRAB as f64 / self.px_per_sec as f64);
+        edit::video_cut_near(&st.doc.project, row.track, t, tolerance).map(|c| (c, row))
+    }
+
     /// Snap points: cursor, markers, 0 and edges of the events that are not being moved.
     fn snap_points(project: &Project, cursor: Time, exclude: &[Id]) -> Vec<f64> {
         let mut pts = vec![0.0, secs(cursor)];
@@ -653,7 +838,7 @@ impl Timeline {
         self.lanes_width = (rect.right() - lane_left).max(50.0);
         let region_bar = Rect::from_min_max(pos2(lane_left, rect.top()), pos2(rect.right(), rect.top() + REGION_H));
         let ruler = Rect::from_min_max(pos2(lane_left, region_bar.bottom()), pos2(rect.right(), region_bar.bottom() + RULER_H));
-        let tracks_area = Rect::from_min_max(pos2(rect.left(), ruler.bottom()), pos2(rect.right(), rect.bottom() - SCROLLBAR_H));
+        let tracks_area = Rect::from_min_max(pos2(rect.left(), ruler.bottom()), pos2(rect.right(), rect.bottom() - BOTTOM_H));
         let lanes = Rect::from_min_max(pos2(lane_left, tracks_area.top()), tracks_area.max);
         let rate = st.doc.project.settings.frame_rate;
 
@@ -727,11 +912,18 @@ impl Timeline {
 
         // ---- Events -------------------------------------------------------------------------
         let hover_hit = resp.hover_pos().filter(|p| lanes.contains(*p)).and_then(|p| self.hit(&st.doc.project, &rows, lane_left, p));
+        // What the tool can grab lights up: everything with the Normal tool, only the envelopes
+        // with the Envelope tool, nothing with the others (they draw rectangles).
+        let shown_hit = match st.tool {
+            Tool::Normal => hover_hit,
+            Tool::Envelope => hover_hit.filter(|h| matches!(h.zone, Zone::EnvKey(..) | Zone::EnvLine(_) | Zone::VelKey(_) | Zone::VelLine)),
+            Tool::Selection | Tool::Zoom => None,
+        };
         // Hovered transition (outside handles): it lights up, right-click picks its curve.
         let on_handle = matches!(hover_hit.map(|h| h.zone), Some(Zone::FadeIn | Zone::FadeOut | Zone::VelKey(_) | Zone::EnvKey(..) | Zone::EnvLine(_)));
         let spot = resp
             .hover_pos()
-            .filter(|p| lanes.contains(*p) && matches!(self.drag, Drag::None) && !on_handle)
+            .filter(|p| lanes.contains(*p) && matches!(self.drag, Drag::None) && !on_handle && st.tool == Tool::Normal)
             .and_then(|p| self.fade_spot(&st.doc.project, &rows, lane_left, p));
         // Transition dragged from the panel: the overlap where it would land lights up.
         let dragging_transition = resp.dnd_hover_payload::<Payload>().is_some_and(|p| matches!(*p, Payload::Transition(_)));
@@ -741,7 +933,7 @@ impl Timeline {
             .filter(|p| dragging_transition && lanes.contains(*p))
             .and_then(|p| self.fade_spot(&st.doc.project, &rows, lane_left, p))
             .and_then(|s| if let FadeSpot::Cross { incoming, kind: Kind::Video, .. } = s { Some(incoming) } else { None });
-        self.paint_events(ui.ctx(), st, &rows, &lane_painter, lane_left, hover_hit, spot, drop_target);
+        self.paint_events(ui.ctx(), st, &rows, &lane_painter, lane_left, shown_hit, spot, drop_target);
 
         // ---- Render region, ruler, markers, cursor -------------------------------------------
         let pointer = resp.hover_pos();
@@ -751,7 +943,7 @@ impl Timeline {
         // Playhead highlighted when the mouse can grab it (ruler, or empty space of the tracks: over
         // an event, the event takes priority).
         let grab = matches!(self.drag, Drag::None)
-            && pointer.is_some_and(|p| (p.x - cx).abs() <= CURSOR_GRAB && (ruler.contains(p) || (lanes.contains(p) && hover_hit.is_none())));
+            && pointer.is_some_and(|p| (p.x - cx).abs() <= CURSOR_GRAB && (ruler.contains(p) || (lanes.contains(p) && hover_hit.is_none() && st.tool == Tool::Normal)));
         let hot = grab || matches!(self.drag, Drag::Scrub);
         if cx >= lane_left && cx <= rect.right() {
             if hot {
@@ -789,8 +981,12 @@ impl Timeline {
             painter.text(lanes.center(), Align2::CENTER_CENTER, tr!("Drag media here, from “Project media” or File Explorer"), FontId::proportional(16.0), DIM);
         }
 
-        // ---- Scroll bar ----------------------------------------------------------------------
-        self.scrollbar(ui, st, &painter, Rect::from_min_max(pos2(lane_left, rect.bottom() - SCROLLBAR_H), rect.max));
+        // ---- Scroll bar, and the edit tools under the headers ----------------------------------
+        self.scrollbar(ui, st, &painter, Rect::from_min_max(pos2(lane_left, rect.bottom() - BOTTOM_H), rect.max));
+        let tool_bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - BOTTOM_H), pos2(lane_left - 2.0, rect.bottom()));
+        painter.rect_filled(tool_bar, 0.0, HEADER_BG);
+        painter.hline(tool_bar.x_range(), tool_bar.top() + 0.5, Stroke::new(1.0, Color32::from_rgb(24, 26, 31)));
+        tools::toolbar(ui, tool_bar, st);
 
         // ---- Drag and drop from the panels ---------------------------------------------------
         if let Some(payload) = resp.dnd_hover_payload::<Payload>() {
@@ -803,11 +999,31 @@ impl Timeline {
                     self.paint_ghost(&lane_painter, &st.doc.project, &rows, lanes, rows_bottom, p, &items);
                 }
                 if matches!(*payload, Payload::Transition(_)) && drop_target.is_none() && lanes.contains(p) {
-                    let hint = tr!("Drop the transition on the overlap of two video clips");
-                    let galley = painter.layout_no_wrap(hint.into(), FontId::proportional(12.0), TEXT);
-                    let pos = p + vec2(16.0, 12.0);
-                    painter.rect_filled(Rect::from_min_size(pos - vec2(5.0, 3.0), galley.size() + vec2(10.0, 6.0)), 4.0, Color32::from_black_alpha(200));
-                    painter.galley(pos, galley, TEXT);
+                    // Near a cut: the overlap that the drop will make.
+                    let hint = match self.cut_at(st, &rows, lane_left, p) {
+                        Some((cut, row)) => match edit::cut_overlap(&st.doc.project, &st.rt, &cut, crate::library::CUT_OVERLAP, rate.frame_duration()) {
+                            Some((start, end)) => {
+                                let (x0, x1) = (self.x_of(lane_left, secs(start)), self.x_of(lane_left, secs(end)));
+                                let area = Rect::from_min_max(pos2(x0, row.top + 1.0), pos2(x1.max(x0 + 2.0), row.top + row.height - 1.0));
+                                lane_painter.rect_filled(area, 2.0, Color32::from_rgba_unmultiplied(255, 186, 50, 110));
+                                lane_painter.rect_stroke(area, 2.0, Stroke::new(2.0, HANDLE_HOT), StrokeKind::Inside);
+                                lane_painter.vline(self.x_of(lane_left, secs(cut.at)), area.y_range(), Stroke::new(1.0, Color32::from_white_alpha(140)));
+                                None
+                            }
+                            None => {
+                                let x = self.x_of(lane_left, secs(cut.at));
+                                lane_painter.vline(x, row.top..=row.top + row.height, Stroke::new(3.0, Color32::from_rgb(240, 90, 80)));
+                                Some(tr!("No pictures left beyond this cut: trim one of the clips first"))
+                            }
+                        },
+                        None => Some(tr!("Drop the transition on a cut or on the overlap of two video clips")),
+                    };
+                    if let Some(hint) = hint {
+                        let galley = painter.layout_no_wrap(hint.into(), FontId::proportional(12.0), TEXT);
+                        let pos = p + vec2(16.0, 12.0);
+                        painter.rect_filled(Rect::from_min_size(pos - vec2(5.0, 3.0), galley.size() + vec2(10.0, 6.0)), 4.0, Color32::from_black_alpha(200));
+                        painter.galley(pos, galley, TEXT);
+                    }
                 }
             }
         }
@@ -1212,8 +1428,9 @@ impl Timeline {
                                 for px in px0..px1 {
                                     let la = ((px as f32 - r.left()) / self.px_per_sec) as f64;
                                     let lb = ((px as f32 + 1.0 - r.left()) / self.px_per_sec) as f64;
-                                    let a = ((secs(e.take_offset) + la) * sr / PEAK_BIN as f64).floor().max(0.0) as usize;
-                                    let b = (((secs(e.take_offset) + lb) * sr / PEAK_BIN as f64).ceil() as usize).max(a + 1);
+                                    // A stretched sound reads its media faster or slower.
+                                    let a = ((secs(e.take_offset) + la * e.playback_rate) * sr / PEAK_BIN as f64).floor().max(0.0) as usize;
+                                    let b = (((secs(e.take_offset) + lb * e.playback_rate) * sr / PEAK_BIN as f64).ceil() as usize).max(a + 1);
                                     if a >= peaks.len() {
                                         continue;
                                     }
@@ -1226,6 +1443,9 @@ impl Timeline {
                         }
                         painter.rect_filled(Rect::from_min_max(r.min, pos2(r.right(), r.top() + STRIP_H)), egui::CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, strip);
                         let mut label = project.media_item(e.media).map_or("?".to_owned(), |m| m.name.clone());
+                        if (e.playback_rate - 1.0).abs() > 1e-6 {
+                            label += &format!("  ×{:.2}", e.playback_rate);
+                        }
                         if e.gain_db.abs() > 0.05 {
                             label += &format!("  {:+.1} dB", e.gain_db);
                         }
@@ -1240,12 +1460,17 @@ impl Timeline {
                     }
                 }
             }
+            if st.tool == Tool::Envelope {
+                // Envelope tool: the events are locked, veiled under the envelopes.
+                let lane = Rect::from_min_max(pos2(lane_left, row.top), pos2(clip.right(), row.top + row.height - 1.0));
+                painter.rect_filled(lane, 0.0, Color32::from_black_alpha(90));
+            }
             self.paint_track_envs(painter, project, row, lane_left, hover);
             // Hovered edge, or one being trimmed: over everything, even the end of an event covered
             // by the next one. Small brackets turned toward the event concerned. Keyboard trimming
             // (numpad 7 / 9, [ / ]): the chosen edge stays marked.
             let edge = match &self.drag {
-                Drag::Trim { id, left, .. } => Some((*id, *left)),
+                Drag::Trim { id, left, .. } | Drag::SlipTrim { id, left } | Drag::Roll { id, left, .. } => Some((*id, *left)),
                 Drag::None => hover.filter(|h| matches!(h.zone, Zone::Left | Zone::Right)).map(|h| (h.id, h.zone == Zone::Left)).or(st.trim_edge),
                 _ => None,
             };
@@ -1411,7 +1636,7 @@ impl Timeline {
         let total = (secs(st.doc.project.duration()) + visible * 0.5).max(self.scroll + visible).max(visible);
         let x0 = bar.left() + (self.scroll.max(0.0) / total) as f32 * bar.width();
         let w = ((visible / total) as f32 * bar.width()).clamp(20.0, bar.width());
-        let thumb = Rect::from_min_size(pos2(x0.min(bar.right() - w), bar.top() + 2.0), vec2(w, bar.height() - 4.0));
+        let thumb = Rect::from_min_size(pos2(x0.min(bar.right() - w), bar.center().y - SCROLLBAR_H / 2.0 + 2.0), vec2(w, SCROLLBAR_H - 4.0));
         let resp = ui.interact(bar, id, Sense::click_and_drag()).on_hover_text(tr!("Drag: scroll · double-click: whole project"));
         if resp.double_clicked() {
             self.zoom_to_fit(&st.doc.project);
@@ -1486,23 +1711,17 @@ impl Timeline {
                     }
                 }
             }
-            Payload::Transition(id) => {
-                // A transition is dropped on an overlap: the incoming event carries it. Crossfade
-                // is the default transition (nothing to record).
-                let Some(info) = st.rt.registry.transition(id).map(|f| f.info()) else { return };
+            Payload::Transition(pick) => {
+                // On an overlap, the incoming event carries the transition; on a cut, the two
+                // clips are first made to overlap (see `edit::overlap_cut`).
+                use crate::library::Target;
                 match self.fade_spot(&st.doc.project, rows, lane_left, p) {
-                    Some(FadeSpot::Cross { incoming, kind: Kind::Video, .. }) => {
-                        let chosen = (info.id != rveg_video::transition::CROSSFADE_ID).then(|| PluginRef::with_defaults(info));
-                        st.doc.edit(n_("Choose transition"), |p| {
-                            if let Some(e) = edit::video_event_mut(p, incoming) {
-                                e.transition = chosen;
-                            }
-                        });
-                        st.selection = vec![incoming];
-                        st.status = tr!("Transition “{name}” applied  ·  right-click inside it for its curve", name = tr(info.name));
-                    }
+                    Some(FadeSpot::Cross { incoming, kind: Kind::Video, .. }) => crate::library::apply(st, Target::Overlap(incoming), pick),
                     Some(FadeSpot::Cross { kind: Kind::Audio, .. }) => st.status = tr!("Image transitions go on video tracks; audio keeps its crossfade").into(),
-                    _ => st.status = tr!("Drop the transition on the overlap of two video clips (drag one clip over the other to create one)").into(),
+                    _ => match self.cut_at(st, rows, lane_left, p) {
+                        Some((cut, _)) => crate::library::apply(st, Target::Cut(cut), pick),
+                        None => st.status = tr!("Drop the transition on a cut or on the overlap of two video clips").into(),
+                    },
                 }
             }
         }
@@ -1527,12 +1746,36 @@ impl Timeline {
             ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
         }
 
-        // Mouse cursor according to the hovered zone.
-        if let Some(h) = hover {
+        // Mouse cursor according to the tool, the hovered zone and the held keys: an action other
+        // than moving or trimming, or a tool other than Normal, shows its icon by the arrow.
+        let grabbed = hover.filter(|h| match st.tool {
+            Tool::Normal => true,
+            Tool::Envelope => matches!(h.zone, Zone::EnvKey(..) | Zone::EnvLine(_) | Zone::VelKey(_) | Zone::VelLine | Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon),
+            Tool::Selection => matches!(h.zone, Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon) || (matches!(h.zone, Zone::Body | Zone::VelLine) && st.selection.contains(&h.id)),
+            Tool::Zoom => false,
+        });
+        let mut tool_cursor: Option<(Glyph, Option<Glyph>)> = None;
+        let near_playhead = resp.hover_pos().is_some_and(|p| (p.x - self.x_of(lane_left, secs(st.cursor))).abs() <= CURSOR_GRAB);
+        if grabbed.is_none() && matches!(self.drag, Drag::None) && resp.hover_pos().is_some_and(|p| lanes.contains(p)) {
+            tool_cursor = match st.tool {
+                Tool::Normal => (st.mode != Mode::Normal && !near_playhead).then_some((Glyph::Arrow, Some(st.mode.glyph()))),
+                Tool::Envelope => Some((Glyph::Arrow, Some(Glyph::Envelope))),
+                Tool::Selection => Some((Glyph::Arrow, Some(Glyph::Selection))),
+                Tool::Zoom => Some((if modifiers.alt { Glyph::ZoomOut } else { Glyph::ZoomIn }, None)),
+            };
+        }
+        if let Some(h) = grabbed {
             match (h.zone, &self.drag) {
-                (Zone::Left | Zone::Right, _) => ui.ctx().set_cursor_icon(if modifiers.ctrl && h.zone == Zone::Right && h.kind == Kind::Video { CursorIcon::ResizeColumn } else { CursorIcon::ResizeHorizontal }),
+                (Zone::Left | Zone::Right, Drag::None) => match event_action(st.mode, h.zone, modifiers).cursor() {
+                    Some(c) => tool_cursor = Some(c),
+                    None => ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal),
+                },
+                (Zone::Left | Zone::Right, _) => ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal),
                 (Zone::FadeIn | Zone::FadeOut, _) => ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal),
-                (Zone::Body, Drag::None) => ui.ctx().set_cursor_icon(CursorIcon::Grab),
+                (Zone::Body, Drag::None) => match event_action(st.mode, h.zone, modifiers).cursor().filter(|_| st.tool == Tool::Normal) {
+                    Some(c) => tool_cursor = Some(c),
+                    None => ui.ctx().set_cursor_icon(CursorIcon::Grab),
+                },
                 (Zone::VelKey(i), drag) => {
                     ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
                     // On hover, the point's speed, nothing else, and immediately: drawn as during a
@@ -1568,8 +1811,25 @@ impl Timeline {
                 _ => {}
             }
         }
-        if matches!(self.drag, Drag::Move { .. }) {
-            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+        let dragging = match &self.drag {
+            Drag::Move { .. } => {
+                ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+                None
+            }
+            Drag::Trim { stretch: true, .. } => Action::Stretch.cursor(),
+            Drag::Trim { ripple: Some(_), .. } => Action::RippleTrim.cursor(),
+            Drag::Slip { .. } => Action::Slip.cursor(),
+            Drag::SlipTrim { .. } => Action::SlipTrim.cursor(),
+            Drag::Slide { .. } => Action::Slide.cursor(),
+            Drag::Roll { .. } => Action::Roll.cursor(),
+            Drag::Shuffle { .. } => Action::Shuffle.cursor(),
+            Drag::SplitTrim { .. } => Action::SplitTrim.cursor(),
+            Drag::Rect { sweep: Sweep::Zoom, .. } => Some((Glyph::ZoomIn, None)),
+            Drag::Rect { sweep, .. } => Some((Glyph::Arrow, Some(sweep.glyph()))),
+            _ => None,
+        };
+        if let Some((base, badge)) = dragging.or(tool_cursor) {
+            tools::set_cursor(ui.ctx(), base, badge);
         }
 
         // Simple click.
@@ -1577,9 +1837,14 @@ impl Timeline {
             if let Some(p) = resp.interact_pointer_pos() {
                 if ruler.contains(p) || region_bar.contains(p) {
                     st.set_cursor(snap_to_frame(Time::from_seconds(self.t_of(lane_left, p.x).max(0.0)), rate));
+                } else if lanes.contains(p) && st.tool == Tool::Zoom {
+                    // Zoom tool: a click zooms in around it (Alt: out).
+                    self.zoom(if modifiers.alt { 0.5 } else { 2.0 }, Some(self.t_of(lane_left, p.x)));
                 } else if lanes.contains(p) {
                     let mut icon = false;
-                    match self.hit(&st.doc.project, rows, lane_left, p) {
+                    let hit = self.hit(&st.doc.project, rows, lane_left, p);
+                    let ctrl = modifiers.ctrl || modifiers.command;
+                    match hit {
                         // An event's icons: open its panel, without moving the cursor.
                         Some(h) if matches!(h.zone, Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon) => {
                             st.selection = vec![h.id];
@@ -1597,8 +1862,32 @@ impl Timeline {
                             }
                             icon = true;
                         }
+                        // Envelope tool: a click picks an envelope point (Ctrl: adds or removes
+                        // it); the events stay as they are.
+                        _ if st.tool == Tool::Envelope => {
+                            if let Some(Hit { id, kind, zone: Zone::EnvKey(env, index) }) = hit {
+                                let point = EnvPoint { kind, track: id, env, index };
+                                match self.env_sel.iter().position(|q| *q == point) {
+                                    Some(i) if ctrl => drop(self.env_sel.remove(i)),
+                                    None if ctrl => self.env_sel.push(point),
+                                    _ => self.env_sel = vec![point],
+                                }
+                                icon = true;
+                            } else if !ctrl {
+                                self.env_sel.clear();
+                            }
+                        }
                         // Track envelope: it is adjusted, the playhead does not move.
                         Some(h) if matches!(h.zone, Zone::EnvKey(..) | Zone::EnvLine(_)) => icon = true,
+                        // Split trim mode: a click splits the event at the mouse.
+                        Some(h) if st.tool == Tool::Normal && h.zone == Zone::Body && !ctrl && !modifiers.shift && event_action(st.mode, h.zone, modifiers) == Action::SplitTrim => {
+                            let at = snap_to_frame(Time::from_seconds(self.t_of(lane_left, p.x).max(0.0)), rate);
+                            st.doc.edit(n_("Split"), |pr| {
+                                edit::split(pr, h.id, at);
+                            });
+                            st.selection = vec![h.id];
+                            st.selected_track = None;
+                        }
                         Some(h) => {
                             if modifiers.ctrl {
                                 if let Some(i) = st.selection.iter().position(|s| *s == h.id) {
@@ -1633,7 +1922,7 @@ impl Timeline {
             if st.region.take().is_some() {
                 st.status = tr!("Render region removed").into();
             }
-        } else if resp.double_clicked() {
+        } else if resp.double_clicked() && st.tool != Tool::Zoom {
             let pointer = resp.interact_pointer_pos();
             match pointer.and_then(|p| self.hit(&st.doc.project, rows, lane_left, p)) {
                 Some(Hit { id, zone: Zone::VelLine, .. }) => {
@@ -1668,7 +1957,18 @@ impl Timeline {
                 _ => {}
             }
         }
-        if resp.secondary_clicked() {
+        // Zoom tool: a right-click in the tracks zooms out, without a menu. Nor does the right-click
+        // that changed what a rectangle covers open one.
+        if !matches!(self.drag, Drag::Rect { .. }) && !resp.secondary_clicked() && !ui.input(|i| i.pointer.secondary_down()) {
+            self.menu_blocked = false;
+        }
+        let zoom_out = st.tool == Tool::Zoom && resp.secondary_clicked() && resp.interact_pointer_pos().is_some_and(|p| lanes.contains(p));
+        if let Some(p) = resp.interact_pointer_pos().filter(|_| zoom_out) {
+            self.zoom(0.5, Some(self.t_of(lane_left, p.x)));
+        }
+        let blocked = resp.secondary_clicked() && std::mem::take(&mut self.menu_blocked);
+        let menu = !zoom_out && !blocked;
+        if resp.secondary_clicked() && menu {
             self.context_region = resp.interact_pointer_pos().is_some_and(|p| region_bar.contains(p));
             let hit = resp.interact_pointer_pos().filter(|_| !self.context_region).and_then(|p| self.hit(&st.doc.project, rows, lane_left, p));
             self.context_key = hit.and_then(|h| if let Zone::VelKey(i) = h.zone { Some((h.id, i)) } else { None });
@@ -1698,7 +1998,16 @@ impl Timeline {
         }
         let (context, context_key) = (self.context, self.context_key);
         let (context_region, context_fade, context_env) = (self.context_region, self.context_fade, self.context_env);
-        resp.context_menu(|ui| match (context, context_key, context_fade) {
+        let open = if !menu {
+            Some(egui::SetOpenCommand::Bool(false))
+        } else if resp.secondary_clicked() {
+            Some(egui::SetOpenCommand::Bool(true))
+        } else if resp.clicked() {
+            Some(egui::SetOpenCommand::Bool(false))
+        } else {
+            None
+        };
+        egui::Popup::context_menu(resp).open_memory(open).show(|ui| match (context, context_key, context_fade) {
             _ if context_region => region_menu(ui, st),
             _ if context_env.is_some() => env_menu(ui, st, context_env.expect("envelope")),
             (_, Some((id, index)), _) => velocity_key_menu(ui, st, id, index, &mut self.vel_entry),
@@ -1738,6 +2047,12 @@ impl Timeline {
                     };
                 } else if ruler.contains(p) {
                     self.drag = Drag::Scrub;
+                } else if lanes.contains(p) && st.tool != Tool::Normal {
+                    self.drag = if modifiers.shift && (modifiers.ctrl || modifiers.command) {
+                        Drag::Region { anchor: self.region_time(st, t, st.snapping) }
+                    } else {
+                        self.tool_drag(st, rows, lane_left, p, modifiers)
+                    };
                 } else if let Some(h) = self.hit(&st.doc.project, rows, lane_left, p).filter(|h| matches!(h.zone, Zone::EnvKey(..) | Zone::EnvLine(_))) {
                     // Track envelope: the event selection does not change.
                     self.drag = match h.zone {
@@ -1756,16 +2071,31 @@ impl Timeline {
                         st.selection.push(h.id);
                     }
                     st.selected_track = None;
+                    let (id, left) = (h.id, h.zone == Zone::Left);
                     self.drag = match h.zone {
-                        Zone::VelKey(index) => Drag::VelKey { id: h.id, index },
-                        Zone::Body | Zone::VelLine | Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon => Drag::Move {
-                            ids: st.selection.clone(),
-                            anchor: h.id,
-                            t0: self.t_of(lane_left, p.x),
-                            row0: rows.iter().position(|r| p.y >= r.top && p.y < r.top + r.height),
+                        Zone::VelKey(index) => Drag::VelKey { id, index },
+                        Zone::Body | Zone::VelLine | Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon => match event_action(st.mode, Zone::Body, modifiers) {
+                            Action::Slip => Drag::Slip { id, t0: t },
+                            // On a crossfade, sliding moves the crossfade: its cut rolls.
+                            Action::Slide => match self.fade_spot(&st.doc.project, rows, lane_left, p) {
+                                Some(FadeSpot::Cross { incoming, .. }) => Drag::Roll { id: incoming, left: true, t0: t },
+                                _ => Drag::Slide { id, t0: t },
+                            },
+                            Action::Shuffle => Drag::Shuffle { ids: st.selection.clone(), anchor: id, t0: t },
+                            Action::SplitTrim => {
+                                let at = self.drag_time(&st.doc.project, st.cursor, t, snapping, &edit::with_group(&st.doc.project, id));
+                                Drag::SplitTrim { id, at }
+                            }
+                            _ => Drag::Move { ids: st.selection.clone(), anchor: id, t0: t, row0: rows.iter().position(|r| p.y >= r.top && p.y < r.top + r.height) },
                         },
-                        Zone::Left => Drag::Trim { id: h.id, left: true, stretch: false },
-                        Zone::Right => Drag::Trim { id: h.id, left: false, stretch: modifiers.ctrl && h.kind == Kind::Video },
+                        Zone::Left | Zone::Right => match event_action(st.mode, h.zone, modifiers) {
+                            Action::Stretch => Drag::Trim { id, left, stretch: true, ripple: None },
+                            // Shuffle mode: the edges always ripple, like the moves.
+                            Action::RippleTrim => Drag::Trim { id, left, stretch: false, ripple: Some(if st.ripple.is_on() { st.ripple } else { edit::Ripple::Tracks }) },
+                            Action::SlipTrim => Drag::SlipTrim { id, left },
+                            Action::Roll => Drag::Roll { id, left, t0: t },
+                            _ => Drag::Trim { id, left, stretch: false, ripple: None },
+                        },
                         Zone::FadeIn => Drag::Fade { id: h.id, fade_in: true },
                         Zone::FadeOut => Drag::Fade { id: h.id, fade_in: false },
                         Zone::EnvKey(..) | Zone::EnvLine(_) => Drag::None,
@@ -1782,16 +2112,30 @@ impl Timeline {
         // Auto-scroll: while dragging (playhead, region, event, edge, fade) near an edge of the
         // tracks or beyond, the timeline scrolls, faster the farther the mouse goes. What is held
         // follows, since everything is recomputed from the mouse.
-        let follows = matches!(self.drag, Drag::Scrub | Drag::Region { .. } | Drag::RegionMove { .. } | Drag::Move { .. } | Drag::Trim { .. } | Drag::Fade { .. } | Drag::VelKey { .. } | Drag::EnvKey { .. });
+        let follows = matches!(
+            self.drag,
+            Drag::Scrub
+                | Drag::Region { .. }
+                | Drag::RegionMove { .. }
+                | Drag::Move { .. }
+                | Drag::Trim { .. }
+                | Drag::Fade { .. }
+                | Drag::VelKey { .. }
+                | Drag::EnvKey { .. }
+                | Drag::EnvKeys { .. }
+                | Drag::SlipTrim { .. }
+                | Drag::Slide { .. }
+                | Drag::Roll { .. }
+                | Drag::Shuffle { .. }
+                | Drag::SplitTrim { .. }
+        );
         if let Some(p) = resp.interact_pointer_pos().filter(|_| follows && resp.dragged()) {
-            let (left, right) = (lanes.left() + AUTOSCROLL_ZONE, lanes.right() - AUTOSCROLL_ZONE);
-            let d = if p.x < left { p.x - left } else if p.x > right { p.x - right } else { 0.0 };
-            if d < 0.0 && self.scroll > 0.0 || d > 0.0 {
-                let speed = (d * 12.0 + d * d.abs() * 0.1).clamp(-12000.0, 12000.0);
-                let dt = ui.input(|i| i.stable_dt).clamp(0.001, 0.05);
-                self.scroll = (self.scroll + (speed * dt / self.px_per_sec) as f64).max(0.0);
-                ui.ctx().request_repaint();
-            }
+            self.autoscroll(ui, lanes, p);
+        }
+        // Rectangle (Selection, Envelope and Zoom tools): followed with the pointer itself, since
+        // the right-click that changes what it covers ends egui's drag.
+        if matches!(self.drag, Drag::Rect { .. }) {
+            self.sweep(ui, st, rows, lane_left, lanes);
         }
 
         // During the drag: restart from the starting state at every frame (no drift).
@@ -1858,7 +2202,7 @@ impl Timeline {
                     }
                     st.set_live_project(project);
                 }
-                Drag::Trim { id, left, stretch } => {
+                Drag::Trim { id, left, stretch, ripple } => {
                     let base = st.doc.baseline().clone();
                     let mut t = t_ptr.max(0.0);
                     if snapping {
@@ -1867,12 +2211,118 @@ impl Timeline {
                         }
                     }
                     let t = snap_to_frame(Time::from_seconds(t), rate);
+                    let mode = ripple.unwrap_or(st.ripple);
                     let mut project = base;
-                    if *left {
-                        edit::trim_start_ripple(&mut project, *id, t, min_len, st.ripple);
-                    } else {
-                        edit::trim_end_ripple(&mut project, *id, t, min_len, *stretch, st.ripple);
+                    match (*left, *stretch) {
+                        (true, false) => edit::trim_start_ripple(&mut project, *id, t, min_len, mode),
+                        (true, true) => edit::stretch_start_ripple(&mut project, *id, t, min_len, mode),
+                        (false, stretch) => edit::trim_end_ripple(&mut project, *id, t, min_len, stretch, mode),
                     }
+                    if let Some(r) = edit::rate_of(&project, *id).filter(|_| *stretch) {
+                        drag_tip(ui, p, tr!("Playback rate {value}%", value = format!("{:.1}", r * 100.0)), HANDLE_HOT);
+                    }
+                    st.set_live_project(project);
+                }
+                Drag::Slip { id, t0 } => {
+                    let mut project = st.doc.baseline().clone();
+                    let d = edit::slip(&mut project, &st.rt, *id, frames(t_ptr - t0, rate));
+                    drag_tip(ui, p, tr!("Slip {time}", time = signed(rate, d)), HANDLE_HOT);
+                    st.set_live_project(project);
+                }
+                Drag::SlipTrim { id, left } => {
+                    let base = st.doc.baseline().clone();
+                    let t = self.drag_time(&base, st.cursor, t_ptr, snapping, &edit::with_group(&base, *id));
+                    let mut project = base;
+                    let d = edit::slip_trim(&mut project, &st.rt, *id, *left, t, min_len);
+                    drag_tip(ui, p, tr!("Slip trim {time}", time = signed(rate, d)), HANDLE_HOT);
+                    st.set_live_project(project);
+                }
+                Drag::Slide { id, t0 } => {
+                    let base = st.doc.baseline().clone();
+                    let Some((s0, e0, _)) = edit::span(&base, *id) else { return };
+                    let mut start = secs(s0) + (t_ptr - t0);
+                    if snapping {
+                        // Its start or its end on a snap point; the cuts that move with it are not ones.
+                        let mut moving = edit::with_group(&base, *id);
+                        moving.extend([true, false].into_iter().filter_map(|left| edit::neighbor(&base, *id, left)));
+                        let pts = Self::snap_points(&base, st.cursor, &moving);
+                        let len = secs(e0) - secs(s0);
+                        if let Some(sn) = self.snap(start, &pts) {
+                            start = sn;
+                        } else if let Some(sn) = self.snap(start + len, &pts) {
+                            start = sn - len;
+                        }
+                    }
+                    let mut project = base;
+                    let d = edit::slide(&mut project, &st.rt, *id, frames(start - secs(s0), rate), min_len);
+                    drag_tip(ui, p, tr!("Slide {time}", time = signed(rate, d)), HANDLE_HOT);
+                    st.set_live_project(project);
+                }
+                Drag::Roll { id, left, t0 } => {
+                    let base = st.doc.baseline().clone();
+                    let Some((s0, e0, _)) = edit::span(&base, *id) else { return };
+                    let edge = secs(if *left { s0 } else { e0 });
+                    let mut at = edge + (t_ptr - t0);
+                    if snapping {
+                        let mut moving = edit::with_group(&base, *id);
+                        if let Some(n) = edit::neighbor(&base, *id, *left) {
+                            moving.extend(edit::with_group(&base, n));
+                        }
+                        if let Some(sn) = self.snap(at, &Self::snap_points(&base, st.cursor, &moving)) {
+                            at = sn;
+                        }
+                    }
+                    let mut project = base;
+                    let d = edit::roll(&mut project, *id, *left, frames(at - edge, rate), min_len);
+                    drag_tip(ui, p, tr!("Rolling edit {time}", time = signed(rate, d)), HANDLE_HOT);
+                    st.set_live_project(project);
+                }
+                Drag::Shuffle { ids, anchor, t0 } => {
+                    let mut project = st.doc.baseline().clone();
+                    let Some((s0, ..)) = edit::span(&project, *anchor) else { return };
+                    let start = Time::from_seconds((secs(s0) + t_ptr - t0).max(0.0));
+                    if let Some(at) = edit::shuffle(&mut project, ids, *anchor, start) {
+                        // Where the clips went in, on the grabbed one's track.
+                        let row = edit::locate(&project, *anchor).and_then(|l| rows.iter().find(|r| r.kind == l.kind && r.track == l.track));
+                        if let Some(row) = row {
+                            let x = self.x_of(lane_left, secs(at));
+                            ui.painter().with_clip_rect(lanes).vline(x, row.top..=row.top + row.height, Stroke::new(3.0, HANDLE_HOT));
+                        }
+                        drag_tip(ui, p, tr!("Shuffle: goes in at {time}", time = rate.timecode(at)), HANDLE_HOT);
+                    }
+                    st.set_live_project(project);
+                }
+                Drag::SplitTrim { id, at } => {
+                    let base = st.doc.baseline().clone();
+                    let Some((s0, e0, _)) = edit::span(&base, *id) else { return };
+                    let to = self.drag_time(&base, st.cursor, t_ptr, snapping, &edit::with_group(&base, *id));
+                    let removed = if to > *at { to.min(e0) - *at } else { *at - to.max(s0) };
+                    let mut project = base;
+                    edit::split_trim(&mut project, *id, *at, to, min_len, st.ripple);
+                    drag_tip(ui, p, tr!("Split trim: removes {length}", length = rate.timecode(removed)), HANDLE_HOT);
+                    st.set_live_project(project);
+                }
+                Drag::EnvKeys { t0, y0 } => {
+                    let base = st.doc.baseline().clone();
+                    let mut project = base.clone();
+                    let frame = rate.frame_duration();
+                    let groups = env_groups(&self.env_sel);
+                    // One shift for all the points: the largest that every envelope allows.
+                    let mut dt = frames(t_ptr - t0, rate);
+                    for (kind, track, env, indices) in &groups {
+                        if let Some(e) = track_env(&base, *kind, *track, *env) {
+                            dt = edit::move_keys(&mut e.clone(), indices, dt, |v| v, frame);
+                        }
+                    }
+                    for (kind, track, env, indices) in &groups {
+                        let (Some(row), env) = (rows.iter().find(|r| r.id == *track), *env) else { continue };
+                        let (top, bottom) = env_band(row);
+                        let df = (p.y - y0) / (bottom - top);
+                        if let Some(e) = track_env_mut(&mut project, *kind, *track, env) {
+                            edit::move_keys(e, indices, dt, |v| env.value_of_frac(env.frac(v) - df), frame);
+                        }
+                    }
+                    drag_tip(ui, p, trn!("{n} point: {time}", "{n} points: {time}", self.env_sel.len(), time = signed(rate, dt)), HANDLE_HOT);
                     st.set_live_project(project);
                 }
                 Drag::Fade { id, fade_in } => {
@@ -1970,10 +2420,10 @@ impl Timeline {
                     }
                     st.set_live_project(project);
                 }
-                Drag::None | Drag::ScrollBar { .. } => {}
+                Drag::None | Drag::ScrollBar { .. } | Drag::Rect { .. } => {}
             }
         }
-        if resp.drag_stopped() {
+        if resp.drag_stopped() && !matches!(self.drag, Drag::Rect { .. }) {
             if let (Drag::Region { .. } | Drag::RegionMove { .. }, Some((a, b))) = (&self.drag, st.region) {
                 // The playhead goes to the start of the region: Space plays it to its end.
                 st.use_region();
@@ -1983,8 +2433,16 @@ impl Timeline {
                 Drag::Move { .. } if st.ripple.is_on() => n_("Ripple move"),
                 Drag::Move { .. } => n_("Move"),
                 Drag::Trim { stretch: true, .. } => n_("Change playback rate"),
+                Drag::Trim { ripple: Some(_), .. } => n_("Ripple trim"),
                 Drag::Trim { .. } if st.ripple.is_on() => n_("Ripple trim"),
                 Drag::Trim { .. } => n_("Trim"),
+                Drag::Slip { .. } => n_("Slip"),
+                Drag::SlipTrim { .. } => n_("Slip trim"),
+                Drag::Slide { .. } => n_("Slide event"),
+                Drag::Roll { .. } => n_("Rolling edit"),
+                Drag::Shuffle { .. } => n_("Shuffle"),
+                Drag::SplitTrim { .. } => n_("Split trim"),
+                Drag::EnvKeys { .. } => n_("Move envelope points"),
                 Drag::Fade { .. } => n_("Fade"),
                 Drag::VelKey { .. } => n_("Velocity"),
                 Drag::EnvKey { env, .. } | Drag::EnvLine { env, .. } => env.undo_label(),
@@ -1995,11 +2453,225 @@ impl Timeline {
             }
             self.drag = Drag::None;
         }
-        if ui.input(|i| i.key_pressed(egui::Key::Escape)) && !matches!(self.drag, Drag::None) {
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) && !matches!(self.drag, Drag::None | Drag::Rect { .. }) {
             st.doc.revert_live();
             self.drag = Drag::None;
         }
     }
+}
+
+// ---- Edit tools -------------------------------------------------------------------------------
+
+impl Timeline {
+    /// Mouse time `t` (s) for an edge or a cut: on a snap point if snapping (`exclude`: the events
+    /// that move), then on a frame.
+    fn drag_time(&self, project: &Project, cursor: Time, t: f64, snapping: bool, exclude: &[Id]) -> Time {
+        let mut t = t.max(0.0);
+        if snapping {
+            if let Some(sn) = self.snap(t, &Self::snap_points(project, cursor, exclude)) {
+                t = sn;
+            }
+        }
+        snap_to_frame(Time::from_seconds(t), project.settings.frame_rate)
+    }
+
+    /// While dragging near an edge of the tracks or beyond, the timeline scrolls, faster the
+    /// farther the mouse goes.
+    fn autoscroll(&mut self, ui: &egui::Ui, lanes: Rect, p: Pos2) {
+        let (left, right) = (lanes.left() + AUTOSCROLL_ZONE, lanes.right() - AUTOSCROLL_ZONE);
+        let d = if p.x < left { p.x - left } else if p.x > right { p.x - right } else { 0.0 };
+        if d < 0.0 && self.scroll > 0.0 || d > 0.0 {
+            let speed = (d * 12.0 + d * d.abs() * 0.1).clamp(-12000.0, 12000.0);
+            let dt = ui.input(|i| i.stable_dt).clamp(0.001, 0.05);
+            self.scroll = (self.scroll + (speed * dt / self.px_per_sec) as f64).max(0.0);
+            ui.ctx().request_repaint();
+        }
+    }
+
+    /// Start of a drag in the tracks with the Envelope, Selection or Zoom tool.
+    fn tool_drag(&mut self, st: &State, rows: &[Row], lane_left: f32, p: Pos2, modifiers: egui::Modifiers) -> Drag {
+        let t = self.t_of(lane_left, p.x);
+        let ctrl = modifiers.ctrl || modifiers.command;
+        let rect = |this: &Self, sweep| Drag::Rect { sweep, axis: Axis::Both, t0: t, y0: p.y + this.scroll_y, add: ctrl, events: st.selection.clone(), points: this.env_sel.clone() };
+        let hit = self.hit(&st.doc.project, rows, lane_left, p);
+        match (st.tool, hit) {
+            // Envelope tool: a point drags the selected points along (Ctrl: adds it to them).
+            (Tool::Envelope, Some(Hit { id, kind, zone: Zone::EnvKey(env, index) })) => {
+                let point = EnvPoint { kind, track: id, env, index };
+                if !self.env_sel.contains(&point) {
+                    if !ctrl {
+                        self.env_sel.clear();
+                    }
+                    self.env_sel.push(point);
+                }
+                Drag::EnvKeys { t0: t, y0: p.y }
+            }
+            (Tool::Envelope, Some(Hit { id, kind, zone: Zone::EnvLine(env) })) => Drag::EnvLine { kind, track: id, env, t0: t, y0: p.y },
+            (Tool::Envelope, Some(Hit { id, zone: Zone::VelKey(index), .. })) => Drag::VelKey { id, index },
+            (Tool::Envelope, _) => rect(self, Sweep::Envelope),
+            // Selection tool: what is selected moves, without going back to the Normal tool.
+            (Tool::Selection, Some(h)) if matches!(h.zone, Zone::Body | Zone::VelLine) && st.selection.contains(&h.id) => {
+                Drag::Move { ids: st.selection.clone(), anchor: h.id, t0: t, row0: rows.iter().position(|r| p.y >= r.top && p.y < r.top + r.height) }
+            }
+            (Tool::Selection, _) => rect(self, Sweep::Select),
+            _ => rect(self, Sweep::Zoom),
+        }
+    }
+
+    /// A rectangle being drawn: a right-click changes what it covers, it follows the mouse, and
+    /// acts when the button is released (Escape: cancelled).
+    fn sweep(&mut self, ui: &egui::Ui, st: &mut State, rows: &[Row], lane_left: f32, lanes: Rect) {
+        let (pos, down, right, escape) = ui.input(|i| (i.pointer.latest_pos(), i.pointer.primary_down(), i.pointer.button_pressed(egui::PointerButton::Secondary), i.key_pressed(egui::Key::Escape)));
+        let Drag::Rect { sweep, axis, t0, y0, add, events, points } = &mut self.drag else { return };
+        if right {
+            *axis = axis.next();
+            self.menu_blocked = true;
+        }
+        let (sweep, axis, t0, y0, add) = (*sweep, *axis, *t0, *y0, *add);
+        if escape {
+            st.selection = std::mem::take(events);
+            self.env_sel = std::mem::take(points);
+            self.drag = Drag::None;
+            return;
+        }
+        let (events, points) = (events.clone(), points.clone());
+        let Some(p) = pos else { return };
+        self.autoscroll(ui, lanes, p);
+        // What it covers: a time range (s) and a height on the screen.
+        let t1 = self.t_of(lane_left, p.x);
+        let (ta, tb) = if axis == Axis::Tracks { (f64::NEG_INFINITY, f64::INFINITY) } else { (t0.min(t1), t0.max(t1)) };
+        let y_start = y0 - self.scroll_y;
+        let (ya, yb) = if axis == Axis::Time { (f32::NEG_INFINITY, f32::INFINITY) } else { (y_start.min(p.y), y_start.max(p.y)) };
+        let covered: Vec<Row> = rows.iter().filter(|r| r.top < yb && r.top + r.height > ya).copied().collect();
+        let area = Rect::from_min_max(
+            pos2(if axis == Axis::Tracks { lanes.left() } else { self.x_of(lane_left, ta) }, ya.max(lanes.top() - 2.0)),
+            pos2(if axis == Axis::Tracks { lanes.right() } else { self.x_of(lane_left, tb) }, yb.min(lanes.bottom() + 2.0)),
+        );
+        let painter = ui.painter().with_clip_rect(lanes);
+        let color = sweep.color();
+        painter.rect_filled(area, 0.0, color.gamma_multiply(0.12));
+        let corners = [area.left_top(), area.right_top(), area.right_bottom(), area.left_bottom(), area.left_top()];
+        painter.extend(egui::Shape::dashed_line(&corners, Stroke::new(1.5, color), 6.0, 4.0));
+        let what = match sweep {
+            Sweep::Select => tr!("Select events"),
+            Sweep::Envelope => tr!("Select envelope points"),
+            Sweep::Zoom => tr!("Zoom"),
+        };
+        drag_tip(ui, p, format!("{what} · {}  ({})", axis.name(), tr!("right-click: change")), color);
+        match sweep {
+            Sweep::Select => {
+                let mut selection = if add { events } else { Vec::new() };
+                for r in &covered {
+                    let spans: Vec<(Id, Time, Time)> = match r.kind {
+                        Kind::Video => st.doc.project.video_tracks[r.track].events.iter().map(|e| (e.id, e.start, e.end())).collect(),
+                        Kind::Audio => st.doc.project.audio_tracks[r.track].events.iter().map(|e| (e.id, e.start, e.end())).collect(),
+                    };
+                    for (id, s, e) in spans {
+                        if secs(s) < tb && secs(e) > ta && !selection.contains(&id) {
+                            selection.push(id);
+                        }
+                    }
+                }
+                st.selection = selection;
+                st.selected_track = None;
+            }
+            Sweep::Envelope => {
+                let mut selection = if add { points } else { Vec::new() };
+                for r in covered.iter().filter(|_| self.show_envs) {
+                    let (top, bottom) = env_band(r);
+                    for env in env_shown(&st.doc.project, r.kind, r.id) {
+                        let Some(e) = track_env(&st.doc.project, r.kind, r.id, env) else { continue };
+                        for (index, k) in e.keys().iter().enumerate() {
+                            let y = env_y(env, k.value, top, bottom);
+                            let inside = secs(k.time) >= ta && secs(k.time) <= tb && (axis != Axis::Both || (y >= ya - 3.0 && y <= yb + 3.0));
+                            let point = EnvPoint { kind: r.kind, track: r.id, env, index };
+                            if inside && !selection.contains(&point) {
+                                selection.push(point);
+                            }
+                        }
+                    }
+                }
+                self.env_sel = selection;
+            }
+            Sweep::Zoom => {}
+        }
+        if !down {
+            match sweep {
+                Sweep::Select => st.status = trn!("{n} event selected", "{n} events selected", st.selection.len()),
+                Sweep::Envelope => {
+                    st.status = trn!("{n} envelope point selected: drag one to move them all, Delete removes them", "{n} envelope points selected: drag one to move them all, Delete removes them", self.env_sel.len());
+                }
+                Sweep::Zoom => self.zoom_rect(axis, (ta, tb), (ya, yb), &covered, lanes),
+            }
+            self.drag = Drag::None;
+        }
+    }
+
+    /// Zoom tool, rectangle released: its time range across the width, its tracks across the
+    /// height (each in proportion to its height), according to what it covers.
+    fn zoom_rect(&mut self, axis: Axis, (ta, tb): (f64, f64), (ya, yb): (f32, f32), covered: &[Row], lanes: Rect) {
+        if axis != Axis::Tracks && (tb - ta) * self.px_per_sec as f64 >= 4.0 {
+            self.zoom_to(ta.max(0.0), tb);
+        }
+        if axis != Axis::Time && yb - ya >= 4.0 && !covered.is_empty() {
+            let total: f32 = covered.iter().map(|r| r.height).sum();
+            let k = self.view_h / total;
+            for r in covered {
+                self.heights.insert(r.id, (r.height * k).clamp(MIN_TRACK_H, MAX_TRACK_H).round());
+            }
+            self.saved_heights = None;
+            self.scroll_y = (covered[0].top - lanes.top() + self.scroll_y).max(0.0);
+        }
+    }
+
+    /// Envelope tool, Delete: removes the selected envelope points.
+    pub fn delete_env_points(&mut self, st: &mut State) {
+        let n = self.env_sel.len();
+        if n == 0 {
+            st.status = tr!("No envelope point selected: with the Envelope tool, click points or drag a rectangle around them").into();
+            return;
+        }
+        let groups = env_groups(&std::mem::take(&mut self.env_sel));
+        st.doc.edit(n_("Delete envelope points"), |p| {
+            for (kind, track, env, indices) in &groups {
+                if let Some(e) = track_env_mut(p, *kind, *track, *env) {
+                    edit::remove_keys(e, indices);
+                }
+            }
+        });
+        st.status = trn!("{n} envelope point deleted", "{n} envelope points deleted", n);
+    }
+
+    /// Envelope tool, Ctrl+A: every point of the envelopes shown.
+    pub fn select_all_env_points(&mut self, st: &mut State) {
+        let p = &st.doc.project;
+        self.env_sel.clear();
+        let tracks = p.video_tracks.iter().map(|t| (Kind::Video, t.id)).chain(p.audio_tracks.iter().map(|t| (Kind::Audio, t.id)));
+        for (kind, track) in tracks.filter(|_| self.show_envs) {
+            for env in env_shown(p, kind, track) {
+                let n = track_env(p, kind, track, env).map_or(0, |e| e.keys().len());
+                self.env_sel.extend((0..n).map(|index| EnvPoint { kind, track, env, index }));
+            }
+        }
+        st.status = trn!("{n} envelope point selected: drag one to move them all, Delete removes them", "{n} envelope points selected: drag one to move them all, Delete removes them", self.env_sel.len());
+    }
+
+    /// No envelope point selected any more.
+    pub fn clear_env_points(&mut self) {
+        self.env_sel.clear();
+    }
+}
+
+/// Envelope points by envelope: (track type, track, envelope, indices of the points).
+fn env_groups(points: &[EnvPoint]) -> Vec<(Kind, Id, TrackEnv, Vec<usize>)> {
+    let mut groups: Vec<(Kind, Id, TrackEnv, Vec<usize>)> = Vec::new();
+    for q in points {
+        match groups.iter_mut().find(|g| g.0 == q.kind && g.1 == q.track && g.2 == q.env) {
+            Some(g) => g.3.push(q.index),
+            None => groups.push((q.kind, q.track, q.env, vec![q.index])),
+        }
+    }
+    groups
 }
 
 /// Extent of the selected events (start of the first, end of the last).
@@ -3049,9 +3721,14 @@ impl Timeline {
                     continue;
                 }
                 let hot = hover_zone == Some(Zone::EnvKey(env, i)) || dragged == Some((env, i));
-                let r = Rect::from_center_size(pos2(kx, env_y(env, k.value, top, bottom)), vec2(if hot { 9.0 } else { 7.0 }, if hot { 9.0 } else { 7.0 }));
-                painter.rect_filled(r, 1.0, if hot { Color32::WHITE } else { color });
+                let selected = self.env_sel.contains(&EnvPoint { kind: row.kind, track: row.id, env, index: i });
+                let side = if hot || selected { 9.0 } else { 7.0 };
+                let r = Rect::from_center_size(pos2(kx, env_y(env, k.value, top, bottom)), vec2(side, side));
+                painter.rect_filled(r, 1.0, if hot { Color32::WHITE } else if selected { HANDLE } else { color });
                 painter.rect_stroke(r, 1.0, Stroke::new(1.0, Color32::BLACK), StrokeKind::Outside);
+                if selected {
+                    painter.rect_stroke(r.expand(2.0), 2.0, Stroke::new(1.5, HANDLE), StrokeKind::Outside);
+                }
             }
             // Value at the left edge, on the line (above, or below near the top).
             let v = e.value_at(Time::from_seconds(self.t_of(lane_left, a).max(0.0)));
