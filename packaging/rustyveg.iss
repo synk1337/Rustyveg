@@ -8,6 +8,8 @@
 ;
 ; The installer speaks the 12 languages of Rustyveg when Inno Setup ships their messages
 ; (a language whose .isl file is missing is left out instead of failing the build).
+; Simplified Chinese is only an unofficial translation of Inno Setup: a copy of it is kept in
+; languages\ChineseSimplified.isl (from jrsoftware/issrc, tag is-6_7_1, Files/Languages/Unofficial).
 
 #ifndef Version
   #define Version "0.0.0"
@@ -90,9 +92,7 @@ Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
 #if FileExists(AddBackslash(CompilerPath) + "Languages\Korean.isl")
 Name: "ko"; MessagesFile: "compiler:Languages\Korean.isl"
 #endif
-#if FileExists(AddBackslash(CompilerPath) + "Languages\ChineseSimplified.isl")
-Name: "zhcn"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
-#endif
+Name: "zhcn"; MessagesFile: "languages\ChineseSimplified.isl"
 
 [CustomMessages]
 en.Associate=Open .rveg projects with Rustyveg
@@ -159,12 +159,10 @@ ko.ProjectType=Rustyveg 프로젝트
 ko.FfmpegTask=winget으로 FFmpeg 설치 (동영상 가져오기 및 내보내기에 필요)
 ko.InstallingFfmpeg=FFmpeg 설치 중…
 #endif
-#if FileExists(AddBackslash(CompilerPath) + "Languages\ChineseSimplified.isl")
 zhcn.Associate=使用 Rustyveg 打开 .rveg 项目
 zhcn.ProjectType=Rustyveg 项目
 zhcn.FfmpegTask=使用 winget 安装 FFmpeg（导入和导出视频所需）
 zhcn.InstallingFfmpeg=正在安装 FFmpeg…
-#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
