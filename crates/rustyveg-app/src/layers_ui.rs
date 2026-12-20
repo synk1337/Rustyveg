@@ -644,7 +644,7 @@ pub fn mask_view(st: &State, visible: bool) -> Option<(GradeSlot, MaskView)> {
 /// Mapping from the windows' coordinate frame (frame heights, from the center of the graded frame)
 /// to the screen: an affine transform (Pan/Crop included for a clip).
 #[derive(Clone, Copy)]
-struct Map {
+pub(crate) struct Map {
     o: Pos2,
     /// Columns: images of (1, 0) and (0, 1).
     a: Vec2,
@@ -652,7 +652,7 @@ struct Map {
 }
 
 impl Map {
-    fn screen(&self, p: [f32; 2]) -> Pos2 {
+    pub(crate) fn screen(&self, p: [f32; 2]) -> Pos2 {
         self.o + self.a * p[0] + self.b * p[1]
     }
 
@@ -665,13 +665,13 @@ impl Map {
         [(d.x * self.b.y - self.b.x * d.y) / det, (self.a.x * d.y - d.x * self.a.y) / det]
     }
 
-    fn window(&self, p: Pos2) -> [f32; 2] {
+    pub(crate) fn window(&self, p: Pos2) -> [f32; 2] {
         self.delta(p - self.o)
     }
 }
 
 /// Windows' coordinate frame of the target, in the preview's rectangle `img`.
-fn frame_map(st: &State, target: FxTarget, img: Rect) -> Option<Map> {
+pub(crate) fn frame_map(st: &State, target: FxTarget, img: Rect) -> Option<Map> {
     let p = &st.doc.project;
     let (w, h) = (p.settings.width as f64, p.settings.height as f64);
     let normalized: Box<dyn Fn(f64, f64) -> (f64, f64)> = match target {

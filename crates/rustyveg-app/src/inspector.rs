@@ -1121,7 +1121,7 @@ pub fn project_panel(ui: &mut egui::Ui, st: &mut State) {
 
 /// What the "Effects" panel shows: the chosen target (fx icon of an event, FX button
 /// of a track, of the mixer…) if it still exists, otherwise the selection.
-fn fx_target(st: &State) -> Option<FxTarget> {
+pub(crate) fn fx_target(st: &State) -> Option<FxTarget> {
     let p = &st.doc.project;
     let exists = |t: &FxTarget| match *t {
         FxTarget::Event(id) => edit::video_event(p, id).is_some(),

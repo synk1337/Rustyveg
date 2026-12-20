@@ -154,12 +154,12 @@ const TOE: f32 = 0.001;
 const TOE_Y: f32 = 0.056_234_13;
 const TOE_SLOPE: f32 = TOE_Y / TOE;
 
-fn display_encode(x: f32) -> f32 {
+pub(crate) fn display_encode(x: f32) -> f32 {
     let a = x.abs();
     (if a >= TOE { fpow(a, 1.0 / 2.4) } else { a * TOE_SLOPE }).copysign(x)
 }
 
-fn display_decode(y: f32) -> f32 {
+pub(crate) fn display_decode(y: f32) -> f32 {
     let a = y.abs();
     (if a >= TOE_Y { fpow(a, 2.4) } else { a / TOE_SLOPE }).copysign(y)
 }

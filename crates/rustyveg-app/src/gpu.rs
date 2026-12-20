@@ -44,7 +44,7 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 21] = [
+const KERNELS: [&str; 29] = [
     "downscale",
     "place",
     "gain",
@@ -66,6 +66,14 @@ const KERNELS: [&str; 21] = [
     "fx_pixelate_fill",
     "fx_shake",
     "fx_mix",
+    "fx_linear",
+    "fx_highlights",
+    "fx_bokeh",
+    "fx_tilt",
+    "fx_bright",
+    "fx_accumulate",
+    "fx_chromatic",
+    "fx_flare",
 ];
 
 /// Graphics APIs to try in turn, for the window (`window`: OpenGL too, as a last resort) and
@@ -778,14 +786,11 @@ impl Exec<'_> {
             },
             Node::Fx { input, fx, params, ctx, mix } => {
                 let p = Params::new(fx.info().params, &params);
-                match fx.kernel(&p, &ctx) {
-                    Some(k) if mix >= 1.0 => {
-                        let a = self.exec(*input)?;
-                        self.fx(k, a)
-                    }
+                let a = self.exec(*input)?;
+                match fx.kernel(&p, &ctx, a.w, a.h) {
+                    Some(k) if mix >= 1.0 => self.fx(k, a),
                     // Mixed: the picture received is kept, then blended with the result.
                     Some(k) => {
-                        let a = self.exec(*input)?;
                         let before = self.alloc(a.w, a.h)?;
                         self.pass("gain", &before, Some(&a), None, &[1.0], &[]);
                         let after = self.fx(k, a)?;
@@ -795,7 +800,12 @@ impl Exec<'_> {
                         self.free(after);
                         Ok(out)
                     }
-                    None => self.on_cpu(*input, |f| rveg_video::fx::apply_mixed(fx.as_ref(), f, &p, &ctx, mix)),
+                    // Not ported (the timecode): on the processor.
+                    None => {
+                        let mut frame = self.download(a)?;
+                        rveg_video::fx::apply_mixed(fx.as_ref(), &mut frame, &p, &ctx, mix);
+                        self.upload(&frame)
+                    }
                 }
             }
             Node::Place { input, rect, stretch, width, height } => {
@@ -985,7 +995,84 @@ impl Exec<'_> {
                 Ok(out)
             }
             FxKernel::Shake { dx, dy, sin, cos } => self.map("fx_shake", a, &[dx, dy, sin, cos], &[]),
+            FxKernel::Seq(kernels) => {
+                let mut a = a;
+                for k in kernels {
+                    a = self.fx(k, a)?;
+                }
+                Ok(a)
+            }
+            FxKernel::Linear(to_linear) => self.map("fx_linear", a, &[if to_linear { 0.0 } else { 1.0 }], &[]),
+            FxKernel::Smear(passes) => self.smear(a, &passes),
+            FxKernel::Highlights { threshold, gain } => self.map("fx_highlights", a, &[threshold, gain], &[]),
+            FxKernel::Bokeh { taps } => {
+                let table: Vec<f32> = taps.iter().flatten().copied().collect();
+                self.map("fx_bokeh", a, &[taps.len() as f32], &table)
+            }
+            FxKernel::TiltShift { sigmas, line } => {
+                // Each blurred level laid over the previous ones where the blur reaches it.
+                let mut below: Option<Img> = None;
+                for (k, sigma) in sigmas.iter().enumerate() {
+                    let level = self.blur(&a, *sigma)?;
+                    let out = self.alloc(a.w, a.h)?;
+                    let params: Vec<f32> = std::iter::once((k + 1) as f32).chain(line).collect();
+                    self.pass("fx_tilt", &out, Some(below.as_ref().unwrap_or(&a)), Some(&level), &params, &[]);
+                    self.free(level);
+                    if let Some(b) = below.replace(out) {
+                        self.free(b);
+                    }
+                }
+                match below {
+                    Some(out) => {
+                        self.free(a);
+                        Ok(out)
+                    }
+                    None => Ok(a),
+                }
+            }
+            FxKernel::Bloom { threshold, knee, levels } => {
+                let mut level = self.alloc(a.w, a.h)?;
+                self.pass("fx_bright", &level, Some(&a), None, &[threshold, knee], &[]);
+                let mut acc = a;
+                for (sigma, weight) in levels {
+                    let next = self.blur(&level, sigma)?;
+                    self.free(std::mem::replace(&mut level, next));
+                    let out = self.alloc(acc.w, acc.h)?;
+                    self.pass("fx_accumulate", &out, Some(&acc), Some(&level), &weight, &[]);
+                    self.free(std::mem::replace(&mut acc, out));
+                }
+                self.free(level);
+                Ok(acc)
+            }
+            FxKernel::Rays { threshold, knee, passes, weight } => {
+                let bright = self.alloc(a.w, a.h)?;
+                self.pass("fx_bright", &bright, Some(&a), None, &[threshold, knee], &[]);
+                let rays = self.smear(bright, &passes)?;
+                let out = self.alloc(a.w, a.h)?;
+                self.pass("fx_accumulate", &out, Some(&a), Some(&rays), &weight, &[]);
+                self.free(a);
+                self.free(rays);
+                Ok(out)
+            }
+            FxKernel::Flare { x, y, hf, tint, ghosts } => {
+                let table: Vec<f32> = ghosts.iter().flatten().copied().collect();
+                self.map("fx_flare", a, &[x, y, hf, ghosts.len() as f32, tint[0], tint[1], tint[2]], &table)
+            }
+            FxKernel::Chromatic(params) => self.map("fx_chromatic", a, &params, &[]),
         }
+    }
+
+    /// The passes of a blur along a path (`transition::SmearPass`), one after the other; `a` is
+    /// freed.
+    fn smear(&mut self, a: Img, passes: &[rveg_video::transition::SmearPass]) -> Result<Img, String> {
+        let mut cur = a;
+        for s in passes {
+            let next = self.alloc(s.width, s.height)?;
+            let (params, table) = s.kernel_params();
+            self.pass("smear", &next, Some(&cur), None, &params, &table);
+            self.free(std::mem::replace(&mut cur, next));
+        }
+        Ok(cur)
     }
 
     /// 8-bit pixels (RGBA) for the screen: `mode` 0 SDR, 1 HDR preview, 2 HDR signal.
@@ -1443,6 +1530,17 @@ mod tests {
             ("rveg.pixelate", values([("size", 6.0.into())])),
             ("rveg.shake", values([("rotation", 3.0.into())])),
             ("rveg.timecode", values([])),
+            ("rveg.directional_blur", values([("angle", 30.0.into()), ("length", 12.0.into())])),
+            ("rveg.radial_blur", values([("angle", 15.0.into()), ("center_x", 10.0.into())])),
+            ("rveg.zoom_blur", values([("amount", 30.0.into()), ("center_y", (-10.0).into()), ("linear", false.into())])),
+            ("rveg.lens_blur", values([("radius", 6.0.into()), ("shape", ParamValue::Choice(2)), ("highlights", 3.0.into())])),
+            ("rveg.lens_blur", values([("radius", 20.0.into()), ("threshold", 0.5.into())])),
+            ("rveg.tilt_shift", values([("radius", 10.0.into()), ("angle", 10.0.into()), ("band", 10.0.into())])),
+            ("rveg.bloom", values([("threshold", 0.4.into()), ("radius", 10.0.into()), ("tint", [1.0, 0.6, 0.4, 1.0].into())])),
+            ("rveg.fx_light_rays", values([("threshold", 0.4.into()), ("length", 50.0.into())])),
+            ("rveg.fx_lens_flare", values([])),
+            ("rveg.chromatic_aberration", values([("amount", 5.0.into())])),
+            ("rveg.chromatic_aberration", values([("amount", 5.0.into()), ("mode", ParamValue::Choice(1)), ("angle", 30.0.into())])),
         ];
         for (id, params) in cases {
             p.video_tracks[0].events[0].fx = vec![PluginRef::new(id, params)];

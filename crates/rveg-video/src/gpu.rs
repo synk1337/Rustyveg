@@ -51,4 +51,27 @@ pub enum FxKernel {
     Pixelate { size: u32 },
     /// Offset (render pixels) and rotation (sine, cosine).
     Shake { dx: f32, dy: f32, sin: f32, cos: f32 },
+    /// Kernels run one after the other.
+    Seq(Vec<FxKernel>),
+    /// To linear light (`true`) or back to the display curve (`optics::to_linear`).
+    Linear(bool),
+    /// Averages of shifted, turned or scaled copies, pass after pass (directional, radial and
+    /// zoom blurs; `smear` kernel).
+    Smear(Vec<crate::transition::SmearPass>),
+    /// Highlights brought up before a lens blur (`optics::lift_highlights`).
+    Highlights { threshold: f32, gain: f32 },
+    /// Average of offsets (pixels) around each pixel (`optics::bokeh`).
+    Bokeh { taps: Vec<[f32; 2]> },
+    /// Tilt-shift: blurred levels (sigmas) mixed by the distance to the focus line
+    /// (`optics::FocusLine::params`).
+    TiltShift { sigmas: [f32; 3], line: [f32; 6] },
+    /// The light above a threshold, spread level after level (blur from the previous level,
+    /// weight per channel), each added back (`optics::bloom`).
+    Bloom { threshold: f32, knee: f32, levels: Vec<(f32, [f32; 3])> },
+    /// The light above a threshold, stretched by the passes, added back with a weight.
+    Rays { threshold: f32, knee: f32, passes: Vec<crate::transition::SmearPass>, weight: [f32; 3] },
+    /// Lens flare: the light (pixels), the frame height, its tint and its ghosts.
+    Flare { x: f32, y: f32, hf: f32, tint: [f32; 3], ghosts: Vec<[f32; 6]> },
+    /// Chromatic aberration (`optics::Fringe::params`).
+    Chromatic([f32; 6]),
 }

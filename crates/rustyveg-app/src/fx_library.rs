@@ -909,6 +909,86 @@ pub fn audition_overlay(ui: &mut egui::Ui, st: &State, img: Rect) {
     painter.galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
 }
 
+/// The effect chain of a video `target` of the Effects panel, and the aspect ratio of the frame
+/// its effects see (the clip's source, or the project's frame).
+fn chain_of(st: &State, target: FxTarget) -> Option<(&Vec<PluginRef>, f32)> {
+    let p = &st.doc.project;
+    let project = p.settings.width as f32 / p.settings.height.max(1) as f32;
+    match target {
+        FxTarget::Event(id) => {
+            let e = edit::video_event(p, id)?;
+            let (sw, sh) = st.rt.video(e.media).size();
+            Some((&e.fx, sw as f32 / sh.max(1) as f32))
+        }
+        FxTarget::VideoTrack(id) => Some((&p.video_tracks.iter().find(|t| t.id == id)?.fx, project)),
+        FxTarget::VideoOutput => Some((&p.video_output_fx, project)),
+        FxTarget::AudioTrack(_) | FxTarget::Master => None,
+    }
+}
+
+fn chain_of_mut(p: &mut Project, target: FxTarget) -> Option<&mut Vec<PluginRef>> {
+    match target {
+        FxTarget::Event(id) => Some(&mut edit::video_event_mut(p, id)?.fx),
+        FxTarget::VideoTrack(id) => Some(&mut p.video_tracks.iter_mut().find(|t| t.id == id)?.fx),
+        FxTarget::VideoOutput => Some(&mut p.video_output_fx),
+        FxTarget::AudioTrack(_) | FxTarget::Master => None,
+    }
+}
+
+/// The centers of the effects in the Effects panel that have one (radial and zoom blurs, light
+/// rays, lens flare, chromatic aberration), on the preview `img`: drawn as targets and moved with
+/// the mouse, Pan/Crop of the clip included (double-click: back to the middle).
+pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
+    let Some(target) = crate::inspector::fx_target(st) else { return };
+    let Some((chain, aspect)) = chain_of(st, target) else { return };
+    let Some(map) = crate::layers_ui::frame_map(st, target, img) else { return };
+    let local = crate::color_ui::local_time(st, target);
+    let centers: Vec<(usize, &'static str, f32, f32)> = chain
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| f.enabled)
+        .filter_map(|(i, f)| {
+            let info = st.rt.registry.info(&f.plugin)?;
+            let declares = |id: &str| info.params.iter().any(|s| s.id == id);
+            if !declares("center_x") || !declares("center_y") {
+                return None;
+            }
+            let params = Params::new(info.params, &f.params);
+            Some((i, info.name, params.float("center_x", local), params.float("center_y", local)))
+        })
+        .collect();
+    for (i, name, cx, cy) in centers {
+        // Effect centers are in % of the frame, from its middle; the map's unit is its height.
+        let at = map.screen([cx / 100.0 * aspect, cy / 100.0]);
+        let resp = ui
+            .interact(Rect::from_center_size(at, vec2(26.0, 26.0)), ui.scope_id().with(("effect center", target, i)), Sense::click_and_drag())
+            .on_hover_text(tr!("Center of “{name}”: drag it. Double-click: back to the middle", name = tr(name)));
+        let hot = resp.hovered() || resp.dragged();
+        if hot {
+            ui.ctx().set_cursor_icon(if resp.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
+        }
+        let moved = if resp.double_clicked() {
+            Some([0.0, 0.0])
+        } else if resp.dragged() {
+            resp.interact_pointer_pos().map(|p| {
+                let [u, v] = map.window(p);
+                [(u / aspect * 100.0).clamp(-50.0, 50.0), (v * 100.0).clamp(-50.0, 50.0)]
+            })
+        } else {
+            None
+        };
+        if let Some([x, y]) = moved {
+            let half = Time(st.doc.project.settings.frame_rate.frame_duration().0 / 2);
+            if let Some(f) = chain_of_mut(&mut st.doc.project, target).and_then(|c| c.get_mut(i)) {
+                crate::library::set_at(&mut f.params, "center_x", local, half, x);
+                crate::library::set_at(&mut f.params, "center_y", local, half, y);
+                st.live(n_("Effect center"));
+            }
+        }
+        crate::library::draw_target(ui, img, at, hot);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

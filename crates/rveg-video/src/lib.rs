@@ -8,6 +8,7 @@
 //! - [`transition`]: dissolves, light, wipes, motion, 3D and stylized transitions (plug-ins);
 //! - [`flow`]: dense optical flow, followed by the smooth cut;
 //! - [`fx`]: animatable video effects (plug-ins with declared parameters);
+//! - [`optics`]: blurs, light and lens effects, computed in linear light;
 //! - [`color`]: color science (camera spaces, grading, curves, 3D LUTs);
 //! - [`secondary`]: secondary corrections (qualifier, windows) and correction layers;
 //! - [`matching`]: shot matching (color statistics, adjustments that bring a shot closer to a
@@ -25,6 +26,7 @@ pub mod generator;
 pub mod gpu;
 pub mod looks;
 pub mod matching;
+pub mod optics;
 pub mod pancrop;
 pub mod png;
 pub mod secondary;

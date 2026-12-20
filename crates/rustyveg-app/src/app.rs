@@ -41,7 +41,7 @@ pub enum Payload {
 }
 
 /// Effect chain shown in the "Effects" panel.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum FxTarget {
     /// A video event.
     Event(Id),
@@ -1297,6 +1297,9 @@ impl App {
         self.color_overlays(ui, img);
         if !self.playback.is_playing() && self.st.pick.is_none() {
             crate::library::center_overlay(ui, &mut self.st, img);
+            if self.dock.is_visible(Tab::Fx) {
+                crate::fx_library::center_overlay(ui, &mut self.st, img);
+            }
         }
         crate::fx_library::audition_overlay(ui, &self.st, img);
         ui.add_space(5.0);

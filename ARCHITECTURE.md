@@ -301,9 +301,28 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 13 animatable effects: brightness/contrast, color corrector, black and white,
-sepia, negative, Gaussian blur, sharpen, glow, chroma key, vignette, pixelate,
-procedural shake, timecode. Chains on events, tracks and the output.
+**Done.** 22 animatable effects: brightness/contrast, color corrector, black and white,
+sepia, negative, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
+bloom, light rays, lens flare, chromatic aberration, chroma key, vignette, pixelate, procedural
+shake, timecode. Chains on events, tracks and the output.
+
+**Blurs and light in linear light** (`optics.rs`). A lens averages light, not display values:
+the blurs decode the picture with the color pipeline's display curve, work, and encode it back,
+so a highlight spreads and stays bright instead of turning grey (a "Linear light" switch, on by
+default, gives the old look back; the Gaussian blur has it too, so a project saved before blurs a
+little differently). Directional (angle, length), radial (spin around a center) and zoom (toward a
+center) blurs average shifted, turned or scaled copies in **two passes** (the transitions'
+`SmearPass`): √L samples over the whole path, then √L over one step of it, so a 300 px streak
+costs about 35 samples per pixel and shows no steps. The **lens blur** lifts the highlights
+(threshold, gain) so they bloom into the shape of the iris (circle, pentagon, hexagon, octagon,
+turned), gathered on a golden spiral of up to 256 samples over a pre-softened picture. The
+**tilt-shift** mixes three blur levels by the distance to a focus line (position, angle, sharp
+band, transition). The **bloom** takes the light above a threshold (soft knee), spreads it at four
+sizes, each twice the last, and adds it back tinted (halation: red); **light rays** stretch that
+light away from a center; the **lens flare** is the lens flare transition's flare, held still. The
+**chromatic aberration** pulls red and blue apart, from the center as a lens does or by a shift.
+Effects with a center show it as a **target in the preview** while the Effects panel is open:
+drag it (through the clip's Pan/Crop), double-click to bring it back to the middle.
 
 Every effect has a **Mix** (`fx::MIX`, 0 to 100 %, animatable, as in Final Cut Pro): how much of
 its result replaces the picture it receives. It is stored with the effect's values under an id
@@ -311,8 +330,10 @@ no effect declares, so old projects keep 100 %; the engine skips an effect at 0 
 blends the picture kept before the effect with its result (`fx_mix`).
 
 **Presets** (`fx::FX_PRESETS`): one effect with ready-made settings (warm, cool, soft focus,
-bloom, censor, handheld camera, earthquake…) or a **style** of several effects in order (old
-photo, film noir, dreamy, faded film, punchy, bleach bypass, day for night). The user saves their
+strong glow, censor, handheld camera, earthquake, whip pan, fast spin, punch-in blur, out of
+focus, hexagon bokeh, halation, dream glow, god rays, lens fringe, RGB split, cold flare…) or a
+**style** of several effects in order (old photo, film noir, dreamy, faded film, punchy,
+miniature, bleach bypass, day for night). The user saves their
 own from the Effects panel: one effect (right-click its name) or the whole chain.
 
 The **Video FX library** (`fx_library.rs`) works like the transitions library: a grid of

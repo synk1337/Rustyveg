@@ -14,8 +14,9 @@ use rveg_core::i18n::n_;
 use rveg_core::{FrameRate, ParamSpec, ParamValues, Params, PluginInfo, PluginRef, Time};
 
 use crate::gpu::FxKernel;
+use crate::optics::{Bloom, ChromaticAberration, DirectionalBlur, LensBlur, LensFlare, LightRays, RadialBlur, TiltShift, ZoomBlur};
 use crate::text::{draw_label, text_height, text_width};
-use crate::transition::PresetValue::{self, Color, Float};
+use crate::transition::PresetValue::{self, Choice, Color, Float};
 use crate::{Frame, Rgba};
 
 /// Render context passed to effects and transitions.
@@ -39,8 +40,9 @@ pub trait VideoFx: Debug + Send + Sync {
     fn info(&self) -> &'static PluginInfo;
     /// Processes the frame in place.
     fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext);
-    /// The same computation for the GPU engine (None: the effect stays on the CPU).
-    fn kernel(&self, _p: &Params, _ctx: &FxContext) -> Option<FxKernel> {
+    /// The same computation for the GPU engine, on a `w` × `h` frame (None: the effect stays on
+    /// the CPU).
+    fn kernel(&self, _p: &Params, _ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         None
     }
 }
@@ -54,8 +56,17 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(Sepia),
         Arc::new(Invert),
         Arc::new(GaussianBlur),
+        Arc::new(DirectionalBlur),
+        Arc::new(RadialBlur),
+        Arc::new(ZoomBlur),
+        Arc::new(LensBlur),
+        Arc::new(TiltShift),
         Arc::new(Sharpen),
         Arc::new(Glow),
+        Arc::new(Bloom),
+        Arc::new(LightRays),
+        Arc::new(LensFlare),
+        Arc::new(ChromaticAberration),
         Arc::new(ChromaKey),
         Arc::new(Vignette),
         Arc::new(Pixelate),
@@ -124,11 +135,30 @@ pub const FX_PRESETS: &[FxPreset] = &[
     FxPreset { id: "fxpreset.vivid", name: n_("Vivid"), chain: &[("rveg.color_corrector", &[("saturation", Float(1.45)), ("gamma", Float(1.05))])] },
     FxPreset { id: "fxpreset.soft_focus", name: n_("Soft focus"), chain: &[("rveg.gaussian_blur", &[("radius", Float(12.0)), ("mix", Float(45.0))])] },
     FxPreset { id: "fxpreset.crisp", name: n_("Crisp detail"), chain: &[("rveg.sharpen", &[("amount", Float(2.0)), ("radius", Float(1.2))])] },
-    FxPreset { id: "fxpreset.bloom", name: n_("Bloom"), chain: &[("rveg.glow", &[("threshold", Float(0.55)), ("intensity", Float(1.4)), ("radius", Float(45.0))])] },
+    FxPreset { id: "fxpreset.strong_glow", name: n_("Strong glow"), chain: &[("rveg.glow", &[("threshold", Float(0.55)), ("intensity", Float(1.4)), ("radius", Float(45.0))])] },
     FxPreset { id: "fxpreset.subtle_vignette", name: n_("Subtle vignette"), chain: &[("rveg.vignette", &[("amount", Float(0.35)), ("radius", Float(0.85)), ("softness", Float(0.9))])] },
     FxPreset { id: "fxpreset.censor", name: n_("Censor"), chain: &[("rveg.pixelate", &[("size", Float(28.0))])] },
     FxPreset { id: "fxpreset.handheld", name: n_("Handheld camera"), chain: &[("rveg.shake", &[("amplitude", Float(5.0)), ("rotation", Float(0.8)), ("frequency", Float(1.5))])] },
     FxPreset { id: "fxpreset.earthquake", name: n_("Earthquake"), chain: &[("rveg.shake", &[("amplitude", Float(28.0)), ("rotation", Float(3.0)), ("frequency", Float(14.0))])] },
+    FxPreset { id: "fxpreset.whip_pan", name: n_("Whip pan"), chain: &[("rveg.directional_blur", &[("length", Float(140.0))])] },
+    FxPreset { id: "fxpreset.fast_spin", name: n_("Fast spin"), chain: &[("rveg.radial_blur", &[("angle", Float(35.0))])] },
+    FxPreset { id: "fxpreset.punch_in", name: n_("Punch-in blur"), chain: &[("rveg.zoom_blur", &[("amount", Float(45.0))])] },
+    FxPreset { id: "fxpreset.defocus", name: n_("Out of focus"), chain: &[("rveg.lens_blur", &[("radius", Float(18.0)), ("highlights", Float(3.0)), ("threshold", Float(0.75))])] },
+    FxPreset {
+        id: "fxpreset.hexagon_bokeh",
+        name: n_("Hexagon bokeh"),
+        chain: &[("rveg.lens_blur", &[("radius", Float(26.0)), ("shape", Choice(2)), ("rotation", Float(15.0)), ("highlights", Float(5.0)), ("threshold", Float(0.7))])],
+    },
+    FxPreset {
+        id: "fxpreset.halation",
+        name: n_("Halation"),
+        chain: &[("rveg.bloom", &[("threshold", Float(0.6)), ("knee", Float(0.5)), ("radius", Float(24.0)), ("spread", Float(0.5)), ("intensity", Float(1.6)), ("tint", Color([1.0, 0.3, 0.15, 1.0]))])],
+    },
+    FxPreset { id: "fxpreset.dream_glow", name: n_("Dream glow"), chain: &[("rveg.bloom", &[("threshold", Float(0.45)), ("radius", Float(40.0)), ("spread", Float(0.85)), ("intensity", Float(1.3))])] },
+    FxPreset { id: "fxpreset.god_rays", name: n_("God rays"), chain: &[("rveg.fx_light_rays", &[("length", Float(70.0)), ("threshold", Float(0.6)), ("intensity", Float(1.6))])] },
+    FxPreset { id: "fxpreset.lens_fringe", name: n_("Lens fringe"), chain: &[("rveg.chromatic_aberration", &[("amount", Float(4.0))])] },
+    FxPreset { id: "fxpreset.rgb_split", name: n_("RGB split"), chain: &[("rveg.chromatic_aberration", &[("amount", Float(16.0)), ("mode", Choice(1))])] },
+    FxPreset { id: "fxpreset.cold_flare", name: n_("Cold flare"), chain: &[("rveg.fx_lens_flare", &[("strength", Float(1.2)), ("color", Color([0.7, 0.85, 1.0, 1.0]))])] },
     // Styles.
     FxPreset {
         id: "fxpreset.old_photo",
@@ -176,6 +206,15 @@ pub const FX_PRESETS: &[FxPreset] = &[
         ],
     },
     FxPreset {
+        id: "fxpreset.miniature",
+        name: n_("Miniature"),
+        chain: &[
+            ("rveg.tilt_shift", &[("radius", Float(32.0)), ("band", Float(12.0)), ("feather", Float(22.0))]),
+            ("rveg.color_corrector", &[("saturation", Float(1.5))]),
+            ("rveg.brightness_contrast", &[("contrast", Float(0.15))]),
+        ],
+    },
+    FxPreset {
         id: "fxpreset.bleach_bypass",
         name: n_("Bleach bypass"),
         chain: &[("rveg.black_white", &[("amount", Float(0.55))]), ("rveg.brightness_contrast", &[("contrast", Float(0.3))])],
@@ -208,6 +247,7 @@ macro_rules! plugin {
         }
     };
 }
+pub(crate) use plugin;
 
 plugin!(BrightnessContrast, "rveg.brightness_contrast", n_("Brightness and contrast"), n_("Color"), [
     ParamSpec::float("brightness", n_("Brightness"), "", -1.0, 1.0, 0.0),
@@ -222,7 +262,7 @@ impl VideoFx for BrightnessContrast {
         let (b, c) = (p.float("brightness", ctx.time), 1.0 + p.float("contrast", ctx.time));
         frame.map_straight(|rgb| rgb.map(|v| (v - 0.5) * c + 0.5 + b));
     }
-    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         let (b, c) = (p.float("brightness", ctx.time), 1.0 + p.float("contrast", ctx.time));
         Some(affine(scaled_identity(c), [0.5 - 0.5 * c + b; 3]))
     }
@@ -255,7 +295,7 @@ impl VideoFx for ColorCorrector {
             c.map(|v| y + (v - y) * sat)
         });
     }
-    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         let t = ctx.time;
         let tint = p.color("tint");
         Some(FxKernel::ColorCorrector {
@@ -280,7 +320,7 @@ impl VideoFx for BlackAndWhite {
         let k = p.float("amount", ctx.time);
         frame.map_straight(|c| mix3(c, [luma3(c); 3], k));
     }
-    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         let k = p.float("amount", ctx.time);
         let l = [0.2126, 0.7152, 0.0722];
         Some(affine(mix_matrix(k, [l, l, l]), [0.0; 3]))
@@ -304,7 +344,7 @@ impl VideoFx for Sepia {
             mix3(c, s, k)
         });
     }
-    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         let k = p.float("amount", ctx.time);
         Some(affine(mix_matrix(k, [[0.393, 0.769, 0.189], [0.349, 0.686, 0.168], [0.272, 0.534, 0.131]]), [0.0; 3]))
     }
@@ -322,7 +362,7 @@ impl VideoFx for Invert {
             frame.map_straight(|c| mix3(c, c.map(|v| 1.0 - v), k));
         }
     }
-    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         let k = p.float("amount", ctx.time);
         Some(if k > 0.0 { affine(scaled_identity(1.0 - 2.0 * k), [k; 3]) } else { FxKernel::Identity })
     }
@@ -330,6 +370,7 @@ impl VideoFx for Invert {
 
 plugin!(GaussianBlur, "rveg.gaussian_blur", n_("Gaussian blur"), n_("Blur"), [
     ParamSpec::float("radius", n_("Radius"), n_("px"), 0.0, 200.0, 8.0),
+    ParamSpec::toggle("linear", n_("Linear light"), true),
 ]);
 
 impl VideoFx for GaussianBlur {
@@ -339,12 +380,24 @@ impl VideoFx for GaussianBlur {
     fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
         let sigma = p.float("radius", ctx.time) * ctx.scale / 3.0;
         if sigma > 0.15 {
+            // In linear light (as a lens blurs): highlights spread without turning grey.
+            let linear = p.toggle("linear");
+            if linear {
+                crate::optics::to_linear(frame);
+            }
             *frame = gaussian_blur(frame, sigma);
+            if linear {
+                crate::optics::to_display(frame);
+            }
         }
     }
-    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         let sigma = p.float("radius", ctx.time) * ctx.scale / 3.0;
-        Some(if sigma > 0.15 { FxKernel::Blur { sigma } } else { FxKernel::Identity })
+        Some(match (sigma > 0.15, p.toggle("linear")) {
+            (false, _) => FxKernel::Identity,
+            (true, false) => FxKernel::Blur { sigma },
+            (true, true) => FxKernel::Seq(vec![FxKernel::Linear(true), FxKernel::Blur { sigma }, FxKernel::Linear(false)]),
+        })
     }
 }
 
@@ -370,7 +423,7 @@ impl VideoFx for Sharpen {
             px.a = a;
         }
     }
-    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         let k = p.float("amount", ctx.time);
         let sigma = p.float("radius", ctx.time) * ctx.scale / 3.0;
         Some(if k <= 0.0 || sigma <= 0.15 { FxKernel::Identity } else { FxKernel::Sharpen { amount: k, sigma } })
@@ -406,7 +459,7 @@ impl VideoFx for Glow {
             px.b += h.b * k;
         }
     }
-    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         let t = ctx.time;
         let (threshold, intensity) = (p.float("threshold", t), p.float("intensity", t));
         let sigma = p.float("radius", t) * ctx.scale / 3.0;
@@ -442,7 +495,7 @@ impl VideoFx for ChromaKey {
             *px = px.scale(((d - tol) / soft).clamp(0.0, 1.0));
         }
     }
-    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         let key = p.color("key");
         let y = luma3([key[0], key[1], key[2]]);
         Some(FxKernel::ChromaKey {
@@ -481,7 +534,7 @@ impl VideoFx for Vignette {
             px.a = a;
         }
     }
-    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         let t = ctx.time;
         Some(FxKernel::Vignette { amount: p.float("amount", t), radius: p.float("radius", t), softness: p.float("softness", t).max(1e-3) })
     }
@@ -519,7 +572,7 @@ impl VideoFx for Pixelate {
             }
         }
     }
-    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         let size = (p.float("size", ctx.time) * ctx.scale).round().max(1.0) as u32;
         Some(if size <= 1 { FxKernel::Identity } else { FxKernel::Pixelate { size } })
     }
@@ -554,7 +607,7 @@ impl VideoFx for Shake {
             src.sample(sx.clamp(0.5, maxx), sy.clamp(0.5, maxy))
         });
     }
-    fn kernel(&self, p: &Params, ctx: &FxContext) -> Option<FxKernel> {
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         let t = ctx.time;
         let (amp, rot) = (p.float("amplitude", t) * ctx.scale, p.float("rotation", t));
         if amp < 1e-3 && rot < 1e-3 {

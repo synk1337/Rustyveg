@@ -1599,7 +1599,7 @@ fn fbm(x: f32, y: f32, salt: u32) -> f32 {
 }
 
 /// Light added to `c`: each channel goes toward white by `k` (0 to 1), as a screen blend would.
-fn expose(c: Rgba, k: [f32; 3]) -> Rgba {
+pub(crate) fn expose(c: Rgba, k: [f32; 3]) -> Rgba {
     Rgba { r: c.r + k[0] * (c.a - c.r), g: c.g + k[1] * (c.a - c.g), b: c.b + k[2] * (c.a - c.b), a: c.a }
 }
 
@@ -2160,15 +2160,21 @@ fn color_phase(spread: f32, reverse: bool, p: f32) -> [f32; 4] {
 
 /// A lens flare at one instant (pixels): `b` dissolves in under the burn, while the light, at
 /// (`sx`, `sy`), slides a little across the frame.
-struct FlareStage {
+pub(crate) struct FlareStage {
     m: f32,
-    sx: f32,
-    sy: f32,
+    pub(crate) sx: f32,
+    pub(crate) sy: f32,
     /// The core, halo, ring and streak, per channel, and the burn over the whole frame.
-    tint: [f32; 3],
+    pub(crate) tint: [f32; 3],
     burn: f32,
     /// x, y, radius (pixels) and color of each ghost.
-    ghosts: Vec<[f32; 6]>,
+    pub(crate) ghosts: Vec<[f32; 6]>,
+}
+
+/// The flare of the lens flare effect (`optics::LensFlare`): this transition's at its brightest,
+/// without burning the whole frame in.
+pub(crate) fn still_flare(center: Center, color: Rgba, strength: f32, wf: f32, hf: f32) -> FlareStage {
+    FlareStage { burn: 0.0, ..flare_stage(center, color, strength, 0.5, wf, hf) }
 }
 
 /// The ghosts of a lens flare: where along the line from the light to the center of the frame
@@ -2200,7 +2206,7 @@ fn flare_stage(center: Center, color: Rgba, strength: f32, p: f32, wf: f32, hf: 
 
 impl FlareStage {
     /// The light added at pixel center (`x`, `y`), per channel (`flare_light` in WGSL).
-    fn light(&self, x: f32, y: f32, hf: f32) -> [f32; 3] {
+    pub(crate) fn light(&self, x: f32, y: f32, hf: f32) -> [f32; 3] {
         let (dx, dy) = ((x - self.sx) / hf, (y - self.sy) / hf);
         let r = (dx * dx + dy * dy).sqrt();
         let core = 4.0 * (-(r / 0.04) * (r / 0.04)).exp();
@@ -2590,7 +2596,7 @@ impl SmearPass {
 }
 
 /// Frame computed pixel by pixel, on all the cores when it is large.
-fn par_frame(w: u32, h: u32, f: impl Fn(u32, u32) -> Rgba + Sync) -> Frame {
+pub(crate) fn par_frame(w: u32, h: u32, f: impl Fn(u32, u32) -> Rgba + Sync) -> Frame {
     let mut out = Frame::new(w, h);
     if w == 0 {
         return out;

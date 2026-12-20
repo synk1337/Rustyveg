@@ -720,7 +720,7 @@ fn slot_plugin(e: &VideoEvent, slot: Slot) -> Option<&PluginRef> {
 
 /// Sets a setting at local time `local`: the whole setting if it is not animated, otherwise its
 /// key at that instant (added if there is none).
-fn set_at(values: &mut ParamValues, id: &str, local: Time, tolerance: Time, value: f32) {
+pub(crate) fn set_at(values: &mut ParamValues, id: &str, local: Time, tolerance: Time, value: f32) {
     match values.get_mut(id) {
         Some(rveg_core::ParamValue::Float(env)) if !env.is_constant() => {
             match env.keys().iter().position(|k| (k.time - local).0.abs() <= tolerance.0) {
@@ -783,7 +783,11 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
             }
         }
     }
-    // A target, with a shadow to stay visible on any picture.
+    draw_target(ui, img, at, hot);
+}
+
+/// A target at `at` on the preview `img`, with a shadow to stay visible on any picture.
+pub(crate) fn draw_target(ui: &egui::Ui, img: Rect, at: egui::Pos2, hot: bool) {
     let painter = ui.painter_at(img.expand(14.0));
     let color = if hot { Color32::from_rgb(255, 196, 90) } else { Color32::WHITE };
     for (stroke, alpha) in [(3.5, 120u8), (1.5, 255)] {

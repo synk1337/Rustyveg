@@ -1105,6 +1105,124 @@ fn fx_mix(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = img_a[i] + (img_b[i] - img_a[i]) * pf(K);
 }
 
+/// To linear light (K: 0) or back to the display curve (K: 1), straight colors
+/// (`optics::to_linear`, `optics::to_display`).
+@compute @workgroup_size(16, 16)
+fn fx_linear(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let c = straight(p);
+    var d: vec3<f32>;
+    if (pu(K) == 0u) {
+        d = vec3<f32>(display_decode(c.r), display_decode(c.g), display_decode(c.b));
+    } else {
+        d = vec3<f32>(display_encode(c.r), display_encode(c.g), display_encode(c.b));
+    }
+    img_out[i] = premul(d, p.a);
+}
+
+/// Highlights brought up before a lens blur (`optics::lift_highlights`). K: threshold, gain.
+@compute @workgroup_size(16, 16)
+fn fx_highlights(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    let w = clamp((luma709(p.rgb) - pf(K)) / max(1.0 - pf(K), 1e-3), 0.0, 1.0);
+    img_out[i] = vec4<f32>(p.rgb * (1.0 + pf(K + 1u) * w * w), p.a);
+}
+
+/// Lens blur: the average of K offsets (x, y in `T`) around the pixel, mirror image outside
+/// (`optics::bokeh`).
+@compute @workgroup_size(16, 16)
+fn fx_bokeh(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let n = pu(K);
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    var acc = vec4<f32>(0.0);
+    for (var j = 0u; j < n; j++) {
+        acc = acc + sample_a_mirror(x + T[2u * j], y + T[2u * j + 1u]);
+    }
+    img_out[id.y * out_w() + id.x] = acc * (1.0 / f32(max(n, 1u)));
+}
+
+/// Tilt-shift: blurred level `img_b` (K: 1 to 3) laid over `img_a` where the blur reaches it.
+/// K+1..K+7: focus line (x, y, sine, cosine), half band, feather (`optics::tilt_level`).
+@compute @workgroup_size(16, 16)
+fn fx_tilt(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let d = abs(-(x - pf(K + 1u)) * pf(K + 3u) + (y - pf(K + 2u)) * pf(K + 4u));
+    let m = clamp((d - pf(K + 5u)) / pf(K + 6u), 0.0, 1.0);
+    let t = clamp(3.0 * m - (pf(K) - 1.0), 0.0, 1.0);
+    img_out[i] = lerp4(img_a[i], img_b[i], t);
+}
+
+/// The light above a threshold with a soft knee, no alpha (`optics::bright_part`). K: threshold,
+/// knee.
+@compute @workgroup_size(16, 16)
+fn fx_bright(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    let l = luma709(p.rgb);
+    let th = pf(K);
+    let knee = pf(K + 1u);
+    var soft = clamp(l - th + knee, 0.0, 2.0 * knee);
+    soft = soft * soft / (4.0 * knee + 1e-5);
+    let k = max(soft, l - th) / max(l, 1e-5);
+    img_out[i] = vec4<f32>(p.rgb * k, 0.0);
+}
+
+/// `img_a` + `img_b` × K (per channel), alpha of `img_a` (`optics::accumulate`).
+@compute @workgroup_size(16, 16)
+fn fx_accumulate(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    img_out[i] = vec4<f32>(p.rgb + img_b[i].rgb * p3(K), p.a);
+}
+
+/// Chromatic aberration (`optics::Fringe`). K: radial (1) or shift, center x, y, scale k, shift
+/// x, y.
+@compute @workgroup_size(16, 16)
+fn fx_chromatic(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    var red: vec2<f32>;
+    var blue: vec2<f32>;
+    if (pu(K) == 1u) {
+        let c = vec2<f32>(pf(K + 1u), pf(K + 2u));
+        let d = vec2<f32>(x, y) - c;
+        red = c + d * (1.0 + pf(K + 3u));
+        blue = c + d * (1.0 - pf(K + 3u));
+    } else {
+        let o = vec2<f32>(pf(K + 4u), pf(K + 5u));
+        red = vec2<f32>(x, y) + o;
+        blue = vec2<f32>(x, y) - o;
+    }
+    let r = sample_a_mirror(red.x, red.y);
+    let g = img_a[i];
+    let b = sample_a_mirror(blue.x, blue.y);
+    img_out[i] = vec4<f32>(r.r, g.g, b.b, max(max(r.a, g.a), b.a));
+}
+
+/// Lens flare (`optics::LensFlare`). K: light x, y, frame height, number of ghosts, tint (3);
+/// T: the ghosts (`flare_light`).
+@compute @workgroup_size(16, 16)
+fn fx_flare(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let k = flare_light(f32(id.x) + 0.5, f32(id.y) + 0.5, pf(K + 2u), pf(K), pf(K + 1u), pu(K + 3u), 0.0, p3(K + 4u));
+    img_out[i] = expose(img_a[i], vec3<f32>(1.0) - exp(-k));
+}
+
 /// Straight color c' = M·c + o (brightness and contrast, black and white, sepia, negative).
 /// K..K+9: M row by row; K+9..K+12: o.
 @compute @workgroup_size(16, 16)
