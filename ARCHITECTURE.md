@@ -301,10 +301,12 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 22 animatable effects: brightness/contrast, color corrector, black and white,
+**Done.** 35 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
-bloom, light rays, lens flare, chromatic aberration, chroma key, vignette, pixelate, procedural
-shake, timecode. Chains on events, tracks and the output.
+bloom, light rays, lens flare, chromatic aberration, lens distortion, twirl, bulge, waves,
+mirror, kaleidoscope, film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
+edges, chroma key, vignette, pixelate, procedural shake, timecode. Chains on events, tracks and
+the output.
 
 **Blurs and light in linear light** (`optics.rs`). A lens averages light, not display values:
 the blurs decode the picture with the color pipeline's display curve, work, and encode it back,
@@ -321,6 +323,20 @@ band, transition). The **bloom** takes the light above a threshold (soft knee), 
 sizes, each twice the last, and adds it back tinted (halation: red); **light rays** stretch that
 light away from a center; the **lens flare** is the lens flare transition's flare, held still. The
 **chromatic aberration** pulls red and blue apart, from the center as a lens does or by a shift.
+**Distortions** (`distort.rs`) are warps: each pixel takes its color from elsewhere, the outside
+of the frame being its mirror image (no holes), one `fx_warp` kernel on the GPU. Lens distortion
+(barrel to fisheye, or pincushion; "Fill the frame" scales so the corners stay inside), twirl,
+bulge or pinch, waves (lines or ripples, travelling with time), mirror (a line through a center,
+at any angle), kaleidoscope. **Stylize** (`stylize.rs`) draws its randomness from an integer hash
+of position and frame number, the same on the GPU: film grain (smooth noise on cells of the
+chosen size, strongest in the mid-tones, mono or color, new every frame, fainter in a reduced
+preview where several grains share a pixel, as in the final render seen that small), damaged film
+(scratches that live a few frames, dust, flicker, gate weave), VHS (line jitter, a tracking band
+travelling down, color bleeding to the right in YIQ, worn levels, noise and dropouts), digital
+glitch (torn bands and moved blocks with a color split, holding for 1 / rate seconds and absent
+now and then), posterize and cartoon (flat colors on softened steps, so no pixel flickers
+between two levels, and ink outlines from a Sobel gradient), find edges (neon, pencil sketch,
+emboss).
 Effects with a center show it as a **target in the preview** while the Effects panel is open:
 drag it (through the clip's Pan/Crop), double-click to bring it back to the middle.
 
@@ -331,9 +347,11 @@ blends the picture kept before the effect with its result (`fx_mix`).
 
 **Presets** (`fx::FX_PRESETS`): one effect with ready-made settings (warm, cool, soft focus,
 strong glow, censor, handheld camera, earthquake, whip pan, fast spin, punch-in blur, out of
-focus, hexagon bokeh, halation, dream glow, god rays, lens fringe, RGB split, cold flare…) or a
-**style** of several effects in order (old photo, film noir, dreamy, faded film, punchy,
-miniature, bleach bypass, day for night). The user saves their
+focus, hexagon bokeh, halation, dream glow, god rays, lens fringe, RGB split, fisheye,
+whirlpool, magnifier, pinch, heat haze, water drop, reflection, mandala, fine and coarse grain,
+heavy and subtle glitch, comic book, neon outlines, pencil sketch, cold flare…) or a **style**
+of several effects in order (old photo, film noir, dreamy, faded film, punchy, miniature, old
+film, silent movie, home video, underwater, pop art, bleach bypass, day for night). The user saves their
 own from the Effects panel: one effect (right-click its name) or the whole chain.
 
 The **Video FX library** (`fx_library.rs`) works like the transitions library: a grid of

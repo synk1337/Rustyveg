@@ -1312,7 +1312,7 @@ impl OpeningGeometry {
 }
 
 /// 32-bit integer hash (identical on the graphics card: `hash_u32`).
-fn hash_u32(mut x: u32) -> u32 {
+pub(crate) fn hash_u32(mut x: u32) -> u32 {
     x ^= x >> 16;
     x = x.wrapping_mul(0x7feb_352d);
     x ^= x >> 15;

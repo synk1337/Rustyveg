@@ -14,6 +14,8 @@ use rveg_core::i18n::n_;
 use rveg_core::{FrameRate, ParamSpec, ParamValues, Params, PluginInfo, PluginRef, Time};
 
 use crate::gpu::FxKernel;
+use crate::distort::{Bulge, Kaleidoscope, LensDistortion, Mirror, Twirl, Wave};
+use crate::stylize::{Cartoon, FilmDamage, FilmGrain, FindEdges, Glitch, Posterize, Vhs};
 use crate::optics::{Bloom, ChromaticAberration, DirectionalBlur, LensBlur, LensFlare, LightRays, RadialBlur, TiltShift, ZoomBlur};
 use crate::text::{draw_label, text_height, text_width};
 use crate::transition::PresetValue::{self, Choice, Color, Float};
@@ -67,6 +69,19 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(LightRays),
         Arc::new(LensFlare),
         Arc::new(ChromaticAberration),
+        Arc::new(LensDistortion),
+        Arc::new(Twirl),
+        Arc::new(Bulge),
+        Arc::new(Wave),
+        Arc::new(Mirror),
+        Arc::new(Kaleidoscope),
+        Arc::new(FilmGrain),
+        Arc::new(FilmDamage),
+        Arc::new(Vhs),
+        Arc::new(Glitch),
+        Arc::new(Posterize),
+        Arc::new(Cartoon),
+        Arc::new(FindEdges),
         Arc::new(ChromaKey),
         Arc::new(Vignette),
         Arc::new(Pixelate),
@@ -158,6 +173,37 @@ pub const FX_PRESETS: &[FxPreset] = &[
     FxPreset { id: "fxpreset.god_rays", name: n_("God rays"), chain: &[("rveg.fx_light_rays", &[("length", Float(70.0)), ("threshold", Float(0.6)), ("intensity", Float(1.6))])] },
     FxPreset { id: "fxpreset.lens_fringe", name: n_("Lens fringe"), chain: &[("rveg.chromatic_aberration", &[("amount", Float(4.0))])] },
     FxPreset { id: "fxpreset.rgb_split", name: n_("RGB split"), chain: &[("rveg.chromatic_aberration", &[("amount", Float(16.0)), ("mode", Choice(1))])] },
+    FxPreset { id: "fxpreset.fisheye", name: n_("Fisheye"), chain: &[("rveg.lens_distortion", &[("amount", Float(100.0))])] },
+    FxPreset { id: "fxpreset.whirlpool", name: n_("Whirlpool"), chain: &[("rveg.twirl", &[("angle", Float(540.0)), ("radius", Float(80.0))])] },
+    FxPreset { id: "fxpreset.magnifier", name: n_("Magnifier"), chain: &[("rveg.bulge", &[("amount", Float(90.0)), ("radius", Float(30.0))])] },
+    FxPreset { id: "fxpreset.pinch", name: n_("Pinch"), chain: &[("rveg.bulge", &[("amount", Float(-80.0)), ("radius", Float(60.0))])] },
+    FxPreset { id: "fxpreset.heat_haze", name: n_("Heat haze"), chain: &[("rveg.wave", &[("amplitude", Float(3.0)), ("wavelength", Float(40.0)), ("speed", Float(2.0))])] },
+    FxPreset {
+        id: "fxpreset.water_drop",
+        name: n_("Water drop"),
+        chain: &[("rveg.wave", &[("shape", Choice(1)), ("amplitude", Float(6.0)), ("wavelength", Float(60.0)), ("speed", Float(1.5))])],
+    },
+    FxPreset { id: "fxpreset.reflection", name: n_("Reflection"), chain: &[("rveg.mirror", &[("angle", Float(90.0))])] },
+    FxPreset { id: "fxpreset.mandala", name: n_("Mandala"), chain: &[("rveg.fx_kaleidoscope", &[("segments", Float(8.0))])] },
+    FxPreset { id: "fxpreset.fine_grain", name: n_("Fine grain"), chain: &[("rveg.film_grain", &[("amount", Float(0.18)), ("size", Float(1.0))])] },
+    FxPreset { id: "fxpreset.coarse_grain", name: n_("Coarse grain"), chain: &[("rveg.film_grain", &[("amount", Float(0.45)), ("size", Float(2.5))])] },
+    FxPreset {
+        id: "fxpreset.heavy_glitch",
+        name: n_("Heavy glitch"),
+        chain: &[("rveg.fx_glitch", &[("amount", Float(1.0)), ("block", Float(90.0)), ("split", Float(30.0)), ("rate", Float(12.0))])],
+    },
+    FxPreset {
+        id: "fxpreset.subtle_glitch",
+        name: n_("Subtle glitch"),
+        chain: &[("rveg.fx_glitch", &[("amount", Float(0.25)), ("block", Float(30.0)), ("split", Float(6.0)), ("rate", Float(4.0))])],
+    },
+    FxPreset { id: "fxpreset.comic_book", name: n_("Comic book"), chain: &[("rveg.cartoon", &[("levels", Float(5.0)), ("outlines", Float(1.0)), ("width", Float(2.0))])] },
+    FxPreset {
+        id: "fxpreset.neon_outlines",
+        name: n_("Neon outlines"),
+        chain: &[("rveg.find_edges", &[("strength", Float(4.0))]), ("rveg.glow", &[("threshold", Float(0.2)), ("intensity", Float(1.2)), ("radius", Float(20.0))])],
+    },
+    FxPreset { id: "fxpreset.pencil_sketch", name: n_("Pencil sketch"), chain: &[("rveg.find_edges", &[("look", Choice(1)), ("strength", Float(2.0))])] },
     FxPreset { id: "fxpreset.cold_flare", name: n_("Cold flare"), chain: &[("rveg.fx_lens_flare", &[("strength", Float(1.2)), ("color", Color([0.7, 0.85, 1.0, 1.0]))])] },
     // Styles.
     FxPreset {
@@ -213,6 +259,50 @@ pub const FX_PRESETS: &[FxPreset] = &[
             ("rveg.color_corrector", &[("saturation", Float(1.5))]),
             ("rveg.brightness_contrast", &[("contrast", Float(0.15))]),
         ],
+    },
+    FxPreset {
+        id: "fxpreset.old_film",
+        name: n_("Old film"),
+        chain: &[
+            ("rveg.sepia", &[("amount", Float(0.85))]),
+            ("rveg.film_damage", &[("scratches", Float(0.7)), ("dust", Float(0.6)), ("flicker", Float(0.5)), ("weave", Float(2.0))]),
+            ("rveg.film_grain", &[("amount", Float(0.4)), ("size", Float(2.0))]),
+            ("rveg.vignette", &[("amount", Float(0.5))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.silent_movie",
+        name: n_("Silent movie"),
+        chain: &[
+            ("rveg.black_white", &[]),
+            ("rveg.brightness_contrast", &[("contrast", Float(0.25))]),
+            ("rveg.film_damage", &[("scratches", Float(0.9)), ("dust", Float(0.8)), ("flicker", Float(0.8)), ("weave", Float(3.0))]),
+            ("rveg.film_grain", &[("amount", Float(0.5)), ("size", Float(2.0))]),
+            ("rveg.vignette", &[("amount", Float(0.6))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.home_video",
+        name: n_("Home video"),
+        chain: &[
+            ("rveg.vhs", &[("amount", Float(0.7)), ("bleed", Float(8.0)), ("noise", Float(0.35)), ("tracking", Float(0.25))]),
+            ("rveg.sharpen", &[("amount", Float(0.8)), ("radius", Float(2.0))]),
+            ("rveg.color_corrector", &[("saturation", Float(1.15))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.underwater",
+        name: n_("Underwater"),
+        chain: &[
+            ("rveg.wave", &[("amplitude", Float(8.0)), ("wavelength", Float(260.0)), ("speed", Float(0.4))]),
+            ("rveg.color_corrector", &[("saturation", Float(0.8)), ("tint", Color([0.7, 0.9, 1.0, 1.0]))]),
+            ("rveg.gaussian_blur", &[("radius", Float(3.0)), ("mix", Float(50.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.pop_art",
+        name: n_("Pop art"),
+        chain: &[("rveg.posterize", &[("levels", Float(4.0))]), ("rveg.color_corrector", &[("saturation", Float(1.6))])],
     },
     FxPreset {
         id: "fxpreset.bleach_bypass",
@@ -649,7 +739,7 @@ fn mix_matrix(k: f32, m: [[f32; 3]; 3]) -> [[f32; 3]; 3] {
 }
 
 /// Smoothed 1D value noise, in [−1, 1].
-fn value_noise(x: f32, seed: u32) -> f32 {
+pub(crate) fn value_noise(x: f32, seed: u32) -> f32 {
     let hash = |i: i32| {
         let mut h = (i as u32).wrapping_mul(0x9E37_79B9) ^ seed.wrapping_mul(0x85EB_CA6B);
         h ^= h >> 15;
@@ -838,16 +928,20 @@ mod tests {
                 }
             }
         }
-        // Each one changes the picture.
-        for preset in FX_PRESETS.iter().filter(|p| !p.id.ends_with("handheld") && !p.id.ends_with("earthquake")) {
-            let mut f = Frame::from_fn(32, 32, |x, y| Rgba::rgb(x as f32 / 31.0, y as f32 / 31.0, 0.4));
-            let before = f.clone();
-            for r in preset.plugins() {
-                let fx = all.iter().find(|f| f.info().id == r.plugin).unwrap();
-                let ctx = FxContext::at(Time::ZERO);
-                apply_mixed(fx.as_ref(), &mut f, &Params::new(fx.info().params, &r.params), &ctx, mix_at(&r.params, ctx.time));
-            }
-            assert_ne!(f, before, "{}", preset.id);
+        // Each one changes the picture, at least now and then in its first second (a shake starts
+        // still, a subtle glitch comes and goes).
+        let before = Frame::from_fn(32, 32, |x, y| Rgba::rgb(x as f32 / 31.0, y as f32 / 31.0, 0.4));
+        for preset in FX_PRESETS {
+            let changes = (0..10).any(|tenth| {
+                let mut f = before.clone();
+                let ctx = FxContext::at(Time::from_seconds(tenth as f64 / 10.0));
+                for r in preset.plugins() {
+                    let fx = all.iter().find(|f| f.info().id == r.plugin).unwrap();
+                    apply_mixed(fx.as_ref(), &mut f, &Params::new(fx.info().params, &r.params), &ctx, mix_at(&r.params, ctx.time));
+                }
+                f != before
+            });
+            assert!(changes, "{}", preset.id);
         }
     }
 

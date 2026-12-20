@@ -44,7 +44,7 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 29] = [
+const KERNELS: [&str; 37] = [
     "downscale",
     "place",
     "gain",
@@ -74,6 +74,14 @@ const KERNELS: [&str; 29] = [
     "fx_accumulate",
     "fx_chromatic",
     "fx_flare",
+    "fx_warp",
+    "fx_grain",
+    "fx_damage",
+    "fx_vhs",
+    "fx_glitch",
+    "fx_posterize",
+    "fx_cartoon",
+    "fx_edges",
 ];
 
 /// Graphics APIs to try in turn, for the window (`window`: OpenGL too, as a last resort) and
@@ -1059,6 +1067,7 @@ impl Exec<'_> {
                 self.map("fx_flare", a, &[x, y, hf, ghosts.len() as f32, tint[0], tint[1], tint[2]], &table)
             }
             FxKernel::Chromatic(params) => self.map("fx_chromatic", a, &params, &[]),
+            FxKernel::Map { entry, params, table } => self.map(entry, a, &params, &table),
         }
     }
 
@@ -1541,6 +1550,26 @@ mod tests {
             ("rveg.fx_lens_flare", values([])),
             ("rveg.chromatic_aberration", values([("amount", 5.0.into())])),
             ("rveg.chromatic_aberration", values([("amount", 5.0.into()), ("mode", ParamValue::Choice(1)), ("angle", 30.0.into())])),
+            ("rveg.lens_distortion", values([("amount", 70.0.into())])),
+            ("rveg.lens_distortion", values([("amount", 50.0.into()), ("fill", false.into())])),
+            ("rveg.lens_distortion", values([("amount", (-80.0).into())])),
+            ("rveg.twirl", values([("angle", 200.0.into()), ("center_x", 10.0.into())])),
+            ("rveg.bulge", values([("amount", 70.0.into())])),
+            ("rveg.bulge", values([("amount", (-90.0).into()), ("radius", 80.0.into())])),
+            ("rveg.wave", values([("amplitude", 4.0.into()), ("wavelength", 20.0.into()), ("angle", 30.0.into())])),
+            ("rveg.wave", values([("shape", ParamValue::Choice(1)), ("amplitude", 4.0.into()), ("wavelength", 16.0.into())])),
+            ("rveg.mirror", values([("angle", 60.0.into()), ("center_y", 10.0.into())])),
+            ("rveg.fx_kaleidoscope", values([("segments", 7.0.into()), ("rotation", 20.0.into())])),
+            ("rveg.film_grain", values([("amount", 0.6.into())])),
+            ("rveg.film_grain", values([("color", true.into()), ("size", 4.0.into())])),
+            ("rveg.film_damage", values([("scratches", 1.0.into()), ("dust", 1.0.into()), ("weave", 4.0.into())])),
+            ("rveg.vhs", values([("noise", 1.0.into()), ("tracking", 1.0.into())])),
+            ("rveg.fx_glitch", values([("amount", 1.0.into()), ("block", 15.0.into())])),
+            ("rveg.posterize", values([("levels", 4.0.into())])),
+            ("rveg.cartoon", values([])),
+            ("rveg.find_edges", values([])),
+            ("rveg.find_edges", values([("look", ParamValue::Choice(1))])),
+            ("rveg.find_edges", values([("look", ParamValue::Choice(2)), ("width", 2.0.into())])),
         ];
         for (id, params) in cases {
             p.video_tracks[0].events[0].fx = vec![PluginRef::new(id, params)];

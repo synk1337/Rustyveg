@@ -9,6 +9,8 @@
 //! - [`flow`]: dense optical flow, followed by the smooth cut;
 //! - [`fx`]: animatable video effects (plug-ins with declared parameters);
 //! - [`optics`]: blurs, light and lens effects, computed in linear light;
+//! - [`distort`] and [`stylize`]: distortions (lens, twirl, waves, mirror…) and looks (grain,
+//!   damaged film, VHS, glitch, cartoon…);
 //! - [`color`]: color science (camera spaces, grading, curves, 3D LUTs);
 //! - [`secondary`]: secondary corrections (qualifier, windows) and correction layers;
 //! - [`matching`]: shot matching (color statistics, adjustments that bring a shot closer to a
@@ -18,6 +20,7 @@
 //! - [`gpu`]: the WGSL port of this renderer, run by the application's GPU engine.
 
 pub mod color;
+pub mod distort;
 pub mod draw;
 pub mod flow;
 pub mod frame;
@@ -30,6 +33,7 @@ pub mod optics;
 pub mod pancrop;
 pub mod png;
 pub mod secondary;
+pub mod stylize;
 pub mod text;
 pub mod tracking;
 pub mod transition;

@@ -1105,6 +1105,339 @@ fn fx_mix(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = img_a[i] + (img_b[i] - img_a[i]) * pf(K);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Distortions and stylize effects (`distort`, `stylize`)
+
+/// Uniform random number in [0, 1) (`stylize::unit`).
+fn unit(h: u32) -> f32 { return f32(h >> 8u) / 16777216.0; }
+
+/// Hash of three numbers (`stylize::hash3`).
+fn hash3(a: u32, b: u32, c: u32) -> u32 { return hash_u32(a ^ hash_u32(b ^ hash_u32(c))); }
+
+/// A staircase with slightly softened steps (`stylize::soft_round`).
+fn soft_round(x: f32) -> f32 {
+    let i = floor(x);
+    return i + smooth01(clamp((x - i - 0.46) / 0.08, 0.0, 1.0));
+}
+
+/// Where each pixel takes its color from (`distort::Warp`). K: mode (0 lens, 1 twirl, 2 bulge,
+/// 3 waves, 4 ripples, 5 mirror, 6 kaleidoscope), mirror outside (1) or transparent (0), center
+/// x, y, then the mode's values (`Warp::params`).
+@compute @workgroup_size(16, 16)
+fn fx_warp(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let cx = pf(K + 2u);
+    let cy = pf(K + 3u);
+    let dx = x - cx;
+    let dy = y - cy;
+    var s = vec2<f32>(x, y);
+    switch pu(K) {
+        case 0u: {
+            let ir = pf(K + 6u);
+            let r2 = (dx * dx + dy * dy) * (ir * ir);
+            let f = pf(K + 5u) * (1.0 + pf(K + 4u) * r2);
+            s = vec2<f32>(cx + dx * f, cy + dy * f);
+        }
+        case 1u: {
+            let r = sqrt(dx * dx + dy * dy);
+            let radius = pf(K + 5u);
+            if (r < radius) {
+                let t = 1.0 - r / radius;
+                let phi = pf(K + 4u) * t * t;
+                let sn = sin(phi);
+                let cs = cos(phi);
+                s = vec2<f32>(cx + dx * cs + dy * sn, cy - dx * sn + dy * cs);
+            }
+        }
+        case 2u: {
+            let radius = pf(K + 5u);
+            let u = (dx * dx + dy * dy) / (radius * radius);
+            if (u < 1.0) {
+                let f = 1.0 - pf(K + 4u) * (1.0 - u) * (1.0 - u);
+                s = vec2<f32>(cx + dx * f, cy + dy * f);
+            }
+        }
+        case 3u: {
+            let cs = pf(K + 7u);
+            let sn = pf(K + 8u);
+            let along = dx * cs + dy * sn;
+            let push = pf(K + 4u) * sin(pf(K + 5u) * along - pf(K + 6u));
+            s = vec2<f32>(x - sn * push, y + cs * push);
+        }
+        case 4u: {
+            let k = pf(K + 5u);
+            let r2 = dx * dx + dy * dy;
+            let r = sqrt(r2);
+            let push = pf(K + 4u) * sin(k * r - pf(K + 6u)) * r / (r2 + 1.0 / (k * k));
+            s = vec2<f32>(x + dx * push, y + dy * push);
+        }
+        case 5u: {
+            let nx = pf(K + 4u);
+            let ny = pf(K + 5u);
+            let side = dx * nx + dy * ny;
+            if (side > 0.0) {
+                s = vec2<f32>(x - 2.0 * side * nx, y - 2.0 * side * ny);
+            }
+        }
+        default: {
+            let r = sqrt(dx * dx + dy * dy);
+            let rot = pf(K + 5u);
+            let wedge = 6.2831855 / pf(K + 4u);
+            let theta = atan2(dy, dx) - rot;
+            var a = theta - wedge * floor(theta / wedge);
+            if (a > wedge / 2.0) { a = wedge - a; }
+            s = vec2<f32>(cx + r * cos(a + rot), cy + r * sin(a + rot));
+        }
+    }
+    var c: vec4<f32>;
+    if (pu(K + 1u) == 1u) { c = sample_a_mirror(s.x, s.y); } else { c = sample_a(s.x, s.y); }
+    img_out[id.y * out_w() + id.x] = c;
+}
+
+fn grain_value(i: f32, j: f32, salt: u32) -> f32 {
+    let h = hash3(u32(i), u32(j), salt);
+    return (unit(h) + unit(hash_u32(h)) + unit(hash_u32(h ^ 0x9e3779b9u)) - 1.5) * 2.0;
+}
+
+/// Smooth grain noise of channel `ch` (`stylize::grain_noise`).
+fn grain_noise(x: f32, y: f32, inv_cell: f32, frame: u32, ch: u32) -> f32 {
+    let gx = x * inv_cell;
+    let gy = y * inv_cell;
+    let ix = floor(gx);
+    let iy = floor(gy);
+    let tx = smooth01(gx - ix);
+    let ty = smooth01(gy - iy);
+    let salt = frame * 4u + ch;
+    let v00 = grain_value(ix, iy, salt);
+    let v10 = grain_value(ix + 1.0, iy, salt);
+    let v01 = grain_value(ix, iy + 1.0, salt);
+    let v11 = grain_value(ix + 1.0, iy + 1.0, salt);
+    let top = v00 + (v10 - v00) * tx;
+    let bottom = v01 + (v11 - v01) * tx;
+    return top + (bottom - top) * ty;
+}
+
+/// Film grain (`stylize::grain`). K: amount, 1 / cell, frame, color (1).
+@compute @workgroup_size(16, 16)
+fn fx_grain(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let c = straight(p);
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let l = clamp(luma709(c), 0.0, 1.0);
+    let k = pf(K) * 0.16 * (0.35 + 2.6 * l * (1.0 - l));
+    let inv = pf(K + 1u);
+    let frame = pu(K + 2u);
+    let mono = grain_noise(x, y, inv, frame, 0u);
+    var n = vec3<f32>(mono);
+    if (pf(K + 3u) > 0.5) {
+        n = vec3<f32>(mono, grain_noise(x, y, inv, frame, 1u), grain_noise(x, y, inv, frame, 2u));
+    }
+    img_out[i] = premul(c + k * n, p.a);
+}
+
+fn damage_mark(c: vec3<f32>, m: f32, strength: f32) -> vec3<f32> {
+    var goal = 0.02;
+    if (strength > 0.0) { goal = 1.0; }
+    return c + (vec3<f32>(goal) - c) * (m * abs(strength));
+}
+
+/// Damaged film (`stylize::Damage`). K: offset x, y, gain, number of scratches, of specks;
+/// T: the scratches (x, half width, strength), then the specks (x, y, radius, strength).
+@compute @workgroup_size(16, 16)
+fn fx_damage(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let p = sample_a_mirror(x - pf(K), y - pf(K + 1u));
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    var c = straight(p) * pf(K + 2u);
+    let ns = pu(K + 3u);
+    let nd = pu(K + 4u);
+    for (var j = 0u; j < ns; j++) {
+        let t = clamp(1.0 - abs(x - T[3u * j]) / T[3u * j + 1u], 0.0, 1.0);
+        c = damage_mark(c, t * t, T[3u * j + 2u]);
+    }
+    for (var j = 0u; j < nd; j++) {
+        let o = 3u * ns + 4u * j;
+        let ddx = x - T[o];
+        let ddy = y - T[o + 1u];
+        let d = sqrt(ddx * ddx + ddy * ddy) / T[o + 2u];
+        c = damage_mark(c, smooth01(clamp(1.0 - d, 0.0, 1.0)), T[o + 3u]);
+    }
+    img_out[i] = premul(c, p.a);
+}
+
+fn yiq(c: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(
+        0.299 * c.r + 0.587 * c.g + 0.114 * c.b,
+        0.596 * c.r - 0.274 * c.g - 0.322 * c.b,
+        0.211 * c.r - 0.523 * c.g + 0.312 * c.b,
+    );
+}
+
+fn from_yiq(c: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(c.x + 0.956 * c.y + 0.621 * c.z, c.x - 0.272 * c.y - 0.647 * c.z, c.x - 1.106 * c.y + 1.703 * c.z);
+}
+
+/// VHS tape (`stylize::vhs`). K: line jitter, color bleed, its samples, wear, noise, tracking
+/// band (y, half height, shift), frame, render scale.
+@compute @workgroup_size(16, 16)
+fn fx_vhs(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let frame = pu(K + 8u);
+    let bleed = pf(K + 1u);
+    let taps = pu(K + 2u);
+    let wear = pf(K + 3u);
+    let noise = pf(K + 4u);
+    let band = clamp(1.0 - abs(y - pf(K + 5u)) / pf(K + 6u), 0.0, 1.0);
+    let shift = (unit(hash3(id.y, frame, 31u)) - 0.5) * 2.0 * pf(K) + band * pf(K + 7u) * (0.3 + 0.7 * unit(hash3(id.y, frame, 37u)));
+    let sx = x + shift;
+    let center = sample_a_mirror(sx, y);
+    var acc = vec4<f32>(0.0);
+    for (var j = 0u; j < taps; j++) {
+        var o = 0.0;
+        if (taps > 1u) { o = bleed * f32(j) / f32(taps - 1u); }
+        acc = acc + sample_a_mirror(sx - o, y);
+    }
+    let chroma = yiq(straight(acc * (1.0 / f32(taps))));
+    let lum = yiq(straight(center)).x;
+    var l = lum + (0.06 + 0.88 * lum - lum) * wear;
+    l = l + (unit(hash3(id.x, id.y, frame * 3u + 1u)) - 0.5) * noise * 0.25 * (1.0 + 3.0 * band) * min(pf(K + 9u), 1.0);
+    if (unit(hash3(id.y, frame, 41u)) < noise * 0.015) {
+        let start = unit(hash3(id.y, frame, 43u)) * f32(a_w());
+        let len = (20.0 + 60.0 * unit(hash3(id.y, frame, 47u))) * pf(K + 9u);
+        if (x >= start && x < start + len) {
+            l = l + (1.0 - l) * 0.7 * (1.0 - (x - start) / len);
+        }
+    }
+    if (center.a <= 1e-6) { img_out[i] = center; return; }
+    let sat = 1.0 - 0.25 * wear;
+    img_out[i] = premul(from_yiq(vec3<f32>(l, chroma.y * sat, chroma.z * sat)), center.a);
+}
+
+/// Digital glitch (`stylize::Tear`). K: number of bands, of blocks, color split; T: the bands
+/// (y0, y1, shift, split), then the blocks (x0, y0, x1, y1, dx, dy).
+@compute @workgroup_size(16, 16)
+fn fx_glitch(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let nb = pu(K);
+    let nr = pu(K + 1u);
+    var ox = 0.0;
+    var oy = 0.0;
+    var split = pf(K + 2u);
+    for (var j = 0u; j < nb; j++) {
+        let o = 4u * j;
+        if (y >= T[o] && y < T[o + 1u]) {
+            ox = T[o + 2u];
+            split = T[o + 3u];
+        }
+    }
+    for (var j = 0u; j < nr; j++) {
+        let o = 4u * nb + 6u * j;
+        if (x >= T[o] && x < T[o + 2u] && y >= T[o + 1u] && y < T[o + 3u]) {
+            ox = ox + T[o + 4u];
+            oy = oy + T[o + 5u];
+        }
+    }
+    let sx = x + ox;
+    let sy = y + oy;
+    let r = sample_a_mirror(sx + split, sy);
+    let g = sample_a_mirror(sx, sy);
+    let b = sample_a_mirror(sx - split, sy);
+    img_out[id.y * out_w() + id.x] = vec4<f32>(r.r, g.g, b.b, max(max(r.a, g.a), b.a));
+}
+
+/// Posterize (`stylize::posterize`). K: levels.
+@compute @workgroup_size(16, 16)
+fn fx_posterize(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let n = pf(K) - 1.0;
+    let c = straight(p);
+    img_out[i] = premul(vec3<f32>(soft_round(c.r * n) / n, soft_round(c.g * n) / n, soft_round(c.b * n) / n), p.a);
+}
+
+fn sobel_l(x: f32, y: f32) -> f32 { return luma709(sample_a_mirror(x, y).rgb); }
+
+/// Sobel gradient of the luminance, neighbors `d` pixels away (`stylize::sobel`).
+fn sobel(x: f32, y: f32, d: f32) -> vec2<f32> {
+    let l00 = sobel_l(x - d, y - d);
+    let l10 = sobel_l(x, y - d);
+    let l20 = sobel_l(x + d, y - d);
+    let l01 = sobel_l(x - d, y);
+    let l21 = sobel_l(x + d, y);
+    let l02 = sobel_l(x - d, y + d);
+    let l12 = sobel_l(x, y + d);
+    let l22 = sobel_l(x + d, y + d);
+    let gx = (l20 + 2.0 * l21 + l22) - (l00 + 2.0 * l01 + l02);
+    let gy = (l02 + 2.0 * l12 + l22) - (l00 + 2.0 * l10 + l20);
+    return vec2<f32>(gx / 4.0, gy / 4.0);
+}
+
+/// Cartoon on a softened picture (`stylize::cartoon`). K: levels, outlines, line width,
+/// threshold.
+@compute @workgroup_size(16, 16)
+fn fx_cartoon(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let g = sobel(x, y, pf(K + 2u));
+    let th = pf(K + 3u);
+    let edge = smooth01(clamp((sqrt(g.x * g.x + g.y * g.y) - 0.5 * th) / (0.5 * th + 0.02), 0.0, 1.0));
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let c0 = straight(p);
+    let n = pf(K) - 1.0;
+    let l = luma709(c0);
+    let flat = soft_round(l * n) / n;
+    let c1 = c0 * ((flat + 0.03) / (l + 0.03));
+    let y1 = luma709(c1);
+    img_out[i] = premul((vec3<f32>(y1) + (c1 - vec3<f32>(y1)) * 1.25) * (1.0 - pf(K + 1u) * edge), p.a);
+}
+
+/// Find edges (`stylize::edges`). K: look (0 neon, 1 pencil, 2 emboss), strength, line width.
+@compute @workgroup_size(16, 16)
+fn fx_edges(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let g = sobel(f32(id.x) + 0.5, f32(id.y) + 0.5, pf(K + 2u));
+    let strength = pf(K + 1u);
+    let m = clamp(sqrt(g.x * g.x + g.y * g.y) * strength * 2.0, 0.0, 1.0);
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let c = straight(p);
+    var o: vec3<f32>;
+    switch pu(K) {
+        case 0u: {
+            let top = max(max(max(c.r, c.g), c.b), 0.2);
+            o = c / top * m;
+        }
+        case 1u: {
+            let v = 1.0 - 0.9 * m;
+            o = vec3<f32>(0.96 * v, 0.95 * v, 0.92 * v);
+        }
+        default: {
+            o = vec3<f32>(0.5 + (g.x + g.y) * 0.35 * strength);
+        }
+    }
+    img_out[i] = premul(o, p.a);
+}
+
 /// To linear light (K: 0) or back to the display curve (K: 1), straight colors
 /// (`optics::to_linear`, `optics::to_display`).
 @compute @workgroup_size(16, 16)

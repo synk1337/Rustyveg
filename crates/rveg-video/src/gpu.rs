@@ -74,4 +74,7 @@ pub enum FxKernel {
     Flare { x: f32, y: f32, hf: f32, tint: [f32; 3], ghosts: Vec<[f32; 6]> },
     /// Chromatic aberration (`optics::Fringe::params`).
     Chromatic([f32; 6]),
+    /// One pass of the kernel `entry` over the picture, with its parameters and table
+    /// (distortions, grain, VHS, glitch…).
+    Map { entry: &'static str, params: Vec<f32>, table: Vec<f32> },
 }
