@@ -2,10 +2,11 @@
 //!
 //! | Time         | "Images" track                            | Audio                          |
 //! |--------------|-------------------------------------------|--------------------------------|
-//! | 0 – 3.5 s    | 240 fps test pattern, velocity ramps      | Impact, music                  |
+//! | 0 – 0.5 s    | Flash out of black (played by the fade)   | Impact, music                  |
+//! | 0 – 3.5 s    | 240 fps test pattern, velocity ramps      |                                |
 //! | 3 – 3.5 s    | Iris transition                           | Whoosh                         |
 //! | 3 – 6.5 s    | HD photo, Pan/Crop with 3 keyframes       |                                |
-//! | 6 – 6.5 s    | Linear wipe                               | Whoosh                         |
+//! | 6 – 6.5 s    | Linear wipe, strong ease                  | Whoosh                         |
 //! | 6 – 9.5 s    | Plasma: animated blur, color, glow…       |                                |
 //! | 9 – 9.5 s    | Zoom with radial blur                     | Whoosh                         |
 //! | 9 – 12 s     | Test pattern + sepia, shake, flash, fade  | Impact at 10 s                 |
@@ -91,8 +92,11 @@ pub fn build() -> Project {
     let images_id = p.new_id();
     let mut images = VideoTrack::new(images_id, "Images");
 
-    // 1. Velocity: test pattern at 240 fps (like a high-frame-rate game capture).
-    images.add(VideoEvent::new(p.new_id(), clock, s(0.0), s(3.5)).with_velocity(velocity_envelope()));
+    // 1. Velocity: test pattern at 240 fps (like a high-frame-rate game capture), out of black with
+    //    a flash, on the impact at 0 s.
+    let mut first = VideoEvent::new(p.new_id(), clock, s(0.0), s(3.5)).with_velocity(velocity_envelope()).with_fades(Fade::new(s(0.5), Curve::Smooth), Fade::NONE);
+    first.fade_in_transition = Some(fx("rveg.flash", values([])));
+    images.add(first);
 
     // 2. Pan/Crop: overview → lake → zoom on the sun with rotation.
     let full = CropRect::fill(1920, 1080, WIDTH as f64 / HEIGHT as f64);
@@ -107,10 +111,12 @@ pub fn build() -> Project {
             .with_transition(fx("rveg.iris", values([("feather", 0.08.into())])), Curve::Smooth),
     );
 
-    // 3. Animated video effects: focus pull (blur → sharp), black and white → saturated colors.
+    // 3. Animated video effects: focus pull (blur → sharp), black and white → saturated colors. The
+    //    wipe eases in and out strongly (a point on its progress).
+    let mut wipe = VideoEvent::new(p.new_id(), plasma, s(6.0), s(3.5)).with_transition(fx("rveg.linear_wipe", values([("angle", 25.0.into()), ("feather", 0.12.into())])), Curve::Slow);
+    wipe.transition_keys = vec![ProgressKey::new(0.5, 0.5, Curve::Fast)];
     images.add(
-        VideoEvent::new(p.new_id(), plasma, s(6.0), s(3.5))
-            .with_transition(fx("rveg.linear_wipe", values([("angle", 25.0.into()), ("feather", 0.12.into())])), Curve::Linear)
+        wipe
             .with_fx(fx("rveg.gaussian_blur", values([("radius", Envelope::ramp(s(0.0), 18.0, s(1.2), 0.0, Curve::Smooth).into())])))
             .with_fx(fx(
                 "rveg.color_corrector",
@@ -129,7 +135,7 @@ pub fn build() -> Project {
     images.add(
         VideoEvent::new(p.new_id(), clock2, s(9.0), s(3.0))
             .with_take_offset(s(2.0))
-            .with_transition(fx("rveg.zoom", values([("amount", 1.4.into()), ("blur_samples", 10.0.into())])), Curve::Linear)
+            .with_transition(fx("rveg.zoom", values([("amount", 1.4.into())])), Curve::Linear)
             .with_fades(Fade::NONE, Fade::new(s(1.0), Curve::Smooth))
             .with_fx(fx("rveg.sepia", values([("amount", 0.85.into())])))
             .with_fx(fx("rveg.invert", values([("amount", hold(&[(0.0, 0.0), (hit, 1.0), (hit + 2.0 / 30.0, 0.0)]).into())])))

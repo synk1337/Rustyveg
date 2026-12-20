@@ -357,6 +357,7 @@ impl App {
                 self.timeline.clear_env_points();
             }
             Cmd::Split => self.st.split_selection(),
+            Cmd::AddTransition => crate::library::add_default(&mut self.st),
             Cmd::TrimToRegion => self.trim_to_region(),
             Cmd::CursorPrevSelectedEdge | Cmd::CursorNextSelectedEdge => {
                 let p = &self.st.doc.project;

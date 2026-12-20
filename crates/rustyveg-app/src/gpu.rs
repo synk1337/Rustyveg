@@ -26,6 +26,7 @@ use rveg_core::tr;
 use rveg_engine::{BlendMode, Node, Project, Quality, Runtime, plan_frame};
 use rveg_video::color::Hdr;
 use rveg_video::gpu::{self as wg, FxKernel, K, PARAMS};
+use rveg_video::transition::Side;
 use rveg_video::{Frame, Rgba, Transition};
 
 /// Frame for the screen and, in HDR, its signal (see [`crate::preview`]).
@@ -42,7 +43,7 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 19] = [
+const KERNELS: [&str; 20] = [
     "downscale",
     "place",
     "gain",
@@ -51,6 +52,7 @@ const KERNELS: [&str; 19] = [
     "split",
     "composite",
     "transition",
+    "smear",
     "fx_affine",
     "fx_color_corrector",
     "fx_chroma_key",
@@ -488,6 +490,7 @@ impl Sources {
             let mut collect = |n, out: &mut Vec<&'a Frame>| collect(n, out, largest);
             match node {
                 Node::Image(f) => out.push(f),
+                Node::Fill { width, height, .. } => *largest = (*largest).max(image_bytes(*width, *height)),
                 Node::Downscale { input, width, height } | Node::Place { input, width, height, .. } => {
                     collect(input, out);
                     *largest = (*largest).max(image_bytes(*width, *height));
@@ -745,6 +748,11 @@ impl Exec<'_> {
     fn exec(&mut self, node: Node) -> Result<Img, String> {
         match node {
             Node::Image(frame) => self.source(frame),
+            Node::Fill { width, height, color } => {
+                let out = self.alloc(width, height)?;
+                self.pass("fill", &out, None, None, &[color.r, color.g, color.b, color.a], &[]);
+                Ok(out)
+            }
             Node::Downscale { input, width, height } => {
                 let a = self.exec(*input)?;
                 let out = self.alloc(width, height)?;
@@ -805,9 +813,18 @@ impl Exec<'_> {
                             self.free(std::mem::replace(&mut ia, ba));
                             self.free(std::mem::replace(&mut ib, bb));
                         }
-                        let out = self.alloc(ia.w, ia.h)?;
+                        // Then the motion blur, finer pass after pass (`Transition::smear`).
+                        let ((w, h), passes) = tr.smear(progress, ia.w, ia.h);
+                        let mut out = self.alloc(w, h)?;
                         let (params, table) = tr.kernel_params(progress, ia.w, ia.h);
                         self.pass("transition", &out, Some(&ia), Some(&ib), &params, &table);
+                        for s in passes {
+                            let next = self.alloc(s.width, s.height)?;
+                            let under = s.under.map(|side| if side == Side::A { &ia } else { &ib });
+                            let (params, table) = s.kernel_params();
+                            self.pass("smear", &next, Some(&out), under, &params, &table);
+                            self.free(std::mem::replace(&mut out, next));
+                        }
                         self.free(ia);
                         self.free(ib);
                         Ok(out)
@@ -1219,10 +1236,14 @@ mod tests {
             ("rveg.luma_wipe", values([("order", ParamValue::Choice(1))])),
             ("rveg.slide", values([("direction", ParamValue::Choice(3))])),
             ("rveg.slide", values([("motion", ParamValue::Choice(1))])),
+            ("rveg.slide", values([("direction", ParamValue::Choice(6)), ("blur", 1.0.into())])),
+            ("rveg.push", values([("direction", ParamValue::Choice(2)), ("blur", 0.0.into())])),
             ("rveg.whip_pan", values([])),
+            ("rveg.whip_pan", values([("direction", ParamValue::Choice(3))])),
             ("rveg.spin", values([("turns", (-1.0).into())])),
             ("rveg.spin", values([("center_x", 20.0.into()), ("center_y", 10.0.into())])),
             ("rveg.glitch", values([])),
+            ("rveg.glitch", values([("strength", 1.0.into())])),
             ("rveg.mosaic", values([])),
             ("rveg.ripple", values([])),
             ("rveg.ripple", values([("center_x", (-25.0).into()), ("center_y", 15.0.into())])),
@@ -1236,6 +1257,16 @@ mod tests {
             p.video_tracks[0].blend = mode;
             compare(&g, &p, s(1.7), Quality::preview(0.5), TIGHT, &format!("preview ½, mode {mode:?}"));
         }
+        // Transitions from and to black, played by the fades (over the track below), and a
+        // progress with points.
+        for (fade_in, id) in [(true, "rveg.push"), (true, "rveg.iris"), (false, "rveg.zoom")] {
+            let e = &mut p.video_tracks[1].events[if fade_in { 0 } else { 1 }];
+            e.fade_out = Fade::new(s(0.5), Curve::Smooth);
+            *e.fade_transition_mut(fade_in) = Some(PluginRef::new(id, values([])));
+            compare(&g, &p, if fade_in { s(0.3) } else { s(2.8) }, Quality::FULL, TIGHT, &format!("{id} from or to black"));
+        }
+        p.video_tracks[1].events[1].transition_keys = vec![rveg_engine::ProgressKey::new(0.3, 0.6, Curve::Linear)];
+        compare(&g, &p, s(1.45), Quality::FULL, TIGHT, "progress with a point");
         // Before / after and motion blur.
         let split = Quality { compare: Some(0.4), ..Quality::FULL };
         compare(&g, &p, s(0.7), split, TIGHT, "before / after");

@@ -110,6 +110,42 @@ impl Fade {
     }
 }
 
+/// A point of a transition's progress, between its start (0 %) and its end (100 %), like the
+/// progress envelope of Vegas, but kept to the overlap: the points follow it when it gets longer
+/// or shorter.
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ProgressKey {
+    /// Where in the overlap, as a fraction of its length (0..1).
+    pub at: f32,
+    /// Progress of the transition there (0..1).
+    pub progress: f32,
+    /// Shape of the segment that follows.
+    pub curve: Curve,
+}
+
+impl ProgressKey {
+    pub fn new(at: f32, progress: f32, curve: Curve) -> ProgressKey {
+        ProgressKey { at, progress, curve }
+    }
+}
+
+/// Progress at `x` (fraction of the overlap, 0..1) of a transition that goes from 0 % at its start
+/// to 100 % at its end, through `keys` (sorted by `at`); `curve` shapes the first segment, each key
+/// the one that follows it.
+pub fn progress_at(curve: Curve, keys: &[ProgressKey], x: f64) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    let segment = |(x0, y0): (f64, f64), (x1, y1): (f64, f64), c: Curve| if x1 <= x0 { y1 } else { y0 + (y1 - y0) * c.shape((x - x0) / (x1 - x0)) };
+    let (mut from, mut c) = ((0.0, 0.0), curve);
+    for k in keys {
+        let to = (k.at.clamp(0.0, 1.0) as f64, k.progress.clamp(0.0, 1.0) as f64);
+        if x < to.0 {
+            return segment(from, to, c) as f32;
+        }
+        (from, c) = (to, k.curve);
+    }
+    segment(from, (1.0, 1.0), c) as f32
+}
+
 /// Choice of the source frame when the velocity falls between two frames.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -173,12 +209,24 @@ pub struct VideoEvent {
     pub fade_in: Fade,
     #[serde(default, skip_serializing_if = "Fade::is_none")]
     pub fade_out: Fade,
+    /// Transition played by the fade-in, from nothing (the tracks below, or black) to the event;
+    /// `None`: a plain fade.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fade_in_transition: Option<PluginRef>,
+    /// Transition played by the fade-out, from the event to nothing; `None`: a plain fade.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fade_out_transition: Option<PluginRef>,
         /// Transition used when this event overlaps the previous one (`None` = crossfade).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transition: Option<PluginRef>,
-        /// Shape of the transition's progress (smooth for a new event, like Vegas).
+        /// Shape of the transition's progress (smooth for a new event, like Vegas): of its first
+        /// segment when it has [`transition_keys`](Self::transition_keys).
     #[serde(default)]
     pub transition_curve: Curve,
+    /// Points of the progress between 0 % at the start of the overlap and 100 % at its end: a
+    /// pause, a stronger ease, a back and forth… Empty: a single segment.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub transition_keys: Vec<ProgressKey>,
         /// Color grade (Color panel), applied to the source before the effects.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grade: Option<Grade>,
@@ -201,10 +249,27 @@ impl VideoEvent {
             pan_crop: None,
             fade_in: Fade::NONE,
             fade_out: Fade::NONE,
+            fade_in_transition: None,
+            fade_out_transition: None,
             transition: None,
             transition_curve: Curve::Smooth,
+            transition_keys: Vec::new(),
             grade: None,
         }
+    }
+
+    /// Progress of the transition with the previous event at fraction `x` (0..1) of their overlap.
+    pub fn transition_progress(&self, x: f64) -> f32 {
+        progress_at(self.transition_curve, &self.transition_keys, x)
+    }
+
+    /// Transition of the fade-in (`fade_in`) or of the fade-out.
+    pub fn fade_transition(&self, fade_in: bool) -> Option<&PluginRef> {
+        if fade_in { self.fade_in_transition.as_ref() } else { self.fade_out_transition.as_ref() }
+    }
+
+    pub fn fade_transition_mut(&mut self, fade_in: bool) -> &mut Option<PluginRef> {
+        if fade_in { &mut self.fade_in_transition } else { &mut self.fade_out_transition }
     }
 
     pub fn end(&self) -> Time {

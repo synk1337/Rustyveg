@@ -60,6 +60,8 @@ impl Quality {
 pub enum Node {
         /// Ready-made frame (decoded source, velocity and resampling applied).
     Image(Frame),
+    /// A frame of a single color (transparent: the "nothing" of a transition from or to black).
+    Fill { width: u32, height: u32, color: Rgba },
         /// Area-average reduction (reduced-resolution preview).
     Downscale { input: Box<Node>, width: u32, height: u32 },
         /// Color grade; `view`: the mask of a layer shown in place of the result.
@@ -270,7 +272,7 @@ fn plan_track(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Node> {
         // Overlap: transition from `a` to `b`.
         let (from, to) = (b.start, a.end().min(b.end()));
         let x = ((t - from).seconds() / (to - from).seconds()).clamp(0.0, 1.0);
-        let progress = b.transition_curve.shape(x) as f32;
+        let progress = b.transition_progress(x);
         let reg = &c.rt.registry;
         let chosen = b.transition.as_ref().filter(|r| r.enabled);
         let fx = chosen.and_then(|r| reg.transition(&r.plugin)).or_else(|| reg.transition(CROSSFADE_ID)).cloned();
@@ -278,16 +280,30 @@ fn plan_track(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Node> {
         let (na, nb) = (plan_event(c, a, t), plan_event(c, b, t));
         return Some(Node::Transition { a: na.boxed(), b: nb.boxed(), fx, params, progress, ctx: c.fx(t - b.start, c.scale) });
     }
-    let node = plan_event(c, a, t);
+    let mut node = plan_event(c, a, t);
     // The event's own fades don't apply on the side of an overlap.
     let overlaps_prev = events[..i].iter().any(|e| e.end() > a.start);
     let overlaps_next = events[i + 1..].iter().any(|n| n.start < a.end());
     let mut gain = 1.0;
-    if !overlaps_prev {
-        gain *= a.fade_in.gain_in(t - a.start);
-    }
-    if !overlaps_next {
-        gain *= a.fade_out.gain_out(a.end() - t);
+    for (fade_in, free) in [(true, !overlaps_prev), (false, !overlaps_next)] {
+        let fade = if fade_in { a.fade_in } else { a.fade_out };
+        let into = if fade_in { t - a.start } else { a.end() - t };
+        if !free || fade.is_none() || into >= fade.length {
+            continue;
+        }
+        // A transition from nothing (the tracks below, or black) to the event, or back.
+        let chosen = a.fade_transition(fade_in).filter(|r| r.enabled);
+        match chosen.and_then(|r| c.rt.registry.transition(&r.plugin).map(|fx| (fx.clone(), r.params.clone()))) {
+            Some((fx, params)) => {
+                let x = into.seconds() / fade.length.seconds();
+                let progress = fade.curve.shape(if fade_in { x } else { 1.0 - x }) as f32;
+                let nothing = Node::Fill { width: c.width, height: c.height, color: Rgba::TRANSPARENT }.boxed();
+                let (from, to) = if fade_in { (nothing, node.boxed()) } else { (node.boxed(), nothing) };
+                node = Node::Transition { a: from, b: to, fx: Some(fx), params, progress, ctx: c.fx(t - a.start, c.scale) };
+            }
+            None if fade_in => gain *= fade.gain_in(into),
+            None => gain *= fade.gain_out(into),
+        }
     }
     Some(if gain < 1.0 { Node::Gain { input: node.boxed(), gain } } else { node })
 }
@@ -376,6 +392,7 @@ fn clamp_index(src: &dyn VideoSource, e: &VideoEvent, index: i64) -> i64 {
 pub fn run(node: Node) -> Frame {
     match node {
         Node::Image(frame) => frame,
+        Node::Fill { width, height, color } => Frame::filled(width, height, color),
         Node::Downscale { input, width, height } => run(*input).downscale(width, height),
         Node::Grade { input, op, view } => {
             let mut frame = run(*input);
@@ -569,6 +586,56 @@ mod tests {
         p.video_tracks[0].events[1].transition = Some(PluginRef::new("rveg.linear_wipe", values([("feather", 0.0.into())])));
         let f = render_at(&p, &rt, s(1.5), Quality::FULL);
         assert!(f.get(2, 9).b > 0.99 && f.get(29, 9).r > 0.99);
+    }
+
+    #[test]
+    fn progress_points_pause_and_reshape_a_transition() {
+        let mut p = Project::new(settings());
+        let red = solid(&mut p, [1.0, 0.0, 0.0, 1.0]);
+        let blue = solid(&mut p, [0.0, 0.0, 1.0, 1.0]);
+        let ids: Vec<Id> = (0..3).map(|_| p.new_id()).collect();
+        let mut track = VideoTrack::new(ids[0], "V1");
+        track.add(VideoEvent::new(ids[1], red, Time::ZERO, s(2.0)));
+        let mut b = VideoEvent::new(ids[2], blue, s(1.0), s(2.0));
+        // Linear to 50 % at a quarter, a pause until three quarters, then linear to the end.
+        b.transition_curve = Curve::Linear;
+        b.transition_keys = vec![ProgressKey::new(0.25, 0.5, Curve::Linear), ProgressKey::new(0.75, 0.5, Curve::Linear)];
+        track.add(b);
+        p.video_tracks.push(track);
+        let rt = Runtime::for_project(&p);
+        let blue_at = |p: &Project, t: f64| render_at(p, &rt, s(t), Quality::FULL).get(5, 5).b;
+        assert!((blue_at(&p, 1.125) - 0.25).abs() < 1e-3);
+        for t in [1.25, 1.4, 1.6, 1.74] {
+            assert!((blue_at(&p, t) - 0.5).abs() < 1e-3, "paused at 50 % ({t} s): {}", blue_at(&p, t));
+        }
+        assert!((blue_at(&p, 1.875) - 0.75).abs() < 1e-3);
+        // The points follow the overlap when it changes: twice as long, the pause starts at 1.5 s.
+        p.video_tracks[0].events[0].length = s(3.0);
+        assert!((blue_at(&p, 1.5) - 0.5).abs() < 1e-3 && (blue_at(&p, 1.25) - 0.25).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_fade_can_play_a_transition_from_and_to_black() {
+        let mut p = Project::new(settings());
+        let white = solid(&mut p, [1.0; 4]);
+        let ids: Vec<Id> = (0..2).map(|_| p.new_id()).collect();
+        let mut track = VideoTrack::new(ids[0], "V1");
+        let mut e = VideoEvent::new(ids[1], white, Time::ZERO, s(4.0)).with_fades(Fade::new(s(1.0), Curve::Linear), Fade::new(s(1.0), Curve::Linear));
+        e.fade_in_transition = Some(PluginRef::new("rveg.linear_wipe", values([("feather", 0.0.into())])));
+        e.fade_out_transition = Some(PluginRef::new("rveg.linear_wipe", values([("feather", 0.0.into())])));
+        track.add(e);
+        p.video_tracks.push(track);
+        let rt = Runtime::for_project(&p);
+        let at = |t: f64| render_at(&p, &rt, s(t), Quality::FULL);
+        // Halfway through the fade-in, the wipe has uncovered half of the clip; black elsewhere.
+        let f = at(0.5);
+        assert!(f.get(2, 9).r > 0.99 && f.get(29, 9).r < 0.01, "wipe in: {:?} {:?}", f.get(2, 9), f.get(29, 9));
+        assert_eq!(at(2.0).get(29, 9), Rgba::WHITE, "after the fade-in, the clip");
+        let f = at(3.5);
+        assert!(f.get(2, 9).r < 0.01 && f.get(29, 9).r > 0.99, "wipe out: {:?} {:?}", f.get(2, 9), f.get(29, 9));
+        // Without a transition, a plain fade again.
+        p.video_tracks[0].events[0].fade_in_transition = None;
+        assert!((render_at(&p, &rt, s(0.5), Quality::FULL).get(2, 9).r - 0.5).abs() < 1e-3);
     }
 
     #[test]

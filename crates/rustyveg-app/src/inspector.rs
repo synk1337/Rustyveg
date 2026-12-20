@@ -10,7 +10,7 @@
 use rveg_core::i18n::{self, n_};
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, Lerp, ParamKind, ParamValue, ParamValues, PluginInfo, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
-use rveg_engine::{BlendMode, Fade, MediaSource, MotionBlur, Registry, Resample};
+use rveg_engine::{BlendMode, Fade, MediaSource, MotionBlur, ProgressKey, Registry, Resample, progress_at};
 use eframe::egui::{self, Color32, RichText};
 
 use rveg_video::transition::{CROSSFADE_ID, PRESETS};
@@ -253,6 +253,179 @@ fn curve_combo(ui: &mut egui::Ui, curve: &mut Curve, salt: &str) -> bool {
     changed
 }
 
+/// The transitions, grouped as in the library, after a first choice without a plug-in (`none`:
+/// "Crossfade", "Plain fade"…), which stands for the crossfade. Returns the choice made, `Some(None)`
+/// for the first one.
+fn transition_choice(ui: &mut egui::Ui, registry: &Registry, salt: &str, current: Option<&PluginRef>, none: &str) -> Option<Option<PluginRef>> {
+    let text = current.map_or(none, |r| registry.info(&r.plugin).map_or("?", |i| i18n::tr(i.name)));
+    let mut choice = None;
+    egui::ComboBox::from_id_salt(salt).selected_text(text).height(520.0).show_ui(ui, |ui| {
+        if ui.selectable_label(current.is_none(), none).clicked() && current.is_some() {
+            choice = Some(None);
+        }
+        let mut category = "";
+        for t in registry.transitions.iter().filter(|t| t.info().id != CROSSFADE_ID) {
+            let info = t.info();
+            if info.category != category {
+                category = info.category;
+                ui.label(RichText::new(i18n::tr(category)).small().color(Color32::from_rgb(150, 170, 220)));
+            }
+            let selected = current.is_some_and(|r| r.plugin == info.id);
+            if ui.selectable_label(selected, format!("   {}", i18n::tr(info.name))).clicked() && !selected {
+                choice = Some(Some(PluginRef::with_defaults(info)));
+            }
+        }
+    });
+    choice
+}
+
+/// A point of a ready-made progress shape: where, progress, curve of the next segment.
+type ShapePoint = (f32, f32, Curve);
+
+/// Ready-made shapes of a transition's progress, beyond the six curves: the curve of the first
+/// segment, then the points.
+const SHAPES: [(&str, Curve, &[ShapePoint]); 3] = [
+    (n_("Strong ease"), Curve::Slow, &[(0.5, 0.5, Curve::Fast)]),
+    (n_("Pause in the middle"), Curve::Smooth, &[(0.35, 0.5, Curve::Linear), (0.65, 0.5, Curve::Smooth)]),
+    (n_("Back and forth"), Curve::Smooth, &[(0.4, 0.7, Curve::Smooth), (0.6, 0.35, Curve::Smooth)]),
+];
+
+/// Shape of a transition's progress: one of the six curves, or a ready-made shape with points.
+fn progress_combo(ui: &mut egui::Ui, curve: &mut Curve, keys: &mut Vec<ProgressKey>) -> bool {
+    let shape = SHAPES.iter().find(|(_, first, points)| *curve == *first && keys.len() == points.len() && keys.iter().zip(points.iter()).all(|(k, p)| (k.at, k.progress, k.curve) == *p));
+    let text = match (keys.is_empty(), shape) {
+        (true, _) => curve.label(),
+        (false, Some((name, _, _))) => i18n::tr(name),
+        (false, None) => tr!("Custom"),
+    };
+    let mut changed = false;
+    egui::ComboBox::from_id_salt("progression").width(150.0).selected_text(text).show_ui(ui, |ui| {
+        for c in Curve::ALL {
+            if ui.selectable_label(keys.is_empty() && *curve == c, c.label()).clicked() {
+                *curve = c;
+                keys.clear();
+                changed = true;
+            }
+        }
+        ui.separator();
+        for (name, first, points) in SHAPES {
+            let selected = shape.is_some_and(|s| s.0 == name);
+            if ui.selectable_label(selected, i18n::tr(name)).clicked() {
+                *curve = first;
+                *keys = points.iter().map(|&(at, progress, c)| ProgressKey::new(at, progress, c)).collect();
+                changed = true;
+            }
+        }
+    });
+    changed
+}
+
+/// Graph of a transition's progress, from 0 % at the start of the overlap to 100 % at its end:
+/// drag its points, double-click to add one, right-click one for the curve that follows it or to
+/// remove it.
+fn progress_graph(ui: &mut egui::Ui, curve: &mut Curve, keys: &mut Vec<ProgressKey>) -> bool {
+    use egui::{Pos2, Sense, Stroke, pos2, vec2};
+    let mut changed = false;
+    let width = ui.available_width().clamp(160.0, 380.0);
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, 86.0), Sense::click_and_drag());
+    let inner = rect.shrink2(vec2(9.0, 9.0));
+    let screen = |x: f32, y: f32| pos2(inner.left() + x * inner.width(), inner.bottom() - y * inner.height());
+    let graph = |p: Pos2| ((p.x - inner.left()) / inner.width(), (inner.bottom() - p.y) / inner.height());
+    // Points: the start, the keys, the end (only the keys move).
+    let points = |keys: &[ProgressKey]| -> Vec<(f32, f32)> { std::iter::once((0.0, 0.0)).chain(keys.iter().map(|k| (k.at, k.progress))).chain(std::iter::once((1.0, 1.0))).collect() };
+    let hit = |keys: &[ProgressKey], p: Pos2| points(keys).iter().position(|&(x, y)| screen(x, y).distance(p) <= 7.0);
+    let (drag_id, menu_id) = (resp.id.with("point"), resp.id.with("menu"));
+    if resp.drag_started() {
+        let grabbed = resp.interact_pointer_pos().and_then(|p| hit(keys, p)).filter(|i| (1..=keys.len()).contains(i));
+        ui.data_mut(|d| d.insert_temp(drag_id, grabbed));
+    }
+    let dragged: Option<usize> = ui.data(|d| d.get_temp(drag_id)).flatten();
+    if let (true, Some(i), Some(p)) = (resp.dragged(), dragged, resp.interact_pointer_pos()) {
+        let pts = points(keys);
+        let (x, y) = graph(p);
+        let (lo, hi) = (pts[i - 1].0 + 0.01, pts[i + 1].0 - 0.01);
+        let k = &mut keys[i - 1];
+        (k.at, k.progress) = (x.clamp(lo, hi.max(lo)), y.clamp(0.0, 1.0));
+        changed = true;
+    }
+    if resp.drag_stopped() {
+        ui.data_mut(|d| d.insert_temp::<Option<usize>>(drag_id, None));
+    }
+    if let (true, Some(p)) = (resp.double_clicked(), resp.interact_pointer_pos()) {
+        let x = graph(p).0;
+        if hit(keys, p).is_none() && (0.02..=0.98).contains(&x) {
+            let i = keys.partition_point(|k| k.at < x);
+            // The new segment keeps the shape of the one it splits.
+            let c = if i == 0 { *curve } else { keys[i - 1].curve };
+            keys.insert(i, ProgressKey::new(x, progress_at(*curve, keys, x as f64), c));
+            changed = true;
+        }
+    }
+    if resp.secondary_clicked() {
+        let target = resp.interact_pointer_pos().and_then(|p| hit(keys, p)).filter(|i| *i <= keys.len());
+        ui.data_mut(|d| d.insert_temp(menu_id, target));
+    }
+    resp.context_menu(|ui| {
+        let Some(i) = ui.data(|d| d.get_temp::<Option<usize>>(menu_id)).flatten() else {
+            ui.label(tr!("Double-click the curve to add a point"));
+            return;
+        };
+        ui.weak(tr!("Curve that follows this point"));
+        let current = if i == 0 { *curve } else { keys[i - 1].curve };
+        for c in Curve::ALL {
+            if ui.selectable_label(c == current, c.label()).clicked() {
+                if i == 0 {
+                    *curve = c;
+                } else {
+                    keys[i - 1].curve = c;
+                }
+                changed = true;
+                ui.close();
+            }
+        }
+        if i >= 1 {
+            ui.separator();
+            if ui.button(tr!("Delete point")).clicked() {
+                keys.remove(i - 1);
+                changed = true;
+                ui.close();
+            }
+        }
+    });
+
+    // Drawing: grid, the progress, its points.
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 3.0, Color32::from_rgb(28, 30, 36));
+    for k in 1..4 {
+        let u = k as f32 / 4.0;
+        painter.hline(inner.x_range(), screen(0.0, u).y, Stroke::new(1.0, Color32::from_white_alpha(14)));
+        painter.vline(screen(u, 0.0).x, inner.y_range(), Stroke::new(1.0, Color32::from_white_alpha(14)));
+    }
+    painter.rect_stroke(inner, 0.0, Stroke::new(1.0, Color32::from_white_alpha(30)), egui::StrokeKind::Middle);
+    let line: Vec<Pos2> = (0..=120).map(|k| k as f32 / 120.0).map(|x| screen(x, progress_at(*curve, keys, x as f64))).collect();
+    painter.add(egui::Shape::line(line, Stroke::new(2.0, Color32::from_rgb(255, 214, 96))));
+    let hovered = resp.hover_pos().and_then(|p| hit(keys, p));
+    for (i, (x, y)) in points(keys).into_iter().enumerate() {
+        let fixed = i == 0 || i == keys.len() + 1;
+        let hot = hovered == Some(i) || dragged == Some(i);
+        let r = egui::Rect::from_center_size(screen(x, y), vec2(if hot { 9.0 } else { 7.0 }, if hot { 9.0 } else { 7.0 }));
+        let fill = if fixed { Color32::from_rgb(150, 150, 160) } else if hot { Color32::WHITE } else { Color32::from_rgb(255, 214, 96) };
+        painter.rect_filled(r, 1.0, fill);
+        painter.rect_stroke(r, 1.0, Stroke::new(1.0, Color32::BLACK), egui::StrokeKind::Outside);
+    }
+    if hovered.is_some_and(|i| (1..=keys.len()).contains(&i)) || dragged.is_some() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+    }
+    let resp = resp.on_hover_text(tr!("Progress of the transition over the overlap. Drag a point; double-click: add one; right-click: its curve, or delete it"));
+    if let Some(p) = resp.hover_pos() {
+        // The progress under the mouse, as a percentage.
+        let x = graph(p).0.clamp(0.0, 1.0);
+        let text = tr!("{value}%", value = format!("{:.0}", progress_at(*curve, keys, x as f64) * 100.0));
+        painter.text(rect.right_top() + vec2(-6.0, 4.0), egui::Align2::RIGHT_TOP, text, egui::FontId::proportional(10.5), Color32::from_white_alpha(150));
+    }
+    changed
+}
+
 fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Changed {
     let rt = st.rt.clone();
     let rate = st.doc.project.settings.frame_rate;
@@ -270,6 +443,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let mut changed: Changed = None;
     let mut open_pancrop = false;
     let cursor = st.cursor;
+    let transition_length = st.library.length();
     let e = edit::video_event_mut(&mut st.doc.project, id)?;
     let local = (cursor - e.start).max(Time::ZERO).min(e.length);
 
@@ -397,31 +571,47 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         if fade_ui(ui, i18n::trc("fade", "In"), &mut e.fade_in, max, "fi_v", (false, true)) || fade_ui(ui, i18n::trc("fade", "Out"), &mut e.fade_out, max, "fo_v", (false, false)) {
             changed = Some(n_("Fade"));
         }
+        // A fade can play a transition, from nothing (the tracks below, or black) or to it.
+        for fade_in in [true, false] {
+            ui.label(if fade_in { tr!("From black") } else { tr!("To black") })
+                .on_hover_text(tr!("Transition played by the fade, from or to the tracks below (black if there are none). Overlaps keep their own transition"));
+            let salt = if fade_in { "tr_fi" } else { "tr_fo" };
+            if let Some(choice) = transition_choice(ui, &rt.registry, salt, e.fade_transition(fade_in), tr!("Plain fade")) {
+                // A transition needs a fade to play in: one of the library's length (at most half
+                // the clip) if there is none.
+                let f = rate.frame_duration().0.max(1);
+                let room = Time(transition_length.0.min(e.length.0 / 2) / f * f);
+                let fade = if fade_in { &mut e.fade_in } else { &mut e.fade_out };
+                if choice.is_some() && fade.is_none() {
+                    *fade = Fade::new(room, Fade::default_curve(false, fade_in));
+                }
+                *e.fade_transition_mut(fade_in) = choice;
+                changed = Some(n_("Fade"));
+            }
+            ui.end_row();
+        }
     });
+    for fade_in in [true, false] {
+        let Some(tr) = e.fade_transition_mut(fade_in).as_mut() else { continue };
+        let Some(info) = rt.registry.info(&tr.plugin) else { continue };
+        let title = if fade_in { tr!("{name}, from black", name = i18n::tr(info.name)) } else { tr!("{name}, to black", name = i18n::tr(info.name)) };
+        egui::CollapsingHeader::new(title).id_salt(("fade transition", fade_in)).show(ui, |ui| {
+            if params_ui(ui, info, &mut tr.params, local, rate) {
+                changed = Some(n_("Fade"));
+            }
+        });
+    }
 
     // ---- Transition ----
     let mut request: Option<TransitionRequest> = None;
     if let Some((outgoing, overlap)) = previous_overlap {
         section(ui, tr!("Transition (with the previous event)"));
-        let current_id = e.transition.as_ref().map_or(CROSSFADE_ID, |t| t.plugin.as_str()).to_owned();
-        let current = rt.registry.info(&current_id).map_or(tr!("Crossfade"), |i| i18n::tr(i.name));
         ui.horizontal(|ui| {
             // Grouped as in the library.
-            egui::ComboBox::from_id_salt("transition").selected_text(current).height(520.0).show_ui(ui, |ui| {
-                let mut category = "";
-                for t in &rt.registry.transitions {
-                    let info = t.info();
-                    if info.category != category {
-                        category = info.category;
-                        ui.label(RichText::new(i18n::tr(category)).small().color(Color32::from_rgb(150, 170, 220)));
-                    }
-                    let selected = info.id == current_id;
-                    if ui.selectable_label(selected, format!("   {}", i18n::tr(info.name))).clicked() && !selected {
-                        e.transition = if info.id == CROSSFADE_ID { None } else { Some(PluginRef::with_defaults(info)) };
-                        changed = Some(n_("Transition"));
-                    }
-                }
-            });
+            if let Some(choice) = transition_choice(ui, &rt.registry, "transition", e.transition.as_ref(), tr!("Crossfade")) {
+                e.transition = choice;
+                changed = Some(n_("Transition"));
+            }
             if ui.button(format!("▶ {}", tr!("Preview"))).on_hover_text(tr!("Play the transition, with half a second before and after")).clicked() {
                 request = Some(TransitionRequest::Preview(e.start, e.start + overlap));
             }
@@ -439,11 +629,14 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             });
             ui.end_row();
             ui.label(tr!("Progress"));
-            if curve_combo(ui, &mut e.transition_curve, "courbe_tr") {
+            if progress_combo(ui, &mut e.transition_curve, &mut e.transition_keys) {
                 changed = Some(n_("Transition"));
             }
             ui.end_row();
         });
+        if progress_graph(ui, &mut e.transition_curve, &mut e.transition_keys) {
+            changed = Some(n_("Transition"));
+        }
         if let Some(tr) = &mut e.transition {
             if let Some(info) = rt.registry.info(&tr.plugin) {
                 ui.horizontal(|ui| {

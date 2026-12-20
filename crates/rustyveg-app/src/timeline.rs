@@ -189,7 +189,7 @@ enum FadeSpot {
     /// Fade-in (`fade_in`) or fade-out of an event.
     Edge { id: Id, kind: Kind, fade_in: bool, length: Time },
     /// Overlap of two events: the incoming one carries the transition and its curve.
-    Cross { incoming: Id, kind: Kind, length: Time },
+    Cross { outgoing: Id, incoming: Id, kind: Kind, length: Time },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -781,7 +781,7 @@ impl Timeline {
         for (e, n) in spans.iter().zip(spans.iter().skip(1)) {
             let end = e.2.min(n.2);
             if n.1 < e.2 && inside(n.1, end) {
-                return Some(FadeSpot::Cross { incoming: n.0, kind: row.kind, length: end - n.1 });
+                return Some(FadeSpot::Cross { outgoing: e.0, incoming: n.0, kind: row.kind, length: end - n.1 });
             }
         }
         // Most recent first: it is the one drawn on top. The yellow bar that ends a fade (a few
@@ -803,6 +803,26 @@ impl Timeline {
         let t = Time::from_seconds(self.t_of(lane_left, p.x));
         let tolerance = Time::from_seconds(CUT_GRAB as f64 / self.px_per_sec as f64);
         edit::video_cut_near(&st.doc.project, row.track, t, tolerance).map(|c| (c, row))
+    }
+
+    /// Where a transition dropped at `p` would go, other than an overlap: a cut, or the start or
+    /// end of a video clip that nothing touches (a few pixels around it, or inside its fade).
+    fn drop_point(&self, st: &State, rows: &[Row], lane_left: f32, p: Pos2) -> Option<(edit::EditPoint, Row)> {
+        if let Some((cut, row)) = self.cut_at(st, rows, lane_left, p) {
+            return Some((edit::EditPoint::Cut(cut), row));
+        }
+        let row = *rows.iter().find(|r| r.kind == Kind::Video && p.y >= r.top && p.y < r.top + r.height)?;
+        let t = self.t_of(lane_left, p.x);
+        let grab = CUT_GRAB as f64 / self.px_per_sec as f64;
+        let project = &st.doc.project;
+        // Most recent first: it is the one drawn on top.
+        project.video_tracks[row.track].events.iter().rev().find_map(|e| {
+            let (start, end) = (secs(e.start), secs(e.end()));
+            let head = t >= start - grab && t < start + grab.max(secs(e.fade_in.length));
+            let tail = t > end - grab.max(secs(e.fade_out.length)) && t <= end + grab;
+            let point = if head { edit::free_end(project, e.id, true) } else { None };
+            point.or_else(|| if tail { edit::free_end(project, e.id, false) } else { None }).map(|point| (point, row))
+        })
     }
 
     /// Snap points: cursor, markers, 0 and edges of the events that are not being moved.
@@ -999,24 +1019,39 @@ impl Timeline {
                     self.paint_ghost(&lane_painter, &st.doc.project, &rows, lanes, rows_bottom, p, &items);
                 }
                 if matches!(*payload, Payload::Transition(_)) && drop_target.is_none() && lanes.contains(p) {
-                    // Near a cut: the overlap that the drop will make.
-                    let hint = match self.cut_at(st, &rows, lane_left, p) {
-                        Some((cut, row)) => match edit::cut_overlap(&st.doc.project, &st.rt, &cut, crate::library::CUT_OVERLAP, rate.frame_duration()) {
+                    // Near a cut or a free end: the overlap or the fade that the drop will make.
+                    let length = st.library.length();
+                    let hint = match self.drop_point(st, &rows, lane_left, p) {
+                        Some((point, row)) => match edit::transition_span(&st.doc.project, &st.rt, point, length, rate.frame_duration()) {
                             Some((start, end)) => {
                                 let (x0, x1) = (self.x_of(lane_left, secs(start)), self.x_of(lane_left, secs(end)));
                                 let area = Rect::from_min_max(pos2(x0, row.top + 1.0), pos2(x1.max(x0 + 2.0), row.top + row.height - 1.0));
                                 lane_painter.rect_filled(area, 2.0, Color32::from_rgba_unmultiplied(255, 186, 50, 110));
                                 lane_painter.rect_stroke(area, 2.0, Stroke::new(2.0, HANDLE_HOT), StrokeKind::Inside);
-                                lane_painter.vline(self.x_of(lane_left, secs(cut.at)), area.y_range(), Stroke::new(1.0, Color32::from_white_alpha(140)));
-                                None
+                                match point {
+                                    edit::EditPoint::Cut(cut) => {
+                                        lane_painter.vline(self.x_of(lane_left, secs(cut.at)), area.y_range(), Stroke::new(1.0, Color32::from_white_alpha(140)));
+                                        None
+                                    }
+                                    edit::EditPoint::Head(_) => Some(tr!("From black")),
+                                    edit::EditPoint::Tail(_) => Some(tr!("To black")),
+                                    edit::EditPoint::Overlap { .. } => None,
+                                }
                             }
                             None => {
-                                let x = self.x_of(lane_left, secs(cut.at));
+                                let at = match point {
+                                    edit::EditPoint::Cut(cut) => cut.at,
+                                    _ => Time::from_seconds(self.t_of(lane_left, p.x)),
+                                };
+                                let x = self.x_of(lane_left, secs(at));
                                 lane_painter.vline(x, row.top..=row.top + row.height, Stroke::new(3.0, Color32::from_rgb(240, 90, 80)));
-                                Some(tr!("No pictures left beyond this cut: trim one of the clips first"))
+                                Some(match point {
+                                    edit::EditPoint::Cut(_) => tr!("No pictures left beyond this cut: trim one of the clips first"),
+                                    _ => tr!("This clip is too short for a transition"),
+                                })
                             }
                         },
-                        None => Some(tr!("Drop the transition on a cut or on the overlap of two video clips")),
+                        None => Some(tr!("Drop the transition on a cut, an overlap or the free end of a video clip")),
                     };
                     if let Some(hint) = hint {
                         let galley = painter.layout_no_wrap(hint.into(), FontId::proportional(12.0), TEXT);
@@ -1381,7 +1416,9 @@ impl Timeline {
                         let label_right = icons.map_or(r.right(), |[c, _, _]| c.left() - 4.0);
                         let text_clip = painter.with_clip_rect(Rect::from_min_max(r.min, pos2(label_right, r.bottom())).intersect(clip));
                         text_clip.text(pos2(r.left() + 5.0, r.top() + STRIP_H / 2.0), Align2::LEFT_CENTER, label, FontId::proportional(11.5), Color32::WHITE);
-                        self.paint_fades(painter, r, e.fade_in, e.fade_out, zone_of(e.id), edge_spot(spot, e.id));
+                        let fade_name = |t: &Option<PluginRef>| t.as_ref().and_then(|t| st.rt.registry.transition(&t.plugin)).map(|t| tr(t.info().name));
+                        let names = [fade_name(&e.fade_in_transition), fade_name(&e.fade_out_transition)];
+                        self.paint_fades(painter, r, e.fade_in, e.fade_out, zone_of(e.id), edge_spot(spot, e.id), names);
                         if let Some(env) = &e.velocity {
                             self.paint_velocity(painter, row, x0, x1, env);
                         }
@@ -1396,8 +1433,10 @@ impl Timeline {
                     // Transitions, over the two events that overlap.
                     for (e, n) in events.iter().zip(events.iter().skip(1)).filter(|(e, n)| n.start < e.end()) {
                         let name = n.transition.as_ref().and_then(|t| st.rt.registry.transition(&t.plugin)).map_or(tr!("Crossfade"), |t| tr(t.info().name));
+                        let shape = if n.transition_keys.is_empty() { n.transition_curve.label() } else { tr!("Custom") };
                         let end = e.end().min(n.end());
-                        self.paint_crossfade(painter, lane_left, (n.start, end), y0, y1, (n.transition_curve, false), name, cross_hot(spot, n.id), drop_target == Some(n.id));
+                        let progress = |u: f32| n.transition_progress(u as f64);
+                        self.paint_crossfade(painter, lane_left, (n.start, end), y0, y1, (&progress, false), &format!("{name} · {shape}"), cross_hot(spot, n.id), drop_target == Some(n.id));
                     }
                 }
                 Kind::Audio => {
@@ -1452,11 +1491,13 @@ impl Timeline {
                         let text_clip = painter.with_clip_rect(r.intersect(clip));
                         text_clip.text(pos2(r.left() + 5.0, r.top() + STRIP_H / 2.0), Align2::LEFT_CENTER, label, FontId::proportional(11.5), Color32::WHITE);
                         painter.rect_stroke(r, 3.0, Stroke::new(if sel { 1.5 } else { 1.0 }, if sel { Color32::WHITE } else { Color32::from_rgb(16, 30, 26) }), StrokeKind::Inside);
-                        self.paint_fades(painter, r, e.fade_in, e.fade_out, zone_of(e.id), edge_spot(spot, e.id));
+                        self.paint_fades(painter, r, e.fade_in, e.fade_out, zone_of(e.id), edge_spot(spot, e.id), [None, None]);
                     }
                     for (e, n) in events.iter().zip(events.iter().skip(1)).filter(|(e, n)| n.start < e.end()) {
                         let end = e.end().min(n.end());
-                        self.paint_crossfade(painter, lane_left, (n.start, end), y0, y1, (n.transition_curve, true), tr!("Crossfade"), cross_hot(spot, n.id), false);
+                        let curve = n.transition_curve;
+                        let progress = |u: f32| curve.shape_f32(u);
+                        self.paint_crossfade(painter, lane_left, (n.start, end), y0, y1, (&progress, true), &format!("{} · {}", tr!("Crossfade"), curve.label()), cross_hot(spot, n.id), false);
                     }
                 }
             }
@@ -1535,7 +1576,9 @@ impl Timeline {
     ///
     /// `hover`: hovered zone of this event; `spot`: `Some(true)` if the mouse is in its fade-in,
     /// `Some(false)` in its fade-out (right-click: curve).
-    fn paint_fades(&self, painter: &egui::Painter, r: Rect, fin: Fade, fout: Fade, hover: Option<Zone>, spot: Option<bool>) {
+    /// `names`: the transitions the fade-in and the fade-out play, from and to black.
+    #[allow(clippy::too_many_arguments)]
+    fn paint_fades(&self, painter: &egui::Painter, r: Rect, fin: Fade, fout: Fade, hover: Option<Zone>, spot: Option<bool>, names: [Option<&str>; 2]) {
         let top = r.top() + STRIP_H;
         let shade = Color32::from_black_alpha(110);
         let line = Color32::from_rgb(255, 220, 140);
@@ -1547,6 +1590,17 @@ impl Timeline {
         }
         if fout.length > Time::ZERO {
             curve_shade(painter, xout, x1, top, r.bottom(), |u| 1.0 - fout.curve.shape_f32(u), shade, line);
+        }
+        // A fade that plays a transition: its name, as on an overlap.
+        for ((a, b), name) in [((x0, xin), names[0]), ((xout, x1), names[1])] {
+            let Some(name) = name.filter(|_| b - a > 1.0) else { continue };
+            painter.rect_filled(Rect::from_min_max(pos2(a, top), pos2(b, r.bottom())), 0.0, Color32::from_rgba_unmultiplied(255, 186, 50, 36));
+            let galley = painter.layout_no_wrap(format!("⇄ {name}"), FontId::proportional(10.5), Color32::from_rgb(255, 232, 160));
+            if galley.size().x + 10.0 < b - a && r.bottom() - top > 34.0 {
+                let pos = pos2((a + b - galley.size().x) / 2.0, r.bottom() - galley.size().y - 3.0);
+                painter.rect_filled(Rect::from_min_size(pos - vec2(4.0, 1.0), galley.size() + vec2(8.0, 2.0)), 3.0, Color32::from_black_alpha(170));
+                painter.galley(pos, galley, Color32::WHITE);
+            }
         }
         for (fade_in, x, length) in [(true, xin, fin.length), (false, xout, fout.length)] {
             let grabbed = hover == Some(if fade_in { Zone::FadeIn } else { Zone::FadeOut });
@@ -1568,7 +1622,7 @@ impl Timeline {
     /// is the input curve reversed in time (reciprocal); for picture, the complement of the
     /// progress.
     #[allow(clippy::too_many_arguments)]
-    fn paint_crossfade(&self, painter: &egui::Painter, lane_left: f32, (start, end): (Time, Time), y0: f32, y1: f32, (curve, audio): (Curve, bool), name: &str, hot: bool, drop: bool) {
+    fn paint_crossfade(&self, painter: &egui::Painter, lane_left: f32, (start, end): (Time, Time), y0: f32, y1: f32, (progress, audio): (&dyn Fn(f32) -> f32, bool), label: &str, hot: bool, drop: bool) {
         let (x0, x1) = (self.x_of(lane_left, secs(start)), self.x_of(lane_left, secs(end)));
         let clip = painter.clip_rect();
         if x1 < clip.left() - 8.0 || x0 > clip.right() + 8.0 {
@@ -1579,14 +1633,13 @@ impl Timeline {
         let top = y0 + STRIP_H;
         p.rect_filled(area, 0.0, Color32::from_rgba_unmultiplied(255, 186, 50, if drop { 120 } else if hot { 72 } else { 46 }));
         let line = if hot || drop { HANDLE_HOT } else { Color32::from_rgb(255, 214, 96) };
-        let outgoing = |u: f32| if audio { curve.shape_f32(1.0 - u) } else { 1.0 - curve.shape_f32(u) };
+        let outgoing = |u: f32| if audio { progress(1.0 - u) } else { 1.0 - progress(u) };
         curve_shade(&p, x0, x1, top, y1, outgoing, Color32::from_black_alpha(70), line);
-        curve_shade(&p, x0, x1, top, y1, |u| curve.shape_f32(u), Color32::TRANSPARENT, line);
+        curve_shade(&p, x0, x1, top, y1, progress, Color32::TRANSPARENT, line);
         for x in [x0, x1] {
             p.vline(x, y0..=y1, Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 214, 96, 170)));
         }
-        let label = format!("{name} · {}", curve.label());
-        let galley = painter.layout_no_wrap(label, FontId::proportional(10.5), Color32::from_rgb(255, 232, 160));
+        let galley = painter.layout_no_wrap(label.to_owned(), FontId::proportional(10.5), Color32::from_rgb(255, 232, 160));
         if galley.size().x + 10.0 < x1 - x0 && y1 - top > 34.0 {
             let pos = pos2((x0 + x1 - galley.size().x) / 2.0, y1 - galley.size().y - 3.0);
             p.rect_filled(Rect::from_min_size(pos - vec2(4.0, 1.0), galley.size() + vec2(8.0, 2.0)), 3.0, Color32::from_black_alpha(170));
@@ -1713,14 +1766,14 @@ impl Timeline {
             }
             Payload::Transition(pick) => {
                 // On an overlap, the incoming event carries the transition; on a cut, the two
-                // clips are first made to overlap (see `edit::overlap_cut`).
-                use crate::library::Target;
+                // clips are first made to overlap (see `edit::overlap_cut`); on a free end, the
+                // fade plays it.
                 match self.fade_spot(&st.doc.project, rows, lane_left, p) {
-                    Some(FadeSpot::Cross { incoming, kind: Kind::Video, .. }) => crate::library::apply(st, Target::Overlap(incoming), pick),
+                    Some(FadeSpot::Cross { outgoing, incoming, kind: Kind::Video, .. }) => crate::library::apply(st, &[edit::EditPoint::Overlap { outgoing, incoming }], pick),
                     Some(FadeSpot::Cross { kind: Kind::Audio, .. }) => st.status = tr!("Image transitions go on video tracks; audio keeps its crossfade").into(),
-                    _ => match self.cut_at(st, rows, lane_left, p) {
-                        Some((cut, _)) => crate::library::apply(st, Target::Cut(cut), pick),
-                        None => st.status = tr!("Drop the transition on a cut or on the overlap of two video clips").into(),
+                    _ => match self.drop_point(st, rows, lane_left, p) {
+                        Some((point, _)) => crate::library::apply(st, &[point], pick),
+                        None => st.status = tr!("Drop the transition on a cut, an overlap or the free end of a video clip").into(),
                     },
                 }
             }
@@ -2828,24 +2881,40 @@ fn fade_menu(ui: &mut egui::Ui, st: &mut State, spot: FadeSpot) {
     let Some(curve) = spot_curve(&st.doc.project, spot) else { return ui.close() };
     let rate = st.doc.project.settings.frame_rate;
     // 0: in, 1: out, 2: video crossfade, 3: audio crossfade.
+    let registry = &st.rt.registry;
+    let name_of = |t: Option<&PluginRef>| t.and_then(|t| registry.transition(&t.plugin)).map(|t| tr(t.info().name));
+    // The transition a video fade plays, from or to black.
+    let fade_transition = match spot {
+        FadeSpot::Edge { id, fade_in, .. } => name_of(edit::video_event(&st.doc.project, id).and_then(|e| e.fade_transition(fade_in))),
+        FadeSpot::Cross { .. } => None,
+    };
+    // Points on the progress: none of the curves is the whole shape.
+    let custom = matches!(spot, FadeSpot::Cross { incoming, .. } if edit::video_event(&st.doc.project, incoming).is_some_and(|e| !e.transition_keys.is_empty()));
     let (title, length, which) = match spot {
         FadeSpot::Edge { fade_in: true, length, .. } => (tr!("Fade-in"), length, 0),
         FadeSpot::Edge { fade_in: false, length, .. } => (tr!("Fade-out"), length, 1),
         FadeSpot::Cross { incoming, length, .. } => {
-            let registry = &st.rt.registry;
             let audio = edit::audio_event(&st.doc.project, incoming).is_some();
-            let name = edit::video_event(&st.doc.project, incoming).and_then(|e| e.transition.as_ref()).and_then(|t| registry.transition(&t.plugin)).map_or(tr!("Crossfade"), |t| tr(t.info().name));
+            let name = name_of(edit::video_event(&st.doc.project, incoming).and_then(|e| e.transition.as_ref())).unwrap_or(tr!("Crossfade"));
             (name, length, if audio { 3 } else { 2 })
         }
     };
     ui.set_min_width(230.0);
-    ui.label(egui::RichText::new(format!("{title} · {}", rate.timecode(length))).strong());
+    let heading = match fade_transition {
+        Some(name) => format!("{title} · {name} · {}", rate.timecode(length)),
+        None => format!("{title} · {}", rate.timecode(length)),
+    };
+    ui.label(egui::RichText::new(heading).strong());
     ui.weak(tr!("Curve"));
+    if custom {
+        ui.weak(tr!("Custom progress (Properties panel): a curve replaces it"));
+    }
     for (c, hints) in FADE_CURVES {
+        let selected = c == curve && !custom;
         let clicked = ui
             .horizontal(|ui| {
-                curve_icon(ui, c, c == curve, which == 1);
-                ui.selectable_label(c == curve, c.label())
+                curve_icon(ui, c, selected, which == 1);
+                ui.selectable_label(selected, c.label())
             })
             .inner
             .on_hover_text(tr(hints[which]))
@@ -2860,6 +2929,7 @@ fn fade_menu(ui: &mut egui::Ui, st: &mut State, spot: FadeSpot) {
                 FadeSpot::Cross { incoming, .. } => {
                     if let Some(e) = edit::video_event_mut(p, incoming) {
                         e.transition_curve = c;
+                        e.transition_keys.clear();
                     } else if let Some(e) = edit::audio_event_mut(p, incoming) {
                         e.transition_curve = c;
                     }
@@ -2872,13 +2942,27 @@ fn fade_menu(ui: &mut egui::Ui, st: &mut State, spot: FadeSpot) {
     match spot {
         FadeSpot::Edge { id, fade_in, .. } => {
             ui.separator();
+            if fade_transition.is_some() && ui.button(tr!("Revert to a plain fade")).clicked() {
+                st.doc.edit(n_("Fade"), |p| {
+                    if let Some(e) = edit::video_event_mut(p, id) {
+                        *e.fade_transition_mut(fade_in) = None;
+                    }
+                });
+                ui.close();
+            }
             if ui.button(if fade_in { tr!("Delete fade-in") } else { tr!("Delete fade-out") }).clicked() {
                 st.doc.edit(n_("Delete fade"), |p| {
                     if let Some(f) = fade_mut(p, id, fade_in) {
                         f.length = Time::ZERO;
                     }
+                    if let Some(e) = edit::video_event_mut(p, id) {
+                        *e.fade_transition_mut(fade_in) = None;
+                    }
                 });
                 ui.close();
+            }
+            if edit::video_event(&st.doc.project, id).is_some() {
+                ui.weak(if fade_in { tr!("From black with a transition: drag one here from the “Transitions” panel") } else { tr!("To black with a transition: drag one here from the “Transitions” panel") });
             }
         }
         FadeSpot::Cross { incoming, kind: Kind::Video, .. } => {

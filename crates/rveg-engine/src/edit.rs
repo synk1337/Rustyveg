@@ -125,7 +125,9 @@ pub fn split(p: &mut Project, id: Id, t: Time) -> Vec<Id> {
             right.length = e.end() - t;
             right.take_offset = Time::from_seconds(e.source_seconds(local));
             right.fade_in = Fade::NONE;
+            right.fade_in_transition = None;
             right.transition = None;
+            right.transition_keys.clear();
             right.group = new_group.or(e.group);
             if let Some(v) = &e.velocity {
                 let (a, b) = v.split_at(local);
@@ -147,6 +149,7 @@ pub fn split(p: &mut Project, id: Id, t: Time) -> Vec<Id> {
             }
             e.length = local;
             e.fade_out = Fade::NONE;
+            e.fade_out_transition = None;
             let track = p.video_tracks.iter_mut().find(|tr| tr.events.iter().any(|x| x.id == m)).expect("track");
             track.add(right);
         } else if let Some(e) = audio_event_mut(p, m) {
@@ -1038,6 +1041,117 @@ pub fn resize_overlap(p: &mut Project, rt: &Runtime, outgoing: Id, incoming: Id,
     overlap_cut(p, rt, &Cut { outgoing, incoming, at }, length, frame)
 }
 
+/// Where a transition goes on a video track.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum EditPoint {
+    /// Two events that overlap: the incoming one carries the transition.
+    Overlap { outgoing: Id, incoming: Id },
+    /// Two events that touch: the cut becomes an overlap.
+    Cut(Cut),
+    /// The start of an event with nothing before it on its track: a transition from nothing (the
+    /// tracks below, or black), played by its fade-in.
+    Head(Id),
+    /// The end of an event with nothing after it: a transition to nothing, by its fade-out.
+    Tail(Id),
+}
+
+/// The two ends of video event `id` as edit points: the event before it on its track if it
+/// touches or overlaps it (otherwise its free head), and the same after it.
+fn ends(p: &Project, id: Id) -> Option<[EditPoint; 2]> {
+    let loc = locate(p, id).filter(|l| l.kind == Kind::Video)?;
+    let events = &p.video_tracks[loc.track].events;
+    let e = &events[loc.index];
+    let before = match events[..loc.index].iter().rev().find(|o| o.end() >= e.start) {
+        Some(o) if o.end() == e.start => EditPoint::Cut(Cut { outgoing: o.id, incoming: e.id, at: e.start }),
+        Some(o) => EditPoint::Overlap { outgoing: o.id, incoming: e.id },
+        None => EditPoint::Head(e.id),
+    };
+    let after = match events[loc.index + 1..].iter().find(|n| n.start <= e.end()) {
+        Some(n) if n.start == e.end() => EditPoint::Cut(Cut { outgoing: e.id, incoming: n.id, at: n.start }),
+        Some(n) => EditPoint::Overlap { outgoing: e.id, incoming: n.id },
+        None => EditPoint::Tail(e.id),
+    };
+    Some([before, after])
+}
+
+/// The edit points at both ends of the video events `ids` (the others are ignored), each once, in
+/// order: what a transition applied to a selection of clips goes on.
+pub fn edit_points(p: &Project, ids: &[Id]) -> Vec<EditPoint> {
+    let mut out = Vec::new();
+    for point in ids.iter().filter_map(|id| ends(p, *id)).flatten() {
+        if !out.contains(&point) {
+            out.push(point);
+        }
+    }
+    out
+}
+
+/// The cuts and overlaps of video track `track`, in order (not the free ends of its clips).
+pub fn track_cuts(p: &Project, track: usize) -> Vec<EditPoint> {
+    let Some(t) = p.video_tracks.get(track) else { return Vec::new() };
+    t.events
+        .iter()
+        .zip(t.events.iter().skip(1))
+        .filter_map(|(e, n)| match n.start {
+            s if s == e.end() => Some(EditPoint::Cut(Cut { outgoing: e.id, incoming: n.id, at: s })),
+            s if s < e.end() => Some(EditPoint::Overlap { outgoing: e.id, incoming: n.id }),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The start or end of video event `id` as an edit point, if nothing touches it there on its
+/// track: [`EditPoint::Head`] or [`EditPoint::Tail`].
+pub fn free_end(p: &Project, id: Id, head: bool) -> Option<EditPoint> {
+    let point = ends(p, id)?[if head { 0 } else { 1 }];
+    matches!(point, EditPoint::Head(_) | EditPoint::Tail(_)).then_some(point)
+}
+
+/// The span a transition put on `point` would cover (see [`put_transition`]), `None` if there is
+/// no room for one.
+pub fn transition_span(p: &Project, rt: &Runtime, point: EditPoint, length: Time, frame: Time) -> Option<(Time, Time)> {
+    match point {
+        EditPoint::Overlap { outgoing, incoming } => {
+            let (e, n) = (video_event(p, outgoing)?, video_event(p, incoming)?);
+            Some((n.start, e.end().min(n.end())))
+        }
+        EditPoint::Cut(cut) => cut_overlap(p, rt, &cut, length, frame),
+        EditPoint::Head(id) | EditPoint::Tail(id) => {
+            let head = matches!(point, EditPoint::Head(_));
+            let e = video_event(p, id)?;
+            let fade = if head { e.fade_in } else { e.fade_out };
+            let f = frame.0.max(1);
+            let len = if fade.is_none() { Time(length.0.min(e.length.0 / 2) / f * f) } else { fade.length };
+            (len > Time::ZERO).then(|| if head { (e.start, e.start + len) } else { (e.end() - len, e.end()) })
+        }
+    }
+}
+
+/// Puts `transition` on `point` (`None`: a crossfade, or a plain fade on a free end), making room
+/// for it: a cut becomes an overlap of about `length` ([`overlap_cut`]); a free end without a fade
+/// gets one of `length`, at most half the event, in whole frames. Returns the span of the
+/// transition, `None` if there is no room for one (nothing changes then).
+pub fn put_transition(p: &mut Project, rt: &Runtime, point: EditPoint, transition: Option<PluginRef>, length: Time, frame: Time) -> Option<(Time, Time)> {
+    let span = transition_span(p, rt, point, length, frame)?;
+    match point {
+        EditPoint::Overlap { incoming, .. } => video_event_mut(p, incoming)?.transition = transition,
+        EditPoint::Cut(cut) => {
+            overlap_cut(p, rt, &cut, length, frame)?;
+            video_event_mut(p, cut.incoming)?.transition = transition;
+        }
+        EditPoint::Head(id) | EditPoint::Tail(id) => {
+            let head = matches!(point, EditPoint::Head(_));
+            let e = video_event_mut(p, id)?;
+            let fade = if head { &mut e.fade_in } else { &mut e.fade_out };
+            if fade.is_none() {
+                *fade = Fade::new(span.1 - span.0, Fade::default_curve(false, head));
+            }
+            *e.fade_transition_mut(head) = transition;
+        }
+    }
+    Some(span)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1501,5 +1615,43 @@ mod tests {
         // Removing them all leaves one.
         remove_keys(&mut env, &[3, 0, 1, 2]);
         assert_eq!(env.keys().len(), 1);
+    }
+
+    #[test]
+    fn transitions_go_on_the_edit_points_of_a_selection() {
+        let (mut p, rt, cut) = cut_clock();
+        let frame = p.settings.frame_rate.frame_duration();
+        let clock = video_event(&p, cut.outgoing).unwrap().media;
+        // A third clip, alone after a gap.
+        let third = place_media(&mut p, &rt, clock, s(10.0), 0, 0)[0];
+        video_event_mut(&mut p, third).unwrap().length = s(2.0);
+        let (a, b) = (cut.outgoing, cut.incoming);
+        assert_eq!(edit_points(&p, &[b]), [EditPoint::Cut(cut), EditPoint::Tail(b)]);
+        assert_eq!(edit_points(&p, &[b, a]), [EditPoint::Cut(cut), EditPoint::Tail(b), EditPoint::Head(a)], "each point once");
+        assert_eq!(edit_points(&p, &[third]), [EditPoint::Head(third), EditPoint::Tail(third)]);
+        assert_eq!(track_cuts(&p, 0), [EditPoint::Cut(cut)], "free ends are not cuts");
+        assert_eq!((free_end(&p, a, true), free_end(&p, a, false)), (Some(EditPoint::Head(a)), None));
+        assert_eq!(transition_span(&p, &rt, EditPoint::Tail(third), s(1.0), frame), Some((s(11.0), s(12.0))), "what a drop would cover");
+
+        let push = || Some(PluginRef::new("rveg.push", Default::default()));
+        let spans: Vec<_> = edit_points(&p, &[a, b]).into_iter().map(|point| put_transition(&mut p, &rt, point, push(), s(1.0), frame)).collect();
+        assert_eq!(spans, [Some((s(0.0), s(1.0))), Some((s(3.5), s(4.5))), Some((s(7.0), s(8.0)))]);
+        let (ea, eb) = (video_event(&p, a).unwrap(), video_event(&p, b).unwrap());
+        assert_eq!((ea.fade_in.length, ea.fade_in_transition.clone()), (s(1.0), push()), "from black, by the fade-in");
+        assert_eq!((eb.fade_out.length, eb.fade_out_transition.clone()), (s(1.0), push()), "to black, by the fade-out");
+        assert_eq!(eb.transition, push());
+        // The cut is now an overlap: back to a crossfade.
+        let overlap = EditPoint::Overlap { outgoing: a, incoming: b };
+        assert_eq!(track_cuts(&p, 0), [overlap]);
+        assert_eq!(edit_points(&p, &[b])[0], overlap);
+        assert_eq!(put_transition(&mut p, &rt, overlap, None, s(1.0), frame), Some((s(3.5), s(4.5))));
+        assert_eq!(video_event(&p, b).unwrap().transition, None);
+        // A fade that is already there keeps its length; a short clip gets half of itself.
+        video_event_mut(&mut p, third).unwrap().fade_in = Fade::new(s(0.3), Curve::Linear);
+        assert_eq!(put_transition(&mut p, &rt, EditPoint::Head(third), push(), s(1.0), frame), Some((s(10.0), s(10.3))));
+        video_event_mut(&mut p, third).unwrap().length = s(0.5);
+        let (start, end) = put_transition(&mut p, &rt, EditPoint::Tail(third), push(), s(1.0), frame).unwrap();
+        assert_eq!((end, end - start), (s(10.5), Time(7 * frame.0)), "half the clip, in whole frames");
+        assert!(p.validate().is_ok());
     }
 }

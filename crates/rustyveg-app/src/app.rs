@@ -582,7 +582,8 @@ impl App {
     /// (adjusted window), `trackfwd`, `trackback`, `trackone` (track that window), `mask`,
     /// `matte` (mask view), `curve:N`; transitions: `transitions` (library tab), `tsearch:TEXT`,
     /// `tfav:KEY` (favorite), `split` (the selection at the cursor), `tapply:KEY` (a library tile
-    /// at the cursor). Paths must not contain spaces.
+    /// at the cursor), `tdefault:KEY` (the default transition), `tadd` (what T does). Paths must
+    /// not contain spaces.
     fn with_setup(mut self, ctx: &egui::Context, setup: String) -> App {
         for token in setup.split_whitespace() {
             let (k, v) = token.split_once(':').unwrap_or((token, ""));
@@ -675,6 +676,8 @@ impl App {
                 "tfav" => self.st.library.favorite(v),
                 "split" => self.st.split_selection(),
                 "tapply" => crate::library::apply_key(&mut self.st, v),
+                "tdefault" => self.st.library.set_default(v),
+                "tadd" => crate::library::add_default(&mut self.st),
                 "solo" => {
                     self.st.doc.edit(n_("Solo"), |p| p.audio_tracks.get_mut(n).into_iter().for_each(|t| t.solo = true));
                 }

@@ -109,14 +109,16 @@ fn composite(@builtin(global_invocation_id) id: vec3<u32>) {
 // everything that depends on the progress only).
 // 0 crossfade; 1 through a color (K+2..K+6); 2 linear wipe (sine, cosine of the angle,
 // softening, border); 3 iris (softening, cx, cy, reach, border); 4 clock (softening, cx, cy,
-// full border, border in pixels); 5 push (dx, dy); 6 zoom (strength, samples, cx, cy);
-// 7 additive dissolve; 9 noise dissolve (cell, softening); 10 flash (boost, mix, color);
+// full border, border in pixels); 6 zoom (zoom a, zoom b, mix, n, cx, cy; n zoom factors in T);
+// 7 additive dissolve; 9 noise dissolve (cell, softening); 10 flash (gain, mix, color, lift);
 // 11 opening from a center (shape, softening, cx, cy, rx, ry, borders u, v, diagonal, full);
 // 13 blinds (vertical, count, softening, border); 14 checkerboard (cell, softening, border);
-// 15 luma wipe (bright first, softening); 16 slide (dx, dy, uncover); 17 whip pan (dx, dy, n;
-// positions in T); 18 spin (zoom, mix, n, cx, cy; cos and sin in T, n for a then n for b);
-// 19 glitch (strength, step, band, split, b); 20 pixelate (block, mix); 21 ripple (amplitude,
-// phase, waves, mix, cx, cy). Wipes with a border end with its premultiplied color (4 values).
+// 15 luma wipe (bright first, softening); 17 push, slide, whip pan (dx, dy, n, origin x, y of the
+// output in the frame, what moves: 0 both, 1 b, 2 a; lay the still one under; n positions in T);
+// 18 spin (zoom, mix, n, cx, cy; cos and sin in T, n for a then n for b); 19 glitch (step, band,
+// block w, h, odds of a band, of a block, their shifts, split, b); 20 pixelate (block, mix);
+// 21 ripple (amplitude, phase, waves, mix, cx, cy). Wipes with a border end with its
+// premultiplied color (4 values). Motion blur continues in `smear` passes.
 
 /// 32-bit integer hash (`transition::hash_u32`).
 fn hash_u32(v: u32) -> u32 {
@@ -175,15 +177,62 @@ fn block_average_b(bx: u32, by: u32, block: u32) -> vec4<f32> {
     return acc * 0.0625;
 }
 
+/// Index `i` folded into `0..n`: the outside of a frame is its mirror image, repeated
+/// (`Frame::get_mirrored`).
+fn mirror_index(i: i32, n: u32) -> u32 {
+    let n2 = 2 * i32(n);
+    var m = i % n2;
+    if (m < 0) { m = m + n2; }
+    if (m >= i32(n)) { m = n2 - 1 - m; }
+    return u32(m);
+}
+
+fn get_a_mirror(x: i32, y: i32) -> vec4<f32> {
+    return img_a[mirror_index(y, a_h()) * a_w() + mirror_index(x, a_w())];
+}
+
+fn get_b_mirror(x: i32, y: i32) -> vec4<f32> {
+    return img_b[mirror_index(y, b_h()) * b_w() + mirror_index(x, b_w())];
+}
+
+/// Bilinear sampling with the mirror image outside the frame (`Frame::sample_mirror`).
+fn sample_a_mirror(x: f32, y: f32) -> vec4<f32> {
+    let fx = x - 0.5;
+    let fy = y - 0.5;
+    let x0 = floor(fx);
+    let y0 = floor(fy);
+    let tx = fx - x0;
+    let ty = fy - y0;
+    let ix = i32(x0);
+    let iy = i32(y0);
+    let top = lerp4(get_a_mirror(ix, iy), get_a_mirror(ix + 1, iy), tx);
+    let bottom = lerp4(get_a_mirror(ix, iy + 1), get_a_mirror(ix + 1, iy + 1), tx);
+    return lerp4(top, bottom, ty);
+}
+
+fn sample_b_mirror(x: f32, y: f32) -> vec4<f32> {
+    let fx = x - 0.5;
+    let fy = y - 0.5;
+    let x0 = floor(fx);
+    let y0 = floor(fy);
+    let tx = fx - x0;
+    let ty = fy - y0;
+    let ix = i32(x0);
+    let iy = i32(y0);
+    let top = lerp4(get_b_mirror(ix, iy), get_b_mirror(ix + 1, iy), tx);
+    let bottom = lerp4(get_b_mirror(ix, iy + 1), get_b_mirror(ix + 1, iy + 1), tx);
+    return lerp4(top, bottom, ty);
+}
+
 /// Channel-split sample of a glitch: red and blue taken `split` pixels apart.
 fn glitch_a(x: f32, y: f32, split: f32) -> vec4<f32> {
-    let c = sample_a(x, y);
-    return vec4<f32>(sample_a(x + split, y).r, c.g, sample_a(x - split, y).b, c.a);
+    let c = sample_a_mirror(x, y);
+    return vec4<f32>(sample_a_mirror(x + split, y).r, c.g, sample_a_mirror(x - split, y).b, c.a);
 }
 
 fn glitch_b(x: f32, y: f32, split: f32) -> vec4<f32> {
-    let c = sample_b(x, y);
-    return vec4<f32>(sample_b(x + split, y).r, c.g, sample_b(x - split, y).b, c.a);
+    let c = sample_b_mirror(x, y);
+    return vec4<f32>(sample_b_mirror(x + split, y).r, c.g, sample_b_mirror(x - split, y).b, c.a);
 }
 
 fn mask_mix(i: u32, m0: f32) -> vec4<f32> {
@@ -191,24 +240,6 @@ fn mask_mix(i: u32, m0: f32) -> vec4<f32> {
     let m = smooth01(clamp(m0, 0.0, 1.0));
     if (m > 0.0) { return lerp4(a, img_b[i], m); }
     return a;
-}
-
-fn radial_a(zoom: f32, blur: f32, n: u32, x: f32, y: f32, cx: f32, cy: f32) -> vec4<f32> {
-    var acc = vec4<f32>(0.0);
-    for (var k = 0u; k < n; k++) {
-        let z = zoom * (1.0 + blur * f32(k) / f32(n));
-        acc = acc + sample_a(cx + (x - cx) / z, cy + (y - cy) / z);
-    }
-    return acc * (1.0 / f32(n));
-}
-
-fn radial_b(zoom: f32, blur: f32, n: u32, x: f32, y: f32, cx: f32, cy: f32) -> vec4<f32> {
-    var acc = vec4<f32>(0.0);
-    for (var k = 0u; k < n; k++) {
-        let z = zoom * (1.0 + blur * f32(k) / f32(n));
-        acc = acc + sample_b(cx + (x - cx) / z, cy + (y - cy) / z);
-    }
-    return acc * (1.0 / f32(n));
 }
 
 @compute @workgroup_size(16, 16)
@@ -258,30 +289,27 @@ fn transition(@builtin(global_invocation_id) id: vec3<u32>) {
             let bw = min(pf(K + 6u) / (6.2831855 * max(rr, 1e-3)), full);
             r = wipe_pixel(i, edge_at(p, f, full) - turn, f, bw, p4(K + 7u));
         }
-        case 5u: {
-            let dx = pf(K + 2u);
-            let dy = pf(K + 3u);
-            let e = smooth01(p);
-            let ca = sample_a(x - dx * e, y - dy * e);
-            let cb = sample_b(x - dx * (e - 1.0), y - dy * (e - 1.0));
-            r = over(cb, ca);
-        }
         case 6u: {
-            let amount = pf(K + 2u);
-            let n = max(pu(K + 3u), 1u);
-            let cx = pf(K + 4u);
-            let cy = pf(K + 5u);
-            let za = 1.0 + amount * smooth01(p);
-            let zb = 1.0 + amount * (1.0 - smooth01(p));
-            let m = clamp((p - 0.5) * 4.0 + 0.5, 0.0, 1.0);
-            let blur = 0.25 * amount * sin(p * 3.1415927);
-            if (m <= 0.0) {
-                r = radial_a(za, blur, n, x, y, cx, cy);
-            } else if (m >= 1.0) {
-                r = radial_b(zb, blur, n, x, y, cx, cy);
-            } else {
-                r = lerp4(radial_a(za, blur, n, x, y, cx, cy), radial_b(zb, blur, n, x, y, cx, cy), m);
+            let za = pf(K + 2u);
+            let zb = pf(K + 3u);
+            let m = pf(K + 4u);
+            let n = max(pu(K + 5u), 1u);
+            let cx = pf(K + 6u);
+            let cy = pf(K + 7u);
+            var ca = vec4<f32>(0.0);
+            var cb = vec4<f32>(0.0);
+            for (var k = 0u; k < n; k++) {
+                let f = T[k];
+                if (m < 1.0) {
+                    let s = za * f;
+                    ca = ca + sample_a(cx + (x - cx) / s, cy + (y - cy) / s);
+                }
+                if (m > 0.0) {
+                    let s = zb * f;
+                    cb = cb + sample_b(cx + (x - cx) / s, cy + (y - cy) / s);
+                }
             }
+            r = lerp4(ca * (1.0 / f32(n)), cb * (1.0 / f32(n)), m);
         }
         case 7u: {
             let ka = min(1.0, 2.0 * (1.0 - p));
@@ -296,10 +324,11 @@ fn transition(@builtin(global_invocation_id) id: vec3<u32>) {
             r = mask_mix(i, threshold_mask(p, t, pf(K + 3u)));
         }
         case 10u: {
-            let boost = pf(K + 2u);
+            let gain = pf(K + 2u);
             let c = lerp4(img_a[i], img_b[i], pf(K + 3u));
-            let lift = boost * c.a;
-            r = vec4<f32>(c.rgb * (1.0 + boost) + lift * vec3<f32>(pf(K + 4u), pf(K + 5u), pf(K + 6u)), c.a);
+            let tint = vec3<f32>(pf(K + 4u), pf(K + 5u), pf(K + 6u));
+            let lift = pf(K + 7u) * c.a;
+            r = vec4<f32>(c.rgb * (vec3<f32>(1.0) + gain * tint) + lift * tint, c.a);
         }
         case 11u: {
             let f = max(pf(K + 3u), 1e-4);
@@ -343,26 +372,28 @@ fn transition(@builtin(global_invocation_id) id: vec3<u32>) {
             if (pu(K + 2u) == 1u) { t = 1.0 - l; }
             r = mask_mix(i, threshold_mask(p, t, pf(K + 3u)));
         }
-        case 16u: {
-            let dx = pf(K + 2u);
-            let dy = pf(K + 3u);
-            let e = smooth01(p);
-            if (pu(K + 4u) == 1u) {
-                r = over(sample_a(x - dx * e, y - dy * e), img_b[i]);
-            } else {
-                r = over(sample_b(x - dx * (e - 1.0), y - dy * (e - 1.0)), img_a[i]);
-            }
-        }
         case 17u: {
             let dx = pf(K + 2u);
             let dy = pf(K + 3u);
             let n = max(pu(K + 4u), 1u);
+            // The output can be larger than the frame (a margin for the smear passes).
+            let fx = x + pf(K + 5u);
+            let fy = y + pf(K + 6u);
+            let moving = pu(K + 7u);
             var acc = vec4<f32>(0.0);
             for (var k = 0u; k < n; k++) {
                 let e = T[k];
-                acc = acc + over(sample_b(x - dx * (e - 1.0), y - dy * (e - 1.0)), sample_a(x - dx * e, y - dy * e));
+                if (moving == 2u) {
+                    acc = acc + sample_a(fx - dx * e, fy - dy * e);
+                } else {
+                    let cb = sample_b(fx - dx * (e - 1.0), fy - dy * (e - 1.0));
+                    if (moving == 1u) { acc = acc + cb; } else { acc = acc + (cb + sample_a(fx - dx * e, fy - dy * e)); }
+                }
             }
             r = acc * (1.0 / f32(n));
+            if (pu(K + 8u) == 1u) {
+                if (moving == 1u) { r = over(r, img_a[i]); } else if (moving == 2u) { r = over(r, img_b[i]); }
+            }
         }
         case 18u: {
             let scale = pf(K + 2u);
@@ -378,25 +409,30 @@ fn transition(@builtin(global_invocation_id) id: vec3<u32>) {
                 if (m < 1.0) {
                     let c = T[2u * k];
                     let s = T[2u * k + 1u];
-                    ca = ca + sample_a(cx + u * c + v * s, cy - u * s + v * c);
+                    ca = ca + sample_a_mirror(cx + u * c + v * s, cy - u * s + v * c);
                 }
                 if (m > 0.0) {
                     let c = T[2u * (n + k)];
                     let s = T[2u * (n + k) + 1u];
-                    cb = cb + sample_b(cx + u * c + v * s, cy - u * s + v * c);
+                    cb = cb + sample_b_mirror(cx + u * c + v * s, cy - u * s + v * c);
                 }
             }
             r = lerp4(ca * (1.0 / f32(n)), cb * (1.0 / f32(n)), m);
         }
         case 19u: {
-            let g = pf(K + 2u);
-            let band = max(pu(K + 4u), 1u);
-            let split = pf(K + 5u);
-            let h = cell_noise(id.y / band, pu(K + 3u), 0x5bd1e995u);
+            let step = pu(K + 2u);
+            let hr = cell_noise(id.y / max(pu(K + 3u), 1u), step, 0x5bd1e995u);
+            let hb = cell_noise(id.x / max(pu(K + 4u), 1u), id.y / max(pu(K + 5u), 1u), step ^ 0x9e3779b9u);
             var shift = 0.0;
-            if (f32(h & 255u) < g * 180.0) { shift = (f32((h >> 8u) & 1023u) / 1023.0 - 0.5) * g * 0.25 * wf; }
-            let swap = f32((h >> 20u) & 255u) < g * 60.0;
-            let from_b = (pu(K + 6u) == 1u) != swap;
+            if (f32(hr & 255u) < pf(K + 6u)) { shift = (f32((hr >> 8u) & 1023u) / 1023.0 - 0.5) * pf(K + 8u); }
+            var split = pf(K + 10u);
+            var swap = false;
+            if (f32(hb & 255u) < pf(K + 7u)) {
+                shift = shift + (f32((hb >> 8u) & 1023u) / 1023.0 - 0.5) * pf(K + 9u);
+                split = split * 2.0;
+                swap = ((hb >> 20u) & 3u) == 0u;
+            }
+            let from_b = (pu(K + 11u) == 1u) != swap;
             if (from_b) { r = glitch_b(x + shift, y, split); } else { r = glitch_a(x + shift, y, split); }
         }
         case 20u: {
@@ -424,10 +460,34 @@ fn transition(@builtin(global_invocation_id) id: vec3<u32>) {
                 sx = x + u * o;
                 sy = y + v * o;
             }
-            r = lerp4(sample_a(sx, sy), sample_b(sx, sy), pf(K + 5u));
+            r = lerp4(sample_a_mirror(sx, sy), sample_b_mirror(sx, sy), pf(K + 5u));
         }
         default: { r = lerp4(img_a[i], img_b[i], p); }
     }
+    img_out[i] = r;
+}
+
+/// Motion blur of a transition, after its first pass (`transition::SmearPass`): the average of
+/// n samples of `img_a`, each through an affine map of the pixel center.
+/// K: n, mirror image outside `img_a` (1) or transparent, lay the result over `img_b` (1);
+/// T: 6 values per sample (x' = T0·x + T1·y + T4, y' = T2·x + T3·y + T5).
+@compute @workgroup_size(16, 16)
+fn smear(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let n = max(pu(K), 1u);
+    let mirror = pu(K + 1u) == 1u;
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    var acc = vec4<f32>(0.0);
+    for (var k = 0u; k < n; k++) {
+        let j = 6u * k;
+        let sx = T[j] * x + T[j + 1u] * y + T[j + 4u];
+        let sy = T[j + 2u] * x + T[j + 3u] * y + T[j + 5u];
+        if (mirror) { acc = acc + sample_a_mirror(sx, sy); } else { acc = acc + sample_a(sx, sy); }
+    }
+    var r = acc * (1.0 / f32(n));
+    if (pu(K + 2u) == 1u) { r = over(r, img_b[i]); }
     img_out[i] = r;
 }
 

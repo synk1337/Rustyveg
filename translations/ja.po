@@ -39,6 +39,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "  ·  {n} skipped: no pictures left beyond the cut"
+msgid_plural "  ·  {n} skipped: no pictures left beyond the cuts"
+msgstr[0] "  ·  {n} 件をスキップ：カット点の先に映像が残っていません"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid " (memory full: shortened)"
 msgstr "（メモリ不足のため短縮）"
@@ -251,6 +256,10 @@ msgstr "クオリファイアーを追加"
 msgid "Add sound effect"
 msgstr "効果音を追加"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Add the default transition: on both ends of the selected video clips, or at the cursor"
+msgstr "デフォルトのトランジションを追加：選択したビデオクリップの両端、またはカーソル位置に"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Add to favorites"
 msgstr "お気に入りに追加"
@@ -395,6 +404,14 @@ msgstr "このグレードを適用"
 msgid "Apply look"
 msgstr "ルックを適用"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "Apply to every cut"
+msgstr "すべてのカット点に適用"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Apply to the selected clips"
+msgstr "選択したクリップに適用"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Area {number}"
 msgstr "エリア {number}"
@@ -495,6 +512,10 @@ msgstr "白黒"
 msgid "BPM"
 msgstr "BPM"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Back and forth"
+msgstr "行って戻る"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Back to the Normal edit tool"
 msgstr "通常編集ツールに戻る"
@@ -570,10 +591,6 @@ msgstr "ブラー"
 #: crates/rveg-video/src/transition.rs
 msgid "Blur dissolve"
 msgstr "ブラーディゾルブ"
-
-#: crates/rveg-video/src/transition.rs
-msgid "Blur quality"
-msgstr "ブラーの品質"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Border"
@@ -995,7 +1012,7 @@ msgstr "十字"
 msgid "Cross process"
 msgstr "クロスプロセス"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/transition.rs
 msgid "Crossfade"
 msgstr "クロスフェード"
 
@@ -1035,6 +1052,10 @@ msgstr "カーブ"
 msgid "Curve point (preview)"
 msgstr "カーブポイント（プレビュー）"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Curve that follows this point"
+msgstr "このポイント以降のカーブ"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Curve to next point"
 msgstr "次のポイントまでのカーブ"
@@ -1042,6 +1063,14 @@ msgstr "次のポイントまでのカーブ"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Curves"
 msgstr "カーブ"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Custom"
+msgstr "カスタム"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Custom progress (Properties panel): a curve replaces it"
+msgstr "カスタムの進行（プロパティパネル）：カーブを選ぶと置き換わります"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Cut"
@@ -1066,6 +1095,10 @@ msgstr "デイ・フォー・ナイト"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Default layout\tAlt+D, D"
 msgstr "既定のレイアウト\tAlt+D, D"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Default transition (T)"
+msgstr "デフォルトのトランジション (T)"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Default window layout"
@@ -1107,7 +1140,7 @@ msgstr "レイヤーを削除"
 msgid "Delete marker"
 msgstr "マーカーを削除"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Delete point"
 msgstr "ポイントを削除"
 
@@ -1195,6 +1228,10 @@ msgstr "保存しない"
 msgid "Done in {seconds} s → {folder}"
 msgstr "{seconds} 秒で完了 → {folder}"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Double-click the curve to add a point"
+msgstr "カーブをダブルクリックしてポイントを追加"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Double-click: compare in the preview"
 msgstr "ダブルクリック：プレビューで比較"
@@ -1248,8 +1285,8 @@ msgid "Drag a rectangle: zoom on that time and on those tracks · click: zoom in
 msgstr "四角形をドラッグ：その時間とトラックにズーム · クリック：ズームイン · 右クリックまたは Alt + クリック：ズームアウト。"
 
 #: crates/rustyveg-app/src/library.rs
-msgid "Drag a transition onto a cut or an overlap of two video clips, or double-click it to apply it at the cursor. Right-click: favorites."
-msgstr "トランジションを2つのビデオクリップのカット点または重なり部分にドラッグするか、ダブルクリックでカーソル位置に適用します。右クリック：お気に入り。"
+msgid "Drag a transition onto a cut, an overlap or the free end of a video clip, or double-click it to apply it at the cursor. Right-click: more."
+msgstr "トランジションをカット点、重なり、またはビデオクリップの空いている端にドラッグするか、ダブルクリックしてカーソル位置に適用します。右クリック：その他。"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag an edge: the same content over a new length (the playback rate changes), picture and sound together · drag an event: move."
@@ -1280,8 +1317,8 @@ msgid "Drag in the strip above the timeline ruler to draw one."
 msgstr "タイムラインルーラーの上の帯をドラッグして範囲を作成します。"
 
 #: crates/rustyveg-app/src/library.rs
-msgid "Drag it onto a cut or an overlap of two video clips · double-click: apply it at the cursor"
-msgstr "2つのビデオクリップのカット点または重なり部分にドラッグ · ダブルクリック：カーソル位置に適用"
+msgid "Drag it onto a cut, an overlap or the free end of a video clip · double-click: apply it at the cursor"
+msgstr "カット点、重なり、またはビデオクリップの空いている端にドラッグ · ダブルクリック：カーソル位置に適用"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag media here, from “Project media” or File Explorer"
@@ -1336,8 +1373,8 @@ msgid "Dreamy blur"
 msgstr "ドリーミーブラー"
 
 #: crates/rustyveg-app/src/timeline.rs
-msgid "Drop the transition on a cut or on the overlap of two video clips"
-msgstr "トランジションは2つのビデオクリップのカット点または重なり部分にドロップしてください"
+msgid "Drop the transition on a cut, an overlap or the free end of a video clip"
+msgstr "トランジションをカット点、重なり、またはビデオクリップの空いている端にドロップしてください"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drops quickly, then eases off"
@@ -1514,6 +1551,10 @@ msgstr "イベントを上のトラックへ"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Events to the track below"
 msgstr "イベントを下のトラックへ"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Every cut and overlap of the selected video track, or of all the video tracks"
+msgstr "選択したビデオトラック、またはすべてのビデオトラックのすべてのカット点と重なり"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Everything but the chosen color"
@@ -1718,6 +1759,14 @@ msgstr "フリーズフレーム（0%）"
 #: crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
 msgid "Frequency"
 msgstr "周波数"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "From black"
+msgstr "黒から"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "From black with a transition: drag one here from the “Transitions” panel"
+msgstr "トランジションで黒から：「トランジション」パネルからここにドラッグ"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
@@ -2303,9 +2352,13 @@ msgstr "左側は編集：追加するメディア、トランジション、エ
 msgid "Left, everything you drag onto the timeline, with media and effects visible at the same time. Right, everything that adjusts the selected clip in one place; mixer and scopes below."
 msgstr "左側にはタイムラインにドラッグするものすべてを置き、メディアとエフェクトを同時に表示。右側には選択クリップを調整するものを1か所にまとめ、ミキサーとスコープはその下に。"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rveg-audio/src/source.rs
 msgid "Length"
 msgstr "長さ"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Length of a transition dropped on a cut or on the free end of a clip, or added with T"
+msgstr "カット点やクリップの空いている端にドロップした、または T で追加したトランジションの長さ"
 
 #: crates/rveg-audio/src/source.rs
 msgid "Level"
@@ -2490,6 +2543,10 @@ msgstr "すべてのトラックの高さを縮小"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Make all tracks taller"
 msgstr "すべてのトラックの高さを拡大"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Make it the default (T)"
+msgstr "デフォルトにする (T)"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Makeup gain"
@@ -2812,6 +2869,10 @@ msgstr "次のトラック"
 msgid "No audio tracks"
 msgstr "オーディオトラックがありません"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "No cut between video clips there"
+msgstr "そこにはビデオクリップ間のカット点がありません"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No effects."
 msgstr "エフェクトはありません。"
@@ -2875,6 +2936,10 @@ msgstr "前の範囲はありません"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No region: draw one (drag in the top strip, or I and O)"
 msgstr "範囲がありません：作成してください（上部の帯をドラッグ、または I と O）"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "No room for a transition there"
+msgstr "そこにはトランジションを入れる余地がありません"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No track above for these events"
@@ -2959,6 +3024,14 @@ msgstr "オフライン：{error}"
 #: crates/rveg-video/src/fx.rs
 msgid "Offset"
 msgstr "オフセット"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On both ends of each selected video clip: its cuts and overlaps, and from or to black where nothing touches it"
+msgstr "選択した各ビデオクリップの両端：そのカット点と重なり、何も接していない所では黒から／黒へ"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"
+msgstr "選択したビデオクリップの両端、またはカーソル位置に。トランジションを右クリックしてデフォルトに設定できます"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
@@ -3148,6 +3221,10 @@ msgid_plural "Paste on the {n} clips"
 msgstr[0] "{n} 個のクリップに貼り付け"
 
 #: crates/rustyveg-app/src/inspector.rs
+msgid "Pause in the middle"
+msgstr "途中で一時停止"
+
+#: crates/rustyveg-app/src/inspector.rs
 msgid "Peak luminance: that of the mastering display. 1000 cd/m² is almost always right."
 msgstr "ピーク輝度：マスタリングディスプレイの値。ほとんどの場合 1000 cd/m² で問題ありません。"
 
@@ -3186,6 +3263,10 @@ msgstr "カーソル位置のオブジェクトにウィンドウを重ね、前
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Place window"
 msgstr "ウィンドウを配置"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Plain fade"
+msgstr "通常のフェード"
 
 #: crates/rveg-video/src/generator.rs
 msgid "Plasma"
@@ -3322,6 +3403,10 @@ msgstr "プロセッサー（CPU）"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Progress"
 msgstr "進行状況"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Progress of the transition over the overlap. Drag a point; double-click: add one; right-click: its curve, or delete it"
+msgstr "重なり全体でのトランジションの進行。ポイントをドラッグ、ダブルクリックで追加、右クリックでカーブの変更や削除"
 
 #: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
 msgid "Project"
@@ -3808,6 +3893,10 @@ msgid "Reverse zoom"
 msgstr "リバースズーム"
 
 #: crates/rustyveg-app/src/timeline.rs
+msgid "Revert to a plain fade"
+msgstr "通常のフェードに戻す"
+
+#: crates/rustyveg-app/src/timeline.rs
 msgid "Revert to crossfade"
 msgstr "クロスフェードに戻す"
 
@@ -4060,6 +4149,10 @@ msgstr "トリミングするイベントを選択してください"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Select the whole group"
 msgstr "グループ全体を選択"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Select video clips first, or place the cursor on a cut"
+msgstr "先にビデオクリップを選択するか、カーソルをカット点に置いてください"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Selected track: pan left"
@@ -4433,6 +4526,10 @@ msgstr "引き伸ばして埋める"
 msgid "Stripes over clipped highlights"
 msgstr "白飛びしたハイライトに斜線を表示"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Strong ease"
+msgstr "強いイーズ"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Stylize"
 msgstr "スタイライズ"
@@ -4440,6 +4537,10 @@ msgstr "スタイライズ"
 #: crates/rveg-video/src/looks.rs
 msgid "Summer"
 msgstr "夏"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "T adds “{name}”"
+msgstr "T で「{name}」を追加"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "TIMELINE TIME (S)"
@@ -4581,6 +4682,10 @@ msgstr "トラッキングした動きを除いて、ウィンドウが元の位
 msgid "Then click in the preview on something that should be gray or white"
 msgstr "次に、プレビューでグレーまたは白になるべき部分をクリックしてください"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "This clip is too short for a transition"
+msgstr "このクリップはトランジションには短すぎます"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "This image can't be used as a reference."
 msgstr "この画像は参照として使用できません。"
@@ -4628,6 +4733,14 @@ msgstr "タイムコード（HH:MM:SS:FF）または秒数："
 #: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs
 msgid "Tint"
 msgstr "ティント"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "To black"
+msgstr "黒へ"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "To black with a transition: drag one here from the “Transitions” panel"
+msgstr "トランジションで黒へ：「トランジション」パネルからここにドラッグ"
 
 #: crates/rveg-video/src/transition.rs
 msgid "To the left"
@@ -4771,9 +4884,18 @@ msgstr "トランジションカーブ"
 msgid "Transition duration"
 msgstr "トランジションのデュレーション"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Transition played by the fade, from or to the tracks below (black if there are none). Overlaps keep their own transition"
+msgstr "フェードが再生するトランジション。下のトラックから／へ（トラックがなければ黒）。重なりは独自のトランジションを保持します"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Transition “{name}” applied  ·  right-click inside it for its curve"
 msgstr "トランジション「{name}」を適用しました  ·  内側を右クリックでカーブを変更"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Transition “{name}” applied to {n} edit point"
+msgid_plural "Transition “{name}” applied to {n} edit points"
+msgstr[0] "トランジション「{name}」を {n} 箇所の編集点に適用しました"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Transition: overlap two events (crossfade); another effect: drag it from the panel onto them"
@@ -5785,6 +5907,14 @@ msgid "{name} — {rate} Hz, {n} channel"
 msgid_plural "{name} — {rate} Hz, {n} channels"
 msgstr[0] "{name} — {rate} Hz、{n} チャンネル"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{name}, from black"
+msgstr "{name}（黒から）"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{name}, to black"
+msgstr "{name}（黒へ）"
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "{name}: software rendering, slower than the CPU"
 msgstr "{name}：ソフトウェアレンダリング（CPU より低速）"
@@ -5910,7 +6040,7 @@ msgstr "{status}   ·   オーディオ：{device}"
 msgid "{tool}: {help}"
 msgstr "{tool}：{help}"
 
-#: crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "{value}%"
 msgstr "{value}%"
 
@@ -6005,6 +6135,10 @@ msgstr "「{name}」を読み込みました：タイムラインにドラッグ
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” inserted: what follows shifted to make room (ripple editing)"
 msgstr "「{name}」を挿入しました：後続部分はその分だけ後ろへずれました（リップル編集）"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "“{name}” is the default transition: T adds it"
+msgstr "「{name}」がデフォルトのトランジションです：T で追加されます"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "“{name}” {value}"

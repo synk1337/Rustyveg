@@ -16,8 +16,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use eframe::egui::{self, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
 use rveg_core::i18n::{n_, tr};
-use rveg_core::{ParamValues, Params, PluginRef, Time, tr};
-use rveg_engine::edit::{self, Cut};
+use rveg_core::{ParamValues, Params, PluginRef, Time, tr, trn};
+use rveg_engine::edit::{self, Cut, EditPoint};
 use rveg_video::fx::FxContext;
 use rveg_video::transition::{CROSSFADE_ID, PRESETS, TransitionFx};
 use rveg_video::{Frame, Rgba};
@@ -32,7 +32,7 @@ const STILL: f32 = 0.42;
 /// One loop of the animation on hover: a pause on each picture, the transition in between.
 const PERIOD: f64 = 1.9;
 const PAUSE: f64 = 0.3;
-/// Length of the overlap made when a transition is dropped on a cut.
+/// Length of a transition made on a cut or a free end, until the user chooses another one.
 pub const CUT_OVERLAP: Time = Time(rveg_core::FLICKS_PER_SECOND);
 
 /// A transition picked in the library: what is dragged onto the timeline.
@@ -79,6 +79,10 @@ pub struct Library {
     search: String,
     favorites: Vec<String>,
     pub presets: Vec<UserPreset>,
+    /// Tile that T adds (`None`: the crossfade).
+    default: Option<String>,
+    /// Length of a transition made on a cut or a free end, in seconds (0: [`CUT_OVERLAP`]).
+    seconds: f64,
     /// Name typed in "Save as preset…", and the last frame that menu was shown.
     draft: String,
     menu_frame: u64,
@@ -117,6 +121,8 @@ impl Library {
                 .filter_map(|v| Some(UserPreset { name: v["name"].as_str()?.to_owned(), transition: serde_json::from_value(v["transition"].clone()).ok()? }))
                 .collect();
         }
+        self.default = json["default"].as_str().map(str::to_owned);
+        self.seconds = json["length"].as_f64().unwrap_or(0.0);
     }
 
     fn save(&self) {
@@ -124,7 +130,7 @@ impl Library {
             return;
         }
         let presets: Vec<serde_json::Value> = self.presets.iter().map(|p| serde_json::json!({ "name": p.name, "transition": p.transition })).collect();
-        let json = serde_json::json!({ "favorites": self.favorites, "presets": presets });
+        let json = serde_json::json!({ "favorites": self.favorites, "presets": presets, "default": self.default, "length": self.seconds });
         let path = saved_path();
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
@@ -135,6 +141,19 @@ impl Library {
     /// Automated checks: searches for `text`.
     pub fn search_for(&mut self, text: &str) {
         self.search = text.to_owned();
+    }
+
+    /// Length of a transition made on a cut or a free end (the panel's setting).
+    pub fn length(&mut self) -> Time {
+        self.load();
+        if self.seconds > 0.0 { Time::from_seconds(self.seconds) } else { CUT_OVERLAP }
+    }
+
+    /// The tile that T adds.
+    pub fn set_default(&mut self, key: &str) {
+        self.load();
+        self.default = (key != CROSSFADE_ID).then(|| key.to_owned());
+        self.save();
     }
 
     /// Automated checks: adds `key` to the favorites.
@@ -176,8 +195,15 @@ impl Library {
         self.presets.retain(|p| p.name != name);
         let key = format!("user:{name}");
         self.favorites.retain(|f| *f != key);
+        if self.default.as_ref() == Some(&key) {
+            self.default = None;
+        }
         self.textures.remove(&key);
         self.save();
+    }
+
+    fn is_default(&self, key: &str) -> bool {
+        self.default.as_deref().unwrap_or(CROSSFADE_ID) == key
     }
 
     /// The "Save as preset…" menu of the Properties panel. Returns the name saved.
@@ -306,6 +332,10 @@ fn entries(st: &State) -> Vec<Entry> {
 /// What a tile asks for.
 enum Action {
     Apply(Pick),
+    ApplyToSelection(Pick),
+    ApplyToEveryCut(Pick),
+    /// Key and name of the tile that T will add.
+    MakeDefault(String, String),
     Favorite(String),
     Delete(String),
 }
@@ -316,15 +346,36 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     st.library.receive(ui.ctx());
     ui.add_space(4.0);
     ui.label(
-        RichText::new(tr!("Drag a transition onto a cut or an overlap of two video clips, or double-click it to apply it at the cursor. Right-click: favorites."))
+        RichText::new(tr!("Drag a transition onto a cut, an overlap or the free end of a video clip, or double-click it to apply it at the cursor. Right-click: more."))
             .size(11.5)
             .color(Color32::GRAY),
     );
     ui.add_space(4.0);
+    let all = entries(st);
+    // The length of a new transition, and the one T adds.
+    let frame = st.doc.project.settings.frame_rate.frame_duration().seconds();
+    let default_name = all.iter().find(|e| st.library.is_default(&e.key)).map_or_else(|| tr!("Crossfade").to_owned(), |e| e.name.clone());
+    let lib = &mut st.library;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(tr!("Length"));
+        let mut seconds = lib.length().seconds();
+        let drag = ui
+            .add(egui::DragValue::new(&mut seconds).range(frame..=10.0).speed(0.01).suffix(" s").fixed_decimals(2))
+            .on_hover_text(tr!("Length of a transition dropped on a cut or on the free end of a clip, or added with T"));
+        if drag.changed() {
+            lib.seconds = seconds;
+        }
+        if drag.drag_stopped() || drag.lost_focus() {
+            lib.save();
+        }
+        // In one piece: on the next row rather than cut in two.
+        ui.add(egui::Label::new(RichText::new(tr!("T adds “{name}”", name = default_name)).size(11.5).color(Color32::GRAY)).wrap_mode(egui::TextWrapMode::Extend))
+            .on_hover_text(tr!("On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"));
+    });
+    ui.add_space(4.0);
     ui.add(egui::TextEdit::singleline(&mut st.library.search).hint_text(format!("🔍 {}", tr!("Search transitions"))).desired_width(f32::INFINITY));
     ui.add_space(6.0);
 
-    let all = entries(st);
     let query = st.library.search.trim().to_lowercase();
     let now = ui.input(|i| i.time);
     let mut actions = Vec::new();
@@ -393,6 +444,24 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     for action in actions {
         match action {
             Action::Apply(pick) => apply_at_cursor(st, &pick),
+            Action::ApplyToSelection(pick) => apply_to_selection(st, &pick),
+            Action::ApplyToEveryCut(pick) => {
+                let p = &st.doc.project;
+                let tracks: Vec<usize> = match st.selected_track {
+                    Some((edit::Kind::Video, i)) => vec![i],
+                    _ => (0..p.video_tracks.len()).collect(),
+                };
+                let points: Vec<EditPoint> = tracks.into_iter().flat_map(|i| edit::track_cuts(p, i)).collect();
+                if points.is_empty() {
+                    st.status = tr!("No cut between video clips there").into();
+                } else {
+                    apply(st, &points, &pick);
+                }
+            }
+            Action::MakeDefault(key, name) => {
+                st.library.set_default(&key);
+                st.status = tr!("“{name}” is the default transition: T adds it", name = name);
+            }
             Action::Favorite(key) => st.library.toggle_favorite(&key),
             Action::Delete(name) => {
                 st.library.remove_preset(&name);
@@ -462,6 +531,12 @@ fn tile(ui: &mut egui::Ui, lib: &Library, e: &Entry, now: f64, width: f32) -> (b
         if e.category.is_none() {
             painter.text(thumb.left_top() + vec2(5.0, 3.0), egui::Align2::LEFT_TOP, "✎", FontId::proportional(12.0), Color32::WHITE);
         }
+        if lib.is_default(&e.key) {
+            // The one T adds: a key cap in the corner.
+            let cap = Rect::from_min_size(thumb.left_bottom() + vec2(4.0, -18.0), vec2(14.0, 14.0));
+            painter.rect(cap, CornerRadius::same(3), Color32::from_rgb(40, 34, 20), Stroke::new(1.0, Color32::from_rgb(255, 196, 90)), StrokeKind::Inside);
+            painter.text(cap.center(), egui::Align2::CENTER_CENTER, "T", FontId::proportional(10.0), Color32::from_rgb(255, 214, 140));
+        }
         let mut job = egui::text::LayoutJob::simple_singleline(e.name.clone(), FontId::proportional(12.0), if hot { Color32::WHITE } else { Color32::from_rgb(205, 210, 222) });
         job.wrap = egui::text::TextWrapping { max_width: width, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
         let galley = painter.layout_job(job);
@@ -473,11 +548,27 @@ fn tile(ui: &mut egui::Ui, lib: &Library, e: &Entry, now: f64, width: f32) -> (b
     if resp.double_clicked() {
         action = Some(Action::Apply(pick.clone()));
     }
-    let hint = tr!("Drag it onto a cut or an overlap of two video clips · double-click: apply it at the cursor");
+    let hint = tr!("Drag it onto a cut, an overlap or the free end of a video clip · double-click: apply it at the cursor");
     let resp = resp.on_hover_text(format!("{}\n{hint}", e.name));
     resp.context_menu(|ui| {
         if ui.button(tr!("Apply at the cursor")).clicked() {
             action = Some(Action::Apply(pick.clone()));
+            ui.close();
+        }
+        let selection = ui.button(tr!("Apply to the selected clips")).on_hover_text(tr!("On both ends of each selected video clip: its cuts and overlaps, and from or to black where nothing touches it"));
+        if selection.clicked() {
+            action = Some(Action::ApplyToSelection(pick.clone()));
+            ui.close();
+        }
+        if ui.button(tr!("Apply to every cut")).on_hover_text(tr!("Every cut and overlap of the selected video track, or of all the video tracks")).clicked() {
+            action = Some(Action::ApplyToEveryCut(pick.clone()));
+            ui.close();
+        }
+        ui.separator();
+        if lib.is_default(&e.key) {
+            ui.label(RichText::new(tr!("Default transition (T)")).color(Color32::GRAY));
+        } else if ui.button(tr!("Make it the default (T)")).clicked() {
+            action = Some(Action::MakeDefault(e.key.clone(), e.name.clone()));
             ui.close();
         }
         let favorite = if lib.is_favorite(&e.key) { tr!("Remove from favorites") } else { tr!("Add to favorites") };
@@ -493,45 +584,42 @@ fn tile(ui: &mut egui::Ui, lib: &Library, e: &Entry, now: f64, width: f32) -> (b
     (hot, action)
 }
 
-/// Where a transition goes on the timeline.
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub enum Target {
-    /// The overlap that ends with this (incoming) video event.
-    Overlap(rveg_engine::Id),
-    /// A cut, which becomes an overlap.
-    Cut(Cut),
+/// The video event that carries the transition of `point`, selected once it is applied.
+fn carrier(point: EditPoint) -> rveg_engine::Id {
+    match point {
+        EditPoint::Overlap { incoming, .. } | EditPoint::Cut(Cut { incoming, .. }) => incoming,
+        EditPoint::Head(id) | EditPoint::Tail(id) => id,
+    }
 }
 
-/// Puts `pick` on `target`, as one undo step.
-pub fn apply(st: &mut State, target: Target, pick: &Pick) {
+/// Puts `pick` on `points` (cuts become overlaps, free ends get a fade), as one undo step.
+pub fn apply(st: &mut State, points: &[EditPoint], pick: &Pick) {
     let chosen = (pick.plugin.plugin != CROSSFADE_ID).then(|| pick.plugin.clone());
-    match target {
-        Target::Overlap(incoming) => {
-            st.doc.edit(n_("Choose transition"), |p| {
-                if let Some(e) = edit::video_event_mut(p, incoming) {
-                    e.transition = chosen;
-                }
-            });
-            st.selection = vec![incoming];
-        }
-        Target::Cut(cut) => {
-            let rt = st.rt.clone();
-            let frame = st.doc.project.settings.frame_rate.frame_duration();
-            if edit::cut_overlap(&st.doc.project, &rt, &cut, CUT_OVERLAP, frame).is_none() {
-                st.status = tr!("Neither clip has pictures left beyond the cut: trim one of them to make room for a transition").into();
-                return;
+    let rt = st.rt.clone();
+    let frame = st.doc.project.settings.frame_rate.frame_duration();
+    let length = st.library.length();
+    let only_overlaps = points.iter().all(|p| matches!(p, EditPoint::Overlap { .. }));
+    let mut done = Vec::new();
+    st.doc.edit(if only_overlaps { n_("Choose transition") } else { n_("Add transition") }, |p| {
+        for &point in points {
+            if edit::put_transition(p, &rt, point, chosen.clone(), length, frame).is_some() {
+                done.push(point);
             }
-            st.doc.edit(n_("Add transition"), |p| {
-                if edit::overlap_cut(p, &rt, &cut, CUT_OVERLAP, frame).is_some()
-                    && let Some(e) = edit::video_event_mut(p, cut.incoming)
-                {
-                    e.transition = chosen;
-                }
-            });
-            st.selection = vec![cut.incoming];
         }
+    });
+    let skipped = points.len() - done.len();
+    st.status = match done.as_slice() {
+        [] if points.iter().any(|p| matches!(p, EditPoint::Cut(_))) => tr!("Neither clip has pictures left beyond the cut: trim one of them to make room for a transition").into(),
+        [] => tr!("No room for a transition there").into(),
+        [point] => {
+            st.selection = vec![carrier(*point)];
+            tr!("Transition “{name}” applied  ·  right-click inside it for its curve", name = pick.name)
+        }
+        _ => trn!("Transition “{name}” applied to {n} edit point", "Transition “{name}” applied to {n} edit points", done.len(), name = pick.name),
+    };
+    if skipped > 0 && !done.is_empty() {
+        st.status += &trn!("  ·  {n} skipped: no pictures left beyond the cut", "  ·  {n} skipped: no pictures left beyond the cuts", skipped);
     }
-    st.status = tr!("Transition “{name}” applied  ·  right-click inside it for its curve", name = pick.name);
 }
 
 /// Automated checks: applies the tile `key` at the cursor.
@@ -540,6 +628,32 @@ pub fn apply_key(st: &mut State, key: &str) {
     if let Some(e) = entries(st).into_iter().find(|e| e.key == key) {
         apply_at_cursor(st, &Pick { plugin: e.plugin, name: e.name });
     }
+}
+
+/// T: the default transition, on both ends of the selected video clips, or else at the cursor.
+pub fn add_default(st: &mut State) {
+    st.library.load();
+    let all = entries(st);
+    let Some(e) = all.iter().find(|e| st.library.is_default(&e.key)).or_else(|| all.iter().find(|e| e.key == CROSSFADE_ID)) else { return };
+    let pick = Pick { plugin: e.plugin.clone(), name: e.name.clone() };
+    if st.selection.iter().any(|id| edit::video_event(&st.doc.project, *id).is_some()) {
+        apply_to_selection(st, &pick);
+    } else {
+        apply_at_cursor(st, &pick);
+    }
+}
+
+/// On both ends of each selected video clip: its cuts and overlaps, and from or to black where
+/// nothing touches it.
+fn apply_to_selection(st: &mut State, pick: &Pick) {
+    let p = &st.doc.project;
+    let clips: Vec<rveg_engine::Id> = st.selection.iter().copied().filter(|id| edit::video_event(p, *id).is_some()).collect();
+    if clips.is_empty() {
+        st.status = tr!("Select video clips first, or place the cursor on a cut").into();
+        return;
+    }
+    let points = edit::edit_points(p, &clips);
+    apply(st, &points, pick);
 }
 
 /// Double-click in the library: the overlap under the cursor, or the nearest cut (half a second
@@ -554,11 +668,15 @@ fn apply_at_cursor(st: &mut State, pick: &Pick) {
     }
     let overlap = tracks.iter().find_map(|&i| {
         let events = &p.video_tracks[i].events;
-        events.iter().zip(events.iter().skip(1)).find(|(e, n)| n.start < e.end() && t >= n.start && t < e.end().min(n.end())).map(|(_, n)| n.id)
+        events
+            .iter()
+            .zip(events.iter().skip(1))
+            .find(|(e, n)| n.start < e.end() && t >= n.start && t < e.end().min(n.end()))
+            .map(|(e, n)| EditPoint::Overlap { outgoing: e.id, incoming: n.id })
     });
-    let target = overlap.map(Target::Overlap).or_else(|| tracks.iter().find_map(|&i| edit::video_cut_near(p, i, t, Time::from_seconds(0.5))).map(Target::Cut));
+    let target = overlap.or_else(|| tracks.iter().find_map(|&i| edit::video_cut_near(p, i, t, Time::from_seconds(0.5))).map(EditPoint::Cut));
     match target {
-        Some(target) => apply(st, target, pick),
+        Some(target) => apply(st, &[target], pick),
         None => st.status = tr!("Place the cursor on a cut or in an overlap of two video clips, then double-click the transition").into(),
     }
 }

@@ -8,6 +8,11 @@
 //! `wgsl/kernels.wgsl` for the graphics card, which receives its settings from
 //! [`Transition::kernel_params`]. Everything that depends on the progress only (not on the pixel)
 //! is computed here once, for both, so that the two images match.
+//!
+//! Motion blur (push, slide, whip pan, zoom, spin) is continuous: the first pass averages a few
+//! positions of the motion, then [`SmearPass`]es (`smear` in WGSL) fill the gaps between them,
+//! each with a few samples closer together. Whatever the length of the trail, its samples end up
+//! less than a pixel apart, for a few dozen reads per pixel.
 
 use std::f32::consts::{PI, TAU};
 use std::fmt::Debug;
@@ -89,10 +94,10 @@ pub enum Transition {
     Iris { feather: f32, center: Center, border: Border },
     /// Clock wipe around `center`, clockwise from twelve o'clock; `feather` as a fraction of a turn.
     ClockWipe { feather: f32, center: Center, border: Border },
-    /// `b` pushes `a` off the screen in the given direction.
-    Push { direction: Direction },
+    /// `b` pushes `a` off the screen in the given direction; `blur`: motion blur, 0 to 1.
+    Push { direction: Direction, blur: f32 },
     /// Zoom in on `a`, then `b` arrives zooming out, with radial blur (widely used in editing).
-    Zoom { amount: f32, blur_samples: u32, center: Center },
+    Zoom { amount: f32, center: Center },
     /// Both images added: the middle of the transition is brighter.
     AdditiveDissolve,
     /// `a` blurs, `b` arrives blurred and sharpens; `amount`: blur at the middle, fraction of the
@@ -101,7 +106,8 @@ pub enum Transition {
     /// `b` appears cell by cell, in random order; `grain`: cell size, fraction of the height
     /// (0: one pixel).
     NoiseDissolve { grain: f32, feather: f32 },
-    /// Overexposure that peaks at the cut, tinted by `color` (premultiplied).
+    /// Overexposure that builds up faster and faster to the cut, where the picture burns out to
+    /// `color` (premultiplied), then falls off as fast on `b`.
     Flash { strength: f32, color: Rgba },
     /// `b` opens from `center` with the given shape.
     CenterWipe { opening: Opening, feather: f32, center: Center, border: Border },
@@ -111,14 +117,15 @@ pub enum Transition {
     Checkerboard { columns: u32, feather: f32, border: Border },
     /// The dark areas of `a` go first (or the bright ones).
     LumaWipe { bright_first: bool, feather: f32 },
-    /// `b` slides over `a`, or `a` slides away and uncovers `b`.
-    Slide { direction: Direction, uncover: bool },
-    /// Very fast push with motion blur.
-    WhipPan { direction: Direction, blur: f32, samples: u32 },
+    /// `b` slides over `a`, or `a` slides away and uncovers `b`; `blur`: motion blur, 0 to 1.
+    Slide { direction: Direction, uncover: bool, blur: f32 },
+    /// Very fast push with a strong motion blur (`blur`, 0 to 1).
+    WhipPan { direction: Direction, blur: f32 },
     /// `a` turns and zooms around `center`, `b` arrives turning; `turns` can be negative
     /// (counterclockwise).
-    Spin { turns: f32, zoom: f32, samples: u32, center: Center },
-    /// Digital glitch around the cut: shifted bands, split colors.
+    Spin { turns: f32, zoom: f32, center: Center },
+    /// Digital glitch around the cut: jittering bands, blocks that jump (and show the other
+    /// clip), split colors.
     Glitch { strength: f32 },
     /// Blocks grow up to the middle, then shrink on `b`; `size`: largest block, fraction of the height.
     Pixelate { size: f32 },
@@ -130,7 +137,20 @@ impl Transition {
     /// Blends `a` and `b` (same size) at progress `progress ∈ [0, 1]`.
     pub fn apply(&self, a: &Frame, b: &Frame, progress: f32) -> Frame {
         assert_eq!(a.size(), b.size(), "both frames of a transition have the project size");
-        let p = progress.clamp(0.0, 1.0);
+        let (w, h) = a.size();
+        let first = self.first_pass(a, b, progress.clamp(0.0, 1.0));
+        let (_, passes) = self.smear(progress, w, h);
+        passes.iter().fold(first, |f, s| {
+            let under = s.under.map(|side| match side {
+                Side::A => a,
+                Side::B => b,
+            });
+            s.apply(&f, under)
+        })
+    }
+
+    /// The `transition` kernel on the processor: the picture the smear passes start from.
+    fn first_pass(&self, a: &Frame, b: &Frame, p: f32) -> Frame {
         let (w, h) = a.size();
         let (wf, hf) = (w as f32, h as f32);
         match *self {
@@ -175,38 +195,53 @@ impl Transition {
                     (sweep - turn, (px / (TAU * r.max(1e-3))).min(full))
                 })
             }
-            Transition::Push { direction } => {
-                let (dx, dy) = direction.offset(wf, hf);
-                let e = smooth(p);
-                Frame::from_fn(w, h, |x, y| {
-                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-                    let ca = a.sample(px - dx * e, py - dy * e);
-                    let cb = b.sample(px - dx * (e - 1.0), py - dy * (e - 1.0));
-                    cb.over(ca)
+            Transition::Push { .. } | Transition::Slide { .. } | Transition::WhipPan { .. } => {
+                let t = self.travel(p, wf, hf).expect("a picture that moves");
+                let (mx, my) = t.margin(0);
+                let (dx, dy) = t.d;
+                // A single level: the picture that stays still is laid under it now.
+                let still = t.levels.len() == 1;
+                let taps: Vec<f32> = t.levels[0].iter().map(|o| t.e + o).collect();
+                let n = taps.len() as f32;
+                par_frame(w + 2 * mx, h + 2 * my, |x, y| {
+                    let (px, py) = (x as f32 + 0.5 - mx as f32, y as f32 + 0.5 - my as f32);
+                    let mut acc = Rgba::TRANSPARENT;
+                    for &e in &taps {
+                        acc = acc
+                            + match t.moving {
+                                Moving::A => a.sample(px - dx * e, py - dy * e),
+                                Moving::B => b.sample(px - dx * (e - 1.0), py - dy * (e - 1.0)),
+                                // Side by side, they never overlap: added, their edges meet
+                                // without a seam (laid one over the other, the half-covered
+                                // pixels of both would let a dark line through).
+                                Moving::Both => b.sample(px - dx * (e - 1.0), py - dy * (e - 1.0)) + a.sample(px - dx * e, py - dy * e),
+                            };
+                    }
+                    let c = acc.scale(1.0 / n);
+                    match t.moving {
+                        Moving::B if still => c.over(a.get(x, y)),
+                        Moving::A if still => c.over(b.get(x, y)),
+                        _ => c,
+                    }
                 })
             }
-            Transition::Zoom { amount, blur_samples, center } => {
-                let za = 1.0 + amount * smooth(p);
-                let zb = 1.0 + amount * (1.0 - smooth(p));
-                let mix = ((p - 0.5) * 4.0 + 0.5).clamp(0.0, 1.0);
-                let blur = 0.25 * amount * (p * PI).sin();
-                let n = blur_samples.max(1);
-                let (cx, cy) = center_px(center, wf, hf);
-                let radial = |src: &Frame, zoom: f32, x: f32, y: f32| {
-                    let mut acc = Rgba::TRANSPARENT;
-                    for k in 0..n {
-                        let z = zoom * (1.0 + blur * k as f32 / n as f32);
-                        acc = acc + src.sample(cx + (x - cx) / z, cy + (y - cy) / z);
-                    }
-                    acc.scale(1.0 / n as f32)
-                };
-                Frame::from_fn(w, h, |x, y| {
+            Transition::Zoom { amount, center } => {
+                let z = zoom_stage(amount, center, p, wf, hf);
+                let n = z.first.len() as f32;
+                par_frame(w, h, |x, y| {
                     let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-                    match mix {
-                        m if m <= 0.0 => radial(a, za, px, py),
-                        m if m >= 1.0 => radial(b, zb, px, py),
-                        m => radial(a, za, px, py).lerp(radial(b, zb, px, py), m),
+                    let (mut ca, mut cb) = (Rgba::TRANSPARENT, Rgba::TRANSPARENT);
+                    for &f in &z.first {
+                        if z.m < 1.0 {
+                            let s = z.za * f;
+                            ca = ca + a.sample(z.cx + (px - z.cx) / s, z.cy + (py - z.cy) / s);
+                        }
+                        if z.m > 0.0 {
+                            let s = z.zb * f;
+                            cb = cb + b.sample(z.cx + (px - z.cx) / s, z.cy + (py - z.cy) / s);
+                        }
                     }
+                    ca.scale(1.0 / n).lerp(cb.scale(1.0 / n), z.m)
                 })
             }
             Transition::AdditiveDissolve => {
@@ -234,11 +269,16 @@ impl Transition {
                 })
             }
             Transition::Flash { strength, color } => {
-                let (boost, m) = flash_stage(strength, p);
+                let f = flash_stage(strength, p);
                 Frame::from_fn(w, h, |x, y| {
-                    let c = a.get(x, y).lerp(b.get(x, y), m);
-                    let lift = boost * c.a;
-                    Rgba { r: c.r * (1.0 + boost) + lift * color.r, g: c.g * (1.0 + boost) + lift * color.g, b: c.b * (1.0 + boost) + lift * color.b, a: c.a }
+                    let c = a.get(x, y).lerp(b.get(x, y), f.m);
+                    let lift = f.lift * c.a;
+                    Rgba {
+                        r: c.r * (1.0 + f.gain * color.r) + lift * color.r,
+                        g: c.g * (1.0 + f.gain * color.g) + lift * color.g,
+                        b: c.b * (1.0 + f.gain * color.b) + lift * color.b,
+                        a: c.a,
+                    }
                 })
             }
             Transition::CenterWipe { opening, feather, center, border } => {
@@ -283,60 +323,31 @@ impl Transition {
                     (p * (1.0 + f) - t) / f
                 })
             }
-            Transition::Slide { direction, uncover } => {
-                let (dx, dy) = direction.offset(wf, hf);
-                let e = smooth(p);
-                Frame::from_fn(w, h, |x, y| {
-                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-                    if uncover {
-                        a.sample(px - dx * e, py - dy * e).over(b.get(x, y))
-                    } else {
-                        b.sample(px - dx * (e - 1.0), py - dy * (e - 1.0)).over(a.get(x, y))
-                    }
-                })
-            }
-            Transition::WhipPan { direction, blur, samples } => {
-                let (dx, dy) = direction.offset(wf, hf);
-                let steps = whip_steps(blur, samples, p);
-                let n = steps.len() as f32;
-                Frame::from_fn(w, h, |x, y| {
-                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-                    let mut acc = Rgba::TRANSPARENT;
-                    for &e in &steps {
-                        let ca = a.sample(px - dx * e, py - dy * e);
-                        acc = acc + b.sample(px - dx * (e - 1.0), py - dy * (e - 1.0)).over(ca);
-                    }
-                    acc.scale(1.0 / n)
-                })
-            }
-            Transition::Spin { turns, zoom, samples, center } => {
-                let (scale, m, rot_a, rot_b) = spin_stage(turns, zoom, samples, p);
-                let (cx, cy) = center_px(center, wf, hf);
-                let n = rot_a.len() as f32;
+            Transition::Spin { turns, zoom, center } => {
+                let s = spin_stage(turns, zoom, center, p, wf, hf);
+                let n = s.rot_a.len() as f32;
                 let turn = |src: &Frame, rot: &[(f32, f32)], u: f32, v: f32| {
                     let mut acc = Rgba::TRANSPARENT;
-                    for &(c, s) in rot {
-                        acc = acc + src.sample(cx + u * c + v * s, cy - u * s + v * c);
+                    for &(c, sn) in rot {
+                        acc = acc + src.sample_mirror(s.cx + u * c + v * sn, s.cy - u * sn + v * c);
                     }
                     acc.scale(1.0 / n)
                 };
-                Frame::from_fn(w, h, |x, y| {
-                    let (u, v) = ((x as f32 + 0.5 - cx) / scale, (y as f32 + 0.5 - cy) / scale);
-                    let ca = if m < 1.0 { turn(a, &rot_a, u, v) } else { Rgba::TRANSPARENT };
-                    let cb = if m > 0.0 { turn(b, &rot_b, u, v) } else { Rgba::TRANSPARENT };
-                    ca.lerp(cb, m)
+                par_frame(w, h, |x, y| {
+                    let (u, v) = ((x as f32 + 0.5 - s.cx) / s.scale, (y as f32 + 0.5 - s.cy) / s.scale);
+                    let ca = if s.m < 1.0 { turn(a, &s.rot_a, u, v) } else { Rgba::TRANSPARENT };
+                    let cb = if s.m > 0.0 { turn(b, &s.rot_b, u, v) } else { Rgba::TRANSPARENT };
+                    ca.lerp(cb, s.m)
                 })
             }
             Transition::Glitch { strength } => {
-                let g = glitch_stage(strength, p, h);
-                let split = g.split * wf;
-                Frame::from_fn(w, h, |x, y| {
-                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-                    let (shift, from_b) = g.band(y, wf);
+                let g = glitch_stage(strength, p, w, h);
+                par_frame(w, h, |x, y| {
+                    let (shift, split, from_b) = g.at(x, y);
                     let src = if from_b { b } else { a };
-                    let xs = px + shift;
-                    let c = src.sample(xs, py);
-                    Rgba { r: src.sample(xs + split, py).r, g: c.g, b: src.sample(xs - split, py).b, a: c.a }
+                    let (xs, py) = (x as f32 + 0.5 + shift, y as f32 + 0.5);
+                    let c = src.sample_mirror(xs, py);
+                    Rgba { r: src.sample_mirror(xs + split, py).r, g: c.g, b: src.sample_mirror(xs - split, py).b, a: c.a }
                 })
             }
             Transition::Pixelate { size } => {
@@ -367,7 +378,7 @@ impl Transition {
             Transition::Ripple { amount, waves, center } => {
                 let (amp, phase, m) = ripple_stage(amount, p, hf);
                 let (cx, cy) = center_px(center, wf, hf);
-                Frame::from_fn(w, h, |x, y| {
+                par_frame(w, h, |x, y| {
                     let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
                     let (u, v) = (px - cx, py - cy);
                     let d = (u * u + v * v).sqrt();
@@ -377,10 +388,103 @@ impl Transition {
                     } else {
                         (px, py)
                     };
-                    a.sample(sx, sy).lerp(b.sample(sx, sy), m)
+                    a.sample_mirror(sx, sy).lerp(b.sample_mirror(sx, sy), m)
                 })
             }
         }
+    }
+
+    /// The motion blur passes that follow the first one ([`Transition::kernel_params`]) for a
+    /// `w × h` frame, and the size of the picture that first pass draws: the frame, or more when
+    /// the next passes read around it.
+    pub fn smear(&self, progress: f32, w: u32, h: u32) -> ((u32, u32), Vec<SmearPass>) {
+        let p = progress.clamp(0.0, 1.0);
+        let (wf, hf) = (w as f32, h as f32);
+        match *self {
+            Transition::Push { .. } | Transition::Slide { .. } | Transition::WhipPan { .. } => {
+                let t = self.travel(p, wf, hf).expect("a picture that moves");
+                let (mx, my) = t.margin(0);
+                let last = t.levels.len() - 1;
+                let passes = (1..t.levels.len())
+                    .map(|l| {
+                        let (ix, iy) = t.margin(l - 1);
+                        let (ox, oy) = t.margin(l);
+                        let (sx, sy) = (ix as f32 - ox as f32, iy as f32 - oy as f32);
+                        SmearPass {
+                            width: w + 2 * ox,
+                            height: h + 2 * oy,
+                            taps: t.levels[l].iter().map(|o| [1.0, 0.0, 0.0, 1.0, sx - t.d.0 * o, sy - t.d.1 * o]).collect(),
+                            mirror: false,
+                            under: if l == last { t.moving.still() } else { None },
+                        }
+                    })
+                    .collect();
+                ((w + 2 * mx, h + 2 * my), passes)
+            }
+            Transition::Zoom { amount, center } => {
+                let z = zoom_stage(amount, center, p, wf, hf);
+                let passes = z
+                    .rest
+                    .iter()
+                    .map(|level| SmearPass {
+                        width: w,
+                        height: h,
+                        taps: level
+                            .iter()
+                            .map(|&f| {
+                                let k = 1.0 / f;
+                                [k, 0.0, 0.0, k, z.cx - z.cx * k, z.cy - z.cy * k]
+                            })
+                            .collect(),
+                        mirror: false,
+                        under: None,
+                    })
+                    .collect();
+                ((w, h), passes)
+            }
+            Transition::Spin { turns, zoom, center } => {
+                let s = spin_stage(turns, zoom, center, p, wf, hf);
+                let passes = s
+                    .rest
+                    .iter()
+                    .map(|level| SmearPass {
+                        width: w,
+                        height: h,
+                        taps: level
+                            .iter()
+                            .map(|&t| {
+                                let (sin, cos) = t.sin_cos();
+                                [cos, sin, -sin, cos, s.cx - cos * s.cx - sin * s.cy, s.cy + sin * s.cx - cos * s.cy]
+                            })
+                            .collect(),
+                        mirror: true,
+                        under: None,
+                    })
+                    .collect();
+                ((w, h), passes)
+            }
+            _ => ((w, h), Vec::new()),
+        }
+    }
+
+    /// Push, slide and whip pan: where the pictures are, what moves, and the motion blur.
+    fn travel(&self, p: f32, wf: f32, hf: f32) -> Option<Travel> {
+        // Push and slide: the trail follows the speed of their ease (1 at the middle).
+        let speed = 4.0 * p * (1.0 - p);
+        let (direction, e, span, moving) = match *self {
+            Transition::Push { direction, blur } => (direction, smooth(p), blur * 0.15 * speed, Moving::Both),
+            Transition::Slide { direction, uncover, blur } => (direction, smooth(p), blur * 0.15 * speed, if uncover { Moving::A } else { Moving::B }),
+            Transition::WhipPan { direction, blur } => {
+                let s = (p * PI).sin().max(0.0);
+                (direction, smooth(smooth(p)), blur * 0.35 * s * s, Moving::Both)
+            }
+            _ => return None,
+        };
+        // The trail never reaches before the start or past the end: the far edges of the
+        // pictures stay out of the frame (no black fringe in the first and last frames).
+        let span = span.min(2.0 * e).min(2.0 * (1.0 - e)).max(0.0);
+        let d = direction.offset(wf, hf);
+        Some(Travel { d, e, moving, levels: levels(span, span * d.0.hypot(d.1)) })
     }
 
     /// Blur dissolve only: (σ in pixels for a frame of height `h`, then how much of `b`). Both
@@ -414,21 +518,29 @@ impl Transition {
                 let (full, px) = clock_border(border.width, hf);
                 with_color(vec![4.0, progress, feather, cx, cy, full, px], border.color)
             }
-            Transition::Push { direction } => {
-                let (dx, dy) = direction.offset(wf, hf);
-                vec![5.0, progress, dx, dy]
+            Transition::Push { .. } | Transition::Slide { .. } | Transition::WhipPan { .. } => {
+                let t = self.travel(p, wf, hf).expect("a picture that moves");
+                let (mx, my) = t.margin(0);
+                let moving = match t.moving {
+                    Moving::Both => 0.0,
+                    Moving::B => 1.0,
+                    Moving::A => 2.0,
+                };
+                let taps = t.levels[0].iter().map(|o| t.e + o).collect();
+                let params = vec![17.0, progress, t.d.0, t.d.1, t.levels[0].len() as f32, -(mx as f32), -(my as f32), moving, flag(t.levels.len() == 1)];
+                return (params, taps);
             }
-            Transition::Zoom { amount, blur_samples, center } => {
-                let (cx, cy) = center_px(center, wf, hf);
-                vec![6.0, progress, amount, blur_samples as f32, cx, cy]
+            Transition::Zoom { amount, center } => {
+                let z = zoom_stage(amount, center, p, wf, hf);
+                return (vec![6.0, progress, z.za, z.zb, z.m, z.first.len() as f32, z.cx, z.cy], z.first);
             }
             Transition::AdditiveDissolve => vec![7.0, progress],
             // The blur comes first (see `blur_stage`), then a crossfade.
             Transition::BlurDissolve { .. } => vec![0.0, self.blur_stage(p, h).map_or(p, |s| s.1)],
             Transition::NoiseDissolve { grain, feather } => vec![9.0, progress, grain_cell(grain, hf) as f32, feather],
             Transition::Flash { strength, color } => {
-                let (boost, m) = flash_stage(strength, p);
-                vec![10.0, progress, boost, m, color.r, color.g, color.b]
+                let f = flash_stage(strength, p);
+                vec![10.0, progress, f.gain, f.m, color.r, color.g, color.b, f.lift]
             }
             Transition::CenterWipe { opening, feather, center, border } => {
                 let code = match opening {
@@ -451,25 +563,27 @@ impl Transition {
                 with_color(vec![14.0, progress, cell as f32, feather, (border.width * hf / cell as f32).min(0.5)], border.color)
             }
             Transition::LumaWipe { bright_first, feather } => vec![15.0, progress, flag(bright_first), feather],
-            Transition::Slide { direction, uncover } => {
-                let (dx, dy) = direction.offset(wf, hf);
-                vec![16.0, progress, dx, dy, flag(uncover)]
-            }
-            Transition::WhipPan { direction, blur, samples } => {
-                let (dx, dy) = direction.offset(wf, hf);
-                let steps = whip_steps(blur, samples, p);
-                let n = steps.len() as f32;
-                return (vec![17.0, progress, dx, dy, n], steps);
-            }
-            Transition::Spin { turns, zoom, samples, center } => {
-                let (scale, m, rot_a, rot_b) = spin_stage(turns, zoom, samples, p);
-                let (cx, cy) = center_px(center, wf, hf);
-                let table = rot_a.iter().chain(&rot_b).flat_map(|&(c, s)| [c, s]).collect();
-                return (vec![18.0, progress, scale, m, rot_a.len() as f32, cx, cy], table);
+            Transition::Spin { turns, zoom, center } => {
+                let s = spin_stage(turns, zoom, center, p, wf, hf);
+                let table = s.rot_a.iter().chain(&s.rot_b).flat_map(|&(c, s)| [c, s]).collect();
+                return (vec![18.0, progress, s.scale, s.m, s.rot_a.len() as f32, s.cx, s.cy], table);
             }
             Transition::Glitch { strength } => {
-                let g = glitch_stage(strength, p, h);
-                vec![19.0, progress, g.g, g.step as f32, g.band as f32, g.split * wf, flag(g.use_b)]
+                let g = glitch_stage(strength, p, w, h);
+                vec![
+                    19.0,
+                    progress,
+                    g.step as f32,
+                    g.band as f32,
+                    g.block_w as f32,
+                    g.block_h as f32,
+                    g.jitter_odds,
+                    g.jump_odds,
+                    g.jitter,
+                    g.jump,
+                    g.split,
+                    flag(g.use_b),
+                ]
             }
             Transition::Pixelate { size } => {
                 let (block, m) = pixelate_stage(size, p, h);
@@ -520,7 +634,7 @@ struct IrisGeometry {
 
 fn iris_geometry(center: Center, border: f32, wf: f32, hf: f32) -> IrisGeometry {
     let (cx, cy) = center_px(center, wf, hf);
-    let reach = (cx.max(wf - cx).powi(2) + cy.max(hf - cy).powi(2)).sqrt();
+    let reach = far_corner(cx, cy, wf, hf);
     IrisGeometry { cx, cy, reach, bw: border * hf / reach }
 }
 
@@ -611,65 +725,230 @@ fn checker_cell(columns: u32, wf: f32) -> u32 {
     (wf / columns.max(1) as f32).round().max(1.0) as u32
 }
 
-/// Flash: (exposure boost, how much of `b`).
-fn flash_stage(strength: f32, p: f32) -> (f32, f32) {
-    let peak = 1.0 - (2.0 * p - 1.0).abs();
-    (strength * peak * peak, smooth(((p - 0.5) * 6.0 + 0.5).clamp(0.0, 1.0)))
+/// Flash at one instant.
+struct FlashStage {
+    /// Exposure: the picture is multiplied by `1 + gain` (tinted by the color).
+    gain: f32,
+    /// The color added on top, at the very peak.
+    lift: f32,
+    /// How much of `b`: the cut happens hidden in the peak.
+    m: f32,
 }
 
-/// Whip pan: the push positions averaged for one frame (motion blur).
-fn whip_steps(blur: f32, samples: u32, p: f32) -> Vec<f32> {
-    let e = smooth(smooth(p));
-    let s = (p * PI).sin().max(0.0);
-    let span = blur * 0.35 * s * s;
-    let n = samples.clamp(1, 64);
-    (0..n).map(|k| e + span * ((k as f32 + 0.5) / n as f32 - 0.5)).collect()
+/// The exposure climbs in stops (2 per unit of strength at the cut) along t⁴: barely
+/// anything for the first third, then faster and faster. The picture is burnt out for about a
+/// tenth of the transition only, instead of a long white plateau.
+fn flash_stage(strength: f32, p: f32) -> FlashStage {
+    let t = 1.0 - (2.0 * p - 1.0).abs();
+    let t4 = (t * t) * (t * t);
+    FlashStage { gain: (strength * 2.0 * t4).exp2() - 1.0, lift: 0.5 * strength * t4 * t4, m: smooth(((p - 0.5) * 8.0 + 0.5).clamp(0.0, 1.0)) }
 }
 
-/// Spin: (zoom, how much of `b`, rotations (cos, sin) averaged for `a`, then for `b`).
-#[allow(clippy::type_complexity)]
-fn spin_stage(turns: f32, zoom: f32, samples: u32, p: f32) -> (f32, f32, Vec<(f32, f32)>, Vec<(f32, f32)>) {
+/// Distance from `(cx, cy)` to the farthest corner of a `wf × hf` frame.
+fn far_corner(cx: f32, cy: f32, wf: f32, hf: f32) -> f32 {
+    (cx.max(wf - cx).powi(2) + cy.max(hf - cy).powi(2)).sqrt()
+}
+
+/// A motion blur cut in levels: each level averages `n` samples spread over its width and
+/// fills the gaps between those of the level before. Together they are `n^levels` samples
+/// evenly spread over `span` (in the unit of the motion), centered on 0, for `n × levels`
+/// reads per pixel. `px`: the longest trail, in pixels; the samples end up less than a pixel
+/// apart (`n` ≤ 16, four levels at most).
+fn levels(span: f32, px: f32) -> Vec<Vec<f32>> {
+    if px.is_nan() || px <= 1.0 {
+        return vec![vec![0.0]];
+    }
+    let count = (px.ln() / 16f32.ln()).ceil().clamp(1.0, 4.0);
+    let n = px.powf(1.0 / count).ceil().clamp(2.0, 16.0) as u32;
+    let mut width = span;
+    (0..count as u32)
+        .map(|_| {
+            let level = (0..n).map(|k| width * ((k as f32 + 0.5) / n as f32 - 0.5)).collect();
+            width /= n as f32;
+            level
+        })
+        .collect()
+}
+
+/// How far the samples of a level reach on either side of 0.
+fn reach(level: &[f32]) -> f32 {
+    level.iter().fold(0.0, |m, o| m.max(o.abs()))
+}
+
+/// What moves in a push, a slide or a whip pan.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Moving {
+    /// Both pictures (push, whip pan): `b` follows `a`.
+    Both,
+    /// `a` leaves and uncovers `b`.
+    A,
+    /// `b` slides in over `a`.
+    B,
+}
+
+impl Moving {
+    /// The picture that stays still, under the one that moves.
+    fn still(self) -> Option<Side> {
+        match self {
+            Moving::Both => None,
+            Moving::A => Some(Side::B),
+            Moving::B => Some(Side::A),
+        }
+    }
+}
+
+/// A push, a slide or a whip pan at one instant.
+struct Travel {
+    /// A whole screen in the direction of the motion (pixels).
+    d: (f32, f32),
+    /// Position: 0 when `a` is in place, 1 when `b` is.
+    e: f32,
+    moving: Moving,
+    /// Motion blur, in the unit of `e`.
+    levels: Vec<Vec<f32>>,
+}
+
+impl Travel {
+    /// Margin (pixels, on each side, in x and y) of the picture drawn by level `l`: how far
+    /// outside the frame the levels after it read.
+    fn margin(&self, l: usize) -> (u32, u32) {
+        let rest: f32 = self.levels[l + 1..].iter().map(|level| reach(level)).sum();
+        let m = |d: f32| if rest > 0.0 && d != 0.0 { (rest * d.abs()).ceil() as u32 + 2 } else { 0 };
+        (m(self.d.0), m(self.d.1))
+    }
+}
+
+/// Zoom at one instant.
+struct ZoomStage {
+    /// Zoom on `a`, on `b`, and how much of `b`.
+    za: f32,
+    zb: f32,
+    m: f32,
+    cx: f32,
+    cy: f32,
+    /// Radial blur: each pixel averages the zooms from z to z·r (evenly in log). The factors of
+    /// the first level, then of the next ones (≥ 1: they read closer to the center, inside the
+    /// frame).
+    first: Vec<f32>,
+    rest: Vec<Vec<f32>>,
+}
+
+fn zoom_stage(amount: f32, center: Center, p: f32, wf: f32, hf: f32) -> ZoomStage {
+    let s = smooth(p);
+    let (cx, cy) = center_px(center, wf, hf);
+    let r = 1.0 + 0.25 * amount * (p * PI).sin().max(0.0);
+    let lv = levels(1.0, far_corner(cx, cy, wf, hf) * r.ln());
+    // Exponents from 0 to 1: the next levels are moved to start at 0, the first one makes up
+    // for it.
+    let reaches: Vec<f32> = lv.iter().map(|level| reach(level)).collect();
+    let after: f32 = reaches[1..].iter().sum();
+    ZoomStage {
+        za: 1.0 + amount * s,
+        zb: 1.0 + amount * (1.0 - s),
+        m: ((p - 0.5) * 4.0 + 0.5).clamp(0.0, 1.0),
+        cx,
+        cy,
+        first: lv[0].iter().map(|o| r.powf(0.5 + o - after)).collect(),
+        rest: lv[1..].iter().zip(&reaches[1..]).map(|(level, rc)| level.iter().map(|o| r.powf(o + rc)).collect()).collect(),
+    }
+}
+
+/// Spin at one instant.
+struct SpinStage {
+    /// Zoom, how much of `b`, center.
+    scale: f32,
+    m: f32,
+    cx: f32,
+    cy: f32,
+    /// Rotations (cos, sin) of the first level, for `a`, then for `b`.
+    rot_a: Vec<(f32, f32)>,
+    rot_b: Vec<(f32, f32)>,
+    /// Angles of the next levels (radians).
+    rest: Vec<Vec<f32>>,
+}
+
+fn spin_stage(turns: f32, zoom: f32, center: Center, p: f32, wf: f32, hf: f32) -> SpinStage {
     let s = (p * PI).sin().max(0.0);
     let angle = turns * TAU * smooth(p);
     let spread = turns * TAU * 0.15 * s;
-    let n = samples.clamp(1, 64);
+    let (cx, cy) = center_px(center, wf, hf);
+    let lv = levels(spread, spread.abs() * far_corner(cx, cy, wf, hf));
     let rotations = |base: f32| -> Vec<(f32, f32)> {
-        (0..n)
-            .map(|k| {
-                let (sin, cos) = (base + spread * ((k as f32 + 0.5) / n as f32 - 0.5)).sin_cos();
+        lv[0]
+            .iter()
+            .map(|o| {
+                let (sin, cos) = (base + o).sin_cos();
                 (cos, sin)
             })
             .collect()
     };
-    (1.0 + zoom * s, ((p - 0.5) * 4.0 + 0.5).clamp(0.0, 1.0), rotations(angle), rotations(angle - turns * TAU))
+    SpinStage {
+        scale: 1.0 + zoom * s,
+        m: ((p - 0.5) * 4.0 + 0.5).clamp(0.0, 1.0),
+        cx,
+        cy,
+        rot_a: rotations(angle),
+        rot_b: rotations(angle - turns * TAU),
+        rest: lv[1..].to_vec(),
+    }
 }
 
 /// Settings of a glitch at one instant.
 struct GlitchStage {
-    /// Strength now (0 at both ends, highest at the cut).
-    g: f32,
-    /// Changes 20 times during the transition: the bands jump.
+    /// Changes 24 times during the transition: everything jumps.
     step: u32,
-    /// Height of a band, in pixels.
+    /// Height of a thin band, size of a block (pixels).
     band: u32,
-    /// Color split, fraction of the width.
+    block_w: u32,
+    block_h: u32,
+    /// Out of 256: how many bands jitter, how many blocks jump.
+    jitter_odds: f32,
+    jump_odds: f32,
+    /// Largest shift of a band, of a block (pixels, both ways).
+    jitter: f32,
+    jump: f32,
+    /// Color split (pixels): red one way, blue the other; twice as wide in a block that jumps.
     split: f32,
     use_b: bool,
 }
 
 impl GlitchStage {
-    /// Shift (pixels) of the band of row `y`, and whether it shows `b`.
-    fn band(&self, y: u32, wf: f32) -> (f32, bool) {
-        let h = cell_noise(y / self.band, self.step, 0x5bd1_e995);
-        let shift = if ((h & 255) as f32) < self.g * 180.0 { (((h >> 8) & 1023) as f32 / 1023.0 - 0.5) * self.g * 0.25 * wf } else { 0.0 };
-        let swap = (((h >> 20) & 255) as f32) < self.g * 60.0;
-        (shift, self.use_b != swap)
+    /// Shift and color split (pixels) at pixel `(x, y)`, and whether it shows `b`.
+    fn at(&self, x: u32, y: u32) -> (f32, f32, bool) {
+        let hr = cell_noise(y / self.band, self.step, 0x5bd1_e995);
+        let hb = cell_noise(x / self.block_w, y / self.block_h, self.step ^ 0x9e37_79b9);
+        let mut shift = if ((hr & 255) as f32) < self.jitter_odds { (((hr >> 8) & 1023) as f32 / 1023.0 - 0.5) * self.jitter } else { 0.0 };
+        let mut split = self.split;
+        let mut swap = false;
+        if ((hb & 255) as f32) < self.jump_odds {
+            shift += (((hb >> 8) & 1023) as f32 / 1023.0 - 0.5) * self.jump;
+            split *= 2.0;
+            // A quarter of the blocks that jump show the other clip.
+            swap = (hb >> 20) & 3 == 0;
+        }
+        (shift, split, self.use_b != swap)
     }
 }
 
-fn glitch_stage(strength: f32, p: f32, h: u32) -> GlitchStage {
+fn glitch_stage(strength: f32, p: f32, w: u32, h: u32) -> GlitchStage {
+    // Strength now: 0 at both ends, highest at the cut.
     let g = strength * (1.0 - (2.0 * p - 1.0).abs());
-    GlitchStage { g, step: (p * 20.0).floor() as u32, band: (h as f32 / 18.0).round().max(2.0) as u32, split: g * 0.012, use_b: p >= 0.5 }
+    let step = (p * 24.0).floor() as u32;
+    // The blocks change shape at each step.
+    let s = hash_u32(step.wrapping_mul(0x27d4_eb2d) ^ 0x1656_67b1);
+    let wf = w as f32;
+    GlitchStage {
+        step,
+        band: (h / 40).max(1),
+        block_w: (w / (4 + s % 9)).max(1),
+        block_h: (h / (6 + (s >> 8) % 14)).max(1),
+        jitter_odds: g * 160.0,
+        jump_odds: g * 70.0,
+        jitter: g * 0.06 * wf,
+        jump: g * 0.3 * wf,
+        split: g * 0.012 * wf,
+        use_b: p >= 0.5,
+    }
 }
 
 /// Pixelate: (block side in pixels, how much of `b`).
@@ -681,6 +960,69 @@ fn pixelate_stage(size: f32, p: f32, h: u32) -> (u32, f32) {
 /// Ripple: (amplitude in pixels, phase, how much of `b`).
 fn ripple_stage(amount: f32, p: f32, hf: f32) -> (f32, f32, f32) {
     (amount * 0.04 * hf * (p * PI).sin().max(0.0), p * TAU * 2.0, smooth(p))
+}
+
+/// One of the two pictures of a transition.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Side {
+    A,
+    B,
+}
+
+/// A pass of motion blur after the first pass of a transition (`smear` in WGSL). Each sample
+/// reads the previous pass through an affine map of the pixel center (x, y):
+/// `x' = m[0]·x + m[1]·y + m[4]`, `y' = m[2]·x + m[3]·y + m[5]`; the samples are averaged.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SmearPass {
+    pub width: u32,
+    pub height: u32,
+    pub taps: Vec<[f32; 6]>,
+    /// Outside the previous picture: its mirror image (true), or transparent.
+    pub mirror: bool,
+    /// Laid under the result: the picture that stays still during a slide (last pass only).
+    pub under: Option<Side>,
+}
+
+impl SmearPass {
+    /// Settings of the `smear` kernel (after `K`: samples, mirror, under) and its table.
+    pub fn kernel_params(&self) -> (Vec<f32>, Vec<f32>) {
+        let flag = |b: bool| if b { 1.0 } else { 0.0 };
+        (vec![self.taps.len() as f32, flag(self.mirror), flag(self.under.is_some())], self.taps.iter().flatten().copied().collect())
+    }
+
+    /// The pass on the processor; `under`: the still picture, if [`SmearPass::under`] names one.
+    pub fn apply(&self, src: &Frame, under: Option<&Frame>) -> Frame {
+        let n = self.taps.len() as f32;
+        par_frame(self.width, self.height, |x, y| {
+            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+            let mut acc = Rgba::TRANSPARENT;
+            for m in &self.taps {
+                let (sx, sy) = (m[0] * px + m[1] * py + m[4], m[2] * px + m[3] * py + m[5]);
+                acc = acc + if self.mirror { src.sample_mirror(sx, sy) } else { src.sample(sx, sy) };
+            }
+            let c = acc.scale(1.0 / n);
+            match under {
+                Some(u) => c.over(u.get(x, y)),
+                None => c,
+            }
+        })
+    }
+}
+
+/// Frame computed pixel by pixel, on all the cores when it is large.
+fn par_frame(w: u32, h: u32, f: impl Fn(u32, u32) -> Rgba + Sync) -> Frame {
+    let mut out = Frame::new(w, h);
+    if w == 0 {
+        return out;
+    }
+    let row = w as usize;
+    crate::secondary::par_chunks(out.pixels_mut(), row, |start, chunk| {
+        for (k, px) in chunk.iter_mut().enumerate() {
+            let i = start + k;
+            *px = f((i % row) as u32, (i / row) as u32);
+        }
+    });
+    out
 }
 
 /// Transition as a plug-in (id + declared parameters).
@@ -839,52 +1181,41 @@ const SLIDE_DIRECTIONS: &[&str] = &[
     n_("Down and to the left"),
     n_("Down and to the right"),
 ];
+/// Motion blur of a push, slide or whip pan: 0 (none) to 1. Always smooth, whatever its length:
+/// there is no quality setting.
+const fn motion_blur(default: f32) -> ParamSpec {
+    ParamSpec::float("blur", n_("Motion blur"), "", 0.0, 1.0, default)
+}
 static PUSH: PluginInfo = PluginInfo {
     id: "rveg.push",
     name: n_("Push"),
     category: MOTION,
-    params: &[ParamSpec::choice("direction", n_("Direction"), DIRECTIONS, 0)],
+    params: &[ParamSpec::choice("direction", n_("Direction"), DIRECTIONS, 0), motion_blur(0.5)],
 };
 const SLIDES: &[&str] = &[n_("The new clip slides in"), n_("The old clip slides out")];
 static SLIDE: PluginInfo = PluginInfo {
     id: "rveg.slide",
     name: n_("Slide"),
     category: MOTION,
-    params: &[ParamSpec::choice("direction", n_("Direction"), SLIDE_DIRECTIONS, 0), ParamSpec::choice("motion", n_("Motion"), SLIDES, 0)],
+    params: &[ParamSpec::choice("direction", n_("Direction"), SLIDE_DIRECTIONS, 0), ParamSpec::choice("motion", n_("Motion"), SLIDES, 0), motion_blur(0.5)],
 };
 static WHIP: PluginInfo = PluginInfo {
     id: "rveg.whip_pan",
     name: n_("Whip pan"),
     category: MOTION,
-    params: &[
-        ParamSpec::choice("direction", n_("Direction"), DIRECTIONS, 0),
-        ParamSpec::float("blur", n_("Motion blur"), "", 0.0, 1.0, 0.6),
-        ParamSpec::count("blur_samples", n_("Blur quality"), 1.0, 32.0, 12.0),
-    ],
+    params: &[ParamSpec::choice("direction", n_("Direction"), DIRECTIONS, 0), motion_blur(0.6)],
 };
 static ZOOM: PluginInfo = PluginInfo {
     id: "rveg.zoom",
     name: n_("Zoom"),
     category: MOTION,
-    params: &[
-        ParamSpec::float("amount", n_("Intensity"), "", 0.0, 4.0, 1.4),
-        ParamSpec::count("blur_samples", n_("Blur quality"), 1.0, 32.0, 10.0),
-        CENTER_X,
-        CENTER_Y,
-        REVERSE,
-    ],
+    params: &[ParamSpec::float("amount", n_("Intensity"), "", 0.0, 4.0, 1.4), CENTER_X, CENTER_Y, REVERSE],
 };
 static SPIN: PluginInfo = PluginInfo {
     id: "rveg.spin",
     name: n_("Spin"),
     category: MOTION,
-    params: &[
-        ParamSpec::float("turns", n_("Turns"), "", -3.0, 3.0, 1.0),
-        ParamSpec::float("zoom", n_("Zoom"), "", 0.0, 3.0, 1.0),
-        ParamSpec::count("blur_samples", n_("Blur quality"), 1.0, 32.0, 8.0),
-        CENTER_X,
-        CENTER_Y,
-    ],
+    params: &[ParamSpec::float("turns", n_("Turns"), "", -3.0, 3.0, 1.0), ParamSpec::float("zoom", n_("Zoom"), "", 0.0, 3.0, 1.0), CENTER_X, CENTER_Y],
 };
 static GLITCH: PluginInfo = PluginInfo {
     id: "rveg.glitch",
@@ -965,16 +1296,11 @@ pub fn builtin() -> Vec<Arc<dyn TransitionFx>> {
         }),
         t(&CHECKER, |p, ctx| Transition::Checkerboard { columns: count(p, "columns", ctx), feather: p.float("feather", ctx.time), border: border(p, ctx) }),
         t(&LUMA, |p, ctx| Transition::LumaWipe { bright_first: p.choice("order") == 1, feather: p.float("feather", ctx.time) }),
-        t(&PUSH, |p, _| Transition::Push { direction: direction(p) }),
-        t(&SLIDE, |p, _| Transition::Slide { direction: direction(p), uncover: p.choice("motion") == 1 }),
-        t(&WHIP, |p, ctx| Transition::WhipPan { direction: direction(p), blur: p.float("blur", ctx.time), samples: count(p, "blur_samples", ctx) }),
-        t(&ZOOM, |p, ctx| Transition::Zoom { amount: p.float("amount", ctx.time), blur_samples: count(p, "blur_samples", ctx), center: center(p, ctx) }),
-        t(&SPIN, |p, ctx| Transition::Spin {
-            turns: p.float("turns", ctx.time),
-            zoom: p.float("zoom", ctx.time),
-            samples: count(p, "blur_samples", ctx),
-            center: center(p, ctx),
-        }),
+        t(&PUSH, |p, ctx| Transition::Push { direction: direction(p), blur: p.float("blur", ctx.time) }),
+        t(&SLIDE, |p, ctx| Transition::Slide { direction: direction(p), uncover: p.choice("motion") == 1, blur: p.float("blur", ctx.time) }),
+        t(&WHIP, |p, ctx| Transition::WhipPan { direction: direction(p), blur: p.float("blur", ctx.time) }),
+        t(&ZOOM, |p, ctx| Transition::Zoom { amount: p.float("amount", ctx.time), center: center(p, ctx) }),
+        t(&SPIN, |p, ctx| Transition::Spin { turns: p.float("turns", ctx.time), zoom: p.float("zoom", ctx.time), center: center(p, ctx) }),
         t(&GLITCH, |p, ctx| Transition::Glitch { strength: p.float("strength", ctx.time) }),
         t(&PIXELATE, |p, ctx| Transition::Pixelate { size: p.float("size", ctx.time) / 100.0 }),
         t(&RIPPLE, |p, ctx| Transition::Ripple { amount: p.float("amount", ctx.time), waves: p.float("waves", ctx.time), center: center(p, ctx) }),
@@ -1090,11 +1416,11 @@ mod tests {
         Transition::Iris { feather: 0.05, center: [-0.3, 0.2], border: WHITE_LINE },
         Transition::ClockWipe { feather: 0.02, center: [0.0, 0.0], border: Border::NONE },
         Transition::ClockWipe { feather: 0.02, center: [0.25, -0.1], border: WHITE_LINE },
-        Transition::Push { direction: Direction::Left },
-        Transition::Push { direction: Direction::Down },
-        Transition::Slide { direction: Direction::UpRight, uncover: true },
-        Transition::Zoom { amount: 1.0, blur_samples: 6, center: [0.0, 0.0] },
-        Transition::Zoom { amount: 1.0, blur_samples: 6, center: [0.2, 0.3] },
+        Transition::Push { direction: Direction::Left, blur: 0.5 },
+        Transition::Push { direction: Direction::Down, blur: 0.0 },
+        Transition::Slide { direction: Direction::UpRight, uncover: true, blur: 0.5 },
+        Transition::Zoom { amount: 1.0, center: [0.0, 0.0] },
+        Transition::Zoom { amount: 1.0, center: [0.2, 0.3] },
         Transition::AdditiveDissolve,
         Transition::BlurDissolve { amount: 0.05 },
         Transition::NoiseDissolve { grain: 0.0, feather: 0.2 },
@@ -1108,10 +1434,10 @@ mod tests {
         Transition::Blinds { vertical: false, count: 4, feather: 0.0, border: WHITE_LINE },
         Transition::Checkerboard { columns: 6, feather: 0.1, border: Border::NONE },
         Transition::LumaWipe { bright_first: true, feather: 0.2 },
-        Transition::Slide { direction: Direction::Right, uncover: false },
-        Transition::Slide { direction: Direction::Up, uncover: true },
-        Transition::WhipPan { direction: Direction::Left, blur: 1.0, samples: 7 },
-        Transition::Spin { turns: -1.0, zoom: 1.0, samples: 8, center: [0.0, 0.0] },
+        Transition::Slide { direction: Direction::Right, uncover: false, blur: 0.0 },
+        Transition::Slide { direction: Direction::Up, uncover: true, blur: 1.0 },
+        Transition::WhipPan { direction: Direction::Left, blur: 1.0 },
+        Transition::Spin { turns: -1.0, zoom: 1.0, center: [0.0, 0.0] },
         Transition::Glitch { strength: 1.0 },
         Transition::Pixelate { size: 0.2 },
         Transition::Ripple { amount: 1.0, waves: 6.0, center: [0.0, 0.0] },
@@ -1271,8 +1597,88 @@ mod tests {
     fn a_diagonal_slide_covers_from_the_corner() {
         let a = Frame::filled(40, 20, Rgba::rgb(1.0, 0.0, 0.0));
         let b = Frame::filled(40, 20, Rgba::rgb(0.0, 0.0, 1.0));
-        let mid = Transition::Slide { direction: Direction::DownRight, uncover: false }.apply(&a, &b, 0.5);
+        let mid = Transition::Slide { direction: Direction::DownRight, uncover: false, blur: 0.0 }.apply(&a, &b, 0.5);
         assert!(mid.get(5, 2).b > 0.99, "b comes from the top left");
         assert!(mid.get(35, 18).r > 0.99 && mid.get(35, 2).r > 0.99, "a stays under it");
+    }
+
+    #[test]
+    fn motion_blur_is_a_smooth_trail_not_copies() {
+        // A thin white line on black: in the middle of the trail, every pixel gets about the
+        // same share of it (spread samples would leave a row of copies).
+        let a = Frame::from_fn(400, 8, |x, _| if (100..102).contains(&x) { Rgba::WHITE } else { Rgba::BLACK });
+        let b = Frame::filled(400, 8, Rgba::BLACK);
+        let check = |t: Transition, p: f32, center: i64, half: i64| {
+            let out = t.apply(&a, &b, p);
+            let row: Vec<f32> = (center - half..center + half).map(|x| out.get(x as u32, 4).r).collect();
+            let mean = row.iter().sum::<f32>() / row.len() as f32;
+            assert!(mean > 0.003, "{t:?}: no trail ({mean})");
+            for (k, v) in row.iter().enumerate() {
+                assert!((v - mean).abs() < mean * 0.25, "{t:?}: pixel {} is {v}, the trail {mean}", center - half + k as i64);
+            }
+        };
+        // Whip pan at the middle: the line is at 100 + 0.5 × 400, the trail 140 pixels long.
+        check(Transition::WhipPan { direction: Direction::Right, blur: 1.0 }, 0.5, 301, 50);
+        // Push: 60 pixels at full blur.
+        check(Transition::Push { direction: Direction::Right, blur: 1.0 }, 0.5, 301, 20);
+        // Early in a push: a short trail, the first level alone, still smooth.
+        let p = 0.07;
+        let push = Transition::Push { direction: Direction::Right, blur: 1.0 };
+        assert_eq!(push.smear(p, 400, 8).1.len(), 0, "a single level");
+        check(push, p, (101.0 + smooth(p) * 400.0) as i64, 3);
+    }
+
+    #[test]
+    fn moving_pictures_leave_no_hole_and_no_black_edge() {
+        let a = Frame::filled(64, 36, Rgba::rgb(1.0, 0.0, 0.0));
+        let b = Frame::filled(64, 36, Rgba::rgb(0.0, 0.0, 1.0));
+        for t in [
+            Transition::Push { direction: Direction::Left, blur: 1.0 },
+            Transition::WhipPan { direction: Direction::Down, blur: 1.0 },
+            Transition::Slide { direction: Direction::DownLeft, uncover: false, blur: 1.0 },
+            Transition::Slide { direction: Direction::Up, uncover: true, blur: 1.0 },
+            Transition::Zoom { amount: 4.0, center: [0.3, -0.2] },
+            Transition::Spin { turns: 1.0, zoom: 0.0, center: [0.2, 0.1] },
+            Transition::Spin { turns: -3.0, zoom: 1.0, center: [0.0, 0.0] },
+            Transition::Glitch { strength: 1.0 },
+            Transition::Ripple { amount: 1.0, waves: 6.0, center: [0.4, 0.4] },
+        ] {
+            for p in [0.1, 0.3, 0.5, 0.7, 0.9] {
+                let out = t.apply(&a, &b, p);
+                assert_eq!(out.size(), (64, 36), "{t:?}");
+                for (i, c) in out.pixels().iter().enumerate() {
+                    assert!(c.a > 0.999 && c.r + c.b > 0.999, "{t:?} at {p}: pixel {i} is {c:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_first_pass_draws_what_the_smear_passes_expect() {
+        let a = Frame::filled(48, 27, Rgba::rgb(1.0, 0.0, 0.0));
+        let b = Frame::filled(48, 27, Rgba::rgb(0.0, 0.0, 1.0));
+        for t in ALL {
+            for p in [0.0, 0.2, 0.5, 0.8] {
+                let (size, passes) = t.smear(p, 48, 27);
+                assert_eq!(t.first_pass(&a, &b, p).size(), size, "{t:?}");
+                if let Some(last) = passes.last() {
+                    assert_eq!((last.width, last.height), (48, 27), "{t:?}: the last pass draws the frame");
+                }
+                assert!(passes.iter().all(|s| !s.taps.is_empty()), "{t:?}");
+            }
+        }
+        // A long trail takes a few passes, each with a few samples.
+        let (_, passes) = Transition::WhipPan { direction: Direction::Left, blur: 1.0 }.smear(0.5, 1920, 1080);
+        assert!((1..=3).contains(&passes.len()), "{} passes", passes.len());
+        assert!(passes.iter().all(|s| s.taps.len() <= 16));
+    }
+
+    #[test]
+    fn the_flash_burns_out_around_the_cut_only() {
+        let grey = Frame::filled(8, 8, Rgba::rgb(0.18, 0.18, 0.18));
+        let flash = Transition::Flash { strength: 1.5, color: Rgba::WHITE };
+        assert!(flash.apply(&grey, &grey, 0.25).get(4, 4).r < 0.25, "still the picture a quarter in");
+        assert!(flash.apply(&grey, &grey, 0.5).get(4, 4).r > 1.0, "white at the cut");
+        assert!(flash.apply(&grey, &grey, 0.75).get(4, 4).r < 0.25, "the picture again");
     }
 }

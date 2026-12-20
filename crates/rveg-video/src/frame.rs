@@ -217,6 +217,29 @@ impl Frame {
         top.lerp(bottom, ty)
     }
 
+    /// Pixel where the outside of the frame is its mirror image, repeated (`get_a_mirror` in WGSL).
+    #[inline]
+    pub fn get_mirrored(&self, x: i64, y: i64) -> Rgba {
+        fn fold(i: i64, n: u32) -> u32 {
+            let n = n as i64;
+            let m = i.rem_euclid(2 * n);
+            (if m < n { m } else { 2 * n - 1 - m }) as u32
+        }
+        self.get(fold(x, self.width), fold(y, self.height))
+    }
+
+    /// Bilinear sampling like [`Frame::sample`], but the outside of the frame is its mirror
+    /// image: a picture turned or shaken by a transition has no black edge to show.
+    pub fn sample_mirror(&self, x: f32, y: f32) -> Rgba {
+        let (fx, fy) = (x - 0.5, y - 0.5);
+        let (x0, y0) = (fx.floor(), fy.floor());
+        let (tx, ty) = (fx - x0, fy - y0);
+        let (x0, y0) = (x0 as i64, y0 as i64);
+        let top = self.get_mirrored(x0, y0).lerp(self.get_mirrored(x0 + 1, y0), tx);
+        let bottom = self.get_mirrored(x0, y0 + 1).lerp(self.get_mirrored(x0 + 1, y0 + 1), tx);
+        top.lerp(bottom, ty)
+    }
+
     /// Applies `f` to every pixel.
     pub fn map_in_place(&mut self, f: impl Fn(Rgba) -> Rgba) {
         for p in &mut self.pixels {

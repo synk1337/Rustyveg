@@ -155,10 +155,29 @@ See `out/forme_onde.png`: the whooshes land right in the middle of the transitio
 **Done.** Transition = overlap of two events on a track, with a progress curve.
 22 transitions in four families: dissolves (crossfade, dip to color, additive, blur, noise,
 flash), wipes (linear, iris, clock, barn doors, shape iris — rectangle, diamond, cross —, blinds,
-checkerboard, luma wipe), motion (push, slide in or out, whip pan with motion blur, zoom with
-radial blur, spin) and stylized (glitch, pixelate, ripple dissolve); and 19 ready-made presets
+checkerboard, luma wipe), motion (push, slide in or out, whip pan, zoom, spin, all with motion
+blur) and stylized (glitch, pixelate, ripple dissolve); and 19 ready-made presets
 (dip to white, whip pan right, punch zoom, closing iris…). Sizes are fractions of the picture, so
 that the preview at ½ shows the same transition as the export.
+
+Rendering quality, where most editors show their seams:
+- **Motion blur is a continuous trail**, never a row of copies, and there is no "quality"
+  setting: the first pass averages a few positions of the motion, then `smear` passes fill the
+  gaps between them, each with a few samples closer together (`Transition::smear`,
+  `SmearPass`). For a trail of L pixels: ⌈log₁₆ L⌉ levels of ⌈L^(1/levels)⌉ samples, so the
+  samples end up less than a pixel apart — a 400-pixel whip pan in Full HD takes 3 × 8 reads per
+  pixel. Line blurs (push, slide, whip pan) draw a margin around the frame for the next passes;
+  the zoom reads closer to the center (inside the frame); the spin reads the mirror image.
+  Push and slide have a **Motion blur** setting too (0.5 by default), following the speed of
+  their ease; the trail never reaches before the start or past the end of the motion, so the far
+  edges of the pictures never come into the frame.
+- **No black edges**: the spin, the glitch and the ripples read the mirror image of the picture
+  outside the frame (`Frame::sample_mirror`); a push adds its two pictures (they never overlap)
+  instead of laying one over the other, so their edges meet without a dark seam.
+- **Flash** climbs in exposure stops along t⁴ and burns out only around the cut (about a tenth
+  of the transition), with the cut hidden in the peak. **Glitch**: jittering bands, blocks that
+  jump (a quarter of them show the other clip) with a wider color split, shapes that change 24
+  times during the transition.
 
 Settings, as in Premiere or Resolve: a **border** (thickness and color) along the moving edge of
 the wipes, of the same thickness all around even off center; a **center** (X, Y) for the iris,
@@ -166,7 +185,7 @@ the shapes, the clock, the zoom, the spin and the ripples (an iris off center st
 whole picture at the end); **Reverse** for the transitions where it means something (closing iris,
 doors that close, zoom that pulls back…: the engine swaps the two pictures and runs the progress
 backward, `TransitionFx::reversed`); diagonals for the slide (a diagonal push would leave two
-corners empty); a flash color. Whole-number settings (slats, columns, blur quality) move by whole
+corners empty); a flash color. Whole-number settings (slats, columns) move by whole
 steps (`ParamSpec::count`). In the Properties of the event: the transitions grouped by family,
 **▶ Preview** (plays the overlap with half a second before and after), the **duration**, changed
 around the middle of the overlap with each clip's own pictures (`edit::resize_overlap`; the rest
@@ -194,14 +213,35 @@ within 0.5 dB between two different sounds (the "+3 dB" of Premiere or Resolve);
 level of a single sound joined back to itself. Fades pulled from an edge use, as in Vegas, fast
 for the fade-in and slow for the fade-out on audio, smooth on video (§ 7).
 
+Timing and workflow, beyond what the rivals do in one place:
+- **Progress with points** (`VideoEvent::transition_keys`, `progress_at`): on top of its curve, a
+  transition's progress can go through points (where in the overlap, how far along, curve of the
+  segment after it), like a speed ramp: pause in the middle, strong ease, back and forth. In the
+  Properties, a small graph (drag a point, double-click to add one, right-click for its curve or
+  to delete it) and three ready-made shapes; choosing a plain curve, there or on the timeline,
+  clears the points. The overlap on the timeline draws the real shape.
+- **From and to black** (`fade_in_transition`, `fade_out_transition`): a fade can play a
+  transition instead of a plain fade, from or to the tracks below (black if there are none) — the
+  render graph wraps the event in a `Transition` node with a `Node::Fill` (transparent) on the
+  other side, the fade's curve giving the progress. Drop a transition on the free end of a clip,
+  or choose it in the Properties ("From black" / "To black" rows); the fade area shows its name and
+  its right-click menu reverts to a plain fade. Overlaps keep their own transition.
+- **Default transition and T**: right-click a tile, "Make it the default (T)" (a T keycap marks
+  it); T adds it on both ends of the selected video clips (`edit::edit_points`: cuts, overlaps,
+  and from or to black where nothing touches the clip), or at the cursor with no selection.
+  "Apply to the selected clips" and "Apply to every cut" (of the selected video track, or all of
+  them, `edit::track_cuts`) do the same with any tile, in a single undo step.
+- **Length** of the transitions made on a cut or a free end, and by T (1 s by default), in the
+  library's header; `edit::transition_span` shows it while dragging.
+
 All of them also run on the GPU (WGSL shaders, § 5.1): what depends only on the progress is
 computed once on the CPU (`Transition::kernel_params`) for both engines; random patterns use an
 integer hash, identical on both.
 
 **To do.** Transitions defined by hot-loaded **shader files**
 (the gl-transitions collection, mostly MIT-licensed — to be checked one by one — converts to
-WGSL with `naga`); 3D transitions (cube, page curl); a default transition length setting;
-dragging the center of a transition directly in the preview.
+WGSL with `naga`); 3D transitions (cube, page curl); dragging the center of a transition directly
+in the preview.
 
 ### 4.5 Video FX
 
@@ -446,7 +486,7 @@ is opened on its own thread at startup; the GPU / CPU choice is under the previe
 card (the window is then opened again on them). On some PCs, Vulkan froze Rustyveg before its
 first frame: the graphics driver, or a program that hooks into Vulkan (game overlays, screen
 recorders). The cost: FXC, the shader compiler of DirectX 12, is slow, so the GPU is ready
-about 2 s after the window instead of 0.2 s (its 21 pipelines are compiled side by side, the
+about 2 s after the window instead of 0.2 s (its 22 pipelines are compiled side by side, the
 largest take more than a second); the preview goes through the CPU until then.
 `WGPU_BACKEND=vulkan` (`dx12`, `gl`) forces an API, for troubleshooting.
 
@@ -486,6 +526,9 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. An unknown or damaged file is refused
 with a clear message, never half-loaded.
+New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
+`fade_out_transition`…), so a project that does not use them is saved as before and older
+projects open unchanged.
 
 - **Undo/redo** through snapshots of the document (300 steps, cheap copies),
   **saved with the project** in `.rveg.history`: each state is stored only as its JSON line diff
