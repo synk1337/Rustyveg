@@ -976,10 +976,14 @@ impl Shared {
             *state.lock().expect("GPU state") = match opened {
                 Ok(g) => {
                     eprintln!("Rendering on the GPU: {}", g.name);
+                    crate::crash::step("GPU opened");
+                    crate::crash::note("Rendering", g.name.clone());
                     State::Ready(Arc::new(g))
                 }
                 Err(e) => {
                     eprintln!("GPU unavailable, rendering on the CPU: {e}");
+                    crate::crash::step("GPU unavailable");
+                    crate::crash::note("Rendering", format!("CPU (GPU unavailable: {e})"));
                     State::Unavailable(e)
                 }
             };

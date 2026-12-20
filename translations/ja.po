@@ -159,6 +159,10 @@ msgstr "同じ名前のプリセットがあります：置き換えられます
 msgid "A reference image: a photo, a frame from a film…"
 msgstr "参照画像：写真、映画のワンシーンなど"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "A report was saved here:"
+msgstr "レポートの保存先："
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A sky, the ground: corrected on the arrow side, with a soft transition"
 msgstr "空や地面など：矢印側を補正し、境界はなめらかに変化します"
@@ -2235,6 +2239,10 @@ msgstr "LUT_3D_SIZE または LUT_1D_SIZE がありません"
 msgid "Landscape (test photo)"
 msgstr "風景（テスト写真）"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "Last time, Rustyveg stopped answering or closed because of an error."
+msgstr "前回、Rustyveg が応答しなくなったか、エラーで終了しました。"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Later"
 msgstr "後で"
@@ -2999,6 +3007,10 @@ msgstr "プロジェクトまたはメディアを開く"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Open a project or media file"
 msgstr "プロジェクトまたはメディアファイルを開く"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Open it? Attached to a bug report on GitHub, it helps fix the problem."
+msgstr "開きますか？GitHub の不具合報告に添付していただくと、問題の解決に役立ちます。"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Opened: {path}"
@@ -3869,6 +3881,10 @@ msgstr "ルームサイズ"
 msgid "Rotation"
 msgstr "回転"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "Rustyveg could not open its window: {error}"
+msgstr "Rustyveg のウィンドウを開けませんでした：{error}"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg is up to date (version {version})."
 msgstr "Rustyveg は最新です（バージョン {version}）。"
@@ -3876,6 +3892,10 @@ msgstr "Rustyveg は最新です（バージョン {version}）。"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Rustyveg project"
 msgstr "Rustyveg プロジェクト"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Rustyveg ran into an error and has to close."
+msgstr "Rustyveg でエラーが発生したため、終了します。"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg update"
@@ -4866,6 +4886,10 @@ msgstr "右上へ"
 #: crates/rustyveg-app/src/update.rs
 msgid "Update"
 msgstr "更新"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Updating the graphics card driver often fixes this."
+msgstr "グラフィックカードのドライバーを更新すると、多くの場合解決します。"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Upward"

@@ -24,13 +24,17 @@ fn saved_path() -> PathBuf {
     base.join("Rustyveg").join("language.txt")
 }
 
-/// Chooses the language at start-up and installs the fonts it needs.
-pub fn init(ctx: &egui::Context) {
+/// Chooses the language at start-up, before the window opens: a message about a window that
+/// cannot open speaks it too.
+pub fn pick() {
     let forced = std::env::var("RUSTYVEG_LANG").ok().and_then(|c| Lang::from_code(&c));
     let saved = || std::fs::read_to_string(saved_path()).ok().and_then(|c| Lang::from_code(&c));
-    let lang = forced.or_else(saved).or_else(windows_language).unwrap_or_default();
-    i18n::set_language(lang);
-    install_fonts(ctx, lang);
+    i18n::set_language(forced.or_else(saved).or_else(windows_language).unwrap_or_default());
+}
+
+/// Installs the fonts of the language chosen by [`pick`].
+pub fn init(ctx: &egui::Context) {
+    install_fonts(ctx, i18n::language());
 }
 
 /// Switches the interface to `lang` now, and remembers it.

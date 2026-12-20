@@ -167,6 +167,10 @@ msgstr "Eine Vorgabe mit diesem Namen existiert bereits: Sie wird ersetzt"
 msgid "A reference image: a photo, a frame from a film…"
 msgstr "Ein Referenzbild: ein Foto, ein Frame aus einem Film…"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "A report was saved here:"
+msgstr "Ein Bericht wurde hier gespeichert:"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A sky, the ground: corrected on the arrow side, with a soft transition"
 msgstr "Ein Himmel, der Boden: auf der Pfeilseite korrigiert, mit weichem Übergang"
@@ -2245,6 +2249,10 @@ msgstr "LUT_3D_SIZE oder LUT_1D_SIZE fehlt"
 msgid "Landscape (test photo)"
 msgstr "Landschaft (Testfoto)"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "Last time, Rustyveg stopped answering or closed because of an error."
+msgstr "Beim letzten Mal reagierte Rustyveg nicht mehr oder wurde wegen eines Fehlers beendet."
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Later"
 msgstr "Später"
@@ -3010,6 +3018,10 @@ msgstr "Projekt oder Medien öffnen"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Open a project or media file"
 msgstr "Projekt oder Mediendatei öffnen"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Open it? Attached to a bug report on GitHub, it helps fix the problem."
+msgstr "Öffnen? An einen Fehlerbericht auf GitHub angehängt, hilft er, das Problem zu beheben."
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Opened: {path}"
@@ -3889,6 +3901,10 @@ msgstr "Raumgröße"
 msgid "Rotation"
 msgstr "Drehung"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "Rustyveg could not open its window: {error}"
+msgstr "Rustyveg konnte sein Fenster nicht öffnen: {error}"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg is up to date (version {version})."
 msgstr "Rustyveg ist auf dem neuesten Stand (Version {version})."
@@ -3896,6 +3912,10 @@ msgstr "Rustyveg ist auf dem neuesten Stand (Version {version})."
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Rustyveg project"
 msgstr "Rustyveg-Projekt"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Rustyveg ran into an error and has to close."
+msgstr "Rustyveg ist auf einen Fehler gestoßen und muss beendet werden."
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg update"
@@ -4888,6 +4908,10 @@ msgstr "Nach rechts oben"
 #: crates/rustyveg-app/src/update.rs
 msgid "Update"
 msgstr "Aktualisieren"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Updating the graphics card driver often fixes this."
+msgstr "Ein Update des Grafikkartentreibers behebt das oft."
 
 #: crates/rveg-video/src/transition.rs
 msgid "Upward"

@@ -9,6 +9,7 @@
 
 mod app;
 mod color_ui;
+mod crash;
 mod dock;
 mod export_ui;
 mod file_drop;
@@ -42,6 +43,10 @@ fn main() -> eframe::Result {
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let demo = args.iter().any(|a| a == "--demo") || std::env::var_os("RUSTYVEG_DEMO").is_some();
     let path = args.into_iter().find(|a| !a.to_string_lossy().starts_with("--")).map(std::path::PathBuf::from);
+    // The language first: the message of a crash speaks it.
+    lang::pick();
+    crash::offer_last_report();
+    crash::install();
     // Numeric keypad told apart from the keyboard's digit row (Vegas shortcuts).
     keys::install();
     let icon = egui::IconData { rgba: include_bytes!("../assets/icone-64.rgba").to_vec(), width: 64, height: 64 };
@@ -55,5 +60,18 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default().with_title("Rustyveg").with_icon(icon).with_inner_size(size).with_min_inner_size([900.0, 600.0]),
         ..Default::default()
     };
-    eframe::run_native("Rustyveg", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, path, demo)))))
+    crash::step("opening the window");
+    let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| eframe::run_native("Rustyveg", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, path, demo)))))));
+    match run {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(e)) => {
+            crash::fatal(crash::Fatal::NoWindow(e.to_string()));
+            Err(e)
+        }
+        // The panic is in the report already (crash::install).
+        Err(_) => {
+            crash::fatal(crash::Fatal::Crashed);
+            std::process::exit(101)
+        }
+    }
 }

@@ -55,6 +55,7 @@ Causes often cited by the Vegas community (to be confirmed with your own crashes
 | Project lost or corrupted after a crash | Append-only **operation log** written on every change + atomic save (write, then rename). Reopening = replaying the log. |
 | Memory that keeps growing over long sessions | Bounded caches (LRU) with an explicit memory budget; Rust ownership, no leaks from a forgotten free. |
 | Inconsistent project that crashes in the middle of a render | `Project::validate()` refuses to render **before** starting, with the list of problems. |
+| A crash or a freeze that leaves no trace (a release build has no console) | **Crash report** (`rustyveg-app/src/crash.rs`), written to `%APPDATA%\Rustyveg\crash-report.txt`: each panic, a window that cannot open, each native exception nothing handles (exception code, module and offset: a driver, an injected overlay…). A **watchdog** thread asks Windows every second whether the window still answers (`IsHungAppWindow`, the test behind "is not responding"); if not, it writes the start-up steps reached, whether the frozen frame is in Rustyveg's code, and the calls the interface thread is stuck in (the thread is suspended and unwound with `RtlVirtualUnwind`, nothing allocated meanwhile). The machine's facts head the report: Windows, language, graphics card of the window and of the rendering, audio device. A crash shows a message offering to open the report; a freeze, which Windows closes without a word, gets that message at the next start. `RUSTYVEG_CRASH_TEST=panic`, `exception` or `freeze` checks all this on a given machine. |
 
 ## 3. What the prototype contains
 
@@ -656,14 +657,20 @@ work, not weeks. Each stage delivers something usable.
 ## 10. Distribution and updates
 
 - **Repository**: <https://github.com/synk1337/Rustyveg>, public.
-- **Package**: `packaging/package.ps1` builds the `dist` profile (no debug info, thin LTO), then
-  produces in `target/paquet`:
+- **Package**: `packaging/package.ps1` builds the `dist` profile (thin LTO; line tables in
+  separate `.pdb` files), then produces in `target/paquet`:
   - a portable copy (zip);
   - an Inno Setup installer (`packaging/rustyveg.iss`), without administrator rights, which
     installs into `%LOCALAPPDATA%\Programs\Rustyveg`, associates `.rveg` files and offers FFmpeg
     through winget;
-  - `SHA256SUMS.txt`.
+  - `SHA256SUMS.txt`;
+  - `Rustyveg-x.y.z-symbols.zip`: the `.pdb` files, not shipped but published with the release
+    (the automatic update ignores them). `packaging/symbolize.ps1 crash-report.txt -Symbols
+    FOLDER` (the executable and its `.pdb` side by side) adds the function, file and line to
+    each address of a crash report that falls in `rustyveg.exe`, through Windows' `dbghelp.dll`.
 
+  The C runtime is linked into the executables (`.cargo/config.toml`, `+crt-static`):
+  `vcruntime140.dll` is not part of Windows, and without it Rustyveg would not even start.
   `rustyveg.exe` carries its icon and version information, compiled by `build.rs` with the
   Windows SDK's `rc.exe`: no extra dependency.
 - **Publishing a release**: `packaging/release.ps1 0.2.0`. The script changes the version, runs the

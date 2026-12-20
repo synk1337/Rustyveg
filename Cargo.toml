@@ -38,9 +38,11 @@ opt-level = 2
 [profile.release]
 debug = "line-tables-only"
 
-# Published binaries (zip, installer): no debug info, linked in one unit.
+# Published binaries (zip, installer): linked in one unit. Their debug info (line tables) goes
+# to .pdb files that are not shipped but published apart, in Rustyveg-x.y.z-symbols.zip:
+# packaging/symbolize.ps1 turns the addresses of a crash report into functions with them.
 [profile.dist]
 inherits = "release"
-debug = false
-strip = true
+debug = "line-tables-only"
+strip = "none"
 lto = "thin"

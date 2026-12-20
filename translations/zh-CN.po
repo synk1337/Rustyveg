@@ -168,6 +168,10 @@ msgstr "已存在同名预设：将被替换"
 msgid "A reference image: a photo, a frame from a film…"
 msgstr "参考图像：照片、电影中的一帧…"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "A report was saved here:"
+msgstr "报告已保存在此处："
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A sky, the ground: corrected on the arrow side, with a soft transition"
 msgstr "天空、地面：校正箭头一侧，带柔和过渡"
@@ -2244,6 +2248,10 @@ msgstr "缺少 LUT_3D_SIZE 或 LUT_1D_SIZE"
 msgid "Landscape (test photo)"
 msgstr "风景（测试照片）"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "Last time, Rustyveg stopped answering or closed because of an error."
+msgstr "上次 Rustyveg 停止响应，或因错误而关闭。"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Later"
 msgstr "稍后"
@@ -3008,6 +3016,10 @@ msgstr "打开项目或媒体"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Open a project or media file"
 msgstr "打开项目或媒体文件"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Open it? Attached to a bug report on GitHub, it helps fix the problem."
+msgstr "要打开它吗？将其附在 GitHub 上的错误报告中，有助于修复问题。"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Opened: {path}"
@@ -3878,6 +3890,10 @@ msgstr "房间大小"
 msgid "Rotation"
 msgstr "旋转"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "Rustyveg could not open its window: {error}"
+msgstr "Rustyveg 无法打开窗口：{error}"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg is up to date (version {version})."
 msgstr "Rustyveg 已是最新版本（{version}）。"
@@ -3885,6 +3901,10 @@ msgstr "Rustyveg 已是最新版本（{version}）。"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Rustyveg project"
 msgstr "Rustyveg 项目"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Rustyveg ran into an error and has to close."
+msgstr "Rustyveg 遇到错误，需要关闭。"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg update"
@@ -4875,6 +4895,10 @@ msgstr "向右上"
 #: crates/rustyveg-app/src/update.rs
 msgid "Update"
 msgstr "更新"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Updating the graphics card driver often fixes this."
+msgstr "更新显卡驱动程序通常可以解决此问题。"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Upward"

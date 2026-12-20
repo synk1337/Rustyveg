@@ -165,6 +165,10 @@ msgstr "Bu adda bir ön ayar zaten var: üzerine yazılacak"
 msgid "A reference image: a photo, a frame from a film…"
 msgstr "Bir referans görüntü: bir fotoğraf, bir filmden bir kare…"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "A report was saved here:"
+msgstr "Bir rapor buraya kaydedildi:"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A sky, the ground: corrected on the arrow side, with a soft transition"
 msgstr "Gökyüzü, zemin: ok tarafı yumuşak bir geçişle düzeltilir"
@@ -2243,6 +2247,10 @@ msgstr "LUT_3D_SIZE veya LUT_1D_SIZE eksik"
 msgid "Landscape (test photo)"
 msgstr "Manzara (test fotoğrafı)"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "Last time, Rustyveg stopped answering or closed because of an error."
+msgstr "Rustyveg geçen sefer yanıt vermeyi bıraktı ya da bir hata nedeniyle kapandı."
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Later"
 msgstr "Daha sonra"
@@ -3008,6 +3016,10 @@ msgstr "Proje veya medya aç"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Open a project or media file"
 msgstr "Proje veya medya dosyası aç"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Open it? Attached to a bug report on GitHub, it helps fix the problem."
+msgstr "Açılsın mı? GitHub'daki bir hata bildirimine eklenirse sorunun çözülmesine yardımcı olur."
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Opened: {path}"
@@ -3887,6 +3899,10 @@ msgstr "Oda boyutu"
 msgid "Rotation"
 msgstr "Döndürme"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "Rustyveg could not open its window: {error}"
+msgstr "Rustyveg penceresini açamadı: {error}"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg is up to date (version {version})."
 msgstr "Rustyveg güncel (sürüm {version})."
@@ -3894,6 +3910,10 @@ msgstr "Rustyveg güncel (sürüm {version})."
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Rustyveg project"
 msgstr "Rustyveg projesi"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Rustyveg ran into an error and has to close."
+msgstr "Rustyveg bir hatayla karşılaştı ve kapanması gerekiyor."
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg update"
@@ -4886,6 +4906,10 @@ msgstr "Sağ yukarı doğru"
 #: crates/rustyveg-app/src/update.rs
 msgid "Update"
 msgstr "Güncelle"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Updating the graphics card driver often fixes this."
+msgstr "Ekran kartı sürücüsünü güncellemek bunu çoğu zaman çözer."
 
 #: crates/rveg-video/src/transition.rs
 msgid "Upward"

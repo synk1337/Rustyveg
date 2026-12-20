@@ -55,7 +55,7 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           $v = $tag.TrimStart('v')
-          $files = @("target/paquet/Rustyveg-$v-setup.exe", "target/paquet/Rustyveg-$v-windows-x64.zip", "target/paquet/SHA256SUMS.txt")
+          $files = @("target/paquet/Rustyveg-$v-setup.exe", "target/paquet/Rustyveg-$v-windows-x64.zip", "target/paquet/SHA256SUMS.txt", "target/paquet/Rustyveg-$v-symbols.zip")
           $opts = @("--title", "Rustyveg $v", "--verify-tag")
           if (Test-Path "packaging/notes/$v.md") { $opts += @("--notes-file", "packaging/notes/$v.md") } else { $opts += "--generate-notes" }
           if ($v.Contains("-")) { $opts += "--prerelease" }

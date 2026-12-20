@@ -158,6 +158,10 @@ msgstr "같은 이름의 프리셋이 있습니다: 대체됩니다"
 msgid "A reference image: a photo, a frame from a film…"
 msgstr "참조 이미지: 사진, 영화의 한 프레임…"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "A report was saved here:"
+msgstr "보고서가 다음 위치에 저장되었습니다:"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A sky, the ground: corrected on the arrow side, with a soft transition"
 msgstr "하늘, 지면: 화살표 쪽을 부드러운 경계로 보정합니다"
@@ -2234,6 +2238,10 @@ msgstr "LUT_3D_SIZE 또는 LUT_1D_SIZE가 없습니다"
 msgid "Landscape (test photo)"
 msgstr "풍경 (테스트 사진)"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "Last time, Rustyveg stopped answering or closed because of an error."
+msgstr "지난번에 Rustyveg가 응답하지 않거나 오류로 종료되었습니다."
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Later"
 msgstr "나중에"
@@ -2998,6 +3006,10 @@ msgstr "프로젝트 또는 미디어 열기"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Open a project or media file"
 msgstr "프로젝트 또는 미디어 파일 열기"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Open it? Attached to a bug report on GitHub, it helps fix the problem."
+msgstr "열까요? GitHub의 버그 신고에 첨부하면 문제 해결에 도움이 됩니다."
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Opened: {path}"
@@ -3868,6 +3880,10 @@ msgstr "룸 크기"
 msgid "Rotation"
 msgstr "회전"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "Rustyveg could not open its window: {error}"
+msgstr "Rustyveg 창을 열 수 없습니다: {error}"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg is up to date (version {version})."
 msgstr "Rustyveg가 최신 버전입니다 (버전 {version})."
@@ -3875,6 +3891,10 @@ msgstr "Rustyveg가 최신 버전입니다 (버전 {version})."
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Rustyveg project"
 msgstr "Rustyveg 프로젝트"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Rustyveg ran into an error and has to close."
+msgstr "Rustyveg에 오류가 발생하여 종료해야 합니다."
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg update"
@@ -4865,6 +4885,10 @@ msgstr "오른쪽 위로"
 #: crates/rustyveg-app/src/update.rs
 msgid "Update"
 msgstr "업데이트"
+
+#: crates/rustyveg-app/src/crash.rs
+msgid "Updating the graphics card driver often fixes this."
+msgstr "그래픽 카드 드라이버를 업데이트하면 대개 해결됩니다."
 
 #: crates/rveg-video/src/transition.rs
 msgid "Upward"

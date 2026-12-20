@@ -1,7 +1,9 @@
 ﻿# Packages Rustyveg for Windows (x64), into target\paquet:
 #   - Rustyveg-<version>-windows-x64.zip: portable copy;
 #   - Rustyveg-<version>-setup.exe: installer (if Inno Setup 6 is installed);
-#   - SHA256SUMS.txt: checksums, verified by the automatic update.
+#   - SHA256SUMS.txt: checksums, verified by the automatic update;
+#   - Rustyveg-<version>-symbols.zip: debug info of the executables, not shipped: with it,
+#     packaging\symbolize.ps1 names the functions of a crash report.
 #
 #   powershell -File packaging\package.ps1 [-SkipBuild] [-RequireInstaller] [-Iscc path\ISCC.exe]
 #
@@ -93,6 +95,11 @@ Write-Host "$($lines.Count) third-party components, $($texts.Count) license text
 $zip = Join-Path $out "Rustyveg-$version-windows-x64.zip"
 Compress-Archive -Path $stage -DestinationPath $zip
 $artifacts = @($zip)
+
+# Debug info, apart (not in SHA256SUMS: the automatic update never downloads it).
+$pdbs = @("target\dist\rustyveg.pdb", "target\dist\rustyveg_render.pdb") | ForEach-Object { Join-Path $root $_ }
+foreach ($p in $pdbs) { if (-not (Test-Path $p)) { throw "missing debug info: $p" } }
+Compress-Archive -Path $pdbs -DestinationPath (Join-Path $out "Rustyveg-$version-symbols.zip")
 
 # Installer.
 if (-not $Iscc) {

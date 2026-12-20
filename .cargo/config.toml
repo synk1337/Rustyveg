@@ -1,0 +1,8 @@
+# The C runtime of Microsoft (vcruntime140.dll) goes into the executables: Windows does not
+# install it by itself, and without it Rustyveg cannot even start ("VCRUNTIME140.dll was not
+# found"). Building with `RUSTFLAGS` set replaces these flags: add this one to it.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

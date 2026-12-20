@@ -483,8 +483,14 @@ impl App {
     /// `path`: project to open; otherwise an empty project, or the demo one if `demo`
     /// (development: `--demo`).
     pub fn new(cc: &eframe::CreationContext<'_>, path: Option<PathBuf>, demo: bool) -> App {
-        // The language first: everything built below (status, audio device) speaks it.
+        crate::crash::step("window and graphics ready");
+        // The fonts of the language (chosen in main) first: everything built below speaks it.
         crate::lang::init(&cc.egui_ctx);
+        crate::crash::step("fonts installed");
+        if let Some(render) = cc.wgpu_render_state.as_ref() {
+            let i = render.adapter.get_info();
+            crate::crash::note("Display", format!("{} ({:?}, driver {} {})", i.name, i.backend, i.driver, i.driver_info));
+        }
         style(&cc.egui_ctx);
         let empty = || Document::new(Project::new(Default::default()));
         let (doc, status) = match path {
@@ -498,14 +504,18 @@ impl App {
             None if demo => (demo_doc(), tr!("Demo project: Space to play, S to split, Ctrl+Z to undo, F1 for shortcuts").into()),
             None => (empty(), tr!("New project: import media (Ctrl+I, or drag it from File Explorer) · Ctrl+O: open a project · F1: shortcuts").into()),
         };
+        crate::crash::step("project ready");
         let mut st = State::new(doc);
         st.status = status;
         let snapshot = Arc::new(st.doc.project.clone());
         let playback = Playback::new(snapshot.clone(), st.rt.clone());
         let audio = playback.device.clone();
+        crate::crash::step("audio output opened");
+        crate::crash::note("Audio", audio.clone());
         st.status = tr!("{status}   ·   Audio: {device}", status = st.status, device = audio);
         let updater = Updater::new(std::env::var_os("RUSTYVEG_CAPTURE").is_none());
         let gpu = gpu::Shared::open(&cc.egui_ctx, updater.prefs().gpu);
+        crate::crash::step("GPU opening started, in the background");
         let mut app = App {
             snapshot: (st.doc.revision(), snapshot),
             st,
@@ -554,6 +564,8 @@ impl App {
         .with_setup(&cc.egui_ctx, std::env::var("RUSTYVEG_SETUP").unwrap_or_default());
         let capture = app.capture.is_some();
         app.updater.start(&cc.egui_ctx, capture);
+        crate::crash::step("interface built");
+        crate::crash::test_from_env();
         app
     }
 
@@ -1521,6 +1533,7 @@ impl eframe::App for App {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let _frame_done = crate::crash::frame();
         let ctx = ui.ctx().clone();
 
         // Window closing: ask whether to save.
