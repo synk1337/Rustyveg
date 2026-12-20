@@ -153,12 +153,15 @@ See `out/forme_onde.png`: the whooshes land right in the middle of the transitio
 ### 4.4 Transitions
 
 **Done.** Transition = overlap of two events on a track, with a progress curve.
-22 transitions in four families: dissolves (crossfade, dip to color, additive, blur, noise,
-flash), wipes (linear, iris, clock, barn doors, shape iris — rectangle, diamond, cross —, blinds,
-checkerboard, luma wipe), motion (push, slide in or out, whip pan, zoom, spin, all with motion
-blur) and stylized (glitch, pixelate, ripple dissolve); and 19 ready-made presets
-(dip to white, whip pan right, punch zoom, closing iris…). Sizes are fractions of the picture, so
-that the preview at ½ shows the same transition as the export.
+48 transitions in six families: dissolves (crossfade, dip to color, additive, blur, noise, smooth
+cut),
+light (flash, light leak, film burn, light sweep, strobe), wipes (linear, wave, iris, clock, barn
+doors, shape iris — rectangle, diamond, cross —, star, heart, blinds, slices, checkerboard, tiles,
+honeycomb, ink, luma wipe), motion (push, slide in or out, bounce, whip pan, zoom, spin, stretch,
+shake), 3D (cube, flip, doors, swap, page curl, tile flip) and stylized (glitch, pixelate, ripple
+dissolve, swirl, lens, RGB split, liquid, wind); and 60 ready-made presets (dip to white, golden
+leak, page turn, cube up, closing heart, tornado…). Sizes are fractions of the picture, so that
+the preview at ½ shows the same transition as the export.
 
 Rendering quality, where most editors show their seams:
 - **Motion blur is a continuous trail**, never a row of copies, and there is no "quality"
@@ -178,6 +181,32 @@ Rendering quality, where most editors show their seams:
   of the transition), with the cut hidden in the peak. **Glitch**: jittering bands, blocks that
   jump (a quarter of them show the other clip) with a wider color split, shapes that change 24
   times during the transition.
+- **3D without a 3D engine**: the cube, flip, doors and swap place each picture as a card in
+  space, seen through one camera; each card is a single homography (`Card`, computed once on the
+  CPU and inverted in double precision), so a pixel costs one division and one bilinear read,
+  with antialiased edges and a shade that follows how far the card has turned. The **page curl**
+  rolls the picture around a cylinder: the front of the page, its back seen through the paper, and
+  the shadow it casts on the picture underneath.
+- **Light** is added in exposure, never painted over: leaks, burns and sweeps push each channel
+  toward white by 1 − e^(−light), so highlights burn out first and the colors of the clip stay
+  under the glow. Leaks and burns are shaped by smooth value noise, with a **Variation** setting
+  for another pattern.
+- **Smooth cut**, for jump cuts (the same shot with a moment taken out, an interview): instead of
+  dissolving two copies of the speaker into each other, it follows the motion from one picture
+  to the other, home-made optical flow (`flow.rs`). The flow is symmetric — it lives on the
+  picture halfway, so the morph reads both pictures without holes — and estimated coarse to fine
+  on the luminance reduced to 320 pixels (the same for the preview and the export): at each level,
+  warping steps that solve a linearized Horn-Schunck problem by over-relaxation, with a robust
+  data term (what one picture hides pulls less), smoothness that loosens across the edges of the
+  picture (a head that moves does not drag the background along) and a median filter of the flow
+  after each step. About 60 ms per frame on one core; the preview renders several frames at once.
+  A **trust** measure turns it back into a crossfade when the flow cannot explain the change (two
+  different shots). On the GPU, the reduction and the morph run on the card, the flow on the CPU
+  from the reduced pictures, so both engines follow the same flow. A short transition (a third of
+  a second) hides the jump best; the demo has one at 4.5 s.
+- **Patterns in whole pixels**: tiles, honeycomb cells, wind bands and slices are found from the
+  pixel's integer position, so the GPU draws exactly the same cells as the CPU, and the cell edges
+  are antialiased by coverage, not by blurring.
 
 Settings, as in Premiere or Resolve: a **border** (thickness and color) along the moving edge of
 the wipes, of the same thickness all around even off center; a **center** (X, Y) for the iris,
@@ -238,10 +267,9 @@ All of them also run on the GPU (WGSL shaders, § 5.1): what depends only on the
 computed once on the CPU (`Transition::kernel_params`) for both engines; random patterns use an
 integer hash, identical on both.
 
-**To do.** Transitions defined by hot-loaded **shader files**
-(the gl-transitions collection, mostly MIT-licensed — to be checked one by one — converts to
-WGSL with `naga`); 3D transitions (cube, page curl); dragging the center of a transition directly
-in the preview.
+**To do.** Transitions defined by hot-loaded **shader files** (the gl-transitions collection, mostly MIT-licensed — to be checked
+one by one — converts to WGSL with `naga`); dragging the center of a transition directly in the
+preview.
 
 ### 4.5 Video FX
 
@@ -499,8 +527,8 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (5 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
-the 22 transitions (also at ½ preview), 4 blend modes, before / after, motion blur, the 13 effects at full quality
+**GPU = CPU tests** (6 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
+the 48 transitions and their settings (also at ½ preview; the smooth cut on a real jump cut), 4 blend modes, before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and

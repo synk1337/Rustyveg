@@ -138,6 +138,10 @@ msgstr "30 кадр/с"
 msgid "33³ 3D LUT (.cube): source → graded image, for other software or the camera"
 msgstr "3D LUT 33³ (.cube): исходник → изображение после цветокоррекции, для другой программы или камеры"
 
+#: crates/rveg-video/src/transition.rs
+msgid "3D"
+msgstr "3D"
+
 #: crates/rveg-video/src/generator.rs
 msgid "60 fps"
 msgstr "60 кадр/с"
@@ -366,7 +370,7 @@ msgstr "Alt+Enter (или Ctrl+K) — открыть или закрыть"
 msgid "Amount"
 msgstr "Сила"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Amplitude"
 msgstr "Амплитуда"
 
@@ -558,6 +562,10 @@ msgstr "Между двумя диапазонами"
 msgid "Big pixels"
 msgstr "Крупные пиксели"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Big tile flip"
+msgstr "Переворот крупных плиток"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Black and white"
 msgstr "Чёрно-белое"
@@ -585,6 +593,10 @@ msgstr "Блокбастер"
 #: crates/rveg-video/src/color.rs
 msgid "Blue"
 msgstr "Синий"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Blue burn"
+msgstr "Синий прожиг"
 
 #: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
@@ -617,6 +629,18 @@ msgstr "Внизу слева"
 #: crates/rveg-video/src/fx.rs
 msgid "Bottom right"
 msgstr "Внизу справа"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Bounce"
+msgstr "Отскок"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Bounce from below"
+msgstr "Отскок снизу"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Bounce from the left"
+msgstr "Отскок слева"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Break up the whole group"
@@ -686,6 +710,10 @@ msgstr "Захватывает кадр из окна просмотра в га
 msgid "Capturing the preview into the gallery…"
 msgstr "Захват кадра в галерею…"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Cell size"
+msgstr "Размер ячеек"
+
 #: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "Center"
 msgstr "Центр"
@@ -741,6 +769,10 @@ msgstr "Выберите дорожку (щёлкните её заголово�
 #: crates/rustyveg-app/src/library.rs
 msgid "Choose transition"
 msgstr "Выбрать переход"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Choppy wipe"
+msgstr "Шторка с рябью"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Chroma key"
@@ -835,8 +867,20 @@ msgid "Close project"
 msgstr "Закрыть проект"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Closing doors"
+msgstr "Закрывающиеся двери"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Closing heart"
+msgstr "Закрытие сердцем"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Closing iris"
 msgstr "Закрытие диафрагмы"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Closing star"
+msgstr "Закрытие звездой"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Cold green tint, muted colors, hard contrast."
@@ -946,6 +990,10 @@ msgstr "Коэффициент постоянного качества (CRF): ч
 msgid "Contrast"
 msgstr "Контраст"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Cool leak"
+msgstr "Холодная засветка"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs
 msgid "Copy"
 msgstr "Копировать"
@@ -1002,6 +1050,10 @@ msgstr "Не удалось экспортировать LUT: {error}"
 msgid "Counterclockwise spin"
 msgstr "Вращение против часовой"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Counterclockwise swirl"
+msgstr "Воронка против часовой"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Crop to remove the bars"
 msgstr "Кадрировать, чтобы убрать полосы"
@@ -1021,6 +1073,22 @@ msgstr "Кроссфейд"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ctrl+drag the right edge of the event to change the playback rate too"
 msgstr "Ctrl+перетаскивание правого края события меняет и скорость воспроизведения"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Cube"
+msgstr "Куб"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Cube right"
+msgstr "Куб вправо"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Cube up"
+msgstr "Куб вверх"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Curl from the top left"
+msgstr "Загиб страницы из левого верхнего угла"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Current project: {width}×{height} at {fps} fps."
@@ -1183,8 +1251,20 @@ msgid "Demo project: Space to play, S to split, Ctrl+Z to undo, F1 for shortcuts
 msgstr "Демо-проект: Пробел — воспроизведение, S — разделить, Ctrl+Z — отменить, F1 — сочетания клавиш"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Detail"
+msgstr "Детализация"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Diagonal"
+msgstr "По диагонали"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Diagonal slide"
 msgstr "Диагональное скольжение"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Diagonal tiles"
+msgstr "Плитки по диагонали"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Diamond"
@@ -1229,6 +1309,14 @@ msgstr "Не сохранять"
 #: crates/rustyveg-cli/src/main.rs
 msgid "Done in {seconds} s → {folder}"
 msgstr "Готово за {seconds} с → {folder}"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Doors"
+msgstr "Двери"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Doors up and down"
+msgstr "Двери вверх и вниз"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Double-click the curve to add a point"
@@ -1409,6 +1497,10 @@ msgstr "Эквалайзер"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Earlier in the chain"
 msgstr "Раньше в цепочке"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Earthquake"
+msgstr "Землетрясение"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Echo"
@@ -1678,6 +1770,10 @@ msgstr "Фейды: потяните верхний угол события, з�
 msgid "Fast"
 msgstr "Быстрая"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Fast strobe"
+msgstr "Быстрый стробоскоп"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Fast zoom in, or zoom to the region"
 msgstr "Быстрое увеличение или масштаб по области"
@@ -1710,6 +1806,10 @@ msgstr "Заполнить выход"
 msgid "Fills small holes in the selected area"
 msgstr "Заполняет мелкие пустоты в выделенной области"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Film burn"
+msgstr "Прожиг плёнки"
+
 #: crates/rveg-video/src/color.rs
 msgid "Filmic (soft highlights)"
 msgstr "Кинематографичный (мягкие света)"
@@ -1725,6 +1825,18 @@ msgstr "Вписать в выход"
 #: crates/rveg-video/src/transition.rs
 msgid "Flash"
 msgstr "Вспышка"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Flashes"
+msgstr "Вспышки"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Flip"
+msgstr "Переворот"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Flip up"
+msgstr "Переворот вверх"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Floating window"
@@ -1769,6 +1881,10 @@ msgstr "Из чёрного"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From black with a transition: drag one here from the “Transitions” panel"
 msgstr "Из чёрного с переходом: перетащите его сюда из панели «Переходы»"
+
+#: crates/rveg-video/src/transition.rs
+msgid "From the center"
+msgstr "От центра"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
@@ -1873,6 +1989,10 @@ msgstr "Перейти к маркеру 1–9, 0 = маркер 10"
 #: crates/rustyveg-app/src/app.rs
 msgid "Go to…"
 msgstr "Перейти к…"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Golden leak"
+msgstr "Золотая засветка"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Good (full)"
@@ -1983,6 +2103,14 @@ msgid "Hear / see one second at the cursor"
 msgstr "Прослушать / просмотреть одну секунду у курсора"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Heart"
+msgstr "Сердце"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Heavy RGB split"
+msgstr "Сильное RGB-расслоение"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Heavy glitch"
 msgstr "Сильный глитч"
 
@@ -2037,6 +2165,14 @@ msgstr "Гистограмма"
 #: crates/rveg-core/src/curve.rs
 msgid "Hold"
 msgstr "Ступенчатая"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Honeycomb"
+msgstr "Соты"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Honeycomb from the center"
+msgstr "Соты от центра"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Horizontal"
@@ -2142,6 +2278,14 @@ msgstr "В окне просмотра: перетаскивайте окно и
 msgid "In the preview: this image left of the divider, the shot on the right"
 msgstr "В окне просмотра: это изображение слева от разделителя, план — справа"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Ink"
+msgstr "Чернила"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Ink with outline"
+msgstr "Чернила с контуром"
+
 #: crates/rustyveg-app/src/panels.rs crates/rustyveg-app/src/timeline.rs
 msgid "Insert media"
 msgstr "Вставить медиафайл"
@@ -2157,6 +2301,10 @@ msgstr "Установить и перезапустить"
 #: crates/rustyveg-app/src/update.rs
 msgid "Installed version: {version}"
 msgstr "Установленная версия: {version}"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Intense burn"
+msgstr "Сильный прожиг"
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/looks_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Intensity"
@@ -2366,6 +2514,10 @@ msgstr "Длительность"
 msgid "Length of a transition dropped on a cut or on the free end of a clip, or added with T"
 msgstr "Длительность перехода, брошенного на склейку или свободный край клипа либо добавленного клавишей T"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Lens"
+msgstr "Линза"
+
 #: crates/rveg-audio/src/source.rs
 msgid "Level"
 msgstr "Уровень"
@@ -2390,9 +2542,17 @@ msgstr "Подъём"
 msgid "Lift (blacks), gamma (midtones), gain (whites), offset (everything)"
 msgstr "Подъём (чёрные), гамма (средние тона), усиление (белые), смещение (всё изображение)"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Light"
 msgstr "Свет"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Light leak"
+msgstr "Засветка"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Light sweep"
+msgstr "Световой проблеск"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Like Vegas Pro"
@@ -2417,6 +2577,10 @@ msgstr "Линейная"
 #: crates/rveg-video/src/transition.rs
 msgid "Linear wipe"
 msgstr "Линейная шторка"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Liquid"
+msgstr "Жидкость"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Load LUT"
@@ -2633,6 +2797,10 @@ msgstr "Медиафайл вставлен: всё последующее сд�
 msgid "Media: drag them from the “Project media” panel or from Windows File Explorer onto the timeline;"
 msgstr "Медиафайлы: перетащите их на таймлайн из панели «Медиафайлы проекта» или из Проводника Windows;"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Melt"
+msgstr "Таяние"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Mid 1: Q"
 msgstr "СЧ 1: Q"
@@ -2700,6 +2868,10 @@ msgstr "Режим"
 #: crates/rustyveg-app/src/tools.rs
 msgid "Modes of the Normal tool"
 msgstr "Режимы инструмента «Обычный»"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Morph"
+msgstr "Морфинг"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Motion"
@@ -3148,6 +3320,18 @@ msgstr "Выход: {hdr}, Rec.2020, 10 бит"
 msgid "Overexposed"
 msgstr "Пересвет"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Page curl"
+msgstr "Загиб страницы"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Page laid down"
+msgstr "Страница ложится"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Page turn"
+msgstr "Перелистывание"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Pan"
 msgstr "Панорама"
@@ -3246,6 +3430,10 @@ msgstr "Пиковая яркость: яркость мастеринг-дис�
 msgid "Pick from the preview"
 msgstr "Выбрать в окне просмотра"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Pinch"
+msgstr "Щипок"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
 msgstr "Опорная точка"
@@ -3329,6 +3517,10 @@ msgstr "Точка поставлена на {value}%: перетащите её
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Point · {envelope} {value} · {time}"
 msgstr "Точка · {envelope} {value} · {time}"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Points"
+msgstr "Лучи"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Points placed on hue {hue}°: drag the middle one in the “{curve}” curve."
@@ -3580,17 +3772,29 @@ msgstr[2] "RAM ✔ {n} кадров"
 msgid "RGB parade"
 msgstr "RGB-парад"
 
+#: crates/rveg-video/src/transition.rs
+msgid "RGB split"
+msgstr "RGB-расслоение"
+
 #: crates/rustyveg-cli/src/main.rs
 msgid "RUSTYVEG 0.1 - CONTACT SHEET"
 msgstr "RUSTYVEG 0.1 - CONTACT SHEET"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Radius"
 msgstr "Радиус"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ramp 100 → 25%"
 msgstr "Замедление 100 → 25%"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Random"
+msgstr "Случайно"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Random tile flip"
+msgstr "Случайный переворот плиток"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Range"
@@ -3992,6 +4196,10 @@ msgstr "Перенос склейки {time}"
 msgid "Room size"
 msgstr "Размер помещения"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Rose leak"
+msgstr "Розовая засветка"
+
 #: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs
 msgid "Rotation"
 msgstr "Поворот"
@@ -4220,7 +4428,7 @@ msgstr "Тени"
 msgid "Shadows, midtones and highlights, over adjustable ranges"
 msgstr "Тени, средние тона и света в настраиваемых диапазонах"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Shake"
 msgstr "Тряска"
 
@@ -4308,6 +4516,10 @@ msgstr "Тишина (−∞)"
 msgid "Simple delay"
 msgstr "Простая задержка"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Six-pointed star"
+msgstr "Шестиконечная звезда"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs
 msgid "Size"
 msgstr "Размер"
@@ -4319,6 +4531,10 @@ msgstr "Пропустить эту версию"
 #: crates/rveg-video/src/transition.rs
 msgid "Slats"
 msgstr "Ламели"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Slices"
+msgstr "Полосы"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Slide"
@@ -4355,6 +4571,10 @@ msgstr "Медленная"
 #: crates/rveg-core/src/curve.rs
 msgid "Smooth"
 msgstr "Плавная"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Smooth cut"
+msgstr "Плавная склейка"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Snapping"
@@ -4496,6 +4716,10 @@ msgstr "Разделить и подрезать: убирает {length}"
 msgid "Splits the preview: left without the grade, right with it. Drag the divider."
 msgstr "Разделяет окно просмотра: слева без цветокоррекции, справа с ней. Перетаскивайте разделитель."
 
+#: crates/rveg-video/src/transition.rs
+msgid "Spread"
+msgstr "Разброс"
+
 #: crates/rveg-video/src/generator.rs
 msgid "Square size"
 msgstr "Размер клеток"
@@ -4503,6 +4727,10 @@ msgstr "Размер клеток"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Standard video, 8-bit: plays everywhere."
 msgstr "Стандартное видео, 8 бит: воспроизводится везде."
+
+#: crates/rveg-video/src/transition.rs
+msgid "Star"
+msgstr "Звезда"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Start"
@@ -4540,6 +4768,10 @@ msgstr "Остановить отслеживание (Esc): уже отслеж
 msgid "Strength"
 msgstr "Сила"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Stretch"
+msgstr "Растяжение"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Stretch by one frame (playback rate)"
 msgstr "Растянуть на один кадр (скорость воспроизведения)"
@@ -4552,6 +4784,10 @@ msgstr "Растянуть на весь кадр"
 msgid "Stripes over clipped highlights"
 msgstr "Штриховка поверх обрезанных светов"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Strobe"
+msgstr "Стробоскоп"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Strong ease"
 msgstr "Сильное сглаживание"
@@ -4563,6 +4799,18 @@ msgstr "Стилизация"
 #: crates/rveg-video/src/looks.rs
 msgid "Summer"
 msgstr "Лето"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Swap"
+msgstr "Обмен"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Swap up"
+msgstr "Обмен вверх"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Swirl"
+msgstr "Воронка"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "T adds “{name}”"
@@ -4740,6 +4988,22 @@ msgstr "Порог"
 msgid "Thriller"
 msgstr "Триллер"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Tight curl"
+msgstr "Тугой загиб"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Tile flip"
+msgstr "Переворот плиток"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Tiles"
+msgstr "Плитки"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Tiles from the center"
+msgstr "Плитки от центра"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/fx.rs
 msgid "Time"
 msgstr "Время"
@@ -4799,6 +5063,10 @@ msgstr "Вверху слева"
 #: crates/rveg-video/src/fx.rs
 msgid "Top right"
 msgstr "Вверху справа"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Tornado"
+msgstr "Торнадо"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Track"
@@ -5065,7 +5333,7 @@ msgstr "VELOCITY ENVELOPE (TOP) AND INTEGRATED SOURCE TIME (BOTTOM)"
 msgid "VIDEO FX"
 msgstr "VIDEO FX"
 
-#: crates/rveg-audio/src/source.rs
+#: crates/rveg-audio/src/source.rs crates/rveg-video/src/transition.rs
 msgid "Variation"
 msgstr "Вариант"
 
@@ -5102,8 +5370,24 @@ msgid "Vertical"
 msgstr "Вертикальная"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Vertical RGB split"
+msgstr "Вертикальное RGB-расслоение"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Vertical blinds"
 msgstr "Вертикальные жалюзи"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Vertical slices"
+msgstr "Вертикальные полосы"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Vertical stretch"
+msgstr "Вертикальное растяжение"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Vertical sweep"
+msgstr "Вертикальный проблеск"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Vibrance"
@@ -5221,6 +5505,10 @@ msgstr "Тёплая плёнка"
 msgid "Warm, golden light, vivid colors."
 msgstr "Тёплый золотистый свет, яркие цвета."
 
+#: crates/rveg-video/src/transition.rs
+msgid "Wave wipe"
+msgstr "Волнистая шторка"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Waveform"
 msgstr "Осциллограмма"
@@ -5252,6 +5540,10 @@ msgstr "Осциллограммы показаны"
 #: crates/rveg-video/src/transition.rs
 msgid "Waves"
 msgstr "Волны"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Wavy wipe down"
+msgstr "Волнистая шторка вниз"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Wet level"
@@ -5301,9 +5593,25 @@ msgstr "Дорожки целиком"
 msgid "Whoosh"
 msgstr "Свист"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Width"
+msgstr "Ширина"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Width of the soft edge (fraction of the frame height)"
 msgstr "Ширина мягкого края (доля высоты кадра)"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Wind"
+msgstr "Ветер"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Wind to the left"
+msgstr "Ветер влево"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Wind upward"
+msgstr "Ветер вверх"
 
 #: crates/rustyveg-app/src/tracker.rs
 msgid "Window tracked over one frame."

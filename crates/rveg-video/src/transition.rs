@@ -14,13 +14,14 @@
 //! each with a few samples closer together. Whatever the length of the trail, its samples end up
 //! less than a pixel apart, for a few dozen reads per pixel.
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::fmt::Debug;
 use std::sync::Arc;
 
 use rveg_core::i18n::n_;
 use rveg_core::{ParamSpec, ParamValue, Params, PluginInfo};
 
+use crate::flow::{Flow, flow_size};
 use crate::fx::{FxContext, gaussian_blur};
 use crate::{Frame, Rgba};
 
@@ -63,6 +64,33 @@ pub enum Opening {
     Rectangle,
     Diamond,
     Cross,
+}
+
+/// Order in which the squares of a grid go.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum TileOrder {
+    Random,
+    /// From the top left corner.
+    Diagonal,
+    FromCenter,
+}
+
+impl TileOrder {
+    /// Code of the order on the graphics card.
+    fn code(self) -> f32 {
+        match self {
+            TileOrder::Random => 0.0,
+            TileOrder::Diagonal => 1.0,
+            TileOrder::FromCenter => 2.0,
+        }
+    }
+}
+
+/// Shape of a shape wipe.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Shape {
+    Star { points: u32 },
+    Heart,
 }
 
 /// Line drawn along the moving edge of a wipe.
@@ -131,6 +159,59 @@ pub enum Transition {
     Pixelate { size: f32 },
     /// Ripples from `center` during the crossfade.
     Ripple { amount: f32, waves: f32, center: Center },
+    /// The pictures are two faces of a cube that turns; `direction`: where `a` goes.
+    Cube { direction: Direction },
+    /// `a` is the front of a card that turns over, `b` its back.
+    Flip { direction: Direction },
+    /// `a` opens in two doors that swing toward the viewer and uncover `b`.
+    Doors { vertical: bool },
+    /// The two pictures change places, `a` passing behind `b`.
+    Swap { direction: Direction },
+    /// `a` peels off like a page rolled on a cylinder (`radius`: fraction of the height) and
+    /// uncovers `b`; `direction`: where the page goes.
+    PageCurl { direction: Direction, radius: f32 },
+    /// The squares of a grid turn over one after the other, `b` on their back (`flip`), or
+    /// shrink away and uncover `b`.
+    Tiles { columns: u32, order: TileOrder, flip: bool },
+    /// Soft colored lights drift across the frame during the crossfade; `seed` places them.
+    LightLeak { color: Rgba, strength: f32, seed: u32 },
+    /// `a` burns away in glowing patches that uncover `b`; `size`: patches per frame height.
+    FilmBurn { color: Rgba, strength: f32, size: f32, seed: u32 },
+    /// A band of light sweeps across, the cut hidden in its glow; `angle` in degrees, `width`
+    /// fraction of the height.
+    LightSweep { angle: f32, width: f32, color: Rgba, strength: f32 },
+    /// The pictures alternate in flashes around the cut (`flashes` flashes of `b`).
+    Strobe { flashes: u32, strength: f32, color: Rgba },
+    /// `b` drops in from the side opposite `direction` and bounces on the far edge.
+    Bounce { direction: Direction, blur: f32 },
+    /// `a` stretches along an axis, `b` arrives stretched and settles.
+    Stretch { vertical: bool, amount: f32 },
+    /// Camera shake around the cut.
+    Shake { strength: f32 },
+    /// The pictures twist around `center` during the crossfade; `turns` can be negative.
+    Swirl { turns: f32, center: Center },
+    /// Lens bulge (`amount` > 0) or pinch (< 0) around `center` during the crossfade.
+    Lens { amount: f32, center: Center },
+    /// The color channels separate during the crossfade; `angle` in degrees.
+    RgbSplit { amount: f32, angle: f32 },
+    /// Organic blots of `b` spread from `center` like ink; `size`: blots per frame height.
+    Ink { size: f32, feather: f32, center: Center, border: Border, seed: u32 },
+    /// Hexagonal cells open one after the other; `size`: their width, fraction of the height.
+    Honeycomb { size: f32, from_center: bool, feather: f32, border: Border },
+    /// The pictures ripple like a liquid and `b` seeps in; `size`: waves per frame height.
+    Liquid { amount: f32, size: f32 },
+    /// Thin bands of `a` blow away in `direction`; `spread`: how far apart they leave (0 to 0.8).
+    Wind { direction: Direction, spread: f32 },
+    /// Strips of `b` slide in from both sides, one after the other.
+    Slices { vertical: bool, count: u32 },
+    /// `b` opens from `center` as a star or a heart.
+    ShapeWipe { shape: Shape, feather: f32, center: Center, border: Border },
+    /// Linear wipe with a wavy edge; `amplitude`: fraction of the height, `waves` per frame height.
+    WaveWipe { angle: f32, feather: f32, border: Border, amplitude: f32, waves: f32 },
+    /// Smooth cut: hides a jump cut (the same shot, a moment taken out) by following the motion
+    /// from one picture to the other (optical flow, [`crate::flow`]) while it dissolves them;
+    /// `amount`: how much of the motion is followed (0: a crossfade).
+    SmoothCut { amount: f32 },
 }
 
 impl Transition {
@@ -162,17 +243,18 @@ impl Transition {
                     Frame::filled(w, h, color).lerp(b, p * 2.0 - 1.0)
                 }
             }
-            Transition::LinearWipe { angle, feather, border } => {
+            Transition::LinearWipe { angle, feather, border } | Transition::WaveWipe { angle, feather, border, .. } => {
                 let (sin, cos) = angle.to_radians().sin_cos();
+                let (amp, waves, phase) = self.wave(p);
                 // Coordinates normalized by the height for a visually correct angle.
                 let aspect = wf / hf;
-                let reach = 0.5 * (cos.abs() * aspect + sin.abs());
+                let reach = 0.5 * (cos.abs() * aspect + sin.abs()) + amp;
                 let f = feather.max(1e-4);
                 let bw = border.width;
                 let edge = -reach - (f + bw) / 2.0 + p * (2.0 * reach + f + bw);
                 wipe_mix(a, b, f, border.color, |x, y| {
                     let (u, v) = ((x / wf - 0.5) * aspect, y / hf - 0.5);
-                    (edge - (u * cos + v * sin), bw)
+                    (edge - (u * cos + v * sin) + amp * (TAU * waves * (v * cos - u * sin) + phase).sin(), bw)
                 })
             }
             Transition::Iris { feather, center, border } => {
@@ -195,7 +277,7 @@ impl Transition {
                     (sweep - turn, (px / (TAU * r.max(1e-3))).min(full))
                 })
             }
-            Transition::Push { .. } | Transition::Slide { .. } | Transition::WhipPan { .. } => {
+            Transition::Push { .. } | Transition::Slide { .. } | Transition::WhipPan { .. } | Transition::Bounce { .. } => {
                 let t = self.travel(p, wf, hf).expect("a picture that moves");
                 let (mx, my) = t.margin(0);
                 let (dx, dy) = t.d;
@@ -268,8 +350,8 @@ impl Transition {
                     (p * (1.0 + f) - t) / f
                 })
             }
-            Transition::Flash { strength, color } => {
-                let f = flash_stage(strength, p);
+            Transition::Flash { color, .. } | Transition::Strobe { color, .. } => {
+                let f = self.flash(p).expect("a flash");
                 Frame::from_fn(w, h, |x, y| {
                     let c = a.get(x, y).lerp(b.get(x, y), f.m);
                     let lift = f.lift * c.a;
@@ -391,6 +473,172 @@ impl Transition {
                     a.sample_mirror(sx, sy).lerp(b.sample_mirror(sx, sy), m)
                 })
             }
+            Transition::Cube { .. } | Transition::Flip { .. } | Transition::Doors { .. } | Transition::Swap { .. } => {
+                let cards = self.cards(p, wf, hf).expect("pictures in 3D");
+                par_frame(w, h, |x, y| cards.pixel(a, b, x, y))
+            }
+            Transition::PageCurl { direction, radius } => {
+                let curl = curl_stage(direction, radius, p, wf, hf);
+                par_frame(w, h, |x, y| curl.pixel(a, b, x, y, wf, hf))
+            }
+            Transition::Tiles { columns, order, flip } => {
+                let grid = TileGrid::new(columns, order, flip, w, h);
+                par_frame(w, h, |x, y| grid.pixel(a, b, p, x, y))
+            }
+            Transition::LightLeak { color, strength, seed } => {
+                let l = leak_stage(color, strength, seed, p, wf, hf);
+                par_frame(w, h, |x, y| {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    let mut light = [0.0f32; 3];
+                    for blob in &l.blobs {
+                        let (dx, dy) = (px - blob[0], py - blob[1]);
+                        let e = (-(dx * dx + dy * dy) * blob[2]).exp();
+                        for (v, c) in light.iter_mut().zip(&blob[3..]) {
+                            *v += c * e;
+                        }
+                    }
+                    expose(a.get(x, y).lerp(b.get(x, y), l.m), light.map(|v| 1.0 - (-l.gain * v).exp()))
+                })
+            }
+            Transition::FilmBurn { color, strength, size, seed } => {
+                let (front, window) = burn_stage(p);
+                let salt = seed.wrapping_mul(4);
+                par_frame(w, h, |x, y| {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    let d = front - fbm(px / hf * size, py / hf * size, salt);
+                    let m = smooth((d / 0.3 + 0.5).clamp(0.0, 1.0));
+                    let glow = (-(d / 0.15) * (d / 0.15)).exp() * window;
+                    let hot = (-(d / 0.05) * (d / 0.05)).exp() * window;
+                    let tint = [color.r, color.g, color.b].map(|c| c * (2.0 * glow + 0.5 * window) + 1.5 * hot);
+                    expose(a.get(x, y).lerp(b.get(x, y), m), tint.map(|t| 1.0 - (-strength * t).exp()))
+                })
+            }
+            Transition::LightSweep { angle, width, color, strength } => {
+                let g = sweep_stage(angle, width, p, wf, hf);
+                let aspect = wf / hf;
+                par_frame(w, h, |x, y| {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    let (u, v) = ((px / wf - 0.5) * aspect, py / hf - 0.5);
+                    let s = g.edge - (u * g.cos + v * g.sin);
+                    let m = smooth((s / g.feather + 0.5).clamp(0.0, 1.0));
+                    let glow = (-(s / g.width) * (s / g.width)).exp() * g.env;
+                    let k = [color.r, color.g, color.b].map(|c| 1.0 - (-strength * 2.0 * glow * c).exp());
+                    expose(a.get(x, y).lerp(b.get(x, y), m), k)
+                })
+            }
+            Transition::Stretch { .. } | Transition::Shake { .. } => {
+                let (m, ta, tb) = self.affine(p, wf, hf).expect("an affine motion");
+                par_frame(w, h, |x, y| {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    let at = |t: &[f32; 6], f: &Frame| f.sample_mirror(t[0] * px + t[1] * py + t[4], t[2] * px + t[3] * py + t[5]);
+                    let ca = if m < 1.0 { at(&ta, a) } else { Rgba::TRANSPARENT };
+                    let cb = if m > 0.0 { at(&tb, b) } else { Rgba::TRANSPARENT };
+                    ca.lerp(cb, m)
+                })
+            }
+            Transition::Swirl { .. } | Transition::Lens { .. } => {
+                let warp = self.warp(p, wf, hf).expect("a radial warp");
+                par_frame(w, h, |x, y| {
+                    let (sx, sy) = warp.at(x as f32 + 0.5, y as f32 + 0.5);
+                    a.sample_mirror(sx, sy).lerp(b.sample_mirror(sx, sy), warp.m)
+                })
+            }
+            Transition::RgbSplit { amount, angle } => {
+                let s = split_stage(amount, angle, p, wf);
+                let (cx, cy) = (wf / 2.0, hf / 2.0);
+                par_frame(w, h, |x, y| {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    let (rx, ry) = (cx + (px - cx) * (1.0 + s.zoom) + s.dx, cy + (py - cy) * (1.0 + s.zoom) + s.dy);
+                    let (bx, by) = (cx + (px - cx) * (1.0 - s.zoom) - s.dx, cy + (py - cy) * (1.0 - s.zoom) - s.dy);
+                    let split = |f: &Frame| {
+                        let c = f.sample_mirror(px, py);
+                        Rgba { r: f.sample_mirror(rx, ry).r, g: c.g, b: f.sample_mirror(bx, by).b, a: c.a }
+                    };
+                    split(a).lerp(split(b), s.m)
+                })
+            }
+            Transition::Ink { size, feather, center, border, seed } => {
+                let f = feather.max(1e-4);
+                let g = InkGeometry::new(size, center, border.width, seed, wf, hf);
+                let edge = edge_at(p, f, g.bw);
+                wipe_mix(a, b, f, border.color, |x, y| (edge - g.threshold(x, y, hf), g.bw))
+            }
+            Transition::Honeycomb { size, from_center, feather, border } => {
+                let f = feather.max(1e-4);
+                let g = HexGrid::new(size, from_center, border.width, w, h);
+                par_frame(w, h, |x, y| {
+                    let (t, d) = g.at(x as i32, y as i32);
+                    let q = ((p - t * (1.0 - HEX_TIME)) / HEX_TIME).clamp(0.0, 1.0);
+                    wipe_pixel(a.get(x, y), b.get(x, y), border.color, edge_at(q, f, g.bw) - d, f, g.bw)
+                })
+            }
+            Transition::Liquid { amount, size } => {
+                let (amp, flow) = liquid_stage(amount, p, hf);
+                par_frame(w, h, |x, y| {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    let (nx, ny) = (px / hf * size, py / hf * size);
+                    let sx = px + (value_noise(nx + flow, ny, 21) - 0.5) * 2.0 * amp;
+                    let sy = py + (value_noise(nx, ny + flow, 22) - 0.5) * 2.0 * amp;
+                    let t = fbm(nx * 0.8, ny * 0.8, 40);
+                    a.sample_mirror(sx, sy).lerp(b.sample_mirror(sx, sy), smooth(((p * 1.35 - t) / 0.35).clamp(0.0, 1.0)))
+                })
+            }
+            Transition::SmoothCut { amount } => {
+                let (fw, fh) = flow_size(w, h);
+                let flow = Flow::between(&a.downscale(fw, fh), &b.downscale(fw, fh));
+                let g = Morph::new(&flow, amount, p, wf, hf);
+                par_frame(w, h, |x, y| {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    let f = g.motion(&flow, px, py);
+                    a.sample_mirror(px - p * f[0], py - p * f[1]).lerp(b.sample_mirror(px + (1.0 - p) * f[0], py + (1.0 - p) * f[1]), p)
+                })
+            }
+            Transition::Wind { direction, spread } => {
+                let g = wind_stage(direction, spread, wf, hf);
+                par_frame(w, h, |x, y| {
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    let band = if g.dx == 0.0 { x / g.band } else { y / g.band };
+                    let delay = g.spread * ((cell_noise(band, 0, 0x3c6e_f372) >> 8) as f32 / 16_777_216.0);
+                    let q = ((p - delay) / (1.0 - g.spread)).clamp(0.0, 1.0);
+                    let shift = g.travel * q * q;
+                    let (mut acc, mut cov) = (Rgba::TRANSPARENT, 0.0);
+                    // A short streak behind each band: a continuous trail (samples a few pixels
+                    // apart at most), never copies.
+                    let trail = (0.36 * shift).min(0.04 * hf);
+                    for k in 0..WIND_TAPS {
+                        let o = shift - trail * k as f32 / (WIND_TAPS - 1) as f32;
+                        let (sx, sy) = (px - g.dx * o, py - g.dy * o);
+                        acc = acc + a.sample_mirror(sx, sy);
+                        cov += if g.dx == 0.0 { cover(sy, 0.0, hf) } else { cover(sx, 0.0, wf) };
+                    }
+                    let n = 1.0 / WIND_TAPS as f32;
+                    b.get(x, y).lerp(acc.scale(n), cov * n * (1.0 - q))
+                })
+            }
+            Transition::Slices { vertical, count } => {
+                let count = count.max(1);
+                par_frame(w, h, |x, y| {
+                    let k = if vertical { x * count / w } else { y * count / h };
+                    let side = if k % 2 == 1 { -1.0 } else { 1.0 };
+                    let delay = SLICE_SPREAD * k as f32 / (count.max(2) - 1) as f32;
+                    let q = ((p - delay) / (1.0 - SLICE_SPREAD)).clamp(0.0, 1.0);
+                    let e = 1.0 - (1.0 - q) * (1.0 - q) * (1.0 - q);
+                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                    if vertical {
+                        let sy = py + (1.0 - e) * hf * side;
+                        a.get(x, y).lerp(b.sample_mirror(px, sy), cover(sy, 0.0, hf))
+                    } else {
+                        let sx = px + (1.0 - e) * wf * side;
+                        a.get(x, y).lerp(b.sample_mirror(sx, py), cover(sx, 0.0, wf))
+                    }
+                })
+            }
+            Transition::ShapeWipe { shape, feather, center, border } => {
+                let f = feather.max(1e-4);
+                let g = ShapeGeometry::new(shape, center, border.width, wf, hf);
+                let edge = edge_at(p, f, g.bw);
+                wipe_mix(a, b, f, border.color, |x, y| (edge - g.distance(x, y), g.bw))
+            }
         }
     }
 
@@ -401,7 +649,7 @@ impl Transition {
         let p = progress.clamp(0.0, 1.0);
         let (wf, hf) = (w as f32, h as f32);
         match *self {
-            Transition::Push { .. } | Transition::Slide { .. } | Transition::WhipPan { .. } => {
+            Transition::Push { .. } | Transition::Slide { .. } | Transition::WhipPan { .. } | Transition::Bounce { .. } => {
                 let t = self.travel(p, wf, hf).expect("a picture that moves");
                 let (mx, my) = t.margin(0);
                 let last = t.levels.len() - 1;
@@ -478,6 +726,10 @@ impl Transition {
                 let s = (p * PI).sin().max(0.0);
                 (direction, smooth(smooth(p)), blur * 0.35 * s * s, Moving::Both)
             }
+            Transition::Bounce { direction, blur } => {
+                let (e, speed) = bounce(p);
+                (direction, e, blur * 0.04 * speed, Moving::B)
+            }
             _ => return None,
         };
         // The trail never reaches before the start or past the end: the far edges of the
@@ -505,9 +757,12 @@ impl Transition {
         let params = match *self {
             Transition::CrossFade => vec![0.0, progress],
             Transition::DipToColor { color } => vec![1.0, progress, color.r, color.g, color.b, color.a],
-            Transition::LinearWipe { angle, feather, border } => {
+            Transition::LinearWipe { angle, feather, border } | Transition::WaveWipe { angle, feather, border, .. } => {
                 let (sin, cos) = angle.to_radians().sin_cos();
-                with_color(vec![2.0, progress, sin, cos, feather, border.width], border.color)
+                let (amp, waves, phase) = self.wave(p);
+                let mut params = with_color(vec![2.0, progress, sin, cos, feather, border.width], border.color);
+                params.extend([amp, waves, phase]);
+                params
             }
             Transition::Iris { feather, center, border } => {
                 let g = iris_geometry(center, border.width, wf, hf);
@@ -518,7 +773,7 @@ impl Transition {
                 let (full, px) = clock_border(border.width, hf);
                 with_color(vec![4.0, progress, feather, cx, cy, full, px], border.color)
             }
-            Transition::Push { .. } | Transition::Slide { .. } | Transition::WhipPan { .. } => {
+            Transition::Push { .. } | Transition::Slide { .. } | Transition::WhipPan { .. } | Transition::Bounce { .. } => {
                 let t = self.travel(p, wf, hf).expect("a picture that moves");
                 let (mx, my) = t.margin(0);
                 let moving = match t.moving {
@@ -538,8 +793,8 @@ impl Transition {
             // The blur comes first (see `blur_stage`), then a crossfade.
             Transition::BlurDissolve { .. } => vec![0.0, self.blur_stage(p, h).map_or(p, |s| s.1)],
             Transition::NoiseDissolve { grain, feather } => vec![9.0, progress, grain_cell(grain, hf) as f32, feather],
-            Transition::Flash { strength, color } => {
-                let f = flash_stage(strength, p);
+            Transition::Flash { color, .. } | Transition::Strobe { color, .. } => {
+                let f = self.flash(p).expect("a flash");
                 vec![10.0, progress, f.gain, f.m, color.r, color.g, color.b, f.lift]
             }
             Transition::CenterWipe { opening, feather, center, border } => {
@@ -594,8 +849,226 @@ impl Transition {
                 let (cx, cy) = center_px(center, wf, hf);
                 vec![21.0, progress, amp, phase, waves, m, cx, cy]
             }
+            Transition::Cube { .. } | Transition::Flip { .. } | Transition::Doors { .. } | Transition::Swap { .. } => {
+                let cards = self.cards(p, wf, hf).expect("pictures in 3D");
+                let (back, opacity) = match cards.back {
+                    None => (0.0, 0.0),
+                    Some((Side::A, k)) => (1.0, k),
+                    Some((Side::B, k)) => (2.0, k),
+                };
+                let table = cards
+                    .cards
+                    .iter()
+                    .flat_map(|c| [flag(c.src == Side::B), c.shade, c.opacity].into_iter().chain(c.clip).chain(c.h))
+                    .collect();
+                return (vec![22.0, progress, cards.cards.len() as f32, flag(cards.over), back, opacity], table);
+            }
+            Transition::PageCurl { direction, radius } => {
+                let c = curl_stage(direction, radius, p, wf, hf);
+                vec![23.0, progress, c.dx, c.dy, c.c, c.r, c.shadow]
+            }
+            Transition::Tiles { columns, order, flip } => {
+                let g = TileGrid::new(columns, order, flip, w, h);
+                vec![24.0, progress, g.cell as f32, flag(flip), order.code(), g.cols as f32, g.rows as f32]
+            }
+            Transition::LightLeak { color, strength, seed } => {
+                let l = leak_stage(color, strength, seed, p, wf, hf);
+                let mut params = vec![25.0, progress, l.m, l.gain];
+                params.extend(l.blobs.iter().flatten());
+                params
+            }
+            Transition::FilmBurn { color, strength, size, seed } => {
+                let (front, window) = burn_stage(p);
+                vec![26.0, progress, front, window, strength, size, seed.wrapping_mul(4) as f32, color.r, color.g, color.b]
+            }
+            Transition::LightSweep { angle, width, color, strength } => {
+                let g = sweep_stage(angle, width, p, wf, hf);
+                vec![27.0, progress, g.sin, g.cos, g.edge, g.width, g.feather, g.env, strength, color.r, color.g, color.b]
+            }
+            Transition::Stretch { .. } | Transition::Shake { .. } => {
+                let (m, ta, tb) = self.affine(p, wf, hf).expect("an affine motion");
+                let mut params = vec![28.0, progress, m];
+                params.extend(ta);
+                params.extend(tb);
+                params
+            }
+            Transition::Swirl { .. } | Transition::Lens { .. } => {
+                let r = self.warp(p, wf, hf).expect("a radial warp");
+                vec![29.0, progress, r.twist, r.k, r.radius, r.m, r.cx, r.cy]
+            }
+            Transition::RgbSplit { amount, angle } => {
+                let s = split_stage(amount, angle, p, wf);
+                vec![30.0, progress, s.dx, s.dy, s.zoom, s.m, wf / 2.0, hf / 2.0]
+            }
+            Transition::Ink { size, feather, center, border, seed } => {
+                let g = InkGeometry::new(size, center, border.width, seed, wf, hf);
+                with_color(vec![31.0, progress, g.size, g.salt as f32, feather, g.cx, g.cy, g.inv_reach, g.bw], border.color)
+            }
+            Transition::Honeycomb { size, from_center, feather, border } => {
+                let g = HexGrid::new(size, from_center, border.width, w, h);
+                with_color(vec![32.0, progress, g.dx as f32, g.dy as f32, flag(from_center), feather, g.bw, g.inv_far], border.color)
+            }
+            Transition::Liquid { amount, size } => {
+                let (amp, flow) = liquid_stage(amount, p, hf);
+                vec![33.0, progress, amp, size, flow]
+            }
+            Transition::Wind { direction, spread } => {
+                let g = wind_stage(direction, spread, wf, hf);
+                vec![34.0, progress, g.dx, g.dy, g.band as f32, g.spread, g.travel]
+            }
+            Transition::Slices { vertical, count } => vec![35.0, progress, flag(vertical), count.max(1) as f32, SLICE_SPREAD],
+            Transition::ShapeWipe { shape, feather, center, border } => {
+                let g = ShapeGeometry::new(shape, center, border.width, wf, hf);
+                with_color(vec![36.0, progress, g.code, g.points, g.ratio, feather, g.cx, g.cy, g.inv_reach, g.bw], border.color)
+            }
+            // Without its flow, a crossfade: the GPU engine estimates the flow first
+            // (`flow_grid`), then calls `flow_params`.
+            Transition::SmoothCut { .. } => vec![0.0, progress],
         };
         (params, Vec::new())
+    }
+
+    /// The grid of the optical flow this transition follows, for frames of `w × h` (the smooth
+    /// cut); `None` for the others.
+    pub fn flow_grid(&self, w: u32, h: u32) -> Option<(u32, u32)> {
+        matches!(self, Transition::SmoothCut { .. }).then(|| flow_size(w, h))
+    }
+
+    /// Settings and table of the `transition` kernel for a transition that follows `flow`
+    /// (estimated between both pictures reduced to [`Transition::flow_grid`]).
+    pub fn flow_params(&self, progress: f32, flow: &Flow) -> (Vec<f32>, Vec<f32>) {
+        let amount = match *self {
+            Transition::SmoothCut { amount } => amount,
+            _ => 0.0,
+        };
+        (vec![37.0, progress, flow.width as f32, flow.height as f32, amount * flow.trust], flow.table())
+    }
+
+    /// Wave wipe: (amplitude, waves, phase) of its edge; nothing for a straight wipe.
+    fn wave(&self, p: f32) -> (f32, f32, f32) {
+        match *self {
+            Transition::WaveWipe { amplitude, waves, .. } => (amplitude, waves, p * TAU * 1.5),
+            _ => (0.0, 0.0, 0.0),
+        }
+    }
+
+    /// Flash and strobe: the exposure and the cut at one instant.
+    fn flash(&self, p: f32) -> Option<FlashStage> {
+        match *self {
+            Transition::Flash { strength, .. } => Some(flash_stage(strength, p)),
+            Transition::Strobe { flashes, strength, .. } => Some(strobe_stage(flashes, strength, p)),
+            _ => None,
+        }
+    }
+
+    /// Stretch and shake: how much of `b`, and where each picture is read (`[a, b, c, d, e, f]`:
+    /// x' = a·x + b·y + e, y' = c·x + d·y + f, for the pixel center (x, y)).
+    fn affine(&self, p: f32, wf: f32, hf: f32) -> Option<(f32, [f32; 6], [f32; 6])> {
+        let (cx, cy) = (wf / 2.0, hf / 2.0);
+        match *self {
+            Transition::Stretch { vertical, amount } => {
+                let s = smooth(p);
+                let stretch = |z: f32| {
+                    if vertical { [1.0, 0.0, 0.0, 1.0 / z, 0.0, cy - cy / z] } else { [1.0 / z, 0.0, 0.0, 1.0, cx - cx / z, 0.0] }
+                };
+                let m = smooth(((p - 0.5) * 4.0 + 0.5).clamp(0.0, 1.0));
+                Some((m, stretch(1.0 + amount * s), stretch(1.0 + amount * (1.0 - s))))
+            }
+            Transition::Shake { strength } => {
+                let env = (p * PI).sin().max(0.0);
+                // Smooth random values that change 16 times during the transition.
+                let t = p * 16.0;
+                let k = t.floor() as u32;
+                let f = smooth(t - k as f32);
+                let wobble = |salt: u32| {
+                    let at = |i: u32| (cell_noise(i, salt, 0x1b87_3593) >> 8) as f32 / 8_388_608.0 - 1.0;
+                    at(k) + (at(k + 1) - at(k)) * f
+                };
+                let amp = strength * env;
+                let (tx, ty, angle) = (wobble(1) * 0.06 * hf * amp, wobble(2) * 0.06 * hf * amp, wobble(3) * 0.06 * amp);
+                let scale = 1.0 + 0.1 * amp;
+                let (sin, cos) = angle.sin_cos();
+                let (m0, m1, m2, m3) = (cos / scale, sin / scale, -sin / scale, cos / scale);
+                let (ox, oy) = (cx + tx, cy + ty);
+                let t = [m0, m1, m2, m3, cx - m0 * ox - m1 * oy, cy - m2 * ox - m3 * oy];
+                Some((smooth(((p - 0.5) * 6.0 + 0.5).clamp(0.0, 1.0)), t, t))
+            }
+            _ => None,
+        }
+    }
+
+    /// Swirl and lens at one instant.
+    fn warp(&self, p: f32, wf: f32, hf: f32) -> Option<Warp> {
+        let env = (p * PI).sin().max(0.0);
+        let (twist, k, center, m) = match *self {
+            Transition::Swirl { turns, center } => (turns * TAU * env, 0.0, center, smooth(((p - 0.5) * 2.0 + 0.5).clamp(0.0, 1.0))),
+            Transition::Lens { amount, center } => (0.0, amount * 0.7 * env, center, smooth(((p - 0.5) * 3.0 + 0.5).clamp(0.0, 1.0))),
+            _ => return None,
+        };
+        let (cx, cy) = center_px(center, wf, hf);
+        Some(Warp { twist, k, radius: far_corner(cx, cy, wf, hf), m, cx, cy })
+    }
+
+    /// Cube, flip, doors and swap at one instant.
+    fn cards(&self, p: f32, wf: f32, hf: f32) -> Option<Cards> {
+        let lift = (p * PI).sin().max(0.0);
+        let e = smooth(p);
+        let across = [0.0, 1.0, 0.0];
+        match *self {
+            Transition::Cube { direction } => {
+                let (sp, s) = Space::of(direction, wf, hf);
+                let (l, m) = sp.sides();
+                // Pushed back a little while it turns: its edge stays behind the screen.
+                let c = [0.0, 0.0, l / 2.0 + 0.3 * l * lift];
+                let t = s * FRAC_PI_2 * e;
+                let at = |v: V3| add3(c, turn(t, v));
+                let face_a = sp.card(Side::A, at([-l / 2.0, -m / 2.0, -l / 2.0]), turn(t, [1.0, 0.0, 0.0]), across, NO_CLIP, 1.0);
+                let face_b = sp.card(Side::B, at([s * l / 2.0, -m / 2.0, -s * l / 2.0]), turn(t, [0.0, 0.0, s]), across, NO_CLIP, 1.0);
+                Some(Cards { cards: face_a.into_iter().chain(face_b).collect(), over: false, back: None })
+            }
+            Transition::Flip { direction } => {
+                let (sp, s) = Space::of(direction, wf, hf);
+                let (l, m) = sp.sides();
+                let c = [0.0, 0.0, 0.5 * l * lift];
+                let t = s * PI * e;
+                let at = |v: V3| add3(c, turn(t, v));
+                let front = sp.card(Side::A, at([-l / 2.0, -m / 2.0, 0.0]), turn(t, [1.0, 0.0, 0.0]), across, NO_CLIP, 1.0);
+                let back = sp.card(Side::B, at([l / 2.0, -m / 2.0, 0.0]), turn(t, [-1.0, 0.0, 0.0]), across, NO_CLIP, 1.0);
+                Some(Cards { cards: front.into_iter().chain(back).collect(), over: false, back: None })
+            }
+            Transition::Doors { vertical } => {
+                let sp = Space { vertical, w: wf, h: hf };
+                let (l, m) = sp.sides();
+                // Each door turns on its hinge, at an edge of the frame, and swings away from the
+                // viewer: its inner edge shrinks into the distance. Open at a right angle, a door
+                // would still show on the side, like the wall of a corridor: it ends a little
+                // further, along the line from the camera to its hinge (then seen from behind,
+                // it is no longer drawn).
+                let open = FRAC_PI_2 + (l / 2.0 / (CAMERA * wf.max(hf))).atan() + 0.01;
+                let (sin, cos) = (open * e).sin_cos();
+                let left = sp.card(Side::A, [-l / 2.0, -m / 2.0, 0.0], [cos, 0.0, sin], across, [NO_CLIP[0], l / 2.0], 1.0);
+                let right = sp.card(Side::A, [l / 2.0 - l * cos, -m / 2.0, l * sin], [cos, 0.0, -sin], across, [l / 2.0, NO_CLIP[1]], 1.0);
+                // `b` comes in under them (unseen behind opaque doors, it keeps a transparent
+                // `a` from showing it at once).
+                Some(Cards { cards: left.into_iter().chain(right).collect(), over: false, back: Some((Side::B, smooth((p * 5.0).min(1.0)))) })
+            }
+            Transition::Swap { direction } => {
+                let (sp, s) = Space::of(direction, wf, hf);
+                let (l, m) = sp.sides();
+                // `a` goes back on one side, `b` comes forward from the other; they pass each other
+                // at the middle, turned toward each other.
+                let card = |src: Side, side: f32, z: f32, opacity: f32| {
+                    let t = -side * s * 0.4 * lift;
+                    let c = [side * s * 0.55 * l * lift, 0.0, z];
+                    sp.card(src, add3(c, turn(t, [-l / 2.0, -m / 2.0, 0.0])), turn(t, [1.0, 0.0, 0.0]), across, NO_CLIP, opacity)
+                };
+                let a = card(Side::A, -1.0, 0.5 * l * lift * (0.5 + e), (4.0 * (1.0 - p)).min(1.0));
+                let b = card(Side::B, 1.0, 0.5 * l * lift * (1.5 - e), (4.0 * p).min(1.0));
+                let cards = if p >= 0.5 { [a, b] } else { [b, a] };
+                Some(Cards { cards: cards.into_iter().flatten().collect(), over: true, back: None })
+            }
+            _ => None,
+        }
     }
 }
 
@@ -962,6 +1435,671 @@ fn ripple_stage(amount: f32, p: f32, hf: f32) -> (f32, f32, f32) {
     (amount * 0.04 * hf * (p * PI).sin().max(0.0), p * TAU * 2.0, smooth(p))
 }
 
+/// Value noise in [0, 1): smooth between random values on the integer grid (`value_noise` in
+/// WGSL); `x`, `y` ≥ 0.
+fn value_noise(x: f32, y: f32, salt: u32) -> f32 {
+    let (xi, yi) = (x.floor(), y.floor());
+    let (ux, uy) = (smooth(x - xi), smooth(y - yi));
+    let (ix, iy) = (xi as u32, yi as u32);
+    let at = |i: u32, j: u32| (cell_noise(i, j, salt) >> 8) as f32 / 16_777_216.0;
+    let (h00, h10, h01, h11) = (at(ix, iy), at(ix + 1, iy), at(ix, iy + 1), at(ix + 1, iy + 1));
+    let top = h00 + (h10 - h00) * ux;
+    let bottom = h01 + (h11 - h01) * ux;
+    top + (bottom - top) * uy
+}
+
+/// Three octaves of value noise, in [0, 1) (`fbm` in WGSL).
+fn fbm(x: f32, y: f32, salt: u32) -> f32 {
+    (value_noise(x, y, salt)
+        + 0.5 * value_noise(2.0 * x + 5.3, 2.0 * y + 1.7, salt.wrapping_add(1))
+        + 0.25 * value_noise(4.0 * x + 11.1, 4.0 * y + 7.9, salt.wrapping_add(2)))
+        / 1.75
+}
+
+/// Light added to `c`: each channel goes toward white by `k` (0 to 1), as a screen blend would.
+fn expose(c: Rgba, k: [f32; 3]) -> Rgba {
+    Rgba { r: c.r + k[0] * (c.a - c.r), g: c.g + k[1] * (c.a - c.g), b: c.b + k[2] * (c.a - c.b), a: c.a }
+}
+
+/// How much of a pixel centered at `v` lies between `from` and `to`: a ramp one pixel wide at
+/// each end (`cover` in WGSL).
+fn cover(v: f32, from: f32, to: f32) -> f32 {
+    ((v - from).min(to - v) + 0.5).clamp(0.0, 1.0)
+}
+
+type V3 = [f32; 3];
+
+fn add3(a: V3, b: V3) -> V3 {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+fn dot3(a: V3, b: V3) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross3(a: V3, b: V3) -> V3 {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+/// `v` turned by `angle` (radians) around the axis across the motion: a positive angle brings
+/// the end of the motion axis toward the viewer.
+fn turn(angle: f32, v: V3) -> V3 {
+    let (s, c) = angle.sin_cos();
+    [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]
+}
+
+/// The 3D transitions are seen from `CAMERA` × the longest side of the frame, in front of its
+/// center.
+const CAMERA: f32 = 2.2;
+
+/// No limit to the part of a picture a card shows.
+const NO_CLIP: [f32; 2] = [-1e9, 1e9];
+
+/// Inverse of a 3 × 3 matrix, row by row (None if it is singular).
+fn invert3(m: [[f32; 3]; 3]) -> Option<[f32; 9]> {
+    let m = m.map(|r| r.map(f64::from));
+    let cof = [m[1][1] * m[2][2] - m[1][2] * m[2][1], m[1][2] * m[2][0] - m[1][0] * m[2][2], m[1][0] * m[2][1] - m[1][1] * m[2][0]];
+    let det = m[0][0] * cof[0] + m[0][1] * cof[1] + m[0][2] * cof[2];
+    let size = m.iter().flatten().fold(0.0f64, |s, v| s.max(v.abs()));
+    if !det.is_finite() || det.abs() <= 1e-9 * size * size * size {
+        return None;
+    }
+    let adj = [
+        cof[0],
+        m[0][2] * m[2][1] - m[0][1] * m[2][2],
+        m[0][1] * m[1][2] - m[0][2] * m[1][1],
+        cof[1],
+        m[0][0] * m[2][2] - m[0][2] * m[2][0],
+        m[0][2] * m[1][0] - m[0][0] * m[1][2],
+        cof[2],
+        m[0][1] * m[2][0] - m[0][0] * m[2][1],
+        m[0][0] * m[1][1] - m[0][1] * m[1][0],
+    ];
+    Some(adj.map(|v| (v / det) as f32))
+}
+
+/// A picture placed in 3D (cube, flip, doors, swap): `card_pixel` in WGSL.
+#[derive(Clone, Copy, Debug)]
+struct Card {
+    src: Side,
+    /// Brightness: 1 when it faces the viewer.
+    shade: f32,
+    opacity: f32,
+    /// The part of the picture it shows: x from, to, then y from, to (pixels).
+    clip: [f32; 4],
+    /// From the frame to the picture, row by row: (x', y', w) = H·(x, y, 1) for the pixel
+    /// center (x, y), and the picture is read at (x'/w, y'/w).
+    h: [f32; 9],
+}
+
+impl Card {
+    fn pixel(&self, src: &Frame, x: f32, y: f32) -> Rgba {
+        let h = &self.h;
+        let w = h[6] * x + h[7] * y + h[8];
+        if w <= 1e-6 {
+            return Rgba::TRANSPARENT;
+        }
+        let (px, py) = ((h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w);
+        if !(px.abs() < 1e6 && py.abs() < 1e6) {
+            return Rgba::TRANSPARENT;
+        }
+        let c = src.sample(px, py);
+        let k = cover(px, self.clip[0], self.clip[1]) * cover(py, self.clip[2], self.clip[3]) * self.opacity;
+        let s = self.shade * k;
+        Rgba { r: c.r * s, g: c.g * s, b: c.b * s, a: c.a * k }
+    }
+}
+
+/// The pictures of a 3D transition at one instant.
+struct Cards {
+    /// From the farthest to the nearest.
+    cards: Vec<Card>,
+    /// Laid over each other, or added: faces that meet at an edge then leave no seam.
+    over: bool,
+    /// The picture under the cards, and its opacity.
+    back: Option<(Side, f32)>,
+}
+
+impl Cards {
+    fn pixel(&self, a: &Frame, b: &Frame, x: u32, y: u32) -> Rgba {
+        let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+        let frame = |side: Side| if side == Side::A { a } else { b };
+        let mut acc = Rgba::TRANSPARENT;
+        for card in &self.cards {
+            let c = card.pixel(frame(card.src), px, py);
+            acc = if self.over { c.over(acc) } else { acc + c };
+        }
+        match self.back {
+            Some((side, k)) => acc.over(frame(side).get(x, y).scale(k)),
+            None => acc,
+        }
+    }
+}
+
+/// Where a 3D transition is built: along its motion (the width of the frame, or its height when
+/// `vertical`), across it, and in depth (away from the viewer), from the center of the frame, in
+/// pixels.
+struct Space {
+    vertical: bool,
+    w: f32,
+    h: f32,
+}
+
+impl Space {
+    /// The space of a motion toward `direction`, and its sign: 1 when `a` leaves toward the left
+    /// or the top.
+    fn of(direction: Direction, w: f32, h: f32) -> (Space, f32) {
+        let (vertical, sign) = match direction {
+            Direction::Left | Direction::UpLeft | Direction::DownLeft => (false, 1.0),
+            Direction::Right | Direction::UpRight | Direction::DownRight => (false, -1.0),
+            Direction::Up => (true, 1.0),
+            Direction::Down => (true, -1.0),
+        };
+        (Space { vertical, w, h }, sign)
+    }
+
+    /// Lengths along the motion and across it.
+    fn sides(&self) -> (f32, f32) {
+        if self.vertical { (self.h, self.w) } else { (self.w, self.h) }
+    }
+
+    /// From this space to the frame's (x, y, z).
+    fn frame(&self, v: V3) -> V3 {
+        if self.vertical { [v[1], v[0], v[2]] } else { v }
+    }
+
+    /// A picture in this space: its pixel (0, 0) at `o`, then `um` per pixel along the motion and
+    /// `un` across it; it shows its pixels from `clip[0]` to `clip[1]` along the motion. None when
+    /// it is seen edge-on or from behind.
+    fn card(&self, src: Side, o: V3, um: V3, un: V3, clip: [f32; 2], opacity: f32) -> Option<Card> {
+        let (o, um, un) = (self.frame(o), self.frame(um), self.frame(un));
+        let (u, v, clip) = if self.vertical {
+            (un, um, [NO_CLIP[0], NO_CLIP[1], clip[0], clip[1]])
+        } else {
+            (um, un, [clip[0], clip[1], NO_CLIP[0], NO_CLIP[1]])
+        };
+        let d = CAMERA * self.w.max(self.h);
+        let n = cross3(u, v);
+        let to_eye = [-o[0], -o[1], -d - o[2]];
+        let facing = -dot3(n, to_eye) / (dot3(n, n) * dot3(to_eye, to_eye)).sqrt();
+        if facing.is_nan() || facing <= 1e-3 {
+            return None;
+        }
+        // Frame ← picture: (x·w, y·w, w) = M·(px, py, 1), w the depth from the eye.
+        let (cx, cy) = (self.w / 2.0, self.h / 2.0);
+        let depth = o[2] + d;
+        let h = invert3([
+            [d * u[0] + cx * u[2], d * v[0] + cx * v[2], d * o[0] + cx * depth],
+            [d * u[1] + cy * u[2], d * v[1] + cy * v[2], d * o[1] + cy * depth],
+            [u[2], v[2], depth],
+        ])?;
+        Some(Card { src, shade: 0.4 + 0.6 * n[2].abs() / dot3(n, n).sqrt(), opacity, clip, h })
+    }
+}
+
+/// Page curl at one instant: the direction the page goes (unit), where the fold is along it
+/// (pixels from the center of the frame), the radius of the roll, and the strength of its shadow.
+struct Curl {
+    dx: f32,
+    dy: f32,
+    c: f32,
+    r: f32,
+    shadow: f32,
+}
+
+fn curl_stage(direction: Direction, radius: f32, p: f32, wf: f32, hf: f32) -> Curl {
+    let (ox, oy) = direction.offset(wf, hf);
+    let n = (ox * ox + oy * oy).sqrt();
+    let (dx, dy) = (ox / n, oy / n);
+    let reach = (dx.abs() * wf + dy.abs() * hf) / 2.0;
+    let r = (radius * hf).max(1.0);
+    // From the edge where the page starts to lift, until the roll has left the frame.
+    let c = -reach + smooth(p) * (2.0 * reach + r);
+    let shadow = ((c + reach) / r).clamp(0.0, 1.0) * ((reach + r - c) / r).clamp(0.0, 1.0);
+    Curl { dx, dy, c, r, shadow }
+}
+
+impl Curl {
+    /// The part of the page already lifted (before the fold) is rolled on a cylinder, then lies
+    /// on top of the rest, face down.
+    fn pixel(&self, a: &Frame, b: &Frame, x: u32, y: u32, wf: f32, hf: f32) -> Rgba {
+        let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+        let s = (px - wf / 2.0) * self.dx + (py - hf / 2.0) * self.dy;
+        // The point of the page that lay at `u` along the motion before it lifted.
+        let page = |u: f32| a.sample(px + (u - s) * self.dx, py + (u - s) * self.dy);
+        if s >= self.c {
+            return paper_back(page(2.0 * self.c - PI * self.r - s), 1.0).over(a.get(x, y));
+        }
+        let k = 1.0 - 0.5 * self.shadow * (-(self.c - self.r - s).max(0.0) / (0.5 * self.r)).exp();
+        let under = b.get(x, y);
+        let mut out = Rgba { r: under.r * k, g: under.g * k, b: under.b * k, a: under.a };
+        // On the roll: the front of the page underneath, its back on top.
+        let cov = (s - (self.c - self.r) + 0.5).clamp(0.0, 1.0);
+        if cov > 0.0 {
+            let t = ((self.c - s) / self.r).min(1.0).asin();
+            let front = page(self.c - self.r * t);
+            let k = (0.6 + 0.4 * t.cos()) * cov;
+            out = Rgba { r: front.r * k, g: front.g * k, b: front.b * k, a: front.a * cov }.over(out);
+            let t2 = PI - t;
+            out = paper_back(page(self.c - self.r * t2), 0.6 - 0.4 * t2.cos()).scale(cov).over(out);
+        }
+        out
+    }
+}
+
+/// The back of a page: its picture seen through white paper (`paper_back` in WGSL).
+fn paper_back(c: Rgba, shade: f32) -> Rgba {
+    let paper = |v: f32| (v * 0.35 + 0.6 * c.a) * shade;
+    Rgba { r: paper(c.r), g: paper(c.g), b: paper(c.b), a: c.a }
+}
+
+/// Tiles: how long one takes to turn over or shrink, as a fraction of the transition.
+const TILE_TIME: f32 = 0.4;
+/// Turning tiles: the distance of the camera of each one, in tiles (`case 24` in WGSL).
+const TILE_CAMERA: f32 = 2.0;
+
+/// The squares of tile transitions.
+struct TileGrid {
+    cell: u32,
+    cols: u32,
+    rows: u32,
+    order: TileOrder,
+    flip: bool,
+}
+
+impl TileGrid {
+    fn new(columns: u32, order: TileOrder, flip: bool, w: u32, h: u32) -> TileGrid {
+        let cell = checker_cell(columns, w as f32);
+        TileGrid { cell, cols: w.div_ceil(cell), rows: h.div_ceil(cell), order, flip }
+    }
+
+    /// When the tile (tx, ty) starts, from 0 to 1 (`tile_start` in WGSL).
+    fn start(&self, tx: u32, ty: u32) -> f32 {
+        match self.order {
+            TileOrder::Random => (cell_noise(tx, ty, 0x2c1b_3c6d) >> 8) as f32 / 16_777_216.0,
+            TileOrder::Diagonal => (tx + ty) as f32 / ((self.cols + self.rows).max(3) - 2) as f32,
+            TileOrder::FromCenter => {
+                let (u, v) = (tx as f32 + 0.5 - self.cols as f32 / 2.0, ty as f32 + 0.5 - self.rows as f32 / 2.0);
+                let (fu, fv) = (self.cols as f32 / 2.0, self.rows as f32 / 2.0);
+                ((u * u + v * v).sqrt() / (fu * fu + fv * fv).sqrt()).min(1.0)
+            }
+        }
+    }
+
+    fn pixel(&self, a: &Frame, b: &Frame, p: f32, x: u32, y: u32) -> Rgba {
+        let (tx, ty) = (x / self.cell, y / self.cell);
+        let q = ((p - self.start(tx, ty) * (1.0 - TILE_TIME)) / TILE_TIME).clamp(0.0, 1.0);
+        let cell = self.cell as f32;
+        let half = cell / 2.0;
+        let (cx, cy) = ((tx as f32 + 0.5) * cell, (ty as f32 + 0.5) * cell);
+        let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+        if self.flip {
+            // Turns around its vertical axis, seen in perspective from its own camera and pushed
+            // back as it turns so that it never leaves its square: its left edge keeps its
+            // height, the right one goes away; darker as it turns, then its other side.
+            let th = PI * smooth(q);
+            let (s, k) = (th.sin(), th.cos());
+            let ak = k.abs();
+            let d = TILE_CAMERA * cell;
+            let (u, v) = (px - cx, py - cy);
+            let den = k * d - u * s;
+            if den.abs() < 1e-6 {
+                return Rgba::TRANSPARENT;
+            }
+            // Where on the tile (from its center) the pixel lands, and the tile's edges on screen.
+            let xs = u * (d + half * s) / den;
+            let depth = d + half * s + xs.clamp(-half, half) * s;
+            let ys = v * depth / d;
+            let (e1, e2) = (-half * k, half * k * d / (d + 2.0 * half * s));
+            let yh = half * d / depth;
+            let cov = cover(u, e1.min(e2), e1.max(e2)) * cover(v, -yh, yh) * (ak * cell).clamp(0.0, 1.0);
+            if cov <= 0.0 {
+                return Rgba::TRANSPARENT;
+            }
+            let c = if k >= 0.0 { a.sample(cx + xs, cy + ys) } else { b.sample(cx - xs, cy + ys) };
+            let sh = (0.55 + 0.45 * ak) * cov;
+            Rgba { r: c.r * sh, g: c.g * sh, b: c.b * sh, a: c.a * cov }
+        } else {
+            let k = 1.0 - smooth(q);
+            let cov = (half * k - (px - cx).abs() + 0.5).clamp(0.0, 1.0) * (half * k - (py - cy).abs() + 0.5).clamp(0.0, 1.0) * (k * cell).clamp(0.0, 1.0);
+            if cov <= 0.0 {
+                return b.get(x, y);
+            }
+            b.get(x, y).lerp(a.sample(cx + (px - cx) / k, cy + (py - cy) / k), cov)
+        }
+    }
+}
+
+/// Light leak at one instant: how much of `b`, the strength of the light, and three soft lights
+/// (center x, y in pixels, 1 / radius², color).
+struct LeakStage {
+    m: f32,
+    gain: f32,
+    blobs: [[f32; 6]; 3],
+}
+
+fn leak_stage(color: Rgba, strength: f32, seed: u32, p: f32, wf: f32, hf: f32) -> LeakStage {
+    let env = (p * PI).sin().max(0.0);
+    let rnd = |k: u32| (cell_noise(seed, k, 0x6a09_e667) >> 8) as f32 / 16_777_216.0;
+    let c = [color.r, color.g, color.b];
+    // The color, a deeper shade of it, and a hot one close to white.
+    let tints = [c, [c[0] * 0.8, c[1] * 0.48, c[2] * 0.36], c.map(|v| (v + 1.0) * 0.3)];
+    let blobs = std::array::from_fn(|i| {
+        let k = 4 * i as u32;
+        // Each light drifts sideways.
+        let x = wf * (0.15 + 0.7 * rnd(k)) + wf * 1.4 * (rnd(k + 1) - 0.5) * (p - 0.5);
+        let y = hf * (0.15 + 0.7 * rnd(k + 2));
+        let radius = hf * (0.3 + 0.35 * rnd(k + 3));
+        let t = tints[i];
+        [x, y, 1.0 / (radius * radius), t[0], t[1], t[2]]
+    });
+    LeakStage { m: smooth(((p - 0.5) * 2.5 + 0.5).clamp(0.0, 1.0)), gain: 2.5 * strength * env * env, blobs }
+}
+
+/// Film burn at one instant: (where the burning front is on the heat field, from below 0 to above
+/// 1; how strong the glow is).
+fn burn_stage(p: f32) -> (f32, f32) {
+    (-0.2 + 1.4 * p, (p * PI).sin().max(0.0))
+}
+
+/// Light sweep at one instant, in the coordinates of a linear wipe (fractions of the height).
+struct SweepStage {
+    sin: f32,
+    cos: f32,
+    edge: f32,
+    width: f32,
+    feather: f32,
+    env: f32,
+}
+
+fn sweep_stage(angle: f32, width: f32, p: f32, wf: f32, hf: f32) -> SweepStage {
+    let (sin, cos) = angle.to_radians().sin_cos();
+    let width = width.max(1e-3);
+    let feather = 1.2 * width;
+    let reach = 0.5 * (cos.abs() * wf / hf + sin.abs());
+    // The glow starts and ends off the picture.
+    let margin = (feather / 2.0).max(2.5 * width);
+    SweepStage { sin, cos, edge: -reach - margin + p * 2.0 * (reach + margin), width, feather, env: (4.0 * (p * PI).sin()).clamp(0.0, 1.0) }
+}
+
+/// Strobe: the flashes fill the middle 60 % of the transition, one at each cut, and `b` shows
+/// between every other pair of cuts.
+fn strobe_stage(flashes: u32, strength: f32, p: f32) -> FlashStage {
+    let segments = (2 * flashes.max(1) - 1) as f32;
+    let t = (p - 0.2) / 0.6;
+    if !(0.0..1.0).contains(&t) {
+        return FlashStage { gain: 0.0, lift: 0.0, m: if t >= 1.0 { 1.0 } else { 0.0 } };
+    }
+    let k = (t * segments).floor();
+    // Each cut flashes, then the light falls off.
+    let fall = 1.0 - (t * segments - k);
+    let f3 = fall * fall * fall;
+    FlashStage { gain: (strength * 1.5 * f3).exp2() - 1.0, lift: 0.3 * strength * f3 * f3, m: if (k as u32) % 2 == 0 { 1.0 } else { 0.0 } }
+}
+
+/// Falls and bounces three times on the far edge: (position from 0 to 1, speed).
+fn bounce(t: f32) -> (f32, f32) {
+    const N: f32 = 7.5625;
+    const D: f32 = 2.75;
+    let (c, rest) = if t < 1.0 / D {
+        (0.0, 0.0)
+    } else if t < 2.0 / D {
+        (1.5 / D, 0.75)
+    } else if t < 2.5 / D {
+        (2.25 / D, 0.9375)
+    } else {
+        (2.625 / D, 0.984_375)
+    };
+    let u = t - c;
+    (N * u * u + rest, (2.0 * N * u).abs())
+}
+
+/// Swirl and lens: each pixel reads the pictures turned by `twist` × (1 − r/R)² and pulled toward
+/// the center by `k` × (1 − (r/R)²), r being its distance from the center and R the farthest
+/// corner's.
+struct Warp {
+    twist: f32,
+    k: f32,
+    radius: f32,
+    m: f32,
+    cx: f32,
+    cy: f32,
+}
+
+impl Warp {
+    fn at(&self, x: f32, y: f32) -> (f32, f32) {
+        let (u, v) = (x - self.cx, y - self.cy);
+        let q = ((u * u + v * v).sqrt() / self.radius).min(1.0);
+        let t = 1.0 - q;
+        let angle = self.twist * t * t;
+        let (sin, cos) = (angle.sin(), angle.cos());
+        let g = 1.0 - self.k * (1.0 - q * q);
+        (self.cx + g * (u * cos - v * sin), self.cy + g * (u * sin + v * cos))
+    }
+}
+
+/// RGB split at one instant: the offset of red (blue goes the other way), its extra zoom, and how
+/// much of `b`.
+struct SplitStage {
+    dx: f32,
+    dy: f32,
+    zoom: f32,
+    m: f32,
+}
+
+fn split_stage(amount: f32, angle: f32, p: f32, wf: f32) -> SplitStage {
+    let env = (p * PI).sin().max(0.0);
+    let (sin, cos) = angle.to_radians().sin_cos();
+    let d = amount * 0.05 * wf * env * env;
+    SplitStage { dx: d * cos, dy: d * sin, zoom: amount * 0.04 * env, m: smooth(((p - 0.5) * 4.0 + 0.5).clamp(0.0, 1.0)) }
+}
+
+/// Ink: blots that spread from the center, their edge set by noise.
+struct InkGeometry {
+    size: f32,
+    salt: u32,
+    cx: f32,
+    cy: f32,
+    inv_reach: f32,
+    bw: f32,
+}
+
+impl InkGeometry {
+    fn new(size: f32, center: Center, border: f32, seed: u32, wf: f32, hf: f32) -> InkGeometry {
+        let (cx, cy) = center_px(center, wf, hf);
+        let inv_reach = 1.0 / far_corner(cx, cy, wf, hf);
+        InkGeometry { size, salt: seed.wrapping_mul(4), cx, cy, inv_reach, bw: border * hf * inv_reach * 0.6 }
+    }
+
+    /// When the pixel centered at (x, y) turns to `b`, from 0 to 1.
+    fn threshold(&self, x: f32, y: f32, hf: f32) -> f32 {
+        let (u, v) = (x - self.cx, y - self.cy);
+        0.6 * (u * u + v * v).sqrt() * self.inv_reach + 0.4 * fbm(x / hf * self.size, y / hf * self.size, self.salt)
+    }
+}
+
+/// Honeycomb: how long a cell takes to open, as a fraction of the transition.
+const HEX_TIME: f32 = 0.35;
+
+/// Hexagonal cells: each pixel belongs to the nearest center of a triangular grid. Everything
+/// is counted in whole pixels, so that both engines find the same cell (`hex_cell` in WGSL).
+struct HexGrid {
+    dx: i32,
+    dy: i32,
+    from_center: bool,
+    wf: f32,
+    hf: f32,
+    inv_far: f32,
+    /// Border, in the unit of the distance from a center (1 on the edge of a cell).
+    bw: f32,
+}
+
+impl HexGrid {
+    fn new(size: f32, from_center: bool, border: f32, w: u32, h: u32) -> HexGrid {
+        let (wf, hf) = (w as f32, h as f32);
+        let dx = 2 * ((size * hf / 2.0).round() as i32).max(1);
+        let dy = ((dx as f32 * 0.866).round() as i32).max(1);
+        HexGrid { dx, dy, from_center, wf, hf, inv_far: 1.0 / (wf * wf / 4.0 + hf * hf / 4.0).sqrt(), bw: border * hf / (dx as f32 / 2.0) }
+    }
+
+    /// When the cell of pixel (x, y) opens (0 to 1), and how far the pixel is from its center
+    /// (1 on its edge).
+    fn at(&self, x: i32, y: i32) -> (f32, f32) {
+        let (dx, dy) = (self.dx, self.dy);
+        let mut best = (i32::MAX, 0, 0, 0, 0);
+        let r0 = y / dy;
+        for r in r0..=r0 + 1 {
+            // Every other row is shifted by half a cell.
+            let shift = (r & 1) * dx / 2;
+            let c0 = (x - shift + dx) / dx - 1;
+            for c in c0..=c0 + 1 {
+                let (hx, hy) = (c * dx + shift, r * dy);
+                let d2 = (x - hx) * (x - hx) + (y - hy) * (y - hy);
+                if d2 < best.0 {
+                    best = (d2, c, r, hx, hy);
+                }
+            }
+        }
+        let (_, c, r, hx, hy) = best;
+        let t = if self.from_center {
+            let (u, v) = (hx as f32 - self.wf / 2.0, hy as f32 - self.hf / 2.0);
+            ((u * u + v * v).sqrt() * self.inv_far).min(1.0)
+        } else {
+            (cell_noise(c as u32, r as u32, 0x68e3_1da4) >> 8) as f32 / 16_777_216.0
+        };
+        // Distance to the three pairs of sides of the cell.
+        let (u, v, fx, fy) = ((x - hx) as f32, (y - hy) as f32, dx as f32, dy as f32);
+        let n = (fx * fx / 4.0 + fy * fy) / 2.0;
+        let d = (2.0 * u.abs() / fx).max((u * fx / 2.0 + v * fy).abs().max((u * fx / 2.0 - v * fy).abs()) / n);
+        (t, d)
+    }
+}
+
+/// Smooth cut at one instant: how the flow grid maps to the frame, and how much of the motion is
+/// followed (the setting, times the flow's trust).
+struct Morph {
+    sx: f32,
+    sy: f32,
+    k: f32,
+    p: f32,
+}
+
+impl Morph {
+    fn new(flow: &Flow, amount: f32, p: f32, wf: f32, hf: f32) -> Morph {
+        Morph { sx: wf / flow.width as f32, sy: hf / flow.height as f32, k: amount * flow.trust, p }
+    }
+
+    /// Motion in pixels of the point seen at (x, y) at this instant. The flow lives on the
+    /// picture halfway: the point is looked up where it was then, by two fixed-point steps
+    /// (`case 37` in WGSL, the same operations).
+    fn motion(&self, flow: &Flow, x: f32, y: f32) -> [f32; 2] {
+        let look = |x: f32, y: f32| {
+            let g = flow.at(x / self.sx - 0.5, y / self.sy - 0.5);
+            [g[0] * self.sx * self.k, g[1] * self.sy * self.k]
+        };
+        let mut f = look(x, y);
+        for _ in 0..2 {
+            f = look(x - (self.p - 0.5) * f[0], y - (self.p - 0.5) * f[1]);
+        }
+        f
+    }
+}
+
+/// Liquid at one instant: (the largest displacement in pixels, how far the waves have flowed).
+fn liquid_stage(amount: f32, p: f32, hf: f32) -> (f32, f32) {
+    (amount * 0.06 * hf * (p * PI).sin().max(0.0), 2.0 * p)
+}
+
+/// Wind: the direction (unit, along an axis), the thickness of a band (pixels), how far apart
+/// the bands leave, and how far they go (pixels).
+struct WindStage {
+    dx: f32,
+    dy: f32,
+    band: u32,
+    spread: f32,
+    travel: f32,
+}
+
+fn wind_stage(direction: Direction, spread: f32, wf: f32, hf: f32) -> WindStage {
+    let (dx, dy) = match direction {
+        Direction::Left | Direction::UpLeft | Direction::DownLeft => (-1.0, 0.0),
+        Direction::Right | Direction::UpRight | Direction::DownRight => (1.0, 0.0),
+        Direction::Up => (0.0, -1.0),
+        Direction::Down => (0.0, 1.0),
+    };
+    WindStage { dx, dy, band: ((hf / 100.0).round() as u32).max(1), spread: spread.clamp(0.0, 0.8), travel: if dx == 0.0 { hf } else { wf } }
+}
+
+/// Wind: samples along the streak of each band (`case 34` in WGSL).
+const WIND_TAPS: u32 = 16;
+
+/// Slices: the last strip starts when the first one is halfway.
+const SLICE_SPREAD: f32 = 0.5;
+
+/// Star: its inner corners at half the radius of its points.
+const STAR_INNER: f32 = 0.5;
+
+/// Star or heart: the distance of a pixel from the center, in the unit of the shape (1 on the
+/// shape of size 1); `u`, `v` from the center, y down (`shape_gauge` in WGSL).
+fn shape_gauge(star: bool, points: f32, ratio: f32, u: f32, v: f32) -> f32 {
+    if star {
+        let sector = TAU / points;
+        // A point up, then the angle folded on the nearest point.
+        let th = u.atan2(-v);
+        let ph = th - sector * (th / sector).floor();
+        let fold = sector / 2.0 - (ph - sector / 2.0).abs();
+        (u * u + v * v).sqrt() * (fold.cos() + fold.sin() * ratio)
+    } else {
+        // A square on its corner, with two disks on its upper sides (y up).
+        let (x, y) = (u, -v);
+        let diamond = (x - y).max(-x - y).max((2.5 * (x + y)).max(2.5 * (y - x)));
+        diamond.min(disk_gauge(x, y, 0.35, 0.05).min(disk_gauge(x, y, -0.35, 0.05)))
+    }
+}
+
+/// The disk of radius 0.495 around (cx, cy), seen from the origin (`disk_gauge` in WGSL).
+fn disk_gauge(x: f32, y: f32, cx: f32, cy: f32) -> f32 {
+    let qc = x * cx + y * cy;
+    ((qc * qc + 0.120_025 * (x * x + y * y)).sqrt() - qc) / 0.120_025
+}
+
+/// A star or a heart wipe: its center, and the size at which it covers the frame.
+struct ShapeGeometry {
+    code: f32,
+    points: f32,
+    ratio: f32,
+    cx: f32,
+    cy: f32,
+    inv_reach: f32,
+    bw: f32,
+}
+
+impl ShapeGeometry {
+    fn new(shape: Shape, center: Center, border: f32, wf: f32, hf: f32) -> ShapeGeometry {
+        let (cx, cy) = center_px(center, wf, hf);
+        let (code, points) = match shape {
+            Shape::Star { points } => (0.0, points.max(3) as f32),
+            Shape::Heart => (1.0, 5.0),
+        };
+        let (s, c) = (PI / points).sin_cos();
+        let ratio = (1.0 - STAR_INNER * c) / (STAR_INNER * s);
+        // The farthest point of the frame, in the unit of the shape: on one of its edges.
+        let mut reach = 1e-3f32;
+        for k in 0..=256 {
+            let t = k as f32 / 256.0;
+            for (x, y) in [(t * wf, 0.0), (t * wf, hf), (0.0, t * hf), (wf, t * hf)] {
+                reach = reach.max(shape_gauge(code == 0.0, points, ratio, x - cx, y - cy));
+            }
+        }
+        let inv_reach = 1.0 / (reach * 1.02);
+        ShapeGeometry { code, points, ratio, cx, cy, inv_reach, bw: border * hf * inv_reach }
+    }
+
+    fn distance(&self, x: f32, y: f32) -> f32 {
+        shape_gauge(self.code == 0.0, self.points, self.ratio, x - self.cx, y - self.cy) * self.inv_reach
+    }
+}
+
 /// One of the two pictures of a transition.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -1071,6 +2209,8 @@ const DISSOLVE: &str = n_("Dissolve");
 const WIPE: &str = n_("Wipe");
 const MOTION: &str = n_("Motion");
 const STYLIZED: &str = n_("Stylize");
+const THREE_D: &str = n_("3D");
+const LIGHT: &str = n_("Light");
 
 const fn feather(default: f32) -> ParamSpec {
     ParamSpec::float("feather", n_("Feather"), "", 0.0, 1.0, default)
@@ -1103,10 +2243,16 @@ static NOISE: PluginInfo = PluginInfo {
     category: DISSOLVE,
     params: &[ParamSpec::float("grain", n_("Grain size"), "%", 0.0, 10.0, 1.0), feather(0.2)],
 };
+static SMOOTH_CUT: PluginInfo = PluginInfo {
+    id: "rveg.smooth_cut",
+    name: n_("Smooth cut"),
+    category: DISSOLVE,
+    params: &[ParamSpec::float("amount", n_("Morph"), "%", 0.0, 100.0, 100.0)],
+};
 static FLASH: PluginInfo = PluginInfo {
     id: "rveg.flash",
     name: n_("Flash"),
-    category: DISSOLVE,
+    category: LIGHT,
     params: &[ParamSpec::float("strength", n_("Strength"), "", 0.0, 4.0, 1.5), ParamSpec::color("color", n_("Color"), [1.0, 1.0, 1.0, 1.0])],
 };
 static LINEAR_WIPE: PluginInfo = PluginInfo {
@@ -1236,6 +2382,169 @@ static RIPPLE: PluginInfo = PluginInfo {
     category: STYLIZED,
     params: &[ParamSpec::float("amount", n_("Intensity"), "", 0.0, 1.0, 0.5), ParamSpec::float("waves", n_("Waves"), "", 1.0, 20.0, 6.0), CENTER_X, CENTER_Y],
 };
+/// Places the lights, the patches, the blots: another value, another pattern.
+const VARIATION: ParamSpec = ParamSpec::count("variation", n_("Variation"), 1.0, 50.0, 1.0);
+static LIGHT_LEAK: PluginInfo = PluginInfo {
+    id: "rveg.light_leak",
+    name: n_("Light leak"),
+    category: LIGHT,
+    params: &[ParamSpec::color("color", n_("Color"), [1.0, 0.55, 0.2, 1.0]), ParamSpec::float("strength", n_("Intensity"), "", 0.0, 2.0, 1.0), VARIATION],
+};
+static FILM_BURN: PluginInfo = PluginInfo {
+    id: "rveg.film_burn",
+    name: n_("Film burn"),
+    category: LIGHT,
+    params: &[
+        ParamSpec::color("color", n_("Color"), [1.0, 0.45, 0.1, 1.0]),
+        ParamSpec::float("strength", n_("Intensity"), "", 0.0, 2.0, 1.0),
+        ParamSpec::float("detail", n_("Detail"), "", 1.0, 10.0, 3.0),
+        VARIATION,
+    ],
+};
+static LIGHT_SWEEP: PluginInfo = PluginInfo {
+    id: "rveg.light_sweep",
+    name: n_("Light sweep"),
+    category: LIGHT,
+    params: &[
+        ParamSpec::float("angle", n_("Angle"), "°", -180.0, 180.0, 20.0),
+        ParamSpec::float("width", n_("Width"), "%", 2.0, 60.0, 15.0),
+        ParamSpec::color("color", n_("Color"), [1.0, 0.95, 0.85, 1.0]),
+        ParamSpec::float("strength", n_("Intensity"), "", 0.0, 3.0, 1.2),
+    ],
+};
+static STROBE: PluginInfo = PluginInfo {
+    id: "rveg.strobe",
+    name: n_("Strobe"),
+    category: LIGHT,
+    params: &[
+        ParamSpec::count("flashes", n_("Flashes"), 1.0, 12.0, 3.0),
+        ParamSpec::float("strength", n_("Strength"), "", 0.0, 4.0, 1.5),
+        ParamSpec::color("color", n_("Color"), [1.0, 1.0, 1.0, 1.0]),
+    ],
+};
+static WAVE_WIPE: PluginInfo = PluginInfo {
+    id: "rveg.wave_wipe",
+    name: n_("Wave wipe"),
+    category: WIPE,
+    params: &[
+        ParamSpec::float("angle", n_("Angle"), "°", -180.0, 180.0, 0.0),
+        ParamSpec::float("waves", n_("Waves"), "", 1.0, 20.0, 5.0),
+        ParamSpec::float("amplitude", n_("Amplitude"), "%", 0.0, 20.0, 4.0),
+        feather(0.05),
+        BORDER,
+        BORDER_COLOR,
+    ],
+};
+static STAR: PluginInfo = PluginInfo {
+    id: "rveg.star",
+    name: n_("Star"),
+    category: WIPE,
+    params: &[ParamSpec::count("points", n_("Points"), 3.0, 12.0, 5.0), feather(0.03), CENTER_X, CENTER_Y, BORDER, BORDER_COLOR, REVERSE],
+};
+static HEART: PluginInfo = PluginInfo { id: "rveg.heart", name: n_("Heart"), category: WIPE, params: &[feather(0.03), CENTER_X, CENTER_Y, BORDER, BORDER_COLOR, REVERSE] };
+static SLICES: PluginInfo = PluginInfo {
+    id: "rveg.slices",
+    name: n_("Slices"),
+    category: WIPE,
+    params: &[ParamSpec::choice("orientation", n_("Orientation"), ORIENTATIONS, 0), ParamSpec::count("count", n_("Slices"), 2.0, 40.0, 8.0)],
+};
+const TILE_ORDERS: &[&str] = &[n_("Random"), n_("Diagonal"), n_("From the center")];
+static TILES: PluginInfo = PluginInfo {
+    id: "rveg.tiles",
+    name: n_("Tiles"),
+    category: WIPE,
+    params: &[ParamSpec::count("columns", n_("Columns"), 2.0, 32.0, 8.0), ParamSpec::choice("order", n_("Order"), TILE_ORDERS, 0)],
+};
+const HEX_ORDERS: &[&str] = &[n_("Random"), n_("From the center")];
+static HONEYCOMB: PluginInfo = PluginInfo {
+    id: "rveg.honeycomb",
+    name: n_("Honeycomb"),
+    category: WIPE,
+    params: &[ParamSpec::float("size", n_("Cell size"), "%", 2.0, 30.0, 9.0), ParamSpec::choice("order", n_("Order"), HEX_ORDERS, 0), feather(0.15), BORDER, BORDER_COLOR],
+};
+static INK: PluginInfo = PluginInfo {
+    id: "rveg.ink",
+    name: n_("Ink"),
+    category: WIPE,
+    params: &[
+        ParamSpec::float("detail", n_("Detail"), "", 1.0, 12.0, 4.0),
+        feather(0.05),
+        CENTER_X,
+        CENTER_Y,
+        BORDER,
+        ParamSpec::color("border_color", n_("Border color"), [0.0, 0.0, 0.0, 1.0]),
+        VARIATION,
+    ],
+};
+static BOUNCE: PluginInfo = PluginInfo {
+    id: "rveg.bounce",
+    name: n_("Bounce"),
+    category: MOTION,
+    params: &[ParamSpec::choice("direction", n_("Direction"), DIRECTIONS, 3), motion_blur(0.4)],
+};
+static STRETCH: PluginInfo = PluginInfo {
+    id: "rveg.stretch",
+    name: n_("Stretch"),
+    category: MOTION,
+    params: &[ParamSpec::choice("orientation", n_("Orientation"), ORIENTATIONS, 0), ParamSpec::float("amount", n_("Intensity"), "", 0.0, 6.0, 3.0)],
+};
+static SHAKE: PluginInfo = PluginInfo { id: "rveg.quake", name: n_("Shake"), category: MOTION, params: &[ParamSpec::float("strength", n_("Strength"), "", 0.0, 1.0, 0.6)] };
+static CUBE: PluginInfo = PluginInfo { id: "rveg.cube", name: n_("Cube"), category: THREE_D, params: &[ParamSpec::choice("direction", n_("Direction"), DIRECTIONS, 0)] };
+static FLIP: PluginInfo = PluginInfo { id: "rveg.flip", name: n_("Flip"), category: THREE_D, params: &[ParamSpec::choice("direction", n_("Direction"), DIRECTIONS, 0)] };
+static DOORS: PluginInfo = PluginInfo { id: "rveg.doors", name: n_("Doors"), category: THREE_D, params: &[ParamSpec::choice("opening", n_("Opening"), OPENINGS, 0), REVERSE] };
+static SWAP: PluginInfo = PluginInfo { id: "rveg.swap", name: n_("Swap"), category: THREE_D, params: &[ParamSpec::choice("direction", n_("Direction"), DIRECTIONS, 0)] };
+static PAGE_CURL: PluginInfo = PluginInfo {
+    id: "rveg.page_curl",
+    name: n_("Page curl"),
+    category: THREE_D,
+    params: &[ParamSpec::choice("direction", n_("Direction"), SLIDE_DIRECTIONS, 4), ParamSpec::float("radius", n_("Radius"), "%", 2.0, 40.0, 12.0), REVERSE],
+};
+static TILE_FLIP: PluginInfo = PluginInfo {
+    id: "rveg.tile_flip",
+    name: n_("Tile flip"),
+    category: THREE_D,
+    params: &[ParamSpec::count("columns", n_("Columns"), 2.0, 32.0, 8.0), ParamSpec::choice("order", n_("Order"), TILE_ORDERS, 1)],
+};
+static SWIRL: PluginInfo = PluginInfo {
+    id: "rveg.swirl",
+    name: n_("Swirl"),
+    category: STYLIZED,
+    params: &[ParamSpec::float("turns", n_("Turns"), "", -3.0, 3.0, 1.0), CENTER_X, CENTER_Y],
+};
+static LENS: PluginInfo = PluginInfo {
+    id: "rveg.lens",
+    name: n_("Lens"),
+    category: STYLIZED,
+    params: &[ParamSpec::float("amount", n_("Intensity"), "", -1.0, 1.0, 0.6), CENTER_X, CENTER_Y],
+};
+static RGB_SPLIT: PluginInfo = PluginInfo {
+    id: "rveg.rgb_split",
+    name: n_("RGB split"),
+    category: STYLIZED,
+    params: &[ParamSpec::float("amount", n_("Intensity"), "", 0.0, 1.0, 0.5), ParamSpec::float("angle", n_("Angle"), "°", -180.0, 180.0, 0.0)],
+};
+static LIQUID: PluginInfo = PluginInfo {
+    id: "rveg.liquid",
+    name: n_("Liquid"),
+    category: STYLIZED,
+    params: &[ParamSpec::float("amount", n_("Intensity"), "", 0.0, 1.0, 0.5), ParamSpec::float("detail", n_("Detail"), "", 1.0, 10.0, 3.0)],
+};
+static WIND: PluginInfo = PluginInfo {
+    id: "rveg.wind",
+    name: n_("Wind"),
+    category: STYLIZED,
+    params: &[ParamSpec::choice("direction", n_("Direction"), DIRECTIONS, 1), ParamSpec::float("spread", n_("Spread"), "", 0.0, 0.8, 0.5)],
+};
+
+fn rgba(p: &Params, id: &str) -> Rgba {
+    let c = p.color(id);
+    Rgba::with_alpha(c[0], c[1], c[2], c[3])
+}
+
+/// The order of [`TILE_ORDERS`].
+fn tile_order(p: &Params) -> TileOrder {
+    [TileOrder::Random, TileOrder::Diagonal, TileOrder::FromCenter][p.choice("order").min(2) as usize]
+}
 
 fn direction(p: &Params) -> Direction {
     use Direction::*;
@@ -1262,18 +2571,34 @@ pub fn builtin() -> Vec<Arc<dyn TransitionFx>> {
     };
     vec![
         t(&CROSSFADE, |_, _| Transition::CrossFade),
-        t(&DIP, |p, _| {
-            let c = p.color("color");
-            Transition::DipToColor { color: Rgba::with_alpha(c[0], c[1], c[2], c[3]) }
-        }),
+        t(&DIP, |p, _| Transition::DipToColor { color: rgba(p, "color") }),
         t(&ADDITIVE, |_, _| Transition::AdditiveDissolve),
         t(&BLUR_DISSOLVE, |p, ctx| Transition::BlurDissolve { amount: p.float("amount", ctx.time) / 100.0 }),
         t(&NOISE, |p, ctx| Transition::NoiseDissolve { grain: p.float("grain", ctx.time) / 100.0, feather: p.float("feather", ctx.time) }),
-        t(&FLASH, |p, ctx| {
-            let c = p.color("color");
-            Transition::Flash { strength: p.float("strength", ctx.time), color: Rgba::with_alpha(c[0], c[1], c[2], c[3]) }
+        t(&SMOOTH_CUT, |p, ctx| Transition::SmoothCut { amount: p.float("amount", ctx.time) / 100.0 }),
+        t(&FLASH, |p, ctx| Transition::Flash { strength: p.float("strength", ctx.time), color: rgba(p, "color") }),
+        t(&LIGHT_LEAK, |p, ctx| Transition::LightLeak { color: rgba(p, "color"), strength: p.float("strength", ctx.time), seed: count(p, "variation", ctx) }),
+        t(&FILM_BURN, |p, ctx| Transition::FilmBurn {
+            color: rgba(p, "color"),
+            strength: p.float("strength", ctx.time),
+            size: p.float("detail", ctx.time),
+            seed: count(p, "variation", ctx),
         }),
+        t(&LIGHT_SWEEP, |p, ctx| Transition::LightSweep {
+            angle: p.float("angle", ctx.time),
+            width: p.float("width", ctx.time) / 100.0,
+            color: rgba(p, "color"),
+            strength: p.float("strength", ctx.time),
+        }),
+        t(&STROBE, |p, ctx| Transition::Strobe { flashes: count(p, "flashes", ctx), strength: p.float("strength", ctx.time), color: rgba(p, "color") }),
         t(&LINEAR_WIPE, |p, ctx| Transition::LinearWipe { angle: p.float("angle", ctx.time), feather: p.float("feather", ctx.time), border: border(p, ctx) }),
+        t(&WAVE_WIPE, |p, ctx| Transition::WaveWipe {
+            angle: p.float("angle", ctx.time),
+            feather: p.float("feather", ctx.time),
+            border: border(p, ctx),
+            amplitude: p.float("amplitude", ctx.time) / 100.0,
+            waves: p.float("waves", ctx.time),
+        }),
         t(&IRIS, |p, ctx| Transition::Iris { feather: p.float("feather", ctx.time), center: center(p, ctx), border: border(p, ctx) }),
         t(&CLOCK, |p, ctx| Transition::ClockWipe { feather: p.float("feather", ctx.time), center: center(p, ctx), border: border(p, ctx) }),
         t(&BARN_DOORS, |p, ctx| Transition::CenterWipe {
@@ -1288,22 +2613,58 @@ pub fn builtin() -> Vec<Arc<dyn TransitionFx>> {
             center: center(p, ctx),
             border: border(p, ctx),
         }),
+        t(&STAR, |p, ctx| Transition::ShapeWipe {
+            shape: Shape::Star { points: count(p, "points", ctx) },
+            feather: p.float("feather", ctx.time),
+            center: center(p, ctx),
+            border: border(p, ctx),
+        }),
+        t(&HEART, |p, ctx| Transition::ShapeWipe { shape: Shape::Heart, feather: p.float("feather", ctx.time), center: center(p, ctx), border: border(p, ctx) }),
         t(&BLINDS, |p, ctx| Transition::Blinds {
             vertical: p.choice("orientation") == 1,
             count: count(p, "count", ctx),
             feather: p.float("feather", ctx.time),
             border: border(p, ctx),
         }),
+        t(&SLICES, |p, ctx| Transition::Slices { vertical: p.choice("orientation") == 1, count: count(p, "count", ctx) }),
         t(&CHECKER, |p, ctx| Transition::Checkerboard { columns: count(p, "columns", ctx), feather: p.float("feather", ctx.time), border: border(p, ctx) }),
+        t(&TILES, |p, ctx| Transition::Tiles { columns: count(p, "columns", ctx), order: tile_order(p), flip: false }),
+        t(&HONEYCOMB, |p, ctx| Transition::Honeycomb {
+            size: p.float("size", ctx.time) / 100.0,
+            from_center: p.choice("order") == 1,
+            feather: p.float("feather", ctx.time),
+            border: border(p, ctx),
+        }),
+        t(&INK, |p, ctx| Transition::Ink {
+            size: p.float("detail", ctx.time),
+            feather: p.float("feather", ctx.time),
+            center: center(p, ctx),
+            border: border(p, ctx),
+            seed: count(p, "variation", ctx),
+        }),
         t(&LUMA, |p, ctx| Transition::LumaWipe { bright_first: p.choice("order") == 1, feather: p.float("feather", ctx.time) }),
         t(&PUSH, |p, ctx| Transition::Push { direction: direction(p), blur: p.float("blur", ctx.time) }),
         t(&SLIDE, |p, ctx| Transition::Slide { direction: direction(p), uncover: p.choice("motion") == 1, blur: p.float("blur", ctx.time) }),
+        t(&BOUNCE, |p, ctx| Transition::Bounce { direction: direction(p), blur: p.float("blur", ctx.time) }),
         t(&WHIP, |p, ctx| Transition::WhipPan { direction: direction(p), blur: p.float("blur", ctx.time) }),
         t(&ZOOM, |p, ctx| Transition::Zoom { amount: p.float("amount", ctx.time), center: center(p, ctx) }),
         t(&SPIN, |p, ctx| Transition::Spin { turns: p.float("turns", ctx.time), zoom: p.float("zoom", ctx.time), center: center(p, ctx) }),
+        t(&STRETCH, |p, ctx| Transition::Stretch { vertical: p.choice("orientation") == 1, amount: p.float("amount", ctx.time) }),
+        t(&SHAKE, |p, ctx| Transition::Shake { strength: p.float("strength", ctx.time) }),
+        t(&CUBE, |p, _| Transition::Cube { direction: direction(p) }),
+        t(&FLIP, |p, _| Transition::Flip { direction: direction(p) }),
+        t(&DOORS, |p, _| Transition::Doors { vertical: p.choice("opening") == 1 }),
+        t(&SWAP, |p, _| Transition::Swap { direction: direction(p) }),
+        t(&PAGE_CURL, |p, ctx| Transition::PageCurl { direction: direction(p), radius: p.float("radius", ctx.time) / 100.0 }),
+        t(&TILE_FLIP, |p, ctx| Transition::Tiles { columns: count(p, "columns", ctx), order: tile_order(p), flip: true }),
         t(&GLITCH, |p, ctx| Transition::Glitch { strength: p.float("strength", ctx.time) }),
         t(&PIXELATE, |p, ctx| Transition::Pixelate { size: p.float("size", ctx.time) / 100.0 }),
         t(&RIPPLE, |p, ctx| Transition::Ripple { amount: p.float("amount", ctx.time), waves: p.float("waves", ctx.time), center: center(p, ctx) }),
+        t(&SWIRL, |p, ctx| Transition::Swirl { turns: p.float("turns", ctx.time), center: center(p, ctx) }),
+        t(&LENS, |p, ctx| Transition::Lens { amount: p.float("amount", ctx.time), center: center(p, ctx) }),
+        t(&RGB_SPLIT, |p, ctx| Transition::RgbSplit { amount: p.float("amount", ctx.time), angle: p.float("angle", ctx.time) }),
+        t(&LIQUID, |p, ctx| Transition::Liquid { amount: p.float("amount", ctx.time), size: p.float("detail", ctx.time) }),
+        t(&WIND, |p, ctx| Transition::Wind { direction: direction(p), spread: p.float("spread", ctx.time) }),
     ]
 }
 
@@ -1345,22 +2706,63 @@ pub const PRESETS: &[Preset] = &[
     Preset { id: "preset.dip_to_white", name: n_("Dip to white"), transition: "rveg.dip_to_color", values: &[("color", Color([1.0, 1.0, 1.0, 1.0]))] },
     Preset { id: "preset.dreamy_blur", name: n_("Dreamy blur"), transition: "rveg.blur_dissolve", values: &[("amount", Float(6.0))] },
     Preset { id: "preset.overexposed", name: n_("Overexposed"), transition: "rveg.flash", values: &[("strength", Float(3.5))] },
+    Preset { id: "preset.golden_leak", name: n_("Golden leak"), transition: "rveg.light_leak", values: &[("color", Color([1.0, 0.8, 0.3, 1.0]))] },
+    Preset { id: "preset.rose_leak", name: n_("Rose leak"), transition: "rveg.light_leak", values: &[("color", Color([1.0, 0.35, 0.5, 1.0])), ("variation", Float(2.0))] },
+    Preset { id: "preset.cool_leak", name: n_("Cool leak"), transition: "rveg.light_leak", values: &[("color", Color([0.35, 0.7, 1.0, 1.0])), ("variation", Float(3.0))] },
+    Preset { id: "preset.blue_burn", name: n_("Blue burn"), transition: "rveg.film_burn", values: &[("color", Color([0.3, 0.6, 1.0, 1.0]))] },
+    Preset { id: "preset.intense_burn", name: n_("Intense burn"), transition: "rveg.film_burn", values: &[("strength", Float(2.0)), ("detail", Float(6.0))] },
+    Preset { id: "preset.vertical_sweep", name: n_("Vertical sweep"), transition: "rveg.light_sweep", values: &[("angle", Float(90.0))] },
+    Preset { id: "preset.fast_strobe", name: n_("Fast strobe"), transition: "rveg.strobe", values: &[("flashes", Float(7.0))] },
     Preset { id: "preset.wipe_down", name: n_("Wipe down"), transition: "rveg.linear_wipe", values: &[("angle", Float(90.0)), ("feather", Float(0.05))] },
     Preset { id: "preset.soft_wipe", name: n_("Soft wipe"), transition: "rveg.linear_wipe", values: &[("angle", Float(-30.0)), ("feather", Float(0.6))] },
     Preset { id: "preset.bordered_wipe", name: n_("Bordered wipe"), transition: "rveg.linear_wipe", values: &[("feather", Float(0.0)), ("border", Float(0.8))] },
+    Preset { id: "preset.wavy_wipe_down", name: n_("Wavy wipe down"), transition: "rveg.wave_wipe", values: &[("angle", Float(90.0))] },
+    Preset { id: "preset.choppy_wipe", name: n_("Choppy wipe"), transition: "rveg.wave_wipe", values: &[("waves", Float(14.0)), ("amplitude", Float(1.5))] },
     Preset { id: "preset.soft_iris", name: n_("Soft iris"), transition: "rveg.iris", values: &[("feather", Float(0.5))] },
     Preset { id: "preset.closing_iris", name: n_("Closing iris"), transition: "rveg.iris", values: &[("reverse", Toggle(true))] },
     Preset { id: "preset.diamond", name: n_("Diamond"), transition: "rveg.shape_iris", values: &[("shape", Choice(1))] },
+    Preset { id: "preset.six_point_star", name: n_("Six-pointed star"), transition: "rveg.star", values: &[("points", Float(6.0))] },
+    Preset { id: "preset.closing_star", name: n_("Closing star"), transition: "rveg.star", values: &[("reverse", Toggle(true))] },
+    Preset { id: "preset.closing_heart", name: n_("Closing heart"), transition: "rveg.heart", values: &[("reverse", Toggle(true))] },
     Preset { id: "preset.vertical_blinds", name: n_("Vertical blinds"), transition: "rveg.blinds", values: &[("orientation", Choice(1)), ("count", Float(16.0))] },
+    Preset { id: "preset.vertical_slices", name: n_("Vertical slices"), transition: "rveg.slices", values: &[("orientation", Choice(1))] },
+    Preset { id: "preset.diagonal_tiles", name: n_("Diagonal tiles"), transition: "rveg.tiles", values: &[("order", Choice(1))] },
+    Preset { id: "preset.tiles_from_center", name: n_("Tiles from the center"), transition: "rveg.tiles", values: &[("order", Choice(2))] },
+    Preset { id: "preset.honeycomb_from_center", name: n_("Honeycomb from the center"), transition: "rveg.honeycomb", values: &[("order", Choice(1))] },
+    Preset { id: "preset.ink_outline", name: n_("Ink with outline"), transition: "rveg.ink", values: &[("border", Float(0.6))] },
     Preset { id: "preset.push_up", name: n_("Push up"), transition: "rveg.push", values: &[("direction", Choice(2))] },
+    Preset { id: "preset.diagonal_slide", name: n_("Diagonal slide"), transition: "rveg.slide", values: &[("direction", Choice(7))] },
+    Preset { id: "preset.bounce_from_left", name: n_("Bounce from the left"), transition: "rveg.bounce", values: &[("direction", Choice(1))] },
+    Preset { id: "preset.bounce_from_below", name: n_("Bounce from below"), transition: "rveg.bounce", values: &[("direction", Choice(2))] },
     Preset { id: "preset.whip_right", name: n_("Whip pan right"), transition: "rveg.whip_pan", values: &[("direction", Choice(1))] },
     Preset { id: "preset.whip_up", name: n_("Whip pan up"), transition: "rveg.whip_pan", values: &[("direction", Choice(2))] },
     Preset { id: "preset.punch_zoom", name: n_("Punch zoom"), transition: "rveg.zoom", values: &[("amount", Float(3.0))] },
-    Preset { id: "preset.diagonal_slide", name: n_("Diagonal slide"), transition: "rveg.slide", values: &[("direction", Choice(7))] },
     Preset { id: "preset.reverse_zoom", name: n_("Reverse zoom"), transition: "rveg.zoom", values: &[("reverse", Toggle(true))] },
     Preset { id: "preset.spin_back", name: n_("Counterclockwise spin"), transition: "rveg.spin", values: &[("turns", Float(-1.0))] },
+    Preset { id: "preset.vertical_stretch", name: n_("Vertical stretch"), transition: "rveg.stretch", values: &[("orientation", Choice(1))] },
+    Preset { id: "preset.earthquake", name: n_("Earthquake"), transition: "rveg.quake", values: &[("strength", Float(1.0))] },
+    Preset { id: "preset.cube_up", name: n_("Cube up"), transition: "rveg.cube", values: &[("direction", Choice(2))] },
+    Preset { id: "preset.cube_right", name: n_("Cube right"), transition: "rveg.cube", values: &[("direction", Choice(1))] },
+    Preset { id: "preset.flip_up", name: n_("Flip up"), transition: "rveg.flip", values: &[("direction", Choice(2))] },
+    Preset { id: "preset.vertical_doors", name: n_("Doors up and down"), transition: "rveg.doors", values: &[("opening", Choice(1))] },
+    Preset { id: "preset.closing_doors", name: n_("Closing doors"), transition: "rveg.doors", values: &[("reverse", Toggle(true))] },
+    Preset { id: "preset.swap_up", name: n_("Swap up"), transition: "rveg.swap", values: &[("direction", Choice(2))] },
+    Preset { id: "preset.page_turn", name: n_("Page turn"), transition: "rveg.page_curl", values: &[("direction", Choice(0)), ("radius", Float(20.0))] },
+    Preset { id: "preset.curl_from_top_left", name: n_("Curl from the top left"), transition: "rveg.page_curl", values: &[("direction", Choice(7))] },
+    Preset { id: "preset.tight_curl", name: n_("Tight curl"), transition: "rveg.page_curl", values: &[("radius", Float(5.0))] },
+    Preset { id: "preset.page_laid_down", name: n_("Page laid down"), transition: "rveg.page_curl", values: &[("reverse", Toggle(true))] },
+    Preset { id: "preset.random_tile_flip", name: n_("Random tile flip"), transition: "rveg.tile_flip", values: &[("order", Choice(0))] },
+    Preset { id: "preset.big_tile_flip", name: n_("Big tile flip"), transition: "rveg.tile_flip", values: &[("columns", Float(4.0))] },
     Preset { id: "preset.heavy_glitch", name: n_("Heavy glitch"), transition: "rveg.glitch", values: &[("strength", Float(1.0))] },
     Preset { id: "preset.big_pixels", name: n_("Big pixels"), transition: "rveg.mosaic", values: &[("size", Float(15.0))] },
+    Preset { id: "preset.swirl_back", name: n_("Counterclockwise swirl"), transition: "rveg.swirl", values: &[("turns", Float(-1.0))] },
+    Preset { id: "preset.tornado", name: n_("Tornado"), transition: "rveg.swirl", values: &[("turns", Float(3.0))] },
+    Preset { id: "preset.pinch", name: n_("Pinch"), transition: "rveg.lens", values: &[("amount", Float(-0.8))] },
+    Preset { id: "preset.vertical_rgb_split", name: n_("Vertical RGB split"), transition: "rveg.rgb_split", values: &[("angle", Float(90.0))] },
+    Preset { id: "preset.heavy_rgb_split", name: n_("Heavy RGB split"), transition: "rveg.rgb_split", values: &[("amount", Float(1.0))] },
+    Preset { id: "preset.melt", name: n_("Melt"), transition: "rveg.liquid", values: &[("amount", Float(1.0)), ("detail", Float(2.0))] },
+    Preset { id: "preset.wind_left", name: n_("Wind to the left"), transition: "rveg.wind", values: &[("direction", Choice(0))] },
+    Preset { id: "preset.wind_up", name: n_("Wind upward"), transition: "rveg.wind", values: &[("direction", Choice(2))] },
 ];
 
 /// Wipe with a border: `edge(x, y)` (pixel center) gives `s`, how far the edge has gone past
@@ -1407,7 +2809,7 @@ mod tests {
 
     const WHITE_LINE: Border = Border { width: 0.03, color: Rgba::WHITE };
 
-    const ALL: [Transition; 34] = [
+    const ALL: [Transition; 66] = [
         Transition::CrossFade,
         Transition::DipToColor { color: Rgba::BLACK },
         Transition::LinearWipe { angle: 30.0, feather: 0.1, border: Border::NONE },
@@ -1442,6 +2844,38 @@ mod tests {
         Transition::Pixelate { size: 0.2 },
         Transition::Ripple { amount: 1.0, waves: 6.0, center: [0.0, 0.0] },
         Transition::Ripple { amount: 1.0, waves: 6.0, center: [0.3, -0.2] },
+        Transition::Cube { direction: Direction::Left },
+        Transition::Cube { direction: Direction::Down },
+        Transition::Flip { direction: Direction::Right },
+        Transition::Doors { vertical: false },
+        Transition::Doors { vertical: true },
+        Transition::Swap { direction: Direction::Up },
+        Transition::PageCurl { direction: Direction::UpLeft, radius: 0.12 },
+        Transition::PageCurl { direction: Direction::Left, radius: 0.3 },
+        Transition::Tiles { columns: 4, order: TileOrder::Diagonal, flip: true },
+        Transition::Tiles { columns: 6, order: TileOrder::Random, flip: false },
+        Transition::Tiles { columns: 5, order: TileOrder::FromCenter, flip: true },
+        Transition::LightLeak { color: Rgba::rgb(1.0, 0.55, 0.2), strength: 1.0, seed: 3 },
+        Transition::FilmBurn { color: Rgba::rgb(1.0, 0.45, 0.1), strength: 1.0, size: 3.0, seed: 1 },
+        Transition::LightSweep { angle: 20.0, width: 0.15, color: Rgba::WHITE, strength: 1.2 },
+        Transition::Strobe { flashes: 3, strength: 1.5, color: Rgba::WHITE },
+        Transition::Bounce { direction: Direction::Down, blur: 0.4 },
+        Transition::Stretch { vertical: false, amount: 3.0 },
+        Transition::Shake { strength: 0.6 },
+        Transition::Swirl { turns: 1.0, center: [0.0, 0.0] },
+        Transition::Lens { amount: -0.8, center: [0.2, 0.1] },
+        Transition::RgbSplit { amount: 0.5, angle: 30.0 },
+        Transition::Ink { size: 4.0, feather: 0.05, center: [0.0, 0.0], border: WHITE_LINE, seed: 1 },
+        Transition::Honeycomb { size: 0.2, from_center: false, feather: 0.15, border: Border::NONE },
+        Transition::Honeycomb { size: 0.3, from_center: true, feather: 0.0, border: WHITE_LINE },
+        Transition::Liquid { amount: 0.5, size: 3.0 },
+        Transition::Wind { direction: Direction::Right, spread: 0.5 },
+        Transition::Slices { vertical: false, count: 6 },
+        Transition::Slices { vertical: true, count: 5 },
+        Transition::ShapeWipe { shape: Shape::Star { points: 5 }, feather: 0.03, center: [0.0, 0.0], border: Border::NONE },
+        Transition::ShapeWipe { shape: Shape::Heart, feather: 0.03, center: [0.1, -0.1], border: WHITE_LINE },
+        Transition::WaveWipe { angle: 0.0, feather: 0.05, border: Border::NONE, amplitude: 0.04, waves: 5.0 },
+        Transition::SmoothCut { amount: 1.0 },
     ];
 
     #[test]
@@ -1642,6 +3076,15 @@ mod tests {
             Transition::Spin { turns: -3.0, zoom: 1.0, center: [0.0, 0.0] },
             Transition::Glitch { strength: 1.0 },
             Transition::Ripple { amount: 1.0, waves: 6.0, center: [0.4, 0.4] },
+            Transition::Bounce { direction: Direction::Down, blur: 1.0 },
+            Transition::Stretch { vertical: true, amount: 6.0 },
+            Transition::Shake { strength: 1.0 },
+            Transition::Swirl { turns: -3.0, center: [0.3, 0.2] },
+            Transition::Lens { amount: -1.0, center: [0.0, 0.0] },
+            Transition::RgbSplit { amount: 1.0, angle: 45.0 },
+            Transition::Liquid { amount: 1.0, size: 2.0 },
+            Transition::Wind { direction: Direction::Up, spread: 0.8 },
+            Transition::Slices { vertical: true, count: 7 },
         ] {
             for p in [0.1, 0.3, 0.5, 0.7, 0.9] {
                 let out = t.apply(&a, &b, p);
@@ -1671,6 +3114,79 @@ mod tests {
         let (_, passes) = Transition::WhipPan { direction: Direction::Left, blur: 1.0 }.smear(0.5, 1920, 1080);
         assert!((1..=3).contains(&passes.len()), "{} passes", passes.len());
         assert!(passes.iter().all(|s| s.taps.len() <= 16));
+    }
+
+    #[test]
+    fn the_smooth_cut_follows_the_motion_where_a_crossfade_doubles_it() {
+        // The same textured shot, moved by (8, 4) pixels: halfway, the smooth cut shows it moved
+        // by half, where a crossfade shows two copies.
+        let shot = |d: [f32; 2]| {
+            Frame::from_fn(160, 90, |x, y| {
+                let (x, y) = (x as f32 + 0.5 - d[0], y as f32 + 0.5 - d[1]);
+                let v = 0.5 + 0.12 * (0.05 * x + 0.03 * y).sin() + 0.1 * (0.031 * x - 0.07 * y + 1.0).sin() + 0.08 * (0.13 * x + 0.09 * y + 2.0).sin() + 0.06 * (0.31 * x - 0.17 * y + 3.0).sin();
+                Rgba::rgb(v, 0.8 * v, 0.6 * v)
+            })
+        };
+        let (a, b, half) = (shot([0.0, 0.0]), shot([8.0, 4.0]), shot([4.0, 2.0]));
+        let error = |f: &Frame| {
+            let mut sum = 0.0;
+            for y in 12..78 {
+                for x in 16..144 {
+                    sum += (f.get(x, y).r - half.get(x, y).r).abs();
+                }
+            }
+            sum / (66.0 * 128.0)
+        };
+        let smooth = error(&Transition::SmoothCut { amount: 1.0 }.apply(&a, &b, 0.5));
+        let crossfade = error(&Transition::CrossFade.apply(&a, &b, 0.5));
+        assert!(smooth < 0.1 * crossfade, "smooth cut {smooth}, crossfade {crossfade}");
+        // With no motion followed, it is a crossfade.
+        let none = Transition::SmoothCut { amount: 0.0 }.apply(&a, &b, 0.5);
+        assert!((error(&none) - crossfade).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_page_curl_uncovers_b_from_its_corner() {
+        let a = Frame::filled(100, 50, Rgba::rgb(1.0, 0.0, 0.0));
+        let b = Frame::filled(100, 50, Rgba::rgb(0.0, 0.0, 1.0));
+        let mid = Transition::PageCurl { direction: Direction::UpLeft, radius: 0.12 }.apply(&a, &b, 0.4);
+        assert!(mid.get(98, 48).b > 0.99, "the bottom right corner has lifted");
+        assert!(mid.get(2, 2).r > 0.99, "the top left one has not");
+        // Somewhere in between, the back of the page: light, opaque.
+        assert!(mid.pixels().iter().any(|c| c.g > 0.5 && c.a > 0.99));
+    }
+
+    #[test]
+    fn cube_faces_meet_without_a_seam() {
+        let red = Frame::filled(100, 50, Rgba::rgb(1.0, 0.0, 0.0));
+        let mid = Transition::Cube { direction: Direction::Left }.apply(&red, &red, 0.5);
+        for x in 40..60 {
+            assert!(mid.get(x, 25).a > 0.99, "pixel {x} is {:?}", mid.get(x, 25));
+        }
+        // Turned away from the viewer, the faces are darker.
+        assert!(mid.get(45, 25).r < 0.95 && mid.get(55, 25).r < 0.95);
+    }
+
+    #[test]
+    fn doors_open_from_the_middle() {
+        let a = Frame::filled(100, 50, Rgba::rgb(1.0, 0.0, 0.0));
+        let b = Frame::filled(100, 50, Rgba::rgb(0.0, 0.0, 1.0));
+        let doors = Transition::Doors { vertical: false };
+        let early = doors.apply(&a, &b, 0.3);
+        assert!(early.get(50, 25).b > 0.99, "b between the doors");
+        assert!(early.get(10, 25).r > 0.5 && early.get(90, 25).r > 0.5, "the doors on both sides");
+    }
+
+    #[test]
+    fn the_strobe_alternates_between_the_clips() {
+        let a = Frame::filled(8, 8, Rgba::rgb(1.0, 0.0, 0.0));
+        let b = Frame::filled(8, 8, Rgba::rgb(0.0, 0.0, 1.0));
+        let strobe = Transition::Strobe { flashes: 2, strength: 1.5, color: Rgba::WHITE };
+        let shows_b = |p: f32| {
+            let c = strobe.apply(&a, &b, p).get(4, 4);
+            c.b > c.r
+        };
+        assert!(!shows_b(0.1) && shows_b(0.3) && !shows_b(0.45) && shows_b(0.7) && shows_b(0.95));
     }
 
     #[test]

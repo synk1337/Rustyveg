@@ -25,6 +25,7 @@ use rveg_core::i18n::tr;
 use rveg_core::tr;
 use rveg_engine::{BlendMode, Node, Project, Quality, Runtime, plan_frame};
 use rveg_video::color::Hdr;
+use rveg_video::flow::Flow;
 use rveg_video::gpu::{self as wg, FxKernel, K, PARAMS};
 use rveg_video::transition::Side;
 use rveg_video::{Frame, Rgba, Transition};
@@ -691,6 +692,13 @@ impl Exec<'_> {
         Ok(frame)
     }
 
+    /// `img` reduced to `w × h` (area average, as `Frame::downscale`), read back.
+    fn reduced(&mut self, img: &Img, w: u32, h: u32) -> Result<Frame, String> {
+        let out = self.alloc(w, h)?;
+        self.pass("downscale", &out, Some(img), None, &[], &[]);
+        self.download(out)
+    }
+
     /// A pass: `out` ← `entry`(`a`, `b`) with its settings (from `K`) and its tables.
     fn pass(&mut self, entry: &str, out: &Img, a: Option<&Img>, b: Option<&Img>, params: &[f32], tables: &[f32]) {
         let mut block = [0f32; PARAMS];
@@ -816,7 +824,15 @@ impl Exec<'_> {
                         // Then the motion blur, finer pass after pass (`Transition::smear`).
                         let ((w, h), passes) = tr.smear(progress, ia.w, ia.h);
                         let mut out = self.alloc(w, h)?;
-                        let (params, table) = tr.kernel_params(progress, ia.w, ia.h);
+                        let (params, table) = match tr.flow_grid(ia.w, ia.h) {
+                            // Smooth cut: its optical flow is estimated on the processor, from
+                            // both pictures reduced here (as `Frame::downscale` does).
+                            Some((fw, fh)) => {
+                                let flow = Flow::between(&self.reduced(&ia, fw, fh)?, &self.reduced(&ib, fw, fh)?);
+                                tr.flow_params(progress, &flow)
+                            }
+                            None => tr.kernel_params(progress, ia.w, ia.h),
+                        };
                         self.pass("transition", &out, Some(&ia), Some(&ib), &params, &table);
                         for s in passes {
                             let next = self.alloc(s.width, s.height)?;
@@ -1186,6 +1202,33 @@ mod tests {
     const TIGHT: (f32, f32) = (2e-5, 2e-3);
 
     #[test]
+    fn the_smooth_cut_matches_the_cpu_on_a_jump_cut() {
+        let Some(g) = gpu() else { return };
+        // A jump cut: the same picture, framed a little further right and lower after the cut;
+        // frames larger than the flow grid, so that the GPU reduces them first.
+        let mut p = project(480, 270);
+        let ph = photo(&mut p);
+        let ids: Vec<Id> = (0..3).map(|_| p.new_id()).collect();
+        let mut v1 = VideoTrack::new(ids[0], "V1");
+        let framed = |x: f64, y: f64| PanCrop::new(Envelope::constant(CropRect::fill(192, 108, 16.0 / 9.0).zoom(1.25).centered_at(x, y)));
+        v1.add(VideoEvent::new(ids[1], ph, Time::ZERO, s(2.0)).with_pan_crop(framed(90.0, 52.0)));
+        let mut cut = VideoEvent::new(ids[2], ph, s(1.0), s(2.0)).with_pan_crop(framed(97.0, 56.0));
+        cut.transition = Some(PluginRef::new("rveg.smooth_cut", values([])));
+        v1.add(cut);
+        p.video_tracks.push(v1);
+        for t in [1.2, 1.5, 1.8] {
+            compare(&g, &p, s(t), Quality::FULL, TIGHT, &format!("smooth cut at {t} s"));
+        }
+        compare(&g, &p, s(1.5), Quality::preview(0.5), TIGHT, "smooth cut at ½ preview");
+        // It does follow the motion: far from a crossfade.
+        let rt = Runtime::for_project(&p);
+        let smooth = run(plan_at(&p, &rt, s(1.5), Quality::FULL));
+        p.video_tracks[0].events[1].transition = None;
+        let crossfade = run(plan_at(&p, &rt, s(1.5), Quality::FULL));
+        assert!(diff(&smooth, &crossfade).0 > 0.01, "the smooth cut looks like a crossfade: {:?}", diff(&smooth, &crossfade));
+    }
+
+    #[test]
     fn pan_crop_fades_transitions_and_stacking_match_the_cpu() {
         let Some(g) = gpu() else { return };
         let mut p = project(96, 54);
@@ -1247,6 +1290,41 @@ mod tests {
             ("rveg.mosaic", values([])),
             ("rveg.ripple", values([])),
             ("rveg.ripple", values([("center_x", (-25.0).into()), ("center_y", 15.0.into())])),
+            ("rveg.cube", values([])),
+            ("rveg.cube", values([("direction", ParamValue::Choice(2))])),
+            ("rveg.flip", values([])),
+            ("rveg.flip", values([("direction", ParamValue::Choice(3))])),
+            ("rveg.doors", values([])),
+            ("rveg.doors", values([("opening", ParamValue::Choice(1)), ("reverse", ParamValue::Toggle(true))])),
+            ("rveg.swap", values([])),
+            ("rveg.page_curl", values([])),
+            ("rveg.page_curl", values([("direction", ParamValue::Choice(0)), ("radius", 25.0.into())])),
+            ("rveg.tile_flip", values([])),
+            ("rveg.tile_flip", values([("order", ParamValue::Choice(0))])),
+            ("rveg.tiles", values([])),
+            ("rveg.tiles", values([("order", ParamValue::Choice(2))])),
+            ("rveg.light_leak", values([])),
+            ("rveg.film_burn", values([])),
+            ("rveg.light_sweep", values([])),
+            ("rveg.strobe", values([])),
+            ("rveg.bounce", values([])),
+            ("rveg.stretch", values([])),
+            ("rveg.quake", values([])),
+            ("rveg.swirl", values([])),
+            ("rveg.lens", values([("amount", (-0.8).into())])),
+            ("rveg.rgb_split", values([])),
+            ("rveg.ink", values([("border", 1.0.into())])),
+            ("rveg.honeycomb", values([])),
+            ("rveg.honeycomb", values([("order", ParamValue::Choice(1)), ("border", 1.0.into())])),
+            ("rveg.liquid", values([])),
+            ("rveg.wind", values([])),
+            ("rveg.slices", values([])),
+            ("rveg.slices", values([("orientation", ParamValue::Choice(1))])),
+            ("rveg.star", values([])),
+            ("rveg.heart", values([("border", 1.0.into())])),
+            ("rveg.wave_wipe", values([("border", 1.0.into())])),
+            ("rveg.smooth_cut", values([])),
+            ("rveg.smooth_cut", values([("amount", 60.0.into())])),
         ] {
             p.video_tracks[1].events[1].transition = Some(PluginRef::new(id, params));
             // Before and after the cut (glitch, flash and pixelate change image at the middle).

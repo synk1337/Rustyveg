@@ -143,6 +143,10 @@ msgstr "30 fps"
 msgid "33³ 3D LUT (.cube): source → graded image, for other software or the camera"
 msgstr "33³ 3D LUT (.cube): kaynak → derecelendirilmiş görüntü; başka bir yazılım ya da kamera için"
 
+#: crates/rveg-video/src/transition.rs
+msgid "3D"
+msgstr "3D"
+
 #: crates/rveg-video/src/generator.rs
 msgid "60 fps"
 msgstr "60 fps"
@@ -371,7 +375,7 @@ msgstr "Açmak veya kapatmak için Alt+Enter (veya Ctrl+K)"
 msgid "Amount"
 msgstr "Miktar"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Amplitude"
 msgstr "Genlik"
 
@@ -563,6 +567,10 @@ msgstr "İki aralık arasında"
 msgid "Big pixels"
 msgstr "Büyük pikseller"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Big tile flip"
+msgstr "Büyük karo çevirme"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Black and white"
 msgstr "Siyah beyaz"
@@ -590,6 +598,10 @@ msgstr "Blockbuster"
 #: crates/rveg-video/src/color.rs
 msgid "Blue"
 msgstr "Mavi"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Blue burn"
+msgstr "Mavi yanık"
 
 #: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
@@ -622,6 +634,18 @@ msgstr "Sol alt"
 #: crates/rveg-video/src/fx.rs
 msgid "Bottom right"
 msgstr "Sağ alt"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Bounce"
+msgstr "Sekme"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Bounce from below"
+msgstr "Aşağıdan sekme"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Bounce from the left"
+msgstr "Soldan sekme"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Break up the whole group"
@@ -691,6 +715,10 @@ msgstr "Önizlemeyi bu derecelendirmeyle galeriye yakalar (Ctrl+Alt+G): diğer �
 msgid "Capturing the preview into the gallery…"
 msgstr "Önizleme galeriye yakalanıyor…"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Cell size"
+msgstr "Hücre boyutu"
+
 #: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "Center"
 msgstr "Orta"
@@ -746,6 +774,10 @@ msgstr "Bir parça (başlığına tıklayın) veya kliplerinden birini seçin"
 #: crates/rustyveg-app/src/library.rs
 msgid "Choose transition"
 msgstr "Geçiş seç"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Choppy wipe"
+msgstr "Çalkantılı silme"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Chroma key"
@@ -840,8 +872,20 @@ msgid "Close project"
 msgstr "Projeyi kapat"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Closing doors"
+msgstr "Kapanan kapılar"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Closing heart"
+msgstr "Kapanan kalp"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Closing iris"
 msgstr "Kapanan iris"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Closing star"
+msgstr "Kapanan yıldız"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Cold green tint, muted colors, hard contrast."
@@ -951,6 +995,10 @@ msgstr "Sabit oran faktörü (CRF): ne kadar düşükse görüntü aslına o kad
 msgid "Contrast"
 msgstr "Kontrast"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Cool leak"
+msgstr "Soğuk ışık sızıntısı"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs
 msgid "Copy"
 msgstr "Kopyala"
@@ -1007,6 +1055,10 @@ msgstr "LUT dışa aktarılamadı: {error}"
 msgid "Counterclockwise spin"
 msgstr "Ters yönde dönme"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Counterclockwise swirl"
+msgstr "Ters yönde girdap"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Crop to remove the bars"
 msgstr "Siyah bantları kaldırmak için kırp"
@@ -1026,6 +1078,22 @@ msgstr "Çapraz geçiş"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ctrl+drag the right edge of the event to change the playback rate too"
 msgstr "Oynatma hızını da değiştirmek için klibin sağ kenarını Ctrl ile sürükleyin"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Cube"
+msgstr "Küp"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Cube right"
+msgstr "Sağa küp"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Cube up"
+msgstr "Yukarı küp"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Curl from the top left"
+msgstr "Sol üstten sayfa kıvrılması"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Current project: {width}×{height} at {fps} fps."
@@ -1188,8 +1256,20 @@ msgid "Demo project: Space to play, S to split, Ctrl+Z to undo, F1 for shortcuts
 msgstr "Demo projesi: oynatmak için Boşluk, bölmek için S, geri almak için Ctrl+Z, kısayollar için F1"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Detail"
+msgstr "Ayrıntı"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Diagonal"
+msgstr "Çapraz"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Diagonal slide"
 msgstr "Çapraz kayma"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Diagonal tiles"
+msgstr "Çapraz karolar"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Diamond"
@@ -1234,6 +1314,14 @@ msgstr "Kaydetme"
 #: crates/rustyveg-cli/src/main.rs
 msgid "Done in {seconds} s → {folder}"
 msgstr "Tamamlandı ({seconds} sn) → {folder}"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Doors"
+msgstr "Kapılar"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Doors up and down"
+msgstr "Yukarı ve aşağı kapılar"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Double-click the curve to add a point"
@@ -1414,6 +1502,10 @@ msgstr "EQ"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Earlier in the chain"
 msgstr "Zincirde daha önce"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Earthquake"
+msgstr "Deprem"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Echo"
@@ -1683,6 +1775,10 @@ msgstr "Belirme/kaybolma: bir klibin üst köşesini çekin, sonra sarı çubuğ
 msgid "Fast"
 msgstr "Hızlı"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Fast strobe"
+msgstr "Hızlı flaşör"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Fast zoom in, or zoom to the region"
 msgstr "Hızlı yakınlaştır veya bölgeye yakınlaştır"
@@ -1715,6 +1811,10 @@ msgstr "Çıkışı doldur"
 msgid "Fills small holes in the selected area"
 msgstr "Seçili alandaki küçük boşlukları doldurur"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Film burn"
+msgstr "Film yanığı"
+
 #: crates/rveg-video/src/color.rs
 msgid "Filmic (soft highlights)"
 msgstr "Filmik (yumuşak vurgular)"
@@ -1730,6 +1830,18 @@ msgstr "Çıkışa sığdır"
 #: crates/rveg-video/src/transition.rs
 msgid "Flash"
 msgstr "Flaş"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Flashes"
+msgstr "Flaşlar"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Flip"
+msgstr "Çevirme"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Flip up"
+msgstr "Yukarı çevirme"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Floating window"
@@ -1774,6 +1886,10 @@ msgstr "Siyahtan"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From black with a transition: drag one here from the “Transitions” panel"
 msgstr "Geçişle siyahtan: “Geçişler” panelinden buraya bir tane sürükleyin"
+
+#: crates/rveg-video/src/transition.rs
+msgid "From the center"
+msgstr "Merkezden"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
@@ -1878,6 +1994,10 @@ msgstr "1–9 numaralı işaretçiye git, 0 = işaretçi 10"
 #: crates/rustyveg-app/src/app.rs
 msgid "Go to…"
 msgstr "Konuma git…"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Golden leak"
+msgstr "Altın ışık sızıntısı"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Good (full)"
@@ -1986,6 +2106,14 @@ msgid "Hear / see one second at the cursor"
 msgstr "İmleçte bir saniye dinle / gör"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Heart"
+msgstr "Kalp"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Heavy RGB split"
+msgstr "Yoğun RGB ayrışması"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Heavy glitch"
 msgstr "Yoğun glitch"
 
@@ -2040,6 +2168,14 @@ msgstr "Histogram"
 #: crates/rveg-core/src/curve.rs
 msgid "Hold"
 msgstr "Tut"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Honeycomb"
+msgstr "Bal peteği"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Honeycomb from the center"
+msgstr "Merkezden bal peteği"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Horizontal"
@@ -2145,6 +2281,14 @@ msgstr "Önizlemede: pencereyi veya tutamaçlarını (boyut, dönüş) sürükle
 msgid "In the preview: this image left of the divider, the shot on the right"
 msgstr "Önizlemede: bu görüntü ayırıcının solunda, çekim sağında"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Ink"
+msgstr "Mürekkep"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Ink with outline"
+msgstr "Dış hatlı mürekkep"
+
 #: crates/rustyveg-app/src/panels.rs crates/rustyveg-app/src/timeline.rs
 msgid "Insert media"
 msgstr "Medyayı araya ekle"
@@ -2160,6 +2304,10 @@ msgstr "Yükle ve yeniden başlat"
 #: crates/rustyveg-app/src/update.rs
 msgid "Installed version: {version}"
 msgstr "Yüklü sürüm: {version}"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Intense burn"
+msgstr "Yoğun yanık"
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/looks_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Intensity"
@@ -2369,6 +2517,10 @@ msgstr "Süre"
 msgid "Length of a transition dropped on a cut or on the free end of a clip, or added with T"
 msgstr "Bir kesme noktasına veya bir klibin boş ucuna bırakılan ya da T ile eklenen geçişin süresi"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Lens"
+msgstr "Mercek"
+
 #: crates/rveg-audio/src/source.rs
 msgid "Level"
 msgstr "Seviye"
@@ -2393,9 +2545,17 @@ msgstr "Lift"
 msgid "Lift (blacks), gamma (midtones), gain (whites), offset (everything)"
 msgstr "Lift (siyahlar), gamma (orta tonlar), gain (beyazlar), offset (her şey)"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Light"
 msgstr "Işık"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Light leak"
+msgstr "Işık sızıntısı"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Light sweep"
+msgstr "Işık taraması"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Like Vegas Pro"
@@ -2420,6 +2580,10 @@ msgstr "Doğrusal"
 #: crates/rveg-video/src/transition.rs
 msgid "Linear wipe"
 msgstr "Doğrusal silme"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Liquid"
+msgstr "Sıvı"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Load LUT"
@@ -2635,6 +2799,10 @@ msgstr "Medya araya eklendi: sonrası aynı süre kadar ileri kaydı (dalgalı d
 msgid "Media: drag them from the “Project media” panel or from Windows File Explorer onto the timeline;"
 msgstr "Medya: “Proje medyası” panelinden veya Windows Dosya Gezgini'nden zaman çizelgesine sürükleyin;"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Melt"
+msgstr "Eriyip akma"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Mid 1: Q"
 msgstr "Orta 1: Q"
@@ -2702,6 +2870,10 @@ msgstr "Mod"
 #: crates/rustyveg-app/src/tools.rs
 msgid "Modes of the Normal tool"
 msgstr "Normal aracın modları"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Morph"
+msgstr "Morfing"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Motion"
@@ -3149,6 +3321,18 @@ msgstr "Çıkış: {hdr}, Rec.2020, 10 bit"
 msgid "Overexposed"
 msgstr "Aşırı pozlama"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Page curl"
+msgstr "Sayfa kıvrılması"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Page laid down"
+msgstr "Yerine konan sayfa"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Page turn"
+msgstr "Sayfa çevirme"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Pan"
 msgstr "Pan"
@@ -3245,6 +3429,10 @@ msgstr "Tepe luminans: mastering ekranınınki. 1000 cd/m² neredeyse her zaman 
 msgid "Pick from the preview"
 msgstr "Önizlemeden seç"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Pinch"
+msgstr "Sıkıştırma"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
 msgstr "Pivot"
@@ -3328,6 +3516,10 @@ msgstr "Nokta %{value} konumuna kondu: “{curve}” eğrisinde sürükleyin."
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Point · {envelope} {value} · {time}"
 msgstr "Nokta · {envelope} {value} · {time}"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Points"
+msgstr "Köşeler"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Points placed on hue {hue}°: drag the middle one in the “{curve}” curve."
@@ -3573,17 +3765,29 @@ msgstr[1] "RAM ✔ {n} kare"
 msgid "RGB parade"
 msgstr "RGB parade"
 
+#: crates/rveg-video/src/transition.rs
+msgid "RGB split"
+msgstr "RGB ayrışması"
+
 #: crates/rustyveg-cli/src/main.rs
 msgid "RUSTYVEG 0.1 - CONTACT SHEET"
 msgstr "RUSTYVEG 0.1 - KONTAKT BASKI"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Radius"
 msgstr "Yarıçap"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ramp 100 → 25%"
 msgstr "Rampa %100 → %25"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Random"
+msgstr "Rastgele"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Random tile flip"
+msgstr "Rastgele karo çevirme"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Range"
@@ -3985,6 +4189,10 @@ msgstr "Kesme noktasını kaydır {time}"
 msgid "Room size"
 msgstr "Oda boyutu"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Rose leak"
+msgstr "Pembe ışık sızıntısı"
+
 #: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs
 msgid "Rotation"
 msgstr "Döndürme"
@@ -4213,7 +4421,7 @@ msgstr "Gölgeler"
 msgid "Shadows, midtones and highlights, over adjustable ranges"
 msgstr "Ayarlanabilir aralıklarda gölgeler, orta tonlar ve vurgular"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Shake"
 msgstr "Sarsıntı"
 
@@ -4301,6 +4509,10 @@ msgstr "Sessizlik (−∞)"
 msgid "Simple delay"
 msgstr "Basit gecikme"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Six-pointed star"
+msgstr "Altı köşeli yıldız"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs
 msgid "Size"
 msgstr "Boyut"
@@ -4312,6 +4524,10 @@ msgstr "Bu sürümü atla"
 #: crates/rveg-video/src/transition.rs
 msgid "Slats"
 msgstr "Lameller"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Slices"
+msgstr "Dilimler"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Slide"
@@ -4348,6 +4564,10 @@ msgstr "Yavaş"
 #: crates/rveg-core/src/curve.rs
 msgid "Smooth"
 msgstr "Yumuşak"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Smooth cut"
+msgstr "Yumuşak kesme"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Snapping"
@@ -4489,6 +4709,10 @@ msgstr "Böl ve kırp: {length} kaldırır"
 msgid "Splits the preview: left without the grade, right with it. Drag the divider."
 msgstr "Önizlemeyi ikiye ayırır: solda derecelendirmesiz, sağda derecelendirmeli. Ayırıcıyı sürükleyin."
 
+#: crates/rveg-video/src/transition.rs
+msgid "Spread"
+msgstr "Yayılma"
+
 #: crates/rveg-video/src/generator.rs
 msgid "Square size"
 msgstr "Hücre boyutu"
@@ -4496,6 +4720,10 @@ msgstr "Hücre boyutu"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Standard video, 8-bit: plays everywhere."
 msgstr "Standart video, 8 bit: her yerde oynar."
+
+#: crates/rveg-video/src/transition.rs
+msgid "Star"
+msgstr "Yıldız"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Start"
@@ -4533,6 +4761,10 @@ msgstr "İzlemeyi durdur (Esc): izlenmiş kareler korunur"
 msgid "Strength"
 msgstr "Güç"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Stretch"
+msgstr "Germe"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Stretch by one frame (playback rate)"
 msgstr "Bir kare uzat (oynatma hızı)"
@@ -4545,6 +4777,10 @@ msgstr "Doldurmak için uzat"
 msgid "Stripes over clipped highlights"
 msgstr "Kırpılan vurguların üzerinde çizgiler"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Strobe"
+msgstr "Flaşör"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Strong ease"
 msgstr "Güçlü yumuşatma"
@@ -4556,6 +4792,18 @@ msgstr "Stilize"
 #: crates/rveg-video/src/looks.rs
 msgid "Summer"
 msgstr "Yaz"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Swap"
+msgstr "Yer değiştirme"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Swap up"
+msgstr "Yukarı yer değiştirme"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Swirl"
+msgstr "Girdap"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "T adds “{name}”"
@@ -4733,6 +4981,22 @@ msgstr "Eşik"
 msgid "Thriller"
 msgstr "Gerilim"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Tight curl"
+msgstr "Sıkı kıvrılma"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Tile flip"
+msgstr "Karo çevirme"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Tiles"
+msgstr "Karolar"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Tiles from the center"
+msgstr "Merkezden karolar"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/fx.rs
 msgid "Time"
 msgstr "Zaman"
@@ -4792,6 +5056,10 @@ msgstr "Sol üst"
 #: crates/rveg-video/src/fx.rs
 msgid "Top right"
 msgstr "Sağ üst"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Tornado"
+msgstr "Hortum"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Track"
@@ -5055,7 +5323,7 @@ msgstr "HIZ ZARFI (USTTE) VE BIRIKIMLI KAYNAK ZAMANI (ALTTA)"
 msgid "VIDEO FX"
 msgstr "VIDEO EFEKTLERI"
 
-#: crates/rveg-audio/src/source.rs
+#: crates/rveg-audio/src/source.rs crates/rveg-video/src/transition.rs
 msgid "Variation"
 msgstr "Varyasyon"
 
@@ -5092,8 +5360,24 @@ msgid "Vertical"
 msgstr "Dikey"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Vertical RGB split"
+msgstr "Dikey RGB ayrışması"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Vertical blinds"
 msgstr "Dikey jaluzi"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Vertical slices"
+msgstr "Dikey dilimler"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Vertical stretch"
+msgstr "Dikey germe"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Vertical sweep"
+msgstr "Dikey tarama"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Vibrance"
@@ -5211,6 +5495,10 @@ msgstr "Sıcak film"
 msgid "Warm, golden light, vivid colors."
 msgstr "Sıcak, altın sarısı ışık, canlı renkler."
 
+#: crates/rveg-video/src/transition.rs
+msgid "Wave wipe"
+msgstr "Dalgalı silme"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Waveform"
 msgstr "Dalga biçimi"
@@ -5242,6 +5530,10 @@ msgstr "Dalga biçimleri gösteriliyor"
 #: crates/rveg-video/src/transition.rs
 msgid "Waves"
 msgstr "Dalgalar"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Wavy wipe down"
+msgstr "Aşağı dalgalı silme"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Wet level"
@@ -5291,9 +5583,25 @@ msgstr "Parçaların tamamı"
 msgid "Whoosh"
 msgstr "Whoosh"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Width"
+msgstr "Genişlik"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Width of the soft edge (fraction of the frame height)"
 msgstr "Yumuşak kenarın genişliği (kare yüksekliğinin kesri olarak)"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Wind"
+msgstr "Rüzgâr"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Wind to the left"
+msgstr "Sola rüzgâr"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Wind upward"
+msgstr "Yukarı rüzgâr"
 
 #: crates/rustyveg-app/src/tracker.rs
 msgid "Window tracked over one frame."

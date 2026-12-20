@@ -107,18 +107,32 @@ fn composite(@builtin(global_invocation_id) id: vec3<u32>) {
 // --- Transitions (`transition::Transition::apply`) -------------------------------------------
 // K: kind, progress p, then the kind's settings (`Transition::kernel_params`, which computes
 // everything that depends on the progress only).
-// 0 crossfade; 1 through a color (K+2..K+6); 2 linear wipe (sine, cosine of the angle,
-// softening, border); 3 iris (softening, cx, cy, reach, border); 4 clock (softening, cx, cy,
-// full border, border in pixels); 6 zoom (zoom a, zoom b, mix, n, cx, cy; n zoom factors in T);
-// 7 additive dissolve; 9 noise dissolve (cell, softening); 10 flash (gain, mix, color, lift);
-// 11 opening from a center (shape, softening, cx, cy, rx, ry, borders u, v, diagonal, full);
-// 13 blinds (vertical, count, softening, border); 14 checkerboard (cell, softening, border);
-// 15 luma wipe (bright first, softening); 17 push, slide, whip pan (dx, dy, n, origin x, y of the
-// output in the frame, what moves: 0 both, 1 b, 2 a; lay the still one under; n positions in T);
-// 18 spin (zoom, mix, n, cx, cy; cos and sin in T, n for a then n for b); 19 glitch (step, band,
-// block w, h, odds of a band, of a block, their shifts, split, b); 20 pixelate (block, mix);
-// 21 ripple (amplitude, phase, waves, mix, cx, cy). Wipes with a border end with its
-// premultiplied color (4 values). Motion blur continues in `smear` passes.
+// 0 crossfade; 1 through a color (K+2..K+6); 2 linear and wave wipe (sine, cosine of the angle,
+// softening, border, its color, then the waves: amplitude, count, phase); 3 iris (softening, cx,
+// cy, reach, border); 4 clock (softening, cx, cy, full border, border in pixels); 6 zoom (zoom a,
+// zoom b, mix, n, cx, cy; n zoom factors in T); 7 additive dissolve; 9 noise dissolve (cell,
+// softening); 10 flash and strobe (gain, mix, color, lift); 11 opening from a center (shape,
+// softening, cx, cy, rx, ry, borders u, v, diagonal, full); 13 blinds (vertical, count,
+// softening, border); 14 checkerboard (cell, softening, border); 15 luma wipe (bright first,
+// softening); 17 push, slide, whip pan, bounce (dx, dy, n, origin x, y of the output in the
+// frame, what moves: 0 both, 1 b, 2 a; lay the still one under; n positions in T); 18 spin
+// (zoom, mix, n, cx, cy; cos and sin in T, n for a then n for b); 19 glitch (step, band, block
+// w, h, odds of a band, of a block, their shifts, split, b); 20 pixelate (block, mix); 21 ripple
+// (amplitude, phase, waves, mix, cx, cy); 22 pictures in 3D: cube, flip, doors, swap (n, laid
+// over each other, the picture under them: 0 none, 1 a, 2 b, its opacity; in T, 16 values per
+// picture: b, shade, opacity, clip x from, to, y from, to, homography); 23 page curl (direction
+// x, y, fold, radius, shadow); 24 tiles (cell, flip, order, columns, rows); 25 light leak (mix,
+// gain, then 3 lights: x, y, 1 / radius², color); 26 film burn (front, glow, strength, scale,
+// salt, color); 27 light sweep (sine, cosine, edge, width, softening, glow, strength, color);
+// 28 stretch and shake (mix, then where a and b are read: 6 values each, as in `smear`);
+// 29 swirl and lens (twist, pull, radius, mix, cx, cy); 30 RGB split (dx, dy, zoom, mix, cx, cy);
+// 31 ink (scale, salt, softening, cx, cy, 1 / reach, border); 32 honeycomb (cell width, row
+// height, from the center, softening, border, 1 / half diagonal); 33 liquid (amplitude, scale,
+// flow); 34 wind (dx, dy, band, spread, travel); 35 slices (vertical, count, spread); 36 star
+// and heart (heart, points, star ratio, softening, cx, cy, 1 / reach, border); 37 smooth cut
+// (flow grid width, height, motion followed; in T, dx and dy of each point of the grid, estimated
+// on the processor). Wipes with a border end with its premultiplied color (4 values). Motion blur
+// continues in `smear` passes.
 
 /// 32-bit integer hash (`transition::hash_u32`).
 fn hash_u32(v: u32) -> u32 {
@@ -242,6 +256,126 @@ fn mask_mix(i: u32, m0: f32) -> vec4<f32> {
     return a;
 }
 
+/// Value noise in [0, 1) (`transition::value_noise`); x, y ≥ 0.
+fn value_noise(x: f32, y: f32, salt: u32) -> f32 {
+    let xi = floor(x);
+    let yi = floor(y);
+    let ux = smooth01(x - xi);
+    let uy = smooth01(y - yi);
+    let ix = u32(xi);
+    let iy = u32(yi);
+    let h00 = f32(cell_noise(ix, iy, salt) >> 8u) / 16777216.0;
+    let h10 = f32(cell_noise(ix + 1u, iy, salt) >> 8u) / 16777216.0;
+    let h01 = f32(cell_noise(ix, iy + 1u, salt) >> 8u) / 16777216.0;
+    let h11 = f32(cell_noise(ix + 1u, iy + 1u, salt) >> 8u) / 16777216.0;
+    let top = h00 + (h10 - h00) * ux;
+    let bottom = h01 + (h11 - h01) * ux;
+    return top + (bottom - top) * uy;
+}
+
+/// Three octaves of value noise (`transition::fbm`).
+fn fbm(x: f32, y: f32, salt: u32) -> f32 {
+    return (value_noise(x, y, salt) + 0.5 * value_noise(2.0 * x + 5.3, 2.0 * y + 1.7, salt + 1u) + 0.25 * value_noise(4.0 * x + 11.1, 4.0 * y + 7.9, salt + 2u)) / 1.75;
+}
+
+/// Light added to `c`: each channel goes toward white by `k` (`transition::expose`).
+fn expose(c: vec4<f32>, k: vec3<f32>) -> vec4<f32> {
+    return vec4<f32>(c.rgb + k * (vec3<f32>(c.a) - c.rgb), c.a);
+}
+
+/// How much of a pixel centered at `v` lies between `lo` and `hi` (`transition::cover`).
+fn cover(v: f32, lo: f32, hi: f32) -> f32 {
+    return clamp(min(v - lo, hi - v) + 0.5, 0.0, 1.0);
+}
+
+/// A picture placed in 3D, its settings at `T[j]` (`transition::Card`).
+fn card_pixel(j: u32, x: f32, y: f32) -> vec4<f32> {
+    let w = T[j + 13u] * x + T[j + 14u] * y + T[j + 15u];
+    if (w <= 1e-6) { return vec4<f32>(0.0); }
+    let px = (T[j + 7u] * x + T[j + 8u] * y + T[j + 9u]) / w;
+    let py = (T[j + 10u] * x + T[j + 11u] * y + T[j + 12u]) / w;
+    if (!(abs(px) < 1e6 && abs(py) < 1e6)) { return vec4<f32>(0.0); }
+    var c: vec4<f32>;
+    if (T[j] == 1.0) { c = sample_b(px, py); } else { c = sample_a(px, py); }
+    let k = cover(px, T[j + 3u], T[j + 4u]) * cover(py, T[j + 5u], T[j + 6u]) * T[j + 2u];
+    let s = T[j + 1u] * k;
+    return vec4<f32>(c.rgb * s, c.a * k);
+}
+
+/// The back of a page: its picture seen through white paper (`transition::paper_back`).
+fn paper_back(c: vec4<f32>, shade: f32) -> vec4<f32> {
+    return vec4<f32>((c.rgb * 0.35 + vec3<f32>(0.6 * c.a)) * shade, c.a);
+}
+
+/// The point of a curling page that lay at `u` along the motion (dx, dy) before it lifted.
+fn curl_page(x: f32, y: f32, s: f32, u: f32, dx: f32, dy: f32) -> vec4<f32> {
+    return sample_a(x + (u - s) * dx, y + (u - s) * dy);
+}
+
+/// When a tile starts, from 0 to 1 (`transition::TileGrid::start`).
+fn tile_start(order: u32, tx: u32, ty: u32, cols: u32, rows: u32) -> f32 {
+    if (order == 0u) { return f32(cell_noise(tx, ty, 0x2c1b3c6du) >> 8u) / 16777216.0; }
+    if (order == 1u) { return f32(tx + ty) / f32(max(cols + rows, 3u) - 2u); }
+    let u = f32(tx) + 0.5 - f32(cols) / 2.0;
+    let v = f32(ty) + 0.5 - f32(rows) / 2.0;
+    let fu = f32(cols) / 2.0;
+    let fv = f32(rows) / 2.0;
+    return min(sqrt(u * u + v * v) / sqrt(fu * fu + fv * fv), 1.0);
+}
+
+/// The optical flow (`fw × fh` points of (dx, dy) in T) at a point of its grid, bilinear, the
+/// edges extended (`Flow::at`: the same operations, in the same order).
+fn flow_at(gx0: f32, gy0: f32, fw: u32, fh: u32) -> vec2<f32> {
+    let gx = clamp(gx0, 0.0, f32(fw - 1u));
+    let gy = clamp(gy0, 0.0, f32(fh - 1u));
+    let x0 = u32(floor(gx));
+    let y0 = u32(floor(gy));
+    let x1 = min(x0 + 1u, fw - 1u);
+    let y1 = min(y0 + 1u, fh - 1u);
+    let tx = gx - f32(x0);
+    let ty = gy - f32(y0);
+    let i00 = 2u * (y0 * fw + x0);
+    let i10 = 2u * (y0 * fw + x1);
+    let i01 = 2u * (y1 * fw + x0);
+    let i11 = 2u * (y1 * fw + x1);
+    let top = vec2<f32>(T[i00] * (1.0 - tx) + T[i10] * tx, T[i00 + 1u] * (1.0 - tx) + T[i10 + 1u] * tx);
+    let bottom = vec2<f32>(T[i01] * (1.0 - tx) + T[i11] * tx, T[i01 + 1u] * (1.0 - tx) + T[i11 + 1u] * tx);
+    return vec2<f32>(top.x * (1.0 - ty) + bottom.x * ty, top.y * (1.0 - ty) + bottom.y * ty);
+}
+
+/// Smooth cut: motion in pixels of the point seen at (x, y) at instant p, looked up where it was
+/// halfway (`transition::Morph::motion`).
+fn morph_motion(x: f32, y: f32, p: f32, fw: u32, fh: u32, sx: f32, sy: f32, k: f32) -> vec2<f32> {
+    var g = flow_at(x / sx - 0.5, y / sy - 0.5, fw, fh);
+    var f = vec2<f32>(g.x * sx * k, g.y * sy * k);
+    for (var n = 0; n < 2; n++) {
+        g = flow_at((x - (p - 0.5) * f.x) / sx - 0.5, (y - (p - 0.5) * f.y) / sy - 0.5, fw, fh);
+        f = vec2<f32>(g.x * sx * k, g.y * sy * k);
+    }
+    return f;
+}
+
+/// The disk of radius 0.495 around (cx, cy), seen from the origin (`transition::disk_gauge`).
+fn disk_gauge(x: f32, y: f32, cx: f32, cy: f32) -> f32 {
+    let qc = x * cx + y * cy;
+    return (sqrt(qc * qc + 0.120025 * (x * x + y * y)) - qc) / 0.120025;
+}
+
+/// Star (0) or heart: distance from the center in the unit of the shape (`transition::shape_gauge`).
+fn shape_gauge(shape: u32, points: f32, ratio: f32, u: f32, v: f32) -> f32 {
+    if (shape == 0u) {
+        let sector = 6.2831855 / points;
+        let th = atan2(u, -v);
+        let ph = th - sector * floor(th / sector);
+        let fold = sector / 2.0 - abs(ph - sector / 2.0);
+        return sqrt(u * u + v * v) * (cos(fold) + sin(fold) * ratio);
+    }
+    let x = u;
+    let y = -v;
+    let diamond = max(max(x - y, -x - y), max(2.5 * (x + y), 2.5 * (y - x)));
+    return min(diamond, min(disk_gauge(x, y, 0.35, 0.05), disk_gauge(x, y, -0.35, 0.05)));
+}
+
 @compute @workgroup_size(16, 16)
 fn transition(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
@@ -261,14 +395,16 @@ fn transition(@builtin(global_invocation_id) id: vec3<u32>) {
         case 2u: {
             let sn = pf(K + 2u);
             let cs = pf(K + 3u);
+            let amp = pf(K + 10u);
             let aspect = wf / hf;
-            let reach = 0.5 * (abs(cs) * aspect + abs(sn));
+            let reach = 0.5 * (abs(cs) * aspect + abs(sn)) + amp;
             let f = max(pf(K + 4u), 1e-4);
             let bw = pf(K + 5u);
             let edge = -reach - (f + bw) / 2.0 + p * (2.0 * reach + f + bw);
             let u = (x / wf - 0.5) * aspect;
             let v = y / hf - 0.5;
-            r = wipe_pixel(i, edge - (u * cs + v * sn), f, bw, p4(K + 6u));
+            let wave = amp * sin(6.2831855 * pf(K + 11u) * (v * cs - u * sn) + pf(K + 12u));
+            r = wipe_pixel(i, edge - (u * cs + v * sn) + wave, f, bw, p4(K + 6u));
         }
         case 3u: {
             let f = max(pf(K + 2u), 1e-4);
@@ -461,6 +597,275 @@ fn transition(@builtin(global_invocation_id) id: vec3<u32>) {
                 sy = y + v * o;
             }
             r = lerp4(sample_a_mirror(sx, sy), sample_b_mirror(sx, sy), pf(K + 5u));
+        }
+        case 22u: {
+            let n = pu(K + 2u);
+            let lay = pu(K + 3u) == 1u;
+            var acc = vec4<f32>(0.0);
+            for (var k = 0u; k < n; k++) {
+                let c = card_pixel(16u * k, x, y);
+                if (lay) { acc = over(c, acc); } else { acc = acc + c; }
+            }
+            let back = pu(K + 4u);
+            if (back == 1u) { acc = over(acc, img_a[i] * pf(K + 5u)); } else if (back == 2u) { acc = over(acc, img_b[i] * pf(K + 5u)); }
+            r = acc;
+        }
+        case 23u: {
+            let dx = pf(K + 2u);
+            let dy = pf(K + 3u);
+            let c = pf(K + 4u);
+            let rr = pf(K + 5u);
+            let s = (x - wf / 2.0) * dx + (y - hf / 2.0) * dy;
+            if (s >= c) {
+                r = over(paper_back(curl_page(x, y, s, 2.0 * c - 3.1415927 * rr - s, dx, dy), 1.0), img_a[i]);
+            } else {
+                let k = 1.0 - 0.5 * pf(K + 6u) * exp(-max(c - rr - s, 0.0) / (0.5 * rr));
+                let under = img_b[i];
+                var o = vec4<f32>(under.rgb * k, under.a);
+                let cov = clamp(s - (c - rr) + 0.5, 0.0, 1.0);
+                if (cov > 0.0) {
+                    let t = asin(min((c - s) / rr, 1.0));
+                    let front = curl_page(x, y, s, c - rr * t, dx, dy);
+                    let kf = (0.6 + 0.4 * cos(t)) * cov;
+                    o = over(vec4<f32>(front.rgb * kf, front.a * cov), o);
+                    let t2 = 3.1415927 - t;
+                    o = over(paper_back(curl_page(x, y, s, c - rr * t2, dx, dy), 0.6 - 0.4 * cos(t2)) * cov, o);
+                }
+                r = o;
+            }
+        }
+        case 24u: {
+            let cell = max(pu(K + 2u), 1u);
+            let tx = id.x / cell;
+            let ty = id.y / cell;
+            let q = clamp((p - tile_start(pu(K + 4u), tx, ty, pu(K + 5u), pu(K + 6u)) * (1.0 - 0.4)) / 0.4, 0.0, 1.0);
+            let fc = f32(cell);
+            let hw = fc / 2.0;
+            let cx = (f32(tx) + 0.5) * fc;
+            let cy = (f32(ty) + 0.5) * fc;
+            if (pu(K + 3u) == 1u) {
+                // In perspective from its own camera, TILE_CAMERA = 2 tiles away.
+                let th = 3.1415927 * smooth01(q);
+                let s = sin(th);
+                let k = cos(th);
+                let ak = abs(k);
+                let d = 2.0 * fc;
+                let u = x - cx;
+                let v = y - cy;
+                let den = k * d - u * s;
+                r = vec4<f32>(0.0);
+                if (abs(den) >= 1e-6) {
+                    let xs = u * (d + hw * s) / den;
+                    let depth = d + hw * s + clamp(xs, -hw, hw) * s;
+                    let ys = v * depth / d;
+                    let e1 = -hw * k;
+                    let e2 = hw * k * d / (d + 2.0 * hw * s);
+                    let yh = hw * d / depth;
+                    let cov = cover(u, min(e1, e2), max(e1, e2)) * cover(v, -yh, yh) * clamp(ak * fc, 0.0, 1.0);
+                    if (cov > 0.0) {
+                        var c: vec4<f32>;
+                        if (k >= 0.0) { c = sample_a(cx + xs, cy + ys); } else { c = sample_b(cx - xs, cy + ys); }
+                        let sh = (0.55 + 0.45 * ak) * cov;
+                        r = vec4<f32>(c.rgb * sh, c.a * cov);
+                    }
+                }
+            } else {
+                let k = 1.0 - smooth01(q);
+                let cov = clamp(hw * k - abs(x - cx) + 0.5, 0.0, 1.0) * clamp(hw * k - abs(y - cy) + 0.5, 0.0, 1.0) * clamp(k * fc, 0.0, 1.0);
+                if (cov <= 0.0) { r = img_b[i]; } else { r = lerp4(img_b[i], sample_a(cx + (x - cx) / k, cy + (y - cy) / k), cov); }
+            }
+        }
+        case 25u: {
+            let gain = pf(K + 3u);
+            var light = vec3<f32>(0.0);
+            for (var j = 0u; j < 3u; j++) {
+                let o = K + 4u + 6u * j;
+                let dx = x - pf(o);
+                let dy = y - pf(o + 1u);
+                light = light + p3(o + 3u) * exp(-(dx * dx + dy * dy) * pf(o + 2u));
+            }
+            r = expose(lerp4(img_a[i], img_b[i], pf(K + 2u)), vec3<f32>(1.0) - exp(-gain * light));
+        }
+        case 26u: {
+            let scale = pf(K + 5u);
+            let d = pf(K + 2u) - fbm(x / hf * scale, y / hf * scale, pu(K + 6u));
+            let glow_w = pf(K + 3u);
+            let m = smooth01(clamp(d / 0.3 + 0.5, 0.0, 1.0));
+            let glow = exp(-(d / 0.15) * (d / 0.15)) * glow_w;
+            let hot = exp(-(d / 0.05) * (d / 0.05)) * glow_w;
+            let tint = p3(K + 7u) * (2.0 * glow + 0.5 * glow_w) + vec3<f32>(1.5 * hot);
+            r = expose(lerp4(img_a[i], img_b[i], m), vec3<f32>(1.0) - exp(-pf(K + 4u) * tint));
+        }
+        case 27u: {
+            let aspect = wf / hf;
+            let u = (x / wf - 0.5) * aspect;
+            let v = y / hf - 0.5;
+            let s = pf(K + 4u) - (u * pf(K + 3u) + v * pf(K + 2u));
+            let width = pf(K + 5u);
+            let m = smooth01(clamp(s / pf(K + 6u) + 0.5, 0.0, 1.0));
+            let glow = exp(-(s / width) * (s / width)) * pf(K + 7u);
+            r = expose(lerp4(img_a[i], img_b[i], m), vec3<f32>(1.0) - exp(-pf(K + 8u) * 2.0 * glow * p3(K + 9u)));
+        }
+        case 28u: {
+            let m = pf(K + 2u);
+            var ca = vec4<f32>(0.0);
+            var cb = vec4<f32>(0.0);
+            if (m < 1.0) { ca = sample_a_mirror(pf(K + 3u) * x + pf(K + 4u) * y + pf(K + 7u), pf(K + 5u) * x + pf(K + 6u) * y + pf(K + 8u)); }
+            if (m > 0.0) { cb = sample_b_mirror(pf(K + 9u) * x + pf(K + 10u) * y + pf(K + 13u), pf(K + 11u) * x + pf(K + 12u) * y + pf(K + 14u)); }
+            r = lerp4(ca, cb, m);
+        }
+        case 29u: {
+            let cx = pf(K + 6u);
+            let cy = pf(K + 7u);
+            let u = x - cx;
+            let v = y - cy;
+            let q = min(sqrt(u * u + v * v) / pf(K + 4u), 1.0);
+            let t = 1.0 - q;
+            let angle = pf(K + 2u) * t * t;
+            let sn = sin(angle);
+            let cs = cos(angle);
+            let g = 1.0 - pf(K + 3u) * (1.0 - q * q);
+            let sx = cx + g * (u * cs - v * sn);
+            let sy = cy + g * (u * sn + v * cs);
+            r = lerp4(sample_a_mirror(sx, sy), sample_b_mirror(sx, sy), pf(K + 5u));
+        }
+        case 30u: {
+            let dx = pf(K + 2u);
+            let dy = pf(K + 3u);
+            let zoom = pf(K + 4u);
+            let cx = pf(K + 6u);
+            let cy = pf(K + 7u);
+            let rx = cx + (x - cx) * (1.0 + zoom) + dx;
+            let ry = cy + (y - cy) * (1.0 + zoom) + dy;
+            let bx = cx + (x - cx) * (1.0 - zoom) - dx;
+            let by = cy + (y - cy) * (1.0 - zoom) - dy;
+            let ca = sample_a_mirror(x, y);
+            let cb = sample_b_mirror(x, y);
+            let sa = vec4<f32>(sample_a_mirror(rx, ry).r, ca.g, sample_a_mirror(bx, by).b, ca.a);
+            let sb = vec4<f32>(sample_b_mirror(rx, ry).r, cb.g, sample_b_mirror(bx, by).b, cb.a);
+            r = lerp4(sa, sb, pf(K + 5u));
+        }
+        case 31u: {
+            let scale = pf(K + 2u);
+            let f = max(pf(K + 4u), 1e-4);
+            let u = x - pf(K + 5u);
+            let v = y - pf(K + 6u);
+            let t = 0.6 * sqrt(u * u + v * v) * pf(K + 7u) + 0.4 * fbm(x / hf * scale, y / hf * scale, pu(K + 3u));
+            let bw = pf(K + 8u);
+            r = wipe_pixel(i, edge_at(p, f, bw) - t, f, bw, p4(K + 9u));
+        }
+        case 32u: {
+            // The nearest center of a triangular grid, in whole pixels (`transition::HexGrid`).
+            let dx = i32(max(pu(K + 2u), 2u));
+            let dy = i32(max(pu(K + 3u), 1u));
+            let ix = i32(id.x);
+            let iy = i32(id.y);
+            let r0 = iy / dy;
+            var best = 2147483647;
+            var bc = 0;
+            var br = 0;
+            var bx = 0;
+            var by = 0;
+            for (var rw = r0; rw <= r0 + 1; rw++) {
+                let shift = (rw & 1) * dx / 2;
+                let c0 = (ix - shift + dx) / dx - 1;
+                for (var cl = c0; cl <= c0 + 1; cl++) {
+                    let hx = cl * dx + shift;
+                    let hy = rw * dy;
+                    let d2 = (ix - hx) * (ix - hx) + (iy - hy) * (iy - hy);
+                    if (d2 < best) {
+                        best = d2;
+                        bc = cl;
+                        br = rw;
+                        bx = hx;
+                        by = hy;
+                    }
+                }
+            }
+            var t: f32;
+            if (pu(K + 4u) == 1u) {
+                let cu = f32(bx) - wf / 2.0;
+                let cv = f32(by) - hf / 2.0;
+                t = min(sqrt(cu * cu + cv * cv) * pf(K + 7u), 1.0);
+            } else {
+                t = f32(cell_noise(u32(bc), u32(br), 0x68e31da4u) >> 8u) / 16777216.0;
+            }
+            let u = f32(ix - bx);
+            let v = f32(iy - by);
+            let fx = f32(dx);
+            let fy = f32(dy);
+            let nn = (fx * fx / 4.0 + fy * fy) / 2.0;
+            let d = max(2.0 * abs(u) / fx, max(abs(u * fx / 2.0 + v * fy), abs(u * fx / 2.0 - v * fy)) / nn);
+            let q = clamp((p - t * (1.0 - 0.35)) / 0.35, 0.0, 1.0);
+            let f = max(pf(K + 5u), 1e-4);
+            let bw = pf(K + 6u);
+            r = wipe_pixel(i, edge_at(q, f, bw) - d, f, bw, p4(K + 8u));
+        }
+        case 33u: {
+            let amp = pf(K + 2u);
+            let scale = pf(K + 3u);
+            let flow = pf(K + 4u);
+            let nx = x / hf * scale;
+            let ny = y / hf * scale;
+            let sx = x + (value_noise(nx + flow, ny, 21u) - 0.5) * 2.0 * amp;
+            let sy = y + (value_noise(nx, ny + flow, 22u) - 0.5) * 2.0 * amp;
+            let t = fbm(nx * 0.8, ny * 0.8, 40u);
+            r = lerp4(sample_a_mirror(sx, sy), sample_b_mirror(sx, sy), smooth01(clamp((p * 1.35 - t) / 0.35, 0.0, 1.0)));
+        }
+        case 34u: {
+            let dx = pf(K + 2u);
+            let dy = pf(K + 3u);
+            let band = max(pu(K + 4u), 1u);
+            let spread = pf(K + 5u);
+            var idx = id.y / band;
+            if (dx == 0.0) { idx = id.x / band; }
+            let delay = spread * (f32(cell_noise(idx, 0u, 0x3c6ef372u) >> 8u) / 16777216.0);
+            let q = clamp((p - delay) / (1.0 - spread), 0.0, 1.0);
+            let shift = pf(K + 6u) * q * q;
+            var acc = vec4<f32>(0.0);
+            var cov = 0.0;
+            // WIND_TAPS = 16 samples along a streak of at most 4 % of the height.
+            let trail = min(0.36 * shift, 0.04 * hf);
+            for (var k = 0u; k < 16u; k++) {
+                let o = shift - trail * f32(k) / 15.0;
+                let sx = x - dx * o;
+                let sy = y - dy * o;
+                acc = acc + sample_a_mirror(sx, sy);
+                if (dx == 0.0) { cov = cov + cover(sy, 0.0, hf); } else { cov = cov + cover(sx, 0.0, wf); }
+            }
+            let n = 1.0 / 16.0;
+            r = lerp4(img_b[i], acc * n, cov * n * (1.0 - q));
+        }
+        case 35u: {
+            let vertical = pu(K + 2u) == 1u;
+            let count = max(pu(K + 3u), 1u);
+            let spread = pf(K + 4u);
+            var k = (id.y * count) / out_h();
+            if (vertical) { k = (id.x * count) / out_w(); }
+            var side = 1.0;
+            if (k % 2u == 1u) { side = -1.0; }
+            let delay = spread * f32(k) / f32(max(count, 2u) - 1u);
+            let q = clamp((p - delay) / (1.0 - spread), 0.0, 1.0);
+            let e = 1.0 - (1.0 - q) * (1.0 - q) * (1.0 - q);
+            if (vertical) {
+                let sy = y + (1.0 - e) * hf * side;
+                r = lerp4(img_a[i], sample_b_mirror(x, sy), cover(sy, 0.0, hf));
+            } else {
+                let sx = x + (1.0 - e) * wf * side;
+                r = lerp4(img_a[i], sample_b_mirror(sx, y), cover(sx, 0.0, wf));
+            }
+        }
+        case 36u: {
+            let f = max(pf(K + 5u), 1e-4);
+            let d = shape_gauge(pu(K + 2u), pf(K + 3u), pf(K + 4u), x - pf(K + 6u), y - pf(K + 7u)) * pf(K + 8u);
+            let bw = pf(K + 9u);
+            r = wipe_pixel(i, edge_at(p, f, bw) - d, f, bw, p4(K + 10u));
+        }
+        case 37u: {
+            let fw = pu(K + 2u);
+            let fh = pu(K + 3u);
+            let f = morph_motion(x, y, p, fw, fh, wf / f32(fw), hf / f32(fh), pf(K + 4u));
+            r = lerp4(sample_a_mirror(x - p * f.x, y - p * f.y), sample_b_mirror(x + (1.0 - p) * f.x, y + (1.0 - p) * f.y), p);
         }
         default: { r = lerp4(img_a[i], img_b[i], p); }
     }

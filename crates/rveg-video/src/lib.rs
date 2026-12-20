@@ -5,7 +5,8 @@
 //!
 //! - [`Frame`] / [`Rgba`]: floating-point frames with premultiplied alpha;
 //! - [`pancrop`]: the Pan/Crop tool (animated frame, rotation, supersampling);
-//! - [`transition`]: fade, wipes, iris, clock, push, zoom (plug-ins);
+//! - [`transition`]: dissolves, light, wipes, motion, 3D and stylized transitions (plug-ins);
+//! - [`flow`]: dense optical flow, followed by the smooth cut;
 //! - [`fx`]: animatable video effects (plug-ins with declared parameters);
 //! - [`color`]: color science (camera spaces, grading, curves, 3D LUTs);
 //! - [`secondary`]: secondary corrections (qualifier, windows) and correction layers;
@@ -17,6 +18,7 @@
 
 pub mod color;
 pub mod draw;
+pub mod flow;
 pub mod frame;
 pub mod fx;
 pub mod generator;

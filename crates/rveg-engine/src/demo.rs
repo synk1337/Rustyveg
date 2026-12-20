@@ -6,6 +6,7 @@
 //! | 0 – 3.5 s    | 240 fps test pattern, velocity ramps      |                                |
 //! | 3 – 3.5 s    | Iris transition                           | Whoosh                         |
 //! | 3 – 6.5 s    | HD photo, Pan/Crop with 3 keyframes       |                                |
+//! | 4.35 – 4.65 s| Smooth cut hiding a jump in the Pan/Crop  |                                |
 //! | 6 – 6.5 s    | Linear wipe, strong ease                  | Whoosh                         |
 //! | 6 – 9.5 s    | Plasma: animated blur, color, glow…       |                                |
 //! | 9 – 9.5 s    | Zoom with radial blur                     | Whoosh                         |
@@ -98,17 +99,25 @@ pub fn build() -> Project {
     first.fade_in_transition = Some(fx("rveg.flash", values([])));
     images.add(first);
 
-    // 2. Pan/Crop: overview → lake → zoom on the sun with rotation.
+    // 2. Pan/Crop: overview → lake → zoom on the sun with rotation. A jump cut takes 0.35 s out of
+    //    the move at 4.5 s, hidden by a smooth cut (the framing glides instead of jumping).
     let full = CropRect::fill(1920, 1080, WIDTH as f64 / HEIGHT as f64);
-    let pan_crop = PanCrop::new(Envelope::from_keys([
+    let path = Envelope::from_keys([
         Keyframe::at(0.0, full, Curve::Smooth),
         Keyframe::at(1.5, full.zoom(1.7).centered_at(760.0, 640.0), Curve::Smooth),
         Keyframe::at(3.5, full.zoom(3.4).centered_at(1402.0, 302.0).rotated(8.0), Curve::Linear),
-    ]));
+    ]);
     images.add(
-        VideoEvent::new(p.new_id(), photo, s(3.0), s(3.5))
-            .with_pan_crop(pan_crop)
+        VideoEvent::new(p.new_id(), photo, s(3.0), s(1.65))
+            .with_pan_crop(PanCrop::new(path.clone()))
             .with_transition(fx("rveg.iris", values([("feather", 0.08.into())])), Curve::Smooth),
+    );
+    let resume = 1.35 + 0.35; // where the second part picks up the move and the picture
+    images.add(
+        VideoEvent::new(p.new_id(), photo, s(4.35), s(2.15))
+            .with_take_offset(s(resume))
+            .with_pan_crop(PanCrop::new(path.shifted(s(-resume))))
+            .with_transition(fx("rveg.smooth_cut", values([])), Curve::Smooth),
     );
 
     // 3. Animated video effects: focus pull (blur → sharp), black and white → saturated colors. The
@@ -181,6 +190,7 @@ pub fn build() -> Project {
     p.master_volume_db = (-1.0).into();
     p.markers = vec![
         Marker { time: s(3.25), label: "Iris".into() },
+        Marker { time: s(4.5), label: "Smooth cut".into() },
         Marker { time: s(6.25), label: "Wipe".into() },
         Marker { time: s(9.25), label: "Zoom".into() },
         Marker { time: s(10.0), label: "Impact".into() },
