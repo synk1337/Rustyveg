@@ -193,6 +193,12 @@ struct ChainTools<'a> {
     /// The eyedroppers of the chain's color settings, and the chain they pick for.
     pick: &'a mut Option<Pick>,
     target: FxTarget,
+    /// The effect mask adjusted in the preview ([`crate::app::State::fx_mask`]).
+    mask: &'a mut Option<(FxTarget, usize, usize)>,
+    tracking: &'a mut crate::tracker::Tracking,
+    /// A clip's chain: its start, and where its effects reach the framed picture.
+    start: Time,
+    framed_from: usize,
 }
 
 /// Name proposed for a preset made of `chain`: its effects, one after the other.
@@ -261,6 +267,9 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                 if video {
                     let dropper = tools.as_mut().map(|tools| Eyedropper { pick: &mut *tools.pick, target: tools.target, index: i });
                     changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, rate, dropper);
+                    if let Some(tools) = tools.as_mut() {
+                        changed |= mask_ui(ui, tools, fx, i, t, rate);
+                    }
                 } else if !info.params.is_empty() {
                     changed |= params_ui(ui, info, &mut fx.params, t, rate);
                 }
@@ -269,6 +278,12 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
         });
     }
     if let Some((i, a)) = action {
+        // The adjusted mask's effect moves or goes away.
+        if let Some(tools) = tools.as_mut()
+            && tools.mask.is_some_and(|m| m.0 == tools.target)
+        {
+            *tools.mask = None;
+        }
         match a {
             0 => {
                 chain.remove(i);
@@ -320,6 +335,40 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
             .on_hover_text(tr!("All these effects, in this order and with these settings, become a tile of the Video FX library"));
         });
     });
+    changed
+}
+
+/// The mask of effect `i`: a folding section (open once it has windows), whose windows are
+/// adjusted in the preview after one is chosen.
+fn mask_ui(ui: &mut egui::Ui, tools: &mut ChainTools, fx: &mut PluginRef, i: usize, t: Time, rate: FrameRate) -> bool {
+    let n = fx.mask.iter().filter(|w| w.enabled).count();
+    let title = if n == 0 { tr!("Mask").to_owned() } else { trn!("Mask · {n} window", "Mask · {n} windows", n) };
+    let target = tools.target;
+    let active = tools.mask.is_some_and(|m| m.0 == target && m.1 == i);
+    let mut changed = false;
+    egui::CollapsingHeader::new(RichText::new(title).color(Color32::from_rgb(150, 170, 220)))
+        .id_salt(("masque", i))
+        .open((active && !fx.mask.is_empty()).then_some(true))
+        .default_open(!fx.mask.is_empty())
+        .show(ui, |ui| {
+            ui.label(RichText::new(tr!("The effect shows only inside the windows (they add up), or outside when inverted. Blur a face, brighten a sky, follow an object with tracking.")).size(11.0).color(Color32::GRAY));
+            let mut selected = if active { tools.mask.map(|m| m.2) } else { None };
+            let before = selected;
+            let track = match target {
+                FxTarget::Event(id) if i < tools.framed_from => Ok((id, crate::tracker::WindowHost::Fx(i), tools.start)),
+                FxTarget::Event(_) => Err(tr!("Motion tracking: on the effects that come before the framed picture (drop shadow, stroke).").to_owned()),
+                _ => Err(tr!("Motion tracking: on the effects of a clip.").to_owned()),
+            };
+            let mut cx = crate::layers_ui::WindowsCx { selected: &mut selected, first_by_default: active, tracking: &mut *tools.tracking, track, effect: true };
+            changed = crate::layers_ui::windows_list(ui, &mut cx, &mut fx.mask, t, rate).is_some();
+            if selected != before {
+                *tools.mask = match selected {
+                    Some(w) => Some((target, i, w)),
+                    None if !fx.mask.is_empty() => Some((target, i, 0)),
+                    None => None,
+                };
+            }
+        });
     changed
 }
 
@@ -644,6 +693,12 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
                 e.velocity = None;
             }
         }
+    }
+
+    // ---- Stabilization ----
+    section(ui, tr!("Stabilization"));
+    if let Some(c) = crate::stabilize_ui::section(ui, &mut st.stabilizing, e) {
+        changed = Some(c);
     }
 
     // ---- Pan/Crop ----
@@ -1191,6 +1246,10 @@ pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
     let rate = st.doc.project.settings.frame_rate;
     let cursor = st.cursor;
     let p = &mut st.doc.project;
+    let t_start = match target {
+        FxTarget::Event(id) => edit::video_event(p, id).map_or(Time::ZERO, |e| e.start),
+        _ => Time::ZERO,
+    };
     let (title, chain, kind, t, salt) = match target {
         FxTarget::Event(id) => {
             let name = edit::video_event(p, id).and_then(|e| p.media_item(e.media)).map_or("?".to_owned(), |m| m.name.clone());
@@ -1216,7 +1275,21 @@ pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
     };
     ui.label(RichText::new(hint).size(11.5).color(Color32::GRAY));
     ui.add_space(4.0);
-    let tools = matches!(kind, ChainKind::Video).then(|| ChainTools { library: &mut st.fx_library, clipboard: &mut st.fx_clipboard, status: &mut st.status, pick: &mut st.pick, target });
+    let (start, framed_from) = match target {
+        FxTarget::Event(_) => (t_start, rveg_engine::framed_from(&rt, chain)),
+        _ => (Time::ZERO, chain.len()),
+    };
+    let tools = matches!(kind, ChainKind::Video).then(|| ChainTools {
+        library: &mut st.fx_library,
+        clipboard: &mut st.fx_clipboard,
+        status: &mut st.status,
+        pick: &mut st.pick,
+        target,
+        mask: &mut st.fx_mask,
+        tracking: &mut st.tracking,
+        start,
+        framed_from,
+    });
     if fx_chain(ui, &rt.registry, chain, kind, t, rate, salt, tools) {
         st.live(n_("Effects"));
     }

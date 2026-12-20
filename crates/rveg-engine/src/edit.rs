@@ -88,6 +88,7 @@ fn shift_params(fx: &mut [PluginRef], dt: Time) {
                 *env = env.shifted(dt);
             }
         }
+        r.mask = r.mask.iter().map(|w| w.shifted(dt)).collect();
     }
 }
 
@@ -101,6 +102,7 @@ fn split_params(fx: &[PluginRef], at: Time) -> (Vec<PluginRef>, Vec<PluginRef>) 
                 r.params.insert(key.clone(), ParamValue::Float(b));
             }
         }
+        (l.mask, r.mask) = l.mask.iter().map(|w| w.split_at(at)).unzip();
     }
     (left, right)
 }
@@ -1251,6 +1253,15 @@ mod tests {
             let e = video_event_mut(&mut p, id).unwrap();
             e.velocity = Some(Envelope::from_keys([Keyframe::at(0.0, 1.0, Curve::Smooth), Keyframe::at(3.0, 3.0, Curve::Linear)]));
             e.fx.push(PluginRef::new("rveg.invert", values([("amount", Envelope::ramp(s(0.0), 0.0, s(4.0), 1.0, Curve::Linear).into())])));
+            // A masked effect whose window moves (keyframes) and is tracked.
+            use rveg_core::window::{Motion, Window, WindowKind, WindowShape};
+            let shape = |x| WindowShape { x, y: 0.0, width: 0.4, height: 0.4, angle: 0.0, soft: 0.1 };
+            let window = Window {
+                shape: Envelope::from_keys([Keyframe::new(s(0.0), shape(-0.4), Curve::Linear), Keyframe::new(s(4.0), shape(0.4), Curve::Linear)]),
+                track: Some(Envelope::from_keys([Keyframe::new(s(0.0), Motion::IDENTITY, Curve::Linear), Keyframe::new(s(4.0), Motion { y: 0.2, ..Motion::IDENTITY }, Curve::Linear)])),
+                ..Window::new(WindowKind::Ellipse)
+            };
+            e.fx.push(PluginRef { mask: vec![window], ..PluginRef::new("rveg.pixelate", values([("size", 6.0.into())])) });
         }
         let before: Vec<_> = [1.5, 2.9, 3.3, 5.5].iter().map(|t| render_at(&p, &rt, s(*t), Quality::FULL)).collect();
         let right = split(&mut p, id, s(3.0));

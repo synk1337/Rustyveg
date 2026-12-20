@@ -16,7 +16,8 @@
 //! - [`secondary`]: secondary corrections (qualifier, windows) and correction layers;
 //! - [`matching`]: shot matching (color statistics, adjustments that bring a shot closer to a
 //!   reference);
-//! - [`tracking`]: motion tracking of correction windows;
+//! - [`tracking`]: motion tracking of windows, and of the camera;
+//! - [`stabilize`]: stabilization of a shaky camera (smoothed or locked path, automatic zoom);
 //! - [`generator`]: video sources and media generators (plug-ins);
 //! - [`gpu`]: the WGSL port of this renderer, run by the application's GPU engine.
 
@@ -34,6 +35,7 @@ pub mod optics;
 pub mod pancrop;
 pub mod png;
 pub mod secondary;
+pub mod stabilize;
 pub mod stylize;
 pub mod keying;
 pub mod text;

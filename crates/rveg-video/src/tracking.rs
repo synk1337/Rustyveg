@@ -11,9 +11,6 @@
 //! Tracking reads the luminance of the source reduced to [`WORK`] pixels on a side. A frame costs
 //! a few milliseconds on top of its decoding.
 
-use rveg_core::Lerp;
-use serde::{Deserialize, Serialize};
-
 use crate::Frame;
 use crate::secondary::{Window, WindowKind, WindowShape};
 
@@ -35,90 +32,22 @@ const MIN_INLIERS: usize = 5;
 // ---------------------------------------------------------------------------------------------
 // Motion
 
-/// Motion of a window: a similarity `p' = scale · rotation · p + (x, y)`, in the windows' frame
-/// of reference (image heights, from the center, y pointing down).
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(from = "[f32; 4]", into = "[f32; 4]")]
-pub struct Motion {
-    pub x: f32,
-    pub y: f32,
-    pub scale: f32,
-    /// Degrees, clockwise, like the windows' angle.
-    pub angle: f32,
+pub use rveg_core::window::Motion;
+
+/// The same motion expressed in pixels of a `w` × `h` frame (center of pixel `i` at `i`).
+#[cfg(test)]
+fn window_to_pixels(m: Motion, w: usize, h: usize) -> Motion {
+    let (c, k) = (center(w, h), h as f32);
+    let linear = Motion { x: 0.0, y: 0.0, ..m };
+    let r = linear.apply(c);
+    Motion { x: m.x * k + c[0] - r[0], y: m.y * k + c[1] - r[1], ..m }
 }
 
-impl From<[f32; 4]> for Motion {
-    fn from(a: [f32; 4]) -> Motion {
-        Motion { x: a[0], y: a[1], scale: a[2], angle: a[3] }
-    }
-}
-
-impl From<Motion> for [f32; 4] {
-    fn from(m: Motion) -> [f32; 4] {
-        [m.x, m.y, m.scale, m.angle]
-    }
-}
-
-impl Default for Motion {
-    fn default() -> Motion {
-        Motion::IDENTITY
-    }
-}
-
-impl Lerp for Motion {
-    fn lerp(a: Motion, b: Motion, t: f64) -> Motion {
-        let t = t as f32;
-        let l = |x: f32, y: f32| x + (y - x) * t;
-        Motion { x: l(a.x, b.x), y: l(a.y, b.y), scale: l(a.scale, b.scale), angle: l(a.angle, b.angle) }
-    }
-}
-
-impl Motion {
-    pub const IDENTITY: Motion = Motion { x: 0.0, y: 0.0, scale: 1.0, angle: 0.0 };
-
-    fn linear(&self) -> (f32, f32) {
-        let (sin, cos) = self.angle.to_radians().sin_cos();
-        (self.scale * cos, self.scale * sin)
-    }
-
-    pub fn apply(&self, p: [f32; 2]) -> [f32; 2] {
-        let (a, b) = self.linear();
-        [a * p[0] - b * p[1] + self.x, b * p[0] + a * p[1] + self.y]
-    }
-
-    /// This motion, then `next`.
-    pub fn then(&self, next: &Motion) -> Motion {
-        let t = next.apply([self.x, self.y]);
-        Motion { x: t[0], y: t[1], scale: self.scale * next.scale, angle: self.angle + next.angle }
-    }
-
-    pub fn inverse(&self) -> Motion {
-        let linear = Motion { x: 0.0, y: 0.0, scale: 1.0 / self.scale.max(1e-6), angle: -self.angle };
-        let t = linear.apply([self.x, self.y]);
-        Motion { x: -t[0], y: -t[1], ..linear }
-    }
-
-    /// Placement of a window carried by this motion (its softness follows its size).
-    pub fn shape(&self, s: &WindowShape) -> WindowShape {
-        let c = self.apply([s.x, s.y]);
-        WindowShape { x: c[0], y: c[1], width: s.width * self.scale, height: s.height * self.scale, angle: s.angle + self.angle, soft: s.soft * self.scale }
-    }
-
-    /// The same motion expressed in pixels of a `w` × `h` frame (center of pixel `i` at `i`).
-    #[cfg(test)]
-    fn window_to_pixels(self, w: usize, h: usize) -> Motion {
-        let (c, k) = (center(w, h), h as f32);
-        let linear = Motion { x: 0.0, y: 0.0, ..self };
-        let r = linear.apply(c);
-        Motion { x: self.x * k + c[0] - r[0], y: self.y * k + c[1] - r[1], ..self }
-    }
-
-    /// Motion in pixels → windows' frame of reference.
-    fn pixels_to_window(self, w: usize, h: usize) -> Motion {
-        let (c, k) = (center(w, h), h as f32);
-        let p = self.apply(c);
-        Motion { x: (p[0] - c[0]) / k, y: (p[1] - c[1]) / k, ..self }
-    }
+/// Motion in pixels → windows' frame of reference.
+fn pixels_to_window(m: Motion, w: usize, h: usize) -> Motion {
+    let (c, k) = (center(w, h), h as f32);
+    let p = m.apply(c);
+    Motion { x: (p[0] - c[0]) / k, y: (p[1] - c[1]) / k, ..m }
 }
 
 /// Center of the frame in pixel coordinates.
@@ -582,10 +511,52 @@ impl Tracker {
             let shape = self.motion.shape(prev_base);
             let (m, _) = step(prev, &pyramid, &self.window, shape, self.velocity, self.allow)?;
             self.velocity = m;
-            self.motion = self.motion.then(&m.pixels_to_window(w, h));
+            self.motion = self.motion.then(&pixels_to_window(m, w, h));
         }
         self.prev = Some((pyramid, base));
         Some(self.motion)
+    }
+}
+
+/// Measures the camera's motion frame after frame, for stabilization ([`crate::stabilize`]): the
+/// overall motion of the whole frame between consecutive frames (what moves on its own is left
+/// out), chained from the first frame.
+#[derive(Default)]
+pub struct CameraTracker {
+    prev: Option<Pyramid>,
+    camera: Motion,
+    /// Motion in pixels of the last frame (prediction for the next).
+    velocity: Motion,
+    /// Frames whose motion could not be measured (a cut, a flash, a blank frame): counted as
+    /// still.
+    pub lost: usize,
+}
+
+impl CameraTracker {
+    pub fn new() -> CameraTracker {
+        CameraTracker::default()
+    }
+
+    /// Next frame, in order: the motion of the scene since the first frame.
+    pub fn push(&mut self, image: Gray) -> Motion {
+        let pyramid = Pyramid::new(image);
+        if let Some(prev) = &self.prev {
+            let (w, h) = prev.size();
+            // The whole frame, but its very edges.
+            let shape = WindowShape { x: 0.0, y: 0.0, width: w as f32 / h.max(1) as f32 * 0.94, height: 0.94, angle: 0.0, soft: 0.0 };
+            match step(prev, &pyramid, &Window::new(WindowKind::Rectangle), shape, self.velocity, Allow::default()) {
+                Some((m, _)) => {
+                    self.velocity = m;
+                    self.camera = self.camera.then(&pixels_to_window(m, w, h));
+                }
+                None => {
+                    self.velocity = Motion::IDENTITY;
+                    self.lost += 1;
+                }
+            }
+        }
+        self.prev = Some(pyramid);
+        self.camera
     }
 }
 
@@ -634,7 +605,7 @@ mod tests {
             truth = truth.then(&per_frame);
             found = tracker.push(image(&truth), base).expect("tracking lost");
         }
-        (found.window_to_pixels(W, H), truth)
+        (window_to_pixels(found, W, H), truth)
     }
 
     fn about_center(dx: f32, dy: f32, scale: f32, angle: f32) -> Motion {
@@ -646,6 +617,23 @@ mod tests {
 
     fn worst_gap(a: &Motion, b: &Motion, points: &[[f32; 2]]) -> f32 {
         points.iter().map(|p| residual(a, &(*p, b.apply(*p)))).fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn the_camera_is_measured_on_the_whole_frame() {
+        let mut camera = CameraTracker::new();
+        let mut truth = Motion::IDENTITY;
+        let mut found = camera.push(image(&truth));
+        assert_eq!(found, Motion::IDENTITY);
+        for k in 0..12 {
+            let k = k as f32;
+            truth = truth.then(&about_center(3.0 * (k * 1.3).sin(), 2.0 * (k * 0.7).cos(), 1.0 + 0.004 * (k * 0.9).sin(), 0.4 * k.sin()));
+            found = camera.push(image(&truth));
+        }
+        let points = [[100.0, 80.0], [380.0, 200.0], [240.0, 135.0], [60.0, 220.0]];
+        let gap = worst_gap(&window_to_pixels(found, W, H), &truth, &points);
+        assert!(gap < 0.6, "{gap} px");
+        assert_eq!(camera.lost, 0);
     }
 
     #[test]
@@ -663,13 +651,13 @@ mod tests {
         let t = a.shape(&s);
         assert!((t.x - a.apply(p)[0]).abs() < 1e-6 && (t.width - 0.26).abs() < 1e-6 && (t.angle - 35.0).abs() < 1e-6 && (t.soft - 0.13).abs() < 1e-6);
         // Pixels ↔ windows' frame of reference.
-        let px = a.window_to_pixels(W, H);
+        let px = window_to_pixels(a, W, H);
         let q = [0.2, 0.1];
         let (c, k) = (center(W, H), H as f32);
         let via_px = px.apply([c[0] + q[0] * k, c[1] + q[1] * k]);
         let direct = a.apply(q);
         assert!((via_px[0] - (c[0] + direct[0] * k)).abs() < 1e-3 && (via_px[1] - (c[1] + direct[1] * k)).abs() < 1e-3);
-        let round = px.pixels_to_window(W, H);
+        let round = pixels_to_window(px, W, H);
         assert!((round.x - a.x).abs() < 1e-5 && (round.y - a.y).abs() < 1e-5);
     }
 

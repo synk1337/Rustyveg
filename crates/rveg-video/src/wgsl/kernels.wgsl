@@ -1105,6 +1105,97 @@ fn fx_mix(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = img_a[i] + (img_b[i] - img_a[i]) * pf(K);
 }
 
+/// Signed distance to the polygon of `n` vertices stored in `T` from `base`, negative inside
+/// (`window::polygon_distance`).
+fn mask_polygon(base: u32, n: u32, p: vec2<f32>) -> f32 {
+    if (n < 3u) { return 1.0; }
+    let v0 = vec2<f32>(T[base], T[base + 1u]);
+    var d = dot(p - v0, p - v0);
+    var s = 1.0;
+    var j = n - 1u;
+    for (var i = 0u; i < n; i = i + 1u) {
+        let vi = vec2<f32>(T[base + 2u * i], T[base + 2u * i + 1u]);
+        let vj = vec2<f32>(T[base + 2u * j], T[base + 2u * j + 1u]);
+        let e = vj - vi;
+        let w = p - vi;
+        let k = clamp(dot(w, e) / max(dot(e, e), 1e-12), 0.0, 1.0);
+        let b = w - e * k;
+        d = min(d, dot(b, b));
+        let c0 = p.y >= vi.y;
+        let c1 = p.y < vj.y;
+        let c2 = e.x * w.y > e.y * w.x;
+        if ((c0 && c1 && c2) || (!c0 && !c1 && !c2)) { s = -s; }
+        j = i;
+    }
+    return s * sqrt(d);
+}
+
+/// Weight (0..1) of the window packed in `T` from `base` (`MaskOp::pack`) at (u, v), in frame
+/// heights from its center (`WindowOp::weight`).
+fn mask_window(base: u32, u: f32, v: f32, pixel: f32) -> f32 {
+    let kind = u32(T[base] + 0.5);
+    let d0 = vec2<f32>(u - T[base + 2u], v - T[base + 3u]);
+    let sn = T[base + 6u];
+    let cs = T[base + 7u];
+    let l = vec2<f32>(d0.x * cs + d0.y * sn, -d0.x * sn + d0.y * cs);
+    let a = T[base + 4u];
+    let b = T[base + 5u];
+    var d = l.x;
+    if (kind == 1u) {
+        let q = abs(l) - vec2<f32>(a, b);
+        d = length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0);
+    } else if (kind == 0u) {
+        let r = length(l / vec2<f32>(a, b));
+        if (r < 1e-6) {
+            d = -min(a, b);
+        } else {
+            let grad = length(l / vec2<f32>(a * a, b * b)) / r;
+            d = (r - 1.0) / max(grad, 1e-6);
+        }
+    } else if (kind == 2u) {
+        d = mask_polygon(base + 10u, u32(T[base + 9u] + 0.5), l);
+    }
+    let soft = max(T[base + 8u], pixel);
+    let m = 1.0 - smoothstep(-soft * 0.5, soft * 0.5, d);
+    return select(m, 1.0 - m, T[base + 1u] > 0.5);
+}
+
+/// Masked effect (`fx::apply_masked`): `img_a` (the picture received) toward `img_b` (the
+/// effect's result) by K (the mix) times the mask of the pu(K + 1) windows packed in `T`.
+@compute @workgroup_size(16, 16)
+fn fx_mask_mix(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let h = f32(out_h());
+    let pixel = 1.0 / h;
+    let u = (f32(id.x) + 0.5 - f32(out_w()) * 0.5) * pixel;
+    let v = (f32(id.y) + 0.5 - h * 0.5) * pixel;
+    var m = 0.0;
+    var base = 0u;
+    for (var k = 0u; k < pu(K + 1u); k = k + 1u) {
+        m = max(m, mask_window(base, u, v, pixel));
+        base = base + 10u + 2u * u32(T[base + 9u] + 0.5);
+    }
+    img_out[i] = img_a[i] + (img_b[i] - img_a[i]) * (min(pf(K), 1.0) * m);
+}
+
+/// Stabilization (`stabilize::warp`): each pixel reads `img_a` at the inverse motion of its
+/// position, in frame heights from the center: K, K+1 = (a, b) of its linear part
+/// (p' = (a·u − b·v, b·u + a·v)), K+2, K+3 = its offset. Transparent outside.
+@compute @workgroup_size(16, 16)
+fn stabilize(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let w = f32(a_w());
+    let h = f32(a_h());
+    let u = (f32(id.x) + 0.5 - w * 0.5) / h;
+    let v = (f32(id.y) + 0.5 - h * 0.5) / h;
+    let a = pf(K);
+    let b = pf(K + 1u);
+    let su = a * u - b * v + pf(K + 2u);
+    let sv = b * u + a * v + pf(K + 3u);
+    img_out[id.y * out_w() + id.x] = sample_a(su * h + w * 0.5, sv * h + h * 0.5);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Distortions and stylize effects (`distort`, `stylize`)
 

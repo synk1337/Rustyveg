@@ -12,6 +12,7 @@ use std::path::PathBuf;
 use rveg_core::{Curve, Envelope, FrameRate, Param, PluginRef, Time, VelocityMap, tr};
 use rveg_video::PanCrop;
 use rveg_video::color::{Grade, Hdr};
+use rveg_video::stabilize::Stabilize;
 use serde::{Deserialize, Serialize};
 
 /// Stable identifier (media, track, event). Never changes, even after a move or a
@@ -230,6 +231,9 @@ pub struct VideoEvent {
         /// Color grade (Color panel), applied to the source before the effects.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grade: Option<Grade>,
+    /// Stabilization of a shaky camera, applied to the source before its grade.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stabilize: Option<Stabilize>,
 }
 
 impl VideoEvent {
@@ -255,6 +259,7 @@ impl VideoEvent {
             transition_curve: Curve::Smooth,
             transition_keys: Vec::new(),
             grade: None,
+            stabilize: None,
         }
     }
 

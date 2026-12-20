@@ -66,7 +66,7 @@ struct Entry {
 
 struct Job {
     key: String,
-    chain: Vec<(Arc<dyn VideoFx>, ParamValues)>,
+    chain: Vec<(Arc<dyn VideoFx>, ParamValues, Vec<rveg_core::window::Window>)>,
     /// The picture it is made from (see [`Picture`]).
     generation: u64,
     ctx: egui::Context,
@@ -344,14 +344,15 @@ impl FxLibrary {
                         };
                         let mut frame = source.clone();
                         let whole = source.pixels().iter().all(|p| p.a > 0.999);
-                        for (k, (fx, values)) in job.chain.iter().enumerate() {
+                        for (k, (fx, values, mask)) in job.chain.iter().enumerate() {
                             // A drop shadow or a stroke around a whole frame would not show: the
                             // thumbnail lays the picture smaller first, as a picture in picture.
-                            if whole && fx.framed() && job.chain[..k].iter().all(|(f, _)| !f.framed()) {
+                            if whole && fx.framed() && job.chain[..k].iter().all(|(f, ..)| !f.framed()) {
                                 frame = card(&frame);
                             }
                             let mix = rveg_video::fx::mix_at(values, fx_ctx.time);
-                            rveg_video::fx::apply_mixed(fx.as_ref(), &mut frame, &Params::new(fx.info().params, values), &fx_ctx, mix);
+                            let mask = rveg_core::window::MaskOp::new(mask, fx_ctx.time);
+                            rveg_video::fx::apply_masked(fx.as_ref(), &mut frame, &Params::new(fx.info().params, values), &fx_ctx, mix, mask.as_ref());
                         }
                         if tx.send((job.key, generation, picture(&frame))).is_err() {
                             return;
@@ -372,7 +373,7 @@ impl FxLibrary {
         if self.textures.get(&entry.key).is_some_and(|t| t.1 == current) || self.pending.get(&entry.key).is_some_and(|p| p.0 == entry.chain && p.1 == current) {
             return;
         }
-        let chain = entry.chain.iter().filter_map(|r| Some((st_rt.registry.video_fx(&r.plugin)?.clone(), r.params.clone()))).collect();
+        let chain = entry.chain.iter().filter_map(|r| Some((st_rt.registry.video_fx(&r.plugin)?.clone(), r.params.clone(), r.mask.clone()))).collect();
         let job = Job { key: entry.key.clone(), chain, generation: current, ctx: ctx.clone() };
         if self.worker(st_rt).is_some_and(|w| w.send(Msg::Job(job)).is_ok()) {
             self.pending.insert(entry.key.clone(), (entry.chain.clone(), current));
@@ -578,6 +579,13 @@ pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
     if let Some(at) = panel_target(target).and_then(|t| chain_of(st, t).and_then(|(c, _)| key_pick(t, c, before))) {
         st.pick = Some(at);
         st.status = tr!("“{name}” added: click the background in the preview to remove it", name = name);
+    }
+    // An effect on an area (a face to blur…) shows its window in the preview, ready to be placed.
+    if let Some(t) = panel_target(target)
+        && let Some(index) = chain_of(st, t).and_then(|(c, _)| c.iter().skip(before).position(|r| !r.mask.is_empty()))
+    {
+        st.fx_mask = Some((t, before + index, 0));
+        st.status = tr!("“{name}” added: place its window in the preview (drag it, its handles resize it)", name = name);
     }
     st.show_tab(Tab::Fx);
 }
@@ -999,7 +1007,8 @@ fn chain_of(st: &State, target: FxTarget) -> Option<(&Vec<PluginRef>, f32)> {
     }
 }
 
-fn chain_of_mut(p: &mut Project, target: FxTarget) -> Option<&mut Vec<PluginRef>> {
+/// A video effect chain of the project.
+pub(crate) fn chain_of_mut(p: &mut Project, target: FxTarget) -> Option<&mut Vec<PluginRef>> {
     match target {
         FxTarget::Event(id) => Some(&mut edit::video_event_mut(p, id)?.fx),
         FxTarget::VideoTrack(id) => Some(&mut p.video_tracks.iter_mut().find(|t| t.id == id)?.fx),

@@ -28,6 +28,7 @@ mod panels;
 mod playback;
 mod preview;
 mod scopes;
+mod stabilize_ui;
 mod thumbs;
 mod timeline;
 mod tools;

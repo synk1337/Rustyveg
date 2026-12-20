@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rveg_core::{ParamValues, Params, PluginRef, Time};
+use rveg_core::window::{MaskOp, Motion};
 use rveg_video::color::{ColorSpace, Grade, GradeOp, Hdr, Lut};
 use rveg_video::matching::{ColorStats, Matched, SAMPLE, match_shot, reduce};
 use rveg_video::pancrop::render_rect;
@@ -67,8 +68,12 @@ pub enum Node {
         /// Color grade; `view`: the mask of a layer shown in place of the result.
     Grade { input: Box<Node>, op: Box<GradeOp>, view: Option<MaskView> },
         /// A video effect.
-    /// `mix`: how much of the effect's result is kept (0 to 1, see `fx::MIX`).
-    Fx { input: Box<Node>, fx: Arc<dyn VideoFx>, params: ParamValues, ctx: FxContext, mix: f32 },
+    /// `mix`: how much of the effect's result is kept (0 to 1, see `fx::MIX`); `mask`: where
+    /// (the whole frame without one).
+    Fx { input: Box<Node>, fx: Arc<dyn VideoFx>, params: ParamValues, ctx: FxContext, mix: f32, mask: Option<MaskOp> },
+        /// Stabilization: each pixel reads its input at `inverse` of its position (frame heights
+    /// from the center).
+    Stabilize { input: Box<Node>, inverse: Motion },
         /// Pan/Crop: the source's `rect` frame placed in a `width × height` frame.
     Place { input: Box<Node>, rect: CropRect, stretch: bool, width: u32, height: u32 },
         /// Transition from `a` to `b` (crossfade without a plug-in).
@@ -108,8 +113,39 @@ fn local_in(e: &VideoEvent, t: Time) -> Time {
 /// its file.
 pub fn event_source(rt: &Runtime, e: &VideoEvent, t: Time, max: u32) -> (Frame, ColorSpace) {
     let src = rt.video(e.media);
-    let frame = source_frame(src.as_ref(), e, local_in(e, t));
-    (reduce(&frame, max), src.color_space())
+    let local = local_in(e, t);
+    let frame = reduce(&source_frame(src.as_ref(), e, local), max);
+    let frame = match stabilization(src.as_ref(), e, local) {
+        Some(inverse) => rveg_video::stabilize::warp(&frame, &inverse),
+        None => frame,
+    };
+    (frame, src.color_space())
+}
+
+/// The stabilization of an event at local time `local`: where each pixel of its source frame
+/// reads (`None`: not stabilized).
+fn stabilization(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Option<Motion> {
+    let s = e.stabilize.as_ref().filter(|s| s.active())?;
+    let pos = source_position(src, e, local);
+    let pos = match e.resample {
+        Resample::Nearest => clamp_index(src, e, (pos + 1e-6).floor() as i64) as f64,
+        Resample::Blend => pos,
+    };
+    s.inverse_at(pos)
+}
+
+/// The source frames an event shows (first, last), for the analysis of its stabilization.
+pub(crate) fn source_span(src: &dyn VideoSource, e: &VideoEvent, rate: rveg_core::FrameRate) -> Option<(i64, i64)> {
+    let (first, last) = crate::track::event_frames(e, rate)?;
+    let (mut lo, mut hi) = (i64::MAX, i64::MIN);
+    for f in first..=last {
+        let pos = source_position(src, e, (rate.time_of_frame(f) - e.start).max(Time::ZERO));
+        for i in [pos.floor() as i64, pos.ceil() as i64] {
+            let i = clamp_index(src, e, i);
+            (lo, hi) = (lo.min(i), hi.max(i));
+        }
+    }
+    (lo <= hi).then_some((lo, hi))
 }
 
 /// Frame of an event with its color grade (layers included), without effects or Pan/Crop: the
@@ -168,7 +204,7 @@ impl Ctx<'_> {
         for r in chain.iter().filter(|r| r.enabled) {
             let mix = rveg_video::fx::mix_at(&r.params, ctx.time);
             if let Some(fx) = self.rt.registry.video_fx(&r.plugin).filter(|_| mix > 0.0) {
-                node = Node::Fx { input: node.boxed(), fx: fx.clone(), params: r.params.clone(), ctx, mix };
+                node = Node::Fx { input: node.boxed(), fx: fx.clone(), params: r.params.clone(), ctx, mix, mask: MaskOp::new(&r.mask, ctx.time) };
             }
         }
         node
@@ -357,6 +393,9 @@ fn plan_event(c: &Ctx, e: &VideoEvent, t: Time) -> Node {
         node = Node::Downscale { input: node.boxed(), width: nw, height: nh };
         k = nw as f64 / sw as f64;
     }
+    if let Some(inverse) = stabilization(src.as_ref(), e, local) {
+        node = Node::Stabilize { input: node.boxed(), inverse };
+    }
     // Color grade. Without grading (or in "before" comparison), an HDR source is still
     // brought down to the display: that is its interpretation, not a correction.
     let detected = src.color_space();
@@ -419,11 +458,12 @@ pub fn run(node: Node) -> Frame {
             op.apply_with(&mut frame, view);
             frame
         }
-        Node::Fx { input, fx, params, ctx, mix } => {
+        Node::Fx { input, fx, params, ctx, mix, mask } => {
             let mut frame = run(*input);
-            rveg_video::fx::apply_mixed(fx.as_ref(), &mut frame, &Params::new(fx.info().params, &params), &ctx, mix);
+            rveg_video::fx::apply_masked(fx.as_ref(), &mut frame, &Params::new(fx.info().params, &params), &ctx, mix, mask.as_ref());
             frame
         }
+        Node::Stabilize { input, inverse } => rveg_video::stabilize::warp(&run(*input), &inverse),
         Node::Place { input, rect, stretch, width, height } => render_rect(&run(*input), &rect, stretch, width, height),
         Node::Transition { a, b, fx, params, progress, ctx } => {
             let (fa, fb) = (run(*a), run(*b));

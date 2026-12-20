@@ -1,4 +1,5 @@
-//! Motion tracking of correction windows (Color panel).
+//! Motion tracking of windows: those of the correction layers (Color panel) and the masks of a
+//! clip's effects (Effects panel).
 //!
 //! The computation runs on a separate thread (`rveg_engine::track_window`). Each tracked frame enters
 //! the project as soon as it arrives, and the cursor follows it: you see the window follow
@@ -18,11 +19,18 @@ use rveg_video::tracking::{Allow, Motion};
 
 use crate::app::State;
 
-/// A window of a clip's grade: (clip, layer, window).
+/// Where a clip's windows are: a layer of its grade, or the mask of one of its effects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowHost {
+    Layer(usize),
+    Fx(usize),
+}
+
+/// A window of a clip: (clip, where, window).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TrackTarget {
     pub event: Id,
-    pub layer: usize,
+    pub host: WindowHost,
     pub window: usize,
 }
 
@@ -85,11 +93,19 @@ pub fn cancel(st: &mut State) -> Option<bool> {
 }
 
 fn window_of(p: &Project, t: TrackTarget) -> Option<&Window> {
-    edit::video_event(p, t.event)?.grade.as_ref()?.layers.get(t.layer)?.windows.get(t.window)
+    let e = edit::video_event(p, t.event)?;
+    match t.host {
+        WindowHost::Layer(l) => e.grade.as_ref()?.layers.get(l)?.windows.get(t.window),
+        WindowHost::Fx(i) => e.fx.get(i)?.mask.get(t.window),
+    }
 }
 
 fn window_mut(p: &mut Project, t: TrackTarget) -> Option<&mut Window> {
-    edit::video_event_mut(p, t.event)?.grade.as_mut()?.layers.get_mut(t.layer)?.windows.get_mut(t.window)
+    let e = edit::video_event_mut(p, t.event)?;
+    match t.host {
+        WindowHost::Layer(l) => e.grade.as_mut()?.layers.get_mut(l)?.windows.get_mut(t.window),
+        WindowHost::Fx(i) => e.fx.get_mut(i)?.mask.get_mut(t.window),
+    }
 }
 
 /// Keeps the tracking keys on one side only of `at` (inclusive): the other side is tracked again.

@@ -367,13 +367,42 @@ its result replaces the picture it receives. It is stored with the effect's valu
 no effect declares, so old projects keep 100 %; the engine skips an effect at 0 %, and the GPU
 blends the picture kept before the effect with its result (`fx_mix`).
 
+Every effect can have a **mask** (`PluginRef::mask`): the color grade's windows (ellipse,
+rectangle, polygon, gradient, soft edge, inverted, animatable), moved to `rveg_core::window` so
+both share them. The effect shows only inside the windows, the strongest one winning where they
+overlap, and the Mix scales it (`fx::apply_masked`, `fx_mask_mix` on the GPU, which reads the
+windows packed by `MaskOp::pack` from the table). The windows live in the picture the effect
+receives: the source, which follows Pan/Crop, for a clip's effects; the frame for framed
+effects, track and output effects. The Effects panel lists them under the effect and the preview
+draws them with their handles; a clip effect's window can be **tracked** with the color grade's
+tracker (`WindowHost::Fx`), so a blurred face follows the face. Trimming and splitting a clip
+shift and split its masks' keyframes and tracks. In Premiere Pro and DaVinci Resolve, masks
+belong to the effect in the same way; Vegas only masks a whole clip (Pan/Crop's Mask tab).
+
+**Stabilization** (`rveg_video::stabilize`, `rveg_engine::analyze_camera`) belongs to the clip,
+in its Properties, as Premiere Pro's Warp Stabilizer does, and not to an effect as in Vegas. One
+analysis in the background (Esc stops it, the clip stays unchanged) follows the camera over the
+clip's source frames with the tracker's search on the whole frame (`CameraTracker`: shift,
+rotation, zoom; a frame it loses counts as still). The path is stored once per source frame, so
+trims and splits keep it. **Smooth motion** keeps the intended moves: each frame's steady
+position is a Gaussian-weighted local linear fit of the path (±3σ, σ = the smoothing, 0.1 to
+5 s), which neither lags behind a pan nor jerks at the clip's ends as a plain average does.
+**Tripod** holds the mean position. Rotation and zoom can be left uncorrected. **Hide the
+edges** zooms in just enough that no frame shows its edges, the largest zoom any frame needs
+(found by bisection), up to 160 %; beyond, the clip is called too shaky and the edges show now
+and then. The correction is one inverse similarity applied right after the source is decoded
+(`Node::Stabilize`, a `stabilize` kernel on the GPU), so the grade, the effects, their masks and
+Pan/Crop all see the steadied picture.
+
 **Presets** (`fx::FX_PRESETS`): one effect with ready-made settings (warm, cool, soft focus,
 strong glow, censor, handheld camera, earthquake, whip pan, fast spin, punch-in blur, out of
 focus, hexagon bokeh, halation, dream glow, god rays, lens fringe, RGB split, fisheye,
 whirlpool, magnifier, pinch, heat haze, water drop, reflection, mandala, fine and coarse grain,
 heavy and subtle glitch, comic book, neon outlines, pencil sketch, cold flare, blue screen,
 clean key, remove black or white, rounded corners, capsule, cinema bars, soft edges, soft and
-hard shadow, white outline, outer glow…) or a **style** of several effects in order (old photo,
+hard shadow, white outline, outer glow…), some with a ready mask that the preview offers to place
+at once (blur or pixelate a face, blur the background, spotlight, dramatic sky), or a **style** of
+several effects in order (old photo,
 film noir, dreamy, faded film, punchy, miniature, old film, silent movie, home video,
 underwater, pop art, floating card, sticker, bleach bypass, day for night). The user saves their
 own from the Effects panel: one effect (right-click its name) or the whole chain.
@@ -394,8 +423,11 @@ defaults, Copy / Paste of the chain (kept across projects) and "Save as preset�
 
 All of them except the timecode also run on the GPU (§ 5.1).
 
-**To do.** Timecode on the GPU (text); out-of-process **OFX** hosting to reuse purchased plug-ins
-(Boris FX, NewBlue…). Color (LUTs, linear pipeline, scopes) now has its own section, below.
+**To do.** Timecode on the GPU (text); **light wrap** (the background bleeding over a keyed
+subject's edges), which needs the layers beneath while an effect only sees its own clip, so it
+belongs with the compositing modes; rolling-shutter correction in the stabilization;
+out-of-process **OFX** hosting to reuse purchased plug-ins (Boris FX, NewBlue…). Color (LUTs,
+linear pipeline, scopes) now has its own section, below.
 
 ### 4.6 Color grading: grade without leaving Rustyveg
 

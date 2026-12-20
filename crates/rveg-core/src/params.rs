@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::window::Window;
 use crate::{Envelope, Time};
 
 /// Kind and bounds of a parameter.
@@ -219,6 +220,10 @@ pub struct PluginRef {
     pub enabled: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub params: ParamValues,
+    /// Video effects: the area where the effect shows (its windows add up); empty, the whole
+    /// frame.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mask: Vec<Window>,
 }
 
 fn enabled_by_default() -> bool {
@@ -231,7 +236,7 @@ fn is_true(v: &bool) -> bool {
 
 impl PluginRef {
     pub fn new(plugin: &str, params: ParamValues) -> Self {
-        PluginRef { plugin: plugin.to_owned(), enabled: true, params }
+        PluginRef { plugin: plugin.to_owned(), enabled: true, params, mask: Vec::new() }
     }
 
     /// Instance with all parameters at their default value.

@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use rveg_core::i18n::n_;
 use rveg_core::{FrameRate, ParamSpec, ParamValues, Params, PluginInfo, PluginRef, Time};
+use rveg_core::window::{MaskOp, Window, WindowKind, WindowShape};
 
 use crate::gpu::FxKernel;
 use crate::distort::{Bulge, Kaleidoscope, LensDistortion, Mirror, Twirl, Wave};
@@ -112,12 +113,37 @@ pub fn mix_at(values: &ParamValues, t: Time) -> f32 {
 
 /// Applies `fx`, then keeps `mix` of its result (the rest: the picture it received).
 pub fn apply_mixed(fx: &dyn VideoFx, frame: &mut Frame, p: &Params, ctx: &FxContext, mix: f32) {
-    if mix >= 1.0 {
-        fx.apply(frame, p, ctx);
-    } else if mix > 0.0 {
-        let before = frame.clone();
-        fx.apply(frame, p, ctx);
-        *frame = before.lerp(frame, mix);
+    apply_masked(fx, frame, p, ctx, mix, None);
+}
+
+/// [`apply_mixed`] limited to the area of a `mask` ([`PluginRef::mask`]): outside, the picture
+/// received stays.
+pub fn apply_masked(fx: &dyn VideoFx, frame: &mut Frame, p: &Params, ctx: &FxContext, mix: f32, mask: Option<&MaskOp>) {
+    let Some(mask) = mask else {
+        if mix >= 1.0 {
+            fx.apply(frame, p, ctx);
+        } else if mix > 0.0 {
+            let before = frame.clone();
+            fx.apply(frame, p, ctx);
+            *frame = before.lerp(frame, mix);
+        }
+        return;
+    };
+    if mix <= 0.0 {
+        return;
+    }
+    let before = frame.clone();
+    fx.apply(frame, p, ctx);
+    let (w, h) = frame.size();
+    if before.size() != (w, h) {
+        return;
+    }
+    let (hw, hh, pixel) = (w as f32 * 0.5, h as f32 * 0.5, 1.0 / h as f32);
+    let width = w as usize;
+    for (i, (out, a)) in frame.pixels_mut().iter_mut().zip(before.pixels()).enumerate() {
+        let (x, y) = ((i % width) as f32 + 0.5, (i / width) as f32 + 0.5);
+        let k = mix.min(1.0) * mask.weight((x - hw) * pixel, (y - hh) * pixel, pixel);
+        *out = a.lerp(*out, k);
     }
 }
 
@@ -139,7 +165,8 @@ impl FxPreset {
     /// The effects of the preset, ready to be added to a chain.
     pub fn plugins(&self) -> Vec<PluginRef> {
         let all = builtin();
-        self.chain
+        let mut out: Vec<PluginRef> = self
+            .chain
             .iter()
             .filter_map(|(id, values)| {
                 let mut plugin = PluginRef::with_defaults(all.iter().find(|f| f.info().id == *id)?.info());
@@ -148,9 +175,24 @@ impl FxPreset {
                 }
                 Some(plugin)
             })
-            .collect()
+            .collect();
+        if let (Some((_, kind, invert, [x, y, width, height, soft])), Some(first)) = (PRESET_MASKS.iter().find(|m| m.0 == self.id), out.first_mut()) {
+            let shape = WindowShape { x: *x, y: *y, width: *width, height: *height, soft: *soft, ..Window::new(*kind).shape.value_at(Time::ZERO) };
+            first.mask = vec![Window { invert: *invert, shape: rveg_core::Envelope::constant(shape), ..Window::new(*kind) }];
+        }
+        out
     }
 }
+
+/// The presets that work on an area: their first effect gets this mask (a window, inverted or
+/// not: x, y, width, height, softness), placed then in the preview.
+const PRESET_MASKS: &[(&str, WindowKind, bool, [f32; 5])] = &[
+    ("fxpreset.blur_face", WindowKind::Ellipse, false, [0.0, -0.08, 0.3, 0.4, 0.06]),
+    ("fxpreset.pixelate_face", WindowKind::Ellipse, false, [0.0, -0.08, 0.3, 0.4, 0.0]),
+    ("fxpreset.blur_background", WindowKind::Ellipse, true, [0.0, 0.0, 0.55, 0.8, 0.3]),
+    ("fxpreset.spotlight", WindowKind::Ellipse, true, [0.0, 0.0, 0.7, 0.75, 0.4]),
+    ("fxpreset.dramatic_sky", WindowKind::Gradient, false, [0.0, -0.1, 0.6, 0.6, 0.5]),
+];
 
 /// Built-in presets.
 pub const FX_PRESETS: &[FxPreset] = &[
@@ -163,6 +205,11 @@ pub const FX_PRESETS: &[FxPreset] = &[
     FxPreset { id: "fxpreset.strong_glow", name: n_("Strong glow"), chain: &[("rveg.glow", &[("threshold", Float(0.55)), ("intensity", Float(1.4)), ("radius", Float(45.0))])] },
     FxPreset { id: "fxpreset.subtle_vignette", name: n_("Subtle vignette"), chain: &[("rveg.vignette", &[("amount", Float(0.35)), ("radius", Float(0.85)), ("softness", Float(0.9))])] },
     FxPreset { id: "fxpreset.censor", name: n_("Censor"), chain: &[("rveg.pixelate", &[("size", Float(28.0))])] },
+    FxPreset { id: "fxpreset.pixelate_face", name: n_("Pixelate a face"), chain: &[("rveg.pixelate", &[("size", Float(18.0))])] },
+    FxPreset { id: "fxpreset.blur_face", name: n_("Blur a face"), chain: &[("rveg.gaussian_blur", &[("radius", Float(28.0))])] },
+    FxPreset { id: "fxpreset.blur_background", name: n_("Blur the background"), chain: &[("rveg.gaussian_blur", &[("radius", Float(14.0))])] },
+    FxPreset { id: "fxpreset.spotlight", name: n_("Spotlight"), chain: &[("rveg.brightness_contrast", &[("brightness", Float(-0.45)), ("contrast", Float(0.1))])] },
+    FxPreset { id: "fxpreset.dramatic_sky", name: n_("Dramatic sky"), chain: &[("rveg.color_corrector", &[("saturation", Float(1.35)), ("gamma", Float(0.75)), ("tint", Color([0.9, 0.95, 1.0, 1.0]))])] },
     FxPreset { id: "fxpreset.handheld", name: n_("Handheld camera"), chain: &[("rveg.shake", &[("amplitude", Float(5.0)), ("rotation", Float(0.8)), ("frequency", Float(1.5))])] },
     FxPreset { id: "fxpreset.earthquake", name: n_("Earthquake"), chain: &[("rveg.shake", &[("amplitude", Float(28.0)), ("rotation", Float(3.0)), ("frequency", Float(14.0))])] },
     FxPreset { id: "fxpreset.whip_pan", name: n_("Whip pan"), chain: &[("rveg.directional_blur", &[("length", Float(140.0))])] },
@@ -912,6 +959,10 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), FX_PRESETS.len());
+        for (id, ..) in PRESET_MASKS {
+            let preset = FX_PRESETS.iter().find(|p| p.id == *id).unwrap_or_else(|| panic!("{id}"));
+            assert_eq!(preset.plugins()[0].mask.len(), 1, "{id}");
+        }
         for preset in FX_PRESETS {
             assert_eq!(preset.plugins().len(), preset.chain.len(), "{}", preset.id);
             for (fx, values) in preset.chain {
@@ -955,6 +1006,37 @@ mod tests {
         let mut f = black.clone();
         apply_mixed(&Invert, &mut f, &Params::new(Invert::INFO.params, &v), &FxContext::at(Time::ZERO), 0.0);
         assert_eq!(f, black);
+    }
+
+    #[test]
+    fn a_mask_limits_the_effect_to_its_windows() {
+        use rveg_core::window::{Window, WindowKind, WindowShape};
+        let black = Frame::filled(64, 36, Rgba::BLACK);
+        let shape = |soft| Envelope::constant(WindowShape { x: 0.0, y: 0.0, width: 0.5, height: 0.5, angle: 0.0, soft });
+        let ellipse = Window { shape: shape(0.1), ..Window::new(WindowKind::Ellipse) };
+        let run = |windows: &[Window], mix: f32| {
+            let mut f = black.clone();
+            let mask = MaskOp::new(windows, Time::ZERO);
+            apply_masked(&Invert, &mut f, &Params::new(Invert::INFO.params, &ParamValues::new()), &FxContext::at(Time::ZERO), mix, mask.as_ref());
+            f
+        };
+        // Inside: the effect; outside: the picture received; a soft edge between them.
+        let f = run(std::slice::from_ref(&ellipse), 1.0);
+        assert!((f.get(32, 18).r - 1.0).abs() < 1e-6 && f.get(32, 18).a == 1.0);
+        assert_eq!(f.get(2, 2), Rgba::BLACK);
+        let edge = f.get(32 + 9, 18).r;
+        assert!(edge > 0.05 && edge < 0.95, "{edge}");
+        // Mixed: the weight times the mix.
+        assert!((run(std::slice::from_ref(&ellipse), 0.25).get(32, 18).r - 0.25).abs() < 1e-6);
+        // Inverted: the outside; with a second window, the areas add up.
+        let outside = run(&[Window { invert: true, ..ellipse.clone() }], 1.0);
+        assert_eq!(outside.get(32, 18), Rgba::BLACK);
+        assert!((outside.get(2, 2).r - 1.0).abs() < 1e-6);
+        let corner = Window { shape: Envelope::constant(WindowShape { x: -0.7, y: -0.35, width: 0.3, height: 0.3, angle: 0.0, soft: 0.0 }), ..Window::new(WindowKind::Rectangle) };
+        let both = run(&[ellipse.clone(), corner], 1.0);
+        assert!((both.get(2, 2).r - 1.0).abs() < 1e-6 && (both.get(32, 18).r - 1.0).abs() < 1e-6 && both.get(60, 30) == Rgba::BLACK);
+        // Only disabled windows: the whole frame.
+        assert!(MaskOp::new(&[Window { enabled: false, ..ellipse }], Time::ZERO).is_none());
     }
 
     #[test]

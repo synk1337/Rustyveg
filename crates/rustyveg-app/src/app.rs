@@ -109,8 +109,12 @@ pub struct State {
     pub color_window: Option<usize>,
     /// Mask of the layer shown in the preview.
     pub mask_style: Option<rveg_video::secondary::MaskStyle>,
+    /// Effect mask adjusted in the preview: (chain, effect, window).
+    pub fx_mask: Option<(FxTarget, usize, usize)>,
     /// Motion tracking of the windows (requests, computation in progress).
     pub tracking: crate::tracker::Tracking,
+    /// Analysis of a clip's camera, for its stabilization.
+    pub stabilizing: crate::stabilize_ui::Stabilizing,
     /// Keyboard trimming (numpad 7 / 9, [ / ]): the event and its edge (`true`: the start).
     pub trim_edge: Option<(Id, bool)>,
     /// Transitions library: favorites, presets, thumbnails (kept from one project to the next).
@@ -159,8 +163,10 @@ impl State {
             grade_clipboard: None,
             color_layer: 0,
             color_window: None,
+            fx_mask: None,
             mask_style: None,
             tracking: Default::default(),
+            stabilizing: Default::default(),
             trim_edge: None,
             library: Default::default(),
             fx_library: Default::default(),
@@ -623,6 +629,7 @@ impl App {
                     self.st.show_tab(Tab::PanCrop);
                 }
                 "props" => self.st.show_tab(Tab::Project),
+                "inspector" => self.st.show_tab(Tab::Properties),
                 "fx" => self.st.show_tab(Tab::Fx),
                 "color" => self.st.show_tab(Tab::Color),
                 "scopes" => {
@@ -671,7 +678,7 @@ impl App {
                 "trackfwd" | "trackback" | "trackone" => {
                     // Track the adjusted window of the adjusted layer, on the Color panel's clip.
                     if let (Some(FxTarget::Event(event)), Some(layer)) = (color_ui::color_target(&self.st), self.st.color_layer.checked_sub(1)) {
-                        let target = crate::tracker::TrackTarget { event, layer, window: self.st.color_window.unwrap_or(0) };
+                        let target = crate::tracker::TrackTarget { event, host: crate::tracker::WindowHost::Layer(layer), window: self.st.color_window.unwrap_or(0) };
                         self.st.tracking.requests.push(crate::tracker::TrackRequest { target, forward: k != "trackback", single: k == "trackone" });
                     }
                 }
@@ -693,6 +700,45 @@ impl App {
                 "fxsample" => self.st.fx_library.preview_on_sample(),
                 "fxhover" => crate::fx_library::audition_key(&mut self.st, v),
                 "fxapply" => crate::fx_library::apply_key(&mut self.st, v),
+                "stab" => self.st.stabilizing.request = self.st.selection.first().copied(),
+                "stabmode" => {
+                    // stabmode:tripod (smooth), on the selected clip once analyzed.
+                    if let Some(id) = self.st.selection.first().copied() {
+                        let mode = if v == "tripod" { rveg_video::stabilize::StabilizeMode::Tripod } else { rveg_video::stabilize::StabilizeMode::Smooth };
+                        self.st.doc.edit(n_("Stabilization"), |p| {
+                            if let Some(s) = edit::video_event_mut(p, id).and_then(|e| e.stabilize.as_mut()) {
+                                s.mode = mode;
+                                s.refresh();
+                            }
+                        });
+                    }
+                }
+                "fxmask" | "fxtrack" => {
+                    // fxmask:ellipse (rectangle, polygon, gradient): a window in the mask of the
+                    // Effects panel's last effect, adjusted in the preview; fxtrack: tracks it forward.
+                    if let Some(target) = crate::inspector::fx_target(&self.st) {
+                        let kind = rveg_video::secondary::WindowKind::ALL.into_iter().find(|k| format!("{k:?}").eq_ignore_ascii_case(v));
+                        let mut added = None;
+                        self.st.doc.edit(n_("Add window"), |p| {
+                            if let Some(fx) = crate::fx_library::chain_of_mut(p, target).and_then(|c| {
+                                let n = c.len();
+                                c.last_mut().map(|f| (n - 1, f))
+                            }) {
+                                if let Some(kind) = kind {
+                                    fx.1.mask.push(rveg_video::secondary::Window::new(kind));
+                                }
+                                added = Some((fx.0, fx.1.mask.len().saturating_sub(1)));
+                            }
+                        });
+                        if let Some((index, window)) = added {
+                            self.st.fx_mask = Some((target, index, window));
+                            if let (true, FxTarget::Event(event)) = (k == "fxtrack", target) {
+                                let target = crate::tracker::TrackTarget { event, host: crate::tracker::WindowHost::Fx(index), window };
+                                self.st.tracking.requests.push(crate::tracker::TrackRequest { target, forward: true, single: false });
+                            }
+                        }
+                    }
+                }
                 "solo" => {
                     self.st.doc.edit(n_("Solo"), |p| p.audio_tracks.get_mut(n).into_iter().for_each(|t| t.solo = true));
                 }
@@ -1291,8 +1337,10 @@ impl App {
         if let Some(tex) = self.preview.texture(&ctx, frame) {
             ui.painter().image(tex.id(), img, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
         }
-        if self.dock.is_visible(Tab::Color) {
-            crate::layers_ui::window_overlay(ui, &mut self.st, img, area);
+        // The windows of the adjusted color layer, otherwise the mask of the adjusted effect.
+        let windows = self.dock.is_visible(Tab::Color) && crate::layers_ui::window_overlay(ui, &mut self.st, img, area);
+        if !windows && self.dock.is_visible(Tab::Fx) {
+            crate::layers_ui::mask_overlay(ui, &mut self.st, img, area);
         }
         self.color_overlays(ui, img);
         if !self.playback.is_playing() && self.st.pick.is_none() {
@@ -1700,6 +1748,7 @@ impl eframe::App for App {
         // runtime's media, and its tracked frames enter the project).
         self.st.sync_runtime();
         crate::tracker::poll(&mut self.st, &ctx);
+        crate::stabilize_ui::poll(&mut self.st, &ctx);
         let revision = self.st.doc.revision();
         let project = self.project_arc();
         let rt = self.st.rt.clone();

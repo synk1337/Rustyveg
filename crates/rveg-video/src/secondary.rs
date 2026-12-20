@@ -15,12 +15,11 @@
 //! Everything is measured as a fraction of the image height (windows, softness, blur): the
 //! reduced preview gives the same mask as the export.
 
-use rveg_core::i18n::{n_, tr};
-use rveg_core::{Envelope, Lerp, Time};
+use rveg_core::{Envelope, Time};
 use serde::{Deserialize, Serialize};
 
 use crate::color::{ColorSpace, Grade, GradeOp, Rendering, hue_sat};
-use crate::tracking::Motion;
+use rveg_core::window::WindowOp;
 
 // ---------------------------------------------------------------------------------------------
 // Qualifier
@@ -157,200 +156,7 @@ impl Qualifier {
 // ---------------------------------------------------------------------------------------------
 // Windows
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum WindowKind {
-    Ellipse,
-    Rectangle,
-    Polygon,
-    Gradient,
-}
-
-impl WindowKind {
-    pub const ALL: [WindowKind; 4] = [WindowKind::Ellipse, WindowKind::Rectangle, WindowKind::Polygon, WindowKind::Gradient];
-
-    pub fn label(self) -> &'static str {
-        tr(match self {
-            WindowKind::Ellipse => n_("Ellipse"),
-            WindowKind::Rectangle => n_("Rectangle"),
-            WindowKind::Polygon => n_("Polygon"),
-            WindowKind::Gradient => n_("Gradient"),
-        })
-    }
-}
-
-/// Placement of a window (animatable). Unit: the image height; origin: its center, y pointing
-/// down. For a gradient, `angle` is the direction toward which the correction fades out.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct WindowShape {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-    /// Degrees, clockwise.
-    pub angle: f32,
-    /// Width of the soft transition.
-    pub soft: f32,
-}
-
-impl Lerp for WindowShape {
-    fn lerp(a: WindowShape, b: WindowShape, t: f64) -> WindowShape {
-        let t = t as f32;
-        let l = |x: f32, y: f32| x + (y - x) * t;
-        WindowShape { x: l(a.x, b.x), y: l(a.y, b.y), width: l(a.width, b.width), height: l(a.height, b.height), angle: l(a.angle, b.angle), soft: l(a.soft, b.soft) }
-    }
-}
-
-/// Soft window: the correction applies only inside (or outside).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Window {
-    pub kind: WindowKind,
-    pub enabled: bool,
-    pub invert: bool,
-    pub shape: Envelope<WindowShape>,
-    /// Polygon: vertices in the window's frame of reference (−0.5..0.5 across its width and
-    /// height), so they follow its placement, size and rotation.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub points: Vec<[f32; 2]>,
-    /// Motion tracking ([`crate::tracking`] module): the movement of what the window surrounds, one
-    /// key per tracked frame. It is added to its placement, which stays adjustable.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub track: Option<Envelope<Motion>>,
-}
-
-impl Default for Window {
-    fn default() -> Window {
-        Window::new(WindowKind::Ellipse)
-    }
-}
-
-impl Window {
-    pub fn new(kind: WindowKind) -> Window {
-        let shape = |width, height, angle, soft| Envelope::constant(WindowShape { x: 0.0, y: 0.0, width, height, angle, soft });
-        let (shape, points) = match kind {
-            WindowKind::Ellipse => (shape(0.55, 0.7, 0.0, 0.12), Vec::new()),
-            WindowKind::Rectangle => (shape(0.7, 0.5, 0.0, 0.05), Vec::new()),
-            WindowKind::Polygon => {
-                let pts = (0..5).map(|k| (k as f32 / 5.0 * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2).sin_cos()).map(|(s, c)| [c * 0.5, s * 0.5]).collect();
-                (shape(0.6, 0.6, 0.0, 0.04), pts)
-            }
-            // Correction at the top of the image, fading toward the bottom (a sky).
-            WindowKind::Gradient => (shape(0.6, 0.6, 90.0, 0.5), Vec::new()),
-        };
-        Window { kind, enabled: true, invert: false, shape, points, track: None }
-    }
-
-    /// Tracked motion at time `t` (the identity without tracking).
-    pub fn motion_at(&self, t: Time) -> Motion {
-        self.track.as_ref().map_or(Motion::IDENTITY, |m| m.value_at(t))
-    }
-
-    /// Window placement at time `t`, tracking included.
-    pub fn shape_at(&self, t: Time) -> WindowShape {
-        self.motion_at(t).shape(&self.shape.value_at(t))
-    }
-
-    /// Signed distance to the edge of the window placed at `s` (negative inside), in image heights,
-    /// ignoring inversion.
-    pub fn distance(&self, s: &WindowShape, u: f32, v: f32) -> f32 {
-        WindowOp::with_shape(self, *s).distance(u, v)
-    }
-
-    /// Polygon vertices in the image's frame of reference (unit: height), for a given placement.
-    pub fn polygon(&self, s: &WindowShape) -> Vec<[f32; 2]> {
-        let (sin, cos) = s.angle.to_radians().sin_cos();
-        self.points
-            .iter()
-            .map(|p| {
-                let (lx, ly) = (p[0] * s.width, p[1] * s.height);
-                [s.x + lx * cos - ly * sin, s.y + lx * sin + ly * cos]
-            })
-            .collect()
-    }
-}
-
-/// Window evaluated at an instant.
-struct WindowOp {
-    kind: WindowKind,
-    invert: bool,
-    shape: WindowShape,
-    sin: f32,
-    cos: f32,
-    /// Polygon, in the local frame (centered, not rotated).
-    local: Vec<[f32; 2]>,
-}
-
-impl WindowOp {
-    fn new(w: &Window, t: Time) -> WindowOp {
-        WindowOp::with_shape(w, w.shape_at(t))
-    }
-
-    fn with_shape(w: &Window, shape: WindowShape) -> WindowOp {
-        let (sin, cos) = shape.angle.to_radians().sin_cos();
-        let local = w.points.iter().map(|p| [p[0] * shape.width, p[1] * shape.height]).collect();
-        WindowOp { kind: w.kind, invert: w.invert, shape, sin, cos, local }
-    }
-
-    /// Signed distance to the edge (negative inside), in image heights.
-    fn distance(&self, u: f32, v: f32) -> f32 {
-        let (dx, dy) = (u - self.shape.x, v - self.shape.y);
-        // Inverse rotation: the window's frame of reference.
-        let lx = dx * self.cos + dy * self.sin;
-        let ly = -dx * self.sin + dy * self.cos;
-        let (a, b) = ((self.shape.width * 0.5).max(1e-4), (self.shape.height * 0.5).max(1e-4));
-        match self.kind {
-            WindowKind::Gradient => lx,
-            WindowKind::Rectangle => {
-                let (qx, qy) = (lx.abs() - a, ly.abs() - b);
-                (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0)
-            }
-            WindowKind::Ellipse => {
-                let r = ((lx / a).powi(2) + (ly / b).powi(2)).sqrt();
-                if r < 1e-6 {
-                    return -a.min(b);
-                }
-                let grad = ((lx / (a * a)).powi(2) + (ly / (b * b)).powi(2)).sqrt() / r;
-                (r - 1.0) / grad.max(1e-6)
-            }
-            WindowKind::Polygon => polygon_distance(&self.local, [lx, ly]),
-        }
-    }
-
-    /// Weight (0..1) at point (u, v); `pixel`: size of a pixel (minimum softness).
-    fn weight(&self, u: f32, v: f32, pixel: f32) -> f32 {
-        let soft = self.shape.soft.max(pixel);
-        let m = 1.0 - smoothstep(-soft * 0.5, soft * 0.5, self.distance(u, v));
-        if self.invert { 1.0 - m } else { m }
-    }
-}
-
-/// Signed distance from a point to a polygon (negative inside).
-fn polygon_distance(poly: &[[f32; 2]], p: [f32; 2]) -> f32 {
-    let n = poly.len();
-    if n < 3 {
-        return 1.0;
-    }
-    let sub = |a: [f32; 2], b: [f32; 2]| [a[0] - b[0], a[1] - b[1]];
-    let dot = |a: [f32; 2], b: [f32; 2]| a[0] * b[0] + a[1] * b[1];
-    let mut d = dot(sub(p, poly[0]), sub(p, poly[0]));
-    let mut sign = 1.0;
-    let mut j = n - 1;
-    for i in 0..n {
-        let (vi, vj) = (poly[i], poly[j]);
-        let e = sub(vj, vi);
-        let w = sub(p, vi);
-        let k = (dot(w, e) / dot(e, e).max(1e-12)).clamp(0.0, 1.0);
-        let b = [w[0] - e[0] * k, w[1] - e[1] * k];
-        d = d.min(dot(b, b));
-        let c = [p[1] >= vi[1], p[1] < vj[1], e[0] * w[1] > e[1] * w[0]];
-        if c.iter().all(|x| *x) || c.iter().all(|x| !*x) {
-            sign = -sign;
-        }
-        j = i;
-    }
-    sign * d.sqrt()
-}
+pub use rveg_core::window::{Window, WindowKind, WindowShape};
 
 // ---------------------------------------------------------------------------------------------
 // Layers
@@ -389,10 +195,7 @@ impl Layer {
         let mut l = self.clone();
         l.opacity = self.opacity.shifted(dt);
         l.correction = self.correction.shifted(dt);
-        for w in &mut l.windows {
-            w.shape = w.shape.shifted(dt);
-            w.track = w.track.as_ref().map(|m| m.shifted(dt));
-        }
+        l.windows = self.windows.iter().map(|w| w.shifted(dt)).collect();
         l
     }
 
@@ -401,18 +204,12 @@ impl Layer {
         let (mut a, mut b) = (self.clone(), self.clone());
         (a.opacity, b.opacity) = self.opacity.split_at(at);
         (a.correction, b.correction) = self.correction.split_at(at);
-        for ((wa, wb), w) in a.windows.iter_mut().zip(b.windows.iter_mut()).zip(&self.windows) {
-            (wa.shape, wb.shape) = w.shape.split_at(at);
-            if let Some(m) = &w.track {
-                let (ma, mb) = m.split_at(at);
-                (wa.track, wb.track) = (Some(ma), Some(mb));
-            }
-        }
+        (a.windows, b.windows) = self.windows.iter().map(|w| w.split_at(at)).unzip();
         (a, b)
     }
 
     pub fn is_animated(&self) -> bool {
-        !self.opacity.is_constant() || self.correction.is_animated() || self.windows.iter().any(|w| !w.shape.is_constant() || w.track.is_some())
+        !self.opacity.is_constant() || self.correction.is_animated() || self.windows.iter().any(Window::is_animated)
     }
 }
 
@@ -717,12 +514,6 @@ mod tests {
         assert_eq!(out.get(2, 2), frame.get(2, 2));
     }
 
-    #[test]
-    fn polygon_distance_is_signed() {
-        let square = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]];
-        assert!((polygon_distance(&square, [0.0, 0.0]) + 1.0).abs() < 1e-6);
-        assert!((polygon_distance(&square, [3.0, 0.0]) - 2.0).abs() < 1e-6);
-    }
 
     #[test]
     fn masks_do_not_depend_on_the_resolution() {

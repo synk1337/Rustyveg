@@ -44,7 +44,9 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 43] = [
+const KERNELS: [&str; 45] = [
+    "fx_mask_mix",
+    "stabilize",
     "downscale",
     "place",
     "gain",
@@ -523,7 +525,7 @@ impl Sources {
                     layers.iter().for_each(|l| collect(&l.0, out));
                     *largest = (*largest).max(image_bytes(*width, *height));
                 }
-                Node::Grade { input, .. } | Node::Fx { input, .. } | Node::Gain { input, .. } => collect(input, out),
+                Node::Grade { input, .. } | Node::Fx { input, .. } | Node::Gain { input, .. } | Node::Stabilize { input, .. } => collect(input, out),
                 Node::Transition { a, b, .. } => {
                     collect(a, out);
                     collect(b, out);
@@ -798,18 +800,21 @@ impl Exec<'_> {
                 }
                 _ => self.on_cpu(*input, |f| op.apply_with(f, view)),
             },
-            Node::Fx { input, fx, params, ctx, mix } => {
+            Node::Fx { input, fx, params, ctx, mix, mask } => {
                 let p = Params::new(fx.info().params, &params);
                 let a = self.exec(*input)?;
                 match fx.kernel(&p, &ctx, a.w, a.h) {
-                    Some(k) if mix >= 1.0 => self.fx(k, a),
-                    // Mixed: the picture received is kept, then blended with the result.
+                    Some(k) if mix >= 1.0 && mask.is_none() => self.fx(k, a),
+                    // Mixed or masked: the picture received is kept, then blended with the result.
                     Some(k) => {
                         let before = self.alloc(a.w, a.h)?;
                         self.pass("gain", &before, Some(&a), None, &[1.0], &[]);
                         let after = self.fx(k, a)?;
                         let out = self.alloc(after.w, after.h)?;
-                        self.pass("fx_mix", &out, Some(&before), Some(&after), &[mix], &[]);
+                        match &mask {
+                            Some(m) if (after.w, after.h) == (before.w, before.h) => self.pass("fx_mask_mix", &out, Some(&before), Some(&after), &[mix, m.len() as f32], &m.pack()),
+                            _ => self.pass("fx_mix", &out, Some(&before), Some(&after), &[mix], &[]),
+                        }
                         self.free(before);
                         self.free(after);
                         Ok(out)
@@ -817,10 +822,15 @@ impl Exec<'_> {
                     // Not ported (the timecode): on the processor.
                     None => {
                         let mut frame = self.download(a)?;
-                        rveg_video::fx::apply_mixed(fx.as_ref(), &mut frame, &p, &ctx, mix);
+                        rveg_video::fx::apply_masked(fx.as_ref(), &mut frame, &p, &ctx, mix, mask.as_ref());
                         self.upload(&frame)
                     }
                 }
+            }
+            Node::Stabilize { input, inverse } => {
+                let a = self.exec(*input)?;
+                let (sin, cos) = inverse.angle.to_radians().sin_cos();
+                self.map("stabilize", a, &[inverse.scale * cos, inverse.scale * sin, inverse.x, inverse.y], &[])
             }
             Node::Place { input, rect, stretch, width, height } => {
                 let a = self.exec(*input)?;
@@ -1254,6 +1264,8 @@ mod tests {
     use super::*;
     use rveg_core::params::values;
     use rveg_core::{Curve, Envelope, FrameRate, ParamValue, PluginRef, Time};
+    use rveg_core::window::{Motion, Window, WindowKind, WindowShape};
+    use rveg_video::stabilize::{Stabilize, StabilizeMode};
     use rveg_engine::model::*;
     use rveg_engine::{plan_at, run};
     use rveg_video::PanCrop;
@@ -1632,9 +1644,46 @@ mod tests {
             p.video_tracks[0].events[0].fx = vec![PluginRef::new(id, values([("mix", 40.0.into())]))];
             compare(&g, &p, s(0.6), Quality::FULL, TIGHT, &format!("{id} mixed at 40 %"));
         }
-        // On the track and the output too.
+        // Limited to the area of a mask: soft, rotated, inverted, polygon and gradient windows,
+        // mixed, on an effect computed by the processor, on a picture in picture.
+        let shape = |x: f32, y: f32, width: f32, height: f32, angle: f32, soft: f32| Envelope::constant(WindowShape { x, y, width, height, angle, soft });
+        let ellipse = Window { shape: shape(0.1, -0.05, 0.6, 0.45, 25.0, 0.1), ..Window::new(WindowKind::Ellipse) };
+        let inverted = Window { invert: true, shape: shape(-0.2, 0.1, 0.5, 0.3, -10.0, 0.04), ..Window::new(WindowKind::Rectangle) };
+        let polygon = Window { shape: shape(0.3, 0.1, 0.5, 0.6, 15.0, 0.05), ..Window::new(WindowKind::Polygon) };
+        let gradient = Window::new(WindowKind::Gradient);
+        let masks = [
+            ("rveg.gaussian_blur", 100.0, vec![ellipse.clone()]),
+            ("rveg.pixelate", 100.0, vec![inverted.clone(), polygon.clone()]),
+            ("rveg.sepia", 60.0, vec![gradient, Window { enabled: false, ..ellipse.clone() }]),
+            ("rveg.timecode", 100.0, vec![polygon.clone()]),
+        ];
+        for (id, mix, mask) in masks {
+            p.video_tracks[0].events[0].fx = vec![PluginRef { mask, ..PluginRef::new(id, values([("mix", mix.into())])) }];
+            compare(&g, &p, s(0.6), Quality::FULL, TIGHT, &format!("{id} masked"));
+            compare(&g, &p, s(0.6), Quality::preview(0.5), TIGHT, &format!("{id} masked at preview ½"));
+        }
+        p.video_tracks[0].events[0].pan_crop = Some(PanCrop::new(Envelope::constant(pip)));
+        p.video_tracks[0].events[0].fx = vec![PluginRef { mask: vec![ellipse], ..PluginRef::new("rveg.invert", values([])) }, PluginRef { mask: vec![inverted], ..PluginRef::new("rveg.drop_shadow", values([])) }];
+        compare(&g, &p, s(0.6), Quality::FULL, TIGHT, "masked effects on a picture in picture");
+        p.video_tracks[0].events[0].pan_crop = None;
+        // Stabilized: smoothed with the edges hidden, on a tripod with the edges showing.
         p.video_tracks[0].events[0].fx.clear();
-        p.video_tracks[0].fx = vec![PluginRef::new("rveg.vignette", values([]))];
+        let path: Vec<Motion> = (0..60)
+            .map(|k| {
+                let t = k as f32;
+                Motion { x: 0.03 * (t * 1.7).sin(), y: 0.02 * (t * 2.3).cos(), scale: 1.0 + 0.01 * (t * 0.9).sin(), angle: 2.0 * (t * 1.3).sin() }
+            })
+            .collect();
+        for (mode, crop) in [(StabilizeMode::Smooth, true), (StabilizeMode::Tripod, false)] {
+            let mut stab = Stabilize { path: path.clone(), fps: 25.0, aspect: 80.0 / 45.0, mode, crop, smoothing: 0.4, ..Stabilize::default() };
+            stab.refresh();
+            p.video_tracks[0].events[0].stabilize = Some(stab);
+            compare(&g, &p, s(0.6), Quality::FULL, TIGHT, &format!("stabilized {mode:?}"));
+            compare(&g, &p, s(0.6), Quality::preview(0.5), TIGHT, &format!("stabilized {mode:?} at preview ½"));
+        }
+        p.video_tracks[0].events[0].stabilize = None;
+        // On the track and the output too.
+        p.video_tracks[0].fx = vec![PluginRef::new("rveg.vignette", values([])), PluginRef { mask: vec![polygon], ..PluginRef::new("rveg.black_white", values([])) }];
         p.video_output_fx = vec![PluginRef::new("rveg.timecode", values([])), PluginRef::new("rveg.sepia", values([]))];
         compare(&g, &p, s(0.6), Quality::FULL, TIGHT, "track and output effects");
     }

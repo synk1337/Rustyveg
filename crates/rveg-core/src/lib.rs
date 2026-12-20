@@ -7,7 +7,8 @@
 //! - [`Envelope`]: generic envelopes and keyframes, for any animatable parameter;
 //! - [`params`]: declarative plug-in parameters and safe reading of their values;
 //! - [`VelocityMap`]: the velocity envelope (time remapping) and its exact integral;
-//! - [`i18n`]: interface translations (English at the source, gettext catalogs).
+//! - [`i18n`]: interface translations (English at the source, gettext catalogs);
+//! - [`window`]: soft windows and their tracked motion (masks of corrections and effects).
 
 pub mod curve;
 pub mod envelope;
@@ -15,6 +16,7 @@ pub mod i18n;
 pub mod params;
 pub mod time;
 pub mod velocity;
+pub mod window;
 
 pub use curve::Curve;
 pub use envelope::{Envelope, Keyframe, Lerp, Param};
