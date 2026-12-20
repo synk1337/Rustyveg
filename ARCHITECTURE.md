@@ -439,8 +439,16 @@ plug-ins without a GPU kernel) goes through the CPU in the middle of the graph: 
 back down, is processed, and goes back up. With no usable GPU (or software rendering only), after a
 GPU error (driver, memory, device lost) or by choice, everything goes through the CPU. The GPU
 is opened on its own thread at startup; the GPU / CPU choice is under the preview, remembered in
-`%APPDATA%\Rustyveg\preferences.txt` (`RUSTYVEG_GPU=0` / `1` forces it, `WGPU_BACKEND=dx12` selects
-the graphics API).
+`%APPDATA%\Rustyveg\preferences.txt` (`RUSTYVEG_GPU=0` / `1` forces it).
+
+**Graphics API.** On Windows, the window and the render engine use DirectX 12 alone first
+(`gpu::backends`); Vulkan, and OpenGL for the window, only when DirectX 12 finds no graphics
+card (the window is then opened again on them). On some PCs, Vulkan froze Rustyveg before its
+first frame: the graphics driver, or a program that hooks into Vulkan (game overlays, screen
+recorders). The cost: FXC, the shader compiler of DirectX 12, is slow, so the GPU is ready
+about 2 s after the window instead of 0.2 s (its 21 pipelines are compiled side by side, the
+largest take more than a second); the preview goes through the CPU until then.
+`WGPU_BACKEND=vulkan` (`dx12`, `gl`) forces an API, for troubleshooting.
 
 **Memory and uploads.** Images = `array<vec4<f32>>` buffers (premultiplied RGBA, like `Frame`),
 sampled by hand to reproduce `Frame::sample`. Several render threads share the

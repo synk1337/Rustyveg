@@ -49,19 +49,36 @@ fn main() -> eframe::Result {
     crash::install();
     // Numeric keypad told apart from the keyboard's digit row (Vegas shortcuts).
     keys::install();
-    let icon = egui::IconData { rgba: include_bytes!("../assets/icone-64.rgba").to_vec(), width: 64, height: 64 };
+    let icon = std::sync::Arc::new(egui::IconData { rgba: include_bytes!("../assets/icone-64.rgba").to_vec(), width: 64, height: 64 });
     // Automated check: forced window size (`RUSTYVEG_WINDOW=2560x1360`).
     let size = std::env::var("RUSTYVEG_WINDOW")
         .ok()
         .filter(|_| std::env::var_os("RUSTYVEG_CAPTURE").is_some())
         .and_then(|v| v.split_once('x').and_then(|(w, h)| Some([w.parse().ok()?, h.parse().ok()?])))
         .unwrap_or([1500.0, 920.0]);
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title("Rustyveg").with_icon(icon).with_inner_size(size).with_min_inner_size([900.0, 600.0]),
-        ..Default::default()
+    // The window, on the graphics APIs `apis`.
+    let window = |apis: eframe::wgpu::Backends| {
+        let mut options = eframe::NativeOptions {
+            viewport: egui::ViewportBuilder::default().with_title("Rustyveg").with_icon(icon.clone()).with_inner_size(size).with_min_inner_size([900.0, 600.0]),
+            ..Default::default()
+        };
+        if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup {
+            setup.instance_descriptor.backends = apis;
+        }
+        let path = path.clone();
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| eframe::run_native("Rustyveg", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, path, demo)))))))
     };
     crash::step("opening the window");
-    let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| eframe::run_native("Rustyveg", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, path, demo)))))));
+    let mut tries = gpu::backends(true).into_iter();
+    let mut run = window(tries.next().expect("a graphics API"));
+    // No graphics card for these APIs (DirectX 12 on an old one): the next ones.
+    for apis in tries {
+        if !matches!(run, Ok(Err(eframe::Error::Wgpu(_)))) {
+            break;
+        }
+        crash::step("no graphics card for this API, trying the others");
+        run = window(apis);
+    }
     match run {
         Ok(Ok(())) => Ok(()),
         Ok(Err(e)) => {

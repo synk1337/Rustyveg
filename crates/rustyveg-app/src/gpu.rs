@@ -64,6 +64,21 @@ const KERNELS: [&str; 19] = [
     "fx_shake",
 ];
 
+/// Graphics APIs to try in turn, for the window (`window`: OpenGL too, as a last resort) and
+/// for rendering. `WGPU_BACKEND=dx12, vulkan, gl…` chooses one (troubleshooting).
+///
+/// On Windows, DirectX 12 alone first: on some PCs, Vulkan froze Rustyveg before its first
+/// frame (the graphics driver, or a program that hooks into Vulkan: game overlays, screen
+/// recorders…). DirectX 12 is the API of Windows itself; the others only when it finds no
+/// graphics card.
+pub fn backends(window: bool) -> Vec<wgpu::Backends> {
+    if let Some(chosen) = wgpu::Backends::from_env() {
+        return vec![chosen];
+    }
+    let all = if window { wgpu::Backends::PRIMARY | wgpu::Backends::GL } else { wgpu::Backends::PRIMARY };
+    if cfg!(windows) { vec![wgpu::Backends::DX12, all.difference(wgpu::Backends::DX12)] } else { vec![all] }
+}
+
 /// Waits for a future on the current thread (native wgpu resolves them without an event loop).
 fn block_on<F: Future>(f: F) -> F::Output {
     struct Unpark(std::thread::Thread);
@@ -184,23 +199,31 @@ impl Gpu {
     /// Opens the most powerful GPU. `software`: accept software rendering
     /// (WARP…) when there is no real GPU (tests).
     pub fn new(software: bool) -> Result<Gpu, String> {
-        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
-        // WGPU_BACKEND=dx12, vulkan…: choose the graphics API (troubleshooting).
-        desc.backends = wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY);
-        let instance = wgpu::Instance::new(desc);
         let options = |fallback| wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, force_fallback_adapter: fallback, ..Default::default() };
         // Tests: RUSTYVEG_GPU_LOGICIEL=1 forces software rendering (that of the integration machines).
         let forced = software && std::env::var_os("RUSTYVEG_GPU_LOGICIEL").is_some();
-        let adapter = match block_on(instance.request_adapter(&options(forced))) {
-            Ok(a) => a,
-            Err(_) if software => block_on(instance.request_adapter(&options(true))).map_err(|e| tr!("no graphics card ({error})", error = e))?,
-            Err(e) => return Err(tr!("no graphics card ({error})", error = e)),
-        };
+        let (mut adapter, mut error) = (None, None);
+        // The first graphics API with a graphics card (see `backends`).
+        for apis in backends(false) {
+            let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+            desc.backends = apis;
+            let instance = wgpu::Instance::new(desc);
+            let found = match block_on(instance.request_adapter(&options(forced))) {
+                Err(_) if software => block_on(instance.request_adapter(&options(true))),
+                found => found,
+            };
+            match found {
+                Ok(a) if software || a.get_info().device_type != wgpu::DeviceType::Cpu => {
+                    adapter = Some(a);
+                    break;
+                }
+                Ok(a) => error = error.or_else(|| Some(tr!("{name}: software rendering, slower than the CPU", name = a.get_info().name))),
+                Err(e) => error = error.or_else(|| Some(tr!("no graphics card ({error})", error = e))),
+            }
+        }
+        let adapter = adapter.ok_or_else(|| error.unwrap_or_default())?;
         let info = adapter.get_info();
         let is_software = info.device_type == wgpu::DeviceType::Cpu;
-        if is_software && !software {
-            return Err(tr!("{name}: software rendering, slower than the CPU", name = info.name));
-        }
         let limits = adapter.limits();
         let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor { label: Some("rustyveg"), required_limits: limits.clone(), ..Default::default() }))
             .map_err(|e| tr!("{name}: {error}", name = info.name, error = e))?;
@@ -228,22 +251,35 @@ impl Gpu {
         let grade = module("grade", format!("{}\n{}", wg::PRELUDE, wg::GRADE));
         let display = module("display", wg::DISPLAY.to_owned());
         let (main, disp) = (pipeline_layout(&layout), pipeline_layout(&display_layout));
-        let pipe = |m: &wgpu::ShaderModule, l: &wgpu::PipelineLayout, entry: &str| {
-            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        if let Some(e) = block_on(scope.pop()) {
+            return Err(tr!("shaders rejected by {name}: {error}", name = info.name, error = e));
+        }
+        // The pipelines are compiled side by side: the compiler of DirectX 12 (FXC) takes more
+        // than a second over the largest. wgpu keeps the errors per thread: each has its scope.
+        let compile = |(entry, m, l): (&'static str, &wgpu::ShaderModule, &wgpu::PipelineLayout)| {
+            let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry),
                 layout: Some(l),
                 module: m,
                 entry_point: Some(entry),
                 compilation_options: Default::default(),
                 cache: None,
-            })
+            });
+            (entry, pipeline, block_on(scope.pop()))
         };
-        let mut pipes: Vec<(&'static str, wgpu::ComputePipeline)> = KERNELS.iter().map(|e| (*e, pipe(&kernels, &main, e))).collect();
-        pipes.push(("grade", pipe(&grade, &main, "grade")));
-        let display = pipe(&display, &disp, "display");
-        if let Some(e) = block_on(scope.pop()) {
+        // The display pass last.
+        let jobs: Vec<_> = KERNELS.iter().map(|e| (*e, &kernels, &main)).chain([("grade", &grade, &main), ("display", &display, &disp)]).collect();
+        let built: Vec<_> = std::thread::scope(|s| {
+            let threads: Vec<_> = jobs.iter().map(|&job| std::thread::Builder::new().name("gpu-shaders".into()).stack_size(8 << 20).spawn_scoped(s, move || compile(job))).collect();
+            // A thread that could not start: its pipeline is compiled here.
+            threads.into_iter().zip(&jobs).map(|(t, &job)| t.map_or_else(|_| compile(job), |t| t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))).collect()
+        });
+        if let Some(e) = built.iter().find_map(|(_, _, e)| e.as_ref()) {
             return Err(tr!("shaders rejected by {name}: {error}", name = info.name, error = e));
         }
+        let mut pipes: Vec<(&'static str, wgpu::ComputePipeline)> = built.into_iter().map(|(entry, p, _)| (entry, p)).collect();
+        let (_, display) = pipes.pop().expect("the display pass");
         let dummy = device.create_buffer(&wgpu::BufferDescriptor { label: Some("empty"), size: 16, usage: wgpu::BufferUsages::STORAGE, mapped_at_creation: false });
         let name = format!("{} · {:?}", info.name, info.backend);
         let max_binding = limits.max_storage_buffer_binding_size.min(limits.max_buffer_size);
