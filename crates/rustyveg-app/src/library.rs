@@ -6,10 +6,14 @@
 //! cursor. Favorites and the user's presets are kept in `%APPDATA%\Rustyveg\transitions.json`
 //! (not in capture mode: automated checks always start from the same library).
 //!
-//! The thumbnails are computed in the background by the processor, from two built-in pictures:
-//! the test landscape, then the plasma.
+//! The thumbnails are computed in the background by the processor, from two built-in pictures
+//! (the test landscape, then the plasma) or, with "Preview on: the cut at the cursor", from the
+//! two clips of the cut nearest the timeline cursor: every transition is seen on the user's own
+//! footage, as it will look there. The cut is followed once the cursor has rested a moment
+//! (playing through the timeline does not recompute the library at every cut).
 
 use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -18,6 +22,7 @@ use eframe::egui::{self, Color32, CornerRadius, FontId, Rect, RichText, Sense, S
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{ParamValues, Params, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Cut, EditPoint};
+use rveg_engine::{Project, Quality, Runtime, VideoEvent};
 use rveg_video::fx::FxContext;
 use rveg_video::transition::{CROSSFADE_ID, PRESETS, TransitionFx};
 use rveg_video::{Frame, Rgba};
@@ -34,6 +39,8 @@ const PERIOD: f64 = 1.9;
 const PAUSE: f64 = 0.3;
 /// Length of a transition made on a cut or a free end, until the user chooses another one.
 pub const CUT_OVERLAP: Time = Time(rveg_core::FLICKS_PER_SECOND);
+/// How long the cursor rests near another cut before the thumbnails follow it (seconds).
+const SETTLE: f64 = 0.35;
 
 /// A transition picked in the library: what is dragged onto the timeline.
 #[derive(Clone, Debug)]
@@ -62,14 +69,38 @@ struct Entry {
     fx: Arc<dyn TransitionFx>,
 }
 
-/// A computed thumbnail: its key and its frames side by side.
-type Strip = (String, egui::ColorImage);
-
 struct Job {
     key: String,
     fx: Arc<dyn TransitionFx>,
     values: ParamValues,
+    /// The pictures it is made from (see [`Pictures`]).
+    generation: u64,
     ctx: egui::Context,
+}
+
+/// The two pictures the thumbnails play between.
+enum Pictures {
+    /// The built-in landscape and plasma.
+    Samples,
+    /// The two clips of a cut, each alone at its own instant.
+    Cut { project: Box<Project>, rt: Arc<Runtime>, outgoing: Box<VideoEvent>, at_a: Time, incoming: Box<VideoEvent>, at_b: Time },
+}
+
+/// What the thumbnail thread is asked: new pictures (numbered), or a thumbnail.
+enum Msg {
+    Pictures(u64, Pictures),
+    Job(Job),
+}
+
+/// A computed thumbnail: its key, the pictures it was made from, its frames side by side.
+type Made = (String, u64, egui::ColorImage);
+
+/// A cut found near the cursor: its two clips and the instants they are seen at.
+struct NearCut {
+    outgoing: VideoEvent,
+    at_a: Time,
+    incoming: VideoEvent,
+    at_b: Time,
 }
 
 #[derive(Default)]
@@ -86,12 +117,23 @@ pub struct Library {
     /// Name typed in "Save as preset…", and the last frame that menu was shown.
     draft: String,
     menu_frame: u64,
-    textures: HashMap<String, egui::TextureHandle>,
+    /// Each thumbnail, with the pictures it was made from: shown until its replacement arrives.
+    textures: HashMap<String, (egui::TextureHandle, u64)>,
     /// Thumbnail strips requested and not arrived yet, with what they were made from.
-    pending: HashMap<String, PluginRef>,
+    pending: HashMap<String, (PluginRef, u64)>,
     /// Thumbnails made from settings that have changed since (user presets saved again).
     stale: HashSet<String>,
-    worker: Option<(Sender<Job>, Receiver<Strip>)>,
+    worker: Option<(Sender<Msg>, Receiver<Made>)>,
+    /// "Preview on: the cut at the cursor".
+    on_cut: bool,
+    /// Number of the pictures the thumbnails are made from now, and which ones (0: the samples,
+    /// otherwise a fingerprint of the cut).
+    generation: u64,
+    shown: u64,
+    /// The pictures wanted, since when (they are taken once the cursor has rested).
+    wanted: (u64, f64),
+    /// Names of the clips of the cut shown.
+    cut_names: Option<(String, String)>,
     /// Tile under the mouse, and since when (start of its animation).
     hover: Option<(String, f64)>,
 }
@@ -123,6 +165,7 @@ impl Library {
         }
         self.default = json["default"].as_str().map(str::to_owned);
         self.seconds = json["length"].as_f64().unwrap_or(0.0);
+        self.on_cut = json["preview"].as_str() == Some("cut");
     }
 
     fn save(&self) {
@@ -130,12 +173,19 @@ impl Library {
             return;
         }
         let presets: Vec<serde_json::Value> = self.presets.iter().map(|p| serde_json::json!({ "name": p.name, "transition": p.transition })).collect();
-        let json = serde_json::json!({ "favorites": self.favorites, "presets": presets, "default": self.default, "length": self.seconds });
+        let preview = if self.on_cut { "cut" } else { "samples" };
+        let json = serde_json::json!({ "favorites": self.favorites, "presets": presets, "default": self.default, "length": self.seconds, "preview": preview });
         let path = saved_path();
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
         let _ = std::fs::write(path, serde_json::to_string_pretty(&json).unwrap_or_default());
+    }
+
+    /// Automated checks: the thumbnails play on the cut at the cursor.
+    pub fn preview_on_cut(&mut self) {
+        self.load();
+        self.on_cut = true;
     }
 
     /// Automated checks: searches for `text`.
@@ -239,27 +289,28 @@ impl Library {
         None
     }
 
-    /// Takes the thumbnails computed since the last frame.
+    /// Takes the thumbnails computed since the last frame (those made from other pictures than
+    /// the current ones are dropped).
     fn receive(&mut self, ctx: &egui::Context) {
         let Some((_, rx)) = &self.worker else { return };
-        while let Ok((key, image)) = rx.try_recv() {
+        while let Ok((key, generation, image)) = rx.try_recv() {
+            if generation != self.generation {
+                continue;
+            }
             self.pending.remove(&key);
             if self.stale.remove(&key) {
                 continue;
             }
             let texture = ctx.load_texture(format!("transition {key}"), image, egui::TextureOptions::LINEAR);
-            self.textures.insert(key, texture);
+            self.textures.insert(key, (texture, generation));
         }
     }
 
-    /// Asks the background thread for the thumbnail of `entry` if it has none.
-    fn request(&mut self, st_rt: &rveg_engine::Runtime, entry: &Entry, ctx: &egui::Context) {
-        if self.textures.contains_key(&entry.key) || self.pending.get(&entry.key).is_some_and(|p| *p == entry.plugin) {
-            return;
-        }
+    /// The thumbnail thread, started the first time.
+    fn worker(&mut self, st_rt: &Runtime) -> Option<&Sender<Msg>> {
         if self.worker.is_none() {
             let samples = [("rveg.gen.landscape", 0), ("rveg.gen.plasma", 40)].map(|(id, frame)| st_rt.registry.video_generator(id).map(|g| (g.clone(), frame)));
-            let (jobs, rx_jobs) = channel::<Job>();
+            let (jobs, rx_jobs) = channel::<Msg>();
             let (tx, done) = channel();
             std::thread::Builder::new()
                 .name("transition thumbnails".into())
@@ -272,9 +323,22 @@ impl Library {
                         }
                         None => Frame::filled(THUMB.0, THUMB.1, fallback),
                     };
-                    let a = picture(&samples[0], Rgba::rgb(0.8, 0.3, 0.2));
-                    let b = picture(&samples[1], Rgba::rgb(0.2, 0.4, 0.8));
-                    while let Ok(job) = rx_jobs.recv() {
+                    let samples = (picture(&samples[0], Rgba::rgb(0.8, 0.3, 0.2)), picture(&samples[1], Rgba::rgb(0.2, 0.4, 0.8)));
+                    let (mut generation, mut a, mut b) = (0, samples.0.clone(), samples.1.clone());
+                    while let Ok(msg) = rx_jobs.recv() {
+                        let job = match msg {
+                            Msg::Pictures(number, pictures) => {
+                                generation = number;
+                                (a, b) = match pictures {
+                                    Pictures::Samples => samples.clone(),
+                                    Pictures::Cut { project, rt, outgoing, at_a, incoming, at_b } => (clip_picture(&project, &rt, &outgoing, at_a), clip_picture(&project, &rt, &incoming, at_b)),
+                                };
+                                continue;
+                            }
+                            // Asked for older pictures: the panel asks again.
+                            Msg::Job(job) if job.generation != generation => continue,
+                            Msg::Job(job) => job,
+                        };
                         let params = Params::new(job.fx.info().params, &job.values);
                         let fx_ctx = FxContext::at(Time::ZERO);
                         let (w, h) = (THUMB.0 as usize, THUMB.1 as usize);
@@ -288,7 +352,7 @@ impl Library {
                             }
                         }
                         let image = egui::ColorImage::from_rgb([w * FRAMES as usize, h], &strip);
-                        if tx.send((job.key, image)).is_err() {
+                        if tx.send((job.key, generation, image)).is_err() {
                             return;
                         }
                         job.ctx.request_repaint();
@@ -297,13 +361,124 @@ impl Library {
                 .ok();
             self.worker = Some((jobs, done));
         }
-        if let Some((jobs, _)) = &self.worker {
-            let job = Job { key: entry.key.clone(), fx: entry.fx.clone(), values: entry.plugin.params.clone(), ctx: ctx.clone() };
-            if jobs.send(job).is_ok() {
-                self.pending.insert(entry.key.clone(), entry.plugin.clone());
-            }
+        self.worker.as_ref().map(|w| &w.0)
+    }
+
+    /// Asks the background thread for the thumbnail of `entry` if it has none made from the
+    /// current pictures.
+    fn request(&mut self, st_rt: &Runtime, entry: &Entry, ctx: &egui::Context) {
+        let current = self.generation;
+        if self.textures.get(&entry.key).is_some_and(|t| t.1 == current) || self.pending.get(&entry.key).is_some_and(|p| p.0 == entry.plugin && p.1 == current) {
+            return;
+        }
+        let job = Job { key: entry.key.clone(), fx: entry.fx.clone(), values: entry.plugin.params.clone(), generation: current, ctx: ctx.clone() };
+        if self.worker(st_rt).is_some_and(|w| w.send(Msg::Job(job)).is_ok()) {
+            self.pending.insert(entry.key.clone(), (entry.plugin.clone(), current));
         }
     }
+
+    /// Follows the cut at the cursor (or goes back to the samples): once the pictures wanted have
+    /// stayed the same for [`SETTLE`], every thumbnail is made again from them.
+    fn follow(&mut self, st_rt: &Arc<Runtime>, project: &Project, near: Option<NearCut>, now: f64, ctx: &egui::Context) {
+        let wanted = match (&near, self.on_cut) {
+            (Some(cut), true) => cut.fingerprint(project),
+            _ => 0,
+        };
+        if wanted != self.wanted.0 {
+            self.wanted = (wanted, now);
+        }
+        if wanted == self.shown {
+            return;
+        }
+        // Back to the samples at once; to a cut once the cursor rests.
+        if wanted != 0 && now - self.wanted.1 < SETTLE {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(SETTLE));
+            return;
+        }
+        let pictures = match near.filter(|_| wanted != 0) {
+            Some(c) => {
+                let name = |e: &VideoEvent| project.media.iter().find(|m| m.id == e.media).map_or_else(String::new, |m| m.name.clone());
+                self.cut_names = Some((name(&c.outgoing), name(&c.incoming)));
+                Pictures::Cut { project: Box::new(project.clone()), rt: st_rt.clone(), outgoing: Box::new(c.outgoing), at_a: c.at_a, incoming: Box::new(c.incoming), at_b: c.at_b }
+            }
+            None => {
+                self.cut_names = None;
+                Pictures::Samples
+            }
+        };
+        let number = self.generation + 1;
+        if self.worker(st_rt).is_some_and(|w| w.send(Msg::Pictures(number, pictures)).is_ok()) {
+            self.generation = number;
+            self.shown = wanted;
+            self.pending.clear();
+            self.stale.clear();
+        }
+    }
+}
+
+impl NearCut {
+    /// The cut of a video track nearest the cursor: on the selected video track, or else on any.
+    fn find(st: &State) -> Option<NearCut> {
+        let p = &st.doc.project;
+        let frame = p.settings.frame_rate.frame_duration();
+        let on = |tracks: Vec<usize>| {
+            let mut best: Option<(i64, NearCut)> = None;
+            for i in tracks {
+                let events = &p.video_tracks[i].events;
+                let find = |id| events.iter().find(|e| e.id == id).cloned();
+                for point in edit::track_cuts(p, i) {
+                    let (outgoing, incoming, at_a, at_b) = match point {
+                        EditPoint::Cut(Cut { outgoing, incoming, at }) => (find(outgoing), find(incoming), at - frame, at),
+                        EditPoint::Overlap { outgoing, incoming } => {
+                            let (a, b) = (find(outgoing), find(incoming));
+                            // Both clips halfway through their overlap.
+                            let mid = match (&a, &b) {
+                                (Some(a), Some(b)) => Time((b.start.0 + a.end().0) / 2),
+                                _ => continue,
+                            };
+                            (a, b, mid, mid)
+                        }
+                        _ => continue,
+                    };
+                    let (Some(outgoing), Some(incoming)) = (outgoing, incoming) else { continue };
+                    let distance = (at_b - st.cursor).0.abs();
+                    if best.as_ref().is_none_or(|b| distance < b.0) {
+                        best = Some((distance, NearCut { outgoing, at_a, incoming, at_b }));
+                    }
+                }
+            }
+            best.map(|b| b.1)
+        };
+        let selected = match st.selected_track {
+            Some((edit::Kind::Video, i)) if i < p.video_tracks.len() => on(vec![i]),
+            _ => None,
+        };
+        selected.or_else(|| on((0..p.video_tracks.len()).collect()))
+    }
+
+    /// Changes when the pictures would: another cut, or an edit of one of its clips (never 0).
+    fn fingerprint(&self, project: &Project) -> u64 {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        for e in [&self.outgoing, &self.incoming] {
+            serde_json::to_string(e).unwrap_or_default().hash(&mut h);
+            project.media.iter().find(|m| m.id == e.media).map(|m| format!("{:?}", m.source)).hash(&mut h);
+        }
+        (self.at_a.0, self.at_b.0, project.settings.width, project.settings.height).hash(&mut h);
+        h.finish() | 1
+    }
+}
+
+/// A clip alone at an instant, fitted to the thumbnail (bars if the project is not 16:9).
+fn clip_picture(project: &Project, rt: &Runtime, e: &VideoEvent, t: Time) -> Frame {
+    let s = &project.settings;
+    let scale = (2.0 * THUMB.0 as f32 / s.width.max(1) as f32).min(2.0 * THUMB.1 as f32 / s.height.max(1) as f32).min(1.0);
+    let frame = rveg_engine::render_event(project, rt, e, t, Quality::preview(scale));
+    let (w, h) = frame.size();
+    let k = (THUMB.0 as f32 / w as f32).min(THUMB.1 as f32 / h as f32);
+    let (fw, fh) = (((w as f32 * k).round() as u32).clamp(1, THUMB.0), ((h as f32 * k).round() as u32).clamp(1, THUMB.1));
+    let mut out = Frame::filled(THUMB.0, THUMB.1, Rgba::BLACK);
+    out.blit(&frame.downscale(fw, fh), ((THUMB.0 - fw) / 2) as i64, ((THUMB.1 - fh) / 2) as i64);
+    out
 }
 
 /// Every tile, in the order of the library: each transition followed by its presets, then the
@@ -372,6 +547,33 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
         ui.add(egui::Label::new(RichText::new(tr!("T adds “{name}”", name = default_name)).size(11.5).color(Color32::GRAY)).wrap_mode(egui::TextWrapMode::Extend))
             .on_hover_text(tr!("On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"));
     });
+    // What the thumbnails play on: the samples, or the user's own cut.
+    ui.horizontal_wrapped(|ui| {
+        ui.label(tr!("Preview on"));
+        let lib = &mut st.library;
+        let mut changed = ui.selectable_value(&mut lib.on_cut, false, tr!("Samples")).changed();
+        changed |= ui
+            .selectable_value(&mut lib.on_cut, true, tr!("The cut at the cursor"))
+            .on_hover_text(tr!("Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"))
+            .changed();
+        if changed {
+            lib.save();
+        }
+    });
+    let near = if st.library.on_cut { NearCut::find(st) } else { None };
+    let found_cut = near.is_some();
+    let rt = st.rt.clone();
+    st.library.follow(&rt, &st.doc.project, near, ui.input(|i| i.time), ui.ctx());
+    if st.library.on_cut {
+        let hint = match &st.library.cut_names {
+            _ if !found_cut => tr!("No cut between video clips: sample pictures").to_owned(),
+            Some((a, b)) if st.library.shown != 0 => format!("“{a}” → “{b}”"),
+            _ => String::new(),
+        };
+        if !hint.is_empty() {
+            ui.add(egui::Label::new(RichText::new(hint).size(11.5).color(Color32::GRAY)).truncate());
+        }
+    }
     ui.add_space(4.0);
     ui.add(egui::TextEdit::singleline(&mut st.library.search).hint_text(format!("🔍 {}", tr!("Search transitions"))).desired_width(f32::INFINITY));
     ui.add_space(6.0);
@@ -471,6 +673,128 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     }
 }
 
+/// Where the transition played at the cursor is kept, on the event that carries it.
+#[derive(Clone, Copy)]
+enum Slot {
+    /// Its overlap with the previous event.
+    Overlap,
+    /// Its fade from or to black (`true`: in).
+    Fade(bool),
+}
+
+/// The transition of the selected video clip that plays at the cursor: the event that carries
+/// it (the incoming one of an overlap, even when the outgoing one is selected) and where.
+fn transition_at(st: &State) -> Option<(rveg_engine::Id, Slot)> {
+    let [id] = st.selection[..] else { return None };
+    let p = &st.doc.project;
+    let loc = edit::locate(p, id).filter(|l| l.kind == edit::Kind::Video)?;
+    let events = &p.video_tracks[loc.track].events;
+    let t = st.cursor;
+    let inside = |e: &VideoEvent| e.start <= t && t < e.end();
+    let e = &events[loc.index];
+    if !inside(e) {
+        return None;
+    }
+    // In an overlap, the later event carries the transition (as the render graph reads it).
+    if let Some(n) = events[loc.index + 1..].iter().find(|n| inside(n)) {
+        return Some((n.id, Slot::Overlap));
+    }
+    if events[..loc.index].iter().any(inside) {
+        return Some((e.id, Slot::Overlap));
+    }
+    if e.fade_in_transition.is_some() && t < e.start + e.fade_in.length {
+        return Some((e.id, Slot::Fade(true)));
+    }
+    if e.fade_out_transition.is_some() && t >= e.end() - e.fade_out.length {
+        return Some((e.id, Slot::Fade(false)));
+    }
+    None
+}
+
+fn slot_plugin(e: &VideoEvent, slot: Slot) -> Option<&PluginRef> {
+    match slot {
+        Slot::Overlap => e.transition.as_ref(),
+        Slot::Fade(fade_in) => e.fade_transition(fade_in),
+    }
+}
+
+/// Sets a setting at local time `local`: the whole setting if it is not animated, otherwise its
+/// key at that instant (added if there is none).
+fn set_at(values: &mut ParamValues, id: &str, local: Time, tolerance: Time, value: f32) {
+    match values.get_mut(id) {
+        Some(rveg_core::ParamValue::Float(env)) if !env.is_constant() => {
+            match env.keys().iter().position(|k| (k.time - local).0.abs() <= tolerance.0) {
+                Some(i) => {
+                    let time = env.keys()[i].time;
+                    env.move_key(i, time, value);
+                }
+                None => {
+                    let curve = env.keys().iter().rev().find(|k| k.time <= local).map_or(rveg_core::Curve::Linear, |k| k.curve);
+                    env.insert(rveg_core::Keyframe::new(local, value, curve));
+                }
+            }
+        }
+        _ => {
+            values.insert(id.to_owned(), value.into());
+        }
+    }
+}
+
+/// The center of the transition at the cursor, on the preview `img`: drawn as a target and moved
+/// with the mouse (double-click: back to the middle). For the selected clip's transition, when it
+/// has one (iris, clock, shapes, zoom, spin, swirl, lens, ripple…).
+pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
+    let Some((carrier, slot)) = transition_at(st) else { return };
+    let Some(e) = edit::video_event(&st.doc.project, carrier) else { return };
+    let Some(plugin) = slot_plugin(e, slot) else { return };
+    let Some(info) = st.rt.registry.info(&plugin.plugin) else { return };
+    if !info.params.iter().any(|s| s.id == "center_x") || !info.params.iter().any(|s| s.id == "center_y") {
+        return;
+    }
+    let local = (st.cursor - e.start).max(Time::ZERO);
+    let params = Params::new(info.params, &plugin.params);
+    let (cx, cy) = (params.float("center_x", local), params.float("center_y", local));
+    let at = pos2(img.left() + (0.5 + cx / 100.0) * img.width(), img.top() + (0.5 + cy / 100.0) * img.height());
+    let resp = ui
+        .interact(Rect::from_center_size(at, vec2(26.0, 26.0)), ui.scope_id().with(("transition center", carrier)), Sense::click_and_drag())
+        .on_hover_text(tr!("Center of “{name}”: drag it. Double-click: back to the middle", name = tr(info.name)));
+    let hot = resp.hovered() || resp.dragged();
+    if hot {
+        ui.ctx().set_cursor_icon(if resp.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
+    }
+    let moved = if resp.double_clicked() {
+        Some((0.0, 0.0))
+    } else if resp.dragged() {
+        resp.interact_pointer_pos().map(|p| ((((p.x - img.left()) / img.width() - 0.5) * 100.0).clamp(-50.0, 50.0), (((p.y - img.top()) / img.height() - 0.5) * 100.0).clamp(-50.0, 50.0)))
+    } else {
+        None
+    };
+    if let Some((x, y)) = moved {
+        let half = Time(st.doc.project.settings.frame_rate.frame_duration().0 / 2);
+        if let Some(e) = edit::video_event_mut(&mut st.doc.project, carrier) {
+            let plugin = match slot {
+                Slot::Overlap => e.transition.as_mut(),
+                Slot::Fade(fade_in) => e.fade_transition_mut(fade_in).as_mut(),
+            };
+            if let Some(plugin) = plugin {
+                set_at(&mut plugin.params, "center_x", local, half, x);
+                set_at(&mut plugin.params, "center_y", local, half, y);
+                st.live(n_("Transition center"));
+            }
+        }
+    }
+    // A target, with a shadow to stay visible on any picture.
+    let painter = ui.painter_at(img.expand(14.0));
+    let color = if hot { Color32::from_rgb(255, 196, 90) } else { Color32::WHITE };
+    for (stroke, alpha) in [(3.5, 120u8), (1.5, 255)] {
+        let c = if alpha == 255 { color } else { Color32::from_black_alpha(alpha) };
+        painter.circle_stroke(at, 9.0, Stroke::new(stroke, c));
+        for d in [vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0)] {
+            painter.line_segment([at + d * 4.0, at + d * 14.0], Stroke::new(stroke, c));
+        }
+    }
+}
+
 fn heading(ui: &mut egui::Ui, text: &str) {
     ui.label(RichText::new(text).strong().color(Color32::from_rgb(150, 170, 220)));
     ui.add_space(2.0);
@@ -507,7 +831,7 @@ fn tile(ui: &mut egui::Ui, lib: &Library, e: &Entry, now: f64, width: f32) -> (b
         // The drag area lies over the tile: hovering is read from the pointer itself.
         let hot = ui.rect_contains_pointer(rect);
         match lib.textures.get(&e.key) {
-            Some(texture) => {
+            Some((texture, _)) => {
                 let progress = match &lib.hover {
                     Some((k, since)) if hot && *k == e.key => {
                         let t = (now - since) % PERIOD;
@@ -678,5 +1002,42 @@ fn apply_at_cursor(st: &mut State, pick: &Pick) {
     match target {
         Some(target) => apply(st, &[target], pick),
         None => st.status = tr!("Place the cursor on a cut or in an overlap of two video clips, then double-click the transition").into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rveg_core::{Curve, Envelope, ParamValue};
+
+    fn float(values: &ParamValues, id: &str) -> Envelope<f32> {
+        match values.get(id) {
+            Some(ParamValue::Float(env)) => env.clone(),
+            other => panic!("{id}: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_center_handle_sets_a_constant_or_the_key_at_the_cursor() {
+        let s = Time::from_seconds;
+        let tolerance = s(0.02);
+        // Not animated (or not set yet): the whole setting.
+        let mut values = ParamValues::new();
+        set_at(&mut values, "center_x", s(0.4), tolerance, 12.0);
+        assert!(float(&values, "center_x").is_constant());
+        set_at(&mut values, "center_x", s(0.7), tolerance, -8.0);
+        assert_eq!(float(&values, "center_x").value_at(s(0.0)), -8.0);
+        // Animated: the key under the cursor moves…
+        values.insert("center_y".into(), Envelope::ramp(s(0.0), 0.0, s(1.0), 30.0, Curve::Smooth).into());
+        set_at(&mut values, "center_y", s(1.01), tolerance, 20.0);
+        let env = float(&values, "center_y");
+        assert_eq!(env.keys().len(), 2);
+        assert_eq!(env.value_at(s(1.0)), 20.0);
+        // …elsewhere, a key is added there, with the curve of the key before it.
+        set_at(&mut values, "center_y", s(0.5), tolerance, -10.0);
+        let env = float(&values, "center_y");
+        assert_eq!(env.keys().len(), 3);
+        assert_eq!(env.value_at(s(0.5)), -10.0);
+        assert_eq!(env.keys()[1].curve, Curve::Smooth);
     }
 }

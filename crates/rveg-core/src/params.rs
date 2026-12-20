@@ -140,6 +140,11 @@ impl<'a> Params<'a> {
         Params { specs, values }
     }
 
+    /// Whether the plug-in declares the parameter `id`.
+    pub fn declares(&self, id: &str) -> bool {
+        self.specs.iter().any(|s| s.id == id)
+    }
+
     fn spec(&self, id: &str) -> &ParamSpec {
         self.specs
             .iter()

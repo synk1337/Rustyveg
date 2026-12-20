@@ -556,6 +556,10 @@ msgid "Between the two ranges"
 msgstr "두 범위 사이"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Big dots"
+msgstr "큰 점"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Big pixels"
 msgstr "큰 픽셀"
 
@@ -570,6 +574,10 @@ msgstr "흑백"
 #: crates/rveg-video/src/looks.rs
 msgid "Black and white toned warm brown."
 msgstr "따뜻한 갈색 톤의 흑백."
+
+#: crates/rveg-video/src/transition.rs
+msgid "Blades"
+msgstr "날개"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Bleach bypass"
@@ -592,8 +600,16 @@ msgid "Blue"
 msgstr "파랑"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Blue anamorphic flare"
+msgstr "파란 아나모픽 플레어"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Blue burn"
 msgstr "파란 필름 번"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Blue first"
+msgstr "파랑 먼저"
 
 #: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
@@ -667,6 +683,10 @@ msgstr "선택한 다른 클립의 색을 이 샷에 가깝게 맞춥니다 (색
 msgid "Browse…"
 msgstr "찾아보기…"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Burst of rays"
+msgstr "광선 폭발"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Bus:"
 msgstr "버스:"
@@ -722,6 +742,10 @@ msgstr "중심 X"
 #: crates/rveg-video/src/transition.rs
 msgid "Center Y"
 msgstr "중심 Y"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Center of “{name}”: drag it. Double-click: back to the middle"
+msgstr "“{name}”의 중심: 드래그하세요. 더블클릭: 가운데로 되돌리기"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Center on cursor"
@@ -923,6 +947,10 @@ msgstr "컬러 그레이딩 레이아웃: 색상과 스코프"
 msgid "Color isolated: hue {hue}°, saturation {saturation}%. Adjust the ranges if needed; “Mask: Highlight” shows the selection."
 msgstr "색 분리됨: 색조 {hue}°, 채도 {saturation}%. 필요하면 범위를 조정하세요. “마스크: 강조 표시”로 선택 영역을 볼 수 있습니다."
 
+#: crates/rveg-video/src/transition.rs
+msgid "Color phase"
+msgstr "색상 위상"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Color setting"
 msgstr "색 설정"
@@ -1050,6 +1078,10 @@ msgstr "반시계 방향 스핀"
 #: crates/rveg-video/src/transition.rs
 msgid "Counterclockwise swirl"
 msgstr "반시계 방향 소용돌이"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Cover flow"
+msgstr "커버 플로"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Crop to remove the bars"
@@ -1315,6 +1347,18 @@ msgstr "문 열림"
 msgid "Doors up and down"
 msgstr "위아래로 열리는 문"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Dot size"
+msgstr "점 크기"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Dots"
+msgstr "점"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Dots all at once"
+msgstr "점 한꺼번에"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Double-click the curve to add a point"
 msgstr "커브를 더블클릭하여 점 추가"
@@ -1459,6 +1503,10 @@ msgstr "먼저 구간을 그리세요 (눈금자 위의 띠, 또는 I와 O)"
 msgid "Dreamy blur"
 msgstr "몽환적 흐림"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Drip"
+msgstr "흘러내림"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drop the transition on a cut, an overlap or the free end of a video clip"
 msgstr "전환을 컷 지점, 겹친 부분 또는 비디오 클립의 빈 끝에 놓으세요"
@@ -1595,6 +1643,10 @@ msgstr "드래그 중 Esc: 동작 취소"
 msgid "Even blend from start to end"
 msgstr "처음부터 끝까지 균일하게 혼합"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Even drip"
+msgstr "고르게 흘러내림"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Even fade-in"
 msgstr "균일한 페이드 인"
@@ -1646,6 +1698,10 @@ msgstr "이벤트를 아래 트랙으로"
 #: crates/rustyveg-app/src/library.rs
 msgid "Every cut and overlap of the selected video track, or of all the video tracks"
 msgstr "선택한 비디오 트랙 또는 모든 비디오 트랙의 모든 컷 지점과 겹친 부분"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
+msgstr "각 트랜지션은 타임라인 커서에 가장 가까운 컷의 두 클립에서 재생됩니다(선택한 비디오 트랙에 컷이 있으면 그 트랙에서)"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Everything but the chosen color"
@@ -1958,6 +2014,14 @@ msgstr "GitHub: {message}"
 #: crates/rveg-video/src/transition.rs
 msgid "Glitch"
 msgstr "글리치"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Gloss"
+msgstr "광택"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Glossy flip"
+msgstr "광택 플립"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Glow"
@@ -2323,6 +2387,10 @@ msgstr "윈도우 반전"
 msgid "Iris"
 msgstr "아이리스"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Irregularity"
+msgstr "불규칙성"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr "색 분리: 색조, 채도, 휘도"
@@ -2338,6 +2406,10 @@ msgstr "뒤로 조그 (트리밍: 왼쪽 가장자리)"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Jog forward (trimming: right edge)"
 msgstr "앞으로 조그 (트리밍: 오른쪽 가장자리)"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Kaleidoscope"
+msgstr "만화경"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Keep settings"
@@ -2499,7 +2571,7 @@ msgstr "왼쪽은 편집: 추가할 미디어, 전환, 효과와 클립 속성, 
 msgid "Left, everything you drag onto the timeline, with media and effects visible at the same time. Right, everything that adjusts the selected clip in one place; mixer and scopes below."
 msgstr "왼쪽은 타임라인으로 드래그하는 모든 것, 미디어와 효과를 동시에 표시. 오른쪽은 선택한 클립을 조정하는 모든 것을 한곳에, 믹서와 스코프는 아래에."
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/transition.rs
 msgid "Length"
 msgstr "길이"
 
@@ -2510,6 +2582,10 @@ msgstr "컷 지점이나 클립의 빈 끝에 놓거나 T로 추가한 전환의
 #: crates/rveg-video/src/transition.rs
 msgid "Lens"
 msgstr "렌즈"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Lens flare"
+msgstr "렌즈 플레어"
 
 #: crates/rveg-audio/src/source.rs
 msgid "Level"
@@ -2542,6 +2618,10 @@ msgstr "빛"
 #: crates/rveg-video/src/transition.rs
 msgid "Light leak"
 msgstr "빛 번짐"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Light rays"
+msgstr "빛줄기"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Light sweep"
@@ -3044,6 +3124,10 @@ msgstr "오디오 트랙 없음"
 msgid "No cut between video clips there"
 msgstr "그곳에는 비디오 클립 사이의 컷 지점이 없습니다"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "No cut between video clips: sample pictures"
+msgstr "비디오 클립 사이에 컷이 없음: 샘플 이미지"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No effects."
 msgstr "효과 없음."
@@ -3419,6 +3503,10 @@ msgstr "미리 보기에서 선택"
 msgid "Pinch"
 msgstr "핀치"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Pinwheel"
+msgstr "바람개비"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
 msgstr "피벗"
@@ -3547,6 +3635,10 @@ msgstr "미리 보기"
 msgid "Preview (½)"
 msgstr "미리 보기 (½)"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "Preview on"
+msgstr "미리보기 대상"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Previous edit point (edges, fades)"
 msgstr "이전 편집 지점 (가장자리, 페이드)"
@@ -3638,6 +3730,10 @@ msgstr "프로젝트 및 미디어"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Properties"
 msgstr "속성"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Pull back"
+msgstr "뒤로 빠지기"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Punch zoom"
@@ -3781,6 +3877,10 @@ msgstr "비율"
 msgid "Raw levels (0-1023)"
 msgstr "원시 레벨 (0-1023)"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Rays from above"
+msgstr "위에서 내리는 빛줄기"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Rebuild waveforms"
 msgstr "파형 다시 만들기"
@@ -3817,6 +3917,10 @@ msgstr "사각형"
 msgid "Red"
 msgstr "빨강"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Red first"
+msgstr "빨강 먼저"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Redo"
 msgstr "다시 실행"
@@ -3836,6 +3940,10 @@ msgstr "참조"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Reference image"
 msgstr "참조 이미지"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Reflection"
+msgstr "반사"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Region  {length}"
@@ -4229,6 +4337,10 @@ msgstr "SPEED (%)"
 msgid "Sample rate"
 msgstr "샘플 레이트"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "Samples"
+msgstr "샘플"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Saturates mostly the dull colors (skin tones stay natural)"
 msgstr "주로 탁한 색의 채도를 높입니다 (피부 톤은 자연스럽게 유지)"
@@ -4300,6 +4412,10 @@ msgstr "2차 보정 {number}"
 #: crates/rveg-video/src/fx.rs
 msgid "Seed"
 msgstr "시드"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Segments"
+msgstr "조각"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select a track (or one of its events) to remove its envelope"
@@ -4460,6 +4576,10 @@ msgstr "레이어가 영향을 주는 부분을 미리 보기에 표시"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shown on the audio track that carries this video's audio"
 msgstr "이 비디오의 오디오가 있는 오디오 트랙에 표시됩니다"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Showroom cube"
+msgstr "쇼룸 큐브"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shuffle"
@@ -4661,6 +4781,10 @@ msgstr "이벤트의 시간을 빠르게, 느리게, 정지 또는 역재생합�
 msgid "Spin"
 msgstr "스핀"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Spinning kaleidoscope"
+msgstr "회전하는 만화경"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timeline.rs
 msgid "Split"
 msgstr "분할"
@@ -4774,6 +4898,10 @@ msgid "Summer"
 msgstr "여름"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Sun flare"
+msgstr "햇빛 플레어"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Swap"
 msgstr "교체"
 
@@ -4832,6 +4960,10 @@ msgstr "클립이 있는 비디오 트랙 전체"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The corrected image"
 msgstr "보정된 이미지"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "The cut at the cursor"
+msgstr "커서 위치의 컷"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The final image, all tracks included"
@@ -5142,6 +5274,10 @@ msgstr "전환"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Transition (with the previous event)"
 msgstr "전환 (이전 이벤트와)"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Transition center"
+msgstr "트랜지션 중심"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Transition curve"

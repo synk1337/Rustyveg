@@ -557,6 +557,10 @@ msgid "Between the two ranges"
 msgstr "2つのレンジの間"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Big dots"
+msgstr "大きなドット"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Big pixels"
 msgstr "粗いモザイク"
 
@@ -571,6 +575,10 @@ msgstr "白黒"
 #: crates/rveg-video/src/looks.rs
 msgid "Black and white toned warm brown."
 msgstr "暖かいブラウンに調色した白黒。"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Blades"
+msgstr "羽根の数"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Bleach bypass"
@@ -593,8 +601,16 @@ msgid "Blue"
 msgstr "青"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Blue anamorphic flare"
+msgstr "青いアナモルフィックフレア"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Blue burn"
 msgstr "ブルーバーン"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Blue first"
+msgstr "青から"
 
 #: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
@@ -668,6 +684,10 @@ msgstr "選択した他のクリップの色をこのショットに近づけま
 msgid "Browse…"
 msgstr "参照…"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Burst of rays"
+msgstr "光線のバースト"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Bus:"
 msgstr "バス："
@@ -723,6 +743,10 @@ msgstr "中心 X"
 #: crates/rveg-video/src/transition.rs
 msgid "Center Y"
 msgstr "中心 Y"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Center of “{name}”: drag it. Double-click: back to the middle"
+msgstr "「{name}」の中心：ドラッグで移動。ダブルクリック：中央に戻す"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Center on cursor"
@@ -924,6 +948,10 @@ msgstr "カラーグレーディング用レイアウト：カラーとスコー
 msgid "Color isolated: hue {hue}°, saturation {saturation}%. Adjust the ranges if needed; “Mask: Highlight” shows the selection."
 msgstr "色を分離しました：色相 {hue}°、彩度 {saturation}%。必要に応じて範囲を調整してください。「マスク：強調表示」で選択範囲を確認できます。"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Color phase"
+msgstr "カラーフェーズ"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Color setting"
 msgstr "カラー設定"
@@ -1051,6 +1079,10 @@ msgstr "反時計回りスピン"
 #: crates/rveg-video/src/transition.rs
 msgid "Counterclockwise swirl"
 msgstr "反時計回りの渦"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Cover flow"
+msgstr "カバーフロー"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Crop to remove the bars"
@@ -1316,6 +1348,18 @@ msgstr "ドア"
 msgid "Doors up and down"
 msgstr "上下に開くドア"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Dot size"
+msgstr "ドットのサイズ"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Dots"
+msgstr "ドット"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Dots all at once"
+msgstr "ドット一斉"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Double-click the curve to add a point"
 msgstr "カーブをダブルクリックしてポイントを追加"
@@ -1460,6 +1504,10 @@ msgstr "先に範囲を作成してください（ルーラー上の帯、また
 msgid "Dreamy blur"
 msgstr "ドリーミーブラー"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Drip"
+msgstr "ドリップ"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drop the transition on a cut, an overlap or the free end of a video clip"
 msgstr "トランジションをカット点、重なり、またはビデオクリップの空いている端にドロップしてください"
@@ -1596,6 +1644,10 @@ msgstr "ドラッグ中に Esc：操作をキャンセル"
 msgid "Even blend from start to end"
 msgstr "最初から最後まで均等にブレンド"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Even drip"
+msgstr "均一なドリップ"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Even fade-in"
 msgstr "均等なフェードイン"
@@ -1647,6 +1699,10 @@ msgstr "イベントを下のトラックへ"
 #: crates/rustyveg-app/src/library.rs
 msgid "Every cut and overlap of the selected video track, or of all the video tracks"
 msgstr "選択したビデオトラック、またはすべてのビデオトラックのすべてのカット点と重なり"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
+msgstr "各トランジションは、タイムラインカーソルに最も近いカットの2つのクリップで再生されます(選択中のビデオトラックにカットがあればそのトラックで)"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Everything but the chosen color"
@@ -1959,6 +2015,14 @@ msgstr "GitHub：{message}"
 #: crates/rveg-video/src/transition.rs
 msgid "Glitch"
 msgstr "グリッチ"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Gloss"
+msgstr "光沢"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Glossy flip"
+msgstr "光沢フリップ"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Glow"
@@ -2324,6 +2388,10 @@ msgstr "ウィンドウを反転"
 msgid "Iris"
 msgstr "アイリス"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Irregularity"
+msgstr "不規則さ"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr "色を分離：色相、彩度、輝度"
@@ -2339,6 +2407,10 @@ msgstr "ジョグで戻る（トリミング中：左端）"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Jog forward (trimming: right edge)"
 msgstr "ジョグで進む（トリミング中：右端）"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Kaleidoscope"
+msgstr "万華鏡"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Keep settings"
@@ -2500,7 +2572,7 @@ msgstr "左側は編集：追加するメディア、トランジション、エ
 msgid "Left, everything you drag onto the timeline, with media and effects visible at the same time. Right, everything that adjusts the selected clip in one place; mixer and scopes below."
 msgstr "左側にはタイムラインにドラッグするものすべてを置き、メディアとエフェクトを同時に表示。右側には選択クリップを調整するものを1か所にまとめ、ミキサーとスコープはその下に。"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/transition.rs
 msgid "Length"
 msgstr "長さ"
 
@@ -2511,6 +2583,10 @@ msgstr "カット点やクリップの空いている端にドロップした、
 #: crates/rveg-video/src/transition.rs
 msgid "Lens"
 msgstr "レンズ"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Lens flare"
+msgstr "レンズフレア"
 
 #: crates/rveg-audio/src/source.rs
 msgid "Level"
@@ -2543,6 +2619,10 @@ msgstr "ライト"
 #: crates/rveg-video/src/transition.rs
 msgid "Light leak"
 msgstr "ライトリーク"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Light rays"
+msgstr "光線"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Light sweep"
@@ -3045,6 +3125,10 @@ msgstr "オーディオトラックがありません"
 msgid "No cut between video clips there"
 msgstr "そこにはビデオクリップ間のカット点がありません"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "No cut between video clips: sample pictures"
+msgstr "ビデオクリップ間にカットがありません：サンプル画像"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No effects."
 msgstr "エフェクトはありません。"
@@ -3420,6 +3504,10 @@ msgstr "プレビューから選択"
 msgid "Pinch"
 msgstr "ピンチ"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Pinwheel"
+msgstr "風車"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
 msgstr "ピボット"
@@ -3548,6 +3636,10 @@ msgstr "プレビュー"
 msgid "Preview (½)"
 msgstr "プレビュー（½）"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "Preview on"
+msgstr "プレビュー対象"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Previous edit point (edges, fades)"
 msgstr "前の編集点（端、フェード）"
@@ -3639,6 +3731,10 @@ msgstr "プロジェクトとメディア"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Properties"
 msgstr "プロパティ"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Pull back"
+msgstr "引き"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Punch zoom"
@@ -3782,6 +3878,10 @@ msgstr "レシオ"
 msgid "Raw levels (0-1023)"
 msgstr "データレベル（0-1023）"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Rays from above"
+msgstr "上からの光線"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Rebuild waveforms"
 msgstr "波形を再構築"
@@ -3818,6 +3918,10 @@ msgstr "長方形"
 msgid "Red"
 msgstr "赤"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Red first"
+msgstr "赤から"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Redo"
 msgstr "やり直し"
@@ -3837,6 +3941,10 @@ msgstr "参照"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Reference image"
 msgstr "参照画像"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Reflection"
+msgstr "反射"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Region  {length}"
@@ -4230,6 +4338,10 @@ msgstr "SPEED (%)"
 msgid "Sample rate"
 msgstr "サンプルレート"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "Samples"
+msgstr "サンプル"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Saturates mostly the dull colors (skin tones stay natural)"
 msgstr "主にくすんだ色の彩度を上げます（肌の色は自然なまま）"
@@ -4301,6 +4413,10 @@ msgstr "セカンダリ {number}"
 #: crates/rveg-video/src/fx.rs
 msgid "Seed"
 msgstr "シード"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Segments"
+msgstr "セグメント数"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select a track (or one of its events) to remove its envelope"
@@ -4461,6 +4577,10 @@ msgstr "レイヤーが影響する部分をプレビューに表示"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shown on the audio track that carries this video's audio"
 msgstr "このビデオのオーディオを含むオーディオトラックに表示されます"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Showroom cube"
+msgstr "ショールームキューブ"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shuffle"
@@ -4662,6 +4782,10 @@ msgstr "イベント内の時間を加速、減速、停止、逆再生します
 msgid "Spin"
 msgstr "スピン"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Spinning kaleidoscope"
+msgstr "回転する万華鏡"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timeline.rs
 msgid "Split"
 msgstr "分割"
@@ -4775,6 +4899,10 @@ msgid "Summer"
 msgstr "夏"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Sun flare"
+msgstr "太陽のフレア"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Swap"
 msgstr "スワップ"
 
@@ -4833,6 +4961,10 @@ msgstr "クリップのビデオトラック全体"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The corrected image"
 msgstr "補正後の画像"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "The cut at the cursor"
+msgstr "カーソル位置のカット"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The final image, all tracks included"
@@ -5143,6 +5275,10 @@ msgstr "トランジション"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Transition (with the previous event)"
 msgstr "トランジション（前のイベントとの間）"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Transition center"
+msgstr "トランジションの中心"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Transition curve"

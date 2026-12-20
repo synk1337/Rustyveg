@@ -227,6 +227,15 @@ pub fn render_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Frame 
     run(plan_at(project, rt, t, q))
 }
 
+/// One video event alone at project time `t`, as a transition receives it: its source, grade,
+/// effects and Pan/Crop, in the project frame (the transitions library plays every transition on
+/// the two clips of a cut).
+pub fn render_event(project: &Project, rt: &Runtime, e: &VideoEvent, t: Time, q: Quality) -> Frame {
+    let (width, height) = output_size(&project.settings, q);
+    let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: None };
+    run(plan_event(&c, e, t))
+}
+
 /// Render graph of the timeline at exact time `t` (no motion blur).
 pub fn plan_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Node {
     if let Some(split) = q.compare {

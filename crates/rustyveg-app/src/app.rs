@@ -674,6 +674,7 @@ impl App {
                 "transitions" => self.st.show_tab(Tab::Transitions),
                 "tsearch" => self.st.library.search_for(v),
                 "tfav" => self.st.library.favorite(v),
+                "tcut" => self.st.library.preview_on_cut(),
                 "split" => self.st.split_selection(),
                 "tapply" => crate::library::apply_key(&mut self.st, v),
                 "tdefault" => self.st.library.set_default(v),
@@ -1276,6 +1277,9 @@ impl App {
             crate::layers_ui::window_overlay(ui, &mut self.st, img, area);
         }
         self.color_overlays(ui, img);
+        if !self.playback.is_playing() && self.st.pick.is_none() {
+            crate::library::center_overlay(ui, &mut self.st, img);
+        }
         ui.add_space(5.0);
         self.transport(ui, frame);
     }

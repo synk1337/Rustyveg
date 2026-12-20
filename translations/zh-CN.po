@@ -566,6 +566,10 @@ msgid "Between the two ranges"
 msgstr "两个范围之间"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Big dots"
+msgstr "大圆点"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Big pixels"
 msgstr "大像素"
 
@@ -580,6 +584,10 @@ msgstr "黑白"
 #: crates/rveg-video/src/looks.rs
 msgid "Black and white toned warm brown."
 msgstr "黑白，带暖棕色调。"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Blades"
+msgstr "叶片"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Bleach bypass"
@@ -602,8 +610,16 @@ msgid "Blue"
 msgstr "蓝色"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Blue anamorphic flare"
+msgstr "蓝色变形镜头光晕"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Blue burn"
 msgstr "蓝色烧灼"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Blue first"
+msgstr "蓝色优先"
 
 #: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
@@ -677,6 +693,10 @@ msgstr "让其他所选片段的颜色接近此镜头（“颜色”面板的色
 msgid "Browse…"
 msgstr "浏览…"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Burst of rays"
+msgstr "光芒迸发"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Bus:"
 msgstr "总线："
@@ -732,6 +752,10 @@ msgstr "中心 X"
 #: crates/rveg-video/src/transition.rs
 msgid "Center Y"
 msgstr "中心 Y"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Center of “{name}”: drag it. Double-click: back to the middle"
+msgstr "“{name}”的中心：拖动它。双击：回到中间"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Center on cursor"
@@ -933,6 +957,10 @@ msgstr "调色布局：颜色和示波器"
 msgid "Color isolated: hue {hue}°, saturation {saturation}%. Adjust the ranges if needed; “Mask: Highlight” shows the selection."
 msgstr "已选取颜色：色相 {hue}°，饱和度 {saturation}%。如有需要可调整范围；“蒙版：突出显示”可显示选区。"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Color phase"
+msgstr "色彩相位"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Color setting"
 msgstr "颜色设置"
@@ -1060,6 +1088,10 @@ msgstr "逆时针旋转"
 #: crates/rveg-video/src/transition.rs
 msgid "Counterclockwise swirl"
 msgstr "逆时针漩涡"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Cover flow"
+msgstr "封面流"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Crop to remove the bars"
@@ -1325,6 +1357,18 @@ msgstr "开门"
 msgid "Doors up and down"
 msgstr "上下开门"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Dot size"
+msgstr "圆点大小"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Dots"
+msgstr "圆点"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Dots all at once"
+msgstr "圆点同时出现"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Double-click the curve to add a point"
 msgstr "双击曲线以添加点"
@@ -1469,6 +1513,10 @@ msgstr "请先绘制区域（标尺上方的条带，或按 I 和 O）"
 msgid "Dreamy blur"
 msgstr "梦幻模糊"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Drip"
+msgstr "滴落"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drop the transition on a cut, an overlap or the free end of a video clip"
 msgstr "将转场放到剪切点、重叠处或视频片段的空闲端"
@@ -1605,6 +1653,10 @@ msgstr "拖动时按 Esc：取消该操作"
 msgid "Even blend from start to end"
 msgstr "从头到尾均匀混合"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Even drip"
+msgstr "均匀滴落"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Even fade-in"
 msgstr "均匀淡入"
@@ -1656,6 +1708,10 @@ msgstr "事件移至下方轨道"
 #: crates/rustyveg-app/src/library.rs
 msgid "Every cut and overlap of the selected video track, or of all the video tracks"
 msgstr "所选视频轨道（或所有视频轨道）的所有剪切点和重叠处"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
+msgstr "每个转场都在离时间线光标最近的剪切点的两个片段上播放(如果所选视频轨道上有剪切点，则在该轨道上)"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Everything but the chosen color"
@@ -1968,6 +2024,14 @@ msgstr "GitHub：{message}"
 #: crates/rveg-video/src/transition.rs
 msgid "Glitch"
 msgstr "故障"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Gloss"
+msgstr "光泽"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Glossy flip"
+msgstr "光泽翻转"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Glow"
@@ -2333,6 +2397,10 @@ msgstr "反转窗口"
 msgid "Iris"
 msgstr "光圈"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Irregularity"
+msgstr "不规则度"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr "选取颜色：色相、饱和度、亮度"
@@ -2348,6 +2416,10 @@ msgstr "向后微移（修剪时：左边缘）"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Jog forward (trimming: right edge)"
 msgstr "向前微移（修剪时：右边缘）"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Kaleidoscope"
+msgstr "万花筒"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Keep settings"
@@ -2509,7 +2581,7 @@ msgstr "左侧，剪辑：要添加的媒体、转场和特效；片段属性、
 msgid "Left, everything you drag onto the timeline, with media and effects visible at the same time. Right, everything that adjusts the selected clip in one place; mixer and scopes below."
 msgstr "左侧：所有要拖到时间线上的内容，媒体和特效同时可见。右侧：调整所选片段的一切集中在一处；混音器和示波器在下方。"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/transition.rs
 msgid "Length"
 msgstr "时长"
 
@@ -2520,6 +2592,10 @@ msgstr "放到剪切点或片段空闲端、或用 T 添加的转场的时长"
 #: crates/rveg-video/src/transition.rs
 msgid "Lens"
 msgstr "透镜"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Lens flare"
+msgstr "镜头光晕"
 
 #: crates/rveg-audio/src/source.rs
 msgid "Level"
@@ -2552,6 +2628,10 @@ msgstr "光效"
 #: crates/rveg-video/src/transition.rs
 msgid "Light leak"
 msgstr "漏光"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Light rays"
+msgstr "光线"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Light sweep"
@@ -3054,6 +3134,10 @@ msgstr "没有音频轨道"
 msgid "No cut between video clips there"
 msgstr "此处没有视频片段之间的剪切点"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "No cut between video clips: sample pictures"
+msgstr "视频片段之间没有剪切点：示例图片"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No effects."
 msgstr "没有特效。"
@@ -3429,6 +3513,10 @@ msgstr "从预览中拾取"
 msgid "Pinch"
 msgstr "挤压"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Pinwheel"
+msgstr "风车"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
 msgstr "轴心"
@@ -3557,6 +3645,10 @@ msgstr "预览"
 msgid "Preview (½)"
 msgstr "预览（½）"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "Preview on"
+msgstr "预览对象"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Previous edit point (edges, fades)"
 msgstr "上一个编辑点（边缘、淡化）"
@@ -3648,6 +3740,10 @@ msgstr "项目和媒体"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Properties"
 msgstr "属性"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Pull back"
+msgstr "后拉"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Punch zoom"
@@ -3791,6 +3887,10 @@ msgstr "比率"
 msgid "Raw levels (0-1023)"
 msgstr "原始电平（0-1023）"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Rays from above"
+msgstr "自上而下的光线"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Rebuild waveforms"
 msgstr "重建波形"
@@ -3827,6 +3927,10 @@ msgstr "矩形"
 msgid "Red"
 msgstr "红色"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Red first"
+msgstr "红色优先"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Redo"
 msgstr "重做"
@@ -3846,6 +3950,10 @@ msgstr "参考"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Reference image"
 msgstr "参考图像"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Reflection"
+msgstr "倒影"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Region  {length}"
@@ -4239,6 +4347,10 @@ msgstr "SPEED (%)"
 msgid "Sample rate"
 msgstr "采样率"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "Samples"
+msgstr "示例"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Saturates mostly the dull colors (skin tones stay natural)"
 msgstr "主要提高暗淡色彩的饱和度（肤色保持自然）"
@@ -4310,6 +4422,10 @@ msgstr "二级调色 {number}"
 #: crates/rveg-video/src/fx.rs
 msgid "Seed"
 msgstr "随机种子"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Segments"
+msgstr "分段"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select a track (or one of its events) to remove its envelope"
@@ -4470,6 +4586,10 @@ msgstr "在预览中显示该图层影响的范围"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shown on the audio track that carries this video's audio"
 msgstr "显示在承载此视频音频的音频轨道上"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Showroom cube"
+msgstr "展厅立方体"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shuffle"
@@ -4671,6 +4791,10 @@ msgstr "在事件中加快、减慢、定格或倒放时间（−100% 至 1000%�
 msgid "Spin"
 msgstr "旋转"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Spinning kaleidoscope"
+msgstr "旋转万花筒"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timeline.rs
 msgid "Split"
 msgstr "分割"
@@ -4784,6 +4908,10 @@ msgid "Summer"
 msgstr "夏日"
 
 #: crates/rveg-video/src/transition.rs
+msgid "Sun flare"
+msgstr "阳光光晕"
+
+#: crates/rveg-video/src/transition.rs
 msgid "Swap"
 msgstr "交换"
 
@@ -4842,6 +4970,10 @@ msgstr "片段所在的整条视频轨道"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The corrected image"
 msgstr "校正后的图像"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "The cut at the cursor"
+msgstr "光标处的剪切点"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The final image, all tracks included"
@@ -5152,6 +5284,10 @@ msgstr "转场"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Transition (with the previous event)"
 msgstr "转场（与上一个事件之间）"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Transition center"
+msgstr "转场中心"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Transition curve"

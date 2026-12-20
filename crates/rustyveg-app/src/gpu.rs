@@ -1153,10 +1153,13 @@ mod tests {
                 Some(Essai { gpu, _tour: tour })
             }
             Err(e) if software => panic!("RUSTYVEG_GPU_LOGICIEL=1, but software rendering does not open: {e}"),
-            Err(e) => {
+            // Skipped only without a graphics card: a card that rejects the shaders (or fails to
+            // open) is a failure, not a reason to skip.
+            Err(e) if e.starts_with("no graphics card") || e.contains("software rendering") => {
                 eprintln!("no graphics card, test skipped: {e}");
                 None
             }
+            Err(e) => panic!("a graphics card is there, but Rustyveg does not start on it: {e}"),
         }
     }
 
@@ -1205,14 +1208,16 @@ mod tests {
     fn the_smooth_cut_matches_the_cpu_on_a_jump_cut() {
         let Some(g) = gpu() else { return };
         // A jump cut: the same picture, framed a little further right and lower after the cut;
-        // frames larger than the flow grid, so that the GPU reduces them first.
+        // frames larger than the flow grid, so that the GPU reduces them first. A vignette after
+        // the cut darkens its corners: something no motion explains, which dissolves faster.
         let mut p = project(480, 270);
         let ph = photo(&mut p);
         let ids: Vec<Id> = (0..3).map(|_| p.new_id()).collect();
         let mut v1 = VideoTrack::new(ids[0], "V1");
         let framed = |x: f64, y: f64| PanCrop::new(Envelope::constant(CropRect::fill(192, 108, 16.0 / 9.0).zoom(1.25).centered_at(x, y)));
         v1.add(VideoEvent::new(ids[1], ph, Time::ZERO, s(2.0)).with_pan_crop(framed(90.0, 52.0)));
-        let mut cut = VideoEvent::new(ids[2], ph, s(1.0), s(2.0)).with_pan_crop(framed(97.0, 56.0));
+        let vignette = PluginRef::new("rveg.vignette", values([("amount", 0.9.into()), ("radius", 0.45.into()), ("softness", 0.3.into())]));
+        let mut cut = VideoEvent::new(ids[2], ph, s(1.0), s(2.0)).with_pan_crop(framed(97.0, 56.0)).with_fx(vignette);
         cut.transition = Some(PluginRef::new("rveg.smooth_cut", values([])));
         v1.add(cut);
         p.video_tracks.push(v1);
@@ -1297,6 +1302,11 @@ mod tests {
             ("rveg.doors", values([])),
             ("rveg.doors", values([("opening", ParamValue::Choice(1)), ("reverse", ParamValue::Toggle(true))])),
             ("rveg.swap", values([])),
+            // On a stage: the camera pulls back over a mirror floor, the faces glint.
+            ("rveg.cube", values([("pull_back", 60.0.into()), ("reflection", 80.0.into()), ("gloss", 90.0.into())])),
+            ("rveg.flip", values([("direction", ParamValue::Choice(2)), ("pull_back", 40.0.into()), ("reflection", 100.0.into()), ("gloss", 100.0.into())])),
+            ("rveg.doors", values([("gloss", 100.0.into())])),
+            ("rveg.swap", values([("pull_back", 50.0.into()), ("reflection", 70.0.into()), ("gloss", 60.0.into())])),
             ("rveg.page_curl", values([])),
             ("rveg.page_curl", values([("direction", ParamValue::Choice(0)), ("radius", 25.0.into())])),
             ("rveg.tile_flip", values([])),
@@ -1306,6 +1316,19 @@ mod tests {
             ("rveg.light_leak", values([])),
             ("rveg.film_burn", values([])),
             ("rveg.light_sweep", values([])),
+            ("rveg.clock_wipe", values([("blades", 4.0.into()), ("border", 1.5.into()), ("center_y", 15.0.into())])),
+            ("rveg.dots", values([])),
+            ("rveg.dots", values([("spread", 0.0.into()), ("size", 20.0.into()), ("border", 1.0.into()), ("center_x", (-30.0).into())])),
+            ("rveg.kaleidoscope", values([])),
+            ("rveg.kaleidoscope", values([("segments", 3.0.into()), ("spin", (-1.5).into()), ("center_x", 20.0.into())])),
+            ("rveg.drip", values([])),
+            ("rveg.drip", values([("columns", 7.0.into()), ("irregularity", 100.0.into()), ("variation", 5.0.into())])),
+            ("rveg.color_phase", values([])),
+            ("rveg.color_phase", values([("spread", 90.0.into()), ("order", ParamValue::Choice(1))])),
+            ("rveg.lens_flare", values([])),
+            ("rveg.lens_flare", values([("center_x", 30.0.into()), ("center_y", 10.0.into()), ("strength", 2.5.into())])),
+            ("rveg.light_rays", values([])),
+            ("rveg.light_rays", values([("center_x", 40.0.into()), ("center_y", (-50.0).into()), ("length", 100.0.into()), ("strength", 3.0.into())])),
             ("rveg.strobe", values([])),
             ("rveg.bounce", values([])),
             ("rveg.stretch", values([])),

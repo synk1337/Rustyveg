@@ -15,6 +15,10 @@
 //!   removes the outliers that the quadratic smoothness would spread (the median of the medians
 //!   of its columns: as good here, and a tenth of the cost).
 //!
+//! Where the motion cannot explain the change (a face that turned, a mouth that opened, what was
+//! hidden), the flow says so point by point ([`Flow::miss`]): the morph then cuts faster there
+//! instead of superimposing two different things.
+//!
 //! Both render engines compute it on the CPU from the same reduced pictures (the GPU reduces
 //! them first), then warp at full resolution: the flow is a smooth function of the pictures
 //! (no choice that can flip), so tiny differences in the reduced pictures stay tiny.
@@ -38,6 +42,12 @@ const ALPHA2: f32 = 4e-4;
 const EPS: f32 = 0.01;
 /// Edges of the picture that loosen the smoothness: difference of luminance between neighbors.
 const EDGE: f32 = 0.06;
+/// What the motion leaves unexplained (difference of luminance once both pictures are moved):
+/// nothing below the first value (noise, compression), everything above the second.
+const MISS_LOW: f32 = 0.03;
+const MISS_HIGH: f32 = 0.12;
+/// Softenings of that difference, so the faster cut covers areas, not scattered pixels.
+const MISS_SOFTEN: usize = 3;
 
 /// Size of the flow grid for frames of `w × h`: reduced to [`WORK`] on the longest side, never
 /// enlarged.
@@ -60,6 +70,9 @@ pub struct Flow {
     /// How well the motion explains the change from `a` to `b`, from 0 (not at all: two different
     /// shots, the morph becomes a dissolve) to 1.
     pub trust: f32,
+    /// What the motion leaves unexplained at each pixel, from 0 (both pictures agree once moved)
+    /// to 1 (they differ there), row after row.
+    pub miss: Vec<f32>,
 }
 
 impl Flow {
@@ -85,7 +98,8 @@ impl Flow {
             }
         }
         let trust = trust(&pa[0], &pb[0], &flow);
-        Flow { width: fw, height: fh, data: flow, trust }
+        let miss = miss(&pa[0], &pb[0], &flow);
+        Flow { width: fw, height: fh, data: flow, trust, miss }
     }
 
     /// The flow at a point of its grid (pixel centers on whole numbers), bilinear, the edges
@@ -104,9 +118,24 @@ impl Flow {
         [top[0] * (1.0 - ty) + bottom[0] * ty, top[1] * (1.0 - ty) + bottom[1] * ty]
     }
 
-    /// The flow as the GPU reads it: dx, dy of each pixel, row after row.
+    /// [`Flow::miss`] at a point of its grid, bilinear like [`Flow::at`] (`miss_at` in WGSL).
+    pub fn miss_at(&self, x: f32, y: f32) -> f32 {
+        let (w, h) = (self.width, self.height);
+        let x = x.clamp(0.0, (w - 1) as f32);
+        let y = y.clamp(0.0, (h - 1) as f32);
+        let (x0, y0) = (x.floor() as usize, y.floor() as usize);
+        let (x1, y1) = ((x0 + 1).min(w - 1), (y0 + 1).min(h - 1));
+        let (tx, ty) = (x - x0 as f32, y - y0 as f32);
+        let m = |i: usize, j: usize| self.miss[j * w + i];
+        let top = m(x0, y0) * (1.0 - tx) + m(x1, y0) * tx;
+        let bottom = m(x0, y1) * (1.0 - tx) + m(x1, y1) * tx;
+        top * (1.0 - ty) + bottom * ty
+    }
+
+    /// The flow as the GPU reads it: dx, dy of each pixel, row after row, then the miss of each
+    /// pixel.
     pub fn table(&self) -> Vec<f32> {
-        self.data.iter().flat_map(|f| *f).collect()
+        self.data.iter().flat_map(|f| *f).chain(self.miss.iter().copied()).collect()
     }
 }
 
@@ -198,7 +227,7 @@ fn pyramid(base: Map) -> Vec<Level> {
 
 /// The flow of a `cw × ch` grid brought to `w × h` (its values scaled with the grid).
 fn upsample(flow: &[[f32; 2]], cw: usize, ch: usize, w: usize, h: usize) -> Vec<[f32; 2]> {
-    let coarse = Flow { width: cw, height: ch, data: flow.to_vec(), trust: 1.0 };
+    let coarse = Flow { width: cw, height: ch, data: flow.to_vec(), trust: 1.0, miss: Vec::new() };
     let (kx, ky) = (w as f32 / cw as f32, h as f32 / ch as f32);
     (0..h)
         .flat_map(|y| (0..w).map(move |x| (x, y)))
@@ -332,6 +361,20 @@ fn trust(a: &Level, b: &Level, flow: &[[f32; 2]]) -> f32 {
     ((gain - 0.5) / 0.25).clamp(0.0, 1.0)
 }
 
+/// [`Flow::miss`]: the difference left once both pictures are moved, softened, then ramped.
+fn miss(a: &Level, b: &Level, flow: &[[f32; 2]]) -> Vec<f32> {
+    let (w, h) = (a.img.w, a.img.h);
+    let v = (0..w * h)
+        .map(|i| {
+            let [u, v] = flow[i];
+            let (x, y) = ((i % w) as f32, (i / w) as f32);
+            (b.img.sample(x + 0.5 * u, y + 0.5 * v) - a.img.sample(x - 0.5 * u, y - 0.5 * v)).abs()
+        })
+        .collect();
+    let soft = (0..MISS_SOFTEN).fold(Map { w, h, v }, |m, _| m.soften());
+    soft.v.iter().map(|d| ((d - MISS_LOW) / (MISS_HIGH - MISS_LOW)).clamp(0.0, 1.0)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -373,6 +416,9 @@ mod tests {
         let e = error(&f, d, 8);
         assert!(e < 0.15, "mean error {e}");
         assert!(f.trust > 0.99, "trust {}", f.trust);
+        // A motion explains everything: nothing is left over.
+        let left = f.miss.iter().sum::<f32>() / f.miss.len() as f32;
+        assert!(left < 0.01, "miss {left}");
     }
 
     #[test]
@@ -409,6 +455,29 @@ mod tests {
             let g = at(x, y);
             assert!(g[0].hypot(g[1]) < 0.5, "background at {x}, {y}: {g:?}");
         }
+    }
+
+    #[test]
+    fn what_no_motion_explains_is_marked() {
+        // The shot moves by (4, 2) and a bright disk appears in it (a hand comes into view).
+        let d = [4.0, 2.0];
+        let a = waves(200, 120, [0.0, 0.0]);
+        let moved = waves(200, 120, d);
+        let b = Frame::from_fn(200, 120, |x, y| {
+            let r = (x as f32 + 0.5 - 140.0).hypot(y as f32 + 0.5 - 50.0);
+            if r < 14.0 { Rgba::rgb(0.95, 0.9, 0.85) } else { moved.get(x, y) }
+        });
+        let f = Flow::between(&a, &b);
+        let miss = |x: f32, y: f32| f.miss_at(x - 0.5, y - 0.5);
+        assert!(miss(140.0, 50.0) > 0.9, "on the disk {}", miss(140.0, 50.0));
+        for (x, y) in [(40.0, 60.0), (100.0, 100.0), (60.0, 20.0), (180.0, 105.0)] {
+            assert!(miss(x, y) < 0.05, "({x}, {y}): {}", miss(x, y));
+        }
+        assert!(f.trust > 0.9, "the rest still moves: trust {}", f.trust);
+        // The GPU table: the flow, then the miss.
+        let t = f.table();
+        assert_eq!(t.len(), 3 * f.width * f.height);
+        assert_eq!(t[2 * f.width * f.height + 7], f.miss[7]);
     }
 
     #[test]
