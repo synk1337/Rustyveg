@@ -67,7 +67,8 @@ pub enum Node {
         /// Color grade; `view`: the mask of a layer shown in place of the result.
     Grade { input: Box<Node>, op: Box<GradeOp>, view: Option<MaskView> },
         /// A video effect.
-    Fx { input: Box<Node>, fx: Arc<dyn VideoFx>, params: ParamValues, ctx: FxContext },
+    /// `mix`: how much of the effect's result is kept (0 to 1, see `fx::MIX`).
+    Fx { input: Box<Node>, fx: Arc<dyn VideoFx>, params: ParamValues, ctx: FxContext, mix: f32 },
         /// Pan/Crop: the source's `rect` frame placed in a `width × height` frame.
     Place { input: Box<Node>, rect: CropRect, stretch: bool, width: u32, height: u32 },
         /// Transition from `a` to `b` (crossfade without a plug-in).
@@ -162,11 +163,12 @@ impl Ctx<'_> {
         FxContext { time, scale, frame_rate: self.project.settings.frame_rate }
     }
 
-        /// Adds an effect chain; disabled or unknown effects are ignored.
+        /// Adds an effect chain; disabled or unknown effects, and those mixed at 0 %, are ignored.
     fn chain(&self, chain: &[PluginRef], mut node: Node, ctx: FxContext) -> Node {
         for r in chain.iter().filter(|r| r.enabled) {
-            if let Some(fx) = self.rt.registry.video_fx(&r.plugin) {
-                node = Node::Fx { input: node.boxed(), fx: fx.clone(), params: r.params.clone(), ctx };
+            let mix = rveg_video::fx::mix_at(&r.params, ctx.time);
+            if let Some(fx) = self.rt.registry.video_fx(&r.plugin).filter(|_| mix > 0.0) {
+                node = Node::Fx { input: node.boxed(), fx: fx.clone(), params: r.params.clone(), ctx, mix };
             }
         }
         node
@@ -408,9 +410,9 @@ pub fn run(node: Node) -> Frame {
             op.apply_with(&mut frame, view);
             frame
         }
-        Node::Fx { input, fx, params, ctx } => {
+        Node::Fx { input, fx, params, ctx, mix } => {
             let mut frame = run(*input);
-            fx.apply(&mut frame, &Params::new(fx.info().params, &params), &ctx);
+            rveg_video::fx::apply_mixed(fx.as_ref(), &mut frame, &Params::new(fx.info().params, &params), &ctx, mix);
             frame
         }
         Node::Place { input, rect, stretch, width, height } => render_rect(&run(*input), &rect, stretch, width, height),

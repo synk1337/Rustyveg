@@ -159,7 +159,7 @@ msgstr "자유 모양: 미리 보기에서 꼭짓점을 드래그하세요"
 msgid "A night shot in broad daylight: dark, bluish, low saturation."
 msgstr "대낮에 찍은 밤 장면: 어둡고 푸르스름하며 채도가 낮습니다."
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "A preset of this name exists: it will be replaced"
 msgstr "같은 이름의 프리셋이 있습니다: 대체됩니다"
 
@@ -207,7 +207,7 @@ msgstr "오디오 트랙 추가"
 msgid "Add audio track"
 msgstr "오디오 트랙 추가"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/timeline.rs
 msgid "Add effect"
 msgstr "효과 추가"
 
@@ -243,7 +243,7 @@ msgstr "미디어 파일 추가"
 msgid "Add media files"
 msgstr "미디어 파일 추가"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs
 msgid "Add output effect"
 msgstr "출력 효과 추가"
 
@@ -263,7 +263,7 @@ msgstr "효과음 추가"
 msgid "Add the default transition: on both ends of the selected video clips, or at the cursor"
 msgstr "기본 전환 추가: 선택한 비디오 클립의 양 끝 또는 커서 위치에"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Add to favorites"
 msgstr "즐겨찾기에 추가"
 
@@ -275,7 +275,7 @@ msgstr "이 그룹에 추가"
 msgid "Add track"
 msgstr "트랙 추가"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/timeline.rs
 msgid "Add track effect"
 msgstr "트랙 효과 추가"
 
@@ -306,6 +306,11 @@ msgstr "가산 디졸브"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Adds the frame at the cursor, with the clip's grade (Ctrl+Alt+G)"
 msgstr "커서 위치의 프레임을 클립의 그레이딩과 함께 추가합니다 (Ctrl+Alt+G)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Adds the {n} copied effect at the end of this chain"
+msgid_plural "Adds the {n} copied effects at the end of this chain"
+msgstr[0] "복사한 효과 {n}개를 이 체인의 끝에 추가합니다"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust it (handles in the preview)"
@@ -338,6 +343,10 @@ msgstr "모든 파일"
 #: crates/rustyveg-app/src/dock.rs
 msgid "All on the right"
 msgstr "모두 오른쪽에"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "All these effects, in this order and with these settings, become a tile of the Video FX library"
+msgstr "이 효과들이 모두 이 순서와 설정 그대로 비디오 효과 라이브러리의 타일이 됩니다"
 
 #: crates/rveg-engine/src/edit.rs
 msgid "All tracks and markers"
@@ -411,9 +420,17 @@ msgstr "룩 적용"
 msgid "Apply to every cut"
 msgstr "모든 컷 지점에 적용"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Apply to the selected clips"
 msgstr "선택한 클립에 적용"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Apply to the video output"
+msgstr "비디오 출력에 적용"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Apply to the video track"
+msgstr "비디오 트랙에 적용"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Area {number}"
@@ -579,7 +596,7 @@ msgstr "따뜻한 갈색 톤의 흑백."
 msgid "Blades"
 msgstr "날개"
 
-#: crates/rveg-video/src/looks.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Bleach bypass"
 msgstr "블리치 바이패스"
 
@@ -594,6 +611,10 @@ msgstr "블록 크기"
 #: crates/rveg-video/src/looks.rs
 msgid "Blockbuster"
 msgstr "블록버스터"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Bloom"
+msgstr "블룸"
 
 #: crates/rveg-video/src/color.rs
 msgid "Blue"
@@ -730,6 +751,10 @@ msgstr "미리 보기를 갤러리에 캡처하는 중…"
 #: crates/rveg-video/src/transition.rs
 msgid "Cell size"
 msgstr "셀 크기"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Censor"
+msgstr "검열"
 
 #: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "Center"
@@ -1015,11 +1040,19 @@ msgstr "고정 품질 계수(CRF): 낮을수록 이미지가 원본에 가깝고
 msgid "Contrast"
 msgstr "대비"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Cool"
+msgstr "차가운 톤"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Cool leak"
 msgstr "차가운 빛 번짐"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Copies these effects with their settings, to paste them on other clips, tracks or the output"
+msgstr "이 효과들을 설정과 함께 복사해 다른 클립, 트랙 또는 출력에 붙여넣을 수 있게 합니다"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Copy"
 msgstr "복사"
 
@@ -1030,6 +1063,10 @@ msgstr "컬러 그레이딩 복사"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Copy the selected events"
 msgstr "선택한 이벤트 복사"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Copy this effect"
+msgstr "이 효과 복사"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Copy this grade"
@@ -1082,6 +1119,10 @@ msgstr "반시계 방향 소용돌이"
 #: crates/rveg-video/src/transition.rs
 msgid "Cover flow"
 msgstr "커버 플로"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Crisp detail"
+msgstr "선명한 디테일"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Crop to remove the bars"
@@ -1187,7 +1228,7 @@ msgstr "댐핑"
 msgid "Dark areas first"
 msgstr "어두운 부분부터"
 
-#: crates/rveg-video/src/looks.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Day for night"
 msgstr "데이 포 나이트"
 
@@ -1243,7 +1284,7 @@ msgstr "마커 삭제"
 msgid "Delete point"
 msgstr "포인트 삭제"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
 msgstr "프리셋 삭제"
 
@@ -1363,6 +1404,23 @@ msgstr "점 한꺼번에"
 msgid "Double-click the curve to add a point"
 msgstr "커브를 더블클릭하여 점 추가"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Double-click: adds it to the video output"
+msgstr "더블클릭: 비디오 출력에 추가"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Double-click: adds it to the {n} selected clip"
+msgid_plural "Double-click: adds it to the {n} selected clips"
+msgstr[0] "더블클릭: 선택한 클립 {n}개에 추가"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Double-click: adds it to video track {number}"
+msgstr "더블클릭: 비디오 트랙 {number}에 추가"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Double-click: adds it to “{name}”"
+msgstr "더블클릭: “{name}”에 추가"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Double-click: compare in the preview"
 msgstr "더블클릭: 미리 보기에서 비교"
@@ -1426,10 +1484,6 @@ msgstr "가장자리 드래그: 같은 내용을 새 길이로 (재생 속도가
 #: crates/rustyveg-app/src/panels.rs
 msgid "Drag an effect onto an audio track, or outside the tracks for the master bus."
 msgstr "효과를 오디오 트랙으로 드래그하거나, 마스터 버스에 적용하려면 트랙 바깥으로 드래그하세요."
-
-#: crates/rustyveg-app/src/panels.rs
-msgid "Drag an effect onto an event, onto the track header (empty area of a track), or outside the tracks for the video output."
-msgstr "효과를 이벤트나 트랙 헤더(트랙의 빈 영역)로 드래그하거나, 비디오 출력에 적용하려면 트랙 바깥으로 드래그하세요."
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag an event to another cut: the clips change order, with no gap · edges: ripple trim."
@@ -1499,6 +1553,10 @@ msgstr "드래그: 위 / 아래 · 더블클릭: 포인트 추가"
 msgid "Draw a region first (strip above the ruler, or I and O)"
 msgstr "먼저 구간을 그리세요 (눈금자 위의 띠, 또는 I와 O)"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Dreamy"
+msgstr "몽환적"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Dreamy blur"
 msgstr "몽환적 흐림"
@@ -1543,7 +1601,7 @@ msgstr "EQ"
 msgid "Earlier in the chain"
 msgstr "체인에서 앞으로"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Earthquake"
 msgstr "지진"
 
@@ -1699,6 +1757,10 @@ msgstr "이벤트를 아래 트랙으로"
 msgid "Every cut and overlap of the selected video track, or of all the video tracks"
 msgstr "선택한 비디오 트랙 또는 모든 비디오 트랙의 모든 컷 지점과 겹친 부분"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Every effect is shown on the clip it would go on, at the timeline cursor"
+msgstr "각 효과는 적용될 클립의 타임라인 커서 위치에서 표시됩니다"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
 msgstr "각 트랜지션은 타임라인 커서에 가장 가까운 컷의 두 클립에서 재생됩니다(선택한 비디오 트랙에 컷이 있으면 그 트랙에서)"
@@ -1807,6 +1869,10 @@ msgstr "페이드 아웃"
 msgid "Faded"
 msgstr "바랜 색감"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Faded film"
+msgstr "바랜 필름"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Fades"
 msgstr "페이드"
@@ -1835,7 +1901,7 @@ msgstr "빠르게 확대, 또는 구간에 맞게 확대"
 msgid "Fast zoom out"
 msgstr "빠르게 축소"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Favorites"
 msgstr "즐겨찾기"
 
@@ -1862,6 +1928,10 @@ msgstr "선택 영역의 작은 구멍을 메웁니다"
 #: crates/rveg-video/src/transition.rs
 msgid "Film burn"
 msgstr "필름 번"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Film noir"
+msgstr "필름 누아르"
 
 #: crates/rveg-video/src/color.rs
 msgid "Filmic (soft highlights)"
@@ -2147,6 +2217,10 @@ msgstr "HDR: HEVC 또는 ProRes, Rec.2020 10비트로 내보냅니다. SDR 타�
 msgid "Hand color"
 msgstr "바늘 색상"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Handheld camera"
+msgstr "핸드헬드 카메라"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Hatching in the preview over clipped highlights (≥ 98%)"
 msgstr "클리핑된 하이라이트(≥ 98%)를 미리 보기에서 빗금으로 표시"
@@ -2234,6 +2308,10 @@ msgstr "중앙에서 퍼지는 벌집"
 #: crates/rveg-video/src/transition.rs
 msgid "Horizontal"
 msgstr "가로"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
+msgstr "효과 위에 마우스를 올리면 미리보기에 표시됩니다. 클립, 트랙 헤더 또는 트랙 바깥(비디오 출력)으로 드래그하세요. 오른쪽 클릭: 더 보기."
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "How to read the source: standard video, HDR, or your camera's log"
@@ -2562,6 +2640,10 @@ msgstr "왼쪽"
 #: crates/rveg-video/src/transition.rs
 msgid "Left and right"
 msgstr "좌우"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Left of the mouse: without it · double-click: apply it"
+msgstr "마우스 왼쪽: 적용 전 · 더블클릭: 적용"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Left, editing: media, transitions and effects to add; the clip's properties, effect settings and Pan/Crop. Right, finishing: color, mixer and gallery together, scopes always visible below."
@@ -2904,7 +2986,7 @@ msgstr "미드톤"
 msgid "Minimize / restore tracks"
 msgstr "트랙 최소화 / 복원"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Mix"
 msgstr "믹스"
 
@@ -3040,7 +3122,7 @@ msgstr "음소거: 트랙이 재생되지 않습니다"
 msgid "Muted"
 msgstr "음소거됨"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
 msgstr "내 프리셋"
 
@@ -3048,7 +3130,7 @@ msgstr "내 프리셋"
 msgid "Name"
 msgstr "이름"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Name of the preset:"
 msgstr "프리셋 이름:"
 
@@ -3120,6 +3202,10 @@ msgstr "다음 트랙"
 msgid "No audio tracks"
 msgstr "오디오 트랙 없음"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "No clip at the cursor: sample picture"
+msgstr "커서 위치에 클립이 없음: 샘플 이미지"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "No cut between video clips there"
 msgstr "그곳에는 비디오 클립 사이의 컷 지점이 없습니다"
@@ -3127,6 +3213,10 @@ msgstr "그곳에는 비디오 클립 사이의 컷 지점이 없습니다"
 #: crates/rustyveg-app/src/library.rs
 msgid "No cut between video clips: sample pictures"
 msgstr "비디오 클립 사이에 컷이 없음: 샘플 이미지"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "No effect matches “{query}”"
+msgstr "“{query}”에 해당하는 효과가 없습니다"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No effects."
@@ -3279,6 +3369,10 @@ msgstr "오프라인: {error}"
 #: crates/rveg-video/src/fx.rs
 msgid "Offset"
 msgstr "오프셋"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Old photo"
+msgstr "오래된 사진"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "On both ends of each selected video clip: its cuts and overlaps, and from or to black where nothing touches it"
@@ -3453,7 +3547,7 @@ msgstr "패널: 탭 제목을 드래그하여 다른 곳으로 옮기거나 분�
 msgid "Parametric EQ"
 msgstr "파라메트릭 EQ"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Paste"
 msgstr "붙여넣기"
 
@@ -3615,13 +3709,17 @@ msgstr "포터블 버전: 릴리스 페이지를 엽니다"
 msgid "Position"
 msgstr "위치"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preset “{name}” deleted"
 msgstr "프리셋 “{name}” 삭제됨"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Preset “{name}” saved in the Transitions library"
 msgstr "“전환” 라이브러리에 프리셋 “{name}” 저장됨"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Preset “{name}” saved in the Video FX library"
+msgstr "프리셋 “{name}”을(를) 비디오 효과 라이브러리에 저장했습니다"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Presets"
@@ -3635,7 +3733,11 @@ msgstr "미리 보기"
 msgid "Preview (½)"
 msgstr "미리 보기 (½)"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Preview of “{name}” · double-click the tile to apply it"
+msgstr "“{name}” 미리보기 · 타일을 더블클릭하면 적용됩니다"
+
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preview on"
 msgstr "미리보기 대상"
 
@@ -3738,6 +3840,10 @@ msgstr "뒤로 빠지기"
 #: crates/rveg-video/src/transition.rs
 msgid "Punch zoom"
 msgstr "펀치 줌"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Punchy"
+msgstr "강렬한"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Push"
@@ -4017,7 +4123,7 @@ msgstr "컬러 그레이딩 제거"
 msgid "Remove envelope"
 msgstr "엔벨로프 제거"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Remove from favorites"
 msgstr "즐겨찾기에서 제거"
 
@@ -4215,6 +4321,10 @@ msgstr "크로스페이드로 되돌리기"
 msgid "Right"
 msgstr "오른쪽"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Right-click: copy it, save it as a preset"
+msgstr "오른쪽 클릭: 복사, 프리셋으로 저장"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Ripple"
 msgstr "리플"
@@ -4333,6 +4443,10 @@ msgstr "SOURCE (S)"
 msgid "SPEED (%)"
 msgstr "SPEED (%)"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Sample"
+msgstr "샘플"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Sample rate"
 msgstr "샘플 레이트"
@@ -4357,7 +4471,7 @@ msgstr "채도 / 채도"
 msgid "Saturation range (left: grays)"
 msgstr "채도 범위 (왼쪽: 회색)"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/library.rs
 msgid "Save"
 msgstr "저장"
 
@@ -4400,6 +4514,10 @@ msgstr "스코프"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Screen"
 msgstr "스크린"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Search effects"
+msgstr "효과 검색"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Search transitions"
@@ -4693,6 +4811,10 @@ msgstr "가장자리, 커서, 마커에 스냅합니다 (Shift로 무시)"
 msgid "Soft cinema"
 msgstr "소프트 시네마"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Soft focus"
+msgstr "소프트 포커스"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Soft iris"
 msgstr "부드러운 아이리스"
@@ -4889,9 +5011,17 @@ msgstr "스트로브"
 msgid "Strong ease"
 msgstr "강한 이징"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Styles"
+msgstr "스타일"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Stylize"
 msgstr "스타일화"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Subtle vignette"
+msgstr "은은한 비네트"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Summer"
@@ -4952,6 +5082,10 @@ msgstr "기본 보정: 소스, 휠, 설정, 커브, LUT"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The blacks (white doesn't move)"
 msgstr "검정 (흰색은 그대로)"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "The clip"
+msgstr "클립"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The clip's whole video track"
@@ -5037,6 +5171,10 @@ msgstr "선택 영역은 컬러로, 나머지는 회색으로"
 msgid "The selected clip, otherwise the one under the cursor"
 msgstr "선택한 클립, 없으면 커서 아래의 클립"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "The selected track, or that of the selected clip or of the clip at the cursor"
+msgstr "선택한 트랙, 또는 선택한 클립이나 커서 위치 클립의 트랙"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
 msgstr "흰색 (검정은 그대로)"
@@ -5044,6 +5182,10 @@ msgstr "흰색 (검정은 그대로)"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whole image, in log (like exposure and tint combined)"
 msgstr "전체 이미지, log 방식 (노출과 틴트를 합친 것과 비슷)"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "The whole picture, after the tracks"
+msgstr "트랙을 합친 뒤의 전체 화면"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The whole source visible, with bars if needed"
@@ -5568,6 +5710,10 @@ msgstr "비네팅"
 msgid "Vintage photo: gray blacks, faded colors, greenish shadows, warm highlights."
 msgstr "빈티지 사진: 회색빛 검정, 바랜 색, 초록빛 섀도, 따뜻한 하이라이트."
 
+#: crates/rveg-video/src/fx.rs
+msgid "Vivid"
+msgstr "선명한 색"
+
 #: crates/rveg-video/src/looks.rs
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "피부 톤을 태우지 않는 선명한 색 (생동감), 힘 있는 대비."
@@ -5595,6 +5741,10 @@ msgstr "볼륨 엔벨로프 (비디오는 불투명도)"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "W"
 msgstr "W"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Warm"
+msgstr "따뜻한 톤"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Warm (+) or cool (−). The eyedropper sets it from a gray"
@@ -6370,6 +6520,11 @@ msgstr "{name}: {error}"
 msgid "{next}: next tool · {prev}: previous tool · {normal}: Normal tool"
 msgstr "{next}: 다음 도구 · {prev}: 이전 도구 · {normal}: 일반 도구"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{n} effect copied"
+msgid_plural "{n} effects copied"
+msgstr[0] "효과 {n}개를 복사했습니다"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} envelope point deleted"
 msgid_plural "{n} envelope points deleted"
@@ -6547,7 +6702,7 @@ msgstr "“{name}”"
 msgid "“{name}” added to the audio track"
 msgstr "“{name}”을(를) 오디오 트랙에 추가했습니다"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the event"
 msgstr "“{name}”을(를) 이벤트에 추가했습니다"
 
@@ -6559,13 +6714,22 @@ msgstr "“{name}”을(를) 마스터 버스에 추가했습니다"
 msgid "“{name}” added to the timeline"
 msgstr "“{name}”을(를) 타임라인에 추가했습니다"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the track"
 msgstr "“{name}”을(를) 트랙에 추가했습니다"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the video output"
 msgstr "“{name}”을(를) 비디오 출력에 추가했습니다"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "“{name}” added to {n} clip"
+msgid_plural "“{name}” added to {n} clips"
+msgstr[0] "“{name}”을(를) 클립 {n}개에 추가했습니다"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "“{name}” copied: Paste adds it to another chain"
+msgstr "“{name}”을(를) 복사했습니다: 붙여넣기로 다른 체인에 추가합니다"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” has been modified."

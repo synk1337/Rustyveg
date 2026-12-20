@@ -1,0 +1,983 @@
+//! Video FX library: a grid of thumbnails, with search, favorites and presets.
+//!
+//! Each tile is an effect, a built-in preset (one or more effects with ready-made settings, see
+//! `rveg_video::fx::FX_PRESETS`) or one of the user's presets (saved from the Effects panel).
+//! Hovering a tile shows its effects in the preview itself, on the picture at the cursor, and in
+//! the tile a before / after split that follows the mouse. Dragging a tile onto a clip, a track
+//! header or outside the tracks applies it there; double-clicking applies it to [`target`]: the
+//! selected clips, the selected track, or else the clip at the cursor. Favorites and the user's
+//! presets are kept in `%APPDATA%\Rustyveg\effects.json` (not in capture mode: automated checks
+//! always start from the same library).
+//!
+//! The thumbnails are computed in the background by the processor, from the test landscape or,
+//! with "Preview on: the clip", from the clip an effect would go on, at the cursor: every effect
+//! is seen on the user's own footage. The clip is followed once the cursor has rested a moment.
+
+use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+use eframe::egui::{self, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
+use rveg_core::i18n::{n_, tr};
+use rveg_core::{FrameRate, ParamValues, Params, PluginRef, Time, tr, trn};
+use rveg_engine::edit::{self, Kind};
+use rveg_engine::{Id, MediaSource, Project, Quality, Runtime, VideoEvent};
+use rveg_video::fx::{FX_PRESETS, FxContext, STYLES, VideoFx};
+use rveg_video::{Frame, Rgba};
+
+use crate::app::{FxTarget, Payload, State};
+use crate::dock::Tab;
+
+/// Size of a thumbnail.
+const THUMB: (u32, u32) = (160, 90);
+/// How long a tile is hovered before the preview shows its effects (seconds): passing over the
+/// library does not make the preview flicker.
+const AUDITION_DELAY: f64 = 0.15;
+/// How long the cursor rests on another picture before the thumbnails follow it (seconds).
+const SETTLE: f64 = 0.35;
+
+/// Effects picked in the library (one, or a preset's): what is dragged onto the timeline.
+#[derive(Clone, Debug)]
+pub struct Pick {
+    pub chain: Vec<PluginRef>,
+    pub name: String,
+}
+
+/// Preset saved by the user: one effect or a whole chain.
+#[derive(Clone, Debug)]
+pub struct UserPreset {
+    pub name: String,
+    pub chain: Vec<PluginRef>,
+}
+
+/// One tile of the grid.
+struct Entry {
+    /// Effect id, built-in preset id, or `user:` followed by the name of a user preset.
+    key: String,
+    name: String,
+    /// Untranslated category (`None`: a user preset).
+    category: Option<&'static str>,
+    /// Names of the effects it is made of (presets), to be found by them.
+    bases: Vec<&'static str>,
+    chain: Vec<PluginRef>,
+}
+
+struct Job {
+    key: String,
+    chain: Vec<(Arc<dyn VideoFx>, ParamValues)>,
+    /// The picture it is made from (see [`Picture`]).
+    generation: u64,
+    ctx: egui::Context,
+}
+
+/// The picture the thumbnails show the effects on.
+enum Picture {
+    /// The built-in landscape, as if the project's frame (`scale`: thumbnail pixels per project
+    /// pixel).
+    Sample { scale: f32, rate: FrameRate },
+    /// A clip alone at an instant of the project.
+    Clip { project: Box<Project>, rt: Arc<Runtime>, event: Box<VideoEvent>, at: Time },
+}
+
+/// What the thumbnail thread is asked: a new picture (numbered), or a thumbnail.
+enum Msg {
+    Picture(u64, Picture),
+    Job(Job),
+}
+
+/// A computed thumbnail: its key (`SOURCE`: the picture itself), the picture it was made from,
+/// its pixels.
+type Made = (String, u64, egui::ColorImage);
+
+/// Key of the picture itself among the thumbnails (the "before" of the tiles).
+const SOURCE: &str = "";
+
+/// Where the effects of a tile go.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Target {
+    Clips(Vec<Id>),
+    /// A video track, by its id.
+    Track(Id),
+    Output,
+}
+
+pub struct FxLibrary {
+    loaded: bool,
+    persist: bool,
+    search: String,
+    favorites: Vec<String>,
+    pub presets: Vec<UserPreset>,
+    /// Name typed in "Save as preset…", and the last frame that menu was shown.
+    draft: String,
+    menu_frame: u64,
+    /// Each thumbnail, with the picture it was made from: shown until its replacement arrives.
+    textures: HashMap<String, (egui::TextureHandle, u64)>,
+    /// Thumbnails requested and not arrived yet, with what they were made from.
+    pending: HashMap<String, (Vec<PluginRef>, u64)>,
+    /// Thumbnails made from settings that have changed since (user presets saved again).
+    stale: HashSet<String>,
+    worker: Option<(Sender<Msg>, Receiver<Made>)>,
+    /// "Preview on: the clip" (otherwise the sample picture).
+    on_clip: bool,
+    /// Number of the picture the thumbnails are made from now, and which one (a fingerprint).
+    generation: u64,
+    shown: u64,
+    /// The picture wanted, since when (it is taken once the cursor has rested).
+    wanted: (u64, f64),
+    /// Name of the clip shown.
+    clip_name: Option<String>,
+    /// Tile under the mouse, and since when.
+    hover: Option<(String, f64)>,
+    /// The effects the preview shows, and the frame of the interface that asked for them (an
+    /// audition that is not asked again stops).
+    audition: Option<(Pick, u64)>,
+}
+
+impl Default for FxLibrary {
+    fn default() -> Self {
+        FxLibrary {
+            loaded: false,
+            persist: false,
+            search: String::new(),
+            favorites: Vec::new(),
+            presets: Vec::new(),
+            draft: String::new(),
+            menu_frame: 0,
+            textures: HashMap::new(),
+            pending: HashMap::new(),
+            stale: HashSet::new(),
+            worker: None,
+            on_clip: true,
+            generation: 0,
+            shown: u64::MAX,
+            wanted: (0, 0.0),
+            clip_name: None,
+            hover: None,
+            audition: None,
+        }
+    }
+}
+
+fn saved_path() -> PathBuf {
+    let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    base.join("Rustyveg").join("effects.json")
+}
+
+impl FxLibrary {
+    fn load(&mut self) {
+        if self.loaded {
+            return;
+        }
+        self.loaded = true;
+        self.persist = std::env::var_os("RUSTYVEG_CAPTURE").is_none();
+        if !self.persist {
+            return;
+        }
+        let Some(json) = std::fs::read_to_string(saved_path()).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { return };
+        if let Some(list) = json["favorites"].as_array() {
+            self.favorites = list.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect();
+        }
+        if let Some(list) = json["presets"].as_array() {
+            self.presets = list.iter().filter_map(|v| Some(UserPreset { name: v["name"].as_str()?.to_owned(), chain: serde_json::from_value(v["effects"].clone()).ok()? })).collect();
+        }
+        self.on_clip = json["preview"].as_str() != Some("sample");
+    }
+
+    fn save(&self) {
+        if !self.persist {
+            return;
+        }
+        let presets: Vec<serde_json::Value> = self.presets.iter().map(|p| serde_json::json!({ "name": p.name, "effects": p.chain })).collect();
+        let preview = if self.on_clip { "clip" } else { "sample" };
+        let json = serde_json::json!({ "favorites": self.favorites, "presets": presets, "preview": preview });
+        let path = saved_path();
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(path, serde_json::to_string_pretty(&json).unwrap_or_default());
+    }
+
+    /// Automated checks: searches for `text`.
+    pub fn search_for(&mut self, text: &str) {
+        self.search = text.to_owned();
+    }
+
+    /// Automated checks: the thumbnails show the sample picture.
+    pub fn preview_on_sample(&mut self) {
+        self.load();
+        self.on_clip = false;
+    }
+
+    /// Automated checks: adds `key` to the favorites.
+    pub fn favorite(&mut self, key: &str) {
+        self.load();
+        if !self.is_favorite(key) {
+            self.toggle_favorite(key);
+        }
+    }
+
+    fn is_favorite(&self, key: &str) -> bool {
+        self.favorites.iter().any(|f| f == key)
+    }
+
+    fn toggle_favorite(&mut self, key: &str) {
+        if self.is_favorite(key) {
+            self.favorites.retain(|f| f != key);
+        } else {
+            self.favorites.push(key.to_owned());
+        }
+        self.save();
+    }
+
+    /// Saves `chain` as a user preset named `name` (replacing one of the same name).
+    pub fn add_preset(&mut self, name: &str, chain: &[PluginRef]) {
+        self.load();
+        let name = name.trim().to_owned();
+        let key = format!("user:{name}");
+        self.presets.retain(|p| p.name != name);
+        self.presets.push(UserPreset { name, chain: chain.to_vec() });
+        self.textures.remove(&key);
+        if self.pending.contains_key(&key) {
+            self.stale.insert(key);
+        }
+        self.save();
+    }
+
+    fn remove_preset(&mut self, name: &str) {
+        self.presets.retain(|p| p.name != name);
+        let key = format!("user:{name}");
+        self.favorites.retain(|f| *f != key);
+        self.textures.remove(&key);
+        self.save();
+    }
+
+    /// The "Save as preset…" menu of the Effects panel, for `chain`. Returns the name saved.
+    pub fn save_menu(&mut self, ui: &mut egui::Ui, chain: &[PluginRef], suggestion: &str) -> Option<String> {
+        self.load();
+        // Just opened: a name is proposed, selected, ready to be typed over.
+        let frame = ui.ctx().cumulative_frame_nr();
+        let fresh = self.menu_frame + 1 < frame;
+        self.menu_frame = frame;
+        if fresh {
+            self.draft = suggestion.to_owned();
+        }
+        ui.label(tr!("Name of the preset:"));
+        let output = egui::TextEdit::singleline(&mut self.draft).desired_width(180.0).show(ui);
+        if fresh {
+            output.response.request_focus();
+            let mut state = output.state.clone();
+            let all = egui::text_selection::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(self.draft.chars().count()));
+            state.cursor.set_char_range(Some(all));
+            state.store(ui.ctx(), output.response.id);
+        }
+        let edit = output.response;
+        let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let name = self.draft.trim().to_owned();
+        if self.presets.iter().any(|p| p.name == name) {
+            ui.label(RichText::new(tr!("A preset of this name exists: it will be replaced")).size(11.0).color(Color32::from_rgb(240, 190, 90)));
+        }
+        let save = ui.add_enabled(!name.is_empty(), egui::Button::new(tr!("Save"))).clicked() || (enter && !name.is_empty());
+        if save {
+            self.add_preset(&name, chain);
+            ui.close();
+            return Some(name);
+        }
+        None
+    }
+
+    /// Takes the thumbnails computed since the last frame (those made from another picture than
+    /// the current one are dropped).
+    fn receive(&mut self, ctx: &egui::Context) {
+        let Some((_, rx)) = &self.worker else { return };
+        while let Ok((key, generation, image)) = rx.try_recv() {
+            if generation != self.generation {
+                continue;
+            }
+            self.pending.remove(&key);
+            if self.stale.remove(&key) {
+                continue;
+            }
+            let texture = ctx.load_texture(format!("effect {key}"), image, egui::TextureOptions::LINEAR);
+            self.textures.insert(key, (texture, generation));
+        }
+    }
+
+    /// The thumbnail thread, started the first time.
+    fn worker(&mut self, st_rt: &Runtime) -> Option<&Sender<Msg>> {
+        if self.worker.is_none() {
+            let sample = st_rt.registry.video_generator("rveg.gen.landscape").cloned();
+            let (jobs, rx_jobs) = channel::<Msg>();
+            let (tx, done) = channel::<Made>();
+            std::thread::Builder::new()
+                .name("effect thumbnails".into())
+                .spawn(move || {
+                    // The picture, the size of its frame in the thumbnail, and the render context.
+                    let (mut generation, mut source, mut fx_ctx) = (0, Frame::filled(THUMB.0, THUMB.1, Rgba::BLACK), FxContext::at(Time::ZERO));
+                    while let Ok(msg) = rx_jobs.recv() {
+                        let job = match msg {
+                            Msg::Picture(number, shown) => {
+                                generation = number;
+                                (source, fx_ctx) = match shown {
+                                    Picture::Sample { scale, rate } => {
+                                        let frame = match &sample {
+                                            Some(g) => {
+                                                let values = rveg_core::params::defaults(g.info().params);
+                                                g.create(&Params::new(g.info().params, &values), THUMB.0 * 2, THUMB.1 * 2, rate).frame(0).downscale(THUMB.0, THUMB.1)
+                                            }
+                                            None => Frame::filled(THUMB.0, THUMB.1, Rgba::rgb(0.3, 0.45, 0.7)),
+                                        };
+                                        (frame, FxContext { time: Time::from_seconds(1.0), scale, frame_rate: rate })
+                                    }
+                                    Picture::Clip { project, rt, event, at } => clip_picture(&project, &rt, &event, at),
+                                };
+                                let image = picture(&source);
+                                if tx.send((SOURCE.to_owned(), generation, image)).is_err() {
+                                    return;
+                                }
+                                continue;
+                            }
+                            // Asked for an older picture: the panel asks again.
+                            Msg::Job(job) if job.generation != generation => continue,
+                            Msg::Job(job) => job,
+                        };
+                        let mut frame = source.clone();
+                        for (fx, values) in &job.chain {
+                            let mix = rveg_video::fx::mix_at(values, fx_ctx.time);
+                            rveg_video::fx::apply_mixed(fx.as_ref(), &mut frame, &Params::new(fx.info().params, values), &fx_ctx, mix);
+                        }
+                        if tx.send((job.key, generation, picture(&frame))).is_err() {
+                            return;
+                        }
+                        job.ctx.request_repaint();
+                    }
+                })
+                .ok();
+            self.worker = Some((jobs, done));
+        }
+        self.worker.as_ref().map(|w| &w.0)
+    }
+
+    /// Asks the background thread for the thumbnail of `entry` if it has none made from the
+    /// current picture.
+    fn request(&mut self, st_rt: &Runtime, entry: &Entry, ctx: &egui::Context) {
+        let current = self.generation;
+        if self.textures.get(&entry.key).is_some_and(|t| t.1 == current) || self.pending.get(&entry.key).is_some_and(|p| p.0 == entry.chain && p.1 == current) {
+            return;
+        }
+        let chain = entry.chain.iter().filter_map(|r| Some((st_rt.registry.video_fx(&r.plugin)?.clone(), r.params.clone()))).collect();
+        let job = Job { key: entry.key.clone(), chain, generation: current, ctx: ctx.clone() };
+        if self.worker(st_rt).is_some_and(|w| w.send(Msg::Job(job)).is_ok()) {
+            self.pending.insert(entry.key.clone(), (entry.chain.clone(), current));
+        }
+    }
+
+    /// Follows the clip at the cursor (or goes back to the sample): once the picture wanted has
+    /// stayed the same for [`SETTLE`], every thumbnail is made again from it.
+    fn follow(&mut self, st_rt: &Arc<Runtime>, project: &Project, clip: Option<(VideoEvent, Time)>, now: f64) {
+        let s = &project.settings;
+        let wanted = match (&clip, self.on_clip) {
+            (Some((e, at)), true) => fingerprint(project, e, *at),
+            _ => {
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                (s.width, s.height, s.frame_rate.num, s.frame_rate.den).hash(&mut h);
+                h.finish() & !1
+            }
+        };
+        if wanted != self.wanted.0 {
+            self.wanted = (wanted, now);
+        }
+        if wanted == self.shown {
+            return;
+        }
+        // A new picture once the cursor rests (the first one at once).
+        if self.shown != u64::MAX && now - self.wanted.1 < SETTLE {
+            return;
+        }
+        let picture = match clip.filter(|_| self.on_clip) {
+            Some((e, at)) => {
+                self.clip_name = project.media.iter().find(|m| m.id == e.media).map(|m| m.name.clone());
+                Picture::Clip { project: Box::new(project.clone()), rt: st_rt.clone(), event: Box::new(e), at }
+            }
+            None => {
+                self.clip_name = None;
+                Picture::Sample { scale: THUMB.0 as f32 / s.width.max(1) as f32, rate: s.frame_rate }
+            }
+        };
+        let number = self.generation + 1;
+        if self.worker(st_rt).is_some_and(|w| w.send(Msg::Picture(number, picture)).is_ok()) {
+            self.generation = number;
+            self.shown = wanted;
+            self.pending.clear();
+            self.stale.clear();
+        }
+    }
+}
+
+/// Changes when the picture would: another clip or instant, or an edit of the clip (always odd,
+/// the sample's fingerprints are even).
+fn fingerprint(project: &Project, e: &VideoEvent, at: Time) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    serde_json::to_string(e).unwrap_or_default().hash(&mut h);
+    project.media.iter().find(|m| m.id == e.media).map(|m| format!("{:?}", m.source)).hash(&mut h);
+    (at.0, project.settings.width, project.settings.height).hash(&mut h);
+    h.finish() | 1
+}
+
+/// A clip alone at an instant, the size of its frame in the thumbnail, and the context of the
+/// effects added after its own.
+fn clip_picture(project: &Project, rt: &Runtime, e: &VideoEvent, at: Time) -> (Frame, FxContext) {
+    let s = &project.settings;
+    let fit = (THUMB.0 as f32 / s.width.max(1) as f32).min(THUMB.1 as f32 / s.height.max(1) as f32);
+    let frame = rveg_engine::render_event(project, rt, e, at, Quality::preview((2.0 * fit).min(1.0)));
+    let (fw, fh) = (((s.width as f32 * fit).round() as u32).clamp(1, THUMB.0), ((s.height as f32 * fit).round() as u32).clamp(1, THUMB.1));
+    let ctx = FxContext { time: (at - e.start).max(Time::ZERO), scale: fw as f32 / s.width.max(1) as f32, frame_rate: s.frame_rate };
+    (frame.downscale(fw, fh), ctx)
+}
+
+/// Pixels of a thumbnail, centered in [`THUMB`] (bars if the project is not 16:9); what is
+/// transparent shows a checkerboard (chroma key).
+fn picture(f: &Frame) -> egui::ColorImage {
+    let (w, h) = f.size();
+    let (x0, y0) = ((THUMB.0.saturating_sub(w)) / 2, (THUMB.1.saturating_sub(h)) / 2);
+    let out = Frame::from_fn(THUMB.0, THUMB.1, |x, y| {
+        if x < x0 || y < y0 || x >= x0 + w || y >= y0 + h {
+            return Rgba::BLACK;
+        }
+        let g = if ((x - x0) / 8 + (y - y0) / 8) % 2 == 0 { 0.34 } else { 0.22 };
+        f.get(x - x0, y - y0).over(Rgba::rgb(g, g, g))
+    });
+    egui::ColorImage::from_rgb([THUMB.0 as usize, THUMB.1 as usize], &out.to_rgb8(Rgba::BLACK))
+}
+
+/// The video clip at the cursor: on the selected video track first, then from the top, a title
+/// only if there is nothing under it (an effect is rarely meant for the text over a shot).
+fn clip_at_cursor(st: &State) -> Option<&VideoEvent> {
+    let p = &st.doc.project;
+    let mut tracks: Vec<usize> = (0..p.video_tracks.len()).collect();
+    if let Some((Kind::Video, sel)) = st.selected_track {
+        tracks.retain(|&i| i != sel);
+        tracks.insert(0, sel);
+    }
+    let at: Vec<&VideoEvent> = tracks.into_iter().filter_map(|i| p.video_tracks[i].events.iter().find(|e| st.cursor >= e.start && st.cursor < e.end())).collect();
+    let title = |e: &&VideoEvent| p.media_item(e.media).is_some_and(|m| matches!(&m.source, MediaSource::VideoGenerator { generator, .. } if generator.plugin == "rveg.gen.text"));
+    at.iter().find(|e| !title(e)).or(at.first()).copied()
+}
+
+/// Where a double-click puts the effects: the selected video clips, or else the selected video
+/// track, or else the clip at the cursor, or else the video output.
+pub fn target(st: &State) -> Target {
+    let p = &st.doc.project;
+    let clips: Vec<Id> = st.selection.iter().copied().filter(|id| edit::video_event(p, *id).is_some()).collect();
+    if !clips.is_empty() {
+        return Target::Clips(clips);
+    }
+    if let Some((Kind::Video, i)) = st.selected_track {
+        if let Some(t) = p.video_tracks.get(i) {
+            return Target::Track(t.id);
+        }
+    }
+    match clip_at_cursor(st) {
+        Some(e) => Target::Clips(vec![e.id]),
+        None => Target::Output,
+    }
+}
+
+/// The clip the thumbnails show, and the instant: the first clip of the target at the cursor
+/// (kept inside it), or else the clip at the cursor.
+fn shown_clip(st: &State, target: &Target) -> Option<(VideoEvent, Time)> {
+    let p = &st.doc.project;
+    let frame = p.settings.frame_rate.frame_duration();
+    let e = match target {
+        Target::Clips(ids) => ids.first().and_then(|id| edit::video_event(p, *id)),
+        _ => clip_at_cursor(st),
+    }?;
+    let at = st.cursor.max(e.start).min((e.end() - frame).max(e.start));
+    Some((e.clone(), at))
+}
+
+/// Adds `chain` at the end of the effects of `target`.
+pub fn add_to(p: &mut Project, target: &Target, chain: &[PluginRef]) {
+    match target {
+        Target::Clips(ids) => {
+            for id in ids {
+                if let Some(e) = edit::video_event_mut(p, *id) {
+                    e.fx.extend(chain.iter().cloned());
+                }
+            }
+        }
+        Target::Track(id) => {
+            if let Some(t) = p.video_tracks.iter_mut().find(|t| t.id == *id) {
+                t.fx.extend(chain.iter().cloned());
+            }
+        }
+        Target::Output => p.video_output_fx.extend(chain.iter().cloned()),
+    }
+}
+
+/// Applies `pick` to `target` as one undo step, and shows the chain it went into.
+pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
+    if pick.chain.is_empty() {
+        return;
+    }
+    let label = match target {
+        Target::Clips(_) => n_("Add effect"),
+        Target::Track(_) => n_("Add track effect"),
+        Target::Output => n_("Add output effect"),
+    };
+    st.doc.edit(label, |p| add_to(p, target, &pick.chain));
+    let name = &pick.name;
+    st.status = match target {
+        Target::Clips(ids) if ids.len() == 1 => {
+            st.selection = ids.clone();
+            st.fx_target = Some(FxTarget::Event(ids[0]));
+            tr!("“{name}” added to the event", name = name)
+        }
+        Target::Clips(ids) => trn!("“{name}” added to {n} clip", "“{name}” added to {n} clips", ids.len(), name = name),
+        Target::Track(id) => {
+            st.fx_target = Some(FxTarget::VideoTrack(*id));
+            tr!("“{name}” added to the track", name = name)
+        }
+        Target::Output => {
+            st.fx_target = Some(FxTarget::VideoOutput);
+            tr!("“{name}” added to the video output", name = name)
+        }
+    };
+    st.show_tab(Tab::Fx);
+}
+
+/// Every tile, in the order of the library: each effect followed by its presets, then the
+/// styles (presets of several effects), then the user's presets.
+fn entries(st: &State) -> Vec<Entry> {
+    let registry = &st.rt.registry;
+    let name_of = |id: &str| registry.video_fx(id).map(|f| f.info().name);
+    let mut out = Vec::new();
+    for fx in &registry.video_fx {
+        let info = fx.info();
+        out.push(Entry { key: info.id.to_owned(), name: tr(info.name).to_owned(), category: Some(info.category), bases: Vec::new(), chain: vec![PluginRef::with_defaults(info)] });
+        for preset in FX_PRESETS.iter().filter(|p| p.chain.len() == 1 && p.chain[0].0 == info.id) {
+            out.push(Entry { key: preset.id.to_owned(), name: tr(preset.name).to_owned(), category: Some(info.category), bases: vec![info.name], chain: preset.plugins() });
+        }
+    }
+    for preset in FX_PRESETS.iter().filter(|p| p.chain.len() > 1) {
+        let bases = preset.chain.iter().filter_map(|(id, _)| name_of(id)).collect();
+        out.push(Entry { key: preset.id.to_owned(), name: tr(preset.name).to_owned(), category: Some(STYLES), bases, chain: preset.plugins() });
+    }
+    for preset in &st.fx_library.presets {
+        let bases = preset.chain.iter().filter_map(|r| name_of(&r.plugin)).collect();
+        out.push(Entry { key: format!("user:{}", preset.name), name: preset.name.clone(), category: None, bases, chain: preset.chain.clone() });
+    }
+    out
+}
+
+/// What a tile asks for.
+enum Action {
+    Apply(Target, Pick),
+    Favorite(String),
+    Delete(String),
+}
+
+/// What a double-click does now, in words.
+fn target_hint(st: &State, target: &Target) -> String {
+    let p = &st.doc.project;
+    match target {
+        Target::Clips(ids) if ids.len() == 1 => {
+            let name = edit::video_event(p, ids[0]).and_then(|e| p.media_item(e.media)).map_or_else(String::new, |m| m.name.clone());
+            tr!("Double-click: adds it to “{name}”", name = name)
+        }
+        Target::Clips(ids) => trn!("Double-click: adds it to the {n} selected clip", "Double-click: adds it to the {n} selected clips", ids.len()),
+        Target::Track(id) => {
+            let number = p.video_tracks.iter().position(|t| t.id == *id).map_or(0, |i| i + 1);
+            tr!("Double-click: adds it to video track {number}", number = number)
+        }
+        Target::Output => tr!("Double-click: adds it to the video output").to_owned(),
+    }
+}
+
+/// Content of the "Video FX" tab.
+pub fn show(ui: &mut egui::Ui, st: &mut State) {
+    st.fx_library.load();
+    st.fx_library.receive(ui.ctx());
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new(tr!("Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."))
+            .size(11.5)
+            .color(Color32::GRAY),
+    );
+    let target = target(st);
+    ui.label(RichText::new(target_hint(st, &target)).size(11.5).color(Color32::from_rgb(190, 200, 220)));
+    ui.add_space(2.0);
+    // What the thumbnails show: the sample, or the user's own clip.
+    ui.horizontal_wrapped(|ui| {
+        ui.label(tr!("Preview on"));
+        let lib = &mut st.fx_library;
+        let mut changed = ui.selectable_value(&mut lib.on_clip, true, tr!("The clip")).on_hover_text(tr!("Every effect is shown on the clip it would go on, at the timeline cursor")).changed();
+        changed |= ui.selectable_value(&mut lib.on_clip, false, tr!("Sample")).changed();
+        if changed {
+            lib.save();
+        }
+    });
+    let clip = if st.fx_library.on_clip { shown_clip(st, &target) } else { None };
+    let found_clip = clip.is_some();
+    let rt = st.rt.clone();
+    let now = ui.input(|i| i.time);
+    st.fx_library.follow(&rt, &st.doc.project, clip, now);
+    if st.fx_library.wanted.0 != st.fx_library.shown {
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(SETTLE));
+    }
+    if st.fx_library.on_clip {
+        let hint = match &st.fx_library.clip_name {
+            _ if !found_clip => tr!("No clip at the cursor: sample picture").to_owned(),
+            Some(name) => format!("“{name}”"),
+            None => String::new(),
+        };
+        if !hint.is_empty() {
+            ui.add(egui::Label::new(RichText::new(hint).size(11.5).color(Color32::GRAY)).truncate());
+        }
+    }
+    ui.add_space(4.0);
+    ui.add(egui::TextEdit::singleline(&mut st.fx_library.search).hint_text(format!("🔍 {}", tr!("Search effects"))).desired_width(f32::INFINITY));
+    ui.add_space(6.0);
+
+    let all = entries(st);
+    let query = st.fx_library.search.trim().to_lowercase();
+    let mut actions = Vec::new();
+    // The tile under the mouse: its key, then what it applies.
+    let mut hovered: Option<(String, Pick)> = None;
+    // As many columns as the panel holds; the tiles share the width.
+    let (gap, min_width) = (8.0, 112.0);
+    let columns = ((ui.available_width() + gap) / (min_width + gap)).floor().max(1.0) as usize;
+    let width = ((ui.available_width() - gap * (columns - 1) as f32) / columns as f32).clamp(60.0, 220.0);
+    let has_clips = matches!(target, Target::Clips(_)) && st.selection.iter().any(|id| edit::video_event(&st.doc.project, *id).is_some());
+    let menu = Menu { target: target.clone(), has_clips, track: track_for(st), dragging: egui::DragAndDrop::has_any_payload(ui.ctx()) };
+    let lib = &mut st.fx_library;
+    let mut grid = |ui: &mut egui::Ui, items: &[&Entry], lib: &mut FxLibrary| {
+        for row in items.chunks(columns) {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = gap;
+                for &e in row {
+                    lib.request(&rt, e, ui.ctx());
+                    let (hot, action) = tile(ui, lib, e, &menu, width);
+                    if hot {
+                        hovered = Some((e.key.clone(), Pick { chain: e.chain.clone(), name: e.name.clone() }));
+                    }
+                    actions.extend(action);
+                }
+            });
+            ui.add_space(gap);
+        }
+    };
+    if !query.is_empty() {
+        let found: Vec<&Entry> = all.iter().filter(|e| matches(e, &query)).collect();
+        if found.is_empty() {
+            ui.label(RichText::new(tr!("No effect matches “{query}”", query = lib.search.trim())).color(Color32::GRAY));
+        } else {
+            grid(ui, &found, lib);
+        }
+    } else {
+        let favorites: Vec<&Entry> = lib.favorites.iter().filter_map(|k| all.iter().find(|e| e.key == *k)).collect();
+        if !favorites.is_empty() {
+            heading(ui, &format!("★ {}", tr!("Favorites")));
+            grid(ui, &favorites, lib);
+        }
+        let mut categories: Vec<&'static str> = Vec::new();
+        for c in all.iter().filter_map(|e| e.category) {
+            if !categories.contains(&c) {
+                categories.push(c);
+            }
+        }
+        for c in categories {
+            heading(ui, tr(c));
+            let items: Vec<&Entry> = all.iter().filter(|e| e.category == Some(c)).collect();
+            grid(ui, &items, lib);
+        }
+        let mine: Vec<&Entry> = all.iter().filter(|e| e.category.is_none()).collect();
+        if !mine.is_empty() {
+            heading(ui, tr!("My presets"));
+            grid(ui, &mine, lib);
+        }
+    }
+
+    // The hovered tile: shown in the preview once hovered a moment.
+    let frame = ui.ctx().cumulative_frame_nr();
+    match (hovered, &lib.hover) {
+        (Some((key, pick)), Some((k, since))) if *k == key => {
+            if now - since >= AUDITION_DELAY {
+                lib.audition = Some((pick, frame));
+            } else {
+                ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(AUDITION_DELAY));
+            }
+        }
+        (Some((key, _)), _) => {
+            lib.hover = Some((key, now));
+            ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(AUDITION_DELAY));
+        }
+        (None, _) => {
+            lib.hover = None;
+            if lib.audition.as_ref().is_some_and(|a| a.1 != u64::MAX) {
+                lib.audition = None;
+            }
+        }
+    }
+    for action in actions {
+        match action {
+            Action::Apply(target, pick) => apply(st, &target, &pick),
+            Action::Favorite(key) => st.fx_library.toggle_favorite(&key),
+            Action::Delete(name) => {
+                st.fx_library.remove_preset(&name);
+                st.status = tr!("Preset “{name}” deleted", name = name);
+            }
+        }
+    }
+}
+
+/// The video track of "Apply to the track": the selected one, or that of the first selected
+/// clip, or that of the clip at the cursor.
+fn track_for(st: &State) -> Option<Id> {
+    let p = &st.doc.project;
+    if let Some((Kind::Video, i)) = st.selected_track {
+        return p.video_tracks.get(i).map(|t| t.id);
+    }
+    let clip = st.selection.iter().copied().find(|id| edit::video_event(p, *id).is_some()).or_else(|| clip_at_cursor(st).map(|e| e.id))?;
+    p.video_tracks.iter().find(|t| t.events.iter().any(|e| e.id == clip)).map(|t| t.id)
+}
+
+/// What the tiles' menus offer.
+struct Menu {
+    target: Target,
+    has_clips: bool,
+    track: Option<Id>,
+    /// Something is being dragged: tiles do not light up.
+    dragging: bool,
+}
+
+fn heading(ui: &mut egui::Ui, text: &str) {
+    ui.label(RichText::new(text).strong().color(Color32::from_rgb(150, 170, 220)));
+    ui.add_space(2.0);
+}
+
+/// Whether a tile answers the search `query` (lowercase): by its name, its category, the
+/// effects it is made of, in the current language or in English.
+fn matches(e: &Entry, query: &str) -> bool {
+    let words = [Some(e.name.as_str()), e.category.map(tr), e.category].into_iter().flatten().chain(e.bases.iter().flat_map(|b| [tr(b), *b]));
+    words.into_iter().any(|w| w.to_lowercase().contains(query))
+}
+
+/// One tile: thumbnail (before / after under the mouse), name, star of the favorites.
+/// Returns whether the mouse is over it, and what it asks for.
+fn tile(ui: &mut egui::Ui, lib: &FxLibrary, e: &Entry, menu: &Menu, width: f32) -> (bool, Option<Action>) {
+    let thumb_h = width * THUMB.1 as f32 / THUMB.0 as f32;
+    let size = vec2(width, thumb_h + 20.0);
+    let pick = Pick { chain: e.chain.clone(), name: e.name.clone() };
+    let id = egui::Id::unique(("effect tile", &e.key));
+    let dragged = ui.ctx().is_being_dragged(id);
+    let inner = ui.dnd_drag_source(id, Payload::VideoFx(pick.clone()), |ui| {
+        if dragged {
+            // Under the mouse, only a label: the clip or track aimed at stays visible.
+            let galley = ui.painter().layout_no_wrap(format!("fx {}", e.name), FontId::proportional(12.0), Color32::WHITE);
+            let (rect, _) = ui.allocate_exact_size(galley.size() + vec2(14.0, 8.0), Sense::hover());
+            ui.painter().rect(rect, CornerRadius::same(4), Color32::from_rgba_unmultiplied(40, 34, 20, 230), Stroke::new(1.0, Color32::from_rgb(255, 196, 90)), StrokeKind::Inside);
+            ui.painter().galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
+            return false;
+        }
+        let (rect, _) = ui.allocate_exact_size(size, Sense::click());
+        let painter = ui.painter_at(rect.expand(1.0));
+        let thumb = Rect::from_min_size(rect.min, vec2(width, thumb_h));
+        // The drag area lies over the tile: hovering is read from the pointer itself.
+        let hot = ui.rect_contains_pointer(rect) && !menu.dragging;
+        let full = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        match lib.textures.get(&e.key) {
+            Some((texture, _)) => {
+                painter.image(texture.id(), thumb, full, Color32::WHITE);
+                // Before / after: left of the mouse, the picture without the effect.
+                let mouse = ui.ctx().pointer_hover_pos().filter(|p| hot && thumb.contains(*p));
+                if let (Some(p), Some((before, _))) = (mouse, lib.textures.get(SOURCE)) {
+                    let k = ((p.x - thumb.left()) / thumb.width()).clamp(0.0, 1.0);
+                    let left = Rect::from_min_max(thumb.min, pos2(p.x, thumb.bottom()));
+                    painter.image(before.id(), left, Rect::from_min_max(pos2(0.0, 0.0), pos2(k, 1.0)), Color32::WHITE);
+                    painter.line_segment([pos2(p.x, thumb.top()), pos2(p.x, thumb.bottom())], Stroke::new(1.0, Color32::from_white_alpha(200)));
+                }
+            }
+            None => {
+                painter.rect_filled(thumb, CornerRadius::same(3), Color32::from_rgb(40, 43, 52));
+            }
+        }
+        let border = if hot { Stroke::new(2.0, Color32::from_rgb(255, 196, 90)) } else { Stroke::new(1.0, Color32::from_white_alpha(28)) };
+        painter.rect_stroke(thumb, CornerRadius::same(3), border, StrokeKind::Inside);
+        if lib.is_favorite(&e.key) {
+            painter.text(thumb.right_top() + vec2(-5.0, 3.0), egui::Align2::RIGHT_TOP, "★", FontId::proportional(14.0), Color32::from_rgb(255, 205, 60));
+        }
+        if e.category.is_none() {
+            painter.text(thumb.left_top() + vec2(5.0, 3.0), egui::Align2::LEFT_TOP, "✎", FontId::proportional(12.0), Color32::WHITE);
+        }
+        if e.chain.len() > 1 {
+            // A preset of several effects: how many, in the corner.
+            let text = format!("×{}", e.chain.len());
+            let galley = painter.layout_no_wrap(text, FontId::proportional(10.5), Color32::from_rgb(255, 214, 140));
+            let cap = Rect::from_min_size(thumb.left_bottom() + vec2(4.0, -galley.size().y - 7.0), galley.size() + vec2(8.0, 3.0));
+            painter.rect(cap, CornerRadius::same(3), Color32::from_rgba_unmultiplied(40, 34, 20, 220), Stroke::new(1.0, Color32::from_rgb(255, 196, 90)), StrokeKind::Inside);
+            painter.galley(cap.min + vec2(4.0, 1.5), galley, Color32::WHITE);
+        }
+        let mut job = egui::text::LayoutJob::simple_singleline(e.name.clone(), FontId::proportional(12.0), if hot { Color32::WHITE } else { Color32::from_rgb(205, 210, 222) });
+        job.wrap = egui::text::TextWrapping { max_width: width, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+        let galley = painter.layout_job(job);
+        painter.galley(pos2(rect.center().x - galley.size().x / 2.0, thumb.bottom() + 3.0), galley, Color32::WHITE);
+        hot
+    });
+    let (hot, resp) = (inner.inner, inner.response);
+    let mut action = None;
+    if resp.double_clicked() {
+        action = Some(Action::Apply(menu.target.clone(), pick.clone()));
+    }
+    let made_of = if e.chain.len() > 1 { format!("\n{}", e.bases.iter().map(|b| tr(b)).collect::<Vec<_>>().join(" → ")) } else { String::new() };
+    let resp = resp.on_hover_text(format!("{}{made_of}\n{}", e.name, tr!("Left of the mouse: without it · double-click: apply it")));
+    resp.context_menu(|ui| {
+        if ui.add_enabled(menu.has_clips, egui::Button::new(tr!("Apply to the selected clips"))).clicked() {
+            if let Target::Clips(ids) = &menu.target {
+                action = Some(Action::Apply(Target::Clips(ids.clone()), pick.clone()));
+            }
+            ui.close();
+        }
+        if let Some(track) = menu.track {
+            if ui.button(tr!("Apply to the video track")).on_hover_text(tr!("The selected track, or that of the selected clip or of the clip at the cursor")).clicked() {
+                action = Some(Action::Apply(Target::Track(track), pick.clone()));
+                ui.close();
+            }
+        }
+        if ui.button(tr!("Apply to the video output")).on_hover_text(tr!("The whole picture, after the tracks")).clicked() {
+            action = Some(Action::Apply(Target::Output, pick.clone()));
+            ui.close();
+        }
+        ui.separator();
+        let favorite = if lib.is_favorite(&e.key) { tr!("Remove from favorites") } else { tr!("Add to favorites") };
+        if ui.button(format!("★ {favorite}")).clicked() {
+            action = Some(Action::Favorite(e.key.clone()));
+            ui.close();
+        }
+        if e.category.is_none() && ui.button(tr!("Delete preset")).clicked() {
+            action = Some(Action::Delete(e.name.clone()));
+            ui.close();
+        }
+    });
+    (hot, action)
+}
+
+/// The effects the preview shows on top of the project (a tile hovered a moment): where they
+/// go, which ones, under what name, and a key that changes with them. `frame`: the frame of the
+/// interface being drawn (an audition not asked again by the panel since the last one stops).
+pub fn audition(st: &State, frame: u64) -> Option<(u64, Target, Pick)> {
+    let (pick, asked) = st.fx_library.audition.as_ref()?;
+    if *asked != u64::MAX && *asked + 1 < frame {
+        return None;
+    }
+    let target = target(st);
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    serde_json::to_string(&pick.chain).unwrap_or_default().hash(&mut h);
+    target.hash(&mut h);
+    // Distinct from every revision of the project (they never reach the top bit).
+    Some((h.finish() | 1 << 63, target, pick.clone()))
+}
+
+/// Automated checks: the preview shows the tile `key` as if it were hovered.
+pub fn audition_key(st: &mut State, key: &str) {
+    st.fx_library.load();
+    if let Some(e) = entries(st).into_iter().find(|e| e.key == key) {
+        // Kept until a tile is hovered (`u64::MAX`: not tied to a frame of the interface).
+        st.fx_library.audition = Some((Pick { chain: e.chain, name: e.name }, u64::MAX));
+    }
+}
+
+/// Automated checks: applies the tile `key` where a double-click would.
+pub fn apply_key(st: &mut State, key: &str) {
+    st.fx_library.load();
+    if let Some(e) = entries(st).into_iter().find(|e| e.key == key) {
+        let target = target(st);
+        apply(st, &target, &Pick { chain: e.chain, name: e.name });
+    }
+}
+
+/// Over the preview `img`, while a tile is auditioned: its name, and where it would go.
+pub fn audition_overlay(ui: &mut egui::Ui, st: &State, img: Rect) {
+    let frame = ui.ctx().cumulative_frame_nr();
+    let Some((_, _, pick)) = audition(st, frame) else { return };
+    let text = tr!("Preview of “{name}” · double-click the tile to apply it", name = pick.name);
+    let painter = ui.painter_at(img);
+    let galley = painter.layout_no_wrap(text, FontId::proportional(12.5), Color32::WHITE);
+    let rect = Rect::from_min_size(img.left_top() + vec2(8.0, 8.0), galley.size() + vec2(14.0, 8.0));
+    painter.rect(rect, CornerRadius::same(4), Color32::from_rgba_unmultiplied(20, 18, 12, 215), Stroke::new(1.0, Color32::from_rgb(255, 196, 90)), StrokeKind::Inside);
+    painter.galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rveg_engine::Document;
+
+    /// The demo at 4.5 s: a title on track 1 over the photo of track 2.
+    fn demo() -> State {
+        let mut st = State::new(Document::new(rveg_engine::demo::build()));
+        st.cursor = Time::from_seconds(4.5);
+        st
+    }
+
+    fn at_cursor(st: &State, track: usize) -> Id {
+        st.doc.project.video_tracks[track].events.iter().find(|e| st.cursor >= e.start && st.cursor < e.end()).expect("a clip at the cursor").id
+    }
+
+    #[test]
+    fn a_double_click_goes_to_the_selection_the_track_or_the_shot_at_the_cursor() {
+        let mut st = demo();
+        let (title, photo) = (at_cursor(&st, 0), at_cursor(&st, 1));
+        // Nothing selected: the shot at the cursor, not the title over it.
+        assert_eq!(target(&st), Target::Clips(vec![photo]));
+        // The selected track…
+        st.selected_track = Some((Kind::Video, 0));
+        assert_eq!(target(&st), Target::Track(st.doc.project.video_tracks[0].id));
+        // …unless clips are selected.
+        st.selection = vec![title];
+        assert_eq!(target(&st), Target::Clips(vec![title]));
+        // Nothing at the cursor: the video output.
+        st.selection.clear();
+        st.selected_track = None;
+        st.cursor = Time::from_seconds(500.0);
+        assert_eq!(target(&st), Target::Output);
+    }
+
+    #[test]
+    fn a_preset_goes_on_in_one_undo_step_with_its_mix() {
+        let mut st = demo();
+        let photo = at_cursor(&st, 1);
+        let before = edit::video_event(&st.doc.project, photo).unwrap().fx.len();
+        let dreamy = FX_PRESETS.iter().find(|p| p.id == "fxpreset.dreamy").unwrap();
+        apply(&mut st, &Target::Clips(vec![photo]), &Pick { chain: dreamy.plugins(), name: "Dreamy".into() });
+        let e = edit::video_event(&st.doc.project, photo).unwrap();
+        assert_eq!(e.fx.len(), before + 3);
+        assert_eq!(e.fx[before + 1].plugin, "rveg.gaussian_blur");
+        assert!((rveg_video::fx::mix_at(&e.fx[before + 1].params, Time::ZERO) - 0.35).abs() < 1e-6);
+        assert_eq!(st.fx_target, Some(FxTarget::Event(photo)));
+        st.doc.undo();
+        assert_eq!(edit::video_event(&st.doc.project, photo).unwrap().fx.len(), before);
+        // On a track and on the output.
+        let track = st.doc.project.video_tracks[1].id;
+        apply(&mut st, &Target::Track(track), &Pick { chain: dreamy.plugins(), name: "Dreamy".into() });
+        assert_eq!(st.doc.project.video_tracks[1].fx.len(), 3);
+        let output = st.doc.project.video_output_fx.len();
+        apply(&mut st, &Target::Output, &Pick { chain: dreamy.plugins()[..1].to_vec(), name: "Glow".into() });
+        assert_eq!(st.doc.project.video_output_fx.len(), output + 1);
+    }
+
+    #[test]
+    fn the_preview_shows_an_audition_only_while_it_is_asked() {
+        let mut st = demo();
+        let pick = Pick { chain: FX_PRESETS[0].plugins(), name: "Warm".into() };
+        st.fx_library.audition = Some((pick.clone(), 10));
+        let (key, target, shown) = audition(&st, 11).expect("asked on the frame before");
+        // Never a revision of the project, and another one for other effects.
+        assert!(key >> 63 == 1 && target == Target::Clips(vec![at_cursor(&st, 1)]) && shown.name == "Warm");
+        st.fx_library.audition = Some((Pick { chain: FX_PRESETS[1].plugins(), ..pick }, 11));
+        assert_ne!(audition(&st, 11).unwrap().0, key);
+        // Not asked again by the panel: over.
+        assert!(audition(&st, 13).is_none());
+    }
+}

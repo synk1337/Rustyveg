@@ -109,9 +109,15 @@ fn float_env(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f32,
 
 /// Generated settings of a plug-in.
 fn params_ui(ui: &mut egui::Ui, info: &PluginInfo, values: &mut ParamValues, t: Time, rate: FrameRate) -> bool {
+    params_ui_with(ui, info, &[], values, t, rate)
+}
+
+/// [`params_ui`], then the settings `extra` that every plug-in of its kind has (the mix of a video
+/// effect).
+fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: FrameRate) -> bool {
     let mut changed = false;
     grid(ui, info.id, |ui| {
-        for spec in info.params {
+        for spec in info.params.iter().chain(extra) {
             ui.label(i18n::tr(spec.label));
             // We work on a copy: displaying a setting never modifies the project (a missing
             // or corrupted value equals the default; it is only written if the user changes it).
@@ -159,7 +165,21 @@ enum ChainKind {
 }
 
 /// Effect chain: add, enable, order, delete, settings.
-fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, kind: ChainKind, t: Time, rate: FrameRate, salt: &str) -> bool {
+/// What the Effects panel offers beyond editing a video chain: presets and the clipboard.
+struct ChainTools<'a> {
+    library: &'a mut crate::fx_library::FxLibrary,
+    clipboard: &'a mut Vec<PluginRef>,
+    status: &'a mut String,
+}
+
+/// Name proposed for a preset made of `chain`: its effects, one after the other.
+fn preset_suggestion(registry: &Registry, chain: &[PluginRef]) -> String {
+    chain.iter().filter_map(|r| registry.info(&r.plugin)).map(|i| i18n::tr(i.name)).collect::<Vec<_>>().join(" + ")
+}
+
+#[allow(clippy::too_many_arguments)]
+fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, kind: ChainKind, t: Time, rate: FrameRate, salt: &str, mut tools: Option<ChainTools>) -> bool {
+    let video = matches!(kind, ChainKind::Video);
     let mut changed = false;
     let infos: Vec<&'static PluginInfo> = match kind {
         ChainKind::Video => registry.video_fx.iter().map(|f| f.info()).collect(),
@@ -177,9 +197,26 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
             continue;
         };
         ui.push_id((salt, i), |ui| {
-            ui.horizontal(|ui| {
+            // Each effect folds away (its settings), as in the other editors' effect controls.
+            let open = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), ui.make_persistent_id("open"), true);
+            let header = open.show_header(ui, |ui| {
                 changed |= ui.checkbox(&mut fx.enabled, "").on_hover_text(tr!("Enable / bypass")).changed();
-                ui.label(RichText::new(i18n::tr(info.name)).strong());
+                let name = ui.add(egui::Label::new(RichText::new(i18n::tr(info.name)).strong()).sense(egui::Sense::click()));
+                let name = if video { name.on_hover_text(tr!("Right-click: copy it, save it as a preset")) } else { name };
+                if let Some(tools) = tools.as_mut() {
+                    name.context_menu(|ui| {
+                        if ui.button(tr!("Copy this effect")).clicked() {
+                            *tools.clipboard = vec![fx.clone()];
+                            *tools.status = tr!("“{name}” copied: Paste adds it to another chain", name = i18n::tr(info.name));
+                            ui.close();
+                        }
+                        ui.menu_button(tr!("Save as preset…"), |ui| {
+                            if let Some(saved) = tools.library.save_menu(ui, std::slice::from_ref(fx), i18n::tr(info.name)) {
+                                *tools.status = tr!("Preset “{name}” saved in the Video FX library", name = saved);
+                            }
+                        });
+                    });
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.small_button("✕").on_hover_text(tr!("Remove")).clicked() {
                         action = Some((i, 0));
@@ -190,11 +227,20 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                     if ui.small_button("↑").on_hover_text(tr!("Earlier in the chain")).clicked() {
                         action = Some((i, -1));
                     }
+                    let defaults = rveg_core::params::defaults(info.params);
+                    if ui.add_enabled(fx.params != defaults, egui::Button::new("↺").small()).on_hover_text(tr!("Back to the default settings")).clicked() {
+                        fx.params = defaults;
+                        changed = true;
+                    }
                 });
             });
-            if !info.params.is_empty() {
-                ui.indent("p", |ui| changed |= params_ui(ui, info, &mut fx.params, t, rate));
-            }
+            header.body(|ui| {
+                if video {
+                    changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, rate);
+                } else if !info.params.is_empty() {
+                    changed |= params_ui(ui, info, &mut fx.params, t, rate);
+                }
+            });
             ui.add_space(4.0);
         });
     }
@@ -209,14 +255,39 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
         }
         changed = true;
     }
-    ui.menu_button(tr!("＋ Add effect"), |ui| {
-        for info in infos {
-            if ui.button(format!("{}  ·  {}", i18n::tr(info.name), i18n::tr(info.category))).clicked() {
-                chain.push(PluginRef::with_defaults(info));
-                changed = true;
-                ui.close();
+    ui.horizontal_wrapped(|ui| {
+        ui.menu_button(tr!("＋ Add effect"), |ui| {
+            for info in infos {
+                if ui.button(format!("{}  ·  {}", i18n::tr(info.name), i18n::tr(info.category))).clicked() {
+                    chain.push(PluginRef::with_defaults(info));
+                    changed = true;
+                    ui.close();
+                }
             }
+        });
+        let Some(tools) = tools.as_mut() else { return };
+        let n = chain.len();
+        if ui.add_enabled(n > 0, egui::Button::new(tr!("Copy"))).on_hover_text(tr!("Copies these effects with their settings, to paste them on other clips, tracks or the output")).clicked() {
+            *tools.clipboard = chain.clone();
+            *tools.status = trn!("{n} effect copied", "{n} effects copied", n);
         }
+        let copied = tools.clipboard.len();
+        let paste = ui
+            .add_enabled(copied > 0, egui::Button::new(tr!("Paste")))
+            .on_hover_text(trn!("Adds the {n} copied effect at the end of this chain", "Adds the {n} copied effects at the end of this chain", copied.max(1)));
+        if paste.clicked() {
+            chain.extend(tools.clipboard.iter().cloned());
+            changed = true;
+        }
+        ui.add_enabled_ui(n > 0, |ui| {
+            ui.menu_button(tr!("Save as preset…"), |ui| {
+                if let Some(saved) = tools.library.save_menu(ui, chain, &preset_suggestion(registry, chain)) {
+                    *tools.status = tr!("Preset “{name}” saved in the Video FX library", name = saved);
+                }
+            })
+            .response
+            .on_hover_text(tr!("All these effects, in this order and with these settings, become a tile of the Video FX library"));
+        });
     });
     changed
 }
@@ -1114,7 +1185,8 @@ pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
     };
     ui.label(RichText::new(hint).size(11.5).color(Color32::GRAY));
     ui.add_space(4.0);
-    if fx_chain(ui, &rt.registry, chain, kind, t, rate, salt) {
+    let tools = matches!(kind, ChainKind::Video).then(|| ChainTools { library: &mut st.fx_library, clipboard: &mut st.fx_clipboard, status: &mut st.status });
+    if fx_chain(ui, &rt.registry, chain, kind, t, rate, salt, tools) {
         st.live(n_("Effects"));
     }
 }

@@ -305,6 +305,30 @@ instead, on both engines.
 sepia, negative, Gaussian blur, sharpen, glow, chroma key, vignette, pixelate,
 procedural shake, timecode. Chains on events, tracks and the output.
 
+Every effect has a **Mix** (`fx::MIX`, 0 to 100 %, animatable, as in Final Cut Pro): how much of
+its result replaces the picture it receives. It is stored with the effect's values under an id
+no effect declares, so old projects keep 100 %; the engine skips an effect at 0 %, and the GPU
+blends the picture kept before the effect with its result (`fx_mix`).
+
+**Presets** (`fx::FX_PRESETS`): one effect with ready-made settings (warm, cool, soft focus,
+bloom, censor, handheld camera, earthquake…) or a **style** of several effects in order (old
+photo, film noir, dreamy, faded film, punchy, bleach bypass, day for night). The user saves their
+own from the Effects panel: one effect (right-click its name) or the whole chain.
+
+The **Video FX library** (`fx_library.rs`) works like the transitions library: a grid of
+thumbnails computed in the background on the CPU, search (current language and English, by name,
+category or the effects a preset is made of), favorites, the user's presets (both in
+`%APPDATA%\Rustyveg\effects.json`). **Preview on**: the thumbnails show each effect on **the
+clip** it would go on, at the timeline cursor (that clip rendered alone with its own effects, then
+the tile's; the tiles follow the cursor once it rests), or on the sample picture. Under the mouse,
+a tile splits before / after at the pointer. Hovering a tile for 0.15 s also shows its effects
+**in the preview itself**, on the real frame (a copy of the project with them added, rendered under
+a key no revision can take). Double-click applies to the selected clips, else the selected video
+track, else the clip at the cursor (a title only if there is nothing under it), else the video
+output — the panel says which; drag-and-drop onto a clip, a track header or outside the tracks;
+right-click for the others. The **Effects panel** folds each effect, adds its Mix, ↺ back to the
+defaults, Copy / Paste of the chain (kept across projects) and "Save as preset…".
+
 All of them except the timecode also run on the GPU (§ 5.1).
 
 **To do.** Timecode on the GPU (text); out-of-process **OFX** hosting to reuse purchased plug-ins

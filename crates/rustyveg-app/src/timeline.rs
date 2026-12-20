@@ -1725,28 +1725,17 @@ impl Timeline {
                 st.selection = created;
                 st.status = if ripple.is_on() { tr!("Media inserted: what follows moved later by the same amount (ripple editing)").into() } else { tr!("Media added to the timeline").into() };
             }
-            Payload::VideoFx(id) => {
-                let Some(info) = st.rt.registry.video_fx(id).map(|f| f.info()) else { return };
+            Payload::VideoFx(pick) => {
+                use crate::fx_library::Target;
                 match (hit, row) {
-                    (Some(Hit { id: ev, kind: Kind::Video, .. }), _) => {
-                        st.doc.edit(n_("Add effect"), |p| {
-                            if let Some(e) = edit::video_event_mut(p, ev) {
-                                e.fx.push(PluginRef::with_defaults(info));
-                            }
-                        });
-                        st.selection = vec![ev];
-                        st.status = tr!("“{name}” added to the event", name = tr(info.name));
-                    }
+                    (Some(Hit { id: ev, kind: Kind::Video, .. }), _) => crate::fx_library::apply(st, &Target::Clips(vec![ev]), pick),
                     (_, Some(Row { kind: Kind::Video, track, .. })) => {
-                        st.doc.edit(n_("Add track effect"), |p| p.video_tracks[track].fx.push(PluginRef::with_defaults(info)));
+                        let id = st.doc.project.video_tracks[track].id;
+                        crate::fx_library::apply(st, &Target::Track(id), pick);
                         st.selected_track = Some((Kind::Video, track));
                         st.selection.clear();
-                        st.status = tr!("“{name}” added to the track", name = tr(info.name));
                     }
-                    _ => {
-                        st.doc.edit(n_("Add output effect"), |p| p.video_output_fx.push(PluginRef::with_defaults(info)));
-                        st.status = tr!("“{name}” added to the video output", name = tr(info.name));
-                    }
+                    _ => crate::fx_library::apply(st, &Target::Output, pick),
                 }
             }
             Payload::AudioFx(id) => {

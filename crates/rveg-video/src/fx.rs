@@ -11,10 +11,11 @@ use std::fmt::Debug;
 use std::sync::Arc;
 
 use rveg_core::i18n::n_;
-use rveg_core::{FrameRate, ParamSpec, Params, PluginInfo, Time};
+use rveg_core::{FrameRate, ParamSpec, ParamValues, Params, PluginInfo, PluginRef, Time};
 
 use crate::gpu::FxKernel;
 use crate::text::{draw_label, text_height, text_width};
+use crate::transition::PresetValue::{self, Color, Float};
 use crate::{Frame, Rgba};
 
 /// Render context passed to effects and transitions.
@@ -62,6 +63,133 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(Timecode),
     ]
 }
+
+/// "Mix" of every video effect, as in Final Cut Pro: how much of the effect's result replaces
+/// the picture it receives (100 % by default: all of it). It is stored with the effect's own
+/// values, under this id, which no effect declares, and animates like them.
+pub const MIX: ParamSpec = ParamSpec::float("mix", n_("Mix"), "%", 0.0, 100.0, 100.0);
+
+/// The mix of an effect at `t`, from 0 to 1.
+pub fn mix_at(values: &ParamValues, t: Time) -> f32 {
+    Params::new(&[MIX], values).float(MIX.id, t) / 100.0
+}
+
+/// Applies `fx`, then keeps `mix` of its result (the rest: the picture it received).
+pub fn apply_mixed(fx: &dyn VideoFx, frame: &mut Frame, p: &Params, ctx: &FxContext, mix: f32) {
+    if mix >= 1.0 {
+        fx.apply(frame, p, ctx);
+    } else if mix > 0.0 {
+        let before = frame.clone();
+        fx.apply(frame, p, ctx);
+        *frame = before.lerp(frame, mix);
+    }
+}
+
+/// Category of the library for the presets made of several effects.
+pub const STYLES: &str = n_("Styles");
+
+/// A built-in preset: one or more effects with chosen settings, applied together. Made of one
+/// effect, it shows after that effect in the library; of several, among the [`STYLES`].
+pub struct FxPreset {
+    /// Stable identifier (favorites refer to it).
+    pub id: &'static str,
+    pub name: &'static str,
+    /// The effects in order, each with the values that differ from its defaults (`mix`: see
+    /// [`MIX`]).
+    pub chain: &'static [(&'static str, &'static [(&'static str, PresetValue)])],
+}
+
+impl FxPreset {
+    /// The effects of the preset, ready to be added to a chain.
+    pub fn plugins(&self) -> Vec<PluginRef> {
+        let all = builtin();
+        self.chain
+            .iter()
+            .filter_map(|(id, values)| {
+                let mut plugin = PluginRef::with_defaults(all.iter().find(|f| f.info().id == *id)?.info());
+                for (name, value) in *values {
+                    plugin.params.insert((*name).to_owned(), (*value).into());
+                }
+                Some(plugin)
+            })
+            .collect()
+    }
+}
+
+/// Built-in presets.
+pub const FX_PRESETS: &[FxPreset] = &[
+    // One effect.
+    FxPreset { id: "fxpreset.warm", name: n_("Warm"), chain: &[("rveg.color_corrector", &[("tint", Color([1.0, 0.92, 0.8, 1.0])), ("saturation", Float(1.1))])] },
+    FxPreset { id: "fxpreset.cool", name: n_("Cool"), chain: &[("rveg.color_corrector", &[("tint", Color([0.84, 0.93, 1.0, 1.0]))])] },
+    FxPreset { id: "fxpreset.vivid", name: n_("Vivid"), chain: &[("rveg.color_corrector", &[("saturation", Float(1.45)), ("gamma", Float(1.05))])] },
+    FxPreset { id: "fxpreset.soft_focus", name: n_("Soft focus"), chain: &[("rveg.gaussian_blur", &[("radius", Float(12.0)), ("mix", Float(45.0))])] },
+    FxPreset { id: "fxpreset.crisp", name: n_("Crisp detail"), chain: &[("rveg.sharpen", &[("amount", Float(2.0)), ("radius", Float(1.2))])] },
+    FxPreset { id: "fxpreset.bloom", name: n_("Bloom"), chain: &[("rveg.glow", &[("threshold", Float(0.55)), ("intensity", Float(1.4)), ("radius", Float(45.0))])] },
+    FxPreset { id: "fxpreset.subtle_vignette", name: n_("Subtle vignette"), chain: &[("rveg.vignette", &[("amount", Float(0.35)), ("radius", Float(0.85)), ("softness", Float(0.9))])] },
+    FxPreset { id: "fxpreset.censor", name: n_("Censor"), chain: &[("rveg.pixelate", &[("size", Float(28.0))])] },
+    FxPreset { id: "fxpreset.handheld", name: n_("Handheld camera"), chain: &[("rveg.shake", &[("amplitude", Float(5.0)), ("rotation", Float(0.8)), ("frequency", Float(1.5))])] },
+    FxPreset { id: "fxpreset.earthquake", name: n_("Earthquake"), chain: &[("rveg.shake", &[("amplitude", Float(28.0)), ("rotation", Float(3.0)), ("frequency", Float(14.0))])] },
+    // Styles.
+    FxPreset {
+        id: "fxpreset.old_photo",
+        name: n_("Old photo"),
+        chain: &[
+            ("rveg.sepia", &[("amount", Float(0.9))]),
+            ("rveg.brightness_contrast", &[("contrast", Float(-0.12)), ("brightness", Float(0.02))]),
+            ("rveg.vignette", &[("amount", Float(0.55)), ("radius", Float(0.7)), ("softness", Float(0.7))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.film_noir",
+        name: n_("Film noir"),
+        chain: &[
+            ("rveg.black_white", &[]),
+            ("rveg.brightness_contrast", &[("contrast", Float(0.35)), ("brightness", Float(-0.03))]),
+            ("rveg.vignette", &[("amount", Float(0.6)), ("radius", Float(0.65)), ("softness", Float(0.6))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.dreamy",
+        name: n_("Dreamy"),
+        chain: &[
+            ("rveg.glow", &[("threshold", Float(0.45)), ("intensity", Float(0.7)), ("radius", Float(30.0))]),
+            ("rveg.gaussian_blur", &[("radius", Float(6.0)), ("mix", Float(35.0))]),
+            ("rveg.color_corrector", &[("saturation", Float(0.9))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.faded_film",
+        name: n_("Faded film"),
+        chain: &[
+            ("rveg.brightness_contrast", &[("contrast", Float(-0.2))]),
+            ("rveg.color_corrector", &[("saturation", Float(0.75)), ("offset", Float(0.04)), ("tint", Color([1.0, 0.97, 0.9, 1.0]))]),
+            ("rveg.vignette", &[("amount", Float(0.25))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.punchy",
+        name: n_("Punchy"),
+        chain: &[
+            ("rveg.color_corrector", &[("saturation", Float(1.3))]),
+            ("rveg.brightness_contrast", &[("contrast", Float(0.18))]),
+            ("rveg.sharpen", &[("amount", Float(0.6)), ("radius", Float(1.5))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.bleach_bypass",
+        name: n_("Bleach bypass"),
+        chain: &[("rveg.black_white", &[("amount", Float(0.55))]), ("rveg.brightness_contrast", &[("contrast", Float(0.3))])],
+    },
+    FxPreset {
+        id: "fxpreset.day_for_night",
+        name: n_("Day for night"),
+        chain: &[
+            ("rveg.color_corrector", &[("gain", Float(0.55)), ("saturation", Float(0.6)), ("gamma", Float(0.85)), ("tint", Color([0.7, 0.82, 1.0, 1.0]))]),
+            ("rveg.brightness_contrast", &[("contrast", Float(0.1))]),
+            ("rveg.vignette", &[("amount", Float(0.45))]),
+        ],
+    },
+];
 
 fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
@@ -558,6 +686,8 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), all.len());
+        // The mix belongs to every effect: none declares a setting of that name.
+        assert!(all.iter().all(|f| f.info().params.iter().all(|s| s.id != MIX.id)));
         // With the default values, no effect panics.
         for fx in all {
             let mut f = checker();
@@ -637,6 +767,50 @@ mod tests {
         let mut a = Frame::filled(1, 1, Rgba::BLACK);
         run(&Invert, &mut a, &values([("amount", env.into())]), 0.25);
         assert!((a.get(0, 0).r - 0.25).abs() < 1e-6);
+    }
+
+    #[test]
+    fn presets_name_existing_effects_and_parameters() {
+        let all = builtin();
+        let mut ids: Vec<_> = FX_PRESETS.iter().map(|p| p.id).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), FX_PRESETS.len());
+        for preset in FX_PRESETS {
+            assert_eq!(preset.plugins().len(), preset.chain.len(), "{}", preset.id);
+            for (fx, values) in preset.chain {
+                let fx = all.iter().find(|f| f.info().id == *fx).unwrap_or_else(|| panic!("{}: {fx}", preset.id));
+                for (id, _) in *values {
+                    assert!(*id == MIX.id || fx.info().params.iter().any(|p| p.id == *id), "{}: {id}", preset.id);
+                }
+            }
+        }
+        // Each one changes the picture.
+        for preset in FX_PRESETS.iter().filter(|p| !p.id.ends_with("handheld") && !p.id.ends_with("earthquake")) {
+            let mut f = Frame::from_fn(32, 32, |x, y| Rgba::rgb(x as f32 / 31.0, y as f32 / 31.0, 0.4));
+            let before = f.clone();
+            for r in preset.plugins() {
+                let fx = all.iter().find(|f| f.info().id == r.plugin).unwrap();
+                let ctx = FxContext::at(Time::ZERO);
+                apply_mixed(fx.as_ref(), &mut f, &Params::new(fx.info().params, &r.params), &ctx, mix_at(&r.params, ctx.time));
+            }
+            assert_ne!(f, before, "{}", preset.id);
+        }
+    }
+
+    #[test]
+    fn the_mix_blends_the_effect_with_the_picture_it_receives() {
+        let black = Frame::filled(2, 2, Rgba::BLACK);
+        assert_eq!(mix_at(&ParamValues::new(), Time::ZERO), 1.0);
+        let v = values([("mix", 25.0.into())]);
+        let mix = mix_at(&v, Time::ZERO);
+        let mut f = black.clone();
+        apply_mixed(&Invert, &mut f, &Params::new(Invert::INFO.params, &v), &FxContext::at(Time::ZERO), mix);
+        assert!((f.get(0, 0).r - 0.25).abs() < 1e-6 && f.get(0, 0).a == 1.0);
+        // At 0 %, the effect does not even run.
+        let mut f = black.clone();
+        apply_mixed(&Invert, &mut f, &Params::new(Invert::INFO.params, &v), &FxContext::at(Time::ZERO), 0.0);
+        assert_eq!(f, black);
     }
 
     #[test]

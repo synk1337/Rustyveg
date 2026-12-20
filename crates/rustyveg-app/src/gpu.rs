@@ -44,7 +44,7 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 20] = [
+const KERNELS: [&str; 21] = [
     "downscale",
     "place",
     "gain",
@@ -65,6 +65,7 @@ const KERNELS: [&str; 20] = [
     "fx_pixelate_blocks",
     "fx_pixelate_fill",
     "fx_shake",
+    "fx_mix",
 ];
 
 /// Graphics APIs to try in turn, for the window (`window`: OpenGL too, as a last resort) and
@@ -775,14 +776,26 @@ impl Exec<'_> {
                 }
                 _ => self.on_cpu(*input, |f| op.apply_with(f, view)),
             },
-            Node::Fx { input, fx, params, ctx } => {
+            Node::Fx { input, fx, params, ctx, mix } => {
                 let p = Params::new(fx.info().params, &params);
                 match fx.kernel(&p, &ctx) {
-                    Some(k) => {
+                    Some(k) if mix >= 1.0 => {
                         let a = self.exec(*input)?;
                         self.fx(k, a)
                     }
-                    None => self.on_cpu(*input, |f| fx.apply(f, &p, &ctx)),
+                    // Mixed: the picture received is kept, then blended with the result.
+                    Some(k) => {
+                        let a = self.exec(*input)?;
+                        let before = self.alloc(a.w, a.h)?;
+                        self.pass("gain", &before, Some(&a), None, &[1.0], &[]);
+                        let after = self.fx(k, a)?;
+                        let out = self.alloc(after.w, after.h)?;
+                        self.pass("fx_mix", &out, Some(&before), Some(&after), &[mix], &[]);
+                        self.free(before);
+                        self.free(after);
+                        Ok(out)
+                    }
+                    None => self.on_cpu(*input, |f| rveg_video::fx::apply_mixed(fx.as_ref(), f, &p, &ctx, mix)),
                 }
             }
             Node::Place { input, rect, stretch, width, height } => {
@@ -1435,6 +1448,11 @@ mod tests {
             p.video_tracks[0].events[0].fx = vec![PluginRef::new(id, params)];
             compare(&g, &p, s(0.6), Quality::FULL, TIGHT, id);
             compare(&g, &p, s(0.6), Quality::preview(0.5), TIGHT, &format!("{id} at preview ½"));
+        }
+        // Mixed with the picture they receive, on the GPU and on the processor (timecode).
+        for id in ["rveg.glow", "rveg.shake", "rveg.timecode"] {
+            p.video_tracks[0].events[0].fx = vec![PluginRef::new(id, values([("mix", 40.0.into())]))];
+            compare(&g, &p, s(0.6), Quality::FULL, TIGHT, &format!("{id} mixed at 40 %"));
         }
         // On the track and the output too.
         p.video_tracks[0].events[0].fx.clear();

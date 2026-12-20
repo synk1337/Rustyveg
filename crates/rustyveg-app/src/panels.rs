@@ -15,11 +15,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, tab: Tab) {
     ui.add_space(4.0);
     match tab {
         Tab::Media => media(ui, st),
-        Tab::Effects => {
-            hint(ui, tr!("Drag an effect onto an event, onto the track header (empty area of a track), or outside the tracks for the video output."));
-            let infos: Vec<&'static PluginInfo> = st.rt.registry.video_fx.iter().map(|f| f.info()).collect();
-            plugin_list(ui, &infos, Payload::VideoFx);
-        }
+        Tab::Effects => crate::fx_library::show(ui, st),
         Tab::Transitions => crate::library::show(ui, st),
         Tab::AudioFx => {
             hint(ui, tr!("Drag an effect onto an audio track, or outside the tracks for the master bus."));

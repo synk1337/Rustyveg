@@ -1096,6 +1096,15 @@ fn smear(@builtin(global_invocation_id) id: vec3<u32>) {
 
 // --- Video effects (`fx`) --------------------------------------------------------------------
 
+/// Mix of an effect (`fx::apply_mixed`): `img_a` (the picture it received) blended with
+/// `img_b` (its result) by K.
+@compute @workgroup_size(16, 16)
+fn fx_mix(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    img_out[i] = img_a[i] + (img_b[i] - img_a[i]) * pf(K);
+}
+
 /// Straight color c' = M·c + o (brightness and contrast, black and white, sepia, negative).
 /// K..K+9: M row by row; K+9..K+12: o.
 @compute @workgroup_size(16, 16)

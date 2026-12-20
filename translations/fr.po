@@ -132,7 +132,7 @@ msgstr "Une forme libre : glissez ses sommets dans l'aperçu"
 msgid "A night shot in broad daylight: dark, bluish, low saturation."
 msgstr "Une nuit tournée en plein jour : sombre, bleutée, peu saturée."
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "A preset of this name exists: it will be replaced"
 msgstr "Un préréglage porte déjà ce nom : il sera remplacé"
 
@@ -180,7 +180,7 @@ msgstr "Ajouter une piste audio"
 msgid "Add audio track"
 msgstr "Ajouter une piste audio"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/timeline.rs
 msgid "Add effect"
 msgstr "Ajouter un effet"
 
@@ -216,7 +216,7 @@ msgstr "Ajouter un média"
 msgid "Add media files"
 msgstr "Ajouter des médias"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs
 msgid "Add output effect"
 msgstr "Ajouter un effet de sortie"
 
@@ -236,7 +236,7 @@ msgstr "Ajouter un bruitage"
 msgid "Add the default transition: on both ends of the selected video clips, or at the cursor"
 msgstr "Ajouter la transition par défaut : aux deux extrémités des clips vidéo sélectionnés, ou au curseur"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Add to favorites"
 msgstr "Ajouter aux favoris"
 
@@ -248,7 +248,7 @@ msgstr "Ajouter à ce groupe"
 msgid "Add track"
 msgstr "Ajouter une piste"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/timeline.rs
 msgid "Add track effect"
 msgstr "Ajouter un effet de piste"
 
@@ -279,6 +279,12 @@ msgstr "Fondu additif"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Adds the frame at the cursor, with the clip's grade (Ctrl+Alt+G)"
 msgstr "Ajoute l'image au curseur, avec l'étalonnage du clip (Ctrl+Alt+G)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Adds the {n} copied effect at the end of this chain"
+msgid_plural "Adds the {n} copied effects at the end of this chain"
+msgstr[0] "Ajoute l'effet copié à la fin de cette chaîne"
+msgstr[1] "Ajoute les {n} effets copiés à la fin de cette chaîne"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust it (handles in the preview)"
@@ -311,6 +317,10 @@ msgstr "Tous les fichiers"
 #: crates/rustyveg-app/src/dock.rs
 msgid "All on the right"
 msgstr "Tout à droite"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "All these effects, in this order and with these settings, become a tile of the Video FX library"
+msgstr "Tous ces effets, dans cet ordre et avec ces réglages, deviennent une vignette de la bibliothèque Effets vidéo"
 
 #: crates/rveg-engine/src/edit.rs
 msgid "All tracks and markers"
@@ -384,9 +394,17 @@ msgstr "Appliquer un look"
 msgid "Apply to every cut"
 msgstr "Appliquer à toutes les coupes"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Apply to the selected clips"
 msgstr "Appliquer aux clips sélectionnés"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Apply to the video output"
+msgstr "Appliquer à la sortie vidéo"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Apply to the video track"
+msgstr "Appliquer à la piste vidéo"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Area {number}"
@@ -552,7 +570,7 @@ msgstr "Noir et blanc viré au brun chaud."
 msgid "Blades"
 msgstr "Pales"
 
-#: crates/rveg-video/src/looks.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Bleach bypass"
 msgstr "Sans blanchiment"
 
@@ -567,6 +585,10 @@ msgstr "Taille des blocs"
 #: crates/rveg-video/src/looks.rs
 msgid "Blockbuster"
 msgstr "Blockbuster"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Bloom"
+msgstr "Éclat"
 
 #: crates/rveg-video/src/color.rs
 msgid "Blue"
@@ -703,6 +725,10 @@ msgstr "Capture de l'aperçu dans la galerie…"
 #: crates/rveg-video/src/transition.rs
 msgid "Cell size"
 msgstr "Taille des cellules"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Censor"
+msgstr "Censure"
 
 #: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "Center"
@@ -988,11 +1014,19 @@ msgstr "Facteur de qualité constante (CRF) : plus il est bas, plus l'image est 
 msgid "Contrast"
 msgstr "Contraste"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Cool"
+msgstr "Froid"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Cool leak"
 msgstr "Fuite de lumière froide"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Copies these effects with their settings, to paste them on other clips, tracks or the output"
+msgstr "Copie ces effets avec leurs réglages, pour les coller sur d'autres clips, pistes ou la sortie"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Copy"
 msgstr "Copier"
 
@@ -1003,6 +1037,10 @@ msgstr "Copier l'étalonnage"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Copy the selected events"
 msgstr "Copier les événements sélectionnés"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Copy this effect"
+msgstr "Copier cet effet"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Copy this grade"
@@ -1055,6 +1093,10 @@ msgstr "Tourbillon antihoraire"
 #: crates/rveg-video/src/transition.rs
 msgid "Cover flow"
 msgstr "Défilé de pochettes"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Crisp detail"
+msgstr "Détails nets"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Crop to remove the bars"
@@ -1160,7 +1202,7 @@ msgstr "Amortissement"
 msgid "Dark areas first"
 msgstr "Zones sombres d'abord"
 
-#: crates/rveg-video/src/looks.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Day for night"
 msgstr "Nuit américaine"
 
@@ -1216,7 +1258,7 @@ msgstr "Supprimer le repère"
 msgid "Delete point"
 msgstr "Supprimer le point"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
 msgstr "Supprimer le préréglage"
 
@@ -1336,6 +1378,24 @@ msgstr "Pois tous ensemble"
 msgid "Double-click the curve to add a point"
 msgstr "Double-cliquez sur la courbe pour ajouter un point"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Double-click: adds it to the video output"
+msgstr "Double-clic : l'ajoute à la sortie vidéo"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Double-click: adds it to the {n} selected clip"
+msgid_plural "Double-click: adds it to the {n} selected clips"
+msgstr[0] "Double-clic : l'ajoute au clip sélectionné"
+msgstr[1] "Double-clic : l'ajoute aux {n} clips sélectionnés"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Double-click: adds it to video track {number}"
+msgstr "Double-clic : l'ajoute à la piste vidéo {number}"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Double-click: adds it to “{name}”"
+msgstr "Double-clic : l'ajoute à « {name} »"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Double-click: compare in the preview"
 msgstr "Double-clic : comparer dans l'aperçu"
@@ -1399,10 +1459,6 @@ msgstr "Glisser un bord : le même contenu sur une nouvelle durée (le débit ch
 #: crates/rustyveg-app/src/panels.rs
 msgid "Drag an effect onto an audio track, or outside the tracks for the master bus."
 msgstr "Glissez un effet sur une piste audio, ou hors des pistes pour le bus maître."
-
-#: crates/rustyveg-app/src/panels.rs
-msgid "Drag an effect onto an event, onto the track header (empty area of a track), or outside the tracks for the video output."
-msgstr "Glissez un effet sur un événement, sur l'en-tête de piste (zone vide d'une piste) ou hors des pistes pour la sortie vidéo."
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag an event to another cut: the clips change order, with no gap · edges: ripple trim."
@@ -1472,6 +1528,10 @@ msgstr "Glisser : monter / descendre · double-clic : ajouter un point"
 msgid "Draw a region first (strip above the ruler, or I and O)"
 msgstr "Tracez d'abord une région (bande au-dessus de la règle, ou I et O)"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Dreamy"
+msgstr "Onirique"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Dreamy blur"
 msgstr "Flou onirique"
@@ -1516,7 +1576,7 @@ msgstr "Égalisation"
 msgid "Earlier in the chain"
 msgstr "Plus tôt dans la chaîne"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Earthquake"
 msgstr "Tremblement de terre"
 
@@ -1672,6 +1732,10 @@ msgstr "Événements sur la piste du dessous"
 msgid "Every cut and overlap of the selected video track, or of all the video tracks"
 msgstr "Toutes les coupes et tous les chevauchements de la piste vidéo sélectionnée, ou de toutes les pistes vidéo"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Every effect is shown on the clip it would go on, at the timeline cursor"
+msgstr "Chaque effet est montré sur le clip où il irait, au curseur de la timeline"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
 msgstr "Chaque transition se joue sur les deux clips de la coupe la plus proche du curseur de la timeline (sur la piste vidéo sélectionnée, si elle en a une)"
@@ -1780,6 +1844,10 @@ msgstr "Fondu de sortie"
 msgid "Faded"
 msgstr "Délavé"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Faded film"
+msgstr "Film délavé"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Fades"
 msgstr "Fondus"
@@ -1808,7 +1876,7 @@ msgstr "Zoom avant rapide, ou sur la région"
 msgid "Fast zoom out"
 msgstr "Zoom arrière rapide"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Favorites"
 msgstr "Favoris"
 
@@ -1835,6 +1903,10 @@ msgstr "Bouche les petits trous dans la zone choisie"
 #: crates/rveg-video/src/transition.rs
 msgid "Film burn"
 msgstr "Pellicule brûlée"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Film noir"
+msgstr "Film noir"
 
 #: crates/rveg-video/src/color.rs
 msgid "Filmic (soft highlights)"
@@ -2122,6 +2194,10 @@ msgstr "HDR : export en HEVC ou ProRes, Rec.2020 en 10 bits. Titres et sources S
 msgid "Hand color"
 msgstr "Couleur de l'aiguille"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Handheld camera"
+msgstr "Caméra à l'épaule"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Hatching in the preview over clipped highlights (≥ 98%)"
 msgstr "Hachures dans l'aperçu sur les hautes lumières écrêtées (≥ 98 %)"
@@ -2209,6 +2285,10 @@ msgstr "Nid d'abeille depuis le centre"
 #: crates/rveg-video/src/transition.rs
 msgid "Horizontal"
 msgstr "Horizontale"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
+msgstr "Survolez un effet pour le voir dans l'aperçu. Faites-le glisser sur un clip, un en-tête de piste ou hors des pistes (sortie vidéo). Clic droit : plus d'options."
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "How to read the source: standard video, HDR, or your camera's log"
@@ -2537,6 +2617,10 @@ msgstr "Gauche"
 #: crates/rveg-video/src/transition.rs
 msgid "Left and right"
 msgstr "À gauche et à droite"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Left of the mouse: without it · double-click: apply it"
+msgstr "À gauche de la souris : sans lui · double-clic : l'appliquer"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Left, editing: media, transitions and effects to add; the clip's properties, effect settings and Pan/Crop. Right, finishing: color, mixer and gallery together, scopes always visible below."
@@ -2880,7 +2964,7 @@ msgstr "Tons moyens"
 msgid "Minimize / restore tracks"
 msgstr "Pistes réduites au minimum / rétablies"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Mix"
 msgstr "Mélange"
 
@@ -3016,7 +3100,7 @@ msgstr "Muette : la piste ne joue plus"
 msgid "Muted"
 msgstr "Muette"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
 msgstr "Mes préréglages"
 
@@ -3024,7 +3108,7 @@ msgstr "Mes préréglages"
 msgid "Name"
 msgstr "Nom"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Name of the preset:"
 msgstr "Nom du préréglage :"
 
@@ -3096,6 +3180,10 @@ msgstr "Piste suivante"
 msgid "No audio tracks"
 msgstr "Aucune piste audio"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "No clip at the cursor: sample picture"
+msgstr "Aucun clip au curseur : image d'exemple"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "No cut between video clips there"
 msgstr "Pas de coupe entre clips vidéo à cet endroit"
@@ -3103,6 +3191,10 @@ msgstr "Pas de coupe entre clips vidéo à cet endroit"
 #: crates/rustyveg-app/src/library.rs
 msgid "No cut between video clips: sample pictures"
 msgstr "Aucune coupe entre clips vidéo : images d'exemple"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "No effect matches “{query}”"
+msgstr "Aucun effet ne correspond à « {query} »"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No effects."
@@ -3255,6 +3347,10 @@ msgstr "Hors ligne : {error}"
 #: crates/rveg-video/src/fx.rs
 msgid "Offset"
 msgstr "Décalage"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Old photo"
+msgstr "Vieille photo"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "On both ends of each selected video clip: its cuts and overlaps, and from or to black where nothing touches it"
@@ -3430,7 +3526,7 @@ msgstr "Panneaux : glisser un onglet par son titre pour le ranger ailleurs ou le
 msgid "Parametric EQ"
 msgstr "Égaliseur paramétrique"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Paste"
 msgstr "Coller"
 
@@ -3594,13 +3690,17 @@ msgstr "Copie portable : ouvre la page de la version"
 msgid "Position"
 msgstr "Position"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preset “{name}” deleted"
 msgstr "Préréglage « {name} » supprimé"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Preset “{name}” saved in the Transitions library"
 msgstr "Préréglage « {name} » enregistré dans la bibliothèque « Transitions »"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Preset “{name}” saved in the Video FX library"
+msgstr "Préréglage « {name} » enregistré dans la bibliothèque Effets vidéo"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Presets"
@@ -3614,7 +3714,11 @@ msgstr "Aperçu"
 msgid "Preview (½)"
 msgstr "Aperçu (½)"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Preview of “{name}” · double-click the tile to apply it"
+msgstr "Aperçu de « {name} » · double-cliquez sur la vignette pour l'appliquer"
+
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preview on"
 msgstr "Aperçu sur"
 
@@ -3717,6 +3821,10 @@ msgstr "Recul"
 #: crates/rveg-video/src/transition.rs
 msgid "Punch zoom"
 msgstr "Zoom percutant"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Punchy"
+msgstr "Percutant"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Push"
@@ -4002,7 +4110,7 @@ msgstr "Retirer l'étalonnage"
 msgid "Remove envelope"
 msgstr "Retirer l'enveloppe"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Remove from favorites"
 msgstr "Retirer des favoris"
 
@@ -4200,6 +4308,10 @@ msgstr "Revenir au fondu enchaîné"
 msgid "Right"
 msgstr "Droite"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Right-click: copy it, save it as a preset"
+msgstr "Clic droit : le copier, l'enregistrer comme préréglage"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Ripple"
 msgstr "Ondulation"
@@ -4318,6 +4430,10 @@ msgstr "SOURCE (S)"
 msgid "SPEED (%)"
 msgstr "VITESSE (%)"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Sample"
+msgstr "Exemple"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Sample rate"
 msgstr "Fréquence audio"
@@ -4342,7 +4458,7 @@ msgstr "Saturation / Saturation"
 msgid "Saturation range (left: grays)"
 msgstr "Plage de saturation (à gauche : les gris)"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/library.rs
 msgid "Save"
 msgstr "Enregistrer"
 
@@ -4385,6 +4501,10 @@ msgstr "Oscilloscopes"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Screen"
 msgstr "Écran"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Search effects"
+msgstr "Rechercher un effet"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Search transitions"
@@ -4678,6 +4798,10 @@ msgstr "Accroche aux bords, au curseur et aux repères (Maj pour l'ignorer)"
 msgid "Soft cinema"
 msgstr "Ciné doux"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Soft focus"
+msgstr "Flou artistique"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Soft iris"
 msgstr "Iris adouci"
@@ -4874,9 +4998,17 @@ msgstr "Stroboscope"
 msgid "Strong ease"
 msgstr "Amorti prononcé"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Styles"
+msgstr "Styles"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Stylize"
 msgstr "Stylisation"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Subtle vignette"
+msgstr "Vignettage discret"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Summer"
@@ -4937,6 +5069,10 @@ msgstr "La correction de base : source, roues, réglages, courbes, LUT"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The blacks (white doesn't move)"
 msgstr "Les noirs (le blanc ne bouge pas)"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "The clip"
+msgstr "Le clip"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The clip's whole video track"
@@ -5022,6 +5158,10 @@ msgstr "La zone choisie en couleur, le reste en gris"
 msgid "The selected clip, otherwise the one under the cursor"
 msgstr "Le clip sélectionné, sinon celui vu sous le curseur"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "The selected track, or that of the selected clip or of the clip at the cursor"
+msgstr "La piste sélectionnée, ou celle du clip sélectionné ou du clip au curseur"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
 msgstr "Les blancs (le noir ne bouge pas)"
@@ -5029,6 +5169,10 @@ msgstr "Les blancs (le noir ne bouge pas)"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whole image, in log (like exposure and tint combined)"
 msgstr "Toute l'image, en log (comme l'exposition et la teinte réunies)"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "The whole picture, after the tracks"
+msgstr "L'image entière, après les pistes"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The whole source visible, with bars if needed"
@@ -5556,6 +5700,10 @@ msgstr "Vignettage"
 msgid "Vintage photo: gray blacks, faded colors, greenish shadows, warm highlights."
 msgstr "Photo vintage : noirs gris, couleurs passées, ombres verdâtres, lumières chaudes."
 
+#: crates/rveg-video/src/fx.rs
+msgid "Vivid"
+msgstr "Éclatant"
+
 #: crates/rveg-video/src/looks.rs
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "Couleurs vives sans brûler les peaux (vibrance), contraste franc."
@@ -5583,6 +5731,10 @@ msgstr "Enveloppe de volume (opacité en vidéo)"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "W"
 msgstr "Larg."
+
+#: crates/rveg-video/src/fx.rs
+msgid "Warm"
+msgstr "Chaud"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Warm (+) or cool (−). The eyedropper sets it from a gray"
@@ -6368,6 +6520,12 @@ msgstr "{name} : {error}"
 msgid "{next}: next tool · {prev}: previous tool · {normal}: Normal tool"
 msgstr "{next} : outil suivant · {prev} : outil précédent · {normal} : outil Normal"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{n} effect copied"
+msgid_plural "{n} effects copied"
+msgstr[0] "{n} effet copié"
+msgstr[1] "{n} effets copiés"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} envelope point deleted"
 msgid_plural "{n} envelope points deleted"
@@ -6566,7 +6724,7 @@ msgstr "« {name} »"
 msgid "“{name}” added to the audio track"
 msgstr "« {name} » ajouté à la piste audio"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the event"
 msgstr "« {name} » ajouté à l'événement"
 
@@ -6578,13 +6736,23 @@ msgstr "« {name} » ajouté au bus maître"
 msgid "“{name}” added to the timeline"
 msgstr "« {name} » ajouté à la timeline"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the track"
 msgstr "« {name} » ajouté à la piste"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the video output"
 msgstr "« {name} » ajouté à la sortie vidéo"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "“{name}” added to {n} clip"
+msgid_plural "“{name}” added to {n} clips"
+msgstr[0] "« {name} » ajouté à {n} clip"
+msgstr[1] "« {name} » ajouté à {n} clips"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "“{name}” copied: Paste adds it to another chain"
+msgstr "« {name} » copié : Coller l'ajoute à une autre chaîne"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” has been modified."

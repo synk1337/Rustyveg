@@ -35,7 +35,7 @@ mod commands;
 #[derive(Clone, Debug)]
 pub enum Payload {
     Media(Id),
-    VideoFx(&'static str),
+    VideoFx(crate::fx_library::Pick),
     AudioFx(&'static str),
     Transition(crate::library::Pick),
 }
@@ -115,13 +115,17 @@ pub struct State {
     pub trim_edge: Option<(Id, bool)>,
     /// Transitions library: favorites, presets, thumbnails (kept from one project to the next).
     pub library: crate::library::Library,
+    /// Video FX library: favorites, presets, thumbnails, the effect shown in the preview.
+    pub fx_library: crate::fx_library::FxLibrary,
+    /// Effects copied in the Effects panel (kept from one project to the next).
+    pub fx_clipboard: Vec<rveg_core::PluginRef>,
     /// Edit tool of the timeline (toolbar, D / Shift+D / Ctrl+D), and the Normal tool's mode.
     pub tool: Tool,
     pub mode: Mode,
 }
 
 impl State {
-    fn new(doc: Document) -> State {
+    pub(crate) fn new(doc: Document) -> State {
         let rt = runtime_for(&doc);
         // Render region and cursor restored as saved with the project.
         let view = doc.view;
@@ -159,6 +163,8 @@ impl State {
             tracking: Default::default(),
             trim_edge: None,
             library: Default::default(),
+            fx_library: Default::default(),
+            fx_clipboard: Vec::new(),
             tool: Tool::Normal,
             mode: Mode::Normal,
         }
@@ -582,8 +588,10 @@ impl App {
     /// (adjusted window), `trackfwd`, `trackback`, `trackone` (track that window), `mask`,
     /// `matte` (mask view), `curve:N`; transitions: `transitions` (library tab), `tsearch:TEXT`,
     /// `tfav:KEY` (favorite), `split` (the selection at the cursor), `tapply:KEY` (a library tile
-    /// at the cursor), `tdefault:KEY` (the default transition), `tadd` (what T does). Paths must
-    /// not contain spaces.
+    /// at the cursor), `tdefault:KEY` (the default transition), `tadd` (what T does); video FX:
+    /// `effects` (library tab), `fxsearch:TEXT`, `fxfav:KEY`, `fxsample` (thumbnails on the sample
+    /// picture), `fxhover:KEY` (the preview shows a tile), `fxapply:KEY` (what a double-click on
+    /// it does). Paths must not contain spaces.
     fn with_setup(mut self, ctx: &egui::Context, setup: String) -> App {
         for token in setup.split_whitespace() {
             let (k, v) = token.split_once(':').unwrap_or((token, ""));
@@ -679,6 +687,12 @@ impl App {
                 "tapply" => crate::library::apply_key(&mut self.st, v),
                 "tdefault" => self.st.library.set_default(v),
                 "tadd" => crate::library::add_default(&mut self.st),
+                "effects" => self.st.show_tab(Tab::Effects),
+                "fxsearch" => self.st.fx_library.search_for(v),
+                "fxfav" => self.st.fx_library.favorite(v),
+                "fxsample" => self.st.fx_library.preview_on_sample(),
+                "fxhover" => crate::fx_library::audition_key(&mut self.st, v),
+                "fxapply" => crate::fx_library::apply_key(&mut self.st, v),
                 "solo" => {
                     self.st.doc.edit(n_("Solo"), |p| p.audio_tracks.get_mut(n).into_iter().for_each(|t| t.solo = true));
                 }
@@ -720,9 +734,13 @@ impl App {
     fn replace_document(&mut self, doc: Document) {
         self.playback.stop();
         let library = std::mem::take(&mut self.st.library);
+        let fx_library = std::mem::take(&mut self.st.fx_library);
+        let fx_clipboard = std::mem::take(&mut self.st.fx_clipboard);
         let (tool, mode) = (self.st.tool, self.st.mode);
         self.st = State::new(doc);
         self.st.library = library;
+        self.st.fx_library = fx_library;
+        self.st.fx_clipboard = fx_clipboard;
         (self.st.tool, self.st.mode) = (tool, mode);
         self.match_offer = None;
         self.regions.clear();
@@ -1280,6 +1298,7 @@ impl App {
         if !self.playback.is_playing() && self.st.pick.is_none() {
             crate::library::center_overlay(ui, &mut self.st, img);
         }
+        crate::fx_library::audition_overlay(ui, &self.st, img);
         ui.add_space(5.0);
         self.transport(ui, frame);
     }
@@ -1695,7 +1714,18 @@ impl eframe::App for App {
         // Comparison with a gallery frame: the render is whole, the frame is placed on top of it.
         let compare = self.st.compare.filter(|_| self.st.compare_ref.is_none());
         let quality = Quality { compare, mask_view, ..self.quality.quality() };
-        self.preview.set_content(revision, quality, || (project, rt));
+        // A tile of the Video FX library hovered a moment: the preview shows its effects.
+        match crate::fx_library::audition(&self.st, ctx.cumulative_frame_nr()) {
+            Some((key, target, pick)) => {
+                let base = &self.st.doc.project;
+                self.preview.set_content(revision ^ key, quality, || {
+                    let mut p = base.clone();
+                    crate::fx_library::add_to(&mut p, &target, &pick.chain);
+                    (Arc::new(p), rt)
+                });
+            }
+            None => self.preview.set_content(revision, quality, || (project, rt)),
+        }
         let rate = self.st.doc.project.settings.frame_rate;
         let current = rate.frame_at(snap_to_frame(self.st.cursor, rate));
         let frames: Vec<i64> = if self.playback.is_playing() {

@@ -160,7 +160,7 @@ msgstr "自由な形状：プレビュー上で頂点をドラッグします"
 msgid "A night shot in broad daylight: dark, bluish, low saturation."
 msgstr "昼間に撮影した夜のシーン：暗く、青みがかった低彩度の映像。"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "A preset of this name exists: it will be replaced"
 msgstr "同じ名前のプリセットがあります：置き換えられます"
 
@@ -208,7 +208,7 @@ msgstr "オーディオトラックを追加"
 msgid "Add audio track"
 msgstr "オーディオトラックを追加"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/timeline.rs
 msgid "Add effect"
 msgstr "エフェクトを追加"
 
@@ -244,7 +244,7 @@ msgstr "メディアファイルを追加"
 msgid "Add media files"
 msgstr "メディアファイルを追加"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs
 msgid "Add output effect"
 msgstr "出力エフェクトを追加"
 
@@ -264,7 +264,7 @@ msgstr "効果音を追加"
 msgid "Add the default transition: on both ends of the selected video clips, or at the cursor"
 msgstr "デフォルトのトランジションを追加：選択したビデオクリップの両端、またはカーソル位置に"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Add to favorites"
 msgstr "お気に入りに追加"
 
@@ -276,7 +276,7 @@ msgstr "このグループに追加"
 msgid "Add track"
 msgstr "トラックを追加"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/timeline.rs
 msgid "Add track effect"
 msgstr "トラックエフェクトを追加"
 
@@ -307,6 +307,11 @@ msgstr "加算ディゾルブ"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Adds the frame at the cursor, with the clip's grade (Ctrl+Alt+G)"
 msgstr "カーソル位置のフレームをクリップのグレードと共に追加します（Ctrl+Alt+G）"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Adds the {n} copied effect at the end of this chain"
+msgid_plural "Adds the {n} copied effects at the end of this chain"
+msgstr[0] "コピーした {n} 個のエフェクトをこのチェーンの最後に追加します"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust it (handles in the preview)"
@@ -339,6 +344,10 @@ msgstr "すべてのファイル"
 #: crates/rustyveg-app/src/dock.rs
 msgid "All on the right"
 msgstr "すべて右側"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "All these effects, in this order and with these settings, become a tile of the Video FX library"
+msgstr "これらのエフェクトすべてが、この順序と設定のまま、ビデオ FX ライブラリのタイルになります"
 
 #: crates/rveg-engine/src/edit.rs
 msgid "All tracks and markers"
@@ -412,9 +421,17 @@ msgstr "ルックを適用"
 msgid "Apply to every cut"
 msgstr "すべてのカット点に適用"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Apply to the selected clips"
 msgstr "選択したクリップに適用"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Apply to the video output"
+msgstr "ビデオ出力に適用"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Apply to the video track"
+msgstr "ビデオトラックに適用"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Area {number}"
@@ -580,7 +597,7 @@ msgstr "暖かいブラウンに調色した白黒。"
 msgid "Blades"
 msgstr "羽根の数"
 
-#: crates/rveg-video/src/looks.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Bleach bypass"
 msgstr "ブリーチバイパス"
 
@@ -595,6 +612,10 @@ msgstr "ブロックサイズ"
 #: crates/rveg-video/src/looks.rs
 msgid "Blockbuster"
 msgstr "ブロックバスター"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Bloom"
+msgstr "ブルーム"
 
 #: crates/rveg-video/src/color.rs
 msgid "Blue"
@@ -731,6 +752,10 @@ msgstr "プレビューをギャラリーにキャプチャ中…"
 #: crates/rveg-video/src/transition.rs
 msgid "Cell size"
 msgstr "セルのサイズ"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Censor"
+msgstr "モザイク"
 
 #: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "Center"
@@ -1016,11 +1041,19 @@ msgstr "固定レートファクター（CRF）：値が低いほど画質は忠
 msgid "Contrast"
 msgstr "コントラスト"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Cool"
+msgstr "クール"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Cool leak"
 msgstr "クールなライトリーク"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Copies these effects with their settings, to paste them on other clips, tracks or the output"
+msgstr "これらのエフェクトを設定ごとコピーし、他のクリップ、トラック、出力に貼り付けられるようにします"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Copy"
 msgstr "コピー"
 
@@ -1031,6 +1064,10 @@ msgstr "カラーグレードをコピー"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Copy the selected events"
 msgstr "選択したイベントをコピー"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Copy this effect"
+msgstr "このエフェクトをコピー"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Copy this grade"
@@ -1083,6 +1120,10 @@ msgstr "反時計回りの渦"
 #: crates/rveg-video/src/transition.rs
 msgid "Cover flow"
 msgstr "カバーフロー"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Crisp detail"
+msgstr "くっきりディテール"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Crop to remove the bars"
@@ -1188,7 +1229,7 @@ msgstr "ダンピング"
 msgid "Dark areas first"
 msgstr "暗い部分から"
 
-#: crates/rveg-video/src/looks.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Day for night"
 msgstr "デイ・フォー・ナイト"
 
@@ -1244,7 +1285,7 @@ msgstr "マーカーを削除"
 msgid "Delete point"
 msgstr "ポイントを削除"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
 msgstr "プリセットを削除"
 
@@ -1364,6 +1405,23 @@ msgstr "ドット一斉"
 msgid "Double-click the curve to add a point"
 msgstr "カーブをダブルクリックしてポイントを追加"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Double-click: adds it to the video output"
+msgstr "ダブルクリック：ビデオ出力に追加"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Double-click: adds it to the {n} selected clip"
+msgid_plural "Double-click: adds it to the {n} selected clips"
+msgstr[0] "ダブルクリック：選択中の {n} 個のクリップに追加"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Double-click: adds it to video track {number}"
+msgstr "ダブルクリック：ビデオトラック {number} に追加"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Double-click: adds it to “{name}”"
+msgstr "ダブルクリック：「{name}」に追加"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Double-click: compare in the preview"
 msgstr "ダブルクリック：プレビューで比較"
@@ -1427,10 +1485,6 @@ msgstr "端をドラッグ：同じ内容を新しい長さに（再生レート
 #: crates/rustyveg-app/src/panels.rs
 msgid "Drag an effect onto an audio track, or outside the tracks for the master bus."
 msgstr "エフェクトをオーディオトラックにドラッグします。トラックの外にドラッグするとマスターバスに適用されます。"
-
-#: crates/rustyveg-app/src/panels.rs
-msgid "Drag an effect onto an event, onto the track header (empty area of a track), or outside the tracks for the video output."
-msgstr "エフェクトをイベントやトラックヘッダー（トラックの空き領域）にドラッグします。トラックの外にドラッグするとビデオ出力に適用されます。"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag an event to another cut: the clips change order, with no gap · edges: ripple trim."
@@ -1500,6 +1554,10 @@ msgstr "ドラッグ：上下 · ダブルクリック：ポイントを追加"
 msgid "Draw a region first (strip above the ruler, or I and O)"
 msgstr "先に範囲を作成してください（ルーラー上の帯、または I と O）"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Dreamy"
+msgstr "ドリーミー"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Dreamy blur"
 msgstr "ドリーミーブラー"
@@ -1544,7 +1602,7 @@ msgstr "EQ"
 msgid "Earlier in the chain"
 msgstr "チェーンの前へ"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Earthquake"
 msgstr "地震"
 
@@ -1700,6 +1758,10 @@ msgstr "イベントを下のトラックへ"
 msgid "Every cut and overlap of the selected video track, or of all the video tracks"
 msgstr "選択したビデオトラック、またはすべてのビデオトラックのすべてのカット点と重なり"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Every effect is shown on the clip it would go on, at the timeline cursor"
+msgstr "各エフェクトは、適用先のクリップのタイムラインカーソル位置で表示されます"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
 msgstr "各トランジションは、タイムラインカーソルに最も近いカットの2つのクリップで再生されます(選択中のビデオトラックにカットがあればそのトラックで)"
@@ -1808,6 +1870,10 @@ msgstr "フェードアウト"
 msgid "Faded"
 msgstr "色あせ"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Faded film"
+msgstr "色あせたフィルム"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Fades"
 msgstr "フェード"
@@ -1836,7 +1902,7 @@ msgstr "高速ズームイン、または範囲にズーム"
 msgid "Fast zoom out"
 msgstr "高速ズームアウト"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Favorites"
 msgstr "お気に入り"
 
@@ -1863,6 +1929,10 @@ msgstr "選択領域の小さな穴を埋めます"
 #: crates/rveg-video/src/transition.rs
 msgid "Film burn"
 msgstr "フィルムバーン"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Film noir"
+msgstr "フィルム・ノワール"
 
 #: crates/rveg-video/src/color.rs
 msgid "Filmic (soft highlights)"
@@ -2148,6 +2218,10 @@ msgstr "HDR：HEVC または ProRes（Rec.2020、10 ビット）で書き出し�
 msgid "Hand color"
 msgstr "針の色"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Handheld camera"
+msgstr "手持ちカメラ"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Hatching in the preview over clipped highlights (≥ 98%)"
 msgstr "白飛びしたハイライト（≥ 98%）をプレビュー上に斜線で表示"
@@ -2235,6 +2309,10 @@ msgstr "中央からハニカム"
 #: crates/rveg-video/src/transition.rs
 msgid "Horizontal"
 msgstr "水平"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
+msgstr "エフェクトにカーソルを合わせるとプレビューに表示されます。クリップ、トラックヘッダー、またはトラックの外(ビデオ出力)にドラッグします。右クリック：その他。"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "How to read the source: standard video, HDR, or your camera's log"
@@ -2563,6 +2641,10 @@ msgstr "左"
 #: crates/rveg-video/src/transition.rs
 msgid "Left and right"
 msgstr "左右"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Left of the mouse: without it · double-click: apply it"
+msgstr "マウスの左側：適用前 · ダブルクリック：適用"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Left, editing: media, transitions and effects to add; the clip's properties, effect settings and Pan/Crop. Right, finishing: color, mixer and gallery together, scopes always visible below."
@@ -2905,7 +2987,7 @@ msgstr "ミッドトーン"
 msgid "Minimize / restore tracks"
 msgstr "トラックを最小化 / 元に戻す"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Mix"
 msgstr "ミックス"
 
@@ -3041,7 +3123,7 @@ msgstr "ミュート：トラックは再生されません"
 msgid "Muted"
 msgstr "ミュート中"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
 msgstr "マイプリセット"
 
@@ -3049,7 +3131,7 @@ msgstr "マイプリセット"
 msgid "Name"
 msgstr "名前"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Name of the preset:"
 msgstr "プリセット名："
 
@@ -3121,6 +3203,10 @@ msgstr "次のトラック"
 msgid "No audio tracks"
 msgstr "オーディオトラックがありません"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "No clip at the cursor: sample picture"
+msgstr "カーソル位置にクリップがありません：サンプル画像"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "No cut between video clips there"
 msgstr "そこにはビデオクリップ間のカット点がありません"
@@ -3128,6 +3214,10 @@ msgstr "そこにはビデオクリップ間のカット点がありません"
 #: crates/rustyveg-app/src/library.rs
 msgid "No cut between video clips: sample pictures"
 msgstr "ビデオクリップ間にカットがありません：サンプル画像"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "No effect matches “{query}”"
+msgstr "「{query}」に一致するエフェクトはありません"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No effects."
@@ -3280,6 +3370,10 @@ msgstr "オフライン：{error}"
 #: crates/rveg-video/src/fx.rs
 msgid "Offset"
 msgstr "オフセット"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Old photo"
+msgstr "古い写真"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "On both ends of each selected video clip: its cuts and overlaps, and from or to black where nothing touches it"
@@ -3454,7 +3548,7 @@ msgstr "パネル：タブをタイトル部分でドラッグして別の場所
 msgid "Parametric EQ"
 msgstr "パラメトリック EQ"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Paste"
 msgstr "貼り付け"
 
@@ -3616,13 +3710,17 @@ msgstr "ポータブル版：リリースページを開きます"
 msgid "Position"
 msgstr "位置"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preset “{name}” deleted"
 msgstr "プリセット「{name}」を削除しました"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Preset “{name}” saved in the Transitions library"
 msgstr "プリセット「{name}」を「トランジション」ライブラリに保存しました"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Preset “{name}” saved in the Video FX library"
+msgstr "プリセット「{name}」をビデオ FX ライブラリに保存しました"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Presets"
@@ -3636,7 +3734,11 @@ msgstr "プレビュー"
 msgid "Preview (½)"
 msgstr "プレビュー（½）"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Preview of “{name}” · double-click the tile to apply it"
+msgstr "「{name}」のプレビュー · タイルをダブルクリックで適用"
+
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preview on"
 msgstr "プレビュー対象"
 
@@ -3739,6 +3841,10 @@ msgstr "引き"
 #: crates/rveg-video/src/transition.rs
 msgid "Punch zoom"
 msgstr "パンチズーム"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Punchy"
+msgstr "パンチの効いた"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Push"
@@ -4018,7 +4124,7 @@ msgstr "カラーグレードを削除"
 msgid "Remove envelope"
 msgstr "エンベロープを削除"
 
-#: crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Remove from favorites"
 msgstr "お気に入りから削除"
 
@@ -4216,6 +4322,10 @@ msgstr "クロスフェードに戻す"
 msgid "Right"
 msgstr "右"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Right-click: copy it, save it as a preset"
+msgstr "右クリック：コピー、プリセットとして保存"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Ripple"
 msgstr "リップル"
@@ -4334,6 +4444,10 @@ msgstr "SOURCE (S)"
 msgid "SPEED (%)"
 msgstr "SPEED (%)"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Sample"
+msgstr "サンプル"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Sample rate"
 msgstr "サンプルレート"
@@ -4358,7 +4472,7 @@ msgstr "彩度 / 彩度"
 msgid "Saturation range (left: grays)"
 msgstr "彩度の範囲（左：グレー）"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/library.rs
 msgid "Save"
 msgstr "保存"
 
@@ -4401,6 +4515,10 @@ msgstr "スコープ"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Screen"
 msgstr "スクリーン"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Search effects"
+msgstr "エフェクトを検索"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Search transitions"
@@ -4694,6 +4812,10 @@ msgstr "端、カーソル、マーカーにスナップします（Shift で無
 msgid "Soft cinema"
 msgstr "ソフトシネマ"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Soft focus"
+msgstr "ソフトフォーカス"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Soft iris"
 msgstr "ソフトアイリス"
@@ -4890,9 +5012,17 @@ msgstr "ストロボ"
 msgid "Strong ease"
 msgstr "強いイーズ"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Styles"
+msgstr "スタイル"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Stylize"
 msgstr "スタイライズ"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Subtle vignette"
+msgstr "控えめなビネット"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Summer"
@@ -4953,6 +5083,10 @@ msgstr "基本補正：ソース、ホイール、設定、カーブ、LUT"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The blacks (white doesn't move)"
 msgstr "黒（白は動きません）"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "The clip"
+msgstr "クリップ"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The clip's whole video track"
@@ -5038,6 +5172,10 @@ msgstr "選択領域はカラー、それ以外はグレーで表示"
 msgid "The selected clip, otherwise the one under the cursor"
 msgstr "選択したクリップ、なければカーソル下のクリップ"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "The selected track, or that of the selected clip or of the clip at the cursor"
+msgstr "選択中のトラック、または選択中のクリップかカーソル位置のクリップのトラック"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
 msgstr "白（黒は動きません）"
@@ -5045,6 +5183,10 @@ msgstr "白（黒は動きません）"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whole image, in log (like exposure and tint combined)"
 msgstr "画像全体を Log で補正（露出とティントを組み合わせたような効果）"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "The whole picture, after the tracks"
+msgstr "トラックを合成した後の画面全体"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The whole source visible, with bars if needed"
@@ -5569,6 +5711,10 @@ msgstr "ビネット"
 msgid "Vintage photo: gray blacks, faded colors, greenish shadows, warm highlights."
 msgstr "ヴィンテージ写真：グレーがかった黒、色あせた色、緑がかったシャドウ、暖かいハイライト。"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Vivid"
+msgstr "ビビッド"
+
 #: crates/rveg-video/src/looks.rs
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "肌の色を飽和させない鮮やかな色（自然な彩度）、メリハリのあるコントラスト。"
@@ -5596,6 +5742,10 @@ msgstr "ボリュームエンベロープ（ビデオでは不透明度）"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "W"
 msgstr "幅"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Warm"
+msgstr "ウォーム"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Warm (+) or cool (−). The eyedropper sets it from a gray"
@@ -6371,6 +6521,11 @@ msgstr "{name}：{error}"
 msgid "{next}: next tool · {prev}: previous tool · {normal}: Normal tool"
 msgstr "{next}：次のツール · {prev}：前のツール · {normal}：通常ツール"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{n} effect copied"
+msgid_plural "{n} effects copied"
+msgstr[0] "{n} 個のエフェクトをコピーしました"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} envelope point deleted"
 msgid_plural "{n} envelope points deleted"
@@ -6548,7 +6703,7 @@ msgstr "「{name}」"
 msgid "“{name}” added to the audio track"
 msgstr "「{name}」をオーディオトラックに追加しました"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the event"
 msgstr "「{name}」をイベントに追加しました"
 
@@ -6560,13 +6715,22 @@ msgstr "「{name}」をマスターバスに追加しました"
 msgid "“{name}” added to the timeline"
 msgstr "「{name}」をタイムラインに追加しました"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the track"
 msgstr "「{name}」をトラックに追加しました"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the video output"
 msgstr "「{name}」をビデオ出力に追加しました"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "“{name}” added to {n} clip"
+msgid_plural "“{name}” added to {n} clips"
+msgstr[0] "「{name}」を {n} 個のクリップに追加しました"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "“{name}” copied: Paste adds it to another chain"
+msgstr "「{name}」をコピーしました：貼り付けで別のチェーンに追加できます"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” has been modified."
