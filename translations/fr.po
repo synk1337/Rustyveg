@@ -346,7 +346,7 @@ msgstr "Alt+D, puis : D ou V = disposition par défaut · 1 à 4 = dispositions 
 msgid "Alt+Enter (or Ctrl+K) to open or close it"
 msgstr "Alt+Entrée (ou Ctrl+K) pour l'ouvrir ou le fermer"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Amount"
 msgstr "Dosage"
 
@@ -362,7 +362,7 @@ msgstr "Une image importée, ou capturée sans étalonnage, n'en a pas"
 msgid "An old film stock: warm light, milky blacks, softened whites."
 msgstr "Une pellicule ancienne : lumière chaude, noirs laiteux, blancs adoucis."
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Angle"
 msgstr "Angle"
 
@@ -606,6 +606,10 @@ msgstr "Brûlure bleue"
 msgid "Blue first"
 msgstr "Bleu d'abord"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Blue screen"
+msgstr "Fond bleu"
+
 #: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
 msgstr "Flou"
@@ -630,6 +634,10 @@ msgstr "Volet avec bordure"
 msgid "Both clips get longer or shorter around the middle of the transition, with their own pictures; the rest of the timeline does not move"
 msgstr "Les deux clips s'allongent ou raccourcissent autour du milieu de la transition, avec leurs propres images ; le reste de la timeline ne bouge pas"
 
+#: crates/rveg-video/src/keying.rs
+msgid "Bottom"
+msgstr "Bas"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Bottom left"
 msgstr "Bas gauche"
@@ -653,6 +661,10 @@ msgstr "Rebond par la gauche"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Break up the whole group"
 msgstr "Défaire tout le groupe"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Bright areas"
+msgstr "Zones claires"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Bright areas first"
@@ -709,6 +721,10 @@ msgstr "Égalisation impossible : l'image du clip est vide ou transparente."
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/export_ui.rs
 msgid "Cancel"
 msgstr "Annuler"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Capsule"
+msgstr "Capsule"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Capture preview to gallery"
@@ -802,13 +818,17 @@ msgstr "Choisir la transition"
 msgid "Choppy wipe"
 msgstr "Volet agité"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/keying.rs
 msgid "Chroma key"
 msgstr "Incrustation chromatique"
 
 #: crates/rveg-video/src/optics.rs
 msgid "Chromatic aberration"
 msgstr "Aberration chromatique"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Cinema bars"
+msgstr "Bandes cinéma"
 
 #: crates/rveg-video/src/optics.rs
 msgid "Circle"
@@ -817,6 +837,10 @@ msgstr "Cercle"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Clean blacks"
 msgstr "Nettoyer noirs"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Clean key"
+msgstr "Incrustation nette"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Clean whites"
@@ -869,6 +893,10 @@ msgstr "Cliquez dans l'aperçu la couleur à isoler (l'aperçu montre l'image qu
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Click the color to isolate in the preview."
 msgstr "Cliquez dans l'aperçu la couleur à isoler."
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Click the color to take in the preview."
+msgstr "Cliquez dans l'aperçu la couleur à prendre."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Click the “fx” icon of a video event, or the FX button of a track or of a mixer channel: its effects show here."
@@ -934,9 +962,13 @@ msgstr "Teinte verte et froide, couleurs éteintes, contraste dur."
 msgid "Cold, clear light, restrained colors."
 msgstr "Lumière froide et claire, couleurs retenues."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Color"
 msgstr "Couleur"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Color (eyedropper)"
+msgstr "Couleur (pipette)"
 
 #: crates/rveg-video/src/generator.rs
 msgid "Color 1"
@@ -994,6 +1026,10 @@ msgstr "Espace"
 msgid "Color split"
 msgstr "Séparation des couleurs"
 
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Color taken from the preview"
+msgstr "Couleur prise dans l'aperçu"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Color wheels"
 msgstr "Roues couleur"
@@ -1017,6 +1053,10 @@ msgstr "Courantes ▾"
 #: crates/rustyveg-app/src/app.rs
 msgid "Compare before / after"
 msgstr "Comparer avant / après"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Compositing"
+msgstr "Composition"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Compositing mode"
@@ -1086,6 +1126,10 @@ msgstr "Copier cet effet"
 msgid "Copy this grade"
 msgstr "Copier cet étalonnage"
 
+#: crates/rveg-video/src/keying.rs
+msgid "Corner radius"
+msgstr "Rayon des coins"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Correct a single color (skin, sky): then click it in the preview"
 msgstr "Corriger une seule couleur (une peau, un ciel) : cliquez-la ensuite dans l'aperçu"
@@ -1137,6 +1181,10 @@ msgstr "Défilé de pochettes"
 #: crates/rveg-video/src/fx.rs
 msgid "Crisp detail"
 msgstr "Détails nets"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Crop"
+msgstr "Recadrage"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Crop to remove the bars"
@@ -1241,6 +1289,10 @@ msgstr "Pellicule abîmée"
 #: crates/rveg-audio/src/fx.rs
 msgid "Damping"
 msgstr "Amortissement"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Dark areas"
+msgstr "Zones sombres"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Dark areas first"
@@ -1389,6 +1441,10 @@ msgstr "Désactivé (image nette)"
 #: crates/rveg-video/src/transition.rs
 msgid "Dissolve"
 msgstr "Fondu"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Distance"
+msgstr "Distance"
 
 #: crates/rveg-video/src/distort.rs
 msgid "Distort"
@@ -1599,6 +1655,10 @@ msgstr "Flou onirique"
 #: crates/rveg-video/src/transition.rs
 msgid "Drip"
 msgstr "Coulure"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Drop shadow"
+msgstr "Ombre portée"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drop the transition on a cut, an overlap or the free end of a video clip"
@@ -1852,13 +1912,17 @@ msgstr "Export : {error}"
 msgid "Exposure"
 msgstr "Exposition"
 
-#: crates/rustyveg-app/src/layers_ui.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Eyedropper"
 msgstr "Pipette"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Eyedropper canceled"
 msgstr "Pipette annulée"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Eyedropper of “{name}”: click the color to take · Esc to cancel"
+msgstr "Pipette de « {name} » : cliquez la couleur à prendre · Échap pour annuler"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Eyedropper: click a gray or a white, not black."
@@ -1956,7 +2020,7 @@ msgstr "Zoom arrière rapide"
 msgid "Favorites"
 msgstr "Favoris"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/keying.rs crates/rveg-video/src/transition.rs
 msgid "Feather"
 msgstr "Adoucissement"
 
@@ -2035,6 +2099,10 @@ msgstr "Retournement"
 #: crates/rveg-video/src/transition.rs
 msgid "Flip up"
 msgstr "Retournement vers le haut"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Floating card"
+msgstr "Carte flottante"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Floating window"
@@ -2313,6 +2381,10 @@ msgstr "Couleur de l'aiguille"
 #: crates/rveg-video/src/fx.rs
 msgid "Handheld camera"
 msgstr "Caméra à l'épaule"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Hard shadow"
+msgstr "Ombre nette"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Hatching in the preview over clipped highlights (≥ 98%)"
@@ -2602,7 +2674,7 @@ msgstr "Kaléidoscope"
 msgid "Keep settings"
 msgstr "Garder les réglages"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/keying.rs
 msgid "Key color"
 msgstr "Couleur clé"
 
@@ -2650,7 +2722,7 @@ msgstr "Image clé {time}"
 msgid "Keyframe {time} — drag to move it, right-click for the curve"
 msgstr "Image clé {time} — glisser pour la déplacer, clic droit pour la courbe"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/keying.rs
 msgid "Keying"
 msgstr "Incrustation"
 
@@ -2742,7 +2814,7 @@ msgstr "Dispositions"
 msgid "Leave keyboard trimming (also Esc)"
 msgstr "Quitter le rognage au clavier (aussi Échap)"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs
 msgid "Left"
 msgstr "Gauche"
 
@@ -2978,6 +3050,10 @@ msgstr "Graves : fréquence"
 msgid "Low: gain"
 msgstr "Graves : gain"
 
+#: crates/rveg-video/src/keying.rs
+msgid "Luma key"
+msgstr "Incrustation luma"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Luma wipe"
 msgstr "Volet de luminance"
@@ -3087,6 +3163,10 @@ msgstr "Égaliser sur « {name} »"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Matching to “{name}”…"
 msgstr "Égalisation sur « {name} »…"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Matte"
+msgstr "Masque"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Media added to the timeline"
@@ -3584,7 +3664,7 @@ msgstr "Seules les enveloppes changent, les événements restent verrouillés. T
 msgid "Only the shadows (below the low range)"
 msgstr "Les ombres seulement (sous la plage basse)"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs
 msgid "Opacity"
 msgstr "Opacité"
 
@@ -3657,6 +3737,10 @@ msgstr "Autre transition : glissez-la ici depuis le panneau « Transitions »"
 #: crates/rveg-video/src/fx.rs
 msgid "Out of focus"
 msgstr "Hors mise au point"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Outer glow"
+msgstr "Lueur externe"
 
 #: crates/rveg-video/src/stylize.rs
 msgid "Outlines"
@@ -4334,13 +4418,17 @@ msgstr "Lâcher : fenêtre flottante"
 msgid "Releases page"
 msgstr "Page des versions"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rveg-video/src/keying.rs
 msgid "Remove"
 msgstr "Retirer"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Remove LUT"
 msgstr "Retirer la LUT"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Remove black"
+msgstr "Retirer le noir"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Remove color grade"
@@ -4413,6 +4501,10 @@ msgstr "Retirer l'enveloppe de vélocité"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Remove vertex"
 msgstr "Retirer un sommet"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Remove white"
+msgstr "Retirer le blanc"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Removed from the gallery: {name}"
@@ -4516,6 +4608,10 @@ msgstr "Remettre à zéro"
 msgid "Restore normal playback rate (×1)"
 msgstr "Rétablir le débit normal (×1)"
 
+#: crates/rveg-video/src/keying.rs
+msgid "Result"
+msgstr "Résultat"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Retry"
 msgstr "Réessayer"
@@ -4544,7 +4640,7 @@ msgstr "Revenir à un fondu simple"
 msgid "Revert to crossfade"
 msgstr "Revenir au fondu enchaîné"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs
 msgid "Right"
 msgstr "Droite"
 
@@ -4625,6 +4721,10 @@ msgstr "Fuite de lumière rose"
 #: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs
 msgid "Rotation"
 msgstr "Rotation"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Rounded corners"
+msgstr "Coins arrondis"
 
 #: crates/rustyveg-app/src/crash.rs
 msgid "Rustyveg could not open its window: {error}"
@@ -4910,6 +5010,10 @@ msgstr "Formes d'onde plus basses"
 msgid "Shot"
 msgstr "Plan"
 
+#: crates/rveg-video/src/keying.rs
+msgid "Show"
+msgstr "Afficher"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Show / hide envelopes"
 msgstr "Afficher / masquer les enveloppes"
@@ -4941,6 +5045,10 @@ msgstr "Affichée sur la piste audio qui porte le son de cette vidéo"
 #: crates/rveg-video/src/transition.rs
 msgid "Showroom cube"
 msgstr "Cube de vitrine"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Shrink edges"
+msgstr "Rogner les bords"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shuffle"
@@ -5063,6 +5171,10 @@ msgid "Soft cinema"
 msgstr "Ciné doux"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Soft edges"
+msgstr "Bords doux"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Soft focus"
 msgstr "Flou artistique"
 
@@ -5070,15 +5182,23 @@ msgstr "Flou artistique"
 msgid "Soft iris"
 msgstr "Iris adouci"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Soft shadow"
+msgstr "Ombre douce"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Soft wipe"
 msgstr "Volet adouci"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Soften edges"
+msgstr "Adoucir les bords"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Softens the mask (radius in % of the frame height)"
 msgstr "Adoucit le masque (rayon en % de la hauteur de l'image)"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
 msgid "Softness"
 msgstr "Douceur"
 
@@ -5149,6 +5269,10 @@ msgstr "Vitesse"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Speed up, slow down, freeze or reverse time in the event (−100% to 1000%)."
 msgstr "Accélérer, ralentir, figer ou inverser le temps dans l'événement (−100 % à 1000 %)."
+
+#: crates/rveg-video/src/keying.rs
+msgid "Spill removal"
+msgstr "Suppression du débordement"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Spin"
@@ -5222,6 +5346,10 @@ msgstr "Début de la région (sinon de la vue)"
 msgid "Stereo width"
 msgstr "Largeur stéréo"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Sticker"
+msgstr "Autocollant"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Stop (back to the start point)"
 msgstr "Arrêt (retour au départ)"
@@ -5257,6 +5385,10 @@ msgstr "Hachures sur les hautes lumières écrêtées"
 #: crates/rveg-video/src/transition.rs
 msgid "Strobe"
 msgstr "Stroboscope"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Stroke"
+msgstr "Contour"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Strong ease"
@@ -5466,6 +5598,10 @@ msgstr "La fenêtre reprend sa place, sans le mouvement suivi"
 msgid "Then click in the preview on something that should be gray or white"
 msgstr "Puis cliquez dans l'aperçu sur ce qui devrait être gris ou blanc"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Then click the color to take in the preview, which shows the picture entering this effect meanwhile"
+msgstr "Cliquez ensuite dans l'aperçu la couleur à prendre ; il montre entre-temps l'image qui entre dans cet effet"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This clip is too short for a transition"
 msgstr "Ce clip est trop court pour une transition"
@@ -5554,7 +5690,7 @@ msgstr "Vers la gauche"
 msgid "To the right"
 msgstr "Vers la droite"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/keying.rs
 msgid "Tolerance"
 msgstr "Tolérance"
 
@@ -5565,6 +5701,10 @@ msgstr "Tonalité"
 #: crates/rustyveg-app/src/app.rs
 msgid "Tool: {tool}"
 msgstr "Outil : {tool}"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Top"
+msgstr "Haut"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Top and bottom"
@@ -6124,6 +6264,10 @@ msgstr "Balance des blancs (pipette)"
 msgid "White balance: temperature {temperature}, tint {tint}"
 msgstr "Balance des blancs : température {temperature}, teinte {tint}"
 
+#: crates/rveg-video/src/fx.rs
+msgid "White outline"
+msgstr "Contour blanc"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Whole project"
 msgstr "Tout le projet"
@@ -6140,7 +6284,7 @@ msgstr "Pistes entières"
 msgid "Whoosh"
 msgstr "Whoosh"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/keying.rs crates/rveg-video/src/transition.rs
 msgid "Width"
 msgstr "Largeur"
 
@@ -7057,6 +7201,10 @@ msgid "“{name}” added to {n} clip"
 msgid_plural "“{name}” added to {n} clips"
 msgstr[0] "« {name} » ajouté à {n} clip"
 msgstr[1] "« {name} » ajouté à {n} clips"
+
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/inspector.rs
+msgid "“{name}” added: click the background in the preview to remove it"
+msgstr "« {name} » ajouté : cliquez le fond dans l'aperçu pour le retirer"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "“{name}” copied: Paste adds it to another chain"

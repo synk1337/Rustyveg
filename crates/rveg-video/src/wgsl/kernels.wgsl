@@ -1594,19 +1594,132 @@ fn fx_color_corrector(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = premul(y + (c - y) * sat, p.a);
 }
 
-/// Chroma key. K: key (cb, cr), tolerance, softness.
+/// Keying and compositing (`keying.rs`): planes made from the picture, grown or shrunk, then put
+/// back with it.
+
+/// Channel `i` of a color (red, green or blue), picked without indexing (not every GPU compiler
+/// takes a vector index known only when running).
+fn channel(c: vec3<f32>, i: u32) -> f32 {
+    return select(select(c.b, c.g, i == 1u), c.r, i == 0u);
+}
+
+/// How far the key's main channel stands above the two others in `c`.
+fn key_excess(c: vec3<f32>) -> f32 {
+    return channel(c, pu(K)) - max(channel(c, pu(K + 1u)), channel(c, pu(K + 2u)));
+}
+
+/// Chroma key, 1: the matte (`keying::Chroma`). K: main channel, the two others, reach, low,
+/// high.
 @compute @workgroup_size(16, 16)
-fn fx_chroma_key(@builtin(global_invocation_id) id: vec3<u32>) {
+fn fx_key_matte(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let s = key_excess(straight(img_a[i])) / pf(K + 3u);
+    let v = 1.0 - clamp((s - pf(K + 4u)) / (pf(K + 5u) - pf(K + 4u)), 0.0, 1.0);
+    img_out[i] = vec4<f32>(v);
+}
+
+/// Chroma key, 2: the spill taken off, the matte applied (B), or the matte shown. K: main
+/// channel, the two others, spill, luminance weight of the main channel, show the matte.
+@compute @workgroup_size(16, 16)
+fn fx_key_apply(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
     let i = id.y * out_w() + id.x;
     let p = img_a[i];
-    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let m = img_b[i].a;
+    if (pf(K + 5u) > 0.5) {
+        let v = m * p.a;
+        img_out[i] = vec4<f32>(v, v, v, 1.0);
+        return;
+    }
     let c = straight(p);
-    let y = luma709(c);
-    let cb = (c.b - y) * 0.5389;
-    let cr = (c.r - y) * 0.6350;
-    let d = sqrt((cb - pf(K)) * (cb - pf(K)) + (cr - pf(K + 1u)) * (cr - pf(K + 1u)));
-    img_out[i] = p * clamp((d - pf(K + 2u)) / pf(K + 3u), 0.0, 1.0);
+    let main = pu(K);
+    let excess = max(key_excess(c), 0.0) * pf(K + 3u);
+    let one = vec3<f32>(select(0.0, 1.0, main == 0u), select(0.0, 1.0, main == 1u), select(0.0, 1.0, main == 2u));
+    img_out[i] = premul(c - one * excess + vec3<f32>(excess * pf(K + 4u)), p.a * m);
+}
+
+/// The plane's value at (x, y), turned over when shrinking (`keying::spread_pass`).
+fn spread_at(x: i32, y: i32, grow: bool) -> f32 {
+    let v = get_a_clamped(x, y).a;
+    if (grow) { return v; }
+    return 1.0 - v;
+}
+
+/// Grows (or shrinks) a plane along one line, or by a fraction of a pixel (`keying::spread_pass`).
+/// K: step x, y (0, 0: the fraction), steps, grow (1) or shrink (0).
+@compute @workgroup_size(16, 16)
+fn fx_spread(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let dx = i32(pf(K));
+    let dy = i32(pf(K + 1u));
+    let steps = pf(K + 2u);
+    let grow = pf(K + 3u) > 0.5;
+    let x = i32(id.x);
+    let y = i32(id.y);
+    var v = spread_at(x, y, grow);
+    if (dx == 0 && dy == 0) {
+        let near = max(max(spread_at(x - 1, y, grow), spread_at(x + 1, y, grow)), max(spread_at(x, y - 1, grow), spread_at(x, y + 1, grow)));
+        v = max(v, steps * near);
+    } else {
+        for (var s = 1; s <= i32(steps); s = s + 1) {
+            v = max(max(v, spread_at(x + dx * s, y + dy * s, grow)), spread_at(x - dx * s, y - dy * s, grow));
+        }
+    }
+    if (!grow) { v = 1.0 - v; }
+    img_out[i] = vec4<f32>(v);
+}
+
+/// The picture's alpha, moved (drop shadow) or not (stroke). K: offset x, y in pixels.
+@compute @workgroup_size(16, 16)
+fn fx_alpha_at(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let v = sample_a(f32(id.x) + 0.5 - pf(K), f32(id.y) + 0.5 - pf(K + 1u)).a;
+    img_out[i] = vec4<f32>(v);
+}
+
+/// A layer of one color shaped by the plane (B), laid under the picture. K: straight color, then
+/// its strength.
+@compute @workgroup_size(16, 16)
+fn fx_under(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    let a = pf(K + 3u) * img_b[i].a;
+    img_out[i] = p + vec4<f32>(p3(K) * a, a) * (1.0 - p.a);
+}
+
+/// Luma key (`keying::luma_matte`). K: remove the bright areas (1) or the dark ones, amount,
+/// softness.
+@compute @workgroup_size(16, 16)
+fn fx_luma_key(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    let l = dot(straight(p), vec3<f32>(0.2126, 0.7152, 0.0722));
+    var over = l - pf(K + 1u);
+    if (pf(K) > 0.5) { over = 1.0 - pf(K + 1u) - l; }
+    img_out[i] = p * clamp(over / pf(K + 2u), 0.0, 1.0);
+}
+
+/// Crop with rounded corners (`keying::crop_cover`). K: left, top, right, bottom, radius, width of
+/// the edges' ramp.
+@compute @workgroup_size(16, 16)
+fn fx_crop(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let x0 = pf(K);
+    let y0 = pf(K + 1u);
+    let x1 = pf(K + 2u);
+    let y1 = pf(K + 3u);
+    let r = pf(K + 4u);
+    if (x1 <= x0 || y1 <= y0) { img_out[i] = vec4<f32>(0.0); return; }
+    let qx = abs(f32(id.x) + 0.5 - (x0 + x1) / 2.0) - (x1 - x0) / 2.0 + r;
+    let qy = abs(f32(id.y) + 0.5 - (y0 + y1) / 2.0) - (y1 - y0) / 2.0 + r;
+    let d = sqrt(max(qx, 0.0) * max(qx, 0.0) + max(qy, 0.0) * max(qy, 0.0)) + min(max(qx, qy), 0.0) - r;
+    img_out[i] = img_a[i] * clamp(0.5 - d / pf(K + 5u), 0.0, 1.0);
 }
 
 /// Vignette. K: strength, radius, softness.

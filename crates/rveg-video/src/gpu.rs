@@ -40,8 +40,6 @@ pub enum FxKernel {
     /// Straight color c' = M·c + o (brightness and contrast, black and white, sepia, negative).
     Affine { m: [[f32; 3]; 3], o: [f32; 3] },
     ColorCorrector { saturation: f32, inv_gamma: f32, gain: f32, offset: f32, tint: [f32; 3] },
-    /// Key in (cb, cr); softness already clamped.
-    ChromaKey { kb: f32, kr: f32, tolerance: f32, softness: f32 },
     Vignette { amount: f32, radius: f32, softness: f32 },
     /// Separable Gaussian blur (`sigma` in render pixels).
     Blur { sigma: f32 },
@@ -77,4 +75,9 @@ pub enum FxKernel {
     /// One pass of the kernel `entry` over the picture, with its parameters and table
     /// (distortions, grain, VHS, glitch…).
     Map { entry: &'static str, params: Vec<f32>, table: Vec<f32> },
+    /// A plane made from the picture and put back with it (keys, drop shadows, strokes): the
+    /// pass `make` on the picture gives the plane (a matte, the shape of a shadow), grown
+    /// (`spread` > 0) or shrunk (< 0) by so many pixels (`keying::spread_passes`, `fx_spread`),
+    /// blurred by `sigma`, then the pass `join` on the picture and the plane gives the result.
+    Layered { make: (&'static str, Vec<f32>), spread: f32, sigma: f32, join: (&'static str, Vec<f32>) },
 }

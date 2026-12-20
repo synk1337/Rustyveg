@@ -629,7 +629,7 @@ pub fn mask_view(st: &State, visible: bool) -> Option<(GradeSlot, MaskView)> {
     let g = grade_of(&st.doc.project, target)?;
     let layer = st.color_layer - 1;
     g.layers.get(layer)?;
-    let style = if st.pick.is_some() { MaskStyle::Input } else { st.mask_style? };
+    let style = if st.pick.is_some_and(|p| !matches!(p, Pick::FxColor { .. })) { MaskStyle::Input } else { st.mask_style? };
     let slot = match target {
         FxTarget::Event(id) => GradeSlot::Event(id),
         FxTarget::VideoTrack(id) => GradeSlot::Track(id),
@@ -1036,6 +1036,6 @@ pub fn picked_in_layer(l: &mut Layer, pick: Pick, rgb: [f32; 3], t: Time, tol: T
             set_at(&mut l.correction.tint, t, tol, tint);
             Some(tr!("Layer white balance: temperature {temperature}, tint {tint}", temperature = format!("{temp:+.2}"), tint = format!("{tint:+.2}")))
         }
-        Pick::Curve(_) => None,
+        Pick::Curve(_) | Pick::FxColor { .. } => None,
     }
 }

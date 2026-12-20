@@ -44,7 +44,7 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 37] = [
+const KERNELS: [&str; 43] = [
     "downscale",
     "place",
     "gain",
@@ -56,7 +56,13 @@ const KERNELS: [&str; 37] = [
     "smear",
     "fx_affine",
     "fx_color_corrector",
-    "fx_chroma_key",
+    "fx_key_matte",
+    "fx_key_apply",
+    "fx_spread",
+    "fx_alpha_at",
+    "fx_under",
+    "fx_luma_key",
+    "fx_crop",
     "fx_vignette",
     "fx_blur",
     "fx_sharpen",
@@ -962,7 +968,6 @@ impl Exec<'_> {
             FxKernel::ColorCorrector { saturation, inv_gamma, gain, offset, tint } => {
                 self.map("fx_color_corrector", a, &[saturation, inv_gamma, gain, offset, tint[0], tint[1], tint[2]], &[])
             }
-            FxKernel::ChromaKey { kb, kr, tolerance, softness } => self.map("fx_chroma_key", a, &[kb, kr, tolerance, softness], &[]),
             FxKernel::Vignette { amount, radius, softness } => self.map("fx_vignette", a, &[amount, radius, softness], &[]),
             FxKernel::Blur { sigma } => {
                 let out = self.blur(&a, sigma)?;
@@ -1068,6 +1073,27 @@ impl Exec<'_> {
             }
             FxKernel::Chromatic(params) => self.map("fx_chromatic", a, &params, &[]),
             FxKernel::Map { entry, params, table } => self.map(entry, a, &params, &table),
+            FxKernel::Layered { make, spread, sigma, join } => {
+                let mut layer = self.alloc(a.w, a.h)?;
+                self.pass(make.0, &layer, Some(&a), None, &make.1, &[]);
+                if spread.abs() >= 1e-3 {
+                    let grow = if spread > 0.0 { 1.0 } else { 0.0 };
+                    for (dx, dy, half) in rveg_video::keying::spread_passes(spread) {
+                        let next = self.alloc(a.w, a.h)?;
+                        self.pass("fx_spread", &next, Some(&layer), None, &[dx as f32, dy as f32, half, grow], &[]);
+                        self.free(std::mem::replace(&mut layer, next));
+                    }
+                }
+                if sigma > 0.15 {
+                    let blurred = self.blur(&layer, sigma)?;
+                    self.free(std::mem::replace(&mut layer, blurred));
+                }
+                let out = self.alloc(a.w, a.h)?;
+                self.pass(join.0, &out, Some(&a), Some(&layer), &join.1, &[]);
+                self.free(a);
+                self.free(layer);
+                Ok(out)
+            }
         }
     }
 
@@ -1534,7 +1560,12 @@ mod tests {
             ("rveg.gaussian_blur", values([("radius", 7.0.into())])),
             ("rveg.sharpen", values([("amount", 1.5.into()), ("radius", 3.0.into())])),
             ("rveg.glow", values([("threshold", 0.5.into())])),
-            ("rveg.chroma_key", values([("key", [0.3, 0.5, 0.8, 1.0].into())])),
+            ("rveg.chroma_key", values([("key", [0.3, 0.5, 0.8, 1.0].into()), ("shrink", 2.5.into()), ("soften", 4.0.into()), ("spill", 1.0.into())])),
+            ("rveg.chroma_key", values([("key", [0.2, 0.4, 0.25, 1.0].into()), ("shrink", (-1.5).into()), ("tolerance", 0.6.into())])),
+            ("rveg.chroma_key", values([("key", [0.6, 0.3, 0.5, 1.0].into()), ("view", ParamValue::Choice(1))])),
+            ("rveg.luma_key", values([("amount", 0.4.into())])),
+            ("rveg.luma_key", values([("remove", ParamValue::Choice(1)), ("amount", 0.3.into()), ("softness", 0.3.into())])),
+            ("rveg.crop", values([("left", 10.0.into()), ("bottom", 15.0.into()), ("radius", 30.0.into()), ("feather", 3.0.into())])),
             ("rveg.vignette", values([])),
             ("rveg.pixelate", values([("size", 6.0.into())])),
             ("rveg.shake", values([("rotation", 3.0.into())])),
@@ -1576,6 +1607,26 @@ mod tests {
             compare(&g, &p, s(0.6), Quality::FULL, TIGHT, id);
             compare(&g, &p, s(0.6), Quality::preview(0.5), TIGHT, &format!("{id} at preview ½"));
         }
+        // Framed effects, on a picture in picture: after Pan/Crop, below a crop done before it.
+        let pip = CropRect { width: 192.0 * 1.8, height: 108.0 * 1.8, ..CropRect::full(192, 108) }.centered_at(80.0, 60.0);
+        p.video_tracks[0].events[0].pan_crop = Some(PanCrop::new(Envelope::constant(pip)));
+        let chains = [
+            vec![PluginRef::new("rveg.drop_shadow", values([]))],
+            vec![PluginRef::new("rveg.stroke", values([("width", 5.5.into()), ("softness", 3.0.into()), ("color", [1.0, 0.8, 0.2, 0.9].into())]))],
+            vec![
+                PluginRef::new("rveg.crop", values([("radius", 40.0.into())])),
+                PluginRef::new("rveg.stroke", values([("width", 3.0.into())])),
+                PluginRef::new("rveg.drop_shadow", values([("distance", 30.0.into()), ("angle", (-60.0).into()), ("softness", 10.0.into())])),
+                PluginRef::new("rveg.sepia", values([])),
+            ],
+        ];
+        for chain in chains {
+            let what = chain.iter().map(|r| r.plugin.as_str()).collect::<Vec<_>>().join(" + ");
+            p.video_tracks[0].events[0].fx = chain;
+            compare(&g, &p, s(0.6), Quality::FULL, TIGHT, &what);
+            compare(&g, &p, s(0.6), Quality::preview(0.5), TIGHT, &format!("{what} at preview ½"));
+        }
+        p.video_tracks[0].events[0].pan_crop = None;
         // Mixed with the picture they receive, on the GPU and on the processor (timecode).
         for id in ["rveg.glow", "rveg.shake", "rveg.timecode"] {
             p.video_tracks[0].events[0].fx = vec![PluginRef::new(id, values([("mix", 40.0.into())]))];

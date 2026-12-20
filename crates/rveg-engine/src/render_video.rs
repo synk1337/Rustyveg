@@ -340,7 +340,8 @@ fn source_frame(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Frame {
     }
 }
 
-/// Frame of an event at the output size: velocity → color grade → event FX → Pan/Crop.
+/// Frame of an event at the output size: velocity → color grade → event FX → Pan/Crop → the
+/// event FX that work on the framed picture (drop shadow, stroke…) and those after them.
 fn plan_event(c: &Ctx, e: &VideoEvent, t: Time) -> Node {
     let src = c.rt.video(e.media);
     let local = t - e.start;
@@ -369,13 +370,21 @@ fn plan_event(c: &Ctx, e: &VideoEvent, t: Time) -> Node {
     if let Some(op) = op {
         node = graded(node, op, c.view(GradeSlot::Event(e.id)));
     }
-    node = c.chain(&e.fx, node, c.fx(local, k as f32));
+    let (before, after) = e.fx.split_at(framed_from(c.rt, &e.fx));
+    node = c.chain(before, node, c.fx(local, k as f32));
     let s = &c.project.settings;
     let (rect, stretch) = match &e.pan_crop {
         Some(pc) => (pc.frame.value_at(local), pc.stretch_to_fill),
         None => (CropRect::fit(sw, sh, s.width as f64 / s.height as f64), false),
     };
-    Node::Place { input: node.boxed(), rect: rect.scaled(k), stretch, width: c.width, height: c.height }
+    let placed = Node::Place { input: node.boxed(), rect: rect.scaled(k), stretch, width: c.width, height: c.height };
+    c.chain(after, placed, c.fx(local, c.scale))
+}
+
+/// Where a clip's chain reaches the framed picture: the first enabled effect that works on it
+/// ([`rveg_video::fx::VideoFx::framed`]), the length of the chain if none does.
+pub fn framed_from(rt: &Runtime, chain: &[PluginRef]) -> usize {
+    chain.iter().position(|r| r.enabled && rt.registry.video_fx(&r.plugin).is_some_and(|f| f.framed())).unwrap_or(chain.len())
 }
 
 /// Fractional position (in source frames) reached at local time `local`.
@@ -793,6 +802,31 @@ mod tests {
         assert!((render_at(&p, &rt, s(0.5), Quality::FULL).get(4, 4).r - 0.75).abs() < 1e-4);
         p.video_tracks[0].events[0].fx[0].enabled = false;
         assert!((render_at(&p, &rt, s(0.5), Quality::FULL).get(4, 4).r - 0.25).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_drop_shadow_falls_outside_a_picture_in_picture() {
+        let mut p = Project::new(settings());
+        let white = solid(&mut p, [1.0, 1.0, 1.0, 1.0]);
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        // Zoomed out twice: the picture takes the middle 16 × 9 pixels.
+        let small = CropRect { width: 64.0, height: 36.0, ..CropRect::full(32, 18) };
+        let shadow = values([("color", [1.0, 0.0, 0.0, 1.0].into()), ("opacity", 100.0.into()), ("distance", 3.0.into()), ("angle", 90.0.into()), ("softness", 0.0.into())]);
+        track.add(
+            VideoEvent::new(eid, white, Time::ZERO, s(1.0))
+                .with_pan_crop(PanCrop::new(Envelope::constant(small)))
+                .with_fx(PluginRef::new("rveg.invert", values([("amount", 0.5.into())])))
+                .with_fx(PluginRef::new("rveg.drop_shadow", shadow)),
+        );
+        p.video_tracks.push(track);
+        let rt = Runtime::for_project(&p);
+        let f = render_at(&p, &rt, s(0.5), Quality::FULL);
+        assert!((f.get(16, 9).r - 0.5).abs() < 1e-4, "the effect above the shadow works on the clip");
+        let red = f.get(25, 9);
+        assert!(red.r > 0.99 && red.g < 0.01, "the shadow falls 3 pixels to the right of the picture: {red:?}");
+        assert_eq!(f.get(6, 9), Rgba::BLACK);
+        assert_eq!(framed_from(&rt, &p.video_tracks[0].events[0].fx), 1);
     }
 
     #[test]

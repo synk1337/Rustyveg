@@ -301,12 +301,12 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 35 animatable effects: brightness/contrast, color corrector, black and white,
+**Done.** 39 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
 bloom, light rays, lens flare, chromatic aberration, lens distortion, twirl, bulge, waves,
 mirror, kaleidoscope, film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
-edges, chroma key, vignette, pixelate, procedural shake, timecode. Chains on events, tracks and
-the output.
+edges, chroma key, luma key, crop, drop shadow, stroke, vignette, pixelate, procedural shake,
+timecode. Chains on events, tracks and the output.
 
 **Blurs and light in linear light** (`optics.rs`). A lens averages light, not display values:
 the blurs decode the picture with the color pipeline's display curve, work, and encode it back,
@@ -337,6 +337,28 @@ glitch (torn bands and moved blocks with a color split, holding for 1 / rate sec
 now and then), posterize and cartoon (flat colors on softened steps, so no pixel flickers
 between two levels, and ink outlines from a Sobel gradient), find edges (neon, pencil sketch,
 emboss).
+**Keying and compositing** (`keying.rs`). The **chroma key** is a color difference key, as
+studio keyers are: how much of the screen a pixel holds is the key's main channel above the
+larger of the two others, relative to the key's own. It is proportional in a pixel half screen
+and half hair, so fine hair stays half transparent; yellows and cyans keep their green and stay
+whole; a screen lit unevenly still goes, its default key being a real studio green rather than
+pure green. Tolerance and softness place the ramp; **spill removal** brings the main channel
+down to the larger of the others and gives what it weighed in the brightness back to all three
+(the subject loses its green cast without darkening); the matte can be shrunk or grown (in
+pixels, an octagon of four line passes plus a fraction, `spread_passes`) and softened, and shown
+in black and white. The **luma key** removes the dark or the bright areas. The **crop** cuts each
+edge and rounds the corners (a share of the shorter side), with a soft edge if asked. Keys,
+shadows and strokes share one GPU shape, `FxKernel::Layered`: a plane made from the picture,
+grown or shrunk, blurred, then put back with it.
+**Framed effects** (`VideoFx::framed`): the **drop shadow** and the **stroke** work on the picture
+as placed in the frame. In a clip's chain, the first enabled one and every effect below it run
+after Pan/Crop (`render_video::framed_from`), so a shadow or an outline reaches past the clip's
+edges around a picture in picture or a cut-out subject: in Vegas or Premiere Pro, it is cut at
+the clip's own edges unless the clip is nested first. The library's thumbnails lay an opaque
+picture smaller first, so these effects show there.
+An effect's color setting has an **eyedropper**: while it is on, the preview shows the picture
+entering that effect (the green screen, not its key), and a click sets the color. Adding a chroma
+key turns its eyedropper on at once: one click on the background and it is gone.
 Effects with a center show it as a **target in the preview** while the Effects panel is open:
 drag it (through the clip's Pan/Crop), double-click to bring it back to the middle.
 
@@ -349,9 +371,11 @@ blends the picture kept before the effect with its result (`fx_mix`).
 strong glow, censor, handheld camera, earthquake, whip pan, fast spin, punch-in blur, out of
 focus, hexagon bokeh, halation, dream glow, god rays, lens fringe, RGB split, fisheye,
 whirlpool, magnifier, pinch, heat haze, water drop, reflection, mandala, fine and coarse grain,
-heavy and subtle glitch, comic book, neon outlines, pencil sketch, cold flare…) or a **style**
-of several effects in order (old photo, film noir, dreamy, faded film, punchy, miniature, old
-film, silent movie, home video, underwater, pop art, bleach bypass, day for night). The user saves their
+heavy and subtle glitch, comic book, neon outlines, pencil sketch, cold flare, blue screen,
+clean key, remove black or white, rounded corners, capsule, cinema bars, soft edges, soft and
+hard shadow, white outline, outer glow…) or a **style** of several effects in order (old photo,
+film noir, dreamy, faded film, punchy, miniature, old film, silent movie, home video,
+underwater, pop art, floating card, sticker, bleach bypass, day for night). The user saves their
 own from the Effects panel: one effect (right-click its name) or the whole chain.
 
 The **Video FX library** (`fx_library.rs`) works like the transitions library: a grid of

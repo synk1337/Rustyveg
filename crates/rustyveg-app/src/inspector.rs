@@ -16,6 +16,7 @@ use eframe::egui::{self, Color32, RichText};
 use rveg_video::transition::{CROSSFADE_ID, PRESETS};
 
 use crate::app::{FxTarget, State, fps_label};
+use crate::color_ui::Pick;
 use crate::dock::Tab;
 
 type Changed = Option<&'static str>;
@@ -109,12 +110,20 @@ fn float_env(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f32,
 
 /// Generated settings of a plug-in.
 fn params_ui(ui: &mut egui::Ui, info: &PluginInfo, values: &mut ParamValues, t: Time, rate: FrameRate) -> bool {
-    params_ui_with(ui, info, &[], values, t, rate)
+    params_ui_with(ui, info, &[], values, t, rate, None)
+}
+
+/// The eyedropper of a chain's color settings: what is being picked, and the chain's effect
+/// whose settings are shown.
+struct Eyedropper<'a> {
+    pick: &'a mut Option<Pick>,
+    target: FxTarget,
+    index: usize,
 }
 
 /// [`params_ui`], then the settings `extra` that every plug-in of its kind has (the mix of a video
 /// effect).
-fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: FrameRate) -> bool {
+fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: FrameRate, mut dropper: Option<Eyedropper>) -> bool {
     let mut changed = false;
     grid(ui, info.id, |ui| {
         for spec in info.params.iter().chain(extra) {
@@ -136,7 +145,18 @@ fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::Para
             match (&spec.kind, &mut value) {
                 (ParamKind::Float { min, max, step, .. }, ParamValue::Float(env)) => changed |= float_env(ui, env, (*min, *max, *step), spec.unit, t, rate),
                 (ParamKind::Toggle { .. }, ParamValue::Toggle(b)) => changed |= ui.checkbox(b, "").changed(),
-                (ParamKind::Color { .. }, ParamValue::Color(c)) => changed |= ui.color_edit_button_rgba_unmultiplied(c).changed(),
+                (ParamKind::Color { .. }, ParamValue::Color(c)) => {
+                    ui.horizontal(|ui| {
+                        changed |= ui.color_edit_button_rgba_unmultiplied(c).changed();
+                        if let Some(d) = dropper.as_mut() {
+                            let me = Pick::FxColor { target: d.target, index: d.index, param: spec.id };
+                            let on = *d.pick == Some(me);
+                            if ui.selectable_label(on, tr!("Eyedropper")).on_hover_text(tr!("Then click the color to take in the preview, which shows the picture entering this effect meanwhile")).clicked() {
+                                *d.pick = if on { None } else { Some(me) };
+                            }
+                        }
+                    });
+                }
                 (ParamKind::Choice { options, .. }, ParamValue::Choice(i)) => {
                     let current = i18n::tr(options.get(*i as usize).copied().unwrap_or("?"));
                     egui::ComboBox::from_id_salt((info.id, spec.id)).selected_text(current).show_ui(ui, |ui| {
@@ -170,6 +190,9 @@ struct ChainTools<'a> {
     library: &'a mut crate::fx_library::FxLibrary,
     clipboard: &'a mut Vec<PluginRef>,
     status: &'a mut String,
+    /// The eyedroppers of the chain's color settings, and the chain they pick for.
+    pick: &'a mut Option<Pick>,
+    target: FxTarget,
 }
 
 /// Name proposed for a preset made of `chain`: its effects, one after the other.
@@ -236,7 +259,8 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
             });
             header.body(|ui| {
                 if video {
-                    changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, rate);
+                    let dropper = tools.as_mut().map(|tools| Eyedropper { pick: &mut *tools.pick, target: tools.target, index: i });
+                    changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, rate, dropper);
                 } else if !info.params.is_empty() {
                     changed |= params_ui(ui, info, &mut fx.params, t, rate);
                 }
@@ -260,6 +284,13 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
             for info in infos {
                 if ui.button(format!("{}  ·  {}", i18n::tr(info.name), i18n::tr(info.category))).clicked() {
                     chain.push(PluginRef::with_defaults(info));
+                    // A chroma key starts with its eyedropper.
+                    if let Some(tools) = tools.as_mut()
+                        && let Some(pick) = crate::fx_library::key_pick(tools.target, chain, chain.len() - 1)
+                    {
+                        *tools.pick = Some(pick);
+                        *tools.status = tr!("“{name}” added: click the background in the preview to remove it", name = i18n::tr(info.name));
+                    }
                     changed = true;
                     ui.close();
                 }
@@ -1185,7 +1216,7 @@ pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
     };
     ui.label(RichText::new(hint).size(11.5).color(Color32::GRAY));
     ui.add_space(4.0);
-    let tools = matches!(kind, ChainKind::Video).then(|| ChainTools { library: &mut st.fx_library, clipboard: &mut st.fx_clipboard, status: &mut st.status });
+    let tools = matches!(kind, ChainKind::Video).then(|| ChainTools { library: &mut st.fx_library, clipboard: &mut st.fx_clipboard, status: &mut st.status, pick: &mut st.pick, target });
     if fx_chain(ui, &rt.registry, chain, kind, t, rate, salt, tools) {
         st.live(n_("Effects"));
     }

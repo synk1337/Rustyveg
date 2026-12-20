@@ -30,6 +30,9 @@ pub enum Pick {
     /// The color to isolate with the layer's qualifier (`extend`: add it to the
     /// selection).
     Qualifier { extend: bool },
+    /// The color setting `param` of effect `index` in the chain of `target` (a chroma key's key):
+    /// meanwhile the preview shows the picture entering that effect.
+    FxColor { target: crate::app::FxTarget, index: usize, param: &'static str },
 }
 
 /// Display settings of the panel (not in the project).
@@ -687,6 +690,7 @@ impl ColorPanel {
                 Pick::Curve(_) => tr!("Click the color to change in the preview."),
                 Pick::Qualifier { extend: false } => tr!("Click the color to isolate in the preview."),
                 Pick::Qualifier { extend: true } => tr!("Click a shade to add in the preview."),
+                Pick::FxColor { .. } => tr!("Click the color to take in the preview."),
             };
             ui.horizontal(|ui| {
                 ui.label(RichText::new(text).color(Color32::from_rgb(255, 200, 120)));
@@ -785,6 +789,10 @@ fn export_lut(st: &mut State, g: &Grade, t: Time, detected: ColorSpace, name: &s
 
 /// Click in the preview during an eyedropper: `rgb` is the color seen at that spot.
 pub fn picked(st: &mut State, pick: Pick, rgb: [f32; 3]) {
+    if let Pick::FxColor { target, index, param } = pick {
+        crate::fx_library::picked_color(st, target, index, param, rgb);
+        return;
+    }
     let Some(target) = color_target(st) else { return };
     let t = local_time(st, target);
     let detected = detected(st, target);
@@ -838,6 +846,7 @@ pub fn picked(st: &mut State, pick: Pick, rgb: [f32; 3]) {
             st.status = curve_pick(&mut g, kind, rgb);
             commit(st, target, n_("Curve point (preview)"), g);
         }
+        Pick::FxColor { .. } => {}
     }
 }
 

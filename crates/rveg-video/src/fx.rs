@@ -15,6 +15,7 @@ use rveg_core::{FrameRate, ParamSpec, ParamValues, Params, PluginInfo, PluginRef
 
 use crate::gpu::FxKernel;
 use crate::distort::{Bulge, Kaleidoscope, LensDistortion, Mirror, Twirl, Wave};
+use crate::keying::{ChromaKey, Crop, DropShadow, LumaKey, Stroke};
 use crate::stylize::{Cartoon, FilmDamage, FilmGrain, FindEdges, Glitch, Posterize, Vhs};
 use crate::optics::{Bloom, ChromaticAberration, DirectionalBlur, LensBlur, LensFlare, LightRays, RadialBlur, TiltShift, ZoomBlur};
 use crate::text::{draw_label, text_height, text_width};
@@ -46,6 +47,11 @@ pub trait VideoFx: Debug + Send + Sync {
     /// the CPU).
     fn kernel(&self, _p: &Params, _ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         None
+    }
+    /// Works on the picture as placed in the frame, after Pan/Crop (drop shadow, stroke): in a
+    /// clip's chain, it and the effects below it come after the framing.
+    fn framed(&self) -> bool {
+        false
     }
 }
 
@@ -83,6 +89,10 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(Cartoon),
         Arc::new(FindEdges),
         Arc::new(ChromaKey),
+        Arc::new(LumaKey),
+        Arc::new(Crop),
+        Arc::new(DropShadow),
+        Arc::new(Stroke),
         Arc::new(Vignette),
         Arc::new(Pixelate),
         Arc::new(Shake),
@@ -205,6 +215,27 @@ pub const FX_PRESETS: &[FxPreset] = &[
     },
     FxPreset { id: "fxpreset.pencil_sketch", name: n_("Pencil sketch"), chain: &[("rveg.find_edges", &[("look", Choice(1)), ("strength", Float(2.0))])] },
     FxPreset { id: "fxpreset.cold_flare", name: n_("Cold flare"), chain: &[("rveg.fx_lens_flare", &[("strength", Float(1.2)), ("color", Color([0.7, 0.85, 1.0, 1.0]))])] },
+    FxPreset { id: "fxpreset.blue_screen", name: n_("Blue screen"), chain: &[("rveg.chroma_key", &[("key", Color([0.15, 0.3, 0.75, 1.0]))])] },
+    FxPreset {
+        id: "fxpreset.clean_key",
+        name: n_("Clean key"),
+        chain: &[("rveg.chroma_key", &[("spill", Float(0.8)), ("shrink", Float(1.0)), ("soften", Float(1.5))])],
+    },
+    FxPreset { id: "fxpreset.remove_black", name: n_("Remove black"), chain: &[("rveg.luma_key", &[("amount", Float(0.08)), ("softness", Float(0.25))])] },
+    FxPreset { id: "fxpreset.remove_white", name: n_("Remove white"), chain: &[("rveg.luma_key", &[("remove", Choice(1)), ("amount", Float(0.08)), ("softness", Float(0.2))])] },
+    FxPreset { id: "fxpreset.rounded_corners", name: n_("Rounded corners"), chain: &[("rveg.crop", &[("radius", Float(12.0))])] },
+    FxPreset { id: "fxpreset.capsule", name: n_("Capsule"), chain: &[("rveg.crop", &[("radius", Float(50.0))])] },
+    // Bars of a 2.39:1 picture in a 16:9 frame.
+    FxPreset { id: "fxpreset.cinema_bars", name: n_("Cinema bars"), chain: &[("rveg.crop", &[("top", Float(12.8)), ("bottom", Float(12.8)), ("radius", Float(0.0))])] },
+    FxPreset { id: "fxpreset.soft_edges", name: n_("Soft edges"), chain: &[("rveg.crop", &[("radius", Float(0.0)), ("feather", Float(60.0))])] },
+    FxPreset { id: "fxpreset.soft_shadow", name: n_("Soft shadow"), chain: &[("rveg.drop_shadow", &[("distance", Float(24.0)), ("softness", Float(90.0)), ("opacity", Float(55.0))])] },
+    FxPreset { id: "fxpreset.hard_shadow", name: n_("Hard shadow"), chain: &[("rveg.drop_shadow", &[("distance", Float(20.0)), ("softness", Float(0.0)), ("opacity", Float(85.0))])] },
+    FxPreset { id: "fxpreset.white_outline", name: n_("White outline"), chain: &[("rveg.stroke", &[("width", Float(12.0))])] },
+    FxPreset {
+        id: "fxpreset.outer_glow",
+        name: n_("Outer glow"),
+        chain: &[("rveg.stroke", &[("color", Color([0.35, 0.85, 1.0, 1.0])), ("width", Float(10.0)), ("softness", Float(30.0))])],
+    },
     // Styles.
     FxPreset {
         id: "fxpreset.old_photo",
@@ -303,6 +334,16 @@ pub const FX_PRESETS: &[FxPreset] = &[
         id: "fxpreset.pop_art",
         name: n_("Pop art"),
         chain: &[("rveg.posterize", &[("levels", Float(4.0))]), ("rveg.color_corrector", &[("saturation", Float(1.6))])],
+    },
+    FxPreset {
+        id: "fxpreset.floating_card",
+        name: n_("Floating card"),
+        chain: &[("rveg.crop", &[("radius", Float(6.0))]), ("rveg.drop_shadow", &[("distance", Float(18.0)), ("softness", Float(70.0)), ("opacity", Float(55.0))])],
+    },
+    FxPreset {
+        id: "fxpreset.sticker",
+        name: n_("Sticker"),
+        chain: &[("rveg.stroke", &[("width", Float(14.0))]), ("rveg.drop_shadow", &[("distance", Float(8.0)), ("softness", Float(24.0)), ("opacity", Float(45.0))])],
     },
     FxPreset {
         id: "fxpreset.bleach_bypass",
@@ -554,46 +595,6 @@ impl VideoFx for Glow {
         let (threshold, intensity) = (p.float("threshold", t), p.float("intensity", t));
         let sigma = p.float("radius", t) * ctx.scale / 3.0;
         Some(if intensity <= 0.0 { FxKernel::Identity } else { FxKernel::Glow { threshold, intensity, sigma } })
-    }
-}
-
-plugin!(ChromaKey, "rveg.chroma_key", n_("Chroma key"), n_("Keying"), [
-    ParamSpec::color("key", n_("Key color"), [0.0, 1.0, 0.0, 1.0]),
-    ParamSpec::float("tolerance", n_("Tolerance"), "", 0.0, 1.0, 0.25),
-    ParamSpec::float("softness", n_("Softness"), "", 0.0, 1.0, 0.1),
-]);
-
-impl VideoFx for ChromaKey {
-    fn info(&self) -> &'static PluginInfo {
-        &Self::INFO
-    }
-    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
-        let chroma = |c: [f32; 3]| {
-            let y = luma3(c);
-            ((c[2] - y) * 0.5389, (c[0] - y) * 0.6350)
-        };
-        let key = p.color("key");
-        let (kb, kr) = chroma([key[0], key[1], key[2]]);
-        let tol = p.float("tolerance", ctx.time);
-        let soft = p.float("softness", ctx.time).max(1e-4);
-        for px in frame.pixels_mut() {
-            if px.a <= 1e-6 {
-                continue;
-            }
-            let (cb, cr) = chroma(px.straight());
-            let d = ((cb - kb).powi(2) + (cr - kr).powi(2)).sqrt();
-            *px = px.scale(((d - tol) / soft).clamp(0.0, 1.0));
-        }
-    }
-    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
-        let key = p.color("key");
-        let y = luma3([key[0], key[1], key[2]]);
-        Some(FxKernel::ChromaKey {
-            kb: (key[2] - y) * 0.5389,
-            kr: (key[0] - y) * 0.6350,
-            tolerance: p.float("tolerance", ctx.time),
-            softness: p.float("softness", ctx.time).max(1e-4),
-        })
     }
 }
 
@@ -897,14 +898,6 @@ mod tests {
     }
 
     #[test]
-    fn chroma_key_removes_green_keeps_skin() {
-        let mut f = Frame::from_fn(2, 1, |x, _| if x == 0 { Rgba::rgb(0.1, 0.8, 0.15) } else { Rgba::rgb(0.9, 0.6, 0.5) });
-        run(&ChromaKey, &mut f, &ParamValues::new(), 0.0);
-        assert_eq!(f.get(0, 0).a, 0.0);
-        assert_eq!(f.get(1, 0).a, 1.0);
-    }
-
-    #[test]
     fn animated_parameters_follow_their_envelope() {
         let env = Envelope::ramp(Time::ZERO, 0.0, Time::from_seconds(1.0), 1.0, Curve::Linear);
         let mut a = Frame::filled(1, 1, Rgba::BLACK);
@@ -929,17 +922,21 @@ mod tests {
             }
         }
         // Each one changes the picture, at least now and then in its first second (a shake starts
-        // still, a subtle glitch comes and goes).
-        let before = Frame::from_fn(32, 32, |x, y| Rgba::rgb(x as f32 / 31.0, y as f32 / 31.0, 0.4));
+        // still, a subtle glitch comes and goes), the whole frame or a picture in picture (a
+        // shadow shows around it).
+        let full = Frame::from_fn(32, 32, |x, y| Rgba::rgb(x as f32 / 31.0, y as f32 / 31.0, 0.4));
+        let pip = Frame::from_fn(32, 32, |x, y| if (8..24).contains(&x) && (8..24).contains(&y) { full.get(x, y) } else { Rgba::TRANSPARENT });
         for preset in FX_PRESETS {
             let changes = (0..10).any(|tenth| {
-                let mut f = before.clone();
-                let ctx = FxContext::at(Time::from_seconds(tenth as f64 / 10.0));
-                for r in preset.plugins() {
-                    let fx = all.iter().find(|f| f.info().id == r.plugin).unwrap();
-                    apply_mixed(fx.as_ref(), &mut f, &Params::new(fx.info().params, &r.params), &ctx, mix_at(&r.params, ctx.time));
-                }
-                f != before
+                [&full, &pip].into_iter().any(|before| {
+                    let mut f = before.clone();
+                    let ctx = FxContext::at(Time::from_seconds(tenth as f64 / 10.0));
+                    for r in preset.plugins() {
+                        let fx = all.iter().find(|f| f.info().id == r.plugin).unwrap();
+                        apply_mixed(fx.as_ref(), &mut f, &Params::new(fx.info().params, &r.params), &ctx, mix_at(&r.params, ctx.time));
+                    }
+                    f != *before
+                })
             });
             assert!(changes, "{}", preset.id);
         }

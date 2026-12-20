@@ -21,7 +21,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use eframe::egui::{self, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
 use rveg_core::i18n::{n_, tr};
-use rveg_core::{FrameRate, ParamValues, Params, PluginRef, Time, tr, trn};
+use rveg_core::{FrameRate, ParamValue, ParamValues, Params, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::{Id, MediaSource, Project, Quality, Runtime, VideoEvent};
 use rveg_video::fx::{FX_PRESETS, FxContext, STYLES, VideoFx};
@@ -343,7 +343,13 @@ impl FxLibrary {
                             Msg::Job(job) => job,
                         };
                         let mut frame = source.clone();
-                        for (fx, values) in &job.chain {
+                        let whole = source.pixels().iter().all(|p| p.a > 0.999);
+                        for (k, (fx, values)) in job.chain.iter().enumerate() {
+                            // A drop shadow or a stroke around a whole frame would not show: the
+                            // thumbnail lays the picture smaller first, as a picture in picture.
+                            if whole && fx.framed() && job.chain[..k].iter().all(|(f, _)| !f.framed()) {
+                                frame = card(&frame);
+                            }
                             let mix = rveg_video::fx::mix_at(values, fx_ctx.time);
                             rveg_video::fx::apply_mixed(fx.as_ref(), &mut frame, &Params::new(fx.info().params, values), &fx_ctx, mix);
                         }
@@ -436,6 +442,13 @@ fn clip_picture(project: &Project, rt: &Runtime, e: &VideoEvent, at: Time) -> (F
     (frame.downscale(fw, fh), ctx)
 }
 
+/// The picture at 70 % of its size in the middle of its frame, transparent around it.
+fn card(f: &Frame) -> Frame {
+    let (w, h) = f.size();
+    let (cx, cy) = (w as f32 / 2.0, h as f32 / 2.0);
+    Frame::from_fn(w, h, |x, y| f.sample(cx + (x as f32 + 0.5 - cx) / 0.7, cy + (y as f32 + 0.5 - cy) / 0.7))
+}
+
 /// Pixels of a thumbnail, centered in [`THUMB`] (bars if the project is not 16:9); what is
 /// transparent shows a checkerboard (chroma key).
 fn picture(f: &Frame) -> egui::ColorImage {
@@ -516,11 +529,28 @@ pub fn add_to(p: &mut Project, target: &Target, chain: &[PluginRef]) {
     }
 }
 
+/// The chain a library target names in the Effects panel (a single clip, a track, the output).
+fn panel_target(target: &Target) -> Option<FxTarget> {
+    match target {
+        Target::Clips(ids) if ids.len() == 1 => Some(FxTarget::Event(ids[0])),
+        Target::Clips(_) => None,
+        Target::Track(id) => Some(FxTarget::VideoTrack(*id)),
+        Target::Output => Some(FxTarget::VideoOutput),
+    }
+}
+
+/// The eyedropper a key wants as soon as it is added: its key color, picked from the preview.
+pub fn key_pick(target: FxTarget, chain: &[PluginRef], from: usize) -> Option<crate::color_ui::Pick> {
+    let index = from + chain.get(from..)?.iter().position(|r| r.plugin == "rveg.chroma_key")?;
+    Some(crate::color_ui::Pick::FxColor { target, index, param: "key" })
+}
+
 /// Applies `pick` to `target` as one undo step, and shows the chain it went into.
 pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
     if pick.chain.is_empty() {
         return;
     }
+    let before = panel_target(target).and_then(|t| chain_of(st, t)).map_or(0, |(c, _)| c.len());
     let label = match target {
         Target::Clips(_) => n_("Add effect"),
         Target::Track(_) => n_("Add track effect"),
@@ -544,7 +574,34 @@ pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
             tr!("“{name}” added to the video output", name = name)
         }
     };
+    // A chroma key starts with its eyedropper: one click on the background, and it is gone.
+    if let Some(at) = panel_target(target).and_then(|t| chain_of(st, t).and_then(|(c, _)| key_pick(t, c, before))) {
+        st.pick = Some(at);
+        st.status = tr!("“{name}” added: click the background in the preview to remove it", name = name);
+    }
     st.show_tab(Tab::Fx);
+}
+
+/// Eyedropper of an effect's color: `rgb` was clicked in the preview, which showed the picture
+/// entering that effect. One undo step.
+pub fn picked_color(st: &mut State, target: FxTarget, index: usize, param: &'static str, rgb: [f32; 3]) {
+    let mut p = st.doc.project.clone();
+    let Some(fx) = chain_of_mut(&mut p, target).and_then(|c| c.get_mut(index)) else { return };
+    let alpha = match fx.params.get(param) {
+        Some(ParamValue::Color(c)) => c[3],
+        _ => 1.0,
+    };
+    fx.params.insert(param.to_owned(), ParamValue::Color([rgb[0], rgb[1], rgb[2], alpha]));
+    st.doc.edit(n_("Color (eyedropper)"), |q| *q = p);
+    st.status = tr!("Color taken from the preview").to_owned();
+}
+
+/// The project as the eyedropper of effect `index` of `target` shows it: that effect and the
+/// ones after it bypassed.
+pub fn bypassed_from(p: &mut Project, target: FxTarget, index: usize) {
+    if let Some(chain) = chain_of_mut(p, target) {
+        chain.iter_mut().skip(index).for_each(|r| r.enabled = false);
+    }
 }
 
 /// Every tile, in the order of the library: each effect followed by its presets, then the
@@ -906,6 +963,22 @@ pub fn audition_overlay(ui: &mut egui::Ui, st: &State, img: Rect) {
     let galley = painter.layout_no_wrap(text, FontId::proportional(12.5), Color32::WHITE);
     let rect = Rect::from_min_size(img.left_top() + vec2(8.0, 8.0), galley.size() + vec2(14.0, 8.0));
     painter.rect(rect, CornerRadius::same(4), Color32::from_rgba_unmultiplied(20, 18, 12, 215), Stroke::new(1.0, Color32::from_rgb(255, 196, 90)), StrokeKind::Inside);
+    painter.galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
+}
+
+/// Over the preview `img`, during an effect's eyedropper: what to do, and Escape to give up.
+pub fn eyedropper_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
+    let Some(crate::color_ui::Pick::FxColor { target, index, .. }) = st.pick else { return };
+    if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        st.pick = None;
+        return;
+    }
+    let name = chain_of(st, target).and_then(|(c, _)| c.get(index)).and_then(|r| st.rt.registry.info(&r.plugin)).map_or("", |i| i.name);
+    let text = tr!("Eyedropper of “{name}”: click the color to take · Esc to cancel", name = rveg_core::i18n::tr(name));
+    let painter = ui.painter_at(img);
+    let galley = painter.layout_no_wrap(text, FontId::proportional(12.5), Color32::WHITE);
+    let rect = Rect::from_min_size(img.left_top() + vec2(8.0, 8.0), galley.size() + vec2(14.0, 8.0));
+    painter.rect(rect, CornerRadius::same(4), Color32::from_rgba_unmultiplied(12, 18, 24, 215), Stroke::new(1.0, Color32::from_rgb(120, 200, 255)), StrokeKind::Inside);
     painter.galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
 }
 

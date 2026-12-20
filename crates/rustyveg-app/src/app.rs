@@ -1302,6 +1302,7 @@ impl App {
             }
         }
         crate::fx_library::audition_overlay(ui, &self.st, img);
+        crate::fx_library::eyedropper_overlay(ui, &mut self.st, img);
         ui.add_space(5.0);
         self.transport(ui, frame);
     }
@@ -1717,9 +1718,26 @@ impl eframe::App for App {
         // Comparison with a gallery frame: the render is whole, the frame is placed on top of it.
         let compare = self.st.compare.filter(|_| self.st.compare_ref.is_none());
         let quality = Quality { compare, mask_view, ..self.quality.quality() };
-        // A tile of the Video FX library hovered a moment: the preview shows its effects.
-        match crate::fx_library::audition(&self.st, ctx.cumulative_frame_nr()) {
-            Some((key, target, pick)) => {
+        // A tile of the Video FX library hovered a moment: the preview shows its effects. During
+        // an effect's eyedropper, it shows the picture entering that effect (the green screen
+        // before the key).
+        let entering = match self.st.pick {
+            Some(Pick::FxColor { target, index, .. }) => Some((target, index)),
+            _ => None,
+        };
+        match (entering, crate::fx_library::audition(&self.st, ctx.cumulative_frame_nr())) {
+            (Some((target, index)), _) => {
+                use std::hash::{Hash, Hasher};
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                (target, index, "entering").hash(&mut h);
+                let base = &self.st.doc.project;
+                self.preview.set_content(revision ^ (h.finish() | 1 << 63), quality, || {
+                    let mut p = base.clone();
+                    crate::fx_library::bypassed_from(&mut p, target, index);
+                    (Arc::new(p), rt)
+                });
+            }
+            (None, Some((key, target, pick))) => {
                 let base = &self.st.doc.project;
                 self.preview.set_content(revision ^ key, quality, || {
                     let mut p = base.clone();
@@ -1727,7 +1745,7 @@ impl eframe::App for App {
                     (Arc::new(p), rt)
                 });
             }
-            None => self.preview.set_content(revision, quality, || (project, rt)),
+            (None, None) => self.preview.set_content(revision, quality, || (project, rt)),
         }
         let rate = self.st.doc.project.settings.frame_rate;
         let current = rate.frame_at(snap_to_frame(self.st.cursor, rate));

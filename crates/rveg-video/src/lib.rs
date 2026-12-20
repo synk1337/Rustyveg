@@ -11,6 +11,7 @@
 //! - [`optics`]: blurs, light and lens effects, computed in linear light;
 //! - [`distort`] and [`stylize`]: distortions (lens, twirl, waves, mirror…) and looks (grain,
 //!   damaged film, VHS, glitch, cartoon…);
+//! - [`keying`]: chroma and luma keys, crop with rounded corners, drop shadow and stroke;
 //! - [`color`]: color science (camera spaces, grading, curves, 3D LUTs);
 //! - [`secondary`]: secondary corrections (qualifier, windows) and correction layers;
 //! - [`matching`]: shot matching (color statistics, adjustments that bring a shot closer to a
@@ -34,6 +35,7 @@ pub mod pancrop;
 pub mod png;
 pub mod secondary;
 pub mod stylize;
+pub mod keying;
 pub mod text;
 pub mod tracking;
 pub mod transition;
