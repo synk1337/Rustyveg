@@ -1789,7 +1789,13 @@ impl eframe::App for App {
         };
         // A blend mode hovered in a menu: the preview shows it.
         let blend = crate::compositing_ui::hovered(&self.st, ctx.cumulative_frame_nr());
-        match (entering, blend, crate::fx_library::audition(&self.st, ctx.cumulative_frame_nr())) {
+        let audition = crate::fx_library::audition(&self.st, ctx.cumulative_frame_nr());
+        // An animation auditioned: the preview plays it again and again.
+        let looped = match (&entering, &blend, &audition) {
+            (None, None, Some((_, target, pick))) if !self.playback.is_playing() => crate::fx_library::audition_time(&self.st, target, pick, ctx.input(|i| i.time)),
+            _ => None,
+        };
+        match (entering, blend, audition) {
             (None, Some((key, target, mode)), _) => {
                 let base = &self.st.doc.project;
                 self.preview.set_content(revision ^ key, quality, || {
@@ -1820,7 +1826,10 @@ impl eframe::App for App {
             (None, None, None) => self.preview.set_content(revision, quality, || (project, rt)),
         }
         let rate = self.st.doc.project.settings.frame_rate;
-        let current = rate.frame_at(snap_to_frame(self.st.cursor, rate));
+        if looped.is_some() {
+            ctx.request_repaint();
+        }
+        let current = rate.frame_at(snap_to_frame(looped.unwrap_or(self.st.cursor), rate));
         let frames: Vec<i64> = if self.playback.is_playing() {
             // The screen shows no more than ~120 frames per second: at 1000 fps, only one frame out
             // of 9 is computed, on a fixed grid so the cache serves from one frame to the next. In

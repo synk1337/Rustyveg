@@ -217,7 +217,7 @@ impl Ctx<'_> {
     }
 
     fn fx(&self, time: Time, scale: f32) -> FxContext {
-        FxContext { time, scale, frame_rate: self.project.settings.frame_rate }
+        FxContext { time, scale, frame_rate: self.project.settings.frame_rate, length: None }
     }
 
         /// Adds an effect chain; disabled or unknown effects, and those mixed at 0 %, are ignored.
@@ -327,7 +327,8 @@ pub fn plan_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Node {
     if let Some(g) = project.video_output_grade.as_ref().filter(|g| g.enabled && c.grades) {
         out = graded(out, grade_op(rt, g, t, ColorSpace::Rec709, hdr), c.view(GradeSlot::Output));
     }
-    c.chain(&project.video_output_fx, out, c.fx(t, c.scale))
+    // The output's exit animation ends with the project.
+    c.chain(&project.video_output_fx, out, FxContext { length: Some(project.duration()), ..c.fx(t, c.scale) })
 }
 
 /// `tracks` composited at time `t`, from the bottom one to the top one, over black.
@@ -483,7 +484,7 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
             node = place(node);
             placed = true;
         }
-        let ctx = c.fx(local, if placed { c.scale } else { k as f32 });
+        let ctx = FxContext { length: Some(e.length), ..c.fx(local, if placed { c.scale } else { k as f32 }) };
         let mix = rveg_video::fx::mix_at(&r.params, ctx.time);
         let Some(fx) = c.rt.registry.video_fx(&r.plugin).filter(|_| r.enabled && mix > 0.0) else { continue };
         let mask = MaskOp::new(&r.mask, ctx.time);

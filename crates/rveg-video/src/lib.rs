@@ -27,6 +27,8 @@
 //!   solarize;
 //! - [`transform`]: 3D transform, corner pin, video wall (with a delay between its screens),
 //!   tiles, little planet, magnifier and flip;
+//! - [`animate`]: entrance, exit and looping animations of a clip, without a keyframe, with a
+//!   real motion blur;
 //! - [`generate`]: gradients, fractal noise, grids, cells, sunbursts and fills drawn in place of
 //!   the picture, over, under or inside it, and turbulent displace;
 //! - [`particles`]: particles (snow, rain, sparkles, confetti, dust, bokeh, fireflies) and light
@@ -36,6 +38,7 @@
 //! - [`generator`]: video sources and media generators (plug-ins);
 //! - [`gpu`]: the WGSL port of this renderer, run by the application's GPU engine.
 
+pub mod animate;
 pub mod artistic;
 pub mod blend;
 pub mod color;

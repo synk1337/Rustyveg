@@ -481,17 +481,25 @@ msgstr "오른쪽으로 기울임"
 msgid "Angular"
 msgstr "각도"
 
+#: crates/rveg-video/src/animate.rs
+msgid "Animate"
+msgstr "애니메이션"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Animate window"
 msgstr "윈도우 애니메이션"
 
-#: crates/rveg-video/src/transform.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
 msgid "Animation"
 msgstr "애니메이션"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Animation amount"
 msgstr "애니메이션 강도"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Animation length"
+msgstr "애니메이션 길이"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Animation speed"
@@ -793,7 +801,7 @@ msgstr "블루 스크린"
 msgid "Blueprint"
 msgstr "청사진"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
 msgstr "흐림"
 
@@ -804,6 +812,10 @@ msgstr "얼굴 흐리게"
 #: crates/rveg-video/src/transition.rs
 msgid "Blur dissolve"
 msgstr "흐림 디졸브"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Blur out"
+msgstr "흐려지며 퇴장"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Blur the background"
@@ -833,7 +845,7 @@ msgstr "둘 다"
 msgid "Both clips get longer or shorter around the middle of the transition, with their own pictures; the rest of the timeline does not move"
 msgstr "두 클립이 전환의 가운데를 기준으로 각자의 영상으로 길어지거나 짧아집니다. 타임라인의 나머지는 움직이지 않습니다"
 
-#: crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Bottom"
 msgstr "아래쪽"
 
@@ -869,7 +881,7 @@ msgstr "오른쪽 아래 Y"
 msgid "Bottom right corner"
 msgstr "오른쪽 아래 모서리"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Bounce"
 msgstr "바운스"
 
@@ -881,9 +893,17 @@ msgstr "아래에서 바운스"
 msgid "Bounce from the left"
 msgstr "왼쪽에서 바운스"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Bouncy title"
+msgstr "통통 튀는 타이틀"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Break up the whole group"
 msgstr "그룹 전체 해제"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Breathe"
+msgstr "숨쉬기"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Bright and airy"
@@ -941,6 +961,10 @@ msgstr "볼록"
 msgid "Burst of rays"
 msgstr "광선 폭발"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Burst out"
+msgstr "터지며 퇴장"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Bus:"
 msgstr "버스:"
@@ -988,6 +1012,14 @@ msgstr "이 그레이딩과 함께 미리 보기를 갤러리에 캡처합니다
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Capturing the preview into the gallery…"
 msgstr "미리 보기를 갤러리에 캡처하는 중…"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Card flip"
+msgstr "카드 뒤집기"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Carousel"
+msgstr "캐러셀"
 
 #: crates/rveg-video/src/stylize.rs
 msgid "Cartoon"
@@ -1683,6 +1715,10 @@ msgstr "선택한 이벤트 잘라내기"
 msgid "Cyan and magenta (4)"
 msgstr "시안과 마젠타 (4)"
 
+#: crates/rveg-video/src/animate.rs
+msgid "Cycle"
+msgstr "주기"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Damaged film"
 msgstr "손상된 필름"
@@ -2132,6 +2168,10 @@ msgstr "흐르는 연기"
 msgid "Drip"
 msgstr "흘러내림"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Drop in"
+msgstr "떨어지며 등장"
+
 #: crates/rveg-video/src/keying.rs
 msgid "Drop shadow"
 msgstr "그림자"
@@ -2152,7 +2192,7 @@ msgstr "드라이 레벨"
 msgid "Dry run: the verified installer would be launched ({path})."
 msgstr "모의 실행: 확인된 설치 프로그램이 실행될 것입니다 ({path})."
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/animate.rs
 msgid "Duration"
 msgstr "지속 시간"
 
@@ -2179,6 +2219,14 @@ msgstr "체인에서 앞으로"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Earthquake"
 msgstr "지진"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Ease in and out"
+msgstr "천천히 시작하고 끝남"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Easing"
+msgstr "이징"
 
 #: crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
 msgid "Echo"
@@ -2223,6 +2271,14 @@ msgstr "효과 포인트"
 #: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
 msgid "Effects"
 msgstr "효과"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Elastic"
+msgstr "탄성"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Elastic entrance"
+msgstr "탄성 등장"
 
 #: crates/rveg-core/src/window.rs
 msgid "Ellipse"
@@ -2280,6 +2336,10 @@ msgstr "구간 끝 (없으면 화면 끝)"
 msgid "End point"
 msgstr "끝점"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Endless spin"
+msgstr "끝없는 회전"
+
 #: crates/rveg-video/src/enhance.rs
 msgid "Enhance"
 msgstr "보정"
@@ -2287,6 +2347,10 @@ msgstr "보정"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Enlarge the panel"
 msgstr "패널을 넓히세요"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Entrance animation"
+msgstr "등장 애니메이션"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Envelope point"
@@ -2400,6 +2464,10 @@ msgstr "정확한 위치"
 msgid "Exit"
 msgstr "종료"
 
+#: crates/rveg-video/src/animate.rs
+msgid "Exit animation"
+msgstr "퇴장 애니메이션"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Export"
 msgstr "내보내기"
@@ -2472,17 +2540,29 @@ msgstr "FX (효과 패널 열기)"
 msgid "FX…"
 msgstr "효과…"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs
 msgid "Fade"
 msgstr "페이드"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Fade as well"
+msgstr "페이드 포함"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Fade curve"
 msgstr "페이드 커브"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Fade in"
+msgstr "페이드 인"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Fade or transition curve: right-click inside it (linear, fast, slow, smooth, sharp)"
 msgstr "페이드 또는 전환 커브: 그 안을 우클릭 (선형, 빠르게, 느리게, 부드럽게, 급격하게)"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Fade out"
+msgstr "페이드 아웃"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Fade-in"
@@ -2648,15 +2728,23 @@ msgstr "플래시 횟수"
 msgid "Flicker"
 msgstr "깜빡임"
 
-#: crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Flip"
 msgstr "뒤집기"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Flip in"
+msgstr "뒤집으며 등장"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Flip out"
+msgstr "뒤집으며 퇴장"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Flip up"
 msgstr "위로 뒤집기"
 
-#: crates/rveg-video/src/transform.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transform.rs
 msgid "Float"
 msgstr "떠다니기"
 
@@ -2676,9 +2764,17 @@ msgstr "3D 떠다니기"
 msgid "Floating window"
 msgstr "플로팅 창"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Fly away"
+msgstr "날아가기"
+
 #: crates/rveg-video/src/optics.rs
 msgid "Focus"
 msgstr "초점"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Focus in"
+msgstr "초점 맞추며 등장"
 
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
@@ -2819,6 +2915,10 @@ msgstr "생성기"
 #: crates/rveg-video/src/looks.rs
 msgid "Gentle S-curve, barely lifted blacks, rolled-off highlights, slightly restrained colors."
 msgstr "완만한 S자 커브, 살짝 들린 검정, 부드럽게 줄인 하이라이트, 조금 절제된 색."
+
+#: crates/rveg-video/src/fx.rs
+msgid "Gentle slideshow"
+msgstr "부드러운 슬라이드쇼"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Gentle snow"
@@ -3026,6 +3126,10 @@ msgstr "그룹"
 msgid "Group selection\tG"
 msgstr "선택 항목 그룹화\tG"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Grow"
+msgstr "커지며 등장"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "H"
 msgstr "H"
@@ -3111,6 +3215,10 @@ msgstr "커서 위치에서 1초 듣기 / 보기"
 #: crates/rveg-video/src/transition.rs
 msgid "Heart"
 msgstr "하트"
+
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Heartbeat"
+msgstr "심장 박동"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Heat haze"
@@ -3440,6 +3548,14 @@ msgstr "밝기: 흰색은 보이고 검은색은 가립니다"
 msgid "Its transparency: where it has a picture"
 msgstr "투명도: 이미지가 있는 곳"
 
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Jelly"
+msgstr "젤리"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Jitter"
+msgstr "떨림"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Jog backward (trimming: left edge)"
 msgstr "뒤로 조그 (트리밍: 왼쪽 가장자리)"
@@ -3620,7 +3736,7 @@ msgstr "레이아웃"
 msgid "Leave keyboard trimming (also Esc)"
 msgstr "키보드 트리밍 종료 (Esc도 가능)"
 
-#: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Left"
 msgstr "왼쪽"
 
@@ -3776,7 +3892,7 @@ msgstr "줄 간격"
 msgid "Line width"
 msgstr "선 굵기"
 
-#: crates/rveg-core/src/curve.rs crates/rveg-video/src/generate.rs
+#: crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/generate.rs
 msgid "Linear"
 msgstr "선형"
 
@@ -3879,6 +3995,10 @@ msgstr "반복 재생 끔"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Loop playback on"
 msgstr "반복 재생 켬"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Looping animation"
+msgstr "반복 애니메이션"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Low cut"
@@ -4174,7 +4294,7 @@ msgstr "모자이크"
 msgid "Motion"
 msgstr "모션"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Motion blur"
 msgstr "모션 블러"
 
@@ -4699,6 +4819,10 @@ msgstr "“효과” 패널 열기: 추가, 조정, 순서 변경"
 msgid "Open…"
 msgstr "열기…"
 
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Orbit"
+msgstr "궤도"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Order"
 msgstr "순서"
@@ -4766,6 +4890,10 @@ msgstr "노출 과다"
 #: crates/rveg-video/src/generate.rs
 msgid "Overlay"
 msgstr "오버레이"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Overshoot"
+msgstr "오버슈트"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Page curl"
@@ -4900,6 +5028,10 @@ msgstr "피크 휘도: 마스터링 디스플레이의 휘도입니다. 거의 �
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs
 msgid "Pencil sketch"
 msgstr "연필 스케치"
+
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Pendulum"
+msgstr "진자"
 
 #: crates/rveg-video/src/optics.rs
 msgid "Pentagon"
@@ -5065,6 +5197,10 @@ msgstr "팝 아트"
 msgid "Pop colors"
 msgstr "팝 컬러"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Pop in"
+msgstr "톡 등장"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Portable copy: opens the release page"
 msgstr "포터블 버전: 릴리스 페이지를 엽니다"
@@ -5228,6 +5364,10 @@ msgstr "사이키델릭"
 #: crates/rveg-video/src/transition.rs
 msgid "Pull back"
 msgstr "뒤로 빠지기"
+
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Pulse"
+msgstr "맥동"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Punch zoom"
@@ -5829,7 +5969,7 @@ msgstr "크로스페이드로 되돌리기"
 msgid "Ridged"
 msgstr "능선"
 
-#: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Right"
 msgstr "오른쪽"
 
@@ -5883,6 +6023,10 @@ msgstr "리플 트리밍"
 msgid "Ripples"
 msgstr "물결"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Rise"
+msgstr "떠오르기"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Rises gently, then speeds up"
 msgstr "천천히 올라가다 빨라집니다"
@@ -5890,6 +6034,10 @@ msgstr "천천히 올라가다 빨라집니다"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Rises quickly, then eases off (default for audio)"
 msgstr "빠르게 올라간 뒤 완만해집니다 (오디오 기본값)"
+
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Rock"
+msgstr "흔들흔들"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Rolling edit"
@@ -6215,7 +6363,7 @@ msgstr "섀도"
 msgid "Shadows, midtones and highlights, over adjustable ranges"
 msgstr "섀도, 미드톤, 하이라이트를 조정 가능한 범위로"
 
-#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Shake"
 msgstr "흔들기"
 
@@ -6307,9 +6455,17 @@ msgstr "쇼룸 큐브"
 msgid "Shows this track only where another track's picture says: a title, a shape, a keyed subject. That track is hidden"
 msgstr "다른 트랙의 이미지가 지정하는 곳에만 이 트랙을 표시합니다: 타이틀, 도형, 키로 분리한 피사체. 그 트랙은 숨겨집니다"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Shrink away"
+msgstr "작아지며 퇴장"
+
 #: crates/rveg-video/src/keying.rs
 msgid "Shrink edges"
 msgstr "가장자리 축소"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Shrink into place"
+msgstr "작아지며 등장"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shuffle"
@@ -6331,7 +6487,7 @@ msgstr "셔틀 {direction} {speed}{muted}  ·  L: 앞으로 / 더 빠르게 · J
 msgid "Shuttle: L = forward, J = reverse (each press doubles the speed, up to ×8), K = pause; hold K + J or L = slow motion"
 msgstr "셔틀: L = 앞으로, J = 뒤로 (누를 때마다 속도 2배, 최대 ×8), K = 일시 정지, K + J 또는 L 누르고 있기 = 슬로 모션"
 
-#: crates/rveg-video/src/particles.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/particles.rs
 msgid "Side"
 msgstr "위치"
 
@@ -6350,6 +6506,10 @@ msgstr "실루엣"
 #: crates/rveg-audio/src/fx.rs
 msgid "Simple delay"
 msgstr "심플 딜레이"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Sink"
+msgstr "가라앉기"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Six-pointed star"
@@ -6379,13 +6539,29 @@ msgstr "날개 수"
 msgid "Slices"
 msgstr "슬라이스"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Slide"
 msgstr "슬라이드"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Slide event"
 msgstr "이벤트 슬라이드"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Slide in from the left"
+msgstr "왼쪽에서 밀려 들어오기"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Slide in from the right"
+msgstr "오른쪽에서 밀려 들어오기"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Slide out to the left"
+msgstr "왼쪽으로 밀려 나가기"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Slide out to the right"
+msgstr "오른쪽으로 밀려 나가기"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Slide {time}"
@@ -6415,7 +6591,7 @@ msgstr "슬롯 마스크"
 msgid "Slow"
 msgstr "느리게"
 
-#: crates/rveg-core/src/curve.rs
+#: crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
 msgid "Smooth"
 msgstr "부드럽게"
 
@@ -6595,9 +6771,17 @@ msgstr "이벤트의 시간을 빠르게, 느리게, 정지 또는 역재생합�
 msgid "Spill removal"
 msgstr "스필 제거"
 
-#: crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Spin"
 msgstr "스핀"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Spin in"
+msgstr "회전하며 등장"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Spin out"
+msgstr "회전하며 퇴장"
 
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs
 msgid "Spin speed"
@@ -6755,11 +6939,11 @@ msgstr "분석 중지 (Esc): 클립은 그대로 유지됩니다"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "트래킹 중지 (Esc): 이미 트래킹한 프레임은 유지됩니다"
 
-#: crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "강도"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Stretch"
 msgstr "늘이기"
 
@@ -6863,9 +7047,17 @@ msgstr "빨강과 파랑 바꾸기"
 msgid "Swap up"
 msgstr "위로 교체"
 
-#: crates/rveg-video/src/transform.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Sway in 3D"
+msgstr "3D 흔들림"
+
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
 msgid "Swing"
 msgstr "흔들기"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Swing in"
+msgstr "문처럼 열리기"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Swinging"
@@ -7227,7 +7419,7 @@ msgstr "흔들림이 심해 가장자리를 항상 숨길 수 없습니다: 가�
 msgid "Tool: {tool}"
 msgstr "도구: {tool}"
 
-#: crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Top"
 msgstr "위쪽"
 
@@ -7537,6 +7729,10 @@ msgstr "LUT를 읽을 수 없습니다: {error}"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Unreadable image: {error}"
 msgstr "이미지를 읽을 수 없습니다: {error}"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Unroll"
+msgstr "펼치기"
 
 #: crates/rveg-engine/src/document.rs
 msgid "Untitled"
@@ -7955,13 +8151,21 @@ msgstr "겨울"
 msgid "Winter wonderland"
 msgstr "겨울 왕국"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Wipe"
 msgstr "와이프"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Wipe down"
 msgstr "아래로 와이프"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Wipe in"
+msgstr "와이프 등장"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Wipe out"
+msgstr "와이프 퇴장"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "With audio"
@@ -7979,7 +8183,7 @@ msgstr "제브라"
 msgid "Zebras (clipped highlights)"
 msgstr "제브라 (클리핑된 하이라이트)"
 
-#: crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Zoom"
 msgstr "줌"
 
@@ -8620,6 +8824,10 @@ msgstr "{name}: 소프트웨어 렌더링, CPU보다 느림"
 msgid "{name}: {error}"
 msgstr "{name}: {error}"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{name}: {time} (drag to change its length)"
+msgstr "{name}: {time} (드래그해 길이 변경)"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "{next}: next tool · {prev}: previous tool · {normal}: Normal tool"
 msgstr "{next}: 다음 도구 · {prev}: 이전 도구 · {normal}: 일반 도구"
@@ -8838,6 +9046,11 @@ msgstr "“{name}”을(를) 트랙에 추가했습니다"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the video output"
 msgstr "“{name}”을(를) 비디오 출력에 추가했습니다"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "“{name}” added to the {n} clip of the track"
+msgid_plural "“{name}” added to the {n} clips of the track"
+msgstr[0] "“{name}”을(를) 트랙의 클립 {n}개에 추가함"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to {n} clip"

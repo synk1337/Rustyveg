@@ -23,6 +23,7 @@ use crate::creative::{ChangeColor, ChannelMixer, GradientMap, HueSaturation, Kee
 use crate::particles::{LightLeak, Particles};
 use crate::time::{ChoppyFrameRate, Echo, Strobe};
 use crate::transform::{CornerPin, Flip, LittlePlanet, Magnifier, Tile, Transform3d, VideoWall};
+use crate::animate::{AnimateIn, AnimateLoop, AnimateOut};
 use crate::generate::{Cells, Fill, FractalNoise, Gradient, Grid, Sunburst, TurbulentDisplace};
 use crate::stylize::{Cartoon, FilmDamage, FilmGrain, FindEdges, Glitch, Posterize, Vhs};
 use crate::optics::{Bloom, ChromaticAberration, DirectionalBlur, LensBlur, LensFlare, LightRays, RadialBlur, TiltShift, ZoomBlur};
@@ -38,12 +39,15 @@ pub struct FxContext {
     /// Render pixels per project pixel (1 = full resolution, 0.5 = "half" preview).
     pub scale: f32,
     pub frame_rate: FrameRate,
+    /// The length of the clip whose chain this is (its exit animation ends with it); for a track,
+    /// none; for the output, the project's.
+    pub length: Option<Time>,
 }
 
 impl FxContext {
     /// Full-resolution context at 30 fps (tests, tools).
     pub fn at(time: Time) -> FxContext {
-        FxContext { time, scale: 1.0, frame_rate: FrameRate::FPS_30 }
+        FxContext { time, scale: 1.0, frame_rate: FrameRate::FPS_30, length: None }
     }
 }
 
@@ -96,6 +100,10 @@ pub trait VideoFx: Debug + Send + Sync {
     /// library makes a clip of it.
     fn generates(&self) -> bool {
         false
+    }
+    /// An animation ([`crate::animate`]): when it moves the picture over its clip.
+    fn motion(&self, _p: &Params) -> Option<crate::animate::Motion> {
+        None
     }
 }
 
@@ -157,6 +165,9 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(Cells),
         Arc::new(Sunburst),
         Arc::new(Fill),
+        Arc::new(AnimateIn),
+        Arc::new(AnimateOut),
+        Arc::new(AnimateLoop),
         Arc::new(FilmGrain),
         Arc::new(FilmDamage),
         Arc::new(Vhs),
@@ -653,6 +664,44 @@ pub const FX_PRESETS: &[FxPreset] = &[
         chain: &[("rveg.sunburst", &[("rays", Float(8.0)), ("twist", Float(540.0)), ("spin", Float(90.0)), ("glow", Float(0.0)), ("color_1", Color([0.95, 0.95, 0.95, 1.0])), ("color_2", Color([0.05, 0.05, 0.05, 1.0]))])],
     },
     FxPreset { id: "fxpreset.silhouette", name: n_("Silhouette"), chain: &[("rveg.fill", &[("color", Color([0.0, 0.0, 0.0, 1.0]))])] },
+    // Animate.
+    FxPreset { id: "fxpreset.fade_in", name: n_("Fade in"), chain: &[("rveg.anim_in", &[("kind", Choice(0)), ("duration", Float(0.6)), ("easing", Choice(1))])] },
+    FxPreset { id: "fxpreset.rise", name: n_("Rise"), chain: &[("rveg.anim_in", &[("side", Choice(3)), ("strength", Float(8.0)), ("fade", Toggle(true)), ("duration", Float(0.7))])] },
+    FxPreset { id: "fxpreset.slide_in_left", name: n_("Slide in from the left"), chain: &[("rveg.anim_in", &[("side", Choice(0))])] },
+    FxPreset { id: "fxpreset.slide_in_right", name: n_("Slide in from the right"), chain: &[("rveg.anim_in", &[("side", Choice(1))])] },
+    FxPreset { id: "fxpreset.drop_in", name: n_("Drop in"), chain: &[("rveg.anim_in", &[("side", Choice(2)), ("easing", Choice(4)), ("duration", Float(0.9))])] },
+    FxPreset { id: "fxpreset.grow", name: n_("Grow"), chain: &[("rveg.anim_in", &[("kind", Choice(2))])] },
+    FxPreset { id: "fxpreset.pop_in", name: n_("Pop in"), chain: &[("rveg.anim_in", &[("kind", Choice(2)), ("easing", Choice(3)), ("duration", Float(0.45))])] },
+    FxPreset { id: "fxpreset.shrink_into_place", name: n_("Shrink into place"), chain: &[("rveg.anim_in", &[("kind", Choice(2)), ("strength", Float(-60.0)), ("fade", Toggle(true)), ("duration", Float(0.7))])] },
+    FxPreset { id: "fxpreset.spin_in", name: n_("Spin in"), chain: &[("rveg.anim_in", &[("kind", Choice(3)), ("duration", Float(0.8))])] },
+    FxPreset { id: "fxpreset.swing_in", name: n_("Swing in"), chain: &[("rveg.anim_in", &[("kind", Choice(4)), ("side", Choice(2)), ("easing", Choice(5)), ("duration", Float(1.2))])] },
+    FxPreset { id: "fxpreset.flip_in", name: n_("Flip in"), chain: &[("rveg.anim_in", &[("kind", Choice(5)), ("duration", Float(0.6))])] },
+    FxPreset { id: "fxpreset.unroll", name: n_("Unroll"), chain: &[("rveg.anim_in", &[("kind", Choice(6)), ("side", Choice(2)), ("duration", Float(0.6))])] },
+    FxPreset { id: "fxpreset.wipe_in", name: n_("Wipe in"), chain: &[("rveg.anim_in", &[("kind", Choice(7))])] },
+    FxPreset { id: "fxpreset.focus_in", name: n_("Focus in"), chain: &[("rveg.anim_in", &[("kind", Choice(8)), ("fade", Toggle(true)), ("duration", Float(0.8))])] },
+    FxPreset { id: "fxpreset.elastic_in", name: n_("Elastic entrance"), chain: &[("rveg.anim_in", &[("side", Choice(1)), ("easing", Choice(5)), ("duration", Float(1.0))])] },
+    FxPreset { id: "fxpreset.fade_out", name: n_("Fade out"), chain: &[("rveg.anim_out", &[("kind", Choice(0)), ("duration", Float(0.6)), ("easing", Choice(1))])] },
+    FxPreset { id: "fxpreset.sink", name: n_("Sink"), chain: &[("rveg.anim_out", &[("side", Choice(3)), ("strength", Float(8.0)), ("fade", Toggle(true)), ("duration", Float(0.7))])] },
+    FxPreset { id: "fxpreset.slide_out_left", name: n_("Slide out to the left"), chain: &[("rveg.anim_out", &[("side", Choice(0))])] },
+    FxPreset { id: "fxpreset.slide_out_right", name: n_("Slide out to the right"), chain: &[("rveg.anim_out", &[("side", Choice(1))])] },
+    FxPreset { id: "fxpreset.fly_away", name: n_("Fly away"), chain: &[("rveg.anim_out", &[("side", Choice(2)), ("easing", Choice(3)), ("duration", Float(0.6))])] },
+    FxPreset { id: "fxpreset.shrink_away", name: n_("Shrink away"), chain: &[("rveg.anim_out", &[("kind", Choice(2))])] },
+    FxPreset { id: "fxpreset.burst_out", name: n_("Burst out"), chain: &[("rveg.anim_out", &[("kind", Choice(2)), ("strength", Float(-80.0)), ("fade", Toggle(true)), ("duration", Float(0.5))])] },
+    FxPreset { id: "fxpreset.spin_out", name: n_("Spin out"), chain: &[("rveg.anim_out", &[("kind", Choice(3)), ("duration", Float(0.8))])] },
+    FxPreset { id: "fxpreset.flip_out", name: n_("Flip out"), chain: &[("rveg.anim_out", &[("kind", Choice(5)), ("side", Choice(1)), ("duration", Float(0.6))])] },
+    FxPreset { id: "fxpreset.wipe_out", name: n_("Wipe out"), chain: &[("rveg.anim_out", &[("kind", Choice(7)), ("side", Choice(1))])] },
+    FxPreset { id: "fxpreset.blur_out", name: n_("Blur out"), chain: &[("rveg.anim_out", &[("kind", Choice(8)), ("fade", Toggle(true)), ("duration", Float(0.8))])] },
+    FxPreset { id: "fxpreset.pulse", name: n_("Pulse"), chain: &[("rveg.anim_loop", &[("kind", Choice(0)), ("cycle", Float(1.2))])] },
+    FxPreset { id: "fxpreset.heartbeat", name: n_("Heartbeat"), chain: &[("rveg.anim_loop", &[("kind", Choice(1)), ("cycle", Float(1.1))])] },
+    FxPreset { id: "fxpreset.rock", name: n_("Rock"), chain: &[("rveg.anim_loop", &[("kind", Choice(2)), ("cycle", Float(1.6))])] },
+    FxPreset { id: "fxpreset.float", name: n_("Float"), chain: &[("rveg.anim_loop", &[("kind", Choice(3)), ("cycle", Float(3.0))])] },
+    FxPreset { id: "fxpreset.jitter", name: n_("Jitter"), chain: &[("rveg.anim_loop", &[("kind", Choice(4)), ("cycle", Float(0.8)), ("strength", Float(150.0))])] },
+    FxPreset { id: "fxpreset.pendulum", name: n_("Pendulum"), chain: &[("rveg.anim_loop", &[("kind", Choice(5)), ("cycle", Float(2.0))])] },
+    FxPreset { id: "fxpreset.endless_spin", name: n_("Endless spin"), chain: &[("rveg.anim_loop", &[("kind", Choice(6)), ("cycle", Float(4.0))])] },
+    FxPreset { id: "fxpreset.jelly", name: n_("Jelly"), chain: &[("rveg.anim_loop", &[("kind", Choice(7)), ("cycle", Float(0.8))])] },
+    FxPreset { id: "fxpreset.sway_3d", name: n_("Sway in 3D"), chain: &[("rveg.anim_loop", &[("kind", Choice(8)), ("cycle", Float(4.0))])] },
+    FxPreset { id: "fxpreset.orbit", name: n_("Orbit"), chain: &[("rveg.anim_loop", &[("kind", Choice(9)), ("cycle", Float(3.0))])] },
+    FxPreset { id: "fxpreset.breathe", name: n_("Breathe"), chain: &[("rveg.anim_loop", &[("kind", Choice(0)), ("cycle", Float(8.0)), ("strength", Float(130.0))])] },
     // Particles and light.
     FxPreset { id: "fxpreset.gentle_snow", name: n_("Gentle snow"), chain: &[("rveg.particles", &[("amount", Float(35.0)), ("size", Float(80.0)), ("speed", Float(70.0))])] },
     FxPreset {
@@ -1038,6 +1087,34 @@ pub const FX_PRESETS: &[FxPreset] = &[
             ("rveg.hue_saturation", &[("saturation", Float(35.0)), ("lightness", Float(-10.0))]),
             ("rveg.fractal_noise", &[("kind", Choice(1)), ("size", Float(140.0)), ("contrast", Float(130.0)), ("speed", Float(20.0)), ("scroll_x", Float(6.0)), ("color_1", Color([0.0, 0.0, 0.0, 0.0])), ("color_2", Color([0.8, 0.85, 0.9, 0.6])), ("draw", Choice(1))]),
             ("rveg.vignette", &[("amount", Float(0.6))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.carousel",
+        name: n_("Carousel"),
+        chain: &[("rveg.anim_in", &[("side", Choice(1)), ("duration", Float(0.6))]), ("rveg.anim_out", &[("side", Choice(0)), ("easing", Choice(1)), ("duration", Float(0.6))])],
+    },
+    FxPreset {
+        id: "fxpreset.card_flip",
+        name: n_("Card flip"),
+        chain: &[("rveg.anim_in", &[("kind", Choice(5)), ("easing", Choice(3)), ("duration", Float(0.7))]), ("rveg.anim_out", &[("kind", Choice(5)), ("side", Choice(1)), ("duration", Float(0.5))])],
+    },
+    FxPreset {
+        id: "fxpreset.gentle_slideshow",
+        name: n_("Gentle slideshow"),
+        chain: &[
+            ("rveg.anim_loop", &[("kind", Choice(0)), ("cycle", Float(12.0)), ("strength", Float(150.0)), ("motion_blur", Float(0.0))]),
+            ("rveg.anim_in", &[("kind", Choice(0)), ("duration", Float(0.8)), ("easing", Choice(1))]),
+            ("rveg.anim_out", &[("kind", Choice(0)), ("duration", Float(0.8)), ("easing", Choice(1))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.bouncy_title",
+        name: n_("Bouncy title"),
+        chain: &[
+            ("rveg.anim_loop", &[("kind", Choice(7)), ("cycle", Float(1.4)), ("strength", Float(50.0))]),
+            ("rveg.anim_in", &[("side", Choice(2)), ("easing", Choice(4)), ("duration", Float(0.9))]),
+            ("rveg.anim_out", &[("kind", Choice(2)), ("easing", Choice(3)), ("duration", Float(0.4))]),
         ],
     },
 ];
@@ -1626,7 +1703,8 @@ mod tests {
             let changes = timed || (0..10).any(|tenth| {
                 [&full, &pip].into_iter().any(|before| {
                     let mut f = before.clone();
-                    let ctx = FxContext::at(Time::from_seconds(tenth as f64 / 10.0));
+                    // In a clip of one second: an exit plays before its end.
+                    let ctx = FxContext { length: Some(Time::from_seconds(1.0)), ..FxContext::at(Time::from_seconds(tenth as f64 / 10.0)) };
                     for r in preset.plugins() {
                         let fx = all.iter().find(|f| f.info().id == r.plugin).unwrap();
                         apply_masked_over(fx.as_ref(), &mut f, Some(&below), &Params::new(fx.info().params, &r.params), &ctx, mix_at(&r.params, ctx.time), None);

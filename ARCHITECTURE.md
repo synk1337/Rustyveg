@@ -302,7 +302,7 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 78 animatable effects: brightness/contrast, color corrector, black and white,
+**Done.** 81 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, hue and saturation, levels, channel mixer, photo filter, gradient map, keep one
 color, change color, noise reduction, skin smoothing, clarity, dehaze, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
 bloom, light rays, lens flare, light leak, chromatic aberration, lens distortion, twirl, bulge, waves,
@@ -310,7 +310,8 @@ turbulent displace, mirror, kaleidoscope, 3D transform, corner pin, video wall, 
 magnifier, flip, gradient, fractal noise, grid, cells, sunburst, fill,
 film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
 edges, threshold, solarize, oil paint, watercolor, halftone, retro screen, pixel art, chroma key, luma key, crop, drop shadow, stroke, light wrap, frosted glass, vignette,
-pixelate, procedural shake, particles, echo, choppy frame rate, strobe light, timecode. Chains on events,
+pixelate, procedural shake, particles, echo, choppy frame rate, strobe light, timecode, entrance, exit
+and looping animations. Chains on events,
 tracks, the output and adjustment clips.
 
 **Blurs and light in linear light** (`optics.rs`). A lens averages light, not display values:
@@ -585,6 +586,37 @@ bubbles, ice crystals, comic burst, retro rays, hypnotic spiral, silhouette; sty
 floor" (a grid tilted in 3D, glowing, over a gradient), "Stained glass", "Gold title", "Haunted
 fog".
 
+**Animate** (`rveg_video::animate`, category Animate): entrance, exit and looping animations
+without a keyframe, as CapCut's In / Out / Combo, Premiere Pro's and Resolve's presets. A clip has
+**at most one of each**: the library replaces the one of the same kind instead of stacking a
+second. An **entrance** (fade, slide, zoom, spin, swing like a door, flip, stretch, wipe, blur)
+comes from a side over its duration with a curve (smooth, ease in and out, linear, overshoot,
+bounce, elastic), its strength (negative: the other way) and a fade if asked; an **exit** is the
+same played backward over the end of its clip, which needs the clip's length: the context of an
+effect carries it (`FxContext::length`: the event's on a clip, the project's on the output, none
+on a track). A **loop** (pulse, heartbeat, rock, float, shake, pendulum, spin, jelly, sway in 3D,
+orbit) repeats every cycle and starts in place. Each instant is a **pose** (position, scale on
+both axes, roll, tilt and swivel in perspective around a pivot, opacity) turned into a
+**homography** (`Pose::forward`, the 3D transform's camera), the wipe into a soft half-plane, the
+blur into a Gaussian before the move. **Real motion blur**: the shutter (motion blur %, of one
+frame) is sampled up to 16 times, as many as the pixels travelled need (one sample at rest, so a
+clip in place costs nothing and stays exact), and the samples **close at the frame's instant**,
+so the first frame of an entrance shows no ghost ahead of it. One GPU kernel (`fx_animate`) draws
+it, the homographies and their opacities in its parameters. Dropped on a **track**, an animation
+goes on **each of its clips** (the status says how many). The **timeline** shows them on the
+clip: a teal band over the length of the entrance or exit, its arrow and a handle whose drag
+changes the duration (snapped to the frame, one undo step), a wave under a loop. Hovering an
+animation in the library **plays it over and over** in the preview on its clip (the entrance and
+0.6 s more, or the end of the clip, or a cycle, then a pause), the cursor left where it was. The
+thumbnails show the card halfway through its move (whatever its curve), a faint trail behind it
+and the dashed outline of its place; a loop shows its card and faint copies along its cycle.
+Presets: fade in, rise, slide in from the left or right, drop in (bouncing), grow, pop in,
+shrink into place, spin in, swing in, flip in, unroll, wipe in, focus in, elastic entrance; fade
+out, sink, slide out to the left or right, fly away, shrink away, burst out, spin out, flip out,
+wipe out, blur out; pulse, heartbeat, rock, float, jitter, pendulum, endless spin, jelly, sway in
+3D, orbit, breathe; styles "Carousel" (in from the right, out to the left), "Card flip", "Gentle
+slideshow" (a slow breath between two fades) and "Bouncy title" (drops in, wobbles, pops out).
+
 **Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
 engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
 the effects **before** them in its chain (`plan_upto`, at most two effects of time within each
@@ -621,7 +653,8 @@ green screen composite, film noir, dreamy, faded film, punchy, miniature, old fi
 underwater, pop art, floating card, sticker, bleach bypass, day for night, frosted glass panel,
 dance floor, winter wonderland, party, golden hour, red accent, heat vision, night vision goggles,
 faded summer, portrait retouch, landscape pop, low-light cleanup, misty morning, retro arcade,
-comic print, old master, security monitor, photo card, TV wall, comic strip, dream planet). The
+comic print, old master, security monitor, photo card, TV wall, comic strip, dream planet,
+carousel, card flip, gentle slideshow, bouncy title). The
 user saves
 their
 own from the Effects panel: one effect (right-click its name) or the whole chain.
@@ -893,7 +926,7 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (14 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
+**GPU = CPU tests** (15 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), the 26 blend modes of clips and tracks, clip
 opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
@@ -909,7 +942,9 @@ whole, mirrored, 4 × 4, with a delay between its screens, also mixed and at the
 clip), tiles, little planet and tunnel, the magnifier and flip (also at ½ preview) and their
 styles, the gradients in every shape and repetition, fractal noise of every kind, turbulent
 displace, the grid in its four patterns, cells in their four styles, the sunburst and fill, each
-way of drawing (inside and under a keyed picture too, also at ½ preview), before / after, motion blur, the 13 effects at full quality
+way of drawing (inside and under a keyed picture too, also at ½ preview), the entrance, exit and
+looping animations of every kind and curve with their motion blur, wipe and blur (on a zoomed
+Pan/Crop, also at ½ preview), before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and

@@ -42,12 +42,12 @@ fn shrink_sigma(k: f32) -> f32 {
 pub const MIN_SIGMA: f32 = 0.2;
 
 /// The picture blurred by `sigma` before it is shrunk.
-fn softened(frame: &Frame, sigma: f32) -> Cow<'_, Frame> {
+pub(crate) fn softened(frame: &Frame, sigma: f32) -> Cow<'_, Frame> {
     if sigma >= MIN_SIGMA { Cow::Owned(gaussian_blur(frame, sigma)) } else { Cow::Borrowed(frame) }
 }
 
 /// The kernel `k` after a blur of `sigma` ([`softened`]).
-fn with_blur(sigma: f32, k: FxKernel) -> FxKernel {
+pub(crate) fn with_blur(sigma: f32, k: FxKernel) -> FxKernel {
     if sigma >= MIN_SIGMA { FxKernel::Seq(vec![FxKernel::Blur { sigma }, k]) } else { k }
 }
 
@@ -90,7 +90,7 @@ impl Homography {
 
     /// The inverse of `m`, the map of the picture's points (0 to 1 across it) to the result's
     /// pixels.
-    fn inverse_of(m: [f64; 9], back: bool) -> Homography {
+    pub(crate) fn inverse_of(m: [f64; 9], back: bool) -> Homography {
         match invert(m) {
             Some(h) => Homography { h: h.map(|v| v as f32), back },
             None => Homography::NONE,

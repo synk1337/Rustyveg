@@ -34,6 +34,7 @@ use rveg_core::i18n::{n_, tr};
 use rveg_core::{Curve, Envelope, FrameRate, MAX_VELOCITY, MIN_VELOCITY, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::{Fade, Id, Project, VideoEvent};
+use rveg_video::animate::Motion;
 use rveg_video::VideoSource;
 use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 
@@ -102,6 +103,38 @@ enum Zone {
     /// Line of a track envelope: drag = raise or lower that segment; double-click
     /// = new point.
     EnvLine(TrackEnv),
+    /// The inner end of the band of the event's animation `index` (its entrance, or its exit):
+    /// drag = its length.
+    Motion { index: usize, out: bool },
+}
+
+/// The name of the animation `index` of `e` and how long it comes in or goes out.
+fn motion_of(rt: &rveg_engine::Runtime, e: &VideoEvent, index: usize) -> Option<(String, f64)> {
+    let r = e.fx.get(index)?;
+    let f = rt.registry.video_fx(&r.plugin)?;
+    match f.motion(&rveg_core::Params::new(f.info().params, &r.params))? {
+        Motion::In(d) | Motion::Out(d) => Some((tr(f.info().name).to_owned(), d.min(e.length.seconds()))),
+        Motion::Loop(_) => None,
+    }
+}
+
+/// Height of an animation's band, at the bottom of its event.
+const MOTION_H: f32 = 6.0;
+/// An animation's band: teal, apart from the fades' yellow.
+const MOTION: Color32 = Color32::from_rgb(70, 205, 195);
+const MOTION_HOT: Color32 = Color32::from_rgb(150, 255, 245);
+
+/// The animations of a chain that come in or go out ([`rveg_video::animate::Motion`]), by their
+/// place in it: (index, seconds, out). Loops aside.
+fn motions(rt: &rveg_engine::Runtime, fx: &[PluginRef]) -> Vec<(usize, rveg_video::animate::Motion)> {
+    fx.iter()
+        .enumerate()
+        .filter(|(_, r)| r.enabled)
+        .filter_map(|(i, r)| {
+            let f = rt.registry.video_fx(&r.plugin)?;
+            Some((i, f.motion(&rveg_core::Params::new(f.info().params, &r.params))?))
+        })
+        .collect()
 }
 
 /// Width of an event icon.
@@ -374,6 +407,8 @@ enum Drag {
     /// Segment of a track envelope, grabbed at time `t0` (s) and at height `y0`.
     EnvLine { kind: Kind, track: Id, env: TrackEnv, t0: f64, y0: f32 },
     Fade { id: Id, fade_in: bool },
+    /// The length of the entrance or exit animation `index` of event `id`.
+    Motion { id: Id, index: usize, out: bool },
     ScrollBar { scroll0: f64, x0: f32, secs_per_px: f64 },
     /// Drawing the render region (or moving one of its ends): the other end stays fixed.
     Region { anchor: Time },
@@ -700,7 +735,7 @@ impl Timeline {
         st.tool == Tool::Normal && lanes.contains(p) && (p.x - self.x_of(lane_left, secs(st.cursor))).abs() <= CURSOR_GRAB && playhead_first(under, m)
     }
 
-    fn hit(&self, project: &Project, rows: &[Row], lane_left: f32, p: Pos2) -> Option<Hit> {
+    fn hit(&self, rt: &rveg_engine::Runtime, project: &Project, rows: &[Row], lane_left: f32, p: Pos2) -> Option<Hit> {
         let row = rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height)?;
         // Track envelopes shown: over the events.
         if let Some(zone) = self.env_zone(project, row, lane_left, p) {
@@ -744,6 +779,19 @@ impl Timeline {
                 let own_left = x1 - x0 > 3.0 * EDGE && p.x - x0 <= EDGE && (p.x - x0).abs() < (p.x - be).abs();
                 if !own_left {
                     return Some(Hit { id: earlier, kind: row.kind, zone: Zone::Right });
+                }
+            }
+            // The inner end of an animation's band, at the bottom.
+            if let Some(e) = edit::video_event(project, id).filter(|_| p.y >= row.top + row.height - MOTION_H - 8.0) {
+                for (index, m) in motions(rt, &e.fx) {
+                    let x = match m {
+                        Motion::In(d) => x0 + d.min(secs(e.length)) as f32 * self.px_per_sec,
+                        Motion::Out(d) => x1 - d.min(secs(e.length)) as f32 * self.px_per_sec,
+                        Motion::Loop(_) => continue,
+                    };
+                    if (p.x - x).abs() <= 5.0 && x1 - x0 > 3.0 * EDGE {
+                        return Some(Hit { id, kind: row.kind, zone: Zone::Motion { index, out: matches!(m, Motion::Out(_)) } });
+                    }
                 }
             }
             // Velocity envelope: its points come before the rest.
@@ -950,7 +998,7 @@ impl Timeline {
         painter.vline(lane_left - 0.5, tracks_area.top()..=rect.bottom(), Stroke::new(1.0, Color32::from_rgb(18, 19, 24)));
 
         // ---- Events -------------------------------------------------------------------------
-        let hover_hit = resp.hover_pos().filter(|p| lanes.contains(*p)).and_then(|p| self.hit(&st.doc.project, &rows, lane_left, p));
+        let hover_hit = resp.hover_pos().filter(|p| lanes.contains(*p)).and_then(|p| self.hit(&st.rt, &st.doc.project, &rows, lane_left, p));
         // The playhead under the mouse comes before the event beneath it: then only it lights up.
         let modifiers = ui.input(|i| i.modifiers);
         let playhead_hover = matches!(self.drag, Drag::None) && resp.hover_pos().is_some_and(|p| self.on_playhead(st, lane_left, lanes, p, hover_hit.map(|h| h.zone), modifiers));
@@ -962,7 +1010,7 @@ impl Timeline {
             Tool::Selection | Tool::Zoom => None,
         };
         // Hovered transition (outside handles): it lights up, right-click picks its curve.
-        let on_handle = matches!(hover_hit.map(|h| h.zone), Some(Zone::FadeIn | Zone::FadeOut | Zone::VelKey(_) | Zone::EnvKey(..) | Zone::EnvLine(_)));
+        let on_handle = matches!(hover_hit.map(|h| h.zone), Some(Zone::FadeIn | Zone::FadeOut | Zone::Motion { .. } | Zone::VelKey(_) | Zone::EnvKey(..) | Zone::EnvLine(_)));
         let spot = resp
             .hover_pos()
             .filter(|p| lanes.contains(*p) && matches!(self.drag, Drag::None) && !on_handle && !playhead_hover && st.tool == Tool::Normal)
@@ -1474,6 +1522,7 @@ impl Timeline {
                         let fade_name = |t: &Option<PluginRef>| t.as_ref().and_then(|t| st.rt.registry.transition(&t.plugin)).map(|t| tr(t.info().name));
                         let names = [fade_name(&e.fade_in_transition), fade_name(&e.fade_out_transition)];
                         self.paint_fades(painter, r, e.fade_in, e.fade_out, zone_of(e.id), edge_spot(spot, e.id), names);
+                        self.paint_motions(painter, r, &st.rt, e, zone_of(e.id));
                         if let Some(env) = &e.velocity {
                             self.paint_velocity(painter, row, x0, x1, env);
                         }
@@ -1671,6 +1720,55 @@ impl Timeline {
         }
     }
 
+    /// The animations of event `e` at the bottom of its rectangle `r`: a teal band over its entrance
+    /// and its exit (an arrow in, an arrow out; the inner end can be dragged), a wave all along for
+    /// a loop.
+    fn paint_motions(&self, painter: &egui::Painter, r: Rect, rt: &rveg_engine::Runtime, e: &VideoEvent, hover: Option<Zone>) {
+        let all = motions(rt, &e.fx);
+        if all.is_empty() || r.width() < 6.0 {
+            return;
+        }
+        let (bottom, top) = (r.bottom() - 2.0, r.bottom() - 2.0 - MOTION_H);
+        let p = painter.with_clip_rect(r.intersect(painter.clip_rect()));
+        let length = secs(e.length) as f32 * self.px_per_sec;
+        for (index, m) in all {
+            let hot = matches!(hover, Some(Zone::Motion { index: i, .. }) if i == index);
+            let color = if hot { MOTION_HOT } else { MOTION };
+            match m {
+                Motion::In(d) | Motion::Out(d) => {
+                    let w = (d as f32 * self.px_per_sec).min(length);
+                    let out = matches!(m, Motion::Out(_));
+                    let band = if out { Rect::from_min_max(pos2(r.right() - w, top), pos2(r.right(), bottom)) } else { Rect::from_min_max(pos2(r.left(), top), pos2(r.left() + w, bottom)) };
+                    p.rect_filled(band.expand(1.0), 2.0, Color32::from_black_alpha(120));
+                    p.rect_filled(band, 2.0, color.gamma_multiply(if hot { 0.95 } else { 0.7 }));
+                    // An arrow toward the picture (in) or away from it (out), and the handle.
+                    let (tip, handle) = if out { (band.right() - 1.0, band.left()) } else { (band.right() - 1.0, band.right()) };
+                    if w > 14.0 {
+                        let (cy, s) = (band.center().y, MOTION_H / 2.0 + 1.0);
+                        let tip = if out { tip } else { tip - 3.0 };
+                        p.add(egui::Shape::convex_polygon(vec![pos2(tip, cy), pos2(tip - s * 1.4, cy - s), pos2(tip - s * 1.4, cy + s)], Color32::from_rgb(20, 40, 45), Stroke::NONE));
+                    }
+                    p.vline(handle, (top - 3.0)..=bottom, Stroke::new(if hot { 3.0 } else { 2.0 }, color));
+                }
+                Motion::Loop(c) => {
+                    // A wave, a period per cycle (a line when too tight to see).
+                    let period = (c as f32 * self.px_per_sec).max(1.0);
+                    let cy = (top + bottom) / 2.0;
+                    let x_end = r.right().min(painter.clip_rect().right());
+                    let mut x = r.left().max(painter.clip_rect().left() - 4.0);
+                    let mut points = Vec::new();
+                    while x <= x_end {
+                        let wave = if period >= 8.0 { ((x - r.left()) / period * std::f32::consts::TAU).sin() * 2.0 } else { 0.0 };
+                        points.push(pos2(x, cy - wave));
+                        x += 2.0;
+                    }
+                    p.add(egui::Shape::line(points.clone(), Stroke::new(3.5, Color32::from_black_alpha(120))));
+                    p.add(egui::Shape::line(points, Stroke::new(1.6, color)));
+                }
+            }
+        }
+    }
+
     /// Overlap of two events: the two layers "merge". Amber veil and X-shaped curves (the outgoing
     /// layer fades out, the incoming one appears). Brighter on hover (right-click: curve) and when a
     /// transition dragged from the panel would land there (`drop`). For sound (`audio`), the output
@@ -1767,7 +1865,7 @@ impl Timeline {
         let spot = self.spot_at(&st.doc.project, rows, lane_left, p);
         let t = spot.at;
         let row = rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height).copied();
-        let hit = self.hit(&st.doc.project, rows, lane_left, p);
+        let hit = self.hit(&st.rt, &st.doc.project, rows, lane_left, p);
         match payload {
             Payload::Media(media) => {
                 let rt = st.rt.clone();
@@ -1874,6 +1972,17 @@ impl Timeline {
                 },
                 (Zone::Left | Zone::Right, _) => ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal),
                 (Zone::FadeIn | Zone::FadeOut, _) => ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal),
+                (Zone::Motion { index, .. }, drag) => {
+                    ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+                    // On hover, which animation and how long, at once.
+                    if matches!(drag, Drag::None)
+                        && let (Some(p), Some(e)) = (resp.hover_pos(), edit::video_event(&st.doc.project, h.id))
+                        && let Some((name, d)) = motion_of(&st.rt, e, index)
+                    {
+                        let rate = st.doc.project.settings.frame_rate;
+                        drag_tip(ui, p, tr!("{name}: {time} (drag to change its length)", name = name, time = rate.timecode(Time::from_seconds(d))), MOTION_HOT);
+                    }
+                }
                 (Zone::Body, Drag::None) => match event_action(st.mode, h.zone, modifiers).cursor().filter(|_| st.tool == Tool::Normal) {
                     Some(c) => tool_cursor = Some(c),
                     None => ui.ctx().set_cursor_icon(CursorIcon::Grab),
@@ -1944,7 +2053,7 @@ impl Timeline {
                     self.zoom(if modifiers.alt { 0.5 } else { 2.0 }, Some(self.t_of(lane_left, p.x)));
                 } else if lanes.contains(p) {
                     let mut icon = false;
-                    let hit = self.hit(&st.doc.project, rows, lane_left, p);
+                    let hit = self.hit(&st.rt, &st.doc.project, rows, lane_left, p);
                     let ctrl = modifiers.ctrl || modifiers.command;
                     // A click on the playhead (lit up) leaves it where it is, the event beneath
                     // still being selected.
@@ -2030,7 +2139,7 @@ impl Timeline {
             }
         } else if resp.double_clicked() && st.tool != Tool::Zoom {
             let pointer = resp.interact_pointer_pos();
-            match pointer.and_then(|p| self.hit(&st.doc.project, rows, lane_left, p)) {
+            match pointer.and_then(|p| self.hit(&st.rt, &st.doc.project, rows, lane_left, p)) {
                 Some(Hit { id, zone: Zone::VelLine, .. }) => {
                     let t = st.cursor;
                     st.doc.edit(n_("Velocity point"), |p| {
@@ -2076,7 +2185,7 @@ impl Timeline {
         let menu = !zoom_out && !blocked;
         if resp.secondary_clicked() && menu {
             self.context_region = resp.interact_pointer_pos().is_some_and(|p| region_bar.contains(p));
-            let hit = resp.interact_pointer_pos().filter(|_| !self.context_region).and_then(|p| self.hit(&st.doc.project, rows, lane_left, p));
+            let hit = resp.interact_pointer_pos().filter(|_| !self.context_region).and_then(|p| self.hit(&st.rt, &st.doc.project, rows, lane_left, p));
             self.context_key = hit.and_then(|h| if let Zone::VelKey(i) = h.zone { Some((h.id, i)) } else { None });
             if let Some((id, i)) = self.context_key {
                 // "Speed" field of the menu: the point's value, fully selected.
@@ -2159,10 +2268,10 @@ impl Timeline {
                     } else {
                         self.tool_drag(st, rows, lane_left, p, modifiers)
                     };
-                } else if self.on_playhead(st, lane_left, lanes, p, self.hit(&st.doc.project, rows, lane_left, p).map(|h| h.zone), modifiers) {
+                } else if self.on_playhead(st, lane_left, lanes, p, self.hit(&st.rt, &st.doc.project, rows, lane_left, p).map(|h| h.zone), modifiers) {
                     // The playhead, grabbed anywhere along it, over an event too.
                     self.drag = Drag::Scrub;
-                } else if let Some(h) = self.hit(&st.doc.project, rows, lane_left, p).filter(|h| matches!(h.zone, Zone::EnvKey(..) | Zone::EnvLine(_))) {
+                } else if let Some(h) = self.hit(&st.rt, &st.doc.project, rows, lane_left, p).filter(|h| matches!(h.zone, Zone::EnvKey(..) | Zone::EnvLine(_))) {
                     // Track envelope: the event selection does not change.
                     self.drag = match h.zone {
                         Zone::EnvKey(env, index) => Drag::EnvKey { kind: h.kind, track: h.id, env, index },
@@ -2172,7 +2281,7 @@ impl Timeline {
                 } else if lanes.contains(p) && modifiers.shift && (modifiers.ctrl || modifiers.command) {
                     // Ctrl + Shift + drag, even on an event: region (time selection).
                     self.drag = Drag::Region { anchor: self.region_time(st, t, st.snapping) };
-                } else if let Some(h) = self.hit(&st.doc.project, rows, lane_left, p) {
+                } else if let Some(h) = self.hit(&st.rt, &st.doc.project, rows, lane_left, p) {
                     if !st.selection.contains(&h.id) {
                         if !modifiers.ctrl {
                             st.selection.clear();
@@ -2207,6 +2316,7 @@ impl Timeline {
                         },
                         Zone::FadeIn => Drag::Fade { id: h.id, fade_in: true },
                         Zone::FadeOut => Drag::Fade { id: h.id, fade_in: false },
+                        Zone::Motion { index, out } => Drag::Motion { id: h.id, index, out },
                         Zone::EnvKey(..) | Zone::EnvLine(_) => Drag::None,
                     };
                 } else if lanes.contains(p) {
@@ -2228,6 +2338,7 @@ impl Timeline {
                 | Drag::Move { .. }
                 | Drag::Trim { .. }
                 | Drag::Fade { .. }
+                | Drag::Motion { .. }
                 | Drag::VelKey { .. }
                 | Drag::EnvKey { .. }
                 | Drag::EnvKeys { .. }
@@ -2450,6 +2561,22 @@ impl Timeline {
                     }
                     st.set_live_project(project);
                 }
+                Drag::Motion { id, index, out } => {
+                    let (id, index, out) = (*id, *index, *out);
+                    let mut project = st.doc.baseline().clone();
+                    let t = Time::from_seconds(t_ptr);
+                    if let Some(e) = edit::video_event_mut(&mut project, id) {
+                        let l = if out { e.end() - t } else { t - e.start };
+                        let d = snap_to_frame(l.max(Time::from_seconds(0.05)).min(e.length.min(Time::from_seconds(10.0))), rate);
+                        if let Some(fx) = e.fx.get_mut(index) {
+                            fx.params.insert("duration".to_owned(), rveg_core::ParamValue::from(secs(d) as f32));
+                        }
+                        if let Some((name, _)) = motion_of(&st.rt, e, index) {
+                            drag_tip(ui, p, format!("{name} {}", rate.timecode(d)), MOTION_HOT);
+                        }
+                    }
+                    st.set_live_project(project);
+                }
                 Drag::VelKey { id, index } => {
                     let (id, index) = (*id, *index);
                     let mut project = st.doc.baseline().clone();
@@ -2552,6 +2679,7 @@ impl Timeline {
                 Drag::SplitTrim { .. } => n_("Split trim"),
                 Drag::EnvKeys { .. } => n_("Move envelope points"),
                 Drag::Fade { .. } => n_("Fade"),
+                Drag::Motion { .. } => n_("Animation length"),
                 Drag::VelKey { .. } => n_("Velocity"),
                 Drag::EnvKey { env, .. } | Drag::EnvLine { env, .. } => env.undo_label(),
                 _ => "",
@@ -2601,7 +2729,7 @@ impl Timeline {
         let t = self.t_of(lane_left, p.x);
         let ctrl = modifiers.ctrl || modifiers.command;
         let rect = |this: &Self, sweep| Drag::Rect { sweep, axis: Axis::Both, t0: t, y0: p.y + this.scroll_y, add: ctrl, events: st.selection.clone(), points: this.env_sel.clone() };
-        let hit = self.hit(&st.doc.project, rows, lane_left, p);
+        let hit = self.hit(&st.rt, &st.doc.project, rows, lane_left, p);
         match (st.tool, hit) {
             // Envelope tool: a point drags the selected points along (Ctrl: adds it to them).
             (Tool::Envelope, Some(Hit { id, kind, zone: Zone::EnvKey(env, index) })) => {
@@ -3922,7 +4050,7 @@ mod tests {
             // Shift only changes the snapping.
             assert!(playhead_first(zone, shift), "{zone:?}");
         }
-        for zone in [Zone::FadeIn, Zone::FadeOut, Zone::VelKey(0), Zone::EnvKey(TrackEnv::Volume, 0), Zone::PanCropIcon, Zone::FxIcon, Zone::ColorIcon] {
+        for zone in [Zone::FadeIn, Zone::FadeOut, Zone::VelKey(0), Zone::EnvKey(TrackEnv::Volume, 0), Zone::PanCropIcon, Zone::FxIcon, Zone::ColorIcon, Zone::Motion { index: 0, out: true }] {
             assert!(!playhead_first(Some(zone), none), "{zone:?}");
         }
         // Slip (Alt), stretch (Ctrl), slide or roll (Ctrl + Alt): the event.

@@ -24,6 +24,7 @@ use rveg_core::i18n::{n_, tr};
 use rveg_core::{FrameRate, ParamValue, ParamValues, Params, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::{Id, MediaSource, Project, Quality, Runtime, VideoEvent};
+use rveg_video::animate::{Motion, is_animation};
 use rveg_video::fx::{FX_PRESETS, FxContext, STYLES, VideoFx};
 use rveg_video::{Frame, Rgba};
 
@@ -328,7 +329,7 @@ impl FxLibrary {
                                             }
                                             None => Frame::filled(THUMB.0, THUMB.1, Rgba::rgb(0.3, 0.45, 0.7)),
                                         };
-                                        (frame, FxContext { time: Time::from_seconds(1.0), scale, frame_rate: rate })
+                                        (frame, FxContext { time: Time::from_seconds(1.0), scale, frame_rate: rate, length: None })
                                     }
                                     Picture::Clip { project, rt, event, at } => clip_picture(&project, &rt, &event, at),
                                 };
@@ -342,6 +343,14 @@ impl FxLibrary {
                             Msg::Job(job) if job.generation != generation => continue,
                             Msg::Job(job) => job,
                         };
+                        // An animation: the picture as a card at a few moments of its motion.
+                        if let Some(m) = job.chain.iter().find_map(|(f, v, _)| f.motion(&Params::new(f.info().params, v))) {
+                            if tx.send((job.key, generation, picture(&motion_picture(&source, &job.chain, m, fx_ctx)))).is_err() {
+                                return;
+                            }
+                            job.ctx.request_repaint();
+                            continue;
+                        }
                         let mut frame = source.clone();
                         // An effect that cleans (noise reduction): grain first, for it to take away.
                         if job.chain.iter().any(|(f, ..)| f.cleans()) {
@@ -470,7 +479,7 @@ fn clip_picture(project: &Project, rt: &Runtime, e: &VideoEvent, at: Time) -> (F
     let fit = (THUMB.0 as f32 / s.width.max(1) as f32).min(THUMB.1 as f32 / s.height.max(1) as f32);
     let frame = rveg_engine::render_event(project, rt, e, at, Quality::preview((2.0 * fit).min(1.0)));
     let (fw, fh) = (((s.width as f32 * fit).round() as u32).clamp(1, THUMB.0), ((s.height as f32 * fit).round() as u32).clamp(1, THUMB.1));
-    let ctx = FxContext { time: (at - e.start).max(Time::ZERO), scale: fw as f32 / s.width.max(1) as f32, frame_rate: s.frame_rate };
+    let ctx = FxContext { time: (at - e.start).max(Time::ZERO), scale: fw as f32 / s.width.max(1) as f32, frame_rate: s.frame_rate, length: Some(e.length) };
     (frame.downscale(fw, fh), ctx)
 }
 
@@ -491,6 +500,59 @@ fn night((w, h): (u32, u32)) -> Frame {
         let v = y as f32 / h.max(1) as f32;
         Rgba::rgb(0.04 + 0.08 * v, 0.05 + 0.08 * v, 0.1 + 0.12 * v)
     })
+}
+
+/// The picture `source` as a card animated by `chain` (its motion `m`, on a clip a few seconds
+/// long), on a night scene. An entrance or an exit: the card halfway through it, fainter copies of
+/// it a moment before, and the outline of its place. A loop: the card in its place, faint copies
+/// of it along its cycle.
+fn motion_picture(source: &Frame, chain: &[(Arc<dyn VideoFx>, ParamValues, Vec<rveg_core::window::Window>)], m: rveg_video::animate::Motion, ctx: FxContext) -> Frame {
+    use rveg_video::animate::Motion;
+    const LENGTH: f64 = 4.0;
+    let pic = card(source);
+    let (w, h) = source.size();
+    let at = |t: f64| {
+        let mut f = pic.clone();
+        let ctx = FxContext { time: Time::from_seconds(t), length: Some(Time::from_seconds(LENGTH)), ..ctx };
+        for (fx, values, _) in chain {
+            fx.apply(&mut f, &Params::new(fx.info().params, values), &ctx);
+        }
+        f
+    };
+    let mut out = night(source.size());
+    let mut lay = |f: &Frame, k: f32| out = Frame::from_fn(w, h, |x, y| (f.get(x, y) * k).over(out.get(x, y)));
+    match m {
+        Motion::In(_) | Motion::Out(_) => {
+            // Where the card belongs: a thin light outline (the card is 70 % of the frame).
+            let (x0, x1) = ((w as f32 * 0.15).round() as u32, (w as f32 * 0.85).round() as u32 - 1);
+            let (y0, y1) = ((h as f32 * 0.15).round() as u32, (h as f32 * 0.85).round() as u32 - 1);
+            let outline = Frame::from_fn(w, h, |x, y| {
+                let on = ((x == x0 || x == x1) && (y0..=y1).contains(&y)) || ((y == y0 || y == y1) && (x0..=x1).contains(&x));
+                if on && (x + y) % 6 < 4 { Rgba::rgb(0.85, 0.9, 1.0) * 0.6 } else { Rgba::TRANSPARENT }
+            });
+            lay(&outline, 1.0);
+            // The card halfway in place, whatever its curve, and where it was a moment before.
+            let (d, id) = match m {
+                Motion::In(d) => (d, "rveg.anim_in"),
+                Motion::Out(d) => (d, "rveg.anim_out"),
+                Motion::Loop(_) => (0.0, ""),
+            };
+            let easing = chain.iter().find(|(fx, ..)| fx.info().id == id).map_or(0, |(fx, values, _)| Params::new(fx.info().params, values).choice("easing"));
+            let half = (1..=100).map(|i| i as f64 / 100.0).find(|&k| rveg_video::animate::ease(easing, k) >= 0.5).unwrap_or(0.5);
+            let when = |k: f64| if matches!(m, Motion::In(_)) { k * d } else { LENGTH - k * d };
+            for (k, weight) in [(0.35, 0.22), (0.65, 0.38)] {
+                lay(&at(when(half * k)), weight);
+            }
+            lay(&at(when(half)), 1.0);
+        }
+        Motion::Loop(c) => {
+            lay(&at(0.0), 1.0);
+            for i in 1..8 {
+                lay(&at(c * i as f64 / 8.0), 0.18);
+            }
+        }
+    }
+    out
 }
 
 /// The picture `f` as a small card moving right (most of the frame's width per second), seen
@@ -621,14 +683,29 @@ fn shown_clip(st: &State, target: &Target) -> Option<(VideoEvent, Time)> {
     Some((e.clone(), at))
 }
 
-/// Adds `chain` at the end of the effects of `target`.
+/// Adds `chain` at the end of the effects of `target`. Animations go on clips: on a track, on each
+/// of its clips; and an animation replaces the one of its kind a clip already has (an entrance
+/// another entrance), as in CapCut.
 pub fn add_to(p: &mut Project, target: &Target, chain: &[PluginRef]) {
+    let put = |fx: &mut Vec<PluginRef>| {
+        for r in chain {
+            match fx.iter_mut().find(|f| is_animation(&r.plugin) && f.plugin == r.plugin) {
+                Some(f) => *f = r.clone(),
+                None => fx.push(r.clone()),
+            }
+        }
+    };
     match target {
         Target::Clips(ids) => {
             for id in ids {
                 if let Some(e) = edit::video_event_mut(p, *id) {
-                    e.fx.extend(chain.iter().cloned());
+                    put(&mut e.fx);
                 }
+            }
+        }
+        Target::Track(id) if animates(chain) => {
+            if let Some(t) = p.video_tracks.iter_mut().find(|t| t.id == *id) {
+                t.events.iter_mut().for_each(|e| put(&mut e.fx));
             }
         }
         Target::Track(id) => {
@@ -636,8 +713,13 @@ pub fn add_to(p: &mut Project, target: &Target, chain: &[PluginRef]) {
                 t.fx.extend(chain.iter().cloned());
             }
         }
-        Target::Output => p.video_output_fx.extend(chain.iter().cloned()),
+        Target::Output => put(&mut p.video_output_fx),
     }
+}
+
+/// Whether `chain` holds an animation (which goes on clips).
+fn animates(chain: &[PluginRef]) -> bool {
+    chain.iter().any(|r| is_animation(&r.plugin))
 }
 
 /// The chain a library target names in the Effects panel (a single clip, a track, the output).
@@ -697,6 +779,14 @@ pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
             tr!("“{name}” added to the event", name = name)
         }
         Target::Clips(ids) => trn!("“{name}” added to {n} clip", "“{name}” added to {n} clips", ids.len(), name = name),
+        // An animation on each clip of the track.
+        Target::Track(id) if animates(&pick.chain) => {
+            let clips: Vec<Id> = st.doc.project.video_tracks.iter().find(|t| t.id == *id).map(|t| t.events.iter().map(|e| e.id).collect()).unwrap_or_default();
+            if let Some(first) = clips.first() {
+                st.fx_target = Some(FxTarget::Event(*first));
+            }
+            trn!("“{name}” added to the {n} clip of the track", "“{name}” added to the {n} clips of the track", clips.len(), name = name)
+        }
         Target::Track(id) => {
             st.fx_target = Some(FxTarget::VideoTrack(*id));
             tr!("“{name}” added to the track", name = name)
@@ -1077,6 +1167,37 @@ pub fn audition(st: &State, frame: u64) -> Option<(u64, Target, Pick)> {
     Some((h.finish() | 1 << 63, target, pick.clone()))
 }
 
+/// While a tile with an animation is auditioned on `target`: the instant the preview shows, so
+/// that it plays the animation again and again on its clip (`now`: seconds of a clock). Its
+/// entrance and a moment after, the moment before its exit and the exit, or a cycle of its loop
+/// from the cursor; then a short pause.
+pub fn audition_time(st: &State, target: &Target, pick: &Pick, now: f64) -> Option<Time> {
+    let motion = pick.chain.iter().find_map(|r| {
+        let f = st.rt.registry.video_fx(&r.plugin)?;
+        f.motion(&Params::new(f.info().params, &r.params))
+    })?;
+    let p = &st.doc.project;
+    let e = match target {
+        Target::Clips(ids) => ids.first().and_then(|id| edit::video_event(p, *id)),
+        Target::Track(id) => p.video_tracks.iter().find(|t| t.id == *id).and_then(|t| t.events.iter().find(|e| st.cursor >= e.start && st.cursor < e.end()).or(t.events.first())),
+        Target::Output => None,
+    }?;
+    let (length, frame) = (e.length.seconds(), p.settings.frame_rate.frame_duration().seconds());
+    let (a, b) = match motion {
+        Motion::In(d) => (0.0, (d + 0.6).min(length - frame)),
+        Motion::Out(d) => ((length - d - 0.6).max(0.0), length - frame),
+        Motion::Loop(c) => {
+            let from = (st.cursor - e.start).seconds().clamp(0.0, length);
+            (from, (from + c).min(length - frame))
+        }
+    };
+    if b <= a {
+        return None;
+    }
+    let k = now.rem_euclid(b - a + 0.4);
+    Some(e.start + Time::from_seconds(a + k.min(b - a)))
+}
+
 /// Automated checks: the preview shows the tile `key` as if it were hovered.
 pub fn audition_key(st: &mut State, key: &str) {
     st.fx_library.load();
@@ -1350,6 +1471,54 @@ mod tests {
         st.selected_track = None;
         st.cursor = Time::from_seconds(500.0);
         assert_eq!(target(&st), Target::Output);
+    }
+
+    fn preset(id: &str) -> Pick {
+        let p = FX_PRESETS.iter().find(|p| p.id == id).unwrap();
+        Pick { chain: p.plugins(), name: tr(p.name).to_owned() }
+    }
+
+    #[test]
+    fn an_animation_replaces_the_one_of_its_kind_and_goes_on_every_clip_of_a_track() {
+        let mut st = demo();
+        let photo = at_cursor(&st, 1);
+        apply(&mut st, &Target::Clips(vec![photo]), &preset("fxpreset.slide_in_left"));
+        apply(&mut st, &Target::Clips(vec![photo]), &preset("fxpreset.drop_in"));
+        apply(&mut st, &Target::Clips(vec![photo]), &preset("fxpreset.pulse"));
+        let fx = &edit::video_event(&st.doc.project, photo).unwrap().fx;
+        // The second entrance took the place of the first; the loop came beside it.
+        assert_eq!(fx.iter().filter(|f| f.plugin == "rveg.anim_in").count(), 1);
+        assert_eq!(fx.iter().find(|f| f.plugin == "rveg.anim_in").unwrap().params.get("side"), Some(&ParamValue::Choice(2)));
+        assert_eq!(fx.iter().filter(|f| f.plugin == "rveg.anim_loop").count(), 1);
+        // On a track: on each of its clips, not on the track.
+        let track = st.doc.project.video_tracks[1].id;
+        apply(&mut st, &Target::Track(track), &preset("fxpreset.carousel"));
+        let t = &st.doc.project.video_tracks[1];
+        assert!(t.fx.iter().all(|f| !is_animation(&f.plugin)));
+        assert!(t.events.iter().all(|e| ANIMS.iter().take(2).all(|id| e.fx.iter().filter(|f| f.plugin == *id).count() == 1)));
+        assert_eq!(st.fx_target, Some(FxTarget::Event(t.events[0].id)));
+    }
+
+    const ANIMS: [&str; 3] = rveg_video::animate::ANIMATIONS;
+
+    #[test]
+    fn an_auditioned_animation_plays_over_and_over_on_its_clip() {
+        let st = demo();
+        let photo = at_cursor(&st, 1);
+        let e = edit::video_event(&st.doc.project, photo).unwrap().clone();
+        let target = Target::Clips(vec![photo]);
+        let entrance = preset("fxpreset.slide_in_left");
+        let at = |pick: &Pick, now: f64| audition_time(&st, &target, pick, now).map(|t| (t - e.start).seconds());
+        // Its 0.5 s and 0.6 s more, a pause, then again.
+        assert!(at(&entrance, 0.0).unwrap().abs() < 1e-6);
+        assert!((at(&entrance, 0.3).unwrap() - 0.3).abs() < 1e-6);
+        assert!((at(&entrance, 1.3).unwrap() - 1.1).abs() < 1e-6);
+        assert!((at(&entrance, 1.6).unwrap() - 0.1).abs() < 1e-6);
+        // An exit: up to the end of the clip.
+        let exit = at(&preset("fxpreset.slide_out_left"), 0.0).unwrap();
+        assert!((exit - (e.length.seconds() - 1.1)).abs() < 1e-6, "{exit}");
+        // An ordinary effect: the cursor.
+        assert!(audition_time(&st, &target, &preset("fxpreset.dreamy"), 0.3).is_none());
     }
 
     #[test]

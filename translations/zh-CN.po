@@ -491,17 +491,25 @@ msgstr "向右倾斜"
 msgid "Angular"
 msgstr "角度"
 
+#: crates/rveg-video/src/animate.rs
+msgid "Animate"
+msgstr "动画"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Animate window"
 msgstr "窗口动画"
 
-#: crates/rveg-video/src/transform.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
 msgid "Animation"
 msgstr "动画"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Animation amount"
 msgstr "动画幅度"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Animation length"
+msgstr "动画时长"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Animation speed"
@@ -803,7 +811,7 @@ msgstr "蓝幕"
 msgid "Blueprint"
 msgstr "蓝图"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
 msgstr "模糊"
 
@@ -814,6 +822,10 @@ msgstr "模糊人脸"
 #: crates/rveg-video/src/transition.rs
 msgid "Blur dissolve"
 msgstr "模糊叠化"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Blur out"
+msgstr "模糊出场"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Blur the background"
@@ -843,7 +855,7 @@ msgstr "两者"
 msgid "Both clips get longer or shorter around the middle of the transition, with their own pictures; the rest of the timeline does not move"
 msgstr "两个片段以转场中点为中心，用各自的画面延长或缩短；时间线的其余部分保持不动"
 
-#: crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Bottom"
 msgstr "下"
 
@@ -879,7 +891,7 @@ msgstr "右下 Y"
 msgid "Bottom right corner"
 msgstr "右下角"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Bounce"
 msgstr "弹跳"
 
@@ -891,9 +903,17 @@ msgstr "从下方弹入"
 msgid "Bounce from the left"
 msgstr "从左侧弹入"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Bouncy title"
+msgstr "弹跳标题"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Break up the whole group"
 msgstr "解散整个编组"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Breathe"
+msgstr "呼吸"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Bright and airy"
@@ -951,6 +971,10 @@ msgstr "膨胀"
 msgid "Burst of rays"
 msgstr "光芒迸发"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Burst out"
+msgstr "爆散出场"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Bus:"
 msgstr "总线："
@@ -998,6 +1022,14 @@ msgstr "将预览连同此调色抓取到画廊（Ctrl+Alt+G）：用于与其�
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Capturing the preview into the gallery…"
 msgstr "正在将预览抓取到画廊…"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Card flip"
+msgstr "翻牌"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Carousel"
+msgstr "轮播"
 
 #: crates/rveg-video/src/stylize.rs
 msgid "Cartoon"
@@ -1693,6 +1725,10 @@ msgstr "剪切所选事件"
 msgid "Cyan and magenta (4)"
 msgstr "青色和品红 (4)"
 
+#: crates/rveg-video/src/animate.rs
+msgid "Cycle"
+msgstr "周期"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Damaged film"
 msgstr "受损胶片"
@@ -2142,6 +2178,10 @@ msgstr "飘散的烟雾"
 msgid "Drip"
 msgstr "滴落"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Drop in"
+msgstr "落下入场"
+
 #: crates/rveg-video/src/keying.rs
 msgid "Drop shadow"
 msgstr "投影"
@@ -2162,7 +2202,7 @@ msgstr "干声电平"
 msgid "Dry run: the verified installer would be launched ({path})."
 msgstr "试运行：将启动已校验的安装程序（{path}）。"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/animate.rs
 msgid "Duration"
 msgstr "时长"
 
@@ -2189,6 +2229,14 @@ msgstr "在链中前移"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Earthquake"
 msgstr "地震"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Ease in and out"
+msgstr "缓入缓出"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Easing"
+msgstr "缓动"
 
 #: crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
 msgid "Echo"
@@ -2233,6 +2281,14 @@ msgstr "效果点"
 #: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
 msgid "Effects"
 msgstr "特效"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Elastic"
+msgstr "弹性"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Elastic entrance"
+msgstr "弹性入场"
 
 #: crates/rveg-core/src/window.rs
 msgid "Ellipse"
@@ -2290,6 +2346,10 @@ msgstr "区域结尾（无区域时为视图结尾）"
 msgid "End point"
 msgstr "终点"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Endless spin"
+msgstr "无限旋转"
+
 #: crates/rveg-video/src/enhance.rs
 msgid "Enhance"
 msgstr "增强"
@@ -2297,6 +2357,10 @@ msgstr "增强"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Enlarge the panel"
 msgstr "请放大面板"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Entrance animation"
+msgstr "入场动画"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Envelope point"
@@ -2410,6 +2474,10 @@ msgstr "精确位置"
 msgid "Exit"
 msgstr "退出"
 
+#: crates/rveg-video/src/animate.rs
+msgid "Exit animation"
+msgstr "出场动画"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Export"
 msgstr "导出"
@@ -2482,17 +2550,29 @@ msgstr "特效（打开“特效”面板）"
 msgid "FX…"
 msgstr "特效…"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs
 msgid "Fade"
 msgstr "淡化"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Fade as well"
+msgstr "同时淡化"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Fade curve"
 msgstr "淡化曲线"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Fade in"
+msgstr "淡入"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Fade or transition curve: right-click inside it (linear, fast, slow, smooth, sharp)"
 msgstr "淡化或转场曲线：在其内部右键单击（线性、快速、慢速、平滑、锐利）"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Fade out"
+msgstr "淡出"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Fade-in"
@@ -2658,15 +2738,23 @@ msgstr "闪光次数"
 msgid "Flicker"
 msgstr "闪烁"
 
-#: crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Flip"
 msgstr "翻转"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Flip in"
+msgstr "翻转入场"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Flip out"
+msgstr "翻转出场"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Flip up"
 msgstr "向上翻转"
 
-#: crates/rveg-video/src/transform.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transform.rs
 msgid "Float"
 msgstr "漂浮"
 
@@ -2686,9 +2774,17 @@ msgstr "3D 漂浮"
 msgid "Floating window"
 msgstr "浮动窗口"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Fly away"
+msgstr "飞走"
+
 #: crates/rveg-video/src/optics.rs
 msgid "Focus"
 msgstr "焦点"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Focus in"
+msgstr "对焦入场"
 
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
@@ -2829,6 +2925,10 @@ msgstr "生成器"
 #: crates/rveg-video/src/looks.rs
 msgid "Gentle S-curve, barely lifted blacks, rolled-off highlights, slightly restrained colors."
 msgstr "柔和的 S 曲线，黑色略微提亮，高光平滑过渡，色彩稍显克制。"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Gentle slideshow"
+msgstr "柔和幻灯片"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Gentle snow"
@@ -3036,6 +3136,10 @@ msgstr "编组"
 msgid "Group selection\tG"
 msgstr "将所选内容编组\tG"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Grow"
+msgstr "放大入场"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "H"
 msgstr "高"
@@ -3121,6 +3225,10 @@ msgstr "试听 / 查看光标处的一秒"
 #: crates/rveg-video/src/transition.rs
 msgid "Heart"
 msgstr "心形"
+
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Heartbeat"
+msgstr "心跳"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Heat haze"
@@ -3450,6 +3558,14 @@ msgstr "亮度：白色显示，黑色隐藏"
 msgid "Its transparency: where it has a picture"
 msgstr "透明度：有画面的地方"
 
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Jelly"
+msgstr "果冻"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Jitter"
+msgstr "抖动"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Jog backward (trimming: left edge)"
 msgstr "向后微移（修剪时：左边缘）"
@@ -3630,7 +3746,7 @@ msgstr "布局"
 msgid "Leave keyboard trimming (also Esc)"
 msgstr "退出键盘修剪（也可按 Esc）"
 
-#: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Left"
 msgstr "左"
 
@@ -3786,7 +3902,7 @@ msgstr "线间距"
 msgid "Line width"
 msgstr "线宽"
 
-#: crates/rveg-core/src/curve.rs crates/rveg-video/src/generate.rs
+#: crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/generate.rs
 msgid "Linear"
 msgstr "线性"
 
@@ -3889,6 +4005,10 @@ msgstr "循环播放已关闭"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Loop playback on"
 msgstr "循环播放已开启"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Looping animation"
+msgstr "循环动画"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Low cut"
@@ -4184,7 +4304,7 @@ msgstr "马赛克"
 msgid "Motion"
 msgstr "运动"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Motion blur"
 msgstr "运动模糊"
 
@@ -4709,6 +4829,10 @@ msgstr "打开“特效”面板：添加、调整、重新排序"
 msgid "Open…"
 msgstr "打开…"
 
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Orbit"
+msgstr "环绕"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Order"
 msgstr "顺序"
@@ -4776,6 +4900,10 @@ msgstr "过曝"
 #: crates/rveg-video/src/generate.rs
 msgid "Overlay"
 msgstr "叠加"
+
+#: crates/rveg-video/src/animate.rs
+msgid "Overshoot"
+msgstr "回弹"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Page curl"
@@ -4910,6 +5038,10 @@ msgstr "峰值亮度：即母版监视器的峰值亮度。1000 cd/m² 几乎总
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs
 msgid "Pencil sketch"
 msgstr "铅笔素描"
+
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Pendulum"
+msgstr "钟摆"
 
 #: crates/rveg-video/src/optics.rs
 msgid "Pentagon"
@@ -5075,6 +5207,10 @@ msgstr "波普艺术"
 msgid "Pop colors"
 msgstr "鲜艳色彩"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Pop in"
+msgstr "弹出"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Portable copy: opens the release page"
 msgstr "便携版：打开发布页面"
@@ -5238,6 +5374,10 @@ msgstr "迷幻"
 #: crates/rveg-video/src/transition.rs
 msgid "Pull back"
 msgstr "后拉"
+
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Pulse"
+msgstr "脉动"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Punch zoom"
@@ -5839,7 +5979,7 @@ msgstr "恢复为交叉淡化"
 msgid "Ridged"
 msgstr "脊状"
 
-#: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Right"
 msgstr "右"
 
@@ -5893,6 +6033,10 @@ msgstr "波纹修剪"
 msgid "Ripples"
 msgstr "涟漪"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Rise"
+msgstr "上浮"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Rises gently, then speeds up"
 msgstr "缓慢上升，然后加速"
@@ -5900,6 +6044,10 @@ msgstr "缓慢上升，然后加速"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Rises quickly, then eases off (default for audio)"
 msgstr "快速上升，然后趋缓（音频默认）"
+
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Rock"
+msgstr "摇摆"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Rolling edit"
@@ -6225,7 +6373,7 @@ msgstr "阴影"
 msgid "Shadows, midtones and highlights, over adjustable ranges"
 msgstr "阴影、中间调和高光，范围可调"
 
-#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Shake"
 msgstr "抖动"
 
@@ -6317,9 +6465,17 @@ msgstr "展厅立方体"
 msgid "Shows this track only where another track's picture says: a title, a shape, a keyed subject. That track is hidden"
 msgstr "仅在另一轨道画面指定的位置显示此轨道：标题、形状、抠出的主体。该轨道会被隐藏"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Shrink away"
+msgstr "缩小出场"
+
 #: crates/rveg-video/src/keying.rs
 msgid "Shrink edges"
 msgstr "收缩边缘"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Shrink into place"
+msgstr "缩小入场"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shuffle"
@@ -6341,7 +6497,7 @@ msgstr "穿梭 {direction} {speed}{muted}  ·  L：前进 / 加速 · J：倒退
 msgid "Shuttle: L = forward, J = reverse (each press doubles the speed, up to ×8), K = pause; hold K + J or L = slow motion"
 msgstr "穿梭：L = 前进，J = 倒退（每按一次速度加倍，最高 ×8），K = 暂停；按住 K + J 或 L = 慢动作"
 
-#: crates/rveg-video/src/particles.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/particles.rs
 msgid "Side"
 msgstr "位置"
 
@@ -6360,6 +6516,10 @@ msgstr "剪影"
 #: crates/rveg-audio/src/fx.rs
 msgid "Simple delay"
 msgstr "简单延迟"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Sink"
+msgstr "下沉"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Six-pointed star"
@@ -6389,13 +6549,29 @@ msgstr "叶片数"
 msgid "Slices"
 msgstr "切片"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Slide"
 msgstr "滑动"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Slide event"
 msgstr "滑动事件"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Slide in from the left"
+msgstr "从左滑入"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Slide in from the right"
+msgstr "从右滑入"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Slide out to the left"
+msgstr "向左滑出"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Slide out to the right"
+msgstr "向右滑出"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Slide {time}"
@@ -6425,7 +6601,7 @@ msgstr "槽形荫罩"
 msgid "Slow"
 msgstr "慢速"
 
-#: crates/rveg-core/src/curve.rs
+#: crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
 msgid "Smooth"
 msgstr "平滑"
 
@@ -6605,9 +6781,17 @@ msgstr "在事件中加快、减慢、定格或倒放时间（−100% 至 1000%�
 msgid "Spill removal"
 msgstr "溢色去除"
 
-#: crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Spin"
 msgstr "旋转"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Spin in"
+msgstr "旋转入场"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Spin out"
+msgstr "旋转出场"
 
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs
 msgid "Spin speed"
@@ -6765,11 +6949,11 @@ msgstr "停止分析（Esc）：片段保持原样"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "停止跟踪（Esc）：保留已跟踪的帧"
 
-#: crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "强度"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Stretch"
 msgstr "拉伸"
 
@@ -6873,9 +7057,17 @@ msgstr "交换红色和蓝色"
 msgid "Swap up"
 msgstr "向上交换"
 
-#: crates/rveg-video/src/transform.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+msgid "Sway in 3D"
+msgstr "3D 摇摆"
+
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
 msgid "Swing"
 msgstr "摇摆"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Swing in"
+msgstr "摆入"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Swinging"
@@ -7237,7 +7429,7 @@ msgstr "抖动过大，无法始终隐藏边缘：偶尔会露出。请缩短平
 msgid "Tool: {tool}"
 msgstr "工具：{tool}"
 
-#: crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Top"
 msgstr "上"
 
@@ -7547,6 +7739,10 @@ msgstr "无法读取 LUT：{error}"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Unreadable image: {error}"
 msgstr "无法读取图像：{error}"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Unroll"
+msgstr "展开"
 
 #: crates/rveg-engine/src/document.rs
 msgid "Untitled"
@@ -7965,13 +8161,21 @@ msgstr "冬日"
 msgid "Winter wonderland"
 msgstr "冬日仙境"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Wipe"
 msgstr "擦除"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Wipe down"
 msgstr "向下擦除"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Wipe in"
+msgstr "擦除入场"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Wipe out"
+msgstr "擦除出场"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "With audio"
@@ -7989,7 +8193,7 @@ msgstr "斑马纹"
 msgid "Zebras (clipped highlights)"
 msgstr "斑马纹（溢出的高光）"
 
-#: crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Zoom"
 msgstr "缩放"
 
@@ -8630,6 +8834,10 @@ msgstr "{name}：软件渲染，比 CPU 还慢"
 msgid "{name}: {error}"
 msgstr "{name}：{error}"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "{name}: {time} (drag to change its length)"
+msgstr "{name}：{time}（拖动以更改时长）"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "{next}: next tool · {prev}: previous tool · {normal}: Normal tool"
 msgstr "{next}：下一个工具 · {prev}：上一个工具 · {normal}：常规工具"
@@ -8848,6 +9056,11 @@ msgstr "已将“{name}”添加到轨道"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to the video output"
 msgstr "已将“{name}”添加到视频输出"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "“{name}” added to the {n} clip of the track"
+msgid_plural "“{name}” added to the {n} clips of the track"
+msgstr[0] "已将“{name}”添加到轨道的 {n} 个片段"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to {n} clip"

@@ -1979,27 +1979,31 @@ fn fx_solarize(@builtin(global_invocation_id) id: vec3<u32>) {
 
 // --- Transform (`transform`) -----------------------------------------------------------------
 
+/// The pixel centered at (x, y) of the picture through the projective map at P[o..o + 9], its back
+/// shown or not (`transform::Homography::pixel`).
+fn homography_pixel(o: u32, x: f32, y: f32, back: bool) -> vec4<f32> {
+    let w = pf(o + 6u) * x + pf(o + 7u) * y + pf(o + 8u);
+    if (w <= 1e-8) { return vec4<f32>(0.0); }
+    let u = (pf(o) * x + pf(o + 1u) * y + pf(o + 2u)) / w;
+    let v = (pf(o + 3u) * x + pf(o + 4u) * y + pf(o + 5u)) / w;
+    let ux = (pf(o) - pf(o + 6u) * u) / w;
+    let uy = (pf(o + 1u) - pf(o + 7u) * u) / w;
+    let vx = (pf(o + 3u) - pf(o + 6u) * v) / w;
+    let vy = (pf(o + 4u) - pf(o + 7u) * v) / w;
+    if (!back && ux * vy - uy * vx < 0.0) { return vec4<f32>(0.0); }
+    let du = min(u, 1.0 - u) / max(sqrt(ux * ux + uy * uy), 1e-12);
+    let dv = min(v, 1.0 - v) / max(sqrt(vx * vx + vy * vy), 1e-12);
+    let cover = clamp(0.5 + min(du, dv), 0.0, 1.0);
+    if (cover <= 0.0) { return vec4<f32>(0.0); }
+    return sample_a_mirror(u * f32(a_w()), v * f32(a_h())) * cover;
+}
+
 /// The picture through a projective map (`transform::Homography::pixel`). K: h0..h8, back.
 @compute @workgroup_size(16, 16)
 fn fx_homography(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
     let i = id.y * out_w() + id.x;
-    let x = f32(id.x) + 0.5;
-    let y = f32(id.y) + 0.5;
-    let w = pf(K + 6u) * x + pf(K + 7u) * y + pf(K + 8u);
-    if (w <= 1e-8) { img_out[i] = vec4<f32>(0.0); return; }
-    let u = (pf(K) * x + pf(K + 1u) * y + pf(K + 2u)) / w;
-    let v = (pf(K + 3u) * x + pf(K + 4u) * y + pf(K + 5u)) / w;
-    let ux = (pf(K) - pf(K + 6u) * u) / w;
-    let uy = (pf(K + 1u) - pf(K + 7u) * u) / w;
-    let vx = (pf(K + 3u) - pf(K + 6u) * v) / w;
-    let vy = (pf(K + 4u) - pf(K + 7u) * v) / w;
-    if (pf(K + 9u) < 0.5 && ux * vy - uy * vx < 0.0) { img_out[i] = vec4<f32>(0.0); return; }
-    let du = min(u, 1.0 - u) / max(sqrt(ux * ux + uy * uy), 1e-12);
-    let dv = min(v, 1.0 - v) / max(sqrt(vx * vx + vy * vy), 1e-12);
-    let cover = clamp(0.5 + min(du, dv), 0.0, 1.0);
-    if (cover <= 0.0) { img_out[i] = vec4<f32>(0.0); return; }
-    img_out[i] = sample_a_mirror(u * f32(a_w()), v * f32(a_h())) * cover;
+    img_out[i] = homography_pixel(K, f32(id.x) + 0.5, f32(id.y) + 0.5, pf(K + 9u) >= 0.5);
 }
 
 /// Signed distance to a rectangle of half sizes `hw` × `hh` with corners of radius `r`
@@ -2527,6 +2531,27 @@ fn fx_fill(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
     let i = id.y * out_w() + id.x;
     img_out[i] = gen_draw(img_a[i], vec4<f32>(pf(K + 2u), pf(K + 3u), pf(K + 4u), pf(K + 5u)));
+}
+
+// --- Animate (`animate`) ---------------------------------------------------------------------
+
+/// An animation over its shutter (`animate::Plan::pixel`): the average of the picture through each
+/// pose, by its opacity, revealed by a wipe. K: samples, wipe (a, b, c: cover = a·x + b·y + c),
+/// then for each sample its map (9) and opacity.
+@compute @workgroup_size(16, 16)
+fn fx_animate(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let n = pu(K);
+    var acc = vec4<f32>(0.0);
+    for (var s = 0u; s < n; s++) {
+        let o = K + 4u + 10u * s;
+        acc = acc + homography_pixel(o, x, y, true) * pf(o + 9u);
+    }
+    let cover = clamp(pf(K + 1u) * x + pf(K + 2u) * y + pf(K + 3u), 0.0, 1.0);
+    img_out[i] = acc * (1.0 / f32(n) * cover);
 }
 
 // --- Particles and light (`particles`) --------------------------------------------------------

@@ -241,7 +241,7 @@ mod tests {
     fn a_choppy_frame_rate_holds_each_frame_and_strobe_flashes_on_its_beat() {
         let v = values([("rate", 10.0.into())]);
         let p = params(&ChoppyFrameRate, &v);
-        let hold = |t: f64| match ChoppyFrameRate.temporal(&p, &FxContext { time: at(t), scale: 1.0, frame_rate: FrameRate::FPS_30 }) {
+        let hold = |t: f64| match ChoppyFrameRate.temporal(&p, &FxContext { time: at(t), scale: 1.0, frame_rate: FrameRate::FPS_30, length: None }) {
             Some(Temporal::Hold { at }) => at,
             other => panic!("{other:?}"),
         };

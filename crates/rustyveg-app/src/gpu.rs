@@ -44,7 +44,7 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 92] = [
+const KERNELS: [&str; 93] = [
     "fx_particles",
     "fx_light_leak",
     "fx_gradient_map",
@@ -53,6 +53,7 @@ const KERNELS: [&str; 92] = [
     "fx_levels", "fx_copy", "fx_oil", "fx_watercolor", "fx_halftone", "fx_retro_screen", "fx_pixel_art", "fx_threshold", "fx_solarize",
     "fx_homography", "fx_wall", "fx_tile", "fx_little_planet", "fx_magnifier", "fx_flip",
     "fx_gradient", "fx_fractal_noise", "fx_turbulent", "fx_grid", "fx_cells", "fx_sunburst", "fx_fill",
+    "fx_animate",
     "fx_guided_plane",
     "guided_sq",
     "guided_a",
@@ -1980,6 +1981,46 @@ mod tests {
             p.video_tracks[0].events[0].fx = chain;
             compare(&g, &p, s(1.0), Quality::FULL, TIGHT, name);
             compare(&g, &p, s(1.0), Quality::preview(0.5), TIGHT, &format!("{name}, ½ preview"));
+        }
+    }
+
+    #[test]
+    fn animations_match_the_cpu() {
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let ph = photo(&mut p);
+        let ids: Vec<Id> = (0..2).map(|_| p.new_id()).collect();
+        let mut track = VideoTrack::new(ids[0], "photo");
+        // A clip of 3 s, placed smaller by its Pan/Crop: the animations move the framed picture.
+        let rect = CropRect::full(192, 108).zoom(0.8);
+        track.add(VideoEvent::new(ids[1], ph, Time::ZERO, s(3.0)).with_pan_crop(PanCrop::new(Envelope::constant(rect))));
+        p.video_tracks = vec![track];
+        let choice = |id: &'static str, v: u32| (id, ParamValue::Choice(v));
+        let anim = |id: &str, v| PluginRef::new(id, v);
+        // The instant, the animations.
+        let cases: Vec<(&str, f64, Vec<PluginRef>)> = vec![
+            ("slide in from the left, blurred", 0.15, vec![anim("rveg.anim_in", values([]))]),
+            ("slide in from the bottom, sharp, overshoot", 0.3, vec![anim("rveg.anim_in", values([choice("side", 3), choice("easing", 3), ("motion_blur", 0.0.into())]))]),
+            ("zoom in, faded", 0.2, vec![anim("rveg.anim_in", values([choice("kind", 2), ("fade", ParamValue::Toggle(true))]))]),
+            ("spin in, elastic", 0.25, vec![anim("rveg.anim_in", values([choice("kind", 3), choice("easing", 5), ("duration", 1.0.into())]))]),
+            ("swing in from the top", 0.2, vec![anim("rveg.anim_in", values([choice("kind", 4), choice("side", 2)]))]),
+            ("flip in", 0.2, vec![anim("rveg.anim_in", values([choice("kind", 5), choice("side", 1), ("strength", 150.0.into())]))]),
+            ("stretch in", 0.1, vec![anim("rveg.anim_in", values([choice("kind", 6), choice("side", 2), choice("easing", 4)]))]),
+            ("wipe in", 0.2, vec![anim("rveg.anim_in", values([choice("kind", 7), choice("side", 1)]))]),
+            ("blur in", 0.2, vec![anim("rveg.anim_in", values([choice("kind", 8), ("fade", ParamValue::Toggle(true))]))]),
+            ("fade out", 2.8, vec![anim("rveg.anim_out", values([choice("kind", 0)]))]),
+            ("slide out to the top", 2.75, vec![anim("rveg.anim_out", values([choice("side", 2), choice("easing", 1)]))]),
+            ("pulse", 0.6, vec![anim("rveg.anim_loop", values([]))]),
+            ("shake", 1.3, vec![anim("rveg.anim_loop", values([choice("kind", 4), ("cycle", 0.5.into()), ("strength", 300.0.into())]))]),
+            ("pendulum", 0.4, vec![anim("rveg.anim_loop", values([choice("kind", 5), ("strength", 200.0.into())]))]),
+            ("spin", 0.9, vec![anim("rveg.anim_loop", values([choice("kind", 6), ("cycle", 2.0.into())]))]),
+            ("sway in 3D", 0.5, vec![anim("rveg.anim_loop", values([choice("kind", 8)]))]),
+            ("loop, entrance and exit together", 0.2, vec![anim("rveg.anim_loop", values([choice("kind", 3)])), anim("rveg.anim_out", values([("duration", 2.95.into())])), anim("rveg.anim_in", values([choice("kind", 2)]))]),
+        ];
+        for (name, t, chain) in cases {
+            p.video_tracks[0].events[0].fx = chain;
+            compare(&g, &p, s(t), Quality::FULL, TIGHT, name);
+            compare(&g, &p, s(t), Quality::preview(0.5), TIGHT, &format!("{name}, ½ preview"));
         }
     }
 
