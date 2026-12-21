@@ -343,6 +343,15 @@ impl FxLibrary {
                             Msg::Job(job) if job.generation != generation => continue,
                             Msg::Job(job) => job,
                         };
+                        // A repair: the picture damaged as what it repairs would be, the damage on
+                        // the left, the repair on the right.
+                        if job.chain.iter().any(|(f, v, _)| repairs(f.as_ref(), v, fx_ctx)) {
+                            if tx.send((job.key, generation, picture(&repair_picture(&source, &job.chain, fx_ctx)))).is_err() {
+                                return;
+                            }
+                            job.ctx.request_repaint();
+                            continue;
+                        }
                         // An animation: the picture as a card at a few moments of its motion.
                         if let Some(m) = job.chain.iter().find_map(|(f, v, _)| f.motion(&Params::new(f.info().params, v))) {
                             if tx.send((job.key, generation, picture(&motion_picture(&source, &job.chain, m, fx_ctx)))).is_err() {
@@ -555,6 +564,81 @@ fn motion_picture(source: &Frame, chain: &[(Arc<dyn VideoFx>, ParamValues, Vec<r
     out
 }
 
+/// Whether the effect `fx` repairs footage ([`rveg_video::repair`]): a patch, or an effect of time
+/// that reads the frames around.
+fn repairs(fx: &dyn VideoFx, values: &ParamValues, ctx: FxContext) -> bool {
+    fx.info().id == "rveg.patch" || matches!(fx.temporal(&Params::new(fx.info().params, values), &ctx), Some(rveg_video::time::Temporal::Repair { .. }))
+}
+
+/// A repair on the picture `source`: frames around now made from it, damaged as what the chain
+/// repairs would damage them (a flash in a time-lapse, dust in one frame, grain that changes, a
+/// logo where a patch's mask is); now damaged on the left, repaired on the right.
+fn repair_picture(source: &Frame, chain: &[(Arc<dyn VideoFx>, ParamValues, Vec<rveg_core::window::Window>)], ctx: FxContext) -> Frame {
+    use rveg_video::stylize::{hash3, unit};
+    use rveg_video::time::Temporal;
+    let (w, h) = source.size();
+    let has = |id: &str| chain.iter().any(|(f, ..)| f.info().id == id);
+    let covered = |m: &rveg_core::window::MaskOp, x: u32, y: u32| {
+        let (hf, pixel) = (h as f32, 1.0 / h as f32);
+        m.weight((x as f32 + 0.5 - w as f32 * 0.5) * pixel, (y as f32 + 0.5 - hf * 0.5) * pixel, pixel) > 0.97
+    };
+    let logo = chain.iter().find(|(f, ..)| f.info().id == "rveg.patch").and_then(|(_, _, m)| rveg_core::window::MaskOp::new(m, ctx.time));
+    // Frames −3 to 3; now is the fourth, much darker than the others.
+    let flicker = [0.97, 1.03, 0.98, 0.55, 1.02, 0.97, 1.0];
+    let frames: Vec<Frame> = (0..7u32)
+        .map(|k| {
+            Frame::from_fn(w, h, |x, y| {
+                let mut p = source.get(x, y);
+                if has("rveg.temporal_nr") {
+                    let n = |c: u32| (unit(hash3(x, y, k * 8 + c)) - 0.5) * 0.16 * p.a;
+                    p = Rgba { r: p.r + n(1), g: p.g + n(2), b: p.b + n(3), a: p.a };
+                }
+                if has("rveg.deflicker") {
+                    p = Rgba { r: p.r * flicker[k as usize], g: p.g * flicker[k as usize], b: p.b * flicker[k as usize], a: p.a };
+                }
+                // Specks of dust in now only, and a hot pixel in every frame.
+                if has("rveg.dust") && ((k == 3 && unit(hash3(x / 2, y / 2, 0xd057)) > 0.985) || (x, y) == (w * 2 / 3, h / 3)) {
+                    p = if (x + y) % 3 == 0 || (x, y) == (w * 2 / 3, h / 3) { Rgba::WHITE } else { Rgba::rgb(0.03, 0.03, 0.03) };
+                }
+                // A striped logo inside the patch's mask (within its soft edge).
+                if let Some(m) = &logo {
+                    if covered(m, x, y) {
+                        p = if (x + y) / 3 % 2 == 0 { Rgba::WHITE } else { Rgba::rgb(1.0, 0.45, 0.1) };
+                    }
+                }
+                p
+            })
+        })
+        .collect();
+    let damaged = frames[3].clone();
+    let mut now = damaged.clone();
+    // Split in the middle, or through the logo.
+    let logo_x: Vec<u32> = logo.as_ref().map(|m| (0..w * h).filter(|i| covered(m, i % w, i / w)).map(|i| i % w).collect()).unwrap_or_default();
+    let middle = if logo_x.is_empty() { w / 2 } else { (logo_x.iter().map(|x| *x as u64).sum::<u64>() / logo_x.len() as u64) as u32 };
+    for (fx, values, mask) in chain {
+        let p = Params::new(fx.info().params, values);
+        match fx.temporal(&p, &ctx) {
+            Some(Temporal::Repair { frames: around, repair }) => {
+                let others: Vec<Frame> = around.iter().map(|o| frames[(o + 3).clamp(0, 6) as usize].clone()).collect();
+                now = rveg_video::repair::repair(&now, &others, &repair);
+            }
+            Some(_) => {}
+            None => {
+                let ctx = match fx.thumbnail_scale() {
+                    Some(scale) => FxContext { scale, ..ctx },
+                    None => ctx,
+                };
+                rveg_video::fx::apply_masked(fx.as_ref(), &mut now, &p, &ctx, rveg_video::fx::mix_at(values, ctx.time), rveg_core::window::MaskOp::new(mask, ctx.time).as_ref());
+            }
+        }
+    }
+    Frame::from_fn(w, h, |x, y| match x.cmp(&middle) {
+        std::cmp::Ordering::Less => damaged.get(x, y),
+        std::cmp::Ordering::Equal => Rgba::rgb(0.9, 0.9, 0.9),
+        std::cmp::Ordering::Greater => now.get(x, y),
+    })
+}
+
 /// The picture `f` as a small card moving right (most of the frame's width per second), seen
 /// through an effect of time at local time `now`: its echoes, or the steps of a choppy frame
 /// rate.
@@ -594,7 +678,7 @@ fn time_picture(f: &Frame, temporal: impl Fn(Time) -> Option<rveg_video::time::T
             let weights = [1.0, 0.45, 0.2];
             echo(held.iter().zip(weights).map(|(a, k)| (at(a - now.seconds()), k)).collect(), EchoMode::Behind)
         }
-        None => f.clone(),
+        Some(Temporal::Repair { .. }) | None => f.clone(),
     }
 }
 
@@ -843,7 +927,7 @@ fn entries(st: &State) -> Vec<Entry> {
     for fx in &registry.video_fx {
         let info = fx.info();
         // Its own English name among its bases: it is found by it too, as the presets are.
-        out.push(Entry { key: info.id.to_owned(), name: tr(info.name).to_owned(), category: Some(info.category), bases: vec![info.name], chain: vec![PluginRef::with_defaults(info)] });
+        out.push(Entry { key: info.id.to_owned(), name: tr(info.name).to_owned(), category: Some(info.category), bases: vec![info.name], chain: vec![rveg_video::fx::ready_plugin(info)] });
         for preset in FX_PRESETS.iter().filter(|p| p.chain.len() == 1 && p.chain[0].0 == info.id) {
             out.push(Entry { key: preset.id.to_owned(), name: tr(preset.name).to_owned(), category: Some(info.category), bases: vec![info.name], chain: preset.plugins() });
         }
@@ -1436,6 +1520,66 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
         }
         crate::library::draw_target(ui, img, at, hot);
     }
+    patch_sources(ui, st, target, img, local);
+}
+
+/// The source of each patch that covers with another part of the picture: a target as far from
+/// its mask as its offset, the mask's outline there and a dashed line between them; dragged, it
+/// sets the offset (double-click: back to its place). The source follows the mask, tracked or
+/// animated.
+fn patch_sources(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, local: Time) {
+    let Some((chain, _)) = chain_of(st, target) else { return };
+    let Some(map) = crate::layers_ui::frame_map(st, target, img) else { return };
+    let sources: Vec<(usize, &'static str, rveg_core::window::Window, rveg_core::window::WindowShape, [f32; 2])> = chain
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| f.enabled && f.plugin == "rveg.patch")
+        .filter_map(|(i, f)| {
+            let info = st.rt.registry.info(&f.plugin)?;
+            let params = Params::new(info.params, &f.params);
+            let window = f.mask.iter().find(|w| w.enabled)?.clone();
+            let shape = window.shape_at(local);
+            (params.choice("mode") == 0).then_some((i, info.name, window, shape, [params.float("source_x", local) / 100.0, params.float("source_y", local) / 100.0]))
+        })
+        .collect();
+    let painter = ui.painter_at(img);
+    for (i, name, window, s, off) in sources {
+        let moved = rveg_core::window::WindowShape { x: s.x + off[0], y: s.y + off[1], ..s };
+        let mut outline: Vec<egui::Pos2> = crate::layers_ui::outline(&window, &moved, 0.0).into_iter().map(|p| map.screen(p)).collect();
+        if let Some(first) = outline.first().copied() {
+            outline.push(first);
+        }
+        let (from, at) = (map.screen([s.x, s.y]), map.screen([moved.x, moved.y]));
+        for (stroke, color) in [(3.0, Color32::from_black_alpha(110)), (1.2, Color32::from_white_alpha(200))] {
+            painter.extend(egui::Shape::dashed_line(&[from, at], Stroke::new(stroke, color), 6.0, 4.0));
+            painter.extend(egui::Shape::dashed_line(&outline, Stroke::new(stroke, color), 6.0, 4.0));
+        }
+        let tip = tr!("Source of “{name}”: drag it onto a part of the picture like the one to cover. Double-click: back to its place", name = tr(name));
+        let resp = ui.interact(Rect::from_center_size(at, vec2(26.0, 26.0)), ui.scope_id().with(("patch source", target, i)), Sense::click_and_drag()).on_hover_text(tip);
+        let hot = resp.hovered() || resp.dragged();
+        if hot {
+            ui.ctx().set_cursor_icon(if resp.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
+        }
+        let moved = if resp.double_clicked() {
+            Some([30.0, 0.0])
+        } else if resp.dragged() {
+            resp.interact_pointer_pos().map(|pos| {
+                let [u, v] = map.window(pos);
+                [((u - s.x) * 100.0).clamp(-100.0, 100.0), ((v - s.y) * 100.0).clamp(-100.0, 100.0)]
+            })
+        } else {
+            None
+        };
+        if let Some([x, y]) = moved {
+            let half = Time(st.doc.project.settings.frame_rate.frame_duration().0 / 2);
+            if let Some(f) = chain_of_mut(&mut st.doc.project, target).and_then(|c| c.get_mut(i)) {
+                crate::library::set_at(&mut f.params, "source_x", local, half, x);
+                crate::library::set_at(&mut f.params, "source_y", local, half, y);
+                st.live(n_("Patch source"));
+            }
+        }
+        crate::library::draw_target(ui, img, at, hot);
+    }
 }
 
 #[cfg(test)]
@@ -1519,6 +1663,21 @@ mod tests {
         assert!((exit - (e.length.seconds() - 1.1)).abs() < 1e-6, "{exit}");
         // An ordinary effect: the cursor.
         assert!(audition_time(&st, &target, &preset("fxpreset.dreamy"), 0.3).is_none());
+    }
+
+    #[test]
+    fn a_patch_comes_with_its_mask_ready_to_place() {
+        let mut st = demo();
+        let photo = at_cursor(&st, 1);
+        let entry = entries(&st).into_iter().find(|e| e.key == "rveg.patch").expect("the patch in the library");
+        assert_eq!(entry.chain[0].mask.len(), 1, "an ellipse to place");
+        apply(&mut st, &Target::Clips(vec![photo]), &Pick { chain: entry.chain, name: entry.name });
+        let fx = &edit::video_event(&st.doc.project, photo).unwrap().fx;
+        let index = fx.iter().position(|f| f.plugin == "rveg.patch").unwrap();
+        assert_eq!(st.fx_mask, Some((FxTarget::Event(photo), index, 0)), "its window shown in the preview");
+        // The ready-made ones too: a logo's rectangle in the corner.
+        let logo = preset("fxpreset.remove_logo");
+        assert_eq!(logo.chain[0].mask[0].kind, rveg_core::window::WindowKind::Rectangle);
     }
 
     #[test]

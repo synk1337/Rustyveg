@@ -515,6 +515,10 @@ msgstr "Animasyon süresi"
 msgid "Animation speed"
 msgstr "Animasyon hızı"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Another part of the picture"
+msgstr "Görüntünün başka bir kısmı"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Aperture grille"
 msgstr "Açıklık ızgarası"
@@ -1607,6 +1611,10 @@ msgstr "Ters yönde girdap"
 msgid "Cover flow"
 msgstr "Kapak akışı"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Cover with"
+msgstr "Şununla kapat"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Crisp detail"
 msgstr "Keskin ayrıntı"
@@ -1759,6 +1767,10 @@ msgstr "Koyu renk"
 msgid "Day for night"
 msgstr "Amerikan gecesi"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Dead pixels"
+msgstr "Ölü pikseller"
+
 #: crates/rveg-video/src/time.rs
 msgid "Decay"
 msgstr "Sönümlenme"
@@ -1774,6 +1786,10 @@ msgstr "Varsayılan geçiş (T)"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Default window layout"
 msgstr "Varsayılan pencere yerleşimi"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Deflicker"
+msgstr "Titreme giderici"
 
 #: crates/rveg-video/src/enhance.rs
 msgid "Dehaze"
@@ -2217,6 +2233,10 @@ msgstr "Oynatma sırasında: dönüş noktası oynatma konumu olur"
 msgid "Dust"
 msgstr "Toz"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Dust and dead pixels"
+msgstr "Toz ve ölü pikseller"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Dynamics"
 msgstr "Dinamikler"
@@ -2224,6 +2244,10 @@ msgstr "Dinamikler"
 #: crates/rveg-audio/src/fx.rs
 msgid "EQ"
 msgstr "EQ"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Each region"
+msgstr "Her bölge"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Earlier in the chain"
@@ -2381,6 +2405,10 @@ msgstr "Zarflar gizlendi (yine de uygulanır)"
 msgid "Envelopes shown"
 msgstr "Zarflar gösteriliyor"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Erase an object"
+msgstr "Nesne sil"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Esc during a drag: cancels the gesture"
 msgstr "Sürükleme sırasında Esc: hareketi iptal eder"
@@ -2400,6 +2428,10 @@ msgstr "Düzgün belirme"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Even fade-out"
 msgstr "Düzgün kaybolma"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Evens out"
+msgstr "Eşitler"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Event FX"
@@ -2677,6 +2709,10 @@ msgstr "Seçili alandaki küçük boşlukları doldurur"
 msgid "Film burn"
 msgstr "Film yanığı"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Film dust"
+msgstr "Film tozu"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Film grain"
 msgstr "Film greni"
@@ -2684,6 +2720,10 @@ msgstr "Film greni"
 #: crates/rveg-video/src/fx.rs
 msgid "Film noir"
 msgstr "Kara film"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Film restoration"
+msgstr "Film restorasyonu"
 
 #: crates/rveg-video/src/color.rs
 msgid "Filmic (soft highlights)"
@@ -2700,6 +2740,10 @@ msgstr "Filtre"
 #: crates/rveg-video/src/stylize.rs
 msgid "Find edges"
 msgstr "Kenarları bul"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Find the dust"
+msgstr "Tozu bul"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Fine grain"
@@ -2740,6 +2784,10 @@ msgstr "Flaşlar"
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs
 msgid "Flicker"
 msgstr "Titreme"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Flickering lights"
+msgstr "Titreyen ışıklar"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Flip"
@@ -2789,6 +2837,10 @@ msgstr "Odak"
 msgid "Focus in"
 msgstr "Netleşerek giriş"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Follow the motion"
+msgstr "Hareketi takip et"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
 msgstr "Biçim"
@@ -2820,6 +2872,10 @@ msgstr "Kare hızı"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Frame size"
 msgstr "Kare boyutu"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Frames around"
+msgstr "Çevredeki kareler"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Freeze frame"
@@ -2928,6 +2984,10 @@ msgstr "Üreteçler"
 #: crates/rveg-video/src/looks.rs
 msgid "Gentle S-curve, barely lifted blacks, rolled-off highlights, slightly restrained colors."
 msgstr "Yumuşak S eğrisi, hafifçe kaldırılmış siyahlar, yumuşatılmış vurgular, biraz ölçülü renkler."
+
+#: crates/rveg-video/src/fx.rs
+msgid "Gentle cleanup across frames"
+msgstr "Kareler arası hafif temizlik"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Gentle slideshow"
@@ -3338,6 +3398,10 @@ msgstr "Yatay"
 #: crates/rveg-video/src/transform.rs
 msgid "Horizontally"
 msgstr "Yatay"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Hot and dead pixels too"
+msgstr "Sıcak ve ölü pikseller de"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
@@ -4023,6 +4087,10 @@ msgstr "Alçak kesme"
 msgid "Low cut: frequency"
 msgstr "Alçak kesme: frekans"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Low light across frames"
+msgstr "Kareler arası düşük ışık"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Low range"
 msgstr "Düşük aralık"
@@ -4170,6 +4238,10 @@ msgid "Match the other {n} clip to this shot"
 msgid_plural "Match the other {n} clips to this shot"
 msgstr[0] "Diğer {n} klibi bu çekimle eşleştir"
 msgstr[1] "Diğer {n} klibi bu çekimle eşleştir"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Match the surroundings"
+msgstr "Çevreye uydur"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Match to “{name}”"
@@ -4511,6 +4583,10 @@ msgstr "Sonraki araç"
 msgid "Next track"
 msgstr "Sonraki parça"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Night video rescue"
+msgstr "Gece videosu kurtarma"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
 msgid "Night vision"
 msgstr "Gece görüşü"
@@ -4738,6 +4814,10 @@ msgstr "Eski televizyon"
 #: crates/rveg-video/src/fx.rs
 msgid "Old film"
 msgstr "Eski film"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Old film flicker"
+msgstr "Eski film titremesi"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Old master"
@@ -5032,6 +5112,14 @@ msgstr[1] "{n} klibe yapıştır"
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
 msgstr "Pastel köşeler"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Patch"
+msgstr "Yama"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Patch source"
+msgstr "Yama kaynağı"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Pattern"
@@ -5738,6 +5826,14 @@ msgid "Remove LUT"
 msgstr "LUT'u kaldır"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Remove a logo"
+msgstr "Logo kaldır"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Remove a spot"
+msgstr "Leke kaldır"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Remove black"
 msgstr "Siyahı kaldır"
 
@@ -5906,6 +6002,10 @@ msgstr "Render bölgesi: {start} → {end} ({length})  ·  Boşluk: oynat  ·  k
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Rendering"
 msgstr "Ton eşleme"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Repair"
+msgstr "Onar"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Repeat"
@@ -6357,6 +6457,10 @@ msgstr "Seçim bu tona genişletildi."
 msgid "Selection: click; Ctrl + click = add / remove; Shift + click = range (the tracks and times in between)"
 msgstr "Seçim: tıklama; Ctrl + tıklama = ekle / çıkar; Shift + tıklama = aralık (aradaki parçalar ve zamanlar)"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Sensitivity"
+msgstr "Hassasiyet"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Sepia"
 msgstr "Sepya"
@@ -6464,6 +6568,10 @@ msgstr "Katmanın neyi etkilediğini önizlemede göster"
 #: crates/rveg-video/src/transform.rs
 msgid "Show the back"
 msgstr "Arka yüzü göster"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Show what it removes"
+msgstr "Kaldırılanı göster"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shown on the audio track that carries this video's audio"
@@ -6761,6 +6869,14 @@ msgstr "Efekt sesleri"
 msgid "Source"
 msgstr "Kaynak"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Source X"
+msgstr "Kaynak X"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Source Y"
+msgstr "Kaynak Y"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source color space"
 msgstr "Kaynak renk uzayı"
@@ -6768,6 +6884,10 @@ msgstr "Kaynak renk uzayı"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source levels"
 msgstr "Kaynak seviyeleri"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Source of “{name}”: drag it onto a part of the picture like the one to cover. Double-click: back to its place"
+msgstr "“{name}” kaynağı: kapatılacak yere benzeyen bir bölgeye sürükleyin. Çift tıklama: yerine döner"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source rendering"
@@ -6965,7 +7085,7 @@ msgstr "Analizi durdur (Esc): klip olduğu gibi kalır"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "İzlemeyi durdur (Esc): izlenmiş kareler korunur"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "Güç"
 
@@ -7016,6 +7136,10 @@ msgstr "Güçlü ışık sarma"
 #: crates/rveg-video/src/fx.rs
 msgid "Strong noise reduction"
 msgstr "Güçlü gürültü azaltma"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Strong temporal noise reduction"
+msgstr "Güçlü zamansal gürültü azaltma"
 
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Style"
@@ -7136,6 +7260,10 @@ msgstr "Sıcaklık"
 #: crates/rveg-audio/src/source.rs
 msgid "Tempo"
 msgstr "Tempo"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Temporal noise reduction"
+msgstr "Zamansal gürültü azaltma"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs
 msgid "Text"
@@ -7269,6 +7397,10 @@ msgstr "Seçili parça ya da seçili klibin veya imleçteki klibin parçası"
 msgid "The shakes go, the intended moves (pans, travelling) stay, smoothed"
 msgstr "Titremeler gider, istenen hareketler (pan, kaydırma) yumuşatılarak kalır"
 
+#: crates/rveg-video/src/repair.rs
+msgid "The surroundings"
+msgstr "Çevre"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
 msgstr "Beyazlar (siyah kıpırdamaz)"
@@ -7276,6 +7408,10 @@ msgstr "Beyazlar (siyah kıpırdamaz)"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whole image, in log (like exposure and tint combined)"
 msgstr "Tüm görüntü, log olarak (pozlama ve renk tonu birlikte gibi)"
+
+#: crates/rveg-video/src/repair.rs
+msgid "The whole picture"
+msgstr "Tüm görüntü"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "The whole picture, after the tracks"
@@ -7396,6 +7532,14 @@ msgstr "Zaman"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Time range, all tracks"
 msgstr "Zaman aralığı, tüm parçalar"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Time-lapse finish"
+msgstr "Hızlandırılmış çekim cilası"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Time-lapse flicker"
+msgstr "Hızlandırılmış çekim titremesi"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Timecode"

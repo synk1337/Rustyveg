@@ -24,6 +24,7 @@ use crate::particles::{LightLeak, Particles};
 use crate::time::{ChoppyFrameRate, Echo, Strobe};
 use crate::transform::{CornerPin, Flip, LittlePlanet, Magnifier, Tile, Transform3d, VideoWall};
 use crate::animate::{AnimateIn, AnimateLoop, AnimateOut};
+use crate::repair::{Deflicker, Dust, Patch, TemporalDenoise};
 use crate::generate::{Cells, Fill, FractalNoise, Gradient, Grid, Sunburst, TurbulentDisplace};
 use crate::stylize::{Cartoon, FilmDamage, FilmGrain, FindEdges, Glitch, Posterize, Vhs};
 use crate::optics::{Bloom, ChromaticAberration, DirectionalBlur, LensBlur, LensFlare, LightRays, RadialBlur, TiltShift, ZoomBlur};
@@ -105,6 +106,15 @@ pub trait VideoFx: Debug + Send + Sync {
     fn motion(&self, _p: &Params) -> Option<crate::animate::Motion> {
         None
     }
+    /// [`apply`](Self::apply) knowing the effect's `mask`, for an effect whose mask is the area
+    /// it works on and not only where its result shows (a patch covers what is inside it).
+    fn apply_in(&self, frame: &mut Frame, p: &Params, ctx: &FxContext, _mask: Option<&MaskOp>) {
+        self.apply(frame, p, ctx);
+    }
+    /// [`kernel`](Self::kernel) knowing the effect's `mask` (see [`apply_in`](Self::apply_in)).
+    fn kernel_in(&self, p: &Params, ctx: &FxContext, w: u32, h: u32, _mask: Option<&MaskOp>) -> Option<FxKernel> {
+        self.kernel(p, ctx, w, h)
+    }
 }
 
 /// All built-in video effects.
@@ -168,6 +178,10 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(AnimateIn),
         Arc::new(AnimateOut),
         Arc::new(AnimateLoop),
+        Arc::new(Deflicker),
+        Arc::new(Dust),
+        Arc::new(TemporalDenoise),
+        Arc::new(Patch),
         Arc::new(FilmGrain),
         Arc::new(FilmDamage),
         Arc::new(Vhs),
@@ -221,7 +235,7 @@ pub fn apply_masked_over(fx: &dyn VideoFx, frame: &mut Frame, below: Option<&Fra
     let run = |frame: &mut Frame| match below {
         Some(below) if fx.backdrop() => fx.apply_over(frame, below, p, ctx),
         _ if fx.backdrop() => {}
-        _ => fx.apply(frame, p, ctx),
+        _ => fx.apply_in(frame, p, ctx, mask),
     };
     let Some(mask) = mask else {
         if mix >= 1.0 {
@@ -291,13 +305,32 @@ impl FxPreset {
                 Some(plugin)
             })
             .collect();
-        if let (Some((_, kind, invert, [x, y, width, height, soft])), Some(first)) = (PRESET_MASKS.iter().find(|m| m.0 == self.id), out.first_mut()) {
-            let shape = WindowShape { x: *x, y: *y, width: *width, height: *height, soft: *soft, ..Window::new(*kind).shape.value_at(Time::ZERO) };
-            first.mask = vec![Window { invert: *invert, shape: rveg_core::Envelope::constant(shape), ..Window::new(*kind) }];
+        if let (Some(m), Some(first)) = (PRESET_MASKS.iter().find(|m| m.0 == self.id), out.first_mut()) {
+            first.mask = vec![ready_window(m)];
         }
         out
     }
 }
+
+/// A ready mask ([`PRESET_MASKS`], [`EFFECT_MASKS`]) as a window.
+fn ready_window((_, kind, invert, [x, y, width, height, soft]): &(&str, WindowKind, bool, [f32; 5])) -> Window {
+    let shape = WindowShape { x: *x, y: *y, width: *width, height: *height, soft: *soft, ..Window::new(*kind).shape.value_at(Time::ZERO) };
+    Window { invert: *invert, shape: rveg_core::Envelope::constant(shape), ..Window::new(*kind) }
+}
+
+/// The effect `info` with its default values, ready to be added to a chain: with its mask if
+/// it works on an area ([`EFFECT_MASKS`]: a patch covers what is inside it).
+pub fn ready_plugin(info: &'static PluginInfo) -> PluginRef {
+    let mut plugin = PluginRef::with_defaults(info);
+    if let Some(m) = EFFECT_MASKS.iter().find(|m| m.0 == info.id) {
+        plugin.mask = vec![ready_window(m)];
+    }
+    plugin
+}
+
+/// The effects that work on an area of their own, and the mask they come with (as
+/// [`PRESET_MASKS`]).
+const EFFECT_MASKS: &[(&str, WindowKind, bool, [f32; 5])] = &[("rveg.patch", WindowKind::Ellipse, false, [0.0, 0.0, 0.25, 0.25, 0.04])];
 
 /// The presets that work on an area: their first effect gets this mask (a window, inverted or
 /// not: x, y, width, height, softness), placed then in the preview.
@@ -307,6 +340,9 @@ const PRESET_MASKS: &[(&str, WindowKind, bool, [f32; 5])] = &[
     ("fxpreset.blur_background", WindowKind::Ellipse, true, [0.0, 0.0, 0.55, 0.8, 0.3]),
     ("fxpreset.spotlight", WindowKind::Ellipse, true, [0.0, 0.0, 0.7, 0.75, 0.4]),
     ("fxpreset.dramatic_sky", WindowKind::Gradient, false, [0.0, -0.1, 0.6, 0.6, 0.5]),
+    ("fxpreset.remove_logo", WindowKind::Rectangle, false, [0.68, -0.36, 0.26, 0.14, 0.02]),
+    ("fxpreset.remove_spot", WindowKind::Ellipse, false, [0.0, 0.0, 0.08, 0.08, 0.02]),
+    ("fxpreset.erase_object", WindowKind::Ellipse, false, [0.0, 0.05, 0.3, 0.5, 0.05]),
 ];
 
 /// Built-in presets.
@@ -702,6 +738,19 @@ pub const FX_PRESETS: &[FxPreset] = &[
     FxPreset { id: "fxpreset.sway_3d", name: n_("Sway in 3D"), chain: &[("rveg.anim_loop", &[("kind", Choice(8)), ("cycle", Float(4.0))])] },
     FxPreset { id: "fxpreset.orbit", name: n_("Orbit"), chain: &[("rveg.anim_loop", &[("kind", Choice(9)), ("cycle", Float(3.0))])] },
     FxPreset { id: "fxpreset.breathe", name: n_("Breathe"), chain: &[("rveg.anim_loop", &[("kind", Choice(0)), ("cycle", Float(8.0)), ("strength", Float(130.0))])] },
+    // Repair.
+    FxPreset { id: "fxpreset.timelapse_flicker", name: n_("Time-lapse flicker"), chain: &[("rveg.deflicker", &[("frames", Float(6.0)), ("area", Choice(1))])] },
+    FxPreset { id: "fxpreset.flickering_lights", name: n_("Flickering lights"), chain: &[("rveg.deflicker", &[("frames", Float(2.0))])] },
+    FxPreset { id: "fxpreset.film_flicker", name: n_("Old film flicker"), chain: &[("rveg.deflicker", &[("frames", Float(3.0)), ("strength", Float(80.0))])] },
+    FxPreset { id: "fxpreset.film_dust", name: n_("Film dust"), chain: &[("rveg.dust", &[("sensitivity", Float(65.0)), ("pixels", Toggle(false))])] },
+    FxPreset { id: "fxpreset.dead_pixels", name: n_("Dead pixels"), chain: &[("rveg.dust", &[("sensitivity", Float(35.0))])] },
+    FxPreset { id: "fxpreset.find_dust", name: n_("Find the dust"), chain: &[("rveg.dust", &[("show", Toggle(true))])] },
+    FxPreset { id: "fxpreset.gentle_temporal_nr", name: n_("Gentle cleanup across frames"), chain: &[("rveg.temporal_nr", &[("frames", Float(1.0)), ("strength", Float(30.0))])] },
+    FxPreset { id: "fxpreset.low_light_frames", name: n_("Low light across frames"), chain: &[("rveg.temporal_nr", &[("frames", Float(2.0)), ("strength", Float(60.0))])] },
+    FxPreset { id: "fxpreset.strong_temporal_nr", name: n_("Strong temporal noise reduction"), chain: &[("rveg.temporal_nr", &[("frames", Float(3.0)), ("strength", Float(85.0))])] },
+    FxPreset { id: "fxpreset.remove_logo", name: n_("Remove a logo"), chain: &[("rveg.patch", &[("source_x", Float(0.0)), ("source_y", Float(18.0))])] },
+    FxPreset { id: "fxpreset.remove_spot", name: n_("Remove a spot"), chain: &[("rveg.patch", &[("mode", Choice(1))])] },
+    FxPreset { id: "fxpreset.erase_object", name: n_("Erase an object"), chain: &[("rveg.patch", &[("source_x", Float(40.0))])] },
     // Particles and light.
     FxPreset { id: "fxpreset.gentle_snow", name: n_("Gentle snow"), chain: &[("rveg.particles", &[("amount", Float(35.0)), ("size", Float(80.0)), ("speed", Float(70.0))])] },
     FxPreset {
@@ -1115,6 +1164,34 @@ pub const FX_PRESETS: &[FxPreset] = &[
             ("rveg.anim_loop", &[("kind", Choice(7)), ("cycle", Float(1.4)), ("strength", Float(50.0))]),
             ("rveg.anim_in", &[("side", Choice(2)), ("easing", Choice(4)), ("duration", Float(0.9))]),
             ("rveg.anim_out", &[("kind", Choice(2)), ("easing", Choice(3)), ("duration", Float(0.4))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.film_restoration",
+        name: n_("Film restoration"),
+        chain: &[
+            ("rveg.dust", &[("sensitivity", Float(60.0)), ("pixels", Toggle(false))]),
+            ("rveg.deflicker", &[("frames", Float(3.0)), ("strength", Float(80.0))]),
+            ("rveg.temporal_nr", &[("frames", Float(2.0)), ("strength", Float(40.0))]),
+            ("rveg.sharpen", &[("amount", Float(0.5)), ("radius", Float(1.5))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.night_rescue",
+        name: n_("Night video rescue"),
+        chain: &[
+            ("rveg.temporal_nr", &[("frames", Float(3.0)), ("strength", Float(70.0))]),
+            ("rveg.noise_reduction", &[("strength", Float(35.0))]),
+            ("rveg.clarity", &[("amount", Float(15.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.timelapse_finish",
+        name: n_("Time-lapse finish"),
+        chain: &[
+            ("rveg.deflicker", &[("frames", Float(6.0)), ("area", Choice(1))]),
+            ("rveg.dust", &[("sensitivity", Float(45.0))]),
+            ("rveg.clarity", &[("amount", Float(20.0))]),
         ],
     },
 ];
@@ -1694,6 +1771,9 @@ mod tests {
         let full = Frame::from_fn(32, 32, |x, y| Rgba::rgb(x as f32 / 31.0, y as f32 / 31.0, 0.4));
         let pip = Frame::from_fn(32, 32, |x, y| if (8..24).contains(&x) && (8..24).contains(&y) { full.get(x, y) } else { Rgba::TRANSPARENT });
         let below = Frame::filled(32, 32, Rgba::rgb(1.0, 0.9, 0.6));
+        // A wide frame too: a logo's mask sits in the corner of a 16:9 picture.
+        let wide = Frame::from_fn(64, 36, |x, y| Rgba::rgb(x as f32 / 63.0, y as f32 / 35.0, 0.4));
+        let wide_below = Frame::filled(64, 36, Rgba::rgb(1.0, 0.9, 0.6));
         for preset in FX_PRESETS {
             // Effects of time read other instants, which the engine plans: they ask for them.
             let timed = preset.plugins().iter().all(|r| {
@@ -1701,13 +1781,14 @@ mod tests {
                 fx.temporal(&Params::new(fx.info().params, &r.params), &FxContext::at(Time::from_seconds(0.5))).is_some()
             });
             let changes = timed || (0..10).any(|tenth| {
-                [&full, &pip].into_iter().any(|before| {
+                [&full, &pip, &wide].into_iter().any(|before| {
+                    let below = if before.size() == wide.size() { &wide_below } else { &below };
                     let mut f = before.clone();
                     // In a clip of one second: an exit plays before its end.
                     let ctx = FxContext { length: Some(Time::from_seconds(1.0)), ..FxContext::at(Time::from_seconds(tenth as f64 / 10.0)) };
                     for r in preset.plugins() {
                         let fx = all.iter().find(|f| f.info().id == r.plugin).unwrap();
-                        apply_masked_over(fx.as_ref(), &mut f, Some(&below), &Params::new(fx.info().params, &r.params), &ctx, mix_at(&r.params, ctx.time), None);
+                        apply_masked_over(fx.as_ref(), &mut f, Some(below), &Params::new(fx.info().params, &r.params), &ctx, mix_at(&r.params, ctx.time), MaskOp::new(&r.mask, ctx.time).as_ref());
                     }
                     f != *before
                 })

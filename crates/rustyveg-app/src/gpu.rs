@@ -44,7 +44,7 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 93] = [
+const KERNELS: [&str; 99] = [
     "fx_particles",
     "fx_light_leak",
     "fx_gradient_map",
@@ -54,6 +54,7 @@ const KERNELS: [&str; 93] = [
     "fx_homography", "fx_wall", "fx_tile", "fx_little_planet", "fx_magnifier", "fx_flip",
     "fx_gradient", "fx_fractal_noise", "fx_turbulent", "fx_grid", "fx_cells", "fx_sunburst", "fx_fill",
     "fx_animate",
+    "deflicker_gains", "deflicker_apply", "dust", "tnr_acc", "tnr_end", "fx_patch",
     "fx_guided_plane",
     "guided_sq",
     "guided_a",
@@ -562,6 +563,10 @@ impl Sources {
                 Node::Backdrop { width, height } => *largest = (*largest).max(image_bytes(*width, *height)),
                 Node::Echo { layers, .. } => layers.iter().for_each(|l| collect(&l.0, out)),
                 Node::Wall { layers, .. } => layers.iter().for_each(|l| collect(l, out)),
+                Node::Repair { now, others, .. } => {
+                    collect(now, out);
+                    others.iter().for_each(|o| collect(o, out));
+                }
                 Node::Mixed { before, after, .. } => {
                     collect(before, out);
                     collect(after, out);
@@ -802,6 +807,85 @@ impl Exec<'_> {
         cp.dispatch_workgroups(out.w.div_ceil(16), out.h.div_ceil(16), 1);
     }
 
+    /// `imgs` (all the same size) one above the other in a new frame; they are freed.
+    fn stack(&mut self, imgs: Vec<Img>) -> Result<Img, String> {
+        let (w, h) = (imgs[0].w, imgs[0].h);
+        let out = self.alloc(w, h * imgs.len() as u32)?;
+        let bytes = w as u64 * h as u64 * 16;
+        for (k, img) in imgs.into_iter().enumerate() {
+            self.enc.copy_buffer_to_buffer(&img.buf, 0, &out.buf, k as u64 * bytes, bytes);
+            self.free(img);
+        }
+        Ok(out)
+    }
+
+    /// The picture `c` repaired with the frames `around` it (`repair::repair`); all are freed.
+    fn repair(&mut self, c: Img, around: Vec<Img>, repair: rveg_video::repair::Repair) -> Result<Img, String> {
+        use rveg_video::repair::{CELLS, Repair, gain_grid};
+        let out = self.alloc(c.w, c.h)?;
+        match repair {
+            Repair::Deflicker { strength, regions } => {
+                // Each frame measured on the grid of cells, now first, stacked.
+                let mut cells = Vec::with_capacity(around.len() + 1);
+                for img in std::iter::once(&c).chain(&around) {
+                    let small = self.alloc(CELLS.0, CELLS.1)?;
+                    self.pass("downscale", &small, Some(img), None, &[], &[]);
+                    cells.push(small);
+                }
+                let n = cells.len() as f32;
+                let stack = self.stack(cells)?;
+                let (gw, gh) = gain_grid(regions);
+                let gains = self.alloc(gw, gh)?;
+                self.pass("deflicker_gains", &gains, Some(&stack), None, &[n, strength, if regions { 1.0 } else { 0.0 }], &[]);
+                self.pass("deflicker_apply", &out, Some(&c), Some(&gains), &[], &[]);
+                self.free(stack);
+                self.free(gains);
+                around.into_iter().for_each(|i| self.free(i));
+            }
+            Repair::Dust { threshold, pixels, show } => {
+                // The frame before and the frame after; without them, now twice.
+                let mut around = around.into_iter();
+                let pair = match (around.next(), around.next()) {
+                    (Some(b), Some(a)) => vec![b, a],
+                    (b, _) => {
+                        if let Some(b) = b {
+                            self.free(b);
+                        }
+                        let (b, a) = (self.alloc(c.w, c.h)?, self.alloc(c.w, c.h)?);
+                        self.pass("gain", &b, Some(&c), None, &[1.0], &[]);
+                        self.pass("gain", &a, Some(&c), None, &[1.0], &[]);
+                        vec![b, a]
+                    }
+                };
+                around.for_each(|i| self.free(i));
+                let pair = self.stack(pair)?;
+                let flag = |b: bool| if b { 1.0 } else { 0.0 };
+                self.pass("dust", &out, Some(&c), Some(&pair), &[threshold, flag(pixels), flag(show)], &[]);
+                self.free(pair);
+            }
+            Repair::Denoise { sigma, follow } => {
+                // The sums (twice the height: the weighted colors, then the weights), frame by
+                // frame, each moved along its optical flow from now.
+                let sums = self.alloc(c.w, c.h * 2)?;
+                self.pass("fill", &sums, None, None, &[0.0; 4], &[]);
+                let (fw, fh) = rveg_video::flow::flow_size(c.w, c.h);
+                let small = if follow { Some(self.reduced(&c, fw, fh)?) } else { None };
+                for img in around {
+                    let table = match &small {
+                        Some(s) => Flow::between(s, &self.reduced(&img, fw, fh)?).table(),
+                        None => Vec::new(),
+                    };
+                    self.pass("tnr_acc", &sums, Some(&c), Some(&img), &[sigma, if follow { 1.0 } else { 0.0 }, fw as f32, fh as f32], &table);
+                    self.free(img);
+                }
+                self.pass("tnr_end", &out, Some(&c), Some(&sums), &[], &[]);
+                self.free(sums);
+            }
+        }
+        self.free(c);
+        Ok(out)
+    }
+
     /// Single-input pass into a new frame of the same size; `a` is freed.
     fn map(&mut self, entry: &str, a: Img, params: &[f32], tables: &[f32]) -> Result<Img, String> {
         let out = self.alloc(a.w, a.h)?;
@@ -851,7 +935,7 @@ impl Exec<'_> {
             Node::Fx { input, fx, params, ctx, mix, mask } => {
                 let p = Params::new(fx.info().params, &params);
                 let a = self.exec(*input)?;
-                match fx.kernel(&p, &ctx, a.w, a.h) {
+                match fx.kernel_in(&p, &ctx, a.w, a.h, mask.as_ref()) {
                     Some(k) if mix >= 1.0 && mask.is_none() => self.fx(k, a),
                     // Mixed or masked: the picture received is kept, then blended with the result.
                     Some(k) => {
@@ -1060,6 +1144,20 @@ impl Exec<'_> {
                 }
                 self.pass("opaque", &out, None, None, &[], &[]);
                 Ok(out)
+            }
+            Node::Repair { now, others, repair } => {
+                let c = self.exec(*now)?;
+                // The frames around the size of now (as on the CPU, the others are left out).
+                let mut around = Vec::new();
+                for o in others {
+                    let img = self.exec(o)?;
+                    if (img.w, img.h) == (c.w, c.h) {
+                        around.push(img);
+                    } else {
+                        self.free(img);
+                    }
+                }
+                self.repair(c, around, repair)
             }
             Node::Wall { layers, wall } => {
                 // Screen by screen, each over the wall so far (`transform::Wall::paint`).
@@ -2022,6 +2120,60 @@ mod tests {
             compare(&g, &p, s(t), Quality::FULL, TIGHT, name);
             compare(&g, &p, s(t), Quality::preview(0.5), TIGHT, &format!("{name}, ½ preview"));
         }
+    }
+
+    /// The repairs: deflicker, dust and dead pixels, temporal noise reduction (still and along
+    /// the optical flow, the camera panning) and the patch, on a clip whose effects before them
+    /// change from frame to frame (a strobe, damaged film, grain).
+    #[test]
+    fn repairs_match_the_cpu() {
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let ph = photo(&mut p);
+        let ids: Vec<Id> = (0..2).map(|_| p.new_id()).collect();
+        let mut track = VideoTrack::new(ids[0], "photo");
+        // The camera pans to the right over 3 s.
+        let pan = Envelope::from_keys([
+            rveg_core::Keyframe::new(Time::ZERO, CropRect::full(192, 108).zoom(1.3).centered_at(80.0, 54.0), Curve::Linear),
+            rveg_core::Keyframe::new(s(3.0), CropRect::full(192, 108).zoom(1.3).centered_at(112.0, 50.0), Curve::Linear),
+        ]);
+        track.add(VideoEvent::new(ids[1], ph, Time::ZERO, s(3.0)).with_pan_crop(PanCrop::new(pan)));
+        p.video_tracks = vec![track];
+        let fx = |id: &str, v| PluginRef::new(id, v);
+        let strobe = fx("rveg.strobe_light", values([("period", 0.1.into()), ("duration", 40.0.into()), ("strength", 50.0.into()), ("chance", 50.0.into())]));
+        let damage = fx("rveg.film_damage", values([]));
+        let grain = fx("rveg.film_grain", values([("amount", 0.6.into())]));
+        let toggle = |id: &'static str, v: bool| (id, ParamValue::Toggle(v));
+        let patch = |v, kind: WindowKind| {
+            let mut r = fx("rveg.patch", v);
+            r.mask = vec![Window { shape: Envelope::constant(WindowShape { x: 0.15, y: -0.1, width: 0.35, height: 0.3, angle: 10.0, soft: 0.06 }), ..Window::new(kind) }];
+            r
+        };
+        let cases: Vec<(&str, f64, Vec<PluginRef>)> = vec![
+            ("deflicker by regions", 1.0, vec![strobe.clone(), fx("rveg.deflicker", values([]))]),
+            ("deflicker of the whole picture, half strength", 1.5, vec![strobe.clone(), fx("rveg.deflicker", values([("area", ParamValue::Choice(1)), ("strength", 50.0.into()), ("frames", 7.0.into())]))]),
+            ("deflicker at the start of the clip", 0.0, vec![strobe, fx("rveg.deflicker", values([("frames", 2.0.into())]))]),
+            ("dust", 1.2, vec![damage.clone(), fx("rveg.dust", values([("sensitivity", 80.0.into())]))]),
+            ("dust shown, dead pixels too", 1.2, vec![damage.clone(), fx("rveg.dust", values([("sensitivity", 80.0.into()), toggle("show", true)]))]),
+            ("dust at the end of the clip", 2.98, vec![damage, fx("rveg.dust", values([toggle("pixels", false)]))]),
+            ("temporal noise reduction, still", 1.0, vec![grain.clone(), fx("rveg.temporal_nr", values([toggle("follow", false)]))]),
+            ("temporal noise reduction along the flow", 1.0, vec![grain.clone(), fx("rveg.temporal_nr", values([("frames", 3.0.into()), ("strength", 80.0.into())]))]),
+            ("temporal noise reduction, masked and mixed", 1.4, vec![grain, PluginRef { mask: vec![Window::new(WindowKind::Ellipse)], ..fx("rveg.temporal_nr", values([("mix", 70.0.into())])) }]),
+            ("patch from another part", 1.0, vec![patch(values([]), WindowKind::Ellipse)]),
+            ("patch filled from the surroundings", 1.0, vec![patch(values([("mode", ParamValue::Choice(1))]), WindowKind::Rectangle)]),
+            ("patch half matched, from below", 2.0, vec![patch(values([("source_x", 0.0.into()), ("source_y", 35.0.into()), ("match", 50.0.into())]), WindowKind::Ellipse)]),
+        ];
+        for (name, t, chain) in cases {
+            p.video_tracks[0].events[0].fx = chain;
+            compare(&g, &p, s(t), Quality::FULL, TIGHT, name);
+            compare(&g, &p, s(t), Quality::preview(0.5), TIGHT, &format!("{name}, ½ preview"));
+        }
+        // They do repair: the deflicker changes the flashing picture, the patch the picture.
+        let rt = Runtime::for_project(&p);
+        let patched = run(plan_at(&p, &rt, s(1.0), Quality::FULL));
+        p.video_tracks[0].events[0].fx.clear();
+        let plain = run(plan_at(&p, &rt, s(1.0), Quality::FULL));
+        assert!(diff(&patched, &plain).1 > 0.02, "the patch changed nothing");
     }
 
     #[test]

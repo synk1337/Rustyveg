@@ -505,6 +505,10 @@ msgstr "애니메이션 길이"
 msgid "Animation speed"
 msgstr "애니메이션 속도"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Another part of the picture"
+msgstr "화면의 다른 부분"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Aperture grille"
 msgstr "애퍼처 그릴"
@@ -1595,6 +1599,10 @@ msgstr "반시계 방향 소용돌이"
 msgid "Cover flow"
 msgstr "커버 플로"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Cover with"
+msgstr "덮을 내용"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Crisp detail"
 msgstr "선명한 디테일"
@@ -1747,6 +1755,10 @@ msgstr "어두운 색"
 msgid "Day for night"
 msgstr "데이 포 나이트"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Dead pixels"
+msgstr "불량 화소"
+
 #: crates/rveg-video/src/time.rs
 msgid "Decay"
 msgstr "감쇠"
@@ -1762,6 +1774,10 @@ msgstr "기본 전환 (T)"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Default window layout"
 msgstr "기본 창 레이아웃"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Deflicker"
+msgstr "깜빡임 제거"
 
 #: crates/rveg-video/src/enhance.rs
 msgid "Dehaze"
@@ -2204,6 +2220,10 @@ msgstr "재생 중: 복귀 지점이 현재 재생 위치가 됩니다"
 msgid "Dust"
 msgstr "먼지"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Dust and dead pixels"
+msgstr "먼지와 불량 화소"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Dynamics"
 msgstr "다이내믹스"
@@ -2211,6 +2231,10 @@ msgstr "다이내믹스"
 #: crates/rveg-audio/src/fx.rs
 msgid "EQ"
 msgstr "EQ"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Each region"
+msgstr "영역별"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Earlier in the chain"
@@ -2368,6 +2392,10 @@ msgstr "엔벨로프 숨김 (적용은 유지됨)"
 msgid "Envelopes shown"
 msgstr "엔벨로프 표시"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Erase an object"
+msgstr "물체 지우기"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Esc during a drag: cancels the gesture"
 msgstr "드래그 중 Esc: 동작 취소"
@@ -2387,6 +2415,10 @@ msgstr "균일한 페이드 인"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Even fade-out"
 msgstr "균일한 페이드 아웃"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Evens out"
+msgstr "고르게 할 대상"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Event FX"
@@ -2664,6 +2696,10 @@ msgstr "선택 영역의 작은 구멍을 메웁니다"
 msgid "Film burn"
 msgstr "필름 번"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Film dust"
+msgstr "필름 먼지"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Film grain"
 msgstr "필름 그레인"
@@ -2671,6 +2707,10 @@ msgstr "필름 그레인"
 #: crates/rveg-video/src/fx.rs
 msgid "Film noir"
 msgstr "필름 누아르"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Film restoration"
+msgstr "필름 복원"
 
 #: crates/rveg-video/src/color.rs
 msgid "Filmic (soft highlights)"
@@ -2687,6 +2727,10 @@ msgstr "필터"
 #: crates/rveg-video/src/stylize.rs
 msgid "Find edges"
 msgstr "가장자리 찾기"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Find the dust"
+msgstr "먼지 찾기"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Fine grain"
@@ -2727,6 +2771,10 @@ msgstr "플래시 횟수"
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs
 msgid "Flicker"
 msgstr "깜빡임"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Flickering lights"
+msgstr "깜빡이는 조명"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Flip"
@@ -2776,6 +2824,10 @@ msgstr "초점"
 msgid "Focus in"
 msgstr "초점 맞추며 등장"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Follow the motion"
+msgstr "움직임 따라가기"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
 msgstr "형식"
@@ -2807,6 +2859,10 @@ msgstr "프레임 속도"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Frame size"
 msgstr "프레임 크기"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Frames around"
+msgstr "앞뒤 프레임"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Freeze frame"
@@ -2915,6 +2971,10 @@ msgstr "생성기"
 #: crates/rveg-video/src/looks.rs
 msgid "Gentle S-curve, barely lifted blacks, rolled-off highlights, slightly restrained colors."
 msgstr "완만한 S자 커브, 살짝 들린 검정, 부드럽게 줄인 하이라이트, 조금 절제된 색."
+
+#: crates/rveg-video/src/fx.rs
+msgid "Gentle cleanup across frames"
+msgstr "프레임 간 가벼운 정리"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Gentle slideshow"
@@ -3323,6 +3383,10 @@ msgstr "가로"
 #: crates/rveg-video/src/transform.rs
 msgid "Horizontally"
 msgstr "가로로"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Hot and dead pixels too"
+msgstr "핫 픽셀과 불량 화소도"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
@@ -4008,6 +4072,10 @@ msgstr "로우 컷"
 msgid "Low cut: frequency"
 msgstr "로우 컷: 주파수"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Low light across frames"
+msgstr "프레임 간 저조도"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Low range"
 msgstr "낮은 범위"
@@ -4153,6 +4221,10 @@ msgstr "선택 항목을 이 샷에 매칭"
 msgid "Match the other {n} clip to this shot"
 msgid_plural "Match the other {n} clips to this shot"
 msgstr[0] "다른 클립 {n}개를 이 샷에 매칭"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Match the surroundings"
+msgstr "주변과 맞추기"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Match to “{name}”"
@@ -4494,6 +4566,10 @@ msgstr "다음 도구"
 msgid "Next track"
 msgstr "다음 트랙"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Night video rescue"
+msgstr "야간 영상 살리기"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
 msgid "Night vision"
 msgstr "야간 투시"
@@ -4721,6 +4797,10 @@ msgstr "옛날 TV"
 #: crates/rveg-video/src/fx.rs
 msgid "Old film"
 msgstr "오래된 필름"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Old film flicker"
+msgstr "오래된 필름 깜빡임"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Old master"
@@ -5012,6 +5092,14 @@ msgstr[0] "클립 {n}개에 붙여넣기"
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
 msgstr "파스텔 모서리"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Patch"
+msgstr "패치"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Patch source"
+msgstr "패치 소스"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Pattern"
@@ -5712,6 +5800,14 @@ msgid "Remove LUT"
 msgstr "LUT 제거"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Remove a logo"
+msgstr "로고 지우기"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Remove a spot"
+msgstr "얼룩 지우기"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Remove black"
 msgstr "검정 제거"
 
@@ -5880,6 +5976,10 @@ msgstr "렌더링 구간: {start} → {end} ({length})  ·  Space: 재생  ·  �
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Rendering"
 msgstr "렌더링"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Repair"
+msgstr "복원"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Repeat"
@@ -6331,6 +6431,10 @@ msgstr "선택 영역을 이 색조까지 확장했습니다."
 msgid "Selection: click; Ctrl + click = add / remove; Shift + click = range (the tracks and times in between)"
 msgstr "선택: 클릭, Ctrl + 클릭 = 추가 / 제거, Shift + 클릭 = 범위 (사이에 있는 트랙과 시간)"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Sensitivity"
+msgstr "감도"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Sepia"
 msgstr "세피아"
@@ -6438,6 +6542,10 @@ msgstr "레이어가 영향을 주는 부분을 미리 보기에 표시"
 #: crates/rveg-video/src/transform.rs
 msgid "Show the back"
 msgstr "뒷면 표시"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Show what it removes"
+msgstr "제거되는 부분 표시"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shown on the audio track that carries this video's audio"
@@ -6735,6 +6843,14 @@ msgstr "효과음"
 msgid "Source"
 msgstr "소스"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Source X"
+msgstr "소스 X"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Source Y"
+msgstr "소스 Y"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source color space"
 msgstr "소스 색 공간"
@@ -6742,6 +6858,10 @@ msgstr "소스 색 공간"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source levels"
 msgstr "소스 레벨"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Source of “{name}”: drag it onto a part of the picture like the one to cover. Double-click: back to its place"
+msgstr "“{name}”의 소스: 가릴 부분과 비슷한 곳으로 드래그하세요. 더블클릭: 제자리로"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source rendering"
@@ -6939,7 +7059,7 @@ msgstr "분석 중지 (Esc): 클립은 그대로 유지됩니다"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "트래킹 중지 (Esc): 이미 트래킹한 프레임은 유지됩니다"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "강도"
 
@@ -6990,6 +7110,10 @@ msgstr "강한 라이트 랩"
 #: crates/rveg-video/src/fx.rs
 msgid "Strong noise reduction"
 msgstr "강한 노이즈 제거"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Strong temporal noise reduction"
+msgstr "강한 시간축 노이즈 감소"
 
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Style"
@@ -7110,6 +7234,10 @@ msgstr "색온도"
 #: crates/rveg-audio/src/source.rs
 msgid "Tempo"
 msgstr "템포"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Temporal noise reduction"
+msgstr "시간축 노이즈 감소"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs
 msgid "Text"
@@ -7243,6 +7371,10 @@ msgstr "선택한 트랙, 또는 선택한 클립이나 커서 위치 클립의 
 msgid "The shakes go, the intended moves (pans, travelling) stay, smoothed"
 msgstr "흔들림은 사라지고, 의도한 움직임(팬, 트래킹 숏)은 부드럽게 남습니다"
 
+#: crates/rveg-video/src/repair.rs
+msgid "The surroundings"
+msgstr "주변"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
 msgstr "흰색 (검정은 그대로)"
@@ -7250,6 +7382,10 @@ msgstr "흰색 (검정은 그대로)"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whole image, in log (like exposure and tint combined)"
 msgstr "전체 이미지, log 방식 (노출과 틴트를 합친 것과 비슷)"
+
+#: crates/rveg-video/src/repair.rs
+msgid "The whole picture"
+msgstr "화면 전체"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "The whole picture, after the tracks"
@@ -7370,6 +7506,14 @@ msgstr "시간"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Time range, all tracks"
 msgstr "시간 범위, 모든 트랙"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Time-lapse finish"
+msgstr "타임랩스 마무리"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Time-lapse flicker"
+msgstr "타임랩스 깜빡임"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Timecode"

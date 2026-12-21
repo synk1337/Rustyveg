@@ -302,7 +302,7 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 81 animatable effects: brightness/contrast, color corrector, black and white,
+**Done.** 85 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, hue and saturation, levels, channel mixer, photo filter, gradient map, keep one
 color, change color, noise reduction, skin smoothing, clarity, dehaze, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
 bloom, light rays, lens flare, light leak, chromatic aberration, lens distortion, twirl, bulge, waves,
@@ -311,7 +311,7 @@ magnifier, flip, gradient, fractal noise, grid, cells, sunburst, fill,
 film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
 edges, threshold, solarize, oil paint, watercolor, halftone, retro screen, pixel art, chroma key, luma key, crop, drop shadow, stroke, light wrap, frosted glass, vignette,
 pixelate, procedural shake, particles, echo, choppy frame rate, strobe light, timecode, entrance, exit
-and looping animations. Chains on events,
+and looping animations, deflicker, dust and dead pixels, temporal noise reduction, patch. Chains on events,
 tracks, the output and adjustment clips.
 
 **Blurs and light in linear light** (`optics.rs`). A lens averages light, not display values:
@@ -617,6 +617,39 @@ wipe out, blur out; pulse, heartbeat, rock, float, jitter, pendulum, endless spi
 3D, orbit, breathe; styles "Carousel" (in from the right, out to the left), "Card flip", "Gentle
 slideshow" (a slow breath between two fades) and "Bouncy title" (drops in, wobbles, pops out).
 
+**Repair** (`rveg_video::repair`, category Repair): what DaVinci Resolve's Revival effects do
+and Vegas does not. The **deflicker** measures each frame on a grid of 64 × 36 cells (the GPU's
+`downscale`) and brings the brightness of each of 16 × 9 regions, or of the whole picture, toward
+its **median** over the frames around (1 to 12 each side), at most ×2 or ½: a passer-by in one
+of them does not move a median, and a gain on display values evens out an exposure (for a power
+curve, the ratio of two displayed values is the ratio of the light to that power); the gains are
+interpolated between the regions. **Dust and dead pixels**: what is brighter or darker than in
+both the frame before and the frame after while they agree (dust on a film scan, a drop for one
+frame) is replaced by their average, grown by a pixel so a speck's soft edge goes too; a pixel
+brighter or darker than its eight neighbors (a hot or dead pixel of the sensor) by theirs; "Show
+what it removes" paints it red. **Temporal noise reduction** averages each pixel with the same
+point in up to three frames each side, **along the optical flow** (`flow.rs`, estimated between
+now and each frame, looked up halfway as the smooth cut does) so the camera may move, and only
+where they agree (their 3 × 3 averages within a tolerance; what the flow leaves unexplained
+counts less): nothing that moves leaves a ghost, a still background gets √(2n + 1) times less
+noise. These three are effects of time (`Temporal::Repair`): the engine plans the clip at the
+frames around, within the clip (`Node::Repair`); the GPU stacks the cells or the frames it needs
+(buffer copies) and accumulates the frames around one at a time (`tnr_acc`: the sums and the
+weights in one buffer twice the frame's height), so a frame of memory per neighbor is never
+needed at once. The **patch** covers what is inside **its mask** (an effect may read its own mask:
+`VideoFx::apply_in`, `kernel_in`), so the mask is drawn, animated and **tracked** like any
+other: with another part of the picture (its source, dragged in the preview with the mask's
+outline drawn there, follows the mask), whose colors are matched to the surroundings as a
+healing brush does (the difference between the picture and the source just outside the mask,
+found in 24 directions by doubling then halving the step, interpolated inside with weights 1/r),
+or with the surroundings alone (a spot, a dead pixel cluster). Added from the library, the patch
+comes with an ellipse to place. The thumbnails damage the sample as what each repairs would (a
+flash in a time-lapse, dust in one frame, grain, a striped logo) and show the damage on the left,
+the repair on the right. Presets: time-lapse flicker, flickering lights, old film flicker, film
+dust, dead pixels, find the dust, gentle cleanup across frames, low light across frames, strong
+temporal noise reduction, remove a logo, remove a spot, erase an object; styles "Film
+restoration", "Night video rescue", "Time-lapse finish".
+
 **Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
 engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
 the effects **before** them in its chain (`plan_upto`, at most two effects of time within each
@@ -654,7 +687,8 @@ underwater, pop art, floating card, sticker, bleach bypass, day for night, frost
 dance floor, winter wonderland, party, golden hour, red accent, heat vision, night vision goggles,
 faded summer, portrait retouch, landscape pop, low-light cleanup, misty morning, retro arcade,
 comic print, old master, security monitor, photo card, TV wall, comic strip, dream planet,
-carousel, card flip, gentle slideshow, bouncy title). The
+carousel, card flip, gentle slideshow, bouncy title, film restoration, night video rescue,
+time-lapse finish). The
 user saves
 their
 own from the Effects panel: one effect (right-click its name) or the whole chain.
@@ -926,7 +960,7 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (15 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
+**GPU = CPU tests** (16 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), the 26 blend modes of clips and tracks, clip
 opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
@@ -944,7 +978,9 @@ styles, the gradients in every shape and repetition, fractal noise of every kind
 displace, the grid in its four patterns, cells in their four styles, the sunburst and fill, each
 way of drawing (inside and under a keyed picture too, also at ½ preview), the entrance, exit and
 looping animations of every kind and curve with their motion blur, wipe and blur (on a zoomed
-Pan/Crop, also at ½ preview), before / after, motion blur, the 13 effects at full quality
+Pan/Crop, also at ½ preview), the deflicker by regions and whole, dust and dead pixels (shown too),
+temporal noise reduction still and along the flow under a panning camera (masked and mixed too),
+the patch from another part, filled or half matched (also at ½ preview), before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and

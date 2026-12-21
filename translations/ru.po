@@ -512,6 +512,10 @@ msgstr "Длительность анимации"
 msgid "Animation speed"
 msgstr "Скорость анимации"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Another part of the picture"
+msgstr "Другой частью кадра"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Aperture grille"
 msgstr "Апертурная решётка"
@@ -1606,6 +1610,10 @@ msgstr "Воронка против часовой"
 msgid "Cover flow"
 msgstr "Карусель обложек"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Cover with"
+msgstr "Закрыть"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Crisp detail"
 msgstr "Чёткие детали"
@@ -1758,6 +1766,10 @@ msgstr "Тёмный цвет"
 msgid "Day for night"
 msgstr "Американская ночь"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Dead pixels"
+msgstr "Битые пиксели"
+
 #: crates/rveg-video/src/time.rs
 msgid "Decay"
 msgstr "Затухание"
@@ -1773,6 +1785,10 @@ msgstr "Переход по умолчанию (T)"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Default window layout"
 msgstr "Компоновка окон по умолчанию"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Deflicker"
+msgstr "Подавление мерцания"
 
 #: crates/rveg-video/src/enhance.rs
 msgid "Dehaze"
@@ -2217,6 +2233,10 @@ msgstr "Во время воспроизведения: точкой возвр�
 msgid "Dust"
 msgstr "Пыль"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Dust and dead pixels"
+msgstr "Пыль и битые пиксели"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Dynamics"
 msgstr "Динамика"
@@ -2224,6 +2244,10 @@ msgstr "Динамика"
 #: crates/rveg-audio/src/fx.rs
 msgid "EQ"
 msgstr "Эквалайзер"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Each region"
+msgstr "Каждую область"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Earlier in the chain"
@@ -2381,6 +2405,10 @@ msgstr "Огибающие скрыты (но действуют)"
 msgid "Envelopes shown"
 msgstr "Огибающие показаны"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Erase an object"
+msgstr "Стереть объект"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Esc during a drag: cancels the gesture"
 msgstr "Esc во время перетаскивания: отменяет действие"
@@ -2400,6 +2428,10 @@ msgstr "Равномерное нарастание"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Even fade-out"
 msgstr "Равномерное затухание"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Evens out"
+msgstr "Выравнивает"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Event FX"
@@ -2677,6 +2709,10 @@ msgstr "Заполняет мелкие пустоты в выделенной �
 msgid "Film burn"
 msgstr "Прожиг плёнки"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Film dust"
+msgstr "Пыль на плёнке"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Film grain"
 msgstr "Плёночное зерно"
@@ -2684,6 +2720,10 @@ msgstr "Плёночное зерно"
 #: crates/rveg-video/src/fx.rs
 msgid "Film noir"
 msgstr "Нуар"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Film restoration"
+msgstr "Реставрация плёнки"
 
 #: crates/rveg-video/src/color.rs
 msgid "Filmic (soft highlights)"
@@ -2700,6 +2740,10 @@ msgstr "Фильтр"
 #: crates/rveg-video/src/stylize.rs
 msgid "Find edges"
 msgstr "Выделение краёв"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Find the dust"
+msgstr "Найти пыль"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Fine grain"
@@ -2740,6 +2784,10 @@ msgstr "Вспышки"
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs
 msgid "Flicker"
 msgstr "Мерцание"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Flickering lights"
+msgstr "Мерцающий свет"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Flip"
@@ -2789,6 +2837,10 @@ msgstr "Фокус"
 msgid "Focus in"
 msgstr "Наводка резкости"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Follow the motion"
+msgstr "Следовать за движением"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
 msgstr "Формат"
@@ -2820,6 +2872,10 @@ msgstr "Частота кадров"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Frame size"
 msgstr "Размер кадра"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Frames around"
+msgstr "Кадров вокруг"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Freeze frame"
@@ -2928,6 +2984,10 @@ msgstr "Генераторы"
 #: crates/rveg-video/src/looks.rs
 msgid "Gentle S-curve, barely lifted blacks, rolled-off highlights, slightly restrained colors."
 msgstr "Мягкая S-кривая, едва приподнятые чёрные, мягко сжатые света, слегка сдержанные цвета."
+
+#: crates/rveg-video/src/fx.rs
+msgid "Gentle cleanup across frames"
+msgstr "Мягкая очистка по кадрам"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Gentle slideshow"
@@ -3340,6 +3400,10 @@ msgstr "Горизонтальная"
 #: crates/rveg-video/src/transform.rs
 msgid "Horizontally"
 msgstr "По горизонтали"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Hot and dead pixels too"
+msgstr "Также горячие и битые пиксели"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
@@ -4025,6 +4089,10 @@ msgstr "Срез НЧ"
 msgid "Low cut: frequency"
 msgstr "Срез НЧ: частота"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Low light across frames"
+msgstr "Слабый свет по кадрам"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Low range"
 msgstr "Нижний диапазон"
@@ -4174,6 +4242,10 @@ msgid_plural "Match the other {n} clips to this shot"
 msgstr[0] "Согласовать {n} другой клип с этим планом"
 msgstr[1] "Согласовать {n} других клипа с этим планом"
 msgstr[2] "Согласовать {n} других клипов с этим планом"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Match the surroundings"
+msgstr "Подогнать к окружению"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Match to “{name}”"
@@ -4515,6 +4587,10 @@ msgstr "Следующий инструмент"
 msgid "Next track"
 msgstr "Следующая дорожка"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Night video rescue"
+msgstr "Спасение ночного видео"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
 msgid "Night vision"
 msgstr "Ночное видение"
@@ -4742,6 +4818,10 @@ msgstr "Старый телевизор"
 #: crates/rveg-video/src/fx.rs
 msgid "Old film"
 msgstr "Старое кино"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Old film flicker"
+msgstr "Мерцание старой плёнки"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Old master"
@@ -5039,6 +5119,14 @@ msgstr[2] "Вставить в {n} клипов"
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
 msgstr "Пастельные углы"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Patch"
+msgstr "Заплатка"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Patch source"
+msgstr "Источник заплатки"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Pattern"
@@ -5751,6 +5839,14 @@ msgid "Remove LUT"
 msgstr "Удалить LUT"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Remove a logo"
+msgstr "Убрать логотип"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Remove a spot"
+msgstr "Убрать пятно"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Remove black"
 msgstr "Убрать чёрный"
 
@@ -5919,6 +6015,10 @@ msgstr "Область рендеринга: {start} → {end} ({length})  ·  �
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Rendering"
 msgstr "Рендеринг"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Repair"
+msgstr "Ремонт"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Repeat"
@@ -6370,6 +6470,10 @@ msgstr "Выделение расширено на этот оттенок."
 msgid "Selection: click; Ctrl + click = add / remove; Shift + click = range (the tracks and times in between)"
 msgstr "Выделение: щелчок; Ctrl + щелчок = добавить / убрать; Shift + щелчок = диапазон (дорожки и время между ними)"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Sensitivity"
+msgstr "Чувствительность"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Sepia"
 msgstr "Сепия"
@@ -6477,6 +6581,10 @@ msgstr "Показать в окне просмотра, на что влияе�
 #: crates/rveg-video/src/transform.rs
 msgid "Show the back"
 msgstr "Показывать обратную сторону"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Show what it removes"
+msgstr "Показать удаляемое"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shown on the audio track that carries this video's audio"
@@ -6774,6 +6882,14 @@ msgstr "Звуковые эффекты"
 msgid "Source"
 msgstr "Исходник"
 
+#: crates/rveg-video/src/repair.rs
+msgid "Source X"
+msgstr "Источник X"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Source Y"
+msgstr "Источник Y"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source color space"
 msgstr "Цветовое пространство исходника"
@@ -6781,6 +6897,10 @@ msgstr "Цветовое пространство исходника"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source levels"
 msgstr "Уровни исходника"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Source of “{name}”: drag it onto a part of the picture like the one to cover. Double-click: back to its place"
+msgstr "Источник «{name}»: перетащите на часть кадра, похожую на закрываемую. Двойной щелчок: вернуть на место"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source rendering"
@@ -6978,7 +7098,7 @@ msgstr "Остановить анализ (Esc): клип останется к�
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "Остановить отслеживание (Esc): уже отслеженные кадры сохраняются"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "Сила"
 
@@ -7029,6 +7149,10 @@ msgstr "Сильное обтекание светом"
 #: crates/rveg-video/src/fx.rs
 msgid "Strong noise reduction"
 msgstr "Сильное шумоподавление"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Strong temporal noise reduction"
+msgstr "Сильное временное шумоподавление"
 
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Style"
@@ -7149,6 +7273,10 @@ msgstr "Температура"
 #: crates/rveg-audio/src/source.rs
 msgid "Tempo"
 msgstr "Темп"
+
+#: crates/rveg-video/src/repair.rs
+msgid "Temporal noise reduction"
+msgstr "Временное шумоподавление"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs
 msgid "Text"
@@ -7282,6 +7410,10 @@ msgstr "Выбранная дорожка или дорожка выделенн
 msgid "The shakes go, the intended moves (pans, travelling) stay, smoothed"
 msgstr "Дрожание исчезает, намеренные движения (панорамы, проезды) остаются, сглаженные"
 
+#: crates/rveg-video/src/repair.rs
+msgid "The surroundings"
+msgstr "Окружением"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
 msgstr "Белые (чёрный не сдвигается)"
@@ -7289,6 +7421,10 @@ msgstr "Белые (чёрный не сдвигается)"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whole image, in log (like exposure and tint combined)"
 msgstr "Всё изображение, в log (как экспозиция и оттенок вместе)"
+
+#: crates/rveg-video/src/repair.rs
+msgid "The whole picture"
+msgstr "Весь кадр"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "The whole picture, after the tracks"
@@ -7409,6 +7545,14 @@ msgstr "Время"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Time range, all tracks"
 msgstr "Временной диапазон, все дорожки"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Time-lapse finish"
+msgstr "Доводка таймлапса"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Time-lapse flicker"
+msgstr "Мерцание таймлапса"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Timecode"

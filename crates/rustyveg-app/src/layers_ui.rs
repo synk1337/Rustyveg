@@ -761,7 +761,7 @@ fn to_local(s: &WindowShape, p: [f32; 2]) -> [f32; 2] {
 }
 
 /// Outline of a window (windows' coordinate frame), enlarged by `grow` (to show the softness).
-fn outline(w: &Window, s: &WindowShape, grow: f32) -> Vec<[f32; 2]> {
+pub(crate) fn outline(w: &Window, s: &WindowShape, grow: f32) -> Vec<[f32; 2]> {
     let (a, b) = ((s.width * 0.5 + grow).max(0.002), (s.height * 0.5 + grow).max(0.002));
     let local: Vec<[f32; 2]> = match w.kind {
         WindowKind::Ellipse => (0..72).map(|k| k as f32 / 72.0 * std::f32::consts::TAU).map(|t| [t.cos() * a, t.sin() * b]).collect(),

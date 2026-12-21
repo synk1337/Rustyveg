@@ -35,6 +35,8 @@
 //!   leaks drawn over the frame;
 //! - [`time`]: effects of time (echo, choppy frame rate, strobe), which read the clip at other
 //!   instants;
+//! - [`repair`]: deflicker, dust and dead pixels, temporal noise reduction (along the optical
+//!   flow) and a patch that covers what is inside its mask;
 //! - [`generator`]: video sources and media generators (plug-ins);
 //! - [`gpu`]: the WGSL port of this renderer, run by the application's GPU engine.
 
@@ -58,6 +60,7 @@ pub mod creative;
 pub mod enhance;
 pub mod particles;
 pub mod png;
+pub mod repair;
 pub mod secondary;
 pub mod stabilize;
 pub mod time;

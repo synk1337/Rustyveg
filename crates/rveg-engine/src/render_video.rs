@@ -97,6 +97,8 @@ pub enum Node {
     /// A video wall painted screen by screen, each with its own picture (the first screen
     /// first, [`rveg_video::transform::Wall::paint`]).
     Wall { layers: Vec<Node>, wall: rveg_video::transform::Wall },
+    /// A picture repaired with the frames around it ([`rveg_video::repair::repair`]).
+    Repair { now: Box<Node>, others: Vec<Node>, repair: rveg_video::repair::Repair },
     /// `before` toward `after` by `mix`, within `mask` if there is one: the mix and the mask of
     /// an effect of time.
     Mixed { before: Box<Node>, after: Box<Node>, mix: f32, mask: Option<MaskOp> },
@@ -516,6 +518,15 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
                         }
                         (Node::Echo { layers, mode }, true, true)
                     }
+                    Temporal::Repair { frames, repair } => {
+                        // The frames around, within the event (its first or last frame past its
+                        // edges).
+                        let now = std::mem::replace(&mut node, Node::Fill { width: 1, height: 1, color: Rgba::TRANSPARENT });
+                        let step = c.project.settings.frame_rate.frame_duration();
+                        let last = (e.start + e.length - step).max(e.start);
+                        let others = frames.iter().map(|k| plan_upto(c, e, (t + step.scale(*k as f64)).max(e.start).min(last), i, depth + 1)).collect();
+                        (Node::Repair { now: now.boxed(), others, repair }, true, false)
+                    }
                 };
                 let mix = if weighted { 1.0 } else { mix.min(1.0) };
                 if mix >= 1.0 && mask.is_none() {
@@ -656,6 +667,11 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
             _ => Frame::filled(width, height, Rgba::TRANSPARENT),
         },
         Node::Echo { layers, mode } => rveg_video::time::echo(layers.into_iter().map(|(n, w)| (run(n), w)).collect(), mode),
+        Node::Repair { now, others, repair } => {
+            let now = run(*now);
+            let others: Vec<Frame> = others.into_iter().map(run).collect();
+            rveg_video::repair::repair(&now, &others, &repair)
+        }
         Node::Wall { layers, wall } => {
             let mut acc: Option<Frame> = None;
             for (k, n) in layers.into_iter().enumerate() {

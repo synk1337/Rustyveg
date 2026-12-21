@@ -31,6 +31,9 @@ pub enum Temporal {
     /// its offset (seconds, negative: the past), painted screen by screen
     /// ([`crate::transform::Wall::paint`]).
     Screens { offsets: Vec<f64>, wall: crate::transform::Wall },
+    /// The picture now repaired with the frames around it (in frames: −1 the one before), within
+    /// the clip ([`crate::repair::repair`]).
+    Repair { frames: Vec<i32>, repair: crate::repair::Repair },
 }
 
 /// How the echoes combine with the picture.

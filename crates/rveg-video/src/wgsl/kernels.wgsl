@@ -2533,6 +2533,318 @@ fn fx_fill(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = gen_draw(img_a[i], vec4<f32>(pf(K + 2u), pf(K + 3u), pf(K + 4u), pf(K + 5u)));
 }
 
+// --- Repair (`repair`) ----------------------------------------------------------------------
+
+/// Deflicker: average luminance of region (rx, ry) of the frame in slot `s` of the cells stacked
+/// in `img_a` (64 × 36 each), or of the whole of it (`repair::region_mean`: the same sums, in the
+/// same order).
+fn deflicker_mean(s: u32, rx: u32, ry: u32, regions: bool) -> f32 {
+    var sum = 0.0;
+    if (regions) {
+        for (var cy = 0u; cy < 4u; cy = cy + 1u) {
+            for (var cx = 0u; cx < 4u; cx = cx + 1u) {
+                sum = sum + luma709(img_a[(s * 36u + ry * 4u + cy) * 64u + rx * 4u + cx].rgb);
+            }
+        }
+        return sum / 16.0;
+    }
+    for (var y = 0u; y < 36u; y = y + 1u) {
+        for (var x = 0u; x < 64u; x = x + 1u) {
+            sum = sum + luma709(img_a[(s * 36u + y) * 64u + x].rgb);
+        }
+    }
+    return sum / 2304.0;
+}
+
+/// Deflicker: the gain of each region (`repair::deflicker_gains`), in r: its median over the pu(K)
+/// frames whose cells are stacked in `img_a` (now first) divided by its own, at most ×2 or ½, to
+/// the power K+1; K+2: by regions (1) or for the whole picture.
+@compute @workgroup_size(16, 16)
+fn deflicker_gains(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let n = min(pu(K), 25u);
+    let regions = pf(K + 2u) > 0.5;
+    var v: array<f32, 25>;
+    for (var s = 0u; s < n; s = s + 1u) {
+        v[s] = deflicker_mean(s, id.x, id.y, regions);
+    }
+    let center = v[0];
+    for (var i = 1u; i < n; i = i + 1u) {
+        let x = v[i];
+        var j = i;
+        while (j > 0u && v[j - 1u] > x) {
+            v[j] = v[j - 1u];
+            j = j - 1u;
+        }
+        v[j] = x;
+    }
+    var median = v[n / 2u];
+    if (n % 2u == 0u) {
+        median = (v[n / 2u - 1u] + v[n / 2u]) * 0.5;
+    }
+    var gain = 1.0;
+    if (center >= 1e-3) {
+        gain = clamp(median / center, 0.5, 2.0);
+    }
+    img_out[id.y * out_w() + id.x] = vec4<f32>(pow(gain, pf(K + 1u)), 0.0, 0.0, 0.0);
+}
+
+/// Deflicker: `img_a` times the gains of `img_b`, bilinear between the centers of its regions
+/// (`repair::deflicker_apply`).
+@compute @workgroup_size(16, 16)
+fn deflicker_apply(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let gw = b_w();
+    let gh = b_h();
+    let gx = clamp((f32(id.x) + 0.5) * f32(gw) / f32(out_w()) - 0.5, 0.0, f32(gw - 1u));
+    let gy = clamp((f32(id.y) + 0.5) * f32(gh) / f32(out_h()) - 0.5, 0.0, f32(gh - 1u));
+    let x0 = u32(floor(gx));
+    let y0 = u32(floor(gy));
+    let x1 = min(x0 + 1u, gw - 1u);
+    let y1 = min(y0 + 1u, gh - 1u);
+    let tx = gx - f32(x0);
+    let ty = gy - f32(y0);
+    let top = img_b[y0 * gw + x0].r * (1.0 - tx) + img_b[y0 * gw + x1].r * tx;
+    let bottom = img_b[y1 * gw + x0].r * (1.0 - tx) + img_b[y1 * gw + x1].r * tx;
+    let g = top * (1.0 - ty) + bottom * ty;
+    let p = img_a[i];
+    img_out[i] = vec4<f32>(p.r * g, p.g * g, p.b * g, p.a);
+}
+
+/// Dust: a pixel of frame `slot` (0: now, `img_a`; 1: the frame before and 2: the frame after,
+/// stacked in `img_b`), the edges extended.
+fn dust_px(slot: u32, x: i32, y: i32) -> vec4<f32> {
+    let w = a_w();
+    let h = a_h();
+    let cx = u32(clamp(x, 0, i32(w) - 1));
+    let cy = u32(clamp(y, 0, i32(h) - 1));
+    if (slot == 0u) { return img_a[cy * w + cx]; }
+    return img_b[((slot - 1u) * h + cy) * w + cx];
+}
+
+/// Dust: how much of a pixel is in this frame only (`repair::dust_spot`).
+fn dust_spot(x: i32, y: i32, t: f32) -> f32 {
+    let c = luma709(dust_px(0u, x, y).rgb);
+    let b = luma709(dust_px(1u, x, y).rgb);
+    let a = luma709(dust_px(2u, x, y).rgb);
+    let db = c - b;
+    let da = c - a;
+    if (db * da <= 0.0) { return 0.0; }
+    let apart = min(abs(db), abs(da));
+    let agree = abs(b - a);
+    return smoothstep(t, t * 1.5, apart) * (1.0 - smoothstep(t * 0.5, t, agree));
+}
+
+/// Dust and dead pixels (`repair::dust_pixel`): K the threshold, K+1 the hot and dead pixels
+/// too, K+2 shown in red.
+@compute @workgroup_size(16, 16)
+fn dust(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let t = pf(K);
+    let x = i32(id.x);
+    let y = i32(id.y);
+    var k = 0.0;
+    for (var dy = -1; dy <= 1; dy = dy + 1) {
+        for (var dx = -1; dx <= 1; dx = dx + 1) {
+            k = max(k, dust_spot(x + dx, y + dy, t));
+        }
+    }
+    let c = dust_px(0u, x, y);
+    var out = lerp4(c, (dust_px(1u, x, y) + dust_px(2u, x, y)) * 0.5, k);
+    var removed = k;
+    if (pf(K + 1u) > 0.5) {
+        let l = luma709(c.rgb);
+        var lo = 3.4e38;
+        var hi = -3.4e38;
+        var sum = vec4<f32>(0.0);
+        var offsets = array<vec2<i32>, 8>(vec2<i32>(-1, -1), vec2<i32>(0, -1), vec2<i32>(1, -1), vec2<i32>(-1, 0), vec2<i32>(1, 0), vec2<i32>(-1, 1), vec2<i32>(0, 1), vec2<i32>(1, 1));
+        for (var j = 0; j < 8; j = j + 1) {
+            let n = dust_px(0u, x + offsets[j].x, y + offsets[j].y);
+            let ln = luma709(n.rgb);
+            lo = min(lo, ln);
+            hi = max(hi, ln);
+            sum = sum + n;
+        }
+        let odd = max(l - hi, lo - l);
+        let kp = smoothstep(t, t * 1.5, odd);
+        out = lerp4(out, sum * 0.125, kp);
+        removed = max(removed, kp);
+    }
+    if (pf(K + 2u) > 0.5) {
+        out = lerp4(out, vec4<f32>(c.a, 0.0, 0.0, c.a), removed);
+    }
+    img_out[id.y * out_w() + id.x] = out;
+}
+
+/// Temporal noise reduction: bilinear sample of the frame around (`img_b`), its edges extended
+/// (`repair::sample_clamped`).
+fn tnr_sample(x: f32, y: f32) -> vec4<f32> {
+    let fx = x - 0.5;
+    let fy = y - 0.5;
+    let x0 = floor(fx);
+    let y0 = floor(fy);
+    let tx = fx - x0;
+    let ty = fy - y0;
+    let ix = i32(x0);
+    let iy = i32(y0);
+    let top = lerp4(get_b_clamped(ix, iy), get_b_clamped(ix + 1, iy), tx);
+    let bottom = lerp4(get_b_clamped(ix, iy + 1), get_b_clamped(ix + 1, iy + 1), tx);
+    return lerp4(top, bottom, ty);
+}
+
+/// Temporal noise reduction: where pixel (x, y) of now is in the frame around, in pixels, and
+/// how much the motion leaves unexplained there (`repair::motion`; the flow in T).
+fn tnr_motion(x: u32, y: u32, fw: u32, fh: u32) -> vec3<f32> {
+    let sx = f32(a_w()) / f32(fw);
+    let sy = f32(a_h()) / f32(fh);
+    let px = f32(x) + 0.5;
+    let py = f32(y) + 0.5;
+    var g = flow_at(px / sx - 0.5, py / sy - 0.5, fw, fh);
+    for (var n = 0; n < 2; n = n + 1) {
+        let mx = px + g.x * sx * 0.5;
+        let my = py + g.y * sy * 0.5;
+        g = flow_at(mx / sx - 0.5, my / sy - 0.5, fw, fh);
+    }
+    let mx = px + g.x * sx * 0.5;
+    let my = py + g.y * sy * 0.5;
+    return vec3<f32>(g.x * sx, g.y * sy, miss_at(mx / sx - 0.5, my / sy - 0.5, fw, fh));
+}
+
+/// Temporal noise reduction: one frame around (`img_b`) added to the sums in `img_out` (twice
+/// the frame's height: the weighted colors, then the weights in r) where it agrees with now
+/// (`img_a`; `repair::denoise_tap`). K: sigma; K+1: along the flow in T (K+2, K+3 its size).
+@compute @workgroup_size(16, 16)
+fn tnr_acc(@builtin(global_invocation_id) id: vec3<u32>) {
+    let w = a_w();
+    let h = a_h();
+    if (id.x >= w || id.y >= h) { return; }
+    var f = vec3<f32>(0.0);
+    if (pf(K + 1u) > 0.5) {
+        f = tnr_motion(id.x, id.y, pu(K + 2u), pu(K + 3u));
+    }
+    let sx = f32(id.x) + 0.5 + f.x;
+    let sy = f32(id.y) + 0.5 + f.y;
+    var box_now = vec4<f32>(0.0);
+    var box_other = vec4<f32>(0.0);
+    for (var dy = -1; dy <= 1; dy = dy + 1) {
+        for (var dx = -1; dx <= 1; dx = dx + 1) {
+            box_now = box_now + get_a_clamped(i32(id.x) + dx, i32(id.y) + dy);
+            box_other = box_other + tnr_sample(sx + f32(dx), sy + f32(dy));
+        }
+    }
+    let d = (box_now + box_other * -1.0) * (1.0 / 9.0);
+    let apart = max(max(max(abs(d.r), abs(d.g)), abs(d.b)), abs(d.a)) / max(pf(K), 1e-4);
+    let k = exp(-apart * apart) * (1.0 - clamp(f.z, 0.0, 1.0));
+    let i = id.y * w + id.x;
+    img_out[i] = img_out[i] + tnr_sample(sx, sy) * k;
+    img_out[w * h + i] = img_out[w * h + i] + vec4<f32>(k, 0.0, 0.0, 0.0);
+}
+
+/// Temporal noise reduction: now (`img_a`) and the sums of the frames around (`img_b`, see
+/// `tnr_acc`), averaged.
+@compute @workgroup_size(16, 16)
+fn tnr_end(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let n = out_w() * out_h();
+    img_out[i] = (img_a[i] + img_b[i]) * (1.0 / (1.0 + img_b[n + i].r));
+}
+
+/// Patch: whether a point (pixels) is inside the pu(K + 4) windows of the mask in T
+/// (`repair::patch`, `MaskOp::weight`).
+fn patch_inside(x: f32, y: f32) -> bool {
+    let h = f32(a_h());
+    let pixel = 1.0 / h;
+    let u = (x - f32(a_w()) * 0.5) * pixel;
+    let v = (y - h * 0.5) * pixel;
+    var m = 0.0;
+    var base = 0u;
+    for (var k = 0u; k < pu(K + 4u); k = k + 1u) {
+        m = max(m, mask_window(base, u, v, pixel));
+        base = base + 10u + 2u * u32(T[base + 9u] + 0.5);
+    }
+    return m > 1e-3;
+}
+
+fn patch_reach(p: f32, d: f32, n: f32) -> f32 {
+    if (d > 1e-6) { return (n - 0.5 - p) / d; }
+    if (d < -1e-6) { return (0.5 - p) / d; }
+    return 3.4e38;
+}
+
+/// Patch: how far the mask ends in a direction (`repair::patch_ray`).
+fn patch_ray(px: f32, py: f32, dx: f32, dy: f32) -> f32 {
+    let edge = max(min(patch_reach(px, dx, f32(a_w())), patch_reach(py, dy, f32(a_h()))), 0.0);
+    var lo = 0.0;
+    var hi = 1.0;
+    loop {
+        if (hi >= edge) {
+            hi = edge;
+            if (patch_inside(px + edge * dx, py + edge * dy)) { return edge; }
+            break;
+        }
+        if (!patch_inside(px + hi * dx, py + hi * dy)) { break; }
+        lo = hi;
+        hi = hi * 2.0;
+    }
+    for (var n = 0; n < 6; n = n + 1) {
+        let mid = (lo + hi) * 0.5;
+        if (patch_inside(px + mid * dx, py + mid * dy)) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    return min(hi + 2.0, edge);
+}
+
+/// Patch: the picture around a point, softened (`repair::patch_soft`).
+fn patch_soft(x: f32, y: f32) -> vec4<f32> {
+    return (sample_a_mirror(x - 0.75, y - 0.75) + sample_a_mirror(x + 0.75, y - 0.75) + sample_a_mirror(x - 0.75, y + 0.75) + sample_a_mirror(x + 0.75, y + 0.75)) * 0.25;
+}
+
+/// Patch (`repair::patch`): inside the mask in T, the picture K+1, K+2 pixels away plus the
+/// difference around the mask interpolated from 24 directions, times K+3; or (K = 1) the
+/// surroundings alone.
+@compute @workgroup_size(16, 16)
+fn fx_patch(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let fill = pf(K) > 0.5;
+    let off = vec2<f32>(pf(K + 1u), pf(K + 2u));
+    let px = f32(id.x) + 0.5;
+    let py = f32(id.y) + 0.5;
+    if (!patch_inside(px, py)) {
+        img_out[i] = img_a[i];
+        return;
+    }
+    var sum = vec4<f32>(0.0);
+    var total = 0.0;
+    for (var j = 0u; j < 24u; j = j + 1u) {
+        let a = (f32(j) + 0.5) * 6.2831855 / 24.0;
+        let dx = cos(a);
+        let dy = sin(a);
+        let r = patch_ray(px, py, dx, dy);
+        let qx = px + r * dx;
+        let qy = py + r * dy;
+        let around = patch_soft(qx, qy);
+        var d = around;
+        if (!fill) {
+            d = around + patch_soft(qx + off.x, qy + off.y) * -1.0;
+        }
+        let k = 1.0 / max(r, 0.5);
+        sum = sum + d * k;
+        total = total + k;
+    }
+    let dd = sum * (1.0 / total);
+    if (fill) {
+        img_out[i] = dd;
+    } else {
+        img_out[i] = sample_a_mirror(px + off.x, py + off.y) + dd * pf(K + 3u);
+    }
+}
+
 // --- Animate (`animate`) ---------------------------------------------------------------------
 
 /// An animation over its shutter (`animate::Plan::pixel`): the average of the picture through each
