@@ -456,6 +456,8 @@ pub struct Prefs {
     pub skip: Option<String>,
     /// Render on the GPU (otherwise on the CPU).
     pub gpu: bool,
+    /// Memory of the RAM preview (MB); 0: automatic (half of the free memory).
+    pub ram_mb: u32,
 }
 
 impl Prefs {
@@ -466,6 +468,7 @@ impl Prefs {
                 Some(("maj_auto", v)) => p.auto = v.trim() != "0",
                 Some(("maj_ignoree", v)) if !v.trim().is_empty() => p.skip = Some(v.trim().to_owned()),
                 Some(("moteur_gpu", v)) => p.gpu = v.trim() != "0",
+                Some(("apercu_ram_mo", v)) => p.ram_mb = v.trim().parse().unwrap_or(0),
                 _ => {}
             }
         }
@@ -473,13 +476,13 @@ impl Prefs {
     }
 
     pub fn serialize(&self) -> String {
-        format!("maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\n", u8::from(self.auto), self.skip.as_deref().unwrap_or(""), u8::from(self.gpu))
+        format!("maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\napercu_ram_mo={}\n", u8::from(self.auto), self.skip.as_deref().unwrap_or(""), u8::from(self.gpu), self.ram_mb)
     }
 }
 
 impl Default for Prefs {
     fn default() -> Prefs {
-        Prefs { auto: true, skip: None, gpu: true }
+        Prefs { auto: true, skip: None, gpu: true, ram_mb: 0 }
     }
 }
 
@@ -505,6 +508,8 @@ pub struct Updater {
     pub window: bool,
     /// "Later": no more reminders until the next startup.
     snoozed: bool,
+    /// A preference changed but not written yet (a slider being dragged).
+    unsaved: bool,
 }
 
 /// What the application must do for the update.
@@ -517,7 +522,7 @@ impl Updater {
     /// `persist`: read and write the preferences (not during automatic captures).
     pub fn new(persist: bool) -> Updater {
         let prefs = if persist { Prefs::parse(&std::fs::read_to_string(prefs_path()).unwrap_or_default()) } else { Prefs::default() };
-        Updater { phase: Arc::new(Mutex::new(Phase::Idle)), prefs, persist, window: false, snoozed: false }
+        Updater { phase: Arc::new(Mutex::new(Phase::Idle)), prefs, persist, window: false, snoozed: false, unsaved: false }
     }
 
     /// Check at startup: published version and preference enabled, or test address.
@@ -548,6 +553,17 @@ impl Updater {
     pub fn set_gpu(&mut self, on: bool) {
         self.prefs.gpu = on;
         self.save_prefs();
+    }
+
+    /// Memory of the RAM preview (MB, 0: automatic); `save`: kept for the next startups (once a
+    /// slider is let go, not at each of its steps).
+    pub fn set_ram_mb(&mut self, mb: u32, save: bool) {
+        let changed = self.prefs.ram_mb != mb;
+        self.prefs.ram_mb = mb;
+        if save && (changed || self.unsaved) {
+            self.save_prefs();
+        }
+        self.unsaved = !save && (changed || self.unsaved);
     }
 
     fn save_prefs(&self) {
@@ -841,11 +857,20 @@ mod tests {
         let sums = "0000000000000000000000000000000000000000000000000000000000000000  autre.zip\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad *Rustyveg-0.2.1-setup.exe\n";
         assert_eq!(to_hex(&expected_hash(sums, "Rustyveg-0.2.1-setup.exe").unwrap()), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert!(expected_hash(sums, "absent.exe").is_none());
-        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false };
+        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false, ram_mb: 6144 };
         assert_eq!(Prefs::parse(&p.serialize()), p);
-        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true });
-        // File from a previous version: the GPU by default.
-        assert!(Prefs::parse("maj_auto=0\nmaj_ignoree=\n").gpu);
+        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true, ram_mb: 0 });
+        // File from a previous version: the GPU by default, the RAM preview's memory automatic.
+        let old = Prefs::parse("maj_auto=0\nmaj_ignoree=\n");
+        assert!(old.gpu);
+        assert_eq!(old.ram_mb, 0);
+        // The memory chosen, never below 256 MB nor above 90 % of the computer's.
+        assert_eq!(crate::preview::ram_budget(0), crate::preview::auto_ram_budget());
+        assert_eq!(crate::preview::ram_budget(10), 256 << 20);
+        if let (_, Some(total)) = crate::preview::memory() {
+            assert_eq!(crate::preview::ram_budget(1024), (1usize << 30).min(total / 10 * 9));
+            assert_eq!(crate::preview::ram_budget(u32::MAX >> 1), total / 10 * 9);
+        }
     }
 
     /// End to end with `curl` on local files: list, download, fingerprint;

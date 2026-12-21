@@ -183,9 +183,24 @@ impl Ram {
     }
 }
 
-/// Memory allocated to the RAM preview: half of the free memory, between 256 MB and 16 GB.
-pub fn ram_budget() -> usize {
+/// Memory allocated to the RAM preview: `chosen_mb` (at most 90 % of the computer's memory), or
+/// with 0, half of the free memory, between 256 MB and 16 GB.
+pub fn ram_budget(chosen_mb: u32) -> usize {
+    if chosen_mb == 0 {
+        return auto_ram_budget();
+    }
+    let most = os::total_memory().map_or(usize::MAX, |t| t / 10 * 9);
+    ((chosen_mb as usize) << 20).min(most).max(256 << 20)
+}
+
+/// The automatic memory of the RAM preview: half of the free memory, between 256 MB and 16 GB.
+pub fn auto_ram_budget() -> usize {
     (os::available_memory().unwrap_or(4 << 30) / 2).clamp(256 << 20, 16 << 30)
+}
+
+/// The computer's memory: free and in all (bytes), if known.
+pub fn memory() -> (Option<usize>, Option<usize>) {
+    (os::available_memory(), os::total_memory())
 }
 
 #[cfg(windows)]
@@ -208,17 +223,30 @@ mod os {
         fn GlobalMemoryStatusEx(status: *mut MemoryStatusEx) -> i32;
     }
 
-    /// Free physical memory (bytes).
-    pub fn available_memory() -> Option<usize> {
+    fn status() -> Option<MemoryStatusEx> {
         let mut s = MemoryStatusEx { length: std::mem::size_of::<MemoryStatusEx>() as u32, memory_load: 0, total_phys: 0, avail_phys: 0, total_page_file: 0, avail_page_file: 0, total_virtual: 0, avail_virtual: 0, avail_extended_virtual: 0 };
         // SAFETY: valid MEMORYSTATUSEX, its size filled in as Windows requires.
-        (unsafe { GlobalMemoryStatusEx(&mut s) } != 0).then_some(s.avail_phys as usize)
+        (unsafe { GlobalMemoryStatusEx(&mut s) } != 0).then_some(s)
+    }
+
+    /// Free physical memory (bytes).
+    pub fn available_memory() -> Option<usize> {
+        status().map(|s| s.avail_phys as usize)
+    }
+
+    /// Physical memory in all (bytes).
+    pub fn total_memory() -> Option<usize> {
+        status().map(|s| s.total_phys as usize)
     }
 }
 
 #[cfg(not(windows))]
 mod os {
     pub fn available_memory() -> Option<usize> {
+        None
+    }
+
+    pub fn total_memory() -> Option<usize> {
         None
     }
 }

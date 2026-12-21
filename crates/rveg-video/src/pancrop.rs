@@ -89,6 +89,24 @@ impl CropRect {
     pub fn rotated(self, degrees: f64) -> CropRect {
         CropRect { rotation: degrees, ..self }
     }
+
+    /// [`CropRect::fit`] for a frame turned by `rotation`: the whole source visible in it, turned
+    /// (a phone video turned a quarter: the whole picture, with bars on its sides).
+    pub fn fit_turned(src_w: u32, src_h: u32, out_aspect: f64, rotation: f64) -> CropRect {
+        let (sin, cos) = rotation.to_radians().sin_cos();
+        let (sw, sh) = (src_w as f64, src_h as f64);
+        let (w, h) = (sw * cos.abs() + sh * sin.abs(), sw * sin.abs() + sh * cos.abs());
+        let (width, height) = if w / h > out_aspect { (w, w / out_aspect) } else { (h * out_aspect, h) };
+        CropRect { center_x: sw / 2.0, center_y: sh / 2.0, width, height, rotation }
+    }
+
+    /// [`CropRect::fill`] for a frame turned by `rotation`, to the nearest quarter turn.
+    pub fn fill_turned(src_w: u32, src_h: u32, out_aspect: f64, rotation: f64) -> CropRect {
+        let (sin, cos) = rotation.to_radians().sin_cos();
+        let (w, h) = if sin.abs() > cos.abs() { (src_h, src_w) } else { (src_w, src_h) };
+        let r = CropRect::fill(w, h, out_aspect);
+        CropRect { center_x: src_w as f64 / 2.0, center_y: src_h as f64 / 2.0, rotation, ..r }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -98,11 +116,25 @@ pub struct PanCrop {
     /// `false` (Vegas default): keeps the proportions, adds bars if the frame does not have the
     /// output's ratio. `true`: stretches the content to fill the output.
     pub stretch_to_fill: bool,
+    /// The picture mirrored left to right, top to bottom (for the whole clip).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub flip_h: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub flip_v: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 impl PanCrop {
     pub fn new(frame: Envelope<CropRect>) -> PanCrop {
-        PanCrop { frame, stretch_to_fill: false }
+        PanCrop { frame, stretch_to_fill: false, flip_h: false, flip_v: false }
+    }
+
+    /// How the frame fills the output: stretched, mirrored.
+    pub fn fit(&self) -> Fit {
+        Fit { stretch: self.stretch_to_fill, flip_h: self.flip_h, flip_v: self.flip_v }
     }
 
     /// Default setting of a new event: whole source, at the output's ratio.
@@ -112,21 +144,40 @@ impl PanCrop {
 
     /// Renders the output frame at local time `t`.
     pub fn render(&self, src: &Frame, t: Time, out_w: u32, out_h: u32) -> Frame {
-        render_rect(src, &self.frame.value_at(t), self.stretch_to_fill, out_w, out_h)
+        render_rect(src, &self.frame.value_at(t), self.fit(), out_w, out_h)
+    }
+}
+
+/// How a frame fills the output: its proportions kept (bars) or stretched, the picture mirrored.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Fit {
+    pub stretch: bool,
+    pub flip_h: bool,
+    pub flip_v: bool,
+}
+
+impl Fit {
+    pub const KEEP: Fit = Fit { stretch: false, flip_h: false, flip_v: false };
+
+    /// Output pixels per source pixel across and down (negative: mirrored) for `rect` filling an
+    /// output of `out_w × out_h`.
+    pub fn scales(self, rect: &CropRect, out_w: f64, out_h: f64) -> (f64, f64) {
+        let (mut sx, mut sy) = (out_w / rect.width, out_h / rect.height);
+        if !self.stretch {
+            let s = sx.min(sy);
+            (sx, sy) = (s, s);
+        }
+        (if self.flip_h { -sx } else { sx }, if self.flip_v { -sy } else { sy })
     }
 }
 
 /// Renders the content of frame `rect` of `src` into an `out_w × out_h` image.
-pub fn render_rect(src: &Frame, rect: &CropRect, stretch: bool, out_w: u32, out_h: u32) -> Frame {
+pub fn render_rect(src: &Frame, rect: &CropRect, fit: Fit, out_w: u32, out_h: u32) -> Frame {
     // Output pixels per source pixel.
-    let (mut sx, mut sy) = (out_w as f64 / rect.width, out_h as f64 / rect.height);
-    if !stretch {
-        let s = sx.min(sy);
-        (sx, sy) = (s, s);
-    }
+    let (sx, sy) = fit.scales(rect, out_w as f64, out_h as f64);
     let (sin, cos) = rect.rotation.to_radians().sin_cos();
     // The larger the frame relative to the output, the more samples are taken (max 4×4).
-    let n = ((1.0 / sx.min(sy)).ceil() as usize).clamp(1, 4);
+    let n = ((1.0 / sx.abs().min(sy.abs())).ceil() as usize).clamp(1, 4);
     let inv_n = 1.0 / n as f64;
     let weight = 1.0 / (n * n) as f32;
     let (half_w, half_h) = (out_w as f64 / 2.0, out_h as f64 / 2.0);
@@ -164,7 +215,7 @@ mod tests {
     #[test]
     fn identity_reproduces_source() {
         let src = quadrants(16, 8);
-        let out = render_rect(&src, &CropRect::full(16, 8), false, 16, 8);
+        let out = render_rect(&src, &CropRect::full(16, 8), Fit::KEEP, 16, 8);
         assert_eq!(out, src);
     }
 
@@ -172,7 +223,7 @@ mod tests {
     fn zoom_on_top_left_quadrant() {
         let src = quadrants(16, 8);
         let rect = CropRect::full(16, 8).zoom(2.0).centered_at(4.0, 2.0);
-        let out = render_rect(&src, &rect, false, 16, 8);
+        let out = render_rect(&src, &rect, Fit::KEEP, 16, 8);
         // The outer edge blends (bilinear) with the neighboring quadrants; the inside is red.
         for y in 1..7 {
             for x in 1..15 {
@@ -184,10 +235,45 @@ mod tests {
     #[test]
     fn rotation_180_swaps_corners() {
         let src = quadrants(16, 8);
-        let out = render_rect(&src, &CropRect::full(16, 8).rotated(180.0), false, 16, 8);
+        let out = render_rect(&src, &CropRect::full(16, 8).rotated(180.0), Fit::KEEP, 16, 8);
         let near = |a: Rgba, b: Rgba| (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs() < 1e-4;
         assert!(near(out.get(1, 1), Rgba::WHITE));
         assert!(near(out.get(14, 6), Rgba::rgb(1.0, 0.0, 0.0)));
+    }
+
+    #[test]
+    fn a_frame_turned_a_quarter_still_fits_the_whole_source() {
+        let fit = CropRect::fit_turned(16, 8, 2.0, -90.0);
+        assert!((fit.height - 16.0).abs() < 1e-9 && (fit.width - 32.0).abs() < 1e-9, "{fit:?}");
+        assert_eq!(CropRect::fit_turned(16, 8, 2.0, 0.0), CropRect::fit(16, 8, 2.0));
+        let src = quadrants(16, 8);
+        let out = render_rect(&src, &fit, Fit::KEEP, 32, 16);
+        // Turned a quarter clockwise: the red top left goes to the top right, bars on the sides.
+        let near = |a: Rgba, b: Rgba| (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs() < 1e-4;
+        assert!(near(out.get(19, 2), Rgba::rgb(1.0, 0.0, 0.0)), "{:?}", out.get(19, 2));
+        assert_eq!(out.get(2, 8).a, 0.0);
+        let fill = CropRect::fill_turned(16, 8, 2.0, 90.0);
+        assert!((fill.width - 8.0).abs() < 1e-9 && (fill.height - 4.0).abs() < 1e-9, "{fill:?}");
+    }
+
+    #[test]
+    fn flips_mirror_the_picture_and_keep_its_place() {
+        let src = quadrants(16, 8);
+        let near = |a: Rgba, b: Rgba| (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs() < 1e-4;
+        let mirrored = render_rect(&src, &CropRect::full(16, 8), Fit { flip_h: true, ..Fit::KEEP }, 16, 8);
+        assert!(near(mirrored.get(1, 1), Rgba::rgb(0.0, 1.0, 0.0)), "top left: what was top right");
+        assert!(near(mirrored.get(14, 6), Rgba::rgb(0.0, 0.0, 1.0)), "bottom right: what was bottom left");
+        let upside = render_rect(&src, &CropRect::full(16, 8), Fit { flip_v: true, ..Fit::KEEP }, 16, 8);
+        assert!(near(upside.get(1, 1), Rgba::rgb(0.0, 0.0, 1.0)));
+        // Both: half a turn.
+        let both = render_rect(&src, &CropRect::full(16, 8), Fit { flip_h: true, flip_v: true, ..Fit::KEEP }, 16, 8);
+        assert_eq!(both, render_rect(&src, &CropRect::full(16, 8).rotated(180.0), Fit::KEEP, 16, 8));
+        // Zoomed out: the bars stay where they were, the picture stays whole.
+        let small = CropRect::full(16, 8).zoom(0.5);
+        let a = render_rect(&src, &small, Fit::KEEP, 16, 8);
+        let b = render_rect(&src, &small, Fit { flip_h: true, ..Fit::KEEP }, 16, 8);
+        assert_eq!(a.get(1, 4).a, 0.0);
+        assert_eq!(b.get(1, 4).a, 0.0);
     }
 
     #[test]

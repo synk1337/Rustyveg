@@ -184,12 +184,20 @@ msgstr ""
 msgid "AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift."
 msgstr ""
 
+#: crates/rustyveg-app/src/app.rs
+msgid "About {seconds} s of the project at the preview quality ({quality})"
+msgstr ""
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Above the high range"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Add a keyframe at the cursor (animate this setting)"
+msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Add a keyframe here"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
@@ -572,6 +580,10 @@ msgstr ""
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "At the cursor (a keyframe is made there if needed)"
+msgstr ""
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Attack"
 msgstr ""
@@ -646,6 +658,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Automatic ({space})"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Automatic: half of the free memory ({size} GB now)"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
@@ -1296,6 +1312,10 @@ msgstr ""
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
+msgstr ""
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Clip stabilized ({n} frame analyzed in {secs} s), but too shaky to hide the edges at all times."
 msgid_plural "Clip stabilized ({n} frames analyzed in {secs} s), but too shaky to hide the edges at all times."
@@ -1616,6 +1636,10 @@ msgstr ""
 msgid "Copy color grade"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Copy the frame"
+msgstr ""
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Copy the selected events"
 msgstr ""
@@ -1928,6 +1952,10 @@ msgstr ""
 msgid "Delete keyframe"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Delete keyframes"
+msgstr ""
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Delete layer"
 msgstr ""
@@ -1944,9 +1972,19 @@ msgstr ""
 msgid "Delete preset"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Delete the other keyframes"
+msgstr ""
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Delete the selection"
 msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Delete the {n} selected keyframe"
+msgid_plural "Delete the {n} selected keyframes"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete this keyframe"
@@ -2601,6 +2639,10 @@ msgstr ""
 msgid "Every effect is shown on the clip it would go on, at the timeline cursor"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Every keyframe and option removed: the default frame"
+msgstr ""
+
 #: crates/rveg-video/src/transform.rs
 msgid "Every other column"
 msgstr ""
@@ -2947,6 +2989,10 @@ msgstr ""
 msgid "Flip"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Flip horizontally"
+msgstr ""
+
 #: crates/rveg-video/src/fx.rs
 msgid "Flip in"
 msgstr ""
@@ -2957,6 +3003,10 @@ msgstr ""
 
 #: crates/rveg-video/src/transition.rs
 msgid "Flip up"
+msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Flip vertically"
 msgstr ""
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transform.rs
@@ -3023,6 +3073,10 @@ msgstr ""
 msgid "Fractal noise"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Frame at {time}"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Frame blending"
 msgstr ""
@@ -3037,6 +3091,10 @@ msgstr ""
 
 #: crates/rveg-video/src/repair.rs
 msgid "Frames around"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Free memory: {free} GB of {total} GB"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
@@ -3077,6 +3135,10 @@ msgstr ""
 
 #: crates/rveg-video/src/fx.rs
 msgid "Frosted glass panel"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "GB"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -3233,6 +3295,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Go to marker 1 to 9, 0 = marker 10"
+msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Go to this keyframe"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
@@ -4480,6 +4546,10 @@ msgstr ""
 msgid "Master volume"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Match output aspect"
+msgstr ""
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Match project"
 msgstr ""
@@ -4494,6 +4564,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Match selection to this shot"
+msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Match source aspect"
 msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
@@ -4640,6 +4714,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Modes of the Normal tool"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "More than the free memory: Windows may slow down while it is computed"
 msgstr ""
 
 #: crates/rveg-video/src/transition.rs
@@ -5236,6 +5314,10 @@ msgstr ""
 msgid "Open…"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Or press Delete"
+msgstr ""
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Orbit"
 msgstr ""
@@ -5445,6 +5527,14 @@ msgid "Paste on {n} clip"
 msgid_plural "Paste on the {n} clips"
 msgstr[0] ""
 msgstr[1] ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Paste the frame"
+msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Paste the frame here"
+msgstr ""
 
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
@@ -5670,7 +5760,7 @@ msgstr ""
 msgid "Portrait retouch"
 msgstr ""
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs
 msgid "Position"
 msgstr ""
 
@@ -5906,6 +5996,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "RAM preview abandoned: the project changed"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "RAM preview memory"
 msgstr ""
 
 #: crates/rustyveg-app/src/app/commands.rs
@@ -6383,8 +6477,16 @@ msgstr ""
 msgid "Reset (no points)"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Reset Pan/Crop"
+msgstr ""
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Reset grade"
+msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Reset the frame"
 msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
@@ -6768,6 +6870,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Select all"
+msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Select all keyframes"
 msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
@@ -7502,6 +7608,10 @@ msgstr ""
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Straighten (0°)"
+msgstr ""
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr ""
@@ -7762,6 +7872,18 @@ msgstr ""
 msgid "The final image, all tracks included"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame at the cursor for the whole clip"
+msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame takes the proportions of the media"
+msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame takes the proportions of the project"
+msgstr ""
+
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
 msgstr ""
@@ -7838,6 +7960,10 @@ msgstr ""
 msgid "The shakes go, the intended moves (pans, travelling) stay, smoothed"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The size that shows the whole source, keeping the place and the angle"
+msgstr ""
+
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
 msgstr ""
@@ -7860,6 +7986,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The whole source visible, with bars if needed"
+msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The whole source, upright, at the output's proportions"
 msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
@@ -8300,6 +8430,14 @@ msgstr ""
 msgid "Turn off to see the clip without its grade"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Turn the picture 90° clockwise"
+msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Turn the picture 90° counterclockwise"
+msgstr ""
+
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
 msgstr ""
@@ -8732,6 +8870,10 @@ msgstr ""
 msgid "Wheels"
 msgstr ""
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), or a blend of the two nearest (smoother, but with double images)"
+msgstr ""
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Whip pan"
 msgstr ""
@@ -8758,6 +8900,10 @@ msgstr ""
 
 #: crates/rveg-video/src/fx.rs
 msgid "White outline"
+msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Whole clip"
 msgstr ""
 
 #: crates/rveg-video/src/transform.rs
@@ -8882,11 +9028,15 @@ msgstr ""
 msgid "Zoom"
 msgstr ""
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Zoom 100 %"
+msgstr ""
+
 #: crates/rveg-video/src/optics.rs
 msgid "Zoom blur"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Zoom in"
 msgstr ""
 
@@ -8898,8 +9048,12 @@ msgstr ""
 msgid "Zoom on a detail"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Zoom out"
+msgstr ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Zoom to see the whole clip"
 msgstr ""
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
@@ -9605,6 +9759,12 @@ msgstr[1] ""
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} keyframe"
 msgid_plural "{n} keyframes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "{n} keyframe selected"
+msgid_plural "{n} keyframes selected"
 msgstr[0] ""
 msgstr[1] ""
 

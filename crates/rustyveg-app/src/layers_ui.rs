@@ -722,15 +722,11 @@ pub(crate) fn frame_map_in(st: &State, target: FxTarget, img: Rect, source: bool
             let (sw, sh) = st.rt.video(e.media).size();
             let (sw, sh) = (sw as f64, sh as f64);
             let local = local_time(st, target);
-            let (rect, stretch) = match &e.pan_crop {
-                Some(pc) => (pc.frame.value_at(local), pc.stretch_to_fill),
-                None => (CropRect::fit(sw as u32, sh as u32, w / h), false),
+            let (rect, fit) = match &e.pan_crop {
+                Some(pc) => (pc.frame.value_at(local), pc.fit()),
+                None => (CropRect::fit(sw as u32, sh as u32, w / h), rveg_video::Fit::KEEP),
             };
-            let (mut sx, mut sy) = (w / rect.width, h / rect.height);
-            if !stretch {
-                let k = sx.min(sy);
-                (sx, sy) = (k, k);
-            }
+            let (sx, sy) = fit.scales(&rect, w, h);
             let (sin, cos) = rect.rotation.to_radians().sin_cos();
             Box::new(move |u, v| {
                 let (x, y) = (sw / 2.0 + u * sh - rect.center_x, sh / 2.0 + v * sh - rect.center_y);

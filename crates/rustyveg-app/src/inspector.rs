@@ -644,9 +644,9 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             }
         });
         ui.end_row();
-        ui.label(tr!("Resample"));
+        ui.label(tr!("Resample")).on_hover_text(tr!("When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), or a blend of the two nearest (smoother, but with double images)"));
         egui::ComboBox::from_id_salt("resample").selected_text(if e.resample == Resample::Blend { tr!("Frame blending") } else { tr!("Disabled (sharp frames)") }).show_ui(ui, |ui| {
-            if ui.selectable_value(&mut e.resample, Resample::Blend, tr!("Frame blending")).changed() || ui.selectable_value(&mut e.resample, Resample::Nearest, tr!("Disabled (sharp frames)")).changed() {
+            if ui.selectable_value(&mut e.resample, Resample::Nearest, tr!("Disabled (sharp frames)")).changed() || ui.selectable_value(&mut e.resample, Resample::Blend, tr!("Frame blending")).changed() {
                 changed = Some(n_("Resample"));
             }
         });

@@ -969,15 +969,11 @@ impl Exec<'_> {
                 let (sin, cos) = inverse.angle.to_radians().sin_cos();
                 self.map("stabilize", a, &[inverse.scale * cos, inverse.scale * sin, inverse.x, inverse.y], &[])
             }
-            Node::Place { input, rect, stretch, width, height } => {
+            Node::Place { input, rect, fit, width, height } => {
                 let a = self.exec(*input)?;
-                let (mut sx, mut sy) = (width as f64 / rect.width, height as f64 / rect.height);
-                if !stretch {
-                    let s = sx.min(sy);
-                    (sx, sy) = (s, s);
-                }
+                let (sx, sy) = fit.scales(&rect, width as f64, height as f64);
                 let (sin, cos) = rect.rotation.to_radians().sin_cos();
-                let n = ((1.0 / sx.min(sy)).ceil() as usize).clamp(1, 4);
+                let n = ((1.0 / sx.abs().min(sy.abs())).ceil() as usize).clamp(1, 4);
                 let out = self.alloc(width, height)?;
                 let params = [sx as f32, sy as f32, sin as f32, cos as f32, rect.center_x as f32, rect.center_y as f32, n as f32];
                 self.pass("place", &out, Some(&a), None, &params, &[]);
@@ -2258,6 +2254,18 @@ mod tests {
         p.video_tracks.push(v2);
         p.video_tracks.push(v1);
         compare(&g, &p, s(0.25), Quality::FULL, TIGHT, "fade-in, rotated Pan/Crop, track in screen mode");
+        // Mirrored: left to right (both tracks), and upside down too (the rotated one).
+        let mut flipped = p.clone();
+        for t in &mut flipped.video_tracks {
+            for e in &mut t.events {
+                if let Some(pc) = &mut e.pan_crop {
+                    pc.flip_h = true;
+                    pc.flip_v = pc.frame.value_at(Time::ZERO).rotation != 0.0;
+                }
+            }
+        }
+        compare(&g, &flipped, s(0.25), Quality::FULL, TIGHT, "Pan/Crop flipped, rotated and upside down");
+        compare(&g, &flipped, s(0.25), Quality::preview(0.5), TIGHT, "Pan/Crop flipped, ½ preview");
         for (id, params) in [
             ("rveg.crossfade", values([])),
             ("rveg.dip_to_color", values([])),

@@ -107,7 +107,10 @@ Foundational choices that matter for what comes next:
 **Done.** Envelope from −100% to +1000% with the six curves, event playback rate, looping.
 The source position is the integral of the speed; since each curve is a polynomial of degree ≤ 3,
 Simpson's rule gives the **exact** integral of each segment (no drift, even over hours).
-"Nearest frame" or "blend" resampling; motion blur through temporal supersampling (high frame
+Resampling of a slowed-down clip or of another frame rate: the frame that covers each instant
+(sharp, the default for new clips, as in Premiere Pro and Resolve) or a blend of the two nearest
+(smoother, with double images; Vegas turns it on everywhere). The setting is saved with each clip,
+so projects made before keep their blend. Motion blur through temporal supersampling (high frame
 rate sources such as 240 fps captures → real blur).
 See `out/velocite.png` and `out/images/1_velocite_400pc.png`.
 
@@ -145,8 +148,26 @@ See `out/forme_onde.png`: the whooshes land right in the middle of the transitio
 ### 4.3 Pan/Crop
 
 **Done.** Animated frame (center, width, height, rotation) with keyframes and curves, "contain"
-(bars) and "fill" modes, optional stretching, 4×4 supersampling when zoomed out (equivalent to
-"Best" quality). See the photo sequence on the contact sheet.
+(bars) and "fill" modes, optional stretching, horizontal and vertical flips (`PanCrop::fit`,
+`Fit::scales`: signed scales, the same mirror on the CPU and the GPU), 4×4 supersampling when
+zoomed out (equivalent to "Best" quality). "Fit" and "fill" take the turn of the frame into
+account (`CropRect::fit_turned`, `fill_turned`): a frame turned a quarter still shows the whole
+source. See the photo sequence on the contact sheet.
+
+**The Pan/Crop window** (`pancrop_ui`). A right-click on the picture gives what Vegas keeps in
+its own right-click menu, and more: reset the frame, fit, fill, center, zoom 100 %, straighten,
+turn the picture a quarter either way (keeping the zoom), match the output's or the source's
+proportions, flips, lock aspect, stretch, copy / paste the frame, keyframe at cursor, delete the
+other keyframes, reset the whole Pan/Crop. Under the picture, the keyframes have **a timeline of
+their own**, drawn like the main one: header with the cursor's timecode, ruler with timecodes
+(click or drag: the cursor), a "Position" lane where each segment shows its curve, the playhead,
+the clip's outside dimmed. The wheel zooms around the mouse (Shift: scrolls; − / + and "Whole
+clip" buttons), with a scrollbar once zoomed in; the view follows the cursor. A drag on empty space
+draws a **marquee** that selects keyframes (Ctrl adds; a click toggles with Ctrl); the selected
+keys move together (snapped to frames, kept inside the clip), take a curve together (Linear, Fast,
+Slow, Smooth, Sharp, Hold, from their right-click menu) and are deleted together (the menu, the
+button or the Delete key, which acts on them while the window is in use). Removing every
+keyframe leaves the frame at the cursor.
 
 **To do.** Bézier masks (Vegas's Mask tab), path smoothing ("smoothness"), numeric entry,
 2D/3D track motion, motion tracking.
@@ -1036,7 +1057,7 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (17 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
+**GPU = CPU tests** (17 tests, each case compared with the CPU engine): rotated and flipped Pan/Crop, fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), the 26 blend modes of clips and tracks, clip
 opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
@@ -1175,8 +1196,12 @@ playback. During a drag (playhead, region, event, edge, fade), the timeline scro
 the edges, faster as the mouse moves further out. Render region drawn on the timeline (empty track
 area or top strip, handles at both ends; double-click on a clip: its extent, as in Vegas): the
 export is limited to it, frame-accurately (`--from` / `--to` on the command line), and loop playback
-repeats it; once drawn or chosen, the playhead goes to its start and playback stops at its end to go
-back there ("▶" in the strip), until the cursor is placed elsewhere. During a drag (event, edge,
+repeats it — when playback starts inside it: started before or after, playback goes on from the
+cursor; once drawn or chosen, the playhead goes to its start and playback stops at its end to go
+back there ("▶" in the strip), until the cursor is placed elsewhere. The region of a double-clicked
+clip is temporary (`region_of_clip`): it goes away when the cursor is placed outside it or when the
+clip is no longer selected (unlike in Vegas, where it stays and pulls playback back to its start);
+once moved or resized, it is an ordinary region and stays. During a drag (event, edge,
 fade), the project is only replaced if it changes, and the preview shows the last finished frame,
 even from a generation that was just superseded: it follows the gesture. The render region and the
 cursor position are saved in the `.rveg` (`view` section, outside the history: Ctrl+Z does not undo
@@ -1197,9 +1222,12 @@ that the shuttle is silent; the preview prepares frames in the direction and at 
 playback. **RAM preview** (Shift+B, as in Vegas, `preview` module): all the frames of the region
 (otherwise of the 10 s that follow the cursor) are computed by the render threads, at preview
 quality, on the same grid as playback (one in 9 at 1000 fps), and kept in memory; playback uses them
-as they are, with the region looping. Allocated memory: half of the free memory
-(`GlobalMemoryStatusEx`), between 256 MB and 16 GB; when it is full, the pass is shortened to the
-part ready in one piece from its start. The document revision number (key for the preview, the
+as they are, with the region looping. Allocated memory (View → RAM preview memory, remembered in
+`preferences.txt`): automatic, half of the free memory (`GlobalMemoryStatusEx`) between 256 MB and
+16 GB, or chosen by half-gigabytes up to 90 % of the computer's memory; the menu shows the free
+memory, how many seconds of the project it holds at the preview quality, and warns when the choice
+is more than what is free. When it is full, the pass is shortened to the part ready in one piece
+from its start. The document revision number (key for the preview, the
 runtime and the autosave) comes from a global counter: two documents never share one, so a new
 project no longer shows the frames of the previous one. **Dragging from Explorer** (module
 `file_drop`): during an OLE drag, Windows does not send the mouse position to the window; it is read

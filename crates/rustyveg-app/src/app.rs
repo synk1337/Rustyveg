@@ -87,6 +87,9 @@ pub struct State {
     /// The region has just been drawn (or chosen): the playhead is at its start and playback
     /// stops at its end. Placing the cursor elsewhere turns this mode off.
     pub region_play: bool,
+    /// The region was made by double-clicking this clip: like a selection, it goes away when
+    /// the cursor is placed outside it or the clip is no longer selected (unless it was changed).
+    pub region_of_clip: Option<Id>,
     /// A panel asks to play from the cursor (done on the next frame).
     pub play: bool,
     /// Target of the Color panel chosen by hand (track, output); otherwise the clip.
@@ -156,6 +159,7 @@ impl State {
             import: None,
             region: view.region,
             region_play: false,
+            region_of_clip: None,
             play: false,
             color_target: None,
             compare: None,
@@ -197,6 +201,23 @@ impl State {
         self.cursor = t.max(Time::ZERO);
         self.cursor_moved = true;
         self.region_play = false;
+        if self.region_of_clip.is_some() && self.region.is_some_and(|(a, b)| self.cursor < a || self.cursor > b) {
+            self.region = None;
+            self.region_of_clip = None;
+        }
+    }
+
+    /// The region made by double-clicking a clip goes away once that clip is no longer selected;
+    /// changed by hand (or the clip moved), it stays as an ordinary region.
+    pub fn settle_clip_region(&mut self) {
+        let Some(id) = self.region_of_clip else { return };
+        if self.region != edit::span(&self.doc.project, id).map(|(a, b, _)| (a, b)) {
+            self.region_of_clip = None;
+        } else if !self.selection.contains(&id) {
+            self.region = None;
+            self.region_of_clip = None;
+            self.region_play = false;
+        }
     }
 
     /// Render region drawn or chosen: the playhead goes to its start, and playback will stop at
@@ -430,6 +451,9 @@ pub struct App {
     allow_close: bool,
     fit: bool,
     loop_playback: bool,
+    /// Playback started inside the render region: looping repeats it (started outside, it plays
+    /// on, the region does not pull the cursor back).
+    loop_region: bool,
     /// Slow motion in progress (K held with J or L): releasing pauses.
     slow_shuttle: bool,
     export: ExportDialog,
@@ -553,6 +577,7 @@ impl App {
             allow_close: false,
             fit: true,
             loop_playback: false,
+            loop_region: false,
             slow_shuttle: false,
             export: ExportDialog::with_gpu(gpu),
             help: false,
@@ -637,6 +662,9 @@ impl App {
                     self.st.pancrop = self.st.selection.first().copied();
                     self.st.show_tab(Tab::PanCrop);
                 }
+                // pckeys: every keyframe of the Pan/Crop panel selected; pczoom:F, its keyframes zoomed in.
+                "pckeys" => self.pancrop.capture.0 = true,
+                "pczoom" => self.pancrop.capture.1 = v.parse().unwrap_or(1.0),
                 "props" => self.st.show_tab(Tab::Project),
                 "inspector" => self.st.show_tab(Tab::Properties),
                 "fx" => self.st.show_tab(Tab::Fx),
@@ -1001,6 +1029,7 @@ impl App {
         }
         self.st.cursor = from;
         self.st.cursor_moved = false;
+        self.loop_region = self.st.region.is_some_and(|(a, b)| from >= a && from <= b);
     }
 
     /// J / L: starts in that direction, or speeds up if already going that way (×1, ×2, ×4, ×8).
@@ -1182,6 +1211,7 @@ impl App {
                     run = Some(Cmd::RamPreview);
                     ui.close();
                 }
+                ui.menu_button(tr!("RAM preview memory"), |ui| self.ram_memory_menu(ui));
                 let mut compare = self.st.compare.is_some() && self.st.compare_ref.is_none();
                 if ui.checkbox(&mut compare, tr!("Compare before / after")).changed() {
                     self.st.compare_ref = None;
@@ -1310,6 +1340,39 @@ impl App {
             self.updater.set_gpu(choice);
             // Same frame: only the speed changes, recompute to show it.
             self.preview.invalidate();
+        }
+    }
+
+    /// View → RAM preview memory: automatic (half of the free memory) or chosen, kept for the next
+    /// startups, with how much of the project it holds at the preview quality.
+    fn ram_memory_menu(&mut self, ui: &mut egui::Ui) {
+        const GB: f64 = (1u64 << 30) as f64;
+        let (free, total) = crate::preview::memory();
+        if let (Some(free), Some(total)) = (free, total) {
+            ui.label(egui::RichText::new(tr!("Free memory: {free} GB of {total} GB", free = format!("{:.1}", free as f64 / GB), total = format!("{:.0}", total as f64 / GB))).color(Color32::GRAY));
+        }
+        let chosen = self.updater.prefs().ram_mb;
+        let mut auto = chosen == 0;
+        if ui.checkbox(&mut auto, tr!("Automatic: half of the free memory ({size} GB now)", size = format!("{:.1}", crate::preview::auto_ram_budget() as f64 / GB))).changed() {
+            let mb = if auto { 0 } else { (crate::preview::auto_ram_budget() >> 20) as u32 };
+            self.updater.set_ram_mb(mb, true);
+        }
+        let most = total.map_or(64.0, |t| (t as f64 / GB * 0.9 * 2.0).floor() / 2.0).max(0.5);
+        let mut gb = if auto { crate::preview::auto_ram_budget() as f64 / GB } else { f64::from(chosen) / 1024.0 };
+        let slider = ui.add_enabled(!auto, egui::Slider::new(&mut gb, 0.5..=most).step_by(0.5).suffix(format!(" {}", tr!("GB"))));
+        if slider.changed() || slider.drag_stopped() {
+            self.updater.set_ram_mb((gb * 1024.0).round() as u32, !slider.dragged());
+        }
+        // What it holds: frames of the project at the preview quality, on the playback grid.
+        let s = &self.st.doc.project.settings;
+        let scale = f64::from(self.quality.quality().scale);
+        let frame = (f64::from(s.width) * scale).ceil() * (f64::from(s.height) * scale).ceil() * 4.0;
+        let budget = crate::preview::ram_budget(self.updater.prefs().ram_mb) as f64;
+        let per_second = s.frame_rate.fps() / preview_step(s.frame_rate, 1.0) as f64;
+        let seconds = budget / frame.max(1.0) / per_second.max(1.0);
+        ui.label(egui::RichText::new(tr!("About {seconds} s of the project at the preview quality ({quality})", seconds = format!("{seconds:.0}"), quality = self.quality.label())).color(Color32::GRAY));
+        if free.is_some_and(|f| budget > f as f64) {
+            ui.label(egui::RichText::new(tr!("More than the free memory: Windows may slow down while it is computed")).color(Color32::from_rgb(240, 180, 80)));
         }
     }
 
@@ -1670,7 +1733,7 @@ impl eframe::App for App {
             let speed = self.playback.speed();
             // When looping, a render region repeats; a region that has just been drawn plays
             // to its end; otherwise the whole project.
-            let region = self.st.region.filter(|_| self.loop_playback || self.st.region_play);
+            let region = self.st.region.filter(|_| (self.loop_playback && self.loop_region) || self.st.region_play);
             let (loop_start, end) = region.unwrap_or((Time::ZERO, self.st.doc.project.duration()));
             if speed < 0.0 && t <= loop_start {
                 // Reverse: at the start (of the region), stop, or loop around from the end.
@@ -1698,6 +1761,7 @@ impl eframe::App for App {
             ctx.request_repaint();
         }
         self.st.cursor_moved = false;
+        self.st.settle_clip_region();
 
         // ---- Panels ----------------------------------------------------------------------------
         egui::Panel::top("menus").show(ui, |ui| {

@@ -225,6 +225,10 @@ msgstr "访问已授权"
 msgid "AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift."
 msgstr "AZERTY 键盘：按键按其在键盘上的位置识别；[ = ^，] = $，\\ = *，` = ²，数字无需按 Shift。"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "About {seconds} s of the project at the preview quality ({quality})"
+msgstr "按预览质量（{quality}）约为项目的 {seconds} 秒"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Above the high range"
 msgstr "高于高范围"
@@ -232,6 +236,10 @@ msgstr "高于高范围"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Add a keyframe at the cursor (animate this setting)"
 msgstr "在光标处添加关键帧（为此参数制作动画）"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Add a keyframe here"
+msgstr "在此添加关键帧"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Add a marker"
@@ -611,6 +619,10 @@ msgstr "艺术"
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr "向 GitHub 查询是否有新版本（不发送任何其他数据）"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "At the cursor (a keyframe is made there if needed)"
+msgstr "在光标处（必要时在那里创建关键帧）"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Attack"
 msgstr "起音"
@@ -686,6 +698,10 @@ msgstr "自动（根据文件）"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Automatic ({space})"
 msgstr "自动（{space}）"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Automatic: half of the free memory ({size} GB now)"
+msgstr "自动：可用内存的一半（当前 {size} GB）"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Autosave failed: {error}"
@@ -1335,6 +1351,10 @@ msgstr "单击折叠或展开"
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr "单击：在鼠标处分割 · 拖动：在该处分割，并移除鼠标经过的部分（任一侧均可）。"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
+msgstr "单击：光标 · 拖动：选择关键帧（Ctrl：添加） · 双击：关键帧 · 右键：选项 · 滚轮：缩放（Shift：滚动）"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Clip stabilized ({n} frame analyzed in {secs} s), but too shaky to hide the edges at all times."
 msgid_plural "Clip stabilized ({n} frames analyzed in {secs} s), but too shaky to hide the edges at all times."
@@ -1653,6 +1673,10 @@ msgstr "复制"
 msgid "Copy color grade"
 msgstr "复制调色"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Copy the frame"
+msgstr "复制取景框"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Copy the selected events"
 msgstr "复制所选事件"
@@ -1965,6 +1989,10 @@ msgstr "删除淡出"
 msgid "Delete keyframe"
 msgstr "删除关键帧"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Delete keyframes"
+msgstr "删除关键帧"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Delete layer"
 msgstr "删除图层"
@@ -1981,9 +2009,18 @@ msgstr "删除点"
 msgid "Delete preset"
 msgstr "删除预设"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Delete the other keyframes"
+msgstr "删除其他关键帧"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Delete the selection"
 msgstr "删除所选内容"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Delete the {n} selected keyframe"
+msgid_plural "Delete the {n} selected keyframes"
+msgstr[0] "删除选中的 {n} 个关键帧"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete this keyframe"
@@ -2644,6 +2681,10 @@ msgstr "所选视频轨道（或所有视频轨道）的所有剪切点和重叠
 msgid "Every effect is shown on the clip it would go on, at the timeline cursor"
 msgstr "每个特效都显示在它将应用到的片段上，取时间线光标处的画面"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Every keyframe and option removed: the default frame"
+msgstr "移除所有关键帧和选项：默认取景框"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Every other column"
 msgstr "隔列"
@@ -2992,6 +3033,10 @@ msgstr "闪烁霓虹"
 msgid "Flip"
 msgstr "翻转"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Flip horizontally"
+msgstr "水平翻转"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Flip in"
 msgstr "翻转入场"
@@ -3003,6 +3048,10 @@ msgstr "翻转出场"
 #: crates/rveg-video/src/transition.rs
 msgid "Flip up"
 msgstr "向上翻转"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Flip vertically"
+msgstr "垂直翻转"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transform.rs
 msgid "Float"
@@ -3068,6 +3117,10 @@ msgstr "四角"
 msgid "Fractal noise"
 msgstr "分形杂色"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Frame at {time}"
+msgstr "{time} 处的取景框"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Frame blending"
 msgstr "帧混合"
@@ -3083,6 +3136,10 @@ msgstr "帧大小"
 #: crates/rveg-video/src/repair.rs
 msgid "Frames around"
 msgstr "前后帧数"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Free memory: {free} GB of {total} GB"
+msgstr "可用内存：{free} GB / {total} GB"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Freeze frame"
@@ -3123,6 +3180,10 @@ msgstr "磨砂玻璃"
 #: crates/rveg-video/src/fx.rs
 msgid "Frosted glass panel"
 msgstr "磨砂玻璃面板"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "GB"
+msgstr "GB"
 
 #: crates/rveg-video/src/fx.rs
 msgid "GOLDEN"
@@ -3279,6 +3340,10 @@ msgstr "转到标记"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Go to marker 1 to 9, 0 = marker 10"
 msgstr "转到标记 1 至 9，0 = 标记 10"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Go to this keyframe"
+msgstr "转到此关键帧"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Go to…"
@@ -4525,6 +4590,10 @@ msgstr "主总线特效（音频）"
 msgid "Master volume"
 msgstr "主音量"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Match output aspect"
+msgstr "匹配输出宽高比"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Match project"
 msgstr "匹配项目"
@@ -4540,6 +4609,10 @@ msgstr "使项目匹配媒体"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Match selection to this shot"
 msgstr "将所选片段匹配到此镜头"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Match source aspect"
+msgstr "匹配源宽高比"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Match the other {n} clip to this shot"
@@ -4685,6 +4758,10 @@ msgstr "模式"
 #: crates/rustyveg-app/src/tools.rs
 msgid "Modes of the Normal tool"
 msgstr "常规工具的模式"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "More than the free memory: Windows may slow down while it is computed"
+msgstr "超过可用内存：计算期间 Windows 可能变慢"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Morph"
@@ -5279,6 +5356,10 @@ msgstr "打开“特效”面板：添加、调整、重新排序"
 msgid "Open…"
 msgstr "打开…"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Or press Delete"
+msgstr "或按 Delete 键"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Orbit"
 msgstr "环绕"
@@ -5488,6 +5569,14 @@ msgstr "粘贴插入"
 msgid "Paste on {n} clip"
 msgid_plural "Paste on the {n} clips"
 msgstr[0] "粘贴到 {n} 个片段"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Paste the frame"
+msgstr "粘贴取景框"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Paste the frame here"
+msgstr "在此粘贴取景框"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
@@ -5713,7 +5802,7 @@ msgstr "便携版：打开发布页面"
 msgid "Portrait retouch"
 msgstr "人像修饰"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs
 msgid "Position"
 msgstr "位置"
 
@@ -5951,6 +6040,10 @@ msgstr "RAM 预览（区域，或光标后 10 秒）"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "RAM preview abandoned: the project changed"
 msgstr "已放弃 RAM 预览：项目已更改"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "RAM preview memory"
+msgstr "RAM 预览内存"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "RAM preview ready: {n} frame, {mb} MB{note} · {playback} · any change to the project clears it"
@@ -6429,9 +6522,17 @@ msgstr "重置"
 msgid "Reset (no points)"
 msgstr "重置（无点）"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Reset Pan/Crop"
+msgstr "重置平移/裁剪"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Reset grade"
 msgstr "重置调色"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Reset the frame"
+msgstr "重置取景框"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Reset wheel"
@@ -6818,6 +6919,10 @@ msgstr "请选择一个视频片段，或将光标放在片段上"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Select all"
 msgstr "全选"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Select all keyframes"
+msgstr "选择所有关键帧"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select an audio track, or a video that has audio, to remove its pan"
@@ -7551,6 +7656,10 @@ msgstr "停止分析（Esc）：片段保持原样"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "停止跟踪（Esc）：保留已跟踪的帧"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Straighten (0°)"
+msgstr "摆正（0°）"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "强度"
@@ -7811,6 +7920,18 @@ msgstr "效果仅显示在窗口内部（多个窗口叠加），反转后则显
 msgid "The final image, all tracks included"
 msgstr "最终图像，包含所有轨道"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame at the cursor for the whole clip"
+msgstr "将光标处的取景框用于整个片段"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame takes the proportions of the media"
+msgstr "取景框采用媒体的宽高比"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame takes the proportions of the project"
+msgstr "取景框采用项目的宽高比"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
 msgstr "安装程序已就绪并通过校验。编辑器将关闭（会先保存项目），然后以最新版本重新打开。"
@@ -7887,6 +8008,10 @@ msgstr "所选轨道，或所选片段或光标处片段所在的轨道"
 msgid "The shakes go, the intended moves (pans, travelling) stay, smoothed"
 msgstr "抖动消失，有意的运动（摇镜、移动镜头）平滑后保留"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The size that shows the whole source, keeping the place and the angle"
+msgstr "显示整个源的大小，保持位置和角度"
+
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
 msgstr "周围内容"
@@ -7910,6 +8035,10 @@ msgstr "整个画面，在各轨道之后"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The whole source visible, with bars if needed"
 msgstr "素材全部可见，必要时加黑边"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The whole source, upright, at the output's proportions"
+msgstr "整个源，摆正，按输出宽高比"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The window follows what it surrounds (a face, an object): place it over it, then track it"
@@ -8346,6 +8475,14 @@ msgstr "湍流置换"
 msgid "Turn off to see the clip without its grade"
 msgstr "关闭可查看未调色的片段"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Turn the picture 90° clockwise"
+msgstr "将画面顺时针旋转 90°"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Turn the picture 90° counterclockwise"
+msgstr "将画面逆时针旋转 90°"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
 msgstr "圈数"
@@ -8778,6 +8915,10 @@ msgstr "图层读取的内容"
 msgid "Wheels"
 msgstr "色轮"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), or a blend of the two nearest (smoother, but with double images)"
+msgstr "片段减速或加速，或其帧率与项目不同时：覆盖每个时刻的帧（清晰），或最近两帧的混合（更流畅，但有重影）"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Whip pan"
 msgstr "甩镜"
@@ -8805,6 +8946,10 @@ msgstr "白平衡：色温 {temperature}，色调 {tint}"
 #: crates/rveg-video/src/fx.rs
 msgid "White outline"
 msgstr "白色描边"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Whole clip"
+msgstr "整个片段"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Whole picture"
@@ -8927,11 +9072,15 @@ msgstr "斑马纹（溢出的高光）"
 msgid "Zoom"
 msgstr "缩放"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Zoom 100 %"
+msgstr "缩放 100%"
+
 #: crates/rveg-video/src/optics.rs
 msgid "Zoom blur"
 msgstr "缩放模糊"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Zoom in"
 msgstr "放大"
 
@@ -8943,9 +9092,13 @@ msgstr "放大到每帧一个缩略图"
 msgid "Zoom on a detail"
 msgstr "放大细节"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Zoom out"
 msgstr "缩小"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Zoom to see the whole clip"
+msgstr "缩放以查看整个片段"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Zooms in just enough that the frame stays full; otherwise the edges show, transparent"
@@ -9635,6 +9788,11 @@ msgstr[0] "{n} 步历史记录"
 msgid "{n} keyframe"
 msgid_plural "{n} keyframes"
 msgstr[0] "{n} 个关键帧"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "{n} keyframe selected"
+msgid_plural "{n} keyframes selected"
+msgstr[0] "已选择 {n} 个关键帧"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "{n} keyframe · changing the frame creates a key at the cursor"

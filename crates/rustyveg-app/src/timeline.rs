@@ -64,13 +64,13 @@ const SCROLLBAR_H: f32 = 12.0;
 /// Band at the bottom: the edit tools (under the headers) and the scroll bar.
 const BOTTOM_H: f32 = 24.0;
 
-const BG: Color32 = Color32::from_rgb(30, 32, 38);
-const LANE_A: Color32 = Color32::from_rgb(38, 41, 49);
+pub(crate) const BG: Color32 = Color32::from_rgb(30, 32, 38);
+pub(crate) const LANE_A: Color32 = Color32::from_rgb(38, 41, 49);
 const LANE_B: Color32 = Color32::from_rgb(34, 37, 44);
-const HEADER_BG: Color32 = Color32::from_rgb(44, 47, 56);
+pub(crate) const HEADER_BG: Color32 = Color32::from_rgb(44, 47, 56);
 const HEADER_SEL: Color32 = Color32::from_rgb(62, 68, 84);
-const CURSOR: Color32 = Color32::from_rgb(255, 140, 40);
-const CURSOR_HOT: Color32 = Color32::from_rgb(255, 196, 110);
+pub(crate) const CURSOR: Color32 = Color32::from_rgb(255, 140, 40);
+pub(crate) const CURSOR_HOT: Color32 = Color32::from_rgb(255, 196, 110);
 const REGION: Color32 = Color32::from_rgb(90, 190, 255);
 const MARKER: Color32 = Color32::from_rgb(240, 200, 60);
 /// Yellow bar and square of the fades.
@@ -78,8 +78,8 @@ const HANDLE: Color32 = Color32::from_rgb(255, 204, 36);
 const HANDLE_HOT: Color32 = Color32::from_rgb(255, 240, 140);
 /// Auto-scroll: margin (px) near the track edges where it starts during a drag.
 const AUTOSCROLL_ZONE: f32 = 36.0;
-const TEXT: Color32 = Color32::from_rgb(215, 220, 230);
-const DIM: Color32 = Color32::from_rgb(130, 136, 150);
+pub(crate) const TEXT: Color32 = Color32::from_rgb(215, 220, 230);
+pub(crate) const DIM: Color32 = Color32::from_rgb(130, 136, 150);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Zone {
@@ -537,7 +537,7 @@ fn secs(t: Time) -> f64 {
 
 /// Step of the ruler's ticks: that of the labels (the smallest that leaves ~90 px between
 /// two) and that of the small ticks.
-fn ruler_steps(rate: FrameRate, px_per_sec: f32) -> (f64, f64) {
+pub(crate) fn ruler_steps(rate: FrameRate, px_per_sec: f32) -> (f64, f64) {
     let fps = rate.fps();
     let steps = [1.0 / fps, 5.0 / fps, 10.0 / fps, 0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1800.0, 3600.0];
     let label = steps.iter().copied().find(|s| s * px_per_sec as f64 >= 90.0).unwrap_or(3600.0);
@@ -2166,6 +2166,10 @@ impl Timeline {
                     if let Some((a, b, _)) = edit::span(&st.doc.project, id).filter(|(a, b, _)| a < b) {
                         st.region = Some((a, b));
                         st.use_region();
+                        st.region_of_clip = Some(id);
+                        if !st.selection.contains(&id) {
+                            st.selection = vec![id];
+                        }
                         st.status = tr!("Render region on the clip: {start} → {end} ({length})  ·  Space: play it  ·  Shift+B: RAM preview", start = rate.timecode(a), end = rate.timecode(b), length = rate.timecode(b - a));
                     }
                 }

@@ -347,7 +347,12 @@ impl App {
             Cmd::Redo => self.redo(),
             // Envelope tool: the events stay locked, the selected points go.
             Cmd::Delete if self.st.tool == Tool::Envelope => self.timeline.delete_env_points(&mut self.st),
-            Cmd::Delete => self.st.delete_selection(),
+            // The keyframes selected in the Pan/Crop panel, if it shows some; else the clips.
+            Cmd::Delete => {
+                if !self.pancrop.delete_selected_keys(&mut self.st) {
+                    self.st.delete_selection();
+                }
+            }
             Cmd::SelectAll if self.st.tool == Tool::Envelope => self.timeline.select_all_env_points(&mut self.st),
             Cmd::SelectAll => {
                 let p = &self.st.doc.project;
@@ -1227,7 +1232,7 @@ impl App {
         self.preview_until = None;
         let first = rate.frame_at(from);
         let last = (rate.frame_at(to) - i64::from(rate.time_of_frame(rate.frame_at(to)) >= to)).max(first);
-        self.preview.build_ram(first, last, super::preview_step(rate, 1.0), crate::preview::ram_budget());
+        self.preview.build_ram(first, last, super::preview_step(rate, 1.0), crate::preview::ram_budget(self.updater.prefs().ram_mb));
         self.ram_play = Some(RamPlay { from, to, region });
         self.st.set_cursor(from);
         if region {
@@ -1462,6 +1467,50 @@ mod tests {
         let ntsc = FrameRate::FPS_29_97;
         let t = ntsc.time_of_frame(12_345);
         assert_eq!(parse_time(&ntsc.timecode(t), ntsc), Some(t));
+    }
+
+    /// New clips show sharp frames when slowed down or at another frame rate (no double images).
+    #[test]
+    fn new_clips_do_not_blend_frames() {
+        let mut p = Project::new(Default::default());
+        let m = p.add_media("m", rveg_engine::MediaSource::File { path: "m.mp4".into() });
+        assert_eq!(VideoEvent::new(p.new_id(), m, Time::ZERO, Time::from_seconds(1.0)).resample, rveg_engine::Resample::Nearest);
+    }
+
+    /// Double-clicking a clip makes it the render region, like a selection: it goes away once the
+    /// clip is let go or the cursor is placed outside it, unless it was changed by hand.
+    #[test]
+    fn a_clip_region_goes_away_when_the_clip_is_let_go() {
+        let mut st = crate::app::State::new(rveg_engine::Document::new(rveg_engine::demo::build()));
+        let id = st.doc.project.video_tracks[1].events[0].id;
+        let (a, b, _) = edit::span(&st.doc.project, id).unwrap();
+        let double_click = |st: &mut crate::app::State| {
+            st.selection = vec![id];
+            st.region = Some((a, b));
+            st.use_region();
+            st.region_of_clip = Some(id);
+        };
+        double_click(&mut st);
+        assert_eq!(st.cursor, a);
+        // Inside the clip, still selected: it stays.
+        st.set_cursor(a + (b - a).scale(0.9));
+        st.settle_clip_region();
+        assert_eq!(st.region, Some((a, b)));
+        // Clicked elsewhere: the clip let go, the region too.
+        st.selection.clear();
+        st.settle_clip_region();
+        assert_eq!(st.region, None);
+        // The cursor placed after it.
+        double_click(&mut st);
+        st.set_cursor(b + Time::from_seconds(1.0));
+        assert_eq!(st.region, None);
+        // Changed by hand: an ordinary region, which stays.
+        double_click(&mut st);
+        st.region = Some((a, b + Time::from_seconds(1.0)));
+        st.settle_clip_region();
+        st.selection.clear();
+        st.settle_clip_region();
+        assert!(st.region.is_some());
     }
 
     #[test]

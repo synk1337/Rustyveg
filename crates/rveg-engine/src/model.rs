@@ -147,14 +147,16 @@ pub fn progress_at(curve: Curve, keys: &[ProgressKey], x: f64) -> f32 {
     segment(from, (1.0, 1.0), c) as f32
 }
 
-/// Choice of the source frame when the velocity falls between two frames.
+/// Choice of the source frame when the instant falls between two of them (a clip slowed down or
+/// sped up, a source whose frame rate is not the project's).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Resample {
-        /// Nearest frame: choppy in slow motion but sharp.
-    Nearest,
-        /// Blend of the two neighboring frames.
+        /// The frame that covers the instant: every frame sharp (no double images when frame
+        /// rates are mixed), choppy in slow motion. The default, as in Premiere Pro and Resolve.
     #[default]
+    Nearest,
+        /// Blend of the two neighboring frames: smoother slow motion, but ghosting.
     Blend,
 }
 
@@ -266,7 +268,7 @@ impl VideoEvent {
             playback_rate: 1.0,
             velocity: None,
             loop_media: true,
-            resample: Resample::Blend,
+            resample: Resample::Nearest,
             fx: Vec::new(),
             pan_crop: None,
             fade_in: Fade::NONE,

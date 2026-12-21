@@ -216,6 +216,10 @@ msgstr "アクセス許可"
 msgid "AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift."
 msgstr "AZERTY キーボード：キーはキーボード上の位置で判定されます。[ = ^、] = $、\\ = *、` = ²、数字は Shift なし。"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "About {seconds} s of the project at the preview quality ({quality})"
+msgstr "プレビュー品質（{quality}）でプロジェクト約 {seconds} 秒分"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Above the high range"
 msgstr "ハイレンジより上"
@@ -223,6 +227,10 @@ msgstr "ハイレンジより上"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Add a keyframe at the cursor (animate this setting)"
 msgstr "カーソル位置にキーフレームを追加（この設定をアニメート）"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Add a keyframe here"
+msgstr "ここにキーフレームを追加"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Add a marker"
@@ -602,6 +610,10 @@ msgstr "アート"
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr "新しいバージョンがあるか GitHub に問い合わせます（その他のデータは送信されません）"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "At the cursor (a keyframe is made there if needed)"
+msgstr "カーソル位置に（必要ならそこにキーフレームを作成）"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Attack"
 msgstr "アタック"
@@ -677,6 +689,10 @@ msgstr "自動（ファイルから判定）"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Automatic ({space})"
 msgstr "自動（{space}）"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Automatic: half of the free memory ({size} GB now)"
+msgstr "自動：空きメモリの半分（現在 {size} GB）"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Autosave failed: {error}"
@@ -1326,6 +1342,10 @@ msgstr "クリックで折りたたみ／展開"
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr "クリック：マウス位置で分割 · ドラッグ：そこで分割し、マウスが通った部分を左右どちらでも削除します。"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
+msgstr "クリック：カーソル · ドラッグ：キーフレームを選択（Ctrl：追加） · ダブルクリック：キーフレーム · 右クリック：オプション · ホイール：ズーム（Shift：スクロール）"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Clip stabilized ({n} frame analyzed in {secs} s), but too shaky to hide the edges at all times."
 msgid_plural "Clip stabilized ({n} frames analyzed in {secs} s), but too shaky to hide the edges at all times."
@@ -1644,6 +1664,10 @@ msgstr "コピー"
 msgid "Copy color grade"
 msgstr "カラーグレードをコピー"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Copy the frame"
+msgstr "フレームをコピー"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Copy the selected events"
 msgstr "選択したイベントをコピー"
@@ -1956,6 +1980,10 @@ msgstr "フェードアウトを削除"
 msgid "Delete keyframe"
 msgstr "キーフレームを削除"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Delete keyframes"
+msgstr "キーフレームを削除"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Delete layer"
 msgstr "レイヤーを削除"
@@ -1972,9 +2000,18 @@ msgstr "ポイントを削除"
 msgid "Delete preset"
 msgstr "プリセットを削除"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Delete the other keyframes"
+msgstr "ほかのキーフレームを削除"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Delete the selection"
 msgstr "選択項目を削除"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Delete the {n} selected keyframe"
+msgid_plural "Delete the {n} selected keyframes"
+msgstr[0] "選択した {n} 個のキーフレームを削除"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete this keyframe"
@@ -2635,6 +2672,10 @@ msgstr "選択したビデオトラック、またはすべてのビデオトラ
 msgid "Every effect is shown on the clip it would go on, at the timeline cursor"
 msgstr "各エフェクトは、適用先のクリップのタイムラインカーソル位置で表示されます"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Every keyframe and option removed: the default frame"
+msgstr "すべてのキーフレームとオプションを削除：既定のフレーム"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Every other column"
 msgstr "1列おき"
@@ -2983,6 +3024,10 @@ msgstr "ちらつくネオン"
 msgid "Flip"
 msgstr "フリップ"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Flip horizontally"
+msgstr "左右反転"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Flip in"
 msgstr "フリップイン"
@@ -2994,6 +3039,10 @@ msgstr "フリップアウト"
 #: crates/rveg-video/src/transition.rs
 msgid "Flip up"
 msgstr "上へフリップ"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Flip vertically"
+msgstr "上下反転"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transform.rs
 msgid "Float"
@@ -3059,6 +3108,10 @@ msgstr "四隅"
 msgid "Fractal noise"
 msgstr "フラクタルノイズ"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Frame at {time}"
+msgstr "{time} のフレーム"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Frame blending"
 msgstr "フレームブレンド"
@@ -3074,6 +3127,10 @@ msgstr "フレームサイズ"
 #: crates/rveg-video/src/repair.rs
 msgid "Frames around"
 msgstr "前後のフレーム"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Free memory: {free} GB of {total} GB"
+msgstr "空きメモリ：{total} GB 中 {free} GB"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Freeze frame"
@@ -3114,6 +3171,10 @@ msgstr "すりガラス"
 #: crates/rveg-video/src/fx.rs
 msgid "Frosted glass panel"
 msgstr "すりガラスのパネル"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "GB"
+msgstr "GB"
 
 #: crates/rveg-video/src/fx.rs
 msgid "GOLDEN"
@@ -3270,6 +3331,10 @@ msgstr "マーカーへ移動"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Go to marker 1 to 9, 0 = marker 10"
 msgstr "マーカー 1～9 へ移動、0 = マーカー 10"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Go to this keyframe"
+msgstr "このキーフレームへ移動"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Go to…"
@@ -4516,6 +4581,10 @@ msgstr "マスターバス FX（オーディオ）"
 msgid "Master volume"
 msgstr "マスターボリューム"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Match output aspect"
+msgstr "出力の縦横比に合わせる"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Match project"
 msgstr "プロジェクトを合わせる"
@@ -4531,6 +4600,10 @@ msgstr "プロジェクトをメディアに合わせる"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Match selection to this shot"
 msgstr "選択したクリップをこのショットにマッチ"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Match source aspect"
+msgstr "ソースの縦横比に合わせる"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Match the other {n} clip to this shot"
@@ -4676,6 +4749,10 @@ msgstr "モード"
 #: crates/rustyveg-app/src/tools.rs
 msgid "Modes of the Normal tool"
 msgstr "通常ツールのモード"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "More than the free memory: Windows may slow down while it is computed"
+msgstr "空きメモリより多い：計算中に Windows が遅くなることがあります"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Morph"
@@ -5270,6 +5347,10 @@ msgstr "「エフェクト」パネルを開きます：追加、調整、並べ
 msgid "Open…"
 msgstr "開く…"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Or press Delete"
+msgstr "または Delete キー"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Orbit"
 msgstr "周回"
@@ -5479,6 +5560,14 @@ msgstr "挿入貼り付け"
 msgid "Paste on {n} clip"
 msgid_plural "Paste on the {n} clips"
 msgstr[0] "{n} 個のクリップに貼り付け"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Paste the frame"
+msgstr "フレームを貼り付け"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Paste the frame here"
+msgstr "ここにフレームを貼り付け"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
@@ -5704,7 +5793,7 @@ msgstr "ポータブル版：リリースページを開きます"
 msgid "Portrait retouch"
 msgstr "ポートレート補正"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs
 msgid "Position"
 msgstr "位置"
 
@@ -5942,6 +6031,10 @@ msgstr "RAM プレビュー（範囲、またはカーソルから10秒）"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "RAM preview abandoned: the project changed"
 msgstr "RAM プレビューを中止しました：プロジェクトが変更されました"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "RAM preview memory"
+msgstr "RAM プレビューのメモリ"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "RAM preview ready: {n} frame, {mb} MB{note} · {playback} · any change to the project clears it"
@@ -6420,9 +6513,17 @@ msgstr "リセット"
 msgid "Reset (no points)"
 msgstr "リセット（ポイントなし）"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Reset Pan/Crop"
+msgstr "パン/クロップをリセット"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Reset grade"
 msgstr "グレードをリセット"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Reset the frame"
+msgstr "フレームをリセット"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Reset wheel"
@@ -6809,6 +6910,10 @@ msgstr "ビデオクリップを選択するか、カーソルをクリップ上
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Select all"
 msgstr "すべて選択"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Select all keyframes"
+msgstr "すべてのキーフレームを選択"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select an audio track, or a video that has audio, to remove its pan"
@@ -7542,6 +7647,10 @@ msgstr "解析を停止（Esc）：クリップはそのままです"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "トラッキングを停止（Esc）：トラッキング済みのフレームは保持されます"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Straighten (0°)"
+msgstr "まっすぐにする（0°）"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "強さ"
@@ -7802,6 +7911,18 @@ msgstr "エフェクトはウィンドウの内側（重ねると合算）だけ
 msgid "The final image, all tracks included"
 msgstr "最終画像（全トラックを含む）"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame at the cursor for the whole clip"
+msgstr "カーソル位置のフレームをクリップ全体に"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame takes the proportions of the media"
+msgstr "フレームがメディアの縦横比になります"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame takes the proportions of the project"
+msgstr "フレームがプロジェクトの縦横比になります"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
 msgstr "インストーラーの準備と検証が完了しました。エディターを終了し（先にプロジェクトを保存します）、最新版で再起動します。"
@@ -7878,6 +7999,10 @@ msgstr "選択中のトラック、または選択中のクリップかカーソ
 msgid "The shakes go, the intended moves (pans, travelling) stay, smoothed"
 msgstr "手ぶれは消え、意図した動き（パン、移動撮影）はなめらかになって残ります"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The size that shows the whole source, keeping the place and the angle"
+msgstr "位置と角度を保ったまま、ソース全体が見えるサイズ"
+
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
 msgstr "周囲"
@@ -7901,6 +8026,10 @@ msgstr "トラックを合成した後の画面全体"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The whole source visible, with bars if needed"
 msgstr "ソース全体を表示（必要に応じて黒帯）"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The whole source, upright, at the output's proportions"
+msgstr "ソース全体を、まっすぐ、出力の縦横比で"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The window follows what it surrounds (a face, an object): place it over it, then track it"
@@ -8337,6 +8466,14 @@ msgstr "乱流ディスプレイス"
 msgid "Turn off to see the clip without its grade"
 msgstr "オフにするとグレードなしのクリップを表示します"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Turn the picture 90° clockwise"
+msgstr "画像を時計回りに90°回転"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Turn the picture 90° counterclockwise"
+msgstr "画像を反時計回りに90°回転"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
 msgstr "回転数"
@@ -8769,6 +8906,10 @@ msgstr "レイヤーの入力"
 msgid "Wheels"
 msgstr "ホイール"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), or a blend of the two nearest (smoother, but with double images)"
+msgstr "クリップをスロー／早送りにしたとき、またはフレームレートがプロジェクトと異なるとき：各瞬間をカバーするフレーム（くっきり）か、近い2枚のブレンド（なめらかだが二重像が出る）"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Whip pan"
 msgstr "ホイップパン"
@@ -8796,6 +8937,10 @@ msgstr "ホワイトバランス：色温度 {temperature}、ティント {tint}
 #: crates/rveg-video/src/fx.rs
 msgid "White outline"
 msgstr "白い境界線"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Whole clip"
+msgstr "クリップ全体"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Whole picture"
@@ -8918,11 +9063,15 @@ msgstr "ゼブラ（白飛びしたハイライト）"
 msgid "Zoom"
 msgstr "ズーム"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Zoom 100 %"
+msgstr "ズーム 100%"
+
 #: crates/rveg-video/src/optics.rs
 msgid "Zoom blur"
 msgstr "ズームブラー"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Zoom in"
 msgstr "ズームイン"
 
@@ -8934,9 +9083,13 @@ msgstr "1フレームにつきサムネイル1枚までズームイン"
 msgid "Zoom on a detail"
 msgstr "ディテールを拡大"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Zoom out"
 msgstr "ズームアウト"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Zoom to see the whole clip"
+msgstr "クリップ全体が見えるようにズーム"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Zooms in just enough that the frame stays full; otherwise the edges show, transparent"
@@ -9626,6 +9779,11 @@ msgstr[0] "履歴 {n} ステップ"
 msgid "{n} keyframe"
 msgid_plural "{n} keyframes"
 msgstr[0] "{n} 個のキーフレーム"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "{n} keyframe selected"
+msgid_plural "{n} keyframes selected"
+msgstr[0] "{n} 個のキーフレームを選択中"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "{n} keyframe · changing the frame creates a key at the cursor"

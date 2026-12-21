@@ -17,7 +17,7 @@ use rveg_core::{ParamValues, Params, PluginRef, Time};
 use rveg_core::window::{MaskOp, Motion};
 use rveg_video::color::{ColorSpace, Grade, GradeOp, Hdr, Lut};
 use rveg_video::matching::{ColorStats, Matched, SAMPLE, match_shot, reduce};
-use rveg_video::pancrop::render_rect;
+use rveg_video::pancrop::{Fit, render_rect};
 use rveg_video::secondary::MaskView;
 use rveg_video::transition::{CROSSFADE_ID, TransitionFx};
 use rveg_video::{CropRect, Frame, FxContext, Rgba, VideoFx, VideoSource};
@@ -77,7 +77,7 @@ pub enum Node {
     /// from the center).
     Stabilize { input: Box<Node>, inverse: Motion },
         /// Pan/Crop: the source's `rect` frame placed in a `width × height` frame.
-    Place { input: Box<Node>, rect: CropRect, stretch: bool, width: u32, height: u32 },
+    Place { input: Box<Node>, rect: CropRect, fit: Fit, width: u32, height: u32 },
         /// Transition from `a` to `b` (crossfade without a plug-in).
     Transition { a: Box<Node>, b: Box<Node>, fx: Option<Arc<dyn TransitionFx>>, params: ParamValues, progress: f32, ctx: FxContext },
         /// Opacity (fade-in and fade-out).
@@ -474,11 +474,11 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
         if c.project.is_adjustment(e.media) && e.pan_crop.is_none() {
             return node;
         }
-        let (rect, stretch) = match &e.pan_crop {
-            Some(pc) => (pc.frame.value_at(local), pc.stretch_to_fill),
-            None => (CropRect::fit(sw, sh, s.width as f64 / s.height as f64), false),
+        let (rect, fit) = match &e.pan_crop {
+            Some(pc) => (pc.frame.value_at(local), pc.fit()),
+            None => (CropRect::fit(sw, sh, s.width as f64 / s.height as f64), Fit::KEEP),
         };
-        Node::Place { input: node.boxed(), rect: rect.scaled(k), stretch, width: c.width, height: c.height }
+        Node::Place { input: node.boxed(), rect: rect.scaled(k), fit, width: c.width, height: c.height }
     };
     let mut placed = false;
     for (i, r) in e.fx[..n.min(e.fx.len())].iter().enumerate() {
@@ -654,7 +654,7 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
             frame
         }
         Node::Stabilize { input, inverse } => rveg_video::stabilize::warp(&run(*input), &inverse),
-        Node::Place { input, rect, stretch, width, height } => render_rect(&run(*input), &rect, stretch, width, height),
+        Node::Place { input, rect, fit, width, height } => render_rect(&run(*input), &rect, fit, width, height),
         Node::Blend { input, mode } => {
             let frame = run(*input);
             match below {
@@ -900,7 +900,10 @@ mod tests {
         let mut track = VideoTrack::new(tid, "V1");
         track.add(VideoEvent::new(eid, m, Time::ZERO, s(2.0)).with_velocity(Envelope::constant(0.5)));
         p.video_tracks.push(track);
-        // Frame 1 at 50 % → source 0.5: half frame 0, half frame 1.
+        // By default, the frame that covers the instant: frame 1 at 50 % → source 0.5 → frame 0.
+        assert!(red_at(&p, &rt, 1).abs() < 0.01);
+        // Blending chosen: half frame 0, half frame 1.
+        p.video_tracks[0].events[0].resample = Resample::Blend;
         assert!((red_at(&p, &rt, 1) - 0.5).abs() < 0.01);
     }
 
