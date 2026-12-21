@@ -1095,6 +1095,61 @@ pub fn apply_key(st: &mut State, key: &str) {
     }
 }
 
+/// A library tile dropped on the selected video track at the cursor, as a clip of its own if it
+/// generates a picture (scripted captures).
+pub fn generate_key(st: &mut State, key: &str) {
+    st.fx_library.load();
+    let Some((Kind::Video, track)) = st.selected_track else { return };
+    if let Some(e) = entries(st).into_iter().find(|e| e.key == key) {
+        let pick = Pick { chain: e.chain, name: e.name };
+        if generates(st, &pick) {
+            let at = st.cursor;
+            generated_clip(st, &pick, track, at);
+        }
+    }
+}
+
+/// Whether `pick` starts with an effect that draws a picture of its own (a gradient, a grid…).
+pub fn generates(st: &State, pick: &Pick) -> bool {
+    pick.chain.first().and_then(|f| st.rt.registry.video_fx(&f.plugin)).is_some_and(|fx| fx.generates())
+}
+
+/// `pick`, an effect that draws a picture of its own, dropped on an empty spot of video track
+/// `track` at `at`: a clip of its own there, a transparent generated media drawn on by its effects
+/// (as long as the gap allows, at most the length of a still). What would be drawn inside the
+/// picture, which has none, is drawn in its place.
+pub fn generated_clip(st: &mut State, pick: &Pick, track: usize, at: Time) {
+    let Some(solid) = st.rt.registry.video_generator("rveg.gen.solid").map(|g| g.info()) else { return };
+    let mut generator = PluginRef::with_defaults(solid);
+    generator.params.insert("color".to_owned(), ParamValue::Color([0.0; 4]));
+    let mut chain = pick.chain.clone();
+    for f in &mut chain {
+        if st.rt.registry.video_fx(&f.plugin).is_some_and(|fx| fx.generates()) && matches!(f.params.get("draw"), Some(ParamValue::Choice(3))) {
+            f.params.insert("draw".to_owned(), ParamValue::Choice(0));
+        }
+    }
+    let p = &st.doc.project;
+    let (w, h) = (p.settings.width, p.settings.height);
+    let Some(t) = p.video_tracks.get(track) else { return };
+    let next = t.events.iter().map(|e| e.start).filter(|s| *s > at).min();
+    let length = next.map_or(edit::DEFAULT_STILL_LENGTH, |n| (n - at).min(edit::DEFAULT_STILL_LENGTH));
+    let mut created = None;
+    st.doc.edit(n_("Add generated clip"), |p| {
+        let media = p.add_media(&pick.name, MediaSource::VideoGenerator { generator, width: w, height: h });
+        let id = p.new_id();
+        let mut e = VideoEvent::new(id, media, at, length);
+        e.fx = chain;
+        p.video_tracks[track].add(e);
+        created = Some(id);
+    });
+    if let Some(id) = created {
+        st.selection = vec![id];
+        st.selected_track = None;
+        st.fx_target = Some(FxTarget::Event(id));
+        st.status = tr!("“{name}” added as a clip of its own: drag its edges to change its length", name = pick.name);
+    }
+}
+
 /// Over the preview `img`, while a tile is auditioned: its name, and where it would go.
 pub fn audition_overlay(ui: &mut egui::Ui, st: &State, img: Rect) {
     let frame = ui.ctx().cumulative_frame_nr();
@@ -1151,10 +1206,13 @@ pub(crate) fn chain_of_mut(p: &mut Project, target: FxTarget) -> Option<&mut Vec
 }
 
 /// The points of an effect that the preview shows: its settings (x, y, in % of the frame from its
-/// middle) and what they are. The four corners, in this order, go around a corner pin.
-const POINTS: [(&str, &str, &str); 6] = [
+/// middle) and what they are. The four corners, in this order, go around a corner pin; a
+/// gradient goes from its start to its end.
+const POINTS: [(&str, &str, &str); 8] = [
     ("center_x", "center_y", n_("Center")),
     ("position_x", "position_y", n_("Position")),
+    ("start_x", "start_y", n_("Start point")),
+    ("end_x", "end_y", n_("End point")),
     ("top_left_x", "top_left_y", n_("Top left corner")),
     ("top_right_x", "top_right_y", n_("Top right corner")),
     ("bottom_right_x", "bottom_right_y", n_("Bottom right corner")),
@@ -1177,9 +1235,10 @@ struct Point {
 }
 
 /// The points of the effects in the Effects panel ([`POINTS`]: the centers of blurs, light rays,
-/// a lens flare, distortions, a loupe or a little planet; the position of a 3D transform; the
-/// corners of a corner pin, joined), on the preview `img`: drawn as targets and moved with the
-/// mouse, Pan/Crop of the clip included (double-click: back to their place).
+/// a lens flare, distortions, a loupe, a little planet, a grid or a sunburst; the position of a
+/// 3D transform; the corners of a corner pin, joined; a gradient's start and end, joined), on the
+/// preview `img`: drawn as targets and moved with the mouse, Pan/Crop of the clip included
+/// (double-click: back to their place).
 pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
     let Some(target) = crate::inspector::fx_target(st) else { return };
     let Some((chain, aspect)) = chain_of(st, target) else { return };
@@ -1209,13 +1268,18 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
         .collect();
     // Effect points are in % of the frame, from its middle; the map's unit is its height.
     let screen = |p: [f32; 2]| map.screen([p[0] / 100.0 * aspect, p[1] / 100.0]);
-    // A corner pin's outline, under its corners.
+    // A corner pin's outline, a gradient's line, under their points.
     let painter = ui.painter_at(img);
     for fx in points.iter().map(|p| p.fx).collect::<std::collections::BTreeSet<_>>() {
-        let corners: Vec<egui::Pos2> = points.iter().filter(|p| p.fx == fx && p.ids.0 != "center_x" && p.ids.0 != "position_x").map(|p| screen(p.at)).collect();
-        if corners.len() == 4 {
-            for (stroke, color) in [(3.0, Color32::from_black_alpha(110)), (1.2, Color32::from_white_alpha(200))] {
+        let of = |ids: &[&str]| -> Vec<egui::Pos2> { points.iter().filter(|p| p.fx == fx && ids.contains(&p.ids.0)).map(|p| screen(p.at)).collect() };
+        let corners = of(&["top_left_x", "top_right_x", "bottom_right_x", "bottom_left_x"]);
+        let ends = of(&["start_x", "end_x"]);
+        for (stroke, color) in [(3.0, Color32::from_black_alpha(110)), (1.2, Color32::from_white_alpha(200))] {
+            if corners.len() == 4 {
                 painter.add(egui::Shape::closed_line(corners.clone(), Stroke::new(stroke, color)));
+            }
+            if ends.len() == 2 {
+                painter.extend(egui::Shape::dashed_line(&ends, Stroke::new(stroke, color), 6.0, 4.0));
             }
         }
     }
@@ -1286,6 +1350,36 @@ mod tests {
         st.selected_track = None;
         st.cursor = Time::from_seconds(500.0);
         assert_eq!(target(&st), Target::Output);
+    }
+
+    #[test]
+    fn a_generator_dropped_on_an_empty_spot_becomes_a_clip_of_its_own() {
+        let mut st = demo();
+        let preset = |id: &str| {
+            let p = FX_PRESETS.iter().find(|p| p.id == id).unwrap();
+            Pick { chain: p.plugins(), name: tr(p.name).to_owned() }
+        };
+        let (gold, dreamy) = (preset("fxpreset.gold_fill"), preset("fxpreset.dreamy"));
+        assert!(generates(&st, &gold) && !generates(&st, &dreamy));
+        // Between the two first titles: as long as the gap.
+        let before = st.doc.project.video_tracks[0].events.len();
+        let at = Time::from_seconds(2.8);
+        generated_clip(&mut st, &gold, 0, at);
+        let track = &st.doc.project.video_tracks[0];
+        assert_eq!(track.events.len(), before + 1);
+        let e = track.events.iter().find(|e| e.start == at).expect("the new clip");
+        assert_eq!(e.length, Time::from_seconds(3.6) - at);
+        assert_eq!(st.selection, vec![e.id]);
+        // Its gradient, drawn inside a picture that has none, is drawn in its place.
+        assert_eq!(e.fx[0].params.get("draw"), Some(&ParamValue::Choice(0)));
+        let media = st.doc.project.media_item(e.media).unwrap();
+        match &media.source {
+            MediaSource::VideoGenerator { generator, .. } => assert_eq!(generator.params.get("color"), Some(&ParamValue::Color([0.0; 4]))),
+            other => panic!("{other:?}"),
+        }
+        // One undo step takes it all back.
+        st.doc.undo();
+        assert_eq!(st.doc.project.video_tracks[0].events.len(), before);
     }
 
     #[test]

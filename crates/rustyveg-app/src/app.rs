@@ -600,7 +600,8 @@ impl App {
     /// at the cursor), `tdefault:KEY` (the default transition), `tadd` (what T does); video FX:
     /// `effects` (library tab), `fxsearch:TEXT`, `fxfav:KEY`, `fxsample` (thumbnails on the sample
     /// picture), `fxhover:KEY` (the preview shows a tile), `fxapply:KEY` (what a double-click on
-    /// it does); compositing: `blend:MODE` (the selected clip, else the selected video track, in
+    /// it does), `fxgen:KEY` (a generator dropped on the selected video track at the cursor);
+    /// compositing: `blend:MODE` (the selected clip, else the selected video track, in
     /// that blend mode, e.g. `blend:screen`), `blendhover:MODE` (the preview shows it, as if
     /// hovered), `trackmatte:N` (video track N, counted from 1, as the selected track's matte;
     /// `trackmatte:Nluma`, `!` at the end inverts it), `adjust` (an adjustment clip over the
@@ -707,6 +708,7 @@ impl App {
                 "fxsample" => self.st.fx_library.preview_on_sample(),
                 "fxhover" => crate::fx_library::audition_key(&mut self.st, v),
                 "fxapply" => crate::fx_library::apply_key(&mut self.st, v),
+                "fxgen" => crate::fx_library::generate_key(&mut self.st, v),
                 "blend" | "blendhover" => crate::compositing_ui::automate(&mut self.st, k, v),
                 "trackmatte" => crate::compositing_ui::automate_matte(&mut self.st, v),
                 "adjust" => self.insert_adjustment(),

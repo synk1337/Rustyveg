@@ -44,7 +44,7 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 85] = [
+const KERNELS: [&str; 92] = [
     "fx_particles",
     "fx_light_leak",
     "fx_gradient_map",
@@ -52,6 +52,7 @@ const KERNELS: [&str; 85] = [
     "fx_change_color",
     "fx_levels", "fx_copy", "fx_oil", "fx_watercolor", "fx_halftone", "fx_retro_screen", "fx_pixel_art", "fx_threshold", "fx_solarize",
     "fx_homography", "fx_wall", "fx_tile", "fx_little_planet", "fx_magnifier", "fx_flip",
+    "fx_gradient", "fx_fractal_noise", "fx_turbulent", "fx_grid", "fx_cells", "fx_sunburst", "fx_fill",
     "fx_guided_plane",
     "guided_sq",
     "guided_a",
@@ -1933,6 +1934,53 @@ mod tests {
         let mixed = PluginRef::new("rveg.video_wall", values([("columns", 2.0.into()), ("delay", 0.3.into()), ("mix", 60.0.into())]));
         p.video_tracks[0].events[0].fx = vec![mixed];
         compare(&g, &p, s(1.5), Quality::FULL, TIGHT, "delayed wall, mixed");
+    }
+
+    #[test]
+    fn generate_effects_match_the_cpu() {
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let ph = photo(&mut p);
+        let ids: Vec<Id> = (0..2).map(|_| p.new_id()).collect();
+        let mut track = VideoTrack::new(ids[0], "photo");
+        track.add(VideoEvent::new(ids[1], ph, Time::ZERO, s(3.0)));
+        p.video_tracks = vec![track];
+        let choice = |id: &'static str, v: u32| (id, ParamValue::Choice(v));
+        let color = |id: &'static str, c: [f32; 4]| (id, ParamValue::Color(c));
+        // A cut-out picture, for drawing inside it or under it.
+        let key = || PluginRef::new("rveg.luma_key", values([("amount", 0.45.into())]));
+        let cases: Vec<(&str, Vec<PluginRef>)> = vec![
+            ("gradient", vec![PluginRef::new("rveg.gradient", values([]))]),
+            ("gradient, radial, mirrored", vec![PluginRef::new("rveg.gradient", values([choice("shape", 1), ("start_y", 0.0.into()), ("end_x", 20.0.into()), ("end_y", 10.0.into()), ("colors", 3.0.into()), choice("repeat", 2)]))]),
+            ("gradient, angular", vec![PluginRef::new("rveg.gradient", values([choice("shape", 2), ("start_x", 7.0.into()), ("start_y", 3.0.into()), ("colors", 4.0.into())]))]),
+            ("gradient, diamond, repeated", vec![PluginRef::new("rveg.gradient", values([choice("shape", 3), ("start_y", 0.0.into()), ("end_x", 13.0.into()), ("end_y", 9.0.into()), choice("repeat", 1)]))]),
+            ("gradient, four corners over", vec![PluginRef::new("rveg.gradient", values([choice("shape", 4), color("color_4", [0.2, 0.9, 0.3, 0.0]), choice("draw", 1)]))]),
+            ("gradient, soft light", vec![PluginRef::new("rveg.gradient", values([("start_x", (-50.0).into()), ("end_x", 50.0.into()), ("end_y", (-50.0).into()), choice("draw", 8)]))]),
+            ("gradient inside", vec![key(), PluginRef::new("rveg.gradient", values([choice("draw", 3)]))]),
+            ("gradient under", vec![key(), PluginRef::new("rveg.gradient", values([choice("draw", 2), choice("shape", 1)]))]),
+            ("fractal noise", vec![PluginRef::new("rveg.fractal_noise", values([]))]),
+            ("fractal noise, turbulent, screen", vec![PluginRef::new("rveg.fractal_noise", values([choice("kind", 1), ("scroll_x", 40.0.into()), ("size", 60.0.into()), color("color_2", [1.0, 0.6, 0.2, 0.8]), choice("draw", 5)]))]),
+            ("fractal noise, ridged", vec![PluginRef::new("rveg.fractal_noise", values([choice("kind", 2), ("complexity", 8.0.into()), ("contrast", 180.0.into())]))]),
+            ("fractal noise, marble, multiply", vec![PluginRef::new("rveg.fractal_noise", values([choice("kind", 3), ("brightness", 20.0.into()), ("speed", (-120.0).into()), choice("draw", 6)]))]),
+            ("turbulent displace", vec![PluginRef::new("rveg.turbulent_displace", values([]))]),
+            ("turbulent displace, fine", vec![PluginRef::new("rveg.turbulent_displace", values([("amount", 60.0.into()), ("size", 40.0.into()), ("complexity", 4.0.into()), ("scroll_y", (-50.0).into())]))]),
+            ("grid, turned", vec![PluginRef::new("rveg.grid", values([("size", 13.0.into()), ("thickness", 1.5.into()), ("rotation", 20.0.into()), ("scroll_x", 30.0.into())]))]),
+            ("grid, dots", vec![PluginRef::new("rveg.grid", values([choice("pattern", 1), ("size", 11.0.into()), ("thickness", 5.0.into()), ("center_x", 7.0.into())]))]),
+            ("grid, checkerboard", vec![PluginRef::new("rveg.grid", values([choice("pattern", 2), ("size", 9.5.into()), ("rotation", 10.0.into()), color("background", [0.1, 0.1, 0.2, 1.0])]))]),
+            ("grid, graph paper", vec![PluginRef::new("rveg.grid", values([choice("pattern", 3), ("size", 4.5.into()), ("thickness", 0.7.into()), choice("draw", 7)]))]),
+            ("cells, bubbles", vec![PluginRef::new("rveg.cells", values([("size", 23.0.into())]))]),
+            ("cells, crystals", vec![PluginRef::new("rveg.cells", values([choice("style", 1), ("size", 17.0.into()), ("randomness", 100.0.into()), ("contrast", 400.0.into()), ("brightness", 100.0.into())]))]),
+            ("cells, outlines", vec![PluginRef::new("rveg.cells", values([choice("style", 2), ("size", 19.0.into()), ("thickness", 2.0.into()), choice("draw", 1), color("color_1", [0.0, 0.0, 0.0, 0.0])]))]),
+            ("cells, mosaic", vec![PluginRef::new("rveg.cells", values([choice("style", 3), ("size", 14.0.into()), ("speed", 200.0.into())]))]),
+            ("sunburst", vec![PluginRef::new("rveg.sunburst", values([]))]),
+            ("sunburst, twisted and soft", vec![PluginRef::new("rveg.sunburst", values([("rays", 9.0.into()), ("twist", 200.0.into()), ("softness", 70.0.into()), ("width", 30.0.into()), ("center_x", (-20.0).into()), choice("draw", 4)]))]),
+            ("fill", vec![key(), PluginRef::new("rveg.fill", values([]))]),
+        ];
+        for (name, chain) in cases {
+            p.video_tracks[0].events[0].fx = chain;
+            compare(&g, &p, s(1.0), Quality::FULL, TIGHT, name);
+            compare(&g, &p, s(1.0), Quality::preview(0.5), TIGHT, &format!("{name}, ½ preview"));
+        }
     }
 
     #[test]

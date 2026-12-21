@@ -23,6 +23,7 @@ use crate::creative::{ChangeColor, ChannelMixer, GradientMap, HueSaturation, Kee
 use crate::particles::{LightLeak, Particles};
 use crate::time::{ChoppyFrameRate, Echo, Strobe};
 use crate::transform::{CornerPin, Flip, LittlePlanet, Magnifier, Tile, Transform3d, VideoWall};
+use crate::generate::{Cells, Fill, FractalNoise, Gradient, Grid, Sunburst, TurbulentDisplace};
 use crate::stylize::{Cartoon, FilmDamage, FilmGrain, FindEdges, Glitch, Posterize, Vhs};
 use crate::optics::{Bloom, ChromaticAberration, DirectionalBlur, LensBlur, LensFlare, LightRays, RadialBlur, TiltShift, ZoomBlur};
 use crate::text::{draw_label, text_height, text_width};
@@ -91,6 +92,11 @@ pub trait VideoFx: Debug + Send + Sync {
     fn temporal(&self, _p: &Params, _ctx: &FxContext) -> Option<crate::time::Temporal> {
         None
     }
+    /// Draws a picture of its own ([`crate::generate`]): dropped on an empty spot of a track, the
+    /// library makes a clip of it.
+    fn generates(&self) -> bool {
+        false
+    }
 }
 
 /// All built-in video effects.
@@ -135,6 +141,7 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(Twirl),
         Arc::new(Bulge),
         Arc::new(Wave),
+        Arc::new(TurbulentDisplace),
         Arc::new(Mirror),
         Arc::new(Kaleidoscope),
         Arc::new(Transform3d),
@@ -144,6 +151,12 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(LittlePlanet),
         Arc::new(Magnifier),
         Arc::new(Flip),
+        Arc::new(Gradient),
+        Arc::new(FractalNoise),
+        Arc::new(Grid),
+        Arc::new(Cells),
+        Arc::new(Sunburst),
+        Arc::new(Fill),
         Arc::new(FilmGrain),
         Arc::new(FilmDamage),
         Arc::new(Vhs),
@@ -520,6 +533,126 @@ pub const FX_PRESETS: &[FxPreset] = &[
         chain: &[("rveg.magnifier", &[("size", Float(28.0)), ("zoom", Float(250.0)), ("shape", Choice(1)), ("border", Float(3.0))])],
     },
     FxPreset { id: "fxpreset.upside_down", name: n_("Upside down"), chain: &[("rveg.flip_picture", &[("horizontal", Toggle(false)), ("vertical", Toggle(true))])] },
+    // Generate.
+    FxPreset {
+        id: "fxpreset.sunset_sky",
+        name: n_("Sunset sky"),
+        chain: &[("rveg.gradient", &[("colors", Float(3.0)), ("color_1", Color([0.18, 0.1, 0.38, 1.0])), ("color_2", Color([0.92, 0.38, 0.5, 1.0])), ("color_3", Color([1.0, 0.72, 0.35, 1.0]))])],
+    },
+    FxPreset { id: "fxpreset.ocean_depths", name: n_("Ocean depths"), chain: &[("rveg.gradient", &[("color_1", Color([0.25, 0.75, 0.85, 1.0])), ("color_2", Color([0.02, 0.1, 0.3, 1.0]))])] },
+    FxPreset {
+        id: "fxpreset.pastel_corners",
+        name: n_("Pastel corners"),
+        chain: &[(
+            "rveg.gradient",
+            &[("shape", Choice(4)), ("color_1", Color([1.0, 0.75, 0.8, 1.0])), ("color_2", Color([0.75, 0.72, 1.0, 1.0])), ("color_3", Color([0.7, 0.95, 0.85, 1.0])), ("color_4", Color([1.0, 0.86, 0.7, 1.0]))],
+        )],
+    },
+    FxPreset {
+        id: "fxpreset.color_wheel",
+        name: n_("Color wheel"),
+        chain: &[(
+            "rveg.gradient",
+            &[("shape", Choice(2)), ("start_y", Float(0.0)), ("colors", Float(4.0)), ("color_1", Color([1.0, 0.2, 0.3, 1.0])), ("color_2", Color([0.3, 0.9, 0.4, 1.0])), ("color_3", Color([0.25, 0.4, 1.0, 1.0])), ("color_4", Color([1.0, 0.2, 0.3, 1.0]))],
+        )],
+    },
+    FxPreset {
+        id: "fxpreset.graduated_sky",
+        name: n_("Graduated sky filter"),
+        chain: &[("rveg.gradient", &[("end_y", Float(10.0)), ("color_1", Color([1.0, 0.55, 0.25, 0.9])), ("color_2", Color([1.0, 0.55, 0.25, 0.0])), ("draw", Choice(8))])],
+    },
+    FxPreset {
+        id: "fxpreset.soft_spotlight",
+        name: n_("Soft spotlight"),
+        chain: &[("rveg.gradient", &[("shape", Choice(1)), ("start_y", Float(0.0)), ("end_y", Float(65.0)), ("color_1", Color([1.0, 0.97, 0.9, 1.0])), ("color_2", Color([0.0, 0.0, 0.0, 1.0])), ("draw", Choice(8))])],
+    },
+    FxPreset {
+        id: "fxpreset.gold_fill",
+        name: n_("Gold fill"),
+        chain: &[(
+            "rveg.gradient",
+            &[("colors", Float(3.0)), ("color_1", Color([1.0, 0.92, 0.6, 1.0])), ("color_2", Color([0.8, 0.55, 0.18, 1.0])), ("color_3", Color([1.0, 0.85, 0.45, 1.0])), ("draw", Choice(3))],
+        )],
+    },
+    FxPreset {
+        id: "fxpreset.clouds",
+        name: n_("Clouds"),
+        chain: &[(
+            "rveg.fractal_noise",
+            &[("size", Float(160.0)), ("complexity", Float(7.0)), ("detail", Float(55.0)), ("contrast", Float(120.0)), ("brightness", Float(5.0)), ("speed", Float(15.0)), ("scroll_x", Float(3.0)), ("color_1", Color([0.3, 0.55, 0.9, 1.0]))],
+        )],
+    },
+    FxPreset {
+        id: "fxpreset.drifting_smoke",
+        name: n_("Drifting smoke"),
+        chain: &[(
+            "rveg.fractal_noise",
+            &[("kind", Choice(1)), ("size", Float(120.0)), ("contrast", Float(140.0)), ("speed", Float(25.0)), ("scroll_y", Float(-8.0)), ("color_1", Color([0.0, 0.0, 0.0, 0.0])), ("color_2", Color([0.85, 0.85, 0.9, 0.75])), ("draw", Choice(1))],
+        )],
+    },
+    FxPreset {
+        id: "fxpreset.marble",
+        name: n_("Marble"),
+        chain: &[("rveg.fractal_noise", &[("kind", Choice(3)), ("size", Float(140.0)), ("contrast", Float(110.0)), ("speed", Float(0.0)), ("color_1", Color([0.35, 0.33, 0.32, 1.0])), ("color_2", Color([0.94, 0.92, 0.88, 1.0]))])],
+    },
+    FxPreset {
+        id: "fxpreset.water_caustics",
+        name: n_("Water caustics"),
+        chain: &[(
+            "rveg.cells",
+            &[
+                ("style", Choice(1)),
+                ("size", Float(70.0)),
+                ("randomness", Float(70.0)),
+                ("speed", Float(120.0)),
+                ("contrast", Float(400.0)),
+                ("brightness", Float(100.0)),
+                ("color_1", Color([0.4, 0.8, 1.0, 1.0])),
+                ("color_2", Color([0.0, 0.0, 0.0, 1.0])),
+                ("draw", Choice(4)),
+            ],
+        )],
+    },
+    FxPreset { id: "fxpreset.underwater_wobble", name: n_("Underwater wobble"), chain: &[("rveg.turbulent_displace", &[("amount", Float(12.0)), ("size", Float(150.0)), ("speed", Float(60.0))])] },
+    FxPreset { id: "fxpreset.liquid", name: n_("Liquid"), chain: &[("rveg.turbulent_displace", &[("amount", Float(45.0)), ("size", Float(220.0)), ("complexity", Float(3.0)), ("speed", Float(30.0))])] },
+    FxPreset {
+        id: "fxpreset.graph_paper",
+        name: n_("Graph paper"),
+        chain: &[("rveg.grid", &[("pattern", Choice(3)), ("size", Float(24.0)), ("thickness", Float(1.0)), ("color", Color([0.35, 0.6, 0.85, 0.9])), ("background", Color([0.97, 0.97, 0.94, 1.0])), ("draw", Choice(0))])],
+    },
+    FxPreset {
+        id: "fxpreset.blueprint",
+        name: n_("Blueprint"),
+        chain: &[("rveg.grid", &[("pattern", Choice(3)), ("size", Float(30.0)), ("thickness", Float(1.2)), ("color", Color([0.85, 0.92, 1.0, 0.8])), ("background", Color([0.07, 0.27, 0.55, 1.0])), ("draw", Choice(0))])],
+    },
+    FxPreset {
+        id: "fxpreset.polka_dots",
+        name: n_("Polka dots"),
+        chain: &[("rveg.grid", &[("pattern", Choice(1)), ("size", Float(60.0)), ("thickness", Float(26.0)), ("rotation", Float(45.0)), ("color", Color([1.0, 1.0, 1.0, 1.0])), ("background", Color([0.95, 0.42, 0.55, 1.0])), ("draw", Choice(0))])],
+    },
+    FxPreset {
+        id: "fxpreset.moving_checkerboard",
+        name: n_("Moving checkerboard"),
+        chain: &[("rveg.grid", &[("pattern", Choice(2)), ("size", Float(60.0)), ("scroll_x", Float(25.0)), ("scroll_y", Float(25.0)), ("color", Color([0.95, 0.95, 0.95, 1.0])), ("background", Color([0.15, 0.15, 0.17, 1.0])), ("draw", Choice(0))])],
+    },
+    FxPreset { id: "fxpreset.bubbles", name: n_("Bubbles"), chain: &[("rveg.cells", &[("size", Float(110.0)), ("speed", Float(40.0))])] },
+    FxPreset {
+        id: "fxpreset.ice_crystals",
+        name: n_("Ice crystals"),
+        chain: &[("rveg.cells", &[("style", Choice(1)), ("size", Float(90.0)), ("speed", Float(10.0)), ("color_1", Color([0.1, 0.2, 0.35, 1.0])), ("color_2", Color([0.85, 0.95, 1.0, 1.0]))])],
+    },
+    FxPreset { id: "fxpreset.comic_burst", name: n_("Comic burst"), chain: &[("rveg.sunburst", &[("glow", Float(45.0))])] },
+    FxPreset {
+        id: "fxpreset.retro_rays",
+        name: n_("Retro rays"),
+        chain: &[("rveg.sunburst", &[("rays", Float(12.0)), ("spin", Float(6.0)), ("glow", Float(0.0)), ("color_1", Color([1.0, 0.93, 0.8, 1.0])), ("color_2", Color([0.86, 0.25, 0.22, 1.0]))])],
+    },
+    FxPreset {
+        id: "fxpreset.hypnotic_spiral",
+        name: n_("Hypnotic spiral"),
+        chain: &[("rveg.sunburst", &[("rays", Float(8.0)), ("twist", Float(540.0)), ("spin", Float(90.0)), ("glow", Float(0.0)), ("color_1", Color([0.95, 0.95, 0.95, 1.0])), ("color_2", Color([0.05, 0.05, 0.05, 1.0]))])],
+    },
+    FxPreset { id: "fxpreset.silhouette", name: n_("Silhouette"), chain: &[("rveg.fill", &[("color", Color([0.0, 0.0, 0.0, 1.0]))])] },
     // Particles and light.
     FxPreset { id: "fxpreset.gentle_snow", name: n_("Gentle snow"), chain: &[("rveg.particles", &[("amount", Float(35.0)), ("size", Float(80.0)), ("speed", Float(70.0))])] },
     FxPreset {
@@ -870,6 +1003,41 @@ pub const FX_PRESETS: &[FxPreset] = &[
             ("rveg.color_corrector", &[("gain", Float(0.55)), ("saturation", Float(0.6)), ("gamma", Float(0.85)), ("tint", Color([0.7, 0.82, 1.0, 1.0]))]),
             ("rveg.brightness_contrast", &[("contrast", Float(0.1))]),
             ("rveg.vignette", &[("amount", Float(0.45))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.synthwave_floor",
+        name: n_("Synthwave floor"),
+        chain: &[
+            ("rveg.grid", &[("size", Float(70.0)), ("thickness", Float(3.0)), ("scroll_y", Float(60.0)), ("color", Color([1.0, 0.25, 0.8, 1.0])), ("background", Color([0.06, 0.02, 0.15, 1.0])), ("draw", Choice(0))]),
+            ("rveg.transform_3d", &[("tilt", Float(72.0)), ("scale", Float(260.0)), ("position_y", Float(22.0)), ("perspective", Float(80.0))]),
+            ("rveg.gradient", &[("end_y", Float(0.0)), ("colors", Float(3.0)), ("color_1", Color([0.05, 0.02, 0.15, 1.0])), ("color_2", Color([0.55, 0.1, 0.55, 1.0])), ("color_3", Color([1.0, 0.45, 0.35, 1.0])), ("draw", Choice(2))]),
+            ("rveg.glow", &[("threshold", Float(0.5)), ("intensity", Float(1.0)), ("radius", Float(18.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.stained_glass",
+        name: n_("Stained glass"),
+        chain: &[
+            ("rveg.cells", &[("style", Choice(3)), ("size", Float(70.0)), ("speed", Float(0.0)), ("color_1", Color([0.9, 0.3, 0.2, 1.0])), ("color_2", Color([0.2, 0.5, 0.95, 1.0])), ("draw", Choice(7))]),
+            ("rveg.cells", &[("style", Choice(2)), ("size", Float(70.0)), ("speed", Float(0.0)), ("thickness", Float(4.0)), ("color_1", Color([0.0, 0.0, 0.0, 0.0])), ("color_2", Color([0.05, 0.05, 0.05, 1.0])), ("draw", Choice(1))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.gold_title",
+        name: n_("Gold title"),
+        chain: &[
+            ("rveg.gradient", &[("colors", Float(3.0)), ("color_1", Color([1.0, 0.92, 0.6, 1.0])), ("color_2", Color([0.8, 0.55, 0.18, 1.0])), ("color_3", Color([1.0, 0.85, 0.45, 1.0])), ("draw", Choice(3))]),
+            ("rveg.drop_shadow", &[("opacity", Float(60.0)), ("distance", Float(6.0)), ("softness", Float(20.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.haunted_fog",
+        name: n_("Haunted fog"),
+        chain: &[
+            ("rveg.hue_saturation", &[("saturation", Float(35.0)), ("lightness", Float(-10.0))]),
+            ("rveg.fractal_noise", &[("kind", Choice(1)), ("size", Float(140.0)), ("contrast", Float(130.0)), ("speed", Float(20.0)), ("scroll_x", Float(6.0)), ("color_1", Color([0.0, 0.0, 0.0, 0.0])), ("color_2", Color([0.8, 0.85, 0.9, 0.6])), ("draw", Choice(1))]),
+            ("rveg.vignette", &[("amount", Float(0.6))]),
         ],
     },
 ];

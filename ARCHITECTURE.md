@@ -302,11 +302,12 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 71 animatable effects: brightness/contrast, color corrector, black and white,
+**Done.** 78 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, hue and saturation, levels, channel mixer, photo filter, gradient map, keep one
 color, change color, noise reduction, skin smoothing, clarity, dehaze, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
 bloom, light rays, lens flare, light leak, chromatic aberration, lens distortion, twirl, bulge, waves,
-mirror, kaleidoscope, 3D transform, corner pin, video wall, tile, little planet, magnifier, flip,
+turbulent displace, mirror, kaleidoscope, 3D transform, corner pin, video wall, tile, little planet,
+magnifier, flip, gradient, fractal noise, grid, cells, sunburst, fill,
 film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
 edges, threshold, solarize, oil paint, watercolor, halftone, retro screen, pixel art, chroma key, luma key, crop, drop shadow, stroke, light wrap, frosted glass, vignette,
 pixelate, procedural shake, particles, echo, choppy frame rate, strobe light, timecode. Chains on events,
@@ -366,8 +367,9 @@ key turns its eyedropper on at once: one click on the background and it is gone;
 color" and "Change color" while their color is still the default one (a preset chose its own).
 Effects with a center, a position or corners show them as **targets in the preview** while the
 Effects panel is open (`fx_library::POINTS`: the centers of blurs, light rays, a lens flare,
-distortions, a loupe or a little planet; the position of a 3D transform; the four corners of a
-corner pin, joined by its outline): drag one (through the clip's Pan/Crop, within its setting's
+distortions, a loupe, a little planet, a grid or a sunburst; the position of a 3D transform; the
+four corners of a corner pin, joined by its outline; the start and end of a gradient, joined by a
+dashed line): drag one (through the clip's Pan/Crop, within its setting's
 bounds, a key set at the cursor when it is animated), double-click to bring it back to its
 default.
 
@@ -553,6 +555,35 @@ or stacked), three columns, grids 2 × 2 and 3 × 3, video wall 4 × 4, mirror g
 rounded grid, replicate, seamless wallpaper, scrolling tiles, offset by half, spinning planet,
 tunnel, zoom on a detail, upside down; styles "Photo card", "TV wall", "Comic strip" (three
 panels, each a moment later), "Dream planet".
+
+**Generate** (`rveg_video::generate`, category Generate): pictures drawn from nothing, as After
+Effects' Gradient Ramp, 4-Color Gradient, Fractal Noise, Grid, Cell Pattern and Fill, DaVinci
+Resolve's generators and CapCut's backgrounds. Each one **draws** (`draw`, shared by all):
+in place of the picture, over it, under it (a background behind a key or a title), **inside** it
+(only where the picture is, so a title is filled with a gradient), or with a blend mode (add
+light, screen, multiply, overlay, soft light: the clips' blend modes, `layer_pixel`). The
+**gradient** (linear, radial, angular, diamond or four corners; two to four colors; none,
+repeated or mirrored) mixes its colors in **OKLab**, the perceptual space, so red to blue goes
+through purple and not through grey, then adds a dither of ±½ step (two hashes of the pixel) so
+that a slow ramp shows no bands in 8 bits; the seam of a repeated or angular gradient is smoothed
+over one pixel. **Fractal noise** is gradient noise (Perlin's 16 directions on a lattice
+hashed with the seed, quintic fade), up to 10 octaves each turned and twice as fine, soft,
+turbulent, ridged or marbled, with contrast, brightness, an evolution in time (the third
+coordinate) and a scrolling; its two colors are mixed in OKLab. **Turbulent displace**
+(category Distort) moves each pixel by two such noises. The **grid** draws lines, dots, a
+checkerboard or graph paper (a major line every five), turned, scrolling, its lines covered
+exactly over their thickness (no aliasing, on the GPU too); **cells** are a Voronoi pattern
+(bubbles, crystals, outlines or mosaic, their points moving on circles) and the **sunburst** rays
+from a center, twisted into a spiral if asked, spinning, with a glow; **fill** paints a color.
+Generators set `VideoFx::generates`: dropped on an **empty spot of a video track**, one makes a
+**clip of its own** (`fx_library::generated_clip`): a transparent generated media as long as the
+gap (at most a still's length), its effects on it, in one undo step; what would be drawn inside
+the picture is drawn in its place. Presets: sunset sky, ocean depths, pastel corners, color
+wheel, graduated sky filter, soft spotlight, gold fill, clouds, drifting smoke, marble, water
+caustics, underwater wobble, liquid, graph paper, blueprint, polka dots, moving checkerboard,
+bubbles, ice crystals, comic burst, retro rays, hypnotic spiral, silhouette; styles "Synthwave
+floor" (a grid tilted in 3D, glowing, over a gradient), "Stained glass", "Gold title", "Haunted
+fog".
 
 **Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
 engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
@@ -862,7 +893,7 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (13 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
+**GPU = CPU tests** (14 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), the 26 blend modes of clips and tracks, clip
 opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
@@ -876,7 +907,9 @@ with both ditherings, threshold and solarize (also at ½ preview) and their four
 transform (perspective, back shown or hidden, floating), the corner pin, the video wall (filled,
 whole, mirrored, 4 × 4, with a delay between its screens, also mixed and at the start of the
 clip), tiles, little planet and tunnel, the magnifier and flip (also at ½ preview) and their
-styles, before / after, motion blur, the 13 effects at full quality
+styles, the gradients in every shape and repetition, fractal noise of every kind, turbulent
+displace, the grid in its four patterns, cells in their four styles, the sunburst and fill, each
+way of drawing (inside and under a keyed picture too, also at ½ preview), before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and

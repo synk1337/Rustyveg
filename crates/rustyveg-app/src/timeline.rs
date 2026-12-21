@@ -1401,6 +1401,12 @@ impl Timeline {
                         let sel = st.selection.contains(&e.id);
                         // An adjustment clip has no picture of its own: violet, hatched.
                         let adjust = project.is_adjustment(e.media);
+                        // Nor does a transparent solid (a generated clip: its effects draw): no
+                        // filmstrip of empty frames.
+                        let blank = project.media_item(e.media).is_some_and(|m| {
+                            matches!(&m.source, rveg_engine::MediaSource::VideoGenerator { generator, .. }
+                                if generator.plugin == "rveg.gen.solid" && matches!(generator.params.get("color"), Some(rveg_core::ParamValue::Color(c)) if c[3] <= 0.0))
+                        });
                         let (body, strip) = match (adjust, sel) {
                             (false, true) => (Color32::from_rgb(86, 104, 176), Color32::from_rgb(122, 146, 228)),
                             (false, false) => (Color32::from_rgb(56, 68, 116), Color32::from_rgb(78, 96, 158)),
@@ -1430,7 +1436,7 @@ impl Timeline {
                         let mut x = r.left().max(clip.left() - thumb_w);
                         // Align the thumbnails to the event (not to the screen).
                         x = r.left() + ((x - r.left()) / thumb_w).floor() * thumb_w;
-                        while x < r.right().min(clip.right()) && thumb_h > 10.0 && !adjust {
+                        while x < r.right().min(clip.right()) && thumb_h > 10.0 && !adjust && !blank {
                             let local = Time::from_seconds(((x - r.left()) / self.px_per_sec) as f64);
                             let index = source_frame(e, src.as_ref(), local);
                             if let Some(tex) = self.thumbs.get(ctx, &src, index, (px_w, px_h)) {
@@ -1778,6 +1784,8 @@ impl Timeline {
                 use crate::fx_library::Target;
                 match (hit, row) {
                     (Some(Hit { id: ev, kind: Kind::Video, .. }), _) => crate::fx_library::apply(st, &Target::Clips(vec![ev]), pick),
+                    // A gradient, a grid… on an empty spot of a track: a clip of its own.
+                    (None, Some(Row { kind: Kind::Video, track, .. })) if p.x >= lane_left && crate::fx_library::generates(st, pick) => crate::fx_library::generated_clip(st, pick, track, t),
                     (_, Some(Row { kind: Kind::Video, track, .. })) => {
                         let id = st.doc.project.video_tracks[track].id;
                         crate::fx_library::apply(st, &Target::Track(id), pick);

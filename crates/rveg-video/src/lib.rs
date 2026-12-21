@@ -27,6 +27,8 @@
 //!   solarize;
 //! - [`transform`]: 3D transform, corner pin, video wall (with a delay between its screens),
 //!   tiles, little planet, magnifier and flip;
+//! - [`generate`]: gradients, fractal noise, grids, cells, sunbursts and fills drawn in place of
+//!   the picture, over, under or inside it, and turbulent displace;
 //! - [`particles`]: particles (snow, rain, sparkles, confetti, dust, bokeh, fireflies) and light
 //!   leaks drawn over the frame;
 //! - [`time`]: effects of time (echo, choppy frame rate, strobe), which read the clip at other
@@ -38,6 +40,7 @@ pub mod artistic;
 pub mod blend;
 pub mod color;
 pub mod distort;
+pub mod generate;
 pub mod draw;
 pub mod flow;
 pub mod frame;

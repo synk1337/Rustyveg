@@ -2138,6 +2138,397 @@ fn fx_flip(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = get_a(sx, sy);
 }
 
+// --- Generate (`generate`) ----------------------------------------------------------------------
+//
+// K: how the picture is drawn (its choice, the blend mode's code), then each effect's values.
+
+/// The generated pixel `g` drawn with the picture's pixel `d` (`generate::drawn`).
+fn gen_draw(d: vec4<f32>, g: vec4<f32>) -> vec4<f32> {
+    switch pu(K) {
+        case 0u: { return g; }
+        case 1u: { return over(g, d); }
+        case 2u: { return over(d, g); }
+        case 3u: { return g * d.a; }
+        default: { return over(layer_pixel(pu(K + 1u), d, g), d); }
+    }
+}
+
+fn gen_lerp(a: f32, b: f32, t: f32) -> f32 { return a + (b - a) * t; }
+
+/// Stop `i` of the stops at `at` (`generate::stop`).
+fn stop_at(at: u32, i: u32) -> vec4<f32> {
+    let j = at + 4u * i;
+    return vec4<f32>(pf(j), pf(j + 1u), pf(j + 2u), pf(j + 3u));
+}
+
+/// `n0` stops at `at`, evenly spaced, at `t` (`generate::stops_at`).
+fn stops_at(at: u32, n0: u32, t: f32) -> vec4<f32> {
+    let n = max(n0, 2u);
+    let seg = clamp(t, 0.0, 1.0) * f32(n - 1u);
+    let i = min(u32(floor(seg)), n - 2u);
+    return lerp4(stop_at(at, i), stop_at(at, i + 1u), seg - f32(i));
+}
+
+/// A mix of stops (OKLab times alpha, alpha) back to a premultiplied pixel (`generate::lab_color`).
+fn lab_color(m: vec4<f32>, dither: f32) -> vec4<f32> {
+    if (m.a <= 1e-6) { return vec4<f32>(0.0); }
+    let lab = vec3<f32>(m.x / m.a, m.y / m.a, m.z / m.a);
+    let l0 = 1.0 * lab.x + 0.3963377774 * lab.y + 0.2158037573 * lab.z;
+    let m0 = 1.0 * lab.x - 0.1055613458 * lab.y - 0.0638541728 * lab.z;
+    let s0 = 1.0 * lab.x - 0.0894841775 * lab.y - 1.291485548 * lab.z;
+    let l3 = l0 * l0 * l0;
+    let m3 = m0 * m0 * m0;
+    let s3 = s0 * s0 * s0;
+    let r = 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3;
+    let g = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3;
+    let b = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.707614701 * s3;
+    return premul(vec3<f32>(display_encode(r) + dither, display_encode(g) + dither, display_encode(b) + dither), m.a);
+}
+
+/// A triangular dither of about a level in 8 bits (`generate::dither_at`).
+fn dither_at(x: u32, y: u32) -> f32 {
+    let h = hash_u32(x ^ hash_u32(y ^ 0x2c1b3c6du));
+    return (unit(h) - unit(hash_u32(h))) / 255.0;
+}
+
+/// A gradient (`generate::gradient_at`). K + 2: shape, repeat, number of stops, start and end
+/// (pixels), then four stops.
+fn gradient_at(x: f32, y: f32) -> vec4<f32> {
+    let shape = pu(K + 2u);
+    let n = pu(K + 4u);
+    let at = K + 9u;
+    if (shape == 4u) {
+        let u = clamp(x / f32(out_w()), 0.0, 1.0);
+        let v = clamp(y / f32(out_h()), 0.0, 1.0);
+        return lerp4(lerp4(stop_at(at, 0u), stop_at(at, 1u), u), lerp4(stop_at(at, 3u), stop_at(at, 2u), u), v);
+    }
+    let dx = pf(K + 7u) - pf(K + 5u);
+    let dy = pf(K + 8u) - pf(K + 6u);
+    let len = max(sqrt(dx * dx + dy * dy), 1e-3);
+    let px = x - pf(K + 5u);
+    let py = y - pf(K + 6u);
+    var t: f32;
+    var slope: f32;
+    switch shape {
+        case 0u: {
+            t = (px * dx + py * dy) / (len * len);
+            slope = 1.0 / len;
+        }
+        case 1u: {
+            t = sqrt(px * px + py * py) / len;
+            slope = 1.0 / len;
+        }
+        case 2u: {
+            let a = atan2(dx * py - dy * px, dx * px + dy * py) / 6.2831855;
+            t = a - floor(a);
+            slope = 1.0 / max(6.2831855 * sqrt(px * px + py * py), 1e-3);
+        }
+        default: {
+            let ux = dx / len;
+            let uy = dy / len;
+            t = (abs(px * ux + py * uy) + abs(py * ux - px * uy)) / len;
+            slope = 1.4142135 / len;
+        }
+    }
+    var u = t;
+    var wraps = shape == 2u;
+    if (shape != 2u) {
+        switch pu(K + 3u) {
+            case 1u: {
+                u = t - floor(t);
+                wraps = true;
+            }
+            case 2u: {
+                let m = t - 2.0 * floor(t * 0.5);
+                u = select(m, 2.0 - m, m > 1.0);
+            }
+            default: { u = clamp(t, 0.0, 1.0); }
+        }
+    }
+    let c = stops_at(at, n, u);
+    let e = min(u, 1.0 - u) / slope;
+    if (wraps && e < 0.5) {
+        return lerp4(c, stops_at(at, n, select(0.0, 1.0, u < 0.5)), 0.5 - e);
+    }
+    return c;
+}
+
+/// Gradient (`generate::Gradient`).
+@compute @workgroup_size(16, 16)
+fn fx_gradient(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let g = lab_color(gradient_at(f32(id.x) + 0.5, f32(id.y) + 0.5), dither_at(id.x, id.y));
+    img_out[i] = gen_draw(img_a[i], g);
+}
+
+fn fade(t: f32) -> f32 { return t * t * t * (t * (t * 6.0 - 15.0) + 10.0); }
+
+/// One of Perlin's gradient directions dotted with (x, y, z) (`generate::grad`).
+fn grad3(h0: u32, x: f32, y: f32, z: f32) -> f32 {
+    let h = h0 & 15u;
+    let u = select(y, x, h < 8u);
+    var v = z;
+    if (h < 4u) {
+        v = y;
+    } else if (h == 12u || h == 14u) {
+        v = x;
+    }
+    return select(-u, u, (h & 1u) == 0u) + select(-v, v, (h & 2u) == 0u);
+}
+
+/// Gradient noise in three dimensions (`generate::gnoise`).
+fn gnoise(x: f32, y: f32, z: f32, salt: u32) -> f32 {
+    let xi = floor(x);
+    let yi = floor(y);
+    let zi = floor(z);
+    let fx = x - xi;
+    let fy = y - yi;
+    let fz = z - zi;
+    let ix = bitcast<u32>(i32(xi));
+    let iy = bitcast<u32>(i32(yi));
+    let iz = bitcast<u32>(i32(zi));
+    let hz0 = hash_u32(iz ^ salt);
+    let hz1 = hash_u32((iz + 1u) ^ salt);
+    let c000 = grad3(hash_u32(ix ^ hash_u32(iy ^ hz0)), fx, fy, fz);
+    let c100 = grad3(hash_u32((ix + 1u) ^ hash_u32(iy ^ hz0)), fx - 1.0, fy, fz);
+    let c010 = grad3(hash_u32(ix ^ hash_u32((iy + 1u) ^ hz0)), fx, fy - 1.0, fz);
+    let c110 = grad3(hash_u32((ix + 1u) ^ hash_u32((iy + 1u) ^ hz0)), fx - 1.0, fy - 1.0, fz);
+    let c001 = grad3(hash_u32(ix ^ hash_u32(iy ^ hz1)), fx, fy, fz - 1.0);
+    let c101 = grad3(hash_u32((ix + 1u) ^ hash_u32(iy ^ hz1)), fx - 1.0, fy, fz - 1.0);
+    let c011 = grad3(hash_u32(ix ^ hash_u32((iy + 1u) ^ hz1)), fx, fy - 1.0, fz - 1.0);
+    let c111 = grad3(hash_u32((ix + 1u) ^ hash_u32((iy + 1u) ^ hz1)), fx - 1.0, fy - 1.0, fz - 1.0);
+    let u = fade(fx);
+    let v = fade(fy);
+    let w = fade(fz);
+    let near = gen_lerp(gen_lerp(c000, c100, u), gen_lerp(c010, c110, u), v);
+    let far = gen_lerp(gen_lerp(c001, c101, u), gen_lerp(c011, c111, u), v);
+    return gen_lerp(near, far, w);
+}
+
+/// Octaves of noise, by kind, about 0 to 1 (`generate::fractal`).
+fn fractal(x: f32, y: f32, z: f32, octaves: u32, detail: f32, kind: u32, salt: u32) -> f32 {
+    var px = x;
+    var py = y;
+    var pz = z;
+    var sum = 0.0;
+    var amp = 1.0;
+    var norm = 0.0;
+    for (var o = 0u; o < octaves; o = o + 1u) {
+        let n = gnoise(px, py, pz, salt + o);
+        var v = n;
+        if (kind == 1u) {
+            v = abs(n);
+        } else if (kind == 2u) {
+            v = (1.0 - abs(n)) * (1.0 - abs(n));
+        }
+        sum = sum + amp * v;
+        norm = norm + amp;
+        amp = amp * detail;
+        let qx = 1.6 * px - 1.2 * py + 17.3;
+        let qy = 1.2 * px + 1.6 * py + 9.1;
+        px = qx;
+        py = qy;
+        pz = 2.0 * pz + 3.7;
+    }
+    let v = sum / norm;
+    switch kind {
+        case 0u: { return 0.5 + 0.9 * v; }
+        case 1u: { return 1.8 * v; }
+        case 2u: { return v; }
+        default: { return 0.5 + 0.5 * sin(3.1415927 * (0.5 * x + 4.0 * v)); }
+    }
+}
+
+/// Fractal noise (`generate::noise_at`). K + 2: kind, octaves, detail, contrast, brightness, cell,
+/// drift x and y, evolution, seed, then two stops.
+@compute @workgroup_size(16, 16)
+fn fx_fractal_noise(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let nx = (x - 0.5 * f32(out_w())) / pf(K + 7u) + pf(K + 8u);
+    let ny = (y - 0.5 * f32(out_h())) / pf(K + 7u) + pf(K + 9u);
+    let v0 = fractal(nx, ny, pf(K + 10u), pu(K + 3u), pf(K + 4u), pu(K + 2u), 1000u * pu(K + 11u));
+    let v = clamp((v0 - 0.5) * pf(K + 5u) + 0.5 + pf(K + 6u), 0.0, 1.0);
+    img_out[i] = gen_draw(img_a[i], lab_color(stops_at(K + 12u, 2u, v), 0.0));
+}
+
+/// Turbulent displace (`generate::turbulent_at`). K: amount and cell (pixels), octaves, drift x
+/// and y, evolution, seed.
+@compute @workgroup_size(16, 16)
+fn fx_turbulent(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let nx = (x - 0.5 * f32(out_w())) / pf(K + 1u) + pf(K + 3u);
+    let ny = (y - 0.5 * f32(out_h())) / pf(K + 1u) + pf(K + 4u);
+    let salt = 1000u * pu(K + 6u) + 77u;
+    let octaves = pu(K + 2u);
+    let dx = fractal(nx, ny, pf(K + 5u), octaves, 0.5, 0u, salt) - 0.5;
+    let dy = fractal(nx + 31.7, ny + 47.3, pf(K + 5u), octaves, 0.5, 0u, salt + 40u) - 0.5;
+    img_out[i] = sample_a_mirror(x + 1.6 * pf(K) * dx, y + 1.6 * pf(K) * dy);
+}
+
+/// How much of a line `th` pixels thick covers a pixel `d` from its middle (`generate::line_cover`).
+fn line_cover(d: f32, th: f32) -> f32 { return clamp(min(0.5 * th + 0.5 - d, th), 0.0, 1.0); }
+
+/// Distance from `u` to the nearest multiple of `size` (`generate::to_line`).
+fn to_line(u: f32, size: f32) -> f32 {
+    let f = u / size + 0.5;
+    return (f - floor(f) - 0.5) * size;
+}
+
+/// A square wave of period two cells (`generate::checker_wave`).
+fn checker_wave(u: f32, size: f32) -> f32 {
+    let f = u / size;
+    let i = floor(f);
+    let sign = 1.0 - 2.0 * (i - 2.0 * floor(i * 0.5));
+    let e = min(f - i, 1.0 - (f - i)) * size;
+    return sign * clamp(2.0 * e, 0.0, 1.0);
+}
+
+/// Grid (`generate::grid_at`). K + 2: pattern, cell and thickness (pixels), cosine and sine of
+/// its turn, anchor, offsets (pixels), then its color and background (premultiplied).
+@compute @workgroup_size(16, 16)
+fn fx_grid(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let size = pf(K + 3u);
+    let th = pf(K + 4u);
+    let c = pf(K + 5u);
+    let s = pf(K + 6u);
+    let dx = f32(id.x) + 0.5 - pf(K + 7u);
+    let dy = f32(id.y) + 0.5 - pf(K + 8u);
+    let u = c * dx + s * dy + pf(K + 9u);
+    let v = c * dy - s * dx + pf(K + 10u);
+    var cover: f32;
+    switch pu(K + 2u) {
+        case 0u: { cover = max(line_cover(abs(to_line(u, size)), th), line_cover(abs(to_line(v, size)), th)); }
+        case 1u: {
+            let du = to_line(u, size);
+            let dv = to_line(v, size);
+            cover = line_cover(sqrt(du * du + dv * dv), th);
+        }
+        case 2u: { cover = 0.5 + 0.5 * checker_wave(u, size) * checker_wave(v, size); }
+        default: {
+            let minor = max(line_cover(abs(to_line(u, size)), th), line_cover(abs(to_line(v, size)), th));
+            let major = max(line_cover(abs(to_line(u, 5.0 * size)), 2.0 * th), line_cover(abs(to_line(v, 5.0 * size)), 2.0 * th));
+            cover = max(0.45 * minor, major);
+        }
+    }
+    let color = vec4<f32>(pf(K + 11u), pf(K + 12u), pf(K + 13u), pf(K + 14u));
+    let back = vec4<f32>(pf(K + 15u), pf(K + 16u), pf(K + 17u), pf(K + 18u));
+    img_out[i] = gen_draw(img_a[i], lerp4(back, color, cover));
+}
+
+/// The random number of cell (i, j) (`generate::cell_point`).
+fn cell_hash(i: i32, j: i32) -> u32 {
+    return hash_u32(bitcast<u32>(i) ^ hash_u32(bitcast<u32>(j) ^ hash_u32(pu(K + 8u) ^ 0x6d2b79f5u)));
+}
+
+/// The point of a cell within it (`generate::cell_point`).
+fn cell_point(h: u32) -> vec2<f32> {
+    let r = pf(K + 4u);
+    let phase = 6.2831855 * (unit(hash_u32(h ^ 0x1b87u)) + pf(K + 5u));
+    let px = 0.5 + r * (unit(h) - 0.5) + 0.25 * r * cos(phase);
+    let py = 0.5 + r * (unit(hash_u32(h)) - 0.5) + 0.25 * r * sin(phase);
+    return vec2<f32>(clamp(px, 0.02, 0.98), clamp(py, 0.02, 0.98));
+}
+
+/// Cells (`generate::cells_at`). K + 2: style, cell (pixels), randomness, phase, thickness,
+/// contrast, seed, the lattice's origin, two stops, then brightness.
+@compute @workgroup_size(16, 16)
+fn fx_cells(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let size = pf(K + 3u);
+    let gx = (f32(id.x) + 0.5 - pf(K + 9u)) / size;
+    let gy = (f32(id.y) + 0.5 - pf(K + 10u)) / size;
+    let cx = i32(floor(gx));
+    let cy = i32(floor(gy));
+    var d1 = 9.0;
+    var d2 = 9.0;
+    var id1 = 0u;
+    var id2 = 0u;
+    for (var jj = -1; jj <= 1; jj = jj + 1) {
+        for (var ii = -1; ii <= 1; ii = ii + 1) {
+            let ci = cx + ii;
+            let cj = cy + jj;
+            let h = cell_hash(ci, cj);
+            let p = cell_point(h);
+            let ddx = f32(ci) + p.x - gx;
+            let ddy = f32(cj) + p.y - gy;
+            let d = sqrt(ddx * ddx + ddy * ddy);
+            if (d < d1) {
+                d2 = d1;
+                id2 = id1;
+                d1 = d;
+                id1 = h;
+            } else if (d < d2) {
+                d2 = d;
+                id2 = h;
+            }
+        }
+    }
+    let edge = 0.5 * (d2 - d1) * size;
+    var v: f32;
+    switch pu(K + 2u) {
+        case 0u: {
+            let r = min(d1 / 0.7, 1.0);
+            v = 1.0 - r * r;
+        }
+        case 1u: { v = clamp(2.0 * (d2 - d1), 0.0, 1.0); }
+        case 2u: { v = line_cover(edge, pf(K + 6u)); }
+        default: {
+            let v1 = unit(hash_u32(id1 ^ 0x51edu));
+            let v2 = unit(hash_u32(id2 ^ 0x51edu));
+            v = v1 + (v2 - v1) * 0.5 * clamp(1.0 - 2.0 * edge, 0.0, 1.0);
+        }
+    }
+    let c = clamp((v - 0.5) * pf(K + 7u) + 0.5 + pf(K + 19u), 0.0, 1.0);
+    img_out[i] = gen_draw(img_a[i], lab_color(stops_at(K + 11u, 2u, c), 0.0));
+}
+
+/// Sunburst (`generate::sunburst_at`). K + 2: rays, their width, turn, twist (turns per pixel),
+/// softness, glow, center (pixels), the frame's height, then two stops (between, on the rays).
+@compute @workgroup_size(16, 16)
+fn fx_sunburst(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let dx = f32(id.x) + 0.5 - pf(K + 8u);
+    let dy = f32(id.y) + 0.5 - pf(K + 9u);
+    let r = sqrt(dx * dx + dy * dy);
+    let rays = pf(K + 2u);
+    let width = pf(K + 3u);
+    let a = atan2(dy, dx) / 6.2831855 + pf(K + 4u) + pf(K + 5u) * r;
+    let f = a * rays;
+    let s = f - floor(f);
+    var e: f32;
+    if (s < width) {
+        e = min(s, width - s);
+    } else {
+        e = -min(s - width, 1.0 - s);
+    }
+    let period = 6.2831855 * r / rays;
+    let soft = 1.0 + pf(K + 6u) * 0.5 * min(width, 1.0 - width) * period;
+    let cover = clamp(0.5 + e * period / soft, 0.0, 1.0);
+    let c = lab_color(stops_at(K + 12u, 2u, cover), 0.0);
+    let g = pf(K + 7u) * (1.0 - smooth01(min(r / (0.75 * pf(K + 10u)), 1.0)));
+    let sc = straight(c);
+    img_out[i] = gen_draw(img_a[i], premul(sc + (vec3<f32>(1.0) - sc) * g, c.a));
+}
+
+/// Fill (`generate::Fill`). K + 2: its color (premultiplied).
+@compute @workgroup_size(16, 16)
+fn fx_fill(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    img_out[i] = gen_draw(img_a[i], vec4<f32>(pf(K + 2u), pf(K + 3u), pf(K + 4u), pf(K + 5u)));
+}
+
 // --- Particles and light (`particles`) --------------------------------------------------------
 
 /// A disc of radius `r` at distance `d`, its edge `soft` pixels wide (`particles::soft_disc`).
