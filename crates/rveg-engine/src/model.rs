@@ -158,6 +158,11 @@ pub enum Resample {
     Nearest,
         /// Blend of the two neighboring frames: smoother slow motion, but ghosting.
     Blend,
+        /// The frame between the two neighbors, made by moving each along the optical flow
+        /// between them (`rveg_video::flow`, the smooth cut's morph): smooth slow motion
+        /// without double images; where the motion explains nothing (what was hidden), the
+        /// nearest frame takes over quickly. The slowest of the three.
+    OpticalFlow,
 }
 
 fn one() -> f64 {

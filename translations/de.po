@@ -169,6 +169,10 @@ msgstr "8-Bit"
 msgid "> hello, world"
 msgstr "> hallo, Welt"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "A blend of the two nearest frames: smoother, but with double images"
+msgstr "Eine Mischung der zwei nächsten Frames: flüssiger, aber mit Doppelbildern"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "Pan/Crop, Effekte und Farbkorrektur eines Clips: über seine Symbole oben rechts (Bedienfelder „Pan/Crop“, „Effekte“, „Farbe“)"
@@ -3099,6 +3103,12 @@ msgstr "Der Bewegung folgen"
 msgid "Font"
 msgstr "Schrift"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "For the {n} selected clip"
+msgid_plural "For the {n} selected clips"
+msgstr[0] "Für den {n} ausgewählten Clip"
+msgstr[1] "Für die {n} ausgewählten Clips"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
 msgstr "Format"
@@ -5367,6 +5377,10 @@ msgstr "Öffnet das Bedienfeld „Effekte“: hinzufügen, anpassen, neu anordne
 msgid "Open…"
 msgstr "Öffnen…"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Optical flow (smooth slow motion)"
+msgstr "Optischer Fluss (flüssige Zeitlupe)"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Or press Delete"
 msgstr "Oder Entf drücken"
@@ -6529,7 +6543,7 @@ msgstr "Bild ersetzen"
 msgid "Replicate"
 msgstr "Vervielfachen"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Resample"
 msgstr "Resample"
 
@@ -7943,6 +7957,10 @@ msgstr "Das Endbild, alle Spuren inbegriffen"
 msgid "The frame at the cursor for the whole clip"
 msgstr "Der Rahmen am Cursor für den ganzen Clip"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
+msgstr "Das Bild zwischen den zwei nächsten, erzeugt durch Verfolgen der Bewegung: flüssige Zeitlupe, und wo die Bewegung nichts erklärt, das nächste Bild. Langsamer zu berechnen"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the media"
 msgstr "Der Rahmen übernimmt das Seitenverhältnis des Mediums"
@@ -7950,6 +7968,10 @@ msgstr "Der Rahmen übernimmt das Seitenverhältnis des Mediums"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the project"
 msgstr "Der Rahmen übernimmt das Seitenverhältnis des Projekts"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame that covers each instant: always sharp, choppy in slow motion"
+msgstr "Das Bild, das jeden Moment abdeckt: immer scharf, in Zeitlupe ruckelig"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
@@ -8938,8 +8960,8 @@ msgid "Wheels"
 msgstr "Räder"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), or a blend of the two nearest (smoother, but with double images)"
-msgstr "Wenn der Clip verlangsamt oder beschleunigt ist oder seine Bildrate nicht die des Projekts ist: das Bild, das jeden Moment abdeckt (scharf), oder eine Mischung der zwei nächsten (flüssiger, aber mit Doppelbildern)"
+msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
+msgstr "Wenn der Clip verlangsamt oder beschleunigt ist oder seine Bildrate nicht die des Projekts ist: das Bild, das jeden Moment abdeckt (scharf), eine Mischung der zwei nächsten (flüssiger, aber mit Doppelbildern) oder das Bild dazwischen, erzeugt durch Verfolgen der Bewegung (optischer Fluss: flüssige Zeitlupe, langsamer zu berechnen)"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Whip pan"

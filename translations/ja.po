@@ -160,6 +160,10 @@ msgstr "8ビット"
 msgid "> hello, world"
 msgstr "> こんにちは、世界"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "A blend of the two nearest frames: smoother, but with double images"
+msgstr "近い2枚のフレームのブレンド：なめらかだが二重像が出る"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "クリップのパン/クロップ、エフェクト、カラーグレーディング：右上のアイコンから（「パン/クロップ」「エフェクト」「カラー」パネル）"
@@ -3084,6 +3088,11 @@ msgstr "動きを追う"
 msgid "Font"
 msgstr "フォント"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "For the {n} selected clip"
+msgid_plural "For the {n} selected clips"
+msgstr[0] "選択した {n} 個のクリップに"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
 msgstr "フォーマット"
@@ -5347,6 +5356,10 @@ msgstr "「エフェクト」パネルを開きます：追加、調整、並べ
 msgid "Open…"
 msgstr "開く…"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Optical flow (smooth slow motion)"
+msgstr "オプティカルフロー（なめらかなスロー）"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Or press Delete"
 msgstr "または Delete キー"
@@ -6501,7 +6514,7 @@ msgstr "画像を置き換え"
 msgid "Replicate"
 msgstr "複製"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Resample"
 msgstr "リサンプル"
 
@@ -7915,6 +7928,10 @@ msgstr "最終画像（全トラックを含む）"
 msgid "The frame at the cursor for the whole clip"
 msgstr "カーソル位置のフレームをクリップ全体に"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
+msgstr "動きを追って作る、近い2枚の間のフレーム：なめらかなスロー。動きで説明できない部分は近いフレーム。計算は遅め"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the media"
 msgstr "フレームがメディアの縦横比になります"
@@ -7922,6 +7939,10 @@ msgstr "フレームがメディアの縦横比になります"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the project"
 msgstr "フレームがプロジェクトの縦横比になります"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame that covers each instant: always sharp, choppy in slow motion"
+msgstr "各瞬間をカバーするフレーム：常にくっきり、スローではカクつく"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
@@ -8907,8 +8928,8 @@ msgid "Wheels"
 msgstr "ホイール"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), or a blend of the two nearest (smoother, but with double images)"
-msgstr "クリップをスロー／早送りにしたとき、またはフレームレートがプロジェクトと異なるとき：各瞬間をカバーするフレーム（くっきり）か、近い2枚のブレンド（なめらかだが二重像が出る）"
+msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
+msgstr "クリップをスロー／早送りにしたとき、またはフレームレートがプロジェクトと異なるとき：各瞬間をカバーするフレーム（くっきり）、近い2枚のブレンド（なめらかだが二重像が出る）、または動きを追って作るその間のフレーム（オプティカルフロー：なめらかなスロー、計算は遅め）"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Whip pan"

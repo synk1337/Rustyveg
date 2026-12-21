@@ -167,6 +167,10 @@ msgstr "8 bit"
 msgid "> hello, world"
 msgstr "> merhaba, dünya"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "A blend of the two nearest frames: smoother, but with double images"
+msgstr "En yakın iki karenin karışımı: daha akıcı ama çift görüntülü"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "Bir klibin Pan/Crop, efekt ve renk derecelendirmesi: sağ üstteki simgeleri (“Pan/Crop”, “Efektler”, “Renk” panelleri)"
@@ -3097,6 +3101,12 @@ msgstr "Hareketi takip et"
 msgid "Font"
 msgstr "Yazı tipi"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "For the {n} selected clip"
+msgid_plural "For the {n} selected clips"
+msgstr[0] "Seçili {n} klip için"
+msgstr[1] "Seçili {n} klip için"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
 msgstr "Biçim"
@@ -5365,6 +5375,10 @@ msgstr "“Efektler” panelini açar: ekle, ayarla, yeniden sırala"
 msgid "Open…"
 msgstr "Aç…"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Optical flow (smooth slow motion)"
+msgstr "Optik akış (akıcı ağır çekim)"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Or press Delete"
 msgstr "Ya da Delete tuşuna basın"
@@ -6527,7 +6541,7 @@ msgstr "Görüntünün yerine"
 msgid "Replicate"
 msgstr "Çoğalt"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Resample"
 msgstr "Yeniden örnekleme"
 
@@ -7941,6 +7955,10 @@ msgstr "Tüm parçalar dahil son görüntü"
 msgid "The frame at the cursor for the whole clip"
 msgstr "İmleçteki çerçeve tüm klip için"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
+msgstr "Hareketi izleyerek oluşturulan, en yakın iki kare arasındaki kare: akıcı ağır çekim; hareketin hiçbir şeyi açıklamadığı yerde en yakın kare. Hesaplaması daha yavaş"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the media"
 msgstr "Çerçeve medyanın en-boy oranını alır"
@@ -7948,6 +7966,10 @@ msgstr "Çerçeve medyanın en-boy oranını alır"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the project"
 msgstr "Çerçeve projenin en-boy oranını alır"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame that covers each instant: always sharp, choppy in slow motion"
+msgstr "Her anı kapsayan kare: her zaman net, ağır çekimde kesik kesik"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
@@ -8936,8 +8958,8 @@ msgid "Wheels"
 msgstr "Tekerlekler"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), or a blend of the two nearest (smoother, but with double images)"
-msgstr "Klip yavaşlatıldığında veya hızlandırıldığında ya da kare hızı projeninkinden farklı olduğunda: her anı kapsayan kare (net) ya da en yakın ikisinin karışımı (daha akıcı ama çift görüntülü)"
+msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
+msgstr "Klip yavaşlatıldığında veya hızlandırıldığında ya da kare hızı projeninkinden farklı olduğunda: her anı kapsayan kare (net), en yakın ikisinin karışımı (daha akıcı ama çift görüntülü) ya da hareketi izleyerek oluşturulan aradaki kare (optik akış: akıcı ağır çekim, hesaplaması daha yavaş)"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Whip pan"

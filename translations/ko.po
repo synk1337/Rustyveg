@@ -159,6 +159,10 @@ msgstr "8비트"
 msgid "> hello, world"
 msgstr "> 안녕, 세상"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "A blend of the two nearest frames: smoother, but with double images"
+msgstr "가장 가까운 두 프레임의 혼합: 더 부드럽지만 이중 이미지"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "클립의 Pan/Crop, 효과, 컬러 그레이딩: 오른쪽 위의 아이콘 (“Pan/Crop”, “효과”, “색상” 패널)"
@@ -3083,6 +3087,11 @@ msgstr "움직임 따라가기"
 msgid "Font"
 msgstr "글꼴"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "For the {n} selected clip"
+msgid_plural "For the {n} selected clips"
+msgstr[0] "선택한 클립 {n}개에"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
 msgstr "형식"
@@ -5346,6 +5355,10 @@ msgstr "“효과” 패널 열기: 추가, 조정, 순서 변경"
 msgid "Open…"
 msgstr "열기…"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Optical flow (smooth slow motion)"
+msgstr "옵티컬 플로우 (부드러운 슬로 모션)"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Or press Delete"
 msgstr "또는 Delete 키"
@@ -6500,7 +6513,7 @@ msgstr "그림 대체"
 msgid "Replicate"
 msgstr "복제"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Resample"
 msgstr "리샘플링"
 
@@ -7914,6 +7927,10 @@ msgstr "모든 트랙을 포함한 최종 이미지"
 msgid "The frame at the cursor for the whole clip"
 msgstr "커서 위치의 프레임을 클립 전체에"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
+msgstr "움직임을 따라 만든 가장 가까운 두 프레임 사이의 프레임: 부드러운 슬로 모션, 움직임으로 설명되지 않는 곳은 가장 가까운 프레임. 계산이 더 느림"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the media"
 msgstr "프레임이 미디어의 화면비를 따릅니다"
@@ -7921,6 +7938,10 @@ msgstr "프레임이 미디어의 화면비를 따릅니다"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the project"
 msgstr "프레임이 프로젝트의 화면비를 따릅니다"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame that covers each instant: always sharp, choppy in slow motion"
+msgstr "각 순간을 덮는 프레임: 항상 선명하지만 슬로 모션에서는 끊김"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
@@ -8906,8 +8927,8 @@ msgid "Wheels"
 msgstr "휠"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), or a blend of the two nearest (smoother, but with double images)"
-msgstr "클립을 느리게 또는 빠르게 하거나 프레임 레이트가 프로젝트와 다를 때: 각 순간을 덮는 프레임(선명) 또는 가장 가까운 두 프레임의 혼합(더 부드럽지만 이중 이미지)"
+msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
+msgstr "클립을 느리게 또는 빠르게 하거나 프레임 레이트가 프로젝트와 다를 때: 각 순간을 덮는 프레임(선명), 가장 가까운 두 프레임의 혼합(더 부드럽지만 이중 이미지), 또는 움직임을 따라 만든 그 사이의 프레임(옵티컬 플로우: 부드러운 슬로 모션, 계산이 더 느림)"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Whip pan"

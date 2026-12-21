@@ -19,7 +19,8 @@ use rveg_video::color::{ColorSpace, Grade, GradeOp, Hdr, Lut};
 use rveg_video::matching::{ColorStats, Matched, SAMPLE, match_shot, reduce};
 use rveg_video::pancrop::{Fit, render_rect};
 use rveg_video::secondary::MaskView;
-use rveg_video::transition::{CROSSFADE_ID, TransitionFx};
+use rveg_video::flow::{Flow, flow_size};
+use rveg_video::transition::{CROSSFADE_ID, TransitionFx, interpolate, interpolate_along};
 use rveg_video::{CropRect, Frame, FxContext, Rgba, VideoFx, VideoSource};
 
 use crate::model::{BlendMode, Id, Matte, MatteKind, Project, ProjectSettings, Resample, VideoEvent, VideoTrack};
@@ -80,6 +81,10 @@ pub enum Node {
     Place { input: Box<Node>, rect: CropRect, fit: Fit, width: u32, height: u32 },
         /// Transition from `a` to `b` (crossfade without a plug-in).
     Transition { a: Box<Node>, b: Box<Node>, fx: Option<Arc<dyn TransitionFx>>, params: ParamValues, progress: f32, ctx: FxContext },
+        /// The frame `progress` of the way from `a` to `b`, two neighboring frames of a clip
+        /// resampled with the optical flow ([`rveg_video::transition::interpolate`]); the flow
+        /// between them is kept under `key` ([`cached_flow`]).
+    Between { a: Box<Node>, b: Box<Node>, progress: f32, key: FlowKey },
         /// Opacity (fade-in and fade-out).
     Gain { input: Box<Node>, gain: f32 },
     /// An event mixed with what lies beneath its track (the layers below it in the stack) by
@@ -152,7 +157,7 @@ fn stabilization(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Option<M
     let pos = source_position(src, e, local);
     let pos = match e.resample {
         Resample::Nearest => clamp_index(src, e, (pos + 1e-6).floor() as i64) as f64,
-        Resample::Blend => pos,
+        Resample::Blend | Resample::OpticalFlow => pos,
     };
     s.inverse_at(pos)
 }
@@ -429,26 +434,114 @@ fn plan_track(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Node> {
     Some(if gain < 1.0 { Node::Gain { input: node.boxed(), gain } } else { node })
 }
 
+/// The source frames an event shows at local time `local` (velocity and resampling): one, or
+/// two neighbors and how far the instant is from the first.
+enum Pick {
+    One(i64),
+    Two(i64, i64, f32),
+}
+
+fn pick(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Pick {
+    let pos = source_position(src, e, local);
+    if e.resample == Resample::Nearest {
+        return Pick::One(clamp_index(src, e, (pos + 1e-6).floor() as i64));
+    }
+    let f0 = pos.floor();
+    let w = (pos - f0) as f32;
+    let i0 = clamp_index(src, e, f0 as i64);
+    let i1 = clamp_index(src, e, f0 as i64 + 1);
+    if w < 1e-3 || i0 == i1 {
+        Pick::One(i0)
+    } else if w > 1.0 - 1e-3 {
+        Pick::One(i1)
+    } else {
+        Pick::Two(i0, i1, w)
+    }
+}
+
+/// What identifies the optical flow between two neighboring frames: a fingerprint of both, and
+/// the size they are moved at (the preview at ½ reduces them first). Taken from their pixels, it
+/// cannot mix up two clips, two takes of a file or a file replaced since.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FlowKey {
+    print: u64,
+    width: u32,
+    height: u32,
+}
+
+impl FlowKey {
+    fn of(a: &Frame, b: &Frame, width: u32, height: u32) -> FlowKey {
+        // FNV-1a over a 24 × 14 grid of pixels of both frames.
+        let mut print = 0xcbf2_9ce4_8422_2325u64;
+        for f in [a, b] {
+            let (w, h) = f.size();
+            print = (print ^ u64::from(w) << 32 ^ u64::from(h)).wrapping_mul(0x100_0000_01b3);
+            for j in 0..14 {
+                for i in 0..24 {
+                    let p = f.get((i * 2 + 1) * w / 48, (j * 2 + 1) * h / 28);
+                    for c in [p.r, p.g, p.b, p.a] {
+                        print = (print ^ u64::from(c.to_bits())).wrapping_mul(0x100_0000_01b3);
+                    }
+                }
+            }
+        }
+        FlowKey { print, width, height }
+    }
+}
+
+/// Flows between neighboring frames, most recent last: at 25 %, four frames in a row are made
+/// between the same two, and the flow is the costly part (~60 ms in Full HD, the morph ~25).
+static FLOWS: Mutex<Vec<(FlowKey, Arc<Flow>)>> = Mutex::new(Vec::new());
+const FLOWS_KEPT: usize = 32;
+
+/// The flow kept under `key`, or `compute`d (outside the lock: other render threads go on) and
+/// kept. Both engines use it, so the GPU's and the CPU's frames follow the same flow.
+pub fn cached_flow<E>(key: FlowKey, compute: impl FnOnce() -> Result<Flow, E>) -> Result<Arc<Flow>, E> {
+    let found = FLOWS.lock().ok().and_then(|mut kept| {
+        let i = kept.iter().position(|(k, _)| *k == key)?;
+        let entry = kept.remove(i);
+        let flow = entry.1.clone();
+        kept.push(entry);
+        Some(flow)
+    });
+    if let Some(flow) = found {
+        return Ok(flow);
+    }
+    let flow = Arc::new(compute()?);
+    if let Ok(mut kept) = FLOWS.lock() {
+        if !kept.iter().any(|(k, _)| *k == key) {
+            if kept.len() >= FLOWS_KEPT {
+                kept.remove(0);
+            }
+            kept.push((key, flow.clone()));
+        }
+    }
+    Ok(flow)
+}
+
+/// Forgets the kept flows: the tests, to make each engine estimate its own.
+pub fn forget_flows() {
+    if let Ok(mut kept) = FLOWS.lock() {
+        kept.clear();
+    }
+}
+
 /// Source frame of an event at local time `local` (velocity and resampling included).
 fn source_frame(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Frame {
-    let pos = source_position(src, e, local);
-    match e.resample {
-        Resample::Nearest => src.frame(clamp_index(src, e, (pos + 1e-6).floor() as i64)),
-        Resample::Blend => {
-            let f0 = pos.floor();
-            let w = (pos - f0) as f32;
-            let i0 = clamp_index(src, e, f0 as i64);
-            let i1 = clamp_index(src, e, f0 as i64 + 1);
-            if w < 1e-3 || i0 == i1 {
-                src.frame(i0)
-            } else if w > 1.0 - 1e-3 {
-                src.frame(i1)
+    match pick(src, e, local) {
+        Pick::One(i) => src.frame(i),
+        Pick::Two(i0, i1, w) => {
+            let (a, b) = (src.frame(i0), src.frame(i1));
+            if e.resample == Resample::OpticalFlow && a.size() == b.size() {
+                interpolate(&a, &b, w)
             } else {
-                src.frame(i0).lerp(&src.frame(i1), w)
+                a.lerp(&b, w)
             }
         }
     }
 }
+
+
 
 /// Frame of an event at the output size: velocity → color grade → event FX → Pan/Crop → the
 /// event FX that work on the framed picture (drop shadow, stroke…) and those after them; then its
@@ -562,18 +655,38 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
         return (node, (s.width, s.height), c.width as f64 / s.width.max(1) as f64);
     }
     let src = c.rt.video(e.media);
-    let frame = source_frame(src.as_ref(), e, local);
-    let (sw, sh) = frame.size();
-    let mut node = Node::Image(frame);
+    // Optical flow: both neighbors go into the graph and the frame between them is made on the
+    // engine that renders (the GPU too); otherwise one frame, already made.
+    enum Source {
+        Made(Frame),
+        Between(Frame, Frame, f32),
+    }
+    let source = match pick(src.as_ref(), e, local) {
+        Pick::Two(i0, i1, w) if e.resample == Resample::OpticalFlow => {
+            let (a, b) = (src.frame(i0), src.frame(i1));
+            if a.size() == b.size() { Source::Between(a, b, w) } else { Source::Made(a) }
+        }
+        _ => Source::Made(source_frame(src.as_ref(), e, local)),
+    };
+    let (sw, sh) = match &source {
+        Source::Made(f) | Source::Between(f, ..) => f.size(),
+    };
     // Reduced preview: the source is shrunk before the effects (much faster), and
     // pixel-based parameters such as the Pan/Crop frame are scaled the same way.
-    let mut k = 1.0f64;
-    if c.scale < 1.0 && sw > 4 && sh > 4 {
-        let nw = ((sw as f32 * c.scale).round() as u32).max(2);
-        let nh = ((sh as f32 * c.scale).round() as u32).max(2);
-        node = Node::Downscale { input: node.boxed(), width: nw, height: nh };
-        k = nw as f64 / sw as f64;
-    }
+    let reduced = c.scale < 1.0 && sw > 4 && sh > 4;
+    let (nw, nh) = (((sw as f32 * c.scale).round() as u32).max(2), ((sh as f32 * c.scale).round() as u32).max(2));
+    let k = if reduced { nw as f64 / sw as f64 } else { 1.0 };
+    let shrink = |frame: Frame| {
+        let node = Node::Image(frame);
+        if reduced { Node::Downscale { input: node.boxed(), width: nw, height: nh } } else { node }
+    };
+    let mut node = match source {
+        Source::Made(f) => shrink(f),
+        Source::Between(a, b, w) => {
+            let key = if reduced { FlowKey::of(&a, &b, nw, nh) } else { FlowKey::of(&a, &b, sw, sh) };
+            Node::Between { a: shrink(a).boxed(), b: shrink(b).boxed(), progress: w, key }
+        }
+    };
     if let Some(inverse) = stabilization(src.as_ref(), e, local) {
         node = Node::Stabilize { input: node.boxed(), inverse };
     }
@@ -697,6 +810,17 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
                 None => fa.lerp(&fb, progress),
             }
         }
+        Node::Between { a, b, progress, key } => {
+            let (fa, fb) = (run(*a), run(*b));
+            if fa.size() != fb.size() {
+                return fa;
+            }
+            let (fw, fh) = flow_size(fa.width(), fa.height());
+            match cached_flow(key, || Ok::<_, ()>(Flow::between(&fa.downscale(fw, fh), &fb.downscale(fw, fh)))) {
+                Ok(flow) => interpolate_along(&fa, &fb, progress, &flow),
+                Err(()) => fa,
+            }
+        }
         Node::Gain { input, gain } => {
             let mut frame = run(*input);
             frame.map_in_place(|p| p.scale(gain));
@@ -799,6 +923,83 @@ mod tests {
         let mut rt = Runtime::new(std::sync::Arc::new(reg));
         rt.sync(&p);
         (p, rt, m)
+    }
+
+    /// A texture (sum of waves, as a real picture has broad shapes and finer detail) moved
+    /// `shift` pixels to the right.
+    fn drift_at(x: u32, y: u32, shift: f32) -> Rgba {
+        let (x, y) = (x as f32 + 0.5 - shift, y as f32 + 0.5);
+        let v = 0.5 + 0.12 * (0.05 * x + 0.03 * y).sin() + 0.1 * (0.031 * x - 0.07 * y + 1.0).sin() + 0.08 * (0.13 * x + 0.09 * y + 2.0).sin() + 0.06 * (0.31 * x - 0.17 * y + 3.0).sin();
+        Rgba::rgb(v, v * 0.9, v * 0.8)
+    }
+
+    /// `test.drift`: the texture moves 2 px to the right at each frame (96 × 54, 30 fps).
+    #[derive(Debug)]
+    struct Drift;
+    impl VideoSource for Drift {
+        fn size(&self) -> (u32, u32) {
+            (96, 54)
+        }
+        fn frame_rate(&self) -> FrameRate {
+            FrameRate::FPS_30
+        }
+        fn duration(&self) -> Option<Time> {
+            Some(s(10.0))
+        }
+        fn frame(&self, index: i64) -> Frame {
+            Frame::from_fn(96, 54, |x, y| drift_at(x, y, 2.0 * index as f32))
+        }
+    }
+
+    #[derive(Debug)]
+    struct DriftGen;
+    static DRIFT: rveg_core::PluginInfo = rveg_core::PluginInfo { id: "test.drift", name: "Drift", category: "Test", params: &[] };
+    impl rveg_video::VideoGenerator for DriftGen {
+        fn info(&self) -> &'static rveg_core::PluginInfo {
+            &DRIFT
+        }
+        fn create(&self, _: &Params, _: u32, _: u32, _: FrameRate) -> std::sync::Arc<dyn VideoSource> {
+            std::sync::Arc::new(Drift)
+        }
+    }
+
+    #[test]
+    fn optical_flow_resampling_finds_the_frame_between() {
+        let mut p = Project::new(ProjectSettings { width: 96, height: 54, ..settings() });
+        let m = p.add_media("drift", MediaSource::VideoGenerator { generator: PluginRef::new("test.drift", Default::default()), width: 96, height: 54 });
+        let mut reg = crate::Registry::builtin();
+        reg.video_generators.push(std::sync::Arc::new(DriftGen));
+        let mut rt = Runtime::new(std::sync::Arc::new(reg));
+        rt.sync(&p);
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut track = VideoTrack::new(tid, "V1");
+        track.add(VideoEvent::new(eid, m, Time::ZERO, s(2.0)).with_resample(Resample::OpticalFlow).with_velocity(Envelope::constant(0.5)));
+        p.video_tracks.push(track);
+        // Mean difference with the texture moved by `shift`, away from the edges.
+        let error = |f: &Frame, shift: f32| {
+            let mut sum = 0.0;
+            let mut n = 0.0;
+            for y in 6..48 {
+                for x in 8..88 {
+                    sum += (f.get(x, y).r - drift_at(x, y, shift).r).abs();
+                    n += 1.0;
+                }
+            }
+            sum / n
+        };
+        // Frame 1 at 50 % → source 0.5: the texture moved by 1 px, not two ghosts of it.
+        let flow = error(&render_frame(&p, &rt, 1, Quality::FULL), 1.0);
+        // A whole frame of the source stays as it is.
+        assert!(error(&render_frame(&p, &rt, 2, Quality::FULL), 2.0) < 1e-4);
+        p.video_tracks[0].events[0].resample = Resample::Blend;
+        let blend = error(&render_frame(&p, &rt, 1, Quality::FULL), 1.0);
+        assert!(flow < blend / 3.0, "optical flow {flow}, blend {blend}");
+        // At ½ preview too, and in the source frames read for the analyses.
+        p.video_tracks[0].events[0].resample = Resample::OpticalFlow;
+        let half = render_frame(&p, &rt, 1, Quality::preview(0.5));
+        assert_eq!(half.size(), (48, 27));
+        let (made, _) = event_source(&rt, &p.video_tracks[0].events[0], p.settings.frame_rate.time_of_frame(1), 96);
+        assert!(error(&made, 1.0) < blend / 3.0);
     }
 
     fn red_at(p: &Project, rt: &Runtime, frame: i64) -> f32 {

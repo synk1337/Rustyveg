@@ -572,7 +572,7 @@ impl Sources {
                     collect(before, out);
                     collect(after, out);
                 }
-                Node::Transition { a, b, .. } => {
+                Node::Transition { a, b, .. } | Node::Between { a, b, .. } => {
                     collect(a, out);
                     collect(b, out);
                 }
@@ -978,6 +978,23 @@ impl Exec<'_> {
                 let params = [sx as f32, sy as f32, sin as f32, cos as f32, rect.center_x as f32, rect.center_y as f32, n as f32];
                 self.pass("place", &out, Some(&a), None, &params, &[]);
                 self.free(a);
+                Ok(out)
+            }
+            Node::Between { a, b, progress, key } => {
+                // The optical flow is estimated on the processor from both frames reduced here
+                // (as `Frame::downscale` does), then the smooth cut's kernel moves them.
+                let (ia, ib) = (self.exec(*a)?, self.exec(*b)?);
+                if (ia.w, ia.h) != (ib.w, ib.h) {
+                    self.free(ib);
+                    return Ok(ia);
+                }
+                let (fw, fh) = rveg_video::flow::flow_size(ia.w, ia.h);
+                let flow = rveg_engine::cached_flow(key, || Ok::<_, String>(Flow::between(&self.reduced(&ia, fw, fh)?, &self.reduced(&ib, fw, fh)?)))?;
+                let (params, table) = rveg_video::transition::interpolate_params(progress, &flow);
+                let out = self.alloc(ia.w, ia.h)?;
+                self.pass("transition", &out, Some(&ia), Some(&ib), &params, &table);
+                self.free(ia);
+                self.free(ib);
                 Ok(out)
             }
             Node::Transition { a, b, fx, params, progress, ctx } => {
@@ -1719,6 +1736,42 @@ mod tests {
         p.video_tracks[0].events[1].transition = None;
         let crossfade = run(plan_at(&p, &rt, s(1.5), Quality::FULL));
         assert!(diff(&smooth, &crossfade).0 > 0.01, "the smooth cut looks like a crossfade: {:?}", diff(&smooth, &crossfade));
+    }
+
+    #[test]
+    fn optical_flow_resampling_matches_the_cpu() {
+        let Some(g) = gpu() else { return };
+        // A clock at 30 fps (its hand turns 12° and its ball moves 9 px from one frame to the
+        // next), slowed down to 25 %: three frames of four are made between two of the source;
+        // frames larger than the flow grid, so that the GPU reduces them first.
+        let mut p = project(480, 270);
+        let ck = p.add_media("clock", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.clock", values([("rate", ParamValue::Choice(0))])), width: 480, height: 270 });
+        let ids: Vec<Id> = (0..2).map(|_| p.new_id()).collect();
+        let mut v1 = VideoTrack::new(ids[0], "V1");
+        v1.add(VideoEvent::new(ids[1], ck, Time::ZERO, s(4.0)).with_velocity(Envelope::constant(0.25)).with_resample(rveg_engine::Resample::OpticalFlow));
+        p.video_tracks.push(v1);
+        let rate = p.settings.frame_rate;
+        let rt = Runtime::for_project(&p);
+        // Each engine estimates its own flow (they are kept for the next frames otherwise).
+        let both = |f: i64, q: Quality, what: &str| {
+            rveg_engine::forget_flows();
+            let gpu = g.render(plan_at(&p, &rt, rate.time_of_frame(f), q)).unwrap_or_else(|e| panic!("{what}: {e}"));
+            rveg_engine::forget_flows();
+            let cpu = run(plan_at(&p, &rt, rate.time_of_frame(f), q));
+            let (mean, max) = diff(&cpu, &gpu);
+            assert!(mean <= TIGHT.0 && max <= TIGHT.1, "{what}: mean difference {mean}, maximum {max}");
+        };
+        for f in [9, 10, 11, 37] {
+            both(f, Quality::FULL, &format!("optical flow, frame {f}"));
+        }
+        both(10, Quality::preview(0.5), "optical flow at ½ preview");
+        // A flow kept by one engine serves the other.
+        compare(&g, &p, rate.time_of_frame(11), Quality::FULL, TIGHT, "optical flow, flow kept");
+        // It does follow the motion: not the blend of the two frames.
+        let flow = run(plan_at(&p, &rt, rate.time_of_frame(10), Quality::FULL));
+        p.video_tracks[0].events[0].resample = rveg_engine::Resample::Blend;
+        let blend = run(plan_at(&p, &rt, rate.time_of_frame(10), Quality::FULL));
+        assert!(diff(&flow, &blend).1 > 0.05, "the optical flow looks like a blend: {:?}", diff(&flow, &blend));
     }
 
     /// Blend modes of clips and tracks, clip opacity, track mattes and the light wrap: both

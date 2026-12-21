@@ -132,6 +132,10 @@ msgstr "8 bits"
 msgid "> hello, world"
 msgstr "> bonjour, le monde"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "A blend of the two nearest frames: smoother, but with double images"
+msgstr "Un mélange des deux images les plus proches : plus fluide, mais avec des images doubles"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "Pan/Crop, effets et étalonnage d'un clip : ses icônes en haut à droite (panneaux « Pan/Crop », « Effets », « Couleur »)"
@@ -3062,6 +3066,12 @@ msgstr "Suivre le mouvement"
 msgid "Font"
 msgstr "Police"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "For the {n} selected clip"
+msgid_plural "For the {n} selected clips"
+msgstr[0] "Pour le {n} clip sélectionné"
+msgstr[1] "Pour les {n} clips sélectionnés"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
 msgstr "Format"
@@ -5330,6 +5340,10 @@ msgstr "Ouvre le panneau « Effets » : ajouter, régler, réordonner"
 msgid "Open…"
 msgstr "Ouvrir…"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Optical flow (smooth slow motion)"
+msgstr "Flux optique (ralenti fluide)"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Or press Delete"
 msgstr "Ou appuyez sur Suppr"
@@ -6492,7 +6506,7 @@ msgstr "Remplacer l'image"
 msgid "Replicate"
 msgstr "Dupliquer"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Resample"
 msgstr "Rééchantillonnage"
 
@@ -7906,6 +7920,10 @@ msgstr "L'image finale, toutes pistes comprises"
 msgid "The frame at the cursor for the whole clip"
 msgstr "Le cadre au curseur pour tout le clip"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
+msgstr "L’image entre les deux plus proches, faite en suivant le mouvement : un ralenti fluide, et là où le mouvement n’explique rien, l’image la plus proche. Plus long à calculer"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the media"
 msgstr "Le cadre prend les proportions du média"
@@ -7913,6 +7931,10 @@ msgstr "Le cadre prend les proportions du média"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the project"
 msgstr "Le cadre prend les proportions du projet"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame that covers each instant: always sharp, choppy in slow motion"
+msgstr "L’image qui couvre chaque instant : toujours nette, saccadée au ralenti"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
@@ -8901,8 +8923,8 @@ msgid "Wheels"
 msgstr "Roues"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), or a blend of the two nearest (smoother, but with double images)"
-msgstr "Quand le clip est ralenti ou accéléré, ou que sa cadence n’est pas celle du projet : l’image qui couvre chaque instant (nette), ou un mélange des deux plus proches (plus fluide, mais avec des images doubles)"
+msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
+msgstr "Quand le clip est ralenti ou accéléré, ou que sa cadence n’est pas celle du projet : l’image qui couvre chaque instant (nette), un mélange des deux plus proches (plus fluide, mais avec des images doubles), ou l’image entre elles faite en suivant le mouvement (flux optique : ralenti fluide, plus long à calculer)"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Whip pan"

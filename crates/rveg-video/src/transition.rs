@@ -681,13 +681,7 @@ impl Transition {
             Transition::SmoothCut { amount } => {
                 let (fw, fh) = flow_size(w, h);
                 let flow = Flow::between(&a.downscale(fw, fh), &b.downscale(fw, fh));
-                let g = Morph::new(&flow, amount, p, wf, hf);
-                par_frame(w, h, |x, y| {
-                    let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-                    let f = g.motion(&flow, px, py);
-                    let weight = g.weight(&flow, px, py, f);
-                    a.sample_mirror(px - p * f[0], py - p * f[1]).lerp(b.sample_mirror(px + (1.0 - p) * f[0], py + (1.0 - p) * f[1]), weight)
-                })
+                morph(a, b, &flow, &Morph::new(&flow, amount * flow.trust, p, wf, hf))
             }
             Transition::Wind { direction, spread } => {
                 let g = wind_stage(direction, spread, wf, hf);
@@ -2424,8 +2418,43 @@ impl HexGrid {
 /// reads better than two faces superimposed.
 const MISS_SHARP: f32 = 0.3;
 
+/// The frame a fraction `p` of the way from `a` to `b`, two neighboring frames of a clip (same
+/// size): the smooth cut's morph with the whole motion followed, whatever the flow's trust (a
+/// thin hand that turns explains little of the picture, yet it is all the motion there is).
+/// Where the motion explains nothing (what was hidden, a cut in the source), the nearest frame
+/// takes over around the middle ([`MISS_SHARP`]) instead of a double image. On the GPU: the
+/// `transition` kernel with [`interpolate_params`].
+pub fn interpolate(a: &Frame, b: &Frame, p: f32) -> Frame {
+    let (fw, fh) = flow_size(a.width(), a.height());
+    interpolate_along(a, b, p, &Flow::between(&a.downscale(fw, fh), &b.downscale(fw, fh)))
+}
+
+/// [`interpolate`] along a flow already estimated between `a` and `b` (reduced to [`flow_size`]).
+pub fn interpolate_along(a: &Frame, b: &Frame, p: f32, flow: &Flow) -> Frame {
+    let (w, h) = a.size();
+    morph(a, b, flow, &Morph::new(flow, 1.0, p, w as f32, h as f32))
+}
+
+/// Settings and table of the `transition` kernel for [`interpolate`], along `flow` (estimated
+/// between both frames reduced to [`flow_size`]).
+pub fn interpolate_params(p: f32, flow: &Flow) -> (Vec<f32>, Vec<f32>) {
+    (vec![37.0, p, flow.width as f32, flow.height as f32, 1.0, MISS_SHARP], flow.table())
+}
+
+/// `a` and `b` each moved along `flow` to the instant of `g`, and dissolved (`case 37` in WGSL).
+fn morph(a: &Frame, b: &Frame, flow: &Flow, g: &Morph) -> Frame {
+    let (w, h) = a.size();
+    let p = g.p;
+    par_frame(w, h, |x, y| {
+        let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+        let f = g.motion(flow, px, py);
+        let weight = g.weight(flow, px, py, f);
+        a.sample_mirror(px - p * f[0], py - p * f[1]).lerp(b.sample_mirror(px + (1.0 - p) * f[0], py + (1.0 - p) * f[1]), weight)
+    })
+}
+
 /// Smooth cut at one instant: how the flow grid maps to the frame, and how much of the motion is
-/// followed (the setting, times the flow's trust).
+/// followed (`k`: the setting times the flow's trust; all of it between two frames of a clip).
 struct Morph {
     sx: f32,
     sy: f32,
@@ -2434,8 +2463,8 @@ struct Morph {
 }
 
 impl Morph {
-    fn new(flow: &Flow, amount: f32, p: f32, wf: f32, hf: f32) -> Morph {
-        Morph { sx: wf / flow.width as f32, sy: hf / flow.height as f32, k: amount * flow.trust, p }
+    fn new(flow: &Flow, k: f32, p: f32, wf: f32, hf: f32) -> Morph {
+        Morph { sx: wf / flow.width as f32, sy: hf / flow.height as f32, k, p }
     }
 
     /// Motion in pixels of the point seen at (x, y) at this instant. The flow lives on the
@@ -2662,6 +2691,7 @@ impl TransitionFx for BuiltinTransition {
 
 /// Id of the default transition of an overlap.
 pub const CROSSFADE_ID: &str = "rveg.crossfade";
+pub const SMOOTH_CUT_ID: &str = "rveg.smooth_cut";
 
 const DISSOLVE: &str = n_("Dissolve");
 const WIPE: &str = n_("Wipe");
@@ -2705,7 +2735,7 @@ static NOISE: PluginInfo = PluginInfo {
     params: &[ParamSpec::float("grain", n_("Grain size"), "%", 0.0, 10.0, 1.0), feather(0.2)],
 };
 static SMOOTH_CUT: PluginInfo = PluginInfo {
-    id: "rveg.smooth_cut",
+    id: SMOOTH_CUT_ID,
     name: n_("Smooth cut"),
     category: DISSOLVE,
     params: &[ParamSpec::float("amount", n_("Morph"), "%", 0.0, 100.0, 100.0)],

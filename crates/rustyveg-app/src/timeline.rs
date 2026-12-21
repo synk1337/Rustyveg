@@ -3310,6 +3310,26 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
             });
             ui.close();
         }
+        ui.menu_button(tr!("Resample"), |ui| {
+            // This clip, or every selected video clip with it.
+            let targets: Vec<Id> = if st.selection.contains(&id) { st.selection.iter().copied().filter(|s| edit::video_event(&st.doc.project, *s).is_some()).collect() } else { vec![id] };
+            if targets.len() > 1 {
+                ui.label(egui::RichText::new(trn!("For the {n} selected clip", "For the {n} selected clips", targets.len())).color(Color32::GRAY));
+            }
+            for (mode, hint) in crate::inspector::RESAMPLES {
+                let all = targets.iter().all(|t| edit::video_event(&st.doc.project, *t).is_some_and(|e| e.resample == mode));
+                if ui.radio(all, crate::inspector::resample_name(mode)).on_hover_text(tr(hint)).clicked() {
+                    st.doc.edit(n_("Resample"), |p| {
+                        for t in &targets {
+                            if let Some(e) = edit::video_event_mut(p, *t) {
+                                e.resample = mode;
+                            }
+                        }
+                    });
+                    ui.close();
+                }
+            }
+        });
         if e.transition.is_some() && ui.button(tr!("Transition: revert to crossfade")).clicked() {
             st.doc.edit(n_("Crossfade"), |p| {
                 if let Some(e) = edit::video_event_mut(p, id) {

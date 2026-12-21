@@ -27,6 +27,6 @@ pub use document::{Document, History};
 pub use model::*;
 pub use registry::Registry;
 pub use render_audio::{AudioRenderer, Levels, render_audio};
-pub use render_video::{GradeSlot, Node, Quality, event_graded, event_source, framed_from, grade_op, match_event, output_size, plan_at, plan_frame, render_at, render_beneath, render_event, render_frame, render_frames, render_frames_with, run};
+pub use render_video::{FlowKey, GradeSlot, Node, Quality, cached_flow, forget_flows, event_graded, event_source, framed_from, grade_op, match_event, output_size, plan_at, plan_frame, render_at, render_beneath, render_event, render_frame, render_frames, render_frames_with, run};
 pub use runtime::Runtime;
 pub use track::{TrackEnd, analyze_camera, event_frames, track_window};

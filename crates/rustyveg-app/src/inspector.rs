@@ -602,6 +602,22 @@ fn progress_graph(ui: &mut egui::Ui, curve: &mut Curve, keys: &mut Vec<ProgressK
     changed
 }
 
+/// The resampling modes, with what each one does (shown on hover).
+pub(crate) const RESAMPLES: [(Resample, &str); 3] = [
+    (Resample::Nearest, n_("The frame that covers each instant: always sharp, choppy in slow motion")),
+    (Resample::Blend, n_("A blend of the two nearest frames: smoother, but with double images")),
+    (Resample::OpticalFlow, n_("The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute")),
+];
+
+/// Name of a resampling mode.
+pub(crate) fn resample_name(mode: Resample) -> &'static str {
+    match mode {
+        Resample::Nearest => tr!("Disabled (sharp frames)"),
+        Resample::Blend => tr!("Frame blending"),
+        Resample::OpticalFlow => tr!("Optical flow (smooth slow motion)"),
+    }
+}
+
 fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Changed {
     let rt = st.rt.clone();
     let rate = st.doc.project.settings.frame_rate;
@@ -644,10 +660,12 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             }
         });
         ui.end_row();
-        ui.label(tr!("Resample")).on_hover_text(tr!("When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), or a blend of the two nearest (smoother, but with double images)"));
-        egui::ComboBox::from_id_salt("resample").selected_text(if e.resample == Resample::Blend { tr!("Frame blending") } else { tr!("Disabled (sharp frames)") }).show_ui(ui, |ui| {
-            if ui.selectable_value(&mut e.resample, Resample::Nearest, tr!("Disabled (sharp frames)")).changed() || ui.selectable_value(&mut e.resample, Resample::Blend, tr!("Frame blending")).changed() {
-                changed = Some(n_("Resample"));
+        ui.label(tr!("Resample")).on_hover_text(tr!("When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"));
+        egui::ComboBox::from_id_salt("resample").selected_text(resample_name(e.resample)).show_ui(ui, |ui| {
+            for (mode, hint) in RESAMPLES {
+                if ui.selectable_value(&mut e.resample, mode, resample_name(mode)).on_hover_text(i18n::tr(hint)).changed() {
+                    changed = Some(n_("Resample"));
+                }
             }
         });
         ui.end_row();

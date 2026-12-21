@@ -107,16 +107,26 @@ Foundational choices that matter for what comes next:
 **Done.** Envelope from −100% to +1000% with the six curves, event playback rate, looping.
 The source position is the integral of the speed; since each curve is a polynomial of degree ≤ 3,
 Simpson's rule gives the **exact** integral of each segment (no drift, even over hours).
-Resampling of a slowed-down clip or of another frame rate: the frame that covers each instant
-(sharp, the default for new clips, as in Premiere Pro and Resolve) or a blend of the two nearest
-(smoother, with double images; Vegas turns it on everywhere). The setting is saved with each clip,
-so projects made before keep their blend. Motion blur through temporal supersampling (high frame
-rate sources such as 240 fps captures → real blur).
+Resampling of a slowed-down clip or of another frame rate, per clip (clip properties, or the
+clip's right-click menu for every selected clip): the frame that covers each instant (sharp, the
+default for new clips, as in Premiere Pro and Resolve), a blend of the two nearest (smoother, with
+double images; Vegas turns it on everywhere), or **optical flow**: the frame between the two
+nearest, each moved along the flow between them (`Node::Between`, `transition::interpolate`: the
+smooth cut's morph, § 4.4), for smooth slow motion from a 24 to 60 fps source and frame-rate
+conversion. Unlike the smooth cut, it follows the whole motion whatever the flow's trust (a thin
+hand that turns explains little of the picture, yet it is all the motion there is); where the
+motion explains nothing (what was hidden, a cut in the source), the nearest frame takes over
+around the middle instead of a double image. The flow (~60 ms in Full HD on one core; the morph
+~25 ms on the CPU, almost nothing on the GPU) is kept for the next frames (`cached_flow`: at 25 %,
+four frames in a row are made between the same two), under a fingerprint of both frames' pixels
+and their size, shared by both engines. The setting is saved with each clip, so projects made
+before keep their blend. Motion blur through temporal supersampling (high frame rate sources such
+as 240 fps captures → real blur; with optical flow, also from ordinary sources).
 See `out/velocite.png` and `out/images/1_velocite_400pc.png`.
 
 **To do.**
-- **Optical flow** interpolation for smooth slow motion from a 30/60 fps source
-  (classic Farnebäck-style, or the RIFE network — MIT license — through ONNX Runtime).
+- A learned frame interpolation (the RIFE network — MIT license — through ONNX Runtime) for
+  the hardest motions (occlusions, fast and thin objects), beside the optical flow.
 - **Adaptive subframe count**: proportional to the speed (at 400% you still see the needle's
   6 positions; it would take ~24, useless at 20%).
 - Editing tools: snap envelope points to the music's beat markers, ramp presets ("ease in/out"),
@@ -1057,9 +1067,10 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (17 tests, each case compared with the CPU engine): rotated and flipped Pan/Crop, fades,
+**GPU = CPU tests** (18 tests, each case compared with the CPU engine): rotated and flipped Pan/Crop, fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
-preview; the smooth cut on a real jump cut), the 26 blend modes of clips and tracks, clip
+preview; the smooth cut on a real jump cut), optical-flow resampling (a clock slowed down to
+25 %, each engine with its own flow, then one kept by the other; also at ½ preview), the 26 blend modes of clips and tracks, clip
 opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
 blend mode, at ½ preview), the echo in its three modes, the choppy frame rate and the strobe
 (mixed and masked), the frosted glass, the 7 kinds of particles and the light leaks in every

@@ -169,6 +169,10 @@ msgstr "8 位像素"
 msgid "> hello, world"
 msgstr "> 你好，世界"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "A blend of the two nearest frames: smoother, but with double images"
+msgstr "最近两帧的混合：更流畅，但有重影"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "片段的平移/裁剪、特效和调色：单击其右上角的图标（“平移/裁剪”“特效”“颜色”面板）"
@@ -3093,6 +3097,11 @@ msgstr "跟随运动"
 msgid "Font"
 msgstr "字体"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "For the {n} selected clip"
+msgid_plural "For the {n} selected clips"
+msgstr[0] "对选中的 {n} 个片段"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
 msgstr "格式"
@@ -5356,6 +5365,10 @@ msgstr "打开“特效”面板：添加、调整、重新排序"
 msgid "Open…"
 msgstr "打开…"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Optical flow (smooth slow motion)"
+msgstr "光流（流畅慢动作）"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Or press Delete"
 msgstr "或按 Delete 键"
@@ -6510,7 +6523,7 @@ msgstr "替换画面"
 msgid "Replicate"
 msgstr "复制"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Resample"
 msgstr "重新采样"
 
@@ -7924,6 +7937,10 @@ msgstr "最终图像，包含所有轨道"
 msgid "The frame at the cursor for the whole clip"
 msgstr "将光标处的取景框用于整个片段"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
+msgstr "跟随运动生成的最近两帧之间的帧：流畅的慢动作；运动无法解释之处使用最近的帧。计算较慢"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the media"
 msgstr "取景框采用媒体的宽高比"
@@ -7931,6 +7948,10 @@ msgstr "取景框采用媒体的宽高比"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the project"
 msgstr "取景框采用项目的宽高比"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame that covers each instant: always sharp, choppy in slow motion"
+msgstr "覆盖每个时刻的帧：始终清晰，慢动作时卡顿"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
@@ -8916,8 +8937,8 @@ msgid "Wheels"
 msgstr "色轮"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), or a blend of the two nearest (smoother, but with double images)"
-msgstr "片段减速或加速，或其帧率与项目不同时：覆盖每个时刻的帧（清晰），或最近两帧的混合（更流畅，但有重影）"
+msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
+msgstr "片段减速或加速，或其帧率与项目不同时：覆盖每个时刻的帧（清晰）、最近两帧的混合（更流畅，但有重影），或跟随运动生成的两帧之间的帧（光流：流畅慢动作，计算较慢）"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Whip pan"

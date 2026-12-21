@@ -664,6 +664,17 @@ impl App {
                 }
                 // pckeys: every keyframe of the Pan/Crop panel selected; pczoom:F, its keyframes zoomed in.
                 "pckeys" => self.pancrop.capture.0 = true,
+                // resample:N: the selected clips resampled with the N-th mode.
+                "resample" => {
+                    let (sel, mode) = (self.st.selection.clone(), crate::inspector::RESAMPLES[n.min(2)].0);
+                    self.st.doc.edit(n_("Resample"), |p| {
+                        for id in &sel {
+                            if let Some(e) = edit::video_event_mut(p, *id) {
+                                e.resample = mode;
+                            }
+                        }
+                    });
+                }
                 "pczoom" => self.pancrop.capture.1 = v.parse().unwrap_or(1.0),
                 "props" => self.st.show_tab(Tab::Project),
                 "inspector" => self.st.show_tab(Tab::Properties),
