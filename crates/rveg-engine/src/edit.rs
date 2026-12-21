@@ -144,6 +144,7 @@ pub fn split(p: &mut Project, id: Id, t: Time) -> Vec<Id> {
             let (l, r) = split_params(&e.fx, local);
             e.fx = l;
             right.fx = r;
+            (e.opacity, right.opacity) = e.opacity.split_at(local);
             if let Some(g) = &e.grade {
                 let (l, r) = g.split_at(local);
                 e.grade = Some(l);
@@ -229,6 +230,7 @@ fn trim_start_one(p: &mut Project, m: Id, new_start: Time, min_len: Time) {
         }
         shift_params(&mut e.fx, Time::ZERO - dt);
         e.grade = e.grade.as_ref().map(|g| g.shifted(Time::ZERO - dt));
+        e.opacity = e.opacity.shifted(Time::ZERO - dt);
         e.start = new_start;
         e.length = end - new_start;
     } else if let Some(e) = audio_event_mut(p, m) {
@@ -1262,6 +1264,8 @@ mod tests {
                 ..Window::new(WindowKind::Ellipse)
             };
             e.fx.push(PluginRef { mask: vec![window], ..PluginRef::new("rveg.pixelate", values([("size", 6.0.into())])) });
+            // An opacity that fades over the event.
+            e.opacity = Envelope::ramp(s(0.0), 1.0, s(4.0), 0.3, Curve::Linear);
         }
         let before: Vec<_> = [1.5, 2.9, 3.3, 5.5].iter().map(|t| render_at(&p, &rt, s(*t), Quality::FULL)).collect();
         let right = split(&mut p, id, s(3.0));
@@ -1304,6 +1308,7 @@ mod tests {
         let (mut p, rt, clock, _) = project();
         let id = place_media(&mut p, &rt, clock, s(1.0), 0, 0)[0];
         video_event_mut(&mut p, id).unwrap().velocity = Some(Envelope::ramp(s(0.0), 0.5, s(4.0), 2.0, Curve::Smooth));
+        video_event_mut(&mut p, id).unwrap().opacity = Envelope::ramp(s(0.0), 0.2, s(4.0), 1.0, Curve::Linear);
         let before = render_at(&p, &rt, s(3.2), Quality::FULL);
         trim_start(&mut p, id, s(2.0), s(0.1));
         let e = video_event(&p, id).unwrap();

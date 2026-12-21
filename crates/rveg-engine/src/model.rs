@@ -178,6 +178,18 @@ fn is_zero_time(t: &Time) -> bool {
     *t == Time::ZERO
 }
 
+fn opaque() -> Param {
+    Envelope::constant(1.0)
+}
+
+fn is_opaque(p: &Param) -> bool {
+    p.is_constant() && p.keys()[0].value >= 1.0
+}
+
+fn is_normal(b: &BlendMode) -> bool {
+    *b == BlendMode::SourceAlpha
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct VideoEvent {
     pub id: Id,
@@ -234,6 +246,12 @@ pub struct VideoEvent {
     /// Stabilization of a shaky camera, applied to the source before its grade.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stabilize: Option<Stabilize>,
+    /// Opacity of the event (0..1, animatable, in local time), before its blend mode.
+    #[serde(default = "opaque", skip_serializing_if = "is_opaque")]
+    pub opacity: Param,
+    /// How the event mixes with the tracks below it (its track's mode comes after).
+    #[serde(default, skip_serializing_if = "is_normal")]
+    pub blend: BlendMode,
 }
 
 impl VideoEvent {
@@ -260,6 +278,8 @@ impl VideoEvent {
             transition_keys: Vec::new(),
             grade: None,
             stabilize: None,
+            opacity: opaque(),
+            blend: BlendMode::SourceAlpha,
         }
     }
 
@@ -328,15 +348,30 @@ impl VideoEvent {
     }
 }
 
+pub use rveg_video::blend::BlendMode;
+
+/// A track's matte: another track whose picture says where this one shows (Vegas's parent /
+/// child compositing, Premiere Pro's track matte). The matte track itself is not shown.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Matte {
+    /// The matte track.
+    pub track: Id,
+    #[serde(default)]
+    pub kind: MatteKind,
+    /// Shows the track outside the matte rather than inside.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub invert: bool,
+}
+
+/// What of the matte track's picture cuts the track out.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum BlendMode {
-        /// Source alpha (normal mode).
+pub enum MatteKind {
+    /// Its transparency: a title, a shape, a keyed subject.
     #[default]
-    SourceAlpha,
-    Add,
-    Multiply,
-    Screen,
+    Alpha,
+    /// Its brightness: white shows the track, black hides it.
+    Luma,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -363,11 +398,14 @@ pub struct VideoTrack {
         /// Color grade of the whole track, before its effects.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grade: Option<Grade>,
+    /// The track is shown only where another track's picture says (its matte).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub matte: Option<Matte>,
 }
 
 impl VideoTrack {
     pub fn new(id: Id, name: &str) -> VideoTrack {
-        VideoTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), opacity: 1.0.into(), blend: BlendMode::SourceAlpha, muted: false, solo: false, show_opacity: false, grade: None }
+        VideoTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), opacity: 1.0.into(), blend: BlendMode::SourceAlpha, muted: false, solo: false, show_opacity: false, grade: None, matte: None }
     }
 
         /// Is the track rendered? `any_solo`: at least one video track is soloed.

@@ -80,4 +80,8 @@ pub enum FxKernel {
     /// (`spread` > 0) or shrunk (< 0) by so many pixels (`keying::spread_passes`, `fx_spread`),
     /// blurred by `sigma`, then the pass `join` on the picture and the plane gives the result.
     Layered { make: (&'static str, Vec<f32>), spread: f32, sigma: f32, join: (&'static str, Vec<f32>) },
+    /// A plane made from the picture and the picture beneath its layer (the pass `make` on both),
+    /// blurred by `sigma`, then the pass `join` on the picture and the plane (light wrap). Without
+    /// a picture beneath, the picture stays as it is.
+    Backdrop { make: (&'static str, Vec<f32>), sigma: f32, join: (&'static str, Vec<f32>) },
 }

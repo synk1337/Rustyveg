@@ -84,24 +84,171 @@ fn split(@builtin(global_invocation_id) id: vec3<u32>) {
     if (id.x < pu(K)) { img_out[i] = img_a[i]; } else { img_out[i] = img_b[i]; }
 }
 
-/// `render_video::composite`: layer `img_a` (opacity K, mode K+1) over the output, in place.
-/// Modes: 0 source alpha, 1 add, 2 multiply, 3 screen.
+// --- Compositing (`blend`) ------------------------------------------------------------------
+// Modes, in the order of `BlendMode::all`: 0 normal, 1 darken, 2 multiply, 3 color burn,
+// 4 linear burn, 5 darker color, 6 lighten, 7 screen, 8 color dodge, 9 add, 10 lighter color,
+// 11 overlay, 12 soft light, 13 hard light, 14 vivid light, 15 linear light, 16 pin light,
+// 17 hard mix, 18 difference, 19 exclusion, 20 subtract, 21 divide, 22 hue, 23 saturation,
+// 24 color, 25 luminosity.
+
+fn blend_lum(c: vec3<f32>) -> f32 { return 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; }
+
+fn blend_clip(c0: vec3<f32>) -> vec3<f32> {
+    var c = c0;
+    let l = blend_lum(c);
+    let n = min(min(c.r, c.g), c.b);
+    let x = max(max(c.r, c.g), c.b);
+    if (n < 0.0 && l - n > 1e-6) { c = vec3<f32>(l) + (c - vec3<f32>(l)) * l / (l - n); }
+    if (x > 1.0 && x - l > 1e-6) { c = vec3<f32>(l) + (c - vec3<f32>(l)) * (1.0 - l) / (x - l); }
+    return c;
+}
+
+fn blend_set_lum(c: vec3<f32>, l: f32) -> vec3<f32> {
+    let d = l - blend_lum(c);
+    return blend_clip(c + vec3<f32>(d));
+}
+
+fn blend_sat(c: vec3<f32>) -> f32 { return max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b); }
+
+fn blend_set_sat(c: vec3<f32>, s: f32) -> vec3<f32> {
+    let n = min(min(c.r, c.g), c.b);
+    let x = max(max(c.r, c.g), c.b);
+    if (x > n) { return (c - vec3<f32>(n)) * s / (x - n); }
+    return vec3<f32>(0.0);
+}
+
+fn color_burn1(b: f32, s: f32) -> f32 {
+    if (b >= 1.0) { return 1.0; }
+    if (s <= 0.0) { return 0.0; }
+    return 1.0 - min((1.0 - b) / s, 1.0);
+}
+
+fn color_dodge1(b: f32, s: f32) -> f32 {
+    if (b <= 0.0) { return 0.0; }
+    if (s >= 1.0) { return 1.0; }
+    return min(b / (1.0 - s), 1.0);
+}
+
+fn hard_light1(b: f32, s: f32) -> f32 {
+    if (s <= 0.5) { return b * 2.0 * s; }
+    let t = 2.0 * s - 1.0;
+    return b + t - b * t;
+}
+
+fn soft_light1(b: f32, s: f32) -> f32 {
+    if (s <= 0.5) { return b - (1.0 - 2.0 * s) * b * (1.0 - b); }
+    var d: f32;
+    if (b <= 0.25) { d = ((16.0 * b - 12.0) * b + 4.0) * b; } else { d = sqrt(b); }
+    return b + (2.0 * s - 1.0) * (d - b);
+}
+
+fn vivid_light1(b: f32, s: f32) -> f32 {
+    if (s <= 0.5) { return color_burn1(b, 2.0 * s); }
+    return color_dodge1(b, 2.0 * s - 1.0);
+}
+
+fn pin_light1(b: f32, s: f32) -> f32 {
+    if (s <= 0.5) { return min(b, 2.0 * s); }
+    return max(b, 2.0 * s - 1.0);
+}
+
+fn hard_mix1(b: f32, s: f32) -> f32 { return select(0.0, 1.0, b + s >= 1.0); }
+
+fn divide1(b: f32, s: f32) -> f32 {
+    if (s <= 0.0) { return select(0.0, 1.0, b > 0.0); }
+    return min(b / s, 1.0);
+}
+
+/// `blend::mix`: B(Cb, Cs) of the straight colors.
+fn blend_mix(mode: u32, b0: vec3<f32>, s0: vec3<f32>) -> vec3<f32> {
+    let plain = mode == 0u || mode == 1u || mode == 2u || mode == 5u || mode == 6u || mode == 7u || mode == 9u || mode == 10u || mode == 18u || mode == 20u;
+    var b = b0;
+    var s = s0;
+    if (!plain) {
+        b = clamp(b0, vec3<f32>(0.0), vec3<f32>(1.0));
+        s = clamp(s0, vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+    switch mode {
+        case 1u: { return min(b, s); }
+        case 2u: { return b * s; }
+        case 3u: { return vec3<f32>(color_burn1(b.r, s.r), color_burn1(b.g, s.g), color_burn1(b.b, s.b)); }
+        case 4u: { return max(b + s - vec3<f32>(1.0), vec3<f32>(0.0)); }
+        case 5u: { return select(b, s, blend_lum(s) < blend_lum(b)); }
+        case 6u: { return max(b, s); }
+        case 7u: { return b + s - b * s; }
+        case 8u: { return vec3<f32>(color_dodge1(b.r, s.r), color_dodge1(b.g, s.g), color_dodge1(b.b, s.b)); }
+        case 9u: { return b + s; }
+        case 10u: { return select(b, s, blend_lum(s) > blend_lum(b)); }
+        case 11u: { return vec3<f32>(hard_light1(s.r, b.r), hard_light1(s.g, b.g), hard_light1(s.b, b.b)); }
+        case 12u: { return vec3<f32>(soft_light1(b.r, s.r), soft_light1(b.g, s.g), soft_light1(b.b, s.b)); }
+        case 13u: { return vec3<f32>(hard_light1(b.r, s.r), hard_light1(b.g, s.g), hard_light1(b.b, s.b)); }
+        case 14u: { return vec3<f32>(vivid_light1(b.r, s.r), vivid_light1(b.g, s.g), vivid_light1(b.b, s.b)); }
+        case 15u: { return clamp(b + 2.0 * s - vec3<f32>(1.0), vec3<f32>(0.0), vec3<f32>(1.0)); }
+        case 16u: { return vec3<f32>(pin_light1(b.r, s.r), pin_light1(b.g, s.g), pin_light1(b.b, s.b)); }
+        case 17u: { return vec3<f32>(hard_mix1(b.r, s.r), hard_mix1(b.g, s.g), hard_mix1(b.b, s.b)); }
+        case 18u: { return abs(b - s); }
+        case 19u: { return b + s - 2.0 * b * s; }
+        case 20u: { return max(b - s, vec3<f32>(0.0)); }
+        case 21u: { return vec3<f32>(divide1(b.r, s.r), divide1(b.g, s.g), divide1(b.b, s.b)); }
+        case 22u: { return blend_set_lum(blend_set_sat(s, blend_sat(b)), blend_lum(b)); }
+        case 23u: { return blend_set_lum(blend_set_sat(b, blend_sat(s)), blend_lum(b)); }
+        case 24u: { return blend_set_lum(s, blend_lum(b)); }
+        case 25u: { return blend_set_lum(b, blend_lum(s)); }
+        default: { return s; }
+    }
+}
+
+/// `blend::layer_pixel`: source `s` mixed with backdrop `d`, as a layer to lay over `d`.
+fn layer_pixel(mode: u32, d: vec4<f32>, s: vec4<f32>) -> vec4<f32> {
+    if (mode == 0u) { return s; }
+    if (mode == 9u) { return vec4<f32>(s.rgb + s.a * d.rgb, s.a); }
+    if (s.a <= 0.0) { return vec4<f32>(0.0); }
+    if (d.a <= 0.0) { return s; }
+    let m = blend_mix(mode, straight(d), straight(s));
+    let k = s.a * d.a;
+    return vec4<f32>(s.rgb * (1.0 - d.a) + k * m, s.a);
+}
+
+/// `blend::composite`: layer `img_a` (opacity K, mode K+1) over the output, in place.
 @compute @workgroup_size(16, 16)
 fn composite(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
     let i = id.y * out_w() + id.x;
     let mode = pu(K + 1u);
     let s = img_a[i] * pf(K);
-    if (s.a <= 0.0 && mode != 1u) { return; }
+    if (s.a <= 0.0 && (mode != 9u || (s.r == 0.0 && s.g == 0.0 && s.b == 0.0))) { return; }
     let d = img_out[i];
-    var r: vec4<f32>;
-    switch mode {
-        case 1u: { r = vec4<f32>(d.rgb + s.rgb, d.a); }
-        case 2u: { r = vec4<f32>(s.rgb * d.rgb + d.rgb * (1.0 - s.a), d.a); }
-        case 3u: { r = vec4<f32>(s.rgb + d.rgb - s.rgb * d.rgb, d.a); }
-        default: { r = over(s, d); }
-    }
-    img_out[i] = r;
+    img_out[i] = over(layer_pixel(mode, d, s), d);
+}
+
+/// `blend::blended`: the layer `img_a` mixed with what lies beneath it (`img_b`) by mode K.
+@compute @workgroup_size(16, 16)
+fn blend_layer(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    img_out[i] = layer_pixel(pu(K), img_b[i], img_a[i]);
+}
+
+/// The stack laid over black, in place.
+@compute @workgroup_size(16, 16)
+fn opaque(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    img_out[i] = vec4<f32>(img_out[i].rgb, 1.0);
+}
+
+/// `blend::cut_out`: the track `img_a` where its matte `img_b` lets it through.
+/// K: brightness (1) or alpha (0), inverted (1).
+@compute @workgroup_size(16, 16)
+fn matte(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let m = img_b[i];
+    var c = m.a;
+    if (pf(K) > 0.5) { c = luma709(m.rgb); }
+    c = clamp(c, 0.0, 1.0);
+    if (pf(K + 1u) > 0.5) { c = 1.0 - c; }
+    img_out[i] = img_a[i] * c;
 }
 
 // --- Transitions (`transition::Transition::apply`) -------------------------------------------
@@ -1095,6 +1242,31 @@ fn smear(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // --- Video effects (`fx`) --------------------------------------------------------------------
+
+/// `keying::LightWrap`, its plane: the colors beneath the layer (`img_b`), the picture's alpha.
+@compute @workgroup_size(16, 16)
+fn fx_wrap_plane(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    img_out[i] = vec4<f32>(img_b[i].rgb, img_a[i].a);
+}
+
+/// `keying::wrap`: the picture lit at its edges by the blurred plane `img_b`.
+/// K: strength, light only (1) or light and shadow (0).
+@compute @workgroup_size(16, 16)
+fn fx_wrap(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let s = img_a[i];
+    if (s.a <= 0.0) { img_out[i] = s; return; }
+    let b = img_b[i];
+    let w = clamp(2.0 * pf(K) * (1.0 - b.a), 0.0, 1.0);
+    if (pf(K + 1u) > 0.5) {
+        img_out[i] = vec4<f32>(s.rgb + w * b.rgb * (vec3<f32>(s.a) - s.rgb), s.a);
+    } else {
+        img_out[i] = vec4<f32>(s.rgb + w * (s.a * b.rgb - s.rgb), s.a);
+    }
+}
 
 /// Mix of an effect (`fx::apply_mixed`): `img_a` (the picture it received) blended with
 /// `img_b` (its result) by K.

@@ -16,7 +16,7 @@ use rveg_core::window::{MaskOp, Window, WindowKind, WindowShape};
 
 use crate::gpu::FxKernel;
 use crate::distort::{Bulge, Kaleidoscope, LensDistortion, Mirror, Twirl, Wave};
-use crate::keying::{ChromaKey, Crop, DropShadow, LumaKey, Stroke};
+use crate::keying::{ChromaKey, Crop, DropShadow, LightWrap, LumaKey, Stroke};
 use crate::stylize::{Cartoon, FilmDamage, FilmGrain, FindEdges, Glitch, Posterize, Vhs};
 use crate::optics::{Bloom, ChromaticAberration, DirectionalBlur, LensBlur, LensFlare, LightRays, RadialBlur, TiltShift, ZoomBlur};
 use crate::text::{draw_label, text_height, text_width};
@@ -53,6 +53,16 @@ pub trait VideoFx: Debug + Send + Sync {
     /// clip's chain, it and the effects below it come after the framing.
     fn framed(&self) -> bool {
         false
+    }
+    /// Reads the picture beneath its layer, the tracks below (light wrap): see
+    /// [`apply_over`](Self::apply_over). Such an effect is framed too.
+    fn backdrop(&self) -> bool {
+        false
+    }
+    /// [`apply`](Self::apply) knowing `below`, the picture beneath the layer (the frame's size,
+    /// transparent where nothing lies beneath).
+    fn apply_over(&self, frame: &mut Frame, _below: &Frame, p: &Params, ctx: &FxContext) {
+        self.apply(frame, p, ctx);
     }
 }
 
@@ -94,6 +104,7 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(Crop),
         Arc::new(DropShadow),
         Arc::new(Stroke),
+        Arc::new(LightWrap),
         Arc::new(Vignette),
         Arc::new(Pixelate),
         Arc::new(Shake),
@@ -119,12 +130,23 @@ pub fn apply_mixed(fx: &dyn VideoFx, frame: &mut Frame, p: &Params, ctx: &FxCont
 /// [`apply_mixed`] limited to the area of a `mask` ([`PluginRef::mask`]): outside, the picture
 /// received stays.
 pub fn apply_masked(fx: &dyn VideoFx, frame: &mut Frame, p: &Params, ctx: &FxContext, mix: f32, mask: Option<&MaskOp>) {
+    apply_masked_over(fx, frame, None, p, ctx, mix, mask);
+}
+
+/// [`apply_masked`] knowing the picture beneath the layer, for the effects that read it
+/// ([`VideoFx::backdrop`]); without it, they leave the picture as it is.
+pub fn apply_masked_over(fx: &dyn VideoFx, frame: &mut Frame, below: Option<&Frame>, p: &Params, ctx: &FxContext, mix: f32, mask: Option<&MaskOp>) {
+    let run = |frame: &mut Frame| match below {
+        Some(below) if fx.backdrop() => fx.apply_over(frame, below, p, ctx),
+        _ if fx.backdrop() => {}
+        _ => fx.apply(frame, p, ctx),
+    };
     let Some(mask) = mask else {
         if mix >= 1.0 {
-            fx.apply(frame, p, ctx);
+            run(frame);
         } else if mix > 0.0 {
             let before = frame.clone();
-            fx.apply(frame, p, ctx);
+            run(frame);
             *frame = before.lerp(frame, mix);
         }
         return;
@@ -133,7 +155,7 @@ pub fn apply_masked(fx: &dyn VideoFx, frame: &mut Frame, p: &Params, ctx: &FxCon
         return;
     }
     let before = frame.clone();
-    fx.apply(frame, p, ctx);
+    run(frame);
     let (w, h) = frame.size();
     if before.size() != (w, h) {
         return;
@@ -283,7 +305,16 @@ pub const FX_PRESETS: &[FxPreset] = &[
         name: n_("Outer glow"),
         chain: &[("rveg.stroke", &[("color", Color([0.35, 0.85, 1.0, 1.0])), ("width", Float(10.0)), ("softness", Float(30.0))])],
     },
+    FxPreset { id: "fxpreset.strong_light_wrap", name: n_("Strong light wrap"), chain: &[("rveg.light_wrap", &[("width", Float(60.0)), ("strength", Float(90.0))])] },
     // Styles.
+    FxPreset {
+        id: "fxpreset.green_screen_composite",
+        name: n_("Green screen composite"),
+        chain: &[
+            ("rveg.chroma_key", &[("spill", Float(0.8)), ("shrink", Float(1.0)), ("soften", Float(1.5))]),
+            ("rveg.light_wrap", &[("width", Float(24.0)), ("strength", Float(50.0))]),
+        ],
+    },
     FxPreset {
         id: "fxpreset.old_photo",
         name: n_("Old photo"),
@@ -974,9 +1005,10 @@ mod tests {
         }
         // Each one changes the picture, at least now and then in its first second (a shake starts
         // still, a subtle glitch comes and goes), the whole frame or a picture in picture (a
-        // shadow shows around it).
+        // shadow shows around it, a light wrap lights its edges from a bright picture beneath).
         let full = Frame::from_fn(32, 32, |x, y| Rgba::rgb(x as f32 / 31.0, y as f32 / 31.0, 0.4));
         let pip = Frame::from_fn(32, 32, |x, y| if (8..24).contains(&x) && (8..24).contains(&y) { full.get(x, y) } else { Rgba::TRANSPARENT });
+        let below = Frame::filled(32, 32, Rgba::rgb(1.0, 0.9, 0.6));
         for preset in FX_PRESETS {
             let changes = (0..10).any(|tenth| {
                 [&full, &pip].into_iter().any(|before| {
@@ -984,7 +1016,7 @@ mod tests {
                     let ctx = FxContext::at(Time::from_seconds(tenth as f64 / 10.0));
                     for r in preset.plugins() {
                         let fx = all.iter().find(|f| f.info().id == r.plugin).unwrap();
-                        apply_mixed(fx.as_ref(), &mut f, &Params::new(fx.info().params, &r.params), &ctx, mix_at(&r.params, ctx.time));
+                        apply_masked_over(fx.as_ref(), &mut f, Some(&below), &Params::new(fx.info().params, &r.params), &ctx, mix_at(&r.params, ctx.time), None);
                     }
                     f != *before
                 })

@@ -77,8 +77,9 @@ preview identical to the export):
 
 ```
 media ─▶ velocity + resampling ─▶ event color grading (+ layers) ─▶ event FX ─▶ Pan/Crop
-      ─▶ fade / transition ─▶ track color grading + FX ─▶ opacity + blend mode
-      ─▶ compositing (bottom → top) ─▶ output color grading + FX ─▶ (× N subframes if motion blur)
+      ─▶ event opacity + blend mode ─▶ fade / transition ─▶ track color grading + FX
+      ─▶ track matte ─▶ track opacity + blend mode ─▶ compositing (bottom → top)
+      ─▶ output color grading + FX ─▶ (× N subframes if motion blur)
 ```
 
 Audio chain (stateful, in blocks of 512 samples):
@@ -394,16 +395,43 @@ and then. The correction is one inverse similarity applied right after the sourc
 (`Node::Stabilize`, a `stabilize` kernel on the GPU), so the grade, the effects, their masks and
 Pan/Crop all see the steadied picture.
 
+**Compositing** (`rveg_video::blend`). The **26 blend modes** of Photoshop and After Effects, in
+the order and with the formulas of the W3C's *Compositing and Blending* (normal; darken,
+multiply, color and linear burn, darker color; lighten, screen, color dodge, add, lighter color;
+overlay, soft, hard, vivid, linear and pin light, hard mix; difference, exclusion, subtract,
+divide; hue, saturation, color, luminosity), where Vegas had four for a whole track. A **clip**
+has its own mode and its own animatable **opacity** (Properties → Compositing), before its
+track's: a light leak in Screen or a texture in Multiply goes on the clip itself, on the track
+of the shot, with no extra track. The menu groups the modes as every editor does, a tooltip
+says what each group does, and **hovering a mode shows it in the preview** (a copy of the
+project with that mode, under its own key), as Photoshop does and no video editor: trying the
+modes one by one ends. The stack now starts **transparent** and each layer sees the picture of
+those beneath it (`run_in(node, below)` on the CPU, `Exec::below` on the GPU): a mode over
+nothing leaves the clip as it is instead of mixing it with black, and the stack is laid over
+black at the end. A clip in a mode is mixed with the tracks below inside its transition
+(`Node::Blend`, `blend_layer`), then laid normally. **Track mattes** (`VideoTrack::matte`):
+a track shows only where another track's picture says, its alpha or its brightness, inverted
+or not (`Node::Matte`); the matte track is hidden as long as it is someone's matte, muting it
+shows the track whole, and both headers carry a badge. This is Premiere Pro's Track Matte Key
+and Vegas's parent / child compositing, set in the track's Properties instead of with a parent
+button and an effect on the child; a matte of a matte is refused. The **light wrap** (category
+Compositing) is the first effect that reads the picture beneath its clip
+(`VideoFx::backdrop` / `apply_over`): the colors of the background, blurred with the clip's
+alpha, light the subject's edges and fade inward, light only (Screen) or light and shadow; on the
+GPU, `FxKernel::Backdrop`. Its library thumbnail lays the card over a synthetic bright scene, since
+the sample picture has nothing beneath it. Preset "Green screen composite": a clean key, then a
+light wrap.
+
 **Presets** (`fx::FX_PRESETS`): one effect with ready-made settings (warm, cool, soft focus,
 strong glow, censor, handheld camera, earthquake, whip pan, fast spin, punch-in blur, out of
 focus, hexagon bokeh, halation, dream glow, god rays, lens fringe, RGB split, fisheye,
 whirlpool, magnifier, pinch, heat haze, water drop, reflection, mandala, fine and coarse grain,
 heavy and subtle glitch, comic book, neon outlines, pencil sketch, cold flare, blue screen,
 clean key, remove black or white, rounded corners, capsule, cinema bars, soft edges, soft and
-hard shadow, white outline, outer glow…), some with a ready mask that the preview offers to place
+hard shadow, white outline, outer glow, strong light wrap…), some with a ready mask that the preview offers to place
 at once (blur or pixelate a face, blur the background, spotlight, dramatic sky), or a **style** of
 several effects in order (old photo,
-film noir, dreamy, faded film, punchy, miniature, old film, silent movie, home video,
+green screen composite, film noir, dreamy, faded film, punchy, miniature, old film, silent movie, home video,
 underwater, pop art, floating card, sticker, bleach bypass, day for night). The user saves their
 own from the Effects panel: one effect (right-click its name) or the whole chain.
 
@@ -423,9 +451,8 @@ defaults, Copy / Paste of the chain (kept across projects) and "Save as preset�
 
 All of them except the timecode also run on the GPU (§ 5.1).
 
-**To do.** Timecode on the GPU (text); **light wrap** (the background bleeding over a keyed
-subject's edges), which needs the layers beneath while an effect only sees its own clip, so it
-belongs with the compositing modes; rolling-shutter correction in the stabilization;
+**To do.** Timecode on the GPU (text); a "blur behind" backdrop effect (frosted glass), which the
+light wrap's access to the picture beneath now allows; rolling-shutter correction in the stabilization;
 out-of-process **OFX** hosting to reuse purchased plug-ins (Boris FX, NewBlue…). Color (LUTs,
 linear pipeline, scopes) now has its own section, below.
 
@@ -674,9 +701,10 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (6 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
+**GPU = CPU tests** (7 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
-preview; the smooth cut on a real jump cut), 4 blend modes, before / after, motion blur, the 13 effects at full quality
+preview; the smooth cut on a real jump cut), the 26 blend modes of clips and tracks, clip
+opacity, the 4 kinds of track matte, the light wrap, before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and

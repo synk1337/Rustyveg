@@ -1123,12 +1123,20 @@ impl Timeline {
                 Kind::Video => row.track + 1,
                 Kind::Audio => st.doc.project.video_tracks.len() + row.track + 1,
             };
-            let name_clip = Rect::from_min_max(r.min, pos2(r.right() - 90.0, r.bottom()));
+            // Matte badge (video): the matte this track shows through, or "Matte" on a matte track.
+            let badge = if row.kind == Kind::Video { crate::compositing_ui::badge(&st.doc.project, row.track) } else { None };
+            let badge_rect = badge.as_ref().map(|(text, ..)| {
+                let w = painter.layout_no_wrap(text.clone(), FontId::proportional(10.5), TEXT).size().x + 8.0;
+                Rect::from_min_size(pos2(r.right() - 90.0 - w, r.top() + 7.0), vec2(w, 16.0))
+            });
+            let name_clip = Rect::from_min_max(r.min, pos2(badge_rect.map_or(r.right() - 90.0, |b| b.left() - 4.0), r.bottom()));
             painter.with_clip_rect(name_clip.intersect(painter.clip_rect())).text(pos2(r.left() + 12.0, r.top() + 14.0), Align2::LEFT_CENTER, format!("{number}  {name}"), FontId::proportional(13.0), TEXT);
             let detail = match row.kind {
                 Kind::Video => {
                     let t = &st.doc.project.video_tracks[row.track];
-                    tr!("Level {value}%", value = format!("{:.0}", t.opacity.value_at(st.cursor) * 100.0))
+                    let level = tr!("Level {value}%", value = format!("{:.0}", t.opacity.value_at(st.cursor) * 100.0));
+                    // A blend mode other than normal shows next to the level.
+                    if t.blend == rveg_engine::BlendMode::SourceAlpha { level } else { format!("{level} · {}", t.blend.label()) }
                 }
                 Kind::Audio => {
                     let t = &st.doc.project.audio_tracks[row.track];
@@ -1161,6 +1169,13 @@ impl Timeline {
             let mresp = ui.interact(mute, id.with("m"), Sense::click()).on_hover_text(tr!("Mute: the track no longer plays"));
             painter.rect_filled(mute, 3.0, if muted { Color32::from_rgb(200, 70, 60) } else { Color32::from_rgb(60, 64, 76) });
             painter.text(mute.center(), Align2::CENTER_CENTER, "M", FontId::proportional(12.0), TEXT);
+            if let (Some((text, tip, matte_track)), Some(b)) = (&badge, badge_rect) {
+                let matte_track = *matte_track;
+                let fill = if matte_track { Color32::from_rgb(120, 96, 40) } else { Color32::from_rgb(70, 84, 130) };
+                painter.rect_filled(b, 8.0, fill);
+                painter.text(b.center(), Align2::CENTER_CENTER, text, FontId::proportional(10.5), TEXT);
+                ui.interact(b, id.with("matte"), Sense::hover()).on_hover_text(tip.as_str());
+            }
             let fresp = ui.interact(fx_btn, id.with("fx"), Sense::click()).on_hover_text(tr!("Track FX (opens the Effects panel)"));
             painter.rect_filled(fx_btn, 3.0, if fx > 0 { Color32::from_rgb(70, 110, 70) } else { Color32::from_rgb(60, 64, 76) });
             painter.text(fx_btn.center(), Align2::CENTER_CENTER, "FX", FontId::proportional(11.0), TEXT);

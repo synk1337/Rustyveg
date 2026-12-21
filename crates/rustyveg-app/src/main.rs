@@ -9,6 +9,7 @@
 
 mod app;
 mod color_ui;
+mod compositing_ui;
 mod crash;
 mod dock;
 mod export_ui;

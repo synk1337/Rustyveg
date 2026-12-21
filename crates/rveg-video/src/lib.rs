@@ -11,7 +11,9 @@
 //! - [`optics`]: blurs, light and lens effects, computed in linear light;
 //! - [`distort`] and [`stylize`]: distortions (lens, twirl, waves, mirror…) and looks (grain,
 //!   damaged film, VHS, glitch, cartoon…);
-//! - [`keying`]: chroma and luma keys, crop with rounded corners, drop shadow and stroke;
+//! - [`keying`]: chroma and luma keys, crop with rounded corners, drop shadow and stroke, light
+//!   wrap;
+//! - [`blend`]: blend modes (multiply, screen, overlay…) between a layer and what lies beneath it;
 //! - [`color`]: color science (camera spaces, grading, curves, 3D LUTs);
 //! - [`secondary`]: secondary corrections (qualifier, windows) and correction layers;
 //! - [`matching`]: shot matching (color statistics, adjustments that bring a shot closer to a
@@ -21,6 +23,7 @@
 //! - [`generator`]: video sources and media generators (plug-ins);
 //! - [`gpu`]: the WGSL port of this renderer, run by the application's GPU engine.
 
+pub mod blend;
 pub mod color;
 pub mod distort;
 pub mod draw;

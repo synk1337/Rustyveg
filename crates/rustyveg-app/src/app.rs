@@ -123,6 +123,8 @@ pub struct State {
     pub fx_library: crate::fx_library::FxLibrary,
     /// Effects copied in the Effects panel (kept from one project to the next).
     pub fx_clipboard: Vec<rveg_core::PluginRef>,
+    /// Blend mode hovered in a menu, shown by the preview.
+    pub blend_hover: crate::compositing_ui::BlendHover,
     /// Edit tool of the timeline (toolbar, D / Shift+D / Ctrl+D), and the Normal tool's mode.
     pub tool: Tool,
     pub mode: Mode,
@@ -149,6 +151,7 @@ impl State {
             live_label: None,
             pancrop: None,
             fx_target: None,
+            blend_hover: None,
             tab_requests: Vec::new(),
             import: None,
             region: view.region,
@@ -597,7 +600,10 @@ impl App {
     /// at the cursor), `tdefault:KEY` (the default transition), `tadd` (what T does); video FX:
     /// `effects` (library tab), `fxsearch:TEXT`, `fxfav:KEY`, `fxsample` (thumbnails on the sample
     /// picture), `fxhover:KEY` (the preview shows a tile), `fxapply:KEY` (what a double-click on
-    /// it does). Paths must not contain spaces.
+    /// it does); compositing: `blend:MODE` (the selected clip, else the selected video track, in
+    /// that blend mode, e.g. `blend:screen`), `blendhover:MODE` (the preview shows it, as if
+    /// hovered), `trackmatte:N` (video track N, counted from 1, as the selected track's matte;
+    /// `trackmatte:Nluma`, `!` at the end inverts it). Paths must not contain spaces.
     fn with_setup(mut self, ctx: &egui::Context, setup: String) -> App {
         for token in setup.split_whitespace() {
             let (k, v) = token.split_once(':').unwrap_or((token, ""));
@@ -700,6 +706,8 @@ impl App {
                 "fxsample" => self.st.fx_library.preview_on_sample(),
                 "fxhover" => crate::fx_library::audition_key(&mut self.st, v),
                 "fxapply" => crate::fx_library::apply_key(&mut self.st, v),
+                "blend" | "blendhover" => crate::compositing_ui::automate(&mut self.st, k, v),
+                "trackmatte" => crate::compositing_ui::automate_matte(&mut self.st, v),
                 "stab" => self.st.stabilizing.request = self.st.selection.first().copied(),
                 "stabmode" => {
                     // stabmode:tripod (smooth), on the selected clip once analyzed.
@@ -1350,6 +1358,7 @@ impl App {
             }
         }
         crate::fx_library::audition_overlay(ui, &self.st, img);
+        crate::compositing_ui::hover_overlay(ui, &self.st, img);
         crate::fx_library::eyedropper_overlay(ui, &mut self.st, img);
         ui.add_space(5.0);
         self.transport(ui, frame);
@@ -1774,8 +1783,18 @@ impl eframe::App for App {
             Some(Pick::FxColor { target, index, .. }) => Some((target, index)),
             _ => None,
         };
-        match (entering, crate::fx_library::audition(&self.st, ctx.cumulative_frame_nr())) {
-            (Some((target, index)), _) => {
+        // A blend mode hovered in a menu: the preview shows it.
+        let blend = crate::compositing_ui::hovered(&self.st, ctx.cumulative_frame_nr());
+        match (entering, blend, crate::fx_library::audition(&self.st, ctx.cumulative_frame_nr())) {
+            (None, Some((key, target, mode)), _) => {
+                let base = &self.st.doc.project;
+                self.preview.set_content(revision ^ key, quality, || {
+                    let mut p = base.clone();
+                    crate::compositing_ui::set_mode(&mut p, target, mode);
+                    (Arc::new(p), rt)
+                });
+            }
+            (Some((target, index)), _, _) => {
                 use std::hash::{Hash, Hasher};
                 let mut h = std::collections::hash_map::DefaultHasher::new();
                 (target, index, "entering").hash(&mut h);
@@ -1786,7 +1805,7 @@ impl eframe::App for App {
                     (Arc::new(p), rt)
                 });
             }
-            (None, Some((key, target, pick))) => {
+            (None, None, Some((key, target, pick))) => {
                 let base = &self.st.doc.project;
                 self.preview.set_content(revision ^ key, quality, || {
                     let mut p = base.clone();
@@ -1794,7 +1813,7 @@ impl eframe::App for App {
                     (Arc::new(p), rt)
                 });
             }
-            (None, None) => self.preview.set_content(revision, quality, || (project, rt)),
+            (None, None, None) => self.preview.set_content(revision, quality, || (project, rt)),
         }
         let rate = self.st.doc.project.settings.frame_rate;
         let current = rate.frame_at(snap_to_frame(self.st.cursor, rate));

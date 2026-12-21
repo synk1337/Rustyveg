@@ -22,7 +22,8 @@ use rveg_video::secondary::MaskView;
 use rveg_video::transition::{CROSSFADE_ID, TransitionFx};
 use rveg_video::{CropRect, Frame, FxContext, Rgba, VideoFx, VideoSource};
 
-use crate::model::{BlendMode, Id, Project, ProjectSettings, Resample, VideoEvent, VideoTrack};
+use crate::model::{BlendMode, Id, Matte, MatteKind, Project, ProjectSettings, Resample, VideoEvent, VideoTrack};
+use rveg_video::blend;
 use crate::runtime::Runtime;
 
 /// Render quality: full for export, reduced for preview.
@@ -80,7 +81,14 @@ pub enum Node {
     Transition { a: Box<Node>, b: Box<Node>, fx: Option<Arc<dyn TransitionFx>>, params: ParamValues, progress: f32, ctx: FxContext },
         /// Opacity (fade-in and fade-out).
     Gain { input: Box<Node>, gain: f32 },
-        /// Tracks composited over black, from lowest to highest: (frame, opacity, mode).
+    /// An event mixed with what lies beneath its track (the layers below it in the stack) by
+    /// a blend mode, as a layer to lay normally ([`rveg_video::blend::layer_pixel`]).
+    Blend { input: Box<Node>, mode: BlendMode },
+    /// A track shown only where its matte says: the matte's alpha or brightness (`luma`),
+    /// `invert`ed if asked.
+    Matte { input: Box<Node>, matte: Box<Node>, luma: bool, invert: bool },
+        /// Tracks composited from lowest to highest, (frame, opacity, mode), then laid over black.
+    /// Each layer can read the picture of those beneath it (blend modes, light wrap).
     Stack { width: u32, height: u32, layers: Vec<(Node, f32, BlendMode)> },
         /// Before / after: the columns to the left of `x` come from `before`.
     Split { before: Box<Node>, after: Box<Node>, x: u32 },
@@ -287,14 +295,21 @@ pub fn plan_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Node {
     let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: q.mask_view.filter(|_| q.grades) };
     let hdr = project.settings.hdr.as_ref();
     let mut layers = Vec::new();
-    // From the bottom track to the top one.
+    // From the bottom track to the top one. A track that is another's matte is not shown.
     let solo = project.video_tracks.iter().any(|t| t.solo);
-    for track in project.video_tracks.iter().rev().filter(|t| t.plays(solo)) {
-        if let Some(mut layer) = plan_track(&c, track, t) {
-            if let Some(g) = track.grade.as_ref().filter(|g| g.enabled && c.grades) {
-                layer = graded(layer, grade_op(rt, g, t, ColorSpace::Rec709, hdr), c.view(GradeSlot::Track(track.id)));
+    for track in project.video_tracks.iter().rev().filter(|t| t.plays(solo) && !is_matte(project, t.id)) {
+        if let Some(mut layer) = plan_layer(&c, track, t) {
+            if let Some((m, matte)) = matte_of(project, track) {
+                // No picture on the matte track: nothing shows (everything, inverted).
+                let node = match plan_layer(&c, matte, t) {
+                    Some(n) => match matte.opacity.value_at(t).clamp(0.0, 1.0) {
+                        o if o < 1.0 => Node::Gain { input: n.boxed(), gain: o },
+                        _ => n,
+                    },
+                    None => Node::Fill { width, height, color: Rgba::TRANSPARENT },
+                };
+                layer = Node::Matte { input: layer.boxed(), matte: node.boxed(), luma: m.kind == MatteKind::Luma, invert: m.invert };
             }
-            layer = c.chain(&track.fx, layer, c.fx(t, c.scale));
             let opacity = track.opacity.value_at(t).clamp(0.0, 1.0);
             layers.push((layer, opacity, track.blend));
         }
@@ -304,6 +319,27 @@ pub fn plan_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Node {
         out = graded(out, grade_op(rt, g, t, ColorSpace::Rec709, hdr), c.view(GradeSlot::Output));
     }
     c.chain(&project.video_output_fx, out, c.fx(t, c.scale))
+}
+
+/// Picture of a track at time `t`, its grade and effects included (`None`: nothing there).
+fn plan_layer(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Node> {
+    let mut layer = plan_track(c, track, t)?;
+    if let Some(g) = track.grade.as_ref().filter(|g| g.enabled && c.grades) {
+        layer = graded(layer, grade_op(c.rt, g, t, ColorSpace::Rec709, c.project.settings.hdr.as_ref()), c.view(GradeSlot::Track(track.id)));
+    }
+    Some(c.chain(&track.fx, layer, c.fx(t, c.scale)))
+}
+
+/// Whether track `id` is the matte of another track (then it is not shown itself).
+pub fn is_matte(project: &Project, id: Id) -> bool {
+    project.video_tracks.iter().any(|t| t.id != id && t.matte.is_some_and(|m| m.track == id))
+}
+
+/// The matte of `track` and its track, if it is in the project and not muted (muting the matte
+/// track shows the track whole).
+pub fn matte_of<'a>(project: &'a Project, track: &VideoTrack) -> Option<(Matte, &'a VideoTrack)> {
+    let m = track.matte.filter(|m| m.track != track.id)?;
+    project.video_tracks.iter().find(|t| t.id == m.track && !t.muted).map(|t| (m, t))
 }
 
 /// Layer of a track at time `t`: an event, a transition, or nothing.
@@ -417,7 +453,19 @@ fn plan_event(c: &Ctx, e: &VideoEvent, t: Time) -> Node {
         None => (CropRect::fit(sw, sh, s.width as f64 / s.height as f64), false),
     };
     let placed = Node::Place { input: node.boxed(), rect: rect.scaled(k), stretch, width: c.width, height: c.height };
-    c.chain(after, placed, c.fx(local, c.scale))
+    composited(e, c.chain(after, placed, c.fx(local, c.scale)), local)
+}
+
+/// An event's opacity, then its blend mode, after its effects.
+fn composited(e: &VideoEvent, mut node: Node, local: Time) -> Node {
+    let opacity = e.opacity.value_at(local).clamp(0.0, 1.0);
+    if opacity < 1.0 {
+        node = Node::Gain { input: node.boxed(), gain: opacity };
+    }
+    if e.blend != BlendMode::SourceAlpha {
+        node = Node::Blend { input: node.boxed(), mode: e.blend };
+    }
+    node
 }
 
 /// Where a clip's chain reaches the framed picture: the first enabled effect that works on it
@@ -449,6 +497,12 @@ fn clamp_index(src: &dyn VideoSource, e: &VideoEvent, index: i64) -> i64 {
 
 /// Executes a render graph on the CPU: the reference engine.
 pub fn run(node: Node) -> Frame {
+    run_in(node, None)
+}
+
+/// [`run`] for a layer of a stack: `below` is the picture of the layers beneath it.
+fn run_in(node: Node, below: Option<&Frame>) -> Frame {
+    let run = |node: Node| run_in(node, below);
     match node {
         Node::Image(frame) => frame,
         Node::Fill { width, height, color } => Frame::filled(width, height, color),
@@ -460,11 +514,24 @@ pub fn run(node: Node) -> Frame {
         }
         Node::Fx { input, fx, params, ctx, mix, mask } => {
             let mut frame = run(*input);
-            rveg_video::fx::apply_masked(fx.as_ref(), &mut frame, &Params::new(fx.info().params, &params), &ctx, mix, mask.as_ref());
+            rveg_video::fx::apply_masked_over(fx.as_ref(), &mut frame, below, &Params::new(fx.info().params, &params), &ctx, mix, mask.as_ref());
             frame
         }
         Node::Stabilize { input, inverse } => rveg_video::stabilize::warp(&run(*input), &inverse),
         Node::Place { input, rect, stretch, width, height } => render_rect(&run(*input), &rect, stretch, width, height),
+        Node::Blend { input, mode } => {
+            let frame = run(*input);
+            match below {
+                Some(b) => blend::blended(&frame, b, mode),
+                None => frame,
+            }
+        }
+        Node::Matte { input, matte, luma, invert } => {
+            let mut frame = run(*input);
+            // The matte is a picture of its own, mixed with nothing beneath.
+            blend::cut_out(&mut frame, &run_in(*matte, None), luma, invert);
+            frame
+        }
         Node::Transition { a, b, fx, params, progress, ctx } => {
             let (fa, fb) = (run(*a), run(*b));
             match fx {
@@ -478,10 +545,13 @@ pub fn run(node: Node) -> Frame {
             frame
         }
         Node::Stack { width, height, layers } => {
-            let mut out = Frame::filled(width, height, Rgba::BLACK);
+            // Over nothing, so a blend mode on the lowest layer leaves it as it is; then over black.
+            let mut out = Frame::filled(width, height, Rgba::TRANSPARENT);
             for (node, opacity, mode) in layers {
-                composite(&mut out, &run(node), opacity, mode);
+                let layer = run_in(node, Some(&out));
+                blend::composite(&mut out, &layer, opacity, mode);
             }
+            out.map_in_place(|p| Rgba { a: 1.0, ..p });
             out
         }
         Node::Split { before, after, x } => {
@@ -507,28 +577,6 @@ pub fn run(node: Node) -> Frame {
             acc.map_in_place(|p| p.scale(1.0 / n));
             acc
         }
-    }
-}
-
-/// Composites `layer` onto `out` (everything is premultiplied; `out` is opaque).
-pub fn composite(out: &mut Frame, layer: &Frame, opacity: f32, mode: BlendMode) {
-    for (dst, src) in out.pixels_mut().iter_mut().zip(layer.pixels()) {
-        let s = src.scale(opacity);
-        if s.a <= 0.0 && mode != BlendMode::Add {
-            continue;
-        }
-        let d = *dst;
-        *dst = match mode {
-            BlendMode::SourceAlpha => s.over(d),
-            BlendMode::Add => Rgba { r: d.r + s.r, g: d.g + s.g, b: d.b + s.b, a: d.a },
-            BlendMode::Multiply => Rgba {
-                r: s.r * d.r + d.r * (1.0 - s.a),
-                g: s.g * d.g + d.g * (1.0 - s.a),
-                b: s.b * d.b + d.b * (1.0 - s.a),
-                a: d.a,
-            },
-            BlendMode::Screen => Rgba { r: s.r + d.r - s.r * d.r, g: s.g + d.g - s.g * d.g, b: s.b + d.b - s.b * d.b, a: d.a },
-        };
     }
 }
 
@@ -725,6 +773,82 @@ mod tests {
         assert!((at(&p) - 0.5).abs() < 1e-3);
         p.video_tracks[1].muted = true;
         assert!(at(&p) < 1e-3, "the only solo track is muted: nothing");
+    }
+
+    /// A clip's blend mode mixes it with the tracks below (not with black when there are none),
+    /// its opacity comes first, its track's mode after; old projects keep their track mode.
+    #[test]
+    fn clip_blend_modes_and_opacity_mix_with_the_tracks_below() {
+        let mut p = Project::new(settings());
+        let (grey, orange) = (solid(&mut p, [0.5, 0.5, 0.5, 1.0]), solid(&mut p, [1.0, 0.6, 0.2, 1.0]));
+        let ids: Vec<Id> = (0..4).map(|_| p.new_id()).collect();
+        let mut top = VideoTrack::new(ids[0], "Top");
+        let mut e = VideoEvent::new(ids[1], grey, Time::ZERO, s(2.0));
+        e.blend = BlendMode::Multiply;
+        top.add(e);
+        let mut bottom = VideoTrack::new(ids[2], "Bottom");
+        bottom.add(VideoEvent::new(ids[3], orange, Time::ZERO, s(1.0)));
+        p.video_tracks = vec![top, bottom];
+        let rt = Runtime::for_project(&p);
+        let at = |p: &Project, t: f64| render_at(p, &rt, s(t), Quality::FULL).get(1, 1);
+        let c = at(&p, 0.5);
+        assert!((c.r - 0.5).abs() < 1e-4 && (c.g - 0.3).abs() < 1e-4 && (c.b - 0.1).abs() < 1e-4, "grey × orange: {c:?}");
+        // Over nothing (the bottom clip has ended), a mode leaves the clip as it is.
+        assert!((at(&p, 1.5).r - 0.5).abs() < 1e-4);
+        // At 50 % opacity: halfway between the orange and the multiplied picture.
+        p.video_tracks[0].events[0].opacity = 0.5.into();
+        assert!((at(&p, 0.5).g - 0.45).abs() < 1e-4);
+        // Screen on the track after the clip's own mode: the multiplied picture, screened.
+        p.video_tracks[0].events[0].opacity = 1.0.into();
+        p.video_tracks[0].blend = BlendMode::Screen;
+        let g = 1.0 - (1.0 - 0.3f32) * (1.0 - 0.6);
+        assert!((at(&p, 0.5).g - g).abs() < 1e-4);
+        // An opaque clip at full opacity in normal mode writes nothing more in the project.
+        let json = serde_json::to_string(&p.video_tracks[0].events[0]).unwrap();
+        assert!(json.contains("\"blend\":\"multiply\"") && !json.contains("opacity"), "{json}");
+        // A track saved before the 26 modes and the mattes.
+        let mut saved = serde_json::to_value(VideoTrack::new(ids[0], "V")).unwrap();
+        assert!(saved.get("matte").is_none());
+        saved["blend"] = "screen".into();
+        let old: VideoTrack = serde_json::from_value(saved).unwrap();
+        assert_eq!((old.blend, old.matte), (BlendMode::Screen, None));
+    }
+
+    /// A track shows only where its matte track's picture says, alpha or brightness, inverted or
+    /// not; the matte track itself is hidden, and muting it shows the track whole.
+    #[test]
+    fn a_track_matte_cuts_out_the_track_and_hides_itself() {
+        let mut p = Project::new(settings());
+        let (white, red, blue) = (solid(&mut p, [1.0; 4]), solid(&mut p, [1.0, 0.0, 0.0, 1.0]), solid(&mut p, [0.0, 0.0, 1.0, 1.0]));
+        let ids: Vec<Id> = (0..6).map(|_| p.new_id()).collect();
+        // The matte: a white square on the left half of the frame, transparent elsewhere.
+        let mut matte = VideoTrack::new(ids[0], "Matte");
+        let left = PanCrop::new(Envelope::constant(rveg_video::CropRect::full(32, 18).zoom(0.5).centered_at(32.0, 9.0)));
+        matte.add(VideoEvent::new(ids[1], white, Time::ZERO, s(1.0)).with_pan_crop(left));
+        let mut fill = VideoTrack::new(ids[2], "Fill");
+        fill.add(VideoEvent::new(ids[3], red, Time::ZERO, s(1.0)));
+        fill.matte = Some(Matte { track: ids[0], kind: MatteKind::Alpha, invert: false });
+        let mut bottom = VideoTrack::new(ids[4], "Bottom");
+        bottom.add(VideoEvent::new(ids[5], blue, Time::ZERO, s(1.0)));
+        p.video_tracks = vec![matte, fill, bottom];
+        let rt = Runtime::for_project(&p);
+        let frame = |p: &Project| render_at(p, &rt, s(0.5), Quality::FULL);
+        let (inside, outside) = ((8, 9), (24, 9));
+        let f = frame(&p);
+        assert_eq!((f.get(inside.0, inside.1), f.get(outside.0, outside.1)), (Rgba::rgb(1.0, 0.0, 0.0), Rgba::rgb(0.0, 0.0, 1.0)), "red inside the matte, the blue track outside, no white");
+        p.video_tracks[1].matte.as_mut().unwrap().invert = true;
+        let f = frame(&p);
+        assert_eq!((f.get(inside.0, inside.1), f.get(outside.0, outside.1)), (Rgba::rgb(0.0, 0.0, 1.0), Rgba::rgb(1.0, 0.0, 0.0)));
+        // Brightness: the transparent part of the matte is black, so the same cut-out.
+        p.video_tracks[1].matte = Some(Matte { track: ids[0], kind: MatteKind::Luma, invert: false });
+        assert_eq!(frame(&p).get(outside.0, outside.1), Rgba::rgb(0.0, 0.0, 1.0));
+        assert!(is_matte(&p, ids[0]) && !is_matte(&p, ids[2]));
+        p.video_tracks[0].muted = true;
+        assert_eq!(frame(&p).get(outside.0, outside.1), Rgba::rgb(1.0, 0.0, 0.0), "matte muted: the track shows whole");
+        // The matte track gone: the track shows whole too.
+        p.video_tracks[0].muted = false;
+        p.video_tracks.remove(0);
+        assert_eq!(frame(&p).get(outside.0, outside.1), Rgba::rgb(1.0, 0.0, 0.0));
     }
 
     #[test]

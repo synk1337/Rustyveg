@@ -370,6 +370,10 @@ msgstr "所有这些特效按此顺序和这些设置，成为视频特效库中
 msgid "All tracks and markers"
 msgstr "所有轨道和标记"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Alpha"
+msgstr "Alpha"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Also correct"
 msgstr "同时校正"
@@ -639,6 +643,10 @@ msgstr "叶片"
 msgid "Bleach bypass"
 msgstr "漂白旁路"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Blend mode"
+msgstr "混合模式"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Blinds"
 msgstr "百叶窗"
@@ -743,7 +751,7 @@ msgstr "亮部"
 msgid "Bright areas first"
 msgstr "亮部优先"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/fx.rs
 msgid "Brightness"
 msgstr "亮度"
 
@@ -1141,11 +1149,11 @@ msgstr "对比前 / 后"
 msgid "Compare with the shaky clip"
 msgstr "与抖动的片段对比"
 
-#: crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/keying.rs
 msgid "Compositing"
 msgstr "合成"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Compositing mode"
 msgstr "合成模式"
 
@@ -2416,6 +2424,10 @@ msgstr "已选取灰色（按饱和度和亮度）。"
 msgid "Green"
 msgstr "绿色"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Green screen composite"
+msgstr "绿幕合成"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Group"
 msgstr "编组"
@@ -2586,6 +2598,14 @@ msgstr "水平"
 msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
 msgstr "将鼠标悬停在特效上即可在预览中查看。将其拖到片段、轨道头或轨道之外(视频输出)。右键：更多。"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
+msgstr "剪辑与下方轨道的混合方式，先于其轨道自身的模式。将鼠标悬停在模式上即可在预览中查看"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "How the track mixes with the tracks below it. Hover a mode to see it in the preview"
+msgstr "轨道与下方轨道的混合方式。将鼠标悬停在模式上即可在预览中查看"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "How to read the source: standard video, HDR, or your camera's log"
 msgstr "素材的读取方式：标准视频、HDR 或摄像机的 log"
@@ -2718,7 +2738,7 @@ msgstr "强烈烧灼"
 msgid "Intensity"
 msgstr "强度"
 
-#: crates/rustyveg-app/src/layers_ui.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Invert"
 msgstr "反转"
 
@@ -2749,6 +2769,14 @@ msgstr "选取颜色：色相、饱和度、亮度"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "它仍然生效；按 V 或 P（或使用轨道头菜单）可重新显示"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Its brightness: white shows, black hides"
+msgstr "亮度：白色显示，黑色隐藏"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Its transparency: where it has a picture"
+msgstr "透明度：有画面的地方"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Jog backward (trimming: left edge)"
@@ -2990,9 +3018,17 @@ msgstr "提升（黑色）、伽马（中间调）、增益（白色）、偏移
 msgid "Light"
 msgstr "光效"
 
+#: crates/rveg-video/src/keying.rs
+msgid "Light and shadow"
+msgstr "光与影"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Light leak"
 msgstr "漏光"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Light only"
+msgstr "仅光"
 
 #: crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Light rays"
@@ -3001,6 +3037,10 @@ msgstr "光线"
 #: crates/rveg-video/src/transition.rs
 msgid "Light sweep"
 msgstr "扫光"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Light wrap"
+msgstr "光线包裹"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Like Vegas Pro"
@@ -3260,9 +3300,17 @@ msgstr "匹配到“{name}”"
 msgid "Matching to “{name}”…"
 msgstr "正在匹配到“{name}”…"
 
-#: crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/keying.rs
 msgid "Matte"
 msgstr "遮罩"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Matte of {track}, muted: {track} shows whole"
+msgstr "{track} 的遮罩，已静音：{track} 完整显示"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Matte of {track}: hidden. Mute it to show {track} whole."
+msgstr "{track} 的遮罩：已隐藏。将其静音即可完整显示 {track}。"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Media added to the timeline"
@@ -3352,7 +3400,7 @@ msgstr "正在混合音频…"
 msgid "Mixing layout: mixer and audio FX"
 msgstr "混音布局：混音器和音频特效"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
 msgid "Mode"
 msgstr "模式"
 
@@ -3435,10 +3483,6 @@ msgstr "上移（较早应用）"
 #: crates/rustyveg-app/src/app.rs
 msgid "Move: drag the event (Shift: without snapping), also to another track"
 msgstr "移动：拖动事件（Shift：不吸附），也可拖到另一条轨道"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Multiply"
-msgstr "正片叠底"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
 msgid "Mute"
@@ -3664,13 +3708,13 @@ msgstr "噪点叠化"
 msgid "Noise gate"
 msgstr "噪声门"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "None"
+msgstr "无"
+
 #: crates/rveg-video/src/color.rs
 msgid "None (linear)"
 msgstr "无（线性）"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Normal (alpha)"
-msgstr "正常（Alpha）"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Normal playback rate"
@@ -4138,6 +4182,10 @@ msgstr "预览"
 #: crates/rustyveg-app/src/app.rs
 msgid "Preview (½)"
 msgstr "预览（½）"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Preview of the blend mode “{name}” · click it to apply it"
+msgstr "混合模式“{name}”预览 · 点击即可应用"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Preview of “{name}” · double-click the tile to apply it"
@@ -4957,10 +5005,6 @@ msgstr "示波器"
 msgid "Scratches"
 msgstr "划痕"
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Screen"
-msgstr "滤色"
-
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Search effects"
 msgstr "搜索特效"
@@ -5153,9 +5197,17 @@ msgstr "在预览中显示该图层影响的范围"
 msgid "Shown on the audio track that carries this video's audio"
 msgstr "显示在承载此视频音频的音频轨道上"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Shown through the matte of {track} ({kind})"
+msgstr "通过 {track} 的遮罩显示（{kind}）"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Showroom cube"
 msgstr "展厅立方体"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Shows this track only where another track's picture says: a title, a shape, a keyed subject. That track is hidden"
+msgstr "仅在另一轨道画面指定的位置显示此轨道：标题、形状、抠出的主体。该轨道会被隐藏"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Shrink edges"
@@ -5505,7 +5557,7 @@ msgstr "停止分析（Esc）：片段保持原样"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "停止跟踪（Esc）：保留已跟踪的帧"
 
-#: crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "强度"
 
@@ -5540,6 +5592,10 @@ msgstr "强缓动"
 #: crates/rveg-video/src/fx.rs
 msgid "Strong glow"
 msgstr "强辉光"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Strong light wrap"
+msgstr "强光线包裹"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Styles"
@@ -5929,6 +5985,10 @@ msgstr "轨道高度已恢复"
 msgid "Track level"
 msgstr "轨道级别"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Track matte"
+msgstr "轨道遮罩"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Track one frame backward"
 msgstr "向后跟踪一帧"
@@ -6272,7 +6332,7 @@ msgstr "视频输出特效"
 msgid "Video track"
 msgstr "视频轨道"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Video track {number}"
 msgstr "视频轨道 {number}"
 
@@ -6541,6 +6601,10 @@ msgstr "缩小"
 msgid "Zooms in just enough that the frame stays full; otherwise the edges show, transparent"
 msgstr "放大到刚好填满画面；否则边缘会以透明显示"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "alpha"
+msgstr "Alpha"
+
 #: crates/rveg-core/src/envelope.rs
 msgid "an envelope must have at least one point"
 msgstr "包络线必须至少有一个点"
@@ -6560,6 +6624,10 @@ msgstr "音频：{length} 秒，混音用时 {seconds} 秒，峰值 {peak} dBFS"
 #: crates/rustyveg-app/src/app.rs
 msgid "blue dots = adjust; double-click in the top strip = remove;"
 msgstr "蓝点 = 调整；在顶部条带中双击 = 移除；"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "brightness"
+msgstr "亮度"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "by default, like Vegas: smooth for video; audio: fast for fade-in, slow for fade-out, fast crossfade"
@@ -6724,6 +6792,14 @@ msgid ""
 msgstr ""
 "项目无效：\n"
 "  {errors}"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "inverted alpha"
+msgstr "反转 Alpha"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "inverted brightness"
+msgstr "反转亮度"
 
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
@@ -7479,10 +7555,165 @@ msgstr "📷 抓取预览"
 msgid "📷 Gallery"
 msgstr "📷 画廊"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"
 msgid "Add"
 msgstr "相加"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Color"
+msgstr "颜色"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Color burn"
+msgstr "颜色加深"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Color dodge"
+msgstr "颜色减淡"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Compares the two pictures (lining up shots, graphic looks)"
+msgstr "比较两个画面（对齐镜头、图形化风格）"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Contrast: mid-grey disappears, the rest lightens or darkens"
+msgstr "对比：中性灰消失，其余部分变亮或变暗"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Darken"
+msgstr "变暗"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Darkens: white disappears (shadows, textures, ink)"
+msgstr "变暗：白色消失（阴影、纹理、墨迹）"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Darker color"
+msgstr "深色"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Difference"
+msgstr "差值"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Divide"
+msgstr "划分"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Exclusion"
+msgstr "排除"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Hard light"
+msgstr "强光"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Hard mix"
+msgstr "实色混合"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Hue"
+msgstr "色相"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Lighten"
+msgstr "变亮"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Lightens: black disappears (light leaks, flares, fire, smoke)"
+msgstr "变亮：黑色消失（漏光、光晕、火焰、烟雾）"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Lighter color"
+msgstr "浅色"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Linear burn"
+msgstr "线性加深"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Linear light"
+msgstr "线性光"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Luminosity"
+msgstr "明度"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Multiply"
+msgstr "正片叠底"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Normal"
+msgstr "正常"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Overlay"
+msgstr "叠加"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Pin light"
+msgstr "点光"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Saturation"
+msgstr "饱和度"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Screen"
+msgstr "滤色"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Soft light"
+msgstr "柔光"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Subtract"
+msgstr "减去"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Takes one component of the layer: hue, saturation, color or brightness"
+msgstr "取图层的一个分量：色相、饱和度、颜色或明度"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "The layer over the picture, through its transparency"
+msgstr "图层叠在画面上，透过其透明部分"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Vivid light"
+msgstr "亮光"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgctxt "color wheel"

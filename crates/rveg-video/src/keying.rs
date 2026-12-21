@@ -4,6 +4,10 @@
 //! ([`VideoFx::framed`]): they reach past the clip's own edges, around a picture-in-picture or a
 //! cut-out subject, where other editors make you nest the clip first.
 //!
+//! The light wrap reads the picture beneath its layer ([`VideoFx::backdrop`]): the light of the
+//! background bleeds over the subject's edges, so a keyed subject sits in its new scene instead of
+//! looking cut out.
+//!
 //! Keys, shadows and strokes share one shape on the GPU ([`FxKernel::Layered`]): a plane made from
 //! the picture (the matte, the shape of the shadow or of the outline), grown or shrunk, blurred,
 //! then put back with the picture. [`layered`] is the same computation on the CPU.
@@ -373,11 +377,96 @@ impl VideoFx for Stroke {
     }
 }
 
+plugin!(LightWrap, "rveg.light_wrap", n_("Light wrap"), COMPOSITING, [
+    ParamSpec::float("width", n_("Width"), "px", 1.0, 200.0, 30.0),
+    ParamSpec::float("strength", n_("Strength"), "%", 0.0, 100.0, 60.0),
+    ParamSpec::choice("mode", n_("Mode"), &[n_("Light only"), n_("Light and shadow")], 0),
+]);
+
+impl LightWrap {
+    /// Blur of the plane (render pixels), strength (0..1), and whether only the light comes over.
+    fn settings(p: &Params, ctx: &FxContext) -> (f32, f32, bool) {
+        let sigma = (p.float("width", ctx.time) * ctx.scale / 2.0).max(0.2);
+        (sigma, p.float("strength", ctx.time) / 100.0, p.choice("mode") == 0)
+    }
+}
+
+/// The picture `s` lit at its edges by `b`, the blurred plane: the colors beneath in its color
+/// channels, the picture's alpha blurred in its alpha (`fx_wrap`). The wrap is strongest at the
+/// edge (where the blurred alpha is one half) and fades inward.
+fn wrap(s: Rgba, b: Rgba, strength: f32, light_only: bool) -> Rgba {
+    if s.a <= 0.0 {
+        return s;
+    }
+    let w = (2.0 * strength * (1.0 - b.a)).clamp(0.0, 1.0);
+    let f = |c: f32, bg: f32| if light_only { c + w * bg * (s.a - c) } else { c + w * (s.a * bg - c) };
+    Rgba { r: f(s.r, b.r), g: f(s.g, b.g), b: f(s.b, b.b), a: s.a }
+}
+
+impl VideoFx for LightWrap {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn framed(&self) -> bool {
+        true
+    }
+    fn backdrop(&self) -> bool {
+        true
+    }
+    /// Alone, without a picture beneath: nothing to wrap.
+    fn apply(&self, _frame: &mut Frame, _p: &Params, _ctx: &FxContext) {}
+    fn apply_over(&self, frame: &mut Frame, below: &Frame, p: &Params, ctx: &FxContext) {
+        if frame.size() != below.size() {
+            return;
+        }
+        let (sigma, strength, light_only) = Self::settings(p, ctx);
+        let (w, h) = frame.size();
+        // The colors beneath, with the picture's alpha (`fx_wrap_plane`), blurred together.
+        let mut plane = par_frame(w, h, |x, y| Rgba { a: frame.get(x, y).a, ..below.get(x, y) });
+        if sigma > 0.15 {
+            plane = gaussian_blur(&plane, sigma);
+        }
+        for (s, b) in frame.pixels_mut().iter_mut().zip(plane.pixels()) {
+            *s = wrap(*s, *b, strength, light_only);
+        }
+    }
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
+        let (sigma, strength, light_only) = Self::settings(p, ctx);
+        Some(FxKernel::Backdrop { make: ("fx_wrap_plane", vec![]), sigma, join: ("fx_wrap", vec![strength, if light_only { 1.0 } else { 0.0 }]) })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use rveg_core::params::values;
     use rveg_core::{ParamValue, ParamValues, Time};
+
+    /// The light of the background comes over the subject's edges, not into its middle nor
+    /// around it; alone, the effect changes nothing.
+    #[test]
+    fn the_light_wrap_lights_the_edges_from_the_background() {
+        let subject = card();
+        let below = Frame::filled(60, 60, Rgba::rgb(1.0, 0.9, 0.4));
+        let mut f = subject.clone();
+        // A wrap narrower than the 20-pixel subject.
+        let p = values([("width", 6.0.into())]);
+        let ctx = FxContext::at(Time::ZERO);
+        LightWrap.apply_over(&mut f, &below, &Params::new(LightWrap.info().params, &p), &ctx);
+        let (edge, middle, outside) = ((20, 30), (30, 30), (5, 30));
+        let lift = |(x, y): (u32, u32)| f.get(x, y).r - subject.get(x, y).r;
+        assert!(lift(edge) > 0.05, "the edge takes the light: {}", lift(edge));
+        assert!(lift(middle) < lift(edge) * 0.5, "less in the middle");
+        assert_eq!(f.get(outside.0, outside.1), Rgba::TRANSPARENT, "nothing around the subject");
+        assert_eq!(f.get(edge.0, edge.1).a, 1.0);
+        // Over black, only the light comes: nothing changes.
+        let mut dark = subject.clone();
+        LightWrap.apply_over(&mut dark, &Frame::filled(60, 60, Rgba::BLACK), &Params::new(LightWrap.info().params, &p), &ctx);
+        assert_eq!(dark.pixels(), subject.pixels());
+        let mut alone = subject.clone();
+        run(&LightWrap, &mut alone, &p);
+        assert_eq!(alone.pixels(), subject.pixels());
+    }
 
     fn run(fx: &dyn VideoFx, frame: &mut Frame, v: &ParamValues) {
         fx.apply(frame, &Params::new(fx.info().params, v), &FxContext::at(Time::ZERO));

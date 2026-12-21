@@ -369,6 +369,10 @@ msgstr "Bu efektlerin tümü, bu sırayla ve bu ayarlarla, Video efektleri kitap
 msgid "All tracks and markers"
 msgstr "Tüm parçalar ve işaretçiler"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Alpha"
+msgstr "Alfa"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Also correct"
 msgstr "Ayrıca düzelt"
@@ -639,6 +643,10 @@ msgstr "Kanatlar"
 msgid "Bleach bypass"
 msgstr "Bleach bypass"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Blend mode"
+msgstr "Karışım modu"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Blinds"
 msgstr "Jaluzi"
@@ -743,7 +751,7 @@ msgstr "Açık alanlar"
 msgid "Bright areas first"
 msgstr "Önce parlak alanlar"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/fx.rs
 msgid "Brightness"
 msgstr "Parlaklık"
 
@@ -1143,11 +1151,11 @@ msgstr "Önce / sonra karşılaştır"
 msgid "Compare with the shaky clip"
 msgstr "Titrek klip ile karşılaştır"
 
-#: crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/keying.rs
 msgid "Compositing"
 msgstr "Kompozit"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Compositing mode"
 msgstr "Birleştirme modu"
 
@@ -2421,6 +2429,10 @@ msgstr "Gri ayrıldı (doygunluk ve luminansa göre)."
 msgid "Green"
 msgstr "Yeşil"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Green screen composite"
+msgstr "Yeşil perde kompoziti"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Group"
 msgstr "Grupla"
@@ -2591,6 +2603,14 @@ msgstr "Yatay"
 msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
 msgstr "Önizlemede görmek için bir efektin üzerine gelin. Bir klibe, parça başlığına veya parçaların dışına (video çıkışı) sürükleyin. Sağ tık: daha fazlası."
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
+msgstr "Klibin alttaki parçalarla nasıl karıştığı, kendi parçasının modundan önce. Önizlemede görmek için bir modun üzerine gelin"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "How the track mixes with the tracks below it. Hover a mode to see it in the preview"
+msgstr "Parçanın alttaki parçalarla nasıl karıştığı. Önizlemede görmek için bir modun üzerine gelin"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "How to read the source: standard video, HDR, or your camera's log"
 msgstr "Kaynağın nasıl okunacağı: standart video, HDR veya kameranızın log biçimi"
@@ -2723,7 +2743,7 @@ msgstr "Yoğun yanık"
 msgid "Intensity"
 msgstr "Yoğunluk"
 
-#: crates/rustyveg-app/src/layers_ui.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Invert"
 msgstr "Ters çevir"
 
@@ -2754,6 +2774,14 @@ msgstr "Bir rengi ayır: ton, doygunluk, luminans"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "Çalışmaya devam eder; V veya P (ya da parça başlığı menüsü) onu yeniden gösterir"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Its brightness: white shows, black hides"
+msgstr "Parlaklığı: beyaz gösterir, siyah gizler"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Its transparency: where it has a picture"
+msgstr "Saydamlığı: görüntü olan yerler"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Jog backward (trimming: left edge)"
@@ -2995,9 +3023,17 @@ msgstr "Lift (siyahlar), gamma (orta tonlar), gain (beyazlar), offset (her şey)
 msgid "Light"
 msgstr "Işık"
 
+#: crates/rveg-video/src/keying.rs
+msgid "Light and shadow"
+msgstr "Işık ve gölge"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Light leak"
 msgstr "Işık sızıntısı"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Light only"
+msgstr "Yalnızca ışık"
 
 #: crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Light rays"
@@ -3006,6 +3042,10 @@ msgstr "Işık huzmeleri"
 #: crates/rveg-video/src/transition.rs
 msgid "Light sweep"
 msgstr "Işık taraması"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Light wrap"
+msgstr "Işık sarma"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Like Vegas Pro"
@@ -3267,9 +3307,17 @@ msgstr "“{name}” ile eşleştir"
 msgid "Matching to “{name}”…"
 msgstr "“{name}” ile eşleştiriliyor…"
 
-#: crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/keying.rs
 msgid "Matte"
 msgstr "Maske"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Matte of {track}, muted: {track} shows whole"
+msgstr "{track} maskesi, sessiz: {track} tamamen görünür"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Matte of {track}: hidden. Mute it to show {track} whole."
+msgstr "{track} maskesi: gizli. {track} parçasını tamamen göstermek için bunu sessize alın."
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Media added to the timeline"
@@ -3359,7 +3407,7 @@ msgstr "Ses miksleniyor…"
 msgid "Mixing layout: mixer and audio FX"
 msgstr "Miks yerleşimi: mikser ve ses efektleri"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
 msgid "Mode"
 msgstr "Mod"
 
@@ -3442,10 +3490,6 @@ msgstr "Yukarı taşı (daha önce uygulanır)"
 #: crates/rustyveg-app/src/app.rs
 msgid "Move: drag the event (Shift: without snapping), also to another track"
 msgstr "Taşı: klibi sürükleyin (Shift: yaslamadan), başka bir parçaya da"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Multiply"
-msgstr "Çarp"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
 msgid "Mute"
@@ -3671,13 +3715,13 @@ msgstr "Gürültülü erime"
 msgid "Noise gate"
 msgstr "Gürültü kapısı"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "None"
+msgstr "Yok"
+
 #: crates/rveg-video/src/color.rs
 msgid "None (linear)"
 msgstr "Yok (doğrusal)"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Normal (alpha)"
-msgstr "Normal (alfa)"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Normal playback rate"
@@ -4148,6 +4192,10 @@ msgstr "Önizle"
 #: crates/rustyveg-app/src/app.rs
 msgid "Preview (½)"
 msgstr "Önizleme (½)"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Preview of the blend mode “{name}” · click it to apply it"
+msgstr "“{name}” karışım modunun önizlemesi · uygulamak için tıklayın"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Preview of “{name}” · double-click the tile to apply it"
@@ -4973,10 +5021,6 @@ msgstr "Skoplar"
 msgid "Scratches"
 msgstr "Çizikler"
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Screen"
-msgstr "Ekran"
-
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Search effects"
 msgstr "Efekt ara"
@@ -5169,9 +5213,17 @@ msgstr "Katmanın neyi etkilediğini önizlemede göster"
 msgid "Shown on the audio track that carries this video's audio"
 msgstr "Bu videonun sesini taşıyan ses parçasında gösterilir"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Shown through the matte of {track} ({kind})"
+msgstr "{track} maskesi üzerinden gösterilir ({kind})"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Showroom cube"
 msgstr "Vitrin küpü"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Shows this track only where another track's picture says: a title, a shape, a keyed subject. That track is hidden"
+msgstr "Bu parçayı yalnızca başka bir parçanın görüntüsünün gösterdiği yerde gösterir: bir başlık, bir şekil, dekupe edilmiş bir özne. O parça gizlenir"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Shrink edges"
@@ -5521,7 +5573,7 @@ msgstr "Analizi durdur (Esc): klip olduğu gibi kalır"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "İzlemeyi durdur (Esc): izlenmiş kareler korunur"
 
-#: crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "Güç"
 
@@ -5556,6 +5608,10 @@ msgstr "Güçlü yumuşatma"
 #: crates/rveg-video/src/fx.rs
 msgid "Strong glow"
 msgstr "Güçlü parıltı"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Strong light wrap"
+msgstr "Güçlü ışık sarma"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Styles"
@@ -5945,6 +6001,10 @@ msgstr "Parça yüksekliği geri yüklendi"
 msgid "Track level"
 msgstr "Parça seviyesi"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Track matte"
+msgstr "Parça maskesi"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Track one frame backward"
 msgstr "Bir kare geriye izle"
@@ -6291,7 +6351,7 @@ msgstr "Video çıkış efektleri"
 msgid "Video track"
 msgstr "Video parçası"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Video track {number}"
 msgstr "Video parçası {number}"
 
@@ -6561,6 +6621,10 @@ msgstr "Uzaklaştır"
 msgid "Zooms in just enough that the frame stays full; otherwise the edges show, transparent"
 msgstr "Kare dolu kalacak kadar yakınlaştırır; aksi halde kenarlar saydam olarak görünür"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "alpha"
+msgstr "alfa"
+
 #: crates/rveg-core/src/envelope.rs
 msgid "an envelope must have at least one point"
 msgstr "bir zarfın en az bir noktası olmalıdır"
@@ -6580,6 +6644,10 @@ msgstr "ses: {length} sn miksaj ({seconds} sn sürdü), tepe {peak} dBFS"
 #: crates/rustyveg-app/src/app.rs
 msgid "blue dots = adjust; double-click in the top strip = remove;"
 msgstr "mavi noktalar = ayarla; üst şeritte çift tık = kaldır;"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "brightness"
+msgstr "parlaklık"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "by default, like Vegas: smooth for video; audio: fast for fade-in, slow for fade-out, fast crossfade"
@@ -6744,6 +6812,14 @@ msgid ""
 msgstr ""
 "geçersiz proje:\n"
 "  {errors}"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "inverted alpha"
+msgstr "ters alfa"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "inverted brightness"
+msgstr "ters parlaklık"
 
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
@@ -7533,10 +7609,165 @@ msgstr "📷 Önizlemeyi yakala"
 msgid "📷 Gallery"
 msgstr "📷 Galeri"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"
 msgid "Add"
 msgstr "Toplama"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Color"
+msgstr "Renk"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Color burn"
+msgstr "Renk yanması"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Color dodge"
+msgstr "Renk soldurma"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Compares the two pictures (lining up shots, graphic looks)"
+msgstr "İki görüntüyü karşılaştırır (çekimleri hizalama, grafik görünümler)"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Contrast: mid-grey disappears, the rest lightens or darkens"
+msgstr "Kontrast: orta gri kaybolur, gerisi aydınlanır ya da koyulaşır"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Darken"
+msgstr "Koyulaştır"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Darkens: white disappears (shadows, textures, ink)"
+msgstr "Koyulaştırır: beyaz kaybolur (gölgeler, dokular, mürekkep)"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Darker color"
+msgstr "Daha koyu renk"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Difference"
+msgstr "Fark"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Divide"
+msgstr "Böl"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Exclusion"
+msgstr "Dışlama"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Hard light"
+msgstr "Sert ışık"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Hard mix"
+msgstr "Sert karışım"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Hue"
+msgstr "Ton"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Lighten"
+msgstr "Aydınlat"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Lightens: black disappears (light leaks, flares, fire, smoke)"
+msgstr "Aydınlatır: siyah kaybolur (ışık sızıntıları, parlamalar, ateş, duman)"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Lighter color"
+msgstr "Daha açık renk"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Linear burn"
+msgstr "Doğrusal yanma"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Linear light"
+msgstr "Doğrusal ışık"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Luminosity"
+msgstr "Parlaklık"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Multiply"
+msgstr "Çoğalt"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Normal"
+msgstr "Normal"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Overlay"
+msgstr "Kaplama"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Pin light"
+msgstr "Noktasal ışık"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Saturation"
+msgstr "Doygunluk"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Screen"
+msgstr "Ekran"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Soft light"
+msgstr "Yumuşak ışık"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Subtract"
+msgstr "Çıkar"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Takes one component of the layer: hue, saturation, color or brightness"
+msgstr "Katmanın bir bileşenini alır: ton, doygunluk, renk ya da parlaklık"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "The layer over the picture, through its transparency"
+msgstr "Katman, saydamlığı üzerinden görüntünün üstünde"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Vivid light"
+msgstr "Canlı ışık"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgctxt "color wheel"

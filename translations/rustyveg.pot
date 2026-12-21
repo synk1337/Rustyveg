@@ -330,6 +330,10 @@ msgstr ""
 msgid "All tracks and markers"
 msgstr ""
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Alpha"
+msgstr ""
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Also correct"
 msgstr ""
@@ -600,6 +604,10 @@ msgstr ""
 msgid "Bleach bypass"
 msgstr ""
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Blend mode"
+msgstr ""
+
 #: crates/rveg-video/src/transition.rs
 msgid "Blinds"
 msgstr ""
@@ -704,7 +712,7 @@ msgstr ""
 msgid "Bright areas first"
 msgstr ""
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/fx.rs
 msgid "Brightness"
 msgstr ""
 
@@ -1104,11 +1112,11 @@ msgstr ""
 msgid "Compare with the shaky clip"
 msgstr ""
 
-#: crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/keying.rs
 msgid "Compositing"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Compositing mode"
 msgstr ""
 
@@ -2382,6 +2390,10 @@ msgstr ""
 msgid "Green"
 msgstr ""
 
+#: crates/rveg-video/src/fx.rs
+msgid "Green screen composite"
+msgstr ""
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Group"
 msgstr ""
@@ -2549,6 +2561,14 @@ msgstr ""
 msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
 msgstr ""
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
+msgstr ""
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "How the track mixes with the tracks below it. Hover a mode to see it in the preview"
+msgstr ""
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "How to read the source: standard video, HDR, or your camera's log"
 msgstr ""
@@ -2681,7 +2701,7 @@ msgstr ""
 msgid "Intensity"
 msgstr ""
 
-#: crates/rustyveg-app/src/layers_ui.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Invert"
 msgstr ""
 
@@ -2711,6 +2731,14 @@ msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
+msgstr ""
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Its brightness: white shows, black hides"
+msgstr ""
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Its transparency: where it has a picture"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
@@ -2953,8 +2981,16 @@ msgstr ""
 msgid "Light"
 msgstr ""
 
+#: crates/rveg-video/src/keying.rs
+msgid "Light and shadow"
+msgstr ""
+
 #: crates/rveg-video/src/transition.rs
 msgid "Light leak"
+msgstr ""
+
+#: crates/rveg-video/src/keying.rs
+msgid "Light only"
 msgstr ""
 
 #: crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
@@ -2963,6 +2999,10 @@ msgstr ""
 
 #: crates/rveg-video/src/transition.rs
 msgid "Light sweep"
+msgstr ""
+
+#: crates/rveg-video/src/keying.rs
+msgid "Light wrap"
 msgstr ""
 
 #: crates/rustyveg-app/src/dock.rs
@@ -3225,8 +3265,16 @@ msgstr ""
 msgid "Matching to “{name}”…"
 msgstr ""
 
-#: crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/keying.rs
 msgid "Matte"
+msgstr ""
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Matte of {track}, muted: {track} shows whole"
+msgstr ""
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Matte of {track}: hidden. Mute it to show {track} whole."
 msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
@@ -3317,7 +3365,7 @@ msgstr ""
 msgid "Mixing layout: mixer and audio FX"
 msgstr ""
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
 msgid "Mode"
 msgstr ""
 
@@ -3399,10 +3447,6 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Move: drag the event (Shift: without snapping), also to another track"
-msgstr ""
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Multiply"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
@@ -3629,12 +3673,12 @@ msgstr ""
 msgid "Noise gate"
 msgstr ""
 
-#: crates/rveg-video/src/color.rs
-msgid "None (linear)"
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "None"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Normal (alpha)"
+#: crates/rveg-video/src/color.rs
+msgid "None (linear)"
 msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
@@ -4103,6 +4147,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Preview (½)"
+msgstr ""
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Preview of the blend mode “{name}” · click it to apply it"
 msgstr ""
 
 #: crates/rustyveg-app/src/fx_library.rs
@@ -4917,10 +4965,6 @@ msgstr ""
 msgid "Scratches"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Screen"
-msgstr ""
-
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Search effects"
 msgstr ""
@@ -5113,8 +5157,16 @@ msgstr ""
 msgid "Shown on the audio track that carries this video's audio"
 msgstr ""
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Shown through the matte of {track} ({kind})"
+msgstr ""
+
 #: crates/rveg-video/src/transition.rs
 msgid "Showroom cube"
+msgstr ""
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Shows this track only where another track's picture says: a title, a shape, a keyed subject. That track is hidden"
 msgstr ""
 
 #: crates/rveg-video/src/keying.rs
@@ -5465,7 +5517,7 @@ msgstr ""
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr ""
 
-#: crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr ""
 
@@ -5499,6 +5551,10 @@ msgstr ""
 
 #: crates/rveg-video/src/fx.rs
 msgid "Strong glow"
+msgstr ""
+
+#: crates/rveg-video/src/fx.rs
+msgid "Strong light wrap"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -5889,6 +5945,10 @@ msgstr ""
 msgid "Track level"
 msgstr ""
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Track matte"
+msgstr ""
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Track one frame backward"
 msgstr ""
@@ -6235,7 +6295,7 @@ msgstr ""
 msgid "Video track"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Video track {number}"
 msgstr ""
 
@@ -6505,6 +6565,10 @@ msgstr ""
 msgid "Zooms in just enough that the frame stays full; otherwise the edges show, transparent"
 msgstr ""
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "alpha"
+msgstr ""
+
 #: crates/rveg-core/src/envelope.rs
 msgid "an envelope must have at least one point"
 msgstr ""
@@ -6523,6 +6587,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
 msgid "blue dots = adjust; double-click in the top strip = remove;"
+msgstr ""
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "brightness"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
@@ -6685,6 +6753,14 @@ msgstr ""
 msgid ""
 "invalid project:\n"
 "  {errors}"
+msgstr ""
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "inverted alpha"
+msgstr ""
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "inverted brightness"
 msgstr ""
 
 #: crates/rveg-video/src/color.rs
@@ -7473,9 +7549,164 @@ msgstr ""
 msgid "📷 Gallery"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"
 msgid "Add"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Color"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Color burn"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Color dodge"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Compares the two pictures (lining up shots, graphic looks)"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Contrast: mid-grey disappears, the rest lightens or darkens"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Darken"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Darkens: white disappears (shadows, textures, ink)"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Darker color"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Difference"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Divide"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Exclusion"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Hard light"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Hard mix"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Hue"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Lighten"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Lightens: black disappears (light leaks, flares, fire, smoke)"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Lighter color"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Linear burn"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Linear light"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Luminosity"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Multiply"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Normal"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Overlay"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Pin light"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Saturation"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Screen"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Soft light"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Subtract"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Takes one component of the layer: hue, saturation, color or brightness"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "The layer over the picture, through its transparency"
+msgstr ""
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Vivid light"
 msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs

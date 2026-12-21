@@ -361,6 +361,10 @@ msgstr "これらのエフェクトすべてが、この順序と設定のまま
 msgid "All tracks and markers"
 msgstr "すべてのトラックとマーカー"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Alpha"
+msgstr "アルファ"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Also correct"
 msgstr "さらに補正"
@@ -630,6 +634,10 @@ msgstr "羽根の数"
 msgid "Bleach bypass"
 msgstr "ブリーチバイパス"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Blend mode"
+msgstr "描画モード"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Blinds"
 msgstr "ブラインド"
@@ -734,7 +742,7 @@ msgstr "明るい部分"
 msgid "Bright areas first"
 msgstr "明るい部分から"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/fx.rs
 msgid "Brightness"
 msgstr "明るさ"
 
@@ -1132,11 +1140,11 @@ msgstr "適用前 / 適用後を比較"
 msgid "Compare with the shaky clip"
 msgstr "手ぶれのあるクリップと比較"
 
-#: crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/keying.rs
 msgid "Compositing"
 msgstr "合成"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Compositing mode"
 msgstr "合成モード"
 
@@ -2407,6 +2415,10 @@ msgstr "グレーを分離しました（彩度と輝度で判定）。"
 msgid "Green"
 msgstr "緑"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Green screen composite"
+msgstr "グリーンバック合成"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Group"
 msgstr "グループ化"
@@ -2577,6 +2589,14 @@ msgstr "水平"
 msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
 msgstr "エフェクトにカーソルを合わせるとプレビューに表示されます。クリップ、トラックヘッダー、またはトラックの外(ビデオ出力)にドラッグします。右クリック：その他。"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
+msgstr "クリップを下のトラックとどう合成するか（トラック自体のモードより前）。モードにカーソルを合わせるとプレビューで確認できます"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "How the track mixes with the tracks below it. Hover a mode to see it in the preview"
+msgstr "トラックを下のトラックとどう合成するか。モードにカーソルを合わせるとプレビューで確認できます"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "How to read the source: standard video, HDR, or your camera's log"
 msgstr "ソースの解釈方法：標準ビデオ、HDR、またはカメラの Log"
@@ -2709,7 +2729,7 @@ msgstr "強いバーン"
 msgid "Intensity"
 msgstr "強度"
 
-#: crates/rustyveg-app/src/layers_ui.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Invert"
 msgstr "反転"
 
@@ -2740,6 +2760,14 @@ msgstr "色を分離：色相、彩度、輝度"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "効果は引き続き適用されます。V または P（またはトラックヘッダーのメニュー）で再表示できます"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Its brightness: white shows, black hides"
+msgstr "明るさ：白で表示、黒で非表示"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Its transparency: where it has a picture"
+msgstr "透明度：画像がある部分"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Jog backward (trimming: left edge)"
@@ -2981,9 +3009,17 @@ msgstr "リフト（黒）、ガンマ（ミッドトーン）、ゲイン（白
 msgid "Light"
 msgstr "ライト"
 
+#: crates/rveg-video/src/keying.rs
+msgid "Light and shadow"
+msgstr "光と影"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Light leak"
 msgstr "ライトリーク"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Light only"
+msgstr "光のみ"
 
 #: crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Light rays"
@@ -2992,6 +3028,10 @@ msgstr "光線"
 #: crates/rveg-video/src/transition.rs
 msgid "Light sweep"
 msgstr "ライトスイープ"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Light wrap"
+msgstr "ライトラップ"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Like Vegas Pro"
@@ -3251,9 +3291,17 @@ msgstr "「{name}」にマッチ"
 msgid "Matching to “{name}”…"
 msgstr "「{name}」にマッチ中…"
 
-#: crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/keying.rs
 msgid "Matte"
 msgstr "マット"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Matte of {track}, muted: {track} shows whole"
+msgstr "{track} のマット（ミュート中）：{track} は全体が表示されます"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Matte of {track}: hidden. Mute it to show {track} whole."
+msgstr "{track} のマット：非表示です。ミュートすると {track} が全体表示されます。"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Media added to the timeline"
@@ -3343,7 +3391,7 @@ msgstr "オーディオをミックス中…"
 msgid "Mixing layout: mixer and audio FX"
 msgstr "ミキシング用レイアウト：ミキサーとオーディオ FX"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
 msgid "Mode"
 msgstr "モード"
 
@@ -3426,10 +3474,6 @@ msgstr "上へ移動（先に適用）"
 #: crates/rustyveg-app/src/app.rs
 msgid "Move: drag the event (Shift: without snapping), also to another track"
 msgstr "移動：イベントをドラッグ（Shift：スナップなし）。別のトラックへも移動できます"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Multiply"
-msgstr "乗算"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
 msgid "Mute"
@@ -3655,13 +3699,13 @@ msgstr "ノイズディゾルブ"
 msgid "Noise gate"
 msgstr "ノイズゲート"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "None"
+msgstr "なし"
+
 #: crates/rveg-video/src/color.rs
 msgid "None (linear)"
 msgstr "なし（リニア）"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Normal (alpha)"
-msgstr "通常（アルファ）"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Normal playback rate"
@@ -4129,6 +4173,10 @@ msgstr "プレビュー"
 #: crates/rustyveg-app/src/app.rs
 msgid "Preview (½)"
 msgstr "プレビュー（½）"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Preview of the blend mode “{name}” · click it to apply it"
+msgstr "描画モード「{name}」のプレビュー · クリックして適用"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Preview of “{name}” · double-click the tile to apply it"
@@ -4948,10 +4996,6 @@ msgstr "スコープ"
 msgid "Scratches"
 msgstr "傷"
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Screen"
-msgstr "スクリーン"
-
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Search effects"
 msgstr "エフェクトを検索"
@@ -5144,9 +5188,17 @@ msgstr "レイヤーが影響する部分をプレビューに表示"
 msgid "Shown on the audio track that carries this video's audio"
 msgstr "このビデオのオーディオを含むオーディオトラックに表示されます"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Shown through the matte of {track} ({kind})"
+msgstr "{track} のマットを通して表示（{kind}）"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Showroom cube"
 msgstr "ショールームキューブ"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Shows this track only where another track's picture says: a title, a shape, a keyed subject. That track is hidden"
+msgstr "別のトラックの画像が示す部分だけにこのトラックを表示します：タイトル、図形、キーで抜いた被写体など。そのトラックは非表示になります"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Shrink edges"
@@ -5496,7 +5548,7 @@ msgstr "解析を停止（Esc）：クリップはそのままです"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "トラッキングを停止（Esc）：トラッキング済みのフレームは保持されます"
 
-#: crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "強さ"
 
@@ -5531,6 +5583,10 @@ msgstr "強いイーズ"
 #: crates/rveg-video/src/fx.rs
 msgid "Strong glow"
 msgstr "強いグロー"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Strong light wrap"
+msgstr "強いライトラップ"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Styles"
@@ -5920,6 +5976,10 @@ msgstr "トラックの高さを元に戻しました"
 msgid "Track level"
 msgstr "トラックレベル"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "Track matte"
+msgstr "トラックマット"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Track one frame backward"
 msgstr "1フレーム後方へトラッキング"
@@ -6263,7 +6323,7 @@ msgstr "ビデオ出力 FX"
 msgid "Video track"
 msgstr "ビデオトラック"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Video track {number}"
 msgstr "ビデオトラック {number}"
 
@@ -6532,6 +6592,10 @@ msgstr "ズームアウト"
 msgid "Zooms in just enough that the frame stays full; otherwise the edges show, transparent"
 msgstr "画面が埋まるだけズームします。オフにすると端が透明のまま見えます"
 
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "alpha"
+msgstr "アルファ"
+
 #: crates/rveg-core/src/envelope.rs
 msgid "an envelope must have at least one point"
 msgstr "エンベロープには少なくとも1つのポイントが必要です"
@@ -6551,6 +6615,10 @@ msgstr "オーディオ：{length} 秒を {seconds} 秒でミックス、ピー�
 #: crates/rustyveg-app/src/app.rs
 msgid "blue dots = adjust; double-click in the top strip = remove;"
 msgstr "青い点 = 調整。上部の帯をダブルクリック = 解除。"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "brightness"
+msgstr "明るさ"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "by default, like Vegas: smooth for video; audio: fast for fade-in, slow for fade-out, fast crossfade"
@@ -6715,6 +6783,14 @@ msgid ""
 msgstr ""
 "無効なプロジェクト：\n"
 "  {errors}"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "inverted alpha"
+msgstr "反転アルファ"
+
+#: crates/rustyveg-app/src/compositing_ui.rs
+msgid "inverted brightness"
+msgstr "反転した明るさ"
 
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
@@ -7470,10 +7546,165 @@ msgstr "📷 プレビューをキャプチャ"
 msgid "📷 Gallery"
 msgstr "📷 ギャラリー"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"
 msgid "Add"
 msgstr "加算"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Color"
+msgstr "カラー"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Color burn"
+msgstr "焼き込みカラー"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Color dodge"
+msgstr "覆い焼きカラー"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Compares the two pictures (lining up shots, graphic looks)"
+msgstr "2つの画像を比較します（ショットの位置合わせ、グラフィックな表現）"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Contrast: mid-grey disappears, the rest lightens or darkens"
+msgstr "コントラスト：中間グレーが消え、ほかは明るく、または暗くなります"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Darken"
+msgstr "比較（暗）"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Darkens: white disappears (shadows, textures, ink)"
+msgstr "暗くする：白が消えます（影、テクスチャ、インク）"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Darker color"
+msgstr "カラー比較（暗）"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Difference"
+msgstr "差の絶対値"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Divide"
+msgstr "除算"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Exclusion"
+msgstr "除外"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Hard light"
+msgstr "ハードライト"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Hard mix"
+msgstr "ハードミックス"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Hue"
+msgstr "色相"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Lighten"
+msgstr "比較（明）"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Lightens: black disappears (light leaks, flares, fire, smoke)"
+msgstr "明るくする：黒が消えます（光漏れ、フレア、炎、煙）"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Lighter color"
+msgstr "カラー比較（明）"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Linear burn"
+msgstr "焼き込み（リニア）"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Linear light"
+msgstr "リニアライト"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Luminosity"
+msgstr "輝度"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Multiply"
+msgstr "乗算"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Normal"
+msgstr "通常"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Overlay"
+msgstr "オーバーレイ"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Pin light"
+msgstr "ピンライト"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Saturation"
+msgstr "彩度"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Screen"
+msgstr "スクリーン"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Soft light"
+msgstr "ソフトライト"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Subtract"
+msgstr "減算"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Takes one component of the layer: hue, saturation, color or brightness"
+msgstr "レイヤーの1つの要素を使います：色相、彩度、カラー、または輝度"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "The layer over the picture, through its transparency"
+msgstr "透明部分を通して、レイヤーを画像の上に重ねます"
+
+#: crates/rveg-video/src/blend.rs
+msgctxt "blend mode"
+msgid "Vivid light"
+msgstr "ビビッドライト"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgctxt "color wheel"

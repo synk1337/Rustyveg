@@ -10,13 +10,14 @@
 use rveg_core::i18n::{self, n_};
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, Lerp, ParamKind, ParamValue, ParamValues, PluginInfo, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
-use rveg_engine::{BlendMode, Fade, MediaSource, MotionBlur, ProgressKey, Registry, Resample, progress_at};
+use rveg_engine::{Fade, MediaSource, MotionBlur, ProgressKey, Registry, Resample, progress_at};
 use eframe::egui::{self, Color32, RichText};
 
 use rveg_video::transition::{CROSSFADE_ID, PRESETS};
 
 use crate::app::{FxTarget, State, fps_label};
 use crate::color_ui::Pick;
+use crate::compositing_ui::{BlendTarget, blend_menu};
 use crate::dock::Tab;
 
 type Changed = Option<&'static str>;
@@ -721,6 +722,21 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         }
     });
 
+    // ---- Compositing ----
+    section(ui, tr!("Compositing"));
+    grid(ui, "compo_v", |ui| {
+        ui.label(tr!("Opacity"));
+        if float_env(ui, &mut e.opacity, (0.0, 1.0, 0.0), "", local, rate) {
+            changed = Some(n_("Opacity"));
+        }
+        ui.end_row();
+        ui.label(tr!("Blend mode")).on_hover_text(tr!("How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"));
+        if blend_menu(ui, "blend_v", &mut e.blend, BlendTarget::Event(id), &mut st.blend_hover) {
+            changed = Some(n_("Compositing mode"));
+        }
+        ui.end_row();
+    });
+
     // ---- Fades ----
     section(ui, tr!("Fades"));
     grid(ui, "fondus_v", |ui| {
@@ -922,9 +938,11 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
     let mut open_fx = None;
     match kind {
         Kind::Video => {
-            let tr = st.doc.project.video_tracks.get_mut(track)?;
+            st.doc.project.video_tracks.get(track)?;
             ui.heading(tr!("Video track {number}", number = track + 1));
+            let (project, hover) = (&mut st.doc.project, &mut st.blend_hover);
             grid(ui, "piste_v", |ui| {
+                let tr = &mut project.video_tracks[track];
                 ui.label(tr!("Name"));
                 if ui.text_edit_singleline(&mut tr.name).changed() {
                     changed = Some(n_("Rename track"));
@@ -938,22 +956,17 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
                     changed = Some(n_("Opacity"));
                 }
                 ui.end_row();
-                ui.label(tr!("Compositing mode"));
-                let label = |b: BlendMode| match b {
-                    BlendMode::SourceAlpha => tr!("Normal (alpha)"),
-                    BlendMode::Add => i18n::trc("blend mode", "Add"),
-                    BlendMode::Multiply => tr!("Multiply"),
-                    BlendMode::Screen => tr!("Screen"),
-                };
-                egui::ComboBox::from_id_salt("blend").selected_text(label(tr.blend)).show_ui(ui, |ui| {
-                    for b in [BlendMode::SourceAlpha, BlendMode::Add, BlendMode::Multiply, BlendMode::Screen] {
-                        if ui.selectable_value(&mut tr.blend, b, label(b)).changed() {
-                            changed = Some(n_("Compositing mode"));
-                        }
-                    }
-                });
+                ui.label(tr!("Blend mode")).on_hover_text(tr!("How the track mixes with the tracks below it. Hover a mode to see it in the preview"));
+                let target = BlendTarget::Track(tr.id);
+                if blend_menu(ui, "blend", &mut tr.blend, target, hover) {
+                    changed = Some(n_("Compositing mode"));
+                }
                 ui.end_row();
+                if let Some(c) = crate::compositing_ui::matte_rows(ui, project, track) {
+                    changed = Some(c);
+                }
             });
+            let tr = st.doc.project.video_tracks.get_mut(track)?;
             section(ui, tr!("Track FX"));
             if fx_summary(ui, &rt.registry, &tr.fx) {
                 open_fx = Some(FxTarget::VideoTrack(tr.id));

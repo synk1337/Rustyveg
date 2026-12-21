@@ -344,6 +344,9 @@ impl FxLibrary {
                         };
                         let mut frame = source.clone();
                         let whole = source.pixels().iter().all(|p| p.a > 0.999);
+                        // An effect that reads the picture beneath (light wrap): a bright scene
+                        // under the picture, shown with it.
+                        let below = job.chain.iter().any(|(f, ..)| f.backdrop()).then(|| backdrop(source.size()));
                         for (k, (fx, values, mask)) in job.chain.iter().enumerate() {
                             // A drop shadow or a stroke around a whole frame would not show: the
                             // thumbnail lays the picture smaller first, as a picture in picture.
@@ -352,7 +355,11 @@ impl FxLibrary {
                             }
                             let mix = rveg_video::fx::mix_at(values, fx_ctx.time);
                             let mask = rveg_core::window::MaskOp::new(mask, fx_ctx.time);
-                            rveg_video::fx::apply_masked(fx.as_ref(), &mut frame, &Params::new(fx.info().params, values), &fx_ctx, mix, mask.as_ref());
+                            rveg_video::fx::apply_masked_over(fx.as_ref(), &mut frame, below.as_ref(), &Params::new(fx.info().params, values), &fx_ctx, mix, mask.as_ref());
+                        }
+                        if let Some(b) = &below {
+                            let (w, h) = frame.size();
+                            frame = Frame::from_fn(w, h, |x, y| frame.get(x, y).over(b.get(x, y)));
                         }
                         if tx.send((job.key, generation, picture(&frame))).is_err() {
                             return;
@@ -441,6 +448,17 @@ fn clip_picture(project: &Project, rt: &Runtime, e: &VideoEvent, at: Time) -> (F
     let (fw, fh) = (((s.width as f32 * fit).round() as u32).clamp(1, THUMB.0), ((s.height as f32 * fit).round() as u32).clamp(1, THUMB.1));
     let ctx = FxContext { time: (at - e.start).max(Time::ZERO), scale: fw as f32 / s.width.max(1) as f32, frame_rate: s.frame_rate };
     (frame.downscale(fw, fh), ctx)
+}
+
+/// A bright scene for the thumbnails of the effects that read the picture beneath (light wrap):
+/// a sunset sky, a sun at the top left.
+fn backdrop((w, h): (u32, u32)) -> Frame {
+    Frame::from_fn(w, h, |x, y| {
+        let v = y as f32 / h.max(1) as f32;
+        let (dx, dy) = (x as f32 / w.max(1) as f32 - 0.2, v - 0.15);
+        let sun = (1.0 - (dx * dx + dy * dy).sqrt() * 2.2).clamp(0.0, 1.0);
+        Rgba::rgb((1.0 - 0.1 * v + sun).min(1.0), (0.78 - 0.4 * v + sun * 0.5).min(1.0), (0.45 - 0.3 * v + sun * 0.3).min(1.0))
+    })
 }
 
 /// The picture at 70 % of its size in the middle of its frame, transparent around it.
@@ -620,7 +638,8 @@ fn entries(st: &State) -> Vec<Entry> {
     let mut out = Vec::new();
     for fx in &registry.video_fx {
         let info = fx.info();
-        out.push(Entry { key: info.id.to_owned(), name: tr(info.name).to_owned(), category: Some(info.category), bases: Vec::new(), chain: vec![PluginRef::with_defaults(info)] });
+        // Its own English name among its bases: it is found by it too, as the presets are.
+        out.push(Entry { key: info.id.to_owned(), name: tr(info.name).to_owned(), category: Some(info.category), bases: vec![info.name], chain: vec![PluginRef::with_defaults(info)] });
         for preset in FX_PRESETS.iter().filter(|p| p.chain.len() == 1 && p.chain[0].0 == info.id) {
             out.push(Entry { key: preset.id.to_owned(), name: tr(preset.name).to_owned(), category: Some(info.category), bases: vec![info.name], chain: preset.plugins() });
         }

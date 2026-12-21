@@ -44,7 +44,12 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 45] = [
+const KERNELS: [&str; 50] = [
+    "blend_layer",
+    "opaque",
+    "matte",
+    "fx_wrap_plane",
+    "fx_wrap",
     "fx_mask_mix",
     "stabilize",
     "downscale",
@@ -392,7 +397,7 @@ impl Gpu {
         }
         let oom = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let mut x = Exec { gpu: self, enc: self.encoder(), dead: Vec::new(), staged: Vec::new(), sources };
+        let mut x = Exec { gpu: self, enc: self.encoder(), dead: Vec::new(), staged: Vec::new(), sources, below: Vec::new() };
         let mut sent = Ok(());
         for (i, frame) in frames.into_iter().enumerate() {
             match x.send(frame) {
@@ -525,7 +530,11 @@ impl Sources {
                     layers.iter().for_each(|l| collect(&l.0, out));
                     *largest = (*largest).max(image_bytes(*width, *height));
                 }
-                Node::Grade { input, .. } | Node::Fx { input, .. } | Node::Gain { input, .. } | Node::Stabilize { input, .. } => collect(input, out),
+                Node::Grade { input, .. } | Node::Fx { input, .. } | Node::Gain { input, .. } | Node::Stabilize { input, .. } | Node::Blend { input, .. } => collect(input, out),
+                Node::Matte { input, matte, .. } => {
+                    collect(input, out);
+                    collect(matte, out);
+                }
                 Node::Transition { a, b, .. } => {
                     collect(a, out);
                     collect(b, out);
@@ -582,6 +591,9 @@ struct Exec<'g> {
     /// Upload buffers used by the commands being recorded.
     staged: Vec<wgpu::Buffer>,
     sources: Sources,
+    /// The picture beneath the layer being computed, one per stack entered (blend modes, light
+    /// wrap).
+    below: Vec<Img>,
 }
 
 impl Exec<'_> {
@@ -601,6 +613,11 @@ impl Exec<'_> {
         if !img.shared {
             self.dead.push(img.buf);
         }
+    }
+
+    /// The picture beneath the layer being computed, if it is `w × h` (read only: never freed).
+    fn below(&self, w: u32, h: u32) -> Option<Img> {
+        self.below.last().filter(|b| (b.w, b.h) == (w, h)).map(|b| Img { buf: b.buf.clone(), w, h, shared: true })
     }
 
     /// Graph source, already uploaded (shared if it comes back several times).
@@ -821,8 +838,12 @@ impl Exec<'_> {
                     }
                     // Not ported (the timecode): on the processor.
                     None => {
+                        let below = match self.below(a.w, a.h).filter(|_| fx.backdrop()) {
+                            Some(b) => Some(self.download(b)?),
+                            None => None,
+                        };
                         let mut frame = self.download(a)?;
-                        rveg_video::fx::apply_masked(fx.as_ref(), &mut frame, &p, &ctx, mix, mask.as_ref());
+                        rveg_video::fx::apply_masked_over(fx.as_ref(), &mut frame, below.as_ref(), &p, &ctx, mix, mask.as_ref());
                         self.upload(&frame)
                     }
                 }
@@ -903,20 +924,48 @@ impl Exec<'_> {
                 let a = self.exec(*input)?;
                 self.map("gain", a, &[gain], &[])
             }
+            Node::Blend { input, mode } => {
+                let a = self.exec(*input)?;
+                match self.below(a.w, a.h).filter(|_| mode != BlendMode::SourceAlpha) {
+                    Some(b) => {
+                        let out = self.alloc(a.w, a.h)?;
+                        self.pass("blend_layer", &out, Some(&a), Some(&b), &[mode.gpu()], &[]);
+                        self.free(a);
+                        Ok(out)
+                    }
+                    None => Ok(a),
+                }
+            }
+            Node::Matte { input, matte, luma, invert } => {
+                let a = self.exec(*input)?;
+                // The matte is a picture of its own, mixed with nothing beneath.
+                let saved = std::mem::take(&mut self.below);
+                let m = self.exec(*matte);
+                self.below = saved;
+                let m = m?;
+                if (m.w, m.h) != (a.w, a.h) {
+                    self.free(m);
+                    return Ok(a);
+                }
+                let out = self.alloc(a.w, a.h)?;
+                self.pass("matte", &out, Some(&a), Some(&m), &[if luma { 1.0 } else { 0.0 }, if invert { 1.0 } else { 0.0 }], &[]);
+                self.free(a);
+                self.free(m);
+                Ok(out)
+            }
             Node::Stack { width, height, layers } => {
+                // Over nothing, then over black (`run`).
                 let out = self.alloc(width, height)?;
-                self.pass("fill", &out, None, None, &[0.0, 0.0, 0.0, 1.0], &[]);
+                self.pass("fill", &out, None, None, &[0.0; 4], &[]);
                 for (node, opacity, mode) in layers {
-                    let layer = self.exec(node)?;
-                    let mode = match mode {
-                        BlendMode::SourceAlpha => 0.0,
-                        BlendMode::Add => 1.0,
-                        BlendMode::Multiply => 2.0,
-                        BlendMode::Screen => 3.0,
-                    };
-                    self.pass("composite", &out, Some(&layer), None, &[opacity, mode], &[]);
+                    self.below.push(Img { buf: out.buf.clone(), w: out.w, h: out.h, shared: true });
+                    let layer = self.exec(node);
+                    self.below.pop();
+                    let layer = layer?;
+                    self.pass("composite", &out, Some(&layer), None, &[opacity, mode.gpu()], &[]);
                     self.free(layer);
                 }
+                self.pass("opaque", &out, None, None, &[], &[]);
                 Ok(out)
             }
             Node::Split { before, after, x } => {
@@ -1083,6 +1132,20 @@ impl Exec<'_> {
             }
             FxKernel::Chromatic(params) => self.map("fx_chromatic", a, &params, &[]),
             FxKernel::Map { entry, params, table } => self.map(entry, a, &params, &table),
+            FxKernel::Backdrop { make, sigma, join } => {
+                let Some(below) = self.below(a.w, a.h) else { return Ok(a) };
+                let mut plane = self.alloc(a.w, a.h)?;
+                self.pass(make.0, &plane, Some(&a), Some(&below), &make.1, &[]);
+                if sigma > 0.15 {
+                    let blurred = self.blur(&plane, sigma)?;
+                    self.free(std::mem::replace(&mut plane, blurred));
+                }
+                let out = self.alloc(a.w, a.h)?;
+                self.pass(join.0, &out, Some(&a), Some(&plane), &join.1, &[]);
+                self.free(a);
+                self.free(plane);
+                Ok(out)
+            }
             FxKernel::Layered { make, spread, sigma, join } => {
                 let mut layer = self.alloc(a.w, a.h)?;
                 self.pass(make.0, &layer, Some(&a), None, &make.1, &[]);
@@ -1378,6 +1441,60 @@ mod tests {
         p.video_tracks[0].events[1].transition = None;
         let crossfade = run(plan_at(&p, &rt, s(1.5), Quality::FULL));
         assert!(diff(&smooth, &crossfade).0 > 0.01, "the smooth cut looks like a crossfade: {:?}", diff(&smooth, &crossfade));
+    }
+
+    /// Blend modes of clips and tracks, clip opacity, track mattes and the light wrap: both
+    /// engines give the same picture.
+    #[test]
+    fn compositing_matches_the_cpu() {
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let (ph, ck) = (photo(&mut p), clock(&mut p));
+        let ids: Vec<Id> = (0..8).map(|_| p.new_id()).collect();
+        // From the top: a matte (a smaller clock), a picture in picture with two clips that
+        // cross, the landscape at the bottom.
+        let mut matte = VideoTrack::new(ids[0], "matte");
+        matte.add(VideoEvent::new(ids[1], ck, Time::ZERO, s(3.0)).with_pan_crop(PanCrop::new(Envelope::constant(CropRect::full(160, 90).zoom(0.6)))));
+        let mut fill = VideoTrack::new(ids[2], "fill");
+        let pip = PanCrop::new(Envelope::constant(CropRect::full(160, 90).zoom(0.7)));
+        let mut a = VideoEvent::new(ids[3], ck, Time::ZERO, s(2.0)).with_pan_crop(pip.clone());
+        a.opacity = Envelope::ramp(Time::ZERO, 1.0, s(2.0), 0.4, Curve::Linear);
+        fill.add(a);
+        let mut b = VideoEvent::new(ids[4], ph, s(1.0), s(2.0)).with_pan_crop(pip);
+        b.blend = BlendMode::Multiply;
+        fill.add(b);
+        let mut bottom = VideoTrack::new(ids[5], "bottom");
+        bottom.add(VideoEvent::new(ids[6], ph, Time::ZERO, s(3.0)));
+        p.video_tracks = vec![matte, fill, bottom];
+        let matte_id = p.video_tracks[0].id;
+        // The matte track is hidden as long as it is someone's matte.
+        p.video_tracks[0].muted = true;
+        for mode in BlendMode::all() {
+            p.video_tracks[1].events[0].blend = mode;
+            p.video_tracks[1].blend = if mode == BlendMode::Overlay { BlendMode::Difference } else { BlendMode::SourceAlpha };
+            compare(&g, &p, s(0.5), Quality::FULL, TIGHT, &format!("clip in {mode:?}"));
+        }
+        compare(&g, &p, s(1.5), Quality::FULL, TIGHT, "a clip in multiply mode inside a crossfade");
+        p.video_tracks[0].muted = false;
+        for (kind, invert) in [(MatteKind::Alpha, false), (MatteKind::Alpha, true), (MatteKind::Luma, false), (MatteKind::Luma, true)] {
+            p.video_tracks[1].matte = Some(Matte { track: matte_id, kind, invert });
+            compare(&g, &p, s(0.5), Quality::FULL, TIGHT, &format!("matte {kind:?}, inverted {invert}"));
+        }
+        let rt = Runtime::for_project(&p);
+        let hidden = run(plan_at(&p, &rt, s(0.5), Quality::FULL));
+        p.video_tracks[1].matte = None;
+        let whole = run(plan_at(&p, &rt, s(0.5), Quality::FULL));
+        assert!(diff(&hidden, &whole).0 > 0.005, "the matte cuts the track out");
+        // Light wrap on the picture in picture, alone and in a masked chain.
+        p.video_tracks[0].events.clear();
+        p.video_tracks[1].events[0].blend = BlendMode::SourceAlpha;
+        p.video_tracks[1].events[0].fx = vec![PluginRef::new("rveg.light_wrap", values([("width", 12.0.into()), ("strength", 80.0.into())]))];
+        compare(&g, &p, s(0.5), Quality::FULL, TIGHT, "light wrap");
+        p.video_tracks[1].events[0].fx[0].params.insert("mode".into(), ParamValue::Choice(1));
+        compare(&g, &p, s(0.5), Quality::preview(0.5), TIGHT, "light wrap, light and shadow, ½ preview");
+        let wrapped = run(plan_at(&p, &rt, s(0.5), Quality::FULL));
+        p.video_tracks[1].events[0].fx.clear();
+        assert!(diff(&wrapped, &run(plan_at(&p, &rt, s(0.5), Quality::FULL))).0 > 1e-4, "the light wrap changes the edges");
     }
 
     #[test]
