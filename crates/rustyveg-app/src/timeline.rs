@@ -265,6 +265,19 @@ fn event_action(mode: Mode, zone: Zone, m: egui::Modifiers) -> Action {
     }
 }
 
+/// Over the tracks, whether the playhead comes before what lies beneath it (`under`), so it can be
+/// grabbed anywhere along its height: over an event's body or edges and over the velocity and
+/// envelope lines. The small handles (points, fades, icons) keep priority, and so do Ctrl and
+/// Alt, which ask for an event action (slip, slide, roll, stretch); Ctrl + Shift draws a region.
+fn playhead_first(under: Option<Zone>, m: egui::Modifiers) -> bool {
+    let ctrl = m.ctrl || m.command;
+    match under {
+        None => !(ctrl && m.shift),
+        Some(Zone::Body | Zone::Left | Zone::Right | Zone::VelLine | Zone::EnvLine(_)) => !ctrl && !m.alt,
+        Some(_) => false,
+    }
+}
+
 /// What a rectangle drawn with the mouse does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Sweep {
@@ -681,6 +694,12 @@ impl Timeline {
         rows
     }
 
+    /// Whether the mouse at `p`, over the tracks with the Normal tool, takes the playhead rather
+    /// than `under` (see [`playhead_first`]).
+    fn on_playhead(&self, st: &State, lane_left: f32, lanes: Rect, p: Pos2, under: Option<Zone>, m: egui::Modifiers) -> bool {
+        st.tool == Tool::Normal && lanes.contains(p) && (p.x - self.x_of(lane_left, secs(st.cursor))).abs() <= CURSOR_GRAB && playhead_first(under, m)
+    }
+
     fn hit(&self, project: &Project, rows: &[Row], lane_left: f32, p: Pos2) -> Option<Hit> {
         let row = rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height)?;
         // Track envelopes shown: over the events.
@@ -932,10 +951,13 @@ impl Timeline {
 
         // ---- Events -------------------------------------------------------------------------
         let hover_hit = resp.hover_pos().filter(|p| lanes.contains(*p)).and_then(|p| self.hit(&st.doc.project, &rows, lane_left, p));
+        // The playhead under the mouse comes before the event beneath it: then only it lights up.
+        let modifiers = ui.input(|i| i.modifiers);
+        let playhead_hover = matches!(self.drag, Drag::None) && resp.hover_pos().is_some_and(|p| self.on_playhead(st, lane_left, lanes, p, hover_hit.map(|h| h.zone), modifiers));
         // What the tool can grab lights up: everything with the Normal tool, only the envelopes
         // with the Envelope tool, nothing with the others (they draw rectangles).
         let shown_hit = match st.tool {
-            Tool::Normal => hover_hit,
+            Tool::Normal => hover_hit.filter(|_| !playhead_hover),
             Tool::Envelope => hover_hit.filter(|h| matches!(h.zone, Zone::EnvKey(..) | Zone::EnvLine(_) | Zone::VelKey(_) | Zone::VelLine)),
             Tool::Selection | Tool::Zoom => None,
         };
@@ -943,7 +965,7 @@ impl Timeline {
         let on_handle = matches!(hover_hit.map(|h| h.zone), Some(Zone::FadeIn | Zone::FadeOut | Zone::VelKey(_) | Zone::EnvKey(..) | Zone::EnvLine(_)));
         let spot = resp
             .hover_pos()
-            .filter(|p| lanes.contains(*p) && matches!(self.drag, Drag::None) && !on_handle && st.tool == Tool::Normal)
+            .filter(|p| lanes.contains(*p) && matches!(self.drag, Drag::None) && !on_handle && !playhead_hover && st.tool == Tool::Normal)
             .and_then(|p| self.fade_spot(&st.doc.project, &rows, lane_left, p));
         // Transition dragged from the panel: the overlap where it would land lights up.
         let dragging_transition = resp.dnd_hover_payload::<Payload>().is_some_and(|p| matches!(*p, Payload::Transition(_)));
@@ -960,10 +982,9 @@ impl Timeline {
         self.paint_ruler(&painter, ruler, rate, &st.doc.project);
         self.paint_region(&painter, st, lane_left, region_bar, Rect::from_min_max(ruler.min, lanes.max), pointer);
         let cx = self.x_of(lane_left, secs(st.cursor));
-        // Playhead highlighted when the mouse can grab it (ruler, or empty space of the tracks: over
-        // an event, the event takes priority).
-        let grab = matches!(self.drag, Drag::None)
-            && pointer.is_some_and(|p| (p.x - cx).abs() <= CURSOR_GRAB && (ruler.contains(p) || (lanes.contains(p) && hover_hit.is_none() && st.tool == Tool::Normal)));
+        // Playhead highlighted when the mouse can grab it: in the ruler, or anywhere along it over
+        // the tracks, events included (see `playhead_first`).
+        let grab = playhead_hover || (matches!(self.drag, Drag::None) && pointer.is_some_and(|p| (p.x - cx).abs() <= CURSOR_GRAB && ruler.contains(p)));
         let hot = grab || matches!(self.drag, Drag::Scrub);
         if cx >= lane_left && cx <= rect.right() {
             if hot {
@@ -1775,6 +1796,9 @@ impl Timeline {
         let modifiers = ui.input(|i| i.modifiers);
         let min_len = rate.frame_duration();
         let snapping = st.snapping != modifiers.shift;
+        // The playhead under the mouse comes before the event beneath it (see `playhead_first`).
+        let playhead_hover = matches!(self.drag, Drag::None) && resp.hover_pos().is_some_and(|p| self.on_playhead(st, lane_left, lanes, p, hover.map(|h| h.zone), modifiers));
+        let hover = hover.filter(|_| !playhead_hover);
 
         // Region band: handles, interior.
         if let Some(p) = resp.hover_pos().filter(|p| region_bar.contains(*p)) {
@@ -1886,6 +1910,9 @@ impl Timeline {
                     let mut icon = false;
                     let hit = self.hit(&st.doc.project, rows, lane_left, p);
                     let ctrl = modifiers.ctrl || modifiers.command;
+                    // A click on the playhead (lit up) leaves it where it is, the event beneath
+                    // still being selected.
+                    let on_playhead = self.on_playhead(st, lane_left, lanes, p, hit.map(|h| h.zone), modifiers);
                     match hit {
                         // An event's icons: open its panel, without moving the cursor.
                         Some(h) if matches!(h.zone, Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon) => {
@@ -1921,9 +1948,10 @@ impl Timeline {
                         }
                         // Track envelope: it is adjusted, the playhead does not move.
                         Some(h) if matches!(h.zone, Zone::EnvKey(..) | Zone::EnvLine(_)) => icon = true,
-                        // Split trim mode: a click splits the event at the mouse.
+                        // Split trim mode: a click splits the event at the mouse, or at the playhead
+                        // when it is on it.
                         Some(h) if st.tool == Tool::Normal && h.zone == Zone::Body && !ctrl && !modifiers.shift && event_action(st.mode, h.zone, modifiers) == Action::SplitTrim => {
-                            let at = snap_to_frame(Time::from_seconds(self.t_of(lane_left, p.x).max(0.0)), rate);
+                            let at = if on_playhead { st.cursor } else { snap_to_frame(Time::from_seconds(self.t_of(lane_left, p.x).max(0.0)), rate) };
                             st.doc.edit(n_("Split"), |pr| {
                                 edit::split(pr, h.id, at);
                             });
@@ -1954,7 +1982,7 @@ impl Timeline {
                         }
                     }
                     // As in Vegas, a click in the timeline also places the cursor.
-                    if !icon {
+                    if !icon && !on_playhead {
                         st.set_cursor(snap_to_frame(Time::from_seconds(self.t_of(lane_left, p.x).max(0.0)), rate));
                     }
                 }
@@ -2095,6 +2123,9 @@ impl Timeline {
                     } else {
                         self.tool_drag(st, rows, lane_left, p, modifiers)
                     };
+                } else if self.on_playhead(st, lane_left, lanes, p, self.hit(&st.doc.project, rows, lane_left, p).map(|h| h.zone), modifiers) {
+                    // The playhead, grabbed anywhere along it, over an event too.
+                    self.drag = Drag::Scrub;
                 } else if let Some(h) = self.hit(&st.doc.project, rows, lane_left, p).filter(|h| matches!(h.zone, Zone::EnvKey(..) | Zone::EnvLine(_))) {
                     // Track envelope: the event selection does not change.
                     self.drag = match h.zone {
@@ -2143,10 +2174,9 @@ impl Timeline {
                         Zone::EnvKey(..) | Zone::EnvLine(_) => Drag::None,
                     };
                 } else if lanes.contains(p) {
-                    // In the empty space of the tracks: grab the playhead if over it, otherwise
-                    // draw the render region (like Vegas's time selection).
-                    let cx = self.x_of(lane_left, secs(st.cursor));
-                    self.drag = if (p.x - cx).abs() <= CURSOR_GRAB { Drag::Scrub } else { Drag::Region { anchor: self.region_time(st, t, snapping) } };
+                    // In the empty space of the tracks: draw the render region (like Vegas's time
+                    // selection).
+                    self.drag = Drag::Region { anchor: self.region_time(st, t, snapping) };
                 }
             }
         }
@@ -3843,6 +3873,30 @@ mod tests {
         assert_eq!(TrackEnv::Opacity.value_of_frac(0.99), 1.0);
         assert_eq!(TrackEnv::Volume.text(SILENCE_DB), "−∞ dB");
         assert_eq!(TrackEnv::Pan.text(-0.74), "74% left");
+    }
+
+    /// Over the tracks, the playhead comes before an event's body and edges and the lines over it,
+    /// not before the small handles, nor when Ctrl or Alt ask for an event action.
+    #[test]
+    fn the_playhead_comes_before_the_events_beneath_it() {
+        let none = egui::Modifiers::NONE;
+        let (ctrl, alt, shift) = (egui::Modifiers::CTRL, egui::Modifiers::ALT, egui::Modifiers::SHIFT);
+        for zone in [None, Some(Zone::Body), Some(Zone::Left), Some(Zone::Right), Some(Zone::VelLine), Some(Zone::EnvLine(TrackEnv::Volume))] {
+            assert!(playhead_first(zone, none), "{zone:?}");
+            // Shift only changes the snapping.
+            assert!(playhead_first(zone, shift), "{zone:?}");
+        }
+        for zone in [Zone::FadeIn, Zone::FadeOut, Zone::VelKey(0), Zone::EnvKey(TrackEnv::Volume, 0), Zone::PanCropIcon, Zone::FxIcon, Zone::ColorIcon] {
+            assert!(!playhead_first(Some(zone), none), "{zone:?}");
+        }
+        // Slip (Alt), stretch (Ctrl), slide or roll (Ctrl + Alt): the event.
+        for m in [ctrl, alt, ctrl | alt] {
+            assert!(!playhead_first(Some(Zone::Body), m));
+            assert!(!playhead_first(Some(Zone::Right), m));
+        }
+        // In the empty space, only Ctrl + Shift (a region) passes it by.
+        assert!(playhead_first(None, ctrl));
+        assert!(!playhead_first(None, ctrl | shift));
     }
 
     /// Speed of a velocity point: shown on hover, typed in its menu.
