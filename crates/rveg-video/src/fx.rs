@@ -11,7 +11,7 @@ use std::fmt::Debug;
 use std::sync::Arc;
 
 use rveg_core::i18n::n_;
-use rveg_core::{FrameRate, ParamSpec, ParamValues, Params, PluginInfo, PluginRef, Time};
+use rveg_core::{FrameRate, ParamSpec, ParamValue, ParamValues, Params, PluginInfo, PluginRef, Time};
 use rveg_core::window::{MaskOp, Window, WindowKind, WindowShape};
 
 use crate::gpu::FxKernel;
@@ -25,11 +25,12 @@ use crate::time::{ChoppyFrameRate, Echo, Strobe};
 use crate::transform::{CornerPin, Flip, LittlePlanet, Magnifier, Tile, Transform3d, VideoWall};
 use crate::animate::{AnimateIn, AnimateLoop, AnimateOut};
 use crate::repair::{Deflicker, Dust, Patch, TemporalDenoise};
+use crate::title::Title;
 use crate::generate::{Cells, Fill, FractalNoise, Gradient, Grid, Sunburst, TurbulentDisplace};
 use crate::stylize::{Cartoon, FilmDamage, FilmGrain, FindEdges, Glitch, Posterize, Vhs};
 use crate::optics::{Bloom, ChromaticAberration, DirectionalBlur, LensBlur, LensFlare, LightRays, RadialBlur, TiltShift, ZoomBlur};
 use crate::text::{draw_label, text_height, text_width};
-use crate::transition::PresetValue::{self, Choice, Color, Float, Toggle};
+use crate::transition::PresetValue::{self, Choice, Color, Float, Text, Toggle};
 use crate::{Frame, Rgba};
 
 /// Render context passed to effects and transitions.
@@ -182,6 +183,7 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(Dust),
         Arc::new(TemporalDenoise),
         Arc::new(Patch),
+        Arc::new(Title),
         Arc::new(FilmGrain),
         Arc::new(FilmDamage),
         Arc::new(Vhs),
@@ -322,6 +324,9 @@ fn ready_window((_, kind, invert, [x, y, width, height, soft]): &(&str, WindowKi
 /// it works on an area ([`EFFECT_MASKS`]: a patch covers what is inside it).
 pub fn ready_plugin(info: &'static PluginInfo) -> PluginRef {
     let mut plugin = PluginRef::with_defaults(info);
+    if info.id == "rveg.title" {
+        plugin.params.insert("text".to_owned(), ParamValue::Text(rveg_core::i18n::tr(n_("Your title")).to_owned()));
+    }
     if let Some(m) = EFFECT_MASKS.iter().find(|m| m.0 == info.id) {
         plugin.mask = vec![ready_window(m)];
     }
@@ -738,6 +743,56 @@ pub const FX_PRESETS: &[FxPreset] = &[
     FxPreset { id: "fxpreset.sway_3d", name: n_("Sway in 3D"), chain: &[("rveg.anim_loop", &[("kind", Choice(8)), ("cycle", Float(4.0))])] },
     FxPreset { id: "fxpreset.orbit", name: n_("Orbit"), chain: &[("rveg.anim_loop", &[("kind", Choice(9)), ("cycle", Float(3.0))])] },
     FxPreset { id: "fxpreset.breathe", name: n_("Breathe"), chain: &[("rveg.anim_loop", &[("kind", Choice(0)), ("cycle", Float(8.0)), ("strength", Float(130.0))])] },
+    // Titles.
+    FxPreset { id: "fxpreset.title_clean", name: n_("Clean title"), chain: &[("rveg.title", &[("text", Text(n_("Your title"))), ("weight", Choice(2)), ("size", Float(11.0)), ("tracking", Float(6.0)), ("shadow", Float(35.0)), ("shadow_distance", Float(3.0)), ("shadow_softness", Float(10.0))])] },
+    FxPreset { id: "fxpreset.title_bold", name: n_("Bold title"), chain: &[("rveg.title", &[("text", Text(n_("BIG TITLE"))), ("weight", Choice(8)), ("size", Float(16.0)), ("shadow", Float(50.0)), ("shadow_distance", Float(4.0)), ("shadow_softness", Float(8.0))])] },
+    FxPreset { id: "fxpreset.title_outlined", name: n_("Outlined title"), chain: &[("rveg.title", &[("text", Text(n_("OUTLINED"))), ("font", Text("Arial Black")), ("weight", Choice(8)), ("size", Float(14.0)), ("outline", Float(12.0))])] },
+    FxPreset { id: "fxpreset.title_hollow", name: n_("Hollow letters"), chain: &[("rveg.title", &[("text", Text(n_("HOLLOW"))), ("weight", Choice(8)), ("size", Float(18.0)), ("color", Color([1.0, 1.0, 1.0, 0.0])), ("outline", Float(4.0)), ("outline_color", Color([1.0, 1.0, 1.0, 1.0]))])] },
+    FxPreset {
+        id: "fxpreset.title_neon",
+        name: n_("Neon"),
+        chain: &[("rveg.title", &[("text", Text(n_("Neon"))), ("weight", Choice(2)), ("size", Float(17.0)), ("color", Color([1.0, 0.86, 0.97, 1.0])), ("glow", Float(95.0)), ("glow_size", Float(30.0)), ("glow_color", Color([1.0, 0.15, 0.7, 1.0]))])],
+    },
+    FxPreset {
+        id: "fxpreset.caption_box",
+        name: n_("Caption on a box"),
+        chain: &[("rveg.title", &[("text", Text(n_("Your caption here"))), ("size", Float(6.0)), ("center_y", Float(36.0)), ("box", Color([0.0, 0.0, 0.0, 0.65])), ("box_margin", Float(45.0)), ("box_round", Float(30.0))])],
+    },
+    FxPreset { id: "fxpreset.subtitle", name: n_("Subtitle"), chain: &[("rveg.title", &[("text", Text(n_("A line of dialogue"))), ("size", Float(5.5)), ("center_y", Float(40.0)), ("outline", Float(8.0))])] },
+    FxPreset {
+        id: "fxpreset.lower_third",
+        name: n_("Lower third"),
+        chain: &[(
+            "rveg.title",
+            &[("text", Text(n_("First Last\nJob title"))), ("align", Choice(0)), ("center_x", Float(-27.0)), ("center_y", Float(30.0)), ("size", Float(6.5)), ("box", Color([0.07, 0.36, 0.86, 0.92])), ("box_margin", Float(40.0)), ("box_round", Float(18.0))],
+        )],
+    },
+    FxPreset { id: "fxpreset.title_cinematic", name: n_("Cinematic"), chain: &[("rveg.title", &[("text", Text(n_("CINEMATIC"))), ("weight", Choice(2)), ("size", Float(7.0)), ("tracking", Float(60.0)), ("color", Color([1.0, 0.95, 0.86, 1.0]))])] },
+    FxPreset { id: "fxpreset.title_meme", name: n_("Meme"), chain: &[("rveg.title", &[("text", Text(n_("TOP TEXT"))), ("font", Text("Impact")), ("weight", Choice(3)), ("size", Float(13.0)), ("center_y", Float(-36.0)), ("outline", Float(9.0))])] },
+    FxPreset {
+        id: "fxpreset.title_typewriter",
+        name: n_("Typewriter"),
+        chain: &[("rveg.title", &[("text", Text(n_("Typed words"))), ("font", Text("Courier New")), ("weight", Choice(3)), ("size", Float(7.0)), ("color", Color([0.12, 0.12, 0.12, 1.0])), ("box", Color([0.96, 0.94, 0.88, 1.0])), ("box_round", Float(6.0))])],
+    },
+    FxPreset { id: "fxpreset.title_handwritten", name: n_("Handwritten"), chain: &[("rveg.title", &[("text", Text(n_("A handwritten note"))), ("font", Text("Segoe Script")), ("weight", Choice(3)), ("size", Float(9.0)), ("shadow", Float(40.0))])] },
+    FxPreset {
+        id: "fxpreset.title_retro",
+        name: n_("Retro shadow"),
+        chain: &[(
+            "rveg.title",
+            &[("text", Text(n_("RETRO"))), ("weight", Choice(8)), ("size", Float(16.0)), ("color", Color([1.0, 0.82, 0.25, 1.0])), ("shadow", Float(100.0)), ("shadow_distance", Float(9.0)), ("shadow_softness", Float(0.0)), ("shadow_color", Color([0.86, 0.2, 0.36, 1.0]))],
+        )],
+    },
+    FxPreset {
+        id: "fxpreset.title_sticker",
+        name: n_("Sticker"),
+        chain: &[(
+            "rveg.title",
+            &[("text", Text(n_("WOW!"))), ("weight", Choice(8)), ("size", Float(15.0)), ("angle", Float(-6.0)), ("color", Color([1.0, 0.84, 0.1, 1.0])), ("outline", Float(14.0)), ("outline_color", Color([1.0, 1.0, 1.0, 1.0])), ("shadow", Float(55.0)), ("shadow_distance", Float(6.0)), ("shadow_softness", Float(4.0))],
+        )],
+    },
+    FxPreset { id: "fxpreset.title_elegant", name: n_("Elegant serif"), chain: &[("rveg.title", &[("text", Text(n_("An elegant title"))), ("font", Text("Georgia")), ("weight", Choice(3)), ("italic", Toggle(true)), ("size", Float(10.0)), ("shadow", Float(30.0))])] },
+    FxPreset { id: "fxpreset.title_behind", name: n_("Title behind the subject"), chain: &[("rveg.title", &[("text", Text(n_("BEHIND"))), ("weight", Choice(8)), ("size", Float(30.0)), ("draw", Choice(2))])] },
     // Repair.
     FxPreset { id: "fxpreset.timelapse_flicker", name: n_("Time-lapse flicker"), chain: &[("rveg.deflicker", &[("frames", Float(6.0)), ("area", Choice(1))])] },
     FxPreset { id: "fxpreset.flickering_lights", name: n_("Flickering lights"), chain: &[("rveg.deflicker", &[("frames", Float(2.0))])] },
@@ -1192,6 +1247,50 @@ pub const FX_PRESETS: &[FxPreset] = &[
             ("rveg.deflicker", &[("frames", Float(6.0)), ("area", Choice(1))]),
             ("rveg.dust", &[("sensitivity", Float(45.0))]),
             ("rveg.clarity", &[("amount", Float(20.0))]),
+        ],
+    },
+    // Title styles.
+    FxPreset {
+        id: "fxpreset.title_gold",
+        name: n_("Gold letters"),
+        chain: &[
+            ("rveg.title", &[("text", Text(n_("GOLDEN"))), ("weight", Choice(8)), ("size", Float(17.0)), ("shadow", Float(45.0)), ("shadow_distance", Float(3.0)), ("shadow_softness", Float(6.0))]),
+            ("rveg.gradient", &[("start_y", Float(-8.0)), ("end_y", Float(8.0)), ("colors", Float(3.0)), ("color_1", Color([1.0, 0.94, 0.62, 1.0])), ("color_2", Color([0.78, 0.52, 0.16, 1.0])), ("color_3", Color([1.0, 0.86, 0.45, 1.0])), ("draw", Choice(3))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.title_slides_in",
+        name: n_("Title that slides in"),
+        chain: &[
+            ("rveg.title", &[("text", Text(n_("Your title"))), ("weight", Choice(5)), ("size", Float(11.0)), ("shadow", Float(40.0)), ("shadow_softness", Float(10.0))]),
+            ("rveg.anim_in", &[("side", Choice(0)), ("easing", Choice(1))]),
+            ("rveg.anim_out", &[("kind", Choice(0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.pop_caption",
+        name: n_("Pop-up caption"),
+        chain: &[
+            ("rveg.title", &[("text", Text(n_("Your caption here"))), ("weight", Choice(6)), ("size", Float(6.5)), ("center_y", Float(34.0)), ("box", Color([1.0, 1.0, 1.0, 1.0])), ("color", Color([0.08, 0.08, 0.1, 1.0])), ("box_margin", Float(45.0)), ("box_round", Float(60.0))]),
+            ("rveg.anim_in", &[("kind", Choice(2)), ("easing", Choice(3)), ("duration", Float(0.4))]),
+            ("rveg.anim_out", &[("kind", Choice(2)), ("duration", Float(0.3))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.neon_sign",
+        name: n_("Neon sign"),
+        chain: &[
+            ("rveg.title", &[("text", Text(n_("OPEN"))), ("weight", Choice(2)), ("size", Float(20.0)), ("color", Color([0.85, 1.0, 1.0, 1.0])), ("glow", Float(100.0)), ("glow_size", Float(35.0)), ("glow_color", Color([0.1, 0.8, 1.0, 1.0]))]),
+            ("rveg.anim_loop", &[("kind", Choice(1)), ("cycle", Float(2.0)), ("strength", Float(40.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.bouncy_sticker",
+        name: n_("Bouncy sticker"),
+        chain: &[
+            ("rveg.title", &[("text", Text(n_("WOW!"))), ("weight", Choice(8)), ("size", Float(15.0)), ("angle", Float(-6.0)), ("color", Color([1.0, 0.84, 0.1, 1.0])), ("outline", Float(14.0)), ("outline_color", Color([1.0, 1.0, 1.0, 1.0])), ("shadow", Float(55.0)), ("shadow_distance", Float(6.0)), ("shadow_softness", Float(4.0))]),
+            ("rveg.anim_in", &[("kind", Choice(2)), ("easing", Choice(4)), ("duration", Float(0.6))]),
+            ("rveg.anim_loop", &[("kind", Choice(2)), ("cycle", Float(1.2)), ("strength", Float(60.0))]),
         ],
     },
 ];

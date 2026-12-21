@@ -74,13 +74,13 @@ const DRAWS: &[&str] = &[
 /// The blend modes of the last choices of [`DRAWS`].
 const BLENDS: [BlendMode; 5] = [BlendMode::Add, BlendMode::Screen, BlendMode::Multiply, BlendMode::Overlay, BlendMode::SoftLight];
 
-const fn draw_spec(default: u32) -> ParamSpec {
+pub(crate) const fn draw_spec(default: u32) -> ParamSpec {
     ParamSpec::choice("draw", n_("Draw"), DRAWS, default)
 }
 
 /// How the picture is drawn (`gen_draw` reads them at K): its choice in [`DRAWS`], and the
 /// graphics card's code of its blend mode.
-fn draw_of(p: &Params) -> [f32; 2] {
+pub(crate) fn draw_of(p: &Params) -> [f32; 2] {
     let d = p.choice("draw").min(DRAWS.len() as u32 - 1);
     let code = if d >= 4 { BLENDS[d as usize - 4].gpu() } else { 0.0 };
     [d as f32, code]

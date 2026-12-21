@@ -360,12 +360,14 @@ impl FxLibrary {
                             job.ctx.request_repaint();
                             continue;
                         }
-                        let mut frame = source.clone();
+                        // A title: written on a clip of its own, over the picture.
+                        let titled = is_title(&job.chain);
+                        let mut frame = if titled { Frame::filled(source.width(), source.height(), Rgba::TRANSPARENT) } else { source.clone() };
                         // An effect that cleans (noise reduction): grain first, for it to take away.
                         if job.chain.iter().any(|(f, ..)| f.cleans()) {
                             frame = grainy(&frame);
                         }
-                        let whole = source.pixels().iter().all(|p| p.a > 0.999);
+                        let whole = !titled && source.pixels().iter().all(|p| p.a > 0.999);
                         // An effect that reads the picture beneath (light wrap): a bright scene
                         // under the picture, shown with it.
                         // An effect of time: the picture as a card crossing a night scene, its
@@ -399,7 +401,7 @@ impl FxLibrary {
                             };
                             rveg_video::fx::apply_masked_over(fx.as_ref(), &mut frame, below.as_ref(), &Params::new(fx.info().params, values), &ctx, mix, mask.as_ref());
                         }
-                        if let Some(b) = &below {
+                        if let Some(b) = below.as_ref().or(titled.then_some(&source)) {
                             let (w, h) = frame.size();
                             frame = Frame::from_fn(w, h, |x, y| frame.get(x, y).over(b.get(x, y)));
                         }
@@ -518,8 +520,10 @@ fn night((w, h): (u32, u32)) -> Frame {
 fn motion_picture(source: &Frame, chain: &[(Arc<dyn VideoFx>, ParamValues, Vec<rveg_core::window::Window>)], m: rveg_video::animate::Motion, ctx: FxContext) -> Frame {
     use rveg_video::animate::Motion;
     const LENGTH: f64 = 4.0;
-    let pic = card(source);
     let (w, h) = source.size();
+    // A title moves alone over the picture; anything else as a card over a night scene.
+    let titled = is_title(chain);
+    let pic = if titled { Frame::filled(w, h, Rgba::TRANSPARENT) } else { card(source) };
     let at = |t: f64| {
         let mut f = pic.clone();
         let ctx = FxContext { time: Time::from_seconds(t), length: Some(Time::from_seconds(LENGTH)), ..ctx };
@@ -528,7 +532,7 @@ fn motion_picture(source: &Frame, chain: &[(Arc<dyn VideoFx>, ParamValues, Vec<r
         }
         f
     };
-    let mut out = night(source.size());
+    let mut out = if titled { source.clone() } else { night(source.size()) };
     let mut lay = |f: &Frame, k: f32| out = Frame::from_fn(w, h, |x, y| (f.get(x, y) * k).over(out.get(x, y)));
     match m {
         Motion::In(_) | Motion::Out(_) => {
@@ -699,6 +703,11 @@ fn grainy(f: &Frame) -> Frame {
     })
 }
 
+/// Whether a chain starts with a title: what it shows is a title clip of its own.
+fn is_title(chain: &[(Arc<dyn VideoFx>, ParamValues, Vec<rveg_core::window::Window>)]) -> bool {
+    chain.first().is_some_and(|(f, ..)| f.info().id == "rveg.title")
+}
+
 /// The picture at 70 % of its size in the middle of its frame, transparent around it.
 fn card(f: &Frame) -> Frame {
     let (w, h) = f.size();
@@ -731,7 +740,10 @@ fn clip_at_cursor(st: &State) -> Option<&VideoEvent> {
         tracks.insert(0, sel);
     }
     let at: Vec<&VideoEvent> = tracks.into_iter().filter_map(|i| p.video_tracks[i].events.iter().find(|e| st.cursor >= e.start && st.cursor < e.end())).collect();
-    let title = |e: &&VideoEvent| p.media_item(e.media).is_some_and(|m| matches!(&m.source, MediaSource::VideoGenerator { generator, .. } if generator.plugin == "rveg.gen.text"));
+    let title = |e: &&VideoEvent| {
+        e.fx.iter().any(|f| f.plugin == "rveg.title")
+            || p.media_item(e.media).is_some_and(|m| matches!(&m.source, MediaSource::VideoGenerator { generator, .. } if generator.plugin == "rveg.gen.text"))
+    };
     at.iter().find(|e| !title(e)).or(at.first()).copied()
 }
 
@@ -1321,17 +1333,18 @@ pub fn generates(st: &State, pick: &Pick) -> bool {
 
 /// `pick`, an effect that draws a picture of its own, dropped on an empty spot of video track
 /// `track` at `at`: a clip of its own there, a transparent generated media drawn on by its effects
-/// (as long as the gap allows, at most the length of a still). What would be drawn inside the
-/// picture, which has none, is drawn in its place.
+/// (as long as the gap allows, at most the length of a still). What the first of them would draw
+/// inside the picture, which has none, is drawn in its place (after it, inside is inside what it
+/// drew: the letters of a title).
 pub fn generated_clip(st: &mut State, pick: &Pick, track: usize, at: Time) {
     let Some(solid) = st.rt.registry.video_generator("rveg.gen.solid").map(|g| g.info()) else { return };
     let mut generator = PluginRef::with_defaults(solid);
     generator.params.insert("color".to_owned(), ParamValue::Color([0.0; 4]));
     let mut chain = pick.chain.clone();
-    for f in &mut chain {
-        if st.rt.registry.video_fx(&f.plugin).is_some_and(|fx| fx.generates()) && matches!(f.params.get("draw"), Some(ParamValue::Choice(3))) {
-            f.params.insert("draw".to_owned(), ParamValue::Choice(0));
-        }
+    if let Some(f) = chain.iter_mut().find(|f| st.rt.registry.video_fx(&f.plugin).is_some_and(|fx| fx.generates()))
+        && matches!(f.params.get("draw"), Some(ParamValue::Choice(3)))
+    {
+        f.params.insert("draw".to_owned(), ParamValue::Choice(0));
     }
     let p = &st.doc.project;
     let (w, h) = (p.settings.width, p.settings.height);
@@ -1446,17 +1459,19 @@ struct Point {
 /// (double-click: back to their place).
 pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
     let Some(target) = crate::inspector::fx_target(st) else { return };
-    let Some((chain, aspect)) = chain_of(st, target) else { return };
+    let Some((_, aspect)) = chain_of(st, target) else { return };
     let Some(map) = crate::layers_ui::frame_map(st, target, img) else { return };
     let local = crate::color_ui::local_time(st, target);
     let bounds = |s: &rveg_core::ParamSpec| match s.kind {
         rveg_core::ParamKind::Float { min, max, default, .. } => Some((min, max, default)),
         _ => None,
     };
+    title_boxes(ui, st, target, img, local);
+    let Some((chain, _)) = chain_of(st, target) else { return };
     let points: Vec<Point> = chain
         .iter()
         .enumerate()
-        .filter(|(_, f)| f.enabled)
+        .filter(|(_, f)| f.enabled && f.plugin != "rveg.title")
         .flat_map(|(i, f)| {
             let Some(info) = st.rt.registry.info(&f.plugin) else { return Vec::new() };
             let params = Params::new(info.params, &f.params);
@@ -1521,6 +1536,111 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
         crate::library::draw_target(ui, img, at, hot);
     }
     patch_sources(ui, st, target, img, local);
+}
+
+/// The titles of the chain, their block outlined in the preview: dragged, the title moves;
+/// double-clicked, its text is typed in place (Esc or a click elsewhere: done).
+/// For the captures: the first title of the preview opened for typing, with these words.
+pub const TITLE_EDIT: &str = "rustyveg title edit";
+
+fn title_boxes(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, local: Time) {
+    let Some((chain, aspect)) = chain_of(st, target) else { return };
+    let Some(map) = crate::layers_ui::frame_map(st, target, img) else { return };
+    // Placed in a frame 1000 pixels high: the map's unit is the frame's height.
+    const H: f32 = 1000.0;
+    let w = (aspect * H).round().max(1.0);
+    let titles: Vec<(usize, &'static str, rveg_video::title::Placement, String, [f32; 2])> = chain
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| f.enabled && f.plugin == "rveg.title")
+        .filter_map(|(i, f)| {
+            let info = st.rt.registry.info(&f.plugin)?;
+            let p = Params::new(info.params, &f.params);
+            let at = rveg_video::title::placement(&p, local, w as u32, H as u32);
+            Some((i, info.name, at, p.text("text").to_owned(), [p.float("center_x", local), p.float("center_y", local)]))
+        })
+        .collect();
+    let painter = ui.painter_at(img);
+    for (i, name, at, text, center) in titles {
+        let (s, c) = at.angle.sin_cos();
+        let (hx, hy) = (at.half[0].max(20.0) + 10.0, at.half[1].max(20.0) + 10.0);
+        let corners: Vec<egui::Pos2> = [(-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)]
+            .iter()
+            .map(|&(lx, ly)| map.screen([(at.center[0] + lx * c - ly * s - w / 2.0) / H, (at.center[1] + lx * s + ly * c) / H - 0.5]))
+            .collect();
+        let id = ui.scope_id().with(("title box", target, i));
+        let editing_id = id.with("editing");
+        let editing: u8 = ui.data(|d| d.get_temp(editing_id)).unwrap_or(0);
+        let rect = Rect::from_points(&corners);
+        let tip = tr!("“{name}”: drag it to move it. Double-click: type its text", name = tr(name));
+        let resp = ui.interact(rect.intersect(img), id, Sense::click_and_drag()).on_hover_text(tip);
+        let hot = resp.hovered() || resp.dragged() || editing > 0;
+        let mut ring = corners.clone();
+        ring.push(corners[0]);
+        let (alpha, dash) = if hot { (230, 7.0) } else { (130, 4.0) };
+        for (stroke, color) in [(3.0, Color32::from_black_alpha(alpha / 2)), (1.2, Color32::from_white_alpha(alpha))] {
+            painter.extend(egui::Shape::dashed_line(&ring, Stroke::new(stroke, color), dash, 4.0));
+        }
+        if resp.hovered() || resp.dragged() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Move);
+        }
+        if resp.dragged() {
+            if let Some(pos) = resp.interact_pointer_pos() {
+                let ([u1, v1], [u0, v0]) = (map.window(pos), map.window(pos - resp.drag_delta()));
+                let x = (center[0] + (u1 - u0) / aspect * 100.0).clamp(-50.0, 50.0);
+                let y = (center[1] + (v1 - v0) * 100.0).clamp(-50.0, 50.0);
+                let half = Time(st.doc.project.settings.frame_rate.frame_duration().0 / 2);
+                if let Some(f) = chain_of_mut(&mut st.doc.project, target).and_then(|c| c.get_mut(i)) {
+                    crate::library::set_at(&mut f.params, "center_x", local, half, x);
+                    crate::library::set_at(&mut f.params, "center_y", local, half, y);
+                    st.live(n_("Move title"));
+                }
+            }
+        }
+        if resp.double_clicked() {
+            ui.data_mut(|d| d.insert_temp(editing_id, 1u8));
+        }
+        if let Some(words) = ui.data_mut(|d| d.remove_temp::<String>(egui::Id::unique(TITLE_EDIT))) {
+            ui.data_mut(|d| d.insert_temp(editing_id, 1u8));
+            if let Some(f) = chain_of_mut(&mut st.doc.project, target).and_then(|c| c.get_mut(i)) {
+                f.params.insert("text".to_owned(), ParamValue::Text(words));
+                st.live(n_("Type title text"));
+            }
+            continue;
+        }
+        if editing == 0 {
+            continue;
+        }
+        // The text, typed in a box under the title.
+        let bottom = corners.iter().map(|p| p.y).fold(f32::MIN, f32::max);
+        let at = egui::pos2((rect.center().x - 150.0).clamp(img.left(), (img.right() - 300.0).max(img.left())), (bottom + 6.0).min(img.bottom() - 90.0));
+        let mut typed = text.clone();
+        let field = egui::Area::new(id.with("text"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(at)
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style())
+                    .show(ui, |ui| {
+                        ui.label(RichText::new(tr!("Text of “{name}” · Esc: done", name = tr(name))).small().weak());
+                        ui.add(egui::TextEdit::multiline(&mut typed).id(id.with("field")).desired_width(280.0).desired_rows(2))
+                    })
+                    .inner
+            })
+            .inner;
+        if editing == 1 {
+            field.request_focus();
+            ui.data_mut(|d| d.insert_temp(editing_id, 2u8));
+        }
+        if field.changed() {
+            if let Some(f) = chain_of_mut(&mut st.doc.project, target).and_then(|c| c.get_mut(i)) {
+                f.params.insert("text".to_owned(), ParamValue::Text(typed));
+                st.live(n_("Type title text"));
+            }
+        }
+        if editing == 2 && (field.lost_focus() || !field.has_focus()) {
+            ui.data_mut(|d| d.remove::<u8>(editing_id));
+        }
+    }
 }
 
 /// The source of each patch that covers with another part of the picture: a target as far from
@@ -1708,6 +1828,22 @@ mod tests {
         // One undo step takes it all back.
         st.doc.undo();
         assert_eq!(st.doc.project.video_tracks[0].events.len(), before);
+    }
+
+    /// A title is a clip of its own too, its text in the language of the interface; the gradient
+    /// of "Gold letters" stays inside its letters.
+    #[test]
+    fn a_title_dropped_on_an_empty_spot_keeps_its_gradient_in_its_letters() {
+        let mut st = demo();
+        let gold = preset("fxpreset.title_gold");
+        assert!(generates(&st, &gold));
+        let at = Time::from_seconds(2.8);
+        generated_clip(&mut st, &gold, 0, at);
+        let e = st.doc.project.video_tracks[0].events.iter().find(|e| e.start == at).expect("the new clip");
+        assert_eq!(e.fx[0].plugin, "rveg.title");
+        assert!(matches!(e.fx[0].params.get("text"), Some(ParamValue::Text(t)) if !t.is_empty()));
+        assert_eq!(e.fx[1].plugin, "rveg.gradient");
+        assert_eq!(e.fx[1].params.get("draw"), Some(&ParamValue::Choice(3)));
     }
 
     #[test]

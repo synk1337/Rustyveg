@@ -302,7 +302,7 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 85 animatable effects: brightness/contrast, color corrector, black and white,
+**Done.** 86 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, hue and saturation, levels, channel mixer, photo filter, gradient map, keep one
 color, change color, noise reduction, skin smoothing, clarity, dehaze, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
 bloom, light rays, lens flare, light leak, chromatic aberration, lens distortion, twirl, bulge, waves,
@@ -311,7 +311,7 @@ magnifier, flip, gradient, fractal noise, grid, cells, sunburst, fill,
 film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
 edges, threshold, solarize, oil paint, watercolor, halftone, retro screen, pixel art, chroma key, luma key, crop, drop shadow, stroke, light wrap, frosted glass, vignette,
 pixelate, procedural shake, particles, echo, choppy frame rate, strobe light, timecode, entrance, exit
-and looping animations, deflicker, dust and dead pixels, temporal noise reduction, patch. Chains on events,
+and looping animations, deflicker, dust and dead pixels, temporal noise reduction, patch, title. Chains on events,
 tracks, the output and adjustment clips.
 
 **Blurs and light in linear light** (`optics.rs`). A lens averages light, not display values:
@@ -650,6 +650,48 @@ dust, dead pixels, find the dust, gentle cleanup across frames, low light across
 temporal noise reduction, remove a logo, remove a spot, erase an object; styles "Film
 restoration", "Night video rescue", "Time-lapse finish".
 
+**Titles** (`rveg_video::font`, `rveg_video::title`, category Titles). Until now the only text was
+the 5 × 7 pixel font of the old generator (now named "Pixel text"); the title is a real titler,
+with no library. `font.rs` reads the fonts installed on the computer (Windows, and the user's own
+fonts folder; Linux and macOS folders too): TrueType and OpenType outlines (`glyf` with composite
+glyphs, `CFF` with its Type 2 charstrings, CID-keyed fonts included), collections (`.ttc`),
+character maps 0, 4, 6 and 12, advances, kerning from `GPOS` (pair adjustments, formats 1 and 2)
+or the old `kern` table, family, style, weight and italic from `name` and `OS/2`. The scan reads
+only the headers (392 files here) once, on a thread started with the editor; faces are loaded when
+used and kept. A character the font lacks comes from another (Segoe UI, Arial, Symbol, then the
+Japanese, Korean or Chinese fonts in the order of the interface language, then emoji). The layout
+puts the lines (typed with Enter) one under the other, with kerning, letter spacing and line
+spacing, aligned left, center or right. The outlines are flattened to segments, rasterized
+exactly (signed area accumulation, as font-rs does: coverage, so the edges are as smooth as the
+font's) and the **distance** to the outline is measured within reach of each pixel: the fill is
+the coverage, the outline a ring at that distance (it shows the inside when the fill is
+transparent: hollow letters), the glow falls off with it, the shadow is that same field offset
+and softened, the background a rounded box around the text's block; all of it turned with the
+title. The field is computed once per text, style, place and angle (a cache of 16), so an
+unchanging title costs one look-up per pixel per frame, on the CPU and on the GPU (`fx_title`,
+the field in its table) alike; every setting is animatable, the text and the font are not. Its
+parameters: text, **font** (`ParamKind::Font`: a menu of the installed families with a search
+field, each written in its own font, the number of styles in a tooltip; a missing font is shown
+"(not installed)" and replaced by the default), weight (Thin to Black, the nearest the family
+has), italic, size, alignment, position, rotation, letter and line spacing, color, outline,
+glow, shadow (distance, angle, softness, color), background (color, margin, roundness), and the
+way of drawing of the generators (over the picture by default, under it: a title behind a keyed
+subject, inside, blend modes). **In the preview**, each title has a dashed box: dragged, it moves
+the title; double-clicked, a field opens under it to type its text (Esc or a click elsewhere
+closes it). **Insert → Title** puts a title at the cursor on a clip of its own (a transparent
+picture shared by every title, one still long or the region), on a track of titles above the
+selected one, its effect shown ready to type; being a clip, it takes the animations, masks,
+transitions and blend modes of any other. A title dropped from the library on an empty spot of
+a track also becomes a clip of its own there. Presets carry their text (`PresetValue::Text`, translated when applied):
+clean, bold, outlined, hollow letters, neon, caption on a box, subtitle, lower third (two lines
+on a blue box), cinematic, meme (Impact), typewriter (Courier New), handwritten (Segoe Script),
+retro shadow, sticker, elegant serif (Georgia), title behind the subject; styles "Gold letters"
+(a gradient inside), "Title that slides in", "Pop-up caption", "Neon sign" (flickering) and
+"Bouncy sticker". Their thumbnails show the title alone over the sample, animated if it moves.
+Not yet: shaping for scripts that need it (Arabic, Indic: the glyphs are those of the character
+map, one per character), color emoji (drawn in one color), text along a path, per-letter
+animation, rolling credits.
+
 **Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
 engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
 the effects **before** them in its chain (`plan_upto`, at most two effects of time within each
@@ -960,7 +1002,7 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (16 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
+**GPU = CPU tests** (17 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), the 26 blend modes of clips and tracks, clip
 opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
@@ -980,7 +1022,10 @@ way of drawing (inside and under a keyed picture too, also at ½ preview), the e
 looping animations of every kind and curve with their motion blur, wipe and blur (on a zoomed
 Pan/Crop, also at ½ preview), the deflicker by regions and whole, dust and dead pixels (shown too),
 temporal noise reduction still and along the flow under a panning camera (masked and mixed too),
-the patch from another part, filled or half matched (also at ½ preview), before / after, motion blur, the 13 effects at full quality
+the patch from another part, filled or half matched (also at ½ preview), the titles (plain,
+outlined on two lines, hollow and turned, glowing, soft and hard shadows, on a rounded background,
+under the picture, a character from another font, filled by a gradient, half off the frame, on a
+clip of their own; also at ½ preview), before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and

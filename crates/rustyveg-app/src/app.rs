@@ -498,6 +498,7 @@ impl App {
     /// `path`: project to open; otherwise an empty project, or the demo one if `demo`
     /// (development: `--demo`).
     pub fn new(cc: &eframe::CreationContext<'_>, path: Option<PathBuf>, demo: bool) -> App {
+        crate::font_picker::warm_up();
         crate::crash::step("window and graphics ready");
         // The fonts of the language (chosen in main) first: everything built below speaks it.
         crate::lang::init(&cc.egui_ctx);
@@ -712,6 +713,11 @@ impl App {
                 "blend" | "blendhover" => crate::compositing_ui::automate(&mut self.st, k, v),
                 "trackmatte" => crate::compositing_ui::automate_matte(&mut self.st, v),
                 "adjust" => self.insert_adjustment(),
+                "title" => self.insert_title(),
+                // titleedit:TEXT, its words typed in the box under the title in the preview.
+                "titleedit" => ctx.data_mut(|d| {
+                    d.insert_temp(egui::Id::unique(crate::fx_library::TITLE_EDIT), v.replace('|', "\n"));
+                }),
                 "stab" => self.st.stabilizing.request = self.st.selection.first().copied(),
                 "stabmode" => {
                     // stabmode:tripod (smooth), on the selected clip once analyzed.
@@ -1137,7 +1143,7 @@ impl App {
                 ui.menu_button(format!("{}\t{}", tr!("Edit tool"), tools::active_name(self.st.tool, self.st.mode)), |ui| tools::tool_menu(ui, &mut self.st));
             });
             ui.menu_button(i18n::trc("menu", "Insert"), |ui| {
-                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker)] {
+                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Title"), Cmd::InsertTitle), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }

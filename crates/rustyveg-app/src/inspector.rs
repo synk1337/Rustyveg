@@ -138,7 +138,7 @@ fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::Para
                     | (ParamKind::Toggle { .. }, ParamValue::Toggle(_))
                     | (ParamKind::Color { .. }, ParamValue::Color(_))
                     | (ParamKind::Choice { .. }, ParamValue::Choice(_))
-                    | (ParamKind::Text { .. }, ParamValue::Text(_))
+                    | (ParamKind::Text { .. } | ParamKind::Font { .. }, ParamValue::Text(_))
             ));
             let mut value = if ok { stored.cloned().unwrap_or_else(|| spec.default_value()) } else { spec.default_value() };
             let before = changed;
@@ -167,6 +167,7 @@ fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::Para
                     });
                 }
                 (ParamKind::Text { .. }, ParamValue::Text(s)) => changed |= ui.add(egui::TextEdit::multiline(s).desired_rows(2).desired_width(180.0)).changed(),
+                (ParamKind::Font { .. }, ParamValue::Text(s)) => changed |= crate::font_picker::pick(ui, (info.id, spec.id), s),
                 _ => {}
             }
             if changed {

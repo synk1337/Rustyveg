@@ -356,7 +356,7 @@ static CLOCK: PluginInfo = PluginInfo {
 static PLASMA: PluginInfo = PluginInfo { id: "rveg.gen.plasma", name: n_("Plasma"), category: n_("Generators"), params: &[] };
 static TEXT: PluginInfo = PluginInfo {
     id: "rveg.gen.text",
-    name: n_("Text"),
+    name: n_("Pixel text"),
     category: n_("Generators"),
     params: &[
         ParamSpec::text("text", n_("Text"), "TITLE"),

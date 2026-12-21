@@ -3249,6 +3249,9 @@ pub enum PresetValue {
     Choice(u32),
     Color([f32; 4]),
     Toggle(bool),
+    /// A text, or a font's name; in English, translated when the preset is used (a title's
+    /// words).
+    Text(&'static str),
 }
 
 impl From<PresetValue> for ParamValue {
@@ -3258,6 +3261,7 @@ impl From<PresetValue> for ParamValue {
             PresetValue::Choice(c) => ParamValue::Choice(c),
             PresetValue::Color(c) => ParamValue::Color(c),
             PresetValue::Toggle(b) => ParamValue::Toggle(b),
+            PresetValue::Text(s) => ParamValue::Text(rveg_core::i18n::tr(s).to_owned()),
         }
     }
 }

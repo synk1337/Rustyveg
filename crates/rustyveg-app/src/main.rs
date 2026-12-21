@@ -14,6 +14,7 @@ mod crash;
 mod dock;
 mod export_ui;
 mod file_drop;
+mod font_picker;
 mod fx_library;
 mod gallery;
 mod gpu;

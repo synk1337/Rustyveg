@@ -24,6 +24,8 @@ pub enum ParamKind {
     Color { default: [f32; 4] },
     Choice { options: &'static [&'static str], default: u32 },
     Text { default: &'static str },
+    /// The name of a font family, stored as a text (the fonts of the computer are offered).
+    Font { default: &'static str },
 }
 
 /// Declaration of a parameter.
@@ -62,6 +64,10 @@ impl ParamSpec {
         ParamSpec { id, label, unit: "", kind: ParamKind::Text { default } }
     }
 
+    pub const fn font(id: &'static str, label: &'static str, default: &'static str) -> Self {
+        ParamSpec { id, label, unit: "", kind: ParamKind::Font { default } }
+    }
+
     /// Default value, in the form stored in a project.
     pub fn default_value(&self) -> ParamValue {
         match &self.kind {
@@ -69,7 +75,7 @@ impl ParamSpec {
             ParamKind::Toggle { default } => ParamValue::Toggle(*default),
             ParamKind::Color { default } => ParamValue::Color(*default),
             ParamKind::Choice { default, .. } => ParamValue::Choice(*default),
-            ParamKind::Text { default } => ParamValue::Text((*default).to_owned()),
+            ParamKind::Text { default } | ParamKind::Font { default } => ParamValue::Text((*default).to_owned()),
         }
     }
 }
@@ -194,7 +200,7 @@ impl<'a> Params<'a> {
     pub fn text(&self, id: &str) -> &'a str {
         match (self.values.get(id), &self.spec(id).kind) {
             (Some(ParamValue::Text(s)), _) => s,
-            (_, ParamKind::Text { default }) => default,
+            (_, ParamKind::Text { default } | ParamKind::Font { default }) => default,
             _ => panic!("“{id}” is not a text"),
         }
     }

@@ -44,7 +44,7 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 99] = [
+const KERNELS: [&str; 100] = [
     "fx_particles",
     "fx_light_leak",
     "fx_gradient_map",
@@ -55,6 +55,7 @@ const KERNELS: [&str; 99] = [
     "fx_gradient", "fx_fractal_noise", "fx_turbulent", "fx_grid", "fx_cells", "fx_sunburst", "fx_fill",
     "fx_animate",
     "deflicker_gains", "deflicker_apply", "dust", "tnr_acc", "tnr_end", "fx_patch",
+    "fx_title",
     "fx_guided_plane",
     "guided_sq",
     "guided_a",
@@ -2120,6 +2121,58 @@ mod tests {
             compare(&g, &p, s(t), Quality::FULL, TIGHT, name);
             compare(&g, &p, s(t), Quality::preview(0.5), TIGHT, &format!("{name}, ½ preview"));
         }
+    }
+
+    /// Titles: plain, outlined, hollow, glowing, with a soft or hard shadow, on a rounded
+    /// background, turned, under the picture, filled by a gradient, on a clip and on a clip of
+    /// their own, on several lines and with characters from another font.
+    #[test]
+    fn titles_match_the_cpu() {
+        let Some(g) = gpu() else { return };
+        if rveg_video::font::family("Arial").is_none() {
+            return;
+        }
+        let mut p = project(96, 54);
+        let ph = photo(&mut p);
+        let ids: Vec<Id> = (0..2).map(|_| p.new_id()).collect();
+        let mut track = VideoTrack::new(ids[0], "photo");
+        track.add(VideoEvent::new(ids[1], ph, Time::ZERO, s(3.0)));
+        p.video_tracks = vec![track];
+        let text = |t: &str| ("text", ParamValue::Text(t.into()));
+        let arial = ("font", ParamValue::Text("Arial".into()));
+        let color = |id: &'static str, c: [f32; 4]| (id, ParamValue::Color(c));
+        let title = |v| PluginRef::new("rveg.title", v);
+        let cases: Vec<(&str, Vec<PluginRef>)> = vec![
+            ("plain", vec![title(values([text("Hello"), arial.clone(), ("size", 30.0.into())]))]),
+            ("outlined, bold, two lines, left", vec![title(values([text("Two\nlines"), arial.clone(), ("weight", ParamValue::Choice(6)), ("outline", 12.0.into()), ("align", ParamValue::Choice(0)), ("size", 22.0.into())]))]),
+            ("hollow and turned", vec![title(values([text("O"), arial.clone(), ("size", 50.0.into()), color("color", [1.0, 1.0, 1.0, 0.0]), ("outline", 6.0.into()), color("outline_color", [1.0, 0.8, 0.2, 1.0]), ("angle", 25.0.into())]))]),
+            ("glowing", vec![title(values([text("Neon"), arial.clone(), ("size", 28.0.into()), ("glow", 90.0.into()), ("glow_size", 30.0.into())]))]),
+            ("soft shadow", vec![title(values([text("Shadow"), arial.clone(), ("size", 24.0.into()), ("shadow", 80.0.into()), ("shadow_softness", 15.0.into()), ("shadow_distance", 10.0.into())]))]),
+            ("hard shadow, tracked, off center", vec![title(values([text("Hard"), arial.clone(), ("size", 26.0.into()), ("shadow", 100.0.into()), ("shadow_softness", 0.0.into()), ("tracking", 20.0.into()), ("center_x", 18.0.into()), ("center_y", (-12.0).into())]))]),
+            ("on a rounded background, turned", vec![title(values([text("Box"), arial.clone(), ("size", 20.0.into()), color("box", [0.1, 0.3, 0.9, 0.8]), ("angle", (-12.0).into()), ("shadow", 60.0.into())]))]),
+            ("under the picture", vec![title(values([text("Under"), arial.clone(), ("size", 30.0.into()), ("draw", ParamValue::Choice(2))]))]),
+            ("another font for a character", vec![title(values([text("A漢Ж"), arial.clone(), ("size", 30.0.into())]))]),
+            ("italic, filled by a gradient", vec![
+                title(values([text("Gold"), arial.clone(), ("italic", ParamValue::Toggle(true)), ("size", 34.0.into())])),
+                PluginRef::new("rveg.gradient", values([("draw", ParamValue::Choice(3))])),
+            ]),
+            ("half off the frame", vec![title(values([text("Edge"), arial.clone(), ("size", 40.0.into()), ("center_x", 48.0.into()), ("outline", 8.0.into()), ("shadow", 70.0.into())]))]),
+        ];
+        for (name, chain) in cases {
+            p.video_tracks[0].events[0].fx = chain;
+            compare(&g, &p, s(1.0), Quality::FULL, TIGHT, name);
+            compare(&g, &p, s(1.0), Quality::preview(0.5), TIGHT, &format!("{name}, ½ preview"));
+        }
+        // On a clip of its own: a transparent solid under the title, over the photo.
+        let solid = p.add_media("title", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.solid", values([("color", ParamValue::Color([0.0; 4]))])), width: 96, height: 54 });
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let mut top = VideoTrack::new(tid, "title");
+        let mut e = VideoEvent::new(eid, solid, Time::ZERO, s(3.0));
+        e.fx = vec![title(values([text("Own clip"), arial, ("size", 18.0.into()), ("outline", 10.0.into())]))];
+        top.add(e);
+        p.video_tracks[0].events[0].fx.clear();
+        p.video_tracks.insert(0, top);
+        compare(&g, &p, s(1.0), Quality::FULL, TIGHT, "a clip of its own");
     }
 
     /// The repairs: deflicker, dust and dead pixels, temporal noise reduction (still and along

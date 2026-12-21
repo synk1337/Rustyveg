@@ -431,6 +431,7 @@ impl App {
                 self.timeline.reveal_track(&self.st.doc.project, kind, index);
             }
             Cmd::InsertAdjustment => self.insert_adjustment(),
+            Cmd::InsertTitle => self.insert_title(),
             Cmd::Mute => self.toggle_track_flag(false, false),
             Cmd::MuteOnly => self.toggle_track_flag(false, true),
             Cmd::Solo => self.toggle_track_flag(true, false),
@@ -578,6 +579,77 @@ impl App {
             event = Some(id);
         });
         self.st.selection = event.into_iter().collect();
+        self.st.selected_track = Some((Kind::Video, index));
+        self.timeline.reveal_track(&self.st.doc.project, Kind::Video, index);
+    }
+
+    /// A title at the cursor (over the region, if there is one), as long as a still: a clip of
+    /// its own, transparent but for its words, on the track of titles above the selected track
+    /// (made if there is none with room), selected with its effect shown, ready to be typed.
+    pub(super) fn insert_title(&mut self) {
+        let rate = self.st.doc.project.settings.frame_rate;
+        let (start, end) = match self.st.region {
+            Some((a, b)) if b > a => (a, b),
+            _ => {
+                let t = snap_to_frame(self.st.cursor, rate);
+                (t, t + edit::DEFAULT_STILL_LENGTH)
+            }
+        };
+        let selected = match self.st.selected_track {
+            Some((Kind::Video, i)) => i,
+            _ => 0,
+        };
+        let Some(info) = self.st.rt.registry.video_fx("rveg.title").map(|f| f.info()) else { return };
+        let mut title = rveg_video::fx::ready_plugin(info);
+        let (name, track_name) = (tr!("Title"), tr!("Titles"));
+        let is_title = |p: &Project, e: &VideoEvent| e.fx.iter().any(|f| f.plugin == "rveg.title") && p.media_item(e.media).is_some_and(|m| matches!(&m.source, rveg_engine::MediaSource::VideoGenerator { generator, .. } if generator.plugin == "rveg.gen.solid"));
+        title.params.insert("draw".to_owned(), rveg_core::ParamValue::Choice(1));
+        let (mut event, mut index) = (None, selected);
+        self.st.doc.edit(n_("Add title"), |p| {
+            // One transparent picture the size of the project, shared by every title.
+            let (width, height) = (p.settings.width, p.settings.height);
+            let clear = |m: &rveg_engine::MediaItem| match &m.source {
+                rveg_engine::MediaSource::VideoGenerator { generator, width: w, height: h } => {
+                    generator.plugin == "rveg.gen.solid" && (*w, *h) == (width, height) && matches!(generator.params.get("color"), Some(rveg_core::ParamValue::Color(c)) if c[3] == 0.0)
+                }
+                _ => false,
+            };
+            let media = match p.media.iter().find(|m| clear(m)) {
+                Some(m) => m.id,
+                None => {
+                    let mut generator = rveg_core::PluginRef::new("rveg.gen.solid", Default::default());
+                    generator.params.insert("color".to_owned(), rveg_core::ParamValue::Color([0.0; 4]));
+                    p.add_media(name, rveg_engine::MediaSource::VideoGenerator { generator, width, height })
+                }
+            };
+            let id = p.new_id();
+            let mut e = VideoEvent::new(id, media, start, end - start);
+            e.fx = vec![title];
+            let reuse = selected.checked_sub(1).filter(|&i| {
+                let events = &p.video_tracks[i].events;
+                !events.is_empty() && events.iter().all(|x| is_title(p, x) && (x.end() <= start || x.start >= end))
+            });
+            match reuse {
+                Some(i) => {
+                    p.video_tracks[i].add(e);
+                    index = i;
+                }
+                None => {
+                    let tid = p.new_id();
+                    let mut track = rveg_engine::VideoTrack::new(tid, track_name);
+                    track.add(e);
+                    index = selected.min(p.video_tracks.len());
+                    p.video_tracks.insert(index, track);
+                }
+            }
+            event = Some(id);
+        });
+        if let Some(id) = event {
+            self.st.selection = vec![id];
+            self.st.fx_target = Some(super::FxTarget::Event(id));
+            self.st.show_tab(Tab::Fx);
+            self.st.status = tr!("Title added: double-click it in the preview to type its words, drag it to move it").into();
+        }
         self.st.selected_track = Some((Kind::Video, index));
         self.timeline.reveal_track(&self.st.doc.project, Kind::Video, index);
     }
