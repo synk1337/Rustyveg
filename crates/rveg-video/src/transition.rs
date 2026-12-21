@@ -1595,6 +1595,11 @@ fn value_noise(x: f32, y: f32, salt: u32) -> f32 {
     top + (bottom - top) * uy
 }
 
+/// [`fbm`] for the other modules (watercolor).
+pub(crate) fn fbm_2d(x: f32, y: f32, salt: u32) -> f32 {
+    fbm(x, y, salt)
+}
+
 /// Three octaves of value noise, in [0, 1) (`fbm` in WGSL).
 fn fbm(x: f32, y: f32, salt: u32) -> f32 {
     (value_noise(x, y, salt)

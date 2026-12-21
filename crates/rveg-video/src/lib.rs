@@ -23,6 +23,8 @@
 //! - [`creative`]: creative color (gradient maps, one color kept or changed, channel mixer,
 //!   levels, photo filters, hue and saturation);
 //! - [`enhance`]: noise reduction, skin smoothing, clarity and dehaze (edge-preserving smoothing);
+//! - [`artistic`]: oil paint, watercolor, halftone, retro screen and pixel art, threshold and
+//!   solarize;
 //! - [`particles`]: particles (snow, rain, sparkles, confetti, dust, bokeh, fireflies) and light
 //!   leaks drawn over the frame;
 //! - [`time`]: effects of time (echo, choppy frame rate, strobe), which read the clip at other
@@ -30,6 +32,7 @@
 //! - [`generator`]: video sources and media generators (plug-ins);
 //! - [`gpu`]: the WGSL port of this renderer, run by the application's GPU engine.
 
+pub mod artistic;
 pub mod blend;
 pub mod color;
 pub mod distort;

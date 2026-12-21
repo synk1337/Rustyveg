@@ -457,7 +457,7 @@ impl VideoFx for Posterize {
 
 /// Sobel gradient of the luminance around (`px`, `py`), neighbors `d` pixels away, divided so
 /// that a step from black to white gives 1.
-fn sobel(src: &Frame, px: f32, py: f32, d: f32) -> (f32, f32) {
+pub(crate) fn sobel(src: &Frame, px: f32, py: f32, d: f32) -> (f32, f32) {
     let l = |i: f32, j: f32| src.sample_mirror(px + i * d, py + j * d).luma();
     let gx = (l(1.0, -1.0) + 2.0 * l(1.0, 0.0) + l(1.0, 1.0)) - (l(-1.0, -1.0) + 2.0 * l(-1.0, 0.0) + l(-1.0, 1.0));
     let gy = (l(-1.0, 1.0) + 2.0 * l(0.0, 1.0) + l(1.0, 1.0)) - (l(-1.0, -1.0) + 2.0 * l(0.0, -1.0) + l(1.0, -1.0));

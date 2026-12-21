@@ -302,12 +302,12 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 57 animatable effects: brightness/contrast, color corrector, black and white,
+**Done.** 64 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, hue and saturation, levels, channel mixer, photo filter, gradient map, keep one
 color, change color, noise reduction, skin smoothing, clarity, dehaze, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
 bloom, light rays, lens flare, light leak, chromatic aberration, lens distortion, twirl, bulge, waves,
 mirror, kaleidoscope, film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
-edges, chroma key, luma key, crop, drop shadow, stroke, light wrap, frosted glass, vignette,
+edges, threshold, solarize, oil paint, watercolor, halftone, retro screen, pixel art, chroma key, luma key, crop, drop shadow, stroke, light wrap, frosted glass, vignette,
 pixelate, procedural shake, particles, echo, choppy frame rate, strobe light, timecode. Chains on events,
 tracks, the output and adjustment clips.
 
@@ -487,9 +487,37 @@ pass makes the plane to smooth from the picture (its color; a luminance and two 
 differences, so that the noise of color is smoothed harder; or its dark channel, for the haze),
 the filter smooths it, and a pass joins it with the picture (`FxKernel::Guided`, `guided_*`
 passes). The thumbnails of the effects that clean add grain to the sample first and work at its
-scale (`VideoFx::cleans`), so that what they take away shows. Presets: light and strong noise
+scale (`VideoFx::cleans`, `VideoFx::thumbnail_scale`; oil paint too, pixel art at half that
+scale), so that what they take away or the strokes show. Presets: light and strong noise
 reduction, soft skin, beauty glow, airbrush, strong clarity, soften, remove haze, light and thick
 fog; styles "Portrait retouch", "Landscape pop", "Low-light cleanup", "Misty morning".
+
+**Artistic** (`rveg_video::artistic`, category Artistic; threshold and solarize in Stylize): the
+picture painted, printed or shown on an old screen, as the stylize and comic effects of Premiere
+Pro, DaVinci Resolve and CapCut. **Oil paint** is a generalized Kuwahara filter with polynomial
+weights (Kyprianidis, Kang and Döllner): around each pixel, eight overlapping sectors of a disc,
+their means mixed with the most uniform ones weighted most, so that flat strokes form along the
+edges; at most 17 × 17 samples whatever the brush (spaced beyond 8 pixels), and a woven canvas
+under the paint. **Watercolor** paints softly with the same filter, then lets the colors run (the
+picture read through a slow noise), pools the pigment along the edges, settles it in the grain of
+the paper and unevenly over large areas, and lightens the whole (wash). **Halftone** prints the
+softened picture in dots, lines or diamonds whose area is the darkness: in black ink, in the four
+process inks on their own screen angles (cyan −30°, magenta +30°, yellow −45° from black), or in
+dots of the picture's colors; ink and paper colors. **Retro screen**: the picture on a tube, bent
+by the glass, drawn in scanlines that widen where it is bright, through an aperture grille, a
+shadow mask or a slot mask, with a glow, a slow bar rolling down and a flicker that changes
+every frame. **Pixel art**: blocks (the pixelate effect's), then the picture's colors in so many
+levels or a palette (black and white, 4 grays, a green handheld, cyan and magenta, 16 retro
+colors, 8 sunset colors), with an ordered (Bayer 8 × 8) or noise dithering laid per block.
+**Threshold** (two colors, a soft step) and **solarize** (each channel rising to the threshold,
+then inverted above it). So that both engines agree, nothing jumps where they might round
+differently: the nearest palette color is blended with the next when both are almost as near; a
+pixel of a halftone takes the most covering dot of the 3 × 3 cells around it (the lines, their
+width along the row), so that it does not matter which cell the pixel is said to be in; and the
+phosphor mask starts off the pixel grid, so that no pixel center lies on the border of two
+stripes. Presets: oil painting, impasto, watercolor wash, newspaper, comic dots,
+magazine print, old TV, arcade monitor, 8-bit, handheld game, 1-bit dither, stencil, photocopy,
+solarized; styles "Retro arcade", "Comic print", "Old master", "Security monitor".
 
 **Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
 engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
@@ -515,14 +543,17 @@ dust, dreamy bokeh, firefly night, golden and rainbow light leaks, film burn, ps
 colors, faded and crushed blacks, bright and airy, swap red and blue, false color infrared,
 warming and cooling filters, thermal camera, night vision, infrared, pink and blue duotone, gold
 tone, keep the reds or the greens, autumn foliage, light and strong noise reduction, soft skin,
-beauty glow, airbrush, strong clarity, soften, remove haze, light and thick fog…), some with a
+beauty glow, airbrush, strong clarity, soften, remove haze, light and thick fog, oil painting,
+impasto, watercolor wash, newspaper, comic dots, magazine print, old TV, arcade monitor, 8-bit,
+handheld game, 1-bit dither, stencil, photocopy, solarized…), some with a
 ready mask that the preview offers to place
 at once (blur or pixelate a face, blur the background, spotlight, dramatic sky), or a **style** of
 several effects in order (old photo,
 green screen composite, film noir, dreamy, faded film, punchy, miniature, old film, silent movie, home video,
 underwater, pop art, floating card, sticker, bleach bypass, day for night, frosted glass panel,
 dance floor, winter wonderland, party, golden hour, red accent, heat vision, night vision goggles,
-faded summer, portrait retouch, landscape pop, low-light cleanup, misty morning). The user saves
+faded summer, portrait retouch, landscape pop, low-light cleanup, misty morning, retro arcade,
+comic print, old master, security monitor). The user saves
 their
 own from the Effects panel: one effect (right-click its name) or the whole chain.
 
@@ -793,7 +824,7 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (11 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
+**GPU = CPU tests** (12 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), the 26 blend modes of clips and tracks, clip
 opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
@@ -801,7 +832,9 @@ blend mode, at ½ preview), the echo in its three modes, the choppy frame rate a
 (mixed and masked), the frosted glass, the 7 kinds of particles and the light leaks in every
 style (also at ½ preview and on an adjustment clip), the creative color effects in every palette,
 filter and channel and their four styles, noise reduction, skin smoothing, clarity and dehaze both
-ways (also at ½ preview) and their four styles, before / after, motion blur, the 13 effects at full quality
+ways (also at ½ preview) and their four styles, oil paint, watercolor, the halftone in its three
+inks and three shapes, the retro screen with its three masks, pixel art in levels and palettes
+with both ditherings, threshold and solarize (also at ½ preview) and their four styles, before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and

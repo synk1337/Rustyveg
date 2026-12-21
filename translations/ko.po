@@ -119,6 +119,10 @@ msgstr "0 = 흑백, 휘도는 유지됩니다"
 msgid "1 … 9, 0 (not the numpad)"
 msgstr "1 … 9, 0 (숫자 키패드 제외)"
 
+#: crates/rveg-video/src/fx.rs
+msgid "1-bit dither"
+msgstr "1비트 디더링"
+
 #: crates/rveg-video/src/generator.rs
 msgid "120 fps"
 msgstr "120 fps"
@@ -142,6 +146,10 @@ msgstr "3D"
 #: crates/rveg-video/src/generator.rs
 msgid "60 fps"
 msgstr "60 fps"
+
+#: crates/rveg-video/src/fx.rs
+msgid "8-bit"
+msgstr "8비트"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
@@ -445,13 +453,17 @@ msgstr "클립 전체의 카메라 움직임 분석 (Esc로 중지)"
 msgid "Analyzing the camera's motion… (Esc stops)"
 msgstr "카메라 움직임 분석 중… (Esc로 중지)"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Angle"
 msgstr "각도"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Animate window"
 msgstr "윈도우 애니메이션"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Aperture grille"
+msgstr "애퍼처 그릴"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Applies the grade of the captured shot to the clip (or the selected clips)"
@@ -489,6 +501,10 @@ msgstr "비디오 출력에 적용"
 msgid "Apply to the video track"
 msgstr "비디오 트랙에 적용"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Arcade monitor"
+msgstr "아케이드 모니터"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Area {number}"
 msgstr "영역 {number}"
@@ -496,6 +512,10 @@ msgstr "영역 {number}"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Around the pivot"
 msgstr "피벗 주변"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Artistic"
+msgstr "아트"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
@@ -649,13 +669,17 @@ msgstr "큰 픽셀"
 msgid "Big tile flip"
 msgstr "큰 타일 뒤집기"
 
-#: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Black and white"
 msgstr "흑백"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Black and white toned warm brown."
 msgstr "따뜻한 갈색 톤의 흑백."
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Black ink"
+msgstr "검정 잉크"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Blades"
@@ -664,6 +688,10 @@ msgstr "날개"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Bleach bypass"
 msgstr "블리치 바이패스"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Bleeding"
+msgstr "번짐"
 
 #: crates/rveg-video/src/time.rs
 msgid "Blend"
@@ -825,6 +853,10 @@ msgstr "선택한 다른 클립의 색을 이 샷에 가깝게 맞춥니다 (색
 msgid "Browse…"
 msgstr "찾아보기…"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Brush size"
+msgstr "브러시 크기"
+
 #: crates/rveg-video/src/distort.rs
 msgid "Bulge"
 msgstr "볼록"
@@ -857,6 +889,10 @@ msgstr "매칭할 수 없음: 클립의 이미지가 비어 있거나 투명합�
 msgid "Cancel"
 msgstr "취소"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Canvas texture"
+msgstr "캔버스 질감"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Capsule"
 msgstr "캡슐"
@@ -881,7 +917,7 @@ msgstr "미리 보기를 갤러리에 캡처하는 중…"
 msgid "Cartoon"
 msgstr "카툰"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/transition.rs
 msgid "Cell size"
 msgstr "셀 크기"
 
@@ -1159,6 +1195,10 @@ msgstr "색 번짐"
 msgid "Color corrector"
 msgstr "색 보정기"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Color dots"
+msgstr "컬러 도트"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Color grade copied"
 msgstr "컬러 그레이딩 복사됨"
@@ -1234,6 +1274,14 @@ msgstr "열 수"
 #: crates/rveg-video/src/fx.rs
 msgid "Comic book"
 msgstr "만화책"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Comic dots"
+msgstr "만화 망점"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Comic print"
+msgstr "만화 인쇄"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Common ▾"
@@ -1463,6 +1511,10 @@ msgstr "커서를 선택한 이벤트의 이전 가장자리로"
 msgid "Cursor: click in the ruler or the timeline; drag the playhead"
 msgstr "커서: 눈금자나 타임라인을 클릭, 재생 헤드를 드래그"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Curvature"
+msgstr "곡률"
+
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "Curve"
 msgstr "커브"
@@ -1499,6 +1551,10 @@ msgstr "잘라내기"
 msgid "Cut the selected events"
 msgstr "선택한 이벤트 잘라내기"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Cyan and magenta (4)"
+msgstr "시안과 마젠타 (4)"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Damaged film"
 msgstr "손상된 필름"
@@ -1518,6 +1574,10 @@ msgstr "어두운 영역"
 #: crates/rveg-video/src/transition.rs
 msgid "Dark areas first"
 msgstr "어두운 부분부터"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Dark color"
+msgstr "어두운 색"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Day for night"
@@ -1659,6 +1719,10 @@ msgstr "대각선 타일"
 msgid "Diamond"
 msgstr "마름모"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Diamonds"
+msgstr "마름모"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Digital glitch"
 msgstr "디지털 글리치"
@@ -1699,6 +1763,14 @@ msgstr "거리"
 msgid "Distort"
 msgstr "왜곡"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Dithering"
+msgstr "디더링"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Dithering amount"
+msgstr "디더링 강도"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "Dock left"
 msgstr "왼쪽에 도킹"
@@ -1727,7 +1799,7 @@ msgstr "위아래로 열리는 문"
 msgid "Dot size"
 msgstr "점 크기"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/transition.rs
 msgid "Dots"
 msgstr "점"
 
@@ -1967,6 +2039,10 @@ msgstr "에코"
 #: crates/rveg-video/src/time.rs
 msgid "Echoes"
 msgstr "에코 수"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Edge darkening"
+msgstr "가장자리 어둡게"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Edge softness: {value}"
@@ -2380,7 +2456,7 @@ msgstr "플래시 길이"
 msgid "Flashes"
 msgstr "플래시 횟수"
 
-#: crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs
 msgid "Flicker"
 msgstr "깜빡임"
 
@@ -2415,6 +2491,10 @@ msgstr "형식"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Format, frame rate, audio, output FX"
 msgstr "형식, 프레임 속도, 오디오, 출력 효과"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Four colors (CMYK)"
+msgstr "4색 (CMYK)"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Frame blending"
@@ -2564,7 +2644,7 @@ msgstr "광택"
 msgid "Glossy flip"
 msgstr "광택 플립"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs
 msgid "Glow"
 msgstr "글로우"
 
@@ -2662,6 +2742,10 @@ msgstr "입자 크기"
 msgid "Graphics card (GPU)"
 msgstr "그래픽 카드 (GPU)"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Gray (4)"
+msgstr "회색 (4)"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Gray isolated (by saturation and luminance)."
 msgstr "회색 분리됨 (채도와 휘도 기준)."
@@ -2681,6 +2765,10 @@ msgstr "초록 ← 초록"
 #: crates/rveg-video/src/creative.rs
 msgid "Green from red"
 msgstr "초록 ← 빨강"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Green handheld (4)"
+msgstr "녹색 휴대용 게임기 (4)"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Green screen composite"
@@ -2732,6 +2820,10 @@ msgstr "HDR: HEVC 또는 ProRes, Rec.2020 10비트로 내보냅니다. SDR 타�
 msgid "Halation"
 msgstr "헐레이션"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Halftone"
+msgstr "망점"
+
 #: crates/rveg-video/src/generator.rs
 msgid "Hand color"
 msgstr "바늘 색상"
@@ -2739,6 +2831,10 @@ msgstr "바늘 색상"
 #: crates/rveg-video/src/fx.rs
 msgid "Handheld camera"
 msgstr "핸드헬드 카메라"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Handheld game"
+msgstr "휴대용 게임기"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Hard shadow"
@@ -2940,6 +3036,10 @@ msgstr "이미지 및 비디오"
 msgid "Impact"
 msgstr "임팩트"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Impasto"
+msgstr "임파스토"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Import image…"
 msgstr "이미지 가져오기…"
@@ -2992,9 +3092,17 @@ msgstr "적외선"
 msgid "Ink"
 msgstr "잉크"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Ink color"
+msgstr "잉크 색상"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Ink with outline"
 msgstr "윤곽선 잉크"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Inks"
+msgstr "잉크"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Input black"
@@ -3316,6 +3424,10 @@ msgstr "레벨 {value}%"
 msgid "Levels"
 msgstr "레벨"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Levels per color"
+msgstr "색상당 단계"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Lift"
 msgstr "리프트"
@@ -3331,6 +3443,10 @@ msgstr "빛"
 #: crates/rveg-video/src/keying.rs
 msgid "Light and shadow"
 msgstr "빛과 그림자"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Light color"
+msgstr "밝은 색"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Light fog"
@@ -3384,6 +3500,10 @@ msgstr "블리치 바이패스 인화처럼: 가라앉은 색, 강한 대비, �
 msgid "Limit the correction to an area; several windows add up"
 msgstr "보정을 한 영역으로 제한합니다. 여러 윈도우는 합쳐집니다"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Line spacing"
+msgstr "줄 간격"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Line width"
 msgstr "선 굵기"
@@ -3400,7 +3520,7 @@ msgstr "선형 광"
 msgid "Linear wipe"
 msgstr "선형 와이프"
 
-#: crates/rveg-video/src/distort.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs
 msgid "Lines"
 msgstr "직선"
 
@@ -3540,6 +3660,10 @@ msgstr "MEDIA NOT FOUND"
 msgid "MEDIA OFFLINE"
 msgstr "MEDIA OFFLINE"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Magazine print"
+msgstr "잡지 인쇄"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Magenta (+) or green (−)"
 msgstr "마젠타 (+) 또는 초록 (−)"
@@ -3583,6 +3707,10 @@ msgstr "마스크"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Mask refinement"
 msgstr "마스크 다듬기"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Mask strength"
+msgstr "마스크 강도"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Mask · {n} window"
@@ -3906,6 +4034,10 @@ msgstr "새 프로젝트: 미디어를 가져오거나 생성기를 추가하세
 msgid "New version of Rustyveg"
 msgstr "Rustyveg 새 버전"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Newspaper"
+msgstr "신문"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "New…"
 msgstr "새로 만들기…"
@@ -4046,7 +4178,7 @@ msgstr "이 이벤트들을 옮길 아래 트랙이 없습니다"
 msgid "No transition matches “{query}”"
 msgstr "“{query}”에 해당하는 전환이 없습니다"
 
-#: crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs
 msgid "Noise"
 msgstr "노이즈"
 
@@ -4062,7 +4194,7 @@ msgstr "노이즈 게이트"
 msgid "Noise reduction"
 msgstr "노이즈 제거"
 
-#: crates/rustyveg-app/src/compositing_ui.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/artistic.rs
 msgid "None"
 msgstr "없음"
 
@@ -4134,9 +4266,25 @@ msgstr "오프라인: {error}"
 msgid "Offset"
 msgstr "오프셋"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Oil paint"
+msgstr "유화"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Oil painting"
+msgstr "유화 그림"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Old TV"
+msgstr "옛날 TV"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Old film"
 msgstr "오래된 필름"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Old master"
+msgstr "옛 거장"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Old photo"
@@ -4235,9 +4383,17 @@ msgstr "열기…"
 msgid "Order"
 msgstr "순서"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Ordered"
+msgstr "패턴"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Orientation"
 msgstr "방향"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Original colors"
+msgstr "원래 색상"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Other transition: drag it here from the “Transitions” panel"
@@ -4295,7 +4451,7 @@ msgstr "내려앉는 페이지"
 msgid "Page turn"
 msgstr "페이지 넘기기"
 
-#: crates/rveg-video/src/creative.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/creative.rs
 msgid "Palette"
 msgstr "팔레트"
 
@@ -4342,6 +4498,14 @@ msgstr ""
 #: crates/rustyveg-app/src/app.rs
 msgid "Panels: drag a tab by its title to put it elsewhere or detach it; “Window” menu to reopen them"
 msgstr "패널: 탭 제목을 드래그하여 다른 곳으로 옮기거나 분리합니다. 다시 열려면 “창” 메뉴"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Paper color"
+msgstr "종이 색상"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Paper texture"
+msgstr "종이 질감"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Parametric EQ"
@@ -4409,9 +4573,17 @@ msgstr "오각형"
 msgid "Period"
 msgstr "주기"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Phosphor mask"
+msgstr "형광체 마스크"
+
 #: crates/rveg-video/src/creative.rs
 msgid "Photo filter"
 msgstr "사진 필터"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Photocopy"
+msgstr "복사본"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pick from the preview"
@@ -4432,6 +4604,14 @@ msgstr "바람개비"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
 msgstr "피벗"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Pixel art"
+msgstr "픽셀 아트"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Pixel size"
+msgstr "픽셀 크기"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Pixelate"
@@ -5217,6 +5397,18 @@ msgstr "기본 재생 속도로 복원 (×1)"
 msgid "Result"
 msgstr "결과"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Retro (16)"
+msgstr "레트로 (16)"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Retro arcade"
+msgstr "레트로 아케이드"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Retro screen"
+msgstr "레트로 화면"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Retry"
 msgstr "다시 시도"
@@ -5447,6 +5639,10 @@ msgstr "새 버전 저장"
 msgid "Saved: {path}"
 msgstr "저장됨: {path}"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Scanlines"
+msgstr "주사선"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
 msgid "Scopes"
 msgstr "스코프"
@@ -5466,6 +5662,10 @@ msgstr "전환 검색"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Secondary {number}"
 msgstr "2차 보정 {number}"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Security monitor"
+msgstr "감시 모니터"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs
 msgid "Seed"
@@ -5567,6 +5767,10 @@ msgstr "프로젝트 속성에서 설정합니다 (Alt+Enter)."
 msgid "Settings"
 msgstr "설정"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Shadow mask"
+msgstr "섀도 마스크"
+
 #: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs
 msgid "Shadows"
 msgstr "섀도"
@@ -5579,7 +5783,7 @@ msgstr "섀도, 미드톤, 하이라이트를 조정 가능한 범위로"
 msgid "Shake"
 msgstr "흔들기"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
 msgid "Shape"
 msgstr "모양"
 
@@ -5598,6 +5802,10 @@ msgstr "선명한 띠"
 #: crates/rveg-video/src/fx.rs
 msgid "Sharpen"
 msgstr "선명하게"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Sharpness"
+msgstr "선명도"
 
 #: crates/rveg-video/src/optics.rs
 msgid "Shift"
@@ -5755,6 +5963,10 @@ msgstr "슬립 트리밍 {time}"
 msgid "Slip {time}"
 msgstr "슬립 {time}"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Slot mask"
+msgstr "슬롯 마스크"
+
 #: crates/rveg-core/src/curve.rs
 msgid "Slow"
 msgstr "느리게"
@@ -5839,9 +6051,17 @@ msgstr "가장자리 부드럽게"
 msgid "Softens the mask (radius in % of the frame height)"
 msgstr "마스크를 부드럽게 합니다 (반경은 프레임 높이의 %)"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
 msgid "Softness"
 msgstr "부드러움"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Solarize"
+msgstr "솔라리제이션"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Solarized"
+msgstr "솔라리제이션 효과"
 
 #: crates/rveg-video/src/generator.rs
 msgid "Solid color"
@@ -6011,6 +6231,10 @@ msgstr "구간 시작 (없으면 화면 시작)"
 msgid "Steadies a shaky camera: the clip is analyzed once, then its motion is smoothed, with a slight zoom that hides the edges."
 msgstr "흔들리는 카메라를 안정시킵니다. 클립을 한 번 분석한 뒤 움직임을 부드럽게 하고, 가장자리를 숨기도록 살짝 확대합니다."
 
+#: crates/rveg-video/src/fx.rs
+msgid "Stencil"
+msgstr "스텐실"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Stereo width"
 msgstr "스테레오 폭"
@@ -6099,7 +6323,7 @@ msgstr "스타일"
 msgid "Styles"
 msgstr "스타일"
 
-#: crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transition.rs
 msgid "Stylize"
 msgstr "스타일화"
 
@@ -6122,6 +6346,10 @@ msgstr "햇빛 플레어"
 #: crates/rveg-video/src/creative.rs
 msgid "Sunset"
 msgstr "노을"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Sunset (8)"
+msgstr "노을 (8)"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Swap"
@@ -6371,9 +6599,13 @@ msgstr "이 비디오에는 연결된 오디오가 없습니다: 팬은 오디�
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press P)"
 msgstr "이 비디오에는 연결된 오디오가 없습니다: 팬은 오디오 트랙에서 설정합니다 (트랙을 선택한 뒤 P)"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Threshold"
 msgstr "임계값"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Threshold level"
+msgstr "임계값 수준"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Thriller"
@@ -6950,9 +7182,21 @@ msgstr "온난화 필터"
 msgid "Warming, light"
 msgstr "온난화, 약하게"
 
+#: crates/rveg-video/src/artistic.rs
+msgid "Wash"
+msgstr "옅음"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Water drop"
 msgstr "물방울"
+
+#: crates/rveg-video/src/artistic.rs
+msgid "Watercolor"
+msgstr "수채화"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Watercolor wash"
+msgstr "옅은 수채화"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Wave wipe"
@@ -7419,7 +7663,7 @@ msgstr "프로젝트"
 msgid "project created by a newer version of Rustyveg (format {format}; this version reads up to format {max})"
 msgstr "최신 버전의 Rustyveg로 만든 프로젝트입니다 (형식 {format}, 이 버전은 형식 {max}까지 읽을 수 있음)"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "px"
 msgstr "px"
 

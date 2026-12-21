@@ -44,13 +44,13 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 71] = [
+const KERNELS: [&str; 79] = [
     "fx_particles",
     "fx_light_leak",
     "fx_gradient_map",
     "fx_keep_color",
     "fx_change_color",
-    "fx_levels",
+    "fx_levels", "fx_copy", "fx_oil", "fx_watercolor", "fx_halftone", "fx_retro_screen", "fx_pixel_art", "fx_threshold", "fx_solarize",
     "fx_guided_plane",
     "guided_sq",
     "guided_a",
@@ -1797,6 +1797,44 @@ mod tests {
             compare(&g, &p, s(1.0), Quality::preview(0.5), TIGHT, &format!("{name}, ½ preview"));
         }
         for id in ["fxpreset.portrait_retouch", "fxpreset.landscape_pop", "fxpreset.low_light_cleanup", "fxpreset.misty_morning"] {
+            let style = rveg_video::fx::FX_PRESETS.iter().find(|p| p.id == id).expect(id);
+            p.video_tracks[0].events[0].fx = style.plugins();
+            compare(&g, &p, s(1.0), Quality::FULL, TIGHT, id);
+        }
+    }
+
+    #[test]
+    fn artistic_effects_match_the_cpu() {
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let ph = photo(&mut p);
+        let ids: Vec<Id> = (0..2).map(|_| p.new_id()).collect();
+        let mut track = VideoTrack::new(ids[0], "photo");
+        track.add(VideoEvent::new(ids[1], ph, Time::ZERO, s(3.0)));
+        p.video_tracks = vec![track];
+        let choice = |id: &'static str, v: u32| (id, ParamValue::Choice(v));
+        let cases: Vec<(&str, PluginRef)> = vec![
+            ("oil paint", PluginRef::new("rveg.oil_paint", values([("size", 6.0.into()), ("canvas", 60.0.into())]))),
+            ("oil paint, wide brush", PluginRef::new("rveg.oil_paint", values([("size", 18.0.into()), ("sharpness", 100.0.into())]))),
+            ("watercolor", PluginRef::new("rveg.watercolor", values([("bleed", 8.0.into())]))),
+            ("halftone", PluginRef::new("rveg.halftone", values([("size", 6.0.into())]))),
+            ("halftone cmyk lines", PluginRef::new("rveg.halftone", values([choice("inks", 1), choice("shape", 1), ("size", 5.0.into()), ("angle", 20.0.into())]))),
+            ("halftone color diamonds", PluginRef::new("rveg.halftone", values([choice("inks", 2), choice("shape", 2), ("softness", 60.0.into())]))),
+            ("retro screen", PluginRef::new("rveg.retro_screen", values([("flicker", 60.0.into()), ("curvature", 80.0.into())]))),
+            ("retro screen, shadow mask", PluginRef::new("rveg.retro_screen", values([choice("mask", 2), ("spacing", 6.0.into())]))),
+            ("retro screen, slot mask", PluginRef::new("rveg.retro_screen", values([choice("mask", 3), ("spacing", 5.0.into()), ("mask_amount", 90.0.into())]))),
+            ("pixel art", PluginRef::new("rveg.pixel_art", values([("size", 3.0.into())]))),
+            ("pixel art, retro palette", PluginRef::new("rveg.pixel_art", values([choice("palette", 5), ("size", 2.0.into())]))),
+            ("pixel art, noise", PluginRef::new("rveg.pixel_art", values([choice("palette", 1), choice("dither", 2), ("size", 1.0.into())]))),
+            ("threshold", PluginRef::new("rveg.threshold", values([("level", 40.0.into()), ("dark", ParamValue::Color([0.1, 0.0, 0.3, 1.0]))]))),
+            ("solarize", PluginRef::new("rveg.solarize", values([("threshold", 65.0.into())]))),
+        ];
+        for (name, fx) in cases {
+            p.video_tracks[0].events[0].fx = vec![fx];
+            compare(&g, &p, s(1.0), Quality::FULL, TIGHT, name);
+            compare(&g, &p, s(1.0), Quality::preview(0.5), TIGHT, &format!("{name}, ½ preview"));
+        }
+        for id in ["fxpreset.retro_arcade", "fxpreset.comic_print", "fxpreset.old_master", "fxpreset.security_monitor"] {
             let style = rveg_video::fx::FX_PRESETS.iter().find(|p| p.id == id).expect(id);
             p.video_tracks[0].events[0].fx = style.plugins();
             compare(&g, &p, s(1.0), Quality::FULL, TIGHT, id);

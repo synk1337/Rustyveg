@@ -372,9 +372,13 @@ impl FxLibrary {
                             }
                             let mix = rveg_video::fx::mix_at(values, fx_ctx.time);
                             let mask = rveg_core::window::MaskOp::new(mask, fx_ctx.time);
-                            // The grain and its cleaning seen at 1:1: at the scale of the thumbnail, the
-                            // radius of a noise reduction would be less than a pixel.
-                            let ctx = if fx.cleans() { FxContext { scale: 1.0, ..fx_ctx } } else { fx_ctx };
+                            // Strokes, big pixels, grain and its cleaning seen larger: at the scale of the
+                            // thumbnail, a brush or the radius of a noise reduction would be less than a
+                            // pixel.
+                            let ctx = match fx.thumbnail_scale() {
+                                Some(scale) => FxContext { scale, ..fx_ctx },
+                                None => fx_ctx,
+                            };
                             rveg_video::fx::apply_masked_over(fx.as_ref(), &mut frame, below.as_ref(), &Params::new(fx.info().params, values), &ctx, mix, mask.as_ref());
                         }
                         if let Some(b) = &below {
@@ -827,7 +831,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     ui.add_space(6.0);
 
     let all = entries(st);
-    let query = st.fx_library.search.trim().to_lowercase();
+    let query = crate::library::folded(st.fx_library.search.trim());
     let mut actions = Vec::new();
     // The tile under the mouse: its key, then what it applies.
     let mut hovered: Option<(String, Pick)> = None;
@@ -943,11 +947,11 @@ fn heading(ui: &mut egui::Ui, text: &str) {
     ui.add_space(2.0);
 }
 
-/// Whether a tile answers the search `query` (lowercase): by its name, its category, the
+/// Whether a tile answers the search `query` (`library::folded`): by its name, its category, the
 /// effects it is made of, in the current language or in English.
 fn matches(e: &Entry, query: &str) -> bool {
     let words = [Some(e.name.as_str()), e.category.map(tr), e.category].into_iter().flatten().chain(e.bases.iter().flat_map(|b| [tr(b), *b]));
-    words.into_iter().any(|w| w.to_lowercase().contains(query))
+    words.into_iter().any(|w| crate::library::folded(w).contains(query))
 }
 
 /// One tile: thumbnail (before / after under the mouse), name, star of the favorites.

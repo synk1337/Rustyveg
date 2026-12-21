@@ -17,6 +17,7 @@ use rveg_core::window::{MaskOp, Window, WindowKind, WindowShape};
 use crate::gpu::FxKernel;
 use crate::distort::{Bulge, Kaleidoscope, LensDistortion, Mirror, Twirl, Wave};
 use crate::keying::{ChromaKey, Crop, DropShadow, FrostedGlass, LightWrap, LumaKey, Stroke};
+use crate::artistic::{Halftone, OilPaint, PixelArt, RetroScreen, Solarize, Threshold, Watercolor};
 use crate::enhance::{Clarity, Dehaze, NoiseReduction, SkinSmoothing};
 use crate::creative::{ChangeColor, ChannelMixer, GradientMap, HueSaturation, KeepColor, Levels, PhotoFilter};
 use crate::particles::{LightLeak, Particles};
@@ -78,6 +79,12 @@ pub trait VideoFx: Debug + Send + Sync {
     fn cleans(&self) -> bool {
         false
     }
+    /// The scale at which the library's thumbnail applies it (thumbnail pixels per project pixel),
+    /// when not the thumbnail's own: its detail (brush strokes, big pixels, the noise it takes
+    /// away) would be finer than a pixel of the thumbnail. Those that clean work at 1:1.
+    fn thumbnail_scale(&self) -> Option<f32> {
+        self.cleans().then_some(1.0)
+    }
     /// An effect of time (echo, choppy frame rate): the instants of the clip it reads, which the
     /// engine plans ([`crate::time`]). `None`: an ordinary effect, or nothing to do now.
     fn temporal(&self, _p: &Params, _ctx: &FxContext) -> Option<crate::time::Temporal> {
@@ -104,6 +111,13 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(SkinSmoothing),
         Arc::new(Clarity),
         Arc::new(Dehaze),
+        Arc::new(OilPaint),
+        Arc::new(Watercolor),
+        Arc::new(Halftone),
+        Arc::new(RetroScreen),
+        Arc::new(PixelArt),
+        Arc::new(Threshold),
+        Arc::new(Solarize),
         Arc::new(GaussianBlur),
         Arc::new(DirectionalBlur),
         Arc::new(RadialBlur),
@@ -407,6 +421,44 @@ pub const FX_PRESETS: &[FxPreset] = &[
     FxPreset { id: "fxpreset.remove_haze", name: n_("Remove haze"), chain: &[("rveg.dehaze", &[("amount", Float(85.0))])] },
     FxPreset { id: "fxpreset.light_fog", name: n_("Light fog"), chain: &[("rveg.dehaze", &[("amount", Float(-45.0))])] },
     FxPreset { id: "fxpreset.thick_fog", name: n_("Thick fog"), chain: &[("rveg.dehaze", &[("amount", Float(-100.0))])] },
+    // Artistic.
+    FxPreset { id: "fxpreset.oil_painting", name: n_("Oil painting"), chain: &[("rveg.oil_paint", &[])] },
+    FxPreset { id: "fxpreset.impasto", name: n_("Impasto"), chain: &[("rveg.oil_paint", &[("size", Float(9.0)), ("sharpness", Float(80.0)), ("canvas", Float(50.0))])] },
+    FxPreset {
+        id: "fxpreset.watercolor_wash",
+        name: n_("Watercolor wash"),
+        chain: &[("rveg.watercolor", &[("bleed", Float(7.0)), ("edges", Float(70.0)), ("wash", Float(45.0))])],
+    },
+    FxPreset {
+        id: "fxpreset.newspaper",
+        name: n_("Newspaper"),
+        chain: &[("rveg.halftone", &[("size", Float(6.0)), ("ink", Color([0.12, 0.12, 0.13, 1.0])), ("paper", Color([0.9, 0.88, 0.82, 1.0]))])],
+    },
+    FxPreset { id: "fxpreset.comic_dots", name: n_("Comic dots"), chain: &[("rveg.halftone", &[("inks", Choice(2)), ("size", Float(12.0)), ("angle", Float(15.0))])] },
+    FxPreset { id: "fxpreset.magazine_print", name: n_("Magazine print"), chain: &[("rveg.halftone", &[("inks", Choice(1)), ("size", Float(5.0))])] },
+    FxPreset {
+        id: "fxpreset.old_tv",
+        name: n_("Old TV"),
+        chain: &[(
+            "rveg.retro_screen",
+            &[("lines", Float(75.0)), ("spacing", Float(5.0)), ("mask", Choice(2)), ("curvature", Float(70.0)), ("glow", Float(50.0)), ("flicker", Float(45.0))],
+        )],
+    },
+    FxPreset {
+        id: "fxpreset.arcade_monitor",
+        name: n_("Arcade monitor"),
+        chain: &[("rveg.retro_screen", &[("mask_amount", Float(60.0)), ("curvature", Float(25.0)), ("glow", Float(60.0)), ("flicker", Float(0.0))])],
+    },
+    FxPreset { id: "fxpreset.eight_bit", name: n_("8-bit"), chain: &[("rveg.pixel_art", &[("palette", Choice(5)), ("dither_amount", Float(40.0))])] },
+    FxPreset { id: "fxpreset.handheld_game", name: n_("Handheld game"), chain: &[("rveg.pixel_art", &[("size", Float(5.0)), ("palette", Choice(3)), ("dither_amount", Float(70.0))])] },
+    FxPreset { id: "fxpreset.one_bit", name: n_("1-bit dither"), chain: &[("rveg.pixel_art", &[("size", Float(2.0)), ("palette", Choice(1)), ("dither_amount", Float(100.0))])] },
+    FxPreset { id: "fxpreset.stencil", name: n_("Stencil"), chain: &[("rveg.threshold", &[("softness", Float(2.0))])] },
+    FxPreset {
+        id: "fxpreset.photocopy",
+        name: n_("Photocopy"),
+        chain: &[("rveg.threshold", &[("level", Float(45.0)), ("softness", Float(30.0)), ("dark", Color([0.12, 0.12, 0.14, 1.0])), ("light", Color([0.95, 0.94, 0.9, 1.0]))])],
+    },
+    FxPreset { id: "fxpreset.solarized", name: n_("Solarized"), chain: &[("rveg.solarize", &[])] },
     // Particles and light.
     FxPreset { id: "fxpreset.gentle_snow", name: n_("Gentle snow"), chain: &[("rveg.particles", &[("amount", Float(35.0)), ("size", Float(80.0)), ("speed", Float(70.0))])] },
     FxPreset {
@@ -516,6 +568,40 @@ pub const FX_PRESETS: &[FxPreset] = &[
             ("rveg.dehaze", &[("amount", Float(-60.0))]),
             ("rveg.photo_filter", &[("filter", Choice(3)), ("density", Float(20.0))]),
             ("rveg.levels", &[("out_black", Float(0.06))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.retro_arcade",
+        name: n_("Retro arcade"),
+        chain: &[
+            ("rveg.pixel_art", &[("size", Float(4.0)), ("palette", Choice(5)), ("dither_amount", Float(30.0))]),
+            ("rveg.retro_screen", &[("lines", Float(50.0)), ("curvature", Float(20.0)), ("glow", Float(55.0)), ("flicker", Float(0.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.comic_print",
+        name: n_("Comic print"),
+        chain: &[
+            ("rveg.cartoon", &[("levels", Float(5.0)), ("outlines", Float(0.9))]),
+            ("rveg.halftone", &[("inks", Choice(1)), ("size", Float(5.0)), ("mix", Float(45.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.old_master",
+        name: n_("Old master"),
+        chain: &[
+            ("rveg.oil_paint", &[("size", Float(6.0)), ("canvas", Float(40.0))]),
+            ("rveg.photo_filter", &[("density", Float(30.0))]),
+            ("rveg.vignette", &[("amount", Float(0.45))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.security_monitor",
+        name: n_("Security monitor"),
+        chain: &[
+            ("rveg.black_white", &[]),
+            ("rveg.retro_screen", &[("mask", Choice(0)), ("lines", Float(45.0)), ("curvature", Float(40.0)), ("glow", Float(30.0)), ("flicker", Float(35.0))]),
+            ("rveg.film_grain", &[("amount", Float(0.4))]),
         ],
     },
     FxPreset {
@@ -967,6 +1053,32 @@ impl VideoFx for Vignette {
     }
 }
 
+/// Each block of `size` × `size` pixels, from the top left, takes its average
+/// (`FxKernel::Pixelate`).
+pub fn pixelate(frame: &mut Frame, size: u32) {
+    if size <= 1 {
+        return;
+    }
+    let (w, h) = frame.size();
+    for by in (0..h).step_by(size as usize) {
+        for bx in (0..w).step_by(size as usize) {
+            let (x1, y1) = ((bx + size).min(w), (by + size).min(h));
+            let mut acc = Rgba::TRANSPARENT;
+            for y in by..y1 {
+                for x in bx..x1 {
+                    acc = acc + frame.get(x, y);
+                }
+            }
+            let avg = acc.scale(1.0 / ((x1 - bx) * (y1 - by)) as f32);
+            for y in by..y1 {
+                for x in bx..x1 {
+                    frame.set(x, y, avg);
+                }
+            }
+        }
+    }
+}
+
 plugin!(Pixelate, "rveg.pixelate", n_("Pixelate"), n_("Stylize"), [
     ParamSpec::float("size", n_("Block size"), n_("px"), 1.0, 256.0, 12.0),
 ]);
@@ -976,28 +1088,7 @@ impl VideoFx for Pixelate {
         &Self::INFO
     }
     fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
-        let size = (p.float("size", ctx.time) * ctx.scale).round().max(1.0) as u32;
-        if size <= 1 {
-            return;
-        }
-        let (w, h) = frame.size();
-        for by in (0..h).step_by(size as usize) {
-            for bx in (0..w).step_by(size as usize) {
-                let (x1, y1) = ((bx + size).min(w), (by + size).min(h));
-                let mut acc = Rgba::TRANSPARENT;
-                for y in by..y1 {
-                    for x in bx..x1 {
-                        acc = acc + frame.get(x, y);
-                    }
-                }
-                let avg = acc.scale(1.0 / ((x1 - bx) * (y1 - by)) as f32);
-                for y in by..y1 {
-                    for x in bx..x1 {
-                        frame.set(x, y, avg);
-                    }
-                }
-            }
-        }
+        pixelate(frame, (p.float("size", ctx.time) * ctx.scale).round().max(1.0) as u32);
     }
     fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
         let size = (p.float("size", ctx.time) * ctx.scale).round().max(1.0) as u32;

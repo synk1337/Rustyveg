@@ -578,7 +578,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     ui.add(egui::TextEdit::singleline(&mut st.library.search).hint_text(format!("🔍 {}", tr!("Search transitions"))).desired_width(f32::INFINITY));
     ui.add_space(6.0);
 
-    let query = st.library.search.trim().to_lowercase();
+    let query = folded(st.library.search.trim());
     let now = ui.input(|i| i.time);
     let mut actions = Vec::new();
     let mut hovered = None;
@@ -804,12 +804,36 @@ fn heading(ui: &mut egui::Ui, text: &str) {
     ui.add_space(2.0);
 }
 
-/// Whether a tile answers the search `query` (lowercase): by its name, its category, the
+/// Whether a tile answers the search `query` ([`folded`]): by its name, its category, the
 /// transition it comes from, in the current language or in English.
 fn matches(e: &Entry, query: &str) -> bool {
     let info = e.fx.info();
     let words = [Some(e.name.as_str()), Some(tr(info.name)), Some(info.name), e.category.map(tr), e.category, e.base.map(tr), e.base];
-    words.into_iter().flatten().any(|w| w.to_lowercase().contains(query))
+    words.into_iter().flatten().any(|w| folded(w).contains(query))
+}
+
+/// `s` in lowercase and without its accents, to compare a search with a name: typed quickly,
+/// « ecran » finds « Écran », « lodz » finds « Łódź ».
+pub(crate) fn folded(s: &str) -> String {
+    s.to_lowercase()
+        .chars()
+        .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
+        .map(|c| match c {
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ą' => 'a',
+            'ç' | 'ć' | 'č' => 'c',
+            'è' | 'é' | 'ê' | 'ë' | 'ę' | 'ě' => 'e',
+            'ì' | 'í' | 'î' | 'ï' | 'ı' => 'i',
+            'ł' => 'l',
+            'ñ' | 'ń' | 'ň' => 'n',
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' => 'o',
+            'ś' | 'š' | 'ş' => 's',
+            'ù' | 'ú' | 'û' | 'ü' | 'ů' => 'u',
+            'ý' | 'ÿ' => 'y',
+            'ź' | 'ż' | 'ž' => 'z',
+            'ğ' => 'g',
+            other => other,
+        })
+        .collect()
 }
 
 /// One tile: thumbnail, name, star of the favorites.
@@ -1013,6 +1037,14 @@ fn apply_at_cursor(st: &mut State, pick: &Pick) {
 mod tests {
     use super::*;
     use rveg_core::{Curve, Envelope, ParamValue};
+
+    #[test]
+    fn searches_ignore_case_and_accents() {
+        assert_eq!(folded("Écran rétro"), "ecran retro");
+        assert_eq!(folded("Łódź, İstanbul, Señal"), "lodz, istanbul, senal");
+        assert_eq!(folded("Ретро-экран"), "ретро-экран");
+        assert!(folded("Peinture à l'huile").contains(&folded("A L'HUILE")));
+    }
 
     fn float(values: &ParamValues, id: &str) -> Envelope<f32> {
         match values.get(id) {

@@ -1587,6 +1587,396 @@ fn fx_dehaze_join(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = premul(out, p.a);
 }
 
+// --- Artistic (`artistic`) -------------------------------------------------------------------
+
+/// The picture, unchanged (the plane of a glow made from the whole picture).
+@compute @workgroup_size(16, 16)
+fn fx_copy(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    img_out[i] = img_a[i];
+}
+
+/// Weights of the eight sectors of the Kuwahara filter for an offset (in radii)
+/// (`artistic::sector_weights`).
+fn sector_weights(v: vec2<f32>, zeta: f32, eta: f32) -> array<f32, 8> {
+    var w: array<f32, 8>;
+    var x = v.x;
+    var y = v.y;
+    var vxx = zeta - eta * x * x;
+    var vyy = zeta - eta * y * y;
+    var z = max(y + vxx, 0.0);
+    w[0] = z * z;
+    z = max(-x + vyy, 0.0);
+    w[2] = z * z;
+    z = max(-y + vxx, 0.0);
+    w[4] = z * z;
+    z = max(x + vyy, 0.0);
+    w[6] = z * z;
+    let x2 = 0.70710677 * (x - y);
+    let y2 = 0.70710677 * (x + y);
+    x = x2;
+    y = y2;
+    vxx = zeta - eta * x * x;
+    vyy = zeta - eta * y * y;
+    z = max(y + vxx, 0.0);
+    w[1] = z * z;
+    z = max(-x + vyy, 0.0);
+    w[3] = z * z;
+    z = max(-y + vxx, 0.0);
+    w[5] = z * z;
+    z = max(x + vyy, 0.0);
+    w[7] = z * z;
+    return w;
+}
+
+/// Oil paint (`artistic::kuwahara`, then the canvas). K: radius, step, samples on each side,
+/// sharpness, canvas amount, canvas period.
+@compute @workgroup_size(16, 16)
+fn fx_oil(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let radius = pf(K);
+    let step = pf(K + 1u);
+    let n = i32(pf(K + 2u));
+    let q = pf(K + 3u);
+    let zeta = 2.0 / radius;
+    let sz = sin(0.58);
+    let eta = (zeta + cos(0.58)) / (sz * sz);
+    let istep = i32(step);
+    var m: array<vec4<f32>, 8>;
+    var wt: array<f32, 8>;
+    var s2: array<vec3<f32>, 8>;
+    for (var j = -n; j <= n; j++) {
+        for (var k = -n; k <= n; k++) {
+            let v = vec2<f32>(f32(k) * step / radius, f32(j) * step / radius);
+            let d2 = v.x * v.x + v.y * v.y;
+            if (d2 > 1.0) { continue; }
+            let p = get_a_mirror(i32(id.x) + k * istep, i32(id.y) + j * istep);
+            var w = sector_weights(v, zeta, eta);
+            let sum = w[0] + w[2] + w[4] + w[6] + w[1] + w[3] + w[5] + w[7];
+            if (sum <= 0.0) { continue; }
+            let g = exp(-3.125 * d2) / sum;
+            for (var s = 0u; s < 8u; s++) {
+                let wk = w[s] * g;
+                m[s] = m[s] + vec4<f32>(p.rgb * wk, p.a * wk);
+                wt[s] = wt[s] + wk;
+                s2[s] = s2[s] + p.rgb * p.rgb * wk;
+            }
+        }
+    }
+    var out = vec4<f32>(0.0);
+    var total = 0.0;
+    for (var s = 0u; s < 8u; s++) {
+        let total_w = wt[s];
+        if (total_w <= 1e-12) { continue; }
+        let mean = m[s] / total_w;
+        let var3 = abs(s2[s] / total_w - mean.rgb * mean.rgb);
+        let sigma2 = var3.r + var3.g + var3.b;
+        let w = 1.0 / (1.0 + fpow(8000.0 * sigma2, 0.5 * q));
+        out = out + mean * w;
+        total = total + w;
+    }
+    var p = img_a[i];
+    if (total > 0.0) { p = out / total; }
+    let canvas = pf(K + 4u);
+    if (canvas > 0.0 && p.a > 1e-6) {
+        let f = 6.2831855 / pf(K + 5u);
+        let light = 1.0 + canvas * 0.12 * sin((f32(id.x) + 0.5) * f) * sin((f32(id.y) + 0.5) * f);
+        p = premul(straight(p) * light, p.a);
+    }
+    img_out[i] = p;
+}
+
+/// Watercolor on a softly painted picture (`artistic::watercolor`). K: bleeding (pixels), edge
+/// darkening, paper, wash, render scale.
+@compute @workgroup_size(16, 16)
+fn fx_watercolor(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let bleed = pf(K);
+    let edges = pf(K + 1u);
+    let paper = pf(K + 2u);
+    let wash = pf(K + 3u);
+    let scale = pf(K + 4u);
+    let width = max(1.5 * scale, 1.0);
+    let grain = paper * min(3.0 * scale, 1.0);
+    let px = f32(id.x) + 0.5;
+    let py = f32(id.y) + 0.5;
+    let sx = px / scale;
+    let sy = py / scale;
+    let ox = (fbm(sx / 40.0, sy / 40.0, 0x77a1u) - 0.5) * 3.0 * bleed;
+    let oy = (fbm(sx / 40.0 + 17.3, sy / 40.0 + 5.1, 0x77a2u) - 0.5) * 3.0 * bleed;
+    let qx = px + ox;
+    let qy = py + oy;
+    let p = sample_a_mirror(qx, qy);
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let g = sobel(qx, qy, width);
+    let e = min(sqrt(g.x * g.x + g.y * g.y) * 4.0, 1.0);
+    let fine = fbm(sx / 3.0, sy / 3.0, 0x77a3u) - 0.5;
+    let blot = fbm(sx / 90.0, sy / 90.0, 0x77a4u) - 0.5;
+    let density = (1.0 - 0.6 * wash) * (1.0 + 0.9 * edges * e) * (1.0 + 0.8 * grain * fine + 0.5 * paper * blot);
+    let tone = vec3<f32>(1.0, 1.0 - 0.015 * paper, 1.0 - 0.05 * paper);
+    let c = straight(p);
+    img_out[i] = premul(clamp(vec3<f32>(1.0) - (vec3<f32>(1.0) - c) * density, vec3<f32>(0.0), vec3<f32>(1.0)) * tone, p.a);
+}
+
+/// The darkness a halftone screen gives a color (`artistic::halftone`): 0 black ink, 1 to 4 the
+/// cyan, magenta, yellow and black of the four inks, 5 colored dots.
+fn halftone_darkness(c: vec3<f32>, which: u32) -> f32 {
+    if (which == 0u) { return 1.0 - luma709(c); }
+    if (which == 5u) { return 0.25 + 0.75 * (1.0 - luma709(c)); }
+    let cyan = 1.0 - c.r;
+    let magenta = 1.0 - c.g;
+    let yellow = 1.0 - c.b;
+    let k = min(min(cyan, magenta), yellow);
+    var d = array<f32, 4>(cyan - k, magenta - k, yellow - k, k);
+    return d[which - 1u];
+}
+
+/// The ink of one screen on the pixel (`artistic::halftone_ink`): its cover (w) and the color of
+/// its dots (xyz).
+fn halftone_ink(px: f32, py: f32, cell: f32, angle: f32, shape: u32, soft: f32, which: u32) -> vec4<f32> {
+    let cx = f32(a_w()) / 2.0 + 0.3137;
+    let cy = f32(a_h()) / 2.0 + 0.2741;
+    let s = sin(angle);
+    let c = cos(angle);
+    let dx = px - cx;
+    let dy = py - cy;
+    let u = (dx * c + dy * s) / cell;
+    let v = (dy * c - dx * s) / cell;
+    let iu = floor(u);
+    let iv = floor(v);
+    let lines = shape == 1u;
+    var cover = 0.0;
+    var weight = 0.0;
+    var color = vec3<f32>(0.0);
+    for (var j = -1; j <= 1; j++) {
+        for (var i = -1; i <= 1; i++) {
+            if (lines && i != 0) { continue; }
+            var cu = iu + f32(i) + 0.5;
+            if (lines) { cu = u; }
+            let cv = iv + f32(j) + 0.5;
+            let p = straight(sample_a_mirror(cx + (cu * c - cv * s) * cell, cy + (cu * s + cv * c) * cell));
+            let k = halftone_cover(shape, halftone_darkness(p, which), vec2<f32>(u - cu, v - cv), soft);
+            cover = max(cover, k);
+            weight = weight + k;
+            color = color + p * k;
+        }
+    }
+    if (weight > 0.0) { color = color / weight; }
+    return vec4<f32>(color, cover);
+}
+
+/// How much of the pixel the ink covers (`artistic::halftone_cover`).
+fn halftone_cover(shape: u32, d0: f32, l: vec2<f32>, soft: f32) -> f32 {
+    let d = clamp(d0, 0.0, 1.0);
+    var r = 0.0;
+    var dist = 0.0;
+    if (shape == 0u) {
+        if (d <= 0.7853982) { r = sqrt(d / 3.1415927); } else { r = 0.5 + (d - 0.7853982) / (1.0 - 0.7853982) * (0.70710677 - 0.5); }
+        dist = sqrt(l.x * l.x + l.y * l.y);
+    } else if (shape == 1u) {
+        r = d * 0.5;
+        dist = abs(l.y);
+    } else {
+        if (d <= 0.5) { r = sqrt(d * 0.5); } else { r = 1.0 - sqrt((1.0 - d) * 0.5); }
+        dist = abs(l.x) + abs(l.y);
+    }
+    return clamp((r - dist) / (2.0 * soft) + 0.5, 0.0, 1.0) * min(r / soft, 1.0);
+}
+
+/// Halftone on a softened picture (`artistic::halftone`). K: inks, shape, cell, angle, softness,
+/// ink (rgb), paper (rgb).
+@compute @workgroup_size(16, 16)
+fn fx_halftone(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let inks = u32(pf(K));
+    let shape = u32(pf(K + 1u));
+    let cell = pf(K + 2u);
+    let angle = pf(K + 3u);
+    let sf = pf(K + 4u);
+    let ink = p3(K + 5u);
+    let paper = p3(K + 8u);
+    let px = f32(id.x) + 0.5;
+    let py = f32(id.y) + 0.5;
+    var out = paper;
+    if (inks == 0u) {
+        let cover = halftone_ink(px, py, cell, angle, shape, sf, 0u).w;
+        out = paper + (ink - paper) * cover;
+    } else if (inks == 1u) {
+        var offsets = array<f32, 4>(-30.0, 30.0, -45.0, 0.0);
+        for (var which = 0u; which < 4u; which++) {
+            let cover = halftone_ink(px, py, cell, angle + offsets[which] * 0.017453292, shape, sf, which + 1u).w;
+            if (which < 3u) {
+                let only = vec3<f32>(select(0.0, 1.0, which == 0u), select(0.0, 1.0, which == 1u), select(0.0, 1.0, which == 2u));
+                out = out * (vec3<f32>(1.0) - cover * only);
+            } else {
+                out = out * (vec3<f32>(1.0) - cover * (vec3<f32>(1.0) - ink));
+            }
+        }
+    } else {
+        let dot = halftone_ink(px, py, cell, angle, shape, sf, 5u);
+        out = paper + (dot.xyz - paper) * dot.w;
+    }
+    img_out[i] = premul(out, img_a[i].a);
+}
+
+/// Retro screen (`artistic::retro_screen`): the picture (a) and its glow (b). K: scanlines, line
+/// spacing, mask, mask strength, curvature, glow, brightness, rolling bar, flicker.
+@compute @workgroup_size(16, 16)
+fn fx_retro_screen(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let lines = pf(K);
+    let spacing = pf(K + 1u);
+    let mask = pf(K + 2u);
+    let mask_amount = pf(K + 3u);
+    let curvature = pf(K + 4u);
+    let glow = pf(K + 5u);
+    let bright = pf(K + 6u);
+    let roll = pf(K + 7u);
+    let flicker = pf(K + 8u);
+    let fw = f32(out_w());
+    let fh = f32(out_h());
+    let kc = curvature * 0.12;
+    let px = f32(id.x) + 0.5;
+    let py = f32(id.y) + 0.5;
+    let ux = px / fw * 2.0 - 1.0;
+    let uy = py / fh * 2.0 - 1.0;
+    let wx = ux * (1.0 + kc * uy * uy);
+    let wy = uy * (1.0 + kc * ux * ux);
+    let qx = (wx + 1.0) * 0.5 * fw;
+    let qy = (wy + 1.0) * 0.5 * fh;
+    let border = clamp(min((1.0 - abs(wx)) * fw * 0.5, (1.0 - abs(wy)) * fh * 0.5) / 1.5, 0.0, 1.0);
+    let vignette = 1.0 - 0.15 * curvature * (wx * wx + wy * wy);
+    let c = straight(sample_a_mirror(qx, qy));
+    let g = straight(sample_b_mirror(qx, qy));
+    let l = clamp(luma709(c), 0.0, 1.0);
+    let t = fract(qy / spacing) - 0.5;
+    let width = 0.16 + 0.2 * l;
+    let profile = exp(-0.5 * (t / width) * (t / width));
+    let line = 1.0 + lines * (profile * 1.6 - 1.0);
+    let third = spacing / 3.0;
+    let dark = 1.0 - 0.5 * mask_amount;
+    let light = 1.0 + mask_amount;
+    var m = vec3<f32>(1.0);
+    if (mask >= 0.5 && mask_amount > 0.0) {
+        let mx = px + 0.3137;
+        let my = py + 0.2741;
+        var shift = 0.0;
+        if (u32(mask) == 2u) { shift = floor(my / spacing) % 2.0 * 1.5; }
+        let idx = u32(floor(mx / third + shift) % 3.0);
+        m = vec3<f32>(select(dark, light, idx == 0u), select(dark, light, idx == 1u), select(dark, light, idx == 2u));
+        if (u32(mask) == 3u) {
+            let col = floor(mx / spacing) % 2.0;
+            if (fract((my + col * spacing) / (2.0 * spacing)) < 0.12) {
+                m = m * (1.0 - 0.7 * mask_amount);
+            }
+        }
+    }
+    let bar = 1.0 - flicker * 0.12 * (0.5 + 0.5 * sin((qy / fh - roll) * 6.2831855));
+    let k = line * bar * bright;
+    let v = c * k * m;
+    let out = (vec3<f32>(1.0) - (vec3<f32>(1.0) - v) * (vec3<f32>(1.0) - 0.7 * glow * g)) * vignette * border;
+    img_out[i] = premul(out, img_a[i].a);
+}
+
+/// Threshold of the 8 × 8 Bayer matrix (`artistic::bayer8`).
+fn bayer8(x: u32, y: u32) -> f32 {
+    var v = 0u;
+    for (var k = 0u; k < 3u; k++) {
+        let xk = (x >> k) & 1u;
+        let yk = (y >> k) & 1u;
+        v = v | ((((xk ^ yk) << 1u) | yk) << (2u * (2u - k)));
+    }
+    return (f32(v) + 0.5) / 64.0;
+}
+
+/// The nearest color of the palette in T (`artistic::nearest_color`).
+fn nearest_color(c: vec3<f32>, count: u32) -> vec3<f32> {
+    var best = 0u;
+    var d1 = 3.4e38;
+    var next = 0u;
+    var d2 = 3.4e38;
+    for (var j = 0u; j < count; j++) {
+        let e = c - vec3<f32>(T[3u * j], T[3u * j + 1u], T[3u * j + 2u]);
+        let d = 0.299 * e.x * e.x + 0.587 * e.y * e.y + 0.114 * e.z * e.z;
+        if (d < d1) {
+            next = best;
+            d2 = d1;
+            best = j;
+            d1 = d;
+        } else if (d < d2) {
+            next = j;
+            d2 = d;
+        }
+    }
+    var t = 1.0;
+    if (d2 < 3.4e38) { t = 0.5 + 0.5 * smooth01(min((d2 - d1) / 1e-4, 1.0)); }
+    let a = vec3<f32>(T[3u * next], T[3u * next + 1u], T[3u * next + 2u]);
+    let b = vec3<f32>(T[3u * best], T[3u * best + 1u], T[3u * best + 2u]);
+    return a + (b - a) * t;
+}
+
+/// Pixel art on a pixelated picture (`artistic::pixel_art`). K: block size, palette (0: the
+/// picture's colors), levels, dithering, its amount, number of colors; T: the palette.
+@compute @workgroup_size(16, 16)
+fn fx_pixel_art(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let size = u32(pf(K));
+    let bx = id.x / size;
+    let by = id.y / size;
+    let dither = u32(pf(K + 3u));
+    var t = 0.5;
+    if (dither == 1u) { t = bayer8(bx & 7u, by & 7u); } else if (dither >= 2u) { t = unit(hash3(bx, by, 0xd17eu)); }
+    let off = (t - 0.5) * pf(K + 4u);
+    let c = straight(p);
+    var out = vec3<f32>(0.0);
+    if (pf(K + 1u) < 0.5) {
+        let n = pf(K + 2u) - 1.0;
+        out = clamp(vec3<f32>(soft_round((c.r + off / n) * n), soft_round((c.g + off / n) * n), soft_round((c.b + off / n) * n)) / n, vec3<f32>(0.0), vec3<f32>(1.0));
+    } else {
+        let count = u32(pf(K + 5u));
+        let spread = 1.0 / (sqrt(f32(max(count, 2u))) - 0.5);
+        out = nearest_color(c + vec3<f32>(off * spread), count);
+    }
+    img_out[i] = premul(out, p.a);
+}
+
+/// Threshold (`artistic::threshold`). K: level, softness, dark color (rgb), light color (rgb).
+@compute @workgroup_size(16, 16)
+fn fx_threshold(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let t = smooth01(clamp((luma709(straight(p)) - pf(K)) / pf(K + 1u) * 0.5 + 0.5, 0.0, 1.0));
+    let dark = p3(K + 2u);
+    img_out[i] = premul(dark + (p3(K + 5u) - dark) * t, p.a);
+}
+
+fn solarize1(v: f32, t: f32) -> f32 {
+    if (v < t) { return v / t; }
+    return (1.0 - v) / (1.0 - t);
+}
+
+/// Solarize (`artistic::solarize`). K: threshold.
+@compute @workgroup_size(16, 16)
+fn fx_solarize(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let c = straight(p);
+    let t = pf(K);
+    img_out[i] = premul(vec3<f32>(solarize1(c.r, t), solarize1(c.g, t), solarize1(c.b, t)), p.a);
+}
+
 // --- Particles and light (`particles`) --------------------------------------------------------
 
 /// A disc of radius `r` at distance `d`, its edge `soft` pixels wide (`particles::soft_disc`).
