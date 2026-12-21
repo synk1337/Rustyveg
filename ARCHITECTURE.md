@@ -302,8 +302,9 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 46 animatable effects: brightness/contrast, color corrector, black and white,
-sepia, negative, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
+**Done.** 53 animatable effects: brightness/contrast, color corrector, black and white,
+sepia, negative, hue and saturation, levels, channel mixer, photo filter, gradient map, keep one
+color, change color, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
 bloom, light rays, lens flare, light leak, chromatic aberration, lens distortion, twirl, bulge, waves,
 mirror, kaleidoscope, film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
 edges, chroma key, luma key, crop, drop shadow, stroke, light wrap, frosted glass, vignette,
@@ -360,7 +361,8 @@ the clip's own edges unless the clip is nested first. The library's thumbnails l
 picture smaller first, so these effects show there.
 An effect's color setting has an **eyedropper**: while it is on, the preview shows the picture
 entering that effect (the green screen, not its key), and a click sets the color. Adding a chroma
-key turns its eyedropper on at once: one click on the background and it is gone.
+key turns its eyedropper on at once: one click on the background and it is gone; so do "Keep one
+color" and "Change color" while their color is still the default one (a preset chose its own).
 Effects with a center show it as a **target in the preview** while the Effects panel is open:
 drag it (through the clip's Pan/Crop), double-click to bring it back to the middle.
 
@@ -454,6 +456,23 @@ screened; the film burn adds a moving noise. Presets: gentle snow, blizzard, hea
 confetti shower, floating dust, dreamy bokeh, firefly night, golden and rainbow leaks, film burn;
 styles "Winter wonderland", "Party", "Golden hour".
 
+**Creative color** (`rveg_video::creative`, category Color), beside the grade of the Color tab,
+what Premiere Pro, DaVinci Resolve and CapCut offer as effects: **gradient map** (the luminance
+mapped onto a gradient: custom shadows, midtones and highlights, or thermal, night vision,
+infrared, sunset, ocean, neon, gold; reversible), **keep one color** (everything else turns gray,
+or only that color; tolerance and softness in degrees of hue, grays of no hue), **change color**
+(a hue turned into another, its shading kept: the hue brought to the new one, a third of its
+distance to the color picked kept so the shades stay varied, saturation scaled, value unchanged),
+**channel mixer** (each channel from the three), **levels** (input and output black and white,
+gamma; all channels or one), **photo filter** (the photographic warming 85 and 81, cooling 80
+and 82, sepia, red, green, blue or a custom color, at a density; luminosity preserved or not)
+and **hue and saturation** (hue turned around the grays, saturation, lightness towards white or
+black). The channel mixer, the photo filter and hue and saturation are matrices (`fx_affine`); the
+others have their own kernel. Presets: psychedelic, muted colors, faded and crushed blacks, bright
+and airy, swap red and blue, false color infrared, warming and cooling filters, thermal camera,
+night vision, infrared, pink and blue duotone, gold tone, keep the reds or the greens, autumn
+foliage; styles "Red accent", "Heat vision", "Night vision goggles", "Faded summer".
+
 **Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
 engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
 the effects **before** them in its chain (`plan_upto`, at most two effects of time within each
@@ -474,12 +493,16 @@ heavy and subtle glitch, comic book, neon outlines, pencil sketch, cold flare, b
 clean key, remove black or white, rounded corners, capsule, cinema bars, soft edges, soft and
 hard shadow, white outline, outer glow, strong light wrap, clear glass, light trails, ghost trail,
 stop motion, club strobe, gentle snow, blizzard, heavy rain, glitter, confetti shower, floating
-dust, dreamy bokeh, firefly night, golden and rainbow light leaks, film burn…), some with a ready mask that the preview offers to place
+dust, dreamy bokeh, firefly night, golden and rainbow light leaks, film burn, psychedelic, muted
+colors, faded and crushed blacks, bright and airy, swap red and blue, false color infrared,
+warming and cooling filters, thermal camera, night vision, infrared, pink and blue duotone, gold
+tone, keep the reds or the greens, autumn foliage…), some with a ready mask that the preview offers to place
 at once (blur or pixelate a face, blur the background, spotlight, dramatic sky), or a **style** of
 several effects in order (old photo,
 green screen composite, film noir, dreamy, faded film, punchy, miniature, old film, silent movie, home video,
 underwater, pop art, floating card, sticker, bleach bypass, day for night, frosted glass panel,
-dance floor, winter wonderland, party, golden hour). The user saves their
+dance floor, winter wonderland, party, golden hour, red accent, heat vision, night vision goggles,
+faded summer). The user saves their
 own from the Effects panel: one effect (right-click its name) or the whole chain.
 
 The **Video FX library** (`fx_library.rs`) works like the transitions library: a grid of
@@ -749,13 +772,14 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (9 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
+**GPU = CPU tests** (10 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), the 26 blend modes of clips and tracks, clip
 opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
 blend mode, at ½ preview), the echo in its three modes, the choppy frame rate and the strobe
 (mixed and masked), the frosted glass, the 7 kinds of particles and the light leaks in every
-style (also at ½ preview and on an adjustment clip), before / after, motion blur, the 13 effects at full quality
+style (also at ½ preview and on an adjustment clip), the creative color effects in every palette,
+filter and channel and their four styles, before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and

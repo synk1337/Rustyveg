@@ -44,9 +44,13 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 57] = [
+const KERNELS: [&str; 61] = [
     "fx_particles",
     "fx_light_leak",
+    "fx_gradient_map",
+    "fx_keep_color",
+    "fx_change_color",
+    "fx_levels",
     "fx_below",
     "fx_glass",
     "echo_acc",
@@ -1656,6 +1660,53 @@ mod tests {
         p.video_tracks.insert(0, top);
         compare(&g, &p, s(2.2), Quality::FULL, TIGHT, "party on an adjustment clip");
         compare(&g, &p, s(2.2), Quality::preview(0.5), TIGHT, "party on an adjustment clip, ½ preview");
+    }
+
+    /// The creative color effects in every palette, filter and channel, kept and changed colors
+    /// (soft, hard, inverted), and the four styles that use them.
+    #[test]
+    fn creative_color_matches_the_cpu() {
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let ph = photo(&mut p);
+        let ids: Vec<Id> = (0..2).map(|_| p.new_id()).collect();
+        let mut track = VideoTrack::new(ids[0], "photo");
+        track.add(VideoEvent::new(ids[1], ph, Time::ZERO, s(3.0)));
+        p.video_tracks = vec![track];
+        let color = |c: [f32; 4]| ParamValue::Color(c);
+        let mut cases: Vec<(String, PluginRef)> = Vec::new();
+        for k in 0..8u32 {
+            cases.push((format!("gradient map {k}"), PluginRef::new("rveg.gradient_map", values([("palette", ParamValue::Choice(k)), ("reverse", ParamValue::Toggle(k == 3))]))));
+        }
+        for (tolerance, softness, invert) in [(25.0, 20.0, false), (40.0, 0.0, false), (15.0, 30.0, true)] {
+            let set = [("color", color([0.2, 0.5, 0.9, 1.0])), ("tolerance", tolerance.into()), ("softness", softness.into()), ("invert", ParamValue::Toggle(invert)), ("amount", 80.0.into())];
+            cases.push((format!("keep color {tolerance} {softness} {invert}"), PluginRef::new("rveg.keep_color", values(set))));
+        }
+        for (from, to) in [([0.2, 0.5, 0.9, 1.0], [0.95, 0.4, 0.1, 1.0]), ([0.9, 0.2, 0.1, 1.0], [0.3, 0.9, 0.3, 1.0])] {
+            cases.push((format!("change color {from:?}"), PluginRef::new("rveg.change_color", values([("from", color(from)), ("to", color(to)), ("tolerance", 50.0.into())]))));
+        }
+        for channel in 0..4u32 {
+            let set = [("channel", ParamValue::Choice(channel)), ("in_black", 0.1.into()), ("in_white", 0.85.into()), ("gamma", 1.6.into()), ("out_black", 0.05.into()), ("out_white", 0.9.into())];
+            cases.push((format!("levels {channel}"), PluginRef::new("rveg.levels", values(set))));
+        }
+        cases.push(("channel mixer".into(), PluginRef::new("rveg.channel_mixer", values([("rr", 40.0.into()), ("rg", 80.0.into()), ("gb", (-30.0).into()), ("br", 120.0.into())]))));
+        for filter in 0..9u32 {
+            let set = [("filter", ParamValue::Choice(filter)), ("density", 60.0.into()), ("luminosity", ParamValue::Toggle(filter % 2 == 0)), ("color", color([0.3, 0.9, 0.5, 1.0]))];
+            cases.push((format!("photo filter {filter}"), PluginRef::new("rveg.photo_filter", values(set))));
+        }
+        for (hue, saturation, lightness) in [(120.0, 150.0, 20.0), (-60.0, 40.0, -35.0)] {
+            cases.push((format!("hue {hue}"), PluginRef::new("rveg.hue_saturation", values([("hue", hue.into()), ("saturation", saturation.into()), ("lightness", lightness.into())]))));
+        }
+        for (name, fx) in cases {
+            p.video_tracks[0].events[0].fx = vec![fx];
+            compare(&g, &p, s(1.0), Quality::FULL, TIGHT, &name);
+        }
+        for id in ["fxpreset.red_accent", "fxpreset.heat_vision", "fxpreset.night_vision_goggles", "fxpreset.faded_summer"] {
+            let style = rveg_video::fx::FX_PRESETS.iter().find(|p| p.id == id).expect(id);
+            p.video_tracks[0].events[0].fx = style.plugins();
+            compare(&g, &p, s(1.0), Quality::FULL, TIGHT, id);
+            compare(&g, &p, s(1.0), Quality::preview(0.5), TIGHT, &format!("{id}, ½ preview"));
+        }
     }
 
     #[test]

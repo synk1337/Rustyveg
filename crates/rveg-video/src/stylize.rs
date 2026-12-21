@@ -435,7 +435,7 @@ impl VideoFx for Glitch {
 // ---------------------------------------------------------------------------------------------
 // Posterize, cartoon, edges
 
-plugin!(Posterize, "rveg.posterize", n_("Posterize"), STYLIZE, [ParamSpec::count("levels", n_("Levels"), 2.0, 32.0, 5.0)]);
+plugin!(Posterize, "rveg.posterize", n_("Posterize"), STYLIZE, [ParamSpec::count("levels", n_("Tone levels"), 2.0, 32.0, 5.0)]);
 
 /// Each channel brought to `levels` values (`fx_posterize`).
 pub fn posterize(frame: &mut Frame, levels: f32) {
@@ -466,7 +466,7 @@ fn sobel(src: &Frame, px: f32, py: f32, d: f32) -> (f32, f32) {
 
 plugin!(Cartoon, "rveg.cartoon", n_("Cartoon"), STYLIZE, [
     ParamSpec::float("smoothing", n_("Smoothing"), n_("px"), 0.0, 20.0, 3.0),
-    ParamSpec::count("levels", n_("Levels"), 2.0, 16.0, 6.0),
+    ParamSpec::count("levels", n_("Tone levels"), 2.0, 16.0, 6.0),
     ParamSpec::float("outlines", n_("Outlines"), "", 0.0, 1.0, 0.8),
     ParamSpec::float("width", n_("Line width"), n_("px"), 0.5, 6.0, 1.5),
     ParamSpec::float("threshold", n_("Threshold"), "", 0.0, 1.0, 0.2),

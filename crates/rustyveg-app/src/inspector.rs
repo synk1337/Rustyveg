@@ -300,12 +300,12 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
             for info in infos {
                 if ui.button(format!("{}  ·  {}", i18n::tr(info.name), i18n::tr(info.category))).clicked() {
                     chain.push(PluginRef::with_defaults(info));
-                    // A chroma key starts with its eyedropper.
+                    // A chroma key starts with its eyedropper, so do the color to keep or to change.
                     if let Some(tools) = tools.as_mut()
-                        && let Some(pick) = crate::fx_library::key_pick(tools.target, chain, chain.len() - 1)
+                        && let Some((pick, text)) = crate::fx_library::key_pick(tools.target, chain, chain.len() - 1, i18n::tr(info.name))
                     {
                         *tools.pick = Some(pick);
-                        *tools.status = tr!("“{name}” added: click the background in the preview to remove it", name = i18n::tr(info.name));
+                        *tools.status = text;
                     }
                     changed = true;
                     ui.close();

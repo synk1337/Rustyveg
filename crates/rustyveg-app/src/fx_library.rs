@@ -614,10 +614,31 @@ fn panel_target(target: &Target) -> Option<FxTarget> {
     }
 }
 
-/// The eyedropper a key wants as soon as it is added: its key color, picked from the preview.
-pub fn key_pick(target: FxTarget, chain: &[PluginRef], from: usize) -> Option<crate::color_ui::Pick> {
-    let index = from + chain.get(from..)?.iter().position(|r| r.plugin == "rveg.chroma_key")?;
-    Some(crate::color_ui::Pick::FxColor { target, index, param: "key" })
+/// The eyedropper an effect wants as soon as it is added (at `from` or after), and what to tell:
+/// the key color of a chroma key; the color to keep or to change, while it is still the default
+/// one (a preset chose its own). `name`: what was added.
+pub fn key_pick(target: FxTarget, chain: &[PluginRef], from: usize, name: &str) -> Option<(crate::color_ui::Pick, String)> {
+    use rveg_video::creative::{ChangeColor, KeepColor};
+    chain.iter().enumerate().skip(from).find_map(|(index, r)| {
+        let (param, text) = match r.plugin.as_str() {
+            "rveg.chroma_key" => ("key", tr!("“{name}” added: click the background in the preview to remove it", name = name)),
+            "rveg.keep_color" | "rveg.change_color" => {
+                let (info, param) = if r.plugin == "rveg.keep_color" { (&KeepColor::INFO, "color") } else { (&ChangeColor::INFO, "from") };
+                let default = info.params.iter().find(|s| s.id == param)?.default_value();
+                if r.params.get(param).is_some_and(|v| *v != default) {
+                    return None;
+                }
+                let text = if param == "color" {
+                    tr!("“{name}” added: click the color to keep in the preview", name = name)
+                } else {
+                    tr!("“{name}” added: click the color to change in the preview", name = name)
+                };
+                (param, text)
+            }
+            _ => return None,
+        };
+        Some((crate::color_ui::Pick::FxColor { target, index, param }, text))
+    })
 }
 
 /// Applies `pick` to `target` as one undo step, and shows the chain it went into.
@@ -649,10 +670,11 @@ pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
             tr!("“{name}” added to the video output", name = name)
         }
     };
-    // A chroma key starts with its eyedropper: one click on the background, and it is gone.
-    if let Some(at) = panel_target(target).and_then(|t| chain_of(st, t).and_then(|(c, _)| key_pick(t, c, before))) {
+    // A chroma key starts with its eyedropper: one click on the background, and it is gone. So
+    // do the color to keep or to change.
+    if let Some((at, text)) = panel_target(target).and_then(|t| chain_of(st, t).and_then(|(c, _)| key_pick(t, c, before, name))) {
         st.pick = Some(at);
-        st.status = tr!("“{name}” added: click the background in the preview to remove it", name = name);
+        st.status = text;
     }
     // An effect on an area (a face to blur…) shows its window in the preview, ready to be placed.
     if let Some(t) = panel_target(target)
@@ -1202,6 +1224,29 @@ mod tests {
         let output = st.doc.project.video_output_fx.len();
         apply(&mut st, &Target::Output, &Pick { chain: dreamy.plugins()[..1].to_vec(), name: "Glow".into() });
         assert_eq!(st.doc.project.video_output_fx.len(), output + 1);
+    }
+
+    /// "Keep one color" and "Change color" start with their eyedropper on the color to pick, as a
+    /// chroma key does; a preset that chose its color does not.
+    #[test]
+    fn keeping_or_changing_a_color_starts_with_its_eyedropper() {
+        use crate::color_ui::Pick as Dropper;
+        let mut st = demo();
+        let photo = at_cursor(&st, 1);
+        let n = edit::video_event(&st.doc.project, photo).unwrap().fx.len();
+        let bare = |id: &str| vec![PluginRef::with_defaults(st.rt.registry.video_fx(id).unwrap().info())];
+        let (keep, change) = (bare("rveg.keep_color"), bare("rveg.change_color"));
+        apply(&mut st, &Target::Clips(vec![photo]), &Pick { chain: keep, name: "Keep one color".into() });
+        assert_eq!(st.pick, Some(Dropper::FxColor { target: FxTarget::Event(photo), index: n, param: "color" }));
+        st.pick = None;
+        apply(&mut st, &Target::Clips(vec![photo]), &Pick { chain: change, name: "Change color".into() });
+        assert_eq!(st.pick, Some(Dropper::FxColor { target: FxTarget::Event(photo), index: n + 1, param: "from" }));
+        st.pick = None;
+        for id in ["fxpreset.keep_reds", "fxpreset.autumn_foliage", "fxpreset.red_accent"] {
+            let preset = FX_PRESETS.iter().find(|p| p.id == id).unwrap();
+            apply(&mut st, &Target::Clips(vec![photo]), &Pick { chain: preset.plugins(), name: id.into() });
+            assert_eq!(st.pick, None, "{id}");
+        }
     }
 
     #[test]

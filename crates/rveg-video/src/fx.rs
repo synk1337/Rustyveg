@@ -17,6 +17,7 @@ use rveg_core::window::{MaskOp, Window, WindowKind, WindowShape};
 use crate::gpu::FxKernel;
 use crate::distort::{Bulge, Kaleidoscope, LensDistortion, Mirror, Twirl, Wave};
 use crate::keying::{ChromaKey, Crop, DropShadow, FrostedGlass, LightWrap, LumaKey, Stroke};
+use crate::creative::{ChangeColor, ChannelMixer, GradientMap, HueSaturation, KeepColor, Levels, PhotoFilter};
 use crate::particles::{LightLeak, Particles};
 use crate::time::{ChoppyFrameRate, Echo, Strobe};
 use crate::stylize::{Cartoon, FilmDamage, FilmGrain, FindEdges, Glitch, Posterize, Vhs};
@@ -86,6 +87,13 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(BlackAndWhite),
         Arc::new(Sepia),
         Arc::new(Invert),
+        Arc::new(HueSaturation),
+        Arc::new(Levels),
+        Arc::new(ChannelMixer),
+        Arc::new(PhotoFilter),
+        Arc::new(GradientMap),
+        Arc::new(KeepColor),
+        Arc::new(ChangeColor),
         Arc::new(GaussianBlur),
         Arc::new(DirectionalBlur),
         Arc::new(RadialBlur),
@@ -336,6 +344,40 @@ pub const FX_PRESETS: &[FxPreset] = &[
     },
     FxPreset { id: "fxpreset.strong_light_wrap", name: n_("Strong light wrap"), chain: &[("rveg.light_wrap", &[("width", Float(60.0)), ("strength", Float(90.0))])] },
     FxPreset { id: "fxpreset.clear_glass", name: n_("Clear glass"), chain: &[("rveg.frosted_glass", &[("blur", Float(6.0)), ("tint", Float(5.0)), ("haze", Float(4.0))])] },
+    // Creative color.
+    FxPreset { id: "fxpreset.psychedelic", name: n_("Psychedelic"), chain: &[("rveg.hue_saturation", &[("hue", Float(150.0)), ("saturation", Float(170.0))])] },
+    FxPreset { id: "fxpreset.muted_colors", name: n_("Muted colors"), chain: &[("rveg.hue_saturation", &[("saturation", Float(55.0))])] },
+    FxPreset { id: "fxpreset.faded_blacks", name: n_("Faded blacks"), chain: &[("rveg.levels", &[("out_black", Float(0.12)), ("out_white", Float(0.94))])] },
+    FxPreset { id: "fxpreset.crushed_blacks", name: n_("Crushed blacks"), chain: &[("rveg.levels", &[("in_black", Float(0.1)), ("gamma", Float(0.9))])] },
+    FxPreset { id: "fxpreset.bright_and_airy", name: n_("Bright and airy"), chain: &[("rveg.levels", &[("gamma", Float(1.4)), ("out_black", Float(0.04))])] },
+    FxPreset {
+        id: "fxpreset.swap_red_blue",
+        name: n_("Swap red and blue"),
+        chain: &[("rveg.channel_mixer", &[("rr", Float(0.0)), ("rb", Float(100.0)), ("bb", Float(0.0)), ("br", Float(100.0))])],
+    },
+    FxPreset {
+        id: "fxpreset.false_color_infrared",
+        name: n_("False color infrared"),
+        chain: &[("rveg.channel_mixer", &[("rr", Float(0.0)), ("rg", Float(100.0)), ("gg", Float(0.0)), ("gr", Float(100.0))])],
+    },
+    FxPreset { id: "fxpreset.warming_filter", name: n_("Warming filter"), chain: &[("rveg.photo_filter", &[("density", Float(40.0))])] },
+    FxPreset { id: "fxpreset.cooling_filter", name: n_("Cooling filter"), chain: &[("rveg.photo_filter", &[("filter", Choice(2)), ("density", Float(40.0))])] },
+    FxPreset { id: "fxpreset.thermal_camera", name: n_("Thermal camera"), chain: &[("rveg.gradient_map", &[("palette", Choice(1))])] },
+    FxPreset { id: "fxpreset.night_vision", name: n_("Night vision"), chain: &[("rveg.gradient_map", &[("palette", Choice(2))])] },
+    FxPreset { id: "fxpreset.infrared", name: n_("Infrared"), chain: &[("rveg.gradient_map", &[("palette", Choice(3))])] },
+    FxPreset {
+        id: "fxpreset.pink_blue_duotone",
+        name: n_("Pink and blue duotone"),
+        chain: &[("rveg.gradient_map", &[("shadows", Color([0.1, 0.12, 0.5, 1.0])), ("midtones", Color([0.78, 0.3, 0.62, 1.0])), ("highlights", Color([1.0, 0.72, 0.82, 1.0]))])],
+    },
+    FxPreset { id: "fxpreset.gold_tone", name: n_("Gold tone"), chain: &[("rveg.gradient_map", &[("palette", Choice(7))])] },
+    FxPreset { id: "fxpreset.keep_reds", name: n_("Keep the reds"), chain: &[("rveg.keep_color", &[("color", Color([0.9, 0.1, 0.1, 1.0]))])] },
+    FxPreset { id: "fxpreset.keep_greens", name: n_("Keep the greens"), chain: &[("rveg.keep_color", &[("color", Color([0.2, 0.6, 0.15, 1.0])), ("tolerance", Float(40.0))])] },
+    FxPreset {
+        id: "fxpreset.autumn_foliage",
+        name: n_("Autumn foliage"),
+        chain: &[("rveg.change_color", &[("from", Color([0.2, 0.6, 0.15, 1.0])), ("to", Color([0.95, 0.45, 0.08, 1.0])), ("tolerance", Float(50.0))])],
+    },
     // Particles and light.
     FxPreset { id: "fxpreset.gentle_snow", name: n_("Gentle snow"), chain: &[("rveg.particles", &[("amount", Float(35.0)), ("size", Float(80.0)), ("speed", Float(70.0))])] },
     FxPreset {
@@ -409,6 +451,44 @@ pub const FX_PRESETS: &[FxPreset] = &[
             ("rveg.color_corrector", &[("tint", Color([1.0, 0.9, 0.75, 1.0])), ("saturation", Float(1.1))]),
             ("rveg.fx_light_leak", &[("style", Choice(1)), ("intensity", Float(75.0))]),
             ("rveg.particles", &[("kind", Choice(4)), ("amount", Float(60.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.red_accent",
+        name: n_("Red accent"),
+        chain: &[
+            ("rveg.keep_color", &[("color", Color([0.9, 0.1, 0.1, 1.0])), ("tolerance", Float(20.0))]),
+            ("rveg.brightness_contrast", &[("contrast", Float(0.35))]),
+            ("rveg.film_grain", &[("amount", Float(0.2))]),
+            ("rveg.vignette", &[("amount", Float(0.5)), ("radius", Float(0.7))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.heat_vision",
+        name: n_("Heat vision"),
+        chain: &[
+            ("rveg.gaussian_blur", &[("radius", Float(3.0))]),
+            ("rveg.gradient_map", &[("palette", Choice(1))]),
+            ("rveg.vignette", &[("amount", Float(0.4))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.night_vision_goggles",
+        name: n_("Night vision goggles"),
+        chain: &[
+            ("rveg.levels", &[("gamma", Float(1.6))]),
+            ("rveg.gradient_map", &[("palette", Choice(2))]),
+            ("rveg.film_grain", &[("amount", Float(0.35))]),
+            ("rveg.vignette", &[("amount", Float(0.8)), ("radius", Float(0.6)), ("softness", Float(0.4))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.faded_summer",
+        name: n_("Faded summer"),
+        chain: &[
+            ("rveg.photo_filter", &[("filter", Choice(1)), ("density", Float(30.0))]),
+            ("rveg.levels", &[("out_black", Float(0.08))]),
+            ("rveg.hue_saturation", &[("saturation", Float(85.0))]),
         ],
     },
     FxPreset {

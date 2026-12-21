@@ -1310,6 +1310,124 @@ fn fx_wrap(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
+// --- Creative color (`creative`) -------------------------------------------------------------
+
+fn wrap6(x: f32) -> f32 { return x - 6.0 * floor(x / 6.0); }
+
+/// Hue (0..6) and chroma of a color (`creative::hue_chroma`).
+fn hue_chroma(c: vec3<f32>) -> vec2<f32> {
+    let d = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
+    if (d <= 1e-6) { return vec2<f32>(0.0, max(d, 0.0)); }
+    var h: f32;
+    if (c.r >= c.g && c.r >= c.b) {
+        h = wrap6((c.g - c.b) / d);
+    } else if (c.g >= c.b) {
+        h = (c.b - c.r) / d + 2.0;
+    } else {
+        h = (c.r - c.g) / d + 4.0;
+    }
+    return vec2<f32>(h, d);
+}
+
+/// The color of hue `h` (0..6), saturation `s` and value `v` (`creative::from_hsv`).
+fn from_hsv(h: f32, s: f32, v: f32) -> vec3<f32> {
+    let k = vec3<f32>(wrap6(5.0 + h), wrap6(3.0 + h), wrap6(1.0 + h));
+    return v - v * s * clamp(min(k, 4.0 - k), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+/// How much a color is of the hue `key` (`creative::hue_match`).
+fn hue_match(h: f32, chroma: f32, key: f32, tolerance: f32, softness: f32) -> f32 {
+    var d = abs(h - key);
+    d = min(d, 6.0 - d);
+    var near = 0.0;
+    if (softness > 1e-6) {
+        near = 1.0 - smooth01(clamp((d - tolerance) / softness, 0.0, 1.0));
+    } else if (d <= tolerance) {
+        near = 1.0;
+    }
+    return near * smooth01(clamp((chroma - 0.02) / 0.08, 0.0, 1.0));
+}
+
+/// Gradient map (`creative::gradient_map`). K: number of stops, reversed; T: the stops (rgb).
+@compute @workgroup_size(16, 16)
+fn fx_gradient_map(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let n = pu(K) - 1u;
+    var l = clamp(luma709(straight(p)), 0.0, 1.0);
+    if (pf(K + 1u) > 0.5) { l = 1.0 - l; }
+    let s = l * f32(n);
+    let j = min(u32(floor(s)), n - 1u);
+    let t = s - f32(j);
+    let a = vec3<f32>(T[3u * j], T[3u * j + 1u], T[3u * j + 2u]);
+    let b = vec3<f32>(T[3u * j + 3u], T[3u * j + 4u], T[3u * j + 5u]);
+    img_out[i] = premul(a + (b - a) * t, p.a);
+}
+
+/// One color kept, the rest gray (`creative::keep_color`). K: hue, tolerance, softness,
+/// desaturation, inverted.
+@compute @workgroup_size(16, 16)
+fn fx_keep_color(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let c = straight(p);
+    let hc = hue_chroma(c);
+    let w = hue_match(hc.x, hc.y, pf(K), pf(K + 1u), pf(K + 2u));
+    var keep = w;
+    if (pf(K + 4u) > 0.5) { keep = 1.0 - w; }
+    let k = pf(K + 3u) * (1.0 - keep);
+    let l = luma709(c);
+    img_out[i] = premul(c + (vec3<f32>(l) - c) * k, p.a);
+}
+
+fn hsv_saturation(c: vec3<f32>) -> f32 {
+    let mx = max(max(c.r, c.g), c.b);
+    if (mx > 1e-6) { return (mx - min(min(c.r, c.g), c.b)) / mx; }
+    return 0.0;
+}
+
+/// One color changed into another (`creative::change_color`). K: hue, tolerance, softness, new
+/// hue, saturation ratio.
+@compute @workgroup_size(16, 16)
+fn fx_change_color(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let c = straight(p);
+    let hc = hue_chroma(c);
+    let w = hue_match(hc.x, hc.y, pf(K), pf(K + 1u), pf(K + 2u));
+    if (w <= 0.0) { img_out[i] = premul(c, p.a); return; }
+    let off = wrap6(hc.x - pf(K) + 3.0) - 3.0;
+    let n = from_hsv(wrap6(pf(K + 3u) + off * 0.35), min(hsv_saturation(c) * pf(K + 4u), 1.0), max(max(c.r, c.g), c.b));
+    img_out[i] = premul(c + (n - c) * w, p.a);
+}
+
+/// A channel through the levels, if `on` (`creative::levels`).
+fn level(v: f32, on: f32) -> f32 {
+    if (on < 0.5) { return v; }
+    let x = clamp((v - pf(K)) / pf(K + 1u), 0.0, 1.0);
+    var y = 0.0;
+    if (x > 0.0) { y = pow(x, pf(K + 2u)); }
+    return pf(K + 3u) + pf(K + 4u) * y;
+}
+
+/// Levels (`creative::levels`). K: input black and range, 1 / gamma, output black and range,
+/// channels changed (3).
+@compute @workgroup_size(16, 16)
+fn fx_levels(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let c = straight(p);
+    img_out[i] = premul(vec3<f32>(level(c.r, pf(K + 5u)), level(c.g, pf(K + 6u)), level(c.b, pf(K + 7u))), p.a);
+}
+
 // --- Particles and light (`particles`) --------------------------------------------------------
 
 /// A disc of radius `r` at distance `d`, its edge `soft` pixels wide (`particles::soft_disc`).
