@@ -16,7 +16,8 @@ use rveg_core::window::{MaskOp, Window, WindowKind, WindowShape};
 
 use crate::gpu::FxKernel;
 use crate::distort::{Bulge, Kaleidoscope, LensDistortion, Mirror, Twirl, Wave};
-use crate::keying::{ChromaKey, Crop, DropShadow, LightWrap, LumaKey, Stroke};
+use crate::keying::{ChromaKey, Crop, DropShadow, FrostedGlass, LightWrap, LumaKey, Stroke};
+use crate::time::{ChoppyFrameRate, Echo, Strobe};
 use crate::stylize::{Cartoon, FilmDamage, FilmGrain, FindEdges, Glitch, Posterize, Vhs};
 use crate::optics::{Bloom, ChromaticAberration, DirectionalBlur, LensBlur, LensFlare, LightRays, RadialBlur, TiltShift, ZoomBlur};
 use crate::text::{draw_label, text_height, text_width};
@@ -64,6 +65,11 @@ pub trait VideoFx: Debug + Send + Sync {
     fn apply_over(&self, frame: &mut Frame, _below: &Frame, p: &Params, ctx: &FxContext) {
         self.apply(frame, p, ctx);
     }
+    /// An effect of time (echo, choppy frame rate): the instants of the clip it reads, which the
+    /// engine plans ([`crate::time`]). `None`: an ordinary effect, or nothing to do now.
+    fn temporal(&self, _p: &Params, _ctx: &FxContext) -> Option<crate::time::Temporal> {
+        None
+    }
 }
 
 /// All built-in video effects.
@@ -108,6 +114,10 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(Vignette),
         Arc::new(Pixelate),
         Arc::new(Shake),
+        Arc::new(FrostedGlass),
+        Arc::new(Echo),
+        Arc::new(ChoppyFrameRate),
+        Arc::new(Strobe),
         Arc::new(Timecode),
     ]
 }
@@ -156,15 +166,26 @@ pub fn apply_masked_over(fx: &dyn VideoFx, frame: &mut Frame, below: Option<&Fra
     }
     let before = frame.clone();
     run(frame);
-    let (w, h) = frame.size();
+    mix_masked(&before, frame, mix, Some(mask));
+}
+
+/// `after` brought back toward `before` (same size): `before` + (`after` − `before`) × `mix`,
+/// times the `mask` where there is one (`fx_mix`, `fx_mask_mix`).
+pub fn mix_masked(before: &Frame, after: &mut Frame, mix: f32, mask: Option<&MaskOp>) {
+    let (w, h) = after.size();
     if before.size() != (w, h) {
         return;
     }
     let (hw, hh, pixel) = (w as f32 * 0.5, h as f32 * 0.5, 1.0 / h as f32);
     let width = w as usize;
-    for (i, (out, a)) in frame.pixels_mut().iter_mut().zip(before.pixels()).enumerate() {
-        let (x, y) = ((i % width) as f32 + 0.5, (i / width) as f32 + 0.5);
-        let k = mix.min(1.0) * mask.weight((x - hw) * pixel, (y - hh) * pixel, pixel);
+    for (i, (out, a)) in after.pixels_mut().iter_mut().zip(before.pixels()).enumerate() {
+        let k = match mask {
+            Some(mask) => {
+                let (x, y) = ((i % width) as f32 + 0.5, (i / width) as f32 + 0.5);
+                mix.min(1.0) * mask.weight((x - hw) * pixel, (y - hh) * pixel, pixel)
+            }
+            None => mix,
+        };
         *out = a.lerp(*out, k);
     }
 }
@@ -306,7 +327,44 @@ pub const FX_PRESETS: &[FxPreset] = &[
         chain: &[("rveg.stroke", &[("color", Color([0.35, 0.85, 1.0, 1.0])), ("width", Float(10.0)), ("softness", Float(30.0))])],
     },
     FxPreset { id: "fxpreset.strong_light_wrap", name: n_("Strong light wrap"), chain: &[("rveg.light_wrap", &[("width", Float(60.0)), ("strength", Float(90.0))])] },
+    FxPreset { id: "fxpreset.clear_glass", name: n_("Clear glass"), chain: &[("rveg.frosted_glass", &[("blur", Float(6.0)), ("tint", Float(5.0)), ("haze", Float(4.0))])] },
+    // Time.
+    FxPreset {
+        id: "fxpreset.light_trails",
+        name: n_("Light trails"),
+        chain: &[("rveg.echo", &[("count", Float(10.0)), ("delay", Float(0.03)), ("intensity", Float(55.0)), ("decay", Float(75.0)), ("mode", Choice(1))])],
+    },
+    FxPreset {
+        id: "fxpreset.ghost_trail",
+        name: n_("Ghost trail"),
+        chain: &[("rveg.echo", &[("count", Float(5.0)), ("delay", Float(0.12)), ("intensity", Float(60.0)), ("decay", Float(60.0)), ("mode", Choice(2))])],
+    },
+    FxPreset { id: "fxpreset.stop_motion", name: n_("Stop motion"), chain: &[("rveg.choppy", &[("rate", Float(6.0))])] },
+    FxPreset {
+        id: "fxpreset.club_strobe",
+        name: n_("Club strobe"),
+        chain: &[("rveg.strobe_light", &[("period", Float(0.15)), ("duration", Float(30.0)), ("strength", Float(90.0)), ("chance", Float(30.0))])],
+    },
     // Styles.
+    FxPreset {
+        id: "fxpreset.frosted_glass_panel",
+        name: n_("Frosted glass panel"),
+        chain: &[
+            ("rveg.crop", &[("left", Float(18.0)), ("right", Float(18.0)), ("top", Float(22.0)), ("bottom", Float(22.0)), ("radius", Float(10.0))]),
+            ("rveg.frosted_glass", &[("blur", Float(40.0)), ("tint", Float(12.0)), ("haze", Float(14.0))]),
+            ("rveg.stroke", &[("color", Color([1.0, 1.0, 1.0, 0.35])), ("width", Float(2.0)), ("softness", Float(0.0))]),
+            ("rveg.drop_shadow", &[("distance", Float(14.0)), ("softness", Float(60.0)), ("opacity", Float(40.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.dance_floor",
+        name: n_("Dance floor"),
+        chain: &[
+            ("rveg.choppy", &[("rate", Float(12.0))]),
+            ("rveg.echo", &[("count", Float(4.0)), ("delay", Float(0.08)), ("intensity", Float(70.0)), ("decay", Float(60.0)), ("mode", Choice(1))]),
+            ("rveg.strobe_light", &[("period", Float(0.5)), ("duration", Float(15.0)), ("strength", Float(70.0)), ("chance", Float(20.0))]),
+        ],
+    },
     FxPreset {
         id: "fxpreset.green_screen_composite",
         name: n_("Green screen composite"),
@@ -1010,7 +1068,12 @@ mod tests {
         let pip = Frame::from_fn(32, 32, |x, y| if (8..24).contains(&x) && (8..24).contains(&y) { full.get(x, y) } else { Rgba::TRANSPARENT });
         let below = Frame::filled(32, 32, Rgba::rgb(1.0, 0.9, 0.6));
         for preset in FX_PRESETS {
-            let changes = (0..10).any(|tenth| {
+            // Effects of time read other instants, which the engine plans: they ask for them.
+            let timed = preset.plugins().iter().all(|r| {
+                let fx = all.iter().find(|f| f.info().id == r.plugin).unwrap();
+                fx.temporal(&Params::new(fx.info().params, &r.params), &FxContext::at(Time::from_seconds(0.5))).is_some()
+            });
+            let changes = timed || (0..10).any(|tenth| {
                 [&full, &pip].into_iter().any(|before| {
                     let mut f = before.clone();
                     let ctx = FxContext::at(Time::from_seconds(tenth as f64 / 10.0));

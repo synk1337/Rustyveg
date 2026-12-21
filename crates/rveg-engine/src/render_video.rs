@@ -24,6 +24,7 @@ use rveg_video::{CropRect, Frame, FxContext, Rgba, VideoFx, VideoSource};
 
 use crate::model::{BlendMode, Id, Matte, MatteKind, Project, ProjectSettings, Resample, VideoEvent, VideoTrack};
 use rveg_video::blend;
+use rveg_video::time::{EchoMode, Temporal};
 use crate::runtime::Runtime;
 
 /// Render quality: full for export, reduced for preview.
@@ -87,6 +88,15 @@ pub enum Node {
     /// A track shown only where its matte says: the matte's alpha or brightness (`luma`),
     /// `invert`ed if asked.
     Matte { input: Box<Node>, matte: Box<Node>, luma: bool, invert: bool },
+    /// The picture beneath the layer (the tracks below), `width × height`: the source of an
+    /// adjustment clip. Transparent outside a stack.
+    Backdrop { width: u32, height: u32 },
+    /// A picture (the first, weight 1) and its echoes at other instants, combined
+    /// ([`rveg_video::time::echo`]).
+    Echo { layers: Vec<(Node, f32)>, mode: EchoMode },
+    /// `before` toward `after` by `mix`, within `mask` if there is one: the mix and the mask of
+    /// an effect of time.
+    Mixed { before: Box<Node>, after: Box<Node>, mix: f32, mask: Option<MaskOp> },
         /// Tracks composited from lowest to highest, (frame, opacity, mode), then laid over black.
     /// Each layer can read the picture of those beneath it (blend modes, light wrap).
     Stack { width: u32, height: u32, layers: Vec<(Node, f32, BlendMode)> },
@@ -275,11 +285,27 @@ pub fn render_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Frame 
 
 /// One video event alone at project time `t`, as a transition receives it: its source, grade,
 /// effects and Pan/Crop, in the project frame (the transitions library plays every transition on
-/// the two clips of a cut).
+/// the two clips of a cut). An adjustment clip changes the tracks beneath its own.
 pub fn render_event(project: &Project, rt: &Runtime, e: &VideoEvent, t: Time, q: Quality) -> Frame {
     let (width, height) = output_size(&project.settings, q);
     let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: None };
-    run(plan_event(&c, e, t))
+    let below = project.is_adjustment(e.media).then(|| run(plan_stack(&c, tracks_beneath(project, e.id), t)));
+    run_in(plan_event(&c, e, t), below.as_ref())
+}
+
+/// What lies beneath event `id` at project time `t`: the tracks below its own, composited over
+/// black (the picture an adjustment clip starts from).
+pub fn render_beneath(project: &Project, rt: &Runtime, id: Id, t: Time, q: Quality) -> Frame {
+    let (width, height) = output_size(&project.settings, q);
+    let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: None };
+    run(plan_stack(&c, tracks_beneath(project, id), t))
+}
+
+/// The video tracks below the one holding event `id` (all of them if none holds it).
+fn tracks_beneath(project: &Project, id: Id) -> &[VideoTrack] {
+    let tracks = &project.video_tracks;
+    let own = tracks.iter().position(|tr| tr.events.iter().any(|e| e.id == id));
+    &tracks[own.map_or(0, |i| i + 1)..]
 }
 
 /// Render graph of the timeline at exact time `t` (no motion blur).
@@ -294,14 +320,24 @@ pub fn plan_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Node {
     let (width, height) = output_size(&project.settings, q);
     let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: q.mask_view.filter(|_| q.grades) };
     let hdr = project.settings.hdr.as_ref();
+    let mut out = plan_stack(&c, &project.video_tracks, t);
+    if let Some(g) = project.video_output_grade.as_ref().filter(|g| g.enabled && c.grades) {
+        out = graded(out, grade_op(rt, g, t, ColorSpace::Rec709, hdr), c.view(GradeSlot::Output));
+    }
+    c.chain(&project.video_output_fx, out, c.fx(t, c.scale))
+}
+
+/// `tracks` composited at time `t`, from the bottom one to the top one, over black.
+fn plan_stack(c: &Ctx, tracks: &[VideoTrack], t: Time) -> Node {
+    let (project, width, height) = (c.project, c.width, c.height);
     let mut layers = Vec::new();
-    // From the bottom track to the top one. A track that is another's matte is not shown.
+    // A track that is another's matte is not shown.
     let solo = project.video_tracks.iter().any(|t| t.solo);
-    for track in project.video_tracks.iter().rev().filter(|t| t.plays(solo) && !is_matte(project, t.id)) {
-        if let Some(mut layer) = plan_layer(&c, track, t) {
+    for track in tracks.iter().rev().filter(|t| t.plays(solo) && !is_matte(project, t.id)) {
+        if let Some(mut layer) = plan_layer(c, track, t) {
             if let Some((m, matte)) = matte_of(project, track) {
                 // No picture on the matte track: nothing shows (everything, inverted).
-                let node = match plan_layer(&c, matte, t) {
+                let node = match plan_layer(c, matte, t) {
                     Some(n) => match matte.opacity.value_at(t).clamp(0.0, 1.0) {
                         o if o < 1.0 => Node::Gain { input: n.boxed(), gain: o },
                         _ => n,
@@ -314,11 +350,7 @@ pub fn plan_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Node {
             layers.push((layer, opacity, track.blend));
         }
     }
-    let mut out = Node::Stack { width, height, layers };
-    if let Some(g) = project.video_output_grade.as_ref().filter(|g| g.enabled && c.grades) {
-        out = graded(out, grade_op(rt, g, t, ColorSpace::Rec709, hdr), c.view(GradeSlot::Output));
-    }
-    c.chain(&project.video_output_fx, out, c.fx(t, c.scale))
+    Node::Stack { width, height, layers }
 }
 
 /// Picture of a track at time `t`, its grade and effects included (`None`: nothing there).
@@ -413,10 +445,99 @@ fn source_frame(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Frame {
 }
 
 /// Frame of an event at the output size: velocity → color grade → event FX → Pan/Crop → the
-/// event FX that work on the framed picture (drop shadow, stroke…) and those after them.
+/// event FX that work on the framed picture (drop shadow, stroke…) and those after them; then its
+/// opacity and blend mode.
 fn plan_event(c: &Ctx, e: &VideoEvent, t: Time) -> Node {
-    let src = c.rt.video(e.media);
+    composited(e, plan_upto(c, e, t, e.fx.len(), 0), t - e.start)
+}
+
+/// Effects of time within effects of time, at most: beyond, they are ignored.
+const TIME_DEPTH: u32 = 2;
+
+/// The event at project time `t` with the first `n` effects of its chain: in the frame of the
+/// source while it has not reached the framed effects, placed in the output frame after (and
+/// always for the whole chain). An effect of time plans the event again at the instants it reads,
+/// up to itself (`depth`: how many effects of time asked for this one).
+fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
     let local = t - e.start;
+    let (mut node, (sw, sh), k) = plan_source(c, e, local);
+    let framed = framed_from(c.rt, &e.fx);
+    let place = |node: Node| {
+        let s = &c.project.settings;
+        // An adjustment clip without Pan/Crop is already the frame beneath.
+        if c.project.is_adjustment(e.media) && e.pan_crop.is_none() {
+            return node;
+        }
+        let (rect, stretch) = match &e.pan_crop {
+            Some(pc) => (pc.frame.value_at(local), pc.stretch_to_fill),
+            None => (CropRect::fit(sw, sh, s.width as f64 / s.height as f64), false),
+        };
+        Node::Place { input: node.boxed(), rect: rect.scaled(k), stretch, width: c.width, height: c.height }
+    };
+    let mut placed = false;
+    for (i, r) in e.fx[..n.min(e.fx.len())].iter().enumerate() {
+        if i == framed {
+            node = place(node);
+            placed = true;
+        }
+        let ctx = c.fx(local, if placed { c.scale } else { k as f32 });
+        let mix = rveg_video::fx::mix_at(&r.params, ctx.time);
+        let Some(fx) = c.rt.registry.video_fx(&r.plugin).filter(|_| r.enabled && mix > 0.0) else { continue };
+        let mask = MaskOp::new(&r.mask, ctx.time);
+        let temporal = if depth < TIME_DEPTH { fx.temporal(&Params::new(fx.info().params, &r.params), &ctx) } else { None };
+        node = match temporal {
+            Some(tm) => {
+                let (result, weighted) = match tm {
+                    Temporal::Hold { at } => (plan_upto(c, e, e.start + Time::from_seconds(at.max(0.0)), i, depth + 1), false),
+                    Temporal::Echo { taps, mode } => {
+                        // The echoes before the start of the event are left out (within half a
+                        // frame: its first frame); the mix of an echo is in its weights.
+                        let now = std::mem::replace(&mut node, Node::Fill { width: 1, height: 1, color: Rgba::TRANSPARENT });
+                        let mut layers = vec![(now, 1.0)];
+                        let half = c.project.settings.frame_rate.frame_duration().scale(0.5);
+                        for (offset, w) in taps {
+                            let at = t + Time::from_seconds(offset);
+                            if at + half > e.start {
+                                layers.push((plan_upto(c, e, at.max(e.start), i, depth + 1), w * mix.min(1.0)));
+                            }
+                        }
+                        (Node::Echo { layers, mode }, true)
+                    }
+                };
+                let mix = if weighted { 1.0 } else { mix.min(1.0) };
+                if mix >= 1.0 && mask.is_none() {
+                    result
+                } else {
+                    // The picture received (planned again after an echo, which took it) toward
+                    // the result.
+                    let before = if weighted { plan_upto(c, e, t, i, depth) } else { node };
+                    Node::Mixed { before: before.boxed(), after: result.boxed(), mix, mask }
+                }
+            }
+            None => Node::Fx { input: node.boxed(), fx: fx.clone(), params: r.params.clone(), ctx, mix, mask },
+        };
+    }
+    if !placed && n >= e.fx.len() {
+        node = place(node);
+    }
+    node
+}
+
+/// The picture an event starts from at local time `local`: its source (velocity, resampling,
+/// reduced for the preview, stabilized) and its color grade, or the picture beneath it for an
+/// adjustment clip. With the size of the source in project pixels and the reduction applied.
+fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) {
+    let s = &c.project.settings;
+    let hdr = s.hdr.as_ref();
+    if c.project.is_adjustment(e.media) {
+        // What lies beneath, already at the output's size; graded like a source.
+        let mut node = Node::Backdrop { width: c.width, height: c.height };
+        if let Some(g) = e.grade.as_ref().filter(|g| g.enabled && c.grades) {
+            node = graded(node, grade_op(c.rt, g, local, ColorSpace::Rec709, hdr), c.view(GradeSlot::Event(e.id)));
+        }
+        return (node, (s.width, s.height), c.width as f64 / s.width.max(1) as f64);
+    }
+    let src = c.rt.video(e.media);
     let frame = source_frame(src.as_ref(), e, local);
     let (sw, sh) = frame.size();
     let mut node = Node::Image(frame);
@@ -435,7 +556,6 @@ fn plan_event(c: &Ctx, e: &VideoEvent, t: Time) -> Node {
     // Color grade. Without grading (or in "before" comparison), an HDR source is still
     // brought down to the display: that is its interpretation, not a correction.
     let detected = src.color_space();
-    let hdr = c.project.settings.hdr.as_ref();
     let op = match e.grade.as_ref().filter(|g| g.enabled) {
         Some(g) if c.grades => Some(grade_op(c.rt, g, local, detected, hdr)),
         Some(g) => Some(grade_op(c.rt, &g.input_only(), local, detected, hdr)),
@@ -445,15 +565,7 @@ fn plan_event(c: &Ctx, e: &VideoEvent, t: Time) -> Node {
     if let Some(op) = op {
         node = graded(node, op, c.view(GradeSlot::Event(e.id)));
     }
-    let (before, after) = e.fx.split_at(framed_from(c.rt, &e.fx));
-    node = c.chain(before, node, c.fx(local, k as f32));
-    let s = &c.project.settings;
-    let (rect, stretch) = match &e.pan_crop {
-        Some(pc) => (pc.frame.value_at(local), pc.stretch_to_fill),
-        None => (CropRect::fit(sw, sh, s.width as f64 / s.height as f64), false),
-    };
-    let placed = Node::Place { input: node.boxed(), rect: rect.scaled(k), stretch, width: c.width, height: c.height };
-    composited(e, c.chain(after, placed, c.fx(local, c.scale)), local)
+    (node, (sw, sh), k)
 }
 
 /// An event's opacity, then its blend mode, after its effects.
@@ -525,6 +637,16 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
                 Some(b) => blend::blended(&frame, b, mode),
                 None => frame,
             }
+        }
+        Node::Backdrop { width, height } => match below {
+            Some(b) if b.size() == (width, height) => b.clone(),
+            _ => Frame::filled(width, height, Rgba::TRANSPARENT),
+        },
+        Node::Echo { layers, mode } => rveg_video::time::echo(layers.into_iter().map(|(n, w)| (run(n), w)).collect(), mode),
+        Node::Mixed { before, after, mix, mask } => {
+            let (before, mut after) = (run(*before), run(*after));
+            rveg_video::fx::mix_masked(&before, &mut after, mix, mask.as_ref());
+            after
         }
         Node::Matte { input, matte, luma, invert } => {
             let mut frame = run(*input);
@@ -662,6 +784,52 @@ mod tests {
         assert!((red_at(&p, &rt, 15) - 15.0).abs() < 0.01); // 0.5 s → frame 15
         assert!((red_at(&p, &rt, 45) - 37.0).abs() < 0.01); // 1 s + 0.5 s × 50 % = 1.25 s → frame 37
         assert!((red_at(&p, &rt, 75) - 30.0).abs() < 0.01); // 1.5 s − 0.5 s = 1 s → frame 30
+    }
+
+    /// Echo averages the frames just before (none before the clip starts), its mix weighs the
+    /// echoes; a choppy frame rate holds each frame of the lower rate.
+    #[test]
+    fn effects_of_time_read_the_clip_at_other_instants() {
+        let (mut p, rt, m) = counter_project();
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let echo = PluginRef::new("rveg.echo", values([("count", 2.0.into()), ("delay", (1.0 / 30.0).into()), ("intensity", 100.0.into()), ("decay", 100.0.into())]));
+        let mut track = VideoTrack::new(tid, "V1");
+        track.add(VideoEvent::new(eid, m, Time::ZERO, s(3.0)).with_resample(Resample::Nearest).with_fx(echo));
+        p.video_tracks.push(track);
+        assert!((red_at(&p, &rt, 20) - 19.0).abs() < 0.01, "(20 + 19 + 18) / 3");
+        assert!((red_at(&p, &rt, 0) - 0.0).abs() < 0.01 && (red_at(&p, &rt, 1) - 0.5).abs() < 0.01, "no echo before the start");
+        p.video_tracks[0].events[0].fx[0].params.insert("mix".into(), 50.0.into());
+        assert!((red_at(&p, &rt, 20) - (20.0 + 0.5 * 19.0 + 0.5 * 18.0) / 2.0).abs() < 0.01);
+        p.video_tracks[0].events[0].fx[0] = PluginRef::new("rveg.choppy", values([("rate", 10.0.into())]));
+        let frames: Vec<f32> = (0..7).map(|f| red_at(&p, &rt, f).round()).collect();
+        assert_eq!(frames, [0.0, 0.0, 0.0, 3.0, 3.0, 3.0, 6.0]);
+    }
+
+    /// An adjustment clip's effects apply to what lies beneath it, for its length, with its
+    /// opacity; over nothing, nothing.
+    #[test]
+    fn an_adjustment_clip_changes_the_tracks_below() {
+        let mut p = Project::new(settings());
+        let orange = solid(&mut p, [1.0, 0.6, 0.2, 1.0]);
+        let adj = p.add_media("adj", MediaSource::VideoGenerator { generator: PluginRef::new(rveg_video::generator::ADJUSTMENT_ID, values([])), width: 32, height: 18 });
+        assert!(p.is_adjustment(adj) && !p.is_adjustment(orange));
+        let ids: Vec<Id> = (0..4).map(|_| p.new_id()).collect();
+        let mut top = VideoTrack::new(ids[0], "Adjustments");
+        top.add(VideoEvent::new(ids[1], adj, Time::ZERO, s(2.0)).with_fx(PluginRef::new("rveg.invert", values([("amount", 1.0.into())]))));
+        let mut bottom = VideoTrack::new(ids[2], "Bottom");
+        bottom.add(VideoEvent::new(ids[3], orange, Time::ZERO, s(1.0)));
+        p.video_tracks = vec![top, bottom];
+        let rt = Runtime::for_project(&p);
+        let at = |p: &Project, t: f64| render_at(p, &rt, s(t), Quality::FULL).get(5, 5);
+        let c = at(&p, 0.5);
+        assert!((c.r - 0.0).abs() < 1e-4 && (c.g - 0.4).abs() < 1e-4 && (c.b - 0.8).abs() < 1e-4, "the orange inverted: {c:?}");
+        assert_eq!(at(&p, 1.5), Rgba::BLACK, "nothing beneath: nothing to adjust");
+        p.video_tracks[0].events[0].opacity = 0.5.into();
+        assert!((at(&p, 0.5).g - 0.5).abs() < 1e-4, "half the effect");
+        // Alone (the libraries' pictures), it changes the tracks beneath its own.
+        let e = p.video_tracks[0].events[0].clone();
+        assert!((render_event(&p, &rt, &e, s(0.5), Quality::FULL).get(5, 5).g - 0.2).abs() < 1e-4, "half the inverted orange, as a layer");
+        assert_eq!(render_beneath(&p, &rt, e.id, s(0.5), Quality::FULL).get(5, 5), Rgba::rgb(1.0, 0.6, 0.2));
     }
 
     #[test]

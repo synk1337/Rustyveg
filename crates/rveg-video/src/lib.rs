@@ -20,6 +20,8 @@
 //!   reference);
 //! - [`tracking`]: motion tracking of windows, and of the camera;
 //! - [`stabilize`]: stabilization of a shaky camera (smoothed or locked path, automatic zoom);
+//! - [`time`]: effects of time (echo, choppy frame rate, strobe), which read the clip at other
+//!   instants;
 //! - [`generator`]: video sources and media generators (plug-ins);
 //! - [`gpu`]: the WGSL port of this renderer, run by the application's GPU engine.
 
@@ -39,6 +41,7 @@ pub mod pancrop;
 pub mod png;
 pub mod secondary;
 pub mod stabilize;
+pub mod time;
 pub mod stylize;
 pub mod keying;
 pub mod text;

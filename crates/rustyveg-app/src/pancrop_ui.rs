@@ -154,13 +154,21 @@ impl PanCropEditor {
         let to_screen = |x: f64, y: f64| pos2(origin.x + (x * k) as f32, origin.y + (y * k) as f32);
         let to_src = |p: Pos2| (((p.x - origin.x) as f64) / k, ((p.y - origin.y) as f64) / k);
 
-        // Source image at the cursor instant.
-        let index = source_index(e, src.as_ref(), local);
-        let key = (std::sync::Arc::as_ptr(&src) as *const () as usize, index);
+        // Source image at the cursor instant; for an adjustment clip, what lies beneath it (again
+        // after each edit).
+        let adjust = st.doc.project.is_adjustment(e.media);
+        let index = if adjust { rate.frame_at(st.cursor) } else { source_index(e, src.as_ref(), local) };
+        let key = (if adjust { usize::MAX - st.doc.history.len() } else { std::sync::Arc::as_ptr(&src) as *const () as usize }, index);
         if self.texture.as_ref().is_none_or(|(k, _)| *k != key) {
-            let f = src.frame(index);
             let (tw, th) = if sw > 720 { (720, (720.0 * sh as f32 / sw as f32) as u32) } else { (sw, sh) };
-            let small = if (tw, th) == (sw, sh) { f } else { f.downscale(tw.max(1), th.max(1)) };
+            let small = if adjust {
+                // Already at most 720 pixels wide; drawn over the whole source rectangle.
+                let q = rveg_engine::Quality::preview((720.0 / sw.max(1) as f32).min(1.0));
+                rveg_engine::render_beneath(&st.doc.project, &st.rt, id, st.cursor, q)
+            } else {
+                let f = src.frame(index);
+                if (tw, th) == (sw, sh) { f } else { f.downscale(tw.max(1), th.max(1)) }
+            };
             let rgb = small.to_rgb8(rveg_video::Rgba::BLACK);
             let img = egui::ColorImage::from_rgb([small.width() as usize, small.height() as usize], &rgb);
             match &mut self.texture {

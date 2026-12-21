@@ -1243,6 +1243,48 @@ fn smear(@builtin(global_invocation_id) id: vec3<u32>) {
 
 // --- Video effects (`fx`) --------------------------------------------------------------------
 
+/// `time::echo_step`: the echo `img_b` added to the accumulated picture `img_a` with weight K,
+/// mode K+1 (0 blend, 1 screen, 2 behind).
+@compute @workgroup_size(16, 16)
+fn echo_acc(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let a = img_a[i];
+    let p = img_b[i] * pf(K);
+    let mode = pu(K + 1u);
+    if (mode == 1u) {
+        img_out[i] = a + p * (vec4<f32>(1.0) - a);
+    } else if (mode == 2u) {
+        img_out[i] = a + p * (1.0 - a.a);
+    } else {
+        img_out[i] = a + p;
+    }
+}
+
+/// `time::echo_end`: K the sum of the weights, K+1 the mode.
+@compute @workgroup_size(16, 16)
+fn echo_end(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (pu(K + 1u) == 0u) {
+        img_out[i] = p * (1.0 / max(pf(K), 1e-6));
+    } else {
+        img_out[i] = p;
+    }
+}
+
+/// `time::flash`: toward the color K..K+4 (straight) by K+4, within the picture's alpha.
+@compute @workgroup_size(16, 16)
+fn fx_flash(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let s = img_a[i];
+    let c = p4(K);
+    let k = pf(K + 4u) * c.a;
+    img_out[i] = vec4<f32>(s.rgb + (c.rgb * s.a - s.rgb) * k, s.a);
+}
+
 /// `keying::LightWrap`, its plane: the colors beneath the layer (`img_b`), the picture's alpha.
 @compute @workgroup_size(16, 16)
 fn fx_wrap_plane(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -1266,6 +1308,27 @@ fn fx_wrap(@builtin(global_invocation_id) id: vec3<u32>) {
     } else {
         img_out[i] = vec4<f32>(s.rgb + w * (s.a * b.rgb - s.rgb), s.a);
     }
+}
+
+/// The picture beneath (`img_b`), copied: the plane of the frosted glass.
+@compute @workgroup_size(16, 16)
+fn fx_below(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    img_out[i] = img_b[i];
+}
+
+/// `keying::glass`: the clip `img_a` turned to glass over `img_b` (the picture beneath,
+/// blurred): tint K, haze K+1.
+@compute @workgroup_size(16, 16)
+fn fx_glass(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let s = img_a[i];
+    let b = img_b[i];
+    let tint = pf(K);
+    let g = b.rgb * ((1.0 - tint) * s.a) + s.rgb * tint;
+    img_out[i] = vec4<f32>(g + (vec3<f32>(s.a) - g) * pf(K + 1u), s.a);
 }
 
 /// Mix of an effect (`fx::apply_mixed`): `img_a` (the picture it received) blended with

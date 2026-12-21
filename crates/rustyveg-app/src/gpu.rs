@@ -44,7 +44,12 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 50] = [
+const KERNELS: [&str; 55] = [
+    "fx_below",
+    "fx_glass",
+    "echo_acc",
+    "echo_end",
+    "fx_flash",
     "blend_layer",
     "opaque",
     "matte",
@@ -535,6 +540,12 @@ impl Sources {
                     collect(input, out);
                     collect(matte, out);
                 }
+                Node::Backdrop { width, height } => *largest = (*largest).max(image_bytes(*width, *height)),
+                Node::Echo { layers, .. } => layers.iter().for_each(|l| collect(&l.0, out)),
+                Node::Mixed { before, after, .. } => {
+                    collect(before, out);
+                    collect(after, out);
+                }
                 Node::Transition { a, b, .. } => {
                     collect(a, out);
                     collect(b, out);
@@ -935,6 +946,68 @@ impl Exec<'_> {
                     }
                     None => Ok(a),
                 }
+            }
+            Node::Backdrop { width, height } => {
+                let out = self.alloc(width, height)?;
+                match self.below(width, height) {
+                    // A copy: the layer must not write into the picture it is laid over.
+                    Some(b) => self.pass("gain", &out, Some(&b), None, &[1.0], &[]),
+                    None => self.pass("fill", &out, None, None, &[0.0; 4], &[]),
+                }
+                Ok(out)
+            }
+            Node::Echo { layers, mode } => {
+                let mut acc: Option<Img> = None;
+                let mut total = 0.0;
+                for (node, w) in layers {
+                    let sub = self.exec(node)?;
+                    acc = Some(match acc {
+                        None if w == 1.0 => {
+                            total = 1.0;
+                            sub
+                        }
+                        None => {
+                            total = w;
+                            self.map("gain", sub, &[w], &[])?
+                        }
+                        Some(a) if (a.w, a.h) != (sub.w, sub.h) => {
+                            self.free(sub);
+                            a
+                        }
+                        Some(a) => {
+                            total += w;
+                            let out = self.alloc(a.w, a.h)?;
+                            self.pass("echo_acc", &out, Some(&a), Some(&sub), &[w, mode.gpu()], &[]);
+                            self.free(a);
+                            self.free(sub);
+                            out
+                        }
+                    });
+                }
+                match acc {
+                    Some(a) => self.map("echo_end", a, &[total, mode.gpu()], &[]),
+                    None => {
+                        let out = self.alloc(2, 2)?;
+                        self.pass("fill", &out, None, None, &[0.0; 4], &[]);
+                        Ok(out)
+                    }
+                }
+            }
+            Node::Mixed { before, after, mix, mask } => {
+                let before = self.exec(*before)?;
+                let after = self.exec(*after)?;
+                if (before.w, before.h) != (after.w, after.h) {
+                    self.free(before);
+                    return Ok(after);
+                }
+                let out = self.alloc(after.w, after.h)?;
+                match &mask {
+                    Some(m) => self.pass("fx_mask_mix", &out, Some(&before), Some(&after), &[mix, m.len() as f32], &m.pack()),
+                    None => self.pass("fx_mix", &out, Some(&before), Some(&after), &[mix], &[]),
+                }
+                self.free(before);
+                self.free(after);
+                Ok(out)
             }
             Node::Matte { input, matte, luma, invert } => {
                 let a = self.exec(*input)?;
@@ -1495,6 +1568,55 @@ mod tests {
         let wrapped = run(plan_at(&p, &rt, s(0.5), Quality::FULL));
         p.video_tracks[1].events[0].fx.clear();
         assert!(diff(&wrapped, &run(plan_at(&p, &rt, s(0.5), Quality::FULL))).0 > 1e-4, "the light wrap changes the edges");
+    }
+
+    /// Adjustment clips (alone, with Pan/Crop, over a fade), effects of time (echo in its three
+    /// modes, choppy frame rate, strobe, mixed and masked) and frosted glass.
+    #[test]
+    fn layers_and_time_match_the_cpu() {
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let (ph, ck) = (photo(&mut p), clock(&mut p));
+        let adj = p.add_media("adjust", MediaSource::VideoGenerator { generator: PluginRef::new(rveg_video::generator::ADJUSTMENT_ID, Default::default()), width: 96, height: 54 });
+        let ids: Vec<Id> = (0..6).map(|_| p.new_id()).collect();
+        let mut top = VideoTrack::new(ids[0], "adjust");
+        top.add(
+            VideoEvent::new(ids[1], adj, Time::ZERO, s(3.0))
+                .with_fx(PluginRef::new("rveg.invert", values([("amount", 0.7.into())])))
+                .with_fades(Fade::new(s(1.0), Curve::Linear), Fade::NONE),
+        );
+        let mut middle = VideoTrack::new(ids[2], "pip");
+        middle.add(VideoEvent::new(ids[3], ck, Time::ZERO, s(3.0)).with_pan_crop(PanCrop::new(Envelope::constant(CropRect::full(160, 90).zoom(0.6)))));
+        let mut bottom = VideoTrack::new(ids[4], "bottom");
+        bottom.add(VideoEvent::new(ids[5], ph, Time::ZERO, s(3.0)));
+        p.video_tracks = vec![top, middle, bottom];
+        compare(&g, &p, s(0.5), Quality::FULL, TIGHT, "adjustment clip fading in");
+        p.video_tracks[0].events[0].pan_crop = Some(PanCrop::new(Envelope::constant(CropRect::full(96, 54).zoom(1.4).rotated(12.0))));
+        p.video_tracks[0].events[0].blend = BlendMode::Screen;
+        compare(&g, &p, s(1.5), Quality::FULL, TIGHT, "adjustment clip with Pan/Crop, in screen mode");
+        compare(&g, &p, s(1.5), Quality::preview(0.5), TIGHT, "adjustment clip, ½ preview");
+        // Effects of time on the moving clock (its hand turns).
+        p.video_tracks[0].events.clear();
+        let mask = Window { shape: Envelope::constant(WindowShape { x: 0.1, y: 0.0, width: 0.5, height: 0.6, angle: 0.0, soft: 0.1 }), ..Window::new(WindowKind::Ellipse) };
+        for (id, params, masked) in [
+            ("rveg.echo", values([("count", 5.0.into()), ("delay", 0.1.into())]), false),
+            ("rveg.echo", values([("count", 4.0.into()), ("delay", 0.2.into()), ("mode", ParamValue::Choice(1))]), false),
+            ("rveg.echo", values([("count", 3.0.into()), ("mode", ParamValue::Choice(2)), ("mix", 60.0.into())]), true),
+            ("rveg.choppy", values([("rate", 4.0.into())]), false),
+            ("rveg.choppy", values([("rate", 4.0.into()), ("mix", 50.0.into())]), true),
+            ("rveg.strobe_light", values([("period", 1.0.into()), ("duration", 80.0.into()), ("color", ParamValue::Color([1.0, 0.3, 0.1, 1.0]))]), false),
+        ] {
+            let mut fx = PluginRef::new(id, params);
+            if masked {
+                fx.mask = vec![mask.clone()];
+            }
+            p.video_tracks[1].events[0].fx = vec![PluginRef::new("rveg.sepia", values([("amount", 0.5.into())])), fx];
+            compare(&g, &p, s(1.43), Quality::FULL, TIGHT, &format!("{id}, masked {masked}"));
+        }
+        // Frosted glass on the picture in picture, full and at half preview.
+        p.video_tracks[1].events[0].fx = vec![PluginRef::new("rveg.frosted_glass", values([("blur", 10.0.into()), ("tint", 30.0.into()), ("haze", 15.0.into())]))];
+        compare(&g, &p, s(0.5), Quality::FULL, TIGHT, "frosted glass");
+        compare(&g, &p, s(0.5), Quality::preview(0.5), TIGHT, "frosted glass, ½ preview");
     }
 
     #[test]

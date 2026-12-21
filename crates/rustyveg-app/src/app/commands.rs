@@ -430,6 +430,7 @@ impl App {
                 self.st.selected_track = Some((kind, index));
                 self.timeline.reveal_track(&self.st.doc.project, kind, index);
             }
+            Cmd::InsertAdjustment => self.insert_adjustment(),
             Cmd::Mute => self.toggle_track_flag(false, false),
             Cmd::MuteOnly => self.toggle_track_flag(false, true),
             Cmd::Solo => self.toggle_track_flag(true, false),
@@ -526,6 +527,59 @@ impl App {
             Some(t) => self.st.set_cursor(t),
             None => self.st.status = tr!("No marker {n} (M to add one)", n = n),
         }
+    }
+
+    /// An adjustment clip over the region (5 s from the cursor without one), above the selected
+    /// video track: on the adjustments track just above it if that one is free there, otherwise
+    /// on a new track. Its effects, grade and Pan/Crop change every track beneath it.
+    pub(super) fn insert_adjustment(&mut self) {
+        let rate = self.st.doc.project.settings.frame_rate;
+        let (start, end) = match self.st.region {
+            Some((a, b)) if b > a => (a, b),
+            _ => {
+                let t = snap_to_frame(self.st.cursor, rate);
+                (t, t + Time::from_seconds(5.0))
+            }
+        };
+        let selected = match self.st.selected_track {
+            Some((Kind::Video, i)) => i,
+            _ => 0,
+        };
+        let (name, track_name) = (tr!("Adjustment clip"), tr!("Adjustments"));
+        let (mut event, mut index) = (None, selected);
+        self.st.doc.edit(n_("Add adjustment clip"), |p| {
+            let media = match p.media.iter().map(|m| m.id).find(|id| p.is_adjustment(*id)) {
+                Some(id) => id,
+                None => {
+                    let (width, height) = (p.settings.width, p.settings.height);
+                    let generator = rveg_core::PluginRef::new(rveg_video::generator::ADJUSTMENT_ID, Default::default());
+                    p.add_media(name, rveg_engine::MediaSource::VideoGenerator { generator, width, height })
+                }
+            };
+            let id = p.new_id();
+            let e = VideoEvent::new(id, media, start, end - start);
+            let reuse = selected.checked_sub(1).filter(|&i| {
+                let events = &p.video_tracks[i].events;
+                events.iter().all(|x| p.is_adjustment(x.media) && (x.end() <= start || x.start >= end))
+            });
+            match reuse {
+                Some(i) => {
+                    p.video_tracks[i].add(e);
+                    index = i;
+                }
+                None => {
+                    let tid = p.new_id();
+                    let mut track = rveg_engine::VideoTrack::new(tid, track_name);
+                    track.add(e);
+                    index = selected.min(p.video_tracks.len());
+                    p.video_tracks.insert(index, track);
+                }
+            }
+            event = Some(id);
+        });
+        self.st.selection = event.into_iter().collect();
+        self.st.selected_track = Some((Kind::Video, index));
+        self.timeline.reveal_track(&self.st.doc.project, Kind::Video, index);
     }
 
     pub(super) fn add_marker(&mut self) {

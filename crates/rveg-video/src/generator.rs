@@ -79,6 +79,28 @@ impl VideoSource for StillImage {
     }
 }
 
+/// Nothing, at a size: the source of an adjustment clip, which the engine never reads.
+#[derive(Debug)]
+pub struct Transparent {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl VideoSource for Transparent {
+    fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+    fn frame_rate(&self) -> FrameRate {
+        FrameRate::FPS_30
+    }
+    fn duration(&self) -> Option<Time> {
+        None
+    }
+    fn frame(&self, _: i64) -> Frame {
+        Frame::filled(self.width, self.height, Rgba::TRANSPARENT)
+    }
+}
+
 /// Title card: centered text on a transparent background ("Titles & Text").
 #[derive(Debug, Clone)]
 pub struct TextCard {
@@ -343,6 +365,11 @@ static TEXT: PluginInfo = PluginInfo {
         ParamSpec::color("background", n_("Background"), [0.0, 0.0, 0.0, 0.55]),
     ],
 };
+/// Id of the adjustment clip: its picture is what lies beneath its track, so its effects, color
+/// grade and Pan/Crop apply to every track below it (Premiere Pro's adjustment layer, DaVinci
+/// Resolve's adjustment clip). The engine reads it in place of a source; alone, it is transparent.
+pub const ADJUSTMENT_ID: &str = "rveg.gen.adjustment";
+static ADJUSTMENT: PluginInfo = PluginInfo { id: ADJUSTMENT_ID, name: n_("Adjustment clip"), category: n_("Generators"), params: &[] };
 static LANDSCAPE: PluginInfo = PluginInfo { id: "rveg.gen.landscape", name: n_("Landscape (test photo)"), category: n_("Generators"), params: &[] };
 static CHECKER: PluginInfo = PluginInfo {
     id: "rveg.gen.checker",
@@ -372,6 +399,7 @@ pub fn builtin() -> Vec<Arc<dyn VideoGenerator>> {
             Arc::new(TextCard::new(width, height, p.text("text"), size, rgba(p.color("color")), rgba(p.color("background"))))
         }),
         g(&LANDSCAPE, |_, width, height, _| Arc::new(StillImage { image: landscape(width, height) })),
+        g(&ADJUSTMENT, |_, width, height, _| Arc::new(Transparent { width, height })),
         g(&CHECKER, |p, width, height, _| {
             let cell = p.float("cell", Time::ZERO).max(1.0) as u32;
             let (a, b) = (rgba(p.color("a")), rgba(p.color("b")));

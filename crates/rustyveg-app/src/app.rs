@@ -603,7 +603,8 @@ impl App {
     /// it does); compositing: `blend:MODE` (the selected clip, else the selected video track, in
     /// that blend mode, e.g. `blend:screen`), `blendhover:MODE` (the preview shows it, as if
     /// hovered), `trackmatte:N` (video track N, counted from 1, as the selected track's matte;
-    /// `trackmatte:Nluma`, `!` at the end inverts it). Paths must not contain spaces.
+    /// `trackmatte:Nluma`, `!` at the end inverts it), `adjust` (an adjustment clip over the
+    /// region, above the selected track, selected). Paths must not contain spaces.
     fn with_setup(mut self, ctx: &egui::Context, setup: String) -> App {
         for token in setup.split_whitespace() {
             let (k, v) = token.split_once(':').unwrap_or((token, ""));
@@ -708,6 +709,7 @@ impl App {
                 "fxapply" => crate::fx_library::apply_key(&mut self.st, v),
                 "blend" | "blendhover" => crate::compositing_ui::automate(&mut self.st, k, v),
                 "trackmatte" => crate::compositing_ui::automate_matte(&mut self.st, v),
+                "adjust" => self.insert_adjustment(),
                 "stab" => self.st.stabilizing.request = self.st.selection.first().copied(),
                 "stabmode" => {
                     // stabmode:tripod (smooth), on the selected clip once analyzed.
@@ -1133,7 +1135,7 @@ impl App {
                 ui.menu_button(format!("{}\t{}", tr!("Edit tool"), tools::active_name(self.st.tool, self.st.mode)), |ui| tools::tool_menu(ui, &mut self.st));
             });
             ui.menu_button(i18n::trc("menu", "Insert"), |ui| {
-                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Marker"), Cmd::Marker)] {
+                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }

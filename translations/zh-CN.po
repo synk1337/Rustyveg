@@ -213,6 +213,14 @@ msgstr "添加标记"
 msgid "Add a video track"
 msgstr "添加视频轨道"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Add adjustment clip"
+msgstr "添加调整剪辑"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Add an adjustment clip (its effects change every track beneath)"
+msgstr "添加调整剪辑（其效果作用于下方所有轨道）"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Add an audio track"
 msgstr "添加音频轨道"
@@ -337,6 +345,14 @@ msgstr "调整此图层"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Adjust window"
 msgstr "调整窗口"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rveg-video/src/generator.rs
+msgid "Adjustment clip"
+msgstr "调整剪辑"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Adjustments"
+msgstr "调整"
 
 #: crates/rveg-engine/src/edit.rs
 msgid "Affected tracks"
@@ -643,6 +659,10 @@ msgstr "叶片"
 msgid "Bleach bypass"
 msgstr "漂白旁路"
 
+#: crates/rveg-video/src/time.rs
+msgid "Blend"
+msgstr "混合"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Blend mode"
 msgstr "混合模式"
@@ -683,7 +703,7 @@ msgstr "蓝色优先"
 msgid "Blue screen"
 msgstr "蓝幕"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
 msgstr "模糊"
 
@@ -895,6 +915,10 @@ msgstr "请选择一条轨道（单击其轨道头）或其中的事件"
 msgid "Choose transition"
 msgstr "选择转场"
 
+#: crates/rveg-video/src/time.rs
+msgid "Choppy frame rate"
+msgstr "卡顿帧率"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Choppy wipe"
 msgstr "碎波擦除"
@@ -926,6 +950,10 @@ msgstr "干净抠像"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Clean whites"
 msgstr "白场清理"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Clear glass"
+msgstr "透明玻璃"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Clear group"
@@ -1038,6 +1066,10 @@ msgid "Closing star"
 msgstr "星形收拢"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Club strobe"
+msgstr "夜店频闪"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Coarse grain"
 msgstr "粗颗粒"
 
@@ -1053,7 +1085,7 @@ msgstr "冷绿色调，色彩柔和，对比强烈。"
 msgid "Cold, clear light, restrained colors."
 msgstr "清冷明亮的光线，色彩克制。"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Color"
 msgstr "颜色"
 
@@ -1385,6 +1417,10 @@ msgstr "受损胶片"
 msgid "Damping"
 msgstr "阻尼"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Dance floor"
+msgstr "舞池"
+
 #: crates/rveg-video/src/keying.rs
 msgid "Dark areas"
 msgstr "暗部"
@@ -1397,6 +1433,10 @@ msgstr "暗部优先"
 msgid "Day for night"
 msgstr "日拍夜"
 
+#: crates/rveg-video/src/time.rs
+msgid "Decay"
+msgstr "衰减"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "Default layout\tAlt+D, D"
 msgstr "默认布局\tAlt+D, D"
@@ -1408,6 +1448,10 @@ msgstr "默认转场 (T)"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Default window layout"
 msgstr "默认窗口布局"
+
+#: crates/rveg-video/src/time.rs
+msgid "Delay"
+msgstr "延迟"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Delete"
@@ -1802,9 +1846,13 @@ msgstr "在链中前移"
 msgid "Earthquake"
 msgstr "地震"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
 msgid "Echo"
 msgstr "回声"
+
+#: crates/rveg-video/src/time.rs
+msgid "Echoes"
+msgstr "回声数"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Edge softness: {value}"
@@ -2182,6 +2230,10 @@ msgstr "适合输出"
 msgid "Flash"
 msgstr "闪光"
 
+#: crates/rveg-video/src/time.rs
+msgid "Flash length"
+msgstr "闪光时长"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Flashes"
 msgstr "闪光次数"
@@ -2222,7 +2274,7 @@ msgstr "格式、帧率、音频、输出特效"
 msgid "Frame blending"
 msgstr "帧混合"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/generator.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/time.rs
 msgid "Frame rate"
 msgstr "帧率"
 
@@ -2257,6 +2309,14 @@ msgstr "从中心"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
 msgstr "从 −100%（倒放）到 1000%：超出时取极限值"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Frosted glass"
+msgstr "磨砂玻璃"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Frosted glass panel"
+msgstr "磨砂玻璃面板"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "GPU"
@@ -2325,6 +2385,14 @@ msgstr "缓入缓出（视频默认）"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Gentle start and finish (default)"
 msgstr "缓入缓出（默认）"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Ghost trail"
+msgstr "幻影拖尾"
+
+#: crates/rveg-video/src/time.rs
+msgid "Ghosts behind"
+msgstr "身后幻影"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "GitHub: {message}"
@@ -2493,6 +2561,10 @@ msgstr "在预览中用斜线标出溢出的高光（≥ 98%）"
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Hatching in the preview over what reaches the HDR peak (clipped on export)"
 msgstr "在预览中用斜线标出达到 HDR 峰值的部分（导出时会被截断）"
+
+#: crates/rveg-video/src/keying.rs
+msgid "Haze"
+msgstr "雾化"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Hear / see one second at the cursor"
@@ -2734,7 +2806,7 @@ msgstr "已安装版本：{version}"
 msgid "Intense burn"
 msgstr "强烈烧灼"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/looks_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/looks_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Intensity"
 msgstr "强度"
 
@@ -3037,6 +3109,10 @@ msgstr "光线"
 #: crates/rveg-video/src/transition.rs
 msgid "Light sweep"
 msgstr "扫光"
+
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/time.rs
+msgid "Light trails"
+msgstr "光轨"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Light wrap"
@@ -3400,7 +3476,7 @@ msgstr "正在混合音频…"
 msgid "Mixing layout: mixer and audio FX"
 msgstr "混音布局：混音器和音频特效"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/time.rs
 msgid "Mode"
 msgstr "模式"
 
@@ -4027,6 +4103,10 @@ msgstr "铅笔素描"
 msgid "Pentagon"
 msgstr "五边形"
 
+#: crates/rveg-video/src/time.rs
+msgid "Period"
+msgstr "周期"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pick from the preview"
 msgstr "从预览中拾取"
@@ -4432,6 +4512,10 @@ msgstr "随机"
 #: crates/rveg-video/src/transition.rs
 msgid "Random tile flip"
 msgstr "随机瓷砖翻转"
+
+#: crates/rveg-video/src/time.rs
+msgid "Randomness"
+msgstr "随机性"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Range"
@@ -5549,6 +5633,10 @@ msgstr "停止（返回起点）"
 msgid "Stop and return to where playback started (Esc)"
 msgstr "停止并返回播放开始处（Esc）"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Stop motion"
+msgstr "定格动画"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stop the analysis (Esc): the clip stays as it was"
 msgstr "停止分析（Esc）：片段保持原样"
@@ -5557,7 +5645,7 @@ msgstr "停止分析（Esc）：片段保持原样"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "停止跟踪（Esc）：保留已跟踪的帧"
 
-#: crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "强度"
 
@@ -5580,6 +5668,10 @@ msgstr "在溢出的高光上显示斜线"
 #: crates/rveg-video/src/transition.rs
 msgid "Strobe"
 msgstr "频闪"
+
+#: crates/rveg-video/src/time.rs
+msgid "Strobe light"
+msgstr "频闪灯"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Stroke"
@@ -5877,7 +5969,7 @@ msgstr "从中心展开的瓷砖"
 msgid "Tilt-shift"
 msgstr "移轴"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/fx.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
 msgid "Time"
 msgstr "时间"
 
@@ -5893,7 +5985,7 @@ msgstr "时间码"
 msgid "Timecode (HH:MM:SS:FF) or seconds:"
 msgstr "时间码（HH:MM:SS:FF）或秒数："
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
 msgid "Tint"
 msgstr "色调"
 

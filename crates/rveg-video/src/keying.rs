@@ -436,11 +436,89 @@ impl VideoFx for LightWrap {
     }
 }
 
+plugin!(FrostedGlass, "rveg.frosted_glass", n_("Frosted glass"), COMPOSITING, [
+    ParamSpec::float("blur", n_("Blur"), "px", 0.0, 200.0, 24.0),
+    ParamSpec::float("tint", n_("Tint"), "%", 0.0, 100.0, 20.0),
+    ParamSpec::float("haze", n_("Haze"), "%", 0.0, 100.0, 10.0),
+]);
+
+impl FrostedGlass {
+    /// Blur of what lies beneath (render pixels), how much of the clip's own color shows, and
+    /// the white haze (0..1).
+    fn settings(p: &Params, ctx: &FxContext) -> (f32, f32, f32) {
+        let sigma = p.float("blur", ctx.time) * ctx.scale / 2.0;
+        (sigma, p.float("tint", ctx.time) / 100.0, p.float("haze", ctx.time) / 100.0)
+    }
+}
+
+/// The clip `s` turned to glass over `b`, the blurred picture beneath: `b` within its alpha,
+/// toward its own color by `tint`, then toward white by `haze` (`fx_glass`).
+pub fn glass(s: Rgba, b: Rgba, tint: f32, haze: f32) -> Rgba {
+    let mix = |c: f32, bg: f32| {
+        let g = bg * (1.0 - tint) * s.a + c * tint;
+        g + (s.a - g) * haze
+    };
+    Rgba { r: mix(s.r, b.r), g: mix(s.g, b.g), b: mix(s.b, b.b), a: s.a }
+}
+
+impl VideoFx for FrostedGlass {
+    fn info(&self) -> &'static PluginInfo {
+        &Self::INFO
+    }
+    fn framed(&self) -> bool {
+        true
+    }
+    fn backdrop(&self) -> bool {
+        true
+    }
+    /// Alone, without a picture beneath: the clear glass shows nothing.
+    fn apply(&self, frame: &mut Frame, p: &Params, ctx: &FxContext) {
+        let (_, tint, haze) = Self::settings(p, ctx);
+        frame.map_in_place(|s| glass(s, Rgba::TRANSPARENT, tint, haze));
+    }
+    fn apply_over(&self, frame: &mut Frame, below: &Frame, p: &Params, ctx: &FxContext) {
+        if frame.size() != below.size() {
+            return;
+        }
+        let (sigma, tint, haze) = Self::settings(p, ctx);
+        let plane = if sigma > 0.15 { gaussian_blur(below, sigma) } else { below.clone() };
+        for (s, b) in frame.pixels_mut().iter_mut().zip(plane.pixels()) {
+            *s = glass(*s, *b, tint, haze);
+        }
+    }
+    fn kernel(&self, p: &Params, ctx: &FxContext, _w: u32, _h: u32) -> Option<FxKernel> {
+        let (sigma, tint, haze) = Self::settings(p, ctx);
+        Some(FxKernel::Backdrop { make: ("fx_below", vec![]), sigma, join: ("fx_glass", vec![tint, haze]) })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use rveg_core::params::values;
     use rveg_core::{ParamValue, ParamValues, Time};
+
+    /// Through the glass, what lies beneath, blurred and tinted, where the clip is; nothing
+    /// outside it.
+    #[test]
+    fn frosted_glass_blurs_what_lies_beneath_within_the_clip() {
+        // Stripes beneath, a red card above (the card of the other tests, alpha 0 around it).
+        let below = par_frame(60, 60, |x, _| if x % 2 == 0 { Rgba::WHITE } else { Rgba::BLACK });
+        let mut f = Frame::filled(60, 60, Rgba::TRANSPARENT);
+        for y in 20..40 {
+            for x in 20..40 {
+                f.set(x, y, Rgba::rgb(1.0, 0.0, 0.0));
+            }
+        }
+        let p = values([("blur", 8.0.into()), ("tint", 25.0.into()), ("haze", 0.0.into())]);
+        let ctx = FxContext::at(Time::ZERO);
+        FrostedGlass.apply_over(&mut f, &below, &Params::new(FrostedGlass.info().params, &p), &ctx);
+        let c = f.get(30, 30);
+        // Gray (the stripes blurred) three quarters, red one quarter.
+        assert!((c.r - (0.75 * 0.5 + 0.25)).abs() < 0.03 && (c.g - 0.375).abs() < 0.03 && c.a == 1.0, "{c:?}");
+        assert!((f.get(30, 30).g - f.get(31, 30).g).abs() < 0.02, "the stripes are gone");
+        assert_eq!(f.get(5, 5), Rgba::TRANSPARENT);
+    }
 
     /// The light of the background comes over the subject's edges, not into its middle nor
     /// around it; alone, the effect changes nothing.

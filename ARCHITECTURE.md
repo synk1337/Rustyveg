@@ -302,12 +302,13 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 39 animatable effects: brightness/contrast, color corrector, black and white,
+**Done.** 44 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
 bloom, light rays, lens flare, chromatic aberration, lens distortion, twirl, bulge, waves,
 mirror, kaleidoscope, film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
-edges, chroma key, luma key, crop, drop shadow, stroke, vignette, pixelate, procedural shake,
-timecode. Chains on events, tracks and the output.
+edges, chroma key, luma key, crop, drop shadow, stroke, light wrap, frosted glass, vignette,
+pixelate, procedural shake, echo, choppy frame rate, strobe light, timecode. Chains on events,
+tracks, the output and adjustment clips.
 
 **Blurs and light in linear light** (`optics.rs`). A lens averages light, not display values:
 the blurs decode the picture with the color pipeline's display curve, work, and encode it back,
@@ -420,7 +421,33 @@ Compositing) is the first effect that reads the picture beneath its clip
 alpha, light the subject's edges and fade inward, light only (Screen) or light and shadow; on the
 GPU, `FxKernel::Backdrop`. Its library thumbnail lays the card over a synthetic bright scene, since
 the sample picture has nothing beneath it. Preset "Green screen composite": a clean key, then a
-light wrap.
+light wrap. The **frosted glass** reads it too: within the clip's shape, what lies beneath,
+blurred, toward the clip's own color (tint) and toward white (haze) — glass cards and lower thirds
+over the footage, as in Final Cut Pro's and CapCut's; style "Frosted glass panel" (a rounded crop,
+the glass, a thin light edge, a soft shadow).
+
+**Adjustment clips** (Insert → Adjustment clip; also a media generator). A clip with no picture of
+its own: its source is **what lies beneath its track** (`Node::Backdrop`, the stack's `below`
+copied on the GPU), so its color grade, effects, Pan/Crop (a zoom or a turn of the whole picture),
+masks, fades, opacity and blend mode apply to every track below it, over its length only — one
+look over many shots, a flash or a shake over a cut, without touching the clips. Premiere Pro's
+adjustment layer and DaVinci Resolve's adjustment clip; Vegas has only track and output effects,
+which last the whole project. It goes over the region (5 s from the cursor without one) on an
+adjustments track just above the selected one, created if needed; on the timeline it is violet and
+hatched; the Pan/Crop window and the library's thumbnails show it on the picture beneath
+(`render_beneath`).
+
+**Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
+engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
+the effects **before** them in its chain (`plan_upto`, at most two effects of time within each
+other), then combines the pictures. **Echo**: the picture and up to 30 echoes in the past
+(delay, intensity, decay), averaged (trails that smear), screened (light trails) or laid behind
+(ghosts of a cut-out subject); `Node::Echo`, `echo_acc` / `echo_end` on the GPU. **Choppy frame
+rate**: the clip held at a lower rate (Premiere Pro's Posterize Time). **Strobe light**: flashes of
+a color at a steady pace, some skipped at random (the same at every render). Their mix and mask
+mix the picture received with the result (`Node::Mixed`). Presets: light trails, ghost trail,
+stop motion, club strobe; style "Dance floor". Their thumbnails show the picture as a card moving
+across a night scene, its trail or its steps behind it.
 
 **Presets** (`fx::FX_PRESETS`): one effect with ready-made settings (warm, cool, soft focus,
 strong glow, censor, handheld camera, earthquake, whip pan, fast spin, punch-in blur, out of
@@ -428,11 +455,13 @@ focus, hexagon bokeh, halation, dream glow, god rays, lens fringe, RGB split, fi
 whirlpool, magnifier, pinch, heat haze, water drop, reflection, mandala, fine and coarse grain,
 heavy and subtle glitch, comic book, neon outlines, pencil sketch, cold flare, blue screen,
 clean key, remove black or white, rounded corners, capsule, cinema bars, soft edges, soft and
-hard shadow, white outline, outer glow, strong light wrap…), some with a ready mask that the preview offers to place
+hard shadow, white outline, outer glow, strong light wrap, clear glass, light trails, ghost trail,
+stop motion, club strobe…), some with a ready mask that the preview offers to place
 at once (blur or pixelate a face, blur the background, spotlight, dramatic sky), or a **style** of
 several effects in order (old photo,
 green screen composite, film noir, dreamy, faded film, punchy, miniature, old film, silent movie, home video,
-underwater, pop art, floating card, sticker, bleach bypass, day for night). The user saves their
+underwater, pop art, floating card, sticker, bleach bypass, day for night, frosted glass panel,
+dance floor). The user saves their
 own from the Effects panel: one effect (right-click its name) or the whole chain.
 
 The **Video FX library** (`fx_library.rs`) works like the transitions library: a grid of
@@ -451,8 +480,8 @@ defaults, Copy / Paste of the chain (kept across projects) and "Save as preset�
 
 All of them except the timecode also run on the GPU (§ 5.1).
 
-**To do.** Timecode on the GPU (text); a "blur behind" backdrop effect (frosted glass), which the
-light wrap's access to the picture beneath now allows; rolling-shutter correction in the stabilization;
+**To do.** Timecode on the GPU (text); optical-flow frame blending for the choppy frame rate and
+the echoes of slow clips; rolling-shutter correction in the stabilization;
 out-of-process **OFX** hosting to reuse purchased plug-ins (Boris FX, NewBlue…). Color (LUTs,
 linear pipeline, scopes) now has its own section, below.
 
@@ -667,8 +696,9 @@ full / half / quarter) as in Vegas, instead of letting the audio drift out of sy
 
 **One graph, two executors.** `rveg_engine::plan_frame` / `plan_at` read the sources (decoding,
 generators) and describe the rest of the frame as a graph (`Node`): preview downscaling,
-color grading, effect, Pan/Crop, transition, fade gain, track stack, before / after, averaging of
-the motion blur subframes. `rveg_engine::run` executes it on the CPU: that is the
+color grading, effect, Pan/Crop, transition, fade gain, blend mode, track matte, track stack, the
+picture beneath (adjustment clips), echoes and the mix of an effect of time, before / after,
+averaging of the motion blur subframes. `rveg_engine::run` executes it on the CPU: that is the
 reference. The editor's `gpu` module executes the same graph on the GPU (`wgpu`,
 re-exported by eframe: no extra dependency). The WGSL shaders and the description of their
 parameters are in `rveg_video::gpu` (prelude, passes, color grading, display). Each pass is a
@@ -701,10 +731,12 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (7 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
+**GPU = CPU tests** (8 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), the 26 blend modes of clips and tracks, clip
-opacity, the 4 kinds of track matte, the light wrap, before / after, motion blur, the 13 effects at full quality
+opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
+blend mode, at ½ preview), the echo in its three modes, the choppy frame rate and the strobe
+(mixed and masked), the frosted glass, before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and

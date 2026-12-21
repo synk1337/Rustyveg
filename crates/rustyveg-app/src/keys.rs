@@ -422,6 +422,7 @@ pub enum Cmd {
     NormalTool,
     InsertAudioTrack,
     InsertVideoTrack,
+    InsertAdjustment,
     Mute,
     MuteOnly,
     Solo,
@@ -510,7 +511,7 @@ impl Cmd {
             GoTo | SelectionStart | SelectionEnd | ProjectStart | ProjectEnd | PreviousRegion | GridLeft | GridRight | FrameLeft | FrameRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | CursorToPlayback | GoToMarker(_) | RegionIn | RegionOut | RegionSelect => Section::Cursor,
             Cut | Copy | Paste | PasteInsert | Undo | Redo | Delete | SelectAll | SelectNone | Split | AddTransition | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | Marker | NextTool | PrevTool | NormalTool => Section::Edit,
             EdgeStart | EdgeEnd | EdgeExit | NudgeFrameLeft | NudgeFrameRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown => Section::Events,
-            PrevTrack | NextTrack | InsertAudioTrack | InsertVideoTrack | Mute | MuteOnly | Solo | SoloOnly | Snapping | Ripple | VolumeEnvelope | RemoveVolumeEnvelope | BalanceEnvelope | RemoveBalanceEnvelope | BalanceLeft | BalanceRight => Section::Tracks,
+            PrevTrack | NextTrack | InsertAudioTrack | InsertVideoTrack | InsertAdjustment | Mute | MuteOnly | Solo | SoloOnly | Snapping | Ripple | VolumeEnvelope | RemoveVolumeEnvelope | BalanceEnvelope | RemoveBalanceEnvelope | BalanceLeft | BalanceRight => Section::Tracks,
             PlayStop | PlayAnywhere | PlayFromStart | PlayPause | Stop | Loop | PreviewCursor | RamPreview => Section::Playback,
         }
     }
@@ -619,6 +620,7 @@ impl Cmd {
             NormalTool => n_("Back to the Normal edit tool"),
             InsertAudioTrack => n_("Add an audio track"),
             InsertVideoTrack => n_("Add a video track"),
+            InsertAdjustment => n_("Add an adjustment clip (its effects change every track beneath)"),
             Mute => n_("Mute the selected track"),
             MuteOnly => n_("Mute only this track"),
             Solo => n_("Solo the selected track"),

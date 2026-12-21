@@ -1399,12 +1399,25 @@ impl Timeline {
                         }
                         let r = Rect::from_min_max(pos2(x0, y0), pos2(x1.max(x0 + 1.0), y1));
                         let sel = st.selection.contains(&e.id);
-                        let (body, strip) = if sel {
-                            (Color32::from_rgb(86, 104, 176), Color32::from_rgb(122, 146, 228))
-                        } else {
-                            (Color32::from_rgb(56, 68, 116), Color32::from_rgb(78, 96, 158))
+                        // An adjustment clip has no picture of its own: violet, hatched.
+                        let adjust = project.is_adjustment(e.media);
+                        let (body, strip) = match (adjust, sel) {
+                            (false, true) => (Color32::from_rgb(86, 104, 176), Color32::from_rgb(122, 146, 228)),
+                            (false, false) => (Color32::from_rgb(56, 68, 116), Color32::from_rgb(78, 96, 158)),
+                            (true, true) => (Color32::from_rgb(118, 80, 168), Color32::from_rgb(158, 116, 214)),
+                            (true, false) => (Color32::from_rgb(80, 56, 118), Color32::from_rgb(112, 80, 160)),
                         };
                         painter.rect_filled(r, 3.0, body);
+                        if adjust {
+                            let lanes = Rect::from_min_max(pos2(r.left().max(clip.left()), r.top() + STRIP_H), pos2(r.right().min(clip.right()), r.bottom()));
+                            let hatch = painter.with_clip_rect(lanes.intersect(clip));
+                            let step = 12.0;
+                            let mut x = r.left() + ((lanes.left() - r.left()) / step).floor() * step - lanes.height();
+                            while x < lanes.right() {
+                                hatch.line_segment([pos2(x, lanes.bottom()), pos2(x + lanes.height(), lanes.top())], Stroke::new(1.0, Color32::from_white_alpha(28)));
+                                x += step;
+                            }
+                        }
                         // Thumbnail filmstrip.
                         let src = st.rt.video(e.media);
                         let thumb_h = r.height() - STRIP_H - 2.0;
@@ -1417,7 +1430,7 @@ impl Timeline {
                         let mut x = r.left().max(clip.left() - thumb_w);
                         // Align the thumbnails to the event (not to the screen).
                         x = r.left() + ((x - r.left()) / thumb_w).floor() * thumb_w;
-                        while x < r.right().min(clip.right()) && thumb_h > 10.0 {
+                        while x < r.right().min(clip.right()) && thumb_h > 10.0 && !adjust {
                             let local = Time::from_seconds(((x - r.left()) / self.px_per_sec) as f64);
                             let index = source_frame(e, src.as_ref(), local);
                             if let Some(tex) = self.thumbs.get(ctx, &src, index, (px_w, px_h)) {

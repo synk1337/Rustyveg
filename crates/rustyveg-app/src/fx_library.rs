@@ -346,12 +346,25 @@ impl FxLibrary {
                         let whole = source.pixels().iter().all(|p| p.a > 0.999);
                         // An effect that reads the picture beneath (light wrap): a bright scene
                         // under the picture, shown with it.
-                        let below = job.chain.iter().any(|(f, ..)| f.backdrop()).then(|| backdrop(source.size()));
+                        // An effect of time: the picture as a card crossing a night scene, its
+                        // trail or its steps behind it.
+                        let timed = |f: &Arc<dyn VideoFx>, v: &ParamValues| f.temporal(&Params::new(f.info().params, v), &fx_ctx).is_some();
+                        let below = match (job.chain.iter().any(|(f, ..)| f.backdrop()), job.chain.iter().any(|(f, v, _)| timed(f, v))) {
+                            (true, _) => Some(backdrop(source.size())),
+                            (false, true) => Some(night(source.size())),
+                            _ => None,
+                        };
                         for (k, (fx, values, mask)) in job.chain.iter().enumerate() {
                             // A drop shadow or a stroke around a whole frame would not show: the
                             // thumbnail lays the picture smaller first, as a picture in picture.
-                            if whole && fx.framed() && job.chain[..k].iter().all(|(f, ..)| !f.framed()) {
+                            let first = job.chain[..k].iter().all(|(f, v, _)| !f.framed() && !timed(f, v));
+                            if whole && (fx.framed() || timed(fx, values)) && first {
                                 frame = card(&frame);
+                            }
+                            let p = Params::new(fx.info().params, values);
+                            if fx.temporal(&p, &fx_ctx).is_some() {
+                                frame = time_picture(&frame, |t| fx.temporal(&p, &FxContext { time: t, ..fx_ctx }), fx_ctx.time);
+                                continue;
                             }
                             let mix = rveg_video::fx::mix_at(values, fx_ctx.time);
                             let mask = rveg_core::window::MaskOp::new(mask, fx_ctx.time);
@@ -459,6 +472,49 @@ fn backdrop((w, h): (u32, u32)) -> Frame {
         let sun = (1.0 - (dx * dx + dy * dy).sqrt() * 2.2).clamp(0.0, 1.0);
         Rgba::rgb((1.0 - 0.1 * v + sun).min(1.0), (0.78 - 0.4 * v + sun * 0.5).min(1.0), (0.45 - 0.3 * v + sun * 0.3).min(1.0))
     })
+}
+
+/// A night scene for the thumbnails of the effects of time: dark blue, lighter at the horizon.
+fn night((w, h): (u32, u32)) -> Frame {
+    Frame::from_fn(w, h, |_, y| {
+        let v = y as f32 / h.max(1) as f32;
+        Rgba::rgb(0.04 + 0.08 * v, 0.05 + 0.08 * v, 0.1 + 0.12 * v)
+    })
+}
+
+/// The picture `f` as a small card moving right (most of the frame's width per second), seen
+/// through an effect of time at local time `now`: its echoes, or the steps of a choppy frame
+/// rate.
+fn time_picture(f: &Frame, temporal: impl Fn(Time) -> Option<rveg_video::time::Temporal>, now: Time) -> Frame {
+    use rveg_video::time::{EchoMode, Temporal, echo};
+    let (w, h) = f.size();
+    let (wf, hf) = (w as f32, h as f32);
+    let speed = 0.8 * wf;
+    // 60 % of the picture received, a little right of the center: its trail goes left.
+    let at = |dt: f64| {
+        let cx = wf * 0.62 + dt as f32 * speed;
+        Frame::from_fn(w, h, |x, y| f.sample(wf / 2.0 + (x as f32 + 0.5 - cx) / 0.6, hf / 2.0 + (y as f32 + 0.5 - hf / 2.0) / 0.6))
+    };
+    match temporal(now) {
+        Some(Temporal::Echo { taps, mode }) => echo(std::iter::once((at(0.0), 1.0)).chain(taps.into_iter().map(|(o, k)| (at(o), k))).collect(), mode),
+        // The instants held before now: the last one, and two steps before it as fading ghosts.
+        Some(Temporal::Hold { .. }) => {
+            let mut held: Vec<f64> = Vec::new();
+            for k in 0..200 {
+                if let Some(Temporal::Hold { at }) = temporal(now - Time::from_seconds(k as f64 * 0.01)) {
+                    if held.last().is_none_or(|l| (l - at).abs() > 1e-6) {
+                        held.push(at);
+                    }
+                }
+                if held.len() == 3 {
+                    break;
+                }
+            }
+            let weights = [1.0, 0.45, 0.2];
+            echo(held.iter().zip(weights).map(|(a, k)| (at(a - now.seconds()), k)).collect(), EchoMode::Behind)
+        }
+        None => f.clone(),
+    }
 }
 
 /// The picture at 70 % of its size in the middle of its frame, transparent around it.

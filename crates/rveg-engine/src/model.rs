@@ -627,6 +627,11 @@ impl Project {
         self.media.iter().find(|m| m.id == id)
     }
 
+    /// Whether media `id` is an adjustment clip ([`rveg_video::generator::ADJUSTMENT_ID`]).
+    pub fn is_adjustment(&self, id: Id) -> bool {
+        self.media_item(id).is_some_and(|m| matches!(&m.source, MediaSource::VideoGenerator { generator, .. } if generator.plugin == rveg_video::generator::ADJUSTMENT_ID))
+    }
+
     pub fn add_video_track(&mut self, name: &str) -> &mut VideoTrack {
         let id = self.new_id();
         self.video_tracks.push(VideoTrack::new(id, name));
