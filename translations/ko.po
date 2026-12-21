@@ -147,6 +147,14 @@ msgstr "3D"
 msgid "3D transform"
 msgstr "3D 변형"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "50 Hz (Europe, Asia, Africa)"
+msgstr "50 Hz (유럽, 아시아, 아프리카)"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "60 Hz (Americas)"
+msgstr "60 Hz (아메리카)"
+
 #: crates/rveg-video/src/generator.rs
 msgid "60 fps"
 msgstr "60 fps"
@@ -211,6 +219,14 @@ msgstr "하늘, 지면: 화살표 쪽을 부드러운 경계로 보정합니다"
 msgid "A strip, a frame"
 msgstr "띠, 사각형 영역"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "A sweeping, jet-plane whoosh."
+msgstr "제트기처럼 휩쓰는 소리."
+
+#: crates/rveg-audio/src/presets.rs
+msgid "A swirling, sweeping tone."
+msgstr "소용돌이치며 휩쓰는 소리."
+
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
 msgstr "접근 허가"
@@ -263,6 +279,10 @@ msgstr "오디오 트랙 추가"
 msgid "Add audio track"
 msgstr "오디오 트랙 추가"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Add clip effect"
+msgstr "클립 효과 추가"
+
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/timeline.rs
 msgid "Add effect"
 msgstr "효과 추가"
@@ -291,7 +311,7 @@ msgstr "빛 더하기"
 msgid "Add marker"
 msgstr "마커 추가"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/audio_library.rs
 msgid "Add master effect"
 msgstr "마스터 효과 추가"
 
@@ -343,7 +363,7 @@ msgstr "이 그룹에 추가"
 msgid "Add track"
 msgstr "트랙 추가"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs
 msgid "Add track effect"
 msgstr "트랙 효과 추가"
 
@@ -419,6 +439,10 @@ msgstr "클립의 미디어나 길이를 바꾼 뒤에"
 #: crates/rveg-video/src/fx.rs
 msgid "Airbrush"
 msgstr "에어브러시"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Alien"
+msgstr "외계인"
 
 #: crates/rveg-video/src/title.rs
 msgid "Alignment"
@@ -681,6 +705,10 @@ msgstr "오디오 {n}"
 msgid "Auto"
 msgstr "자동"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Auto-pan"
+msgstr "오토 팬"
+
 #: crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr "자동"
@@ -757,9 +785,17 @@ msgstr "배경 둥글기"
 msgid "Backward"
 msgstr "역순"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Band-pass"
+msgstr "밴드패스"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Barn doors"
 msgstr "양문 열기"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Bass boost"
+msgstr "저음 강화"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Beauty glow"
@@ -792,6 +828,14 @@ msgstr "큰 픽셀"
 #: crates/rveg-video/src/transition.rs
 msgid "Big tile flip"
 msgstr "큰 타일 뒤집기"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Bitcrusher"
+msgstr "비트크러셔"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Bits"
+msgstr "비트"
 
 #: crates/rveg-video/src/title.rs
 msgid "Black (900)"
@@ -1013,6 +1057,10 @@ msgstr "속보: 이 자막 띠는 클립 동안 화면을 가로지릅니다"
 msgid "Breathe"
 msgstr "숨쉬기"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Bright"
+msgstr "밝게"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Bright and airy"
 msgstr "밝고 산뜻하게"
@@ -1044,6 +1092,10 @@ msgstr "클립(또는 선택한 클립)의 색을 이 이미지에 가깝게 맞
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Brings the colors of the other selected clips closer to this shot's (wheels and saturation of the Color panel)"
 msgstr "선택한 다른 클립의 색을 이 샷에 가깝게 맞춥니다 (색상 패널의 휠과 채도)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Broadcast loudness"
+msgstr "방송 음량"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Browse…"
@@ -1105,6 +1157,10 @@ msgstr "취소"
 msgid "Canvas texture"
 msgstr "캔버스 질감"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Canyon echo"
+msgstr "협곡 메아리"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Capsule"
 msgstr "캡슐"
@@ -1140,6 +1196,14 @@ msgstr "캐러셀"
 #: crates/rveg-video/src/stylize.rs
 msgid "Cartoon"
 msgstr "카툰"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Cathedral"
+msgstr "대성당"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Ceiling"
+msgstr "상한"
 
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transition.rs
 msgid "Cell size"
@@ -1205,6 +1269,10 @@ msgstr "채널"
 msgid "Channel mixer"
 msgstr "채널 믹서"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Character"
+msgstr "캐릭터"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Check at startup"
 msgstr "시작할 때 확인"
@@ -1221,6 +1289,10 @@ msgstr "log 이미지가 물 빠진 듯하거나 너무 강해 보이면 선택�
 msgid "Checkerboard"
 msgstr "체커보드"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Chipmunk voice"
+msgstr "다람쥐 목소리"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Choose a track (click its header) or one of its events"
 msgstr "트랙(헤더 클릭) 또는 그 트랙의 이벤트를 선택하세요"
@@ -1229,6 +1301,10 @@ msgstr "트랙(헤더 클릭) 또는 그 트랙의 이벤트를 선택하세요"
 msgid "Choose transition"
 msgstr "전환 선택"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Choppy"
+msgstr "끊어지게"
+
 #: crates/rveg-video/src/time.rs
 msgid "Choppy frame rate"
 msgstr "끊기는 프레임 속도"
@@ -1236,6 +1312,10 @@ msgstr "끊기는 프레임 속도"
 #: crates/rveg-video/src/transition.rs
 msgid "Choppy wipe"
 msgstr "잔물결 와이프"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Chorus"
+msgstr "코러스"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Chroma key"
@@ -1272,6 +1352,10 @@ msgstr "깔끔한 키"
 #: crates/rveg-video/src/fx.rs
 msgid "Clean title"
 msgstr "깔끔한 제목"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Clean up dialogue"
+msgstr "대사 정리"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Clean whites"
@@ -1607,6 +1691,10 @@ msgstr "컴프레서"
 msgid "Computing thumbnails…"
 msgstr "썸네일 계산 중…"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Concert hall"
+msgstr "콘서트홀"
+
 #: crates/rveg-video/src/particles.rs
 msgid "Confetti"
 msgstr "색종이"
@@ -1911,6 +1999,10 @@ msgstr "어두운 색"
 msgid "Day for night"
 msgstr "데이 포 나이트"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "De-esser"
+msgstr "디에서"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Dead pixels"
 msgstr "불량 화소"
@@ -1922,6 +2014,10 @@ msgstr "감쇠"
 #: crates/rveg-video/src/fx.rs
 msgid "Decode"
 msgstr "해독"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Deep voice"
+msgstr "낮은 목소리"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Default layout\tAlt+D, D"
@@ -1943,7 +2039,7 @@ msgstr "깜빡임 제거"
 msgid "Dehaze"
 msgstr "디헤이즈"
 
-#: crates/rveg-video/src/time.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/time.rs
 msgid "Delay"
 msgstr "지연"
 
@@ -2032,7 +2128,7 @@ msgstr "트랙 삭제"
 msgid "Delete window"
 msgstr "윈도우 삭제"
 
-#: crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rveg-audio/src/source.rs
 msgid "Demo music"
 msgstr "데모 음악"
 
@@ -2048,7 +2144,7 @@ msgstr "데모 프로젝트: Space로 재생, S로 분할, Ctrl+Z로 실행 취�
 msgid "Density"
 msgstr "밀도"
 
-#: crates/rveg-video/src/particles.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/particles.rs
 msgid "Depth"
 msgstr "깊이"
 
@@ -2075,6 +2171,10 @@ msgstr "대각선 슬라이드"
 #: crates/rveg-video/src/transition.rs
 msgid "Diagonal tiles"
 msgstr "대각선 타일"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Dialogue"
+msgstr "대사"
 
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/transition.rs
 msgid "Diamond"
@@ -2142,6 +2242,10 @@ msgstr "거리"
 msgid "Distort"
 msgstr "왜곡"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Distortion"
+msgstr "디스토션"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Dithering"
 msgstr "디더링"
@@ -2190,6 +2294,14 @@ msgstr "점 한꺼번에"
 msgid "Double-click the curve to add a point"
 msgstr "커브를 더블클릭하여 점 추가"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Double-click: add it to {target}"
+msgstr "더블클릭: {target}에 추가"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Double-click: add to {target} · ▶: listen first · or drag onto a clip, a track, or outside the tracks for the master bus"
+msgstr "더블클릭: {target}에 추가 · ▶: 먼저 들어보기 · 또는 클립, 트랙, 트랙 바깥(마스터 버스)으로 끌어 놓기"
+
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Double-click: adds it to the video output"
 msgstr "더블클릭: 비디오 출력에 추가"
@@ -2218,6 +2330,10 @@ msgstr "더블클릭: 기본값"
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Double-click: neutral value"
 msgstr "더블클릭: 중립값"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Doubles the sound with slightly detuned copies: thicker and wider."
+msgstr "약간 음이 어긋난 복사본으로 소리를 겹쳐 더 두껍고 넓게 합니다."
 
 #: crates/rveg-video/src/transition.rs
 msgid "Down and to the left"
@@ -2266,10 +2382,6 @@ msgstr "전환을 컷 지점, 겹친 부분 또는 비디오 클립의 빈 끝�
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag an edge: the same content over a new length (the playback rate changes), picture and sound together · drag an event: move."
 msgstr "가장자리 드래그: 같은 내용을 새 길이로 (재생 속도가 바뀜), 영상과 소리를 함께 · 이벤트 드래그: 이동."
-
-#: crates/rustyveg-app/src/panels.rs
-msgid "Drag an effect onto an audio track, or outside the tracks for the master bus."
-msgstr "효과를 오디오 트랙으로 드래그하거나, 마스터 버스에 적용하려면 트랙 바깥으로 드래그하세요."
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag an event to another cut: the clips change order, with no gap · edges: ripple trim."
@@ -2355,7 +2467,7 @@ msgstr "몽환적인 글로우"
 msgid "Dream planet"
 msgstr "꿈의 행성"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/presets.rs crates/rveg-video/src/fx.rs
 msgid "Dreamy"
 msgstr "몽환적"
 
@@ -2374,6 +2486,10 @@ msgstr "흐르는 연기"
 #: crates/rveg-video/src/transition.rs
 msgid "Drip"
 msgstr "흘러내림"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Drive"
+msgstr "드라이브"
 
 #: crates/rveg-video/src/title.rs
 msgid "Drop"
@@ -2419,7 +2535,7 @@ msgstr "먼지"
 msgid "Dust and dead pixels"
 msgstr "먼지와 불량 화소"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "Dynamics"
 msgstr "다이내믹스"
 
@@ -2451,13 +2567,17 @@ msgstr "천천히 시작하고 끝남"
 msgid "Easing"
 msgstr "이징"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
 msgid "Echo"
 msgstr "에코"
 
 #: crates/rveg-video/src/time.rs
 msgid "Echoes"
 msgstr "에코 수"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Echoes that bounce from one side to the other."
+msgstr "좌우로 튀어 다니는 메아리."
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Edge darkening"
@@ -2626,6 +2746,10 @@ msgstr "균일한 페이드 아웃"
 #: crates/rveg-video/src/repair.rs
 msgid "Evens out"
 msgstr "고르게 할 대상"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Evens out the level: loud passages come down, then everything comes up."
+msgstr "레벨을 고르게: 큰 부분을 낮춘 뒤 전체를 올립니다."
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Event FX"
@@ -2899,9 +3023,13 @@ msgstr "즐겨찾기"
 msgid "Feather"
 msgstr "페더"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "Feedback"
 msgstr "피드백"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Fewer bits and a lower sample rate: old video game sound."
+msgstr "비트와 샘플레이트를 낮춰 옛날 게임기 소리로."
 
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/keys.rs
 msgid "File"
@@ -2955,7 +3083,7 @@ msgstr "필름 스타일 (부드러운 하이라이트)"
 msgid "Filmic: highlights of a log or HDR source are rolled off instead of clipped"
 msgstr "필름 스타일: log 또는 HDR 소스의 하이라이트를 잘라내지 않고 부드럽게 줄입니다"
 
-#: crates/rveg-video/src/creative.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/creative.rs
 msgid "Filter"
 msgstr "필터"
 
@@ -2970,6 +3098,10 @@ msgstr "먼지 찾기"
 #: crates/rveg-video/src/fx.rs
 msgid "Fine grain"
 msgstr "고운 그레인"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Fine tune"
+msgstr "미세 조정"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Fireflies"
@@ -2998,6 +3130,10 @@ msgstr "맞춤"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Fit to output"
 msgstr "출력에 맞추기"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Flanger"
+msgstr "플랜저"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Flash"
@@ -3148,7 +3284,7 @@ msgstr "정지 프레임"
 msgid "Freeze frame (0%)"
 msgstr "정지 프레임 (0%)"
 
-#: crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
 msgid "Frequency"
 msgstr "주파수"
 
@@ -3179,6 +3315,10 @@ msgstr "젖빛 유리"
 #: crates/rveg-video/src/fx.rs
 msgid "Frosted glass panel"
 msgstr "젖빛 유리 패널"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Fuzz"
+msgstr "퍼즈"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "GB"
@@ -3279,6 +3419,10 @@ msgstr "부드러운 시작과 끝 (비디오 기본값)"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Gentle start and finish (default)"
 msgstr "부드러운 시작과 끝 (기본값)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Ghost"
+msgstr "유령"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Ghost trail"
@@ -3434,7 +3578,7 @@ msgstr "그레이디언트 맵"
 msgid "Graduated sky filter"
 msgstr "하늘용 그라데이션 필터"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/transition.rs
 msgid "Grain size"
 msgstr "입자 크기"
 
@@ -3564,9 +3708,17 @@ msgstr "휴대용 게임기"
 msgid "Handwritten"
 msgstr "손글씨"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Hard clipping"
+msgstr "하드 클리핑"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Hard shadow"
 msgstr "선명한 그림자"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Harmonics"
+msgstr "배음"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Hatching in the preview over clipped highlights (≥ 98%)"
@@ -3648,7 +3800,7 @@ msgstr "가장자리 숨기기"
 msgid "High cut"
 msgstr "하이 컷"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "High cut: frequency"
 msgstr "하이 컷: 주파수"
 
@@ -3659,6 +3811,10 @@ msgstr "높은 범위"
 #: crates/rveg-video/src/looks.rs
 msgid "High-contrast black and white."
 msgstr "대비가 강한 흑백."
+
+#: crates/rveg-audio/src/effects.rs
+msgid "High-pass"
+msgstr "하이패스"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "High: frequency"
@@ -3756,11 +3912,15 @@ msgstr "색조 및 채도"
 msgid "Hue range (it wraps around the circle)"
 msgstr "색조 범위 (색상환을 한 바퀴 돕니다)"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Hum remover"
+msgstr "험 제거"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Hypnotic spiral"
 msgstr "최면 나선"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transform.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transform.rs
 msgid "Hz"
 msgstr "Hz"
 
@@ -3880,6 +4040,10 @@ msgstr "잉크"
 msgid "Input black"
 msgstr "입력 블랙"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Input gain"
+msgstr "입력 게인"
+
 #: crates/rveg-video/src/creative.rs
 msgid "Input white"
 msgstr "입력 화이트"
@@ -3920,9 +4084,17 @@ msgstr "반전"
 msgid "Invert colors"
 msgstr "색상 반전"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Invert left polarity"
+msgstr "왼쪽 극성 반전"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Invert qualifier"
 msgstr "퀄리파이어 반전"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Invert right polarity"
+msgstr "오른쪽 극성 반전"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Invert window"
@@ -3995,6 +4167,14 @@ msgstr "초록만 남기기"
 #: crates/rveg-video/src/fx.rs
 msgid "Keep the reds"
 msgstr "빨강만 남기기"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Keeps every peak under a ceiling, with no audible clipping."
+msgstr "모든 피크를 상한 아래로 유지해 클리핑이 들리지 않게 합니다."
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Keeps only the lows, the highs or a band, or removes one frequency."
+msgstr "저음, 고음, 한 대역만 남기거나 한 주파수를 제거합니다."
 
 #: crates/rveg-video/src/keying.rs
 msgid "Key color"
@@ -4324,6 +4504,10 @@ msgstr "블리치 바이패스 인화처럼: 가라앉은 색, 강한 대비, �
 msgid "Limit the correction to an area; several windows add up"
 msgstr "보정을 한 영역으로 제한합니다. 여러 윈도우는 합쳐집니다"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Limiter"
+msgstr "리미터"
+
 #: crates/rveg-video/src/title.rs
 msgid "Line by line"
 msgstr "한 줄씩"
@@ -4356,9 +4540,17 @@ msgstr "직선"
 msgid "Liquid"
 msgstr "액체"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Listen: {target} through it, for a few seconds, without changing anything"
+msgstr "{target}을(를) 이 효과로 몇 초간 들어보기 (아무것도 바뀌지 않음)"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Little planet"
 msgstr "리틀 플래닛"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Lo-fi"
+msgstr "로파이"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Load LUT"
@@ -4444,6 +4636,10 @@ msgstr "반복 재생 켬"
 msgid "Looping animation"
 msgstr "반복 애니메이션"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Loud and safe (master)"
+msgstr "크고 안전하게 (마스터)"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Low cut"
 msgstr "로우 컷"
@@ -4464,6 +4660,10 @@ msgstr "낮은 범위"
 msgid "Low-light cleanup"
 msgstr "저조도 정리"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Low-pass"
+msgstr "로우패스"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Low: frequency"
 msgstr "저음: 주파수"
@@ -4475,6 +4675,10 @@ msgstr "저음: 게인"
 #: crates/rveg-video/src/fx.rs
 msgid "Lower third"
 msgstr "하단 자막"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Lowers a steady hiss or background noise. It learns the noise by itself, between words."
+msgstr "일정한 히스나 배경 잡음을 줄입니다. 말 사이에서 잡음을 스스로 학습합니다."
 
 #: crates/rveg-video/src/keying.rs
 msgid "Luma key"
@@ -4524,6 +4728,10 @@ msgstr "배율"
 msgid "Magnifier"
 msgstr "돋보기"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Mains frequency"
+msgstr "전원 주파수"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Make all tracks shorter"
 msgstr "모든 트랙 높이 줄이기"
@@ -4535,6 +4743,10 @@ msgstr "모든 트랙 높이 늘리기"
 #: crates/rustyveg-app/src/library.rs
 msgid "Make it the default (T)"
 msgstr "기본값으로 설정 (T)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Makes a voice higher or lower without changing its length."
+msgstr "길이는 그대로 두고 목소리를 높이거나 낮춥니다."
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Makeup gain"
@@ -4642,6 +4854,10 @@ msgstr "{track}의 매트, 음소거됨: {track}이(가) 전체 표시됩니다"
 msgid "Matte of {track}: hidden. Mute it to show {track} whole."
 msgstr "{track}의 매트: 숨겨짐. 음소거하면 {track}이(가) 전체 표시됩니다."
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Maximum reduction"
+msgstr "최대 감소량"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Media added to the timeline"
 msgstr "미디어를 타임라인에 추가했습니다"
@@ -4661,6 +4877,10 @@ msgstr "미디어: “프로젝트 미디어” 패널이나 Windows 파일 탐�
 #: crates/rveg-video/src/title.rs
 msgid "Medium (500)"
 msgstr "중간 (500)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Megaphone"
+msgstr "확성기"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Melt"
@@ -4722,7 +4942,7 @@ msgstr "타일 반전"
 msgid "Misty morning"
 msgstr "안개 낀 아침"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Mix"
 msgstr "믹스"
 
@@ -4757,6 +4977,18 @@ msgstr "모드"
 #: crates/rustyveg-app/src/tools.rs
 msgid "Modes of the Normal tool"
 msgstr "일반 도구 모드"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Modulation"
+msgstr "모듈레이션"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Mono"
+msgstr "모노"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Monster voice"
+msgstr "괴물 목소리"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "More than the free memory: Windows may slow down while it is computed"
@@ -4862,9 +5094,17 @@ msgstr "단위"
 msgid "Moving checkerboard"
 msgstr "움직이는 체커보드"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Multiplies the sound by a tone: metallic, robotic voices."
+msgstr "소리에 톤을 곱해 금속성·로봇 같은 목소리를 만듭니다."
+
 #: crates/rveg-video/src/generate.rs
 msgid "Multiply"
 msgstr "곱하기"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Music"
+msgstr "음악"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
 msgid "Mute"
@@ -4985,6 +5225,10 @@ msgstr "다음 프레임"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next marker (selected track: its volume / level)"
 msgstr "다음 마커 (선택한 트랙: 볼륨 / 레벨)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Next room (muffled)"
+msgstr "옆방 (먹먹하게)"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next ruler tick"
@@ -5134,7 +5378,7 @@ msgstr "노이즈 디졸브"
 msgid "Noise gate"
 msgstr "노이즈 게이트"
 
-#: crates/rveg-video/src/enhance.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/enhance.rs
 msgid "Noise reduction"
 msgstr "노이즈 제거"
 
@@ -5158,6 +5402,14 @@ msgstr "기본 트랙 높이"
 msgid "Not soloed"
 msgstr "솔로 아님"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Notch"
+msgstr "노치"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Nothing found"
+msgstr "찾은 항목 없음"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Nothing is selected."
 msgstr "선택된 항목이 없습니다."
@@ -5165,6 +5417,10 @@ msgstr "선택된 항목이 없습니다."
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Nothing to copy: select events"
 msgstr "복사할 항목 없음: 이벤트를 선택하세요"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Nothing to hear at the cursor: “{name}” on the demo tune"
+msgstr "커서 위치에 들을 소리가 없습니다: 데모 음악에 “{name}”"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Nothing to paste: copy events first (Ctrl+C)"
@@ -5265,6 +5521,10 @@ msgstr "옛 거장"
 #: crates/rveg-video/src/fx.rs
 msgid "Old photo"
 msgstr "오래된 사진"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Old radio"
+msgstr "옛날 라디오"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "On both ends of each selected video clip: its cuts and overlaps, and from or to black where nothing touches it"
@@ -5411,7 +5671,7 @@ msgstr "외곽선 제목"
 msgid "Outlines"
 msgstr "윤곽선"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/effects.rs
 msgid "Output"
 msgstr "출력"
 
@@ -5625,6 +5885,10 @@ msgstr "주기"
 msgid "Perspective"
 msgstr "원근감"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Phaser"
+msgstr "페이저"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Phosphor mask"
 msgstr "형광체 마스크"
@@ -5649,6 +5913,10 @@ msgstr "미리 보기에서 선택"
 msgid "Pinch"
 msgstr "핀치"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Ping-pong delay"
+msgstr "핑퐁 딜레이"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Pink and blue duotone"
 msgstr "핑크와 블루 듀오톤"
@@ -5656,6 +5924,14 @@ msgstr "핑크와 블루 듀오톤"
 #: crates/rveg-video/src/transition.rs
 msgid "Pinwheel"
 msgstr "바람개비"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Pitch"
+msgstr "피치"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Pitch shift"
+msgstr "피치 시프트"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
@@ -5749,6 +6025,10 @@ msgstr "재생 속도"
 msgid "Playback rate {value}%"
 msgstr "재생 속도 {value}%"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Podcast voice"
+msgstr "팟캐스트 목소리"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Point placed at {value}%: drag it in the “{curve}” curve."
 msgstr "{value}%에 포인트를 놓았습니다: “{curve}” 커브에서 드래그하세요."
@@ -5840,6 +6120,10 @@ msgstr "프리셋 “{name}”을(를) 비디오 효과 라이브러리에 저�
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Presets"
 msgstr "프리셋"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Presets · {name}"
+msgstr "프리셋 · {name}"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Preview"
@@ -5989,6 +6273,10 @@ msgstr "위로 밀기"
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
 msgstr "커서를 비디오 클립 위에 두거나 클립을 선택하세요: 여기에 그레이딩이 표시됩니다."
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Puts the sound in a room, from a small room to a cathedral."
+msgstr "작은 방부터 대성당까지, 소리를 공간에 놓습니다."
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Qualifier"
 msgstr "퀄리파이어"
@@ -6016,6 +6304,10 @@ msgstr "양 끝에서 빠르게 전환, 레벨 일정"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Quick switch at both ends, steady blend in the middle"
 msgstr "양 끝에서 빠르게 전환, 가운데는 일정하게 혼합"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Quiet between phrases"
+msgstr "문장 사이 조용히"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "R {value}"
@@ -6107,6 +6399,10 @@ msgstr "방사형"
 msgid "Radial blur"
 msgstr "방사형 흐림"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Radio & phone"
+msgstr "라디오 & 전화"
+
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Radius"
 msgstr "반경"
@@ -6122,6 +6418,10 @@ msgstr "무지개"
 #: crates/rveg-video/src/fx.rs
 msgid "Rainbow leak"
 msgstr "무지개 빛 번짐"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Raises or lowers the level."
+msgstr "레벨을 올리거나 내립니다."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ramp 100 → 25%"
@@ -6143,7 +6443,7 @@ msgstr "무작위성"
 msgid "Range"
 msgstr "범위"
 
-#: crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/stylize.rs
 msgid "Rate"
 msgstr "빈도"
 
@@ -6239,6 +6539,10 @@ msgstr "“{action}” 다시 실행"
 msgid "Redone: {action}"
 msgstr "다시 실행함: {action}"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Reduction"
+msgstr "감소량"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Reference"
 msgstr "참조"
@@ -6295,7 +6599,7 @@ msgstr "구간: {start} → {end}"
 msgid "Regular (400)"
 msgstr "보통 (400)"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "Release"
 msgstr "릴리스"
 
@@ -6427,6 +6731,10 @@ msgstr "갤러리에서 제거됨: {name}"
 msgid "Removes isolated specks picked by mistake"
 msgstr "실수로 선택된 작은 점을 제거합니다"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Removes the 50 or 60 Hz mains hum and its harmonics."
+msgstr "50 또는 60 Hz 전원 험과 그 배음을 제거합니다."
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Rename layer"
 msgstr "레이어 이름 바꾸기"
@@ -6505,6 +6813,10 @@ msgstr "복원"
 msgid "Repeat"
 msgstr "반복"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Repeats the sound after a delay: an echo."
+msgstr "지연 후 소리를 반복합니다: 메아리."
+
 #: crates/rveg-video/src/generate.rs
 msgid "Replace the picture"
 msgstr "그림 대체"
@@ -6540,6 +6852,14 @@ msgstr "프레임 초기화"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Reset wheel"
 msgstr "휠 초기화"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Resonance"
+msgstr "레조넌스"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Restoration"
+msgstr "복원"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Restore normal playback rate (×1)"
@@ -6609,6 +6929,10 @@ msgstr "오른쪽"
 msgid "Right-click: copy it, save it as a preset"
 msgstr "오른쪽 클릭: 복사, 프리셋으로 저장"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Ring modulator"
+msgstr "링 모듈레이터"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Ripple"
 msgstr "리플"
@@ -6671,6 +6995,10 @@ msgstr "빠르게 올라간 뒤 완만해집니다 (오디오 기본값)"
 msgid "Rising words"
 msgstr "떠오르는 단어"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Robot voice"
+msgstr "로봇 목소리"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Rock"
 msgstr "흔들흔들"
@@ -6690,6 +7018,10 @@ msgstr "롤링 편집 {time}"
 #: crates/rveg-audio/src/fx.rs
 msgid "Room size"
 msgstr "룸 크기"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Rooms & echoes"
+msgstr "공간 & 메아리"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Rose"
@@ -6779,6 +7111,10 @@ msgstr "샘플"
 msgid "Sample rate"
 msgstr "샘플 레이트"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Sample rate division"
+msgstr "샘플레이트 분할"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Samples"
 msgstr "샘플"
@@ -6786,6 +7122,10 @@ msgstr "샘플"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Saturates mostly the dull colors (skin tones stay natural)"
 msgstr "주로 탁한 색의 채도를 높입니다 (피부 톤은 자연스럽게 유지)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Saturates the sound: warm, crunchy or fuzzy."
+msgstr "소리를 포화시킵니다: 따뜻하게, 거칠게, 또는 퍼즈로."
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
 msgid "Saturation"
@@ -6991,7 +7331,11 @@ msgstr "선택: 클릭, Ctrl + 클릭 = 추가 / 제거, Shift + 클릭 = 범위
 msgid "Semibold (600)"
 msgstr "약간 굵게 (600)"
 
-#: crates/rveg-video/src/repair.rs
+#: crates/rveg-audio/src/effects.rs
+msgid "Semitones"
+msgstr "반음"
+
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/repair.rs
 msgid "Sensitivity"
 msgstr "감도"
 
@@ -7051,13 +7395,17 @@ msgstr "흔들기"
 msgid "Shaky text"
 msgstr "떨리는 글자"
 
-#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Shape"
 msgstr "모양"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Shape iris"
 msgstr "모양 아이리스"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Shapes the tone in six bands: low cut, lows, two mids, highs, high cut."
+msgstr "여섯 대역으로 음색을 다듬습니다: 로우 컷, 저음, 중음 둘, 고음, 하이 컷."
 
 #: crates/rveg-core/src/curve.rs
 msgid "Sharp"
@@ -7071,7 +7419,7 @@ msgstr "선명한 띠"
 msgid "Sharpen"
 msgstr "선명하게"
 
-#: crates/rveg-video/src/artistic.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs
 msgid "Sharpness"
 msgstr "선명도"
 
@@ -7183,6 +7531,10 @@ msgstr "위치"
 msgid "Silence (−∞)"
 msgstr "무음 (−∞)"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Silences the sound between phrases, when it falls under a threshold."
+msgstr "임계값 아래로 내려가면 문장 사이의 소리를 끕니다."
+
 #: crates/rveg-video/src/fx.rs
 msgid "Silent movie"
 msgstr "무성 영화"
@@ -7226,6 +7578,10 @@ msgstr "이 버전 건너뛰기"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
 msgid "Slam"
 msgstr "쾅 등장"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Slapback echo"
+msgstr "슬랩백 에코"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Slats"
@@ -7287,7 +7643,11 @@ msgstr "슬롯 마스크"
 msgid "Slow"
 msgstr "느리게"
 
-#: crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
+#: crates/rveg-audio/src/presets.rs
+msgid "Small room"
+msgstr "작은 방"
+
+#: crates/rveg-audio/src/effects.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
 msgid "Smooth"
 msgstr "부드럽게"
 
@@ -7374,6 +7734,10 @@ msgstr "부드럽게"
 #: crates/rveg-video/src/keying.rs
 msgid "Soften edges"
 msgstr "가장자리 부드럽게"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Softens the harsh “s” and “sh” sounds of a voice."
+msgstr "목소리의 거친 “ㅅ” 소리를 부드럽게 합니다."
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Softens the mask (radius in % of the frame height)"
@@ -7579,6 +7943,14 @@ msgstr "흔들림 보정 중지: 클립은 그대로입니다."
 msgid "Stabilize"
 msgstr "흔들림 보정하기"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Stadium"
+msgstr "경기장"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Stages"
+msgstr "단계"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Stained glass"
 msgstr "스테인드글라스"
@@ -7623,13 +7995,29 @@ msgstr "시작점"
 msgid "Steadies a shaky camera: the clip is analyzed once, then its motion is smoothed, with a slight zoom that hides the edges."
 msgstr "흔들리는 카메라를 안정시킵니다. 클립을 한 번 분석한 뒤 움직임을 부드럽게 하고, 가장자리를 숨기도록 살짝 확대합니다."
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Steep slope (24 dB/octave)"
+msgstr "가파른 기울기 (24 dB/옥타브)"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Stencil"
 msgstr "스텐실"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Stereo"
+msgstr "스테레오"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Stereo tools"
+msgstr "스테레오 도구"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Stereo width"
 msgstr "스테레오 폭"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Stereo width (down to mono), swapped sides, inverted polarity."
+msgstr "스테레오 폭(모노까지), 좌우 바꾸기, 극성 반전."
 
 #: crates/rveg-video/src/fx.rs
 msgid "Sticker"
@@ -7646,6 +8034,10 @@ msgstr "정지 (시작 지점으로 복귀)"
 #: crates/rustyveg-app/src/app.rs
 msgid "Stop and return to where playback started (Esc)"
 msgstr "정지하고 재생을 시작한 위치로 돌아가기 (Esc)"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Stop listening"
+msgstr "듣기 중지"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Stop motion"
@@ -7775,6 +8167,10 @@ msgstr "노을 하늘"
 msgid "Swap"
 msgstr "교체"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Swap left and right"
+msgstr "좌우 바꾸기"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Swap red and blue"
 msgstr "빨강과 파랑 바꾸기"
@@ -7846,6 +8242,10 @@ msgstr "트래킹"
 #: crates/rveg-video/src/looks.rs
 msgid "Teal shadows, orange skin tones and highlights, strong contrast: the look of big action movies."
 msgstr "청록색 섀도, 주황빛 피부 톤과 하이라이트, 강한 대비: 블록버스터 액션 영화의 룩."
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Telephone"
+msgstr "전화"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Temperature"
@@ -7963,6 +8363,10 @@ msgstr "레이어의 보정은 아래에서 설정합니다 (휠, 설정, 커브
 msgid "The level contrast doesn't move (0.41 = 18% gray)"
 msgstr "대비를 조정해도 변하지 않는 레벨 (0.41 = 18% 회색)"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "The level goes up and down in rhythm."
+msgstr "레벨이 리듬에 맞춰 오르내립니다."
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The mask itself, in black and white: white = corrected"
 msgstr "마스크 자체를 흑백으로: 흰색 = 보정됨"
@@ -8022,6 +8426,10 @@ msgstr "흔들림은 사라지고, 의도한 움직임(팬, 트래킹 숏)은 �
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The size that shows the whole source, keeping the place and the angle"
 msgstr "위치와 각도를 유지한 채 소스 전체가 보이는 크기"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "The sound moves from left to right and back."
+msgstr "소리가 왼쪽에서 오른쪽으로 오갑니다."
 
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
@@ -8115,7 +8523,7 @@ msgstr "이 비디오에는 연결된 오디오가 없습니다: 팬은 오디�
 msgid "Three columns"
 msgstr "세 열"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Threshold"
 msgstr "임계값"
 
@@ -8159,7 +8567,7 @@ msgstr "상하 기울기"
 msgid "Tilt-shift"
 msgstr "틸트 시프트"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
 msgid "Time"
 msgstr "시간"
 
@@ -8434,6 +8842,10 @@ msgstr "전환: 크로스페이드로 되돌리기"
 msgid "Transitions"
 msgstr "전환"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Tremolo"
+msgstr "트레몰로"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Trim"
 msgstr "트리밍"
@@ -8506,6 +8918,10 @@ msgstr "비틀기"
 msgid "Twist"
 msgstr "비틀기"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Type"
+msgstr "유형"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Type a frame rate from 1 to 1000 fps (29.97 · 144 · 1000…), then press Enter"
 msgstr "1~1000 fps 사이의 프레임 속도를 입력하고 (29.97 · 144 · 1000…) Enter를 누르세요"
@@ -8534,7 +8950,7 @@ msgstr "입력 커서"
 msgid "Under the picture"
 msgstr "그림 아래"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/presets.rs crates/rveg-video/src/fx.rs
 msgid "Underwater"
 msgstr "수중"
 
@@ -8782,6 +9198,14 @@ msgstr "선명한 색"
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "피부 톤을 태우지 않는 선명한 색 (생동감), 힘 있는 대비."
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Voice changer"
+msgstr "음성 변조"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Voice clarity"
+msgstr "목소리 선명도"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr "볼륨"
@@ -8810,6 +9234,10 @@ msgstr "W"
 msgid "WOW!"
 msgstr "와우!"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Walkie-talkie"
+msgstr "무전기"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/particles.rs
 msgid "Warm"
 msgstr "따뜻한 톤"
@@ -8817,6 +9245,10 @@ msgstr "따뜻한 톤"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Warm (+) or cool (−). The eyedropper sets it from a gray"
 msgstr "따뜻하게 (+) 또는 차갑게 (−). 스포이트는 회색을 기준으로 설정합니다"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Warm (tube)"
+msgstr "따뜻하게 (진공관)"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Warm film"
@@ -8982,7 +9414,11 @@ msgstr "트랙 전체"
 msgid "Whoosh"
 msgstr "휙"
 
-#: crates/rveg-video/src/keying.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-audio/src/presets.rs
+msgid "Wide stereo"
+msgstr "넓은 스테레오"
+
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/transition.rs
 msgid "Width"
 msgstr "너비"
 
@@ -9127,6 +9563,10 @@ msgstr "엔벨로프에는 포인트가 하나 이상 있어야 합니다"
 msgid "audio output"
 msgstr "오디오 출력"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "audio track {number} · {name}"
+msgstr "오디오 트랙 {number} · {name}"
+
 #: crates/rveg-engine/src/model.rs
 msgid "audio track “{track}”, event {event}"
 msgstr "오디오 트랙 “{track}”, 이벤트 {event}"
@@ -9159,6 +9599,10 @@ msgstr "{file}을(를) 저장할 수 없습니다: {error}"
 msgid "center"
 msgstr "중앙"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "cents"
+msgstr "센트"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "clip"
 msgstr "클립"
@@ -9171,7 +9615,7 @@ msgstr "손상된 프로젝트: {error}"
 msgid "curl not found ({error})"
 msgstr "curl을 찾을 수 없습니다 ({error})"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs
 msgid "dB"
 msgstr "dB"
 
@@ -9331,7 +9775,7 @@ msgstr "낮음"
 msgid "media"
 msgstr "미디어"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "ms"
 msgstr "ms"
 
@@ -9435,6 +9879,10 @@ msgstr "임시 오디오 파일: {error}"
 msgid "temporary folder: {error}"
 msgstr "임시 폴더: {error}"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "the clip “{name}”"
+msgstr "클립 “{name}”"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "the first media file of a new project offers to match the project to it (size, frame rate)"
 msgstr "새 프로젝트에 첫 미디어 파일을 넣으면 프로젝트를 그 파일에 맞출지 묻습니다 (크기, 프레임 속도)"
@@ -9447,9 +9895,18 @@ msgstr "그래픽 드라이버가 여는 중에 충돌했습니다"
 msgid "the installer checksum does not match ({actual} instead of {expected}): file deleted"
 msgstr "설치 프로그램 체크섬이 일치하지 않습니다 ({expected} 대신 {actual}): 파일을 삭제했습니다"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "the master bus"
+msgstr "마스터 버스"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-cli/src/main.rs
 msgid "the render crashed"
 msgstr "렌더링이 충돌했습니다"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "the {n} selected clip"
+msgid_plural "the {n} selected clips"
+msgstr[0] "선택한 클립 {n}개"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "their ghost shows the space they will take (video, audio, length), on the target track or on new tracks;"
@@ -9830,11 +10287,6 @@ msgid "{n} media file inserted: what follows shifted to make room (ripple editin
 msgid_plural "{n} media files inserted: what follows shifted to make room (ripple editing)"
 msgstr[0] "미디어 파일 {n}개 삽입됨: 뒤의 내용이 그만큼 밀렸습니다 (리플 편집)"
 
-#: crates/rustyveg-app/src/panels.rs
-msgid "{n} parameter — drag it onto the timeline"
-msgid_plural "{n} parameters — drag it onto the timeline"
-msgstr[0] "매개변수 {n}개 — 타임라인으로 드래그하세요"
-
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} point: {time}"
 msgid_plural "{n} points: {time}"
@@ -9951,7 +10403,11 @@ msgstr "“{name}”"
 msgid "“{name}” added as a clip of its own: drag its edges to change its length"
 msgstr "“{name}”을(를) 별도 클립으로 추가함: 가장자리를 드래그해 길이 변경"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "“{name}” added to the audio clip"
+msgstr "“{name}”을(를) 오디오 클립에 추가했습니다"
+
+#: crates/rustyveg-app/src/audio_library.rs
 msgid "“{name}” added to the audio track"
 msgstr "“{name}”을(를) 오디오 트랙에 추가했습니다"
 
@@ -9959,7 +10415,7 @@ msgstr "“{name}”을(를) 오디오 트랙에 추가했습니다"
 msgid "“{name}” added to the event"
 msgstr "“{name}”을(를) 이벤트에 추가했습니다"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/audio_library.rs
 msgid "“{name}” added to the master bus"
 msgstr "“{name}”을(를) 마스터 버스에 추가했습니다"
 
@@ -9979,6 +10435,11 @@ msgstr "“{name}”을(를) 비디오 출력에 추가했습니다"
 msgid "“{name}” added to the {n} clip of the track"
 msgid_plural "“{name}” added to the {n} clips of the track"
 msgstr[0] "“{name}”을(를) 트랙의 클립 {n}개에 추가함"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "“{name}” added to {n} audio clip"
+msgid_plural "“{name}” added to {n} audio clips"
+msgstr[0] "“{name}”을(를) 오디오 클립 {n}개에 추가했습니다"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to {n} clip"
@@ -10121,6 +10582,10 @@ msgstr "📷 미리 보기 캡처"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "📷 Gallery"
 msgstr "📷 갤러리"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "🔍 Search an effect or a preset"
+msgstr "🔍 효과나 프리셋 검색"
 
 #: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"

@@ -141,7 +141,8 @@ fn motions(rt: &rveg_engine::Runtime, fx: &[PluginRef]) -> Vec<(usize, rveg_vide
 const ICON_W: f32 = 18.0;
 
 /// Color, Pan/Crop and effects icons, at the top right of the visible part of a wide enough
-/// video event (`x0`, `x1`: visible edges; `top`: top of the event).
+/// event (`x0`, `x1`: visible edges; `top`: top of the event). An audio event has only the
+/// last one, effects.
 fn event_icons(x0: f32, x1: f32, top: f32) -> Option<[Rect; 3]> {
     if x1 - x0 < 110.0 {
         return None;
@@ -754,12 +755,12 @@ impl Timeline {
                 continue;
             }
             let near_top = p.y < row.top + STRIP_H + 2.0;
-            if row.kind == Kind::Video && near_top && self.show_buttons {
+            if near_top && self.show_buttons {
                 if let Some([color, pan_crop, fx]) = event_icons(x0.max(lane_left), open_right.min(lane_left + self.lanes_width), row.top + 2.0) {
-                    if color.expand(1.0).contains(p) {
+                    if row.kind == Kind::Video && color.expand(1.0).contains(p) {
                         return Some(Hit { id, kind: row.kind, zone: Zone::ColorIcon });
                     }
-                    if pan_crop.expand(1.0).contains(p) {
+                    if row.kind == Kind::Video && pan_crop.expand(1.0).contains(p) {
                         return Some(Hit { id, kind: row.kind, zone: Zone::PanCropIcon });
                     }
                     if fx.expand(2.0).contains(p) {
@@ -1545,8 +1546,9 @@ impl Timeline {
                 }
                 Kind::Audio => {
                     let events = &project.audio_tracks[row.track].events;
-                    for e in events {
+                    for (i, e) in events.iter().enumerate() {
                         let (x0, x1) = (self.x_of(lane_left, secs(e.start)), self.x_of(lane_left, secs(e.end())));
+                        let open_right = events.get(i + 1).map_or(x1, |n| x1.min(self.x_of(lane_left, secs(n.start))));
                         if x1 < clip.left() || x0 > clip.right() {
                             continue;
                         }
@@ -1592,8 +1594,14 @@ impl Timeline {
                         if e.gain_db.abs() > 0.05 {
                             label += &format!("  {:+.1} dB", e.gain_db);
                         }
-                        let text_clip = painter.with_clip_rect(r.intersect(clip));
+                        // The effects icon at the top right; the name stops before it.
+                        let fx_icon = event_icons(x0.max(clip.left()), open_right.min(clip.right()), r.top()).filter(|_| self.show_buttons).map(|[_, _, fx]| fx);
+                        let label_right = fx_icon.map_or(r.right(), |fx| fx.left() - 4.0);
+                        let text_clip = painter.with_clip_rect(Rect::from_min_max(r.min, pos2(label_right, r.bottom())).intersect(clip));
                         text_clip.text(pos2(r.left() + 5.0, r.top() + STRIP_H / 2.0), Align2::LEFT_CENTER, label, FontId::proportional(11.5), Color32::WHITE);
+                        if let Some(fx) = fx_icon {
+                            icon_fx(painter, fx, !e.fx.is_empty(), zone_of(e.id) == Some(Zone::FxIcon));
+                        }
                         painter.rect_stroke(r, 3.0, Stroke::new(if sel { 1.5 } else { 1.0 }, if sel { Color32::WHITE } else { Color32::from_rgb(16, 30, 26) }), StrokeKind::Inside);
                         self.paint_fades(painter, r, e.fade_in, e.fade_out, zone_of(e.id), edge_spot(spot, e.id), [None, None]);
                     }
@@ -1893,19 +1901,17 @@ impl Timeline {
                     _ => crate::fx_library::apply(st, &Target::Output, pick),
                 }
             }
-            Payload::AudioFx(id) => {
-                let Some(info) = st.rt.registry.audio_fx(id).map(|f| f.info()) else { return };
-                match row {
-                    Some(Row { kind: Kind::Audio, track, .. }) => {
-                        st.doc.edit(n_("Add track effect"), |p| p.audio_tracks[track].fx.push(PluginRef::with_defaults(info)));
+            Payload::AudioFx(pick) => {
+                use crate::audio_library::{Target, apply};
+                match (hit, row) {
+                    (Some(Hit { id: ev, kind: Kind::Audio, .. }), _) => apply(st, &Target::Clips(vec![ev]), pick),
+                    (_, Some(Row { kind: Kind::Audio, track, .. })) => {
+                        let id = st.doc.project.audio_tracks[track].id;
+                        apply(st, &Target::Track(id), pick);
                         st.selected_track = Some((Kind::Audio, track));
                         st.selection.clear();
-                        st.status = tr!("“{name}” added to the audio track", name = tr(info.name));
                     }
-                    _ => {
-                        st.doc.edit(n_("Add master effect"), |p| p.master_fx.push(PluginRef::with_defaults(info)));
-                        st.status = tr!("“{name}” added to the master bus", name = tr(info.name));
-                    }
+                    _ => apply(st, &Target::Master, pick),
                 }
             }
             Payload::Transition(pick) => {
@@ -2071,7 +2077,7 @@ impl Timeline {
                                 st.color_target = None;
                                 st.show_tab(Tab::Color);
                             } else {
-                                st.fx_target = Some(FxTarget::Event(h.id));
+                                st.fx_target = Some(if h.kind == Kind::Audio { FxTarget::AudioEvent(h.id) } else { FxTarget::Event(h.id) });
                                 st.show_tab(Tab::Fx);
                             }
                             icon = true;

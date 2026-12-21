@@ -157,6 +157,14 @@ msgstr "3D"
 msgid "3D transform"
 msgstr "3D 变换"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "50 Hz (Europe, Asia, Africa)"
+msgstr "50 Hz（欧洲、亚洲、非洲）"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "60 Hz (Americas)"
+msgstr "60 Hz（美洲）"
+
 #: crates/rveg-video/src/generator.rs
 msgid "60 fps"
 msgstr "60 fps"
@@ -221,6 +229,14 @@ msgstr "天空、地面：校正箭头一侧，带柔和过渡"
 msgid "A strip, a frame"
 msgstr "条带、边框"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "A sweeping, jet-plane whoosh."
+msgstr "如喷气机般扫动的效果。"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "A swirling, sweeping tone."
+msgstr "旋转扫动的音色。"
+
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
 msgstr "访问已授权"
@@ -273,6 +289,10 @@ msgstr "添加音频轨道"
 msgid "Add audio track"
 msgstr "添加音频轨道"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Add clip effect"
+msgstr "添加片段效果"
+
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/timeline.rs
 msgid "Add effect"
 msgstr "添加特效"
@@ -301,7 +321,7 @@ msgstr "叠加光"
 msgid "Add marker"
 msgstr "添加标记"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/audio_library.rs
 msgid "Add master effect"
 msgstr "添加主总线特效"
 
@@ -353,7 +373,7 @@ msgstr "添加到此组"
 msgid "Add track"
 msgstr "添加轨道"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs
 msgid "Add track effect"
 msgstr "添加轨道特效"
 
@@ -429,6 +449,10 @@ msgstr "更改片段的媒体或长度之后"
 #: crates/rveg-video/src/fx.rs
 msgid "Airbrush"
 msgstr "喷枪柔化"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Alien"
+msgstr "外星人"
 
 #: crates/rveg-video/src/title.rs
 msgid "Alignment"
@@ -691,6 +715,10 @@ msgstr "音频 {n}"
 msgid "Auto"
 msgstr "自动"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Auto-pan"
+msgstr "自动声像"
+
 #: crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr "自动"
@@ -767,9 +795,17 @@ msgstr "背景圆角"
 msgid "Backward"
 msgstr "倒序"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Band-pass"
+msgstr "带通"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Barn doors"
 msgstr "双开门"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Bass boost"
+msgstr "低音增强"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Beauty glow"
@@ -802,6 +838,14 @@ msgstr "大像素"
 #: crates/rveg-video/src/transition.rs
 msgid "Big tile flip"
 msgstr "大块瓷砖翻转"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Bitcrusher"
+msgstr "比特粉碎"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Bits"
+msgstr "位数"
 
 #: crates/rveg-video/src/title.rs
 msgid "Black (900)"
@@ -1023,6 +1067,10 @@ msgstr "突发新闻：这条滚动字幕在片段期间横穿屏幕"
 msgid "Breathe"
 msgstr "呼吸"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Bright"
+msgstr "明亮"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Bright and airy"
 msgstr "明亮通透"
@@ -1054,6 +1102,10 @@ msgstr "让该片段（或所选片段）的颜色接近此图像：调整“颜
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Brings the colors of the other selected clips closer to this shot's (wheels and saturation of the Color panel)"
 msgstr "让其他所选片段的颜色接近此镜头（“颜色”面板的色轮和饱和度）"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Broadcast loudness"
+msgstr "广播响度"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Browse…"
@@ -1115,6 +1167,10 @@ msgstr "取消"
 msgid "Canvas texture"
 msgstr "画布纹理"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Canyon echo"
+msgstr "峡谷回声"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Capsule"
 msgstr "胶囊"
@@ -1150,6 +1206,14 @@ msgstr "轮播"
 #: crates/rveg-video/src/stylize.rs
 msgid "Cartoon"
 msgstr "卡通"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Cathedral"
+msgstr "大教堂"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Ceiling"
+msgstr "上限"
 
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transition.rs
 msgid "Cell size"
@@ -1215,6 +1279,10 @@ msgstr "通道"
 msgid "Channel mixer"
 msgstr "通道混合器"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Character"
+msgstr "音色特性"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Check at startup"
 msgstr "启动时检查"
@@ -1231,6 +1299,10 @@ msgstr "若 log 图像看起来发灰或过于生硬，请勾选此项：将以�
 msgid "Checkerboard"
 msgstr "棋盘格"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Chipmunk voice"
+msgstr "花栗鼠声"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Choose a track (click its header) or one of its events"
 msgstr "请选择一条轨道（单击其轨道头）或其中的事件"
@@ -1239,6 +1311,10 @@ msgstr "请选择一条轨道（单击其轨道头）或其中的事件"
 msgid "Choose transition"
 msgstr "选择转场"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Choppy"
+msgstr "断续"
+
 #: crates/rveg-video/src/time.rs
 msgid "Choppy frame rate"
 msgstr "卡顿帧率"
@@ -1246,6 +1322,10 @@ msgstr "卡顿帧率"
 #: crates/rveg-video/src/transition.rs
 msgid "Choppy wipe"
 msgstr "碎波擦除"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Chorus"
+msgstr "合唱"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Chroma key"
@@ -1282,6 +1362,10 @@ msgstr "干净抠像"
 #: crates/rveg-video/src/fx.rs
 msgid "Clean title"
 msgstr "简洁标题"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Clean up dialogue"
+msgstr "清理对白"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Clean whites"
@@ -1617,6 +1701,10 @@ msgstr "压缩器"
 msgid "Computing thumbnails…"
 msgstr "正在生成缩略图…"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Concert hall"
+msgstr "音乐厅"
+
 #: crates/rveg-video/src/particles.rs
 msgid "Confetti"
 msgstr "五彩纸屑"
@@ -1921,6 +2009,10 @@ msgstr "暗色"
 msgid "Day for night"
 msgstr "日拍夜"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "De-esser"
+msgstr "去齿音"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Dead pixels"
 msgstr "坏点"
@@ -1932,6 +2024,10 @@ msgstr "衰减"
 #: crates/rveg-video/src/fx.rs
 msgid "Decode"
 msgstr "解码"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Deep voice"
+msgstr "低沉嗓音"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Default layout\tAlt+D, D"
@@ -1953,7 +2049,7 @@ msgstr "去闪烁"
 msgid "Dehaze"
 msgstr "去朦胧"
 
-#: crates/rveg-video/src/time.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/time.rs
 msgid "Delay"
 msgstr "延迟"
 
@@ -2042,7 +2138,7 @@ msgstr "删除轨道"
 msgid "Delete window"
 msgstr "删除窗口"
 
-#: crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rveg-audio/src/source.rs
 msgid "Demo music"
 msgstr "演示音乐"
 
@@ -2058,7 +2154,7 @@ msgstr "演示项目：按空格键播放，S 分割，Ctrl+Z 撤销，F1 查看
 msgid "Density"
 msgstr "密度"
 
-#: crates/rveg-video/src/particles.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/particles.rs
 msgid "Depth"
 msgstr "深度"
 
@@ -2085,6 +2181,10 @@ msgstr "斜向滑动"
 #: crates/rveg-video/src/transition.rs
 msgid "Diagonal tiles"
 msgstr "对角瓷砖"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Dialogue"
+msgstr "对白"
 
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/transition.rs
 msgid "Diamond"
@@ -2152,6 +2252,10 @@ msgstr "距离"
 msgid "Distort"
 msgstr "扭曲"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Distortion"
+msgstr "失真"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Dithering"
 msgstr "抖动"
@@ -2200,6 +2304,14 @@ msgstr "圆点同时出现"
 msgid "Double-click the curve to add a point"
 msgstr "双击曲线以添加点"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Double-click: add it to {target}"
+msgstr "双击：添加到{target}"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Double-click: add to {target} · ▶: listen first · or drag onto a clip, a track, or outside the tracks for the master bus"
+msgstr "双击：添加到{target} · ▶：先试听 · 或拖到片段、轨道上，或拖到轨道之外（主总线）"
+
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Double-click: adds it to the video output"
 msgstr "双击：添加到视频输出"
@@ -2228,6 +2340,10 @@ msgstr "双击：默认值"
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Double-click: neutral value"
 msgstr "双击：中性值"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Doubles the sound with slightly detuned copies: thicker and wider."
+msgstr "用略微失谐的副本叠加声音：更厚、更宽。"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Down and to the left"
@@ -2276,10 +2392,6 @@ msgstr "将转场拖到剪切点、重叠处或视频片段的空闲端，或双
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag an edge: the same content over a new length (the playback rate changes), picture and sound together · drag an event: move."
 msgstr "拖动边缘：相同内容占用新的长度（播放速率随之改变），画面与声音同步 · 拖动事件：移动。"
-
-#: crates/rustyveg-app/src/panels.rs
-msgid "Drag an effect onto an audio track, or outside the tracks for the master bus."
-msgstr "将特效拖到音频轨道上；拖到轨道以外则应用于主总线。"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag an event to another cut: the clips change order, with no gap · edges: ripple trim."
@@ -2365,7 +2477,7 @@ msgstr "梦幻辉光"
 msgid "Dream planet"
 msgstr "梦幻星球"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/presets.rs crates/rveg-video/src/fx.rs
 msgid "Dreamy"
 msgstr "梦幻"
 
@@ -2384,6 +2496,10 @@ msgstr "飘散的烟雾"
 #: crates/rveg-video/src/transition.rs
 msgid "Drip"
 msgstr "滴落"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Drive"
+msgstr "驱动"
 
 #: crates/rveg-video/src/title.rs
 msgid "Drop"
@@ -2429,7 +2545,7 @@ msgstr "灰尘"
 msgid "Dust and dead pixels"
 msgstr "灰尘与坏点"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "Dynamics"
 msgstr "动态"
 
@@ -2461,13 +2577,17 @@ msgstr "缓入缓出"
 msgid "Easing"
 msgstr "缓动"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
 msgid "Echo"
 msgstr "回声"
 
 #: crates/rveg-video/src/time.rs
 msgid "Echoes"
 msgstr "回声数"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Echoes that bounce from one side to the other."
+msgstr "在左右之间来回弹跳的回声。"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Edge darkening"
@@ -2636,6 +2756,10 @@ msgstr "均匀淡出"
 #: crates/rveg-video/src/repair.rs
 msgid "Evens out"
 msgstr "均衡范围"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Evens out the level: loud passages come down, then everything comes up."
+msgstr "平衡电平：响的部分压下来，再整体提升。"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Event FX"
@@ -2909,9 +3033,13 @@ msgstr "收藏"
 msgid "Feather"
 msgstr "羽化"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "Feedback"
 msgstr "反馈"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Fewer bits and a lower sample rate: old video game sound."
+msgstr "更少的位数和更低的采样率：老式电子游戏音效。"
 
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/keys.rs
 msgid "File"
@@ -2965,7 +3093,7 @@ msgstr "胶片感（柔和高光）"
 msgid "Filmic: highlights of a log or HDR source are rolled off instead of clipped"
 msgstr "胶片感：log 或 HDR 素材的高光平滑过渡，而不是被截断"
 
-#: crates/rveg-video/src/creative.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/creative.rs
 msgid "Filter"
 msgstr "滤镜"
 
@@ -2980,6 +3108,10 @@ msgstr "查找灰尘"
 #: crates/rveg-video/src/fx.rs
 msgid "Fine grain"
 msgstr "细颗粒"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Fine tune"
+msgstr "微调"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Fireflies"
@@ -3008,6 +3140,10 @@ msgstr "适配"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Fit to output"
 msgstr "适合输出"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Flanger"
+msgstr "镶边"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Flash"
@@ -3158,7 +3294,7 @@ msgstr "定格帧"
 msgid "Freeze frame (0%)"
 msgstr "定格帧（0%）"
 
-#: crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
 msgid "Frequency"
 msgstr "频率"
 
@@ -3189,6 +3325,10 @@ msgstr "磨砂玻璃"
 #: crates/rveg-video/src/fx.rs
 msgid "Frosted glass panel"
 msgstr "磨砂玻璃面板"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Fuzz"
+msgstr "法兹"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "GB"
@@ -3289,6 +3429,10 @@ msgstr "缓入缓出（视频默认）"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Gentle start and finish (default)"
 msgstr "缓入缓出（默认）"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Ghost"
+msgstr "幽灵"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Ghost trail"
@@ -3444,7 +3588,7 @@ msgstr "渐变映射"
 msgid "Graduated sky filter"
 msgstr "天空渐变滤镜"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/transition.rs
 msgid "Grain size"
 msgstr "颗粒大小"
 
@@ -3574,9 +3718,17 @@ msgstr "掌机游戏"
 msgid "Handwritten"
 msgstr "手写"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Hard clipping"
+msgstr "硬削波"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Hard shadow"
 msgstr "硬阴影"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Harmonics"
+msgstr "谐波"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Hatching in the preview over clipped highlights (≥ 98%)"
@@ -3658,7 +3810,7 @@ msgstr "隐藏边缘"
 msgid "High cut"
 msgstr "高切"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "High cut: frequency"
 msgstr "高切：频率"
 
@@ -3669,6 +3821,10 @@ msgstr "高范围"
 #: crates/rveg-video/src/looks.rs
 msgid "High-contrast black and white."
 msgstr "高对比度黑白。"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "High-pass"
+msgstr "高通"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "High: frequency"
@@ -3766,11 +3922,15 @@ msgstr "色相和饱和度"
 msgid "Hue range (it wraps around the circle)"
 msgstr "色相范围（可绕色环循环）"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Hum remover"
+msgstr "去除嗡声"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Hypnotic spiral"
 msgstr "催眠螺旋"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transform.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transform.rs
 msgid "Hz"
 msgstr "Hz"
 
@@ -3890,6 +4050,10 @@ msgstr "油墨"
 msgid "Input black"
 msgstr "输入黑场"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Input gain"
+msgstr "输入增益"
+
 #: crates/rveg-video/src/creative.rs
 msgid "Input white"
 msgstr "输入白场"
@@ -3930,9 +4094,17 @@ msgstr "反转"
 msgid "Invert colors"
 msgstr "反转颜色"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Invert left polarity"
+msgstr "反转左声道极性"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Invert qualifier"
 msgstr "反转限定器"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Invert right polarity"
+msgstr "反转右声道极性"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Invert window"
@@ -4005,6 +4177,14 @@ msgstr "保留绿色"
 #: crates/rveg-video/src/fx.rs
 msgid "Keep the reds"
 msgstr "保留红色"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Keeps every peak under a ceiling, with no audible clipping."
+msgstr "把每个峰值压在上限之下，听不出削波。"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Keeps only the lows, the highs or a band, or removes one frequency."
+msgstr "只保留低频、高频或某个频段，或去掉一个频率。"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Key color"
@@ -4334,6 +4514,10 @@ msgstr "类似漂白旁路冲印：色彩暗淡，对比强烈，带金属质感
 msgid "Limit the correction to an area; several windows add up"
 msgstr "将校正限制在某个区域；多个窗口可叠加"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Limiter"
+msgstr "限幅器"
+
 #: crates/rveg-video/src/title.rs
 msgid "Line by line"
 msgstr "逐行"
@@ -4366,9 +4550,17 @@ msgstr "直线"
 msgid "Liquid"
 msgstr "液化"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Listen: {target} through it, for a few seconds, without changing anything"
+msgstr "用此效果试听{target}几秒钟，不做任何更改"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Little planet"
 msgstr "小星球"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Lo-fi"
+msgstr "低保真"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Load LUT"
@@ -4454,6 +4646,10 @@ msgstr "循环播放已开启"
 msgid "Looping animation"
 msgstr "循环动画"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Loud and safe (master)"
+msgstr "响亮且安全（主总线）"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Low cut"
 msgstr "低切"
@@ -4474,6 +4670,10 @@ msgstr "低范围"
 msgid "Low-light cleanup"
 msgstr "弱光修复"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Low-pass"
+msgstr "低通"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Low: frequency"
 msgstr "低频：频率"
@@ -4485,6 +4685,10 @@ msgstr "低频：增益"
 #: crates/rveg-video/src/fx.rs
 msgid "Lower third"
 msgstr "下方字幕条"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Lowers a steady hiss or background noise. It learns the noise by itself, between words."
+msgstr "降低持续的嘶声或背景噪声。它会在话语间隙自行学习噪声。"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Luma key"
@@ -4534,6 +4738,10 @@ msgstr "放大倍数"
 msgid "Magnifier"
 msgstr "放大镜"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Mains frequency"
+msgstr "电源频率"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Make all tracks shorter"
 msgstr "降低所有轨道高度"
@@ -4545,6 +4753,10 @@ msgstr "增加所有轨道高度"
 #: crates/rustyveg-app/src/library.rs
 msgid "Make it the default (T)"
 msgstr "设为默认 (T)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Makes a voice higher or lower without changing its length."
+msgstr "在不改变时长的情况下升高或降低嗓音。"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Makeup gain"
@@ -4652,6 +4864,10 @@ msgstr "{track} 的遮罩，已静音：{track} 完整显示"
 msgid "Matte of {track}: hidden. Mute it to show {track} whole."
 msgstr "{track} 的遮罩：已隐藏。将其静音即可完整显示 {track}。"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Maximum reduction"
+msgstr "最大衰减"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Media added to the timeline"
 msgstr "媒体已添加到时间线"
@@ -4671,6 +4887,10 @@ msgstr "媒体：从“项目媒体”面板或 Windows 文件资源管理器拖
 #: crates/rveg-video/src/title.rs
 msgid "Medium (500)"
 msgstr "中等 (500)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Megaphone"
+msgstr "扩音器"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Melt"
@@ -4732,7 +4952,7 @@ msgstr "镜像平铺"
 msgid "Misty morning"
 msgstr "雾晨"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Mix"
 msgstr "混合"
 
@@ -4767,6 +4987,18 @@ msgstr "模式"
 #: crates/rustyveg-app/src/tools.rs
 msgid "Modes of the Normal tool"
 msgstr "常规工具的模式"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Modulation"
+msgstr "调制"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Mono"
+msgstr "单声道"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Monster voice"
+msgstr "怪物嗓音"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "More than the free memory: Windows may slow down while it is computed"
@@ -4872,9 +5104,17 @@ msgstr "单位"
 msgid "Moving checkerboard"
 msgstr "移动棋盘格"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Multiplies the sound by a tone: metallic, robotic voices."
+msgstr "将声音与一个音调相乘：金属感、机器人般的嗓音。"
+
 #: crates/rveg-video/src/generate.rs
 msgid "Multiply"
 msgstr "正片叠底"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Music"
+msgstr "音乐"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
 msgid "Mute"
@@ -4995,6 +5235,10 @@ msgstr "下一帧"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next marker (selected track: its volume / level)"
 msgstr "下一个标记（选中轨道时：调整其音量 / 不透明度）"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Next room (muffled)"
+msgstr "隔壁房间（闷声）"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next ruler tick"
@@ -5144,7 +5388,7 @@ msgstr "噪点叠化"
 msgid "Noise gate"
 msgstr "噪声门"
 
-#: crates/rveg-video/src/enhance.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/enhance.rs
 msgid "Noise reduction"
 msgstr "降噪"
 
@@ -5168,6 +5412,14 @@ msgstr "正常轨道高度"
 msgid "Not soloed"
 msgstr "未独奏"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Notch"
+msgstr "陷波"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Nothing found"
+msgstr "未找到"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Nothing is selected."
 msgstr "未选择任何内容。"
@@ -5175,6 +5427,10 @@ msgstr "未选择任何内容。"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Nothing to copy: select events"
 msgstr "没有可复制的内容：请选择事件"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Nothing to hear at the cursor: “{name}” on the demo tune"
+msgstr "光标处没有声音：用演示音乐试听“{name}”"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Nothing to paste: copy events first (Ctrl+C)"
@@ -5275,6 +5531,10 @@ msgstr "古典大师"
 #: crates/rveg-video/src/fx.rs
 msgid "Old photo"
 msgstr "老照片"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Old radio"
+msgstr "老式收音机"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "On both ends of each selected video clip: its cuts and overlaps, and from or to black where nothing touches it"
@@ -5421,7 +5681,7 @@ msgstr "描边标题"
 msgid "Outlines"
 msgstr "轮廓线"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/effects.rs
 msgid "Output"
 msgstr "输出"
 
@@ -5635,6 +5895,10 @@ msgstr "周期"
 msgid "Perspective"
 msgstr "透视"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Phaser"
+msgstr "移相"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Phosphor mask"
 msgstr "荧光粉掩膜"
@@ -5659,6 +5923,10 @@ msgstr "从预览中拾取"
 msgid "Pinch"
 msgstr "挤压"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Ping-pong delay"
+msgstr "乒乓延迟"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Pink and blue duotone"
 msgstr "粉蓝双色调"
@@ -5666,6 +5934,14 @@ msgstr "粉蓝双色调"
 #: crates/rveg-video/src/transition.rs
 msgid "Pinwheel"
 msgstr "风车"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Pitch"
+msgstr "音高"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Pitch shift"
+msgstr "变调"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
@@ -5759,6 +6035,10 @@ msgstr "播放速率"
 msgid "Playback rate {value}%"
 msgstr "播放速率 {value}%"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Podcast voice"
+msgstr "播客嗓音"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Point placed at {value}%: drag it in the “{curve}” curve."
 msgstr "已在 {value}% 处放置点：在“{curve}”曲线中拖动它。"
@@ -5850,6 +6130,10 @@ msgstr "预设“{name}”已保存到视频特效库"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Presets"
 msgstr "预设"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Presets · {name}"
+msgstr "预设 · {name}"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Preview"
@@ -5999,6 +6283,10 @@ msgstr "向上推移"
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
 msgstr "将光标放在视频片段上（或选择一个片段）：其调色会显示在此处。"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Puts the sound in a room, from a small room to a cathedral."
+msgstr "把声音放进空间里，从小房间到大教堂。"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Qualifier"
 msgstr "限定器"
@@ -6026,6 +6314,10 @@ msgstr "两端快速切换，电平恒定"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Quick switch at both ends, steady blend in the middle"
 msgstr "两端快速切换，中间平稳混合"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Quiet between phrases"
+msgstr "句间静音"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "R {value}"
@@ -6117,6 +6409,10 @@ msgstr "径向"
 msgid "Radial blur"
 msgstr "径向模糊"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Radio & phone"
+msgstr "收音机与电话"
+
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Radius"
 msgstr "半径"
@@ -6132,6 +6428,10 @@ msgstr "彩虹"
 #: crates/rveg-video/src/fx.rs
 msgid "Rainbow leak"
 msgstr "彩虹漏光"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Raises or lowers the level."
+msgstr "提高或降低电平。"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ramp 100 → 25%"
@@ -6153,7 +6453,7 @@ msgstr "随机性"
 msgid "Range"
 msgstr "范围"
 
-#: crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/stylize.rs
 msgid "Rate"
 msgstr "频率"
 
@@ -6249,6 +6549,10 @@ msgstr "重做“{action}”"
 msgid "Redone: {action}"
 msgstr "已重做：{action}"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Reduction"
+msgstr "衰减"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Reference"
 msgstr "参考"
@@ -6305,7 +6609,7 @@ msgstr "区域：{start} → {end}"
 msgid "Regular (400)"
 msgstr "常规 (400)"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "Release"
 msgstr "释放"
 
@@ -6437,6 +6741,10 @@ msgstr "已从画廊中移除：{name}"
 msgid "Removes isolated specks picked by mistake"
 msgstr "去除误选的孤立杂点"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Removes the 50 or 60 Hz mains hum and its harmonics."
+msgstr "去除 50 或 60 Hz 电源嗡声及其谐波。"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Rename layer"
 msgstr "重命名图层"
@@ -6515,6 +6823,10 @@ msgstr "修复"
 msgid "Repeat"
 msgstr "重复"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Repeats the sound after a delay: an echo."
+msgstr "延迟后重复声音：回声。"
+
 #: crates/rveg-video/src/generate.rs
 msgid "Replace the picture"
 msgstr "替换画面"
@@ -6550,6 +6862,14 @@ msgstr "重置取景框"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Reset wheel"
 msgstr "重置色轮"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Resonance"
+msgstr "共振"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Restoration"
+msgstr "修复"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Restore normal playback rate (×1)"
@@ -6619,6 +6939,10 @@ msgstr "右"
 msgid "Right-click: copy it, save it as a preset"
 msgstr "右键：复制、另存为预设"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Ring modulator"
+msgstr "环形调制器"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Ripple"
 msgstr "波纹"
@@ -6681,6 +7005,10 @@ msgstr "快速上升，然后趋缓（音频默认）"
 msgid "Rising words"
 msgstr "上升的词语"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Robot voice"
+msgstr "机器人嗓音"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Rock"
 msgstr "摇摆"
@@ -6700,6 +7028,10 @@ msgstr "滚动编辑 {time}"
 #: crates/rveg-audio/src/fx.rs
 msgid "Room size"
 msgstr "房间大小"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Rooms & echoes"
+msgstr "空间与回声"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Rose"
@@ -6789,6 +7121,10 @@ msgstr "示例"
 msgid "Sample rate"
 msgstr "采样率"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Sample rate division"
+msgstr "采样率分频"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Samples"
 msgstr "示例"
@@ -6796,6 +7132,10 @@ msgstr "示例"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Saturates mostly the dull colors (skin tones stay natural)"
 msgstr "主要提高暗淡色彩的饱和度（肤色保持自然）"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Saturates the sound: warm, crunchy or fuzzy."
+msgstr "让声音饱和：温暖、颗粒感或法兹。"
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
 msgid "Saturation"
@@ -7001,7 +7341,11 @@ msgstr "选择：单击；Ctrl + 单击 = 添加 / 移除；Shift + 单击 = 范
 msgid "Semibold (600)"
 msgstr "半粗 (600)"
 
-#: crates/rveg-video/src/repair.rs
+#: crates/rveg-audio/src/effects.rs
+msgid "Semitones"
+msgstr "半音"
+
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/repair.rs
 msgid "Sensitivity"
 msgstr "灵敏度"
 
@@ -7061,13 +7405,17 @@ msgstr "抖动"
 msgid "Shaky text"
 msgstr "颤抖文字"
 
-#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Shape"
 msgstr "形状"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Shape iris"
 msgstr "形状光圈"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Shapes the tone in six bands: low cut, lows, two mids, highs, high cut."
+msgstr "分六段塑造音色：低切、低频、两个中频、高频、高切。"
 
 #: crates/rveg-core/src/curve.rs
 msgid "Sharp"
@@ -7081,7 +7429,7 @@ msgstr "清晰带"
 msgid "Sharpen"
 msgstr "锐化"
 
-#: crates/rveg-video/src/artistic.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs
 msgid "Sharpness"
 msgstr "锐度"
 
@@ -7193,6 +7541,10 @@ msgstr "位置"
 msgid "Silence (−∞)"
 msgstr "静音（−∞）"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Silences the sound between phrases, when it falls under a threshold."
+msgstr "当声音低于阈值时，静音句子之间的部分。"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Silent movie"
 msgstr "默片"
@@ -7236,6 +7588,10 @@ msgstr "跳过此版本"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
 msgid "Slam"
 msgstr "重击"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Slapback echo"
+msgstr "拍击回声"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Slats"
@@ -7297,7 +7653,11 @@ msgstr "槽形荫罩"
 msgid "Slow"
 msgstr "慢速"
 
-#: crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
+#: crates/rveg-audio/src/presets.rs
+msgid "Small room"
+msgstr "小房间"
+
+#: crates/rveg-audio/src/effects.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
 msgid "Smooth"
 msgstr "平滑"
 
@@ -7384,6 +7744,10 @@ msgstr "柔化"
 #: crates/rveg-video/src/keying.rs
 msgid "Soften edges"
 msgstr "柔化边缘"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Softens the harsh “s” and “sh” sounds of a voice."
+msgstr "柔化人声中刺耳的“嘶”声。"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Softens the mask (radius in % of the frame height)"
@@ -7589,6 +7953,14 @@ msgstr "防抖已停止：片段未改变。"
 msgid "Stabilize"
 msgstr "防抖处理"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Stadium"
+msgstr "体育场"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Stages"
+msgstr "级数"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Stained glass"
 msgstr "彩色玻璃"
@@ -7633,13 +8005,29 @@ msgstr "起点"
 msgid "Steadies a shaky camera: the clip is analyzed once, then its motion is smoothed, with a slight zoom that hides the edges."
 msgstr "稳定抖动的镜头：先分析一次片段，再平滑其运动，并轻微放大以隐藏边缘。"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Steep slope (24 dB/octave)"
+msgstr "陡峭斜率（24 dB/倍频程）"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Stencil"
 msgstr "模板印刷"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Stereo"
+msgstr "立体声"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Stereo tools"
+msgstr "立体声工具"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Stereo width"
 msgstr "立体声宽度"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Stereo width (down to mono), swapped sides, inverted polarity."
+msgstr "立体声宽度（可到单声道）、交换左右、反转极性。"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Sticker"
@@ -7656,6 +8044,10 @@ msgstr "停止（返回起点）"
 #: crates/rustyveg-app/src/app.rs
 msgid "Stop and return to where playback started (Esc)"
 msgstr "停止并返回播放开始处（Esc）"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Stop listening"
+msgstr "停止试听"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Stop motion"
@@ -7785,6 +8177,10 @@ msgstr "日落天空"
 msgid "Swap"
 msgstr "交换"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Swap left and right"
+msgstr "交换左右声道"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Swap red and blue"
 msgstr "交换红色和蓝色"
@@ -7856,6 +8252,10 @@ msgstr "磁带循迹"
 #: crates/rveg-video/src/looks.rs
 msgid "Teal shadows, orange skin tones and highlights, strong contrast: the look of big action movies."
 msgstr "青色阴影，橙色肤色与高光，强烈对比：动作大片的风格。"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Telephone"
+msgstr "电话"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Temperature"
@@ -7973,6 +8373,10 @@ msgstr "图层的校正在下方设置（色轮、设置、曲线）。"
 msgid "The level contrast doesn't move (0.41 = 18% gray)"
 msgstr "对比度不变的电平（0.41 = 18% 灰）"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "The level goes up and down in rhythm."
+msgstr "电平随节奏起伏。"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The mask itself, in black and white: white = corrected"
 msgstr "蒙版本身，以黑白显示：白色 = 已校正"
@@ -8032,6 +8436,10 @@ msgstr "抖动消失，有意的运动（摇镜、移动镜头）平滑后保留
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The size that shows the whole source, keeping the place and the angle"
 msgstr "显示整个源的大小，保持位置和角度"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "The sound moves from left to right and back."
+msgstr "声音在左右之间来回移动。"
 
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
@@ -8125,7 +8533,7 @@ msgstr "此视频没有链接的音频：请在音频轨道上设置声像（选
 msgid "Three columns"
 msgstr "三栏"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Threshold"
 msgstr "阈值"
 
@@ -8169,7 +8577,7 @@ msgstr "倾斜"
 msgid "Tilt-shift"
 msgstr "移轴"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
 msgid "Time"
 msgstr "时间"
 
@@ -8444,6 +8852,10 @@ msgstr "转场：恢复为交叉淡化"
 msgid "Transitions"
 msgstr "转场"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Tremolo"
+msgstr "颤音"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Trim"
 msgstr "修剪"
@@ -8516,6 +8928,10 @@ msgstr "扭转"
 msgid "Twist"
 msgstr "扭转"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Type"
+msgstr "类型"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Type a frame rate from 1 to 1000 fps (29.97 · 144 · 1000…), then press Enter"
 msgstr "输入 1 至 1000 fps 之间的帧率（29.97 · 144 · 1000…），然后按 Enter"
@@ -8544,7 +8960,7 @@ msgstr "输入光标"
 msgid "Under the picture"
 msgstr "画面下方"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/presets.rs crates/rveg-video/src/fx.rs
 msgid "Underwater"
 msgstr "水下"
 
@@ -8792,6 +9208,14 @@ msgstr "鲜艳"
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "鲜艳而不会让肤色过饱和的色彩（自然饱和度），对比度强劲。"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Voice changer"
+msgstr "变声"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Voice clarity"
+msgstr "人声清晰度"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr "音量"
@@ -8820,6 +9244,10 @@ msgstr "宽"
 msgid "WOW!"
 msgstr "哇！"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Walkie-talkie"
+msgstr "对讲机"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/particles.rs
 msgid "Warm"
 msgstr "暖色调"
@@ -8827,6 +9255,10 @@ msgstr "暖色调"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Warm (+) or cool (−). The eyedropper sets it from a gray"
 msgstr "暖（+）或冷（−）。吸管可根据灰色区域设置"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Warm (tube)"
+msgstr "温暖（电子管）"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Warm film"
@@ -8992,7 +9424,11 @@ msgstr "整条轨道"
 msgid "Whoosh"
 msgstr "嗖声"
 
-#: crates/rveg-video/src/keying.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-audio/src/presets.rs
+msgid "Wide stereo"
+msgstr "宽立体声"
+
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/transition.rs
 msgid "Width"
 msgstr "宽度"
 
@@ -9137,6 +9573,10 @@ msgstr "包络线必须至少有一个点"
 msgid "audio output"
 msgstr "音频输出"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "audio track {number} · {name}"
+msgstr "音频轨道 {number} · {name}"
+
 #: crates/rveg-engine/src/model.rs
 msgid "audio track “{track}”, event {event}"
 msgstr "音频轨道“{track}”，事件 {event}"
@@ -9169,6 +9609,10 @@ msgstr "无法保存 {file}：{error}"
 msgid "center"
 msgstr "居中"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "cents"
+msgstr "音分"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "clip"
 msgstr "片段"
@@ -9181,7 +9625,7 @@ msgstr "项目已损坏：{error}"
 msgid "curl not found ({error})"
 msgstr "未找到 curl（{error}）"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs
 msgid "dB"
 msgstr "dB"
 
@@ -9341,7 +9785,7 @@ msgstr "低"
 msgid "media"
 msgstr "媒体"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "ms"
 msgstr "ms"
 
@@ -9445,6 +9889,10 @@ msgstr "临时音频文件：{error}"
 msgid "temporary folder: {error}"
 msgstr "临时文件夹：{error}"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "the clip “{name}”"
+msgstr "片段“{name}”"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "the first media file of a new project offers to match the project to it (size, frame rate)"
 msgstr "新项目中的第一个媒体文件会提示让项目与其匹配（尺寸、帧率）"
@@ -9457,9 +9905,18 @@ msgstr "显卡驱动程序在打开时崩溃"
 msgid "the installer checksum does not match ({actual} instead of {expected}): file deleted"
 msgstr "安装程序的校验和不匹配（实际为 {actual}，应为 {expected}）：文件已删除"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "the master bus"
+msgstr "主总线"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-cli/src/main.rs
 msgid "the render crashed"
 msgstr "渲染崩溃"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "the {n} selected clip"
+msgid_plural "the {n} selected clips"
+msgstr[0] "选中的 {n} 个片段"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "their ghost shows the space they will take (video, audio, length), on the target track or on new tracks;"
@@ -9840,11 +10297,6 @@ msgid "{n} media file inserted: what follows shifted to make room (ripple editin
 msgid_plural "{n} media files inserted: what follows shifted to make room (ripple editing)"
 msgstr[0] "已插入 {n} 个媒体文件：其后的内容已后移以腾出空间（波纹编辑）"
 
-#: crates/rustyveg-app/src/panels.rs
-msgid "{n} parameter — drag it onto the timeline"
-msgid_plural "{n} parameters — drag it onto the timeline"
-msgstr[0] "{n} 个参数 — 将其拖到时间线上"
-
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} point: {time}"
 msgid_plural "{n} points: {time}"
@@ -9961,7 +10413,11 @@ msgstr "“{name}”"
 msgid "“{name}” added as a clip of its own: drag its edges to change its length"
 msgstr "已将“{name}”添加为独立片段：拖动边缘以更改长度"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "“{name}” added to the audio clip"
+msgstr "已将“{name}”添加到音频片段"
+
+#: crates/rustyveg-app/src/audio_library.rs
 msgid "“{name}” added to the audio track"
 msgstr "已将“{name}”添加到音频轨道"
 
@@ -9969,7 +10425,7 @@ msgstr "已将“{name}”添加到音频轨道"
 msgid "“{name}” added to the event"
 msgstr "已将“{name}”添加到事件"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/audio_library.rs
 msgid "“{name}” added to the master bus"
 msgstr "已将“{name}”添加到主总线"
 
@@ -9989,6 +10445,11 @@ msgstr "已将“{name}”添加到视频输出"
 msgid "“{name}” added to the {n} clip of the track"
 msgid_plural "“{name}” added to the {n} clips of the track"
 msgstr[0] "已将“{name}”添加到轨道的 {n} 个片段"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "“{name}” added to {n} audio clip"
+msgid_plural "“{name}” added to {n} audio clips"
+msgstr[0] "已将“{name}”添加到 {n} 个音频片段"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to {n} clip"
@@ -10131,6 +10592,10 @@ msgstr "📷 抓取预览"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "📷 Gallery"
 msgstr "📷 画廊"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "🔍 Search an effect or a preset"
+msgstr "🔍 搜索效果或预设"
 
 #: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"

@@ -461,6 +461,10 @@ pub struct AudioEvent {
         /// file, it is "smooth" (projects from before this setting).
     #[serde(default = "smooth_curve", skip_serializing_if = "is_smooth_curve")]
     pub transition_curve: Curve,
+        /// The clip's own audio effects, on its sound alone, before its gain and its fades
+        /// (Vegas's event FX); their time is the clip's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fx: Vec<PluginRef>,
 }
 
 fn smooth_curve() -> Curve {
@@ -473,7 +477,12 @@ fn is_smooth_curve(c: &Curve) -> bool {
 
 impl AudioEvent {
     pub fn new(id: Id, media: Id, start: Time, length: Time) -> AudioEvent {
-        AudioEvent { id, media, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, gain_db: 0.0, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast }
+        AudioEvent { id, media, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, gain_db: 0.0, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast, fx: Vec::new() }
+    }
+
+    pub fn with_fx(mut self, fx: PluginRef) -> Self {
+        self.fx.push(fx);
+        self
     }
 
     pub fn end(&self) -> Time {

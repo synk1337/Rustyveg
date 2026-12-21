@@ -63,7 +63,7 @@ Causes often cited by the Vegas community (to be confirmed with your own crashes
 rustyveg/
 ├── crates/rveg-core     exact time, curves, envelopes, velocity      (0 dependencies)
 ├── crates/rveg-video    reference CPU renderer: Pan/Crop, transitions, effects, generators, color grading; WGSL shaders
-├── crates/rveg-audio    buffers, sources, effects (EQ, compressor, gate, delay, reverb), SFX
+├── crates/rveg-audio    buffers, sources, 22 effects (EQ, dynamics, noise reduction, pitch, modulation…), presets, SFX
 ├── crates/rveg-media    import/export through out-of-process FFmpeg: probing, exact frame access, audio, encoding
 ├── crates/rveg-engine   serializable project, registry, editing, undo/redo, video and audio rendering, export
 ├── crates/rustyveg-app  the editor: timeline, preview, dockable panels, mixer, Pan/Crop, Color, scopes, playback (egui + cpal), GPU engine (wgpu)
@@ -148,12 +148,50 @@ sit in front of the events: dragging the line moves the segment, double-click = 
 right-click = curve, round values, deletion.
 See `out/forme_onde.png`: the whooshes land right in the middle of the transitions.
 
+**Clip effects.** Like Vegas's event FX, every audio clip has its own chain (`AudioEvent::fx`),
+run on its sound alone before its gain and fades, in the clip's own time (an animated setting
+follows the clip when it moves; split and trim keep the keyframes in place). The renderer keeps
+one set of processors per clip that has effects, rebuilt only when that clip's chain changes, so
+their state (reverb tails, filters) runs on across blocks. An "fx" icon on the clip (lit when it
+has effects) opens its chain in the Effects panel, as for video clips.
+
+**The effects** (`rveg-audio`: `fx` for the first six, `effects` for the rest; all written here,
+no outside library, every setting animatable): gain, parametric EQ, compressor, noise gate,
+simple delay, reverb, plus a filter (low-pass, high-pass, band-pass, notch; 12 or 24 dB/octave),
+**noise reduction** (spectral subtraction on 512-point FFTs with half overlap and √Hann windows,
+10.7 ms of latency: the noise is learned by itself, a bin under 3× its estimate being noise; the
+power rises slowly and falls fast, and the gains are smoothed across neighbouring bins and over
+≈ 10 ms, so there is no "musical noise"; measured: −15 dB of hiss between words, the voice
+within 0.05 dB), a hum remover (notches on 50 or 60 Hz and up to ten harmonics), a de-esser
+(the band above the frequency is what a low-pass leaves, x − low(x), so the two add back to the
+exact input), a look-ahead limiter (1.5 ms; the gain is the running minimum over the window,
+averaged over it, so no sample ever passes the ceiling and the gain glides), chorus, flanger,
+phaser, tremolo, auto-pan (equal power), ring modulator, distortion (tube, hard clipping, fuzz,
+with a DC blocker), bitcrusher, **pitch shift** (two read heads gliding through a delay line,
+crossfaded by sin²: the pitch changes, the length does not, unlike the playback rate) and
+ping-pong delay, stereo tools (width down to mono, swap, polarity).
+
+**The Audio FX library** (`audio_library`, the "Audio FX" tab). Thirty presets in five groups
+(`rveg_audio::presets`): dialogue (clean up dialogue, podcast voice, voice clarity, broadcast
+loudness…), voice changer (robot, monster, chipmunk, deep voice, alien, ghost), radio & phone
+(telephone, walkie-talkie, old radio, megaphone), rooms & echoes (small room to cathedral, next
+room, underwater, canyon, stadium…), music (lo-fi, bass boost, wide stereo, mono, loud and safe
+for the master…), then every effect by category, each with a sentence saying what it does;
+search by name, category or description. **▶ listens before applying**: the clip, the track or
+the whole mix plays for six seconds from the cursor through the effect, on a second audio
+output, from a copy of the project; nothing changes and the timeline does not move (a demo
+tune when there is nothing to hear there). Drag an entry onto an audio clip, an audio track or
+outside the tracks (master bus); a double-click applies it to the selected audio clips, else the
+selected audio track, else the audio clip at the cursor, else the master bus.
+
 **To do.**
 - Out-of-process **CLAP** and **VST3** hosting (the VST3 SDK moved to the MIT license with
-  version 3.8 in late 2025 — to be confirmed at integration time), latency compensation.
-- Aux buses and sends, resampling (`rubato`), time stretching / pitch shifting
-  (Signalsmith Stretch, MIT; Rubber Band, GPL).
-- SFX library browser with audition and drag and drop, waveform cache.
+  version 3.8 in late 2025 — to be confirmed at integration time), latency compensation (the
+  noise reduction and the limiter report theirs through `AudioProcessor::latency`).
+- Aux buses and sends, resampling (`rubato`), time stretching with formants kept
+  (Signalsmith Stretch, MIT; Rubber Band, GPL), a learned noise profile ("learn from a
+  selection"), favorites and user presets in the Audio FX library as in the video one.
+- SFX library browser (sound files) with audition and drag and drop, waveform cache.
 
 ### 4.3 Pan/Crop
 
@@ -1218,7 +1256,7 @@ even from a generation that was just superseded: it follows the gesture. The ren
 cursor position are saved in the `.rveg` (`view` section, outside the history: Ctrl+Z does not undo
 region changes; a changed region marks the project as modified;
 `rustyveg-render --export film.mp4 --region` exports the saved region). Video clips carry their
-Pan/Crop and FX icons; track headers carry M (mute), S (solo) and FX. All panels are dockable tabs
+Pan/Crop and FX icons, audio clips their FX icon; track headers carry M (mute), S (solo) and FX. All panels are dockable tabs
 (`dock` module, no dependency: left / right columns of stacked groups, floating windows, drag a tab
 to move it, layout saved in `%APPDATA%\Rustyveg\disposition.txt`). By default, all tabs are docked,
 arranged by use ("Sources | clip settings"): on the left, what you drag onto the timeline, media and

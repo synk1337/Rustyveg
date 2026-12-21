@@ -169,6 +169,14 @@ msgstr "3D"
 msgid "3D transform"
 msgstr "Trasformazione 3D"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "50 Hz (Europe, Asia, Africa)"
+msgstr "50 Hz (Europa, Asia, Africa)"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "60 Hz (Americas)"
+msgstr "60 Hz (Americhe)"
+
 #: crates/rveg-video/src/generator.rs
 msgid "60 fps"
 msgstr "60 fps"
@@ -233,6 +241,14 @@ msgstr "Un cielo, il terreno: corretto dal lato della freccia, con una transizio
 msgid "A strip, a frame"
 msgstr "Una striscia, una cornice"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "A sweeping, jet-plane whoosh."
+msgstr "Uno sweep da aereo a reazione."
+
+#: crates/rveg-audio/src/presets.rs
+msgid "A swirling, sweeping tone."
+msgstr "Un suono che vortica."
+
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
 msgstr "ACCESSO CONSENTITO"
@@ -285,6 +301,10 @@ msgstr "Aggiungi una traccia audio"
 msgid "Add audio track"
 msgstr "Aggiungi traccia audio"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Add clip effect"
+msgstr "Aggiungi effetto alla clip"
+
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/timeline.rs
 msgid "Add effect"
 msgstr "Aggiungi effetto"
@@ -313,7 +333,7 @@ msgstr "Aggiungi luce"
 msgid "Add marker"
 msgstr "Aggiungi marcatore"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/audio_library.rs
 msgid "Add master effect"
 msgstr "Aggiungi effetto master"
 
@@ -365,7 +385,7 @@ msgstr "Aggiungi a questo gruppo"
 msgid "Add track"
 msgstr "Aggiungi traccia"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs
 msgid "Add track effect"
 msgstr "Aggiungi effetto traccia"
 
@@ -442,6 +462,10 @@ msgstr "Dopo una modifica del media della clip o della sua durata"
 #: crates/rveg-video/src/fx.rs
 msgid "Airbrush"
 msgstr "Aerografo"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Alien"
+msgstr "Alieno"
 
 #: crates/rveg-video/src/title.rs
 msgid "Alignment"
@@ -705,6 +729,10 @@ msgstr "Audio {n}"
 msgid "Auto"
 msgstr "Auto"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Auto-pan"
+msgstr "Auto-pan"
+
 #: crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr "Automatico"
@@ -781,9 +809,17 @@ msgstr "Arrotondamento dello sfondo"
 msgid "Backward"
 msgstr "All'indietro"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Band-pass"
+msgstr "Passa banda"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Barn doors"
 msgstr "Porte scorrevoli"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Bass boost"
+msgstr "Bassi potenziati"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Beauty glow"
@@ -816,6 +852,14 @@ msgstr "Pixel grandi"
 #: crates/rveg-video/src/transition.rs
 msgid "Big tile flip"
 msgstr "Ribaltamento a tessere grandi"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Bitcrusher"
+msgstr "Bitcrusher"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Bits"
+msgstr "Bit"
 
 #: crates/rveg-video/src/title.rs
 msgid "Black (900)"
@@ -1037,6 +1081,10 @@ msgstr "Ultim'ora: questa striscia attraversa lo schermo per tutta la clip"
 msgid "Breathe"
 msgstr "Respiro"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Bright"
+msgstr "Brillante"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Bright and airy"
 msgstr "Luminoso e arioso"
@@ -1068,6 +1116,10 @@ msgstr "Avvicina i colori della clip (o delle clip selezionate) a questa immagin
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Brings the colors of the other selected clips closer to this shot's (wheels and saturation of the Color panel)"
 msgstr "Avvicina i colori delle altre clip selezionate a quelli di questa inquadratura (ruote e saturazione del pannello Colore)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Broadcast loudness"
+msgstr "Volume broadcast"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Browse…"
@@ -1129,6 +1181,10 @@ msgstr "Annulla"
 msgid "Canvas texture"
 msgstr "Texture della tela"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Canyon echo"
+msgstr "Eco del canyon"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Capsule"
 msgstr "Capsula"
@@ -1164,6 +1220,14 @@ msgstr "Carosello"
 #: crates/rveg-video/src/stylize.rs
 msgid "Cartoon"
 msgstr "Cartone animato"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Cathedral"
+msgstr "Cattedrale"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Ceiling"
+msgstr "Soglia massima"
 
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transition.rs
 msgid "Cell size"
@@ -1229,6 +1293,10 @@ msgstr "Canale"
 msgid "Channel mixer"
 msgstr "Miscelatore canale"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Character"
+msgstr "Carattere"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Check at startup"
 msgstr "Controlla all'avvio"
@@ -1245,6 +1313,10 @@ msgstr "Attiva se l'immagine log appare slavata o troppo dura: il file viene let
 msgid "Checkerboard"
 msgstr "Scacchiera"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Chipmunk voice"
+msgstr "Voce da scoiattolo"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Choose a track (click its header) or one of its events"
 msgstr "Scegli una traccia (clic sulla sua intestazione) o uno dei suoi eventi"
@@ -1253,6 +1325,10 @@ msgstr "Scegli una traccia (clic sulla sua intestazione) o uno dei suoi eventi"
 msgid "Choose transition"
 msgstr "Scegli transizione"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Choppy"
+msgstr "Spezzata"
+
 #: crates/rveg-video/src/time.rs
 msgid "Choppy frame rate"
 msgstr "Fotogrammi a scatti"
@@ -1260,6 +1336,10 @@ msgstr "Fotogrammi a scatti"
 #: crates/rveg-video/src/transition.rs
 msgid "Choppy wipe"
 msgstr "Tendina increspata"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Chorus"
+msgstr "Chorus"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Chroma key"
@@ -1296,6 +1376,10 @@ msgstr "Keying pulito"
 #: crates/rveg-video/src/fx.rs
 msgid "Clean title"
 msgstr "Titolo essenziale"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Clean up dialogue"
+msgstr "Pulisci i dialoghi"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Clean whites"
@@ -1633,6 +1717,10 @@ msgstr "Compressore"
 msgid "Computing thumbnails…"
 msgstr "Calcolo delle miniature…"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Concert hall"
+msgstr "Sala da concerto"
+
 #: crates/rveg-video/src/particles.rs
 msgid "Confetti"
 msgstr "Coriandoli"
@@ -1937,6 +2025,10 @@ msgstr "Colore scuro"
 msgid "Day for night"
 msgstr "Effetto notte"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "De-esser"
+msgstr "De-esser"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Dead pixels"
 msgstr "Pixel morti"
@@ -1948,6 +2040,10 @@ msgstr "Attenuazione"
 #: crates/rveg-video/src/fx.rs
 msgid "Decode"
 msgstr "Decodifica"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Deep voice"
+msgstr "Voce profonda"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Default layout\tAlt+D, D"
@@ -1969,7 +2065,7 @@ msgstr "Antisfarfallio"
 msgid "Dehaze"
 msgstr "Rimozione foschia"
 
-#: crates/rveg-video/src/time.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/time.rs
 msgid "Delay"
 msgstr "Ritardo"
 
@@ -2059,7 +2155,7 @@ msgstr "Elimina traccia"
 msgid "Delete window"
 msgstr "Elimina finestra"
 
-#: crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rveg-audio/src/source.rs
 msgid "Demo music"
 msgstr "Musica demo"
 
@@ -2075,7 +2171,7 @@ msgstr "Progetto demo: Spazio per riprodurre, S per dividere, Ctrl+Z per annulla
 msgid "Density"
 msgstr "Densità"
 
-#: crates/rveg-video/src/particles.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/particles.rs
 msgid "Depth"
 msgstr "Profondità"
 
@@ -2102,6 +2198,10 @@ msgstr "Scorrimento diagonale"
 #: crates/rveg-video/src/transition.rs
 msgid "Diagonal tiles"
 msgstr "Tessere in diagonale"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Dialogue"
+msgstr "Dialoghi"
 
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/transition.rs
 msgid "Diamond"
@@ -2169,6 +2269,10 @@ msgstr "Distanza"
 msgid "Distort"
 msgstr "Distorsione"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Distortion"
+msgstr "Distorsione"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Dithering"
 msgstr "Retinatura"
@@ -2217,6 +2321,14 @@ msgstr "Pois tutti insieme"
 msgid "Double-click the curve to add a point"
 msgstr "Fai doppio clic sulla curva per aggiungere un punto"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Double-click: add it to {target}"
+msgstr "Doppio clic: aggiungi (destinazione: {target})"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Double-click: add to {target} · ▶: listen first · or drag onto a clip, a track, or outside the tracks for the master bus"
+msgstr "Doppio clic: aggiungi (destinazione: {target}) · ▶: ascolta prima · oppure trascina su una clip, una traccia, o fuori dalle tracce per il bus master"
+
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Double-click: adds it to the video output"
 msgstr "Doppio clic: lo aggiunge all'uscita video"
@@ -2246,6 +2358,10 @@ msgstr "Doppio clic: valore predefinito"
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Double-click: neutral value"
 msgstr "Doppio clic: valore neutro"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Doubles the sound with slightly detuned copies: thicker and wider."
+msgstr "Raddoppia il suono con copie leggermente stonate: più pieno e ampio."
 
 #: crates/rveg-video/src/transition.rs
 msgid "Down and to the left"
@@ -2294,10 +2410,6 @@ msgstr "Trascina una transizione su un taglio, una sovrapposizione o l'estremit�
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag an edge: the same content over a new length (the playback rate changes), picture and sound together · drag an event: move."
 msgstr "Trascina un bordo: lo stesso contenuto su una nuova durata (cambia la velocità di riproduzione), immagine e suono insieme · trascina un evento: sposta."
-
-#: crates/rustyveg-app/src/panels.rs
-msgid "Drag an effect onto an audio track, or outside the tracks for the master bus."
-msgstr "Trascina un effetto su una traccia audio, o fuori dalle tracce per il bus master."
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag an event to another cut: the clips change order, with no gap · edges: ripple trim."
@@ -2383,7 +2495,7 @@ msgstr "Bagliore onirico"
 msgid "Dream planet"
 msgstr "Pianeta da sogno"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/presets.rs crates/rveg-video/src/fx.rs
 msgid "Dreamy"
 msgstr "Sognante"
 
@@ -2402,6 +2514,10 @@ msgstr "Fumo alla deriva"
 #: crates/rveg-video/src/transition.rs
 msgid "Drip"
 msgstr "Gocciolamento"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Drive"
+msgstr "Drive"
 
 #: crates/rveg-video/src/title.rs
 msgid "Drop"
@@ -2447,7 +2563,7 @@ msgstr "Polvere"
 msgid "Dust and dead pixels"
 msgstr "Polvere e pixel morti"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "Dynamics"
 msgstr "Dinamica"
 
@@ -2479,13 +2595,17 @@ msgstr "Lenta all'inizio e alla fine"
 msgid "Easing"
 msgstr "Curva"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
 msgid "Echo"
 msgstr "Eco"
 
 #: crates/rveg-video/src/time.rs
 msgid "Echoes"
 msgstr "Echi"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Echoes that bounce from one side to the other."
+msgstr "Echi che rimbalzano da un lato all’altro."
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Edge darkening"
@@ -2654,6 +2774,10 @@ msgstr "Uscita uniforme"
 #: crates/rveg-video/src/repair.rs
 msgid "Evens out"
 msgstr "Uniforma"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Evens out the level: loud passages come down, then everything comes up."
+msgstr "Uniforma il livello: i passaggi forti si abbassano, poi tutto sale."
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Event FX"
@@ -2927,9 +3051,13 @@ msgstr "Preferiti"
 msgid "Feather"
 msgstr "Sfumatura"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "Feedback"
 msgstr "Feedback"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Fewer bits and a lower sample rate: old video game sound."
+msgstr "Meno bit e frequenza di campionamento più bassa: suono da vecchio videogioco."
 
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/keys.rs
 msgid "File"
@@ -2983,7 +3111,7 @@ msgstr "Filmico (alte luci morbide)"
 msgid "Filmic: highlights of a log or HDR source are rolled off instead of clipped"
 msgstr "Filmico: le alte luci di una sorgente log o HDR vengono attenuate gradualmente invece di essere tagliate"
 
-#: crates/rveg-video/src/creative.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/creative.rs
 msgid "Filter"
 msgstr "Filtro"
 
@@ -2998,6 +3126,10 @@ msgstr "Trova la polvere"
 #: crates/rveg-video/src/fx.rs
 msgid "Fine grain"
 msgstr "Grana fine"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Fine tune"
+msgstr "Intonazione fine"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Fireflies"
@@ -3026,6 +3158,10 @@ msgstr "Adattamento"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Fit to output"
 msgstr "Adatta all'uscita"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Flanger"
+msgstr "Flanger"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Flash"
@@ -3177,7 +3313,7 @@ msgstr "Fermo immagine"
 msgid "Freeze frame (0%)"
 msgstr "Fermo immagine (0%)"
 
-#: crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
 msgid "Frequency"
 msgstr "Frequenza"
 
@@ -3208,6 +3344,10 @@ msgstr "Vetro smerigliato"
 #: crates/rveg-video/src/fx.rs
 msgid "Frosted glass panel"
 msgstr "Pannello in vetro smerigliato"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Fuzz"
+msgstr "Fuzz"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "GB"
@@ -3308,6 +3448,10 @@ msgstr "Inizio e fine dolci (predefinita per il video)"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Gentle start and finish (default)"
 msgstr "Inizio e fine dolci (predefinita)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Ghost"
+msgstr "Fantasma"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Ghost trail"
@@ -3465,7 +3609,7 @@ msgstr "Mappa sfumatura"
 msgid "Graduated sky filter"
 msgstr "Filtro digradante per il cielo"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/transition.rs
 msgid "Grain size"
 msgstr "Dimensione grana"
 
@@ -3595,9 +3739,17 @@ msgstr "Console portatile"
 msgid "Handwritten"
 msgstr "Scritto a mano"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Hard clipping"
+msgstr "Clipping duro"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Hard shadow"
 msgstr "Ombra netta"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Harmonics"
+msgstr "Armoniche"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Hatching in the preview over clipped highlights (≥ 98%)"
@@ -3679,7 +3831,7 @@ msgstr "Nascondi i bordi"
 msgid "High cut"
 msgstr "Taglio alti"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "High cut: frequency"
 msgstr "Taglio alti: frequenza"
 
@@ -3690,6 +3842,10 @@ msgstr "Intervallo alto"
 #: crates/rveg-video/src/looks.rs
 msgid "High-contrast black and white."
 msgstr "Bianco e nero ad alto contrasto."
+
+#: crates/rveg-audio/src/effects.rs
+msgid "High-pass"
+msgstr "Passa alto"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "High: frequency"
@@ -3787,11 +3943,15 @@ msgstr "Tonalità e saturazione"
 msgid "Hue range (it wraps around the circle)"
 msgstr "Intervallo di tonalità (fa il giro del cerchio)"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Hum remover"
+msgstr "Rimozione del ronzio"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Hypnotic spiral"
 msgstr "Spirale ipnotica"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transform.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transform.rs
 msgid "Hz"
 msgstr "Hz"
 
@@ -3911,6 +4071,10 @@ msgstr "Inchiostri"
 msgid "Input black"
 msgstr "Nero in ingresso"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Input gain"
+msgstr "Guadagno in ingresso"
+
 #: crates/rveg-video/src/creative.rs
 msgid "Input white"
 msgstr "Bianco in ingresso"
@@ -3951,9 +4115,17 @@ msgstr "Inverti"
 msgid "Invert colors"
 msgstr "Inverti colori"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Invert left polarity"
+msgstr "Inverti polarità sinistra"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Invert qualifier"
 msgstr "Inverti qualificatore"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Invert right polarity"
+msgstr "Inverti polarità destra"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Invert window"
@@ -4026,6 +4198,14 @@ msgstr "Mantieni i verdi"
 #: crates/rveg-video/src/fx.rs
 msgid "Keep the reds"
 msgstr "Mantieni i rossi"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Keeps every peak under a ceiling, with no audible clipping."
+msgstr "Tiene ogni picco sotto una soglia, senza clipping udibile."
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Keeps only the lows, the highs or a band, or removes one frequency."
+msgstr "Tiene solo i bassi, gli acuti o una banda, oppure rimuove una frequenza."
 
 #: crates/rveg-video/src/keying.rs
 msgid "Key color"
@@ -4355,6 +4535,10 @@ msgstr "Come una stampa bleach bypass: colori smorzati, contrasto duro, aspetto 
 msgid "Limit the correction to an area; several windows add up"
 msgstr "Limita la correzione a un'area; più finestre si sommano"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Limiter"
+msgstr "Limiter"
+
 #: crates/rveg-video/src/title.rs
 msgid "Line by line"
 msgstr "Riga per riga"
@@ -4387,9 +4571,17 @@ msgstr "Linee"
 msgid "Liquid"
 msgstr "Liquido"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Listen: {target} through it, for a few seconds, without changing anything"
+msgstr "Ascolta con questo effetto per qualche secondo, senza cambiare nulla (destinazione: {target})"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Little planet"
 msgstr "Piccolo pianeta"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Lo-fi"
+msgstr "Lo-fi"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Load LUT"
@@ -4475,6 +4667,10 @@ msgstr "Riproduzione in loop attivata"
 msgid "Looping animation"
 msgstr "Animazione in loop"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Loud and safe (master)"
+msgstr "Forte e sicuro (master)"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Low cut"
 msgstr "Taglio bassi"
@@ -4495,6 +4691,10 @@ msgstr "Intervallo basso"
 msgid "Low-light cleanup"
 msgstr "Pulizia in scarsa luce"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Low-pass"
+msgstr "Passa basso"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Low: frequency"
 msgstr "Bassi: frequenza"
@@ -4506,6 +4706,10 @@ msgstr "Bassi: gain"
 #: crates/rveg-video/src/fx.rs
 msgid "Lower third"
 msgstr "Sottopancia"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Lowers a steady hiss or background noise. It learns the noise by itself, between words."
+msgstr "Riduce un fruscio o un rumore di fondo costante. Impara il rumore da solo, tra le parole."
 
 #: crates/rveg-video/src/keying.rs
 msgid "Luma key"
@@ -4555,6 +4759,10 @@ msgstr "Ingrandimento"
 msgid "Magnifier"
 msgstr "Lente d'ingrandimento"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Mains frequency"
+msgstr "Frequenza di rete"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Make all tracks shorter"
 msgstr "Riduci l'altezza di tutte le tracce"
@@ -4566,6 +4774,10 @@ msgstr "Aumenta l'altezza di tutte le tracce"
 #: crates/rustyveg-app/src/library.rs
 msgid "Make it the default (T)"
 msgstr "Rendila predefinita (T)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Makes a voice higher or lower without changing its length."
+msgstr "Rende una voce più acuta o più grave senza cambiarne la durata."
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Makeup gain"
@@ -4675,6 +4887,10 @@ msgstr "Maschera di {track}, muta: {track} appare per intero"
 msgid "Matte of {track}: hidden. Mute it to show {track} whole."
 msgstr "Maschera di {track}: nascosta. Rendila muta per mostrare {track} per intero."
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Maximum reduction"
+msgstr "Riduzione massima"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Media added to the timeline"
 msgstr "Media aggiunto alla timeline"
@@ -4694,6 +4910,10 @@ msgstr "Media: trascinali dal pannello «Media del progetto» o da Esplora file 
 #: crates/rveg-video/src/title.rs
 msgid "Medium (500)"
 msgstr "Medio (500)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Megaphone"
+msgstr "Megafono"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Melt"
@@ -4755,7 +4975,7 @@ msgstr "Tessere a specchio"
 msgid "Misty morning"
 msgstr "Mattina nebbiosa"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Mix"
 msgstr "Mix"
 
@@ -4790,6 +5010,18 @@ msgstr "Modalità"
 #: crates/rustyveg-app/src/tools.rs
 msgid "Modes of the Normal tool"
 msgstr "Modalità dello strumento Normale"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Modulation"
+msgstr "Modulazione"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Mono"
+msgstr "Mono"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Monster voice"
+msgstr "Voce da mostro"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "More than the free memory: Windows may slow down while it is computed"
@@ -4895,9 +5127,17 @@ msgstr "Anima"
 msgid "Moving checkerboard"
 msgstr "Scacchiera in movimento"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Multiplies the sound by a tone: metallic, robotic voices."
+msgstr "Moltiplica il suono per un tono: voci metalliche, robotiche."
+
 #: crates/rveg-video/src/generate.rs
 msgid "Multiply"
 msgstr "Moltiplica"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Music"
+msgstr "Musica"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs
 msgid "Mute"
@@ -5018,6 +5258,10 @@ msgstr "Fotogramma successivo"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next marker (selected track: its volume / level)"
 msgstr "Marcatore successivo (traccia selezionata: il suo volume / livello)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Next room (muffled)"
+msgstr "Stanza accanto (ovattato)"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next ruler tick"
@@ -5167,7 +5411,7 @@ msgstr "Dissolvenza a rumore"
 msgid "Noise gate"
 msgstr "Noise gate"
 
-#: crates/rveg-video/src/enhance.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/enhance.rs
 msgid "Noise reduction"
 msgstr "Riduzione rumore"
 
@@ -5191,6 +5435,14 @@ msgstr "Altezza normale delle tracce"
 msgid "Not soloed"
 msgstr "Non in solo"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Notch"
+msgstr "Notch"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Nothing found"
+msgstr "Nessun risultato"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Nothing is selected."
 msgstr "Nessuna selezione."
@@ -5198,6 +5450,10 @@ msgstr "Nessuna selezione."
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Nothing to copy: select events"
 msgstr "Niente da copiare: seleziona degli eventi"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Nothing to hear at the cursor: “{name}” on the demo tune"
+msgstr "Niente da ascoltare al cursore: «{name}» sulla musica demo"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Nothing to paste: copy events first (Ctrl+C)"
@@ -5298,6 +5554,10 @@ msgstr "Antico maestro"
 #: crates/rveg-video/src/fx.rs
 msgid "Old photo"
 msgstr "Foto d'epoca"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Old radio"
+msgstr "Vecchia radio"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "On both ends of each selected video clip: its cuts and overlaps, and from or to black where nothing touches it"
@@ -5445,7 +5705,7 @@ msgstr "Titolo con contorno"
 msgid "Outlines"
 msgstr "Contorni"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/effects.rs
 msgid "Output"
 msgstr "Uscita"
 
@@ -5661,6 +5921,10 @@ msgstr "Periodo"
 msgid "Perspective"
 msgstr "Prospettiva"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Phaser"
+msgstr "Phaser"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Phosphor mask"
 msgstr "Maschera dei fosfori"
@@ -5685,6 +5949,10 @@ msgstr "Preleva dall'anteprima"
 msgid "Pinch"
 msgstr "Pizzico"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Ping-pong delay"
+msgstr "Delay ping-pong"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Pink and blue duotone"
 msgstr "Bicromia rosa e blu"
@@ -5692,6 +5960,14 @@ msgstr "Bicromia rosa e blu"
 #: crates/rveg-video/src/transition.rs
 msgid "Pinwheel"
 msgstr "Girandola"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Pitch"
+msgstr "Intonazione"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Pitch shift"
+msgstr "Cambio di intonazione"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
@@ -5785,6 +6061,10 @@ msgstr "Velocità di riproduzione"
 msgid "Playback rate {value}%"
 msgstr "Velocità di riproduzione {value}%"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Podcast voice"
+msgstr "Voce da podcast"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Point placed at {value}%: drag it in the “{curve}” curve."
 msgstr "Punto posizionato a {value}%: trascinalo nella curva «{curve}»."
@@ -5876,6 +6156,10 @@ msgstr "Preset «{name}» salvato nella libreria Effetti video"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Presets"
 msgstr "Preset"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Presets · {name}"
+msgstr "Preset · {name}"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Preview"
@@ -6025,6 +6309,10 @@ msgstr "Spinta in alto"
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
 msgstr "Posiziona il cursore su una clip video (o selezionane una): il suo grading appare qui."
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Puts the sound in a room, from a small room to a cathedral."
+msgstr "Mette il suono in un ambiente, da una stanzetta a una cattedrale."
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Qualifier"
 msgstr "Qualificatore"
@@ -6052,6 +6340,10 @@ msgstr "Passaggio rapido alle due estremità, livello costante"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Quick switch at both ends, steady blend in the middle"
 msgstr "Passaggio rapido alle due estremità, miscela stabile al centro"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Quiet between phrases"
+msgstr "Silenzio tra le frasi"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "R {value}"
@@ -6149,6 +6441,10 @@ msgstr "Radiale"
 msgid "Radial blur"
 msgstr "Sfocatura radiale"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Radio & phone"
+msgstr "Radio e telefono"
+
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Radius"
 msgstr "Raggio"
@@ -6164,6 +6460,10 @@ msgstr "Arcobaleno"
 #: crates/rveg-video/src/fx.rs
 msgid "Rainbow leak"
 msgstr "Infiltrazione arcobaleno"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Raises or lowers the level."
+msgstr "Alza o abbassa il livello."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ramp 100 → 25%"
@@ -6185,7 +6485,7 @@ msgstr "Casualità"
 msgid "Range"
 msgstr "Intervallo"
 
-#: crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/stylize.rs
 msgid "Rate"
 msgstr "Frequenza"
 
@@ -6281,6 +6581,10 @@ msgstr "Ripeti «{action}»"
 msgid "Redone: {action}"
 msgstr "Ripetuto: {action}"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Reduction"
+msgstr "Riduzione"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Reference"
 msgstr "Riferimento"
@@ -6337,7 +6641,7 @@ msgstr "Regione: {start} → {end}"
 msgid "Regular (400)"
 msgstr "Normale (400)"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "Release"
 msgstr "Rilascio"
 
@@ -6469,6 +6773,10 @@ msgstr "Rimossa dalla galleria: {name}"
 msgid "Removes isolated specks picked by mistake"
 msgstr "Rimuove i puntini isolati selezionati per errore"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Removes the 50 or 60 Hz mains hum and its harmonics."
+msgstr "Rimuove il ronzio di rete a 50 o 60 Hz e le sue armoniche."
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Rename layer"
 msgstr "Rinomina livello"
@@ -6547,6 +6855,10 @@ msgstr "Ripara"
 msgid "Repeat"
 msgstr "Ripetizione"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Repeats the sound after a delay: an echo."
+msgstr "Ripete il suono dopo un ritardo: un eco."
+
 #: crates/rveg-video/src/generate.rs
 msgid "Replace the picture"
 msgstr "Sostituisci l'immagine"
@@ -6582,6 +6894,14 @@ msgstr "Ripristina l'inquadratura"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Reset wheel"
 msgstr "Reimposta ruota"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Resonance"
+msgstr "Risonanza"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Restoration"
+msgstr "Restauro"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Restore normal playback rate (×1)"
@@ -6651,6 +6971,10 @@ msgstr "Destra"
 msgid "Right-click: copy it, save it as a preset"
 msgstr "Clic destro: copialo, salvalo come preset"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Ring modulator"
+msgstr "Modulatore ad anello"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Ripple"
 msgstr "Ripple"
@@ -6713,6 +7037,10 @@ msgstr "Sale rapidamente, poi rallenta (predefinita per l'audio)"
 msgid "Rising words"
 msgstr "Parole che salgono"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Robot voice"
+msgstr "Voce robotica"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Rock"
 msgstr "Dondolio"
@@ -6732,6 +7060,10 @@ msgstr "Modifica rolling {time}"
 #: crates/rveg-audio/src/fx.rs
 msgid "Room size"
 msgstr "Dimensione stanza"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Rooms & echoes"
+msgstr "Ambienti ed echi"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Rose"
@@ -6821,6 +7153,10 @@ msgstr "Esempio"
 msgid "Sample rate"
 msgstr "Frequenza di campionamento"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Sample rate division"
+msgstr "Divisione della frequenza di campionamento"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Samples"
 msgstr "Esempi"
@@ -6828,6 +7164,10 @@ msgstr "Esempi"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Saturates mostly the dull colors (skin tones stay natural)"
 msgstr "Satura soprattutto i colori spenti (gli incarnati restano naturali)"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Saturates the sound: warm, crunchy or fuzzy."
+msgstr "Satura il suono: caldo, graffiante o fuzz."
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
 msgid "Saturation"
@@ -7033,7 +7373,11 @@ msgstr "Selezione: clic; Ctrl + clic = aggiungi / rimuovi; Maiusc + clic = inter
 msgid "Semibold (600)"
 msgstr "Semigrassetto (600)"
 
-#: crates/rveg-video/src/repair.rs
+#: crates/rveg-audio/src/effects.rs
+msgid "Semitones"
+msgstr "Semitoni"
+
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/repair.rs
 msgid "Sensitivity"
 msgstr "Sensibilità"
 
@@ -7093,13 +7437,17 @@ msgstr "Tremolio"
 msgid "Shaky text"
 msgstr "Testo tremante"
 
-#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Shape"
 msgstr "Forma"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Shape iris"
 msgstr "Iride sagomata"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Shapes the tone in six bands: low cut, lows, two mids, highs, high cut."
+msgstr "Modella il timbro in sei bande: taglio bassi, bassi, due medi, acuti, taglio acuti."
 
 #: crates/rveg-core/src/curve.rs
 msgid "Sharp"
@@ -7113,7 +7461,7 @@ msgstr "Banda nitida"
 msgid "Sharpen"
 msgstr "Nitidezza"
 
-#: crates/rveg-video/src/artistic.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs
 msgid "Sharpness"
 msgstr "Nitidezza"
 
@@ -7225,6 +7573,10 @@ msgstr "Lato"
 msgid "Silence (−∞)"
 msgstr "Silenzio (−∞)"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Silences the sound between phrases, when it falls under a threshold."
+msgstr "Silenzia il suono tra le frasi, quando scende sotto una soglia."
+
 #: crates/rveg-video/src/fx.rs
 msgid "Silent movie"
 msgstr "Film muto"
@@ -7268,6 +7620,10 @@ msgstr "Salta questa versione"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
 msgid "Slam"
 msgstr "Colpo"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Slapback echo"
+msgstr "Eco slapback"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Slats"
@@ -7329,7 +7685,11 @@ msgstr "Maschera a fessure"
 msgid "Slow"
 msgstr "Lenta"
 
-#: crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
+#: crates/rveg-audio/src/presets.rs
+msgid "Small room"
+msgstr "Stanza piccola"
+
+#: crates/rveg-audio/src/effects.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
 msgid "Smooth"
 msgstr "Morbida"
 
@@ -7416,6 +7776,10 @@ msgstr "Ammorbidisci"
 #: crates/rveg-video/src/keying.rs
 msgid "Soften edges"
 msgstr "Ammorbidisci bordi"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Softens the harsh “s” and “sh” sounds of a voice."
+msgstr "Ammorbidisce le «s» e «sc» aspre di una voce."
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Softens the mask (radius in % of the frame height)"
@@ -7621,6 +7985,14 @@ msgstr "Stabilizzazione fermata: la clip è invariata."
 msgid "Stabilize"
 msgstr "Stabilizza"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Stadium"
+msgstr "Stadio"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Stages"
+msgstr "Stadi"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Stained glass"
 msgstr "Vetrata"
@@ -7665,13 +8037,29 @@ msgstr "Punto iniziale"
 msgid "Steadies a shaky camera: the clip is analyzed once, then its motion is smoothed, with a slight zoom that hides the edges."
 msgstr "Stabilizza una videocamera mossa: la clip viene analizzata una volta, poi il suo movimento viene levigato, con un leggero zoom che nasconde i bordi."
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Steep slope (24 dB/octave)"
+msgstr "Pendenza ripida (24 dB/ottava)"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Stencil"
 msgstr "Stencil"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Stereo"
+msgstr "Stereo"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Stereo tools"
+msgstr "Strumenti stereo"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Stereo width"
 msgstr "Ampiezza stereo"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Stereo width (down to mono), swapped sides, inverted polarity."
+msgstr "Ampiezza stereo (fino al mono), lati scambiati, polarità invertita."
 
 #: crates/rveg-video/src/fx.rs
 msgid "Sticker"
@@ -7688,6 +8076,10 @@ msgstr "Stop (ritorno al punto di partenza)"
 #: crates/rustyveg-app/src/app.rs
 msgid "Stop and return to where playback started (Esc)"
 msgstr "Interrompi e torna al punto di inizio della riproduzione (Esc)"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Stop listening"
+msgstr "Interrompi l’ascolto"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Stop motion"
@@ -7817,6 +8209,10 @@ msgstr "Cielo al tramonto"
 msgid "Swap"
 msgstr "Scambio"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Swap left and right"
+msgstr "Scambia sinistra e destra"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Swap red and blue"
 msgstr "Scambia rosso e blu"
@@ -7888,6 +8284,10 @@ msgstr "Tracking del nastro"
 #: crates/rveg-video/src/looks.rs
 msgid "Teal shadows, orange skin tones and highlights, strong contrast: the look of big action movies."
 msgstr "Ombre verde acqua, incarnati e alte luci arancioni, contrasto deciso: il look dei grandi film d'azione."
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Telephone"
+msgstr "Telefono"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Temperature"
@@ -8005,6 +8405,10 @@ msgstr "La correzione del livello si imposta qui sotto (ruote, impostazioni, cur
 msgid "The level contrast doesn't move (0.41 = 18% gray)"
 msgstr "Il livello che il contrasto non sposta (0,41 = grigio al 18%)"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "The level goes up and down in rhythm."
+msgstr "Il livello sale e scende a ritmo."
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The mask itself, in black and white: white = corrected"
 msgstr "La maschera stessa, in bianco e nero: bianco = corretto"
@@ -8064,6 +8468,10 @@ msgstr "Le vibrazioni spariscono, i movimenti voluti (panoramiche, carrellate) r
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The size that shows the whole source, keeping the place and the angle"
 msgstr "La dimensione che mostra tutta la sorgente, mantenendo posizione e angolo"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "The sound moves from left to right and back."
+msgstr "Il suono va da sinistra a destra e ritorna."
 
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
@@ -8157,7 +8565,7 @@ msgstr "Questo video non ha audio collegato: il pan si imposta su una traccia au
 msgid "Three columns"
 msgstr "Tre colonne"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Threshold"
 msgstr "Soglia"
 
@@ -8201,7 +8609,7 @@ msgstr "Inclinazione"
 msgid "Tilt-shift"
 msgstr "Tilt-shift"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/time.rs
 msgid "Time"
 msgstr "Tempo"
 
@@ -8479,6 +8887,10 @@ msgstr "Transizione: torna alla dissolvenza incrociata"
 msgid "Transitions"
 msgstr "Transizioni"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Tremolo"
+msgstr "Tremolo"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Trim"
 msgstr "Rifila"
@@ -8551,6 +8963,10 @@ msgstr "Torsione"
 msgid "Twist"
 msgstr "Torsione"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "Type"
+msgstr "Tipo"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Type a frame rate from 1 to 1000 fps (29.97 · 144 · 1000…), then press Enter"
 msgstr "Digita una frequenza fotogrammi da 1 a 1000 fps (29,97 · 144 · 1000…), poi premi Invio"
@@ -8579,7 +8995,7 @@ msgstr "Cursore di digitazione"
 msgid "Under the picture"
 msgstr "Sotto l'immagine"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/presets.rs crates/rveg-video/src/fx.rs
 msgid "Underwater"
 msgstr "Sott'acqua"
 
@@ -8827,6 +9243,14 @@ msgstr "Vivace"
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "Colori vivaci che non bruciano gli incarnati (vividezza), contrasto incisivo."
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Voice changer"
+msgstr "Modifica voce"
+
+#: crates/rveg-audio/src/presets.rs
+msgid "Voice clarity"
+msgstr "Chiarezza della voce"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume"
 msgstr "Volume"
@@ -8855,6 +9279,10 @@ msgstr "L"
 msgid "WOW!"
 msgstr "WOW!"
 
+#: crates/rveg-audio/src/presets.rs
+msgid "Walkie-talkie"
+msgstr "Walkie-talkie"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/particles.rs
 msgid "Warm"
 msgstr "Caldo"
@@ -8862,6 +9290,10 @@ msgstr "Caldo"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Warm (+) or cool (−). The eyedropper sets it from a gray"
 msgstr "Caldo (+) o freddo (−). Il contagocce la imposta a partire da un grigio"
+
+#: crates/rveg-audio/src/effects.rs
+msgid "Warm (tube)"
+msgstr "Calda (valvola)"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Warm film"
@@ -9027,7 +9459,11 @@ msgstr "Tracce intere"
 msgid "Whoosh"
 msgstr "Whoosh"
 
-#: crates/rveg-video/src/keying.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-audio/src/presets.rs
+msgid "Wide stereo"
+msgstr "Stereo ampio"
+
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/transition.rs
 msgid "Width"
 msgstr "Larghezza"
 
@@ -9173,6 +9609,10 @@ msgstr "un inviluppo deve avere almeno un punto"
 msgid "audio output"
 msgstr "uscita audio"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "audio track {number} · {name}"
+msgstr "traccia audio {number} · {name}"
+
 #: crates/rveg-engine/src/model.rs
 msgid "audio track “{track}”, event {event}"
 msgstr "traccia audio «{track}», evento {event}"
@@ -9205,6 +9645,10 @@ msgstr "impossibile salvare {file}: {error}"
 msgid "center"
 msgstr "centro"
 
+#: crates/rveg-audio/src/effects.rs
+msgid "cents"
+msgstr "centesimi"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "clip"
 msgstr "clip"
@@ -9217,7 +9661,7 @@ msgstr "progetto danneggiato: {error}"
 msgid "curl not found ({error})"
 msgstr "curl non trovato ({error})"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs
 msgid "dB"
 msgstr "dB"
 
@@ -9377,7 +9821,7 @@ msgstr "bassa"
 msgid "media"
 msgstr "media"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "ms"
 msgstr "ms"
 
@@ -9481,6 +9925,10 @@ msgstr "file audio temporaneo: {error}"
 msgid "temporary folder: {error}"
 msgstr "cartella temporanea: {error}"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "the clip “{name}”"
+msgstr "clip «{name}»"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "the first media file of a new project offers to match the project to it (size, frame rate)"
 msgstr "il primo file multimediale di un nuovo progetto propone di adattarvi il progetto (dimensione, frequenza fotogrammi)"
@@ -9493,9 +9941,19 @@ msgstr "il driver grafico si è bloccato durante l'apertura"
 msgid "the installer checksum does not match ({actual} instead of {expected}): file deleted"
 msgstr "il checksum del programma di installazione non corrisponde ({actual} invece di {expected}): file eliminato"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "the master bus"
+msgstr "bus master"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-cli/src/main.rs
 msgid "the render crashed"
 msgstr "il rendering si è bloccato"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "the {n} selected clip"
+msgid_plural "the {n} selected clips"
+msgstr[0] "{n} clip selezionata"
+msgstr[1] "{n} clip selezionate"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "their ghost shows the space they will take (video, audio, length), on the target track or on new tracks;"
@@ -9903,12 +10361,6 @@ msgid_plural "{n} media files inserted: what follows shifted to make room (rippl
 msgstr[0] "{n} file multimediale inserito: ciò che segue è stato spostato per fare spazio (modifica ripple)"
 msgstr[1] "{n} file multimediali inseriti: ciò che segue è stato spostato per fare spazio (modifica ripple)"
 
-#: crates/rustyveg-app/src/panels.rs
-msgid "{n} parameter — drag it onto the timeline"
-msgid_plural "{n} parameters — drag it onto the timeline"
-msgstr[0] "{n} parametro — trascinalo sulla timeline"
-msgstr[1] "{n} parametri — trascinalo sulla timeline"
-
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} point: {time}"
 msgid_plural "{n} points: {time}"
@@ -10033,7 +10485,11 @@ msgstr "«{name}»"
 msgid "“{name}” added as a clip of its own: drag its edges to change its length"
 msgstr "«{name}» aggiunto come clip a sé: trascinane i bordi per cambiarne la durata"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "“{name}” added to the audio clip"
+msgstr "«{name}» aggiunto alla clip audio"
+
+#: crates/rustyveg-app/src/audio_library.rs
 msgid "“{name}” added to the audio track"
 msgstr "«{name}» aggiunto alla traccia audio"
 
@@ -10041,7 +10497,7 @@ msgstr "«{name}» aggiunto alla traccia audio"
 msgid "“{name}” added to the event"
 msgstr "«{name}» aggiunto all'evento"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/audio_library.rs
 msgid "“{name}” added to the master bus"
 msgstr "«{name}» aggiunto al bus master"
 
@@ -10062,6 +10518,12 @@ msgid "“{name}” added to the {n} clip of the track"
 msgid_plural "“{name}” added to the {n} clips of the track"
 msgstr[0] "«{name}» aggiunto a {n} clip della traccia"
 msgstr[1] "«{name}» aggiunto alle {n} clip della traccia"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "“{name}” added to {n} audio clip"
+msgid_plural "“{name}” added to {n} audio clips"
+msgstr[0] "«{name}» aggiunto a {n} clip audio"
+msgstr[1] "«{name}» aggiunto a {n} clip audio"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added to {n} clip"
@@ -10206,6 +10668,10 @@ msgstr "📷 Cattura anteprima"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "📷 Gallery"
 msgstr "📷 Galleria"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "🔍 Search an effect or a preset"
+msgstr "🔍 Cerca un effetto o un preset"
 
 #: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"

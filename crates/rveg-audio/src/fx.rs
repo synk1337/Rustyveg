@@ -48,9 +48,12 @@ pub trait AudioProcessor: Send {
     }
 }
 
-/// All the built-in audio effects.
+/// All the built-in audio effects: the first track effects, then the library's
+/// ([`crate::effects`]).
 pub fn builtin() -> Vec<Arc<dyn AudioFx>> {
-    vec![Arc::new(Gain), Arc::new(ParametricEq), Arc::new(Compressor), Arc::new(NoiseGate), Arc::new(Delay), Arc::new(Reverb)]
+    let mut all: Vec<Arc<dyn AudioFx>> = vec![Arc::new(Gain), Arc::new(ParametricEq), Arc::new(Compressor), Arc::new(NoiseGate), Arc::new(Delay), Arc::new(Reverb)];
+    all.extend(crate::effects::all());
+    all
 }
 
 macro_rules! plugin {
@@ -62,6 +65,8 @@ macro_rules! plugin {
         }
     };
 }
+
+pub(crate) use plugin;
 
 // ---------------------------------------------------------------------------------------------
 // Animated gain
@@ -104,6 +109,10 @@ pub enum BandKind {
     HighShelf,
     LowPass,
     HighPass,
+    /// 0 dB at `freq`, falling on both sides (width: `q`).
+    BandPass,
+    /// Silence at `freq` (width: `q`).
+    Notch,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -154,8 +163,19 @@ impl Biquad {
             ),
             BandKind::LowPass => ((1.0 - cos) / 2.0, 1.0 - cos, (1.0 - cos) / 2.0, 1.0 + alpha, -2.0 * cos, 1.0 - alpha),
             BandKind::HighPass => ((1.0 + cos) / 2.0, -(1.0 + cos), (1.0 + cos) / 2.0, 1.0 + alpha, -2.0 * cos, 1.0 - alpha),
+            BandKind::BandPass => (alpha, 0.0, -alpha, 1.0 + alpha, -2.0 * cos, 1.0 - alpha),
+            BandKind::Notch => (1.0, -2.0 * cos, 1.0, 1.0 + alpha, -2.0 * cos, 1.0 - alpha),
         };
         Biquad { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0 }
+    }
+
+    /// One sample through the filter, `z` its state ("transposed direct form II").
+    #[inline]
+    pub fn tick(&self, z: &mut [f32; 2], x: f32) -> f32 {
+        let y = self.b0 * x + z[0];
+        z[0] = self.b1 * x - self.a1 * y + z[1];
+        z[1] = self.b2 * x - self.a2 * y;
+        y
     }
 
     /// Amplitude response (dB) at frequency `freq`.
@@ -259,7 +279,7 @@ impl AudioProcessor for EqProc {
 // ---------------------------------------------------------------------------------------------
 // Dynamics
 
-fn time_coef(ms: f32, sample_rate: u32) -> f32 {
+pub(crate) fn time_coef(ms: f32, sample_rate: u32) -> f32 {
     (-1.0 / (ms.max(0.01) * 0.001 * sample_rate as f32)).exp()
 }
 

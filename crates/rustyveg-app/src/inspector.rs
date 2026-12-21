@@ -1266,12 +1266,14 @@ pub(crate) fn fx_target(st: &State) -> Option<FxTarget> {
     let p = &st.doc.project;
     let exists = |t: &FxTarget| match *t {
         FxTarget::Event(id) => edit::video_event(p, id).is_some(),
+        FxTarget::AudioEvent(id) => edit::audio_event(p, id).is_some(),
         FxTarget::VideoTrack(id) => p.video_tracks.iter().any(|t| t.id == id),
         FxTarget::AudioTrack(id) => p.audio_tracks.iter().any(|t| t.id == id),
         FxTarget::VideoOutput | FxTarget::Master => true,
     };
     st.fx_target.filter(exists).or_else(|| match (st.selection.as_slice(), st.selected_track) {
         ([id], _) if edit::video_event(p, *id).is_some() => Some(FxTarget::Event(*id)),
+        ([id], _) if edit::audio_event(p, *id).is_some() => Some(FxTarget::AudioEvent(*id)),
         ([], Some((Kind::Video, i))) => p.video_tracks.get(i).map(|t| FxTarget::VideoTrack(t.id)),
         ([], Some((Kind::Audio, i))) => p.audio_tracks.get(i).map(|t| FxTarget::AudioTrack(t.id)),
         _ => None,
@@ -1303,6 +1305,7 @@ pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
     let p = &mut st.doc.project;
     let t_start = match target {
         FxTarget::Event(id) => edit::video_event(p, id).map_or(Time::ZERO, |e| e.start),
+        FxTarget::AudioEvent(id) => edit::audio_event(p, id).map_or(Time::ZERO, |e| e.start),
         _ => Time::ZERO,
     };
     let (title, chain, kind, t, salt) = match target {
@@ -1311,6 +1314,12 @@ pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
             let Some(e) = edit::video_event_mut(p, id) else { return };
             let local = (cursor - e.start).max(Time::ZERO).min(e.length);
             (format!("🎞 {name}"), &mut e.fx, ChainKind::Video, local, "fxp_ev")
+        }
+        FxTarget::AudioEvent(id) => {
+            let name = edit::audio_event(p, id).and_then(|e| p.media_item(e.media)).map_or("?".to_owned(), |m| m.name.clone());
+            let Some(e) = edit::audio_event_mut(p, id) else { return };
+            let local = (cursor - e.start).max(Time::ZERO).min(e.length);
+            (format!("🔊 {name}"), &mut e.fx, ChainKind::Audio, local, "fxp_aev")
         }
         FxTarget::VideoTrack(id) => {
             let Some((i, tr)) = p.video_tracks.iter_mut().enumerate().find(|(_, t)| t.id == id) else { return };
@@ -1332,6 +1341,7 @@ pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
     ui.add_space(4.0);
     let (start, framed_from) = match target {
         FxTarget::Event(_) => (t_start, rveg_engine::framed_from(&rt, chain)),
+        FxTarget::AudioEvent(_) => (t_start, chain.len()),
         _ => (Time::ZERO, chain.len()),
     };
     let tools = matches!(kind, ChainKind::Video).then(|| ChainTools {

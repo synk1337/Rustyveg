@@ -7,10 +7,15 @@
 //!   effects), exposed as plug-ins;
 //! - [`fx`]: track effects (gain, equalizer, compressor, noise gate, delay, reverb), split into
 //!   a *plug-in* (declared parameters) and a *processor* (DSP state), like the CLAP/VST3
-//!   standards.
+//!   standards;
+//! - [`effects`]: the library's other effects (filters, restoration, dynamics, modulation,
+//!   character, pitch, stereo);
+//! - [`presets`]: ready-made chains (telephone, radio, robot voice…) and what each effect does.
 
 pub mod buffer;
+pub mod effects;
 pub mod fx;
+pub mod presets;
 pub mod source;
 pub mod wav;
 

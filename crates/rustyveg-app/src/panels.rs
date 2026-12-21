@@ -2,7 +2,7 @@
 //! Everything can be dragged onto the timeline. Each one is a dockable tab (see `dock`).
 
 use rveg_core::i18n::{n_, tr};
-use rveg_core::{PluginInfo, PluginRef, Time, tr, trn};
+use rveg_core::{PluginInfo, PluginRef, Time, tr};
 use rveg_engine::edit;
 use rveg_engine::{Id, MediaSource};
 use eframe::egui::{self, Color32, RichText};
@@ -17,11 +17,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, tab: Tab) {
         Tab::Media => media(ui, st),
         Tab::Effects => crate::fx_library::show(ui, st),
         Tab::Transitions => crate::library::show(ui, st),
-        Tab::AudioFx => {
-            hint(ui, tr!("Drag an effect onto an audio track, or outside the tracks for the master bus."));
-            let infos: Vec<&'static PluginInfo> = st.rt.registry.audio_fx.iter().map(|f| f.info()).collect();
-            plugin_list(ui, &infos, Payload::AudioFx);
-        }
+        Tab::AudioFx => crate::audio_library::show(ui, st),
         _ => {}
     }
 }
@@ -29,28 +25,6 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, tab: Tab) {
 fn hint(ui: &mut egui::Ui, text: &str) {
     ui.label(RichText::new(text).size(11.5).color(Color32::GRAY));
     ui.add_space(4.0);
-}
-
-fn plugin_list(ui: &mut egui::Ui, infos: &[&'static PluginInfo], payload: fn(&'static str) -> Payload) {
-    let mut categories: Vec<&str> = infos.iter().map(|i| i.category).collect();
-    categories.dedup();
-    let mut seen = Vec::new();
-    for cat in categories {
-        if seen.contains(&cat) {
-            continue;
-        }
-        seen.push(cat);
-        ui.label(RichText::new(tr(cat)).strong().color(Color32::from_rgb(150, 170, 220)));
-        for info in infos.iter().filter(|i| i.category == cat) {
-            let id = egui::Id::unique(("plugin", info.id));
-            ui.dnd_drag_source(id, payload(info.id), |ui| {
-                ui.add(egui::Label::new(format!("  • {}", tr(info.name))).selectable(false));
-            })
-            .response
-            .on_hover_text(format!("{}\n{}", info.id, trn!("{n} parameter — drag it onto the timeline", "{n} parameters — drag it onto the timeline", info.params.len())));
-        }
-        ui.add_space(4.0);
-    }
 }
 
 fn media(ui: &mut egui::Ui, st: &mut State) {

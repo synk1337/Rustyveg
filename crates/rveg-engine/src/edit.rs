@@ -163,6 +163,9 @@ pub fn split(p: &mut Project, id: Id, t: Time) -> Vec<Id> {
             right.take_offset = e.source_time(local);
             right.fade_in = Fade::NONE;
             right.group = new_group.or(e.group);
+            let (l, r) = split_params(&e.fx, local);
+            e.fx = l;
+            right.fx = r;
             e.length = local;
             e.fade_out = Fade::NONE;
             let track = p.audio_tracks.iter_mut().find(|tr| tr.events.iter().any(|x| x.id == m)).expect("track");
@@ -235,6 +238,7 @@ fn trim_start_one(p: &mut Project, m: Id, new_start: Time, min_len: Time) {
         e.length = end - new_start;
     } else if let Some(e) = audio_event_mut(p, m) {
         e.take_offset = e.source_time(dt);
+        shift_params(&mut e.fx, Time::ZERO - dt);
         e.start = new_start;
         e.length = end - new_start;
     }

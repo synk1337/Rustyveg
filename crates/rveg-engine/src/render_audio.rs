@@ -1,4 +1,5 @@
-//! Block-based audio mixing: events → track FX → track volume/pan → master bus.
+//! Block-based audio mixing: events (their own FX, gain and fades) → track FX → track
+//! volume/pan → master bus.
 //!
 //! Unlike video, audio has state (reverb, compressor…): rendering is sequential and
 //! [`AudioRenderer::reset`] must be called on every playback jump.
@@ -25,8 +26,12 @@ pub struct AudioRenderer {
     format: (u32, usize),
     track_fx: Vec<Chain>,
     master_fx: Chain,
+        /// The chains of the events that have effects, by event.
+    event_fx: Vec<(Id, Chain)>,
     track_buf: AudioBuffer,
     event_buf: AudioBuffer,
+        /// An event's samples in the block, at the project's channels, for its effects.
+    clip_buf: AudioBuffer,
         /// Peaks measured since the last call to [`AudioRenderer::take_levels`].
     levels: Levels,
 }
@@ -76,6 +81,7 @@ fn layout_of(project: &Project) -> Vec<(Id, Vec<String>)> {
     let ids = |chain: &[PluginRef]| chain.iter().map(|r| r.plugin.clone()).collect();
     let mut l: Vec<_> = project.audio_tracks.iter().map(|t| (t.id, ids(&t.fx))).collect();
     l.push((Id(0), ids(&project.master_fx)));
+    l.extend(project.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| !e.fx.is_empty()).map(|e| (e.id, ids(&e.fx))));
     l
 }
 
@@ -96,6 +102,16 @@ impl AudioRenderer {
         };
         self.track_fx = project.audio_tracks.iter().map(|t| build(&t.fx)).collect();
         self.master_fx = build(&project.master_fx);
+        // An event keeps its processors (and their state) while its chain stays the same.
+        let mut old = std::mem::take(&mut self.event_fx);
+        let kept = |id: Id, chain: &[PluginRef]| self.layout.iter().any(|(i, l)| *i == id && l.iter().eq(chain.iter().map(|r| &r.plugin)));
+        for e in project.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| !e.fx.is_empty()) {
+            let procs = match old.iter().position(|(i, _)| *i == e.id).filter(|_| kept(e.id, &e.fx) && format == self.format) {
+                Some(i) => old.swap_remove(i).1,
+                None => build(&e.fx),
+            };
+            self.event_fx.push((e.id, procs));
+        }
         self.layout = layout;
         self.format = format;
     }
@@ -104,6 +120,7 @@ impl AudioRenderer {
     pub fn reset(&mut self) {
         self.track_fx.iter_mut().flatten().flatten().for_each(|p| p.reset());
         self.master_fx.iter_mut().flatten().for_each(|p| p.reset());
+        self.event_fx.iter_mut().flat_map(|(_, c)| c).flatten().for_each(|p| p.reset());
     }
 
         /// Peaks measured since the previous call (reset to zero).
@@ -197,8 +214,22 @@ impl AudioRenderer {
             Some(nx) => (event.end() - nx.start, nx.transition_curve.reciprocal()),
             None => (event.fade_out.length, event.fade_out.curve),
         };
+        // The event's sound in the block, at the project's channels (a mono source on all of
+        // them), through its own effects, which see the clip's time.
+        let channels = self.track_buf.channels();
+        let len = (to - from) as usize;
+        self.clip_buf.resize(channels, len);
+        for ch in 0..channels {
+            for i in 0..len {
+                self.clip_buf.channel_mut(ch)[i] = sample_at(&self.event_buf, ch.min(src_channels - 1), i);
+            }
+        }
+        if let Some((_, procs)) = self.event_fx.iter_mut().find(|(id, _)| *id == event.id) {
+            let ctx = AudioContext { sample_rate: sr, time: Time::from_samples(from - ev_start, sr) };
+            run_chain(rt, &event.fx, procs, &mut self.clip_buf, &ctx);
+        }
         let gain = db_to_gain(event.gain_db);
-        for i in 0..(to - from) as usize {
+        for i in 0..len {
             let local = Time::from_samples(from - ev_start + i as i64, sr);
             let mut g = gain;
             if local < fade_in_len {
@@ -209,10 +240,8 @@ impl AudioRenderer {
                 g *= 1.0 - fade_out_curve.shape(1.0 - remaining.seconds() / fade_out_len.seconds()) as f32;
             }
             let dst = (from - block_start) as usize + i;
-            for ch in 0..self.track_buf.channels() {
-                // Mono source → sent to all channels.
-                let sample = sample_at(&self.event_buf, ch.min(src_channels - 1), i);
-                self.track_buf.channel_mut(ch)[dst] += sample * g;
+            for ch in 0..channels {
+                self.track_buf.channel_mut(ch)[dst] += self.clip_buf.channel(ch)[i] * g;
             }
         }
     }
@@ -317,6 +346,29 @@ mod tests {
 
     fn peak(buf: &AudioBuffer, ch: usize, from: f64, to: f64) -> f32 {
         buf.channel(ch)[(from * SR as f64) as usize..(to * SR as f64) as usize].iter().fold(0.0, |m, x| m.max(x.abs()))
+    }
+
+    #[test]
+    fn a_clips_own_effects_act_on_it_alone_in_its_time() {
+        let (mut p, tone, _) = project();
+        let (a, b) = (p.new_id(), p.new_id());
+        // −12 dB at the clip's start, 0 dB one second into it: the clip's time, not the project's.
+        let ramp = rveg_core::Envelope::from_keys([rveg_core::Keyframe::at(0.0, -12.0f32, Curve::Linear), rveg_core::Keyframe::at(1.0, 0.0, Curve::Linear)]);
+        let gain = PluginRef::new("rveg.gain", values([("gain", rveg_core::ParamValue::Float(ramp))]));
+        p.audio_tracks[0].add(AudioEvent::new(a, tone, s(1.0), s(1.0)).with_fx(gain));
+        p.audio_tracks[0].add(AudioEvent::new(b, tone, s(2.5), s(0.5)));
+        let rt = Runtime::for_project(&p);
+        let out = render_audio(&p, &rt, Time::ZERO, s(3.0));
+        // At the clip's start, −12 dB of 0.5; near its end, almost 0.5; the other clip untouched.
+        assert!((peak(&out, 0, 1.0, 1.01) - 0.5 * 0.2512).abs() < 0.01, "{}", peak(&out, 0, 1.0, 1.01));
+        assert!((peak(&out, 0, 1.95, 1.99) - 0.5).abs() < 0.02);
+        assert!((peak(&out, 0, 2.6, 2.9) - 0.5).abs() < 2e-3);
+        // Played in blocks with a jump, the same sound (the renderer keeps the clip's processors).
+        let mut r = AudioRenderer::new();
+        let mut block = AudioBuffer::new(2, BLOCK);
+        r.render(&p, &rt, s(1.9).to_samples(SR), &mut block);
+        let reference = render_audio(&p, &rt, s(1.9), s(1.9) + Time::from_samples(BLOCK as i64, SR));
+        assert_eq!(block.channel(0), reference.channel(0));
     }
 
     #[test]

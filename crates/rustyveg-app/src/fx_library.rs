@@ -1416,7 +1416,7 @@ fn chain_of(st: &State, target: FxTarget) -> Option<(&Vec<PluginRef>, f32)> {
         }
         FxTarget::VideoTrack(id) => Some((&p.video_tracks.iter().find(|t| t.id == id)?.fx, project)),
         FxTarget::VideoOutput => Some((&p.video_output_fx, project)),
-        FxTarget::AudioTrack(_) | FxTarget::Master => None,
+        FxTarget::AudioEvent(_) | FxTarget::AudioTrack(_) | FxTarget::Master => None,
     }
 }
 
@@ -1426,7 +1426,7 @@ pub(crate) fn chain_of_mut(p: &mut Project, target: FxTarget) -> Option<&mut Vec
         FxTarget::Event(id) => Some(&mut edit::video_event_mut(p, id)?.fx),
         FxTarget::VideoTrack(id) => Some(&mut p.video_tracks.iter_mut().find(|t| t.id == id)?.fx),
         FxTarget::VideoOutput => Some(&mut p.video_output_fx),
-        FxTarget::AudioTrack(_) | FxTarget::Master => None,
+        FxTarget::AudioEvent(_) | FxTarget::AudioTrack(_) | FxTarget::Master => None,
     }
 }
 

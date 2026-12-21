@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod audio_library;
 mod color_ui;
 mod compositing_ui;
 mod crash;

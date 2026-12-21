@@ -36,7 +36,7 @@ mod commands;
 pub enum Payload {
     Media(Id),
     VideoFx(crate::fx_library::Pick),
-    AudioFx(&'static str),
+    AudioFx(crate::audio_library::Pick),
     Transition(crate::library::Pick),
 }
 
@@ -45,6 +45,8 @@ pub enum Payload {
 pub enum FxTarget {
     /// A video event.
     Event(Id),
+    /// An audio event.
+    AudioEvent(Id),
     VideoTrack(Id),
     AudioTrack(Id),
     /// The project's video output.
@@ -124,6 +126,9 @@ pub struct State {
     pub library: crate::library::Library,
     /// Video FX library: favorites, presets, thumbnails, the effect shown in the preview.
     pub fx_library: crate::fx_library::FxLibrary,
+    pub audio_library: crate::audio_library::AudioLibrary,
+        /// What the Audio FX library's ▶ asked to hear (the app plays it on a second output).
+    pub audition: Option<crate::audio_library::Audition>,
     /// Effects copied in the Effects panel (kept from one project to the next).
     pub fx_clipboard: Vec<rveg_core::PluginRef>,
     /// Blend mode hovered in a menu, shown by the preview.
@@ -177,6 +182,8 @@ impl State {
             trim_edge: None,
             library: Default::default(),
             fx_library: Default::default(),
+            audio_library: Default::default(),
+            audition: None,
             fx_clipboard: Vec::new(),
             tool: Tool::Normal,
             mode: Mode::Normal,
@@ -435,6 +442,9 @@ pub struct App {
     timeline: Timeline,
     preview: Preview,
     playback: Playback,
+        /// Second output for the Audio FX library's ▶ (opened the first time), and the project
+        /// it is playing.
+    listener: Option<(Playback, Arc<Project>)>,
     pancrop: PanCropEditor,
     dock: Dock,
     mixer: Mixer,
@@ -562,6 +572,7 @@ impl App {
             timeline: Timeline::default(),
             preview: Preview::new(&cc.egui_ctx, gpu.clone()),
             playback,
+            listener: None,
             pancrop: PanCropEditor::default(),
             // Automated checks always start from the default layout.
             dock: Dock::load(std::env::var_os("RUSTYVEG_CAPTURE").is_none()),
@@ -631,7 +642,10 @@ impl App {
     /// that blend mode, e.g. `blend:screen`), `blendhover:MODE` (the preview shows it, as if
     /// hovered), `trackmatte:N` (video track N, counted from 1, as the selected track's matte;
     /// `trackmatte:Nluma`, `!` at the end inverts it), `adjust` (an adjustment clip over the
-    /// region, above the selected track, selected). Paths must not contain spaces.
+    /// region, above the selected track, selected); audio: `audio:N` (the Nth audio clip
+    /// selected), `audiofx` (the Audio FX tab), `afind:TEXT` (its search, `_` for spaces),
+    /// `apreset:ID` (an audio preset or effect applied as a double-click would). Paths must not
+    /// contain spaces.
     fn with_setup(mut self, ctx: &egui::Context, setup: String) -> App {
         for token in setup.split_whitespace() {
             let (k, v) = token.split_once(':').unwrap_or((token, ""));
@@ -676,6 +690,18 @@ impl App {
                     });
                 }
                 "pczoom" => self.pancrop.capture.1 = v.parse().unwrap_or(1.0),
+                // audiofx: the Audio FX tab; afind:TEXT, its search; apreset:ID, that preset (or
+                // effect) applied as a double-click would, its chain shown in the Effects panel.
+                "audiofx" => self.st.show_tab(Tab::AudioFx),
+                "afind" => self.st.audio_library.set_search(v),
+                "apreset" => {
+                    let chain = match rveg_audio::presets::AUDIO_PRESETS.iter().find(|p| p.id == v) {
+                        Some(preset) => preset.plugins(),
+                        None => self.st.rt.registry.audio_fx(v).map(|f| vec![rveg_core::PluginRef::with_defaults(f.info())]).unwrap_or_default(),
+                    };
+                    let target = crate::audio_library::target(&self.st);
+                    crate::audio_library::apply(&mut self.st, &target, &crate::audio_library::Pick { chain, name: v.to_owned() });
+                }
                 "props" => self.st.show_tab(Tab::Project),
                 "inspector" => self.st.show_tab(Tab::Properties),
                 "fx" => self.st.show_tab(Tab::Fx),
@@ -1041,6 +1067,46 @@ impl App {
         self.st.cursor = from;
         self.st.cursor_moved = false;
         self.loop_region = self.st.region.is_some_and(|(a, b)| from >= a && from <= b);
+    }
+
+    /// Plays what the Audio FX library's ▶ asked for on the second output, stopping the
+    /// timeline's playback; stops it after its few seconds, when ▶ is clicked again, or when the
+    /// timeline plays.
+    fn listen(&mut self, ctx: &egui::Context) {
+        let started = self.listener.as_ref().is_some_and(|(_, p)| self.st.audition.as_ref().is_some_and(|a| Arc::ptr_eq(p, &a.project)));
+        let asked = self.st.audition.as_ref().filter(|_| !started).map(|a| (a.project.clone(), a.rt.clone(), a.from));
+        if let Some((asked, rt, from)) = asked {
+            if self.playback.is_playing() {
+                self.toggle_play();
+            }
+            let rt = rt.unwrap_or_else(|| self.st.rt.clone());
+            match &mut self.listener {
+                Some((player, project)) => {
+                    player.update(asked.clone(), rt);
+                    *project = asked;
+                }
+                None => self.listener = Some((Playback::new(asked.clone(), rt), asked)),
+            }
+            if let Some((player, _)) = &mut self.listener {
+                player.play(from);
+            }
+            ctx.request_repaint();
+            return;
+        }
+        // Playing: until its end, or until the timeline plays.
+        if let (Some(a), Some((player, _))) = (&self.st.audition, &self.listener) {
+            if self.playback.is_playing() || !player.is_playing() || player.position() >= a.until {
+                self.st.audition = None;
+            }
+            ctx.request_repaint();
+        }
+        if self.st.audition.is_none() {
+            if let Some((player, _)) = &mut self.listener {
+                if player.is_playing() {
+                    player.stop();
+                }
+            }
+        }
     }
 
     /// J / L: starts in that direction, or speeds up if already going that way (×1, ×2, ×4, ×8).
@@ -1815,6 +1881,7 @@ impl eframe::App for App {
             let mut show = |ui: &mut egui::Ui, tab: Tab| panels.show(ui, tab);
             self.dock.floating_windows(&ctx, &mut show);
         }
+        self.listen(&ctx);
         // Playback asked by a panel (preview of a transition).
         if std::mem::take(&mut self.st.play) {
             self.playback.stop();
