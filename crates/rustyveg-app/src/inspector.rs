@@ -126,8 +126,31 @@ struct Eyedropper<'a> {
 /// effect).
 fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: FrameRate, mut dropper: Option<Eyedropper>) -> bool {
     let mut changed = false;
+    let sections = rveg_video::fx::sections(info.id);
     grid(ui, info.id, |ui| {
-        for spec in info.params.iter().chain(extra) {
+        let mut folded = false;
+        for (k, spec) in info.params.iter().chain(extra).enumerate() {
+            // A section of the settings: its heading folds it (open while one of its settings is
+            // changed, until folded); the settings every plug-in has stay out of it.
+            if let Some((_, heading)) = sections.iter().find(|(first, _)| *first == spec.id) {
+                let end = sections.iter().filter_map(|(first, _)| info.params.iter().position(|s| s.id == *first)).filter(|&i| i > k).min().unwrap_or(info.params.len());
+                let used = info.params[k..end].iter().any(|s| values.get(s.id).is_some_and(|v| *v != s.default_value()));
+                let id = ui.make_persistent_id((info.id, *heading));
+                let open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(used);
+                let arrow = if open { "▾" } else { "▸" };
+                let head = ui.add(egui::Label::new(egui::RichText::new(format!("{arrow} {}", i18n::tr(heading))).strong()).sense(egui::Sense::click()));
+                if head.on_hover_text(tr!("Click to fold or unfold")).clicked() {
+                    ui.data_mut(|d| d.insert_temp(id, !open));
+                }
+                ui.end_row();
+                folded = !open;
+            }
+            if k == info.params.len() {
+                folded = false;
+            }
+            if folded {
+                continue;
+            }
             ui.label(i18n::tr(spec.label));
             // We work on a copy: displaying a setting never modifies the project (a missing
             // or corrupted value equals the default; it is only written if the user changes it).

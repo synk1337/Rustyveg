@@ -20,6 +20,7 @@ pub mod registry;
 pub mod render_audio;
 pub mod render_video;
 pub mod runtime;
+pub mod subtitles;
 pub mod track;
 
 pub use document::{Document, History};

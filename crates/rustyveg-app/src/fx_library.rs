@@ -362,6 +362,13 @@ impl FxLibrary {
                         }
                         // A title: written on a clip of its own, over the picture.
                         let titled = is_title(&job.chain);
+                        // An animated title: at a moment of a short clip where it shows how it
+                        // moves (half typed, its letters on their way).
+                        let shows = job.chain.first().filter(|_| titled).and_then(|(f, v, _)| rveg_video::title::showcase(&Params::new(f.info().params, v)));
+                        let fx_ctx = match shows {
+                            Some(t) => FxContext { time: Time::from_seconds(t), length: Some(Time::from_seconds(4.0)), ..fx_ctx },
+                            None => fx_ctx,
+                        };
                         let mut frame = if titled { Frame::filled(source.width(), source.height(), Rgba::TRANSPARENT) } else { source.clone() };
                         // An effect that cleans (noise reduction): grain first, for it to take away.
                         if job.chain.iter().any(|(f, ..)| f.cleans()) {
@@ -1549,6 +1556,12 @@ fn title_boxes(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, l
     // Placed in a frame 1000 pixels high: the map's unit is the frame's height.
     const H: f32 = 1000.0;
     let w = (aspect * H).round().max(1.0);
+    // The length its chain plays over (a rolling title crosses the frame over it).
+    let length = match target {
+        FxTarget::Event(id) => edit::video_event(&st.doc.project, id).map(|e| e.length),
+        FxTarget::VideoOutput => Some(st.doc.project.duration()),
+        _ => None,
+    };
     let titles: Vec<(usize, &'static str, rveg_video::title::Placement, String, [f32; 2])> = chain
         .iter()
         .enumerate()
@@ -1556,7 +1569,7 @@ fn title_boxes(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, l
         .filter_map(|(i, f)| {
             let info = st.rt.registry.info(&f.plugin)?;
             let p = Params::new(info.params, &f.params);
-            let at = rveg_video::title::placement(&p, local, w as u32, H as u32);
+            let at = rveg_video::title::placement(&p, local, length, w as u32, H as u32);
             Some((i, info.name, at, p.text("text").to_owned(), [p.float("center_x", local), p.float("center_y", local)]))
         })
         .collect();

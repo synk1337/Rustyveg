@@ -320,6 +320,15 @@ fn ready_window((_, kind, invert, [x, y, width, height, soft]): &(&str, WindowKi
     Window { invert: *invert, shape: rveg_core::Envelope::constant(shape), ..Window::new(*kind) }
 }
 
+/// The sections an effect's settings are folded in: the parameter each starts with and its
+/// heading (most effects have none).
+pub fn sections(plugin: &str) -> &'static [(&'static str, &'static str)] {
+    match plugin {
+        "rveg.title" => crate::title::SECTIONS,
+        _ => &[],
+    }
+}
+
 /// The effect `info` with its default values, ready to be added to a chain: with its mask if
 /// it works on an area ([`EFFECT_MASKS`]: a patch covers what is inside it).
 pub fn ready_plugin(info: &'static PluginInfo) -> PluginRef {
@@ -772,7 +781,21 @@ pub const FX_PRESETS: &[FxPreset] = &[
     FxPreset {
         id: "fxpreset.title_typewriter",
         name: n_("Typewriter"),
-        chain: &[("rveg.title", &[("text", Text(n_("Typed words"))), ("font", Text("Courier New")), ("weight", Choice(3)), ("size", Float(7.0)), ("color", Color([0.12, 0.12, 0.12, 1.0])), ("box", Color([0.96, 0.94, 0.88, 1.0])), ("box_round", Float(6.0))])],
+        chain: &[(
+            "rveg.title",
+            &[
+                ("text", Text(n_("Typed words"))),
+                ("font", Text("Courier New")),
+                ("weight", Choice(3)),
+                ("size", Float(7.0)),
+                ("color", Color([0.12, 0.12, 0.12, 1.0])),
+                ("box", Color([0.96, 0.94, 0.88, 1.0])),
+                ("box_round", Float(6.0)),
+                ("anim_in", Choice(1)),
+                ("in_duration", Float(1.5)),
+                ("cursor", Toggle(true)),
+            ],
+        )],
     },
     FxPreset { id: "fxpreset.title_handwritten", name: n_("Handwritten"), chain: &[("rveg.title", &[("text", Text(n_("A handwritten note"))), ("font", Text("Segoe Script")), ("weight", Choice(3)), ("size", Float(9.0)), ("shadow", Float(40.0))])] },
     FxPreset {
@@ -785,7 +808,7 @@ pub const FX_PRESETS: &[FxPreset] = &[
     },
     FxPreset {
         id: "fxpreset.title_sticker",
-        name: n_("Sticker"),
+        name: n_("Sticker text"),
         chain: &[(
             "rveg.title",
             &[("text", Text(n_("WOW!"))), ("weight", Choice(8)), ("size", Float(15.0)), ("angle", Float(-6.0)), ("color", Color([1.0, 0.84, 0.1, 1.0])), ("outline", Float(14.0)), ("outline_color", Color([1.0, 1.0, 1.0, 1.0])), ("shadow", Float(55.0)), ("shadow_distance", Float(6.0)), ("shadow_softness", Float(4.0))],
@@ -793,6 +816,120 @@ pub const FX_PRESETS: &[FxPreset] = &[
     },
     FxPreset { id: "fxpreset.title_elegant", name: n_("Elegant serif"), chain: &[("rveg.title", &[("text", Text(n_("An elegant title"))), ("font", Text("Georgia")), ("weight", Choice(3)), ("italic", Toggle(true)), ("size", Float(10.0)), ("shadow", Float(30.0))])] },
     FxPreset { id: "fxpreset.title_behind", name: n_("Title behind the subject"), chain: &[("rveg.title", &[("text", Text(n_("BEHIND"))), ("weight", Choice(8)), ("size", Float(30.0)), ("draw", Choice(2))])] },
+    // Animated titles: letters, words or lines that come in, go out, keep moving or light up.
+    FxPreset {
+        id: "fxpreset.title_fade_letters",
+        name: n_("Letters fade in"),
+        chain: &[("rveg.title", &[("text", Text(n_("Letter by letter"))), ("weight", Choice(2)), ("size", Float(10.0)), ("anim_in", Choice(2)), ("in_duration", Float(1.5)), ("anim_out", Choice(2)), ("out_duration", Float(0.8)), ("shadow", Float(30.0))])],
+    },
+    FxPreset {
+        id: "fxpreset.title_rising_words",
+        name: n_("Rising words"),
+        chain: &[("rveg.title", &[("text", Text(n_("Words rise into place"))), ("size", Float(9.0)), ("anim_in", Choice(3)), ("anim_by", Choice(1)), ("in_duration", Float(1.2)), ("anim_out", Choice(3)), ("shadow", Float(35.0))])],
+    },
+    FxPreset {
+        id: "fxpreset.title_pop_letters",
+        name: n_("Pop-up letters"),
+        chain: &[(
+            "rveg.title",
+            &[("text", Text(n_("POP UP"))), ("weight", Choice(8)), ("size", Float(16.0)), ("color", Color([1.0, 0.84, 0.1, 1.0])), ("outline", Float(10.0)), ("anim_in", Choice(5)), ("in_duration", Float(0.9)), ("anim_overlap", Float(50.0)), ("anim_out", Choice(5)), ("out_duration", Float(0.5))],
+        )],
+    },
+    FxPreset {
+        id: "fxpreset.title_slam",
+        name: n_("Slam"),
+        chain: &[(
+            "rveg.title",
+            &[("text", Text(n_("BOOM"))), ("font", Text("Impact")), ("weight", Choice(3)), ("size", Float(24.0)), ("anim_in", Choice(6)), ("anim_by", Choice(1)), ("in_duration", Float(0.35)), ("shadow", Float(70.0)), ("shadow_distance", Float(4.0)), ("shadow_softness", Float(10.0))],
+        )],
+    },
+    FxPreset {
+        id: "fxpreset.title_spin_letters",
+        name: n_("Spinning letters"),
+        chain: &[("rveg.title", &[("text", Text(n_("Spin around"))), ("weight", Choice(6)), ("size", Float(11.0)), ("anim_in", Choice(7)), ("in_duration", Float(1.2)), ("anim_out", Choice(7)), ("out_duration", Float(0.8))])],
+    },
+    FxPreset {
+        id: "fxpreset.title_drop_letters",
+        name: n_("Falling letters"),
+        chain: &[("rveg.title", &[("text", Text(n_("Drop in"))), ("weight", Choice(8)), ("size", Float(15.0)), ("anim_in", Choice(4)), ("in_duration", Float(1.4)), ("anim_out", Choice(4)), ("out_duration", Float(1.0)), ("shadow", Float(40.0))])],
+    },
+    FxPreset {
+        id: "fxpreset.title_together",
+        name: n_("Letters come together"),
+        chain: &[("rveg.title", &[("text", Text(n_("TOGETHER"))), ("weight", Choice(2)), ("size", Float(9.0)), ("tracking", Float(40.0)), ("anim_in", Choice(8)), ("in_duration", Float(1.6)), ("anim_overlap", Float(100.0)), ("anim_out", Choice(8)), ("out_duration", Float(1.0))])],
+    },
+    FxPreset {
+        id: "fxpreset.title_decode",
+        name: n_("Decode"),
+        chain: &[(
+            "rveg.title",
+            &[
+                ("text", Text(n_("ACCESS GRANTED"))),
+                ("font", Text("Consolas")),
+                ("weight", Choice(6)),
+                ("size", Float(9.0)),
+                ("color", Color([0.45, 1.0, 0.55, 1.0])),
+                ("glow", Float(45.0)),
+                ("glow_color", Color([0.2, 1.0, 0.35, 1.0])),
+                ("anim_in", Choice(9)),
+                ("in_duration", Float(1.6)),
+                ("anim_overlap", Float(80.0)),
+            ],
+        )],
+    },
+    FxPreset {
+        id: "fxpreset.title_terminal",
+        name: n_("Terminal"),
+        chain: &[(
+            "rveg.title",
+            &[("text", Text(n_("> hello, world"))), ("font", Text("Consolas")), ("weight", Choice(3)), ("size", Float(7.0)), ("align", Choice(0)), ("color", Color([0.6, 1.0, 0.6, 1.0])), ("anim_in", Choice(1)), ("in_duration", Float(1.8)), ("cursor", Toggle(true)), ("box", Color([0.02, 0.05, 0.03, 0.85])), ("box_round", Float(10.0))],
+        )],
+    },
+    FxPreset { id: "fxpreset.title_wave", name: n_("Wavy text"), chain: &[("rveg.title", &[("text", Text(n_("Making waves"))), ("weight", Choice(6)), ("size", Float(12.0)), ("color", Color([0.55, 0.9, 1.0, 1.0])), ("letters_loop", Choice(1)), ("shadow", Float(35.0))])] },
+    FxPreset {
+        id: "fxpreset.title_bounce",
+        name: n_("Bouncing letters"),
+        chain: &[("rveg.title", &[("text", Text(n_("Boing boing"))), ("weight", Choice(8)), ("size", Float(13.0)), ("color", Color([1.0, 0.5, 0.75, 1.0])), ("outline", Float(8.0)), ("outline_color", Color([1.0, 1.0, 1.0, 1.0])), ("letters_loop", Choice(2))])],
+    },
+    FxPreset {
+        id: "fxpreset.title_shaky",
+        name: n_("Shaky text"),
+        chain: &[("rveg.title", &[("text", Text(n_("SCARY"))), ("font", Text("Impact")), ("weight", Choice(3)), ("size", Float(18.0)), ("color", Color([0.85, 0.08, 0.08, 1.0])), ("letters_loop", Choice(3)), ("loop_amount", Float(140.0)), ("glow", Float(35.0)), ("glow_color", Color([0.0, 0.0, 0.0, 1.0]))])],
+    },
+    FxPreset {
+        id: "fxpreset.title_flicker",
+        name: n_("Flickering neon"),
+        chain: &[(
+            "rveg.title",
+            &[("text", Text(n_("OPEN LATE"))), ("weight", Choice(2)), ("size", Float(14.0)), ("color", Color([0.85, 0.97, 1.0, 1.0])), ("glow", Float(95.0)), ("glow_size", Float(30.0)), ("glow_color", Color([0.1, 0.7, 1.0, 1.0])), ("letters_loop", Choice(4))],
+        )],
+    },
+    FxPreset {
+        id: "fxpreset.title_karaoke",
+        name: n_("Karaoke"),
+        chain: &[("rveg.title", &[("text", Text(n_("Sing along with every word"))), ("weight", Choice(6)), ("size", Float(6.5)), ("center_y", Float(36.0)), ("outline", Float(10.0)), ("highlight", Choice(2)), ("highlight_color", Color([0.25, 0.85, 1.0, 1.0]))])],
+    },
+    FxPreset {
+        id: "fxpreset.title_word_captions",
+        name: n_("Word-by-word captions"),
+        chain: &[(
+            "rveg.title",
+            &[("text", Text(n_("EVERY WORD LIGHTS UP"))), ("weight", Choice(8)), ("size", Float(8.0)), ("center_y", Float(28.0)), ("outline", Float(12.0)), ("highlight", Choice(1)), ("highlight_color", Color([0.45, 1.0, 0.2, 1.0])), ("anim_in", Choice(5)), ("anim_by", Choice(1)), ("in_duration", Float(0.6))],
+        )],
+    },
+    FxPreset {
+        id: "fxpreset.title_credits",
+        name: n_("End credits"),
+        chain: &[("rveg.title", &[("text", Text(n_("Directed by\nYour Name\n\nMusic by\nSomeone Else\n\nThank you for watching"))), ("size", Float(5.0)), ("leading", Float(130.0)), ("roll", Choice(1)), ("shadow", Float(40.0))])],
+    },
+    FxPreset {
+        id: "fxpreset.title_crawl",
+        name: n_("News crawl"),
+        chain: &[(
+            "rveg.title",
+            &[("text", Text(n_("Breaking news: this ticker crosses the screen over its clip"))), ("weight", Choice(6)), ("size", Float(5.0)), ("center_y", Float(42.0)), ("roll", Choice(2)), ("box", Color([0.72, 0.06, 0.08, 0.95])), ("box_margin", Float(50.0)), ("box_round", Float(0.0))],
+        )],
+    },
     // Repair.
     FxPreset { id: "fxpreset.timelapse_flicker", name: n_("Time-lapse flicker"), chain: &[("rveg.deflicker", &[("frames", Float(6.0)), ("area", Choice(1))])] },
     FxPreset { id: "fxpreset.flickering_lights", name: n_("Flickering lights"), chain: &[("rveg.deflicker", &[("frames", Float(2.0))])] },
@@ -1851,6 +1988,11 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), FX_PRESETS.len());
+        // Two tiles of the library never share a name.
+        let mut names: Vec<_> = FX_PRESETS.iter().map(|p| p.name).collect();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), FX_PRESETS.len(), "two presets share a name");
         for (id, ..) in PRESET_MASKS {
             let preset = FX_PRESETS.iter().find(|p| p.id == *id).unwrap_or_else(|| panic!("{id}"));
             assert_eq!(preset.plugins()[0].mask.len(), 1, "{id}");

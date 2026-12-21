@@ -161,6 +161,10 @@ msgstr "60 fps"
 msgid "8-bit"
 msgstr "8 bits"
 
+#: crates/rveg-video/src/fx.rs
+msgid "> hello, world"
+msgstr "> hola, mundo"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "Pan/Crop, efectos y corrección de color de un clip: sus iconos arriba a la derecha (paneles «Pan/Crop», «Efectos», «Color»)"
@@ -208,6 +212,10 @@ msgstr "Un cielo, el suelo: se corrige el lado de la flecha, con una transición
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A strip, a frame"
 msgstr "Una franja, un marco"
+
+#: crates/rveg-video/src/fx.rs
+msgid "ACCESS GRANTED"
+msgstr "ACCESO CONCEDIDO"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift."
@@ -521,7 +529,7 @@ msgstr "Animar"
 msgid "Animate window"
 msgstr "Animar ventana"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Animation"
 msgstr "Animación"
 
@@ -697,6 +705,10 @@ msgstr "DETRÁS"
 msgid "BIG TITLE"
 msgstr "GRAN TÍTULO"
 
+#: crates/rveg-video/src/fx.rs
+msgid "BOOM"
+msgstr "BUM"
+
 #: crates/rveg-audio/src/source.rs
 msgid "BPM"
 msgstr "BPM"
@@ -728,6 +740,10 @@ msgstr "Margen del fondo"
 #: crates/rveg-video/src/title.rs
 msgid "Background roundness"
 msgstr "Redondeo del fondo"
+
+#: crates/rveg-video/src/title.rs
+msgid "Backward"
+msgstr "Hacia atrás"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Barn doors"
@@ -877,6 +893,10 @@ msgstr "Salida desenfocada"
 msgid "Blur the background"
 msgstr "Desenfocar el fondo"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Boing boing"
+msgstr "Boing boing"
+
 #: crates/rveg-video/src/particles.rs
 msgid "Bokeh"
 msgstr "Bokeh"
@@ -945,7 +965,7 @@ msgstr "Inferior derecha Y"
 msgid "Bottom right corner"
 msgstr "Esquina inferior derecha"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Bounce"
 msgstr "Rebote"
 
@@ -958,6 +978,10 @@ msgid "Bounce from the left"
 msgstr "Rebote desde la izquierda"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Bouncing letters"
+msgstr "Letras que rebotan"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Bouncy sticker"
 msgstr "Pegatina que rebota"
 
@@ -968,6 +992,10 @@ msgstr "Título saltarín"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Break up the whole group"
 msgstr "Disolver todo el grupo"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Breaking news: this ticker crosses the screen over its clip"
+msgstr "Última hora: esta cinta cruza la pantalla durante su clip"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Breathe"
@@ -1297,6 +1325,10 @@ msgstr "Haz clic en la vista previa en el color que quieres tomar."
 msgid "Click the “fx” icon of a video event, or the FX button of a track or of a mixer channel: its effects show here."
 msgstr "Haz clic en el icono «fx» de un evento de vídeo, o en el botón FX de una pista o de un canal del mezclador: sus efectos aparecen aquí."
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Click to fold or unfold"
+msgstr "Haz clic para plegar o desplegar"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr "Clic: dividir bajo el ratón · arrastrar: dividir ahí y quitar lo que cubre el ratón, a cualquier lado."
@@ -1497,6 +1529,10 @@ msgstr "Colores"
 msgid "Columns"
 msgstr "Columnas"
 
+#: crates/rveg-video/src/title.rs
+msgid "Comes in"
+msgstr "Entrada"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Comic book"
 msgstr "Cómic"
@@ -1516,6 +1552,10 @@ msgstr "Impresión de cómic"
 #: crates/rveg-video/src/fx.rs
 msgid "Comic strip"
 msgstr "Tira cómica"
+
+#: crates/rveg-video/src/title.rs
+msgid "Coming in duration"
+msgstr "Duración de la entrada"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Common ▾"
@@ -1649,7 +1689,7 @@ msgstr "Corregir o completar una traducción en GitHub"
 msgid "Could not check for updates: {error}"
 msgstr "No se pudo buscar actualizaciones: {error}"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Could not open {path}: {error}"
 msgstr "No se pudo abrir {path}: {error}"
 
@@ -1664,6 +1704,10 @@ msgstr "No se pudo iniciar el instalador: {error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "Could not update: {error}"
 msgstr "No se pudo actualizar: {error}"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Could not write {path}: {error}"
+msgstr "No se pudo escribir {path}: {error}"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Couldn't export the LUT: {error}"
@@ -1684,6 +1728,14 @@ msgstr "Desfile de portadas"
 #: crates/rveg-video/src/repair.rs
 msgid "Cover with"
 msgstr "Cubrir con"
+
+#: crates/rveg-video/src/title.rs
+msgid "Crawl (to the left)"
+msgstr "Desplazamiento (hacia la izquierda)"
+
+#: crates/rveg-video/src/title.rs
+msgid "Credits (upward)"
+msgstr "Créditos (hacia arriba)"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Crisp detail"
@@ -1740,6 +1792,10 @@ msgstr "Página enrollada desde arriba a la izquierda"
 #: crates/rustyveg-app/src/app.rs
 msgid "Current project: {width}×{height} at {fps} fps."
 msgstr "Proyecto actual: {width}×{height} a {fps} fps."
+
+#: crates/rveg-video/src/title.rs
+msgid "Current word"
+msgstr "Palabra actual"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Cursor and region"
@@ -1844,6 +1900,10 @@ msgstr "Píxeles muertos"
 #: crates/rveg-video/src/time.rs
 msgid "Decay"
 msgstr "Atenuación"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Decode"
+msgstr "Descifrado"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Default layout\tAlt+D, D"
@@ -2008,6 +2068,24 @@ msgstr "Fundido a color"
 #: crates/rveg-video/src/transition.rs
 msgid "Dip to white"
 msgstr "Fundido a blanco"
+
+#: crates/rveg-video/src/fx.rs
+msgid ""
+"Directed by\n"
+"Your Name\n"
+"\n"
+"Music by\n"
+"Someone Else\n"
+"\n"
+"Thank you for watching"
+msgstr ""
+"Dirigido por\n"
+"Tu nombre\n"
+"\n"
+"Música de\n"
+"Otra persona\n"
+"\n"
+"Gracias por ver"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Direction"
@@ -2267,6 +2345,10 @@ msgstr "Humo a la deriva"
 msgid "Drip"
 msgstr "Goteo"
 
+#: crates/rveg-video/src/title.rs
+msgid "Drop"
+msgstr "Caída"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Drop in"
 msgstr "Caída"
@@ -2314,6 +2396,10 @@ msgstr "Dinámica"
 #: crates/rveg-audio/src/fx.rs
 msgid "EQ"
 msgstr "Ecualizador"
+
+#: crates/rveg-video/src/fx.rs
+msgid "EVERY WORD LIGHTS UP"
+msgstr "CADA PALABRA SE ILUMINA"
 
 #: crates/rveg-video/src/repair.rs
 msgid "Each region"
@@ -2430,6 +2516,10 @@ msgstr "Fin X"
 #: crates/rveg-video/src/generate.rs
 msgid "End Y"
 msgstr "Fin Y"
+
+#: crates/rveg-video/src/fx.rs
+msgid "End credits"
+msgstr "Créditos finales"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "End of project (Ctrl+End)"
@@ -2595,6 +2685,18 @@ msgstr "Exportar"
 msgid "Export finished in {secs} s ({engine}) → {path}"
 msgstr "Exportación terminada en {secs} s ({engine}) → {path}"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Export subtitles"
+msgstr "Exportar subtítulos"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Export subtitles…"
+msgstr "Exportar subtítulos…"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Export the title clips of the selected track (or of every track) as SubRip subtitles"
+msgstr "Exportar los clips de título de la pista seleccionada (o de todas) como subtítulos SubRip"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Export this grade as a LUT…"
 msgstr "Exportar esta corrección como LUT…"
@@ -2667,7 +2769,7 @@ msgstr "FX (abre el panel Efectos)"
 msgid "FX…"
 msgstr "FX…"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/title.rs
 msgid "Fade"
 msgstr "Fundido"
 
@@ -2726,6 +2828,10 @@ msgstr "Se desvanece suavemente y luego se acelera (predeterminado para el audio
 #: crates/rustyveg-app/src/app.rs
 msgid "Fades: pull the top corner of an event, then drag the yellow bar; right-click it: its curve"
 msgstr "Fundidos: tira de la esquina superior de un evento y arrastra la barra amarilla; clic derecho sobre ella: su curva"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Falling letters"
+msgstr "Letras que caen"
 
 #: crates/rveg-video/src/fx.rs
 msgid "False color infrared"
@@ -2871,13 +2977,17 @@ msgstr "Duración del destello"
 msgid "Flashes"
 msgstr "Destellos"
 
-#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs
 msgid "Flicker"
 msgstr "Parpadeo"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Flickering lights"
 msgstr "Luces que parpadean"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Flickering neon"
+msgstr "Neón parpadeante"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Flip"
@@ -2943,6 +3053,10 @@ msgstr "Formato"
 msgid "Format, frame rate, audio, output FX"
 msgstr "Formato, frecuencia de fotogramas, audio, FX de salida"
 
+#: crates/rveg-video/src/title.rs
+msgid "Forward"
+msgstr "En orden"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Four colors (CMYK)"
 msgstr "Cuatricromía (CMYK)"
@@ -2991,9 +3105,13 @@ msgstr "Desde negro"
 msgid "From black with a transition: drag one here from the “Transitions” panel"
 msgstr "Desde negro con una transición: arrastra una aquí desde el panel «Transiciones»"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "From the center"
 msgstr "Desde el centro"
+
+#: crates/rveg-video/src/title.rs
+msgid "From the edges"
+msgstr "Desde los bordes"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
@@ -3170,6 +3288,14 @@ msgstr "Ir a…"
 #: crates/rveg-video/src/fx.rs
 msgid "God rays"
 msgstr "Rayos crepusculares"
+
+#: crates/rveg-video/src/title.rs
+msgid "Goes out"
+msgstr "Salida"
+
+#: crates/rveg-video/src/title.rs
+msgid "Going out duration"
+msgstr "Duración de la salida"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Gold"
@@ -3481,9 +3607,13 @@ msgstr "Agudos: frecuencia"
 msgid "High: gain"
 msgstr "Agudos: ganancia"
 
-#: crates/rustyveg-app/src/layers_ui.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/title.rs
 msgid "Highlight"
 msgstr "Resaltado"
+
+#: crates/rveg-video/src/title.rs
+msgid "Highlight color"
+msgstr "Color de resaltado"
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/optics.rs
 msgid "Highlights"
@@ -3629,6 +3759,18 @@ msgstr "Importar archivos de medios"
 msgid "Import media…"
 msgstr "Importar medios…"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Import subtitles"
+msgstr "Importar subtítulos"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Import subtitles (SubRip or WebVTT) as title clips on a track of their own"
+msgstr "Importar subtítulos (SubRip o WebVTT) como clips de título en una pista propia"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Import subtitles…"
+msgstr "Importar subtítulos…"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Imported image"
 msgstr "Imagen importada"
@@ -3757,7 +3899,7 @@ msgstr "Su transparencia: donde tiene imagen"
 msgid "Jelly"
 msgstr "Gelatina"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
 msgid "Jitter"
 msgstr "Temblor"
 
@@ -3772,6 +3914,10 @@ msgstr "Avance lento hacia delante (recorte: borde derecho)"
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
 msgid "Kaleidoscope"
 msgstr "Caleidoscopio"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Karaoke"
+msgstr "Karaoke"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Keep one color"
@@ -3993,9 +4139,29 @@ msgstr "Destello de lente"
 msgid "Lens fringe"
 msgstr "Franja de color"
 
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
+msgid "Letter by letter"
+msgstr "Letra a letra"
+
 #: crates/rveg-video/src/title.rs
 msgid "Letter spacing"
 msgstr "Espaciado entre letras"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Letters come together"
+msgstr "Letras que se juntan"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Letters fade in"
+msgstr "Letras que aparecen"
+
+#: crates/rveg-video/src/title.rs
+msgid "Letters keep moving"
+msgstr "Las letras se mueven"
+
+#: crates/rveg-video/src/title.rs
+msgid "Letters so far"
+msgstr "Letras hasta ahora"
 
 #: crates/rveg-audio/src/source.rs
 msgid "Level"
@@ -4096,6 +4262,10 @@ msgstr "Como una copia con bleach bypass: colores apagados, contraste duro, aspe
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Limit the correction to an area; several windows add up"
 msgstr "Limitar la corrección a una zona; varias ventanas se suman"
+
+#: crates/rveg-video/src/title.rs
+msgid "Line by line"
+msgstr "Línea a línea"
 
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/title.rs
 msgid "Line spacing"
@@ -4308,6 +4478,10 @@ msgstr "Convertirla en predeterminada (T)"
 #: crates/rveg-audio/src/fx.rs
 msgid "Makeup gain"
 msgstr "Ganancia de compensación"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Making waves"
+msgstr "Haciendo olas"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Mandala"
@@ -4601,6 +4775,18 @@ msgstr "Subir (se aplica antes)"
 msgid "Move: drag the event (Shift: without snapping), also to another track"
 msgstr "Mover: arrastra el evento (Mayús: sin ajuste), también a otra pista"
 
+#: crates/rveg-video/src/title.rs
+msgid "Movement amount"
+msgstr "Amplitud del movimiento"
+
+#: crates/rveg-video/src/title.rs
+msgid "Movement speed"
+msgstr "Velocidad del movimiento"
+
+#: crates/rveg-video/src/title.rs
+msgid "Moves"
+msgstr "Animar"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Moving checkerboard"
 msgstr "Tablero en movimiento"
@@ -4700,6 +4886,10 @@ msgstr "Nuevo proyecto: importa medios o añade un generador (panel izquierdo)"
 #: crates/rustyveg-app/src/update.rs
 msgid "New version of Rustyveg"
 msgstr "Nueva versión de Rustyveg"
+
+#: crates/rveg-video/src/fx.rs
+msgid "News crawl"
+msgstr "Cinta de noticias"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Newspaper"
@@ -4842,6 +5032,14 @@ msgid "No room for a transition there"
 msgstr "No hay espacio para una transición ahí"
 
 #: crates/rustyveg-app/src/app/commands.rs
+msgid "No subtitles found in “{name}”"
+msgstr "No se encontraron subtítulos en «{name}»"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No title clips to export as subtitles"
+msgstr "No hay clips de título para exportar como subtítulos"
+
+#: crates/rustyveg-app/src/app/commands.rs
 msgid "No track above for these events"
 msgstr "No hay pista encima para estos eventos"
 
@@ -4869,7 +5067,7 @@ msgstr "Puerta de ruido"
 msgid "Noise reduction"
 msgstr "Reducción de ruido"
 
-#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "None"
 msgstr "Ninguno"
 
@@ -4928,6 +5126,10 @@ msgstr "Aceptar"
 #: crates/rveg-video/src/fx.rs
 msgid "OPEN"
 msgstr "ABIERTO"
+
+#: crates/rveg-video/src/fx.rs
+msgid "OPEN LATE"
+msgstr "ABIERTO HASTA TARDE"
 
 #: crates/rveg-video/src/fx.rs
 msgid "OUTLINED"
@@ -5087,7 +5289,7 @@ msgstr "Abrir…"
 msgid "Orbit"
 msgstr "Órbita"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Order"
 msgstr "Orden"
 
@@ -5163,6 +5365,10 @@ msgstr "Sobre la imagen"
 msgid "Overexposed"
 msgstr "Sobreexpuesto"
 
+#: crates/rveg-video/src/title.rs
+msgid "Overlap"
+msgstr "Superposición"
+
 #: crates/rveg-video/src/generate.rs
 msgid "Overlay"
 msgstr "Superponer"
@@ -5170,6 +5376,10 @@ msgstr "Superponer"
 #: crates/rveg-video/src/animate.rs
 msgid "Overshoot"
 msgstr "Rebasar"
+
+#: crates/rveg-video/src/fx.rs
+msgid "POP UP"
+msgstr "¡HOP!"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Page curl"
@@ -5479,6 +5689,10 @@ msgstr "Estampado de lunares"
 msgid "Polygon"
 msgstr "Polígono"
 
+#: crates/rveg-video/src/title.rs
+msgid "Pop"
+msgstr "Pop"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Pop art"
 msgstr "Pop art"
@@ -5494,6 +5708,10 @@ msgstr "Aparición pop"
 #: crates/rveg-video/src/fx.rs
 msgid "Pop-up caption"
 msgstr "Rótulo emergente"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Pop-up letters"
+msgstr "Letras emergentes"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Portable copy: opens the release page"
@@ -5827,7 +6045,7 @@ msgstr "Fuga arcoíris"
 msgid "Ramp 100 → 25%"
 msgstr "Rampa 100 → 25 %"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Random"
 msgstr "Aleatorio"
 
@@ -6347,7 +6565,7 @@ msgstr "Recortar con rizo"
 msgid "Ripples"
 msgstr "Ondas circulares"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
 msgid "Rise"
 msgstr "Subida"
 
@@ -6359,9 +6577,17 @@ msgstr "Sube suavemente y luego se acelera"
 msgid "Rises quickly, then eases off (default for audio)"
 msgstr "Sube rápido y luego se suaviza (predeterminado para el audio)"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Rising words"
+msgstr "Palabras que suben"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Rock"
 msgstr "Vaivén"
+
+#: crates/rveg-video/src/title.rs
+msgid "Roll"
+msgstr "Desplazamiento"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Rolling edit"
@@ -6430,6 +6656,10 @@ msgstr "Rustyveg — exportación {codec} ({output}): {width}×{height} a {fps} 
 #: crates/rustyveg-cli/src/main.rs
 msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {samples} subframes"
 msgstr "Rustyveg — {kind}: {width}×{height} a {fps} fps, {frames} fotogramas, {length} s, desenfoque de movimiento {samples} subfotogramas"
+
+#: crates/rveg-video/src/fx.rs
+msgid "SCARY"
+msgstr "TERROR"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "SDR output"
@@ -6526,6 +6756,10 @@ msgstr "Líneas de escaneo"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
 msgid "Scopes"
 msgstr "Monitores de vídeo"
+
+#: crates/rveg-video/src/title.rs
+msgid "Scramble"
+msgstr "Revuelto"
 
 #: crates/rveg-video/src/stylize.rs
 msgid "Scratches"
@@ -6719,6 +6953,10 @@ msgstr "Sombras, tonos medios y altas luces, en rangos ajustables"
 msgid "Shake"
 msgstr "Temblor"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Shaky text"
+msgstr "Texto tembloroso"
+
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Shape"
 msgstr "Forma"
@@ -6864,6 +7102,10 @@ msgid "Simple delay"
 msgstr "Retardo simple"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Sing along with every word"
+msgstr "Canta cada palabra"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Sink"
 msgstr "Hundirse"
 
@@ -6886,6 +7128,10 @@ msgstr "Solo tonos de piel"
 #: crates/rustyveg-app/src/update.rs
 msgid "Skip this version"
 msgstr "Omitir esta versión"
+
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
+msgid "Slam"
+msgstr "Golpe"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Slats"
@@ -7139,9 +7385,13 @@ msgstr "Acelera, ralentiza, congela o invierte el tiempo en el evento (−100 % 
 msgid "Spill removal"
 msgstr "Eliminación de derrame"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Spin"
 msgstr "Giro"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Spin around"
+msgstr "Da vueltas"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Spin in"
@@ -7162,6 +7412,10 @@ msgstr "Tarjeta giratoria"
 #: crates/rveg-video/src/transition.rs
 msgid "Spinning kaleidoscope"
 msgstr "Caleidoscopio giratorio"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Spinning letters"
+msgstr "Letras giratorias"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Spinning planet"
@@ -7207,7 +7461,7 @@ msgstr "Divide la vista previa: a la izquierda sin la corrección, a la derecha 
 msgid "Spotlight"
 msgstr "Foco"
 
-#: crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Spread"
 msgstr "Dispersión"
 
@@ -7287,6 +7541,10 @@ msgstr "Anchura estéreo"
 msgid "Sticker"
 msgstr "Pegatina"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Sticker text"
+msgstr "Texto de pegatina"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Stop (back to the start point)"
 msgstr "Detener (volver al punto de inicio)"
@@ -7363,7 +7621,7 @@ msgstr "Reducción de ruido intensa"
 msgid "Strong temporal noise reduction"
 msgstr "Reducción de ruido temporal fuerte"
 
-#: crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
+#: crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/title.rs
 msgid "Style"
 msgstr "Estilo"
 
@@ -7378,6 +7636,10 @@ msgstr "Estilizar"
 #: crates/rveg-video/src/fx.rs
 msgid "Subtitle"
 msgstr "Subtítulo"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Subtitles"
+msgstr "Subtítulos"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Subtle glitch"
@@ -7460,6 +7722,10 @@ msgid "TIMELINE TIME (S)"
 msgstr "TIEMPO EN LA LINEA DE TIEMPO (S)"
 
 #: crates/rveg-video/src/fx.rs
+msgid "TOGETHER"
+msgstr "JUNTOS"
+
+#: crates/rveg-video/src/fx.rs
 msgid "TOP TEXT"
 msgstr "TEXTO DE ARRIBA"
 
@@ -7494,6 +7760,10 @@ msgstr "Tempo"
 #: crates/rveg-video/src/repair.rs
 msgid "Temporal noise reduction"
 msgstr "Reducción de ruido temporal"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Terminal"
+msgstr "Terminal"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
 msgid "Text"
@@ -8121,9 +8391,13 @@ msgstr "Escribir el texto del título"
 msgid "Typed words"
 msgstr "Palabras tecleadas"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
 msgid "Typewriter"
 msgstr "Máquina de escribir"
+
+#: crates/rveg-video/src/title.rs
+msgid "Typing cursor"
+msgstr "Cursor de escritura"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Under the picture"
@@ -8453,6 +8727,10 @@ msgstr "Acuarela"
 msgid "Watercolor wash"
 msgstr "Aguada de acuarela"
 
+#: crates/rveg-video/src/title.rs
+msgid "Wave"
+msgstr "Ola"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Wave wipe"
 msgstr "Barrido ondulado"
@@ -8492,6 +8770,10 @@ msgstr "Longitud de onda"
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
 msgid "Waves"
 msgstr "Ondas"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Wavy text"
+msgstr "Texto ondulante"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Wavy wipe down"
@@ -8622,6 +8904,22 @@ msgstr "Salida en cortinilla"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "With audio"
 msgstr "Con audio"
+
+#: crates/rveg-video/src/title.rs
+msgid "Word by word"
+msgstr "Palabra a palabra"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Word-by-word captions"
+msgstr "Rótulos palabra a palabra"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Words rise into place"
+msgstr "Las palabras suben a su sitio"
+
+#: crates/rveg-video/src/title.rs
+msgid "Words so far"
+msgstr "Palabras hasta ahora"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Your caption here"
@@ -9424,6 +9722,18 @@ msgid "{n} style"
 msgid_plural "{n} styles"
 msgstr[0] "{n} estilo"
 msgstr[1] "{n} estilos"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "{n} subtitle exported to “{name}”"
+msgid_plural "{n} subtitles exported to “{name}”"
+msgstr[0] "{n} subtítulo exportado a «{name}»"
+msgstr[1] "{n} subtítulos exportados a «{name}»"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "{n} subtitle imported from “{name}”"
+msgid_plural "{n} subtitles imported from “{name}”"
+msgstr[0] "{n} subtítulo importado de «{name}»"
+msgstr[1] "{n} subtítulos importados de «{name}»"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "{n} track muted{others}"

@@ -2535,22 +2535,23 @@ fn fx_fill(@builtin(global_invocation_id) id: vec3<u32>) {
 
 // --- Titles (`title`) ----------------------------------------------------------------------
 
-/// Field cell (i, j) of a title (coverage, distance): outside, nothing and far (`title::texel`).
-/// Params from K: draw, code, field x0, y0, w, h, reach, outline width…
-fn title_texel(i: i32, j: i32) -> vec2<f32> {
+/// Field cell (i, j) of a title (coverage, distance, opacity, highlight): outside, nothing, far
+/// and no letter (`title::texel`). Params from K: draw, code, field x0, y0, w, h, reach, outline
+/// width…
+fn title_texel(i: i32, j: i32) -> vec4<f32> {
     let fw = i32(pf(K + 4u));
     let fh = i32(pf(K + 5u));
-    if (i < 0 || j < 0 || i >= fw || j >= fh) { return vec2<f32>(0.0, pf(K + 6u)); }
-    let o = 2u * u32(j * fw + i);
-    return vec2<f32>(T[o], T[o + 1u]);
+    if (i < 0 || j < 0 || i >= fw || j >= fh) { return vec4<f32>(0.0, pf(K + 6u), 0.0, 0.0); }
+    let o = 4u * u32(j * fw + i);
+    return vec4<f32>(T[o], T[o + 1u], T[o + 2u], T[o + 3u]);
 }
 
-fn title_mix(a: vec2<f32>, b: vec2<f32>, t: f32) -> vec2<f32> {
-    return vec2<f32>(a.x * (1.0 - t) + b.x * t, a.y * (1.0 - t) + b.y * t);
+fn title_mix(a: vec4<f32>, b: vec4<f32>, t: f32) -> vec4<f32> {
+    return a * (1.0 - t) + b * t;
 }
 
 /// The field between its cells, at (x, y) of the frame (`title::bilinear`).
-fn title_bilinear(x: f32, y: f32) -> vec2<f32> {
+fn title_bilinear(x: f32, y: f32) -> vec4<f32> {
     let gx = x - pf(K + 2u) - 0.5;
     let gy = y - pf(K + 3u) - 0.5;
     let fx = floor(gx);
@@ -2586,6 +2587,14 @@ fn title_layer(o: u32, a0: f32) -> vec4<f32> {
     return vec4<f32>(pf(K + o) * a, pf(K + o + 1u) * a, pf(K + o + 2u) * a, a);
 }
 
+/// The letters' color, toward the highlight's as much as they are lit (`title::fill_layer`).
+fn title_fill(lit: f32, a0: f32) -> vec4<f32> {
+    let c = vec4<f32>(pf(K + 8u), pf(K + 9u), pf(K + 10u), pf(K + 11u)) * (1.0 - lit)
+        + vec4<f32>(pf(K + 41u), pf(K + 42u), pf(K + 43u), pf(K + 44u)) * lit;
+    let a = c.w * a0;
+    return vec4<f32>(c.x * a, c.y * a, c.z * a, a);
+}
+
 fn title_smooth(e0: f32, e1: f32, x: f32) -> f32 {
     let t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
     return t * t * (3.0 - 2.0 * t);
@@ -2602,15 +2611,18 @@ fn fx_title(@builtin(global_invocation_id) id: vec3<u32>) {
     let t = title_texel(i32(id.x) - i32(pf(K + 2u)), i32(id.y) - i32(pf(K + 3u)));
     let cov = t.x;
     let d = t.y;
+    let shown = t.z;
+    let lit = t.w;
     let w = pf(K + 7u);
-    let fill = title_layer(8u, cov);
+    let fill = title_fill(lit, cov * shown);
     var ring = 0.0;
     if (w > 0.0) { ring = clamp(w + 0.5 - d, 0.0, 1.0) * min(w, 1.0); }
-    let outline = title_layer(12u, ring * (1.0 - cov * (1.0 - pf(K + 11u))));
+    let fill_alpha = pf(K + 11u) * (1.0 - lit) + pf(K + 44u) * lit;
+    let outline = title_layer(12u, ring * (1.0 - cov * (1.0 - fill_alpha)) * shown);
     var glow = vec4<f32>(0.0);
     if (pf(K + 16u) > 0.0) {
         let g = max(d - w, 0.0) / pf(K + 17u);
-        glow = title_layer(18u, pf(K + 16u) * exp(-g * g));
+        glow = title_layer(18u, pf(K + 16u) * exp(-g * g) * shown);
     }
     let boxed = pf(K + 38u) > 0.0 && pf(K + 33u) > 0.0;
     var shadow = vec4<f32>(0.0);
@@ -2618,7 +2630,8 @@ fn fx_title(@builtin(global_invocation_id) id: vec3<u32>) {
         let sx = px - pf(K + 23u);
         let sy = py - pf(K + 24u);
         let soft = max(pf(K + 25u), 0.5);
-        var a = 1.0 - title_smooth(-soft, soft, title_bilinear(sx, sy).y - w);
+        let s = title_bilinear(sx, sy);
+        var a = (1.0 - title_smooth(-soft, soft, s.y - w)) * s.z;
         if (boxed) { a = max(a, (1.0 - title_smooth(-soft, soft, title_box(sx, sy))) * pf(K + 33u)); }
         shadow = title_layer(26u, pf(K + 22u) * a);
     }

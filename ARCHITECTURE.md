@@ -667,8 +667,8 @@ font's) and the **distance** to the outline is measured within reach of each pix
 the coverage, the outline a ring at that distance (it shows the inside when the fill is
 transparent: hollow letters), the glow falls off with it, the shadow is that same field offset
 and softened, the background a rounded box around the text's block; all of it turned with the
-title. The field is computed once per text, style, place and angle (a cache of 16), so an
-unchanging title costs one look-up per pixel per frame, on the CPU and on the GPU (`fx_title`,
+title. The field is computed once per text, style, place and angle (a cache of 16 fields and
+256 MB at most), so an unchanging title costs one look-up per pixel per frame, on the CPU and on the GPU (`fx_title`,
 the field in its table) alike; every setting is animatable, the text and the font are not. Its
 parameters: text, **font** (`ParamKind::Font`: a menu of the installed families with a search
 field, each written in its own font, the number of styles in a tooltip; a missing font is shown
@@ -688,9 +688,43 @@ on a blue box), cinematic, meme (Impact), typewriter (Courier New), handwritten 
 retro shadow, sticker, elegant serif (Georgia), title behind the subject; styles "Gold letters"
 (a gradient inside), "Title that slides in", "Pop-up caption", "Neon sign" (flickering) and
 "Bouncy sticker". Their thumbnails show the title alone over the sample, animated if it moves.
+
+**Animated titles** (the "Animation" section of a title, folded until used: the inspector folds
+the sections an effect declares, `fx::sections`). The text moves **letter by letter, word by
+word or line by line**, as CapCut's and Premiere Pro's text animations and After Effects'
+animators: each unit has a **pose** (`title::Pose`: offset, angle, scale, opacity, highlight,
+around its own center), which `title::animate` computes from the time and the clip's length
+(`FxContext::length`), and the segments of its glyphs are placed by it before the rasterizing.
+The field has four channels per pixel (coverage, distance, opacity, highlight: the opacity and
+the highlight of the letters covering it, else of the nearest), so a letter half faded or lit
+keeps its outline, glow and shadow with it, on the CPU and on the GPU alike; the field's key
+carries the poses, so a moving title is computed again each frame and a still one is not.
+**Comes in** and **goes out** (each with its duration): typewriter (the letters appear one at a
+time, a **typing cursor** after the last one, steady while typing and blinking after; going out,
+it takes them back), fade, rise, drop, pop (overshooting), slam (from large), spin, spread
+(from apart) and scramble (random characters that settle on the text, as a decoding). The
+**order**: forward, backward, from the center, from the edges or random; the **overlap**: 100 %
+all together, 0 % one after the other. **Letters keep moving**: wave, bounce, jitter, flicker
+(with amount and speed). **Highlight**, karaoke style: the current word, the words or the
+letters so far, in a color, sweeping the text over the clip (between its coming in and going
+out). **Roll**: credits rise from below the frame to above it, a crawl crosses it to the left,
+over the clip's length. Presets: letters fade in, rising words, pop-up letters, slam (Impact),
+spinning letters, falling letters, letters come together, decode (Consolas, green), terminal
+(a prompt typed with its cursor), typewriter (which types now), wavy text, bouncing letters,
+shaky text, flickering neon, karaoke, word-by-word captions, end credits, news crawl; their
+thumbnails show the moment of a 4-second clip where the move is best seen (`title::showcase`).
+
+**Subtitles** (`rveg_engine::subtitles`). **File → Import subtitles…** (or a `.srt` / `.vtt`
+file dropped on the editor) reads SubRip and WebVTT (UTF-8, UTF-16 with its mark, else
+Windows-1252; the tags `<i>`, `{\an8}` and the entities are removed, the cue settings ignored)
+and puts each cue on a title clip in the subtitle style, on a new "Subtitles" track at the top,
+in one undo step: the times snapped to frames, a cue cut where the next one starts. Being clips,
+they are moved, trimmed and restyled like any title, and retyped in the preview. **File → Export subtitles…** writes the title clips of the selected track (or of every
+track) as a SubRip file, each clip's text on its times. Not yet: burned-in subtitle styles per
+speaker, speech to text.
+
 Not yet: shaping for scripts that need it (Arabic, Indic: the glyphs are those of the character
-map, one per character), color emoji (drawn in one color), text along a path, per-letter
-animation, rolling credits.
+map, one per character), color emoji (drawn in one color), text along a path.
 
 **Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
 engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
@@ -1025,7 +1059,9 @@ temporal noise reduction still and along the flow under a panning camera (masked
 the patch from another part, filled or half matched (also at ½ preview), the titles (plain,
 outlined on two lines, hollow and turned, glowing, soft and hard shadows, on a rounded background,
 under the picture, a character from another font, filled by a gradient, half off the frame, on a
-clip of their own; also at ½ preview), before / after, motion blur, the 13 effects at full quality
+clip of their own; animated: typed with its cursor, letters popping outlined with a shadow, words
+rising from the center lit and glowing, spinning out, scrambled with the highlight sweeping, lines
+slammed in at random, credits rolling, a wave and a flicker; also at ½ preview), before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and

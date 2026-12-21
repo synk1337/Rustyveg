@@ -714,6 +714,7 @@ impl App {
                 "trackmatte" => crate::compositing_ui::automate_matte(&mut self.st, v),
                 "adjust" => self.insert_adjustment(),
                 "title" => self.insert_title(),
+                "subs" => self.import_subtitles(Some(PathBuf::from(v))),
                 // titleedit:TEXT, its words typed in the box under the title in the preview.
                 "titleedit" => ctx.data_mut(|d| {
                     d.insert_temp(egui::Id::unique(crate::fx_library::TITLE_EDIT), v.replace('|', "\n"));
@@ -897,6 +898,11 @@ impl App {
         if let Some(project) = paths.iter().find(|p| file_drop::is_project(p)) {
             self.request(Pending::Open(Some(project.clone())), ctx);
             return;
+        }
+        // Subtitles: title clips on a track of their own.
+        let (subs, paths): (Vec<PathBuf>, Vec<PathBuf>) = paths.into_iter().partition(|p| rveg_engine::subtitles::is_subtitles(p));
+        for path in subs {
+            self.import_subtitles(Some(path));
         }
         if paths.is_empty() {
             return;
@@ -1095,7 +1101,7 @@ impl App {
                     }
                 }
                 ui.separator();
-                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Export video…"), Cmd::Export)] {
+                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export video…"), Cmd::Export), (tr!("Export subtitles…"), Cmd::ExportSubtitles)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }

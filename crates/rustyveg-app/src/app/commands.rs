@@ -7,7 +7,7 @@ use eframe::egui::{self, Key};
 use rveg_core::i18n::{self, n_};
 use rveg_core::{FrameRate, Time, tr, trn};
 use rveg_engine::edit::{self, Kind, Ripple};
-use rveg_engine::{AudioEvent, Id, Project, VideoEvent, document};
+use rveg_engine::{AudioEvent, Id, Project, VideoEvent, document, subtitles};
 
 use super::{AUDIO_EXT, App, IMAGE_EXT, Pending, State, VIDEO_EXT, pick_media, set_group};
 use crate::dock::Tab;
@@ -177,6 +177,8 @@ impl App {
                 }
             }
             Cmd::Export => self.export.open(&self.st),
+            Cmd::ImportSubtitles => self.import_subtitles(None),
+            Cmd::ExportSubtitles => self.export_subtitles(),
             Cmd::Help => self.help ^= true,
 
             // ---- Windows --------------------------------------------------------------------
@@ -602,32 +604,17 @@ impl App {
         let Some(info) = self.st.rt.registry.video_fx("rveg.title").map(|f| f.info()) else { return };
         let mut title = rveg_video::fx::ready_plugin(info);
         let (name, track_name) = (tr!("Title"), tr!("Titles"));
-        let is_title = |p: &Project, e: &VideoEvent| e.fx.iter().any(|f| f.plugin == "rveg.title") && p.media_item(e.media).is_some_and(|m| matches!(&m.source, rveg_engine::MediaSource::VideoGenerator { generator, .. } if generator.plugin == "rveg.gen.solid"));
         title.params.insert("draw".to_owned(), rveg_core::ParamValue::Choice(1));
         let (mut event, mut index) = (None, selected);
         self.st.doc.edit(n_("Add title"), |p| {
             // One transparent picture the size of the project, shared by every title.
-            let (width, height) = (p.settings.width, p.settings.height);
-            let clear = |m: &rveg_engine::MediaItem| match &m.source {
-                rveg_engine::MediaSource::VideoGenerator { generator, width: w, height: h } => {
-                    generator.plugin == "rveg.gen.solid" && (*w, *h) == (width, height) && matches!(generator.params.get("color"), Some(rveg_core::ParamValue::Color(c)) if c[3] == 0.0)
-                }
-                _ => false,
-            };
-            let media = match p.media.iter().find(|m| clear(m)) {
-                Some(m) => m.id,
-                None => {
-                    let mut generator = rveg_core::PluginRef::new("rveg.gen.solid", Default::default());
-                    generator.params.insert("color".to_owned(), rveg_core::ParamValue::Color([0.0; 4]));
-                    p.add_media(name, rveg_engine::MediaSource::VideoGenerator { generator, width, height })
-                }
-            };
+            let media = subtitles::title_picture(p, name);
             let id = p.new_id();
             let mut e = VideoEvent::new(id, media, start, end - start);
             e.fx = vec![title];
             let reuse = selected.checked_sub(1).filter(|&i| {
                 let events = &p.video_tracks[i].events;
-                !events.is_empty() && events.iter().all(|x| is_title(p, x) && (x.end() <= start || x.start >= end))
+                !events.is_empty() && events.iter().all(|x| subtitles::is_title_clip(p, x) && (x.end() <= start || x.start >= end))
             });
             match reuse {
                 Some(i) => {
@@ -652,6 +639,63 @@ impl App {
         }
         self.st.selected_track = Some((Kind::Video, index));
         self.timeline.reveal_track(&self.st.doc.project, Kind::Video, index);
+    }
+
+    /// File → Import subtitles…: a SubRip or WebVTT file (`path`, else one chosen) as title clips
+    /// in the subtitle style, on a track of their own at the top, in one undo step.
+    pub(super) fn import_subtitles(&mut self, path: Option<PathBuf>) {
+        let path = match path {
+            Some(p) => p,
+            None => {
+                let dialog = rfd::FileDialog::new().set_title(tr!("Import subtitles")).add_filter(tr!("Subtitles"), &subtitles::EXTENSIONS).add_filter(tr!("All files"), &["*"]);
+                let Some(p) = dialog.pick_file() else { return };
+                p
+            }
+        };
+        let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let cues = match std::fs::read(&path) {
+            Ok(bytes) => subtitles::parse(&subtitles::decode(&bytes)),
+            Err(e) => {
+                self.st.status = tr!("Could not open {path}: {error}", path = path.display(), error = e);
+                return;
+            }
+        };
+        if cues.is_empty() {
+            self.st.status = tr!("No subtitles found in “{name}”", name = name);
+            return;
+        }
+        let style = subtitle_style();
+        let chain = |text: &str| subtitle_chain(&style, text);
+        let rate = self.st.doc.project.settings.frame_rate;
+        let (picture, track) = (tr!("Title"), tr!("Subtitles"));
+        let mut index = 0;
+        self.st.doc.edit(n_("Import subtitles"), |p| index = subtitles::place(p, &cues, rate, picture, track, chain));
+        self.st.selection.clear();
+        self.st.selected_track = Some((Kind::Video, index));
+        self.timeline.reveal_track(&self.st.doc.project, Kind::Video, index);
+        self.st.status = trn!("{n} subtitle imported from “{name}”", "{n} subtitles imported from “{name}”", cues.len(), name = name);
+    }
+
+    /// File → Export subtitles…: the title clips of the selected video track (if it has any, else
+    /// of every track) as a SubRip file.
+    pub(super) fn export_subtitles(&mut self) {
+        let p = &self.st.doc.project;
+        let selected = match self.st.selected_track {
+            Some((Kind::Video, i)) => subtitles::cues_of(p, &[i]),
+            _ => Vec::new(),
+        };
+        let cues = if selected.is_empty() { subtitles::cues_of(p, &(0..p.video_tracks.len()).collect::<Vec<_>>()) } else { selected };
+        if cues.is_empty() {
+            self.st.status = tr!("No title clips to export as subtitles").into();
+            return;
+        }
+        let stem = self.st.doc.path.as_ref().and_then(|p| p.file_stem()).map_or_else(|| tr!("Subtitles").to_owned(), |s| s.to_string_lossy().into_owned());
+        let Some(path) = rfd::FileDialog::new().set_title(tr!("Export subtitles")).add_filter("SubRip", &["srt"]).set_file_name(format!("{stem}.srt")).save_file() else { return };
+        let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        self.st.status = match std::fs::write(&path, subtitles::to_srt(&cues)) {
+            Ok(()) => trn!("{n} subtitle exported to “{name}”", "{n} subtitles exported to “{name}”", cues.len(), name = name),
+            Err(e) => tr!("Could not write {path}: {error}", path = path.display(), error = e),
+        };
     }
 
     pub(super) fn add_marker(&mut self) {
@@ -1361,9 +1405,47 @@ pub(super) fn parse_time(text: &str, rate: FrameRate) -> Option<Time> {
     Some(snap_to_frame(Time::from_seconds(secs), rate))
 }
 
+/// The effects of an imported subtitle: those of the "Subtitle" preset.
+fn subtitle_style() -> Vec<rveg_core::PluginRef> {
+    rveg_video::fx::FX_PRESETS.iter().find(|p| p.id == "fxpreset.subtitle").map(|p| p.plugins()).unwrap_or_default()
+}
+
+/// The `style` of a subtitle with its title showing `text`.
+fn subtitle_chain(style: &[rveg_core::PluginRef], text: &str) -> Vec<rveg_core::PluginRef> {
+    let mut chain = style.to_vec();
+    if let Some(f) = chain.iter_mut().find(|f| f.plugin == subtitles::TITLE) {
+        f.params.insert("text".to_owned(), rveg_core::ParamValue::Text(text.to_owned()));
+    }
+    chain
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Imported subtitles are titles in the subtitle style, on frames, and export as they came.
+    #[test]
+    fn subtitles_come_in_as_styled_titles_and_go_out_as_they_came() {
+        let srt = "1\r\n00:00:01,000 --> 00:00:02,480\r\nHello <i>there</i>\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nTwo\r\nlines\r\n";
+        let cues = subtitles::parse(&subtitles::decode(srt.as_bytes()));
+        assert_eq!(cues.len(), 2);
+        let mut p = Project::new(Default::default());
+        p.add_video_track("Video");
+        let style = subtitle_style();
+        assert!(style.iter().any(|f| f.plugin == subtitles::TITLE), "the subtitle preset has a title");
+        let index = subtitles::place(&mut p, &cues, FrameRate::FPS_25, "Title", "Subtitles", |t| subtitle_chain(&style, t));
+        assert_eq!(index, 0);
+        assert_eq!(p.video_tracks.len(), 2);
+        let track = &p.video_tracks[0];
+        assert_eq!(track.name, "Subtitles");
+        assert_eq!(track.events.len(), 2);
+        let e = &track.events[1];
+        assert!(subtitles::is_title_clip(&p, e));
+        assert_eq!(e.fx.len(), style.len());
+        assert_eq!(e.fx.iter().find(|f| f.plugin == subtitles::TITLE).and_then(|f| f.params.get("text")), Some(&rveg_core::ParamValue::Text("Two\nlines".into())));
+        let back = subtitles::to_srt(&subtitles::cues_of(&p, &[0]));
+        assert_eq!(back, "1\r\n00:00:01,000 --> 00:00:02,480\r\nHello there\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nTwo\r\nlines\r\n\r\n");
+    }
 
     #[test]
     fn go_to_reads_timecode_and_seconds() {

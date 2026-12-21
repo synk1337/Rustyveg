@@ -2157,6 +2157,18 @@ mod tests {
                 PluginRef::new("rveg.gradient", values([("draw", ParamValue::Choice(3))])),
             ]),
             ("half off the frame", vec![title(values([text("Edge"), arial.clone(), ("size", 40.0.into()), ("center_x", 48.0.into()), ("outline", 8.0.into()), ("shadow", 70.0.into())]))]),
+            // Animated (the clip is 3 s long, compared at 1 s).
+            ("typed, with its cursor", vec![title(values([text("Typing"), arial.clone(), ("size", 26.0.into()), ("anim_in", ParamValue::Choice(1)), ("in_duration", 2.0.into()), ("cursor", ParamValue::Toggle(true))]))]),
+            ("letters popping, outlined, with a shadow", vec![title(values([text("Pop!"), arial.clone(), ("size", 30.0.into()), ("anim_in", ParamValue::Choice(5)), ("in_duration", 2.0.into()), ("outline", 8.0.into()), ("shadow", 70.0.into())]))]),
+            ("words rising from the center, lit, glowing", vec![title(values([text("one two three"), arial.clone(), ("size", 14.0.into()), ("anim_in", ParamValue::Choice(3)), ("anim_by", ParamValue::Choice(1)), ("anim_order", ParamValue::Choice(2)), ("in_duration", 2.0.into()), ("highlight", ParamValue::Choice(1)), ("glow", 50.0.into())]))]),
+            ("spinning out", vec![title(values([text("Spin"), arial.clone(), ("size", 30.0.into()), ("anim_out", ParamValue::Choice(7)), ("out_duration", 2.5.into())]))]),
+            ("scrambled, the highlight sweeping", vec![title(values([text("DECODE"), arial.clone(), ("size", 24.0.into()), ("anim_in", ParamValue::Choice(9)), ("in_duration", 2.0.into()), ("highlight", ParamValue::Choice(3))]))]),
+            ("lines slammed in, at random", vec![title(values([text("Two\nlines"), arial.clone(), ("size", 20.0.into()), ("anim_in", ParamValue::Choice(6)), ("anim_by", ParamValue::Choice(2)), ("anim_order", ParamValue::Choice(4)), ("in_duration", 2.0.into()), ("box", ParamValue::Color([0.1, 0.1, 0.1, 0.7]))]))]),
+            ("credits rolling", vec![title(values([text("Directed by\nSomeone\n\nMusic\nSomebody"), arial.clone(), ("size", 9.0.into()), ("roll", ParamValue::Choice(1)), ("shadow", 60.0.into())]))]),
+            ("a wave, flickering", vec![
+                title(values([text("Wave"), arial.clone(), ("size", 30.0.into()), ("letters_loop", ParamValue::Choice(1)), ("glow", 60.0.into())])),
+                title(values([text("Neon"), arial.clone(), ("size", 20.0.into()), ("center_y", 30.0.into()), ("letters_loop", ParamValue::Choice(4)), ("loop_amount", 300.0.into())])),
+            ]),
         ];
         for (name, chain) in cases {
             p.video_tracks[0].events[0].fx = chain;

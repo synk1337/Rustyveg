@@ -165,6 +165,10 @@ msgstr "60 fps"
 msgid "8-bit"
 msgstr "8 位像素"
 
+#: crates/rveg-video/src/fx.rs
+msgid "> hello, world"
+msgstr "> 你好，世界"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "片段的平移/裁剪、特效和调色：单击其右上角的图标（“平移/裁剪”“特效”“颜色”面板）"
@@ -212,6 +216,10 @@ msgstr "天空、地面：校正箭头一侧，带柔和过渡"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A strip, a frame"
 msgstr "条带、边框"
+
+#: crates/rveg-video/src/fx.rs
+msgid "ACCESS GRANTED"
+msgstr "访问已授权"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift."
@@ -523,7 +531,7 @@ msgstr "动画"
 msgid "Animate window"
 msgstr "窗口动画"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Animation"
 msgstr "动画"
 
@@ -699,6 +707,10 @@ msgstr "背后"
 msgid "BIG TITLE"
 msgstr "大标题"
 
+#: crates/rveg-video/src/fx.rs
+msgid "BOOM"
+msgstr "轰"
+
 #: crates/rveg-audio/src/source.rs
 msgid "BPM"
 msgstr "BPM"
@@ -730,6 +742,10 @@ msgstr "背景边距"
 #: crates/rveg-video/src/title.rs
 msgid "Background roundness"
 msgstr "背景圆角"
+
+#: crates/rveg-video/src/title.rs
+msgid "Backward"
+msgstr "倒序"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Barn doors"
@@ -879,6 +895,10 @@ msgstr "模糊出场"
 msgid "Blur the background"
 msgstr "模糊背景"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Boing boing"
+msgstr "蹦蹦跳跳"
+
 #: crates/rveg-video/src/particles.rs
 msgid "Bokeh"
 msgstr "散景"
@@ -947,7 +967,7 @@ msgstr "右下 Y"
 msgid "Bottom right corner"
 msgstr "右下角"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Bounce"
 msgstr "弹跳"
 
@@ -960,6 +980,10 @@ msgid "Bounce from the left"
 msgstr "从左侧弹入"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Bouncing letters"
+msgstr "弹跳文字"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Bouncy sticker"
 msgstr "弹跳贴纸"
 
@@ -970,6 +994,10 @@ msgstr "弹跳标题"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Break up the whole group"
 msgstr "解散整个编组"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Breaking news: this ticker crosses the screen over its clip"
+msgstr "突发新闻：这条滚动字幕在片段期间横穿屏幕"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Breathe"
@@ -1299,6 +1327,10 @@ msgstr "在预览中单击要吸取的颜色。"
 msgid "Click the “fx” icon of a video event, or the FX button of a track or of a mixer channel: its effects show here."
 msgstr "单击视频事件的“fx”图标，或轨道、混音器通道的 FX 按钮：其特效将显示在此处。"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Click to fold or unfold"
+msgstr "单击折叠或展开"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr "单击：在鼠标处分割 · 拖动：在该处分割，并移除鼠标经过的部分（任一侧均可）。"
@@ -1497,6 +1529,10 @@ msgstr "颜色数"
 msgid "Columns"
 msgstr "列数"
 
+#: crates/rveg-video/src/title.rs
+msgid "Comes in"
+msgstr "入场"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Comic book"
 msgstr "漫画书"
@@ -1516,6 +1552,10 @@ msgstr "漫画印刷"
 #: crates/rveg-video/src/fx.rs
 msgid "Comic strip"
 msgstr "连环漫画"
+
+#: crates/rveg-video/src/title.rs
+msgid "Coming in duration"
+msgstr "入场时长"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Common ▾"
@@ -1649,7 +1689,7 @@ msgstr "在 GitHub 上修正或完善翻译"
 msgid "Could not check for updates: {error}"
 msgstr "无法检查更新：{error}"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Could not open {path}: {error}"
 msgstr "无法打开 {path}：{error}"
 
@@ -1664,6 +1704,10 @@ msgstr "无法启动安装程序：{error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "Could not update: {error}"
 msgstr "无法更新：{error}"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Could not write {path}: {error}"
+msgstr "无法写入 {path}：{error}"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Couldn't export the LUT: {error}"
@@ -1684,6 +1728,14 @@ msgstr "封面流"
 #: crates/rveg-video/src/repair.rs
 msgid "Cover with"
 msgstr "覆盖方式"
+
+#: crates/rveg-video/src/title.rs
+msgid "Crawl (to the left)"
+msgstr "横向滚动（向左）"
+
+#: crates/rveg-video/src/title.rs
+msgid "Credits (upward)"
+msgstr "片尾字幕（向上）"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Crisp detail"
@@ -1740,6 +1792,10 @@ msgstr "从左上角卷页"
 #: crates/rustyveg-app/src/app.rs
 msgid "Current project: {width}×{height} at {fps} fps."
 msgstr "当前项目：{width}×{height}，{fps} fps。"
+
+#: crates/rveg-video/src/title.rs
+msgid "Current word"
+msgstr "当前词"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Cursor and region"
@@ -1844,6 +1900,10 @@ msgstr "坏点"
 #: crates/rveg-video/src/time.rs
 msgid "Decay"
 msgstr "衰减"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Decode"
+msgstr "解码"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Default layout\tAlt+D, D"
@@ -2008,6 +2068,24 @@ msgstr "颜色过渡"
 #: crates/rveg-video/src/transition.rs
 msgid "Dip to white"
 msgstr "白场过渡"
+
+#: crates/rveg-video/src/fx.rs
+msgid ""
+"Directed by\n"
+"Your Name\n"
+"\n"
+"Music by\n"
+"Someone Else\n"
+"\n"
+"Thank you for watching"
+msgstr ""
+"导演\n"
+"你的名字\n"
+"\n"
+"音乐\n"
+"另一个人\n"
+"\n"
+"感谢观看"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Direction"
@@ -2266,6 +2344,10 @@ msgstr "飘散的烟雾"
 msgid "Drip"
 msgstr "滴落"
 
+#: crates/rveg-video/src/title.rs
+msgid "Drop"
+msgstr "掉落"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Drop in"
 msgstr "落下入场"
@@ -2313,6 +2395,10 @@ msgstr "动态"
 #: crates/rveg-audio/src/fx.rs
 msgid "EQ"
 msgstr "均衡器"
+
+#: crates/rveg-video/src/fx.rs
+msgid "EVERY WORD LIGHTS UP"
+msgstr "每个词都会亮起"
 
 #: crates/rveg-video/src/repair.rs
 msgid "Each region"
@@ -2429,6 +2515,10 @@ msgstr "终点 X"
 #: crates/rveg-video/src/generate.rs
 msgid "End Y"
 msgstr "终点 Y"
+
+#: crates/rveg-video/src/fx.rs
+msgid "End credits"
+msgstr "片尾字幕"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "End of project (Ctrl+End)"
@@ -2594,6 +2684,18 @@ msgstr "导出"
 msgid "Export finished in {secs} s ({engine}) → {path}"
 msgstr "导出完成，用时 {secs} 秒（{engine}）→ {path}"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Export subtitles"
+msgstr "导出字幕"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Export subtitles…"
+msgstr "导出字幕…"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Export the title clips of the selected track (or of every track) as SubRip subtitles"
+msgstr "将所选轨道（或所有轨道）的标题片段导出为 SubRip 字幕"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Export this grade as a LUT…"
 msgstr "将此调色导出为 LUT…"
@@ -2666,7 +2768,7 @@ msgstr "特效（打开“特效”面板）"
 msgid "FX…"
 msgstr "特效…"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/title.rs
 msgid "Fade"
 msgstr "淡化"
 
@@ -2725,6 +2827,10 @@ msgstr "先缓慢淡化，然后加速（音频默认）"
 #: crates/rustyveg-app/src/app.rs
 msgid "Fades: pull the top corner of an event, then drag the yellow bar; right-click it: its curve"
 msgstr "淡化：拖动事件的上角，然后拖动黄色横条；右键单击横条：设置曲线"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Falling letters"
+msgstr "掉落的文字"
 
 #: crates/rveg-video/src/fx.rs
 msgid "False color infrared"
@@ -2870,13 +2976,17 @@ msgstr "闪光时长"
 msgid "Flashes"
 msgstr "闪光次数"
 
-#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs
 msgid "Flicker"
 msgstr "闪烁"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Flickering lights"
 msgstr "闪烁的灯光"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Flickering neon"
+msgstr "闪烁霓虹"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Flip"
@@ -2942,6 +3052,10 @@ msgstr "格式"
 msgid "Format, frame rate, audio, output FX"
 msgstr "格式、帧率、音频、输出特效"
 
+#: crates/rveg-video/src/title.rs
+msgid "Forward"
+msgstr "顺序"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Four colors (CMYK)"
 msgstr "四色 (CMYK)"
@@ -2990,9 +3104,13 @@ msgstr "从黑场"
 msgid "From black with a transition: drag one here from the “Transitions” panel"
 msgstr "带转场从黑场开始：从“转场”面板拖一个到此处"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "From the center"
 msgstr "从中心"
+
+#: crates/rveg-video/src/title.rs
+msgid "From the edges"
+msgstr "从两端"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
@@ -3169,6 +3287,14 @@ msgstr "转到…"
 #: crates/rveg-video/src/fx.rs
 msgid "God rays"
 msgstr "丁达尔光线"
+
+#: crates/rveg-video/src/title.rs
+msgid "Goes out"
+msgstr "出场"
+
+#: crates/rveg-video/src/title.rs
+msgid "Going out duration"
+msgstr "出场时长"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Gold"
@@ -3478,9 +3604,13 @@ msgstr "高频：频率"
 msgid "High: gain"
 msgstr "高频：增益"
 
-#: crates/rustyveg-app/src/layers_ui.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/title.rs
 msgid "Highlight"
 msgstr "突出显示"
+
+#: crates/rveg-video/src/title.rs
+msgid "Highlight color"
+msgstr "高亮颜色"
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/optics.rs
 msgid "Highlights"
@@ -3626,6 +3756,18 @@ msgstr "导入媒体文件"
 msgid "Import media…"
 msgstr "导入媒体…"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Import subtitles"
+msgstr "导入字幕"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Import subtitles (SubRip or WebVTT) as title clips on a track of their own"
+msgstr "将字幕（SubRip 或 WebVTT）作为标题片段导入到单独的轨道"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Import subtitles…"
+msgstr "导入字幕…"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Imported image"
 msgstr "导入的图像"
@@ -3754,7 +3896,7 @@ msgstr "透明度：有画面的地方"
 msgid "Jelly"
 msgstr "果冻"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
 msgid "Jitter"
 msgstr "抖动"
 
@@ -3769,6 +3911,10 @@ msgstr "向前微移（修剪时：右边缘）"
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
 msgid "Kaleidoscope"
 msgstr "万花筒"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Karaoke"
+msgstr "卡拉OK"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Keep one color"
@@ -3990,9 +4136,29 @@ msgstr "镜头光晕"
 msgid "Lens fringe"
 msgstr "镜头色边"
 
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
+msgid "Letter by letter"
+msgstr "逐字"
+
 #: crates/rveg-video/src/title.rs
 msgid "Letter spacing"
 msgstr "字间距"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Letters come together"
+msgstr "聚拢的文字"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Letters fade in"
+msgstr "文字淡入"
+
+#: crates/rveg-video/src/title.rs
+msgid "Letters keep moving"
+msgstr "文字持续运动"
+
+#: crates/rveg-video/src/title.rs
+msgid "Letters so far"
+msgstr "已到的文字"
 
 #: crates/rveg-audio/src/source.rs
 msgid "Level"
@@ -4093,6 +4259,10 @@ msgstr "类似漂白旁路冲印：色彩暗淡，对比强烈，带金属质感
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Limit the correction to an area; several windows add up"
 msgstr "将校正限制在某个区域；多个窗口可叠加"
+
+#: crates/rveg-video/src/title.rs
+msgid "Line by line"
+msgstr "逐行"
 
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/title.rs
 msgid "Line spacing"
@@ -4305,6 +4475,10 @@ msgstr "设为默认 (T)"
 #: crates/rveg-audio/src/fx.rs
 msgid "Makeup gain"
 msgstr "补偿增益"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Making waves"
+msgstr "掀起波浪"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Mandala"
@@ -4596,6 +4770,18 @@ msgstr "上移（较早应用）"
 msgid "Move: drag the event (Shift: without snapping), also to another track"
 msgstr "移动：拖动事件（Shift：不吸附），也可拖到另一条轨道"
 
+#: crates/rveg-video/src/title.rs
+msgid "Movement amount"
+msgstr "运动幅度"
+
+#: crates/rveg-video/src/title.rs
+msgid "Movement speed"
+msgstr "运动速度"
+
+#: crates/rveg-video/src/title.rs
+msgid "Moves"
+msgstr "单位"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Moving checkerboard"
 msgstr "移动棋盘格"
@@ -4695,6 +4881,10 @@ msgstr "新项目：导入媒体或添加生成器（左侧面板）"
 #: crates/rustyveg-app/src/update.rs
 msgid "New version of Rustyveg"
 msgstr "Rustyveg 新版本"
+
+#: crates/rveg-video/src/fx.rs
+msgid "News crawl"
+msgstr "新闻滚动条"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Newspaper"
@@ -4837,6 +5027,14 @@ msgid "No room for a transition there"
 msgstr "此处没有放置转场的空间"
 
 #: crates/rustyveg-app/src/app/commands.rs
+msgid "No subtitles found in “{name}”"
+msgstr "在“{name}”中未找到字幕"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No title clips to export as subtitles"
+msgstr "没有可导出为字幕的标题片段"
+
+#: crates/rustyveg-app/src/app/commands.rs
 msgid "No track above for these events"
 msgstr "这些事件上方没有轨道"
 
@@ -4864,7 +5062,7 @@ msgstr "噪声门"
 msgid "Noise reduction"
 msgstr "降噪"
 
-#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "None"
 msgstr "无"
 
@@ -4923,6 +5121,10 @@ msgstr "确定"
 #: crates/rveg-video/src/fx.rs
 msgid "OPEN"
 msgstr "营业中"
+
+#: crates/rveg-video/src/fx.rs
+msgid "OPEN LATE"
+msgstr "深夜营业"
 
 #: crates/rveg-video/src/fx.rs
 msgid "OUTLINED"
@@ -5081,7 +5283,7 @@ msgstr "打开…"
 msgid "Orbit"
 msgstr "环绕"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Order"
 msgstr "顺序"
 
@@ -5157,6 +5359,10 @@ msgstr "画面上方"
 msgid "Overexposed"
 msgstr "过曝"
 
+#: crates/rveg-video/src/title.rs
+msgid "Overlap"
+msgstr "重叠"
+
 #: crates/rveg-video/src/generate.rs
 msgid "Overlay"
 msgstr "叠加"
@@ -5164,6 +5370,10 @@ msgstr "叠加"
 #: crates/rveg-video/src/animate.rs
 msgid "Overshoot"
 msgstr "回弹"
+
+#: crates/rveg-video/src/fx.rs
+msgid "POP UP"
+msgstr "弹出"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Page curl"
@@ -5471,6 +5681,10 @@ msgstr "波点"
 msgid "Polygon"
 msgstr "多边形"
 
+#: crates/rveg-video/src/title.rs
+msgid "Pop"
+msgstr "弹出"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Pop art"
 msgstr "波普艺术"
@@ -5486,6 +5700,10 @@ msgstr "弹出"
 #: crates/rveg-video/src/fx.rs
 msgid "Pop-up caption"
 msgstr "弹出字幕"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Pop-up letters"
+msgstr "弹出的文字"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Portable copy: opens the release page"
@@ -5813,7 +6031,7 @@ msgstr "彩虹漏光"
 msgid "Ramp 100 → 25%"
 msgstr "渐变 100 → 25%"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Random"
 msgstr "随机"
 
@@ -6333,7 +6551,7 @@ msgstr "波纹修剪"
 msgid "Ripples"
 msgstr "涟漪"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
 msgid "Rise"
 msgstr "上浮"
 
@@ -6345,9 +6563,17 @@ msgstr "缓慢上升，然后加速"
 msgid "Rises quickly, then eases off (default for audio)"
 msgstr "快速上升，然后趋缓（音频默认）"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Rising words"
+msgstr "上升的词语"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Rock"
 msgstr "摇摆"
+
+#: crates/rveg-video/src/title.rs
+msgid "Roll"
+msgstr "滚动"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Rolling edit"
@@ -6416,6 +6642,10 @@ msgstr "Rustyveg — 导出 {codec}（{output}）：{width}×{height}，{fps} fp
 #: crates/rustyveg-cli/src/main.rs
 msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {samples} subframes"
 msgstr "Rustyveg — {kind}：{width}×{height}，{fps} fps，{frames} 帧，{length} 秒，运动模糊 {samples} 个子帧"
+
+#: crates/rveg-video/src/fx.rs
+msgid "SCARY"
+msgstr "恐怖"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "SDR output"
@@ -6512,6 +6742,10 @@ msgstr "扫描线"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
 msgid "Scopes"
 msgstr "示波器"
+
+#: crates/rveg-video/src/title.rs
+msgid "Scramble"
+msgstr "乱码"
 
 #: crates/rveg-video/src/stylize.rs
 msgid "Scratches"
@@ -6705,6 +6939,10 @@ msgstr "阴影、中间调和高光，范围可调"
 msgid "Shake"
 msgstr "抖动"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Shaky text"
+msgstr "颤抖文字"
+
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Shape"
 msgstr "形状"
@@ -6850,6 +7088,10 @@ msgid "Simple delay"
 msgstr "简单延迟"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Sing along with every word"
+msgstr "跟着每个词一起唱"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Sink"
 msgstr "下沉"
 
@@ -6872,6 +7114,10 @@ msgstr "仅肤色"
 #: crates/rustyveg-app/src/update.rs
 msgid "Skip this version"
 msgstr "跳过此版本"
+
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
+msgid "Slam"
+msgstr "重击"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Slats"
@@ -7125,9 +7371,13 @@ msgstr "在事件中加快、减慢、定格或倒放时间（−100% 至 1000%�
 msgid "Spill removal"
 msgstr "溢色去除"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Spin"
 msgstr "旋转"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Spin around"
+msgstr "转起来"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Spin in"
@@ -7148,6 +7398,10 @@ msgstr "旋转卡片"
 #: crates/rveg-video/src/transition.rs
 msgid "Spinning kaleidoscope"
 msgstr "旋转万花筒"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Spinning letters"
+msgstr "旋转的文字"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Spinning planet"
@@ -7193,7 +7447,7 @@ msgstr "分屏预览：左侧为调色前，右侧为调色后。可拖动分隔
 msgid "Spotlight"
 msgstr "聚光灯"
 
-#: crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Spread"
 msgstr "分散"
 
@@ -7273,6 +7527,10 @@ msgstr "立体声宽度"
 msgid "Sticker"
 msgstr "贴纸"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Sticker text"
+msgstr "贴纸文字"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Stop (back to the start point)"
 msgstr "停止（返回起点）"
@@ -7349,7 +7607,7 @@ msgstr "强力降噪"
 msgid "Strong temporal noise reduction"
 msgstr "强时域降噪"
 
-#: crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
+#: crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/title.rs
 msgid "Style"
 msgstr "风格"
 
@@ -7363,6 +7621,10 @@ msgstr "风格化"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Subtitle"
+msgstr "字幕"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Subtitles"
 msgstr "字幕"
 
 #: crates/rveg-video/src/fx.rs
@@ -7446,6 +7708,10 @@ msgid "TIMELINE TIME (S)"
 msgstr "TIMELINE TIME (S)"
 
 #: crates/rveg-video/src/fx.rs
+msgid "TOGETHER"
+msgstr "在一起"
+
+#: crates/rveg-video/src/fx.rs
 msgid "TOP TEXT"
 msgstr "顶部文字"
 
@@ -7480,6 +7746,10 @@ msgstr "速度"
 #: crates/rveg-video/src/repair.rs
 msgid "Temporal noise reduction"
 msgstr "时域降噪"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Terminal"
+msgstr "终端"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
 msgid "Text"
@@ -8104,9 +8374,13 @@ msgstr "输入标题文字"
 msgid "Typed words"
 msgstr "打字机文字"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
 msgid "Typewriter"
 msgstr "打字机"
+
+#: crates/rveg-video/src/title.rs
+msgid "Typing cursor"
+msgstr "输入光标"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Under the picture"
@@ -8436,6 +8710,10 @@ msgstr "水彩"
 msgid "Watercolor wash"
 msgstr "淡彩水彩"
 
+#: crates/rveg-video/src/title.rs
+msgid "Wave"
+msgstr "波浪"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Wave wipe"
 msgstr "波浪擦除"
@@ -8475,6 +8753,10 @@ msgstr "波长"
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
 msgid "Waves"
 msgstr "波浪数"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Wavy text"
+msgstr "波浪文字"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Wavy wipe down"
@@ -8604,6 +8886,22 @@ msgstr "擦除出场"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "With audio"
 msgstr "含音频"
+
+#: crates/rveg-video/src/title.rs
+msgid "Word by word"
+msgstr "逐词"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Word-by-word captions"
+msgstr "逐词字幕"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Words rise into place"
+msgstr "词语升到原位"
+
+#: crates/rveg-video/src/title.rs
+msgid "Words so far"
+msgstr "已到的词"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Your caption here"
@@ -9377,6 +9675,16 @@ msgstr[0] "{n} 个点：{time}"
 msgid "{n} style"
 msgid_plural "{n} styles"
 msgstr[0] "{n} 种样式"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "{n} subtitle exported to “{name}”"
+msgid_plural "{n} subtitles exported to “{name}”"
+msgstr[0] "已将 {n} 条字幕导出到“{name}”"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "{n} subtitle imported from “{name}”"
+msgid_plural "{n} subtitles imported from “{name}”"
+msgstr[0] "已从“{name}”导入 {n} 条字幕"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "{n} track muted{others}"
