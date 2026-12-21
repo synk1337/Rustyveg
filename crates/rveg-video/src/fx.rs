@@ -17,13 +17,14 @@ use rveg_core::window::{MaskOp, Window, WindowKind, WindowShape};
 use crate::gpu::FxKernel;
 use crate::distort::{Bulge, Kaleidoscope, LensDistortion, Mirror, Twirl, Wave};
 use crate::keying::{ChromaKey, Crop, DropShadow, FrostedGlass, LightWrap, LumaKey, Stroke};
+use crate::enhance::{Clarity, Dehaze, NoiseReduction, SkinSmoothing};
 use crate::creative::{ChangeColor, ChannelMixer, GradientMap, HueSaturation, KeepColor, Levels, PhotoFilter};
 use crate::particles::{LightLeak, Particles};
 use crate::time::{ChoppyFrameRate, Echo, Strobe};
 use crate::stylize::{Cartoon, FilmDamage, FilmGrain, FindEdges, Glitch, Posterize, Vhs};
 use crate::optics::{Bloom, ChromaticAberration, DirectionalBlur, LensBlur, LensFlare, LightRays, RadialBlur, TiltShift, ZoomBlur};
 use crate::text::{draw_label, text_height, text_width};
-use crate::transition::PresetValue::{self, Choice, Color, Float};
+use crate::transition::PresetValue::{self, Choice, Color, Float, Toggle};
 use crate::{Frame, Rgba};
 
 /// Render context passed to effects and transitions.
@@ -72,6 +73,11 @@ pub trait VideoFx: Debug + Send + Sync {
     fn overlay(&self) -> bool {
         false
     }
+    /// An effect that cleans the picture (noise reduction, skin smoothing): the library's
+    /// thumbnail adds grain to the sample first, so that what it takes away shows.
+    fn cleans(&self) -> bool {
+        false
+    }
     /// An effect of time (echo, choppy frame rate): the instants of the clip it reads, which the
     /// engine plans ([`crate::time`]). `None`: an ordinary effect, or nothing to do now.
     fn temporal(&self, _p: &Params, _ctx: &FxContext) -> Option<crate::time::Temporal> {
@@ -94,6 +100,10 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(GradientMap),
         Arc::new(KeepColor),
         Arc::new(ChangeColor),
+        Arc::new(NoiseReduction),
+        Arc::new(SkinSmoothing),
+        Arc::new(Clarity),
+        Arc::new(Dehaze),
         Arc::new(GaussianBlur),
         Arc::new(DirectionalBlur),
         Arc::new(RadialBlur),
@@ -378,6 +388,25 @@ pub const FX_PRESETS: &[FxPreset] = &[
         name: n_("Autumn foliage"),
         chain: &[("rveg.change_color", &[("from", Color([0.2, 0.6, 0.15, 1.0])), ("to", Color([0.95, 0.45, 0.08, 1.0])), ("tolerance", Float(50.0))])],
     },
+    // Enhance.
+    FxPreset { id: "fxpreset.light_denoise", name: n_("Light noise reduction"), chain: &[("rveg.noise_reduction", &[("strength", Float(30.0)), ("color", Float(50.0))])] },
+    FxPreset {
+        id: "fxpreset.strong_denoise",
+        name: n_("Strong noise reduction"),
+        chain: &[("rveg.noise_reduction", &[("strength", Float(85.0)), ("color", Float(90.0)), ("radius", Float(3.0))])],
+    },
+    FxPreset { id: "fxpreset.soft_skin", name: n_("Soft skin"), chain: &[("rveg.skin_smoothing", &[("smoothing", Float(40.0)), ("brighten", Float(10.0))])] },
+    FxPreset { id: "fxpreset.beauty_glow", name: n_("Beauty glow"), chain: &[("rveg.skin_smoothing", &[("smoothing", Float(70.0)), ("brighten", Float(45.0))])] },
+    FxPreset {
+        id: "fxpreset.airbrush",
+        name: n_("Airbrush"),
+        chain: &[("rveg.skin_smoothing", &[("skin_only", Toggle(false)), ("smoothing", Float(55.0)), ("texture", Float(15.0))])],
+    },
+    FxPreset { id: "fxpreset.strong_clarity", name: n_("Strong clarity"), chain: &[("rveg.clarity", &[("amount", Float(85.0))])] },
+    FxPreset { id: "fxpreset.soften", name: n_("Soften"), chain: &[("rveg.clarity", &[("amount", Float(-50.0))])] },
+    FxPreset { id: "fxpreset.remove_haze", name: n_("Remove haze"), chain: &[("rveg.dehaze", &[("amount", Float(85.0))])] },
+    FxPreset { id: "fxpreset.light_fog", name: n_("Light fog"), chain: &[("rveg.dehaze", &[("amount", Float(-45.0))])] },
+    FxPreset { id: "fxpreset.thick_fog", name: n_("Thick fog"), chain: &[("rveg.dehaze", &[("amount", Float(-100.0))])] },
     // Particles and light.
     FxPreset { id: "fxpreset.gentle_snow", name: n_("Gentle snow"), chain: &[("rveg.particles", &[("amount", Float(35.0)), ("size", Float(80.0)), ("speed", Float(70.0))])] },
     FxPreset {
@@ -451,6 +480,42 @@ pub const FX_PRESETS: &[FxPreset] = &[
             ("rveg.color_corrector", &[("tint", Color([1.0, 0.9, 0.75, 1.0])), ("saturation", Float(1.1))]),
             ("rveg.fx_light_leak", &[("style", Choice(1)), ("intensity", Float(75.0))]),
             ("rveg.particles", &[("kind", Choice(4)), ("amount", Float(60.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.portrait_retouch",
+        name: n_("Portrait retouch"),
+        chain: &[
+            ("rveg.skin_smoothing", &[("smoothing", Float(55.0)), ("brighten", Float(20.0))]),
+            ("rveg.color_corrector", &[("tint", Color([1.0, 0.96, 0.92, 1.0])), ("saturation", Float(1.05))]),
+            ("rveg.vignette", &[("amount", Float(0.25))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.landscape_pop",
+        name: n_("Landscape pop"),
+        chain: &[
+            ("rveg.dehaze", &[("amount", Float(35.0))]),
+            ("rveg.clarity", &[("amount", Float(50.0))]),
+            ("rveg.hue_saturation", &[("saturation", Float(115.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.low_light_cleanup",
+        name: n_("Low-light cleanup"),
+        chain: &[
+            ("rveg.noise_reduction", &[("strength", Float(85.0)), ("color", Float(90.0)), ("radius", Float(3.0))]),
+            ("rveg.levels", &[("gamma", Float(1.3))]),
+            ("rveg.clarity", &[("amount", Float(20.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.misty_morning",
+        name: n_("Misty morning"),
+        chain: &[
+            ("rveg.dehaze", &[("amount", Float(-60.0))]),
+            ("rveg.photo_filter", &[("filter", Choice(3)), ("density", Float(20.0))]),
+            ("rveg.levels", &[("out_black", Float(0.06))]),
         ],
     },
     FxPreset {

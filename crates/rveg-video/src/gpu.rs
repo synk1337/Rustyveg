@@ -84,4 +84,10 @@ pub enum FxKernel {
     /// blurred by `sigma`, then the pass `join` on the picture and the plane (light wrap). Without
     /// a picture beneath, the picture stays as it is.
     Backdrop { make: (&'static str, Vec<f32>), sigma: f32, join: (&'static str, Vec<f32>) },
+    /// An edge-preserving smoothing (`enhance::guided`): the pass `make` on the picture gives a
+    /// plane, each of its channels smoothed over a Gaussian of `sigma` pixels except where it
+    /// varies more than √`eps` (a guided filter, each channel guiding itself: `guided_*` passes);
+    /// then the pass `join` on the picture and the smoothed plane gives the result (noise
+    /// reduction, skin smoothing, clarity, dehaze).
+    Guided { make: (&'static str, Vec<f32>), sigma: f32, eps: [f32; 3], join: (&'static str, Vec<f32>) },
 }

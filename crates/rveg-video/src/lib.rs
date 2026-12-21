@@ -22,6 +22,7 @@
 //! - [`stabilize`]: stabilization of a shaky camera (smoothed or locked path, automatic zoom);
 //! - [`creative`]: creative color (gradient maps, one color kept or changed, channel mixer,
 //!   levels, photo filters, hue and saturation);
+//! - [`enhance`]: noise reduction, skin smoothing, clarity and dehaze (edge-preserving smoothing);
 //! - [`particles`]: particles (snow, rain, sparkles, confetti, dust, bokeh, fireflies) and light
 //!   leaks drawn over the frame;
 //! - [`time`]: effects of time (echo, choppy frame rate, strobe), which read the clip at other
@@ -43,6 +44,7 @@ pub mod matching;
 pub mod optics;
 pub mod pancrop;
 pub mod creative;
+pub mod enhance;
 pub mod particles;
 pub mod png;
 pub mod secondary;

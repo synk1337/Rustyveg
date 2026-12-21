@@ -302,9 +302,9 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 53 animatable effects: brightness/contrast, color corrector, black and white,
+**Done.** 57 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, hue and saturation, levels, channel mixer, photo filter, gradient map, keep one
-color, change color, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
+color, change color, noise reduction, skin smoothing, clarity, dehaze, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
 bloom, light rays, lens flare, light leak, chromatic aberration, lens distortion, twirl, bulge, waves,
 mirror, kaleidoscope, film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
 edges, chroma key, luma key, crop, drop shadow, stroke, light wrap, frosted glass, vignette,
@@ -473,6 +473,24 @@ and airy, swap red and blue, false color infrared, warming and cooling filters, 
 night vision, infrared, pink and blue duotone, gold tone, keep the reds or the greens, autumn
 foliage; styles "Red accent", "Heat vision", "Night vision goggles", "Faded summer".
 
+**Enhance** (`rveg_video::enhance`, category Enhance): what DaVinci Resolve, Lightroom and CapCut
+offer to fix a shot rather than to style it. **Noise reduction** (light noise and color noise
+apart, radius, detail kept), **skin smoothing** (skin tones only or everything, texture kept,
+lightened a little), **clarity** (local contrast, or softened below 0) and **dehaze** (the haze
+taken away, or a fog laid below 0; haze color with its eyedropper). All four rest on one
+edge-preserving smoothing, the **guided filter** (He, Sun and Tang), each channel guided by
+itself: over a Gaussian of a few pixels, what varies more than a threshold (edges, features) is
+kept and what varies less (noise, pores, haze) is smoothed, for four blurs whatever the radius;
+for a large radius they run at a reduced size (the fast guided filter: its coefficients vary
+slowly, so they are computed small and enlarged, the result made at full size from them). A
+pass makes the plane to smooth from the picture (its color; a luminance and two color
+differences, so that the noise of color is smoothed harder; or its dark channel, for the haze),
+the filter smooths it, and a pass joins it with the picture (`FxKernel::Guided`, `guided_*`
+passes). The thumbnails of the effects that clean add grain to the sample first and work at its
+scale (`VideoFx::cleans`), so that what they take away shows. Presets: light and strong noise
+reduction, soft skin, beauty glow, airbrush, strong clarity, soften, remove haze, light and thick
+fog; styles "Portrait retouch", "Landscape pop", "Low-light cleanup", "Misty morning".
+
 **Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
 engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
 the effects **before** them in its chain (`plan_upto`, at most two effects of time within each
@@ -496,13 +514,16 @@ stop motion, club strobe, gentle snow, blizzard, heavy rain, glitter, confetti s
 dust, dreamy bokeh, firefly night, golden and rainbow light leaks, film burn, psychedelic, muted
 colors, faded and crushed blacks, bright and airy, swap red and blue, false color infrared,
 warming and cooling filters, thermal camera, night vision, infrared, pink and blue duotone, gold
-tone, keep the reds or the greens, autumn foliage…), some with a ready mask that the preview offers to place
+tone, keep the reds or the greens, autumn foliage, light and strong noise reduction, soft skin,
+beauty glow, airbrush, strong clarity, soften, remove haze, light and thick fog…), some with a
+ready mask that the preview offers to place
 at once (blur or pixelate a face, blur the background, spotlight, dramatic sky), or a **style** of
 several effects in order (old photo,
 green screen composite, film noir, dreamy, faded film, punchy, miniature, old film, silent movie, home video,
 underwater, pop art, floating card, sticker, bleach bypass, day for night, frosted glass panel,
 dance floor, winter wonderland, party, golden hour, red accent, heat vision, night vision goggles,
-faded summer). The user saves their
+faded summer, portrait retouch, landscape pop, low-light cleanup, misty morning). The user saves
+their
 own from the Effects panel: one effect (right-click its name) or the whole chain.
 
 The **Video FX library** (`fx_library.rs`) works like the transitions library: a grid of
@@ -772,14 +793,15 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (10 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
+**GPU = CPU tests** (11 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), the 26 blend modes of clips and tracks, clip
 opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
 blend mode, at ½ preview), the echo in its three modes, the choppy frame rate and the strobe
 (mixed and masked), the frosted glass, the 7 kinds of particles and the light leaks in every
 style (also at ½ preview and on an adjustment clip), the creative color effects in every palette,
-filter and channel and their four styles, before / after, motion blur, the 13 effects at full quality
+filter and channel and their four styles, noise reduction, skin smoothing, clarity and dehaze both
+ways (also at ½ preview) and their four styles, before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and

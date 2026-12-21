@@ -44,13 +44,23 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 61] = [
+const KERNELS: [&str; 71] = [
     "fx_particles",
     "fx_light_leak",
     "fx_gradient_map",
     "fx_keep_color",
     "fx_change_color",
     "fx_levels",
+    "fx_guided_plane",
+    "guided_sq",
+    "guided_a",
+    "guided_b",
+    "guided_mul",
+    "guided_add",
+    "fx_denoise_join",
+    "fx_skin_join",
+    "fx_clarity_join",
+    "fx_dehaze_join",
     "fx_below",
     "fx_glass",
     "echo_acc",
@@ -1246,7 +1256,59 @@ impl Exec<'_> {
                 self.free(layer);
                 Ok(out)
             }
+            FxKernel::Guided { make, sigma, eps, join } => {
+                let plane = self.alloc(a.w, a.h)?;
+                self.pass(make.0, &plane, Some(&a), None, &make.1, &[]);
+                let smooth = self.guided(&plane, sigma, eps)?;
+                self.free(plane);
+                let out = self.alloc(a.w, a.h)?;
+                self.pass(join.0, &out, Some(&a), Some(&smooth), &join.1, &[]);
+                self.free(a);
+                self.free(smooth);
+                Ok(out)
+            }
         }
+    }
+
+    /// The guided filter of a plane, each channel guiding itself (`enhance::guided`).
+    fn guided(&mut self, p: &Img, sigma: f32, eps: [f32; 3]) -> Result<Img, String> {
+        let (lw, lh) = rveg_video::enhance::guided_size(p.w, p.h, sigma);
+        let low = if (lw, lh) == (p.w, p.h) {
+            None
+        } else {
+            let low = self.alloc(lw, lh)?;
+            self.pass("downscale", &low, Some(p), None, &[], &[]);
+            Some(low)
+        };
+        let src = low.as_ref().unwrap_or(p);
+        let (w, h) = (lw, lh);
+        let sigma = sigma * lw as f32 / p.w as f32;
+        let m = self.blur(src, sigma)?;
+        let sq = self.alloc(w, h)?;
+        self.pass("guided_sq", &sq, Some(src), None, &[], &[]);
+        let m2 = self.blur(&sq, sigma)?;
+        self.free(sq);
+        let ka = self.alloc(w, h)?;
+        self.pass("guided_a", &ka, Some(&m), Some(&m2), &eps, &[]);
+        self.free(m2);
+        let kb = self.alloc(w, h)?;
+        self.pass("guided_b", &kb, Some(&m), Some(&ka), &[], &[]);
+        self.free(m);
+        let ba = self.blur(&ka, sigma)?;
+        self.free(ka);
+        let bb = self.blur(&kb, sigma)?;
+        self.free(kb);
+        if let Some(low) = low {
+            self.free(low);
+        }
+        let t = self.alloc(p.w, p.h)?;
+        self.pass("guided_mul", &t, Some(&ba), Some(p), &[], &[]);
+        self.free(ba);
+        let q = self.alloc(p.w, p.h)?;
+        self.pass("guided_add", &q, Some(&t), Some(&bb), &[], &[]);
+        self.free(t);
+        self.free(bb);
+        Ok(q)
     }
 
     /// The passes of a blur along a path (`transition::SmearPass`), one after the other; `a` is
@@ -1706,6 +1768,38 @@ mod tests {
             p.video_tracks[0].events[0].fx = style.plugins();
             compare(&g, &p, s(1.0), Quality::FULL, TIGHT, id);
             compare(&g, &p, s(1.0), Quality::preview(0.5), TIGHT, &format!("{id}, ½ preview"));
+        }
+    }
+
+    /// Noise reduction, skin smoothing (skin only and everywhere), clarity and dehaze both ways, at
+    /// full quality and at ½ preview, and the four styles that use them.
+    #[test]
+    fn enhancements_match_the_cpu() {
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let ph = photo(&mut p);
+        let ids: Vec<Id> = (0..2).map(|_| p.new_id()).collect();
+        let mut track = VideoTrack::new(ids[0], "photo");
+        track.add(VideoEvent::new(ids[1], ph, Time::ZERO, s(3.0)));
+        p.video_tracks = vec![track];
+        let cases: Vec<(&str, PluginRef)> = vec![
+            ("noise reduction", PluginRef::new("rveg.noise_reduction", values([("strength", 80.0.into()), ("radius", 3.0.into())]))),
+            ("skin smoothing", PluginRef::new("rveg.skin_smoothing", values([("smoothing", 90.0.into()), ("brighten", 40.0.into())]))),
+            ("skin smoothing everywhere", PluginRef::new("rveg.skin_smoothing", values([("skin_only", ParamValue::Toggle(false))]))),
+            ("clarity", PluginRef::new("rveg.clarity", values([("amount", 100.0.into()), ("radius", 12.0.into())]))),
+            ("clarity soften", PluginRef::new("rveg.clarity", values([("amount", (-80.0).into())]))),
+            ("dehaze", PluginRef::new("rveg.dehaze", values([("amount", 90.0.into())]))),
+            ("fog", PluginRef::new("rveg.dehaze", values([("amount", (-100.0).into()), ("haze", ParamValue::Color([0.7, 0.8, 0.95, 1.0]))]))),
+        ];
+        for (name, fx) in cases {
+            p.video_tracks[0].events[0].fx = vec![fx];
+            compare(&g, &p, s(1.0), Quality::FULL, TIGHT, name);
+            compare(&g, &p, s(1.0), Quality::preview(0.5), TIGHT, &format!("{name}, ½ preview"));
+        }
+        for id in ["fxpreset.portrait_retouch", "fxpreset.landscape_pop", "fxpreset.low_light_cleanup", "fxpreset.misty_morning"] {
+            let style = rveg_video::fx::FX_PRESETS.iter().find(|p| p.id == id).expect(id);
+            p.video_tracks[0].events[0].fx = style.plugins();
+            compare(&g, &p, s(1.0), Quality::FULL, TIGHT, id);
         }
     }
 

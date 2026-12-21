@@ -361,6 +361,10 @@ msgstr "グレーディング後（ルック）"
 msgid "After a change of the clip's media or of its length"
 msgstr "クリップのメディアや長さを変更した後に"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Airbrush"
+msgstr "エアブラシ"
+
 #: crates/rveg-video/src/particles.rs
 msgid "All around"
 msgstr "周囲すべて"
@@ -409,7 +413,7 @@ msgstr "Alt+D の後に：D または V = 既定のレイアウト · 1～4 = �
 msgid "Alt+Enter (or Ctrl+K) to open or close it"
 msgstr "Alt+Enter（または Ctrl+K）で開閉"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Amount"
 msgstr "適用量"
 
@@ -614,6 +618,10 @@ msgstr "背景"
 msgid "Barn doors"
 msgstr "観音開き"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Beauty glow"
+msgstr "ビューティーグロー"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Before"
 msgstr "適用前"
@@ -794,6 +802,10 @@ msgstr "明るい部分"
 msgid "Bright areas first"
 msgstr "明るい部分から"
 
+#: crates/rveg-video/src/enhance.rs
+msgid "Brighten"
+msgstr "明るく"
+
 #: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/fx.rs
 msgid "Brightness"
 msgstr "明るさ"
@@ -973,6 +985,10 @@ msgstr "シネマバー"
 #: crates/rveg-video/src/optics.rs
 msgid "Circle"
 msgstr "円"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Clarity"
+msgstr "明瞭度"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Clean blacks"
@@ -1167,6 +1183,10 @@ msgstr "カラー粒子"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Color isolated: hue {hue}°, saturation {saturation}%. Adjust the ranges if needed; “Mask: Highlight” shows the selection."
 msgstr "色を分離しました：色相 {hue}°、彩度 {saturation}%。必要に応じて範囲を調整してください。「マスク：強調表示」で選択範囲を確認できます。"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Color noise"
+msgstr "カラーノイズ"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Color phase"
@@ -1520,6 +1540,10 @@ msgstr "デフォルトのトランジション (T)"
 msgid "Default window layout"
 msgstr "既定のウィンドウレイアウト"
 
+#: crates/rveg-video/src/enhance.rs
+msgid "Dehaze"
+msgstr "かすみの除去"
+
 #: crates/rveg-video/src/time.rs
 msgid "Delay"
 msgstr "遅延"
@@ -1615,6 +1639,10 @@ msgstr "彩度の低下"
 #: crates/rveg-video/src/transition.rs
 msgid "Detail"
 msgstr "細かさ"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Detail kept"
+msgstr "残すディテール"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Diagonal"
@@ -2012,6 +2040,10 @@ msgstr "プロジェクトの末尾"
 #: crates/rustyveg-app/src/keys.rs
 msgid "End of the region (otherwise of the view)"
 msgstr "範囲の終わり（範囲がなければ表示範囲の終わり）"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Enhance"
+msgstr "補正"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Enlarge the panel"
@@ -2725,6 +2757,10 @@ msgstr "HDR ピークに達する部分をプレビュー上に斜線で表示�
 msgid "Haze"
 msgstr "かすみ"
 
+#: crates/rveg-video/src/enhance.rs
+msgid "Haze color"
+msgstr "かすみの色"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Hear / see one second at the cursor"
 msgstr "カーソル位置の1秒間を視聴"
@@ -3157,6 +3193,10 @@ msgstr "LUT_3D_SIZE または LUT_1D_SIZE がありません"
 msgid "Landscape (test photo)"
 msgstr "風景（テスト写真）"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Landscape pop"
+msgstr "風景を鮮やかに"
+
 #: crates/rustyveg-app/src/crash.rs
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
 msgstr "前回、Rustyveg が応答しなくなったか、エラーで終了しました。"
@@ -3293,9 +3333,17 @@ msgstr "ライト"
 msgid "Light and shadow"
 msgstr "光と影"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Light fog"
+msgstr "薄い霧"
+
 #: crates/rveg-video/src/particles.rs crates/rveg-video/src/transition.rs
 msgid "Light leak"
 msgstr "ライトリーク"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Light noise reduction"
+msgstr "軽いノイズ除去"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Light only"
@@ -3452,6 +3500,10 @@ msgstr "ローカット：周波数"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Low range"
 msgstr "ローレンジ"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Low-light cleanup"
+msgstr "暗所補正"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Low: frequency"
@@ -3650,6 +3702,10 @@ msgstr "トラックを最小化 / 元に戻す"
 #: crates/rveg-video/src/distort.rs
 msgid "Mirror"
 msgstr "ミラー"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Misty morning"
+msgstr "霧の朝"
 
 #: crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Mix"
@@ -4002,6 +4058,10 @@ msgstr "ノイズディゾルブ"
 #: crates/rveg-audio/src/fx.rs
 msgid "Noise gate"
 msgstr "ノイズゲート"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Noise reduction"
+msgstr "ノイズ除去"
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "None"
@@ -4483,6 +4543,10 @@ msgid "Portable copy: opens the release page"
 msgstr "ポータブル版：リリースページを開きます"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Portrait retouch"
+msgstr "ポートレート補正"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Position"
 msgstr "位置"
 
@@ -4760,7 +4824,7 @@ msgstr "RUSTYVEG 0.1 - CONTACT SHEET"
 msgid "Radial blur"
 msgstr "放射状ブラー"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Radius"
 msgstr "半径"
 
@@ -4983,6 +5047,10 @@ msgstr "プロジェクトから削除"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Remove from the gallery"
 msgstr "ギャラリーから削除"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Remove haze"
+msgstr "かすみを取る"
 
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Remove look"
@@ -5640,6 +5708,14 @@ msgstr "六芒星"
 msgid "Size"
 msgstr "サイズ"
 
+#: crates/rveg-video/src/enhance.rs
+msgid "Skin smoothing"
+msgstr "美肌"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Skin tones only"
+msgstr "肌色のみ"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Skip this version"
 msgstr "このバージョンをスキップ"
@@ -5696,7 +5772,7 @@ msgstr "スムーズカット"
 msgid "Smooth motion"
 msgstr "なめらかな動き"
 
-#: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/stylize.rs
+#: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
 msgid "Smoothing"
 msgstr "平滑化"
 
@@ -5744,9 +5820,17 @@ msgstr "ソフトアイリス"
 msgid "Soft shadow"
 msgstr "柔らかい影"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Soft skin"
+msgstr "なめらか肌"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Soft wipe"
 msgstr "ソフトワイプ"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Soften"
+msgstr "ソフトに"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Soften edges"
@@ -5956,7 +6040,7 @@ msgstr "解析を停止（Esc）：クリップはそのままです"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "トラッキングを停止（Esc）：トラッキング済みのフレームは保持されます"
 
-#: crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "強さ"
 
@@ -5988,6 +6072,10 @@ msgstr "ストロボライト"
 msgid "Stroke"
 msgstr "境界線"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Strong clarity"
+msgstr "強い明瞭度"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Strong ease"
 msgstr "強いイーズ"
@@ -5999,6 +6087,10 @@ msgstr "強いグロー"
 #: crates/rveg-video/src/fx.rs
 msgid "Strong light wrap"
 msgstr "強いライトラップ"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Strong noise reduction"
+msgstr "強いノイズ除去"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Style"
@@ -6083,6 +6175,10 @@ msgstr "テンポ"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs
 msgid "Text"
 msgstr "テキスト"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Texture kept"
+msgstr "残す質感"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The base correction: source, wheels, settings, curves, LUT"
@@ -6247,6 +6343,10 @@ msgstr "サーマル"
 #: crates/rveg-video/src/fx.rs
 msgid "Thermal camera"
 msgstr "サーマルカメラ"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Thick fog"
+msgstr "濃い霧"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This clip is too short for a transition"
@@ -7320,7 +7420,7 @@ msgstr "プロジェクト"
 msgid "project created by a newer version of Rustyveg (format {format}; this version reads up to format {max})"
 msgstr "新しいバージョンの Rustyveg で作成されたプロジェクトです（フォーマット {format}。このバージョンが読み込めるのはフォーマット {max} までです）"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "px"
 msgstr "px"
 

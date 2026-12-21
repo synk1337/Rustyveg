@@ -371,6 +371,10 @@ msgstr "Nachher (Look)"
 msgid "After a change of the clip's media or of its length"
 msgstr "Nach einer Änderung des Mediums oder der Länge des Clips"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Airbrush"
+msgstr "Airbrush"
+
 #: crates/rveg-video/src/particles.rs
 msgid "All around"
 msgstr "Rundherum"
@@ -419,7 +423,7 @@ msgstr "Alt+D, dann: D oder V = Standardlayout · 1 bis 4 = fertige Layouts · A
 msgid "Alt+Enter (or Ctrl+K) to open or close it"
 msgstr "Alt+Eingabe (oder Strg+K) zum Öffnen oder Schließen"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Amount"
 msgstr "Stärke"
 
@@ -625,6 +629,10 @@ msgstr "Hintergrund"
 msgid "Barn doors"
 msgstr "Schiebetür"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Beauty glow"
+msgstr "Beauty-Glanz"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Before"
 msgstr "Vorher"
@@ -805,6 +813,10 @@ msgstr "Helle Bereiche"
 msgid "Bright areas first"
 msgstr "Helle Bereiche zuerst"
 
+#: crates/rveg-video/src/enhance.rs
+msgid "Brighten"
+msgstr "Aufhellen"
+
 #: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/fx.rs
 msgid "Brightness"
 msgstr "Helligkeit"
@@ -984,6 +996,10 @@ msgstr "Kinobalken"
 #: crates/rveg-video/src/optics.rs
 msgid "Circle"
 msgstr "Kreis"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Clarity"
+msgstr "Klarheit"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Clean blacks"
@@ -1180,6 +1196,10 @@ msgstr "Farbiges Korn"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Color isolated: hue {hue}°, saturation {saturation}%. Adjust the ranges if needed; “Mask: Highlight” shows the selection."
 msgstr "Farbe isoliert: Farbton {hue}°, Sättigung {saturation} %. Bereiche bei Bedarf anpassen; „Maske: Hervorheben“ zeigt die Auswahl."
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Color noise"
+msgstr "Farbrauschen"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Color phase"
@@ -1533,6 +1553,10 @@ msgstr "Standardübergang (T)"
 msgid "Default window layout"
 msgstr "Standard-Fensterlayout"
 
+#: crates/rveg-video/src/enhance.rs
+msgid "Dehaze"
+msgstr "Dunst entfernen"
+
 #: crates/rveg-video/src/time.rs
 msgid "Delay"
 msgstr "Verzögerung"
@@ -1628,6 +1652,10 @@ msgstr "Entsättigung"
 #: crates/rveg-video/src/transition.rs
 msgid "Detail"
 msgstr "Detail"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Detail kept"
+msgstr "Erhaltene Details"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Diagonal"
@@ -2026,6 +2054,10 @@ msgstr "Projektende"
 #: crates/rustyveg-app/src/keys.rs
 msgid "End of the region (otherwise of the view)"
 msgstr "Ende des Bereichs (sonst der Ansicht)"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Enhance"
+msgstr "Verbessern"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Enlarge the panel"
@@ -2741,6 +2773,10 @@ msgstr "Schraffur in der Vorschau über allem, was die HDR-Spitze erreicht (beim
 msgid "Haze"
 msgstr "Schleier"
 
+#: crates/rveg-video/src/enhance.rs
+msgid "Haze color"
+msgstr "Dunstfarbe"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Hear / see one second at the cursor"
 msgstr "Eine Sekunde am Cursor hören / sehen"
@@ -3173,6 +3209,10 @@ msgstr "LUT_3D_SIZE oder LUT_1D_SIZE fehlt"
 msgid "Landscape (test photo)"
 msgstr "Landschaft (Testfoto)"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Landscape pop"
+msgstr "Knackige Landschaft"
+
 #: crates/rustyveg-app/src/crash.rs
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
 msgstr "Beim letzten Mal reagierte Rustyveg nicht mehr oder wurde wegen eines Fehlers beendet."
@@ -3309,9 +3349,17 @@ msgstr "Licht"
 msgid "Light and shadow"
 msgstr "Licht und Schatten"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Light fog"
+msgstr "Leichter Nebel"
+
 #: crates/rveg-video/src/particles.rs crates/rveg-video/src/transition.rs
 msgid "Light leak"
 msgstr "Lichteinfall"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Light noise reduction"
+msgstr "Leichte Rauschminderung"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Light only"
@@ -3468,6 +3516,10 @@ msgstr "Hochpass: Frequenz"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Low range"
 msgstr "Unterer Bereich"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Low-light cleanup"
+msgstr "Schwachlicht-Bereinigung"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Low: frequency"
@@ -3668,6 +3720,10 @@ msgstr "Spuren minimieren / wiederherstellen"
 #: crates/rveg-video/src/distort.rs
 msgid "Mirror"
 msgstr "Spiegel"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Misty morning"
+msgstr "Nebliger Morgen"
 
 #: crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Mix"
@@ -4020,6 +4076,10 @@ msgstr "Rauschblende"
 #: crates/rveg-audio/src/fx.rs
 msgid "Noise gate"
 msgstr "Noise Gate"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Noise reduction"
+msgstr "Rauschminderung"
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "None"
@@ -4504,6 +4564,10 @@ msgid "Portable copy: opens the release page"
 msgstr "Portable Version: öffnet die Release-Seite"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Portrait retouch"
+msgstr "Porträtretusche"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Position"
 msgstr "Position"
 
@@ -4787,7 +4851,7 @@ msgstr "RUSTYVEG 0.1 - KONTAKTABZUG"
 msgid "Radial blur"
 msgstr "Radiale Unschärfe"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Radius"
 msgstr "Radius"
 
@@ -5010,6 +5074,10 @@ msgstr "Aus Projekt entfernen"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Remove from the gallery"
 msgstr "Aus der Galerie entfernen"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Remove haze"
+msgstr "Klare Sicht"
 
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Remove look"
@@ -5667,6 +5735,14 @@ msgstr "Sechszackiger Stern"
 msgid "Size"
 msgstr "Größe"
 
+#: crates/rveg-video/src/enhance.rs
+msgid "Skin smoothing"
+msgstr "Hautglättung"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Skin tones only"
+msgstr "Nur Hauttöne"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Skip this version"
 msgstr "Diese Version überspringen"
@@ -5723,7 +5799,7 @@ msgstr "Weicher Schnitt"
 msgid "Smooth motion"
 msgstr "Weiche Bewegung"
 
-#: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/stylize.rs
+#: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
 msgid "Smoothing"
 msgstr "Glättung"
 
@@ -5771,9 +5847,17 @@ msgstr "Weiche Iris"
 msgid "Soft shadow"
 msgstr "Weicher Schatten"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Soft skin"
+msgstr "Weiche Haut"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Soft wipe"
 msgstr "Weiche Wischblende"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Soften"
+msgstr "Weichzeichnen"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Soften edges"
@@ -5983,7 +6067,7 @@ msgstr "Analyse stoppen (Esc): Der Clip bleibt, wie er war"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "Tracking stoppen (Esc): Bereits verfolgte Frames bleiben erhalten"
 
-#: crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "Stärke"
 
@@ -6015,6 +6099,10 @@ msgstr "Stroboskop"
 msgid "Stroke"
 msgstr "Kontur"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Strong clarity"
+msgstr "Starke Klarheit"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Strong ease"
 msgstr "Starkes Easing"
@@ -6026,6 +6114,10 @@ msgstr "Starkes Glühen"
 #: crates/rveg-video/src/fx.rs
 msgid "Strong light wrap"
 msgstr "Starker Light Wrap"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Strong noise reduction"
+msgstr "Starke Rauschminderung"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Style"
@@ -6110,6 +6202,10 @@ msgstr "Tempo"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs
 msgid "Text"
 msgstr "Text"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Texture kept"
+msgstr "Erhaltene Textur"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The base correction: source, wheels, settings, curves, LUT"
@@ -6274,6 +6370,10 @@ msgstr "Wärmebild"
 #: crates/rveg-video/src/fx.rs
 msgid "Thermal camera"
 msgstr "Wärmebildkamera"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Thick fog"
+msgstr "Dichter Nebel"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This clip is too short for a transition"
@@ -7351,7 +7451,7 @@ msgstr "Projekt"
 msgid "project created by a newer version of Rustyveg (format {format}; this version reads up to format {max})"
 msgstr "Projekt wurde mit einer neueren Version von Rustyveg erstellt (Format {format}; diese Version liest bis Format {max})"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "px"
 msgstr "px"
 

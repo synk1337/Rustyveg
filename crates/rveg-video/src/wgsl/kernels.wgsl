@@ -1428,6 +1428,165 @@ fn fx_levels(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = premul(vec3<f32>(level(c.r, pf(K + 5u)), level(c.g, pf(K + 6u)), level(c.b, pf(K + 7u))), p.a);
 }
 
+// --- Enhance (`enhance`) ---------------------------------------------------------------------
+
+/// The plane to smooth (`enhance::plane`). K: mode (0 straight color, 1 luminance and color
+/// differences, 2 dark channel), haze color.
+@compute @workgroup_size(16, 16)
+fn fx_guided_plane(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let c = straight(img_a[i]);
+    let mode = pu(K);
+    var v = c;
+    if (mode == 1u) {
+        let y = luma709(c);
+        v = vec3<f32>(y, c.b - y, c.r - y);
+    } else if (mode == 2u) {
+        let a = max(p3(K + 1u), vec3<f32>(1e-3));
+        let d = clamp(min(min(c.r / a.r, c.g / a.g), c.b / a.b), 0.0, 1.0);
+        v = vec3<f32>(d);
+    }
+    img_out[i] = vec4<f32>(v, 1.0);
+}
+
+/// The squares of a plane (`enhance::guided`).
+@compute @workgroup_size(16, 16)
+fn guided_sq(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i].rgb;
+    img_out[i] = vec4<f32>(p * p, 1.0);
+}
+
+/// a = variance / (variance + eps), from the blurred plane (a) and its blurred squares (b).
+/// K: eps (3).
+@compute @workgroup_size(16, 16)
+fn guided_a(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let m = img_a[i].rgb;
+    let var_ = max(img_b[i].rgb - m * m, vec3<f32>(0.0));
+    img_out[i] = vec4<f32>(var_ / (var_ + p3(K)), 1.0);
+}
+
+/// b = mean − a·mean, from the blurred plane (a) and a (b).
+@compute @workgroup_size(16, 16)
+fn guided_b(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let m = img_a[i].rgb;
+    img_out[i] = vec4<f32>(m - img_b[i].rgb * m, 1.0);
+}
+
+/// The coefficients a (frame a, maybe smaller, enlarged) times the plane (frame b, full size).
+@compute @workgroup_size(16, 16)
+fn guided_mul(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let sx = f32(a_w()) / f32(out_w());
+    let sy = f32(a_h()) / f32(out_h());
+    let a = sample_a_mirror((f32(id.x) + 0.5) * sx, (f32(id.y) + 0.5) * sy).rgb;
+    img_out[i] = vec4<f32>(a * img_b[i].rgb, 1.0);
+}
+
+/// That product (frame a, full size) plus the coefficients b (frame b, maybe smaller, enlarged).
+@compute @workgroup_size(16, 16)
+fn guided_add(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let sx = f32(b_w()) / f32(out_w());
+    let sy = f32(b_h()) / f32(out_h());
+    let b = sample_b_mirror((f32(id.x) + 0.5) * sx, (f32(id.y) + 0.5) * sy).rgb;
+    img_out[i] = vec4<f32>(img_a[i].rgb + b, 1.0);
+}
+
+/// Noise reduction (`enhance::denoise_join`): picture (a), smoothed plane (b). K: detail kept.
+@compute @workgroup_size(16, 16)
+fn fx_denoise_join(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let c = straight(p);
+    let v = img_b[i].rgb;
+    let r = v.x + v.z;
+    let b = v.x + v.y;
+    let s = vec3<f32>(r, (v.x - 0.2126 * r - 0.0722 * b) / 0.7152, b);
+    img_out[i] = premul(s + (c - s) * pf(K), p.a);
+}
+
+/// How much a color is of skin (`enhance::skin`).
+fn skin(c: vec3<f32>) -> f32 {
+    let hc = hue_chroma(c);
+    let mx = max(max(c.r, c.g), c.b);
+    var s = 0.0;
+    if (mx > 1e-6) { s = hc.y / mx; }
+    let hue = hue_match(hc.x, hc.y, 0.4, 0.35, 0.3);
+    let saturation = 1.0 - smooth01(clamp((s - 0.6) / 0.25, 0.0, 1.0));
+    let light = smooth01(clamp((mx - 0.12) / 0.15, 0.0, 1.0));
+    return hue * saturation * light;
+}
+
+/// Skin smoothing (`enhance::skin_join`): picture (a), smoothed color (b). K: how much is
+/// smoothed, how much lightened, skin only.
+@compute @workgroup_size(16, 16)
+fn fx_skin_join(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let c = straight(p);
+    var w = 1.0;
+    if (pf(K + 2u) > 0.5) { w = skin(c); }
+    let k = pf(K) * w;
+    let lift = 0.25 * pf(K + 1u) * w;
+    let s = c + (img_b[i].rgb - c) * k;
+    img_out[i] = premul(s + (vec3<f32>(1.0) - s) * lift, p.a);
+}
+
+/// Clarity (`enhance::clarity_join`): picture (a), smoothed color (b). K: amount.
+@compute @workgroup_size(16, 16)
+fn fx_clarity_join(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let c = straight(p);
+    let q = img_b[i].rgb;
+    let k = pf(K);
+    var out: vec3<f32>;
+    if (k >= 0.0) {
+        out = c + vec3<f32>(1.5 * k * (luma709(c) - luma709(q)));
+    } else {
+        out = c + (q - c) * -k;
+    }
+    img_out[i] = premul(out, p.a);
+}
+
+/// Dehaze (`enhance::dehaze_join`): picture (a), smoothed dark channel (b). K: amount, haze
+/// color.
+@compute @workgroup_size(16, 16)
+fn fx_dehaze_join(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let p = img_a[i];
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let c = straight(p);
+    let k = pf(K);
+    let a = p3(K + 1u);
+    let d = img_b[i].r;
+    var out: vec3<f32>;
+    if (k >= 0.0) {
+        let t = max(1.0 - 0.95 * k * d, 0.1);
+        out = clamp((c - a) / t + a, vec3<f32>(0.0), vec3<f32>(1.0));
+    } else {
+        let fog = -k * 0.75 * (0.4 + 0.6 * d);
+        out = c + (a - c) * fog;
+    }
+    img_out[i] = premul(out, p.a);
+}
+
 // --- Particles and light (`particles`) --------------------------------------------------------
 
 /// A disc of radius `r` at distance `d`, its edge `soft` pixels wide (`particles::soft_disc`).

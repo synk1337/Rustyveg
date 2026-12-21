@@ -343,6 +343,10 @@ impl FxLibrary {
                             Msg::Job(job) => job,
                         };
                         let mut frame = source.clone();
+                        // An effect that cleans (noise reduction): grain first, for it to take away.
+                        if job.chain.iter().any(|(f, ..)| f.cleans()) {
+                            frame = grainy(&frame);
+                        }
                         let whole = source.pixels().iter().all(|p| p.a > 0.999);
                         // An effect that reads the picture beneath (light wrap): a bright scene
                         // under the picture, shown with it.
@@ -368,7 +372,10 @@ impl FxLibrary {
                             }
                             let mix = rveg_video::fx::mix_at(values, fx_ctx.time);
                             let mask = rveg_core::window::MaskOp::new(mask, fx_ctx.time);
-                            rveg_video::fx::apply_masked_over(fx.as_ref(), &mut frame, below.as_ref(), &Params::new(fx.info().params, values), &fx_ctx, mix, mask.as_ref());
+                            // The grain and its cleaning seen at 1:1: at the scale of the thumbnail, the
+                            // radius of a noise reduction would be less than a pixel.
+                            let ctx = if fx.cleans() { FxContext { scale: 1.0, ..fx_ctx } } else { fx_ctx };
+                            rveg_video::fx::apply_masked_over(fx.as_ref(), &mut frame, below.as_ref(), &Params::new(fx.info().params, values), &ctx, mix, mask.as_ref());
                         }
                         if let Some(b) = &below {
                             let (w, h) = frame.size();
@@ -515,6 +522,23 @@ fn time_picture(f: &Frame, temporal: impl Fn(Time) -> Option<rveg_video::time::T
         }
         None => f.clone(),
     }
+}
+
+/// The picture with a grain of light and color, the same at every call (thumbnails of the effects
+/// that clean).
+fn grainy(f: &Frame) -> Frame {
+    use rveg_video::stylize::{hash3, unit};
+    let (w, h) = f.size();
+    Frame::from_fn(w, h, |x, y| {
+        let p = f.get(x, y);
+        if p.a <= 1e-6 {
+            return p;
+        }
+        let light = (unit(hash3(x, y, 0x6a17)) - 0.5) * 0.1;
+        let c = p.straight();
+        let n = |k: u32| light + (unit(hash3(x, y, k)) - 0.5) * 0.06;
+        Rgba::from_straight([c[0] + n(1), c[1] + n(2), c[2] + n(3)], p.a)
+    })
 }
 
 /// The picture at 70 % of its size in the middle of its frame, transparent around it.

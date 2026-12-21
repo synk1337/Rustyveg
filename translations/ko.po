@@ -360,6 +360,10 @@ msgstr "보정 후 (룩)"
 msgid "After a change of the clip's media or of its length"
 msgstr "클립의 미디어나 길이를 바꾼 뒤에"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Airbrush"
+msgstr "에어브러시"
+
 #: crates/rveg-video/src/particles.rs
 msgid "All around"
 msgstr "사방"
@@ -408,7 +412,7 @@ msgstr "Alt+D 다음: D 또는 V = 기본 레이아웃 · 1~4 = 기본 제공 �
 msgid "Alt+Enter (or Ctrl+K) to open or close it"
 msgstr "Alt+Enter (또는 Ctrl+K)로 열거나 닫습니다"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Amount"
 msgstr "양"
 
@@ -613,6 +617,10 @@ msgstr "배경"
 msgid "Barn doors"
 msgstr "양문 열기"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Beauty glow"
+msgstr "뷰티 글로우"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Before"
 msgstr "보정 전"
@@ -793,6 +801,10 @@ msgstr "밝은 영역"
 msgid "Bright areas first"
 msgstr "밝은 부분부터"
 
+#: crates/rveg-video/src/enhance.rs
+msgid "Brighten"
+msgstr "밝게"
+
 #: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/fx.rs
 msgid "Brightness"
 msgstr "밝기"
@@ -972,6 +984,10 @@ msgstr "시네마 바"
 #: crates/rveg-video/src/optics.rs
 msgid "Circle"
 msgstr "원"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Clarity"
+msgstr "부분 대비"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Clean blacks"
@@ -1166,6 +1182,10 @@ msgstr "컬러 그레인"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Color isolated: hue {hue}°, saturation {saturation}%. Adjust the ranges if needed; “Mask: Highlight” shows the selection."
 msgstr "색 분리됨: 색조 {hue}°, 채도 {saturation}%. 필요하면 범위를 조정하세요. “마스크: 강조 표시”로 선택 영역을 볼 수 있습니다."
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Color noise"
+msgstr "색상 노이즈"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Color phase"
@@ -1519,6 +1539,10 @@ msgstr "기본 전환 (T)"
 msgid "Default window layout"
 msgstr "기본 창 레이아웃"
 
+#: crates/rveg-video/src/enhance.rs
+msgid "Dehaze"
+msgstr "디헤이즈"
+
 #: crates/rveg-video/src/time.rs
 msgid "Delay"
 msgstr "지연"
@@ -1614,6 +1638,10 @@ msgstr "채도 감소"
 #: crates/rveg-video/src/transition.rs
 msgid "Detail"
 msgstr "디테일"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Detail kept"
+msgstr "디테일 유지"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Diagonal"
@@ -2011,6 +2039,10 @@ msgstr "프로젝트 끝"
 #: crates/rustyveg-app/src/keys.rs
 msgid "End of the region (otherwise of the view)"
 msgstr "구간 끝 (없으면 화면 끝)"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Enhance"
+msgstr "보정"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Enlarge the panel"
@@ -2724,6 +2756,10 @@ msgstr "HDR 피크에 도달한 부분(내보낼 때 클리핑됨)을 미리 보
 msgid "Haze"
 msgstr "연무"
 
+#: crates/rveg-video/src/enhance.rs
+msgid "Haze color"
+msgstr "안개 색상"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Hear / see one second at the cursor"
 msgstr "커서 위치에서 1초 듣기 / 보기"
@@ -3156,6 +3192,10 @@ msgstr "LUT_3D_SIZE 또는 LUT_1D_SIZE가 없습니다"
 msgid "Landscape (test photo)"
 msgstr "풍경 (테스트 사진)"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Landscape pop"
+msgstr "선명한 풍경"
+
 #: crates/rustyveg-app/src/crash.rs
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
 msgstr "지난번에 Rustyveg가 응답하지 않거나 오류로 종료되었습니다."
@@ -3292,9 +3332,17 @@ msgstr "빛"
 msgid "Light and shadow"
 msgstr "빛과 그림자"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Light fog"
+msgstr "옅은 안개"
+
 #: crates/rveg-video/src/particles.rs crates/rveg-video/src/transition.rs
 msgid "Light leak"
 msgstr "빛 번짐"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Light noise reduction"
+msgstr "약한 노이즈 제거"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Light only"
@@ -3451,6 +3499,10 @@ msgstr "로우 컷: 주파수"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Low range"
 msgstr "낮은 범위"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Low-light cleanup"
+msgstr "저조도 정리"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Low: frequency"
@@ -3649,6 +3701,10 @@ msgstr "트랙 최소화 / 복원"
 #: crates/rveg-video/src/distort.rs
 msgid "Mirror"
 msgstr "거울"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Misty morning"
+msgstr "안개 낀 아침"
 
 #: crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Mix"
@@ -4001,6 +4057,10 @@ msgstr "노이즈 디졸브"
 #: crates/rveg-audio/src/fx.rs
 msgid "Noise gate"
 msgstr "노이즈 게이트"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Noise reduction"
+msgstr "노이즈 제거"
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "None"
@@ -4482,6 +4542,10 @@ msgid "Portable copy: opens the release page"
 msgstr "포터블 버전: 릴리스 페이지를 엽니다"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Portrait retouch"
+msgstr "인물 보정"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Position"
 msgstr "위치"
 
@@ -4759,7 +4823,7 @@ msgstr "RUSTYVEG 0.1 - CONTACT SHEET"
 msgid "Radial blur"
 msgstr "방사형 흐림"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Radius"
 msgstr "반경"
 
@@ -4982,6 +5046,10 @@ msgstr "프로젝트에서 제거"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Remove from the gallery"
 msgstr "갤러리에서 제거"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Remove haze"
+msgstr "안개 제거"
 
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Remove look"
@@ -5639,6 +5707,14 @@ msgstr "육각 별"
 msgid "Size"
 msgstr "크기"
 
+#: crates/rveg-video/src/enhance.rs
+msgid "Skin smoothing"
+msgstr "피부 보정"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Skin tones only"
+msgstr "피부 톤만"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Skip this version"
 msgstr "이 버전 건너뛰기"
@@ -5695,7 +5771,7 @@ msgstr "스무스 컷"
 msgid "Smooth motion"
 msgstr "부드러운 움직임"
 
-#: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/stylize.rs
+#: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
 msgid "Smoothing"
 msgstr "부드럽게"
 
@@ -5743,9 +5819,17 @@ msgstr "부드러운 아이리스"
 msgid "Soft shadow"
 msgstr "부드러운 그림자"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Soft skin"
+msgstr "부드러운 피부"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Soft wipe"
 msgstr "부드러운 와이프"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Soften"
+msgstr "부드럽게"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Soften edges"
@@ -5955,7 +6039,7 @@ msgstr "분석 중지 (Esc): 클립은 그대로 유지됩니다"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "트래킹 중지 (Esc): 이미 트래킹한 프레임은 유지됩니다"
 
-#: crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "강도"
 
@@ -5987,6 +6071,10 @@ msgstr "스트로브 라이트"
 msgid "Stroke"
 msgstr "외곽선"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Strong clarity"
+msgstr "강한 부분 대비"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Strong ease"
 msgstr "강한 이징"
@@ -5998,6 +6086,10 @@ msgstr "강한 글로우"
 #: crates/rveg-video/src/fx.rs
 msgid "Strong light wrap"
 msgstr "강한 라이트 랩"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Strong noise reduction"
+msgstr "강한 노이즈 제거"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Style"
@@ -6082,6 +6174,10 @@ msgstr "템포"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs
 msgid "Text"
 msgstr "텍스트"
+
+#: crates/rveg-video/src/enhance.rs
+msgid "Texture kept"
+msgstr "질감 유지"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The base correction: source, wheels, settings, curves, LUT"
@@ -6246,6 +6342,10 @@ msgstr "열화상"
 #: crates/rveg-video/src/fx.rs
 msgid "Thermal camera"
 msgstr "열화상 카메라"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Thick fog"
+msgstr "짙은 안개"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This clip is too short for a transition"
@@ -7319,7 +7419,7 @@ msgstr "프로젝트"
 msgid "project created by a newer version of Rustyveg (format {format}; this version reads up to format {max})"
 msgstr "최신 버전의 Rustyveg로 만든 프로젝트입니다 (형식 {format}, 이 버전은 형식 {max}까지 읽을 수 있음)"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "px"
 msgstr "px"
 
