@@ -1310,6 +1310,114 @@ fn fx_wrap(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
+// --- Particles and light (`particles`) --------------------------------------------------------
+
+/// A disc of radius `r` at distance `d`, its edge `soft` pixels wide (`particles::soft_disc`).
+fn soft_disc(d: f32, r: f32, soft: f32) -> f32 {
+    return 1.0 - smooth01(clamp((d - r) / soft + 0.5, 0.0, 1.0));
+}
+
+/// How much of the pixel centered at (x, y) the particle at T[o..o + 13] covers
+/// (`particles::cover`).
+fn particle_cover(o: u32, x: f32, y: f32) -> f32 {
+    let dx = x - T[o];
+    let dy = y - T[o + 1u];
+    let a1 = T[o + 2u];
+    let a2 = T[o + 3u];
+    let a3 = T[o + 4u];
+    let a4 = T[o + 5u];
+    let shape = u32(T[o + 10u] + 0.5);
+    let soft = T[o + 11u];
+    let d = sqrt(dx * dx + dy * dy);
+    if (shape == 0u) {
+        return soft_disc(d, a1, soft);
+    } else if (shape == 1u) {
+        return soft_disc(d, a1, soft) * (0.55 + 0.45 * smooth01(clamp((d / a1 - 0.6) / 0.4, 0.0, 1.0)));
+    } else if (shape == 2u) {
+        let vv = max(a1 * a1 + a2 * a2, 1e-6);
+        let s = clamp((dx * a1 + dy * a2) / vv, 0.0, 1.0);
+        let ex = dx - a1 * s;
+        let ey = dy - a2 * s;
+        return soft_disc(sqrt(ex * ex + ey * ey), a3, soft) * (0.35 + 0.65 * (1.0 - s));
+    } else if (shape == 3u) {
+        let g = clamp(1.0 - d / a2, 0.0, 1.0);
+        return max(soft_disc(d, a1, soft), g * g * 0.6);
+    } else if (shape == 4u) {
+        let lx = dx * a3 + dy * a4;
+        let ly = -dx * a4 + dy * a3;
+        let g = clamp(1.0 - d / (a2 * 0.35), 0.0, 1.0);
+        var k = max(soft_disc(d, a1, soft), g * g * 0.5);
+        let r1 = clamp(1.0 - abs(lx) / a2, 0.0, 1.0);
+        let r2 = clamp(1.0 - abs(ly) / a2, 0.0, 1.0);
+        k = max(k, r1 * r1 * soft_disc(abs(ly), a1 * 0.3, soft));
+        return max(k, r2 * r2 * soft_disc(abs(lx), a1 * 0.3, soft));
+    }
+    let lx = dx * a3 + dy * a4;
+    let ly = -dx * a4 + dy * a3;
+    let q = max(abs(lx) - a1, abs(ly) - a2);
+    return 1.0 - smooth01(clamp(q / soft + 0.5, 0.0, 1.0));
+}
+
+/// Particles (`particles::draw`): K their number, K+1 one to screen them (light), zero to lay
+/// them over; T, 13 values each (`particles::Dot`), far ones first.
+@compute @workgroup_size(16, 16)
+fn fx_particles(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    var l = vec4<f32>(0.0);
+    let n = pu(K);
+    for (var j = 0u; j < n; j++) {
+        let o = 13u * j;
+        let reach = T[o + 12u];
+        if (abs(x - T[o]) > reach || abs(y - T[o + 1u]) > reach) { continue; }
+        let k = particle_cover(o, x, y) * T[o + 9u];
+        if (k <= 0.0) { continue; }
+        l = vec4<f32>(T[o + 6u] * k, T[o + 7u] * k, T[o + 8u] * k, k) + l * (1.0 - k);
+    }
+    let s = img_a[i];
+    if (pu(K + 1u) == 1u) {
+        img_out[i] = s + l - s * l;
+    } else {
+        img_out[i] = l + s * (1.0 - l.a);
+    }
+}
+
+/// The light of the leak in K..K+33 at (x, y) (`particles::leak_light`).
+fn leak_light(x: f32, y: f32) -> vec3<f32> {
+    var l = vec3<f32>(0.0);
+    for (var k = 0u; k < 4u; k++) {
+        let o = K + 6u * k;
+        let dx = x - pf(o);
+        let dy = y - pf(o + 1u);
+        let r = pf(o + 2u);
+        l += vec3<f32>(pf(o + 3u), pf(o + 4u), pf(o + 5u)) * exp(-(dx * dx + dy * dy) / (r * r));
+    }
+    let w = f32(out_w());
+    let h = f32(out_h());
+    let side = u32(pf(K + 24u));
+    var dist = min(min(x, w - x), min(y, h - y));
+    if (side == 0u) { dist = x; } else if (side == 1u) { dist = w - x; } else if (side == 2u) { dist = y; } else if (side == 3u) { dist = h - y; }
+    l += vec3<f32>(pf(K + 26u), pf(K + 27u), pf(K + 28u)) * exp(-dist / pf(K + 25u));
+    if (pf(K + 29u) > 0.5) {
+        let n = value_noise(x * pf(K + 32u) + pf(K + 30u), y * pf(K + 32u) + 3.0, u32(pf(K + 31u)));
+        l = l * (0.3 + 1.4 * n * n);
+    }
+    return clamp(l, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+/// Light leak (`particles::leak_over`): its light screened onto `img_a`.
+@compute @workgroup_size(16, 16)
+fn fx_light_leak(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let l = leak_light(f32(id.x) + 0.5, f32(id.y) + 0.5);
+    let lv = vec4<f32>(l, max(max(l.r, l.g), l.b));
+    let s = img_a[i];
+    img_out[i] = s + lv - s * lv;
+}
+
 /// The picture beneath (`img_b`), copied: the plane of the frosted glass.
 @compute @workgroup_size(16, 16)
 fn fx_below(@builtin(global_invocation_id) id: vec3<u32>) {

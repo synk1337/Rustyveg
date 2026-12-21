@@ -17,6 +17,7 @@ use rveg_core::window::{MaskOp, Window, WindowKind, WindowShape};
 use crate::gpu::FxKernel;
 use crate::distort::{Bulge, Kaleidoscope, LensDistortion, Mirror, Twirl, Wave};
 use crate::keying::{ChromaKey, Crop, DropShadow, FrostedGlass, LightWrap, LumaKey, Stroke};
+use crate::particles::{LightLeak, Particles};
 use crate::time::{ChoppyFrameRate, Echo, Strobe};
 use crate::stylize::{Cartoon, FilmDamage, FilmGrain, FindEdges, Glitch, Posterize, Vhs};
 use crate::optics::{Bloom, ChromaticAberration, DirectionalBlur, LensBlur, LensFlare, LightRays, RadialBlur, TiltShift, ZoomBlur};
@@ -64,6 +65,11 @@ pub trait VideoFx: Debug + Send + Sync {
     /// transparent where nothing lies beneath).
     fn apply_over(&self, frame: &mut Frame, _below: &Frame, p: &Params, ctx: &FxContext) {
         self.apply(frame, p, ctx);
+    }
+    /// A framed effect that draws over the whole frame (particles, light leaks): the library's
+    /// thumbnail keeps the picture whole instead of shrinking it to show what goes around it.
+    fn overlay(&self) -> bool {
+        false
     }
     /// An effect of time (echo, choppy frame rate): the instants of the clip it reads, which the
     /// engine plans ([`crate::time`]). `None`: an ordinary effect, or nothing to do now.
@@ -115,6 +121,8 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(Pixelate),
         Arc::new(Shake),
         Arc::new(FrostedGlass),
+        Arc::new(Particles),
+        Arc::new(LightLeak),
         Arc::new(Echo),
         Arc::new(ChoppyFrameRate),
         Arc::new(Strobe),
@@ -328,6 +336,26 @@ pub const FX_PRESETS: &[FxPreset] = &[
     },
     FxPreset { id: "fxpreset.strong_light_wrap", name: n_("Strong light wrap"), chain: &[("rveg.light_wrap", &[("width", Float(60.0)), ("strength", Float(90.0))])] },
     FxPreset { id: "fxpreset.clear_glass", name: n_("Clear glass"), chain: &[("rveg.frosted_glass", &[("blur", Float(6.0)), ("tint", Float(5.0)), ("haze", Float(4.0))])] },
+    // Particles and light.
+    FxPreset { id: "fxpreset.gentle_snow", name: n_("Gentle snow"), chain: &[("rveg.particles", &[("amount", Float(35.0)), ("size", Float(80.0)), ("speed", Float(70.0))])] },
+    FxPreset {
+        id: "fxpreset.blizzard",
+        name: n_("Blizzard"),
+        chain: &[("rveg.particles", &[("amount", Float(100.0)), ("size", Float(120.0)), ("speed", Float(260.0)), ("wind", Float(35.0)), ("depth", Float(80.0))])],
+    },
+    FxPreset { id: "fxpreset.heavy_rain", name: n_("Heavy rain"), chain: &[("rveg.particles", &[("kind", Choice(1)), ("amount", Float(100.0)), ("speed", Float(130.0)), ("wind", Float(10.0))])] },
+    FxPreset { id: "fxpreset.glitter", name: n_("Glitter"), chain: &[("rveg.particles", &[("kind", Choice(2)), ("amount", Float(90.0)), ("size", Float(120.0)), ("variety", Float(25.0))])] },
+    FxPreset { id: "fxpreset.confetti_shower", name: n_("Confetti shower"), chain: &[("rveg.particles", &[("kind", Choice(3)), ("amount", Float(80.0))])] },
+    FxPreset { id: "fxpreset.floating_dust", name: n_("Floating dust"), chain: &[("rveg.particles", &[("kind", Choice(4)), ("amount", Float(70.0))])] },
+    FxPreset {
+        id: "fxpreset.dreamy_bokeh",
+        name: n_("Dreamy bokeh"),
+        chain: &[("rveg.particles", &[("kind", Choice(5)), ("amount", Float(80.0)), ("size", Float(140.0)), ("variety", Float(60.0)), ("opacity", Float(70.0))])],
+    },
+    FxPreset { id: "fxpreset.firefly_night", name: n_("Firefly night"), chain: &[("rveg.particles", &[("kind", Choice(6)), ("amount", Float(70.0))])] },
+    FxPreset { id: "fxpreset.golden_leak", name: n_("Golden light leak"), chain: &[("rveg.fx_light_leak", &[("style", Choice(1)), ("intensity", Float(80.0))])] },
+    FxPreset { id: "fxpreset.rainbow_leak", name: n_("Rainbow leak"), chain: &[("rveg.fx_light_leak", &[("style", Choice(4)), ("side", Choice(4))])] },
+    FxPreset { id: "fxpreset.film_burn", name: n_("Film burn"), chain: &[("rveg.fx_light_leak", &[("style", Choice(5)), ("intensity", Float(110.0)), ("size", Float(140.0))])] },
     // Time.
     FxPreset {
         id: "fxpreset.light_trails",
@@ -354,6 +382,33 @@ pub const FX_PRESETS: &[FxPreset] = &[
             ("rveg.frosted_glass", &[("blur", Float(40.0)), ("tint", Float(12.0)), ("haze", Float(14.0))]),
             ("rveg.stroke", &[("color", Color([1.0, 1.0, 1.0, 0.35])), ("width", Float(2.0)), ("softness", Float(0.0))]),
             ("rveg.drop_shadow", &[("distance", Float(14.0)), ("softness", Float(60.0)), ("opacity", Float(40.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.winter_wonderland",
+        name: n_("Winter wonderland"),
+        chain: &[
+            ("rveg.color_corrector", &[("saturation", Float(0.85)), ("tint", Color([0.85, 0.92, 1.0, 1.0]))]),
+            ("rveg.particles", &[("kind", Choice(5)), ("amount", Float(40.0)), ("opacity", Float(40.0))]),
+            ("rveg.particles", &[("amount", Float(60.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.party",
+        name: n_("Party"),
+        chain: &[
+            ("rveg.fx_light_leak", &[("style", Choice(4)), ("side", Choice(4)), ("intensity", Float(45.0))]),
+            ("rveg.particles", &[("kind", Choice(2)), ("amount", Float(70.0)), ("variety", Float(50.0))]),
+            ("rveg.particles", &[("kind", Choice(3)), ("amount", Float(70.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.golden_hour",
+        name: n_("Golden hour"),
+        chain: &[
+            ("rveg.color_corrector", &[("tint", Color([1.0, 0.9, 0.75, 1.0])), ("saturation", Float(1.1))]),
+            ("rveg.fx_light_leak", &[("style", Choice(1)), ("intensity", Float(75.0))]),
+            ("rveg.particles", &[("kind", Choice(4)), ("amount", Float(60.0))]),
         ],
     },
     FxPreset {

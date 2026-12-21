@@ -44,7 +44,9 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 55] = [
+const KERNELS: [&str; 57] = [
+    "fx_particles",
+    "fx_light_leak",
     "fx_below",
     "fx_glass",
     "echo_acc",
@@ -1619,6 +1621,43 @@ mod tests {
         compare(&g, &p, s(0.5), Quality::preview(0.5), TIGHT, "frosted glass, ½ preview");
     }
 
+    /// The 7 kinds of particles and the light leaks in their 6 styles and 5 sides, on a picture in
+    /// picture (framed: over the whole frame) and on an adjustment clip, full and at ½ preview.
+    #[test]
+    fn particles_and_light_match_the_cpu() {
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let (ph, ck) = (photo(&mut p), clock(&mut p));
+        let adj = p.add_media("adjust", MediaSource::VideoGenerator { generator: PluginRef::new(rveg_video::generator::ADJUSTMENT_ID, Default::default()), width: 96, height: 54 });
+        let ids: Vec<Id> = (0..6).map(|_| p.new_id()).collect();
+        let mut middle = VideoTrack::new(ids[2], "pip");
+        middle.add(VideoEvent::new(ids[3], ck, Time::ZERO, s(3.0)).with_pan_crop(PanCrop::new(Envelope::constant(CropRect::full(160, 90).zoom(0.6)))));
+        let mut bottom = VideoTrack::new(ids[4], "bottom");
+        bottom.add(VideoEvent::new(ids[5], ph, Time::ZERO, s(3.0)));
+        p.video_tracks = vec![middle, bottom];
+        for kind in 0..7u32 {
+            let fx = PluginRef::new("rveg.particles", values([("kind", ParamValue::Choice(kind)), ("amount", 100.0.into()), ("size", 250.0.into()), ("variety", 40.0.into()), ("wind", 20.0.into())]));
+            p.video_tracks[0].events[0].fx = vec![fx];
+            compare(&g, &p, s(1.3), Quality::FULL, TIGHT, &format!("particles {kind}"));
+            compare(&g, &p, s(1.3), Quality::preview(0.5), TIGHT, &format!("particles {kind}, ½ preview"));
+        }
+        for (style, side) in [(0u32, 0u32), (1, 1), (2, 2), (3, 3), (4, 4), (5, 0), (5, 4)] {
+            let fx = PluginRef::new("rveg.fx_light_leak", values([("style", ParamValue::Choice(style)), ("side", ParamValue::Choice(side)), ("intensity", 120.0.into())]));
+            p.video_tracks[0].events[0].fx = vec![fx];
+            compare(&g, &p, s(1.7), Quality::FULL, TIGHT, &format!("light leak {style}, side {side}"));
+        }
+        // On an adjustment clip, over everything beneath it, with the style "Party".
+        let mut top = VideoTrack::new(ids[0], "adjust");
+        let party = rveg_video::fx::FX_PRESETS.iter().find(|p| p.id == "fxpreset.party").expect("party");
+        let mut e = VideoEvent::new(ids[1], adj, Time::ZERO, s(3.0));
+        e.fx = party.plugins();
+        top.add(e);
+        p.video_tracks[0].events[0].fx.clear();
+        p.video_tracks.insert(0, top);
+        compare(&g, &p, s(2.2), Quality::FULL, TIGHT, "party on an adjustment clip");
+        compare(&g, &p, s(2.2), Quality::preview(0.5), TIGHT, "party on an adjustment clip, ½ preview");
+    }
+
     #[test]
     fn pan_crop_fades_transitions_and_stacking_match_the_cpu() {
         let Some(g) = gpu() else { return };
@@ -1699,7 +1738,7 @@ mod tests {
             ("rveg.tile_flip", values([("order", ParamValue::Choice(0))])),
             ("rveg.tiles", values([])),
             ("rveg.tiles", values([("order", ParamValue::Choice(2))])),
-            ("rveg.light_leak", values([])),
+            ("rveg.fx_light_leak", values([])),
             ("rveg.film_burn", values([])),
             ("rveg.light_sweep", values([])),
             ("rveg.clock_wipe", values([("blades", 4.0.into()), ("border", 1.5.into()), ("center_y", 15.0.into())])),

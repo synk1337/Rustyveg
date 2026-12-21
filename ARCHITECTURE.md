@@ -302,12 +302,12 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 44 animatable effects: brightness/contrast, color corrector, black and white,
+**Done.** 46 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
-bloom, light rays, lens flare, chromatic aberration, lens distortion, twirl, bulge, waves,
+bloom, light rays, lens flare, light leak, chromatic aberration, lens distortion, twirl, bulge, waves,
 mirror, kaleidoscope, film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
 edges, chroma key, luma key, crop, drop shadow, stroke, light wrap, frosted glass, vignette,
-pixelate, procedural shake, echo, choppy frame rate, strobe light, timecode. Chains on events,
+pixelate, procedural shake, particles, echo, choppy frame rate, strobe light, timecode. Chains on events,
 tracks, the output and adjustment clips.
 
 **Blurs and light in linear light** (`optics.rs`). A lens averages light, not display values:
@@ -437,6 +437,23 @@ adjustments track just above the selected one, created if needed; on the timelin
 hatched; the Pan/Crop window and the library's thumbnails show it on the picture beneath
 (`render_beneath`).
 
+**Particles and light** (`rveg_video::particles`). What CapCut and the overlay packs sold for
+Premiere Pro offer as filmed clips, computed: **particles** (snow, rain, sparkles, confetti, dust,
+bokeh, fireflies; density, size, speed, wind, color and its variety, depth, opacity, seed) and
+**light leaks** (warm, golden, rose, cool, rainbow, film burn; from a side or all around), any
+length and resolution, the same at every render. Both are framed and cover the whole frame
+(`VideoFx::overlay`): a slow Pan/Crop zoom does not grow the snowflakes, and on an adjustment
+clip they fall over every track beneath. The processor works out where each particle is at the
+clip's local time on a field a little larger than the frame, which they wrap around (so they never
+run out), far ones first (smaller, slower, fainter with depth); then the graphics card
+(`fx_particles`, one table of 13 values per particle, each pixel reading those that reach it) and
+the processor (each particle drawn over its square only) lay the same list in the same order:
+matter (snow, rain, confetti) over the picture, light (sparkles, dust, bokeh, fireflies)
+screened onto it. A light leak is four colored lights drifting along its side and a wash from it,
+screened; the film burn adds a moving noise. Presets: gentle snow, blizzard, heavy rain, glitter,
+confetti shower, floating dust, dreamy bokeh, firefly night, golden and rainbow leaks, film burn;
+styles "Winter wonderland", "Party", "Golden hour".
+
 **Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
 engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
 the effects **before** them in its chain (`plan_upto`, at most two effects of time within each
@@ -456,12 +473,13 @@ whirlpool, magnifier, pinch, heat haze, water drop, reflection, mandala, fine an
 heavy and subtle glitch, comic book, neon outlines, pencil sketch, cold flare, blue screen,
 clean key, remove black or white, rounded corners, capsule, cinema bars, soft edges, soft and
 hard shadow, white outline, outer glow, strong light wrap, clear glass, light trails, ghost trail,
-stop motion, club strobe…), some with a ready mask that the preview offers to place
+stop motion, club strobe, gentle snow, blizzard, heavy rain, glitter, confetti shower, floating
+dust, dreamy bokeh, firefly night, golden and rainbow light leaks, film burn…), some with a ready mask that the preview offers to place
 at once (blur or pixelate a face, blur the background, spotlight, dramatic sky), or a **style** of
 several effects in order (old photo,
 green screen composite, film noir, dreamy, faded film, punchy, miniature, old film, silent movie, home video,
 underwater, pop art, floating card, sticker, bleach bypass, day for night, frosted glass panel,
-dance floor). The user saves their
+dance floor, winter wonderland, party, golden hour). The user saves their
 own from the Effects panel: one effect (right-click its name) or the whole chain.
 
 The **Video FX library** (`fx_library.rs`) works like the transitions library: a grid of
@@ -731,12 +749,13 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (8 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
+**GPU = CPU tests** (9 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), the 26 blend modes of clips and tracks, clip
 opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
 blend mode, at ½ preview), the echo in its three modes, the choppy frame rate and the strobe
-(mixed and masked), the frosted glass, before / after, motion blur, the 13 effects at full quality
+(mixed and masked), the frosted glass, the 7 kinds of particles and the light leaks in every
+style (also at ½ preview and on an adjustment clip), before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and

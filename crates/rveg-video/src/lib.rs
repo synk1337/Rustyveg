@@ -20,6 +20,8 @@
 //!   reference);
 //! - [`tracking`]: motion tracking of windows, and of the camera;
 //! - [`stabilize`]: stabilization of a shaky camera (smoothed or locked path, automatic zoom);
+//! - [`particles`]: particles (snow, rain, sparkles, confetti, dust, bokeh, fireflies) and light
+//!   leaks drawn over the frame;
 //! - [`time`]: effects of time (echo, choppy frame rate, strobe), which read the clip at other
 //!   instants;
 //! - [`generator`]: video sources and media generators (plug-ins);
@@ -38,6 +40,7 @@ pub mod looks;
 pub mod matching;
 pub mod optics;
 pub mod pancrop;
+pub mod particles;
 pub mod png;
 pub mod secondary;
 pub mod stabilize;

@@ -358,7 +358,7 @@ impl FxLibrary {
                             // A drop shadow or a stroke around a whole frame would not show: the
                             // thumbnail lays the picture smaller first, as a picture in picture.
                             let first = job.chain[..k].iter().all(|(f, v, _)| !f.framed() && !timed(f, v));
-                            if whole && (fx.framed() || timed(fx, values)) && first {
+                            if whole && ((fx.framed() && !fx.overlay()) || timed(fx, values)) && first {
                                 frame = card(&frame);
                             }
                             let p = Params::new(fx.info().params, values);

@@ -1579,6 +1579,11 @@ fn ripple_stage(amount: f32, p: f32, hf: f32) -> (f32, f32, f32) {
 
 /// Value noise in [0, 1): smooth between random values on the integer grid (`value_noise` in
 /// WGSL); `x`, `y` ≥ 0.
+/// [`value_noise`] for the other modules (light leaks).
+pub(crate) fn value_noise_2d(x: f32, y: f32, salt: u32) -> f32 {
+    value_noise(x, y, salt)
+}
+
 fn value_noise(x: f32, y: f32, salt: u32) -> f32 {
     let (xi, yi) = (x.floor(), y.floor());
     let (ux, uy) = (smooth(x - xi), smooth(y - yi));
