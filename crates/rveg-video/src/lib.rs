@@ -25,6 +25,8 @@
 //! - [`enhance`]: noise reduction, skin smoothing, clarity and dehaze (edge-preserving smoothing);
 //! - [`artistic`]: oil paint, watercolor, halftone, retro screen and pixel art, threshold and
 //!   solarize;
+//! - [`transform`]: 3D transform, corner pin, video wall (with a delay between its screens),
+//!   tiles, little planet, magnifier and flip;
 //! - [`particles`]: particles (snow, rain, sparkles, confetti, dust, bokeh, fireflies) and light
 //!   leaks drawn over the frame;
 //! - [`time`]: effects of time (echo, choppy frame rate, strobe), which read the clip at other
@@ -57,6 +59,7 @@ pub mod stylize;
 pub mod keying;
 pub mod text;
 pub mod tracking;
+pub mod transform;
 pub mod transition;
 
 pub use frame::{Frame, Rgba};

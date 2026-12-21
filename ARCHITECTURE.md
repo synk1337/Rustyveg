@@ -302,11 +302,12 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 64 animatable effects: brightness/contrast, color corrector, black and white,
+**Done.** 71 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, hue and saturation, levels, channel mixer, photo filter, gradient map, keep one
 color, change color, noise reduction, skin smoothing, clarity, dehaze, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
 bloom, light rays, lens flare, light leak, chromatic aberration, lens distortion, twirl, bulge, waves,
-mirror, kaleidoscope, film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
+mirror, kaleidoscope, 3D transform, corner pin, video wall, tile, little planet, magnifier, flip,
+film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
 edges, threshold, solarize, oil paint, watercolor, halftone, retro screen, pixel art, chroma key, luma key, crop, drop shadow, stroke, light wrap, frosted glass, vignette,
 pixelate, procedural shake, particles, echo, choppy frame rate, strobe light, timecode. Chains on events,
 tracks, the output and adjustment clips.
@@ -363,8 +364,12 @@ An effect's color setting has an **eyedropper**: while it is on, the preview sho
 entering that effect (the green screen, not its key), and a click sets the color. Adding a chroma
 key turns its eyedropper on at once: one click on the background and it is gone; so do "Keep one
 color" and "Change color" while their color is still the default one (a preset chose its own).
-Effects with a center show it as a **target in the preview** while the Effects panel is open:
-drag it (through the clip's Pan/Crop), double-click to bring it back to the middle.
+Effects with a center, a position or corners show them as **targets in the preview** while the
+Effects panel is open (`fx_library::POINTS`: the centers of blurs, light rays, a lens flare,
+distortions, a loupe or a little planet; the position of a 3D transform; the four corners of a
+corner pin, joined by its outline): drag one (through the clip's Pan/Crop, within its setting's
+bounds, a key set at the cursor when it is animated), double-click to bring it back to its
+default.
 
 Every effect has a **Mix** (`fx::MIX`, 0 to 100 %, animatable, as in Final Cut Pro): how much of
 its result replaces the picture it receives. It is stored with the effect's values under an id
@@ -519,6 +524,36 @@ stripes. Presets: oil painting, impasto, watercolor wash, newspaper, comic dots,
 magazine print, old TV, arcade monitor, 8-bit, handheld game, 1-bit dither, stencil, photocopy,
 solarized; styles "Retro arcade", "Comic print", "Old master", "Security monitor".
 
+**Transform** (`rveg_video::transform`, category Transform): the picture turned, pinned,
+duplicated, rolled or magnified, as Premiere Pro's Basic 3D, Corner Pin, Replicate and flips,
+After Effects' Motion Tile and Polar Coordinates, DaVinci Resolve's Video Collage and CapCut's
+split screens and magnifier. The **3D transform** and the **corner pin** are one projective map
+from the result to the picture (`Homography`, `fx_homography`): the card is scaled, tilted
+(the top goes away), swivelled (the right side goes away), turned in its plane, moved and seen
+in perspective (the field of view grows with the setting, 0 % without), its back shown mirrored
+or hidden, with a built-in animation that needs no keyframe (swing, spin or float, amount and
+speed); the corner pin maps the picture onto the quadrilateral of its four corners (Heckbert's
+square to quad). The edges are smoothed over one pixel of the result, their distance measured
+with the map's derivatives, so they stay clean whatever the angle. The **video wall** lays the
+picture on columns × rows screens (filled or whole, a gap of any color, transparent included,
+rounded corners, every other column or row mirrored); with a **delay between screens**, each one
+shows the clip that much later than the one before: an effect of time
+(`Temporal::Screens`), the engine plans the clip at each screen's instant (its first frame
+before its start) and paints the wall screen by screen (`Wall::paint`, `Node::Wall`, `fx_wall`
+over the wall so far on the GPU). **Tile** repeats the picture at a size, offset and scrolling
+by itself, every other tile mirrored if asked (seamless); **little planet** rolls the picture
+around a center, its bottom in the middle (or its top, a tunnel), mirrored once around so that it
+has no seam, turned and spinning, four points averaged per pixel; the **magnifier** shows a part
+of the picture enlarged in a circle or a rounded square, with a border and a soft shadow;
+**flip** mirrors it horizontally and vertically. What is shrunk (a small card, a 4 × 4 wall, small
+tiles) is blurred in proportion first, so that it does not shimmer; the borders between tiles and
+screens are placed off the pixel grid, as the halftone's screens. Presets: floating in 3D,
+swinging, spinning card, angled left and right, lying flat, keystone, split screen (side by side
+or stacked), three columns, grids 2 × 2 and 3 × 3, video wall 4 × 4, mirror grid, delayed grid,
+rounded grid, replicate, seamless wallpaper, scrolling tiles, offset by half, spinning planet,
+tunnel, zoom on a detail, upside down; styles "Photo card", "TV wall", "Comic strip" (three
+panels, each a moment later), "Dream planet".
+
 **Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
 engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
 the effects **before** them in its chain (`plan_upto`, at most two effects of time within each
@@ -534,7 +569,7 @@ across a night scene, its trail or its steps behind it.
 **Presets** (`fx::FX_PRESETS`): one effect with ready-made settings (warm, cool, soft focus,
 strong glow, censor, handheld camera, earthquake, whip pan, fast spin, punch-in blur, out of
 focus, hexagon bokeh, halation, dream glow, god rays, lens fringe, RGB split, fisheye,
-whirlpool, magnifier, pinch, heat haze, water drop, reflection, mandala, fine and coarse grain,
+whirlpool, bubble, pinch, heat haze, water drop, reflection, mandala, fine and coarse grain,
 heavy and subtle glitch, comic book, neon outlines, pencil sketch, cold flare, blue screen,
 clean key, remove black or white, rounded corners, capsule, cinema bars, soft edges, soft and
 hard shadow, white outline, outer glow, strong light wrap, clear glass, light trails, ghost trail,
@@ -545,7 +580,9 @@ warming and cooling filters, thermal camera, night vision, infrared, pink and bl
 tone, keep the reds or the greens, autumn foliage, light and strong noise reduction, soft skin,
 beauty glow, airbrush, strong clarity, soften, remove haze, light and thick fog, oil painting,
 impasto, watercolor wash, newspaper, comic dots, magazine print, old TV, arcade monitor, 8-bit,
-handheld game, 1-bit dither, stencil, photocopy, solarized…), some with a
+handheld game, 1-bit dither, stencil, photocopy, solarized, floating in 3D, spinning card, split
+screen, grid 3 × 3, delayed grid, seamless wallpaper, little planet tunnel, zoom on a detail…),
+some with a
 ready mask that the preview offers to place
 at once (blur or pixelate a face, blur the background, spotlight, dramatic sky), or a **style** of
 several effects in order (old photo,
@@ -553,7 +590,8 @@ green screen composite, film noir, dreamy, faded film, punchy, miniature, old fi
 underwater, pop art, floating card, sticker, bleach bypass, day for night, frosted glass panel,
 dance floor, winter wonderland, party, golden hour, red accent, heat vision, night vision goggles,
 faded summer, portrait retouch, landscape pop, low-light cleanup, misty morning, retro arcade,
-comic print, old master, security monitor). The user saves
+comic print, old master, security monitor, photo card, TV wall, comic strip, dream planet). The
+user saves
 their
 own from the Effects panel: one effect (right-click its name) or the whole chain.
 
@@ -824,7 +862,7 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (12 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
+**GPU = CPU tests** (13 tests, each case compared with the CPU engine): rotated Pan/Crop, fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), the 26 blend modes of clips and tracks, clip
 opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
@@ -834,7 +872,11 @@ style (also at ½ preview and on an adjustment clip), the creative color effects
 filter and channel and their four styles, noise reduction, skin smoothing, clarity and dehaze both
 ways (also at ½ preview) and their four styles, oil paint, watercolor, the halftone in its three
 inks and three shapes, the retro screen with its three masks, pixel art in levels and palettes
-with both ditherings, threshold and solarize (also at ½ preview) and their four styles, before / after, motion blur, the 13 effects at full quality
+with both ditherings, threshold and solarize (also at ½ preview) and their four styles, the 3D
+transform (perspective, back shown or hidden, floating), the corner pin, the video wall (filled,
+whole, mirrored, 4 × 4, with a delay between its screens, also mixed and at the start of the
+clip), tiles, little planet and tunnel, the magnifier and flip (also at ½ preview) and their
+styles, before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and

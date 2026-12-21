@@ -22,6 +22,7 @@ use crate::enhance::{Clarity, Dehaze, NoiseReduction, SkinSmoothing};
 use crate::creative::{ChangeColor, ChannelMixer, GradientMap, HueSaturation, KeepColor, Levels, PhotoFilter};
 use crate::particles::{LightLeak, Particles};
 use crate::time::{ChoppyFrameRate, Echo, Strobe};
+use crate::transform::{CornerPin, Flip, LittlePlanet, Magnifier, Tile, Transform3d, VideoWall};
 use crate::stylize::{Cartoon, FilmDamage, FilmGrain, FindEdges, Glitch, Posterize, Vhs};
 use crate::optics::{Bloom, ChromaticAberration, DirectionalBlur, LensBlur, LensFlare, LightRays, RadialBlur, TiltShift, ZoomBlur};
 use crate::text::{draw_label, text_height, text_width};
@@ -136,6 +137,13 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(Wave),
         Arc::new(Mirror),
         Arc::new(Kaleidoscope),
+        Arc::new(Transform3d),
+        Arc::new(CornerPin),
+        Arc::new(VideoWall),
+        Arc::new(Tile),
+        Arc::new(LittlePlanet),
+        Arc::new(Magnifier),
+        Arc::new(Flip),
         Arc::new(FilmGrain),
         Arc::new(FilmDamage),
         Arc::new(Vhs),
@@ -315,7 +323,7 @@ pub const FX_PRESETS: &[FxPreset] = &[
     FxPreset { id: "fxpreset.rgb_split", name: n_("RGB split"), chain: &[("rveg.chromatic_aberration", &[("amount", Float(16.0)), ("mode", Choice(1))])] },
     FxPreset { id: "fxpreset.fisheye", name: n_("Fisheye"), chain: &[("rveg.lens_distortion", &[("amount", Float(100.0))])] },
     FxPreset { id: "fxpreset.whirlpool", name: n_("Whirlpool"), chain: &[("rveg.twirl", &[("angle", Float(540.0)), ("radius", Float(80.0))])] },
-    FxPreset { id: "fxpreset.magnifier", name: n_("Magnifier"), chain: &[("rveg.bulge", &[("amount", Float(90.0)), ("radius", Float(30.0))])] },
+    FxPreset { id: "fxpreset.magnifier", name: n_("Bubble"), chain: &[("rveg.bulge", &[("amount", Float(90.0)), ("radius", Float(30.0))])] },
     FxPreset { id: "fxpreset.pinch", name: n_("Pinch"), chain: &[("rveg.bulge", &[("amount", Float(-80.0)), ("radius", Float(60.0))])] },
     FxPreset { id: "fxpreset.heat_haze", name: n_("Heat haze"), chain: &[("rveg.wave", &[("amplitude", Float(3.0)), ("wavelength", Float(40.0)), ("speed", Float(2.0))])] },
     FxPreset {
@@ -459,6 +467,59 @@ pub const FX_PRESETS: &[FxPreset] = &[
         chain: &[("rveg.threshold", &[("level", Float(45.0)), ("softness", Float(30.0)), ("dark", Color([0.12, 0.12, 0.14, 1.0])), ("light", Color([0.95, 0.94, 0.9, 1.0]))])],
     },
     FxPreset { id: "fxpreset.solarized", name: n_("Solarized"), chain: &[("rveg.solarize", &[])] },
+    // Transform.
+    FxPreset {
+        id: "fxpreset.floating_3d",
+        name: n_("Floating in 3D"),
+        chain: &[("rveg.transform_3d", &[("scale", Float(80.0)), ("motion", Choice(3)), ("motion_amount", Float(14.0)), ("motion_speed", Float(0.3))])],
+    },
+    FxPreset {
+        id: "fxpreset.swinging",
+        name: n_("Swinging"),
+        chain: &[("rveg.transform_3d", &[("scale", Float(85.0)), ("motion", Choice(1)), ("motion_amount", Float(25.0)), ("motion_speed", Float(0.5))])],
+    },
+    FxPreset { id: "fxpreset.spinning_card", name: n_("Spinning card"), chain: &[("rveg.transform_3d", &[("scale", Float(70.0)), ("motion", Choice(2)), ("motion_speed", Float(0.15))])] },
+    FxPreset { id: "fxpreset.angled_left", name: n_("Angled left"), chain: &[("rveg.transform_3d", &[("swivel", Float(-28.0)), ("scale", Float(78.0)), ("position_x", Float(-6.0))])] },
+    FxPreset { id: "fxpreset.angled_right", name: n_("Angled right"), chain: &[("rveg.transform_3d", &[("swivel", Float(28.0)), ("scale", Float(78.0)), ("position_x", Float(6.0))])] },
+    FxPreset {
+        id: "fxpreset.lying_flat",
+        name: n_("Lying flat"),
+        chain: &[("rveg.transform_3d", &[("tilt", Float(58.0)), ("scale", Float(90.0)), ("position_y", Float(12.0)), ("perspective", Float(70.0))])],
+    },
+    FxPreset { id: "fxpreset.keystone", name: n_("Keystone"), chain: &[("rveg.corner_pin", &[("top_left_x", Float(-38.0)), ("top_right_x", Float(38.0))])] },
+    FxPreset { id: "fxpreset.split_screen", name: n_("Split screen"), chain: &[("rveg.video_wall", &[("rows", Float(1.0)), ("gap", Float(0.0))])] },
+    FxPreset { id: "fxpreset.split_stacked", name: n_("Split screen, stacked"), chain: &[("rveg.video_wall", &[("columns", Float(1.0)), ("gap", Float(0.0))])] },
+    FxPreset { id: "fxpreset.three_columns", name: n_("Three columns"), chain: &[("rveg.video_wall", &[("columns", Float(3.0)), ("rows", Float(1.0)), ("gap", Float(4.0))])] },
+    FxPreset { id: "fxpreset.grid_2x2", name: n_("Grid 2 × 2"), chain: &[("rveg.video_wall", &[])] },
+    FxPreset { id: "fxpreset.grid_3x3", name: n_("Grid 3 × 3"), chain: &[("rveg.video_wall", &[("columns", Float(3.0)), ("rows", Float(3.0)), ("gap", Float(4.0))])] },
+    FxPreset { id: "fxpreset.wall_4x4", name: n_("Video wall 4 × 4"), chain: &[("rveg.video_wall", &[("columns", Float(4.0)), ("rows", Float(4.0)), ("gap", Float(3.0))])] },
+    FxPreset { id: "fxpreset.mirror_grid", name: n_("Mirror grid"), chain: &[("rveg.video_wall", &[("gap", Float(0.0)), ("mirror", Choice(3))])] },
+    FxPreset {
+        id: "fxpreset.delayed_grid",
+        name: n_("Delayed grid"),
+        chain: &[("rveg.video_wall", &[("columns", Float(3.0)), ("rows", Float(3.0)), ("gap", Float(4.0)), ("delay", Float(0.12))])],
+    },
+    FxPreset {
+        id: "fxpreset.rounded_grid",
+        name: n_("Rounded grid"),
+        chain: &[("rveg.video_wall", &[("gap", Float(14.0)), ("radius", Float(12.0)), ("gap_color", Color([0.94, 0.93, 0.9, 1.0]))])],
+    },
+    FxPreset { id: "fxpreset.replicate", name: n_("Replicate"), chain: &[("rveg.tile", &[("size", Float(33.333))])] },
+    FxPreset { id: "fxpreset.seamless_wallpaper", name: n_("Seamless wallpaper"), chain: &[("rveg.tile", &[("size", Float(25.0)), ("mirror", Toggle(true))])] },
+    FxPreset {
+        id: "fxpreset.scrolling_tiles",
+        name: n_("Scrolling tiles"),
+        chain: &[("rveg.tile", &[("size", Float(33.333)), ("scroll_x", Float(25.0)), ("scroll_y", Float(-12.0)), ("mirror", Toggle(true))])],
+    },
+    FxPreset { id: "fxpreset.offset_half", name: n_("Offset by half"), chain: &[("rveg.tile", &[("size", Float(100.0)), ("offset_x", Float(50.0)), ("offset_y", Float(50.0))])] },
+    FxPreset { id: "fxpreset.spinning_planet", name: n_("Spinning planet"), chain: &[("rveg.little_planet", &[("spin", Float(24.0)), ("zoom", Float(90.0))])] },
+    FxPreset { id: "fxpreset.tunnel", name: n_("Tunnel"), chain: &[("rveg.little_planet", &[("mode", Choice(1))])] },
+    FxPreset {
+        id: "fxpreset.detail_zoom",
+        name: n_("Zoom on a detail"),
+        chain: &[("rveg.magnifier", &[("size", Float(28.0)), ("zoom", Float(250.0)), ("shape", Choice(1)), ("border", Float(3.0))])],
+    },
+    FxPreset { id: "fxpreset.upside_down", name: n_("Upside down"), chain: &[("rveg.flip_picture", &[("horizontal", Toggle(false)), ("vertical", Toggle(true))])] },
     // Particles and light.
     FxPreset { id: "fxpreset.gentle_snow", name: n_("Gentle snow"), chain: &[("rveg.particles", &[("amount", Float(35.0)), ("size", Float(80.0)), ("speed", Float(70.0))])] },
     FxPreset {
@@ -603,6 +664,36 @@ pub const FX_PRESETS: &[FxPreset] = &[
             ("rveg.retro_screen", &[("mask", Choice(0)), ("lines", Float(45.0)), ("curvature", Float(40.0)), ("glow", Float(30.0)), ("flicker", Float(35.0))]),
             ("rveg.film_grain", &[("amount", Float(0.4))]),
         ],
+    },
+    FxPreset {
+        id: "fxpreset.photo_card",
+        name: n_("Photo card"),
+        chain: &[
+            ("rveg.transform_3d", &[("scale", Float(74.0)), ("motion", Choice(3)), ("motion_amount", Float(10.0)), ("motion_speed", Float(0.25))]),
+            ("rveg.stroke", &[("width", Float(10.0))]),
+            ("rveg.drop_shadow", &[("opacity", Float(55.0)), ("distance", Float(18.0)), ("softness", Float(30.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.tv_wall",
+        name: n_("TV wall"),
+        chain: &[
+            ("rveg.retro_screen", &[("lines", Float(70.0)), ("spacing", Float(9.0)), ("curvature", Float(60.0)), ("glow", Float(40.0))]),
+            ("rveg.video_wall", &[("columns", Float(3.0)), ("rows", Float(3.0)), ("gap", Float(6.0)), ("radius", Float(6.0))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.comic_strip",
+        name: n_("Comic strip"),
+        chain: &[
+            ("rveg.cartoon", &[]),
+            ("rveg.video_wall", &[("columns", Float(3.0)), ("rows", Float(1.0)), ("gap", Float(12.0)), ("gap_color", Color([0.97, 0.96, 0.92, 1.0])), ("delay", Float(0.4))]),
+        ],
+    },
+    FxPreset {
+        id: "fxpreset.dream_planet",
+        name: n_("Dream planet"),
+        chain: &[("rveg.little_planet", &[("spin", Float(12.0))]), ("rveg.glow", &[("threshold", Float(0.6)), ("intensity", Float(0.8)), ("radius", Float(30.0))])],
     },
     FxPreset {
         id: "fxpreset.red_accent",

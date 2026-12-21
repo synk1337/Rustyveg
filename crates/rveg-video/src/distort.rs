@@ -16,8 +16,8 @@ use crate::transition::par_frame;
 
 const DISTORT: &str = n_("Distort");
 
-const CENTER_X: ParamSpec = ParamSpec::float("center_x", n_("Center X"), "%", -50.0, 50.0, 0.0);
-const CENTER_Y: ParamSpec = ParamSpec::float("center_y", n_("Center Y"), "%", -50.0, 50.0, 0.0);
+pub(crate) const CENTER_X: ParamSpec = ParamSpec::float("center_x", n_("Center X"), "%", -50.0, 50.0, 0.0);
+pub(crate) const CENTER_Y: ParamSpec = ParamSpec::float("center_y", n_("Center Y"), "%", -50.0, 50.0, 0.0);
 
 /// Where each pixel of the result takes its color from (`fx_warp`). Positions in pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]

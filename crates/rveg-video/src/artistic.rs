@@ -324,7 +324,7 @@ fn halftone_settings(p: &Params, ctx: &FxContext) -> (f32, [f32; 11]) {
 /// Where the screens and the phosphor mask start, off the middle of the frame by a fraction of a
 /// pixel: no pixel center lies exactly on the border of two stripes of the mask (it would go to
 /// one or the other depending on the last bit of a division), nor of two cells of a screen.
-const OFF_GRID: [f32; 2] = [0.3137, 0.2741];
+pub(crate) const OFF_GRID: [f32; 2] = [0.3137, 0.2741];
 
 /// A halftone screen: cell (pixels), angle (radians), shape, softness (cells).
 #[derive(Debug, Clone, Copy)]

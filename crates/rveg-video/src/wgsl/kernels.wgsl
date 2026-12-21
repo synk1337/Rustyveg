@@ -1977,6 +1977,167 @@ fn fx_solarize(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = premul(vec3<f32>(solarize1(c.r, t), solarize1(c.g, t), solarize1(c.b, t)), p.a);
 }
 
+// --- Transform (`transform`) -----------------------------------------------------------------
+
+/// The picture through a projective map (`transform::Homography::pixel`). K: h0..h8, back.
+@compute @workgroup_size(16, 16)
+fn fx_homography(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let w = pf(K + 6u) * x + pf(K + 7u) * y + pf(K + 8u);
+    if (w <= 1e-8) { img_out[i] = vec4<f32>(0.0); return; }
+    let u = (pf(K) * x + pf(K + 1u) * y + pf(K + 2u)) / w;
+    let v = (pf(K + 3u) * x + pf(K + 4u) * y + pf(K + 5u)) / w;
+    let ux = (pf(K) - pf(K + 6u) * u) / w;
+    let uy = (pf(K + 1u) - pf(K + 7u) * u) / w;
+    let vx = (pf(K + 3u) - pf(K + 6u) * v) / w;
+    let vy = (pf(K + 4u) - pf(K + 7u) * v) / w;
+    if (pf(K + 9u) < 0.5 && ux * vy - uy * vx < 0.0) { img_out[i] = vec4<f32>(0.0); return; }
+    let du = min(u, 1.0 - u) / max(sqrt(ux * ux + uy * uy), 1e-12);
+    let dv = min(v, 1.0 - v) / max(sqrt(vx * vx + vy * vy), 1e-12);
+    let cover = clamp(0.5 + min(du, dv), 0.0, 1.0);
+    if (cover <= 0.0) { img_out[i] = vec4<f32>(0.0); return; }
+    img_out[i] = sample_a_mirror(u * f32(a_w()), v * f32(a_h())) * cover;
+}
+
+/// Signed distance to a rectangle of half sizes `hw` × `hh` with corners of radius `r`
+/// (`transform::rounded_box`).
+fn rounded_box(dx: f32, dy: f32, hw: f32, hh: f32, r: f32) -> f32 {
+    let qx = abs(dx) - hw + r;
+    let qy = abs(dy) - hh + r;
+    return sqrt(max(qx, 0.0) * max(qx, 0.0) + max(qy, 0.0) * max(qy, 0.0)) + min(max(qx, qy), 0.0) - r;
+}
+
+/// Video wall (`transform::Wall::paint`): the picture `img_a` on every screen, or on one only
+/// (the others from `img_b` if there is one below, the gap color otherwise). K: columns, rows,
+/// gap, cell width and height, screen width and height, scale, radius, mirror, bias, gap color
+/// (premultiplied, 4), screen (-1: all), below.
+@compute @workgroup_size(16, 16)
+fn fx_wall(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let n = pf(K);
+    let m = pf(K + 1u);
+    let g = pf(K + 2u);
+    let cw = pf(K + 3u);
+    let ch = pf(K + 4u);
+    let k = pf(K + 7u);
+    let mirror = pu(K + 9u);
+    let gap = p4(K + 11u);
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let ci = clamp(floor((x - 0.3137 - g / 2.0) / (cw + g)), 0.0, n - 1.0);
+    let cj = clamp(floor((y - 0.2741 - g / 2.0) / (ch + g)), 0.0, m - 1.0);
+    let only = pf(K + 15u);
+    if (only >= 0.0 && abs(cj * n + ci - only) > 0.5) {
+        if (pf(K + 16u) > 0.5) { img_out[i] = img_b[i]; } else { img_out[i] = gap; }
+        return;
+    }
+    var dx = x - (g + ci * (cw + g) + cw / 2.0);
+    var dy = y - (g + cj * (ch + g) + ch / 2.0);
+    let d = rounded_box(dx, dy, pf(K + 5u) / 2.0, pf(K + 6u) / 2.0, pf(K + 8u)) - pf(K + 10u);
+    let cover = clamp(0.5 - d, 0.0, 1.0);
+    if ((mirror & 1u) != 0u && ci - 2.0 * floor(ci * 0.5) > 0.5) { dx = -dx; }
+    if ((mirror & 2u) != 0u && cj - 2.0 * floor(cj * 0.5) > 0.5) { dy = -dy; }
+    var c = vec4<f32>(0.0);
+    if (cover > 0.0) { c = sample_a_mirror(f32(a_w()) / 2.0 + dx / k, f32(a_h()) / 2.0 + dy / k); }
+    img_out[i] = lerp4(gap, c, cover);
+}
+
+/// Where along one axis a pixel of tiles takes its color from (`transform::tile_coord`).
+fn tile_coord(p: f32, size: f32, frame: f32, offset: f32, off: f32, mirror: bool) -> f32 {
+    let u = (p - frame / 2.0) / size + 0.5 - offset;
+    let t = floor(u - off / size);
+    var f = u - t;
+    if (mirror && t - 2.0 * floor(t * 0.5) > 0.5) { f = 1.0 - f; }
+    return f * frame;
+}
+
+/// Tiles (`transform::tile`). K: tile width and height, offsets (in tiles), mirror.
+@compute @workgroup_size(16, 16)
+fn fx_tile(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let mirror = pf(K + 4u) > 0.5;
+    let sx = tile_coord(f32(id.x) + 0.5, pf(K), f32(a_w()), pf(K + 2u), 0.3137, mirror);
+    let sy = tile_coord(f32(id.y) + 0.5, pf(K + 1u), f32(a_h()), pf(K + 3u), 0.2741, mirror);
+    img_out[i] = sample_a_mirror(sx, sy);
+}
+
+/// One point of a little planet (`transform::planet_at`). K: mode, center x and y, radius,
+/// turn, seamless.
+fn planet_at(x: f32, y: f32) -> vec4<f32> {
+    let dx = x - pf(K + 1u);
+    let dy = y - pf(K + 2u);
+    let r = sqrt(dx * dx + dy * dy);
+    var a = atan2(dx, -dy) / 6.2831855 + 0.5 + pf(K + 4u);
+    a = a - floor(a);
+    if (pf(K + 5u) > 0.5) { a = 1.0 - abs(2.0 * a - 1.0); }
+    var v = r / pf(K + 3u);
+    if (pf(K) < 0.5) { v = 1.0 - v; }
+    let h = f32(a_h());
+    return sample_a_mirror(a * f32(a_w()), clamp(clamp(v, 0.0, 1.0) * h, 0.5, h - 0.5));
+}
+
+/// Little planet or tunnel (`transform::little_planet`): four points per pixel.
+@compute @workgroup_size(16, 16)
+fn fx_little_planet(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    var acc = planet_at(x - 0.125, y - 0.375) * 0.25;
+    acc = acc + planet_at(x + 0.375, y - 0.125) * 0.25;
+    acc = acc + planet_at(x + 0.125, y + 0.375) * 0.25;
+    acc = acc + planet_at(x - 0.375, y + 0.125) * 0.25;
+    img_out[i] = acc;
+}
+
+/// Signed distance to a loupe's edge (`transform::loupe_edge`).
+fn loupe_edge(shape: f32, dx: f32, dy: f32, r: f32) -> f32 {
+    if (shape < 0.5) { return sqrt(dx * dx + dy * dy) - r; }
+    return rounded_box(dx, dy, r, r, 0.25 * r);
+}
+
+/// A loupe over the picture (`transform::magnifier`). K: center x and y, radius, magnification,
+/// shape, border width, border color (premultiplied, 4), shadow.
+@compute @workgroup_size(16, 16)
+fn fx_magnifier(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let cx = pf(K);
+    let cy = pf(K + 1u);
+    let r = pf(K + 2u);
+    let zoom = pf(K + 3u);
+    let shape = pf(K + 4u);
+    let border = pf(K + 5u);
+    let dx = f32(id.x) + 0.5 - cx;
+    let dy = f32(id.y) + 0.5 - cy;
+    let d = loupe_edge(shape, dx, dy, r);
+    let ds = loupe_edge(shape, dx, dy - 0.08 * r, r) - border;
+    let sa = pf(K + 10u) * 0.55 * (1.0 - smooth01(clamp(ds / (0.35 * r + 1.0), 0.0, 1.0)));
+    let p = img_a[i];
+    var base = vec4<f32>(p.rgb * (1.0 - sa), p.a * (1.0 - sa) + sa);
+    base = lerp4(base, p4(K + 6u), clamp(0.5 - (d - border), 0.0, 1.0) * min(border, 1.0));
+    let inside = clamp(0.5 - d, 0.0, 1.0);
+    if (inside <= 0.0) { img_out[i] = base; return; }
+    img_out[i] = lerp4(base, sample_a_mirror(cx + dx / zoom, cy + dy / zoom), inside);
+}
+
+/// Flip (`transform::Flip`). K: horizontally, vertically.
+@compute @workgroup_size(16, 16)
+fn fx_flip(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    var sx = i32(id.x);
+    var sy = i32(id.y);
+    if (pf(K) > 0.5) { sx = i32(a_w()) - 1 - sx; }
+    if (pf(K + 1u) > 0.5) { sy = i32(a_h()) - 1 - sy; }
+    img_out[i] = get_a(sx, sy);
+}
+
 // --- Particles and light (`particles`) --------------------------------------------------------
 
 /// A disc of radius `r` at distance `d`, its edge `soft` pixels wide (`particles::soft_disc`).

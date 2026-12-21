@@ -153,6 +153,10 @@ msgstr "33³ 3D LUT（.cube）：素材 → 调色后图像，供其他软件或
 msgid "3D"
 msgstr "3D"
 
+#: crates/rveg-video/src/transform.rs
+msgid "3D transform"
+msgstr "3D 变换"
+
 #: crates/rveg-video/src/generator.rs
 msgid "60 fps"
 msgstr "60 fps"
@@ -467,9 +471,29 @@ msgstr "正在分析摄像机运动…（Esc 停止）"
 msgid "Angle"
 msgstr "角度"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Angled left"
+msgstr "向左倾斜"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Angled right"
+msgstr "向右倾斜"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Animate window"
 msgstr "窗口动画"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Animation"
+msgstr "动画"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Animation amount"
+msgstr "动画幅度"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Animation speed"
+msgstr "动画速度"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Aperture grille"
@@ -783,17 +807,21 @@ msgstr "模糊背景"
 msgid "Bokeh"
 msgstr "散景"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Border"
 msgstr "边框"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Border color"
 msgstr "边框颜色"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Bordered wipe"
 msgstr "带边框擦除"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Both"
+msgstr "两者"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Both clips get longer or shorter around the middle of the transition, with their own pictures; the rest of the timeline does not move"
@@ -807,9 +835,33 @@ msgstr "下"
 msgid "Bottom left"
 msgstr "左下"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Bottom left X"
+msgstr "左下 X"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Bottom left Y"
+msgstr "左下 Y"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Bottom left corner"
+msgstr "左下角"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Bottom right"
 msgstr "右下"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Bottom right X"
+msgstr "右下 X"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Bottom right Y"
+msgstr "右下 Y"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Bottom right corner"
+msgstr "右下角"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Bounce"
@@ -866,6 +918,10 @@ msgstr "浏览…"
 #: crates/rveg-video/src/artistic.rs
 msgid "Brush size"
 msgstr "笔刷大小"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Bubble"
+msgstr "气泡"
 
 #: crates/rveg-video/src/distort.rs
 msgid "Bulge"
@@ -935,7 +991,7 @@ msgstr "单元大小"
 msgid "Censor"
 msgstr "打码"
 
-#: crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "Center"
 msgstr "居中"
 
@@ -1027,7 +1083,7 @@ msgstr "色差"
 msgid "Cinema bars"
 msgstr "电影黑边"
 
-#: crates/rveg-video/src/optics.rs
+#: crates/rveg-video/src/optics.rs crates/rveg-video/src/transform.rs
 msgid "Circle"
 msgstr "圆形"
 
@@ -1277,7 +1333,7 @@ msgstr "色轮"
 msgid "Color: the clip under the cursor (or selected), its track or the output; wheels (Ctrl: fine adjustment), curves, LUT,"
 msgstr "颜色：光标下（或所选）的片段、其轨道或输出；色轮（Ctrl：微调）、曲线、LUT、"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Columns"
 msgstr "列数"
 
@@ -1292,6 +1348,10 @@ msgstr "漫画网点"
 #: crates/rveg-video/src/fx.rs
 msgid "Comic print"
 msgstr "漫画印刷"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Comic strip"
+msgstr "连环漫画"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Common ▾"
@@ -1397,7 +1457,11 @@ msgstr "复制此特效"
 msgid "Copy this grade"
 msgstr "复制此调色"
 
-#: crates/rveg-video/src/keying.rs
+#: crates/rveg-video/src/transform.rs
+msgid "Corner pin"
+msgstr "边角定位"
+
+#: crates/rveg-video/src/keying.rs crates/rveg-video/src/transform.rs
 msgid "Corner radius"
 msgstr "圆角半径"
 
@@ -1616,6 +1680,14 @@ msgstr "去朦胧"
 #: crates/rveg-video/src/time.rs
 msgid "Delay"
 msgstr "延迟"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Delay between screens"
+msgstr "屏幕间延迟"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Delayed grid"
+msgstr "延时网格"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Delete"
@@ -1979,6 +2051,10 @@ msgid "Dream glow"
 msgstr "梦幻辉光"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Dream planet"
+msgstr "梦幻星球"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Dreamy"
 msgstr "梦幻"
 
@@ -2077,6 +2153,10 @@ msgstr "剪辑 | 精修"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Effect center"
 msgstr "特效中心"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Effect point"
+msgstr "效果点"
 
 #: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
 msgid "Effects"
@@ -2217,6 +2297,14 @@ msgstr "所选视频轨道（或所有视频轨道）的所有剪切点和重叠
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Every effect is shown on the clip it would go on, at the timeline cursor"
 msgstr "每个特效都显示在它将应用到的片段上，取时间线光标处的画面"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Every other column"
+msgstr "隔列"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Every other row"
+msgstr "隔行"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
@@ -2402,6 +2490,10 @@ msgstr "填充输出"
 msgid "Fill the frame"
 msgstr "填满画面"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Fill the screen"
+msgstr "填满屏幕"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Fills small holes in the selected area"
 msgstr "填补所选区域中的小孔洞"
@@ -2450,6 +2542,10 @@ msgstr "萤火虫之夜"
 msgid "Fisheye"
 msgstr "鱼眼"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Fit"
+msgstr "适配"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Fit to output"
 msgstr "适合输出"
@@ -2470,13 +2566,17 @@ msgstr "闪光次数"
 msgid "Flicker"
 msgstr "闪烁"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Flip"
 msgstr "翻转"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Flip up"
 msgstr "向上翻转"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Float"
+msgstr "漂浮"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Floating card"
@@ -2485,6 +2585,10 @@ msgstr "悬浮卡片"
 #: crates/rveg-video/src/fx.rs
 msgid "Floating dust"
 msgstr "漂浮的尘埃"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Floating in 3D"
+msgstr "3D 漂浮"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Floating window"
@@ -2589,6 +2693,14 @@ msgstr "画廊：用“导入图像…”添加参考；双击 = 在预览中比
 #: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
 msgid "Gamma"
 msgstr "伽马"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Gap"
+msgstr "间隙"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Gap color"
+msgstr "间隙颜色"
 
 #: crates/rveg-video/src/stylize.rs
 msgid "Gate weave"
@@ -2784,6 +2896,14 @@ msgstr "绿色掌机 (4)"
 msgid "Green screen composite"
 msgstr "绿幕合成"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Grid 2 × 2"
+msgstr "2 × 2 网格"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Grid 3 × 3"
+msgstr "3 × 3 网格"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Group"
 msgstr "编组"
@@ -2974,6 +3094,10 @@ msgstr "从中心展开的蜂巢"
 msgid "Horizontal"
 msgstr "水平"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Horizontally"
+msgstr "水平"
+
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
 msgstr "将鼠标悬停在特效上即可在预览中查看。将其拖到片段、轨道头或轨道之外(视频输出)。右键：更多。"
@@ -3014,7 +3138,7 @@ msgstr "色相和饱和度"
 msgid "Hue range (it wraps around the circle)"
 msgstr "色相范围（可绕色环循环）"
 
-#: crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transform.rs
 msgid "Hz"
 msgstr "Hz"
 
@@ -3265,6 +3389,10 @@ msgstr "关键帧 {time} — 拖动可移动，右键单击可设置曲线"
 #: crates/rveg-video/src/keying.rs
 msgid "Keying"
 msgstr "抠像"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Keystone"
+msgstr "梯形"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Kind"
@@ -3538,6 +3666,10 @@ msgstr "直线"
 msgid "Liquid"
 msgstr "液化"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Little planet"
+msgstr "小星球"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Load LUT"
 msgstr "加载 LUT"
@@ -3662,6 +3794,10 @@ msgstr "亮度 / 饱和度"
 msgid "Luminance range (left: blacks)"
 msgstr "亮度范围（左侧：黑色）"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Lying flat"
+msgstr "平躺"
+
 #: crates/rveg-engine/src/runtime.rs
 msgid "MEDIA NOT FOUND"
 msgstr "MEDIA NOT FOUND"
@@ -3678,7 +3814,11 @@ msgstr "杂志印刷"
 msgid "Magenta (+) or green (−)"
 msgstr "洋红（+）或绿色（−）"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/transform.rs
+msgid "Magnification"
+msgstr "放大倍数"
+
+#: crates/rveg-video/src/transform.rs
 msgid "Magnifier"
 msgstr "放大镜"
 
@@ -3836,9 +3976,17 @@ msgstr "微缩景观"
 msgid "Minimize / restore tracks"
 msgstr "最小化 / 恢复轨道"
 
-#: crates/rveg-video/src/distort.rs
+#: crates/rveg-video/src/distort.rs crates/rveg-video/src/transform.rs
 msgid "Mirror"
 msgstr "镜像"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Mirror grid"
+msgstr "镜像网格"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Mirror the tiles"
+msgstr "镜像平铺"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Misty morning"
@@ -3872,7 +4020,7 @@ msgstr "正在混合音频…"
 msgid "Mixing layout: mixer and audio FX"
 msgstr "混音布局：混音器和音频特效"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/time.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transform.rs
 msgid "Mode"
 msgstr "模式"
 
@@ -4204,7 +4352,7 @@ msgstr "噪声门"
 msgid "Noise reduction"
 msgstr "降噪"
 
-#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/artistic.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/transform.rs
 msgid "None"
 msgstr "无"
 
@@ -4275,6 +4423,18 @@ msgstr "脱机：{error}"
 #: crates/rveg-video/src/fx.rs
 msgid "Offset"
 msgstr "偏移"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Offset X"
+msgstr "偏移 X"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Offset Y"
+msgstr "偏移 Y"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Offset by half"
+msgstr "偏移一半"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Oil paint"
@@ -4583,9 +4743,17 @@ msgstr "五边形"
 msgid "Period"
 msgstr "周期"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Perspective"
+msgstr "透视"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Phosphor mask"
 msgstr "荧光粉掩膜"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Photo card"
+msgstr "照片卡片"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Photo filter"
@@ -4735,9 +4903,17 @@ msgstr "便携版：打开发布页面"
 msgid "Portrait retouch"
 msgstr "人像修饰"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rveg-video/src/fx.rs
 msgid "Position"
 msgstr "位置"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Position X"
+msgstr "位置 X"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Position Y"
+msgstr "位置 Y"
 
 #: crates/rveg-video/src/stylize.rs
 msgid "Posterize"
@@ -5379,6 +5555,10 @@ msgstr "渲染区域：{start} → {end}（{length}）  ·  空格：播放  · 
 msgid "Rendering"
 msgstr "渲染方式"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Replicate"
+msgstr "复制"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Resample"
 msgstr "重新采样"
@@ -5529,13 +5709,25 @@ msgstr "玫瑰"
 msgid "Rose leak"
 msgstr "玫瑰色漏光"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transform.rs
 msgid "Rotation"
 msgstr "旋转"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Rounded corners"
 msgstr "圆角"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Rounded grid"
+msgstr "圆角网格"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Rounded square"
+msgstr "圆角方形"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Rows"
+msgstr "行"
 
 #: crates/rustyveg-app/src/crash.rs
 msgid "Rustyveg could not open its window: {error}"
@@ -5649,6 +5841,10 @@ msgstr "保存新版本"
 msgid "Saved: {path}"
 msgstr "已保存：{path}"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Scale"
+msgstr "缩放"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Scanlines"
 msgstr "扫描线"
@@ -5660,6 +5856,26 @@ msgstr "示波器"
 #: crates/rveg-video/src/stylize.rs
 msgid "Scratches"
 msgstr "划痕"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Scroll X"
+msgstr "滚动 X"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Scroll Y"
+msgstr "滚动 Y"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Scrolling tiles"
+msgstr "滚动平铺"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Seamless"
+msgstr "无缝"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Seamless wallpaper"
+msgstr "无缝壁纸"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Search effects"
@@ -5777,6 +5993,10 @@ msgstr "在项目属性中设置（Alt+Enter）。"
 msgid "Settings"
 msgstr "设置"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Shadow"
+msgstr "阴影"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Shadow mask"
 msgstr "荫罩"
@@ -5793,7 +6013,7 @@ msgstr "阴影、中间调和高光，范围可调"
 msgid "Shake"
 msgstr "抖动"
 
-#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Shape"
 msgstr "形状"
 
@@ -5861,6 +6081,10 @@ msgstr "在资源管理器中显示"
 msgid "Show in the preview what the layer affects"
 msgstr "在预览中显示该图层影响的范围"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Show the back"
+msgstr "显示背面"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shown on the audio track that carries this video's audio"
 msgstr "显示在承载此视频音频的音频轨道上"
@@ -5921,7 +6145,7 @@ msgstr "简单延迟"
 msgid "Six-pointed star"
 msgstr "六角星"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transform.rs
 msgid "Size"
 msgstr "大小"
 
@@ -6149,13 +6373,25 @@ msgstr "在事件中加快、减慢、定格或倒放时间（−100% 至 1000%�
 msgid "Spill removal"
 msgstr "溢色去除"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Spin"
 msgstr "旋转"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Spin speed"
+msgstr "旋转速度"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Spinning card"
+msgstr "旋转卡片"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Spinning kaleidoscope"
 msgstr "旋转万花筒"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Spinning planet"
+msgstr "旋转星球"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timeline.rs
 msgid "Split"
@@ -6172,6 +6408,14 @@ msgstr "在光标处分割\tS"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Split at the cursor"
 msgstr "在光标处分割"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Split screen"
+msgstr "分屏"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Split screen, stacked"
+msgstr "上下分屏"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Split trim"
@@ -6373,9 +6617,21 @@ msgstr "交换红色和蓝色"
 msgid "Swap up"
 msgstr "向上交换"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Swing"
+msgstr "摇摆"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Swinging"
+msgstr "来回摇摆"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Swirl"
 msgstr "漩涡"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Swivel"
+msgstr "水平旋转"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "T adds “{name}”"
@@ -6384,6 +6640,10 @@ msgstr "按 T 添加“{name}”"
 #: crates/rustyveg-cli/src/main.rs
 msgid "TIMELINE TIME (S)"
 msgstr "TIMELINE TIME (S)"
+
+#: crates/rveg-video/src/fx.rs
+msgid "TV wall"
+msgstr "电视墙"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Take the selection out of its group"
@@ -6609,6 +6869,10 @@ msgstr "此视频没有链接的音频：请在音频轨道上设置声像"
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press P)"
 msgstr "此视频没有链接的音频：请在音频轨道上设置声像（选择该轨道，然后按 P）"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Three columns"
+msgstr "三栏"
+
 #: crates/rveg-audio/src/fx.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Threshold"
 msgstr "阈值"
@@ -6625,9 +6889,17 @@ msgstr "惊悚"
 msgid "Tight curl"
 msgstr "紧密卷页"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Tile"
+msgstr "平铺"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Tile flip"
 msgstr "瓷砖翻转"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Tile size"
+msgstr "平铺大小"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Tiles"
@@ -6636,6 +6908,10 @@ msgstr "瓷砖"
 #: crates/rveg-video/src/transition.rs
 msgid "Tiles from the center"
 msgstr "从中心展开的瓷砖"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Tilt"
+msgstr "倾斜"
 
 #: crates/rveg-video/src/optics.rs
 msgid "Tilt-shift"
@@ -6709,9 +6985,33 @@ msgstr "上下"
 msgid "Top left"
 msgstr "左上"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Top left X"
+msgstr "左上 X"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Top left Y"
+msgstr "左上 Y"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Top left corner"
+msgstr "左上角"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Top right"
 msgstr "右上"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Top right X"
+msgstr "右上 X"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Top right Y"
+msgstr "右上 Y"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Top right corner"
+msgstr "右上角"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Tornado"
@@ -6815,6 +7115,10 @@ msgstr "轨道已最小化（按 {key} 恢复）"
 msgid "Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)"
 msgstr "轨道：M = 静音，S = 独奏，FX = 轨道特效；高度：拖动轨道头的下边缘（双击：正常高度）"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Transform"
+msgstr "变换"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/optics.rs
 msgid "Transition"
 msgstr "转场"
@@ -6896,6 +7200,10 @@ msgstr "修剪：拖动边缘（在重叠处，被覆盖片段的结尾会移到
 msgid "Tripod"
 msgstr "三脚架"
 
+#: crates/rveg-video/src/fx.rs crates/rveg-video/src/transform.rs
+msgid "Tunnel"
+msgstr "隧道"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Turn off to see the clip without its grade"
 msgstr "关闭可查看未调色的片段"
@@ -6975,6 +7283,10 @@ msgstr "更新"
 #: crates/rustyveg-app/src/crash.rs
 msgid "Updating the graphics card driver often fixes this."
 msgstr "更新显卡驱动程序通常可以解决此问题。"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Upside down"
+msgstr "上下颠倒"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Upward"
@@ -7056,6 +7368,10 @@ msgstr "垂直拉伸"
 msgid "Vertical sweep"
 msgstr "垂直扫光"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Vertically"
+msgstr "垂直"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Vibrance"
 msgstr "自然饱和度"
@@ -7107,6 +7423,14 @@ msgstr "视频轨道 {number}"
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Video track {number} · {name}"
 msgstr "视频轨道 {number} · {name}"
+
+#: crates/rveg-video/src/transform.rs
+msgid "Video wall"
+msgstr "视频墙"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Video wall 4 × 4"
+msgstr "视频墙 4 × 4"
 
 #: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs
 msgid "Video {n}"
@@ -7292,6 +7616,10 @@ msgstr "白平衡：色温 {temperature}，色调 {tint}"
 msgid "White outline"
 msgstr "白色描边"
 
+#: crates/rveg-video/src/transform.rs
+msgid "Whole picture"
+msgstr "完整画面"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Whole project"
 msgstr "整个项目"
@@ -7373,7 +7701,7 @@ msgstr "斑马纹"
 msgid "Zebras (clipped highlights)"
 msgstr "斑马纹（溢出的高光）"
 
-#: crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Zoom"
 msgstr "缩放"
 
@@ -7388,6 +7716,10 @@ msgstr "放大"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Zoom in to one thumbnail per frame"
 msgstr "放大到每帧一个缩略图"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Zoom on a detail"
+msgstr "放大细节"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Zoom out"
@@ -7673,7 +8005,7 @@ msgstr "项目"
 msgid "project created by a newer version of Rustyveg (format {format}; this version reads up to format {max})"
 msgstr "项目由较新版本的 Rustyveg 创建（格式 {format}；此版本最高支持格式 {max}）"
 
-#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transform.rs
 msgid "px"
 msgstr "px"
 
@@ -8128,6 +8460,10 @@ msgstr[0] "已取消静音 {n} 条轨道{others}"
 msgid "{n} track unsoloed{others}"
 msgid_plural "{n} tracks unsoloed{others}"
 msgstr[0] "已取消独奏 {n} 条轨道{others}"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "{point} of “{name}”: drag it. Double-click: back to its place"
+msgstr "“{name}”的{point}：拖动以移动。双击：回到原位"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "{status}   ·   Audio: {device}"

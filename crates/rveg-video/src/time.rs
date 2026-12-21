@@ -27,6 +27,10 @@ pub enum Temporal {
     Echo { taps: Vec<(f64, f32)>, mode: EchoMode },
     /// The picture at this local time (seconds) instead of now.
     Hold { at: f64 },
+    /// A video wall whose first screen shows the picture now, and each next one the picture at
+    /// its offset (seconds, negative: the past), painted screen by screen
+    /// ([`crate::transform::Wall::paint`]).
+    Screens { offsets: Vec<f64>, wall: crate::transform::Wall },
 }
 
 /// How the echoes combine with the picture.

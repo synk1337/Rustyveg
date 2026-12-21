@@ -94,6 +94,9 @@ pub enum Node {
     /// A picture (the first, weight 1) and its echoes at other instants, combined
     /// ([`rveg_video::time::echo`]).
     Echo { layers: Vec<(Node, f32)>, mode: EchoMode },
+    /// A video wall painted screen by screen, each with its own picture (the first screen
+    /// first, [`rveg_video::transform::Wall::paint`]).
+    Wall { layers: Vec<Node>, wall: rveg_video::transform::Wall },
     /// `before` toward `after` by `mix`, within `mask` if there is one: the mix and the mask of
     /// an effect of time.
     Mixed { before: Box<Node>, after: Box<Node>, mix: f32, mask: Option<MaskOp> },
@@ -487,8 +490,17 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
         let temporal = if depth < TIME_DEPTH { fx.temporal(&Params::new(fx.info().params, &r.params), &ctx) } else { None };
         node = match temporal {
             Some(tm) => {
-                let (result, weighted) = match tm {
-                    Temporal::Hold { at } => (plan_upto(c, e, e.start + Time::from_seconds(at.max(0.0)), i, depth + 1), false),
+                // The result, whether the picture received was taken for it, whether the mix is
+                // already in it.
+                let (result, taken, weighted) = match tm {
+                    Temporal::Hold { at } => (plan_upto(c, e, e.start + Time::from_seconds(at.max(0.0)), i, depth + 1), false, false),
+                    Temporal::Screens { offsets, wall } => {
+                        // Before the start of the event, its first frame.
+                        let now = std::mem::replace(&mut node, Node::Fill { width: 1, height: 1, color: Rgba::TRANSPARENT });
+                        let mut layers = vec![now];
+                        layers.extend(offsets.iter().map(|o| plan_upto(c, e, (t + Time::from_seconds(*o)).max(e.start), i, depth + 1)));
+                        (Node::Wall { layers, wall }, true, false)
+                    }
                     Temporal::Echo { taps, mode } => {
                         // The echoes before the start of the event are left out (within half a
                         // frame: its first frame); the mix of an echo is in its weights.
@@ -501,16 +513,16 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
                                 layers.push((plan_upto(c, e, at.max(e.start), i, depth + 1), w * mix.min(1.0)));
                             }
                         }
-                        (Node::Echo { layers, mode }, true)
+                        (Node::Echo { layers, mode }, true, true)
                     }
                 };
                 let mix = if weighted { 1.0 } else { mix.min(1.0) };
                 if mix >= 1.0 && mask.is_none() {
                     result
                 } else {
-                    // The picture received (planned again after an echo, which took it) toward
-                    // the result.
-                    let before = if weighted { plan_upto(c, e, t, i, depth) } else { node };
+                    // The picture received (planned again after an echo or a wall, which took it)
+                    // toward the result.
+                    let before = if taken { plan_upto(c, e, t, i, depth) } else { node };
                     Node::Mixed { before: before.boxed(), after: result.boxed(), mix, mask }
                 }
             }
@@ -643,6 +655,13 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
             _ => Frame::filled(width, height, Rgba::TRANSPARENT),
         },
         Node::Echo { layers, mode } => rveg_video::time::echo(layers.into_iter().map(|(n, w)| (run(n), w)).collect(), mode),
+        Node::Wall { layers, wall } => {
+            let mut acc: Option<Frame> = None;
+            for (k, n) in layers.into_iter().enumerate() {
+                acc = Some(wall.paint(acc.as_ref(), &run(n), Some(k)));
+            }
+            acc.unwrap_or_else(|| Frame::new(2, 2))
+        }
         Node::Mixed { before, after, mix, mask } => {
             let (before, mut after) = (run(*before), run(*after));
             rveg_video::fx::mix_masked(&before, &mut after, mix, mask.as_ref());
@@ -803,6 +822,31 @@ mod tests {
         p.video_tracks[0].events[0].fx[0] = PluginRef::new("rveg.choppy", values([("rate", 10.0.into())]));
         let frames: Vec<f32> = (0..7).map(|f| red_at(&p, &rt, f).round()).collect();
         assert_eq!(frames, [0.0, 0.0, 0.0, 3.0, 3.0, 3.0, 6.0]);
+    }
+
+    /// A video wall with a delay shows the clip a moment later on each next screen (its first
+    /// frame before the start), and mixes like any effect.
+    #[test]
+    fn a_delayed_video_wall_shows_each_screen_a_moment_later() {
+        let (mut p, rt, m) = counter_project();
+        let (tid, eid) = (p.new_id(), p.new_id());
+        let wall = PluginRef::new("rveg.video_wall", values([("rows", 1.0.into()), ("gap", 0.0.into()), ("delay", (5.0 / 30.0).into())]));
+        let mut track = VideoTrack::new(tid, "V1");
+        track.add(VideoEvent::new(eid, m, Time::ZERO, s(3.0)).with_resample(Resample::Nearest).with_fx(wall));
+        p.video_tracks.push(track);
+        let screens = |p: &Project, frame: i64| {
+            let f = render_frame(p, &rt, frame, Quality::FULL);
+            [(f.get(8, 9).r * 1000.0).round(), (f.get(24, 9).r * 1000.0).round()]
+        };
+        assert_eq!(screens(&p, 20), [20.0, 15.0]);
+        assert_eq!(screens(&p, 2), [2.0, 0.0], "before the start: the first frame");
+        p.video_tracks[0].events[0].fx[0].params.insert("mix".into(), 50.0.into());
+        let [now, mixed] = screens(&p, 20);
+        assert_eq!(now, 20.0);
+        assert!((mixed - 17.5).abs() <= 0.5, "{mixed}");
+        // Without a delay, every screen shows the same instant.
+        p.video_tracks[0].events[0].fx[0].params.insert("delay".into(), 0.0.into());
+        assert_eq!(screens(&p, 20), [20.0, 20.0]);
     }
 
     /// An adjustment clip's effects apply to what lies beneath it, for its length, with its

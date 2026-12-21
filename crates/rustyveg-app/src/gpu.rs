@@ -44,13 +44,14 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 79] = [
+const KERNELS: [&str; 85] = [
     "fx_particles",
     "fx_light_leak",
     "fx_gradient_map",
     "fx_keep_color",
     "fx_change_color",
     "fx_levels", "fx_copy", "fx_oil", "fx_watercolor", "fx_halftone", "fx_retro_screen", "fx_pixel_art", "fx_threshold", "fx_solarize",
+    "fx_homography", "fx_wall", "fx_tile", "fx_little_planet", "fx_magnifier", "fx_flip",
     "fx_guided_plane",
     "guided_sq",
     "guided_a",
@@ -558,6 +559,7 @@ impl Sources {
                 }
                 Node::Backdrop { width, height } => *largest = (*largest).max(image_bytes(*width, *height)),
                 Node::Echo { layers, .. } => layers.iter().for_each(|l| collect(&l.0, out)),
+                Node::Wall { layers, .. } => layers.iter().for_each(|l| collect(l, out)),
                 Node::Mixed { before, after, .. } => {
                     collect(before, out);
                     collect(after, out);
@@ -1056,6 +1058,44 @@ impl Exec<'_> {
                 }
                 self.pass("opaque", &out, None, None, &[], &[]);
                 Ok(out)
+            }
+            Node::Wall { layers, wall } => {
+                // Screen by screen, each over the wall so far (`transform::Wall::paint`).
+                let mut acc: Option<Img> = None;
+                for (k, node) in layers.into_iter().enumerate() {
+                    let sub = self.exec(node)?;
+                    let sigma = wall.sigma(sub.w, sub.h);
+                    let sub = if sigma >= rveg_video::transform::MIN_SIGMA {
+                        let soft = self.blur(&sub, sigma)?;
+                        self.free(sub);
+                        soft
+                    } else {
+                        sub
+                    };
+                    let below = match acc.take() {
+                        Some(a) if (a.w, a.h) == (sub.w, sub.h) => Some(a),
+                        Some(a) => {
+                            self.free(a);
+                            None
+                        }
+                        None => None,
+                    };
+                    let out = self.alloc(sub.w, sub.h)?;
+                    self.pass("fx_wall", &out, Some(&sub), below.as_ref(), &wall.params(sub.w, sub.h, Some(k), below.is_some()), &[]);
+                    self.free(sub);
+                    if let Some(b) = below {
+                        self.free(b);
+                    }
+                    acc = Some(out);
+                }
+                match acc {
+                    Some(a) => Ok(a),
+                    None => {
+                        let out = self.alloc(2, 2)?;
+                        self.pass("fill", &out, None, None, &[0.0; 4], &[]);
+                        Ok(out)
+                    }
+                }
             }
             Node::Split { before, after, x } => {
                 let (a, b) = (self.exec(*before)?, self.exec(*after)?);
@@ -1839,6 +1879,60 @@ mod tests {
             p.video_tracks[0].events[0].fx = style.plugins();
             compare(&g, &p, s(1.0), Quality::FULL, TIGHT, id);
         }
+    }
+
+    #[test]
+    fn transform_effects_match_the_cpu() {
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let (ph, ck) = (photo(&mut p), clock(&mut p));
+        let ids: Vec<Id> = (0..2).map(|_| p.new_id()).collect();
+        let mut track = VideoTrack::new(ids[0], "photo");
+        track.add(VideoEvent::new(ids[1], ph, Time::ZERO, s(3.0)));
+        p.video_tracks = vec![track];
+        let choice = |id: &'static str, v: u32| (id, ParamValue::Choice(v));
+        let cases: Vec<(&str, PluginRef)> = vec![
+            ("3d transform", PluginRef::new("rveg.transform_3d", values([("tilt", 35.0.into()), ("swivel", (-25.0).into()), ("rotation", 12.0.into()), ("scale", 80.0.into())]))),
+            ("3d transform, small and far", PluginRef::new("rveg.transform_3d", values([("swivel", 60.0.into()), ("scale", 40.0.into()), ("perspective", 100.0.into()), ("position_x", 20.0.into())]))),
+            ("3d transform, back hidden", PluginRef::new("rveg.transform_3d", values([("swivel", 150.0.into()), ("back", false.into())]))),
+            ("3d transform, back shown", PluginRef::new("rveg.transform_3d", values([("swivel", 150.0.into()), ("tilt", 20.0.into())]))),
+            ("3d transform, floating", PluginRef::new("rveg.transform_3d", values([choice("motion", 3), ("motion_amount", 40.0.into()), ("position_y", (-10.0).into())]))),
+            ("corner pin", PluginRef::new("rveg.corner_pin", values([("top_left_x", (-35.0).into()), ("top_right_y", (-30.0).into()), ("bottom_right_x", 70.0.into())]))),
+            ("video wall", PluginRef::new("rveg.video_wall", values([("columns", 3.0.into()), ("radius", 20.0.into()), choice("mirror", 3)]))),
+            ("video wall, whole pictures", PluginRef::new("rveg.video_wall", values([("columns", 3.0.into()), ("rows", 1.0.into()), choice("fit", 1), ("gap", 2.0.into())]))),
+            ("video wall 4 × 4", PluginRef::new("rveg.video_wall", values([("columns", 4.0.into()), ("rows", 4.0.into()), ("gap", 1.0.into()), ("gap_color", ParamValue::Color([0.9, 0.2, 0.1, 0.5]))]))),
+            ("split screen", PluginRef::new("rveg.video_wall", values([("rows", 1.0.into()), ("gap", 0.0.into())]))),
+            ("tiles", PluginRef::new("rveg.tile", values([("size", 30.0.into()), ("offset_x", 20.0.into()), ("scroll_y", 37.0.into())]))),
+            ("tiles, mirrored", PluginRef::new("rveg.tile", values([("size", 45.0.into()), ("mirror", true.into()), ("scroll_x", (-60.0).into())]))),
+            ("little planet", PluginRef::new("rveg.little_planet", values([("rotation", 30.0.into())]))),
+            ("tunnel", PluginRef::new("rveg.little_planet", values([choice("mode", 1), ("seamless", false.into()), ("spin", 45.0.into()), ("center_x", 10.0.into()), ("zoom", 150.0.into())]))),
+            ("magnifier", PluginRef::new("rveg.magnifier", values([("center_x", 15.0.into()), ("center_y", (-10.0).into()), ("size", 30.0.into())]))),
+            ("magnifier, square", PluginRef::new("rveg.magnifier", values([choice("shape", 1), ("zoom", 400.0.into()), ("border", 0.0.into()), ("shadow", 90.0.into())]))),
+            ("flip", PluginRef::new("rveg.flip_picture", values([("vertical", true.into())]))),
+        ];
+        for (name, fx) in cases {
+            p.video_tracks[0].events[0].fx = vec![fx];
+            compare(&g, &p, s(1.0), Quality::FULL, TIGHT, name);
+            compare(&g, &p, s(1.0), Quality::preview(0.5), TIGHT, &format!("{name}, ½ preview"));
+        }
+        for id in ["fxpreset.photo_card", "fxpreset.tv_wall", "fxpreset.dream_planet", "fxpreset.lying_flat"] {
+            let style = rveg_video::fx::FX_PRESETS.iter().find(|p| p.id == id).expect(id);
+            p.video_tracks[0].events[0].fx = style.plugins();
+            compare(&g, &p, s(1.0), Quality::FULL, TIGHT, id);
+        }
+        // Each screen a moment later, on a clock that moves: the instants the engine plans.
+        p.video_tracks[0].events[0].media = ck;
+        for (name, fx) in [
+            ("delayed wall", PluginRef::new("rveg.video_wall", values([("columns", 3.0.into()), ("delay", 0.2.into())]))),
+            ("comic strip", rveg_video::fx::FX_PRESETS.iter().find(|p| p.id == "fxpreset.comic_strip").unwrap().plugins()[1].clone()),
+        ] {
+            p.video_tracks[0].events[0].fx = vec![fx];
+            compare(&g, &p, s(1.5), Quality::FULL, TIGHT, name);
+            compare(&g, &p, s(0.1), Quality::preview(0.5), TIGHT, &format!("{name}, at the start, ½ preview"));
+        }
+        let mixed = PluginRef::new("rveg.video_wall", values([("columns", 2.0.into()), ("delay", 0.3.into()), ("mix", 60.0.into())]));
+        p.video_tracks[0].events[0].fx = vec![mixed];
+        compare(&g, &p, s(1.5), Quality::FULL, TIGHT, "delayed wall, mixed");
     }
 
     #[test]

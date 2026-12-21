@@ -508,6 +508,14 @@ fn time_picture(f: &Frame, temporal: impl Fn(Time) -> Option<rveg_video::time::T
     };
     match temporal(now) {
         Some(Temporal::Echo { taps, mode }) => echo(std::iter::once((at(0.0), 1.0)).chain(taps.into_iter().map(|(o, k)| (at(o), k))).collect(), mode),
+        // Each screen a moment after the one before: the card further along.
+        Some(Temporal::Screens { offsets, wall }) => {
+            let mut acc = wall.paint(None, &at(0.0), Some(0));
+            for (k, o) in offsets.iter().enumerate() {
+                acc = wall.paint(Some(&acc), &at(*o), Some(k + 1));
+            }
+            acc
+        }
         // The instants held before now: the last one, and two steps before it as fading ghosts.
         Some(Temporal::Hold { .. }) => {
             let mut held: Vec<f64> = Vec::new();
@@ -1142,54 +1150,103 @@ pub(crate) fn chain_of_mut(p: &mut Project, target: FxTarget) -> Option<&mut Vec
     }
 }
 
-/// The centers of the effects in the Effects panel that have one (radial and zoom blurs, light
-/// rays, lens flare, chromatic aberration), on the preview `img`: drawn as targets and moved with
-/// the mouse, Pan/Crop of the clip included (double-click: back to the middle).
+/// The points of an effect that the preview shows: its settings (x, y, in % of the frame from its
+/// middle) and what they are. The four corners, in this order, go around a corner pin.
+const POINTS: [(&str, &str, &str); 6] = [
+    ("center_x", "center_y", n_("Center")),
+    ("position_x", "position_y", n_("Position")),
+    ("top_left_x", "top_left_y", n_("Top left corner")),
+    ("top_right_x", "top_right_y", n_("Top right corner")),
+    ("bottom_right_x", "bottom_right_y", n_("Bottom right corner")),
+    ("bottom_left_x", "bottom_left_y", n_("Bottom left corner")),
+];
+
+/// A point of an effect on the preview.
+struct Point {
+    /// Its effect in the chain, the effect's name.
+    fx: usize,
+    name: &'static str,
+    /// Its settings (x, y) and what it is (one of [`POINTS`]).
+    ids: (&'static str, &'static str),
+    what: &'static str,
+    /// Where it is now, its bounds and its default (% of the frame).
+    at: [f32; 2],
+    min: [f32; 2],
+    max: [f32; 2],
+    home: [f32; 2],
+}
+
+/// The points of the effects in the Effects panel ([`POINTS`]: the centers of blurs, light rays,
+/// a lens flare, distortions, a loupe or a little planet; the position of a 3D transform; the
+/// corners of a corner pin, joined), on the preview `img`: drawn as targets and moved with the
+/// mouse, Pan/Crop of the clip included (double-click: back to their place).
 pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
     let Some(target) = crate::inspector::fx_target(st) else { return };
     let Some((chain, aspect)) = chain_of(st, target) else { return };
     let Some(map) = crate::layers_ui::frame_map(st, target, img) else { return };
     let local = crate::color_ui::local_time(st, target);
-    let centers: Vec<(usize, &'static str, f32, f32)> = chain
+    let bounds = |s: &rveg_core::ParamSpec| match s.kind {
+        rveg_core::ParamKind::Float { min, max, default, .. } => Some((min, max, default)),
+        _ => None,
+    };
+    let points: Vec<Point> = chain
         .iter()
         .enumerate()
         .filter(|(_, f)| f.enabled)
-        .filter_map(|(i, f)| {
-            let info = st.rt.registry.info(&f.plugin)?;
-            let declares = |id: &str| info.params.iter().any(|s| s.id == id);
-            if !declares("center_x") || !declares("center_y") {
-                return None;
-            }
+        .flat_map(|(i, f)| {
+            let Some(info) = st.rt.registry.info(&f.plugin) else { return Vec::new() };
             let params = Params::new(info.params, &f.params);
-            Some((i, info.name, params.float("center_x", local), params.float("center_y", local)))
+            POINTS
+                .iter()
+                .filter_map(|&(x, y, what)| {
+                    let spec = |id: &str| info.params.iter().find(|s| s.id == id).and_then(bounds);
+                    let ((x0, x1, xd), (y0, y1, yd)) = (spec(x)?, spec(y)?);
+                    let at = [params.float(x, local), params.float(y, local)];
+                    Some(Point { fx: i, name: info.name, ids: (x, y), what, at, min: [x0, y0], max: [x1, y1], home: [xd, yd] })
+                })
+                .collect()
         })
         .collect();
-    for (i, name, cx, cy) in centers {
-        // Effect centers are in % of the frame, from its middle; the map's unit is its height.
-        let at = map.screen([cx / 100.0 * aspect, cy / 100.0]);
-        let resp = ui
-            .interact(Rect::from_center_size(at, vec2(26.0, 26.0)), ui.scope_id().with(("effect center", target, i)), Sense::click_and_drag())
-            .on_hover_text(tr!("Center of “{name}”: drag it. Double-click: back to the middle", name = tr(name)));
+    // Effect points are in % of the frame, from its middle; the map's unit is its height.
+    let screen = |p: [f32; 2]| map.screen([p[0] / 100.0 * aspect, p[1] / 100.0]);
+    // A corner pin's outline, under its corners.
+    let painter = ui.painter_at(img);
+    for fx in points.iter().map(|p| p.fx).collect::<std::collections::BTreeSet<_>>() {
+        let corners: Vec<egui::Pos2> = points.iter().filter(|p| p.fx == fx && p.ids.0 != "center_x" && p.ids.0 != "position_x").map(|p| screen(p.at)).collect();
+        if corners.len() == 4 {
+            for (stroke, color) in [(3.0, Color32::from_black_alpha(110)), (1.2, Color32::from_white_alpha(200))] {
+                painter.add(egui::Shape::closed_line(corners.clone(), Stroke::new(stroke, color)));
+            }
+        }
+    }
+    for p in points {
+        let at = screen(p.at);
+        let tip = if p.ids.0 == "center_x" {
+            tr!("Center of “{name}”: drag it. Double-click: back to the middle", name = tr(p.name))
+        } else {
+            tr!("{point} of “{name}”: drag it. Double-click: back to its place", point = tr(p.what), name = tr(p.name))
+        };
+        let resp = ui.interact(Rect::from_center_size(at, vec2(26.0, 26.0)), ui.scope_id().with(("effect point", target, p.fx, p.ids.0)), Sense::click_and_drag()).on_hover_text(tip);
         let hot = resp.hovered() || resp.dragged();
         if hot {
             ui.ctx().set_cursor_icon(if resp.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
         }
         let moved = if resp.double_clicked() {
-            Some([0.0, 0.0])
+            Some(p.home)
         } else if resp.dragged() {
-            resp.interact_pointer_pos().map(|p| {
-                let [u, v] = map.window(p);
-                [(u / aspect * 100.0).clamp(-50.0, 50.0), (v * 100.0).clamp(-50.0, 50.0)]
+            resp.interact_pointer_pos().map(|pos| {
+                let [u, v] = map.window(pos);
+                [(u / aspect * 100.0).clamp(p.min[0], p.max[0]), (v * 100.0).clamp(p.min[1], p.max[1])]
             })
         } else {
             None
         };
         if let Some([x, y]) = moved {
             let half = Time(st.doc.project.settings.frame_rate.frame_duration().0 / 2);
-            if let Some(f) = chain_of_mut(&mut st.doc.project, target).and_then(|c| c.get_mut(i)) {
-                crate::library::set_at(&mut f.params, "center_x", local, half, x);
-                crate::library::set_at(&mut f.params, "center_y", local, half, y);
-                st.live(n_("Effect center"));
+            if let Some(f) = chain_of_mut(&mut st.doc.project, target).and_then(|c| c.get_mut(p.fx)) {
+                crate::library::set_at(&mut f.params, p.ids.0, local, half, x);
+                crate::library::set_at(&mut f.params, p.ids.1, local, half, y);
+                st.live(if p.ids.0 == "center_x" { n_("Effect center") } else { n_("Effect point") });
             }
         }
         crate::library::draw_target(ui, img, at, hot);
