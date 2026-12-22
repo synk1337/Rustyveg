@@ -1,12 +1,14 @@
-//! Windows: soft shapes (ellipse, rectangle, polygon, gradient) placed on a frame, animatable and
-//! carried by a tracked [`Motion`]. They limit a correction layer of a color grade, and the area
-//! of a video effect (its mask, [`crate::PluginRef::mask`]). Unit: the frame height, from its
-//! center, y pointing down, so a reduced preview gives the same mask as the export.
+//! Windows: soft shapes (ellipse, rectangle, free shape, gradient) placed on a frame, animatable
+//! and carried by a tracked [`Motion`]. They limit a correction layer of a color grade, and the
+//! area of a video effect (its mask, [`crate::PluginRef::mask`]). Unit: the frame height, from its
+//! center, y pointing down, so a reduced preview gives the same mask as the export. Several
+//! windows are combined in order ([`Join`]).
 
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::{n_, tr};
-use crate::{Envelope, Lerp, Time};
+use crate::path::{Path, PathPoint, ReadyShape};
+use crate::{Envelope, Keyframe, Lerp, Time};
 
 fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
@@ -79,7 +81,7 @@ impl Motion {
     /// Placement of a window carried by this motion (its softness follows its size).
     pub fn shape(&self, s: &WindowShape) -> WindowShape {
         let c = self.apply([s.x, s.y]);
-        WindowShape { x: c[0], y: c[1], width: s.width * self.scale, height: s.height * self.scale, angle: s.angle + self.angle, soft: s.soft * self.scale }
+        WindowShape { x: c[0], y: c[1], width: s.width * self.scale, height: s.height * self.scale, angle: s.angle + self.angle, soft: s.soft * self.scale, grow: s.grow * self.scale }
     }
 }
 
@@ -88,6 +90,7 @@ impl Motion {
 pub enum WindowKind {
     Ellipse,
     Rectangle,
+    /// A free shape: a closed path ([`Window::path`]).
     Polygon,
     Gradient,
 }
@@ -99,7 +102,7 @@ impl WindowKind {
         tr(match self {
             WindowKind::Ellipse => n_("Ellipse"),
             WindowKind::Rectangle => n_("Rectangle"),
-            WindowKind::Polygon => n_("Polygon"),
+            WindowKind::Polygon => n_("Free shape"),
             WindowKind::Gradient => n_("Gradient"),
         })
     }
@@ -107,7 +110,7 @@ impl WindowKind {
 
 /// Placement of a window (animatable). Unit: the image height; origin: its center, y pointing
 /// down. For a gradient, `angle` is the direction toward which the correction fades out.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct WindowShape {
     pub x: f32,
     pub y: f32,
@@ -117,13 +120,93 @@ pub struct WindowShape {
     pub angle: f32,
     /// Width of the soft transition.
     pub soft: f32,
+    /// How far the edge is pushed outward (inward when negative), the shape kept.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub grow: f32,
+}
+
+fn is_zero(v: &f32) -> bool {
+    *v == 0.0
 }
 
 impl Lerp for WindowShape {
     fn lerp(a: WindowShape, b: WindowShape, t: f64) -> WindowShape {
         let t = t as f32;
         let l = |x: f32, y: f32| x + (y - x) * t;
-        WindowShape { x: l(a.x, b.x), y: l(a.y, b.y), width: l(a.width, b.width), height: l(a.height, b.height), angle: l(a.angle, b.angle), soft: l(a.soft, b.soft) }
+        WindowShape { x: l(a.x, b.x), y: l(a.y, b.y), width: l(a.width, b.width), height: l(a.height, b.height), angle: l(a.angle, b.angle), soft: l(a.soft, b.soft), grow: l(a.grow, b.grow) }
+    }
+}
+
+/// How a window is combined with those before it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Join {
+    /// Its area is added to theirs.
+    #[default]
+    Add,
+    /// Its area is taken away from theirs (from the whole frame, for the first one).
+    Subtract,
+    /// Only what it has in common with theirs is kept.
+    Intersect,
+}
+
+impl Join {
+    pub const ALL: [Join; 3] = [Join::Add, Join::Subtract, Join::Intersect];
+
+    pub fn label(self) -> &'static str {
+        tr(match self {
+            Join::Add => n_("Add"),
+            Join::Subtract => n_("Subtract"),
+            Join::Intersect => n_("Intersect"),
+        })
+    }
+
+    fn is_add(&self) -> bool {
+        *self == Join::Add
+    }
+
+    /// The weight before the first window.
+    fn start(self) -> f32 {
+        if self == Join::Add { 0.0 } else { 1.0 }
+    }
+
+    /// The weight `w` of a window, after the weight `before` of the previous ones.
+    fn with(self, before: f32, w: f32) -> f32 {
+        match self {
+            Join::Add => before.max(w),
+            Join::Subtract => before.min(1.0 - w),
+            Join::Intersect => before.min(w),
+        }
+    }
+}
+
+/// The free shape of a window in a file: a plain list of points when it is still (as in the
+/// first versions, whose polygons had only corners), otherwise its keyframes.
+mod path_file {
+    use super::*;
+    use serde::{Deserializer, Serializer};
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Stored {
+        Still(Path),
+        Keys(Vec<Keyframe<Path>>),
+    }
+
+    pub fn none(path: &Envelope<Path>) -> bool {
+        path.keys().iter().all(|k| k.value.is_empty())
+    }
+
+    pub fn serialize<S: Serializer>(path: &Envelope<Path>, to: S) -> Result<S::Ok, S::Error> {
+        if path.is_constant() { path.keys()[0].value.serialize(to) } else { path.serialize(to) }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Envelope<Path>, D::Error> {
+        Ok(match Stored::deserialize(from)? {
+            Stored::Still(path) => Envelope::constant(path),
+            Stored::Keys(keys) if keys.is_empty() => Envelope::constant(Path::default()),
+            Stored::Keys(keys) => Envelope::from_keys(keys),
+        })
     }
 }
 
@@ -134,11 +217,13 @@ pub struct Window {
     pub kind: WindowKind,
     pub enabled: bool,
     pub invert: bool,
+    #[serde(skip_serializing_if = "Join::is_add")]
+    pub join: Join,
     pub shape: Envelope<WindowShape>,
-    /// Polygon: vertices in the window's frame of reference (−0.5..0.5 across its width and
-    /// height), so they follow its placement, size and rotation.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub points: Vec<[f32; 2]>,
+    /// Free shape: its path, in the window's frame of reference (−0.5..0.5 across its width and
+    /// height), so it follows its placement, size and rotation. Its keyframes move its points.
+    #[serde(rename = "points", with = "path_file", skip_serializing_if = "path_file::none")]
+    pub path: Envelope<Path>,
     /// Motion tracking ([`crate::tracking`] module): the movement of what the window surrounds, one
     /// key per tracked frame. It is added to its placement, which stays adjustable.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -153,18 +238,51 @@ impl Default for Window {
 
 impl Window {
     pub fn new(kind: WindowKind) -> Window {
-        let shape = |width, height, angle, soft| Envelope::constant(WindowShape { x: 0.0, y: 0.0, width, height, angle, soft });
-        let (shape, points) = match kind {
-            WindowKind::Ellipse => (shape(0.55, 0.7, 0.0, 0.12), Vec::new()),
-            WindowKind::Rectangle => (shape(0.7, 0.5, 0.0, 0.05), Vec::new()),
+        let shape = |width, height, angle, soft| Envelope::constant(WindowShape { width, height, angle, soft, ..WindowShape::default() });
+        let (shape, path) = match kind {
+            WindowKind::Ellipse => (shape(0.55, 0.7, 0.0, 0.12), Path::default()),
+            WindowKind::Rectangle => (shape(0.7, 0.5, 0.0, 0.05), Path::default()),
             WindowKind::Polygon => {
-                let pts = (0..5).map(|k| (k as f32 / 5.0 * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2).sin_cos()).map(|(s, c)| [c * 0.5, s * 0.5]).collect();
-                (shape(0.6, 0.6, 0.0, 0.04), pts)
+                let pts = (0..5).map(|k| (k as f32 / 5.0 * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2).sin_cos()).map(|(s, c)| [c * 0.5, s * 0.5]);
+                (shape(0.6, 0.6, 0.0, 0.04), Path::corners(pts))
             }
             // Correction at the top of the image, fading toward the bottom (a sky).
-            WindowKind::Gradient => (shape(0.6, 0.6, 90.0, 0.5), Vec::new()),
+            WindowKind::Gradient => (shape(0.6, 0.6, 90.0, 0.5), Path::default()),
         };
-        Window { kind, enabled: true, invert: false, shape, points, track: None }
+        Window { kind, enabled: true, invert: false, join: Join::Add, shape, path: Envelope::constant(path), track: None }
+    }
+
+    /// A window with a ready-made free shape, `height` tall, its edge sharp.
+    pub fn ready(shape: &ReadyShape, height: f32) -> Window {
+        let placed = WindowShape { width: height * shape.wide, height, ..WindowShape::default() };
+        Window { shape: Envelope::constant(placed), path: Envelope::constant(shape.path()), ..Window::new(WindowKind::Polygon) }
+    }
+
+    /// A window around a path drawn on the frame (frame heights, from its center): the path is
+    /// kept relative to the rectangle around it.
+    pub fn drawn(path: &Path, soft: f32) -> Option<Window> {
+        let (lo, hi) = path.bounds()?;
+        let (width, height) = ((hi[0] - lo[0]).max(0.01), (hi[1] - lo[1]).max(0.01));
+        let (x, y) = ((lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5);
+        let points = path.points.iter().map(|p| PathPoint { at: [p.at[0] - x, p.at[1] - y], ..*p }.scaled(1.0 / width, 1.0 / height)).collect();
+        let shape = Envelope::constant(WindowShape { x, y, width, height, soft, ..WindowShape::default() });
+        Some(Window { shape, path: Envelope::constant(Path::new(points)), ..Window::new(WindowKind::Polygon) })
+    }
+
+    /// Changes the path at every keyframe the same way (a point added or removed: it must be so
+    /// at all of them).
+    pub fn edit_path(&mut self, mut change: impl FnMut(&mut Path)) {
+        let keys: Vec<Keyframe<Path>> = self
+            .path
+            .keys()
+            .iter()
+            .map(|k| {
+                let mut k = k.clone();
+                change(&mut k.value);
+                k
+            })
+            .collect();
+        self.path = Envelope::from_keys(keys);
     }
 
     /// Tracked motion at time `t` (the identity without tracking).
@@ -177,20 +295,21 @@ impl Window {
         self.motion_at(t).shape(&self.shape.value_at(t))
     }
 
-    /// Signed distance to the edge of the window placed at `s` (negative inside), in image heights,
-    /// ignoring inversion.
-    pub fn distance(&self, s: &WindowShape, u: f32, v: f32) -> f32 {
-        WindowOp::with_shape(self, *s).distance(u, v)
-    }
-
     /// The envelopes shifted by `dt` (trimmed event start).
     pub fn shifted(&self, dt: Time) -> Window {
-        Window { shape: self.shape.shifted(dt), track: self.track.as_ref().map(|m| m.shifted(dt)), ..self.clone() }
+        Window { shape: self.shape.shifted(dt), path: self.path.shifted(dt), track: self.track.as_ref().map(|m| m.shifted(dt)), ..self.clone() }
+    }
+
+    /// The envelopes stretched in time by `factor`, around 0 (a clip stretched: its windows stay on
+    /// what they surround).
+    pub fn stretched(&self, factor: f64) -> Window {
+        Window { shape: self.shape.stretched(factor), path: self.path.stretched(factor), track: self.track.as_ref().map(|m| m.stretched(factor)), ..self.clone() }
     }
 
     /// Cuts at local time `at`.
     pub fn split_at(&self, at: Time) -> (Window, Window) {
         let (sa, sb) = self.shape.split_at(at);
+        let (pa, pb) = self.path.split_at(at);
         let (ta, tb) = match &self.track {
             Some(m) => {
                 let (a, b) = m.split_at(at);
@@ -198,24 +317,12 @@ impl Window {
             }
             None => (None, None),
         };
-        (Window { shape: sa, track: ta, ..self.clone() }, Window { shape: sb, track: tb, ..self.clone() })
+        (Window { shape: sa, path: pa, track: ta, ..self.clone() }, Window { shape: sb, path: pb, track: tb, ..self.clone() })
     }
 
     /// Moves over time (keyframes or tracking).
     pub fn is_animated(&self) -> bool {
-        !self.shape.is_constant() || self.track.is_some()
-    }
-
-    /// Polygon vertices in the image's frame of reference (unit: height), for a given placement.
-    pub fn polygon(&self, s: &WindowShape) -> Vec<[f32; 2]> {
-        let (sin, cos) = s.angle.to_radians().sin_cos();
-        self.points
-            .iter()
-            .map(|p| {
-                let (lx, ly) = (p[0] * s.width, p[1] * s.height);
-                [s.x + lx * cos - ly * sin, s.y + lx * sin + ly * cos]
-            })
-            .collect()
+        !self.shape.is_constant() || !self.path.is_constant() || self.track.is_some()
     }
 }
 
@@ -224,26 +331,52 @@ impl Window {
 pub struct WindowOp {
     kind: WindowKind,
     invert: bool,
+    join: Join,
     shape: WindowShape,
     sin: f32,
     cos: f32,
-    /// Polygon, in the local frame (centered, not rotated).
+    /// The free shape as a polygon, in the local frame (centered, not rotated).
     local: Vec<[f32; 2]>,
 }
 
+/// How close a free shape's polygon stays to its curves (frame heights: half a pixel in 4K).
+const CURVE_TOLERANCE: f32 = 1.0 / 4320.0;
+
 impl WindowOp {
     pub fn new(w: &Window, t: Time) -> WindowOp {
-        WindowOp::with_shape(w, w.shape_at(t))
+        WindowOp::placed(w, w.shape_at(t), t)
     }
 
-    pub fn with_shape(w: &Window, shape: WindowShape) -> WindowOp {
+    /// The window placed at `shape`, its path as it is at time `t`.
+    pub fn placed(w: &Window, shape: WindowShape, t: Time) -> WindowOp {
         let (sin, cos) = shape.angle.to_radians().sin_cos();
-        let local = w.points.iter().map(|p| [p[0] * shape.width, p[1] * shape.height]).collect();
-        WindowOp { kind: w.kind, invert: w.invert, shape, sin, cos, local }
+        let local = if w.kind == WindowKind::Polygon {
+            Path::new(w.path.value_at(t).points.iter().map(|p| p.scaled(shape.width, shape.height)).collect()).flatten(CURVE_TOLERANCE)
+        } else {
+            Vec::new()
+        };
+        WindowOp { kind: w.kind, invert: w.invert, join: w.join, shape, sin, cos, local }
     }
 
-    /// Signed distance to the edge (negative inside), in image heights.
+    pub fn kind(&self) -> WindowKind {
+        self.kind
+    }
+
+    pub fn shape(&self) -> &WindowShape {
+        &self.shape
+    }
+
+    /// How far the window reaches from its center, its growth and softness left out.
+    pub fn reach(&self) -> f32 {
+        self.local.iter().map(|p| p[0].hypot(p[1])).fold(0.5 * self.shape.width.hypot(self.shape.height), f32::max)
+    }
+
+    /// Signed distance to the edge, its growth included (negative inside), in image heights.
     pub fn distance(&self, u: f32, v: f32) -> f32 {
+        self.to_shape(u, v) - self.shape.grow
+    }
+
+    fn to_shape(&self, u: f32, v: f32) -> f32 {
         let (dx, dy) = (u - self.shape.x, v - self.shape.y);
         // Inverse rotation: the window's frame of reference.
         let lx = dx * self.cos + dy * self.sin;
@@ -269,17 +402,57 @@ impl WindowOp {
 
     /// Weight (0..1) at point (u, v); `pixel`: size of a pixel (minimum softness).
     pub fn weight(&self, u: f32, v: f32, pixel: f32) -> f32 {
+        self.weight_at(self.distance(u, v), pixel)
+    }
+
+    /// Weight at a `distance` from the edge.
+    fn weight_at(&self, distance: f32, pixel: f32) -> f32 {
         let soft = self.shape.soft.max(pixel);
-        let m = 1.0 - smoothstep(-soft * 0.5, soft * 0.5, self.distance(u, v));
+        let m = 1.0 - smoothstep(-soft * 0.5, soft * 0.5, distance);
         if self.invert { 1.0 - m } else { m }
+    }
+
+    /// The weights of rows `y0` and following of a `w` × `h` frame, joined to those in `out`. The
+    /// distance to a shape is measured once per block, then per pixel only in the blocks its
+    /// edge crosses.
+    fn join_rows(&self, w: usize, h: usize, y0: usize, out: &mut [f32]) {
+        let pixel = 1.0 / h as f32;
+        let (hw, hh) = (w as f32 * 0.5, h as f32 * 0.5);
+        let rows = out.len() / w;
+        let half = self.shape.soft.max(pixel) * 0.5;
+        // That of an ellipse is an estimate, good near its edge only.
+        let sure = self.kind != WindowKind::Ellipse;
+        for by in (0..rows).step_by(BLOCK) {
+            let bh = BLOCK.min(rows - by);
+            for bx in (0..w).step_by(BLOCK) {
+                let bw = BLOCK.min(w - bx);
+                let flat = sure.then(|| {
+                    let (cx, cy) = (bx as f32 + bw as f32 * 0.5, (y0 + by) as f32 + bh as f32 * 0.5);
+                    let d = self.distance((cx - hw) * pixel, (cy - hh) * pixel);
+                    let r = (bw as f32).hypot(bh as f32) * 0.5 * pixel;
+                    (d.abs() > half + r).then(|| self.weight_at(d, pixel))
+                });
+                for y in by..by + bh {
+                    let v = ((y0 + y) as f32 + 0.5 - hh) * pixel;
+                    for x in bx..bx + bw {
+                        let m = flat.flatten().unwrap_or_else(|| self.weight((x as f32 + 0.5 - hw) * pixel, v, pixel));
+                        let o = &mut out[y * w + x];
+                        *o = self.join.with(*o, m);
+                    }
+                }
+            }
+        }
     }
 }
 
-/// Floats per window in [`MaskOp::pack`], before its polygon's vertices.
-pub const WINDOW_HEADER: usize = 10;
+/// Side of the blocks of [`WindowOp::join_rows`], in pixels.
+const BLOCK: usize = 16;
 
-/// The area of a video effect at an instant: the enabled windows of its mask, which add up. The
-/// effect's result shows inside, the picture it received outside.
+/// Floats per window in [`MaskOp::pack`], before its polygon's vertices.
+pub const WINDOW_HEADER: usize = 12;
+
+/// The area of a video effect (or of a correction layer) at an instant: the enabled windows of its
+/// mask, joined in order. The effect's result shows inside, the picture it received outside.
 #[derive(Clone, Debug)]
 pub struct MaskOp {
     windows: Vec<WindowOp>,
@@ -292,14 +465,28 @@ impl MaskOp {
         (!windows.is_empty()).then_some(MaskOp { windows })
     }
 
+    fn start(&self) -> f32 {
+        self.windows.first().map_or(1.0, |w| w.join.start())
+    }
+
     /// Weight (0..1) at point (u, v) of the frame (unit: its height, from its center);
     /// `pixel`: size of a pixel.
     pub fn weight(&self, u: f32, v: f32, pixel: f32) -> f32 {
-        self.windows.iter().fold(0.0f32, |acc, w| acc.max(w.weight(u, v, pixel)))
+        self.windows.iter().fold(self.start(), |acc, w| w.join.with(acc, w.weight(u, v, pixel)))
+    }
+
+    /// The weights of a `w` × `h` frame's rows, from row `y0` on, as many as `out` holds: the same
+    /// as [`weight`](Self::weight) at each pixel, faster.
+    pub fn fill_rows(&self, w: usize, h: usize, y0: usize, out: &mut [f32]) {
+        out.fill(self.start());
+        for win in &self.windows {
+            win.join_rows(w, h, y0, out);
+        }
     }
 
     /// The windows as floats, for the graphics card: per window `kind, invert, x, y, half width,
-    /// half height, sin, cos, soft, vertices`, then the polygon's vertices (local frame).
+    /// half height, sin, cos, soft, vertices, join, grow`, then the polygon's vertices (local
+    /// frame).
     pub fn pack(&self) -> Vec<f32> {
         let mut out = Vec::new();
         for w in &self.windows {
@@ -310,11 +497,9 @@ impl MaskOp {
                 WindowKind::Gradient => 3.0,
             };
             let s = &w.shape;
-            let n = if w.kind == WindowKind::Polygon { w.local.len() } else { 0 };
-            out.extend([kind, if w.invert { 1.0 } else { 0.0 }, s.x, s.y, (s.width * 0.5).max(1e-4), (s.height * 0.5).max(1e-4), w.sin, w.cos, s.soft, n as f32]);
-            if n > 0 {
-                out.extend(w.local.iter().flatten());
-            }
+            let n = w.local.len();
+            out.extend([kind, if w.invert { 1.0 } else { 0.0 }, s.x, s.y, (s.width * 0.5).max(1e-4), (s.height * 0.5).max(1e-4), w.sin, w.cos, s.soft, n as f32, w.join as u32 as f32, s.grow]);
+            out.extend(w.local.iter().flatten());
         }
         out
     }
@@ -364,5 +549,99 @@ mod tests {
         let square = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]];
         assert!((polygon_distance(&square, [0.0, 0.0]) + 1.0).abs() < 1e-6);
         assert!((polygon_distance(&square, [3.0, 0.0]) - 2.0).abs() < 1e-6);
+    }
+
+    fn window(kind: WindowKind, shape: [f32; 6]) -> Window {
+        let [x, y, width, height, angle, soft] = shape;
+        Window { shape: Envelope::constant(WindowShape { x, y, width, height, angle, soft, grow: 0.0 }), ..Window::new(kind) }
+    }
+
+    #[test]
+    fn a_frame_of_weights_is_that_of_each_pixel() {
+        let star = &crate::path::READY_SHAPES[3];
+        let placed = window(WindowKind::Polygon, [0.2, -0.1, 0.8, 0.7, 20.0, 0.05]).shape;
+        let mut grown = Window { shape: placed.clone(), ..Window::ready(star, 0.7) };
+        grown.shape = Envelope::constant(WindowShape { grow: 0.04, ..placed.value_at(Time::ZERO) });
+        let cases = [
+            vec![window(WindowKind::Ellipse, [0.1, 0.0, 0.5, 0.6, 10.0, 0.1])],
+            vec![Window { shape: placed, ..Window::ready(star, 0.7) }],
+            vec![grown, Window { join: Join::Subtract, ..window(WindowKind::Rectangle, [0.0, 0.0, 0.4, 0.3, 15.0, 0.02]) }],
+            vec![Window { join: Join::Subtract, ..Window::ready(star, 0.5) }, Window { join: Join::Intersect, ..Window::new(WindowKind::Gradient) }],
+            vec![Window { invert: true, ..Window::ready(star, 0.9) }],
+        ];
+        let (w, h) = (150usize, 83usize);
+        let pixel = 1.0 / h as f32;
+        for (k, windows) in cases.iter().enumerate() {
+            let op = MaskOp::new(windows, Time::ZERO).unwrap();
+            let mut all = vec![0.0; w * h];
+            // In two pieces, as threads share a frame.
+            let (top, rest) = all.split_at_mut(w * 32);
+            op.fill_rows(w, h, 0, top);
+            op.fill_rows(w, h, 32, rest);
+            for (i, got) in all.iter().enumerate() {
+                let (u, v) = (((i % w) as f32 + 0.5 - w as f32 * 0.5) * pixel, ((i / w) as f32 + 0.5 - h as f32 * 0.5) * pixel);
+                assert_eq!(*got, op.weight(u, v, pixel), "case {k}, pixel {i}");
+            }
+            assert!(all.iter().any(|m| *m > 0.99) && all.iter().any(|m| *m < 0.01), "case {k}");
+        }
+    }
+
+    #[test]
+    fn windows_are_added_subtracted_and_intersected() {
+        let left = window(WindowKind::Rectangle, [-0.2, 0.0, 0.6, 0.6, 0.0, 0.0]);
+        let right = |join| Window { join, ..window(WindowKind::Rectangle, [0.2, 0.0, 0.6, 0.6, 0.0, 0.0]) };
+        let at = |windows: &[Window], u: f32| MaskOp::new(windows, Time::ZERO).unwrap().weight(u, 0.0, 0.001);
+        // Only the left one, both, only the right one, none.
+        for (join, want) in [(Join::Add, [1.0, 1.0, 1.0, 0.0]), (Join::Subtract, [1.0, 0.0, 0.0, 0.0]), (Join::Intersect, [0.0, 1.0, 0.0, 0.0])] {
+            let windows = [left.clone(), right(join)];
+            assert_eq!([-0.4, 0.0, 0.4, 0.7].map(|u| at(&windows, u)), want, "{join:?}");
+        }
+        // Alone, a subtracted window leaves the rest of the frame.
+        assert_eq!([at(&[right(Join::Subtract)], 0.2), at(&[right(Join::Subtract)], 0.8)], [0.0, 1.0]);
+    }
+
+    #[test]
+    fn a_growing_edge_keeps_the_shape() {
+        let base = window(WindowKind::Rectangle, [0.0, 0.0, 0.4, 0.4, 0.0, 0.0]);
+        let grown = |grow| Window { shape: Envelope::constant(WindowShape { grow, ..base.shape.value_at(Time::ZERO) }), ..base.clone() };
+        let at = |w: &Window, u: f32| WindowOp::new(w, Time::ZERO).weight(u, 0.0, 0.001);
+        assert_eq!([at(&base, 0.25), at(&grown(0.1), 0.25), at(&grown(0.1), 0.35)], [0.0, 1.0, 0.0]);
+        assert_eq!([at(&base, 0.15), at(&grown(-0.1), 0.15), at(&grown(-0.1), 0.05)], [1.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn a_drawn_path_is_kept_and_animated() {
+        let path = Path::corners([[0.1, -0.2], [0.5, -0.2], [0.5, 0.2], [0.1, 0.2]]);
+        let mut w = Window::drawn(&path, 0.0).unwrap();
+        let s = w.shape.value_at(Time::ZERO);
+        assert!((s.x - 0.3).abs() < 1e-6 && (s.width - 0.4).abs() < 1e-6);
+        let at = |w: &Window, t: f64, u: f32| WindowOp::new(w, Time::from_seconds(t)).weight(u, 0.0, 0.001);
+        assert_eq!([at(&w, 0.0, 0.3), at(&w, 0.0, 0.05), at(&w, 0.0, 0.55)], [1.0, 0.0, 0.0]);
+        // Written as before: a list of corners.
+        let still = serde_json::to_value(&w).unwrap();
+        assert!(still["points"][0].as_array().is_some_and(|p| p.len() == 2 && p[0].is_number()), "{still}");
+        // Its right side moves over two seconds.
+        let mut end = w.path.value_at(Time::ZERO);
+        end.points[1].at[0] = 1.5;
+        end.points[2].at[0] = 1.5;
+        end.smooth_out(0);
+        w.path = Envelope::from_keys([Keyframe::at(0.0, w.path.value_at(Time::ZERO), crate::Curve::Linear), Keyframe::at(2.0, end, crate::Curve::Linear)]);
+        assert!(w.is_animated());
+        assert_eq!([at(&w, 0.0, 0.6), at(&w, 2.0, 0.6)], [0.0, 1.0]);
+        let back: Window = serde_json::from_value(serde_json::to_value(&w).unwrap()).unwrap();
+        assert_eq!(back, w);
+        // A point added is added at every keyframe.
+        w.edit_path(|p| {
+            p.insert_on(1, 0.5);
+        });
+        assert!(w.path.keys().iter().all(|k| k.value.len() == 5));
+        assert_eq!([at(&w, 0.0, 0.3), at(&w, 0.0, 0.6), at(&w, 2.0, 0.6)], [1.0, 0.0, 1.0]);
+        // Cut in two, the second half goes on from the middle.
+        let (a, b) = w.split_at(Time::from_seconds(1.0));
+        assert_eq!(a.path.value_at(Time::from_seconds(0.5)), w.path.value_at(Time::from_seconds(0.5)));
+        assert_eq!(b.path.value_at(Time::ZERO), w.path.value_at(Time::from_seconds(1.0)));
+        // A window of an old file.
+        let old: Window = serde_json::from_str(r#"{"kind":"polygon","enabled":true,"invert":false,"shape":[{"time":0,"value":{"x":0,"y":0,"width":1,"height":1,"angle":0,"soft":0},"curve":"linear"}],"points":[[-0.5,-0.5],[0.5,-0.5],[0.5,0.5]]}"#).unwrap();
+        assert_eq!((old.path.value_at(Time::ZERO).len(), old.join), (3, Join::Add));
     }
 }

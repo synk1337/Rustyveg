@@ -13,6 +13,8 @@
 
 use crate::Frame;
 use crate::secondary::{Window, WindowKind, WindowShape};
+use rveg_core::Time;
+use rveg_core::window::WindowOp;
 
 /// Maximum side of the analyzed frame.
 pub const WORK: u32 = 960;
@@ -415,8 +417,7 @@ fn robust_fit(pairs: &[Pair], allow: Allow) -> Option<(Motion, usize)> {
 
 /// Area in which to choose points: the window (in pixels of the analyzed frame).
 struct Region<'a> {
-    window: &'a Window,
-    shape: WindowShape,
+    window: &'a WindowOp,
     w: usize,
     h: usize,
 }
@@ -428,20 +429,20 @@ impl Region<'_> {
     }
 
     fn inside(&self, x: f32, y: f32) -> bool {
-        if self.window.kind == WindowKind::Gradient {
+        if self.window.kind() == WindowKind::Gradient {
             return true;
         }
         let (u, v) = self.unit(x, y);
-        self.window.distance(&self.shape, u, v) <= self.shape.soft * 0.25
+        self.window.distance(u, v) <= self.window.shape().soft * 0.25
     }
 
     fn bbox(&self) -> [i32; 4] {
         let (w, h) = (self.w as i32, self.h as i32);
-        if self.window.kind == WindowKind::Gradient {
+        if self.window.kind() == WindowKind::Gradient {
             return [0, 0, w - 1, h - 1];
         }
-        let s = &self.shape;
-        let reach = self.window.points.iter().map(|p| (p[0] * s.width).hypot(p[1] * s.height)).fold(0.5 * s.width.hypot(s.height), f32::max) + s.soft * 0.25;
+        let s = self.window.shape();
+        let reach = (self.window.reach() + s.grow + s.soft * 0.25).max(0.0);
         let c = center(self.w, self.h);
         let k = self.h as f32;
         let (cx, cy, r) = (c[0] + s.x * k, c[1] + s.y * k, reach * k + 1.0);
@@ -449,14 +450,14 @@ impl Region<'_> {
     }
 }
 
-/// Motion from one frame to the next (pixels), in the window placed at `shape`; `predict`: the
+/// Motion from one frame to the next (pixels), in the `window`; `predict`: the
 /// expected motion (that of the previous frame). Also returns the number of points that agree.
-fn step(prev: &Pyramid, next: &Pyramid, window: &Window, shape: WindowShape, predict: Motion, allow: Allow) -> Option<(Motion, usize)> {
+fn step(prev: &Pyramid, next: &Pyramid, window: &WindowOp, predict: Motion, allow: Allow) -> Option<(Motion, usize)> {
     let (w, h) = prev.size();
     if next.size() != (w, h) {
         return None;
     }
-    let region = Region { window, shape, w, h };
+    let region = Region { window, w, h };
     let b = region.bbox();
     let area = ((b[2] - b[0]).clamp(1, w as i32) * (b[3] - b[1]).clamp(1, h as i32)) as f32;
     let spacing = (area / (MAX_POINTS as f32 * 2.0)).sqrt().clamp(4.0, 24.0);
@@ -489,7 +490,8 @@ pub struct Tracker {
     window: Window,
     allow: Allow,
     motion: Motion,
-    prev: Option<(Pyramid, WindowShape)>,
+    /// The last frame, and the time the window was read at.
+    prev: Option<(Pyramid, Time)>,
     /// Motion in pixels of the last frame (prediction for the next).
     velocity: Motion,
 }
@@ -501,19 +503,19 @@ impl Tracker {
         Tracker { window: Window { track: None, ..window.clone() }, allow, motion: start, prev: None, velocity: Motion::IDENTITY }
     }
 
-    /// Next frame, with the window's placement (without tracking) at this frame. Returns the
+    /// Next frame, at time `t` of the window. Returns the
     /// window's motion at this frame, or `None` if tracking is lost: the object left, was hidden,
     /// or the frame changed too much.
-    pub fn push(&mut self, image: Gray, base: WindowShape) -> Option<Motion> {
+    pub fn push(&mut self, image: Gray, t: Time) -> Option<Motion> {
         let pyramid = Pyramid::new(image);
-        if let Some((prev, prev_base)) = &self.prev {
+        if let Some((prev, before)) = &self.prev {
             let (w, h) = prev.size();
-            let shape = self.motion.shape(prev_base);
-            let (m, _) = step(prev, &pyramid, &self.window, shape, self.velocity, self.allow)?;
+            let window = WindowOp::placed(&self.window, self.motion.shape(&self.window.shape.value_at(*before)), *before);
+            let (m, _) = step(prev, &pyramid, &window, self.velocity, self.allow)?;
             self.velocity = m;
             self.motion = self.motion.then(&pixels_to_window(m, w, h));
         }
-        self.prev = Some((pyramid, base));
+        self.prev = Some((pyramid, t));
         Some(self.motion)
     }
 }
@@ -543,8 +545,9 @@ impl CameraTracker {
         if let Some(prev) = &self.prev {
             let (w, h) = prev.size();
             // The whole frame, but its very edges.
-            let shape = WindowShape { x: 0.0, y: 0.0, width: w as f32 / h.max(1) as f32 * 0.94, height: 0.94, angle: 0.0, soft: 0.0 };
-            match step(prev, &pyramid, &Window::new(WindowKind::Rectangle), shape, self.velocity, Allow::default()) {
+            let shape = WindowShape { x: 0.0, y: 0.0, width: w as f32 / h.max(1) as f32 * 0.94, height: 0.94, ..WindowShape::default() };
+            let whole = WindowOp::placed(&Window::new(WindowKind::Rectangle), shape, Time::ZERO);
+            match step(prev, &pyramid, &whole, self.velocity, Allow::default()) {
                 Some((m, _)) => {
                     self.velocity = m;
                     self.camera = self.camera.then(&pixels_to_window(m, w, h));
@@ -591,19 +594,18 @@ mod tests {
     }
 
     fn ellipse() -> Window {
-        Window { shape: Envelope::constant(WindowShape { x: 0.1, y: -0.05, width: 0.6, height: 0.5, angle: 20.0, soft: 0.1 }), ..Window::new(WindowKind::Ellipse) }
+        Window { shape: Envelope::constant(WindowShape { x: 0.1, y: -0.05, width: 0.6, height: 0.5, angle: 20.0, soft: 0.1, ..WindowShape::default() }), ..Window::new(WindowKind::Ellipse) }
     }
 
     /// Tracks `n` frames where the scene moves by `per_frame` (pixels, around the center) each
     /// frame; returns the motion found and the true one, in pixels.
     fn run(window: &Window, per_frame: Motion, n: usize, allow: Allow) -> (Motion, Motion) {
-        let base = window.shape.value_at(Time::ZERO);
         let mut tracker = Tracker::new(window, Motion::IDENTITY, allow);
         let mut truth = Motion::IDENTITY;
-        let mut found = tracker.push(image(&truth), base).unwrap();
+        let mut found = tracker.push(image(&truth), Time::ZERO).unwrap();
         for _ in 0..n {
             truth = truth.then(&per_frame);
-            found = tracker.push(image(&truth), base).expect("tracking lost");
+            found = tracker.push(image(&truth), Time::ZERO).expect("tracking lost");
         }
         (window_to_pixels(found, W, H), truth)
     }
@@ -647,7 +649,7 @@ mod tests {
         let back = a.inverse().apply(a.apply(p));
         assert!((back[0] - p[0]).abs() < 1e-5 && (back[1] - p[1]).abs() < 1e-5);
         // A carried window: its center follows the point, its size and angle follow.
-        let s = WindowShape { x: 0.4, y: -0.7, width: 0.2, height: 0.3, angle: 10.0, soft: 0.1 };
+        let s = WindowShape { x: 0.4, y: -0.7, width: 0.2, height: 0.3, angle: 10.0, soft: 0.1, ..WindowShape::default() };
         let t = a.shape(&s);
         assert!((t.x - a.apply(p)[0]).abs() < 1e-6 && (t.width - 0.26).abs() < 1e-6 && (t.angle - 35.0).abs() < 1e-6 && (t.soft - 0.13).abs() < 1e-6);
         // Pixels ↔ windows' frame of reference.
@@ -696,16 +698,15 @@ mod tests {
     #[test]
     fn the_track_is_lost_when_the_picture_changes_completely() {
         let w = ellipse();
-        let base = w.shape.value_at(Time::ZERO);
         let mut tracker = Tracker::new(&w, Motion::IDENTITY, Allow::default());
-        assert!(tracker.push(image(&Motion::IDENTITY), base).is_some());
+        assert!(tracker.push(image(&Motion::IDENTITY), Time::ZERO).is_some());
         // A flat area: no point to find.
-        assert!(tracker.push(Gray { width: W, height: H, data: vec![0.4; W * H] }, base).is_none());
+        assert!(tracker.push(Gray { width: W, height: H, data: vec![0.4; W * H] }, Time::ZERO).is_none());
         // Another scene.
         let mut tracker = Tracker::new(&w, Motion::IDENTITY, Allow::default());
-        tracker.push(image(&Motion::IDENTITY), base);
+        tracker.push(image(&Motion::IDENTITY), Time::ZERO);
         let other = Gray { width: W, height: H, data: (0..W * H).map(|i| texture((i % W) as f32 * 1.7 + 300.0, (i / W) as f32 * 0.6 - 80.0)).collect() };
-        assert!(tracker.push(other, base).is_none());
+        assert!(tracker.push(other, Time::ZERO).is_none());
     }
 
     #[test]

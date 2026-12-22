@@ -2895,13 +2895,7 @@ fn patch_inside(x: f32, y: f32) -> bool {
     let pixel = 1.0 / h;
     let u = (x - f32(a_w()) * 0.5) * pixel;
     let v = (y - h * 0.5) * pixel;
-    var m = 0.0;
-    var base = 0u;
-    for (var k = 0u; k < pu(K + 4u); k = k + 1u) {
-        m = max(m, mask_window(base, u, v, pixel));
-        base = base + 10u + 2u * u32(T[base + 9u] + 0.5);
-    }
-    return m > 1e-3;
+    return mask_weight(pu(K + 4u), u, v, pixel) > 1e-3;
 }
 
 fn patch_reach(p: f32, d: f32, n: f32) -> f32 {
@@ -3189,11 +3183,31 @@ fn mask_window(base: u32, u: f32, v: f32, pixel: f32) -> f32 {
             d = (r - 1.0) / max(grad, 1e-6);
         }
     } else if (kind == 2u) {
-        d = mask_polygon(base + 10u, u32(T[base + 9u] + 0.5), l);
+        d = mask_polygon(base + 12u, u32(T[base + 9u] + 0.5), l);
     }
     let soft = max(T[base + 8u], pixel);
-    let m = 1.0 - smoothstep(-soft * 0.5, soft * 0.5, d);
+    let m = 1.0 - smoothstep(-soft * 0.5, soft * 0.5, d - T[base + 11u]);
     return select(m, 1.0 - m, T[base + 1u] > 0.5);
+}
+
+/// Weight (0..1) at (u, v) of the mask of `n` windows packed in `T`, joined in order: added,
+/// subtracted or intersected (`MaskOp::weight`).
+fn mask_weight(n: u32, u: f32, v: f32, pixel: f32) -> f32 {
+    var m = select(1.0, 0.0, T[10] < 0.5);
+    var base = 0u;
+    for (var k = 0u; k < n; k = k + 1u) {
+        let w = mask_window(base, u, v, pixel);
+        let join = T[base + 10u];
+        if (join < 0.5) {
+            m = max(m, w);
+        } else if (join < 1.5) {
+            m = min(m, 1.0 - w);
+        } else {
+            m = min(m, w);
+        }
+        base = base + 12u + 2u * u32(T[base + 9u] + 0.5);
+    }
+    return m;
 }
 
 /// Masked effect (`fx::apply_masked`): `img_a` (the picture received) toward `img_b` (the
@@ -3206,13 +3220,109 @@ fn fx_mask_mix(@builtin(global_invocation_id) id: vec3<u32>) {
     let pixel = 1.0 / h;
     let u = (f32(id.x) + 0.5 - f32(out_w()) * 0.5) * pixel;
     let v = (f32(id.y) + 0.5 - h * 0.5) * pixel;
-    var m = 0.0;
-    var base = 0u;
-    for (var k = 0u; k < pu(K + 1u); k = k + 1u) {
-        m = max(m, mask_window(base, u, v, pixel));
-        base = base + 10u + 2u * u32(T[base + 9u] + 0.5);
-    }
+    let m = mask_weight(pu(K + 1u), u, v, pixel);
     img_out[i] = img_a[i] + (img_b[i] - img_a[i]) * (min(pf(K), 1.0) * m);
+}
+
+/// Mask effect, start (`cutout`): the picture, then beneath it (rows out_h / 2 and on) its matte,
+/// from the pu(K) windows packed in `T`.
+@compute @workgroup_size(16, 16)
+fn cut_start(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let h = a_h();
+    if (id.y < h) { img_out[i] = img_a[i]; return; }
+    let pixel = 1.0 / f32(h);
+    let u = (f32(id.x) + 0.5 - f32(out_w()) * 0.5) * pixel;
+    let v = (f32(id.y - h) + 0.5 - f32(h) * 0.5) * pixel;
+    img_out[i] = vec4<f32>(mask_weight(pu(K), u, v, pixel));
+}
+
+/// The picture times its matte, both in `img_a` (`cut_start`).
+@compute @workgroup_size(16, 16)
+fn cut_inside(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    img_out[i] = img_a[i] * img_a[out_w() * out_h() + i].a;
+}
+
+/// The line between the two sides of the edge (`cutout::line`), from the averages of what is
+/// inside (`img_a`) and of the whole picture (`img_b`): (a, b), then beneath, how sure it is.
+/// K: contrast, prior.
+@compute @workgroup_size(16, 16)
+fn cut_line(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let n = a_w() * a_h();
+    let beneath = id.y >= a_h();
+    let j = select(i, i - n, beneath);
+    let inside = img_a[j];
+    let all = img_b[j];
+    let outside = all.a - inside.a;
+    if (inside.a < 1e-4 || outside < 1e-4) { img_out[i] = vec4<f32>(0.0); return; }
+    let f = inside.rgb / inside.a;
+    let b = (all.rgb - inside.rgb) / outside;
+    let d = f - b;
+    let d2 = dot(d, d);
+    let sure = smoothstep(0.03, 0.15, min(inside.a, outside) / all.a) * smoothstep(0.04, 0.12, sqrt(d2));
+    if (beneath) { img_out[i] = vec4<f32>(sure); return; }
+    let k = pf(K) * sure / max(d2, 1e-6);
+    let at = (0.5 - 0.5 * pf(K) + pf(K + 1u) * (inside.a / all.a - 0.5)) * sure - dot(b, d) * k;
+    img_out[i] = vec4<f32>(d * k, at);
+}
+
+/// `img_b` between its pixels, mirrored outside, in its half that starts at row `start` (the
+/// halves of `cut_line`; `Frame::sample_mirror`).
+fn cut_sample(start: u32, x: f32, y: f32) -> vec4<f32> {
+    let w = b_w();
+    let h = b_h() / 2u;
+    let fx = x - 0.5;
+    let fy = y - 0.5;
+    let x0 = floor(fx);
+    let y0 = floor(fy);
+    let tx = fx - x0;
+    let ty = fy - y0;
+    let xa = mirror_index(i32(x0), w);
+    let xb = mirror_index(i32(x0) + 1, w);
+    let ya = (start + mirror_index(i32(y0), h)) * w;
+    let yb = (start + mirror_index(i32(y0) + 1, h)) * w;
+    return lerp4(lerp4(img_b[ya + xa], img_b[ya + xb], tx), lerp4(img_b[yb + xa], img_b[yb + xb], tx), ty);
+}
+
+/// One pass of the smart edge (`cutout::settle`): each pixel goes to the side its color is
+/// closest to. `img_a`: the picture and its matte beneath; `img_b`: `cut_line`.
+@compute @workgroup_size(16, 16)
+fn cut_side(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let h = out_h() / 2u;
+    if (id.y < h) { img_out[i] = img_a[i]; return; }
+    let m = img_a[i].a;
+    let half = b_h() / 2u;
+    let x = (f32(id.x) + 0.5) * (f32(b_w()) / f32(out_w()));
+    let y = (f32(id.y - h) + 0.5) * (f32(half) / f32(h));
+    let s = cut_sample(half, x, y).a;
+    var share = 0.0;
+    if (s > 1e-3) {
+        let l = cut_sample(0u, x, y);
+        share = clamp((dot(l.rgb, straight(img_a[i - h * out_w()])) + l.a) / s, 0.0, 1.0);
+    }
+    img_out[i] = vec4<f32>(m + (share - m) * s);
+}
+
+/// The cut-out from the picture and its matte beneath (`img_a`). K: share kept outside, 1 to show
+/// the matte.
+@compute @workgroup_size(16, 16)
+fn cut_show(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let i = id.y * out_w() + id.x;
+    let c = img_a[i];
+    let m = img_a[out_w() * out_h() + i].a;
+    if (pf(K + 1u) > 0.5) {
+        img_out[i] = vec4<f32>(vec3<f32>(m * c.a), 1.0);
+    } else {
+        img_out[i] = c * (m + (1.0 - m) * pf(K));
+    }
 }
 
 /// Stabilization (`stabilize::warp`): each pixel reads `img_a` at the inverse motion of its

@@ -52,6 +52,9 @@ impl App {
     pub(super) fn shortcuts(&mut self, ctx: &egui::Context) {
         self.layout_chord(ctx);
         let typing = ctx.egui_wants_keyboard_input();
+        if !typing {
+            crate::masks::keys(&mut self.st, ctx);
+        }
         // Ctrl+X / C / V (and Shift+Delete, Ctrl+Insert, Shift+Insert) arrive as separate
         // events.
         if !typing {
@@ -350,6 +353,8 @@ impl App {
             // Envelope tool: the events stay locked, the selected points go.
             Cmd::Delete if self.st.tool == Tool::Envelope => self.timeline.delete_env_points(&mut self.st),
             // The keyframes selected in the Pan/Crop panel, if it shows some; else the clips.
+            // The points chosen on a free shape of the preview.
+            Cmd::Delete if self.st.masks.points.delete_key(ctx) => {}
             Cmd::Delete => {
                 if self.pancrop.delete_selected_keys(&mut self.st) {
                     return;
@@ -481,7 +486,7 @@ impl App {
                     self.start_play(cursor, 1.0);
                 }
             }
-            Cmd::Stop => self.escape(),
+            Cmd::Stop => self.escape(ctx),
             Cmd::Loop => {
                 self.loop_playback ^= true;
                 self.st.status = if self.loop_playback { tr!("Loop playback on") } else { tr!("Loop playback off") }.into();
@@ -503,7 +508,7 @@ impl App {
 
     /// Esc: stops playback; otherwise leaves keyboard trimming, the eyedropper, help, or
     /// clears the selection.
-    fn escape(&mut self) {
+    fn escape(&mut self, ctx: &egui::Context) {
         if self.playback.is_playing() {
             self.toggle_play();
         } else if self.st.trim_edge.take().is_some() {
@@ -511,6 +516,8 @@ impl App {
         } else if self.st.pick.is_some() {
             self.st.pick = None;
             self.st.status = tr!("Eyedropper canceled").into();
+        } else if self.st.masks.points.escape_key(ctx) {
+            // The points chosen on a free shape: none any more.
         } else if self.help {
             self.help = false;
         } else if self.timeline_idle() && !self.st.tracking.busy() {

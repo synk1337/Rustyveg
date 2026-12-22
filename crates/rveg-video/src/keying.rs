@@ -21,7 +21,7 @@ use crate::transition::par_frame;
 use crate::{Frame, Rgba};
 
 const KEYING: &str = n_("Keying");
-const COMPOSITING: &str = n_("Compositing");
+pub(crate) const COMPOSITING: &str = n_("Compositing");
 
 /// Rec.709 weights of red, green and blue in the luminance.
 const LUMA: [f32; 3] = [0.2126, 0.7152, 0.0722];

@@ -849,7 +849,15 @@ pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
         Target::Track(_) => n_("Add track effect"),
         Target::Output => n_("Add output effect"),
     };
-    st.doc.edit(label, |p| add_to(p, target, &pick.chain));
+    // The window of an effect on an area goes where the preview shows the clip.
+    let mut chain = pick.chain.clone();
+    if let Some(at) = panel_target(target) {
+        let seen = crate::window_overlay::Seen::of(st, at);
+        for w in chain.iter_mut().flat_map(|r| &mut r.mask) {
+            *w = seen.place(w.clone());
+        }
+    }
+    st.doc.edit(label, |p| add_to(p, target, &chain));
     let name = &pick.name;
     st.status = match target {
         Target::Clips(ids) if ids.len() == 1 => {
@@ -1418,7 +1426,7 @@ struct Point {
 pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
     let Some(target) = crate::inspector::fx_target(st) else { return };
     let Some((_, aspect)) = chain_of(st, target) else { return };
-    let Some(map) = crate::layers_ui::frame_map(st, target, img) else { return };
+    let Some(map) = crate::window_overlay::frame_map(st, target, img) else { return };
     let local = crate::color_ui::local_time(st, target);
     let bounds = |s: &rveg_core::ParamSpec| match s.kind {
         rveg_core::ParamKind::Float { min, max, default, .. } => Some((min, max, default)),
@@ -1503,7 +1511,7 @@ pub const TITLE_EDIT: &str = "rustyveg title edit";
 
 fn title_boxes(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, local: Time) {
     let Some((chain, aspect)) = chain_of(st, target) else { return };
-    let Some(map) = crate::layers_ui::frame_map(st, target, img) else { return };
+    let Some(map) = crate::window_overlay::frame_map(st, target, img) else { return };
     // Placed in a frame 1000 pixels high: the map's unit is the frame's height.
     const H: f32 = 1000.0;
     let w = (aspect * H).round().max(1.0);
@@ -1613,7 +1621,7 @@ fn title_boxes(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, l
 /// animated.
 fn patch_sources(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, local: Time) {
     let Some((chain, _)) = chain_of(st, target) else { return };
-    let Some(map) = crate::layers_ui::frame_map(st, target, img) else { return };
+    let Some(map) = crate::window_overlay::frame_map(st, target, img) else { return };
     let sources: Vec<(usize, &'static str, rveg_core::window::Window, rveg_core::window::WindowShape, [f32; 2])> = chain
         .iter()
         .enumerate()
@@ -1629,7 +1637,7 @@ fn patch_sources(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect,
     let painter = ui.painter_at(img);
     for (i, name, window, s, off) in sources {
         let moved = rveg_core::window::WindowShape { x: s.x + off[0], y: s.y + off[1], ..s };
-        let mut outline: Vec<egui::Pos2> = crate::layers_ui::outline(&window, &moved, 0.0).into_iter().map(|p| map.screen(p)).collect();
+        let mut outline: Vec<egui::Pos2> = crate::window_overlay::outline(&window, &moved, local, 0.0).into_iter().map(|p| map.screen(p)).collect();
         if let Some(first) = outline.first().copied() {
             outline.push(first);
         }

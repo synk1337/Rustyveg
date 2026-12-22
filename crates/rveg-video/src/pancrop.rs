@@ -281,7 +281,7 @@ impl PanCrop {
     /// Everything stretched in time by `factor` (> 0): the frame stays with what the clip shows.
     pub fn stretched(&self, factor: f64) -> PanCrop {
         let follow = self.follow.as_ref().map(|f| {
-            let window = Window { shape: f.window.shape.stretched(factor), track: f.window.track.as_ref().map(|t| t.stretched(factor)), ..f.window.clone() };
+            let window = f.window.stretched(factor);
             Follow { window, ..f.clone() }
         });
         PanCrop { frame: self.frame.stretched(factor), follow, ..self.clone() }
@@ -381,7 +381,7 @@ pub struct Follow {
 impl Default for Follow {
     fn default() -> Follow {
         let mut window = Window::new(WindowKind::Rectangle);
-        window.shape = Envelope::constant(WindowShape { x: 0.0, y: 0.0, width: 0.3, height: 0.4, angle: 0.0, soft: 0.0 });
+        window.shape = Envelope::constant(WindowShape { x: 0.0, y: 0.0, width: 0.3, height: 0.4, angle: 0.0, soft: 0.0, ..WindowShape::default() });
         Follow { window, smooth: 0.4, size: false, inside: true }
     }
 }

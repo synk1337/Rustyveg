@@ -86,7 +86,7 @@ pub fn track_window(rt: &Runtime, e: &VideoEvent, rate: FrameRate, window: &Wind
         };
         for (f, image) in batch {
             let t = local(f);
-            match tracker.push(image, window.shape.value_at(t)) {
+            match tracker.push(image, t) {
                 Some(m) => {
                     if !each(t, m, done, total) {
                         return TrackEnd::Stopped;

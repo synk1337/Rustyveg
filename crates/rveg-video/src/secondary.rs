@@ -4,8 +4,8 @@
 //! mask:
 //! - an HSL **qualifier** isolates a color (hue, saturation, luminance), with mask refinement
 //!   (cleaning of blacks and whites, blur);
-//! - soft **windows** (ellipse, rectangle, polygon, gradient) limit the correction to an area;
-//!   several windows add up, and the qualifier is restricted to their area.
+//! - soft **windows** (ellipse, rectangle, free shape, gradient) limit the correction to an area;
+//!   several windows are joined, and the qualifier is restricted to their area.
 //!
 //! Layers apply after the primary grade, on the viewed image (Rec.709), from top to bottom. In
 //! **series**, a layer reads the result of the previous one; in **parallel**, it reads the same
@@ -19,7 +19,7 @@ use rveg_core::{Envelope, Time};
 use serde::{Deserialize, Serialize};
 
 use crate::color::{ColorSpace, Grade, GradeOp, Rendering, hue_sat};
-use rveg_core::window::WindowOp;
+use rveg_core::window::MaskOp;
 
 // ---------------------------------------------------------------------------------------------
 // Qualifier
@@ -238,7 +238,7 @@ pub(crate) struct LayerOp {
     opacity: f32,
     op: GradeOp,
     qualifier: Option<Qualifier>,
-    windows: Vec<WindowOp>,
+    windows: Option<MaskOp>,
 }
 
 impl LayerOp {
@@ -253,7 +253,7 @@ impl LayerOp {
             opacity: l.opacity.value_at(t).clamp(0.0, 1.0),
             op: GradeOp::new(&correction, t, ColorSpace::Rec709, None),
             qualifier: l.qualifier.clone().filter(|q| q.enabled),
-            windows: l.windows.iter().filter(|w| w.enabled).map(|w| WindowOp::new(w, t)).collect(),
+            windows: MaskOp::new(&l.windows, t),
         })
     }
 
@@ -283,16 +283,10 @@ impl LayerOp {
                 *v = if q.invert { 1.0 - *v } else { *v } * self.opacity;
             }
         }
-        if !self.windows.is_empty() {
-            let (hw, hh, pixel) = (w as f32 * 0.5, h as f32 * 0.5, 1.0 / h as f32);
-            par_chunks(&mut m, 1, |start, chunk| {
-                for (k, v) in chunk.iter_mut().enumerate() {
-                    let p = start + k;
-                    let (u, vv) = (((p % w) as f32 + 0.5 - hw) * pixel, ((p / w) as f32 + 0.5 - hh) * pixel);
-                    let wm = self.windows.iter().fold(0.0f32, |acc, win| acc.max(win.weight(u, vv, pixel)));
-                    *v *= wm;
-                }
-            });
+        if let Some(windows) = &self.windows {
+            for (v, k) in m.iter_mut().zip(crate::fx::mask_weights(windows, w as u32, h as u32)) {
+                *v *= k;
+            }
         }
         m
     }
@@ -520,7 +514,7 @@ mod tests {
         // Same image at 160×90 and 80×45: same mask, to the pixel.
         let make = |w: u32, h: u32| Frame::from_fn(w, h, |x, _| if x < w / 2 { Rgba::rgb(0.8, 0.2, 0.15) } else { Rgba::rgb(0.2, 0.6, 0.2) });
         let mut l = layer(desaturate());
-        l.windows = vec![Window { shape: Envelope::constant(WindowShape { x: 0.3, y: -0.1, width: 0.5, height: 0.4, angle: 30.0, soft: 0.2 }), ..Window::new(WindowKind::Ellipse) }];
+        l.windows = vec![Window { shape: Envelope::constant(WindowShape { x: 0.3, y: -0.1, width: 0.5, height: 0.4, angle: 30.0, soft: 0.2, ..WindowShape::default() }), ..Window::new(WindowKind::Ellipse) }];
         l.qualifier = Some(Qualifier { blur: 5.0, ..Qualifier::default() });
         let g = graded(vec![l]);
         let (big, small) = (render(&g, &make(160, 90)), render(&g, &make(80, 45)));

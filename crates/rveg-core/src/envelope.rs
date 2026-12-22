@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::{Curve, Time};
 
 /// Linearly interpolable value; the curve shape is applied before the call.
-pub trait Lerp: Copy {
+pub trait Lerp: Clone {
     fn lerp(a: Self, b: Self, t: f64) -> Self;
 }
 
@@ -171,14 +171,14 @@ impl<T: Lerp> Envelope<T> {
         let keys = &self.keys;
         let i = keys.partition_point(|k| k.time <= t);
         if i == 0 {
-            return keys[0].value;
+            return keys[0].value.clone();
         }
         if i == keys.len() {
-            return keys[i - 1].value;
+            return keys[i - 1].value.clone();
         }
         let (a, b) = (&keys[i - 1], &keys[i]);
         let x = (t - a.time).0 as f64 / (b.time - a.time).0 as f64;
-        T::lerp(a.value, b.value, a.curve.shape(x))
+        T::lerp(a.value.clone(), b.value.clone(), a.curve.shape(x))
     }
 }
 

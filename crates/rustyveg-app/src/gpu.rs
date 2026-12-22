@@ -44,7 +44,7 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 101] = [
+const KERNELS: [&str; 106] = [
     "fx_particles",
     "fx_light_leak",
     "fx_gradient_map",
@@ -77,6 +77,11 @@ const KERNELS: [&str; 101] = [
     "fx_wrap_plane",
     "fx_wrap",
     "fx_mask_mix",
+    "cut_start",
+    "cut_inside",
+    "cut_line",
+    "cut_side",
+    "cut_show",
     "stabilize",
     "downscale",
     "place",
@@ -937,15 +942,17 @@ impl Exec<'_> {
             Node::Fx { input, fx, params, ctx, mix, mask } => {
                 let p = Params::new(fx.info().params, &params);
                 let a = self.exec(*input)?;
-                match fx.kernel_in(&p, &ctx, a.w, a.h, mask.as_ref()) {
-                    Some(k) if mix >= 1.0 && mask.is_none() => self.fx(k, a),
+                let kernel = fx.kernel_in(&p, &ctx, a.w, a.h, mask.as_ref());
+                let around = mask.as_ref().filter(|_| !fx.owns_mask());
+                match kernel {
+                    Some(k) if mix >= 1.0 && around.is_none() => self.fx(k, a),
                     // Mixed or masked: the picture received is kept, then blended with the result.
                     Some(k) => {
                         let before = self.alloc(a.w, a.h)?;
                         self.pass("gain", &before, Some(&a), None, &[1.0], &[]);
                         let after = self.fx(k, a)?;
                         let out = self.alloc(after.w, after.h)?;
-                        match &mask {
+                        match around {
                             Some(m) if (after.w, after.h) == (before.w, before.h) => self.pass("fx_mask_mix", &out, Some(&before), Some(&after), &[mix, m.len() as f32], &m.pack()),
                             _ => self.pass("fx_mix", &out, Some(&before), Some(&after), &[mix], &[]),
                         }
@@ -1470,7 +1477,54 @@ impl Exec<'_> {
                 self.free(smooth);
                 Ok(out)
             }
+            FxKernel::Cut { windows, table, sigmas, outside, view } => {
+                let (w, h) = (a.w, a.h);
+                let mut state = self.alloc(w, h * 2)?;
+                self.pass("cut_start", &state, Some(&a), None, &[windows as f32], &table);
+                for sigma in sigmas {
+                    let (lw, lh) = rveg_video::enhance::guided_size(w, h, sigma);
+                    let ls = sigma * lw as f32 / w as f32;
+                    let inside = self.alloc(w, h)?;
+                    self.pass("cut_inside", &inside, Some(&state), None, &[], &[]);
+                    let inside = self.small(inside, lw, lh)?;
+                    let near = self.blur(&inside, ls)?;
+                    self.free(inside);
+                    let all = if (lw, lh) == (w, h) {
+                        self.blur(&a, ls)?
+                    } else {
+                        let low = self.alloc(lw, lh)?;
+                        self.pass("downscale", &low, Some(&a), None, &[], &[]);
+                        let all = self.blur(&low, ls)?;
+                        self.free(low);
+                        all
+                    };
+                    let line = self.alloc(lw, lh * 2)?;
+                    self.pass("cut_line", &line, Some(&near), Some(&all), &[rveg_video::cutout::CONTRAST, rveg_video::cutout::PRIOR], &[]);
+                    self.free(near);
+                    self.free(all);
+                    let next = self.alloc(w, h * 2)?;
+                    self.pass("cut_side", &next, Some(&state), Some(&line), &[], &[]);
+                    self.free(line);
+                    self.free(std::mem::replace(&mut state, next));
+                }
+                let out = self.alloc(w, h)?;
+                self.pass("cut_show", &out, Some(&state), None, &[outside, if view { 1.0 } else { 0.0 }], &[]);
+                self.free(state);
+                self.free(a);
+                Ok(out)
+            }
         }
+    }
+
+    /// `a` reduced to `w` × `h` (itself if it is that size).
+    fn small(&mut self, a: Img, w: u32, h: u32) -> Result<Img, String> {
+        if (a.w, a.h) == (w, h) {
+            return Ok(a);
+        }
+        let low = self.alloc(w, h)?;
+        self.pass("downscale", &low, Some(&a), None, &[], &[]);
+        self.free(a);
+        Ok(low)
     }
 
     /// The guided filter of a plane, each channel guiding itself (`enhance::guided`).
@@ -1671,7 +1725,8 @@ mod tests {
     use super::*;
     use rveg_core::params::values;
     use rveg_core::{Curve, Envelope, FrameRate, ParamValue, PluginRef, Time};
-    use rveg_core::window::{Motion, Window, WindowKind, WindowShape};
+    use rveg_core::path::READY_SHAPES;
+    use rveg_core::window::{Join, Motion, Window, WindowKind, WindowShape};
     use rveg_video::stabilize::{Stabilize, StabilizeMode};
     use rveg_engine::model::*;
     use rveg_engine::{plan_at, run};
@@ -1904,7 +1959,7 @@ mod tests {
         compare(&g, &p, s(1.5), Quality::preview(0.5), TIGHT, "adjustment clip, ½ preview");
         // Effects of time on the moving clock (its hand turns).
         p.video_tracks[0].events.clear();
-        let mask = Window { shape: Envelope::constant(WindowShape { x: 0.1, y: 0.0, width: 0.5, height: 0.6, angle: 0.0, soft: 0.1 }), ..Window::new(WindowKind::Ellipse) };
+        let mask = Window { shape: Envelope::constant(WindowShape { x: 0.1, y: 0.0, width: 0.5, height: 0.6, angle: 0.0, soft: 0.1, ..WindowShape::default() }), ..Window::new(WindowKind::Ellipse) };
         for (id, params, masked) in [
             ("rveg.echo", values([("count", 5.0.into()), ("delay", 0.1.into())]), false),
             ("rveg.echo", values([("count", 4.0.into()), ("delay", 0.2.into()), ("mode", ParamValue::Choice(1))]), false),
@@ -2309,7 +2364,7 @@ mod tests {
         let toggle = |id: &'static str, v: bool| (id, ParamValue::Toggle(v));
         let patch = |v, kind: WindowKind| {
             let mut r = fx("rveg.patch", v);
-            r.mask = vec![Window { shape: Envelope::constant(WindowShape { x: 0.15, y: -0.1, width: 0.35, height: 0.3, angle: 10.0, soft: 0.06 }), ..Window::new(kind) }];
+            r.mask = vec![Window { shape: Envelope::constant(WindowShape { x: 0.15, y: -0.1, width: 0.35, height: 0.3, angle: 10.0, soft: 0.06, ..WindowShape::default() }), ..Window::new(kind) }];
             r
         };
         let cases: Vec<(&str, f64, Vec<PluginRef>)> = vec![
@@ -2654,7 +2709,7 @@ mod tests {
         }
         // Limited to the area of a mask: soft, rotated, inverted, polygon and gradient windows,
         // mixed, on an effect computed by the processor, on a picture in picture.
-        let shape = |x: f32, y: f32, width: f32, height: f32, angle: f32, soft: f32| Envelope::constant(WindowShape { x, y, width, height, angle, soft });
+        let shape = |x: f32, y: f32, width: f32, height: f32, angle: f32, soft: f32| Envelope::constant(WindowShape { x, y, width, height, angle, soft, ..WindowShape::default() });
         let ellipse = Window { shape: shape(0.1, -0.05, 0.6, 0.45, 25.0, 0.1), ..Window::new(WindowKind::Ellipse) };
         let inverted = Window { invert: true, shape: shape(-0.2, 0.1, 0.5, 0.3, -10.0, 0.04), ..Window::new(WindowKind::Rectangle) };
         let polygon = Window { shape: shape(0.3, 0.1, 0.5, 0.6, 15.0, 0.05), ..Window::new(WindowKind::Polygon) };
@@ -2664,11 +2719,28 @@ mod tests {
             ("rveg.pixelate", 100.0, vec![inverted.clone(), polygon.clone()]),
             ("rveg.sepia", 60.0, vec![gradient, Window { enabled: false, ..ellipse.clone() }]),
             ("rveg.timecode", 100.0, vec![polygon.clone()]),
+            ("rveg.black_white", 100.0, vec![polygon.clone(), Window { join: Join::Subtract, ..ellipse.clone() }]),
         ];
         for (id, mix, mask) in masks {
             p.video_tracks[0].events[0].fx = vec![PluginRef { mask, ..PluginRef::new(id, values([("mix", mix.into())])) }];
             compare(&g, &p, s(0.6), Quality::FULL, TIGHT, &format!("{id} masked"));
             compare(&g, &p, s(0.6), Quality::preview(0.5), TIGHT, &format!("{id} masked at preview ½"));
+        }
+        // The mask that cuts out: curves, a grown edge, joined windows, its edge settled on what is
+        // there, what is outside kept a little, its matte, mixed, over the track beneath.
+        let heart = READY_SHAPES.iter().find(|s| s.id == "heart").unwrap();
+        let curved = Window { shape: Envelope::constant(WindowShape { grow: 0.03, ..shape(-0.1, 0.05, 0.7, 0.6, 12.0, 0.03).value_at(Time::ZERO) }), ..Window::ready(heart, 0.6) };
+        let band = Window { join: Join::Intersect, ..Window::new(WindowKind::Rectangle) };
+        for (name, values, mask) in [
+            ("a heart", values([]), vec![curved.clone()]),
+            ("a heart within a band, half outside", values([("outside", 45.0.into())]), vec![curved.clone(), band]),
+            ("without an ellipse, smart edge", values([("edge", 12.0.into())]), vec![Window { join: Join::Subtract, ..ellipse.clone() }]),
+            ("wide smart edge, matte", values([("edge", 60.0.into()), ("view", ParamValue::Choice(1))]), vec![curved.clone()]),
+            ("mixed", values([("edge", 20.0.into()), ("mix", 35.0.into())]), vec![curved]),
+        ] {
+            p.video_tracks[0].events[0].fx = vec![PluginRef { mask, ..PluginRef::new("rveg.mask", values) }];
+            compare(&g, &p, s(0.6), Quality::FULL, TIGHT, &format!("mask: {name}"));
+            compare(&g, &p, s(0.6), Quality::preview(0.5), TIGHT, &format!("mask: {name}, at preview ½"));
         }
         p.video_tracks[0].events[0].pan_crop = Some(PanCrop::new(Envelope::constant(pip)));
         p.video_tracks[0].events[0].fx = vec![PluginRef { mask: vec![ellipse], ..PluginRef::new("rveg.invert", values([])) }, PluginRef { mask: vec![inverted], ..PluginRef::new("rveg.drop_shadow", values([])) }];

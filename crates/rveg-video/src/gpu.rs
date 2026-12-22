@@ -90,4 +90,8 @@ pub enum FxKernel {
     /// then the pass `join` on the picture and the smoothed plane gives the result (noise
     /// reduction, skin smoothing, clarity, dehaze).
     Guided { make: (&'static str, Vec<f32>), sigma: f32, eps: [f32; 3], join: (&'static str, Vec<f32>) },
+    /// The picture cut out along the `windows` of a mask, packed in `table`, its edge settled on
+    /// the subject by one pass per value of `sigmas` (`cutout::settle`); then the share kept
+    /// `outside`, or the matte shown (`cut_*` kernels).
+    Cut { windows: u32, table: Vec<f32>, sigmas: Vec<f32>, outside: f32, view: bool },
 }

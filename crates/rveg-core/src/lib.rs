@@ -8,12 +8,14 @@
 //! - [`params`]: declarative plug-in parameters and safe reading of their values;
 //! - [`VelocityMap`]: the velocity envelope (time remapping) and its exact integral;
 //! - [`i18n`]: interface translations (English at the source, gettext catalogs);
-//! - [`window`]: soft windows and their tracked motion (masks of corrections and effects).
+//! - [`window`]: soft windows and their tracked motion (masks of corrections and effects);
+//! - [`path`]: their free shapes, made of Bézier curves.
 
 pub mod curve;
 pub mod envelope;
 pub mod i18n;
 pub mod params;
+pub mod path;
 pub mod time;
 pub mod velocity;
 pub mod window;

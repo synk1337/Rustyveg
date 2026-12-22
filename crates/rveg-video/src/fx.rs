@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use rveg_core::i18n::n_;
 use rveg_core::{FrameRate, ParamSpec, ParamValue, ParamValues, Params, PluginInfo, PluginRef, Time};
+use rveg_core::path::READY_SHAPES;
 use rveg_core::window::{MaskOp, Window, WindowKind, WindowShape};
 
 use crate::gpu::FxKernel;
@@ -24,6 +25,7 @@ use crate::particles::{LightLeak, Particles};
 use crate::time::{ChoppyFrameRate, Echo, Strobe};
 use crate::transform::{CornerPin, Flip, LittlePlanet, Magnifier, Tile, Transform3d, VideoWall};
 use crate::animate::{AnimateIn, AnimateLoop, AnimateOut};
+use crate::cutout::Mask;
 use crate::repair::{Deflicker, Dust, Patch, TemporalDenoise};
 use crate::title::Title;
 use crate::generate::{Cells, Fill, FractalNoise, Gradient, Grid, Sunburst, TurbulentDisplace};
@@ -112,6 +114,11 @@ pub trait VideoFx: Debug + Send + Sync {
     fn apply_in(&self, frame: &mut Frame, p: &Params, ctx: &FxContext, _mask: Option<&MaskOp>) {
         self.apply(frame, p, ctx);
     }
+    /// Its mask is its own business ([`crate::cutout`]): its result shows everywhere, not only
+    /// inside the windows.
+    fn owns_mask(&self) -> bool {
+        false
+    }
     /// [`kernel`](Self::kernel) knowing the effect's `mask` (see [`apply_in`](Self::apply_in)).
     fn kernel_in(&self, p: &Params, ctx: &FxContext, w: u32, h: u32, _mask: Option<&MaskOp>) -> Option<FxKernel> {
         self.kernel(p, ctx, w, h)
@@ -183,6 +190,7 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(Dust),
         Arc::new(TemporalDenoise),
         Arc::new(Patch),
+        Arc::new(Mask),
         Arc::new(Title),
         Arc::new(FilmGrain),
         Arc::new(FilmDamage),
@@ -239,7 +247,7 @@ pub fn apply_masked_over(fx: &dyn VideoFx, frame: &mut Frame, below: Option<&Fra
         _ if fx.backdrop() => {}
         _ => fx.apply_in(frame, p, ctx, mask),
     };
-    let Some(mask) = mask else {
+    let Some(mask) = mask.filter(|_| !fx.owns_mask()) else {
         if mix >= 1.0 {
             run(frame);
         } else if mix > 0.0 {
@@ -257,6 +265,17 @@ pub fn apply_masked_over(fx: &dyn VideoFx, frame: &mut Frame, below: Option<&Fra
     mix_masked(&before, frame, mix, Some(mask));
 }
 
+/// The weights of a `mask` over a `w` × `h` frame, on all the cores.
+pub(crate) fn mask_weights(mask: &MaskOp, w: u32, h: u32) -> Vec<f32> {
+    let (w, h) = (w as usize, h as usize);
+    let mut out = vec![0.0; w * h];
+    if w > 0 {
+        // Whole bands of the blocks the mask measures at once.
+        crate::secondary::par_chunks(&mut out, w * 16, |start, rows| mask.fill_rows(w, h, start / w, rows));
+    }
+    out
+}
+
 /// `after` brought back toward `before` (same size): `before` + (`after` − `before`) × `mix`,
 /// times the `mask` where there is one (`fx_mix`, `fx_mask_mix`).
 pub fn mix_masked(before: &Frame, after: &mut Frame, mix: f32, mask: Option<&MaskOp>) {
@@ -264,16 +283,9 @@ pub fn mix_masked(before: &Frame, after: &mut Frame, mix: f32, mask: Option<&Mas
     if before.size() != (w, h) {
         return;
     }
-    let (hw, hh, pixel) = (w as f32 * 0.5, h as f32 * 0.5, 1.0 / h as f32);
-    let width = w as usize;
+    let weights = mask.map(|m| mask_weights(m, w, h));
     for (i, (out, a)) in after.pixels_mut().iter_mut().zip(before.pixels()).enumerate() {
-        let k = match mask {
-            Some(mask) => {
-                let (x, y) = ((i % width) as f32 + 0.5, (i / width) as f32 + 0.5);
-                mix.min(1.0) * mask.weight((x - hw) * pixel, (y - hh) * pixel, pixel)
-            }
-            None => mix,
-        };
+        let k = weights.as_ref().map_or(mix, |m| mix.min(1.0) * m[i]);
         *out = a.lerp(*out, k);
     }
 }
@@ -314,8 +326,33 @@ impl FxPreset {
     }
 }
 
+/// The shape of a ready mask.
+#[derive(Clone, Copy)]
+enum MaskShape {
+    Plain(WindowKind),
+    /// One of the [`READY_SHAPES`], by its identifier. It keeps its proportions: only its height
+    /// is read.
+    Free(&'static str),
+}
+
+use MaskShape::{Free, Plain};
+
+/// A ready mask: whose it is, its shape, inverted or not, and its place (x, y, width, height,
+/// softness).
+type ReadyMask = (&'static str, MaskShape, bool, [f32; 5]);
+
 /// A ready mask ([`PRESET_MASKS`], [`EFFECT_MASKS`]) as a window.
-fn ready_window((_, kind, invert, [x, y, width, height, soft]): &(&str, WindowKind, bool, [f32; 5])) -> Window {
+fn ready_window((_, shape, invert, [x, y, width, height, soft]): &ReadyMask) -> Window {
+    let kind = match shape {
+        Plain(kind) => kind,
+        Free(id) => {
+            let shape = READY_SHAPES.iter().find(|s| s.id == *id).expect("a ready shape");
+            let mut window = Window { invert: *invert, ..Window::ready(shape, *height) };
+            let placed = WindowShape { x: *x, y: *y, soft: *soft, ..window.shape.value_at(Time::ZERO) };
+            window.shape = rveg_core::Envelope::constant(placed);
+            return window;
+        }
+    };
     let shape = WindowShape { x: *x, y: *y, width: *width, height: *height, soft: *soft, ..Window::new(*kind).shape.value_at(Time::ZERO) };
     Window { invert: *invert, shape: rveg_core::Envelope::constant(shape), ..Window::new(*kind) }
 }
@@ -327,6 +364,16 @@ pub fn sections(plugin: &str) -> &'static [(&'static str, &'static str)] {
         "rveg.title" => crate::title::SECTIONS,
         _ => &[],
     }
+}
+
+/// What a setting of an effect does, where its name is not enough.
+pub fn tip(plugin: &str, param: &str) -> Option<&'static str> {
+    Some(match (plugin, param) {
+        ("rveg.mask", "edge") => n_("The edge settles on the outline of the subject, up to this far from the shape: draw it roughly around, then raise this. 0: the edge as drawn"),
+        ("rveg.mask", "outside") => n_("How much of the picture stays visible around the shape"),
+        ("rveg.mask", "view") => n_("Matte: what is kept in white, to check the edge"),
+        _ => return None,
+    })
 }
 
 /// The effect `info` with its default values, ready to be added to a chain: with its mask if
@@ -344,19 +391,27 @@ pub fn ready_plugin(info: &'static PluginInfo) -> PluginRef {
 
 /// The effects that work on an area of their own, and the mask they come with (as
 /// [`PRESET_MASKS`]).
-const EFFECT_MASKS: &[(&str, WindowKind, bool, [f32; 5])] = &[("rveg.patch", WindowKind::Ellipse, false, [0.0, 0.0, 0.25, 0.25, 0.04])];
+const EFFECT_MASKS: &[ReadyMask] = &[
+    ("rveg.patch", Plain(WindowKind::Ellipse), false, [0.0, 0.0, 0.25, 0.25, 0.04]),
+    ("rveg.mask", Plain(WindowKind::Ellipse), false, [0.0, 0.0, 0.8, 0.8, 0.0]),
+];
 
 /// The presets that work on an area: their first effect gets this mask (a window, inverted or
 /// not: x, y, width, height, softness), placed then in the preview.
-const PRESET_MASKS: &[(&str, WindowKind, bool, [f32; 5])] = &[
-    ("fxpreset.blur_face", WindowKind::Ellipse, false, [0.0, -0.08, 0.3, 0.4, 0.06]),
-    ("fxpreset.pixelate_face", WindowKind::Ellipse, false, [0.0, -0.08, 0.3, 0.4, 0.0]),
-    ("fxpreset.blur_background", WindowKind::Ellipse, true, [0.0, 0.0, 0.55, 0.8, 0.3]),
-    ("fxpreset.spotlight", WindowKind::Ellipse, true, [0.0, 0.0, 0.7, 0.75, 0.4]),
-    ("fxpreset.dramatic_sky", WindowKind::Gradient, false, [0.0, -0.1, 0.6, 0.6, 0.5]),
-    ("fxpreset.remove_logo", WindowKind::Rectangle, false, [0.68, -0.36, 0.26, 0.14, 0.02]),
-    ("fxpreset.remove_spot", WindowKind::Ellipse, false, [0.0, 0.0, 0.08, 0.08, 0.02]),
-    ("fxpreset.erase_object", WindowKind::Ellipse, false, [0.0, 0.05, 0.3, 0.5, 0.05]),
+const PRESET_MASKS: &[ReadyMask] = &[
+    ("fxpreset.blur_face", Plain(WindowKind::Ellipse), false, [0.0, -0.08, 0.3, 0.4, 0.06]),
+    ("fxpreset.pixelate_face", Plain(WindowKind::Ellipse), false, [0.0, -0.08, 0.3, 0.4, 0.0]),
+    ("fxpreset.blur_background", Plain(WindowKind::Ellipse), true, [0.0, 0.0, 0.55, 0.8, 0.3]),
+    ("fxpreset.spotlight", Plain(WindowKind::Ellipse), true, [0.0, 0.0, 0.7, 0.75, 0.4]),
+    ("fxpreset.dramatic_sky", Plain(WindowKind::Gradient), false, [0.0, -0.1, 0.6, 0.6, 0.5]),
+    ("fxpreset.remove_logo", Plain(WindowKind::Rectangle), false, [0.68, -0.36, 0.26, 0.14, 0.02]),
+    ("fxpreset.remove_spot", Plain(WindowKind::Ellipse), false, [0.0, 0.0, 0.08, 0.08, 0.02]),
+    ("fxpreset.erase_object", Plain(WindowKind::Ellipse), false, [0.0, 0.05, 0.3, 0.5, 0.05]),
+    ("fxpreset.heart_cutout", Free("heart"), false, [0.0, 0.0, 0.0, 0.85, 0.0]),
+    ("fxpreset.star_cutout", Free("star"), false, [0.0, 0.02, 0.0, 0.95, 0.0]),
+    ("fxpreset.slanted_cutout", Free("slant"), false, [0.0, 0.0, 0.0, 1.02, 0.0]),
+    ("fxpreset.soft_oval", Plain(WindowKind::Ellipse), false, [0.0, 0.0, 1.3, 0.8, 0.3]),
+    ("fxpreset.round_sticker", Plain(WindowKind::Ellipse), false, [0.0, 0.0, 0.75, 0.75, 0.0]),
 ];
 
 /// Built-in presets.
@@ -440,6 +495,16 @@ pub const FX_PRESETS: &[FxPreset] = &[
     // Bars of a 2.39:1 picture in a 16:9 frame.
     FxPreset { id: "fxpreset.cinema_bars", name: n_("Cinema bars"), chain: &[("rveg.crop", &[("top", Float(12.8)), ("bottom", Float(12.8)), ("radius", Float(0.0))])] },
     FxPreset { id: "fxpreset.soft_edges", name: n_("Soft edges"), chain: &[("rveg.crop", &[("radius", Float(0.0)), ("feather", Float(60.0))])] },
+    FxPreset { id: "fxpreset.heart_cutout", name: n_("Heart cut-out"), chain: &[("rveg.mask", &[])] },
+    FxPreset { id: "fxpreset.star_cutout", name: n_("Star cut-out"), chain: &[("rveg.mask", &[])] },
+    FxPreset { id: "fxpreset.slanted_cutout", name: n_("Slanted cut-out"), chain: &[("rveg.mask", &[])] },
+    FxPreset { id: "fxpreset.soft_oval", name: n_("Soft oval"), chain: &[("rveg.mask", &[])] },
+    // A circle with a white border and a shadow.
+    FxPreset {
+        id: "fxpreset.round_sticker",
+        name: n_("Round sticker"),
+        chain: &[("rveg.mask", &[]), ("rveg.stroke", &[("width", Float(10.0))]), ("rveg.drop_shadow", &[("distance", Float(12.0)), ("softness", Float(50.0)), ("opacity", Float(50.0))])],
+    },
     FxPreset { id: "fxpreset.soft_shadow", name: n_("Soft shadow"), chain: &[("rveg.drop_shadow", &[("distance", Float(24.0)), ("softness", Float(90.0)), ("opacity", Float(55.0))])] },
     FxPreset { id: "fxpreset.hard_shadow", name: n_("Hard shadow"), chain: &[("rveg.drop_shadow", &[("distance", Float(20.0)), ("softness", Float(0.0)), ("opacity", Float(85.0))])] },
     FxPreset { id: "fxpreset.white_outline", name: n_("White outline"), chain: &[("rveg.stroke", &[("width", Float(12.0))])] },
@@ -2057,7 +2122,7 @@ mod tests {
     fn a_mask_limits_the_effect_to_its_windows() {
         use rveg_core::window::{Window, WindowKind, WindowShape};
         let black = Frame::filled(64, 36, Rgba::BLACK);
-        let shape = |soft| Envelope::constant(WindowShape { x: 0.0, y: 0.0, width: 0.5, height: 0.5, angle: 0.0, soft });
+        let shape = |soft| Envelope::constant(WindowShape { x: 0.0, y: 0.0, width: 0.5, height: 0.5, angle: 0.0, soft, ..WindowShape::default() });
         let ellipse = Window { shape: shape(0.1), ..Window::new(WindowKind::Ellipse) };
         let run = |windows: &[Window], mix: f32| {
             let mut f = black.clone();
@@ -2077,7 +2142,7 @@ mod tests {
         let outside = run(&[Window { invert: true, ..ellipse.clone() }], 1.0);
         assert_eq!(outside.get(32, 18), Rgba::BLACK);
         assert!((outside.get(2, 2).r - 1.0).abs() < 1e-6);
-        let corner = Window { shape: Envelope::constant(WindowShape { x: -0.7, y: -0.35, width: 0.3, height: 0.3, angle: 0.0, soft: 0.0 }), ..Window::new(WindowKind::Rectangle) };
+        let corner = Window { shape: Envelope::constant(WindowShape { x: -0.7, y: -0.35, width: 0.3, height: 0.3, angle: 0.0, soft: 0.0, ..WindowShape::default() }), ..Window::new(WindowKind::Rectangle) };
         let both = run(&[ellipse.clone(), corner], 1.0);
         assert!((both.get(2, 2).r - 1.0).abs() < 1e-6 && (both.get(32, 18).r - 1.0).abs() < 1e-6 && both.get(60, 30) == Rgba::BLACK);
         // Only disabled windows: the whole frame.

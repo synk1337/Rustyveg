@@ -298,6 +298,12 @@ pub fn stretch(p: &mut Project, id: Id, left: bool, edge: Time, min_len: Time) {
             ev.velocity = ev.velocity.as_ref().map(|v| v.stretched(f));
             // The frame too: it moves with what the clip shows.
             ev.pan_crop = ev.pan_crop.as_ref().map(|pc| pc.stretched(f));
+            // And the masks: they stay on what they surround.
+            let of_effects = ev.fx.iter_mut().flat_map(|r| &mut r.mask);
+            let of_layers = ev.grade.iter_mut().flat_map(|g| &mut g.layers).flat_map(|l| &mut l.windows);
+            for w in of_effects.chain(of_layers) {
+                *w = w.stretched(f);
+            }
         } else if let Some(ev) = audio_event_mut(p, m) {
             (ev.start, ev.length, ev.playback_rate) = (start, length, ev.playback_rate / f);
         }
@@ -630,7 +636,7 @@ pub fn move_keys<T: rveg_core::Lerp>(env: &mut Envelope<T>, indices: &[usize], d
     let moved: Vec<Keyframe<T>> = keys
         .iter()
         .enumerate()
-        .map(|(i, k)| Keyframe { time: if moves(i) { k.time + dt } else { k.time }, value: if selected(i) { value(k.value) } else { k.value }, curve: k.curve })
+        .map(|(i, k)| Keyframe { time: if moves(i) { k.time + dt } else { k.time }, value: if selected(i) { value(k.value.clone()) } else { k.value.clone() }, curve: k.curve })
         .collect();
     *env = Envelope::from_keys(moved);
     dt
@@ -1271,7 +1277,7 @@ mod tests {
             e.fx.push(PluginRef::new("rveg.invert", values([("amount", Envelope::ramp(s(0.0), 0.0, s(4.0), 1.0, Curve::Linear).into())])));
             // A masked effect whose window moves (keyframes) and is tracked.
             use rveg_core::window::{Motion, Window, WindowKind, WindowShape};
-            let shape = |x| WindowShape { x, y: 0.0, width: 0.4, height: 0.4, angle: 0.0, soft: 0.1 };
+            let shape = |x| WindowShape { x, y: 0.0, width: 0.4, height: 0.4, angle: 0.0, soft: 0.1, ..WindowShape::default() };
             let window = Window {
                 shape: Envelope::from_keys([Keyframe::new(s(0.0), shape(-0.4), Curve::Linear), Keyframe::new(s(4.0), shape(0.4), Curve::Linear)]),
                 track: Some(Envelope::from_keys([Keyframe::new(s(0.0), Motion::IDENTITY, Curve::Linear), Keyframe::new(s(4.0), Motion { y: 0.2, ..Motion::IDENTITY }, Curve::Linear)])),
@@ -1643,6 +1649,29 @@ mod tests {
         let right = split(&mut p, a, s(8.0))[0];
         assert_eq!(audio_event(&p, right).unwrap().take_offset, s(4.0));
         assert!(p.validate().is_ok());
+    }
+
+    #[test]
+    fn stretching_keeps_masks_on_what_they_surround() {
+        use rveg_core::window::{Motion, Window, WindowKind, WindowShape};
+        let (mut p, rt, clock, tone) = project();
+        let (v, _) = av_pair(&mut p, &rt, clock, tone, 0.0, 4.0);
+        let x = |x: f32| WindowShape { x, width: 0.2, height: 0.2, ..WindowShape::default() };
+        let track = |a: f32, b: f32| Envelope::from_keys([Keyframe::at(0.0, Motion { x: a, ..Motion::IDENTITY }, Curve::Linear), Keyframe::at(4.0, Motion { x: b, ..Motion::IDENTITY }, Curve::Linear)]);
+        let window = Window { shape: Envelope::from_keys([Keyframe::at(0.0, x(0.0), Curve::Linear), Keyframe::at(2.0, x(0.4), Curve::Linear)]), track: Some(track(0.0, 0.1)), ..Window::new(WindowKind::Ellipse) };
+        let place = |p: &Project, t: f64| {
+            let e = video_event(p, v).unwrap();
+            [e.fx[0].mask[0].shape_at(s(t)).x, e.grade.as_ref().unwrap().layers[0].windows[0].shape_at(s(t)).x]
+        };
+        let e = video_event_mut(&mut p, v).unwrap();
+        e.fx = vec![rveg_core::PluginRef { mask: vec![window.clone()], ..rveg_core::PluginRef::new("rveg.invert", Default::default()) }];
+        let layer = rveg_video::secondary::Layer { windows: vec![window], ..Default::default() };
+        e.grade = Some(rveg_video::color::Grade { layers: vec![layer], ..Default::default() });
+        let before = place(&p, 1.0);
+        // Twice as long: what was seen at 1 s is now at 2 s, its masks too.
+        stretch(&mut p, v, false, s(8.0), s(0.1));
+        let after = place(&p, 2.0);
+        assert!(before.iter().zip(after).all(|(a, b)| (a - b).abs() < 1e-5 && *a > 0.2), "{before:?} {after:?}");
     }
 
     #[test]

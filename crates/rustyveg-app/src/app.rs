@@ -142,6 +142,8 @@ pub struct State {
     pub moves: crate::moves_ui::Moves,
     /// Reframing in the preview.
     pub reframe: crate::reframe::Reframe,
+    /// Drawing masks in the preview.
+    pub masks: crate::masks::Masks,
     /// Keyboard trimming (numpad 7 / 9, [ / ]): the event and its edge (`true`: the start).
     pub trim_edge: Option<(Id, bool)>,
     /// Transitions library: favorites, presets, thumbnails (kept from one project to the next).
@@ -210,6 +212,7 @@ impl State {
             stabilizing: Default::default(),
             rhythm: Default::default(),
             moves: Default::default(),
+            masks: Default::default(),
             reframe: Default::default(),
             trim_edge: None,
             library: Default::default(),
@@ -955,6 +958,56 @@ impl App {
                                 s.refresh();
                             }
                         });
+                    }
+                }
+                // maskshape:star: a ready shape cuts the selected clip out; maskdraw:pen,X,Y,X,Y… (or
+                // freehand): a shape being drawn on it, with these points (X, Y, and where the
+                // curve leaves), closed if it ends with "done"; maskjoin:subtract: how
+                // the last window is combined; maskpoints:0,2: the points chosen on the shape shown.
+                "maskshape" => {
+                    let ids = self.st.selection.clone();
+                    if let Some(shape) = crate::masks::Shape::all().find(|s| s.id() == v) {
+                        let seen = ids.first().map_or(crate::window_overlay::Seen::ALL, |id| crate::window_overlay::Seen::of(&self.st, FxTarget::Event(*id)));
+                        crate::masks::cut_out(&mut self.st, &ids, seen.place(shape.window(true)));
+                    }
+                }
+                "maskdraw" => {
+                    if let Some(id) = self.st.selection.first().copied() {
+                        let (tool, points) = v.split_once(',').unwrap_or((v, ""));
+                        let xy: Vec<f32> = points.split(',').filter_map(|x| x.parse().ok()).collect();
+                        let points = xy.chunks_exact(4).map(|p| rveg_core::path::PathPoint { at: [p[0], p[1]], before: [-p[2], -p[3]], after: [p[2], p[3]] }).collect();
+                        let tool = if tool == "pen" { crate::masks::Tool::Pen } else { crate::masks::Tool::Freehand };
+                        crate::masks::start(&mut self.st, tool, crate::masks::Goal::Clip(id));
+                        self.st.masks.drawing = self.st.masks.drawing.take().map(|d| d.with_points(points));
+                        if tool == crate::masks::Tool::Pen && xy.len() >= 12 && self.st.masks.drawing.is_some() && v.ends_with(",done") {
+                            crate::masks::finish(&mut self.st, 0.005);
+                        }
+                    }
+                }
+                // fxset:edge=30: a number of the effect whose mask is shown.
+                "fxset" => {
+                    if let (Some((target, index, _)), Some((name, value))) = (self.st.fx_mask, v.split_once('=')) {
+                        let value: f32 = value.parse().unwrap_or(0.0);
+                        self.st.doc.edit(n_("Effects"), |p| {
+                            if let Some(f) = crate::fx_library::chain_of_mut(p, target).and_then(|c| c.get_mut(index)) {
+                                f.params.insert(name.to_owned(), value.into());
+                            }
+                        });
+                    }
+                }
+                "maskjoin" | "maskpoints" => {
+                    if let Some((target, index, window)) = self.st.fx_mask {
+                        if k == "maskjoin" {
+                            let join = rveg_core::window::Join::ALL.into_iter().find(|j| format!("{j:?}").eq_ignore_ascii_case(v)).unwrap_or_default();
+                            self.st.doc.edit(n_("Combine windows"), |p| {
+                                if let Some(w) = crate::fx_library::chain_of_mut(p, target).and_then(|c| c.get_mut(index)).and_then(|f| f.mask.get_mut(window)) {
+                                    w.join = join;
+                                }
+                            });
+                        } else {
+                            let of = crate::window_overlay::mask_id(target, index).with(Some(window));
+                            self.st.masks.points.choose(of, v.split(',').filter_map(|x| x.parse().ok()).collect());
+                        }
                     }
                 }
                 "fxmask" | "fxtrack" => {
@@ -1782,16 +1835,20 @@ impl App {
             ui.painter().image(tex.id(), img, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
         }
         // The selected clip, moved and sized by hand: beneath everything else that takes the mouse.
-        if !self.playback.is_playing() && self.st.pick.is_none() {
+        // A shape being drawn has the mouse for itself.
+        let drawing = crate::masks::overlay(ui, &mut self.st, img, area);
+        if !self.playback.is_playing() && self.st.pick.is_none() && !drawing {
             crate::reframe::overlay(ui, &mut self.st, img, area);
         }
         // The windows of the adjusted color layer, otherwise the mask of the adjusted effect.
-        let windows = self.dock.is_visible(Tab::Color) && crate::layers_ui::window_overlay(ui, &mut self.st, img, area);
-        if !windows && self.dock.is_visible(Tab::Fx) {
-            crate::layers_ui::mask_overlay(ui, &mut self.st, img, area);
+        if !drawing {
+            let windows = self.dock.is_visible(Tab::Color) && crate::window_overlay::layer_overlay(ui, &mut self.st, img, area);
+            if !windows && self.dock.is_visible(Tab::Fx) {
+                crate::window_overlay::mask_overlay(ui, &mut self.st, img, area);
+            }
         }
         self.color_overlays(ui, img);
-        if !self.playback.is_playing() && self.st.pick.is_none() {
+        if !self.playback.is_playing() && self.st.pick.is_none() && !drawing {
             crate::library::center_overlay(ui, &mut self.st, img);
             if self.dock.is_visible(Tab::Fx) {
                 crate::fx_library::center_overlay(ui, &mut self.st, img);

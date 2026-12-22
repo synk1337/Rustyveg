@@ -204,16 +204,12 @@ msgid "A different move for each"
 msgstr "Un movimento diverso per ognuna"
 
 #: crates/rustyveg-app/src/layers_ui.rs
-msgid "A face, a license plate: the effect inside only (blur, pixelate…)"
-msgstr "Un volto, una targa: l'effetto solo all'interno (sfocatura, pixel…)"
+msgid "A face, a license plate, a sky: the area of the effect, placed then in the preview"
+msgstr "Un volto, una targa, un cielo: l'area dell'effetto, da posizionare poi nell'anteprima"
 
 #: crates/rustyveg-app/src/layers_ui.rs
-msgid "A face, an object: the inside is corrected"
-msgstr "Un volto, un oggetto: viene corretto l'interno"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "A free shape: drag its vertices in the preview"
-msgstr "Una forma libera: trascina i suoi vertici nell'anteprima"
+msgid "A face, an object, a sky: the area to correct, placed then in the preview"
+msgstr "Un volto, un oggetto, un cielo: l'area da correggere, da posizionare poi nell'anteprima"
 
 #: crates/rveg-video/src/fx.rs
 msgid "A handwritten note"
@@ -235,6 +231,10 @@ msgstr "Un'immagine o un suono creato da Rustyveg: un colore, un titolo, un tono
 msgid "A preset of this name exists: it will be replaced"
 msgstr "Esiste già un preset con questo nome: verrà sostituito"
 
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "A ready shape, placed then in the preview"
+msgstr "Una forma già pronta, da posizionare poi nell'anteprima"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "A reference image: a photo, a frame from a film…"
 msgstr "Un'immagine di riferimento: una foto, un fotogramma di un film…"
@@ -243,17 +243,9 @@ msgstr "Un'immagine di riferimento: una foto, un fotogramma di un film…"
 msgid "A report was saved here:"
 msgstr "Un rapporto è stato salvato qui:"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "A sky, the ground: corrected on the arrow side, with a soft transition"
-msgstr "Un cielo, il terreno: corretto dal lato della freccia, con una transizione morbida"
-
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "A sound is placed and moved by the moment it strikes, drawn on its waveform: the crack of a whip, the middle of a whoosh, the end of a riser. Unchecked: by its start."
 msgstr "Un suono si posiziona e si sposta in base al momento in cui colpisce, disegnato sulla forma d'onda: lo schiocco di una frusta, il centro di un whoosh, la fine di una salita. Deselezionato: in base all'inizio."
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "A strip, a frame"
-msgstr "Una striscia, una cornice"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "A sweeping, jet-plane whoosh."
@@ -282,6 +274,10 @@ msgstr "Circa {seconds} s del progetto alla qualità di anteprima ({quality})"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Above the high range"
 msgstr "Sopra l'intervallo alto"
+
+#: crates/rveg-core/src/window.rs
+msgid "Add"
+msgstr "Aggiungi"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Add a folder…"
@@ -383,6 +379,10 @@ msgstr "Aggiungi una musica a una traccia audio per montare a ritmo."
 msgid "Add output effect"
 msgstr "Aggiungi effetto di uscita"
 
+#: crates/rustyveg-app/src/window_overlay.rs
+msgid "Add point"
+msgstr "Aggiungi punto"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Add point here\tdouble-click"
 msgstr "Aggiungi punto qui\tdoppio clic"
@@ -426,10 +426,6 @@ msgstr "Aggiungi effetto traccia"
 #: crates/rustyveg-app/src/library.rs
 msgid "Add transition"
 msgstr "Aggiungi transizione"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Add vertex"
-msgstr "Aggiungi vertice"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Add video track"
@@ -659,6 +655,10 @@ msgstr "Un'altra parte dell'immagine"
 msgid "Another part of the picture on each beat: details of a photo"
 msgstr "Un'altra parte dell'immagine a ogni tempo: i dettagli di una foto"
 
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Another shape in the same place, with its keyframes and its tracking"
+msgstr "Un'altra forma nello stesso punto, con i suoi fotogrammi chiave e il suo tracking"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Another variation"
 msgstr "Un'altra variante"
@@ -722,6 +722,10 @@ msgstr "Attorno all'immagine, l'immagine stessa ingrandita e sfocata: per un vid
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Around the pivot"
 msgstr "Attorno al pivot"
+
+#: crates/rveg-core/src/path.rs
+msgid "Arrow"
+msgstr "Freccia"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Artistic"
@@ -1027,6 +1031,10 @@ msgstr "Veneziane"
 msgid "Blizzard"
 msgstr "Bufera di neve"
 
+#: crates/rveg-core/src/path.rs
+msgid "Blob"
+msgstr "Macchia"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transition.rs
 msgid "Block size"
 msgstr "Dimensione blocchi"
@@ -1138,6 +1146,10 @@ msgstr "Tendina con bordo"
 #: crates/rveg-video/src/transform.rs
 msgid "Both"
 msgstr "Entrambi"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Both areas"
+msgstr "Entrambe le aree"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Both clips get longer or shorter around the middle of the transition, with their own pictures; the rest of the timeline does not move"
@@ -1679,6 +1691,10 @@ msgstr "Fai clic sull'icona «fx» di un evento video, o sul pulsante FX di una 
 msgid "Click to fold or unfold"
 msgstr "Fai clic per comprimere o espandere"
 
+#: crates/rustyveg-app/src/masks.rs
+msgid "Click: a corner · Drag: a curve · First point or Enter: done · Backspace: undo the last point · Esc: cancel"
+msgstr "Clic: un angolo · Trascina: una curva · Primo punto o Invio: fine · Backspace: annulla l'ultimo punto · Esc: annulla"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Click: listen · double-click: place at the cursor · or drag onto the timeline"
 msgstr "Clic: ascolta · doppio clic: posiziona al cursore · o trascina sulla timeline"
@@ -1915,6 +1931,14 @@ msgstr "Colori"
 msgid "Columns"
 msgstr "Colonne"
 
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Combine"
+msgstr "Combina"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/layers_ui.rs
+msgid "Combine windows"
+msgstr "Combina finestre"
+
 #: crates/rveg-video/src/title.rs
 msgid "Comes in"
 msgstr "Entrata"
@@ -2070,6 +2094,16 @@ msgstr "Copia questo grading"
 #: crates/rveg-video/src/transform.rs
 msgid "Corner pin"
 msgstr "Ancoraggio angoli"
+
+#: crates/rustyveg-app/src/window_overlay.rs
+msgid "Corner point"
+msgid_plural "Corner points"
+msgstr[0] "Punto d'angolo"
+msgstr[1] "Punti d'angolo"
+
+#: crates/rustyveg-app/src/window_overlay.rs
+msgid "Corner points"
+msgstr "Punti d'angolo"
 
 #: crates/rveg-video/src/keying.rs crates/rveg-video/src/transform.rs
 msgid "Corner radius"
@@ -2423,9 +2457,15 @@ msgstr "Elimina livello"
 msgid "Delete marker"
 msgstr "Elimina marcatore"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/window_overlay.rs
 msgid "Delete point"
-msgstr "Elimina punto"
+msgid_plural "Delete {n} points"
+msgstr[0] "Elimina punto"
+msgstr[1] "Elimina {n} punti"
+
+#: crates/rustyveg-app/src/window_overlay.rs
+msgid "Delete points"
+msgstr "Elimina punti"
 
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
@@ -2509,7 +2549,7 @@ msgstr "Tessere in diagonale"
 msgid "Dialogue"
 msgstr "Dialoghi"
 
-#: crates/rveg-video/src/generate.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-core/src/path.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transition.rs
 msgid "Diamond"
 msgstr "Rombo"
 
@@ -2809,6 +2849,34 @@ msgstr "Disegna"
 msgid "Draw a region first (strip above the ruler, or I and O)"
 msgstr "Traccia prima una regione (striscia sopra il righello, o I e O)"
 
+#: crates/rustyveg-app/src/masks.rs
+msgid "Draw freehand"
+msgstr "Disegna a mano libera"
+
+#: crates/rustyveg-app/src/masks.rs
+msgid "Draw mask"
+msgstr "Disegna maschera"
+
+#: crates/rustyveg-app/src/masks.rs
+msgid "Draw window"
+msgstr "Disegna finestra"
+
+#: crates/rustyveg-app/src/masks.rs
+msgid "Draw with the pen"
+msgstr "Disegna con la penna"
+
+#: crates/rustyveg-app/src/masks.rs
+msgid "Drawing canceled"
+msgstr "Disegno annullato"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Draws a shape in the preview by hand, around the subject"
+msgstr "Disegna una forma a mano nell'anteprima, intorno al soggetto"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Draws a shape in the preview point by point: click for a corner, drag for a curve"
+msgstr "Disegna una forma punto per punto nell'anteprima: clic per un angolo, trascina per una curva"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Dream glow"
 msgstr "Bagliore onirico"
@@ -2989,7 +3057,7 @@ msgstr "Centro dell'effetto"
 msgid "Effect point"
 msgstr "Punto dell'effetto"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
 msgid "Effects"
 msgstr "Effetti"
 
@@ -3244,6 +3312,10 @@ msgstr "Esci"
 #: crates/rveg-video/src/animate.rs
 msgid "Exit animation"
 msgstr "Animazione di uscita"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Expand"
+msgstr "Espandi"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Explosion"
@@ -3789,6 +3861,14 @@ msgstr "Fotogrammi attorno"
 msgid "Free memory: {free} GB of {total} GB"
 msgstr "Memoria libera: {free} GB su {total} GB"
 
+#: crates/rveg-core/src/window.rs
+msgid "Free shape"
+msgstr "Forma libera"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Freehand"
+msgstr "Mano libera"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Freeze frame"
 msgstr "Fermo immagine"
@@ -4323,9 +4403,13 @@ msgstr "Colore della foschia"
 msgid "Hear / see one second at the cursor"
 msgstr "Ascolta / guarda un secondo al cursore"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-core/src/path.rs crates/rveg-video/src/transition.rs
 msgid "Heart"
 msgstr "Cuore"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Heart cut-out"
+msgstr "Ritaglio a cuore"
 
 #: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Heartbeat"
@@ -4355,7 +4439,7 @@ msgstr "Pioggia battente"
 msgid "Help translate…"
 msgstr "Aiuta a tradurre…"
 
-#: crates/rveg-video/src/optics.rs
+#: crates/rveg-core/src/path.rs crates/rveg-video/src/optics.rs
 msgid "Hexagon"
 msgstr "Esagono"
 
@@ -4431,6 +4515,10 @@ msgstr "Colpi"
 msgid "Hold"
 msgstr "Mantenimento"
 
+#: crates/rustyveg-app/src/masks.rs
+msgid "Hold the button and draw around the subject; let go to close the shape · Esc: cancel"
+msgstr "Tenete premuto il pulsante e disegnate intorno al soggetto; rilasciate per chiudere la forma · Esc: annulla"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Hollow letters"
 msgstr "Lettere cave"
@@ -4474,6 +4562,10 @@ msgstr "L'ampiezza dei movimenti"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
 msgstr "Quanto resta aperto l'otturatore mentre l'inquadratura si muove: 0%, nitido; 50%, come una cinepresa"
+
+#: crates/rveg-video/src/fx.rs
+msgid "How much of the picture stays visible around the shape"
+msgstr "Quanto dell'immagine resta visibile intorno alla forma"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
@@ -4620,8 +4712,8 @@ msgid "In the order they were added"
 msgstr "Nell'ordine di aggiunta"
 
 #: crates/rustyveg-app/src/layers_ui.rs
-msgid "In the preview: drag the window or its handles (size, rotation); polygon: drag a vertex, double-click an edge = new vertex, right-click = remove it."
-msgstr "Nell'anteprima: trascina la finestra o le sue maniglie (dimensione, rotazione); poligono: trascina un vertice, doppio clic su un lato = nuovo vertice, clic destro = rimuovilo."
+msgid "In the preview: drag a window or its handles (size, rotation). Free shape: drag its points; double-click its edge to add one, a point to make it round or sharp; Delete removes it."
+msgstr "Nell'anteprima: trascinate una finestra o le sue maniglie (dimensione, rotazione). Forma libera: trascinate i suoi punti; doppio clic sul bordo per aggiungerne uno, su un punto per arrotondarlo o farne un angolo; Canc lo elimina."
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "In the preview: this image left of the divider, the shot on the right"
@@ -4714,6 +4806,10 @@ msgstr "Interfaccia"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Interface sound"
 msgstr "Suono di interfaccia"
+
+#: crates/rveg-core/src/window.rs
+msgid "Intersect"
+msgstr "Interseca"
 
 #: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Invert"
@@ -4834,6 +4930,10 @@ msgstr "Tiene ogni picco sotto una soglia, senza clipping udibile."
 #: crates/rveg-audio/src/presets.rs
 msgid "Keeps only the lows, the highs or a band, or removes one frequency."
 msgstr "Tiene solo i bassi, gli acuti o una banda, oppure rimuove una frequenza."
+
+#: crates/rustyveg-app/src/masks.rs
+msgid "Keeps the part of the picture inside a shape: the tracks beneath show around it"
+msgstr "Mantiene la parte dell'immagine dentro una forma: intorno si vedono le tracce sottostanti"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Kept under the media, ready to be placed; then choose the next one (M)"
@@ -5208,8 +5308,8 @@ msgid "Like a bleach bypass print: muted colors, hard contrast, metallic look."
 msgstr "Come una stampa bleach bypass: colori smorzati, contrasto duro, aspetto metallico."
 
 #: crates/rustyveg-app/src/layers_ui.rs
-msgid "Limit the correction to an area; several windows add up"
-msgstr "Limita la correzione a un'area; più finestre si sommano"
+msgid "Limit the correction to an area; several windows are combined"
+msgstr "Limitano la correzione a un'area; più finestre si combinano"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Limiter"
@@ -5503,7 +5603,7 @@ msgstr "Marcatore"
 msgid "Markers (M)"
 msgstr "Marcatori (M)"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/masks.rs crates/rveg-video/src/cutout.rs
 msgid "Mask"
 msgstr "Maschera"
 
@@ -5585,7 +5685,7 @@ msgstr[1] "Abbina le {n} clip"
 msgid "Matching to “{name}”…"
 msgstr "Abbinamento a «{name}»…"
 
-#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
 msgid "Matte"
 msgstr "Maschera"
 
@@ -5596,6 +5696,10 @@ msgstr "Maschera di {track}, muta: {track} appare per intero"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Matte of {track}: hidden. Mute it to show {track} whole."
 msgstr "Maschera di {track}: nascosta. Rendila muta per mostrare {track} per intero."
+
+#: crates/rveg-video/src/fx.rs
+msgid "Matte: what is kept in white, to check the edge"
+msgstr "Maschera: ciò che resta in bianco, per controllare il bordo"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Maximum reduction"
@@ -5824,6 +5928,10 @@ msgstr "Sposta di un pixel a sinistra (in rifilatura: il bordo)"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Move one pixel right (when trimming: the edge)"
 msgstr "Sposta di un pixel a destra (in rifilatura: il bordo)"
+
+#: crates/rustyveg-app/src/window_overlay.rs
+msgid "Move points"
+msgstr "Sposta punti"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Move title"
@@ -6145,6 +6253,10 @@ msgstr "Nessuna regione: tracciane una (trascina nella striscia in alto, o I e O
 msgid "No room for a transition there"
 msgstr "Nessuno spazio per una transizione in quel punto"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "No shape yet: the whole picture shows. Choose one, or draw it in the preview."
+msgstr "Ancora nessuna forma: si vede tutta l'immagine. Sceglietene una o disegnatela nell'anteprima."
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No subtitles found in “{name}”"
 msgstr "Nessun sottotitolo trovato in «{name}»"
@@ -6377,6 +6489,10 @@ msgstr "Sulla timeline, al cursore del progetto, che poi va alla sua fine (A)"
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "Sulla timeline: doppio clic sulla linea verde per aggiungere un punto, trascina un punto per regolarlo, clic destro su un punto per la sua curva."
 
+#: crates/rustyveg-app/src/masks.rs
+msgid "One clip at a time: it is drawn over its picture"
+msgstr "Una clip alla volta: si disegna sulla sua immagine"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "One clip every 2 beats, trimmed at its end"
 msgstr "Una clip ogni 2 tempi, accorciata alla fine"
@@ -6397,10 +6513,6 @@ msgstr "Un intervallo veloce, il successivo al rallentatore"
 msgid "One more correction over the whole frame"
 msgstr "Un'ulteriore correzione su tutta l'immagine"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "One side of the frame, with a soft transition: the effect on the arrow side"
-msgstr "Un lato dell'immagine, con una transizione morbida: l'effetto dal lato della freccia"
-
 #: crates/rveg-engine/src/moves.rs
 msgid "One side, then the other"
 msgstr "Un lato, poi l'altro"
@@ -6420,6 +6532,10 @@ msgstr "Cambiano solo gli inviluppi, gli eventi restano bloccati. Trascina un re
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Only the shadows (below the low range)"
 msgstr "Solo le ombre (sotto l'intervallo basso)"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Only what they have in common"
+msgstr "Solo ciò che hanno in comune"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Opacity"
@@ -6580,6 +6696,10 @@ msgstr "Bianco in uscita"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Output: {hdr}, Rec.2020, 10-bit"
 msgstr "Uscita: {hdr}, Rec.2020, 10 bit"
+
+#: crates/rveg-video/src/cutout.rs
+msgid "Outside"
+msgstr "Esterno"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Over how long the camera's motion is smoothed: longer is steadier, shorter follows the moves more closely"
@@ -6781,6 +6901,10 @@ msgstr "Pausa a metà"
 msgid "Peak luminance: that of the mastering display. 1000 cd/m² is almost always right."
 msgstr "Luminanza di picco: quella del monitor di mastering. 1000 cd/m² va bene quasi sempre."
 
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Pen"
+msgstr "Penna"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs
 msgid "Pencil sketch"
 msgstr "Schizzo a matita"
@@ -6913,15 +7037,11 @@ msgstr "Posiziona il cursore all'interno di un evento selezionato"
 msgid "Place the cursor on a cut or in an overlap of two video clips, then double-click the transition"
 msgstr "Posiziona il cursore su un taglio o in una sovrapposizione di due clip video, poi fai doppio clic sulla transizione"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Place the window over the object at the cursor, then track it forward or backward: it follows the object through the shot."
-msgstr "Posiziona la finestra sull'oggetto al cursore, poi avvia il tracking in avanti o all'indietro: la finestra segue l'oggetto nell'inquadratura."
-
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Place the window over the subject at the cursor, then track it."
 msgstr "Posizionate la finestra sul soggetto al cursore, poi tracciatelo."
 
-#: crates/rustyveg-app/src/layers_ui.rs
+#: crates/rustyveg-app/src/window_overlay.rs
 msgid "Place window"
 msgstr "Posiziona finestra"
 
@@ -7008,10 +7128,6 @@ msgstr "Punti posizionati sulla tonalità {hue}°: trascina quello centrale nell
 #: crates/rveg-video/src/fx.rs
 msgid "Polka dots"
 msgstr "Fantasia a pois"
-
-#: crates/rveg-core/src/window.rs
-msgid "Polygon"
-msgstr "Poligono"
 
 #: crates/rveg-video/src/title.rs
 msgid "Pop"
@@ -7256,6 +7372,10 @@ msgstr "Avvicinamento"
 #: crates/rveg-video/src/transition.rs
 msgid "Push up"
 msgstr "Spinta in alto"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Pushes the edge outward, or inward (fraction of the frame height)"
+msgstr "Spinge il bordo verso l'esterno o l'interno (frazione dell'altezza dell'immagine)"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
@@ -7689,6 +7809,10 @@ msgstr "Rimuovi la foschia"
 msgid "Remove look"
 msgstr "Rimuovi look"
 
+#: crates/rustyveg-app/src/masks.rs
+msgid "Remove mask"
+msgstr "Rimuovi maschera"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Remove media"
 msgstr "Rimuovi media"
@@ -7760,10 +7884,6 @@ msgstr "Rimuovi velocità"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Remove velocity envelope"
 msgstr "Rimuovi inviluppo di velocità"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Remove vertex"
-msgstr "Rimuovi vertice"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Remove white"
@@ -7939,7 +8059,7 @@ msgstr "Restauro"
 msgid "Restore normal playback rate (×1)"
 msgstr "Ripristina velocità di riproduzione normale (×1)"
 
-#: crates/rveg-video/src/keying.rs
+#: crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
 msgid "Result"
 msgstr "Risultato"
 
@@ -8136,6 +8256,10 @@ msgstr "Infiltrazione di luce rosa"
 #: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Rotation"
 msgstr "Rotazione"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Round sticker"
+msgstr "Adesivo rotondo"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Rounded corners"
@@ -8533,9 +8657,13 @@ msgstr "Scosse"
 msgid "Shaky text"
 msgstr "Testo tremante"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Shape"
 msgstr "Forma"
+
+#: crates/rustyveg-app/src/masks.rs
+msgid "Shape drawn: drag its points to adjust it, double-click its edge to add one"
+msgstr "Forma disegnata: trascinate i suoi punti per regolarla, doppio clic sul bordo per aggiungerne uno"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Shape iris"
@@ -8585,7 +8713,7 @@ msgstr "Inquadratura"
 msgid "Shot {n}"
 msgstr "Inquadratura {n}"
 
-#: crates/rveg-video/src/keying.rs
+#: crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
 msgid "Show"
 msgstr "Mostra"
 
@@ -8741,6 +8869,14 @@ msgstr "Salta questa versione"
 msgid "Slam"
 msgstr "Colpo"
 
+#: crates/rveg-core/src/path.rs
+msgid "Slanted band"
+msgstr "Fascia inclinata"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Slanted cut-out"
+msgstr "Ritaglio inclinato"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Slapback echo"
 msgstr "Eco slapback"
@@ -8853,6 +8989,10 @@ msgstr "Stanza piccola"
 msgid "Small thumbnails"
 msgstr "Miniature piccole"
 
+#: crates/rveg-video/src/cutout.rs
+msgid "Smart edge"
+msgstr "Bordo intelligente"
+
 #: crates/rveg-audio/src/effects.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
 msgid "Smooth"
 msgstr "Morbida"
@@ -8864,6 +9004,16 @@ msgstr "Taglio fluido"
 #: crates/rveg-video/src/stabilize.rs
 msgid "Smooth motion"
 msgstr "Movimento fluido"
+
+#: crates/rustyveg-app/src/window_overlay.rs
+msgid "Smooth point"
+msgid_plural "Smooth points"
+msgstr[0] "Punto morbido"
+msgstr[1] "Punti morbidi"
+
+#: crates/rustyveg-app/src/window_overlay.rs
+msgid "Smooth points"
+msgstr "Punti morbidi"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Smooth the slow motion"
@@ -8932,6 +9082,10 @@ msgstr "Iride morbida"
 #: crates/rveg-video/src/generate.rs
 msgid "Soft light"
 msgstr "Luce soffusa"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Soft oval"
+msgstr "Ovale morbido"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Soft shadow"
@@ -9068,6 +9222,10 @@ msgstr "Scintillio"
 #: crates/rveg-video/src/particles.rs
 msgid "Sparkles"
 msgstr "Scintille"
+
+#: crates/rveg-core/src/path.rs
+msgid "Speech bubble"
+msgstr "Fumetto"
 
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Speed"
@@ -9217,9 +9375,13 @@ msgstr "Vetrata"
 msgid "Standard video, 8-bit: plays everywhere."
 msgstr "Video standard, 8 bit: riproducibile ovunque."
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-core/src/path.rs crates/rveg-video/src/transition.rs
 msgid "Star"
 msgstr "Stella"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Star cut-out"
+msgstr "Ritaglio a stella"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Start"
@@ -9440,6 +9602,10 @@ msgstr "Glitch leggero"
 #: crates/rveg-video/src/fx.rs
 msgid "Subtle vignette"
 msgstr "Vignettatura leggera"
+
+#: crates/rveg-core/src/window.rs
+msgid "Subtract"
+msgstr "Sottrai"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Success"
@@ -9665,13 +9831,21 @@ msgstr "L'intera traccia video della clip"
 msgid "The corrected image"
 msgstr "L'immagine corretta"
 
+#: crates/rustyveg-app/src/window_overlay.rs
+msgid "The curve passes through it without a break"
+msgstr "La curva vi passa senza spezzarsi"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "The cut at the cursor"
 msgstr "Il taglio al cursore"
 
+#: crates/rveg-video/src/fx.rs
+msgid "The edge settles on the outline of the subject, up to this far from the shape: draw it roughly around, then raise this. 0: the edge as drawn"
+msgstr "Il bordo si adatta al contorno del soggetto, fino a questa distanza dalla forma: disegnatela a grandi linee intorno, poi aumentate questo valore. 0: il bordo come disegnato"
+
 #: crates/rustyveg-app/src/inspector.rs
-msgid "The effect shows only inside the windows (they add up), or outside when inverted. Blur a face, brighten a sky, follow an object with tracking."
-msgstr "L'effetto appare solo dentro le finestre (si sommano), o fuori se invertite. Sfocare un volto, schiarire un cielo, seguire un oggetto con il tracking."
+msgid "The effect shows only inside the windows, or outside when inverted. Blur a face, brighten a sky, follow an object with tracking."
+msgstr "L'effetto si vede solo dentro le finestre, o fuori se invertite. Sfocate un volto, schiarite un cielo, seguite un oggetto con il tracking."
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "The file for “{name}”"
@@ -9883,6 +10057,10 @@ msgstr "L'intera immagine, in log (come esposizione e tinta combinate)"
 msgid "The whole picture"
 msgstr "Tutta l'immagine"
 
+#: crates/rustyveg-app/src/masks.rs
+msgid "The whole picture again"
+msgstr "Di nuovo tutta l'immagine"
+
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "The whole picture, after the tracks"
 msgstr "L'intera immagine, dopo le tracce"
@@ -9896,12 +10074,16 @@ msgid "The whole source, upright, at the output's proportions"
 msgstr "Tutta la sorgente, dritta, alle proporzioni dell’uscita"
 
 #: crates/rustyveg-app/src/layers_ui.rs
-msgid "The window follows what it surrounds (a face, an object): place it over it, then track it"
-msgstr "La finestra segue ciò che racchiude (un volto, un oggetto): posizionala sopra, poi avvia il tracking"
+msgid "The window follows what it surrounds (a face, an object): place it over it at the cursor, then track it forward or backward through the shot"
+msgstr "La finestra segue ciò che circonda (un volto, un oggetto): posizionatela sopra al cursore, poi tracciatelo in avanti o indietro nell'inquadratura"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The window goes back to its place, without the tracked motion"
 msgstr "La finestra torna al suo posto, senza il movimento tracciato"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "The windows above, minus this one"
+msgstr "Le finestre sopra, meno questa"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Then click in the preview on something that should be gray or white"
@@ -10344,6 +10526,10 @@ msgstr "Transizioni"
 #: crates/rveg-audio/src/effects.rs
 msgid "Tremolo"
 msgstr "Tremolo"
+
+#: crates/rveg-core/src/path.rs
+msgid "Triangle"
+msgstr "Triangolo"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Trim"
@@ -10981,6 +11167,10 @@ msgstr "Vento a sinistra"
 msgid "Wind upward"
 msgstr "Vento verso l'alto"
 
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Window shape"
+msgstr "Forma della finestra"
+
 #: crates/rustyveg-app/src/tracker.rs
 msgid "Window tracked over one frame."
 msgstr "Tracking della finestra su un fotogramma."
@@ -11022,6 +11212,10 @@ msgstr "Uscita a tendina"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "With audio"
 msgstr "Con audio"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "With the windows above it in the list"
+msgstr "Con le finestre sopra di essa nell'elenco"
 
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Without bars"
@@ -12215,6 +12409,12 @@ msgstr "«{name}» {value}"
 msgid "“{name}”: drag it to move it. Double-click: type its text"
 msgstr "«{name}»: trascinalo per spostarlo. Doppio clic: scrivi il testo"
 
+#: crates/rustyveg-app/src/masks.rs
+msgid "“{name}”: place it in the preview, its corner sizes it"
+msgid_plural "“{name}” on {n} clips: place it on each in the preview, its corner sizes it"
+msgstr[0] "“{name}”: posizionatela nell'anteprima, l'angolo ne cambia la dimensione"
+msgstr[1] "“{name}” su {n} clip: posizionatela su ognuna nell'anteprima, l'angolo ne cambia la dimensione"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}”: {width}×{height} image."
 msgstr "«{name}»: immagine {width}×{height}."
@@ -12490,7 +12690,7 @@ msgctxt "key"
 msgid "Ctrl"
 msgstr "Ctrl"
 
-#: crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/window_overlay.rs
 msgctxt "key"
 msgid "Delete"
 msgstr "Canc"

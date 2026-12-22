@@ -26,6 +26,7 @@ mod lang;
 mod library;
 mod layers_ui;
 mod looks_ui;
+mod masks;
 mod media_ui;
 mod mixer;
 mod moves_ui;
@@ -46,6 +47,7 @@ mod tools;
 mod tracker;
 mod update;
 mod waves;
+mod window_overlay;
 
 use eframe::egui;
 

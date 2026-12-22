@@ -3512,7 +3512,7 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
             ui.close();
         }
         let targets = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
-        if crate::moves_ui::menu(ui, st, &targets) || crate::rhythm::menu(ui, st, &targets) {
+        if crate::moves_ui::menu(ui, st, &targets) || crate::masks::menu(ui, st, &targets) || crate::rhythm::menu(ui, st, &targets) {
             ui.close();
         }
         ui.menu_button(tr!("Resample"), |ui| {
@@ -3549,7 +3549,7 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
                 if ui.button(tr(info.name)).clicked() {
                     st.doc.edit(n_("Add effect"), |p| {
                         if let Some(e) = edit::video_event_mut(p, id) {
-                            e.fx.push(PluginRef::with_defaults(info));
+                            e.fx.push(rveg_video::fx::ready_plugin(info));
                         }
                     });
                     ui.close();

@@ -324,7 +324,7 @@ fn menu(resp: &egui::Response, st: &mut State, id: Id, pc: &PanCrop, rect: CropR
             whole = Some(PanCrop { bars: if blurred { Bars::BLUR } else { Bars::Empty }, ..pc.clone() });
         }
         ui.separator();
-        if crate::moves_ui::menu(ui, st, &[id]) {
+        if crate::moves_ui::menu(ui, st, &[id]) || crate::masks::menu(ui, st, &[id]) {
             ui.close();
         }
         if ui.button(tr!("Open Pan/Crop…")).clicked() {

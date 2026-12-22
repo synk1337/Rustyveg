@@ -41,6 +41,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
         let ids = st.selection.clone();
         theme::flow(ui, |ui| {
             crate::moves_ui::menu(ui, st, &ids);
+            crate::masks::menu(ui, st, &ids);
             crate::rhythm::menu(ui, st, &ids);
         });
         None
@@ -158,7 +159,10 @@ fn specs_ui(ui: &mut egui::Ui, id: (&'static str, usize), specs: &[&rveg_core::P
     let mut changed = false;
     grid(ui, &format!("{}/{}", id.0, id.1), |ui| {
         for spec in specs {
-            theme::name(ui, i18n::tr(spec.label));
+            let name = theme::name(ui, i18n::tr(spec.label));
+            if let Some(tip) = rveg_video::fx::tip(id.0, spec.id) {
+                name.on_hover_text(i18n::tr(tip));
+            }
             // We work on a copy: displaying a setting never modifies the project (a missing
             // or corrupted value equals the default; it is only written if the user changes it).
             let stored = values.get(spec.id);
@@ -228,6 +232,10 @@ struct ChainTools<'a> {
     /// The effect mask adjusted in the preview ([`crate::app::State::fx_mask`]).
     mask: &'a mut Option<(FxTarget, usize, usize)>,
     tracking: &'a mut crate::tracker::Tracking,
+    /// The shape being drawn in the preview.
+    drawing: &'a mut Option<crate::masks::Drawing>,
+    /// What the preview shows of the picture.
+    seen: crate::window_overlay::Seen,
     /// A clip's chain: its start, and where its effects reach the framed picture.
     start: Time,
     framed_from: usize,
@@ -304,11 +312,16 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                 ui.data_mut(|d| d.insert_temp(open_id, open));
             }
             if open {
+                // The shapes of a mask come first: it is what it is for.
+                let owned = video && registry.video_fx(&fx.plugin).is_some_and(|f| f.owns_mask());
+                if let Some(tools) = tools.as_mut().filter(|_| owned) {
+                    changed |= mask_ui(ui, tools, fx, i, t, rate, true);
+                }
                 if video {
                     let dropper = tools.as_mut().map(|tools| Eyedropper { pick: &mut *tools.pick, target: tools.target, index: i });
                     changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, Some(rate), dropper);
-                    if let Some(tools) = tools.as_mut() {
-                        changed |= mask_ui(ui, tools, fx, i, t, rate);
+                    if let Some(tools) = tools.as_mut().filter(|_| !owned) {
+                        changed |= mask_ui(ui, tools, fx, i, t, rate, false);
                     }
                 } else if !info.params.is_empty() {
                     changed |= params_ui(ui, info, &mut fx.params, t, rate);
@@ -397,15 +410,20 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
 }
 
 /// The mask of effect `i`: a folding section (open once it has windows), whose windows are
-/// adjusted in the preview after one is chosen.
-fn mask_ui(ui: &mut egui::Ui, tools: &mut ChainTools, fx: &mut PluginRef, i: usize, t: Time, rate: FrameRate) -> bool {
+/// adjusted in the preview after one is chosen. `owned`: the shapes of the Mask effect, which is
+/// nothing without them, always unfolded.
+fn mask_ui(ui: &mut egui::Ui, tools: &mut ChainTools, fx: &mut PluginRef, i: usize, t: Time, rate: FrameRate, owned: bool) -> bool {
     let n = fx.mask.iter().filter(|w| w.enabled).count();
     let title = if n == 0 { tr!("Mask").to_owned() } else { trn!("Mask · {n} window", "Mask · {n} windows", n) };
     let target = tools.target;
     let active = tools.mask.is_some_and(|m| m.0 == target && m.1 == i);
     let mut changed = false;
-    if theme::subfold(ui, ("mask", target, i, n > 0), &title, n > 0) {
-        ui.label(theme::note(tr!("The effect shows only inside the windows (they add up), or outside when inverted. Blur a face, brighten a sky, follow an object with tracking.")));
+    if owned || theme::subfold(ui, ("mask", target, i, n > 0), &title, n > 0) {
+        if !owned {
+            ui.label(theme::note(tr!("The effect shows only inside the windows, or outside when inverted. Blur a face, brighten a sky, follow an object with tracking.")));
+        } else if fx.mask.is_empty() {
+            ui.label(theme::note(tr!("No shape yet: the whole picture shows. Choose one, or draw it in the preview.")));
+        }
         let mut selected = if active { tools.mask.map(|m| m.2) } else { None };
         let before = selected;
         let track = match target {
@@ -413,7 +431,9 @@ fn mask_ui(ui: &mut egui::Ui, tools: &mut ChainTools, fx: &mut PluginRef, i: usi
             FxTarget::Event(_) => Err(tr!("Motion tracking: on the effects that come before the framed picture (drop shadow, stroke).").to_owned()),
             _ => Err(tr!("Motion tracking: on the effects of a clip.").to_owned()),
         };
-        let mut cx = crate::layers_ui::WindowsCx { selected: &mut selected, first_by_default: active, tracking: &mut *tools.tracking, track, effect: true };
+        // Once framed, the picture is the frame.
+        let seen = if i < tools.framed_from { tools.seen } else { crate::window_overlay::Seen::ALL };
+        let mut cx = crate::layers_ui::WindowsCx { selected: &mut selected, first_by_default: active, tracking: &mut *tools.tracking, track, effect: true, cut: owned, seen, drawing: &mut *tools.drawing, goal: crate::masks::Goal::Effect(target, i) };
         changed = crate::layers_ui::windows_list(ui, &mut cx, &mut fx.mask, t, rate).is_some();
         if selected != before {
             *tools.mask = match selected {
@@ -1398,6 +1418,7 @@ pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
     let rt = st.rt.clone();
     let rate = st.doc.project.settings.frame_rate;
     let cursor = st.cursor;
+    let seen = crate::window_overlay::Seen::of(st, target);
     let p = &mut st.doc.project;
     let t_start = match target {
         FxTarget::Event(id) => edit::video_event(p, id).map_or(Time::ZERO, |e| e.start),
@@ -1450,6 +1471,8 @@ pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
         target,
         mask: &mut st.fx_mask,
         tracking: &mut st.tracking,
+        drawing: &mut st.masks.drawing,
+        seen,
         start,
         framed_from,
     });

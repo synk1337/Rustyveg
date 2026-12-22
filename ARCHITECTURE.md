@@ -323,8 +323,8 @@ same Pan/Crop, seen from the other side: in the panel one moves the frame on the
 picture in the frame. Without keyframes, the whole clip changes; with some, the one at the cursor.
 The windows of a color layer, the masks and the handles of a title come before it.
 
-**To do.** Bézier masks (Vegas's Mask tab), path smoothing (curved paths through the keyframes),
-2D/3D track motion.
+**To do.** Path smoothing (curved paths through the keyframes), 2D/3D track motion. (Vegas's
+Mask tab: the Mask effect, § 4.5.)
 
 ### 4.4 Transitions
 
@@ -477,14 +477,14 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 86 animatable effects: brightness/contrast, color corrector, black and white,
+**Done.** 87 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, hue and saturation, levels, channel mixer, photo filter, gradient map, keep one
 color, change color, noise reduction, skin smoothing, clarity, dehaze, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
 bloom, light rays, lens flare, light leak, chromatic aberration, lens distortion, twirl, bulge, waves,
 turbulent displace, mirror, kaleidoscope, 3D transform, corner pin, video wall, tile, little planet,
 magnifier, flip, gradient, fractal noise, grid, cells, sunburst, fill,
 film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
-edges, threshold, solarize, oil paint, watercolor, halftone, retro screen, pixel art, chroma key, luma key, crop, drop shadow, stroke, light wrap, frosted glass, vignette,
+edges, threshold, solarize, oil paint, watercolor, halftone, retro screen, pixel art, chroma key, luma key, mask, crop, drop shadow, stroke, light wrap, frosted glass, vignette,
 pixelate, procedural shake, particles, echo, choppy frame rate, strobe light, timecode, entrance, exit
 and looping animations, deflicker, dust and dead pixels, temporal noise reduction, patch, title. Chains on events,
 tracks, the output and adjustment clips.
@@ -554,17 +554,50 @@ its result replaces the picture it receives. It is stored with the effect's valu
 no effect declares, so old projects keep 100 %; the engine skips an effect at 0 %, and the GPU
 blends the picture kept before the effect with its result (`fx_mix`).
 
-Every effect can have a **mask** (`PluginRef::mask`): the color grade's windows (ellipse,
-rectangle, polygon, gradient, soft edge, inverted, animatable), moved to `rveg_core::window` so
-both share them. The effect shows only inside the windows, the strongest one winning where they
-overlap, and the Mix scales it (`fx::apply_masked`, `fx_mask_mix` on the GPU, which reads the
-windows packed by `MaskOp::pack` from the table). The windows live in the picture the effect
-receives: the source, which follows Pan/Crop, for a clip's effects; the frame for framed
-effects, track and output effects. The Effects panel lists them under the effect and the preview
-draws them with their handles; a clip effect's window can be **tracked** with the color grade's
-tracker (`WindowHost::Fx`), so a blurred face follows the face. Trimming and splitting a clip
-shift and split its masks' keyframes and tracks. In Premiere Pro and DaVinci Resolve, masks
-belong to the effect in the same way; Vegas only masks a whole clip (Pan/Crop's Mask tab).
+Every effect can have a **mask** (`PluginRef::mask`): the color grade's windows, in
+`rveg_core::window` so both share them. The effect shows only inside them, and the Mix scales it
+(`fx::apply_masked`, `fx_mask_mix` on the GPU, which reads the windows packed by `MaskOp::pack`
+from the table). The windows live in the picture the effect receives: the source, which follows
+Pan/Crop, for a clip's effects; the frame for framed effects, track and output effects. A clip
+effect's window can be **tracked** with the color grade's tracker (`WindowHost::Fx`), so a blurred
+face follows the face. Trimming, splitting and stretching a clip shift, split and stretch the
+keyframes and tracks of its masks. In Premiere Pro and DaVinci Resolve, masks belong to the effect
+in the same way; Vegas masks the whole clip, in Pan/Crop's Mask tab or with a separate effect.
+
+**Windows** (`rveg_core::window`, `rveg_core::path`). An ellipse, a rectangle, a gradient, or a
+**path**: points joined by straight lines or Bézier curves, each point smooth or a corner, flattened
+into short segments whose signed distance gives the edge. Nine ready shapes are such paths (triangle,
+diamond, hexagon, star, heart, arrow, speech bubble, slanted band, blob), so each of their points can
+be moved. The path has keyframes of its own (`Envelope<Path>`), set with those of the placement, so
+the interface shows a single row. Between two keys, points go from one place to the other; a path
+keeps the same points at each key: adding or removing one does it at every key, on the curve, so
+nothing jumps. Softness is centered on the edge; **expand** pushes the edge out or in by a distance.
+Windows are **combined** in the order of the list: each one adds to those above it (the strongest
+wins), is taken from them, or keeps what they have in common (`Join`).
+
+**The Mask effect** (`rveg_video::cutout`) keeps what is inside its windows and makes the rest
+transparent: the tracks beneath show, and a stroke or a shadow further down the chain follows the
+cut-out. It is also a clip command: right-click a clip or the preview > **Mask**, then a ready shape,
+the pen or freehand; the settings of what is outside (how much of it stays) and a black and white
+view to check the edge. Drawn over a picture zoomed by Pan/Crop, a ready shape is placed where the
+frame shows it (`window_overlay::Seen`).
+
+**Smart edge** (`cutout::settle`) is what a rough outline lacks. Up to a distance the user sets, the
+colors on both sides of the edge are averaged apart; each pixel then goes to the side its color is
+closest to, in proportion between the two, so hair and motion blur stay half transparent. Six passes,
+each starting from the edge the last one found, the first at the full distance, the last at a tenth
+of it, settle on the outline; where both sides look alike, the edge as drawn decides. There is no
+model to download and nothing to analyze: every frame is computed on its own (two blurs of reduced
+pictures per pass, on the GPU too: the `cut_*` kernels), so it follows a tracked or animated window
+by itself; it adds 1.5 to 2 ms to a Full HD frame (RTX 5070). Its limit is a subject of the same colors as its background.
+
+**Drawing in the preview** (`masks`, `window_overlay`). The **pen** puts a corner at each click and a
+curve at each drag, closes on the first point or with Enter, takes the last point back with
+Backspace. **Freehand** follows the pointer; the line is then reduced to a few smooth points
+(Schneider's curve fitting), so it is adjusted like any other. Afterwards: drag a point, a segment
+handle or the shape; double-click the edge to add a point, a point to make it round or sharp; a
+marquee or Shift chooses several, Delete removes them; Alt pulls the two handles of a point apart.
+The same tools serve the masks of every effect and the windows of the color layers.
 
 **Stabilization** (`rveg_video::stabilize`, `rveg_engine::analyze_camera`) belongs to the clip,
 in its Properties, as Premiere Pro's Warp Stabilizer does, and not to an effect as in Vegas. One
@@ -1054,11 +1087,11 @@ follows cuts and trims.
      - Mask refinement: blur (three box-blur passes, radius as a fraction of the height, so
        identical in the preview and the export), then black and white cleanup.
      - Inversion.
-   - **Done**: soft-edged windows: ellipse, rectangle, polygon and gradient (signed distance,
-     fixed-width edge).
+   - **Done**: soft-edged windows: ellipse, rectangle, gradient and free shapes (points and Bézier
+     curves, § 4.5; signed distance, fixed-width edge).
      - Units: the image height, from its center. A window therefore depends neither on the
        resolution of the preview nor on that of the source.
-     - Animatable, invertible, combined by maximum.
+     - Animatable, invertible, combined in order (add, subtract, intersect).
      - Placed with the mouse in the preview, through the clip's Pan/Crop.
    - **Done**: window motion tracking (`rveg_video::tracking`,
      `rveg_engine::track_window`, the editor's `tracker` module).
@@ -1089,7 +1122,7 @@ follows cuts and trims.
 5. **Correction layers** — **done**.
    - A stack under the primary correction, applied to the image already rendered (Rec.709).
    - Each layer has its own correction (wheels, adjustments, curves), an animatable opacity and a
-     mask: the qualifier × the union of the windows × the opacity.
+     mask: the qualifier × the windows combined × the opacity.
    - In series, a layer reads the result of the previous one. In parallel, it reads the same
      image, and the differences add up.
    - The grade's strength also scales the layers.
@@ -1306,7 +1339,9 @@ way of drawing (inside and under a keyed picture too, also at ½ preview), the e
 looping animations of every kind and curve with their motion blur, wipe and blur (on a zoomed
 Pan/Crop, also at ½ preview), the deflicker by regions and whole, dust and dead pixels (shown too),
 temporal noise reduction still and along the flow under a panning camera (masked and mixed too),
-the patch from another part, filled or half matched (also at ½ preview), the titles (plain,
+the patch from another part, filled or half matched (also at ½ preview), windows added, subtracted
+and intersected, a heart, an expanded edge, the Mask effect with its smart edge, its matte and part
+of the outside kept (mixed, and at ½ preview), the titles (plain,
 outlined on two lines, hollow and turned, glowing, soft and hard shadows, on a rounded background,
 under the picture, a character from another font, filled by a gradient, half off the frame, on a
 clip of their own; animated: typed with its cursor, letters popping outlined with a shadow, words
@@ -1406,7 +1441,7 @@ The order favors what you **feel** while using it (the timeline) as early as pos
 | 5 — done | **Color grading** (§ 4.6): exact pipeline and log / HDR camera spaces (Log C4, Apple Log, F-Log2…), 10-bit decoding, Color panel (wheels, adjustments, eyedropper, curves), scopes, before / after, LUTs, animation, secondary corrections (qualifier, windows), series / parallel layers, reference gallery, shot matching, window motion tracking, ready-made looks, 10-bit HDR10 PQ / HLG output | Complete color grading happens in Rustyveg. |
 | 6 — done (v1) | `wgpu` engine + WGSL port, GPU = CPU tests (§ 5.1): preview and export on the GPU, CPU fallback | Real-time 1080p preview and color grading (13 ms per frame versus 130). |
 | 7 — done (v1) | Black-box calibration against Vegas 2026 (§ 7): curves, frame-accurate velocity, default fades and crossfades, pan without Vegas's +6 dB, levels | Curves, fades and levels identical to the Vegas feel, without its flaws. |
-| 8 | Out-of-process CLAP/VST3/OFX plug-ins, optical flow, masks | Advanced uses. |
+| 8 | Out-of-process CLAP/VST3/OFX plug-ins (optical flow and masks are done) | Advanced uses. |
 
 Status as of December 18, 2026: the v0 editor works (Vegas-style timeline, multi-threaded preview
 with Draft → Best qualities, playback locked to the audio clock, inspector with generated controls,

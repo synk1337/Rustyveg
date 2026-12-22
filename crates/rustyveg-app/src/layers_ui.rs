@@ -2,22 +2,21 @@
 //! (opacity, serial / parallel, mask view), the HSL qualifier and the windows, which
 //! can also be placed with the mouse in the preview. The computation is in `rveg_video::secondary`.
 
-use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, Vec2, pos2, vec2};
+use eframe::egui::{self, Color32, Rect, RichText, Sense, Stroke, pos2, vec2};
 use rveg_core::i18n::n_;
-use rveg_core::{FrameRate, Time, tr, trn};
+use rveg_core::window::Join;
+use rveg_core::{Envelope, FrameRate, Time, tr, trn};
 use rveg_engine::{GradeSlot, Id, edit};
-use rveg_video::CropRect;
 use rveg_video::color::{ColorSpace, Grade};
-use rveg_video::secondary::{Layer, MaskStyle, MaskView, Qualifier, Window, WindowKind, WindowShape};
+use rveg_video::secondary::{Layer, MaskStyle, MaskView, Qualifier, Window, WindowKind};
 
 use crate::app::{FxTarget, State};
-use crate::color_ui::{Pick, color_target, float_row, grade_of, key_buttons, local_time, slider, slot};
+use crate::color_ui::{Pick, color_target, float_row, grade_of, key_buttons, slider};
 use crate::inspector::{half_frame, set_at};
+use crate::masks::{Drawing, Goal, Tool, shape_name, shape_tiles};
 use crate::tracker::{TrackRequest, TrackTarget, WindowHost};
+use crate::window_overlay::Seen;
 use crate::{icons, theme};
-
-const WINDOW_LINE: Color32 = Color32::from_rgb(235, 235, 240);
-const WINDOW_SELECTED: Color32 = theme::MARK;
 
 /// Displayed name of a layer.
 pub fn layer_name(l: &Layer, i: usize) -> String {
@@ -63,7 +62,10 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
         g.layers.push(match i {
             0 => Layer::default(),
             1 => Layer { qualifier: Some(Qualifier::default()), ..Layer::default() },
-            _ => Layer { windows: vec![Window::new(WindowKind::Ellipse)], ..Layer::default() },
+            _ => {
+                let seen = color_target(st).map_or(Seen::ALL, |target| Seen::of(st, target));
+                Layer { windows: vec![seen.place(Window::new(WindowKind::Ellipse))], ..Layer::default() }
+            }
         });
         st.color_layer = g.layers.len();
         st.color_window = (i == 2).then_some(0);
@@ -452,6 +454,13 @@ pub(crate) struct WindowsCx<'a> {
     pub track: Result<(Id, WindowHost, Time), String>,
     /// The windows of an effect's mask (texts).
     pub effect: bool,
+    /// They cut the picture out: new ones have a clean edge.
+    pub cut: bool,
+    /// Where new ones go.
+    pub seen: Seen,
+    /// The shape being drawn, and where it goes when it is for these windows.
+    pub drawing: &'a mut Option<Drawing>,
+    pub goal: Goal,
 }
 
 /// Adjusted window: the chosen one, otherwise the first (if `first_by_default`).
@@ -464,7 +473,9 @@ fn windows_ui(ui: &mut egui::Ui, st: &mut State, windows: &mut Vec<Window>, laye
         Some(FxTarget::Event(event)) => Ok((event, WindowHost::Layer(layer), edit::video_event(&st.doc.project, event).map_or(Time::ZERO, |e| e.start))),
         _ => Err(tr!("Motion tracking: on the color grade of a clip.").to_owned()),
     };
-    let mut cx = WindowsCx { selected: &mut st.color_window, first_by_default: true, tracking: &mut st.tracking, track, effect: false };
+    let target = color_target(st).unwrap_or(FxTarget::VideoOutput);
+    let (goal, seen) = (Goal::Layer(target, layer), Seen::of(st, target));
+    let mut cx = WindowsCx { selected: &mut st.color_window, first_by_default: true, tracking: &mut st.tracking, track, effect: false, cut: false, seen, drawing: &mut st.masks.drawing, goal };
     windows_list(ui, &mut cx, windows, t, rate)
 }
 
@@ -474,23 +485,32 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
     let mut changed = None;
     // An effect's mask has its own folding header.
     if !cx.effect {
-        ui.label(theme::strong(tr!("Windows"))).on_hover_text(tr!("Limit the correction to an area; several windows add up"));
+        ui.label(theme::strong(tr!("Windows"))).on_hover_text(tr!("Limit the correction to an area; several windows are combined"));
     }
     theme::flow(ui, |ui| {
-        for kind in WindowKind::ALL {
-            let tip = match (kind, cx.effect) {
-                (WindowKind::Ellipse, false) => tr!("A face, an object: the inside is corrected"),
-                (WindowKind::Ellipse, true) => tr!("A face, a license plate: the effect inside only (blur, pixelate…)"),
-                (WindowKind::Rectangle, _) => tr!("A strip, a frame"),
-                (WindowKind::Polygon, _) => tr!("A free shape: drag its vertices in the preview"),
-                (WindowKind::Gradient, false) => tr!("A sky, the ground: corrected on the arrow side, with a soft transition"),
-                (WindowKind::Gradient, true) => tr!("One side of the frame, with a soft transition: the effect on the arrow side"),
-            };
-            if ui.button(icons::with(icons::PLUS, kind.label())).on_hover_text(tip).clicked() {
-                windows.push(Window::new(kind));
-                *cx.selected = Some(windows.len() - 1);
-                changed = Some(n_("Add window"));
+        let shapes = ui.button(icons::with(icons::PLUS, tr!("Shape"))).on_hover_text(if cx.cut {
+            tr!("A ready shape, placed then in the preview")
+        } else if cx.effect {
+            tr!("A face, a license plate, a sky: the area of the effect, placed then in the preview")
+        } else {
+            tr!("A face, an object, a sky: the area to correct, placed then in the preview")
+        });
+        if let Some(shape) = egui::Popup::menu(&shapes).show(shape_tiles).and_then(|r| r.inner) {
+            windows.push(cx.seen.place(shape.window(cx.cut)));
+            *cx.selected = Some(windows.len() - 1);
+            changed = Some(n_("Add window"));
+        }
+        for (tool, icon, text, tip) in [
+            (Tool::Pen, icons::PEN, tr!("Pen"), tr!("Draws a shape in the preview point by point: click for a corner, drag for a curve")),
+            (Tool::Freehand, icons::LASSO, tr!("Freehand"), tr!("Draws a shape in the preview by hand, around the subject")),
+        ] {
+            let on = cx.drawing.as_ref().is_some_and(|d| d.goal == cx.goal && d.tool == tool);
+            if theme::switch(ui, icon, text, on).on_hover_text(tip).clicked() {
+                *cx.drawing = (!on).then(|| Drawing::new(tool, cx.goal));
             }
+        }
+        if !windows.is_empty() {
+            theme::help(ui, tr!("In the preview: drag a window or its handles (size, rotation). Free shape: drag its points; double-click its edge to add one, a point to make it round or sharp; Delete removes it."));
         }
     });
     let sel = chosen(cx, windows.len());
@@ -503,7 +523,7 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
             if ui.checkbox(&mut w.enabled, "").on_hover_text(tr!("Enable window")).changed() {
                 changed = Some(n_("Enable window"));
             }
-            let text = RichText::new(format!("{} {}", w.kind.label(), i + 1)).color(if chosen { theme::BRIGHT } else { theme::TEXT });
+            let text = RichText::new(format!("{} {}", shape_name(w), i + 1)).color(if chosen { theme::BRIGHT } else { theme::TEXT });
             // The inversion, the keyframes and the cross after it.
             if theme::heading_name(ui, text, 6).on_hover_text(tr!("Adjust it (handles in the preview)")).clicked() {
                 *cx.selected = Some(i);
@@ -512,7 +532,7 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
                 if theme::tool(ui, icons::CLOSE, tr!("Delete window")).clicked() {
                     remove = Some(i);
                 }
-                if key_buttons(ui, &mut w.shape, t, rate) {
+                if window_keys(ui, w, t, rate) {
                     changed = Some(n_("Animate window"));
                 }
                 if ui.checkbox(&mut w.invert, tr!("Invert")).on_hover_text(tr!("The outside of the window")).changed() {
@@ -523,8 +543,36 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
         if sel == Some(i) {
             let mut s = w.shape.value_at(t);
             let before = s;
-            let soft_max = if w.kind == WindowKind::Gradient { 2.0 } else { 0.6 };
-            plain_row(ui, tr!("Softness"), tr!("Width of the soft edge (fraction of the frame height)"), &mut s.soft, 0.0..=soft_max, if w.kind == WindowKind::Gradient { 0.5 } else { 0.08 }, 2);
+            let gradient = w.kind == WindowKind::Gradient;
+            theme::row(ui, tr!("Shape"), tr!("Another shape in the same place, with its keyframes and its tracking"), |ui| {
+                let button = ui.button(format!("{}  {}", shape_name(w), icons::CHEVRON_DOWN));
+                if let Some(shape) = egui::Popup::menu(&button).show(shape_tiles).and_then(|r| r.inner) {
+                    shape.give_to(w);
+                    s = w.shape.value_at(t);
+                    changed = Some(n_("Window shape"));
+                }
+            });
+            // The first one has nothing before it to be combined with.
+            if i > 0 || w.join != Join::Add {
+                theme::row(ui, tr!("Combine"), tr!("With the windows above it in the list"), |ui| {
+                    let options = Join::ALL.map(|j| {
+                        let tip = match j {
+                            Join::Add => tr!("Both areas"),
+                            Join::Subtract => tr!("The windows above, minus this one"),
+                            Join::Intersect => tr!("Only what they have in common"),
+                        };
+                        (j, j.label(), tip)
+                    });
+                    if theme::choice(ui, &mut w.join, &options) {
+                        changed = Some(n_("Combine windows"));
+                    }
+                });
+            }
+            let soft_max = if gradient { 2.0 } else { 0.6 };
+            plain_row(ui, tr!("Softness"), tr!("Width of the soft edge (fraction of the frame height)"), &mut s.soft, 0.0..=soft_max, if gradient { 0.5 } else { 0.08 }, 2);
+            if !gradient {
+                plain_row(ui, tr!("Expand"), tr!("Pushes the edge outward, or inward (fraction of the frame height)"), &mut s.grow, -0.2..=0.2, 0.0, 3);
+            }
             if theme::subfold(ui, ("window position", i), tr!("Exact position"), false) {
                 theme::flow(ui, |ui| {
                     let field = |ui: &mut egui::Ui, label: &str, v: &mut f32, speed: f64, suffix: &str| {
@@ -558,8 +606,18 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
         *cx.selected = None;
         changed = Some(n_("Delete window"));
     }
-    if !windows.is_empty() {
-        ui.label(theme::note(tr!("In the preview: drag the window or its handles (size, rotation); polygon: drag a vertex, double-click an edge = new vertex, right-click = remove it.")));
+    changed
+}
+
+/// The keyframes of a window: its place and, for a free shape, its points together.
+fn window_keys(ui: &mut egui::Ui, w: &mut Window, t: Time, rate: FrameRate) -> bool {
+    let changed = key_buttons(ui, &mut w.shape, t, rate);
+    if changed && w.kind == WindowKind::Polygon {
+        if w.shape.is_constant() {
+            w.path = Envelope::constant(w.path.value_at(t));
+        } else {
+            edit::add_key_keeping_value(&mut w.path, t);
+        }
     }
     changed
 }
@@ -577,7 +635,7 @@ fn tracking_ui(ui: &mut egui::Ui, cx: &mut WindowsCx, w: &mut Window, i: usize, 
     };
     let target = TrackTarget { event, host, window: i };
     let tracking = &mut *cx.tracking;
-    theme::row(ui, tr!("Tracking"), tr!("The window follows what it surrounds (a face, an object): place it over it, then track it"), |ui| tracking_buttons(ui, tracking, target));
+    theme::row(ui, tr!("Tracking"), tr!("The window follows what it surrounds (a face, an object): place it over it at the cursor, then track it forward or backward through the shot"), |ui| tracking_buttons(ui, tracking, target));
     theme::row(ui, "", "", |ui| {
         ui.checkbox(&mut tracking.allow.scale, tr!("Size")).on_hover_text(tr!("Also track zoom: the object moves closer or farther away"));
         ui.checkbox(&mut tracking.allow.rotation, tr!("Rotation")).on_hover_text(tr!("Also track the rotation of the object"));
@@ -586,13 +644,10 @@ fn tracking_ui(ui: &mut egui::Ui, cx: &mut WindowsCx, w: &mut Window, i: usize, 
             changed = Some(n_("Clear tracking"));
         }
     });
-    match &w.track {
-        Some(m) => {
-            let keys = m.keys();
-            let (a, b) = (keys[0].time, keys[keys.len() - 1].time);
-            note(ui, trn!("Tracked from {from} to {to} ({n} frame). It stays adjustable: moving it shifts it on top of the tracking.", "Tracked from {from} to {to} ({n} frames). It stays adjustable: moving it shifts it on top of the tracking.", keys.len(), from = rate.timecode(start + a), to = rate.timecode(start + b)));
-        }
-        None => note(ui, tr!("Place the window over the object at the cursor, then track it forward or backward: it follows the object through the shot.").into()),
+    if let Some(m) = &w.track {
+        let keys = m.keys();
+        let (a, b) = (keys[0].time, keys[keys.len() - 1].time);
+        note(ui, trn!("Tracked from {from} to {to} ({n} frame). It stays adjustable: moving it shifts it on top of the tracking.", "Tracked from {from} to {to} ({n} frames). It stays adjustable: moving it shifts it on top of the tracking.", keys.len(), from = rate.timecode(start + a), to = rate.timecode(start + b)));
     }
     changed
 }
@@ -634,7 +689,7 @@ fn track_button(ui: &mut egui::Ui, forward: bool, single: bool, tip: &str) -> bo
 }
 
 /// Adjusted window: the chosen one, otherwise the first.
-fn selected_window(st: &State, n: usize) -> Option<usize> {
+pub(crate) fn selected_window(st: &State, n: usize) -> Option<usize> {
     st.color_window.filter(|i| *i < n).or((n > 0).then_some(0))
 }
 
@@ -655,434 +710,6 @@ pub fn mask_view(st: &State, visible: bool) -> Option<(GradeSlot, MaskView)> {
         _ => GradeSlot::Output,
     };
     Some((slot, MaskView { layer, style }))
-}
-
-// ---------------------------------------------------------------------------------------------
-// Windows in the preview
-
-/// Mapping from the windows' coordinate frame (frame heights, from the center of the graded frame)
-/// to the screen: an affine transform (Pan/Crop included for a clip).
-#[derive(Clone, Copy)]
-pub(crate) struct Map {
-    o: Pos2,
-    /// Columns: images of (1, 0) and (0, 1).
-    a: Vec2,
-    b: Vec2,
-}
-
-impl Map {
-    /// An upright picture whose center is at `o` and which is `height` tall on screen.
-    pub(crate) fn upright(o: Pos2, height: f32) -> Map {
-        Map { o, a: vec2(height, 0.0), b: vec2(0.0, height) }
-    }
-
-    pub(crate) fn screen(&self, p: [f32; 2]) -> Pos2 {
-        self.o + self.a * p[0] + self.b * p[1]
-    }
-
-    /// Movement on screen → movement in the windows' coordinate frame.
-    fn delta(&self, d: Vec2) -> [f32; 2] {
-        let det = self.a.x * self.b.y - self.b.x * self.a.y;
-        if det.abs() < 1e-9 {
-            return [0.0, 0.0];
-        }
-        [(d.x * self.b.y - self.b.x * d.y) / det, (self.a.x * d.y - d.x * self.a.y) / det]
-    }
-
-    pub(crate) fn window(&self, p: Pos2) -> [f32; 2] {
-        self.delta(p - self.o)
-    }
-}
-
-/// Windows' coordinate frame of the target, in the preview's rectangle `img`.
-pub(crate) fn frame_map(st: &State, target: FxTarget, img: Rect) -> Option<Map> {
-    frame_map_in(st, target, img, true)
-}
-
-/// [`frame_map`]; `source`: for a clip, in its picture (before Pan/Crop), otherwise in the frame
-/// (the effects after a framed one).
-pub(crate) fn frame_map_in(st: &State, target: FxTarget, img: Rect, source: bool) -> Option<Map> {
-    let p = &st.doc.project;
-    let (w, h) = (p.settings.width as f64, p.settings.height as f64);
-    let normalized: Box<dyn Fn(f64, f64) -> (f64, f64)> = match target {
-        FxTarget::Event(id) if source => {
-            let e = edit::video_event(p, id)?;
-            let (sw, sh) = st.rt.video(e.media).size();
-            let (sw, sh) = (sw as f64, sh as f64);
-            let local = local_time(st, target);
-            let (rect, fit) = match &e.pan_crop {
-                Some(pc) => (pc.rect_at(local, (sw as u32, sh as u32), (p.settings.width, p.settings.height)), pc.fit()),
-                None => (CropRect::fit(sw as u32, sh as u32, w / h), rveg_video::Fit::KEEP),
-            };
-            let (sx, sy) = fit.scales(&rect, w, h);
-            let (sin, cos) = rect.rotation.to_radians().sin_cos();
-            Box::new(move |u, v| {
-                let (x, y) = (sw / 2.0 + u * sh - rect.center_x, sh / 2.0 + v * sh - rect.center_y);
-                let (dx, dy) = (x * cos + y * sin, -x * sin + y * cos);
-                ((dx * sx + w / 2.0) / w, (dy * sy + h / 2.0) / h)
-            })
-        }
-        _ => Box::new(move |u, v| ((w / 2.0 + u * h) / w, (h / 2.0 + v * h) / h)),
-    };
-    let screen = |u: f64, v: f64| {
-        let (nx, ny) = normalized(u, v);
-        pos2(img.left() + nx as f32 * img.width(), img.top() + ny as f32 * img.height())
-    };
-    let o = screen(0.0, 0.0);
-    Some(Map { o, a: screen(1.0, 0.0) - o, b: screen(0.0, 1.0) - o })
-}
-
-/// A window's local frame → the windows' coordinate frame.
-fn to_world(s: &WindowShape, l: [f32; 2]) -> [f32; 2] {
-    let (sin, cos) = s.angle.to_radians().sin_cos();
-    [s.x + l[0] * cos - l[1] * sin, s.y + l[0] * sin + l[1] * cos]
-}
-
-fn to_local(s: &WindowShape, p: [f32; 2]) -> [f32; 2] {
-    let (sin, cos) = s.angle.to_radians().sin_cos();
-    let (dx, dy) = (p[0] - s.x, p[1] - s.y);
-    [dx * cos + dy * sin, -dx * sin + dy * cos]
-}
-
-/// Outline of a window (windows' coordinate frame), enlarged by `grow` (to show the softness).
-pub(crate) fn outline(w: &Window, s: &WindowShape, grow: f32) -> Vec<[f32; 2]> {
-    let (a, b) = ((s.width * 0.5 + grow).max(0.002), (s.height * 0.5 + grow).max(0.002));
-    let local: Vec<[f32; 2]> = match w.kind {
-        WindowKind::Ellipse => (0..72).map(|k| k as f32 / 72.0 * std::f32::consts::TAU).map(|t| [t.cos() * a, t.sin() * b]).collect(),
-        WindowKind::Rectangle => vec![[-a, -b], [a, -b], [a, b], [-a, b]],
-        WindowKind::Polygon => {
-            let k = |v: f32, half: f32| if half > 1e-6 { v * (half + grow) / half } else { v };
-            w.points.iter().map(|p| [k(p[0] * s.width, s.width * 0.5), k(p[1] * s.height, s.height * 0.5)]).collect()
-        }
-        WindowKind::Gradient => vec![[grow, -4.0], [grow, 4.0]],
-    };
-    local.into_iter().map(|l| to_world(s, l)).collect()
-}
-
-fn inside(w: &Window, s: &WindowShape, p: [f32; 2]) -> bool {
-    let l = to_local(s, p);
-    let (a, b) = ((s.width * 0.5).max(1e-4), (s.height * 0.5).max(1e-4));
-    match w.kind {
-        WindowKind::Ellipse => (l[0] / a).powi(2) + (l[1] / b).powi(2) <= 1.0,
-        WindowKind::Rectangle => l[0].abs() <= a && l[1].abs() <= b,
-        WindowKind::Polygon => {
-            let pts: Vec<[f32; 2]> = w.points.iter().map(|q| [q[0] * s.width, q[1] * s.height]).collect();
-            let mut c = false;
-            let mut j = pts.len().wrapping_sub(1);
-            for i in 0..pts.len() {
-                let (pi, pj) = (pts[i], pts[j]);
-                if (pi[1] > l[1]) != (pj[1] > l[1]) && l[0] < (pj[0] - pi[0]) * (l[1] - pi[1]) / (pj[1] - pi[1]) + pi[0] {
-                    c = !c;
-                }
-                j = i;
-            }
-            c
-        }
-        WindowKind::Gradient => l[0].abs() < 0.03,
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Grab {
-    Move,
-    Width(f32),
-    Height(f32),
-    Rotate,
-    Vertex(usize),
-}
-
-/// Rotation handle and its attachment point: above the window, otherwise (outside the visible
-/// area `bounds`) below, to the right or to the left, otherwise near the center.
-fn rotate_handle(map: &Map, w: &Window, s: &WindowShape, bounds: Rect) -> (Pos2, Pos2) {
-    let at = |l: [f32; 2]| map.screen(to_world(s, l));
-    let centre = at([0.0, 0.0]);
-    if w.kind == WindowKind::Gradient {
-        // The gradient's arrow shows the corrected side.
-        return (centre, at([-0.15, 0.0]));
-    }
-    let (a, b) = (s.width * 0.5, s.height * 0.5);
-    let inner = bounds.shrink(8.0);
-    for edge in [[0.0, -b], [0.0, b], [a, 0.0], [-a, 0.0]] {
-        let anchor = at(edge);
-        let p = anchor + (anchor - centre).normalized() * 24.0;
-        if inner.contains(p) {
-            return (anchor, p);
-        }
-    }
-    (centre, centre + vec2(0.0, -30.0))
-}
-
-/// Handles of the chosen window, on screen.
-fn handles(map: &Map, w: &Window, s: &WindowShape, bounds: Rect) -> Vec<(Grab, Pos2)> {
-    let at = |l: [f32; 2]| map.screen(to_world(s, l));
-    let centre = at([0.0, 0.0]);
-    let mut out = vec![(Grab::Rotate, rotate_handle(map, w, s, bounds).1)];
-    match w.kind {
-        WindowKind::Gradient => {}
-        _ => {
-            let (a, b) = (s.width * 0.5, s.height * 0.5);
-            let top = at([0.0, -b]);
-            if w.kind == WindowKind::Polygon {
-                for (i, p) in w.points.iter().enumerate() {
-                    out.push((Grab::Vertex(i), at([p[0] * s.width, p[1] * s.height])));
-                }
-            } else {
-                out.push((Grab::Width(1.0), at([a, 0.0])));
-                out.push((Grab::Width(-1.0), at([-a, 0.0])));
-                out.push((Grab::Height(1.0), at([0.0, b])));
-                out.push((Grab::Height(-1.0), top));
-            }
-        }
-    }
-    out.push((Grab::Move, centre));
-    out
-}
-
-/// Windows of the adjusted layer, drawn on the preview `img` and movable with the mouse in
-/// the whole preview area `area` (handles may go outside the image). Returns whether it shows
-/// some.
-pub fn window_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) -> bool {
-    if st.pick.is_some() || st.color_layer == 0 {
-        return false;
-    }
-    let Some(target) = color_target(st) else { return false };
-    let Some(map) = frame_map(st, target, img) else { return false };
-    let layer = st.color_layer - 1;
-    let Some(mut g) = grade_of(&st.doc.project, target).cloned() else { return false };
-    let Some(l) = g.layers.get_mut(layer) else { return false };
-    if l.windows.is_empty() {
-        return false;
-    }
-    let t = local_time(st, target);
-    let tol = half_frame(st.doc.project.settings.frame_rate);
-    let mut sel = selected_window(st, l.windows.len());
-    let step = windows_overlay(ui, &map, &mut l.windows, &mut sel, t, tol, area, "fenetres de couche");
-    st.color_window = sel;
-    if let Some(step) = step
-        && let Some(s) = slot(&mut st.doc.project, target)
-    {
-        *s = Some(g);
-        st.live(step);
-    }
-    true
-}
-
-/// The mask of the effect adjusted in the Effects panel ([`State::fx_mask`]), drawn on the
-/// preview `img` and movable with the mouse, like a layer's windows.
-pub fn mask_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
-    let Some((target, index, window)) = st.fx_mask else { return };
-    if st.pick.is_some() || crate::inspector::fx_target(st) != Some(target) {
-        return;
-    }
-    // A clip's mask, while the preview shows that clip.
-    if let FxTarget::Event(id) = target
-        && !edit::video_event(&st.doc.project, id).is_some_and(|e| st.cursor >= e.start && st.cursor < e.end())
-    {
-        return;
-    }
-    let Some(chain) = crate::fx_library::chain_of_mut(&mut st.doc.project, target) else { return };
-    let mut chain = chain.clone();
-    let framed = matches!(target, FxTarget::Event(_)) && index >= rveg_engine::framed_from(&st.rt, &chain);
-    let Some(fx) = chain.get_mut(index) else { return };
-    if fx.mask.is_empty() {
-        return;
-    }
-    let Some(map) = frame_map_in(st, target, img, !framed) else { return };
-    let t = local_time(st, target);
-    let tol = half_frame(st.doc.project.settings.frame_rate);
-    let mut sel = Some(window.min(fx.mask.len() - 1));
-    let step = windows_overlay(ui, &map, &mut fx.mask, &mut sel, t, tol, area, "masque d'effet");
-    st.fx_mask = Some((target, index, sel.unwrap_or(0)));
-    if let Some(step) = step
-        && let Some(c) = crate::fx_library::chain_of_mut(&mut st.doc.project, target)
-    {
-        *c = chain;
-        st.live(step);
-    }
-}
-
-/// Draws `windows` with `map` and moves them with the mouse; `sel`: the chosen one. Returns the
-/// history step of a change.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Window], sel_io: &mut Option<usize>, t: Time, tol: Time, area: Rect, salt: &str) -> Option<&'static str> {
-    let map = *map;
-    let sel = *sel_io;
-    let painter = ui.painter_at(area);
-
-    // Path of the chosen window, if it is tracked.
-    if let Some(w) = sel.and_then(|i| windows.get(i)) {
-        if let Some(track) = &w.track {
-            let path: Vec<Pos2> = track.keys().iter().map(|k| map.screen(k.value.apply({
-                let s = w.shape.value_at(k.time);
-                [s.x, s.y]
-            }))).collect();
-            painter.add(egui::Shape::line(path.clone(), Stroke::new(1.0, theme::faded(WINDOW_SELECTED, 0.43))));
-            for p in path.iter().step_by(5) {
-                painter.circle_filled(*p, 1.5, theme::faded(WINDOW_SELECTED, 0.6));
-            }
-        }
-    }
-
-    // Outlines.
-    for (i, w) in windows.iter().enumerate() {
-        let s = w.shape_at(t);
-        let color = if sel == Some(i) { WINDOW_SELECTED } else { WINDOW_LINE };
-        let alpha = if w.enabled { 255 } else { 90 };
-        let color = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), alpha);
-        let closed = w.kind != WindowKind::Gradient;
-        let line = |pts: Vec<[f32; 2]>, stroke: Stroke| {
-            let pts: Vec<Pos2> = pts.into_iter().map(|p| map.screen(p)).collect();
-            if closed {
-                painter.add(egui::Shape::closed_line(pts, stroke));
-            } else {
-                painter.add(egui::Shape::line(pts, stroke));
-            }
-        };
-        // Shadow to stay legible on a light image.
-        line(outline(w, &s, 0.0), Stroke::new(3.0, Color32::from_black_alpha(110)));
-        line(outline(w, &s, 0.0), Stroke::new(1.5, color));
-        if s.soft > 0.002 {
-            let faint = Stroke::new(1.0, Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), alpha / 3));
-            line(outline(w, &s, s.soft * 0.5), faint);
-            line(outline(w, &s, -s.soft * 0.5), faint);
-        }
-        if w.kind == WindowKind::Gradient {
-            let (c, tip) = (map.screen(to_world(&s, [0.0, 0.0])), map.screen(to_world(&s, [-0.15, 0.0])));
-            painter.arrow(c, tip - c, Stroke::new(1.5, color));
-        }
-    }
-    if let Some(i) = sel {
-        let w = &windows[i];
-        let s = w.shape_at(t);
-        for (grab, p) in handles(&map, w, &s, area) {
-            match grab {
-                Grab::Rotate => {
-                    if w.kind != WindowKind::Gradient {
-                        painter.line_segment([rotate_handle(&map, w, &s, area).0, p], Stroke::new(1.0, WINDOW_SELECTED));
-                    }
-                    painter.circle(p, 5.0, theme::POPUP, Stroke::new(1.5, WINDOW_SELECTED));
-                }
-                Grab::Move => {
-                    painter.rect(Rect::from_center_size(p, vec2(9.0, 9.0)), 1.0, theme::POPUP, Stroke::new(1.5, WINDOW_SELECTED), egui::StrokeKind::Middle);
-                }
-                _ => {
-                    painter.circle(p, 4.5, WINDOW_SELECTED, Stroke::new(1.0, Color32::from_black_alpha(160)));
-                }
-            }
-        }
-    }
-
-    // Mouse.
-    let resp = ui.interact(area, ui.scope_id().with(salt), Sense::click_and_drag());
-    let id = resp.id.with("prise");
-    let mut grab: Option<(usize, Grab)> = ui.data(|d| d.get_temp::<Option<(usize, Grab)>>(id)).flatten();
-    let hit = |q: Pos2, windows: &[Window]| -> Option<(usize, Grab)> {
-        if let Some(i) = sel {
-            let w = &windows[i];
-            let s = w.shape_at(t);
-            if let Some((g, _)) = handles(&map, w, &s, area).into_iter().find(|(_, p)| p.distance(q) < 9.0) {
-                return Some((i, g));
-            }
-        }
-        let p = map.window(q);
-        // The chosen window first, then the others (the last one is on top).
-        let order = sel.into_iter().chain((0..windows.len()).rev());
-        order.into_iter().find(|i| inside(&windows[*i], &windows[*i].shape_at(t), p)).map(|i| (i, Grab::Move))
-    };
-    if let Some(q) = resp.hover_pos() {
-        if grab.is_none() {
-            match hit(q, windows) {
-                Some((_, Grab::Move)) => ui.ctx().set_cursor_icon(egui::CursorIcon::Move),
-                Some(_) => ui.ctx().set_cursor_icon(egui::CursorIcon::Grab),
-                None => {}
-            }
-        }
-    }
-    let mut changed = false;
-    if resp.drag_started() {
-        grab = ui.input(|i| i.pointer.press_origin()).and_then(|q| hit(q, windows));
-        if let Some((i, _)) = grab {
-            *sel_io = Some(i);
-        }
-    }
-    if resp.dragged() {
-        if let (Some((i, g)), Some(q)) = (grab, resp.interact_pointer_pos()) {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-            let w = &mut windows[i];
-            // We adjust the seen position (tracking included); the window keeps its place under the tracking.
-            let mut s = w.shape_at(t);
-            let d = map.delta(resp.drag_delta());
-            let p = map.window(q);
-            match g {
-                Grab::Move => {
-                    s.x += d[0];
-                    s.y += d[1];
-                }
-                Grab::Width(sign) => {
-                    let ld = to_local(&WindowShape { x: 0.0, y: 0.0, ..s }, d);
-                    s.width = (s.width + 2.0 * sign * ld[0]).max(0.01);
-                }
-                Grab::Height(sign) => {
-                    let ld = to_local(&WindowShape { x: 0.0, y: 0.0, ..s }, d);
-                    s.height = (s.height + 2.0 * sign * ld[1]).max(0.01);
-                }
-                Grab::Rotate => {
-                    // Relative rotation: the angle swept by the mouse around the center.
-                    let before = map.window(q - resp.drag_delta());
-                    let turn = |p: [f32; 2]| (p[1] - s.y).atan2(p[0] - s.x).to_degrees();
-                    let d = (turn(p) - turn(before) + 540.0).rem_euclid(360.0) - 180.0;
-                    s.angle = (s.angle + d + 540.0).rem_euclid(360.0) - 180.0;
-                }
-                Grab::Vertex(k) => {
-                    let lp = to_local(&s, p);
-                    if let Some(v) = w.points.get_mut(k) {
-                        *v = [lp[0] / s.width.max(1e-4), lp[1] / s.height.max(1e-4)];
-                    }
-                }
-            }
-            if s != w.shape_at(t) {
-                let base = w.motion_at(t).inverse().shape(&s);
-                set_at(&mut w.shape, t, tol, base);
-            }
-            changed = true;
-        }
-    }
-    if resp.drag_stopped() {
-        grab = None;
-    }
-    ui.data_mut(|d| d.insert_temp(id, grab));
-    // Polygon: double-click on a side = new vertex; right-click on a vertex = remove it.
-    let mut step: Option<&'static str> = None;
-    if let (Some(i), Some(q)) = (sel, resp.interact_pointer_pos().or(resp.hover_pos())) {
-        let w = &mut windows[i];
-        if w.kind == WindowKind::Polygon {
-            let s = w.shape_at(t);
-            let screen: Vec<Pos2> = w.points.iter().map(|p| map.screen(to_world(&s, [p[0] * s.width, p[1] * s.height]))).collect();
-            if resp.secondary_clicked() && w.points.len() > 3 {
-                if let Some(k) = screen.iter().position(|p| p.distance(q) < 9.0) {
-                    w.points.remove(k);
-                    step = Some(n_("Remove vertex"));
-                }
-            } else if resp.double_clicked() {
-                let n = screen.len();
-                let best = (0..n)
-                    .map(|k| {
-                        let (a, b) = (screen[k], screen[(k + 1) % n]);
-                        let ab = b - a;
-                        let u = ((q - a).dot(ab) / ab.length_sq().max(1e-6)).clamp(0.0, 1.0);
-                        (k, (a + ab * u).distance(q))
-                    })
-                    .min_by(|x, y| x.1.total_cmp(&y.1));
-                if let Some((k, dist)) = best.filter(|(_, d)| *d < 10.0) {
-                    let lp = to_local(&s, map.window(q));
-                    w.points.insert(k + 1, [lp[0] / s.width.max(1e-4), lp[1] / s.height.max(1e-4)]);
-                    let _ = dist;
-                    step = Some(n_("Add vertex"));
-                }
-            }
-        }
-    }
-    (changed || step.is_some()).then(|| step.unwrap_or(n_("Place window")))
 }
 
 /// Eyedropper in a layer: the preview showed the image entering it, so the clicked color is

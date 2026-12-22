@@ -616,9 +616,9 @@ impl PanCropEditor {
     #[allow(clippy::too_many_arguments)]
     fn subject(&mut self, ui: &mut egui::Ui, pc: &PanCrop, local: Time, tolerance: Time, canvas: Rect, (center, height): (Pos2, f32), src: (u32, u32), ch: &mut Change) {
         let Some(mut follow) = pc.follow.clone() else { return };
-        let map = crate::layers_ui::Map::upright(center, height);
+        let map = crate::window_overlay::Map::upright(center, height);
         let mut chosen = Some(0);
-        if crate::layers_ui::windows_overlay(ui, &map, std::slice::from_mut(&mut follow.window), &mut chosen, local, tolerance, canvas, "pancrop subject").is_some() {
+        if crate::window_overlay::windows_overlay(ui, &map, std::slice::from_mut(&mut follow.window), &mut chosen, &mut Default::default(), local, tolerance, canvas, egui::Id::unique("pancrop subject")).is_some() {
             let placed = follow.window.track.is_none();
             let mut p = PanCrop { follow: Some(follow), ..pc.clone() };
             if placed {
@@ -1151,8 +1151,7 @@ fn following(pc: &PanCrop, rect: CropRect, src: (u32, u32), out_aspect: f64) -> 
         y: ((seen.center_y - src.1 as f64 / 2.0) / h) as f32,
         width: (0.35 * size) as f32,
         height: (0.45 * size) as f32,
-        angle: 0.0,
-        soft: 0.0,
+        ..WindowShape::default()
     });
     p.follow = Some(follow);
     p
@@ -1217,7 +1216,7 @@ pub fn automate(st: &mut State, id: Id, window: &[f32]) {
     if let [x, y, width, height] = *window {
         pc = following(&pc, pc.rect_at(local, src, out), src, out.0 as f64 / out.1 as f64);
         if let Some(f) = &mut pc.follow {
-            f.window.shape = Envelope::constant(WindowShape { x, y, width, height, angle: 0.0, soft: 0.0 });
+            f.window.shape = Envelope::constant(WindowShape { x, y, width, height, angle: 0.0, soft: 0.0, ..WindowShape::default() });
         }
         pc.center_on_subject(src);
         let target = crate::tracker::TrackTarget { event: id, host: crate::tracker::WindowHost::Frame, window: 0 };
