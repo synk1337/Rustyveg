@@ -632,6 +632,15 @@ impl PanCropEditor {
         }
     }
 
+    /// Whether keyframes of the "Position" lane are selected.
+    pub fn any_key_selected(&self) -> bool {
+        self.keys.any_selected()
+    }
+
+    pub fn select_no_key(&mut self) {
+        self.keys.select_none();
+    }
+
     /// Delete: the keyframes selected in the panel, if it shows some (else `false`, and the
     /// selected clips are deleted). The last one left keeps the frame at the cursor.
     pub fn delete_selected_keys(&mut self, st: &mut State) -> bool {

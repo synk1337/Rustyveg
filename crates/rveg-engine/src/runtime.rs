@@ -221,6 +221,11 @@ impl Runtime {
         video.or_else(|| e.audio.as_ref().and_then(|a| a.duration()))
     }
 
+    /// Whether the media is the same picture at every instant (photo, title, plain color).
+    pub fn is_still(&self, id: Id) -> bool {
+        self.entries.get(&id).filter(|e| e.error.is_none()).and_then(|e| e.video.as_ref()).is_some_and(|v| v.is_still())
+    }
+
         /// Native size and frame rate of a media's picture (file or generator).
     pub fn video_format(&self, id: Id) -> Option<(u32, u32, FrameRate)> {
         let e = self.entries.get(&id).filter(|e| e.error.is_none())?;

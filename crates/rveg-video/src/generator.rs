@@ -21,6 +21,10 @@ pub trait VideoSource: Debug + Send + Sync {
     fn frame_rate(&self) -> FrameRate;
     /// Media duration; `None` for an endless generator.
     fn duration(&self) -> Option<Time>;
+    /// The same picture at every instant (photo, title, plain color): it has no start and no end.
+    fn is_still(&self) -> bool {
+        false
+    }
     /// Frame number `index`, without depending on the previous frames.
     fn frame(&self, index: i64) -> Frame;
     /// Frame number `index`, about to be reduced to `size`: a decoder can read it smaller than
@@ -60,6 +64,9 @@ pub struct SolidColor {
 }
 
 impl VideoSource for SolidColor {
+    fn is_still(&self) -> bool {
+        true
+    }
     fn size(&self) -> (u32, u32) {
         (self.width, self.height)
     }
@@ -81,6 +88,9 @@ pub struct StillImage {
 }
 
 impl VideoSource for StillImage {
+    fn is_still(&self) -> bool {
+        true
+    }
     fn size(&self) -> (u32, u32) {
         self.image.size()
     }
@@ -103,6 +113,9 @@ pub struct Transparent {
 }
 
 impl VideoSource for Transparent {
+    fn is_still(&self) -> bool {
+        true
+    }
     fn size(&self) -> (u32, u32) {
         (self.width, self.height)
     }
@@ -136,6 +149,9 @@ impl TextCard {
 }
 
 impl VideoSource for TextCard {
+    fn is_still(&self) -> bool {
+        true
+    }
     fn size(&self) -> (u32, u32) {
         self.image.size()
     }

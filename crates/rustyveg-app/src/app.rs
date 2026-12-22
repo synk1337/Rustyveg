@@ -36,6 +36,7 @@ use crate::update::{self, Updater};
 use crate::{icons, inspector, keys, panels};
 
 mod commands;
+pub use commands::claim_clipboard;
 
 /// What can be dragged from the panels onto the timeline.
 #[derive(Clone, Debug)]
@@ -157,6 +158,8 @@ pub struct State {
     pub masks: crate::masks::Masks,
     /// Keyboard trimming (numpad 7 / 9, [ / ]): the event and its edge (`true`: the start).
     pub trim_edge: Option<(Id, bool)>,
+    /// The transitions picked on the timeline, and the one copied.
+    pub transitions: crate::transition_ui::Picked,
     /// Transitions library: favorites, presets, thumbnails (kept from one project to the next).
     pub library: crate::library::Library,
     /// Video FX library: favorites, presets, thumbnails, the effect shown in the preview.
@@ -239,6 +242,7 @@ impl State {
             audio_library: Default::default(),
             sounds: Default::default(),
             audition: None,
+            transitions: Default::default(),
             fx_clipboard: Vec::new(),
             audio_fx_clipboard: Vec::new(),
             tool: Tool::Normal,
@@ -762,7 +766,7 @@ impl App {
     /// (adjusted window), `trackfwd`, `trackback`, `trackone` (track that window), `mask`,
     /// `matte` (mask view), `curve:N`; transitions: `transitions` (library tab), `tsearch:TEXT`,
     /// `tfav:KEY` (favorite), `split` (the selection at the cursor), `tapply:KEY` (a library tile
-    /// at the cursor), `tdefault:KEY` (the default transition), `tadd` (what T does); video FX:
+    /// at the cursor), `tdefault:KEY` (the default transition), `tadd` (what T does), `tdraw:`, `tpick:`; video FX:
     /// `effects` (library tab), `fxsearch:TEXT`, `fxfav:KEY`, `fxsample` (thumbnails on the sample
     /// picture), `fxhover:KEY` (the preview shows a tile), `fxapply:KEY` (what a double-click on
     /// it does), `fxgen:KEY` (a generator dropped on the selected video track at the cursor);
@@ -992,6 +996,20 @@ impl App {
                 "tapply" => crate::library::apply_key(&mut self.st, v),
                 "tdefault" => self.st.library.set_default(v),
                 "tadd" => crate::library::add_default(&mut self.st),
+                // tdraw:FAMILY, a different transition on each cut; tpick:N, the N-th of the first
+                // video track (tpick:all, every one); tcopy, tpaste.
+                "tdraw" => crate::library::draw_key(&mut self.st, v),
+                "tpick" => {
+                    let p = &self.st.doc.project;
+                    let all: Vec<Id> = p.video_tracks.iter().flat_map(|t| &t.events).map(|e| e.id).filter(|id| rveg_engine::transitions::overlap_of(p, *id).is_some()).collect();
+                    self.st.pick_transitions(if v == "all" { all } else { all.get(n).copied().into_iter().collect() });
+                }
+                "tcopy" => {
+                    if let Some(o) = self.st.picked_transitions().first() {
+                        crate::transition_ui::copy(&mut self.st, ctx, o);
+                    }
+                }
+                "tpaste" => crate::transition_ui::paste(&mut self.st),
                 "effects" => self.st.show_tab(Tab::Effects),
                 "fxsearch" => self.st.fx_library.search_for(v),
                 "fxfav" => self.st.fx_library.shelf.favorite(v),
@@ -1610,6 +1628,12 @@ impl App {
         if self.st.trim_edge.is_some_and(|(id, _)| edit::locate(p, id).is_none()) {
             self.st.trim_edge = None;
         }
+        // A transition picked, or keyframes in a panel: Delete acts on one or the other.
+        if self.st.settle_transitions(self.pancrop.any_key_selected() || self.st.fx_keys.any_selected()) {
+            self.pancrop.select_no_key();
+            self.st.fx_keys.select_none();
+        }
+        let p = &self.st.doc.project;
         if self.st.pancrop.is_some_and(|id| edit::video_event(p, id).is_none()) {
             self.st.pancrop = None;
         }
@@ -2596,7 +2620,10 @@ const MOUSE_HELP: &[&[&str]] = &[
         n_("Media: move the mouse over a thumbnail to skim through it; click it to open it in the source viewer; Ctrl or Shift + click: several"),
         n_("source viewer: I and O choose what is taken, M keeps that part aside, A places it at the cursor (Shift+A inserts it, E adds it at the end), Shift+Space plays it, Esc goes back to the project"),
     ],
-    &[n_("Transition: overlap two events (crossfade); another effect: drag it from the panel onto them")],
+    &[
+        n_("Transition: overlap two events (crossfade); another effect: drag it from the panel onto them"),
+        n_("its handle, at the bottom of the overlap: drag = move it, its ends = longer or shorter, Delete = a cut again, Ctrl+C / Ctrl+V = the same on other cuts"),
+    ],
     &[
         n_("Fade or transition curve: right-click inside it (linear, fast, slow, smooth, sharp)"),
         n_("by default, like Vegas: smooth for video; audio: fast for fade-in, slow for fade-out, fast crossfade"),

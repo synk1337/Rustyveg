@@ -54,6 +54,7 @@ mod thumbs;
 mod timeline;
 mod tools;
 mod tracker;
+mod transition_ui;
 mod update;
 mod user_file;
 mod waves;

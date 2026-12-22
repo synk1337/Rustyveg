@@ -192,6 +192,18 @@ msgstr "복사본 간격"
 msgid "A different move for each"
 msgstr "클립마다 다른 움직임"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "A different one for each"
+msgstr "각각 다르게"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "A different transition on each cut"
+msgstr "컷마다 다른 전환"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "A different transition on each cut. Again: another draw"
+msgstr "컷마다 다른 전환. 다시: 다른 조합"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A face, a license plate, a sky: the area of the effect, placed then in the preview"
 msgstr "얼굴, 번호판, 하늘: 효과를 줄 영역이며 미리 보기에서 배치합니다"
@@ -243,6 +255,11 @@ msgstr "제트기처럼 휩쓰는 소리."
 #: crates/rveg-audio/src/presets.rs
 msgid "A swirling, sweeping tone."
 msgstr "소용돌이치며 휩쓰는 소리."
+
+#: crates/rustyveg-app/src/library.rs
+msgid "A transition on {n} cut"
+msgid_plural "A different transition on each of {n} cuts: once more for another draw"
+msgstr[0] "컷 {n}개에 각각 다른 전환을 적용함: 다시 하면 다른 조합"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "A window appears on the picture: place it over a face or an object, then track it. The frame goes with it, whatever its size and its keyframes."
@@ -698,6 +715,11 @@ msgstr "비디오 출력에 적용"
 msgid "Apply to the video track"
 msgstr "비디오 트랙에 적용"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "Apply to {n} selected transition"
+msgid_plural "Apply to {n} selected transitions"
+msgstr[0] "선택한 전환 {n}개에 적용"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Arcade monitor"
 msgstr "아케이드 모니터"
@@ -881,6 +903,14 @@ msgstr "BPM"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Back and forth"
 msgstr "왕복"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Back to a cut, in the middle of the crossfade"
+msgstr "크로스페이드 가운데에서 다시 컷으로"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Back to a cut, in the middle of the transition"
+msgstr "전환 가운데에서 다시 컷으로"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Back to the Normal edit tool"
@@ -2128,6 +2158,10 @@ msgstr "이 효과 복사"
 msgid "Copy this grade"
 msgstr "이 그레이딩 복사"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Copy transition"
+msgstr "전환 복사"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Corner pin"
 msgstr "코너 핀"
@@ -2237,7 +2271,7 @@ msgstr "십자"
 msgid "Cross process"
 msgstr "크로스 프로세스"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/transition_ui.rs crates/rveg-video/src/transition.rs
 msgid "Crossfade"
 msgstr "크로스페이드"
 
@@ -2466,6 +2500,10 @@ msgid "Delete all"
 msgstr "모두 삭제"
 
 #: crates/rustyveg-app/src/timeline.rs
+msgid "Delete crossfade"
+msgstr "크로스페이드 삭제"
+
+#: crates/rustyveg-app/src/timeline.rs
 msgid "Delete envelope points"
 msgstr "엔벨로프 포인트 삭제"
 
@@ -2550,6 +2588,10 @@ msgstr "이 트랙 삭제"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete track"
 msgstr "트랙 삭제"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Delete transition"
+msgstr "전환 삭제"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Delete window"
@@ -2877,6 +2919,14 @@ msgstr "타임라인 가장자리 쪽으로 드래그: 스크롤됩니다 (멀�
 #: crates/rustyveg-app/src/pitch.rs
 msgid "Drag: by semitones · type a number for anything in between"
 msgstr "드래그: 반음 단위 · 중간 값은 숫자를 입력"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: longer or shorter, around its middle"
+msgstr "드래그: 가운데를 기준으로 길게 또는 짧게"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: move it along the cut · click: its settings · double-click: play it · right-click: more"
+msgstr "드래그: 컷을 따라 이동 · 클릭: 설정 · 더블 클릭: 재생 · 오른쪽 클릭: 더 보기"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag: move · edges: trim · Ctrl + edge: time stretch · Alt: slip · Ctrl + Alt: slide. The arrow on the right gives the other modes."
@@ -6088,6 +6138,10 @@ msgstr "포인트 이동"
 msgid "Move title"
 msgstr "제목 이동"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Move transition"
+msgstr "전환 이동"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move up (applied earlier)"
 msgstr "위로 이동 (먼저 적용)"
@@ -6684,6 +6738,26 @@ msgstr "타임라인의 프로젝트 커서 위치에 놓고, 커서는 그 끝�
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "타임라인에서: 초록색 선을 더블클릭하여 포인트 추가, 포인트를 드래그하여 조정, 포인트를 우클릭하여 커브 선택."
 
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} cut of the project"
+msgid_plural "On {n} cuts of the project"
+msgstr[0] "프로젝트의 컷 {n}개"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} cut of the selected clips"
+msgid_plural "On {n} cuts of the selected clips"
+msgstr[0] "선택한 클립의 컷 {n}개"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} cut of the track “{name}”"
+msgid_plural "On {n} cuts of the track “{name}”"
+msgstr[0] "“{name}” 트랙의 컷 {n}개"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} selected transition"
+msgid_plural "On {n} selected transitions"
+msgstr[0] "선택한 전환 {n}개"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "On: each change makes a keyframe at the cursor, and the start stays as you set it. Off: one frame for the whole clip, the one at the cursor."
 msgstr "켜짐: 바꿀 때마다 커서 위치에 키프레임이 생기고, 시작 부분은 설정한 그대로 유지됩니다. 꺼짐: 커서 위치의 프레임 하나를 클립 전체에 씁니다."
@@ -6873,10 +6947,6 @@ msgstr "원래 피치"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
 msgstr "다른 패널"
-
-#: crates/rustyveg-app/src/timeline.rs
-msgid "Other transition: drag it here from the “Transitions” panel"
-msgstr "다른 전환: “전환” 패널에서 여기로 드래그하세요"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Out of focus"
@@ -7125,6 +7195,10 @@ msgstr "여기에 프레임 붙여넣기"
 msgid "Paste the speed curve"
 msgstr "속도 곡선 붙여넣기"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Paste transition"
+msgstr "전환 붙여넣기"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
 msgstr "파스텔 모서리"
@@ -7333,7 +7407,7 @@ msgstr "재생 / 정지 (입력 중에도)"
 msgid "Play from the start (of the region when looping)"
 msgstr "처음부터 재생 (반복 재생 시 구간의 처음부터)"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Play the transition, with half a second before and after"
 msgstr "전후 0.5초를 포함해 전환 재생"
 
@@ -7469,7 +7543,7 @@ msgstr "프리셋"
 msgid "Presets · {name}"
 msgstr "프리셋 · {name}"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Preview"
 msgstr "미리 보기"
 
@@ -8301,6 +8375,10 @@ msgstr "소리 바꾸기"
 msgid "Replace the sound of the selected clip"
 msgstr "선택한 클립의 소리 바꾸기"
 
+#: crates/rustyveg-app/src/transition_ui.rs
+msgid "Replace with"
+msgstr "바꾸기"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Replicate"
 msgstr "복제"
@@ -8408,10 +8486,6 @@ msgstr "역재생 임팩트"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Revert to a plain fade"
 msgstr "일반 페이드로 되돌리기"
-
-#: crates/rustyveg-app/src/timeline.rs
-msgid "Revert to crossfade"
-msgstr "크로스페이드로 되돌리기"
 
 #: crates/rveg-engine/src/speed.rs
 msgid "Rewind"
@@ -8959,6 +9033,10 @@ msgstr "프로젝트 속성에서 설정합니다 (Alt+Enter)."
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Settings"
 msgstr "설정"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Several"
+msgstr "여러 개"
 
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Shadow"
@@ -10499,6 +10577,10 @@ msgstr "흰색 (검정은 그대로)"
 msgid "The whole image, in log (like exposure and tint combined)"
 msgstr "전체 이미지, log 방식 (노출과 틴트를 합친 것과 비슷)"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "The whole library"
+msgstr "라이브러리 전체"
+
 #: crates/rveg-video/src/repair.rs
 msgid "The whole picture"
 msgstr "화면 전체"
@@ -10949,13 +11031,17 @@ msgstr "트랜지션 중심"
 msgid "Transition curve"
 msgstr "전환 커브"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Transition duration"
 msgstr "전환 지속 시간"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Transition played by the fade, from or to the tracks below (black if there are none). Overlaps keep their own transition"
 msgstr "페이드가 재생하는 전환. 아래 트랙에서/으로 (트랙이 없으면 검은 화면). 겹친 부분은 자체 전환을 유지합니다"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Transition {time}"
+msgstr "전환 {time}"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Transition “{name}” applied  ·  right-click inside it for its curve"
@@ -10965,6 +11051,10 @@ msgstr "전환 “{name}” 적용됨  ·  안을 우클릭하면 커브 선택"
 msgid "Transition “{name}” applied to {n} edit point"
 msgid_plural "Transition “{name}” applied to {n} edit points"
 msgstr[0] "전환 “{name}”을(를) 편집 점 {n}곳에 적용했습니다"
+
+#: crates/rustyveg-app/src/transition_ui.rs
+msgid "Transition “{name}” copied: pick others, or select clips, and press Ctrl+V"
+msgstr "“{name}” 전환을 복사함: 다른 전환이나 클립을 선택하고 Ctrl+V"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Transition: overlap two events (crossfade); another effect: drag it from the panel onto them"
@@ -11542,6 +11632,10 @@ msgstr "레이어가 읽는 이미지"
 msgid "What was not saved has been kept: it is offered at the next start."
 msgstr "저장하지 않은 작업을 보관했습니다. 다음에 시작할 때 복구할 수 있습니다."
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "What you choose here goes to all of them."
+msgstr "여기서 고른 것이 모두에 적용됩니다."
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "휠"
@@ -11730,6 +11824,10 @@ msgstr "지금까지의 단어"
 #: crates/rveg-video/src/fx.rs
 msgid "Your caption here"
 msgstr "여기에 캡션"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Your favorites come here: right-click a transition of the library to add it to them"
+msgstr "즐겨찾기가 여기에 표시됩니다: 라이브러리의 전환을 오른쪽 클릭해 추가"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Your sounds appear here with those of its subfolders; they stay where they are"
@@ -12006,6 +12104,14 @@ msgstr "반전된 알파"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "inverted brightness"
 msgstr "반전된 밝기"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "it goes no further"
+msgstr "더 이상 갈 수 없음"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "its handle, at the bottom of the overlap: drag = move it, its ends = longer or shorter, Delete = a cut again, Ctrl+C / Ctrl+V = the same on other cuts"
+msgstr "겹친 부분 아래쪽의 핸들: 드래그 = 이동, 양 끝 = 길게 또는 짧게, Delete = 다시 컷으로, Ctrl+C / Ctrl+V = 다른 컷에도 같은 전환"
 
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
@@ -12681,6 +12787,16 @@ msgstr[0] "트랙 {n}개 음소거 해제{others}"
 msgid "{n} track unsoloed{others}"
 msgid_plural "{n} tracks unsoloed{others}"
 msgstr[0] "트랙 {n}개 솔로 해제{others}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{n} transition"
+msgid_plural "{n} transitions"
+msgstr[0] "전환 {n}개"
+
+#: crates/rustyveg-app/src/transition_ui.rs
+msgid "{n} transition deleted: a cut again"
+msgid_plural "{n} transitions deleted: cuts again"
+msgstr[0] "전환 {n}개를 삭제함: 다시 컷이 됨"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{plugin} (unknown, ignored)"

@@ -193,6 +193,18 @@ msgstr "コピーの間隔"
 msgid "A different move for each"
 msgstr "それぞれに違う動き"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "A different one for each"
+msgstr "それぞれ別のものにする"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "A different transition on each cut"
+msgstr "カットごとに別のトランジション"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "A different transition on each cut. Again: another draw"
+msgstr "カットごとに別のトランジション。もう一度: 別の組み合わせ"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A face, a license plate, a sky: the area of the effect, placed then in the preview"
 msgstr "顔、ナンバープレート、空：エフェクトをかける範囲。プレビューで配置します"
@@ -244,6 +256,11 @@ msgstr "ジェット機のようなうねる効果。"
 #: crates/rveg-audio/src/presets.rs
 msgid "A swirling, sweeping tone."
 msgstr "渦を巻くようにうねる音。"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "A transition on {n} cut"
+msgid_plural "A different transition on each of {n} cuts: once more for another draw"
+msgstr[0] "{n} か所のカットに別々のトランジションを適用しました: もう一度で別の組み合わせ"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "A window appears on the picture: place it over a face or an object, then track it. The frame goes with it, whatever its size and its keyframes."
@@ -699,6 +716,11 @@ msgstr "ビデオ出力に適用"
 msgid "Apply to the video track"
 msgstr "ビデオトラックに適用"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "Apply to {n} selected transition"
+msgid_plural "Apply to {n} selected transitions"
+msgstr[0] "選択した {n} 個のトランジションに適用"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Arcade monitor"
 msgstr "アーケードモニター"
@@ -882,6 +904,14 @@ msgstr "BPM"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Back and forth"
 msgstr "行って戻る"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Back to a cut, in the middle of the crossfade"
+msgstr "クロスフェードの中央でカットに戻します"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Back to a cut, in the middle of the transition"
+msgstr "トランジションの中央でカットに戻します"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Back to the Normal edit tool"
@@ -2129,6 +2159,10 @@ msgstr "このエフェクトをコピー"
 msgid "Copy this grade"
 msgstr "このグレードをコピー"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Copy transition"
+msgstr "トランジションをコピー"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Corner pin"
 msgstr "コーナーピン"
@@ -2238,7 +2272,7 @@ msgstr "十字"
 msgid "Cross process"
 msgstr "クロスプロセス"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/transition_ui.rs crates/rveg-video/src/transition.rs
 msgid "Crossfade"
 msgstr "クロスフェード"
 
@@ -2467,6 +2501,10 @@ msgid "Delete all"
 msgstr "すべて削除"
 
 #: crates/rustyveg-app/src/timeline.rs
+msgid "Delete crossfade"
+msgstr "クロスフェードを削除"
+
+#: crates/rustyveg-app/src/timeline.rs
 msgid "Delete envelope points"
 msgstr "エンベロープポイントを削除"
 
@@ -2551,6 +2589,10 @@ msgstr "このトラックを削除"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete track"
 msgstr "トラックを削除"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Delete transition"
+msgstr "トランジションを削除"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Delete window"
@@ -2878,6 +2920,14 @@ msgstr "タイムラインの端に向かってドラッグ：スクロールし
 #: crates/rustyveg-app/src/pitch.rs
 msgid "Drag: by semitones · type a number for anything in between"
 msgstr "ドラッグ：半音ごと · 中間の値は数値を入力"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: longer or shorter, around its middle"
+msgstr "ドラッグ: 中央を基準に長く、または短く"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: move it along the cut · click: its settings · double-click: play it · right-click: more"
+msgstr "ドラッグ: カットに沿って移動 · クリック: 設定 · ダブルクリック: 再生 · 右クリック: その他"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag: move · edges: trim · Ctrl + edge: time stretch · Alt: slip · Ctrl + Alt: slide. The arrow on the right gives the other modes."
@@ -6089,6 +6139,10 @@ msgstr "ポイントを移動"
 msgid "Move title"
 msgstr "タイトルを移動"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Move transition"
+msgstr "トランジションを移動"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move up (applied earlier)"
 msgstr "上へ移動（先に適用）"
@@ -6685,6 +6739,26 @@ msgstr "タイムラインのカーソル位置に配置し、カーソルはそ
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "タイムライン上：緑の線をダブルクリックでポイントを追加、ポイントをドラッグで調整、ポイントを右クリックでカーブを変更。"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} cut of the project"
+msgid_plural "On {n} cuts of the project"
+msgstr[0] "プロジェクトの {n} か所のカット"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} cut of the selected clips"
+msgid_plural "On {n} cuts of the selected clips"
+msgstr[0] "選択したクリップの {n} か所のカット"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} cut of the track “{name}”"
+msgid_plural "On {n} cuts of the track “{name}”"
+msgstr[0] "トラック「{name}」の {n} か所のカット"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} selected transition"
+msgid_plural "On {n} selected transitions"
+msgstr[0] "選択した {n} 個のトランジション"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "On: each change makes a keyframe at the cursor, and the start stays as you set it. Off: one frame for the whole clip, the one at the cursor."
 msgstr "オン：変更するたびにカーソル位置にキーフレームができ、最初の設定はそのまま残ります。オフ：カーソル位置のフレームをクリップ全体に使います。"
@@ -6874,10 +6948,6 @@ msgstr "元のピッチ"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
 msgstr "その他のパネル"
-
-#: crates/rustyveg-app/src/timeline.rs
-msgid "Other transition: drag it here from the “Transitions” panel"
-msgstr "別のトランジション：「トランジション」パネルからここにドラッグ"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Out of focus"
@@ -7126,6 +7196,10 @@ msgstr "ここにフレームを貼り付け"
 msgid "Paste the speed curve"
 msgstr "速度カーブを貼り付け"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Paste transition"
+msgstr "トランジションを貼り付け"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
 msgstr "パステルの四隅"
@@ -7334,7 +7408,7 @@ msgstr "再生 / 停止（入力中でも有効）"
 msgid "Play from the start (of the region when looping)"
 msgstr "先頭から再生（ループ時は範囲の先頭から）"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Play the transition, with half a second before and after"
 msgstr "トランジションを前後 0.5 秒を含めて再生"
 
@@ -7470,7 +7544,7 @@ msgstr "プリセット"
 msgid "Presets · {name}"
 msgstr "プリセット · {name}"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Preview"
 msgstr "プレビュー"
 
@@ -8302,6 +8376,10 @@ msgstr "音を置き換え"
 msgid "Replace the sound of the selected clip"
 msgstr "選択したクリップの音を置き換え"
 
+#: crates/rustyveg-app/src/transition_ui.rs
+msgid "Replace with"
+msgstr "置き換え"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Replicate"
 msgstr "複製"
@@ -8409,10 +8487,6 @@ msgstr "逆再生インパクト"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Revert to a plain fade"
 msgstr "通常のフェードに戻す"
-
-#: crates/rustyveg-app/src/timeline.rs
-msgid "Revert to crossfade"
-msgstr "クロスフェードに戻す"
 
 #: crates/rveg-engine/src/speed.rs
 msgid "Rewind"
@@ -8960,6 +9034,10 @@ msgstr "プロジェクトのプロパティで設定します（Alt+Enter）。
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Settings"
 msgstr "設定"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Several"
+msgstr "複数"
 
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Shadow"
@@ -10500,6 +10578,10 @@ msgstr "白（黒は動きません）"
 msgid "The whole image, in log (like exposure and tint combined)"
 msgstr "画像全体を Log で補正（露出とティントを組み合わせたような効果）"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "The whole library"
+msgstr "ライブラリ全体"
+
 #: crates/rveg-video/src/repair.rs
 msgid "The whole picture"
 msgstr "画像全体"
@@ -10950,13 +11032,17 @@ msgstr "トランジションの中心"
 msgid "Transition curve"
 msgstr "トランジションカーブ"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Transition duration"
 msgstr "トランジションのデュレーション"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Transition played by the fade, from or to the tracks below (black if there are none). Overlaps keep their own transition"
 msgstr "フェードが再生するトランジション。下のトラックから／へ（トラックがなければ黒）。重なりは独自のトランジションを保持します"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Transition {time}"
+msgstr "トランジション {time}"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Transition “{name}” applied  ·  right-click inside it for its curve"
@@ -10966,6 +11052,10 @@ msgstr "トランジション「{name}」を適用しました  ·  内側を右
 msgid "Transition “{name}” applied to {n} edit point"
 msgid_plural "Transition “{name}” applied to {n} edit points"
 msgstr[0] "トランジション「{name}」を {n} 箇所の編集点に適用しました"
+
+#: crates/rustyveg-app/src/transition_ui.rs
+msgid "Transition “{name}” copied: pick others, or select clips, and press Ctrl+V"
+msgstr "トランジション「{name}」をコピーしました: ほかのトランジションかクリップを選んで Ctrl+V"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Transition: overlap two events (crossfade); another effect: drag it from the panel onto them"
@@ -11543,6 +11633,10 @@ msgstr "レイヤーの入力"
 msgid "What was not saved has been kept: it is offered at the next start."
 msgstr "保存していなかった作業は残してあります。次回の起動時に復元できます。"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "What you choose here goes to all of them."
+msgstr "ここで選んだものがすべてに適用されます。"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "ホイール"
@@ -11731,6 +11825,10 @@ msgstr "ここまでの単語"
 #: crates/rveg-video/src/fx.rs
 msgid "Your caption here"
 msgstr "ここにキャプション"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Your favorites come here: right-click a transition of the library to add it to them"
+msgstr "お気に入りはここに表示されます: ライブラリのトランジションを右クリックして追加"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Your sounds appear here with those of its subfolders; they stay where they are"
@@ -12007,6 +12105,14 @@ msgstr "反転アルファ"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "inverted brightness"
 msgstr "反転した明るさ"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "it goes no further"
+msgstr "これ以上は動きません"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "its handle, at the bottom of the overlap: drag = move it, its ends = longer or shorter, Delete = a cut again, Ctrl+C / Ctrl+V = the same on other cuts"
+msgstr "重なりの下部にあるハンドル: ドラッグ = 移動、両端 = 長さの変更、Delete = カットに戻す、Ctrl+C / Ctrl+V = ほかのカットにも同じものを"
 
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
@@ -12682,6 +12788,16 @@ msgstr[0] "{n} 個のトラックのミュートを解除しました{others}"
 msgid "{n} track unsoloed{others}"
 msgid_plural "{n} tracks unsoloed{others}"
 msgstr[0] "{n} 個のトラックのソロを解除しました{others}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{n} transition"
+msgid_plural "{n} transitions"
+msgstr[0] "{n} 個のトランジション"
+
+#: crates/rustyveg-app/src/transition_ui.rs
+msgid "{n} transition deleted: a cut again"
+msgid_plural "{n} transitions deleted: cuts again"
+msgstr[0] "{n} 個のトランジションを削除しました: カットに戻りました"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{plugin} (unknown, ignored)"

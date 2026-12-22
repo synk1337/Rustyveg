@@ -513,7 +513,7 @@ whole picture at the end); **Reverse** for the transitions where it means someth
 doors that close, zoom that pulls back…: the engine swaps the two pictures and runs the progress
 backward, `TransitionFx::reversed`); diagonals for the slide (a diagonal push would leave two
 corners empty); a flash color. Whole-number settings (slats, columns) move by whole
-steps (`ParamSpec::count`). In the Properties of the event: the transitions grouped by family,
+steps (`ParamSpec::count`). In the Properties of the event, or of the transition picked: the transitions grouped by family,
 **▶ Preview** (plays the overlap with half a second before and after), the **duration**, changed
 around the middle of the overlap with each clip's own pictures (`edit::resize_overlap`; the rest
 of the timeline does not move), the presets of this transition (the library's and the user's),
@@ -563,12 +563,31 @@ Timing and workflow, beyond what the rivals do in one place:
   them, `edit::track_cuts`) do the same with any tile, in a single undo step.
 - **Length** of the transitions made on a cut or a free end, and by T (1 s by default), in the
   library's header; `edit::transition_span` shows it while dragging.
+- **In hand on the timeline** (`transition_ui.rs`, `rveg_engine::transitions`): each overlap of two
+  video clips has a handle, a band along its bottom. A click picks the transition (its settings
+  show in the Properties, on their own), Ctrl + click several; a drag moves it along the cut, its
+  middle or its edges snapping; an end of the band makes it longer or shorter around its middle,
+  all those picked getting the same length; a double-click plays it; Delete goes back to a cut.
+  Whatever is done, both clips keep showing their own pictures at the same instants and nothing
+  else moves: `move_overlap` stops where a clip has no pictures left, or at the next transition,
+  and the label by the mouse says so. Above the band, the edges of the clips still trim one side
+  only. The velocity points stay within reach over the band. A short transition keeps a small
+  square, as long as its clips leave room.
+- **Copy and paste** (`transitions::Look`): the transition, its settings, its progress and its
+  length, from one cut to those picked, to the cuts of the selected clips, or to the cut at the
+  cursor. Ctrl+V pastes what was copied last, clips or transition.
+- **A different transition on each cut** (the dice of the library, the menu of several transitions):
+  drawn from the favorites, from a family or from the whole library, on the transitions picked, the
+  cuts of the selected clips, or every cut. Each one comes once before any comes back, never twice
+  in a row (`transitions::draw`); once more, another draw.
+- **Photos** (`VideoSource::is_still`) overlap around their cut like clips with pictures to spare:
+  a still picture has no start and no end.
 
 All of them also run on the GPU (WGSL shaders, § 5.1): what depends only on the progress is
 computed once on the CPU (`Transition::kernel_params`) for both engines; random patterns use an
 integer hash, identical on both.
 
-**Center in the preview.** With one video clip selected and the cursor in its transition (overlap,
+**Center in the preview.** With a transition picked, or one video clip selected, and the cursor in its transition (overlap,
 from or to black), a target marks the transition's center on the preview: drag it, double-click
 to bring it back to the middle; animated, it moves the key at the cursor (or adds one). One undo
 step per drag.

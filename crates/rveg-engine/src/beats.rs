@@ -329,7 +329,7 @@ pub fn lay(p: &mut Project, rt: &Runtime, ids: &[Id], every: Every, lengths: Len
             let clip = edit::video_event(p, *id).expect("laid clip");
             // What the media still has after the clip, past what it shows now.
             let limit = Time::from_seconds(3600.0);
-            let more = edit::media_reach(clip, rt.duration(clip.media).map(|d| d.seconds()), false, limit);
+            let more = edit::media_reach(rt, clip, false, limit);
             let last = (next..=wanted).rev().find(|i| more >= limit || grid[*i] - at <= clip.end() + more - *s).unwrap_or(next);
             cuts.push(grid[last]);
         }

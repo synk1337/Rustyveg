@@ -315,6 +315,15 @@ impl<D: Clone> KeysView<D> {
         self.panel = ui.max_rect();
     }
 
+    /// Whether keyframes are selected.
+    pub fn any_selected(&self) -> bool {
+        !self.selected.is_empty()
+    }
+
+    pub fn select_none(&mut self) {
+        self.selected.clear();
+    }
+
     /// The value without the selected keys, which are let go. `None`: no key selected for `owner`,
     /// or the timeline is no longer shown.
     pub fn delete_selected(&mut self, owner: egui::Id, value: &D, lanes: Lanes<D>, local: Time) -> Option<D> {

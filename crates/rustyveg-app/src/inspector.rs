@@ -10,7 +10,8 @@
 use rveg_core::i18n::{self, n_};
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, Lerp, ParamKind, ParamValue, ParamValues, PluginInfo, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
-use rveg_engine::{Fade, MediaSource, MotionBlur, Pitch, ProgressKey, Registry, Resample, progress_at};
+use rveg_engine::transitions::{Overlap, overlap_of};
+use rveg_engine::{Fade, MediaSource, MotionBlur, Pitch, ProgressKey, Registry, Resample, VideoEvent, progress_at};
 use eframe::egui::{self, Color32, RichText};
 
 use rveg_video::transition::{CROSSFADE_ID, PRESETS};
@@ -25,7 +26,12 @@ use crate::icons;
 type Changed = Option<&'static str>;
 
 pub fn show(ui: &mut egui::Ui, st: &mut State) {
-    let changed = if st.selection.len() == 1 {
+    let picked = st.picked_transitions();
+    let changed = if let [o] = picked[..] {
+        transition_ui(ui, st, o)
+    } else if !picked.is_empty() {
+        transitions_ui(ui, st, &picked)
+    } else if st.selection.len() == 1 {
         let id = st.selection[0];
         if edit::video_event(&st.doc.project, id).is_some() {
             video_event(ui, st, id)
@@ -500,9 +506,15 @@ fn curve_combo(ui: &mut egui::Ui, curve: &mut Curve, salt: &str) -> bool {
 /// for the first one.
 fn transition_choice(ui: &mut egui::Ui, registry: &Registry, salt: &str, current: Option<&PluginRef>, none: &str) -> Option<Option<PluginRef>> {
     let text = current.map_or(none, |r| registry.info(&r.plugin).map_or("?", |i| i18n::tr(i.name)));
+    transition_choice_among(ui, registry, salt, text, Some(current), none)
+}
+
+/// [`transition_choice`] that shows `text`; `current` is `None` when there are several.
+fn transition_choice_among(ui: &mut egui::Ui, registry: &Registry, salt: &str, text: &str, current: Option<Option<&PluginRef>>, none: &str) -> Option<Option<PluginRef>> {
     let mut choice = None;
     theme::combo(salt).selected_text(text).height(520.0).show_ui(ui, |ui| {
-        if ui.selectable_label(current.is_none(), none).clicked() && current.is_some() {
+        let bare = matches!(current, Some(None));
+        if ui.selectable_label(bare, none).clicked() && !bare {
             choice = Some(None);
         }
         let mut category = "";
@@ -512,7 +524,7 @@ fn transition_choice(ui: &mut egui::Ui, registry: &Registry, salt: &str, current
                 category = info.category;
                 ui.label(theme::note(i18n::tr(category)));
             }
-            let selected = current.is_some_and(|r| r.plugin == info.id);
+            let selected = current.flatten().is_some_and(|r| r.plugin == info.id);
             if ui.selectable_label(selected, format!("   {}", i18n::tr(info.name))).clicked() && !selected {
                 choice = Some(Some(PluginRef::with_defaults(info)));
             }
@@ -868,13 +880,7 @@ fn rate_editor(ui: &mut egui::Ui, playback_rate: &mut f64) -> bool {
 fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Changed {
     let rt = st.rt.clone();
     let rate = st.doc.project.settings.frame_rate;
-    let previous_overlap = {
-        let loc = edit::locate(&st.doc.project, id)?;
-        let events = &st.doc.project.video_tracks[loc.track].events;
-        let e = &events[loc.index];
-        // The outgoing event and the length of the overlap.
-        events[..loc.index].iter().map(|p| (p.id, p.end().min(e.end()))).filter(|(_, end)| *end > e.start).max_by_key(|(_, end)| *end).map(|(o, end)| (o, end - e.start))
-    };
+    let previous_overlap = overlap_of(&st.doc.project, id);
     let media_name = {
         let e = edit::video_event(&st.doc.project, id)?;
         st.doc.project.media_item(e.media).map_or("?".into(), |m| m.name.clone())
@@ -1024,90 +1030,11 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
 
     // ---- Transition ----
     let mut request: Option<TransitionRequest> = None;
-    if let Some((outgoing, overlap)) = previous_overlap
+    if let Some(overlap) = previous_overlap
         && theme::fold(ui, "transition", tr!("Transition (with the previous event)"), None, true)
     {
-        ui.horizontal(|ui| {
-            // Grouped as in the library.
-            if let Some(choice) = transition_choice(ui, &rt.registry, "transition", e.transition.as_ref(), tr!("Crossfade")) {
-                e.transition = choice;
-                changed = Some(n_("Transition"));
-            }
-            if ui.button(icons::with(icons::PLAY, tr!("Preview"))).on_hover_text(tr!("Play the transition, with half a second before and after")).clicked() {
-                request = Some(TransitionRequest::Preview(e.start, e.start + overlap));
-            }
-        });
-        grid(ui, "transition_time", |ui| {
-            theme::name(ui, tr!("Duration"));
-            ui.horizontal(|ui| {
-                let mut seconds = overlap.seconds();
-                let frame = rate.frame_duration().seconds();
-                let drag = egui::DragValue::new(&mut seconds).range(frame..=30.0).speed(0.01).suffix(" s").fixed_decimals(2);
-                if ui.add(drag).on_hover_text(tr!("Both clips get longer or shorter around the middle of the transition, with their own pictures; the rest of the timeline does not move")).changed() {
-                    request = Some(TransitionRequest::Resize(outgoing, Time::from_seconds(seconds)));
-                }
-                ui.label(theme::note(rate.timecode(overlap)));
-            });
-            ui.end_row();
-            theme::name(ui, tr!("Progress"));
-            if progress_combo(ui, &mut e.transition_curve, &mut e.transition_keys) {
-                changed = Some(n_("Transition"));
-            }
-            ui.end_row();
-        });
-        if progress_graph(ui, &mut e.transition_curve, &mut e.transition_keys) {
-            changed = Some(n_("Transition"));
-        }
-        if let Some(tr) = &mut e.transition {
-            if let Some(info) = rt.registry.info(&tr.plugin) {
-                ui.horizontal(|ui| {
-                    // The presets of this transition: the library's, then the user's.
-                    ui.menu_button(tr!("Presets"), |ui| {
-                        let builtin: Vec<_> = PRESETS.iter().filter(|p| p.transition == info.id).collect();
-                        for preset in &builtin {
-                            if ui.button(i18n::tr(preset.name)).clicked() {
-                                let mut plugin = PluginRef::with_defaults(info);
-                                for (id, value) in preset.values {
-                                    plugin.params.insert((*id).to_owned(), (*value).into());
-                                }
-                                *tr = plugin;
-                                changed = Some(n_("Transition"));
-                                ui.close();
-                            }
-                        }
-                        let mine: Vec<_> = st.library.presets.iter().filter(|u| u.transition.plugin == info.id).collect();
-                        if !builtin.is_empty() && !mine.is_empty() {
-                            ui.separator();
-                        }
-                        for preset in mine {
-                            if ui.button(icons::with(icons::PENCIL, &preset.name)).clicked() {
-                                *tr = preset.transition.clone();
-                                changed = Some(n_("Transition"));
-                                ui.close();
-                            }
-                        }
-                        if builtin.is_empty() && !st.library.presets.iter().any(|u| u.transition.plugin == info.id) {
-                            ui.label(theme::note(tr!("No preset yet: set it up, then “Save as preset…”")));
-                        }
-                    });
-                    // These settings become a tile of the library ("My presets").
-                    let saved = ui
-                        .menu_button(tr!("Save as preset…"), |ui| st.library.save_menu(ui, tr, i18n::tr(info.name)))
-                        .inner
-                        .flatten();
-                    if let Some(name) = saved {
-                        st.status = tr!("Preset “{name}” saved in the Transitions library", name = name);
-                    }
-                    if theme::tool(ui, icons::RESET, tr!("Back to the default settings")).clicked() {
-                        *tr = PluginRef::with_defaults(info);
-                        changed = Some(n_("Transition"));
-                    }
-                });
-                if params_ui(ui, info, &mut tr.params, local, rate) {
-                    changed = Some(n_("Transition"));
-                }
-            }
-        }
+        let with = TransitionTools { registry: &rt.registry, library: &mut st.library, status: &mut st.status, copied: st.transitions.copied.is_some() };
+        request = transition_settings(ui, with, e, &overlap, local, rate, &mut changed);
     }
 
     // ---- Effects ----
@@ -1130,28 +1057,212 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         st.fx_target = Some(FxTarget::Event(id));
         st.show_tab(Tab::Fx);
     }
-    match request {
-        Some(TransitionRequest::Resize(outgoing, length)) => {
-            edit::resize_overlap(&mut st.doc.project, &rt, outgoing, id, length, rate.frame_duration());
-            changed = Some(n_("Transition duration"));
-        }
-        Some(TransitionRequest::Preview(start, end)) => {
-            let margin = Time::from_seconds(0.5);
-            st.region = Some(((start - margin).max(Time::ZERO), end + margin));
-            st.use_region();
-            st.play = true;
-        }
-        None => {}
+    if let Some(overlap) = previous_overlap {
+        changed = transition_done(ui, st, &overlap, request).or(changed);
     }
     changed
 }
 
 /// Asked from the transition settings, done once the event is no longer borrowed.
 enum TransitionRequest {
-    /// New length of the overlap with this outgoing event.
-    Resize(rveg_engine::Id, Time),
-    /// Play the overlap `(start, end)`.
-    Preview(Time, Time),
+    /// New length of the overlap.
+    Resize(Time),
+    /// Play it.
+    Preview,
+    Copy,
+    Paste,
+    Remove,
+}
+
+/// What the transition settings use beside the event.
+struct TransitionTools<'a> {
+    registry: &'a Registry,
+    library: &'a mut crate::library::Library,
+    status: &'a mut String,
+    /// A transition was copied: it can be pasted.
+    copied: bool,
+}
+
+/// The settings of the transition that `e` carries over `overlap`: which one, how long, its
+/// progress, its own settings.
+fn transition_settings(ui: &mut egui::Ui, with: TransitionTools, e: &mut VideoEvent, overlap: &Overlap, local: Time, rate: FrameRate, changed: &mut Changed) -> Option<TransitionRequest> {
+    let TransitionTools { registry, library, status, copied } = with;
+    let mut request = None;
+    theme::flow(ui, |ui| {
+        // Grouped as in the library.
+        if let Some(choice) = transition_choice(ui, registry, "transition", e.transition.as_ref(), tr!("Crossfade")) {
+            e.transition = choice;
+            *changed = Some(n_("Transition"));
+        }
+        if ui.button(icons::with(icons::PLAY, tr!("Preview"))).on_hover_text(tr!("Play the transition, with half a second before and after")).clicked() {
+            request = Some(TransitionRequest::Preview);
+        }
+        if theme::tool(ui, icons::COPY, tr!("Copy transition")).clicked() {
+            request = Some(TransitionRequest::Copy);
+        }
+        if theme::tool_if(ui, copied, icons::PASTE, false, tr!("Paste transition")).clicked() {
+            request = Some(TransitionRequest::Paste);
+        }
+        if theme::tool(ui, icons::TRASH, tr!("Delete transition")).on_hover_text(tr!("Back to a cut, in the middle of the transition")).clicked() {
+            request = Some(TransitionRequest::Remove);
+        }
+    });
+    grid(ui, "transition_time", |ui| {
+        theme::name(ui, tr!("Duration"));
+        ui.horizontal(|ui| {
+            let mut seconds = overlap.length().seconds();
+            let frame = rate.frame_duration().seconds();
+            let drag = egui::DragValue::new(&mut seconds).range(frame..=30.0).speed(0.01).suffix(" s").fixed_decimals(2);
+            if ui.add(drag).on_hover_text(tr!("Both clips get longer or shorter around the middle of the transition, with their own pictures; the rest of the timeline does not move")).changed() {
+                request = Some(TransitionRequest::Resize(Time::from_seconds(seconds)));
+            }
+            ui.label(theme::note(rate.timecode(overlap.length())));
+        });
+        ui.end_row();
+        theme::name(ui, tr!("Progress"));
+        if progress_combo(ui, &mut e.transition_curve, &mut e.transition_keys) {
+            *changed = Some(n_("Transition"));
+        }
+        ui.end_row();
+    });
+    if progress_graph(ui, &mut e.transition_curve, &mut e.transition_keys) {
+        *changed = Some(n_("Transition"));
+    }
+    if let Some(tr) = &mut e.transition {
+        if let Some(info) = registry.info(&tr.plugin) {
+            ui.horizontal(|ui| {
+                // The presets of this transition: the library's, then the user's.
+                ui.menu_button(tr!("Presets"), |ui| {
+                    let builtin: Vec<_> = PRESETS.iter().filter(|p| p.transition == info.id).collect();
+                    for preset in &builtin {
+                        if ui.button(i18n::tr(preset.name)).clicked() {
+                            let mut plugin = PluginRef::with_defaults(info);
+                            for (id, value) in preset.values {
+                                plugin.params.insert((*id).to_owned(), (*value).into());
+                            }
+                            *tr = plugin;
+                            *changed = Some(n_("Transition"));
+                            ui.close();
+                        }
+                    }
+                    let mine: Vec<_> = library.presets.iter().filter(|u| u.transition.plugin == info.id).collect();
+                    if !builtin.is_empty() && !mine.is_empty() {
+                        ui.separator();
+                    }
+                    for preset in mine {
+                        if ui.button(icons::with(icons::PENCIL, &preset.name)).clicked() {
+                            *tr = preset.transition.clone();
+                            *changed = Some(n_("Transition"));
+                            ui.close();
+                        }
+                    }
+                    if builtin.is_empty() && !library.presets.iter().any(|u| u.transition.plugin == info.id) {
+                        ui.label(theme::note(tr!("No preset yet: set it up, then “Save as preset…”")));
+                    }
+                });
+                // These settings become a tile of the library ("My presets").
+                let saved = ui
+                    .menu_button(tr!("Save as preset…"), |ui| library.save_menu(ui, tr, i18n::tr(info.name)))
+                    .inner
+                    .flatten();
+                if let Some(name) = saved {
+                    *status = tr!("Preset “{name}” saved in the Transitions library", name = name);
+                }
+                if theme::tool(ui, icons::RESET, tr!("Back to the default settings")).clicked() {
+                    *tr = PluginRef::with_defaults(info);
+                    *changed = Some(n_("Transition"));
+                }
+            });
+            if params_ui(ui, info, &mut tr.params, local, rate) {
+                *changed = Some(n_("Transition"));
+            }
+        }
+    }
+    request
+}
+
+/// Does what was asked from the settings of the transition of `overlap`.
+fn transition_done(ui: &egui::Ui, st: &mut State, overlap: &Overlap, request: Option<TransitionRequest>) -> Changed {
+    match request? {
+        TransitionRequest::Resize(length) => {
+            crate::transition_ui::set_length(st, &[*overlap], length);
+            return Some(n_("Transition duration"));
+        }
+        TransitionRequest::Preview => crate::transition_ui::play(st, overlap.start, overlap.end),
+        TransitionRequest::Copy => crate::transition_ui::copy(st, ui.ctx(), overlap),
+        TransitionRequest::Paste => {
+            st.pick_transitions(vec![overlap.incoming]);
+            crate::transition_ui::paste(st);
+        }
+        TransitionRequest::Remove => crate::transition_ui::remove(st, &[*overlap]),
+    }
+    None
+}
+
+/// The transition picked on the timeline.
+fn transition_ui(ui: &mut egui::Ui, st: &mut State, overlap: Overlap) -> Changed {
+    let (rt, rate, cursor) = (st.rt.clone(), st.doc.project.settings.frame_rate, st.cursor);
+    let media_name = |id: rveg_engine::Id| edit::video_event(&st.doc.project, id).and_then(|e| st.doc.project.media_item(e.media)).map_or("?", |m| m.name.as_str());
+    let between = format!("“{}” → “{}”", media_name(overlap.outgoing), media_name(overlap.incoming));
+    let e = edit::video_event_mut(&mut st.doc.project, overlap.incoming)?;
+    theme::title(ui, icons::TRANSITION, crate::transition_ui::name_of(&rt.registry, e.transition.as_ref()), tr!("Transition"));
+    theme::line(ui, theme::note(between));
+    ui.add_space(4.0);
+    let mut changed = None;
+    let local = (cursor - e.start).max(Time::ZERO).min(e.length);
+    let with = TransitionTools { registry: &rt.registry, library: &mut st.library, status: &mut st.status, copied: st.transitions.copied.is_some() };
+    let request = transition_settings(ui, with, e, &overlap, local, rate, &mut changed);
+    transition_done(ui, st, &overlap, request).or(changed)
+}
+
+/// Several transitions picked on the timeline: what is chosen goes to all of them.
+fn transitions_ui(ui: &mut egui::Ui, st: &mut State, picked: &[Overlap]) -> Changed {
+    let rate = st.doc.project.settings.frame_rate;
+    let mut changed = None;
+    theme::title(ui, icons::TRANSITION, &trn!("{n} transition", "{n} transitions", picked.len()), "");
+    ui.label(theme::note(tr!("What you choose here goes to all of them.")));
+    ui.add_space(4.0);
+    let of = |p: &rveg_engine::Project, o: &Overlap| edit::video_event(p, o.incoming).and_then(|e| e.transition.clone());
+    let first = of(&st.doc.project, &picked[0]);
+    let same = picked.iter().all(|o| of(&st.doc.project, o).map(|t| t.plugin) == first.as_ref().map(|t| t.plugin.clone()));
+    let registry = st.rt.registry.clone();
+    theme::flow(ui, |ui| {
+        let choice = if same { transition_choice(ui, &registry, "transitions", first.as_ref(), tr!("Crossfade")) } else { transition_choice_among(ui, &registry, "transitions", tr!("Several"), None, tr!("Crossfade")) };
+        if let Some(choice) = choice {
+            for o in picked {
+                if let Some(e) = edit::video_event_mut(&mut st.doc.project, o.incoming) {
+                    e.transition = choice.clone();
+                }
+            }
+            changed = Some(n_("Transition"));
+        }
+        if theme::tool_if(ui, st.transitions.copied.is_some(), icons::PASTE, false, tr!("Paste transition")).clicked() {
+            crate::transition_ui::paste(st);
+        }
+        if theme::tool(ui, icons::TRASH, tr!("Delete transition")).clicked() {
+            crate::transition_ui::remove(st, picked);
+        }
+        ui.menu_button(icons::with(icons::DICE, tr!("A different one for each")), |ui| {
+            if crate::library::different_menu(ui, st) {
+                ui.close();
+            }
+        });
+    });
+    grid(ui, "transitions_time", |ui| {
+        theme::name(ui, tr!("Duration"));
+        ui.horizontal(|ui| {
+            let length = picked[0].length();
+            let mut seconds = length.seconds();
+            let drag = egui::DragValue::new(&mut seconds).range(rate.frame_duration().seconds()..=30.0).speed(0.01).suffix(" s").fixed_decimals(2);
+            if ui.add(drag).on_hover_text(tr!("Both clips get longer or shorter around the middle of the transition, with their own pictures; the rest of the timeline does not move")).changed() {
+                crate::transition_ui::set_length(st, picked, Time::from_seconds(seconds));
+                changed = Some(n_("Transition duration"));
+            }
+            ui.label(theme::note(if picked.iter().all(|o| o.length() == length) { rate.timecode(length) } else { tr!("Several").to_owned() }));
+        });
+        ui.end_row();
+    });
+    changed
 }
 
 fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Changed {

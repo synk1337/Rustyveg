@@ -36,6 +36,7 @@ use rveg_core::{Curve, Envelope, FrameRate, MAX_VELOCITY, MIN_VELOCITY, PluginRe
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::pieces;
 use rveg_engine::sounds;
+use rveg_engine::transitions::{self, Overlap, overlap_of};
 use rveg_engine::{Fade, Id, Project, VideoEvent};
 use rveg_video::animate::Motion;
 use rveg_video::VideoSource;
@@ -46,7 +47,7 @@ use crate::dock::Tab;
 use crate::file_drop::FileDrag;
 use crate::thumbs::Thumbs;
 use crate::tools::{self, Glyph, Mode, Tool};
-use crate::{icons, theme};
+use crate::{icons, theme, transition_ui};
 
 const HEADER_W: f32 = 176.0;
 const RULER_H: f32 = 28.0;
@@ -109,6 +110,11 @@ enum Zone {
     /// The inner end of the band of the event's animation `index` (its entrance, or its exit):
     /// drag = its length.
     Motion { index: usize, out: bool },
+    /// The handle of a transition, at the bottom of an overlap (the `Hit` designates the incoming
+    /// event): click = pick it, drag = move it along the cut.
+    Transition,
+    /// An end of that handle (`left`: its start): drag = longer or shorter, around its middle.
+    TransitionEnd { left: bool },
 }
 
 /// The name of the animation `index` of `e` and how long it comes in or goes out.
@@ -431,6 +437,10 @@ enum Drag {
     /// Segment of a track envelope, grabbed at time `t0` (s) and at height `y0`.
     EnvLine { kind: Kind, track: Id, env: TrackEnv, t0: f64, y0: f32 },
     Fade { id: Id, fade_in: bool },
+    /// A transition moves along its cut, grabbed at `t0` (s).
+    TransitionMove { overlap: Overlap, t0: f64 },
+    /// The length of the transitions picked, by an end of `grabbed`.
+    TransitionLength { all: Vec<Overlap>, grabbed: Overlap, left: bool },
     /// The length of the entrance or exit animation `index` of event `id`.
     Motion { id: Id, index: usize, out: bool },
     ScrollBar { scroll0: f64, x0: f32, secs_per_px: f64 },
@@ -829,6 +839,12 @@ impl Timeline {
             Kind::Video => project.video_tracks[row.track].events.iter().map(|e| (e.id, e.start, e.end(), e.fade_in.length, e.fade_out.length)).collect(),
             Kind::Audio => project.audio_tracks[row.track].events.iter().map(|e| (e.id, e.start, e.end(), e.fade_in.length, e.fade_out.length)).collect(),
         };
+        // The handles of the transitions, drawn over the clips; the velocity points come first.
+        if row.kind == Kind::Video
+            && let Some((id, zone)) = self.transition_zone(rt, project, row, lane_left, p)
+        {
+            return Some(Hit { id, kind: row.kind, zone });
+        }
         // Most recent first: it is the one drawn on top.
         for (i, &(id, start, end, fi, fo)) in spans.iter().enumerate().rev() {
             let (x0, x1) = (self.x_of(lane_left, secs(start)), self.x_of(lane_left, secs(end)));
@@ -882,11 +898,8 @@ impl Timeline {
             if let Some(env) = own_velocity(project, id) {
                 let (top, bottom) = vel_band(row);
                 if p.y > top - 4.0 {
-                    for (i, k) in env.keys().iter().enumerate() {
-                        let kp = pos2(x0 + secs(k.time) as f32 * self.px_per_sec, vel_y(k.value, top, bottom));
-                        if kp.distance(p) <= 6.0 {
-                            return Some(Hit { id, kind: row.kind, zone: Zone::VelKey(i) });
-                        }
+                    if let Some(i) = self.velocity_point(row, x0, env, p) {
+                        return Some(Hit { id, kind: row.kind, zone: Zone::VelKey(i) });
                     }
                     let local = Time::from_seconds(((p.x - x0) / self.px_per_sec) as f64);
                     if (vel_y(env.value_at(local), top, bottom) - p.y).abs() <= 4.0 && p.x > x0 + EDGE && p.x < x1 - EDGE {
@@ -917,6 +930,34 @@ impl Timeline {
             return Some(Hit { id, kind: row.kind, zone });
         }
         None
+    }
+
+    /// The point of the velocity envelope `env`, of an event that starts at `x0`, under `p`.
+    fn velocity_point(&self, row: &Row, x0: f32, env: &Envelope<f64>, p: Pos2) -> Option<usize> {
+        let (top, bottom) = vel_band(row);
+        env.keys().iter().position(|k| pos2(x0 + secs(k.time) as f32 * self.px_per_sec, vel_y(k.value, top, bottom)).distance(p) <= 6.0)
+    }
+
+    /// The handle of the transition between `e` and `n`, which overlap: a band at the bottom of
+    /// their overlap, above those of their animations. `None`: no room for it.
+    fn transition_band(&self, rt: &rveg_engine::Runtime, row: &Row, lane_left: f32, e: &VideoEvent, n: &VideoEvent) -> Option<Rect> {
+        let x = |t: Time| self.x_of(lane_left, secs(t));
+        let animated = motions(rt, &e.fx).iter().any(|(_, m)| matches!(m, Motion::Out(_))) || motions(rt, &n.fx).iter().any(|(_, m)| matches!(m, Motion::In(_)));
+        let lift = if animated { MOTION_H + 1.0 } else { 0.0 };
+        let narrowest = secs(e.length.min(n.length)) as f32 * self.px_per_sec;
+        transition_ui::band(x(n.start), x(e.end().min(n.end())), row.top + row.height - 5.0 - lift, row.height - 5.0 - STRIP_H - lift, narrowest)
+    }
+
+    /// The transition whose handle is under `p` (its incoming event), and what `p` takes of it.
+    fn transition_zone(&self, rt: &rveg_engine::Runtime, project: &Project, row: &Row, lane_left: f32, p: Pos2) -> Option<(Id, Zone)> {
+        let events = &project.video_tracks[row.track].events;
+        let (n, end) = events.iter().zip(events.iter().skip(1)).filter(|(e, n)| n.start < e.end()).find_map(|(e, n)| {
+            let end = transition_ui::grip(self.transition_band(rt, row, lane_left, e, n)?, p)?;
+            // The velocity points of both clips stay within reach.
+            let point = [e, n].into_iter().any(|v| v.velocity.as_ref().is_some_and(|env| self.velocity_point(row, self.x_of(lane_left, secs(v.start)), env, p).is_some()));
+            (!point).then_some((n, end))
+        })?;
+        Some((n.id, end.map_or(Zone::Transition, |left| Zone::TransitionEnd { left })))
     }
 
     /// Transition under point `p`: overlap of two events first, then fade-in or fade-out of the
@@ -1119,7 +1160,7 @@ impl Timeline {
             Tool::Selection | Tool::Zoom => None,
         };
         // Hovered transition (outside handles): it lights up, right-click picks its curve.
-        let on_handle = matches!(hover_hit.map(|h| h.zone), Some(Zone::FadeIn | Zone::FadeOut | Zone::Motion { .. } | Zone::VelKey(_) | Zone::EnvKey(..) | Zone::EnvLine(_)));
+        let on_handle = matches!(hover_hit.map(|h| h.zone), Some(Zone::FadeIn | Zone::FadeOut | Zone::Motion { .. } | Zone::Transition | Zone::TransitionEnd { .. } | Zone::VelKey(_) | Zone::EnvKey(..) | Zone::EnvLine(_)));
         let spot = resp
             .hover_pos()
             .filter(|p| lanes.contains(*p) && matches!(self.drag, Drag::None) && !on_handle && !playhead_hover && st.tool == Tool::Normal)
@@ -1135,7 +1176,7 @@ impl Timeline {
         self.paint_events(ui.ctx(), st, &rows, &lane_painter, lane_left, shown_hit, spot, drop_target);
         let snaps = matches!(
             self.drag,
-            Drag::Move { .. } | Drag::Trim { .. } | Drag::SlipTrim { .. } | Drag::Slide { .. } | Drag::Roll { .. } | Drag::SplitTrim { .. } | Drag::VelKey { .. } | Drag::EnvKey { .. } | Drag::Region { .. }
+            Drag::Move { .. } | Drag::Trim { .. } | Drag::SlipTrim { .. } | Drag::Slide { .. } | Drag::Roll { .. } | Drag::SplitTrim { .. } | Drag::TransitionMove { .. } | Drag::TransitionLength { .. } | Drag::VelKey { .. } | Drag::EnvKey { .. } | Drag::Region { .. }
         );
         if snaps && st.snapping != ui.input(|i| i.modifiers.shift) {
             self.paint_beat_lines(&lane_painter, &st.doc.project, lane_left, lanes);
@@ -1650,13 +1691,30 @@ impl Timeline {
                         }
                         painter.rect_stroke(r, 3.0, if sel { Stroke::new(2.0, theme::BRIGHT) } else { Stroke::new(1.0, theme::BG) }, StrokeKind::Inside);
                     }
-                    // Transitions, over the two events that overlap.
+                    // Transitions, over the two events that overlap, and their handles.
                     for (e, n) in events.iter().zip(events.iter().skip(1)).filter(|(e, n)| n.start < e.end()) {
-                        let name = n.transition.as_ref().and_then(|t| st.rt.registry.transition(&t.plugin)).map_or(tr!("Crossfade"), |t| tr(t.info().name));
+                        let name = transition_ui::name_of(&st.rt.registry, n.transition.as_ref());
                         let shape = if n.transition_keys.is_empty() { n.transition_curve.label() } else { tr!("Custom") };
                         let end = e.end().min(n.end());
                         let progress = |u: f32| n.transition_progress(u as f64);
-                        self.paint_crossfade(painter, lane_left, (n.start, end), y0, y1, (&progress, false), &format!("{name} · {shape}"), cross_hot(spot, n.id), drop_target == Some(n.id));
+                        let band = self.transition_band(&st.rt, row, lane_left, e, n);
+                        let picked = st.transitions.ids.contains(&n.id);
+                        let hot = match zone_of(n.id) {
+                            Some(Zone::Transition) => Some(None),
+                            Some(Zone::TransitionEnd { left }) => Some(Some(left)),
+                            _ => None,
+                        };
+                        let label = if band.is_some() { String::new() } else { format!("{name} · {shape}") };
+                        let lit = picked || hot.is_some() || cross_hot(spot, n.id);
+                        self.paint_crossfade(painter, lane_left, (n.start, end), y0, y1, (&progress, false), &label, lit, drop_target == Some(n.id));
+                        if let Some(band) = band {
+                            transition_ui::paint_band(painter, band, name, shape, picked, hot);
+                            for v in [e, n] {
+                                if let Some(env) = &v.velocity {
+                                    self.paint_velocity_points(painter, row, self.x_of(lane_left, secs(v.start)), env, band.expand(4.0));
+                                }
+                            }
+                        }
                     }
                 }
                 Kind::Audio => {
@@ -2008,7 +2066,9 @@ impl Timeline {
         for x in [x0, x1] {
             theme::vline(&p, x, (top..=y1).into(), 1.0, theme::faded(HANDLE, 0.6));
         }
-        transition_name(&p, x0, x1, top, y1, label);
+        if !label.is_empty() {
+            transition_name(&p, x0, x1, top, y1, label);
+        }
         if drop {
             painter.rect_stroke(area, 2.0, Stroke::new(2.0, HANDLE_HOT), StrokeKind::Inside);
         }
@@ -2034,11 +2094,17 @@ impl Timeline {
         // Its shadow keeps it apart from a waveform.
         painter.add(egui::Shape::line(pts.clone(), Stroke::new(4.0, Color32::from_black_alpha(110))));
         painter.add(egui::Shape::line(pts, Stroke::new(1.5, green)));
+        self.paint_velocity_points(painter, row, x0, env, Rect::from_x_y_ranges(x0 - 1.0..=x1 + 1.0, f32::NEG_INFINITY..=f32::INFINITY));
+    }
+
+    /// The points of a velocity envelope, those `within` a part of the timeline.
+    fn paint_velocity_points(&self, painter: &egui::Painter, row: &Row, x0: f32, env: &Envelope<f64>, within: Rect) {
+        let (top, bottom) = vel_band(row);
         for k in env.keys() {
-            let kx = x0 + secs(k.time) as f32 * self.px_per_sec;
-            if kx >= x0 - 1.0 && kx <= x1 + 1.0 {
-                let r = Rect::from_center_size(pos2(kx, vel_y(k.value, top, bottom)), vec2(7.0, 7.0));
-                painter.rect_filled(r, 1.0, green);
+            let at = pos2(x0 + secs(k.time) as f32 * self.px_per_sec, vel_y(k.value, top, bottom));
+            if within.contains(at) {
+                let r = Rect::from_center_size(at, vec2(7.0, 7.0));
+                painter.rect_filled(r, 1.0, Color32::from_rgb(90, 235, 120));
                 painter.rect_stroke(r, 1.0, Stroke::new(1.0, Color32::BLACK), StrokeKind::Outside);
             }
         }
@@ -2226,6 +2292,14 @@ impl Timeline {
                         resp.clone().on_hover_text_at_pointer(format!("{} {}\n{}", env.name(), env.text(v), tr!("Drag: up / down · double-click: add point")));
                     }
                 }
+                (Zone::Transition | Zone::TransitionEnd { .. }, Drag::None) => {
+                    ui.ctx().set_cursor_icon(if h.zone == Zone::Transition { CursorIcon::Grab } else { CursorIcon::ResizeHorizontal });
+                    if let Some(o) = overlap_of(&st.doc.project, h.id).filter(|_| !egui::Popup::is_any_open(ui.ctx())) {
+                        let name = transition_ui::name_of(&st.rt.registry, edit::video_event(&st.doc.project, h.id).and_then(|e| e.transition.as_ref()));
+                        let what = if h.zone == Zone::Transition { tr!("Drag: move it along the cut · click: its settings · double-click: play it · right-click: more") } else { tr!("Drag: longer or shorter, around its middle") };
+                        resp.clone().on_hover_text_at_pointer(format!("{name} · {}\n{what}", rate.timecode(o.length())));
+                    }
+                }
                 (Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon, Drag::None) => {
                     ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
                     let tip = match h.zone {
@@ -2248,7 +2322,11 @@ impl Timeline {
             Drag::Slip { .. } => Action::Slip.cursor(),
             Drag::SlipTrim { .. } => Action::SlipTrim.cursor(),
             Drag::Slide { .. } => Action::Slide.cursor(),
-            Drag::Roll { .. } => Action::Roll.cursor(),
+            Drag::Roll { .. } | Drag::TransitionMove { .. } => Action::Roll.cursor(),
+            Drag::TransitionLength { .. } => {
+                ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+                None
+            }
             Drag::Shuffle { .. } => Action::Shuffle.cursor(),
             Drag::SplitTrim { .. } => Action::SplitTrim.cursor(),
             Drag::Rect { sweep: Sweep::Zoom, .. } => Some((Glyph::ZoomIn, None)),
@@ -2319,6 +2397,15 @@ impl Timeline {
                             st.selection = vec![h.id];
                             st.selected_track = None;
                         }
+                        // The handle of a transition: picked, alone or with others (Ctrl).
+                        Some(Hit { id, zone: Zone::Transition | Zone::TransitionEnd { .. }, .. }) => {
+                            let mut ids = if ctrl { std::mem::take(&mut st.transitions.ids) } else { Vec::new() };
+                            match ids.iter().position(|i| *i == id) {
+                                Some(i) => drop(ids.remove(i)),
+                                None => ids.push(id),
+                            }
+                            st.pick_transitions(ids);
+                        }
                         Some(h) => {
                             if modifiers.ctrl {
                                 if let Some(i) = st.selection.iter().position(|s| *s == h.id) {
@@ -2339,6 +2426,7 @@ impl Timeline {
                         }
                         None => {
                             st.selection.clear();
+                            st.transitions.ids.clear();
                             st.selected_track = None;
                         }
                     }
@@ -2372,6 +2460,11 @@ impl Timeline {
                             edit::add_key_keeping_value(e, t);
                         }
                     });
+                }
+                Some(Hit { id, zone: Zone::Transition | Zone::TransitionEnd { .. }, .. }) => {
+                    if let Some(o) = overlap_of(&st.doc.project, id) {
+                        transition_ui::play(st, o.start, o.end);
+                    }
                 }
                 // Like Vegas: the render region takes the clip's extent, the playhead goes to its
                 // start (Space plays it to its end).
@@ -2421,8 +2514,17 @@ impl Timeline {
                 .interact_pointer_pos()
                 .filter(|p| self.context_key.is_none() && self.context_env.is_none() && !self.context_region && lanes.contains(*p))
                 .and_then(|p| self.fade_spot(&st.doc.project, rows, lane_left, p));
+            // Its handle goes beyond a short overlap.
+            if let Some(o) = hit.filter(|h| matches!(h.zone, Zone::Transition | Zone::TransitionEnd { .. })).and_then(|h| overlap_of(&st.doc.project, h.id)) {
+                self.context_fade = Some(FadeSpot::Cross { outgoing: o.outgoing, incoming: o.incoming, kind: Kind::Video, length: o.length() });
+            }
             self.context = hit.map(|h| h.id);
-            if let Some(id) = self.context {
+            if let Some(FadeSpot::Cross { incoming, kind: Kind::Video, .. }) = self.context_fade {
+                // The menu is about the transition, and those picked with it.
+                if !st.transitions.ids.contains(&incoming) {
+                    st.pick_transitions(vec![incoming]);
+                }
+            } else if let Some(id) = self.context {
                 if !st.selection.contains(&id) {
                     st.selection = vec![id];
                 }
@@ -2498,6 +2600,19 @@ impl Timeline {
                 } else if lanes.contains(p) && modifiers.shift && (modifiers.ctrl || modifiers.command) {
                     // Ctrl + Shift + drag, even on an event: region (time selection).
                     self.drag = Drag::Region { anchor: self.region_time(st, t, st.snapping) };
+                } else if let Some((h, overlap)) = self
+                    .hit(&st.rt, &st.doc.project, rows, lane_left, p)
+                    .filter(|h| matches!(h.zone, Zone::Transition | Zone::TransitionEnd { .. }))
+                    .and_then(|h| Some((h, overlap_of(&st.doc.project, h.id)?)))
+                {
+                    // The handle of a transition: those picked with it get the same length.
+                    if !st.transitions.ids.contains(&h.id) {
+                        st.pick_transitions(vec![h.id]);
+                    }
+                    self.drag = match h.zone {
+                        Zone::TransitionEnd { left } => Drag::TransitionLength { all: st.picked_transitions(), grabbed: overlap, left },
+                        _ => Drag::TransitionMove { overlap, t0: t },
+                    };
                 } else if let Some(h) = self.hit(&st.rt, &st.doc.project, rows, lane_left, p) {
                     if !st.selection.contains(&h.id) {
                         if !modifiers.ctrl {
@@ -2534,7 +2649,7 @@ impl Timeline {
                         Zone::FadeIn => Drag::Fade { id: h.id, fade_in: true },
                         Zone::FadeOut => Drag::Fade { id: h.id, fade_in: false },
                         Zone::Motion { index, out } => Drag::Motion { id: h.id, index, out },
-                        Zone::EnvKey(..) | Zone::EnvLine(_) => Drag::None,
+                        Zone::EnvKey(..) | Zone::EnvLine(_) | Zone::Transition | Zone::TransitionEnd { .. } => Drag::None,
                     };
                 } else if lanes.contains(p) {
                     // In the empty space of the tracks: draw the render region (like Vegas's time
@@ -2564,6 +2679,8 @@ impl Timeline {
                 | Drag::Roll { .. }
                 | Drag::Shuffle { .. }
                 | Drag::SplitTrim { .. }
+                | Drag::TransitionMove { .. }
+                | Drag::TransitionLength { .. }
         );
         if let Some(p) = resp.interact_pointer_pos().filter(|_| follows && resp.dragged()) {
             self.autoscroll(ui, lanes, p);
@@ -2722,6 +2839,36 @@ impl Timeline {
                     let d = edit::roll(&mut project, *id, *left, frames(at - edge, rate), min_len);
                     st.follow_edges(&mut project);
                     drag_tip(ui, p, tr!("Rolling edit {time}", time = signed(rate, d)), HANDLE_HOT);
+                    st.set_live_project(project);
+                }
+                Drag::TransitionMove { overlap, t0 } => {
+                    let mut project = st.doc.baseline().clone();
+                    let mut by = t_ptr - t0;
+                    if snapping {
+                        // Its middle, where the pictures change, or one of its edges.
+                        let clips: Vec<Id> = [overlap.outgoing, overlap.incoming].iter().flat_map(|id| edit::with_group(&project, *id)).collect();
+                        let points = Self::snap_points(&project, st.cursor, &clips);
+                        let (a, b) = (secs(overlap.start), secs(overlap.end));
+                        let shift = [(a + b) / 2.0, a, b].iter().filter_map(|x| self.snap(x + by, &points).map(|sn| sn - x - by)).min_by(|x, y| x.abs().total_cmp(&y.abs()));
+                        by += shift.unwrap_or(0.0);
+                    }
+                    let asked = frames(by, rate);
+                    let d = transitions::move_overlap(&mut project, &st.rt, overlap, asked, min_len);
+                    st.follow_edges(&mut project);
+                    transition_tip(ui, p, signed(rate, d), (asked - d).0.abs() >= min_len.0);
+                    st.set_live_project(project);
+                }
+                Drag::TransitionLength { all, grabbed, left } => {
+                    let mut project = st.doc.baseline().clone();
+                    let clips: Vec<Id> = all.iter().flat_map(|o| [o.outgoing, o.incoming]).flat_map(|id| edit::with_group(&project, id)).collect();
+                    let edge = self.drag_time(&project, st.cursor, t_ptr, snapping, &clips);
+                    let half = if *left { grabbed.middle(min_len) - edge } else { edge - grabbed.middle(min_len) };
+                    let asked = Time((half.0 * 2).max(min_len.0));
+                    for o in all {
+                        edit::resize_overlap(&mut project, &st.rt, o.outgoing, o.incoming, asked, min_len);
+                    }
+                    let made = overlap_of(&project, grabbed.incoming).map_or(Time::ZERO, |o| o.length());
+                    transition_tip(ui, p, rate.timecode(made), (asked - made).0.abs() >= min_len.0);
                     st.set_live_project(project);
                 }
                 Drag::Shuffle { ids, anchor, t0 } => {
@@ -2913,6 +3060,8 @@ impl Timeline {
                 Drag::SplitTrim { .. } => n_("Split trim"),
                 Drag::EnvKeys { .. } => n_("Move envelope points"),
                 Drag::Fade { .. } => n_("Fade"),
+                Drag::TransitionMove { .. } => n_("Move transition"),
+                Drag::TransitionLength { .. } => n_("Transition duration"),
                 Drag::Motion { .. } => n_("Animation length"),
                 Drag::VelKey { .. } => n_("Velocity"),
                 Drag::EnvKey { env, .. } | Drag::EnvLine { env, .. } => env.undo_label(),
@@ -3384,18 +3533,20 @@ fn fade_menu(ui: &mut egui::Ui, st: &mut State, spot: FadeSpot) {
         }
         FadeSpot::Cross { incoming, kind: Kind::Video, .. } => {
             ui.separator();
-            let custom = edit::video_event(&st.doc.project, incoming).is_some_and(|e| e.transition.is_some());
-            if custom && ui.button(tr!("Revert to crossfade")).clicked() {
-                st.doc.edit(n_("Crossfade"), |p| {
-                    if let Some(e) = edit::video_event_mut(p, incoming) {
-                        e.transition = None;
-                    }
+            if transition_ui::menu(ui, st, incoming) {
+                ui.close();
+            }
+        }
+        FadeSpot::Cross { outgoing, incoming, kind: Kind::Audio, .. } => {
+            ui.separator();
+            if ui.button(icons::with(icons::TRASH, tr!("Delete crossfade"))).on_hover_text(tr!("Back to a cut, in the middle of the crossfade")).clicked() {
+                let frame = rate.frame_duration();
+                st.doc.edit(n_("Delete crossfade"), |p| {
+                    transitions::remove(p, outgoing, incoming, frame);
                 });
                 ui.close();
             }
-            ui.weak(tr!("Other transition: drag it here from the “Transitions” panel"));
         }
-        FadeSpot::Cross { kind: Kind::Audio, .. } => {}
     }
 }
 
@@ -3749,6 +3900,12 @@ fn transition_name(painter: &egui::Painter, x0: f32, x1: f32, top: f32, bottom: 
 fn drag_tip(ui: &egui::Ui, p: Pos2, text: String, color: Color32) {
     let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("rveg_drag_tip")));
     theme::tip_at(&painter, p + vec2(18.0, -32.0), text, color);
+}
+
+/// The label of a transition being moved or made longer, and whether it goes no further (`stuck`).
+fn transition_tip(ui: &egui::Ui, p: Pos2, what: String, stuck: bool) {
+    let text = tr!("Transition {time}", time = what);
+    if stuck { drag_tip(ui, p, format!("{text}  ·  {}", tr!("it goes no further")), theme::WARN) } else { drag_tip(ui, p, text, HANDLE_HOT) }
 }
 
 /// Background of an event icon: none at rest, light when the item is active or hovered. Returns
@@ -4409,7 +4566,7 @@ mod tests {
             // Shift only changes the snapping.
             assert!(playhead_first(zone, shift), "{zone:?}");
         }
-        for zone in [Zone::FadeIn, Zone::FadeOut, Zone::VelKey(0), Zone::EnvKey(TrackEnv::Volume, 0), Zone::PanCropIcon, Zone::FxIcon, Zone::ColorIcon, Zone::Motion { index: 0, out: true }] {
+        for zone in [Zone::Transition, Zone::TransitionEnd { left: true }, Zone::FadeIn, Zone::FadeOut, Zone::VelKey(0), Zone::EnvKey(TrackEnv::Volume, 0), Zone::PanCropIcon, Zone::FxIcon, Zone::ColorIcon, Zone::Motion { index: 0, out: true }] {
             assert!(!playhead_first(Some(zone), none), "{zone:?}");
         }
         // Slip (Alt), stretch (Ctrl), slide or roll (Ctrl + Alt): the event.

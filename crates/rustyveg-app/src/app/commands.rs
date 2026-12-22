@@ -21,6 +21,14 @@ use crate::tools::{Mode, Tool};
 /// finds it there (otherwise something else was copied elsewhere).
 const CLIP_TEXT: &str = "Rustyveg: copied events";
 
+/// Something of the timeline was copied: Ctrl+V is for it.
+pub fn claim_clipboard(ctx: &egui::Context) {
+    // Automated checks do not touch the system clipboard.
+    if std::env::var_os("RUSTYVEG_CAPTURE").is_none() {
+        ctx.copy_text(CLIP_TEXT.to_owned());
+    }
+}
+
 /// Duration played by the cursor preview (numpad 0).
 const CURSOR_PREVIEW: f64 = 1.0;
 
@@ -337,6 +345,11 @@ impl App {
             }
 
             // ---- Edit -----------------------------------------------------------------------
+            Cmd::Cut if !self.st.transitions.ids.is_empty() => {
+                self.copy_transition(ctx);
+                let picked = self.st.picked_transitions();
+                crate::transition_ui::remove(&mut self.st, &picked);
+            }
             Cmd::Cut => {
                 if self.copy_selection(ctx) {
                     let p = &self.st.doc.project;
@@ -348,9 +361,11 @@ impl App {
                     self.st.status = trn!("{n} event cut: Ctrl+V to paste it at the cursor", "{n} events cut: Ctrl+V to paste them at the cursor", n);
                 }
             }
+            Cmd::Copy if !self.st.transitions.ids.is_empty() => self.copy_transition(ctx),
             Cmd::Copy => {
                 self.copy_selection(ctx);
             }
+            Cmd::Paste | Cmd::PasteInsert if self.st.transitions.paste => crate::transition_ui::paste(&mut self.st),
             Cmd::Paste => self.paste(false),
             Cmd::PasteInsert => self.paste(true),
             Cmd::Undo => self.undo(),
@@ -363,6 +378,12 @@ impl App {
             Cmd::Delete if self.st.masks.points.delete_key(ctx) => {}
             Cmd::Delete => {
                 if self.pancrop.delete_selected_keys(&mut self.st) || crate::fx_keys::delete_selected(&mut self.st) {
+                    return;
+                }
+                // The transitions picked on the timeline: cuts again.
+                let picked = self.st.picked_transitions();
+                if !picked.is_empty() {
+                    crate::transition_ui::remove(&mut self.st, &picked);
                     return;
                 }
                 // No clip selected, but tiles of the media panel: those.
@@ -380,6 +401,7 @@ impl App {
             }
             Cmd::SelectNone => {
                 self.st.selection.clear();
+                self.st.transitions.ids.clear();
                 self.st.trim_edge = None;
                 self.timeline.clear_env_points();
             }
@@ -537,6 +559,7 @@ impl App {
             self.help = false;
         } else if self.timeline_idle() && !self.st.tracking.busy() {
             self.st.selection.clear();
+            self.st.transitions.ids.clear();
             self.timeline.clear_env_points();
         }
     }
@@ -860,12 +883,17 @@ impl App {
         let origin = video.iter().map(|(_, e)| e.start).chain(audio.iter().map(|(_, e)| e.start)).min().unwrap_or(Time::ZERO);
         let n = video.len() + audio.len();
         self.clipboard = Some(EventClip { video, audio, origin });
-        // Automated checks do not touch the system clipboard.
-        if self.capture.is_none() {
-            ctx.copy_text(CLIP_TEXT.to_owned());
-        }
+        self.st.transitions.paste = false;
+        claim_clipboard(ctx);
         self.st.status = trn!("{n} event copied: Ctrl+V to paste it at the cursor (on the chosen track)", "{n} events copied: Ctrl+V to paste them at the cursor (on the chosen track)", n);
         true
+    }
+
+    /// Copies the first of the transitions picked.
+    fn copy_transition(&mut self, ctx: &egui::Context) {
+        if let Some(o) = self.st.picked_transitions().first() {
+            crate::transition_ui::copy(&mut self.st, ctx, o);
+        }
     }
 
     /// Pastes at the cursor; on the chosen track if there is one (the highest copied track of that

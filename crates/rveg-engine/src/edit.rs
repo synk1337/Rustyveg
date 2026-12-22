@@ -1272,8 +1272,12 @@ fn inside_media(e: &VideoEvent, local: Time, duration: Option<f64>) -> bool {
 }
 
 /// How far (up to `max`) the event can be stretched, before its start (`before`) or after its
-/// end, while showing its own media (no loop, no frozen frame).
-pub(crate) fn media_reach(e: &VideoEvent, duration: Option<f64>, before: bool, max: Time) -> Time {
+/// end, while showing its own media (no loop, no frozen frame): as far as asked for a photo.
+pub(crate) fn media_reach(rt: &Runtime, e: &VideoEvent, before: bool, max: Time) -> Time {
+    if rt.is_still(e.media) {
+        return max;
+    }
+    let duration = rt.duration(e.media).map(|d| d.seconds());
     let at = |x: Time| if before { Time::ZERO - x } else { e.length + x };
     if inside_media(e, at(max), duration) {
         return max;
@@ -1292,11 +1296,10 @@ pub(crate) fn media_reach(e: &VideoEvent, duration: Option<f64>, before: bool, m
 pub fn cut_overlap(p: &Project, rt: &Runtime, cut: &Cut, length: Time, frame: Time) -> Option<(Time, Time)> {
     let (e, n) = (video_event(p, cut.outgoing)?, video_event(p, cut.incoming)?);
     let frames = |t: Time| t.0.max(0) / frame.0.max(1);
-    let duration = |m: Id| rt.duration(m).map(|d| d.seconds());
     // Each clip gives at most half of its length: the overlap never swallows a whole clip.
     let total = frames(length);
-    let head = frames(media_reach(n, duration(n.media), true, Time(e.length.0 / 2)));
-    let tail = frames(media_reach(e, duration(e.media), false, Time(n.length.0 / 2)));
+    let head = frames(media_reach(rt, n, true, Time(e.length.0 / 2)));
+    let tail = frames(media_reach(rt, e, false, Time(n.length.0 / 2)));
     let mut before = head.min(total / 2);
     let after = tail.min(total - before);
     before = head.min(total - after);
@@ -1316,7 +1319,7 @@ pub fn overlap_cut(p: &mut Project, rt: &Runtime, cut: &Cut, length: Time, frame
 /// Gives the overlap of `outgoing` and `incoming` (two video events of one track) a new
 /// `length`, around its middle: both clips go back to the middle (a cut), then overlap again
 /// as with [`overlap_cut`], showing their own pictures; the rest of the timeline does not move.
-/// Returns the new overlap.
+/// Returns the new overlap; `None` if neither clip has pictures of its own there (nothing changes).
 pub fn resize_overlap(p: &mut Project, rt: &Runtime, outgoing: Id, incoming: Id, length: Time, frame: Time) -> Option<(Time, Time)> {
     let (start, end) = (video_event(p, incoming)?.start, video_event(p, outgoing)?.end());
     if end <= start {
@@ -1327,7 +1330,12 @@ pub fn resize_overlap(p: &mut Project, rt: &Runtime, outgoing: Id, incoming: Id,
     let at = start + Time((end - start).0 / f / 2 * f);
     trim_end(p, outgoing, at, frame);
     trim_start(p, incoming, at, frame);
-    overlap_cut(p, rt, &Cut { outgoing, incoming, at }, length, frame)
+    let made = overlap_cut(p, rt, &Cut { outgoing, incoming, at }, length, frame);
+    if made.is_none() {
+        trim_end(p, outgoing, end, frame);
+        trim_start(p, incoming, start, frame);
+    }
+    made
 }
 
 /// Where a transition goes on a video track.

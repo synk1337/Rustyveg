@@ -28,6 +28,7 @@ pub mod sounds;
 pub mod speed;
 pub mod subtitles;
 pub mod track;
+pub mod transitions;
 
 pub use beats::{Beat, Beats, Every};
 pub use document::{Document, History};

@@ -432,6 +432,10 @@ impl StillImage {
 }
 
 impl VideoSource for StillImage {
+    fn is_still(&self) -> bool {
+        true
+    }
+
     fn size(&self) -> (u32, u32) {
         self.frame.size()
     }

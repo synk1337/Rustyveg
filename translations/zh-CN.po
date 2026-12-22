@@ -202,6 +202,18 @@ msgstr "副本间隔"
 msgid "A different move for each"
 msgstr "每个片段使用不同的运镜"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "A different one for each"
+msgstr "各用不同的"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "A different transition on each cut"
+msgstr "每个剪切点用不同的转场"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "A different transition on each cut. Again: another draw"
+msgstr "每个剪切点用不同的转场。再来一次：重新抽取"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A face, a license plate, a sky: the area of the effect, placed then in the preview"
 msgstr "人脸、车牌、天空：效果的作用区域，随后在预览中放置"
@@ -253,6 +265,11 @@ msgstr "如喷气机般扫动的效果。"
 #: crates/rveg-audio/src/presets.rs
 msgid "A swirling, sweeping tone."
 msgstr "旋转扫动的音色。"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "A transition on {n} cut"
+msgid_plural "A different transition on each of {n} cuts: once more for another draw"
+msgstr[0] "已在 {n} 个剪切点各用不同的转场：再来一次可重新抽取"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "A window appears on the picture: place it over a face or an object, then track it. The frame goes with it, whatever its size and its keyframes."
@@ -708,6 +725,11 @@ msgstr "应用到视频输出"
 msgid "Apply to the video track"
 msgstr "应用到视频轨道"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "Apply to {n} selected transition"
+msgid_plural "Apply to {n} selected transitions"
+msgstr[0] "应用到所选的 {n} 个转场"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Arcade monitor"
 msgstr "街机显示器"
@@ -891,6 +913,14 @@ msgstr "BPM"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Back and forth"
 msgstr "往返"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Back to a cut, in the middle of the crossfade"
+msgstr "恢复为硬切，位于交叉淡化的中点"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Back to a cut, in the middle of the transition"
+msgstr "恢复为硬切，位于转场的中点"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Back to the Normal edit tool"
@@ -2138,6 +2168,10 @@ msgstr "复制此特效"
 msgid "Copy this grade"
 msgstr "复制此调色"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Copy transition"
+msgstr "复制转场"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Corner pin"
 msgstr "边角定位"
@@ -2247,7 +2281,7 @@ msgstr "十字形"
 msgid "Cross process"
 msgstr "交叉冲印"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/transition_ui.rs crates/rveg-video/src/transition.rs
 msgid "Crossfade"
 msgstr "交叉淡化"
 
@@ -2476,6 +2510,10 @@ msgid "Delete all"
 msgstr "全部删除"
 
 #: crates/rustyveg-app/src/timeline.rs
+msgid "Delete crossfade"
+msgstr "删除交叉淡化"
+
+#: crates/rustyveg-app/src/timeline.rs
 msgid "Delete envelope points"
 msgstr "删除包络线点"
 
@@ -2560,6 +2598,10 @@ msgstr "删除此轨道"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete track"
 msgstr "删除轨道"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Delete transition"
+msgstr "删除转场"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Delete window"
@@ -2887,6 +2929,14 @@ msgstr "向时间线边缘拖动：视图会滚动（越靠外越快）"
 #: crates/rustyveg-app/src/pitch.rs
 msgid "Drag: by semitones · type a number for anything in between"
 msgstr "拖动：以半音为单位 · 输入数字可取中间值"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: longer or shorter, around its middle"
+msgstr "拖动：以中点为准加长或缩短"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: move it along the cut · click: its settings · double-click: play it · right-click: more"
+msgstr "拖动：沿剪切点移动 · 单击：其设置 · 双击：播放 · 右键：更多"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag: move · edges: trim · Ctrl + edge: time stretch · Alt: slip · Ctrl + Alt: slide. The arrow on the right gives the other modes."
@@ -6098,6 +6148,10 @@ msgstr "移动点"
 msgid "Move title"
 msgstr "移动标题"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Move transition"
+msgstr "移动转场"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move up (applied earlier)"
 msgstr "上移（较早应用）"
@@ -6694,6 +6748,26 @@ msgstr "放到时间线上的项目光标处，随后光标移到其末尾（A�
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "在时间线上：双击绿线添加点，拖动点进行调整，右键单击点设置其曲线。"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} cut of the project"
+msgid_plural "On {n} cuts of the project"
+msgstr[0] "项目中的 {n} 个剪切点"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} cut of the selected clips"
+msgid_plural "On {n} cuts of the selected clips"
+msgstr[0] "所选片段的 {n} 个剪切点"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} cut of the track “{name}”"
+msgid_plural "On {n} cuts of the track “{name}”"
+msgstr[0] "轨道“{name}”的 {n} 个剪切点"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} selected transition"
+msgid_plural "On {n} selected transitions"
+msgstr[0] "所选的 {n} 个转场"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "On: each change makes a keyframe at the cursor, and the start stays as you set it. Off: one frame for the whole clip, the one at the cursor."
 msgstr "开：每次更改都会在光标处创建关键帧，开头保持您设定的样子。关：整个片段只用一个取景框，即光标处的取景框。"
@@ -6883,10 +6957,6 @@ msgstr "原始音高"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
 msgstr "其他面板"
-
-#: crates/rustyveg-app/src/timeline.rs
-msgid "Other transition: drag it here from the “Transitions” panel"
-msgstr "其他转场：从“转场”面板拖到此处"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Out of focus"
@@ -7135,6 +7205,10 @@ msgstr "在此粘贴取景框"
 msgid "Paste the speed curve"
 msgstr "粘贴速度曲线"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Paste transition"
+msgstr "粘贴转场"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
 msgstr "粉彩四角"
@@ -7343,7 +7417,7 @@ msgstr "播放 / 停止，输入文字时也有效"
 msgid "Play from the start (of the region when looping)"
 msgstr "从头播放（循环时从区域开头）"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Play the transition, with half a second before and after"
 msgstr "播放转场（前后各留半秒）"
 
@@ -7479,7 +7553,7 @@ msgstr "预设"
 msgid "Presets · {name}"
 msgstr "预设 · {name}"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Preview"
 msgstr "预览"
 
@@ -8311,6 +8385,10 @@ msgstr "替换声音"
 msgid "Replace the sound of the selected clip"
 msgstr "替换所选片段的声音"
 
+#: crates/rustyveg-app/src/transition_ui.rs
+msgid "Replace with"
+msgstr "替换为"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Replicate"
 msgstr "复制"
@@ -8418,10 +8496,6 @@ msgstr "反向撞击"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Revert to a plain fade"
 msgstr "恢复为普通淡化"
-
-#: crates/rustyveg-app/src/timeline.rs
-msgid "Revert to crossfade"
-msgstr "恢复为交叉淡化"
 
 #: crates/rveg-engine/src/speed.rs
 msgid "Rewind"
@@ -8969,6 +9043,10 @@ msgstr "在项目属性中设置（Alt+Enter）。"
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Settings"
 msgstr "设置"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Several"
+msgstr "多个"
 
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Shadow"
@@ -10509,6 +10587,10 @@ msgstr "白色（黑色不变）"
 msgid "The whole image, in log (like exposure and tint combined)"
 msgstr "整个图像，在 log 空间中调整（相当于曝光和色调的组合）"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "The whole library"
+msgstr "整个转场库"
+
 #: crates/rveg-video/src/repair.rs
 msgid "The whole picture"
 msgstr "整个画面"
@@ -10959,13 +11041,17 @@ msgstr "转场中心"
 msgid "Transition curve"
 msgstr "转场曲线"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Transition duration"
 msgstr "转场时长"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Transition played by the fade, from or to the tracks below (black if there are none). Overlaps keep their own transition"
 msgstr "由淡化播放的转场，从下方轨道开始或到下方轨道结束（若无轨道则为黑场）。重叠处保留各自的转场"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Transition {time}"
+msgstr "转场 {time}"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Transition “{name}” applied  ·  right-click inside it for its curve"
@@ -10975,6 +11061,10 @@ msgstr "已应用转场“{name}”  ·  在其内部右键单击可设置曲线
 msgid "Transition “{name}” applied to {n} edit point"
 msgid_plural "Transition “{name}” applied to {n} edit points"
 msgstr[0] "转场“{name}”已应用到 {n} 个编辑点"
+
+#: crates/rustyveg-app/src/transition_ui.rs
+msgid "Transition “{name}” copied: pick others, or select clips, and press Ctrl+V"
+msgstr "已复制转场“{name}”：选择其他转场或片段，然后按 Ctrl+V"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Transition: overlap two events (crossfade); another effect: drag it from the panel onto them"
@@ -11552,6 +11642,10 @@ msgstr "图层读取的内容"
 msgid "What was not saved has been kept: it is offered at the next start."
 msgstr "未保存的内容已保留：下次启动时可以恢复。"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "What you choose here goes to all of them."
+msgstr "此处的选择会应用到全部。"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "色轮"
@@ -11740,6 +11834,10 @@ msgstr "已到的词"
 #: crates/rveg-video/src/fx.rs
 msgid "Your caption here"
 msgstr "在此输入字幕"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Your favorites come here: right-click a transition of the library to add it to them"
+msgstr "收藏的转场会显示在这里：右键单击库中的转场即可添加"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Your sounds appear here with those of its subfolders; they stay where they are"
@@ -12016,6 +12114,14 @@ msgstr "反转 Alpha"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "inverted brightness"
 msgstr "反转亮度"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "it goes no further"
+msgstr "已到极限"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "its handle, at the bottom of the overlap: drag = move it, its ends = longer or shorter, Delete = a cut again, Ctrl+C / Ctrl+V = the same on other cuts"
+msgstr "重叠处底部的手柄：拖动 = 移动，两端 = 加长或缩短，Delete = 恢复为剪切，Ctrl+C / Ctrl+V = 用于其他剪切点"
 
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
@@ -12691,6 +12797,16 @@ msgstr[0] "已取消静音 {n} 条轨道{others}"
 msgid "{n} track unsoloed{others}"
 msgid_plural "{n} tracks unsoloed{others}"
 msgstr[0] "已取消独奏 {n} 条轨道{others}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{n} transition"
+msgid_plural "{n} transitions"
+msgstr[0] "{n} 个转场"
+
+#: crates/rustyveg-app/src/transition_ui.rs
+msgid "{n} transition deleted: a cut again"
+msgid_plural "{n} transitions deleted: cuts again"
+msgstr[0] "已删除 {n} 个转场：恢复为硬切"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{plugin} (unknown, ignored)"

@@ -202,6 +202,18 @@ msgstr "Uma cópia a cada"
 msgid "A different move for each"
 msgstr "Um movimento diferente para cada um"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "A different one for each"
+msgstr "Uma diferente para cada uma"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "A different transition on each cut"
+msgstr "Uma transição diferente em cada corte"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "A different transition on each cut. Again: another draw"
+msgstr "Uma transição diferente em cada corte. Repetir: outro sorteio"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A face, a license plate, a sky: the area of the effect, placed then in the preview"
 msgstr "Um rosto, uma placa, um céu: a área do efeito, posicionada depois na pré-visualização"
@@ -253,6 +265,12 @@ msgstr "Uma varredura de avião a jato."
 #: crates/rveg-audio/src/presets.rs
 msgid "A swirling, sweeping tone."
 msgstr "Um som que gira e varre."
+
+#: crates/rustyveg-app/src/library.rs
+msgid "A transition on {n} cut"
+msgid_plural "A different transition on each of {n} cuts: once more for another draw"
+msgstr[0] "Uma transição em {n} corte"
+msgstr[1] "Uma transição diferente em cada um dos {n} cortes: repetir para outro sorteio"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "A window appears on the picture: place it over a face or an object, then track it. The frame goes with it, whatever its size and its keyframes."
@@ -710,6 +728,12 @@ msgstr "Aplicar à saída de vídeo"
 msgid "Apply to the video track"
 msgstr "Aplicar à trilha de vídeo"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "Apply to {n} selected transition"
+msgid_plural "Apply to {n} selected transitions"
+msgstr[0] "Aplicar a {n} transição selecionada"
+msgstr[1] "Aplicar a {n} transições selecionadas"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Arcade monitor"
 msgstr "Monitor de fliperama"
@@ -893,6 +917,14 @@ msgstr "BPM"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Back and forth"
 msgstr "Ida e volta"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Back to a cut, in the middle of the crossfade"
+msgstr "Volta a ser um corte, no meio do crossfade"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Back to a cut, in the middle of the transition"
+msgstr "Volta a ser um corte, no meio da transição"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Back to the Normal edit tool"
@@ -2142,6 +2174,10 @@ msgstr "Copiar este efeito"
 msgid "Copy this grade"
 msgstr "Copiar esta correção"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Copy transition"
+msgstr "Copiar transição"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Corner pin"
 msgstr "Fixação de cantos"
@@ -2252,7 +2288,7 @@ msgstr "Cruz"
 msgid "Cross process"
 msgstr "Processo cruzado"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/transition_ui.rs crates/rveg-video/src/transition.rs
 msgid "Crossfade"
 msgstr "Crossfade"
 
@@ -2481,6 +2517,10 @@ msgid "Delete all"
 msgstr "Excluir tudo"
 
 #: crates/rustyveg-app/src/timeline.rs
+msgid "Delete crossfade"
+msgstr "Excluir crossfade"
+
+#: crates/rustyveg-app/src/timeline.rs
 msgid "Delete envelope points"
 msgstr "Excluir pontos de envelope"
 
@@ -2567,6 +2607,10 @@ msgstr "Excluir esta trilha"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete track"
 msgstr "Excluir trilha"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Delete transition"
+msgstr "Excluir transição"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Delete window"
@@ -2895,6 +2939,14 @@ msgstr "Arraste até uma borda da linha do tempo: ela rola (mais rápido quanto 
 #: crates/rustyveg-app/src/pitch.rs
 msgid "Drag: by semitones · type a number for anything in between"
 msgstr "Arrastar: por semitons · digite um número para um valor intermediário"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: longer or shorter, around its middle"
+msgstr "Arrastar: mais longa ou mais curta, em torno do meio"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: move it along the cut · click: its settings · double-click: play it · right-click: more"
+msgstr "Arrastar: movê-la ao longo do corte · clique: seus ajustes · duplo clique: reproduzi-la · clique direito: mais"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag: move · edges: trim · Ctrl + edge: time stretch · Alt: slip · Ctrl + Alt: slide. The arrow on the right gives the other modes."
@@ -6114,6 +6166,10 @@ msgstr "Mover pontos"
 msgid "Move title"
 msgstr "Mover o título"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Move transition"
+msgstr "Mover transição"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move up (applied earlier)"
 msgstr "Subir (aplicada antes)"
@@ -6710,6 +6766,30 @@ msgstr "Na linha do tempo, no cursor do projeto, que depois vai para o fim dele 
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "Na linha do tempo: clique duas vezes na linha verde para adicionar um ponto, arraste um ponto para ajustá-lo, clique com o botão direito em um ponto para a curva dele."
 
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} cut of the project"
+msgid_plural "On {n} cuts of the project"
+msgstr[0] "Em {n} corte do projeto"
+msgstr[1] "Nos {n} cortes do projeto"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} cut of the selected clips"
+msgid_plural "On {n} cuts of the selected clips"
+msgstr[0] "Em {n} corte dos clipes selecionados"
+msgstr[1] "Nos {n} cortes dos clipes selecionados"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} cut of the track “{name}”"
+msgid_plural "On {n} cuts of the track “{name}”"
+msgstr[0] "Em {n} corte da faixa “{name}”"
+msgstr[1] "Nos {n} cortes da faixa “{name}”"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "On {n} selected transition"
+msgid_plural "On {n} selected transitions"
+msgstr[0] "Em {n} transição selecionada"
+msgstr[1] "Nas {n} transições selecionadas"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "On: each change makes a keyframe at the cursor, and the start stays as you set it. Off: one frame for the whole clip, the one at the cursor."
 msgstr "Ligado: cada mudança cria um quadro-chave no cursor, e o início fica como você ajustou. Desligado: um só enquadramento para o clipe inteiro, o do cursor."
@@ -6901,10 +6981,6 @@ msgstr "Altura original"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
 msgstr "Outros painéis"
-
-#: crates/rustyveg-app/src/timeline.rs
-msgid "Other transition: drag it here from the “Transitions” panel"
-msgstr "Outra transição: arraste-a para cá do painel “Transições”"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Out of focus"
@@ -7156,6 +7232,10 @@ msgstr "Colar o enquadramento aqui"
 msgid "Paste the speed curve"
 msgstr "Colar a curva de velocidade"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
+msgid "Paste transition"
+msgstr "Colar transição"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
 msgstr "Cantos pastel"
@@ -7364,7 +7444,7 @@ msgstr "Reproduzir / parar, mesmo durante a digitação"
 msgid "Play from the start (of the region when looping)"
 msgstr "Reproduzir do início (da região, em loop)"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Play the transition, with half a second before and after"
 msgstr "Reproduzir a transição, com meio segundo antes e depois"
 
@@ -7500,7 +7580,7 @@ msgstr "Predefinições"
 msgid "Presets · {name}"
 msgstr "Predefinições · {name}"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Preview"
 msgstr "Pré-visualizar"
 
@@ -8338,6 +8418,10 @@ msgstr "Substituir o som"
 msgid "Replace the sound of the selected clip"
 msgstr "Substituir o som do clipe selecionado"
 
+#: crates/rustyveg-app/src/transition_ui.rs
+msgid "Replace with"
+msgstr "Substituir por"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Replicate"
 msgstr "Replicar"
@@ -8445,10 +8529,6 @@ msgstr "Impacto invertido"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Revert to a plain fade"
 msgstr "Voltar a um fade simples"
-
-#: crates/rustyveg-app/src/timeline.rs
-msgid "Revert to crossfade"
-msgstr "Voltar ao crossfade"
 
 #: crates/rveg-engine/src/speed.rs
 msgid "Rewind"
@@ -8997,6 +9077,10 @@ msgstr "Definido nas propriedades do projeto (Alt+Enter)."
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Settings"
 msgstr "Ajustes"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Several"
+msgstr "Várias"
 
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Shadow"
@@ -10540,6 +10624,10 @@ msgstr "Os brancos (o preto não se move)"
 msgid "The whole image, in log (like exposure and tint combined)"
 msgstr "A imagem inteira, em log (como exposição e tonalidade combinadas)"
 
+#: crates/rustyveg-app/src/library.rs
+msgid "The whole library"
+msgstr "Toda a biblioteca"
+
 #: crates/rveg-video/src/repair.rs
 msgid "The whole picture"
 msgstr "A imagem inteira"
@@ -10992,13 +11080,17 @@ msgstr "Centro da transição"
 msgid "Transition curve"
 msgstr "Curva da transição"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Transition duration"
 msgstr "Duração da transição"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Transition played by the fade, from or to the tracks below (black if there are none). Overlaps keep their own transition"
 msgstr "Transição reproduzida pelo fade, de ou para as faixas abaixo (preto se não houver nenhuma). As sobreposições mantêm sua própria transição"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Transition {time}"
+msgstr "Transição {time}"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Transition “{name}” applied  ·  right-click inside it for its curve"
@@ -11009,6 +11101,10 @@ msgid "Transition “{name}” applied to {n} edit point"
 msgid_plural "Transition “{name}” applied to {n} edit points"
 msgstr[0] "Transição “{name}” aplicada a {n} ponto de edição"
 msgstr[1] "Transição “{name}” aplicada a {n} pontos de edição"
+
+#: crates/rustyveg-app/src/transition_ui.rs
+msgid "Transition “{name}” copied: pick others, or select clips, and press Ctrl+V"
+msgstr "Transição “{name}” copiada: escolher outras transições ou clipes e pressionar Ctrl+V"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Transition: overlap two events (crossfade); another effect: drag it from the panel onto them"
@@ -11586,6 +11682,10 @@ msgstr "O que a camada lê"
 msgid "What was not saved has been kept: it is offered at the next start."
 msgstr "O que não estava salvo foi mantido: será oferecido na próxima inicialização."
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "What you choose here goes to all of them."
+msgstr "O que for escolhido aqui vale para todas."
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "Rodas"
@@ -11775,6 +11875,10 @@ msgstr "Palavras até agora"
 #: crates/rveg-video/src/fx.rs
 msgid "Your caption here"
 msgstr "Sua legenda aqui"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "Your favorites come here: right-click a transition of the library to add it to them"
+msgstr "Os favoritos aparecem aqui: clique direito em uma transição da biblioteca para adicioná-la"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Your sounds appear here with those of its subfolders; they stay where they are"
@@ -12051,6 +12155,14 @@ msgstr "alfa invertido"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "inverted brightness"
 msgstr "brilho invertido"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "it goes no further"
+msgstr "não vai além disso"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "its handle, at the bottom of the overlap: drag = move it, its ends = longer or shorter, Delete = a cut again, Ctrl+C / Ctrl+V = the same on other cuts"
+msgstr "sua alça, na parte de baixo da sobreposição: arrastar = movê-la, suas pontas = mais longa ou mais curta, Delete = de novo um corte, Ctrl+C / Ctrl+V = a mesma em outros cortes"
 
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
@@ -12777,6 +12889,18 @@ msgid "{n} track unsoloed{others}"
 msgid_plural "{n} tracks unsoloed{others}"
 msgstr[0] "{n} trilha fora do solo{others}"
 msgstr[1] "{n} trilhas fora do solo{others}"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{n} transition"
+msgid_plural "{n} transitions"
+msgstr[0] "{n} transição"
+msgstr[1] "{n} transições"
+
+#: crates/rustyveg-app/src/transition_ui.rs
+msgid "{n} transition deleted: a cut again"
+msgid_plural "{n} transitions deleted: cuts again"
+msgstr[0] "{n} transição excluída: volta a ser um corte"
+msgstr[1] "{n} transições excluídas: voltam a ser cortes"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{plugin} (unknown, ignored)"
