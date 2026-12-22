@@ -329,6 +329,10 @@ msgstr "生成クリップを追加"
 msgid "Add generator"
 msgstr "ジェネレーターを追加"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Add it to {target}"
+msgstr "{target}に追加"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Add layer"
 msgstr "レイヤーを追加"
@@ -393,7 +397,7 @@ msgstr "自分の音を入れているフォルダーを追加すると、ほか
 msgid "Add title"
 msgstr "タイトルの追加"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Add to favorites"
 msgstr "お気に入りに追加"
 
@@ -513,6 +517,10 @@ msgstr "すべて右側"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "All these effects, in this order and with these settings, become a tile of the Video FX library"
 msgstr "これらのエフェクトすべてが、この順序と設定のまま、ビデオ FX ライブラリのタイルになります"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "All these effects, in this order and with these settings, join your presets in the Audio FX library"
+msgstr "これらのエフェクトすべてが、この順序と設定のまま、オーディオ FX ライブラリのマイプリセットに加わります"
 
 #: crates/rveg-engine/src/edit.rs
 msgid "All tracks and markers"
@@ -2074,6 +2082,10 @@ msgid "Cooling, light"
 msgstr "寒色系（弱）"
 
 #: crates/rustyveg-app/src/inspector.rs
+msgid "Copies these effects with their settings, to paste them on other clips, tracks or the master bus"
+msgstr "これらのエフェクトを設定ごとコピーし、他のクリップ、トラック、マスターバスに貼り付けられるようにします"
+
+#: crates/rustyveg-app/src/inspector.rs
 msgid "Copies these effects with their settings, to paste them on other clips, tracks or the output"
 msgstr "これらのエフェクトを設定ごとコピーし、他のクリップ、トラック、出力に貼り付けられるようにします"
 
@@ -2487,7 +2499,7 @@ msgstr[0] "{n} 個のポイントを削除"
 msgid "Delete points"
 msgstr "ポイントを削除"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
 msgstr "プリセットを削除"
 
@@ -2846,6 +2858,10 @@ msgstr "ドラッグ：別の場所へ移動 · 右クリック：オプショ�
 #: crates/rustyveg-app/src/app.rs
 msgid "Drag toward an edge of the timeline: it scrolls (faster the further you go)"
 msgstr "タイムラインの端に向かってドラッグ：スクロールします（端から離れるほど速く）"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Drag: by semitones · type a number for anything in between"
+msgstr "ドラッグ：半音ごと · 中間の値は数値を入力"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag: move · edges: trim · Ctrl + edge: time stretch · Alt: slip · Ctrl + Alt: slide. The arrow on the right gives the other modes."
@@ -3268,8 +3284,8 @@ msgid "Event properties"
 msgstr "イベントのプロパティ"
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "Events (numpad, keyboard trimming)"
-msgstr "イベント（テンキー、キーボードでのトリミング）"
+msgid "Events (numpad, keyboard trimming, pitch)"
+msgstr "イベント（テンキー、キーボードでのトリミング、ピッチ）"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Events to the track above"
@@ -3583,7 +3599,7 @@ msgstr "速く、見せ場でスロー、また速く"
 msgid "Faster or slower, the pitch stays the same: a voice stays the same voice"
 msgstr "速くしても遅くしても音の高さは変わりません。声は同じ声のままです"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Favorites"
 msgstr "お気に入り"
 
@@ -4748,6 +4764,14 @@ msgstr "単独のグループにする（下）"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "In point: the frame shown is the first one taken (I)"
 msgstr "イン点：表示中のフレームが最初のフレームになります（I）"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "In semitones: 12 make an octave. The length does not change."
+msgstr "半音単位：12で1オクターブ。長さは変わりません。"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "In semitones: {values}"
+msgstr "半音単位：{values}"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "In stops, on real light (before rendering)"
@@ -6109,7 +6133,7 @@ msgstr "ミュート中"
 msgid "Muted colors"
 msgstr "くすみカラー"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
 msgstr "マイプリセット"
 
@@ -6128,6 +6152,10 @@ msgstr "名前"
 #: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "プリセット名："
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Natural voice"
+msgstr "自然な声"
 
 #: crates/rveg-engine/src/moves.rs
 msgid "Near and far"
@@ -6641,6 +6669,22 @@ msgstr "1 区間は速く、次の区間はスロー"
 msgid "One more correction over the whole frame"
 msgstr "フレーム全体にもう1つ補正を追加"
 
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One octave higher"
+msgstr "1オクターブ上げる"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One octave lower"
+msgstr "1オクターブ下げる"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One semitone higher"
+msgstr "半音上げる"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One semitone lower"
+msgstr "半音下げる"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "One side, then the other"
 msgstr "片側から反対側へ"
@@ -6778,6 +6822,10 @@ msgstr "向き"
 #: crates/rveg-video/src/artistic.rs
 msgid "Original colors"
 msgstr "元の色"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Original pitch"
+msgstr "元のピッチ"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
@@ -7109,13 +7157,17 @@ msgstr "ピンクとブルーのデュオトーン"
 msgid "Pinwheel"
 msgstr "風車"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs
 msgid "Pitch"
 msgstr "ピッチ"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Pitch shift"
 msgstr "ピッチシフト"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Pitch, in semitones: {values}"
+msgstr "ピッチ（半音単位）：{values}"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
@@ -7337,9 +7389,13 @@ msgstr "パワーアップ"
 msgid "Preserve luminosity"
 msgstr "輝度を保持"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preset “{name}” deleted"
 msgstr "プリセット「{name}」を削除しました"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Preset “{name}” saved in the Audio FX library"
+msgstr "プリセット「{name}」をオーディオ FX ライブラリに保存しました"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Preset “{name}” saved in the Transitions library"
@@ -7963,7 +8019,7 @@ msgstr "カラーグレードを削除"
 msgid "Remove envelope"
 msgstr "エンベロープを削除"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Remove from favorites"
 msgstr "お気に入りから削除"
 
@@ -8771,6 +8827,34 @@ msgstr "グループ全体を選択"
 #: crates/rustyveg-app/src/library.rs
 msgid "Select video clips first, or place the cursor on a cut"
 msgstr "先にビデオクリップを選択するか、カーソルをカット点に置いてください"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: a hundredth of a semitone higher"
+msgstr "選択した音：半音の100分の1上げる"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: a hundredth of a semitone lower"
+msgstr "選択した音：半音の100分の1下げる"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one octave higher"
+msgstr "選択した音：1オクターブ上げる"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one octave lower"
+msgstr "選択した音：1オクターブ下げる"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one semitone higher"
+msgstr "選択した音：半音上げる"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one semitone lower"
+msgstr "選択した音：半音下げる"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: original pitch"
+msgstr "選択した音：元のピッチ"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Selected track: pan left"
@@ -10322,6 +10406,10 @@ msgstr[0] "テンポが変化します：{n} 拍を 1 つずつ追跡しまし�
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The tracks beneath, or black"
 msgstr "下のトラック、または黒"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "The voice sings higher or lower and stays that of the same person, neither a mouse nor a giant. Drums and consonants keep their sound."
+msgstr "声は高くも低くもなりますが、ネズミにも巨人にもならず同じ人の声のままです。ドラムと子音の音はそのままです。"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -11967,7 +12055,7 @@ msgstr "シャッター"
 msgid "source viewer: I and O choose what is taken, M keeps that part aside, A places it at the cursor (Shift+A inserts it, E adds it at the end), Shift+Space plays it, Esc goes back to the project"
 msgstr "ソースビューア：I と O で使う範囲を決定、M でパートとして残す、A でカーソル位置に配置（Shift+A で挿入、E で最後に追加）、Shift+スペースで再生、Esc でプロジェクトに戻る"
 
-#: crates/rveg-audio/src/sounds.rs
+#: crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/sounds.rs
 msgid "st"
 msgstr "半音"
 

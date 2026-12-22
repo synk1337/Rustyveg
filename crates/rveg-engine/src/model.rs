@@ -9,6 +9,7 @@
 
 use std::path::PathBuf;
 
+use rveg_audio::stretch::Shift;
 use rveg_core::{Curve, Envelope, FrameRate, Param, PluginRef, Time, VelocityMap, tr};
 use rveg_video::PanCrop;
 use rveg_video::color::{Grade, Hdr};
@@ -464,6 +465,14 @@ pub struct AudioEvent {
     /// setting.
     #[serde(default, skip_serializing_if = "Pitch::is_tape")]
     pub pitch: Pitch,
+    /// Semitones added to the pitch, whatever the speed; the length stays. At most
+    /// [`MAX_SEMITONES`] either way.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub semitones: f32,
+    /// With `semitones`, the timbre stays: a voice remains that of the same person, and drums are
+    /// played as they are.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub natural: bool,
     #[serde(default)]
     pub gain_db: f32,
     #[serde(default, skip_serializing_if = "Fade::is_none")]
@@ -485,6 +494,13 @@ pub struct AudioEvent {
 
 fn own_speed(rate: f64, velocity: &Option<Envelope<f64>>) -> bool {
     (rate - 1.0).abs() < 1e-9 && velocity.as_ref().is_none_or(|v| v.is_constant() && v.keys()[0].value == 1.0)
+}
+
+/// Two octaves.
+pub const MAX_SEMITONES: f32 = 24.0;
+
+fn is_zero(x: &f32) -> bool {
+    *x == 0.0
 }
 
 /// The pitch of a sound that does not play at its own speed.
@@ -514,7 +530,7 @@ fn is_smooth_curve(c: &Curve) -> bool {
 
 impl AudioEvent {
     pub fn new(id: Id, media: Id, start: Time, length: Time) -> AudioEvent {
-        AudioEvent { id, media, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, velocity: None, follows: true, pitch: Pitch::Kept, gain_db: 0.0, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast, fx: Vec::new() }
+        AudioEvent { id, media, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, velocity: None, follows: true, pitch: Pitch::Kept, semitones: 0.0, natural: false, gain_db: 0.0, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast, fx: Vec::new() }
     }
 
     pub fn with_fx(mut self, fx: PluginRef) -> Self {
@@ -558,6 +574,11 @@ impl AudioEvent {
     /// Does it play at its own speed all along?
     pub fn at_own_speed(&self) -> bool {
         own_speed(self.playback_rate, &self.velocity)
+    }
+
+    /// How its pitch is moved ([`AudioEvent::semitones`]).
+    pub fn shift(&self) -> Shift {
+        Shift { semitones: if self.semitones.is_finite() { self.semitones.clamp(-MAX_SEMITONES, MAX_SEMITONES) } else { 0.0 }, natural: self.natural }
     }
 
     pub fn with_velocity(mut self, envelope: Envelope<f64>) -> Self {

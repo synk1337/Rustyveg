@@ -17,6 +17,10 @@
 //! does when the key gives no known character: `[` is the ^ key, `]` the $ key, `\` the * key.
 //! The top-row digits count without Shift (& = 1, é = 2…).
 //!
+//! **`-` and `=`**, the two keys left of Backspace: also by the sign they give, wherever it is
+//! (`+` being on the key of `=`), unless it is a digit's key: the 6 of an AZERTY keyboard, which
+//! gives "-", stays the 6. They are shown with what their key prints.
+//!
 //! **The key left of 1** (`` ` `` in the US, ² in France, ^ in Germany, \ in Italy, º in Spain,
 //! ' in Brazil, Ё in Russia) is always taken by its place, whatever it types, and is shown with
 //! the character printed on the user's keyboard.
@@ -95,6 +99,8 @@ impl Chord {
         }
         if self.pad == Pad::Numpad {
             s += &tr!("Numpad {key}", key = key_name(self.key));
+        } else if matches!(self.key, Key::Minus | Key::Equals) {
+            s += &layout::sign(self.key == Key::Equals, self.shift);
         } else {
             s += key_name(self.key);
         }
@@ -112,6 +118,9 @@ impl Chord {
             // The key left of 1 answers only to its own place (its character varies with the layout;
             // without a physical key, as in scripted checks, the character decides).
             self.key == Key::Backtick && physical.map_or(key == Key::Backtick, |p| p == Key::Backtick)
+        } else if matches!(self.key, Key::Minus | Key::Equals) {
+            let sign = key == self.key || (self.key == Key::Equals && key == Key::Plus);
+            physical == Some(self.key) || (sign && physical.is_none_or(|p| digit_of(p).is_none()))
         } else {
             key == self.key || (digit.is_some() && physical == Some(self.key))
         };
@@ -186,11 +195,15 @@ mod layout {
     const MAPVK_VK_TO_CHAR: u32 = 2;
     /// Scan codes: the key left of 1, and the key of the US Q.
     const SC_LEFT_OF_ONE: u32 = 0x29;
+    /// …and the two keys left of Backspace.
+    const SC_MINUS: u32 = 0x0C;
+    const SC_EQUALS: u32 = 0x0D;
     const SC_Q: u32 = 0x10;
 
     #[link(name = "user32")]
     unsafe extern "system" {
         safe fn MapVirtualKeyW(code: u32, map_type: u32) -> u32;
+        safe fn VkKeyScanW(c: u16) -> i16;
     }
 
     /// The character the key at scan code `sc` types without Shift (dead keys included).
@@ -207,6 +220,21 @@ mod layout {
         LABEL.get_or_init(|| char_of(SC_LEFT_OF_ONE).map_or_else(|| "`".to_string(), |c| c.to_uppercase().collect()))
     }
 
+    /// Is `c` typed without Shift, on another key than a digit's?
+    fn plain(c: char) -> bool {
+        let code = VkKeyScanW(c as u16);
+        code != -1 && code >> 8 == 0 && !(0x30..=0x39).contains(&(code & 0xFF))
+    }
+
+    /// Label of the `-` key, or of the `=` one (`equals`), as printed on the keyboard; with Shift,
+    /// they are only known by their place.
+    pub fn sign(equals: bool, shift: bool) -> String {
+        let (sc, signs) = if equals { (SC_EQUALS, "=+") } else { (SC_MINUS, "-") };
+        let there = char_of(sc);
+        let sign = signs.chars().find(|c| there == Some(*c) || (!shift && plain(*c)));
+        sign.or(there).unwrap_or(if equals { '=' } else { '-' }).to_string()
+    }
+
     pub fn azerty() -> bool {
         static AZERTY: OnceLock<bool> = OnceLock::new();
         *AZERTY.get_or_init(|| matches!(char_of(SC_Q), Some('a' | 'A')))
@@ -217,6 +245,10 @@ mod layout {
 mod layout {
     pub fn left_of_one() -> &'static str {
         "`"
+    }
+
+    pub fn sign(equals: bool, _shift: bool) -> String {
+        if equals { "=" } else { "-" }.into()
     }
 
     pub fn azerty() -> bool {
@@ -415,6 +447,13 @@ pub enum Cmd {
     StretchFrameRight,
     EventsTrackUp,
     EventsTrackDown,
+    PitchUp,
+    PitchDown,
+    PitchCentUp,
+    PitchCentDown,
+    PitchOctaveUp,
+    PitchOctaveDown,
+    PitchReset,
     Group,
     Ungroup,
     ClearGroup,
@@ -474,7 +513,7 @@ impl Section {
             Section::View => n_("View"),
             Section::Cursor => n_("Cursor and region"),
             Section::Edit => n_("Edit"),
-            Section::Events => n_("Events (numpad, keyboard trimming)"),
+            Section::Events => n_("Events (numpad, keyboard trimming, pitch)"),
             Section::Tracks => n_("Tracks"),
             Section::Playback => n_("Playback"),
         })
@@ -487,7 +526,7 @@ impl Cmd {
         use Cmd::*;
         matches!(
             self,
-            ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | TallerTracks | ShorterTracks | WaveformsTaller | WaveformsShorter | PrevTrack | NextTrack | GridLeft | GridRight | FrameLeft | FrameRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | BalanceLeft | BalanceRight | NudgeFrameLeft | NudgeFrameRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown | EdgeStart | EdgeEnd | Undo | Redo
+            ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | TallerTracks | ShorterTracks | WaveformsTaller | WaveformsShorter | PrevTrack | NextTrack | GridLeft | GridRight | FrameLeft | FrameRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | BalanceLeft | BalanceRight | NudgeFrameLeft | NudgeFrameRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown | PitchUp | PitchDown | PitchCentUp | PitchCentDown | EdgeStart | EdgeEnd | Undo | Redo
         )
     }
 
@@ -495,6 +534,12 @@ impl Cmd {
     /// progress and stops a motion track.
     pub fn keep_event(self) -> bool {
         self == Cmd::Stop
+    }
+
+    /// Only for the sounds of the selection.
+    pub fn on_sounds(self) -> bool {
+        use Cmd::*;
+        matches!(self, PitchUp | PitchDown | PitchCentUp | PitchCentDown | PitchOctaveUp | PitchOctaveDown | PitchReset)
     }
 
     /// Also works while typing text (save, open a window…).
@@ -514,7 +559,7 @@ impl Cmd {
             ToggleEventButtons | ToggleWaveforms | ToggleEnvelopes | ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | ZoomFrames | ZoomAll | CenterCursor | TallerTracks | ShorterTracks | MinimizeTracks | DefaultTrackHeights | WaveformsTaller | WaveformsShorter | RebuildPeaks => Section::View,
             GoTo | SelectionStart | SelectionEnd | ProjectStart | ProjectEnd | PreviousRegion | GridLeft | GridRight | FrameLeft | FrameRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | CursorToPlayback | GoToMarker(_) | RegionIn | RegionOut | RegionSelect => Section::Cursor,
             Cut | Copy | Paste | PasteInsert | Undo | Redo | Delete | SelectAll | SelectNone | Split | AddTransition | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | Marker | NextTool | PrevTool | NormalTool => Section::Edit,
-            EdgeStart | EdgeEnd | EdgeExit | NudgeFrameLeft | NudgeFrameRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown => Section::Events,
+            EdgeStart | EdgeEnd | EdgeExit | NudgeFrameLeft | NudgeFrameRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown | PitchUp | PitchDown | PitchCentUp | PitchCentDown | PitchOctaveUp | PitchOctaveDown | PitchReset => Section::Events,
             PrevTrack | NextTrack | InsertAudioTrack | InsertVideoTrack | InsertAdjustment | InsertTitle | Mute | MuteOnly | Solo | SoloOnly | Snapping | Ripple | VolumeEnvelope | RemoveVolumeEnvelope | BalanceEnvelope | RemoveBalanceEnvelope | BalanceLeft | BalanceRight => Section::Tracks,
             PlayStop | PlayAnywhere | PlayFromStart | PlayPause | Stop | Loop | PreviewCursor | RamPreview => Section::Playback,
         }
@@ -617,6 +662,13 @@ impl Cmd {
             StretchFrameRight => n_("Stretch by one frame (playback rate)"),
             EventsTrackUp => n_("Events to the track above"),
             EventsTrackDown => n_("Events to the track below"),
+            PitchUp => n_("Selected sounds: one semitone higher"),
+            PitchDown => n_("Selected sounds: one semitone lower"),
+            PitchCentUp => n_("Selected sounds: a hundredth of a semitone higher"),
+            PitchCentDown => n_("Selected sounds: a hundredth of a semitone lower"),
+            PitchOctaveUp => n_("Selected sounds: one octave higher"),
+            PitchOctaveDown => n_("Selected sounds: one octave lower"),
+            PitchReset => n_("Selected sounds: original pitch"),
             Group => n_("Group"),
             Ungroup => n_("Take the selection out of its group"),
             ClearGroup => n_("Break up the whole group"),
@@ -750,6 +802,14 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::Num9).pad(), Cmd::EdgeEnd),
     (k(Key::CloseBracket), Cmd::EdgeEnd),
     (k(Key::Num5).pad(), Cmd::EdgeExit),
+    (k(Key::Equals), Cmd::PitchUp),
+    (k(Key::Minus), Cmd::PitchDown),
+    (k(Key::Equals).ctrl(), Cmd::PitchCentUp),
+    (k(Key::Minus).ctrl(), Cmd::PitchCentDown),
+    (k(Key::Equals).shift(), Cmd::PitchOctaveUp),
+    (k(Key::Minus).shift(), Cmd::PitchOctaveDown),
+    (k(Key::Equals).ctrl().shift(), Cmd::PitchReset),
+    (k(Key::Minus).ctrl().shift(), Cmd::PitchReset),
     // Tracks
     (k(Key::ArrowUp).alt().shift(), Cmd::PrevTrack),
     (k(Key::ArrowDown).alt().shift(), Cmd::NextTrack),
@@ -872,6 +932,22 @@ mod tests {
         simulate_pad(4, false);
         assert!(!k(Key::Num4).pad().matches(Key::Num4, Some(Key::Num4), Modifiers::NONE));
         assert!(k(Key::Num4).main().matches(Key::Num4, Some(Key::Num4), Modifiers::NONE));
+    }
+
+    #[test]
+    fn the_signs_are_found_by_their_place_or_by_what_they_give() {
+        let (minus, equals) = (k(Key::Minus), k(Key::Equals));
+        let none = Modifiers::NONE;
+        // A US keyboard; with Shift, it gives "+" and "_" (unknown to egui, which gives the place).
+        assert!(minus.matches(Key::Minus, Some(Key::Minus), none) && equals.matches(Key::Equals, Some(Key::Equals), none));
+        assert!(equals.shift().matches(Key::Plus, Some(Key::Equals), Modifiers::SHIFT) && minus.shift().matches(Key::Minus, Some(Key::Minus), Modifiers::SHIFT));
+        // AZERTY: ")" then "=" left of Backspace; the 6, which gives "-", stays the 6.
+        assert!(minus.matches(Key::Minus, Some(Key::Minus), none) && !minus.matches(Key::Minus, Some(Key::Num6), none));
+        // A German keyboard: "+" and "-" on keys of their own, "=" on the 0.
+        assert!(equals.matches(Key::Plus, Some(Key::CloseBracket), none) && minus.matches(Key::Minus, Some(Key::Slash), none));
+        assert!(!equals.shift().matches(Key::Equals, Some(Key::Num0), Modifiers::SHIFT));
+        // Without a place (scripted checks), what is typed.
+        assert!(minus.matches(Key::Minus, None, none) && !minus.matches(Key::Equals, None, none));
     }
 
     #[test]

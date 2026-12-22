@@ -261,6 +261,22 @@ one set of processors per clip that has effects, rebuilt only when that clip's c
 their state (reverb tails, filters) runs on across blocks. An "fx" icon on the clip (lit when it
 has effects) opens its chain in the Effects panel, as for video clips.
 
+**The pitch of a clip** (`AudioEvent::semitones`, `stretch::Shift`): two octaves either way, by
+semitones or by hundredths, in its Properties, its right-click menu (the whole selection), or with
+Vegas's keys (`=` and `-`; with Shift an octave, with Ctrl a hundredth, with both the original
+pitch back). The length does not change, whatever the speed, a velocity curve included. The clip is
+slowed down by the ratio of the two pitches, its pitch kept (§ 4.1), then read faster by as much,
+with the band-limited interpolation of the tape; a sound that goes like a tape is first played so,
+then moved. On a pure tone: the exact note, the level within 2 %, less than 2 % of anything else.
+5 to 7 % of a core per clip.
+
+*Natural voice* keeps the timbre. In each frame of the vocoder, the tops of the notes are joined by
+a line, which is the shape of the mouth; each note then takes the level that line has where the note
+goes. How far apart the notes are is read in the cepstrum, so that the line does not follow them for
+a high voice either. Attacks are played over the result as they are: consonants stay those of the
+same person, drums do not move. On synthesized vowels from 110 to 330 Hz moved by −7 to +9
+semitones, the notes are within 3 dB of the mouth they should have, against 7 to 13 dB without it.
+
 **The effects** (`rveg-audio`: `fx` for the first six, `effects` for the rest; all written here,
 no outside library, every setting animatable): gain, parametric EQ, compressor, noise gate,
 simple delay, reverb, plus a filter (low-pass, high-pass, band-pass, notch; 12 or 24 dB/octave),
@@ -288,15 +304,18 @@ the whole mix plays for six seconds from the cursor through the effect, on a sec
 output, from a copy of the project; nothing changes and the timeline does not move (a demo
 tune when there is nothing to hear there). Drag an entry onto an audio clip, an audio track or
 outside the tracks (master bus); a double-click applies it to the selected audio clips, else the
-selected audio track, else the audio clip at the cursor, else the master bus.
+selected audio track, else the audio clip at the cursor, else the master bus. The user's own come
+first: **favorites** (the star of a row) and **presets** saved from the Effects panel, one effect or
+a whole chain with its settings, which can also be copied from one clip, track or bus to another.
+Both libraries, audio and video, keep them with the same code (`shelf`), in
+`%APPDATA%\Rustyveg\audio_effects.json` and `effects.json`, written beside then put in place.
 
 **To do.**
 - Out-of-process **CLAP** and **VST3** hosting (the VST3 SDK moved to the MIT license with
   version 3.8 in late 2025 — to be confirmed at integration time), latency compensation (the
   noise reduction and the limiter report theirs through `AudioProcessor::latency`).
-- Aux buses and sends, resampling (`rubato`), a pitch in semitones per clip with formants kept,
-  a learned noise profile ("learn from a selection"), favorites and user presets in the Audio FX
-  library as in the video one.
+- Aux buses and sends, resampling (`rubato`), a learned noise profile ("learn from a selection").
+- A pitch that changes along the clip (an envelope of semitones).
 - Waveform cache on disk; online sound banks in the sound effects library.
 
 ### 4.3 Pan/Crop

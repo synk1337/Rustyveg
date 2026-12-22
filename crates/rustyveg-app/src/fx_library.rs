@@ -6,8 +6,7 @@
 //! the tile a before / after split that follows the mouse. Dragging a tile onto a clip, a track
 //! header or outside the tracks applies it there; double-clicking applies it to [`target`]: the
 //! selected clips, the selected track, or else the clip at the cursor. Favorites and the user's
-//! presets are kept in `%APPDATA%\Rustyveg\effects.json` (not in capture mode: automated checks
-//! always start from the same library).
+//! presets are kept in `%APPDATA%\Rustyveg\effects.json` ([`Shelf`]).
 //!
 //! The thumbnails are computed in the background by the processor, from the test landscape or,
 //! with "Preview on: the clip", from the clip an effect would go on, at the cursor: every effect
@@ -15,7 +14,6 @@
 
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -31,6 +29,7 @@ use rveg_video::{Frame, Rgba};
 use crate::{icons, theme};
 use crate::app::{FxTarget, Payload, State};
 use crate::dock::Tab;
+use crate::shelf::Shelf;
 
 /// Size of a thumbnail.
 const THUMB: (u32, u32) = (160, 90);
@@ -45,13 +44,6 @@ const SETTLE: f64 = 0.35;
 pub struct Pick {
     pub chain: Vec<PluginRef>,
     pub name: String,
-}
-
-/// Preset saved by the user: one effect or a whole chain.
-#[derive(Clone, Debug)]
-pub struct UserPreset {
-    pub name: String,
-    pub chain: Vec<PluginRef>,
 }
 
 /// One tile of the grid.
@@ -106,14 +98,9 @@ pub enum Target {
 }
 
 pub struct FxLibrary {
-    loaded: bool,
-    persist: bool,
+    /// The favorites and the user's presets.
+    pub shelf: Shelf,
     search: String,
-    favorites: Vec<String>,
-    pub presets: Vec<UserPreset>,
-    /// Name typed in "Save as preset…", and the last frame that menu was shown.
-    draft: String,
-    menu_frame: u64,
     /// Each thumbnail, with the picture it was made from: shown until its replacement arrives.
     textures: HashMap<String, (egui::TextureHandle, u64)>,
     /// Thumbnails requested and not arrived yet, with what they were made from.
@@ -140,13 +127,8 @@ pub struct FxLibrary {
 impl Default for FxLibrary {
     fn default() -> Self {
         FxLibrary {
-            loaded: false,
-            persist: false,
+            shelf: Shelf::new("effects.json"),
             search: String::new(),
-            favorites: Vec::new(),
-            presets: Vec::new(),
-            draft: String::new(),
-            menu_frame: 0,
             textures: HashMap::new(),
             pending: HashMap::new(),
             stale: HashSet::new(),
@@ -162,43 +144,11 @@ impl Default for FxLibrary {
     }
 }
 
-fn saved_path() -> PathBuf {
-    let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    base.join("Rustyveg").join("effects.json")
-}
-
 impl FxLibrary {
     fn load(&mut self) {
-        if self.loaded {
-            return;
+        if self.shelf.load() {
+            self.on_clip = self.shelf.setting("preview") != Some("sample");
         }
-        self.loaded = true;
-        self.persist = std::env::var_os("RUSTYVEG_CAPTURE").is_none();
-        if !self.persist {
-            return;
-        }
-        let Some(json) = std::fs::read_to_string(saved_path()).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { return };
-        if let Some(list) = json["favorites"].as_array() {
-            self.favorites = list.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect();
-        }
-        if let Some(list) = json["presets"].as_array() {
-            self.presets = list.iter().filter_map(|v| Some(UserPreset { name: v["name"].as_str()?.to_owned(), chain: serde_json::from_value(v["effects"].clone()).ok()? })).collect();
-        }
-        self.on_clip = json["preview"].as_str() != Some("sample");
-    }
-
-    fn save(&self) {
-        if !self.persist {
-            return;
-        }
-        let presets: Vec<serde_json::Value> = self.presets.iter().map(|p| serde_json::json!({ "name": p.name, "effects": p.chain })).collect();
-        let preview = if self.on_clip { "clip" } else { "sample" };
-        let json = serde_json::json!({ "favorites": self.favorites, "presets": presets, "preview": preview });
-        let path = saved_path();
-        if let Some(dir) = path.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        let _ = std::fs::write(path, serde_json::to_string_pretty(&json).unwrap_or_default());
     }
 
     /// Automated checks: searches for `text`.
@@ -212,56 +162,18 @@ impl FxLibrary {
         self.on_clip = false;
     }
 
-    /// Automated checks: adds `key` to the favorites.
-    pub fn favorite(&mut self, key: &str) {
-        self.load();
-        if !self.is_favorite(key) {
-            self.toggle_favorite(key);
-        }
-    }
-
-    fn is_favorite(&self, key: &str) -> bool {
-        self.favorites.iter().any(|f| f == key)
-    }
-
-    fn toggle_favorite(&mut self, key: &str) {
-        if self.is_favorite(key) {
-            self.favorites.retain(|f| f != key);
-        } else {
-            self.favorites.push(key.to_owned());
-        }
-        self.save();
-    }
-
     /// Saves `chain` as a user preset named `name` (replacing one of the same name).
     pub fn add_preset(&mut self, name: &str, chain: &[PluginRef]) {
-        self.load();
-        let name = name.trim().to_owned();
-        let key = format!("user:{name}");
-        self.presets.retain(|p| p.name != name);
-        self.presets.push(UserPreset { name, chain: chain.to_vec() });
+        let key = self.shelf.add_preset(name, chain);
         self.textures.remove(&key);
         if self.pending.contains_key(&key) {
             self.stale.insert(key);
         }
-        self.save();
     }
 
     fn remove_preset(&mut self, name: &str) {
-        self.presets.retain(|p| p.name != name);
-        let key = format!("user:{name}");
-        self.favorites.retain(|f| *f != key);
+        let key = self.shelf.remove_preset(name);
         self.textures.remove(&key);
-        self.save();
-    }
-
-    /// The "Save as preset…" menu of the Effects panel, for `chain`. Returns the name saved.
-    pub fn save_menu(&mut self, ui: &mut egui::Ui, chain: &[PluginRef], suggestion: &str) -> Option<String> {
-        self.load();
-        let presets = &self.presets;
-        let name = theme::name_menu(ui, &mut self.draft, &mut self.menu_frame, suggestion, |name| presets.iter().any(|p| p.name == name))?;
-        self.add_preset(&name, chain);
-        Some(name)
     }
 
     /// Takes the thumbnails computed since the last frame (those made from another picture than
@@ -939,9 +851,9 @@ fn entries(st: &State) -> Vec<Entry> {
         let bases = preset.chain.iter().filter_map(|(id, _)| name_of(id)).collect();
         out.push(Entry { key: preset.id.to_owned(), name: tr(preset.name).to_owned(), category: Some(STYLES), bases, chain: preset.plugins() });
     }
-    for preset in &st.fx_library.presets {
+    for preset in st.fx_library.shelf.presets() {
         let bases = preset.chain.iter().filter_map(|r| name_of(&r.plugin)).collect();
-        out.push(Entry { key: format!("user:{}", preset.name), name: preset.name.clone(), category: None, bases, chain: preset.chain.clone() });
+        out.push(Entry { key: preset.key(), name: preset.name.clone(), category: None, bases, chain: preset.chain.clone() });
     }
     out
 }
@@ -984,7 +896,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     ui.horizontal(|ui| {
         let lib = &mut st.fx_library;
         if theme::choice(ui, &mut lib.on_clip, &[(true, tr!("The clip"), tr!("Every effect is shown on the clip it would go on, at the timeline cursor")), (false, tr!("Sample"), tr!("Preview on"))]) {
-            lib.save();
+            lib.shelf.set("preview", if lib.on_clip { "clip" } else { "sample" });
         }
         let hint = target_hint(st, &target);
         theme::line(ui, theme::note(&hint)).on_hover_text(hint);
@@ -1040,10 +952,15 @@ fn tiles(ui: &mut egui::Ui, st: &mut State, target: Target, now: f64) {
             grid(ui, &found, lib);
         }
     } else {
-        let favorites: Vec<&Entry> = lib.favorites.iter().filter_map(|k| all.iter().find(|e| e.key == *k)).collect();
+        let favorites: Vec<&Entry> = lib.shelf.favorites().iter().filter_map(|k| all.iter().find(|e| e.key == *k)).collect();
         if !favorites.is_empty()
             && theme::fold(ui, ("effects", "favorites"), &icons::with(icons::STAR, tr!("Favorites")), Some(&favorites.len().to_string()), true) {
                 grid(ui, &favorites, lib);
+            }
+        let mine: Vec<&Entry> = all.iter().filter(|e| e.category.is_none()).collect();
+        if !mine.is_empty()
+            && theme::fold(ui, ("effects", "mine"), tr!("My presets"), Some(&mine.len().to_string()), true) {
+                grid(ui, &mine, lib);
             }
         let mut categories: Vec<&'static str> = Vec::new();
         for c in all.iter().filter_map(|e| e.category) {
@@ -1057,11 +974,6 @@ fn tiles(ui: &mut egui::Ui, st: &mut State, target: Target, now: f64) {
                 grid(ui, &items, lib);
             }
         }
-        let mine: Vec<&Entry> = all.iter().filter(|e| e.category.is_none()).collect();
-        if !mine.is_empty()
-            && theme::fold(ui, ("effects", "mine"), tr!("My presets"), Some(&mine.len().to_string()), true) {
-                grid(ui, &mine, lib);
-            }
     }
 
     // The hovered tile: shown in the preview once hovered a moment.
@@ -1088,7 +1000,7 @@ fn tiles(ui: &mut egui::Ui, st: &mut State, target: Target, now: f64) {
     for action in actions {
         match action {
             Action::Apply(target, pick) => apply(st, &target, &pick),
-            Action::Favorite(key) => st.fx_library.toggle_favorite(&key),
+            Action::Favorite(key) => st.fx_library.shelf.toggle_favorite(&key),
             Action::Delete(name) => {
                 st.fx_library.remove_preset(&name);
                 st.status = tr!("Preset “{name}” deleted", name = name);
@@ -1161,7 +1073,7 @@ fn tile(ui: &mut egui::Ui, lib: &FxLibrary, e: &Entry, menu: &Menu, width: f32) 
             }
         }
         theme::tile_outline(&painter, thumb, hot, false);
-        if lib.is_favorite(&e.key) {
+        if lib.shelf.is_favorite(&e.key) {
             theme::badge(&painter, thumb.right_top() + vec2(-4.0, 4.0), egui::Align2::RIGHT_TOP, icons::STAR, theme::MARK);
         }
         if e.category.is_none() {
@@ -1200,7 +1112,7 @@ fn tile(ui: &mut egui::Ui, lib: &FxLibrary, e: &Entry, menu: &Menu, width: f32) 
             ui.close();
         }
         ui.separator();
-        let favorite = if lib.is_favorite(&e.key) { tr!("Remove from favorites") } else { tr!("Add to favorites") };
+        let favorite = if lib.shelf.is_favorite(&e.key) { tr!("Remove from favorites") } else { tr!("Add to favorites") };
         if ui.button(favorite).clicked() {
             action = Some(Action::Favorite(e.key.clone()));
             ui.close();

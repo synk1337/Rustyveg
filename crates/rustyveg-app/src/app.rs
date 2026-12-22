@@ -167,6 +167,8 @@ pub struct State {
     pub audition: Option<crate::audio_library::Audition>,
     /// Effects copied in the Effects panel (kept from one project to the next).
     pub fx_clipboard: Vec<rveg_core::PluginRef>,
+    /// The same for audio effects.
+    pub audio_fx_clipboard: Vec<rveg_core::PluginRef>,
     /// Blend mode hovered in a menu, shown by the preview.
     pub blend_hover: crate::compositing_ui::BlendHover,
     /// Edit tool of the timeline (toolbar, D / Shift+D / Ctrl+D), and the Normal tool's mode.
@@ -236,6 +238,7 @@ impl State {
             sounds: Default::default(),
             audition: None,
             fx_clipboard: Vec::new(),
+            audio_fx_clipboard: Vec::new(),
             tool: Tool::Normal,
             mode: Mode::Normal,
         }
@@ -878,17 +881,25 @@ impl App {
                     let v: Vec<f32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
                     crate::pancrop_ui::automate(&mut self.st, id, &v);
                 }
-                // audiofx: the Audio FX tab; afind:TEXT, its search; apreset:ID, that preset (or
-                // effect) applied as a double-click would, its chain shown in the Effects panel.
+                // audiofx: the Audio FX tab; afind:TEXT, its search; afav:ID, a favorite; apreset:ID,
+                // that preset (or effect) applied as a double-click would, its chain shown in the
+                // Effects panel; asave:NAME, the effects of the selected sound as a preset; pitch:3 or
+                // pitch:-5n, its pitch (n: natural voice).
                 "audiofx" => self.st.show_tab(Tab::AudioFx),
                 "afind" => self.st.audio_library.set_search(v),
-                "apreset" => {
-                    let chain = match rveg_audio::presets::AUDIO_PRESETS.iter().find(|p| p.id == v) {
-                        Some(preset) => preset.plugins(),
-                        None => self.st.rt.registry.audio_fx(v).map(|f| vec![rveg_core::PluginRef::with_defaults(f.info())]).unwrap_or_default(),
-                    };
-                    let target = crate::audio_library::target(&self.st);
-                    crate::audio_library::apply(&mut self.st, &target, &crate::audio_library::Pick { chain, name: v.to_owned() });
+                "afav" => self.st.audio_library.shelf.favorite(v),
+                "apreset" => crate::audio_library::apply_key(&mut self.st, v),
+                "asave" => {
+                    let chain = self.st.selection.iter().find_map(|id| edit::audio_event(&self.st.doc.project, *id)).map(|e| e.fx.clone()).unwrap_or_default();
+                    self.st.audio_library.shelf.add_preset(&v.replace('_', " "), &chain);
+                }
+                "pitch" => {
+                    crate::pitch::nudge(&mut self.st, v.trim_end_matches('n').parse().unwrap_or(0.0));
+                    for id in edit::sounds_of(&self.st.doc.project, &self.st.selection) {
+                        if let Some(e) = edit::audio_event_mut(&mut self.st.doc.project, id) {
+                            e.natural = v.ends_with('n');
+                        }
+                    }
                 }
                 // sounds: the Sound effects tab; sfind:TEXT, its search; scat:N|fav|mine, what it
                 // shows; sfav:ID, a favorite; salign:0, sounds placed by their start; sfolder:PATH, a folder of sounds; sound:ID places
@@ -973,7 +984,7 @@ impl App {
                 "tadd" => crate::library::add_default(&mut self.st),
                 "effects" => self.st.show_tab(Tab::Effects),
                 "fxsearch" => self.st.fx_library.search_for(v),
-                "fxfav" => self.st.fx_library.favorite(v),
+                "fxfav" => self.st.fx_library.shelf.favorite(v),
                 "fxsample" => self.st.fx_library.preview_on_sample(),
                 "fxhover" => crate::fx_library::audition_key(&mut self.st, v),
                 "fxapply" => crate::fx_library::apply_key(&mut self.st, v),
@@ -1164,7 +1175,8 @@ impl App {
         let fx_library = std::mem::take(&mut self.st.fx_library);
         let sounds = std::mem::take(&mut self.st.sounds);
         let own_ramps = std::mem::take(&mut self.st.own_ramps);
-        let fx_clipboard = std::mem::take(&mut self.st.fx_clipboard);
+        let audio_library = std::mem::take(&mut self.st.audio_library);
+        let (fx_clipboard, audio_fx_clipboard) = (std::mem::take(&mut self.st.fx_clipboard), std::mem::take(&mut self.st.audio_fx_clipboard));
         let (tool, mode, reframe, moves) = (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options);
         let ramps_follow = self.st.ramps_follow;
         self.autosaves.opened(&doc);
@@ -1174,7 +1186,8 @@ impl App {
         self.st.fx_library = fx_library;
         self.st.sounds = sounds;
         self.st.own_ramps = own_ramps;
-        self.st.fx_clipboard = fx_clipboard;
+        self.st.audio_library = audio_library;
+        (self.st.fx_clipboard, self.st.audio_fx_clipboard) = (fx_clipboard, audio_fx_clipboard);
         (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options) = (tool, mode, reframe, moves);
         self.st.ramps_follow = ramps_follow;
         self.match_offer = None;

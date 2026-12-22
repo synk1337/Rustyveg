@@ -338,6 +338,10 @@ msgstr "Adicionar clipe gerado"
 msgid "Add generator"
 msgstr "Adicionar gerador"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Add it to {target}"
+msgstr "Adicionar (destino: {target})"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Add layer"
 msgstr "Adicionar camada"
@@ -402,7 +406,7 @@ msgstr "Adicione as pastas onde você guarda seus sons: eles podem ser buscados,
 msgid "Add title"
 msgstr "Adicionar título"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Add to favorites"
 msgstr "Adicionar aos favoritos"
 
@@ -523,6 +527,10 @@ msgstr "Tudo à direita"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "All these effects, in this order and with these settings, become a tile of the Video FX library"
 msgstr "Todos estes efeitos, nesta ordem e com estes ajustes, viram uma miniatura da biblioteca de efeitos de vídeo"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "All these effects, in this order and with these settings, join your presets in the Audio FX library"
+msgstr "Todos estes efeitos, nesta ordem e com estes ajustes, entram nas suas predefinições na biblioteca de efeitos de áudio"
 
 #: crates/rveg-engine/src/edit.rs
 msgid "All tracks and markers"
@@ -2087,6 +2095,10 @@ msgid "Cooling, light"
 msgstr "Resfriamento, suave"
 
 #: crates/rustyveg-app/src/inspector.rs
+msgid "Copies these effects with their settings, to paste them on other clips, tracks or the master bus"
+msgstr "Copia estes efeitos com seus ajustes, para colá-los em outros clipes, trilhas ou no barramento master"
+
+#: crates/rustyveg-app/src/inspector.rs
 msgid "Copies these effects with their settings, to paste them on other clips, tracks or the output"
 msgstr "Copia estes efeitos com seus ajustes, para colá-los em outros clipes, trilhas ou na saída"
 
@@ -2502,7 +2514,7 @@ msgstr[1] "Excluir {n} pontos"
 msgid "Delete points"
 msgstr "Excluir pontos"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
 msgstr "Excluir predefinição"
 
@@ -2863,6 +2875,10 @@ msgstr "Arraste para mover · botão direito: opções"
 #: crates/rustyveg-app/src/app.rs
 msgid "Drag toward an edge of the timeline: it scrolls (faster the further you go)"
 msgstr "Arraste até uma borda da linha do tempo: ela rola (mais rápido quanto mais longe)"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Drag: by semitones · type a number for anything in between"
+msgstr "Arrastar: por semitons · digite um número para um valor intermediário"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag: move · edges: trim · Ctrl + edge: time stretch · Alt: slip · Ctrl + Alt: slide. The arrow on the right gives the other modes."
@@ -3285,8 +3301,8 @@ msgid "Event properties"
 msgstr "Propriedades do evento"
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "Events (numpad, keyboard trimming)"
-msgstr "Eventos (teclado numérico, aparar pelo teclado)"
+msgid "Events (numpad, keyboard trimming, pitch)"
+msgstr "Eventos (teclado numérico, aparar pelo teclado, altura)"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Events to the track above"
@@ -3600,7 +3616,7 @@ msgstr "Rápido, câmera lenta no momento-chave, rápido de novo"
 msgid "Faster or slower, the pitch stays the same: a voice stays the same voice"
 msgstr "Mais rápido ou mais devagar, o tom não muda: uma voz continua sendo a mesma voz"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Favorites"
 msgstr "Favoritos"
 
@@ -4769,6 +4785,14 @@ msgstr "Em um grupo próprio (abaixo)"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "In point: the frame shown is the first one taken (I)"
 msgstr "Ponto de entrada: o quadro mostrado é o primeiro usado (I)"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "In semitones: 12 make an octave. The length does not change."
+msgstr "Em semitons: 12 formam uma oitava. A duração não muda."
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "In semitones: {values}"
+msgstr "Em semitons: {values}"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "In stops, on real light (before rendering)"
@@ -6134,7 +6158,7 @@ msgstr "Silenciada"
 msgid "Muted colors"
 msgstr "Cores suaves"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
 msgstr "Minhas predefinições"
 
@@ -6153,6 +6177,10 @@ msgstr "Nome"
 #: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "Nome da predefinição:"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Natural voice"
+msgstr "Voz natural"
 
 #: crates/rveg-engine/src/moves.rs
 msgid "Near and far"
@@ -6666,6 +6694,22 @@ msgstr "Um intervalo rápido, o seguinte em câmera lenta"
 msgid "One more correction over the whole frame"
 msgstr "Mais uma correção sobre o quadro inteiro"
 
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One octave higher"
+msgstr "Uma oitava acima"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One octave lower"
+msgstr "Uma oitava abaixo"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One semitone higher"
+msgstr "Um semitom acima"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One semitone lower"
+msgstr "Um semitom abaixo"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "One side, then the other"
 msgstr "Um lado, depois o outro"
@@ -6805,6 +6849,10 @@ msgstr "Orientação"
 #: crates/rveg-video/src/artistic.rs
 msgid "Original colors"
 msgstr "Cores originais"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Original pitch"
+msgstr "Altura original"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
@@ -7138,13 +7186,17 @@ msgstr "Duotone rosa e azul"
 msgid "Pinwheel"
 msgstr "Cata-vento"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs
 msgid "Pitch"
 msgstr "Altura"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Pitch shift"
 msgstr "Mudança de tom"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Pitch, in semitones: {values}"
+msgstr "Altura, em semitons: {values}"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
@@ -7366,9 +7418,13 @@ msgstr "Bônus"
 msgid "Preserve luminosity"
 msgstr "Preservar luminosidade"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preset “{name}” deleted"
 msgstr "Predefinição “{name}” excluída"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Preset “{name}” saved in the Audio FX library"
+msgstr "Predefinição “{name}” salva na biblioteca de efeitos de áudio"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Preset “{name}” saved in the Transitions library"
@@ -7998,7 +8054,7 @@ msgstr "Remover correção de cor"
 msgid "Remove envelope"
 msgstr "Remover envelope"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Remove from favorites"
 msgstr "Remover dos favoritos"
 
@@ -8807,6 +8863,34 @@ msgstr "Selecionar o grupo inteiro"
 #: crates/rustyveg-app/src/library.rs
 msgid "Select video clips first, or place the cursor on a cut"
 msgstr "Selecione clipes de vídeo primeiro, ou coloque o cursor em um corte"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: a hundredth of a semitone higher"
+msgstr "Sons selecionados: um centésimo de semitom acima"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: a hundredth of a semitone lower"
+msgstr "Sons selecionados: um centésimo de semitom abaixo"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one octave higher"
+msgstr "Sons selecionados: uma oitava acima"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one octave lower"
+msgstr "Sons selecionados: uma oitava abaixo"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one semitone higher"
+msgstr "Sons selecionados: um semitom acima"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one semitone lower"
+msgstr "Sons selecionados: um semitom abaixo"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: original pitch"
+msgstr "Sons selecionados: altura original"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Selected track: pan left"
@@ -10361,6 +10445,10 @@ msgstr[1] "O andamento varia: {n} batidas, seguidas uma a uma."
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The tracks beneath, or black"
 msgstr "As trilhas de baixo, ou preto"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "The voice sings higher or lower and stays that of the same person, neither a mouse nor a giant. Drums and consonants keep their sound."
+msgstr "A voz sobe ou desce e continua sendo a da mesma pessoa, nem rato nem gigante. A percussão e as consoantes mantêm o som."
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -12010,7 +12098,7 @@ msgstr "obturador"
 msgid "source viewer: I and O choose what is taken, M keeps that part aside, A places it at the cursor (Shift+A inserts it, E adds it at the end), Shift+Space plays it, Esc goes back to the project"
 msgstr "visualizador de origem: I e O escolhem o que é usado, M guarda esse trecho, A o coloca no cursor (Shift+A insere, E adiciona no fim), Shift+Espaço o reproduz, Esc volta ao projeto"
 
-#: crates/rveg-audio/src/sounds.rs
+#: crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/sounds.rs
 msgid "st"
 msgstr "st"
 

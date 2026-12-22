@@ -337,6 +337,10 @@ msgstr "Oluşturulan klibi ekle"
 msgid "Add generator"
 msgstr "Üreteç ekle"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Add it to {target}"
+msgstr "Ekle (hedef: {target})"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Add layer"
 msgstr "Katman ekle"
@@ -401,7 +405,7 @@ msgstr "Seslerini sakladığın klasörleri ekle: diğerleri gibi aranır, dinle
 msgid "Add title"
 msgstr "Başlık ekleme"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Add to favorites"
 msgstr "Favorilere ekle"
 
@@ -522,6 +526,10 @@ msgstr "Tümü sağda"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "All these effects, in this order and with these settings, become a tile of the Video FX library"
 msgstr "Bu efektlerin tümü, bu sırayla ve bu ayarlarla, Video efektleri kitaplığında bir kutucuk olur"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "All these effects, in this order and with these settings, join your presets in the Audio FX library"
+msgstr "Bu efektlerin tümü, bu sırayla ve bu ayarlarla, Ses efektleri kitaplığındaki ön ayarlarına katılır"
 
 #: crates/rveg-engine/src/edit.rs
 msgid "All tracks and markers"
@@ -2086,6 +2094,10 @@ msgid "Cooling, light"
 msgstr "Soğutucu, hafif"
 
 #: crates/rustyveg-app/src/inspector.rs
+msgid "Copies these effects with their settings, to paste them on other clips, tracks or the master bus"
+msgstr "Bu efektleri ayarlarıyla birlikte kopyalar; başka kliplere, parçalara veya ana çıkışa yapıştırmak için"
+
+#: crates/rustyveg-app/src/inspector.rs
 msgid "Copies these effects with their settings, to paste them on other clips, tracks or the output"
 msgstr "Bu efektleri ayarlarıyla birlikte kopyalar; başka kliplere, parçalara veya çıkışa yapıştırmak için"
 
@@ -2501,7 +2513,7 @@ msgstr[1] "{n} noktayı sil"
 msgid "Delete points"
 msgstr "Noktaları sil"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
 msgstr "Ön ayarı sil"
 
@@ -2862,6 +2874,10 @@ msgstr "Başka yere taşımak için sürükleyin · sağ tık: seçenekler"
 #: crates/rustyveg-app/src/app.rs
 msgid "Drag toward an edge of the timeline: it scrolls (faster the further you go)"
 msgstr "Zaman çizelgesinin bir kenarına doğru sürükleyin: kayar (uzaklaştıkça hızlanır)"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Drag: by semitones · type a number for anything in between"
+msgstr "Sürükle: yarım tonlarla · ara değer için sayı yaz"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag: move · edges: trim · Ctrl + edge: time stretch · Alt: slip · Ctrl + Alt: slide. The arrow on the right gives the other modes."
@@ -3284,8 +3300,8 @@ msgid "Event properties"
 msgstr "Klip özellikleri"
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "Events (numpad, keyboard trimming)"
-msgstr "Klipler (sayısal tuş takımı, klavyeyle kırpma)"
+msgid "Events (numpad, keyboard trimming, pitch)"
+msgstr "Klipler (sayısal tuş takımı, klavyeyle kırpma, perde)"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Events to the track above"
@@ -3599,7 +3615,7 @@ msgstr "Hızlı, kilit anda ağır çekim, yeniden hızlı"
 msgid "Faster or slower, the pitch stays the same: a voice stays the same voice"
 msgstr "Daha hızlı ya da daha yavaş, perde değişmez: bir ses aynı ses olarak kalır"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Favorites"
 msgstr "Favoriler"
 
@@ -4768,6 +4784,14 @@ msgstr "Kendi grubunda (altta)"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "In point: the frame shown is the first one taken (I)"
 msgstr "Giriş noktası: gösterilen kare alınan ilk karedir (I)"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "In semitones: 12 make an octave. The length does not change."
+msgstr "Yarım ton olarak: 12 tanesi bir oktav eder. Süre değişmez."
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "In semitones: {values}"
+msgstr "Yarım ton olarak: {values}"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "In stops, on real light (before rendering)"
@@ -6133,7 +6157,7 @@ msgstr "Sessizde"
 msgid "Muted colors"
 msgstr "Soluk renkler"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
 msgstr "Ön ayarlarım"
 
@@ -6152,6 +6176,10 @@ msgstr "Ad"
 #: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "Ön ayarın adı:"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Natural voice"
+msgstr "Doğal ses"
 
 #: crates/rveg-engine/src/moves.rs
 msgid "Near and far"
@@ -6665,6 +6693,22 @@ msgstr "Bir aralık hızlı, sonraki ağır çekim"
 msgid "One more correction over the whole frame"
 msgstr "Tüm karede bir düzeltme daha"
 
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One octave higher"
+msgstr "Bir oktav daha tiz"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One octave lower"
+msgstr "Bir oktav daha pes"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One semitone higher"
+msgstr "Yarım ton daha tiz"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One semitone lower"
+msgstr "Yarım ton daha pes"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "One side, then the other"
 msgstr "Bir yan, sonra öbür yan"
@@ -6804,6 +6848,10 @@ msgstr "Yönelim"
 #: crates/rveg-video/src/artistic.rs
 msgid "Original colors"
 msgstr "Özgün renkler"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Original pitch"
+msgstr "Özgün perde"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
@@ -7137,13 +7185,17 @@ msgstr "Pembe ve mavi çift ton"
 msgid "Pinwheel"
 msgstr "Fırıldak"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs
 msgid "Pitch"
 msgstr "Perde"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Pitch shift"
 msgstr "Perde kaydırma"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Pitch, in semitones: {values}"
+msgstr "Perde, yarım ton olarak: {values}"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
@@ -7365,9 +7417,13 @@ msgstr "Güçlendirme"
 msgid "Preserve luminosity"
 msgstr "Parlaklığı koru"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preset “{name}” deleted"
 msgstr "“{name}” ön ayarı silindi"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Preset “{name}” saved in the Audio FX library"
+msgstr "“{name}” ön ayarı Ses efektleri kitaplığına kaydedildi"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Preset “{name}” saved in the Transitions library"
@@ -7997,7 +8053,7 @@ msgstr "Renk derecelendirmesini kaldır"
 msgid "Remove envelope"
 msgstr "Zarfı kaldır"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Remove from favorites"
 msgstr "Favorilerden kaldır"
 
@@ -8806,6 +8862,34 @@ msgstr "Tüm grubu seç"
 #: crates/rustyveg-app/src/library.rs
 msgid "Select video clips first, or place the cursor on a cut"
 msgstr "Önce video kliplerini seçin veya imleci bir kesme noktasına koyun"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: a hundredth of a semitone higher"
+msgstr "Seçili sesler: yarım tonun yüzde biri kadar tiz"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: a hundredth of a semitone lower"
+msgstr "Seçili sesler: yarım tonun yüzde biri kadar pes"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one octave higher"
+msgstr "Seçili sesler: bir oktav daha tiz"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one octave lower"
+msgstr "Seçili sesler: bir oktav daha pes"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one semitone higher"
+msgstr "Seçili sesler: yarım ton daha tiz"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one semitone lower"
+msgstr "Seçili sesler: yarım ton daha pes"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: original pitch"
+msgstr "Seçili sesler: özgün perde"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Selected track: pan left"
@@ -10360,6 +10444,10 @@ msgstr[1] "Tempo değişiyor: {n} vuruş, tek tek izlendi."
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The tracks beneath, or black"
 msgstr "Alttaki izler ya da siyah"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "The voice sings higher or lower and stays that of the same person, neither a mouse nor a giant. Drums and consonants keep their sound."
+msgstr "Ses tizleşir ya da pesleşir ve aynı kişinin sesi olarak kalır; ne fare ne dev. Davullar ve ünsüzler kendi sesini korur."
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -12009,7 +12097,7 @@ msgstr "obtüratör"
 msgid "source viewer: I and O choose what is taken, M keeps that part aside, A places it at the cursor (Shift+A inserts it, E adds it at the end), Shift+Space plays it, Esc goes back to the project"
 msgstr "kaynak görüntüleyici: I ve O alınacak bölümü seçer, M bu parçayı saklar, A imlece yerleştirir (Shift+A araya ekler, E sona ekler), Shift+Boşluk oynatır, Esc projeye döner"
 
-#: crates/rveg-audio/src/sounds.rs
+#: crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/sounds.rs
 msgid "st"
 msgstr "yt"
 

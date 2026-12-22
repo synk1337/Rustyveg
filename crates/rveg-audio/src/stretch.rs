@@ -10,6 +10,10 @@
 //!   ambience) goes through a phase vocoder. Without the first step, a slowed-down drum is smeared
 //!   or doubled; without the second, a held note flutters.
 //!
+//! Either can also be moved by some semitones ([`Shift`]) without changing its length: it is slowed
+//! down by the ratio of the pitches, its pitch kept, then read faster by as much. For a voice, the
+//! spectrum of each frame is reshaped so that its timbre stays while its notes move.
+//!
 //! Where the map stands still, the sound fades out: a frozen picture is silent.
 //!
 //! The media is read where it is needed, before and after: no latency. A result depends on the
@@ -19,10 +23,32 @@ use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 use std::sync::Arc;
 
+use rveg_core::Time;
+
 use crate::{AudioBuffer, AudioSource};
 
 /// Position in the media (samples) at a local position of the clip (samples).
-pub type Map<'a> = &'a dyn Fn(f64) -> f64;
+pub type Map<'a> = &'a (dyn Fn(f64) -> f64 + Sync);
+
+/// A pitch moved by some semitones, whatever the speed; the length stays.
+#[derive(Copy, Clone, Debug, Default, PartialEq)]
+pub struct Shift {
+    pub semitones: f32,
+    /// The timbre stays: a voice sings other notes without turning into a mouse or a giant, and the
+    /// attacks (consonants, drums) are played as they are.
+    pub natural: bool,
+}
+
+impl Shift {
+    pub fn is_none(self) -> bool {
+        self.semitones == 0.0
+    }
+
+    /// How many times higher the sound is.
+    fn ratio(self) -> f64 {
+        (f64::from(self.semitones) / 12.0).exp2()
+    }
+}
 
 /// Speed of the map around `t`.
 fn speed(map: Map, t: f64) -> f64 {
@@ -67,6 +93,23 @@ fn kernel() -> &'static [f32] {
     })
 }
 
+/// The sound at position `x` of `samples`; `cut`: the highest frequency kept, as a share of what
+/// there is.
+fn sample(samples: &[f32], x: f64, cut: f64) -> f32 {
+    let table = kernel();
+    let half = LOBES as f64 / cut;
+    let (from, to) = ((x - half).ceil().max(0.0) as usize, ((x + half).floor() as usize).min(samples.len() - 1));
+    let scale = cut * STEPS as f64;
+    let mut sum = 0.0f32;
+    for (k, s) in samples[from..=to].iter().enumerate() {
+        let u = ((from + k) as f64 - x).abs() * scale;
+        let j = u as usize;
+        let f = (u - j as f64) as f32;
+        sum += s * (table[j] + (table[j + 1] - table[j]) * f);
+    }
+    sum * cut as f32
+}
+
 /// Fills `out` from local sample `start`, the pitch following the speed of `map`. No state: any
 /// block, in any order.
 pub fn tape(src: &dyn AudioSource, map: Map, start: i64, out: &mut AudioBuffer) {
@@ -81,31 +124,43 @@ pub fn tape(src: &dyn AudioSource, map: Map, start: i64, out: &mut AudioBuffer) 
     let first = low.floor() as i64 - reach;
     let mut buf = AudioBuffer::new(src.channels().max(1), (high.ceil() as i64 + reach - first + 1) as usize);
     src.read(first, &mut buf);
-    let table = kernel();
     let channels = buf.channels();
     for i in 0..n {
         let step = at[i + 1] - at[i];
         let level = audible(step);
-        if level == 0.0 {
-            continue;
-        }
         // Faster than the original: what would go above the highest frequency is removed.
         let cut = 1.0 / step.abs().max(1.0);
-        let x = at[i] - first as f64;
-        let half = LOBES as f64 / cut;
-        let (from, to) = ((x - half).ceil().max(0.0) as usize, ((x + half).floor() as usize).min(buf.frames() - 1));
-        let scale = cut * STEPS as f64;
         for ch in 0..out.channels() {
-            let c = &buf.channel(ch.min(channels - 1))[from..=to];
-            let mut sum = 0.0f32;
-            for (k, s) in c.iter().enumerate() {
-                let u = ((from + k) as f64 - x).abs() * scale;
-                let j = u as usize;
-                let f = (u - j as f64) as f32;
-                sum += s * (table[j] + (table[j + 1] - table[j]) * f);
-            }
-            out.channel_mut(ch)[i] = sum * cut as f32 * level;
+            out.channel_mut(ch)[i] = if level == 0.0 { 0.0 } else { sample(buf.channel(ch.min(channels - 1)), at[i] - first as f64, cut) * level };
         }
+    }
+}
+
+/// A sound played like a tape ([`tape`]), as a sound of its own: what a [`Shift`] of its pitch
+/// starts from.
+pub struct Taped<'a> {
+    pub src: &'a dyn AudioSource,
+    pub map: Map<'a>,
+}
+
+impl std::fmt::Debug for Taped<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Taped").field("src", &self.src).finish_non_exhaustive()
+    }
+}
+
+impl AudioSource for Taped<'_> {
+    fn sample_rate(&self) -> u32 {
+        self.src.sample_rate()
+    }
+    fn channels(&self) -> usize {
+        self.src.channels()
+    }
+    fn duration(&self) -> Option<Time> {
+        None
+    }
+    fn read(&self, start: i64, out: &mut AudioBuffer) {
+        tape(self.src, self.map, start, out);
     }
 }
 
@@ -431,6 +486,36 @@ impl Split {
         out
     }
 
+    /// Adds to `sum` (`n` samples from local sample `start`) each attack `map` goes through, once,
+    /// as it is.
+    fn strike(&mut self, src: &dyn AudioSource, map: Map, start: i64, n: usize, sum: &mut [Vec<f32>]) {
+        const GRID: i64 = 32;
+        let (before, after) = (self.before, self.after);
+        let mut t = (start - after).div_euclid(GRID) * GRID;
+        let mut from = map(t as f64);
+        while t < start + n as i64 + after {
+            let to = map((t + GRID) as f64);
+            let (low, high) = (from.min(to), from.max(to));
+            let pace = (to - from) / GRID as f64;
+            if high > low && pace.abs() <= TOO_FAST {
+                for a in self.between(src, low.ceil() as i64, high.ceil() as i64 - 1) {
+                    let hit = t + ((a as f64 - from) / pace).round() as i64;
+                    let sound = self.attack(src, a);
+                    for (sum, samples) in sum.iter_mut().zip(&sound) {
+                        for (i, s) in samples.iter().enumerate() {
+                            let offset = i as i64 - before;
+                            let at = hit + if pace < 0.0 { -offset } else { offset } - start;
+                            if (0..n as i64).contains(&at) {
+                                sum[at as usize] += s;
+                            }
+                        }
+                    }
+                }
+            }
+            (from, t) = (to, t + GRID);
+        }
+    }
+
     /// The sound without its attacks, over hop `b` of the grid.
     fn rest(&mut self, src: &dyn AudioSource, b: i64) -> Arc<AudioBuffer> {
         if let Some(r) = self.rest.get(b) {
@@ -486,7 +571,7 @@ impl Split {
 
 /// Above this speed, the attacks are too close together to be told apart: everything goes
 /// through the vocoder.
-const TOO_FAST: f64 = 4.0;
+const TOO_FAST: f64 = 4.001;
 
 /// A sound that plays at any speed while its pitch stays. Blocks are asked for one after another;
 /// any other start is a jump.
@@ -509,6 +594,20 @@ pub struct Stretch {
     last: Option<Vec<Spectrum>>,
     /// Frames added up from `next` on.
     sum: Vec<Vec<f32>>,
+    timbre: Timbre,
+    /// When the pitch is moved: what is read at another pace.
+    slowed: Option<Slowed>,
+}
+
+/// The sound a [`Shift`] reads at another pace: slowed down as many times as it is read faster.
+#[derive(Debug)]
+struct Slowed {
+    shift: Shift,
+    /// The sample of the clip that follows the last block.
+    next: i64,
+    /// Its samples, from this one on.
+    from: i64,
+    sound: Vec<Vec<f32>>,
 }
 
 impl Stretch {
@@ -528,16 +627,73 @@ impl Stretch {
             frame: 0,
             last: None,
             sum: vec![Vec::new(); channels],
+            timbre: Timbre::new(sample_rate, size),
+            slowed: None,
         }
     }
 
     /// Forgets where it was (a jump, another media).
     pub fn reset(&mut self) {
         self.next = None;
+        self.slowed = None;
     }
 
     /// Fills `out` from local sample `start`.
     pub fn render(&mut self, src: &dyn AudioSource, map: Map, start: i64, out: &mut AudioBuffer) {
+        if self.slowed.take().is_some() {
+            self.next = None;
+        }
+        self.run(src, map, None, start, out);
+        soften(map, start, out);
+    }
+
+    /// Fills `out` from local sample `start`, the pitch moved by `shift`.
+    pub fn shift(&mut self, src: &dyn AudioSource, map: Map, shift: Shift, start: i64, out: &mut AudioBuffer) {
+        if shift.is_none() {
+            return self.render(src, map, start, out);
+        }
+        let (n, ratio) = (out.frames(), shift.ratio());
+        let cut = 1.0 / ratio.max(1.0);
+        let reach = (LOBES as f64 / cut).ceil() as i64 + 2;
+        let first = (ratio * start as f64).floor() as i64 - reach;
+        let end = (ratio * (start + n as i64) as f64).ceil() as i64 + reach;
+        let mut slowed = match self.slowed.take().filter(|s| s.shift == shift && s.next == start) {
+            Some(s) => s,
+            None => {
+                self.next = None;
+                Slowed { shift, next: start, from: first, sound: vec![Vec::new(); self.channels] }
+            }
+        };
+        let had = slowed.from + slowed.sound[0].len() as i64;
+        if end > had {
+            let mut more = AudioBuffer::new(self.channels, (end - had) as usize);
+            self.run(src, &|u| map(u / ratio), Some(shift), had, &mut more);
+            for (c, sound) in slowed.sound.iter_mut().enumerate() {
+                sound.extend_from_slice(more.channel(c));
+            }
+        }
+        for sound in &mut slowed.sound {
+            sound.drain(..(first - slowed.from) as usize);
+        }
+        slowed.from = first;
+        let mut hits = vec![vec![0.0; n]; self.channels];
+        if shift.natural {
+            self.split.strike(src, map, start, n, &mut hits);
+        }
+        for ch in 0..out.channels() {
+            let c = ch.min(self.channels - 1);
+            for (i, x) in out.channel_mut(ch).iter_mut().enumerate() {
+                *x = sample(&slowed.sound[c], ratio * (start + i as i64) as f64 - first as f64, cut) + hits[c][i];
+            }
+        }
+        soften(map, start, out);
+        slowed.next = start + n as i64;
+        self.slowed = Some(slowed);
+    }
+
+    /// Fills `out` from sample `start` of `map`, which is that of a slowed down sound when it is
+    /// then moved by `shift`.
+    fn run(&mut self, src: &dyn AudioSource, map: Map, shift: Option<Shift>, start: i64, out: &mut AudioBuffer) {
         let n = out.frames();
         let (size, hop) = (self.size as i64, self.hop as i64);
         if self.next != Some(start) {
@@ -551,7 +707,7 @@ impl Stretch {
         }
         while self.frame * hop - size / 2 < start + n as i64 {
             let at = self.frame * hop;
-            let part = self.vocode(src, map, at as f64);
+            let part = self.vocode(src, map, shift, at as f64);
             let from = at - size / 2 - start;
             for (sum, samples) in self.sum.iter_mut().zip(&part) {
                 let skipped = (-from).max(0) as usize;
@@ -561,26 +717,12 @@ impl Stretch {
             }
             self.frame += 1;
         }
-        self.strike(src, map, start, n);
+        if !shift.is_some_and(|s| s.natural) {
+            self.split.strike(src, map, start, n, &mut self.sum);
+        }
         for ch in 0..out.channels() {
             let sum = &self.sum[ch.min(self.channels - 1)];
             out.channel_mut(ch).copy_from_slice(&sum[..n]);
-        }
-        // The level that goes with the speed, every few samples of the clip.
-        let level = |k: i64| audible(speed(map, (k * STEP as i64) as f64));
-        let mut i = 0;
-        while i < n {
-            let (k, within) = ((start + i as i64).div_euclid(STEP as i64), (start + i as i64).rem_euclid(STEP as i64) as usize);
-            let to = (i + STEP - within).min(n);
-            let (from, next) = (level(k), level(k + 1));
-            if from < 1.0 || next < 1.0 {
-                for ch in 0..out.channels() {
-                    for (j, x) in out.channel_mut(ch)[i..to].iter_mut().enumerate() {
-                        *x *= from + (next - from) * (within + j) as f32 / STEP as f32;
-                    }
-                }
-            }
-            i = to;
         }
         for s in &mut self.sum {
             s.copy_within(n.., 0);
@@ -590,13 +732,15 @@ impl Stretch {
     }
 
     /// The windowed frame centered on local sample `at`.
-    fn vocode(&mut self, src: &dyn AudioSource, map: Map, at: f64) -> Vec<Vec<f32>> {
+    fn vocode(&mut self, src: &dyn AudioSource, map: Map, shift: Option<Shift>, at: f64) -> Vec<Vec<f32>> {
         let pace = speed(map, at);
+        let natural = shift.filter(|s| s.natural).map(|s| s.ratio());
         let backward = pace < 0.0;
         let center = map(at).round() as i64;
         // The frame, and the one a hop before it in the direction of the sound.
         let (from, len) = (if backward { center + (self.size / 2 + self.hop) as i64 } else { center - (self.size / 2 + self.hop) as i64 }, self.size + self.hop);
-        let samples = if pace.abs() > TOO_FAST {
+        // The attacks of a natural sound are played over the final one: told by its speed.
+        let samples = if pace.abs() * natural.unwrap_or(1.0) > TOO_FAST {
             let mut buf = AudioBuffer::new(self.channels, len);
             src.read(if backward { from - len as i64 + 1 } else { from }, &mut buf);
             (0..self.channels).map(|c| if backward { buf.channel(c).iter().rev().copied().collect() } else { buf.channel(c).to_vec() }).collect()
@@ -607,11 +751,9 @@ impl Stretch {
         let mut here = self.fft.forward(&cut(self.hop), &self.window);
         if let Some(last) = &self.last {
             let before = self.fft.forward(&cut(0), &self.window);
-            let bins = self.size / 2 + 1;
-            let power: Vec<f32> = (0..bins).map(|k| here.iter().map(|s| s.re[k] * s.re[k] + s.im[k] * s.im[k]).sum()).collect();
             // At its own speed, the sound goes back to exactly what it was.
-            let settle = if (pace - 1.0).abs() < 1e-3 { 0.75 } else { 1.0 };
-            for (from, to) in groups(&power) {
+            let settle = if shift.is_none() && (pace - 1.0).abs() < 1e-3 { 0.75 } else { 1.0 };
+            for (from, to) in groups(&power(&here)) {
                 let (mut re, mut im) = (0.0f32, 0.0f32);
                 for (y, x) in last.iter().zip(&before) {
                     for k in from..to {
@@ -627,38 +769,145 @@ impl Stretch {
                 }
             }
         }
-        let out = self.fft.backward(&here, &self.window, LEVEL);
+        let out = match natural {
+            Some(ratio) => {
+                let gains = self.timbre.gains(&power(&here), ratio);
+                let mut shaped = here.clone();
+                for s in &mut shaped {
+                    s.re.iter_mut().zip(&gains).for_each(|(x, g)| *x *= g);
+                    s.im.iter_mut().zip(&gains).for_each(|(x, g)| *x *= g);
+                }
+                self.fft.backward(&shaped, &self.window, LEVEL)
+            }
+            None => self.fft.backward(&here, &self.window, LEVEL),
+        };
         self.last = Some(here);
         out
     }
 
-    /// Plays each attack the map goes through, once, as it is.
-    fn strike(&mut self, src: &dyn AudioSource, map: Map, start: i64, n: usize) {
-        const GRID: i64 = 32;
-        let (before, after) = (self.split.before, self.split.after);
-        let mut t = (start - after).div_euclid(GRID) * GRID;
-        let mut from = map(t as f64);
-        while t < start + n as i64 + after {
-            let to = map((t + GRID) as f64);
-            let (low, high) = (from.min(to), from.max(to));
-            let pace = (to - from) / GRID as f64;
-            if high > low && pace.abs() <= TOO_FAST {
-                for a in self.split.between(src, low.ceil() as i64, high.ceil() as i64 - 1) {
-                    let hit = t + ((a as f64 - from) / pace).round() as i64;
-                    let sound = self.split.attack(src, a);
-                    for (sum, samples) in self.sum.iter_mut().zip(&sound) {
-                        for (i, s) in samples.iter().enumerate() {
-                            let offset = i as i64 - before;
-                            let at = hit + if pace < 0.0 { -offset } else { offset } - start;
-                            if (0..n as i64).contains(&at) {
-                                sum[at as usize] += s;
-                            }
-                        }
-                    }
+}
+
+/// Power of each bin, channels together.
+fn power(spectra: &[Spectrum]) -> Vec<f32> {
+    (0..spectra[0].re.len()).map(|k| spectra.iter().map(|s| s.re[k] * s.re[k] + s.im[k] * s.im[k]).sum()).collect()
+}
+
+/// The level that goes with the speed of `map`, every few samples of the clip.
+fn soften(map: Map, start: i64, out: &mut AudioBuffer) {
+    let n = out.frames();
+    let level = |k: i64| audible(speed(map, (k * STEP as i64) as f64));
+    let mut i = 0;
+    while i < n {
+        let (k, within) = ((start + i as i64).div_euclid(STEP as i64), (start + i as i64).rem_euclid(STEP as i64) as usize);
+        let to = (i + STEP - within).min(n);
+        let (from, next) = (level(k), level(k + 1));
+        if from < 1.0 || next < 1.0 {
+            for ch in 0..out.channels() {
+                for (j, x) in out.channel_mut(ch)[i..to].iter_mut().enumerate() {
+                    *x *= from + (next - from) * (within + j) as f32 / STEP as f32;
                 }
             }
-            (from, t) = (to, t + GRID);
         }
+        i = to;
+    }
+}
+
+/// The timbre of a sound: the line that joins the tops of its notes (of the logarithm of its
+/// spectrum). For a voice, the shape of the mouth (its formants), whatever the note it sings.
+#[derive(Debug)]
+struct Timbre {
+    fft: Fft,
+    /// Bins of the spectrum for one of the line.
+    bins: usize,
+    sample_rate: f32,
+}
+
+impl Timbre {
+    /// Points of the line, twice.
+    const SIZE: usize = 1024;
+    /// What is this much below the loudest does not count (natural logarithm of a power: 80 dB).
+    const FLOOR: f32 = 18.4;
+    /// The first note is at most this much below the loudest (26 dB).
+    const FIRST: f32 = 6.0;
+    /// The line goes at most this much under a note (2 dB).
+    const OVER: f32 = 0.46;
+    /// Most a note is raised or lowered (24 dB).
+    const MOST: f32 = 5.53;
+
+    fn new(sample_rate: u32, size: usize) -> Timbre {
+        Timbre { fft: Fft::new(Self::SIZE), bins: (size / Self::SIZE).max(1), sample_rate: sample_rate as f32 }
+    }
+
+    /// The gap between two notes of a line, in points: the length of its strongest wave, found in its
+    /// spectrum (a "cepstrum", whose unit is the sample: the gap shows at the period of the voice).
+    fn gap(&self, line: &[f32]) -> f32 {
+        let mut waves: Vec<f32> = (0..Self::SIZE).map(|k| line[k.min(Self::SIZE - k)]).collect();
+        self.fft.run(&mut waves, &mut vec![0.0; Self::SIZE], false);
+        let at = |ms: f32| ((ms * self.sample_rate / 1000.0) as usize).min(Self::SIZE / 2 - 1);
+        let (from, to) = (at(1.1), at(10.0));
+        let top = |q: usize| waves[q] >= waves[q - 1] && waves[q] >= waves[q + 1];
+        let highest = (from..to).filter(|q| top(*q)).map(|q| waves[q]).fold(0.0, f32::max);
+        // It comes back at twice, three times that period, a little lower: the first is the good one.
+        let period = (from..to).find(|q| top(*q) && waves[*q] >= 0.7 * highest).unwrap_or(to);
+        Self::SIZE as f32 / period as f32
+    }
+
+    /// The line over `power`, one point every [`Timbre::bins`] bins: natural logarithm of a power.
+    fn line(&self, power: &[f32]) -> Vec<f32> {
+        let half = Self::SIZE / 2;
+        let mut peaks: Vec<f32> = (0..=half)
+            .map(|j| {
+                let (from, to) = ((j * self.bins).saturating_sub(self.bins / 2), (j * self.bins + self.bins / 2 + 1).min(power.len()));
+                power[from.min(power.len() - 1)..to].iter().fold(0.0f32, |m, x| m.max(*x)).max(1e-20).ln()
+            })
+            .collect();
+        let loudest = peaks.iter().fold(f32::MIN, |m, x| m.max(*x));
+        let floor = loudest - Self::FLOOR;
+        peaks.iter_mut().for_each(|x| *x = x.max(floor));
+        // From the top of a note to that of the next one.
+        let near = ((self.gap(&peaks) * 0.6) as usize).max(1);
+        let tops: Vec<usize> = (0..=half).filter(|j| peaks[j.saturating_sub(near)..=(j + near).min(half)].iter().all(|x| *x <= peaks[*j])).collect();
+        let mut joined = peaks.clone();
+        let mut parts: Vec<(usize, usize)> = tops.windows(2).map(|w| (w[0], w[1])).collect();
+        while let Some((a, b)) = parts.pop() {
+            for (j, x) in joined.iter_mut().enumerate().take(b).skip(a + 1) {
+                *x = peaks[a] + (peaks[b] - peaks[a]) * (j - a) as f32 / (b - a) as f32;
+            }
+            // A note that stands out of the line (closer to the others than they are): through it.
+            let over = |j: &usize| peaks[*j] - joined[*j];
+            if let Some(j) = (a + 1..b).max_by(|i, j| over(i).total_cmp(&over(j))).filter(|j| over(j) > Self::OVER) {
+                parts.extend([(a, j), (j, b)]);
+            }
+        }
+        // Under the first note there is nothing, not a mouth that shuts.
+        if let Some(first) = tops.iter().find(|j| peaks[**j] > loudest - Self::FIRST) {
+            joined[..*first].fill(peaks[*first]);
+        }
+        if let Some(last) = tops.last() {
+            joined[*last..].fill(peaks[*last]);
+        }
+        joined
+    }
+
+    /// What each bin is multiplied by so that, once the sound is read `ratio` times faster, its
+    /// timbre is where it was, and as loud.
+    fn gains(&self, power: &[f32], ratio: f64) -> Vec<f32> {
+        let line = self.line(power);
+        let at = |k: f32| {
+            let x = (k / self.bins as f32).min((line.len() - 1) as f32);
+            let i = (x as usize).min(line.len() - 2);
+            line[i] + (line[i + 1] - line[i]) * (x - i as f32)
+        };
+        // One gain for each note, so as not to bend it.
+        let mut gains = vec![1.0; power.len()];
+        for (from, to) in groups(power) {
+            let top = (from..to).max_by(|a, b| power[*a].total_cmp(&power[*b])).unwrap_or(from) as f32;
+            gains[from..to].fill(((at(top * ratio as f32) - at(top)).clamp(-Self::MOST, Self::MOST) / 2.0).exp());
+        }
+        let (before, after) = power.iter().zip(&gains).fold((1e-20, 1e-20), |(a, b), (p, g)| (a + p, b + p * g * g));
+        let level = (before / after).sqrt().clamp(0.5, 2.0);
+        gains.iter_mut().for_each(|g| *g *= level);
+        gains
     }
 }
 
@@ -697,6 +946,10 @@ mod tests {
     }
 
     fn stretched(src: &Clip, map: Map, seconds: f32) -> AudioBuffer {
+        shifted(src, map, Shift::default(), seconds)
+    }
+
+    fn shifted(src: &dyn AudioSource, map: Map, shift: Shift, seconds: f32) -> AudioBuffer {
         let mut s = Stretch::new(SR, 2);
         let mut out = AudioBuffer::new(2, (seconds * SR as f32) as usize);
         let mut at = 0;
@@ -707,7 +960,7 @@ mod tests {
                 break;
             }
             let mut block = AudioBuffer::new(2, len);
-            s.render(src, map, at as i64, &mut block);
+            s.shift(src, map, shift, at as i64, &mut block);
             for c in 0..2 {
                 out.channel_mut(c)[at..at + len].copy_from_slice(block.channel(c));
             }
@@ -820,7 +1073,90 @@ mod tests {
         assert_eq!(out.peak(), 0.0);
     }
 
-    /// Stretches `RUSTYVEG_SOUND` (raw 32-bit stereo at 48 kHz) at `RUSTYVEG_SPEEDS`: by hand.
+    #[test]
+    fn a_note_moves_by_semitones_and_the_length_stays() {
+        let src = clip(8.0, |t| 0.5 * (TAU * 440.0 * t).sin());
+        for semitones in [-24.0f32, -12.0, -3.0, 0.5, 7.0, 12.0, 24.0] {
+            let f = 440.0 * (semitones / 12.0).exp2();
+            for v in [0.5, 1.0, 1.7, -1.0] {
+                let map = move |t: f64| if v < 0.0 { 7.0 * SR as f64 + v * t } else { v * t + 4800.0 };
+                for natural in [false, true] {
+                    let out = shifted(&src, &map, Shift { semitones, natural }, 0.9);
+                    let (level, left) = tone(&out.channel(0)[9600..out.frames() - 4800], f);
+                    // A lone note has no timbre to speak of: only its height is asked of a natural one.
+                    assert!(natural || (level - 0.5).abs() < 0.01, "{semitones} at x{v}: {level} at {f} Hz");
+                    assert!(left < level * 0.02, "{semitones} at x{v}, natural {natural}: {level} at {f} Hz, {left} left");
+                    assert!(out.channel(1).iter().zip(out.channel(0)).all(|(r, l)| (r - l * 0.5).abs() < 1e-3), "the channels stay together");
+                }
+                // Like a tape, then moved.
+                if semitones.abs() <= 12.0 && v > 0.0 {
+                    let out = shifted(&Taped { src: &src, map: &map }, &|t| t, Shift { semitones, natural: false }, 0.9);
+                    let (level, left) = tone(&out.channel(0)[9600..out.frames() - 4800], f * v as f32);
+                    assert!((level - 0.5).abs() < 0.01 && left < 0.01, "tape {semitones} at x{v}: {level}, {left} left");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_shift_keeps_the_attacks_in_time_whatever_the_blocks() {
+        let src = clip(12.0, drums);
+        for (semitones, natural, v) in [(-7.0, false, 1.0), (5.0, false, 0.5), (12.0, true, 1.0), (-12.0, true, 2.0), (-12.0, false, 1.0)] {
+            let (shift, map) = (Shift { semitones, natural }, move |t: f64| v * t + 100.0);
+            let out = shifted(&src, &map, shift, 2.0);
+            let e: Vec<f32> = out.channel(0).chunks(48).map(|c| (c.iter().map(|x| x * x).sum::<f32>() / 48.0).sqrt()).collect();
+            let hits: Vec<usize> = (3..e.len()).filter(|i| e[*i] > 0.25 && e[i - 3..*i].iter().all(|x| *x < 0.25)).filter(|ms| *ms < 1990).collect();
+            let expected: Vec<f64> = (1..).map(|k| (k as f64 * 12_000.0 - 100.0) / v / 48.0).take_while(|ms| *ms < 1990.0).collect();
+            assert!(hits.len() == expected.len() && hits.iter().zip(&expected).all(|(h, e)| (*h as f64 - e).abs() < 4.0), "{shift:?} x{v}: {hits:?} instead of {expected:?}");
+            let mut whole = AudioBuffer::new(2, out.frames());
+            Stretch::new(SR, 2).shift(&src, &map, shift, 0, &mut whole);
+            let gap = whole.channel(0).iter().zip(out.channel(0)).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+            assert!(gap < 1e-5, "{shift:?}: {gap}");
+        }
+    }
+
+    /// The level of a voice at frequency `f`: the mouth of an "a".
+    fn mouth(f: f32) -> f32 {
+        let formant = |at: f32, wide: f32, level: f32| level / (1.0 + ((f - at) / wide).powi(2));
+        formant(700.0, 90.0, 1.0) + formant(1220.0, 110.0, 0.5) + formant(2600.0, 160.0, 0.25) + formant(3500.0, 200.0, 0.1) + 0.004
+    }
+
+    #[test]
+    fn a_natural_voice_changes_notes_and_keeps_its_mouth() {
+        for note in [110.0f32, 160.0, 240.0, 330.0] {
+            let src = clip(3.0, |t| (1..).map(|k| k as f32 * note).take_while(|f| *f < 9000.0).enumerate().map(|(k, f)| 0.1 * mouth(f) * (TAU * f * t + k as f32 * k as f32).sin()).sum());
+            for semitones in [-7.0f32, -4.0, 3.0, 5.0, 9.0] {
+                let sung = note * (semitones / 12.0).exp2();
+                // How far the notes are from the shape of the mouth, in decibels.
+                let error = |natural: bool| {
+                    let out = shifted(&src, &|t| t + 4800.0, Shift { semitones, natural }, 1.5);
+                    let mid = &out.channel(0)[12_000..60_000];
+                    let gaps: Vec<f32> = (1..).map(|k| k as f32 * sung).take_while(|f| *f < 4000.0).map(|f| 20.0 * (tone(mid, f).0 / mouth(f)).log10()).collect();
+                    let mean = gaps.iter().sum::<f32>() / gaps.len() as f32;
+                    (gaps.iter().map(|g| (g - mean).powi(2)).sum::<f32>() / gaps.len() as f32).sqrt()
+                };
+                let (natural, plain) = (error(true), error(false));
+                // Between two notes far apart, nothing tells where the top of a formant is.
+                assert!(natural < 3.5 && natural < plain * 0.5, "{note} Hz {semitones:+}: {natural} dB, {plain} dB when not natural");
+            }
+        }
+    }
+
+    #[test]
+    fn a_change_of_shift_starts_again_from_there() {
+        let src = clip(6.0, |t| 0.5 * (TAU * 440.0 * t).sin());
+        let map = |t: f64| t + 4800.0;
+        let mut s = Stretch::new(SR, 2);
+        let mut block = AudioBuffer::new(2, 24_000);
+        for (i, semitones) in [0.0f32, 5.0, 0.0, -5.0, -5.0].into_iter().enumerate() {
+            s.shift(&src, &map, Shift { semitones, natural: false }, i as i64 * 24_000, &mut block);
+            let (level, left) = tone(&block.channel(0)[4800..19_200], 440.0 * (semitones / 12.0).exp2());
+            assert!((level - 0.5).abs() < 0.01 && left < 0.01, "{i}: {level}, {left}");
+        }
+    }
+
+    /// Stretches `RUSTYVEG_SOUND` (raw 32-bit stereo at 48 kHz) at `RUSTYVEG_SPEEDS`, or moves it by
+    /// semitones ("+3", "-5n" for a natural voice): by hand.
     #[test]
     #[ignore = "measures, on a file to give"]
     fn stretch_a_file() {
@@ -833,10 +1169,13 @@ mod tests {
         }
         let src = Clip { sample_rate: SR, data };
         for v in std::env::var("RUSTYVEG_SPEEDS").unwrap().split(',') {
-            let speed: f64 = v.parse().unwrap();
+            let moved = v.starts_with(['+', '-']);
+            let number: f64 = v.trim_end_matches('n').parse().unwrap();
+            let shift = Shift { semitones: if moved { number as f32 } else { 0.0 }, natural: v.ends_with('n') };
+            let speed = if moved { 1.0 } else { number };
             let secs = src.data.frames() as f32 / SR as f32 / speed as f32;
             let t = std::time::Instant::now();
-            let out = stretched(&src, &move |t| speed * t, secs);
+            let out = shifted(&src, &move |t| speed * t, shift, secs);
             println!("x{v}: {:.2} % of a core", t.elapsed().as_secs_f32() / secs * 100.0);
             let bytes: Vec<u8> = out.interleaved().iter().flat_map(|x| x.to_le_bytes()).collect();
             std::fs::write(format!("{}.{v}.raw", path.to_string_lossy()), bytes).unwrap();

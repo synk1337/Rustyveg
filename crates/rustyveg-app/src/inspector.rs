@@ -43,6 +43,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
             crate::moves_ui::menu(ui, st, &ids);
             crate::masks::menu(ui, st, &ids);
             crate::rhythm::menu(ui, st, &ids);
+            crate::pitch::menu(ui, st, &ids);
         });
         None
     } else if let Some((kind, track)) = st.selected_track {
@@ -222,10 +223,34 @@ enum ChainKind {
     Audio,
 }
 
-/// Effect chain: add, enable, order, delete, settings.
-/// What the Effects panel offers beyond editing a video chain: presets and the clipboard.
+/// The library a chain is saved into, as one of the user's presets.
+enum Library<'a> {
+    Video(&'a mut crate::fx_library::FxLibrary),
+    Audio(&'a mut crate::audio_library::AudioLibrary),
+}
+
+impl Library<'_> {
+    /// The "Save as preset…" menu, for `chain`.
+    fn save_menu(&mut self, ui: &mut egui::Ui, chain: &[PluginRef], suggestion: &str, status: &mut String) {
+        match self {
+            Library::Video(library) => {
+                let Some(name) = library.shelf.name_menu(ui, suggestion) else { return };
+                library.add_preset(&name, chain);
+                *status = tr!("Preset “{name}” saved in the Video FX library", name = name);
+            }
+            Library::Audio(library) => {
+                let Some(name) = library.shelf.name_menu(ui, suggestion) else { return };
+                library.shelf.add_preset(&name, chain);
+                *status = tr!("Preset “{name}” saved in the Audio FX library", name = name);
+            }
+        }
+    }
+}
+
+/// What the Effects panel offers beyond editing a chain: presets, the clipboard and, for a video
+/// one, what is adjusted in the preview.
 struct ChainTools<'a> {
-    library: &'a mut crate::fx_library::FxLibrary,
+    library: Library<'a>,
     clipboard: &'a mut Vec<PluginRef>,
     status: &'a mut String,
     /// The eyedroppers of the chain's color settings, and the chain they pick for.
@@ -248,8 +273,9 @@ fn preset_suggestion(registry: &Registry, chain: &[PluginRef]) -> String {
     chain.iter().filter_map(|r| registry.info(&r.plugin)).map(|i| i18n::tr(i.name)).collect::<Vec<_>>().join(" + ")
 }
 
+/// Effect chain: add, enable, order, delete, settings.
 #[allow(clippy::too_many_arguments)]
-fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, kind: ChainKind, t: Time, rate: FrameRate, salt: &str, mut tools: Option<ChainTools>) -> bool {
+fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, kind: ChainKind, t: Time, rate: FrameRate, salt: &str, mut tools: ChainTools) -> bool {
     let video = matches!(kind, ChainKind::Video);
     let mut changed = false;
     let infos: Vec<&'static PluginInfo> = match kind {
@@ -278,21 +304,16 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                 let text = theme::strong(i18n::tr(info.name));
                 let name = theme::heading_name(ui, if fx.enabled { text } else { text.color(theme::FAINT) }, 4);
                 open ^= name.clicked();
-                let name = if video { name.on_hover_text(tr!("Right-click: copy it, save it as a preset")) } else { name };
-                if let Some(tools) = tools.as_mut() {
-                    name.context_menu(|ui| {
-                        if ui.button(tr!("Copy this effect")).clicked() {
-                            *tools.clipboard = vec![fx.clone()];
-                            *tools.status = tr!("“{name}” copied: Paste adds it to another chain", name = i18n::tr(info.name));
-                            ui.close();
-                        }
-                        ui.menu_button(tr!("Save as preset…"), |ui| {
-                            if let Some(saved) = tools.library.save_menu(ui, std::slice::from_ref(fx), i18n::tr(info.name)) {
-                                *tools.status = tr!("Preset “{name}” saved in the Video FX library", name = saved);
-                            }
-                        });
+                name.on_hover_text(tr!("Right-click: copy it, save it as a preset")).context_menu(|ui| {
+                    if ui.button(tr!("Copy this effect")).clicked() {
+                        *tools.clipboard = vec![fx.clone()];
+                        *tools.status = tr!("“{name}” copied: Paste adds it to another chain", name = i18n::tr(info.name));
+                        ui.close();
+                    }
+                    ui.menu_button(tr!("Save as preset…"), |ui| {
+                        tools.library.save_menu(ui, std::slice::from_ref(fx), i18n::tr(info.name), tools.status);
                     });
-                }
+                });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if theme::tool(ui, icons::CLOSE, tr!("Remove")).clicked() {
                         action = Some((i, 0));
@@ -316,14 +337,14 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
             if open {
                 // The shapes of a mask come first: it is what it is for.
                 let owned = video && registry.video_fx(&fx.plugin).is_some_and(|f| f.owns_mask());
-                if let Some(tools) = tools.as_mut().filter(|_| owned) {
-                    changed |= mask_ui(ui, tools, fx, i, t, rate, true);
+                if owned {
+                    changed |= mask_ui(ui, &mut tools, fx, i, t, rate, true);
                 }
                 if video {
-                    let dropper = tools.as_mut().map(|tools| Eyedropper { pick: &mut *tools.pick, target: tools.target, index: i });
-                    changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, Some(rate), dropper);
-                    if let Some(tools) = tools.as_mut().filter(|_| !owned) {
-                        changed |= mask_ui(ui, tools, fx, i, t, rate, false);
+                    let dropper = Eyedropper { pick: &mut *tools.pick, target: tools.target, index: i };
+                    changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, Some(rate), Some(dropper));
+                    if !owned {
+                        changed |= mask_ui(ui, &mut tools, fx, i, t, rate, false);
                     }
                 } else if !info.params.is_empty() {
                     changed |= params_ui(ui, info, &mut fx.params, t, rate);
@@ -334,9 +355,7 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
     }
     if let Some((i, a)) = action {
         // The adjusted mask's effect moves or goes away.
-        if let Some(tools) = tools.as_mut()
-            && tools.mask.is_some_and(|m| m.0 == tools.target)
-        {
+        if tools.mask.is_some_and(|m| m.0 == tools.target) {
             *tools.mask = None;
         }
         match a {
@@ -366,8 +385,7 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                         if ui.button(i18n::tr(info.name)).clicked() {
                             chain.push(PluginRef::with_defaults(info));
                             // A chroma key starts with its eyedropper, so do the color to keep or to change.
-                            if let Some(tools) = tools.as_mut()
-                                && let Some((pick, text)) = crate::fx_library::key_pick(tools.target, chain, chain.len() - 1, i18n::tr(info.name))
+                            if let Some((pick, text)) = crate::fx_library::key_pick(tools.target, chain, chain.len() - 1, i18n::tr(info.name))
                             {
                                 *tools.pick = Some(pick);
                                 *tools.status = text;
@@ -379,10 +397,9 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                 });
             }
         });
-        let Some(tools) = tools.as_mut() else { return };
         let n = chain.len();
         // Nothing to copy nor to save yet.
-        if n > 0 && ui.button(tr!("Copy")).on_hover_text(tr!("Copies these effects with their settings, to paste them on other clips, tracks or the output")).clicked() {
+        if n > 0 && ui.button(tr!("Copy")).on_hover_text(if video { tr!("Copies these effects with their settings, to paste them on other clips, tracks or the output") } else { tr!("Copies these effects with their settings, to paste them on other clips, tracks or the master bus") }).clicked() {
             *tools.clipboard = chain.clone();
             *tools.status = trn!("{n} effect copied", "{n} effects copied", n);
         }
@@ -394,11 +411,9 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
         if n == 0 {
             return;
         }
-        let save = ui.button(tr!("Save as preset…")).on_hover_text(tr!("All these effects, in this order and with these settings, become a tile of the Video FX library"));
+        let save = ui.button(tr!("Save as preset…")).on_hover_text(if video { tr!("All these effects, in this order and with these settings, become a tile of the Video FX library") } else { tr!("All these effects, in this order and with these settings, join your presets in the Audio FX library") });
         egui::Popup::menu(&save).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
-            if let Some(saved) = tools.library.save_menu(ui, chain, &preset_suggestion(registry, chain)) {
-                *tools.status = tr!("Preset “{name}” saved in the Video FX library", name = saved);
-            }
+            tools.library.save_menu(ui, chain, &preset_suggestion(registry, chain), tools.status);
         });
     };
     if empty {
@@ -1150,6 +1165,10 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let e = edit::audio_event(&st.doc.project, id)?;
     let (local, picture) = ((st.cursor - e.start).max(Time::ZERO).min(e.length), edit::linked_picture(&st.doc.project, e));
     let (mode, follows) = (sound_speed_of(&st.doc.project, &[id]), picture.filter(|_| e.follows));
+    let has_pitch = match st.doc.project.media_item(e.media).map(|m| &m.source) {
+        Some(MediaSource::AudioGenerator { generator }) => registry.info(&generator.plugin).is_some_and(|i| i.params.iter().any(|p| p.id == "pitch")),
+        _ => false,
+    };
     let e = edit::audio_event_mut(&mut st.doc.project, id)?;
     theme::title(ui, icons::SPEAKER, &media_name, tr!("Audio event"));
     theme::section(ui, tr!("Settings"));
@@ -1165,6 +1184,10 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             changed = Some(n_("Gain"));
         }
         ui.end_row();
+        // The sound of a sound effect has a pitch of its own, further down.
+        if (!has_pitch || e.semitones != 0.0) && crate::pitch::rows(ui, e) {
+            changed = Some(n_("Pitch"));
+        }
         let max = e.length;
         if fade_ui(ui, tr!("Fade-in"), &mut e.fade_in, max, "fi_a", (true, true)) || fade_ui(ui, tr!("Fade-out"), &mut e.fade_out, max, "fo_a", (true, false)) {
             changed = Some(n_("Fade"));
@@ -1675,9 +1698,13 @@ fn fx_settings(ui: &mut egui::Ui, st: &mut State, target: FxTarget) {
         FxTarget::AudioEvent(_) => (t_start, chain.len()),
         _ => (Time::ZERO, chain.len()),
     };
-    let tools = matches!(kind, ChainKind::Video).then(|| ChainTools {
-        library: &mut st.fx_library,
-        clipboard: &mut st.fx_clipboard,
+    let (library, clipboard) = match kind {
+        ChainKind::Video => (Library::Video(&mut st.fx_library), &mut st.fx_clipboard),
+        ChainKind::Audio => (Library::Audio(&mut st.audio_library), &mut st.audio_fx_clipboard),
+    };
+    let tools = ChainTools {
+        library,
+        clipboard,
         status: &mut st.status,
         pick: &mut st.pick,
         target,
@@ -1687,7 +1714,7 @@ fn fx_settings(ui: &mut egui::Ui, st: &mut State, target: FxTarget) {
         seen,
         start,
         framed_from,
-    });
+    };
     let changed = fx_chain(ui, &rt.registry, chain, kind, t, rate, salt, tools);
     let still = chain.iter().any(|f| f.params.values().any(|v| matches!(v, ParamValue::Float(_)))) && !chain.iter().any(crate::fx_keys::is_animated);
     if changed {

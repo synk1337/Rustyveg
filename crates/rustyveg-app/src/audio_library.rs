@@ -1,5 +1,7 @@
-//! Audio FX library: ready-made presets (dialogue, voice changer, radio & phone, rooms & echoes,
-//! music) and every audio effect by category, with a search field and a sentence on each.
+//! Audio FX library: the user's favorites and presets, ready-made presets (dialogue, voice changer,
+//! radio & phone, rooms & echoes, music) and every audio effect by category, with a search field
+//! and a sentence on each. Favorites (the star of a row) and presets (saved from the Effects panel)
+//! are kept in `%APPDATA%\Rustyveg\audio_effects.json` ([`Shelf`]).
 //!
 //! ▶ listens before applying: the clip, the track or the whole mix plays at the cursor for a few
 //! seconds through the effect, on a second output, without changing the project (a demo tune
@@ -20,6 +22,8 @@ use rveg_engine::{AudioEvent, Id, MediaSource, Project, ProjectSettings, Runtime
 
 use crate::{icons, theme};
 use crate::app::{FxTarget, Payload, State};
+use crate::library::folded;
+use crate::shelf::Shelf;
 
 /// How long ▶ plays (seconds).
 pub const LISTEN: f64 = 6.0;
@@ -39,10 +43,16 @@ pub enum Target {
     Master,
 }
 
-/// The library's own state: the search.
-#[derive(Default)]
+/// The library's own state: the search, the favorites and the user's presets.
 pub struct AudioLibrary {
     search: String,
+    pub shelf: Shelf,
+}
+
+impl Default for AudioLibrary {
+    fn default() -> Self {
+        AudioLibrary { search: String::new(), shelf: Shelf::new("audio_effects.json") }
+    }
 }
 
 impl AudioLibrary {
@@ -215,15 +225,94 @@ struct Entry {
     name: String,
     hover: String,
     chain: Vec<PluginRef>,
+    /// What it is found by: its name, its group, the effects it is made of, in the current language
+    /// and in English.
+    words: Vec<String>,
+    /// One of the user's presets.
+    own: bool,
 }
 
+/// A group of entries, with its title.
+type Section = (String, Vec<Entry>);
+
 enum Action {
-    Apply(Pick),
+    Apply(Target, Pick),
     Listen(String, Pick),
+    Favorite(String),
+    Delete(String),
+}
+
+/// Everything there is, by group: the user's presets, the ready-made ones, the effects.
+fn sections(st: &State) -> Vec<Section> {
+    let infos: Vec<_> = st.rt.registry.audio_fx.iter().map(|f| f.info()).collect();
+    let fx_name = |id: &str| infos.iter().find(|i| i.id == id).map_or(id.to_owned(), |i| tr(i.name).to_owned());
+    // A preset: its effects under its name.
+    let preset = |key: String, name: &str, mut words: Vec<String>, chain: Vec<PluginRef>, own: bool| {
+        let made_of: Vec<String> = chain.iter().map(|r| fx_name(&r.plugin)).collect();
+        let hover = format!("{name}\n{}", made_of.join(" → "));
+        words.push(name.to_owned());
+        words.extend(made_of);
+        Entry { key, name: name.to_owned(), hover, chain, words, own }
+    };
+    let mine = st.audio_library.shelf.presets().iter().map(|p| preset(p.key(), &p.name, Vec::new(), p.chain.clone(), true)).collect();
+    let mut all: Vec<Section> = vec![(tr!("My presets").to_owned(), mine)];
+    for cat in PRESET_CATEGORIES {
+        let entries = AUDIO_PRESETS.iter().filter(|p| p.category == cat).map(|p| preset(p.id.to_owned(), tr(p.name), vec![tr(cat).to_owned(), p.name.to_owned()], p.plugins(), false)).collect();
+        all.push((tr!("Presets · {name}", name = tr(cat)), entries));
+    }
+    let mut categories: Vec<&str> = Vec::new();
+    for info in &infos {
+        if !categories.contains(&info.category) {
+            categories.push(info.category);
+        }
+    }
+    for cat in categories {
+        let entry = |i: &&'static rveg_core::PluginInfo| {
+            let about = about(i.id).map_or("", tr);
+            Entry {
+                key: i.id.to_owned(),
+                name: tr(i.name).to_owned(),
+                hover: format!("{}\n{about}", tr(i.name)),
+                chain: vec![PluginRef::with_defaults(i)],
+                words: [tr(i.name), tr(cat), i.name, about].map(str::to_owned).to_vec(),
+                own: false,
+            }
+        };
+        all.push((tr(cat).to_owned(), infos.iter().filter(|i| i.category == cat).map(entry).collect()));
+    }
+    all
+}
+
+/// What the list shows: with a search, what it finds; otherwise the favorites first, in the order
+/// they were chosen, then everything.
+fn shown(st: &State) -> Vec<Section> {
+    let mut all = sections(st);
+    let query = folded(st.audio_library.search.trim());
+    if query.is_empty() {
+        let mut every: Vec<Entry> = sections(st).into_iter().flat_map(|(_, entries)| entries).collect();
+        let favorites = st.audio_library.shelf.favorites().iter().filter_map(|k| every.iter().position(|e| e.key == *k).map(|i| every.swap_remove(i))).collect();
+        all.insert(0, (icons::with(icons::STAR, tr!("Favorites")), favorites));
+    } else {
+        for (_, entries) in &mut all {
+            entries.retain(|e| e.words.iter().any(|w| folded(w).contains(&query)));
+        }
+    }
+    all.retain(|(_, entries)| !entries.is_empty());
+    all
+}
+
+/// Applies the entry `key` where a double-click would (automated checks).
+pub fn apply_key(st: &mut State, key: &str) {
+    st.audio_library.shelf.load();
+    if let Some(e) = sections(st).into_iter().flat_map(|(_, entries)| entries).find(|e| e.key == key) {
+        let target = target(st);
+        apply(st, &target, &Pick { chain: e.chain, name: e.name });
+    }
 }
 
 /// Content of the "Audio FX" tab.
 pub fn show(ui: &mut egui::Ui, st: &mut State) {
+    st.audio_library.shelf.load();
     let target = target(st);
     let to = target_name(&st.doc.project, &target);
     ui.horizontal(|ui| {
@@ -234,55 +323,24 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     theme::line(ui, theme::note(tr!("Goes on: {target}", target = to)));
     ui.add_space(2.0);
 
-    let query = st.audio_library.search.trim().to_lowercase();
-    let found = |texts: &[&str]| query.is_empty() || texts.iter().any(|t| t.to_lowercase().contains(&query));
-    let infos: Vec<_> = st.rt.registry.audio_fx.iter().map(|f| f.info()).collect();
-    let fx_name = |id: &str| infos.iter().find(|i| i.id == id).map_or(id.to_owned(), |i| tr(i.name).to_owned());
-    let mut sections: Vec<(String, Vec<Entry>)> = Vec::new();
-    for cat in PRESET_CATEGORIES {
-        let entries: Vec<Entry> = AUDIO_PRESETS
-            .iter()
-            // A preset is also found by the effects it is made of.
-            .filter(|p| p.category == cat && (found(&[tr(p.name), tr(cat), p.name]) || p.chain.iter().any(|(id, _)| found(&[&fx_name(id)]))))
-            .map(|p| Entry {
-                key: p.id.to_owned(),
-                name: tr(p.name).to_owned(),
-                hover: format!("{}\n{}", tr(p.name), p.chain.iter().map(|(id, _)| fx_name(id)).collect::<Vec<_>>().join(" → ")),
-                chain: p.plugins(),
-            })
-            .collect();
-        if !entries.is_empty() {
-            sections.push((tr!("Presets · {name}", name = tr(cat)), entries));
-        }
-    }
-    let mut categories: Vec<&str> = Vec::new();
-    for info in &infos {
-        if !categories.contains(&info.category) {
-            categories.push(info.category);
-        }
-    }
-    for cat in categories {
-        let entries: Vec<Entry> = infos
-            .iter()
-            .filter(|i| i.category == cat)
-            .filter(|i| found(&[tr(i.name), tr(cat), i.name, about(i.id).map_or("", tr)]))
-            .map(|i| Entry {
-                key: i.id.to_owned(),
-                name: tr(i.name).to_owned(),
-                hover: format!("{}\n{}", tr(i.name), about(i.id).map_or("", tr)),
-                chain: vec![PluginRef::with_defaults(i)],
-            })
-            .collect();
-        if !entries.is_empty() {
-            sections.push((tr(cat).to_owned(), entries));
-        }
-    }
+    let sections = shown(st);
     if sections.is_empty() {
         theme::empty(ui, icons::SEARCH, tr!("Nothing found"));
         return;
     }
 
+    let query = st.audio_library.search.trim().to_owned();
     let playing = st.audition.as_ref().map(|a| a.key.clone());
+    // Where the menu of a row adds it: the target, the track of its clips, the master bus.
+    let mut places = vec![target.clone()];
+    if let Target::Clips(ids) = &target {
+        places.extend(st.doc.project.audio_tracks.iter().find(|t| t.events.iter().any(|e| ids.contains(&e.id))).map(|t| Target::Track(t.id)));
+    }
+    if target != Target::Master {
+        places.push(Target::Master);
+    }
+    let places: Vec<(Target, String)> = places.into_iter().map(|t| (t.clone(), target_name(&st.doc.project, &t))).collect();
+    let shelf = &st.audio_library.shelf;
     let mut action = None;
     theme::scroll(ui, "audio effects", |ui| {
         for (title, entries) in &sections {
@@ -290,27 +348,35 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
             if theme::fold(ui, ("audio effects", title, query.is_empty()), title, Some(&entries.len().to_string()), true) {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 for e in entries {
-                    row(ui, e, playing.as_deref() == Some(e.key.as_str()), &to, &mut action);
+                    row(ui, e, playing.as_deref() == Some(e.key.as_str()), shelf.is_favorite(&e.key), &places, title, &mut action);
                 }
                 ui.spacing_mut().item_spacing.y = 5.0;
             }
         }
     });
     match action {
-        Some(Action::Apply(pick)) => apply(st, &target, &pick),
+        Some(Action::Apply(target, pick)) => apply(st, &target, &pick),
         Some(Action::Listen(key, pick)) => listen(st, &key, &target, &pick),
+        Some(Action::Favorite(key)) => st.audio_library.shelf.toggle_favorite(&key),
+        Some(Action::Delete(name)) => {
+            st.audio_library.shelf.remove_preset(&name);
+            st.status = tr!("Preset “{name}” deleted", name = name);
+        }
         None => {}
     }
 }
 
-fn row(ui: &mut egui::Ui, e: &Entry, playing: bool, to: &str, action: &mut Option<Action>) {
+/// `places`: where it can go, the first one by a double-click; `group`: a favorite also stands in
+/// the group it comes from.
+fn row(ui: &mut egui::Ui, e: &Entry, playing: bool, favorite: bool, places: &[(Target, String)], group: &str, action: &mut Option<Action>) {
     let pick = Pick { chain: e.chain.clone(), name: e.name.clone() };
-    let id = egui::Id::unique(("audio fx", &e.key));
+    let (target, to) = &places[0];
+    let id = egui::Id::unique(("audio fx", &e.key, group));
     let dragged = ui.ctx().is_being_dragged(id);
     let inner = crate::panels::drag_source(ui, id, Payload::AudioFx(pick.clone()), |ui| {
         if dragged {
             theme::dragged(ui, icons::SPEAKER, &e.name);
-            return egui::Rect::NOTHING;
+            return (egui::Rect::NOTHING, egui::Rect::NOTHING);
         }
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), theme::ROW), Sense::hover());
         let play = egui::Rect::from_min_size(rect.min, vec2(24.0, rect.height()));
@@ -321,24 +387,54 @@ fn row(ui: &mut egui::Ui, e: &Entry, playing: bool, to: &str, action: &mut Optio
         let color = if playing { theme::MARK } else if ui.rect_contains_pointer(play) { theme::BRIGHT } else if hot { theme::TEXT } else { theme::FAINT };
         painter.text(play.center(), Align2::CENTER_CENTER, if playing { icons::STOP } else { icons::PLAY }, theme::font(11.5), color);
         let color = if hot || playing { theme::BRIGHT } else { theme::TEXT };
-        let name = theme::cut(&painter, &e.name, theme::font(theme::BODY), color, rect.width() - 64.0);
+        let name = theme::cut(&painter, &e.name, theme::font(theme::BODY), color, rect.width() - 80.0);
         painter.galley(pos2(play.right() + 2.0, rect.center().y - name.size().y / 2.0), name, color);
         if e.chain.len() > 1 {
-            painter.text(rect.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, format!("×{}", e.chain.len()), theme::font(theme::SMALL), theme::FAINT);
+            painter.text(rect.right_center() - vec2(26.0, 0.0), Align2::RIGHT_CENTER, format!("×{}", e.chain.len()), theme::font(theme::SMALL), theme::FAINT);
         }
-        play
+        let star = egui::Rect::from_min_max(pos2(rect.right() - 22.0, rect.top()), rect.max);
+        if favorite || hot {
+            let color = if favorite { theme::MARK } else if ui.rect_contains_pointer(star) { theme::BRIGHT } else { theme::DIM };
+            painter.text(star.center(), Align2::CENTER_CENTER, if favorite { icons::STAR } else { icons::STAR_OUTLINE }, theme::font(12.5), color);
+        }
+        (play, star)
     });
-    let (play, resp) = (inner.inner, inner.response);
-    let on_play = resp.interact_pointer_pos().or(resp.hover_pos()).is_some_and(|p| play.contains(p));
+    let ((play, star), resp) = (inner.inner, inner.response);
+    let on = |zone: egui::Rect| resp.interact_pointer_pos().or(resp.hover_pos()).is_some_and(|p| zone.contains(p));
+    let (on_play, on_star) = (on(play), on(star));
+    let star_text = if favorite { tr!("Remove from favorites") } else { tr!("Add to favorites") };
     if resp.clicked() && on_play {
-        *action = Some(Action::Listen(e.key.clone(), pick));
-    } else if resp.double_clicked() && !on_play {
-        *action = Some(Action::Apply(pick));
+        *action = Some(Action::Listen(e.key.clone(), pick.clone()));
+    } else if resp.clicked() && on_star {
+        *action = Some(Action::Favorite(e.key.clone()));
+    } else if resp.double_clicked() && !on_play && !on_star {
+        *action = Some(Action::Apply(target.clone(), pick.clone()));
     }
-    resp.on_hover_text(match (on_play, playing) {
+    if dragged {
+        return;
+    }
+    let resp = resp.on_hover_text(match (on_play, playing) {
         (true, true) => tr!("Stop listening").to_owned(),
         (true, false) => tr!("Listen: {target} through it, for a few seconds, without changing anything", target = to),
+        _ if on_star => star_text.to_owned(),
         _ => format!("{}\n\n{}", e.hover, tr!("Double-click: add it to {target}", target = to)),
+    });
+    resp.context_menu(|ui| {
+        for (target, name) in places {
+            if ui.button(tr!("Add it to {target}", target = name)).clicked() {
+                *action = Some(Action::Apply(target.clone(), pick.clone()));
+                ui.close();
+            }
+        }
+        ui.separator();
+        if ui.button(star_text).clicked() {
+            *action = Some(Action::Favorite(e.key.clone()));
+            ui.close();
+        }
+        if e.own && ui.button(tr!("Delete preset")).clicked() {
+            *action = Some(Action::Delete(e.name.clone()));
+            ui.close();
+        }
     });
 }
 
@@ -397,6 +493,35 @@ mod tests {
         assert!(audition(&p, &Target::Master, &chain, s(7.0)).is_none());
         let (q, rt) = demo(&chain);
         assert!(rt.has_audio(q.audio_tracks[0].events[0].media));
+    }
+
+    #[test]
+    fn favorites_come_first_then_the_users_presets_and_the_search_finds_them() {
+        let (p, a, _) = project();
+        let mut st = State::new(rveg_engine::Document::new(p));
+        st.audio_library.shelf.load();
+        let titles = |st: &State| shown(st).into_iter().map(|(t, e)| (t, e.len())).collect::<Vec<_>>();
+        let before = titles(&st);
+        assert!(before.iter().all(|(t, n)| *n > 0 && t != "My presets"), "nothing of the user's yet");
+        st.audio_library.shelf.add_preset("Été chaud", &robot());
+        for key in ["rveg.reverb", "user:Été chaud", "apreset.robot", "gone"] {
+            st.audio_library.shelf.toggle_favorite(key);
+        }
+        let list = shown(&st);
+        assert_eq!(list[0].1.iter().map(|e| e.key.as_str()).collect::<Vec<_>>(), ["rveg.reverb", "user:Été chaud", "apreset.robot"], "in the order they were chosen");
+        assert_eq!((list[1].0.as_str(), list[1].1.len(), list.len()), ("My presets", 1, before.len() + 2));
+        // Without the accents, by its name or by an effect it is made of; no favorites group then.
+        st.audio_library.search = "ete CH".into();
+        assert_eq!(titles(&st), [("My presets".to_owned(), 1)]);
+        st.audio_library.search = "ring mod".into();
+        assert!(shown(&st).iter().flat_map(|(_, e)| e).any(|e| e.own));
+        // Applied as any other.
+        st.selection = vec![a];
+        apply_key(&mut st, "user:Été chaud");
+        assert_eq!(edit::audio_event(&st.doc.project, a).map(|e| e.fx.clone()), Some(robot()));
+        st.audio_library.shelf.remove_preset("Été chaud");
+        st.audio_library.search.clear();
+        assert_eq!(shown(&st)[0].1.len(), 2);
     }
 
     #[test]

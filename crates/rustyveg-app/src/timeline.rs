@@ -1739,6 +1739,9 @@ impl Timeline {
                         if e.velocity.is_some() {
                             more.push(icons::SPEED.to_owned());
                         }
+                        if e.semitones != 0.0 {
+                            more.push(icons::with(icons::MUSIC, crate::pitch::text(e.semitones)));
+                        }
                         if e.gain_db.abs() > 0.05 {
                             more.push(format!("{:+.1} dB", e.gain_db));
                         }
@@ -3543,7 +3546,7 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
         }
     }
     let targets = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
-    if crate::ramps::copy_menu(ui, st, id, &targets) || crate::rhythm::ramps_menu(ui, st, &targets) || crate::inspector::sound_speed_menu(ui, st, &targets) {
+    if crate::ramps::copy_menu(ui, st, id, &targets) || crate::rhythm::ramps_menu(ui, st, &targets) || crate::inspector::sound_speed_menu(ui, st, &targets) || crate::pitch::menu(ui, st, &targets) {
         ui.close();
     }
     if let Some(e) = edit::video_event(&st.doc.project, id).cloned() {

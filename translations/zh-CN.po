@@ -338,6 +338,10 @@ msgstr "添加生成的片段"
 msgid "Add generator"
 msgstr "添加生成器"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Add it to {target}"
+msgstr "添加到{target}"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Add layer"
 msgstr "添加图层"
@@ -402,7 +406,7 @@ msgstr "添加存放声音的文件夹：可以像其他声音一样搜索、试
 msgid "Add title"
 msgstr "添加标题"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Add to favorites"
 msgstr "添加到收藏"
 
@@ -522,6 +526,10 @@ msgstr "全部在右侧"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "All these effects, in this order and with these settings, become a tile of the Video FX library"
 msgstr "所有这些特效按此顺序和这些设置，成为视频特效库中的一个图块"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "All these effects, in this order and with these settings, join your presets in the Audio FX library"
+msgstr "所有这些特效按此顺序和这些设置，加入音频特效库中你的预设"
 
 #: crates/rveg-engine/src/edit.rs
 msgid "All tracks and markers"
@@ -2083,6 +2091,10 @@ msgid "Cooling, light"
 msgstr "冷却（轻）"
 
 #: crates/rustyveg-app/src/inspector.rs
+msgid "Copies these effects with their settings, to paste them on other clips, tracks or the master bus"
+msgstr "复制这些特效及其设置，以便粘贴到其他片段、轨道或主总线上"
+
+#: crates/rustyveg-app/src/inspector.rs
 msgid "Copies these effects with their settings, to paste them on other clips, tracks or the output"
 msgstr "复制这些特效及其设置，以便粘贴到其他片段、轨道或输出上"
 
@@ -2496,7 +2508,7 @@ msgstr[0] "删除 {n} 个点"
 msgid "Delete points"
 msgstr "删除点"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
 msgstr "删除预设"
 
@@ -2855,6 +2867,10 @@ msgstr "拖动以移到别处 · 右键单击：选项"
 #: crates/rustyveg-app/src/app.rs
 msgid "Drag toward an edge of the timeline: it scrolls (faster the further you go)"
 msgstr "向时间线边缘拖动：视图会滚动（越靠外越快）"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Drag: by semitones · type a number for anything in between"
+msgstr "拖动：以半音为单位 · 输入数字可取中间值"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag: move · edges: trim · Ctrl + edge: time stretch · Alt: slip · Ctrl + Alt: slide. The arrow on the right gives the other modes."
@@ -3277,8 +3293,8 @@ msgid "Event properties"
 msgstr "事件属性"
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "Events (numpad, keyboard trimming)"
-msgstr "事件（小键盘、键盘修剪）"
+msgid "Events (numpad, keyboard trimming, pitch)"
+msgstr "事件（小键盘、键盘修剪、音高）"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Events to the track above"
@@ -3592,7 +3608,7 @@ msgstr "快速，关键时刻慢动作，再次快速"
 msgid "Faster or slower, the pitch stays the same: a voice stays the same voice"
 msgstr "无论加快还是减慢，音高都不变：人声仍是原来的人声"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Favorites"
 msgstr "收藏"
 
@@ -4757,6 +4773,14 @@ msgstr "放入单独的组（下方）"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "In point: the frame shown is the first one taken (I)"
 msgstr "入点：当前显示的帧为选取的第一帧（I）"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "In semitones: 12 make an octave. The length does not change."
+msgstr "以半音为单位：12 个为一个八度。时长不变。"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "In semitones: {values}"
+msgstr "半音数：{values}"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "In stops, on real light (before rendering)"
@@ -6118,7 +6142,7 @@ msgstr "已静音"
 msgid "Muted colors"
 msgstr "柔和色彩"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
 msgstr "我的预设"
 
@@ -6137,6 +6161,10 @@ msgstr "名称"
 #: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "预设名称："
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Natural voice"
+msgstr "自然人声"
 
 #: crates/rveg-engine/src/moves.rs
 msgid "Near and far"
@@ -6650,6 +6678,22 @@ msgstr "一段快速，下一段慢动作"
 msgid "One more correction over the whole frame"
 msgstr "对整个画面再做一层校正"
 
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One octave higher"
+msgstr "升高一个八度"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One octave lower"
+msgstr "降低一个八度"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One semitone higher"
+msgstr "升高半音"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One semitone lower"
+msgstr "降低半音"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "One side, then the other"
 msgstr "一侧到另一侧"
@@ -6787,6 +6831,10 @@ msgstr "方向"
 #: crates/rveg-video/src/artistic.rs
 msgid "Original colors"
 msgstr "原始颜色"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Original pitch"
+msgstr "原始音高"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
@@ -7118,13 +7166,17 @@ msgstr "粉蓝双色调"
 msgid "Pinwheel"
 msgstr "风车"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs
 msgid "Pitch"
 msgstr "音高"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Pitch shift"
 msgstr "变调"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Pitch, in semitones: {values}"
+msgstr "音高（半音数）：{values}"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
@@ -7346,9 +7398,13 @@ msgstr "强化道具"
 msgid "Preserve luminosity"
 msgstr "保留明度"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preset “{name}” deleted"
 msgstr "已删除预设“{name}”"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Preset “{name}” saved in the Audio FX library"
+msgstr "预设“{name}”已保存到音频特效库"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Preset “{name}” saved in the Transitions library"
@@ -7972,7 +8028,7 @@ msgstr "移除调色"
 msgid "Remove envelope"
 msgstr "移除包络线"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Remove from favorites"
 msgstr "从收藏中移除"
 
@@ -8780,6 +8836,34 @@ msgstr "选择整个编组"
 #: crates/rustyveg-app/src/library.rs
 msgid "Select video clips first, or place the cursor on a cut"
 msgstr "请先选择视频片段，或将光标放在剪切点上"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: a hundredth of a semitone higher"
+msgstr "所选声音：升高百分之一个半音"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: a hundredth of a semitone lower"
+msgstr "所选声音：降低百分之一个半音"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one octave higher"
+msgstr "所选声音：升高一个八度"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one octave lower"
+msgstr "所选声音：降低一个八度"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one semitone higher"
+msgstr "所选声音：升高半音"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one semitone lower"
+msgstr "所选声音：降低半音"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: original pitch"
+msgstr "所选声音：原始音高"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Selected track: pan left"
@@ -10331,6 +10415,10 @@ msgstr[0] "速度有变化：逐一跟踪了 {n} 个拍点。"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The tracks beneath, or black"
 msgstr "下方轨道，或黑色"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "The voice sings higher or lower and stays that of the same person, neither a mouse nor a giant. Drums and consonants keep their sound."
+msgstr "人声升高或降低后仍是同一个人的声音，既不像老鼠也不像巨人。鼓声和辅音保持原样。"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -11976,7 +12064,7 @@ msgstr "快门"
 msgid "source viewer: I and O choose what is taken, M keeps that part aside, A places it at the cursor (Shift+A inserts it, E adds it at the end), Shift+Space plays it, Esc goes back to the project"
 msgstr "源查看器：I 和 O 选取范围，M 保留该选段，A 将其放到光标处（Shift+A 插入，E 添加到末尾），Shift+空格播放，Esc 返回项目"
 
-#: crates/rveg-audio/src/sounds.rs
+#: crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/sounds.rs
 msgid "st"
 msgstr "半音"
 

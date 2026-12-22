@@ -8,9 +8,9 @@
 //! a setting (volume, effect parameter) and the effect is immediate. The DSP processors are
 //! only recreated if the structure (tracks, effect chains) changes.
 
-use rveg_audio::stretch::{Stretch, tape};
+use rveg_audio::stretch::{Map, Stretch, Taped, tape};
 use rveg_audio::{AudioBuffer, AudioContext, AudioProcessor, db_to_gain};
-use rveg_core::{Params, PluginRef, Time, VelocityMap};
+use rveg_core::{Envelope, Params, PluginRef, Time, VelocityMap};
 
 use crate::model::{AudioEvent, AudioTrack, Id, Pitch, Project};
 use crate::runtime::Runtime;
@@ -31,14 +31,24 @@ pub struct AudioRenderer {
     event_fx: Vec<(Id, Chain)>,
     track_buf: AudioBuffer,
     event_buf: AudioBuffer,
-    /// The events that play at another speed while their pitch stays: where each one is.
-    voices: Vec<(Id, Id, Stretch)>,
+    /// The events that play at another speed while their pitch stays, or at another pitch: where
+    /// each one is.
+    voices: Vec<Voice>,
     /// Blocks asked for backward: see [`AudioRenderer::scrub`].
     scrub: bool,
         /// An event's samples in the block, at the project's channels, for its effects.
     clip_buf: AudioBuffer,
         /// Peaks measured since the last call to [`AudioRenderer::take_levels`].
     levels: Levels,
+}
+
+struct Voice {
+    event: Id,
+    media: Id,
+    /// Moved in pitch after having played like a tape: its speed then (offset, rate, velocity). What
+    /// was computed from the sound only holds as long as it stays.
+    tape: Option<(Time, f64, Option<Envelope<f64>>)>,
+    sound: Stretch,
 }
 
 /// Peaks (maximum absolute value, per left / right channel) for the mixer's VU meters.
@@ -191,29 +201,35 @@ impl AudioRenderer {
         let Some(src) = rt.audio(event.media) else { return };
         let src_channels = src.channels().max(1);
         self.event_buf.resize(src_channels, (to - from) as usize);
-        if event.at_own_speed() {
+        let shift = event.shift();
+        if event.at_own_speed() && (shift.is_none() || self.scrub) {
             src.read(event.take_offset.to_samples(sr) + (from - ev_start), &mut self.event_buf);
         } else {
             // Position in the media (samples) at each sample of the clip.
             let speeds = event.velocity.as_ref().map(|v| VelocityMap::new(v.clone()));
             let (offset, rate, per_second) = (event.take_offset.seconds(), event.playback_rate, f64::from(sr));
-            let map = |t: f64| {
+            let map: Map = &|t: f64| {
                 let local = t / per_second;
                 (offset + rate * speeds.as_ref().map_or(local, |v| v.source_offset(Time::from_seconds(local)))) * per_second
             };
-            if event.pitch == Pitch::Tape || self.scrub {
-                tape(&*src, &map, from - ev_start, &mut self.event_buf);
+            let like_tape = event.pitch == Pitch::Tape && !event.at_own_speed();
+            if self.scrub || (like_tape && shift.is_none()) {
+                tape(&*src, map, from - ev_start, &mut self.event_buf);
             } else {
-                let voice = match self.voices.iter().position(|(id, media, _)| (*id, *media) == (event.id, event.media)) {
-                    Some(i) => i,
-                    None => {
-                        self.voices.push((event.id, event.media, Stretch::new(sr, src_channels)));
-                        self.voices.len() - 1
-                    }
-                };
-                self.voices[voice].2.render(&*src, &map, from - ev_start, &mut self.event_buf);
+                let speed = like_tape.then(|| (event.take_offset, event.playback_rate, event.velocity.clone()));
+                self.voices.retain(|v| v.event != event.id || (v.media == event.media && v.tape == speed));
+                let i = self.voices.iter().position(|v| v.event == event.id).unwrap_or_else(|| {
+                    self.voices.push(Voice { event: event.id, media: event.media, tape: speed, sound: Stretch::new(sr, src_channels) });
+                    self.voices.len() - 1
+                });
+                let voice = &mut self.voices[i].sound;
+                if like_tape {
+                    voice.shift(&Taped { src: &*src, map }, &|t| t, shift, from - ev_start, &mut self.event_buf);
+                } else {
+                    voice.shift(&*src, map, shift, from - ev_start, &mut self.event_buf);
+                }
                 if to == ev_end {
-                    self.voices.swap_remove(voice);
+                    self.voices.swap_remove(i);
                 }
             }
         }
@@ -419,6 +435,49 @@ mod tests {
     fn crossings(out: &AudioBuffer, from: f64, to: f64) -> f64 {
         let c = &out.channel(0)[(from * SR as f64) as usize..(to * SR as f64) as usize];
         c.windows(2).filter(|w| (w[0] < 0.0) != (w[1] < 0.0)).count() as f64
+    }
+
+    /// Frequency of a tone, from its rises through zero over a second.
+    fn frequency(out: &AudioBuffer, from: usize) -> usize {
+        out.channel(0)[from..from + SR as usize].windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count()
+    }
+
+    #[test]
+    fn a_clip_moves_by_semitones_at_any_speed_without_changing_length() {
+        let (mut p, tone, _) = project();
+        let id = p.new_id();
+        p.audio_tracks[0].add(AudioEvent::new(id, tone, Time::ZERO, s(1.4)));
+        let rt = Runtime::for_project(&p);
+        for (semitones, rate, pitch, expected) in [
+            (12.0f32, 1.0, Pitch::Kept, 2000.0),
+            (12.0, 1.0, Pitch::Tape, 2000.0),
+            (-5.0, 1.0, Pitch::Kept, 749.2),
+            (7.0, 0.5, Pitch::Kept, 1498.3),
+            (7.0, 0.5, Pitch::Tape, 749.2),
+            (-12.0, 2.0, Pitch::Tape, 1000.0),
+            // More than two octaves: two octaves.
+            (99.0, 1.0, Pitch::Kept, 4000.0),
+        ] {
+            let e = &mut p.audio_tracks[0].events[0];
+            (e.semitones, e.playback_rate, e.pitch) = (semitones, rate, pitch);
+            let out = render_audio(&p, &rt, Time::ZERO, s(1.6));
+            let f = frequency(&out, 9600);
+            assert!((f as f64 - expected).abs() <= 2.0, "{semitones} at x{rate}, {pitch:?}: {f} Hz instead of {expected}");
+            assert!(peak(&out, 0, 1.3, 1.39) > 0.4 && peak(&out, 0, 1.401, 1.6) == 0.0, "its length stays");
+        }
+        // A change while it plays is heard at once, from that point, without a gap.
+        let mut r = AudioRenderer::new();
+        let mut block = AudioBuffer::new(2, 24_000);
+        (p.audio_tracks[0].events[0].semitones, p.audio_tracks[0].events[0].playback_rate) = (0.0, 1.0);
+        for (i, semitones) in [0.0f32, 12.0].into_iter().enumerate() {
+            p.audio_tracks[0].events[0].semitones = semitones;
+            r.render(&p, &rt, i as i64 * 24_000, &mut block);
+            let rises = block.channel(0).windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
+            assert!(rises.abs_diff(if i == 0 { 500 } else { 1000 }) <= 2, "{semitones}: {rises}");
+        }
+        // Back to nothing: not in the file, and the sound untouched.
+        p.audio_tracks[0].events[0].semitones = 0.0;
+        assert!(!serde_json::to_string(&p.audio_tracks[0].events[0]).unwrap().contains("semitones"));
     }
 
     #[test]

@@ -68,8 +68,13 @@ impl App {
                 }
             }
         }
+        let mut sounds = None;
         for &(chord, cmd) in BINDINGS {
             if typing && !cmd.global() {
+                continue;
+            }
+            // Without a sound to act on, the key is left to whatever else uses it.
+            if cmd.on_sounds() && !*sounds.get_or_insert_with(|| !edit::sounds_of(&self.st.doc.project, &self.st.selection).is_empty()) {
                 continue;
             }
             for _ in 0..keys::pressed(ctx, chord, !cmd.keep_event(), cmd.repeats()) {
@@ -434,6 +439,13 @@ impl App {
             Cmd::StretchFrameLeft | Cmd::StretchFrameRight => self.stretch_selection(if cmd == Cmd::StretchFrameRight { 1 } else { -1 }),
             Cmd::EventsTrackUp => self.move_to_next_track(-1),
             Cmd::EventsTrackDown => self.move_to_next_track(1),
+            Cmd::PitchUp => crate::pitch::nudge(&mut self.st, 1.0),
+            Cmd::PitchDown => crate::pitch::nudge(&mut self.st, -1.0),
+            Cmd::PitchCentUp => crate::pitch::nudge(&mut self.st, 0.01),
+            Cmd::PitchCentDown => crate::pitch::nudge(&mut self.st, -0.01),
+            Cmd::PitchOctaveUp => crate::pitch::nudge(&mut self.st, 12.0),
+            Cmd::PitchOctaveDown => crate::pitch::nudge(&mut self.st, -12.0),
+            Cmd::PitchReset => crate::pitch::reset(&mut self.st),
 
             // ---- Tracks ---------------------------------------------------------------------
             Cmd::InsertAudioTrack | Cmd::InsertVideoTrack => {

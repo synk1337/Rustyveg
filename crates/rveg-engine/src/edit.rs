@@ -7,7 +7,7 @@
 use rveg_core::i18n::trc;
 use rveg_core::{Curve, Envelope, Keyframe, ParamValue, PluginRef, Time, tr};
 
-use crate::model::{AudioEvent, Fade, Id, MediaSource, Pitch, Project, VideoEvent};
+use crate::model::{AudioEvent, Fade, Id, MAX_SEMITONES, MediaSource, Pitch, Project, VideoEvent};
 use crate::runtime::Runtime;
 
 /// Duration of an event created from a media without a duration (still image, generator).
@@ -306,6 +306,27 @@ pub fn picture_of(p: &Project, e: &AudioEvent) -> Option<Id> {
 pub fn linked_sounds(p: &Project, id: Id) -> Vec<Id> {
     let Some((media, Some(group))) = video_event(p, id).map(|e| (e.media, e.group)) else { return Vec::new() };
     p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.group == Some(group) && e.media == media).map(|e| e.id).collect()
+}
+
+/// The sounds among the clips `ids`, and those of the pictures among them; each once.
+pub fn sounds_of(p: &Project, ids: &[Id]) -> Vec<Id> {
+    let mut sounds: Vec<Id> = ids.iter().flat_map(|id| if audio_event(p, *id).is_some() { vec![*id] } else { linked_sounds(p, *id) }).collect();
+    sounds.sort();
+    sounds.dedup();
+    sounds
+}
+
+/// Moves the pitch of the sounds `ids` by `semitones` more, to the nearest cent, within
+/// [`MAX_SEMITONES`]; those moved together stay as far from each other.
+pub fn transpose(p: &mut Project, ids: &[Id], semitones: f32) {
+    let now: Vec<f32> = ids.iter().filter_map(|id| audio_event(p, *id)).map(|e| e.semitones).collect();
+    let (low, high) = now.iter().fold((0.0f32, 0.0f32), |(a, b), x| (a.min(*x), b.max(*x)));
+    let by = semitones.clamp((-MAX_SEMITONES - low).min(0.0), (MAX_SEMITONES - high).max(0.0));
+    for id in ids {
+        if let Some(e) = audio_event_mut(p, *id) {
+            e.semitones = ((e.semitones + by) * 100.0).round() / 100.0;
+        }
+    }
 }
 
 /// The picture of the sound `e`: the same media, in the same group.
@@ -2071,6 +2092,32 @@ mod tests {
         assert_eq!(to(&[(0.0, 1.0), (8.0, 4.0)], 8.0, 5.0), [0.0, 8.0]);
         // One speed for the whole clip: nothing to move.
         assert_eq!(to(&[(0.0, 2.0)], 10.0, 5.0), [0.0]);
+    }
+
+    #[test]
+    fn sounds_moved_in_pitch_together_stay_as_far_apart() {
+        let (mut p, rt, clock, tone) = project();
+        let (v, a) = av_pair(&mut p, &rt, clock, tone, 1.0, 4.0);
+        audio_event_mut(&mut p, a).unwrap().media = clock;
+        let b = p.new_id();
+        p.audio_tracks[0].add(AudioEvent::new(b, tone, s(8.0), s(2.0)));
+        // The picture stands for its sound, once.
+        assert_eq!(sounds_of(&p, &[v, b, a]), if a < b { [a, b] } else { [b, a] });
+        assert!(sounds_of(&p, &[]).is_empty());
+        let at = |p: &Project| (audio_event(p, a).unwrap().semitones, audio_event(p, b).unwrap().semitones);
+        transpose(&mut p, &[b], 3.0);
+        transpose(&mut p, &[a, b], 0.25);
+        assert_eq!(at(&p), (0.25, 3.25));
+        // The highest one stops at the end of the range, and the other with it.
+        transpose(&mut p, &[a, b], 24.0);
+        assert_eq!(at(&p), (21.0, 24.0));
+        transpose(&mut p, &[a, b], 1.0);
+        assert_eq!(at(&p), (21.0, 24.0));
+        transpose(&mut p, &[a, b], -12.0);
+        assert_eq!(at(&p), (9.0, 12.0));
+        // Cut in two, both halves keep it.
+        split(&mut p, a, s(3.0));
+        assert!(p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == clock).all(|e| e.semitones == 9.0));
     }
 
     #[test]

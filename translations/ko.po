@@ -328,6 +328,10 @@ msgstr "생성 클립 추가"
 msgid "Add generator"
 msgstr "생성기 추가"
 
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Add it to {target}"
+msgstr "{target}에 추가"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Add layer"
 msgstr "레이어 추가"
@@ -392,7 +396,7 @@ msgstr "소리를 보관하는 폴더를 추가하면 다른 소리처럼 검색
 msgid "Add title"
 msgstr "제목 추가"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Add to favorites"
 msgstr "즐겨찾기에 추가"
 
@@ -512,6 +516,10 @@ msgstr "모두 오른쪽에"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "All these effects, in this order and with these settings, become a tile of the Video FX library"
 msgstr "이 효과들이 모두 이 순서와 설정 그대로 비디오 효과 라이브러리의 타일이 됩니다"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "All these effects, in this order and with these settings, join your presets in the Audio FX library"
+msgstr "이 효과들이 모두 이 순서와 설정 그대로 오디오 효과 라이브러리의 내 프리셋에 추가됩니다"
 
 #: crates/rveg-engine/src/edit.rs
 msgid "All tracks and markers"
@@ -2073,6 +2081,10 @@ msgid "Cooling, light"
 msgstr "냉각, 약하게"
 
 #: crates/rustyveg-app/src/inspector.rs
+msgid "Copies these effects with their settings, to paste them on other clips, tracks or the master bus"
+msgstr "이 효과들을 설정과 함께 복사해 다른 클립, 트랙 또는 마스터 버스에 붙여넣을 수 있게 합니다"
+
+#: crates/rustyveg-app/src/inspector.rs
 msgid "Copies these effects with their settings, to paste them on other clips, tracks or the output"
 msgstr "이 효과들을 설정과 함께 복사해 다른 클립, 트랙 또는 출력에 붙여넣을 수 있게 합니다"
 
@@ -2486,7 +2498,7 @@ msgstr[0] "포인트 {n}개 삭제"
 msgid "Delete points"
 msgstr "포인트 삭제"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Delete preset"
 msgstr "프리셋 삭제"
 
@@ -2845,6 +2857,10 @@ msgstr "드래그하여 다른 곳으로 이동 · 우클릭: 옵션"
 #: crates/rustyveg-app/src/app.rs
 msgid "Drag toward an edge of the timeline: it scrolls (faster the further you go)"
 msgstr "타임라인 가장자리 쪽으로 드래그: 스크롤됩니다 (멀리 갈수록 빠르게)"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Drag: by semitones · type a number for anything in between"
+msgstr "드래그: 반음 단위 · 중간 값은 숫자를 입력"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag: move · edges: trim · Ctrl + edge: time stretch · Alt: slip · Ctrl + Alt: slide. The arrow on the right gives the other modes."
@@ -3267,8 +3283,8 @@ msgid "Event properties"
 msgstr "이벤트 속성"
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "Events (numpad, keyboard trimming)"
-msgstr "이벤트 (숫자 키패드, 키보드 트리밍)"
+msgid "Events (numpad, keyboard trimming, pitch)"
+msgstr "이벤트 (숫자 키패드, 키보드 트리밍, 피치)"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Events to the track above"
@@ -3582,7 +3598,7 @@ msgstr "빠르게, 핵심 순간은 슬로 모션, 다시 빠르게"
 msgid "Faster or slower, the pitch stays the same: a voice stays the same voice"
 msgstr "빠르게 하든 느리게 하든 음높이는 그대로입니다. 목소리가 같은 목소리로 남습니다"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Favorites"
 msgstr "즐겨찾기"
 
@@ -4747,6 +4763,14 @@ msgstr "별도 그룹으로 (아래쪽)"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "In point: the frame shown is the first one taken (I)"
 msgstr "시작점: 표시된 프레임이 첫 프레임이 됩니다 (I)"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "In semitones: 12 make an octave. The length does not change."
+msgstr "반음 단위: 12개가 한 옥타브입니다. 길이는 바뀌지 않습니다."
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "In semitones: {values}"
+msgstr "반음 단위: {values}"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "In stops, on real light (before rendering)"
@@ -6108,7 +6132,7 @@ msgstr "음소거됨"
 msgid "Muted colors"
 msgstr "차분한 색감"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
 msgstr "내 프리셋"
 
@@ -6127,6 +6151,10 @@ msgstr "이름"
 #: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "프리셋 이름:"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Natural voice"
+msgstr "자연스러운 목소리"
 
 #: crates/rveg-engine/src/moves.rs
 msgid "Near and far"
@@ -6640,6 +6668,22 @@ msgstr "한 구간은 빠르게, 다음 구간은 슬로 모션"
 msgid "One more correction over the whole frame"
 msgstr "전체 화면에 보정을 하나 더 추가"
 
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One octave higher"
+msgstr "한 옥타브 높게"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One octave lower"
+msgstr "한 옥타브 낮게"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One semitone higher"
+msgstr "반음 높게"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "One semitone lower"
+msgstr "반음 낮게"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "One side, then the other"
 msgstr "한쪽, 그다음 반대쪽"
@@ -6777,6 +6821,10 @@ msgstr "방향"
 #: crates/rveg-video/src/artistic.rs
 msgid "Original colors"
 msgstr "원래 색상"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Original pitch"
+msgstr "원래 피치"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Other panels"
@@ -7108,13 +7156,17 @@ msgstr "핑크와 블루 듀오톤"
 msgid "Pinwheel"
 msgstr "바람개비"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs
 msgid "Pitch"
 msgstr "피치"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Pitch shift"
 msgstr "피치 시프트"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "Pitch, in semitones: {values}"
+msgstr "피치(반음 단위): {values}"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pivot"
@@ -7336,9 +7388,13 @@ msgstr "파워업"
 msgid "Preserve luminosity"
 msgstr "광도 유지"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Preset “{name}” deleted"
 msgstr "프리셋 “{name}” 삭제됨"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Preset “{name}” saved in the Audio FX library"
+msgstr "프리셋 “{name}”을(를) 오디오 효과 라이브러리에 저장했습니다"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Preset “{name}” saved in the Transitions library"
@@ -7962,7 +8018,7 @@ msgstr "컬러 그레이딩 제거"
 msgid "Remove envelope"
 msgstr "엔벨로프 제거"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Remove from favorites"
 msgstr "즐겨찾기에서 제거"
 
@@ -8770,6 +8826,34 @@ msgstr "그룹 전체 선택"
 #: crates/rustyveg-app/src/library.rs
 msgid "Select video clips first, or place the cursor on a cut"
 msgstr "먼저 비디오 클립을 선택하거나 커서를 컷 지점에 두세요"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: a hundredth of a semitone higher"
+msgstr "선택한 소리: 반음의 100분의 1만큼 높게"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: a hundredth of a semitone lower"
+msgstr "선택한 소리: 반음의 100분의 1만큼 낮게"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one octave higher"
+msgstr "선택한 소리: 한 옥타브 높게"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one octave lower"
+msgstr "선택한 소리: 한 옥타브 낮게"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one semitone higher"
+msgstr "선택한 소리: 반음 높게"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: one semitone lower"
+msgstr "선택한 소리: 반음 낮게"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selected sounds: original pitch"
+msgstr "선택한 소리: 원래 피치"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Selected track: pan left"
@@ -10321,6 +10405,10 @@ msgstr[0] "템포가 변합니다: {n}박을 하나씩 추적했습니다."
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The tracks beneath, or black"
 msgstr "아래 트랙 또는 검정"
+
+#: crates/rustyveg-app/src/pitch.rs
+msgid "The voice sings higher or lower and stays that of the same person, neither a mouse nor a giant. Drums and consonants keep their sound."
+msgstr "목소리가 높아지거나 낮아져도 생쥐나 거인이 아니라 같은 사람의 목소리로 남습니다. 드럼과 자음은 원래 소리를 유지합니다."
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -11966,7 +12054,7 @@ msgstr "셔터"
 msgid "source viewer: I and O choose what is taken, M keeps that part aside, A places it at the cursor (Shift+A inserts it, E adds it at the end), Shift+Space plays it, Esc goes back to the project"
 msgstr "소스 뷰어: I와 O로 사용할 구간을 정하고, M으로 그 구간을 보관하고, A로 커서 위치에 배치합니다 (Shift+A 삽입, E 끝에 추가). Shift+스페이스바로 재생, Esc로 프로젝트로 돌아갑니다"
 
-#: crates/rveg-audio/src/sounds.rs
+#: crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/sounds.rs
 msgid "st"
 msgstr "반음"
 
