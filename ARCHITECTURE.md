@@ -166,6 +166,14 @@ stay as they were, the others are ready to follow.
 - Below 10 % of the speed, the level goes down with it: silent when stopped. Beats and the moment
   sound effects strike follow the same map (`VelocityMap::crossings`).
 
+**The curve follows the edges of its clip** (`edit::ramps_follow_edges`; an option, on by default,
+in the *Edit* menu and under the velocity points). Trimming a clip in Vegas cuts its velocity
+envelope: the points past the edge are gone from view, and the ramp with them. Here the curve takes
+the new length after a trim (dragged edge, slip trim, rolling edit, slide, keys, trim to cursor or
+to region, clips laid on the beat), so that every point stays in the clip; the frame of the edge
+that did not move stays the same, and the sound stays in sync. A curve with a point on every beat
+(`beats::carries`) stays on the beat instead. Option off: the points stay on the same pictures.
+
 Velocity points **snap** to beats, markers, the cursor and the edges of clips while they are dragged
 (Shift to ignore), and the tip shows the source position under the point.
 

@@ -10942,6 +10942,10 @@ msgstr "Enveloppe de vélocité"
 msgid "Velocity point"
 msgstr "Point de vélocité"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Velocity points follow the clip's edges"
+msgstr "Les points de vélocité suivent les bords du clip"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr "Vélocité {value} %  ·  {time}  ·  source {source}"
@@ -11253,6 +11257,10 @@ msgstr "Ce qui n'était pas enregistré a été gardé : il vous sera proposé a
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "Roues"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "When a clip is trimmed, its speed curve takes the new length: every point stays in the clip. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
+msgstr "Quand un clip est raccourci ou allongé, sa courbe de vitesse prend la nouvelle durée : tous les points restent dans le clip. Sinon, les points restent sur les mêmes images, et ceux qui sortent du clip sont cachés. Une courbe calée sur le rythme reste sur le rythme."
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"

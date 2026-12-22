@@ -740,9 +740,15 @@ pub(crate) fn sound_speed_menu(ui: &mut egui::Ui, st: &mut State, ids: &[rveg_en
     true
 }
 
+/// The option of the trims ([`State::trim`]), in the Edit menu and under the velocity points.
+pub(crate) fn ramps_follow_box(ui: &mut egui::Ui, on: &mut bool) {
+    ui.checkbox(on, tr!("Velocity points follow the clip's edges"))
+        .on_hover_text(tr!("When a clip is trimmed, its speed curve takes the new length: every point stays in the clip. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."));
+}
+
 /// The velocity envelope of a clip: made in one click, then point by point. `sound`: the pitch of
-/// an audio clip.
-fn velocity_editor(ui: &mut egui::Ui, velocity: &mut Option<Envelope<f64>>, sound: Option<&mut Pitch>, local: Time, rate: rveg_core::FrameRate) -> Changed {
+/// an audio clip; `follow`: [`ramps_follow_box`].
+fn velocity_editor(ui: &mut egui::Ui, velocity: &mut Option<Envelope<f64>>, sound: Option<&mut Pitch>, follow: &mut bool, local: Time, rate: rveg_core::FrameRate) -> Changed {
     let mut changed = None;
     let Some(env) = velocity else {
         ui.label(theme::note(match sound {
@@ -814,6 +820,7 @@ fn velocity_editor(ui: &mut egui::Ui, velocity: &mut Option<Envelope<f64>>, soun
             changed = Some(n_("Remove velocity"));
         }
     });
+    ramps_follow_box(ui, follow);
     if changed == Some(n_("Remove velocity")) {
         *velocity = None;
     }
@@ -896,7 +903,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let velocity = e.velocity.as_ref().map(|v| trn!("{n} point", "{n} points", v.keys().len()));
     let mut sound = None;
     if theme::fold(ui, "velocity", &icons::with(icons::SPEED, tr!("Velocity")), velocity.as_deref(), true) {
-        changed = velocity_editor(ui, &mut e.velocity, None, local, rate).or(changed);
+        changed = velocity_editor(ui, &mut e.velocity, None, &mut st.ramps_follow, local, rate).or(changed);
         if let Some(current) = sounds.filter(|_| !e.at_own_speed()) {
             grid(ui, "velocity sound", |ui| sound = sound_speed_row(ui, current, true));
         }
@@ -1179,7 +1186,7 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
                 }
             }
             None => {
-                changed = velocity_editor(ui, &mut e.velocity, Some(&mut e.pitch), local, rate).or(changed);
+                changed = velocity_editor(ui, &mut e.velocity, Some(&mut e.pitch), &mut st.ramps_follow, local, rate).or(changed);
                 if theme::subfold(ui, "sound ramps", tr!("Ready-made ramps"), e.velocity.is_some()) {
                     ramp = Some(crate::rhythm::ramps_section(ui, &mut st.rhythm, id, e.velocity.as_ref(), None, false, &None).0);
                 }

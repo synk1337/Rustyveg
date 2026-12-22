@@ -220,6 +220,18 @@ pub fn grid_of_clip(p: &Project, every: Every, start: Time, end: Time) -> Option
     Some((grid, first))
 }
 
+/// Is the velocity curve of the clip `id` laid on the beat: a point on every beat it plays over (or
+/// every other one, every bar…), three at least?
+pub fn carries(p: &Project, id: Id) -> bool {
+    let (Some(curve), Some((start, end, _))) = (edit::velocity(p, id), edit::span(p, id)) else { return false };
+    let beats = between(p, start, end, &[id]);
+    let near = |t: Time| curve.keys().iter().any(|k| (k.time + start - t).seconds().abs() < 0.003);
+    Every::ALL.iter().any(|every| {
+        let marks = every.of(&beats);
+        marks.len() >= 3 && marks.into_iter().all(near)
+    })
+}
+
 /// The nearest whole frame: cuts fall on frames.
 fn on_frame(t: Time, rate: FrameRate) -> Time {
     let n = rate.frame_at(t);

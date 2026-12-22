@@ -10979,6 +10979,10 @@ msgstr "Geschwindigkeitshüllkurve"
 msgid "Velocity point"
 msgstr "Geschwindigkeitspunkt"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Velocity points follow the clip's edges"
+msgstr "Geschwindigkeitspunkte folgen den Clipkanten"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr "Geschwindigkeit {value} %  ·  {time}  ·  Quelle {source}"
@@ -11290,6 +11294,10 @@ msgstr "Was nicht gespeichert war, wurde aufbewahrt: Es wird beim nächsten Star
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "Räder"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "When a clip is trimmed, its speed curve takes the new length: every point stays in the clip. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
+msgstr "Wird ein Clip getrimmt, nimmt seine Geschwindigkeitskurve die neue Länge an: Alle Punkte bleiben im Clip. Sonst bleiben die Punkte auf denselben Bildern, und die außerhalb des Clips sind ausgeblendet. Eine Kurve auf dem Beat bleibt auf dem Beat."
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"

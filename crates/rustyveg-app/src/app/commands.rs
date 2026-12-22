@@ -931,7 +931,7 @@ impl App {
             return;
         }
         let min = self.st.doc.project.settings.frame_rate.frame_duration();
-        self.st.doc.edit(n_("Trim to region"), |p| {
+        self.st.trim(n_("Trim to region"), |p| {
             for id in &ids {
                 let Some((s, e, _)) = edit::span(p, *id) else { continue };
                 if e <= a || s >= b {
@@ -958,7 +958,7 @@ impl App {
             return;
         }
         let (min, ripple) = (rate.frame_duration(), self.st.ripple);
-        self.st.doc.edit(if start { n_("Trim start to cursor") } else { n_("Trim end to cursor") }, |p| {
+        self.st.trim(if start { n_("Trim start to cursor") } else { n_("Trim end to cursor") }, |p| {
             for id in &ids {
                 if start {
                     edit::trim_start_ripple(p, *id, t, min, ripple);
@@ -1332,7 +1332,7 @@ impl State {
         let edge = snap_to_frame(if left { s } else { e }, rate);
         let t = rate.time_of_frame(rate.frame_at(edge) + frames).max(Time::ZERO);
         let (min, ripple) = (rate.frame_duration(), self.ripple);
-        self.doc.edit(n_("Keyboard trim"), |p| {
+        self.trim(n_("Keyboard trim"), |p| {
             if left {
                 edit::trim_start_ripple(p, id, t, min, ripple);
             } else {

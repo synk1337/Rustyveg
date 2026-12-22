@@ -11005,6 +11005,10 @@ msgstr "Огибающая скорости"
 msgid "Velocity point"
 msgstr "Точка скорости"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Velocity points follow the clip's edges"
+msgstr "Точки скорости следуют за краями клипа"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr "Скорость {value}%  ·  {time}  ·  исходник {source}"
@@ -11316,6 +11320,10 @@ msgstr "Несохранённая работа не потеряна: её пр
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "Круги"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "When a clip is trimmed, its speed curve takes the new length: every point stays in the clip. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
+msgstr "При подрезке клипа его кривая скорости принимает новую длину: все точки остаются в клипе. Иначе точки остаются на тех же кадрах, а те, что вне клипа, скрыты. Кривая, привязанная к ритму, остаётся в ритме."
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"

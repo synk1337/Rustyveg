@@ -10946,6 +10946,10 @@ msgstr "速度包络线"
 msgid "Velocity point"
 msgstr "速度点"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Velocity points follow the clip's edges"
+msgstr "速度点跟随剪辑边缘"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr "速度 {value}%  ·  {time}  ·  素材 {source}"
@@ -11257,6 +11261,10 @@ msgstr "未保存的内容已保留：下次启动时可以恢复。"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "色轮"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "When a clip is trimmed, its speed curve takes the new length: every point stays in the clip. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
+msgstr "修剪剪辑时，其速度曲线会适应新的长度：所有点都保留在剪辑内。否则，点停留在相同的画面上，超出剪辑的点会被隐藏。对齐节拍的曲线仍保持在节拍上。"
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"

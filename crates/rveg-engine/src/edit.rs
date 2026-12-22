@@ -390,6 +390,54 @@ pub fn set_follows(p: &mut Project, id: Id, on: bool) {
     follow_pictures(p);
 }
 
+/// The velocity points follow the edges of the clips trimmed between `before` and `p`: the curve
+/// takes the new length, none of its points is left out. The clip keeps the frame of the edge that
+/// did not move, its sound stays in sync. A curve laid on the beat stays there
+/// ([`beats::carries`](crate::beats::carries)).
+pub fn ramps_follow_edges(before: &Project, p: &mut Project) {
+    let videos = p.video_tracks.iter().flat_map(|t| &t.events).filter(|e| e.velocity.is_some()).map(|e| e.id);
+    let sounds = p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.velocity.is_some()).map(|e| e.id);
+    for id in videos.chain(sounds).collect::<Vec<_>>() {
+        let (Some(old), Some((s0, e0, _)), Some((s1, e1, _))) = (velocity(before, id), span(before, id), span(p, id)) else { continue };
+        let (len0, len1) = (e0 - s0, e1 - s1);
+        // Another rate: the clip was stretched, its curve with it.
+        if len0 == len1 || len0 <= Time::ZERO || rate_of(before, id) != rate_of(p, id) || speed_owner(p, id) != id {
+            continue;
+        }
+        if video_event(p, id).is_some() && crate::beats::carries(before, id) {
+            continue;
+        }
+        let at = |p: &Project, local: Time| source_at(p, id, local).unwrap_or(0.0);
+        let (first, last) = (at(p, Time::ZERO), at(p, len1));
+        let end_stays = (last - at(before, len0)).abs() < (first - at(before, Time::ZERO)).abs();
+        // What its sounds play where the picture starts.
+        let sounds: Vec<(Id, Time, f64)> = linked_sounds(p, id)
+            .into_iter()
+            .filter_map(|a| audio_event(p, a))
+            .filter(|a| picture_of(p, a) == Some(id))
+            .map(|a| (a.id, a.start, a.source_time(s1 - a.start).seconds()))
+            .collect();
+
+        let curve = old.stretched(len1.seconds() / len0.seconds());
+        if let Some(v) = velocity_mut(p, id) {
+            *v = Some(curve.clone());
+        }
+        let moved = if end_stays { last - at(p, len1) } else { 0.0 };
+        let shift = |offset: Time, by: f64| offset + Time::from_seconds(by);
+        if let Some(e) = video_event_mut(p, id) {
+            e.take_offset = shift(e.take_offset, moved);
+        } else if let Some(e) = audio_event_mut(p, id) {
+            e.take_offset = shift(e.take_offset, moved);
+        }
+        for (a, start, heard) in sounds {
+            if let Some(e) = audio_event_mut(p, a) {
+                e.velocity = Some(curve.shifted(s1 - start));
+                e.take_offset = shift(e.take_offset, heard + moved - e.source_time(s1 - start).seconds());
+            }
+        }
+    }
+}
+
 /// Playback rate of an event, video or audio.
 pub fn rate_of(p: &Project, id: Id) -> Option<f64> {
     video_event(p, id).map(|e| e.playback_rate).or_else(|| audio_event(p, id).map(|e| e.playback_rate))
@@ -1833,6 +1881,65 @@ mod tests {
         assert_together(&d.project, v, a, 0.2);
         assert_together(&d.project, right[0], right[1], 0.2);
         assert!(d.project.validate().is_ok());
+    }
+
+    #[test]
+    fn velocity_points_follow_the_edges() {
+        let (mut p, rt, clock, tone) = project();
+        let (v, a) = av_pair(&mut p, &rt, clock, tone, 2.0, 8.0);
+        audio_event_mut(&mut p, a).unwrap().media = clock;
+        let e = video_event_mut(&mut p, v).unwrap();
+        (e.take_offset, e.velocity) = (s(3.0), Some(Envelope::from_keys([(0.0, 2.0), (2.0, 0.5), (6.0, 0.5), (8.0, 3.0)].map(|(t, v)| Keyframe::at(t, v, Curve::Smooth)))));
+        audio_event_mut(&mut p, a).unwrap().take_offset = s(3.0);
+        follow_pictures(&mut p);
+        let frame = s(1.0 / 30.0);
+        let points = |p: &Project| velocity(p, v).unwrap().keys().iter().map(|k| (k.time.seconds() * 1e6).round() / 1e6).collect::<Vec<_>>();
+        let ends = |p: &Project| (source_at(p, v, Time::ZERO).unwrap(), source_at(p, v, video_event(p, v).unwrap().length).unwrap());
+        let trimmed = |p: &Project, f: &dyn Fn(&mut Project)| {
+            let mut after = p.clone();
+            f(&mut after);
+            ramps_follow_edges(p, &mut after);
+            let same = after.clone();
+            follow_pictures(&mut after);
+            assert!(same == after, "nothing left for the sound to catch up");
+            assert_together(&after, v, a, 0.0);
+            assert!(after.validate().is_ok());
+            after
+        };
+        // The start pulled to the right: every point is still there, the last frame too.
+        let half = trimmed(&p, &|p| trim_start(p, v, s(6.0), frame));
+        assert_eq!(points(&half), [0.0, 1.0, 3.0, 4.0]);
+        assert!((ends(&half).1 - ends(&p).1).abs() < 1e-6 && ends(&half).0 > ends(&p).0);
+        // Back where it was: as before.
+        let back = trimmed(&half, &|p| trim_start(p, v, s(2.0), frame));
+        assert_eq!(points(&back), points(&p));
+        assert!((ends(&back).0 - ends(&p).0).abs() < 1e-6);
+        // The end: the first frame stays.
+        let short = trimmed(&p, &|p| trim_end(p, v, s(4.0), frame));
+        assert_eq!(points(&short), [0.0, 0.5, 1.5, 2.0]);
+        assert!((ends(&short).0 - 3.0).abs() < 1e-6);
+        // Rippling, the start stays in place on the timeline, but it is the start that is trimmed.
+        let ripple = trimmed(&p, &|p| trim_start_ripple(p, v, s(6.0), frame, Ripple::Tracks));
+        assert_eq!((points(&ripple), video_event(&ripple, v).unwrap().start), (points(&half), s(2.0)));
+        assert!((ends(&ripple).1 - ends(&p).1).abs() < 1e-6);
+        // Moved or stretched: nothing to do.
+        let moved = trimmed(&p, &|p| move_by(p, &[v], s(1.0)));
+        assert_eq!(points(&moved), points(&p));
+        let stretched = trimmed(&p, &|p| stretch(p, v, false, s(18.0), frame));
+        assert_eq!(points(&stretched), [0.0, 4.0, 12.0, 16.0]);
+        // A sound alone has its own points.
+        let mut alone = p.clone();
+        for id in [v, a] {
+            if let Some(e) = video_event_mut(&mut alone, id) {
+                (e.group, e.velocity) = (None, None);
+            } else if let Some(e) = audio_event_mut(&mut alone, id) {
+                e.group = None;
+            }
+        }
+        let mut after = alone.clone();
+        trim_start(&mut after, a, s(6.0), frame);
+        ramps_follow_edges(&alone, &mut after);
+        assert_eq!(velocity(&after, a).unwrap().keys().iter().map(|k| k.time).collect::<Vec<_>>(), [0.0, 1.0, 3.0, 4.0].map(s));
     }
 
     #[test]

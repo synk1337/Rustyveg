@@ -11010,6 +11010,10 @@ msgstr "Obwiednia prędkości"
 msgid "Velocity point"
 msgstr "Punkt prędkości"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Velocity points follow the clip's edges"
+msgstr "Punkty prędkości podążają za krawędziami klipu"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr "Prędkość {value}%  ·  {time}  ·  źródło {source}"
@@ -11321,6 +11325,10 @@ msgstr "Niezapisana praca została zachowana: pojawi się propozycja jej odzyska
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "Koła"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "When a clip is trimmed, its speed curve takes the new length: every point stays in the clip. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
+msgstr "Po przycięciu klipu jego krzywa prędkości przyjmuje nową długość: wszystkie punkty zostają w klipie. W przeciwnym razie punkty zostają na tych samych obrazach, a te poza klipem są ukryte. Krzywa ułożona do rytmu pozostaje w rytmie."
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"

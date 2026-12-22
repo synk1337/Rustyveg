@@ -10977,6 +10977,10 @@ msgstr "Hız zarfı"
 msgid "Velocity point"
 msgstr "Hız noktası"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Velocity points follow the clip's edges"
+msgstr "Hız noktaları klibin kenarlarını izler"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr "Hız %{value}  ·  {time}  ·  kaynak {source}"
@@ -11288,6 +11292,10 @@ msgstr "Kaydedilmeyen çalışma saklandı: bir sonraki açılışta sunulacak."
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "Tekerlekler"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "When a clip is trimmed, its speed curve takes the new length: every point stays in the clip. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
+msgstr "Bir klip kırpıldığında hız eğrisi yeni süreye uyar: tüm noktalar klipte kalır. Aksi halde noktalar aynı görüntülerde kalır ve klibin dışında kalanlar gizlenir. Ritme oturtulmuş bir eğri ritimde kalır."
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"

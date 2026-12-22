@@ -2658,6 +2658,7 @@ impl Timeline {
                         (true, true) => edit::stretch_start_ripple(&mut project, *id, t, min_len, mode),
                         (false, stretch) => edit::trim_end_ripple(&mut project, *id, t, min_len, stretch, mode),
                     }
+                    st.follow_edges(&mut project);
                     if let Some(r) = edit::rate_of(&project, *id).filter(|_| *stretch) {
                         drag_tip(ui, p, tr!("Playback rate {value}%", value = format!("{:.1}", r * 100.0)), HANDLE_HOT);
                     }
@@ -2674,6 +2675,7 @@ impl Timeline {
                     let t = self.drag_time(&base, st.cursor, t_ptr, snapping, &edit::with_group(&base, *id));
                     let mut project = base;
                     let d = edit::slip_trim(&mut project, &st.rt, *id, *left, t, min_len);
+                    st.follow_edges(&mut project);
                     drag_tip(ui, p, tr!("Slip trim {time}", time = signed(rate, d)), HANDLE_HOT);
                     st.set_live_project(project);
                 }
@@ -2695,6 +2697,7 @@ impl Timeline {
                     }
                     let mut project = base;
                     let d = edit::slide(&mut project, &st.rt, *id, frames(start - secs(s0), rate), min_len);
+                    st.follow_edges(&mut project);
                     drag_tip(ui, p, tr!("Slide {time}", time = signed(rate, d)), HANDLE_HOT);
                     st.set_live_project(project);
                 }
@@ -2714,6 +2717,7 @@ impl Timeline {
                     }
                     let mut project = base;
                     let d = edit::roll(&mut project, *id, *left, frames(at - edge, rate), min_len);
+                    st.follow_edges(&mut project);
                     drag_tip(ui, p, tr!("Rolling edit {time}", time = signed(rate, d)), HANDLE_HOT);
                     st.set_live_project(project);
                 }

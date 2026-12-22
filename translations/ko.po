@@ -10936,6 +10936,10 @@ msgstr "속도 엔벨로프"
 msgid "Velocity point"
 msgstr "속도 포인트"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Velocity points follow the clip's edges"
+msgstr "속도 포인트가 클립 가장자리를 따라감"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr "속도 {value}%  ·  {time}  ·  소스 {source}"
@@ -11247,6 +11251,10 @@ msgstr "저장하지 않은 작업을 보관했습니다. 다음에 시작할 �
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "휠"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "When a clip is trimmed, its speed curve takes the new length: every point stays in the clip. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
+msgstr "클립을 트리밍하면 속도 곡선이 새 길이에 맞춰져 모든 포인트가 클립 안에 남습니다. 끄면 포인트는 같은 화면에 그대로 있고, 클립 밖으로 나간 포인트는 숨겨집니다. 비트에 맞춘 곡선은 비트에 그대로 맞습니다."
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"

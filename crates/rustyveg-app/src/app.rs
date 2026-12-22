@@ -86,6 +86,8 @@ pub struct State {
     /// Time that the timeline must bring into view.
     pub show_time: Option<Time>,
     pub snapping: bool,
+    /// The velocity points follow the edges of a clip that is trimmed (see [`State::trim`]).
+    pub ramps_follow: bool,
     /// Ripple editing (Ctrl+L): what follows an edit shifts along with it.
     pub ripple: edit::Ripple,
     /// Scope chosen for rippling, restored when it is turned back on.
@@ -188,6 +190,7 @@ impl State {
             playing: false,
             show_time: None,
             snapping: true,
+            ramps_follow: true,
             ripple: edit::Ripple::Off,
             ripple_scope: edit::Ripple::Tracks,
             status: String::new(),
@@ -284,6 +287,25 @@ impl State {
             self.doc.project = project;
             self.doc.touch();
         }
+    }
+
+    /// During a gesture that moves the edges of clips: their velocity points follow, if asked for.
+    pub fn follow_edges(&self, project: &mut Project) {
+        if self.ramps_follow {
+            edit::ramps_follow_edges(self.doc.baseline(), project);
+        }
+    }
+
+    /// A step of the history that moves the edges of clips; see [`State::follow_edges`].
+    pub fn trim(&mut self, label: &str, f: impl FnOnce(&mut Project)) -> bool {
+        let follow = self.ramps_follow;
+        self.doc.edit(label, |p| {
+            let before = follow.then(|| p.clone());
+            f(p);
+            if let Some(before) = before {
+                edit::ramps_follow_edges(&before, p);
+            }
+        })
     }
 
     /// Signals a live change (see `live_label`).
@@ -653,6 +675,7 @@ impl App {
         st.status = tr!("{status}   ·   Audio: {device}", status = st.status, device = audio);
         let updater = Updater::new(std::env::var_os("RUSTYVEG_CAPTURE").is_none());
         st.reframe.on = updater.prefs().reframe;
+        st.ramps_follow = updater.prefs().ramps_follow;
         let gpu = gpu::Shared::open(&cc.egui_ctx, updater.prefs().gpu);
         crate::crash::step("GPU opening started, in the background");
         let autosaves = Autosaves::new(&st.doc);
@@ -1098,6 +1121,7 @@ impl App {
         let sounds = std::mem::take(&mut self.st.sounds);
         let fx_clipboard = std::mem::take(&mut self.st.fx_clipboard);
         let (tool, mode, reframe, moves) = (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options);
+        let ramps_follow = self.st.ramps_follow;
         self.autosaves.opened(&doc);
         self.st = State::new(doc);
         self.st.library = library;
@@ -1106,6 +1130,7 @@ impl App {
         self.st.sounds = sounds;
         self.st.fx_clipboard = fx_clipboard;
         (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options) = (tool, mode, reframe, moves);
+        self.st.ramps_follow = ramps_follow;
         self.match_offer = None;
         self.regions.clear();
         self.settled_region = self.st.region;
@@ -1602,6 +1627,7 @@ impl App {
                 ui.separator();
                 ui.menu_button(theme::entry(&format!("{}\t{}", tr!("Ripple editing"), keys::key_of(Cmd::Ripple))), |ui| self.ripple_menu(ui));
                 ui.checkbox(&mut self.st.snapping, theme::entry(&format!("{}\t{}", tr!("Snapping (Shift to ignore)"), keys::key_of(Cmd::Snapping))));
+                inspector::ramps_follow_box(ui, &mut self.st.ramps_follow);
                 ui.separator();
                 ui.menu_button(theme::entry(&format!("{}\t{}", tr!("Edit tool"), tools::active_name(self.st.tool, self.st.mode))), |ui| tools::tool_menu(ui, &mut self.st));
             });
@@ -2328,6 +2354,7 @@ impl eframe::App for App {
         crate::tracker::poll(&mut self.st, &ctx);
         crate::stabilize_ui::poll(&mut self.st, &ctx);
         crate::rhythm::poll(&mut self.st, &ctx);
+        self.updater.set_ramps_follow(self.st.ramps_follow);
         crate::sound_library::poll(&mut self.st, &ctx);
         media_ui::poll(&mut self.st, &ctx);
         self.poll_imports(false, idle);

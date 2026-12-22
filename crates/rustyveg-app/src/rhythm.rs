@@ -38,9 +38,11 @@ impl Rhythm {
         self.request == Some(media) || self.job.as_ref().is_some_and(|j| j.media == media)
     }
 
-    /// The ramp a clip has, if it still is as it was made.
-    fn ramp_of(&self, id: Id, velocity: Option<&Envelope<f64>>) -> Option<&'static str> {
-        self.applied.get(&id).filter(|(_, env, _)| velocity == Some(env)).map(|(id, ..)| *id)
+    /// The ramp a clip has, if it still is as it was made (or took the length of its clip since),
+    /// and the seconds of media the clip went through before it.
+    fn ramp_of(&self, id: Id, velocity: Option<&Envelope<f64>>) -> Option<(&'static str, f64)> {
+        let (preset, env, through) = self.applied.get(&id)?;
+        Some((*preset, through * same_shape(env, velocity?)?))
     }
 
     /// Gives the clips the ramp `preset`; returns how many took it.
@@ -48,7 +50,7 @@ impl Rhythm {
         let mut done = 0;
         for id in ids {
             // Another ramp tried on the same clip: its ends are those from before the first one.
-            let known = self.ramp_of(*id, edit::velocity(p, *id)).and_then(|_| self.applied.get(id)).map(|(.., through)| *through);
+            let known = self.ramp_of(*id, edit::velocity(p, *id)).map(|(_, through)| through);
             let through = known.or_else(|| speed::advance(p, *id)).unwrap_or(0.0);
             if speed::apply(p, *id, preset, &self.options, through) {
                 if let Some(env) = edit::velocity(p, *id).cloned() {
@@ -59,6 +61,15 @@ impl Rhythm {
         }
         done
     }
+}
+
+/// How much longer `b` is than `a`, if they are the same curve otherwise.
+fn same_shape(a: &Envelope<f64>, b: &Envelope<f64>) -> Option<f64> {
+    let (a, b) = (a.keys(), b.keys());
+    let (k, far) = a.iter().enumerate().max_by_key(|(_, k)| k.time.0.abs())?;
+    let factor = if far.time == Time::ZERO { 1.0 } else { b.get(k)?.time.seconds() / far.time.seconds() };
+    let near = |x: Time, y: Time| (x.seconds() * factor - y.seconds()).abs() < 1e-5;
+    (a.len() == b.len() && factor > 0.0 && a.iter().zip(b).all(|(x, y)| x.value == y.value && x.curve == y.curve && near(x.time, y.time))).then_some(factor)
 }
 
 /// Whether the project has music whose beat is known.
@@ -303,7 +314,7 @@ pub const BEAT: Color32 = theme::MARK;
 pub fn ramps_section(ui: &mut egui::Ui, rhythm: &mut Rhythm, id: Id, velocity: Option<&Envelope<f64>>, resample: Option<&mut Resample>, beat: bool, music: &Option<(Id, String)>) -> (RampRequest, Option<&'static str>) {
     let mut ask = RampRequest::default();
     let mut changed = None;
-    let current = rhythm.ramp_of(id, velocity);
+    let current = rhythm.ramp_of(id, velocity).map(|(preset, _)| preset);
     let mut again = false;
     let gallery = |ui: &mut egui::Ui, on_beat: bool, ask: &mut RampRequest, strength: f64| {
         ui.spacing_mut().item_spacing = vec2(5.0, 5.0);
@@ -420,6 +431,9 @@ pub fn lay_selection(st: &mut State, ids: &[Id], every: Every, lengths: Lengths)
         st.status = tr!("These clips cannot be laid on the beat: too many overlap").into();
         return;
     }
+    if st.ramps_follow {
+        edit::ramps_follow_edges(&st.doc.project, &mut project);
+    }
     st.doc.edit(n_("Lay on the beat"), |p| *p = project);
     st.status = trn!("{n} clip laid on the beat", "{n} clips laid on the beat", n);
 }
@@ -532,7 +546,7 @@ mod tests {
         for preset in SPEED_PRESETS {
             ramp_selection(&mut st, &[id], preset);
             assert!((end(&st) - before).abs() < 1e-6, "{}", preset.id);
-            assert_eq!(st.rhythm.ramp_of(id, edit::velocity(&st.doc.project, id)), Some(preset.id));
+            assert_eq!(st.rhythm.ramp_of(id, edit::velocity(&st.doc.project, id)).map(|r| r.0), Some(preset.id));
         }
         // Without the option, the ends move; with it again, they come back.
         st.rhythm.options.same_ends = false;
@@ -544,6 +558,40 @@ mod tests {
         // Changed by hand: no longer that ramp.
         edit::video_event_mut(&mut st.doc.project, id).unwrap().velocity = Some(Envelope::constant(2.0));
         assert_eq!(st.rhythm.ramp_of(id, edit::velocity(&st.doc.project, id)), None);
+    }
+
+    #[test]
+    fn a_trimmed_clip_keeps_its_ramp_unless_told_otherwise() {
+        let mut st = demo();
+        find_now(&mut st);
+        let id = clip(&st, 1);
+        let (start, end, _) = edit::span(&st.doc.project, id).unwrap();
+        let (half, frame) = (start + (end - start).scale(0.5), Time::from_seconds(1.0 / 30.0));
+        let points = |st: &State| edit::velocity(&st.doc.project, id).unwrap().keys().iter().map(|k| k.time).collect::<Vec<_>>();
+        let trim = |st: &mut State| st.trim("Trim", |p| edit::trim_start(p, id, half, frame));
+        ramp_selection(&mut st, &[id], speed::preset("speed.slow_middle").unwrap());
+        let before = points(&st);
+        trim(&mut st);
+        let after = points(&st);
+        assert_eq!((after.len(), after[0], after[after.len() - 1]), (before.len(), Time::ZERO, end - half));
+        // Still that ramp: its strength can be changed, another tried.
+        let through = speed::advance(&st.doc.project, id).unwrap();
+        ramp_selection(&mut st, &[id], speed::preset("speed.up").unwrap());
+        assert!((speed::advance(&st.doc.project, id).unwrap() - through).abs() < 1e-3);
+        // Option off: the points stay where they are in the picture.
+        st.doc.undo();
+        st.doc.undo();
+        st.ramps_follow = false;
+        trim(&mut st);
+        assert!(points(&st)[0] < Time::ZERO);
+        // On the beat, they stay on the beat either way.
+        st.doc.undo();
+        st.ramps_follow = true;
+        st.rhythm.options.every = Every::Half;
+        ramp_selection(&mut st, &[id], speed::preset("speed.beat_hit").unwrap());
+        let on_beat: Vec<Time> = points(&st).iter().map(|t| start + *t).collect();
+        trim(&mut st);
+        assert!(points(&st).iter().zip(&on_beat).all(|(t, b)| (half + *t - *b).seconds().abs() < 1e-6));
     }
 
     #[test]
@@ -572,7 +620,7 @@ mod tests {
         assert!(of(&st, id).is_none() && of(&st, sound).is_some());
         // Both selected: the picture, not twice.
         ramp_selection(&mut st, &[id, sound], ramp);
-        assert_eq!(st.rhythm.ramp_of(id, edit::velocity(&st.doc.project, id)), Some(ramp.id));
+        assert_eq!(st.rhythm.ramp_of(id, edit::velocity(&st.doc.project, id)).map(|r| r.0), Some(ramp.id));
         assert!(st.doc.project.validate().is_ok());
     }
 
