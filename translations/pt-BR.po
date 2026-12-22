@@ -208,7 +208,7 @@ msgstr "Uma noite filmada em plena luz do dia: escura, azulada, pouco saturada."
 msgid "A picture or a sound made by Rustyveg: a color, a title, a tone…"
 msgstr "Uma imagem ou um som criado pelo Rustyveg: uma cor, um título, um tom…"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/theme.rs
 msgid "A preset of this name exists: it will be replaced"
 msgstr "Já existe uma predefinição com este nome: ela será substituída"
 
@@ -1956,7 +1956,7 @@ msgstr "Resfriamento, suave"
 msgid "Copies these effects with their settings, to paste them on other clips, tracks or the output"
 msgstr "Copia estes efeitos com seus ajustes, para colá-los em outros clipes, trilhas ou na saída"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs
 msgid "Copy"
 msgstr "Copiar"
 
@@ -3739,10 +3739,6 @@ msgid "GPU"
 msgstr "GPU"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "GPU (opening…)"
-msgstr "GPU (abrindo…)"
-
-#: crates/rustyveg-app/src/app.rs
 msgid "GPU (unavailable)"
 msgstr "GPU (indisponível)"
 
@@ -3758,7 +3754,7 @@ msgstr "GPU indisponível: {error}"
 msgid "Gain"
 msgstr "Ganho"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/dock.rs
 msgid "Gallery"
 msgstr "Galeria"
 
@@ -3997,10 +3993,6 @@ msgid "Grade pasted on {n} clip."
 msgid_plural "Grade pasted on {n} clips."
 msgstr[0] "Correção colada em {n} clipe."
 msgstr[1] "Correção colada em {n} clipes."
-
-#: crates/rustyveg-app/src/color_ui.rs
-msgid "Grade:"
-msgstr "Corrigir:"
 
 #: crates/rveg-core/src/window.rs crates/rveg-video/src/generate.rs
 msgid "Gradient"
@@ -5746,7 +5738,7 @@ msgstr "Meus sons"
 msgid "Name"
 msgstr "Nome"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "Nome da predefinição:"
 
@@ -5885,6 +5877,14 @@ msgstr "Nenhum corte entre clipes de vídeo: imagens de exemplo"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "No effect matches “{query}”"
 msgstr "Nenhum efeito corresponde a “{query}”"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "No effect yet: choose one from the list, or in the “Audio FX” tab, where you can listen to each one."
+msgstr "Nenhum efeito ainda: escolha um na lista ou na aba “Efeitos de áudio”, onde é possível ouvir cada um."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "No effect yet: choose one from the list, or in the “Video FX” tab, which shows what each one does."
+msgstr "Nenhum efeito ainda: escolha um na lista ou na aba “Efeitos de vídeo”, que mostra o que cada um faz."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No effects."
@@ -6510,7 +6510,7 @@ msgstr "Partículas"
 msgid "Party"
 msgstr "Festa"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/inspector.rs
 msgid "Paste"
 msgstr "Colar"
 
@@ -7668,7 +7668,7 @@ msgstr "Reamostragem"
 msgid "Resample: optical flow, for this clip"
 msgstr "Reamostragem: fluxo óptico, para este clipe"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs
 msgid "Reset"
 msgstr "Redefinir"
 
@@ -8022,7 +8022,7 @@ msgstr "Saturação / Saturação"
 msgid "Saturation range (left: grays)"
 msgstr "Faixa de saturação (à esquerda: cinzas)"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/theme.rs
 msgid "Save"
 msgstr "Salvar"
 
@@ -8066,7 +8066,7 @@ msgstr "Escala"
 msgid "Scanlines"
 msgstr "Linhas de varredura"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
 msgid "Scopes"
 msgstr "Escopos"
 
@@ -11158,10 +11158,6 @@ msgstr "depois D ou V: layout padrão; 1 a 4: layouts prontos"
 msgid "this version has no verifiable installer"
 msgstr "esta versão não tem instalador verificável"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "top to bottom"
-msgstr "de cima para baixo"
-
 #: crates/rustyveg-app/src/update.rs
 msgid "unexpected download address"
 msgstr "endereço de download inesperado"
@@ -11358,7 +11354,7 @@ msgstr "{fade}: curva {curve}"
 msgid "{file}: {error}"
 msgstr "{file}: {error}"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
 msgid "{fps} fps"
 msgstr "{fps} fps"
 

@@ -332,46 +332,64 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
         changed = true;
     }
     ui.add_space(3.0);
-    theme::flow(ui, |ui| {
+    let empty = chain.is_empty();
+    let row = |ui: &mut egui::Ui| {
         ui.menu_button(icons::with(icons::PLUS, tr!("Add effect")), |ui| {
-            for info in infos {
-                if ui.button(format!("{}  ·  {}", i18n::tr(info.name), i18n::tr(info.category))).clicked() {
-                    chain.push(PluginRef::with_defaults(info));
-                    // A chroma key starts with its eyedropper, so do the color to keep or to change.
-                    if let Some(tools) = tools.as_mut()
-                        && let Some((pick, text)) = crate::fx_library::key_pick(tools.target, chain, chain.len() - 1, i18n::tr(info.name))
-                    {
-                        *tools.pick = Some(pick);
-                        *tools.status = text;
-                    }
-                    changed = true;
-                    ui.close();
+            // By category: all of them in one list would not fit on the screen.
+            let mut categories: Vec<&'static str> = Vec::new();
+            for info in &infos {
+                if !categories.contains(&info.category) {
+                    categories.push(info.category);
                 }
+            }
+            for category in categories {
+                ui.menu_button(i18n::tr(category), |ui| {
+                    for info in infos.iter().copied().filter(|i| i.category == category) {
+                        if ui.button(i18n::tr(info.name)).clicked() {
+                            chain.push(PluginRef::with_defaults(info));
+                            // A chroma key starts with its eyedropper, so do the color to keep or to change.
+                            if let Some(tools) = tools.as_mut()
+                                && let Some((pick, text)) = crate::fx_library::key_pick(tools.target, chain, chain.len() - 1, i18n::tr(info.name))
+                            {
+                                *tools.pick = Some(pick);
+                                *tools.status = text;
+                            }
+                            changed = true;
+                            ui.close();
+                        }
+                    }
+                });
             }
         });
         let Some(tools) = tools.as_mut() else { return };
         let n = chain.len();
-        if ui.add_enabled(n > 0, egui::Button::new(tr!("Copy"))).on_hover_text(tr!("Copies these effects with their settings, to paste them on other clips, tracks or the output")).clicked() {
+        // Nothing to copy nor to save yet.
+        if n > 0 && ui.button(tr!("Copy")).on_hover_text(tr!("Copies these effects with their settings, to paste them on other clips, tracks or the output")).clicked() {
             *tools.clipboard = chain.clone();
             *tools.status = trn!("{n} effect copied", "{n} effects copied", n);
         }
         let copied = tools.clipboard.len();
-        let paste = ui
-            .add_enabled(copied > 0, egui::Button::new(tr!("Paste")))
-            .on_hover_text(trn!("Adds the {n} copied effect at the end of this chain", "Adds the {n} copied effects at the end of this chain", copied.max(1)));
-        if paste.clicked() {
+        if copied > 0 && ui.button(tr!("Paste")).on_hover_text(trn!("Adds the {n} copied effect at the end of this chain", "Adds the {n} copied effects at the end of this chain", copied)).clicked() {
             chain.extend(tools.clipboard.iter().cloned());
             changed = true;
         }
-        // A menu under a plain button: in a part of its own (`add_enabled_ui`), it would not go to the
-        // next row.
-        let save = ui.add_enabled(n > 0, egui::Button::new(tr!("Save as preset…"))).on_hover_text(tr!("All these effects, in this order and with these settings, become a tile of the Video FX library"));
+        if n == 0 {
+            return;
+        }
+        let save = ui.button(tr!("Save as preset…")).on_hover_text(tr!("All these effects, in this order and with these settings, become a tile of the Video FX library"));
         egui::Popup::menu(&save).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
             if let Some(saved) = tools.library.save_menu(ui, chain, &preset_suggestion(registry, chain)) {
                 *tools.status = tr!("Preset “{name}” saved in the Video FX library", name = saved);
             }
         });
-    });
+    };
+    if empty {
+        theme::empty(ui, icons::WAND, if video { tr!("No effect yet: choose one from the list, or in the “Video FX” tab, which shows what each one does.") } else { tr!("No effect yet: choose one from the list, or in the “Audio FX” tab, where you can listen to each one.") });
+        ui.add_space(4.0);
+        ui.vertical_centered(row);
+    } else {
+        theme::flow(ui, row);
+    }
     changed
 }
 

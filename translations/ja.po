@@ -200,7 +200,7 @@ msgstr "昼間に撮影した夜のシーン：暗く、青みがかった低彩
 msgid "A picture or a sound made by Rustyveg: a color, a title, a tone…"
 msgstr "Rustyveg が作る映像や音：単色、タイトル、トーンなど"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/theme.rs
 msgid "A preset of this name exists: it will be replaced"
 msgstr "同じ名前のプリセットがあります：置き換えられます"
 
@@ -1944,7 +1944,7 @@ msgstr "寒色系（弱）"
 msgid "Copies these effects with their settings, to paste them on other clips, tracks or the output"
 msgstr "これらのエフェクトを設定ごとコピーし、他のクリップ、トラック、出力に貼り付けられるようにします"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs
 msgid "Copy"
 msgstr "コピー"
 
@@ -3723,10 +3723,6 @@ msgid "GPU"
 msgstr "GPU"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "GPU (opening…)"
-msgstr "GPU（起動中…）"
-
-#: crates/rustyveg-app/src/app.rs
 msgid "GPU (unavailable)"
 msgstr "GPU（使用不可）"
 
@@ -3742,7 +3738,7 @@ msgstr "GPU を使用できません：{error}"
 msgid "Gain"
 msgstr "ゲイン"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/dock.rs
 msgid "Gallery"
 msgstr "ギャラリー"
 
@@ -3979,10 +3975,6 @@ msgstr[0] "「{name}」のグレードを {n} 個のクリップに適用しま�
 msgid "Grade pasted on {n} clip."
 msgid_plural "Grade pasted on {n} clips."
 msgstr[0] "グレードを {n} 個のクリップに貼り付けました。"
-
-#: crates/rustyveg-app/src/color_ui.rs
-msgid "Grade:"
-msgstr "グレード対象："
 
 #: crates/rveg-core/src/window.rs crates/rveg-video/src/generate.rs
 msgid "Gradient"
@@ -5725,7 +5717,7 @@ msgstr "自分の音"
 msgid "Name"
 msgstr "名前"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "プリセット名："
 
@@ -5864,6 +5856,14 @@ msgstr "ビデオクリップ間にカットがありません：サンプル画
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "No effect matches “{query}”"
 msgstr "「{query}」に一致するエフェクトはありません"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "No effect yet: choose one from the list, or in the “Audio FX” tab, where you can listen to each one."
+msgstr "エフェクトはまだありません。リストから、または各効果を試聴できる「オーディオ FX」タブから選んでください。"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "No effect yet: choose one from the list, or in the “Video FX” tab, which shows what each one does."
+msgstr "エフェクトはまだありません。リストから、または各効果を確認できる「ビデオ FX」タブから選んでください。"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No effects."
@@ -6487,7 +6487,7 @@ msgstr "パーティクル"
 msgid "Party"
 msgstr "パーティー"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/inspector.rs
 msgid "Paste"
 msgstr "貼り付け"
 
@@ -7637,7 +7637,7 @@ msgstr "リサンプル"
 msgid "Resample: optical flow, for this clip"
 msgstr "リサンプル：オプティカルフロー（このクリップ）"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs
 msgid "Reset"
 msgstr "リセット"
 
@@ -7991,7 +7991,7 @@ msgstr "彩度 / 彩度"
 msgid "Saturation range (left: grays)"
 msgstr "彩度の範囲（左：グレー）"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/theme.rs
 msgid "Save"
 msgstr "保存"
 
@@ -8035,7 +8035,7 @@ msgstr "スケール"
 msgid "Scanlines"
 msgstr "走査線"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
 msgid "Scopes"
 msgstr "スコープ"
 
@@ -11121,10 +11121,6 @@ msgstr "続けて D または V：既定のレイアウト。1～4：プリセ�
 msgid "this version has no verifiable installer"
 msgstr "このバージョンには検証可能なインストーラーがありません"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "top to bottom"
-msgstr "上から順に適用"
-
 #: crates/rustyveg-app/src/update.rs
 msgid "unexpected download address"
 msgstr "予期しないダウンロードアドレスです"
@@ -11315,7 +11311,7 @@ msgstr "{fade}：{curve}カーブ"
 msgid "{file}: {error}"
 msgstr "{file}：{error}"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
 msgid "{fps} fps"
 msgstr "{fps} fps"
 

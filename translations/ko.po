@@ -199,7 +199,7 @@ msgstr "대낮에 찍은 밤 장면: 어둡고 푸르스름하며 채도가 낮�
 msgid "A picture or a sound made by Rustyveg: a color, a title, a tone…"
 msgstr "Rustyveg가 만드는 영상이나 소리: 색상, 제목, 톤…"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/theme.rs
 msgid "A preset of this name exists: it will be replaced"
 msgstr "같은 이름의 프리셋이 있습니다: 대체됩니다"
 
@@ -1943,7 +1943,7 @@ msgstr "냉각, 약하게"
 msgid "Copies these effects with their settings, to paste them on other clips, tracks or the output"
 msgstr "이 효과들을 설정과 함께 복사해 다른 클립, 트랙 또는 출력에 붙여넣을 수 있게 합니다"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs
 msgid "Copy"
 msgstr "복사"
 
@@ -3722,10 +3722,6 @@ msgid "GPU"
 msgstr "GPU"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "GPU (opening…)"
-msgstr "GPU (여는 중…)"
-
-#: crates/rustyveg-app/src/app.rs
 msgid "GPU (unavailable)"
 msgstr "GPU (사용 불가)"
 
@@ -3741,7 +3737,7 @@ msgstr "GPU를 사용할 수 없습니다: {error}"
 msgid "Gain"
 msgstr "게인"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/dock.rs
 msgid "Gallery"
 msgstr "갤러리"
 
@@ -3978,10 +3974,6 @@ msgstr[0] "“{name}”의 그레이딩을 클립 {n}개에 적용했습니다."
 msgid "Grade pasted on {n} clip."
 msgid_plural "Grade pasted on {n} clips."
 msgstr[0] "그레이딩을 클립 {n}개에 붙여 넣었습니다."
-
-#: crates/rustyveg-app/src/color_ui.rs
-msgid "Grade:"
-msgstr "그레이딩:"
 
 #: crates/rveg-core/src/window.rs crates/rveg-video/src/generate.rs
 msgid "Gradient"
@@ -5724,7 +5716,7 @@ msgstr "내 소리"
 msgid "Name"
 msgstr "이름"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "프리셋 이름:"
 
@@ -5863,6 +5855,14 @@ msgstr "비디오 클립 사이에 컷이 없음: 샘플 이미지"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "No effect matches “{query}”"
 msgstr "“{query}”에 해당하는 효과가 없습니다"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "No effect yet: choose one from the list, or in the “Audio FX” tab, where you can listen to each one."
+msgstr "아직 효과가 없습니다. 목록에서 고르거나, 각 효과를 들어 볼 수 있는 ‘오디오 효과’ 탭에서 고르세요."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "No effect yet: choose one from the list, or in the “Video FX” tab, which shows what each one does."
+msgstr "아직 효과가 없습니다. 목록에서 고르거나, 각 효과를 미리 보여 주는 ‘비디오 효과’ 탭에서 고르세요."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No effects."
@@ -6486,7 +6486,7 @@ msgstr "파티클"
 msgid "Party"
 msgstr "파티"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/inspector.rs
 msgid "Paste"
 msgstr "붙여넣기"
 
@@ -7636,7 +7636,7 @@ msgstr "리샘플링"
 msgid "Resample: optical flow, for this clip"
 msgstr "리샘플링: 옵티컬 플로우, 이 클립에만"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs
 msgid "Reset"
 msgstr "초기화"
 
@@ -7990,7 +7990,7 @@ msgstr "채도 / 채도"
 msgid "Saturation range (left: grays)"
 msgstr "채도 범위 (왼쪽: 회색)"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/theme.rs
 msgid "Save"
 msgstr "저장"
 
@@ -8034,7 +8034,7 @@ msgstr "크기 비율"
 msgid "Scanlines"
 msgstr "주사선"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
 msgid "Scopes"
 msgstr "스코프"
 
@@ -11120,10 +11120,6 @@ msgstr "이어서 D 또는 V: 기본 레이아웃, 1~4: 기본 제공 레이아�
 msgid "this version has no verifiable installer"
 msgstr "이 버전에는 확인 가능한 설치 프로그램이 없습니다"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "top to bottom"
-msgstr "위에서 아래로"
-
 #: crates/rustyveg-app/src/update.rs
 msgid "unexpected download address"
 msgstr "예상치 못한 다운로드 주소"
@@ -11314,7 +11310,7 @@ msgstr "{fade} 커브: {curve}"
 msgid "{file}: {error}"
 msgstr "{file}: {error}"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
 msgid "{fps} fps"
 msgstr "{fps} fps"
 

@@ -1574,7 +1574,7 @@ impl App {
             // The long names without what is in brackets: the list has it.
             let quality = self.quality.label();
             let quality = if theme::button_width(ui, quality) <= 100.0 { quality } else { quality.split(['(', '（']).next().unwrap_or(quality).trim_end() };
-            let choices = (theme::button_width(ui, quality) + 20.0).max(98.0) + 66.0 + 24.0 + 4.0 * ui.spacing().item_spacing.x;
+            let choices = (theme::button_width(ui, quality) + 20.0).max(98.0) + (theme::button_width(ui, self.engine_name()) + 20.0).max(66.0) + 24.0 + 4.0 * ui.spacing().item_spacing.x;
             if width(&length, theme::digits(theme::BODY)) + choices <= ui.available_width() {
                 ui.label(egui::RichText::new(length).monospace().color(theme::DIM));
             }
@@ -1600,6 +1600,7 @@ impl App {
                 ms = format!("{:.0}", self.preview.last_ms),
                 engine = if self.preview.last_gpu { "GPU" } else { "CPU" }
             );
+            let size = format!("{}×{} · {}", s.width, s.height, tr!("{fps} fps", fps = fps_label(rate)));
             let hdr = s.hdr;
             let ram = self.preview.ram_status();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1620,10 +1621,12 @@ impl App {
                     ui.label(egui::RichText::new(h.label()).size(theme::SMALL).color(theme::MARK))
                         .on_hover_text(tr!("HDR project: on this SDR display, highlights above white are softened in the preview.\nScopes and export keep the full image.\nSetting: project properties (Alt+Enter)."));
                 }
-                // In full where there is room, under an "i" otherwise: never cut.
-                let wide = ui.painter().layout_no_wrap(info.clone(), theme::font(theme::SMALL), theme::DIM).size().x;
-                if wide + 4.0 <= ui.available_width() {
-                    ui.label(theme::note(info));
+                // The picture's size and rate; the rest (frame, time it took, engine) on hover. Under
+                // an "i" where there is no room: never cut.
+                let wide = ui.painter().layout_no_wrap(size.clone(), theme::font(theme::SMALL), theme::DIM).size().x;
+                if wide + 12.0 <= ui.available_width() {
+                    ui.add_space(4.0);
+                    ui.label(theme::note(size)).on_hover_text(info);
                 } else if ui.available_width() > 24.0 {
                     theme::help(ui, &info);
                 }
@@ -1631,16 +1634,21 @@ impl App {
         });
     }
 
+    /// Name of the chosen render engine. While the graphics card opens (a moment at startup), its
+    /// hover text says so: a longer name would push the bar around.
+    fn engine_name(&self) -> &'static str {
+        match (self.gpu.enabled.load(std::sync::atomic::Ordering::Relaxed), self.gpu.status().0) {
+            (false, _) => "CPU",
+            (true, false) if !self.gpu.opening() => tr!("GPU (unavailable)"),
+            (true, _) => "GPU",
+        }
+    }
+
     /// Render engine choice: GPU or CPU.
     fn engine_choice(&mut self, ui: &mut egui::Ui) {
-        let (ready, about) = self.gpu.status();
+        let (_, about) = self.gpu.status();
         let on = self.gpu.enabled.load(std::sync::atomic::Ordering::Relaxed);
-        let shown = match (on, ready) {
-            (false, _) => "CPU",
-            (true, true) => "GPU",
-            (true, false) if self.gpu.opening() => tr!("GPU (opening…)"),
-            (true, false) => tr!("GPU (unavailable)"),
-        };
+        let shown = self.engine_name();
         let hover = tr!(
             "Render engine for the preview and export.\nGraphics card: {about}\n\nBoth engines give the same image; the graphics card is much faster.\nWhat it cannot compute yet (correction layers, timecode) goes through the CPU.",
             about = about

@@ -209,7 +209,7 @@ msgstr "在白天拍出的夜景：偏暗、偏蓝、低饱和度。"
 msgid "A picture or a sound made by Rustyveg: a color, a title, a tone…"
 msgstr "由 Rustyveg 生成的画面或声音：纯色、标题、音调……"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/theme.rs
 msgid "A preset of this name exists: it will be replaced"
 msgstr "已存在同名预设：将被替换"
 
@@ -1953,7 +1953,7 @@ msgstr "冷却（轻）"
 msgid "Copies these effects with their settings, to paste them on other clips, tracks or the output"
 msgstr "复制这些特效及其设置，以便粘贴到其他片段、轨道或输出上"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs
 msgid "Copy"
 msgstr "复制"
 
@@ -3732,10 +3732,6 @@ msgid "GPU"
 msgstr "GPU"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "GPU (opening…)"
-msgstr "GPU（正在打开…）"
-
-#: crates/rustyveg-app/src/app.rs
 msgid "GPU (unavailable)"
 msgstr "GPU（不可用）"
 
@@ -3751,7 +3747,7 @@ msgstr "GPU 不可用：{error}"
 msgid "Gain"
 msgstr "增益"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/dock.rs
 msgid "Gallery"
 msgstr "画廊"
 
@@ -3988,10 +3984,6 @@ msgstr[0] "已将“{name}”的调色应用到 {n} 个片段。"
 msgid "Grade pasted on {n} clip."
 msgid_plural "Grade pasted on {n} clips."
 msgstr[0] "已将调色粘贴到 {n} 个片段。"
-
-#: crates/rustyveg-app/src/color_ui.rs
-msgid "Grade:"
-msgstr "调色对象："
 
 #: crates/rveg-core/src/window.rs crates/rveg-video/src/generate.rs
 msgid "Gradient"
@@ -5734,7 +5726,7 @@ msgstr "我的声音"
 msgid "Name"
 msgstr "名称"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "预设名称："
 
@@ -5873,6 +5865,14 @@ msgstr "视频片段之间没有剪切点：示例图片"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "No effect matches “{query}”"
 msgstr "没有与“{query}”匹配的特效"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "No effect yet: choose one from the list, or in the “Audio FX” tab, where you can listen to each one."
+msgstr "还没有特效：请从列表中选择，或在“音频特效”选项卡中选择，那里可以试听每个特效。"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "No effect yet: choose one from the list, or in the “Video FX” tab, which shows what each one does."
+msgstr "还没有特效：请从列表中选择，或在“视频特效”选项卡中选择，那里会显示每个特效的效果。"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No effects."
@@ -6496,7 +6496,7 @@ msgstr "粒子"
 msgid "Party"
 msgstr "派对"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/inspector.rs
 msgid "Paste"
 msgstr "粘贴"
 
@@ -7646,7 +7646,7 @@ msgstr "重新采样"
 msgid "Resample: optical flow, for this clip"
 msgstr "重新采样：光流，仅此片段"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs
 msgid "Reset"
 msgstr "重置"
 
@@ -8000,7 +8000,7 @@ msgstr "饱和度 / 饱和度"
 msgid "Saturation range (left: grays)"
 msgstr "饱和度范围（左侧：灰色）"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/theme.rs
 msgid "Save"
 msgstr "保存"
 
@@ -8044,7 +8044,7 @@ msgstr "缩放"
 msgid "Scanlines"
 msgstr "扫描线"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
 msgid "Scopes"
 msgstr "示波器"
 
@@ -11130,10 +11130,6 @@ msgstr "然后按 D 或 V：默认布局；1 至 4：预设布局"
 msgid "this version has no verifiable installer"
 msgstr "此版本没有可校验的安装程序"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "top to bottom"
-msgstr "从上到下"
-
 #: crates/rustyveg-app/src/update.rs
 msgid "unexpected download address"
 msgstr "下载地址异常"
@@ -11324,7 +11320,7 @@ msgstr "{fade}：{curve}曲线"
 msgid "{file}: {error}"
 msgstr "{file}：{error}"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
 msgid "{fps} fps"
 msgstr "{fps} fps"
 

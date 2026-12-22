@@ -231,7 +231,9 @@ impl Scopes {
         theme::flow(ui, |ui| {
             theme::choice(ui, &mut self.mode, &ScopeMode::ALL.map(|m| (m, m.label(), "")));
             let hint = if hdr.is_some() { tr!("Hatching in the preview over what reaches the HDR peak (clipped on export)") } else { tr!("Hatching in the preview over clipped highlights (≥ 98%)") };
-            ui.toggle_value(&mut st.zebra, tr!("Zebras")).on_hover_text(hint);
+            if theme::switch(ui, icons::ZEBRA, tr!("Zebras"), st.zebra).on_hover_text(hint).clicked() {
+                st.zebra ^= true;
+            }
             if let Some(h) = &hdr {
                 ui.label(egui::RichText::new(tr!("{hdr} · scale in cd/m²", hdr = h.label())).size(theme::SMALL).color(theme::MARK));
             }

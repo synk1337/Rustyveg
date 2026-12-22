@@ -42,9 +42,43 @@ pub fn layer_name(l: &Layer, i: usize) -> String {
 pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: FrameRate) -> Option<&'static str> {
     let mut changed = None;
     st.color_layer = st.color_layer.min(g.layers.len());
-    if !theme::fold(ui, "color layers", tr!("Layers"), Some(tr!("top to bottom")), true) {
+    // The kinds of layers to add, in the heading; only their icons in a narrow panel.
+    let kinds = [
+        (icons::PLUS, tr!("Layer"), tr!("One more correction over the whole frame")),
+        (icons::PIPETTE, tr!("Secondary"), tr!("Correct a single color (skin, sky): then click it in the preview")),
+        (icons::ZONE, tr!("Area"), tr!("Correct an area of the frame: a soft ellipse to place in the preview")),
+    ];
+    let whole: f32 = kinds.iter().map(|(icon, text, _)| theme::button_width(ui, &icons::with(icon, *text)) + 4.0).sum();
+    let named = whole + 110.0 <= ui.available_width();
+    let mut asked = None;
+    let open = theme::fold_with(ui, "color layers", tr!("Layers"), true, if named { whole } else { 81.0 }, |ui| {
+        for (i, (icon, text, tip)) in kinds.into_iter().enumerate() {
+            let clicked = if named { ui.button(icons::with(icon, text)).on_hover_text(tip).clicked() } else { theme::tool(ui, icon, format!("{text}\n{tip}")).clicked() };
+            if clicked {
+                asked = Some(i);
+            }
+        }
+    });
+    if let Some(i) = asked {
+        g.layers.push(match i {
+            0 => Layer::default(),
+            1 => Layer { qualifier: Some(Qualifier::default()), ..Layer::default() },
+            _ => Layer { windows: vec![Window::new(WindowKind::Ellipse)], ..Layer::default() },
+        });
+        st.color_layer = g.layers.len();
+        st.color_window = (i == 2).then_some(0);
+        if i == 1 {
+            st.pick = Some(Pick::Qualifier { extend: false });
+            st.status = tr!("Click the color to isolate in the preview (the preview shows the image entering the layer).").into();
+        }
+        theme::set_fold(ui, "color layers", true);
+        return Some(n_("Add layer"));
+    }
+    // Alone, the primary has nothing to be told from.
+    if !open || g.layers.is_empty() {
         return None;
     }
+    let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.y, 0.0);
     let sel = st.color_layer;
     let primary = theme::heading(ui, sel == 0, |ui| {
         ui.add_space(5.0);
@@ -119,27 +153,8 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
         }
         st.color_window = None;
     }
-    ui.add_space(2.0);
-    theme::flow(ui, |ui| {
-        let mut add = |st: &mut State, layer: Layer| {
-            g.layers.push(layer);
-            st.color_layer = g.layers.len();
-            st.color_window = None;
-            changed = Some(n_("Add layer"));
-        };
-        if ui.button(icons::with(icons::PLUS, tr!("Layer"))).on_hover_text(tr!("One more correction over the whole frame")).clicked() {
-            add(st, Layer::default());
-        }
-        if ui.button(icons::with(icons::PLUS, tr!("Secondary"))).on_hover_text(tr!("Correct a single color (skin, sky): then click it in the preview")).clicked() {
-            add(st, Layer { qualifier: Some(Qualifier::default()), ..Layer::default() });
-            st.pick = Some(Pick::Qualifier { extend: false });
-            st.status = tr!("Click the color to isolate in the preview (the preview shows the image entering the layer).").into();
-        }
-        if ui.button(icons::with(icons::PLUS, tr!("Area"))).on_hover_text(tr!("Correct an area of the frame: a soft ellipse to place in the preview")).clicked() {
-            add(st, Layer { windows: vec![Window::new(WindowKind::Ellipse)], ..Layer::default() });
-            st.color_window = Some(0);
-        }
-    });
+    ui.spacing_mut().item_spacing.y = gap;
+    ui.add_space(gap);
     changed
 }
 

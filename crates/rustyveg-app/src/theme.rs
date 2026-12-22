@@ -6,6 +6,8 @@ use std::sync::Arc;
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontFamily, FontId, Margin, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextStyle, Ui, Vec2, pos2, vec2};
 
+use rveg_core::tr;
+
 use crate::icons;
 
 const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
@@ -34,6 +36,8 @@ pub const PRESSED: Color32 = rgb(70, 75, 87);
 pub const FIELD: Color32 = rgb(18, 19, 23);
 /// Separations and outlines.
 pub const LINE: Color32 = rgb(54, 57, 66);
+/// Around a button.
+pub const EDGE: Color32 = rgb(60, 64, 74);
 
 /// Text: plain, what matters, secondary, barely there.
 pub const TEXT: Color32 = rgb(208, 211, 219);
@@ -192,7 +196,7 @@ pub fn apply(ctx: &egui::Context) {
             w.expansion = 0.0;
         };
         look(&mut w.noninteractive, PANEL, LINE, TEXT);
-        look(&mut w.inactive, RAISED, rgb(60, 64, 74), TEXT);
+        look(&mut w.inactive, RAISED, EDGE, TEXT);
         look(&mut w.hovered, HOVER, rgb(86, 91, 105), BRIGHT);
         look(&mut w.active, PRESSED, ACCENT, BRIGHT);
         look(&mut w.open, HOVER, rgb(86, 91, 105), BRIGHT);
@@ -284,11 +288,16 @@ pub fn title(ui: &mut Ui, icon: &str, name: &str, kind: &str) {
 /// The top of a window (made without egui's own title bar): what it is about, and a cross. `true`
 /// when the cross is clicked; `closable`: there is one.
 pub fn window_head(ui: &mut Ui, icon: &str, name: &str, closable: bool) -> bool {
+    window_head_with(ui, icon, name, closable, 0.0, |_| {})
+}
+
+/// The same, with a button of the window before the cross, `width` wide.
+pub fn window_head_with(ui: &mut Ui, icon: &str, name: &str, closable: bool, width: f32, button: impl FnOnce(&mut Ui)) -> bool {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
     let painter = ui.painter().clone();
     let y = rect.center().y - 2.0;
     painter.text(pos2(rect.left() + 9.0, y), Align2::CENTER_CENTER, icon, font(15.0), ACCENT);
-    let text = cut(&painter, name, bold(14.0), BRIGHT, rect.width() - 56.0);
+    let text = cut(&painter, name, bold(14.0), BRIGHT, rect.width() - 56.0 - width);
     painter.galley(pos2(rect.left() + 25.0, y - text.size().y / 2.0), text, BRIGHT);
     // From one side of the window to the other.
     let margin = ui.spacing().window_margin.left as f32;
@@ -302,18 +311,26 @@ pub fn window_head(ui: &mut Ui, icon: &str, name: &str, closable: bool) -> bool 
         painter.text(cross.center(), Align2::CENTER_CENTER, icons::CLOSE, font(12.0), if r.hovered() { BRIGHT } else { DIM });
         r.clicked()
     };
+    if width > 0.0 {
+        let place = Rect::from_center_size(pos2(cross.left() - 6.0 - width / 2.0, y), vec2(width, ROW));
+        button(&mut ui.new_child(egui::UiBuilder::new().max_rect(place).layout(egui::Layout::left_to_right(egui::Align::Center))));
+    }
     ui.add_space(6.0);
     closed
 }
 
 /// Height of a section's heading.
 const SECTION: f32 = 23.0;
+/// The same with buttons in it.
+const SECTION_TALL: f32 = 25.0;
 
-/// The heading of a section, across the panel (`light`: of a part of it). `open`: it folds.
-fn strip(ui: &mut Ui, text: &str, note: Option<&str>, open: Option<bool>, light: bool) -> Response {
+/// The heading of a section, across the panel (`light`: of a part of it). `open`: it folds;
+/// `buttons`: the width kept for them at its right end.
+fn strip(ui: &mut Ui, text: &str, note: Option<&str>, open: Option<bool>, light: bool, buttons: f32) -> Response {
     ui.add_space(if light { 0.0 } else { 3.0 });
     let sense = if open.is_some() { Sense::click() } else { Sense::hover() };
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), if light { ROW } else { SECTION }), sense);
+    let height = if light { ROW } else if buttons > 0.0 { SECTION_TALL } else { SECTION };
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height), sense);
     let hot = open.is_some() && resp.hovered();
     let painter = ui.painter_at(rect);
     if !light {
@@ -322,12 +339,12 @@ fn strip(ui: &mut Ui, text: &str, note: Option<&str>, open: Option<bool>, light:
     let y = rect.center().y;
     let mut x = rect.left() + 9.0;
     if let Some(open) = open {
-        let left = rect.left() + if light { 5.0 } else { 11.0 };
+        let left = rect.left() + 11.0;
         painter.text(pos2(left, y), Align2::CENTER_CENTER, if open { icons::CHEVRON_DOWN } else { icons::CHEVRON_RIGHT }, font(11.5), if hot { BRIGHT } else { DIM });
         x = left + 11.0;
     }
     let note = note.map(|n| painter.layout_no_wrap(n.to_owned(), font(SMALL), DIM));
-    let room = rect.right() - x - 8.0 - note.as_ref().map_or(0.0, |n| n.size().x + 8.0);
+    let room = rect.right() - x - 8.0 - buttons - note.as_ref().map_or(0.0, |n| n.size().x + 8.0);
     let color = if hot { BRIGHT } else { TEXT };
     let galley = cut(&painter, text, bold(12.5), color, room);
     painter.galley(pos2(x, y - galley.size().y / 2.0), galley, color);
@@ -342,13 +359,29 @@ fn strip(ui: &mut Ui, text: &str, note: Option<&str>, open: Option<bool>, light:
 
 /// The heading of a section that is always open.
 pub fn section(ui: &mut Ui, text: &str) {
-    strip(ui, text, None, None, false);
+    strip(ui, text, None, None, false, 0.0);
 }
 
 /// The heading of a section that folds, with a short `note` at its right end (how many there are,
 /// what is set). Returns whether what it introduces is shown. `key`: what it is remembered by.
 pub fn fold(ui: &mut Ui, key: impl std::hash::Hash + std::fmt::Debug, text: &str, note: Option<&str>, open_at_first: bool) -> bool {
-    folding(ui, egui::Id::unique(("section", key)), open_at_first, |ui, open| strip(ui, text, note, Some(open), false))
+    folding(ui, egui::Id::unique(("section", key)), open_at_first, |ui, open| strip(ui, text, note, Some(open), false, 0.0))
+}
+
+/// A [`fold`] with buttons at the right end of its heading, `width` wide in all: they are there
+/// even when it is folded.
+pub fn fold_with(ui: &mut Ui, key: impl std::hash::Hash + std::fmt::Debug, text: &str, open_at_first: bool, width: f32, buttons: impl FnOnce(&mut Ui)) -> bool {
+    let mut rect = Rect::NOTHING;
+    let open = folding(ui, egui::Id::unique(("section", key)), open_at_first, |ui, open| {
+        let heading = strip(ui, text, None, Some(open), false, width);
+        rect = heading.rect;
+        heading
+    });
+    let place = Rect::from_center_size(pos2(rect.right() - 2.0 - width / 2.0, rect.center().y), vec2(width, ROW));
+    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(place).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    inside.spacing_mut().item_spacing.x = 3.0;
+    buttons(&mut inside);
+    open
 }
 
 /// Opens or closes a [`fold`].
@@ -356,9 +389,9 @@ pub fn set_fold(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, open: bool
     ui.data_mut(|d| d.insert_temp(egui::Id::unique(("section", key)), open));
 }
 
-/// The same for a part of a section, set back from it.
+/// The same for a part of a section, without the strip behind it.
 pub fn subfold(ui: &mut Ui, key: impl std::hash::Hash + std::fmt::Debug, text: &str, open_at_first: bool) -> bool {
-    folding(ui, egui::Id::unique(("part", key)), open_at_first, |ui, open| strip(ui, text, None, Some(open), true))
+    folding(ui, egui::Id::unique(("part", key)), open_at_first, |ui, open| strip(ui, text, None, Some(open), true, 0.0))
 }
 
 fn folding(ui: &mut Ui, id: egui::Id, open_at_first: bool, heading: impl FnOnce(&mut Ui, bool) -> Response) -> bool {
@@ -427,8 +460,9 @@ pub fn names(ui: &Ui) -> f32 {
 
 /// Between the names and the settings.
 const GUTTER: f32 = 10.0;
-/// Least width of a value.
-const VALUE: f32 = 58.0;
+/// Width of a value: enough for the longest ones ("−100.0 %"), so that what follows them stays in
+/// line from one row to the next.
+const VALUE: f32 = 70.0;
 
 /// Sliders that leave room, in `width`, for their value and the keyframe buttons.
 fn for_sliders(ui: &mut Ui, width: f32) {
@@ -522,22 +556,16 @@ pub fn toggle(ui: &mut Ui, icon: &str, on: bool, tip: impl Into<egui::WidgetText
 
 /// A [`tool`] that may be out of reach.
 pub fn tool_if(ui: &mut Ui, enabled: bool, icon: &str, on: bool, tip: impl Into<egui::WidgetText>) -> Response {
-    let resp = ui
-        .add_enabled_ui(enabled, |ui| {
-            let (rect, resp) = ui.allocate_exact_size(vec2(24.0, ROW), Sense::click());
-            let (fill, color) = match (on, resp.is_pointer_button_down_on(), resp.hovered()) {
-                (true, _, _) => (CHOSEN, BRIGHT),
-                (_, true, _) => (PRESSED, BRIGHT),
-                (_, _, true) => (HOVER, BRIGHT),
-                _ => (Color32::TRANSPARENT, TEXT),
-            };
-            ui.painter().rect_filled(rect, ROUND, fill);
-            ui.painter().text(rect.center(), Align2::CENTER_CENTER, icon, font(13.5), color);
-            resp
-        })
-        .inner;
-    let tip = tip.into();
-    resp.clone().on_disabled_hover_text(tip.clone());
+    let (rect, resp) = ui.allocate_exact_size(vec2(24.0, ROW), if enabled { Sense::click() } else { Sense::hover() });
+    let (fill, color) = match (on, resp.is_pointer_button_down_on(), resp.hovered()) {
+        _ if !enabled => (Color32::TRANSPARENT, faded(TEXT, 0.4)),
+        (true, _, _) => (CHOSEN, BRIGHT),
+        (_, true, _) => (PRESSED, BRIGHT),
+        (_, _, true) => (HOVER, BRIGHT),
+        _ => (Color32::TRANSPARENT, TEXT),
+    };
+    ui.painter().rect_filled(rect, ROUND, fill);
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, icon, font(13.5), color);
     resp.on_hover_text(tip)
 }
 
@@ -573,14 +601,19 @@ pub fn buttons<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
     ui.allocate_ui_with_layout(vec2(width, 26.0), egui::Layout::right_to_left(egui::Align::Center), contents).inner
 }
 
-/// A mode turned on and off, with its icon and its name.
+/// A mode turned on and off, with its icon and its name: a button that stays lit while `on`.
 pub fn switch(ui: &mut Ui, icon: &str, text: &str, on: bool) -> Response {
-    let color = if on { BRIGHT } else { DIM };
-    let button = egui::Button::new(RichText::new(icons::with(icon, text)).color(color)).fill(if on { CHOSEN } else { Color32::TRANSPARENT }).stroke(Stroke::NONE);
-    // The same room around it in a menu bar, whose buttons are tighter.
-    let padding = std::mem::replace(&mut ui.spacing_mut().button_padding, vec2(8.0, 2.0));
+    let mut button = egui::Button::new(if on { RichText::new(icons::with(icon, text)).color(BRIGHT) } else { icons::with(icon, text).into() });
+    if on {
+        button = button.fill(CHOSEN).stroke(Stroke::new(1.0, CHOSEN));
+    }
+    // The same frame and the same room around it in a menu bar, whose buttons are flat and tighter.
+    let style = ui.style().clone();
+    ui.spacing_mut().button_padding = vec2(8.0, 2.0);
+    let rest = &mut ui.visuals_mut().widgets.inactive;
+    (rest.weak_bg_fill, rest.bg_stroke) = (RAISED, Stroke::new(1.0, EDGE));
     let resp = ui.add(button);
-    ui.spacing_mut().button_padding = padding;
+    ui.set_style(style);
     resp
 }
 
@@ -660,6 +693,53 @@ pub fn choice<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &s
         }
     });
     changed
+}
+
+/// The width of a [`choice`] between these, on one row.
+pub fn choice_width<T>(ui: &Ui, options: &[(T, &str, &str)]) -> f32 {
+    options.iter().map(|(_, text, _)| ui.painter().layout_no_wrap((*text).to_owned(), font(BODY), TEXT).size().x + 18.0).sum()
+}
+
+/// What a "Save as preset…" menu shows: a name, the button, and a warning when the name is `taken`.
+/// `suggestion` is proposed when the menu opens, selected, ready to be typed over (`draft` and
+/// `last_frame`: what is remembered in between). Returns the name when it is to be saved.
+pub fn name_menu(ui: &mut Ui, draft: &mut String, last_frame: &mut u64, suggestion: &str, taken: impl FnOnce(&str) -> bool) -> Option<String> {
+    let frame = ui.ctx().cumulative_frame_nr();
+    let fresh = *last_frame + 1 < frame;
+    *last_frame = frame;
+    if fresh {
+        *draft = suggestion.to_owned();
+    }
+    // The whole of the name proposed, if it is not endless.
+    let width = (ui.painter().layout_no_wrap(suggestion.to_owned(), font(BODY), TEXT).size().x + 20.0).clamp(230.0, 400.0);
+    egui::Frame::NONE.inner_margin(Margin::same(4)).show(ui, |ui| {
+        ui.set_width(width);
+        ui.label(note(tr!("Name of the preset:")));
+        // A menu takes the frames away.
+        ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1.0, LINE);
+        let output = egui::TextEdit::singleline(draft).desired_width(width).margin(Margin::symmetric(6, 3)).show(ui);
+        if fresh {
+            output.response.request_focus();
+            let mut state = output.state.clone();
+            // From the end to the start: a name too long shows how it begins.
+            let all = egui::text_selection::CCursorRange::two(egui::text::CCursor::new(draft.chars().count()), egui::text::CCursor::new(0));
+            state.cursor.set_char_range(Some(all));
+            state.store(ui.ctx(), output.response.id);
+        }
+        let name = draft.trim().to_owned();
+        let enter = output.response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if taken(&name) {
+            ui.label(warning(tr!("A preset of this name exists: it will be replaced")));
+        }
+        ui.add_space(4.0);
+        let clicked = ui.allocate_ui_with_layout(vec2(width, 26.0), egui::Layout::right_to_left(egui::Align::Center), |ui| main_button(ui, !name.is_empty(), tr!("Save")).clicked()).inner;
+        if !name.is_empty() && (clicked || enter) {
+            ui.close();
+            return Some(name);
+        }
+        None
+    })
+    .inner
 }
 
 /// An empty panel: what will be there, and how to begin.

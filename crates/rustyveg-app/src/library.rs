@@ -259,35 +259,10 @@ impl Library {
 
     /// The "Save as preset…" menu of the Properties panel. Returns the name saved.
     pub fn save_menu(&mut self, ui: &mut egui::Ui, plugin: &PluginRef, suggestion: &str) -> Option<String> {
-        // Just opened: the name of the transition is proposed, selected, ready to be typed over.
-        let frame = ui.ctx().cumulative_frame_nr();
-        let fresh = self.menu_frame + 1 < frame;
-        self.menu_frame = frame;
-        if fresh {
-            self.draft = suggestion.to_owned();
-        }
-        ui.label(tr!("Name of the preset:"));
-        let output = egui::TextEdit::singleline(&mut self.draft).desired_width(180.0).show(ui);
-        if fresh {
-            output.response.request_focus();
-            let mut state = output.state.clone();
-            let all = egui::text_selection::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(self.draft.chars().count()));
-            state.cursor.set_char_range(Some(all));
-            state.store(ui.ctx(), output.response.id);
-        }
-        let edit = output.response;
-        let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        let name = self.draft.trim().to_owned();
-        if self.presets.iter().any(|p| p.name == name) {
-            ui.label(theme::warning(tr!("A preset of this name exists: it will be replaced")));
-        }
-        let save = ui.add_enabled(!name.is_empty(), egui::Button::new(tr!("Save"))).clicked() || (enter && !name.is_empty());
-        if save {
-            self.add_preset(&name, plugin);
-            ui.close();
-            return Some(name);
-        }
-        None
+        let presets = &self.presets;
+        let name = theme::name_menu(ui, &mut self.draft, &mut self.menu_frame, suggestion, |name| presets.iter().any(|p| p.name == name))?;
+        self.add_preset(&name, plugin);
+        Some(name)
     }
 
     /// Takes the thumbnails computed since the last frame (those made from other pictures than

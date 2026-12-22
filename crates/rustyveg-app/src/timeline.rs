@@ -155,6 +155,15 @@ fn event_icons(x0: f32, x1: f32, top: f32) -> Option<[Rect; 3]> {
     Some([fx.translate(step * 2.0), fx.translate(step), fx])
 }
 
+/// Which `icons` of an event show: all of them beside a `name` that is whole, or under the mouse
+/// (`hot`); otherwise only those that say something (`lit`), and the name takes the rest. They keep
+/// their place, and answer to a click all the same. `left`: visible edge of the event.
+fn icons_shown<const N: usize>(painter: &egui::Painter, icons: [Rect; N], lit: [bool; N], left: f32, name: &str, hot: bool) -> [Option<Rect>; N] {
+    let width = painter.layout_no_wrap(name.to_owned(), theme::font(theme::SMALL), TEXT).size().x;
+    let all = hot || left + 6.0 + width + 4.0 <= icons[0].left();
+    std::array::from_fn(|i| (all || lit[i]).then_some(icons[i]))
+}
+
 /// Vertical band where a track's velocity envelope is drawn.
 fn vel_band(row: &Row) -> (f32, f32) {
     (row.top + STRIP_H + 6.0, row.top + row.height - 8.0)
@@ -1592,7 +1601,11 @@ impl Timeline {
                         painter.rect_filled(Rect::from_min_max(r.min, pos2(r.right(), r.top() + STRIP_H)), egui::CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, strip);
                         // Color, Pan/Crop and effects icons at the top right; the name stops before them.
                         let edge = open_right.min(clip.right());
-                        let marks = event_icons(x0.max(clip.left()), edge, r.top()).filter(|_| self.show_buttons);
+                        let name = project.media_item(e.media).map_or("?", |m| m.name.as_str());
+                        let lit = [e.grade.as_ref().is_some_and(|g| g.enabled && !g.is_neutral()), e.pan_crop.is_some(), !e.fx.is_empty()];
+                        let marks = event_icons(x0.max(clip.left()), edge, r.top())
+                            .filter(|_| self.show_buttons)
+                            .map(|icons| icons_shown(painter, icons, lit, x0.max(clip.left()), name, zone_of(e.id).is_some()));
                         let mut more = Vec::new();
                         if (e.playback_rate - 1.0).abs() > 1e-6 {
                             more.push(format!("×{:.2}", e.playback_rate));
@@ -1604,8 +1617,7 @@ impl Timeline {
                         if marks.is_none() && !e.fx.is_empty() {
                             more.push("fx".to_owned());
                         }
-                        let name = project.media_item(e.media).map_or("?", |m| m.name.as_str());
-                        clip_name(painter, r, marks.map_or(edge, |[c, _, _]| c.left()), name, &more.join("  "), sel);
+                        clip_name(painter, r, marks.iter().flatten().flatten().next().map_or(edge, |first| first.left()), name, &more.join("  "), sel);
                         let fade_name = |t: &Option<PluginRef>| t.as_ref().and_then(|t| st.rt.registry.transition(&t.plugin)).map(|t| tr(t.info().name));
                         let names = [fade_name(&e.fade_in_transition), fade_name(&e.fade_out_transition)];
                         self.paint_fades(painter, r, e.fade_in, e.fade_out, zone_of(e.id), edge_spot(spot, e.id), names);
@@ -1615,9 +1627,15 @@ impl Timeline {
                         }
                         if let Some([color, pan_crop, fx]) = marks {
                             let zone = zone_of(e.id);
-                            icon_color(painter, color, e.grade.as_ref().is_some_and(|g| g.enabled && !g.is_neutral()), zone == Some(Zone::ColorIcon));
-                            icon_pan_crop(painter, pan_crop, e.pan_crop.is_some(), zone == Some(Zone::PanCropIcon));
-                            icon_fx(painter, fx, !e.fx.is_empty(), zone == Some(Zone::FxIcon));
+                            if let Some(r) = color {
+                                icon_color(painter, r, lit[0], zone == Some(Zone::ColorIcon));
+                            }
+                            if let Some(r) = pan_crop {
+                                icon_pan_crop(painter, r, lit[1], zone == Some(Zone::PanCropIcon));
+                            }
+                            if let Some(r) = fx {
+                                icon_fx(painter, r, lit[2], zone == Some(Zone::FxIcon));
+                            }
                         }
                         painter.rect_stroke(r, 3.0, if sel { Stroke::new(2.0, theme::BRIGHT) } else { Stroke::new(1.0, theme::BG) }, StrokeKind::Inside);
                     }
@@ -1686,7 +1704,10 @@ impl Timeline {
                         }
                         // The effects icon at the top right; the name stops before it.
                         let edge = open_right.min(clip.right());
-                        let fx_icon = event_icons(x0.max(clip.left()), edge, r.top()).filter(|_| self.show_buttons).map(|[_, _, fx]| fx);
+                        let name = project.media_item(e.media).map_or("?", |m| m.name.as_str());
+                        let fx_icon = event_icons(x0.max(clip.left()), edge, r.top())
+                            .filter(|_| self.show_buttons)
+                            .and_then(|[_, _, fx]| icons_shown(painter, [fx], [!e.fx.is_empty()], x0.max(clip.left()), name, zone_of(e.id).is_some())[0]);
                         let mut more = Vec::new();
                         if (e.playback_rate - 1.0).abs() > 1e-6 {
                             more.push(format!("×{:.2}", e.playback_rate));
@@ -1697,7 +1718,6 @@ impl Timeline {
                         if fx_icon.is_none() && !e.fx.is_empty() {
                             more.push("fx".to_owned());
                         }
-                        let name = project.media_item(e.media).map_or("?", |m| m.name.as_str());
                         clip_name(painter, r, fx_icon.map_or(edge, |fx| fx.left()), name, &more.join("  "), sel);
                         if let Some(fx) = fx_icon {
                             icon_fx(painter, fx, !e.fx.is_empty(), zone_of(e.id) == Some(Zone::FxIcon));
@@ -4289,6 +4309,21 @@ fn peaks_of(src: &dyn rveg_audio::AudioSource, total: usize) -> Vec<[f32; 2]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_icons_of_a_clip_give_way_to_its_name() {
+        let ctx = egui::Context::default();
+        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let icons = event_icons(0.0, 130.0, 0.0).expect("wide enough");
+            let shown = |lit, name, hot| icons_shown(ui.painter(), icons, lit, 0.0, name, hot).map(|r| r.is_some());
+            let long = "A name too long for its clip";
+            assert_eq!(shown([false; 3], "Clip", false), [true; 3]);
+            assert_eq!(shown([false; 3], long, false), [false; 3]);
+            // What says something stays, and the mouse brings all of them back, where they were.
+            assert_eq!(shown([false, false, true], long, false), [false, false, true]);
+            assert_eq!(icons_shown(ui.painter(), icons, [false; 3], 0.0, long, true), icons.map(Some));
+        });
+    }
 
     #[test]
     fn track_envelope_heights_round_trip_and_snap() {

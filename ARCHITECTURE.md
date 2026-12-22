@@ -1160,9 +1160,18 @@ shades, text sizes or spacing.
   are cut with "…", never drawn over their neighbor; where there is no room, a button keeps only its
   icon, a choice goes on two rows, a low mixer drops the name under the pan and keeps the faders.
   Thin lines fall on whole pixels.
+- **What is used most is in sight without scrolling.** In the Color panel, what is graded, the modes
+  and the four wheels fit in the default layout of a 1680 × 1000 window: the buttons of a section
+  are in its heading, the source and the looks are folded with what they are set to on the right,
+  and the wheels carry their buttons in the corners the discs leave free.
+- **A button looks like one.** What can be pressed has a frame, on or off; only the icon buttons are
+  flat, and they are always icons. The values of the settings have one width, so that the keyframe
+  buttons after them stay in line. The bar under the preview shows the size and the rate of the
+  picture; the time a frame took is on hover.
 - The timeline follows the same rules: the names of the clips stay in view when their start is
-  scrolled away, the icons of a clip are quiet until the mouse is over it, and fades and crossfades
-  never cover the names.
+  scrolled away, the icons of a clip are quiet until the mouse is over it and give way to a name
+  they would cut (those that say something, like "fx" on a clip that has effects, stay), and fades
+  and crossfades never cover the names.
 
 Checked by captures of the whole window, from 1200 × 800 to 2560 × 1360, in several languages
 (German and Russian for the length of the words, Japanese for the characters).

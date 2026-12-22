@@ -791,10 +791,11 @@ impl Dock {
             win = if f.place { win.current_pos(f.pos) } else { win.default_pos(f.pos) };
             f.place = false;
             let resp = win.show(ctx, |ui| {
-                open = !theme::window_head(ui, tab.icon(), tab.title(), true);
-                ui.horizontal(|ui| {
+                let dock = icons::with(icons::GRIP, tr!("Dock"));
+                let width = theme::button_width(ui, &dock) + 2.0;
+                open = !theme::window_head_with(ui, tab.icon(), tab.title(), true, width, |ui| {
                     let grip = ui
-                        .add(egui::Button::new(icons::with(icons::GRIP, tr!("Dock"))).sense(Sense::click_and_drag()))
+                        .add(egui::Button::new(dock).sense(Sense::click_and_drag()))
                         .on_hover_text(tr!("Drag onto a column (or an edge of the preview) to dock this panel; click: options"));
                     if grip.drag_started() {
                         self.dragging = Some(tab);

@@ -197,16 +197,12 @@ fn wheel_ui(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Envelope<Wheel>
     let mut w = env.value_at(t);
     ui.vertical(|ui| {
         ui.set_width(size);
-        ui.horizontal(|ui| {
-            ui.label(theme::strong(label)).on_hover_text(tip);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if theme::tool(ui, icons::RESET, tr!("Reset wheel")).clicked() {
-                    w = Wheel::ZERO;
-                    changed = true;
-                }
-                changed |= key_buttons(ui, env, t, rate);
-            });
-        });
+        ui.spacing_mut().item_spacing.y = 3.0;
+        let (name, resp) = ui.allocate_exact_size(vec2(size, 18.0), Sense::hover());
+        let text = theme::cut(ui.painter(), label, theme::bold(12.5), theme::TEXT, size);
+        let hint = if text.elided { format!("{label}\n{tip}") } else { tip.to_owned() };
+        ui.painter().galley(name.center() - text.size() / 2.0, text, theme::TEXT);
+        resp.on_hover_text(hint);
         let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::click_and_drag());
         let c = rect.center();
         let r = size * 0.5 - 2.0;
@@ -236,6 +232,29 @@ fn wheel_ui(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Envelope<Wheel>
         ui.painter().line_segment([c, puck], Stroke::new(1.0, Color32::from_white_alpha(120)));
         ui.painter().circle(puck, 5.0, ring_color(w.x, w.y), Stroke::new(1.5, Color32::WHITE));
         resp.on_hover_text(tr!("Drag: shift the color (Ctrl: fine adjustment) · double-click: center"));
+        // In the corners the disc leaves free: the keyframes above, back to the center below.
+        let corner = |x: f32, y: f32, icon: &str, color: Color32, tip: &str| {
+            let place = Rect::from_center_size(pos2(x, y), vec2(18.0, 18.0));
+            let r = ui.interact(place, ui.scope_id().with(("wheel corner", label, icon)), Sense::click());
+            ui.painter().text(place.center(), egui::Align2::CENTER_CENTER, icon, theme::font(12.0), if r.hovered() { theme::BRIGHT } else { color });
+            r.on_hover_text(tip).clicked()
+        };
+        let edges = rect.shrink(7.0);
+        let (n, tol) = (env.keys().len(), half_frame(rate));
+        let on = n > 1 && env.keys().iter().any(|k| (k.time - t).0.abs() <= tol.0);
+        let mut animated = false;
+        if corner(edges.right(), edges.top(), if on { icons::KEY } else { icons::KEY_OUTLINE }, if on { theme::MARK } else { theme::DIM }, tr!("Keyframe at the cursor (animate this setting)")) {
+            edit::add_key_keeping_value(env, t);
+            animated = true;
+        }
+        if n > 1 && corner(edges.left(), edges.top(), icons::CLOSE, theme::DIM, &trn!("{n} keyframe — remove the animation (keep the current value)", "{n} keyframes — remove the animation (keep the current value)", n)) {
+            *env = Envelope::constant(env.value_at(t));
+            animated = true;
+        }
+        if corner(edges.right(), edges.bottom(), icons::RESET, if w == Wheel::ZERO { theme::FAINT } else { theme::DIM }, tr!("Reset wheel")) {
+            w = Wheel::ZERO;
+            changed = true;
+        }
         ui.horizontal(|ui| {
             ui.spacing_mut().interact_size.x = 46.0;
             ui.spacing_mut().slider_width = size - 46.0 - ui.spacing().item_spacing.x;
@@ -250,6 +269,7 @@ fn wheel_ui(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Envelope<Wheel>
         if changed {
             set_at(env, t, half_frame(rate), w);
         }
+        changed |= animated;
     });
     changed
 }
@@ -427,25 +447,44 @@ impl ColorPanel {
     pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State) {
         let target = color_target(st);
         let track = track_of(&st.doc.project, target);
-        ui.horizontal(|ui| {
-            ui.label(theme::note(tr!("Grade:")));
-            let mut options = vec![(0, tr!("Clip"), tr!("The selected clip, otherwise the one under the cursor"))];
-            if track.is_some() {
-                options.push((1, tr!("Track"), tr!("The clip's whole video track")));
-            }
-            options.push((2, tr!("Output"), tr!("The final image, all tracks included")));
-            let mut shown = match target {
-                Some(FxTarget::VideoTrack(_)) => 1,
-                Some(FxTarget::VideoOutput) => 2,
-                _ => 0,
+        let mut options = vec![(0, tr!("Clip"), tr!("The selected clip, otherwise the one under the cursor"))];
+        if track.is_some() {
+            options.push((1, tr!("Track"), tr!("The clip's whole video track")));
+        }
+        options.push((2, tr!("Output"), tr!("The final image, all tracks included")));
+        let mut shown = match target {
+            Some(FxTarget::VideoTrack(_)) => 1,
+            Some(FxTarget::VideoOutput) => 2,
+            _ => 0,
+        };
+        // What is graded, then the choice of what to grade: on one row when the name has room.
+        let name = target.map(|t| {
+            let about = match grade_of(&st.doc.project, t) {
+                Some(g) if !g.enabled => tr!("disabled"),
+                Some(g) if !g.is_neutral() => tr!("graded"),
+                _ => tr!("neutral"),
             };
-            if theme::choice(ui, &mut shown, &options) {
-                st.color_target = [None, track.map(FxTarget::VideoTrack), Some(FxTarget::VideoOutput)][shown];
-                if shown == 0 {
-                    st.selected_track = None;
-                }
-            }
+            (title(st, t), about)
         });
+        let beside = ui.available_width() - theme::choice_width(ui, &options) - ui.spacing().item_spacing.x - 4.0;
+        if let Some((name, about)) = name.as_ref().filter(|_| beside < 130.0) {
+            theme::title(ui, icons::PALETTE, name, about);
+        }
+        // Tight rows: the wheels are in sight without scrolling.
+        ui.spacing_mut().item_spacing.y = 3.0;
+        let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::hover());
+        let mut left = row.left();
+        if let Some((name, about)) = name.as_ref().filter(|_| beside >= 130.0) {
+            theme::title(&mut ui.new_child(egui::UiBuilder::new().max_rect(row.with_max_x(row.left() + beside))), icons::PALETTE, name, about);
+            left = row.right() - theme::choice_width(ui, &options);
+        }
+        let place = Rect::from_min_max(pos2(left, row.center().y - theme::ROW / 2.0), pos2(row.right(), row.center().y + theme::ROW / 2.0));
+        if theme::choice(&mut ui.new_child(egui::UiBuilder::new().max_rect(place)), &mut shown, &options) {
+            st.color_target = [None, track.map(FxTarget::VideoTrack), Some(FxTarget::VideoOutput)][shown];
+            if shown == 0 {
+                st.selected_track = None;
+            }
+        }
         let Some(target) = target else {
             theme::empty(ui, icons::PALETTE, tr!("Put the cursor on a video clip (or select one): its grade shows here."));
             return;
@@ -463,54 +502,55 @@ impl ColorPanel {
         let mut live: Option<&'static str> = None;
         let mut step: Option<(&'static str, Option<Grade>)> = None;
 
-        let about = match &existing {
-            Some(g) if !g.enabled => tr!("disabled"),
-            Some(g) if !g.is_neutral() => tr!("graded"),
-            _ => tr!("neutral"),
-        };
-        theme::title(ui, icons::PALETTE, &title(st, target), about);
         theme::flow(ui, |ui| {
             if ui.checkbox(&mut g.enabled, tr!("Enabled")).on_hover_text(tr!("Turn off to see the clip without its grade")).changed() {
                 live = Some(n_("Enable grade"));
             }
+            // The modes by their names, or by their icons alone where all this would not fit.
+            let names = [icons::with(icons::COMPARE, tr!("Before / after")), icons::with(icons::ZEBRA, tr!("Zebras"))];
+            let named = names.iter().map(|n| theme::button_width(ui, n) + 6.0).sum::<f32>() + 5.0 * 26.0 + 8.0 <= ui.available_width();
+            let mode = |ui: &mut egui::Ui, icon: &str, name: &str, on: bool, tip: &str| if named { theme::switch(ui, icon, name, on).on_hover_text(tip) } else { theme::toggle(ui, icon, on, format!("{name}\n{tip}")) };
             let compare = st.compare.is_some() && st.compare_ref.is_none();
-            if theme::switch(ui, icons::COMPARE, tr!("Before / after"), compare).on_hover_text(tr!("Splits the preview: left without the grade, right with it. Drag the divider.")).clicked() {
+            if mode(ui, icons::COMPARE, tr!("Before / after"), compare, tr!("Splits the preview: left without the grade, right with it. Drag the divider.")).clicked() {
                 st.compare_ref = None;
                 st.compare = (!compare).then_some(st.compare.unwrap_or(0.5));
             }
-            ui.toggle_value(&mut st.zebra, tr!("Zebras")).on_hover_text(tr!("Stripes over clipped highlights"));
-            if ui.button(tr!("Scopes")).on_hover_text(tr!("Waveform, parade, vectorscope, histogram (Ctrl+Shift+O)")).clicked() {
-                st.show_tab(crate::dock::Tab::Scopes);
+            if mode(ui, icons::ZEBRA, tr!("Zebras"), st.zebra, tr!("Stripes over clipped highlights")).clicked() {
+                st.zebra ^= true;
             }
-            if ui.button(icons::with(icons::CAMERA, tr!("Gallery"))).on_hover_text(tr!("Captures the preview into the gallery, with this grade (Ctrl+Alt+G): to compare other shots with it and match them")).clicked() {
-                st.gallery_requests.push(crate::gallery::GalleryRequest::Capture);
-                st.show_tab(crate::dock::Tab::Gallery);
-            }
-        });
-        theme::flow(ui, |ui| {
-            if ui.add_enabled(existing.is_some(), egui::Button::new(tr!("Copy"))).on_hover_text(tr!("Copy this grade")).clicked() {
+            ui.add_space(2.0);
+            ui.spacing_mut().item_spacing.x = 2.0;
+            if theme::tool_if(ui, existing.is_some(), icons::COPY, false, tr!("Copy this grade")).clicked() {
                 st.grade_clipboard = existing.clone();
                 st.status = tr!("Grade copied: “Paste” it on another clip, or on the whole selection.").into();
             }
-            let clip = st.grade_clipboard.clone();
-            if ui.add_enabled(clip.is_some(), egui::Button::new(tr!("Paste"))).clicked() {
-                step = Some((n_("Paste grade"), clip.clone()));
+            if theme::tool_if(ui, st.grade_clipboard.is_some(), icons::PASTE, false, tr!("Paste grade")).clicked() {
+                step = Some((n_("Paste grade"), st.grade_clipboard.clone()));
             }
-            let selected: Vec<_> = st.selection.iter().copied().filter(|id| edit::video_event(&st.doc.project, *id).is_some()).collect();
-            if selected.len() > 1 && ui.add_enabled(clip.is_some(), egui::Button::new(trn!("Paste on {n} clip", "Paste on the {n} clips", selected.len()))).clicked() {
-                st.doc.edit(n_("Paste grade"), |p| {
-                    for id in &selected {
-                        if let Some(e) = edit::video_event_mut(p, *id) {
-                            e.grade = clip.clone();
-                        }
-                    }
-                });
-                st.status = trn!("Grade pasted on {n} clip.", "Grade pasted on {n} clips.", selected.len());
-            }
-            if ui.add_enabled(existing.is_some(), egui::Button::new(tr!("Reset"))).on_hover_text(tr!("Remove the whole grade")).clicked() {
+            if theme::tool_if(ui, existing.is_some(), icons::RESET, false, tr!("Remove the whole grade")).clicked() {
                 step = Some((n_("Reset grade"), None));
             }
+            if theme::tool(ui, icons::CAMERA, tr!("Captures the preview into the gallery, with this grade (Ctrl+Alt+G): to compare other shots with it and match them")).clicked() {
+                st.gallery_requests.push(crate::gallery::GalleryRequest::Capture);
+                st.show_tab(crate::dock::Tab::Gallery);
+            }
+            if theme::tool(ui, icons::BEAT, tr!("Waveform, parade, vectorscope, histogram (Ctrl+Shift+O)")).clicked() {
+                st.show_tab(crate::dock::Tab::Scopes);
+            }
         });
+        let selected: Vec<_> = st.selection.iter().copied().filter(|id| edit::video_event(&st.doc.project, *id).is_some()).collect();
+        if let Some(clip) = st.grade_clipboard.clone().filter(|_| selected.len() > 1)
+            && ui.button(icons::with(icons::PASTE, trn!("Paste on {n} clip", "Paste on the {n} clips", selected.len()))).clicked()
+        {
+            st.doc.edit(n_("Paste grade"), |p| {
+                for id in &selected {
+                    if let Some(e) = edit::video_event_mut(p, *id) {
+                        e.grade = Some(clip.clone());
+                    }
+                }
+            });
+            st.status = trn!("Grade pasted on {n} clip.", "Grade pasted on {n} clips.", selected.len());
+        }
 
         // Layers.
         if let Some(label) = layers_ui::stack(ui, st, &mut g, t, rate) {
@@ -527,12 +567,12 @@ impl ColorPanel {
         }
 
         // Input (primary correction only: a layer reads the already interpreted image).
+        let space = if g.input == ColorSpace::Auto { tr!("Automatic ({space})", space = g.input.resolve(detected).short()) } else { g.input.label().to_owned() };
         if layer.is_none()
-            && theme::fold(ui, "color source", tr!("Source"), None, matches!(target, FxTarget::Event(_))) {
+            && theme::fold(ui, "color source", tr!("Source"), Some(&space), false) {
                 theme::grid(ui, "couleur_source", |ui| {
                     theme::name(ui, tr!("Color space")).on_hover_text(tr!("How to read the source: standard video, HDR, or your camera's log"));
-                    let shown = if g.input == ColorSpace::Auto { tr!("Automatic ({space})", space = g.input.resolve(detected).short()) } else { g.input.label().to_owned() };
-                    theme::combo("couleur_espace").selected_text(shown).width(200.0).show_ui(ui, |ui| {
+                    theme::combo("couleur_espace").selected_text(&space).width(200.0).show_ui(ui, |ui| {
                         for cs in ColorSpace::ALL {
                             if ui.selectable_value(&mut g.input, cs, cs.label()).changed() {
                                 live = Some(n_("Source color space"));
@@ -563,19 +603,16 @@ impl ColorPanel {
         };
 
         // Wheels.
-        if theme::fold(ui, "wheels", tr!("Wheels"), None, true) {
-            theme::choice(
-                ui,
-                &mut self.log_wheels,
-                &[
-                    (false, rveg_core::i18n::trc("wheels", "Primary"), tr!("Lift (blacks), gamma (midtones), gain (whites), offset (everything)")),
-                    (true, tr!("Log"), tr!("Shadows, midtones and highlights, over adjustable ranges")),
-                ],
-            );
-            // Two by two, or all four side by side in a wide panel.
-            let across = if ui.available_width() >= 560.0 { 4 } else { 2 };
-            let gap = 16.0;
-            let size = ((ui.available_width() - gap * (across - 1) as f32) / across as f32).floor().clamp(90.0, 170.0);
+        let kinds = [
+            (false, rveg_core::i18n::trc("wheels", "Primary"), tr!("Lift (blacks), gamma (midtones), gain (whites), offset (everything)")),
+            (true, tr!("Log"), tr!("Shadows, midtones and highlights, over adjustable ranges")),
+        ];
+        let log = &mut self.log_wheels;
+        if theme::fold_with(ui, "wheels", tr!("Wheels"), true, theme::choice_width(ui, &kinds), |ui| _ = theme::choice(ui, log, &kinds)) {
+            // All four side by side, or two by two in a narrow panel.
+            let across = if ui.available_width() >= 420.0 { 4 } else { 2 };
+            let gap = 12.0;
+            let size = ((ui.available_width() - gap * (across - 1) as f32) / across as f32).floor().clamp(90.0, 150.0);
             let wheels: [(&str, &str, &str, &mut Envelope<Wheel>); 4] = if self.log_wheels {
                 [
                     ("ombres", tr!("Shadows"), tr!("Only the shadows (below the low range)"), &mut c.shadows),
@@ -601,7 +638,7 @@ impl ColorPanel {
                         }
                     }
                 });
-                ui.add_space(4.0);
+                ui.add_space(2.0);
             }
             if self.log_wheels {
                 for (name, value, range) in [(tr!("Low range"), &mut c.low_range, 0.1..=0.5), (tr!("High range"), &mut c.high_range, 0.35..=0.75)] {
