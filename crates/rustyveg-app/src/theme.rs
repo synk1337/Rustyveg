@@ -496,6 +496,15 @@ pub fn beside(ui: &Ui, buttons: usize) -> f32 {
     ui.available_width() - buttons as f32 * (26.0 + ui.spacing().item_spacing.x)
 }
 
+/// Things side by side, on several rows where there is no room: each stays whole, its text on one
+/// line.
+pub fn flow<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
+    ui.horizontal_wrapped(|ui| {
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+        contents(ui)
+    })
+}
+
 /// The width of a button with this text.
 pub fn button_width(ui: &Ui, text: &str) -> f32 {
     ui.painter().layout_no_wrap(text.to_owned(), font(BODY), TEXT).size().x + 2.0 * ui.spacing().button_padding.x

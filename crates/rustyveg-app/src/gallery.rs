@@ -329,7 +329,7 @@ impl Gallery {
     /// Contents of the panel.
     pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State) {
         let ctx = ui.ctx().clone();
-        ui.horizontal_wrapped(|ui| {
+        theme::flow(ui, |ui| {
             if ui.button(icons::with(icons::CAMERA, tr!("Capture preview"))).on_hover_text(tr!("Adds the frame at the cursor, with the clip's grade (Ctrl+Alt+G)")).clicked() {
                 st.gallery_requests.push(GalleryRequest::Capture);
             }
@@ -396,7 +396,7 @@ impl Gallery {
             theme::section(ui, &s.label);
             theme::line(ui, theme::note(&s.origin));
             let compared = st.compare_ref.as_ref().is_some_and(|c| c.id == s.id);
-            ui.horizontal_wrapped(|ui| {
+            theme::flow(ui, |ui| {
                 if let Some(a) = actions(ui, s, st, compared) {
                     action = Some((i, a));
                 }

@@ -175,7 +175,7 @@ impl PanCropEditor {
         let fit = |rotation: f64| CropRect::fit_turned(sw, sh, out_aspect, rotation);
 
         // ---- Toolbar ----
-        ui.horizontal_wrapped(|ui| {
+        theme::flow(ui, |ui| {
             if ui.button(tr!("Fit to output")).on_hover_text(tr!("The whole source visible, with bars if needed")).clicked() {
                 ch.rect = Some(fit(rect.rotation));
             }
@@ -193,7 +193,7 @@ impl PanCropEditor {
                 ch.pc = Some(p);
             }
         });
-        ui.horizontal_wrapped(|ui| {
+        theme::flow(ui, |ui| {
             let mut r = rect;
             let mut c = false;
             ui.label(tr!("Center"));
@@ -426,7 +426,7 @@ impl PanCropEditor {
         ui.add_space(4.0);
         self.timeline(ui, id, e, &pc, local, rate, &mut ch);
         let rule = trn!("{n} keyframe · changing the frame creates a key at the cursor", "{n} keyframes · changing the frame creates a key at the cursor", keys.len());
-        let row = ui.horizontal_wrapped(|ui| {
+        let row = theme::flow(ui, |ui| {
             if ui.add_enabled(at_cursor.is_none(), egui::Button::new(icons::with(icons::KEY, tr!("Keyframe at cursor")))).on_hover_text(&rule).on_disabled_hover_text(&rule).clicked() {
                 let mut p = pc.clone();
                 edit::add_key_keeping_value(&mut p.frame, local);

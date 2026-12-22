@@ -1142,7 +1142,7 @@ impl App {
             }
             for section in Section::ALL {
                 theme::section(ui, section.title());
-                egui::Grid::new(section.title()).num_columns(2).striped(true).min_col_width(190.0).show(ui, |ui| {
+                egui::Grid::new(section.title()).num_columns(2).striped(true).min_col_width(190.0).max_col_width((ui.available_width() - 200.0).max(190.0)).show(ui, |ui| {
                     let mut seen: Vec<Cmd> = Vec::new();
                     for &(_, cmd) in BINDINGS {
                         if cmd.section() != section || seen.contains(&cmd) || matches!(cmd, Cmd::GoToMarker(n) if n != 1) {

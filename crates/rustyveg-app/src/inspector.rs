@@ -332,7 +332,7 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
         changed = true;
     }
     ui.add_space(3.0);
-    ui.horizontal_wrapped(|ui| {
+    theme::flow(ui, |ui| {
         ui.menu_button(icons::with(icons::PLUS, tr!("Add effect")), |ui| {
             for info in infos {
                 if ui.button(format!("{}  ·  {}", i18n::tr(info.name), i18n::tr(info.category))).clicked() {
@@ -363,14 +363,13 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
             chain.extend(tools.clipboard.iter().cloned());
             changed = true;
         }
-        ui.add_enabled_ui(n > 0, |ui| {
-            ui.menu_button(tr!("Save as preset…"), |ui| {
-                if let Some(saved) = tools.library.save_menu(ui, chain, &preset_suggestion(registry, chain)) {
-                    *tools.status = tr!("Preset “{name}” saved in the Video FX library", name = saved);
-                }
-            })
-            .response
-            .on_hover_text(tr!("All these effects, in this order and with these settings, become a tile of the Video FX library"));
+        // A menu under a plain button: in a part of its own (`add_enabled_ui`), it would not go to the
+        // next row.
+        let save = ui.add_enabled(n > 0, egui::Button::new(tr!("Save as preset…"))).on_hover_text(tr!("All these effects, in this order and with these settings, become a tile of the Video FX library"));
+        egui::Popup::menu(&save).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+            if let Some(saved) = tools.library.save_menu(ui, chain, &preset_suggestion(registry, chain)) {
+                *tools.status = tr!("Preset “{name}” saved in the Video FX library", name = saved);
+            }
         });
     });
     changed
@@ -692,7 +691,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         match &mut e.velocity {
             None => {
                 ui.label(theme::note(tr!("Speed up, slow down, freeze or reverse time in the event (−100% to 1000%).")));
-                ui.horizontal_wrapped(|ui| {
+                theme::flow(ui, |ui| {
                     if ui.button(tr!("Add envelope")).clicked() {
                         e.velocity = Some(Envelope::constant(1.0));
                         changed = Some(n_("Velocity envelope"));

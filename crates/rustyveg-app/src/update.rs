@@ -726,7 +726,7 @@ impl Updater {
                             }
                         }
                         _ => {
-                            ui.horizontal_wrapped(|ui| {
+                            theme::flow(ui, |ui| {
                                 if installed() && r.installer.is_some() && r.sums.is_some() {
                                     if theme::main_button(ui, true, tr("Update")).on_hover_text(tr("Downloads the installer, verifies its checksum, then installs it")).clicked() {
                                         next = Some(Phase::Downloading(r.clone()));

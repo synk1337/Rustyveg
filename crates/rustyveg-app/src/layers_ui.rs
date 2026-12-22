@@ -120,7 +120,7 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
         st.color_window = None;
     }
     ui.add_space(2.0);
-    ui.horizontal_wrapped(|ui| {
+    theme::flow(ui, |ui| {
         let mut add = |st: &mut State, layer: Layer| {
             g.layers.push(layer);
             st.color_layer = g.layers.len();
@@ -388,7 +388,7 @@ fn qualifier_ui(ui: &mut egui::Ui, st: &mut State, q: &mut Qualifier, remove: &m
             *remove |= theme::tool(ui, icons::CLOSE, tr!("Remove qualifier")).clicked();
         });
     });
-    ui.horizontal_wrapped(|ui| {
+    theme::flow(ui, |ui| {
         for (extend, icon, text, tip) in [(false, icons::PIPETTE, tr!("Eyedropper"), tr!("Click the color to isolate in the preview")), (true, icons::PLUS, tr!("Extend"), tr!("Click another shade to add to the selection"))] {
             let on = st.pick == Some(Pick::Qualifier { extend });
             if theme::switch(ui, icon, text, on).on_hover_text(tip).clicked() {
@@ -461,7 +461,7 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
     if !cx.effect {
         ui.label(theme::strong(tr!("Windows"))).on_hover_text(tr!("Limit the correction to an area; several windows add up"));
     }
-    ui.horizontal_wrapped(|ui| {
+    theme::flow(ui, |ui| {
         for kind in WindowKind::ALL {
             let tip = match (kind, cx.effect) {
                 (WindowKind::Ellipse, false) => tr!("A face, an object: the inside is corrected"),
@@ -511,7 +511,7 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
             let soft_max = if w.kind == WindowKind::Gradient { 2.0 } else { 0.6 };
             plain_row(ui, tr!("Softness"), tr!("Width of the soft edge (fraction of the frame height)"), &mut s.soft, 0.0..=soft_max, if w.kind == WindowKind::Gradient { 0.5 } else { 0.08 }, 2);
             if theme::subfold(ui, ("window position", i), tr!("Exact position"), false) {
-                ui.horizontal_wrapped(|ui| {
+                theme::flow(ui, |ui| {
                     let field = |ui: &mut egui::Ui, label: &str, v: &mut f32, speed: f64, suffix: &str| {
                         ui.label(label);
                         ui.add(egui::DragValue::new(v).speed(speed).max_decimals(3).suffix(suffix));

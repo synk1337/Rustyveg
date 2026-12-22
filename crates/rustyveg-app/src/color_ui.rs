@@ -469,7 +469,7 @@ impl ColorPanel {
             _ => tr!("neutral"),
         };
         theme::title(ui, icons::PALETTE, &title(st, target), about);
-        ui.horizontal_wrapped(|ui| {
+        theme::flow(ui, |ui| {
             if ui.checkbox(&mut g.enabled, tr!("Enabled")).on_hover_text(tr!("Turn off to see the clip without its grade")).changed() {
                 live = Some(n_("Enable grade"));
             }
@@ -487,7 +487,7 @@ impl ColorPanel {
                 st.show_tab(crate::dock::Tab::Gallery);
             }
         });
-        ui.horizontal_wrapped(|ui| {
+        theme::flow(ui, |ui| {
             if ui.add_enabled(existing.is_some(), egui::Button::new(tr!("Copy"))).on_hover_text(tr!("Copy this grade")).clicked() {
                 st.grade_clipboard = existing.clone();
                 st.status = tr!("Grade copied: “Paste” it on another clip, or on the whole selection.").into();
@@ -664,7 +664,7 @@ impl ColorPanel {
             if curve_ui(ui, self.curve, self.curve.points_mut(&mut c.curves)) {
                 live = Some(n_("Curve"));
             }
-            ui.horizontal_wrapped(|ui| {
+            theme::flow(ui, |ui| {
                 if ui.add_enabled(!self.curve.points(&c.curves).is_empty(), egui::Button::new(tr!("Neutral curve"))).clicked() {
                     self.curve.points_mut(&mut c.curves).clear();
                     live = Some(n_("Neutral curve"));

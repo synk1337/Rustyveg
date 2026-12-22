@@ -228,7 +228,7 @@ impl Scopes {
     /// `signal`: in HDR, the signal of the displayed frame (see the module header).
     pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State, image: Option<(u64, &ColorImage)>, signal: Option<&ColorImage>) {
         let hdr = st.doc.project.settings.hdr;
-        ui.horizontal_wrapped(|ui| {
+        theme::flow(ui, |ui| {
             theme::choice(ui, &mut self.mode, &ScopeMode::ALL.map(|m| (m, m.label(), "")));
             let hint = if hdr.is_some() { tr!("Hatching in the preview over what reaches the HDR peak (clipped on export)") } else { tr!("Hatching in the preview over clipped highlights (≥ 98%)") };
             ui.toggle_value(&mut st.zebra, tr!("Zebras")).on_hover_text(hint);

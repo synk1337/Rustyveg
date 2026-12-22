@@ -155,7 +155,7 @@ pub fn section(ui: &mut egui::Ui, job: &mut Stabilizing, e: &mut VideoEvent) -> 
     let before = s.clone();
     let mut again = false;
     let mut remove = false;
-    ui.horizontal_wrapped(|ui| {
+    theme::flow(ui, |ui| {
         ui.checkbox(&mut s.enabled, tr!("Stabilize")).on_hover_text(tr!("Compare with the shaky clip"));
         let modes = StabilizeMode::ALL.map(|mode| {
             let tip = match mode {
@@ -193,7 +193,7 @@ pub fn section(ui: &mut egui::Ui, job: &mut Stabilizing, e: &mut VideoEvent) -> 
             ui.label(theme::warning(tr!("Too shaky to hide the edges at all times: they show now and then. Shorten the smoothing, or stop correcting the rotation.")));
         }
     });
-    ui.horizontal_wrapped(|ui| {
+    theme::flow(ui, |ui| {
         note(ui, &trn!("{n} frame analyzed.", "{n} frames analyzed.", s.path.len()));
         again = ui.add_enabled(!job.busy(), egui::Button::new(tr!("Analyze again"))).on_hover_text(tr!("After a change of the clip's media or of its length")).clicked();
         remove = ui.button(tr!("Remove")).on_hover_text(tr!("The clip goes back to its shaky camera, and the analysis is forgotten")).clicked();
