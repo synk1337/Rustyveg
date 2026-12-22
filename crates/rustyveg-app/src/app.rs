@@ -1,6 +1,7 @@
 //! Main window: menus, preview and transport, timeline; around them, the dockable panels
 //! (see `dock`).
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -9,6 +10,7 @@ use rveg_core::Time;
 use rveg_core::i18n::{self, n_};
 use rveg_core::{tr, trn};
 use rveg_engine::edit::{self, Kind};
+use rveg_engine::pieces::{self, Piece};
 use rveg_engine::{Document, Id, Project, Quality, Runtime, document};
 use eframe::egui::{self, Color32, Key, Modifiers};
 
@@ -18,11 +20,13 @@ use crate::export_ui::ExportDialog;
 use crate::file_drop::{self, Files};
 use crate::gpu;
 use crate::gallery::{CompareRef, Gallery, GalleryRequest};
+use crate::media_ui;
 use crate::mixer::Mixer;
 use crate::pancrop_ui::PanCropEditor;
 use crate::playback::Playback;
 use crate::preview::Preview;
 use crate::scopes::{self, Scopes};
+use crate::source_viewer::Viewer;
 use crate::timeline::{DropSpot, Timeline, snap_to_frame};
 use crate::tools::{self, Mode, Tool};
 use crate::keys::Cmd;
@@ -34,7 +38,8 @@ mod commands;
 /// What can be dragged from the panels onto the timeline.
 #[derive(Clone, Debug)]
 pub enum Payload {
-    Media(Id),
+    /// Media or pieces of media, with their names: placed one after another.
+    Media(Vec<(String, Piece)>),
     VideoFx(crate::fx_library::Pick),
     AudioFx(crate::audio_library::Pick),
     Sound(crate::sound_library::Pick),
@@ -67,6 +72,15 @@ pub struct State {
     pub selection: Vec<Id>,
     pub selected_track: Option<(Kind, usize)>,
     pub selected_media: Option<Id>,
+    /// In and out points of the media: what is placed of them (saved with the view).
+    pub marks: BTreeMap<Id, (Time, Time)>,
+    /// The "Project media" panel, and the media opened in the source viewer.
+    pub media: crate::media_ui::MediaPanel,
+    pub source: crate::source_viewer::Source,
+    /// The project is playing.
+    pub playing: bool,
+    /// Time that the timeline must bring into view.
+    pub show_time: Option<Time>,
     pub snapping: bool,
     /// Ripple editing (Ctrl+L): what follows an edit shifts along with it.
     pub ripple: edit::Ripple,
@@ -147,7 +161,7 @@ impl State {
     pub(crate) fn new(doc: Document) -> State {
         let rt = runtime_for(&doc);
         // Render region and cursor restored as saved with the project.
-        let view = doc.view;
+        let view = doc.view.clone();
         State {
             rt_revision: doc.revision(),
             doc,
@@ -157,6 +171,11 @@ impl State {
             selection: Vec::new(),
             selected_track: None,
             selected_media: None,
+            marks: view.marks,
+            media: Default::default(),
+            source: Default::default(),
+            playing: false,
+            show_time: None,
             snapping: true,
             ripple: edit::Ripple::Off,
             ripple_scope: edit::Ripple::Tracks,
@@ -359,20 +378,39 @@ pub fn is_audio_file(path: &std::path::Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| AUDIO_EXT.iter().any(|a| e.eq_ignore_ascii_case(a)))
 }
 
+/// Opens the folder of a file, the file selected.
+pub fn show_in_explorer(path: &std::path::Path) {
+    let mut explorer = std::process::Command::new("explorer");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // The path alone in quotes: with the whole option in quotes, a path with spaces is lost.
+        explorer.raw_arg(format!("/select,\"{}\"", path.display()));
+    }
+    #[cfg(not(windows))]
+    explorer.arg(path);
+    let _ = explorer.spawn();
+}
+
+/// A video, image or sound file, by its extension.
+pub fn is_media_file(path: &std::path::Path) -> bool {
+    is_audio_file(path) || path.extension().and_then(|e| e.to_str()).is_some_and(|e| VIDEO_EXT.iter().chain(&IMAGE_EXT).any(|a| e.eq_ignore_ascii_case(a)))
+}
+
 /// Frames per second that the preview computes at most during playback (the screen shows no more).
 const PREVIEW_MAX_FPS: f64 = 120.0;
 
 /// During playback at `speed`, the preview only computes one frame out of `preview_step` (on a
 /// fixed grid, so that the cache and the RAM preview serve from one frame to the next).
-fn preview_step(rate: rveg_core::FrameRate, speed: f64) -> i64 {
+pub(crate) fn preview_step(rate: rveg_core::FrameRate, speed: f64) -> i64 {
     (rate.fps() * speed.abs().max(1.0) / PREVIEW_MAX_FPS).ceil().max(1.0) as i64
 }
 /// Shuttle: maximum speed (repeated L or J) and slow motion (K + J or L).
-const MAX_SHUTTLE: f64 = 8.0;
-const SLOW_SHUTTLE: f64 = 0.25;
+pub(crate) const MAX_SHUTTLE: f64 = 8.0;
+pub(crate) const SLOW_SHUTTLE: f64 = 0.25;
 
 /// Displayed shuttle speed: "×¼", "×2"…
-fn speed_label(speed: f64) -> String {
+pub(crate) fn speed_label(speed: f64) -> String {
     let s = speed.abs();
     if (s - 0.25).abs() < 1e-9 { "×¼".to_owned() } else if (s - 0.5).abs() < 1e-9 { "×½".to_owned() } else { format!("×{s}") }
 }
@@ -457,6 +495,10 @@ pub struct App {
         /// Second output for the Audio FX library's ▶ (opened the first time), and the project
         /// it is playing.
     listener: Option<(Playback, Arc<Project>)>,
+    /// Renders and plays the media opened in the source viewer.
+    viewer: Viewer,
+    /// Files being opened in the background, before they join the project.
+    imports: Vec<Import>,
     pancrop: PanCropEditor,
     dock: Dock,
     mixer: Mixer,
@@ -510,6 +552,17 @@ struct MatchOffer {
     height: u32,
     /// Video frame rate (`None`: still image, the project's rate does not change).
     rate: Option<rveg_core::FrameRate>,
+}
+
+/// Files being opened: they join the project together, in order, once all are ready.
+struct Import {
+    paths: Vec<PathBuf>,
+    /// Where they go on the timeline (files dropped on the tracks).
+    spot: Option<DropSpot>,
+    /// Those opened so far; the ones already in the project are not opened again.
+    ready: Vec<Option<rveg_engine::runtime::Ahead>>,
+    left: usize,
+    rx: std::sync::mpsc::Receiver<(usize, rveg_engine::runtime::Ahead)>,
 }
 
 struct Capture {
@@ -585,6 +638,8 @@ impl App {
             preview: Preview::new(&cc.egui_ctx, gpu.clone()),
             playback,
             listener: None,
+            viewer: Viewer::default(),
+            imports: Vec::new(),
             pancrop: PanCropEditor::default(),
             // Automated checks always start from the default layout.
             dock: Dock::load(std::env::var_os("RUSTYVEG_CAPTURE").is_none()),
@@ -667,7 +722,44 @@ impl App {
             let p = &self.st.doc.project;
             match k {
                 "new" => self.replace_document(Document::new(Project::new(Default::default()))),
-                "import" => self.import_files(vec![PathBuf::from(v)], ctx, None),
+                "import" => {
+                    self.import_files(vec![PathBuf::from(v)], ctx, None);
+                    self.poll_imports(true, true);
+                }
+                // The media panel: its look, its filter, its search; the source viewer: opens the
+                // N-th media, moves in it, sets its points, keeps a part, finds the shots.
+                "mlook" => self.st.media.set_look(n),
+                "mfilter" => self.st.media.set_filter(n),
+                "msearch" => self.st.media.set_search(v),
+                "open" => {
+                    if let Some(id) = p.media.get(n).map(|m| m.id) {
+                        crate::source_viewer::open(&mut self.st, media_ui::Item::Media(id));
+                    }
+                }
+                "openpart" => {
+                    if let Some(id) = p.media.iter().flat_map(|m| &m.parts).nth(n).map(|q| q.id) {
+                        crate::source_viewer::open(&mut self.st, media_ui::Item::Part(id));
+                    }
+                }
+                "openclip" => {
+                    if let Some(id) = self.st.selection.first().copied() {
+                        crate::source_viewer::open_clip(&mut self.st, id);
+                    }
+                }
+                "marks" => {
+                    let (a, b) = v.split_once('-').unwrap_or(("0", "1"));
+                    let time = |t: &str| Time::from_seconds(t.parse().unwrap_or(0.0));
+                    if let Some(media_ui::Item::Media(id)) = self.st.source.item {
+                        self.st.marks.insert(id, (time(a), time(b)));
+                        self.st.source.at = time(a);
+                    }
+                }
+                "keep_part" => crate::source_viewer::keep(&mut self.st),
+                "shots" => {
+                    if let Some(id) = p.media.get(n).map(|m| m.id) {
+                        media_ui::capture_shots(&mut self.st, ctx, id);
+                    }
+                }
                 // Answer to "Match project settings to this media?".
                 "adapt" => self.answer_match(true),
                 "keep" => self.answer_match(false),
@@ -675,7 +767,7 @@ impl App {
                     if let Some(m) = self.st.selected_media {
                         let (rt, at) = (self.st.rt.clone(), self.st.cursor);
                         self.st.doc.edit(n_("Place"), |p| {
-                            edit::place_media(p, &rt, m, at, 0, 0);
+                            pieces::place(p, &rt, &Piece::whole(m), at, 0, 0);
                         });
                         self.fit = true;
                     }
@@ -909,13 +1001,17 @@ impl App {
 
     fn replace_document(&mut self, doc: Document) {
         self.playback.stop();
+        self.viewer.stop();
+        self.imports.clear();
         let library = std::mem::take(&mut self.st.library);
+        let media = std::mem::take(&mut self.st.media).renewed();
         let fx_library = std::mem::take(&mut self.st.fx_library);
         let sounds = std::mem::take(&mut self.st.sounds);
         let fx_clipboard = std::mem::take(&mut self.st.fx_clipboard);
         let (tool, mode) = (self.st.tool, self.st.mode);
         self.st = State::new(doc);
         self.st.library = library;
+        self.st.media = media;
         self.st.fx_library = fx_library;
         self.st.sounds = sounds;
         self.st.fx_clipboard = fx_clipboard;
@@ -979,6 +1075,11 @@ impl App {
         }
     }
 
+    /// What is saved beside the project.
+    fn view(&self) -> document::View {
+        document::View { region: self.st.region, cursor: self.st.cursor, marks: self.st.marks.clone() }
+    }
+
     fn save(&mut self, save_as: bool) -> bool {
         let path = match (&self.st.doc.path, save_as) {
             (Some(p), false) => Some(p.clone()),
@@ -992,7 +1093,7 @@ impl App {
         if path.extension().is_none() {
             path.set_extension(document::EXTENSION);
         }
-        self.st.doc.view = document::View { region: self.st.region, cursor: self.st.cursor };
+        self.st.doc.view = self.view();
         match self.st.doc.save_as(&path) {
             Ok(()) => {
                 self.st.status = tr!("Saved: {path}", path = path.display());
@@ -1005,8 +1106,9 @@ impl App {
         }
     }
 
-    /// Imports files into the project's media; `spot`: also place them on the timeline,
-    /// one after another (files dropped on the tracks). A `.rveg` project is opened.
+    /// Imports files, and those of folders, into the project's media; `spot`: also place them on
+    /// the timeline, one after another (files dropped on the tracks). A `.rveg` project is opened.
+    /// The files are opened in the background: see [`App::poll_imports`].
     fn import_files(&mut self, paths: Vec<PathBuf>, ctx: &egui::Context, spot: Option<DropSpot>) {
         if let Some(project) = paths.iter().find(|p| file_drop::is_project(p)) {
             self.request(Pending::Open(Some(project.clone())), ctx);
@@ -1017,9 +1119,70 @@ impl App {
         for path in subs {
             self.import_subtitles(Some(path));
         }
+        let mut paths = media_ui::with_folders(paths);
+        let mut seen = std::collections::HashSet::new();
+        paths.retain(|p| seen.insert(p.clone()));
         if paths.is_empty() {
             return;
         }
+        // Reading the headers and decoding the sound, a few files at a time.
+        let todo: Vec<(usize, PathBuf)> = paths.iter().cloned().enumerate().filter(|(_, p)| self.media_of_file(p).is_none()).collect();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let left = todo.len();
+        let (todo, next) = (Arc::new(todo), Arc::new(std::sync::atomic::AtomicUsize::new(0)));
+        for _ in 0..left.min(6) {
+            let (todo, next, tx, ctx) = (todo.clone(), next.clone(), tx.clone(), ctx.clone());
+            let (rt, settings) = (self.st.rt.clone(), self.st.doc.project.settings.clone());
+            std::thread::spawn(move || {
+                while let Some((i, path)) = todo.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                    let media = rt.open_ahead(&rveg_engine::MediaSource::File { path: path.clone() }, &settings);
+                    // Nobody waits any more: canceled.
+                    if tx.send((*i, media)).is_err() {
+                        return;
+                    }
+                    ctx.request_repaint();
+                }
+            });
+        }
+        self.imports.push(Import { ready: paths.iter().map(|_| None).collect(), paths, spot, left, rx });
+        if left > 0 {
+            self.st.show_tab(Tab::Media);
+        }
+        ctx.request_repaint();
+    }
+
+    /// The media that is already this file.
+    fn media_of_file(&self, path: &std::path::Path) -> Option<Id> {
+        self.st.doc.project.media.iter().find(|m| matches!(&m.source, rveg_engine::MediaSource::File { path: p } if p == path || self.st.rt.resolve(p) == path)).map(|m| m.id)
+    }
+
+    /// Files opened since: once all those of an import are ready, they join the project (`wait`:
+    /// now, for captures).
+    fn poll_imports(&mut self, wait: bool, idle: bool) {
+        if std::mem::take(&mut self.st.media.cancel_opening) {
+            self.imports.clear();
+        }
+        while let Some(import) = self.imports.first_mut() {
+            while import.left > 0 {
+                let next = if wait { import.rx.recv().ok() } else { import.rx.try_recv().ok() };
+                let Some((i, media)) = next else { break };
+                import.ready[i] = Some(media);
+                import.left -= 1;
+            }
+            // Not in the middle of a gesture: it is a step of the history of its own.
+            if (import.left > 0 && !wait) || !(idle || wait) || self.st.doc.is_live() {
+                break;
+            }
+            let import = self.imports.remove(0);
+            self.finish_import(import);
+        }
+        let total: usize = self.imports.iter().map(|i| i.paths.len()).sum();
+        self.st.media.opening = (total > 0).then(|| (total - self.imports.iter().map(|i| i.left).sum::<usize>(), total));
+    }
+
+    /// Files all opened: they join the project, and the timeline if they were dropped there.
+    fn finish_import(&mut self, import: Import) {
+        let Import { paths, spot, ready, .. } = import;
         // New project (no media or events): offer to match it to its first media.
         let p = &self.st.doc.project;
         let fresh = p.media.is_empty() && p.video_tracks.iter().all(|t| t.events.is_empty()) && p.audio_tracks.iter().all(|t| t.events.is_empty());
@@ -1033,27 +1196,37 @@ impl App {
         self.st.doc.checkpoint(n_("Change"));
         let before = self.st.doc.project.clone();
         let mut ids = Vec::new();
-        for path in &paths {
+        let mut opened = (*self.st.rt).clone();
+        for (path, media) in paths.iter().zip(ready) {
             let name = path.file_name().map_or(tr!("media").into(), |n| n.to_string_lossy().into_owned());
-            ids.push((self.st.doc.project.add_media(&name, rveg_engine::MediaSource::File { path: path.clone() }), name));
+            let id = self.media_of_file(path).unwrap_or_else(|| {
+                let id = self.st.doc.project.add_media(&name, rveg_engine::MediaSource::File { path: path.clone() });
+                if let Some(media) = media {
+                    opened.adopt(id, media);
+                }
+                id
+            });
+            ids.push((id, name));
         }
+        let known = self.st.doc.project.media.len() == before.media.len();
+        self.st.rt = Arc::new(opened);
         self.st.doc.touch();
-        // Opening (in parallel): reading the headers and decoding the sound.
         self.st.sync_runtime();
         let rt = self.st.rt.clone();
         let mut placed = Vec::new();
         if let Some(spot) = spot {
             let mut at = spot.at;
             for (id, _) in ids.iter().filter(|(id, _)| rt.error(*id).is_none()) {
-                let created = edit::place_media(&mut self.st.doc.project, &rt, *id, at, spot.video_track, spot.audio_track);
+                let created = pieces::place(&mut self.st.doc.project, &rt, &Piece::whole(*id), at, spot.video_track, spot.audio_track);
                 edit::insert_ripple(&mut self.st.doc.project, &created, at, self.st.ripple);
-                at += edit::footprint(&rt, *id).length;
+                at += pieces::footprint(&self.st.doc.project, &rt, &Piece::whole(*id)).1.length;
                 placed.extend(created);
             }
         }
         self.st.doc.commit(label, before);
         let errors: Vec<String> = ids.iter().filter_map(|(id, name)| rt.error(*id).map(|e| tr!("{name}: {error}", name = name, error = e))).collect();
         self.st.selected_media = ids.last().map(|(id, _)| *id);
+        self.st.media.show_new(&ids.iter().map(|(id, _)| *id).collect::<Vec<_>>());
         if !placed.is_empty() {
             self.st.selection = placed.clone();
         }
@@ -1062,6 +1235,8 @@ impl App {
         } else {
             let n = ids.len();
             match (placed.is_empty(), self.st.ripple.is_on()) {
+                (true, _) if known && n == 1 => tr!("“{name}” is already in the project", name = ids[0].1),
+                (true, _) if known => tr!("These files are already in the project").into(),
                 (true, _) if n == 1 => tr!("“{name}” imported: drag it onto the timeline", name = ids[0].1),
                 (true, _) => trn!("{n} media file imported: drag it onto the timeline", "{n} media files imported: drag them onto the timeline", n),
                 (false, false) if n == 1 => tr!("“{name}” added to the timeline", name = ids[0].1),
@@ -1535,6 +1710,12 @@ impl App {
     }
 
     fn preview_panel(&mut self, ui: &mut egui::Ui) {
+        crate::source_viewer::tabs(ui, &mut self.st);
+        if self.st.source.shown {
+            let gpu = self.gpu.clone();
+            self.viewer.show(ui, &mut self.st, &gpu, self.quality.quality());
+            return;
+        }
         let rate = self.st.doc.project.settings.frame_rate;
         let s = &self.st.doc.project.settings;
         let (w, h) = (s.width as f32, s.height as f32);
@@ -1846,6 +2027,10 @@ impl eframe::App for App {
             self.import_files(paths, &ctx, None);
         }
         if self.pending.is_none() && self.match_offer.is_none() {
+            if self.viewer.keys(&ctx, &mut self.st) {
+                // Its J, K and L are not the project's.
+                self.slow_shuttle = false;
+            }
             self.shortcuts(&ctx);
         }
 
@@ -1914,6 +2099,14 @@ impl eframe::App for App {
             }
             self.timeline.show(ui, &mut self.st);
         });
+        self.st.playing = self.playback.is_playing();
+        // The timeline takes over from the source viewer: a click there, playback, an eyedropper.
+        let clicked = ctx.input(|i| i.pointer.primary_pressed().then(|| i.pointer.interact_pos()).flatten()).is_some_and(|p| self.timeline.on_lanes(p) && ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background));
+        if self.st.source.shown && (clicked || self.st.playing || self.st.play || self.st.pick.is_some()) {
+            self.st.source.shown = false;
+        }
+        let busy = self.st.playing || self.st.play || self.st.audition.is_some();
+        self.viewer.tick(&ctx, &mut self.st, busy);
         // VU meters: peaks of the sound played since the previous frame.
         if self.mixer.update(&self.playback.take_levels()) {
             ctx.request_repaint_after(Duration::from_millis(16));
@@ -1967,6 +2160,8 @@ impl eframe::App for App {
         crate::stabilize_ui::poll(&mut self.st, &ctx);
         crate::rhythm::poll(&mut self.st, &ctx);
         crate::sound_library::poll(&mut self.st, &ctx);
+        media_ui::poll(&mut self.st, &ctx);
+        self.poll_imports(false, idle);
         let revision = self.st.doc.revision();
         let project = self.project_arc();
         let rt = self.st.rt.clone();
@@ -2052,7 +2247,7 @@ impl eframe::App for App {
         self.ram_preview_poll();
 
         // Region and cursor leave with the project; a changed region marks it "modified".
-        self.st.doc.view = document::View { region: self.st.region, cursor: self.st.cursor };
+        self.st.doc.view = self.view();
         // Title and autosave (every 30 s if there is something new).
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("{} — Rustyveg", self.st.doc.title())));
         if self.st.doc.is_dirty() && self.autosave.1 != (revision, self.st.region) && self.autosave.0.elapsed() > Duration::from_secs(30) && idle {
@@ -2130,6 +2325,10 @@ const MOUSE_HELP: &[&[&str]] = &[
     &[n_("Move: drag the event (Shift: without snapping), also to another track")],
     &[n_("Trim: drag an edge (in an overlap, the end of the covered clip comes to the front)   ·   Playback rate (slow/fast motion): Ctrl + drag the right edge")],
     &[n_("Fades: pull the top corner of an event, then drag the yellow bar; right-click it: its curve")],
+    &[
+        n_("Media: move the mouse over a thumbnail to skim through it; click it to open it in the source viewer; Ctrl or Shift + click: several"),
+        n_("source viewer: I and O choose what is taken, M keeps that part aside, A places it at the cursor (Shift+A inserts it, E adds it at the end), Shift+Space plays it, Esc goes back to the project"),
+    ],
     &[n_("Transition: overlap two events (crossfade); another effect: drag it from the panel onto them")],
     &[
         n_("Fade or transition curve: right-click inside it (linear, fast, slow, smooth, sharp)"),
@@ -2187,6 +2386,10 @@ impl App {
         if !c.script.is_empty() {
             return;
         }
+        // Files or shots on their way.
+        if !self.imports.is_empty() || self.st.media.busy() || self.timeline.is_reading() {
+            c.frames = 0;
+        }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
         if self.st.tracking.busy() {
             c.frames = 0;
@@ -2211,7 +2414,7 @@ impl App {
 }
 
 #[derive(Copy, Clone)]
-enum Icon {
+pub(crate) enum Icon {
     Play,
     Pause,
     Stop,
@@ -2221,7 +2424,7 @@ enum Icon {
 }
 
 /// Drawn transport button (no dependency on icon fonts).
-fn icon_button(ui: &mut egui::Ui, icon: Icon, active: bool) -> egui::Response {
+pub(crate) fn icon_button(ui: &mut egui::Ui, icon: Icon, active: bool) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(32.0, 24.0), egui::Sense::click());
     let visuals = ui.style().interact_selectable(&resp, active);
     let p = ui.painter();

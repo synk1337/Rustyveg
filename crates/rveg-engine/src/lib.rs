@@ -17,6 +17,7 @@ pub mod document;
 pub mod edit;
 pub mod export;
 pub mod model;
+pub mod pieces;
 pub mod registry;
 pub mod render_audio;
 pub mod render_video;

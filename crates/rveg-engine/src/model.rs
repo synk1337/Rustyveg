@@ -563,6 +563,15 @@ pub enum MediaSource {
     AudioGenerator { generator: PluginRef },
 }
 
+/// A piece of a media kept aside, ready to be placed (see [`crate::pieces`]), in the media's time.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Part {
+    pub id: Id,
+    pub name: String,
+    pub start: Time,
+    pub end: Time,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MediaItem {
     pub id: Id,
@@ -571,6 +580,9 @@ pub struct MediaItem {
     /// The beat of its music, once found (or set by hand).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub beats: Option<crate::beats::Beats>,
+    /// Its pieces kept aside, in the order of their in points.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<Part>,
 }
 
 /// Timeline marker (M key).
@@ -638,7 +650,7 @@ impl Project {
         /// Adds a media and returns its identifier.
     pub fn add_media(&mut self, name: &str, source: MediaSource) -> Id {
         let id = self.new_id();
-        self.media.push(MediaItem { id, name: name.to_owned(), source, beats: None });
+        self.media.push(MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new() });
         id
     }
 

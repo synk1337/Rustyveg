@@ -9,7 +9,8 @@
 //! rendering, the audio device ([`note`]).
 //!
 //! When the crash ends the program, a message says so, says where the report is and offers to
-//! open it. Automated checks (`RUSTYVEG_CAPTURE`) get the report but no message.
+//! open it. Automated checks (`RUSTYVEG_CAPTURE`) get the report, next to their capture, but no
+//! message.
 //!
 //! A frozen interface is reported too: a watchdog thread asks Windows whether the window still
 //! answers (the test behind "is not responding", 5 seconds without reading its messages). If
@@ -24,7 +25,7 @@
 
 use std::fmt::Write as _;
 use std::io::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -46,8 +47,12 @@ static STEPS: Mutex<Vec<(Duration, &'static str)>> = Mutex::new(Vec::new());
 static FRAMES_BEGUN: AtomicU64 = AtomicU64::new(0);
 static FRAMES_DONE: AtomicU64 = AtomicU64::new(0);
 
-/// Where the report is written.
+/// Where the report is written. Automated checks have their own, next to their capture: the
+/// user must not be told about a crash that is not theirs.
 pub fn report_path() -> PathBuf {
+    if let Some(capture) = std::env::var_os("RUSTYVEG_CAPTURE").filter(|c| !c.is_empty()) {
+        return PathBuf::from(capture).with_extension("crash.txt");
+    }
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
     base.join("Rustyveg").join("crash-report.txt")
 }
@@ -99,9 +104,7 @@ impl Drop for FrameGuard {
 /// A report written by an earlier run and never shown (a frozen interface that Windows
 /// closed): offers to open it. Before [`install`].
 pub fn offer_last_report() {
-    let modified = |p: PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-    let Some(report) = modified(report_path()) else { return };
-    if modified(seen_path()).is_some_and(|seen| seen >= report) || std::env::var_os("RUSTYVEG_CAPTURE").is_some() {
+    if std::env::var_os("RUSTYVEG_CAPTURE").is_some() || !is_new(&report_path(), &seen_path()) {
         return;
     }
     let text = format!(
@@ -117,8 +120,21 @@ pub fn offer_last_report() {
     }
 }
 
+/// A report with something in it, written after the last one offered.
+fn is_new(report: &Path, seen: &Path) -> bool {
+    let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let written = std::fs::metadata(report).is_ok_and(|m| m.len() > 0);
+    written && modified(report).is_some_and(|r| modified(seen).is_none_or(|s| s < r))
+}
+
 fn mark_seen() {
-    let _ = std::fs::write(seen_path(), b"");
+    mark(&seen_path());
+}
+
+/// Its date is what counts. Not empty: Windows keeps the date of an empty file emptied again,
+/// and the same report would be offered at every start.
+fn mark(seen: &Path) {
+    let _ = std::fs::write(seen, b"seen\n");
 }
 
 /// Writes a report for each panic and for each native exception left unhandled, and starts the
@@ -642,6 +658,28 @@ mod native {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_report_is_offered_once() {
+        let dir = std::env::temp_dir().join(format!("rveg-crash-seen-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (report, seen) = (dir.join("report.txt"), dir.join("seen"));
+        let wait = || std::thread::sleep(Duration::from_millis(30));
+        assert!(!is_new(&report, &seen));
+        std::fs::write(&report, b"").unwrap();
+        assert!(!is_new(&report, &seen), "nothing to read");
+        // Left by an earlier version: an empty file.
+        std::fs::write(&seen, b"").unwrap();
+        for _ in 0..2 {
+            wait();
+            std::fs::write(&report, b"stuck").unwrap();
+            assert!(is_new(&report, &seen));
+            wait();
+            mark(&seen);
+            assert!(!is_new(&report, &seen));
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn an_access_violation_names_the_module_and_the_address() {

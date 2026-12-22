@@ -241,7 +241,7 @@ impl ExportDialog {
                     Some(Ok((path, r))) => {
                         ui.label(RichText::new(tr!("✔ Done: {frames} frames in {secs} s ({size} MB)", frames = r.frames, secs = decimal(r.seconds, 1), size = decimal(r.bytes as f64 / 1e6, 1))).color(Color32::from_rgb(130, 210, 140)));
                         if ui.button(tr!("Show in Explorer")).clicked() {
-                            let _ = std::process::Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
+                            crate::app::show_in_explorer(path);
                         }
                     }
                     Some(Err(e)) => {

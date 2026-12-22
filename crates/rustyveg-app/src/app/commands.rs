@@ -350,7 +350,14 @@ impl App {
             Cmd::Delete if self.st.tool == Tool::Envelope => self.timeline.delete_env_points(&mut self.st),
             // The keyframes selected in the Pan/Crop panel, if it shows some; else the clips.
             Cmd::Delete => {
-                if !self.pancrop.delete_selected_keys(&mut self.st) {
+                if self.pancrop.delete_selected_keys(&mut self.st) {
+                    return;
+                }
+                // No clip selected, but tiles of the media panel: those.
+                let picked = self.st.media.picked.clone();
+                if self.st.selection.is_empty() && self.st.selected_media.is_some() && !picked.is_empty() {
+                    crate::media_ui::remove(&mut self.st, &picked, false);
+                } else {
                     self.st.delete_selection();
                 }
             }

@@ -17,7 +17,7 @@ use rveg_core::{FrameRate, Params, Time, tr};
 use rveg_video::VideoSource;
 use rveg_video::generator::OfflineMedia;
 
-use crate::model::{Id, MediaSource, Project};
+use crate::model::{Id, MediaSource, Project, ProjectSettings};
 use crate::registry::Registry;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -38,6 +38,19 @@ struct Entry {
         /// Non-blocking problem (unreadable audio track of a readable video…).
     warning: Option<String>,
 }
+
+/// A media opened before it enters the project: see [`Runtime::open_ahead`].
+#[derive(Clone, Debug)]
+pub struct Ahead(Entry);
+
+impl Ahead {
+    pub fn error(&self) -> Option<&str> {
+        self.0.error.as_deref()
+    }
+}
+
+/// Files opened at the same time: each one runs FFmpeg and decodes a whole sound track.
+const OPENERS: usize = 6;
 
 #[derive(Clone, Debug)]
 pub struct Runtime {
@@ -77,14 +90,22 @@ impl Runtime {
             })
             .filter(|(id, key)| self.entries.get(id).is_none_or(|e| e.key != *key))
             .collect();
-        // Files open in parallel: each one queries FFmpeg and decodes its audio.
+        // Files open in parallel, a few at a time.
         let opened: Vec<(Id, Entry)> = if todo.len() > 1 {
+            let next = std::sync::atomic::AtomicUsize::new(0);
+            let open_some = || {
+                let mut opened = Vec::new();
+                while let Some((id, key)) = todo.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                    opened.push((*id, self.open(key.clone(), &project.settings)));
+                }
+                opened
+            };
             std::thread::scope(|scope| {
-                let handles: Vec<_> = todo.into_iter().map(|(id, key)| (id, scope.spawn(|| self.open(key, project)))).collect();
-                handles.into_iter().filter_map(|(id, h)| h.join().ok().map(|e| (id, e))).collect()
+                let handles: Vec<_> = (0..todo.len().min(OPENERS)).map(|_| scope.spawn(open_some)).collect();
+                handles.into_iter().filter_map(|h| h.join().ok()).flatten().collect()
             })
         } else {
-            todo.into_iter().map(|(id, key)| (id, self.open(key, project))).collect()
+            todo.into_iter().map(|(id, key)| (id, self.open(key, s))).collect()
         };
         changed |= !opened.is_empty();
         self.entries.extend(opened);
@@ -94,8 +115,25 @@ impl Runtime {
         changed
     }
 
-    fn open(&self, key: Key, project: &Project) -> Entry {
-        let s = &project.settings;
+    /// Opens a media without touching the project, away from the interface: a long recording
+    /// takes a few seconds. It is then given to the project's media by [`Runtime::adopt`].
+    pub fn open_ahead(&self, source: &MediaSource, settings: &ProjectSettings) -> Ahead {
+        let key = Key { source: source.clone(), sample_rate: settings.sample_rate, channels: settings.channels, frame_rate: settings.frame_rate, base_dir: self.base_dir.clone() };
+        Ahead(self.open(key, settings))
+    }
+
+    /// Forgets the media that could not be opened: they are tried again at the next
+    /// [`Runtime::sync`].
+    pub fn forget_offline(&mut self) {
+        self.entries.retain(|_, e| e.error.is_none());
+    }
+
+    /// Media `id`, which has just joined the project, is this one: it is already open.
+    pub fn adopt(&mut self, id: Id, ahead: Ahead) {
+        self.entries.insert(id, ahead.0);
+    }
+
+    fn open(&self, key: Key, s: &ProjectSettings) -> Entry {
         let mut entry = Entry { key: key.clone(), video: None, audio: None, error: None, warning: None };
         match &key.source {
             MediaSource::VideoGenerator { generator, width, height } => match self.registry.video_generator(&generator.plugin) {
@@ -114,7 +152,17 @@ impl Runtime {
             },
             MediaSource::File { path } => {
                 let path = self.resolve(path);
-                match open_file(&path, s.sample_rate, s.channels, s.frame_rate) {
+                let open = || open_file(&path, s.sample_rate, s.channels, s.frame_rate);
+                // A file just written may be held for a moment (an antivirus, the program that
+                // records it): a second try before giving it up.
+                let opened = open().or_else(|e| {
+                    if !path.is_file() {
+                        return Err(e);
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(300));
+                    open()
+                });
+                match opened {
                     Ok(f) => {
                         entry.video = f.video;
                         entry.audio = f.audio;
@@ -229,6 +277,14 @@ mod tests {
         assert_eq!(rt.video(missing).size(), (64, 36), "offline pattern at the project size");
         // Nothing changed → nothing is reopened.
         assert!(!rt.sync(&p));
+        // Opened ahead, then added: not opened again.
+        let source = p.media[3].source.clone();
+        let ahead = rt.open_ahead(&source, &p.settings);
+        assert!(ahead.error().is_none());
+        let second = p.add_media("Beep 2", source);
+        rt.adopt(second, ahead);
+        let sound = rt.audio(second).unwrap();
+        assert!(!rt.sync(&p) && Arc::ptr_eq(&sound, &rt.audio(second).unwrap()));
         // Parameter change → reopen.
         if let MediaSource::VideoGenerator { generator, .. } = &mut p.media[0].source {
             generator.params = values([("color", [0.0, 1.0, 0.0, 1.0].into())]);

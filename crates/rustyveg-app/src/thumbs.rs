@@ -1,4 +1,4 @@
-//! Timeline thumbnails, computed in the background.
+//! Thumbnails of the timeline and of the media panel, computed in the background.
 //!
 //! A thumbnail of a video file requires decoding (launching FFmpeg): on the interface thread,
 //! every scroll would make it stutter. Requests go onto a stack (most recent first: what is on
@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, Weak};
 
 use rveg_video::{Rgba, VideoSource};
 use eframe::egui;
@@ -32,6 +32,8 @@ pub struct Thumbs {
     done: Receiver<(Key, egui::ColorImage)>,
     textures: HashMap<Key, egui::TextureHandle>,
     pending: HashSet<Key>,
+    /// The sources met: as long as this reference is kept, no other source gets their address.
+    sources: HashMap<usize, Weak<dyn VideoSource>>,
 }
 
 /// Pending requests beyond which the oldest ones (off screen) are dropped.
@@ -46,7 +48,7 @@ impl Default for Thumbs {
             let (queue, tx): (_, Sender<_>) = (queue.clone(), tx.clone());
             let _ = std::thread::Builder::new().name(format!("thumbnails-{i}")).spawn(move || work(&queue, &tx));
         }
-        Thumbs { queue, done, textures: HashMap::new(), pending: HashSet::new() }
+        Thumbs { queue, done, textures: HashMap::new(), pending: HashSet::new(), sources: HashMap::new() }
     }
 }
 
@@ -94,11 +96,18 @@ impl Thumbs {
         if self.textures.len() > MAX_TEXTURES {
             self.textures.clear();
         }
+        // The thumbnails of the media closed since.
+        if self.sources.values().any(|s| s.strong_count() == 0) {
+            self.sources.retain(|_, s| s.strong_count() > 0);
+            let sources = &self.sources;
+            self.textures.retain(|(source, _), _| sources.contains_key(source));
+        }
     }
 
     /// The thumbnail if it is ready; otherwise it is requested.
     pub fn get(&mut self, ctx: &egui::Context, src: &Arc<dyn VideoSource>, index: i64, size: (u32, u32)) -> Option<&egui::TextureHandle> {
         let key = (Arc::as_ptr(src) as *const () as usize, index);
+        self.sources.entry(key.0).or_insert_with(|| Arc::downgrade(src));
         if !self.textures.contains_key(&key) && self.pending.insert(key) {
             let (lock, cv) = &*self.queue;
             let mut q = lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -111,6 +120,15 @@ impl Thumbs {
                 }
             }
             cv.notify_one();
+        }
+        self.textures.get(&key)
+    }
+
+    /// The thumbnail, or while it is computed, the nearest one already there.
+    pub fn nearest(&mut self, ctx: &egui::Context, src: &Arc<dyn VideoSource>, index: i64, size: (u32, u32)) -> Option<&egui::TextureHandle> {
+        let mut key = (Arc::as_ptr(src) as *const () as usize, index);
+        if self.get(ctx, src, index, size).is_none() {
+            key = self.textures.keys().filter(|k| k.0 == key.0).min_by_key(|k| k.1.abs_diff(index)).copied()?;
         }
         self.textures.get(&key)
     }

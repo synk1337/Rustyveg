@@ -646,7 +646,7 @@ fn folders_ui(ui: &mut egui::Ui, lib: &mut SoundLibrary) {
 }
 
 /// Length of a sound, in a few characters.
-fn length_text(t: Time) -> String {
+pub fn length_text(t: Time) -> String {
     let s = t.seconds();
     if s >= 59.95 {
         let s = s.round() as u64;

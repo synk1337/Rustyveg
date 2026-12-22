@@ -25,6 +25,7 @@ mod lang;
 mod library;
 mod layers_ui;
 mod looks_ui;
+mod media_ui;
 mod mixer;
 mod pancrop_ui;
 mod panels;
@@ -33,12 +34,14 @@ mod preview;
 mod rhythm;
 mod scopes;
 mod sound_library;
+mod source_viewer;
 mod stabilize_ui;
 mod thumbs;
 mod timeline;
 mod tools;
 mod tracker;
 mod update;
+mod waves;
 
 use eframe::egui;
 

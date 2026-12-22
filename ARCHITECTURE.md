@@ -1103,6 +1103,46 @@ The reference computation runs on the CPU, covered by accuracy tests. The GPU en
 curves, 1D / 3D LUTs, HDR output. Still on the CPU: correction layers (qualifier,
 windows, tracking), the mask view and the scopes.
 
+### 4.7 Project media: see, trim, place
+
+Vegas lists the media in one window and trims them in another, the Trimmer, where each file replaces
+the previous one. Here a click on a thumbnail opens the media in place of the preview, and what is
+taken from it is kept.
+
+**The panel** (`media_ui`, the "Project media" tab). Thumbnails (three sizes) or a list, with a
+search, a filter (videos, images, sounds, generated, not used yet, not found) and four orders. Moving
+the mouse over a thumbnail skims through the whole media; a sound shows its waveform. Each tile says
+how long it is and how many times the timeline uses it. Several can be picked, and dragged or placed
+together, one after another. A missing file can be replaced: the others missing are looked for in
+the same folder, and the clips keep their place. Importing opens the files in the background
+(`Runtime::open_ahead`, then `adopt`), a few at a time; they join the project together, in order, as
+one step of the history. A file already in the project is not added twice; a dropped folder brings
+the media it contains.
+
+**The source viewer** (`source_viewer`). The media is rendered by the project's renderer, at its own
+size and frame rate: a project of its own with a single clip, sharing the open files. Under the
+picture, a strip shows all of it (pictures, sound, what the timeline already uses), zoomed with the
+wheel. The in and out points are set while it plays (`I`, `O`) or dragged; they fall on whole frames
+of the media, and the frame shown when pressing `O` is included. What is between them is placed at
+the cursor (`A`), inserted (`Shift+A`), added at the end (`E`) or dragged from the picture, with its
+picture, its sound or both. After placing, the cursor is at the end of what was placed: choosing and
+placing one piece after another builds an edit without leaving the viewer. Playback keys are the
+viewer's while it is shown; a click on the timeline or `Esc` returns to the project.
+
+**Parts** (`rveg_engine::pieces`). `M` keeps what is between the points as a *part* of the media: a
+named piece with its own tile, placed as often as wanted, trimmed again later. Parts belong to the
+project (`MediaItem::parts`) and to its history; clips made from one do not depend on it. The in and
+out points themselves are kept in the `view` section of the `.rveg`, outside the history: setting a
+point is not worth a Ctrl+Z.
+
+**Finding the shots** (`rveg_media::find_shots`). A video already edited, or a long recording with
+several takes, is split into its shots, one part each. The whole file is decoded at 16×9 pixels; a
+cut is a difference that stands out from those around it, on both sides. A flash, which comes back
+to the same picture, is not a cut. Gradual transitions are not detected.
+
+Waveforms, in the panel, the viewer and the timeline, are computed on their own threads: a long
+recording no longer holds the interface the first time it is drawn.
+
 ## 5. Target architecture
 
 | Layer | Proposed choice | Why |
@@ -1308,7 +1348,8 @@ once moved or resized, it is an ordinary region and stays. During a drag (event,
 fade), the project is only replaced if it changes, and the preview shows the last finished frame,
 even from a generation that was just superseded: it follows the gesture. The render region and the
 cursor position are saved in the `.rveg` (`view` section, outside the history: Ctrl+Z does not undo
-region changes; a changed region marks the project as modified;
+region changes; a changed region marks the project as modified, as do the in and out points of the
+media, § 4.7;
 `rustyveg-render --export film.mp4 --region` exports the saved region). Video clips carry their
 Pan/Crop and FX icons, audio clips their FX icon; track headers carry M (mute), S (solo) and FX. All panels are dockable tabs
 (`dock` module, no dependency: left / right columns of stacked groups, floating windows, drag a tab
@@ -1353,7 +1394,7 @@ ruler ticks, Ctrl+G), region (I, O, Backspace = 5 previous regions, Ctrl+T), eve
 trimming (numpad 7 / 9, `[` / `]`, F3 / F9), tracks (Z / X mute and solo, exclusive with Shift,
 Ctrl+Q, level and pan from the keyboard, Shift+V / Shift+P), view (Ctrl+Shift+C / W / E, heights, ²,
 mouse wheel as in Vegas), windows (Alt+3…9, Ctrl+Alt+1…5, Alt+G, Alt+D then D). The features Vegas
-has and Rustyveg does not (Trimmer, takes, recording, bus tracks, nested timelines…) have no
+has and Rustyveg does not (takes, recording, bus tracks, nested timelines…) have no
 key. **Edit tools** (`tools` module: toolbar, menu, help and mouse cursors; gestures in `timeline`;
 the operations are pure functions of `edit`, tested): Vegas's Normal, Envelope, Selection and Zoom
 tools, picked from a small toolbar under the track headers, from Edit → Edit tool, or with D /

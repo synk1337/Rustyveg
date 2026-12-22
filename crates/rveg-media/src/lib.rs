@@ -9,6 +9,7 @@
 mod audio;
 mod encode;
 mod probe;
+mod shots;
 mod tools;
 mod video;
 
@@ -22,6 +23,7 @@ use rveg_video::VideoSource;
 pub use audio::decode_audio;
 pub use encode::{EncodeOptions, Encoder, NO_HDR_H264, VideoCodec};
 pub use probe::{AudioInfo, MediaInfo, VideoInfo, probe};
+pub use shots::find_shots;
 pub use tools::{NO_FFMPEG, Tools, tools};
 pub use video::{FfmpegVideo, StillImage};
 
@@ -200,6 +202,23 @@ mod tests {
         assert_eq!(v.duration(), None);
         let p = v.frame(1234).get(5, 5);
         assert!((p.a - 0.5).abs() < 0.01 && (p.r - 0.5).abs() < 0.01 && p.g < 0.01, "{p:?}");
+    }
+
+    #[test]
+    fn shots_are_found_in_a_real_file() {
+        let Some(d) = dir() else { return };
+        let path = d.join("plans.mp4");
+        let shots = "testsrc2=s=160x90:r=30:d=1.5[a];mandelbrot=s=160x90:r=30,trim=duration=1[b];smptebars=s=160x90:r=30:d=2[c];[a][b][c]concat=n=3";
+        ffmpeg(&["-filter_complex", shots, "-c:v", "libx264", "-pix_fmt", "yuv420p", path.to_str().unwrap()]);
+        let info = probe(&path).unwrap().video.unwrap();
+        let mut last = 0.0;
+        let found = find_shots(&path, &info, |p| {
+            last = p;
+            true
+        });
+        assert_eq!(found, Ok(Some(vec![45, 75])));
+        assert!(last > 0.8, "{last}");
+        assert_eq!(find_shots(&path, &info, |_| false), Ok(None), "stopped");
     }
 
     #[test]

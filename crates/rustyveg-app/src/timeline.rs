@@ -28,11 +28,13 @@
 //!   (picture, sound, duration).
 
 use std::collections::HashMap;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Weak};
 
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{Curve, Envelope, FrameRate, MAX_VELOCITY, MIN_VELOCITY, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
+use rveg_engine::pieces;
 use rveg_engine::sounds;
 use rveg_engine::{Fade, Id, Project, VideoEvent};
 use rveg_video::animate::Motion;
@@ -448,7 +450,8 @@ pub struct Timeline {
     thumbs: Thumbs,
     /// Waveforms, by sound. The sounds are held weakly: their address is not given to another
     /// one as long as its waveform is here.
-    peaks: BySound<Arc<Vec<[f32; 2]>>>,
+    peaks: BySound<Option<Peaks>>,
+    new_peaks: (Sender<NewPeaks>, Receiver<NewPeaks>),
     /// When each sound effect of the tracks strikes, in its media (same keys).
     strikes: BySound<Time>,
     lanes_width: f32,
@@ -512,6 +515,7 @@ impl Default for Timeline {
             context_env: None,
             thumbs: Thumbs::default(),
             peaks: HashMap::new(),
+            new_peaks: channel(),
             strikes: HashMap::new(),
             lanes_width: 800.0,
             heights: HashMap::new(),
@@ -590,6 +594,11 @@ impl Timeline {
     pub fn drop_spot(&self, st: &State, p: Pos2, snapping: bool) -> Option<DropSpot> {
         let g = self.geom.as_ref()?;
         g.lanes.contains(p).then(|| self.spot_at(st, &g.rows, g.lane_left, p, snapping))
+    }
+
+    /// Is `p` on the tracks (or the ruler), beside their headers?
+    pub fn on_lanes(&self, p: Pos2) -> bool {
+        self.geom.as_ref().is_some_and(|g| p.x >= g.lane_left && p.x <= g.lanes.right() && p.y <= g.lanes.bottom() && p.y >= g.lanes.top() - RULER_H)
     }
 
     /// Where a sound dropped at `p` strikes (on a snap point, otherwise on a frame; `true`: it
@@ -1038,6 +1047,12 @@ impl Timeline {
         // No scrolling back before 0 (neither with the wheel, nor dragging, nor zooming).
         self.scroll = self.scroll.max(0.0);
         self.view_h = tracks_area.height();
+        if let Some(t) = st.show_time.take().map(secs) {
+            let (a, b) = self.visible_span();
+            if t < a || t > b - (b - a) * 0.05 {
+                self.scroll = (t - (b - a) * 0.2).max(0.0);
+            }
+        }
         if let Some(track) = st.sounds.placed.take() {
             self.reveal_track(&st.doc.project, Kind::Audio, track);
         }
@@ -1160,11 +1175,10 @@ impl Timeline {
         // ---- Drag and drop from the panels ---------------------------------------------------
         if let Some(payload) = resp.dnd_hover_payload::<Payload>() {
             if let Some(p) = ui.ctx().pointer_hover_pos() {
-                if let Payload::Media(media) = *payload
+                if let Payload::Media(list) = &*payload
                     && lanes.contains(p)
                 {
-                    let name = st.doc.project.media_item(media).map_or_else(String::new, |m| m.name.clone());
-                    let items = [(name, Some(edit::footprint(&st.rt, media)))];
+                    let items: Vec<_> = list.iter().map(|(name, piece)| (name.clone(), Some(pieces::footprint(&st.doc.project, &st.rt, piece).1))).collect();
                     self.paint_ghost(&lane_painter, st, &rows, lanes, rows_bottom, p, snapping, &items);
                 }
                 if let Payload::Sound(pick) = &*payload
@@ -1646,7 +1660,7 @@ impl Timeline {
                         painter.rect_filled(r, 3.0, body);
                         // Waveform (enlarged by Shift+↑, hidden by Ctrl+Shift+W).
                         if let Some(src) = st.rt.audio(e.media).filter(|_| self.show_waves) {
-                            let peaks = self.peaks_for(&src);
+                            let peaks = self.peaks_for(painter.ctx(), &src);
                             if let Some(peaks) = peaks {
                                 let sr = project.settings.sample_rate as f64;
                                 let mid = (r.top() + STRIP_H + r.bottom()) / 2.0;
@@ -1781,40 +1795,35 @@ impl Timeline {
         }
     }
 
-    /// Peaks (min, max) of an audio media, computed once (media ≤ 10 min).
-    fn peaks_for(&mut self, src: &Arc<dyn rveg_audio::AudioSource>) -> Option<Arc<Vec<[f32; 2]>>> {
+    /// Waveform of a sound once it is ready: computed in the background the first time, a long
+    /// recording takes a moment. `None` too for an endless sound, or one of several hours.
+    fn peaks_for(&mut self, ctx: &egui::Context, src: &Arc<dyn rveg_audio::AudioSource>) -> Option<Peaks> {
+        while let Ok((key, peaks)) = self.new_peaks.1.try_recv() {
+            if let Some(known) = self.peaks.get_mut(&key) {
+                known.1 = Some(Arc::new(peaks));
+            }
+        }
         let key = Arc::as_ptr(src) as *const () as usize;
         if let Some((_, p)) = self.peaks.get(&key) {
-            return Some(p.clone());
+            return p.clone();
         }
         let total = (src.duration()?.seconds() * src.sample_rate() as f64) as usize;
-        if total > src.sample_rate() as usize * 600 {
+        if total > src.sample_rate() as usize * 3600 * 4 {
             return None;
         }
-        let mut peaks = Vec::with_capacity(total / PEAK_BIN + 1);
-        let mut buf = rveg_audio::AudioBuffer::new(src.channels(), PEAK_BIN * 256);
-        let mut pos = 0;
-        while pos < total {
-            src.read(pos as i64, &mut buf);
-            for bin in 0..256 {
-                if pos + bin * PEAK_BIN >= total {
-                    break;
-                }
-                let (mut lo, mut hi) = (0.0f32, 0.0f32);
-                for ch in 0..buf.channels() {
-                    for s in &buf.channel(ch)[bin * PEAK_BIN..(bin + 1) * PEAK_BIN] {
-                        lo = lo.min(*s);
-                        hi = hi.max(*s);
-                    }
-                }
-                peaks.push([lo, hi]);
-            }
-            pos += PEAK_BIN * 256;
-        }
-        let peaks = Arc::new(peaks);
         self.peaks.retain(|_, (src, _)| src.strong_count() > 0);
-        self.peaks.insert(key, (Arc::downgrade(src), peaks.clone()));
-        Some(peaks)
+        self.peaks.insert(key, (Arc::downgrade(src), None));
+        let (src, ctx, done) = (src.clone(), ctx.clone(), self.new_peaks.0.clone());
+        std::thread::spawn(move || {
+            let _ = done.send((key, peaks_of(src.as_ref(), total)));
+            ctx.request_repaint();
+        });
+        None
+    }
+
+    /// Waveforms are still being computed.
+    pub fn is_reading(&self) -> bool {
+        self.peaks.values().any(|(src, p)| p.is_none() && src.strong_count() > 0)
     }
 
     /// When the sound of the clip `e` strikes, from the clip's start: only for a sound effect on
@@ -2030,13 +2039,17 @@ impl Timeline {
         let row = rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height).copied();
         let hit = self.hit(&st.rt, &st.doc.project, rows, lane_left, p);
         match payload {
-            Payload::Media(media) => {
+            Payload::Media(list) => {
                 let rt = st.rt.clone();
-                let mut created = Vec::new();
+                let (mut created, mut t) = (Vec::new(), t);
                 let ripple = st.ripple;
                 st.doc.edit(if ripple.is_on() { n_("Insert media") } else { n_("Add media") }, |p| {
-                    created = edit::place_media(p, &rt, *media, t, spot.video_track, spot.audio_track);
-                    edit::insert_ripple(p, &created, t, ripple);
+                    for (_, piece) in list {
+                        let ids = pieces::place(p, &rt, piece, t, spot.video_track, spot.audio_track);
+                        edit::insert_ripple(p, &ids, t, ripple);
+                        created.extend(ids);
+                        t += pieces::footprint(p, &rt, piece).1.length;
+                    }
                 });
                 st.selection = created;
                 st.status = if ripple.is_on() { tr!("Media inserted: what follows moved later by the same amount (ripple editing)").into() } else { tr!("Media added to the timeline").into() };
@@ -3457,6 +3470,10 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
         st.delete_selection();
         ui.close();
     }
+    if ui.button(tr!("Open its media in the source viewer")).on_hover_text(tr!("To look at all of it, or take another piece of it")).clicked() {
+        crate::source_viewer::open_clip(st, id);
+        ui.close();
+    }
     ui.separator();
     if let Some(e) = edit::video_event(&st.doc.project, id).cloned() {
         if (e.playback_rate - 1.0).abs() > 1e-9 && ui.button(tr!("Restore normal playback rate (×1)")).clicked() {
@@ -4226,6 +4243,30 @@ impl Timeline {
             painter.galley(pos, galley, color);
         }
     }
+}
+
+/// Lowest and highest samples of each group of [`PEAK_BIN`] samples.
+type Peaks = Arc<Vec<[f32; 2]>>;
+/// Those of a sound (by its address) that have just been computed.
+type NewPeaks = (usize, Vec<[f32; 2]>);
+
+fn peaks_of(src: &dyn rveg_audio::AudioSource, total: usize) -> Vec<[f32; 2]> {
+    let mut peaks = Vec::with_capacity(total / PEAK_BIN + 1);
+    let mut buf = rveg_audio::AudioBuffer::new(src.channels(), PEAK_BIN * 256);
+    for pos in (0..total).step_by(PEAK_BIN * 256) {
+        src.read(pos as i64, &mut buf);
+        for bin in 0..(total - pos).div_ceil(PEAK_BIN).min(256) {
+            let (mut lo, mut hi) = (0.0f32, 0.0f32);
+            for ch in 0..buf.channels() {
+                for s in &buf.channel(ch)[bin * PEAK_BIN..(bin + 1) * PEAK_BIN] {
+                    lo = lo.min(*s);
+                    hi = hi.max(*s);
+                }
+            }
+            peaks.push([lo, hi]);
+        }
+    }
+    peaks
 }
 
 #[cfg(test)]

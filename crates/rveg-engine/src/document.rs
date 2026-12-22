@@ -15,6 +15,7 @@
 //! by its difference from the next one (a few lines of JSON), not in full. The file is only
 //! used if it matches the open project exactly; otherwise it is ignored.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -26,21 +27,25 @@ use rveg_core::Time;
 use rveg_core::i18n::n_;
 use rveg_core::tr;
 
-use crate::model::Project;
+use crate::model::{Id, Project};
 
 pub const FORMAT: &str = "rustyveg-project";
 pub const VERSION: u32 = 1;
 pub const EXTENSION: &str = "rveg";
 
-/// What isn't the edit but is restored on reopening: the render region and the
-/// cursor position. Outside the history: as in Vegas, Ctrl+Z does not undo the region.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// What isn't the edit but is restored on reopening: the render region, the cursor position, the
+/// in and out points of the media. Outside the history: as in Vegas, Ctrl+Z does not undo the
+/// region.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct View {
         /// Render region (start, end).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub region: Option<(Time, Time)>,
     #[serde(default)]
     pub cursor: Time,
+    /// In and out points chosen on the media, in their own time: what is placed of them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub marks: BTreeMap<Id, (Time, Time)>,
 }
 
 impl View {
@@ -107,6 +112,7 @@ pub fn from_json_with_view(text: &str) -> Result<(Project, View), String> {
     // An empty or reversed region is useless.
     view.region = view.region.filter(|(a, b)| b > a && *a >= Time::ZERO);
     view.cursor = view.cursor.max(Time::ZERO);
+    view.marks.retain(|_, (a, b)| *b > *a && *a >= Time::ZERO);
     // Risk-free repairs: event order and identifier counter.
     for t in &mut project.video_tracks {
         t.sort();
@@ -117,7 +123,7 @@ pub fn from_json_with_view(text: &str) -> Result<(Project, View), String> {
     let max_id = project
         .media
         .iter()
-        .map(|m| m.id.0)
+        .flat_map(|m| std::iter::once(m.id.0).chain(m.parts.iter().map(|part| part.id.0)))
         .chain(project.video_tracks.iter().flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().map(|e| e.id.0))))
         .chain(project.audio_tracks.iter().flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().map(|e| e.id.0))))
         .max()
@@ -378,7 +384,7 @@ impl Document {
         let (project, view) = load_with_view(path)?;
         let mut d = Document::new(project);
         d.path = Some(path.to_path_buf());
-        (d.view, d.saved_view) = (view, view);
+        (d.view, d.saved_view) = (view.clone(), view);
         // The history of previous sessions, if it was saved with this project.
         if let Some(h) = fs::read_to_string(history_path(path)).ok().and_then(|t| History::from_file(&t, &d.project)) {
             d.history = h;
@@ -460,16 +466,17 @@ impl Document {
         self.revision
     }
 
-        /// Modified since saving? The edit, or the render region (not the cursor).
+        /// Modified since saving? The edit, the render region or in and out points (not the
+        /// cursor).
     pub fn is_dirty(&self) -> bool {
-        self.revision != self.saved_revision || self.view.region != self.saved_view.region
+        self.revision != self.saved_revision || self.view.region != self.saved_view.region || self.view.marks != self.saved_view.marks
     }
 
     pub fn save_as(&mut self, path: &Path) -> Result<(), String> {
         save_with_view(&self.project, &self.view, path)?;
         self.path = Some(path.to_path_buf());
         self.saved_revision = self.revision;
-        self.saved_view = self.view;
+        self.saved_view = self.view.clone();
         fs::remove_file(autosave_path(Some(path))).ok();
         // The history goes with the project; if it can't be written, the project still is.
         let history = history_path(path);
@@ -554,7 +561,7 @@ mod tests {
         let mut d = Document::new(sample());
         // Without a region, the file stays as before (no "view" section).
         assert!(!to_json_with_view(&d.project, &d.view).contains("\"view\""));
-        d.view = View { region: Some((s(1.5), s(3.0))), cursor: s(2.0) };
+        d.view = View { region: Some((s(1.5), s(3.0))), cursor: s(2.0), ..Default::default() };
         assert!(d.is_dirty(), "a changed region needs saving");
         assert!(d.history.is_empty(), "the region stays out of the history");
         d.save_as(&path).unwrap();
@@ -562,12 +569,12 @@ mod tests {
         d.view.cursor = s(4.0);
         assert!(!d.is_dirty(), "moving the cursor does not modify the project");
         let back = Document::open(&path).unwrap();
-        assert_eq!(back.view, View { region: Some((s(1.5), s(3.0))), cursor: s(2.0) });
+        assert_eq!(back.view, View { region: Some((s(1.5), s(3.0))), cursor: s(2.0), ..Default::default() });
         assert_eq!(back.project, sample());
         assert!(!back.is_dirty());
         // Old files (without a view) open; an absurd region is ignored.
         assert_eq!(from_json_with_view(&to_json(&sample())).unwrap().1, View::default());
-        let bad = to_json_with_view(&sample(), &View { region: Some((s(3.0), s(1.0))), cursor: Time::ZERO });
+        let bad = to_json_with_view(&sample(), &View { region: Some((s(3.0), s(1.0))), ..Default::default() });
         assert_eq!(from_json_with_view(&bad).unwrap().1.region, None);
         fs::remove_dir_all(&dir).ok();
     }

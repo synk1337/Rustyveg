@@ -671,7 +671,13 @@ pub fn footprint(rt: &Runtime, media: Id) -> Footprint {
 /// Places a media on the timeline at `at`: a video and/or audio event, grouped.
 /// Creates the missing tracks. Returns the identifiers created.
 pub fn place_media(p: &mut Project, rt: &Runtime, media: Id, at: Time, video_track: usize, audio_track: usize) -> Vec<Id> {
-    let Footprint { video: has_v, audio: has_a, length } = footprint(rt, media);
+    place_events(p, media, Time::ZERO, footprint(rt, media), at, video_track, audio_track)
+}
+
+/// The clips of a media that starts at `offset`, taking the room `footprint`: see [`place_media`]
+/// and [`crate::pieces::place`].
+pub(crate) fn place_events(p: &mut Project, media: Id, offset: Time, footprint: Footprint, at: Time, video_track: usize, audio_track: usize) -> Vec<Id> {
+    let Footprint { video: has_v, audio: has_a, length } = footprint;
     let group = if has_v && has_a { Some(p.new_id()) } else { None };
     let mut created = Vec::new();
     if has_v {
@@ -681,7 +687,7 @@ pub fn place_media(p: &mut Project, rt: &Runtime, media: Id, at: Time, video_tra
         }
         let id = p.new_id();
         let mut e = VideoEvent::new(id, media, at, length);
-        e.group = group;
+        (e.group, e.take_offset) = (group, offset);
         p.video_tracks[video_track].add(e);
         created.push(id);
     }
@@ -692,7 +698,7 @@ pub fn place_media(p: &mut Project, rt: &Runtime, media: Id, at: Time, video_tra
         }
         let id = p.new_id();
         let mut e = AudioEvent::new(id, media, at, length);
-        e.group = group;
+        (e.group, e.take_offset) = (group, offset);
         p.audio_tracks[audio_track].add(e);
         created.push(id);
     }
