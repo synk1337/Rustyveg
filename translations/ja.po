@@ -273,7 +273,7 @@ msgstr "フォルダーを追加…"
 msgid "Add a keyframe at the cursor (animate this setting)"
 msgstr "カーソル位置にキーフレームを追加（この設定をアニメート）"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Add a keyframe here"
 msgstr "ここにキーフレームを追加"
 
@@ -607,7 +607,7 @@ msgstr "右向き"
 msgid "Angular"
 msgstr "角度"
 
-#: crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs
 msgid "Animate"
 msgstr "アニメート"
 
@@ -1643,6 +1643,10 @@ msgstr "プレビューで色をクリック：その色相上に3つのポイ�
 msgid "Click a gray or a white in the preview."
 msgstr "プレビューでグレーまたは白の部分をクリックしてください。"
 
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Click a keyframe first, or draw a frame around several"
+msgstr "先にキーフレームをクリックするか、複数を枠で囲んでください"
+
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Click a look to place it under the other layers; Ctrl+Z undoes it."
 msgstr "ルックをクリックすると他のレイヤーの下に配置されます。Ctrl+Z で元に戻せます。"
@@ -1707,7 +1711,7 @@ msgstr "クリック：確認とトリム · ダブルクリック：カーソ�
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr "クリック：マウス位置で分割 · ドラッグ：そこで分割し、マウスが通った部分を左右どちらでも削除します。"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "クリック：カーソル · ドラッグ：キーフレームを選択（Ctrl：追加） · ダブルクリック：キーフレーム · 右クリック：オプション · ホイール：ズーム（Shift：スクロール）"
 
@@ -2450,7 +2454,7 @@ msgstr "プロキシを削除"
 msgid "Delete keyframe"
 msgstr "キーフレームを削除"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete keyframes"
 msgstr "キーフレームを削除"
 
@@ -2475,6 +2479,10 @@ msgstr "ポイントを削除"
 msgid "Delete preset"
 msgstr "プリセットを削除"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Delete the keyframes at the cursor"
+msgstr "カーソル位置のキーフレームを削除"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete the other keyframes"
 msgstr "ほかのキーフレームを削除"
@@ -2483,12 +2491,12 @@ msgstr "ほかのキーフレームを削除"
 msgid "Delete the selection"
 msgstr "選択項目を削除"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete the {n} selected keyframe"
 msgid_plural "Delete the {n} selected keyframes"
 msgstr[0] "選択した {n} 個のキーフレームを削除"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "このキーフレームを削除"
 
@@ -3294,6 +3302,10 @@ msgstr "1列おき"
 #: crates/rveg-video/src/transform.rs
 msgid "Every other row"
 msgstr "1行おき"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Every point takes the smooth curve: the speed changes without a jolt. Freezes stay as they are."
+msgstr "すべてのポイントがなめらかなカーブになり、速度が急に変わりません。フリーズはそのままです。"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
@@ -4141,7 +4153,7 @@ msgstr "マーカーへ移動"
 msgid "Go to marker 1 to 9, 0 = marker 10"
 msgstr "マーカー 1～9 へ移動、0 = マーカー 10"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Go to this keyframe"
 msgstr "このキーフレームへ移動"
 
@@ -4885,6 +4897,10 @@ msgstr "斜体"
 msgid "Its brightness: white shows, black hides"
 msgstr "明るさ：白で表示、黒で非表示"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Its keyframes go away; it keeps the value it has at the cursor"
+msgstr "キーフレームはなくなり、カーソル位置の値が残ります"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Its proxy is being made: {percent}%"
 msgstr "プロキシを作成中：{percent}%"
@@ -5013,7 +5029,7 @@ msgstr "キーボードトリミング：「{name}」の始点  ·  テンキー
 msgid "Keyboard typing"
 msgstr "キーボードを打つ音"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Keyframe at cursor"
 msgstr "カーソル位置にキーフレーム"
 
@@ -5021,13 +5037,17 @@ msgstr "カーソル位置にキーフレーム"
 msgid "Keyframe at the cursor (animate this setting)"
 msgstr "カーソル位置にキーフレーム（この設定をアニメート）"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Keyframe {time}"
 msgstr "キーフレーム {time}"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Keyframe {time} — drag to move it, right-click for the curve"
 msgstr "キーフレーム {time} — ドラッグで移動、右クリックでカーブ"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_keys.rs
+msgid "Keyframes"
+msgstr "キーフレーム"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Keying"
@@ -6557,6 +6577,10 @@ msgstr "選択した各ビデオクリップの両端：そのカット点と重
 msgid "On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"
 msgstr "選択したビデオクリップの両端、またはカーソル位置に。トランジションを右クリックしてデフォルトに設定できます"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "On every animated setting, without changing it: the present look is kept here"
+msgstr "アニメートされたすべての設定に、値を変えずに追加します。今の見た目がここに保たれます"
+
 #: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "On the beat"
 msgstr "ビートに合わせる"
@@ -6568,6 +6592,10 @@ msgstr "タイムラインのカーソル位置に配置し、カーソルはそ
 #: crates/rustyveg-app/src/inspector.rs
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "タイムライン上：緑の線をダブルクリックでポイントを追加、ポイントをドラッグで調整、ポイントを右クリックでカーブを変更。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "On: each change makes a keyframe at the cursor, and the start stays as you set it. Off: one frame for the whole clip, the one at the cursor."
+msgstr "オン：変更するたびにカーソル位置にキーフレームができ、最初の設定はそのまま残ります。オフ：カーソル位置のフレームをクリップ全体に使います。"
 
 #: crates/rustyveg-app/src/masks.rs
 msgid "One clip at a time: it is drawn over its picture"
@@ -6707,7 +6735,7 @@ msgstr "オプティカルフロー（なめらかなスロー）"
 msgid "Options"
 msgstr "オプション"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Or press Delete"
 msgstr "または Delete キー"
 
@@ -8644,7 +8672,7 @@ msgstr "ビデオクリップを選択するか、カーソルをクリップ上
 msgid "Select all"
 msgstr "すべて選択"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Select all keyframes"
 msgstr "すべてのキーフレームを選択"
 
@@ -9120,7 +9148,7 @@ msgstr "小さいサムネイル"
 msgid "Smart edge"
 msgstr "スマートエッジ"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/effects.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
 msgid "Smooth"
 msgstr "スムーズ"
 
@@ -9144,6 +9172,10 @@ msgstr "スムーズポイント"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Smooth the slow motion"
 msgstr "スローをなめらかにする"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Smooth the speed curve"
+msgstr "速度カーブをなめらかにする"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
 msgid "Smoothing"
@@ -9621,6 +9653,10 @@ msgstr "停止（開始位置に戻る）"
 msgid "Stop and return to where playback started (Esc)"
 msgstr "停止して再生開始位置に戻る（Esc）"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Stop animating this setting"
+msgstr "この設定のアニメートをやめる"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Stop following"
 msgstr "追従をやめる"
@@ -10036,6 +10072,10 @@ msgstr "各瞬間をカバーするフレーム：常にくっきり、スロー
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
 msgstr "インストーラーの準備と検証が完了しました。エディターを終了し（先にプロジェクトを保存します）、最新版で再起動します。"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The key button of a setting animates it: its keyframes show here, on a timeline."
+msgstr "設定のキーボタンを押すとアニメートされ、キーフレームがここのタイムラインに表示されます。"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The layer corrects the image already corrected by the layer above"
@@ -11309,10 +11349,6 @@ msgstr "ホワイトバランス：色温度 {temperature}、ティント {tint}
 msgid "White outline"
 msgstr "白い境界線"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "Whole clip"
-msgstr "クリップ全体"
-
 #: crates/rveg-video/src/transform.rs
 msgid "Whole picture"
 msgstr "画像全体"
@@ -11474,7 +11510,7 @@ msgstr "ズームブラー"
 msgid "Zoom hits"
 msgstr "ズームヒット"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom in"
 msgstr "ズームイン"
 
@@ -11486,13 +11522,17 @@ msgstr "1フレームにつきサムネイル1枚までズームイン"
 msgid "Zoom on a detail"
 msgstr "ディテールを拡大"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom out"
 msgstr "ズームアウト"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom to see the whole clip"
 msgstr "クリップ全体が見えるようにズーム"
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Zoom to see the whole project"
+msgstr "プロジェクト全体が見えるようにズーム"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Zooms in just enough that the frame stays full; otherwise the edges show, transparent"
@@ -12251,7 +12291,7 @@ msgid "{n} keyframe"
 msgid_plural "{n} keyframes"
 msgstr[0] "{n} 個のキーフレーム"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "{n} keyframe selected"
 msgid_plural "{n} keyframes selected"
 msgstr[0] "{n} 個のキーフレームを選択中"

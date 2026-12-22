@@ -272,7 +272,7 @@ msgstr "폴더 추가…"
 msgid "Add a keyframe at the cursor (animate this setting)"
 msgstr "커서 위치에 키프레임 추가 (이 설정에 애니메이션 적용)"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Add a keyframe here"
 msgstr "여기에 키프레임 추가"
 
@@ -606,7 +606,7 @@ msgstr "오른쪽으로 기울임"
 msgid "Angular"
 msgstr "각도"
 
-#: crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs
 msgid "Animate"
 msgstr "애니메이션"
 
@@ -1642,6 +1642,10 @@ msgstr "미리 보기에서 색을 클릭하세요: 그 색조에 점 세 개가
 msgid "Click a gray or a white in the preview."
 msgstr "미리 보기에서 회색이나 흰색을 클릭하세요."
 
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Click a keyframe first, or draw a frame around several"
+msgstr "먼저 키프레임을 클릭하거나 여러 개를 틀로 둘러싸세요"
+
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Click a look to place it under the other layers; Ctrl+Z undoes it."
 msgstr "룩을 클릭하면 다른 레이어 아래에 놓입니다. Ctrl+Z로 취소합니다."
@@ -1706,7 +1710,7 @@ msgstr "클릭: 보고 자르기 · 더블클릭: 커서 위치에 배치 · 또
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr "클릭: 마우스 위치에서 분할 · 드래그: 그 위치에서 분할하고 마우스가 지나간 부분을 양쪽 어디서든 제거합니다."
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "클릭: 커서 · 드래그: 키프레임 선택 (Ctrl: 추가) · 더블클릭: 키프레임 · 오른쪽 클릭: 옵션 · 휠: 확대/축소 (Shift: 스크롤)"
 
@@ -2449,7 +2453,7 @@ msgstr "프록시 삭제"
 msgid "Delete keyframe"
 msgstr "키프레임 삭제"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete keyframes"
 msgstr "키프레임 삭제"
 
@@ -2474,6 +2478,10 @@ msgstr "포인트 삭제"
 msgid "Delete preset"
 msgstr "프리셋 삭제"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Delete the keyframes at the cursor"
+msgstr "커서 위치의 키프레임 삭제"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete the other keyframes"
 msgstr "나머지 키프레임 삭제"
@@ -2482,12 +2490,12 @@ msgstr "나머지 키프레임 삭제"
 msgid "Delete the selection"
 msgstr "선택 항목 삭제"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete the {n} selected keyframe"
 msgid_plural "Delete the {n} selected keyframes"
 msgstr[0] "선택한 키프레임 {n}개 삭제"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "이 키프레임 삭제"
 
@@ -3293,6 +3301,10 @@ msgstr "한 열 건너"
 #: crates/rveg-video/src/transform.rs
 msgid "Every other row"
 msgstr "한 행 건너"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Every point takes the smooth curve: the speed changes without a jolt. Freezes stay as they are."
+msgstr "모든 포인트가 부드러운 곡선이 되어 속도가 덜컥거리지 않고 바뀝니다. 정지 프레임은 그대로입니다."
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
@@ -4140,7 +4152,7 @@ msgstr "마커로 이동"
 msgid "Go to marker 1 to 9, 0 = marker 10"
 msgstr "마커 1~9로 이동, 0 = 마커 10"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Go to this keyframe"
 msgstr "이 키프레임으로 이동"
 
@@ -4884,6 +4896,10 @@ msgstr "기울임꼴"
 msgid "Its brightness: white shows, black hides"
 msgstr "밝기: 흰색은 보이고 검은색은 가립니다"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Its keyframes go away; it keeps the value it has at the cursor"
+msgstr "키프레임이 사라지고 커서 위치의 값이 유지됩니다"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Its proxy is being made: {percent}%"
 msgstr "프록시 만드는 중: {percent}%"
@@ -5012,7 +5028,7 @@ msgstr "키보드 트리밍: “{name}”의 시작  ·  숫자 키패드 1 / 3:
 msgid "Keyboard typing"
 msgstr "키보드 타이핑"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Keyframe at cursor"
 msgstr "커서 위치에 키프레임"
 
@@ -5020,13 +5036,17 @@ msgstr "커서 위치에 키프레임"
 msgid "Keyframe at the cursor (animate this setting)"
 msgstr "커서 위치에 키프레임 (이 설정에 애니메이션 적용)"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Keyframe {time}"
 msgstr "키프레임 {time}"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Keyframe {time} — drag to move it, right-click for the curve"
 msgstr "키프레임 {time} — 드래그하여 이동, 우클릭하여 커브 선택"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_keys.rs
+msgid "Keyframes"
+msgstr "키프레임"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Keying"
@@ -6556,6 +6576,10 @@ msgstr "선택한 각 비디오 클립의 양 끝: 컷 지점과 겹친 부분, 
 msgid "On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"
 msgstr "선택한 비디오 클립의 양 끝 또는 커서 위치에. 전환을 오른쪽 클릭하여 기본값으로 설정하세요"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "On every animated setting, without changing it: the present look is kept here"
+msgstr "애니메이션이 적용된 모든 설정에, 값을 바꾸지 않고 추가합니다. 지금 모습이 여기에 유지됩니다"
+
 #: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "On the beat"
 msgstr "비트에 맞춰"
@@ -6567,6 +6591,10 @@ msgstr "타임라인의 프로젝트 커서 위치에 놓고, 커서는 그 끝�
 #: crates/rustyveg-app/src/inspector.rs
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "타임라인에서: 초록색 선을 더블클릭하여 포인트 추가, 포인트를 드래그하여 조정, 포인트를 우클릭하여 커브 선택."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "On: each change makes a keyframe at the cursor, and the start stays as you set it. Off: one frame for the whole clip, the one at the cursor."
+msgstr "켜짐: 바꿀 때마다 커서 위치에 키프레임이 생기고, 시작 부분은 설정한 그대로 유지됩니다. 꺼짐: 커서 위치의 프레임 하나를 클립 전체에 씁니다."
 
 #: crates/rustyveg-app/src/masks.rs
 msgid "One clip at a time: it is drawn over its picture"
@@ -6706,7 +6734,7 @@ msgstr "옵티컬 플로우 (부드러운 슬로 모션)"
 msgid "Options"
 msgstr "옵션"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Or press Delete"
 msgstr "또는 Delete 키"
 
@@ -8643,7 +8671,7 @@ msgstr "비디오 클립을 선택하거나 커서를 클립 위에 두세요"
 msgid "Select all"
 msgstr "모두 선택"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Select all keyframes"
 msgstr "모든 키프레임 선택"
 
@@ -9119,7 +9147,7 @@ msgstr "작은 썸네일"
 msgid "Smart edge"
 msgstr "스마트 가장자리"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/effects.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
 msgid "Smooth"
 msgstr "부드럽게"
 
@@ -9143,6 +9171,10 @@ msgstr "부드러운 포인트"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Smooth the slow motion"
 msgstr "슬로 모션 부드럽게"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Smooth the speed curve"
+msgstr "속도 곡선 부드럽게"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
 msgid "Smoothing"
@@ -9620,6 +9652,10 @@ msgstr "정지 (시작 지점으로 복귀)"
 msgid "Stop and return to where playback started (Esc)"
 msgstr "정지하고 재생을 시작한 위치로 돌아가기 (Esc)"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Stop animating this setting"
+msgstr "이 설정의 애니메이션 중지"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Stop following"
 msgstr "따라가기 중지"
@@ -10035,6 +10071,10 @@ msgstr "각 순간을 덮는 프레임: 항상 선명하지만 슬로 모션에�
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
 msgstr "설치 프로그램이 준비되고 확인되었습니다. 편집기가 닫히고(프로젝트를 먼저 저장) 최신 버전으로 다시 열립니다."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The key button of a setting animates it: its keyframes show here, on a timeline."
+msgstr "설정의 키 버튼을 누르면 애니메이션이 적용되고, 키프레임이 여기 타임라인에 표시됩니다."
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The layer corrects the image already corrected by the layer above"
@@ -11308,10 +11348,6 @@ msgstr "화이트 밸런스: 색온도 {temperature}, 틴트 {tint}"
 msgid "White outline"
 msgstr "흰색 외곽선"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "Whole clip"
-msgstr "클립 전체"
-
 #: crates/rveg-video/src/transform.rs
 msgid "Whole picture"
 msgstr "전체 이미지"
@@ -11473,7 +11509,7 @@ msgstr "줌 흐림"
 msgid "Zoom hits"
 msgstr "줌 타격"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom in"
 msgstr "확대"
 
@@ -11485,13 +11521,17 @@ msgstr "프레임마다 썸네일 하나가 보이도록 확대"
 msgid "Zoom on a detail"
 msgstr "디테일 확대"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom out"
 msgstr "축소"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom to see the whole clip"
 msgstr "클립 전체가 보이도록 확대/축소"
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Zoom to see the whole project"
+msgstr "프로젝트 전체가 보이도록 확대/축소"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Zooms in just enough that the frame stays full; otherwise the edges show, transparent"
@@ -12250,7 +12290,7 @@ msgid "{n} keyframe"
 msgid_plural "{n} keyframes"
 msgstr[0] "키프레임 {n}개"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "{n} keyframe selected"
 msgid_plural "{n} keyframes selected"
 msgstr[0] "키프레임 {n}개 선택됨"

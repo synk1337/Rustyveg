@@ -693,7 +693,7 @@ fn slot_plugin(e: &VideoEvent, slot: Slot) -> Option<&PluginRef> {
 /// key at that instant (added if there is none).
 pub(crate) fn set_at(values: &mut ParamValues, id: &str, local: Time, tolerance: Time, value: f32) {
     match values.get_mut(id) {
-        Some(rveg_core::ParamValue::Float(env)) if !env.is_constant() => {
+        Some(rveg_core::ParamValue::Float(env)) if env.is_animated() => {
             match env.keys().iter().position(|k| (k.time - local).0.abs() <= tolerance.0) {
                 Some(i) => {
                     let time = env.keys()[i].time;

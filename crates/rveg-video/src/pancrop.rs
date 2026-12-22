@@ -190,6 +190,10 @@ pub struct PanCrop {
     /// The subject the frame follows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follow: Option<Follow>,
+    /// Not animated: one frame for the whole clip, changed as a whole wherever the cursor is
+    /// ([`PanCrop::is_still`]).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub still: bool,
 }
 
 fn is_zero(x: &f32) -> bool {
@@ -202,7 +206,7 @@ fn is_false(b: &bool) -> bool {
 
 impl PanCrop {
     pub fn new(frame: Envelope<CropRect>) -> PanCrop {
-        PanCrop { frame, stretch_to_fill: false, flip_h: false, flip_v: false, even: true, motion_blur: 0.0, bars: Bars::Empty, follow: None }
+        PanCrop { frame, stretch_to_fill: false, flip_h: false, flip_v: false, even: true, motion_blur: 0.0, bars: Bars::Empty, follow: None, still: false }
     }
 
     /// The frame of the keyframes at local time `t`, before it follows its subject.
@@ -217,8 +221,52 @@ impl PanCrop {
         CropRect::between(a.value, b.value, a.curve.shape(x))
     }
 
+    /// One frame for the whole clip. Otherwise (the default) the frame is animated, even with a
+    /// single keyframe: a change made elsewhere adds one.
+    pub fn is_still(&self) -> bool {
+        self.still && self.frame.is_constant()
+    }
+
+    /// One frame for the whole clip, the one at `t`; or keyframes from now on, the first at the
+    /// start.
+    pub fn set_still(&mut self, still: bool, t: Time) {
+        self.frame = if still { Envelope::constant(self.keyed_at(t)) } else { self.frame.clone() };
+        self.still = still;
+    }
+
+    /// Gives the keyframes `value` at `t`: that of the key within `tolerance`, or a new one. The
+    /// others stay as they are, the first one too.
+    pub fn set_at(&mut self, t: Time, tolerance: Time, value: CropRect) {
+        if self.is_still() {
+            self.frame = Envelope::constant(value);
+            return;
+        }
+        let keys = self.frame.keys();
+        match keys.iter().position(|k| (k.time - t).0.abs() <= tolerance.0) {
+            Some(i) => {
+                let time = keys[i].time;
+                self.frame.move_key(i, time, value);
+            }
+            None => {
+                let curve = keys[keys.partition_point(|k| k.time <= t).saturating_sub(1)].curve;
+                self.frame.insert(Keyframe::new(t, value, curve));
+            }
+        }
+    }
+
+    /// The only keyframe of a clip of this `length`, brought back within it (it can be outside
+    /// after a trim or a split): it is where the animation starts.
+    pub fn settled(mut self, length: Time) -> PanCrop {
+        if self.frame.is_constant() {
+            let k = self.frame.keys()[0].clone();
+            self.frame.move_key(0, k.time.clamp(Time::ZERO, length.max(Time::ZERO)), k.value);
+        }
+        self
+    }
+
     /// A keyframe at `t` that changes nothing of what shows there.
     pub fn add_key(&mut self, t: Time) {
+        self.still = false;
         let v = self.keyed_at(t);
         let curve = self.frame.keys()[self.frame.keys().partition_point(|k| k.time <= t).saturating_sub(1)].curve;
         self.frame.insert(Keyframe::new(t, v, curve));
@@ -791,6 +839,34 @@ mod tests {
         let old = r#"{"frame":[{"time":0,"value":{"center_x":1.0,"center_y":2.0,"width":3.0,"height":4.0,"rotation":0.0},"curve":"linear"}],"stretch_to_fill":false}"#;
         let old: PanCrop = serde_json::from_str(old).unwrap();
         assert!(!old.even && old.bars.is_empty() && old.follow.is_none() && old.motion_blur == 0.0);
+    }
+
+    #[test]
+    fn a_frame_is_animated_from_its_first_keyframe() {
+        let s = Time::from_seconds;
+        let zoom = |k: f64| CropRect::full(100, 50).zoom(k);
+        let half = s(1.0 / 60.0);
+        let mut pc = PanCrop::default_for((100, 50), (100, 50));
+        // Set at the start, then later: the start stays as it was set.
+        pc.set_at(Time::ZERO, half, zoom(2.0));
+        pc.set_at(s(3.0), half, zoom(4.0));
+        assert_eq!((pc.frame.keys().len(), pc.keyed_at(Time::ZERO), pc.keyed_at(s(3.0))), (2, zoom(2.0), zoom(4.0)));
+        // Again at the same place: the same key.
+        pc.set_at(s(3.01), half, zoom(5.0));
+        assert_eq!((pc.frame.keys().len(), pc.keyed_at(s(3.0))), (2, zoom(5.0)));
+        // Not animated: the whole clip, wherever the cursor is; kept in the file.
+        pc.set_still(true, s(3.0));
+        assert!(pc.is_still() && pc.keyed_at(Time::ZERO) == zoom(5.0));
+        pc.set_at(s(1.0), half, zoom(3.0));
+        assert!(pc.is_still() && pc.keyed_at(s(9.0)) == zoom(3.0));
+        assert_eq!(serde_json::from_str::<PanCrop>(&serde_json::to_string(&pc).unwrap()).unwrap(), pc);
+        assert!(!serde_json::to_string(&PanCrop::default_for((100, 50), (100, 50))).unwrap().contains("still"));
+        // A keyframe asked for: animated again.
+        pc.add_key(s(1.0));
+        assert!(!pc.is_still() && pc.frame.keys().len() == 2);
+        // After a trim, the only key is back at the start of the clip.
+        let cut = PanCrop::new(Envelope::constant(zoom(2.0)).shifted(s(-4.0))).settled(s(3.0));
+        assert_eq!((cut.frame.keys()[0].time, cut.keyed_at(s(1.0))), (Time::ZERO, zoom(2.0)));
     }
 
     #[test]

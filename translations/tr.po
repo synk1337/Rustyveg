@@ -281,7 +281,7 @@ msgstr "Klasör ekle…"
 msgid "Add a keyframe at the cursor (animate this setting)"
 msgstr "İmlece ana kare ekle (bu ayarı canlandır)"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Add a keyframe here"
 msgstr "Buraya ana kare ekle"
 
@@ -617,7 +617,7 @@ msgstr "Sağa açılı"
 msgid "Angular"
 msgstr "Açısal"
 
-#: crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs
 msgid "Animate"
 msgstr "Canlandır"
 
@@ -1653,6 +1653,10 @@ msgstr "Önizlemede bir renge tıklayın: tonunun üzerine üç nokta yerleşir;
 msgid "Click a gray or a white in the preview."
 msgstr "Önizlemede bir griye veya beyaza tıklayın."
 
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Click a keyframe first, or draw a frame around several"
+msgstr "Önce bir ana kareye tıklayın veya birkaçının çevresine çerçeve çizin"
+
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Click a look to place it under the other layers; Ctrl+Z undoes it."
 msgstr "Bir look'a tıklayın, diğer katmanların altına yerleşir; Ctrl+Z geri alır."
@@ -1717,7 +1721,7 @@ msgstr "Tık: izle ve kırp · çift tık: imlece yerleştir · veya zaman çize
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr "Tık: farenin olduğu yerden böl · sürükle: orada böl ve farenin kapladığı kısmı iki yanda da kaldır."
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "Tık: imleç · sürükle: ana kareleri seç (Ctrl: ekle) · çift tık: bir ana kare · sağ tık: seçenekler · tekerlek: yakınlaştır (Shift: kaydır)"
 
@@ -2463,7 +2467,7 @@ msgstr "Proxy’sini sil"
 msgid "Delete keyframe"
 msgstr "Ana kareyi sil"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete keyframes"
 msgstr "Ana kareleri sil"
 
@@ -2489,6 +2493,10 @@ msgstr "Noktaları sil"
 msgid "Delete preset"
 msgstr "Ön ayarı sil"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Delete the keyframes at the cursor"
+msgstr "İmleçteki ana kareleri sil"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete the other keyframes"
 msgstr "Diğer ana kareleri sil"
@@ -2497,13 +2505,13 @@ msgstr "Diğer ana kareleri sil"
 msgid "Delete the selection"
 msgstr "Seçimi sil"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete the {n} selected keyframe"
 msgid_plural "Delete the {n} selected keyframes"
 msgstr[0] "Seçili {n} ana kareyi sil"
 msgstr[1] "Seçili {n} ana kareyi sil"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "Bu ana kareyi sil"
 
@@ -3310,6 +3318,10 @@ msgstr "Her iki sütundan biri"
 #: crates/rveg-video/src/transform.rs
 msgid "Every other row"
 msgstr "Her iki satırdan biri"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Every point takes the smooth curve: the speed changes without a jolt. Freezes stay as they are."
+msgstr "Tüm noktalar yumuşak eğriyi alır: hız sarsılmadan değişir. Donmuş kareler olduğu gibi kalır."
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
@@ -4159,7 +4171,7 @@ msgstr "İşaretçiye git"
 msgid "Go to marker 1 to 9, 0 = marker 10"
 msgstr "1–9 numaralı işaretçiye git, 0 = işaretçi 10"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Go to this keyframe"
 msgstr "Bu ana kareye git"
 
@@ -4905,6 +4917,10 @@ msgstr "İtalik"
 msgid "Its brightness: white shows, black hides"
 msgstr "Parlaklığı: beyaz gösterir, siyah gizler"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Its keyframes go away; it keeps the value it has at the cursor"
+msgstr "Ana kareleri kalkar; imleçteki değerini korur"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Its proxy is being made: {percent}%"
 msgstr "Proxy’si oluşturuluyor: %{percent}"
@@ -5033,7 +5049,7 @@ msgstr "Klavyeyle kırpma: “{name}” başı  ·  Num 1 / 3: bir kare · 4 / 6
 msgid "Keyboard typing"
 msgstr "Klavye sesi"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Keyframe at cursor"
 msgstr "İmleçte ana kare"
 
@@ -5041,13 +5057,17 @@ msgstr "İmleçte ana kare"
 msgid "Keyframe at the cursor (animate this setting)"
 msgstr "İmleçte ana kare (bu ayarı canlandır)"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Keyframe {time}"
 msgstr "Ana kare {time}"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Keyframe {time} — drag to move it, right-click for the curve"
 msgstr "Ana kare {time} — taşımak için sürükleyin, eğri için sağ tıklayın"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_keys.rs
+msgid "Keyframes"
+msgstr "Ana kareler"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Keying"
@@ -6581,6 +6601,10 @@ msgstr "Seçili her video klibinin iki ucunda: kesme noktaları ve örtüşmeler
 msgid "On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"
 msgstr "Seçili video kliplerinin iki ucuna veya imlece. Varsayılan yapmak için bir geçişe sağ tıklayın"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "On every animated setting, without changing it: the present look is kept here"
+msgstr "Tüm canlandırılmış ayarlarda, değiştirmeden: şu anki görünüm burada korunur"
+
 #: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "On the beat"
 msgstr "Ritme göre"
@@ -6592,6 +6616,10 @@ msgstr "Zaman çizelgesinde, projenin imlecine; imleç sonra bunun sonuna gider 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "Zaman çizelgesinde: nokta eklemek için yeşil çizgiye çift tıklayın, ayarlamak için bir noktayı sürükleyin, eğrisi için noktaya sağ tıklayın."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "On: each change makes a keyframe at the cursor, and the start stays as you set it. Off: one frame for the whole clip, the one at the cursor."
+msgstr "Açık: her değişiklik imleçte bir ana kare oluşturur ve başlangıç ayarladığınız gibi kalır. Kapalı: tüm klip için tek çerçeve, imleçteki."
 
 #: crates/rustyveg-app/src/masks.rs
 msgid "One clip at a time: it is drawn over its picture"
@@ -6733,7 +6761,7 @@ msgstr "Optik akış (akıcı ağır çekim)"
 msgid "Options"
 msgstr "Seçenekler"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Or press Delete"
 msgstr "Ya da Delete tuşuna basın"
 
@@ -8679,7 +8707,7 @@ msgstr "Bir video klibi seçin veya imleci birinin üzerine getirin"
 msgid "Select all"
 msgstr "Tümünü seç"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Select all keyframes"
 msgstr "Tüm ana kareleri seç"
 
@@ -9155,7 +9183,7 @@ msgstr "Küçük boy küçük resimler"
 msgid "Smart edge"
 msgstr "Akıllı kenar"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/effects.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
 msgid "Smooth"
 msgstr "Yumuşak"
 
@@ -9180,6 +9208,10 @@ msgstr "Yumuşak noktalar"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Smooth the slow motion"
 msgstr "Ağır çekimi akıcı yap"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Smooth the speed curve"
+msgstr "Hız eğrisini yumuşat"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
 msgid "Smoothing"
@@ -9657,6 +9689,10 @@ msgstr "Durdur (başlangıç noktasına dön)"
 msgid "Stop and return to where playback started (Esc)"
 msgstr "Durdur ve oynatmanın başladığı yere dön (Esc)"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Stop animating this setting"
+msgstr "Bu ayarı canlandırmayı bırak"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Stop following"
 msgstr "İzlemeyi bırak"
@@ -10072,6 +10108,10 @@ msgstr "Her anı kapsayan kare: her zaman net, ağır çekimde kesik kesik"
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
 msgstr "Yükleyici hazır ve doğrulandı. Düzenleyici kapanacak (önce proje kaydedilir), ardından güncel hâliyle yeniden açılacak."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The key button of a setting animates it: its keyframes show here, on a timeline."
+msgstr "Bir ayarın ana kare düğmesi onu canlandırır: ana kareleri burada, bir zaman çizelgesinde görünür."
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The layer corrects the image already corrected by the layer above"
@@ -11349,10 +11389,6 @@ msgstr "Beyaz dengesi: sıcaklık {temperature}, renk tonu {tint}"
 msgid "White outline"
 msgstr "Beyaz kontur"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "Whole clip"
-msgstr "Tüm klip"
-
 #: crates/rveg-video/src/transform.rs
 msgid "Whole picture"
 msgstr "Tüm görüntü"
@@ -11515,7 +11551,7 @@ msgstr "Zoom bulanıklığı"
 msgid "Zoom hits"
 msgstr "Yakınlaşma vuruşları"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom in"
 msgstr "Yakınlaştır"
 
@@ -11527,13 +11563,17 @@ msgstr "Kare başına bir küçük resme kadar yakınlaştır"
 msgid "Zoom on a detail"
 msgstr "Bir ayrıntıya yakınlaş"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom out"
 msgstr "Uzaklaştır"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom to see the whole clip"
 msgstr "Tüm klibi görmek için yakınlaştır"
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Zoom to see the whole project"
+msgstr "Tüm projeyi görmek için yakınlaştır"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Zooms in just enough that the frame stays full; otherwise the edges show, transparent"
@@ -12317,7 +12357,7 @@ msgid_plural "{n} keyframes"
 msgstr[0] "{n} ana kare"
 msgstr[1] "{n} ana kare"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "{n} keyframe selected"
 msgid_plural "{n} keyframes selected"
 msgstr[0] "{n} ana kare seçili"

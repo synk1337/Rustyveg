@@ -198,7 +198,7 @@ mod path_file {
     }
 
     pub fn serialize<S: Serializer>(path: &Envelope<Path>, to: S) -> Result<S::Ok, S::Error> {
-        if path.is_constant() { path.keys()[0].value.serialize(to) } else { path.serialize(to) }
+        if !path.is_animated() { path.keys()[0].value.serialize(to) } else { path.serialize(to) }
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Envelope<Path>, D::Error> {

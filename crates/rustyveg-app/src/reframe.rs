@@ -3,8 +3,8 @@
 //! the frame. A click on another clip's picture selects it; a right-click gives the usual frames.
 //!
 //! What changes is the clip's Pan/Crop, seen from the other side: here one moves the picture, in
-//! the Pan/Crop panel the frame placed on it. A clip without keyframes changes as a whole; with
-//! some, at the cursor, as in the panel.
+//! the Pan/Crop panel the frame placed on it. A clip that was never reframed takes its first frame
+//! as a whole; then every change is made at the cursor, as in the panel, and the others stay.
 
 use eframe::egui::{self, CursorIcon, PointerButton, Pos2, Rect, Sense, Stroke, Vec2, pos2, vec2};
 use rveg_core::i18n::n_;
@@ -13,7 +13,7 @@ use rveg_engine::{Id, Quality, edit};
 use rveg_video::{Bars, CropRect, Fit, PanCrop, Placing};
 
 use crate::app::State;
-use crate::inspector::{half_frame, set_at};
+use crate::inspector::half_frame;
 use crate::theme;
 
 /// How near a guide attracts, and how near a handle is grabbed (px on screen).
@@ -141,7 +141,7 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
     };
     let Some(e) = edit::video_event(&st.doc.project, id).cloned() else { return };
     let (src, out) = (st.rt.video(e.media).size(), (st.doc.project.settings.width, st.doc.project.settings.height));
-    let pc = e.pan_crop.clone().unwrap_or_else(|| PanCrop::default_for(src, out));
+    let pc = e.pan_crop.clone().unwrap_or_else(|| PanCrop::default_for(src, out)).settled(e.length);
     let local = (st.cursor - e.start).max(Time::ZERO).min(e.length);
     let view = View { src, out, fit: pc.fit() };
     let mut rect = pc.rect_at(local, src, out);
@@ -274,7 +274,12 @@ fn commit(st: &mut State, id: Id, pc: &PanCrop, local: Time, shown: CropRect, sr
     let tolerance = half_frame(st.doc.project.settings.frame_rate);
     let mut pc = pc.clone();
     let keyed = pc.keyed_for(shown, local, src);
-    set_at(&mut pc.frame, local, tolerance, keyed);
+    if edit::video_event(&st.doc.project, id).is_some_and(|e| e.pan_crop.is_none()) {
+        // The whole clip, and a keyframe where it was set.
+        pc.frame.move_key(0, local, keyed);
+    } else {
+        pc.set_at(local, tolerance, keyed);
+    }
     if let Some(e) = edit::video_event_mut(&mut st.doc.project, id) {
         e.pan_crop = Some(pc);
     }
@@ -387,6 +392,28 @@ mod tests {
 
     fn near(a: (f64, f64), b: (f64, f64)) -> bool {
         (a.0 - b.0).hypot(a.1 - b.1) < 1e-6
+    }
+
+    #[test]
+    fn what_the_start_shows_stays_when_the_picture_is_moved_later() {
+        let mut st = State::new(rveg_engine::Document::new(rveg_engine::demo::build()));
+        let id = st.doc.project.video_tracks[1].events[0].id;
+        edit::video_event_mut(&mut st.doc.project, id).unwrap().pan_crop = None;
+        let (src, s) = ((1920, 1080), Time::from_seconds);
+        let zoom = |k: f64| CropRect::full(1920, 1080).zoom(k);
+        let pc = |st: &State| edit::video_event(&st.doc.project, id).unwrap().pan_crop.clone();
+        // The first time: the whole clip, wherever the cursor is.
+        commit(&mut st, id, &PanCrop::default_for(src, src), s(1.0), zoom(2.0), src);
+        let first = pc(&st).unwrap();
+        assert_eq!((first.keyed_at(Time::ZERO), first.keyed_at(s(2.0))), (zoom(2.0), zoom(2.0)));
+        // The same drag goes on: still one keyframe.
+        commit(&mut st, id, &first, s(1.0), zoom(3.0), src);
+        let first = pc(&st).unwrap();
+        assert_eq!((first.frame.keys().len(), first.keyed_at(Time::ZERO)), (1, zoom(3.0)));
+        // Later in the clip: the start stays.
+        commit(&mut st, id, &first, s(2.0), zoom(5.0), src);
+        let both = pc(&st).unwrap();
+        assert_eq!((both.keyed_at(Time::ZERO), both.keyed_at(s(1.0)), both.keyed_at(s(2.0))), (zoom(3.0), zoom(3.0), zoom(5.0)));
     }
 
     #[test]

@@ -174,6 +174,12 @@ to region, clips laid on the beat), so that every point stays in the clip; the f
 that did not move stays the same, and the sound stays in sync. A curve with a point on every beat
 (`beats::carries`) stays on the beat instead. Option off: the points stay on the same pictures.
 
+**A line without corners.** The line of a clip goes from −100 % to 1000 %, 100 % at mid-height
+(`timeline::vel_y`). Up to 100 % its scale is even; above, it tightens little by little, starting at
+the very pace it had below, so that a curve crossing 100 % shows no peak the speed does not have.
+Points added by hand are **smooth** from the start, and one button (Properties, the clip's menu)
+gives the smooth curve to every point of a curve but its freezes.
+
 Velocity points **snap** to beats, markers, the cursor and the edges of clips while they are dragged
 (Shift to ignore), and the tip shows the source position under the point.
 
@@ -296,15 +302,21 @@ its own right-click menu, and more: reset the frame, fit, fill, center, zoom 100
 turn the picture a quarter either way (keeping the zoom), match the output's or the source's
 proportions, flips, lock aspect, stretch, copy / paste the frame, keyframe at cursor, delete the
 other keyframes, reset the whole Pan/Crop. Under the picture, the keyframes have **a timeline of
-their own**, drawn like the main one: header with the cursor's timecode, ruler with timecodes
+their own** (`keys_view`, shared with the effects, § 4.5), drawn like the main one: header with the cursor's timecode, ruler with timecodes
 (click or drag: the cursor), a "Position" lane where each segment shows its curve, the playhead,
-the clip's outside dimmed. The wheel zooms around the mouse (Shift: scrolls; − / + and "Whole
-clip" buttons), with a scrollbar once zoomed in; the view follows the cursor. A drag on empty space
+the clip's outside dimmed. The wheel zooms around the mouse (Shift: scrolls; buttons for −, + and
+the whole clip), with a scrollbar once zoomed in; the view follows the cursor. A drag on empty space
 draws a **marquee** that selects keyframes (Ctrl adds; a click toggles with Ctrl); the selected
 keys move together (snapped to frames, kept inside the clip), take a curve together (Linear, Fast,
 Slow, Smooth, Sharp, Hold, from their right-click menu) and are deleted together (the menu, the
 button or the Delete key, which acts on them while the window is in use). Removing every
 keyframe leaves the frame at the cursor.
+
+**Animated from the first keyframe** (`PanCrop::set_at`, `is_still`). The frame set at the start of a
+clip is a keyframe like any other: changing the frame further on adds one, and the start stays as it
+was set. (In Vegas too the first change made elsewhere adds a keyframe; Rustyveg used to move the
+only one, and the start was lost.) "Animate" turned off gives one frame to the whole clip, changed as
+a whole wherever the cursor is. Projects made before keep what they show.
 
 The panel has four sides: the **frame** (above), ready-made **moves**, a subject to **follow**, and
 the **options** of the picture. The keyframes stay under all of them. In a panel too low for its
@@ -355,7 +367,8 @@ snapping off: free). A click on another picture selects its clip, the highest th
 transparent there; a right-click gives the usual frames, the flips, the blurred bars and the camera
 moves. A picture larger than the preview keeps its handles at the edge, within reach. It changes the
 same Pan/Crop, seen from the other side: in the panel one moves the frame on the picture, here the
-picture in the frame. Without keyframes, the whole clip changes; with some, the one at the cursor.
+picture in the frame. A clip never reframed takes its first frame as a whole; then each change is
+made at the cursor, as in the panel.
 The windows of a color layer, the masks and the handles of a title come before it.
 
 **To do.** Path smoothing (curved paths through the keyframes), 2D/3D track motion. (Vegas's
@@ -572,6 +585,16 @@ after Pan/Crop (`render_video::framed_from`), so a shadow or an outline reaches 
 edges around a picture in picture or a cut-out subject: in Vegas or Premiere Pro, it is cut at
 the clip's own edges unless the clip is nested first. The library's thumbnails lay an opaque
 picture smaller first, so these effects show there.
+**The keyframes of the effects** (`fx_keys`). At the bottom of the Effects panel, as soon as a
+setting is animated, the timeline of the Pan/Crop window (§ 4.3) with a lane for each animated
+setting of the chain, all effects together, and for each animated window of their masks. A lane
+draws its value, from its least to its most, and its keyframes on it; they are selected, moved,
+given a curve and deleted together, across lanes. A button sets a keyframe on every lane at the
+cursor: the look of this instant, kept. The panel leaves the room to the settings first: two to six
+lanes show, the others scroll. Pressing the key button of a setting animates it even with one
+keyframe (`Envelope::is_animated`): the next change made elsewhere adds one. The same panel serves
+the audio effects, the tracks and the outputs, over the whole project.
+
 An effect's color setting has an **eyedropper**: while it is on, the preview shows the picture
 entering that effect (the green screen, not its key), and a click sets the color. Adding a chroma
 key turns its eyedropper on at once: one click on the background and it is gone; so do "Keep one

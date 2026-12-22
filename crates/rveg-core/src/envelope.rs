@@ -47,12 +47,18 @@ impl<T> Keyframe<T> {
 /// Sequence of keyframes sorted by time, never empty.
 /// Before the first key and after the last one, the value is constant.
 ///
-/// In a file, an envelope is a plain list of keys; an empty list is rejected.
+/// A single key usually is a fixed value, changed as a whole. It can also be the first keyframe of
+/// an animation ([`Envelope::is_animated`]): a change made elsewhere then adds a key instead.
+///
+/// In a file, an envelope is a plain list of keys; an empty list is rejected. A single key that is a
+/// keyframe is written twice (the versions that do not know it read one key).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "Vec<Keyframe<T>>", into = "Vec<Keyframe<T>>")]
 #[serde(bound(serialize = "T: Clone + Serialize", deserialize = "T: Lerp + Deserialize<'de>"))]
 pub struct Envelope<T> {
     keys: Vec<Keyframe<T>>,
+    /// Its only key is a keyframe; `false` when there are several.
+    lone: bool,
 }
 
 impl<T: Lerp> TryFrom<Vec<Keyframe<T>>> for Envelope<T> {
@@ -61,12 +67,17 @@ impl<T: Lerp> TryFrom<Vec<Keyframe<T>>> for Envelope<T> {
         if keys.is_empty() {
             return Err(crate::tr!("an envelope must have at least one point").into());
         }
-        Ok(Envelope::from_keys(keys))
+        let twice = keys.len() == 2 && keys[0].time == keys[1].time;
+        let env = Envelope::from_keys(keys);
+        Ok(if twice { env.animated() } else { env })
     }
 }
 
-impl<T> From<Envelope<T>> for Vec<Keyframe<T>> {
-    fn from(env: Envelope<T>) -> Self {
+impl<T: Clone> From<Envelope<T>> for Vec<Keyframe<T>> {
+    fn from(mut env: Envelope<T>) -> Self {
+        if env.lone {
+            env.keys.extend_from_within(..);
+        }
         env.keys
     }
 }
@@ -77,7 +88,7 @@ pub type Param = Envelope<f32>;
 impl<T: Lerp> Envelope<T> {
     /// Fixed value (a single key at t = 0).
     pub fn constant(value: T) -> Self {
-        Envelope { keys: vec![Keyframe::new(Time::ZERO, value, Curve::Linear)] }
+        Envelope { keys: vec![Keyframe::new(Time::ZERO, value, Curve::Linear)], lone: false }
     }
 
     /// Builds an envelope from keys in any order.
@@ -86,7 +97,7 @@ impl<T: Lerp> Envelope<T> {
     /// # Panics
     /// If `keys` is empty.
     pub fn from_keys(keys: impl IntoIterator<Item = Keyframe<T>>) -> Self {
-        let mut env = Envelope { keys: Vec::new() };
+        let mut env = Envelope { keys: Vec::new(), lone: false };
         for k in keys {
             env.insert(k);
         }
@@ -111,6 +122,7 @@ impl<T: Lerp> Envelope<T> {
             Ok(i) => self.keys[i] = key,
             Err(i) => self.keys.insert(i, key),
         }
+        self.lone &= self.keys.len() == 1;
     }
 
     pub fn keys(&self) -> &[Keyframe<T>] {
@@ -130,6 +142,17 @@ impl<T: Lerp> Envelope<T> {
         true
     }
 
+    /// Whether it has keyframes: several keys, or a single one that is a keyframe.
+    pub fn is_animated(&self) -> bool {
+        self.keys.len() > 1 || self.lone
+    }
+
+    /// The same, its key being a keyframe if it has only one.
+    pub fn animated(mut self) -> Self {
+        self.lone = self.keys.len() == 1;
+        self
+    }
+
     /// Moves the key at `index`; returns its new index after re-sorting.
     pub fn move_key(&mut self, index: usize, time: Time, value: T) -> usize {
         let curve = self.keys[index].curve;
@@ -147,12 +170,13 @@ impl<T: Lerp> Envelope<T> {
 
     /// Shifts all keys by `dt`.
     pub fn shifted(&self, dt: Time) -> Self {
-        Envelope { keys: self.keys.iter().map(|k| Keyframe { time: k.time + dt, ..k.clone() }).collect() }
+        Envelope { keys: self.keys.iter().map(|k| Keyframe { time: k.time + dt, ..k.clone() }).collect(), lone: self.lone }
     }
 
     /// Stretches the envelope in time by `factor` (> 0), around 0.
     pub fn stretched(&self, factor: f64) -> Self {
-        Envelope::from_keys(self.keys.iter().map(|k| Keyframe { time: k.time.scale(factor), ..k.clone() }))
+        let env = Envelope::from_keys(self.keys.iter().map(|k| Keyframe { time: k.time.scale(factor), ..k.clone() }));
+        if self.lone { env.animated() } else { env }
     }
 
     /// Splits the envelope at instant `t` (when an event is split); the right part is rebased to 0.
@@ -163,7 +187,9 @@ impl<T: Lerp> Envelope<T> {
         let before = self.keys.partition_point(|k| k.time <= t).saturating_sub(1); // last key ≤ t
         let left = self.keys[..=after.min(self.keys.len() - 1)].to_vec();
         let right = self.keys[before..].iter().map(|k| Keyframe { time: k.time - t, ..k.clone() }).collect();
-        (Envelope { keys: left }, Envelope { keys: right })
+        // A part left with one key of several still is a part of an animation, but does not move:
+        // a fixed value.
+        (Envelope { keys: left, lone: self.lone }, Envelope { keys: right, lone: self.lone })
     }
 
     /// Value of the parameter at instant `t`.
@@ -241,6 +267,28 @@ mod tests {
         assert_eq!(json, r#"[{"time":0,"value":1.0,"curve":"smooth"},{"time":705600000,"value":2.0,"curve":"linear"}]"#);
         assert_eq!(serde_json::from_str::<Envelope<f32>>(&json).unwrap(), env);
         assert!(serde_json::from_str::<Envelope<f32>>("[]").is_err());
+    }
+
+    #[test]
+    fn a_lone_key_can_be_a_keyframe() {
+        let fixed = Envelope::constant(2.0f32);
+        let first = fixed.clone().animated();
+        assert!(!fixed.is_animated() && first.is_animated() && first.is_constant() && first != fixed);
+        // Kept in a file; older versions read one key.
+        let json = serde_json::to_string(&first).unwrap();
+        assert_eq!(json, r#"[{"time":0,"value":2.0,"curve":"linear"},{"time":0,"value":2.0,"curve":"linear"}]"#);
+        assert_eq!(serde_json::from_str::<Envelope<f32>>(&json).unwrap(), first);
+        // Kept when it moves, is split or stretched.
+        let (a, b) = first.split_at(s(1.0));
+        assert!([a, b, first.shifted(s(1.0)), first.stretched(2.0)].iter().all(|e| e.is_animated() && e.keys().len() == 1));
+        let mut e = first.clone();
+        e.move_key(0, s(2.0), 3.0);
+        assert!(e.is_animated() && e.keys().len() == 1);
+        // With a second key, an animation like any other; back to one, a fixed value.
+        let mut two = first.key(s(1.0), 5.0, Curve::Linear);
+        assert_eq!(two, Envelope::from_keys(two.keys().to_vec()));
+        two.remove(1);
+        assert!(!two.is_animated());
     }
 
     #[test]

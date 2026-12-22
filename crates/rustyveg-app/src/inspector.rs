@@ -57,10 +57,10 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     }
 }
 
-/// Changes the value of an envelope at instant `t`: the single key of a fixed value, the key
-/// present at that instant, or a new key.
+/// Changes the value of an envelope at instant `t`: all of a fixed value, the key present at that
+/// instant, or a new key.
 pub(crate) fn set_at<T: Lerp>(env: &mut Envelope<T>, t: Time, tolerance: Time, v: T) {
-    if env.is_constant() {
+    if !env.is_animated() {
         let time = env.keys()[0].time;
         env.move_key(0, time, v);
     } else if let Some(i) = env.keys().iter().position(|k| (k.time - t).0.abs() <= tolerance.0) {
@@ -86,7 +86,9 @@ fn float_value(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f3
     let mut changed = false;
     let mut v = env.value_at(t);
     ui.horizontal(|ui| {
-        let mut slider = egui::Slider::new(&mut v, min..=max).logarithmic(min > 0.0 && (unit == "Hz" || unit == "s" && max / min >= 1000.0)).suffix(if unit.is_empty() { String::new() } else { format!(" {}", i18n::tr(unit)) });
+        // Rounded when it is moved only: a value read between two keyframes is not a change.
+        let decimals = (3 - (max - min).max(1e-3).log10().floor() as i32).clamp(1, 4) as usize;
+        let mut slider = egui::Slider::new(&mut v, min..=max).clamping(egui::SliderClamping::Edits).max_decimals(decimals).logarithmic(min > 0.0 && (unit == "Hz" || unit == "s" && max / min >= 1000.0)).suffix(if unit.is_empty() { String::new() } else { format!(" {}", i18n::tr(unit)) });
         if step > 0.0 {
             slider = slider.step_by(step as f64);
             if step.fract() == 0.0 {
@@ -101,11 +103,11 @@ fn float_value(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f3
         let has_key = env.keys().iter().any(|k| (k.time - t).0.abs() <= half_frame(rate).0);
         let n = env.keys().len();
         ui.spacing_mut().item_spacing.x = 2.0;
-        if theme::key(ui, n > 1 && has_key, tr!("Add a keyframe at the cursor (animate this setting)")).clicked() {
-            edit::add_key_keeping_value(env, t);
+        if theme::key(ui, env.is_animated() && has_key, tr!("Add a keyframe at the cursor (animate this setting)")).clicked() {
+            edit::animate(env, t);
             changed = true;
         }
-        if n > 1 && theme::tool(ui, icons::CLOSE, trn!("{n} keyframe — remove the animation (keep the current value)", "{n} keyframes — remove the animation (keep the current value)", n)).clicked() {
+        if env.is_animated() && theme::tool(ui, icons::CLOSE, trn!("{n} keyframe — remove the animation (keep the current value)", "{n} keyframes — remove the animation (keep the current value)", n)).clicked() {
             *env = Envelope::constant(v);
             changed = true;
         }
@@ -757,17 +759,17 @@ fn velocity_editor(ui: &mut egui::Ui, velocity: &mut Option<Envelope<f64>>, soun
         }));
         theme::flow(ui, |ui| {
             if ui.button(tr!("Add envelope")).clicked() {
-                *velocity = Some(Envelope::constant(1.0));
+                *velocity = Some(edit::normal_speed());
                 changed = Some(n_("Velocity envelope"));
             }
             if ui.button(tr!("Ramp 100 → 25%")).clicked() {
-                *velocity = Some(Envelope::ramp(local, 1.0, local + Time::from_seconds(0.5), 0.25, Curve::Smooth));
+                *velocity = Some(edit::smoothed(&Envelope::ramp(local, 1.0, local + Time::from_seconds(0.5), 0.25, Curve::Smooth)));
                 changed = Some(n_("Velocity envelope"));
             }
             match sound {
                 None => {
                     if ui.button(tr!("Freeze frame")).clicked() {
-                        *velocity = Some(Envelope::constant(1.0).key(local, 1.0, Curve::Hold).key(local + rate.frame_duration(), 0.0, Curve::Linear));
+                        *velocity = Some(Envelope::constant(1.0).key(local, 1.0, Curve::Hold).key(local + rate.frame_duration(), 0.0, Curve::Smooth));
                         changed = Some(n_("Velocity envelope"));
                     }
                 }
@@ -811,10 +813,15 @@ fn velocity_editor(ui: &mut egui::Ui, velocity: &mut Option<Envelope<f64>>, soun
         env.remove(i);
         changed = Some(n_("Velocity"));
     }
-    ui.horizontal(|ui| {
+    theme::flow(ui, |ui| {
         if ui.button(icons::with(icons::KEY, tr!("Point at cursor"))).clicked() {
             edit::add_key_keeping_value(env, local);
             changed = Some(n_("Velocity"));
+        }
+        let smooth = edit::smoothed(env);
+        if smooth != *env && ui.button(tr!("Smooth")).on_hover_text(tr!("Every point takes the smooth curve: the speed changes without a jolt. Freezes stay as they are.")).clicked() {
+            *env = smooth;
+            changed = Some(n_("Smooth the speed curve"));
         }
         if ui.button(tr!("Remove envelope")).clicked() {
             changed = Some(n_("Remove velocity"));
@@ -1575,13 +1582,37 @@ fn buses(ui: &mut egui::Ui, st: &mut State) {
     });
 }
 
-/// "Effects" panel: the effect chain of a video event, a track or a bus.
+/// "Effects" panel: the effect chain of a video event, a track or a bus, over the keyframes of its
+/// animated settings ([`crate::fx_keys`]).
 pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
-    buses(ui, st);
+    st.fx_keys.let_go(ui);
     let Some(target) = fx_target(st) else {
+        buses(ui, st);
         theme::empty(ui, icons::WAND, tr!("Click the “fx” icon of a video event, or the FX button of a track or of a mixer channel: its effects show here."));
         return;
     };
+    let (keys, lanes) = crate::fx_keys::layout(ui, st, target);
+    // On a small screen, the panel scrolls as a whole rather than leave no room to the settings.
+    const LEAST: f32 = 100.0;
+    let room = ui.available_height() - keys;
+    if room < LEAST || keys == 0.0 {
+        theme::scroll(ui, "effects", |ui| {
+            fx_settings(ui, st, target);
+            crate::fx_keys::show(ui, st, target, lanes);
+        });
+        return;
+    }
+    let area = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), room));
+    let mut above = ui.new_child(egui::UiBuilder::new().max_rect(area));
+    above.set_clip_rect(area.expand2(egui::vec2(theme::MARGIN, 0.0)).intersect(ui.clip_rect()));
+    theme::scroll(&mut above, "effects", |ui| fx_settings(ui, st, target));
+    ui.advance_cursor_after_rect(area);
+    crate::fx_keys::show(ui, st, target, lanes);
+}
+
+/// The effects of `target`, one after the other, with their settings.
+fn fx_settings(ui: &mut egui::Ui, st: &mut State, target: FxTarget) {
+    buses(ui, st);
     let rt = st.rt.clone();
     let rate = st.doc.project.settings.frame_rate;
     let cursor = st.cursor;
@@ -1643,8 +1674,14 @@ pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
         start,
         framed_from,
     });
-    if fx_chain(ui, &rt.registry, chain, kind, t, rate, salt, tools) {
+    let changed = fx_chain(ui, &rt.registry, chain, kind, t, rate, salt, tools);
+    let still = chain.iter().any(|f| f.params.values().any(|v| matches!(v, ParamValue::Float(_)))) && !chain.iter().any(crate::fx_keys::is_animated);
+    if changed {
         st.live(n_("Effects"));
+    }
+    if still {
+        ui.add_space(4.0);
+        ui.label(theme::note(icons::with(icons::KEY, tr!("The key button of a setting animates it: its keyframes show here, on a timeline."))));
     }
 }
 
@@ -1748,4 +1785,25 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
         st.show_tab(Tab::Fx);
     }
     changed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_animated_setting_is_shown_without_being_changed() {
+        let rate = FrameRate::FPS_30;
+        let ramp = Envelope::ramp(Time::ZERO, 1.0, Time::from_seconds(1.0), 8.0, Curve::Smooth);
+        for range in [(0.0, 20.0, 1.0), (0.0, 20.0, 0.0)] {
+            let mut env = ramp.clone();
+            let ctx = egui::Context::default();
+            for frame in 0..30 {
+                let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+                    assert!(!float_env(ui, &mut env, range, "px", rate.time_of_frame(frame), rate), "changed at frame {frame}");
+                });
+            }
+            assert_eq!(env, ramp);
+        }
+    }
 }

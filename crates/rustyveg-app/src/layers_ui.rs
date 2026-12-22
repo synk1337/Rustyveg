@@ -613,10 +613,10 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
 fn window_keys(ui: &mut egui::Ui, w: &mut Window, t: Time, rate: FrameRate) -> bool {
     let changed = key_buttons(ui, &mut w.shape, t, rate);
     if changed && w.kind == WindowKind::Polygon {
-        if w.shape.is_constant() {
-            w.path = Envelope::constant(w.path.value_at(t));
+        if w.shape.is_animated() {
+            edit::animate(&mut w.path, t);
         } else {
-            edit::add_key_keeping_value(&mut w.path, t);
+            w.path = Envelope::constant(w.path.value_at(t));
         }
     }
     changed

@@ -119,7 +119,7 @@ impl Tab {
 
     /// The panel manages its own space (otherwise: automatic vertical scrolling).
     fn fills(self) -> bool {
-        matches!(self, Tab::Media | Tab::Effects | Tab::Transitions | Tab::AudioFx | Tab::Sounds | Tab::PanCrop | Tab::Mixer | Tab::Scopes)
+        matches!(self, Tab::Media | Tab::Effects | Tab::Transitions | Tab::AudioFx | Tab::Sounds | Tab::Fx | Tab::PanCrop | Tab::Mixer | Tab::Scopes)
     }
 }
 

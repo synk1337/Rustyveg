@@ -137,6 +137,10 @@ pub struct State {
     pub mask_style: Option<rveg_video::secondary::MaskStyle>,
     /// Effect mask adjusted in the preview: (chain, effect, window).
     pub fx_mask: Option<(FxTarget, usize, usize)>,
+    /// The keyframes of the Effects panel ([`crate::fx_keys`]), and the height of their buttons as
+    /// last laid out (one or two rows).
+    pub fx_keys: crate::keys_view::KeysView<Vec<rveg_core::PluginRef>>,
+    pub fx_keys_row: f32,
     /// Motion tracking of the windows (requests, computation in progress).
     pub tracking: crate::tracker::Tracking,
     /// Analysis of a clip's camera, for its stabilization.
@@ -214,6 +218,8 @@ impl State {
             color_layer: 0,
             color_window: None,
             fx_mask: None,
+            fx_keys: Default::default(),
+            fx_keys_row: 0.0,
             mask_style: None,
             tracking: Default::default(),
             stabilizing: Default::default(),
@@ -831,7 +837,19 @@ impl App {
                     self.st.show_tab(Tab::PanCrop);
                 }
                 // pckeys: every keyframe of the Pan/Crop panel selected; pczoom:F, its keyframes zoomed in.
-                "pckeys" => self.pancrop.capture.0 = true,
+                // fxkeys:ID, a setting of the selected clip's first effect animated over it (its value from
+                // its least to its most and back), all keyframes selected; fxzoom:F, zoomed in.
+                "pckeys" => self.pancrop.keys.capture.0 = true,
+                "fxpick" => self.st.fx_keys.capture.0 = true,
+                "fxzoom" => self.st.fx_keys.capture.1 = v.parse().unwrap_or(1.0),
+                "fxkeys" => {
+                    let sel = self.st.selection.clone();
+                    self.st.doc.edit(n_("Keyframes"), |p| {
+                        for id in &sel {
+                            crate::fx_keys::automate(p, *id, v);
+                        }
+                    });
+                }
                 // resample:N: the selected clips resampled with the N-th mode.
                 "resample" => {
                     let (sel, mode) = (self.st.selection.clone(), crate::inspector::RESAMPLES[n.min(2)].0);
@@ -843,7 +861,7 @@ impl App {
                         }
                     });
                 }
-                "pczoom" => self.pancrop.capture.1 = v.parse().unwrap_or(1.0),
+                "pczoom" => self.pancrop.keys.capture.1 = v.parse().unwrap_or(1.0),
                 // pcmode:moves (frame, follow, options): what the Pan/Crop panel shows; move:ID, a
                 // camera move on the selected clips; bars, blurred bars for the selected clip;
                 // follow:X,Y,W,H, its frame follows what is there (heights of the picture, from its

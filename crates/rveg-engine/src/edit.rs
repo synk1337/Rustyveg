@@ -5,7 +5,7 @@
 //! drop a media (video + audio grouped), delete.
 
 use rveg_core::i18n::trc;
-use rveg_core::{Envelope, Keyframe, ParamValue, PluginRef, Time, tr};
+use rveg_core::{Curve, Envelope, Keyframe, ParamValue, PluginRef, Time, tr};
 
 use crate::model::{AudioEvent, Fade, Id, MediaSource, Pitch, Project, VideoEvent};
 use crate::runtime::Runtime;
@@ -271,6 +271,17 @@ fn trim_end_one(p: &mut Project, m: Id, new_end: Time, min_len: Time) {
 /// Ctrl + drag the end: the same content fills the new duration (the rate changes).
 pub fn stretch_end(p: &mut Project, id: Id, new_end: Time, min_len: Time) {
     stretch(p, id, false, new_end, min_len);
+}
+
+/// The velocity envelope a clip starts with: normal speed. The points added to it take its curve,
+/// smooth: the speed changes without a jolt.
+pub fn normal_speed() -> Envelope<f64> {
+    Envelope::constant(1.0).key(Time::ZERO, 1.0, Curve::Smooth)
+}
+
+/// `env` with the smooth curve at each of its points, but those that hold their speed (freezes).
+pub fn smoothed(env: &Envelope<f64>) -> Envelope<f64> {
+    Envelope::from_keys(env.keys().iter().map(|k| Keyframe { curve: if k.curve == Curve::Hold { Curve::Hold } else { Curve::Smooth }, ..k.clone() }))
 }
 
 /// Velocity envelope of an event, video or audio.
@@ -890,6 +901,18 @@ pub fn add_key_keeping_value<T: rveg_core::Lerp>(env: &mut Envelope<T>, t: Time)
     let v = env.value_at(t);
     let curve = env.keys()[env.keys().partition_point(|k| k.time <= t).saturating_sub(1)].curve;
     env.insert(rveg_core::Keyframe::new(t, v, curve));
+}
+
+/// The keyframe button of a setting: a key at `t` that changes nothing. Even the only one is a
+/// keyframe: a change made elsewhere will add another.
+pub fn animate<T: rveg_core::Lerp>(env: &mut Envelope<T>, t: Time) {
+    let first = &env.keys()[0];
+    if !env.is_animated() && first.time < Time::ZERO {
+        // The fixed value of a clip whose start was trimmed: its animation starts with the clip.
+        *env = Envelope::constant(first.value.clone()).key(Time::ZERO, first.value.clone(), first.curve);
+    }
+    add_key_keeping_value(env, t);
+    *env = env.clone().animated();
 }
 
 // ---- Ripple editing ----------------------------------------------------------------------
@@ -1881,6 +1904,30 @@ mod tests {
         assert_together(&d.project, v, a, 0.2);
         assert_together(&d.project, right[0], right[1], 0.2);
         assert!(d.project.validate().is_ok());
+    }
+
+    #[test]
+    fn the_first_keyframe_counts() {
+        // At the start of a clip as anywhere else.
+        let mut e = Envelope::constant(2.0f32);
+        animate(&mut e, Time::ZERO);
+        assert!(e.is_animated() && e.keys().len() == 1);
+        // Later: the value of the start is kept too.
+        let mut e = Envelope::constant(2.0f32).shifted(s(-3.0));
+        animate(&mut e, s(1.0));
+        assert_eq!(e.keys().iter().map(|k| k.time).collect::<Vec<_>>(), [Time::ZERO, s(1.0)]);
+    }
+
+    #[test]
+    fn points_added_to_a_speed_curve_are_smooth() {
+        let mut v = normal_speed();
+        assert!(v.is_constant() && v.value_at(s(3.0)) == 1.0);
+        add_key_keeping_value(&mut v, s(1.0));
+        assert!(v.keys().iter().all(|k| k.curve == Curve::Smooth));
+        let rough = Envelope::from_keys([(0.0, 1.0, Curve::Linear), (1.0, 0.0, Curve::Hold), (2.0, 3.0, Curve::Fast)].map(|(t, v, c)| Keyframe::at(t, v, c)));
+        let smooth = smoothed(&rough);
+        assert_eq!(smooth.keys().iter().map(|k| k.curve).collect::<Vec<_>>(), [Curve::Smooth, Curve::Hold, Curve::Smooth]);
+        assert_eq!(smoothed(&smooth), smooth);
     }
 
     #[test]

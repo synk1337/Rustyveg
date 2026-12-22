@@ -1,0 +1,230 @@
+//! The keyframes of an effect chain, at the bottom of the Effects panel: a timeline
+//! ([`crate::keys_view`]) with a lane for each animated setting, all effects together, and for each
+//! animated window of their masks. A setting gets its lane when its keyframe button is pressed.
+
+use eframe::egui;
+use rveg_core::i18n::{self, n_};
+use rveg_core::window::Window;
+use rveg_core::{ParamSpec, ParamValue, PluginRef, Time, tr};
+use rveg_engine::{Project, Registry, edit};
+use rveg_video::fx::MIX;
+
+use crate::app::{FxTarget, State};
+use crate::keys_view::{KeysView, Lane, Timed, WindowKeys, without};
+use crate::{icons, theme};
+
+type Chain = Vec<PluginRef>;
+
+/// The header column (px): an effect's name over its setting's.
+const HEAD_W: f32 = 136.0;
+/// Lanes seen at once, as the panel is low or tall: beyond, they scroll.
+const SEEN: std::ops::RangeInclusive<usize> = 2..=6;
+/// What the settings above keep before more lanes show (px).
+const SETTINGS: f32 = 190.0;
+
+/// The chain of `target`, video or audio, to change it.
+pub fn chain_mut(p: &mut Project, target: FxTarget) -> Option<&mut Chain> {
+    match target {
+        FxTarget::AudioEvent(id) => Some(&mut edit::audio_event_mut(p, id)?.fx),
+        FxTarget::AudioTrack(id) => Some(&mut p.audio_tracks.iter_mut().find(|t| t.id == id)?.fx),
+        FxTarget::Master => Some(&mut p.master_fx),
+        _ => crate::fx_library::chain_of_mut(p, target),
+    }
+}
+
+/// When the time of `target` starts, and how long it lasts: its clip's, else the project's.
+fn span(p: &Project, target: FxTarget) -> Option<(Time, Time)> {
+    match target {
+        FxTarget::Event(id) => edit::video_event(p, id).map(|e| (e.start, e.length)),
+        FxTarget::AudioEvent(id) => edit::audio_event(p, id).map(|e| (e.start, e.length)),
+        // An empty project still has room for keyframes.
+        _ => Some((Time::ZERO, p.duration().max(Time::from_seconds(10.0)))),
+    }
+}
+
+fn is_clip(target: FxTarget) -> bool {
+    matches!(target, FxTarget::Event(_) | FxTarget::AudioEvent(_))
+}
+
+fn owner(target: FxTarget) -> egui::Id {
+    egui::Id::unique(("fx keys", target))
+}
+
+/// Whether the window `w` moves by keyframes.
+fn moves(w: &Window) -> bool {
+    w.shape.is_animated() || w.path.is_animated()
+}
+
+/// Whether some setting of the effect, or a window of its mask, has keyframes.
+pub fn is_animated(fx: &PluginRef) -> bool {
+    fx.params.values().any(|v| matches!(v, ParamValue::Float(e) if e.is_animated())) || fx.mask.iter().any(moves)
+}
+
+/// The animated settings of the chain, in the order the panel shows them.
+fn lanes<'a>(registry: &Registry, chain: &'a mut Chain) -> Vec<Lane<'a>> {
+    let mut found = Vec::new();
+    let ids: Vec<String> = chain.iter().map(|f| f.plugin.clone()).collect();
+    for (i, fx) in chain.iter_mut().enumerate() {
+        let Some(info) = registry.info(&fx.plugin) else { continue };
+        // The same effect twice: numbered.
+        let same = |upto: usize| ids[..upto].iter().filter(|p| **p == ids[i]).count();
+        let group = if same(ids.len()) > 1 { format!("{} {}", i18n::tr(info.name), same(i) + 1) } else { i18n::tr(info.name).to_owned() };
+        let id = |what: &str| egui::Id::unique((i, &ids[i], what));
+        let place = |name: &str| info.params.iter().chain([&MIX]).position(|s: &ParamSpec| s.id == name);
+        let mut settings: Vec<(usize, Lane)> = Vec::new();
+        for (name, value) in &mut fx.params {
+            if let (Some(at), ParamValue::Float(env)) = (place(name), value)
+                && env.is_animated()
+            {
+                let spec = info.params.get(at).unwrap_or(&MIX);
+                settings.push((at, Lane { id: id(name), name: i18n::tr(spec.label).to_owned(), group: group.clone(), level: Some(env.clone()), keys: Box::new(env) }));
+            }
+        }
+        settings.sort_by_key(|s| s.0);
+        found.extend(settings.into_iter().map(|s| s.1));
+        let several = fx.mask.len() > 1;
+        for (k, w) in fx.mask.iter_mut().enumerate().filter(|(_, w)| moves(w)) {
+            let shape = crate::masks::shape_name(w);
+            let name = if several { format!("{shape} {}", k + 1) } else { shape.to_owned() };
+            found.push(Lane { id: id(&format!("mask {k}")), name, group: group.clone(), level: None, keys: Box::new(WindowKeys(w)) });
+        }
+    }
+    found
+}
+
+/// How many settings of the chain of `target` are animated.
+fn count(st: &mut State, target: FxTarget) -> usize {
+    let rt = st.rt.clone();
+    chain_mut(&mut st.doc.project, target).map_or(0, |chain| lanes(&rt.registry, chain).len())
+}
+
+/// The room the keyframes take at the bottom of the panel (px), and the lanes seen at once. No room
+/// without any.
+pub fn layout(ui: &egui::Ui, st: &mut State, target: FxTarget) -> (f32, usize) {
+    let n = count(st, target);
+    if n == 0 {
+        return (0.0, 1);
+    }
+    let around = st.fx_keys_row.max(theme::ROW) + 2.0 * ui.spacing().item_spacing.y + 4.0;
+    let height = |lanes: usize| KeysView::<Chain>::height(lanes, *SEEN.end()) + around;
+    let most = SEEN.rev().find(|k| ui.available_height() - height(*k) >= SETTINGS).unwrap_or(*SEEN.start()).min(n);
+    (height(most), most)
+}
+
+/// The keyframes of the chain of `target` and their buttons, if some settings are animated.
+pub fn show(ui: &mut egui::Ui, st: &mut State, target: FxTarget, most: usize) {
+    let (rt, rate, cursor) = (st.rt.clone(), st.doc.project.settings.frame_rate, st.cursor);
+    let Some((start, length)) = span(&st.doc.project, target) else { return };
+    let Some(mut chain) = chain_mut(&mut st.doc.project, target).cloned() else { return };
+    let find = |c: &mut Chain| lanes(&rt.registry, c).iter().map(|l| (l.id, l.keys.keys())).collect::<Vec<_>>();
+    let rows = find(&mut chain);
+    if rows.is_empty() {
+        return;
+    }
+    // On a track, keyframes can be beyond the last clip.
+    let last = rows.iter().flat_map(|r| &r.1).map(|k| k.0).max().unwrap_or(Time::ZERO);
+    let length = if is_clip(target) { length } else { length.max(last) };
+    let local = (cursor - start).max(Time::ZERO).min(length);
+    let of = Timed { owner: owner(target), value: &chain, lanes: &|c| lanes(&rt.registry, c), head: HEAD_W, most, length, local, rate, clip: is_clip(target) };
+    ui.add_space(4.0);
+    let mut out = st.fx_keys.show(ui, &of, &mut |ui, spot, out| {
+        if spot.key.is_none() && ui.button(tr!("Stop animating this setting")).on_hover_text(tr!("Its keyframes go away; it keeps the value it has at the cursor")).clicked() {
+            let all: Vec<_> = rows.iter().filter(|r| r.0 == spot.lane).flat_map(|r| r.1.iter().map(|k| (r.0, k.0))).collect();
+            out.value = Some(without(&chain, of.lanes, &all, local));
+            ui.close();
+        }
+    });
+    let here = |t: Time| (t - local).0.abs() <= rate.frame_duration().scale(0.5).0;
+    let row = theme::flow(ui, |ui| {
+        let missing = rows.iter().any(|r| !r.1.iter().any(|k| here(k.0)));
+        if ui.add_enabled(missing, egui::Button::new(icons::with(icons::KEY, tr!("Keyframe at cursor")))).on_hover_text(tr!("On every animated setting, without changing it: the present look is kept here")).clicked() {
+            let mut keyed = chain.clone();
+            for lane in &mut lanes(&rt.registry, &mut keyed) {
+                if !lane.keys.keys().iter().any(|k| here(k.0)) {
+                    lane.keys.add(local);
+                }
+            }
+            out.value = Some(keyed);
+        }
+        let at_cursor: Vec<_> = rows.iter().flat_map(|r| r.1.iter().filter(|k| here(k.0)).map(|k| (r.0, k.0))).collect();
+        if st.fx_keys.buttons(ui, local, of.clip, (!at_cursor.is_empty()).then(|| tr!("Delete the keyframes at the cursor"))) {
+            out.value = st.fx_keys.delete_selected(of.owner, &chain, of.lanes, local).or_else(|| Some(without(&chain, of.lanes, &at_cursor, local)));
+        }
+    });
+    let h = row.response.rect.height();
+    if (h - st.fx_keys_row).abs() > 0.5 {
+        st.fx_keys_row = h;
+        ui.ctx().request_repaint();
+    }
+    if let Some(changed) = out.value {
+        if let Some(c) = chain_mut(&mut st.doc.project, target) {
+            *c = changed;
+        }
+        st.live(n_("Keyframes"));
+    }
+    if let Some(t) = out.cursor {
+        st.set_cursor(crate::timeline::snap_to_frame(start + t, rate));
+    }
+}
+
+/// Delete: the keyframes selected in the Effects panel, if it shows some (else `false`).
+pub fn delete_selected(st: &mut State) -> bool {
+    let Some(target) = crate::inspector::fx_target(st) else { return false };
+    let (rt, cursor) = (st.rt.clone(), st.cursor);
+    let Some((start, length)) = span(&st.doc.project, target) else { return false };
+    let Some(chain) = chain_mut(&mut st.doc.project, target) else { return false };
+    let local = (cursor - start).max(Time::ZERO).min(if is_clip(target) { length } else { cursor.max(length) });
+    let Some(changed) = st.fx_keys.delete_selected(owner(target), chain, &|c| lanes(&rt.registry, c), local) else { return false };
+    *chain = changed;
+    st.live(n_("Delete keyframes"));
+    true
+}
+
+/// For the captures: the setting `name` of the first effect of the clip `id` that has it, from its
+/// least to its most over the clip, and back.
+pub fn automate(p: &mut Project, id: rveg_engine::Id, name: &str) {
+    let registry = Registry::builtin();
+    let Some(e) = edit::video_event_mut(p, id) else { return };
+    let length = e.length;
+    for fx in &mut e.fx {
+        let spec = registry.info(&fx.plugin).and_then(|i| i.params.iter().chain([&MIX]).find(|s| s.id == name));
+        let Some(rveg_core::ParamKind::Float { min, max, .. }) = spec.map(|s| s.kind.clone()) else { continue };
+        let keys = [(0.05, min), (0.4, max), (0.6, (min + max) / 2.0), (0.95, min)];
+        fx.params.insert(name.to_owned(), ParamValue::Float(rveg_core::Envelope::from_keys(keys.map(|(x, v)| rveg_core::Keyframe::at(length.seconds() * x, v, rveg_core::Curve::Smooth)))));
+        return;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rveg_core::window::WindowKind;
+    use rveg_core::{Curve, Envelope};
+
+    #[test]
+    fn a_lane_for_each_animated_setting() {
+        let registry = Registry::builtin();
+        let blur = registry.video_fx.iter().map(|f| f.info()).find(|i| i.params.iter().filter(|p| matches!(p.default_value(), ParamValue::Float(_))).count() >= 2).expect("an effect with two numbers");
+        let numbers: Vec<&ParamSpec> = blur.params.iter().filter(|p| matches!(p.default_value(), ParamValue::Float(_))).collect();
+        let s = Time::from_seconds;
+        let mut chain = vec![PluginRef::with_defaults(blur), PluginRef::with_defaults(blur)];
+        assert!(lanes(&registry, &mut chain).is_empty());
+        // The last setting and the mix of the first, the first setting of the second (from its very
+        // start), and a mask.
+        let ramp = || ParamValue::Float(Envelope::ramp(s(0.0), 1.0, s(2.0), 3.0, Curve::Smooth));
+        chain[0].params.insert("mix".into(), ramp());
+        chain[0].params.insert(numbers[1].id.into(), ramp());
+        let first = |v: &mut ParamValue| if let ParamValue::Float(e) = v { edit::animate(e, Time::ZERO) };
+        first(chain[1].params.get_mut(numbers[0].id).unwrap());
+        chain[1].mask.push(Window::new(WindowKind::Ellipse));
+        edit::animate(&mut chain[1].mask[0].shape, s(1.0));
+        let shown: Vec<(String, String, usize)> = lanes(&registry, &mut chain).iter().map(|l| (l.group.clone(), l.name.clone(), l.keys.keys().len())).collect();
+        let (one, two) = (format!("{} 1", blur.name), format!("{} 2", blur.name));
+        assert_eq!(shown, [(one.clone(), numbers[1].label.to_owned(), 2), (one, "Mix".to_owned(), 2), (two.clone(), numbers[0].label.to_owned(), 1), (two, "Ellipse".to_owned(), 2)]);
+        // Every keyframe of a lane taken away: a fixed value, its lane gone.
+        let mix = lanes(&registry, &mut chain)[1].id;
+        let still = without(&chain, &|c| lanes(&registry, c), &[(mix, s(0.0)), (mix, s(2.0))], s(2.0));
+        assert_eq!(still[0].params["mix"], ParamValue::Float(Envelope::constant(3.0)));
+        assert_eq!(lanes(&registry, &mut still.clone()).len(), 3);
+    }
+}

@@ -175,15 +175,20 @@ fn own_velocity(p: &Project, id: Id) -> Option<&Envelope<f64>> {
     edit::velocity(p, id).filter(|_| edit::speed_owner(p, id) == id)
 }
 
+/// How soon the scale of the velocities tightens above 100 %. With this value it leaves 100 % at the
+/// very pace it reached it (`k · ln(1 + 9 / k) = 2`): a curve that crosses 100 % has no corner there.
+const VEL_BEND: f64 = 0.797_217;
+
 /// Vertical position of a velocity: −100 % at the bottom, 100 % at mid-height, 1000 % at the top.
+/// Even up to 100 %, then tighter and tighter.
 fn vel_y(v: f64, top: f32, bottom: f32) -> f32 {
-    let frac = if v <= 1.0 { (v + 1.0) / 2.0 * 0.5 } else { 0.5 + (v - 1.0) / 9.0 * 0.5 };
+    let frac = if v <= 1.0 { (v + 1.0) / 4.0 } else { 0.5 + 0.5 * ((v - 1.0) / VEL_BEND).ln_1p() / (9.0 / VEL_BEND).ln_1p() };
     bottom - frac.clamp(0.0, 1.0) as f32 * (bottom - top)
 }
 
 fn vel_from_y(y: f32, top: f32, bottom: f32) -> f64 {
     let frac = ((bottom - y) / (bottom - top)).clamp(0.0, 1.0) as f64;
-    let v = if frac <= 0.5 { frac / 0.5 * 2.0 - 1.0 } else { 1.0 + (frac - 0.5) / 0.5 * 9.0 };
+    let v = if frac <= 0.5 { frac * 4.0 - 1.0 } else { 1.0 + VEL_BEND * ((frac - 0.5) * 2.0 * (9.0 / VEL_BEND).ln_1p()).exp_m1() };
     // Soft snap at 0 % and 100 %.
     for target in [0.0, 1.0] {
         if (v - target).abs() < 0.04 {
@@ -2018,16 +2023,11 @@ impl Timeline {
         for (v, alpha) in [(1.0, 40), (0.0, 22)] {
             painter.hline(a..=b, vel_y(v, top, bottom), Stroke::new(1.0, Color32::from_white_alpha(alpha)));
         }
-        let mut pts = Vec::new();
-        let mut x = a;
-        loop {
-            let t = Time::from_seconds(((x - x0) / self.px_per_sec) as f64);
-            pts.push(pos2(x, vel_y(env.value_at(t), top, bottom)));
-            if x >= b {
-                break;
-            }
-            x = (x + 2.0).min(b);
-        }
+        // Every other pixel, and at each point: the line goes through them.
+        let at_keys = env.keys().iter().map(|k| x0 + secs(k.time) as f32 * self.px_per_sec).filter(|x| *x > a && *x < b);
+        let mut xs: Vec<f32> = (0..=((b - a) / 2.0) as usize).map(|i| a + 2.0 * i as f32).chain(at_keys).chain([b]).collect();
+        xs.sort_by(f32::total_cmp);
+        let pts: Vec<Pos2> = xs.into_iter().map(|x| pos2(x, vel_y(env.value_at(Time::from_seconds(((x - x0) / self.px_per_sec) as f64)), top, bottom))).collect();
         // Its shadow keeps it apart from a waveform.
         painter.add(egui::Shape::line(pts.clone(), Stroke::new(4.0, Color32::from_black_alpha(110))));
         painter.add(egui::Shape::line(pts, Stroke::new(1.5, green)));
@@ -3523,13 +3523,24 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
     let owner = edit::speed_owner(&st.doc.project, id);
     if edit::velocity(&st.doc.project, owner).is_none() {
         if ui.button(tr!("Insert velocity envelope")).clicked() {
-            st.doc.edit(n_("Velocity envelope"), |p| edit::velocity_mut(p, owner).map(|v| *v = Some(Envelope::constant(1.0))).unwrap_or_default());
+            st.doc.edit(n_("Velocity envelope"), |p| edit::velocity_mut(p, owner).map(|v| *v = Some(edit::normal_speed())).unwrap_or_default());
             st.selection = vec![owner];
             ui.close();
         }
-    } else if ui.button(tr!("Remove velocity envelope")).clicked() {
-        st.doc.edit(n_("Remove velocity"), |p| edit::velocity_mut(p, owner).map(|v| *v = None).unwrap_or_default());
-        ui.close();
+    } else {
+        let rough = edit::velocity(&st.doc.project, owner).is_some_and(|v| edit::smoothed(v) != *v);
+        if rough && ui.button(tr!("Smooth the speed curve")).on_hover_text(tr!("Every point takes the smooth curve: the speed changes without a jolt. Freezes stay as they are.")).clicked() {
+            st.doc.edit(n_("Smooth the speed curve"), |p| {
+                if let Some(Some(v)) = edit::velocity_mut(p, owner) {
+                    *v = edit::smoothed(v);
+                }
+            });
+            ui.close();
+        }
+        if ui.button(tr!("Remove velocity envelope")).clicked() {
+            st.doc.edit(n_("Remove velocity"), |p| edit::velocity_mut(p, owner).map(|v| *v = None).unwrap_or_default());
+            ui.close();
+        }
     }
     let targets = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
     if crate::rhythm::ramps_menu(ui, st, &targets) || crate::inspector::sound_speed_menu(ui, st, &targets) {
@@ -4330,6 +4341,20 @@ fn peaks_of(src: &dyn rveg_audio::AudioSource, total: usize) -> Vec<[f32; 2]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_velocity_line_has_no_corner_at_normal_speed() {
+        let y = |v: f64| vel_y(v, 0.0, 1000.0);
+        assert_eq!([y(-1.0), y(1.0), y(10.0)].map(|y| y.round()), [1000.0, 500.0, 0.0]);
+        // As steep just above 100 % as just below, and never flat.
+        let slope = |v: f64| (y(v) - y(v + 0.01)) as f64 / 0.01;
+        assert!((slope(1.0) / slope(0.98) - 1.0).abs() < 0.02, "{} {}", slope(1.0), slope(0.98));
+        assert!((0..1099).all(|i| slope(-1.0 + i as f64 / 100.0) > 10.0));
+        // The mouse finds the speed drawn under it.
+        for v in [-0.7, 0.35, 1.3, 2.5, 6.0, 9.5] {
+            assert!((vel_from_y(y(v), 0.0, 1000.0) - v).abs() < 0.011, "{v}");
+        }
+    }
 
     #[test]
     fn the_icons_of_a_clip_give_way_to_its_name() {

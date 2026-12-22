@@ -142,11 +142,11 @@ pub(crate) fn key_buttons<T: Lerp>(ui: &mut egui::Ui, env: &mut Envelope<T>, t: 
     let n = env.keys().len();
     let has_key = env.keys().iter().any(|k| (k.time - t).0.abs() <= tol.0);
     let mut changed = false;
-    if theme::key(ui, n > 1 && has_key, tr!("Keyframe at the cursor (animate this setting)")).clicked() {
-        edit::add_key_keeping_value(env, t);
+    if theme::key(ui, env.is_animated() && has_key, tr!("Keyframe at the cursor (animate this setting)")).clicked() {
+        edit::animate(env, t);
         changed = true;
     }
-    if n > 1 && theme::tool(ui, icons::CLOSE, trn!("{n} keyframe — remove the animation (keep the current value)", "{n} keyframes — remove the animation (keep the current value)", n)).clicked() {
+    if env.is_animated() && theme::tool(ui, icons::CLOSE, trn!("{n} keyframe — remove the animation (keep the current value)", "{n} keyframes — remove the animation (keep the current value)", n)).clicked() {
         *env = Envelope::constant(env.value_at(t));
         changed = true;
     }
@@ -241,13 +241,13 @@ fn wheel_ui(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Envelope<Wheel>
         };
         let edges = rect.shrink(7.0);
         let (n, tol) = (env.keys().len(), half_frame(rate));
-        let on = n > 1 && env.keys().iter().any(|k| (k.time - t).0.abs() <= tol.0);
+        let on = env.is_animated() && env.keys().iter().any(|k| (k.time - t).0.abs() <= tol.0);
         let mut animated = false;
         if corner(edges.right(), edges.top(), if on { icons::KEY } else { icons::KEY_OUTLINE }, if on { theme::MARK } else { theme::DIM }, tr!("Keyframe at the cursor (animate this setting)")) {
-            edit::add_key_keeping_value(env, t);
+            edit::animate(env, t);
             animated = true;
         }
-        if n > 1 && corner(edges.left(), edges.top(), icons::CLOSE, theme::DIM, &trn!("{n} keyframe — remove the animation (keep the current value)", "{n} keyframes — remove the animation (keep the current value)", n)) {
+        if env.is_animated() && corner(edges.left(), edges.top(), icons::CLOSE, theme::DIM, &trn!("{n} keyframe — remove the animation (keep the current value)", "{n} keyframes — remove the animation (keep the current value)", n)) {
             *env = Envelope::constant(env.value_at(t));
             animated = true;
         }

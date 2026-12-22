@@ -352,11 +352,12 @@ impl App {
             Cmd::Redo => self.redo(),
             // Envelope tool: the events stay locked, the selected points go.
             Cmd::Delete if self.st.tool == Tool::Envelope => self.timeline.delete_env_points(&mut self.st),
-            // The keyframes selected in the Pan/Crop panel, if it shows some; else the clips.
+            // The keyframes selected in the Pan/Crop or the Effects panel, if they show some; else
+            // the clips.
             // The points chosen on a free shape of the preview.
             Cmd::Delete if self.st.masks.points.delete_key(ctx) => {}
             Cmd::Delete => {
-                if self.pancrop.delete_selected_keys(&mut self.st) {
+                if self.pancrop.delete_selected_keys(&mut self.st) || crate::fx_keys::delete_selected(&mut self.st) {
                     return;
                 }
                 // No clip selected, but tiles of the media panel: those.

@@ -295,7 +295,7 @@ msgstr "Aggiungi una cartella…"
 msgid "Add a keyframe at the cursor (animate this setting)"
 msgstr "Aggiungi un fotogramma chiave al cursore (anima questa impostazione)"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Add a keyframe here"
 msgstr "Aggiungi un fotogramma chiave qui"
 
@@ -631,7 +631,7 @@ msgstr "Inclinato a destra"
 msgid "Angular"
 msgstr "Angolare"
 
-#: crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs
 msgid "Animate"
 msgstr "Anima"
 
@@ -1667,6 +1667,10 @@ msgstr "Fai clic su un colore nell'anteprima: vengono posizionati tre punti sull
 msgid "Click a gray or a white in the preview."
 msgstr "Fai clic su un grigio o un bianco nell'anteprima."
 
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Click a keyframe first, or draw a frame around several"
+msgstr "Fai prima clic su un fotogramma chiave, o traccia un riquadro attorno a più di uno"
+
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Click a look to place it under the other layers; Ctrl+Z undoes it."
 msgstr "Fai clic su un look per posizionarlo sotto gli altri livelli; Ctrl+Z lo annulla."
@@ -1731,7 +1735,7 @@ msgstr "Clic: guarda e taglia · doppio clic: posiziona al cursore · o trascina
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr "Clic: dividi sotto il mouse · trascina: dividi lì e rimuovi ciò che copre il mouse, da entrambi i lati."
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "Clic: il cursore · trascina: seleziona fotogrammi chiave (Ctrl: aggiungi) · doppio clic: un fotogramma chiave · clic destro: opzioni · rotellina: zoom (Maiusc: scorri)"
 
@@ -2477,7 +2481,7 @@ msgstr "Elimina il proxy"
 msgid "Delete keyframe"
 msgstr "Elimina fotogramma chiave"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete keyframes"
 msgstr "Elimina fotogrammi chiave"
 
@@ -2503,6 +2507,10 @@ msgstr "Elimina punti"
 msgid "Delete preset"
 msgstr "Elimina preset"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Delete the keyframes at the cursor"
+msgstr "Elimina i fotogrammi chiave al cursore"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete the other keyframes"
 msgstr "Elimina gli altri fotogrammi chiave"
@@ -2511,13 +2519,13 @@ msgstr "Elimina gli altri fotogrammi chiave"
 msgid "Delete the selection"
 msgstr "Elimina la selezione"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete the {n} selected keyframe"
 msgid_plural "Delete the {n} selected keyframes"
 msgstr[0] "Elimina {n} fotogramma chiave selezionato"
 msgstr[1] "Elimina i {n} fotogrammi chiave selezionati"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "Elimina questo fotogramma chiave"
 
@@ -3324,6 +3332,10 @@ msgstr "Una colonna su due"
 #: crates/rveg-video/src/transform.rs
 msgid "Every other row"
 msgstr "Una riga su due"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Every point takes the smooth curve: the speed changes without a jolt. Freezes stay as they are."
+msgstr "Tutti i punti prendono la curva morbida: la velocità cambia senza scatti. I fermi immagine restano come sono."
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
@@ -4173,7 +4185,7 @@ msgstr "Vai al marcatore"
 msgid "Go to marker 1 to 9, 0 = marker 10"
 msgstr "Vai al marcatore da 1 a 9, 0 = marcatore 10"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Go to this keyframe"
 msgstr "Vai a questo fotogramma chiave"
 
@@ -4919,6 +4931,10 @@ msgstr "Corsivo"
 msgid "Its brightness: white shows, black hides"
 msgstr "La sua luminosità: il bianco mostra, il nero nasconde"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Its keyframes go away; it keeps the value it has at the cursor"
+msgstr "I suoi fotogrammi chiave spariscono; mantiene il valore che ha al cursore"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Its proxy is being made: {percent}%"
 msgstr "Creazione del proxy: {percent}%"
@@ -5047,7 +5063,7 @@ msgstr "Rifilatura da tastiera: inizio di «{name}»  ·  Tastierino 1 / 3: un f
 msgid "Keyboard typing"
 msgstr "Battitura a tastiera"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/fx_keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Keyframe at cursor"
 msgstr "Fotogramma chiave al cursore"
 
@@ -5055,13 +5071,17 @@ msgstr "Fotogramma chiave al cursore"
 msgid "Keyframe at the cursor (animate this setting)"
 msgstr "Fotogramma chiave al cursore (anima questa impostazione)"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Keyframe {time}"
 msgstr "Fotogramma chiave {time}"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Keyframe {time} — drag to move it, right-click for the curve"
 msgstr "Fotogramma chiave {time} — trascina per spostarlo, clic destro per la curva"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_keys.rs
+msgid "Keyframes"
+msgstr "Fotogrammi chiave"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Keying"
@@ -6595,6 +6615,10 @@ msgstr "Alle due estremità di ogni clip video selezionata: i suoi tagli e sovra
 msgid "On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"
 msgstr "Alle due estremità delle clip video selezionate, o al cursore. Clic destro su una transizione per renderla predefinita"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "On every animated setting, without changing it: the present look is kept here"
+msgstr "Su tutte le impostazioni animate, senza cambiarle: l'aspetto attuale resta fissato qui"
+
 #: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "On the beat"
 msgstr "A ritmo"
@@ -6606,6 +6630,10 @@ msgstr "Sulla timeline, al cursore del progetto, che poi va alla sua fine (A)"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "Sulla timeline: doppio clic sulla linea verde per aggiungere un punto, trascina un punto per regolarlo, clic destro su un punto per la sua curva."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "On: each change makes a keyframe at the cursor, and the start stays as you set it. Off: one frame for the whole clip, the one at the cursor."
+msgstr "Attivo: ogni modifica crea un fotogramma chiave al cursore e l'inizio resta come l'hai impostato. Disattivo: una sola inquadratura per tutta la clip, quella al cursore."
 
 #: crates/rustyveg-app/src/masks.rs
 msgid "One clip at a time: it is drawn over its picture"
@@ -6747,7 +6775,7 @@ msgstr "Flusso ottico (rallentatore fluido)"
 msgid "Options"
 msgstr "Opzioni"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Or press Delete"
 msgstr "Oppure premi Canc"
 
@@ -8693,7 +8721,7 @@ msgstr "Seleziona una clip video, o posiziona il cursore su una clip"
 msgid "Select all"
 msgstr "Seleziona tutto"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Select all keyframes"
 msgstr "Seleziona tutti i fotogrammi chiave"
 
@@ -9169,7 +9197,7 @@ msgstr "Miniature piccole"
 msgid "Smart edge"
 msgstr "Bordo intelligente"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/effects.rs crates/rveg-core/src/curve.rs crates/rveg-video/src/animate.rs
 msgid "Smooth"
 msgstr "Morbida"
 
@@ -9194,6 +9222,10 @@ msgstr "Punti morbidi"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Smooth the slow motion"
 msgstr "Rendi fluido il rallentatore"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Smooth the speed curve"
+msgstr "Ammorbidisci la curva di velocità"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
 msgid "Smoothing"
@@ -9671,6 +9703,10 @@ msgstr "Stop (ritorno al punto di partenza)"
 msgid "Stop and return to where playback started (Esc)"
 msgstr "Interrompi e torna al punto di inizio della riproduzione (Esc)"
 
+#: crates/rustyveg-app/src/fx_keys.rs
+msgid "Stop animating this setting"
+msgstr "Non animare più questa impostazione"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Stop following"
 msgstr "Non seguire più"
@@ -10086,6 +10122,10 @@ msgstr "Il fotogramma che copre ogni istante: sempre nitido, a scatti al rallent
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
 msgstr "Il programma di installazione è pronto e verificato. L'editor si chiuderà (dopo aver salvato il progetto), poi si riaprirà aggiornato."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The key button of a setting animates it: its keyframes show here, on a timeline."
+msgstr "Il pulsante chiave di un'impostazione la anima: i suoi fotogrammi chiave compaiono qui, su una timeline."
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The layer corrects the image already corrected by the layer above"
@@ -11363,10 +11403,6 @@ msgstr "Bilanciamento del bianco: temperatura {temperature}, tinta {tint}"
 msgid "White outline"
 msgstr "Contorno bianco"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "Whole clip"
-msgstr "Clip intera"
-
 #: crates/rveg-video/src/transform.rs
 msgid "Whole picture"
 msgstr "Immagine intera"
@@ -11529,7 +11565,7 @@ msgstr "Sfocatura zoom"
 msgid "Zoom hits"
 msgstr "Colpi di zoom"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom in"
 msgstr "Zoom avanti"
 
@@ -11541,13 +11577,17 @@ msgstr "Zoom avanti fino a una miniatura per fotogramma"
 msgid "Zoom on a detail"
 msgstr "Zoom su un dettaglio"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom out"
 msgstr "Zoom indietro"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom to see the whole clip"
 msgstr "Zoom per vedere tutta la clip"
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Zoom to see the whole project"
+msgstr "Zoom per vedere tutto il progetto"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Zooms in just enough that the frame stays full; otherwise the edges show, transparent"
@@ -12331,7 +12371,7 @@ msgid_plural "{n} keyframes"
 msgstr[0] "{n} fotogramma chiave"
 msgstr[1] "{n} fotogrammi chiave"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/keys_view.rs
 msgid "{n} keyframe selected"
 msgid_plural "{n} keyframes selected"
 msgstr[0] "{n} fotogramma chiave selezionato"
