@@ -736,6 +736,10 @@ msgstr "向 GitHub 查询是否有新版本（不发送任何其他数据）"
 msgid "At an even pace"
 msgstr "匀速"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "At the cursor"
+msgstr "光标处"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
 msgstr "在光标处（必要时在那里创建关键帧）"
@@ -743,6 +747,10 @@ msgstr "在光标处（必要时在那里创建关键帧）"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "At the project's cursor, pushing what follows (Shift+A)"
 msgstr "放在项目光标处，并把后面的内容后移（Shift+A）"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "At the start of the clip"
+msgstr "剪辑开头"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Attack"
@@ -2094,6 +2102,10 @@ msgstr "复制取景框"
 msgid "Copy the selected events"
 msgstr "复制所选事件"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Copy the speed curve"
+msgstr "复制速度曲线"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Copy this effect"
 msgstr "复制此特效"
@@ -2508,6 +2520,10 @@ msgstr[0] "删除选中的 {n} 个关键帧"
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "删除此关键帧"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Delete this ramp"
+msgstr "删除此渐变"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete this track"
@@ -6106,6 +6122,10 @@ msgstr "柔和色彩"
 msgid "My presets"
 msgstr "我的预设"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "My ramps"
+msgstr "我的渐变"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "My sounds"
 msgstr "我的声音"
@@ -6840,6 +6860,10 @@ msgstr "贯穿片段"
 msgid "Over the picture"
 msgstr "画面上方"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Over the whole clip"
+msgstr "整个剪辑"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Overexposed"
 msgstr "过曝"
@@ -7001,6 +7025,10 @@ msgstr "粘贴取景框"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Paste the frame here"
 msgstr "在此粘贴取景框"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Paste the speed curve"
+msgstr "粘贴速度曲线"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
@@ -7514,6 +7542,10 @@ msgstr "将边缘向外或向内推（画面高度的比例）"
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
 msgstr "将光标放在视频片段上（或选择一个片段）：其调色会显示在此处。"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Put the cursor over the clip first: the ramp goes there"
+msgstr "请先将光标放在剪辑上：渐变会放在那里"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Puts the sound in a room, from a small room to a cathedral."
 msgstr "把声音放进空间里，从小房间到大教堂。"
@@ -7676,6 +7708,18 @@ msgstr "提高或降低电平。"
 msgid "Ramp 100 → 25%"
 msgstr "渐变 100 → 25%"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp {n}"
+msgstr "渐变 {n}"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp “{name}” deleted"
+msgstr "渐变“{name}”已删除"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp “{name}” saved in “My ramps”"
+msgstr "渐变“{name}”已保存到“我的渐变”"
+
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Random"
 msgstr "随机"
@@ -7728,13 +7772,13 @@ msgstr "重新读取文件夹"
 msgid "Reading…"
 msgstr "正在读取…"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Ready-made"
+msgstr "现成渐变"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Ready-made camera moves, over the clip or on the beat"
 msgstr "现成的运镜，贯穿片段或跟随节拍"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Ready-made ramps"
-msgstr "现成渐变"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Rebuild waveforms"
@@ -8573,6 +8617,10 @@ msgstr "保存失败：{error}"
 msgid "Save new version"
 msgstr "保存新版本"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Save this curve…"
+msgstr "保存此曲线…"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Saved: {path}"
 msgstr "已保存：{path}"
@@ -9406,11 +9454,20 @@ msgstr "对话气泡"
 msgid "Speed"
 msgstr "速度"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Speed curve copied: right-click other clips to paste it"
+msgstr "已复制速度曲线：右键单击其他剪辑即可粘贴"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Speed curve pasted on {n} clip"
+msgid_plural "Speed curve pasted on {n} clips"
+msgstr[0] "已将速度曲线粘贴到 {n} 个剪辑"
+
+#: crates/rustyveg-app/src/ramps.rs crates/rustyveg-app/src/rhythm.rs
 msgid "Speed ramp"
 msgstr "速度渐变"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
 msgid "Speed ramps"
 msgstr "速度渐变"
 
@@ -10046,6 +10103,10 @@ msgstr "“{name}”的文件"
 msgid "The final image, all tracks included"
 msgstr "最终图像，包含所有轨道"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The first change of speed falls on the cursor; the clip keeps its speed before the ramp and after it"
+msgstr "第一次速度变化落在光标处；渐变前后，剪辑保持原有速度"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
 msgstr "取景框也会缩放：主体靠近或远离时大小保持不变"
@@ -10170,6 +10231,10 @@ msgstr "画面从一侧缓慢倾斜到另一侧"
 msgid "The pitch goes down and up with the speed, like a tape or a record"
 msgstr "音高随速度升降，如同磁带或唱片"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The points keep the times they had in the clip they come from"
+msgstr "这些点保持其在原剪辑中的时刻"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "The preview always reads the original files"
 msgstr "预览始终读取原始文件"
@@ -10185,6 +10250,14 @@ msgstr "预览尚无画面。"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The project's preview (Esc, or a click on the timeline)"
 msgstr "项目预览（Esc，或单击时间线）"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The ramp gets shorter or longer to last as long as the clip"
+msgstr "渐变会缩短或拉长，与剪辑等长"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The same points, at the same times from the start of the clip"
+msgstr "从剪辑开头起，在相同的时刻放置相同的点"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The same sound, a little different: so that one heard several times does not sound copied"
@@ -10225,6 +10298,10 @@ msgstr "声音不跟随画面的速度：正常播放，不再与画面同步"
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "声音在左右之间来回移动。"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The speed curve of this clip becomes a ramp, kept for every project"
+msgstr "此剪辑的速度曲线将成为一个渐变，可用于所有项目"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
@@ -11318,6 +11395,10 @@ msgstr "当拍点落在您听到的节拍之间时"
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
 msgstr "片段减速或加速，或其帧率与项目不同时：覆盖每个时刻的帧（清晰）、最近两帧的混合（更流畅，但有重影），或跟随运动生成的两帧之间的帧（光流：流畅慢动作，计算较慢）"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Where it goes"
+msgstr "放置位置"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "While the project changes. The last {n} copies of each project are kept."
 msgstr "在项目有更改时创建。每个项目保留最近 {n} 个副本。"
@@ -12365,6 +12446,11 @@ msgid "{n} point"
 msgid_plural "{n} points"
 msgstr[0] "{n} 个点"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "{n} point. Right-click to delete it."
+msgid_plural "{n} points. Right-click to delete it."
+msgstr[0] "{n} 个点。右键单击可删除。"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} point: {time}"
 msgid_plural "{n} points: {time}"
@@ -12591,7 +12677,7 @@ msgstr "“{name}”是默认转场：按 T 添加"
 msgid "“{name}” kept: it is under its media, ready to be placed"
 msgstr "已保留“{name}”：位于其媒体下方，随时可放置"
 
-#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/ramps.rs crates/rustyveg-app/src/rhythm.rs
 msgid "“{name}” on {n} clip"
 msgid_plural "“{name}” on {n} clips"
 msgstr[0] "已将“{name}”应用于 {n} 个片段"

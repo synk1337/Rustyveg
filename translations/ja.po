@@ -727,6 +727,10 @@ msgstr "新しいバージョンがあるか GitHub に問い合わせます（�
 msgid "At an even pace"
 msgstr "一定の速さで"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "At the cursor"
+msgstr "カーソル位置"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
 msgstr "カーソル位置に（必要ならそこにキーフレームを作成）"
@@ -734,6 +738,10 @@ msgstr "カーソル位置に（必要ならそこにキーフレームを作成
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "At the project's cursor, pushing what follows (Shift+A)"
 msgstr "プロジェクトのカーソル位置に入れ、後ろをずらす（Shift+A）"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "At the start of the clip"
+msgstr "クリップの先頭"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Attack"
@@ -2085,6 +2093,10 @@ msgstr "フレームをコピー"
 msgid "Copy the selected events"
 msgstr "選択したイベントをコピー"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Copy the speed curve"
+msgstr "速度カーブをコピー"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Copy this effect"
 msgstr "このエフェクトをコピー"
@@ -2499,6 +2511,10 @@ msgstr[0] "選択した {n} 個のキーフレームを削除"
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "このキーフレームを削除"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Delete this ramp"
+msgstr "このランプを削除"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete this track"
@@ -6097,6 +6113,10 @@ msgstr "くすみカラー"
 msgid "My presets"
 msgstr "マイプリセット"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "My ramps"
+msgstr "マイランプ"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "My sounds"
 msgstr "自分の音"
@@ -6831,6 +6851,10 @@ msgstr "クリップ全体で"
 msgid "Over the picture"
 msgstr "画像の上"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Over the whole clip"
+msgstr "クリップ全体"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Overexposed"
 msgstr "露出オーバー"
@@ -6992,6 +7016,10 @@ msgstr "フレームを貼り付け"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Paste the frame here"
 msgstr "ここにフレームを貼り付け"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Paste the speed curve"
+msgstr "速度カーブを貼り付け"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
@@ -7505,6 +7533,10 @@ msgstr "縁を外側または内側に動かします（フレームの高さに
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
 msgstr "カーソルをビデオクリップ上に置く（またはクリップを選択する）と、そのグレードがここに表示されます。"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Put the cursor over the clip first: the ramp goes there"
+msgstr "先にカーソルをクリップの上に置いてください。そこにランプが入ります"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Puts the sound in a room, from a small room to a cathedral."
 msgstr "小部屋から大聖堂まで、音を空間に置きます。"
@@ -7667,6 +7699,18 @@ msgstr "レベルを上げ下げします。"
 msgid "Ramp 100 → 25%"
 msgstr "ランプ 100 → 25%"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp {n}"
+msgstr "ランプ {n}"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp “{name}” deleted"
+msgstr "ランプ「{name}」を削除しました"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp “{name}” saved in “My ramps”"
+msgstr "ランプ「{name}」を「マイランプ」に保存しました"
+
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Random"
 msgstr "ランダム"
@@ -7719,13 +7763,13 @@ msgstr "フォルダーを再読み込み"
 msgid "Reading…"
 msgstr "読み込み中…"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Ready-made"
+msgstr "用意されたランプ"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Ready-made camera moves, over the clip or on the beat"
 msgstr "用意されたカメラの動き。クリップ全体、またはビートに合わせて"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Ready-made ramps"
-msgstr "定番のランプ"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Rebuild waveforms"
@@ -8564,6 +8608,10 @@ msgstr "保存に失敗しました：{error}"
 msgid "Save new version"
 msgstr "新しいバージョンを保存"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Save this curve…"
+msgstr "このカーブを保存…"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Saved: {path}"
 msgstr "保存しました：{path}"
@@ -9397,11 +9445,20 @@ msgstr "吹き出し"
 msgid "Speed"
 msgstr "速度"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Speed curve copied: right-click other clips to paste it"
+msgstr "速度カーブをコピーしました。ほかのクリップを右クリックして貼り付けます"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Speed curve pasted on {n} clip"
+msgid_plural "Speed curve pasted on {n} clips"
+msgstr[0] "速度カーブを{n}個のクリップに貼り付けました"
+
+#: crates/rustyveg-app/src/ramps.rs crates/rustyveg-app/src/rhythm.rs
 msgid "Speed ramp"
 msgstr "スピードランプ"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
 msgid "Speed ramps"
 msgstr "スピードランプ"
 
@@ -10037,6 +10094,10 @@ msgstr "「{name}」のファイル"
 msgid "The final image, all tracks included"
 msgstr "最終画像（全トラックを含む）"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The first change of speed falls on the cursor; the clip keeps its speed before the ramp and after it"
+msgstr "最初の速度変化がカーソル位置に来ます。ランプの前後では、クリップの速度は変わりません"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
 msgstr "フレームもズームし、被写体が近づいても遠ざかっても同じ大きさに見えます"
@@ -10161,6 +10222,10 @@ msgstr "映像が片側から反対側へゆっくり傾く"
 msgid "The pitch goes down and up with the speed, like a tape or a record"
 msgstr "テープやレコードのように、速度に合わせて音の高さが上下します"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The points keep the times they had in the clip they come from"
+msgstr "ポイントは元のクリップでのタイミングを保ちます"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "The preview always reads the original files"
 msgstr "プレビューは常に元のファイルを読み込みます"
@@ -10176,6 +10241,14 @@ msgstr "プレビューにまだフレームがありません。"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The project's preview (Esc, or a click on the timeline)"
 msgstr "プロジェクトのプレビュー（Esc、またはタイムラインをクリック）"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The ramp gets shorter or longer to last as long as the clip"
+msgstr "ランプがクリップの長さに合わせて伸縮します"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The same points, at the same times from the start of the clip"
+msgstr "クリップの先頭から同じタイミングに、同じポイントを置きます"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The same sound, a little different: so that one heard several times does not sound copied"
@@ -10216,6 +10289,10 @@ msgstr "音声は映像の速度に従いません。通常どおり再生され
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "音が左から右へ行き来します。"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The speed curve of this clip becomes a ramp, kept for every project"
+msgstr "このクリップの速度カーブがランプになり、すべてのプロジェクトで使えます"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
@@ -11309,6 +11386,10 @@ msgstr "聞こえる拍と拍の間にずれているとき"
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
 msgstr "クリップをスロー／早送りにしたとき、またはフレームレートがプロジェクトと異なるとき：各瞬間をカバーするフレーム（くっきり）、近い2枚のブレンド（なめらかだが二重像が出る）、または動きを追って作るその間のフレーム（オプティカルフロー：なめらかなスロー、計算は遅め）"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Where it goes"
+msgstr "配置する位置"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "While the project changes. The last {n} copies of each project are kept."
 msgstr "プロジェクトに変更がある間に作成します。プロジェクトごとに最新の {n} 個を残します。"
@@ -12356,6 +12437,11 @@ msgid "{n} point"
 msgid_plural "{n} points"
 msgstr[0] "{n} ポイント"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "{n} point. Right-click to delete it."
+msgid_plural "{n} points. Right-click to delete it."
+msgstr[0] "ポイント {n} 個。右クリックで削除できます。"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} point: {time}"
 msgid_plural "{n} points: {time}"
@@ -12582,7 +12668,7 @@ msgstr "「{name}」がデフォルトのトランジションです：T で追�
 msgid "“{name}” kept: it is under its media, ready to be placed"
 msgstr "「{name}」を残しました：メディアの下にあり、いつでも配置できます"
 
-#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/ramps.rs crates/rustyveg-app/src/rhythm.rs
 msgid "“{name}” on {n} clip"
 msgid_plural "“{name}” on {n} clips"
 msgstr[0] "「{name}」を {n} 個のクリップに適用しました"

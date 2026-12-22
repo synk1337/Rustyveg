@@ -38,6 +38,7 @@ mod panels;
 mod playback;
 mod preview;
 mod proxies;
+mod ramps;
 mod reframe;
 mod rhythm;
 mod scopes;

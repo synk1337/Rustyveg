@@ -3543,7 +3543,7 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
         }
     }
     let targets = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
-    if crate::rhythm::ramps_menu(ui, st, &targets) || crate::inspector::sound_speed_menu(ui, st, &targets) {
+    if crate::ramps::copy_menu(ui, st, id, &targets) || crate::rhythm::ramps_menu(ui, st, &targets) || crate::inspector::sound_speed_menu(ui, st, &targets) {
         ui.close();
     }
     if let Some(e) = edit::video_event(&st.doc.project, id).cloned() {

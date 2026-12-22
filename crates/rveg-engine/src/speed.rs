@@ -5,6 +5,8 @@
 //! ends on the same pictures: it keeps its place on the timeline and never runs out of media, where
 //! the usual "speed curves" make the clip longer or shorter and break the cuts around it.
 
+use serde::{Deserialize, Serialize};
+
 use rveg_core::i18n::n_;
 use rveg_core::{Curve, Envelope, Keyframe, MAX_VELOCITY, MIN_VELOCITY, Time, VelocityMap};
 
@@ -230,6 +232,103 @@ pub fn apply(p: &mut Project, id: Id, preset: &SpeedPreset, options: &SpeedOptio
     edit::velocity_mut(p, id).map(|v| *v = Some(env)).is_some()
 }
 
+/// The speed curve of a clip, kept to be given to others: points in clip time, exactly as they are.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SpeedCurve {
+    pub points: Envelope<f64>,
+    /// The length of the clip it comes from.
+    pub length: Time,
+}
+
+/// Where a kept curve goes in a clip.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum Place {
+    /// From the start of the clip, its points as far from one another as they were.
+    #[default]
+    Start,
+    /// The same, its first change of speed at the cursor; the clip keeps its speed around it.
+    Cursor,
+    /// Shorter or longer, to last as long as the clip.
+    Whole,
+}
+
+/// How long the speed takes to join a curve put in the middle of a clip, and to leave it.
+const JOIN: Time = Time::from_millis(150);
+
+impl SpeedCurve {
+    /// The curve `points` of a clip that lasts `length`: the points hidden past its edges, but the
+    /// ones its ends go toward, are left out.
+    pub fn new(points: &Envelope<f64>, length: Time) -> SpeedCurve {
+        SpeedCurve { points: points.split_at(Time::ZERO).1.split_at(length).0, length }
+    }
+
+    /// That of the clip `id`. `None`: it plays at normal speed.
+    pub fn of(p: &Project, id: Id) -> Option<SpeedCurve> {
+        let (start, end, _) = edit::span(p, id)?;
+        Some(SpeedCurve::new(edit::velocity(p, id)?, end - start))
+    }
+
+    /// The points between which the speed changes: without the steady speed before them and after.
+    fn changes(&self) -> &[Keyframe<f64>] {
+        let keys = self.points.keys();
+        let steady = |i: &usize| keys[*i].value == keys[*i + 1].value;
+        let first = (0..keys.len() - 1).find(|i| !steady(i)).unwrap_or(0);
+        let last = (0..keys.len() - 1).rev().find(|i| !steady(i)).map_or(0, |i| i + 1);
+        &keys[first..=last]
+    }
+
+    /// When its last change of speed ends, for a drawing that leaves the steady rest out.
+    pub fn busy(&self) -> Time {
+        self.changes().last().map_or(Time::ZERO, |k| k.time).max(Time::ZERO)
+    }
+
+    /// The curve of a clip that lasts `length` and has the curve `now`, once given this one. `at`:
+    /// the cursor, in clip time, for [`Place::Cursor`].
+    pub fn placed(&self, now: Option<&Envelope<f64>>, length: Time, place: Place, at: Time) -> Envelope<f64> {
+        match place {
+            Place::Start => self.points.clone(),
+            Place::Whole => self.points.stretched(length.seconds() / self.length.seconds()),
+            Place::Cursor => {
+                let normal = edit::normal_speed();
+                let now = now.unwrap_or(&normal);
+                let new = self.changes();
+                let shift = at - new[0].time;
+                let (from, to) = (at, new[new.len() - 1].time + shift);
+                let kept = |k: &&Keyframe<f64>| k.time < from || k.time > to;
+                let mut keys: Vec<Keyframe<f64>> = now.keys().iter().filter(kept).cloned().collect();
+                // What the speed was just before and is just after, unless a point is nearer, or it
+                // is the ramp's and does not change.
+                let (before, after) = (now.keys().iter().rev().find(|k| k.time < from), now.keys().iter().find(|k| k.time > to));
+                for (t, next, end) in [(from - JOIN, before, &new[0]), (to + JOIN, after, &new[new.len() - 1])] {
+                    let v = now.value_at(t);
+                    let near = next.is_some_and(|k| (k.time - if t < from { from } else { to }).0.abs() < JOIN.0);
+                    let steady = v == end.value && next.is_none_or(|k| k.value == v);
+                    if t > Time::ZERO && !near && !steady {
+                        keys.push(Keyframe::new(t, v, Smooth));
+                    }
+                }
+                keys.extend(new.iter().map(|k| Keyframe { time: k.time + shift, ..k.clone() }));
+                // Leaving it is smooth too.
+                if let Some(k) = keys.iter_mut().find(|k| k.time == to) {
+                    k.curve = Smooth;
+                }
+                Envelope::from_keys(keys)
+            }
+        }
+    }
+}
+
+/// Gives the clip `id`, video or audio, a kept curve. `cursor`: on the timeline. `false`: nothing
+/// done (no such clip, or the cursor is not over it).
+pub fn give(p: &mut Project, id: Id, curve: &SpeedCurve, place: Place, cursor: Time) -> bool {
+    let Some((start, end, _)) = edit::span(p, id) else { return false };
+    if place == Place::Cursor && !(start..end).contains(&cursor) {
+        return false;
+    }
+    let new = curve.placed(edit::velocity(p, id), end - start, place, cursor - start);
+    edit::velocity_mut(p, id).map(|v| *v = Some(new)).is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -274,6 +373,43 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_kept_curve_goes_to_another_clip_as_it_is() {
+        let (mut p, id) = project();
+        let curve = |keys: &[(f64, f64)]| Envelope::from_keys(keys.iter().map(|(t, v)| Keyframe::at(*t, *v, Smooth)));
+        let times = |e: &Envelope<f64>| e.keys().iter().map(|k| ((k.time.seconds() * 1e4).round() / 1e4, (k.value * 1e4).round() / 1e4)).collect::<Vec<_>>();
+        assert_eq!(SpeedCurve::of(&p, id), None);
+        // A steady speed, two hits, the steady speed again: up to a point hidden past the end.
+        let hits = [(-1.0, 1.0), (0.5, 1.0), (0.7, 3.0), (1.0, 0.5), (1.5, 0.5), (4.0, 0.5), (6.0, 2.0)];
+        *edit::velocity_mut(&mut p, id).unwrap() = Some(curve(&hits));
+        let kept = SpeedCurve::of(&p, id).unwrap();
+        assert_eq!((times(&kept.points), kept.length, kept.busy()), (hits[..6].to_vec(), s(3.0), s(1.0)));
+        // Written and read back.
+        assert_eq!(serde_json::from_str::<SpeedCurve>(&serde_json::to_string(&kept).unwrap()).unwrap(), kept);
+        // On a clip twice as long: as it was, or over the whole of it.
+        assert_eq!(kept.placed(None, s(6.0), Place::Start, s(1.0)), kept.points);
+        assert_eq!(times(&kept.placed(None, s(6.0), Place::Whole, s(1.0)))[1..4], [(1.0, 1.0), (1.4, 3.0), (2.0, 0.5)]);
+        // At the cursor: only the hits, and the speed there was around them.
+        let there = curve(&[(0.0, 0.8), (2.2, 5.0), (5.0, 0.8)]);
+        let put = kept.placed(Some(&curve(&[(0.0, 0.8)])), s(6.0), Place::Cursor, s(2.0));
+        assert_eq!(times(&put), [(0.0, 0.8), (1.85, 0.8), (2.0, 1.0), (2.2, 3.0), (2.5, 0.5), (2.65, 0.8)]);
+        assert_eq!((put.value_at(s(1.0)), put.value_at(s(5.0))), (0.8, 0.8));
+        let over = kept.placed(Some(&there), s(6.0), Place::Cursor, s(2.0));
+        assert_eq!(over.keys().iter().filter(|k| k.time == s(2.2)).map(|k| k.value).collect::<Vec<_>>(), [3.0], "what was under it is gone");
+        assert!((over.value_at(s(2.65)) - there.value_at(s(2.65))).abs() < 1e-9 && over.value_at(s(5.0)) == 0.8);
+        // The same speed after it: no point is added there, only the one before.
+        assert_eq!(times(&kept.placed(Some(&curve(&[(0.0, 1.0), (4.0, 0.5)])), s(6.0), Place::Cursor, s(4.5))).len(), 6);
+        // At the very start, nothing comes before.
+        assert_eq!(times(&kept.placed(None, s(6.0), Place::Cursor, Time::ZERO)), [(0.0, 1.0), (0.2, 3.0), (0.5, 0.5), (0.65, 1.0)]);
+        // One speed for the whole clip has no change: it starts at the cursor.
+        let steady = SpeedCurve { points: Envelope::constant(0.5), length: s(3.0) };
+        assert_eq!(steady.busy(), Time::ZERO);
+        // The cursor has to be over the clip (2 s to 5 s).
+        assert!(!give(&mut p, id, &kept, Place::Cursor, s(6.0)) && give(&mut p, id, &kept, Place::Cursor, s(3.0)));
+        assert!(give(&mut p, id, &kept, Place::Start, s(6.0)) && p.validate().is_ok());
+        assert_eq!(edit::velocity(&p, id), Some(&kept.points));
     }
 
     #[test]

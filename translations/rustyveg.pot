@@ -698,12 +698,20 @@ msgstr ""
 msgid "At an even pace"
 msgstr ""
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "At the cursor"
+msgstr ""
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
 msgstr ""
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "At the project's cursor, pushing what follows (Shift+A)"
+msgstr ""
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "At the start of the clip"
 msgstr ""
 
 #: crates/rveg-audio/src/fx.rs
@@ -2058,6 +2066,10 @@ msgstr ""
 msgid "Copy the selected events"
 msgstr ""
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Copy the speed curve"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Copy this effect"
 msgstr ""
@@ -2474,6 +2486,10 @@ msgstr[1] ""
 
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
+msgstr ""
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Delete this ramp"
 msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
@@ -6068,6 +6084,10 @@ msgstr ""
 msgid "My presets"
 msgstr ""
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "My ramps"
+msgstr ""
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "My sounds"
 msgstr ""
@@ -6804,6 +6824,10 @@ msgstr ""
 msgid "Over the picture"
 msgstr ""
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Over the whole clip"
+msgstr ""
+
 #: crates/rveg-video/src/transition.rs
 msgid "Overexposed"
 msgstr ""
@@ -6964,6 +6988,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Paste the frame here"
+msgstr ""
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Paste the speed curve"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -7478,6 +7506,10 @@ msgstr ""
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
 msgstr ""
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Put the cursor over the clip first: the ramp goes there"
+msgstr ""
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Puts the sound in a room, from a small room to a cathedral."
 msgstr ""
@@ -7642,6 +7674,18 @@ msgstr ""
 msgid "Ramp 100 → 25%"
 msgstr ""
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp {n}"
+msgstr ""
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp “{name}” deleted"
+msgstr ""
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp “{name}” saved in “My ramps”"
+msgstr ""
+
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Random"
 msgstr ""
@@ -7694,12 +7738,12 @@ msgstr ""
 msgid "Reading…"
 msgstr ""
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "Ready-made camera moves, over the clip or on the beat"
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Ready-made"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Ready-made ramps"
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Ready-made camera moves, over the clip or on the beat"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
@@ -8530,6 +8574,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Save new version"
+msgstr ""
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Save this curve…"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
@@ -9366,11 +9414,21 @@ msgstr ""
 msgid "Speed"
 msgstr ""
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Speed curve copied: right-click other clips to paste it"
+msgstr ""
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Speed curve pasted on {n} clip"
+msgid_plural "Speed curve pasted on {n} clips"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/ramps.rs crates/rustyveg-app/src/rhythm.rs
 msgid "Speed ramp"
 msgstr ""
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
 msgid "Speed ramps"
 msgstr ""
 
@@ -10006,6 +10064,10 @@ msgstr ""
 msgid "The final image, all tracks included"
 msgstr ""
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The first change of speed falls on the cursor; the clip keeps its speed before the ramp and after it"
+msgstr ""
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
 msgstr ""
@@ -10130,6 +10192,10 @@ msgstr ""
 msgid "The pitch goes down and up with the speed, like a tape or a record"
 msgstr ""
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The points keep the times they had in the clip they come from"
+msgstr ""
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "The preview always reads the original files"
 msgstr ""
@@ -10144,6 +10210,14 @@ msgstr ""
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The project's preview (Esc, or a click on the timeline)"
+msgstr ""
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The ramp gets shorter or longer to last as long as the clip"
+msgstr ""
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The same points, at the same times from the start of the clip"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
@@ -10184,6 +10258,10 @@ msgstr ""
 
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
+msgstr ""
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The speed curve of this clip becomes a ramp, kept for every project"
 msgstr ""
 
 #: crates/rustyveg-app/src/rhythm.rs
@@ -11282,6 +11360,10 @@ msgstr ""
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
 msgstr ""
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Where it goes"
+msgstr ""
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "While the project changes. The last {n} copies of each project are kept."
 msgstr ""
@@ -12364,6 +12446,12 @@ msgid_plural "{n} points"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "{n} point. Right-click to delete it."
+msgid_plural "{n} points. Right-click to delete it."
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} point: {time}"
 msgid_plural "{n} points: {time}"
@@ -12604,7 +12692,7 @@ msgstr ""
 msgid "“{name}” kept: it is under its media, ready to be placed"
 msgstr ""
 
-#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/ramps.rs crates/rustyveg-app/src/rhythm.rs
 msgid "“{name}” on {n} clip"
 msgid_plural "“{name}” on {n} clips"
 msgstr[0] ""

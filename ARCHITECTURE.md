@@ -187,10 +187,17 @@ gives the smooth curve to every point of a curve but its freezes.
 Velocity points **snap** to beats, markers, the cursor and the edges of clips while they are dragged
 (Shift to ignore), and the tip shows the source position under the point.
 
+**Your own ramps** (`speed::SpeedCurve`, module `ramps`). "Save this curve…" keeps the speed curve of
+a clip under a name, for every project (`%APPDATA%\Rustyveg\ramps.json`); it becomes a card above the
+ready-made ramps, and an entry of the clip's menu for all the selected clips. It is given exactly as it
+was drawn: neither the strength nor "Same first and last pictures" changes it. Three places: from
+the start of the clip, its points as far from one another as they were; at the cursor, the first change of
+speed on it, the clip keeping its speed before and after (a smooth joint of 0.15 s, no more); or over the
+whole clip. The clip menu also copies a speed curve and pastes it on other clips, in another project too.
+
 **To do.**
 - A learned frame interpolation (the RIFE network — MIT license — through ONNX Runtime) for
   the hardest motions (occlusions, fast and thin objects), beside the optical flow.
-- Your own speed ramps, saved as presets.
 
 ### 4.2 SFX (audio)
 

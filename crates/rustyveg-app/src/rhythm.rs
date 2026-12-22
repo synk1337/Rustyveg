@@ -287,10 +287,30 @@ pub struct RampRequest {
 /// Least width and height of a ramp's card: the cards share the width of the panel.
 const CARD: egui::Vec2 = vec2(88.0, 60.0);
 
+/// How many cards go in a row, and their size.
+pub fn card_size(ui: &egui::Ui) -> (usize, egui::Vec2) {
+    let n = ((ui.available_width() + 5.0) / (CARD.x + 5.0)).floor().max(1.0);
+    (n as usize, vec2(((ui.available_width() - 5.0 * (n - 1.0)) / n).floor().min(130.0), CARD.y))
+}
+
+/// A ramp, for [`card`].
+pub struct Card<'a> {
+    pub name: &'a str,
+    pub about: &'a str,
+    /// Its speeds over 0..1 s.
+    pub outline: Envelope<f64>,
+    /// Drawn over four beats.
+    pub beats: bool,
+    /// The clip has it.
+    pub on: bool,
+    pub enabled: bool,
+}
+
 /// A ramp drawn as a small curve, its name under it.
-fn card(ui: &mut egui::Ui, size: egui::Vec2, preset: &SpeedPreset, strength: f64, on: bool, enabled: bool) -> egui::Response {
+pub fn card(ui: &mut egui::Ui, size: egui::Vec2, ramp: &Card) -> egui::Response {
+    let (on, enabled) = (ramp.on, ramp.enabled);
     let (rect, resp) = ui.allocate_exact_size(size, if enabled { Sense::click() } else { Sense::hover() });
-    let resp = resp.on_hover_text(tr(preset.about));
+    let resp = resp.on_hover_text(ramp.about);
     if !ui.is_rect_visible(rect) {
         return resp;
     }
@@ -308,8 +328,8 @@ fn card(ui: &mut egui::Ui, size: egui::Vec2, preset: &SpeedPreset, strength: f64
     // −100 % at the bottom, 500 % at the top, normal speed as a thin line.
     let y = |v: f64| graph.bottom() - (((v.max(-1.0) + 1.0) / 6.0).powf(0.6).min(1.0) as f32) * graph.height();
     p.hline(graph.x_range(), y(1.0), Stroke::new(1.0, Color32::from_white_alpha(34)));
-    let env = preset.outline(strength);
-    if preset.beats.is_some() {
+    let env = &ramp.outline;
+    if ramp.beats {
         for k in 0..=4 {
             p.vline(graph.left() + graph.width() * k as f32 / 4.0, graph.y_range(), Stroke::new(1.0, BEAT.gamma_multiply(0.45 * fade)));
         }
@@ -317,7 +337,7 @@ fn card(ui: &mut egui::Ui, size: egui::Vec2, preset: &SpeedPreset, strength: f64
     let line: Vec<Pos2> = (0..=60).map(|i| i as f32 / 60.0).map(|x| pos2(graph.left() + x * graph.width(), y(env.value_at(Time::from_seconds(x as f64 * 0.9999))))).collect();
     p.add(egui::Shape::line(line, Stroke::new(1.6, theme::GOOD.gamma_multiply(fade))));
     let text = if on || hot { theme::BRIGHT } else { theme::TEXT }.gamma_multiply(fade);
-    let galley = theme::cut(&p, tr(preset.name), theme::font(theme::TINY), text, size.x - 6.0);
+    let galley = theme::cut(&p, ramp.name, theme::font(theme::TINY), text, size.x - 6.0);
     p.galley(pos2(rect.center().x - galley.size().x / 2.0, rect.bottom() - 16.0), galley, text);
     resp
 }
@@ -336,13 +356,13 @@ pub fn ramps_section(ui: &mut egui::Ui, rhythm: &mut Rhythm, id: Id, (velocity, 
     let mut again = false;
     let gallery = |ui: &mut egui::Ui, on_beat: bool, ask: &mut RampRequest, strength: f64| {
         ui.spacing_mut().item_spacing = vec2(5.0, 5.0);
-        let n = ((ui.available_width() + 5.0) / (CARD.x + 5.0)).floor().max(1.0);
-        let size = vec2(((ui.available_width() - 5.0 * (n - 1.0)) / n).floor().min(130.0), CARD.y);
+        let (n, size) = card_size(ui);
         let presets: Vec<&'static SpeedPreset> = SPEED_PRESETS.iter().filter(|s| s.beats.is_some() == on_beat).collect();
-        for row in presets.chunks(n as usize) {
+        for row in presets.chunks(n) {
             ui.horizontal(|ui| {
                 for preset in row {
-                    if card(ui, size, preset, strength, current == Some(preset.id), !on_beat || beat).clicked() {
+                    let ramp = Card { name: tr(preset.name), about: tr(preset.about), outline: preset.outline(strength), beats: on_beat, on: current == Some(preset.id), enabled: !on_beat || beat };
+                    if card(ui, size, &ramp).clicked() {
                         ask.preset = Some(preset);
                     }
                 }
@@ -424,7 +444,7 @@ pub fn cut_selection(st: &mut State, ids: &[Id], every: Every) {
 }
 
 /// The clips whose speed changes when the selection `ids` is given a ramp.
-fn ramped(p: &Project, ids: &[Id]) -> Vec<Id> {
+pub fn ramped(p: &Project, ids: &[Id]) -> Vec<Id> {
     let mut owners: Vec<Id> = pictures_first(p, ids).iter().map(|id| edit::speed_owner(p, *id)).collect();
     let mut seen = std::collections::HashSet::new();
     owners.retain(|id| seen.insert(*id));
@@ -470,6 +490,7 @@ pub fn ramps_menu(ui: &mut egui::Ui, st: &mut State, ids: &[Id]) -> bool {
     let music = if beat { None } else { music_name(st) };
     let mut done = false;
     ui.menu_button(tr!("Speed ramps"), |ui| {
+        done |= crate::ramps::menu(ui, st, ids);
         for on_beat in [false, true] {
             if on_beat {
                 if !pictures {

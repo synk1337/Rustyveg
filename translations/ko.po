@@ -726,6 +726,10 @@ msgstr "GitHub에 새 버전이 있는지 확인합니다 (다른 데이터는 �
 msgid "At an even pace"
 msgstr "일정한 속도로"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "At the cursor"
+msgstr "커서 위치"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
 msgstr "커서 위치에 (필요하면 그곳에 키프레임 생성)"
@@ -733,6 +737,10 @@ msgstr "커서 위치에 (필요하면 그곳에 키프레임 생성)"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "At the project's cursor, pushing what follows (Shift+A)"
 msgstr "프로젝트 커서 위치에 넣고 뒤쪽을 밀어냄 (Shift+A)"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "At the start of the clip"
+msgstr "클립 시작 부분"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Attack"
@@ -2084,6 +2092,10 @@ msgstr "프레임 복사"
 msgid "Copy the selected events"
 msgstr "선택한 이벤트 복사"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Copy the speed curve"
+msgstr "속도 곡선 복사"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Copy this effect"
 msgstr "이 효과 복사"
@@ -2498,6 +2510,10 @@ msgstr[0] "선택한 키프레임 {n}개 삭제"
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "이 키프레임 삭제"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Delete this ramp"
+msgstr "이 램프 삭제"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete this track"
@@ -6096,6 +6112,10 @@ msgstr "차분한 색감"
 msgid "My presets"
 msgstr "내 프리셋"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "My ramps"
+msgstr "내 램프"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "My sounds"
 msgstr "내 소리"
@@ -6830,6 +6850,10 @@ msgstr "클립 전체에 걸쳐"
 msgid "Over the picture"
 msgstr "그림 위"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Over the whole clip"
+msgstr "클립 전체"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Overexposed"
 msgstr "노출 과다"
@@ -6991,6 +7015,10 @@ msgstr "프레임 붙여넣기"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Paste the frame here"
 msgstr "여기에 프레임 붙여넣기"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Paste the speed curve"
+msgstr "속도 곡선 붙여넣기"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
@@ -7504,6 +7532,10 @@ msgstr "가장자리를 바깥쪽이나 안쪽으로 밉니다(프레임 높이 
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
 msgstr "커서를 비디오 클립 위에 두거나 클립을 선택하세요: 여기에 그레이딩이 표시됩니다."
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Put the cursor over the clip first: the ramp goes there"
+msgstr "먼저 커서를 클립 위에 놓으세요. 램프가 그 자리에 들어갑니다"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Puts the sound in a room, from a small room to a cathedral."
 msgstr "작은 방부터 대성당까지, 소리를 공간에 놓습니다."
@@ -7666,6 +7698,18 @@ msgstr "레벨을 올리거나 내립니다."
 msgid "Ramp 100 → 25%"
 msgstr "램프 100 → 25%"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp {n}"
+msgstr "램프 {n}"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp “{name}” deleted"
+msgstr "램프 “{name}”을(를) 삭제했습니다"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp “{name}” saved in “My ramps”"
+msgstr "램프 “{name}”을(를) “내 램프”에 저장했습니다"
+
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Random"
 msgstr "무작위"
@@ -7718,13 +7762,13 @@ msgstr "폴더 다시 읽기"
 msgid "Reading…"
 msgstr "읽는 중…"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Ready-made"
+msgstr "기본 제공"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Ready-made camera moves, over the clip or on the beat"
 msgstr "준비된 카메라 움직임: 클립 전체 또는 비트에 맞춰"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Ready-made ramps"
-msgstr "기본 램프"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Rebuild waveforms"
@@ -8563,6 +8607,10 @@ msgstr "저장 실패: {error}"
 msgid "Save new version"
 msgstr "새 버전 저장"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Save this curve…"
+msgstr "이 곡선 저장…"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Saved: {path}"
 msgstr "저장됨: {path}"
@@ -9396,11 +9444,20 @@ msgstr "말풍선"
 msgid "Speed"
 msgstr "속도"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Speed curve copied: right-click other clips to paste it"
+msgstr "속도 곡선을 복사했습니다. 다른 클립을 오른쪽 클릭해 붙여넣으세요"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Speed curve pasted on {n} clip"
+msgid_plural "Speed curve pasted on {n} clips"
+msgstr[0] "속도 곡선을 클립 {n}개에 붙여넣었습니다"
+
+#: crates/rustyveg-app/src/ramps.rs crates/rustyveg-app/src/rhythm.rs
 msgid "Speed ramp"
 msgstr "속도 램프"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
 msgid "Speed ramps"
 msgstr "속도 램프"
 
@@ -10036,6 +10093,10 @@ msgstr "“{name}”의 파일"
 msgid "The final image, all tracks included"
 msgstr "모든 트랙을 포함한 최종 이미지"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The first change of speed falls on the cursor; the clip keeps its speed before the ramp and after it"
+msgstr "첫 속도 변화가 커서 위치에 놓입니다. 램프 앞뒤에서는 클립이 원래 속도를 유지합니다"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
 msgstr "프레임도 줌합니다. 피사체가 다가오거나 멀어져도 같은 크기를 유지합니다"
@@ -10160,6 +10221,10 @@ msgstr "영상이 한쪽에서 반대쪽으로 천천히 기욺"
 msgid "The pitch goes down and up with the speed, like a tape or a record"
 msgstr "테이프나 레코드처럼 속도에 따라 음높이가 오르내립니다"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The points keep the times they had in the clip they come from"
+msgstr "포인트는 원래 클립에서의 시점을 유지합니다"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "The preview always reads the original files"
 msgstr "미리 보기는 항상 원본 파일을 읽습니다"
@@ -10175,6 +10240,14 @@ msgstr "미리 보기에 아직 프레임이 없습니다."
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The project's preview (Esc, or a click on the timeline)"
 msgstr "프로젝트 미리 보기 (Esc 또는 타임라인 클릭)"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The ramp gets shorter or longer to last as long as the clip"
+msgstr "램프가 클립 길이에 맞춰 짧아지거나 길어집니다"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The same points, at the same times from the start of the clip"
+msgstr "클립 시작부터 같은 시점에 같은 포인트를 넣습니다"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The same sound, a little different: so that one heard several times does not sound copied"
@@ -10215,6 +10288,10 @@ msgstr "소리가 화면의 속도를 따르지 않습니다. 보통으로 재�
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "소리가 왼쪽에서 오른쪽으로 오갑니다."
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The speed curve of this clip becomes a ramp, kept for every project"
+msgstr "이 클립의 속도 곡선이 램프가 되어 모든 프로젝트에서 쓸 수 있습니다"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
@@ -11308,6 +11385,10 @@ msgstr "박이 들리는 박 사이에 놓일 때"
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
 msgstr "클립을 느리게 또는 빠르게 하거나 프레임 레이트가 프로젝트와 다를 때: 각 순간을 덮는 프레임(선명), 가장 가까운 두 프레임의 혼합(더 부드럽지만 이중 이미지), 또는 움직임을 따라 만든 그 사이의 프레임(옵티컬 플로우: 부드러운 슬로 모션, 계산이 더 느림)"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Where it goes"
+msgstr "넣을 위치"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "While the project changes. The last {n} copies of each project are kept."
 msgstr "프로젝트가 바뀌는 동안 만듭니다. 프로젝트마다 최근 복사본 {n}개를 보관합니다."
@@ -12355,6 +12436,11 @@ msgid "{n} point"
 msgid_plural "{n} points"
 msgstr[0] "포인트 {n}개"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "{n} point. Right-click to delete it."
+msgid_plural "{n} points. Right-click to delete it."
+msgstr[0] "포인트 {n}개. 오른쪽 클릭으로 삭제합니다."
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} point: {time}"
 msgid_plural "{n} points: {time}"
@@ -12581,7 +12667,7 @@ msgstr "“{name}”이(가) 기본 전환입니다: T로 추가됩니다"
 msgid "“{name}” kept: it is under its media, ready to be placed"
 msgstr "“{name}” 보관됨: 미디어 아래에 있으며 바로 배치할 수 있습니다"
 
-#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/ramps.rs crates/rustyveg-app/src/rhythm.rs
 msgid "“{name}” on {n} clip"
 msgid_plural "“{name}” on {n} clips"
 msgstr[0] "클립 {n}개에 “{name}” 적용됨"

@@ -147,6 +147,7 @@ pub struct State {
     pub stabilizing: crate::stabilize_ui::Stabilizing,
     /// The beat of the music, and the speed ramps.
     pub rhythm: crate::rhythm::Rhythm,
+    pub own_ramps: crate::ramps::OwnRamps,
     /// The camera moves given to clips, and their options.
     pub moves: crate::moves_ui::Moves,
     /// Reframing in the preview.
@@ -224,6 +225,7 @@ impl State {
             tracking: Default::default(),
             stabilizing: Default::default(),
             rhythm: Default::default(),
+            own_ramps: Default::default(),
             moves: Default::default(),
             masks: Default::default(),
             reframe: Default::default(),
@@ -1004,6 +1006,18 @@ impl App {
                         }
                     }
                 }
+                // rampsave:NAME, the selected clip's curve kept in "My ramps" (_ for a space);
+                // rampgive:NAME, given to the selected clips; rampplace:N, where they go; speedcopy,
+                // speedpaste, as in a clip's menu.
+                "rampsave" | "rampgive" => crate::ramps::automate(&mut self.st, k == "rampsave", v),
+                "rampplace" => self.st.own_ramps.place = [rveg_engine::speed::Place::Start, rveg_engine::speed::Place::Cursor, rveg_engine::speed::Place::Whole][n.min(2)],
+                "speedcopy" | "speedpaste" => {
+                    let ids = self.st.selection.clone();
+                    match ids.first() {
+                        Some(id) if k == "speedcopy" => crate::ramps::copy(&mut self.st, *id),
+                        _ => crate::ramps::paste(&mut self.st, &ids),
+                    }
+                }
                 "cutbeat" | "laybeat" => {
                     let (ids, every) = (self.st.selection.clone(), rveg_engine::Every::ALL[n.min(3)]);
                     if k == "cutbeat" {
@@ -1149,6 +1163,7 @@ impl App {
         let media = std::mem::take(&mut self.st.media).renewed();
         let fx_library = std::mem::take(&mut self.st.fx_library);
         let sounds = std::mem::take(&mut self.st.sounds);
+        let own_ramps = std::mem::take(&mut self.st.own_ramps);
         let fx_clipboard = std::mem::take(&mut self.st.fx_clipboard);
         let (tool, mode, reframe, moves) = (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options);
         let ramps_follow = self.st.ramps_follow;
@@ -1158,6 +1173,7 @@ impl App {
         self.st.media = media;
         self.st.fx_library = fx_library;
         self.st.sounds = sounds;
+        self.st.own_ramps = own_ramps;
         self.st.fx_clipboard = fx_clipboard;
         (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options) = (tool, mode, reframe, moves);
         self.st.ramps_follow = ramps_follow;

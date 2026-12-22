@@ -735,6 +735,10 @@ msgstr "Запрашивает у GitHub, есть ли новая версия 
 msgid "At an even pace"
 msgstr "С постоянной скоростью"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "At the cursor"
+msgstr "В позиции курсора"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
 msgstr "В позиции курсора (при необходимости там создаётся ключевой кадр)"
@@ -742,6 +746,10 @@ msgstr "В позиции курсора (при необходимости та
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "At the project's cursor, pushing what follows (Shift+A)"
 msgstr "В позиции курсора проекта, сдвигая всё последующее (Shift+A)"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "At the start of the clip"
+msgstr "В начале клипа"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Attack"
@@ -2097,6 +2105,10 @@ msgstr "Копировать рамку"
 msgid "Copy the selected events"
 msgstr "Копировать выделенные события"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Copy the speed curve"
+msgstr "Копировать кривую скорости"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Copy this effect"
 msgstr "Копировать этот эффект"
@@ -2517,6 +2529,10 @@ msgstr[2] "Удалить {n} выбранных ключевых кадров"
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "Удалить этот ключевой кадр"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Delete this ramp"
+msgstr "Удалить эту рампу"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete this track"
@@ -6133,6 +6149,10 @@ msgstr "Приглушённые цвета"
 msgid "My presets"
 msgstr "Мои пресеты"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "My ramps"
+msgstr "Мои рампы"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "My sounds"
 msgstr "Мои звуки"
@@ -6871,6 +6891,10 @@ msgstr "На весь клип"
 msgid "Over the picture"
 msgstr "Поверх изображения"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Over the whole clip"
+msgstr "На весь клип"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Overexposed"
 msgstr "Пересвет"
@@ -7036,6 +7060,10 @@ msgstr "Вставить рамку"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Paste the frame here"
 msgstr "Вставить рамку сюда"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Paste the speed curve"
+msgstr "Вставить кривую скорости"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
@@ -7549,6 +7577,10 @@ msgstr "Сдвигает край наружу или внутрь (доля в�
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
 msgstr "Поставьте курсор на видеоклип (или выделите его): здесь появится его цветокоррекция."
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Put the cursor over the clip first: the ramp goes there"
+msgstr "Сначала поставьте курсор на клип: рампа встанет туда"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Puts the sound in a room, from a small room to a cathedral."
 msgstr "Помещает звук в помещение — от маленькой комнаты до собора."
@@ -7723,6 +7755,18 @@ msgstr "Повышает или понижает уровень."
 msgid "Ramp 100 → 25%"
 msgstr "Замедление 100 → 25%"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp {n}"
+msgstr "Рампа {n}"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp “{name}” deleted"
+msgstr "Рампа «{name}» удалена"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp “{name}” saved in “My ramps”"
+msgstr "Рампа «{name}» сохранена в «Мои рампы»"
+
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Random"
 msgstr "Случайно"
@@ -7775,13 +7819,13 @@ msgstr "Перечитать папки"
 msgid "Reading…"
 msgstr "Чтение файла…"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Ready-made"
+msgstr "Готовые"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Ready-made camera moves, over the clip or on the beat"
 msgstr "Готовые движения камеры, на весь клип или в такт"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Ready-made ramps"
-msgstr "Готовые рампы"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Rebuild waveforms"
@@ -8622,6 +8666,10 @@ msgstr "Ошибка сохранения: {error}"
 msgid "Save new version"
 msgstr "Сохранить новую версию"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Save this curve…"
+msgstr "Сохранить эту кривую…"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Saved: {path}"
 msgstr "Сохранено: {path}"
@@ -9457,11 +9505,22 @@ msgstr "Облачко речи"
 msgid "Speed"
 msgstr "Скорость"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Speed curve copied: right-click other clips to paste it"
+msgstr "Кривая скорости скопирована: щёлкните правой кнопкой другие клипы, чтобы вставить её"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Speed curve pasted on {n} clip"
+msgid_plural "Speed curve pasted on {n} clips"
+msgstr[0] "Кривая скорости вставлена в {n} клип"
+msgstr[1] "Кривая скорости вставлена в {n} клипа"
+msgstr[2] "Кривая скорости вставлена в {n} клипов"
+
+#: crates/rustyveg-app/src/ramps.rs crates/rustyveg-app/src/rhythm.rs
 msgid "Speed ramp"
 msgstr "Рампа скорости"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
 msgid "Speed ramps"
 msgstr "Рампы скорости"
 
@@ -10097,6 +10156,10 @@ msgstr "Файл для «{name}»"
 msgid "The final image, all tracks included"
 msgstr "Итоговое изображение со всеми дорожками"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The first change of speed falls on the cursor; the clip keeps its speed before the ramp and after it"
+msgstr "Первое изменение скорости приходится на курсор; до и после рампы клип сохраняет свою скорость"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
 msgstr "Рамка тоже масштабируется: объект остаётся того же размера, приближаясь или удаляясь"
@@ -10221,6 +10284,10 @@ msgstr "Изображение медленно поворачивается и�
 msgid "The pitch goes down and up with the speed, like a tape or a record"
 msgstr "Высота понижается и повышается вместе со скоростью, как на плёнке или пластинке"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The points keep the times they had in the clip they come from"
+msgstr "Точки сохраняют моменты, которые были у них в исходном клипе"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "The preview always reads the original files"
 msgstr "Просмотр всегда читает исходные файлы"
@@ -10236,6 +10303,14 @@ msgstr "В окне просмотра ещё нет кадра."
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The project's preview (Esc, or a click on the timeline)"
 msgstr "Просмотр проекта (Esc или щелчок по таймлайну)"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The ramp gets shorter or longer to last as long as the clip"
+msgstr "Рампа сжимается или растягивается по длине клипа"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The same points, at the same times from the start of the clip"
+msgstr "Те же точки в те же моменты от начала клипа"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The same sound, a little different: so that one heard several times does not sound copied"
@@ -10276,6 +10351,10 @@ msgstr "Звук не следует скорости своего изобра�
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "Звук перемещается слева направо и обратно."
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The speed curve of this clip becomes a ramp, kept for every project"
+msgstr "Кривая скорости этого клипа станет рампой, доступной во всех проектах"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
@@ -11376,6 +11455,10 @@ msgstr "Когда доли попадают между теми, что вы с
 #: crates/rustyveg-app/src/inspector.rs
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
 msgstr "Когда клип замедлен или ускорен либо его частота кадров отличается от проекта: кадр, покрывающий каждый момент (чётко), смесь двух ближайших (плавнее, но с двоением) или кадр между ними, созданный по движению (оптический поток: плавное замедление, считается дольше)"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Where it goes"
+msgstr "Куда ставить"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "While the project changes. The last {n} copies of each project are kept."
@@ -12502,6 +12585,13 @@ msgstr[0] "{n} точка"
 msgstr[1] "{n} точки"
 msgstr[2] "{n} точек"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "{n} point. Right-click to delete it."
+msgid_plural "{n} points. Right-click to delete it."
+msgstr[0] "{n} точка. Удаление — правой кнопкой мыши."
+msgstr[1] "{n} точки. Удаление — правой кнопкой мыши."
+msgstr[2] "{n} точек. Удаление — правой кнопкой мыши."
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} point: {time}"
 msgid_plural "{n} points: {time}"
@@ -12756,7 +12846,7 @@ msgstr "«{name}» — переход по умолчанию: T добавля�
 msgid "“{name}” kept: it is under its media, ready to be placed"
 msgstr "«{name}» сохранён: он под своим медиафайлом, готов к размещению"
 
-#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/ramps.rs crates/rustyveg-app/src/rhythm.rs
 msgid "“{name}” on {n} clip"
 msgid_plural "“{name}” on {n} clips"
 msgstr[0] "«{name}» на {n} клипе"

@@ -737,6 +737,10 @@ msgstr "GitHub'a daha yeni bir sürüm olup olmadığını sorar (başka hiçbir
 msgid "At an even pace"
 msgstr "Sabit hızda"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "At the cursor"
+msgstr "İmleçte"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
 msgstr "İmleçte (gerekirse orada bir ana kare oluşturulur)"
@@ -744,6 +748,10 @@ msgstr "İmleçte (gerekirse orada bir ana kare oluşturulur)"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "At the project's cursor, pushing what follows (Shift+A)"
 msgstr "Projenin imlecine, sonrasını öteleyerek (Shift+A)"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "At the start of the clip"
+msgstr "Klibin başında"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Attack"
@@ -2097,6 +2105,10 @@ msgstr "Çerçeveyi kopyala"
 msgid "Copy the selected events"
 msgstr "Seçili klipleri kopyala"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Copy the speed curve"
+msgstr "Hız eğrisini kopyala"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Copy this effect"
 msgstr "Bu efekti kopyala"
@@ -2514,6 +2526,10 @@ msgstr[1] "Seçili {n} ana kareyi sil"
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "Bu ana kareyi sil"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Delete this ramp"
+msgstr "Bu rampayı sil"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete this track"
@@ -6121,6 +6137,10 @@ msgstr "Soluk renkler"
 msgid "My presets"
 msgstr "Ön ayarlarım"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "My ramps"
+msgstr "Rampalarım"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "My sounds"
 msgstr "Seslerim"
@@ -6857,6 +6877,10 @@ msgstr "Klip boyunca"
 msgid "Over the picture"
 msgstr "Görüntünün üstüne"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Over the whole clip"
+msgstr "Tüm klip boyunca"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Overexposed"
 msgstr "Aşırı pozlama"
@@ -7020,6 +7044,10 @@ msgstr "Çerçeveyi yapıştır"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Paste the frame here"
 msgstr "Çerçeveyi buraya yapıştır"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Paste the speed curve"
+msgstr "Hız eğrisini yapıştır"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Pastel corners"
@@ -7533,6 +7561,10 @@ msgstr "Kenarı dışarı veya içeri iter (kare yüksekliğinin oranı)"
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
 msgstr "İmleci bir video klibinin üzerine getirin (veya birini seçin): derecelendirmesi burada görünür."
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Put the cursor over the clip first: the ramp goes there"
+msgstr "Önce imleci klibin üzerine getirin: rampa oraya konur"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Puts the sound in a room, from a small room to a cathedral."
 msgstr "Sesi bir mekâna yerleştirir, küçük bir odadan katedrale."
@@ -7701,6 +7733,18 @@ msgstr "Seviyeyi yükseltir veya düşürür."
 msgid "Ramp 100 → 25%"
 msgstr "Rampa %100 → %25"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp {n}"
+msgstr "Rampa {n}"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp “{name}” deleted"
+msgstr "“{name}” rampası silindi"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Ramp “{name}” saved in “My ramps”"
+msgstr "“{name}” rampası “Rampalarım” içine kaydedildi"
+
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Random"
 msgstr "Rastgele"
@@ -7753,13 +7797,13 @@ msgstr "Klasörleri yeniden oku"
 msgid "Reading…"
 msgstr "Okunuyor…"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Ready-made"
+msgstr "Hazır rampalar"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Ready-made camera moves, over the clip or on the beat"
 msgstr "Hazır kamera hareketleri, klip boyunca ya da ritimle"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Ready-made ramps"
-msgstr "Hazır rampalar"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Rebuild waveforms"
@@ -8599,6 +8643,10 @@ msgstr "Kaydetme başarısız: {error}"
 msgid "Save new version"
 msgstr "Yeni sürüm kaydet"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Save this curve…"
+msgstr "Bu eğriyi kaydet…"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Saved: {path}"
 msgstr "Kaydedildi: {path}"
@@ -9433,11 +9481,21 @@ msgstr "Konuşma balonu"
 msgid "Speed"
 msgstr "Hız"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Speed curve copied: right-click other clips to paste it"
+msgstr "Hız eğrisi kopyalandı: yapıştırmak için diğer kliplere sağ tıklayın"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Speed curve pasted on {n} clip"
+msgid_plural "Speed curve pasted on {n} clips"
+msgstr[0] "Hız eğrisi {n} klibe yapıştırıldı"
+msgstr[1] "Hız eğrisi {n} klibe yapıştırıldı"
+
+#: crates/rustyveg-app/src/ramps.rs crates/rustyveg-app/src/rhythm.rs
 msgid "Speed ramp"
 msgstr "Hız rampası"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
 msgid "Speed ramps"
 msgstr "Hız rampaları"
 
@@ -10073,6 +10131,10 @@ msgstr "“{name}” için dosya"
 msgid "The final image, all tracks included"
 msgstr "Tüm parçalar dahil son görüntü"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The first change of speed falls on the cursor; the clip keeps its speed before the ramp and after it"
+msgstr "İlk hız değişimi imlecin olduğu yere gelir; klip, rampadan önce ve sonra hızını korur"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
 msgstr "Çerçeve de yakınlaşır: konu yaklaşıp uzaklaştığında aynı büyüklükte kalır"
@@ -10197,6 +10259,10 @@ msgstr "Görüntü yavaşça bir yandan öbür yana döner"
 msgid "The pitch goes down and up with the speed, like a tape or a record"
 msgstr "Perde hızla birlikte alçalır ve yükselir, bir bant ya da plak gibi"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The points keep the times they had in the clip they come from"
+msgstr "Noktalar, geldikleri klipteki zamanlarını korur"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "The preview always reads the original files"
 msgstr "Önizleme her zaman özgün dosyaları okur"
@@ -10212,6 +10278,14 @@ msgstr "Önizlemede henüz kare yok."
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The project's preview (Esc, or a click on the timeline)"
 msgstr "Projenin önizlemesi (Esc veya zaman çizelgesine tıklama)"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The ramp gets shorter or longer to last as long as the clip"
+msgstr "Rampa, klip kadar sürmesi için kısalır veya uzar"
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The same points, at the same times from the start of the clip"
+msgstr "Klibin başından itibaren aynı anlarda aynı noktalar"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The same sound, a little different: so that one heard several times does not sound copied"
@@ -10252,6 +10326,10 @@ msgstr "Ses, görüntüsünün hızını almaz: normal çalar ve artık onunla e
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "Ses soldan sağa gidip geri gelir."
+
+#: crates/rustyveg-app/src/ramps.rs
+msgid "The speed curve of this clip becomes a ramp, kept for every project"
+msgstr "Bu klibin hız eğrisi, tüm projelerde kullanılabilen bir rampa olur"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
@@ -11349,6 +11427,10 @@ msgstr "Vuruşlar duyduklarının arasına düşüyorsa"
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
 msgstr "Klip yavaşlatıldığında veya hızlandırıldığında ya da kare hızı projeninkinden farklı olduğunda: her anı kapsayan kare (net), en yakın ikisinin karışımı (daha akıcı ama çift görüntülü) ya da hareketi izleyerek oluşturulan aradaki kare (optik akış: akıcı ağır çekim, hesaplaması daha yavaş)"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "Where it goes"
+msgstr "Nereye konur"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "While the project changes. The last {n} copies of each project are kept."
 msgstr "Proje değiştikçe. Her projenin son {n} kopyası saklanır."
@@ -12435,6 +12517,12 @@ msgid_plural "{n} points"
 msgstr[0] "{n} nokta"
 msgstr[1] "{n} nokta"
 
+#: crates/rustyveg-app/src/ramps.rs
+msgid "{n} point. Right-click to delete it."
+msgid_plural "{n} points. Right-click to delete it."
+msgstr[0] "{n} nokta. Silmek için sağ tıklayın."
+msgstr[1] "{n} nokta. Silmek için sağ tıklayın."
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} point: {time}"
 msgid_plural "{n} points: {time}"
@@ -12675,7 +12763,7 @@ msgstr "“{name}” varsayılan geçiş: T onu ekler"
 msgid "“{name}” kept: it is under its media, ready to be placed"
 msgstr "“{name}” saklandı: medyasının altında, yerleştirilmeye hazır"
 
-#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/ramps.rs crates/rustyveg-app/src/rhythm.rs
 msgid "“{name}” on {n} clip"
 msgid_plural "“{name}” on {n} clips"
 msgstr[0] "{n} klipte “{name}”"

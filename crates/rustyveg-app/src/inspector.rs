@@ -915,8 +915,12 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             grid(ui, "velocity sound", |ui| sound = sound_speed_row(ui, current, true));
         }
     }
-    let mut ramp = None;
-    if theme::fold(ui, "ramps", tr!("Ready-made ramps"), None, true) {
+    let (mut ramp, mut own) = (None, None);
+    if theme::fold(ui, "ramps", tr!("Speed ramps"), None, true) {
+        own = crate::ramps::section(ui, &mut st.own_ramps, e.velocity.as_ref(), e.length);
+        if own.is_some() {
+            ui.label(theme::strong(tr!("Ready-made")));
+        }
         let (ask, c) = crate::rhythm::ramps_section(ui, &mut st.rhythm, id, (e.velocity.as_ref(), e.length), Some(&mut e.resample), beat, &music);
         ramp = Some(ask);
         changed = c.or(changed);
@@ -1100,6 +1104,9 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     if let Some(c) = ramp.and_then(|ask| crate::rhythm::ramps_done(st, id, ask)) {
         changed = Some(c);
     }
+    if let Some(c) = own.and_then(|ask| crate::ramps::done(st, id, ask)) {
+        changed = Some(c);
+    }
     if open_pancrop {
         st.pancrop = Some(id);
         st.show_tab(Tab::PanCrop);
@@ -1173,7 +1180,7 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let points = e.velocity.as_ref().filter(|_| follows.is_none()).map(|v| trn!("{n} point", "{n} points", v.keys().len()));
     let mut select = None;
     let mut chosen = None;
-    let mut ramp = None;
+    let (mut ramp, mut own) = (None, None);
     if theme::fold(ui, "velocity", &icons::with(icons::SPEED, tr!("Velocity")), points.as_deref(), !generated) {
         grid(ui, "audio_speed", |ui| {
             if follows.is_none() {
@@ -1194,7 +1201,11 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             }
             None => {
                 changed = velocity_editor(ui, &mut e.velocity, Some(&mut e.pitch), &mut st.ramps_follow, local, rate).or(changed);
-                if theme::subfold(ui, "sound ramps", tr!("Ready-made ramps"), e.velocity.is_some()) {
+                if theme::subfold(ui, "sound ramps", tr!("Speed ramps"), e.velocity.is_some()) {
+                    own = crate::ramps::section(ui, &mut st.own_ramps, e.velocity.as_ref(), e.length);
+                    if own.is_some() {
+                        ui.label(theme::strong(tr!("Ready-made")));
+                    }
                     ramp = Some(crate::rhythm::ramps_section(ui, &mut st.rhythm, id, (e.velocity.as_ref(), e.length), None, false, &None).0);
                 }
             }
@@ -1205,6 +1216,9 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         changed = Some(n_("Sound at another speed"));
     }
     if let Some(c) = ramp.and_then(|ask| crate::rhythm::ramps_done(st, id, ask)) {
+        changed = Some(c);
+    }
+    if let Some(c) = own.and_then(|ask| crate::ramps::done(st, id, ask)) {
         changed = Some(c);
     }
     if let Some(picture) = select {
