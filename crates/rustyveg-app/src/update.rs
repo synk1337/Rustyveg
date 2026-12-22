@@ -462,6 +462,8 @@ pub struct Prefs {
     pub ram_mb: u32,
     /// Clips are moved, sized and turned in the preview.
     pub reframe: bool,
+    /// Minutes between two automatic copies of the project.
+    pub copy_minutes: u32,
 }
 
 impl Prefs {
@@ -474,6 +476,7 @@ impl Prefs {
                 Some(("moteur_gpu", v)) => p.gpu = v.trim() != "0",
                 Some(("apercu_ram_mo", v)) => p.ram_mb = v.trim().parse().unwrap_or(0),
                 Some(("recadrer_apercu", v)) => p.reframe = v.trim() != "0",
+                Some(("copie_auto_min", v)) => p.copy_minutes = v.trim().parse().unwrap_or(p.copy_minutes).clamp(1, 120),
                 _ => {}
             }
         }
@@ -481,13 +484,21 @@ impl Prefs {
     }
 
     pub fn serialize(&self) -> String {
-        format!("maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\napercu_ram_mo={}\nrecadrer_apercu={}\n", u8::from(self.auto), self.skip.as_deref().unwrap_or(""), u8::from(self.gpu), self.ram_mb, u8::from(self.reframe))
+        format!(
+            "maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\napercu_ram_mo={}\nrecadrer_apercu={}\ncopie_auto_min={}\n",
+            u8::from(self.auto),
+            self.skip.as_deref().unwrap_or(""),
+            u8::from(self.gpu),
+            self.ram_mb,
+            u8::from(self.reframe),
+            self.copy_minutes
+        )
     }
 }
 
 impl Default for Prefs {
     fn default() -> Prefs {
-        Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true }
+        Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, copy_minutes: 5 }
     }
 }
 
@@ -563,6 +574,12 @@ impl Updater {
     /// Clips reframed in the preview or not, kept for the next startups.
     pub fn set_reframe(&mut self, on: bool) {
         self.prefs.reframe = on;
+        self.save_prefs();
+    }
+
+    /// Minutes between two automatic copies of the project, kept for the next startups.
+    pub fn set_copy_minutes(&mut self, minutes: u32) {
+        self.prefs.copy_minutes = minutes;
         self.save_prefs();
     }
 
@@ -872,13 +889,13 @@ mod tests {
         let sums = "0000000000000000000000000000000000000000000000000000000000000000  autre.zip\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad *Rustyveg-0.2.1-setup.exe\n";
         assert_eq!(to_hex(&expected_hash(sums, "Rustyveg-0.2.1-setup.exe").unwrap()), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert!(expected_hash(sums, "absent.exe").is_none());
-        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false, ram_mb: 6144, reframe: false };
+        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false, ram_mb: 6144, reframe: false, copy_minutes: 2 };
         assert_eq!(Prefs::parse(&p.serialize()), p);
-        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true });
+        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, copy_minutes: 5 });
         // File from a previous version: the GPU by default, the RAM preview's memory automatic.
         let old = Prefs::parse("maj_auto=0\nmaj_ignoree=\n");
         assert!(old.gpu);
-        assert_eq!(old.ram_mb, 0);
+        assert_eq!((old.ram_mb, old.copy_minutes), (0, 5));
         // The memory chosen, never below 256 MB nor above 90 % of the computer's.
         // Automatic: half of the free memory, which other programs (and the tests running
         // alongside) change from one call to the next — within its bounds.

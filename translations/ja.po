@@ -177,6 +177,10 @@ msgstr[0] "{n} 個のクリップにそれぞれ違うカメラの動きを付�
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "クリップのパン/クロップ、エフェクト、カラーグレーディング：右上のアイコンから（「パン/クロップ」「エフェクト」「カラー」パネル）"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "A copy every"
+msgstr "コピーの間隔"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "A different move for each"
 msgstr "それぞれに違う動き"
@@ -707,6 +711,10 @@ msgstr "矢印"
 msgid "Artistic"
 msgstr "アート"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Asked again at the next start"
+msgstr "次回の起動時にもう一度確認します"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr "新しいバージョンがあるか GitHub に問い合わせます（その他のデータは送信されません）"
@@ -806,6 +814,18 @@ msgstr "自動：空きメモリの半分（現在 {size} GB）"
 #: crates/rustyveg-app/src/app.rs
 msgid "Autosave failed: {error}"
 msgstr "自動保存に失敗しました：{error}"
+
+#: crates/rveg-engine/src/document.rs
+msgid "Autosave restored"
+msgstr "自動保存を復元"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Autosaves"
+msgstr "自動保存"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Autosaves…"
+msgstr "自動保存…"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Autumn foliage"
@@ -1713,7 +1733,7 @@ msgstr "時計テストパターン"
 msgid "Clock wipe"
 msgstr "クロックワイプ"
 
-#: crates/rustyveg-app/src/update.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/update.rs
 msgid "Close"
 msgstr "閉じる"
 
@@ -2613,6 +2633,10 @@ msgstr "左にドッキング"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Dock right"
 msgstr "右にドッキング"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Don't recover"
+msgstr "復元しない"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Don't save"
@@ -4817,6 +4841,10 @@ msgstr "色を分離：色相、彩度、輝度"
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "効果は引き続き適用されます。V または P（またはトラックヘッダーのメニュー）で再表示できます"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "It stays in File > Autosaves"
+msgstr "ファイル > 自動保存 に残ります"
+
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
 msgstr "斜体"
@@ -5037,7 +5065,7 @@ msgstr "レーザー"
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
 msgstr "前回、Rustyveg が応答しなくなったか、エラーで終了しました。"
 
-#: crates/rustyveg-app/src/update.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/update.rs
 msgid "Later"
 msgstr "後で"
 
@@ -6116,6 +6144,10 @@ msgstr "「{name}」にはっきりしたビートがありません。声や環
 msgid "No clip at the cursor: sample picture"
 msgstr "カーソル位置にクリップがありません：サンプル画像"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "No copy of this project yet"
+msgstr "このプロジェクトのコピーはまだありません"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "No cut between video clips there"
 msgstr "そこにはビデオクリップ間のカット点がありません"
@@ -6516,6 +6548,10 @@ msgstr "不透明度エンベロープ\tV"
 msgid "Opacity: {value}%"
 msgstr "不透明度：{value}%"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Open"
+msgstr "開く"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/reframe.rs
 msgid "Open Pan/Crop…"
 msgstr "パン/クロップを開く…"
@@ -6561,6 +6597,10 @@ msgstr "GPU を初期化中…"
 msgid "Opening {n} file ({ready} ready)…"
 msgid_plural "Opening {n} files ({ready} ready)…"
 msgstr[0] "{n} 個のファイルを開いています（{ready} 個完了）…"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Opens the project as it was then. Ctrl+Z gives it as it was last saved."
+msgstr "その時点のプロジェクトを開きます。Ctrl+Z で最後に保存した状態に戻ります。"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Opens the “Effects” panel: add, adjust, reorder"
@@ -7244,7 +7284,7 @@ msgstr "進行状況"
 msgid "Progress of the transition over the overlap. Drag a point; double-click: add one; right-click: its curve, or delete it"
 msgstr "重なり全体でのトランジションの進行。ポイントをドラッグ、ダブルクリックで追加、右クリックでカーブの変更や削除"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Project"
 msgstr "プロジェクト"
 
@@ -7589,6 +7629,18 @@ msgstr "範囲を呼び出す（カーソルを始点へ、終点まで再生）
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Recent peak (dB)"
 msgstr "直近のピーク（dB）"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Recover"
+msgstr "復元"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Recover your work?"
+msgstr "作業を復元しますか？"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Recovered: save it to keep it"
+msgstr "復元しました：残すには保存してください"
 
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-core/src/window.rs crates/rveg-video/src/transition.rs
 msgid "Rectangle"
@@ -8249,6 +8301,11 @@ msgstr "Rustyveg プロジェクト"
 #: crates/rustyveg-app/src/crash.rs
 msgid "Rustyveg ran into an error and has to close."
 msgstr "Rustyveg でエラーが発生したため、終了します。"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Rustyveg stopped before this project was saved. It was kept:"
+msgid_plural "Rustyveg stopped before these projects were saved. They were kept:"
+msgstr[0] "保存される前に Rustyveg が停止しました。次のプロジェクトを残してあります："
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg update"
@@ -10248,6 +10305,10 @@ msgstr "アウト点へ（Shift+O）"
 msgid "To the right"
 msgstr "右へ"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Today, {time}"
+msgstr "今日 {time}"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/keying.rs
 msgid "Tolerance"
 msgstr "許容値"
@@ -10639,7 +10700,7 @@ msgstr "画像を読み込めません：{error}"
 msgid "Unroll"
 msgstr "展開"
 
-#: crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rveg-engine/src/document.rs
 msgid "Untitled"
 msgstr "無題"
 
@@ -11015,6 +11076,10 @@ msgstr "映像のどこを見せるか：フレームを移動、拡大縮小、
 msgid "What the layer reads"
 msgstr "レイヤーの入力"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "What was not saved has been kept: it is offered at the next start."
+msgstr "保存していなかった作業は残してあります。次回の起動時に復元できます。"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "ホイール"
@@ -11026,6 +11091,10 @@ msgstr "聞こえる拍と拍の間にずれているとき"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
 msgstr "クリップをスロー／早送りにしたとき、またはフレームレートがプロジェクトと異なるとき：各瞬間をカバーするフレーム（くっきり）、近い2枚のブレンド（なめらかだが二重像が出る）、または動きを追って作るその間のフレーム（オプティカルフロー：なめらかなスロー、計算は遅め）"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "While the project changes. The last {n} copies of each project are kept."
+msgstr "プロジェクトに変更がある間に作成します。プロジェクトごとに最新の {n} 個を残します。"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Whip"
@@ -12041,6 +12110,11 @@ msgstr[0] "{n} 個のメディアがタイムラインで使われています�
 msgid "{n} media removed from the project"
 msgid_plural "{n} media removed from the project"
 msgstr[0] "プロジェクトから {n} 個のメディアを削除しました"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "{n} minute"
+msgid_plural "{n} minutes"
+msgstr[0] "{n} 分"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} other clip plays this sound: it changes too."

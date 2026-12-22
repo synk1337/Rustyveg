@@ -39,6 +39,8 @@ static NOTES: Mutex<Vec<(&'static str, String)>> = Mutex::new(Vec::new());
 static STARTED: AtomicBool = AtomicBool::new(false);
 /// A report could be written during this run.
 static SAVED: AtomicBool = AtomicBool::new(false);
+/// The work that is not saved is kept for the next start ([`crate::autosave`]).
+static WORK_KEPT: AtomicBool = AtomicBool::new(false);
 /// Start of the program, for the times of [`STEPS`].
 static START: OnceLock<Instant> = OnceLock::new();
 /// The last steps of the start-up, with their time since the start.
@@ -60,6 +62,11 @@ pub fn report_path() -> PathBuf {
 /// The report of the previous runs was offered to the user up to this file's date.
 fn seen_path() -> PathBuf {
     report_path().with_file_name("crash-report.seen")
+}
+
+/// Whether work not saved is kept: the message of a crash says so.
+pub fn work_kept(kept: bool) {
+    WORK_KEPT.store(kept, Ordering::SeqCst);
 }
 
 /// Remembers a fact about this machine for a report (`Display`, `Audio`…); the same key
@@ -176,6 +183,9 @@ pub fn fatal(how: Fatal) {
         Fatal::Crashed => tr!("Rustyveg ran into an error and has to close.").to_owned(),
         Fatal::NoWindow(error) => format!("{}\n\n{}", tr!("Rustyveg could not open its window: {error}", error = error), tr!("Updating the graphics card driver often fixes this.")),
     };
+    if WORK_KEPT.load(Ordering::SeqCst) {
+        text = format!("{text}\n\n{}", tr!("What was not saved has been kept: it is offered at the next start."));
+    }
     let saved = SAVED.load(Ordering::SeqCst);
     let path = report_path();
     if saved {
@@ -329,13 +339,14 @@ fn windows_version() -> String {
     "not Windows".to_owned()
 }
 
+/// The local time (`2026-12-22 14:05:03`).
 #[cfg(windows)]
-fn now() -> String {
+pub fn now() -> String {
     native::local_time()
 }
 
 #[cfg(not(windows))]
-fn now() -> String {
+pub fn now() -> String {
     let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     format!("{seconds} s after 1970")
 }

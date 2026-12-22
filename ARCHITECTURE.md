@@ -52,7 +52,7 @@ Causes often cited by the Vegas community (to be confirmed with your own crashes
 | Third-party plug-in (OFX, VST) crashing **inside** the Vegas process | **Out-of-process** plug-ins (like browser tabs). A plug-in that crashes is disabled; the project survives. |
 | Decoding exotic files, variable frame rate (OBS, phones) | FFmpeg run as **separate processes** (`ffprobe`, `ffmpeg`, raw frames over pipes): a file that crashes the decoder does not touch the editor. Variable frame rate made constant at decoding, phone rotation applied. |
 | GPU acceleration / drivers (the famous "turn off the GPU") | GPU through `wgpu` with **automatic fallback to this prototype's CPU engine**; tests that compare GPU and CPU frame by frame. |
-| Project lost or corrupted after a crash | Append-only **operation log** written on every change + atomic save (write, then rename). Reopening = replaying the log. |
+| Project lost or corrupted after a crash | Atomic save (write, then rename), and **autosaves** (§ 6): what was not saved is offered at the next start, at most ten seconds behind, and a copy is kept every 5 minutes. |
 | Memory that keeps growing over long sessions | Bounded caches (LRU) with an explicit memory budget; Rust ownership, no leaks from a forgotten free. |
 | Inconsistent project that crashes in the middle of a render | `Project::validate()` refuses to render **before** starting, with the list of problems. |
 | A crash or a freeze that leaves no trace (a release build has no console) | **Crash report** (`rustyveg-app/src/crash.rs`), written to `%APPDATA%\Rustyveg\crash-report.txt`: each panic, a window that cannot open, each native exception nothing handles (exception code, module and offset: a driver, an injected overlay…). A **watchdog** thread asks Windows every second whether the window still answers (`IsHungAppWindow`, the test behind "is not responding"); if not, it writes the start-up steps reached, whether the frozen frame is in Rustyveg's code, and the calls the interface thread is stuck in (the thread is suspended and unwound with `RtlVirtualUnwind`, nothing allocated meanwhile). The machine's facts head the report: Windows, language, graphics card of the window and of the rendering, audio device. A crash shows a message offering to open the report; a freeze, which Windows closes without a word, gets that message at the next start. `RUSTYVEG_CRASH_TEST=panic`, `exception` or `freeze` checks all this on a given machine. |
@@ -1270,7 +1270,7 @@ Checked by captures of the whole window, from 1200 × 800 to 2560 × 1360, in se
 | Rendering | `wgpu` (DX12 / Vulkan / Metal) + WGSL shaders, per-frame render graph — done (§ 5.1) | Cross-platform; the current CPU engine serves as a fallback and as the **test reference**. |
 | Real-time audio | `cpal` + lock-free ring of slices (atomics, no `unsafe`), mixing on a separate render thread; no allocation or lock in the audio thread — done | The audio clock drives playback: no A/V drift, and a heavy project never makes the sound card crackle. |
 | Interface | `egui` / `eframe` for v0, in-house dockable panels (`dock` module) | Fast iteration, `wgpu` texture displayed directly; the engine does not depend on the UI, so it can be replaced. |
-| Project | Versioned text (RON/JSON) + operation log | Readable, diffable, schema migrations, undo/redo and crash recovery for free. |
+| Project | Versioned text (JSON) + autosaves | Readable, diffable, schema migrations; what was not saved comes back after a crash (§ 6). |
 | Plug-ins | CLAP + VST3 (audio), OFX (video), native effects = WGSL shader + parameter manifest | External plug-ins are isolated; native ones cannot crash the program. |
 | Scripting | Embedded language (Rhai or Lua) | The equivalent of Vegas's C# scripts, without depending on .NET. |
 
@@ -1381,8 +1381,18 @@ projects open unchanged.
   from the next one, and the file is only reused if it leads exactly to the opened project.
 - **Atomic save**: write to a temporary file, then rename — a crash during
   saving cannot damage the existing project.
-- **Autosave** every 30 s when something has changed, to a file next to it
-  (`.autosave`); offering recovery on reopening is still to be done.
+- **Autosaves** (`rustyveg-app/src/autosave.rs`), in `%APPDATA%\Rustyveg\autosaves`, written by a
+  thread of their own; each is a project file that opens as such.
+  - The **work in progress** of each editor, at most 10 s after a change, and at once when a panic
+    unwinds. Saving, or closing without saving, deletes it. If one is found at the start, its editor
+    crashed, froze or lost its power: a dialog offers to recover it. Each editor holds a lock that
+    Windows releases when the program ends, whatever the way, so several can be open together. The
+    recovered work goes back into its project as one step of the history (`Document::recover`):
+    Ctrl+Z gives the project as it was last saved. A crash message says that the work was kept.
+  - **Copies** every 5 minutes while the project changes (1 to 30, File > Autosaves), the last 20 of
+    each project, saved or not. "Don't save" and "Don't recover" put the work there too.
+  - Measured by crashing an editor 5 frames after a change, and by killing another one 12 s after:
+    both came back whole.
 
 ## 7. Calibration against Vegas Pro 2026 (as a black box)
 

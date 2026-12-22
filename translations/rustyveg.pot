@@ -146,6 +146,10 @@ msgstr[1] ""
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr ""
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "A copy every"
+msgstr ""
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "A different move for each"
 msgstr ""
@@ -678,6 +682,10 @@ msgstr ""
 msgid "Artistic"
 msgstr ""
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Asked again at the next start"
+msgstr ""
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr ""
@@ -776,6 +784,18 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Autosave failed: {error}"
+msgstr ""
+
+#: crates/rveg-engine/src/document.rs
+msgid "Autosave restored"
+msgstr ""
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Autosaves"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Autosaves…"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -1686,7 +1706,7 @@ msgstr ""
 msgid "Clock wipe"
 msgstr ""
 
-#: crates/rustyveg-app/src/update.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/update.rs
 msgid "Close"
 msgstr ""
 
@@ -2581,6 +2601,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Dock right"
+msgstr ""
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Don't recover"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
@@ -4786,6 +4810,10 @@ msgstr ""
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr ""
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "It stays in File > Autosaves"
+msgstr ""
+
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
 msgstr ""
@@ -5006,7 +5034,7 @@ msgstr ""
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
 msgstr ""
 
-#: crates/rustyveg-app/src/update.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/update.rs
 msgid "Later"
 msgstr ""
 
@@ -6088,6 +6116,10 @@ msgstr ""
 msgid "No clip at the cursor: sample picture"
 msgstr ""
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "No copy of this project yet"
+msgstr ""
+
 #: crates/rustyveg-app/src/library.rs
 msgid "No cut between video clips there"
 msgstr ""
@@ -6488,6 +6520,10 @@ msgstr ""
 msgid "Opacity: {value}%"
 msgstr ""
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Open"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/reframe.rs
 msgid "Open Pan/Crop…"
 msgstr ""
@@ -6535,6 +6571,10 @@ msgid "Opening {n} file ({ready} ready)…"
 msgid_plural "Opening {n} files ({ready} ready)…"
 msgstr[0] ""
 msgstr[1] ""
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Opens the project as it was then. Ctrl+Z gives it as it was last saved."
+msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Opens the “Effects” panel: add, adjust, reorder"
@@ -7218,7 +7258,7 @@ msgstr ""
 msgid "Progress of the transition over the overlap. Drag a point; double-click: add one; right-click: its curve, or delete it"
 msgstr ""
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Project"
 msgstr ""
 
@@ -7564,6 +7604,18 @@ msgstr ""
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Recent peak (dB)"
+msgstr ""
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Recover"
+msgstr ""
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Recover your work?"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Recovered: save it to keep it"
 msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-core/src/window.rs crates/rveg-video/src/transition.rs
@@ -8217,6 +8269,12 @@ msgstr ""
 #: crates/rustyveg-app/src/crash.rs
 msgid "Rustyveg ran into an error and has to close."
 msgstr ""
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Rustyveg stopped before this project was saved. It was kept:"
+msgid_plural "Rustyveg stopped before these projects were saved. They were kept:"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg update"
@@ -10218,6 +10276,10 @@ msgstr ""
 msgid "To the right"
 msgstr ""
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Today, {time}"
+msgstr ""
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/keying.rs
 msgid "Tolerance"
 msgstr ""
@@ -10612,7 +10674,7 @@ msgstr ""
 msgid "Unroll"
 msgstr ""
 
-#: crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rveg-engine/src/document.rs
 msgid "Untitled"
 msgstr ""
 
@@ -10988,6 +11050,10 @@ msgstr ""
 msgid "What the layer reads"
 msgstr ""
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "What was not saved has been kept: it is offered at the next start."
+msgstr ""
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr ""
@@ -10998,6 +11064,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
+msgstr ""
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "While the project changes. The last {n} copies of each project are kept."
 msgstr ""
 
 #: crates/rveg-audio/src/sounds.rs
@@ -12043,6 +12113,12 @@ msgstr[1] ""
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media removed from the project"
 msgid_plural "{n} media removed from the project"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "{n} minute"
+msgid_plural "{n} minutes"
 msgstr[0] ""
 msgstr[1] ""
 

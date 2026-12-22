@@ -59,9 +59,50 @@ struct FileOut<'a> {
     format: &'static str,
     version: u32,
     generator: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    autosave: Option<&'a Autosave>,
     project: &'a Project,
     #[serde(skip_serializing_if = "View::is_default")]
     view: &'a View,
+}
+
+/// What an autosave says of itself. It is a project file like any other, which opens as such.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Autosave {
+    /// The project it is a copy of; empty: one that was never saved.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    of: String,
+    /// When it was made, in local time (`2026-12-22 14:05:03`).
+    pub at: String,
+}
+
+impl Autosave {
+    pub fn new(of: Option<&Path>, at: String) -> Autosave {
+        Autosave { of: of.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(), at }
+    }
+
+    /// The project it is a copy of, if it was ever saved.
+    pub fn of(&self) -> Option<&Path> {
+        (!self.of.is_empty()).then(|| Path::new(&self.of))
+    }
+
+    /// What the autosave `file` says of itself; `None`: this is not one.
+    pub fn read(file: &Path) -> Option<Autosave> {
+        autosave_in(&fs::read_to_string(file).ok()?)
+    }
+
+    /// Writes the project to `file` as an autosave.
+    pub fn write(&self, project: &Project, view: &View, file: &Path) -> Result<(), String> {
+        write_atomic(file, file_text(project, view, Some(self)).as_bytes(), false).map_err(|e| format!("{}: {e}", file.display()))
+    }
+}
+
+fn autosave_in(text: &str) -> Option<Autosave> {
+    #[derive(Deserialize)]
+    struct Note {
+        autosave: Option<Autosave>,
+    }
+    serde_json::from_str::<Note>(text).ok()?.autosave
 }
 
 #[derive(Deserialize)]
@@ -84,7 +125,11 @@ pub fn to_json(project: &Project) -> String {
 
 /// Project and view (region, cursor) → file text.
 pub fn to_json_with_view(project: &Project, view: &View) -> String {
-    let out = FileOut { format: FORMAT, version: VERSION, generator: format!("Rustyveg {}", env!("CARGO_PKG_VERSION")), project, view };
+    file_text(project, view, None)
+}
+
+fn file_text(project: &Project, view: &View, autosave: Option<&Autosave>) -> String {
+    let out = FileOut { format: FORMAT, version: VERSION, generator: format!("Rustyveg {}", env!("CARGO_PKG_VERSION")), autosave, project, view };
     serde_json::to_string_pretty(&out).expect("a project is always serializable")
 }
 
@@ -169,14 +214,6 @@ pub fn load(path: &Path) -> Result<Project, String> {
 pub fn load_with_view(path: &Path) -> Result<(Project, View), String> {
     let text = fs::read_to_string(path).map_err(|e| tr!("can't open {file}: {error}", file = path.display(), error = e))?;
     from_json_with_view(&text)
-}
-
-/// Autosave file associated with a project (or with the unnamed project).
-pub fn autosave_path(path: Option<&Path>) -> PathBuf {
-    match path {
-        Some(p) => sibling(p, "autosave"),
-        None => std::env::temp_dir().join("rustyveg-sans-titre.rveg.autosave"),
-    }
 }
 
 /// History file of a project: `project.rveg` → `project.rveg.history`.
@@ -392,6 +429,25 @@ impl Document {
         Ok(d)
     }
 
+    /// The work that the autosave `file` kept, still to be saved. It goes back into the project it
+    /// is a copy of as one step of its history: Ctrl+Z gives the project as it was last saved.
+    /// Without that project (never saved, or gone since), it opens without a name.
+    pub fn recover(file: &Path) -> Result<Document, String> {
+        let text = fs::read_to_string(file).map_err(|e| tr!("can't open {file}: {error}", file = file.display(), error = e))?;
+        let (project, view) = from_json_with_view(&text)?;
+        let of = autosave_in(&text);
+        if let Some(mut d) = of.as_ref().and_then(Autosave::of).and_then(|p| Document::open(p).ok()) {
+            let before = std::mem::replace(&mut d.project, project);
+            d.commit(n_("Autosave restored"), before);
+            d.view = view;
+            return Ok(d);
+        }
+        let mut d = Document::new(project);
+        d.view = view;
+        d.touch();
+        Ok(d)
+    }
+
         /// Modifies the project; the step only enters the history if something changed.
     pub fn edit(&mut self, label: &str, f: impl FnOnce(&mut Project)) -> bool {
         self.checkpoint(n_("Change"));
@@ -477,7 +533,8 @@ impl Document {
         self.path = Some(path.to_path_buf());
         self.saved_revision = self.revision;
         self.saved_view = self.view.clone();
-        fs::remove_file(autosave_path(Some(path))).ok();
+        // Versions up to 0.7.0 left their autosave beside the project.
+        fs::remove_file(sibling(path, "autosave")).ok();
         // The history goes with the project; if it can't be written, the project still is.
         let history = history_path(path);
         if self.history.undo.is_empty() && self.history.redo.is_empty() {
@@ -486,13 +543,6 @@ impl Document {
             eprintln!("history not saved ({}): {e}", history.display());
         }
         Ok(())
-    }
-
-        /// Autosave (never overwrites the project file itself).
-    pub fn autosave(&self) -> Result<PathBuf, String> {
-        let path = autosave_path(self.path.as_deref());
-        write_atomic(&path, to_json_with_view(&self.project, &self.view).as_bytes(), false).map_err(|e| e.to_string())?;
-        Ok(path)
     }
 
     pub fn title(&self) -> String {
@@ -700,13 +750,44 @@ mod tests {
         assert!(!d.is_dirty());
         d.edit("Rename", |p| p.video_tracks[0].name = "B".into());
         assert_eq!(d.title(), "essai *");
-        let auto = d.autosave().unwrap();
-        assert_eq!(load(&auto).unwrap().video_tracks[0].name, "B");
         d.save_as(&path).unwrap();
         assert_eq!(load(&path).unwrap().video_tracks[0].name, "B");
         assert_eq!(load(&sibling(&path, "bak")).unwrap().video_tracks[0].name, "V1");
         assert!(!sibling(&path, "tmp").exists());
-        assert!(!auto.exists(), "the manual save replaces the autosave");
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn an_autosave_goes_back_into_its_project() {
+        let dir = std::env::temp_dir().join(format!("rustyveg-recover-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let (path, auto) = (dir.join("essai.rveg"), dir.join("auto.rveg"));
+        let mut d = Document::new(sample());
+        d.edit("First", |p| p.video_tracks[0].name = "A".into());
+        d.save_as(&path).unwrap();
+        d.edit("Second", |p| p.video_tracks[0].name = "B".into());
+        let view = View { region: Some((Time::ZERO, Time::from_seconds(2.0))), ..View::default() };
+        Autosave::new(Some(&path), "2026-12-22 14:05:03".into()).write(&d.project, &view, &auto).unwrap();
+        assert_eq!(Autosave::read(&auto).unwrap().of(), Some(path.as_path()));
+        assert_eq!(Autosave::read(&path), None, "a project is not an autosave");
+        // The work is back, still to be saved, and Ctrl+Z goes through what was saved to the
+        // steps before it.
+        let mut r = Document::recover(&auto).unwrap();
+        assert_eq!((r.path.as_deref(), r.project.video_tracks[0].name.as_str(), r.is_dirty()), (Some(path.as_path()), "B", true));
+        assert_eq!(r.view.region, view.region);
+        r.undo().unwrap();
+        assert_eq!(r.project.video_tracks[0].name, "A");
+        r.undo().unwrap();
+        assert_eq!(r.project.video_tracks[0].name, "V1");
+        // Its project is gone: it opens without a name, still to be saved.
+        fs::remove_file(&path).unwrap();
+        let r = Document::recover(&auto).unwrap();
+        assert_eq!((r.path.as_deref(), r.project.video_tracks[0].name.as_str(), r.is_dirty()), (None, "B", true));
+        // It never had one; an autosave opens as a project too.
+        Autosave::new(None, String::new()).write(&d.project, &View::default(), &auto).unwrap();
+        assert!(Autosave::read(&auto).unwrap().of().is_none());
+        assert!(Document::recover(&auto).unwrap().is_dirty());
+        assert_eq!(load(&auto).unwrap(), d.project);
         fs::remove_dir_all(dir).ok();
     }
 }

@@ -185,6 +185,10 @@ msgstr[1] "{n} klibin her birinde farklı bir kamera hareketi"
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "Bir klibin Pan/Crop, efekt ve renk derecelendirmesi: sağ üstteki simgeleri (“Pan/Crop”, “Efektler”, “Renk” panelleri)"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "A copy every"
+msgstr "Kopya aralığı"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "A different move for each"
 msgstr "Her birine farklı bir hareket"
@@ -717,6 +721,10 @@ msgstr "Ok"
 msgid "Artistic"
 msgstr "Sanatsal"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Asked again at the next start"
+msgstr "Bir sonraki açılışta yeniden sorulur"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr "GitHub'a daha yeni bir sürüm olup olmadığını sorar (başka hiçbir veri gönderilmez)"
@@ -816,6 +824,18 @@ msgstr "Otomatik: boş belleğin yarısı (şu an {size} GB)"
 #: crates/rustyveg-app/src/app.rs
 msgid "Autosave failed: {error}"
 msgstr "Otomatik kaydetme başarısız: {error}"
+
+#: crates/rveg-engine/src/document.rs
+msgid "Autosave restored"
+msgstr "Otomatik kayıt geri yüklendi"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Autosaves"
+msgstr "Otomatik kayıtlar"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Autosaves…"
+msgstr "Otomatik kayıtlar…"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Autumn foliage"
@@ -1725,7 +1745,7 @@ msgstr "Saatli test deseni"
 msgid "Clock wipe"
 msgstr "Saat silme"
 
-#: crates/rustyveg-app/src/update.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/update.rs
 msgid "Close"
 msgstr "Kapat"
 
@@ -2628,6 +2648,10 @@ msgstr "Sola yerleştir"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Dock right"
 msgstr "Sağa yerleştir"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Don't recover"
+msgstr "Kurtarma"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Don't save"
@@ -4837,6 +4861,10 @@ msgstr "Bir rengi ayır: ton, doygunluk, luminans"
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "Çalışmaya devam eder; V veya P (ya da parça başlığı menüsü) onu yeniden gösterir"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "It stays in File > Autosaves"
+msgstr "Dosya > Otomatik kayıtlar içinde kalır"
+
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
 msgstr "İtalik"
@@ -5057,7 +5085,7 @@ msgstr "Lazer"
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
 msgstr "Rustyveg geçen sefer yanıt vermeyi bıraktı ya da bir hata nedeniyle kapandı."
 
-#: crates/rustyveg-app/src/update.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/update.rs
 msgid "Later"
 msgstr "Daha sonra"
 
@@ -6139,6 +6167,10 @@ msgstr "“{name}” içinde belirgin bir ritim yok: konuşmada veya ortam sesin
 msgid "No clip at the cursor: sample picture"
 msgstr "İmleçte klip yok: örnek görüntü"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "No copy of this project yet"
+msgstr "Bu projenin henüz kopyası yok"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "No cut between video clips there"
 msgstr "Orada video klipleri arasında kesme noktası yok"
@@ -6539,6 +6571,10 @@ msgstr "Opaklık zarfı\tV"
 msgid "Opacity: {value}%"
 msgstr "Opaklık: %{value}"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Open"
+msgstr "Aç"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/reframe.rs
 msgid "Open Pan/Crop…"
 msgstr "Pan/Crop'u aç…"
@@ -6586,6 +6622,10 @@ msgid "Opening {n} file ({ready} ready)…"
 msgid_plural "Opening {n} files ({ready} ready)…"
 msgstr[0] "{n} dosya açılıyor ({ready} hazır)…"
 msgstr[1] "{n} dosya açılıyor ({ready} hazır)…"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Opens the project as it was then. Ctrl+Z gives it as it was last saved."
+msgstr "Projeyi o andaki haliyle açar. Ctrl+Z son kaydedilen hali geri getirir."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Opens the “Effects” panel: add, adjust, reorder"
@@ -7271,7 +7311,7 @@ msgstr "İlerleme"
 msgid "Progress of the transition over the overlap. Drag a point; double-click: add one; right-click: its curve, or delete it"
 msgstr "Geçişin örtüşme boyunca ilerlemesi. Bir noktayı sürükleyin; çift tık: nokta ekle; sağ tık: eğrisi veya silme"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Project"
 msgstr "Proje"
 
@@ -7622,6 +7662,18 @@ msgstr "Bölgeyi geri çağır (imleç başına, oynatma sonuna kadar)"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Recent peak (dB)"
 msgstr "Son tepe (dB)"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Recover"
+msgstr "Kurtar"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Recover your work?"
+msgstr "Çalışmanız kurtarılsın mı?"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Recovered: save it to keep it"
+msgstr "Kurtarıldı: saklamak için kaydedin"
 
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-core/src/window.rs crates/rveg-video/src/transition.rs
 msgid "Rectangle"
@@ -8282,6 +8334,12 @@ msgstr "Rustyveg projesi"
 #: crates/rustyveg-app/src/crash.rs
 msgid "Rustyveg ran into an error and has to close."
 msgstr "Rustyveg bir hatayla karşılaştı ve kapanması gerekiyor."
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Rustyveg stopped before this project was saved. It was kept:"
+msgid_plural "Rustyveg stopped before these projects were saved. They were kept:"
+msgstr[0] "Rustyveg bu proje kaydedilmeden durdu. Proje saklandı:"
+msgstr[1] "Rustyveg bu projeler kaydedilmeden durdu. Projeler saklandı:"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg update"
@@ -10283,6 +10341,10 @@ msgstr "Çıkış noktasına (Shift+O)"
 msgid "To the right"
 msgstr "Sağa doğru"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Today, {time}"
+msgstr "Bugün, {time}"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/keying.rs
 msgid "Tolerance"
 msgstr "Tolerans"
@@ -10677,7 +10739,7 @@ msgstr "Okunamayan görüntü: {error}"
 msgid "Unroll"
 msgstr "Açılma"
 
-#: crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rveg-engine/src/document.rs
 msgid "Untitled"
 msgstr "Adsız"
 
@@ -11053,6 +11115,10 @@ msgstr "Görüntünün ne kadarının görüneceği: çerçeveyi üzerinde taş�
 msgid "What the layer reads"
 msgstr "Katmanın okuduğu"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "What was not saved has been kept: it is offered at the next start."
+msgstr "Kaydedilmeyen çalışma saklandı: bir sonraki açılışta sunulacak."
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "Tekerlekler"
@@ -11064,6 +11130,10 @@ msgstr "Vuruşlar duyduklarının arasına düşüyorsa"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
 msgstr "Klip yavaşlatıldığında veya hızlandırıldığında ya da kare hızı projeninkinden farklı olduğunda: her anı kapsayan kare (net), en yakın ikisinin karışımı (daha akıcı ama çift görüntülü) ya da hareketi izleyerek oluşturulan aradaki kare (optik akış: akıcı ağır çekim, hesaplaması daha yavaş)"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "While the project changes. The last {n} copies of each project are kept."
+msgstr "Proje değiştikçe. Her projenin son {n} kopyası saklanır."
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Whip"
@@ -12114,6 +12184,12 @@ msgid "{n} media removed from the project"
 msgid_plural "{n} media removed from the project"
 msgstr[0] "{n} medya projeden kaldırıldı"
 msgstr[1] "{n} medya projeden kaldırıldı"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "{n} minute"
+msgid_plural "{n} minutes"
+msgstr[0] "{n} dakika"
+msgstr[1] "{n} dakika"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} other clip plays this sound: it changes too."

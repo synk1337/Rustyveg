@@ -9,6 +9,7 @@
 
 mod app;
 mod audio_library;
+mod autosave;
 mod color_ui;
 mod compositing_ui;
 mod crash;

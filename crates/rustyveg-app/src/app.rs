@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration};
 
 use rveg_core::Time;
 use rveg_core::i18n::{self, n_};
@@ -14,6 +14,7 @@ use rveg_engine::pieces::{self, Piece};
 use rveg_engine::{Document, Id, Project, Quality, Runtime, document};
 use eframe::egui::{self, Color32, Key, Modifiers};
 
+use crate::autosave::{self, Autosaves};
 use crate::color_ui::{self, ColorPanel, Pick};
 use crate::dock::{Dock, Tab};
 use crate::export_ui::ExportDialog;
@@ -495,6 +496,8 @@ enum Pending {
     Quit,
     /// Run the verified installer of a new version, then close.
     Update(PathBuf),
+    /// A copy of a project, made by an autosave.
+    Recover(PathBuf),
 }
 
 pub struct App {
@@ -520,7 +523,7 @@ pub struct App {
     /// GPU (rendering of the preview and the export), opened in the background.
     gpu: gpu::Shared,
     snapshot: (u64, Arc<Project>),
-    autosave: (Instant, (u64, Option<(Time, Time)>)),
+    autosaves: Autosaves,
     pending: Option<Pending>,
     allow_close: bool,
     fit: bool,
@@ -642,6 +645,7 @@ impl App {
         st.reframe.on = updater.prefs().reframe;
         let gpu = gpu::Shared::open(&cc.egui_ctx, updater.prefs().gpu);
         crate::crash::step("GPU opening started, in the background");
+        let autosaves = Autosaves::new(&st.doc);
         let mut app = App {
             snapshot: (st.doc.revision(), snapshot),
             st,
@@ -661,7 +665,7 @@ impl App {
             updater,
             quality: QualityMode::Preview,
             gpu: gpu.clone(),
-            autosave: (Instant::now(), (0, None)),
+            autosaves,
             pending: None,
             allow_close: false,
             fit: true,
@@ -1084,6 +1088,7 @@ impl App {
         let sounds = std::mem::take(&mut self.st.sounds);
         let fx_clipboard = std::mem::take(&mut self.st.fx_clipboard);
         let (tool, mode, reframe, moves) = (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options);
+        self.autosaves.opened(&doc);
         self.st = State::new(doc);
         self.st.library = library;
         self.st.media = media;
@@ -1139,6 +1144,40 @@ impl App {
                 }
                 Err(e) => self.updater.failed(tr!("Could not start the installer: {error}", error = e)),
             },
+            Pending::Recover(file) => {
+                self.recover(&file);
+            }
+        }
+    }
+
+    /// Opens an autosave, back in its project. `false`: it could not be.
+    fn recover(&mut self, file: &std::path::Path) -> bool {
+        match Document::recover(file) {
+            Ok(d) => {
+                self.replace_document(d);
+                self.st.status = tr!("Recovered: save it to keep it").into();
+                true
+            }
+            Err(e) => {
+                self.st.status = tr!("Could not open: {error}", error = e);
+                false
+            }
+        }
+    }
+
+    fn autosave_windows(&mut self, ctx: &egui::Context) {
+        let minutes = self.updater.prefs().copy_minutes;
+        match self.autosaves.lost_dialog(ctx).or_else(|| self.autosaves.copies_window(ctx, minutes)) {
+            Some(autosave::Ask::Recover(lost)) => {
+                if self.recover(&lost.file) {
+                    self.autosaves.adopt(lost);
+                } else {
+                    self.autosaves.give_back(lost);
+                }
+            }
+            Some(autosave::Ask::Open(file)) => self.request(Pending::Recover(file), ctx),
+            Some(autosave::Ask::Every(minutes)) => self.updater.set_copy_minutes(minutes),
+            None => {}
         }
     }
 
@@ -1504,6 +1543,9 @@ impl App {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
+                }
+                if ui.button(tr!("Autosaves…")).clicked() {
+                    self.autosaves.browse(self.st.doc.path.as_deref());
                 }
                 ui.separator();
                 for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export video…"), Cmd::Export), (tr!("Export subtitles…"), Cmd::ExportSubtitles)] {
@@ -2001,8 +2043,8 @@ impl App {
             }
             Some(1) => {
                 let a = self.pending.take().expect("action");
-                // Starting from a clean document: the action is no longer blocked.
-                self.st.doc = Document::new(self.st.doc.project.clone());
+                // What is given up stays among the autosaves.
+                self.autosaves.copy_now(&self.st.doc);
                 self.run(a, ctx);
             }
             Some(2) => self.pending = None,
@@ -2096,6 +2138,7 @@ impl eframe::App for App {
                 }
             }
             Some("shot") => c.shot = w.get(1).map(PathBuf::from),
+            Some("crash") => panic!("crash asked by the script"),
             // hoverfile X Y PATH…: files from Explorer hover over the window at X Y;
             // dropfile: they are dropped there.
             Some("hoverfile") => {
@@ -2132,7 +2175,7 @@ impl eframe::App for App {
         if let Some(paths) = self.st.import.take() {
             self.import_files(paths, &ctx, None);
         }
-        if self.pending.is_none() && self.match_offer.is_none() {
+        if self.pending.is_none() && self.match_offer.is_none() && !self.autosaves.asking() {
             if self.viewer.keys(&ctx, &mut self.st) {
                 // Its J, K and L are not the project's.
                 self.slow_shuttle = false;
@@ -2356,23 +2399,30 @@ impl eframe::App for App {
 
         // Region and cursor leave with the project; a changed region marks it "modified".
         self.st.doc.view = self.view();
-        // Title and autosave (every 30 s if there is something new).
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("{} — Rustyveg", self.st.doc.title())));
-        if self.st.doc.is_dirty() && self.autosave.1 != (revision, self.st.region) && self.autosave.0.elapsed() > Duration::from_secs(30) && idle {
-            if let Err(e) = self.st.doc.autosave() {
-                self.st.status = tr!("Autosave failed: {error}", error = e);
-            }
-            self.autosave = (Instant::now(), (revision, self.st.region));
+        let (project, minutes) = (self.project_arc(), self.updater.prefs().copy_minutes);
+        if let Some(e) = self.autosaves.tick(&ctx, &self.st.doc, || project, ctx.input(|i| i.pointer.any_down()), minutes) {
+            self.st.status = tr!("Autosave failed: {error}", error = e);
         }
 
         self.help_window(&ctx);
         self.goto_window(&ctx);
         self.close_dialog(&ctx);
         self.match_dialog(&ctx);
+        self.autosave_windows(&ctx);
         if let Some(update::Action::Install(setup)) = self.updater.show(&ctx) {
             self.request(Pending::Update(setup), &ctx);
         }
         self.capture_step(&ctx, current);
+    }
+}
+
+impl Drop for App {
+    /// The editor closes, or a panic is unwinding: what was not saved stays for the next start.
+    fn drop(&mut self) {
+        let unsaved = self.st.doc.is_dirty() && !self.allow_close;
+        let (autosaves, doc) = (&mut self.autosaves, &self.st.doc);
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| autosaves.end(doc, unsaved)));
     }
 }
 

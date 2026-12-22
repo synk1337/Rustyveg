@@ -186,6 +186,10 @@ msgstr[0] "已为 {n} 个片段分别应用不同的运镜"
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "片段的平移/裁剪、特效和调色：单击其右上角的图标（“平移/裁剪”“特效”“颜色”面板）"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "A copy every"
+msgstr "副本间隔"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "A different move for each"
 msgstr "每个片段使用不同的运镜"
@@ -716,6 +720,10 @@ msgstr "箭头"
 msgid "Artistic"
 msgstr "艺术"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Asked again at the next start"
+msgstr "下次启动时会再次询问"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr "向 GitHub 查询是否有新版本（不发送任何其他数据）"
@@ -815,6 +823,18 @@ msgstr "自动：可用内存的一半（当前 {size} GB）"
 #: crates/rustyveg-app/src/app.rs
 msgid "Autosave failed: {error}"
 msgstr "自动保存失败：{error}"
+
+#: crates/rveg-engine/src/document.rs
+msgid "Autosave restored"
+msgstr "已恢复自动保存"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Autosaves"
+msgstr "自动保存"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Autosaves…"
+msgstr "自动保存…"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Autumn foliage"
@@ -1722,7 +1742,7 @@ msgstr "时钟测试图"
 msgid "Clock wipe"
 msgstr "时钟擦除"
 
-#: crates/rustyveg-app/src/update.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/update.rs
 msgid "Close"
 msgstr "关闭"
 
@@ -2622,6 +2642,10 @@ msgstr "停靠到左侧"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Dock right"
 msgstr "停靠到右侧"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Don't recover"
+msgstr "不恢复"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Don't save"
@@ -4826,6 +4850,10 @@ msgstr "选取颜色：色相、饱和度、亮度"
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "它仍然生效；按 V 或 P（或使用轨道头菜单）可重新显示"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "It stays in File > Autosaves"
+msgstr "仍保留在“文件 > 自动保存”中"
+
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
 msgstr "斜体"
@@ -5046,7 +5074,7 @@ msgstr "激光"
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
 msgstr "上次 Rustyveg 停止响应，或因错误而关闭。"
 
-#: crates/rustyveg-app/src/update.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/update.rs
 msgid "Later"
 msgstr "稍后"
 
@@ -6125,6 +6153,10 @@ msgstr "“{name}”中没有清晰的节拍：人声或环境音没有节拍，
 msgid "No clip at the cursor: sample picture"
 msgstr "光标处没有片段：示例图片"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "No copy of this project yet"
+msgstr "此项目还没有副本"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "No cut between video clips there"
 msgstr "此处没有视频片段之间的剪切点"
@@ -6525,6 +6557,10 @@ msgstr "不透明度包络线\tV"
 msgid "Opacity: {value}%"
 msgstr "不透明度：{value}%"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Open"
+msgstr "打开"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/reframe.rs
 msgid "Open Pan/Crop…"
 msgstr "打开平移/裁剪…"
@@ -6570,6 +6606,10 @@ msgstr "正在打开 GPU…"
 msgid "Opening {n} file ({ready} ready)…"
 msgid_plural "Opening {n} files ({ready} ready)…"
 msgstr[0] "正在打开 {n} 个文件（{ready} 个就绪）…"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Opens the project as it was then. Ctrl+Z gives it as it was last saved."
+msgstr "打开当时的项目。按 Ctrl+Z 可回到上次保存的状态。"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Opens the “Effects” panel: add, adjust, reorder"
@@ -7253,7 +7293,7 @@ msgstr "进度"
 msgid "Progress of the transition over the overlap. Drag a point; double-click: add one; right-click: its curve, or delete it"
 msgstr "转场在重叠区间内的进度。拖动点；双击：添加点；右键：其曲线或删除"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Project"
 msgstr "项目"
 
@@ -7598,6 +7638,18 @@ msgstr "调用区域（光标移至其开头，播放至其结尾）"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Recent peak (dB)"
 msgstr "近期峰值（dB）"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Recover"
+msgstr "恢复"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Recover your work?"
+msgstr "要恢复您的工作吗？"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Recovered: save it to keep it"
+msgstr "已恢复：请保存以保留"
 
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-core/src/window.rs crates/rveg-video/src/transition.rs
 msgid "Rectangle"
@@ -8258,6 +8310,11 @@ msgstr "Rustyveg 项目"
 #: crates/rustyveg-app/src/crash.rs
 msgid "Rustyveg ran into an error and has to close."
 msgstr "Rustyveg 遇到错误，需要关闭。"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Rustyveg stopped before this project was saved. It was kept:"
+msgid_plural "Rustyveg stopped before these projects were saved. They were kept:"
+msgstr[0] "Rustyveg 在以下项目保存之前停止了。内容已保留："
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg update"
@@ -10257,6 +10314,10 @@ msgstr "转到出点（Shift+O）"
 msgid "To the right"
 msgstr "向右"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Today, {time}"
+msgstr "今天 {time}"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/keying.rs
 msgid "Tolerance"
 msgstr "容差"
@@ -10648,7 +10709,7 @@ msgstr "无法读取图像：{error}"
 msgid "Unroll"
 msgstr "展开"
 
-#: crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rveg-engine/src/document.rs
 msgid "Untitled"
 msgstr "未命名"
 
@@ -11024,6 +11085,10 @@ msgstr "画面中显示的部分：在其上移动、缩放和旋转取景框"
 msgid "What the layer reads"
 msgstr "图层读取的内容"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "What was not saved has been kept: it is offered at the next start."
+msgstr "未保存的内容已保留：下次启动时可以恢复。"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "色轮"
@@ -11035,6 +11100,10 @@ msgstr "当拍点落在您听到的节拍之间时"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
 msgstr "片段减速或加速，或其帧率与项目不同时：覆盖每个时刻的帧（清晰）、最近两帧的混合（更流畅，但有重影），或跟随运动生成的两帧之间的帧（光流：流畅慢动作，计算较慢）"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "While the project changes. The last {n} copies of each project are kept."
+msgstr "在项目有更改时创建。每个项目保留最近 {n} 个副本。"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Whip"
@@ -12050,6 +12119,11 @@ msgstr[0] "{n} 个媒体正在时间线上使用：右键单击可连同片段�
 msgid "{n} media removed from the project"
 msgid_plural "{n} media removed from the project"
 msgstr[0] "已从项目中移除 {n} 个媒体"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "{n} minute"
+msgid_plural "{n} minutes"
+msgstr[0] "{n} 分钟"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} other clip plays this sound: it changes too."

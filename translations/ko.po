@@ -176,6 +176,10 @@ msgstr[0] "클립 {n}개에 각각 다른 카메라 움직임을 적용했습니
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "클립의 Pan/Crop, 효과, 컬러 그레이딩: 오른쪽 위의 아이콘 (“Pan/Crop”, “효과”, “색상” 패널)"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "A copy every"
+msgstr "복사본 간격"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "A different move for each"
 msgstr "클립마다 다른 움직임"
@@ -706,6 +710,10 @@ msgstr "화살표"
 msgid "Artistic"
 msgstr "아트"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Asked again at the next start"
+msgstr "다음에 시작할 때 다시 묻습니다"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr "GitHub에 새 버전이 있는지 확인합니다 (다른 데이터는 전송하지 않음)"
@@ -805,6 +813,18 @@ msgstr "자동: 여유 메모리의 절반 (현재 {size} GB)"
 #: crates/rustyveg-app/src/app.rs
 msgid "Autosave failed: {error}"
 msgstr "자동 저장 실패: {error}"
+
+#: crates/rveg-engine/src/document.rs
+msgid "Autosave restored"
+msgstr "자동 저장 복원"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Autosaves"
+msgstr "자동 저장"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Autosaves…"
+msgstr "자동 저장…"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Autumn foliage"
@@ -1712,7 +1732,7 @@ msgstr "시계 테스트 패턴"
 msgid "Clock wipe"
 msgstr "시계 와이프"
 
-#: crates/rustyveg-app/src/update.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/update.rs
 msgid "Close"
 msgstr "닫기"
 
@@ -2612,6 +2632,10 @@ msgstr "왼쪽에 도킹"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Dock right"
 msgstr "오른쪽에 도킹"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Don't recover"
+msgstr "복구 안 함"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Don't save"
@@ -4816,6 +4840,10 @@ msgstr "색 분리: 색조, 채도, 휘도"
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "계속 적용됩니다. V 또는 P(또는 트랙 헤더 메뉴)로 다시 표시합니다"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "It stays in File > Autosaves"
+msgstr "파일 > 자동 저장에 남아 있습니다"
+
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
 msgstr "기울임꼴"
@@ -5036,7 +5064,7 @@ msgstr "레이저"
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
 msgstr "지난번에 Rustyveg가 응답하지 않거나 오류로 종료되었습니다."
 
-#: crates/rustyveg-app/src/update.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/update.rs
 msgid "Later"
 msgstr "나중에"
 
@@ -6115,6 +6143,10 @@ msgstr "“{name}”에 뚜렷한 비트가 없습니다. 음성이나 환경음
 msgid "No clip at the cursor: sample picture"
 msgstr "커서 위치에 클립이 없음: 샘플 이미지"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "No copy of this project yet"
+msgstr "아직 이 프로젝트의 복사본이 없습니다"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "No cut between video clips there"
 msgstr "그곳에는 비디오 클립 사이의 컷 지점이 없습니다"
@@ -6515,6 +6547,10 @@ msgstr "불투명도 엔벨로프\tV"
 msgid "Opacity: {value}%"
 msgstr "불투명도: {value}%"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Open"
+msgstr "열기"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/reframe.rs
 msgid "Open Pan/Crop…"
 msgstr "Pan/Crop 열기…"
@@ -6560,6 +6596,10 @@ msgstr "GPU 여는 중…"
 msgid "Opening {n} file ({ready} ready)…"
 msgid_plural "Opening {n} files ({ready} ready)…"
 msgstr[0] "파일 {n}개 여는 중 ({ready}개 준비됨)…"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Opens the project as it was then. Ctrl+Z gives it as it was last saved."
+msgstr "당시 상태의 프로젝트를 엽니다. Ctrl+Z를 누르면 마지막으로 저장한 상태로 돌아갑니다."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Opens the “Effects” panel: add, adjust, reorder"
@@ -7243,7 +7283,7 @@ msgstr "진행"
 msgid "Progress of the transition over the overlap. Drag a point; double-click: add one; right-click: its curve, or delete it"
 msgstr "겹친 구간에서의 전환 진행. 점 드래그, 더블클릭: 포인트 추가, 오른쪽 클릭: 커브 변경 또는 삭제"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Project"
 msgstr "프로젝트"
 
@@ -7588,6 +7628,18 @@ msgstr "구간 불러오기 (커서는 구간 시작으로, 재생은 구간 끝
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Recent peak (dB)"
 msgstr "최근 피크 (dB)"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Recover"
+msgstr "복구"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Recover your work?"
+msgstr "작업을 복구할까요?"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Recovered: save it to keep it"
+msgstr "복구했습니다: 유지하려면 저장하세요"
 
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-core/src/window.rs crates/rveg-video/src/transition.rs
 msgid "Rectangle"
@@ -8248,6 +8300,11 @@ msgstr "Rustyveg 프로젝트"
 #: crates/rustyveg-app/src/crash.rs
 msgid "Rustyveg ran into an error and has to close."
 msgstr "Rustyveg에 오류가 발생하여 종료해야 합니다."
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Rustyveg stopped before this project was saved. It was kept:"
+msgid_plural "Rustyveg stopped before these projects were saved. They were kept:"
+msgstr[0] "저장하기 전에 Rustyveg가 중단되었습니다. 다음 프로젝트를 보관했습니다:"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg update"
@@ -10247,6 +10304,10 @@ msgstr "종료점으로 (Shift+O)"
 msgid "To the right"
 msgstr "오른쪽으로"
 
+#: crates/rustyveg-app/src/autosave.rs
+msgid "Today, {time}"
+msgstr "오늘 {time}"
+
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/keying.rs
 msgid "Tolerance"
 msgstr "허용치"
@@ -10638,7 +10699,7 @@ msgstr "이미지를 읽을 수 없습니다: {error}"
 msgid "Unroll"
 msgstr "펼치기"
 
-#: crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rveg-engine/src/document.rs
 msgid "Untitled"
 msgstr "제목 없음"
 
@@ -11014,6 +11075,10 @@ msgstr "영상에서 보이는 부분: 프레임을 옮기고, 크기를 바꾸�
 msgid "What the layer reads"
 msgstr "레이어가 읽는 이미지"
 
+#: crates/rustyveg-app/src/crash.rs
+msgid "What was not saved has been kept: it is offered at the next start."
+msgstr "저장하지 않은 작업을 보관했습니다. 다음에 시작할 때 복구할 수 있습니다."
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "휠"
@@ -11025,6 +11090,10 @@ msgstr "박이 들리는 박 사이에 놓일 때"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
 msgstr "클립을 느리게 또는 빠르게 하거나 프레임 레이트가 프로젝트와 다를 때: 각 순간을 덮는 프레임(선명), 가장 가까운 두 프레임의 혼합(더 부드럽지만 이중 이미지), 또는 움직임을 따라 만든 그 사이의 프레임(옵티컬 플로우: 부드러운 슬로 모션, 계산이 더 느림)"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "While the project changes. The last {n} copies of each project are kept."
+msgstr "프로젝트가 바뀌는 동안 만듭니다. 프로젝트마다 최근 복사본 {n}개를 보관합니다."
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Whip"
@@ -12040,6 +12109,11 @@ msgstr[0] "미디어 {n}개가 타임라인에서 사용 중입니다: 마우스
 msgid "{n} media removed from the project"
 msgid_plural "{n} media removed from the project"
 msgstr[0] "프로젝트에서 미디어 {n}개를 제거함"
+
+#: crates/rustyveg-app/src/autosave.rs
+msgid "{n} minute"
+msgid_plural "{n} minutes"
+msgstr[0] "{n}분"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} other clip plays this sound: it changes too."
