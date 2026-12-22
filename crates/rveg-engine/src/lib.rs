@@ -11,6 +11,7 @@
 //!       ─▶ track FX ─▶ opacity + blend mode ─▶ compositing ─▶ output FX
 //! ```
 
+pub mod beats;
 pub mod demo;
 pub mod document;
 pub mod edit;
@@ -20,9 +21,11 @@ pub mod registry;
 pub mod render_audio;
 pub mod render_video;
 pub mod runtime;
+pub mod speed;
 pub mod subtitles;
 pub mod track;
 
+pub use beats::{Beat, Beats, Every};
 pub use document::{Document, History};
 pub use model::*;
 pub use registry::Registry;

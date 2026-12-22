@@ -30,6 +30,7 @@ mod pancrop_ui;
 mod panels;
 mod playback;
 mod preview;
+mod rhythm;
 mod scopes;
 mod stabilize_ui;
 mod thumbs;

@@ -120,6 +120,8 @@ pub struct State {
     pub tracking: crate::tracker::Tracking,
     /// Analysis of a clip's camera, for its stabilization.
     pub stabilizing: crate::stabilize_ui::Stabilizing,
+    /// The beat of the music, and the speed ramps.
+    pub rhythm: crate::rhythm::Rhythm,
     /// Keyboard trimming (numpad 7 / 9, [ / ]): the event and its edge (`true`: the start).
     pub trim_edge: Option<(Id, bool)>,
     /// Transitions library: favorites, presets, thumbnails (kept from one project to the next).
@@ -179,6 +181,7 @@ impl State {
             mask_style: None,
             tracking: Default::default(),
             stabilizing: Default::default(),
+            rhythm: Default::default(),
             trim_edge: None,
             library: Default::default(),
             fx_library: Default::default(),
@@ -644,8 +647,10 @@ impl App {
     /// `trackmatte:Nluma`, `!` at the end inverts it), `adjust` (an adjustment clip over the
     /// region, above the selected track, selected); audio: `audio:N` (the Nth audio clip
     /// selected), `audiofx` (the Audio FX tab), `afind:TEXT` (its search, `_` for spaces),
-    /// `apreset:ID` (an audio preset or effect applied as a double-click would). Paths must not
-    /// contain spaces.
+    /// `apreset:ID` (an audio preset or effect applied as a double-click would); rhythm: `beat`
+    /// (finds the beat of the music), `ramp:ID` (a speed ramp on the selected clips), `cutbeat:N`
+    /// (cuts them on the N-th kind of beat), `laybeat:N` (lays them on it), `selecttrack:N` (all
+    /// the clips of a video track). Paths must not contain spaces.
     fn with_setup(mut self, ctx: &egui::Context, setup: String) -> App {
         for token in setup.split_whitespace() {
             let (k, v) = token.split_once(':').unwrap_or((token, ""));
@@ -784,6 +789,23 @@ impl App {
                 "titleedit" => ctx.data_mut(|d| {
                     d.insert_temp(egui::Id::unique(crate::fx_library::TITLE_EDIT), v.replace('|', "\n"));
                 }),
+                "beat" => crate::rhythm::find_now(&mut self.st),
+                "ramp" => {
+                    if let Some(preset) = rveg_engine::speed::preset(v) {
+                        let ids = self.st.selection.clone();
+                        crate::rhythm::ramp_selection(&mut self.st, &ids, preset);
+                    }
+                }
+                "cutbeat" | "laybeat" => {
+                    let (ids, every) = (self.st.selection.clone(), rveg_engine::Every::ALL[n.min(3)]);
+                    if k == "cutbeat" {
+                        crate::rhythm::cut_selection(&mut self.st, &ids, every);
+                    } else {
+                        crate::rhythm::lay_selection(&mut self.st, &ids, every, rveg_engine::beats::Lengths::Same);
+                    }
+                }
+                // selecttrack:N: every clip of the N-th video track.
+                "selecttrack" => self.st.selection = p.video_tracks.get(n).map(|t| t.events.iter().map(|e| e.id).collect()).unwrap_or_default(),
                 "stab" => self.st.stabilizing.request = self.st.selection.first().copied(),
                 "stabmode" => {
                     // stabmode:tripod (smooth), on the selected clip once analyzed.
@@ -1464,7 +1486,7 @@ impl App {
             self.undo();
         }
         ui.separator();
-        ui.toggle_value(&mut self.st.snapping, format!("🧲 {}", tr!("Snapping"))).on_hover_text(tr!("Snaps to edges, the cursor and markers (Shift to ignore)"));
+        ui.toggle_value(&mut self.st.snapping, format!("🧲 {}", tr!("Snapping"))).on_hover_text(tr!("Snaps to edges, the cursor, markers and beats (Shift to ignore)"));
         let on = self.st.ripple.is_on();
         let resp = ui
             .selectable_label(on, format!("⇶ {}", tr!("Ripple")))
@@ -1916,6 +1938,7 @@ impl eframe::App for App {
         self.st.sync_runtime();
         crate::tracker::poll(&mut self.st, &ctx);
         crate::stabilize_ui::poll(&mut self.st, &ctx);
+        crate::rhythm::poll(&mut self.st, &ctx);
         let revision = self.st.doc.revision();
         let project = self.project_arc();
         let rt = self.st.rt.clone();

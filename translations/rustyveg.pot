@@ -84,6 +84,14 @@ msgstr ""
 msgid "0 = black and white; luminance is preserved"
 msgstr ""
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "1 bar each"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "1 beat each"
+msgstr ""
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "1 … 9, 0 (not the numpad)"
 msgstr ""
@@ -94,6 +102,10 @@ msgstr ""
 
 #: crates/rveg-video/src/generator.rs
 msgid "120 fps"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "2 beats each"
 msgstr ""
 
 #: crates/rveg-video/src/generator.rs
@@ -294,6 +306,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Add media files"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Add music to an audio track to edit on its beat."
 msgstr ""
 
 #: crates/rustyveg-app/src/fx_library.rs
@@ -629,10 +645,6 @@ msgid "Audio FX (plug-ins)"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "Audio FX go on the track or on the master bus (select the track)."
-msgstr ""
-
-#: crates/rustyveg-app/src/inspector.rs
 msgid "Audio FX, applied from top to bottom."
 msgstr ""
 
@@ -764,8 +776,24 @@ msgstr ""
 msgid "Barn doors"
 msgstr ""
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Bars start 1 beat later"
+msgstr ""
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Bass boost"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Beat of the music"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Beat of “{name}”: {bpm} BPM. Cuts, clips and velocity points now snap to it"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Beats per bar"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -1106,6 +1134,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "CPU"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Calm, then rushes out: to lead into a cut"
 msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
@@ -1932,6 +1964,14 @@ msgstr ""
 msgid "Cut"
 msgstr ""
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Cut on the beat"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Cut the clips"
+msgstr ""
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Cut the selected events"
 msgstr ""
@@ -2515,6 +2555,10 @@ msgstr ""
 msgid "EVERY WORD LIGHTS UP"
 msgstr ""
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Each clip keeps about its length: every cut moves to the nearest beat"
+msgstr ""
+
 #: crates/rveg-video/src/repair.rs
 msgid "Each region"
 msgstr ""
@@ -2759,6 +2803,26 @@ msgstr ""
 msgid "Events to the track below"
 msgstr ""
 
+#: crates/rveg-engine/src/beats.rs
+msgid "Every 2 beats"
+msgstr ""
+
+#: crates/rveg-engine/src/beats.rs
+msgid "Every bar"
+msgstr ""
+
+#: crates/rveg-engine/src/beats.rs
+msgid "Every beat"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Every beat a little earlier"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Every beat a little later"
+msgstr ""
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Every cut and overlap of the selected video track, or of all the video tracks"
 msgstr ""
@@ -2967,8 +3031,28 @@ msgstr ""
 msgid "Fast"
 msgstr ""
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast and slow"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast and slow in turn, four times"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast end"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast middle"
+msgstr ""
+
 #: crates/rveg-video/src/fx.rs
 msgid "Fast spin"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast start"
 msgstr ""
 
 #: crates/rveg-video/src/transition.rs
@@ -2981,6 +3065,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Fast zoom out"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast, slow motion on the key moment, fast again"
 msgstr ""
 
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
@@ -3059,8 +3147,20 @@ msgstr ""
 msgid "Find edges"
 msgstr ""
 
+#: crates/rustyveg-app/src/rhythm.rs crates/rustyveg-app/src/timeline.rs
+msgid "Find the beat"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Find the beat of “{name}”"
+msgstr ""
+
 #: crates/rveg-video/src/fx.rs
 msgid "Find the dust"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Finds the tempo of the music and its beats. Cuts, clips and velocity points then snap to them, and speed ramps can follow them."
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -3195,6 +3295,10 @@ msgid_plural "For the {n} selected clips"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Forget the beat"
+msgstr ""
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
 msgstr ""
@@ -3249,6 +3353,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Freeze frame (0%)"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Freezes"
 msgstr ""
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
@@ -3463,6 +3571,14 @@ msgstr ""
 msgid "God rays"
 msgstr ""
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Goes back a little on each beat, then forward again"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Goes back for a moment, then plays it again faster"
+msgstr ""
+
 #: crates/rveg-video/src/title.rs
 msgid "Goes out"
 msgstr ""
@@ -3654,6 +3770,14 @@ msgstr ""
 msgid "Halation"
 msgstr ""
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Half a beat"
+msgstr ""
+
+#: crates/rveg-engine/src/beats.rs
+msgid "Half beats"
+msgstr ""
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Halftone"
 msgstr ""
@@ -3804,6 +3928,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Histogram"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Hits"
 msgstr ""
 
 #: crates/rveg-core/src/curve.rs
@@ -4258,6 +4386,14 @@ msgstr ""
 msgid "Later in the chain"
 msgstr ""
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Lay on the beat"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Lay the clips end to end"
+msgstr ""
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Layer mode"
 msgstr ""
@@ -4506,8 +4642,20 @@ msgstr ""
 msgid "Liquid"
 msgstr ""
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Listen again"
+msgstr ""
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Listen: {target} through it, for a few seconds, without changing anything"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Listening to “{name}”…"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Listening…"
 msgstr ""
 
 #: crates/rveg-video/src/transform.rs
@@ -4704,6 +4852,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Make all tracks taller"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Make it steady"
 msgstr ""
 
 #: crates/rustyveg-app/src/library.rs
@@ -5118,6 +5270,10 @@ msgstr ""
 msgid "Name of the preset:"
 msgstr ""
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Nearest beat"
+msgstr ""
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Neither clip has pictures left beyond the cut: trim one of them to make room for a transition"
 msgstr ""
@@ -5224,6 +5380,14 @@ msgstr ""
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "No beat inside the selected clips"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "No clear beat in “{name}”: a voice or an ambience has none, and less than a few seconds are not enough"
 msgstr ""
 
 #: crates/rustyveg-app/src/fx_library.rs
@@ -5502,8 +5666,28 @@ msgstr ""
 msgid "On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"
 msgstr ""
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "On the beat"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "One clip every 2 beats, trimmed at its end"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "One clip per bar, trimmed at its end"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "One clip per beat, trimmed at its end"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "One interval fast, the next one in slow motion"
 msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
@@ -6442,6 +6626,10 @@ msgstr ""
 msgid "Rays from above"
 msgstr ""
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Ready-made ramps"
+msgstr ""
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Rebuild waveforms"
 msgstr ""
@@ -6791,8 +6979,12 @@ msgstr ""
 msgid "Replicate"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs crates/rustyveg-app/src/timeline.rs
 msgid "Resample"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Resample: optical flow, for this clip"
 msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
@@ -6881,6 +7073,14 @@ msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Revert to crossfade"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Rewind"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Rewinds"
 msgstr ""
 
 #: crates/rveg-video/src/generate.rs
@@ -7014,6 +7214,10 @@ msgstr ""
 msgid "Rows"
 msgstr ""
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Rushes in, then settles: to come out of a cut"
+msgstr ""
+
 #: crates/rustyveg-app/src/crash.rs
 msgid "Rustyveg could not open its window: {error}"
 msgstr ""
@@ -7064,6 +7268,10 @@ msgstr ""
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "SPEED (%)"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Same first and last pictures"
 msgstr ""
 
 #: crates/rustyveg-app/src/fx_library.rs
@@ -7386,12 +7594,16 @@ msgstr ""
 msgid "Sharpness"
 msgstr ""
 
-#: crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/optics.rs
 msgid "Shift"
 msgstr ""
 
 #: crates/rveg-video/src/looks.rs
 msgid "Shifted colors of a slide film developed as a negative: blue shadows, yellow-green highlights."
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Short freeze"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
@@ -7606,6 +7818,26 @@ msgstr ""
 msgid "Slow"
 msgstr ""
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow beats"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow down"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow middle"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow motion on each beat, fast in between"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow motion, a burst of speed, slow motion again"
+msgstr ""
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Small room"
 msgstr ""
@@ -7620,6 +7852,10 @@ msgstr ""
 
 #: crates/rveg-video/src/stabilize.rs
 msgid "Smooth motion"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Smooth the slow motion"
 msgstr ""
 
 #: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
@@ -7643,7 +7879,7 @@ msgid "Snapping on"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Snaps to edges, the cursor and markers (Shift to ignore)"
+msgid "Snaps to edges, the cursor, markers and beats (Shift to ignore)"
 msgstr ""
 
 #: crates/rveg-video/src/particles.rs
@@ -7796,6 +8032,18 @@ msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Speed"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Speed ramp"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Speed ramps"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Speed up"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
@@ -7954,6 +8202,14 @@ msgstr ""
 msgid "Start point"
 msgstr ""
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Starts fast and ends in slow motion"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Starts in slow motion and ends fast"
+msgstr ""
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Steadies a shaky camera: the clip is analyzed once, then its motion is smoothed, with a slight zoom that hides the edges."
 msgstr ""
@@ -8018,7 +8274,7 @@ msgstr ""
 msgid "Straighten (0°)"
 msgstr ""
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr ""
 
@@ -8214,7 +8470,7 @@ msgstr ""
 msgid "Temperature"
 msgstr ""
 
-#: crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/rhythm.rs crates/rveg-audio/src/source.rs
 msgid "Tempo"
 msgstr ""
 
@@ -8240,6 +8496,14 @@ msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The base correction: source, wheels, settings, curves, LUT"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The beat is twice as fast"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The beat is twice as slow"
 msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
@@ -8362,12 +8626,24 @@ msgstr ""
 msgid "The outside of the window"
 msgstr ""
 
+#: crates/rveg-engine/src/speed.rs
+msgid "The picture stops for a moment in the middle, then goes on"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "The picture stops on each beat, then catches up"
+msgstr ""
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."
 msgstr ""
 
 #: crates/rustyveg-app/src/scopes.rs
 msgid "The preview has no frame yet."
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The same tempo from the first beat to the last"
 msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
@@ -8394,9 +8670,23 @@ msgstr ""
 msgid "The sound moves from left to right and back."
 msgstr ""
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
+msgstr ""
+
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
 msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The tall lines on the clip mark the first beat of each bar"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The tempo varies: {n} beat, followed one by one."
+msgid_plural "The tempo varies: {n} beats, followed one by one."
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -8444,6 +8734,10 @@ msgstr ""
 
 #: crates/rveg-video/src/fx.rs
 msgid "Thermal camera"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "These clips cannot be laid on the beat: too many overlap"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -8652,6 +8946,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Top right corner"
+msgstr ""
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Top speed on each beat, slow motion until the next one"
 msgstr ""
 
 #: crates/rveg-video/src/transition.rs
@@ -8984,6 +9282,10 @@ msgstr ""
 msgid "Updating the graphics card driver often fixes this."
 msgstr ""
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Ups and downs"
+msgstr ""
+
 #: crates/rveg-video/src/fx.rs
 msgid "Upside down"
 msgstr ""
@@ -9037,7 +9339,7 @@ msgid "Velocity point"
 msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
-msgid "Velocity {value}%  ·  {time}"
+msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
@@ -9322,6 +9624,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
+msgstr ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "When the beats fall between those you hear"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
@@ -10170,6 +10476,18 @@ msgstr ""
 msgid "{next}: next tool · {prev}: previous tool · {normal}: Normal tool"
 msgstr ""
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "{n} clip laid on the beat"
+msgid_plural "{n} clips laid on the beat"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "{n} cut on the beat"
+msgid_plural "{n} cuts on the beat"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} effect copied"
 msgid_plural "{n} effects copied"
@@ -10275,6 +10593,12 @@ msgstr[1] ""
 #: crates/rustyveg-app/src/app.rs
 msgid "{n} media file inserted: what follows shifted to make room (ripple editing)"
 msgid_plural "{n} media files inserted: what follows shifted to make room (ripple editing)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{n} point"
+msgid_plural "{n} points"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -10484,6 +10808,12 @@ msgstr ""
 msgid "“{name}” is the default transition: T adds it"
 msgstr ""
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "“{name}” on {n} clip"
+msgid_plural "“{name}” on {n} clips"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "“{name}” {value}"
 msgstr ""
@@ -10588,6 +10918,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "🔍 Search an effect or a preset"
+msgstr ""
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "🥁 Beat"
 msgstr ""
 
 #: crates/rveg-video/src/blend.rs
@@ -10935,7 +11269,7 @@ msgctxt "shuttle"
 msgid "reverse"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr ""

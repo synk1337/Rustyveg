@@ -568,6 +568,9 @@ pub struct MediaItem {
     pub id: Id,
     pub name: String,
     pub source: MediaSource,
+    /// The beat of its music, once found (or set by hand).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beats: Option<crate::beats::Beats>,
 }
 
 /// Timeline marker (M key).
@@ -635,7 +638,7 @@ impl Project {
         /// Adds a media and returns its identifier.
     pub fn add_media(&mut self, name: &str, source: MediaSource) -> Id {
         let id = self.new_id();
-        self.media.push(MediaItem { id, name: name.to_owned(), source });
+        self.media.push(MediaItem { id, name: name.to_owned(), source, beats: None });
         id
     }
 

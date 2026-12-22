@@ -294,6 +294,8 @@ pub fn stretch(p: &mut Project, id: Id, left: bool, edge: Time, min_len: Time) {
         let start = start.max(Time::ZERO);
         if let Some(ev) = video_event_mut(p, m) {
             (ev.start, ev.length, ev.playback_rate) = (start, length, ev.playback_rate / f);
+            // The speed changes where it did in the content, not at the same time.
+            ev.velocity = ev.velocity.as_ref().map(|v| v.stretched(f));
         } else if let Some(ev) = audio_event_mut(p, m) {
             (ev.start, ev.length, ev.playback_rate) = (start, length, ev.playback_rate / f);
         }
@@ -992,7 +994,7 @@ fn inside_media(e: &VideoEvent, local: Time, duration: Option<f64>) -> bool {
 
 /// How far (up to `max`) the event can be stretched, before its start (`before`) or after its
 /// end, while showing its own media (no loop, no frozen frame).
-fn media_reach(e: &VideoEvent, duration: Option<f64>, before: bool, max: Time) -> Time {
+pub(crate) fn media_reach(e: &VideoEvent, duration: Option<f64>, before: bool, max: Time) -> Time {
     let at = |x: Time| if before { Time::ZERO - x } else { e.length + x };
     if inside_media(e, at(max), duration) {
         return max;
@@ -1335,6 +1337,22 @@ mod tests {
         let e = video_event(&p, id).unwrap();
         assert_eq!(e.playback_rate, MAX_RATE);
         assert!((e.length.seconds() - 0.25).abs() < 1e-6, "the length follows the rate limit");
+    }
+
+    #[test]
+    fn stretching_keeps_the_content_of_a_speed_ramp() {
+        let (mut p, rt, clock, _) = project();
+        let id = place_media(&mut p, &rt, clock, s(1.0), 0, 0)[0];
+        video_event_mut(&mut p, id).unwrap().velocity = Some(Envelope::ramp(s(1.0), 0.5, s(3.0), 3.0, Curve::Smooth));
+        let shown = |p: &Project, x: f64| {
+            let e = video_event(p, id).unwrap();
+            e.source_seconds(e.length.scale(x))
+        };
+        let before = [0.25, 0.5, 1.0].map(|x| shown(&p, x));
+        stretch_end(&mut p, id, s(9.0), s(0.1));
+        for (x, b) in [0.25, 0.5, 1.0].into_iter().zip(before) {
+            assert!((shown(&p, x) - b).abs() < 1e-6, "at {x}: {} for {b}", shown(&p, x));
+        }
     }
 
     #[test]

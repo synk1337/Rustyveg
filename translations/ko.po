@@ -115,6 +115,14 @@ msgstr "--region: 이 프로젝트에는 저장된 렌더링 구간이 없습니
 msgid "0 = black and white; luminance is preserved"
 msgstr "0 = 흑백, 휘도는 유지됩니다"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "1 bar each"
+msgstr "1마디씩"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "1 beat each"
+msgstr "1박씩"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "1 … 9, 0 (not the numpad)"
 msgstr "1 … 9, 0 (숫자 키패드 제외)"
@@ -126,6 +134,10 @@ msgstr "1비트 디더링"
 #: crates/rveg-video/src/generator.rs
 msgid "120 fps"
 msgstr "120 fps"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "2 beats each"
+msgstr "2박씩"
 
 #: crates/rveg-video/src/generator.rs
 msgid "240 fps"
@@ -326,6 +338,10 @@ msgstr "미디어 파일 추가"
 #: crates/rustyveg-app/src/app.rs
 msgid "Add media files"
 msgstr "미디어 파일 추가"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Add music to an audio track to edit on its beat."
+msgstr "오디오 트랙에 음악을 추가하면 비트에 맞춰 편집할 수 있습니다."
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Add output effect"
@@ -658,10 +674,6 @@ msgid "Audio FX (plug-ins)"
 msgstr "오디오 효과 (플러그인)"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "Audio FX go on the track or on the master bus (select the track)."
-msgstr "오디오 효과는 트랙이나 마스터 버스에 적용합니다 (트랙을 선택하세요)."
-
-#: crates/rustyveg-app/src/inspector.rs
 msgid "Audio FX, applied from top to bottom."
 msgstr "오디오 효과, 위에서 아래 순서로 적용됩니다."
 
@@ -793,9 +805,25 @@ msgstr "밴드패스"
 msgid "Barn doors"
 msgstr "양문 열기"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Bars start 1 beat later"
+msgstr "마디 시작을 1박 뒤로"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Bass boost"
 msgstr "저음 강화"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Beat of the music"
+msgstr "음악의 비트"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Beat of “{name}”: {bpm} BPM. Cuts, clips and velocity points now snap to it"
+msgstr "“{name}”의 비트: {bpm} BPM. 이제 컷, 클립, 속도 포인트가 비트에 스냅됩니다"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Beats per bar"
+msgstr "마디당 박 수"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Beauty glow"
@@ -1136,6 +1164,10 @@ msgstr "시네마"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "CPU"
 msgstr "CPU"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Calm, then rushes out: to lead into a cut"
+msgstr "차분하다가 확 빨라짐: 컷으로 이어질 때"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Camera LUT (log → Rec.709) or creative look"
@@ -1959,6 +1991,14 @@ msgstr "사용자 지정 진행(속성 패널): 커브를 선택하면 대체됩
 msgid "Cut"
 msgstr "잘라내기"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Cut on the beat"
+msgstr "비트에 맞춰 자르기"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Cut the clips"
+msgstr "클립 자르기"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Cut the selected events"
 msgstr "선택한 이벤트 잘라내기"
@@ -2547,6 +2587,10 @@ msgstr "EQ"
 msgid "EVERY WORD LIGHTS UP"
 msgstr "단어마다 빛나요"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Each clip keeps about its length: every cut moves to the nearest beat"
+msgstr "각 클립의 길이를 거의 유지하고, 컷을 가장 가까운 박으로 옮깁니다"
+
 #: crates/rveg-video/src/repair.rs
 msgid "Each region"
 msgstr "영역별"
@@ -2791,6 +2835,26 @@ msgstr "이벤트를 위 트랙으로"
 msgid "Events to the track below"
 msgstr "이벤트를 아래 트랙으로"
 
+#: crates/rveg-engine/src/beats.rs
+msgid "Every 2 beats"
+msgstr "2박마다"
+
+#: crates/rveg-engine/src/beats.rs
+msgid "Every bar"
+msgstr "마디마다"
+
+#: crates/rveg-engine/src/beats.rs
+msgid "Every beat"
+msgstr "박마다"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Every beat a little earlier"
+msgstr "모든 박을 조금 앞으로"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Every beat a little later"
+msgstr "모든 박을 조금 뒤로"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Every cut and overlap of the selected video track, or of all the video tracks"
 msgstr "선택한 비디오 트랙 또는 모든 비디오 트랙의 모든 컷 지점과 겹친 부분"
@@ -2999,9 +3063,29 @@ msgstr "가색 적외선"
 msgid "Fast"
 msgstr "빠르게"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast and slow"
+msgstr "빠르게 느리게"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast and slow in turn, four times"
+msgstr "빠르게와 느리게를 번갈아 네 번"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast end"
+msgstr "빠른 끝"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast middle"
+msgstr "빠른 중간"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Fast spin"
 msgstr "빠른 회전"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast start"
+msgstr "빠른 시작"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Fast strobe"
@@ -3014,6 +3098,10 @@ msgstr "빠르게 확대, 또는 구간에 맞게 확대"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Fast zoom out"
 msgstr "빠르게 축소"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast, slow motion on the key moment, fast again"
+msgstr "빠르게, 핵심 순간은 슬로 모션, 다시 빠르게"
 
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Favorites"
@@ -3091,9 +3179,21 @@ msgstr "필터"
 msgid "Find edges"
 msgstr "가장자리 찾기"
 
+#: crates/rustyveg-app/src/rhythm.rs crates/rustyveg-app/src/timeline.rs
+msgid "Find the beat"
+msgstr "비트 찾기"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Find the beat of “{name}”"
+msgstr "“{name}”의 비트 찾기"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Find the dust"
 msgstr "먼지 찾기"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Finds the tempo of the music and its beats. Cuts, clips and velocity points then snap to them, and speed ramps can follow them."
+msgstr "음악의 템포와 박을 찾습니다. 컷, 클립, 속도 포인트가 박에 스냅되고 속도 램프도 박을 따라갈 수 있습니다."
 
 #: crates/rveg-video/src/fx.rs
 msgid "Fine grain"
@@ -3228,6 +3328,10 @@ msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
 msgstr[0] "선택한 클립 {n}개에"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Forget the beat"
+msgstr "비트 지우기"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
 msgstr "형식"
@@ -3283,6 +3387,10 @@ msgstr "정지 프레임"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Freeze frame (0%)"
 msgstr "정지 프레임 (0%)"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Freezes"
+msgstr "정지"
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
 msgid "Frequency"
@@ -3496,6 +3604,14 @@ msgstr "이동…"
 msgid "God rays"
 msgstr "빛내림"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Goes back a little on each beat, then forward again"
+msgstr "박마다 조금 되돌아갔다가 다시 진행합니다"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Goes back for a moment, then plays it again faster"
+msgstr "잠시 되감은 뒤 더 빠르게 다시 재생합니다"
+
 #: crates/rveg-video/src/title.rs
 msgid "Goes out"
 msgstr "퇴장"
@@ -3688,6 +3804,14 @@ msgstr "속이 빈"
 msgid "Halation"
 msgstr "헐레이션"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Half a beat"
+msgstr "반 박"
+
+#: crates/rveg-engine/src/beats.rs
+msgid "Half beats"
+msgstr "반 박마다"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Halftone"
 msgstr "망점"
@@ -3839,6 +3963,10 @@ msgstr "하이라이트"
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Histogram"
 msgstr "히스토그램"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Hits"
+msgstr "히트"
 
 #: crates/rveg-core/src/curve.rs
 msgid "Hold"
@@ -4292,6 +4420,14 @@ msgstr "나중에"
 msgid "Later in the chain"
 msgstr "체인에서 뒤로"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Lay on the beat"
+msgstr "비트에 맞춰 배치"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Lay the clips end to end"
+msgstr "클립을 이어서 배치"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Layer mode"
 msgstr "레이어 모드"
@@ -4540,9 +4676,21 @@ msgstr "직선"
 msgid "Liquid"
 msgstr "액체"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Listen again"
+msgstr "다시 듣기"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Listen: {target} through it, for a few seconds, without changing anything"
 msgstr "{target}을(를) 이 효과로 몇 초간 들어보기 (아무것도 바뀌지 않음)"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Listening to “{name}”…"
+msgstr "“{name}” 듣는 중…"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Listening…"
+msgstr "듣는 중…"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Little planet"
@@ -4739,6 +4887,10 @@ msgstr "모든 트랙 높이 줄이기"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Make all tracks taller"
 msgstr "모든 트랙 높이 늘리기"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Make it steady"
+msgstr "일정하게"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Make it the default (T)"
@@ -5150,6 +5302,10 @@ msgstr "이름"
 msgid "Name of the preset:"
 msgstr "프리셋 이름:"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Nearest beat"
+msgstr "가장 가까운 박"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Neither clip has pictures left beyond the cut: trim one of them to make room for a transition"
 msgstr "두 클립 모두 컷 지점 너머에 남은 영상이 없습니다: 하나를 트리밍하여 전환할 공간을 만드세요"
@@ -5257,6 +5413,14 @@ msgstr "야간 투시경"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
 msgstr "오디오 트랙 없음"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "No beat inside the selected clips"
+msgstr "선택한 클립 안에 박이 없습니다"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "No clear beat in “{name}”: a voice or an ambience has none, and less than a few seconds are not enough"
+msgstr "“{name}”에 뚜렷한 비트가 없습니다. 음성이나 환경음에는 비트가 없으며, 최소 몇 초가 필요합니다"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "No clip at the cursor: sample picture"
@@ -5534,9 +5698,29 @@ msgstr "선택한 각 비디오 클립의 양 끝: 컷 지점과 겹친 부분, 
 msgid "On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"
 msgstr "선택한 비디오 클립의 양 끝 또는 커서 위치에. 전환을 오른쪽 클릭하여 기본값으로 설정하세요"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "On the beat"
+msgstr "비트에 맞춰"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "타임라인에서: 초록색 선을 더블클릭하여 포인트 추가, 포인트를 드래그하여 조정, 포인트를 우클릭하여 커브 선택."
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "One clip every 2 beats, trimmed at its end"
+msgstr "2박마다 클립 하나, 끝을 잘라 맞춤"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "One clip per bar, trimmed at its end"
+msgstr "마디마다 클립 하나, 끝을 잘라 맞춤"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "One clip per beat, trimmed at its end"
+msgstr "박마다 클립 하나, 끝을 잘라 맞춤"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "One interval fast, the next one in slow motion"
+msgstr "한 구간은 빠르게, 다음 구간은 슬로 모션"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "One more correction over the whole frame"
@@ -6471,6 +6655,10 @@ msgstr "광선 수"
 msgid "Rays from above"
 msgstr "위에서 내리는 빛줄기"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Ready-made ramps"
+msgstr "기본 램프"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Rebuild waveforms"
 msgstr "파형 다시 만들기"
@@ -6825,9 +7013,13 @@ msgstr "그림 대체"
 msgid "Replicate"
 msgstr "복제"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs crates/rustyveg-app/src/timeline.rs
 msgid "Resample"
 msgstr "리샘플링"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Resample: optical flow, for this clip"
+msgstr "리샘플링: 옵티컬 플로우, 이 클립에만"
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Reset"
@@ -6916,6 +7108,14 @@ msgstr "일반 페이드로 되돌리기"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Revert to crossfade"
 msgstr "크로스페이드로 되돌리기"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Rewind"
+msgstr "되감기"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Rewinds"
+msgstr "반복 되감기"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Ridged"
@@ -7051,6 +7251,10 @@ msgstr "둥근 사각형"
 msgid "Rows"
 msgstr "행"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Rushes in, then settles: to come out of a cut"
+msgstr "빠르게 들어와 차분해짐: 컷 직후에"
+
 #: crates/rustyveg-app/src/crash.rs
 msgid "Rustyveg could not open its window: {error}"
 msgstr "Rustyveg 창을 열 수 없습니다: {error}"
@@ -7102,6 +7306,10 @@ msgstr "SOURCE (S)"
 #: crates/rustyveg-cli/src/main.rs
 msgid "SPEED (%)"
 msgstr "SPEED (%)"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Same first and last pictures"
+msgstr "첫 화면과 마지막 화면 유지"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Sample"
@@ -7423,13 +7631,17 @@ msgstr "선명하게"
 msgid "Sharpness"
 msgstr "선명도"
 
-#: crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/optics.rs
 msgid "Shift"
 msgstr "이동"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Shifted colors of a slide film developed as a negative: blue shadows, yellow-green highlights."
 msgstr "슬라이드 필름을 네거티브로 현상한 듯 어긋난 색: 파란 섀도, 노르스름한 초록 하이라이트."
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Short freeze"
+msgstr "짧은 정지"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Shorter waveforms"
@@ -7643,6 +7855,26 @@ msgstr "슬롯 마스크"
 msgid "Slow"
 msgstr "느리게"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow beats"
+msgstr "느린 박"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow down"
+msgstr "감속"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow middle"
+msgstr "느린 중간"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow motion on each beat, fast in between"
+msgstr "박마다 슬로 모션, 사이는 빠르게"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow motion, a burst of speed, slow motion again"
+msgstr "슬로 모션, 순간 가속, 다시 슬로 모션"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Small room"
 msgstr "작은 방"
@@ -7658,6 +7890,10 @@ msgstr "스무스 컷"
 #: crates/rveg-video/src/stabilize.rs
 msgid "Smooth motion"
 msgstr "부드러운 움직임"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Smooth the slow motion"
+msgstr "슬로 모션 부드럽게"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
 msgid "Smoothing"
@@ -7680,8 +7916,8 @@ msgid "Snapping on"
 msgstr "스냅 켬"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Snaps to edges, the cursor and markers (Shift to ignore)"
-msgstr "가장자리, 커서, 마커에 스냅합니다 (Shift로 무시)"
+msgid "Snaps to edges, the cursor, markers and beats (Shift to ignore)"
+msgstr "가장자리, 커서, 마커, 박에 스냅합니다 (Shift로 무시)"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Snow"
@@ -7834,6 +8070,18 @@ msgstr "반짝임"
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Speed"
 msgstr "속도"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Speed ramp"
+msgstr "속도 램프"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Speed ramps"
+msgstr "속도 램프"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Speed up"
+msgstr "가속"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Speed up, slow down, freeze or reverse time in the event (−100% to 1000%)."
@@ -7991,6 +8239,14 @@ msgstr "구간 시작 (없으면 화면 시작)"
 msgid "Start point"
 msgstr "시작점"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Starts fast and ends in slow motion"
+msgstr "빠르게 시작해 슬로 모션으로 끝납니다"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Starts in slow motion and ends fast"
+msgstr "슬로 모션으로 시작해 빠르게 끝납니다"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Steadies a shaky camera: the clip is analyzed once, then its motion is smoothed, with a slight zoom that hides the edges."
 msgstr "흔들리는 카메라를 안정시킵니다. 클립을 한 번 분석한 뒤 움직임을 부드럽게 하고, 가장자리를 숨기도록 살짝 확대합니다."
@@ -8055,7 +8311,7 @@ msgstr "트래킹 중지 (Esc): 이미 트래킹한 프레임은 유지됩니다
 msgid "Straighten (0°)"
 msgstr "똑바로 (0°)"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "강도"
 
@@ -8251,7 +8507,7 @@ msgstr "전화"
 msgid "Temperature"
 msgstr "색온도"
 
-#: crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/rhythm.rs crates/rveg-audio/src/source.rs
 msgid "Tempo"
 msgstr "템포"
 
@@ -8278,6 +8534,14 @@ msgstr "질감 유지"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The base correction: source, wheels, settings, curves, LUT"
 msgstr "기본 보정: 소스, 휠, 설정, 커브, LUT"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The beat is twice as fast"
+msgstr "비트가 두 배 빠릅니다"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The beat is twice as slow"
+msgstr "비트가 두 배 느립니다"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The blacks (white doesn't move)"
@@ -8399,6 +8663,14 @@ msgstr "이전 클립이 미끄러져 나감"
 msgid "The outside of the window"
 msgstr "윈도우 바깥쪽"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "The picture stops for a moment in the middle, then goes on"
+msgstr "중간에서 화면이 잠시 멈췄다가 이어집니다"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "The picture stops on each beat, then catches up"
+msgstr "박마다 화면이 멈췄다가 따라잡습니다"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."
 msgstr "왼쪽에는 최대한 큰 미리 보기, 오른쪽에는 모든 패널을 한 열로, 위(추가하는 것)에서 아래(측정하는 것) 순서로."
@@ -8406,6 +8678,10 @@ msgstr "왼쪽에는 최대한 큰 미리 보기, 오른쪽에는 모든 패널�
 #: crates/rustyveg-app/src/scopes.rs
 msgid "The preview has no frame yet."
 msgstr "미리 보기에 아직 프레임이 없습니다."
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The same tempo from the first beat to the last"
+msgstr "첫 박부터 마지막 박까지 같은 템포"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The selected area in color, the rest in gray"
@@ -8431,9 +8707,22 @@ msgstr "위치와 각도를 유지한 채 소스 전체가 보이는 크기"
 msgid "The sound moves from left to right and back."
 msgstr "소리가 왼쪽에서 오른쪽으로 오갑니다."
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
+msgstr "클립이 전과 같은 구간의 미디어를 지나도록 속도를 조정합니다. 위치와 컷이 유지되고 화면이 모자라지 않습니다. 끄면 램프의 속도가 그대로 적용됩니다."
+
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
 msgstr "주변"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The tall lines on the clip mark the first beat of each bar"
+msgstr "클립의 긴 선은 각 마디의 첫 박을 표시합니다"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The tempo varies: {n} beat, followed one by one."
+msgid_plural "The tempo varies: {n} beats, followed one by one."
+msgstr[0] "템포가 변합니다: {n}박을 하나씩 추적했습니다."
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -8482,6 +8771,10 @@ msgstr "열화상"
 #: crates/rveg-video/src/fx.rs
 msgid "Thermal camera"
 msgstr "열화상 카메라"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "These clips cannot be laid on the beat: too many overlap"
+msgstr "이 클립들은 비트에 맞춰 배치할 수 없습니다: 겹치는 클립이 너무 많습니다"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Thick fog"
@@ -8690,6 +8983,10 @@ msgstr "오른쪽 위 Y"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Top right corner"
 msgstr "오른쪽 위 모서리"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Top speed on each beat, slow motion until the next one"
+msgstr "박마다 최고 속도, 다음 박까지 슬로 모션"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Tornado"
@@ -9018,6 +9315,10 @@ msgstr "업데이트"
 msgid "Updating the graphics card driver often fixes this."
 msgstr "그래픽 카드 드라이버를 업데이트하면 대개 해결됩니다."
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Ups and downs"
+msgstr "오르내림"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Upside down"
 msgstr "거꾸로"
@@ -9071,8 +9372,8 @@ msgid "Velocity point"
 msgstr "속도 포인트"
 
 #: crates/rustyveg-app/src/timeline.rs
-msgid "Velocity {value}%  ·  {time}"
-msgstr "속도 {value}%  ·  {time}"
+msgid "Velocity {value}%  ·  {time}  ·  source {source}"
+msgstr "속도 {value}%  ·  {time}  ·  소스 {source}"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Velocity: right-click the event → envelope; double-click the line: point"
@@ -9357,6 +9658,10 @@ msgstr "레이어가 읽는 이미지"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "휠"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "When the beats fall between those you hear"
+msgstr "박이 들리는 박 사이에 놓일 때"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
@@ -10197,6 +10502,16 @@ msgstr "{name}: {time} (드래그해 길이 변경)"
 msgid "{next}: next tool · {prev}: previous tool · {normal}: Normal tool"
 msgstr "{next}: 다음 도구 · {prev}: 이전 도구 · {normal}: 일반 도구"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "{n} clip laid on the beat"
+msgid_plural "{n} clips laid on the beat"
+msgstr[0] "클립 {n}개를 비트에 맞춰 배치함"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "{n} cut on the beat"
+msgid_plural "{n} cuts on the beat"
+msgstr[0] "비트에 맞춰 {n}번 자름"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} effect copied"
 msgid_plural "{n} effects copied"
@@ -10286,6 +10601,11 @@ msgstr[0] "미디어 파일 {n}개 가져옴: 타임라인으로 드래그하세
 msgid "{n} media file inserted: what follows shifted to make room (ripple editing)"
 msgid_plural "{n} media files inserted: what follows shifted to make room (ripple editing)"
 msgstr[0] "미디어 파일 {n}개 삽입됨: 뒤의 내용이 그만큼 밀렸습니다 (리플 편집)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{n} point"
+msgid_plural "{n} points"
+msgstr[0] "포인트 {n}개"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} point: {time}"
@@ -10482,6 +10802,11 @@ msgstr "“{name}” 삽입됨: 뒤의 내용이 그만큼 밀렸습니다 (리�
 msgid "“{name}” is the default transition: T adds it"
 msgstr "“{name}”이(가) 기본 전환입니다: T로 추가됩니다"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "“{name}” on {n} clip"
+msgid_plural "“{name}” on {n} clips"
+msgstr[0] "클립 {n}개에 “{name}” 적용됨"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "“{name}” {value}"
 msgstr "“{name}” {value}"
@@ -10586,6 +10911,10 @@ msgstr "📷 갤러리"
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "🔍 Search an effect or a preset"
 msgstr "🔍 효과나 프리셋 검색"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "🥁 Beat"
+msgstr "🥁 비트"
 
 #: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"
@@ -10932,7 +11261,7 @@ msgctxt "shuttle"
 msgid "reverse"
 msgstr "뒤로"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"

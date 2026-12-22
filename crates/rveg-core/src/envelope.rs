@@ -150,6 +150,11 @@ impl<T: Lerp> Envelope<T> {
         Envelope { keys: self.keys.iter().map(|k| Keyframe { time: k.time + dt, ..k.clone() }).collect() }
     }
 
+    /// Stretches the envelope in time by `factor` (> 0), around 0.
+    pub fn stretched(&self, factor: f64) -> Self {
+        Envelope::from_keys(self.keys.iter().map(|k| Keyframe { time: k.time.scale(factor), ..k.clone() }))
+    }
+
     /// Splits the envelope at instant `t` (when an event is split); the right part is rebased to 0.
     /// The split is **exact**: each part keeps the keys that bracket `t` (so a key may extend past
     /// the part), because a slice of a smooth or fast curve is not itself a smooth or fast curve.

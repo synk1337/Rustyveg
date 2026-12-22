@@ -125,6 +125,14 @@ msgstr "--region：此项目没有已保存的渲染区域"
 msgid "0 = black and white; luminance is preserved"
 msgstr "0 = 黑白；亮度保持不变"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "1 bar each"
+msgstr "每个 1 小节"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "1 beat each"
+msgstr "每个 1 拍"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "1 … 9, 0 (not the numpad)"
 msgstr "1 … 9、0（非小键盘）"
@@ -136,6 +144,10 @@ msgstr "1 位抖动"
 #: crates/rveg-video/src/generator.rs
 msgid "120 fps"
 msgstr "120 fps"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "2 beats each"
+msgstr "每个 2 拍"
 
 #: crates/rveg-video/src/generator.rs
 msgid "240 fps"
@@ -336,6 +348,10 @@ msgstr "添加媒体文件"
 #: crates/rustyveg-app/src/app.rs
 msgid "Add media files"
 msgstr "添加媒体文件"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Add music to an audio track to edit on its beat."
+msgstr "将音乐添加到音频轨道，即可按节拍剪辑。"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Add output effect"
@@ -668,10 +684,6 @@ msgid "Audio FX (plug-ins)"
 msgstr "音频特效（插件）"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "Audio FX go on the track or on the master bus (select the track)."
-msgstr "音频特效加在轨道或主总线上（请选择轨道）。"
-
-#: crates/rustyveg-app/src/inspector.rs
 msgid "Audio FX, applied from top to bottom."
 msgstr "音频特效，从上到下依次应用。"
 
@@ -803,9 +815,25 @@ msgstr "带通"
 msgid "Barn doors"
 msgstr "双开门"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Bars start 1 beat later"
+msgstr "小节起点后移 1 拍"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Bass boost"
 msgstr "低音增强"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Beat of the music"
+msgstr "音乐节拍"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Beat of “{name}”: {bpm} BPM. Cuts, clips and velocity points now snap to it"
+msgstr "“{name}”的节拍：{bpm} BPM。剪切点、片段和速度点现在会吸附到节拍"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Beats per bar"
+msgstr "每小节拍数"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Beauty glow"
@@ -1146,6 +1174,10 @@ msgstr "电影感"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "CPU"
 msgstr "CPU"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Calm, then rushes out: to lead into a cut"
+msgstr "先平稳，后猛然加速：用于引入剪切点"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Camera LUT (log → Rec.709) or creative look"
@@ -1969,6 +2001,14 @@ msgstr "自定义进度（属性面板）：选择曲线将替换它"
 msgid "Cut"
 msgstr "剪切"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Cut on the beat"
+msgstr "按节拍剪切"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Cut the clips"
+msgstr "剪切片段"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Cut the selected events"
 msgstr "剪切所选事件"
@@ -2557,6 +2597,10 @@ msgstr "均衡器"
 msgid "EVERY WORD LIGHTS UP"
 msgstr "每个词都会亮起"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Each clip keeps about its length: every cut moves to the nearest beat"
+msgstr "每个片段大致保持原长度：剪切点移到最近的拍点"
+
 #: crates/rveg-video/src/repair.rs
 msgid "Each region"
 msgstr "每个区域"
@@ -2801,6 +2845,26 @@ msgstr "事件移至上方轨道"
 msgid "Events to the track below"
 msgstr "事件移至下方轨道"
 
+#: crates/rveg-engine/src/beats.rs
+msgid "Every 2 beats"
+msgstr "每 2 拍"
+
+#: crates/rveg-engine/src/beats.rs
+msgid "Every bar"
+msgstr "每小节"
+
+#: crates/rveg-engine/src/beats.rs
+msgid "Every beat"
+msgstr "每拍"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Every beat a little earlier"
+msgstr "所有拍点稍微提前"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Every beat a little later"
+msgstr "所有拍点稍微延后"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Every cut and overlap of the selected video track, or of all the video tracks"
 msgstr "所选视频轨道（或所有视频轨道）的所有剪切点和重叠处"
@@ -3009,9 +3073,29 @@ msgstr "假彩色红外"
 msgid "Fast"
 msgstr "快速"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast and slow"
+msgstr "快慢交替"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast and slow in turn, four times"
+msgstr "快慢交替四次"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast end"
+msgstr "快速收尾"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast middle"
+msgstr "中段加速"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Fast spin"
 msgstr "快速旋转"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast start"
+msgstr "快速开场"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Fast strobe"
@@ -3024,6 +3108,10 @@ msgstr "快速放大，或缩放到区域"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Fast zoom out"
 msgstr "快速缩小"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast, slow motion on the key moment, fast again"
+msgstr "快速，关键时刻慢动作，再次快速"
 
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Favorites"
@@ -3101,9 +3189,21 @@ msgstr "滤镜"
 msgid "Find edges"
 msgstr "查找边缘"
 
+#: crates/rustyveg-app/src/rhythm.rs crates/rustyveg-app/src/timeline.rs
+msgid "Find the beat"
+msgstr "检测节拍"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Find the beat of “{name}”"
+msgstr "检测“{name}”的节拍"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Find the dust"
 msgstr "查找灰尘"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Finds the tempo of the music and its beats. Cuts, clips and velocity points then snap to them, and speed ramps can follow them."
+msgstr "检测音乐的速度和拍点。之后剪切点、片段和速度点会吸附到拍点，速度渐变也可以跟随节拍。"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Fine grain"
@@ -3238,6 +3338,10 @@ msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
 msgstr[0] "对选中的 {n} 个片段"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Forget the beat"
+msgstr "清除节拍"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
 msgstr "格式"
@@ -3293,6 +3397,10 @@ msgstr "定格帧"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Freeze frame (0%)"
 msgstr "定格帧（0%）"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Freezes"
+msgstr "定格"
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
 msgid "Frequency"
@@ -3506,6 +3614,14 @@ msgstr "转到…"
 msgid "God rays"
 msgstr "丁达尔光线"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Goes back a little on each beat, then forward again"
+msgstr "每拍稍微倒退，然后继续前进"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Goes back for a moment, then plays it again faster"
+msgstr "短暂倒退，然后更快地重播"
+
 #: crates/rveg-video/src/title.rs
 msgid "Goes out"
 msgstr "出场"
@@ -3698,6 +3814,14 @@ msgstr "空心"
 msgid "Halation"
 msgstr "光晕溢出"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Half a beat"
+msgstr "半拍"
+
+#: crates/rveg-engine/src/beats.rs
+msgid "Half beats"
+msgstr "每半拍"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Halftone"
 msgstr "半调网点"
@@ -3849,6 +3973,10 @@ msgstr "高光"
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Histogram"
 msgstr "直方图"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Hits"
+msgstr "重击"
 
 #: crates/rveg-core/src/curve.rs
 msgid "Hold"
@@ -4302,6 +4430,14 @@ msgstr "稍后"
 msgid "Later in the chain"
 msgstr "在链中后移"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Lay on the beat"
+msgstr "按节拍排列"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Lay the clips end to end"
+msgstr "首尾相接排列片段"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Layer mode"
 msgstr "图层模式"
@@ -4550,9 +4686,21 @@ msgstr "直线"
 msgid "Liquid"
 msgstr "液化"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Listen again"
+msgstr "重新检测"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Listen: {target} through it, for a few seconds, without changing anything"
 msgstr "用此效果试听{target}几秒钟，不做任何更改"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Listening to “{name}”…"
+msgstr "正在分析“{name}”…"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Listening…"
+msgstr "正在分析…"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Little planet"
@@ -4749,6 +4897,10 @@ msgstr "降低所有轨道高度"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Make all tracks taller"
 msgstr "增加所有轨道高度"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Make it steady"
+msgstr "改为恒定"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Make it the default (T)"
@@ -5160,6 +5312,10 @@ msgstr "名称"
 msgid "Name of the preset:"
 msgstr "预设名称："
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Nearest beat"
+msgstr "最近的拍点"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Neither clip has pictures left beyond the cut: trim one of them to make room for a transition"
 msgstr "两个片段在剪切点之外都没有剩余画面：请修剪其中一个，为转场留出空间"
@@ -5267,6 +5423,14 @@ msgstr "夜视仪"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
 msgstr "没有音频轨道"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "No beat inside the selected clips"
+msgstr "所选片段内没有拍点"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "No clear beat in “{name}”: a voice or an ambience has none, and less than a few seconds are not enough"
+msgstr "“{name}”中没有清晰的节拍：人声或环境音没有节拍，并且至少需要几秒钟"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "No clip at the cursor: sample picture"
@@ -5544,9 +5708,29 @@ msgstr "在每个所选视频片段的两端：其剪切点和重叠处，以及
 msgid "On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"
 msgstr "在所选视频片段的两端，或在光标处。右键单击转场可将其设为默认"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "On the beat"
+msgstr "按节拍"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "在时间线上：双击绿线添加点，拖动点进行调整，右键单击点设置其曲线。"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "One clip every 2 beats, trimmed at its end"
+msgstr "每 2 拍一个片段，从末尾修剪"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "One clip per bar, trimmed at its end"
+msgstr "每小节一个片段，从末尾修剪"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "One clip per beat, trimmed at its end"
+msgstr "每拍一个片段，从末尾修剪"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "One interval fast, the next one in slow motion"
+msgstr "一段快速，下一段慢动作"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "One more correction over the whole frame"
@@ -6481,6 +6665,10 @@ msgstr "光线数"
 msgid "Rays from above"
 msgstr "自上而下的光线"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Ready-made ramps"
+msgstr "现成渐变"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Rebuild waveforms"
 msgstr "重建波形"
@@ -6835,9 +7023,13 @@ msgstr "替换画面"
 msgid "Replicate"
 msgstr "复制"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs crates/rustyveg-app/src/timeline.rs
 msgid "Resample"
 msgstr "重新采样"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Resample: optical flow, for this clip"
+msgstr "重新采样：光流，仅此片段"
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Reset"
@@ -6926,6 +7118,14 @@ msgstr "恢复为普通淡化"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Revert to crossfade"
 msgstr "恢复为交叉淡化"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Rewind"
+msgstr "倒带"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Rewinds"
+msgstr "连续倒带"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Ridged"
@@ -7061,6 +7261,10 @@ msgstr "圆角方形"
 msgid "Rows"
 msgstr "行"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Rushes in, then settles: to come out of a cut"
+msgstr "猛然进入，随后平稳：用于剪切点之后"
+
 #: crates/rustyveg-app/src/crash.rs
 msgid "Rustyveg could not open its window: {error}"
 msgstr "Rustyveg 无法打开窗口：{error}"
@@ -7112,6 +7316,10 @@ msgstr "SOURCE (S)"
 #: crates/rustyveg-cli/src/main.rs
 msgid "SPEED (%)"
 msgstr "SPEED (%)"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Same first and last pictures"
+msgstr "保持首尾画面不变"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Sample"
@@ -7433,13 +7641,17 @@ msgstr "锐化"
 msgid "Sharpness"
 msgstr "锐度"
 
-#: crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/optics.rs
 msgid "Shift"
 msgstr "偏移"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Shifted colors of a slide film developed as a negative: blue shadows, yellow-green highlights."
 msgstr "反转片按负片冲洗的偏色：阴影偏蓝，高光偏黄绿。"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Short freeze"
+msgstr "短暂定格"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Shorter waveforms"
@@ -7653,6 +7865,26 @@ msgstr "槽形荫罩"
 msgid "Slow"
 msgstr "慢速"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow beats"
+msgstr "拍点放慢"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow down"
+msgstr "减速"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow middle"
+msgstr "中段放慢"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow motion on each beat, fast in between"
+msgstr "每拍慢动作，中间快速"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow motion, a burst of speed, slow motion again"
+msgstr "慢动作，突然加速，再次慢动作"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Small room"
 msgstr "小房间"
@@ -7668,6 +7900,10 @@ msgstr "平滑剪切"
 #: crates/rveg-video/src/stabilize.rs
 msgid "Smooth motion"
 msgstr "平滑运动"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Smooth the slow motion"
+msgstr "让慢动作更流畅"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
 msgid "Smoothing"
@@ -7690,8 +7926,8 @@ msgid "Snapping on"
 msgstr "吸附已开启"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Snaps to edges, the cursor and markers (Shift to ignore)"
-msgstr "吸附到边缘、光标和标记（按住 Shift 忽略）"
+msgid "Snaps to edges, the cursor, markers and beats (Shift to ignore)"
+msgstr "吸附到边缘、光标、标记和拍点（按住 Shift 忽略）"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Snow"
@@ -7844,6 +8080,18 @@ msgstr "闪光"
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Speed"
 msgstr "速度"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Speed ramp"
+msgstr "速度渐变"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Speed ramps"
+msgstr "速度渐变"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Speed up"
+msgstr "加速"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Speed up, slow down, freeze or reverse time in the event (−100% to 1000%)."
@@ -8001,6 +8249,14 @@ msgstr "区域开头（无区域时为视图开头）"
 msgid "Start point"
 msgstr "起点"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Starts fast and ends in slow motion"
+msgstr "快速开始，慢动作结束"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Starts in slow motion and ends fast"
+msgstr "慢动作开始，快速结束"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Steadies a shaky camera: the clip is analyzed once, then its motion is smoothed, with a slight zoom that hides the edges."
 msgstr "稳定抖动的镜头：先分析一次片段，再平滑其运动，并轻微放大以隐藏边缘。"
@@ -8065,7 +8321,7 @@ msgstr "停止跟踪（Esc）：保留已跟踪的帧"
 msgid "Straighten (0°)"
 msgstr "摆正（0°）"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "强度"
 
@@ -8261,9 +8517,9 @@ msgstr "电话"
 msgid "Temperature"
 msgstr "色温"
 
-#: crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/rhythm.rs crates/rveg-audio/src/source.rs
 msgid "Tempo"
-msgstr "速度"
+msgstr "曲速"
 
 #: crates/rveg-video/src/repair.rs
 msgid "Temporal noise reduction"
@@ -8288,6 +8544,14 @@ msgstr "保留纹理"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The base correction: source, wheels, settings, curves, LUT"
 msgstr "基础校正：素材、色轮、设置、曲线、LUT"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The beat is twice as fast"
+msgstr "节拍加快一倍"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The beat is twice as slow"
+msgstr "节拍减慢一半"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The blacks (white doesn't move)"
@@ -8409,6 +8673,14 @@ msgstr "旧片段滑出"
 msgid "The outside of the window"
 msgstr "窗口外部"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "The picture stops for a moment in the middle, then goes on"
+msgstr "画面在中间短暂停住，然后继续"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "The picture stops on each beat, then catches up"
+msgstr "画面在每拍停住，然后追上进度"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."
 msgstr "预览尽可能大，位于左侧；所有面板在右侧一栏中，从上（添加的内容）到下（测量的内容）。"
@@ -8416,6 +8688,10 @@ msgstr "预览尽可能大，位于左侧；所有面板在右侧一栏中，从
 #: crates/rustyveg-app/src/scopes.rs
 msgid "The preview has no frame yet."
 msgstr "预览尚无画面。"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The same tempo from the first beat to the last"
+msgstr "从第一拍到最后一拍速度相同"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The selected area in color, the rest in gray"
@@ -8441,9 +8717,22 @@ msgstr "显示整个源的大小，保持位置和角度"
 msgid "The sound moves from left to right and back."
 msgstr "声音在左右之间来回移动。"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
+msgstr "调整速度，使片段经过与之前相同的素材部分：位置和剪切点保持不变，也不会缺少画面。否则速度与渐变完全一致。"
+
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
 msgstr "周围内容"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The tall lines on the clip mark the first beat of each bar"
+msgstr "片段上的长线标出每小节的第一拍"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The tempo varies: {n} beat, followed one by one."
+msgid_plural "The tempo varies: {n} beats, followed one by one."
+msgstr[0] "速度有变化：逐一跟踪了 {n} 个拍点。"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -8492,6 +8781,10 @@ msgstr "热成像"
 #: crates/rveg-video/src/fx.rs
 msgid "Thermal camera"
 msgstr "热成像相机"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "These clips cannot be laid on the beat: too many overlap"
+msgstr "无法按节拍排列这些片段：重叠过多"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Thick fog"
@@ -8700,6 +8993,10 @@ msgstr "右上 Y"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Top right corner"
 msgstr "右上角"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Top speed on each beat, slow motion until the next one"
+msgstr "每拍全速，直到下一拍为慢动作"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Tornado"
@@ -9028,6 +9325,10 @@ msgstr "更新"
 msgid "Updating the graphics card driver often fixes this."
 msgstr "更新显卡驱动程序通常可以解决此问题。"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Ups and downs"
+msgstr "起伏"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Upside down"
 msgstr "上下颠倒"
@@ -9081,8 +9382,8 @@ msgid "Velocity point"
 msgstr "速度点"
 
 #: crates/rustyveg-app/src/timeline.rs
-msgid "Velocity {value}%  ·  {time}"
-msgstr "速度 {value}%  ·  {time}"
+msgid "Velocity {value}%  ·  {time}  ·  source {source}"
+msgstr "速度 {value}%  ·  {time}  ·  素材 {source}"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Velocity: right-click the event → envelope; double-click the line: point"
@@ -9367,6 +9668,10 @@ msgstr "图层读取的内容"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "色轮"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "When the beats fall between those you hear"
+msgstr "当拍点落在您听到的节拍之间时"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
@@ -10207,6 +10512,16 @@ msgstr "{name}：{time}（拖动以更改时长）"
 msgid "{next}: next tool · {prev}: previous tool · {normal}: Normal tool"
 msgstr "{next}：下一个工具 · {prev}：上一个工具 · {normal}：常规工具"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "{n} clip laid on the beat"
+msgid_plural "{n} clips laid on the beat"
+msgstr[0] "已按节拍排列 {n} 个片段"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "{n} cut on the beat"
+msgid_plural "{n} cuts on the beat"
+msgstr[0] "已按节拍剪切 {n} 处"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} effect copied"
 msgid_plural "{n} effects copied"
@@ -10296,6 +10611,11 @@ msgstr[0] "已导入 {n} 个媒体文件：请将其拖到时间线上"
 msgid "{n} media file inserted: what follows shifted to make room (ripple editing)"
 msgid_plural "{n} media files inserted: what follows shifted to make room (ripple editing)"
 msgstr[0] "已插入 {n} 个媒体文件：其后的内容已后移以腾出空间（波纹编辑）"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{n} point"
+msgid_plural "{n} points"
+msgstr[0] "{n} 个点"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} point: {time}"
@@ -10492,6 +10812,11 @@ msgstr "已插入“{name}”：其后的内容已后移以腾出空间（波纹
 msgid "“{name}” is the default transition: T adds it"
 msgstr "“{name}”是默认转场：按 T 添加"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "“{name}” on {n} clip"
+msgid_plural "“{name}” on {n} clips"
+msgstr[0] "已将“{name}”应用于 {n} 个片段"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "“{name}” {value}"
 msgstr "“{name}” {value}"
@@ -10596,6 +10921,10 @@ msgstr "📷 画廊"
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "🔍 Search an effect or a preset"
 msgstr "🔍 搜索效果或预设"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "🥁 Beat"
+msgstr "🥁 节拍"
 
 #: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"
@@ -10942,7 +11271,7 @@ msgctxt "shuttle"
 msgid "reverse"
 msgstr "倒退"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"

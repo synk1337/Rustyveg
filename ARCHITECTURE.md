@@ -63,7 +63,7 @@ Causes often cited by the Vegas community (to be confirmed with your own crashes
 rustyveg/
 ├── crates/rveg-core     exact time, curves, envelopes, velocity      (0 dependencies)
 ├── crates/rveg-video    reference CPU renderer: Pan/Crop, transitions, effects, generators, color grading; WGSL shaders
-├── crates/rveg-audio    buffers, sources, 22 effects (EQ, dynamics, noise reduction, pitch, modulation…), presets, SFX
+├── crates/rveg-audio    buffers, sources, 22 effects (EQ, dynamics, noise reduction, pitch, modulation…), presets, SFX, beat detection
 ├── crates/rveg-media    import/export through out-of-process FFmpeg: probing, exact frame access, audio, encoding
 ├── crates/rveg-engine   serializable project, registry, editing, undo/redo, video and audio rendering, export
 ├── crates/rustyveg-app  the editor: timeline, preview, dockable panels, mixer, Pan/Crop, Color, scopes, playback (egui + cpal), GPU engine (wgpu)
@@ -121,16 +121,31 @@ around the middle instead of a double image. The flow (~60 ms in Full HD on one 
 four frames in a row are made between the same two), under a fingerprint of both frames' pixels
 and their size, shared by both engines. The setting is saved with each clip, so projects made
 before keep their blend. Motion blur through temporal supersampling (high frame rate sources such
-as 240 fps captures → real blur; with optical flow, also from ordinary sources).
+as 240 fps captures → real blur; with optical flow, also from ordinary sources). Its **subframe
+count follows the speed** (`render_video::subframes`): a sped-up clip gets one subframe per source
+frame that goes by while the shutter is open, up to 4 times the project's setting, so that a fast
+passage is a trail rather than a row of copies, and the rest costs what it did.
 See `out/velocite.png` and `out/images/1_velocite_400pc.png`.
+
+**Speed ramps** (`rveg_engine::speed`). Fourteen ready-made ones, drawn as small curves in the
+clip's Properties and listed in the right-click menu for every selected clip. Nine cover the clip
+(speed up, slow down, slow or fast middle, fast start or end, ups and downs, short freeze, rewind)
+and five repeat **on the beat** of the music (hits, slow beats, freezes, rewinds, fast and slow),
+every half beat, beat, 2 beats or bar. A strength goes from normal speed (0 %) to the ramp (100 %)
+and beyond (150 %). With **Same first and last pictures** (the default), the speeds are adjusted so
+that the clip goes through the same seconds of its media as before the ramp: it keeps its place and
+its cuts, and does not run out of pictures, where a ramp drawn by hand shifts all that
+follows it in the clip. The result is an ordinary velocity envelope, edited like any other.
+A slowed-down clip that repeats frames offers optical flow in one click. Time-stretching a clip
+(Ctrl + drag an edge) stretches its envelope too, so its content does not change.
+
+Velocity points **snap** to beats, markers, the cursor and the edges of clips while they are dragged
+(Shift to ignore), and the tip shows the source position under the point.
 
 **To do.**
 - A learned frame interpolation (the RIFE network — MIT license — through ONNX Runtime) for
   the hardest motions (occlusions, fast and thin objects), beside the optical flow.
-- **Adaptive subframe count**: proportional to the speed (at 400% you still see the needle's
-  6 positions; it would take ~24, useless at 20%).
-- Editing tools: snap envelope points to the music's beat markers, ramp presets ("ease in/out"),
-  display of the source position under the curve.
+- Your own speed ramps, saved as presets.
 
 ### 4.2 SFX (audio)
 
@@ -147,6 +162,23 @@ on video tracks; shown with `V` / `P` or the header menu (visibility is saved in
 sit in front of the events: dragging the line moves the segment, double-click = point,
 right-click = curve, round values, deletion.
 See `out/forme_onde.png`: the whooshes land right in the middle of the transitions.
+
+**The beat of the music** (`rveg_audio::beats`, `rveg_engine::beats`). *Find the beat*, in an audio
+clip's Properties or right-click menu, listens to its media on a separate thread. The attacks are
+the rises of the spectrum in 36 bands every 10 ms; their autocorrelation gives the tempo, a comb the
+exact grid, and dynamic programming follows the beats one by one. When the grid explains them, the
+tempo is **steady** (a tempo and a first beat, exact over the whole song, breaks included);
+otherwise, each beat is kept. The first beat of the bar comes from the bass and the changes of
+harmony. Nothing is invented: a voice, a noise, a held note or silence give no beat. On synthesized
+rhythms (the tests), the tempo is right to 0.02 BPM and the last beat to 10 ms. All of it can be
+corrected: tempo, ×2, ÷2, shift, beats per bar (4 unless changed), start of the bar.
+
+The beat belongs to the **media** and is saved in the `.rveg`: every clip made from it shows it,
+trimmed, moved or stretched. Beats are drawn over the waveform, taller where a bar starts, and
+across the tracks during a drag; clips, edges, cuts, the region and velocity points snap to them.
+*On the beat* (right-click, or the properties of several clips) **cuts** the selected clips on every
+half beat, beat, 2 beats or bar, or **lays** them end to end: one per beat, 2 beats or bar, or each
+cut moved to the nearest beat; the overlaps, thus the transitions, are kept. One undo step each.
 
 **Clip effects.** Like Vegas's event FX, every audio clip has its own chain (`AudioEvent::fx`),
 run on its sound alone before its gain and fades, in the clip's own time (an animated setting

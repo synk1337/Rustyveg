@@ -36,6 +36,9 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     } else if st.selection.len() > 1 {
         ui.heading(trn!("{n} event", "{n} events", st.selection.len()));
         ui.label(tr!("Drag them together, split them (S), group them (G) or delete them (Delete)."));
+        ui.add_space(6.0);
+        let ids = st.selection.clone();
+        ui.horizontal(|ui| crate::rhythm::menu(ui, st, &ids));
         None
     } else if let Some((kind, track)) = st.selected_track {
         track_ui(ui, st, kind, track)
@@ -636,6 +639,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let mut open_pancrop = false;
     let cursor = st.cursor;
     let transition_length = st.library.length();
+    let (beat, music) = (crate::rhythm::has_beat(&st.doc.project), crate::rhythm::music_name(st));
     let e = edit::video_event_mut(&mut st.doc.project, id)?;
     let local = (cursor - e.start).max(Time::ZERO).min(e.length);
 
@@ -699,7 +703,10 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         Some(env) => {
             ui.label(RichText::new(tr!("On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve.")).size(11.5).color(Color32::GRAY));
             let mut remove = None;
-            egui::Grid::new("velocite").num_columns(4).spacing([6.0, 4.0]).show(ui, |ui| {
+            // A ramp on the beat has dozens of points: the list then waits to be asked for.
+            let n = env.keys().len();
+            let list = egui::CollapsingHeader::new(trn!("{n} point", "{n} points", n)).id_salt(("velocity_points", n > 8)).default_open(n <= 8);
+            list.show(ui, |ui| egui::Grid::new("velocite").num_columns(4).spacing([6.0, 4.0]).show(ui, |ui| {
                 let keys: Vec<Keyframe<f64>> = env.keys().to_vec();
                 for (i, k) in keys.iter().enumerate() {
                     ui.label(RichText::new(rate.timecode(k.time)).monospace().size(11.5));
@@ -718,7 +725,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
                     }
                     ui.end_row();
                 }
-            });
+            }));
             if let Some(i) = remove {
                 env.remove(i);
                 changed = Some(n_("Velocity"));
@@ -737,6 +744,12 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             }
         }
     }
+    let mut ramp = None;
+    egui::CollapsingHeader::new(tr!("Ready-made ramps")).id_salt("ramps").default_open(true).show(ui, |ui| {
+        let (ask, c) = crate::rhythm::ramps_section(ui, &mut st.rhythm, e, beat, &music);
+        ramp = Some(ask);
+        changed = c.or(changed);
+    });
 
     // ---- Stabilization ----
     section(ui, tr!("Stabilization"));
@@ -907,6 +920,9 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     // ---- Effects ----
     section(ui, tr!("Event FX"));
     let open_fx = fx_summary(ui, &rt.registry, &e.fx);
+    if let Some(c) = ramp.and_then(|ask| crate::rhythm::ramps_done(st, id, ask)) {
+        changed = Some(c);
+    }
     if open_pancrop {
         st.pancrop = Some(id);
         st.show_tab(Tab::PanCrop);
@@ -946,6 +962,7 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         st.doc.project.media_item(e.media).map_or("?".into(), |m| m.name.clone())
     };
     let mut changed = None;
+    let registry = st.rt.registry.clone();
     let e = edit::audio_event_mut(&mut st.doc.project, id)?;
     ui.heading(format!("🔊 {media_name}"));
     ui.label(RichText::new(tr!("Audio event")).color(Color32::GRAY));
@@ -967,9 +984,15 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             changed = Some(n_("Fade"));
         }
     });
-    ui.add_space(6.0);
-    ui.label(RichText::new(tr!("Audio FX go on the track or on the master bus (select the track).")).size(11.5).color(Color32::GRAY));
-    changed
+    let media = e.media;
+    section(ui, tr!("Effects"));
+    let open_fx = fx_summary(ui, &registry, &e.fx);
+    if open_fx {
+        st.fx_target = Some(FxTarget::AudioEvent(id));
+        st.show_tab(Tab::Fx);
+    }
+    section(ui, tr!("🥁 Beat"));
+    crate::rhythm::beat_section(ui, st, media).or(changed)
 }
 
 fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Changed {

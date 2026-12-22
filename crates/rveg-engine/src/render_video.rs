@@ -256,11 +256,31 @@ pub fn plan_frame(project: &Project, rt: &Runtime, index: i64, q: Quality) -> No
     match s.motion_blur {
         Some(mb) if q.motion_blur && mb.samples > 1 && mb.shutter > 0.0 => {
             let open = s.frame_rate.frame_duration().scale(mb.shutter as f64);
-            let n = mb.samples;
+            let n = subframes(project, rt, t, open, mb.samples);
             Node::Average((0..n).map(|k| plan_at(project, rt, t + open.scale(k as f64 / n as f64), q)).collect())
         }
         _ => plan_at(project, rt, t, q),
     }
+}
+
+/// Most subframes of a sped-up clip, as a multiple of the project's setting.
+const MORE_SUBFRAMES: u32 = 4;
+
+/// Subframes to average from `t` over the shutter's opening `open`: those of the project, or more
+/// when a clip goes through more frames of its media meanwhile (a high frame rate source sped up),
+/// one for each: with fewer, a fast motion shows as a row of copies instead of a blur.
+fn subframes(project: &Project, rt: &Runtime, t: Time, open: Time, samples: u32) -> u32 {
+    let solo = project.video_tracks.iter().any(|t| t.solo);
+    let events = project.video_tracks.iter().filter(|tr| tr.plays(solo)).flat_map(|tr| &tr.events).filter(|e| e.start <= t && t < e.end());
+    let crossed = events
+        .filter(|e| e.velocity.is_some() || e.playback_rate > 1.0)
+        .filter_map(|e| {
+            let (_, _, rate) = rt.video_format(e.media)?;
+            let local = t - e.start;
+            Some((e.source_seconds((local + open).min(e.length)) - e.source_seconds(local)).abs() * rate.fps())
+        })
+        .fold(0.0, f64::max);
+    (crossed.ceil() as u32).clamp(samples, samples.saturating_mul(MORE_SUBFRAMES).min(64).max(samples))
 }
 
 /// Renders several frames in parallel (one per core), in the requested order.
@@ -1472,6 +1492,25 @@ mod tests {
         assert!(frames.iter().all(|f| f.size() == (32, 18)));
         assert_ne!(frames[0], frames[2]);
         assert_eq!(frames[1], render_frame(&p, &rt, 10, Quality::FULL), "the parallel render is deterministic");
+    }
+
+    #[test]
+    fn a_sped_up_clip_gets_a_subframe_for_each_source_frame() {
+        let mut p = Project::new(settings());
+        let clock = p.add_media("clock", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.clock", Default::default()), width: 64, height: 36 });
+        let id = p.new_id();
+        p.add_video_track("V").add(VideoEvent::new(id, clock, Time::ZERO, s(2.0)));
+        let rt = Runtime::for_project(&p);
+        let fps = rt.video_format(clock).unwrap().2.fps();
+        assert_eq!(fps, 240.0);
+        let open = p.settings.frame_rate.frame_duration().scale(0.5);
+        let mut at = |speed: f64| {
+            p.video_tracks[0].events[0].velocity = Some(Envelope::constant(speed));
+            subframes(&p, &rt, s(1.0), open, 6)
+        };
+        // 1/60 s at 240 images per second: 4 at normal speed, 16 at 400 %, 40 at 1000 %.
+        assert_eq!([at(0.2), at(1.0), at(-1.0)], [6, 6, 6]);
+        assert_eq!([at(4.0), at(10.0)], [16, 24], "one each, up to four times the setting");
     }
 
     #[test]

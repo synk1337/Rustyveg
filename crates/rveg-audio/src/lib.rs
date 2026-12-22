@@ -10,8 +10,10 @@
 //!   standards;
 //! - [`effects`]: the library's other effects (filters, restoration, dynamics, modulation,
 //!   character, pitch, stereo);
-//! - [`presets`]: ready-made chains (telephone, radio, robot voice…) and what each effect does.
+//! - [`presets`]: ready-made chains (telephone, radio, robot voice…) and what each effect does;
+//! - [`beats`]: the tempo of a piece of music and where its beats fall.
 
+pub mod beats;
 pub mod buffer;
 pub mod effects;
 pub mod fx;

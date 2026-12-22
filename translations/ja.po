@@ -116,6 +116,14 @@ msgstr "--region：このプロジェクトには保存されたレンダリン�
 msgid "0 = black and white; luminance is preserved"
 msgstr "0 = 白黒。輝度は維持されます"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "1 bar each"
+msgstr "1 小節ずつ"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "1 beat each"
+msgstr "1 拍ずつ"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "1 … 9, 0 (not the numpad)"
 msgstr "1 … 9、0（テンキーは不可）"
@@ -127,6 +135,10 @@ msgstr "1ビットディザ"
 #: crates/rveg-video/src/generator.rs
 msgid "120 fps"
 msgstr "120 fps"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "2 beats each"
+msgstr "2 拍ずつ"
 
 #: crates/rveg-video/src/generator.rs
 msgid "240 fps"
@@ -327,6 +339,10 @@ msgstr "メディアファイルを追加"
 #: crates/rustyveg-app/src/app.rs
 msgid "Add media files"
 msgstr "メディアファイルを追加"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Add music to an audio track to edit on its beat."
+msgstr "オーディオトラックに音楽を追加すると、ビートに合わせて編集できます。"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Add output effect"
@@ -659,10 +675,6 @@ msgid "Audio FX (plug-ins)"
 msgstr "オーディオ FX（プラグイン）"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "Audio FX go on the track or on the master bus (select the track)."
-msgstr "オーディオ FX はトラックまたはマスターバスに適用します（トラックを選択してください）。"
-
-#: crates/rustyveg-app/src/inspector.rs
 msgid "Audio FX, applied from top to bottom."
 msgstr "オーディオ FX（上から順に適用）。"
 
@@ -794,9 +806,25 @@ msgstr "バンドパス"
 msgid "Barn doors"
 msgstr "観音開き"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Bars start 1 beat later"
+msgstr "小節の頭を 1 拍後ろへ"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Bass boost"
 msgstr "低音ブースト"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Beat of the music"
+msgstr "音楽のビート"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Beat of “{name}”: {bpm} BPM. Cuts, clips and velocity points now snap to it"
+msgstr "「{name}」のビート：{bpm} BPM。カット、クリップ、ベロシティポイントがスナップするようになりました"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Beats per bar"
+msgstr "1 小節の拍数"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Beauty glow"
@@ -1137,6 +1165,10 @@ msgstr "シネマ"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "CPU"
 msgstr "CPU"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Calm, then rushes out: to lead into a cut"
+msgstr "静かに始まり、最後に一気に加速：カットへのつなぎに"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Camera LUT (log → Rec.709) or creative look"
@@ -1960,6 +1992,14 @@ msgstr "カスタムの進行（プロパティパネル）：カーブを選ぶ
 msgid "Cut"
 msgstr "切り取り"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Cut on the beat"
+msgstr "ビートでカット"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Cut the clips"
+msgstr "クリップをカット"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Cut the selected events"
 msgstr "選択したイベントを切り取り"
@@ -2548,6 +2588,10 @@ msgstr "EQ"
 msgid "EVERY WORD LIGHTS UP"
 msgstr "一語ずつ光る"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Each clip keeps about its length: every cut moves to the nearest beat"
+msgstr "各クリップの長さをほぼ保ち、カットを最も近い拍に移動します"
+
 #: crates/rveg-video/src/repair.rs
 msgid "Each region"
 msgstr "領域ごと"
@@ -2792,6 +2836,26 @@ msgstr "イベントを上のトラックへ"
 msgid "Events to the track below"
 msgstr "イベントを下のトラックへ"
 
+#: crates/rveg-engine/src/beats.rs
+msgid "Every 2 beats"
+msgstr "2 拍ごと"
+
+#: crates/rveg-engine/src/beats.rs
+msgid "Every bar"
+msgstr "1 小節ごと"
+
+#: crates/rveg-engine/src/beats.rs
+msgid "Every beat"
+msgstr "1 拍ごと"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Every beat a little earlier"
+msgstr "すべての拍を少し前へ"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Every beat a little later"
+msgstr "すべての拍を少し後ろへ"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Every cut and overlap of the selected video track, or of all the video tracks"
 msgstr "選択したビデオトラック、またはすべてのビデオトラックのすべてのカット点と重なり"
@@ -3000,9 +3064,29 @@ msgstr "疑似カラー赤外線"
 msgid "Fast"
 msgstr "高速"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast and slow"
+msgstr "速く、遅く"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast and slow in turn, four times"
+msgstr "速い・遅いを交互に 4 回"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast end"
+msgstr "終わりを速く"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast middle"
+msgstr "中央を速く"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Fast spin"
 msgstr "高速スピン"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast start"
+msgstr "始まりを速く"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Fast strobe"
@@ -3015,6 +3099,10 @@ msgstr "高速ズームイン、または範囲にズーム"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Fast zoom out"
 msgstr "高速ズームアウト"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Fast, slow motion on the key moment, fast again"
+msgstr "速く、見せ場でスロー、また速く"
 
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Favorites"
@@ -3092,9 +3180,21 @@ msgstr "フィルター"
 msgid "Find edges"
 msgstr "エッジ検出"
 
+#: crates/rustyveg-app/src/rhythm.rs crates/rustyveg-app/src/timeline.rs
+msgid "Find the beat"
+msgstr "ビートを検出"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Find the beat of “{name}”"
+msgstr "「{name}」のビートを検出"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Find the dust"
 msgstr "ゴミを探す"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Finds the tempo of the music and its beats. Cuts, clips and velocity points then snap to them, and speed ramps can follow them."
+msgstr "音楽のテンポと拍を見つけます。カット、クリップ、ベロシティポイントが拍にスナップし、スピードランプも拍に合わせられます。"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Fine grain"
@@ -3229,6 +3329,10 @@ msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
 msgstr[0] "選択した {n} 個のクリップに"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Forget the beat"
+msgstr "ビートを消去"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Format"
 msgstr "フォーマット"
@@ -3284,6 +3388,10 @@ msgstr "フリーズフレーム"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Freeze frame (0%)"
 msgstr "フリーズフレーム（0%）"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Freezes"
+msgstr "一時停止"
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/fx.rs
 msgid "Frequency"
@@ -3497,6 +3605,14 @@ msgstr "移動…"
 msgid "God rays"
 msgstr "薄明光線"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Goes back a little on each beat, then forward again"
+msgstr "拍ごとに少し戻り、また進みます"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Goes back for a moment, then plays it again faster"
+msgstr "一瞬巻き戻し、もう一度速く再生します"
+
 #: crates/rveg-video/src/title.rs
 msgid "Goes out"
 msgstr "退場"
@@ -3689,6 +3805,14 @@ msgstr "中抜き"
 msgid "Halation"
 msgstr "ハレーション"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Half a beat"
+msgstr "半拍"
+
+#: crates/rveg-engine/src/beats.rs
+msgid "Half beats"
+msgstr "半拍ごと"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Halftone"
 msgstr "網点"
@@ -3840,6 +3964,10 @@ msgstr "ハイライト"
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Histogram"
 msgstr "ヒストグラム"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Hits"
+msgstr "ヒット"
 
 #: crates/rveg-core/src/curve.rs
 msgid "Hold"
@@ -4293,6 +4421,14 @@ msgstr "後で"
 msgid "Later in the chain"
 msgstr "チェーンの後へ"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Lay on the beat"
+msgstr "ビートに並べる"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Lay the clips end to end"
+msgstr "クリップを順に並べる"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Layer mode"
 msgstr "レイヤーモード"
@@ -4541,9 +4677,21 @@ msgstr "直線"
 msgid "Liquid"
 msgstr "リキッド"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Listen again"
+msgstr "もう一度検出"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Listen: {target} through it, for a few seconds, without changing anything"
 msgstr "{target}をこのエフェクトで数秒間試聴（何も変更しません）"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Listening to “{name}”…"
+msgstr "「{name}」を解析中…"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Listening…"
+msgstr "解析中…"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Little planet"
@@ -4740,6 +4888,10 @@ msgstr "すべてのトラックの高さを縮小"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Make all tracks taller"
 msgstr "すべてのトラックの高さを拡大"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Make it steady"
+msgstr "一定にする"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Make it the default (T)"
@@ -5151,6 +5303,10 @@ msgstr "名前"
 msgid "Name of the preset:"
 msgstr "プリセット名："
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Nearest beat"
+msgstr "最も近い拍"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Neither clip has pictures left beyond the cut: trim one of them to make room for a transition"
 msgstr "どちらのクリップにもカット点を越える残りの映像がありません：どちらかをトリムしてトランジションの余地を作ってください"
@@ -5258,6 +5414,14 @@ msgstr "暗視ゴーグル"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
 msgstr "オーディオトラックがありません"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "No beat inside the selected clips"
+msgstr "選択したクリップの中に拍がありません"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "No clear beat in “{name}”: a voice or an ambience has none, and less than a few seconds are not enough"
+msgstr "「{name}」にはっきりしたビートがありません。声や環境音にはビートがなく、数秒以上の長さが必要です"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "No clip at the cursor: sample picture"
@@ -5535,9 +5699,29 @@ msgstr "選択した各ビデオクリップの両端：そのカット点と重
 msgid "On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"
 msgstr "選択したビデオクリップの両端、またはカーソル位置に。トランジションを右クリックしてデフォルトに設定できます"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "On the beat"
+msgstr "ビートに合わせる"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "タイムライン上：緑の線をダブルクリックでポイントを追加、ポイントをドラッグで調整、ポイントを右クリックでカーブを変更。"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "One clip every 2 beats, trimmed at its end"
+msgstr "2 拍ごとに 1 クリップ、終わりをトリム"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "One clip per bar, trimmed at its end"
+msgstr "1 小節に 1 クリップ、終わりをトリム"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "One clip per beat, trimmed at its end"
+msgstr "1 拍に 1 クリップ、終わりをトリム"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "One interval fast, the next one in slow motion"
+msgstr "1 区間は速く、次の区間はスロー"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "One more correction over the whole frame"
@@ -6472,6 +6656,10 @@ msgstr "光線の数"
 msgid "Rays from above"
 msgstr "上からの光線"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Ready-made ramps"
+msgstr "定番のランプ"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Rebuild waveforms"
 msgstr "波形を再構築"
@@ -6826,9 +7014,13 @@ msgstr "画像を置き換え"
 msgid "Replicate"
 msgstr "複製"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs crates/rustyveg-app/src/timeline.rs
 msgid "Resample"
 msgstr "リサンプル"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Resample: optical flow, for this clip"
+msgstr "リサンプル：オプティカルフロー（このクリップ）"
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Reset"
@@ -6917,6 +7109,14 @@ msgstr "通常のフェードに戻す"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Revert to crossfade"
 msgstr "クロスフェードに戻す"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Rewind"
+msgstr "巻き戻し"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Rewinds"
+msgstr "連続巻き戻し"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Ridged"
@@ -7052,6 +7252,10 @@ msgstr "角丸の正方形"
 msgid "Rows"
 msgstr "行"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Rushes in, then settles: to come out of a cut"
+msgstr "勢いよく入り、落ち着く：カットの直後に"
+
 #: crates/rustyveg-app/src/crash.rs
 msgid "Rustyveg could not open its window: {error}"
 msgstr "Rustyveg のウィンドウを開けませんでした：{error}"
@@ -7103,6 +7307,10 @@ msgstr "SOURCE (S)"
 #: crates/rustyveg-cli/src/main.rs
 msgid "SPEED (%)"
 msgstr "SPEED (%)"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Same first and last pictures"
+msgstr "最初と最後の映像を保つ"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Sample"
@@ -7424,13 +7632,17 @@ msgstr "シャープネス"
 msgid "Sharpness"
 msgstr "シャープさ"
 
-#: crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/optics.rs
 msgid "Shift"
 msgstr "ずらし"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Shifted colors of a slide film developed as a negative: blue shadows, yellow-green highlights."
 msgstr "ネガとして現像したスライドフィルムのずれた色：青いシャドウ、黄緑のハイライト。"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Short freeze"
+msgstr "短い静止"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Shorter waveforms"
@@ -7644,6 +7856,26 @@ msgstr "スロットマスク"
 msgid "Slow"
 msgstr "低速"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow beats"
+msgstr "拍でスロー"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow down"
+msgstr "減速"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow middle"
+msgstr "中央をスロー"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow motion on each beat, fast in between"
+msgstr "拍ごとにスロー、間は速く"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Slow motion, a burst of speed, slow motion again"
+msgstr "スロー、一気に加速、またスロー"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Small room"
 msgstr "小部屋"
@@ -7659,6 +7891,10 @@ msgstr "スムーズカット"
 #: crates/rveg-video/src/stabilize.rs
 msgid "Smooth motion"
 msgstr "なめらかな動き"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Smooth the slow motion"
+msgstr "スローをなめらかにする"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
 msgid "Smoothing"
@@ -7681,8 +7917,8 @@ msgid "Snapping on"
 msgstr "スナップ：オン"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Snaps to edges, the cursor and markers (Shift to ignore)"
-msgstr "端、カーソル、マーカーにスナップします（Shift で無視）"
+msgid "Snaps to edges, the cursor, markers and beats (Shift to ignore)"
+msgstr "端、カーソル、マーカー、拍にスナップします（Shift で無視）"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Snow"
@@ -7835,6 +8071,18 @@ msgstr "きらめき"
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Speed"
 msgstr "速度"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Speed ramp"
+msgstr "スピードランプ"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "Speed ramps"
+msgstr "スピードランプ"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Speed up"
+msgstr "加速"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Speed up, slow down, freeze or reverse time in the event (−100% to 1000%)."
@@ -7992,6 +8240,14 @@ msgstr "範囲の始め（範囲がなければ表示範囲の始め）"
 msgid "Start point"
 msgstr "始点"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Starts fast and ends in slow motion"
+msgstr "速く始まり、スローで終わります"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Starts in slow motion and ends fast"
+msgstr "スローで始まり、速く終わります"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Steadies a shaky camera: the clip is analyzed once, then its motion is smoothed, with a slight zoom that hides the edges."
 msgstr "手ぶれしたカメラを安定させます。クリップを一度解析し、その動きを平滑化して、端が見えないよう少しズームします。"
@@ -8056,7 +8312,7 @@ msgstr "トラッキングを停止（Esc）：トラッキング済みのフレ
 msgid "Straighten (0°)"
 msgstr "まっすぐにする（0°）"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "強さ"
 
@@ -8252,7 +8508,7 @@ msgstr "電話"
 msgid "Temperature"
 msgstr "色温度"
 
-#: crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/rhythm.rs crates/rveg-audio/src/source.rs
 msgid "Tempo"
 msgstr "テンポ"
 
@@ -8279,6 +8535,14 @@ msgstr "残す質感"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The base correction: source, wheels, settings, curves, LUT"
 msgstr "基本補正：ソース、ホイール、設定、カーブ、LUT"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The beat is twice as fast"
+msgstr "ビートは 2 倍の速さです"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The beat is twice as slow"
+msgstr "ビートは半分の速さです"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The blacks (white doesn't move)"
@@ -8400,6 +8664,14 @@ msgstr "古いクリップがスライドアウト"
 msgid "The outside of the window"
 msgstr "ウィンドウの外側"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "The picture stops for a moment in the middle, then goes on"
+msgstr "中央で映像が一瞬止まり、また動き出します"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "The picture stops on each beat, then catches up"
+msgstr "拍ごとに映像が止まり、遅れを取り戻します"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."
 msgstr "左にできるだけ大きなプレビュー。右に全パネルを1列にまとめ、上（追加するもの）から下（測定するもの）へ配置。"
@@ -8407,6 +8679,10 @@ msgstr "左にできるだけ大きなプレビュー。右に全パネルを1�
 #: crates/rustyveg-app/src/scopes.rs
 msgid "The preview has no frame yet."
 msgstr "プレビューにまだフレームがありません。"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The same tempo from the first beat to the last"
+msgstr "最初の拍から最後の拍まで同じテンポ"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The selected area in color, the rest in gray"
@@ -8432,9 +8708,22 @@ msgstr "位置と角度を保ったまま、ソース全体が見えるサイズ
 msgid "The sound moves from left to right and back."
 msgstr "音が左から右へ行き来します。"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
+msgstr "クリップがこれまでと同じ範囲の素材を通るように速度を調整します。位置とカットはそのままで、映像が足りなくなることもありません。オフにすると、ランプどおりの速度になります。"
+
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
 msgstr "周囲"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The tall lines on the clip mark the first beat of each bar"
+msgstr "クリップの長い線は各小節の 1 拍目を示します"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The tempo varies: {n} beat, followed one by one."
+msgid_plural "The tempo varies: {n} beats, followed one by one."
+msgstr[0] "テンポが変化します：{n} 拍を 1 つずつ追跡しました。"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -8483,6 +8772,10 @@ msgstr "サーマル"
 #: crates/rveg-video/src/fx.rs
 msgid "Thermal camera"
 msgstr "サーマルカメラ"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "These clips cannot be laid on the beat: too many overlap"
+msgstr "これらのクリップはビートに並べられません：重なりが多すぎます"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Thick fog"
@@ -8691,6 +8984,10 @@ msgstr "右上 Y"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Top right corner"
 msgstr "右上の角"
+
+#: crates/rveg-engine/src/speed.rs
+msgid "Top speed on each beat, slow motion until the next one"
+msgstr "拍ごとに最高速、次の拍までスロー"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Tornado"
@@ -9019,6 +9316,10 @@ msgstr "更新"
 msgid "Updating the graphics card driver often fixes this."
 msgstr "グラフィックカードのドライバーを更新すると、多くの場合解決します。"
 
+#: crates/rveg-engine/src/speed.rs
+msgid "Ups and downs"
+msgstr "アップダウン"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Upside down"
 msgstr "上下逆さま"
@@ -9072,8 +9373,8 @@ msgid "Velocity point"
 msgstr "ベロシティポイント"
 
 #: crates/rustyveg-app/src/timeline.rs
-msgid "Velocity {value}%  ·  {time}"
-msgstr "ベロシティ {value}%  ·  {time}"
+msgid "Velocity {value}%  ·  {time}  ·  source {source}"
+msgstr "ベロシティ {value}%  ·  {time}  ·  ソース {source}"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Velocity: right-click the event → envelope; double-click the line: point"
@@ -9358,6 +9659,10 @@ msgstr "レイヤーの入力"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "ホイール"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "When the beats fall between those you hear"
+msgstr "聞こえる拍と拍の間にずれているとき"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
@@ -10198,6 +10503,16 @@ msgstr "{name}：{time}（ドラッグで長さを変更）"
 msgid "{next}: next tool · {prev}: previous tool · {normal}: Normal tool"
 msgstr "{next}：次のツール · {prev}：前のツール · {normal}：通常ツール"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "{n} clip laid on the beat"
+msgid_plural "{n} clips laid on the beat"
+msgstr[0] "{n} 個のクリップをビートに並べました"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "{n} cut on the beat"
+msgid_plural "{n} cuts on the beat"
+msgstr[0] "ビートで {n} か所カットしました"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} effect copied"
 msgid_plural "{n} effects copied"
@@ -10287,6 +10602,11 @@ msgstr[0] "{n} 個のメディアファイルを読み込みました：タイ�
 msgid "{n} media file inserted: what follows shifted to make room (ripple editing)"
 msgid_plural "{n} media files inserted: what follows shifted to make room (ripple editing)"
 msgstr[0] "{n} 個のメディアファイルを挿入しました：後続部分はその分だけ後ろへずれました（リップル編集）"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{n} point"
+msgid_plural "{n} points"
+msgstr[0] "{n} ポイント"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} point: {time}"
@@ -10483,6 +10803,11 @@ msgstr "「{name}」を挿入しました：後続部分はその分だけ後ろ
 msgid "“{name}” is the default transition: T adds it"
 msgstr "「{name}」がデフォルトのトランジションです：T で追加されます"
 
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "“{name}” on {n} clip"
+msgid_plural "“{name}” on {n} clips"
+msgstr[0] "「{name}」を {n} 個のクリップに適用しました"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "“{name}” {value}"
 msgstr "「{name}」{value}"
@@ -10587,6 +10912,10 @@ msgstr "📷 ギャラリー"
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "🔍 Search an effect or a preset"
 msgstr "🔍 エフェクトやプリセットを検索"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "🥁 Beat"
+msgstr "🥁 ビート"
 
 #: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"
@@ -10933,7 +11262,7 @@ msgctxt "shuttle"
 msgid "reverse"
 msgstr "逆方向"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"

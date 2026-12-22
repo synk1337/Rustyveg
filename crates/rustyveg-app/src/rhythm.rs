@@ -1,0 +1,527 @@
+//! The beat of the music and what is edited on it: finding it (on a separate thread), correcting
+//! it, the speed ramps of a clip (over the clip or on the beat), cutting clips and laying them on
+//! the beat.
+
+use std::collections::HashMap;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+
+use eframe::egui::{self, Color32, CursorIcon, FontId, Pos2, RichText, Sense, Stroke, pos2, vec2};
+use rveg_core::i18n::{decimal, n_, tr};
+use rveg_core::{Envelope, Time, tr, trn};
+use rveg_engine::beats::{self, Beats, Every, Lengths, MAX_BPM, MIN_BPM};
+use rveg_engine::speed::{self, SPEED_PRESETS, SpeedOptions, SpeedPreset};
+use rveg_engine::{Id, Project, Resample, Runtime, VideoEvent, edit};
+
+use crate::app::State;
+
+/// Search for the beat of a media, in progress.
+struct Job {
+    media: Id,
+    rx: Receiver<Option<Beats>>,
+}
+
+/// What the ramps panel remembers from one frame (and one clip) to the next.
+#[derive(Default)]
+pub struct Rhythm {
+    /// Media to listen to, started at the end of the frame.
+    pub request: Option<Id>,
+    job: Option<Job>,
+    pub options: SpeedOptions,
+    /// Clips that got a ramp here: which one, the envelope it gave (changed by hand since, it no
+    /// longer counts) and the seconds of media the clip went through before it.
+    applied: HashMap<Id, (&'static str, Envelope<f64>, f64)>,
+}
+
+impl Rhythm {
+    fn listening(&self, media: Id) -> bool {
+        self.request == Some(media) || self.job.as_ref().is_some_and(|j| j.media == media)
+    }
+
+    /// The ramp a clip has, if it still is as it was made.
+    fn ramp_of(&self, e: &VideoEvent) -> Option<&'static str> {
+        self.applied.get(&e.id).filter(|(_, env, _)| e.velocity.as_ref() == Some(env)).map(|(id, ..)| *id)
+    }
+
+    /// Gives the clips the ramp `preset`; returns how many took it.
+    fn ramp(&mut self, p: &mut Project, ids: &[Id], preset: &'static SpeedPreset) -> usize {
+        let mut done = 0;
+        for id in ids {
+            let Some(e) = edit::video_event(p, *id) else { continue };
+            // Another ramp tried on the same clip: its ends are those from before the first one.
+            let known = self.ramp_of(e).and_then(|_| self.applied.get(id)).map(|(.., through)| *through);
+            let through = known.or_else(|| speed::advance(p, *id)).unwrap_or(0.0);
+            if speed::apply(p, *id, preset, &self.options, through) {
+                if let Some(env) = edit::video_event(p, *id).and_then(|e| e.velocity.clone()) {
+                    self.applied.insert(*id, (preset.id, env, through));
+                }
+                done += 1;
+            }
+        }
+        done
+    }
+}
+
+/// Whether the project has music whose beat is known.
+pub fn has_beat(p: &Project) -> bool {
+    p.audio_tracks.iter().flat_map(|t| &t.events).any(|e| p.media_item(e.media).is_some_and(|m| m.beats.is_some()))
+}
+
+/// The music to listen to when a beat is needed: the media of the longest audio clip.
+fn music(p: &Project, rt: &Runtime) -> Option<Id> {
+    p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| rt.has_audio(e.media)).max_by_key(|e| e.length).map(|e| e.media)
+}
+
+fn media_name(p: &Project, media: Id) -> String {
+    p.media_item(media).map_or_else(|| "?".to_owned(), |m| m.name.clone())
+}
+
+/// The part of a media to listen to: all of it, or what the timeline plays of an endless one.
+fn part(p: &Project, rt: &Runtime, media: Id) -> (Time, Time) {
+    let audio = rt.audio(media).and_then(|a| a.duration());
+    if let Some(d) = audio {
+        return (Time::ZERO, d);
+    }
+    let events = p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == media);
+    let longest = events.max_by_key(|e| e.length);
+    longest.map_or((Time::ZERO, Time::from_seconds(60.0)), |e| (e.take_offset, e.source_time(e.length)))
+}
+
+/// Starts the search asked for and stores its result. Called at the end of each frame.
+pub fn poll(st: &mut State, ctx: &egui::Context) {
+    if st.rhythm.job.is_none() {
+        if let Some(media) = st.rhythm.request.take() {
+            let Some(src) = st.rt.audio(media) else { return };
+            let (from, to) = part(&st.doc.project, &st.rt, media);
+            let (tx, rx) = channel();
+            let ctx = ctx.clone();
+            std::thread::spawn(move || {
+                let _ = tx.send(Beats::detect(src.as_ref(), from, to));
+                ctx.request_repaint();
+            });
+            st.status = tr!("Listening to “{name}”…", name = media_name(&st.doc.project, media));
+            st.rhythm.job = Some(Job { media, rx });
+        }
+    }
+    let Some(job) = st.rhythm.job.take() else { return };
+    match job.rx.try_recv() {
+        Err(TryRecvError::Empty) => {
+            st.rhythm.job = Some(job);
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
+        Err(TryRecvError::Disconnected) => found(st, job.media, None),
+        Ok(beats) => found(st, job.media, beats),
+    }
+}
+
+fn found(st: &mut State, media: Id, beats: Option<Beats>) {
+    let name = media_name(&st.doc.project, media);
+    let Some(b) = beats else {
+        st.status = tr!("No clear beat in “{name}”: a voice or an ambience has none, and less than a few seconds are not enough", name = name);
+        return;
+    };
+    let bpm = tempo_text(b.bpm);
+    st.doc.edit(n_("Find the beat"), |p| {
+        if let Some(m) = p.media.iter_mut().find(|m| m.id == media) {
+            m.beats = Some(b);
+        }
+    });
+    st.status = tr!("Beat of “{name}”: {bpm} BPM. Cuts, clips and velocity points now snap to it", name = name, bpm = bpm);
+}
+
+/// Finds the beat of the first music right away (automatic captures).
+pub fn find_now(st: &mut State) {
+    if let Some((media, src)) = music(&st.doc.project, &st.rt).and_then(|m| Some((m, st.rt.audio(m)?))) {
+        let (from, to) = part(&st.doc.project, &st.rt, media);
+        found(st, media, Beats::detect(src.as_ref(), from, to));
+    }
+}
+
+fn tempo_text(bpm: f64) -> String {
+    let digits = if (bpm - bpm.round()).abs() < 0.005 { 0 } else { 2 };
+    decimal(bpm, digits)
+}
+
+fn note(ui: &mut egui::Ui, text: &str) {
+    ui.label(RichText::new(text).size(11.5).color(Color32::GRAY));
+}
+
+/// The Beat section of an audio clip's properties. Returns the history step of a change.
+pub fn beat_section(ui: &mut egui::Ui, st: &mut State, media: Id) -> Option<&'static str> {
+    if st.rhythm.listening(media) {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(tr!("Listening…"));
+        });
+        return None;
+    }
+    let has_audio = st.rt.has_audio(media);
+    let item = st.doc.project.media.iter_mut().find(|m| m.id == media)?;
+    let Some(b) = &mut item.beats else {
+        note(ui, tr!("Finds the tempo of the music and its beats. Cuts, clips and velocity points then snap to them, and speed ramps can follow them."));
+        if ui.add_enabled(has_audio, egui::Button::new(tr!("Find the beat"))).clicked() {
+            st.rhythm.request = Some(media);
+        }
+        return None;
+    };
+    let before = b.clone();
+    let mut again = false;
+    let mut forget = false;
+    ui.horizontal(|ui| {
+        ui.label(tr!("Tempo"));
+        let steady = b.is_steady();
+        ui.add_enabled(steady, egui::DragValue::new(&mut b.bpm).range(MIN_BPM..=MAX_BPM).speed(0.05).max_decimals(3).suffix(" BPM"));
+        if ui.button("×2").on_hover_text(tr!("The beat is twice as fast")).clicked() {
+            b.double();
+        }
+        if ui.button("÷2").on_hover_text(tr!("The beat is twice as slow")).clicked() {
+            b.halve();
+        }
+    });
+    if !b.is_steady() {
+        ui.horizontal(|ui| {
+            note(ui, &trn!("The tempo varies: {n} beat, followed one by one.", "The tempo varies: {n} beats, followed one by one.", b.free.len()));
+            if ui.small_button(tr!("Make it steady")).on_hover_text(tr!("The same tempo from the first beat to the last")).clicked() {
+                b.free.clear();
+            }
+        });
+    }
+    ui.horizontal(|ui| {
+        ui.label(tr!("Shift"));
+        let half = Time::from_seconds(b.period() / 2.0);
+        for (text, dt, hint) in [
+            ("−10 ms", Time::from_millis(-10), tr!("Every beat a little earlier")),
+            ("+10 ms", Time::from_millis(10), tr!("Every beat a little later")),
+            (tr!("Half a beat"), half, tr!("When the beats fall between those you hear")),
+        ] {
+            if ui.small_button(text).on_hover_text(hint).clicked() {
+                b.shift(dt);
+            }
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.label(tr!("Beats per bar"));
+        ui.add(egui::DragValue::new(&mut b.bar).range(2..=12).speed(0.05));
+        b.downbeat %= b.bar;
+        if ui.small_button(tr!("Bars start 1 beat later")).on_hover_text(tr!("The tall lines on the clip mark the first beat of each bar")).clicked() {
+            b.next_downbeat();
+        }
+    });
+    ui.horizontal(|ui| {
+        again = ui.small_button(tr!("Listen again")).clicked();
+        forget = ui.small_button(tr!("Forget the beat")).clicked();
+    });
+    let changed = *b != before;
+    if again {
+        st.rhythm.request = Some(media);
+    }
+    if forget {
+        item.beats = None;
+        return Some(n_("Forget the beat"));
+    }
+    changed.then_some(n_("Beat of the music"))
+}
+
+/// The music to listen to when a beat is needed, and its name.
+pub fn music_name(st: &State) -> Option<(Id, String)> {
+    music(&st.doc.project, &st.rt).map(|m| (m, media_name(&st.doc.project, m)))
+}
+
+/// Offers to find the beat, where one is needed and none is known. `true`: asked.
+fn find_button(ui: &mut egui::Ui, rhythm: &mut Rhythm, music: &Option<(Id, String)>) -> bool {
+    match music {
+        Some((m, _)) if rhythm.listening(*m) => {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(tr!("Listening…"));
+            });
+        }
+        Some((m, name)) => {
+            if ui.button(tr!("Find the beat of “{name}”", name = name)).clicked() {
+                rhythm.request = Some(*m);
+                return true;
+            }
+        }
+        None => note(ui, tr!("Add music to an audio track to edit on its beat.")),
+    }
+    false
+}
+
+/// What the ramps section of a clip asks for, done once the clip is no longer borrowed.
+#[derive(Default)]
+pub struct RampRequest {
+    preset: Option<&'static SpeedPreset>,
+}
+
+const CARD: egui::Vec2 = vec2(92.0, 58.0);
+
+/// A ramp drawn as a small curve, its name under it.
+fn card(ui: &mut egui::Ui, preset: &SpeedPreset, strength: f64, on: bool, enabled: bool) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(CARD, if enabled { Sense::click() } else { Sense::hover() });
+    let resp = resp.on_hover_text(tr(preset.about));
+    if !ui.is_rect_visible(rect) {
+        return resp;
+    }
+    let hot = enabled && resp.hovered();
+    if hot {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    let p = ui.painter_at(rect);
+    let fill = if on { Color32::from_rgb(40, 66, 52) } else if hot { Color32::from_rgb(48, 52, 62) } else { Color32::from_rgb(28, 30, 36) };
+    p.rect_filled(rect, 4.0, fill);
+    let edge = if on { Color32::from_rgb(90, 235, 120) } else { Color32::from_white_alpha(if hot { 70 } else { 26 }) };
+    p.rect_stroke(rect, 4.0, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+    let fade = if enabled { 1.0 } else { 0.35 };
+    let graph = egui::Rect::from_min_max(rect.min + vec2(5.0, 5.0), pos2(rect.right() - 5.0, rect.bottom() - 18.0));
+    // −100 % at the bottom, 500 % at the top, normal speed as a thin line.
+    let y = |v: f64| graph.bottom() - (((v.max(-1.0) + 1.0) / 6.0).powf(0.6).min(1.0) as f32) * graph.height();
+    p.hline(graph.x_range(), y(1.0), Stroke::new(1.0, Color32::from_white_alpha(34)));
+    let env = preset.outline(strength);
+    if preset.beats.is_some() {
+        for k in 0..=4 {
+            p.vline(graph.left() + graph.width() * k as f32 / 4.0, graph.y_range(), Stroke::new(1.0, BEAT.gamma_multiply(0.45 * fade)));
+        }
+    }
+    let line: Vec<Pos2> = (0..=60).map(|i| i as f32 / 60.0).map(|x| pos2(graph.left() + x * graph.width(), y(env.value_at(Time::from_seconds(x as f64 * 0.9999))))).collect();
+    p.add(egui::Shape::line(line, Stroke::new(1.6, Color32::from_rgb(90, 235, 120).gamma_multiply(fade))));
+    let text = if on || hot { Color32::WHITE } else { Color32::from_rgb(200, 206, 218) }.gamma_multiply(fade);
+    let mut job = egui::text::LayoutJob::simple_singleline(tr(preset.name).to_owned(), FontId::proportional(10.5), text);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(CARD.x - 6.0);
+    let galley = ui.fonts_mut(|f| f.layout_job(job));
+    p.galley(pos2(rect.center().x - galley.size().x / 2.0, rect.bottom() - 16.0), galley, text);
+    resp
+}
+
+/// Color of the beats on the timeline and in the ramps.
+pub const BEAT: Color32 = Color32::from_rgb(255, 206, 90);
+
+/// The ready-made ramps, under the velocity envelope of a clip `e`. `beat`: some music's beat is
+/// known; `music`: otherwise, what to listen to ([`music_name`]). The choice comes back in the
+/// request, a change of `e` itself as a history step.
+pub fn ramps_section(ui: &mut egui::Ui, rhythm: &mut Rhythm, e: &mut VideoEvent, beat: bool, music: &Option<(Id, String)>) -> (RampRequest, Option<&'static str>) {
+    let mut ask = RampRequest::default();
+    let mut changed = None;
+    let current = rhythm.ramp_of(e);
+    let mut again = false;
+    let gallery = |ui: &mut egui::Ui, on_beat: bool, ask: &mut RampRequest, strength: f64| {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(5.0, 5.0);
+            for preset in SPEED_PRESETS.iter().filter(|s| s.beats.is_some() == on_beat) {
+                if card(ui, preset, strength, current == Some(preset.id), !on_beat || beat).clicked() {
+                    ask.preset = Some(preset);
+                }
+            }
+        });
+    };
+    gallery(ui, false, &mut ask, rhythm.options.strength);
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(tr!("On the beat")).color(Color32::from_rgb(200, 206, 218)));
+        if beat {
+            egui::ComboBox::from_id_salt("ramp_every").selected_text(rhythm.options.every.label()).show_ui(ui, |ui| {
+                for every in Every::ALL {
+                    again |= ui.selectable_value(&mut rhythm.options.every, every, every.label()).changed();
+                }
+            });
+        }
+    });
+    if !beat {
+        find_button(ui, rhythm, music);
+    }
+    gallery(ui, true, &mut ask, rhythm.options.strength);
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        ui.label(tr!("Strength"));
+        let mut percent = rhythm.options.strength * 100.0;
+        if ui.add(egui::Slider::new(&mut percent, 0.0..=150.0).suffix(rveg_core::i18n::trc("unit suffix", "%")).max_decimals(0)).changed() {
+            rhythm.options.strength = percent / 100.0;
+            again = true;
+        }
+    });
+    again |= ui
+        .checkbox(&mut rhythm.options.same_ends, tr!("Same first and last pictures"))
+        .on_hover_text(tr!("The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."))
+        .changed();
+    if again && ask.preset.is_none() {
+        ask.preset = current.and_then(speed::preset);
+    }
+    // Slow motion made of repeated frames: the way to a smooth one.
+    let slow = e.velocity.as_ref().is_some_and(|v| v.keys().iter().any(|k| k.value > 0.0 && k.value < 0.75));
+    let offered = slow && e.resample != Resample::OpticalFlow;
+    if offered && ui.button(tr!("Smooth the slow motion")).on_hover_text(tr!("Resample: optical flow, for this clip")).clicked() {
+        e.resample = Resample::OpticalFlow;
+        changed = Some(n_("Resample"));
+    }
+    (ask, changed)
+}
+
+/// Does what [`ramps_section`] asked for on the clip `id`.
+pub fn ramps_done(st: &mut State, id: Id, ask: RampRequest) -> Option<&'static str> {
+    let preset = ask.preset?;
+    (st.rhythm.ramp(&mut st.doc.project, &[id], preset) > 0).then_some(n_("Speed ramp"))
+}
+
+/// Gives the selected video clips a ramp (menus, captures).
+pub fn ramp_selection(st: &mut State, ids: &[Id], preset: &'static SpeedPreset) {
+    let mut n = 0;
+    let rhythm = &mut st.rhythm;
+    st.doc.edit(n_("Speed ramp"), |p| n = rhythm.ramp(p, ids, preset));
+    if n > 0 {
+        st.status = trn!("“{name}” on {n} clip", "“{name}” on {n} clips", n, name = tr(preset.name));
+    }
+}
+
+/// Cuts the clips on the beat.
+pub fn cut_selection(st: &mut State, ids: &[Id], every: Every) {
+    let ids = pictures_first(&st.doc.project, ids);
+    let mut made = Vec::new();
+    st.doc.edit(n_("Cut on the beat"), |p| made = beats::cut(p, &ids, every));
+    st.status = if made.is_empty() { tr!("No beat inside the selected clips").into() } else { trn!("{n} cut on the beat", "{n} cuts on the beat", made.len()) };
+}
+
+/// The video clips of a selection, or all of it if it has none: the music selected with the
+/// pictures is not cut with them.
+fn pictures_first(p: &Project, ids: &[Id]) -> Vec<Id> {
+    let video: Vec<Id> = ids.iter().copied().filter(|id| edit::video_event(p, *id).is_some()).collect();
+    if video.is_empty() { ids.to_vec() } else { video }
+}
+
+/// Lays the video clips on the beat; refused if the result would not hold together.
+pub fn lay_selection(st: &mut State, ids: &[Id], every: Every, lengths: Lengths) {
+    let mut project = st.doc.project.clone();
+    let n = beats::lay(&mut project, &st.rt, ids, every, lengths);
+    if n == 0 {
+        return;
+    }
+    if project.validate().is_err() {
+        st.status = tr!("These clips cannot be laid on the beat: too many overlap").into();
+        return;
+    }
+    st.doc.edit(n_("Lay on the beat"), |p| *p = project);
+    st.status = trn!("{n} clip laid on the beat", "{n} clips laid on the beat", n);
+}
+
+/// Entries of a clip's menu (and of the panel of several clips): ramps, cuts, montage on the beat.
+/// `ids`: the clips concerned. `true`: something was done (the menu closes).
+pub fn menu(ui: &mut egui::Ui, st: &mut State, ids: &[Id]) -> bool {
+    let beat = has_beat(&st.doc.project);
+    let pictures = ids.iter().filter(|id| edit::video_event(&st.doc.project, **id).is_some()).count();
+    let music = if beat { None } else { music_name(st) };
+    let mut done = false;
+    if pictures > 0 {
+        ui.menu_button(tr!("Speed ramps"), |ui| {
+            for on_beat in [false, true] {
+                if on_beat {
+                    ui.separator();
+                    if !beat {
+                        done |= find_button(ui, &mut st.rhythm, &music);
+                    }
+                }
+                for preset in SPEED_PRESETS.iter().filter(|s| s.beats.is_some() == on_beat) {
+                    if ui.add_enabled(!on_beat || beat, egui::Button::new(tr(preset.name))).on_hover_text(tr(preset.about)).clicked() {
+                        ramp_selection(st, ids, preset);
+                        done = true;
+                    }
+                }
+            }
+        });
+    }
+    ui.menu_button(tr!("On the beat"), |ui| {
+        if !beat {
+            done |= find_button(ui, &mut st.rhythm, &music);
+            return;
+        }
+        ui.label(RichText::new(tr!("Cut the clips")).color(Color32::GRAY));
+        for every in Every::ALL {
+            if ui.button(every.label()).clicked() {
+                cut_selection(st, ids, every);
+                done = true;
+            }
+        }
+        if pictures == 0 {
+            return;
+        }
+        ui.separator();
+        ui.label(RichText::new(tr!("Lay the clips end to end")).color(Color32::GRAY));
+        for (every, lengths, text, hint) in [
+            (Every::Beat, Lengths::Own, tr!("Nearest beat"), tr!("Each clip keeps about its length: every cut moves to the nearest beat")),
+            (Every::Beat, Lengths::Same, tr!("1 beat each"), tr!("One clip per beat, trimmed at its end")),
+            (Every::Two, Lengths::Same, tr!("2 beats each"), tr!("One clip every 2 beats, trimmed at its end")),
+            (Every::Bar, Lengths::Same, tr!("1 bar each"), tr!("One clip per bar, trimmed at its end")),
+        ] {
+            if ui.button(text).on_hover_text(hint).clicked() {
+                lay_selection(st, ids, every, lengths);
+                done = true;
+            }
+        }
+    });
+    done
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rveg_engine::Document;
+
+    fn demo() -> State {
+        State::new(Document::new(rveg_engine::demo::build()))
+    }
+
+    fn clip(st: &State, n: usize) -> Id {
+        st.doc.project.video_tracks[1].events[n].id
+    }
+
+    #[test]
+    fn the_beat_of_the_demo_music() {
+        let mut st = demo();
+        assert!(!has_beat(&st.doc.project));
+        find_now(&mut st);
+        let m = music(&st.doc.project, &st.rt).unwrap();
+        assert_eq!(st.doc.project.media_item(m).unwrap().name, "Music");
+        let b = st.doc.project.media_item(m).unwrap().beats.clone().expect("a beat");
+        assert!(b.is_steady() && (b.bpm - b.bpm.round()).abs() < 1e-9, "{b:?}");
+        assert!(st.doc.undo().is_some() && !has_beat(&st.doc.project));
+    }
+
+    #[test]
+    fn trying_ramps_one_after_the_other_keeps_the_same_ends() {
+        let mut st = demo();
+        find_now(&mut st);
+        let id = clip(&st, 1);
+        let end = |st: &State| edit::video_event(&st.doc.project, id).map(|e| e.source_seconds(e.length)).unwrap();
+        let before = end(&st);
+        for preset in SPEED_PRESETS {
+            ramp_selection(&mut st, &[id], preset);
+            assert!((end(&st) - before).abs() < 1e-6, "{}", preset.id);
+            assert_eq!(st.rhythm.ramp_of(edit::video_event(&st.doc.project, id).unwrap()), Some(preset.id));
+        }
+        // Without the option, the ends move; with it again, they come back.
+        st.rhythm.options.same_ends = false;
+        ramp_selection(&mut st, &[id], &SPEED_PRESETS[2]);
+        assert!((end(&st) - before).abs() > 0.1);
+        st.rhythm.options.same_ends = true;
+        ramp_selection(&mut st, &[id], &SPEED_PRESETS[2]);
+        assert!((end(&st) - before).abs() < 1e-6);
+        // Changed by hand: no longer that ramp.
+        edit::video_event_mut(&mut st.doc.project, id).unwrap().velocity = Some(Envelope::constant(2.0));
+        assert_eq!(st.rhythm.ramp_of(edit::video_event(&st.doc.project, id).unwrap()), None);
+    }
+
+    #[test]
+    fn cutting_and_laying_the_selection() {
+        let mut st = demo();
+        find_now(&mut st);
+        let ids: Vec<Id> = st.doc.project.video_tracks[1].events.iter().map(|e| e.id).collect();
+        let n = ids.len();
+        lay_selection(&mut st, &ids, Every::Two, Lengths::Same);
+        assert!(st.doc.project.validate().is_ok());
+        assert_eq!(st.doc.project.video_tracks[1].events.len(), n);
+        st.doc.undo();
+        // The music selected too: only the pictures are cut.
+        let music = st.doc.project.audio_tracks[0].events[0].id;
+        let audio = st.doc.project.audio_tracks[0].events.len();
+        cut_selection(&mut st, &[ids[0], music], Every::Bar);
+        assert!(st.doc.project.video_tracks[1].events.len() > n);
+        assert_eq!(st.doc.project.audio_tracks[0].events.len(), audio);
+        assert!(st.doc.project.validate().is_ok());
+    }
+}

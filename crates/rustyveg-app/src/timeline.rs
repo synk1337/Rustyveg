@@ -893,10 +893,11 @@ impl Timeline {
         })
     }
 
-    /// Snap points: cursor, markers, 0 and edges of the events that are not being moved.
+    /// Snap points: cursor, markers, 0, edges and beats of the events that are not being moved.
     fn snap_points(project: &Project, cursor: Time, exclude: &[Id]) -> Vec<f64> {
         let mut pts = vec![0.0, secs(cursor)];
         pts.extend(project.markers.iter().map(|m| secs(m.time)));
+        pts.extend(rveg_engine::beats::between(project, Time::ZERO, project.duration(), exclude).iter().map(|b| secs(b.time)));
         for t in &project.video_tracks {
             for e in t.events.iter().filter(|e| !exclude.contains(&e.id)) {
                 pts.push(secs(e.start));
@@ -1025,6 +1026,13 @@ impl Timeline {
             .and_then(|p| self.fade_spot(&st.doc.project, &rows, lane_left, p))
             .and_then(|s| if let FadeSpot::Cross { incoming, kind: Kind::Video, .. } = s { Some(incoming) } else { None });
         self.paint_events(ui.ctx(), st, &rows, &lane_painter, lane_left, shown_hit, spot, drop_target);
+        let snaps = matches!(
+            self.drag,
+            Drag::Move { .. } | Drag::Trim { .. } | Drag::SlipTrim { .. } | Drag::Slide { .. } | Drag::Roll { .. } | Drag::SplitTrim { .. } | Drag::VelKey { .. } | Drag::EnvKey { .. } | Drag::Region { .. }
+        );
+        if snaps && st.snapping != ui.input(|i| i.modifiers.shift) {
+            self.paint_beat_lines(&lane_painter, &st.doc.project, lane_left, lanes);
+        }
 
         // ---- Render region, ruler, markers, cursor -------------------------------------------
         let pointer = resp.hover_pos();
@@ -1587,6 +1595,7 @@ impl Timeline {
                             }
                         }
                         painter.rect_filled(Rect::from_min_max(r.min, pos2(r.right(), r.top() + STRIP_H)), egui::CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, strip);
+                        self.paint_beats(painter, r, lane_left, &rveg_engine::beats::of_event(project, e));
                         let mut label = project.media_item(e.media).map_or("?".to_owned(), |m| m.name.clone());
                         if (e.playback_rate - 1.0).abs() > 1e-6 {
                             label += &format!("  ×{:.2}", e.playback_rate);
@@ -1644,6 +1653,45 @@ impl Timeline {
                 painter.rect_filled(lane, 0.0, Color32::from_black_alpha(120));
                 painter.text(pos2(lane_left + 8.0, row.top + row.height - 8.0), Align2::LEFT_BOTTOM, why, FontId::proportional(11.0), Color32::from_rgb(230, 180, 90));
             }
+        }
+    }
+
+    /// The beats of an audio event over its waveform: a short line each, a tall one where a bar
+    /// starts. Too close together, only the bars, then nothing.
+    fn paint_beats(&self, painter: &egui::Painter, r: Rect, lane_left: f32, beats: &[rveg_engine::Beat]) {
+        let (Some(a), Some(b)) = (beats.first(), beats.last()) else { return };
+        let gap = secs(b.time - a.time) as f32 * self.px_per_sec / (beats.len().max(2) - 1) as f32;
+        let clip = painter.clip_rect();
+        let top = r.top() + STRIP_H;
+        for beat in beats {
+            let bar = beat.starts_bar();
+            if (!bar && gap < 5.0) || gap < 1.5 {
+                continue;
+            }
+            let x = self.x_of(lane_left, secs(beat.time));
+            if x < clip.left() - 1.0 || x > clip.right() + 1.0 {
+                continue;
+            }
+            let color = crate::rhythm::BEAT;
+            if bar {
+                painter.vline(x, top..=r.bottom(), Stroke::new(1.0, color.gamma_multiply(0.45)));
+                painter.vline(x, top..=top + 9.0, Stroke::new(2.0, color));
+            } else {
+                painter.vline(x, top..=top + 5.0, Stroke::new(1.5, color.gamma_multiply(0.8)));
+            }
+        }
+    }
+
+    /// The beats across the tracks, while something that snaps to them is dragged.
+    fn paint_beat_lines(&self, painter: &egui::Painter, project: &Project, lane_left: f32, lanes: Rect) {
+        let visible = |x: f32| Time::from_seconds(self.t_of(lane_left, x).max(0.0));
+        let beats = rveg_engine::beats::between(project, visible(lanes.left()), visible(lanes.right()), &[]);
+        if beats.len() as f32 * 6.0 > lanes.width() {
+            return;
+        }
+        for b in beats {
+            let x = self.x_of(lane_left, secs(b.time));
+            painter.vline(x, lanes.y_range(), Stroke::new(1.0, crate::rhythm::BEAT.gamma_multiply(if b.starts_bar() { 0.5 } else { 0.22 })));
         }
     }
 
@@ -2591,16 +2639,20 @@ impl Timeline {
                     let (id, index) = (*id, *index);
                     let mut project = st.doc.baseline().clone();
                     let row = edit::locate(&project, id).and_then(|l| rows.iter().find(|r| r.kind == Kind::Video && r.track == l.track).copied());
+                    let snapped = if snapping { self.snap(t_ptr, &Self::snap_points(&project, st.cursor, &[])) } else { None };
                     if let (Some(row), Some(e)) = (row, edit::video_event_mut(&mut project, id)) {
                         let (top, bottom) = vel_band(&row);
-                        let local = snap_to_frame(Time::from_seconds(t_ptr - secs(e.start)), rate).max(Time::ZERO).min(e.length);
+                        // On a beat, exactly there: a speed does not need a whole frame.
+                        let at = snapped.map_or_else(|| snap_to_frame(Time::from_seconds(t_ptr - secs(e.start)), rate), |t| Time::from_seconds(t) - e.start);
+                        let local = at.max(Time::ZERO).min(e.length);
                         let v = vel_from_y(p.y, top, bottom);
                         if let Some(env) = &mut e.velocity {
                             if index < env.keys().len() {
                                 env.move_key(index, local, v);
                             }
                         }
-                        let tip = tr!("Velocity {value}%  ·  {time}", value = format!("{:.0}", v * 100.0), time = rate.timecode(local));
+                        let source = rate.timecode(Time::from_seconds(e.source_seconds(local).max(0.0)));
+                        let tip = tr!("Velocity {value}%  ·  {time}  ·  source {source}", value = format!("{:.0}", v * 100.0), time = rate.timecode(local), source = source);
                         drag_tip(ui, p, tip, Color32::from_rgb(120, 255, 150));
                     }
                     st.set_live_project(project);
@@ -3316,6 +3368,10 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
             });
             ui.close();
         }
+        let targets = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
+        if crate::rhythm::menu(ui, st, &targets) {
+            ui.close();
+        }
         ui.menu_button(tr!("Resample"), |ui| {
             // This clip, or every selected video clip with it.
             let targets: Vec<Id> = if st.selection.contains(&id) { st.selection.iter().copied().filter(|s| edit::video_event(&st.doc.project, *s).is_some()).collect() } else { vec![id] };
@@ -3357,6 +3413,19 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
                 }
             }
         });
+    }
+    if let Some(media) = edit::audio_event(&st.doc.project, id).map(|e| e.media) {
+        let known = st.doc.project.media_item(media).is_some_and(|m| m.beats.is_some());
+        if !known && ui.add_enabled(st.rt.has_audio(media), egui::Button::new(tr!("Find the beat"))).clicked() {
+            st.rhythm.request = Some(media);
+            ui.close();
+        }
+        if known {
+            let targets = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
+            if crate::rhythm::menu(ui, st, &targets) {
+                ui.close();
+            }
+        }
     }
     if edit::span(&st.doc.project, id).is_some_and(|s| s.2.is_some()) && ui.button(tr!("Ungroup\tU")).clicked() {
         st.ungroup_selection();

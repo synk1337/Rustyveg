@@ -152,7 +152,7 @@ const NR_HOP: usize = NR_SIZE / 2;
 const NR_BINS: usize = NR_SIZE / 2 + 1;
 
 /// In-place radix-2 FFT (`inverse`: unnormalized inverse).
-fn fft(re: &mut [f32], im: &mut [f32], inverse: bool) {
+pub(crate) fn fft(re: &mut [f32], im: &mut [f32], inverse: bool) {
     let n = re.len();
     let mut j = 0;
     for i in 1..n {
