@@ -11294,8 +11294,8 @@ msgid "Wheels"
 msgstr "ホイール"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "When a clip is trimmed, its speed curve takes the new length: every point stays in the clip. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
-msgstr "クリップをトリムすると、速度カーブが新しい長さに合わせて伸縮し、すべてのポイントがクリップ内に残ります。オフの場合、ポイントは同じ映像の位置に残り、クリップの外に出たものは隠れます。ビートに合わせたカーブはビートに合ったままです。"
+msgid "When a clip is trimmed, its speed points move with the edge and keep their spacing. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
+msgstr "クリップをトリムすると、速度ポイントは端と一緒に移動し、間隔を保ちます。オフの場合、ポイントは同じ映像の位置に残り、クリップの外に出たものは隠れます。ビートに合わせたカーブはビートに合ったままです。"
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"

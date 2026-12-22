@@ -11303,8 +11303,8 @@ msgid "Wheels"
 msgstr "色轮"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "When a clip is trimmed, its speed curve takes the new length: every point stays in the clip. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
-msgstr "修剪剪辑时，其速度曲线会适应新的长度：所有点都保留在剪辑内。否则，点停留在相同的画面上，超出剪辑的点会被隐藏。对齐节拍的曲线仍保持在节拍上。"
+msgid "When a clip is trimmed, its speed points move with the edge and keep their spacing. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
+msgstr "修剪剪辑时，其速度点会随边缘一起移动并保持间距。否则，点停留在相同的画面上，超出剪辑的点会被隐藏。对齐节拍的曲线仍保持在节拍上。"
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"

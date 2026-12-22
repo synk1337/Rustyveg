@@ -11362,8 +11362,8 @@ msgid "Wheels"
 msgstr "Круги"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "When a clip is trimmed, its speed curve takes the new length: every point stays in the clip. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
-msgstr "При подрезке клипа его кривая скорости принимает новую длину: все точки остаются в клипе. Иначе точки остаются на тех же кадрах, а те, что вне клипа, скрыты. Кривая, привязанная к ритму, остаётся в ритме."
+msgid "When a clip is trimmed, its speed points move with the edge and keep their spacing. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
+msgstr "При подрезке клипа его точки скорости сдвигаются вместе с краем и сохраняют расстояния между собой. Иначе точки остаются на тех же кадрах, а те, что вне клипа, скрыты. Кривая, привязанная к ритму, остаётся в ритме."
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"

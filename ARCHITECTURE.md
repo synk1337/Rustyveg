@@ -166,13 +166,17 @@ stay as they were, the others are ready to follow.
 - Below 10 % of the speed, the level goes down with it: silent when stopped. Beats and the moment
   sound effects strike follow the same map (`VelocityMap::crossings`).
 
-**The curve follows the edges of its clip** (`edit::ramps_follow_edges`; an option, on by default,
-in the *Edit* menu and under the velocity points). Trimming a clip in Vegas cuts its velocity
-envelope: the points past the edge are gone from view, and the ramp with them. Here the curve takes
-the new length after a trim (dragged edge, slip trim, rolling edit, slide, keys, trim to cursor or
-to region, clips laid on the beat), so that every point stays in the clip; the frame of the edge
-that did not move stays the same, and the sound stays in sync. A curve with a point on every beat
-(`beats::carries`) stays on the beat instead. Option off: the points stay on the same pictures.
+**The points move with the edges of their clip** (`edit::ramps_follow_edges`,
+`moved_with_edges`; an option, on by default, in the *Edit* menu and under the velocity points).
+Trimming a clip in Vegas cuts its velocity envelope: the points past the edge are gone from view, and
+the ramp with them. Here, when an edge goes in or out (dragged edge, slip trim, rolling edit, slide,
+keys, trim to cursor or to region, clips laid on the beat), the points move with the start of the clip
+and **keep their spacing**: a ramp lasts as long after the trim as before. The points that the end
+reaches, or that were on it, go with it as long as a long stretch of constant speed before them can
+give way (`give`: the longest one, before every change of speed, or longer than the changes around
+it); past that they wait beyond the end, hidden but kept. The frame of the edge that did not move
+stays the same, and the sound stays in sync. A curve with a point on every beat (`beats::carries`)
+stays on the beat instead. Option off: the points stay on the same pictures.
 
 **A line without corners.** The line of a clip goes from −100 % to 1000 %, 100 % at mid-height
 (`timeline::vel_y`). Up to 100 % its scale is even; above, it tightens little by little, starting at

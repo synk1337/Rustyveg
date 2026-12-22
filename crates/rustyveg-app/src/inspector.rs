@@ -745,7 +745,7 @@ pub(crate) fn sound_speed_menu(ui: &mut egui::Ui, st: &mut State, ids: &[rveg_en
 /// The option of the trims ([`State::trim`]), in the Edit menu and under the velocity points.
 pub(crate) fn ramps_follow_box(ui: &mut egui::Ui, on: &mut bool) {
     ui.checkbox(on, tr!("Velocity points follow the clip's edges"))
-        .on_hover_text(tr!("When a clip is trimmed, its speed curve takes the new length: every point stays in the clip. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."));
+        .on_hover_text(tr!("When a clip is trimmed, its speed points move with the edge and keep their spacing. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."));
 }
 
 /// The velocity envelope of a clip: made in one click, then point by point. `sound`: the pitch of
@@ -917,7 +917,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     }
     let mut ramp = None;
     if theme::fold(ui, "ramps", tr!("Ready-made ramps"), None, true) {
-        let (ask, c) = crate::rhythm::ramps_section(ui, &mut st.rhythm, id, e.velocity.as_ref(), Some(&mut e.resample), beat, &music);
+        let (ask, c) = crate::rhythm::ramps_section(ui, &mut st.rhythm, id, (e.velocity.as_ref(), e.length), Some(&mut e.resample), beat, &music);
         ramp = Some(ask);
         changed = c.or(changed);
     }
@@ -1195,7 +1195,7 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             None => {
                 changed = velocity_editor(ui, &mut e.velocity, Some(&mut e.pitch), &mut st.ramps_follow, local, rate).or(changed);
                 if theme::subfold(ui, "sound ramps", tr!("Ready-made ramps"), e.velocity.is_some()) {
-                    ramp = Some(crate::rhythm::ramps_section(ui, &mut st.rhythm, id, e.velocity.as_ref(), None, false, &None).0);
+                    ramp = Some(crate::rhythm::ramps_section(ui, &mut st.rhythm, id, (e.velocity.as_ref(), e.length), None, false, &None).0);
                 }
             }
         }

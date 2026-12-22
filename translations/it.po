@@ -11348,8 +11348,8 @@ msgid "Wheels"
 msgstr "Ruote"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "When a clip is trimmed, its speed curve takes the new length: every point stays in the clip. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
-msgstr "Quando una clip viene rifilata, la sua curva di velocità prende la nuova durata: tutti i punti restano nella clip. Altrimenti i punti restano sulle stesse immagini e quelli fuori dalla clip sono nascosti. Una curva a ritmo resta a ritmo."
+msgid "When a clip is trimmed, its speed points move with the edge and keep their spacing. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
+msgstr "Quando una clip viene rifilata, i suoi punti di velocità si spostano con il bordo e mantengono le distanze. Altrimenti i punti restano sulle stesse immagini e quelli fuori dalla clip sono nascosti. Una curva a ritmo resta a ritmo."
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"

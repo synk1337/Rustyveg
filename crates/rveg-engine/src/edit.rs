@@ -401,10 +401,59 @@ pub fn set_follows(p: &mut Project, id: Id, on: bool) {
     follow_pictures(p);
 }
 
-/// The velocity points follow the edges of the clips trimmed between `before` and `p`: the curve
-/// takes the new length, none of its points is left out. The clip keeps the frame of the edge that
-/// did not move, its sound stays in sync. A curve laid on the beat stays there
-/// ([`beats::carries`](crate::beats::carries)).
+/// The speed curve of a clip that goes from the length `from` to `to`, by either edge: its points
+/// move with the start of the clip and keep their spacing. Those the end reaches, or that were on
+/// it, go with it while a long stretch of constant speed before them ([`give`]) can take the
+/// change; a last point that only holds the speed up to the end stays there. What does not fit is
+/// past the end: hidden, not lost. `least`: a frame.
+pub fn moved_with_edges(curve: &Envelope<f64>, from: Time, to: Time, least: Time) -> Envelope<f64> {
+    let all = curve.keys();
+    let near_end = from - least.scale(0.5);
+    let holds = match all {
+        [.., a, b] => b.time >= near_end && a.value == b.value,
+        _ => false,
+    };
+    let keys = &all[..all.len() - usize::from(holds)];
+    let last = keys[keys.len() - 1].time;
+    let by = if last > from + least.scale(0.5) {
+        Time::ZERO
+    } else if last >= near_end {
+        to - from
+    } else {
+        (to - last).min(Time::ZERO)
+    };
+    let (tail, room) = give(keys, from - last, least).filter(|_| by != Time::ZERO).unwrap_or((keys.len(), Time::ZERO));
+    let by = by.max(Time::ZERO - room);
+    let mut out: Vec<Keyframe<f64>> = keys.iter().enumerate().map(|(i, k)| Keyframe { time: if i < tail { k.time } else { k.time + by }, ..k.clone() }).collect();
+    if holds {
+        let time = to.max(out[out.len() - 1].time + least);
+        out.push(Keyframe { time, ..all[all.len() - 1].clone() });
+    }
+    Envelope::from_keys(out)
+}
+
+/// The stretch of constant speed that gets shorter or longer with the clip: the first point after
+/// it, and how much shorter it may get. The longest one, if it is before every change of speed, or
+/// lasts longer than all the changes around it (and than what is `after` the last point): between
+/// closer points, it is part of a ramp.
+fn give(keys: &[Keyframe<f64>], after: Time, least: Time) -> Option<(usize, Time)> {
+    let same = |i: usize| keys[i].value == keys[i + 1].value;
+    let first = (0..keys.len() - 1).find(|i| !same(*i)).unwrap_or(keys.len());
+    let mut best = (keys[0].time > Time::ZERO).then_some((keys[0].time, 0, keys[0].time));
+    for i in (0..keys.len() - 1).filter(|i| same(*i) || keys[*i].curve == Curve::Hold) {
+        let length = keys[i + 1].time - keys[i].time.max(Time::ZERO);
+        let around = if i <= first { Time::ZERO } else { (keys[i].time - keys[first].time + keys[keys.len() - 1].time - keys[i + 1].time).max(after) };
+        let room = length - around.max(least);
+        if room >= Time::ZERO && best.is_none_or(|b| length > b.0) {
+            best = Some((length, i + 1, room));
+        }
+    }
+    best.map(|(_, tail, room)| (tail, room))
+}
+
+/// The velocity points move with the edges of the clips trimmed between `before` and `p`
+/// ([`moved_with_edges`]). The clip keeps the frame of the edge that did not move, its sound stays
+/// in sync. A curve laid on the beat stays there ([`beats::carries`](crate::beats::carries)).
 pub fn ramps_follow_edges(before: &Project, p: &mut Project) {
     let videos = p.video_tracks.iter().flat_map(|t| &t.events).filter(|e| e.velocity.is_some()).map(|e| e.id);
     let sounds = p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.velocity.is_some()).map(|e| e.id);
@@ -429,7 +478,7 @@ pub fn ramps_follow_edges(before: &Project, p: &mut Project) {
             .map(|a| (a.id, a.start, a.source_time(s1 - a.start).seconds()))
             .collect();
 
-        let curve = old.stretched(len1.seconds() / len0.seconds());
+        let curve = moved_with_edges(old, len0, len1, p.settings.frame_rate.frame_duration());
         if let Some(v) = velocity_mut(p, id) {
             *v = Some(curve.clone());
         }
@@ -1936,7 +1985,7 @@ mod tests {
         let (v, a) = av_pair(&mut p, &rt, clock, tone, 2.0, 8.0);
         audio_event_mut(&mut p, a).unwrap().media = clock;
         let e = video_event_mut(&mut p, v).unwrap();
-        (e.take_offset, e.velocity) = (s(3.0), Some(Envelope::from_keys([(0.0, 2.0), (2.0, 0.5), (6.0, 0.5), (8.0, 3.0)].map(|(t, v)| Keyframe::at(t, v, Curve::Smooth)))));
+        (e.take_offset, e.velocity) = (s(3.0), Some(Envelope::from_keys([(0.0, 2.0), (1.0, 0.5), (7.0, 0.5), (8.0, 3.0)].map(|(t, v)| Keyframe::at(t, v, Curve::Smooth)))));
         audio_event_mut(&mut p, a).unwrap().take_offset = s(3.0);
         follow_pictures(&mut p);
         let frame = s(1.0 / 30.0);
@@ -1953,27 +2002,28 @@ mod tests {
             assert!(after.validate().is_ok());
             after
         };
-        // The start pulled to the right: every point is still there, the last frame too.
-        let half = trimmed(&p, &|p| trim_start(p, v, s(6.0), frame));
-        assert_eq!(points(&half), [0.0, 1.0, 3.0, 4.0]);
+        // The start pulled to the right: the points go with it, as far from one another; those of the
+        // end stay on it. The last frame stays too.
+        let half = trimmed(&p, &|p| trim_start(p, v, s(4.0), frame));
+        assert_eq!(points(&half), [0.0, 1.0, 5.0, 6.0]);
         assert!((ends(&half).1 - ends(&p).1).abs() < 1e-6 && ends(&half).0 > ends(&p).0);
         // Back where it was: as before.
         let back = trimmed(&half, &|p| trim_start(p, v, s(2.0), frame));
         assert_eq!(points(&back), points(&p));
         assert!((ends(&back).0 - ends(&p).0).abs() < 1e-6);
         // The end: the first frame stays.
-        let short = trimmed(&p, &|p| trim_end(p, v, s(4.0), frame));
-        assert_eq!(points(&short), [0.0, 0.5, 1.5, 2.0]);
+        let short = trimmed(&p, &|p| trim_end(p, v, s(8.0), frame));
+        assert_eq!(points(&short), [0.0, 1.0, 5.0, 6.0]);
         assert!((ends(&short).0 - 3.0).abs() < 1e-6);
         // Rippling, the start stays in place on the timeline, but it is the start that is trimmed.
-        let ripple = trimmed(&p, &|p| trim_start_ripple(p, v, s(6.0), frame, Ripple::Tracks));
+        let ripple = trimmed(&p, &|p| trim_start_ripple(p, v, s(4.0), frame, Ripple::Tracks));
         assert_eq!((points(&ripple), video_event(&ripple, v).unwrap().start), (points(&half), s(2.0)));
         assert!((ends(&ripple).1 - ends(&p).1).abs() < 1e-6);
         // Moved or stretched: nothing to do.
         let moved = trimmed(&p, &|p| move_by(p, &[v], s(1.0)));
         assert_eq!(points(&moved), points(&p));
         let stretched = trimmed(&p, &|p| stretch(p, v, false, s(18.0), frame));
-        assert_eq!(points(&stretched), [0.0, 4.0, 12.0, 16.0]);
+        assert_eq!(points(&stretched), [0.0, 2.0, 14.0, 16.0]);
         // A sound alone has its own points.
         let mut alone = p.clone();
         for id in [v, a] {
@@ -1984,9 +2034,43 @@ mod tests {
             }
         }
         let mut after = alone.clone();
-        trim_start(&mut after, a, s(6.0), frame);
+        trim_start(&mut after, a, s(4.0), frame);
         ramps_follow_edges(&alone, &mut after);
-        assert_eq!(velocity(&after, a).unwrap().keys().iter().map(|k| k.time).collect::<Vec<_>>(), [0.0, 1.0, 3.0, 4.0].map(s));
+        assert_eq!(velocity(&after, a).unwrap().keys().iter().map(|k| k.time).collect::<Vec<_>>(), [0.0, 1.0, 5.0, 6.0].map(s));
+    }
+
+    #[test]
+    fn velocity_points_keep_their_spacing() {
+        let frame = s(1.0 / 30.0);
+        let curve = |points: &[(f64, f64)]| Envelope::from_keys(points.iter().map(|(t, v)| Keyframe::at(*t, *v, Curve::Smooth)));
+        let to = |points: &[(f64, f64)], from: f64, to: f64| moved_with_edges(&curve(points), s(from), s(to), frame).keys().iter().map(|k| (k.time.seconds() * 1e6).round() / 1e6).collect::<Vec<_>>();
+        // Hits at the start, then a steady speed: as they were, however short the clip gets, and
+        // however long it gets again.
+        let hits = [(0.0, 3.0), (0.2, 0.5), (0.7, 0.5), (0.8, 2.0), (1.1, 1.0)];
+        let times = hits.map(|h| h.0);
+        for (from, length) in [(10.0, 4.0), (10.0, 1.1), (10.0, 0.75), (0.75, 10.0), (1.1, 10.0)] {
+            assert_eq!(to(&hits, from, length), times, "{from} to {length}");
+        }
+        // A point that holds the speed up to the end stays on the end.
+        let held = [&hits[..], &[(10.0, 1.0)]].concat();
+        assert_eq!(to(&held, 10.0, 4.0), [&times[..], &[4.0]].concat());
+        assert_eq!(to(&held, 10.0, 0.5), [&times[..], &[1.133333]].concat());
+        // A ramp that the end reaches goes with it, the steady speed before it gives way…
+        let late = [(0.0, 1.0), (6.0, 1.0), (7.0, 4.0), (7.5, 4.0), (8.0, 0.5)];
+        assert_eq!(to(&late, 10.0, 9.0), late.map(|k| k.0));
+        assert_eq!(to(&late, 10.0, 5.0), [0.0, 3.0, 4.0, 4.5, 5.0]);
+        assert_eq!(to(&late, 10.0, 1.0)[2..], [1.033333, 1.533333, 2.033333]);
+        assert_eq!(to(&late, 8.0, 11.0), [0.0, 9.0, 10.0, 10.5, 11.0]);
+        // …between two ramps too, as long as it lasts longer than they do.
+        let both = [(0.0, 3.0), (0.5, 1.0), (7.0, 1.0), (8.0, 3.0)];
+        assert_eq!(to(&both, 8.0, 5.0), [0.0, 0.5, 4.0, 5.0]);
+        assert_eq!(to(&both, 8.0, 2.0), [0.0, 0.5, 2.0, 3.0]);
+        // Steady before the first point: that is where they go.
+        assert_eq!(to(&[(6.0, 1.0), (7.0, 4.0)], 10.0, 5.0), [4.0, 5.0]);
+        // One ramp over the whole clip: it is cut.
+        assert_eq!(to(&[(0.0, 1.0), (8.0, 4.0)], 8.0, 5.0), [0.0, 8.0]);
+        // One speed for the whole clip: nothing to move.
+        assert_eq!(to(&[(0.0, 2.0)], 10.0, 5.0), [0.0]);
     }
 
     #[test]

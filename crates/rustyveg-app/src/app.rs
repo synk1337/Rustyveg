@@ -990,6 +990,18 @@ impl App {
                     if let Some(preset) = rveg_engine::speed::preset(v) {
                         let ids = self.st.selection.clone();
                         crate::rhythm::ramp_selection(&mut self.st, &ids, preset);
+                    } else {
+                        // Its own points: ramp:0=2,0.4=0.5… (seconds in the clip, speed).
+                        let point = |x: &str| x.split_once('=').and_then(|(t, v)| Some((t.parse().ok()?, v.parse().ok()?)));
+                        let keys: Vec<(f64, f64)> = v.split(',').filter_map(point).collect();
+                        let curve = rveg_core::Envelope::from_keys(keys.into_iter().map(|(t, v)| rveg_core::Keyframe::at(t, v, rveg_core::Curve::Smooth)));
+                        for id in self.st.selection.clone() {
+                            self.st.doc.edit("Velocity", |p| {
+                                if let Some(v) = edit::velocity_mut(p, id) {
+                                    *v = Some(curve.clone());
+                                }
+                            });
+                        }
                     }
                 }
                 "cutbeat" | "laybeat" => {
