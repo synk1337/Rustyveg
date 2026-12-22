@@ -177,9 +177,18 @@ msgstr "> 你好，世界"
 msgid "A blend of the two nearest frames: smoother, but with double images"
 msgstr "最近两帧的混合：更流畅，但有重影"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "A camera move on {n} clip"
+msgid_plural "Camera moves on {n} clips, a different one each"
+msgstr[0] "已为 {n} 个片段分别应用不同的运镜"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "片段的平移/裁剪、特效和调色：单击其右上角的图标（“平移/裁剪”“特效”“颜色”面板）"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "A different move for each"
+msgstr "每个片段使用不同的运镜"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A face, a license plate: the effect inside only (blur, pixelate…)"
@@ -240,6 +249,10 @@ msgstr "如喷气机般扫动的效果。"
 #: crates/rveg-audio/src/presets.rs
 msgid "A swirling, sweeping tone."
 msgstr "旋转扫动的音色。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "A window appears on the picture: place it over a face or an object, then track it. The frame goes with it, whatever its size and its keyframes."
+msgstr "画面上会出现一个窗口：把它放在人脸或物体上，然后跟踪。无论取景框的大小和关键帧如何，它都会随之移动。"
 
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
@@ -627,6 +640,10 @@ msgstr "动画速度"
 msgid "Another part of the picture"
 msgstr "画面的其他部分"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Another part of the picture on each beat: details of a photo"
+msgstr "每拍切换到画面的另一部分：展示照片细节"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Another variation"
 msgstr "换一个变体"
@@ -683,6 +700,10 @@ msgstr "区域"
 msgid "Area {number}"
 msgstr "区域 {number}"
 
+#: crates/rustyveg-app/src/reframe.rs
+msgid "Around the picture, itself enlarged and blurred: for a phone video in a wide project"
+msgstr "在画面四周显示放大并模糊的同一画面：适合横向项目中的手机视频"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Around the pivot"
 msgstr "围绕轴心"
@@ -694,6 +715,10 @@ msgstr "艺术"
 #: crates/rustyveg-app/src/update.rs
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr "向 GitHub 查询是否有新版本（不发送任何其他数据）"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "At an even pace"
+msgstr "匀速"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
@@ -823,6 +848,10 @@ msgstr "返回常规编辑工具"
 msgid "Back to the default settings"
 msgstr "恢复默认设置"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Back to the frame the clip had before"
+msgstr "恢复片段之前的取景框"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "Back to the previous layout"
 msgstr "返回上一个布局"
@@ -855,9 +884,17 @@ msgstr "带通"
 msgid "Barn doors"
 msgstr "双开门"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Bars"
+msgstr "黑边"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Bars start 1 beat later"
 msgstr "小节起点后移 1 拍"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Bars, motion blur, flips"
+msgstr "黑边、动态模糊、翻转"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Bass boost"
@@ -1023,7 +1060,7 @@ msgstr "蓝幕"
 msgid "Blueprint"
 msgstr "蓝图"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
 msgstr "模糊"
 
@@ -1042,6 +1079,14 @@ msgstr "模糊出场"
 #: crates/rveg-video/src/fx.rs
 msgid "Blur the background"
 msgstr "模糊背景"
+
+#: crates/rustyveg-app/src/reframe.rs
+msgid "Blurred bars"
+msgstr "模糊黑边"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Blurred picture"
+msgstr "模糊画面"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Boing"
@@ -1155,6 +1200,10 @@ msgstr "突发新闻：这条滚动字幕在片段期间横穿屏幕"
 msgid "Breathe"
 msgstr "呼吸"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Breathing"
+msgstr "呼吸"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Bright"
 msgstr "明亮"
@@ -1247,6 +1296,10 @@ msgstr "电影感"
 msgid "CPU"
 msgstr "CPU"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Calm, then a sudden zoom in the middle of the clip"
+msgstr "先平稳，然后在片段中间突然推近"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Calm, then rushes out: to lead into a cut"
 msgstr "先平稳，后猛然加速：用于引入剪切点"
@@ -1258,6 +1311,14 @@ msgstr "摄像机 LUT（log → Rec.709）或创意风格"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Camera LUT: then set the color space to Rec.709"
 msgstr "摄像机 LUT：随后将色彩空间设为 Rec.709"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Camera move"
+msgstr "运镜"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Camera moves"
+msgstr "运镜"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Camera shutter"
@@ -1370,6 +1431,10 @@ msgstr "中心 Y"
 #: crates/rveg-video/src/generate.rs
 msgid "Center glow"
 msgstr "中心辉光"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Center it"
+msgstr "居中"
 
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Center of “{name}”: drag it. Double-click: back to the middle"
@@ -1657,9 +1722,17 @@ msgstr "关闭项目"
 msgid "Close this media"
 msgstr "关闭此媒体"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Close-up, wide shot, close-up: one change per beat, as if there were two cameras"
+msgstr "特写、全景、特写：每拍切换一次，如同两台摄像机"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Closed hi-hat"
 msgstr "闭合踩镲"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Closer and closer"
+msgstr "越来越近"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Closing doors"
@@ -1705,7 +1778,7 @@ msgstr "冷绿色调，色彩柔和，对比强烈。"
 msgid "Cold, clear light, restrained colors."
 msgstr "清冷明亮的光线，色彩克制。"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Color"
 msgstr "颜色"
 
@@ -2045,6 +2118,10 @@ msgstr "覆盖方式"
 msgid "Crash cymbal"
 msgstr "强音镲"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Crash zoom"
+msgstr "急推"
+
 #: crates/rveg-video/src/title.rs
 msgid "Crawl (to the left)"
 msgstr "横向滚动（向左）"
@@ -2061,7 +2138,7 @@ msgstr "清晰细节"
 msgid "Crop"
 msgstr "裁剪"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Crop to remove the bars"
 msgstr "裁剪以去除黑边"
 
@@ -2216,6 +2293,14 @@ msgstr "暗色"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Dark drone"
 msgstr "阴暗低鸣"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Darkness"
+msgstr "变暗"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Dashes from one side to the other on each beat"
+msgstr "每拍从一侧飞快甩到另一侧"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Day for night"
@@ -2725,6 +2810,10 @@ msgstr "梦幻模糊"
 msgid "Dreamy bokeh"
 msgstr "梦幻散景"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Drift"
+msgstr "漂移"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Drifting smoke"
 msgstr "飘散的烟雾"
@@ -3101,7 +3190,7 @@ msgstr "所选视频轨道（或所有视频轨道）的所有剪切点和重叠
 msgid "Every effect is shown on the clip it would go on, at the timeline cursor"
 msgstr "每个特效都显示在它将应用到的片段上，取时间线光标处的画面"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Every keyframe and option removed: the default frame"
 msgstr "移除所有关键帧和选项：默认取景框"
 
@@ -3333,6 +3422,10 @@ msgstr "快速收尾"
 msgid "Fast middle"
 msgstr "中段加速"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Fast moves leave a trail, as with a real camera"
+msgstr "快速运动会像真实摄像机一样留下拖影"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Fast spin"
 msgstr "快速旋转"
@@ -3394,7 +3487,7 @@ msgstr "文件已替换：片段位置保持不变"
 msgid "Fill"
 msgstr "填充"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Fill output"
 msgstr "填充输出"
 
@@ -3514,7 +3607,7 @@ msgstr "鱼眼"
 msgid "Fit"
 msgstr "适配"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Fit to output"
 msgstr "适合输出"
 
@@ -3550,7 +3643,7 @@ msgstr "闪烁霓虹"
 msgid "Flip"
 msgstr "翻转"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Flip horizontally"
 msgstr "水平翻转"
 
@@ -3566,7 +3659,7 @@ msgstr "翻转出场"
 msgid "Flip up"
 msgstr "向上翻转"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Flip vertically"
 msgstr "垂直翻转"
 
@@ -3606,6 +3699,10 @@ msgstr "对焦入场"
 msgid "Folder of sounds"
 msgstr "声音文件夹"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Follow a subject"
+msgstr "跟随主体"
+
 #: crates/rveg-video/src/repair.rs
 msgid "Follow the motion"
 msgstr "跟随运动"
@@ -3639,7 +3736,7 @@ msgstr "顺序"
 msgid "Four colors (CMYK)"
 msgstr "四色 (CMYK)"
 
-#: crates/rveg-video/src/generate.rs
+#: crates/rveg-engine/src/moves.rs crates/rveg-video/src/generate.rs
 msgid "Four corners"
 msgstr "四角"
 
@@ -3695,13 +3792,33 @@ msgstr "从黑场"
 msgid "From black with a transition: drag one here from the “Transitions” panel"
 msgstr "带转场从黑场开始：从“转场”面板拖一个到此处"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "From bottom to top; a tall picture is climbed whole"
+msgstr "从下到上；高图会完整掠过"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "From left to right; a panorama is crossed from one end to the other"
+msgstr "从左到右；全景图会从一端移到另一端"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "From right to left; a panorama is crossed from one end to the other"
+msgstr "从右到左；全景图会从一端移到另一端"
+
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "From the center"
 msgstr "从中心"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "From the cursor to the end, then to the start (Esc stops)"
+msgstr "从光标到结尾，再到开头（Esc 停止）"
+
 #: crates/rveg-video/src/title.rs
 msgid "From the edges"
 msgstr "从两端"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "From top to bottom; a tall picture is gone down whole"
+msgstr "从上到下；高图会完整掠过"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
@@ -3818,6 +3935,14 @@ msgstr "缓入缓出（视频默认）"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Gentle start and finish (default)"
 msgstr "缓入缓出（默认）"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Gets closer while going from one corner to the other: for photos"
+msgstr "从一角移到另一角并逐渐靠近：适合照片"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Gets closer, slowly, from the start of the clip to its end"
+msgstr "从片段开头到结尾缓慢靠近"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Ghost"
@@ -4123,6 +4248,10 @@ msgstr "半调网点"
 msgid "Hand color"
 msgstr "指针颜色"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Handheld"
+msgstr "手持"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Handheld camera"
 msgstr "手持摄影"
@@ -4310,6 +4439,18 @@ msgstr "同时处理热点和坏点"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
 msgstr "将鼠标悬停在特效上即可在预览中查看。将其拖到片段、轨道头或轨道之外(视频输出)。右键：更多。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "How calm the frame is: at 0, it is glued to the subject"
+msgstr "取景框的平稳程度：为 0 时紧贴主体"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "How far the moves go"
+msgstr "运镜的幅度"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
+msgstr "取景框移动时快门开启的时长：0% 清晰，50% 如同电影摄影机"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
@@ -4623,6 +4764,10 @@ msgstr "向前微移（修剪时：右边缘）"
 msgid "Jump"
 msgstr "跳跃"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Jumps closer on each beat, then moves back"
+msgstr "每拍猛然靠近，然后退回"
+
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
 msgid "Kaleidoscope"
 msgstr "万花筒"
@@ -4634,6 +4779,10 @@ msgstr "卡拉OK"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Keep a part"
 msgstr "保留选段"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Keep its size"
+msgstr "保持大小"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Keep one color"
@@ -4775,6 +4924,10 @@ msgstr "LUT 位置"
 msgid "LUT_3D_SIZE or LUT_1D_SIZE missing"
 msgstr "缺少 LUT_3D_SIZE 或 LUT_1D_SIZE"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Landing"
+msgstr "落定"
+
 #: crates/rveg-video/src/generator.rs
 msgid "Landscape (test photo)"
 msgstr "风景（测试照片）"
@@ -4846,6 +4999,10 @@ msgstr "图层"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Layouts"
 msgstr "布局"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Leans to one side on a beat, to the other on the next"
+msgstr "这一拍倾向一侧，下一拍倾向另一侧"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Leave keyboard trimming (also Esc)"
@@ -5502,7 +5659,7 @@ msgstr "微缩景观"
 msgid "Minimize / restore tracks"
 msgstr "最小化 / 恢复轨道"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs
 msgid "Mirror"
 msgstr "镜像"
 
@@ -5582,7 +5739,7 @@ msgstr "马赛克"
 msgid "Motion"
 msgstr "运动"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Motion blur"
 msgstr "运动模糊"
 
@@ -5666,6 +5823,10 @@ msgstr "运动速度"
 msgid "Moves"
 msgstr "单位"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Moves back fast, then settles: to come out of a cut"
+msgstr "快速后退再稳住：适合剪切之后"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Moving checkerboard"
 msgstr "移动棋盘格"
@@ -5729,6 +5890,10 @@ msgstr "名称"
 #: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "预设名称："
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Near and far"
+msgstr "远近切换"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Nearest beat"
@@ -6174,7 +6339,7 @@ msgstr "在每个所选视频片段的两端：其剪切点和重叠处，以及
 msgid "On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"
 msgstr "在所选视频片段的两端，或在光标处。右键单击转场可将其设为默认"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "On the beat"
 msgstr "按节拍"
 
@@ -6210,6 +6375,14 @@ msgstr "对整个画面再做一层校正"
 msgid "One side of the frame, with a soft transition: the effect on the arrow side"
 msgstr "画面的一侧，带柔和过渡：效果位于箭头一侧"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "One side, then the other"
+msgstr "一侧到另一侧"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "One step closer on each beat, then back after four"
+msgstr "每拍靠近一步，四拍后返回"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Only solo tracks play (video and audio separately)"
 msgstr "仅播放独奏轨道（视频和音频分开计算）"
@@ -6238,7 +6411,7 @@ msgstr "不透明度包络线\tV"
 msgid "Opacity: {value}%"
 msgstr "不透明度：{value}%"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/reframe.rs
 msgid "Open Pan/Crop…"
 msgstr "打开平移/裁剪…"
 
@@ -6295,6 +6468,10 @@ msgstr "打开…"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Optical flow (smooth slow motion)"
 msgstr "光流（流畅慢动作）"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Options"
+msgstr "选项"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Or press Delete"
@@ -6380,6 +6557,10 @@ msgstr "输出：{hdr}，Rec.2020，10 位"
 msgid "Over how long the camera's motion is smoothed: longer is steadier, shorter follows the moves more closely"
 msgstr "摄像机运动平滑的时长：越长越稳定，越短越贴近原有运动"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Over the clip"
+msgstr "贯穿片段"
+
 #: crates/rveg-video/src/generate.rs
 msgid "Over the picture"
 msgstr "画面上方"
@@ -6436,6 +6617,10 @@ msgstr "声像包络线\tP"
 msgid "Pan envelope (video: that of its audio)"
 msgstr "声像包络线（视频：其音频的声像）"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Pan left"
+msgstr "左移"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Pan of the video's audio\tP"
 msgstr "视频音频的声像\tP"
@@ -6448,7 +6633,11 @@ msgstr "视频音频的声像已隐藏（轨道 {tracks}）  ·  拖动橙色线
 msgid "Pan of the video's audio shown (track {tracks})  ·  drag the orange line: left at the top, right at the bottom"
 msgstr "视频音频的声像已显示（轨道 {tracks}）  ·  拖动橙色线：上方为左，下方为右"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rveg-engine/src/moves.rs
+msgid "Pan right"
+msgstr "右移"
+
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Pan/Crop"
 msgstr "平移/裁剪"
 
@@ -6697,6 +6886,10 @@ msgstr "请将光标放在两个视频片段之间的剪切点或重叠处，然
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Place the window over the object at the cursor, then track it forward or backward: it follows the object through the shot."
 msgstr "将窗口放在光标处的对象上，然后向前或向后跟踪：窗口会在整个镜头中跟随该对象。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Place the window over the subject at the cursor, then track it."
+msgstr "在光标处把窗口放到主体上，然后跟踪。"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Place window"
@@ -6982,6 +7175,10 @@ msgstr "项目和媒体"
 msgid "Properties"
 msgstr "属性"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Proportions"
+msgstr "比例"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Psychedelic"
 msgstr "迷幻"
@@ -6989,6 +7186,10 @@ msgstr "迷幻"
 #: crates/rveg-video/src/transition.rs
 msgid "Pull back"
 msgstr "后拉"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Pull out"
+msgstr "拉远"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Pulse"
@@ -7017,6 +7218,10 @@ msgstr "鲜明有力"
 #: crates/rveg-video/src/transition.rs
 msgid "Push"
 msgstr "推移"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Push in"
+msgstr "推近"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Push up"
@@ -7240,6 +7445,10 @@ msgstr "重新读取文件夹"
 msgid "Reading…"
 msgstr "正在读取…"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Ready-made camera moves, over the clip or on the beat"
+msgstr "现成的运镜，贯穿片段或跟随节拍"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ready-made ramps"
 msgstr "现成渐变"
@@ -7327,6 +7536,10 @@ msgstr "参考图像"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Reflection"
 msgstr "倒影"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Reframe in the preview: drag the selected clip to move it, its corners to size it, its handle to turn it (Shift: no snapping, 15° steps). Right-click: more."
+msgstr "在预览中重新取景：拖动所选片段可移动，拖动边角可缩放，拖动手柄可旋转（Shift：不吸附，按 15° 旋转）。右键：更多。"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Region  {length}"
@@ -7464,6 +7677,10 @@ msgstr "移除区域\t双击"
 msgid "Remove stabilization"
 msgstr "移除防抖"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Remove the camera move"
+msgstr "移除运镜"
+
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Remove the look (its layers)"
 msgstr "移除风格（及其图层）"
@@ -7471,6 +7688,10 @@ msgstr "移除风格（及其图层）"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Remove the media not used ({n})"
 msgstr "移除未使用的媒体（{n}）"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Remove the move"
+msgstr "移除运镜"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Remove the pan envelope"
@@ -7654,7 +7875,7 @@ msgstr "重置"
 msgid "Reset (no points)"
 msgstr "重置（无点）"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Reset Pan/Crop"
 msgstr "重置平移/裁剪"
 
@@ -8268,6 +8489,10 @@ msgstr "阴影、中间调和高光，范围可调"
 msgid "Shake"
 msgstr "抖动"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Shakes"
+msgstr "震动"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Shaky text"
 msgstr "颤抖文字"
@@ -8572,6 +8797,18 @@ msgstr "每拍慢动作，中间快速"
 msgid "Slow motion, a burst of speed, slow motion again"
 msgstr "慢动作，突然加速，再次慢动作"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Slow moves in turn: brings a series of photos to life"
+msgstr "依次使用缓慢的运镜：让一组照片活起来"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Slow roll"
+msgstr "缓慢倾斜"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Small natural movements, as if the camera were held by hand: brings a still picture to life"
+msgstr "如同手持摄像机的细微自然晃动：让静态画面活起来"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Small room"
 msgstr "小房间"
@@ -8600,6 +8837,10 @@ msgstr "让慢动作更流畅"
 msgid "Smoothing"
 msgstr "平滑"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Smoothness"
+msgstr "平滑度"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Snapping"
 msgstr "吸附"
@@ -8627,6 +8868,10 @@ msgstr "军鼓"
 #: crates/rveg-video/src/particles.rs
 msgid "Snow"
 msgstr "雪"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "So that the picture in front stands out"
+msgstr "让前面的画面更突出"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Soft"
@@ -8968,6 +9213,10 @@ msgstr "区域开头（无区域时为视图开头）"
 msgid "Start point"
 msgstr "起点"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Starts close and moves back to show everything"
+msgstr "从近处开始，后退显示全貌"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Starts fast and ends in slow motion"
 msgstr "快速开始，慢动作结束"
@@ -8975,6 +9224,14 @@ msgstr "快速开始，慢动作结束"
 #: crates/rveg-engine/src/speed.rs
 msgid "Starts in slow motion and ends fast"
 msgstr "慢动作开始，快速结束"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Stay in the picture"
+msgstr "保持在画面内"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Stays on the left half, then goes to the right half: two people, two places"
+msgstr "先停在左半边，再移到右半边：两个人、两个地点"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Steadies a shaky camera: the clip is analyzed once, then its motion is smoothed, with a slight zoom that hides the edges."
@@ -9024,6 +9281,10 @@ msgstr "停止（返回起点）"
 msgid "Stop and return to where playback started (Esc)"
 msgstr "停止并返回播放开始处（Esc）"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Stop following"
+msgstr "停止跟随"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Stop listening"
 msgstr "停止试听"
@@ -9044,7 +9305,7 @@ msgstr "停止跟踪（Esc）：保留已跟踪的帧"
 msgid "Storm"
 msgstr "暴风雨"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Straighten (0°)"
 msgstr "摆正（0°）"
 
@@ -9052,7 +9313,7 @@ msgstr "摆正（0°）"
 msgid "Stream"
 msgstr "溪流"
 
-#: crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "强度"
 
@@ -9196,7 +9457,11 @@ msgstr "向上交换"
 msgid "Sway in 3D"
 msgstr "3D 摇摆"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
+#: crates/rveg-engine/src/moves.rs
+msgid "Swells softly on each beat"
+msgstr "每拍柔和地鼓起"
+
+#: crates/rveg-engine/src/moves.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
 msgid "Swing"
 msgstr "摇摆"
 
@@ -9324,6 +9589,10 @@ msgstr "节拍减慢一半"
 msgid "The blacks (white doesn't move)"
 msgstr "黑色（白色不变）"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "The camera is shaken on each beat, then calms down"
+msgstr "每拍震动一下，然后平静下来"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The camera moving forward and back"
 msgstr "摄像机前后移动"
@@ -9377,12 +9646,24 @@ msgid "The final image, all tracks included"
 msgstr "最终图像，包含所有轨道"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
+msgstr "取景框也会缩放：主体靠近或远离时大小保持不变"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame at the cursor for the whole clip"
 msgstr "将光标处的取景框用于整个片段"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
 msgstr "跟随运动生成的最近两帧之间的帧：流畅的慢动作；运动无法解释之处使用最近的帧。计算较慢"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame follows a face or an object"
+msgstr "取景框跟随人脸或物体"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame stops at the edges of the picture: never any bars"
+msgstr "取景框停在画面边缘：绝不出现黑边"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the media"
@@ -9456,6 +9737,18 @@ msgstr "旧片段滑出"
 msgid "The outside of the window"
 msgstr "窗口外部"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "The picture always fills the frame: a photo or a clip of other proportions is cropped. Otherwise, the move starts from the frame as it is, bars included."
+msgstr "画面始终填满：其他比例的照片或片段会被裁剪。否则，运镜从当前取景框开始，包括黑边。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The picture grows as fast at the end as at the start. Otherwise, the size of the frame changes evenly, and a zoom in seems to speed up."
+msgstr "画面在结尾与开头以同样的速度放大。否则取景框的大小均匀变化，推近看起来会越来越快。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The picture itself, enlarged and blurred: for a phone video in a wide project"
+msgstr "放大并模糊的同一画面：适合横向项目中的手机视频"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "The picture stops for a moment in the middle, then goes on"
 msgstr "画面在中间短暂停住，然后继续"
@@ -9463,6 +9756,10 @@ msgstr "画面在中间短暂停住，然后继续"
 #: crates/rveg-engine/src/speed.rs
 msgid "The picture stops on each beat, then catches up"
 msgstr "画面在每拍停住，然后追上进度"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "The picture turns slowly from one side to the other"
+msgstr "画面从一侧缓慢倾斜到另一侧"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."
@@ -9516,6 +9813,10 @@ msgstr "声音在左右之间来回移动。"
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
 msgstr "调整速度，使片段经过与之前相同的素材部分：位置和剪切点保持不变，也不会缺少画面。否则速度与渐变完全一致。"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The subject in the middle of the frame, all along. To place it elsewhere, move the frame."
+msgstr "主体始终位于取景框中央。若要放在别处，请移动取景框。"
+
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
 msgstr "周围内容"
@@ -9528,6 +9829,10 @@ msgstr "片段上的长线标出每小节的第一拍"
 msgid "The tempo varies: {n} beat, followed one by one."
 msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] "速度有变化：逐一跟踪了 {n} 个拍点。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The tracks beneath, or black"
+msgstr "下方轨道，或黑色"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -9545,7 +9850,7 @@ msgstr "整个画面"
 msgid "The whole picture, after the tracks"
 msgstr "整个画面，在各轨道之后"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "The whole source visible, with bars if needed"
 msgstr "素材全部可见，必要时加黑边"
 
@@ -9680,6 +9985,14 @@ msgstr "从中心展开的瓷砖"
 #: crates/rveg-video/src/transform.rs
 msgid "Tilt"
 msgstr "倾斜"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Tilt down"
+msgstr "下移"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Tilt up"
+msgstr "上移"
 
 #: crates/rveg-video/src/optics.rs
 msgid "Tilt-shift"
@@ -9884,6 +10197,10 @@ msgstr "向后跟踪一帧"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Track one frame forward"
 msgstr "向前跟踪一帧"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Track the whole clip"
+msgstr "跟踪整个片段"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Track volume"
@@ -10512,6 +10829,14 @@ msgstr "字重"
 msgid "Wet level"
 msgstr "湿声电平"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "What shows around the picture, where it does not fill the frame"
+msgstr "画面未填满时四周显示的内容"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "What shows of the picture: move, size and turn the frame on it"
+msgstr "画面中显示的部分：在其上移动、缩放和旋转取景框"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
 msgstr "图层读取的内容"
@@ -10543,6 +10868,10 @@ msgstr "向右甩镜"
 #: crates/rveg-video/src/transition.rs
 msgid "Whip pan up"
 msgstr "向上甩镜"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Whips"
+msgstr "甩镜"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Whirlpool"
@@ -10653,6 +10982,10 @@ msgstr "擦除出场"
 msgid "With audio"
 msgstr "含音频"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Without bars"
+msgstr "无黑边"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Without sound"
 msgstr "无声音"
@@ -10697,7 +11030,7 @@ msgstr "斑马纹"
 msgid "Zebras (clipped highlights)"
 msgstr "斑马纹（溢出的高光）"
 
-#: crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Zoom"
 msgstr "缩放"
 
@@ -10708,6 +11041,10 @@ msgstr "缩放 100%"
 #: crates/rveg-video/src/optics.rs
 msgid "Zoom blur"
 msgstr "缩放模糊"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Zoom hits"
+msgstr "节拍缩放"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Zoom in"
@@ -11049,7 +11386,7 @@ msgstr "读取安装程序：{error}"
 msgid "right-click: change"
 msgstr "右键单击：切换"
 
-#: crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs
 msgid "s"
 msgstr "秒"
 
@@ -11232,7 +11569,7 @@ msgstr "已写入 {file}"
 msgid "wrote {file} ({size} KB)"
 msgstr "已写入 {file}（{size} KB）"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "zoom {value}%"
 msgstr "缩放 {value}%"
 
@@ -11764,7 +12101,7 @@ msgstr "“{name}”是默认转场：按 T 添加"
 msgid "“{name}” kept: it is under its media, ready to be placed"
 msgstr "已保留“{name}”：位于其媒体下方，随时可放置"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "“{name}” on {n} clip"
 msgid_plural "“{name}” on {n} clips"
 msgstr[0] "已将“{name}”应用于 {n} 个片段"
@@ -11804,6 +12141,11 @@ msgstr "“{text}”：请输入时间码（00:01:30:12）或秒数（90.5）"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "−1: full left · 0: center · 1: full right"
 msgstr "−1：最左 · 0：居中 · 1：最右"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "bars"
+msgid "Empty"
+msgstr "空"
 
 #: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"
@@ -11964,6 +12306,16 @@ msgstr "图层叠在画面上，透过其透明部分"
 msgctxt "blend mode"
 msgid "Vivid light"
 msgstr "亮光"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "camera"
+msgid "Follow"
+msgstr "跟随"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "camera"
+msgid "Moves"
+msgstr "运镜"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgctxt "color wheel"
@@ -12170,6 +12522,11 @@ msgctxt "menu"
 msgid "Window"
 msgstr "窗口"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "pan/crop"
+msgid "Frame"
+msgstr "取景框"
+
 #: crates/rveg-engine/src/edit.rs
 msgctxt "ripple editing"
 msgid "Off"
@@ -12190,7 +12547,7 @@ msgctxt "sounds"
 msgid "All"
 msgstr "全部"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"
@@ -12225,7 +12582,7 @@ msgctxt "vectorscope"
 msgid "Yl"
 msgstr "Yl"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgctxt "verb"
 msgid "Center"
 msgstr "居中"

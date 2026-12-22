@@ -168,9 +168,18 @@ msgstr "> こんにちは、世界"
 msgid "A blend of the two nearest frames: smoother, but with double images"
 msgstr "近い2枚のフレームのブレンド：なめらかだが二重像が出る"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "A camera move on {n} clip"
+msgid_plural "Camera moves on {n} clips, a different one each"
+msgstr[0] "{n} 個のクリップにそれぞれ違うカメラの動きを付けました"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "クリップのパン/クロップ、エフェクト、カラーグレーディング：右上のアイコンから（「パン/クロップ」「エフェクト」「カラー」パネル）"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "A different move for each"
+msgstr "それぞれに違う動き"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A face, a license plate: the effect inside only (blur, pixelate…)"
@@ -231,6 +240,10 @@ msgstr "ジェット機のようなうねる効果。"
 #: crates/rveg-audio/src/presets.rs
 msgid "A swirling, sweeping tone."
 msgstr "渦を巻くようにうねる音。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "A window appears on the picture: place it over a face or an object, then track it. The frame goes with it, whatever its size and its keyframes."
+msgstr "映像にウィンドウが表示されます。顔や物に重ねてトラッキングしてください。フレームは、大きさやキーフレームに関係なく追従します。"
 
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
@@ -618,6 +631,10 @@ msgstr "アニメーションの速さ"
 msgid "Another part of the picture"
 msgstr "画像の別の部分"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Another part of the picture on each beat: details of a photo"
+msgstr "1 拍ごとに映像の別の部分へ：写真の細部に"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Another variation"
 msgstr "別のバリエーション"
@@ -674,6 +691,10 @@ msgstr "エリア"
 msgid "Area {number}"
 msgstr "エリア {number}"
 
+#: crates/rustyveg-app/src/reframe.rs
+msgid "Around the picture, itself enlarged and blurred: for a phone video in a wide project"
+msgstr "映像の周りに、拡大してぼかした同じ映像を表示：横長プロジェクトのスマホ動画に"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Around the pivot"
 msgstr "ピボットを中心に"
@@ -685,6 +706,10 @@ msgstr "アート"
 #: crates/rustyveg-app/src/update.rs
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr "新しいバージョンがあるか GitHub に問い合わせます（その他のデータは送信されません）"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "At an even pace"
+msgstr "一定の速さで"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
@@ -814,6 +839,10 @@ msgstr "通常編集ツールに戻る"
 msgid "Back to the default settings"
 msgstr "既定の設定に戻す"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Back to the frame the clip had before"
+msgstr "クリップの元のフレームに戻す"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "Back to the previous layout"
 msgstr "前のレイアウトに戻す"
@@ -846,9 +875,17 @@ msgstr "バンドパス"
 msgid "Barn doors"
 msgstr "観音開き"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Bars"
+msgstr "帯"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Bars start 1 beat later"
 msgstr "小節の頭を 1 拍後ろへ"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Bars, motion blur, flips"
+msgstr "帯、モーションブラー、反転"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Bass boost"
@@ -1014,7 +1051,7 @@ msgstr "ブルーバック"
 msgid "Blueprint"
 msgstr "青写真"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
 msgstr "ブラー"
 
@@ -1033,6 +1070,14 @@ msgstr "ぼかしアウト"
 #: crates/rveg-video/src/fx.rs
 msgid "Blur the background"
 msgstr "背景をぼかす"
+
+#: crates/rustyveg-app/src/reframe.rs
+msgid "Blurred bars"
+msgstr "帯をぼかす"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Blurred picture"
+msgstr "ぼかした映像"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Boing"
@@ -1146,6 +1191,10 @@ msgstr "速報：このテロップはクリップの間に画面を横切りま
 msgid "Breathe"
 msgstr "呼吸"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Breathing"
+msgstr "呼吸"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Bright"
 msgstr "明るい"
@@ -1238,6 +1287,10 @@ msgstr "シネマ"
 msgid "CPU"
 msgstr "CPU"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Calm, then a sudden zoom in the middle of the clip"
+msgstr "静かに始まり、クリップの中央で急にズーム"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Calm, then rushes out: to lead into a cut"
 msgstr "静かに始まり、最後に一気に加速：カットへのつなぎに"
@@ -1249,6 +1302,14 @@ msgstr "カメラ LUT（Log → Rec.709）またはクリエイティブルッ�
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Camera LUT: then set the color space to Rec.709"
 msgstr "カメラ LUT：適用後、色空間を Rec.709 に設定してください"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Camera move"
+msgstr "カメラの動き"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Camera moves"
+msgstr "カメラの動き"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Camera shutter"
@@ -1361,6 +1422,10 @@ msgstr "中心 Y"
 #: crates/rveg-video/src/generate.rs
 msgid "Center glow"
 msgstr "中心の光"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Center it"
+msgstr "中央に置く"
 
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Center of “{name}”: drag it. Double-click: back to the middle"
@@ -1648,9 +1713,17 @@ msgstr "プロジェクトを閉じる"
 msgid "Close this media"
 msgstr "このメディアを閉じる"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Close-up, wide shot, close-up: one change per beat, as if there were two cameras"
+msgstr "寄り、引き、寄り：1 拍ごとに切り替え、カメラ 2 台のように"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Closed hi-hat"
 msgstr "クローズハイハット"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Closer and closer"
+msgstr "だんだん近く"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Closing doors"
@@ -1696,7 +1769,7 @@ msgstr "冷たいグリーンの色調、くすんだ色、硬いコントラス
 msgid "Cold, clear light, restrained colors."
 msgstr "冷たく澄んだ光、控えめな色。"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Color"
 msgstr "カラー"
 
@@ -2036,6 +2109,10 @@ msgstr "覆うもの"
 msgid "Crash cymbal"
 msgstr "クラッシュシンバル"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Crash zoom"
+msgstr "クラッシュズーム"
+
 #: crates/rveg-video/src/title.rs
 msgid "Crawl (to the left)"
 msgstr "横スクロール（左へ）"
@@ -2052,7 +2129,7 @@ msgstr "くっきりディテール"
 msgid "Crop"
 msgstr "クロップ"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Crop to remove the bars"
 msgstr "クロップして黒帯を除去"
 
@@ -2207,6 +2284,14 @@ msgstr "暗い色"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Dark drone"
 msgstr "暗いドローン"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Darkness"
+msgstr "暗さ"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Dashes from one side to the other on each beat"
+msgstr "1 拍ごとに端から端へ素早く移動"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Day for night"
@@ -2716,6 +2801,10 @@ msgstr "ドリーミーブラー"
 msgid "Dreamy bokeh"
 msgstr "夢のようなボケ"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Drift"
+msgstr "ドリフト"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Drifting smoke"
 msgstr "漂う煙"
@@ -3092,7 +3181,7 @@ msgstr "選択したビデオトラック、またはすべてのビデオトラ
 msgid "Every effect is shown on the clip it would go on, at the timeline cursor"
 msgstr "各エフェクトは、適用先のクリップのタイムラインカーソル位置で表示されます"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Every keyframe and option removed: the default frame"
 msgstr "すべてのキーフレームとオプションを削除：既定のフレーム"
 
@@ -3324,6 +3413,10 @@ msgstr "終わりを速く"
 msgid "Fast middle"
 msgstr "中央を速く"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Fast moves leave a trail, as with a real camera"
+msgstr "速い動きは本物のカメラのように尾を引きます"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Fast spin"
 msgstr "高速スピン"
@@ -3385,7 +3478,7 @@ msgstr "ファイルを置き換えました：クリップの位置はそのま
 msgid "Fill"
 msgstr "塗りつぶし"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Fill output"
 msgstr "出力全体を埋める"
 
@@ -3505,7 +3598,7 @@ msgstr "魚眼"
 msgid "Fit"
 msgstr "フィット"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Fit to output"
 msgstr "出力に合わせる"
 
@@ -3541,7 +3634,7 @@ msgstr "ちらつくネオン"
 msgid "Flip"
 msgstr "フリップ"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Flip horizontally"
 msgstr "左右反転"
 
@@ -3557,7 +3650,7 @@ msgstr "フリップアウト"
 msgid "Flip up"
 msgstr "上へフリップ"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Flip vertically"
 msgstr "上下反転"
 
@@ -3597,6 +3690,10 @@ msgstr "フォーカスイン"
 msgid "Folder of sounds"
 msgstr "音のフォルダー"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Follow a subject"
+msgstr "被写体を追う"
+
 #: crates/rveg-video/src/repair.rs
 msgid "Follow the motion"
 msgstr "動きを追う"
@@ -3630,7 +3727,7 @@ msgstr "順番に"
 msgid "Four colors (CMYK)"
 msgstr "4色 (CMYK)"
 
-#: crates/rveg-video/src/generate.rs
+#: crates/rveg-engine/src/moves.rs crates/rveg-video/src/generate.rs
 msgid "Four corners"
 msgstr "四隅"
 
@@ -3686,13 +3783,33 @@ msgstr "黒から"
 msgid "From black with a transition: drag one here from the “Transitions” panel"
 msgstr "トランジションで黒から：「トランジション」パネルからここにドラッグ"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "From bottom to top; a tall picture is climbed whole"
+msgstr "下から上へ。縦長の画像は端から端まで見せます"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "From left to right; a panorama is crossed from one end to the other"
+msgstr "左から右へ。パノラマは端から端まで見せます"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "From right to left; a panorama is crossed from one end to the other"
+msgstr "右から左へ。パノラマは端から端まで見せます"
+
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "From the center"
 msgstr "中央から"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "From the cursor to the end, then to the start (Esc stops)"
+msgstr "カーソルから終わりまで、次に始まりまで（Esc で停止）"
+
 #: crates/rveg-video/src/title.rs
 msgid "From the edges"
 msgstr "端から"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "From top to bottom; a tall picture is gone down whole"
+msgstr "上から下へ。縦長の画像は端から端まで見せます"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
@@ -3809,6 +3926,14 @@ msgstr "ゆっくり始まりゆっくり終わる（ビデオの既定）"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Gentle start and finish (default)"
 msgstr "ゆっくり始まりゆっくり終わる（既定）"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Gets closer while going from one corner to the other: for photos"
+msgstr "角から角へ移動しながら寄る：写真向け"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Gets closer, slowly, from the start of the clip to its end"
+msgstr "クリップの始まりから終わりまでゆっくり寄る"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Ghost"
@@ -4114,6 +4239,10 @@ msgstr "網点"
 msgid "Hand color"
 msgstr "針の色"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Handheld"
+msgstr "手持ち"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Handheld camera"
 msgstr "手持ちカメラ"
@@ -4301,6 +4430,18 @@ msgstr "輝点と黒点も"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
 msgstr "エフェクトにカーソルを合わせるとプレビューに表示されます。クリップ、トラックヘッダー、またはトラックの外(ビデオ出力)にドラッグします。右クリック：その他。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "How calm the frame is: at 0, it is glued to the subject"
+msgstr "フレームの落ち着き：0 では被写体にぴったり付きます"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "How far the moves go"
+msgstr "動きの大きさ"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
+msgstr "フレームが動く間にシャッターが開いている長さ：0% はくっきり、50% は映画カメラ相当"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
@@ -4614,6 +4755,10 @@ msgstr "ジョグで進む（トリミング中：右端）"
 msgid "Jump"
 msgstr "ジャンプ"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Jumps closer on each beat, then moves back"
+msgstr "1 拍ごとに寄り、すぐ戻る"
+
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
 msgid "Kaleidoscope"
 msgstr "万華鏡"
@@ -4625,6 +4770,10 @@ msgstr "カラオケ"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Keep a part"
 msgstr "パートを残す"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Keep its size"
+msgstr "大きさを保つ"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Keep one color"
@@ -4766,6 +4915,10 @@ msgstr "LUT の位置"
 msgid "LUT_3D_SIZE or LUT_1D_SIZE missing"
 msgstr "LUT_3D_SIZE または LUT_1D_SIZE がありません"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Landing"
+msgstr "着地"
+
 #: crates/rveg-video/src/generator.rs
 msgid "Landscape (test photo)"
 msgstr "風景（テスト写真）"
@@ -4837,6 +4990,10 @@ msgstr "レイヤー"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Layouts"
 msgstr "レイアウト"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Leans to one side on a beat, to the other on the next"
+msgstr "1 拍ごとに左右へ傾く"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Leave keyboard trimming (also Esc)"
@@ -5493,7 +5650,7 @@ msgstr "ミニチュア"
 msgid "Minimize / restore tracks"
 msgstr "トラックを最小化 / 元に戻す"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs
 msgid "Mirror"
 msgstr "ミラー"
 
@@ -5573,7 +5730,7 @@ msgstr "モザイク"
 msgid "Motion"
 msgstr "モーション"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Motion blur"
 msgstr "モーションブラー"
 
@@ -5657,6 +5814,10 @@ msgstr "動きの速さ"
 msgid "Moves"
 msgstr "単位"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Moves back fast, then settles: to come out of a cut"
+msgstr "素早く引いて落ち着く：カット明けに"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Moving checkerboard"
 msgstr "動くチェッカーボード"
@@ -5720,6 +5881,10 @@ msgstr "名前"
 #: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "プリセット名："
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Near and far"
+msgstr "寄りと引き"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Nearest beat"
@@ -6165,7 +6330,7 @@ msgstr "選択した各ビデオクリップの両端：そのカット点と重
 msgid "On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"
 msgstr "選択したビデオクリップの両端、またはカーソル位置に。トランジションを右クリックしてデフォルトに設定できます"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "On the beat"
 msgstr "ビートに合わせる"
 
@@ -6201,6 +6366,14 @@ msgstr "フレーム全体にもう1つ補正を追加"
 msgid "One side of the frame, with a soft transition: the effect on the arrow side"
 msgstr "画面の片側、なめらかな境目：矢印の側にエフェクト"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "One side, then the other"
+msgstr "片側から反対側へ"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "One step closer on each beat, then back after four"
+msgstr "1 拍ごとに一段寄り、4 拍で戻る"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Only solo tracks play (video and audio separately)"
 msgstr "ソロのトラックのみ再生（ビデオとオーディオは別々）"
@@ -6229,7 +6402,7 @@ msgstr "不透明度エンベロープ\tV"
 msgid "Opacity: {value}%"
 msgstr "不透明度：{value}%"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/reframe.rs
 msgid "Open Pan/Crop…"
 msgstr "パン/クロップを開く…"
 
@@ -6286,6 +6459,10 @@ msgstr "開く…"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Optical flow (smooth slow motion)"
 msgstr "オプティカルフロー（なめらかなスロー）"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Options"
+msgstr "オプション"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Or press Delete"
@@ -6371,6 +6548,10 @@ msgstr "出力：{hdr}、Rec.2020、10 ビット"
 msgid "Over how long the camera's motion is smoothed: longer is steadier, shorter follows the moves more closely"
 msgstr "カメラの動きを平滑化する時間：長いほど安定し、短いほど動きに忠実に追従します"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Over the clip"
+msgstr "クリップ全体で"
+
 #: crates/rveg-video/src/generate.rs
 msgid "Over the picture"
 msgstr "画像の上"
@@ -6427,6 +6608,10 @@ msgstr "パンエンベロープ\tP"
 msgid "Pan envelope (video: that of its audio)"
 msgstr "パンエンベロープ（ビデオ：そのオーディオのパン）"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Pan left"
+msgstr "左へ"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Pan of the video's audio\tP"
 msgstr "ビデオのオーディオのパン\tP"
@@ -6439,7 +6624,11 @@ msgstr "ビデオのオーディオのパンを非表示にしました（トラ
 msgid "Pan of the video's audio shown (track {tracks})  ·  drag the orange line: left at the top, right at the bottom"
 msgstr "ビデオのオーディオのパンを表示しました（トラック {tracks}）  ·  オレンジの線をドラッグ：上が左、下が右"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rveg-engine/src/moves.rs
+msgid "Pan right"
+msgstr "右へ"
+
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Pan/Crop"
 msgstr "パン/クロップ"
 
@@ -6688,6 +6877,10 @@ msgstr "カーソルを2つのビデオクリップのカット点または重�
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Place the window over the object at the cursor, then track it forward or backward: it follows the object through the shot."
 msgstr "カーソル位置のオブジェクトにウィンドウを重ね、前方または後方へトラッキングします：ウィンドウがショット内でオブジェクトを追従します。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Place the window over the subject at the cursor, then track it."
+msgstr "カーソル位置で被写体にウィンドウを重ね、トラッキングしてください。"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Place window"
@@ -6973,6 +7166,10 @@ msgstr "プロジェクトとメディア"
 msgid "Properties"
 msgstr "プロパティ"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Proportions"
+msgstr "縦横比"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Psychedelic"
 msgstr "サイケデリック"
@@ -6980,6 +7177,10 @@ msgstr "サイケデリック"
 #: crates/rveg-video/src/transition.rs
 msgid "Pull back"
 msgstr "引き"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Pull out"
+msgstr "引く"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Pulse"
@@ -7008,6 +7209,10 @@ msgstr "パンチの効いた"
 #: crates/rveg-video/src/transition.rs
 msgid "Push"
 msgstr "プッシュ"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Push in"
+msgstr "寄る"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Push up"
@@ -7231,6 +7436,10 @@ msgstr "フォルダーを再読み込み"
 msgid "Reading…"
 msgstr "読み込み中…"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Ready-made camera moves, over the clip or on the beat"
+msgstr "用意されたカメラの動き。クリップ全体、またはビートに合わせて"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ready-made ramps"
 msgstr "定番のランプ"
@@ -7318,6 +7527,10 @@ msgstr "参照画像"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Reflection"
 msgstr "反射"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Reframe in the preview: drag the selected clip to move it, its corners to size it, its handle to turn it (Shift: no snapping, 15° steps). Right-click: more."
+msgstr "プレビューで構図を調整：選択クリップをドラッグで移動、角で拡大縮小、ハンドルで回転（Shift：スナップなし、15° 刻み）。右クリックで他の操作。"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Region  {length}"
@@ -7455,6 +7668,10 @@ msgstr "範囲を解除\tダブルクリック"
 msgid "Remove stabilization"
 msgstr "手ぶれ補正を解除"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Remove the camera move"
+msgstr "カメラの動きを削除"
+
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Remove the look (its layers)"
 msgstr "ルックを削除（そのレイヤー）"
@@ -7462,6 +7679,10 @@ msgstr "ルックを削除（そのレイヤー）"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Remove the media not used ({n})"
 msgstr "使っていないメディアを削除（{n}）"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Remove the move"
+msgstr "動きを削除"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Remove the pan envelope"
@@ -7645,7 +7866,7 @@ msgstr "リセット"
 msgid "Reset (no points)"
 msgstr "リセット（ポイントなし）"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Reset Pan/Crop"
 msgstr "パン/クロップをリセット"
 
@@ -8259,6 +8480,10 @@ msgstr "シャドウ、ミッドトーン、ハイライト（範囲は調整可
 msgid "Shake"
 msgstr "シェイク"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Shakes"
+msgstr "振動"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Shaky text"
 msgstr "震える文字"
@@ -8563,6 +8788,18 @@ msgstr "拍ごとにスロー、間は速く"
 msgid "Slow motion, a burst of speed, slow motion again"
 msgstr "スロー、一気に加速、またスロー"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Slow moves in turn: brings a series of photos to life"
+msgstr "ゆっくりした動きを順番に：一連の写真に動きを付けます"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Slow roll"
+msgstr "ゆっくり傾く"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Small natural movements, as if the camera were held by hand: brings a still picture to life"
+msgstr "手で持っているような小さく自然な動き：静止画に動きを付けます"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Small room"
 msgstr "小部屋"
@@ -8591,6 +8828,10 @@ msgstr "スローをなめらかにする"
 msgid "Smoothing"
 msgstr "平滑化"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Smoothness"
+msgstr "なめらかさ"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Snapping"
 msgstr "スナップ"
@@ -8618,6 +8859,10 @@ msgstr "スネア"
 #: crates/rveg-video/src/particles.rs
 msgid "Snow"
 msgstr "雪"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "So that the picture in front stands out"
+msgstr "手前の映像を引き立てるため"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Soft"
@@ -8959,6 +9204,10 @@ msgstr "範囲の始め（範囲がなければ表示範囲の始め）"
 msgid "Start point"
 msgstr "始点"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Starts close and moves back to show everything"
+msgstr "寄りから始まり、引いて全体を見せる"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Starts fast and ends in slow motion"
 msgstr "速く始まり、スローで終わります"
@@ -8966,6 +9215,14 @@ msgstr "速く始まり、スローで終わります"
 #: crates/rveg-engine/src/speed.rs
 msgid "Starts in slow motion and ends fast"
 msgstr "スローで始まり、速く終わります"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Stay in the picture"
+msgstr "映像の中に留める"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Stays on the left half, then goes to the right half: two people, two places"
+msgstr "左半分に留まり、次に右半分へ：2 人、2 か所の場面に"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Steadies a shaky camera: the clip is analyzed once, then its motion is smoothed, with a slight zoom that hides the edges."
@@ -9015,6 +9272,10 @@ msgstr "停止（開始位置に戻る）"
 msgid "Stop and return to where playback started (Esc)"
 msgstr "停止して再生開始位置に戻る（Esc）"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Stop following"
+msgstr "追従をやめる"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Stop listening"
 msgstr "試聴を停止"
@@ -9035,7 +9296,7 @@ msgstr "トラッキングを停止（Esc）：トラッキング済みのフレ
 msgid "Storm"
 msgstr "嵐"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Straighten (0°)"
 msgstr "まっすぐにする（0°）"
 
@@ -9043,7 +9304,7 @@ msgstr "まっすぐにする（0°）"
 msgid "Stream"
 msgstr "小川"
 
-#: crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "強さ"
 
@@ -9187,7 +9448,11 @@ msgstr "上へスワップ"
 msgid "Sway in 3D"
 msgstr "3Dで揺れる"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
+#: crates/rveg-engine/src/moves.rs
+msgid "Swells softly on each beat"
+msgstr "1 拍ごとにやわらかくふくらむ"
+
+#: crates/rveg-engine/src/moves.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
 msgid "Swing"
 msgstr "揺れ"
 
@@ -9315,6 +9580,10 @@ msgstr "ビートは半分の速さです"
 msgid "The blacks (white doesn't move)"
 msgstr "黒（白は動きません）"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "The camera is shaken on each beat, then calms down"
+msgstr "1 拍ごとにカメラが揺れ、すぐ収まる"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The camera moving forward and back"
 msgstr "カメラの前後の動き"
@@ -9368,12 +9637,24 @@ msgid "The final image, all tracks included"
 msgstr "最終画像（全トラックを含む）"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
+msgstr "フレームもズームし、被写体が近づいても遠ざかっても同じ大きさに見えます"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame at the cursor for the whole clip"
 msgstr "カーソル位置のフレームをクリップ全体に"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
 msgstr "動きを追って作る、近い2枚の間のフレーム：なめらかなスロー。動きで説明できない部分は近いフレーム。計算は遅め"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame follows a face or an object"
+msgstr "フレームが顔や物を追います"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame stops at the edges of the picture: never any bars"
+msgstr "フレームは映像の端で止まり、帯は出ません"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the media"
@@ -9447,6 +9728,18 @@ msgstr "古いクリップがスライドアウト"
 msgid "The outside of the window"
 msgstr "ウィンドウの外側"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "The picture always fills the frame: a photo or a clip of other proportions is cropped. Otherwise, the move starts from the frame as it is, bars included."
+msgstr "映像は常に画面を満たし、縦横比の異なる写真やクリップは切り抜かれます。オフの場合は、帯も含めて今のフレームから動き始めます。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The picture grows as fast at the end as at the start. Otherwise, the size of the frame changes evenly, and a zoom in seems to speed up."
+msgstr "映像は最後まで同じ速さで大きくなります。オフの場合はフレームの大きさが一定に変わるため、ズームインが加速して見えます。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The picture itself, enlarged and blurred: for a phone video in a wide project"
+msgstr "拡大してぼかした同じ映像：横長プロジェクトのスマホ動画に"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "The picture stops for a moment in the middle, then goes on"
 msgstr "中央で映像が一瞬止まり、また動き出します"
@@ -9454,6 +9747,10 @@ msgstr "中央で映像が一瞬止まり、また動き出します"
 #: crates/rveg-engine/src/speed.rs
 msgid "The picture stops on each beat, then catches up"
 msgstr "拍ごとに映像が止まり、遅れを取り戻します"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "The picture turns slowly from one side to the other"
+msgstr "映像が片側から反対側へゆっくり傾く"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."
@@ -9507,6 +9804,10 @@ msgstr "音が左から右へ行き来します。"
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
 msgstr "クリップがこれまでと同じ範囲の素材を通るように速度を調整します。位置とカットはそのままで、映像が足りなくなることもありません。オフにすると、ランプどおりの速度になります。"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The subject in the middle of the frame, all along. To place it elsewhere, move the frame."
+msgstr "被写体を常にフレームの中央に置きます。別の位置に置くには、フレームを動かしてください。"
+
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
 msgstr "周囲"
@@ -9519,6 +9820,10 @@ msgstr "クリップの長い線は各小節の 1 拍目を示します"
 msgid "The tempo varies: {n} beat, followed one by one."
 msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] "テンポが変化します：{n} 拍を 1 つずつ追跡しました。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The tracks beneath, or black"
+msgstr "下のトラック、または黒"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -9536,7 +9841,7 @@ msgstr "画像全体"
 msgid "The whole picture, after the tracks"
 msgstr "トラックを合成した後の画面全体"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "The whole source visible, with bars if needed"
 msgstr "ソース全体を表示（必要に応じて黒帯）"
 
@@ -9671,6 +9976,14 @@ msgstr "中央からのタイル"
 #: crates/rveg-video/src/transform.rs
 msgid "Tilt"
 msgstr "チルト"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Tilt down"
+msgstr "下へ"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Tilt up"
+msgstr "上へ"
 
 #: crates/rveg-video/src/optics.rs
 msgid "Tilt-shift"
@@ -9875,6 +10188,10 @@ msgstr "1フレーム後方へトラッキング"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Track one frame forward"
 msgstr "1フレーム前方へトラッキング"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Track the whole clip"
+msgstr "クリップ全体をトラッキング"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Track volume"
@@ -10503,6 +10820,14 @@ msgstr "太さ"
 msgid "Wet level"
 msgstr "ウェットレベル"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "What shows around the picture, where it does not fill the frame"
+msgstr "映像が画面を満たさない部分に表示されるもの"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "What shows of the picture: move, size and turn the frame on it"
+msgstr "映像のどこを見せるか：フレームを移動、拡大縮小、回転"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
 msgstr "レイヤーの入力"
@@ -10534,6 +10859,10 @@ msgstr "右へホイップパン"
 #: crates/rveg-video/src/transition.rs
 msgid "Whip pan up"
 msgstr "上へホイップパン"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Whips"
+msgstr "ホイップ"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Whirlpool"
@@ -10644,6 +10973,10 @@ msgstr "ワイプアウト"
 msgid "With audio"
 msgstr "オーディオ付き"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Without bars"
+msgstr "帯なし"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Without sound"
 msgstr "音声なし"
@@ -10688,7 +11021,7 @@ msgstr "ゼブラ"
 msgid "Zebras (clipped highlights)"
 msgstr "ゼブラ（白飛びしたハイライト）"
 
-#: crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Zoom"
 msgstr "ズーム"
 
@@ -10699,6 +11032,10 @@ msgstr "ズーム 100%"
 #: crates/rveg-video/src/optics.rs
 msgid "Zoom blur"
 msgstr "ズームブラー"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Zoom hits"
+msgstr "ズームヒット"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Zoom in"
@@ -11040,7 +11377,7 @@ msgstr "インストーラーの読み込み：{error}"
 msgid "right-click: change"
 msgstr "右クリック：切り替え"
 
-#: crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs
 msgid "s"
 msgstr "秒"
 
@@ -11223,7 +11560,7 @@ msgstr "{file} を書き込みました"
 msgid "wrote {file} ({size} KB)"
 msgstr "{file} を書き込みました（{size} KB）"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "zoom {value}%"
 msgstr "ズーム {value}%"
 
@@ -11755,7 +12092,7 @@ msgstr "「{name}」がデフォルトのトランジションです：T で追�
 msgid "“{name}” kept: it is under its media, ready to be placed"
 msgstr "「{name}」を残しました：メディアの下にあり、いつでも配置できます"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "“{name}” on {n} clip"
 msgid_plural "“{name}” on {n} clips"
 msgstr[0] "「{name}」を {n} 個のクリップに適用しました"
@@ -11795,6 +12132,11 @@ msgstr "「{text}」：タイムコード（00:01:30:12）または秒数（90.5
 #: crates/rustyveg-app/src/inspector.rs
 msgid "−1: full left · 0: center · 1: full right"
 msgstr "−1：左端 · 0：中央 · 1：右端"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "bars"
+msgid "Empty"
+msgstr "なし"
 
 #: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"
@@ -11955,6 +12297,16 @@ msgstr "透明部分を通して、レイヤーを画像の上に重ねます"
 msgctxt "blend mode"
 msgid "Vivid light"
 msgstr "ビビッドライト"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "camera"
+msgid "Follow"
+msgstr "追従"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "camera"
+msgid "Moves"
+msgstr "動き"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgctxt "color wheel"
@@ -12161,6 +12513,11 @@ msgctxt "menu"
 msgid "Window"
 msgstr "ウィンドウ"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "pan/crop"
+msgid "Frame"
+msgstr "フレーム"
+
 #: crates/rveg-engine/src/edit.rs
 msgctxt "ripple editing"
 msgid "Off"
@@ -12181,7 +12538,7 @@ msgctxt "sounds"
 msgid "All"
 msgstr "すべて"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"
@@ -12216,7 +12573,7 @@ msgctxt "vectorscope"
 msgid "Yl"
 msgstr "Yl"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgctxt "verb"
 msgid "Center"
 msgstr "中央に配置"

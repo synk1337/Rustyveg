@@ -39,7 +39,10 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
         ui.label(theme::note(tr!("Drag them together, split them (S), group them (G) or delete them (Delete).")));
         ui.add_space(4.0);
         let ids = st.selection.clone();
-        ui.horizontal(|ui| crate::rhythm::menu(ui, st, &ids));
+        theme::flow(ui, |ui| {
+            crate::moves_ui::menu(ui, st, &ids);
+            crate::rhythm::menu(ui, st, &ids);
+        });
         None
     } else if let Some((kind, track)) = st.selected_track {
         track_ui(ui, st, kind, track)

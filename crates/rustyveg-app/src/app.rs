@@ -138,6 +138,10 @@ pub struct State {
     pub stabilizing: crate::stabilize_ui::Stabilizing,
     /// The beat of the music, and the speed ramps.
     pub rhythm: crate::rhythm::Rhythm,
+    /// The camera moves given to clips, and their options.
+    pub moves: crate::moves_ui::Moves,
+    /// Reframing in the preview.
+    pub reframe: crate::reframe::Reframe,
     /// Keyboard trimming (numpad 7 / 9, [ / ]): the event and its edge (`true`: the start).
     pub trim_edge: Option<(Id, bool)>,
     /// Transitions library: favorites, presets, thumbnails (kept from one project to the next).
@@ -205,6 +209,8 @@ impl State {
             tracking: Default::default(),
             stabilizing: Default::default(),
             rhythm: Default::default(),
+            moves: Default::default(),
+            reframe: Default::default(),
             trim_edge: None,
             library: Default::default(),
             fx_library: Default::default(),
@@ -630,6 +636,7 @@ impl App {
         crate::crash::note("Audio", audio.clone());
         st.status = tr!("{status}   ·   Audio: {device}", status = st.status, device = audio);
         let updater = Updater::new(std::env::var_os("RUSTYVEG_CAPTURE").is_none());
+        st.reframe.on = updater.prefs().reframe;
         let gpu = gpu::Shared::open(&cc.egui_ctx, updater.prefs().gpu);
         crate::crash::step("GPU opening started, in the background");
         let mut app = App {
@@ -797,6 +804,20 @@ impl App {
                     });
                 }
                 "pczoom" => self.pancrop.capture.1 = v.parse().unwrap_or(1.0),
+                // pcmode:moves (frame, follow, options): what the Pan/Crop panel shows; move:ID, a
+                // camera move on the selected clips; bars, blurred bars for the selected clip;
+                // follow:X,Y,W,H, its frame follows what is there (heights of the picture, from its
+                // center), tracked over the whole clip.
+                "pcmode" => self.pancrop.set_mode(v),
+                "move" => {
+                    let ids = self.st.selection.clone();
+                    crate::moves_ui::move_selection(&mut self.st, &ids, rveg_engine::moves::camera_move(&format!("move.{v}")));
+                }
+                "bars" | "follow" => {
+                    let Some(id) = self.st.selection.first().copied() else { continue };
+                    let v: Vec<f32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+                    crate::pancrop_ui::automate(&mut self.st, id, &v);
+                }
                 // audiofx: the Audio FX tab; afind:TEXT, its search; apreset:ID, that preset (or
                 // effect) applied as a double-click would, its chain shown in the Effects panel.
                 "audiofx" => self.st.show_tab(Tab::AudioFx),
@@ -875,7 +896,7 @@ impl App {
                     // Track the adjusted window of the adjusted layer, on the Color panel's clip.
                     if let (Some(FxTarget::Event(event)), Some(layer)) = (color_ui::color_target(&self.st), self.st.color_layer.checked_sub(1)) {
                         let target = crate::tracker::TrackTarget { event, host: crate::tracker::WindowHost::Layer(layer), window: self.st.color_window.unwrap_or(0) };
-                        self.st.tracking.requests.push(crate::tracker::TrackRequest { target, forward: k != "trackback", single: k == "trackone" });
+                        self.st.tracking.requests.push(crate::tracker::TrackRequest { target, forward: k != "trackback", single: k == "trackone", both: false });
                     }
                 }
                 "maj" => self.updater.window = true,
@@ -957,7 +978,7 @@ impl App {
                             self.st.fx_mask = Some((target, index, window));
                             if let (true, FxTarget::Event(event)) = (k == "fxtrack", target) {
                                 let target = crate::tracker::TrackTarget { event, host: crate::tracker::WindowHost::Fx(index), window };
-                                self.st.tracking.requests.push(crate::tracker::TrackRequest { target, forward: true, single: false });
+                                self.st.tracking.requests.push(crate::tracker::TrackRequest { target, forward: true, single: false, both: false });
                             }
                         }
                     }
@@ -1009,14 +1030,14 @@ impl App {
         let fx_library = std::mem::take(&mut self.st.fx_library);
         let sounds = std::mem::take(&mut self.st.sounds);
         let fx_clipboard = std::mem::take(&mut self.st.fx_clipboard);
-        let (tool, mode) = (self.st.tool, self.st.mode);
+        let (tool, mode, reframe, moves) = (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options);
         self.st = State::new(doc);
         self.st.library = library;
         self.st.media = media;
         self.st.fx_library = fx_library;
         self.st.sounds = sounds;
         self.st.fx_clipboard = fx_clipboard;
-        (self.st.tool, self.st.mode) = (tool, mode);
+        (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options) = (tool, mode, reframe, moves);
         self.match_offer = None;
         self.regions.clear();
         self.settled_region = self.st.region;
@@ -1566,6 +1587,10 @@ impl App {
             if theme::transport(ui, icons::LOOP, self.loop_playback, tr!("Loop playback (Q): of the render region, if there is one")).clicked() {
                 self.loop_playback ^= true;
             }
+            if theme::transport(ui, icons::REFRAME, self.st.reframe.on, tr!("Reframe in the preview: drag the selected clip to move it, its corners to size it, its handle to turn it (Shift: no snapping, 15° steps). Right-click: more.")).clicked() {
+                self.st.reframe.on ^= true;
+                self.updater.set_reframe(self.st.reframe.on);
+            }
             ui.add_space(8.0);
             ui.label(egui::RichText::new(rate.timecode(self.st.cursor)).font(theme::digits(19.0)).color(theme::CURSOR));
             // The length of the project, unless the choices on the right need its place.
@@ -1755,6 +1780,10 @@ impl App {
         let ctx = ui.ctx().clone();
         if let Some(tex) = self.preview.texture(&ctx, frame) {
             ui.painter().image(tex.id(), img, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+        }
+        // The selected clip, moved and sized by hand: beneath everything else that takes the mouse.
+        if !self.playback.is_playing() && self.st.pick.is_none() {
+            crate::reframe::overlay(ui, &mut self.st, img, area);
         }
         // The windows of the adjusted color layer, otherwise the mask of the adjusted effect.
         let windows = self.dock.is_visible(Tab::Color) && crate::layers_ui::window_overlay(ui, &mut self.st, img, area);

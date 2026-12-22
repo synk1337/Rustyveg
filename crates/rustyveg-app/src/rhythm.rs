@@ -231,7 +231,7 @@ pub fn music_name(st: &State) -> Option<(Id, String)> {
 }
 
 /// Offers to find the beat, where one is needed and none is known. `true`: asked.
-fn find_button(ui: &mut egui::Ui, rhythm: &mut Rhythm, music: &Option<(Id, String)>) -> bool {
+pub fn find_button(ui: &mut egui::Ui, rhythm: &mut Rhythm, music: &Option<(Id, String)>) -> bool {
     match music {
         Some((m, _)) if rhythm.listening(*m) => {
             ui.horizontal(|ui| {

@@ -167,9 +167,18 @@ msgstr "> 안녕, 세상"
 msgid "A blend of the two nearest frames: smoother, but with double images"
 msgstr "가장 가까운 두 프레임의 혼합: 더 부드럽지만 이중 이미지"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "A camera move on {n} clip"
+msgid_plural "Camera moves on {n} clips, a different one each"
+msgstr[0] "클립 {n}개에 각각 다른 카메라 움직임을 적용했습니다"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "클립의 Pan/Crop, 효과, 컬러 그레이딩: 오른쪽 위의 아이콘 (“Pan/Crop”, “효과”, “색상” 패널)"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "A different move for each"
+msgstr "클립마다 다른 움직임"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A face, a license plate: the effect inside only (blur, pixelate…)"
@@ -230,6 +239,10 @@ msgstr "제트기처럼 휩쓰는 소리."
 #: crates/rveg-audio/src/presets.rs
 msgid "A swirling, sweeping tone."
 msgstr "소용돌이치며 휩쓰는 소리."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "A window appears on the picture: place it over a face or an object, then track it. The frame goes with it, whatever its size and its keyframes."
+msgstr "화면에 윈도우가 나타납니다. 얼굴이나 물체 위에 놓고 트래킹하세요. 프레임의 크기나 키프레임과 상관없이 함께 움직입니다."
 
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
@@ -617,6 +630,10 @@ msgstr "애니메이션 속도"
 msgid "Another part of the picture"
 msgstr "화면의 다른 부분"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Another part of the picture on each beat: details of a photo"
+msgstr "박마다 화면의 다른 부분으로: 사진의 디테일"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Another variation"
 msgstr "다른 변형"
@@ -673,6 +690,10 @@ msgstr "영역"
 msgid "Area {number}"
 msgstr "영역 {number}"
 
+#: crates/rustyveg-app/src/reframe.rs
+msgid "Around the picture, itself enlarged and blurred: for a phone video in a wide project"
+msgstr "영상 둘레에 확대해 흐린 같은 영상을 표시: 가로 프로젝트의 휴대폰 영상에"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Around the pivot"
 msgstr "피벗 주변"
@@ -684,6 +705,10 @@ msgstr "아트"
 #: crates/rustyveg-app/src/update.rs
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr "GitHub에 새 버전이 있는지 확인합니다 (다른 데이터는 전송하지 않음)"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "At an even pace"
+msgstr "일정한 속도로"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
@@ -813,6 +838,10 @@ msgstr "일반 편집 도구로 돌아가기"
 msgid "Back to the default settings"
 msgstr "기본 설정으로 되돌리기"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Back to the frame the clip had before"
+msgstr "클립의 이전 프레임으로 되돌리기"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "Back to the previous layout"
 msgstr "이전 레이아웃으로 돌아가기"
@@ -845,9 +874,17 @@ msgstr "밴드패스"
 msgid "Barn doors"
 msgstr "양문 열기"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Bars"
+msgstr "여백"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Bars start 1 beat later"
 msgstr "마디 시작을 1박 뒤로"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Bars, motion blur, flips"
+msgstr "여백, 모션 블러, 반전"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Bass boost"
@@ -1013,7 +1050,7 @@ msgstr "블루 스크린"
 msgid "Blueprint"
 msgstr "청사진"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
 msgstr "흐림"
 
@@ -1032,6 +1069,14 @@ msgstr "흐려지며 퇴장"
 #: crates/rveg-video/src/fx.rs
 msgid "Blur the background"
 msgstr "배경 흐리게"
+
+#: crates/rustyveg-app/src/reframe.rs
+msgid "Blurred bars"
+msgstr "흐린 여백"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Blurred picture"
+msgstr "흐린 영상"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Boing"
@@ -1145,6 +1190,10 @@ msgstr "속보: 이 자막 띠는 클립 동안 화면을 가로지릅니다"
 msgid "Breathe"
 msgstr "숨쉬기"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Breathing"
+msgstr "호흡"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Bright"
 msgstr "밝게"
@@ -1237,6 +1286,10 @@ msgstr "시네마"
 msgid "CPU"
 msgstr "CPU"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Calm, then a sudden zoom in the middle of the clip"
+msgstr "잔잔하다가 클립 중간에 갑자기 줌"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Calm, then rushes out: to lead into a cut"
 msgstr "차분하다가 확 빨라짐: 컷으로 이어질 때"
@@ -1248,6 +1301,14 @@ msgstr "카메라 LUT (log → Rec.709) 또는 크리에이티브 룩"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Camera LUT: then set the color space to Rec.709"
 msgstr "카메라 LUT: 그다음 색 공간을 Rec.709로 설정하세요"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Camera move"
+msgstr "카메라 움직임"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Camera moves"
+msgstr "카메라 움직임"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Camera shutter"
@@ -1360,6 +1421,10 @@ msgstr "중심 Y"
 #: crates/rveg-video/src/generate.rs
 msgid "Center glow"
 msgstr "중심 광채"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Center it"
+msgstr "가운데로"
 
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Center of “{name}”: drag it. Double-click: back to the middle"
@@ -1647,9 +1712,17 @@ msgstr "프로젝트 닫기"
 msgid "Close this media"
 msgstr "이 미디어 닫기"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Close-up, wide shot, close-up: one change per beat, as if there were two cameras"
+msgstr "클로즈업, 와이드, 클로즈업: 카메라가 두 대인 듯 박마다 전환"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Closed hi-hat"
 msgstr "닫힌 하이햇"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Closer and closer"
+msgstr "점점 더 가까이"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Closing doors"
@@ -1695,7 +1768,7 @@ msgstr "차가운 초록 틴트, 가라앉은 색, 강한 대비."
 msgid "Cold, clear light, restrained colors."
 msgstr "차갑고 맑은 빛, 절제된 색."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Color"
 msgstr "색상"
 
@@ -2035,6 +2108,10 @@ msgstr "덮을 내용"
 msgid "Crash cymbal"
 msgstr "크래시 심벌"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Crash zoom"
+msgstr "급격한 줌"
+
 #: crates/rveg-video/src/title.rs
 msgid "Crawl (to the left)"
 msgstr "가로 흐름 (왼쪽으로)"
@@ -2051,7 +2128,7 @@ msgstr "선명한 디테일"
 msgid "Crop"
 msgstr "자르기"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Crop to remove the bars"
 msgstr "검은 띠가 없도록 자르기"
 
@@ -2206,6 +2283,14 @@ msgstr "어두운 색"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Dark drone"
 msgstr "어두운 드론"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Darkness"
+msgstr "어둡게"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Dashes from one side to the other on each beat"
+msgstr "박마다 한쪽에서 반대쪽으로 빠르게 이동"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Day for night"
@@ -2715,6 +2800,10 @@ msgstr "몽환적 흐림"
 msgid "Dreamy bokeh"
 msgstr "몽환적인 보케"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Drift"
+msgstr "표류"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Drifting smoke"
 msgstr "흐르는 연기"
@@ -3091,7 +3180,7 @@ msgstr "선택한 비디오 트랙 또는 모든 비디오 트랙의 모든 컷 
 msgid "Every effect is shown on the clip it would go on, at the timeline cursor"
 msgstr "각 효과는 적용될 클립의 타임라인 커서 위치에서 표시됩니다"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Every keyframe and option removed: the default frame"
 msgstr "모든 키프레임과 옵션 제거: 기본 프레임"
 
@@ -3323,6 +3412,10 @@ msgstr "빠른 끝"
 msgid "Fast middle"
 msgstr "빠른 중간"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Fast moves leave a trail, as with a real camera"
+msgstr "빠른 움직임은 실제 카메라처럼 잔상을 남깁니다"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Fast spin"
 msgstr "빠른 회전"
@@ -3384,7 +3477,7 @@ msgstr "파일을 바꿨습니다: 클립은 제자리에 있습니다"
 msgid "Fill"
 msgstr "채우기"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Fill output"
 msgstr "출력 채우기"
 
@@ -3504,7 +3597,7 @@ msgstr "어안"
 msgid "Fit"
 msgstr "맞춤"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Fit to output"
 msgstr "출력에 맞추기"
 
@@ -3540,7 +3633,7 @@ msgstr "깜빡이는 네온"
 msgid "Flip"
 msgstr "뒤집기"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Flip horizontally"
 msgstr "좌우 반전"
 
@@ -3556,7 +3649,7 @@ msgstr "뒤집으며 퇴장"
 msgid "Flip up"
 msgstr "위로 뒤집기"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Flip vertically"
 msgstr "상하 반전"
 
@@ -3596,6 +3689,10 @@ msgstr "초점 맞추며 등장"
 msgid "Folder of sounds"
 msgstr "소리 폴더"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Follow a subject"
+msgstr "피사체 따라가기"
+
 #: crates/rveg-video/src/repair.rs
 msgid "Follow the motion"
 msgstr "움직임 따라가기"
@@ -3629,7 +3726,7 @@ msgstr "순서대로"
 msgid "Four colors (CMYK)"
 msgstr "4색 (CMYK)"
 
-#: crates/rveg-video/src/generate.rs
+#: crates/rveg-engine/src/moves.rs crates/rveg-video/src/generate.rs
 msgid "Four corners"
 msgstr "네 모서리"
 
@@ -3685,13 +3782,33 @@ msgstr "검은 화면에서"
 msgid "From black with a transition: drag one here from the “Transitions” panel"
 msgstr "전환으로 검은 화면에서: “전환” 패널에서 여기로 하나를 드래그하세요"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "From bottom to top; a tall picture is climbed whole"
+msgstr "아래에서 위로. 세로로 긴 그림은 전체를 훑습니다"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "From left to right; a panorama is crossed from one end to the other"
+msgstr "왼쪽에서 오른쪽으로. 파노라마는 끝에서 끝까지 훑습니다"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "From right to left; a panorama is crossed from one end to the other"
+msgstr "오른쪽에서 왼쪽으로. 파노라마는 끝에서 끝까지 훑습니다"
+
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "From the center"
 msgstr "중앙에서"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "From the cursor to the end, then to the start (Esc stops)"
+msgstr "커서에서 끝까지, 그다음 처음까지(Esc로 중지)"
+
 #: crates/rveg-video/src/title.rs
 msgid "From the edges"
 msgstr "가장자리부터"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "From top to bottom; a tall picture is gone down whole"
+msgstr "위에서 아래로. 세로로 긴 그림은 전체를 훑습니다"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
@@ -3808,6 +3925,14 @@ msgstr "부드러운 시작과 끝 (비디오 기본값)"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Gentle start and finish (default)"
 msgstr "부드러운 시작과 끝 (기본값)"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Gets closer while going from one corner to the other: for photos"
+msgstr "한쪽 모서리에서 반대쪽으로 가며 다가감: 사진용"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Gets closer, slowly, from the start of the clip to its end"
+msgstr "클립 처음부터 끝까지 천천히 다가감"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Ghost"
@@ -4113,6 +4238,10 @@ msgstr "망점"
 msgid "Hand color"
 msgstr "바늘 색상"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Handheld"
+msgstr "핸드헬드"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Handheld camera"
 msgstr "핸드헬드 카메라"
@@ -4300,6 +4429,18 @@ msgstr "핫 픽셀과 불량 화소도"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
 msgstr "효과 위에 마우스를 올리면 미리보기에 표시됩니다. 클립, 트랙 헤더 또는 트랙 바깥(비디오 출력)으로 드래그하세요. 오른쪽 클릭: 더 보기."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "How calm the frame is: at 0, it is glued to the subject"
+msgstr "프레임이 차분한 정도: 0이면 피사체에 딱 붙습니다"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "How far the moves go"
+msgstr "움직임의 크기"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
+msgstr "프레임이 움직이는 동안 셔터가 열려 있는 정도: 0%는 선명, 50%는 영화 카메라처럼"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
@@ -4613,6 +4754,10 @@ msgstr "앞으로 조그 (트리밍: 오른쪽 가장자리)"
 msgid "Jump"
 msgstr "점프"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Jumps closer on each beat, then moves back"
+msgstr "박마다 확 다가갔다가 물러남"
+
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
 msgid "Kaleidoscope"
 msgstr "만화경"
@@ -4624,6 +4769,10 @@ msgstr "노래방"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Keep a part"
 msgstr "구간 보관"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Keep its size"
+msgstr "크기 유지"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Keep one color"
@@ -4765,6 +4914,10 @@ msgstr "LUT 위치"
 msgid "LUT_3D_SIZE or LUT_1D_SIZE missing"
 msgstr "LUT_3D_SIZE 또는 LUT_1D_SIZE가 없습니다"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Landing"
+msgstr "착지"
+
 #: crates/rveg-video/src/generator.rs
 msgid "Landscape (test photo)"
 msgstr "풍경 (테스트 사진)"
@@ -4836,6 +4989,10 @@ msgstr "레이어"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Layouts"
 msgstr "레이아웃"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Leans to one side on a beat, to the other on the next"
+msgstr "한 박은 한쪽으로, 다음 박은 반대쪽으로 기울임"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Leave keyboard trimming (also Esc)"
@@ -5492,7 +5649,7 @@ msgstr "미니어처"
 msgid "Minimize / restore tracks"
 msgstr "트랙 최소화 / 복원"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs
 msgid "Mirror"
 msgstr "거울"
 
@@ -5572,7 +5729,7 @@ msgstr "모자이크"
 msgid "Motion"
 msgstr "모션"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Motion blur"
 msgstr "모션 블러"
 
@@ -5656,6 +5813,10 @@ msgstr "움직임 속도"
 msgid "Moves"
 msgstr "단위"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Moves back fast, then settles: to come out of a cut"
+msgstr "빠르게 물러난 뒤 안정됨: 컷 직후에"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Moving checkerboard"
 msgstr "움직이는 체커보드"
@@ -5719,6 +5880,10 @@ msgstr "이름"
 #: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "프리셋 이름:"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Near and far"
+msgstr "가까이와 멀리"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Nearest beat"
@@ -6164,7 +6329,7 @@ msgstr "선택한 각 비디오 클립의 양 끝: 컷 지점과 겹친 부분, 
 msgid "On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"
 msgstr "선택한 비디오 클립의 양 끝 또는 커서 위치에. 전환을 오른쪽 클릭하여 기본값으로 설정하세요"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "On the beat"
 msgstr "비트에 맞춰"
 
@@ -6200,6 +6365,14 @@ msgstr "전체 화면에 보정을 하나 더 추가"
 msgid "One side of the frame, with a soft transition: the effect on the arrow side"
 msgstr "화면의 한쪽, 부드러운 전환: 화살표 쪽에 효과 적용"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "One side, then the other"
+msgstr "한쪽, 그다음 반대쪽"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "One step closer on each beat, then back after four"
+msgstr "박마다 한 단계씩 다가가고 네 박 뒤 복귀"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Only solo tracks play (video and audio separately)"
 msgstr "솔로 트랙만 재생됩니다 (비디오와 오디오 따로)"
@@ -6228,7 +6401,7 @@ msgstr "불투명도 엔벨로프\tV"
 msgid "Opacity: {value}%"
 msgstr "불투명도: {value}%"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/reframe.rs
 msgid "Open Pan/Crop…"
 msgstr "Pan/Crop 열기…"
 
@@ -6285,6 +6458,10 @@ msgstr "열기…"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Optical flow (smooth slow motion)"
 msgstr "옵티컬 플로우 (부드러운 슬로 모션)"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Options"
+msgstr "옵션"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Or press Delete"
@@ -6370,6 +6547,10 @@ msgstr "출력: {hdr}, Rec.2020, 10비트"
 msgid "Over how long the camera's motion is smoothed: longer is steadier, shorter follows the moves more closely"
 msgstr "카메라 움직임을 부드럽게 하는 시간: 길수록 안정적이고, 짧을수록 움직임을 더 가깝게 따라갑니다"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Over the clip"
+msgstr "클립 전체에 걸쳐"
+
 #: crates/rveg-video/src/generate.rs
 msgid "Over the picture"
 msgstr "그림 위"
@@ -6426,6 +6607,10 @@ msgstr "팬 엔벨로프\tP"
 msgid "Pan envelope (video: that of its audio)"
 msgstr "팬 엔벨로프 (비디오: 비디오의 오디오 팬)"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Pan left"
+msgstr "왼쪽으로"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Pan of the video's audio\tP"
 msgstr "비디오 오디오의 팬\tP"
@@ -6438,7 +6623,11 @@ msgstr "비디오 오디오의 팬 숨김 (트랙 {tracks})  ·  주황색 선 �
 msgid "Pan of the video's audio shown (track {tracks})  ·  drag the orange line: left at the top, right at the bottom"
 msgstr "비디오 오디오의 팬 표시 (트랙 {tracks})  ·  주황색 선 드래그: 위쪽이 왼쪽, 아래쪽이 오른쪽"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rveg-engine/src/moves.rs
+msgid "Pan right"
+msgstr "오른쪽으로"
+
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Pan/Crop"
 msgstr "Pan/Crop"
 
@@ -6687,6 +6876,10 @@ msgstr "커서를 두 비디오 클립의 컷 지점이나 겹친 부분에 두�
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Place the window over the object at the cursor, then track it forward or backward: it follows the object through the shot."
 msgstr "커서 위치의 물체 위에 윈도우를 놓은 뒤 앞이나 뒤로 트래킹하세요: 윈도우가 샷 내내 물체를 따라갑니다."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Place the window over the subject at the cursor, then track it."
+msgstr "커서 위치에서 피사체 위에 윈도우를 놓고 트래킹하세요."
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Place window"
@@ -6972,6 +7165,10 @@ msgstr "프로젝트 및 미디어"
 msgid "Properties"
 msgstr "속성"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Proportions"
+msgstr "비율"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Psychedelic"
 msgstr "사이키델릭"
@@ -6979,6 +7176,10 @@ msgstr "사이키델릭"
 #: crates/rveg-video/src/transition.rs
 msgid "Pull back"
 msgstr "뒤로 빠지기"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Pull out"
+msgstr "물러나기"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Pulse"
@@ -7007,6 +7208,10 @@ msgstr "강렬한"
 #: crates/rveg-video/src/transition.rs
 msgid "Push"
 msgstr "밀기"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Push in"
+msgstr "다가가기"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Push up"
@@ -7230,6 +7435,10 @@ msgstr "폴더 다시 읽기"
 msgid "Reading…"
 msgstr "읽는 중…"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Ready-made camera moves, over the clip or on the beat"
+msgstr "준비된 카메라 움직임: 클립 전체 또는 비트에 맞춰"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ready-made ramps"
 msgstr "기본 램프"
@@ -7317,6 +7526,10 @@ msgstr "참조 이미지"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Reflection"
 msgstr "반사"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Reframe in the preview: drag the selected clip to move it, its corners to size it, its handle to turn it (Shift: no snapping, 15° steps). Right-click: more."
+msgstr "미리보기에서 구도 조정: 선택한 클립을 끌어 이동, 모서리로 크기 조절, 핸들로 회전(Shift: 스냅 없음, 15° 단위). 오른쪽 클릭: 더 보기."
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Region  {length}"
@@ -7454,6 +7667,10 @@ msgstr "구간 제거\t더블클릭"
 msgid "Remove stabilization"
 msgstr "흔들림 보정 제거"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Remove the camera move"
+msgstr "카메라 움직임 제거"
+
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Remove the look (its layers)"
 msgstr "룩 제거 (룩의 레이어)"
@@ -7461,6 +7678,10 @@ msgstr "룩 제거 (룩의 레이어)"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Remove the media not used ({n})"
 msgstr "사용하지 않는 미디어 제거 ({n})"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Remove the move"
+msgstr "움직임 제거"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Remove the pan envelope"
@@ -7644,7 +7865,7 @@ msgstr "초기화"
 msgid "Reset (no points)"
 msgstr "초기화 (포인트 없음)"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Reset Pan/Crop"
 msgstr "Pan/Crop 초기화"
 
@@ -8258,6 +8479,10 @@ msgstr "섀도, 미드톤, 하이라이트를 조정 가능한 범위로"
 msgid "Shake"
 msgstr "흔들기"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Shakes"
+msgstr "흔들림"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Shaky text"
 msgstr "떨리는 글자"
@@ -8562,6 +8787,18 @@ msgstr "박마다 슬로 모션, 사이는 빠르게"
 msgid "Slow motion, a burst of speed, slow motion again"
 msgstr "슬로 모션, 순간 가속, 다시 슬로 모션"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Slow moves in turn: brings a series of photos to life"
+msgstr "느린 움직임을 차례로: 여러 장의 사진에 생동감을"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Slow roll"
+msgstr "느린 기울임"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Small natural movements, as if the camera were held by hand: brings a still picture to life"
+msgstr "카메라를 손에 든 듯한 작고 자연스러운 움직임: 정지 영상에 생동감을"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Small room"
 msgstr "작은 방"
@@ -8590,6 +8827,10 @@ msgstr "슬로 모션 부드럽게"
 msgid "Smoothing"
 msgstr "부드럽게"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Smoothness"
+msgstr "부드러움"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Snapping"
 msgstr "스냅"
@@ -8617,6 +8858,10 @@ msgstr "스네어"
 #: crates/rveg-video/src/particles.rs
 msgid "Snow"
 msgstr "눈"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "So that the picture in front stands out"
+msgstr "앞쪽 영상이 돋보이도록"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Soft"
@@ -8958,6 +9203,10 @@ msgstr "구간 시작 (없으면 화면 시작)"
 msgid "Start point"
 msgstr "시작점"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Starts close and moves back to show everything"
+msgstr "가까이서 시작해 물러나며 전체를 보여 줌"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Starts fast and ends in slow motion"
 msgstr "빠르게 시작해 슬로 모션으로 끝납니다"
@@ -8965,6 +9214,14 @@ msgstr "빠르게 시작해 슬로 모션으로 끝납니다"
 #: crates/rveg-engine/src/speed.rs
 msgid "Starts in slow motion and ends fast"
 msgstr "슬로 모션으로 시작해 빠르게 끝납니다"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Stay in the picture"
+msgstr "화면 안에 유지"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Stays on the left half, then goes to the right half: two people, two places"
+msgstr "왼쪽 절반에 머물다가 오른쪽 절반으로: 두 사람, 두 장소"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Steadies a shaky camera: the clip is analyzed once, then its motion is smoothed, with a slight zoom that hides the edges."
@@ -9014,6 +9271,10 @@ msgstr "정지 (시작 지점으로 복귀)"
 msgid "Stop and return to where playback started (Esc)"
 msgstr "정지하고 재생을 시작한 위치로 돌아가기 (Esc)"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Stop following"
+msgstr "따라가기 중지"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Stop listening"
 msgstr "듣기 중지"
@@ -9034,7 +9295,7 @@ msgstr "트래킹 중지 (Esc): 이미 트래킹한 프레임은 유지됩니다
 msgid "Storm"
 msgstr "폭풍우"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Straighten (0°)"
 msgstr "똑바로 (0°)"
 
@@ -9042,7 +9303,7 @@ msgstr "똑바로 (0°)"
 msgid "Stream"
 msgstr "시냇물"
 
-#: crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "강도"
 
@@ -9186,7 +9447,11 @@ msgstr "위로 교체"
 msgid "Sway in 3D"
 msgstr "3D 흔들림"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
+#: crates/rveg-engine/src/moves.rs
+msgid "Swells softly on each beat"
+msgstr "박마다 부드럽게 부풀어 오름"
+
+#: crates/rveg-engine/src/moves.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
 msgid "Swing"
 msgstr "흔들기"
 
@@ -9314,6 +9579,10 @@ msgstr "비트가 두 배 느립니다"
 msgid "The blacks (white doesn't move)"
 msgstr "검정 (흰색은 그대로)"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "The camera is shaken on each beat, then calms down"
+msgstr "박마다 카메라가 흔들렸다가 가라앉음"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The camera moving forward and back"
 msgstr "카메라의 앞뒤 움직임"
@@ -9367,12 +9636,24 @@ msgid "The final image, all tracks included"
 msgstr "모든 트랙을 포함한 최종 이미지"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
+msgstr "프레임도 줌합니다. 피사체가 다가오거나 멀어져도 같은 크기를 유지합니다"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame at the cursor for the whole clip"
 msgstr "커서 위치의 프레임을 클립 전체에"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
 msgstr "움직임을 따라 만든 가장 가까운 두 프레임 사이의 프레임: 부드러운 슬로 모션, 움직임으로 설명되지 않는 곳은 가장 가까운 프레임. 계산이 더 느림"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame follows a face or an object"
+msgstr "프레임이 얼굴이나 물체를 따라갑니다"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame stops at the edges of the picture: never any bars"
+msgstr "프레임이 화면 가장자리에서 멈춰 여백이 생기지 않습니다"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the media"
@@ -9446,6 +9727,18 @@ msgstr "이전 클립이 미끄러져 나감"
 msgid "The outside of the window"
 msgstr "윈도우 바깥쪽"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "The picture always fills the frame: a photo or a clip of other proportions is cropped. Otherwise, the move starts from the frame as it is, bars included."
+msgstr "영상이 항상 화면을 채웁니다. 비율이 다른 사진이나 클립은 잘립니다. 끄면 여백을 포함한 현재 프레임에서 움직임이 시작됩니다."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The picture grows as fast at the end as at the start. Otherwise, the size of the frame changes evenly, and a zoom in seems to speed up."
+msgstr "영상이 끝까지 처음과 같은 속도로 커집니다. 끄면 프레임 크기가 일정하게 바뀌어 줌인이 점점 빨라지는 것처럼 보입니다."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The picture itself, enlarged and blurred: for a phone video in a wide project"
+msgstr "확대해 흐린 같은 영상: 가로 프로젝트의 휴대폰 영상에"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "The picture stops for a moment in the middle, then goes on"
 msgstr "중간에서 화면이 잠시 멈췄다가 이어집니다"
@@ -9453,6 +9746,10 @@ msgstr "중간에서 화면이 잠시 멈췄다가 이어집니다"
 #: crates/rveg-engine/src/speed.rs
 msgid "The picture stops on each beat, then catches up"
 msgstr "박마다 화면이 멈췄다가 따라잡습니다"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "The picture turns slowly from one side to the other"
+msgstr "영상이 한쪽에서 반대쪽으로 천천히 기욺"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."
@@ -9506,6 +9803,10 @@ msgstr "소리가 왼쪽에서 오른쪽으로 오갑니다."
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
 msgstr "클립이 전과 같은 구간의 미디어를 지나도록 속도를 조정합니다. 위치와 컷이 유지되고 화면이 모자라지 않습니다. 끄면 램프의 속도가 그대로 적용됩니다."
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The subject in the middle of the frame, all along. To place it elsewhere, move the frame."
+msgstr "피사체를 내내 프레임 가운데에 둡니다. 다른 곳에 두려면 프레임을 옮기세요."
+
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
 msgstr "주변"
@@ -9518,6 +9819,10 @@ msgstr "클립의 긴 선은 각 마디의 첫 박을 표시합니다"
 msgid "The tempo varies: {n} beat, followed one by one."
 msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] "템포가 변합니다: {n}박을 하나씩 추적했습니다."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The tracks beneath, or black"
+msgstr "아래 트랙 또는 검정"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -9535,7 +9840,7 @@ msgstr "화면 전체"
 msgid "The whole picture, after the tracks"
 msgstr "트랙을 합친 뒤의 전체 화면"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "The whole source visible, with bars if needed"
 msgstr "소스 전체를 표시하고 필요하면 검은 띠 추가"
 
@@ -9670,6 +9975,14 @@ msgstr "중앙에서 퍼지는 타일"
 #: crates/rveg-video/src/transform.rs
 msgid "Tilt"
 msgstr "상하 기울기"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Tilt down"
+msgstr "아래로"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Tilt up"
+msgstr "위로"
 
 #: crates/rveg-video/src/optics.rs
 msgid "Tilt-shift"
@@ -9874,6 +10187,10 @@ msgstr "1프레임 뒤로 트래킹"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Track one frame forward"
 msgstr "1프레임 앞으로 트래킹"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Track the whole clip"
+msgstr "클립 전체 트래킹"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Track volume"
@@ -10502,6 +10819,14 @@ msgstr "굵기"
 msgid "Wet level"
 msgstr "웻 레벨"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "What shows around the picture, where it does not fill the frame"
+msgstr "영상이 화면을 채우지 못하는 둘레에 표시되는 것"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "What shows of the picture: move, size and turn the frame on it"
+msgstr "영상에서 보이는 부분: 프레임을 옮기고, 크기를 바꾸고, 돌리세요"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
 msgstr "레이어가 읽는 이미지"
@@ -10533,6 +10858,10 @@ msgstr "오른쪽으로 휩 팬"
 #: crates/rveg-video/src/transition.rs
 msgid "Whip pan up"
 msgstr "위로 휩 팬"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Whips"
+msgstr "휩팬"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Whirlpool"
@@ -10643,6 +10972,10 @@ msgstr "와이프 퇴장"
 msgid "With audio"
 msgstr "오디오 포함"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Without bars"
+msgstr "여백 없이"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Without sound"
 msgstr "소리 없음"
@@ -10687,7 +11020,7 @@ msgstr "제브라"
 msgid "Zebras (clipped highlights)"
 msgstr "제브라 (클리핑된 하이라이트)"
 
-#: crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Zoom"
 msgstr "줌"
 
@@ -10698,6 +11031,10 @@ msgstr "확대 100%"
 #: crates/rveg-video/src/optics.rs
 msgid "Zoom blur"
 msgstr "줌 흐림"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Zoom hits"
+msgstr "줌 타격"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Zoom in"
@@ -11039,7 +11376,7 @@ msgstr "설치 프로그램 읽기: {error}"
 msgid "right-click: change"
 msgstr "우클릭: 전환"
 
-#: crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs
 msgid "s"
 msgstr "초"
 
@@ -11222,7 +11559,7 @@ msgstr "저장됨: {file}"
 msgid "wrote {file} ({size} KB)"
 msgstr "저장됨: {file} ({size} KB)"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "zoom {value}%"
 msgstr "줌 {value}%"
 
@@ -11754,7 +12091,7 @@ msgstr "“{name}”이(가) 기본 전환입니다: T로 추가됩니다"
 msgid "“{name}” kept: it is under its media, ready to be placed"
 msgstr "“{name}” 보관됨: 미디어 아래에 있으며 바로 배치할 수 있습니다"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "“{name}” on {n} clip"
 msgid_plural "“{name}” on {n} clips"
 msgstr[0] "클립 {n}개에 “{name}” 적용됨"
@@ -11794,6 +12131,11 @@ msgstr "“{text}”: 타임코드(00:01:30:12) 또는 초(90.5)를 입력하세
 #: crates/rustyveg-app/src/inspector.rs
 msgid "−1: full left · 0: center · 1: full right"
 msgstr "−1: 완전히 왼쪽 · 0: 중앙 · 1: 완전히 오른쪽"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "bars"
+msgid "Empty"
+msgstr "비움"
 
 #: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"
@@ -11954,6 +12296,16 @@ msgstr "투명한 부분을 통해 레이어를 이미지 위에 겹칩니다"
 msgctxt "blend mode"
 msgid "Vivid light"
 msgstr "선명한 라이트"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "camera"
+msgid "Follow"
+msgstr "따라가기"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "camera"
+msgid "Moves"
+msgstr "움직임"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgctxt "color wheel"
@@ -12160,6 +12512,11 @@ msgctxt "menu"
 msgid "Window"
 msgstr "창"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "pan/crop"
+msgid "Frame"
+msgstr "프레임"
+
 #: crates/rveg-engine/src/edit.rs
 msgctxt "ripple editing"
 msgid "Off"
@@ -12180,7 +12537,7 @@ msgctxt "sounds"
 msgid "All"
 msgstr "모두"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"
@@ -12215,7 +12572,7 @@ msgctxt "vectorscope"
 msgid "Yl"
 msgstr "Yl"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgctxt "verb"
 msgid "Center"
 msgstr "중앙에 배치"

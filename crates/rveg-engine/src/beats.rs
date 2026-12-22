@@ -198,6 +198,27 @@ pub fn grid(p: &Project, every: Every, until: Time) -> Vec<Time> {
     times
 }
 
+/// The part of [`grid`] that covers a clip from `start` to `end`, in clip time (its first instant is
+/// at or before 0, its last at or after the end), and the rank of its first interval in the music:
+/// the clips of a montage alternate together. `None`: no music whose beat is known.
+pub fn grid_of_clip(p: &Project, every: Every, start: Time, end: Time) -> Option<(Vec<Time>, usize)> {
+    let all = grid(p, every, end + Time::from_seconds(12.0));
+    let from = all.partition_point(|t| *t <= start);
+    let to = all.partition_point(|t| *t < end);
+    if all.is_empty() || to >= all.len() {
+        return None;
+    }
+    // One beat before the clip, even when the grid starts inside it.
+    let first = from.saturating_sub(1);
+    let mut grid: Vec<Time> = all[first..=to].iter().map(|t| *t - start).collect();
+    if from == 0 {
+        grid.insert(0, grid[0] - (all[1] - all[0]));
+        // An odd rank for what comes before the first interval.
+        return Some((grid, 1));
+    }
+    Some((grid, first))
+}
+
 /// The nearest whole frame: cuts fall on frames.
 fn on_frame(t: Time, rate: FrameRate) -> Time {
     let n = rate.frame_at(t);

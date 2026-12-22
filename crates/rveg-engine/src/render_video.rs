@@ -17,7 +17,7 @@ use rveg_core::{ParamValues, Params, PluginRef, Time};
 use rveg_core::window::{MaskOp, Motion};
 use rveg_video::color::{ColorSpace, Grade, GradeOp, Hdr, Lut};
 use rveg_video::matching::{ColorStats, Matched, SAMPLE, match_shot, reduce};
-use rveg_video::pancrop::{Fit, render_rect};
+use rveg_video::pancrop::{Bars, Fit, Placing, over_bars, render_trail};
 use rveg_video::secondary::MaskView;
 use rveg_video::flow::{Flow, flow_size};
 use rveg_video::transition::{CROSSFADE_ID, TransitionFx, interpolate, interpolate_along};
@@ -78,7 +78,10 @@ pub enum Node {
     /// from the center).
     Stabilize { input: Box<Node>, inverse: Motion },
         /// Pan/Crop: the source's `rect` frame placed in a `width × height` frame.
-    Place { input: Box<Node>, rect: CropRect, fit: Fit, width: u32, height: u32 },
+    /// `trail`: where the frame is when the shutter closes, and the positions to average on the way
+    /// ([`rveg_video::PanCrop::trail`]); `bars`: what fills the part of the output the source does not reach,
+    /// and the frame that covers it all.
+    Place { input: Box<Node>, rect: CropRect, trail: Option<(CropRect, u32)>, bars: Option<(Bars, CropRect)>, fit: Fit, width: u32, height: u32 },
         /// Transition from `a` to `b` (crossfade without a plug-in).
     Transition { a: Box<Node>, b: Box<Node>, fx: Option<Arc<dyn TransitionFx>>, params: ParamValues, progress: f32, ctx: FxContext },
         /// The frame `progress` of the way from `a` to `b`, two neighboring frames of a clip
@@ -215,6 +218,9 @@ struct Ctx<'a> {
     scale: f32,
     grades: bool,
     mask_view: Option<(GradeSlot, MaskView)>,
+    /// The project's motion blur averages several instants: the time between two of them. The
+    /// trail of a moving frame then fills that gap, instead of its own shutter's.
+    gap: Option<Time>,
 }
 
 impl Ctx<'_> {
@@ -257,7 +263,8 @@ pub fn plan_frame(project: &Project, rt: &Runtime, index: i64, q: Quality) -> No
         Some(mb) if q.motion_blur && mb.samples > 1 && mb.shutter > 0.0 => {
             let open = s.frame_rate.frame_duration().scale(mb.shutter as f64);
             let n = subframes(project, rt, t, open, mb.samples);
-            Node::Average((0..n).map(|k| plan_at(project, rt, t + open.scale(k as f64 / n as f64), q)).collect())
+            let gap = Some(open.scale(1.0 / n as f64));
+            Node::Average((0..n).map(|k| plan_instant(project, rt, t + open.scale(k as f64 / n as f64), q, gap)).collect())
         }
         _ => plan_at(project, rt, t, q),
     }
@@ -318,7 +325,7 @@ pub fn render_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Frame 
 /// the two clips of a cut). An adjustment clip changes the tracks beneath its own.
 pub fn render_event(project: &Project, rt: &Runtime, e: &VideoEvent, t: Time, q: Quality) -> Frame {
     let (width, height) = output_size(&project.settings, q);
-    let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: None };
+    let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: None, gap: None };
     let below = project.is_adjustment(e.media).then(|| run(plan_stack(&c, tracks_beneath(project, e.id), t)));
     run_in(plan_event(&c, e, t), below.as_ref())
 }
@@ -327,7 +334,7 @@ pub fn render_event(project: &Project, rt: &Runtime, e: &VideoEvent, t: Time, q:
 /// black (the picture an adjustment clip starts from).
 pub fn render_beneath(project: &Project, rt: &Runtime, id: Id, t: Time, q: Quality) -> Frame {
     let (width, height) = output_size(&project.settings, q);
-    let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: None };
+    let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: None, gap: None };
     run(plan_stack(&c, tracks_beneath(project, id), t))
 }
 
@@ -338,17 +345,23 @@ fn tracks_beneath(project: &Project, id: Id) -> &[VideoTrack] {
     &tracks[own.map_or(0, |i| i + 1)..]
 }
 
-/// Render graph of the timeline at exact time `t` (no motion blur).
+/// Render graph of the timeline at exact time `t` (without the project's motion blur).
 pub fn plan_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Node {
+    plan_instant(project, rt, t, q, None)
+}
+
+/// [`plan_at`], for one of the instants averaged by the project's motion blur (`gap`: the time to
+/// the next one).
+fn plan_instant(project: &Project, rt: &Runtime, t: Time, q: Quality, gap: Option<Time>) -> Node {
     if let Some(split) = q.compare {
-        let after = plan_at(project, rt, t, Quality { compare: None, ..q });
-        let before = plan_at(project, rt, t, Quality { compare: None, grades: false, ..q });
+        let after = plan_instant(project, rt, t, Quality { compare: None, ..q }, gap);
+        let before = plan_instant(project, rt, t, Quality { compare: None, grades: false, ..q }, gap);
         let (w, _) = output_size(&project.settings, q);
         let x = (split.clamp(0.0, 1.0) * w as f32).round() as u32;
         return Node::Split { before: before.boxed(), after: after.boxed(), x };
     }
     let (width, height) = output_size(&project.settings, q);
-    let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: q.mask_view.filter(|_| q.grades) };
+    let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: q.mask_view.filter(|_| q.grades), gap };
     let hdr = project.settings.hdr.as_ref();
     let mut out = plan_stack(&c, &project.video_tracks, t);
     if let Some(g) = project.video_output_grade.as_ref().filter(|g| g.enabled && c.grades) {
@@ -587,11 +600,21 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
         if c.project.is_adjustment(e.media) && e.pan_crop.is_none() {
             return node;
         }
-        let (rect, fit) = match &e.pan_crop {
-            Some(pc) => (pc.frame.value_at(local), pc.fit()),
-            None => (CropRect::fit(sw, sh, s.width as f64 / s.height as f64), Fit::KEEP),
+        let (src, out) = ((sw, sh), (s.width, s.height));
+        let Some(pc) = &e.pan_crop else {
+            let rect = CropRect::fit(sw, sh, s.width as f64 / s.height as f64).scaled(k);
+            return Node::Place { input: node.boxed(), rect, trail: None, bars: None, fit: Fit::KEEP, width: c.width, height: c.height };
         };
-        Node::Place { input: node.boxed(), rect: rect.scaled(k), fit, width: c.width, height: c.height }
+        let (rect, fit) = (pc.rect_at(local, src, out), pc.fit());
+        let trail = (pc.motion_blur > 0.0)
+            .then(|| c.gap.unwrap_or_else(|| s.frame_rate.frame_duration().scale(pc.motion_blur.min(1.0) as f64)))
+            .and_then(|open| pc.trail(local, open, src, (c.width, c.height)));
+        // Bars that do not show are not computed.
+        let covers = |r: &CropRect| Placing::new(r, fit, s.width as f64, s.height as f64).covers(src);
+        let hidden = covers(&rect) && trail.as_ref().is_none_or(|(to, _)| covers(to));
+        let bars = (!hidden && !pc.bars.is_empty()).then(|| (pc.bars, pc.behind(src, out).scaled(k)));
+        let trail = trail.map(|(to, n)| (to.scaled(k), n));
+        Node::Place { input: node.boxed(), rect: rect.scaled(k), trail, bars, fit, width: c.width, height: c.height }
     };
     let mut placed = false;
     for (i, r) in e.fx[..n.min(e.fx.len())].iter().enumerate() {
@@ -787,7 +810,14 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
             frame
         }
         Node::Stabilize { input, inverse } => rveg_video::stabilize::warp(&run(*input), &inverse),
-        Node::Place { input, rect, fit, width, height } => render_rect(&run(*input), &rect, fit, width, height),
+        Node::Place { input, rect, trail, bars, fit, width, height } => {
+            let src = run(*input);
+            let front = render_trail(&src, &rect, trail, fit, width, height);
+            match bars {
+                Some((bars, behind)) => over_bars(&front, &src, bars, &behind, fit),
+                None => front,
+            }
+        }
         Node::Blend { input, mode } => {
             let frame = run(*input);
             match below {

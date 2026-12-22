@@ -3512,7 +3512,7 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
             ui.close();
         }
         let targets = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
-        if crate::rhythm::menu(ui, st, &targets) {
+        if crate::moves_ui::menu(ui, st, &targets) || crate::rhythm::menu(ui, st, &targets) {
             ui.close();
         }
         ui.menu_button(tr!("Resample"), |ui| {

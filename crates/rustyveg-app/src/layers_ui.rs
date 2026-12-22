@@ -577,29 +577,7 @@ fn tracking_ui(ui: &mut egui::Ui, cx: &mut WindowsCx, w: &mut Window, i: usize, 
     };
     let target = TrackTarget { event, host, window: i };
     let tracking = &mut *cx.tracking;
-    theme::row(ui, tr!("Tracking"), tr!("The window follows what it surrounds (a face, an object): place it over it, then track it"), |ui| {
-        if let Some((done, total)) = tracking.progress(target) {
-            let frac = if total > 0 { done as f32 / total as f32 } else { 0.0 };
-            ui.add(egui::ProgressBar::new(frac).desired_width((ui.available_width() - 90.0).max(60.0)).text(trn!("{done} / {n} frame", "{done} / {n} frames", total, done = done)));
-            if ui.button(icons::with(icons::STOP, tr!("Stop"))).on_hover_text(tr!("Stop tracking (Esc): frames already tracked are kept")).clicked() {
-                tracking.stop();
-            }
-            return;
-        }
-        let idle = !tracking.busy();
-        ui.add_enabled_ui(idle, |ui| {
-            for (forward, single, tip) in [
-                (false, false, tr!("Track backward to the start of the clip (Esc stops)")),
-                (false, true, tr!("Track one frame backward")),
-                (true, true, tr!("Track one frame forward")),
-                (true, false, tr!("Track forward to the end of the clip (Esc stops)")),
-            ] {
-                if track_button(ui, forward, single, tip) {
-                    tracking.requests.push(TrackRequest { target, forward, single });
-                }
-            }
-        });
-    });
+    theme::row(ui, tr!("Tracking"), tr!("The window follows what it surrounds (a face, an object): place it over it, then track it"), |ui| tracking_buttons(ui, tracking, target));
     theme::row(ui, "", "", |ui| {
         ui.checkbox(&mut tracking.allow.scale, tr!("Size")).on_hover_text(tr!("Also track zoom: the object moves closer or farther away"));
         ui.checkbox(&mut tracking.allow.rotation, tr!("Rotation")).on_hover_text(tr!("Also track the rotation of the object"));
@@ -617,6 +595,31 @@ fn tracking_ui(ui: &mut egui::Ui, cx: &mut WindowsCx, w: &mut Window, i: usize, 
         None => note(ui, tr!("Place the window over the object at the cursor, then track it forward or backward: it follows the object through the shot.").into()),
     }
     changed
+}
+
+/// The buttons that track a window, or how far its tracking is.
+pub(crate) fn tracking_buttons(ui: &mut egui::Ui, tracking: &mut crate::tracker::Tracking, target: TrackTarget) {
+    if let Some((done, total)) = tracking.progress(target) {
+        let frac = if total > 0 { done as f32 / total as f32 } else { 0.0 };
+        ui.add(egui::ProgressBar::new(frac).desired_width((ui.available_width() - 90.0).max(60.0)).text(trn!("{done} / {n} frame", "{done} / {n} frames", total, done = done)));
+        if ui.button(icons::with(icons::STOP, tr!("Stop"))).on_hover_text(tr!("Stop tracking (Esc): frames already tracked are kept")).clicked() {
+            tracking.stop();
+        }
+        return;
+    }
+    let idle = !tracking.busy();
+    ui.add_enabled_ui(idle, |ui| {
+        for (forward, single, tip) in [
+            (false, false, tr!("Track backward to the start of the clip (Esc stops)")),
+            (false, true, tr!("Track one frame backward")),
+            (true, true, tr!("Track one frame forward")),
+            (true, false, tr!("Track forward to the end of the clip (Esc stops)")),
+        ] {
+            if track_button(ui, forward, single, tip) {
+                tracking.requests.push(TrackRequest { target, forward, single, both: false });
+            }
+        }
+    });
 }
 
 /// Button of the tracking: up to the edge of the clip, or a single frame.
@@ -668,6 +671,11 @@ pub(crate) struct Map {
 }
 
 impl Map {
+    /// An upright picture whose center is at `o` and which is `height` tall on screen.
+    pub(crate) fn upright(o: Pos2, height: f32) -> Map {
+        Map { o, a: vec2(height, 0.0), b: vec2(0.0, height) }
+    }
+
     pub(crate) fn screen(&self, p: [f32; 2]) -> Pos2 {
         self.o + self.a * p[0] + self.b * p[1]
     }
@@ -703,7 +711,7 @@ pub(crate) fn frame_map_in(st: &State, target: FxTarget, img: Rect, source: bool
             let (sw, sh) = (sw as f64, sh as f64);
             let local = local_time(st, target);
             let (rect, fit) = match &e.pan_crop {
-                Some(pc) => (pc.frame.value_at(local), pc.fit()),
+                Some(pc) => (pc.rect_at(local, (sw as u32, sh as u32), (p.settings.width, p.settings.height)), pc.fit()),
                 None => (CropRect::fit(sw as u32, sh as u32, w / h), rveg_video::Fit::KEEP),
             };
             let (sx, sy) = fit.scales(&rect, w, h);
@@ -896,7 +904,7 @@ pub fn mask_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
 /// Draws `windows` with `map` and moves them with the mouse; `sel`: the chosen one. Returns the
 /// history step of a change.
 #[allow(clippy::too_many_arguments)]
-fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Window], sel_io: &mut Option<usize>, t: Time, tol: Time, area: Rect, salt: &str) -> Option<&'static str> {
+pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Window], sel_io: &mut Option<usize>, t: Time, tol: Time, area: Rect, salt: &str) -> Option<&'static str> {
     let map = *map;
     let sel = *sel_io;
     let painter = ui.painter_at(area);

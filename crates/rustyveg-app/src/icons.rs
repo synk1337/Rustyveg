@@ -468,6 +468,13 @@ icons! {
     ZONE = p => {
         p.ring(12.0, 12.0, 7.6);
     }
+    /// A picture to move and size by its corners.
+    REFRAME = p => {
+        p.frame(6.0, 6.0, 18.0, 18.0, 0.4);
+        for (x, y) in [(6.0, 6.0), (18.0, 6.0), (18.0, 18.0), (6.0, 18.0)] {
+            p.block(x - 2.6, y - 2.6, x + 2.6, y + 2.6, 0.6);
+        }
+    }
     /// A track matte: a shape seen through another.
     MATTE = p => {
         p.frame(4.0, 4.0, 20.0, 20.0, 1.4);

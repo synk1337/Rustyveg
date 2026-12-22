@@ -76,5 +76,5 @@ pub mod transition;
 pub use frame::{Frame, Rgba};
 pub use fx::{FxContext, VideoFx};
 pub use generator::{VideoGenerator, VideoSource};
-pub use pancrop::{CropRect, Fit, PanCrop};
+pub use pancrop::{Bars, CropRect, Fit, Follow, PanCrop, Placing};
 pub use transition::{Direction, Opening, Transition, TransitionFx};

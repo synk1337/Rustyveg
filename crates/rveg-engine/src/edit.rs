@@ -136,10 +136,10 @@ pub fn split(p: &mut Project, id: Id, t: Time) -> Vec<Id> {
                 e.velocity = Some(a);
                 right.velocity = Some(b);
             }
-            if let Some(pc) = &mut e.pan_crop {
-                let (a, b) = pc.frame.split_at(local);
-                pc.frame = a;
-                right.pan_crop.as_mut().expect("cloned").frame = b;
+            if let Some(pc) = &e.pan_crop {
+                let (a, b) = pc.split_at(local);
+                e.pan_crop = Some(a);
+                right.pan_crop = Some(b);
             }
             let (l, r) = split_params(&e.fx, local);
             e.fx = l;
@@ -229,7 +229,7 @@ fn trim_start_one(p: &mut Project, m: Id, new_start: Time, min_len: Time) {
         e.take_offset = Time::from_seconds(e.source_seconds(dt));
         e.velocity = e.velocity.as_ref().map(|v| v.shifted(Time::ZERO - dt));
         if let Some(pc) = &mut e.pan_crop {
-            pc.frame = pc.frame.shifted(Time::ZERO - dt);
+            *pc = pc.shifted(Time::ZERO - dt);
         }
         shift_params(&mut e.fx, Time::ZERO - dt);
         e.grade = e.grade.as_ref().map(|g| g.shifted(Time::ZERO - dt));
@@ -296,6 +296,8 @@ pub fn stretch(p: &mut Project, id: Id, left: bool, edge: Time, min_len: Time) {
             (ev.start, ev.length, ev.playback_rate) = (start, length, ev.playback_rate / f);
             // The speed changes where it did in the content, not at the same time.
             ev.velocity = ev.velocity.as_ref().map(|v| v.stretched(f));
+            // The frame too: it moves with what the clip shows.
+            ev.pan_crop = ev.pan_crop.as_ref().map(|pc| pc.stretched(f));
         } else if let Some(ev) = audio_event_mut(p, m) {
             (ev.start, ev.length, ev.playback_rate) = (start, length, ev.playback_rate / f);
         }

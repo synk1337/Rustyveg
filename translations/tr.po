@@ -175,9 +175,19 @@ msgstr "> merhaba, dünya"
 msgid "A blend of the two nearest frames: smoother, but with double images"
 msgstr "En yakın iki karenin karışımı: daha akıcı ama çift görüntülü"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "A camera move on {n} clip"
+msgid_plural "Camera moves on {n} clips, a different one each"
+msgstr[0] "{n} klipte bir kamera hareketi"
+msgstr[1] "{n} klibin her birinde farklı bir kamera hareketi"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "Bir klibin Pan/Crop, efekt ve renk derecelendirmesi: sağ üstteki simgeleri (“Pan/Crop”, “Efektler”, “Renk” panelleri)"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "A different move for each"
+msgstr "Her birine farklı bir hareket"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A face, a license plate: the effect inside only (blur, pixelate…)"
@@ -238,6 +248,10 @@ msgstr "Jet uçağı gibi süzülen bir ses."
 #: crates/rveg-audio/src/presets.rs
 msgid "A swirling, sweeping tone."
 msgstr "Dönen, süzülen bir ton."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "A window appears on the picture: place it over a face or an object, then track it. The frame goes with it, whatever its size and its keyframes."
+msgstr "Görüntüde bir pencere belirir: bir yüzün ya da nesnenin üzerine yerleştirip izleyin. Boyutu ve anahtar kareleri ne olursa olsun çerçeve onunla birlikte gider."
 
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
@@ -627,6 +641,10 @@ msgstr "Animasyon hızı"
 msgid "Another part of the picture"
 msgstr "Görüntünün başka bir kısmı"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Another part of the picture on each beat: details of a photo"
+msgstr "Her vuruşta görüntünün başka bir yeri: bir fotoğrafın ayrıntıları"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Another variation"
 msgstr "Başka bir varyasyon"
@@ -683,6 +701,10 @@ msgstr "Alan"
 msgid "Area {number}"
 msgstr "Alan {number}"
 
+#: crates/rustyveg-app/src/reframe.rs
+msgid "Around the picture, itself enlarged and blurred: for a phone video in a wide project"
+msgstr "Görüntünün çevresinde, büyütülmüş ve bulanıklaştırılmış hâli: geniş bir projedeki telefon videosu için"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Around the pivot"
 msgstr "Pivot çevresinde"
@@ -694,6 +716,10 @@ msgstr "Sanatsal"
 #: crates/rustyveg-app/src/update.rs
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr "GitHub'a daha yeni bir sürüm olup olmadığını sorar (başka hiçbir veri gönderilmez)"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "At an even pace"
+msgstr "Sabit hızda"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At the cursor (a keyframe is made there if needed)"
@@ -823,6 +849,10 @@ msgstr "Normal düzenleme aracına dön"
 msgid "Back to the default settings"
 msgstr "Varsayılan ayarlara dön"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Back to the frame the clip had before"
+msgstr "Klibin önceki çerçevesine döner"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "Back to the previous layout"
 msgstr "Önceki yerleşime dön"
@@ -855,9 +885,17 @@ msgstr "Bant geçiren"
 msgid "Barn doors"
 msgstr "Ahır kapıları"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Bars"
+msgstr "Bantlar"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Bars start 1 beat later"
 msgstr "Ölçüler 1 vuruş sonra"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Bars, motion blur, flips"
+msgstr "Bantlar, hareket bulanıklığı, çevirme"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Bass boost"
@@ -1023,7 +1061,7 @@ msgstr "Mavi perde"
 msgid "Blueprint"
 msgstr "Mavi kopya"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
 msgstr "Bulanıklık"
 
@@ -1042,6 +1080,14 @@ msgstr "Bulanıklaşarak çıkış"
 #: crates/rveg-video/src/fx.rs
 msgid "Blur the background"
 msgstr "Arka planı bulanıklaştır"
+
+#: crates/rustyveg-app/src/reframe.rs
+msgid "Blurred bars"
+msgstr "Bulanık bantlar"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Blurred picture"
+msgstr "Bulanık görüntü"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Boing"
@@ -1155,6 +1201,10 @@ msgstr "Son dakika: bu kayan yazı klibi boyunca ekranı geçer"
 msgid "Breathe"
 msgstr "Nefes"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Breathing"
+msgstr "Nefes"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Bright"
 msgstr "Parlak"
@@ -1247,6 +1297,10 @@ msgstr "SİNEMA"
 msgid "CPU"
 msgstr "CPU"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Calm, then a sudden zoom in the middle of the clip"
+msgstr "Sakin, sonra klibin ortasında ani bir yakınlaşma"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Calm, then rushes out: to lead into a cut"
 msgstr "Sakin, sonra hızla fırlar: bir kesmeye götürmek için"
@@ -1258,6 +1312,14 @@ msgstr "Kamera LUT'u (log → Rec.709) veya yaratıcı look"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Camera LUT: then set the color space to Rec.709"
 msgstr "Kamera LUT'u: ardından renk uzayını Rec.709 yapın"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Camera move"
+msgstr "Kamera hareketi"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Camera moves"
+msgstr "Kamera hareketleri"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Camera shutter"
@@ -1370,6 +1432,10 @@ msgstr "Merkez Y"
 #: crates/rveg-video/src/generate.rs
 msgid "Center glow"
 msgstr "Merkez parıltısı"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Center it"
+msgstr "Ortala"
 
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "Center of “{name}”: drag it. Double-click: back to the middle"
@@ -1659,9 +1725,17 @@ msgstr "Projeyi kapat"
 msgid "Close this media"
 msgstr "Bu medyayı kapat"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Close-up, wide shot, close-up: one change per beat, as if there were two cameras"
+msgstr "Yakın, geniş, yakın: iki kamera varmış gibi her vuruşta bir değişim"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Closed hi-hat"
 msgstr "Kapalı hi-hat"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Closer and closer"
+msgstr "Gittikçe daha yakın"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Closing doors"
@@ -1707,7 +1781,7 @@ msgstr "Soğuk yeşil ton, donuk renkler, sert kontrast."
 msgid "Cold, clear light, restrained colors."
 msgstr "Soğuk, berrak ışık, ölçülü renkler."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Color"
 msgstr "Renk"
 
@@ -2047,6 +2121,10 @@ msgstr "Şununla kapat"
 msgid "Crash cymbal"
 msgstr "Crash zil"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Crash zoom"
+msgstr "Ani yakınlaşma"
+
 #: crates/rveg-video/src/title.rs
 msgid "Crawl (to the left)"
 msgstr "Kayan yazı (sola)"
@@ -2063,7 +2141,7 @@ msgstr "Keskin ayrıntı"
 msgid "Crop"
 msgstr "Kırpma"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Crop to remove the bars"
 msgstr "Siyah bantları kaldırmak için kırp"
 
@@ -2218,6 +2296,14 @@ msgstr "Koyu renk"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Dark drone"
 msgstr "Karanlık drone"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Darkness"
+msgstr "Karartma"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Dashes from one side to the other on each beat"
+msgstr "Her vuruşta bir yandan öbür yana fırlar"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Day for night"
@@ -2729,6 +2815,10 @@ msgstr "Rüya bulanıklığı"
 msgid "Dreamy bokeh"
 msgstr "Rüya gibi bokeh"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Drift"
+msgstr "Süzülme"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Drifting smoke"
 msgstr "Sürüklenen duman"
@@ -3105,7 +3195,7 @@ msgstr "Seçili video parçasının veya tüm video parçalarının tüm kesme n
 msgid "Every effect is shown on the clip it would go on, at the timeline cursor"
 msgstr "Her efekt, ekleneceği klip üzerinde, zaman çizelgesi imlecinde gösterilir"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Every keyframe and option removed: the default frame"
 msgstr "Tüm ana kareler ve seçenekler kaldırılır: varsayılan çerçeve"
 
@@ -3337,6 +3427,10 @@ msgstr "Hızlı bitiş"
 msgid "Fast middle"
 msgstr "Hızlı orta"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Fast moves leave a trail, as with a real camera"
+msgstr "Hızlı hareketler gerçek bir kameradaki gibi iz bırakır"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Fast spin"
 msgstr "Hızlı dönüş"
@@ -3399,7 +3493,7 @@ msgstr "Dosya değiştirildi: klipler yerinde kalır"
 msgid "Fill"
 msgstr "Dolgu"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Fill output"
 msgstr "Çıkışı doldur"
 
@@ -3519,7 +3613,7 @@ msgstr "Balık gözü"
 msgid "Fit"
 msgstr "Sığdırma"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Fit to output"
 msgstr "Çıkışa sığdır"
 
@@ -3555,7 +3649,7 @@ msgstr "Titreyen neon"
 msgid "Flip"
 msgstr "Çevirme"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Flip horizontally"
 msgstr "Yatay çevir"
 
@@ -3571,7 +3665,7 @@ msgstr "Çevrilerek çıkış"
 msgid "Flip up"
 msgstr "Yukarı çevirme"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Flip vertically"
 msgstr "Dikey çevir"
 
@@ -3611,6 +3705,10 @@ msgstr "Netleşerek giriş"
 msgid "Folder of sounds"
 msgstr "Ses klasörü"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Follow a subject"
+msgstr "Bir konuyu izle"
+
 #: crates/rveg-video/src/repair.rs
 msgid "Follow the motion"
 msgstr "Hareketi takip et"
@@ -3645,7 +3743,7 @@ msgstr "Sırayla"
 msgid "Four colors (CMYK)"
 msgstr "Dört renk (CMYK)"
 
-#: crates/rveg-video/src/generate.rs
+#: crates/rveg-engine/src/moves.rs crates/rveg-video/src/generate.rs
 msgid "Four corners"
 msgstr "Dört köşe"
 
@@ -3701,13 +3799,33 @@ msgstr "Siyahtan"
 msgid "From black with a transition: drag one here from the “Transitions” panel"
 msgstr "Geçişle siyahtan: “Geçişler” panelinden buraya bir tane sürükleyin"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "From bottom to top; a tall picture is climbed whole"
+msgstr "Aşağıdan yukarıya; uzun bir görüntü baştan sona taranır"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "From left to right; a panorama is crossed from one end to the other"
+msgstr "Soldan sağa; bir panorama uçtan uca taranır"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "From right to left; a panorama is crossed from one end to the other"
+msgstr "Sağdan sola; bir panorama uçtan uca taranır"
+
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "From the center"
 msgstr "Merkezden"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "From the cursor to the end, then to the start (Esc stops)"
+msgstr "İmleçten sona, sonra başa (Esc durdurur)"
+
 #: crates/rveg-video/src/title.rs
 msgid "From the edges"
 msgstr "Kenarlardan"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "From top to bottom; a tall picture is gone down whole"
+msgstr "Yukarıdan aşağıya; uzun bir görüntü baştan sona taranır"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
@@ -3824,6 +3942,14 @@ msgstr "Yumuşak başlangıç ve bitiş (video için varsayılan)"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Gentle start and finish (default)"
 msgstr "Yumuşak başlangıç ve bitiş (varsayılan)"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Gets closer while going from one corner to the other: for photos"
+msgstr "Bir köşeden öbürüne giderken yakınlaşır: fotoğraflar için"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Gets closer, slowly, from the start of the clip to its end"
+msgstr "Klibin başından sonuna yavaşça yakınlaşır"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Ghost"
@@ -4131,6 +4257,10 @@ msgstr "Yarım ton"
 msgid "Hand color"
 msgstr "İbre rengi"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Handheld"
+msgstr "Elde kamera"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Handheld camera"
 msgstr "Elde kamera"
@@ -4318,6 +4448,18 @@ msgstr "Sıcak ve ölü pikseller de"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
 msgstr "Önizlemede görmek için bir efektin üzerine gelin. Bir klibe, parça başlığına veya parçaların dışına (video çıkışı) sürükleyin. Sağ tık: daha fazlası."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "How calm the frame is: at 0, it is glued to the subject"
+msgstr "Çerçevenin ne kadar sakin olduğu: 0'da konuya yapışıktır"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "How far the moves go"
+msgstr "Hareketlerin genişliği"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
+msgstr "Çerçeve hareket ederken deklanşörün açık kalma süresi: %0 net, %50 sinema kamerası gibi"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
@@ -4631,6 +4773,10 @@ msgstr "İleriye adım (kırpma: sağ kenar)"
 msgid "Jump"
 msgstr "Zıplama"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Jumps closer on each beat, then moves back"
+msgstr "Her vuruşta yakına sıçrar, sonra geri çekilir"
+
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
 msgid "Kaleidoscope"
 msgstr "Kaleydoskop"
@@ -4642,6 +4788,10 @@ msgstr "Karaoke"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Keep a part"
 msgstr "Bir parça sakla"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Keep its size"
+msgstr "Boyutunu koru"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Keep one color"
@@ -4783,6 +4933,10 @@ msgstr "LUT konumu"
 msgid "LUT_3D_SIZE or LUT_1D_SIZE missing"
 msgstr "LUT_3D_SIZE veya LUT_1D_SIZE eksik"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Landing"
+msgstr "İniş"
+
 #: crates/rveg-video/src/generator.rs
 msgid "Landscape (test photo)"
 msgstr "Manzara (test fotoğrafı)"
@@ -4854,6 +5008,10 @@ msgstr "Katmanlar"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Layouts"
 msgstr "Yerleşimler"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Leans to one side on a beat, to the other on the next"
+msgstr "Bir vuruşta bir yana, sonrakinde öbür yana yatar"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Leave keyboard trimming (also Esc)"
@@ -5513,7 +5671,7 @@ msgstr "Minyatür"
 msgid "Minimize / restore tracks"
 msgstr "Parçaları küçült / geri yükle"
 
-#: crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs
 msgid "Mirror"
 msgstr "Ayna"
 
@@ -5593,7 +5751,7 @@ msgstr "Mozaik"
 msgid "Motion"
 msgstr "Hareket"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
 msgid "Motion blur"
 msgstr "Hareket bulanıklığı"
 
@@ -5677,6 +5835,10 @@ msgstr "Hareket hızı"
 msgid "Moves"
 msgstr "Canlandır"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Moves back fast, then settles: to come out of a cut"
+msgstr "Hızla geri çekilir, sonra durulur: bir kesmeden çıkış için"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Moving checkerboard"
 msgstr "Hareketli dama tahtası"
@@ -5740,6 +5902,10 @@ msgstr "Ad"
 #: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "Ön ayarın adı:"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Near and far"
+msgstr "Yakın ve uzak"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Nearest beat"
@@ -6185,7 +6351,7 @@ msgstr "Seçili her video klibinin iki ucunda: kesme noktaları ve örtüşmeler
 msgid "On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"
 msgstr "Seçili video kliplerinin iki ucuna veya imlece. Varsayılan yapmak için bir geçişe sağ tıklayın"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "On the beat"
 msgstr "Ritme göre"
 
@@ -6221,6 +6387,14 @@ msgstr "Tüm karede bir düzeltme daha"
 msgid "One side of the frame, with a soft transition: the effect on the arrow side"
 msgstr "Karenin bir tarafı, yumuşak geçişle: efekt ok tarafında"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "One side, then the other"
+msgstr "Bir yan, sonra öbür yan"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "One step closer on each beat, then back after four"
+msgstr "Her vuruşta bir adım yakın, dörtten sonra geri"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Only solo tracks play (video and audio separately)"
 msgstr "Yalnızca solo parçalar çalar (video ve ses ayrı ayrı)"
@@ -6249,7 +6423,7 @@ msgstr "Opaklık zarfı\tV"
 msgid "Opacity: {value}%"
 msgstr "Opaklık: %{value}"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/reframe.rs
 msgid "Open Pan/Crop…"
 msgstr "Pan/Crop'u aç…"
 
@@ -6308,6 +6482,10 @@ msgstr "Aç…"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Optical flow (smooth slow motion)"
 msgstr "Optik akış (akıcı ağır çekim)"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Options"
+msgstr "Seçenekler"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Or press Delete"
@@ -6393,6 +6571,10 @@ msgstr "Çıkış: {hdr}, Rec.2020, 10 bit"
 msgid "Over how long the camera's motion is smoothed: longer is steadier, shorter follows the moves more closely"
 msgstr "Kamera hareketinin ne kadar süre boyunca yumuşatılacağı: daha uzun daha sabit, daha kısa hareketleri daha yakından izler"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Over the clip"
+msgstr "Klip boyunca"
+
 #: crates/rveg-video/src/generate.rs
 msgid "Over the picture"
 msgstr "Görüntünün üstüne"
@@ -6449,6 +6631,10 @@ msgstr "Pan zarfı\tP"
 msgid "Pan envelope (video: that of its audio)"
 msgstr "Pan zarfı (video: kendi sesininki)"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Pan left"
+msgstr "Sola"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Pan of the video's audio\tP"
 msgstr "Video sesinin pan ayarı\tP"
@@ -6461,7 +6647,11 @@ msgstr "Video sesinin pan ayarı gizlendi (parça {tracks})  ·  turuncu çizgiy
 msgid "Pan of the video's audio shown (track {tracks})  ·  drag the orange line: left at the top, right at the bottom"
 msgstr "Video sesinin pan ayarı gösteriliyor (parça {tracks})  ·  turuncu çizgiyi sürükleyin: sol üstte, sağ altta"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rveg-engine/src/moves.rs
+msgid "Pan right"
+msgstr "Sağa"
+
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Pan/Crop"
 msgstr "Pan/Crop"
 
@@ -6712,6 +6902,10 @@ msgstr "İmleci bir kesme noktasına veya iki video klibinin örtüşmesine koyu
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Place the window over the object at the cursor, then track it forward or backward: it follows the object through the shot."
 msgstr "Pencereyi imleçteki nesnenin üzerine yerleştirin, sonra ileri veya geri izleyin: pencere çekim boyunca nesneyi takip eder."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Place the window over the subject at the cursor, then track it."
+msgstr "Pencereyi imleçteki konunun üzerine yerleştirip izleyin."
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Place window"
@@ -6997,6 +7191,10 @@ msgstr "Projeler ve medya"
 msgid "Properties"
 msgstr "Özellikler"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Proportions"
+msgstr "Oranlar"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Psychedelic"
 msgstr "Psikedelik"
@@ -7004,6 +7202,10 @@ msgstr "Psikedelik"
 #: crates/rveg-video/src/transition.rs
 msgid "Pull back"
 msgstr "Geri çekilme"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Pull out"
+msgstr "Uzaklaş"
 
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Pulse"
@@ -7032,6 +7234,10 @@ msgstr "Canlı vuruşlu"
 #: crates/rveg-video/src/transition.rs
 msgid "Push"
 msgstr "İtme"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Push in"
+msgstr "Yakınlaş"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Push up"
@@ -7261,6 +7467,10 @@ msgstr "Klasörleri yeniden oku"
 msgid "Reading…"
 msgstr "Okunuyor…"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Ready-made camera moves, over the clip or on the beat"
+msgstr "Hazır kamera hareketleri, klip boyunca ya da ritimle"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ready-made ramps"
 msgstr "Hazır rampalar"
@@ -7348,6 +7558,10 @@ msgstr "Referans görüntü"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Reflection"
 msgstr "Yansıma"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Reframe in the preview: drag the selected clip to move it, its corners to size it, its handle to turn it (Shift: no snapping, 15° steps). Right-click: more."
+msgstr "Önizlemede yeniden çerçeveleme: taşımak için seçili klibi, boyutlandırmak için köşelerini, döndürmek için tutamacını sürükleyin (Shift: yaslama yok, 15° adımlar). Sağ tık: daha fazlası."
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Region  {length}"
@@ -7485,6 +7699,10 @@ msgstr "Bölgeyi kaldır\tçift tıklama"
 msgid "Remove stabilization"
 msgstr "Sabitlemeyi kaldır"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Remove the camera move"
+msgstr "Kamera hareketini kaldır"
+
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Remove the look (its layers)"
 msgstr "Look'u kaldır (katmanlarını)"
@@ -7492,6 +7710,10 @@ msgstr "Look'u kaldır (katmanlarını)"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Remove the media not used ({n})"
 msgstr "Kullanılmayan medyayı kaldır ({n})"
+
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Remove the move"
+msgstr "Hareketi kaldır"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Remove the pan envelope"
@@ -7675,7 +7897,7 @@ msgstr "Sıfırla"
 msgid "Reset (no points)"
 msgstr "Sıfırla (nokta yok)"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Reset Pan/Crop"
 msgstr "Pan/Crop'u sıfırla"
 
@@ -8289,6 +8511,10 @@ msgstr "Ayarlanabilir aralıklarda gölgeler, orta tonlar ve vurgular"
 msgid "Shake"
 msgstr "Sarsıntı"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Shakes"
+msgstr "Sarsıntılar"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Shaky text"
 msgstr "Titreyen yazı"
@@ -8593,6 +8819,18 @@ msgstr "Her vuruşta ağır çekim, aralarda hızlı"
 msgid "Slow motion, a burst of speed, slow motion again"
 msgstr "Ağır çekim, ani hızlanma, yeniden ağır çekim"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Slow moves in turn: brings a series of photos to life"
+msgstr "Sırayla yavaş hareketler: bir dizi fotoğrafa hayat verir"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Slow roll"
+msgstr "Yavaş yatış"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Small natural movements, as if the camera were held by hand: brings a still picture to life"
+msgstr "Kamera elde tutuluyormuş gibi küçük doğal hareketler: durağan bir görüntüye hayat verir"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Small room"
 msgstr "Küçük oda"
@@ -8621,6 +8859,10 @@ msgstr "Ağır çekimi akıcı yap"
 msgid "Smoothing"
 msgstr "Yumuşatma"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Smoothness"
+msgstr "Yumuşaklık"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Snapping"
 msgstr "Yaslama"
@@ -8648,6 +8890,10 @@ msgstr "Trampet"
 #: crates/rveg-video/src/particles.rs
 msgid "Snow"
 msgstr "Kar"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "So that the picture in front stands out"
+msgstr "Öndeki görüntü öne çıksın diye"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Soft"
@@ -8989,6 +9235,10 @@ msgstr "Bölgenin başı (yoksa görünümün)"
 msgid "Start point"
 msgstr "Başlangıç noktası"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "Starts close and moves back to show everything"
+msgstr "Yakından başlar, her şeyi göstermek için geri çekilir"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "Starts fast and ends in slow motion"
 msgstr "Hızlı başlar, ağır çekimde biter"
@@ -8996,6 +9246,14 @@ msgstr "Hızlı başlar, ağır çekimde biter"
 #: crates/rveg-engine/src/speed.rs
 msgid "Starts in slow motion and ends fast"
 msgstr "Ağır çekimde başlar, hızlı biter"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Stay in the picture"
+msgstr "Görüntüde kal"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Stays on the left half, then goes to the right half: two people, two places"
+msgstr "Sol yarıda kalır, sonra sağ yarıya geçer: iki kişi, iki yer"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Steadies a shaky camera: the clip is analyzed once, then its motion is smoothed, with a slight zoom that hides the edges."
@@ -9045,6 +9303,10 @@ msgstr "Durdur (başlangıç noktasına dön)"
 msgid "Stop and return to where playback started (Esc)"
 msgstr "Durdur ve oynatmanın başladığı yere dön (Esc)"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Stop following"
+msgstr "İzlemeyi bırak"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Stop listening"
 msgstr "Dinlemeyi durdur"
@@ -9065,7 +9327,7 @@ msgstr "İzlemeyi durdur (Esc): izlenmiş kareler korunur"
 msgid "Storm"
 msgstr "Fırtına"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Straighten (0°)"
 msgstr "Düzelt (0°)"
 
@@ -9073,7 +9335,7 @@ msgstr "Düzelt (0°)"
 msgid "Stream"
 msgstr "Dere"
 
-#: crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "Güç"
 
@@ -9217,7 +9479,11 @@ msgstr "Yukarı yer değiştirme"
 msgid "Sway in 3D"
 msgstr "3B salınım"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
+#: crates/rveg-engine/src/moves.rs
+msgid "Swells softly on each beat"
+msgstr "Her vuruşta yumuşakça kabarır"
+
+#: crates/rveg-engine/src/moves.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs
 msgid "Swing"
 msgstr "Sallanma"
 
@@ -9345,6 +9611,10 @@ msgstr "Ritim iki kat yavaş"
 msgid "The blacks (white doesn't move)"
 msgstr "Siyahlar (beyaz kıpırdamaz)"
 
+#: crates/rveg-engine/src/moves.rs
+msgid "The camera is shaken on each beat, then calms down"
+msgstr "Kamera her vuruşta sarsılır, sonra durulur"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The camera moving forward and back"
 msgstr "Kameranın ileri geri hareketi"
@@ -9398,12 +9668,24 @@ msgid "The final image, all tracks included"
 msgstr "Tüm parçalar dahil son görüntü"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
+msgstr "Çerçeve de yakınlaşır: konu yaklaşıp uzaklaştığında aynı büyüklükte kalır"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame at the cursor for the whole clip"
 msgstr "İmleçteki çerçeve tüm klip için"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The frame between the two nearest, made by following the motion: smooth slow motion, and where the motion explains nothing, the nearest frame. Slower to compute"
 msgstr "Hareketi izleyerek oluşturulan, en yakın iki kare arasındaki kare: akıcı ağır çekim; hareketin hiçbir şeyi açıklamadığı yerde en yakın kare. Hesaplaması daha yavaş"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame follows a face or an object"
+msgstr "Çerçeve bir yüzü ya da nesneyi izler"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The frame stops at the edges of the picture: never any bars"
+msgstr "Çerçeve görüntünün kenarlarında durur: hiç bant olmaz"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame takes the proportions of the media"
@@ -9477,6 +9759,18 @@ msgstr "Eski klip kayarak çıkar"
 msgid "The outside of the window"
 msgstr "Pencerenin dışı"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "The picture always fills the frame: a photo or a clip of other proportions is cropped. Otherwise, the move starts from the frame as it is, bars included."
+msgstr "Görüntü çerçeveyi her zaman doldurur: farklı orandaki bir fotoğraf ya da klip kırpılır. Aksi hâlde hareket, bantlarıyla birlikte mevcut çerçeveden başlar."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The picture grows as fast at the end as at the start. Otherwise, the size of the frame changes evenly, and a zoom in seems to speed up."
+msgstr "Görüntü sonda da baştaki kadar hızlı büyür. Aksi hâlde çerçevenin boyutu eşit adımlarla değişir ve yakınlaşma hızlanıyormuş gibi görünür."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The picture itself, enlarged and blurred: for a phone video in a wide project"
+msgstr "Görüntünün kendisi, büyütülmüş ve bulanık: geniş bir projedeki telefon videosu için"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "The picture stops for a moment in the middle, then goes on"
 msgstr "Görüntü ortada bir an durur, sonra devam eder"
@@ -9484,6 +9778,10 @@ msgstr "Görüntü ortada bir an durur, sonra devam eder"
 #: crates/rveg-engine/src/speed.rs
 msgid "The picture stops on each beat, then catches up"
 msgstr "Görüntü her vuruşta durur, sonra arayı kapatır"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "The picture turns slowly from one side to the other"
+msgstr "Görüntü yavaşça bir yandan öbür yana döner"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."
@@ -9537,6 +9835,10 @@ msgstr "Ses soldan sağa gidip geri gelir."
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
 msgstr "Hızlar, klip medyasının öncekiyle aynı bölümünden geçecek şekilde ayarlanır: yerini ve kesmelerini korur, görüntüsü hiç tükenmez. Aksi halde hızlar tam olarak rampanınkilerdir."
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The subject in the middle of the frame, all along. To place it elsewhere, move the frame."
+msgstr "Konu baştan sona çerçevenin ortasında. Başka bir yere koymak için çerçeveyi taşıyın."
+
 #: crates/rveg-video/src/repair.rs
 msgid "The surroundings"
 msgstr "Çevre"
@@ -9550,6 +9852,10 @@ msgid "The tempo varies: {n} beat, followed one by one."
 msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] "Tempo değişiyor: {n} vuruş, tek tek izlendi."
 msgstr[1] "Tempo değişiyor: {n} vuruş, tek tek izlendi."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The tracks beneath, or black"
+msgstr "Alttaki izler ya da siyah"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
@@ -9567,7 +9873,7 @@ msgstr "Tüm görüntü"
 msgid "The whole picture, after the tracks"
 msgstr "Parçalardan sonra görüntünün tamamı"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "The whole source visible, with bars if needed"
 msgstr "Kaynağın tamamı görünür, gerekirse siyah bantlarla"
 
@@ -9702,6 +10008,14 @@ msgstr "Merkezden karolar"
 #: crates/rveg-video/src/transform.rs
 msgid "Tilt"
 msgstr "Eğim"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Tilt down"
+msgstr "Aşağı"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Tilt up"
+msgstr "Yukarı"
 
 #: crates/rveg-video/src/optics.rs
 msgid "Tilt-shift"
@@ -9906,6 +10220,10 @@ msgstr "Bir kare geriye izle"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Track one frame forward"
 msgstr "Bir kare ileriye izle"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Track the whole clip"
+msgstr "Tüm klipte izle"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Track volume"
@@ -10537,6 +10855,14 @@ msgstr "Kalınlık"
 msgid "Wet level"
 msgstr "Islak seviye"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "What shows around the picture, where it does not fill the frame"
+msgstr "Görüntünün çerçeveyi doldurmadığı yerde çevresinde görünen"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "What shows of the picture: move, size and turn the frame on it"
+msgstr "Görüntünün ne kadarının görüneceği: çerçeveyi üzerinde taşıyın, boyutlandırın, döndürün"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
 msgstr "Katmanın okuduğu"
@@ -10568,6 +10894,10 @@ msgstr "Sağa hızlı pan"
 #: crates/rveg-video/src/transition.rs
 msgid "Whip pan up"
 msgstr "Yukarı hızlı pan"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Whips"
+msgstr "Kırbaç"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Whirlpool"
@@ -10679,6 +11009,10 @@ msgstr "Silinerek çıkış"
 msgid "With audio"
 msgstr "Sesli"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "Without bars"
+msgstr "Bantsız"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Without sound"
 msgstr "Sessiz"
@@ -10723,7 +11057,7 @@ msgstr "Zebra"
 msgid "Zebras (clipped highlights)"
 msgstr "Zebra (kırpılan vurgular)"
 
-#: crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Zoom"
 msgstr "Yakınlaştırma"
 
@@ -10734,6 +11068,10 @@ msgstr "Yakınlaştırma %100"
 #: crates/rveg-video/src/optics.rs
 msgid "Zoom blur"
 msgstr "Zoom bulanıklığı"
+
+#: crates/rveg-engine/src/moves.rs
+msgid "Zoom hits"
+msgstr "Yakınlaşma vuruşları"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Zoom in"
@@ -11075,7 +11413,7 @@ msgstr "yükleyici okunuyor: {error}"
 msgid "right-click: change"
 msgstr "sağ tık: değiştir"
 
-#: crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs
 msgid "s"
 msgstr "sn"
 
@@ -11261,7 +11599,7 @@ msgstr "yazıldı: {file}"
 msgid "wrote {file} ({size} KB)"
 msgstr "yazıldı: {file} ({size} KB)"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "zoom {value}%"
 msgstr "yakınlaştırma %{value}"
 
@@ -11841,7 +12179,7 @@ msgstr "“{name}” varsayılan geçiş: T onu ekler"
 msgid "“{name}” kept: it is under its media, ready to be placed"
 msgstr "“{name}” saklandı: medyasının altında, yerleştirilmeye hazır"
 
-#: crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "“{name}” on {n} clip"
 msgid_plural "“{name}” on {n} clips"
 msgstr[0] "{n} klipte “{name}”"
@@ -11882,6 +12220,11 @@ msgstr "“{text}”: bir zaman kodu (00:01:30:12) veya saniye (90,5) yazın"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "−1: full left · 0: center · 1: full right"
 msgstr "−1: tam sol · 0: orta · 1: tam sağ"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "bars"
+msgid "Empty"
+msgstr "Boş"
 
 #: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"
@@ -12042,6 +12385,16 @@ msgstr "Katman, saydamlığı üzerinden görüntünün üstünde"
 msgctxt "blend mode"
 msgid "Vivid light"
 msgstr "Canlı ışık"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "camera"
+msgid "Follow"
+msgstr "İzle"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "camera"
+msgid "Moves"
+msgstr "Hareketler"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgctxt "color wheel"
@@ -12248,6 +12601,11 @@ msgctxt "menu"
 msgid "Window"
 msgstr "Pencere"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgctxt "pan/crop"
+msgid "Frame"
+msgstr "Çerçeve"
+
 #: crates/rveg-engine/src/edit.rs
 msgctxt "ripple editing"
 msgid "Off"
@@ -12268,7 +12626,7 @@ msgctxt "sounds"
 msgid "All"
 msgstr "Tümü"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"
@@ -12303,7 +12661,7 @@ msgctxt "vectorscope"
 msgid "Yl"
 msgstr "Yl"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgctxt "verb"
 msgid "Center"
 msgstr "Ortala"

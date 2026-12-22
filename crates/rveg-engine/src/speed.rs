@@ -223,20 +223,8 @@ pub fn apply(p: &mut Project, id: Id, preset: &SpeedPreset, options: &SpeedOptio
     let Some((start, end, _)) = edit::span(p, id) else { return false };
     let (mut grid, mut first) = (Vec::new(), 0);
     if preset.beats.is_some() {
-        let all = beats::grid(p, options.every, end + Time::from_seconds(12.0));
-        let from = all.partition_point(|t| *t <= start);
-        let to = all.partition_point(|t| *t < end);
-        if all.is_empty() || to >= all.len() {
-            return false;
-        }
-        // One beat before the clip, even when the grid starts inside it.
-        first = from.saturating_sub(1);
-        grid = all[first..=to].iter().map(|t| *t - start).collect();
-        if from == 0 {
-            grid.insert(0, grid[0] - (all[1] - all[0]));
-            // An odd rank for what comes before the first interval.
-            first = 1;
-        }
+        let Some(found) = beats::grid_of_clip(p, options.every, start, end) else { return false };
+        (grid, first) = found;
     }
     let Some(e) = edit::video_event_mut(p, id) else { return false };
     let Some(env) = preset.envelope(e.length, &grid, first, options, options.same_ends.then_some(through)) else { return false };

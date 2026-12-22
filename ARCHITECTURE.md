@@ -271,8 +271,60 @@ Slow, Smooth, Sharp, Hold, from their right-click menu) and are deleted together
 button or the Delete key, which acts on them while the window is in use). Removing every
 keyframe leaves the frame at the cursor.
 
-**To do.** Bézier masks (Vegas's Mask tab), path smoothing ("smoothness"), numeric entry,
-2D/3D track motion, motion tracking.
+The panel has four sides: the **frame** (above), ready-made **moves**, a subject to **follow**, and
+the **options** of the picture. The keyframes stay under all of them. In a panel too low for its
+picture and its keyframes, the whole of it scrolls.
+
+**Even zoom** (`CropRect::between`, `PanCrop::even`). Interpolating the frame's size, as Vegas does,
+makes a zoom in speed up: going from 200 to 100 pixels wide, the last ten pixels count for twice as
+much as the first ten. Here the size changes by the same ratio at each instant, and the center goes
+with it so that the point that is to stay still does (the paths of the four corners are straight).
+Same size at both ends: a plain move. Projects made before it keep the pace they were made with.
+
+**Bars** (`Bars`). Where the picture does not fill the frame: nothing (the tracks beneath), a color,
+or the picture itself, enlarged to cover the frame, blurred and darkened (`PanCrop::behind`: it
+stays still while the frame moves). It is blurred at ½ or ¼ size when the blur is wide. A clip with
+bars is opaque; nothing is computed when the picture covers the output (`Placing::covers`).
+
+**Motion blur** (`PanCrop::trail`). How long the shutter stays open, in frames (0.5: a film camera).
+The frame at the start and at the end of the opening are averaged over as many positions as the
+fastest point crosses pixels (at most 96), so that the trail is one, not a row of copies. A frame on
+hold jumps without a trail. The kernel `place_trail` is its GPU version.
+
+**Camera moves** (`rveg_engine::moves`, `moves_ui`). Twenty moves, written relative to the frame the
+clip already has, in how close it gets and how much of the room there is it crosses: push in, pull
+out, pans and tilts (a panorama or a tall picture is crossed whole), drift, slow roll, one side then
+the other, crash zoom, landing, handheld; and on the beat of the music (§ 4.1): zoom hits,
+breathing, near and far, closer and closer, shakes, swing, whips, four corners. The same move
+therefore suits a video, a photo of other proportions and a panorama, **without ever showing bars**
+(a test goes through every move, on four kinds of pictures, three strengths, turned and flipped).
+What they leave are ordinary keyframes. Each tile shows the frames the move goes through on the
+clip's own picture, and plays it under the mouse. As with the speed ramps, another move tried on the
+same clip starts from the frame it had before the first one, and the strength is changed after the
+fact. The clip menu gives a move to all the selected clips, or **a different one to each**, for a
+series of photos.
+
+**Following a subject** (`Follow`). A window put on a face or an object, tracked by the same
+analysis as the windows of the color grade (§ 4.6; `WindowHost::Frame`), both ways from the cursor
+in one step of the history. The frame is carried by its motion on top of its own keyframes, which
+stay editable: zooming, or giving it a camera move, does not undo the tracking. The motion is
+smoothed by a Gaussian average over an adjustable time; past the ends of the track, it is carried on
+by its mirror image, so that the frame does not slow down before the subject does. It can also keep
+the subject the same size, and stops at the edges of the picture. In a tall project, a wide video is
+cut to a slice that follows its subject.
+
+**Reframing in the preview** (`reframe`; the button beside the loop, remembered). The selected clip
+shows its outline under the mouse: dragged, it moves; its corners size it; its handle turns it
+(Shift: by 15°). Its middle and its edges snap to those of the frame, with a guide (Shift, or
+snapping off: free). A click on another picture selects its clip, the highest that is not
+transparent there; a right-click gives the usual frames, the flips, the blurred bars and the camera
+moves. A picture larger than the preview keeps its handles at the edge, within reach. It changes the
+same Pan/Crop, seen from the other side: in the panel one moves the frame on the picture, here the
+picture in the frame. Without keyframes, the whole clip changes; with some, the one at the cursor.
+The windows of a color layer, the masks and the handles of a title come before it.
+
+**To do.** Bézier masks (Vegas's Mask tab), path smoothing (curved paths through the keyframes),
+2D/3D track motion.
 
 ### 4.4 Transitions
 
@@ -1232,7 +1284,8 @@ fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
 reads back the floating-point image.
 
-**GPU = CPU tests** (18 tests, each case compared with the CPU engine): rotated and flipped Pan/Crop, fades,
+**GPU = CPU tests** (19 tests, each case compared with the CPU engine): rotated and flipped Pan/Crop, its
+motion blur, blurred and colored bars and a frame carried by its subject (also at ½ preview), fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), optical-flow resampling (a clock slowed down to
 25 %, each engine with its own flow, then one kept by the other; also at ½ preview), the 26 blend modes of clips and tracks, clip

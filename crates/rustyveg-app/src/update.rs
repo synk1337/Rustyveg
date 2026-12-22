@@ -460,6 +460,8 @@ pub struct Prefs {
     pub gpu: bool,
     /// Memory of the RAM preview (MB); 0: automatic (half of the free memory).
     pub ram_mb: u32,
+    /// Clips are moved, sized and turned in the preview.
+    pub reframe: bool,
 }
 
 impl Prefs {
@@ -471,6 +473,7 @@ impl Prefs {
                 Some(("maj_ignoree", v)) if !v.trim().is_empty() => p.skip = Some(v.trim().to_owned()),
                 Some(("moteur_gpu", v)) => p.gpu = v.trim() != "0",
                 Some(("apercu_ram_mo", v)) => p.ram_mb = v.trim().parse().unwrap_or(0),
+                Some(("recadrer_apercu", v)) => p.reframe = v.trim() != "0",
                 _ => {}
             }
         }
@@ -478,13 +481,13 @@ impl Prefs {
     }
 
     pub fn serialize(&self) -> String {
-        format!("maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\napercu_ram_mo={}\n", u8::from(self.auto), self.skip.as_deref().unwrap_or(""), u8::from(self.gpu), self.ram_mb)
+        format!("maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\napercu_ram_mo={}\nrecadrer_apercu={}\n", u8::from(self.auto), self.skip.as_deref().unwrap_or(""), u8::from(self.gpu), self.ram_mb, u8::from(self.reframe))
     }
 }
 
 impl Default for Prefs {
     fn default() -> Prefs {
-        Prefs { auto: true, skip: None, gpu: true, ram_mb: 0 }
+        Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true }
     }
 }
 
@@ -554,6 +557,12 @@ impl Updater {
     /// Render engine choice, kept for the next startups.
     pub fn set_gpu(&mut self, on: bool) {
         self.prefs.gpu = on;
+        self.save_prefs();
+    }
+
+    /// Clips reframed in the preview or not, kept for the next startups.
+    pub fn set_reframe(&mut self, on: bool) {
+        self.prefs.reframe = on;
         self.save_prefs();
     }
 
@@ -863,9 +872,9 @@ mod tests {
         let sums = "0000000000000000000000000000000000000000000000000000000000000000  autre.zip\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad *Rustyveg-0.2.1-setup.exe\n";
         assert_eq!(to_hex(&expected_hash(sums, "Rustyveg-0.2.1-setup.exe").unwrap()), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert!(expected_hash(sums, "absent.exe").is_none());
-        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false, ram_mb: 6144 };
+        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false, ram_mb: 6144, reframe: false };
         assert_eq!(Prefs::parse(&p.serialize()), p);
-        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true, ram_mb: 0 });
+        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true });
         // File from a previous version: the GPU by default, the RAM preview's memory automatic.
         let old = Prefs::parse("maj_auto=0\nmaj_ignoree=\n");
         assert!(old.gpu);

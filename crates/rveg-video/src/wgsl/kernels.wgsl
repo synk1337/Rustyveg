@@ -53,6 +53,36 @@ fn place(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[id.y * out_w() + id.x] = acc * weight;
 }
 
+/// `pancrop::render_trail`: the average of the frame's positions while the shutter is open.
+/// K: step x and y (source pixels per output pixel), angle, center x, center y at the start; the
+/// same at the end; n; positions.
+@compute @workgroup_size(16, 16)
+fn place_trail(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let n = pu(K + 10u);
+    let count = pu(K + 11u);
+    let inv_n = 1.0 / f32(n);
+    let half_w = f32(out_w()) / 2.0;
+    let half_h = f32(out_h()) / 2.0;
+    var acc = vec4<f32>(0.0);
+    for (var k = 0u; k < count; k++) {
+        let u = (f32(k) + 0.5) / f32(count);
+        let step = mix(vec2<f32>(pf(K), pf(K + 1u)), vec2<f32>(pf(K + 5u), pf(K + 6u)), u);
+        let angle = mix(pf(K + 2u), pf(K + 7u), u);
+        let c = mix(vec2<f32>(pf(K + 3u), pf(K + 4u)), vec2<f32>(pf(K + 8u), pf(K + 9u)), u);
+        let sn = sin(angle);
+        let cs = cos(angle);
+        for (var j = 0u; j < n; j++) {
+            let dy = (f32(id.y) + (f32(j) + 0.5) * inv_n - half_h) * step.y;
+            for (var i = 0u; i < n; i++) {
+                let dx = (f32(id.x) + (f32(i) + 0.5) * inv_n - half_w) * step.x;
+                acc = acc + sample_a(c.x + dx * cs - dy * sn, c.y + dx * sn + dy * cs);
+            }
+        }
+    }
+    img_out[id.y * out_w() + id.x] = acc / f32(n * n * count);
+}
+
 /// Opacity (fades) and average: all channels × K.
 @compute @workgroup_size(16, 16)
 fn gain(@builtin(global_invocation_id) id: vec3<u32>) {

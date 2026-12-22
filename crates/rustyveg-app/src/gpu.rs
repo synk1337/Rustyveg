@@ -28,7 +28,7 @@ use rveg_video::color::Hdr;
 use rveg_video::flow::Flow;
 use rveg_video::gpu::{self as wg, FxKernel, K, PARAMS};
 use rveg_video::transition::Side;
-use rveg_video::{Frame, Rgba, Transition};
+use rveg_video::{Bars, CropRect, Fit, Frame, Placing, Rgba, Transition};
 
 /// Frame for the screen and, in HDR, its signal (see [`crate::preview`]).
 pub type Picture = (egui::ColorImage, Option<egui::ColorImage>);
@@ -44,7 +44,7 @@ const BUDGET: u64 = 768 << 20;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 100] = [
+const KERNELS: [&str; 101] = [
     "fx_particles",
     "fx_light_leak",
     "fx_gradient_map",
@@ -80,6 +80,7 @@ const KERNELS: [&str; 100] = [
     "stabilize",
     "downscale",
     "place",
+    "place_trail",
     "gain",
     "add",
     "fill",
@@ -969,15 +970,39 @@ impl Exec<'_> {
                 let (sin, cos) = inverse.angle.to_radians().sin_cos();
                 self.map("stabilize", a, &[inverse.scale * cos, inverse.scale * sin, inverse.x, inverse.y], &[])
             }
-            Node::Place { input, rect, fit, width, height } => {
+            Node::Place { input, rect, trail, bars, fit, width, height } => {
                 let a = self.exec(*input)?;
-                let (sx, sy) = fit.scales(&rect, width as f64, height as f64);
-                let (sin, cos) = rect.rotation.to_radians().sin_cos();
-                let n = ((1.0 / sx.abs().min(sy.abs())).ceil() as usize).clamp(1, 4);
+                let front = self.place(&a, &rect, trail, fit, width, height)?;
+                let Some((bars, behind)) = bars else {
+                    self.free(a);
+                    return Ok(front);
+                };
+                // As `pancrop::over_bars`.
                 let out = self.alloc(width, height)?;
-                let params = [sx as f32, sy as f32, sin as f32, cos as f32, rect.center_x as f32, rect.center_y as f32, n as f32];
-                self.pass("place", &out, Some(&a), None, &params, &[]);
+                match bars {
+                    Bars::Blur { blur, dim } => {
+                        let (sigma, k) = Bars::blur_at(blur, height);
+                        let mut back = self.place(&a, &behind, None, fit, (width / k).max(2), (height / k).max(2))?;
+                        let sigma = sigma / k as f32;
+                        if sigma > 0.15 {
+                            let soft = self.blur(&back, sigma)?;
+                            self.free(std::mem::replace(&mut back, soft));
+                        }
+                        if k > 1 {
+                            let all = CropRect::full(back.w, back.h);
+                            let large = self.place(&back, &all, None, Fit { stretch: true, ..Fit::KEEP }, width, height)?;
+                            self.free(std::mem::replace(&mut back, large));
+                        }
+                        self.pass("gain", &out, Some(&back), None, &[1.0 - dim.clamp(0.0, 1.0)], &[]);
+                        self.free(back);
+                    }
+                    Bars::Color([r, g, b]) => self.pass("fill", &out, None, None, &[r, g, b, 1.0], &[]),
+                    Bars::Empty => self.pass("fill", &out, None, None, &[0.0; 4], &[]),
+                }
                 self.free(a);
+                self.pass("composite", &out, Some(&front), None, &[1.0, BlendMode::SourceAlpha.gpu()], &[]);
+                self.free(front);
+                self.pass("opaque", &out, None, None, &[], &[]);
                 Ok(out)
             }
             Node::Between { a, b, progress, key } => {
@@ -1246,6 +1271,30 @@ impl Exec<'_> {
                 self.map("gain", acc, &[1.0 / n], &[])
             }
         }
+    }
+
+    /// `a` (kept) through the Pan/Crop frame `rect`, and its trail (`pancrop::render_trail`).
+    fn place(&mut self, a: &Img, rect: &CropRect, trail: Option<(CropRect, u32)>, fit: Fit, width: u32, height: u32) -> Result<Img, String> {
+        let out = self.alloc(width, height)?;
+        let (w, h) = (width as f64, height as f64);
+        let n = rveg_video::pancrop::samples(rect, fit, width, height, trail.is_some()) as f32;
+        match trail {
+            None => {
+                let (sx, sy) = fit.scales(rect, w, h);
+                let (sin, cos) = rect.rotation.to_radians().sin_cos();
+                self.pass("place", &out, Some(a), None, &[sx as f32, sy as f32, sin as f32, cos as f32, rect.center_x as f32, rect.center_y as f32, n], &[]);
+            }
+            Some((to, count)) => {
+                let at = |r: &CropRect| {
+                    let p = Placing::new(r, fit, w, h);
+                    [p.step.0 as f32, p.step.1 as f32, r.rotation.to_radians() as f32, p.center.0 as f32, p.center.1 as f32]
+                };
+                let mut params = [at(rect), at(&to)].concat();
+                params.extend([n, count as f32]);
+                self.pass("place_trail", &out, Some(a), None, &params, &[]);
+            }
+        }
+        Ok(out)
     }
 
     /// Separable Gaussian blur of `a` (kept).
@@ -2288,6 +2337,43 @@ mod tests {
         p.video_tracks[0].events[0].fx.clear();
         let plain = run(plan_at(&p, &rt, s(1.0), Quality::FULL));
         assert!(diff(&patched, &plain).1 > 0.02, "the patch changed nothing");
+    }
+
+    /// What a Pan/Crop does besides placing the picture: a trail while it moves, bars filled with
+    /// the blurred picture or a color, a frame that follows a subject.
+    #[test]
+    fn moving_frames_and_filled_bars_match_the_cpu() {
+        use rveg_core::Keyframe;
+        use rveg_core::window::Motion;
+        use rveg_video::{Bars, Follow};
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let ph = photo(&mut p);
+        let ids: Vec<Id> = (0..2).map(|_| p.new_id()).collect();
+        let full = CropRect::fit(192, 108, 16.0 / 9.0);
+        let keys = |a: CropRect, b: CropRect| Envelope::ramp(Time::ZERO, a, s(0.4), b, Curve::Linear);
+        let whip = PanCrop { motion_blur: 0.5, ..PanCrop::new(keys(full.zoom(2.0).centered_at(50.0, 40.0), full.zoom(1.5).centered_at(130.0, 60.0).rotated(20.0))) };
+        let small = PanCrop { bars: Bars::BLUR, ..PanCrop::new(Envelope::constant(CropRect { height: 108.0, width: 192.0, ..full }.zoom(0.6).rotated(8.0))) };
+        let narrow = PanCrop { bars: Bars::Color([0.2, 0.4, 0.1]), motion_blur: 1.0, ..PanCrop::new(keys(full.zoom(0.7), full.zoom(0.5).centered_at(150.0, 50.0))) };
+        let mut follow = Follow { size: true, ..Follow::default() };
+        follow.window.track = Some(Envelope::from_keys((0..10).map(|k| Keyframe::new(s(k as f64 / 10.0), Motion { x: 0.05 * k as f32, y: -0.02 * k as f32, scale: 1.0 + 0.03 * k as f32, angle: 0.0 }, Curve::Linear))));
+        let carried = PanCrop { follow: Some(follow), motion_blur: 0.5, ..PanCrop::new(Envelope::constant(full.zoom(2.2))) };
+        let cases = [
+            ("a fast move leaves a trail", whip.clone()),
+            ("mirrored", PanCrop { flip_h: true, ..whip }),
+            ("blurred bars", small.clone()),
+            ("bars barely blurred", PanCrop { bars: Bars::Blur { blur: 0.05, dim: 0.0 }, ..small }),
+            ("colored bars, moving", narrow),
+            ("following a subject", carried),
+        ];
+        let mut v = VideoTrack::new(ids[0], "V");
+        v.add(VideoEvent::new(ids[1], ph, Time::ZERO, s(1.0)));
+        p.video_tracks.push(v);
+        for (name, pc) in cases {
+            p.video_tracks[0].events[0].pan_crop = Some(pc);
+            compare(&g, &p, s(0.2), Quality::FULL, TIGHT, name);
+            compare(&g, &p, s(0.2), Quality::preview(0.5), TIGHT, &format!("{name}, ½ preview"));
+        }
     }
 
     #[test]
