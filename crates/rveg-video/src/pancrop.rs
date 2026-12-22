@@ -4,7 +4,8 @@
 //! height, rotation); what the frame contains fills the output image. Shrinking the frame zooms
 //! in, moving it pans, rotating it turns the image the other way.
 //! Keyframes use the same curves as envelopes (Linear, Smooth, Hold…). Between two of them, a zoom
-//! goes at an even pace ([`CropRect::between`]), where Vegas's linear one seems to speed up.
+//! goes at an even pace ([`CropRect::between`]), where Vegas's linear one seems to speed up. The
+//! frame can glide through its keyframes, along a curve ([`crate::glide`]).
 //!
 //! The frame can follow a subject tracked in the picture ([`Follow`]), leave a trail when it moves
 //! fast ([`PanCrop::motion_blur`]) and fill what the picture does not cover ([`Bars`]).
@@ -124,6 +125,11 @@ impl CropRect {
         CropRect { rotation: f64::lerp(a.rotation, b.rotation, t), ..CropRect::lerp(a, b, u) }
     }
 
+    /// [`CropRect::between`], or with sizes that change by the same number of pixels at every instant.
+    pub(crate) fn way(a: CropRect, b: CropRect, t: f64, even: bool) -> CropRect {
+        if even { CropRect::between(a, b, t) } else { CropRect::lerp(a, b, t) }
+    }
+
     /// Half the width and the height of the area the frame covers, along the source's axes.
     fn reach(&self) -> (f64, f64) {
         let (sin, cos) = self.rotation.to_radians().sin_cos();
@@ -211,14 +217,38 @@ impl PanCrop {
 
     /// The frame of the keyframes at local time `t`, before it follows its subject.
     pub fn keyed_at(&self, t: Time) -> CropRect {
-        let keys = self.frame.keys();
-        let i = keys.partition_point(|k| k.time <= t);
-        if !self.even || i == 0 || i == keys.len() {
-            return self.frame.value_at(t);
+        let Some(i) = self.leg(t) else { return self.frame.value_at(t) };
+        let (a, b) = (&self.frame.keys()[i], &self.frame.keys()[i + 1]);
+        let x = a.curve.shape((t - a.time).0 as f64 / (b.time - a.time).0 as f64);
+        if self.glides(i) { crate::glide::between(self.frame.keys(), i, x, self.even) } else { CropRect::way(a.value, b.value, x, self.even) }
+    }
+
+    /// The keyframe before `t`, if there is one after it too.
+    fn leg(&self, t: Time) -> Option<usize> {
+        let i = self.frame.keys().partition_point(|k| k.time <= t);
+        (i > 0 && i < self.frame.keys().len()).then(|| i - 1)
+    }
+
+    /// Whether the frame glides between the keyframe `i` and the next one.
+    fn glides(&self, i: usize) -> bool {
+        let (a, b) = (&self.frame.keys()[i], &self.frame.keys()[i + 1]);
+        (a.glide > 0.0 || b.glide > 0.0) && a.curve != Curve::Hold
+    }
+
+    /// The keyframes at `times` glide by `glide` (0 to 1).
+    pub fn set_glide(&mut self, times: &[Time], glide: f32) {
+        for i in 0..self.frame.keys().len() {
+            if times.contains(&self.frame.keys()[i].time) {
+                self.frame.set_glide(i, glide);
+            }
         }
-        let (a, b) = (&keys[i - 1], &keys[i]);
-        let x = (t - a.time).0 as f64 / (b.time - a.time).0 as f64;
-        CropRect::between(a.value, b.value, a.curve.shape(x))
+    }
+
+    /// A new keyframe at `t`, with the curve of the one before it, gliding as it does.
+    fn new_key(&mut self, t: Time, value: CropRect) {
+        let keys = self.frame.keys();
+        let before = keys[keys.partition_point(|k| k.time <= t).saturating_sub(1)].clone();
+        self.frame.insert(Keyframe { time: t, value, ..before });
     }
 
     /// One frame for the whole clip. Otherwise (the default) the frame is animated, even with a
@@ -247,10 +277,7 @@ impl PanCrop {
                 let time = keys[i].time;
                 self.frame.move_key(i, time, value);
             }
-            None => {
-                let curve = keys[keys.partition_point(|k| k.time <= t).saturating_sub(1)].curve;
-                self.frame.insert(Keyframe::new(t, value, curve));
-            }
+            None => self.new_key(t, value),
         }
     }
 
@@ -267,18 +294,36 @@ impl PanCrop {
     /// A keyframe at `t` that changes nothing of what shows there.
     pub fn add_key(&mut self, t: Time) {
         self.still = false;
-        let v = self.keyed_at(t);
-        let curve = self.frame.keys()[self.frame.keys().partition_point(|k| k.time <= t).saturating_sub(1)].curve;
-        self.frame.insert(Keyframe::new(t, v, curve));
+        self.new_key(t, self.keyed_at(t));
     }
 
     /// The frame at local time `t` on a source of size `src`, for an output of size `out`.
     pub fn rect_at(&self, t: Time, src: (u32, u32), out: (u32, u32)) -> CropRect {
-        let r = self.keyed_at(t);
+        let r = self.in_turns(self.keyed_at(t), t, src, out);
         match &self.follow {
             Some(f) => f.carry(r, t, self.fit(), src, out),
             None => r,
         }
+    }
+
+    /// The frame `r` of the keyframes at `t`: a curve goes wide of its keyframes, and would show bars
+    /// where they lean on the edge of the picture. It then goes along the edge.
+    fn in_turns(&self, r: CropRect, t: Time, src: (u32, u32), out: (u32, u32)) -> CropRect {
+        let Some(i) = self.leg(t).filter(|i| self.glides(*i)) else { return r };
+        let kept = |r: CropRect| {
+            let seen = r.seen(self.fit(), out.0 as f64 / out.1 as f64);
+            (seen, seen.kept_inside(src))
+        };
+        let whole = |r: CropRect| {
+            let (a, b) = kept(r);
+            (a.center_x - b.center_x).abs().max((a.center_y - b.center_y).abs()).max((a.width - b.width).abs()) < 1e-6 * src.0 as f64
+        };
+        if !whole(self.frame.keys()[i].value) || !whole(self.frame.keys()[i + 1].value) {
+            return r;
+        }
+        let (seen, inside) = kept(r);
+        let k = inside.width / seen.width;
+        CropRect { center_x: inside.center_x, center_y: inside.center_y, width: r.width * k, height: r.height * k, ..r }
     }
 
     /// The frame to give the keyframes so that `shown` is what shows at `t` ([`PanCrop::rect_at`],
@@ -337,7 +382,16 @@ impl PanCrop {
 
     /// Both parts of an event split at local time `at`.
     pub fn split_at(&self, at: Time) -> (PanCrop, PanCrop) {
-        let (a, b) = self.frame.split_at(at);
+        let (mut a, mut b) = self.frame.split_at(at);
+        // Gliding through a keyframe depends on the one beyond it, which is kept too.
+        let keys = self.frame.keys();
+        let (last, first) = (keys.partition_point(|k| k.time < at), keys.partition_point(|k| k.time <= at).saturating_sub(1));
+        if let Some(k) = keys.get(last + 1).filter(|_| keys[last].glide > 0.0) {
+            a.insert(k.clone());
+        }
+        if first > 0 && keys[first].glide > 0.0 {
+            b.insert(Keyframe { time: keys[first - 1].time - at, ..keys[first - 1].clone() });
+        }
         let (fa, fb) = match &self.follow {
             Some(f) => {
                 let (wa, wb) = f.window.split_at(at);

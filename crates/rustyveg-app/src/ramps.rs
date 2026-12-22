@@ -2,8 +2,6 @@
 //! `%APPDATA%\Rustyveg\ramps.json` (not in capture mode: automated checks do not touch the user's
 //! files). Also the speed curve copied from a clip's menu.
 
-use std::path::{Path, PathBuf};
-
 use eframe::egui::{self, vec2};
 use rveg_core::i18n::n_;
 use rveg_core::{Envelope, Time, tr, trn};
@@ -13,7 +11,7 @@ use rveg_engine::speed::{self, Place, SpeedCurve};
 
 use crate::app::State;
 use crate::rhythm;
-use crate::theme;
+use crate::{theme, user_file};
 
 const PLACES: [Place; 3] = [Place::Start, Place::Cursor, Place::Whole];
 
@@ -35,7 +33,6 @@ struct OwnRamp {
 #[derive(Default)]
 pub struct OwnRamps {
     loaded: bool,
-    persist: bool,
     list: Vec<OwnRamp>,
     /// Where they go in a clip.
     pub place: Place,
@@ -45,19 +42,12 @@ pub struct OwnRamps {
     menu_frame: u64,
 }
 
-fn saved_path() -> PathBuf {
-    let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    base.join("Rustyveg").join("ramps.json")
-}
+const FILE: &str = "ramps.json";
 
 impl OwnRamps {
     fn load(&mut self) {
-        if std::mem::replace(&mut self.loaded, true) {
-            return;
-        }
-        self.persist = !cfg!(test) && std::env::var_os("RUSTYVEG_CAPTURE").is_none();
-        if self.persist
-            && let Ok(text) = std::fs::read_to_string(saved_path())
+        if !std::mem::replace(&mut self.loaded, true)
+            && let Some(text) = user_file::read(FILE)
         {
             self.read(&text);
         }
@@ -78,19 +68,7 @@ impl OwnRamps {
     }
 
     fn save(&self) {
-        if self.persist {
-            let _ = self.write(&saved_path());
-        }
-    }
-
-    /// Written beside, then put in place: a crash in between loses nothing.
-    fn write(&self, path: &Path) -> std::io::Result<()> {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        let beside = path.with_extension("json.tmp");
-        std::fs::write(&beside, self.text())?;
-        std::fs::rename(beside, path)
+        user_file::save(FILE, &self.text());
     }
 
     /// Keeps `curve` as `name` (instead of the one of this name, in its place).
@@ -329,15 +307,6 @@ mod tests {
         again.read("not json");
         own.remove("Drop");
         assert_eq!(own.list.len(), 1);
-        // On the disk, over what was there.
-        let dir = std::env::temp_dir().join(format!("rustyveg-ramps-{}", std::process::id()));
-        let path = dir.join("Rustyveg").join("ramps.json");
-        again.write(&path).unwrap();
-        own.write(&path).unwrap();
-        again.read(&std::fs::read_to_string(&path).unwrap());
-        let files = std::fs::read_dir(path.parent().unwrap()).unwrap().count();
-        std::fs::remove_dir_all(&dir).unwrap();
-        assert!(again.list == own.list && files == 1);
     }
 
     #[test]

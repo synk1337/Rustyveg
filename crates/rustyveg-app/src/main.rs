@@ -33,7 +33,9 @@ mod masks;
 mod media_ui;
 mod mixer;
 mod moves_ui;
+mod own_moves_ui;
 mod pancrop_ui;
+mod path_ui;
 mod panels;
 mod pitch;
 mod playback;
@@ -53,6 +55,7 @@ mod timeline;
 mod tools;
 mod tracker;
 mod update;
+mod user_file;
 mod waves;
 mod window_overlay;
 

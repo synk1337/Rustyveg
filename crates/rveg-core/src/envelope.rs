@@ -31,11 +31,19 @@ pub struct Keyframe<T> {
     pub time: Time,
     pub value: T,
     pub curve: Curve,
+    /// How much what has a path (the Pan/Crop frame) glides through this keyframe: 0, a sharp turn;
+    /// 1, a curve, without a jump of its speed. The other values take no notice of it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub glide: f32,
+}
+
+fn is_zero(x: &f32) -> bool {
+    *x == 0.0
 }
 
 impl<T> Keyframe<T> {
     pub fn new(time: Time, value: T, curve: Curve) -> Self {
-        Keyframe { time, value, curve }
+        Keyframe { time, value, curve, glide: 0.0 }
     }
 
     /// Shortcut: time given in seconds.
@@ -155,16 +163,21 @@ impl<T: Lerp> Envelope<T> {
 
     /// Moves the key at `index`; returns its new index after re-sorting.
     pub fn move_key(&mut self, index: usize, time: Time, value: T) -> usize {
-        let curve = self.keys[index].curve;
-        self.keys.remove(index);
+        let key = self.keys.remove(index);
         // A key already present at that instant is replaced.
-        self.insert(Keyframe::new(time, value, curve));
+        self.insert(Keyframe { time, value, ..key });
         self.keys.binary_search_by_key(&time, |k| k.time).unwrap_or(0)
     }
 
     pub fn set_curve(&mut self, index: usize, curve: Curve) {
         if let Some(k) = self.keys.get_mut(index) {
             k.curve = curve;
+        }
+    }
+
+    pub fn set_glide(&mut self, index: usize, glide: f32) {
+        if let Some(k) = self.keys.get_mut(index) {
+            k.glide = glide;
         }
     }
 

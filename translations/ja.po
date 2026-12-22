@@ -100,6 +100,10 @@ msgstr "--region：このプロジェクトには保存されたレンダリン�
 msgid "0 = black and white; luminance is preserved"
 msgstr "0 = 白黒。輝度は維持されます"
 
+#: crates/rustyveg-app/src/path_ui.rs
+msgid "0%: a sharp turn · 100%: a curve"
+msgstr "0%：角で曲がる · 100%：曲線を描く"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "1 bar each"
 msgstr "1 小節ずつ"
@@ -734,6 +738,10 @@ msgstr "新しいバージョンがあるか GitHub に問い合わせます（�
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At an even pace"
 msgstr "一定の速さで"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "At its own pace"
+msgstr "元の速さのまま"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the cursor"
@@ -2097,6 +2105,10 @@ msgstr "コピー"
 msgid "Copy color grade"
 msgstr "カラーグレードをコピー"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Copy the Pan/Crop"
+msgstr "パン/クロップをコピー"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Copy the frame"
 msgstr "フレームをコピー"
@@ -2523,6 +2535,10 @@ msgstr[0] "選択した {n} 個のキーフレームを削除"
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "このキーフレームを削除"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Delete this move"
+msgstr "この動きを削除"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Delete this ramp"
@@ -3003,7 +3019,7 @@ msgstr "ドライレベル"
 msgid "Dry run: the verified installer would be launched ({path})."
 msgstr "テスト実行：検証済みのインストーラーを起動するところでした（{path}）。"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/own_moves_ui.rs crates/rveg-video/src/animate.rs
 msgid "Duration"
 msgstr "デュレーション"
 
@@ -3864,6 +3880,10 @@ msgstr "すべての動画"
 msgid "For heavy videos"
 msgstr "重い動画のみ"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "For the selected keyframes, or all of them if none is selected."
+msgstr "選択したキーフレームに適用します。何も選択していなければすべてに適用します。"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
@@ -4185,7 +4205,7 @@ msgstr "マーカーへ移動"
 msgid "Go to marker 1 to 9, 0 = marker 10"
 msgstr "マーカー 1～9 へ移動、0 = マーカー 10"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
 msgid "Go to this keyframe"
 msgstr "このキーフレームへ移動"
 
@@ -5077,9 +5097,13 @@ msgstr "カーソル位置にキーフレーム"
 msgid "Keyframe at the cursor (animate this setting)"
 msgstr "カーソル位置にキーフレーム（この設定をアニメート）"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
 msgid "Keyframe {time}"
 msgstr "キーフレーム {time}"
+
+#: crates/rustyveg-app/src/path_ui.rs
+msgid "Keyframe {time} — drag to move it, click to go there, right-click for its options"
+msgstr "キーフレーム {time} — ドラッグで移動、クリックでその位置へ、右クリックでオプション"
 
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Keyframe {time} — drag to move it, right-click for the curve"
@@ -6025,6 +6049,10 @@ msgstr "マウスホイール：ズーム   ·   Ctrl：トラック   ·   Shif
 msgid "Move"
 msgstr "移動"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
+msgid "Move a keyframe"
+msgstr "キーフレームを移動"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move down (applied later)"
 msgstr "下へ移動（後で適用）"
@@ -6064,6 +6092,18 @@ msgstr "タイトルを移動"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move up (applied earlier)"
 msgstr "上へ移動（先に適用）"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Move {n}"
+msgstr "ムーブ {n}"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Move “{name}” deleted"
+msgstr "ムーブ「{name}」を削除しました"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Move “{name}” saved in “My moves”"
+msgstr "ムーブ「{name}」を「マイムーブ」に保存しました"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Move: drag the event (Shift: without snapping), also to another track"
@@ -6132,6 +6172,10 @@ msgstr "ミュート中"
 #: crates/rveg-video/src/fx.rs
 msgid "Muted colors"
 msgstr "くすみカラー"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "My moves"
+msgstr "マイムーブ"
 
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
@@ -6899,7 +6943,7 @@ msgstr "クリップ全体で"
 msgid "Over the picture"
 msgstr "画像の上"
 
-#: crates/rustyveg-app/src/ramps.rs
+#: crates/rustyveg-app/src/own_moves_ui.rs crates/rustyveg-app/src/ramps.rs
 msgid "Over the whole clip"
 msgstr "クリップ全体"
 
@@ -6975,9 +7019,18 @@ msgstr "ビデオのオーディオのパンを表示しました（トラック
 msgid "Pan right"
 msgstr "右へ"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Pan/Crop"
 msgstr "パン/クロップ"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Pan/Crop copied: right-click other clips to paste it"
+msgstr "パン/クロップをコピーしました。ほかのクリップを右クリックして貼り付けます"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Pan/Crop pasted on {n} clip"
+msgid_plural "Pan/Crop pasted on {n} clips"
+msgstr[0] "パン/クロップを{n}個のクリップに貼り付けました"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid ""
@@ -7056,6 +7109,10 @@ msgstr "挿入貼り付け"
 msgid "Paste on {n} clip"
 msgid_plural "Paste on the {n} clips"
 msgstr[0] "{n} 個のクリップに貼り付け"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Paste the Pan/Crop"
+msgstr "パン/クロップを貼り付け"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Paste the frame"
@@ -8668,6 +8725,10 @@ msgstr "新しいバージョンを保存"
 msgid "Save this curve…"
 msgstr "このカーブを保存…"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Save this move…"
+msgstr "この動きを保存…"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Saved: {path}"
 msgstr "保存しました：{path}"
@@ -9291,6 +9352,10 @@ msgstr "スムーズカット"
 #: crates/rveg-video/src/stabilize.rs
 msgid "Smooth motion"
 msgstr "なめらかな動き"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs
+msgid "Smooth path"
+msgstr "なめらかな軌道"
 
 #: crates/rustyveg-app/src/window_overlay.rs
 msgid "Smooth point"
@@ -10186,6 +10251,10 @@ msgstr "最初の速度変化がカーソル位置に来ます。ランプの前
 msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
 msgstr "フレームもズームし、被写体が近づいても遠ざかっても同じ大きさに見えます"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The frame and its keyframes, the flips and the bars"
+msgstr "フレームとそのキーフレーム、反転、帯"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame at the cursor for the whole clip"
 msgstr "カーソル位置のフレームをクリップ全体に"
@@ -10258,6 +10327,14 @@ msgstr "開いているメディア：確認とトリム用"
 msgid "The midtones (black and white don't move)"
 msgstr "ミッドトーン（黒と白は動きません）"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The move gets faster or slower to last as long as the clip"
+msgstr "クリップと同じ長さになるように、動きが速く、または遅くなります"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The move lasts as long as in the clip it comes from"
+msgstr "動きの長さは元のクリップと同じです"
+
 #: crates/rveg-video/src/transition.rs
 msgid "The new clip slides in"
 msgstr "新しいクリップがスライドイン"
@@ -10329,6 +10406,10 @@ msgstr "プロジェクトのプレビュー（Esc、またはタイムライン
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The ramp gets shorter or longer to last as long as the clip"
 msgstr "ランプがクリップの長さに合わせて伸縮します"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The same keyframes, at the same times from the start of the clip"
+msgstr "クリップの先頭から同じタイミングに、同じキーフレームを置きます"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The same points, at the same times from the start of the clip"
@@ -10530,6 +10611,10 @@ msgstr "しきい値レベル"
 #: crates/rveg-video/src/looks.rs
 msgid "Thriller"
 msgstr "スリラー"
+
+#: crates/rustyveg-app/src/path_ui.rs
+msgid "Through a keyframe, the frame follows a curve instead of turning sharply, and its speed does not jump. At the first and the last, it starts and stops gently."
+msgstr "キーフレームでフレームが角で曲がらず曲線を描き、速さも急に変わりません。最初と最後のキーフレームでは、ゆっくり動き出し、ゆっくり止まります。"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Thumbnail size, sorting, cleaning up"
@@ -11445,6 +11530,10 @@ msgstr "映像が画面を満たさない部分に表示されるもの"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows of the picture: move, size and turn the frame on it"
 msgstr "映像のどこを見せるか：フレームを移動、拡大縮小、回転"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "What the frame of this clip does becomes a camera move, for any clip of any project"
+msgstr "このクリップのフレームの動きが、どのプロジェクトのどのクリップにも使えるカメラの動きになります"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
@@ -12475,6 +12564,11 @@ msgid "{n} keyframe — remove the animation (keep the current value)"
 msgid_plural "{n} keyframes — remove the animation (keep the current value)"
 msgstr[0] "{n} 個のキーフレーム — アニメーションを削除（現在の値を維持）"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "{n} keyframe. Right-click to delete it."
+msgid_plural "{n} keyframes. Right-click to delete it."
+msgstr[0] "キーフレーム {n} 個。右クリックで削除できます。"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media"
 msgid_plural "{n} media"
@@ -13207,7 +13301,7 @@ msgctxt "sounds"
 msgid "All"
 msgstr "すべて"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"

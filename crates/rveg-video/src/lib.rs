@@ -53,6 +53,7 @@ pub mod flow;
 pub mod frame;
 pub mod fx;
 pub mod generator;
+mod glide;
 pub mod gpu;
 pub mod looks;
 pub mod matching;

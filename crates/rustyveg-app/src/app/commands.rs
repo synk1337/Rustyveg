@@ -499,6 +499,8 @@ impl App {
                     self.start_play(cursor, 1.0);
                 }
             }
+            // An open menu closes, and nothing else happens.
+            Cmd::Stop if egui::Popup::is_any_open(ctx) => {}
             Cmd::Stop => self.escape(ctx),
             Cmd::Loop => {
                 self.loop_playback ^= true;

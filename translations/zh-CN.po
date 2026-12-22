@@ -109,6 +109,10 @@ msgstr "--region：此项目没有已保存的渲染区域"
 msgid "0 = black and white; luminance is preserved"
 msgstr "0 = 黑白；亮度保持不变"
 
+#: crates/rustyveg-app/src/path_ui.rs
+msgid "0%: a sharp turn · 100%: a curve"
+msgstr "0%：急转 · 100%：曲线"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "1 bar each"
 msgstr "每个 1 小节"
@@ -743,6 +747,10 @@ msgstr "向 GitHub 查询是否有新版本（不发送任何其他数据）"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At an even pace"
 msgstr "匀速"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "At its own pace"
+msgstr "按原有节奏"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the cursor"
@@ -2106,6 +2114,10 @@ msgstr "复制"
 msgid "Copy color grade"
 msgstr "复制调色"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Copy the Pan/Crop"
+msgstr "复制平移/裁剪"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Copy the frame"
 msgstr "复制取景框"
@@ -2532,6 +2544,10 @@ msgstr[0] "删除选中的 {n} 个关键帧"
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "删除此关键帧"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Delete this move"
+msgstr "删除此运镜"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Delete this ramp"
@@ -3012,7 +3028,7 @@ msgstr "干声电平"
 msgid "Dry run: the verified installer would be launched ({path})."
 msgstr "试运行：将启动已校验的安装程序（{path}）。"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/own_moves_ui.rs crates/rveg-video/src/animate.rs
 msgid "Duration"
 msgstr "时长"
 
@@ -3873,6 +3889,10 @@ msgstr "用于所有视频"
 msgid "For heavy videos"
 msgstr "用于高负荷视频"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "For the selected keyframes, or all of them if none is selected."
+msgstr "用于所选关键帧；如果未选择任何关键帧，则用于全部。"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
@@ -4194,7 +4214,7 @@ msgstr "转到标记"
 msgid "Go to marker 1 to 9, 0 = marker 10"
 msgstr "转到标记 1 至 9，0 = 标记 10"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
 msgid "Go to this keyframe"
 msgstr "转到此关键帧"
 
@@ -5086,9 +5106,13 @@ msgstr "光标处关键帧"
 msgid "Keyframe at the cursor (animate this setting)"
 msgstr "在光标处设置关键帧（为此参数制作动画）"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
 msgid "Keyframe {time}"
 msgstr "关键帧 {time}"
+
+#: crates/rustyveg-app/src/path_ui.rs
+msgid "Keyframe {time} — drag to move it, click to go there, right-click for its options"
+msgstr "关键帧 {time} — 拖动可移动，单击可跳转，右键单击显示选项"
 
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Keyframe {time} — drag to move it, right-click for the curve"
@@ -6034,6 +6058,10 @@ msgstr "鼠标滚轮：缩放   ·   Ctrl：轨道   ·   Shift：滚动   ·   
 msgid "Move"
 msgstr "移动"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
+msgid "Move a keyframe"
+msgstr "移动关键帧"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move down (applied later)"
 msgstr "下移（较晚应用）"
@@ -6073,6 +6101,18 @@ msgstr "移动标题"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move up (applied earlier)"
 msgstr "上移（较早应用）"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Move {n}"
+msgstr "运镜 {n}"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Move “{name}” deleted"
+msgstr "已删除运镜“{name}”"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Move “{name}” saved in “My moves”"
+msgstr "运镜“{name}”已保存到“我的运镜”"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Move: drag the event (Shift: without snapping), also to another track"
@@ -6141,6 +6181,10 @@ msgstr "已静音"
 #: crates/rveg-video/src/fx.rs
 msgid "Muted colors"
 msgstr "柔和色彩"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "My moves"
+msgstr "我的运镜"
 
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
@@ -6908,7 +6952,7 @@ msgstr "贯穿片段"
 msgid "Over the picture"
 msgstr "画面上方"
 
-#: crates/rustyveg-app/src/ramps.rs
+#: crates/rustyveg-app/src/own_moves_ui.rs crates/rustyveg-app/src/ramps.rs
 msgid "Over the whole clip"
 msgstr "整个剪辑"
 
@@ -6984,9 +7028,18 @@ msgstr "视频音频的声像已显示（轨道 {tracks}）  ·  拖动橙色线
 msgid "Pan right"
 msgstr "右移"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Pan/Crop"
 msgstr "平移/裁剪"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Pan/Crop copied: right-click other clips to paste it"
+msgstr "已复制平移/裁剪：右键单击其他剪辑即可粘贴"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Pan/Crop pasted on {n} clip"
+msgid_plural "Pan/Crop pasted on {n} clips"
+msgstr[0] "已将平移/裁剪粘贴到 {n} 个剪辑"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid ""
@@ -7065,6 +7118,10 @@ msgstr "粘贴插入"
 msgid "Paste on {n} clip"
 msgid_plural "Paste on the {n} clips"
 msgstr[0] "粘贴到 {n} 个片段"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Paste the Pan/Crop"
+msgstr "粘贴平移/裁剪"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Paste the frame"
@@ -8677,6 +8734,10 @@ msgstr "保存新版本"
 msgid "Save this curve…"
 msgstr "保存此曲线…"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Save this move…"
+msgstr "保存此运镜…"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Saved: {path}"
 msgstr "已保存：{path}"
@@ -9300,6 +9361,10 @@ msgstr "平滑剪切"
 #: crates/rveg-video/src/stabilize.rs
 msgid "Smooth motion"
 msgstr "平滑运动"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs
+msgid "Smooth path"
+msgstr "平滑路径"
 
 #: crates/rustyveg-app/src/window_overlay.rs
 msgid "Smooth point"
@@ -10195,6 +10260,10 @@ msgstr "第一次速度变化落在光标处；渐变前后，剪辑保持原有
 msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
 msgstr "取景框也会缩放：主体靠近或远离时大小保持不变"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The frame and its keyframes, the flips and the bars"
+msgstr "取景框及其关键帧、翻转和黑边"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame at the cursor for the whole clip"
 msgstr "将光标处的取景框用于整个片段"
@@ -10267,6 +10336,14 @@ msgstr "已打开的媒体，可查看并裁剪"
 msgid "The midtones (black and white don't move)"
 msgstr "中间调（黑色和白色不变）"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The move gets faster or slower to last as long as the clip"
+msgstr "运镜会加快或放慢，以与剪辑等长"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The move lasts as long as in the clip it comes from"
+msgstr "运镜时长与其原剪辑中相同"
+
 #: crates/rveg-video/src/transition.rs
 msgid "The new clip slides in"
 msgstr "新片段滑入"
@@ -10338,6 +10415,10 @@ msgstr "项目预览（Esc，或单击时间线）"
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The ramp gets shorter or longer to last as long as the clip"
 msgstr "渐变会缩短或拉长，与剪辑等长"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The same keyframes, at the same times from the start of the clip"
+msgstr "从剪辑开头起，在相同的时刻放置相同的关键帧"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The same points, at the same times from the start of the clip"
@@ -10539,6 +10620,10 @@ msgstr "阈值水平"
 #: crates/rveg-video/src/looks.rs
 msgid "Thriller"
 msgstr "惊悚"
+
+#: crates/rustyveg-app/src/path_ui.rs
+msgid "Through a keyframe, the frame follows a curve instead of turning sharply, and its speed does not jump. At the first and the last, it starts and stops gently."
+msgstr "经过关键帧时，取景框沿曲线移动而不是急转，速度也不会突变。在第一个和最后一个关键帧处，它会平缓地启动和停止。"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Thumbnail size, sorting, cleaning up"
@@ -11454,6 +11539,10 @@ msgstr "画面未填满时四周显示的内容"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows of the picture: move, size and turn the frame on it"
 msgstr "画面中显示的部分：在其上移动、缩放和旋转取景框"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "What the frame of this clip does becomes a camera move, for any clip of any project"
+msgstr "此剪辑取景框的动作会成为一个运镜，可用于任何项目的任何剪辑"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
@@ -12484,6 +12573,11 @@ msgid "{n} keyframe — remove the animation (keep the current value)"
 msgid_plural "{n} keyframes — remove the animation (keep the current value)"
 msgstr[0] "{n} 个关键帧 — 移除动画（保留当前值）"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "{n} keyframe. Right-click to delete it."
+msgid_plural "{n} keyframes. Right-click to delete it."
+msgstr[0] "{n} 个关键帧。右键单击可删除。"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media"
 msgid_plural "{n} media"
@@ -13216,7 +13310,7 @@ msgctxt "sounds"
 msgid "All"
 msgstr "全部"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"

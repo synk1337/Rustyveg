@@ -1,17 +1,59 @@
 //! Camera moves ([`rveg_engine::moves`]) in the interface: the tiles of the Pan/Crop panel, where
-//! each move plays on the clip's own picture, and the clips' menu.
+//! each move plays on the clip's own picture, and the clips' menu. The user's own moves
+//! ([`crate::own_moves_ui`]) are given and shown the same way.
 
 use std::collections::HashMap;
 
-use eframe::egui::{self, Color32, Rect, Sense, Stroke, pos2, vec2};
+use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, pos2, vec2};
 use rveg_core::i18n::{n_, tr, trc};
 use rveg_core::{Time, tr, trn};
 use rveg_engine::moves::{self, CAMERA_MOVES, CameraMove, MoveOptions};
-use rveg_engine::{Id, Project, Runtime, VideoEvent, edit};
+use rveg_engine::{Id, Project, Runtime, VideoEvent, edit, own_moves};
 use rveg_video::{CropRect, Fit, PanCrop, Placing};
 
 use crate::app::State;
+use crate::own_moves_ui::Named;
 use crate::theme;
+
+/// A camera move: a ready-made one, or one of the user's.
+#[derive(Clone)]
+pub enum Move {
+    Ready(&'static CameraMove),
+    Own(Named),
+}
+
+impl Move {
+    pub fn name(&self) -> &str {
+        match self {
+            Move::Ready(mv) => tr(mv.name),
+            Move::Own(own) => &own.name,
+        }
+    }
+
+    fn about(&self) -> String {
+        match self {
+            Move::Ready(mv) => tr(mv.about).to_owned(),
+            Move::Own(own) => format!("{}\n{}", own.name, trn!("{n} keyframe. Right-click to delete it.", "{n} keyframes. Right-click to delete it.", own.mv.keys())),
+        }
+    }
+
+    fn is(&self, other: &Move) -> bool {
+        match (self, other) {
+            (Move::Ready(a), Move::Ready(b)) => a.id == b.id,
+            (Move::Own(a), Move::Own(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+/// The move given to a clip.
+struct Given {
+    mv: Move,
+    /// The Pan/Crop it gave.
+    made: PanCrop,
+    /// The one the clip had before.
+    before: Option<PanCrop>,
+}
 
 /// What the panel remembers of the moves given here: the options, and for each clip which move it
 /// got, the Pan/Crop it gave (once its keyframes are changed by hand, it no longer counts) and the
@@ -19,17 +61,24 @@ use crate::theme;
 #[derive(Default)]
 pub struct Moves {
     pub options: MoveOptions,
-    applied: HashMap<Id, (&'static str, PanCrop, Option<PanCrop>)>,
+    applied: HashMap<Id, Given>,
 }
 
 impl Moves {
     /// The move a clip has, if it still is as it was made (trimming the clip does not count).
-    pub fn of(&self, e: &VideoEvent) -> Option<&'static str> {
-        let (id, made, _) = self.applied.get(&e.id)?;
-        let (now, made) = (e.pan_crop.as_ref()?.frame.keys(), made.frame.keys());
+    pub fn of(&self, e: &VideoEvent) -> Option<Move> {
+        let given = self.applied.get(&e.id)?;
+        let (now, made) = (e.pan_crop.as_ref()?.frame.keys(), given.made.frame.keys());
         let shift = now[0].time - made[0].time;
-        let same = now.len() == made.len() && now.iter().zip(made).all(|(a, b)| a.time - b.time == shift && a.value == b.value && a.curve == b.curve);
-        same.then_some(*id)
+        let same = now.len() == made.len() && now.iter().zip(made).all(|(a, b)| a.time - b.time == shift && a.value == b.value && a.curve == b.curve && a.glide == b.glide);
+        same.then(|| given.mv.clone())
+    }
+
+    /// The clip has the move of the user's just made of its own Pan/Crop.
+    pub fn saved_as(&mut self, e: &VideoEvent, own: Named) {
+        let Some(made) = e.pan_crop.clone() else { return };
+        self.options.strength = 1.0;
+        self.applied.insert(e.id, Given { mv: Move::Own(own), made, before: None });
     }
 
     /// The Pan/Crop a clip had before its move, with the options (flips, bars, subject) it has now.
@@ -37,24 +86,29 @@ impl Moves {
         if self.of(e).is_none() {
             return e.pan_crop.clone();
         }
-        let first = self.applied.get(&e.id).and_then(|(.., before)| before.clone());
+        let first = self.applied.get(&e.id).and_then(|g| g.before.clone());
         let frame = first.or_else(|| moves::default_frame(p, rt, e.id))?.frame;
         e.pan_crop.clone().map(|now| PanCrop { frame, ..now })
     }
 
     /// Gives each clip its move (`pick`: by rank); returns how many took one.
-    fn give(&mut self, p: &mut Project, rt: &Runtime, ids: &[Id], pick: impl Fn(usize) -> &'static CameraMove) -> usize {
+    fn give(&mut self, p: &mut Project, rt: &Runtime, ids: &[Id], own_pace: bool, pick: impl Fn(usize) -> Move) -> usize {
         let mut done = 0;
         for id in ids {
             let Some(e) = edit::video_event(p, *id) else { continue };
             // Another move tried on the same clip starts from the frame it had before the first.
-            let first = if self.of(e).is_some() { self.applied.get(id).and_then(|(.., b)| b.clone()) } else { e.pan_crop.clone() };
+            let first = if self.of(e).is_some() { self.applied.get(id).and_then(|g| g.before.clone()) } else { e.pan_crop.clone() };
             let before = self.before(p, rt, e);
             let mv = pick(done);
-            if moves::apply(p, rt, *id, mv, &self.options, before.as_ref()) {
-                if let Some(pc) = edit::video_event(p, *id).and_then(|e| e.pan_crop.clone()) {
-                    self.applied.insert(*id, (mv.id, pc, first));
+            let done_here = match &mv {
+                Move::Ready(mv) => moves::apply(p, rt, *id, mv, &self.options, before.as_ref()),
+                Move::Own(own) => own_moves::apply(p, rt, *id, &own.mv, self.options.strength, !own_pace, before.as_ref()),
+            };
+            if let Some(pc) = edit::video_event_mut(p, *id).and_then(|e| e.pan_crop.as_mut()).filter(|_| done_here) {
+                if !self.options.blur {
+                    pc.motion_blur = 0.0;
                 }
+                self.applied.insert(*id, Given { mv, made: pc.clone(), before: first });
                 done += 1;
             }
         }
@@ -63,7 +117,7 @@ impl Moves {
 
     /// The clip without its move: the frame it had before (its bars and flips as they are now).
     fn take_back(&mut self, p: &mut Project, rt: &Runtime, id: Id) {
-        let Some((_, _, before)) = self.applied.remove(&id) else { return };
+        let Some(Given { before, .. }) = self.applied.remove(&id) else { return };
         let Some(first) = before.clone().or_else(|| moves::default_frame(p, rt, id)) else { return };
         if let Some(e) = edit::video_event_mut(p, id)
             && let Some(now) = e.pan_crop.take()
@@ -75,13 +129,13 @@ impl Moves {
 }
 
 /// Gives the selected video clips a move, or a different one each (menus, captures).
-pub fn move_selection(st: &mut State, ids: &[Id], mv: Option<&'static CameraMove>) {
-    let mut n = 0;
+pub fn move_selection(st: &mut State, ids: &[Id], mv: Option<Move>) {
+    let (mut n, own_pace) = (0, st.own_moves.own_pace);
     let (moves, rt) = (&mut st.moves, st.rt.clone());
-    st.doc.edit(n_("Camera move"), |p| n = moves.give(p, &rt, ids, |k| mv.unwrap_or_else(|| moves::in_turn(k))));
+    st.doc.edit(n_("Camera move"), |p| n = moves.give(p, &rt, ids, own_pace, |k| mv.clone().unwrap_or_else(|| Move::Ready(moves::in_turn(k)))));
     if n > 0 {
-        st.status = match mv {
-            Some(mv) => trn!("“{name}” on {n} clip", "“{name}” on {n} clips", n, name = tr(mv.name)),
+        st.status = match &mv {
+            Some(mv) => trn!("“{name}” on {n} clip", "“{name}” on {n} clips", n, name = mv.name()),
             None => trn!("A camera move on {n} clip", "Camera moves on {n} clips, a different one each", n),
         };
     }
@@ -103,10 +157,13 @@ pub fn menu(ui: &mut egui::Ui, st: &mut State, ids: &[Id]) -> bool {
             }
             ui.separator();
         }
+        if let Some(mv) = crate::own_moves_ui::menu(ui, st) {
+            picked = Some(Some(mv));
+        }
         let entry = |ui: &mut egui::Ui, mv: &'static CameraMove, enabled: bool| ui.add_enabled(enabled, egui::Button::new(tr(mv.name))).on_hover_text(tr(mv.about)).clicked();
         for mv in CAMERA_MOVES.iter().filter(|m| m.beats.is_none()) {
             if entry(ui, mv, true) {
-                picked = Some(Some(mv));
+                picked = Some(Some(Move::Ready(mv)));
             }
         }
         ui.separator();
@@ -118,7 +175,7 @@ pub fn menu(ui: &mut egui::Ui, st: &mut State, ids: &[Id]) -> bool {
             }
             for mv in CAMERA_MOVES.iter().filter(|m| m.beats.is_some()) {
                 if entry(ui, mv, beat) {
-                    picked = Some(Some(mv));
+                    picked = Some(Some(Move::Ready(mv)));
                 }
             }
         });
@@ -158,7 +215,7 @@ pub fn options(ui: &mut egui::Ui, o: &mut MoveOptions) -> bool {
 pub fn gallery(ui: &mut egui::Ui, st: &mut State, id: Id, sample: Option<Sample>) {
     let Some(e) = edit::video_event(&st.doc.project, id) else { return };
     let current = st.moves.of(e);
-    let mut picked = None;
+    let mut picked = crate::own_moves_ui::section(ui, st, id, sample);
     let mut again = false;
     let beat = crate::rhythm::has_beat(&st.doc.project);
     let strength = st.moves.options.strength;
@@ -169,7 +226,12 @@ pub fn gallery(ui: &mut egui::Ui, st: &mut State, id: Id, sample: Option<Sample>
             st.doc.edit(n_("Remove the camera move"), |p| moves.take_back(p, &rt, id));
         }
     });
-    tiles(ui, false, current, true, strength, sample, &mut picked);
+    let mut pick = |mv: &Move, resp: egui::Response| {
+        if resp.clicked() {
+            picked = Some(mv.clone());
+        }
+    };
+    tiles(ui, &ready(false), current.as_ref(), true, strength, sample, &mut pick);
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         ui.label(theme::strong(tr!("On the beat")));
@@ -185,7 +247,7 @@ pub fn gallery(ui: &mut egui::Ui, st: &mut State, id: Id, sample: Option<Sample>
         let music = crate::rhythm::music_name(st);
         crate::rhythm::find_button(ui, &mut st.rhythm, &music);
     }
-    tiles(ui, true, current, beat, strength, sample, &mut picked);
+    tiles(ui, &ready(true), current.as_ref(), beat, strength, sample, &mut pick);
     if let Some(mv) = picked {
         move_selection(st, &[id], Some(mv));
     } else if again {
@@ -195,23 +257,26 @@ pub fn gallery(ui: &mut egui::Ui, st: &mut State, id: Id, sample: Option<Sample>
 
 /// Makes the move of the clip again with the options as they are now (a live change).
 pub fn renew(st: &mut State, id: Id) {
-    let Some(mv) = edit::video_event(&st.doc.project, id).and_then(|e| st.moves.of(e)).and_then(moves::camera_move) else { return };
-    let rt = st.rt.clone();
-    if st.moves.give(&mut st.doc.project, &rt, &[id], |_| mv) > 0 {
+    let Some(mv) = edit::video_event(&st.doc.project, id).and_then(|e| st.moves.of(e)) else { return };
+    let (rt, own_pace) = (st.rt.clone(), st.own_moves.own_pace);
+    if st.moves.give(&mut st.doc.project, &rt, &[id], own_pace, |_| mv.clone()) > 0 {
         st.live(n_("Camera move"));
     }
 }
 
-fn tiles(ui: &mut egui::Ui, on_beat: bool, current: Option<&str>, enabled: bool, strength: f64, sample: Option<Sample>, picked: &mut Option<&'static CameraMove>) {
+fn ready(on_beat: bool) -> Vec<Move> {
+    CAMERA_MOVES.iter().filter(|m| m.beats.is_some() == on_beat).map(Move::Ready).collect()
+}
+
+/// A tile for each move; `of` is told what the mouse does on it.
+pub fn tiles(ui: &mut egui::Ui, list: &[Move], current: Option<&Move>, enabled: bool, strength: f64, sample: Option<Sample>, mut of: impl FnMut(&Move, egui::Response)) {
     let (n, width) = theme::columns(ui, 92.0, 150.0);
-    let list: Vec<&'static CameraMove> = CAMERA_MOVES.iter().filter(|m| m.beats.is_some() == on_beat).collect();
     for row in list.chunks(n) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::TILE_GAP;
             for mv in row {
-                if tile(ui, mv, width, current == Some(mv.id), enabled, strength, sample).clicked() {
-                    *picked = Some(mv);
-                }
+                let resp = tile(ui, mv, width, current.is_some_and(|c| c.is(mv)), enabled, strength, sample);
+                of(mv, resp);
             }
         });
     }
@@ -221,11 +286,11 @@ fn tiles(ui: &mut egui::Ui, on_beat: bool, current: Option<&str>, enabled: bool,
 const PLAY: f64 = 2.4;
 
 /// A move: its frames drawn on the picture, or under the mouse what they show, its name below.
-fn tile(ui: &mut egui::Ui, mv: &'static CameraMove, width: f32, chosen: bool, enabled: bool, strength: f64, sample: Option<Sample>) -> egui::Response {
+fn tile(ui: &mut egui::Ui, mv: &Move, width: f32, chosen: bool, enabled: bool, strength: f64, sample: Option<Sample>) -> egui::Response {
     let height = (width * 0.5625).round();
     let (rect, resp) = ui.allocate_exact_size(vec2(width, height + 18.0), if enabled { Sense::click() } else { Sense::hover() });
-    let resp = resp.on_hover_text(tr(mv.about));
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, tr(mv.name)));
+    let resp = resp.on_hover_text(mv.about());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, mv.name()));
     if !ui.is_rect_visible(rect) {
         return resp;
     }
@@ -233,7 +298,11 @@ fn tile(ui: &mut egui::Ui, mv: &'static CameraMove, width: f32, chosen: bool, en
     let picture = Rect::from_min_size(rect.min, vec2(width, height));
     let p = ui.painter_at(rect);
     p.rect_filled(picture, 2.0, theme::STAGE);
-    let path = mv.outline(strength);
+    // A move of the user's may show the picture smaller than the frame: the tile is then the frame.
+    let (path, fills) = match mv {
+        Move::Ready(mv) => (mv.outline(strength), true),
+        Move::Own(own) => (own.mv.outline(strength), own.mv.fills),
+    };
     // The move is drawn for a picture of 160 × 90, the tile's proportions.
     let stage = (160.0, 90.0);
     let faded = if enabled { 1.0 } else { 0.4 };
@@ -243,7 +312,8 @@ fn tile(ui: &mut egui::Ui, mv: &'static CameraMove, width: f32, chosen: bool, en
         draw_through(&p, picture, &path.keyed_at(Time::from_seconds(x)), sample, stage);
         ui.ctx().request_repaint();
     } else {
-        draw_through(&p, picture, &CropRect::full(160, 90), sample, stage);
+        let shown = if fills { CropRect::full(160, 90) } else { path.keyed_at(Time::from_seconds(0.999)) };
+        draw_through(&p, picture, &shown, sample, stage);
         p.rect_filled(picture, 2.0, Color32::from_black_alpha(if enabled { 120 } else { 185 }));
         // The frames it goes through, from the first (faint) to the last.
         let k = picture.width() as f64 / stage.0;
@@ -251,35 +321,53 @@ fn tile(ui: &mut egui::Ui, mv: &'static CameraMove, width: f32, chosen: bool, en
         let inner = p.with_clip_rect(picture);
         for (t, strong) in [(0.0, 0.35), (0.27, 0.45), (0.52, 0.6), (0.77, 0.75), (0.999, 1.0)] {
             let r = at(t);
-            let points = crate::pancrop_ui::corners(&r).map(|(x, y)| pos2(picture.left() + (x * k) as f32, picture.top() + (y * k) as f32));
+            let points = if fills {
+                crate::pancrop_ui::corners(&r).map(|(x, y)| pos2(picture.left() + (x * k) as f32, picture.top() + (y * k) as f32))
+            } else {
+                [(0.0, 0.0), (stage.0, 0.0), stage, (0.0, stage.1)].map(|(x, y)| through(&r, picture, x, y))
+            };
             // Just inside, so that a frame as large as the picture shows.
             let c = points.iter().fold(vec2(0.0, 0.0), |acc, p| acc + p.to_vec2()) / 4.0;
             let points = points.map(|p| p + (c - p.to_vec2()).normalized() * 1.5).to_vec();
             inner.add(egui::Shape::closed_line(points, Stroke::new(if strong == 1.0 { 1.6 } else { 1.0 }, theme::MARK.gamma_multiply(strong * faded))));
         }
-        let (a, b) = (at(0.0), at(0.999));
-        let place = |r: &CropRect| pos2(picture.left() + (r.center_x * k) as f32, picture.top() + (r.center_y * k) as f32);
-        let way = place(&b) - place(&a);
-        if way.length() > 6.0 && mv.beats.is_none() {
-            inner.arrow(place(&a), way, Stroke::new(1.4, theme::BRIGHT.gamma_multiply(faded)));
+        let place = |r: &CropRect| if fills { pos2(picture.left() + (r.center_x * k) as f32, picture.top() + (r.center_y * k) as f32) } else { through(r, picture, stage.0 / 2.0, stage.1 / 2.0) };
+        let stroke = Stroke::new(1.4, theme::BRIGHT.gamma_multiply(faded));
+        match mv {
+            Move::Ready(mv) => {
+                let (a, b) = (place(&at(0.0)), place(&at(0.999)));
+                if (b - a).length() > 6.0 && mv.beats.is_none() {
+                    inner.arrow(a, b - a, stroke);
+                }
+            }
+            // The way it goes, whatever it is, to a dot at its end.
+            Move::Own(_) => {
+                let way: Vec<Pos2> = (0..=48).map(|i| place(&at(i as f64 / 48.0 * 0.999))).collect();
+                if way.iter().any(|p| p.distance(way[0]) > 3.0) {
+                    inner.circle_filled(way[48], 2.5, stroke.color);
+                    inner.add(egui::Shape::line(way, stroke));
+                }
+            }
         }
     }
     theme::tile_outline(&p, picture, hot && enabled, chosen);
     let color = if chosen || (hot && enabled) { theme::BRIGHT } else { theme::TEXT }.gamma_multiply(faded);
-    let name = theme::cut(&p, tr(mv.name), theme::font(theme::TINY), color, width - 4.0);
+    let name = theme::cut(&p, mv.name(), theme::font(theme::TINY), color, width - 4.0);
     p.galley(pos2(rect.center().x - name.size().x / 2.0, picture.bottom() + 2.0), name, color);
     resp
+}
+
+/// Where the point (`x`, `y`) of a picture is in `area`, seen through its frame `rect`.
+fn through(rect: &CropRect, area: Rect, x: f64, y: f64) -> Pos2 {
+    let (x, y) = Placing::new(rect, Fit::KEEP, area.width() as f64, area.height() as f64).output(x, y);
+    area.min + vec2(x as f32, y as f32)
 }
 
 /// What the frame `rect` of a picture of size `stage` shows, in `area`: the clip's picture, cropped
 /// to the tile's proportions, or a plain landscape if there is none.
 fn draw_through(p: &egui::Painter, area: Rect, rect: &CropRect, sample: Option<Sample>, stage: (f64, f64)) {
-    let view = Placing::new(rect, Fit::KEEP, area.width() as f64, area.height() as f64);
     let p = p.with_clip_rect(area.intersect(p.clip_rect()));
-    let place = |x: f64, y: f64| {
-        let (x, y) = view.output(x, y);
-        area.min + vec2(x as f32, y as f32)
-    };
+    let place = |x: f64, y: f64| through(rect, area, x, y);
     let quad = [(0.0, 0.0), (stage.0, 0.0), (stage.0, stage.1), (0.0, stage.1)].map(|(x, y)| place(x, y));
     let Some(s) = sample else {
         let color = theme::RAISED;
@@ -301,32 +389,18 @@ fn draw_through(p: &egui::Painter, area: Rect, rect: &CropRect, sample: Option<S
     p.add(mesh);
 }
 
-/// The way of the frame's center over the clip, drawn on its picture (`to_screen`: from source
-/// pixels), with a dot at each keyframe.
-pub fn draw_path(p: &egui::Painter, pc: &PanCrop, length: Time, src: (u32, u32), out: (u32, u32), to_screen: impl Fn(f64, f64) -> egui::Pos2) {
-    if pc.frame.is_constant() && pc.follow.is_none() {
-        return;
-    }
-    let at = |t: Time| {
-        let r = pc.rect_at(t, src, out);
-        to_screen(r.center_x, r.center_y)
-    };
-    let points: Vec<egui::Pos2> = (0..=120).map(|k| at(length.scale(k as f64 / 120.0))).collect();
-    if points.iter().all(|q| q.distance(points[0]) < 4.0) {
-        return;
-    }
-    p.add(egui::Shape::line(points, Stroke::new(1.2, theme::MARK.gamma_multiply(0.45))));
-    if pc.frame.keys().len() <= 24 {
-        for k in pc.frame.keys().iter().filter(|k| k.time >= Time::ZERO && k.time <= length) {
-            p.circle_filled(at(k.time), 2.5, theme::MARK.gamma_multiply(0.8));
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use rveg_engine::Document;
+
+    fn ready_made(id: &str) -> Option<Move> {
+        moves::camera_move(id).map(Move::Ready)
+    }
+
+    fn id_of(st: &State, e: &VideoEvent) -> Option<&'static str> {
+        st.moves.of(e).and_then(|mv| if let Move::Ready(mv) = mv { Some(mv.id) } else { None })
+    }
 
     #[test]
     fn trying_moves_one_after_the_other_starts_from_the_same_frame() {
@@ -335,13 +409,13 @@ mod tests {
         let id = st.doc.project.video_tracks[1].events[1].id;
         let clip = |st: &State| edit::video_event(&st.doc.project, id).unwrap().clone();
         let before = clip(&st).pan_crop;
-        move_selection(&mut st, &[id], moves::camera_move("move.pull_out"));
+        move_selection(&mut st, &[id], ready_made("move.pull_out"));
         let once = clip(&st).pan_crop;
         for mv in CAMERA_MOVES {
-            move_selection(&mut st, &[id], Some(mv));
-            assert_eq!(st.moves.of(&clip(&st)), Some(mv.id));
+            move_selection(&mut st, &[id], Some(Move::Ready(mv)));
+            assert_eq!(id_of(&st, &clip(&st)), Some(mv.id));
         }
-        move_selection(&mut st, &[id], moves::camera_move("move.pull_out"));
+        move_selection(&mut st, &[id], ready_made("move.pull_out"));
         assert_eq!(clip(&st).pan_crop, once, "the moves tried in between left something");
         // The bars chosen since are kept by the next move, and by a change of strength.
         edit::video_event_mut(&mut st.doc.project, id).unwrap().pan_crop.as_mut().unwrap().bars = rveg_video::Bars::BLUR;
@@ -357,9 +431,9 @@ mod tests {
         let first = before.clone().or_else(|| moves::default_frame(&st.doc.project, &st.rt, id)).unwrap();
         assert_eq!(PanCrop { bars: first.bars, ..back }, first);
         // Changed by hand: no longer that move, and the next one starts from there.
-        move_selection(&mut st, &[id], moves::camera_move("move.push_in"));
+        move_selection(&mut st, &[id], ready_made("move.push_in"));
         edit::video_event_mut(&mut st.doc.project, id).unwrap().pan_crop.as_mut().unwrap().add_key(Time::from_seconds(0.4));
-        assert_eq!(st.moves.of(&clip(&st)), None);
+        assert_eq!(id_of(&st, &clip(&st)), None);
     }
 
     #[test]
@@ -369,7 +443,7 @@ mod tests {
         assert!(ids.len() >= 3);
         let kept = st.doc.project.clone();
         move_selection(&mut st, &ids, None);
-        let given: Vec<_> = st.doc.project.video_tracks[1].events.iter().map(|e| st.moves.of(e)).collect();
+        let given: Vec<_> = st.doc.project.video_tracks[1].events.iter().map(|e| id_of(&st, e)).collect();
         assert!(given.iter().all(Option::is_some) && given[0] != given[1] && given[1] != given[2], "{given:?}");
         assert!(st.doc.undo().is_some());
         assert_eq!(st.doc.project, kept);

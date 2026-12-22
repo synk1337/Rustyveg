@@ -889,7 +889,7 @@ pub fn move_keys<T: rveg_core::Lerp>(env: &mut Envelope<T>, indices: &[usize], d
     let moved: Vec<Keyframe<T>> = keys
         .iter()
         .enumerate()
-        .map(|(i, k)| Keyframe { time: if moves(i) { k.time + dt } else { k.time }, value: if selected(i) { value(k.value.clone()) } else { k.value.clone() }, curve: k.curve })
+        .map(|(i, k)| Keyframe { time: if moves(i) { k.time + dt } else { k.time }, value: if selected(i) { value(k.value.clone()) } else { k.value.clone() }, ..k.clone() })
         .collect();
     *env = Envelope::from_keys(moved);
     dt

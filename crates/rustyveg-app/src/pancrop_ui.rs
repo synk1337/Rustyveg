@@ -6,6 +6,7 @@
 //!   by default;
 //! - drag outside the frame: rotate (Shift: by 15°);
 //! - mouse wheel: zoom;
+//! - drag a keyframe on the way the frame goes ([`crate::path_ui`]): move it, wherever the cursor is;
 //! - right-click: the frame's options (reset, fit, fill, center, zoom 100 %, straighten, quarter
 //!   turns, proportions, flips, copy and paste, keyframes).
 //!
@@ -30,6 +31,7 @@ use eframe::egui::{self, Color32, PointerButton, Pos2, Rect, Sense, Stroke, pos2
 use crate::app::State;
 use crate::{icons, theme};
 use crate::keys_view::{Keys, KeysView, Lane, Timed};
+use crate::path_ui::{self, Way};
 use crate::timeline::snap_to_frame;
 
 /// The header column of the keyframes (px).
@@ -49,6 +51,8 @@ enum Drag {
     Move { start: CropRect, p0: Pos2 },
     Corner { start: CropRect },
     Rotate { start: CropRect, a0: f64 },
+    /// The keyframe at `time`, whose frame was `start`.
+    Key { time: Time, start: CropRect, p0: Pos2 },
 }
 
 /// What the panel changes this frame.
@@ -73,6 +77,8 @@ pub struct PanCropEditor {
     lock_aspect: bool,
     /// The frame copied ("Copy the frame"), to paste at another instant or on another clip.
     copied: Option<CropRect>,
+    /// The keyframe the menu was opened on, on the picture.
+    point: Option<Time>,
     /// The timeline of its keyframes.
     pub keys: KeysView<PanCrop>,
     /// Where the panel ends (y): the picture takes what the rest leaves.
@@ -85,7 +91,7 @@ pub struct PanCropEditor {
 
 impl Default for PanCropEditor {
     fn default() -> Self {
-        PanCropEditor { mode: Mode::Frame, texture: None, drag: None, lock_aspect: true, copied: None, keys: KeysView::default(), bottom: 0.0, scrolled: false, row_h: 24.0 }
+        PanCropEditor { mode: Mode::Frame, texture: None, drag: None, lock_aspect: true, copied: None, point: None, keys: KeysView::default(), bottom: 0.0, scrolled: false, row_h: 24.0 }
     }
 }
 
@@ -223,6 +229,19 @@ impl PanCropEditor {
                 p.set_still(!animated, local);
                 ch.pc = Some(p);
             }
+            // The selected keyframes, or all of them.
+            let mut on = self.keys.selected(owner(id));
+            if on.is_empty() {
+                on = keys.iter().map(|k| k.0).collect();
+            }
+            let mut smooth = !on.is_empty() && pc.frame.keys().iter().filter(|k| on.contains(&k.time)).all(|k| k.glide > 0.0);
+            let hint = format!("{}\n{}", path_ui::glide_hint(), tr!("For the selected keyframes, or all of them if none is selected."));
+            if ui.add_enabled(!on.is_empty(), egui::Checkbox::new(&mut smooth, tr!("Smooth path"))).on_hover_text(&hint).on_disabled_hover_text(&hint).changed() {
+                let mut p = pc.clone();
+                p.set_glide(&on, if smooth { 1.0 } else { 0.0 });
+                ch.pc = Some(p);
+                ch.label = Some(n_("Smooth path"));
+            }
             if ui.add_enabled(at_cursor.is_none(), egui::Button::new(icons::with(icons::KEY, tr!("Keyframe at cursor")))).on_hover_text(&rule).on_disabled_hover_text(&rule).clicked() {
                 let mut p = pc.clone();
                 p.add_key(local);
@@ -353,7 +372,7 @@ impl PanCropEditor {
 
     /// The source's picture with the frame on it, to move, size and turn.
     #[allow(clippy::too_many_arguments)]
-    fn canvas(&mut self, ui: &mut egui::Ui, st: &State, e: &VideoEvent, pc: &PanCrop, rect: CropRect, local: Time, (sw, sh): (u32, u32), out: (u32, u32), keys_h: f32, ch: &mut Change) {
+    fn canvas(&mut self, ui: &mut egui::Ui, st: &mut State, e: &VideoEvent, pc: &PanCrop, rect: CropRect, local: Time, (sw, sh): (u32, u32), out: (u32, u32), keys_h: f32, ch: &mut Change) {
         let rate = st.doc.project.settings.frame_rate;
         let tolerance = rate.frame_duration().scale(0.5);
         let out_aspect = out.0 as f64 / out.1 as f64;
@@ -372,13 +391,17 @@ impl PanCropEditor {
         }
         painter.rect_stroke(src_rect, 0.0, Stroke::new(1.0, theme::FAINT), egui::StrokeKind::Outside);
 
-        crate::moves_ui::draw_path(&painter, pc, e.length, (sw, sh), out, to_screen);
+        // While a subject is chosen, the frame only shows: its window takes the mouse.
+        let following = self.mode == Mode::Follow && pc.follow.is_some();
+        let way = Way::new(pc, e.length, rate, |t| {
+            let r = pc.rect_at(t, (sw, sh), out);
+            to_screen(r.center_x, r.center_y)
+        });
+        let on_way = |p: Pos2| way.as_ref().and_then(|w| w.key_at(p, local, tolerance));
 
         // The frame, and its "F" as the output shows it (turned, mirrored).
         let shown = ch.rect.unwrap_or(rect);
         let pts: Vec<Pos2> = corners(&shown).iter().map(|(x, y)| to_screen(*x, *y)).collect();
-        // While a subject is chosen, the frame only shows: its window takes the mouse.
-        let following = self.mode == Mode::Follow && pc.follow.is_some();
         let orange = if following { theme::ACCENT } else { theme::MARK };
         painter.add(egui::Shape::closed_line(pts.clone(), Stroke::new(2.0, orange)));
         if !following {
@@ -401,9 +424,22 @@ impl PanCropEditor {
             }
             painter.circle_stroke(center, 4.0, Stroke::new(1.0, orange));
         }
+        // The way over it, and the frame of the keyframe under the mouse or held.
+        let hover_corner = |p: Pos2| pts.iter().position(|c| c.distance(p) < 10.0);
+        let hot = match &self.drag {
+            Some(Drag::Key { time, .. }) => Some(*time),
+            Some(_) => None,
+            None => resp.hover_pos().filter(|p| !following && hover_corner(*p).is_none()).and_then(on_way),
+        };
+        if let Some(t) = hot {
+            let frame = corners(&pc.rect_at(t, (sw, sh), out)).map(|(x, y)| to_screen(x, y));
+            painter.add(egui::Shape::closed_line(frame.to_vec(), Stroke::new(1.2, theme::BRIGHT.gamma_multiply(0.7))));
+        }
+        if let Some(way) = &way {
+            way.draw(&painter, hot, local, tolerance);
+        }
 
         // ---- Interaction with the frame ----
-        let hover_corner = |p: Pos2| pts.iter().position(|c| c.distance(p) < 10.0);
         let inside = |p: Pos2| {
             let (x, y) = to_src(p);
             let (lx, ly) = to_local(&rect, x, y);
@@ -414,6 +450,8 @@ impl PanCropEditor {
             if self.drag.is_none() && !following {
                 ui.ctx().set_cursor_icon(if hover_corner(p).is_some() {
                     egui::CursorIcon::ResizeNwSe
+                } else if hot.is_some() {
+                    egui::CursorIcon::Grab
                 } else if inside(p) {
                     egui::CursorIcon::Move
                 } else {
@@ -431,6 +469,8 @@ impl PanCropEditor {
             if let Some(p) = ui.input(|i| i.pointer.press_origin()) {
                 self.drag = Some(if hover_corner(p).is_some() {
                     Drag::Corner { start: rect }
+                } else if let Some(time) = on_way(p).filter(|_| !following) {
+                    Drag::Key { time, start: pc.rect_at(time, (sw, sh), out), p0: p }
                 } else if inside(p) {
                     Drag::Move { start: rect, p0: p }
                 } else {
@@ -445,6 +485,12 @@ impl PanCropEditor {
                 Some(Drag::Move { start, p0 }) => {
                     let d = p - *p0;
                     ch.rect = Some(start.centered_at(start.center_x + d.x as f64 / k, start.center_y + d.y as f64 / k));
+                }
+                Some(Drag::Key { time, start, p0 }) => {
+                    let d = p - *p0;
+                    let shown = start.centered_at(start.center_x + d.x as f64 / k, start.center_y + d.y as f64 / k);
+                    ch.pc = Some(path_ui::with_key(pc, *time, shown, (sw, sh)));
+                    ch.label = Some(n_("Move a keyframe"));
                 }
                 Some(Drag::Corner { start }) => {
                     let (lx, ly) = to_local(start, x, y);
@@ -474,11 +520,26 @@ impl PanCropEditor {
             self.subject(ui, pc, local, tolerance, canvas, (to_screen(sw as f64 / 2.0, sh as f64 / 2.0), (sh as f64 * k) as f32), (sw, sh), ch);
             return;
         }
+        if resp.clicked() && hot.is_some() {
+            ch.cursor = hot;
+        }
+        if resp.secondary_clicked() {
+            self.point = hot;
+        }
+        if let Some(t) = hot.filter(|_| self.drag.is_none()) {
+            resp.clone().on_hover_text(path_ui::key_hint(t, rate));
+        }
 
         // ---- The frame's options (right-click) ----
         let keys = Keys::keys(pc);
         let at_cursor = keys.iter().map(|k| k.0).find(|t| (*t - local).0.abs() <= tolerance.0);
         resp.context_menu(|ui| {
+            if let Some(t) = self.point {
+                let asked = path_ui::key_menu(ui, pc, t, local, rate);
+                ch.pc = asked.pc;
+                ch.cursor = asked.cursor;
+                return;
+            }
             ui.label(theme::note(tr!("Frame at {time}", time = rate.timecode(local))));
             let mut pick = |ui: &mut egui::Ui, text: &str, hint: &str, r: CropRect| {
                 let b = ui.button(text);
@@ -525,6 +586,9 @@ impl PanCropEditor {
                 let mut p = pc.clone();
                 p.set_at(local, tolerance, self.copied.unwrap_or(rect));
                 ch.pc = Some(p);
+                ui.close();
+            }
+            if crate::own_moves_ui::copy_menu(ui, st, e.id, &[e.id]) {
                 ui.close();
             }
             ui.separator();

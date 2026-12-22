@@ -2,13 +2,11 @@
 //! the Effects panel. Kept in a file of `%APPDATA%\Rustyveg` (not in capture mode nor in tests:
 //! automated checks always start from the same library, and never touch the user's files).
 
-use std::path::{Path, PathBuf};
-
 use eframe::egui;
 use rveg_core::PluginRef;
 use serde_json::{Map, Value, json};
 
-use crate::theme;
+use crate::{theme, user_file};
 
 /// Preset saved by the user: one effect or a whole chain.
 #[derive(Clone, Debug, PartialEq)]
@@ -32,7 +30,6 @@ pub struct Shelf {
     /// Name of its file.
     file: &'static str,
     loaded: bool,
-    persist: bool,
     favorites: Vec<String>,
     presets: Vec<UserPreset>,
     /// Everything else in the file.
@@ -44,12 +41,7 @@ pub struct Shelf {
 
 impl Shelf {
     pub fn new(file: &'static str) -> Shelf {
-        Shelf { file, loaded: false, persist: false, favorites: Vec::new(), presets: Vec::new(), rest: Map::new(), draft: String::new(), menu_frame: 0 }
-    }
-
-    fn path(&self) -> PathBuf {
-        let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-        base.join("Rustyveg").join(self.file)
+        Shelf { file, loaded: false, favorites: Vec::new(), presets: Vec::new(), rest: Map::new(), draft: String::new(), menu_frame: 0 }
     }
 
     /// Reads the file, the first time. `true`: it was that time.
@@ -57,10 +49,7 @@ impl Shelf {
         if std::mem::replace(&mut self.loaded, true) {
             return false;
         }
-        self.persist = !cfg!(test) && std::env::var_os("RUSTYVEG_CAPTURE").is_none();
-        if self.persist
-            && let Ok(text) = std::fs::read_to_string(self.path())
-        {
+        if let Some(text) = user_file::read(self.file) {
             self.read(&text);
         }
         true
@@ -86,19 +75,7 @@ impl Shelf {
     }
 
     fn save(&self) {
-        if self.persist {
-            let _ = self.write(&self.path());
-        }
-    }
-
-    /// Written beside, then put in place: a crash in between loses nothing.
-    fn write(&self, path: &Path) -> std::io::Result<()> {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        let beside = path.with_extension("json.tmp");
-        std::fs::write(&beside, self.text())?;
-        std::fs::rename(beside, path)
+        user_file::save(self.file, &self.text());
     }
 
     /// Another setting of the library, kept in the same file.
@@ -177,7 +154,7 @@ mod tests {
     #[test]
     fn favorites_and_presets_survive_the_file() {
         let mut a = Shelf::new("test.json");
-        assert!(a.load() && !a.load() && !a.persist, "tests never touch the user's files");
+        assert!(a.load() && !a.load());
         let chain = [PluginRef::new("rveg.gain", rveg_core::params::values([("gain", (-3.0).into())])), PluginRef::new("rveg.reverb", Default::default())];
         assert_eq!(a.add_preset(" My voice ", &chain), "user:My voice");
         a.add_preset("Other", &chain[..1]);
@@ -186,11 +163,8 @@ mod tests {
         a.set("preview", "sample");
         // The same name again: replaced, in its place.
         a.add_preset("My voice", &chain[1..]);
-        let path = std::env::temp_dir().join(format!("rustyveg-shelf-{}.json", std::process::id()));
-        a.write(&path).unwrap();
         let mut b = Shelf::new("test.json");
-        b.read(&std::fs::read_to_string(&path).unwrap());
-        std::fs::remove_file(&path).unwrap();
+        b.read(&a.text());
         assert_eq!(b.presets(), a.presets());
         assert_eq!(b.presets().iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["My voice", "Other"]);
         assert_eq!((b.presets()[0].chain.len(), b.favorites()), (1, &["rveg.reverb".to_owned(), "user:My voice".to_owned()][..]));

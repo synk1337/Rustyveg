@@ -148,6 +148,7 @@ pub struct State {
     /// The beat of the music, and the speed ramps.
     pub rhythm: crate::rhythm::Rhythm,
     pub own_ramps: crate::ramps::OwnRamps,
+    pub own_moves: crate::own_moves_ui::OwnMoves,
     /// The camera moves given to clips, and their options.
     pub moves: crate::moves_ui::Moves,
     /// Reframing in the preview.
@@ -228,6 +229,7 @@ impl State {
             stabilizing: Default::default(),
             rhythm: Default::default(),
             own_ramps: Default::default(),
+            own_moves: Default::default(),
             moves: Default::default(),
             masks: Default::default(),
             reframe: Default::default(),
@@ -871,11 +873,19 @@ impl App {
                 // camera move on the selected clips; bars, blurred bars for the selected clip;
                 // follow:X,Y,W,H, its frame follows what is there (heights of the picture, from its
                 // center), tracked over the whole clip.
+                // pckey:T,X,Y,ZOOM,ANGLE: a keyframe of the selected clip's frame (its center, 0 to 1
+                // of the picture; zoom 1, the whole of it); glide:1, a smooth path.
                 "pcmode" => self.pancrop.set_mode(v),
+                "pckey" | "glide" => {
+                    let Some(id) = self.st.selection.first().copied() else { continue };
+                    let v: Vec<f64> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+                    crate::path_ui::automate(&mut self.st, id, &v);
+                }
                 "move" => {
                     let ids = self.st.selection.clone();
-                    crate::moves_ui::move_selection(&mut self.st, &ids, rveg_engine::moves::camera_move(&format!("move.{v}")));
+                    crate::moves_ui::move_selection(&mut self.st, &ids, rveg_engine::moves::camera_move(&format!("move.{v}")).map(crate::moves_ui::Move::Ready));
                 }
+                "msave" | "mgive" | "pccopy" | "pcpaste" => crate::own_moves_ui::automate(&mut self.st, k, v),
                 "bars" | "follow" => {
                     let Some(id) = self.st.selection.first().copied() else { continue };
                     let v: Vec<f32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
@@ -1174,7 +1184,7 @@ impl App {
         let media = std::mem::take(&mut self.st.media).renewed();
         let fx_library = std::mem::take(&mut self.st.fx_library);
         let sounds = std::mem::take(&mut self.st.sounds);
-        let own_ramps = std::mem::take(&mut self.st.own_ramps);
+        let (own_ramps, own_moves) = (std::mem::take(&mut self.st.own_ramps), std::mem::take(&mut self.st.own_moves));
         let audio_library = std::mem::take(&mut self.st.audio_library);
         let (fx_clipboard, audio_fx_clipboard) = (std::mem::take(&mut self.st.fx_clipboard), std::mem::take(&mut self.st.audio_fx_clipboard));
         let (tool, mode, reframe, moves) = (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options);
@@ -1185,7 +1195,7 @@ impl App {
         self.st.media = media;
         self.st.fx_library = fx_library;
         self.st.sounds = sounds;
-        self.st.own_ramps = own_ramps;
+        (self.st.own_ramps, self.st.own_moves) = (own_ramps, own_moves);
         self.st.audio_library = audio_library;
         (self.st.fx_clipboard, self.st.audio_fx_clipboard) = (fx_clipboard, audio_fx_clipboard);
         (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options) = (tool, mode, reframe, moves);

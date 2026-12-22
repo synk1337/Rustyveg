@@ -308,7 +308,8 @@ selected audio track, else the audio clip at the cursor, else the master bus. Th
 first: **favorites** (the star of a row) and **presets** saved from the Effects panel, one effect or
 a whole chain with its settings, which can also be copied from one clip, track or bus to another.
 Both libraries, audio and video, keep them with the same code (`shelf`), in
-`%APPDATA%\Rustyveg\audio_effects.json` and `effects.json`, written beside then put in place.
+`%APPDATA%\Rustyveg\audio_effects.json` and `effects.json`, written beside then put in place
+(`user_file`, as the user's ramps and camera moves).
 
 **To do.**
 - Out-of-process **CLAP** and **VST3** hosting (the VST3 SDK moved to the MIT license with
@@ -358,6 +359,23 @@ much as the first ten. Here the size changes by the same ratio at each instant, 
 with it so that the point that is to stay still does (the paths of the four corners are straight).
 Same size at both ends: a plain move. Projects made before it keep the pace they were made with.
 
+**Smooth path** (`Keyframe::glide`, module `glide` of `rveg-video`). A keyframe is a corner, or the
+frame glides through it: along a curve, without a jump of its speed. A check box does it for the
+selected keyframes, or all of them; the menu of a keyframe says how much (0 to 100 %, Vegas's
+"smoothness"). The speed at a keyframe comes from the way in and the way out, the shorter one
+counting for more, on top of the even zoom above. What usually goes wrong with splines does not:
+a zoom in several steps keeps the point it goes to still, all along; a frame that pauses does not
+drift during the pause; a size or an angle never goes past those of its keyframes; and where a curve
+goes wide of keyframes that lean on the edge of the picture, the frame follows the edge
+(`PanCrop::in_turns`): no bars. At the first and the last keyframes, and beside a hold, it starts and
+stops gently. Splitting the clip changes nothing: the keyframe beyond is kept too.
+
+**The way on the picture** (`path_ui`). The way the frame goes is drawn on the picture, with a dot
+every so many frames: close together where it is slow, apart where it is fast. Its keyframes (square:
+a corner; round: smooth) are taken with the mouse wherever the cursor is: a drag moves one, its frame
+showing meanwhile, a click goes to it, a right-click gives its options. A picture smaller than the
+frame (it slides in, goes from a corner to another) has its way in the preview too.
+
 **Bars** (`Bars`). Where the picture does not fill the frame: nothing (the tracks beneath), a color,
 or the picture itself, enlarged to cover the frame, blurred and darkened (`PanCrop::behind`: it
 stays still while the frame moves). It is blurred at ½ or ¼ size when the blur is wide. A clip with
@@ -381,6 +399,16 @@ same clip starts from the frame it had before the first one, and the strength is
 fact. The clip menu gives a move to all the selected clips, or **a different one to each**, for a
 series of photos.
 
+**Your own moves** (`rveg_engine::own_moves`, `own_moves_ui`). "Save this move…" keeps what the frame
+of a clip does under a name, for every project (`%APPDATA%\Rustyveg\moves.json`); it becomes a tile
+above the ready-made moves, with the way it goes, and an entry of the clip's menu. If the picture fills
+the frame all along, each keyframe is written as how close it gets and how much of the room it crosses,
+as the ready-made moves are: it suits any picture and never shows bars. Otherwise as where the
+picture is on screen, and how large: it slides in from the same side and stops in the same corner. Over
+the whole clip or at its own pace; the strength works on it too. The clip menu also **copies a
+Pan/Crop** (frame, keyframes, flips, bars) and pastes it on other clips, in another project too: the
+same keyframes on a picture of the same size, what shows the same on another.
+
 **Following a subject** (`Follow`). A window put on a face or an object, tracked by the same
 analysis as the windows of the color grade (§ 4.6; `WindowHost::Frame`), both ways from the cursor
 in one step of the history. The frame is carried by its motion on top of its own keyframes, which
@@ -401,8 +429,7 @@ picture in the frame. A clip never reframed takes its first frame as a whole; th
 made at the cursor, as in the panel.
 The windows of a color layer, the masks and the handles of a title come before it.
 
-**To do.** Path smoothing (curved paths through the keyframes), 2D/3D track motion. (Vegas's
-Mask tab: the Mask effect, § 4.5.)
+**To do.** 2D/3D track motion. (Vegas's Mask tab: the Mask effect, § 4.5.)
 
 ### 4.4 Transitions
 

@@ -36,6 +36,11 @@ pub trait Keys {
     fn shift(&mut self, times: &[Time], by: Time);
     /// Without the keys at `times`; none left: a fixed value, the one at `local`.
     fn remove(&mut self, times: &[Time], local: Time);
+    /// How much each key glides ([`Keyframe::glide`]), for what has a path; empty for the rest.
+    fn glides(&self) -> Vec<(Time, f32)> {
+        Vec::new()
+    }
+    fn set_glide(&mut self, _times: &[Time], _glide: f32) {}
 }
 
 /// So that a lane can borrow what it shows.
@@ -58,6 +63,14 @@ impl<K: Keys + ?Sized> Keys for &mut K {
 
     fn remove(&mut self, times: &[Time], local: Time) {
         (**self).remove(times, local);
+    }
+
+    fn glides(&self) -> Vec<(Time, f32)> {
+        (**self).glides()
+    }
+
+    fn set_glide(&mut self, times: &[Time], glide: f32) {
+        (**self).set_glide(times, glide);
     }
 }
 
@@ -112,6 +125,14 @@ impl Keys for PanCrop {
     fn remove(&mut self, times: &[Time], local: Time) {
         let kept: Vec<_> = self.frame.keys().iter().filter(|k| !times.contains(&k.time)).cloned().collect();
         self.frame = if kept.is_empty() { Envelope::constant(self.keyed_at(local)) } else { Envelope::from_keys(kept) };
+    }
+
+    fn glides(&self) -> Vec<(Time, f32)> {
+        if self.is_still() { Vec::new() } else { self.frame.keys().iter().map(|k| (k.time, k.glide)).collect() }
+    }
+
+    fn set_glide(&mut self, times: &[Time], glide: f32) {
+        PanCrop::set_glide(self, times, glide);
     }
 }
 
@@ -276,6 +297,7 @@ struct Row {
     group: String,
     level: Option<Envelope<f32>>,
     keys: Vec<(Time, Curve)>,
+    glides: Vec<(Time, f32)>,
 }
 
 impl<D: Clone> KeysView<D> {
@@ -301,6 +323,11 @@ impl<D: Clone> KeysView<D> {
             return None;
         }
         Some(without(value, lanes, &std::mem::take(&mut self.selected), local))
+    }
+
+    /// The instants of the keys selected for `owner`.
+    pub fn selected(&self, owner: egui::Id) -> Vec<Time> {
+        if self.owner == Some(owner) { self.selected.iter().map(|(_, t)| *t).collect() } else { Vec::new() }
     }
 
     /// Zooms by `factor` around instant `around` (s from the clip's start).
@@ -354,7 +381,7 @@ impl<D: Clone> KeysView<D> {
         let rows: Vec<Row> = {
             let mut value = of.value.clone();
             let lanes = (of.lanes)(&mut value);
-            lanes.into_iter().map(|l| Row { id: l.id, keys: l.keys.keys(), name: l.name, group: l.group, level: l.level }).collect()
+            lanes.into_iter().map(|l| Row { id: l.id, keys: l.keys.keys(), glides: l.keys.glides(), name: l.name, group: l.group, level: l.level }).collect()
         };
         let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), Self::height(rows.len(), of.most)), Sense::hover());
         let ruler = Rect::from_min_max(pos2(area.left() + of.head, area.top()), pos2(area.right(), area.top() + RULER_H));
@@ -537,7 +564,12 @@ impl<D: Clone> KeysView<D> {
                 let r = if hot { size + 2.0 } else { size };
                 let c = if chosen { SELECTED } else if here { CURSOR } else if hot { theme::BRIGHT } else { theme::TEXT };
                 let edge = if chosen && here { Stroke::new(2.0, CURSOR) } else if chosen { Stroke::new(1.5, Color32::WHITE) } else { Stroke::new(1.0, Color32::BLACK) };
-                lp.add(egui::Shape::convex_polygon(vec![p + vec2(0.0, -r), p + vec2(r, 0.0), p + vec2(0.0, r), p + vec2(-r, 0.0)], c, edge));
+                // Round where the path is.
+                if row.glides.iter().any(|(at, glide)| at == t && *glide > 0.0) {
+                    lp.circle(p, r * 0.86, c, edge);
+                } else {
+                    lp.add(egui::Shape::convex_polygon(vec![p + vec2(0.0, -r), p + vec2(r, 0.0), p + vec2(0.0, r), p + vec2(-r, 0.0)], c, edge));
+                }
             }
 
             // ---- Its header ----
@@ -745,6 +777,13 @@ impl<D: Clone> KeysView<D> {
                     }
                 }
                 ui.separator();
+                let glide = rows.iter().flat_map(|r| r.glides.iter().filter(|k| picked.contains(&(r.id, k.0))).map(|k| k.1)).reduce(f32::max);
+                if let Some(glide) = glide {
+                    if let Some(glide) = crate::path_ui::glide_slider(ui, glide) {
+                        out.value = Some(of.with(of.value, |lane| lane.keys.set_glide(&on(&picked, lane.id), glide)));
+                    }
+                    ui.separator();
+                }
                 if picked.len() == 1 {
                     extra(ui, spot, &mut out);
                 }

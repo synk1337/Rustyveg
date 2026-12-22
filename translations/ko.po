@@ -99,6 +99,10 @@ msgstr "--region: 이 프로젝트에는 저장된 렌더링 구간이 없습니
 msgid "0 = black and white; luminance is preserved"
 msgstr "0 = 흑백, 휘도는 유지됩니다"
 
+#: crates/rustyveg-app/src/path_ui.rs
+msgid "0%: a sharp turn · 100%: a curve"
+msgstr "0%: 급격한 꺾임 · 100%: 곡선"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "1 bar each"
 msgstr "1마디씩"
@@ -733,6 +737,10 @@ msgstr "GitHub에 새 버전이 있는지 확인합니다 (다른 데이터는 �
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At an even pace"
 msgstr "일정한 속도로"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "At its own pace"
+msgstr "원래 속도로"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the cursor"
@@ -2096,6 +2104,10 @@ msgstr "복사"
 msgid "Copy color grade"
 msgstr "컬러 그레이딩 복사"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Copy the Pan/Crop"
+msgstr "Pan/Crop 복사"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Copy the frame"
 msgstr "프레임 복사"
@@ -2522,6 +2534,10 @@ msgstr[0] "선택한 키프레임 {n}개 삭제"
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "이 키프레임 삭제"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Delete this move"
+msgstr "이 움직임 삭제"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Delete this ramp"
@@ -3002,7 +3018,7 @@ msgstr "드라이 레벨"
 msgid "Dry run: the verified installer would be launched ({path})."
 msgstr "모의 실행: 확인된 설치 프로그램이 실행될 것입니다 ({path})."
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/own_moves_ui.rs crates/rveg-video/src/animate.rs
 msgid "Duration"
 msgstr "지속 시간"
 
@@ -3863,6 +3879,10 @@ msgstr "모든 동영상"
 msgid "For heavy videos"
 msgstr "무거운 동영상만"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "For the selected keyframes, or all of them if none is selected."
+msgstr "선택한 키프레임에 적용하며, 선택한 것이 없으면 모두에 적용합니다."
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
@@ -4184,7 +4204,7 @@ msgstr "마커로 이동"
 msgid "Go to marker 1 to 9, 0 = marker 10"
 msgstr "마커 1~9로 이동, 0 = 마커 10"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
 msgid "Go to this keyframe"
 msgstr "이 키프레임으로 이동"
 
@@ -5076,9 +5096,13 @@ msgstr "커서 위치에 키프레임"
 msgid "Keyframe at the cursor (animate this setting)"
 msgstr "커서 위치에 키프레임 (이 설정에 애니메이션 적용)"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
 msgid "Keyframe {time}"
 msgstr "키프레임 {time}"
+
+#: crates/rustyveg-app/src/path_ui.rs
+msgid "Keyframe {time} — drag to move it, click to go there, right-click for its options"
+msgstr "키프레임 {time} — 드래그해서 옮기고, 클릭해서 이동하고, 오른쪽 클릭하면 옵션이 나옵니다"
 
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Keyframe {time} — drag to move it, right-click for the curve"
@@ -6024,6 +6048,10 @@ msgstr "마우스 휠: 확대/축소   ·   Ctrl: 트랙   ·   Shift: 스크롤
 msgid "Move"
 msgstr "이동"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
+msgid "Move a keyframe"
+msgstr "키프레임 이동"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move down (applied later)"
 msgstr "아래로 이동 (나중에 적용)"
@@ -6063,6 +6091,18 @@ msgstr "제목 이동"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move up (applied earlier)"
 msgstr "위로 이동 (먼저 적용)"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Move {n}"
+msgstr "움직임 {n}"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Move “{name}” deleted"
+msgstr "움직임 “{name}”을(를) 삭제했습니다"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Move “{name}” saved in “My moves”"
+msgstr "움직임 “{name}”을(를) “내 움직임”에 저장했습니다"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Move: drag the event (Shift: without snapping), also to another track"
@@ -6131,6 +6171,10 @@ msgstr "음소거됨"
 #: crates/rveg-video/src/fx.rs
 msgid "Muted colors"
 msgstr "차분한 색감"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "My moves"
+msgstr "내 움직임"
 
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
@@ -6898,7 +6942,7 @@ msgstr "클립 전체에 걸쳐"
 msgid "Over the picture"
 msgstr "그림 위"
 
-#: crates/rustyveg-app/src/ramps.rs
+#: crates/rustyveg-app/src/own_moves_ui.rs crates/rustyveg-app/src/ramps.rs
 msgid "Over the whole clip"
 msgstr "클립 전체"
 
@@ -6974,9 +7018,18 @@ msgstr "비디오 오디오의 팬 표시 (트랙 {tracks})  ·  주황색 선 �
 msgid "Pan right"
 msgstr "오른쪽으로"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Pan/Crop"
 msgstr "Pan/Crop"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Pan/Crop copied: right-click other clips to paste it"
+msgstr "Pan/Crop을 복사했습니다. 다른 클립을 오른쪽 클릭해 붙여넣으세요"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Pan/Crop pasted on {n} clip"
+msgid_plural "Pan/Crop pasted on {n} clips"
+msgstr[0] "Pan/Crop을 클립 {n}개에 붙여넣었습니다"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid ""
@@ -7055,6 +7108,10 @@ msgstr "삽입 붙여넣기"
 msgid "Paste on {n} clip"
 msgid_plural "Paste on the {n} clips"
 msgstr[0] "클립 {n}개에 붙여넣기"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Paste the Pan/Crop"
+msgstr "Pan/Crop 붙여넣기"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Paste the frame"
@@ -8667,6 +8724,10 @@ msgstr "새 버전 저장"
 msgid "Save this curve…"
 msgstr "이 곡선 저장…"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Save this move…"
+msgstr "이 움직임 저장…"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Saved: {path}"
 msgstr "저장됨: {path}"
@@ -9290,6 +9351,10 @@ msgstr "스무스 컷"
 #: crates/rveg-video/src/stabilize.rs
 msgid "Smooth motion"
 msgstr "부드러운 움직임"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs
+msgid "Smooth path"
+msgstr "부드러운 경로"
 
 #: crates/rustyveg-app/src/window_overlay.rs
 msgid "Smooth point"
@@ -10185,6 +10250,10 @@ msgstr "첫 속도 변화가 커서 위치에 놓입니다. 램프 앞뒤에서�
 msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
 msgstr "프레임도 줌합니다. 피사체가 다가오거나 멀어져도 같은 크기를 유지합니다"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The frame and its keyframes, the flips and the bars"
+msgstr "프레임과 키프레임, 반전, 여백"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame at the cursor for the whole clip"
 msgstr "커서 위치의 프레임을 클립 전체에"
@@ -10257,6 +10326,14 @@ msgstr "열려 있는 미디어: 보고 자르기"
 msgid "The midtones (black and white don't move)"
 msgstr "미드톤 (검정과 흰색은 그대로)"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The move gets faster or slower to last as long as the clip"
+msgstr "클립 길이에 맞게 움직임이 빨라지거나 느려집니다"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The move lasts as long as in the clip it comes from"
+msgstr "움직임이 원래 클립에서와 같은 길이로 지속됩니다"
+
 #: crates/rveg-video/src/transition.rs
 msgid "The new clip slides in"
 msgstr "새 클립이 미끄러져 들어옴"
@@ -10328,6 +10405,10 @@ msgstr "프로젝트 미리 보기 (Esc 또는 타임라인 클릭)"
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The ramp gets shorter or longer to last as long as the clip"
 msgstr "램프가 클립 길이에 맞춰 짧아지거나 길어집니다"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The same keyframes, at the same times from the start of the clip"
+msgstr "클립 시작부터 같은 시점에 같은 키프레임을 넣습니다"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The same points, at the same times from the start of the clip"
@@ -10529,6 +10610,10 @@ msgstr "임계값 수준"
 #: crates/rveg-video/src/looks.rs
 msgid "Thriller"
 msgstr "스릴러"
+
+#: crates/rustyveg-app/src/path_ui.rs
+msgid "Through a keyframe, the frame follows a curve instead of turning sharply, and its speed does not jump. At the first and the last, it starts and stops gently."
+msgstr "키프레임에서 프레임이 급격히 꺾이지 않고 곡선을 따라가며 속도가 튀지 않습니다. 처음과 마지막 키프레임에서는 부드럽게 출발하고 멈춥니다."
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Thumbnail size, sorting, cleaning up"
@@ -11444,6 +11529,10 @@ msgstr "영상이 화면을 채우지 못하는 둘레에 표시되는 것"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows of the picture: move, size and turn the frame on it"
 msgstr "영상에서 보이는 부분: 프레임을 옮기고, 크기를 바꾸고, 돌리세요"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "What the frame of this clip does becomes a camera move, for any clip of any project"
+msgstr "이 클립의 프레임이 하는 움직임이 모든 프로젝트의 모든 클립에 쓸 수 있는 카메라 움직임이 됩니다"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
@@ -12474,6 +12563,11 @@ msgid "{n} keyframe — remove the animation (keep the current value)"
 msgid_plural "{n} keyframes — remove the animation (keep the current value)"
 msgstr[0] "키프레임 {n}개 — 애니메이션 제거 (현재 값 유지)"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "{n} keyframe. Right-click to delete it."
+msgid_plural "{n} keyframes. Right-click to delete it."
+msgstr[0] "키프레임 {n}개. 오른쪽 클릭으로 삭제합니다."
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media"
 msgid_plural "{n} media"
@@ -13206,7 +13300,7 @@ msgctxt "sounds"
 msgid "All"
 msgstr "모두"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr "%"

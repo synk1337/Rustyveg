@@ -105,6 +105,10 @@ msgstr "--region: este proyecto no tiene ninguna región de renderizado guardada
 msgid "0 = black and white; luminance is preserved"
 msgstr "0 = blanco y negro; se conserva la luminancia"
 
+#: crates/rustyveg-app/src/path_ui.rs
+msgid "0%: a sharp turn · 100%: a curve"
+msgstr "0 %: un giro brusco · 100 %: una curva"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "1 bar each"
 msgstr "1 compás cada uno"
@@ -742,6 +746,10 @@ msgstr "Pregunta a GitHub si existe una versión más reciente (no se envía nin
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At an even pace"
 msgstr "A ritmo constante"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "At its own pace"
+msgstr "A su propio ritmo"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the cursor"
@@ -2107,6 +2115,10 @@ msgstr "Copiar"
 msgid "Copy color grade"
 msgstr "Copiar corrección de color"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Copy the Pan/Crop"
+msgstr "Copiar el Pan/Crop"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Copy the frame"
 msgstr "Copiar el encuadre"
@@ -2536,6 +2548,10 @@ msgstr[1] "Eliminar los {n} fotogramas clave seleccionados"
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
 msgstr "Eliminar este fotograma clave"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Delete this move"
+msgstr "Eliminar este movimiento"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Delete this ramp"
@@ -3017,7 +3033,7 @@ msgstr "Nivel seco"
 msgid "Dry run: the verified installer would be launched ({path})."
 msgstr "Simulación: se ejecutaría el instalador verificado ({path})."
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/animate.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/own_moves_ui.rs crates/rveg-video/src/animate.rs
 msgid "Duration"
 msgstr "Duración"
 
@@ -3879,6 +3895,10 @@ msgstr "Para todos los vídeos"
 msgid "For heavy videos"
 msgstr "Para los vídeos pesados"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "For the selected keyframes, or all of them if none is selected."
+msgstr "Para los fotogramas clave seleccionados, o todos si no hay ninguno seleccionado."
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
@@ -4201,7 +4221,7 @@ msgstr "Ir al marcador"
 msgid "Go to marker 1 to 9, 0 = marker 10"
 msgstr "Ir al marcador 1 a 9, 0 = marcador 10"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
 msgid "Go to this keyframe"
 msgstr "Ir a este fotograma clave"
 
@@ -5095,9 +5115,13 @@ msgstr "Fotograma clave en el cursor"
 msgid "Keyframe at the cursor (animate this setting)"
 msgstr "Fotograma clave en el cursor (animar este ajuste)"
 
-#: crates/rustyveg-app/src/keys_view.rs
+#: crates/rustyveg-app/src/keys_view.rs crates/rustyveg-app/src/path_ui.rs
 msgid "Keyframe {time}"
 msgstr "Fotograma clave {time}"
+
+#: crates/rustyveg-app/src/path_ui.rs
+msgid "Keyframe {time} — drag to move it, click to go there, right-click for its options"
+msgstr "Fotograma clave {time}: arrastra para moverlo, haz clic para ir a él, clic derecho para sus opciones"
 
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Keyframe {time} — drag to move it, right-click for the curve"
@@ -6047,6 +6071,10 @@ msgstr "Rueda del ratón: zoom   ·   Ctrl: pistas   ·   Mayús: desplazar   ·
 msgid "Move"
 msgstr "Mover"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
+msgid "Move a keyframe"
+msgstr "Mover un fotograma clave"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move down (applied later)"
 msgstr "Bajar (se aplica después)"
@@ -6086,6 +6114,18 @@ msgstr "Mover el título"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move up (applied earlier)"
 msgstr "Subir (se aplica antes)"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Move {n}"
+msgstr "Movimiento {n}"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Move “{name}” deleted"
+msgstr "Movimiento «{name}» eliminado"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Move “{name}” saved in “My moves”"
+msgstr "Movimiento «{name}» guardado en «Mis movimientos»"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Move: drag the event (Shift: without snapping), also to another track"
@@ -6154,6 +6194,10 @@ msgstr "Silenciada"
 #: crates/rveg-video/src/fx.rs
 msgid "Muted colors"
 msgstr "Colores apagados"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "My moves"
+msgstr "Mis movimientos"
 
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
@@ -6923,7 +6967,7 @@ msgstr "En todo el clip"
 msgid "Over the picture"
 msgstr "Sobre la imagen"
 
-#: crates/rustyveg-app/src/ramps.rs
+#: crates/rustyveg-app/src/own_moves_ui.rs crates/rustyveg-app/src/ramps.rs
 msgid "Over the whole clip"
 msgstr "En todo el clip"
 
@@ -6999,9 +7043,19 @@ msgstr "Panorámica del audio del vídeo visible (pista {tracks})  ·  arrastra 
 msgid "Pan right"
 msgstr "Hacia la derecha"
 
-#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "Pan/Crop"
 msgstr "Pan/Crop"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Pan/Crop copied: right-click other clips to paste it"
+msgstr "Pan/Crop copiado: clic derecho en otros clips para pegarlo"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Pan/Crop pasted on {n} clip"
+msgid_plural "Pan/Crop pasted on {n} clips"
+msgstr[0] "Pan/Crop pegado en {n} clip"
+msgstr[1] "Pan/Crop pegado en {n} clips"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid ""
@@ -7082,6 +7136,10 @@ msgid "Paste on {n} clip"
 msgid_plural "Paste on the {n} clips"
 msgstr[0] "Pegar en {n} clip"
 msgstr[1] "Pegar en los {n} clips"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Paste the Pan/Crop"
+msgstr "Pegar el Pan/Crop"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Paste the frame"
@@ -8701,6 +8759,10 @@ msgstr "Guardar nueva versión"
 msgid "Save this curve…"
 msgstr "Guardar esta curva…"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "Save this move…"
+msgstr "Guardar este movimiento…"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Saved: {path}"
 msgstr "Guardado: {path}"
@@ -9324,6 +9386,10 @@ msgstr "Corte suave"
 #: crates/rveg-video/src/stabilize.rs
 msgid "Smooth motion"
 msgstr "Movimiento suave"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs
+msgid "Smooth path"
+msgstr "Trayectoria fluida"
 
 #: crates/rustyveg-app/src/window_overlay.rs
 msgid "Smooth point"
@@ -10221,6 +10287,10 @@ msgstr "El primer cambio de velocidad cae en el cursor; el clip conserva su velo
 msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
 msgstr "El encuadre también hace zoom: el sujeto conserva su tamaño cuando se acerca o se aleja"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The frame and its keyframes, the flips and the bars"
+msgstr "El encuadre y sus fotogramas clave, los volteos y las bandas"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame at the cursor for the whole clip"
 msgstr "El encuadre del cursor para todo el clip"
@@ -10293,6 +10363,14 @@ msgstr "El medio abierto, para verlo y recortarlo"
 msgid "The midtones (black and white don't move)"
 msgstr "Los tonos medios (el negro y el blanco no se mueven)"
 
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The move gets faster or slower to last as long as the clip"
+msgstr "El movimiento se acelera o se ralentiza para durar tanto como el clip"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The move lasts as long as in the clip it comes from"
+msgstr "El movimiento dura tanto como en su clip de origen"
+
 #: crates/rveg-video/src/transition.rs
 msgid "The new clip slides in"
 msgstr "El clip nuevo entra deslizándose"
@@ -10364,6 +10442,10 @@ msgstr "La vista previa del proyecto (Esc, o un clic en la línea de tiempo)"
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The ramp gets shorter or longer to last as long as the clip"
 msgstr "La rampa se acorta o se alarga para durar lo mismo que el clip"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "The same keyframes, at the same times from the start of the clip"
+msgstr "Los mismos fotogramas clave, en los mismos instantes desde el inicio del clip"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The same points, at the same times from the start of the clip"
@@ -10566,6 +10648,10 @@ msgstr "Nivel del umbral"
 #: crates/rveg-video/src/looks.rs
 msgid "Thriller"
 msgstr "Thriller"
+
+#: crates/rustyveg-app/src/path_ui.rs
+msgid "Through a keyframe, the frame follows a curve instead of turning sharply, and its speed does not jump. At the first and the last, it starts and stops gently."
+msgstr "En los fotogramas clave, el encuadre sigue una curva en lugar de girar bruscamente, y su velocidad no da saltos. En el primero y el último, arranca y se detiene con suavidad."
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Thumbnail size, sorting, cleaning up"
@@ -11484,6 +11570,10 @@ msgstr "Lo que se ve alrededor de la imagen, donde no llena el cuadro"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows of the picture: move, size and turn the frame on it"
 msgstr "Lo que se ve de la imagen: mueva, cambie de tamaño y gire el encuadre sobre ella"
+
+#: crates/rustyveg-app/src/own_moves_ui.rs
+msgid "What the frame of this clip does becomes a camera move, for any clip of any project"
+msgstr "Lo que hace el encuadre de este clip se convierte en un movimiento de cámara, para cualquier clip de cualquier proyecto"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
@@ -12543,6 +12633,12 @@ msgid_plural "{n} keyframes — remove the animation (keep the current value)"
 msgstr[0] "{n} fotograma clave — quitar la animación (mantener el valor actual)"
 msgstr[1] "{n} fotogramas clave — quitar la animación (mantener el valor actual)"
 
+#: crates/rustyveg-app/src/moves_ui.rs
+msgid "{n} keyframe. Right-click to delete it."
+msgid_plural "{n} keyframes. Right-click to delete it."
+msgstr[0] "{n} fotograma clave. Clic derecho para eliminarlo."
+msgstr[1] "{n} fotogramas clave. Clic derecho para eliminarlo."
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media"
 msgid_plural "{n} media"
@@ -13302,7 +13398,7 @@ msgctxt "sounds"
 msgid "All"
 msgstr "Todos"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/rhythm.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"
 msgid "%"
 msgstr " %"
