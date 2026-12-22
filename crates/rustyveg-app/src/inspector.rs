@@ -1269,7 +1269,7 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let rate = st.doc.project.settings.frame_rate;
     let media_name = {
         let e = edit::audio_event(&st.doc.project, id)?;
-        st.doc.project.media_item(e.media).map_or("?".into(), |m| m.name.clone())
+        crate::clip_sounds::clip_name(&st.doc.project, &st.rt, e)
     };
     let mut changed = None;
     let registry = st.rt.registry.clone();
@@ -1304,7 +1304,7 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             changed = Some(n_("Fade"));
         }
     });
-    let (media, fx) = (e.media, e.fx.clone());
+    let (media, stream, fx) = (e.media, e.stream, e.fx.clone());
     let effect = rveg_engine::sounds::is_effect(&st.doc.project, &st.rt, media);
     let generated = st.doc.project.media_item(media).is_some_and(|m| matches!(m.source, MediaSource::AudioGenerator { .. }));
     let sound = if effect { sound_section(ui, st, id, media) } else { None };
@@ -1370,7 +1370,7 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     if !theme::fold(ui, "beat", &icons::with(icons::BEAT, tr!("Beat")), None, true) {
         return changed;
     }
-    crate::rhythm::beat_section(ui, st, media).or(changed)
+    crate::rhythm::beat_section(ui, st, media, stream).or(changed)
 }
 
 /// The sound of a sound effect clip. Several clips may play the same sound: they change together,
@@ -1547,9 +1547,10 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
                 let still = rt.duration(media).is_none();
                 ui.label(if still { tr!("Image {width}×{height}", width = w, height = h) } else { tr!("Video {width}×{height} at {fps} fps", width = w, height = h, fps = crate::app::fps_label(r)) });
             }
-            if rt.has_audio(media) {
+            if rt.sounds(media).len() == 1 {
                 ui.label(theme::note(tr!("With audio")));
             }
+            crate::clip_sounds::section(ui, st, media);
         }
         MediaSource::VideoGenerator { generator, width, height } => {
             theme::section(ui, tr!("Video generator"));
@@ -1779,7 +1780,7 @@ fn fx_settings(ui: &mut egui::Ui, st: &mut State, target: FxTarget) {
             (name, &mut e.fx, ChainKind::Video, local, "fxp_ev")
         }
         FxTarget::AudioEvent(id) => {
-            let name = edit::audio_event(p, id).and_then(|e| p.media_item(e.media)).map_or("?".to_owned(), |m| m.name.clone());
+            let name = edit::audio_event(p, id).map_or("?".to_owned(), |e| crate::clip_sounds::clip_name(p, &st.rt, e));
             let Some(e) = edit::audio_event_mut(p, id) else { return };
             let local = (cursor - e.start).max(Time::ZERO).min(e.length);
             (name, &mut e.fx, ChainKind::Audio, local, "fxp_aev")

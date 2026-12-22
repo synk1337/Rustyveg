@@ -12,6 +12,20 @@ impl AudioBuffer {
         AudioBuffer { channels, frames, data: vec![0.0; channels * frames] }
     }
 
+    /// From its channels, of the same length each (the shortest, otherwise). The first one is
+    /// extended with the others: with room for them, it does not move.
+    pub fn from_channels(mut channels: Vec<Vec<f32>>) -> AudioBuffer {
+        let frames = channels.iter().map(Vec::len).min().unwrap_or(0);
+        let count = channels.len();
+        let mut rest = channels.drain(..);
+        let mut data = rest.next().unwrap_or_default();
+        data.truncate(frames);
+        for ch in rest {
+            data.extend_from_slice(&ch[..frames]);
+        }
+        AudioBuffer { channels: count, frames, data }
+    }
+
     pub fn channels(&self) -> usize {
         self.channels
     }

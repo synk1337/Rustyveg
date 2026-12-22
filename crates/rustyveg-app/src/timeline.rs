@@ -35,7 +35,7 @@ use rveg_core::i18n::{n_, tr};
 use rveg_core::{Curve, Envelope, FrameRate, MAX_VELOCITY, MIN_VELOCITY, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::pieces;
-use rveg_engine::sounds;
+use rveg_engine::{sounds, streams};
 use rveg_engine::transitions::{self, Overlap, overlap_of};
 use rveg_engine::{Fade, Id, Project, VideoEvent};
 use rveg_video::animate::Motion;
@@ -680,23 +680,24 @@ impl Timeline {
         let spot = self.spot_at(st, rows, lanes.left(), p, snapping);
         let lane = |kind: Kind, track: usize| rows.iter().find(|r| r.kind == kind && r.track == track).map(|r| ((r.top, r.height), false));
         // Tracks to create: drawn below the others.
-        let any_video = items.iter().any(|(_, f)| f.is_none_or(|f| f.video));
+        let any_video = items.iter().any(|(_, f)| f.as_ref().is_none_or(|f| f.video));
         let video_lane = lane(Kind::Video, spot.video_track).unwrap_or(((rows_bottom, VIDEO_H), true));
         let below = if video_lane.1 && any_video { rows_bottom + VIDEO_H } else { rows_bottom };
-        let audio_lane = lane(Kind::Audio, spot.audio_track).unwrap_or(((below, AUDIO_H), true));
+        let known = st.doc.project.audio_tracks.len();
+        let audio_lane = |track: usize| lane(Kind::Audio, track).unwrap_or(((below + track.saturating_sub(known) as f32 * AUDIO_H, AUDIO_H), true));
         let color = Color32::from_rgb(120, 200, 255);
         let mut start = spot.at;
         for (name, footprint) in items {
-            let f = footprint.unwrap_or(edit::Footprint { video: true, audio: false, length: edit::DEFAULT_STILL_LENGTH });
+            let unknown = edit::Footprint { video: true, sounds: Vec::new(), length: edit::DEFAULT_STILL_LENGTH };
+            let f = footprint.as_ref().unwrap_or(&unknown);
             let strength = if footprint.is_some() { 1.0 } else { 0.45 };
             let (x0, x1) = (self.x_of(lanes.left(), secs(start)), self.x_of(lanes.left(), secs(start + f.length)));
-            for (on, ((top, height), new)) in [(f.video, video_lane), (f.audio, audio_lane)] {
-                if !on {
-                    continue;
-                }
+            let tracks = streams::tracks_of(&st.doc.project, &st.rt, f, start, spot.audio_track, st.ripple.is_on());
+            let sounds = f.sounds.iter().zip(tracks).map(|(s, track)| (if s.name.is_empty() { name.clone() } else { format!("{} · {name}", s.name) }, audio_lane(track)));
+            for (name, ((top, height), new)) in f.video.then(|| (name.clone(), video_lane)).into_iter().chain(sounds) {
                 let r = Rect::from_min_max(pos2(x0, top + 3.0), pos2(x1.max(x0 + 3.0), top + height - 3.0));
                 painter.rect(r, 4.0, color.gamma_multiply(0.18 * strength), Stroke::new(1.5, color.gamma_multiply(strength)), StrokeKind::Inside);
-                let label = if new { tr!("{name} — new track", name = name) } else { name.clone() };
+                let label = if new { tr!("{name} — new track", name = name) } else { name };
                 painter.with_clip_rect(r.intersect(painter.clip_rect())).text(r.left_top() + vec2(6.0, 4.0), Align2::LEFT_TOP, label, theme::font(12.0), TEXT.gamma_multiply(strength));
             }
             start += f.length;
@@ -1737,7 +1738,7 @@ impl Timeline {
                         let speed_line = own_velocity(project, e.id);
                         let wave = if speed_line.is_some() { wave.gamma_multiply(0.5) } else { wave };
                         // Waveform (enlarged by Shift+↑, hidden by Ctrl+Shift+W).
-                        if let Some(src) = st.rt.audio(e.media).filter(|_| self.show_waves) {
+                        if let Some(src) = st.rt.sound(e.media, e.stream).filter(|_| self.show_waves) {
                             let peaks = self.peaks_for(painter.ctx(), &src);
                             if let Some(peaks) = peaks {
                                 let sr = project.settings.sample_rate as f64;
@@ -1786,7 +1787,7 @@ impl Timeline {
                         }
                         // The effects icon at the top right; the name stops before it.
                         let edge = open_right.min(clip.right());
-                        let name = project.media_item(e.media).map_or("?", |m| m.name.as_str());
+                        let name = &crate::clip_sounds::clip_name(project, &st.rt, e);
                         let fx_icon = event_icons(x0.max(clip.left()), edge, r.top())
                             .filter(|_| self.show_buttons)
                             .and_then(|[_, _, fx]| icons_shown(painter, [fx], [!e.fx.is_empty()], x0.max(clip.left()), name, zone_of(e.id).is_some())[0]);
@@ -1934,7 +1935,7 @@ impl Timeline {
         if e.group.is_some() || !st.sounds.align() || !sounds::is_effect(&st.doc.project, &st.rt, e.media) {
             return None;
         }
-        let src = st.rt.audio(e.media)?;
+        let src = st.rt.sound(e.media, e.stream)?;
         let key = Arc::as_ptr(&src) as *const () as usize;
         let moment = match self.strikes.get(&key) {
             Some((_, m)) => *m,
@@ -2149,14 +2150,14 @@ impl Timeline {
                 let ripple = st.ripple;
                 st.doc.edit(if ripple.is_on() { n_("Insert media") } else { n_("Add media") }, |p| {
                     for (_, piece) in list {
-                        let ids = pieces::place(p, &rt, piece, t, spot.video_track, spot.audio_track);
-                        edit::insert_ripple(p, &ids, t, ripple);
+                        let (ids, length) = pieces::insert(p, &rt, piece, t, (spot.video_track, spot.audio_track), ripple);
                         created.extend(ids);
-                        t += pieces::footprint(p, &rt, piece).1.length;
+                        t += length;
                     }
                 });
+                let status = if ripple.is_on() { tr!("Media inserted: what follows moved later by the same amount (ripple editing)") } else { tr!("Media added to the timeline") };
+                st.status = crate::clip_sounds::with_note(st, status.to_owned(), &created);
                 st.selection = created;
-                st.status = if ripple.is_on() { tr!("Media inserted: what follows moved later by the same amount (ripple editing)").into() } else { tr!("Media added to the timeline").into() };
             }
             Payload::Sound(pick) => {
                 let (at, _, track) = self.sound_spot(st, rows, lane_left, p, snapping);
@@ -3700,6 +3701,7 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
     if crate::ramps::copy_menu(ui, st, id, &targets) || crate::rhythm::ramps_menu(ui, st, &targets) || crate::inspector::sound_speed_menu(ui, st, &targets) || crate::pitch::menu(ui, st, &targets) {
         ui.close();
     }
+    crate::clip_sounds::menu(ui, st, id, &targets);
     if let Some(e) = edit::video_event(&st.doc.project, id).cloned() {
         if crate::rhythm::beat_menu(ui, st, &targets) || crate::moves_ui::menu(ui, st, &targets) || crate::own_moves_ui::copy_menu(ui, st, id, &targets) || crate::masks::menu(ui, st, &targets) {
             ui.close();
@@ -3746,10 +3748,10 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
             }
         });
     }
-    if let Some(media) = edit::audio_event(&st.doc.project, id).map(|e| e.media) {
+    if let Some((media, stream)) = edit::audio_event(&st.doc.project, id).map(|e| (e.media, e.stream)) {
         let known = st.doc.project.media_item(media).is_some_and(|m| m.beats.is_some());
         if !known && ui.add_enabled(st.rt.has_audio(media), egui::Button::new(tr!("Find the beat"))).clicked() {
-            st.rhythm.request = Some(media);
+            st.rhythm.listen(media, Some(stream));
             ui.close();
         }
         if known && crate::rhythm::beat_menu(ui, st, &targets) {

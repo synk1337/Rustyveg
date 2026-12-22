@@ -842,7 +842,7 @@ msgstr "音频轨道 {number}"
 msgid "Audio track {number} · {name}"
 msgstr "音频轨道 {number} · {name}"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs
 msgid "Audio {n}"
 msgstr "音频 {n}"
 
@@ -3947,7 +3947,7 @@ msgstr "用于高负荷视频"
 msgid "For the selected keyframes, or all of them if none is selected."
 msgstr "用于所选关键帧；如果未选择任何关键帧，则用于全部。"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
 msgstr[0] "对选中的 {n} 个片段"
@@ -4207,6 +4207,11 @@ msgstr "身后幻影"
 #: crates/rustyveg-app/src/update.rs
 msgid "GitHub: {message}"
 msgstr "GitHub：{message}"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Give them to its {n} clip on the timeline"
+msgid_plural "Give them to its {n} clips on the timeline"
+msgstr[0] "应用到时间线上的 {n} 个剪辑"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Gives this clip a sound of its own"
@@ -5000,6 +5005,10 @@ msgstr "不规则度"
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr "选取颜色：色相、饱和度、亮度"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "It holds all the others: with them, everything is heard twice"
+msgstr "它包含其他所有声音：一起播放时一切都会听到两遍"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "它仍然生效；按 V 或 P（或使用轨道头菜单）可重新显示"
@@ -5019,6 +5028,10 @@ msgstr "斜体"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its brightness: white shows, black hides"
 msgstr "亮度：白色显示，黑色隐藏"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Its clips then play these sounds, and no other of the recording"
+msgstr "它的剪辑将只播放这些声音，不播放录制中的其他声音"
 
 #: crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
@@ -6588,6 +6601,10 @@ msgstr "陷波"
 msgid "Nothing found"
 msgstr "未找到"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Nothing is heard in it"
+msgstr "其中没有任何声音"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Nothing is selected."
 msgstr "未选择任何内容。"
@@ -6807,6 +6824,10 @@ msgstr "升高一个八度"
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One octave lower"
 msgstr "降低一个八度"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "One of the sounds of the recording"
+msgstr "录制中的声音之一"
 
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One semitone higher"
@@ -9629,6 +9650,22 @@ msgstr "音效"
 msgid "Sound effects library"
 msgstr "音效库"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sound {n}"
+msgstr "声音 {n}"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds"
+msgstr "声音"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds of the clip"
+msgstr "剪辑的声音"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds of the media"
+msgstr "媒体的声音"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source"
 msgstr "素材"
@@ -10522,6 +10559,10 @@ msgstr "同一声音略作变化：多次出现时不会像复制的"
 msgid "The same tempo from the first beat to the last"
 msgstr "从第一拍到最后一拍速度相同"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "The same thing in another language"
+msgstr "同样的内容，另一种语言"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The selected area in color, the rest in gray"
 msgstr "所选区域显示彩色，其余显示灰色"
@@ -10553,6 +10594,10 @@ msgstr "声音不跟随画面的速度：正常播放，不再与画面同步"
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "声音在左右之间来回移动。"
+
+#: crates/rustyveg-app/src/source_viewer.rs
+msgid "The sounds of the recording that come with it"
+msgstr "随之放置的录制声音"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The speed curve of this clip becomes a ramp, kept for every project"
@@ -10698,6 +10743,10 @@ msgstr "此视频没有链接的音频：请在音频轨道上设置声像"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press P)"
 msgstr "此视频没有链接的音频：请在音频轨道上设置声像（选择该轨道，然后按 P）"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Those ticked come with it on the timeline, each on its own track."
+msgstr "勾选的声音会随它一起放到时间线上，各占一条轨道。"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Three columns"
@@ -11815,6 +11864,10 @@ msgstr "擦除出场"
 msgid "With audio"
 msgstr "含音频"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "With the other one, it is heard twice"
+msgstr "与另一个一起播放时会听到两遍"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "With the windows above it in the list"
 msgstr "与列表中位于其上方的窗口组合"
@@ -11918,6 +11971,10 @@ msgstr "放大到刚好填满画面；否则边缘会以透明显示"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "alpha"
 msgstr "Alpha"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "already in “{name}”"
+msgstr "已包含在“{name}”中"
 
 #: crates/rveg-core/src/envelope.rs
 msgid "an envelope must have at least one point"
@@ -12135,6 +12192,10 @@ msgstr "已到极限"
 msgid "its handle, at the bottom of the overlap: drag = move it, its ends = longer or shorter, Delete = a cut again, Ctrl+C / Ctrl+V = the same on other cuts"
 msgstr "重叠处底部的手柄：拖动 = 移动，两端 = 加长或缩短，Delete = 恢复为剪切，Ctrl+C / Ctrl+V = 用于其他剪切点"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "left aside: {names} (right-click the clip, “Sounds”)"
+msgstr "已排除：{names}（右键点击剪辑，“声音”）"
+
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
 msgstr "第 {n} 行无法读取：“{text}”"
@@ -12154,6 +12215,10 @@ msgstr "低"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/file_drop.rs
 msgid "media"
 msgstr "媒体"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "mix of the others"
+msgstr "其他声音的混音"
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "ms"
@@ -12223,6 +12288,10 @@ msgstr "绘制后，播放头位于其开头，按空格键可播放到其结尾
 msgid "or drag the picture onto the timeline"
 msgstr "或将画面拖到时间线上"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "other language"
+msgstr "其他语言"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "peak"
 msgstr "峰值"
@@ -12271,6 +12340,10 @@ msgstr "秒"
 msgid "sRGB (images, screenshots)"
 msgstr "sRGB（图像、屏幕截图）"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "same as “{name}”"
+msgstr "与“{name}”相同"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "samples"
 msgstr "采样"
@@ -12286,6 +12359,10 @@ msgstr "{name} 拒绝了着色器：{error}"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "shutter"
 msgstr "快门"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "silent"
+msgstr "静音"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "smaller files, 4K and HDR"
@@ -12376,7 +12453,7 @@ msgstr "响应异常"
 msgid "unknown argument: {arg}"
 msgstr "未知参数：{arg}"
 
-#: crates/rveg-media/src/tools.rs
+#: crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr "未知错误"
 
@@ -12809,10 +12886,15 @@ msgid "{n} shot found in “{name}”"
 msgid_plural "{n} shots found in “{name}”"
 msgstr[0] "在“{name}”中找到 {n} 个镜头"
 
-#: crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/sound_library.rs
 msgid "{n} sound"
 msgid_plural "{n} sounds"
 msgstr[0] "{n} 个声音"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "{n} sound of the recording"
+msgid_plural "{n} sounds of the recording, each on its own track"
+msgstr[0] "录制中的 {n} 个声音，各占一条轨道"
 
 #: crates/rustyveg-app/src/font_picker.rs
 msgid "{n} style"

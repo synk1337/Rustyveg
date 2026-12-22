@@ -25,7 +25,7 @@ struct Job {
 #[derive(Default)]
 pub struct Rhythm {
     /// Media to listen to, started at the end of the frame.
-    pub request: Option<Id>,
+    request: Option<(Id, Option<usize>)>,
     job: Option<Job>,
     pub options: SpeedOptions,
     /// Clips that got a ramp here.
@@ -46,8 +46,13 @@ struct Applied {
 }
 
 impl Rhythm {
+    /// Asks for the beat of a media: in one of its sounds, or in all it plays.
+    pub fn listen(&mut self, media: Id, stream: Option<usize>) {
+        self.request = Some((media, stream));
+    }
+
     fn listening(&self, media: Id) -> bool {
-        self.request == Some(media) || self.job.as_ref().is_some_and(|j| j.media == media)
+        self.request.is_some_and(|r| r.0 == media) || self.job.as_ref().is_some_and(|j| j.media == media)
     }
 
     /// The ramp a clip has, if it still is as it was made, or moved with the edges of its clip since.
@@ -95,9 +100,10 @@ pub fn has_beat(p: &Project) -> bool {
     p.audio_tracks.iter().flat_map(|t| &t.events).any(|e| p.media_item(e.media).is_some_and(|m| m.beats.is_some()))
 }
 
-/// The music to listen to when a beat is needed: the media of the longest audio clip.
+/// The music to listen to when a beat is needed: the media of the longest audio clip, one
+/// without a picture if possible.
 fn music(p: &Project, rt: &Runtime) -> Option<Id> {
-    p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| rt.has_audio(e.media)).max_by_key(|e| e.length).map(|e| e.media)
+    p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| rt.has_audio(e.media)).max_by_key(|e| (!rt.has_video(e.media), e.length)).map(|e| e.media)
 }
 
 fn media_name(p: &Project, media: Id) -> String {
@@ -118,8 +124,8 @@ fn part(p: &Project, rt: &Runtime, media: Id) -> (Time, Time) {
 /// Starts the search asked for and stores its result. Called at the end of each frame.
 pub fn poll(st: &mut State, ctx: &egui::Context) {
     if st.rhythm.job.is_none() {
-        if let Some(media) = st.rhythm.request.take() {
-            let Some(src) = st.rt.audio(media) else { return };
+        if let Some((media, stream)) = st.rhythm.request.take() {
+            let Some(src) = stream.map_or_else(|| st.rt.audio(media), |s| st.rt.sound(media, s)) else { return };
             let (from, to) = part(&st.doc.project, &st.rt, media);
             let (tx, rx) = channel();
             let ctx = ctx.clone();
@@ -175,7 +181,7 @@ fn note(ui: &mut egui::Ui, text: &str) {
 }
 
 /// The Beat section of an audio clip's properties. Returns the history step of a change.
-pub fn beat_section(ui: &mut egui::Ui, st: &mut State, media: Id) -> Option<&'static str> {
+pub fn beat_section(ui: &mut egui::Ui, st: &mut State, media: Id, stream: usize) -> Option<&'static str> {
     if st.rhythm.listening(media) {
         ui.horizontal(|ui| {
             ui.spinner();
@@ -188,7 +194,7 @@ pub fn beat_section(ui: &mut egui::Ui, st: &mut State, media: Id) -> Option<&'st
     let Some(b) = &mut item.beats else {
         note(ui, tr!("Finds the tempo of the music and its beats. Cuts, clips and velocity points then snap to them, and speed ramps can follow them."));
         if ui.add_enabled(has_audio, egui::Button::new(tr!("Find the beat"))).clicked() {
-            st.rhythm.request = Some(media);
+            st.rhythm.listen(media, Some(stream));
         }
         return None;
     };
@@ -244,7 +250,7 @@ pub fn beat_section(ui: &mut egui::Ui, st: &mut State, media: Id) -> Option<&'st
     });
     let changed = *b != before;
     if again {
-        st.rhythm.request = Some(media);
+        st.rhythm.listen(media, Some(stream));
     }
     if forget {
         item.beats = None;
@@ -269,7 +275,7 @@ pub fn find_button(ui: &mut egui::Ui, rhythm: &mut Rhythm, music: &Option<(Id, S
         }
         Some((m, name)) => {
             if ui.button(tr!("Find the beat of “{name}”", name = name)).clicked() {
-                rhythm.request = Some(*m);
+                rhythm.listen(*m, None);
                 return true;
             }
         }
@@ -683,5 +689,20 @@ mod tests {
         assert!(st.doc.project.video_tracks[1].events.len() > n);
         assert_eq!(st.doc.project.audio_tracks[0].events.len(), audio);
         assert!(st.doc.project.validate().is_ok());
+    }
+
+    #[test]
+    fn the_beat_is_looked_for_in_music_rather_than_in_a_video() {
+        let mut st = demo();
+        let id = clip(&st, 1);
+        let picture = edit::video_event(&st.doc.project, id).unwrap().media;
+        let song = music(&st.doc.project, &st.rt).unwrap();
+        // The longest sound is now that of a video.
+        let long = st.doc.project.new_id();
+        st.doc.project.add_audio_track("Game").add(rveg_engine::AudioEvent::new(long, picture, Time::ZERO, Time::from_seconds(600.0)));
+        assert_eq!(music(&st.doc.project, &st.rt), Some(song));
+        // One sound of the media, or all of them.
+        st.rhythm.listen(song, Some(0));
+        assert!(st.rhythm.listening(song) && !st.rhythm.listening(picture));
     }
 }

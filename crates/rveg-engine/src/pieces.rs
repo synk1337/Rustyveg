@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 
 use rveg_core::{FrameRate, Time};
 
-use crate::edit::{self, DEFAULT_STILL_LENGTH, Footprint};
+use crate::edit::{self, DEFAULT_STILL_LENGTH, Footprint, Ripple};
 use crate::model::{Id, Part, Project};
 use crate::runtime::Runtime;
 
@@ -50,10 +50,11 @@ pub fn within(range: (Time, Time), length: Option<Time>) -> Option<(Time, Time)>
 /// nor leave a gap.
 pub fn footprint(p: &Project, rt: &Runtime, piece: &Piece) -> (Time, Footprint) {
     let all = edit::footprint(rt, piece.media);
-    let (mut video, mut audio) = (all.video && piece.video, all.audio && piece.audio);
+    let any = !all.sounds.is_empty();
+    let (mut video, mut audio) = (all.video && piece.video, any && piece.audio);
     if !video && !audio {
         // Only its picture is wanted, but it has none (or the reverse): what there is.
-        (video, audio) = (all.video, all.audio);
+        (video, audio) = (all.video, any);
     }
     let rate = p.settings.frame_rate;
     let length = rt.duration(piece.media);
@@ -68,13 +69,19 @@ pub fn footprint(p: &Project, rt: &Runtime, piece: &Piece) -> (Time, Footprint) 
         }
         (Some(_), Some((a, b))) => (a, b - a),
     };
-    (start, Footprint { video, audio, length })
+    (start, Footprint { video, sounds: if audio { all.sounds } else { Vec::new() }, length })
 }
 
 /// Places `piece` on the timeline at `at` (see [`edit::place_media`]). Returns the clips created.
 pub fn place(p: &mut Project, rt: &Runtime, piece: &Piece, at: Time, video_track: usize, audio_track: usize) -> Vec<Id> {
+    insert(p, rt, piece, at, (video_track, audio_track), Ripple::Off).0
+}
+
+/// [`place`], what follows making room for it according to `ripple`. Returns the clips created
+/// and their length.
+pub fn insert(p: &mut Project, rt: &Runtime, piece: &Piece, at: Time, tracks: (usize, usize), ripple: Ripple) -> (Vec<Id>, Time) {
     let (offset, footprint) = footprint(p, rt, piece);
-    edit::place_events(p, piece.media, offset, footprint, at, video_track, audio_track)
+    (edit::place_events(p, rt, piece.media, offset, &footprint, at, tracks, ripple), footprint.length)
 }
 
 /// How many times each media is on the timeline: a clip and its sound count for one.
@@ -144,6 +151,7 @@ mod tests {
     use super::*;
     use crate::document::{Document, View, from_json_with_view, to_json, to_json_with_view};
     use crate::model::{MediaSource, ProjectSettings};
+    use crate::streams::Stream;
     use rveg_core::params::values;
     use rveg_core::{Envelope, PluginRef};
 
@@ -176,9 +184,9 @@ mod tests {
         assert_eq!(footprint(&p, &rt, &Piece::of(sound, Some((s(3.0), s(9.0))))).1.length, rt.duration(sound).unwrap() - s(3.0));
         assert_eq!(footprint(&p, &rt, &Piece::of(sound, Some((s(7.0), s(9.0))))), footprint(&p, &rt, &Piece::whole(sound)));
         // Only its picture, but it has none: its sound all the same.
-        assert!(footprint(&p, &rt, &Piece { audio: false, ..piece }).1.audio);
+        assert!(footprint(&p, &rt, &Piece { audio: false, ..piece }).1.sounds == [Stream::default()]);
         // A still image has no in and out points.
-        assert_eq!(footprint(&p, &rt, &Piece::of(still, Some((s(1.0), s(2.0))))), (Time::ZERO, Footprint { video: true, audio: false, length: DEFAULT_STILL_LENGTH }));
+        assert_eq!(footprint(&p, &rt, &Piece::of(still, Some((s(1.0), s(2.0))))), (Time::ZERO, Footprint { video: true, sounds: Vec::new(), length: DEFAULT_STILL_LENGTH }));
     }
 
     #[test]

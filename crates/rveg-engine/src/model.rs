@@ -443,6 +443,9 @@ impl VideoTrack {
 pub struct AudioEvent {
     pub id: Id,
     pub media: Id,
+    /// Which of the sounds of the media, when it has several.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub stream: usize,
     pub start: Time,
     pub length: Time,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -499,6 +502,10 @@ fn own_speed(rate: f64, velocity: &Option<Envelope<f64>>) -> bool {
 /// Two octaves.
 pub const MAX_SEMITONES: f32 = 24.0;
 
+fn is_first(stream: &usize) -> bool {
+    *stream == 0
+}
+
 fn is_zero(x: &f32) -> bool {
     *x == 0.0
 }
@@ -530,7 +537,7 @@ fn is_smooth_curve(c: &Curve) -> bool {
 
 impl AudioEvent {
     pub fn new(id: Id, media: Id, start: Time, length: Time) -> AudioEvent {
-        AudioEvent { id, media, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, velocity: None, follows: true, pitch: Pitch::Kept, semitones: 0.0, natural: false, gain_db: 0.0, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast, fx: Vec::new() }
+        AudioEvent { id, media, stream: 0, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, velocity: None, follows: true, pitch: Pitch::Kept, semitones: 0.0, natural: false, gain_db: 0.0, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast, fx: Vec::new() }
     }
 
     pub fn with_fx(mut self, fx: PluginRef) -> Self {
@@ -675,6 +682,10 @@ pub struct MediaItem {
     /// Its pieces kept aside, in the order of their in points.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<Part>,
+    /// The sounds it brings on the timeline, by their numbers in the file; `None`: all those that
+    /// would not be heard twice ([`rveg_audio::Aside`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sounds: Option<Vec<usize>>,
 }
 
 /// Timeline marker (M key).
@@ -742,7 +753,7 @@ impl Project {
         /// Adds a media and returns its identifier.
     pub fn add_media(&mut self, name: &str, source: MediaSource) -> Id {
         let id = self.new_id();
-        self.media.push(MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new() });
+        self.media.push(MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None });
         id
     }
 

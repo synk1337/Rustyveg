@@ -1354,6 +1354,38 @@ project (`MediaItem::parts`) and to its history; clips made from one do not depe
 out points themselves are kept in the `view` section of the `.rveg`, outside the history: setting a
 point is not worth a Ctrl+Z.
 
+**Several sounds in one recording** (`rveg_engine::streams`, `clip_sounds`). OBS and the recorders
+of graphics cards can keep the game, the microphone and the chat apart, as several sound tracks of
+one file. All of them are read, at the same time, and placed with the picture: one clip per sound,
+in the same group, so that they are cut, moved and slowed down together. Each goes to a track of its
+own, which takes the name given in OBS; the next recording finds the same tracks again (by name,
+otherwise by number), and never lands on the music that is under the game. A clip says which sound it
+plays (`AudioEvent::stream`, not written for the first one: older projects are read and saved as
+before).
+
+- **What would be heard twice is left aside** (`rveg_audio::together`). The first track is often the
+  mix of all the others: with them, everything would be 6 dB louder, and other editors leave it to
+  the user to notice. The tracks of a file start at the same sample, so the mix is their sum; it is
+  found by least squares, at the loudest instants of each sound (a few words in an hour count too)
+  and at others spread over the file, below 3 kHz. It must hold every other sound at its own level,
+  and nothing else: at most 2 % of its energy unexplained, 6 % at any instant (measured: 0.03 % for
+  AAC, 0.5 % for Opus after AAC, 1.5 % at the worst instant; a voice that is in no other track leaves
+  40 % and more while it speaks). A track that is a copy of another one, or silent, is left aside as
+  well; if the first one holds a voice found nowhere else, it is kept, and the sounds it already
+  holds are left aside. The other languages of a film too.
+- **Everything stays within reach.** The properties of the media and the source viewer tick the
+  sounds that come with it (`MediaItem::sounds`), saying why one is not; the menu of a clip adds or
+  takes away a sound, on all the selected clips at once. In a project made when only the first track
+  was read, one button gives the others to all the clips of the recording.
+- **In time with the picture.** A sound that starts after the picture (half a second later, in a
+  test file) was heard too early by as much; silence now comes first, and fills the holes of a
+  damaged recording. An ordinary file is decoded to the same bytes as before.
+- Dragging a file from Explorer listens to its first 40 seconds, for the ghost to show the right
+  tracks.
+- Measured on ten minutes of 1080p60: one track, 1.03 GB of memory at the highest instead of 1.39
+  (the samples are put in place as they come, without a copy of the whole), in the same time; four
+  tracks, 2.0 GB, and one second more. Reading sound from the disk is next.
+
 **Finding the shots** (`rveg_media::find_shots`). A video already edited, or a long recording with
 several takes, is split into its shots, one part each. The whole file is decoded at 16×9 pixels; a
 cut is a difference that stands out from those around it, on both sides. A flash, which comes back

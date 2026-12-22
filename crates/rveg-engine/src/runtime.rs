@@ -14,7 +14,7 @@ use std::sync::Arc;
 use rveg_audio::AudioSource;
 use rveg_audio::wav::{decode_wav, resample};
 use rveg_core::{FrameRate, Params, Time, tr};
-use rveg_media::FfmpegVideo;
+use rveg_media::{FfmpegVideo, Sound};
 use rveg_video::VideoSource;
 use rveg_video::generator::OfflineMedia;
 
@@ -35,10 +35,30 @@ struct Entry {
     key: Key,
     video: Option<Arc<dyn VideoSource>>,
     decoder: Option<Arc<FfmpegVideo>>,
+    /// All its sounds, in the order of the file.
+    sounds: Vec<Sound>,
+    /// Those the project chose to place ([`MediaItem::sounds`](crate::MediaItem)).
+    chosen: Option<Vec<usize>>,
+    /// Those placed, heard together.
     audio: Option<Arc<dyn AudioSource>>,
     error: Option<String>,
         /// Non-blocking problem (unreadable audio track of a readable video…).
     warning: Option<String>,
+}
+
+impl Entry {
+    /// The sounds to place: those chosen, otherwise all but those left aside.
+    fn placed(&self) -> Vec<usize> {
+        match &self.chosen {
+            Some(chosen) => chosen.iter().copied().filter(|i| *i < self.sounds.len()).collect(),
+            None => (0..self.sounds.len()).filter(|i| self.sounds[*i].aside.is_none()).collect(),
+        }
+    }
+
+    fn choose(&mut self, chosen: Option<Vec<usize>>) {
+        self.chosen = chosen;
+        self.audio = rveg_media::heard(&self.sounds, &self.placed());
+    }
 }
 
 /// A media opened before it enters the project: see [`Runtime::open_ahead`].
@@ -111,6 +131,12 @@ impl Runtime {
         };
         changed |= !opened.is_empty();
         self.entries.extend(opened);
+        for item in &project.media {
+            if let Some(e) = self.entries.get_mut(&item.id).filter(|e| e.chosen != item.sounds) {
+                e.choose(item.sounds.clone());
+                changed = true;
+            }
+        }
         if changed {
             self.offline = Arc::new(OfflineMedia::new(s.width.max(2), s.height.max(2), tr!("MEDIA NOT FOUND")));
         }
@@ -130,13 +156,21 @@ impl Runtime {
         self.entries.retain(|_, e| e.error.is_none());
     }
 
+    /// For the tests: media `id` has these sounds.
+    #[cfg(test)]
+    pub(crate) fn set_sounds(&mut self, id: Id, sounds: Vec<Sound>) {
+        let e = self.entries.get_mut(&id).expect("open media");
+        e.sounds = sounds;
+        e.choose(e.chosen.clone());
+    }
+
     /// Media `id`, which has just joined the project, is this one: it is already open.
     pub fn adopt(&mut self, id: Id, ahead: Ahead) {
         self.entries.insert(id, ahead.0);
     }
 
     fn open(&self, key: Key, s: &ProjectSettings) -> Entry {
-        let mut entry = Entry { key: key.clone(), video: None, decoder: None, audio: None, error: None, warning: None };
+        let mut entry = Entry { key: key.clone(), video: None, decoder: None, sounds: Vec::new(), chosen: None, audio: None, error: None, warning: None };
         match &key.source {
             MediaSource::VideoGenerator { generator, width, height } => match self.registry.video_generator(&generator.plugin) {
                 Some(g) => {
@@ -148,7 +182,7 @@ impl Runtime {
             MediaSource::AudioGenerator { generator } => match self.registry.audio_generator(&generator.plugin) {
                 Some(g) => {
                     let p = Params::new(g.info().params, &generator.params);
-                    entry.audio = Some(g.create(&p, s.sample_rate));
+                    entry.sounds = vec![Sound::alone(g.create(&p, s.sample_rate))];
                 }
                 None => entry.error = Some(tr!("unknown generator “{id}”", id = generator.plugin)),
             },
@@ -168,7 +202,7 @@ impl Runtime {
                     Ok(f) => {
                         entry.video = f.video;
                         entry.decoder = f.decoder;
-                        entry.audio = f.audio;
+                        entry.sounds = f.sounds;
                         entry.warning = f.warning;
                     }
                     Err(e) => entry.error = Some(format!("{}: {e}", path.display())),
@@ -179,6 +213,7 @@ impl Runtime {
             let reason: String = err.chars().rev().take(48).collect::<Vec<_>>().into_iter().rev().collect();
             entry.video = Some(Arc::new(OfflineMedia::new(s.width.max(2), s.height.max(2), &reason)));
         }
+        entry.choose(None);
         entry
     }
 
@@ -200,9 +235,25 @@ impl Runtime {
         self.entries.get(&id)?.decoder.as_ref()
     }
 
-        /// Audio stream of a media (`None`: silence).
+    /// What is heard of a media: its sound, or all those it places together (`None`: silence).
     pub fn audio(&self, id: Id) -> Option<Arc<dyn AudioSource>> {
         self.entries.get(&id).and_then(|e| e.audio.clone())
+    }
+
+    /// The sounds of a media, in the order of its file: one, or those of a recording that keeps
+    /// the game, the microphone and the chat apart.
+    pub fn sounds(&self, id: Id) -> &[Sound] {
+        self.entries.get(&id).map_or(&[], |e| &e.sounds)
+    }
+
+    /// The sound number `stream` of a media.
+    pub fn sound(&self, id: Id, stream: usize) -> Option<Arc<dyn AudioSource>> {
+        self.sounds(id).get(stream).map(|s| s.audio.clone())
+    }
+
+    /// The numbers of the sounds a media brings on the timeline.
+    pub fn placed_sounds(&self, id: Id) -> Vec<usize> {
+        self.entries.get(&id).map_or(Vec::new(), Entry::placed)
     }
 
     pub fn has_video(&self, id: Id) -> bool {
@@ -248,7 +299,7 @@ impl Runtime {
 pub(crate) struct OpenedFile {
     pub video: Option<Arc<dyn VideoSource>>,
     pub decoder: Option<Arc<FfmpegVideo>>,
-    pub audio: Option<Arc<dyn AudioSource>>,
+    pub sounds: Vec<Sound>,
     pub warning: Option<String>,
 }
 
@@ -259,11 +310,11 @@ pub(crate) fn open_file(path: &Path, sample_rate: u32, channels: usize, frame_ra
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
         // An exotic WAV (64-bit float, ADPCM…) goes through FFmpeg.
         if let Ok(clip) = decode_wav(&bytes) {
-            return Ok(OpenedFile { video: None, decoder: None, audio: Some(Arc::new(resample(&clip, sample_rate))), warning: None });
+            return Ok(OpenedFile { video: None, decoder: None, sounds: vec![Sound::alone(Arc::new(resample(&clip, sample_rate)))], warning: None });
         }
     }
     let f = rveg_media::open(path, sample_rate, channels, frame_rate)?;
-    Ok(OpenedFile { video: f.video, decoder: f.decoder, audio: f.audio, warning: f.warning })
+    Ok(OpenedFile { video: f.video, decoder: f.decoder, sounds: f.sounds, warning: f.warning })
 }
 
 #[cfg(test)]

@@ -19,11 +19,10 @@ mod video;
 use std::path::Path;
 use std::sync::Arc;
 
-use rveg_audio::AudioSource;
 use rveg_core::FrameRate;
 use rveg_video::VideoSource;
 
-pub use audio::decode_audio;
+pub use audio::{Sound, decode_audio, heard, likely_sounds};
 pub use cards::Device;
 pub use encode::{EncodeOptions, Encoder, NO_HDR_H264, VideoCodec};
 pub use probe::{AudioInfo, MediaInfo, VideoInfo, probe};
@@ -38,7 +37,8 @@ pub struct Opened {
     pub video: Option<Arc<dyn VideoSource>>,
     /// The same, for a video decoded by FFmpeg: it can be given a proxy.
     pub decoder: Option<Arc<FfmpegVideo>>,
-    pub audio: Option<Arc<dyn AudioSource>>,
+    /// All its sounds, in the order of the file.
+    pub sounds: Vec<Sound>,
         /// Non-blocking problem (unreadable audio track while the picture is readable…).
     pub warning: Option<String>,
 }
@@ -52,15 +52,12 @@ pub fn open(path: &Path, sample_rate: u32, channels: usize, project_rate: FrameR
         Some(v) if v.still => Some(Arc::new(StillImage::load(path, v, project_rate)?)),
         _ => decoder.clone().map(|d| d as Arc<dyn VideoSource>),
     };
-    let (audio, warning) = match &info.audio {
-        Some(a) => match decode_audio(path, sample_rate, channels, a.channels) {
-            Ok(clip) => (Some(Arc::new(clip) as Arc<dyn AudioSource>), None),
-            Err(e) if video.is_some() => (None, Some(e)),
-            Err(e) => return Err(e),
-        },
-        None => (None, None),
+    let (sounds, warning) = match audio::decode_all(path, &info.audio, sample_rate, channels) {
+        Ok(sounds) => sounds,
+        Err(e) if video.is_some() => (Vec::new(), Some(e)),
+        Err(e) => return Err(e),
     };
-    Ok(Opened { info, video, decoder, audio, warning })
+    Ok(Opened { info, video, decoder, sounds, warning })
 }
 
 #[cfg(test)]
@@ -153,7 +150,7 @@ mod tests {
         let info = opened.info.video.clone().unwrap();
         assert_eq!((info.width, info.height, info.frame_rate), (64, 48, FrameRate::FPS_30));
         assert_eq!(info.frame_count(), 80);
-        assert!(opened.audio.is_none());
+        assert!(opened.sounds.is_empty());
         let video = FfmpegVideo::new(&path, info);
         for n in [0, 1, 2, 3, 60, 61, 59, 24, 25, 26, 79, 10, 78, 5, 70] {
             assert_eq!(ramp_index(&video.frame(n)), n, "frame {n}");
@@ -426,15 +423,86 @@ mod tests {
         ffmpeg(&["-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=44100:duration=1", "-c:a", "aac", "-b:a", "192k", path.to_str().unwrap()]);
         let opened = open(&path, 48_000, 2, FrameRate::FPS_30).unwrap();
         assert!(opened.video.is_none());
-        let audio = opened.audio.unwrap();
+        let audio = opened.sounds[0].audio.clone();
         let d = audio.duration().unwrap().seconds();
         assert!((d - 1.0).abs() < 0.03, "length {d}");
-        let mut buf = AudioBuffer::new(2, 24_000);
+        // A mono sound stays mono (the engine plays it on every channel), at its own level: a sine
+        // of amplitude 1/8 (FFmpeg's).
+        assert_eq!(audio.channels(), 1);
+        let mut buf = AudioBuffer::new(1, 24_000);
         audio.read(12_000, &mut buf);
         let rms = buf.rms();
-        // Sine of amplitude 1/8 (FFmpeg's), at the same level on both channels.
         assert!((rms - 0.125 / 2f32.sqrt()).abs() < 0.005, "rms {rms}");
-        assert!((buf.channel(0)[100] - buf.channel(1)[100]).abs() < 1e-6);
+    }
+
+    /// When the beeps of a sound start (seconds).
+    fn beeps(src: &dyn rveg_audio::AudioSource) -> Vec<f64> {
+        let mut all = AudioBuffer::new(src.channels(), (src.duration().unwrap().seconds() * 48_000.0) as usize);
+        src.read(0, &mut all);
+        let (mut found, mut last) = (Vec::new(), f64::MIN);
+        for (i, _) in all.channel(0).iter().enumerate().filter(|(_, s)| s.abs() > 0.1) {
+            let t = i as f64 / 48_000.0;
+            if t - last > 0.1 {
+                found.push(t);
+            }
+            last = t;
+        }
+        found
+    }
+
+    #[test]
+    fn every_sound_of_a_recording_is_read_and_the_mix_is_known() {
+        let Some(d) = dir() else { return };
+        // As OBS records them: everything, then the game, the microphone and nothing at all.
+        let path = d.join("obs.mkv");
+        let game = "aevalsrc='0.5*sin(2*PI*(200+80*t)*t)*(0.3+0.7*lt(mod(t,1),0.4))|0.4*sin(2*PI*310*t)':s=48000:d=6";
+        let mic = "aevalsrc='0.3*sin(2*PI*700*t)*lt(mod(t,2),0.8)|0.3*sin(2*PI*700*t)*lt(mod(t,2),0.8)':s=48000:d=6";
+        ffmpeg(&[
+            "-f", "lavfi", "-i", "color=c=gray:s=64x48:r=30:d=6", "-f", "lavfi", "-i", game, "-f", "lavfi", "-i", mic, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo:d=6",
+            "-filter_complex", "[1:a]asplit[g][g2];[2:a]asplit[m][m2];[g2][m2]amix=inputs=2:normalize=0[all]", "-map", "0:v", "-map", "[all]", "-map", "[g]", "-map", "[m]", "-map", "3:a",
+            "-metadata:s:a:0", "title=Track1", "-metadata:s:a:1", "title=Game", "-metadata:s:a:2", "title=Mic", "-metadata:s:a:3", "title=Track4", "-c:v", "libx264", "-c:a", "aac", "-b:a", "160k", path.to_str().unwrap(),
+        ]);
+        let opened = open(&path, 48_000, 2, FrameRate::FPS_30).unwrap();
+        let found: Vec<_> = opened.sounds.iter().map(|s| (s.name.as_str(), s.aside)).collect();
+        assert_eq!(found, [("", Some(rveg_audio::Aside::Mix)), ("Game", None), ("Mic", None), ("", Some(rveg_audio::Aside::Silent))]);
+        assert_eq!(opened.warning, None);
+        assert_eq!(beeps(opened.sounds[2].audio.as_ref()).iter().map(|t| t.round()).collect::<Vec<_>>(), [0.0, 2.0, 4.0]);
+        let likely: Vec<usize> = likely_sounds(&path, &opened.info.audio).iter().map(|t| t.index).collect();
+        assert_eq!(likely, [1, 2], "known before the file is open");
+        // A file with one sound: no name, nothing left aside.
+        let alone = d.join("alone.mkv");
+        ffmpeg(&["-i", path.to_str().unwrap(), "-map", "0:a:2", "-c", "copy", alone.to_str().unwrap()]);
+        let sounds = open(&alone, 48_000, 2, FrameRate::FPS_30).unwrap().sounds;
+        assert_eq!((sounds.len(), sounds[0].name.as_str(), sounds[0].aside), (1, "", None));
+    }
+
+    #[test]
+    fn a_sound_that_starts_after_the_picture_stays_in_time() {
+        let Some(d) = dir() else { return };
+        // A beep every second of the picture; the sound was recorded half a second later.
+        let path = d.join("late.mkv");
+        ffmpeg(&[
+            "-f", "lavfi", "-i", "color=c=gray:s=64x48:r=30:d=4", "-itsoffset", "0.5", "-f", "lavfi", "-i", "aevalsrc='0.5*sin(2*PI*1000*t)*lt(mod(t+0.5,1),0.05)':s=48000:d=3.5",
+            "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-c:a", "aac", path.to_str().unwrap(),
+        ]);
+        let sounds = open(&path, 48_000, 2, FrameRate::FPS_30).unwrap().sounds;
+        let found = beeps(sounds[0].audio.as_ref());
+        assert_eq!(found.len(), 3, "{found:?}");
+        assert!(found.iter().zip([1.0, 2.0, 3.0]).all(|(a, b)| (a - b).abs() < 0.003), "{found:?}");
+    }
+
+    #[test]
+    fn a_film_in_two_languages_brings_one() {
+        let Some(d) = dir() else { return };
+        let path = d.join("film.mkv");
+        ffmpeg(&[
+            "-f", "lavfi", "-i", "sine=frequency=300:duration=2", "-f", "lavfi", "-i", "sine=frequency=500:duration=2", "-map", "0:a", "-map", "1:a",
+            "-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=fre", "-c:a", "aac", path.to_str().unwrap(),
+        ]);
+        let sounds = open(&path, 48_000, 2, FrameRate::FPS_30).unwrap().sounds;
+        let found: Vec<_> = sounds.iter().map(|s| (s.name.as_str(), s.aside)).collect();
+        assert_eq!(found, [("ENG", None), ("FRE", Some(rveg_audio::Aside::Language))]);
+        assert_eq!(likely_sounds(&path, &probe(&path).unwrap().audio).len(), 1);
     }
 
     #[test]
@@ -487,11 +555,11 @@ mod tests {
             let v = info.video.clone().unwrap();
             assert_eq!((v.width, v.height), (w + w % 2, h + h % 2), "{codec:?}");
             assert_eq!(v.frame_count(), 30, "{codec:?}");
-            assert!(info.audio.is_some());
+            assert_eq!(info.audio.len(), 1);
             let video = FfmpegVideo::new(&path, v);
             let p = video.frame(20).get(10, 10);
             assert!((p.g * 255.0 - 136.0).abs() < 4.0, "{codec:?}: {}", p.g * 255.0);
-            let back = open(&path, 48_000, 2, FrameRate::FPS_30).unwrap().audio.unwrap();
+            let back = open(&path, 48_000, 2, FrameRate::FPS_30).unwrap().sounds[0].audio.clone();
             assert!((back.duration().unwrap() - Time::from_seconds(1.0)).seconds().abs() < 0.05);
         }
     }

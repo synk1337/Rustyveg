@@ -198,7 +198,7 @@ impl AudioRenderer {
         if from >= to {
             return;
         }
-        let Some(src) = rt.audio(event.media) else { return };
+        let Some(src) = rt.sound(event.media, event.stream) else { return };
         let src_channels = src.channels().max(1);
         self.event_buf.resize(src_channels, (to - from) as usize);
         let shift = event.shift();

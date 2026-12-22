@@ -272,9 +272,9 @@ impl Viewer {
                 let id = p.new_id();
                 p.add_video_track("V").add(VideoEvent::new(id, media, Time::ZERO, length));
             }
-            if audio.is_some() {
+            for stream in st.rt.placed_sounds(media) {
                 let id = p.new_id();
-                p.add_audio_track("A").add(AudioEvent::new(id, media, Time::ZERO, length));
+                p.add_audio_track("A").add(AudioEvent { stream, ..AudioEvent::new(id, media, Time::ZERO, length) });
             }
             self.alone = Some((key, Arc::new(p), st.rt.clone()));
         }
@@ -768,6 +768,17 @@ impl Viewer {
                     v |= !a;
                 }
                 (st.source.video, st.source.audio) = (v, a);
+                if crate::clip_sounds::has_several(&st.rt, media) {
+                    let count = format!("{}/{} {}", st.rt.placed_sounds(media).len(), st.rt.sounds(media).len(), icons::CHEVRON_DOWN);
+                    let r = ui.menu_button(count, |ui| {
+                        ui.set_min_width(160.0);
+                        let rt = st.rt.clone();
+                        if let Some(sounds) = crate::clip_sounds::choice(ui, &rt, media) {
+                            crate::clip_sounds::choose(st, media, sounds);
+                        }
+                    });
+                    r.response.on_hover_text(tr!("The sounds of the recording that come with it"));
+                }
                 ui.add_space(4.0);
             }
             for (to, text, help) in [

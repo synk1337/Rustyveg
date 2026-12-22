@@ -384,20 +384,20 @@ pub fn place(st: &mut State, list: &[Piece], to: Where) {
         for piece in list {
             let f = pieces::footprint(p, &rt, piece).1;
             // Pushing makes its own room.
-            let track = if mode.is_on() || !f.audio { at } else { free_audio_track(p, t, t + f.length, at) };
-            let ids = pieces::place(p, &rt, piece, t, vt, track);
-            edit::insert_ripple(p, &ids, t, mode);
+            let track = if mode.is_on() || f.sounds.len() != 1 { at } else { free_audio_track(p, t, t + f.length, at) };
+            let (ids, length) = pieces::insert(p, &rt, piece, t, (vt, track), mode);
             created.extend(ids);
-            t += f.length;
+            t += length;
         }
     });
+    let time = rate.timecode(start);
+    let status = if mode.is_on() { tr!("Inserted at {time}: what follows moved later", time = time) } else { tr!("Placed at {time}; the cursor is at the end, ready for the next one", time = time) };
+    st.status = crate::clip_sounds::with_note(st, status, &created);
     st.selection = created;
     st.show_time = Some(start);
     if !st.playing {
         st.set_cursor(t);
     }
-    let time = rate.timecode(start);
-    st.status = if mode.is_on() { tr!("Inserted at {time}: what follows moved later", time = time) } else { tr!("Placed at {time}; the cursor is at the end, ready for the next one", time = time) };
 }
 
 /// The files of the folders among `paths`, and the other paths as they are.
@@ -587,6 +587,11 @@ impl Entry {
             (Kind::Video, _, Some((w, h, r))) => format!("{w}×{h} · {}", tr!("{fps} fps", fps = fps_label(r))),
             (_, _, Some((w, h, _))) => format!("{w}×{h}"),
             _ => String::new(),
+        };
+        let about = match rt.sounds(m.id).len() {
+            n if n > 1 && about.is_empty() => trn!("{n} sound", "{n} sounds", n),
+            n if n > 1 => format!("{about} · {}", trn!("{n} sound", "{n} sounds", n)),
+            _ => about,
         };
         Entry {
             id: m.id,

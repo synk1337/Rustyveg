@@ -806,7 +806,7 @@ msgstr ""
 msgid "Audio track {number} · {name}"
 msgstr ""
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs
 msgid "Audio {n}"
 msgstr ""
 
@@ -3909,7 +3909,7 @@ msgstr ""
 msgid "For the selected keyframes, or all of them if none is selected."
 msgstr ""
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
 msgstr[0] ""
@@ -4170,6 +4170,12 @@ msgstr ""
 #: crates/rustyveg-app/src/update.rs
 msgid "GitHub: {message}"
 msgstr ""
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Give them to its {n} clip on the timeline"
+msgid_plural "Give them to its {n} clips on the timeline"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Gives this clip a sound of its own"
@@ -4962,6 +4968,10 @@ msgstr ""
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr ""
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "It holds all the others: with them, everything is heard twice"
+msgstr ""
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr ""
@@ -4980,6 +4990,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its brightness: white shows, black hides"
+msgstr ""
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Its clips then play these sounds, and no other of the recording"
 msgstr ""
 
 #: crates/rustyveg-app/src/fx_keys.rs
@@ -6552,6 +6566,10 @@ msgstr ""
 msgid "Nothing found"
 msgstr ""
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Nothing is heard in it"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Nothing is selected."
 msgstr ""
@@ -6774,6 +6792,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One octave lower"
+msgstr ""
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "One of the sounds of the recording"
 msgstr ""
 
 #: crates/rustyveg-app/src/pitch.rs
@@ -9596,6 +9618,22 @@ msgstr ""
 msgid "Sound effects library"
 msgstr ""
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sound {n}"
+msgstr ""
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds"
+msgstr ""
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds of the clip"
+msgstr ""
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds of the media"
+msgstr ""
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source"
 msgstr ""
@@ -10490,6 +10528,10 @@ msgstr ""
 msgid "The same tempo from the first beat to the last"
 msgstr ""
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "The same thing in another language"
+msgstr ""
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The selected area in color, the rest in gray"
 msgstr ""
@@ -10520,6 +10562,10 @@ msgstr ""
 
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
+msgstr ""
+
+#: crates/rustyveg-app/src/source_viewer.rs
+msgid "The sounds of the recording that come with it"
 msgstr ""
 
 #: crates/rustyveg-app/src/ramps.rs
@@ -10666,6 +10712,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press P)"
+msgstr ""
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Those ticked come with it on the timeline, each on its own track."
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -11788,6 +11838,10 @@ msgstr ""
 msgid "With audio"
 msgstr ""
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "With the other one, it is heard twice"
+msgstr ""
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "With the windows above it in the list"
 msgstr ""
@@ -11890,6 +11944,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "alpha"
+msgstr ""
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "already in “{name}”"
 msgstr ""
 
 #: crates/rveg-core/src/envelope.rs
@@ -12106,6 +12164,10 @@ msgstr ""
 msgid "its handle, at the bottom of the overlap: drag = move it, its ends = longer or shorter, Delete = a cut again, Ctrl+C / Ctrl+V = the same on other cuts"
 msgstr ""
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "left aside: {names} (right-click the clip, “Sounds”)"
+msgstr ""
+
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
 msgstr ""
@@ -12124,6 +12186,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/file_drop.rs
 msgid "media"
+msgstr ""
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "mix of the others"
 msgstr ""
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
@@ -12194,6 +12260,10 @@ msgstr ""
 msgid "or drag the picture onto the timeline"
 msgstr ""
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "other language"
+msgstr ""
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "peak"
 msgstr ""
@@ -12242,6 +12312,10 @@ msgstr ""
 msgid "sRGB (images, screenshots)"
 msgstr ""
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "same as “{name}”"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "samples"
 msgstr ""
@@ -12256,6 +12330,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "shutter"
+msgstr ""
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "silent"
 msgstr ""
 
 #: crates/rustyveg-app/src/export_ui.rs
@@ -12348,7 +12426,7 @@ msgstr ""
 msgid "unknown argument: {arg}"
 msgstr ""
 
-#: crates/rveg-media/src/tools.rs
+#: crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr ""
 
@@ -12820,9 +12898,15 @@ msgid_plural "{n} shots found in “{name}”"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/sound_library.rs
 msgid "{n} sound"
 msgid_plural "{n} sounds"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "{n} sound of the recording"
+msgid_plural "{n} sounds of the recording, each on its own track"
 msgstr[0] ""
 msgstr[1] ""
 

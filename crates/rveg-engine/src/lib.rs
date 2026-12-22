@@ -26,6 +26,7 @@ pub mod render_video;
 pub mod runtime;
 pub mod sounds;
 pub mod speed;
+pub mod streams;
 pub mod subtitles;
 pub mod track;
 pub mod transitions;

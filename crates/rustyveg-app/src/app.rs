@@ -641,6 +641,11 @@ struct Capture {
     file_pos: Option<egui::Pos2>,
 }
 
+/// The media that is already this file.
+fn media_of_file(st: &State, path: &std::path::Path) -> Option<Id> {
+    st.doc.project.media.iter().find(|m| matches!(&m.source, rveg_engine::MediaSource::File { path: p } if p == path || st.rt.resolve(p) == path)).map(|m| m.id)
+}
+
 /// File "dropped" by an automated check (`dropfile`).
 #[derive(Debug)]
 struct ScriptedFile(PathBuf);
@@ -1363,7 +1368,7 @@ impl App {
             return;
         }
         // Reading the headers and decoding the sound, a few files at a time.
-        let todo: Vec<(usize, PathBuf)> = paths.iter().cloned().enumerate().filter(|(_, p)| self.media_of_file(p).is_none()).collect();
+        let todo: Vec<(usize, PathBuf)> = paths.iter().cloned().enumerate().filter(|(_, p)| media_of_file(&self.st, p).is_none()).collect();
         let (tx, rx) = std::sync::mpsc::channel();
         let left = todo.len();
         let (todo, next) = (Arc::new(todo), Arc::new(std::sync::atomic::AtomicUsize::new(0)));
@@ -1386,11 +1391,6 @@ impl App {
             self.st.show_tab(Tab::Media);
         }
         ctx.request_repaint();
-    }
-
-    /// The media that is already this file.
-    fn media_of_file(&self, path: &std::path::Path) -> Option<Id> {
-        self.st.doc.project.media.iter().find(|m| matches!(&m.source, rveg_engine::MediaSource::File { path: p } if p == path || self.st.rt.resolve(p) == path)).map(|m| m.id)
     }
 
     /// Files opened since: once all those of an import are ready, they join the project (`wait`:
@@ -1436,7 +1436,7 @@ impl App {
         let mut opened = (*self.st.rt).clone();
         for (path, media) in paths.iter().zip(ready) {
             let name = path.file_name().map_or(tr!("media").into(), |n| n.to_string_lossy().into_owned());
-            let id = self.media_of_file(path).unwrap_or_else(|| {
+            let id = media_of_file(&self.st, path).unwrap_or_else(|| {
                 let id = self.st.doc.project.add_media(&name, rveg_engine::MediaSource::File { path: path.clone() });
                 if let Some(media) = media {
                     opened.adopt(id, media);
@@ -1454,9 +1454,8 @@ impl App {
         if let Some(spot) = spot {
             let mut at = spot.at;
             for (id, _) in ids.iter().filter(|(id, _)| rt.error(*id).is_none()) {
-                let created = pieces::place(&mut self.st.doc.project, &rt, &Piece::whole(*id), at, spot.video_track, spot.audio_track);
-                edit::insert_ripple(&mut self.st.doc.project, &created, at, self.st.ripple);
-                at += pieces::footprint(&self.st.doc.project, &rt, &Piece::whole(*id)).1.length;
+                let (created, length) = pieces::insert(&mut self.st.doc.project, &rt, &Piece::whole(*id), at, (spot.video_track, spot.audio_track), self.st.ripple);
+                at += length;
                 placed.extend(created);
             }
         }
@@ -1482,6 +1481,8 @@ impl App {
                 (false, true) => trn!("{n} media file inserted: what follows shifted to make room (ripple editing)", "{n} media files inserted: what follows shifted to make room (ripple editing)", n),
             }
         };
+        let status = std::mem::take(&mut self.st.status);
+        self.st.status = crate::clip_sounds::with_note(&self.st, status, &placed);
         // Like Vegas: the first media of a new project offers its settings (size, frame rate).
         if fresh {
             let settings = &self.st.doc.project.settings;
@@ -2304,7 +2305,9 @@ impl eframe::App for App {
         // Files dragged from Explorer: their ghost on the timeline while hovering;
         // dropped on the tracks, they are placed there (elsewhere, they join the project's media).
         let scripted = self.capture.as_ref().and_then(|c| c.file_pos);
-        self.timeline.file_drag = self.files.hover(&ctx).map(|d| file_drop::FileDrag { pos: scripted.or(d.pos), ..d });
+        let (project, rt) = (&self.st.doc.project, &self.st.rt);
+        let open = |path: &std::path::Path| media_of_file(&self.st, path).filter(|id| !rt.is_offline(*id)).map(|id| pieces::footprint(project, rt, &Piece::whole(id)).1);
+        self.timeline.file_drag = self.files.hover(&ctx, open).map(|d| file_drop::FileDrag { pos: scripted.or(d.pos), ..d });
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
         if !dropped.is_empty() {
             let spot = scripted.or_else(|| file_drop::pointer(&ctx)).and_then(|p| self.timeline.drop_spot(&self.st, p, self.st.snapping != ctx.input(|i| i.modifiers.shift)));

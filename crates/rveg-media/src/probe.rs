@@ -106,8 +106,17 @@ impl VideoInfo {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+/// One of the sound tracks of a file.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct AudioInfo {
+    /// Its number among the sound tracks.
+    pub index: usize,
+    /// The name it was given, empty if it only has a number ([`own_name`]).
+    pub name: String,
+    /// Its language ("eng"), empty if it is not known.
+    pub language: String,
+    /// The one a player plays.
+    pub default: bool,
     pub sample_rate: u32,
     pub channels: usize,
     pub duration: Option<Time>,
@@ -117,7 +126,8 @@ pub struct AudioInfo {
 #[derive(Clone, Debug, PartialEq)]
 pub struct MediaInfo {
     pub video: Option<VideoInfo>,
-    pub audio: Option<AudioInfo>,
+    /// All its sound tracks, in order.
+    pub audio: Vec<AudioInfo>,
     pub duration: Option<Time>,
     pub format: String,
 }
@@ -174,6 +184,15 @@ fn stream_rate(s: &Value) -> FrameRate {
     }
 }
 
+/// The name of a sound track, unless it says nothing: "Track1" (OBS, by default), "SoundHandler"
+/// (most programs), "Stereo"…
+fn own_name(title: &str) -> String {
+    let letters: String = title.chars().filter(|c| c.is_alphabetic()).flat_map(char::to_lowercase).collect();
+    const EMPTY: [&str; 17] = ["", "track", "audiotrack", "trackaudio", "audio", "sound", "piste", "pisteaudio", "spur", "tonspur", "pista", "stream", "stereo", "mono", "surround", "coremediaaudio", "aac"];
+    let from_a_program = letters.contains("handler") || letters.starts_with("simpleaac") || letters.starts_with("advaac") || letters.contains("producedby");
+    if from_a_program || EMPTY.contains(&letters.as_str()) { String::new() } else { title.chars().filter(|c| !c.is_control()).take(60).collect() }
+}
+
 const IMAGE_CODECS: [&str; 8] = ["png", "mjpeg", "jpegls", "bmp", "tiff", "webp", "targa", "jpeg2000"];
 
 pub(crate) fn parse(v: &Value) -> Result<MediaInfo, String> {
@@ -217,14 +236,26 @@ pub(crate) fn parse(v: &Value) -> Result<MediaInfo, String> {
         })
         .filter(|v| v.width > 0 && v.height > 0);
 
-    let audio = streams.iter().find(|s| s["codec_type"] == "audio").map(|s| AudioInfo {
-        sample_rate: num(&s["sample_rate"]).unwrap_or(48_000.0) as u32,
-        channels: num(&s["channels"]).unwrap_or(2.0) as usize,
-        duration: seconds(&s["duration"]).or(duration),
-        codec: s["codec_name"].as_str().unwrap_or("?").to_owned(),
-    });
+    let sounds = streams.iter().filter(|s| s["codec_type"] == "audio");
+    let audio: Vec<AudioInfo> = sounds
+        .enumerate()
+        .map(|(index, s)| {
+            let tag = |names: [&str; 2]| names.iter().find_map(|n| s["tags"][n].as_str()).unwrap_or("").trim();
+            let language = tag(["language", "LANGUAGE"]).to_ascii_lowercase();
+            AudioInfo {
+                index,
+                name: [tag(["title", "TITLE"]), tag(["handler_name", "HANDLER_NAME"])].into_iter().map(own_name).find(|n| !n.is_empty()).unwrap_or_default(),
+                language: if matches!(language.as_str(), "und" | "unknown" | "zxx" | "mul" | "mis") { String::new() } else { language },
+                default: s["disposition"]["default"].as_i64() == Some(1),
+                sample_rate: num(&s["sample_rate"]).unwrap_or(48_000.0) as u32,
+                channels: num(&s["channels"]).unwrap_or(2.0) as usize,
+                duration: seconds(&s["duration"]).or(duration),
+                codec: s["codec_name"].as_str().unwrap_or("?").to_owned(),
+            }
+        })
+        .collect();
 
-    if video.is_none() && audio.is_none() {
+    if video.is_none() && audio.is_empty() {
         return Err(rveg_core::tr!("no video or audio track").into());
     }
     Ok(MediaInfo { video, audio, duration, format: format_name })
@@ -251,7 +282,7 @@ mod tests {
         assert_eq!(video.color_space(), rveg_video::color::ColorSpace::Rec709);
         assert_eq!(video.frame_rate, FrameRate::FPS_29_97);
         assert!(!video.still);
-        assert_eq!(info.audio.unwrap().duration, Some(Time::from_seconds(12.5)));
+        assert_eq!(info.audio[0].duration, Some(Time::from_seconds(12.5)));
     }
 
     #[test]
@@ -285,6 +316,30 @@ mod tests {
         let mp3: Value = serde_json::from_str(r#"{"format":{"format_name":"mp3","duration":"3.0"},"streams":[{"codec_type":"audio","codec_name":"mp3","sample_rate":"44100","channels":2},{"codec_type":"video","codec_name":"mjpeg","width":500,"height":500,"disposition":{"attached_pic":1}}]}"#).unwrap();
         let info = parse(&mp3).unwrap();
         assert!(info.video.is_none());
-        assert_eq!(info.audio.unwrap().sample_rate, 44_100);
+        assert_eq!(info.audio[0].sample_rate, 44_100);
+    }
+
+    #[test]
+    fn every_sound_track_is_read_with_its_own_name() {
+        let v: Value = serde_json::from_str(
+            r#"{"format":{"format_name":"matroska,webm","duration":"60.0"},
+                "streams":[
+                  {"codec_type":"video","codec_name":"h264","width":1920,"height":1080,"r_frame_rate":"60/1","tags":{"title":"Track1"}},
+                  {"codec_type":"audio","codec_name":"aac","sample_rate":"48000","channels":2,"disposition":{"default":1},"tags":{"title":"Track1","language":"und"}},
+                  {"codec_type":"audio","codec_name":"aac","sample_rate":"48000","channels":2,"tags":{"title":"Game"}},
+                  {"codec_type":"audio","codec_name":"aac","sample_rate":"44100","channels":1,"tags":{"handler_name":"SoundHandler","title":" Mic 2 "}},
+                  {"codec_type":"audio","codec_name":"opus","sample_rate":"48000","channels":2,"tags":{"handler_name":"Discord","language":"FRE"}},
+                  {"codec_type":"audio","codec_name":"aac","sample_rate":"48000","channels":2}]}"#,
+        )
+        .unwrap();
+        let audio = parse(&v).unwrap().audio;
+        let names: Vec<(usize, &str)> = audio.iter().map(|a| (a.index, a.name.as_str())).collect();
+        assert_eq!(names, [(0, ""), (1, "Game"), (2, "Mic 2"), (3, "Discord"), (4, "")]);
+        assert_eq!((audio[2].channels, audio[2].sample_rate), (1, 44_100));
+        assert_eq!((audio[0].language.as_str(), audio[3].language.as_str()), ("", "fre"));
+        assert!(audio[0].default && !audio[1].default);
+        for empty in ["Track 3", "simple_aac_recording0", "OBS Audio Handler", "Piste audio 2", "Stereo", "#1", "  "] {
+            assert_eq!(own_name(empty), "", "{empty}");
+        }
     }
 }

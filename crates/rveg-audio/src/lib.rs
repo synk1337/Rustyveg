@@ -23,11 +23,13 @@ pub mod sounds;
 pub mod source;
 pub mod stretch;
 mod synth;
+pub mod together;
 pub mod wav;
 
 pub use buffer::AudioBuffer;
 pub use fx::{AudioContext, AudioFx, AudioProcessor};
 pub use source::{AudioGenerator, AudioSource};
+pub use together::{Aside, Together};
 
 /// Decibels → linear gain (−96 dB and below = silence).
 pub fn db_to_gain(db: f32) -> f32 {

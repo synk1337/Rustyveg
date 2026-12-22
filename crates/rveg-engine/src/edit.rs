@@ -9,6 +9,7 @@ use rveg_core::{Curve, Envelope, Keyframe, ParamValue, PluginRef, Time, tr};
 
 use crate::model::{AudioEvent, Fade, Id, MAX_SEMITONES, MediaSource, Pitch, Project, VideoEvent};
 use crate::runtime::Runtime;
+use crate::streams::{self, Stream};
 
 /// Duration of an event created from a media without a duration (still image, generator).
 pub const DEFAULT_STILL_LENGTH: Time = Time(5 * rveg_core::FLICKS_PER_SECOND);
@@ -915,54 +916,54 @@ pub fn delete(p: &mut Project, ids: &[Id]) {
 }
 
 /// Place a media takes once dropped on the timeline (ghost of a drag, drop).
-#[derive(Copy, Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Footprint {
         /// A video event (images, and any media without sound).
     pub video: bool,
-        /// An audio event.
-    pub audio: bool,
+    /// An audio event for each of these.
+    pub sounds: Vec<Stream>,
     pub length: Time,
 }
 
 /// What [`place_media`] will place for `media`.
 pub fn footprint(rt: &Runtime, media: Id) -> Footprint {
-    Footprint { video: rt.has_video(media) || !rt.has_audio(media), audio: rt.has_audio(media), length: rt.duration(media).unwrap_or(DEFAULT_STILL_LENGTH) }
+    let sounds = streams::of_media(rt, media);
+    Footprint { video: rt.has_video(media) || sounds.is_empty(), sounds, length: rt.duration(media).unwrap_or(DEFAULT_STILL_LENGTH) }
 }
 
-/// Places a media on the timeline at `at`: a video and/or audio event, grouped.
-/// Creates the missing tracks. Returns the identifiers created.
+/// Places a media on the timeline at `at`: a video event and an audio event for each of its
+/// sounds, grouped. Creates the missing tracks. Returns the identifiers created.
 pub fn place_media(p: &mut Project, rt: &Runtime, media: Id, at: Time, video_track: usize, audio_track: usize) -> Vec<Id> {
-    place_events(p, media, Time::ZERO, footprint(rt, media), at, video_track, audio_track)
+    place_events(p, rt, media, Time::ZERO, &footprint(rt, media), at, (video_track, audio_track), Ripple::Off)
 }
 
 /// The clips of a media that starts at `offset`, taking the room `footprint`: see [`place_media`]
-/// and [`crate::pieces::place`].
-pub(crate) fn place_events(p: &mut Project, media: Id, offset: Time, footprint: Footprint, at: Time, video_track: usize, audio_track: usize) -> Vec<Id> {
-    let Footprint { video: has_v, audio: has_a, length } = footprint;
-    let group = if has_v && has_a { Some(p.new_id()) } else { None };
+/// and [`crate::pieces::insert`].
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn place_events(p: &mut Project, rt: &Runtime, media: Id, offset: Time, footprint: &Footprint, at: Time, (video_track, audio_track): (usize, usize), ripple: Ripple) -> Vec<Id> {
+    let Footprint { video, sounds, length } = footprint;
+    let group = (usize::from(*video) + sounds.len() > 1).then(|| p.new_id());
+    let tracks = streams::tracks_of(p, rt, footprint, at, audio_track, ripple.is_on());
     let mut created = Vec::new();
-    if has_v {
+    if *video {
         while p.video_tracks.len() <= video_track {
             let n = p.video_tracks.len() + 1;
             p.add_video_track(&tr!("Video {n}", n = n));
         }
         let id = p.new_id();
-        let mut e = VideoEvent::new(id, media, at, length);
+        let mut e = VideoEvent::new(id, media, at, *length);
         (e.group, e.take_offset) = (group, offset);
         p.video_tracks[video_track].add(e);
         created.push(id);
     }
-    if has_a {
-        while p.audio_tracks.len() <= audio_track {
-            let n = p.audio_tracks.len() + 1;
-            p.add_audio_track(&tr!("Audio {n}", n = n));
-        }
+    for (sound, track) in sounds.iter().zip(tracks) {
         let id = p.new_id();
-        let mut e = AudioEvent::new(id, media, at, length);
-        (e.group, e.take_offset) = (group, offset);
-        p.audio_tracks[audio_track].add(e);
+        let mut e = AudioEvent::new(id, media, at, *length);
+        (e.group, e.take_offset, e.stream) = (group, offset, sound.index);
+        streams::ready_track(p, track, sound).add(e);
         created.push(id);
     }
+    insert_ripple(p, &created, at, ripple);
     created
 }
 

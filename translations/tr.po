@@ -845,7 +845,7 @@ msgstr "Ses parçası {number}"
 msgid "Audio track {number} · {name}"
 msgstr "Ses parçası {number} · {name}"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs
 msgid "Audio {n}"
 msgstr "Ses {n}"
 
@@ -3957,7 +3957,7 @@ msgstr "Ağır videolar için"
 msgid "For the selected keyframes, or all of them if none is selected."
 msgstr "Seçili ana kareler için, hiçbiri seçili değilse tümü için."
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
 msgstr[0] "Seçili {n} klip için"
@@ -4218,6 +4218,12 @@ msgstr "Arkada hayaletler"
 #: crates/rustyveg-app/src/update.rs
 msgid "GitHub: {message}"
 msgstr "GitHub: {message}"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Give them to its {n} clip on the timeline"
+msgid_plural "Give them to its {n} clips on the timeline"
+msgstr[0] "Zaman çizelgesindeki {n} klibine uygula"
+msgstr[1] "Zaman çizelgesindeki {n} klibine uygula"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Gives this clip a sound of its own"
@@ -5013,6 +5019,10 @@ msgstr "Düzensizlik"
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr "Bir rengi ayır: ton, doygunluk, luminans"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "It holds all the others: with them, everything is heard twice"
+msgstr "Diğerlerinin hepsini içerir: onlarla birlikte her şey iki kez duyulur"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "Çalışmaya devam eder; V veya P (ya da parça başlığı menüsü) onu yeniden gösterir"
@@ -5032,6 +5042,10 @@ msgstr "İtalik"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its brightness: white shows, black hides"
 msgstr "Parlaklığı: beyaz gösterir, siyah gizler"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Its clips then play these sounds, and no other of the recording"
+msgstr "Klipleri artık bu sesleri çalar, kaydın başka hiçbir sesini çalmaz"
 
 #: crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
@@ -6605,6 +6619,10 @@ msgstr "Çentik"
 msgid "Nothing found"
 msgstr "Hiçbir şey bulunamadı"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Nothing is heard in it"
+msgstr "İçinde hiçbir şey duyulmuyor"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Nothing is selected."
 msgstr "Hiçbir şey seçili değil."
@@ -6828,6 +6846,10 @@ msgstr "Bir oktav daha tiz"
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One octave lower"
 msgstr "Bir oktav daha pes"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "One of the sounds of the recording"
+msgstr "Kaydın seslerinden biri"
 
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One semitone higher"
@@ -9663,6 +9685,22 @@ msgstr "Efekt sesleri"
 msgid "Sound effects library"
 msgstr "Efekt sesi kitaplığı"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sound {n}"
+msgstr "Ses {n}"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds"
+msgstr "Sesler"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds of the clip"
+msgstr "Klibin sesleri"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds of the media"
+msgstr "Medyanın sesleri"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source"
 msgstr "Kaynak"
@@ -10557,6 +10595,10 @@ msgstr "Aynı ses, biraz farklı: birkaç kez duyulan ses kopya gibi gelmesin di
 msgid "The same tempo from the first beat to the last"
 msgstr "İlk vuruştan sonuncuya aynı tempo"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "The same thing in another language"
+msgstr "Aynısının başka bir dilde hali"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The selected area in color, the rest in gray"
 msgstr "Seçili alan renkli, geri kalanı gri"
@@ -10588,6 +10630,10 @@ msgstr "Ses, görüntüsünün hızını almaz: normal çalar ve artık onunla e
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "Ses soldan sağa gidip geri gelir."
+
+#: crates/rustyveg-app/src/source_viewer.rs
+msgid "The sounds of the recording that come with it"
+msgstr "Kayıtla birlikte gelen sesler"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The speed curve of this clip becomes a ramp, kept for every project"
@@ -10734,6 +10780,10 @@ msgstr "Bu videonun bağlı sesi yok: pan bir ses parçasında ayarlanır"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press P)"
 msgstr "Bu videonun bağlı sesi yok: pan bir ses parçasında ayarlanır (parçayı seçip P'ye basın)"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Those ticked come with it on the timeline, each on its own track."
+msgstr "İşaretli olanlar onunla birlikte zaman çizelgesine gelir, her biri kendi izinde."
 
 #: crates/rveg-video/src/fx.rs
 msgid "Three columns"
@@ -11855,6 +11905,10 @@ msgstr "Silinerek çıkış"
 msgid "With audio"
 msgstr "Sesli"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "With the other one, it is heard twice"
+msgstr "Diğeriyle birlikte iki kez duyulur"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "With the windows above it in the list"
 msgstr "Listede üstündeki pencerelerle"
@@ -11958,6 +12012,10 @@ msgstr "Kare dolu kalacak kadar yakınlaştırır; aksi halde kenarlar saydam ol
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "alpha"
 msgstr "alfa"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "already in “{name}”"
+msgstr "“{name}” içinde zaten var"
 
 #: crates/rveg-core/src/envelope.rs
 msgid "an envelope must have at least one point"
@@ -12175,6 +12233,10 @@ msgstr "daha ileri gitmez"
 msgid "its handle, at the bottom of the overlap: drag = move it, its ends = longer or shorter, Delete = a cut again, Ctrl+C / Ctrl+V = the same on other cuts"
 msgstr "örtüşmenin altındaki tutamağı: sürükle = taşı, uçları = daha uzun veya daha kısa, Delete = yeniden kesme, Ctrl+C / Ctrl+V = aynısı başka kesme noktalarında"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "left aside: {names} (right-click the clip, “Sounds”)"
+msgstr "dışarıda bırakılan: {names} (klibe sağ tıkla, “Sesler”)"
+
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
 msgstr "{n}. satır okunamıyor: “{text}”"
@@ -12194,6 +12256,10 @@ msgstr "düşük"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/file_drop.rs
 msgid "media"
 msgstr "medya"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "mix of the others"
+msgstr "diğerlerinin karışımı"
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "ms"
@@ -12263,6 +12329,10 @@ msgstr "çizildikten sonra oynatma kafası başındadır ve Boşluk onu sonuna k
 msgid "or drag the picture onto the timeline"
 msgstr "veya görüntüyü zaman çizelgesine sürükleyin"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "other language"
+msgstr "başka dil"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "peak"
 msgstr "tepe"
@@ -12311,6 +12381,10 @@ msgstr "sn"
 msgid "sRGB (images, screenshots)"
 msgstr "sRGB (görüntüler, ekran görüntüleri)"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "same as “{name}”"
+msgstr "“{name}” ile aynı"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "samples"
 msgstr "örnek"
@@ -12326,6 +12400,10 @@ msgstr "shader'lar {name} tarafından reddedildi: {error}"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "shutter"
 msgstr "obtüratör"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "silent"
+msgstr "sessiz"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "smaller files, 4K and HDR"
@@ -12417,7 +12495,7 @@ msgstr "beklenmeyen yanıt"
 msgid "unknown argument: {arg}"
 msgstr "bilinmeyen bağımsız değişken: {arg}"
 
-#: crates/rveg-media/src/tools.rs
+#: crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr "bilinmeyen hata"
 
@@ -12891,11 +12969,17 @@ msgid_plural "{n} shots found in “{name}”"
 msgstr[0] "“{name}” içinde {n} çekim bulundu"
 msgstr[1] "“{name}” içinde {n} çekim bulundu"
 
-#: crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/sound_library.rs
 msgid "{n} sound"
 msgid_plural "{n} sounds"
 msgstr[0] "{n} ses"
 msgstr[1] "{n} ses"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "{n} sound of the recording"
+msgid_plural "{n} sounds of the recording, each on its own track"
+msgstr[0] "Kaydın {n} sesi, her biri kendi izinde"
+msgstr[1] "Kaydın {n} sesi, her biri kendi izinde"
 
 #: crates/rustyveg-app/src/font_picker.rs
 msgid "{n} style"

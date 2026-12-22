@@ -14,6 +14,8 @@ use eframe::egui;
 use rveg_core::tr;
 use rveg_engine::document;
 use rveg_engine::edit::{DEFAULT_STILL_LENGTH, Footprint};
+use rveg_engine::streams::Stream;
+use rveg_media::AudioInfo;
 
 /// Files dragged over the window, at this frame.
 pub struct FileDrag {
@@ -42,8 +44,9 @@ pub fn is_project(path: &Path) -> bool {
 }
 
 impl Files {
-    /// The media hovering over the window (none: `None`).
-    pub fn hover(&mut self, ctx: &egui::Context) -> Option<FileDrag> {
+    /// The media hovering over the window (none: `None`). `open`: the size of a file that is
+    /// already a media of the project.
+    pub fn hover(&mut self, ctx: &egui::Context, open: impl Fn(&Path) -> Option<Footprint>) -> Option<FileDrag> {
         while let Ok((path, footprint)) = self.rx.try_recv() {
             self.known.insert(path, Some(footprint));
         }
@@ -53,35 +56,43 @@ impl Files {
             return None;
         }
         for path in &paths {
-            if !self.known.contains_key(path) {
+            if !self.known.contains_key(path) && open(path).is_none() {
                 self.known.insert(path.clone(), None);
                 let (tx, path, ctx) = (self.tx.clone(), path.clone(), ctx.clone());
                 std::thread::spawn(move || {
-                    let footprint = probe_footprint(&path);
-                    let _ = tx.send((path, footprint));
-                    ctx.request_repaint();
+                    probe_footprint(&path, |footprint| {
+                        let _ = tx.send((path.clone(), footprint));
+                        ctx.request_repaint();
+                    });
                 });
             }
         }
         // Windows sends nothing during the drag: we repaint to follow the mouse.
         ctx.request_repaint();
-        let items = paths.iter().map(|p| (p.file_name().map_or(tr!("media").into(), |n| n.to_string_lossy().into_owned()), self.known[p])).collect();
+        let items = paths.iter().map(|p| (p.file_name().map_or(tr!("media").into(), |n| n.to_string_lossy().into_owned()), open(p).or_else(|| self.known.get(p).cloned().flatten()))).collect();
         Some(FileDrag { items, pos: pointer(ctx) })
     }
 }
 
-/// What a file will become once placed, according to `ffprobe` (unreadable: a still image).
-pub fn probe_footprint(path: &Path) -> Footprint {
+/// Tells what a file will become once placed, according to `ffprobe` (unreadable: a still image).
+/// With several sounds, all of them first, then only those that will come.
+pub fn probe_footprint(path: &Path, mut tell: impl FnMut(Footprint)) {
     let Ok(info) = rveg_media::probe(path) else {
-        return Footprint { video: true, audio: false, length: DEFAULT_STILL_LENGTH };
+        return tell(Footprint { video: true, sounds: Vec::new(), length: DEFAULT_STILL_LENGTH });
     };
-    let audio = info.audio.is_some();
     let length = match &info.video {
         Some(v) if v.still => None,
         Some(v) => v.duration.or(info.duration),
-        None => info.audio.as_ref().and_then(|a| a.duration).or(info.duration),
+        None => info.audio.iter().filter_map(|a| a.duration).max().or(info.duration),
     };
-    Footprint { video: info.video.is_some() || !audio, audio, length: length.unwrap_or(DEFAULT_STILL_LENGTH) }
+    let several = info.audio.len() > 1;
+    let stream = |a: &AudioInfo| Stream { index: a.index, name: if several { a.name.clone() } else { String::new() } };
+    let mut footprint = Footprint { video: info.video.is_some() || info.audio.is_empty(), sounds: info.audio.iter().map(stream).collect(), length: length.unwrap_or(DEFAULT_STILL_LENGTH) };
+    tell(footprint.clone());
+    if several {
+        footprint.sounds = rveg_media::likely_sounds(path, &info.audio).into_iter().map(stream).collect();
+        tell(footprint);
+    }
 }
 
 /// Mouse position in interface points, read from the system (during a file drag, egui's is

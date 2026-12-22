@@ -845,7 +845,7 @@ msgstr "Аудиодорожка {number}"
 msgid "Audio track {number} · {name}"
 msgstr "Аудиодорожка {number} · {name}"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs
 msgid "Audio {n}"
 msgstr "Аудио {n}"
 
@@ -3964,7 +3964,7 @@ msgstr "Для тяжёлых видео"
 msgid "For the selected keyframes, or all of them if none is selected."
 msgstr "Для выбранных ключевых кадров или для всех, если ни один не выбран."
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
 msgstr[0] "Для {n} выбранного клипа"
@@ -4226,6 +4226,13 @@ msgstr "Призраки позади"
 #: crates/rustyveg-app/src/update.rs
 msgid "GitHub: {message}"
 msgstr "GitHub: {message}"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Give them to its {n} clip on the timeline"
+msgid_plural "Give them to its {n} clips on the timeline"
+msgstr[0] "Передать их {n} клипу на таймлайне"
+msgstr[1] "Передать их {n} клипам на таймлайне"
+msgstr[2] "Передать их {n} клипам на таймлайне"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Gives this clip a sound of its own"
@@ -5023,6 +5030,10 @@ msgstr "Неравномерность"
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr "Выделить цвет: тон, насыщенность, яркость"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "It holds all the others: with them, everything is heard twice"
+msgstr "Содержит все остальные: вместе с ними всё слышно дважды"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "Она продолжает действовать; V или P (или меню заголовка дорожки) снова показывает её"
@@ -5042,6 +5053,10 @@ msgstr "Курсив"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its brightness: white shows, black hides"
 msgstr "Её яркость: белое показывает, чёрное скрывает"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Its clips then play these sounds, and no other of the recording"
+msgstr "Его клипы будут играть эти звуки и никакие другие из записи"
 
 #: crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
@@ -6619,6 +6634,10 @@ msgstr "Режекторный"
 msgid "Nothing found"
 msgstr "Ничего не найдено"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Nothing is heard in it"
+msgstr "В нём ничего не слышно"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Nothing is selected."
 msgstr "Ничего не выделено."
@@ -6846,6 +6865,10 @@ msgstr "На октаву выше"
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One octave lower"
 msgstr "На октаву ниже"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "One of the sounds of the recording"
+msgstr "Один из звуков записи"
 
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One semitone higher"
@@ -9694,6 +9717,22 @@ msgstr "Звуковые эффекты"
 msgid "Sound effects library"
 msgstr "Библиотека звуковых эффектов"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sound {n}"
+msgstr "Звук {n}"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds"
+msgstr "Звуки"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds of the clip"
+msgstr "Звуки клипа"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds of the media"
+msgstr "Звуки медиафайла"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source"
 msgstr "Исходник"
@@ -10589,6 +10628,10 @@ msgstr "Тот же звук, немного другой: чтобы повто
 msgid "The same tempo from the first beat to the last"
 msgstr "Один темп от первой доли до последней"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "The same thing in another language"
+msgstr "То же самое на другом языке"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The selected area in color, the rest in gray"
 msgstr "Выделенная область в цвете, остальное серым"
@@ -10620,6 +10663,10 @@ msgstr "Звук не следует скорости своего изобра�
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "Звук перемещается слева направо и обратно."
+
+#: crates/rustyveg-app/src/source_viewer.rs
+msgid "The sounds of the recording that come with it"
+msgstr "Звуки записи, которые идут вместе с ним"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The speed curve of this clip becomes a ramp, kept for every project"
@@ -10767,6 +10814,10 @@ msgstr "У этого видео нет связанного звука: пан�
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press P)"
 msgstr "У этого видео нет связанного звука: панорама задаётся на аудиодорожке (выделите её и нажмите P)"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Those ticked come with it on the timeline, each on its own track."
+msgstr "Отмеченные попадают на таймлайн вместе с ним, каждый на свою дорожку."
 
 #: crates/rveg-video/src/fx.rs
 msgid "Three columns"
@@ -11892,6 +11943,10 @@ msgstr "Уход шторкой"
 msgid "With audio"
 msgstr "Со звуком"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "With the other one, it is heard twice"
+msgstr "Вместе с другим он слышен дважды"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "With the windows above it in the list"
 msgstr "С окнами выше него в списке"
@@ -11995,6 +12050,10 @@ msgstr "Увеличивает ровно настолько, чтобы кад�
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "alpha"
 msgstr "альфа"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "already in “{name}”"
+msgstr "уже есть в «{name}»"
 
 #: crates/rveg-core/src/envelope.rs
 msgid "an envelope must have at least one point"
@@ -12212,6 +12271,10 @@ msgstr "дальше некуда"
 msgid "its handle, at the bottom of the overlap: drag = move it, its ends = longer or shorter, Delete = a cut again, Ctrl+C / Ctrl+V = the same on other cuts"
 msgstr "его ручка внизу перекрытия: перетаскивание = сдвиг, её концы = длиннее или короче, Delete = снова склейка, Ctrl+C / Ctrl+V = такой же на других склейках"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "left aside: {names} (right-click the clip, “Sounds”)"
+msgstr "отложено: {names} (правый щелчок по клипу, «Звуки»)"
+
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
 msgstr "строка {n} не читается: «{text}»"
@@ -12231,6 +12294,10 @@ msgstr "низкое"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/file_drop.rs
 msgid "media"
 msgstr "медиафайл"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "mix of the others"
+msgstr "сумма остальных"
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "ms"
@@ -12300,6 +12367,10 @@ msgstr "после создания указатель воспроизведе�
 msgid "or drag the picture onto the timeline"
 msgstr "или перетащите изображение на таймлайн"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "other language"
+msgstr "другой язык"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "peak"
 msgstr "пик"
@@ -12348,6 +12419,10 @@ msgstr "с"
 msgid "sRGB (images, screenshots)"
 msgstr "sRGB (изображения, снимки экрана)"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "same as “{name}”"
+msgstr "то же, что «{name}»"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "samples"
 msgstr "выб."
@@ -12363,6 +12438,10 @@ msgstr "{name} отклонил шейдеры: {error}"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "shutter"
 msgstr "затвор"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "silent"
+msgstr "тишина"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "smaller files, 4K and HDR"
@@ -12455,7 +12534,7 @@ msgstr "неожиданный ответ"
 msgid "unknown argument: {arg}"
 msgstr "неизвестный аргумент: {arg}"
 
-#: crates/rveg-media/src/tools.rs
+#: crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr "неизвестная ошибка"
 
@@ -12970,12 +13049,19 @@ msgstr[0] "В «{name}» найден {n} план"
 msgstr[1] "В «{name}» найдено {n} плана"
 msgstr[2] "В «{name}» найдено {n} планов"
 
-#: crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/sound_library.rs
 msgid "{n} sound"
 msgid_plural "{n} sounds"
 msgstr[0] "{n} звук"
 msgstr[1] "{n} звука"
 msgstr[2] "{n} звуков"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "{n} sound of the recording"
+msgid_plural "{n} sounds of the recording, each on its own track"
+msgstr[0] "{n} звук записи, на своей дорожке"
+msgstr[1] "{n} звука записи, каждый на своей дорожке"
+msgstr[2] "{n} звуков записи, каждый на своей дорожке"
 
 #: crates/rustyveg-app/src/font_picker.rs
 msgid "{n} style"

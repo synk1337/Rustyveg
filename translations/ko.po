@@ -832,7 +832,7 @@ msgstr "오디오 트랙 {number}"
 msgid "Audio track {number} · {name}"
 msgstr "오디오 트랙 {number} · {name}"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs
 msgid "Audio {n}"
 msgstr "오디오 {n}"
 
@@ -3937,7 +3937,7 @@ msgstr "무거운 동영상만"
 msgid "For the selected keyframes, or all of them if none is selected."
 msgstr "선택한 키프레임에 적용하며, 선택한 것이 없으면 모두에 적용합니다."
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
 msgstr[0] "선택한 클립 {n}개에"
@@ -4197,6 +4197,11 @@ msgstr "뒤쪽 고스트"
 #: crates/rustyveg-app/src/update.rs
 msgid "GitHub: {message}"
 msgstr "GitHub: {message}"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Give them to its {n} clip on the timeline"
+msgid_plural "Give them to its {n} clips on the timeline"
+msgstr[0] "타임라인의 클립 {n}개에 적용"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Gives this clip a sound of its own"
@@ -4990,6 +4995,10 @@ msgstr "불규칙성"
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr "색 분리: 색조, 채도, 휘도"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "It holds all the others: with them, everything is heard twice"
+msgstr "다른 모든 소리가 들어 있습니다: 함께 재생하면 모두 두 번 들립니다"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "계속 적용됩니다. V 또는 P(또는 트랙 헤더 메뉴)로 다시 표시합니다"
@@ -5009,6 +5018,10 @@ msgstr "기울임꼴"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its brightness: white shows, black hides"
 msgstr "밝기: 흰색은 보이고 검은색은 가립니다"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Its clips then play these sounds, and no other of the recording"
+msgstr "그 클립은 이 소리들만 재생하고 녹화의 다른 소리는 재생하지 않습니다"
 
 #: crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
@@ -6578,6 +6591,10 @@ msgstr "노치"
 msgid "Nothing found"
 msgstr "찾은 항목 없음"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Nothing is heard in it"
+msgstr "아무 소리도 들리지 않습니다"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Nothing is selected."
 msgstr "선택된 항목이 없습니다."
@@ -6797,6 +6814,10 @@ msgstr "한 옥타브 높게"
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One octave lower"
 msgstr "한 옥타브 낮게"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "One of the sounds of the recording"
+msgstr "녹화의 소리 중 하나"
 
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One semitone higher"
@@ -9619,6 +9640,22 @@ msgstr "효과음"
 msgid "Sound effects library"
 msgstr "효과음 라이브러리"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sound {n}"
+msgstr "소리 {n}"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds"
+msgstr "소리"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds of the clip"
+msgstr "클립의 소리"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds of the media"
+msgstr "미디어의 소리"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source"
 msgstr "소스"
@@ -10512,6 +10549,10 @@ msgstr "같은 소리를 조금 다르게: 여러 번 들려도 복사한 것처
 msgid "The same tempo from the first beat to the last"
 msgstr "첫 박부터 마지막 박까지 같은 템포"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "The same thing in another language"
+msgstr "같은 내용의 다른 언어"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The selected area in color, the rest in gray"
 msgstr "선택 영역은 컬러로, 나머지는 회색으로"
@@ -10543,6 +10584,10 @@ msgstr "소리가 화면의 속도를 따르지 않습니다. 보통으로 재�
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "소리가 왼쪽에서 오른쪽으로 오갑니다."
+
+#: crates/rustyveg-app/src/source_viewer.rs
+msgid "The sounds of the recording that come with it"
+msgstr "함께 배치되는 녹화의 소리"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The speed curve of this clip becomes a ramp, kept for every project"
@@ -10688,6 +10733,10 @@ msgstr "이 비디오에는 연결된 오디오가 없습니다: 팬은 오디�
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press P)"
 msgstr "이 비디오에는 연결된 오디오가 없습니다: 팬은 오디오 트랙에서 설정합니다 (트랙을 선택한 뒤 P)"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Those ticked come with it on the timeline, each on its own track."
+msgstr "선택한 소리가 함께 타임라인에 배치되며, 각각 자기 트랙에 놓입니다."
 
 #: crates/rveg-video/src/fx.rs
 msgid "Three columns"
@@ -11805,6 +11854,10 @@ msgstr "와이프 퇴장"
 msgid "With audio"
 msgstr "오디오 포함"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "With the other one, it is heard twice"
+msgstr "다른 소리와 함께 재생하면 두 번 들립니다"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "With the windows above it in the list"
 msgstr "목록에서 위에 있는 윈도우와의 결합 방식"
@@ -11908,6 +11961,10 @@ msgstr "화면이 꽉 차도록 필요한 만큼만 확대합니다. 그렇지 �
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "alpha"
 msgstr "알파"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "already in “{name}”"
+msgstr "“{name}”에 이미 있음"
 
 #: crates/rveg-core/src/envelope.rs
 msgid "an envelope must have at least one point"
@@ -12125,6 +12182,10 @@ msgstr "더 이상 갈 수 없음"
 msgid "its handle, at the bottom of the overlap: drag = move it, its ends = longer or shorter, Delete = a cut again, Ctrl+C / Ctrl+V = the same on other cuts"
 msgstr "겹친 부분 아래쪽의 핸들: 드래그 = 이동, 양 끝 = 길게 또는 짧게, Delete = 다시 컷으로, Ctrl+C / Ctrl+V = 다른 컷에도 같은 전환"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "left aside: {names} (right-click the clip, “Sounds”)"
+msgstr "제외됨: {names} (클립을 마우스 오른쪽 버튼으로 클릭, “소리”)"
+
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
 msgstr "{n}행을 읽을 수 없습니다: “{text}”"
@@ -12144,6 +12205,10 @@ msgstr "낮음"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/file_drop.rs
 msgid "media"
 msgstr "미디어"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "mix of the others"
+msgstr "다른 소리의 믹스"
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "ms"
@@ -12213,6 +12278,10 @@ msgstr "구간을 그리면 재생 헤드가 구간 시작에 놓이고 Space를
 msgid "or drag the picture onto the timeline"
 msgstr "또는 영상을 타임라인으로 드래그"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "other language"
+msgstr "다른 언어"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "peak"
 msgstr "피크"
@@ -12261,6 +12330,10 @@ msgstr "초"
 msgid "sRGB (images, screenshots)"
 msgstr "sRGB (이미지, 스크린샷)"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "same as “{name}”"
+msgstr "“{name}”와 같음"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "samples"
 msgstr "샘플"
@@ -12276,6 +12349,10 @@ msgstr "{name}이(가) 셰이더를 거부했습니다: {error}"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "shutter"
 msgstr "셔터"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "silent"
+msgstr "무음"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "smaller files, 4K and HDR"
@@ -12366,7 +12443,7 @@ msgstr "예상치 못한 응답"
 msgid "unknown argument: {arg}"
 msgstr "알 수 없는 인수: {arg}"
 
-#: crates/rveg-media/src/tools.rs
+#: crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr "알 수 없는 오류"
 
@@ -12799,10 +12876,15 @@ msgid "{n} shot found in “{name}”"
 msgid_plural "{n} shots found in “{name}”"
 msgstr[0] "“{name}”에서 샷 {n}개를 찾음"
 
-#: crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/sound_library.rs
 msgid "{n} sound"
 msgid_plural "{n} sounds"
 msgstr[0] "소리 {n}개"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "{n} sound of the recording"
+msgid_plural "{n} sounds of the recording, each on its own track"
+msgstr[0] "녹화의 소리 {n}개, 각각 자기 트랙에"
 
 #: crates/rustyveg-app/src/font_picker.rs
 msgid "{n} style"

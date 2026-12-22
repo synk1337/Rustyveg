@@ -833,7 +833,7 @@ msgstr "オーディオトラック {number}"
 msgid "Audio track {number} · {name}"
 msgstr "オーディオトラック {number} · {name}"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs
 msgid "Audio {n}"
 msgstr "オーディオ {n}"
 
@@ -3938,7 +3938,7 @@ msgstr "重い動画のみ"
 msgid "For the selected keyframes, or all of them if none is selected."
 msgstr "選択したキーフレームに適用します。何も選択していなければすべてに適用します。"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
 msgstr[0] "選択した {n} 個のクリップに"
@@ -4198,6 +4198,11 @@ msgstr "背後にゴースト"
 #: crates/rustyveg-app/src/update.rs
 msgid "GitHub: {message}"
 msgstr "GitHub：{message}"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Give them to its {n} clip on the timeline"
+msgid_plural "Give them to its {n} clips on the timeline"
+msgstr[0] "タイムライン上の {n} 個のクリップに反映"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Gives this clip a sound of its own"
@@ -4991,6 +4996,10 @@ msgstr "不規則さ"
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr "色を分離：色相、彩度、輝度"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "It holds all the others: with them, everything is heard twice"
+msgstr "ほかのすべてを含んでいます: 一緒に鳴らすと全部が二重に聞こえます"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "効果は引き続き適用されます。V または P（またはトラックヘッダーのメニュー）で再表示できます"
@@ -5010,6 +5019,10 @@ msgstr "斜体"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its brightness: white shows, black hides"
 msgstr "明るさ：白で表示、黒で非表示"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Its clips then play these sounds, and no other of the recording"
+msgstr "そのクリップはこれらの音声だけを再生し、録画のほかの音声は再生しません"
 
 #: crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
@@ -6579,6 +6592,10 @@ msgstr "ノッチ"
 msgid "Nothing found"
 msgstr "見つかりません"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Nothing is heard in it"
+msgstr "何も聞こえません"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Nothing is selected."
 msgstr "何も選択されていません。"
@@ -6798,6 +6815,10 @@ msgstr "1オクターブ上げる"
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One octave lower"
 msgstr "1オクターブ下げる"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "One of the sounds of the recording"
+msgstr "録画の音声のひとつ"
 
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One semitone higher"
@@ -9620,6 +9641,22 @@ msgstr "効果音"
 msgid "Sound effects library"
 msgstr "効果音ライブラリ"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sound {n}"
+msgstr "音声 {n}"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds"
+msgstr "音声"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds of the clip"
+msgstr "クリップの音声"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Sounds of the media"
+msgstr "メディアの音声"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source"
 msgstr "ソース"
@@ -10513,6 +10550,10 @@ msgstr "同じ音を少しだけ変えます：何度も鳴らしてもコピー
 msgid "The same tempo from the first beat to the last"
 msgstr "最初の拍から最後の拍まで同じテンポ"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "The same thing in another language"
+msgstr "同じ内容の別の言語"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The selected area in color, the rest in gray"
 msgstr "選択領域はカラー、それ以外はグレーで表示"
@@ -10544,6 +10585,10 @@ msgstr "音声は映像の速度に従いません。通常どおり再生され
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "音が左から右へ行き来します。"
+
+#: crates/rustyveg-app/src/source_viewer.rs
+msgid "The sounds of the recording that come with it"
+msgstr "一緒に配置される録画の音声"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The speed curve of this clip becomes a ramp, kept for every project"
@@ -10689,6 +10734,10 @@ msgstr "このビデオにはリンクされたオーディオがありません
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press P)"
 msgstr "このビデオにはリンクされたオーディオがありません：パンはオーディオトラックで設定します（トラックを選択して P を押してください）"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "Those ticked come with it on the timeline, each on its own track."
+msgstr "チェックした音声が一緒にタイムラインへ配置されます。それぞれ専用のトラックに入ります。"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Three columns"
@@ -11806,6 +11855,10 @@ msgstr "ワイプアウト"
 msgid "With audio"
 msgstr "オーディオ付き"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "With the other one, it is heard twice"
+msgstr "もう一方と一緒に鳴らすと二重に聞こえます"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "With the windows above it in the list"
 msgstr "リストで上にあるウィンドウとの組み合わせ"
@@ -11909,6 +11962,10 @@ msgstr "画面が埋まるだけズームします。オフにすると端が透
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "alpha"
 msgstr "アルファ"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "already in “{name}”"
+msgstr "「{name}」に含まれています"
 
 #: crates/rveg-core/src/envelope.rs
 msgid "an envelope must have at least one point"
@@ -12126,6 +12183,10 @@ msgstr "これ以上は動きません"
 msgid "its handle, at the bottom of the overlap: drag = move it, its ends = longer or shorter, Delete = a cut again, Ctrl+C / Ctrl+V = the same on other cuts"
 msgstr "重なりの下部にあるハンドル: ドラッグ = 移動、両端 = 長さの変更、Delete = カットに戻す、Ctrl+C / Ctrl+V = ほかのカットにも同じものを"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "left aside: {names} (right-click the clip, “Sounds”)"
+msgstr "除外: {names}（クリップを右クリックして「音声」）"
+
 #: crates/rveg-video/src/color.rs
 msgid "line {n} is unreadable: “{text}”"
 msgstr "{n} 行目を読み取れません：「{text}」"
@@ -12145,6 +12206,10 @@ msgstr "低"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/file_drop.rs
 msgid "media"
 msgstr "メディア"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "mix of the others"
+msgstr "ほかの音声のミックス"
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "ms"
@@ -12214,6 +12279,10 @@ msgstr "作成すると再生ヘッドが範囲の始点に移動し、Space で
 msgid "or drag the picture onto the timeline"
 msgstr "または映像をタイムラインにドラッグ"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "other language"
+msgstr "別の言語"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "peak"
 msgstr "ピーク"
@@ -12262,6 +12331,10 @@ msgstr "秒"
 msgid "sRGB (images, screenshots)"
 msgstr "sRGB（画像、スクリーンショット）"
 
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "same as “{name}”"
+msgstr "「{name}」と同じ"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "samples"
 msgstr "サンプル"
@@ -12277,6 +12350,10 @@ msgstr "{name} がシェーダーを拒否しました：{error}"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "shutter"
 msgstr "シャッター"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "silent"
+msgstr "無音"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "smaller files, 4K and HDR"
@@ -12367,7 +12444,7 @@ msgstr "予期しない応答です"
 msgid "unknown argument: {arg}"
 msgstr "不明な引数：{arg}"
 
-#: crates/rveg-media/src/tools.rs
+#: crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr "不明なエラー"
 
@@ -12800,10 +12877,15 @@ msgid "{n} shot found in “{name}”"
 msgid_plural "{n} shots found in “{name}”"
 msgstr[0] "「{name}」で {n} 個のショットを検出しました"
 
-#: crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/sound_library.rs
 msgid "{n} sound"
 msgid_plural "{n} sounds"
 msgstr[0] "{n} 個の音"
+
+#: crates/rustyveg-app/src/clip_sounds.rs
+msgid "{n} sound of the recording"
+msgid_plural "{n} sounds of the recording, each on its own track"
+msgstr[0] "録画の音声 {n} 個、それぞれ専用のトラックに"
 
 #: crates/rustyveg-app/src/font_picker.rs
 msgid "{n} style"
