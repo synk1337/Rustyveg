@@ -2926,7 +2926,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rustyveg-app"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "cpal",
  "eframe",
@@ -2941,7 +2941,7 @@ dependencies = [
 
 [[package]]
 name = "rustyveg-cli"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "rveg-audio",
  "rveg-core",
@@ -2951,14 +2951,14 @@ dependencies = [
 
 [[package]]
 name = "rveg-audio"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "rveg-core",
 ]
 
 [[package]]
 name = "rveg-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2966,7 +2966,7 @@ dependencies = [
 
 [[package]]
 name = "rveg-engine"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "rveg-audio",
  "rveg-core",
@@ -2978,7 +2978,7 @@ dependencies = [
 
 [[package]]
 name = "rveg-media"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "rveg-audio",
  "rveg-core",
@@ -2988,7 +2988,7 @@ dependencies = [
 
 [[package]]
 name = "rveg-video"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "rveg-core",
  "serde",
