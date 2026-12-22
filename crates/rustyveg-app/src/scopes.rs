@@ -7,13 +7,14 @@
 //! scale, graduated in cd/m²) and not the softened preview; the zebras mark what reaches the
 //! peak, clipped at export.
 
-use eframe::egui::{self, Align2, Color32, ColorImage, FontId, Rect, Stroke, TextureHandle, TextureOptions, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, ColorImage, Rect, Stroke, TextureHandle, TextureOptions, pos2, vec2};
 
 use rveg_core::i18n::{n_, tr, trc};
 use rveg_core::tr;
 use rveg_video::color::{Hdr, REFERENCE_WHITE};
 
 use crate::app::State;
+use crate::{icons, theme};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ScopeMode {
@@ -228,18 +229,15 @@ impl Scopes {
     pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State, image: Option<(u64, &ColorImage)>, signal: Option<&ColorImage>) {
         let hdr = st.doc.project.settings.hdr;
         ui.horizontal_wrapped(|ui| {
-            for m in ScopeMode::ALL {
-                ui.selectable_value(&mut self.mode, m, m.label());
-            }
-            ui.separator();
+            theme::choice(ui, &mut self.mode, &ScopeMode::ALL.map(|m| (m, m.label(), "")));
             let hint = if hdr.is_some() { tr!("Hatching in the preview over what reaches the HDR peak (clipped on export)") } else { tr!("Hatching in the preview over clipped highlights (≥ 98%)") };
             ui.toggle_value(&mut st.zebra, tr!("Zebras")).on_hover_text(hint);
             if let Some(h) = &hdr {
-                ui.label(egui::RichText::new(tr!("{hdr} · scale in cd/m²", hdr = h.label())).size(11.0).color(Color32::from_rgb(255, 196, 120)));
+                ui.label(egui::RichText::new(tr!("{hdr} · scale in cd/m²", hdr = h.label())).size(theme::SMALL).color(theme::MARK));
             }
         });
         let Some((stamp, display)) = image else {
-            ui.label(tr!("The preview has no frame yet."));
+            theme::empty(ui, icons::IMAGE, tr!("The preview has no frame yet."));
             return;
         };
         // Levels are read from the HDR signal; the vectorscope (hues) from the image as seen.
@@ -249,7 +247,7 @@ impl Scopes {
         let rect = Rect::from_min_size(avail.min, vec2(avail.width(), avail.height().max(140.0)));
         ui.allocate_rect(rect, egui::Sense::hover());
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 4.0, Color32::from_rgb(10, 11, 14));
+        painter.rect_filled(rect, theme::ROUND, theme::STAGE);
         if self.mode == ScopeMode::Histogram {
             if self.histogram.as_ref().is_none_or(|(s, _)| *s != stamp) {
                 self.histogram = Some((stamp, histogram(img)));
@@ -297,7 +295,7 @@ fn paint_level_graticule(painter: &egui::Painter, r: Rect, parade: bool) {
     for k in 0..=4 {
         let y = r.bottom() - r.height() * k as f32 / 4.0;
         painter.line_segment([pos2(r.left(), y), pos2(r.right(), y)], line);
-        painter.text(pos2(r.left() - 4.0, y), Align2::RIGHT_CENTER, format!("{}", k * 25), FontId::proportional(10.0), Color32::from_gray(120));
+        painter.text(pos2(r.left() - 4.0, y), Align2::RIGHT_CENTER, format!("{}", k * 25), theme::digits(theme::TINY), theme::DIM);
     }
     if parade {
         for k in 1..3 {
@@ -317,12 +315,12 @@ fn paint_nits_graticule(painter: &egui::Painter, r: Rect, parade: bool, h: &Hdr)
             continue;
         }
         painter.line_segment([pos2(r.left(), y(nits)), pos2(r.right(), y(nits))], Stroke::new(1.0, Color32::from_white_alpha(28)));
-        painter.text(pos2(r.left() - 4.0, y(nits)), Align2::RIGHT_CENTER, label(nits), FontId::proportional(10.0), Color32::from_gray(120));
+        painter.text(pos2(r.left() - 4.0, y(nits)), Align2::RIGHT_CENTER, label(nits), theme::digits(theme::TINY), theme::DIM);
     }
     for (nits, color, name) in [(REFERENCE_WHITE, Color32::from_rgba_unmultiplied(140, 190, 255, 90), tr!("white")), (h.peak, Color32::from_rgba_unmultiplied(255, 170, 80, 120), tr!("peak"))] {
         painter.line_segment([pos2(r.left(), y(nits)), pos2(r.right(), y(nits))], Stroke::new(1.0, color));
-        painter.text(pos2(r.left() - 4.0, y(nits)), Align2::RIGHT_CENTER, label(nits.round()), FontId::proportional(10.0), color.to_opaque());
-        painter.text(pos2(r.right() - 3.0, y(nits) - 1.0), Align2::RIGHT_BOTTOM, name, FontId::proportional(9.5), color.to_opaque());
+        painter.text(pos2(r.left() - 4.0, y(nits)), Align2::RIGHT_CENTER, label(nits.round()), theme::digits(theme::TINY), color.to_opaque());
+        painter.text(pos2(r.right() - 3.0, y(nits) - 1.0), Align2::RIGHT_BOTTOM, name, theme::digits(theme::TINY), color.to_opaque());
     }
     if parade {
         for k in 1..3 {
@@ -357,7 +355,7 @@ fn paint_vector_graticule(painter: &egui::Painter, r: Rect) {
         let p = at(cb, cr);
         painter.rect_stroke(Rect::from_center_size(p, vec2(9.0, 9.0)), 0.0, Stroke::new(1.0, Color32::from_white_alpha(70)), egui::StrokeKind::Middle);
         let out = (p - c).normalized() * 12.0;
-        painter.text(p + out, Align2::CENTER_CENTER, name, FontId::proportional(10.0), Color32::from_gray(130));
+        painter.text(p + out, Align2::CENTER_CENTER, name, theme::digits(theme::TINY), theme::DIM);
     }
 }
 

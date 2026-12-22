@@ -19,7 +19,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use eframe::egui::{self, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
+use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{FrameRate, ParamValue, ParamValues, Params, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
@@ -28,6 +28,7 @@ use rveg_video::animate::{Motion, is_animation};
 use rveg_video::fx::{FX_PRESETS, FxContext, STYLES, VideoFx};
 use rveg_video::{Frame, Rgba};
 
+use crate::{icons, theme};
 use crate::app::{FxTarget, Payload, State};
 use crate::dock::Tab;
 
@@ -277,7 +278,7 @@ impl FxLibrary {
         let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         let name = self.draft.trim().to_owned();
         if self.presets.iter().any(|p| p.name == name) {
-            ui.label(RichText::new(tr!("A preset of this name exists: it will be replaced")).size(11.0).color(Color32::from_rgb(240, 190, 90)));
+            ui.label(theme::warning(tr!("A preset of this name exists: it will be replaced")));
         }
         let save = ui.add_enabled(!name.is_empty(), egui::Button::new(tr!("Save"))).clicked() || (enter && !name.is_empty());
         if save {
@@ -990,24 +991,20 @@ fn target_hint(st: &State, target: &Target) -> String {
 pub fn show(ui: &mut egui::Ui, st: &mut State) {
     st.fx_library.load();
     st.fx_library.receive(ui.ctx());
-    ui.add_space(4.0);
-    ui.label(
-        RichText::new(tr!("Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."))
-            .size(11.5)
-            .color(Color32::GRAY),
-    );
     let target = target(st);
-    ui.label(RichText::new(target_hint(st, &target)).size(11.5).color(Color32::from_rgb(190, 200, 220)));
-    ui.add_space(2.0);
-    // What the thumbnails show: the sample, or the user's own clip.
-    ui.horizontal_wrapped(|ui| {
-        ui.label(tr!("Preview on"));
+    ui.horizontal(|ui| {
+        let width = theme::beside(ui, 1);
+        theme::search(ui, &mut st.fx_library.search, tr!("Search effects"), width);
+        theme::help(ui, tr!("Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."));
+    });
+    // What the thumbnails show: the sample, or the user's own clip; and where a double-click goes.
+    ui.horizontal(|ui| {
         let lib = &mut st.fx_library;
-        let mut changed = ui.selectable_value(&mut lib.on_clip, true, tr!("The clip")).on_hover_text(tr!("Every effect is shown on the clip it would go on, at the timeline cursor")).changed();
-        changed |= ui.selectable_value(&mut lib.on_clip, false, tr!("Sample")).changed();
-        if changed {
+        if theme::choice(ui, &mut lib.on_clip, &[(true, tr!("The clip"), tr!("Every effect is shown on the clip it would go on, at the timeline cursor")), (false, tr!("Sample"), tr!("Preview on"))]) {
             lib.save();
         }
+        let hint = target_hint(st, &target);
+        theme::line(ui, theme::note(&hint)).on_hover_text(hint);
     });
     let clip = if st.fx_library.on_clip { shown_clip(st, &target) } else { None };
     let found_clip = clip.is_some();
@@ -1017,36 +1014,29 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     if st.fx_library.wanted.0 != st.fx_library.shown {
         ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(SETTLE));
     }
-    if st.fx_library.on_clip {
-        let hint = match &st.fx_library.clip_name {
-            _ if !found_clip => tr!("No clip at the cursor: sample picture").to_owned(),
-            Some(name) => format!("“{name}”"),
-            None => String::new(),
-        };
-        if !hint.is_empty() {
-            ui.add(egui::Label::new(RichText::new(hint).size(11.5).color(Color32::GRAY)).truncate());
-        }
+    if st.fx_library.on_clip && !found_clip {
+        theme::line(ui, theme::note(tr!("No clip at the cursor: sample picture")));
     }
-    ui.add_space(4.0);
-    ui.add(egui::TextEdit::singleline(&mut st.fx_library.search).hint_text(format!("🔍 {}", tr!("Search effects"))).desired_width(f32::INFINITY));
-    ui.add_space(6.0);
+    ui.add_space(3.0);
+    theme::scroll(ui, "effects", |ui| tiles(ui, st, target, now));
+}
 
+/// The tiles, by category, or those the search finds.
+fn tiles(ui: &mut egui::Ui, st: &mut State, target: Target, now: f64) {
+    let rt = st.rt.clone();
     let all = entries(st);
     let query = crate::library::folded(st.fx_library.search.trim());
     let mut actions = Vec::new();
     // The tile under the mouse: its key, then what it applies.
     let mut hovered: Option<(String, Pick)> = None;
-    // As many columns as the panel holds; the tiles share the width.
-    let (gap, min_width) = (8.0, 112.0);
-    let columns = ((ui.available_width() + gap) / (min_width + gap)).floor().max(1.0) as usize;
-    let width = ((ui.available_width() - gap * (columns - 1) as f32) / columns as f32).clamp(60.0, 220.0);
+    let (columns, width) = theme::columns(ui, 112.0, 220.0);
     let has_clips = matches!(target, Target::Clips(_)) && st.selection.iter().any(|id| edit::video_event(&st.doc.project, *id).is_some());
     let menu = Menu { target: target.clone(), has_clips, track: track_for(st), dragging: egui::DragAndDrop::has_any_payload(ui.ctx()) };
     let lib = &mut st.fx_library;
     let mut grid = |ui: &mut egui::Ui, items: &[&Entry], lib: &mut FxLibrary| {
         for row in items.chunks(columns) {
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = gap;
+                ui.spacing_mut().item_spacing.x = theme::TILE_GAP;
                 for &e in row {
                     lib.request(&rt, e, ui.ctx());
                     let (hot, action) = tile(ui, lib, e, &menu, width);
@@ -1056,22 +1046,22 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
                     actions.extend(action);
                 }
             });
-            ui.add_space(gap);
+            ui.add_space(2.0);
         }
     };
     if !query.is_empty() {
         let found: Vec<&Entry> = all.iter().filter(|e| matches(e, &query)).collect();
         if found.is_empty() {
-            ui.label(RichText::new(tr!("No effect matches “{query}”", query = lib.search.trim())).color(Color32::GRAY));
+            theme::empty(ui, icons::SEARCH, &tr!("No effect matches “{query}”", query = lib.search.trim()));
         } else {
             grid(ui, &found, lib);
         }
     } else {
         let favorites: Vec<&Entry> = lib.favorites.iter().filter_map(|k| all.iter().find(|e| e.key == *k)).collect();
-        if !favorites.is_empty() {
-            heading(ui, &format!("★ {}", tr!("Favorites")));
-            grid(ui, &favorites, lib);
-        }
+        if !favorites.is_empty()
+            && theme::fold(ui, ("effects", "favorites"), &icons::with(icons::STAR, tr!("Favorites")), Some(&favorites.len().to_string()), true) {
+                grid(ui, &favorites, lib);
+            }
         let mut categories: Vec<&'static str> = Vec::new();
         for c in all.iter().filter_map(|e| e.category) {
             if !categories.contains(&c) {
@@ -1079,15 +1069,16 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
             }
         }
         for c in categories {
-            heading(ui, tr(c));
             let items: Vec<&Entry> = all.iter().filter(|e| e.category == Some(c)).collect();
-            grid(ui, &items, lib);
+            if theme::fold(ui, ("effects", c), tr(c), Some(&items.len().to_string()), true) {
+                grid(ui, &items, lib);
+            }
         }
         let mine: Vec<&Entry> = all.iter().filter(|e| e.category.is_none()).collect();
-        if !mine.is_empty() {
-            heading(ui, tr!("My presets"));
-            grid(ui, &mine, lib);
-        }
+        if !mine.is_empty()
+            && theme::fold(ui, ("effects", "mine"), tr!("My presets"), Some(&mine.len().to_string()), true) {
+                grid(ui, &mine, lib);
+            }
     }
 
     // The hovered tile: shown in the preview once hovered a moment.
@@ -1143,11 +1134,6 @@ struct Menu {
     dragging: bool,
 }
 
-fn heading(ui: &mut egui::Ui, text: &str) {
-    ui.label(RichText::new(text).strong().color(Color32::from_rgb(150, 170, 220)));
-    ui.add_space(2.0);
-}
-
 /// Whether a tile answers the search `query` (`library::folded`): by its name, its category, the
 /// effects it is made of, in the current language or in English.
 fn matches(e: &Entry, query: &str) -> bool {
@@ -1166,10 +1152,7 @@ fn tile(ui: &mut egui::Ui, lib: &FxLibrary, e: &Entry, menu: &Menu, width: f32) 
     let inner = crate::panels::drag_source(ui, id, Payload::VideoFx(pick.clone()), |ui| {
         if dragged {
             // Under the mouse, only a label: the clip or track aimed at stays visible.
-            let galley = ui.painter().layout_no_wrap(format!("fx {}", e.name), FontId::proportional(12.0), Color32::WHITE);
-            let (rect, _) = ui.allocate_exact_size(galley.size() + vec2(14.0, 8.0), Sense::hover());
-            ui.painter().rect(rect, CornerRadius::same(4), Color32::from_rgba_unmultiplied(40, 34, 20, 230), Stroke::new(1.0, Color32::from_rgb(255, 196, 90)), StrokeKind::Inside);
-            ui.painter().galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
+            theme::dragged(ui, icons::WAND, &e.name);
             return false;
         }
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -1191,29 +1174,22 @@ fn tile(ui: &mut egui::Ui, lib: &FxLibrary, e: &Entry, menu: &Menu, width: f32) 
                 }
             }
             None => {
-                painter.rect_filled(thumb, CornerRadius::same(3), Color32::from_rgb(40, 43, 52));
+                painter.rect_filled(thumb, CornerRadius::same(2), theme::BAR);
             }
         }
-        let border = if hot { Stroke::new(2.0, Color32::from_rgb(255, 196, 90)) } else { Stroke::new(1.0, Color32::from_white_alpha(28)) };
-        painter.rect_stroke(thumb, CornerRadius::same(3), border, StrokeKind::Inside);
+        theme::tile_outline(&painter, thumb, hot, false);
         if lib.is_favorite(&e.key) {
-            painter.text(thumb.right_top() + vec2(-5.0, 3.0), egui::Align2::RIGHT_TOP, "★", FontId::proportional(14.0), Color32::from_rgb(255, 205, 60));
+            theme::badge(&painter, thumb.right_top() + vec2(-4.0, 4.0), egui::Align2::RIGHT_TOP, icons::STAR, theme::MARK);
         }
         if e.category.is_none() {
-            painter.text(thumb.left_top() + vec2(5.0, 3.0), egui::Align2::LEFT_TOP, "✎", FontId::proportional(12.0), Color32::WHITE);
+            theme::badge(&painter, thumb.left_top() + vec2(4.0, 4.0), egui::Align2::LEFT_TOP, icons::PENCIL, theme::BRIGHT);
         }
         if e.chain.len() > 1 {
             // A preset of several effects: how many, in the corner.
-            let text = format!("×{}", e.chain.len());
-            let galley = painter.layout_no_wrap(text, FontId::proportional(10.5), Color32::from_rgb(255, 214, 140));
-            let cap = Rect::from_min_size(thumb.left_bottom() + vec2(4.0, -galley.size().y - 7.0), galley.size() + vec2(8.0, 3.0));
-            painter.rect(cap, CornerRadius::same(3), Color32::from_rgba_unmultiplied(40, 34, 20, 220), Stroke::new(1.0, Color32::from_rgb(255, 196, 90)), StrokeKind::Inside);
-            painter.galley(cap.min + vec2(4.0, 1.5), galley, Color32::WHITE);
+            theme::badge(&painter, thumb.left_bottom() + vec2(4.0, -4.0), egui::Align2::LEFT_BOTTOM, &format!("×{}", e.chain.len()), theme::MARK);
         }
-        let mut job = egui::text::LayoutJob::simple_singleline(e.name.clone(), FontId::proportional(12.0), if hot { Color32::WHITE } else { Color32::from_rgb(205, 210, 222) });
-        job.wrap = egui::text::TextWrapping { max_width: width, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
-        let galley = painter.layout_job(job);
-        painter.galley(pos2(rect.center().x - galley.size().x / 2.0, thumb.bottom() + 3.0), galley, Color32::WHITE);
+        let color = if hot { theme::BRIGHT } else { theme::TEXT };
+        painter.galley(pos2(thumb.left() + 1.0, thumb.bottom() + 2.0), theme::cut(&painter, &e.name, theme::font(12.0), color, width - 2.0), color);
         hot
     });
     let (hot, resp) = (inner.inner, inner.response);
@@ -1242,7 +1218,7 @@ fn tile(ui: &mut egui::Ui, lib: &FxLibrary, e: &Entry, menu: &Menu, width: f32) 
         }
         ui.separator();
         let favorite = if lib.is_favorite(&e.key) { tr!("Remove from favorites") } else { tr!("Add to favorites") };
-        if ui.button(format!("★ {favorite}")).clicked() {
+        if ui.button(favorite).clicked() {
             action = Some(Action::Favorite(e.key.clone()));
             ui.close();
         }
@@ -1381,9 +1357,9 @@ pub fn audition_overlay(ui: &mut egui::Ui, st: &State, img: Rect) {
     let Some((_, _, pick)) = audition(st, frame) else { return };
     let text = tr!("Preview of “{name}” · double-click the tile to apply it", name = pick.name);
     let painter = ui.painter_at(img);
-    let galley = painter.layout_no_wrap(text, FontId::proportional(12.5), Color32::WHITE);
+    let galley = painter.layout_no_wrap(text, theme::font(12.5), theme::BRIGHT);
     let rect = Rect::from_min_size(img.left_top() + vec2(8.0, 8.0), galley.size() + vec2(14.0, 8.0));
-    painter.rect(rect, CornerRadius::same(4), Color32::from_rgba_unmultiplied(20, 18, 12, 215), Stroke::new(1.0, Color32::from_rgb(255, 196, 90)), StrokeKind::Inside);
+    painter.rect(rect, theme::ROUND, theme::faded(theme::POPUP, 0.92), Stroke::new(1.0, theme::MARK), StrokeKind::Inside);
     painter.galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
 }
 
@@ -1397,9 +1373,9 @@ pub fn eyedropper_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
     let name = chain_of(st, target).and_then(|(c, _)| c.get(index)).and_then(|r| st.rt.registry.info(&r.plugin)).map_or("", |i| i.name);
     let text = tr!("Eyedropper of “{name}”: click the color to take · Esc to cancel", name = rveg_core::i18n::tr(name));
     let painter = ui.painter_at(img);
-    let galley = painter.layout_no_wrap(text, FontId::proportional(12.5), Color32::WHITE);
+    let galley = painter.layout_no_wrap(text, theme::font(12.5), theme::BRIGHT);
     let rect = Rect::from_min_size(img.left_top() + vec2(8.0, 8.0), galley.size() + vec2(14.0, 8.0));
-    painter.rect(rect, CornerRadius::same(4), Color32::from_rgba_unmultiplied(12, 18, 24, 215), Stroke::new(1.0, Color32::from_rgb(120, 200, 255)), StrokeKind::Inside);
+    painter.rect(rect, theme::ROUND, theme::faded(theme::POPUP, 0.92), Stroke::new(1.0, theme::ACCENT), StrokeKind::Inside);
     painter.galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
 }
 

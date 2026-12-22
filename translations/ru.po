@@ -74,26 +74,6 @@ msgstr "(постоянная мощность — между двумя раз�
 msgid "(none)"
 msgstr "(нет)"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "+ Area"
-msgstr "+ Область"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "+ Extend"
-msgstr "+ Расширить"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "+ Layer"
-msgstr "+ Слой"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "+ Qualifier: isolate a color"
-msgstr "+ Квалификатор: выделить цвет"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "+ Secondary"
-msgstr "+ Вторичная"
-
 #: crates/rustyveg-cli/src/main.rs
 msgid "--codec expects h264, hevc or prores"
 msgstr "--codec: укажите h264, hevc или prores"
@@ -270,6 +250,10 @@ msgstr "Около {seconds} с проекта в качестве просмо�
 msgid "Above the high range"
 msgstr "Выше верхнего диапазона"
 
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "Add a folder…"
+msgstr "Добавить папку…"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Add a keyframe at the cursor (animate this setting)"
 msgstr "Добавить ключевой кадр в позиции курсора (анимировать этот параметр)"
@@ -314,7 +298,7 @@ msgstr "Добавить аудиодорожку"
 msgid "Add clip effect"
 msgstr "Добавить эффект клипа"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Add effect"
 msgstr "Добавить эффект"
 
@@ -640,6 +624,10 @@ msgstr "Скорость анимации"
 msgid "Another part of the picture"
 msgstr "Другой частью кадра"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Another variation"
+msgstr "Другой вариант"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Aperture grille"
 msgstr "Апертурная решётка"
@@ -683,6 +671,10 @@ msgstr "Применить к видеодорожке"
 #: crates/rveg-video/src/fx.rs
 msgid "Arcade monitor"
 msgstr "Аркадный монитор"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Area"
+msgstr "Область"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Area {number}"
@@ -868,6 +860,10 @@ msgstr "Такты на 1 долю позже"
 msgid "Bass boost"
 msgstr "Усиление басов"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Beat"
+msgstr "Ритм"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Beat of the music"
 msgstr "Ритм музыки"
@@ -887,6 +883,10 @@ msgstr "Сияние красоты"
 #: crates/rustyveg-app/src/app.rs
 msgid "Before"
 msgstr "До"
+
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Before / after"
+msgstr "До / после"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Before grading"
@@ -1284,6 +1284,10 @@ msgstr "Капсула"
 msgid "Caption on a box"
 msgstr "Подпись на плашке"
 
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Capture preview"
+msgstr "Захватить кадр"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Capture preview to gallery"
 msgstr "Захватить кадр в галерею"
@@ -1608,6 +1612,10 @@ msgstr "Щелчок: разделить под мышью · перетаски
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "Щелчок: курсор · перетаскивание: выбор ключевых кадров (Ctrl: добавить) · двойной щелчок: ключевой кадр · правый щелчок: параметры · колесо: масштаб (Shift: прокрутка)"
 
+#: crates/rustyveg-app/src/color_ui.rs
+msgid "Clip"
+msgstr "Клип"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Clip stabilized ({n} frame analyzed in {secs} s), but too shaky to hide the edges at all times."
 msgid_plural "Clip stabilized ({n} frames analyzed in {secs} s), but too shaky to hide the edges at all times."
@@ -1847,8 +1855,12 @@ msgid "Coming in duration"
 msgstr "Длительность появления"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "Common ▾"
-msgstr "Стандартные ▾"
+msgid "Common"
+msgstr "Стандартные"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Compare"
+msgstr "Сравнить"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Compare before / after"
@@ -2480,6 +2492,10 @@ msgid "Dithering amount"
 msgstr "Сила дизеринга"
 
 #: crates/rustyveg-app/src/dock.rs
+msgid "Dock"
+msgstr "Закрепить"
+
+#: crates/rustyveg-app/src/dock.rs
 msgid "Dock left"
 msgstr "Закрепить слева"
 
@@ -2494,6 +2510,10 @@ msgstr "Не сохранять"
 #: crates/rustyveg-cli/src/main.rs
 msgid "Done in {seconds} s → {folder}"
 msgstr "Готово за {seconds} с → {folder}"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Done: {frames} frames in {secs} s ({size} MB)"
+msgstr "Готово: {frames} кадр. за {secs} с ({size} МБ)"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Door slam"
@@ -2838,6 +2858,10 @@ msgstr "Затемнение краёв"
 msgid "Edge softness: {value}"
 msgstr "Мягкость краёв: {value}"
 
+#: crates/rustyveg-app/src/stabilize_ui.rs
+msgid "Edges"
+msgstr "Края"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Edit"
 msgstr "Правка"
@@ -3161,6 +3185,10 @@ msgstr "Экспорт: {error}"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Exposure"
 msgstr "Экспозиция"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Extend"
+msgstr "Расширить"
 
 #: crates/rveg-video/src/title.rs
 msgid "Extra bold (800)"
@@ -3732,13 +3760,13 @@ msgstr "Видеокарта недоступна: {error}"
 msgid "Gain"
 msgstr "Усиление"
 
-#: crates/rustyveg-app/src/dock.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/dock.rs
 msgid "Gallery"
 msgstr "Галерея"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Gallery: “Import image…” for a reference; double-click = compare it in the preview; ≈ Match"
-msgstr "Галерея: «Импорт изображения…» — эталон; двойной щелчок — сравнить в окне просмотра; ≈ Согласовать"
+msgid "Gallery: “Import image…” for a reference; double-click = compare it in the preview; Match"
+msgstr "Галерея: «Импорт изображения…» — эталон; двойной щелчок — сравнить в окне просмотра; Согласовать"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Game over"
@@ -3899,6 +3927,10 @@ msgstr "На каждой доле немного назад, затем сно�
 #: crates/rveg-engine/src/speed.rs
 msgid "Goes back for a moment, then plays it again faster"
 msgstr "На миг назад, затем то же ещё раз, но быстрее"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Goes on: {target}"
+msgstr "Цель: {target}"
 
 #: crates/rveg-video/src/title.rs
 msgid "Goes out"
@@ -4513,6 +4545,10 @@ msgid "Inside the picture"
 msgstr "Внутри изображения"
 
 #: crates/rustyveg-app/src/update.rs
+msgid "Install Rustyveg {version}"
+msgstr "Установить Rustyveg {version}"
+
+#: crates/rustyveg-app/src/update.rs
 msgid "Install and restart"
 msgstr "Установить и перезапустить"
 
@@ -4797,6 +4833,10 @@ msgid "Lay the clips end to end"
 msgstr "Разложить клипы встык"
 
 #: crates/rustyveg-app/src/layers_ui.rs
+msgid "Layer"
+msgstr "Слой"
+
+#: crates/rustyveg-app/src/layers_ui.rs
 msgid "Layer mode"
 msgstr "Режим слоя"
 
@@ -4852,7 +4892,7 @@ msgstr "Слева — монтаж: медиафайлы, переходы и �
 msgid "Left, everything you drag onto the timeline, with media and effects visible at the same time. Right, everything that adjusts the selected clip in one place; mixer and scopes below."
 msgstr "Слева — всё, что перетаскивается на таймлайн, медиафайлы и эффекты видны одновременно. Справа — всё, что настраивает выделенный клип, в одном месте; микшер и осциллографы внизу."
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Length"
 msgstr "Длительность"
 
@@ -5128,14 +5168,6 @@ msgstr "Поиск новой версии…"
 msgid "Looks"
 msgstr "Стили"
 
-#: crates/rustyveg-app/src/looks_ui.rs
-msgid "Looks  ·  custom"
-msgstr "Стили  ·  пользовательский"
-
-#: crates/rustyveg-app/src/looks_ui.rs
-msgid "Looks  ·  {name}"
-msgstr "Стили  ·  {name}"
-
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Looks for the cuts of this video, and keeps each shot as a part under it"
 msgstr "Ищет склейки в этом видео и сохраняет каждый план как фрагмент под ним"
@@ -5367,6 +5399,10 @@ msgstr "Согласовать выделенное с этим планом"
 msgid "Match source aspect"
 msgstr "Взять пропорции источника"
 
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Match the clip"
+msgstr "Согласовать клип"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Match the other {n} clip to this shot"
 msgid_plural "Match the other {n} clips to this shot"
@@ -5381,6 +5417,13 @@ msgstr "Подогнать к окружению"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Match to “{name}”"
 msgstr "Согласовать с «{name}»"
+
+#: crates/rustyveg-app/src/gallery.rs
+msgid "Match {n} clip"
+msgid_plural "Match the {n} clips"
+msgstr[0] "Согласовать {n} клип"
+msgstr[1] "Согласовать {n} клипа"
+msgstr[2] "Согласовать {n} клипов"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Matching to “{name}”…"
@@ -6082,6 +6125,10 @@ msgstr "Морские волны"
 msgid "Octagon"
 msgstr "Восьмиугольник"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Offline: {error}"
+msgstr "Недоступно: {error}"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Offset"
 msgstr "Смещение"
@@ -6296,6 +6343,10 @@ msgstr "Ориентация"
 msgid "Original colors"
 msgstr "Исходные цвета"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Other panels"
+msgstr "Другие панели"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Other transition: drag it here from the “Transitions” panel"
 msgstr "Другой переход: перетащите его сюда из панели «Переходы»"
@@ -6443,6 +6494,10 @@ msgstr "Цвет бумаги"
 #: crates/rveg-video/src/artistic.rs
 msgid "Paper texture"
 msgstr "Текстура бумаги"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Parallel"
+msgstr "Параллельно"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Parametric EQ"
@@ -6734,6 +6789,10 @@ msgstr "Плоп"
 msgid "Podcast voice"
 msgstr "Голос для подкаста"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Point at cursor"
+msgstr "Точка в позиции курсора"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Point placed at {value}%: drag it in the “{curve}” curve."
 msgstr "Точка поставлена на {value}%: перетащите её на кривой «{curve}»."
@@ -6930,13 +6989,9 @@ msgstr "Медиафайлы проекта (и генераторы)"
 msgid "Project properties"
 msgstr "Свойства проекта"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs
 msgid "Project properties…"
 msgstr "Свойства проекта…"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Project properties…   Alt+Enter"
-msgstr "Свойства проекта…   Alt+Enter"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Project set to {width}×{height} at {fps} fps, like “{name}”"
@@ -7010,13 +7065,17 @@ msgstr "Квалификатор"
 msgid "Qualifier (eyedropper)"
 msgstr "Квалификатор (пипетка)"
 
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Qualifier: isolate a color"
+msgstr "Квалификатор: выделить цвет"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Quality"
 msgstr "Качество"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Quality:"
-msgstr "Качество:"
+msgid "Quality of the preview"
+msgstr "Качество предпросмотра"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Quick at both ends, steady in the middle"
@@ -7102,11 +7161,11 @@ msgid "RAM {percent}%"
 msgstr "RAM {percent}%"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "RAM ✔ {n} frame"
-msgid_plural "RAM ✔ {n} frames"
-msgstr[0] "RAM ✔ {n} кадр"
-msgstr[1] "RAM ✔ {n} кадра"
-msgstr[2] "RAM ✔ {n} кадров"
+msgid "RAM: {n} frame"
+msgid_plural "RAM: {n} frames"
+msgstr[0] "RAM: {n} кадр"
+msgstr[1] "RAM: {n} кадра"
+msgstr[2] "RAM: {n} кадров"
 
 #: crates/rveg-video/src/fx.rs
 msgid "RETRO"
@@ -7900,6 +7959,10 @@ msgstr "В Rustyveg произошла ошибка, и программа бу�
 msgid "Rustyveg update"
 msgstr "Обновление Rustyveg"
 
+#: crates/rustyveg-app/src/update.rs
+msgid "Rustyveg {version} available"
+msgstr "Доступен Rustyveg {version}"
+
 #: crates/rustyveg-cli/src/main.rs
 msgid "Rustyveg — export {codec} ({output}): {width}×{height} at {fps} fps, {length} s → {file}"
 msgstr "Rustyveg — экспорт {codec} ({output}): {width}×{height}, {fps} кадр/с, {length} с → {file}"
@@ -8060,6 +8123,18 @@ msgstr "Бесшовные обои"
 msgid "Search a font"
 msgstr "Найти шрифт"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Search a media"
+msgstr "Найти медиафайл"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "Search a sound"
+msgstr "Найти звук"
+
+#: crates/rustyveg-app/src/audio_library.rs
+msgid "Search an effect or a preset"
+msgstr "Найти эффект или пресет"
+
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Search effects"
 msgstr "Поиск эффектов"
@@ -8067,6 +8142,10 @@ msgstr "Поиск эффектов"
 #: crates/rustyveg-app/src/library.rs
 msgid "Search transitions"
 msgstr "Поиск переходов"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "Secondary"
+msgstr "Вторичная"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Secondary {number}"
@@ -8688,6 +8767,10 @@ msgstr "Соло: воспроизводится только эта дорож�
 msgid "Solo: only this track plays (the other video tracks are hidden); several tracks can be soloed"
 msgstr "Соло: воспроизводится только эта дорожка (остальные видеодорожки скрыты); в соло можно поставить несколько дорожек"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Sound"
+msgstr "Звук"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Sound effect"
 msgstr "Звуковой эффект"
@@ -8967,6 +9050,10 @@ msgstr "Стикер"
 #: crates/rveg-video/src/fx.rs
 msgid "Sticker text"
 msgstr "Текст-наклейка"
+
+#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/stabilize_ui.rs
+msgid "Stop"
+msgstr "Стоп"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Stop (back to the start point)"
@@ -10759,6 +10846,10 @@ msgstr "повреждённый проект: {error}"
 msgid "curl not found ({error})"
 msgstr "curl не найден ({error})"
 
+#: crates/rustyveg-app/src/looks_ui.rs
+msgid "custom"
+msgstr "пользовательский"
+
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-audio/src/source.rs
 msgid "dB"
 msgstr "дБ"
@@ -11020,8 +11111,8 @@ msgid "samples"
 msgstr "выб."
 
 #: crates/rustyveg-app/src/app.rs
-msgid "secondary layers and windows (placed in the preview), window tracking (Esc stops); ◧ before / after"
-msgstr "вторичные слои и окна (размещаются в окне просмотра), отслеживание окна (Esc — остановить); ◧ до / после"
+msgid "secondary layers and windows (placed in the preview), window tracking (Esc stops); before / after"
+msgstr "вторичные слои и окна (размещаются в окне просмотра), отслеживание окна (Esc — остановить); до / после"
 
 #: crates/rustyveg-app/src/gpu.rs
 msgid "shaders rejected by {name}: {error}"
@@ -11157,10 +11248,6 @@ msgid ""
 msgstr ""
 "использование: rustyveg-render [ПРОЕКТ.rveg] [--out ПАПКА] [--video]\n"
 "               rustyveg-render [ПРОЕКТ.rveg] --export ФИЛЬМ.mp4 [--codec h264|hevc|prores] [--crf N] [--from S] [--to S | --region]"
-
-#: crates/rustyveg-app/src/timeline.rs
-msgid "velocity"
-msgstr "скорость"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "very high"
@@ -11341,6 +11428,10 @@ msgstr[2] "{label}: {n} клипов, разница {before} → {after}. Пр�
 #: crates/rustyveg-app/src/dock.rs
 msgid "{layout}  (default)"
 msgstr "{layout}  (по умолчанию)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{name} (bypassed)"
+msgstr "{name} (в обходе)"
 
 #: crates/rustyveg-app/src/font_picker.rs
 msgid "{name} (not installed)"
@@ -11655,6 +11746,10 @@ msgstr[0] "{n} дорожка снята с соло{others}"
 msgstr[1] "{n} дорожки сняты с соло{others}"
 msgstr[2] "{n} дорожек снято с соло{others}"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{plugin} (unknown, ignored)"
+msgstr "{plugin} (неизвестен, пропущен)"
+
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "{point} of “{name}”: drag it. Double-click: back to its place"
 msgstr "{point} «{name}»: перетащите, чтобы переместить. Двойной щелчок: вернуть на место"
@@ -11706,10 +11801,6 @@ msgstr "{width}×{height} · {fps} кадр/с · кадр {frame}{state} · {ms
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{width}×{height} · {fps} fps · {rate} Hz"
 msgstr "{width}×{height} · {fps} кадр/с · {rate} Гц"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "‖ Parallel"
-msgstr "‖ Параллельно"
 
 #: crates/rveg-audio/src/wav.rs
 msgid "“data” chunk missing"
@@ -11868,111 +11959,8 @@ msgid "“{text}”: type a timecode (00:01:30:12) or seconds (90.5)"
 msgstr "«{text}»: введите тайм-код (00:01:30:12) или секунды (90,5)"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "• {name} (bypassed)"
-msgstr "• {name} (в обходе)"
-
-#: crates/rustyveg-app/src/inspector.rs
 msgid "−1: full left · 0: center · 1: full right"
 msgstr "−1: полностью влево · 0: центр · 1: полностью вправо"
-
-#: crates/rustyveg-app/src/gallery.rs
-msgid "≈ Match the clip"
-msgstr "≈ Согласовать клип"
-
-#: crates/rustyveg-app/src/gallery.rs
-msgid "≈ Match {n} clip"
-msgid_plural "≈ Match the {n} clips"
-msgstr[0] "≈ Согласовать {n} клип"
-msgstr[1] "≈ Согласовать {n} клипа"
-msgstr[2] "≈ Согласовать {n} клипов"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "⏱ Velocity"
-msgstr "⏱ Скорость"
-
-#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/stabilize_ui.rs
-msgid "■ Stop"
-msgstr "■ Стоп"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "◆ Point at cursor"
-msgstr "◆ Точка в позиции курсора"
-
-#: crates/rustyveg-app/src/color_ui.rs
-msgid "◧ Before / after"
-msgstr "◧ До / после"
-
-#: crates/rustyveg-app/src/gallery.rs
-msgid "◧ Compare"
-msgstr "◧ Сравнить"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "⚠ Offline: {error}"
-msgstr "⚠ Недоступно: {error}"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "⚠ {plugin} (unknown, ignored)"
-msgstr "⚠ {plugin} (неизвестен, пропущен)"
-
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "✔ Done: {frames} frames in {secs} s ({size} MB)"
-msgstr "✔ Готово: {frames} кадр. за {secs} с ({size} МБ)"
-
-#: crates/rustyveg-app/src/dock.rs
-msgid "⠿ Dock"
-msgstr "⠿ Закрепить"
-
-#: crates/rustyveg-app/src/update.rs
-msgid "⬆ Install Rustyveg {version}"
-msgstr "⬆ Установить Rustyveg {version}"
-
-#: crates/rustyveg-app/src/update.rs
-msgid "⬆ Rustyveg {version} available"
-msgstr "⬆ Доступен Rustyveg {version}"
-
-#: crates/rustyveg-app/src/sound_library.rs
-msgid "＋ Add a folder…"
-msgstr "＋ Добавить папку…"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "＋ Add effect"
-msgstr "＋ Добавить эффект"
-
-#: crates/rustyveg-app/src/color_ui.rs
-msgid "🎞 Clip"
-msgstr "🎞 Клип"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "🎲 Another variation"
-msgstr "🎲 Другой вариант"
-
-#: crates/rustyveg-app/src/gallery.rs
-msgid "📷 Capture preview"
-msgstr "📷 Захватить кадр"
-
-#: crates/rustyveg-app/src/color_ui.rs
-msgid "📷 Gallery"
-msgstr "📷 Галерея"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "🔊 Sound"
-msgstr "🔊 Звук"
-
-#: crates/rustyveg-app/src/media_ui.rs
-msgid "🔍 Search a media"
-msgstr "🔍 Найти медиафайл"
-
-#: crates/rustyveg-app/src/sound_library.rs
-msgid "🔍 Search a sound"
-msgstr "🔍 Найти звук"
-
-#: crates/rustyveg-app/src/audio_library.rs
-msgid "🔍 Search an effect or a preset"
-msgstr "🔍 Найти эффект или пресет"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "🥁 Beat"
-msgstr "🥁 Ритм"
 
 #: crates/rveg-video/src/blend.rs
 msgctxt "blend mode"

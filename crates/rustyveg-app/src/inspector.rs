@@ -19,11 +19,12 @@ use crate::app::{FxTarget, State, fps_label};
 use crate::color_ui::Pick;
 use crate::compositing_ui::{BlendTarget, blend_menu};
 use crate::dock::Tab;
+use crate::theme::{self, grid};
+use crate::icons;
 
 type Changed = Option<&'static str>;
 
 pub fn show(ui: &mut egui::Ui, st: &mut State) {
-    ui.add_space(4.0);
     let changed = if st.selection.len() == 1 {
         let id = st.selection[0];
         if edit::video_event(&st.doc.project, id).is_some() {
@@ -34,9 +35,9 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
             None
         }
     } else if st.selection.len() > 1 {
-        ui.heading(trn!("{n} event", "{n} events", st.selection.len()));
-        ui.label(tr!("Drag them together, split them (S), group them (G) or delete them (Delete)."));
-        ui.add_space(6.0);
+        theme::title(ui, icons::TRACKS, &trn!("{n} event", "{n} events", st.selection.len()), "");
+        ui.label(theme::note(tr!("Drag them together, split them (S), group them (G) or delete them (Delete).")));
+        ui.add_space(4.0);
         let ids = st.selection.clone();
         ui.horizontal(|ui| crate::rhythm::menu(ui, st, &ids));
         None
@@ -50,16 +51,6 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     if let Some(label) = changed {
         st.live(label);
     }
-}
-
-fn section(ui: &mut egui::Ui, title: &str) {
-    ui.add_space(8.0);
-    ui.label(RichText::new(title).strong().color(Color32::from_rgb(150, 170, 220)));
-    ui.separator();
-}
-
-fn grid(ui: &mut egui::Ui, id: &str, f: impl FnOnce(&mut egui::Ui)) {
-    egui::Grid::new(id).num_columns(2).spacing([10.0, 6.0]).show(ui, f);
 }
 
 /// Changes the value of an envelope at instant `t`: the single key of a fixed value, the key
@@ -105,12 +96,12 @@ fn float_value(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f3
         let Some(rate) = rate else { return };
         let has_key = env.keys().iter().any(|k| (k.time - t).0.abs() <= half_frame(rate).0);
         let n = env.keys().len();
-        let diamond = if n > 1 && has_key { "◆" } else { "◇" };
-        if ui.small_button(diamond).on_hover_text(tr!("Add a keyframe at the cursor (animate this setting)")).clicked() {
+        ui.spacing_mut().item_spacing.x = 2.0;
+        if theme::key(ui, n > 1 && has_key, tr!("Add a keyframe at the cursor (animate this setting)")).clicked() {
             edit::add_key_keeping_value(env, t);
             changed = true;
         }
-        if n > 1 && ui.small_button(format!("✕{n}")).on_hover_text(trn!("{n} keyframe — remove the animation (keep the current value)", "{n} keyframes — remove the animation (keep the current value)", n)).clicked() {
+        if n > 1 && theme::tool(ui, icons::CLOSE, trn!("{n} keyframe — remove the animation (keep the current value)", "{n} keyframes — remove the animation (keep the current value)", n)).clicked() {
             *env = Envelope::constant(v);
             changed = true;
         }
@@ -134,33 +125,37 @@ struct Eyedropper<'a> {
 /// [`params_ui`], then the settings `extra` that every plug-in of its kind has (the mix of a video
 /// effect). `rate`: `None` for settings that cannot be animated.
 fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: Option<FrameRate>, mut dropper: Option<Eyedropper>) -> bool {
-    let mut changed = false;
     let sections = rveg_video::fx::sections(info.id);
-    grid(ui, info.id, |ui| {
-        let mut folded = false;
-        for (k, spec) in info.params.iter().chain(extra).enumerate() {
-            // A section of the settings: its heading folds it (open while one of its settings is
-            // changed, until folded); the settings every plug-in has stay out of it.
-            if let Some((_, heading)) = sections.iter().find(|(first, _)| *first == spec.id) {
-                let end = sections.iter().filter_map(|(first, _)| info.params.iter().position(|s| s.id == *first)).filter(|&i| i > k).min().unwrap_or(info.params.len());
-                let used = info.params[k..end].iter().any(|s| values.get(s.id).is_some_and(|v| *v != s.default_value()));
-                let id = ui.make_persistent_id((info.id, *heading));
-                let open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(used);
-                let arrow = if open { "▾" } else { "▸" };
-                let head = ui.add(egui::Label::new(egui::RichText::new(format!("{arrow} {}", i18n::tr(heading))).strong()).sense(egui::Sense::click()));
-                if head.on_hover_text(tr!("Click to fold or unfold")).clicked() {
-                    ui.data_mut(|d| d.insert_temp(id, !open));
-                }
-                ui.end_row();
-                folded = !open;
-            }
-            if k == info.params.len() {
-                folded = false;
-            }
-            if folded {
-                continue;
-            }
-            ui.label(i18n::tr(spec.label));
+    // The settings, then those of each section, then those every plug-in has.
+    let starts: Vec<usize> = sections.iter().filter_map(|(first, _)| info.params.iter().position(|s| s.id == *first)).collect();
+    let mut parts: Vec<(Option<&'static str>, Vec<&rveg_core::ParamSpec>)> = vec![(None, info.params[..starts.iter().copied().min().unwrap_or(info.params.len())].iter().collect())];
+    for (&start, (_, heading)) in starts.iter().zip(sections) {
+        let end = starts.iter().copied().filter(|&i| i > start).min().unwrap_or(info.params.len());
+        parts.push((Some(*heading), info.params[start..end].iter().collect()));
+    }
+    let last = if sections.is_empty() { &mut parts[0].1 } else {
+        parts.push((None, Vec::new()));
+        &mut parts.last_mut().expect("a part").1
+    };
+    last.extend(extra);
+    let mut changed = false;
+    for (k, (heading, specs)) in parts.into_iter().enumerate() {
+        // A section is open while one of its settings is changed, until folded.
+        let used = specs.iter().any(|s| values.get(s.id).is_some_and(|v| *v != s.default_value()));
+        if specs.is_empty() || heading.is_some_and(|h| !theme::subfold(ui, (info.id, h), i18n::tr(h), used)) {
+            continue;
+        }
+        changed |= specs_ui(ui, (info.id, k), &specs, values, t, rate, &mut dropper);
+    }
+    changed
+}
+
+/// The rows of a few settings of the plug-in `id`.
+fn specs_ui(ui: &mut egui::Ui, id: (&'static str, usize), specs: &[&rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: Option<FrameRate>, dropper: &mut Option<Eyedropper>) -> bool {
+    let mut changed = false;
+    grid(ui, &format!("{}/{}", id.0, id.1), |ui| {
+        for spec in specs {
+            theme::name(ui, i18n::tr(spec.label));
             // We work on a copy: displaying a setting never modifies the project (a missing
             // or corrupted value equals the default; it is only written if the user changes it).
             let stored = values.get(spec.id);
@@ -184,7 +179,7 @@ fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::Para
                         if let Some(d) = dropper.as_mut() {
                             let me = Pick::FxColor { target: d.target, index: d.index, param: spec.id };
                             let on = *d.pick == Some(me);
-                            if ui.selectable_label(on, tr!("Eyedropper")).on_hover_text(tr!("Then click the color to take in the preview, which shows the picture entering this effect meanwhile")).clicked() {
+                            if theme::toggle(ui, icons::PIPETTE, on, format!("{}\n{}", tr!("Eyedropper"), tr!("Then click the color to take in the preview, which shows the picture entering this effect meanwhile"))).clicked() {
                                 *d.pick = if on { None } else { Some(me) };
                             }
                         }
@@ -192,14 +187,14 @@ fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::Para
                 }
                 (ParamKind::Choice { options, .. }, ParamValue::Choice(i)) => {
                     let current = i18n::tr(options.get(*i as usize).copied().unwrap_or("?"));
-                    egui::ComboBox::from_id_salt((info.id, spec.id)).selected_text(current).show_ui(ui, |ui| {
+                    theme::combo((id.0, spec.id)).selected_text(current).show_ui(ui, |ui| {
                         for (k, o) in options.iter().enumerate() {
                             changed |= ui.selectable_value(i, k as u32, i18n::tr(o)).changed();
                         }
                     });
                 }
-                (ParamKind::Text { .. }, ParamValue::Text(s)) => changed |= ui.add(egui::TextEdit::multiline(s).desired_rows(2).desired_width(180.0)).changed(),
-                (ParamKind::Font { .. }, ParamValue::Text(s)) => changed |= crate::font_picker::pick(ui, (info.id, spec.id), s),
+                (ParamKind::Text { .. }, ParamValue::Text(s)) => changed |= ui.add(egui::TextEdit::multiline(s).desired_rows(2).desired_width(f32::INFINITY)).changed(),
+                (ParamKind::Font { .. }, ParamValue::Text(s)) => changed |= crate::font_picker::pick(ui, (id.0, spec.id), s),
                 _ => {}
             }
             if changed {
@@ -252,8 +247,8 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
     for (i, fx) in chain.iter_mut().enumerate() {
         let Some(info) = registry.info(&fx.plugin) else {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(tr!("⚠ {plugin} (unknown, ignored)", plugin = fx.plugin)).color(Color32::from_rgb(240, 150, 100)));
-                if ui.small_button("✕").clicked() {
+                ui.label(theme::warning(tr!("{plugin} (unknown, ignored)", plugin = fx.plugin)));
+                if theme::tool(ui, icons::CLOSE, tr!("Remove")).clicked() {
                     action = Some((i, 0));
                 }
             });
@@ -261,10 +256,15 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
         };
         ui.push_id((salt, i), |ui| {
             // Each effect folds away (its settings), as in the other editors' effect controls.
-            let open = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), ui.make_persistent_id("open"), true);
-            let header = open.show_header(ui, |ui| {
+            let open_id = ui.make_persistent_id("open");
+            let was_open = ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(true);
+            let mut open = was_open;
+            theme::heading(ui, false, |ui| {
+                open ^= theme::tool(ui, if open { icons::CHEVRON_DOWN } else { icons::CHEVRON_RIGHT }, tr!("Click to fold or unfold")).clicked();
                 changed |= ui.checkbox(&mut fx.enabled, "").on_hover_text(tr!("Enable / bypass")).changed();
-                let name = ui.add(egui::Label::new(RichText::new(i18n::tr(info.name)).strong()).sense(egui::Sense::click()));
+                let text = theme::strong(i18n::tr(info.name));
+                let name = theme::heading_name(ui, if fx.enabled { text } else { text.color(theme::FAINT) }, 4);
+                open ^= name.clicked();
                 let name = if video { name.on_hover_text(tr!("Right-click: copy it, save it as a preset")) } else { name };
                 if let Some(tools) = tools.as_mut() {
                     name.context_menu(|ui| {
@@ -281,23 +281,26 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                     });
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("✕").on_hover_text(tr!("Remove")).clicked() {
+                    if theme::tool(ui, icons::CLOSE, tr!("Remove")).clicked() {
                         action = Some((i, 0));
                     }
-                    if ui.small_button("↓").on_hover_text(tr!("Later in the chain")).clicked() {
+                    if theme::tool(ui, icons::ARROW_DOWN, tr!("Later in the chain")).clicked() {
                         action = Some((i, 1));
                     }
-                    if ui.small_button("↑").on_hover_text(tr!("Earlier in the chain")).clicked() {
+                    if theme::tool(ui, icons::ARROW_UP, tr!("Earlier in the chain")).clicked() {
                         action = Some((i, -1));
                     }
                     let defaults = rveg_core::params::defaults(info.params);
-                    if ui.add_enabled(fx.params != defaults, egui::Button::new("↺").small()).on_hover_text(tr!("Back to the default settings")).clicked() {
+                    if theme::tool_if(ui, fx.params != defaults, icons::RESET, false, tr!("Back to the default settings")).clicked() {
                         fx.params = defaults;
                         changed = true;
                     }
                 });
             });
-            header.body(|ui| {
+            if open != was_open {
+                ui.data_mut(|d| d.insert_temp(open_id, open));
+            }
+            if open {
                 if video {
                     let dropper = tools.as_mut().map(|tools| Eyedropper { pick: &mut *tools.pick, target: tools.target, index: i });
                     changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, Some(rate), dropper);
@@ -307,8 +310,8 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                 } else if !info.params.is_empty() {
                     changed |= params_ui(ui, info, &mut fx.params, t, rate);
                 }
-            });
-            ui.add_space(4.0);
+                ui.add_space(4.0);
+            }
         });
     }
     if let Some((i, a)) = action {
@@ -328,8 +331,9 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
         }
         changed = true;
     }
+    ui.add_space(3.0);
     ui.horizontal_wrapped(|ui| {
-        ui.menu_button(tr!("＋ Add effect"), |ui| {
+        ui.menu_button(icons::with(icons::PLUS, tr!("Add effect")), |ui| {
             for info in infos {
                 if ui.button(format!("{}  ·  {}", i18n::tr(info.name), i18n::tr(info.category))).clicked() {
                     chain.push(PluginRef::with_defaults(info));
@@ -380,29 +384,25 @@ fn mask_ui(ui: &mut egui::Ui, tools: &mut ChainTools, fx: &mut PluginRef, i: usi
     let target = tools.target;
     let active = tools.mask.is_some_and(|m| m.0 == target && m.1 == i);
     let mut changed = false;
-    egui::CollapsingHeader::new(RichText::new(title).color(Color32::from_rgb(150, 170, 220)))
-        .id_salt(("masque", i))
-        .open((active && !fx.mask.is_empty()).then_some(true))
-        .default_open(!fx.mask.is_empty())
-        .show(ui, |ui| {
-            ui.label(RichText::new(tr!("The effect shows only inside the windows (they add up), or outside when inverted. Blur a face, brighten a sky, follow an object with tracking.")).size(11.0).color(Color32::GRAY));
-            let mut selected = if active { tools.mask.map(|m| m.2) } else { None };
-            let before = selected;
-            let track = match target {
-                FxTarget::Event(id) if i < tools.framed_from => Ok((id, crate::tracker::WindowHost::Fx(i), tools.start)),
-                FxTarget::Event(_) => Err(tr!("Motion tracking: on the effects that come before the framed picture (drop shadow, stroke).").to_owned()),
-                _ => Err(tr!("Motion tracking: on the effects of a clip.").to_owned()),
+    if theme::subfold(ui, ("mask", target, i, n > 0), &title, n > 0) {
+        ui.label(theme::note(tr!("The effect shows only inside the windows (they add up), or outside when inverted. Blur a face, brighten a sky, follow an object with tracking.")));
+        let mut selected = if active { tools.mask.map(|m| m.2) } else { None };
+        let before = selected;
+        let track = match target {
+            FxTarget::Event(id) if i < tools.framed_from => Ok((id, crate::tracker::WindowHost::Fx(i), tools.start)),
+            FxTarget::Event(_) => Err(tr!("Motion tracking: on the effects that come before the framed picture (drop shadow, stroke).").to_owned()),
+            _ => Err(tr!("Motion tracking: on the effects of a clip.").to_owned()),
+        };
+        let mut cx = crate::layers_ui::WindowsCx { selected: &mut selected, first_by_default: active, tracking: &mut *tools.tracking, track, effect: true };
+        changed = crate::layers_ui::windows_list(ui, &mut cx, &mut fx.mask, t, rate).is_some();
+        if selected != before {
+            *tools.mask = match selected {
+                Some(w) => Some((target, i, w)),
+                None if !fx.mask.is_empty() => Some((target, i, 0)),
+                None => None,
             };
-            let mut cx = crate::layers_ui::WindowsCx { selected: &mut selected, first_by_default: active, tracking: &mut *tools.tracking, track, effect: true };
-            changed = crate::layers_ui::windows_list(ui, &mut cx, &mut fx.mask, t, rate).is_some();
-            if selected != before {
-                *tools.mask = match selected {
-                    Some(w) => Some((target, i, w)),
-                    None if !fx.mask.is_empty() => Some((target, i, 0)),
-                    None => None,
-                };
-            }
-        });
+        }
+    }
     changed
 }
 
@@ -411,7 +411,7 @@ fn mask_ui(ui: &mut egui::Ui, tools: &mut ChainTools, fx: &mut PluginRef, i: usi
 fn fade_ui(ui: &mut egui::Ui, label: &str, fade: &mut Fade, max: Time, salt: &str, (audio, fade_in): (bool, bool)) -> bool {
     let mut changed = false;
     let mut curve = fade.curve_or_default(audio, fade_in);
-    ui.label(label);
+    theme::name(ui, label);
     ui.horizontal(|ui| {
         let mut s = fade.length.seconds();
         if ui.add(egui::DragValue::new(&mut s).range(0.0..=max.seconds()).speed(0.01).suffix(" s").fixed_decimals(2)).changed() {
@@ -430,7 +430,7 @@ fn fade_ui(ui: &mut egui::Ui, label: &str, fade: &mut Fade, max: Time, salt: &st
 
 fn curve_combo(ui: &mut egui::Ui, curve: &mut Curve, salt: &str) -> bool {
     let mut changed = false;
-    egui::ComboBox::from_id_salt(salt).width(90.0).selected_text(curve.label()).show_ui(ui, |ui| {
+    theme::combo(salt).width(90.0).selected_text(curve.label()).show_ui(ui, |ui| {
         for c in Curve::ALL {
             changed |= ui.selectable_value(curve, c, c.label()).changed();
         }
@@ -444,7 +444,7 @@ fn curve_combo(ui: &mut egui::Ui, curve: &mut Curve, salt: &str) -> bool {
 fn transition_choice(ui: &mut egui::Ui, registry: &Registry, salt: &str, current: Option<&PluginRef>, none: &str) -> Option<Option<PluginRef>> {
     let text = current.map_or(none, |r| registry.info(&r.plugin).map_or("?", |i| i18n::tr(i.name)));
     let mut choice = None;
-    egui::ComboBox::from_id_salt(salt).selected_text(text).height(520.0).show_ui(ui, |ui| {
+    theme::combo(salt).selected_text(text).height(520.0).show_ui(ui, |ui| {
         if ui.selectable_label(current.is_none(), none).clicked() && current.is_some() {
             choice = Some(None);
         }
@@ -453,7 +453,7 @@ fn transition_choice(ui: &mut egui::Ui, registry: &Registry, salt: &str, current
             let info = t.info();
             if info.category != category {
                 category = info.category;
-                ui.label(RichText::new(i18n::tr(category)).small().color(Color32::from_rgb(150, 170, 220)));
+                ui.label(theme::note(i18n::tr(category)));
             }
             let selected = current.is_some_and(|r| r.plugin == info.id);
             if ui.selectable_label(selected, format!("   {}", i18n::tr(info.name))).clicked() && !selected {
@@ -484,7 +484,7 @@ fn progress_combo(ui: &mut egui::Ui, curve: &mut Curve, keys: &mut Vec<ProgressK
         (false, None) => tr!("Custom"),
     };
     let mut changed = false;
-    egui::ComboBox::from_id_salt("progression").width(150.0).selected_text(text).show_ui(ui, |ui| {
+    theme::combo("progression").width(150.0).selected_text(text).show_ui(ui, |ui| {
         for c in Curve::ALL {
             if ui.selectable_label(keys.is_empty() && *curve == c, c.label()).clicked() {
                 *curve = c;
@@ -580,7 +580,7 @@ fn progress_graph(ui: &mut egui::Ui, curve: &mut Curve, keys: &mut Vec<ProgressK
 
     // Drawing: grid, the progress, its points.
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 3.0, Color32::from_rgb(28, 30, 36));
+    painter.rect_filled(rect, theme::ROUND, theme::FIELD);
     for k in 1..4 {
         let u = k as f32 / 4.0;
         painter.hline(inner.x_range(), screen(0.0, u).y, Stroke::new(1.0, Color32::from_white_alpha(14)));
@@ -588,13 +588,13 @@ fn progress_graph(ui: &mut egui::Ui, curve: &mut Curve, keys: &mut Vec<ProgressK
     }
     painter.rect_stroke(inner, 0.0, Stroke::new(1.0, Color32::from_white_alpha(30)), egui::StrokeKind::Middle);
     let line: Vec<Pos2> = (0..=120).map(|k| k as f32 / 120.0).map(|x| screen(x, progress_at(*curve, keys, x as f64))).collect();
-    painter.add(egui::Shape::line(line, Stroke::new(2.0, Color32::from_rgb(255, 214, 96))));
+    painter.add(egui::Shape::line(line, Stroke::new(2.0, theme::MARK)));
     let hovered = resp.hover_pos().and_then(|p| hit(keys, p));
     for (i, (x, y)) in points(keys).into_iter().enumerate() {
         let fixed = i == 0 || i == keys.len() + 1;
         let hot = hovered == Some(i) || dragged == Some(i);
         let r = egui::Rect::from_center_size(screen(x, y), vec2(if hot { 9.0 } else { 7.0 }, if hot { 9.0 } else { 7.0 }));
-        let fill = if fixed { Color32::from_rgb(150, 150, 160) } else if hot { Color32::WHITE } else { Color32::from_rgb(255, 214, 96) };
+        let fill = if fixed { theme::DIM } else if hot { theme::BRIGHT } else { theme::MARK };
         painter.rect_filled(r, 1.0, fill);
         painter.rect_stroke(r, 1.0, Stroke::new(1.0, Color32::BLACK), egui::StrokeKind::Outside);
     }
@@ -606,7 +606,7 @@ fn progress_graph(ui: &mut egui::Ui, curve: &mut Curve, keys: &mut Vec<ProgressK
         // The progress under the mouse, as a percentage.
         let x = graph(p).0.clamp(0.0, 1.0);
         let text = tr!("{value}%", value = format!("{:.0}", progress_at(*curve, keys, x as f64) * 100.0));
-        painter.text(rect.right_top() + vec2(-6.0, 4.0), egui::Align2::RIGHT_TOP, text, egui::FontId::proportional(10.5), Color32::from_white_alpha(150));
+        painter.text(rect.right_top() + vec2(-6.0, 4.0), egui::Align2::RIGHT_TOP, text, theme::font(theme::TINY), theme::DIM);
     }
     changed
 }
@@ -649,209 +649,214 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let e = edit::video_event_mut(&mut st.doc.project, id)?;
     let local = (cursor - e.start).max(Time::ZERO).min(e.length);
 
-    ui.heading(format!("🎞 {media_name}"));
-    ui.label(RichText::new(tr!("Video event")).color(Color32::GRAY));
-    section(ui, tr!("Time"));
-    grid(ui, "temps_v", |ui| {
-        ui.label(tr!("Start"));
-        ui.label(rate.timecode(e.start));
-        ui.end_row();
-        ui.label(tr!("Length"));
-        ui.label(rate.timecode(e.length));
-        ui.end_row();
-        ui.label(tr!("Playback rate"));
-        ui.horizontal(|ui| {
-            if ui.add(egui::DragValue::new(&mut e.playback_rate).range(edit::MIN_RATE..=edit::MAX_RATE).speed(0.01).prefix("×").fixed_decimals(3)).on_hover_text(tr!("Ctrl+drag the right edge of the event to change the playback rate too")).changed() {
-                changed = Some(n_("Playback rate"));
-            }
-            if (e.playback_rate - 1.0).abs() > 1e-9 && ui.small_button("×1").clicked() {
-                e.playback_rate = 1.0;
-                changed = Some(n_("Playback rate"));
-            }
-        });
-        ui.end_row();
-        ui.label(tr!("Resample")).on_hover_text(tr!("When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"));
-        egui::ComboBox::from_id_salt("resample").selected_text(resample_name(e.resample)).show_ui(ui, |ui| {
-            for (mode, hint) in RESAMPLES {
-                if ui.selectable_value(&mut e.resample, mode, resample_name(mode)).on_hover_text(i18n::tr(hint)).changed() {
-                    changed = Some(n_("Resample"));
+    theme::title(ui, icons::FILM, &media_name, tr!("Video event"));
+    if theme::fold(ui, "time", tr!("Time"), None, true) {
+        grid(ui, "temps_v", |ui| {
+            theme::name(ui, tr!("Start"));
+            ui.label(rate.timecode(e.start));
+            ui.end_row();
+            theme::name(ui, tr!("Length"));
+            ui.label(rate.timecode(e.length));
+            ui.end_row();
+            theme::name(ui, tr!("Playback rate"));
+            ui.horizontal(|ui| {
+                if ui.add(egui::DragValue::new(&mut e.playback_rate).range(edit::MIN_RATE..=edit::MAX_RATE).speed(0.01).prefix("×").fixed_decimals(3)).on_hover_text(tr!("Ctrl+drag the right edge of the event to change the playback rate too")).changed() {
+                    changed = Some(n_("Playback rate"));
                 }
+                if (e.playback_rate - 1.0).abs() > 1e-9 && ui.small_button("×1").clicked() {
+                    e.playback_rate = 1.0;
+                    changed = Some(n_("Playback rate"));
+                }
+            });
+            ui.end_row();
+            theme::name(ui, tr!("Resample")).on_hover_text(tr!("When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"));
+            theme::combo("resample").selected_text(resample_name(e.resample)).show_ui(ui, |ui| {
+                for (mode, hint) in RESAMPLES {
+                    if ui.selectable_value(&mut e.resample, mode, resample_name(mode)).on_hover_text(i18n::tr(hint)).changed() {
+                        changed = Some(n_("Resample"));
+                    }
+                }
+            });
+            ui.end_row();
+            theme::name(ui, tr!("Loop"));
+            if ui.checkbox(&mut e.loop_media, tr!("Loop media")).changed() {
+                changed = Some(n_("Loop"));
             }
+            ui.end_row();
         });
-        ui.end_row();
-        ui.label(tr!("Loop"));
-        if ui.checkbox(&mut e.loop_media, tr!("Loop media")).changed() {
-            changed = Some(n_("Loop"));
-        }
-        ui.end_row();
-    });
+    }
 
     // ---- Velocity ----
-    section(ui, tr!("⏱ Velocity"));
-    match &mut e.velocity {
-        None => {
-            ui.label(tr!("Speed up, slow down, freeze or reverse time in the event (−100% to 1000%)."));
-            ui.horizontal_wrapped(|ui| {
-                if ui.button(tr!("Add envelope")).clicked() {
-                    e.velocity = Some(Envelope::constant(1.0));
-                    changed = Some(n_("Velocity envelope"));
-                }
-                if ui.button(tr!("Ramp 100 → 25%")).clicked() {
-                    e.velocity = Some(Envelope::ramp(local, 1.0, local + Time::from_seconds(0.5), 0.25, Curve::Smooth));
-                    changed = Some(n_("Velocity envelope"));
-                }
-                if ui.button(tr!("Freeze frame")).clicked() {
-                    e.velocity = Some(Envelope::constant(1.0).key(local, 1.0, Curve::Hold).key(local + rate.frame_duration(), 0.0, Curve::Linear));
-                    changed = Some(n_("Velocity envelope"));
-                }
-            });
-        }
-        Some(env) => {
-            ui.label(RichText::new(tr!("On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve.")).size(11.5).color(Color32::GRAY));
-            let mut remove = None;
-            // A ramp on the beat has dozens of points: the list then waits to be asked for.
-            let n = env.keys().len();
-            let list = egui::CollapsingHeader::new(trn!("{n} point", "{n} points", n)).id_salt(("velocity_points", n > 8)).default_open(n <= 8);
-            list.show(ui, |ui| egui::Grid::new("velocite").num_columns(4).spacing([6.0, 4.0]).show(ui, |ui| {
-                let keys: Vec<Keyframe<f64>> = env.keys().to_vec();
-                for (i, k) in keys.iter().enumerate() {
-                    ui.label(RichText::new(rate.timecode(k.time)).monospace().size(11.5));
-                    let mut pct = k.value * 100.0;
-                    if ui.add(egui::DragValue::new(&mut pct).range(-100.0..=1000.0).speed(1.0).suffix(i18n::trc("unit suffix", "%")).fixed_decimals(0)).changed() {
-                        env.move_key(i, k.time, pct / 100.0);
-                        changed = Some(n_("Velocity"));
+    let velocity = e.velocity.as_ref().map(|v| trn!("{n} point", "{n} points", v.keys().len()));
+    if theme::fold(ui, "velocity", &icons::with(icons::SPEED, tr!("Velocity")), velocity.as_deref(), true) {
+        match &mut e.velocity {
+            None => {
+                ui.label(theme::note(tr!("Speed up, slow down, freeze or reverse time in the event (−100% to 1000%).")));
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button(tr!("Add envelope")).clicked() {
+                        e.velocity = Some(Envelope::constant(1.0));
+                        changed = Some(n_("Velocity envelope"));
                     }
-                    let mut c = k.curve;
-                    if curve_combo(ui, &mut c, &format!("courbe_v{i}")) {
-                        env.set_curve(i, c);
-                        changed = Some(n_("Velocity"));
+                    if ui.button(tr!("Ramp 100 → 25%")).clicked() {
+                        e.velocity = Some(Envelope::ramp(local, 1.0, local + Time::from_seconds(0.5), 0.25, Curve::Smooth));
+                        changed = Some(n_("Velocity envelope"));
                     }
-                    if keys.len() > 1 && ui.small_button("✕").clicked() {
-                        remove = Some(i);
+                    if ui.button(tr!("Freeze frame")).clicked() {
+                        e.velocity = Some(Envelope::constant(1.0).key(local, 1.0, Curve::Hold).key(local + rate.frame_duration(), 0.0, Curve::Linear));
+                        changed = Some(n_("Velocity envelope"));
                     }
-                    ui.end_row();
-                }
-            }));
-            if let Some(i) = remove {
-                env.remove(i);
-                changed = Some(n_("Velocity"));
+                });
             }
-            ui.horizontal(|ui| {
-                if ui.button(tr!("◆ Point at cursor")).clicked() {
-                    edit::add_key_keeping_value(env, local);
+            Some(env) => {
+                ui.label(theme::note(tr!("On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve.")));
+                let mut remove = None;
+                // A ramp on the beat has dozens of points: the list then waits to be asked for.
+                let n = env.keys().len();
+                let list = n <= 8 || theme::subfold(ui, "velocity points", &trn!("{n} point", "{n} points", n), false);
+                list.then(|| egui::Grid::new("velocite").num_columns(4).spacing([6.0, 4.0]).show(ui, |ui| {
+                    let keys: Vec<Keyframe<f64>> = env.keys().to_vec();
+                    for (i, k) in keys.iter().enumerate() {
+                        ui.label(RichText::new(rate.timecode(k.time)).monospace().color(theme::DIM));
+                        let mut pct = k.value * 100.0;
+                        if ui.add(egui::DragValue::new(&mut pct).range(-100.0..=1000.0).speed(1.0).suffix(i18n::trc("unit suffix", "%")).fixed_decimals(0)).changed() {
+                            env.move_key(i, k.time, pct / 100.0);
+                            changed = Some(n_("Velocity"));
+                        }
+                        let mut c = k.curve;
+                        if curve_combo(ui, &mut c, &format!("courbe_v{i}")) {
+                            env.set_curve(i, c);
+                            changed = Some(n_("Velocity"));
+                        }
+                        if keys.len() > 1 && theme::tool(ui, icons::CLOSE, tr!("Remove")).clicked() {
+                            remove = Some(i);
+                        }
+                        ui.end_row();
+                    }
+                }));
+                if let Some(i) = remove {
+                    env.remove(i);
                     changed = Some(n_("Velocity"));
                 }
-                if ui.button(tr!("Remove envelope")).clicked() {
-                    changed = Some(n_("Remove velocity"));
+                ui.horizontal(|ui| {
+                    if ui.button(icons::with(icons::KEY, tr!("Point at cursor"))).clicked() {
+                        edit::add_key_keeping_value(env, local);
+                        changed = Some(n_("Velocity"));
+                    }
+                    if ui.button(tr!("Remove envelope")).clicked() {
+                        changed = Some(n_("Remove velocity"));
+                    }
+                });
+                if changed == Some(n_("Remove velocity")) {
+                    e.velocity = None;
                 }
-            });
-            if changed == Some(n_("Remove velocity")) {
-                e.velocity = None;
             }
         }
     }
     let mut ramp = None;
-    egui::CollapsingHeader::new(tr!("Ready-made ramps")).id_salt("ramps").default_open(true).show(ui, |ui| {
+    if theme::fold(ui, "ramps", tr!("Ready-made ramps"), None, true) {
         let (ask, c) = crate::rhythm::ramps_section(ui, &mut st.rhythm, e, beat, &music);
         ramp = Some(ask);
         changed = c.or(changed);
-    });
+    }
 
     // ---- Stabilization ----
-    section(ui, tr!("Stabilization"));
-    if let Some(c) = crate::stabilize_ui::section(ui, &mut st.stabilizing, e) {
-        changed = Some(c);
+    if theme::fold(ui, "stabilization", tr!("Stabilization"), None, true) {
+        if let Some(c) = crate::stabilize_ui::section(ui, &mut st.stabilizing, e) {
+            changed = Some(c);
+        }
     }
 
     // ---- Pan/Crop ----
-    section(ui, tr!("Pan/Crop"));
-    ui.horizontal(|ui| {
-        if ui.button(tr!("Open Pan/Crop…")).clicked() {
-            open_pancrop = true;
-        }
-        match &e.pan_crop {
-            Some(pc) => {
-                ui.label(trn!("{n} keyframe", "{n} keyframes", pc.frame.keys().len()));
-                if ui.small_button(tr!("Reset")).clicked() {
-                    e.pan_crop = None;
-                    changed = Some(n_("Pan/Crop"));
+    if theme::fold(ui, "pan/crop", tr!("Pan/Crop"), None, true) {
+        ui.horizontal(|ui| {
+            if ui.button(tr!("Open Pan/Crop…")).clicked() {
+                open_pancrop = true;
+            }
+            match &e.pan_crop {
+                Some(pc) => {
+                    ui.label(theme::note(trn!("{n} keyframe", "{n} keyframes", pc.frame.keys().len())));
+                    if ui.small_button(tr!("Reset")).clicked() {
+                        e.pan_crop = None;
+                        changed = Some(n_("Pan/Crop"));
+                    }
                 }
-            }
-            None => {
-                ui.label(RichText::new(tr!("default")).color(Color32::GRAY));
-            }
-        }
-    });
-
-    // ---- Compositing ----
-    section(ui, tr!("Compositing"));
-    grid(ui, "compo_v", |ui| {
-        ui.label(tr!("Opacity"));
-        if float_env(ui, &mut e.opacity, (0.0, 1.0, 0.0), "", local, rate) {
-            changed = Some(n_("Opacity"));
-        }
-        ui.end_row();
-        ui.label(tr!("Blend mode")).on_hover_text(tr!("How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"));
-        if blend_menu(ui, "blend_v", &mut e.blend, BlendTarget::Event(id), &mut st.blend_hover) {
-            changed = Some(n_("Compositing mode"));
-        }
-        ui.end_row();
-    });
-
-    // ---- Fades ----
-    section(ui, tr!("Fades"));
-    grid(ui, "fondus_v", |ui| {
-        let max = e.length;
-        if fade_ui(ui, i18n::trc("fade", "In"), &mut e.fade_in, max, "fi_v", (false, true)) || fade_ui(ui, i18n::trc("fade", "Out"), &mut e.fade_out, max, "fo_v", (false, false)) {
-            changed = Some(n_("Fade"));
-        }
-        // A fade can play a transition, from nothing (the tracks below, or black) or to it.
-        for fade_in in [true, false] {
-            ui.label(if fade_in { tr!("From black") } else { tr!("To black") })
-                .on_hover_text(tr!("Transition played by the fade, from or to the tracks below (black if there are none). Overlaps keep their own transition"));
-            let salt = if fade_in { "tr_fi" } else { "tr_fo" };
-            if let Some(choice) = transition_choice(ui, &rt.registry, salt, e.fade_transition(fade_in), tr!("Plain fade")) {
-                // A transition needs a fade to play in: one of the library's length (at most half
-                // the clip) if there is none.
-                let f = rate.frame_duration().0.max(1);
-                let room = Time(transition_length.0.min(e.length.0 / 2) / f * f);
-                let fade = if fade_in { &mut e.fade_in } else { &mut e.fade_out };
-                if choice.is_some() && fade.is_none() {
-                    *fade = Fade::new(room, Fade::default_curve(false, fade_in));
+                None => {
+                    ui.label(theme::note(tr!("default")));
                 }
-                *e.fade_transition_mut(fade_in) = choice;
-                changed = Some(n_("Fade"));
-            }
-            ui.end_row();
-        }
-    });
-    for fade_in in [true, false] {
-        let Some(tr) = e.fade_transition_mut(fade_in).as_mut() else { continue };
-        let Some(info) = rt.registry.info(&tr.plugin) else { continue };
-        let title = if fade_in { tr!("{name}, from black", name = i18n::tr(info.name)) } else { tr!("{name}, to black", name = i18n::tr(info.name)) };
-        egui::CollapsingHeader::new(title).id_salt(("fade transition", fade_in)).show(ui, |ui| {
-            if params_ui(ui, info, &mut tr.params, local, rate) {
-                changed = Some(n_("Fade"));
             }
         });
     }
 
+    // ---- Compositing ----
+    if theme::fold(ui, "compositing", tr!("Compositing"), None, true) {
+        grid(ui, "compo_v", |ui| {
+            theme::name(ui, tr!("Opacity"));
+            if float_env(ui, &mut e.opacity, (0.0, 1.0, 0.0), "", local, rate) {
+                changed = Some(n_("Opacity"));
+            }
+            ui.end_row();
+            theme::name(ui, tr!("Blend mode")).on_hover_text(tr!("How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"));
+            if blend_menu(ui, "blend_v", &mut e.blend, BlendTarget::Event(id), &mut st.blend_hover) {
+                changed = Some(n_("Compositing mode"));
+            }
+            ui.end_row();
+        });
+    }
+
+    // ---- Fades ----
+    if theme::fold(ui, "fades", tr!("Fades"), None, true) {
+        grid(ui, "fondus_v", |ui| {
+            let max = e.length;
+            if fade_ui(ui, i18n::trc("fade", "In"), &mut e.fade_in, max, "fi_v", (false, true)) || fade_ui(ui, i18n::trc("fade", "Out"), &mut e.fade_out, max, "fo_v", (false, false)) {
+                changed = Some(n_("Fade"));
+            }
+            // A fade can play a transition, from nothing (the tracks below, or black) or to it.
+            for fade_in in [true, false] {
+                theme::name(ui, if fade_in { tr!("From black") } else { tr!("To black") })
+                    .on_hover_text(tr!("Transition played by the fade, from or to the tracks below (black if there are none). Overlaps keep their own transition"));
+                let salt = if fade_in { "tr_fi" } else { "tr_fo" };
+                if let Some(choice) = transition_choice(ui, &rt.registry, salt, e.fade_transition(fade_in), tr!("Plain fade")) {
+                    // A transition needs a fade to play in: one of the library's length (at most half
+                    // the clip) if there is none.
+                    let f = rate.frame_duration().0.max(1);
+                    let room = Time(transition_length.0.min(e.length.0 / 2) / f * f);
+                    let fade = if fade_in { &mut e.fade_in } else { &mut e.fade_out };
+                    if choice.is_some() && fade.is_none() {
+                        *fade = Fade::new(room, Fade::default_curve(false, fade_in));
+                    }
+                    *e.fade_transition_mut(fade_in) = choice;
+                    changed = Some(n_("Fade"));
+                }
+                ui.end_row();
+            }
+        });
+        for fade_in in [true, false] {
+            let Some(tr) = e.fade_transition_mut(fade_in).as_mut() else { continue };
+            let Some(info) = rt.registry.info(&tr.plugin) else { continue };
+            let title = if fade_in { tr!("{name}, from black", name = i18n::tr(info.name)) } else { tr!("{name}, to black", name = i18n::tr(info.name)) };
+            if theme::subfold(ui, ("fade transition", fade_in), &title, false) && params_ui(ui, info, &mut tr.params, local, rate) {
+                changed = Some(n_("Fade"));
+            }
+        }
+    }
+
     // ---- Transition ----
     let mut request: Option<TransitionRequest> = None;
-    if let Some((outgoing, overlap)) = previous_overlap {
-        section(ui, tr!("Transition (with the previous event)"));
+    if let Some((outgoing, overlap)) = previous_overlap
+        && theme::fold(ui, "transition", tr!("Transition (with the previous event)"), None, true)
+    {
         ui.horizontal(|ui| {
             // Grouped as in the library.
             if let Some(choice) = transition_choice(ui, &rt.registry, "transition", e.transition.as_ref(), tr!("Crossfade")) {
                 e.transition = choice;
                 changed = Some(n_("Transition"));
             }
-            if ui.button(format!("▶ {}", tr!("Preview"))).on_hover_text(tr!("Play the transition, with half a second before and after")).clicked() {
+            if ui.button(icons::with(icons::PLAY, tr!("Preview"))).on_hover_text(tr!("Play the transition, with half a second before and after")).clicked() {
                 request = Some(TransitionRequest::Preview(e.start, e.start + overlap));
             }
         });
         grid(ui, "transition_time", |ui| {
-            ui.label(tr!("Duration"));
+            theme::name(ui, tr!("Duration"));
             ui.horizontal(|ui| {
                 let mut seconds = overlap.seconds();
                 let frame = rate.frame_duration().seconds();
@@ -859,10 +864,10 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
                 if ui.add(drag).on_hover_text(tr!("Both clips get longer or shorter around the middle of the transition, with their own pictures; the rest of the timeline does not move")).changed() {
                     request = Some(TransitionRequest::Resize(outgoing, Time::from_seconds(seconds)));
                 }
-                ui.label(RichText::new(rate.timecode(overlap)).color(Color32::GRAY));
+                ui.label(theme::note(rate.timecode(overlap)));
             });
             ui.end_row();
-            ui.label(tr!("Progress"));
+            theme::name(ui, tr!("Progress"));
             if progress_combo(ui, &mut e.transition_curve, &mut e.transition_keys) {
                 changed = Some(n_("Transition"));
             }
@@ -875,7 +880,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             if let Some(info) = rt.registry.info(&tr.plugin) {
                 ui.horizontal(|ui| {
                     // The presets of this transition: the library's, then the user's.
-                    ui.menu_button(format!("{} ▾", tr!("Presets")), |ui| {
+                    ui.menu_button(tr!("Presets"), |ui| {
                         let builtin: Vec<_> = PRESETS.iter().filter(|p| p.transition == info.id).collect();
                         for preset in &builtin {
                             if ui.button(i18n::tr(preset.name)).clicked() {
@@ -893,25 +898,25 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
                             ui.separator();
                         }
                         for preset in mine {
-                            if ui.button(format!("✎ {}", preset.name)).clicked() {
+                            if ui.button(icons::with(icons::PENCIL, &preset.name)).clicked() {
                                 *tr = preset.transition.clone();
                                 changed = Some(n_("Transition"));
                                 ui.close();
                             }
                         }
                         if builtin.is_empty() && !st.library.presets.iter().any(|u| u.transition.plugin == info.id) {
-                            ui.label(RichText::new(tr!("No preset yet: set it up, then “Save as preset…”")).color(Color32::GRAY));
+                            ui.label(theme::note(tr!("No preset yet: set it up, then “Save as preset…”")));
                         }
                     });
                     // These settings become a tile of the library ("My presets").
                     let saved = ui
-                        .menu_button(format!("☆ {}", tr!("Save as preset…")), |ui| st.library.save_menu(ui, tr, i18n::tr(info.name)))
+                        .menu_button(tr!("Save as preset…"), |ui| st.library.save_menu(ui, tr, i18n::tr(info.name)))
                         .inner
                         .flatten();
                     if let Some(name) = saved {
                         st.status = tr!("Preset “{name}” saved in the Transitions library", name = name);
                     }
-                    if ui.small_button("↺").on_hover_text(tr!("Back to the default settings")).clicked() {
+                    if theme::tool(ui, icons::RESET, tr!("Back to the default settings")).clicked() {
                         *tr = PluginRef::with_defaults(info);
                         changed = Some(n_("Transition"));
                     }
@@ -924,8 +929,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     }
 
     // ---- Effects ----
-    section(ui, tr!("Event FX"));
-    let open_fx = fx_summary(ui, &rt.registry, &e.fx);
+    let open_fx = fx_section(ui, "event effects", tr!("Event FX"), &rt.registry, &e.fx);
     if let Some(c) = ramp.and_then(|ask| crate::rhythm::ramps_done(st, id, ask)) {
         changed = Some(c);
     }
@@ -970,17 +974,16 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let mut changed = None;
     let registry = st.rt.registry.clone();
     let e = edit::audio_event_mut(&mut st.doc.project, id)?;
-    ui.heading(format!("🔊 {media_name}"));
-    ui.label(RichText::new(tr!("Audio event")).color(Color32::GRAY));
-    section(ui, tr!("Settings"));
+    theme::title(ui, icons::SPEAKER, &media_name, tr!("Audio event"));
+    theme::section(ui, tr!("Settings"));
     grid(ui, "audio_ev", |ui| {
-        ui.label(tr!("Start"));
+        theme::name(ui, tr!("Start"));
         ui.label(rate.timecode(e.start));
         ui.end_row();
-        ui.label(tr!("Length"));
+        theme::name(ui, tr!("Length"));
         ui.label(rate.timecode(e.length));
         ui.end_row();
-        ui.label(tr!("Gain"));
+        theme::name(ui, tr!("Gain"));
         if ui.add(egui::Slider::new(&mut e.gain_db, -60.0..=24.0).suffix(" dB")).changed() {
             changed = Some(n_("Gain"));
         }
@@ -993,8 +996,7 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let (media, fx) = (e.media, e.fx.clone());
     let effect = rveg_engine::sounds::is_effect(&st.doc.project, &st.rt, media);
     let sound = if effect { sound_section(ui, st, id, media) } else { None };
-    section(ui, tr!("Effects"));
-    let open_fx = fx_summary(ui, &registry, &fx);
+    let open_fx = fx_section(ui, "event effects", tr!("Effects"), &registry, &fx);
     if open_fx {
         st.fx_target = Some(FxTarget::AudioEvent(id));
         st.show_tab(Tab::Fx);
@@ -1003,7 +1005,9 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     if effect {
         return sound.or(changed);
     }
-    section(ui, tr!("🥁 Beat"));
+    if !theme::fold(ui, "beat", &icons::with(icons::BEAT, tr!("Beat")), None, true) {
+        return changed;
+    }
     crate::rhythm::beat_section(ui, st, media).or(changed)
 }
 
@@ -1013,11 +1017,11 @@ fn sound_section(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id, media: 
     if !st.doc.project.media_item(media).is_some_and(|m| matches!(m.source, MediaSource::AudioGenerator { .. })) {
         return None;
     }
-    section(ui, tr!("🔊 Sound"));
+    theme::section(ui, &icons::with(icons::SPEAKER, tr!("Sound")));
     let others = rveg_engine::sounds::uses(&st.doc.project, media).saturating_sub(1);
     let mut changed = None;
     if others > 0 {
-        ui.label(RichText::new(trn!("{n} other clip plays this sound: it changes too.", "{n} other clips play this sound: they change too.", others)).size(11.5).color(Color32::GRAY));
+        ui.label(theme::note(trn!("{n} other clip plays this sound: it changes too.", "{n} other clips play this sound: they change too.", others)));
         if ui.button(tr!("Change only this clip")).on_hover_text(tr!("Gives this clip a sound of its own")).clicked() {
             rveg_engine::sounds::make_own(&mut st.doc.project, id);
             changed = Some(n_("Sound effect"));
@@ -1033,7 +1037,7 @@ fn sound_settings(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> 
     let mut values = generator.params.clone();
     // Made once and for all: nothing to animate.
     let mut changed = params_ui_with(ui, info, &[], &mut values, Time::ZERO, None, None);
-    if info.params.iter().any(|s| s.id == "seed") && ui.button(tr!("🎲 Another variation")).on_hover_text(tr!("The same sound, a little different: so that one heard several times does not sound copied")).clicked() {
+    if info.params.iter().any(|s| s.id == "seed") && ui.button(icons::with(icons::DICE, tr!("Another variation"))).on_hover_text(tr!("The same sound, a little different: so that one heard several times does not sound copied")).clicked() {
         values = crate::sound_library::other_variation(&values);
         changed = true;
     }
@@ -1053,11 +1057,11 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
     match kind {
         Kind::Video => {
             st.doc.project.video_tracks.get(track)?;
-            ui.heading(tr!("Video track {number}", number = track + 1));
+            theme::title(ui, icons::TRACKS, &tr!("Video track {number}", number = track + 1), "");
             let (project, hover) = (&mut st.doc.project, &mut st.blend_hover);
             grid(ui, "piste_v", |ui| {
                 let tr = &mut project.video_tracks[track];
-                ui.label(tr!("Name"));
+                theme::name(ui, tr!("Name"));
                 if ui.text_edit_singleline(&mut tr.name).changed() {
                     changed = Some(n_("Rename track"));
                 }
@@ -1065,12 +1069,12 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
                 if mute_solo(ui, &mut tr.muted, &mut tr.solo) {
                     changed = Some(n_("Mute / solo"));
                 }
-                ui.label(tr!("Level (opacity)"));
+                theme::name(ui, tr!("Level (opacity)"));
                 if float_env(ui, &mut tr.opacity, (0.0, 1.0, 0.0), "", t, rate) {
                     changed = Some(n_("Opacity"));
                 }
                 ui.end_row();
-                ui.label(tr!("Blend mode")).on_hover_text(tr!("How the track mixes with the tracks below it. Hover a mode to see it in the preview"));
+                theme::name(ui, tr!("Blend mode")).on_hover_text(tr!("How the track mixes with the tracks below it. Hover a mode to see it in the preview"));
                 let target = BlendTarget::Track(tr.id);
                 if blend_menu(ui, "blend", &mut tr.blend, target, hover) {
                     changed = Some(n_("Compositing mode"));
@@ -1081,16 +1085,15 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
                 }
             });
             let tr = st.doc.project.video_tracks.get_mut(track)?;
-            section(ui, tr!("Track FX"));
-            if fx_summary(ui, &rt.registry, &tr.fx) {
+            if fx_section(ui, "track effects", tr!("Track FX"), &rt.registry, &tr.fx) {
                 open_fx = Some(FxTarget::VideoTrack(tr.id));
             }
         }
         Kind::Audio => {
             let tr = st.doc.project.audio_tracks.get_mut(track)?;
-            ui.heading(tr!("Audio track {number}", number = track + 1));
+            theme::title(ui, icons::TRACKS, &tr!("Audio track {number}", number = track + 1), "");
             grid(ui, "piste_a", |ui| {
-                ui.label(tr!("Name"));
+                theme::name(ui, tr!("Name"));
                 if ui.text_edit_singleline(&mut tr.name).changed() {
                     changed = Some(n_("Rename track"));
                 }
@@ -1098,19 +1101,18 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
                 if mute_solo(ui, &mut tr.muted, &mut tr.solo) {
                     changed = Some(n_("Mute / solo"));
                 }
-                ui.label(tr!("Volume"));
+                theme::name(ui, tr!("Volume"));
                 if float_env(ui, &mut tr.volume_db, (-60.0, 12.0, 0.0), "dB", t, rate) {
                     changed = Some(n_("Volume"));
                 }
                 ui.end_row();
-                ui.label(tr!("Pan")).on_hover_text(tr!("−1: full left · 0: center · 1: full right"));
+                theme::name(ui, tr!("Pan")).on_hover_text(tr!("−1: full left · 0: center · 1: full right"));
                 if float_env(ui, &mut tr.pan, (-1.0, 1.0, 0.0), "", t, rate) {
                     changed = Some(n_("Pan"));
                 }
                 ui.end_row();
             });
-            section(ui, tr!("Track FX (audio)"));
-            if fx_summary(ui, &rt.registry, &tr.fx) {
+            if fx_section(ui, "track effects", tr!("Track FX (audio)"), &rt.registry, &tr.fx) {
                 open_fx = Some(FxTarget::AudioTrack(tr.id));
             }
         }
@@ -1124,26 +1126,29 @@ fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Chan
 
 /// "Mute" and "Solo" checkboxes of a track (two grid rows).
 fn mute_solo(ui: &mut egui::Ui, muted: &mut bool, solo: &mut bool) -> bool {
-    ui.label(tr!("Mute"));
+    theme::name(ui, tr!("Mute"));
     let a = ui.checkbox(muted, "").changed();
     ui.end_row();
-    ui.label(tr!("Solo"));
+    theme::name(ui, tr!("Solo"));
     let b = ui.checkbox(solo, "").on_hover_text(tr!("Only solo tracks play (video and audio separately)")).changed();
     ui.end_row();
     a || b
 }
 
-/// Summary of an effect chain and a button to open it in the "Effects" panel.
-fn fx_summary(ui: &mut egui::Ui, registry: &Registry, chain: &[PluginRef]) -> bool {
-    if chain.is_empty() {
-        ui.label(RichText::new(tr!("No effects.")).color(Color32::GRAY));
-    } else {
-        for fx in chain {
-            let name = registry.info(&fx.plugin).map_or(fx.plugin.as_str(), |i| i18n::tr(i.name));
-            ui.label(if fx.enabled { RichText::new(format!("• {name}")) } else { RichText::new(tr!("• {name} (bypassed)", name = name)).color(Color32::GRAY) });
-        }
+/// Section with the summary of an effect chain, and a button to open it in the "Effects" panel.
+fn fx_section(ui: &mut egui::Ui, key: &str, title: &str, registry: &Registry, chain: &[PluginRef]) -> bool {
+    let count = (!chain.is_empty()).then(|| chain.len().to_string());
+    if !theme::fold(ui, key, title, count.as_deref(), true) {
+        return false;
     }
-    ui.button(tr!("FX…")).on_hover_text(tr!("Opens the “Effects” panel: add, adjust, reorder")).clicked()
+    if chain.is_empty() {
+        ui.label(theme::note(tr!("No effects.")));
+    }
+    for fx in chain {
+        let name = registry.info(&fx.plugin).map_or(fx.plugin.as_str(), |i| i18n::tr(i.name));
+        theme::line(ui, if fx.enabled { RichText::new(name) } else { RichText::new(tr!("{name} (bypassed)", name = name)).color(theme::FAINT) });
+    }
+    ui.button(icons::with(icons::WAND, tr!("FX…"))).on_hover_text(tr!("Opens the “Effects” panel: add, adjust, reorder")).clicked()
 }
 
 fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Changed {
@@ -1153,36 +1158,41 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
     let duration = rt.duration(media);
     let mut changed = None;
     let m = st.doc.project.media.iter_mut().find(|m| m.id == media)?;
-    ui.heading(rveg_core::i18n::trc("media item", "Media"));
+    let icon = match (rt.has_video(media), rt.has_audio(media)) {
+        (false, true) => icons::MUSIC,
+        (true, _) if duration.is_some() => icons::FILM,
+        _ => icons::IMAGE,
+    };
+    theme::title(ui, icon, &m.name, i18n::trc("media item", "Media"));
     grid(ui, "media", |ui| {
-        ui.label(tr!("Name"));
+        theme::name(ui, tr!("Name"));
         if ui.text_edit_singleline(&mut m.name).changed() {
             changed = Some(n_("Rename media"));
         }
         ui.end_row();
-        ui.label(tr!("Length"));
+        theme::name(ui, tr!("Length"));
         ui.label(duration.map_or(tr!("unlimited").into(), |d| rate.timecode(d)));
         ui.end_row();
     });
     if let Some(e) = error {
-        ui.label(RichText::new(tr!("⚠ Offline: {error}", error = e)).color(Color32::from_rgb(240, 130, 100)));
+        ui.label(theme::warning(tr!("Offline: {error}", error = e)));
     }
     match &mut m.source {
         MediaSource::File { path } => {
-            section(ui, tr!("File"));
-            ui.label(path.display().to_string());
+            theme::section(ui, tr!("File"));
+            ui.label(theme::note(path.display().to_string()));
             if let Some((w, h, r)) = rt.video_format(media) {
                 let still = rt.duration(media).is_none();
                 ui.label(if still { tr!("Image {width}×{height}", width = w, height = h) } else { tr!("Video {width}×{height} at {fps} fps", width = w, height = h, fps = crate::app::fps_label(r)) });
             }
             if rt.has_audio(media) {
-                ui.label(tr!("With audio"));
+                ui.label(theme::note(tr!("With audio")));
             }
         }
         MediaSource::VideoGenerator { generator, width, height } => {
-            section(ui, tr!("Video generator"));
+            theme::section(ui, tr!("Video generator"));
             grid(ui, "gen_taille", |ui| {
-                ui.label(tr!("Size"));
+                theme::name(ui, tr!("Size"));
                 ui.horizontal(|ui| {
                     changed = changed.or((ui.add(egui::DragValue::new(width).range(16..=7680)).changed() | ui.add(egui::DragValue::new(height).range(16..=4320)).changed()).then_some(n_("Generator size")));
                 });
@@ -1195,7 +1205,7 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
             }
         }
         MediaSource::AudioGenerator { .. } => {
-            section(ui, tr!("Audio generator (sound effect)"));
+            theme::section(ui, tr!("Audio generator (sound effect)"));
             return sound_settings(ui, st, media).or(changed);
         }
     }
@@ -1207,28 +1217,27 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
 fn project_ui(ui: &mut egui::Ui, st: &mut State) -> Changed {
     let mut changed = None;
     let s = &st.doc.project.settings;
-    ui.heading(tr!("Project"));
-    ui.label(RichText::new(tr!("Nothing is selected.")).color(Color32::GRAY));
-    ui.add_space(4.0);
-    ui.label(tr!("{width}×{height} · {fps} fps · {rate} Hz", width = s.width, height = s.height, fps = fps_label(s.frame_rate), rate = s.sample_rate));
-    if ui.button(tr!("Project properties…   Alt+Enter")).on_hover_text(tr!("Format, frame rate, audio, output FX")).clicked() {
+    theme::title(ui, icons::PROJECT, tr!("Project"), "");
+    ui.label(theme::note(tr!("Nothing is selected.")));
+    theme::line(ui, RichText::new(tr!("{width}×{height} · {fps} fps · {rate} Hz", width = s.width, height = s.height, fps = fps_label(s.frame_rate), rate = s.sample_rate)));
+    if ui.button(tr!("Project properties…")).on_hover_text("Alt+Enter").on_hover_text(tr!("Format, frame rate, audio, output FX")).clicked() {
         st.show_tab(Tab::Project);
     }
     let p = &mut st.doc.project;
     let rate = p.settings.frame_rate;
 
-    section(ui, tr!("Markers (M)"));
+    theme::section(ui, tr!("Markers (M)"));
     let mut remove = None;
     let mut jump = None;
     for (i, m) in p.markers.iter_mut().enumerate() {
         ui.horizontal(|ui| {
-            if ui.small_button(rate.timecode(m.time)).on_hover_text(tr!("Go to marker")).clicked() {
+            if ui.button(RichText::new(rate.timecode(m.time)).monospace()).on_hover_text(tr!("Go to marker")).clicked() {
                 jump = Some(m.time);
             }
-            if ui.add(egui::TextEdit::singleline(&mut m.label).desired_width(120.0)).changed() {
+            if ui.add(egui::TextEdit::singleline(&mut m.label).desired_width(ui.available_width() - 30.0)).changed() {
                 changed = Some(n_("Rename marker"));
             }
-            if ui.small_button("✕").clicked() {
+            if theme::tool(ui, icons::CLOSE, tr!("Remove")).clicked() {
                 remove = Some(i);
             }
         });
@@ -1295,7 +1304,7 @@ fn frame_rate_field(ui: &mut egui::Ui, rate: &mut FrameRate) -> bool {
             }
         }
         ui.label(tr!("fps"));
-        ui.menu_button(tr!("Common ▾"), |ui| {
+        ui.menu_button(tr!("Common"), |ui| {
             for (label, r) in COMMON_RATES {
                 let label = if i18n::language().decimal_comma() { label.to_owned() } else { label.replace(',', ".") };
                 if ui.selectable_label(*rate == r, tr!("{fps} fps", fps = label)).clicked() {
@@ -1316,13 +1325,13 @@ fn frame_rate_field(ui: &mut egui::Ui, rate: &mut FrameRate) -> bool {
 fn frame_rate_error(ui: &mut egui::Ui) {
     let err_id = egui::Id::unique("rveg_cadence_libre").with("erreur");
     if let Some(err) = ui.data(|d| d.get_temp::<String>(err_id)) {
-        ui.colored_label(Color32::from_rgb(230, 110, 90), err);
+        ui.label(theme::warning(err));
     }
 }
 
 /// "Project" panel (Ctrl+K): format, sound, output effects.
 pub fn project_panel(ui: &mut egui::Ui, st: &mut State) {
-    ui.label(RichText::new(tr!("Alt+Enter (or Ctrl+K) to open or close it")).size(11.5).color(Color32::GRAY));
+    ui.label(theme::note(tr!("Alt+Enter (or Ctrl+K) to open or close it")));
     if let Some(label) = project_settings(ui, st) {
         st.live(label);
     }
@@ -1348,23 +1357,22 @@ pub(crate) fn fx_target(st: &State) -> Option<FxTarget> {
     })
 }
 
-/// "Effects" panel: the effect chain of a video event, a track or a bus.
-pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
-    let target = fx_target(st);
-    // Other targets always reachable: the output buses.
-    ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(tr!("Bus:")).color(Color32::GRAY));
-        if ui.selectable_label(target == Some(FxTarget::VideoOutput), tr!("Video output")).clicked() {
-            st.fx_target = Some(FxTarget::VideoOutput);
-        }
-        if ui.selectable_label(target == Some(FxTarget::Master), tr!("Audio master")).clicked() {
-            st.fx_target = Some(FxTarget::Master);
+/// Other targets, always reachable: the output buses.
+fn buses(ui: &mut egui::Ui, st: &mut State) {
+    let mut shown = fx_target(st);
+    ui.horizontal(|ui| {
+        ui.label(theme::note(tr!("Bus:")));
+        if theme::choice(ui, &mut shown, &[(Some(FxTarget::VideoOutput), tr!("Video output"), ""), (Some(FxTarget::Master), tr!("Audio master"), "")]) {
+            st.fx_target = shown;
         }
     });
-    ui.separator();
+}
+
+/// "Effects" panel: the effect chain of a video event, a track or a bus.
+pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
+    buses(ui, st);
     let Some(target) = fx_target(st) else {
-        ui.add_space(8.0);
-        ui.label(RichText::new(tr!("Click the “fx” icon of a video event, or the FX button of a track or of a mixer channel: its effects show here.")).color(Color32::GRAY));
+        theme::empty(ui, icons::WAND, tr!("Click the “fx” icon of a video event, or the FX button of a track or of a mixer channel: its effects show here."));
         return;
     };
     let rt = st.rt.clone();
@@ -1381,13 +1389,13 @@ pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
             let name = edit::video_event(p, id).and_then(|e| p.media_item(e.media)).map_or("?".to_owned(), |m| m.name.clone());
             let Some(e) = edit::video_event_mut(p, id) else { return };
             let local = (cursor - e.start).max(Time::ZERO).min(e.length);
-            (format!("🎞 {name}"), &mut e.fx, ChainKind::Video, local, "fxp_ev")
+            (name, &mut e.fx, ChainKind::Video, local, "fxp_ev")
         }
         FxTarget::AudioEvent(id) => {
             let name = edit::audio_event(p, id).and_then(|e| p.media_item(e.media)).map_or("?".to_owned(), |m| m.name.clone());
             let Some(e) = edit::audio_event_mut(p, id) else { return };
             let local = (cursor - e.start).max(Time::ZERO).min(e.length);
-            (format!("🔊 {name}"), &mut e.fx, ChainKind::Audio, local, "fxp_aev")
+            (name, &mut e.fx, ChainKind::Audio, local, "fxp_aev")
         }
         FxTarget::VideoTrack(id) => {
             let Some((i, tr)) = p.video_tracks.iter_mut().enumerate().find(|(_, t)| t.id == id) else { return };
@@ -1400,13 +1408,15 @@ pub fn fx_panel(ui: &mut egui::Ui, st: &mut State) {
         FxTarget::VideoOutput => (tr!("Video output (whole frame)").to_owned(), &mut p.video_output_fx, ChainKind::Video, cursor, "fxp_sortie"),
         FxTarget::Master => (tr!("Audio master bus").to_owned(), &mut p.master_fx, ChainKind::Audio, cursor, "fxp_maitre"),
     };
-    ui.heading(title);
     let hint = match kind {
         ChainKind::Video => tr!("Video FX, applied from top to bottom. An animated setting changes at the cursor time."),
         ChainKind::Audio => tr!("Audio FX, applied from top to bottom."),
     };
-    ui.label(RichText::new(hint).size(11.5).color(Color32::GRAY));
-    ui.add_space(4.0);
+    let icon = if matches!(kind, ChainKind::Video) { icons::FILM } else { icons::SPEAKER };
+    ui.horizontal(|ui| {
+        ui.allocate_ui(egui::vec2(theme::beside(ui, 1), 28.0), |ui| theme::title(ui, icon, &title, ""));
+        theme::help(ui, hint);
+    });
     let (start, framed_from) = match target {
         FxTarget::Event(_) => (t_start, rveg_engine::framed_from(&rt, chain)),
         FxTarget::AudioEvent(_) => (t_start, chain.len()),
@@ -1434,10 +1444,10 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
     let mut changed = None;
     let p = &mut st.doc.project;
     let rate = p.settings.frame_rate;
-    section(ui, tr!("Format"));
+    theme::section(ui, tr!("Format"));
     grid(ui, "projet", |ui| {
         let s = &mut p.settings;
-        ui.label(tr!("Frame size"));
+        theme::name(ui, tr!("Frame size"));
         ui.horizontal(|ui| {
             let a = ui.add(egui::DragValue::new(&mut s.width).range(16..=7680)).changed();
             ui.label("×");
@@ -1447,13 +1457,13 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
             }
         });
         ui.end_row();
-        ui.label(tr!("Frame rate"));
+        theme::name(ui, tr!("Frame rate"));
         if frame_rate_field(ui, &mut s.frame_rate) {
             changed = Some(n_("Frame rate"));
         }
         ui.end_row();
-        ui.label(tr!("Audio"));
-        egui::ComboBox::from_id_salt("frequence").selected_text(format!("{} Hz", s.sample_rate)).show_ui(ui, |ui| {
+        theme::name(ui, tr!("Audio"));
+        theme::combo("frequence").selected_text(format!("{} Hz", s.sample_rate)).show_ui(ui, |ui| {
             for r in [44_100, 48_000, 96_000] {
                 if ui.selectable_value(&mut s.sample_rate, r, format!("{r} Hz")).changed() {
                     changed = Some(n_("Sample rate"));
@@ -1461,7 +1471,7 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
             }
         });
         ui.end_row();
-        ui.label(tr!("Motion blur"));
+        theme::name(ui, tr!("Motion blur"));
         ui.horizontal(|ui| {
             let mut on = s.motion_blur.is_some();
             if ui.checkbox(&mut on, "").changed() {
@@ -1475,12 +1485,12 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
             }
         });
         ui.end_row();
-        ui.label(tr!("Output"));
+        theme::name(ui, tr!("Output"));
         ui.horizontal(|ui| {
             use rveg_video::color::{Hdr, HdrTransfer};
             let current = s.hdr.map(|h| h.transfer);
             let text = s.hdr.map_or("SDR — Rec.709", |h| h.transfer.label());
-            egui::ComboBox::from_id_salt("sortie_hdr").selected_text(text).width(190.0).show_ui(ui, |ui| {
+            theme::combo("sortie_hdr").selected_text(text).width(190.0).show_ui(ui, |ui| {
                 if ui.selectable_label(current.is_none(), "SDR — Rec.709").on_hover_text(tr!("Standard video, 8-bit: plays everywhere.")).clicked() && current.is_some() {
                     s.hdr = None;
                     changed = Some(n_("SDR output"));
@@ -1497,7 +1507,7 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
                 }
             });
             if let Some(h) = &mut s.hdr {
-                egui::ComboBox::from_id_salt("crete_hdr").selected_text(format!("{} cd/m²", h.peak.round())).width(96.0).show_ui(ui, |ui| {
+                theme::combo("crete_hdr").selected_text(format!("{} cd/m²", h.peak.round())).width(96.0).show_ui(ui, |ui| {
                     for peak in [600.0, 1000.0, 2000.0, 4000.0] {
                         if ui.selectable_value(&mut h.peak, peak, format!("{peak} cd/m²")).changed() {
                             changed = Some(n_("HDR peak"));
@@ -1509,28 +1519,20 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
             }
         });
         ui.end_row();
-        ui.label(tr!("Master volume"));
+        theme::name(ui, tr!("Master volume"));
         if float_env(ui, &mut p.master_volume_db, (-60.0, 12.0, 0.0), "dB", t, rate) {
             changed = Some(n_("Master volume"));
         }
         ui.end_row();
     });
     frame_rate_error(ui);
-    ui.label(RichText::new(tr!("Motion blur only shows in “Best” quality and in exports.")).size(11.5).color(Color32::GRAY));
+    ui.label(theme::note(tr!("Motion blur only shows in “Best” quality and in exports.")));
     if p.settings.hdr.is_some() {
-        ui.label(
-            RichText::new(
-                tr!("HDR: exported as HEVC or ProRes, Rec.2020 in 10-bit. SDR titles and sources have their white at 203 cd/m²; HDR and log sources keep their highlights up to the peak. The preview softens them on this SDR screen; the scopes measure in cd/m²."),
-            )
-            .size(11.5)
-            .color(Color32::GRAY),
-        );
+        ui.label(theme::note(tr!("HDR: exported as HEVC or ProRes, Rec.2020 in 10-bit. SDR titles and sources have their white at 203 cd/m²; HDR and log sources keep their highlights up to the peak. The preview softens them on this SDR screen; the scopes measure in cd/m².")));
     }
 
-    section(ui, tr!("Video output FX"));
-    let video = fx_summary(ui, &rt.registry, &p.video_output_fx);
-    section(ui, tr!("Master bus FX (audio)"));
-    let audio = fx_summary(ui, &rt.registry, &p.master_fx);
+    let video = fx_section(ui, "output effects", tr!("Video output FX"), &rt.registry, &p.video_output_fx);
+    let audio = fx_section(ui, "master effects", tr!("Master bus FX (audio)"), &rt.registry, &p.master_fx);
     if video || audio {
         st.fx_target = Some(if video { FxTarget::VideoOutput } else { FxTarget::Master });
         st.show_tab(Tab::Fx);

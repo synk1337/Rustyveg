@@ -9,7 +9,7 @@ use std::sync::atomic::Ordering;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, RichText};
 use rveg_engine::export::{EncodeOptions, Progress, Report, VideoCodec};
 use rveg_core::i18n::{decimal, n_, tr};
 use rveg_core::{Time, tr, trn};
@@ -17,6 +17,7 @@ use rveg_engine::{Project, Quality, Runtime};
 
 use crate::app::{State, fps_label};
 use crate::gpu;
+use crate::{icons, theme};
 
 struct Job {
     progress: Arc<Progress>,
@@ -138,25 +139,24 @@ impl ExportDialog {
         if !running {
             self.fit_output(st);
         }
-        let mut window = egui::Window::new(tr!("Export video")).id(egui::Id::unique("export")).collapsible(false).resizable(false).default_width(420.0);
-        if !running {
-            window = window.open(&mut open);
-        }
+        let window = egui::Window::new(tr!("Export video")).id(egui::Id::unique("export")).title_bar(false).resizable(false).pivot(egui::Align2::CENTER_CENTER).default_pos(ctx.viewport_rect().center());
         window.show(ctx, |ui| {
+            ui.set_width(540.0);
+            open = !theme::window_head(ui, icons::EXPORT, tr!("Export video"), !running);
             let s = &st.doc.project.settings;
             let length = range.map_or(st.doc.project.duration(), |(a, b)| b - a);
             ui.label(tr!("{width}×{height} at {fps} fps · {length} · audio {rate} Hz", width = s.width, height = s.height, fps = fps_label(s.frame_rate), length = s.frame_rate.timecode(length), rate = s.sample_rate));
             let hdr = s.hdr;
             match &hdr {
-                Some(h) => ui.label(RichText::new(tr!("Output: {hdr}, Rec.2020, 10-bit", hdr = h.label())).color(Color32::from_rgb(255, 196, 120))),
-                None => ui.label(RichText::new(tr!("SDR output: Rec.709")).color(Color32::GRAY)),
+                Some(h) => ui.label(theme::note(tr!("Output: {hdr}, Rec.2020, 10-bit", hdr = h.label())).color(theme::MARK)),
+                None => ui.label(theme::note(tr!("SDR output: Rec.709"))),
             }
             .on_hover_text(tr!("Set in the project properties (Alt+Enter)."));
             ui.add_space(6.0);
             ui.add_enabled_ui(!running, |ui| {
-                egui::Grid::new("export_grid").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+                theme::grid(ui, "export_grid", |ui| {
                     let rate = st.doc.project.settings.frame_rate;
-                    ui.label(tr!("Range"));
+                    theme::name(ui, tr!("Range"));
                     ui.vertical(|ui| {
                         ui.radio_value(&mut self.only_region, false, tr!("Whole project ({length})", length = rate.timecode(st.doc.project.duration())));
                         match st.region {
@@ -170,9 +170,9 @@ impl ExportDialog {
                         }
                     });
                     ui.end_row();
-                    ui.label(tr!("Format"));
+                    theme::name(ui, tr!("Format"));
                     let before = self.codec;
-                    egui::ComboBox::from_id_salt("export_codec").selected_text(self.codec.label()).width(240.0).show_ui(ui, |ui| {
+                    theme::combo("export_codec").selected_text(self.codec.label()).width(240.0).show_ui(ui, |ui| {
                         for c in VideoCodec::ALL {
                             let ok = hdr.is_none() || c.supports_hdr();
                             ui.add_enabled_ui(ok, |ui| ui.selectable_value(&mut self.codec, c, c.label())).response.on_disabled_hover_text(tr!("H.264 can't carry HDR: use HEVC or ProRes."));
@@ -185,23 +185,26 @@ impl ExportDialog {
                     }
                     ui.end_row();
                     if self.codec != VideoCodec::ProRes {
-                        ui.label(tr!("Quality"));
+                        theme::name(ui, tr!("Quality"));
                         let label = quality_label(self.crf);
                         // Reversed range wanted: to the right, better quality (lower CRF).
                         #[allow(clippy::reversed_empty_ranges)]
                         let range = 30..=12;
+                        ui.spacing_mut().slider_width = 170.0;
                         ui.add(egui::Slider::new(&mut self.crf, range).text(label))
                             .on_hover_text(tr!("Constant rate factor (CRF): the lower it is, the more faithful the image and the larger the file."));
                         ui.end_row();
                     }
-                    ui.label(tr!("File"));
-                    ui.horizontal(|ui| {
-                        let shown = self.path.as_ref().map_or(tr!("(none)").to_owned(), |p| p.display().to_string());
-                        ui.add(egui::Label::new(RichText::new(shown).monospace().size(11.5)).truncate()).on_hover_text(tr!("Output file"));
-                    });
-                    ui.end_row();
-                    ui.label("");
-                    if ui.button(tr!("Browse…")).clicked() {
+                    theme::name(ui, tr!("File"));
+                    let browse = ui
+                        .horizontal(|ui| {
+                            let button = ui.button(icons::with(icons::FOLDER, tr!("Browse…"))).clicked();
+                            let shown = self.path.as_ref().map_or(tr!("(none)").to_owned(), |p| p.display().to_string());
+                            ui.add(egui::Label::new(theme::note(&shown)).truncate()).on_hover_text(format!("{}\n{shown}", tr!("Output file")));
+                            button
+                        })
+                        .inner;
+                    if browse {
                         let mut dialog = rfd::FileDialog::new().set_title(tr!("Export video")).add_filter(self.codec.label(), &[self.codec.extension()]);
                         if let Some(p) = &self.path {
                             if let Some(dir) = p.parent() {
@@ -239,24 +242,24 @@ impl ExportDialog {
             } else {
                 match &self.result {
                     Some(Ok((path, r))) => {
-                        ui.label(RichText::new(tr!("✔ Done: {frames} frames in {secs} s ({size} MB)", frames = r.frames, secs = decimal(r.seconds, 1), size = decimal(r.bytes as f64 / 1e6, 1))).color(Color32::from_rgb(130, 210, 140)));
+                        ui.label(RichText::new(icons::with(icons::CHECK, tr!("Done: {frames} frames in {secs} s ({size} MB)", frames = r.frames, secs = decimal(r.seconds, 1), size = decimal(r.bytes as f64 / 1e6, 1)))).color(theme::GOOD));
                         if ui.button(tr!("Show in Explorer")).clicked() {
                             crate::app::show_in_explorer(path);
                         }
                     }
                     Some(Err(e)) => {
-                        ui.label(RichText::new(format!("⚠ {e}")).color(Color32::from_rgb(240, 130, 100)));
+                        ui.label(theme::warning(e));
                     }
                     None => {}
                 }
                 ui.add_space(4.0);
                 if rveg_media::tools().is_none() {
-                    ui.label(RichText::new(tr(rveg_media::NO_FFMPEG)).color(Color32::from_rgb(240, 130, 100)));
+                    ui.label(theme::warning(tr(rveg_media::NO_FFMPEG)));
                 } else {
                     let can = self.path.is_some() && range.map_or(st.doc.project.duration(), |(a, b)| b - a) > Time::ZERO;
-                    if ui.add_enabled(can, egui::Button::new(RichText::new(tr!("Export")).strong())).clicked() {
-                        start = true;
-                    }
+                    theme::buttons(ui, |ui| {
+                        start = theme::main_button(ui, can, &icons::with(icons::EXPORT, tr!("Export"))).clicked();
+                    });
                 }
             }
         });

@@ -24,6 +24,7 @@ use rveg_core::tr;
 
 use crate::app::State;
 use crate::keys::{self, Cmd};
+use crate::theme;
 
 /// The four tools of the toolbar.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -134,14 +135,14 @@ pub fn active_help(tool: Tool, mode: Mode) -> &'static str {
 }
 
 /// Accent of the active tool (the yellow of the timeline's handles).
-pub const ACCENT: Color32 = Color32::from_rgb(255, 204, 36);
+pub const ACCENT: Color32 = theme::MARK;
 
 /// A menu entry with an icon on its left.
 fn glyph_item(ui: &mut egui::Ui, g: Glyph, text: &str, on: bool, shortcut: String) -> egui::Response {
     let id = egui::IdSalt::new(("tool glyph", text));
     let r = egui::Button::selectable(on, (egui::Atom::custom(id, vec2(14.0, 14.0)), text)).shortcut_text(shortcut).atom_ui(ui);
     if let Some(rect) = r.rect(id) {
-        paint_glyph(ui.painter(), rect, g, if on { ACCENT } else { ui.visuals().text_color() });
+        paint_glyph(ui.painter(), rect, g, if on { theme::BRIGHT } else { theme::TEXT });
     }
     r.response
 }
@@ -193,7 +194,7 @@ pub fn toolbar(ui: &mut egui::Ui, rect: Rect, st: &mut State) {
             let id = egui::IdSalt::new(("toolbar", g));
             let r = egui::Button::selectable(on, egui::Atom::custom(id, vec2(14.0, 14.0))).atom_ui(ui);
             if let Some(rect) = r.rect(id) {
-                paint_glyph(ui.painter(), rect, g, if on { ACCENT } else { ui.visuals().text_color() });
+                paint_glyph(ui.painter(), rect, g, if on { theme::BRIGHT } else { theme::TEXT });
             }
             r.response
         };
@@ -218,7 +219,7 @@ pub fn toolbar(ui: &mut egui::Ui, rect: Rect, st: &mut State) {
             }
         }
         let name = active_name(st.tool, st.mode);
-        ui.add(egui::Label::new(egui::RichText::new(name).size(11.0).color(if st.tool == Tool::Normal && st.mode == Mode::Normal { Color32::GRAY } else { ACCENT })).truncate())
+        ui.add(egui::Label::new(egui::RichText::new(name).size(theme::SMALL).color(if st.tool == Tool::Normal && st.mode == Mode::Normal { theme::DIM } else { theme::MARK })).truncate())
             .on_hover_text(format!("{}\n\n{keys_hint}", active_help(st.tool, st.mode)));
     }
 }

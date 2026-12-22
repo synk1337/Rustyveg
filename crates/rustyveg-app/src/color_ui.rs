@@ -19,6 +19,7 @@ use rveg_video::color::{self, ColorSpace, CurveKind, Grade, LutRef, LutStage, Re
 use crate::app::{FxTarget, State};
 use crate::inspector::{half_frame, set_at};
 use crate::layers_ui;
+use crate::{icons, theme};
 
 /// What the next click in the preview must measure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,8 +119,7 @@ fn title(st: &State, target: FxTarget) -> String {
     let p = &st.doc.project;
     match target {
         FxTarget::Event(id) => {
-            let name = edit::video_event(p, id).and_then(|e| p.media_item(e.media)).map_or("?".to_owned(), |m| m.name.clone());
-            format!("🎞 {name}")
+            edit::video_event(p, id).and_then(|e| p.media_item(e.media)).map_or("?".to_owned(), |m| m.name.clone())
         }
         FxTarget::VideoTrack(id) => p.video_tracks.iter().enumerate().find(|(_, t)| t.id == id).map_or(tr!("Track").into(), |(i, t)| tr!("Video track {number} · {name}", number = i + 1, name = t.name)),
         _ => tr!("Video output (whole image)").into(),
@@ -135,17 +135,18 @@ fn track_of(p: &Project, target: Option<FxTarget>) -> Option<rveg_engine::Id> {
     }
 }
 
-/// Keyframe buttons of a setting: ◇/◆ adds a key at the cursor, ✕n removes the animation.
+/// Keyframe buttons of a setting: the first adds a key at the cursor, the other one removes the
+/// animation.
 pub(crate) fn key_buttons<T: Lerp>(ui: &mut egui::Ui, env: &mut Envelope<T>, t: Time, rate: FrameRate) -> bool {
     let tol = half_frame(rate);
     let n = env.keys().len();
     let has_key = env.keys().iter().any(|k| (k.time - t).0.abs() <= tol.0);
     let mut changed = false;
-    if ui.small_button(if n > 1 && has_key { "◆" } else { "◇" }).on_hover_text(tr!("Keyframe at the cursor (animate this setting)")).clicked() {
+    if theme::key(ui, n > 1 && has_key, tr!("Keyframe at the cursor (animate this setting)")).clicked() {
         edit::add_key_keeping_value(env, t);
         changed = true;
     }
-    if n > 1 && ui.small_button(format!("✕{n}")).on_hover_text(trn!("{n} keyframe — remove the animation (keep the current value)", "{n} keyframes — remove the animation (keep the current value)", n)).clicked() {
+    if n > 1 && theme::tool(ui, icons::CLOSE, trn!("{n} keyframe — remove the animation (keep the current value)", "{n} keyframes — remove the animation (keep the current value)", n)).clicked() {
         *env = Envelope::constant(env.value_at(t));
         changed = true;
     }
@@ -161,21 +162,13 @@ pub(crate) fn slider(v: &mut f32, range: RangeInclusive<f32>, digits: usize) -> 
     egui::Slider::new(v, range).custom_formatter(move |x, _| format!("{x:.digits$}"))
 }
 
-/// Width of the names in front of the sliders.
-pub(crate) const LABEL_W: f32 = 82.0;
-
 /// Setting row: name, slider (double-click = neutral value), keyframes.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn float_row(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Envelope<f32>, range: RangeInclusive<f32>, neutral: f32, t: Time, rate: FrameRate, digits: usize) -> bool {
     let mut changed = false;
     let mut v = env.value_at(t);
-    ui.horizontal(|ui| {
-        ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.set_min_width(LABEL_W);
-            ui.label(label).on_hover_text(format!("{tip}\n{}", tr!("Double-click: neutral value")));
-        });
-        // Room for the value and the keyframe buttons (◇, ✕n).
-        ui.spacing_mut().slider_width = (ui.available_width() - 118.0).max(50.0);
+    theme::row(ui, label, &format!("{tip}\n{}", tr!("Double-click: neutral value")), |ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
         let resp = ui.add(slider(&mut v, range, digits));
         if resp.double_clicked() {
             set_at(env, t, half_frame(rate), neutral);
@@ -205,9 +198,9 @@ fn wheel_ui(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Envelope<Wheel>
     ui.vertical(|ui| {
         ui.set_width(size);
         ui.horizontal(|ui| {
-            ui.label(RichText::new(label).strong()).on_hover_text(tip);
+            ui.label(theme::strong(label)).on_hover_text(tip);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("⟲").on_hover_text(tr!("Reset wheel")).clicked() {
+                if theme::tool(ui, icons::RESET, tr!("Reset wheel")).clicked() {
                     w = Wheel::ZERO;
                     changed = true;
                 }
@@ -244,7 +237,8 @@ fn wheel_ui(ui: &mut egui::Ui, label: &str, tip: &str, env: &mut Envelope<Wheel>
         ui.painter().circle(puck, 5.0, ring_color(w.x, w.y), Stroke::new(1.5, Color32::WHITE));
         resp.on_hover_text(tr!("Drag: shift the color (Ctrl: fine adjustment) · double-click: center"));
         ui.horizontal(|ui| {
-            ui.spacing_mut().slider_width = size - 64.0;
+            ui.spacing_mut().interact_size.x = 46.0;
+            ui.spacing_mut().slider_width = size - 46.0 - ui.spacing().item_spacing.x;
             let r = ui.add(slider(&mut w.master, -1.0..=1.0, 2)).on_hover_text(tr!("Level (double-click: 0)"));
             if r.double_clicked() {
                 w.master = 0.0;
@@ -277,7 +271,7 @@ fn paint_wheel(painter: &egui::Painter, c: Pos2, r: f32) {
         mesh.add_triangle(k + 1, k + 3, k + 2);
     }
     painter.add(egui::Shape::mesh(mesh));
-    painter.circle_filled(c, r * 0.84, Color32::from_rgb(30, 31, 36));
+    painter.circle_filled(c, r * 0.84, theme::FIELD);
     let faint = Stroke::new(1.0, Color32::from_white_alpha(24));
     painter.circle_stroke(c, r * 0.42, faint);
     painter.line_segment([c - vec2(r * 0.84, 0.0), c + vec2(r * 0.84, 0.0)], faint);
@@ -315,18 +309,18 @@ fn curve_color(kind: CurveKind) -> Color32 {
         CurveKind::Green => Color32::from_rgb(90, 230, 110),
         CurveKind::Blue => Color32::from_rgb(110, 150, 255),
         CurveKind::Master => Color32::from_gray(235),
-        _ => Color32::from_rgb(255, 215, 120),
+        _ => theme::MARK,
     }
 }
 
 /// Curve editor: click = point on the curve, drag = move (or create and move),
 /// double-click or right-click on a point = delete it.
 fn curve_ui(ui: &mut egui::Ui, kind: CurveKind, points: &mut Vec<[f32; 2]>) -> bool {
-    let width = (ui.available_width() - 10.0).clamp(160.0, 440.0);
+    let width = ui.available_width().clamp(160.0, 440.0);
     let height = (width * 0.7).min(300.0);
     let (rect, resp) = ui.allocate_exact_size(vec2(width, height), Sense::click_and_drag());
     let painter = ui.painter_at(rect.expand(6.0));
-    painter.rect_filled(rect, 3.0, Color32::from_rgb(22, 23, 28));
+    painter.rect_filled(rect, theme::ROUND, theme::FIELD);
     // Axis band and grid.
     let band = 10.0;
     let strips = 64;
@@ -407,7 +401,7 @@ fn curve_ui(ui: &mut egui::Ui, kind: CurveKind, points: &mut Vec<[f32; 2]>) -> b
     let hovered = resp.hover_pos().and_then(|q| near(&work, q));
     for (i, p) in work.iter().enumerate() {
         let hot = hovered == Some(i) || dragging == Some(i);
-        painter.circle(to_screen(*p), if hot { 5.5 } else { 4.0 }, Color32::from_rgb(30, 31, 36), Stroke::new(1.5, curve_color(kind)));
+        painter.circle(to_screen(*p), if hot { 5.5 } else { 4.0 }, theme::FIELD, Stroke::new(1.5, curve_color(kind)));
     }
     if let Some(q) = resp.hover_pos() {
         let [x, _] = from_screen(q);
@@ -418,7 +412,7 @@ fn curve_ui(ui: &mut egui::Ui, kind: CurveKind, points: &mut Vec<[f32; 2]>) -> b
             k if k.is_tone() => tr!("{input}% → {output}%", input = format!("{:.0}", x * 100.0), output = format!("{:.0}", v * 100.0)),
             _ => tr!("{input}% → ×{gain}", input = format!("{:.0}", x * 100.0), gain = decimal(f64::from(v) * 2.0, 2)),
         };
-        painter.text(rect.left_top() + vec2(6.0, 4.0), egui::Align2::LEFT_TOP, text, egui::FontId::proportional(11.0), Color32::from_gray(170));
+        painter.text(rect.left_top() + vec2(6.0, 4.0), egui::Align2::LEFT_TOP, text, theme::font(theme::SMALL), theme::DIM);
     }
 
     if work == before {
@@ -433,24 +427,27 @@ impl ColorPanel {
     pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State) {
         let target = color_target(st);
         let track = track_of(&st.doc.project, target);
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(tr!("Grade:")).color(Color32::GRAY));
-            if ui.selectable_label(matches!(target, Some(FxTarget::Event(_))), tr!("🎞 Clip")).on_hover_text(tr!("The selected clip, otherwise the one under the cursor")).clicked() {
-                st.color_target = None;
-                st.selected_track = None;
+        ui.horizontal(|ui| {
+            ui.label(theme::note(tr!("Grade:")));
+            let mut options = vec![(0, tr!("Clip"), tr!("The selected clip, otherwise the one under the cursor"))];
+            if track.is_some() {
+                options.push((1, tr!("Track"), tr!("The clip's whole video track")));
             }
-            let on_track = matches!(target, Some(FxTarget::VideoTrack(_)));
-            if ui.add_enabled(track.is_some(), egui::Button::selectable(on_track, tr!("Track"))).on_hover_text(tr!("The clip's whole video track")).clicked() {
-                st.color_target = track.map(FxTarget::VideoTrack);
-            }
-            if ui.selectable_label(target == Some(FxTarget::VideoOutput), tr!("Output")).on_hover_text(tr!("The final image, all tracks included")).clicked() {
-                st.color_target = Some(FxTarget::VideoOutput);
+            options.push((2, tr!("Output"), tr!("The final image, all tracks included")));
+            let mut shown = match target {
+                Some(FxTarget::VideoTrack(_)) => 1,
+                Some(FxTarget::VideoOutput) => 2,
+                _ => 0,
+            };
+            if theme::choice(ui, &mut shown, &options) {
+                st.color_target = [None, track.map(FxTarget::VideoTrack), Some(FxTarget::VideoOutput)][shown];
+                if shown == 0 {
+                    st.selected_track = None;
+                }
             }
         });
-        ui.separator();
         let Some(target) = target else {
-            ui.add_space(8.0);
-            ui.label(RichText::new(tr!("Put the cursor on a video clip (or select one): its grade shows here.")).color(Color32::GRAY));
+            theme::empty(ui, icons::PALETTE, tr!("Put the cursor on a video clip (or select one): its grade shows here."));
             return;
         };
         if self.last_target.is_some_and(|l| l != target) {
@@ -466,29 +463,26 @@ impl ColorPanel {
         let mut live: Option<&'static str> = None;
         let mut step: Option<(&'static str, Option<Grade>)> = None;
 
-        ui.horizontal(|ui| {
-            ui.heading(title(st, target));
-            let (text, color) = match &existing {
-                Some(g) if !g.enabled => (tr!("disabled"), Color32::from_gray(140)),
-                Some(g) if !g.is_neutral() => (tr!("graded"), Color32::from_rgb(255, 190, 110)),
-                _ => (tr!("neutral"), Color32::from_gray(140)),
-            };
-            ui.label(RichText::new(text).color(color).size(11.5));
-        });
+        let about = match &existing {
+            Some(g) if !g.enabled => tr!("disabled"),
+            Some(g) if !g.is_neutral() => tr!("graded"),
+            _ => tr!("neutral"),
+        };
+        theme::title(ui, icons::PALETTE, &title(st, target), about);
         ui.horizontal_wrapped(|ui| {
             if ui.checkbox(&mut g.enabled, tr!("Enabled")).on_hover_text(tr!("Turn off to see the clip without its grade")).changed() {
                 live = Some(n_("Enable grade"));
             }
-            let mut compare = st.compare.is_some() && st.compare_ref.is_none();
-            if ui.toggle_value(&mut compare, tr!("◧ Before / after")).on_hover_text(tr!("Splits the preview: left without the grade, right with it. Drag the divider.")).changed() {
+            let compare = st.compare.is_some() && st.compare_ref.is_none();
+            if theme::switch(ui, icons::COMPARE, tr!("Before / after"), compare).on_hover_text(tr!("Splits the preview: left without the grade, right with it. Drag the divider.")).clicked() {
                 st.compare_ref = None;
-                st.compare = compare.then_some(st.compare.unwrap_or(0.5));
+                st.compare = (!compare).then_some(st.compare.unwrap_or(0.5));
             }
             ui.toggle_value(&mut st.zebra, tr!("Zebras")).on_hover_text(tr!("Stripes over clipped highlights"));
             if ui.button(tr!("Scopes")).on_hover_text(tr!("Waveform, parade, vectorscope, histogram (Ctrl+Shift+O)")).clicked() {
                 st.show_tab(crate::dock::Tab::Scopes);
             }
-            if ui.button(tr!("📷 Gallery")).on_hover_text(tr!("Captures the preview into the gallery, with this grade (Ctrl+Alt+G): to compare other shots with it and match them")).clicked() {
+            if ui.button(icons::with(icons::CAMERA, tr!("Gallery"))).on_hover_text(tr!("Captures the preview into the gallery, with this grade (Ctrl+Alt+G): to compare other shots with it and match them")).clicked() {
                 st.gallery_requests.push(crate::gallery::GalleryRequest::Capture);
                 st.show_tab(crate::dock::Tab::Gallery);
             }
@@ -531,15 +525,14 @@ impl ColorPanel {
                 live = Some(label);
             }
         }
-        ui.separator();
 
         // Input (primary correction only: a layer reads the already interpreted image).
-        if layer.is_none() {
-            egui::CollapsingHeader::new(tr!("Source")).default_open(matches!(target, FxTarget::Event(_))).show(ui, |ui| {
-                egui::Grid::new("couleur_source").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
-                    ui.label(tr!("Color space")).on_hover_text(tr!("How to read the source: standard video, HDR, or your camera's log"));
+        if layer.is_none()
+            && theme::fold(ui, "color source", tr!("Source"), None, matches!(target, FxTarget::Event(_))) {
+                theme::grid(ui, "couleur_source", |ui| {
+                    theme::name(ui, tr!("Color space")).on_hover_text(tr!("How to read the source: standard video, HDR, or your camera's log"));
                     let shown = if g.input == ColorSpace::Auto { tr!("Automatic ({space})", space = g.input.resolve(detected).short()) } else { g.input.label().to_owned() };
-                    egui::ComboBox::from_id_salt("couleur_espace").selected_text(shown).width(220.0).show_ui(ui, |ui| {
+                    theme::combo("couleur_espace").selected_text(shown).width(200.0).show_ui(ui, |ui| {
                         for cs in ColorSpace::ALL {
                             if ui.selectable_value(&mut g.input, cs, cs.label()).changed() {
                                 live = Some(n_("Source color space"));
@@ -547,8 +540,8 @@ impl ColorPanel {
                         }
                     });
                     ui.end_row();
-                    ui.label(tr!("Rendering")).on_hover_text(tr!("Filmic: highlights of a log or HDR source are rolled off instead of clipped"));
-                    egui::ComboBox::from_id_salt("couleur_rendu").selected_text(g.rendering.label()).width(220.0).show_ui(ui, |ui| {
+                    theme::name(ui, tr!("Rendering")).on_hover_text(tr!("Filmic: highlights of a log or HDR source are rolled off instead of clipped"));
+                    theme::combo("couleur_rendu").selected_text(g.rendering.label()).width(200.0).show_ui(ui, |ui| {
                         for r in Rendering::ALL {
                             if ui.selectable_value(&mut g.rendering, r, r.label()).changed() {
                                 live = Some(n_("Source rendering"));
@@ -562,8 +555,7 @@ impl ColorPanel {
                     }
                     ui.end_row();
                 });
-            });
-        }
+            }
         // The settings that follow are those of the chosen layer, or of the primary.
         let c: &mut Grade = match layer {
             Some(i) => &mut g.layers[i].correction,
@@ -571,119 +563,120 @@ impl ColorPanel {
         };
 
         // Wheels.
-        ui.add_space(6.0);
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(tr!("Wheels")).strong().color(Color32::from_rgb(150, 170, 220)));
-            ui.selectable_value(&mut self.log_wheels, false, rveg_core::i18n::trc("wheels", "Primary")).on_hover_text(tr!("Lift (blacks), gamma (midtones), gain (whites), offset (everything)"));
-            ui.selectable_value(&mut self.log_wheels, true, tr!("Log")).on_hover_text(tr!("Shadows, midtones and highlights, over adjustable ranges"));
-        });
-        let size = ((ui.available_width() - 16.0) / 2.0).clamp(90.0, 170.0);
-        let wheels: [(&str, &str, &str, &mut Envelope<Wheel>); 4] = if self.log_wheels {
-            [
-                ("ombres", tr!("Shadows"), tr!("Only the shadows (below the low range)"), &mut c.shadows),
-                ("moyens", tr!("Midtones"), tr!("Between the two ranges"), &mut c.midtones),
-                ("hautes", tr!("Highlights"), tr!("Above the high range"), &mut c.highlights),
-                ("offset", rveg_core::i18n::trc("color wheel", "Offset"), tr!("The whole image, in log (like exposure and tint combined)"), &mut c.offset),
-            ]
-        } else {
-            [
-                ("lift", tr!("Lift"), tr!("The blacks (white doesn't move)"), &mut c.lift),
-                ("gamma", tr!("Gamma"), tr!("The midtones (black and white don't move)"), &mut c.gamma),
-                ("gain", tr!("Gain"), tr!("The whites (black doesn't move)"), &mut c.gain),
-                ("offset", rveg_core::i18n::trc("color wheel", "Offset"), tr!("The whole image, in log (like exposure and tint combined)"), &mut c.offset),
-            ]
-        };
-        let [w0, w1, w2, w3] = wheels;
-        for pair in [[w0, w1], [w2, w3]] {
-            ui.horizontal(|ui| {
-                for (_, label, tip, env) in pair {
-                    if wheel_ui(ui, label, tip, env, t, rate, size) {
-                        live = Some(n_("Color wheels"));
+        if theme::fold(ui, "wheels", tr!("Wheels"), None, true) {
+            theme::choice(
+                ui,
+                &mut self.log_wheels,
+                &[
+                    (false, rveg_core::i18n::trc("wheels", "Primary"), tr!("Lift (blacks), gamma (midtones), gain (whites), offset (everything)")),
+                    (true, tr!("Log"), tr!("Shadows, midtones and highlights, over adjustable ranges")),
+                ],
+            );
+            // Two by two, or all four side by side in a wide panel.
+            let across = if ui.available_width() >= 560.0 { 4 } else { 2 };
+            let gap = 16.0;
+            let size = ((ui.available_width() - gap * (across - 1) as f32) / across as f32).floor().clamp(90.0, 170.0);
+            let wheels: [(&str, &str, &str, &mut Envelope<Wheel>); 4] = if self.log_wheels {
+                [
+                    ("ombres", tr!("Shadows"), tr!("Only the shadows (below the low range)"), &mut c.shadows),
+                    ("moyens", tr!("Midtones"), tr!("Between the two ranges"), &mut c.midtones),
+                    ("hautes", tr!("Highlights"), tr!("Above the high range"), &mut c.highlights),
+                    ("offset", rveg_core::i18n::trc("color wheel", "Offset"), tr!("The whole image, in log (like exposure and tint combined)"), &mut c.offset),
+                ]
+            } else {
+                [
+                    ("lift", tr!("Lift"), tr!("The blacks (white doesn't move)"), &mut c.lift),
+                    ("gamma", tr!("Gamma"), tr!("The midtones (black and white don't move)"), &mut c.gamma),
+                    ("gain", tr!("Gain"), tr!("The whites (black doesn't move)"), &mut c.gain),
+                    ("offset", rveg_core::i18n::trc("color wheel", "Offset"), tr!("The whole image, in log (like exposure and tint combined)"), &mut c.offset),
+                ]
+            };
+            let mut wheels = wheels.into_iter();
+            for _ in 0..4 / across {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    for (_, label, tip, env) in wheels.by_ref().take(across) {
+                        if wheel_ui(ui, label, tip, env, t, rate, size) {
+                            live = Some(n_("Color wheels"));
+                        }
+                    }
+                });
+                ui.add_space(4.0);
+            }
+            if self.log_wheels {
+                for (name, value, range) in [(tr!("Low range"), &mut c.low_range, 0.1..=0.5), (tr!("High range"), &mut c.high_range, 0.35..=0.75)] {
+                    if theme::row(ui, name, "", |ui| ui.add(slider(value, range, 2)).changed()) {
+                        live = Some(n_("Log wheel ranges"));
                     }
                 }
-            });
-            ui.add_space(4.0);
-        }
-        if self.log_wheels {
-            egui::Grid::new("plages_log").num_columns(2).show(ui, |ui| {
-                ui.label(tr!("Low range"));
-                if ui.add(slider(&mut c.low_range, 0.1..=0.5, 2)).changed() {
-                    live = Some(n_("Log wheel ranges"));
-                }
-                ui.end_row();
-                ui.label(tr!("High range"));
-                if ui.add(slider(&mut c.high_range, 0.35..=0.75, 2)).changed() {
-                    live = Some(n_("Log wheel ranges"));
-                }
-                ui.end_row();
-            });
+            }
         }
 
         // Settings.
-        ui.add_space(6.0);
-        ui.label(RichText::new(tr!("Settings")).strong().color(Color32::from_rgb(150, 170, 220)));
-        ui.scope(|ui| {
-            ui.spacing_mut().item_spacing.y = 5.0;
-            let rows: [Row; 4] = [
-                (tr!("Exposure"), tr!("In stops, on real light (before rendering)"), &mut c.exposure, -4.0..=4.0, 0.0, 2),
-                (tr!("Temperature"), tr!("Warm (+) or cool (−). The eyedropper sets it from a gray"), &mut c.temperature, -2.0..=2.0, 0.0, 2),
-                (tr!("Tint"), tr!("Magenta (+) or green (−)"), &mut c.tint, -2.0..=2.0, 0.0, 2),
-                (tr!("Contrast"), tr!("Around the pivot"), &mut c.contrast, 0.0..=2.0, 1.0, 2),
-            ];
-            for (label, tip, env, range, neutral, digits) in rows {
-                if float_row(ui, label, tip, env, range, neutral, t, rate, digits) {
-                    live = Some(n_("Color setting"));
+        if theme::fold(ui, "color settings", tr!("Settings"), None, true) {
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                let rows: [Row; 4] = [
+                    (tr!("Exposure"), tr!("In stops, on real light (before rendering)"), &mut c.exposure, -4.0..=4.0, 0.0, 2),
+                    (tr!("Temperature"), tr!("Warm (+) or cool (−). The eyedropper sets it from a gray"), &mut c.temperature, -2.0..=2.0, 0.0, 2),
+                    (tr!("Tint"), tr!("Magenta (+) or green (−)"), &mut c.tint, -2.0..=2.0, 0.0, 2),
+                    (tr!("Contrast"), tr!("Around the pivot"), &mut c.contrast, 0.0..=2.0, 1.0, 2),
+                ];
+                for (label, tip, env, range, neutral, digits) in rows {
+                    if float_row(ui, label, tip, env, range, neutral, t, rate, digits) {
+                        live = Some(n_("Color setting"));
+                    }
                 }
-            }
-            let rows: [Row; 4] = [
-                (tr!("Pivot"), tr!("The level contrast doesn't move (0.41 = 18% gray)"), &mut c.pivot, 0.2..=0.65, color::GREY_CCT, 3),
-                (tr!("Saturation"), tr!("0 = black and white; luminance is preserved"), &mut c.saturation, 0.0..=2.0, 1.0, 2),
-                (tr!("Vibrance"), tr!("Saturates mostly the dull colors (skin tones stay natural)"), &mut c.vibrance, -1.0..=1.0, 0.0, 2),
-                (tr!("Intensity"), tr!("Mix with the original image (layers included)"), &mut c.intensity, 0.0..=1.0, 1.0, 2),
-            ];
-            for (label, tip, env, range, neutral, digits) in rows {
-                // A layer is dosed by its opacity.
-                if layer.is_some() && label == tr!("Intensity") {
-                    continue;
-                }
-                if float_row(ui, label, tip, env, range, neutral, t, rate, digits) {
-                    live = Some(n_("Color setting"));
-                }
-            }
-        });
-        ui.horizontal(|ui| {
-            let on = st.pick == Some(Pick::WhiteBalance);
-            if ui.selectable_label(on, tr!("Eyedropper: white balance")).on_hover_text(tr!("Then click in the preview on something that should be gray or white")).clicked() {
-                st.pick = if on { None } else { Some(Pick::WhiteBalance) };
-            }
-        });
-
-        // Curves.
-        ui.add_space(6.0);
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(tr!("Curves")).strong().color(Color32::from_rgb(150, 170, 220)));
-            egui::ComboBox::from_id_salt("couleur_courbe").selected_text(self.curve.label()).show_ui(ui, |ui| {
-                for k in CurveKind::ALL {
-                    let used = !k.points(&c.curves).is_empty();
-                    ui.selectable_value(&mut self.curve, k, if used { format!("{} ●", k.label()) } else { k.label().to_owned() });
+                let rows: [Row; 4] = [
+                    (tr!("Pivot"), tr!("The level contrast doesn't move (0.41 = 18% gray)"), &mut c.pivot, 0.2..=0.65, color::GREY_CCT, 3),
+                    (tr!("Saturation"), tr!("0 = black and white; luminance is preserved"), &mut c.saturation, 0.0..=2.0, 1.0, 2),
+                    (tr!("Vibrance"), tr!("Saturates mostly the dull colors (skin tones stay natural)"), &mut c.vibrance, -1.0..=1.0, 0.0, 2),
+                    (tr!("Intensity"), tr!("Mix with the original image (layers included)"), &mut c.intensity, 0.0..=1.0, 1.0, 2),
+                ];
+                for (label, tip, env, range, neutral, digits) in rows {
+                    // A layer is dosed by its opacity.
+                    if layer.is_some() && label == tr!("Intensity") {
+                        continue;
+                    }
+                    if float_row(ui, label, tip, env, range, neutral, t, rate, digits) {
+                        live = Some(n_("Color setting"));
+                    }
                 }
             });
-        });
-        if curve_ui(ui, self.curve, self.curve.points_mut(&mut c.curves)) {
-            live = Some(n_("Curve"));
-        }
-        ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(!self.curve.points(&c.curves).is_empty(), egui::Button::new(tr!("Neutral curve"))).clicked() {
-                self.curve.points_mut(&mut c.curves).clear();
-                live = Some(n_("Neutral curve"));
-            }
-            if !self.curve.is_tone() {
-                let on = st.pick == Some(Pick::Curve(self.curve));
-                if ui.selectable_label(on, tr!("Pick from the preview")).on_hover_text(tr!("Click a color in the preview: three points are placed on its hue; drag the middle one")).clicked() {
-                    st.pick = if on { None } else { Some(Pick::Curve(self.curve)) };
+            ui.horizontal(|ui| {
+                let on = st.pick == Some(Pick::WhiteBalance);
+                if theme::switch(ui, icons::PIPETTE, tr!("Eyedropper: white balance"), on).on_hover_text(tr!("Then click in the preview on something that should be gray or white")).clicked() {
+                    st.pick = if on { None } else { Some(Pick::WhiteBalance) };
                 }
+            });
+        }
+
+        // Curves.
+        if theme::fold(ui, "color curves", tr!("Curves"), None, true) {
+            ui.horizontal(|ui| {
+                theme::combo("couleur_courbe").selected_text(self.curve.label()).show_ui(ui, |ui| {
+                    for k in CurveKind::ALL {
+                        let used = !k.points(&c.curves).is_empty();
+                        ui.selectable_value(&mut self.curve, k, if used { format!("{} ●", k.label()) } else { k.label().to_owned() });
+                    }
+                });
+            });
+            if curve_ui(ui, self.curve, self.curve.points_mut(&mut c.curves)) {
+                live = Some(n_("Curve"));
             }
-        });
+            ui.horizontal_wrapped(|ui| {
+                if ui.add_enabled(!self.curve.points(&c.curves).is_empty(), egui::Button::new(tr!("Neutral curve"))).clicked() {
+                    self.curve.points_mut(&mut c.curves).clear();
+                    live = Some(n_("Neutral curve"));
+                }
+                if !self.curve.is_tone() {
+                    let on = st.pick == Some(Pick::Curve(self.curve));
+                    if theme::switch(ui, icons::PIPETTE, tr!("Pick from the preview"), on).on_hover_text(tr!("Click a color in the preview: three points are placed on its hue; drag the middle one")).clicked() {
+                        st.pick = if on { None } else { Some(Pick::Curve(self.curve)) };
+                    }
+                }
+            });
+        }
         if let Some(pick) = st.pick {
             let text = match pick {
                 Pick::WhiteBalance => tr!("Click a gray or a white in the preview."),
@@ -693,17 +686,14 @@ impl ColorPanel {
                 Pick::FxColor { .. } => tr!("Click the color to take in the preview."),
             };
             ui.horizontal(|ui| {
-                ui.label(RichText::new(text).color(Color32::from_rgb(255, 200, 120)));
-                if ui.small_button(tr!("Cancel")).clicked() {
+                ui.label(RichText::new(icons::with(icons::PIPETTE, text)).color(theme::MARK));
+                if ui.button(tr!("Cancel")).clicked() {
                     st.pick = None;
                 }
             });
         }
 
-        if layer.is_none() {
-            // LUT.
-            ui.add_space(6.0);
-            ui.label(RichText::new("LUT").strong().color(Color32::from_rgb(150, 170, 220)));
+        if layer.is_none() && theme::fold(ui, "LUT", "LUT", None, true) {
             let mut remove = false;
             match &mut g.lut {
                 None => {
@@ -726,16 +716,11 @@ impl ColorPanel {
                     let name = file.file_name().map_or(l.path.clone(), |n| n.to_string_lossy().into_owned());
                     match color::load_cube(&file) {
                         Ok(lut) => ui.label(format!("{name} · {}{}", lut.size, if lut.three_d { "³" } else { " (1D)" })),
-                        Err(e) => ui.label(RichText::new(tr!("{name}: {error}", name = name, error = e)).color(Color32::from_rgb(255, 120, 110))),
+                        Err(e) => ui.label(theme::warning(tr!("{name}: {error}", name = name, error = e))),
                     };
-                    ui.horizontal(|ui| {
-                        if ui.radio_value(&mut l.stage, LutStage::Source, tr!("Before grading")).on_hover_text(tr!("Camera LUT: then set the color space to Rec.709")).changed() {
-                            live = Some(n_("LUT position"));
-                        }
-                        if ui.radio_value(&mut l.stage, LutStage::Output, tr!("After (look)")).changed() {
-                            live = Some(n_("LUT position"));
-                        }
-                    });
+                    if theme::choice(ui, &mut l.stage, &[(LutStage::Source, tr!("Before grading"), tr!("Camera LUT: then set the color space to Rec.709")), (LutStage::Output, tr!("After (look)"), "")]) {
+                        live = Some(n_("LUT position"));
+                    }
                     if float_row(ui, tr!("Intensity"), tr!("LUT amount"), &mut l.intensity, 0.0..=1.0, 1.0, t, rate, 2) {
                         live = Some(n_("LUT intensity"));
                     }

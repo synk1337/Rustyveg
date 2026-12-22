@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, Align2, Sense, pos2, vec2};
 use rveg_audio::presets::{AUDIO_PRESETS, PRESET_CATEGORIES, about};
 use rveg_core::i18n::{n_, tr};
 use rveg_core::params::values;
@@ -18,6 +18,7 @@ use rveg_core::{PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::{AudioEvent, Id, MediaSource, Project, ProjectSettings, Runtime};
 
+use crate::{icons, theme};
 use crate::app::{FxTarget, Payload, State};
 
 /// How long ▶ plays (seconds).
@@ -225,9 +226,13 @@ enum Action {
 pub fn show(ui: &mut egui::Ui, st: &mut State) {
     let target = target(st);
     let to = target_name(&st.doc.project, &target);
-    ui.add(egui::TextEdit::singleline(&mut st.audio_library.search).hint_text(tr!("🔍 Search an effect or a preset")).desired_width(f32::INFINITY));
-    ui.label(RichText::new(tr!("Double-click: add to {target} · ▶: listen first · or drag onto a clip, a track, or outside the tracks for the master bus", target = to)).size(11.5).color(Color32::GRAY));
-    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        let width = theme::beside(ui, 1);
+        theme::search(ui, &mut st.audio_library.search, tr!("Search an effect or a preset"), width);
+        theme::help(ui, &tr!("Double-click: add to {target} · ▶: listen first · or drag onto a clip, a track, or outside the tracks for the master bus", target = to));
+    });
+    theme::line(ui, theme::note(tr!("Goes on: {target}", target = to)));
+    ui.add_space(2.0);
 
     let query = st.audio_library.search.trim().to_lowercase();
     let found = |texts: &[&str]| query.is_empty() || texts.iter().any(|t| t.to_lowercase().contains(&query));
@@ -273,19 +278,24 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
         }
     }
     if sections.is_empty() {
-        ui.label(RichText::new(tr!("Nothing found")).color(Color32::GRAY));
+        theme::empty(ui, icons::SEARCH, tr!("Nothing found"));
         return;
     }
 
     let playing = st.audition.as_ref().map(|a| a.key.clone());
     let mut action = None;
-    for (title, entries) in &sections {
-        ui.label(RichText::new(title).strong().color(Color32::from_rgb(150, 170, 220)));
-        for e in entries {
-            row(ui, e, playing.as_deref() == Some(e.key.as_str()), &to, &mut action);
+    theme::scroll(ui, "audio effects", |ui| {
+        for (title, entries) in &sections {
+            // What is searched for shows, whatever was folded.
+            if theme::fold(ui, ("audio effects", title, query.is_empty()), title, Some(&entries.len().to_string()), true) {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                for e in entries {
+                    row(ui, e, playing.as_deref() == Some(e.key.as_str()), &to, &mut action);
+                }
+                ui.spacing_mut().item_spacing.y = 5.0;
+            }
         }
-        ui.add_space(4.0);
-    }
+    });
     match action {
         Some(Action::Apply(pick)) => apply(st, &target, &pick),
         Some(Action::Listen(key, pick)) => listen(st, &key, &target, &pick),
@@ -295,23 +305,40 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
 
 fn row(ui: &mut egui::Ui, e: &Entry, playing: bool, to: &str, action: &mut Option<Action>) {
     let pick = Pick { chain: e.chain.clone(), name: e.name.clone() };
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        let icon = if playing { RichText::new("■").color(Color32::from_rgb(255, 196, 90)) } else { RichText::new("▶") };
-        let hint = if playing { tr!("Stop listening").to_owned() } else { tr!("Listen: {target} through it, for a few seconds, without changing anything", target = to) };
-        if ui.add(egui::Button::new(icon.size(11.0)).small().selected(playing)).on_hover_text(hint).clicked() {
-            *action = Some(Action::Listen(e.key.clone(), pick.clone()));
+    let id = egui::Id::unique(("audio fx", &e.key));
+    let dragged = ui.ctx().is_being_dragged(id);
+    let inner = crate::panels::drag_source(ui, id, Payload::AudioFx(pick.clone()), |ui| {
+        if dragged {
+            theme::dragged(ui, icons::SPEAKER, &e.name);
+            return egui::Rect::NOTHING;
         }
-        let id = egui::Id::unique(("audio fx", &e.key));
-        let resp = crate::panels::drag_source(ui, id, Payload::AudioFx(pick.clone()), |ui| {
-            let text = if e.chain.len() > 1 { format!("{}  ×{}", e.name, e.chain.len()) } else { e.name.clone() };
-            ui.add(egui::Label::new(text).selectable(false));
-        })
-        .response;
-        if resp.double_clicked() {
-            *action = Some(Action::Apply(pick));
+        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), theme::ROW), Sense::hover());
+        let play = egui::Rect::from_min_size(rect.min, vec2(24.0, rect.height()));
+        let (painter, hot) = (ui.painter_at(rect), ui.rect_contains_pointer(rect));
+        if hot || playing {
+            painter.rect_filled(rect, theme::ROUND, theme::RAISED);
         }
-        resp.on_hover_text(format!("{}\n\n{}", e.hover, tr!("Double-click: add it to {target}", target = to)));
+        let color = if playing { theme::MARK } else if ui.rect_contains_pointer(play) { theme::BRIGHT } else if hot { theme::TEXT } else { theme::FAINT };
+        painter.text(play.center(), Align2::CENTER_CENTER, if playing { icons::STOP } else { icons::PLAY }, theme::font(11.5), color);
+        let color = if hot || playing { theme::BRIGHT } else { theme::TEXT };
+        let name = theme::cut(&painter, &e.name, theme::font(theme::BODY), color, rect.width() - 64.0);
+        painter.galley(pos2(play.right() + 2.0, rect.center().y - name.size().y / 2.0), name, color);
+        if e.chain.len() > 1 {
+            painter.text(rect.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, format!("×{}", e.chain.len()), theme::font(theme::SMALL), theme::FAINT);
+        }
+        play
+    });
+    let (play, resp) = (inner.inner, inner.response);
+    let on_play = resp.interact_pointer_pos().or(resp.hover_pos()).is_some_and(|p| play.contains(p));
+    if resp.clicked() && on_play {
+        *action = Some(Action::Listen(e.key.clone(), pick));
+    } else if resp.double_clicked() && !on_play {
+        *action = Some(Action::Apply(pick));
+    }
+    resp.on_hover_text(match (on_play, playing) {
+        (true, true) => tr!("Stop listening").to_owned(),
+        (true, false) => tr!("Listen: {target} through it, for a few seconds, without changing anything", target = to),
+        _ => format!("{}\n\n{}", e.hover, tr!("Double-click: add it to {target}", target = to)),
     });
 }
 

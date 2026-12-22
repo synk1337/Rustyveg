@@ -4,9 +4,9 @@
 //! after that, the one chosen in the menu, kept in `%APPDATA%\Rustyveg\language.txt`.
 //! `RUSTYVEG_LANG=ja` forces a language (automated checks).
 //!
-//! egui's own fonts cover Latin, Greek and Cyrillic. Japanese, Chinese and Korean come from the
-//! fonts every Windows has (Yu Gothic, Microsoft YaHei, Malgun Gothic): nothing to ship. They are
-//! loaded as fallbacks whatever the language, so that names of media in those scripts show too,
+//! The font of Windows covers Latin, Greek and Cyrillic (`theme::fonts`). Japanese, Chinese and
+//! Korean come from the fonts every Windows has too (Yu Gothic, Microsoft YaHei, Malgun Gothic):
+//! nothing to ship. They are loaded as fallbacks whatever the language, so that names of media in those scripts show too,
 //! the current language's font first (the same Han character is drawn differently in Japanese
 //! and Chinese).
 
@@ -68,7 +68,7 @@ pub fn menu(ui: &mut egui::Ui) {
     }
 }
 
-/// Default fonts, plus the Windows fonts for Japanese, Chinese and Korean.
+/// The fonts of the interface (`theme`), plus the Windows fonts for Japanese, Chinese and Korean.
 fn install_fonts(ctx: &egui::Context, lang: Lang) {
     let mut fonts = egui::FontDefinitions::default();
     // (language, candidate (file, face) pairs: the first file found is used). The "UI" faces of
@@ -81,12 +81,13 @@ fn install_fonts(ctx: &egui::Context, lang: Lang) {
     ];
     cjk.sort_by_key(|(l, _)| *l != lang);
     let dir = std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from).join("Fonts");
+    crate::theme::fonts(&mut fonts, &dir);
     for (l, faces) in cjk {
         let Some((bytes, face)) = faces.iter().find_map(|(f, face)| std::fs::read(dir.join(f)).ok().map(|b| (b, *face))) else { continue };
         let name = format!("windows-{}", l.code());
         fonts.font_data.insert(name.clone(), Arc::new(egui::FontData::from_blob(Arc::new(bytes), face)));
-        for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
-            fonts.families.entry(family).or_default().push(name.clone());
+        for family in fonts.families.values_mut() {
+            family.push(name.clone());
         }
     }
     ctx.set_fonts(fonts);

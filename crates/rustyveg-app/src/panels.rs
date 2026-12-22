@@ -8,7 +8,6 @@ use crate::dock::Tab;
 
 /// Content of a library tab (scrolling is handled by the dock).
 pub fn show(ui: &mut egui::Ui, st: &mut State, tab: Tab) {
-    ui.add_space(4.0);
     match tab {
         Tab::Media => crate::media_ui::show(ui, st),
         Tab::Effects => crate::fx_library::show(ui, st),

@@ -39,13 +39,14 @@ use rveg_engine::sounds;
 use rveg_engine::{Fade, Id, Project, VideoEvent};
 use rveg_video::animate::Motion;
 use rveg_video::VideoSource;
-use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, CursorIcon, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 
 use crate::app::{FxTarget, Payload, State};
 use crate::dock::Tab;
 use crate::file_drop::FileDrag;
 use crate::thumbs::Thumbs;
 use crate::tools::{self, Glyph, Mode, Tool};
+use crate::{icons, theme};
 
 const HEADER_W: f32 = 176.0;
 const RULER_H: f32 = 28.0;
@@ -67,22 +68,21 @@ const SCROLLBAR_H: f32 = 12.0;
 /// Band at the bottom: the edit tools (under the headers) and the scroll bar.
 const BOTTOM_H: f32 = 24.0;
 
-pub(crate) const BG: Color32 = Color32::from_rgb(30, 32, 38);
-pub(crate) const LANE_A: Color32 = Color32::from_rgb(38, 41, 49);
-const LANE_B: Color32 = Color32::from_rgb(34, 37, 44);
-pub(crate) const HEADER_BG: Color32 = Color32::from_rgb(44, 47, 56);
-const HEADER_SEL: Color32 = Color32::from_rgb(62, 68, 84);
-pub(crate) const CURSOR: Color32 = Color32::from_rgb(255, 140, 40);
-pub(crate) const CURSOR_HOT: Color32 = Color32::from_rgb(255, 196, 110);
+pub(crate) const BG: Color32 = theme::TABS_BG;
+pub(crate) const LANE_A: Color32 = Color32::from_rgb(33, 35, 41);
+const LANE_B: Color32 = Color32::from_rgb(29, 31, 37);
+pub(crate) const HEADER_BG: Color32 = theme::BAR;
+const HEADER_SEL: Color32 = Color32::from_rgb(52, 60, 82);
+pub(crate) const CURSOR: Color32 = theme::CURSOR;
 const REGION: Color32 = Color32::from_rgb(90, 190, 255);
-const MARKER: Color32 = Color32::from_rgb(240, 200, 60);
+const MARKER: Color32 = theme::MARK;
 /// Yellow bar and square of the fades.
-const HANDLE: Color32 = Color32::from_rgb(255, 204, 36);
-const HANDLE_HOT: Color32 = Color32::from_rgb(255, 240, 140);
+const HANDLE: Color32 = theme::MARK;
+const HANDLE_HOT: Color32 = Color32::from_rgb(255, 234, 164);
 /// Auto-scroll: margin (px) near the track edges where it starts during a drag.
 const AUTOSCROLL_ZONE: f32 = 36.0;
-pub(crate) const TEXT: Color32 = Color32::from_rgb(215, 220, 230);
-pub(crate) const DIM: Color32 = Color32::from_rgb(130, 136, 150);
+pub(crate) const TEXT: Color32 = theme::TEXT;
+pub(crate) const DIM: Color32 = theme::DIM;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Zone {
@@ -141,17 +141,17 @@ fn motions(rt: &rveg_engine::Runtime, fx: &[PluginRef]) -> Vec<(usize, rveg_vide
 }
 
 /// Width of an event icon.
-const ICON_W: f32 = 18.0;
+const ICON_W: f32 = 17.0;
 
 /// Color, Pan/Crop and effects icons, at the top right of the visible part of a wide enough
 /// event (`x0`, `x1`: visible edges; `top`: top of the event). An audio event has only the
 /// last one, effects.
 fn event_icons(x0: f32, x1: f32, top: f32) -> Option<[Rect; 3]> {
-    if x1 - x0 < 110.0 {
+    if x1 - x0 < 116.0 {
         return None;
     }
     let fx = Rect::from_min_size(pos2(x1 - 13.0 - ICON_W, top + 2.0), vec2(ICON_W, STRIP_H - 4.0));
-    let step = vec2(-(ICON_W + 3.0), 0.0);
+    let step = vec2(-(ICON_W + 1.0), 0.0);
     Some([fx.translate(step * 2.0), fx.translate(step), fx])
 }
 
@@ -627,16 +627,13 @@ impl Timeline {
         painter.rect(r, 4.0, color.gamma_multiply(0.18), Stroke::new(1.5, color), StrokeKind::Inside);
         let label = if lane.is_none() { tr!("{name} — new track", name = pick.name) } else { pick.name.clone() };
         // Beside a short sound rather than cut off within it.
-        let galley = painter.layout_no_wrap(label, FontId::proportional(12.0), TEXT);
+        let galley = painter.layout_no_wrap(label, theme::font(12.0), TEXT);
         let x = if galley.size().x + 12.0 < r.width() { r.left() + 6.0 } else { r.right() + 5.0 };
         painter.galley(pos2(x, r.top() + 4.0), galley, TEXT);
         // The track is chosen by itself when the mouse is elsewhere, and may be out of sight.
         if !(top..top + height).contains(&p.y) {
             let to = track.map_or_else(|| tr!("new track").to_owned(), |t| st.doc.project.audio_tracks[t].name.clone());
-            let galley = painter.layout_no_wrap(format!("→ {to}"), FontId::proportional(12.0), TEXT);
-            let pos = p + vec2(14.0, 20.0);
-            painter.rect_filled(Rect::from_min_size(pos - vec2(5.0, 3.0), galley.size() + vec2(10.0, 6.0)), 4.0, Color32::from_black_alpha(200));
-            painter.galley(pos, galley, TEXT);
+            theme::tip_at(painter, p + vec2(18.0, 22.0), icons::with(icons::ARROW_RIGHT, to), TEXT);
         }
         let x = self.x_of(lanes.left(), secs(at));
         painter.vline(x, lanes.y_range(), Stroke::new(if snapped { 2.5 } else { 1.5 }, color));
@@ -670,7 +667,7 @@ impl Timeline {
                 let r = Rect::from_min_max(pos2(x0, top + 3.0), pos2(x1.max(x0 + 3.0), top + height - 3.0));
                 painter.rect(r, 4.0, color.gamma_multiply(0.18 * strength), Stroke::new(1.5, color.gamma_multiply(strength)), StrokeKind::Inside);
                 let label = if new { tr!("{name} — new track", name = name) } else { name.clone() };
-                painter.with_clip_rect(r.intersect(painter.clip_rect())).text(r.left_top() + vec2(6.0, 4.0), Align2::LEFT_TOP, label, FontId::proportional(12.0), TEXT.gamma_multiply(strength));
+                painter.with_clip_rect(r.intersect(painter.clip_rect())).text(r.left_top() + vec2(6.0, 4.0), Align2::LEFT_TOP, label, theme::font(12.0), TEXT.gamma_multiply(strength));
             }
             start += f.length;
         }
@@ -1066,7 +1063,7 @@ impl Timeline {
         for (i, row) in rows.iter().enumerate() {
             let r = Rect::from_min_max(pos2(lane_left, row.top), pos2(rect.right(), row.top + row.height));
             lane_painter.rect_filled(r, 0.0, if i % 2 == 0 { LANE_A } else { LANE_B });
-            lane_painter.hline(lanes.x_range(), row.top + row.height - 0.5, Stroke::new(1.0, Color32::from_rgb(24, 26, 31)));
+            lane_painter.rect_filled(Rect::from_x_y_ranges(lanes.x_range(), row.top + row.height - 1.0..=row.top + row.height), 0.0, theme::BG);
         }
         let rows = if self.headers(ui, st, &rows, &head_painter, rect.left(), tracks_area) {
             // Track added or removed: the rows no longer match the tracks.
@@ -1079,10 +1076,15 @@ impl Timeline {
         let rows_bottom = rows.last().map_or(tracks_area.top(), |r| r.top + r.height).max(tracks_area.top());
         self.geom = Some(Geom { lanes, lane_left, rows: rows.clone() });
         if rows_bottom < tracks_area.bottom() {
-            head_painter.rect_filled(Rect::from_min_max(pos2(rect.left(), rows_bottom), pos2(lane_left - 1.0, tracks_area.bottom())), 0.0, Color32::from_rgb(37, 39, 47));
+            head_painter.rect_filled(Rect::from_min_max(pos2(rect.left(), rows_bottom), pos2(lane_left - 1.0, tracks_area.bottom())), 0.0, theme::PANEL);
         }
-        painter.vline(lane_left - 1.5, tracks_area.top()..=rect.bottom(), Stroke::new(1.0, Color32::from_rgb(96, 103, 122)));
-        painter.vline(lane_left - 0.5, tracks_area.top()..=rect.bottom(), Stroke::new(1.0, Color32::from_rgb(18, 19, 24)));
+        // The times of the ruler, barely there across the tracks.
+        let rows_area = Rect::from_min_max(lanes.min, pos2(lanes.right(), rows_bottom));
+        let (step, _) = ruler_steps(rate, self.px_per_sec);
+        for k in (self.scroll / step).ceil() as i64..=((self.scroll + rect.width() as f64 / self.px_per_sec as f64) / step).floor() as i64 {
+            theme::vline(&lane_painter, self.x_of(lane_left, k as f64 * step), rows_area.y_range(), 1.0, Color32::from_white_alpha(9));
+        }
+        painter.rect_filled(Rect::from_min_max(pos2(lane_left - 1.0, rect.top()), pos2(lane_left, rect.bottom())), 0.0, theme::BG);
 
         // ---- Events -------------------------------------------------------------------------
         let hover_hit = resp.hover_pos().filter(|p| lanes.contains(*p)).and_then(|p| self.hit(&st.rt, &st.doc.project, &rows, lane_left, p));
@@ -1129,31 +1131,16 @@ impl Timeline {
         let grab = playhead_hover || (matches!(self.drag, Drag::None) && pointer.is_some_and(|p| (p.x - cx).abs() <= CURSOR_GRAB && ruler.contains(p)));
         let hot = grab || matches!(self.drag, Drag::Scrub);
         if cx >= lane_left && cx <= rect.right() {
-            if hot {
-                painter.vline(cx, ruler.top()..=tracks_area.bottom(), Stroke::new(8.0, Color32::from_rgba_unmultiplied(255, 140, 40, 50)));
-                painter.vline(cx, ruler.top()..=tracks_area.bottom(), Stroke::new(2.5, CURSOR_HOT));
-                painter.add(egui::Shape::convex_polygon(
-                    vec![pos2(cx - 8.0, ruler.top()), pos2(cx + 8.0, ruler.top()), pos2(cx, ruler.top() + 12.0)],
-                    CURSOR_HOT,
-                    Stroke::new(1.0, Color32::from_rgb(120, 60, 10)),
-                ));
-            } else {
-                painter.vline(cx, ruler.top()..=tracks_area.bottom(), Stroke::new(1.5, CURSOR));
-                painter.add(egui::Shape::convex_polygon(
-                    vec![pos2(cx - 6.0, ruler.top()), pos2(cx + 6.0, ruler.top()), pos2(cx, ruler.top() + 9.0)],
-                    CURSOR,
-                    Stroke::NONE,
-                ));
-            }
+            theme::playhead(&painter, cx, (ruler.top()..=tracks_area.bottom()).into(), hot);
         }
         if grab {
             ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
         }
         // Top left corner: the cursor's timecode (and the region's duration).
-        painter.rect_filled(Rect::from_min_max(rect.min, pos2(lane_left, ruler.bottom())), 0.0, HEADER_BG);
-        painter.text(pos2(rect.left() + 10.0, ruler.center().y), Align2::LEFT_CENTER, rate.timecode(st.cursor), FontId::monospace(15.0), if hot { CURSOR_HOT } else { CURSOR });
+        painter.rect_filled(Rect::from_min_max(rect.min, pos2(lane_left - 1.0, ruler.bottom() - 1.0)), 0.0, HEADER_BG);
+        painter.text(pos2(rect.left() + 12.0, ruler.center().y), Align2::LEFT_CENTER, rate.timecode(st.cursor), theme::digits(16.0), CURSOR);
         if let Some((a, b)) = st.region {
-            painter.text(pos2(rect.left() + 10.0, region_bar.center().y + 1.0), Align2::LEFT_CENTER, tr!("Region  {length}", length = rate.timecode(b - a)), FontId::proportional(10.5), REGION);
+            painter.text(pos2(rect.left() + 12.0, region_bar.center().y + 1.0), Align2::LEFT_CENTER, tr!("Region  {length}", length = rate.timecode(b - a)), theme::font(theme::TINY), REGION);
         }
 
         // Files dragged from Explorer: their ghost, where they would land.
@@ -1162,14 +1149,15 @@ impl Timeline {
         if let Some((p, items)) = file_ghost {
             self.paint_ghost(&lane_painter, st, &rows, lanes, rows_bottom, p, snapping, items);
         } else if st.doc.project.video_tracks.is_empty() && st.doc.project.audio_tracks.is_empty() && !egui::DragAndDrop::has_any_payload(ui.ctx()) {
-            painter.text(lanes.center(), Align2::CENTER_CENTER, tr!("Drag media here, from “Project media” or File Explorer"), FontId::proportional(16.0), DIM);
+            painter.text(lanes.center() - vec2(0.0, 24.0), Align2::CENTER_CENTER, icons::FILM, theme::font(34.0), theme::FAINT);
+            painter.text(lanes.center() + vec2(0.0, 14.0), Align2::CENTER_CENTER, tr!("Drag media here, from “Project media” or File Explorer"), theme::font(15.0), DIM);
         }
 
         // ---- Scroll bar, and the edit tools under the headers ----------------------------------
         self.scrollbar(ui, st, &painter, Rect::from_min_max(pos2(lane_left, rect.bottom() - BOTTOM_H), rect.max));
-        let tool_bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - BOTTOM_H), pos2(lane_left - 2.0, rect.bottom()));
+        let tool_bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - BOTTOM_H), pos2(lane_left - 1.0, rect.bottom()));
         painter.rect_filled(tool_bar, 0.0, HEADER_BG);
-        painter.hline(tool_bar.x_range(), tool_bar.top() + 0.5, Stroke::new(1.0, Color32::from_rgb(24, 26, 31)));
+        painter.rect_filled(Rect::from_min_size(tool_bar.min, vec2(tool_bar.width(), 1.0)), 0.0, theme::BG);
         tools::toolbar(ui, tool_bar, st);
 
         // ---- Drag and drop from the panels ---------------------------------------------------
@@ -1222,10 +1210,7 @@ impl Timeline {
                         None => Some(tr!("Drop the transition on a cut, an overlap or the free end of a video clip")),
                     };
                     if let Some(hint) = hint {
-                        let galley = painter.layout_no_wrap(hint.into(), FontId::proportional(12.0), TEXT);
-                        let pos = p + vec2(16.0, 12.0);
-                        painter.rect_filled(Rect::from_min_size(pos - vec2(5.0, 3.0), galley.size() + vec2(10.0, 6.0)), 4.0, Color32::from_black_alpha(200));
-                        painter.galley(pos, galley, TEXT);
+                        theme::tip_at(&painter, p + vec2(20.0, 14.0), hint.into(), TEXT);
                     }
                 }
             }
@@ -1258,14 +1243,14 @@ impl Timeline {
             let (name, muted, solo, fx, accent) = match row.kind {
                 Kind::Video => {
                     let t = &st.doc.project.video_tracks[row.track];
-                    (t.name.clone(), t.muted, t.solo, t.fx.len(), Color32::from_rgb(110, 130, 220))
+                    (t.name.clone(), t.muted, t.solo, t.fx.len(), theme::VIDEO)
                 }
                 Kind::Audio => {
                     let t = &st.doc.project.audio_tracks[row.track];
-                    (t.name.clone(), t.muted, t.solo, t.fx.len(), Color32::from_rgb(80, 190, 150))
+                    (t.name.clone(), t.muted, t.solo, t.fx.len(), theme::AUDIO)
                 }
             };
-            painter.rect_filled(Rect::from_min_size(r.min, vec2(4.0, r.height())), 0.0, accent);
+            painter.rect_filled(Rect::from_min_size(r.min, vec2(3.0, r.height())), 0.0, if selected { accent } else { theme::faded(accent, 0.75) });
             let number = match row.kind {
                 Kind::Video => row.track + 1,
                 Kind::Audio => st.doc.project.video_tracks.len() + row.track + 1,
@@ -1273,11 +1258,15 @@ impl Timeline {
             // Matte badge (video): the matte this track shows through, or "Matte" on a matte track.
             let badge = if row.kind == Kind::Video { crate::compositing_ui::badge(&st.doc.project, row.track) } else { None };
             let badge_rect = badge.as_ref().map(|(text, ..)| {
-                let w = painter.layout_no_wrap(text.clone(), FontId::proportional(10.5), TEXT).size().x + 8.0;
+                let w = painter.layout_no_wrap(text.clone(), theme::font(theme::TINY), TEXT).size().x + 8.0;
                 Rect::from_min_size(pos2(r.right() - 90.0 - w, r.top() + 7.0), vec2(w, 16.0))
             });
-            let name_clip = Rect::from_min_max(r.min, pos2(badge_rect.map_or(r.right() - 90.0, |b| b.left() - 4.0), r.bottom()));
-            painter.with_clip_rect(name_clip.intersect(painter.clip_rect())).text(pos2(r.left() + 12.0, r.top() + 14.0), Align2::LEFT_CENTER, format!("{number}  {name}"), FontId::proportional(13.0), TEXT);
+            // The number in a column of its own, the name and the settings aligned after it.
+            let column = r.left() + 29.0;
+            painter.text(pos2(r.left() + 16.0, r.top() + 15.0), Align2::CENTER_CENTER, number, theme::font(theme::SMALL), if selected { TEXT } else { DIM });
+            let room = badge_rect.map_or(r.right() - 90.0, |b| b.left() - 4.0) - column;
+            let title = theme::cut(painter, &name, theme::bold(13.0), if selected { theme::BRIGHT } else { TEXT }, room);
+            painter.galley(pos2(column, r.top() + 15.0 - title.size().y / 2.0), title, TEXT);
             let detail = match row.kind {
                 Kind::Video => {
                     let t = &st.doc.project.video_tracks[row.track];
@@ -1295,7 +1284,8 @@ impl Timeline {
                 }
             };
             if r.height() >= 44.0 {
-                painter.text(pos2(r.left() + 12.0, r.top() + 34.0), Align2::LEFT_CENTER, detail, FontId::proportional(11.5), DIM);
+                let detail = theme::cut(painter, &detail, theme::font(theme::SMALL), DIM, r.right() - 6.0 - column);
+                painter.galley(pos2(column, r.top() + 35.0 - detail.size().y / 2.0), detail, DIM);
             }
 
             // Buttons: FX (track effects), M (mute), S (solo).
@@ -1311,27 +1301,24 @@ impl Timeline {
                 tr!("Solo: only this track plays (the other audio tracks are silent); several tracks can be soloed")
             };
             let sresp = ui.interact(solo_btn, id.with("s"), Sense::click()).on_hover_text(solo_tip);
-            painter.rect_filled(solo_btn, 3.0, if solo { Color32::from_rgb(230, 190, 40) } else { Color32::from_rgb(60, 64, 76) });
-            painter.text(solo_btn.center(), Align2::CENTER_CENTER, "S", FontId::proportional(12.0), if solo { Color32::BLACK } else { TEXT });
+            theme::small_key(painter, solo_btn, "S", solo.then_some(theme::SOLO), sresp.hovered());
             let mresp = ui.interact(mute, id.with("m"), Sense::click()).on_hover_text(tr!("Mute: the track no longer plays"));
-            painter.rect_filled(mute, 3.0, if muted { Color32::from_rgb(200, 70, 60) } else { Color32::from_rgb(60, 64, 76) });
-            painter.text(mute.center(), Align2::CENTER_CENTER, "M", FontId::proportional(12.0), TEXT);
+            theme::small_key(painter, mute, "M", muted.then_some(theme::MUTE), mresp.hovered());
             if let (Some((text, tip, matte_track)), Some(b)) = (&badge, badge_rect) {
                 let matte_track = *matte_track;
                 let fill = if matte_track { Color32::from_rgb(120, 96, 40) } else { Color32::from_rgb(70, 84, 130) };
-                painter.rect_filled(b, 8.0, fill);
-                painter.text(b.center(), Align2::CENTER_CENTER, text, FontId::proportional(10.5), TEXT);
+                painter.rect_filled(b, theme::ROUND, fill);
+                painter.text(b.center(), Align2::CENTER_CENTER, text, theme::font(theme::TINY), theme::BRIGHT);
                 ui.interact(b, id.with("matte"), Sense::hover()).on_hover_text(tip.as_str());
             }
             let fresp = ui.interact(fx_btn, id.with("fx"), Sense::click()).on_hover_text(tr!("Track FX (opens the Effects panel)"));
-            painter.rect_filled(fx_btn, 3.0, if fx > 0 { Color32::from_rgb(70, 110, 70) } else { Color32::from_rgb(60, 64, 76) });
-            painter.text(fx_btn.center(), Align2::CENTER_CENTER, "FX", FontId::proportional(11.0), TEXT);
+            theme::small_key(painter, fx_btn, "FX", (fx > 0).then_some(theme::FX), fresp.hovered());
             // Bottom edge of the header: drag to change the track's height,
             // double-click to return to the normal height.
             let grip = Rect::from_min_max(pos2(r.left(), r.bottom() - 3.0), pos2(r.right(), r.bottom() + 4.0));
             let gresp = ui.interact(grip, id.with("hauteur"), Sense::click_and_drag()).on_hover_cursor(CursorIcon::ResizeVertical);
             if gresp.hovered() || gresp.dragged() {
-                painter.hline(r.x_range(), r.bottom() - 1.0, Stroke::new(2.0, Color32::from_rgb(120, 140, 200)));
+                painter.hline(r.x_range(), r.bottom() - 1.0, Stroke::new(2.0, theme::ACCENT));
             }
             if gresp.drag_started() {
                 let y0 = ui.input(|i| i.pointer.press_origin()).map_or(r.bottom(), |p| p.y);
@@ -1393,7 +1380,7 @@ impl Timeline {
                 }
                 if !linked.is_empty() {
                     let mut on = linked_on;
-                    if ui.checkbox(&mut on, tr!("Pan of the video's audio\tP")).on_hover_text(tr!("Shown on the audio track that carries this video's audio")).clicked() {
+                    if ui.checkbox(&mut on, crate::theme::entry(tr!("Pan of the video's audio\tP"))).on_hover_text(tr!("Shown on the audio track that carries this video's audio")).clicked() {
                         linked_toggle = true;
                         ui.close();
                     }
@@ -1448,11 +1435,10 @@ impl Timeline {
 
     /// Render region: top band with a round handle at each end, veil over the tracks.
     fn paint_region(&self, painter: &egui::Painter, st: &State, lane_left: f32, bar: Rect, below: Rect, pointer: Option<Pos2>) {
-        painter.rect_filled(bar, 0.0, Color32::from_rgb(33, 35, 42));
-        painter.hline(bar.x_range(), bar.bottom() - 0.5, Stroke::new(1.0, Color32::from_rgb(22, 24, 29)));
+        painter.rect_filled(bar, 0.0, theme::TABS_BG);
         let p = painter.with_clip_rect(bar);
         let Some((a, b)) = st.region else {
-            p.text(pos2(bar.left() + 8.0, bar.center().y), Align2::LEFT_CENTER, tr!("Render region: drag here, or in an empty area of the tracks"), FontId::proportional(10.0), Color32::from_rgb(100, 106, 120));
+            p.text(pos2(bar.left() + 8.0, bar.center().y), Align2::LEFT_CENTER, tr!("Render region: drag here, or in an empty area of the tracks"), theme::font(theme::TINY), theme::FAINT);
             return;
         };
         let (xa, xb) = (self.x_of(lane_left, secs(a)), self.x_of(lane_left, secs(b)));
@@ -1467,10 +1453,10 @@ impl Timeline {
         let rate = st.doc.project.settings.frame_rate;
         // Active region (playhead placed at its start by the region): playback stops at
         // its end.
-        let text = if st.region_play { format!("▶ {}", rate.timecode(b - a)) } else { rate.timecode(b - a) };
-        let galley = painter.layout_no_wrap(text, FontId::monospace(10.0), Color32::from_rgb(10, 30, 50));
+        let text = if st.region_play { icons::with(icons::PLAY, rate.timecode(b - a)) } else { rate.timecode(b - a) };
+        let galley = painter.layout_no_wrap(text, theme::digits(theme::TINY), theme::FIELD);
         if galley.size().x + 24.0 < xb - xa {
-            p.galley(pos2((xa + xb - galley.size().x) / 2.0, bar.center().y - galley.size().y / 2.0), galley, Color32::from_rgb(10, 30, 50));
+            p.galley(pos2((xa + xb - galley.size().x) / 2.0, bar.center().y - galley.size().y / 2.0), galley, theme::FIELD);
         }
         for x in [xa, xb] {
             let hot = pointer.is_some_and(|q| bar.expand(2.0).contains(q) && (q.x - x).abs() <= 7.0);
@@ -1481,30 +1467,34 @@ impl Timeline {
     }
 
     fn paint_ruler(&self, painter: &egui::Painter, ruler: Rect, rate: FrameRate, project: &Project) {
-        painter.rect_filled(ruler, 0.0, Color32::from_rgb(40, 43, 51));
+        painter.rect_filled(ruler, 0.0, HEADER_BG);
+        painter.rect_filled(Rect::from_min_max(pos2(ruler.left(), ruler.bottom() - 1.0), ruler.max), 0.0, theme::BG);
         let p = painter.with_clip_rect(ruler);
         let (label_step, minor) = ruler_steps(rate, self.px_per_sec);
-        let t_start = (self.scroll / minor).floor() * minor;
-        let t_end = self.scroll + ruler.width() as f64 / self.px_per_sec as f64;
-        let mut k = 0;
-        let mut t = t_start;
-        while t <= t_end && k < 5000 {
+        let bottom = ruler.bottom() - 1.0;
+        let first = (self.scroll / minor).floor() as i64;
+        let last = (self.scroll + ruler.width() as f64 / self.px_per_sec as f64) / minor;
+        for k in first..=(last.floor() as i64).min(first + 5000) {
+            let t = k as f64 * minor;
             let x = self.x_of(ruler.left(), t);
             let is_label = ((t / label_step).round() * label_step - t).abs() < minor * 0.01;
-            let h = if is_label { 12.0 } else { 5.0 };
-            p.vline(x, (ruler.bottom() - h)..=ruler.bottom(), Stroke::new(1.0, DIM));
+            let (height, color) = if is_label { (11.0, theme::FAINT) } else { (4.0, theme::PRESSED) };
+            theme::vline(&p, x, (bottom - height..=bottom).into(), 1.0, color);
             if is_label && t >= -1e-9 {
-                p.text(pos2(x + 3.0, ruler.top() + 2.0), Align2::LEFT_TOP, rate.timecode(Time::from_seconds(t)), FontId::monospace(11.0), DIM);
+                p.text(pos2(x + 4.0, ruler.top() + 1.0), Align2::LEFT_TOP, rate.timecode(Time::from_seconds(t)), theme::digits(theme::TINY), DIM);
             }
-            t = t_start + minor * k as f64;
-            k += 1;
         }
         for m in &project.markers {
-            let x = self.x_of(ruler.left(), secs(m.time));
-            p.add(egui::Shape::convex_polygon(vec![pos2(x, ruler.bottom() - 12.0), pos2(x + 9.0, ruler.bottom() - 12.0), pos2(x + 9.0, ruler.bottom() - 4.0), pos2(x, ruler.bottom())], MARKER, Stroke::NONE));
+            let x = self.x_of(ruler.left(), secs(m.time)).round();
+            let y = bottom - 12.0;
             if !m.label.is_empty() {
-                p.text(pos2(x + 11.0, ruler.bottom() - 8.0), Align2::LEFT_CENTER, &m.label, FontId::proportional(11.0), MARKER);
+                let label = p.layout_no_wrap(m.label.clone(), theme::font(theme::TINY), MARKER);
+                // Over the marks of the times.
+                p.rect_filled(Rect::from_min_max(pos2(x, y), pos2(x + label.size().x + 15.0, bottom)), 0.0, HEADER_BG);
+                p.galley(pos2(x + 11.0, y + 6.0 - label.size().y / 2.0), label, MARKER);
             }
+            p.add(egui::Shape::convex_polygon(vec![pos2(x, y), pos2(x + 8.0, y), pos2(x + 8.0, y + 6.0), pos2(x + 1.0, y + 8.0), pos2(x, y + 8.0)], MARKER, Stroke::NONE));
+            theme::vline(&p, x + 0.5, (y..=bottom).into(), 1.0, MARKER);
         }
     }
 
@@ -1600,24 +1590,22 @@ impl Timeline {
                             x += thumb_w;
                         }
                         painter.rect_filled(Rect::from_min_max(r.min, pos2(r.right(), r.top() + STRIP_H)), egui::CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, strip);
-                        let mut label = project.media_item(e.media).map_or("?".to_owned(), |m| m.name.clone());
+                        // Color, Pan/Crop and effects icons at the top right; the name stops before them.
+                        let edge = open_right.min(clip.right());
+                        let marks = event_icons(x0.max(clip.left()), edge, r.top()).filter(|_| self.show_buttons);
+                        let mut more = Vec::new();
                         if (e.playback_rate - 1.0).abs() > 1e-6 {
-                            label += &format!("  ×{:.2}", e.playback_rate);
+                            more.push(format!("×{:.2}", e.playback_rate));
                         }
                         if e.velocity.is_some() {
-                            label += &format!("  ⏱ {}", tr!("velocity"));
+                            more.push(icons::SPEED.to_owned());
                         }
-                        if !e.fx.is_empty() {
-                            label += &format!("  FX {}", e.fx.len());
+                        // Without the icons, what they would light up for.
+                        if marks.is_none() && !e.fx.is_empty() {
+                            more.push("fx".to_owned());
                         }
-                        if e.pan_crop.is_some() {
-                            label += "  pan/crop";
-                        }
-                        // Pan/Crop and effects icons at the top right; the name stops before them.
-                        let icons = event_icons(x0.max(clip.left()), open_right.min(clip.right()), r.top()).filter(|_| self.show_buttons);
-                        let label_right = icons.map_or(r.right(), |[c, _, _]| c.left() - 4.0);
-                        let text_clip = painter.with_clip_rect(Rect::from_min_max(r.min, pos2(label_right, r.bottom())).intersect(clip));
-                        text_clip.text(pos2(r.left() + 5.0, r.top() + STRIP_H / 2.0), Align2::LEFT_CENTER, label, FontId::proportional(11.5), Color32::WHITE);
+                        let name = project.media_item(e.media).map_or("?", |m| m.name.as_str());
+                        clip_name(painter, r, marks.map_or(edge, |[c, _, _]| c.left()), name, &more.join("  "), sel);
                         let fade_name = |t: &Option<PluginRef>| t.as_ref().and_then(|t| st.rt.registry.transition(&t.plugin)).map(|t| tr(t.info().name));
                         let names = [fade_name(&e.fade_in_transition), fade_name(&e.fade_out_transition)];
                         self.paint_fades(painter, r, e.fade_in, e.fade_out, zone_of(e.id), edge_spot(spot, e.id), names);
@@ -1625,13 +1613,13 @@ impl Timeline {
                         if let Some(env) = &e.velocity {
                             self.paint_velocity(painter, row, x0, x1, env);
                         }
-                        if let Some([color, pan_crop, fx]) = icons {
+                        if let Some([color, pan_crop, fx]) = marks {
                             let zone = zone_of(e.id);
                             icon_color(painter, color, e.grade.as_ref().is_some_and(|g| g.enabled && !g.is_neutral()), zone == Some(Zone::ColorIcon));
                             icon_pan_crop(painter, pan_crop, e.pan_crop.is_some(), zone == Some(Zone::PanCropIcon));
                             icon_fx(painter, fx, !e.fx.is_empty(), zone == Some(Zone::FxIcon));
                         }
-                        painter.rect_stroke(r, 3.0, Stroke::new(if sel { 1.5 } else { 1.0 }, if sel { Color32::WHITE } else { Color32::from_rgb(20, 22, 30) }), StrokeKind::Inside);
+                        painter.rect_stroke(r, 3.0, if sel { Stroke::new(2.0, theme::BRIGHT) } else { Stroke::new(1.0, theme::BG) }, StrokeKind::Inside);
                     }
                     // Transitions, over the two events that overlap.
                     for (e, n) in events.iter().zip(events.iter().skip(1)).filter(|(e, n)| n.start < e.end()) {
@@ -1696,22 +1684,25 @@ impl Timeline {
                             painter.vline(x, top..=r.bottom(), Stroke::new(1.0, color.gamma_multiply(0.7)));
                             painter.add(egui::Shape::convex_polygon(vec![pos2(x - 4.0, top), pos2(x + 4.0, top), pos2(x, top + 6.0)], color, Stroke::NONE));
                         }
-                        let mut label = project.media_item(e.media).map_or("?".to_owned(), |m| m.name.clone());
+                        // The effects icon at the top right; the name stops before it.
+                        let edge = open_right.min(clip.right());
+                        let fx_icon = event_icons(x0.max(clip.left()), edge, r.top()).filter(|_| self.show_buttons).map(|[_, _, fx]| fx);
+                        let mut more = Vec::new();
                         if (e.playback_rate - 1.0).abs() > 1e-6 {
-                            label += &format!("  ×{:.2}", e.playback_rate);
+                            more.push(format!("×{:.2}", e.playback_rate));
                         }
                         if e.gain_db.abs() > 0.05 {
-                            label += &format!("  {:+.1} dB", e.gain_db);
+                            more.push(format!("{:+.1} dB", e.gain_db));
                         }
-                        // The effects icon at the top right; the name stops before it.
-                        let fx_icon = event_icons(x0.max(clip.left()), open_right.min(clip.right()), r.top()).filter(|_| self.show_buttons).map(|[_, _, fx]| fx);
-                        let label_right = fx_icon.map_or(r.right(), |fx| fx.left() - 4.0);
-                        let text_clip = painter.with_clip_rect(Rect::from_min_max(r.min, pos2(label_right, r.bottom())).intersect(clip));
-                        text_clip.text(pos2(r.left() + 5.0, r.top() + STRIP_H / 2.0), Align2::LEFT_CENTER, label, FontId::proportional(11.5), Color32::WHITE);
+                        if fx_icon.is_none() && !e.fx.is_empty() {
+                            more.push("fx".to_owned());
+                        }
+                        let name = project.media_item(e.media).map_or("?", |m| m.name.as_str());
+                        clip_name(painter, r, fx_icon.map_or(edge, |fx| fx.left()), name, &more.join("  "), sel);
                         if let Some(fx) = fx_icon {
                             icon_fx(painter, fx, !e.fx.is_empty(), zone_of(e.id) == Some(Zone::FxIcon));
                         }
-                        painter.rect_stroke(r, 3.0, Stroke::new(if sel { 1.5 } else { 1.0 }, if sel { Color32::WHITE } else { Color32::from_rgb(16, 30, 26) }), StrokeKind::Inside);
+                        painter.rect_stroke(r, 3.0, if sel { Stroke::new(2.0, theme::BRIGHT) } else { Stroke::new(1.0, theme::BG) }, StrokeKind::Inside);
                         self.paint_fades(painter, r, e.fade_in, e.fade_out, zone_of(e.id), edge_spot(spot, e.id), [None, None]);
                     }
                     for (e, n) in events.iter().zip(events.iter().skip(1)).filter(|(e, n)| n.start < e.end()) {
@@ -1751,7 +1742,7 @@ impl Timeline {
             if let Some(why) = silenced {
                 let lane = Rect::from_min_max(pos2(lane_left, row.top), pos2(clip.right(), row.top + row.height - 1.0));
                 painter.rect_filled(lane, 0.0, Color32::from_black_alpha(120));
-                painter.text(pos2(lane_left + 8.0, row.top + row.height - 8.0), Align2::LEFT_BOTTOM, why, FontId::proportional(11.0), Color32::from_rgb(230, 180, 90));
+                painter.text(pos2(lane_left + 8.0, row.top + row.height - 8.0), Align2::LEFT_BOTTOM, why, theme::font(theme::SMALL), theme::WARN);
             }
         }
     }
@@ -1856,8 +1847,8 @@ impl Timeline {
     #[allow(clippy::too_many_arguments)]
     fn paint_fades(&self, painter: &egui::Painter, r: Rect, fin: Fade, fout: Fade, hover: Option<Zone>, spot: Option<bool>, names: [Option<&str>; 2]) {
         let top = r.top() + STRIP_H;
-        let shade = Color32::from_black_alpha(110);
-        let line = Color32::from_rgb(255, 220, 140);
+        let shade = Color32::from_black_alpha(120);
+        let line = theme::faded(HANDLE, 0.8);
         let (x0, x1) = (r.left(), r.right());
         let xin = x0 + secs(fin.length) as f32 * self.px_per_sec;
         let xout = x1 - secs(fout.length) as f32 * self.px_per_sec;
@@ -1871,20 +1862,19 @@ impl Timeline {
         for ((a, b), name) in [((x0, xin), names[0]), ((xout, x1), names[1])] {
             let Some(name) = name.filter(|_| b - a > 1.0) else { continue };
             painter.rect_filled(Rect::from_min_max(pos2(a, top), pos2(b, r.bottom())), 0.0, Color32::from_rgba_unmultiplied(255, 186, 50, 36));
-            let galley = painter.layout_no_wrap(format!("⇄ {name}"), FontId::proportional(10.5), Color32::from_rgb(255, 232, 160));
-            if galley.size().x + 10.0 < b - a && r.bottom() - top > 34.0 {
-                let pos = pos2((a + b - galley.size().x) / 2.0, r.bottom() - galley.size().y - 3.0);
-                painter.rect_filled(Rect::from_min_size(pos - vec2(4.0, 1.0), galley.size() + vec2(8.0, 2.0)), 3.0, Color32::from_black_alpha(170));
-                painter.galley(pos, galley, Color32::WHITE);
-            }
+            transition_name(painter, a, b, top, r.bottom(), name);
         }
         for (fade_in, x, length) in [(true, xin, fin.length), (false, xout, fout.length)] {
             let grabbed = hover == Some(if fade_in { Zone::FadeIn } else { Zone::FadeOut });
             let hot = grabbed || spot == Some(fade_in);
             if length > Time::ZERO {
-                // Halo so that it can be seen (and grabbed) on all images.
-                painter.vline(x, r.y_range(), Stroke::new(if hot { 7.0 } else { 4.0 }, Color32::from_black_alpha(if hot { 110 } else { 70 })));
-                painter.vline(x, r.y_range(), Stroke::new(if hot { 3.0 } else { 2.0 }, if hot { HANDLE_HOT } else { HANDLE }));
+                // Under the name at rest, over the whole height once it can be taken; a halo so
+                // that it can be seen on all images, and a handle at its top.
+                let y = if hot { r.y_range() } else { (top..=r.bottom()).into() };
+                theme::vline(painter, x, y, if hot { 7.0 } else { 3.0 }, Color32::from_black_alpha(if hot { 120 } else { 90 }));
+                theme::vline(painter, x, y, if hot { 3.0 } else { 1.0 }, if hot { HANDLE_HOT } else { HANDLE });
+                let knob = Rect::from_center_size(pos2(x.round(), top + 4.0), vec2(8.0, 8.0));
+                painter.rect(knob, 2.0, if hot { HANDLE_HOT } else { HANDLE }, Stroke::new(1.0, Color32::from_black_alpha(160)), StrokeKind::Outside);
             } else if grabbed {
                 // Hovered corner: the bar about to be pulled.
                 painter.vline(x.clamp(x0 + 1.5, x1 - 1.5), r.y_range(), Stroke::new(3.0, HANDLE_HOT));
@@ -1953,28 +1943,25 @@ impl Timeline {
         if x1 < clip.left() - 8.0 || x0 > clip.right() + 8.0 {
             return;
         }
-        let area = Rect::from_min_max(pos2(x0, y0), pos2(x1.max(x0 + 1.0), y1));
-        let p = painter.with_clip_rect(area.intersect(clip));
+        // Under the names of the two clips.
         let top = y0 + STRIP_H;
+        let area = Rect::from_min_max(pos2(x0, top), pos2(x1.max(x0 + 1.0), y1));
+        let p = painter.with_clip_rect(area.intersect(clip));
         p.rect_filled(area, 0.0, Color32::from_rgba_unmultiplied(255, 186, 50, if drop { 120 } else if hot { 72 } else { 46 }));
-        let line = if hot || drop { HANDLE_HOT } else { Color32::from_rgb(255, 214, 96) };
+        let line = if hot || drop { HANDLE_HOT } else { theme::faded(HANDLE, 0.85) };
         let outgoing = |u: f32| if audio { progress(1.0 - u) } else { 1.0 - progress(u) };
         curve_shade(&p, x0, x1, top, y1, outgoing, Color32::from_black_alpha(70), line);
         curve_shade(&p, x0, x1, top, y1, progress, Color32::TRANSPARENT, line);
         for x in [x0, x1] {
-            p.vline(x, y0..=y1, Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 214, 96, 170)));
+            theme::vline(&p, x, (top..=y1).into(), 1.0, theme::faded(HANDLE, 0.6));
         }
-        let galley = painter.layout_no_wrap(label.to_owned(), FontId::proportional(10.5), Color32::from_rgb(255, 232, 160));
-        if galley.size().x + 10.0 < x1 - x0 && y1 - top > 34.0 {
-            let pos = pos2((x0 + x1 - galley.size().x) / 2.0, y1 - galley.size().y - 3.0);
-            p.rect_filled(Rect::from_min_size(pos - vec2(4.0, 1.0), galley.size() + vec2(8.0, 2.0)), 3.0, Color32::from_black_alpha(170));
-            p.galley(pos, galley, Color32::WHITE);
-        }
+        transition_name(&p, x0, x1, top, y1, label);
         if drop {
             painter.rect_stroke(area, 2.0, Stroke::new(2.0, HANDLE_HOT), StrokeKind::Inside);
         }
     }
 
+    /// Velocity envelope of an event, over its pictures.
     fn paint_velocity(&self, painter: &egui::Painter, row: &Row, x0: f32, x1: f32, env: &Envelope<f64>) {
         let (top, bottom) = vel_band(row);
         let clip = painter.clip_rect();
@@ -2009,7 +1996,8 @@ impl Timeline {
 
     fn scrollbar(&mut self, ui: &mut egui::Ui, st: &State, painter: &egui::Painter, bar: Rect) {
         let id = ui.scope_id().with("defilement");
-        painter.rect_filled(bar, 0.0, Color32::from_rgb(26, 28, 33));
+        painter.rect_filled(bar, 0.0, theme::TABS_BG);
+        painter.rect_filled(Rect::from_min_size(bar.min, vec2(bar.width(), 1.0)), 0.0, theme::BG);
         let visible = bar.width() as f64 / self.px_per_sec as f64;
         let total = (secs(st.doc.project.duration()) + visible * 0.5).max(self.scroll + visible).max(visible);
         let x0 = bar.left() + (self.scroll.max(0.0) / total) as f32 * bar.width();
@@ -2019,7 +2007,7 @@ impl Timeline {
         if resp.double_clicked() {
             self.zoom_to_fit(&st.doc.project);
         }
-        painter.rect_filled(thumb, 4.0, if resp.hovered() || resp.dragged() { Color32::from_rgb(110, 116, 132) } else { Color32::from_rgb(78, 84, 98) });
+        painter.rect_filled(thumb, 4.0, if resp.hovered() || resp.dragged() { theme::DIM } else { theme::PRESSED });
         if resp.drag_started() {
             self.drag = Drag::ScrollBar { scroll0: self.scroll, x0: resp.interact_pointer_pos().map_or(0.0, |p| p.x), secs_per_px: total / bar.width() as f64 };
         }
@@ -3147,7 +3135,7 @@ fn region_menu(ui: &mut egui::Ui, st: &mut State) {
         st.use_region();
         ui.close();
     }
-    if ui.add_enabled(st.region.is_some(), egui::Button::new(tr!("Remove region\tdouble-click"))).clicked() {
+    if ui.add_enabled(st.region.is_some(), egui::Button::new(crate::theme::entry(tr!("Remove region\tdouble-click")))).clicked() {
         st.region = None;
         ui.close();
     }
@@ -3462,11 +3450,11 @@ fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize, (t
 
 /// Context menu of an event.
 fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
-    if ui.button(tr!("Split at cursor\tS")).clicked() {
+    if ui.button(crate::theme::entry(tr!("Split at cursor\tS"))).clicked() {
         st.split_selection();
         ui.close();
     }
-    if ui.button(tr!("Delete\tDelete")).clicked() {
+    if ui.button(crate::theme::entry(tr!("Delete\tDelete"))).clicked() {
         st.delete_selection();
         ui.close();
     }
@@ -3562,11 +3550,11 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
             }
         }
     }
-    if edit::span(&st.doc.project, id).is_some_and(|s| s.2.is_some()) && ui.button(tr!("Ungroup\tU")).clicked() {
+    if edit::span(&st.doc.project, id).is_some_and(|s| s.2.is_some()) && ui.button(crate::theme::entry(tr!("Ungroup\tU"))).clicked() {
         st.ungroup_selection();
         ui.close();
     }
-    if st.selection.len() > 1 && ui.button(tr!("Group selection\tG")).clicked() {
+    if st.selection.len() > 1 && ui.button(crate::theme::entry(tr!("Group selection\tG"))).clicked() {
         st.group_selection();
         ui.close();
     }
@@ -3578,7 +3566,7 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
     if let Some(e) = edit::video_event(&st.doc.project, id) {
         let grade = e.grade.clone();
         ui.separator();
-        if ui.button(tr!("Color grade…\tAlt+G")).clicked() {
+        if ui.button(crate::theme::entry(tr!("Color grade…\tAlt+G"))).clicked() {
             st.selection = vec![id];
             st.color_target = None;
             st.show_tab(Tab::Color);
@@ -3671,23 +3659,52 @@ fn source_frame(e: &VideoEvent, src: &dyn VideoSource, local: Time) -> i64 {
     ((s * 10.0).floor() / 10.0 * fps).floor() as i64
 }
 
+/// The name of a clip in the strip at the top of its rectangle `r`, up to `right`, then `more` (its
+/// speed, its volume…) if there is room. It stays in sight while the clip's start is scrolled away.
+fn clip_name(painter: &egui::Painter, r: Rect, right: f32, name: &str, more: &str, selected: bool) {
+    let left = r.left().max(painter.clip_rect().left()) + 6.0;
+    let room = right - 4.0 - left;
+    if room < 16.0 {
+        return;
+    }
+    let y = r.top() + STRIP_H / 2.0;
+    let color = if selected { Color32::WHITE } else { Color32::from_rgb(228, 232, 244) };
+    let name = theme::cut(painter, name, theme::font(theme::SMALL), color, room);
+    let more = painter.layout_no_wrap(more.to_owned(), theme::font(theme::TINY), theme::faded(color, 0.75));
+    let after = left + name.size().x + 8.0;
+    painter.galley(pos2(left, y - name.size().y / 2.0), name, color);
+    if after + more.size().x <= right - 4.0 {
+        painter.galley(pos2(after, y - more.size().y / 2.0), more, color);
+    }
+}
+
+/// The name of a transition at the bottom of the place it plays in, when it fits.
+fn transition_name(painter: &egui::Painter, x0: f32, x1: f32, top: f32, bottom: f32, name: &str) {
+    let galley = painter.layout_no_wrap(icons::with(icons::TRANSITION, name), theme::font(theme::TINY), HANDLE_HOT);
+    if galley.size().x + 14.0 < x1 - x0 && bottom - top > 34.0 {
+        let pos = pos2(((x0 + x1 - galley.size().x) / 2.0).round(), bottom - galley.size().y - 4.0);
+        painter.rect_filled(Rect::from_min_size(pos - vec2(5.0, 1.0), galley.size() + vec2(10.0, 2.0)), 2.0, Color32::from_black_alpha(180));
+        painter.galley(pos, galley, HANDLE_HOT);
+    }
+}
+
 /// Small label near the mouse during a drag (fade duration, velocity value) or when hovering a
 /// velocity point, on a dark background to stay legible over the ruler and the thumbnails.
 /// Drawn to the nearest frame, without the tooltip delay.
 fn drag_tip(ui: &egui::Ui, p: Pos2, text: String, color: Color32) {
     let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("rveg_drag_tip")));
-    let galley = painter.layout_no_wrap(text, FontId::proportional(12.5), color);
-    let pos = p + vec2(14.0, -14.0 - galley.size().y);
-    painter.rect_filled(Rect::from_min_size(pos - vec2(5.0, 3.0), galley.size() + vec2(10.0, 6.0)), 4.0, Color32::from_black_alpha(210));
-    painter.galley(pos, galley, color);
+    theme::tip_at(&painter, p + vec2(18.0, -32.0), text, color);
 }
 
-/// Background of an event icon: dark at rest, light when the item is active or hovered.
+/// Background of an event icon: none at rest, light when the item is active or hovered. Returns
+/// the color of the icon.
 fn icon_back(painter: &egui::Painter, r: Rect, active: Color32, on: bool, hot: bool) -> Color32 {
-    let bg = if hot { Color32::from_rgb(250, 250, 255) } else if on { active } else { Color32::from_black_alpha(110) };
-    painter.rect_filled(r, 3.0, bg);
-    painter.rect_stroke(r, 3.0, Stroke::new(1.0, Color32::from_black_alpha(140)), StrokeKind::Inside);
-    if hot || on { Color32::from_rgb(20, 26, 44) } else { Color32::from_rgb(225, 230, 245) }
+    if hot || on {
+        painter.rect_filled(r, 2.0, if hot { theme::BRIGHT } else { active });
+        theme::FIELD
+    } else {
+        theme::faded(theme::BRIGHT, 0.7)
+    }
 }
 
 /// Pan/Crop icon: a frame and its center (lit when the event has a Pan/Crop set).
@@ -3704,9 +3721,9 @@ fn icon_pan_crop(painter: &egui::Painter, r: Rect, on: bool, hot: bool) {
 
 /// Color grading icon: three discs red, green, blue (lit when the clip is graded).
 fn icon_color(painter: &egui::Painter, r: Rect, on: bool, hot: bool) {
-    icon_back(painter, r, Color32::from_rgb(255, 196, 120), on, hot);
+    icon_back(painter, r, Color32::from_rgb(255, 214, 150), on, hot);
     let c = r.center();
-    let alpha = if on || hot { 255 } else { 210 };
+    let alpha = if on || hot { 255 } else { 190 };
     for (k, rgb) in [(0.0f32, (235, 70, 70)), (1.0, (70, 200, 90)), (2.0, (80, 120, 240))] {
         let a = (k * 120.0 - 90.0).to_radians();
         let p = c + vec2(a.cos(), a.sin()) * 2.6;
@@ -3717,7 +3734,7 @@ fn icon_color(painter: &egui::Painter, r: Rect, on: bool, hot: bool) {
 /// Effects icon: "fx" (lit when the event has effects).
 fn icon_fx(painter: &egui::Painter, r: Rect, on: bool, hot: bool) {
     let fg = icon_back(painter, r, Color32::from_rgb(120, 220, 140), on, hot);
-    painter.text(r.center() - vec2(0.0, 0.5), Align2::CENTER_CENTER, "fx", FontId::proportional(10.5), fg);
+    painter.text(r.center() - vec2(0.0, 0.5), Align2::CENTER_CENTER, "fx", theme::bold(theme::TINY), fg);
 }
 
 // ---- Track envelopes -------------------------------------------------------------------------
@@ -4122,7 +4139,7 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
             ui.label(egui::RichText::new(format!("{} {}", c.env.name(), c.env.text(e.value_at(c.t)))).strong());
             ui.separator();
             let t = snap_to_frame(c.t, rate);
-            if ui.button(tr!("Add point here\tdouble-click")).clicked() {
+            if ui.button(crate::theme::entry(tr!("Add point here\tdouble-click"))).clicked() {
                 change = Some(Box::new(move |env| edit::add_key_keeping_value(env, t)));
             }
             let default = c.env.default_value();
@@ -4235,7 +4252,7 @@ impl Timeline {
             let v = e.value_at(Time::from_seconds(self.t_of(lane_left, a).max(0.0)));
             let y = env_y(env, v, top, bottom);
             let text = format!("{} {}", env.name(), env.text(v));
-            let galley = painter.layout_no_wrap(text, FontId::proportional(10.0), color);
+            let galley = painter.layout_no_wrap(text, theme::font(theme::TINY), color);
             let above = y - galley.size().y - 3.0;
             let pos = pos2(label_x, if above > top - 2.0 { above } else { y + 4.0 });
             label_x += galley.size().x + 14.0;

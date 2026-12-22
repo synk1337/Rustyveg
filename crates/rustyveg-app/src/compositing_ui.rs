@@ -8,7 +8,7 @@
 
 use std::hash::{Hash, Hasher};
 
-use eframe::egui::{self, Color32, CornerRadius, FontId, Rect, RichText, Stroke, StrokeKind, vec2};
+use eframe::egui::{self, Rect, Stroke, StrokeKind, vec2};
 use rveg_core::i18n::n_;
 use rveg_core::tr;
 use rveg_engine::edit;
@@ -16,6 +16,7 @@ use rveg_engine::model::{Matte, MatteKind};
 use rveg_engine::{BlendMode, Id, Project};
 
 use crate::app::State;
+use crate::{icons, theme};
 
 /// What a blend mode belongs to.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
@@ -32,7 +33,7 @@ pub type BlendHover = Option<(BlendTarget, BlendMode, u64)>;
 pub fn blend_menu(ui: &mut egui::Ui, id_salt: &str, value: &mut BlendMode, target: BlendTarget, hover: &mut BlendHover) -> bool {
     let mut changed = false;
     let frame = ui.ctx().cumulative_frame_nr();
-    egui::ComboBox::from_id_salt(id_salt).selected_text(value.label()).height(720.0).show_ui(ui, |ui| {
+    theme::combo(id_salt).selected_text(value.label()).height(720.0).show_ui(ui, |ui| {
         for (i, group) in BlendMode::GROUPS.iter().enumerate() {
             if i > 0 {
                 ui.separator();
@@ -94,10 +95,10 @@ pub fn hover_overlay(ui: &mut egui::Ui, st: &State, img: Rect) {
     let Some((_, _, mode)) = hovered(st, ui.ctx().cumulative_frame_nr()) else { return };
     let text = tr!("Preview of the blend mode “{name}” · click it to apply it", name = mode.label());
     let painter = ui.painter_at(img);
-    let galley = painter.layout_no_wrap(text, FontId::proportional(12.5), Color32::WHITE);
+    let galley = painter.layout_no_wrap(text, theme::font(12.5), theme::BRIGHT);
     let rect = Rect::from_min_size(img.left_top() + vec2(8.0, 8.0), galley.size() + vec2(14.0, 8.0));
-    painter.rect(rect, CornerRadius::same(4), Color32::from_rgba_unmultiplied(20, 18, 12, 215), Stroke::new(1.0, Color32::from_rgb(255, 196, 90)), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
+    painter.rect(rect, theme::ROUND, theme::faded(theme::POPUP, 0.92), Stroke::new(1.0, theme::MARK), StrokeKind::Inside);
+    painter.galley(rect.min + vec2(7.0, 4.0), galley, theme::BRIGHT);
 }
 
 /// Automated checks: `blend:screen` gives the mode to the selected clip (otherwise the selected
@@ -150,8 +151,8 @@ pub fn matte_rows(ui: &mut egui::Ui, p: &mut Project, track: usize) -> Option<&'
     let id = p.video_tracks.get(track)?.id;
     // A track that is another's matte has none itself (no matte of a matte).
     if let Some(fill) = p.video_tracks.iter().position(|t| t.id != id && t.matte.is_some_and(|m| m.track == id)) {
-        ui.label(tr!("Matte"));
-        ui.label(RichText::new(tr!("Matte of {track}: hidden. Mute it to show {track} whole.", track = track_name(p, fill))).size(11.5).color(Color32::from_rgb(230, 200, 120)));
+        theme::name(ui, tr!("Matte"));
+        ui.label(theme::note(tr!("Matte of {track}: hidden. Mute it to show {track} whole.", track = track_name(p, fill))));
         ui.end_row();
         return None;
     }
@@ -159,9 +160,9 @@ pub fn matte_rows(ui: &mut egui::Ui, p: &mut Project, track: usize) -> Option<&'
     let names: Vec<(Id, String)> = candidates.iter().map(|&(i, tid)| (tid, track_name(p, i))).collect();
     let t = &mut p.video_tracks[track];
     let mut changed = None;
-    ui.label(tr!("Matte")).on_hover_text(tr!("Shows this track only where another track's picture says: a title, a shape, a keyed subject. That track is hidden"));
+    theme::name(ui, tr!("Matte")).on_hover_text(tr!("Shows this track only where another track's picture says: a title, a shape, a keyed subject. That track is hidden"));
     let current = t.matte.and_then(|m| names.iter().find(|(tid, _)| *tid == m.track)).map(|(_, n)| n.clone());
-    egui::ComboBox::from_id_salt("matte").selected_text(current.unwrap_or_else(|| tr!("None").to_owned())).show_ui(ui, |ui| {
+    theme::combo("matte").selected_text(current.unwrap_or_else(|| tr!("None").to_owned())).show_ui(ui, |ui| {
         if ui.selectable_label(t.matte.is_none(), tr!("None")).clicked() && t.matte.is_some() {
             t.matte = None;
             changed = Some(n_("Track matte"));
@@ -178,9 +179,8 @@ pub fn matte_rows(ui: &mut egui::Ui, p: &mut Project, track: usize) -> Option<&'
     if let Some(m) = t.matte.as_mut() {
         ui.label("");
         ui.horizontal(|ui| {
-            let alpha = ui.selectable_value(&mut m.kind, MatteKind::Alpha, tr!("Alpha")).on_hover_text(tr!("Its transparency: where it has a picture"));
-            let luma = ui.selectable_value(&mut m.kind, MatteKind::Luma, tr!("Brightness")).on_hover_text(tr!("Its brightness: white shows, black hides"));
-            if alpha.changed() || luma.changed() {
+            let kinds = [(MatteKind::Alpha, tr!("Alpha"), tr!("Its transparency: where it has a picture")), (MatteKind::Luma, tr!("Brightness"), tr!("Its brightness: white shows, black hides"))];
+            if theme::choice(ui, &mut m.kind, &kinds) {
                 changed = Some(n_("Track matte"));
             }
             if ui.checkbox(&mut m.invert, tr!("Invert")).changed() {
@@ -192,14 +192,14 @@ pub fn matte_rows(ui: &mut egui::Ui, p: &mut Project, track: usize) -> Option<&'
     changed
 }
 
-/// The badge of a video track's header: ◩ on a matte track, ◩ and the matte's number on the
+/// The badge of a video track's header: the matte icon on a matte track, with the matte's number on the
 /// track it cuts out. (text, tooltip, whether it is the matte track).
 pub fn badge(p: &Project, track: usize) -> Option<(String, String, bool)> {
     let t = p.video_tracks.get(track)?;
     if let Some(fill) = p.video_tracks.iter().position(|o| o.id != t.id && o.matte.is_some_and(|m| m.track == t.id)) {
         let name = track_name(p, fill);
         let tip = if t.muted { tr!("Matte of {track}, muted: {track} shows whole", track = name) } else { tr!("Matte of {track}: hidden. Mute it to show {track} whole.", track = name) };
-        return Some(("◩".to_owned(), tip, true));
+        return Some((icons::MATTE.to_owned(), tip, true));
     }
     let m = t.matte?;
     let i = p.video_tracks.iter().position(|o| o.id == m.track)?;
@@ -209,5 +209,5 @@ pub fn badge(p: &Project, track: usize) -> Option<(String, String, bool)> {
         (MatteKind::Luma, false) => tr!("brightness"),
         (MatteKind::Luma, true) => tr!("inverted brightness"),
     };
-    Some((format!("◩{}", i + 1), tr!("Shown through the matte of {track} ({kind})", track = track_name(p, i), kind = kind), false))
+    Some((icons::with(icons::MATTE, (i + 1).to_string()), tr!("Shown through the matte of {track} ({kind})", track = track_name(p, i), kind = kind), false))
 }

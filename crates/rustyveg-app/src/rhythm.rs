@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-use eframe::egui::{self, Color32, CursorIcon, FontId, Pos2, RichText, Sense, Stroke, pos2, vec2};
+use eframe::egui::{self, Color32, CursorIcon, Pos2, Sense, Stroke, pos2, vec2};
 use rveg_core::i18n::{decimal, n_, tr};
 use rveg_core::{Envelope, Time, tr, trn};
 use rveg_engine::beats::{self, Beats, Every, Lengths, MAX_BPM, MIN_BPM};
@@ -13,6 +13,7 @@ use rveg_engine::speed::{self, SPEED_PRESETS, SpeedOptions, SpeedPreset};
 use rveg_engine::{Id, Project, Resample, Runtime, VideoEvent, edit};
 
 use crate::app::State;
+use crate::theme;
 
 /// Search for the beat of a media, in progress.
 struct Job {
@@ -142,7 +143,7 @@ fn tempo_text(bpm: f64) -> String {
 }
 
 fn note(ui: &mut egui::Ui, text: &str) {
-    ui.label(RichText::new(text).size(11.5).color(Color32::GRAY));
+    ui.label(theme::note(text));
 }
 
 /// The Beat section of an audio clip's properties. Returns the history step of a change.
@@ -166,49 +167,52 @@ pub fn beat_section(ui: &mut egui::Ui, st: &mut State, media: Id) -> Option<&'st
     let before = b.clone();
     let mut again = false;
     let mut forget = false;
-    ui.horizontal(|ui| {
-        ui.label(tr!("Tempo"));
-        let steady = b.is_steady();
-        ui.add_enabled(steady, egui::DragValue::new(&mut b.bpm).range(MIN_BPM..=MAX_BPM).speed(0.05).max_decimals(3).suffix(" BPM"));
-        if ui.button("×2").on_hover_text(tr!("The beat is twice as fast")).clicked() {
-            b.double();
-        }
-        if ui.button("÷2").on_hover_text(tr!("The beat is twice as slow")).clicked() {
-            b.halve();
-        }
-    });
-    if !b.is_steady() {
+    theme::grid(ui, "beat", |ui| {
+        theme::name(ui, tr!("Tempo"));
         ui.horizontal(|ui| {
-            note(ui, &trn!("The tempo varies: {n} beat, followed one by one.", "The tempo varies: {n} beats, followed one by one.", b.free.len()));
-            if ui.small_button(tr!("Make it steady")).on_hover_text(tr!("The same tempo from the first beat to the last")).clicked() {
-                b.free.clear();
+            let steady = b.is_steady();
+            ui.add_enabled(steady, egui::DragValue::new(&mut b.bpm).range(MIN_BPM..=MAX_BPM).speed(0.05).max_decimals(3).suffix(" BPM"));
+            if ui.button("×2").on_hover_text(tr!("The beat is twice as fast")).clicked() {
+                b.double();
+            }
+            if ui.button("÷2").on_hover_text(tr!("The beat is twice as slow")).clicked() {
+                b.halve();
             }
         });
+        ui.end_row();
+        theme::name(ui, tr!("Shift"));
+        ui.horizontal(|ui| {
+            let half = Time::from_seconds(b.period() / 2.0);
+            for (text, dt, hint) in [
+                ("−10 ms", Time::from_millis(-10), tr!("Every beat a little earlier")),
+                ("+10 ms", Time::from_millis(10), tr!("Every beat a little later")),
+                (tr!("Half a beat"), half, tr!("When the beats fall between those you hear")),
+            ] {
+                if ui.button(text).on_hover_text(hint).clicked() {
+                    b.shift(dt);
+                }
+            }
+        });
+        ui.end_row();
+        theme::name(ui, tr!("Beats per bar"));
+        ui.horizontal(|ui| {
+            ui.add(egui::DragValue::new(&mut b.bar).range(2..=12).speed(0.05));
+            b.downbeat %= b.bar;
+            if ui.button(tr!("Bars start 1 beat later")).on_hover_text(tr!("The tall lines on the clip mark the first beat of each bar")).clicked() {
+                b.next_downbeat();
+            }
+        });
+        ui.end_row();
+    });
+    if !b.is_steady() {
+        note(ui, &trn!("The tempo varies: {n} beat, followed one by one.", "The tempo varies: {n} beats, followed one by one.", b.free.len()));
+        if ui.button(tr!("Make it steady")).on_hover_text(tr!("The same tempo from the first beat to the last")).clicked() {
+            b.free.clear();
+        }
     }
     ui.horizontal(|ui| {
-        ui.label(tr!("Shift"));
-        let half = Time::from_seconds(b.period() / 2.0);
-        for (text, dt, hint) in [
-            ("−10 ms", Time::from_millis(-10), tr!("Every beat a little earlier")),
-            ("+10 ms", Time::from_millis(10), tr!("Every beat a little later")),
-            (tr!("Half a beat"), half, tr!("When the beats fall between those you hear")),
-        ] {
-            if ui.small_button(text).on_hover_text(hint).clicked() {
-                b.shift(dt);
-            }
-        }
-    });
-    ui.horizontal(|ui| {
-        ui.label(tr!("Beats per bar"));
-        ui.add(egui::DragValue::new(&mut b.bar).range(2..=12).speed(0.05));
-        b.downbeat %= b.bar;
-        if ui.small_button(tr!("Bars start 1 beat later")).on_hover_text(tr!("The tall lines on the clip mark the first beat of each bar")).clicked() {
-            b.next_downbeat();
-        }
-    });
-    ui.horizontal(|ui| {
-        again = ui.small_button(tr!("Listen again")).clicked();
-        forget = ui.small_button(tr!("Forget the beat")).clicked();
+        again = ui.button(tr!("Listen again")).clicked();
+        forget = ui.button(tr!("Forget the beat")).clicked();
     });
     let changed = *b != before;
     if again {
@@ -252,11 +256,12 @@ pub struct RampRequest {
     preset: Option<&'static SpeedPreset>,
 }
 
-const CARD: egui::Vec2 = vec2(92.0, 58.0);
+/// Least width and height of a ramp's card: the cards share the width of the panel.
+const CARD: egui::Vec2 = vec2(88.0, 60.0);
 
 /// A ramp drawn as a small curve, its name under it.
-fn card(ui: &mut egui::Ui, preset: &SpeedPreset, strength: f64, on: bool, enabled: bool) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(CARD, if enabled { Sense::click() } else { Sense::hover() });
+fn card(ui: &mut egui::Ui, size: egui::Vec2, preset: &SpeedPreset, strength: f64, on: bool, enabled: bool) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(size, if enabled { Sense::click() } else { Sense::hover() });
     let resp = resp.on_hover_text(tr(preset.about));
     if !ui.is_rect_visible(rect) {
         return resp;
@@ -266,10 +271,10 @@ fn card(ui: &mut egui::Ui, preset: &SpeedPreset, strength: f64, on: bool, enable
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
     let p = ui.painter_at(rect);
-    let fill = if on { Color32::from_rgb(40, 66, 52) } else if hot { Color32::from_rgb(48, 52, 62) } else { Color32::from_rgb(28, 30, 36) };
-    p.rect_filled(rect, 4.0, fill);
-    let edge = if on { Color32::from_rgb(90, 235, 120) } else { Color32::from_white_alpha(if hot { 70 } else { 26 }) };
-    p.rect_stroke(rect, 4.0, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+    let fill = if on { Color32::from_rgb(30, 54, 42) } else if hot { theme::RAISED } else { theme::FIELD };
+    p.rect_filled(rect, theme::ROUND, fill);
+    let edge = if on { theme::GOOD } else if hot { theme::FAINT } else { theme::LINE };
+    p.rect_stroke(rect, theme::ROUND, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
     let fade = if enabled { 1.0 } else { 0.35 };
     let graph = egui::Rect::from_min_max(rect.min + vec2(5.0, 5.0), pos2(rect.right() - 5.0, rect.bottom() - 18.0));
     // −100 % at the bottom, 500 % at the top, normal speed as a thin line.
@@ -282,17 +287,15 @@ fn card(ui: &mut egui::Ui, preset: &SpeedPreset, strength: f64, on: bool, enable
         }
     }
     let line: Vec<Pos2> = (0..=60).map(|i| i as f32 / 60.0).map(|x| pos2(graph.left() + x * graph.width(), y(env.value_at(Time::from_seconds(x as f64 * 0.9999))))).collect();
-    p.add(egui::Shape::line(line, Stroke::new(1.6, Color32::from_rgb(90, 235, 120).gamma_multiply(fade))));
-    let text = if on || hot { Color32::WHITE } else { Color32::from_rgb(200, 206, 218) }.gamma_multiply(fade);
-    let mut job = egui::text::LayoutJob::simple_singleline(tr(preset.name).to_owned(), FontId::proportional(10.5), text);
-    job.wrap = egui::text::TextWrapping::truncate_at_width(CARD.x - 6.0);
-    let galley = ui.fonts_mut(|f| f.layout_job(job));
+    p.add(egui::Shape::line(line, Stroke::new(1.6, theme::GOOD.gamma_multiply(fade))));
+    let text = if on || hot { theme::BRIGHT } else { theme::TEXT }.gamma_multiply(fade);
+    let galley = theme::cut(&p, tr(preset.name), theme::font(theme::TINY), text, size.x - 6.0);
     p.galley(pos2(rect.center().x - galley.size().x / 2.0, rect.bottom() - 16.0), galley, text);
     resp
 }
 
 /// Color of the beats on the timeline and in the ramps.
-pub const BEAT: Color32 = Color32::from_rgb(255, 206, 90);
+pub const BEAT: Color32 = theme::MARK;
 
 /// The ready-made ramps, under the velocity envelope of a clip `e`. `beat`: some music's beat is
 /// known; `music`: otherwise, what to listen to ([`music_name`]). The choice comes back in the
@@ -303,21 +306,26 @@ pub fn ramps_section(ui: &mut egui::Ui, rhythm: &mut Rhythm, e: &mut VideoEvent,
     let current = rhythm.ramp_of(e);
     let mut again = false;
     let gallery = |ui: &mut egui::Ui, on_beat: bool, ask: &mut RampRequest, strength: f64| {
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(5.0, 5.0);
-            for preset in SPEED_PRESETS.iter().filter(|s| s.beats.is_some() == on_beat) {
-                if card(ui, preset, strength, current == Some(preset.id), !on_beat || beat).clicked() {
-                    ask.preset = Some(preset);
+        ui.spacing_mut().item_spacing = vec2(5.0, 5.0);
+        let n = ((ui.available_width() + 5.0) / (CARD.x + 5.0)).floor().max(1.0);
+        let size = vec2(((ui.available_width() - 5.0 * (n - 1.0)) / n).floor().min(130.0), CARD.y);
+        let presets: Vec<&'static SpeedPreset> = SPEED_PRESETS.iter().filter(|s| s.beats.is_some() == on_beat).collect();
+        for row in presets.chunks(n as usize) {
+            ui.horizontal(|ui| {
+                for preset in row {
+                    if card(ui, size, preset, strength, current == Some(preset.id), !on_beat || beat).clicked() {
+                        ask.preset = Some(preset);
+                    }
                 }
-            }
-        });
+            });
+        }
     };
     gallery(ui, false, &mut ask, rhythm.options.strength);
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(tr!("On the beat")).color(Color32::from_rgb(200, 206, 218)));
+        ui.label(theme::strong(tr!("On the beat")));
         if beat {
-            egui::ComboBox::from_id_salt("ramp_every").selected_text(rhythm.options.every.label()).show_ui(ui, |ui| {
+            theme::combo("ramp_every").selected_text(rhythm.options.every.label()).show_ui(ui, |ui| {
                 for every in Every::ALL {
                     again |= ui.selectable_value(&mut rhythm.options.every, every, every.label()).changed();
                 }
@@ -329,13 +337,14 @@ pub fn ramps_section(ui: &mut egui::Ui, rhythm: &mut Rhythm, e: &mut VideoEvent,
     }
     gallery(ui, true, &mut ask, rhythm.options.strength);
     ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        ui.label(tr!("Strength"));
+    theme::grid(ui, "ramps", |ui| {
+        theme::name(ui, tr!("Strength"));
         let mut percent = rhythm.options.strength * 100.0;
         if ui.add(egui::Slider::new(&mut percent, 0.0..=150.0).suffix(rveg_core::i18n::trc("unit suffix", "%")).max_decimals(0)).changed() {
             rhythm.options.strength = percent / 100.0;
             again = true;
         }
+        ui.end_row();
     });
     again |= ui
         .checkbox(&mut rhythm.options.same_ends, tr!("Same first and last pictures"))
@@ -430,7 +439,7 @@ pub fn menu(ui: &mut egui::Ui, st: &mut State, ids: &[Id]) -> bool {
             done |= find_button(ui, &mut st.rhythm, &music);
             return;
         }
-        ui.label(RichText::new(tr!("Cut the clips")).color(Color32::GRAY));
+        ui.label(theme::note(tr!("Cut the clips")));
         for every in Every::ALL {
             if ui.button(every.label()).clicked() {
                 cut_selection(st, ids, every);
@@ -441,7 +450,7 @@ pub fn menu(ui: &mut egui::Ui, st: &mut State, ids: &[Id]) -> bool {
             return;
         }
         ui.separator();
-        ui.label(RichText::new(tr!("Lay the clips end to end")).color(Color32::GRAY));
+        ui.label(theme::note(tr!("Lay the clips end to end")));
         for (every, lengths, text, hint) in [
             (Every::Beat, Lengths::Own, tr!("Nearest beat"), tr!("Each clip keeps about its length: every cut moves to the nearest beat")),
             (Every::Beat, Lengths::Same, tr!("1 beat each"), tr!("One clip per beat, trimmed at its end")),

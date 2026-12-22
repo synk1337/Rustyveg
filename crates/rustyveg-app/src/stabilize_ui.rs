@@ -7,13 +7,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Instant;
 
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self};
 use rveg_core::i18n::{decimal, n_};
 use rveg_core::{tr, trn};
 use rveg_engine::{Id, VideoEvent, analyze_camera, edit};
 use rveg_video::stabilize::{Stabilize, StabilizeMode};
 
 use crate::app::State;
+use crate::{icons, theme};
 
 enum Msg {
     Progress(usize, usize),
@@ -133,14 +134,12 @@ fn start(st: &mut State, id: Id, ctx: &egui::Context) {
 
 /// The Stabilization section of a clip's properties. Returns the history step of a change.
 pub fn section(ui: &mut egui::Ui, job: &mut Stabilizing, e: &mut VideoEvent) -> Option<&'static str> {
-    let note = |ui: &mut egui::Ui, text: &str| {
-        ui.label(RichText::new(text).size(11.5).color(Color32::GRAY));
-    };
+    let note = |ui: &mut egui::Ui, text: &str| drop(ui.label(theme::note(text)));
     if let Some((done, total)) = job.progress(e.id) {
         ui.horizontal(|ui| {
             let frac = if total > 0 { done as f32 / total as f32 } else { 0.0 };
             ui.add(egui::ProgressBar::new(frac).desired_width((ui.available_width() - 90.0).max(60.0)).text(trn!("Analysis: {done} / {n} frame", "Analysis: {done} / {n} frames", total, done = done)));
-            if ui.button(tr!("■ Stop")).on_hover_text(tr!("Stop the analysis (Esc): the clip stays as it was")).clicked() {
+            if ui.button(icons::with(icons::STOP, tr!("Stop"))).on_hover_text(tr!("Stop the analysis (Esc): the clip stays as it was")).clicked() {
                 job.stop();
             }
         });
@@ -156,43 +155,48 @@ pub fn section(ui: &mut egui::Ui, job: &mut Stabilizing, e: &mut VideoEvent) -> 
     let before = s.clone();
     let mut again = false;
     let mut remove = false;
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.checkbox(&mut s.enabled, tr!("Stabilize")).on_hover_text(tr!("Compare with the shaky clip"));
-        for mode in StabilizeMode::ALL {
+        let modes = StabilizeMode::ALL.map(|mode| {
             let tip = match mode {
                 StabilizeMode::Smooth => tr!("The shakes go, the intended moves (pans, travelling) stay, smoothed"),
                 StabilizeMode::Tripod => tr!("The camera seems fixed on a tripod: for a shot that shouldn't move"),
             };
-            ui.selectable_value(&mut s.mode, mode, mode.label()).on_hover_text(tip);
-        }
+            (mode, mode.label(), tip)
+        });
+        theme::choice(ui, &mut s.mode, &modes);
     });
     ui.add_enabled_ui(s.enabled, |ui| {
-        if s.mode == StabilizeMode::Smooth {
-            ui.horizontal(|ui| {
-                ui.label(tr!("Smoothing"));
+        theme::grid(ui, "stabilization", |ui| {
+            if s.mode == StabilizeMode::Smooth {
+                theme::name(ui, tr!("Smoothing"));
                 ui.add(egui::Slider::new(&mut s.smoothing, 0.1..=5.0).logarithmic(true).suffix(" s").max_decimals(1))
                     .on_hover_text(tr!("Over how long the camera's motion is smoothed: longer is steadier, shorter follows the moves more closely"));
-            });
-        }
-        ui.horizontal(|ui| {
-            ui.label(tr!("Also correct"));
-            ui.checkbox(&mut s.rotation, tr!("Rotation")).on_hover_text(tr!("The camera turning around the lens"));
-            ui.checkbox(&mut s.scale, tr!("Zoom")).on_hover_text(tr!("The camera moving forward and back"));
-        });
-        ui.horizontal(|ui| {
-            ui.checkbox(&mut s.crop, tr!("Hide the edges")).on_hover_text(tr!("Zooms in just enough that the frame stays full; otherwise the edges show, transparent"));
-            if s.crop {
-                note(ui, &tr!("zoom {zoom} %", zoom = decimal(s.zoom() as f64 * 100.0, 0)));
+                ui.end_row();
             }
+            theme::name(ui, tr!("Also correct"));
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut s.rotation, tr!("Rotation")).on_hover_text(tr!("The camera turning around the lens"));
+                ui.checkbox(&mut s.scale, tr!("Zoom")).on_hover_text(tr!("The camera moving forward and back"));
+            });
+            ui.end_row();
+            theme::name(ui, tr!("Edges"));
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut s.crop, tr!("Hide the edges")).on_hover_text(tr!("Zooms in just enough that the frame stays full; otherwise the edges show, transparent"));
+                if s.crop {
+                    note(ui, &tr!("zoom {zoom} %", zoom = decimal(s.zoom() as f64 * 100.0, 0)));
+                }
+            });
+            ui.end_row();
         });
         if s.too_shaky() {
-            ui.label(RichText::new(tr!("Too shaky to hide the edges at all times: they show now and then. Shorten the smoothing, or stop correcting the rotation.")).size(11.5).color(Color32::from_rgb(240, 170, 90)));
+            ui.label(theme::warning(tr!("Too shaky to hide the edges at all times: they show now and then. Shorten the smoothing, or stop correcting the rotation.")));
         }
     });
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         note(ui, &trn!("{n} frame analyzed.", "{n} frames analyzed.", s.path.len()));
-        again = ui.add_enabled(!job.busy(), egui::Button::new(tr!("Analyze again")).small()).on_hover_text(tr!("After a change of the clip's media or of its length")).clicked();
-        remove = ui.small_button(tr!("Remove")).on_hover_text(tr!("The clip goes back to its shaky camera, and the analysis is forgotten")).clicked();
+        again = ui.add_enabled(!job.busy(), egui::Button::new(tr!("Analyze again"))).on_hover_text(tr!("After a change of the clip's media or of its length")).clicked();
+        remove = ui.button(tr!("Remove")).on_hover_text(tr!("The clip goes back to its shaky camera, and the analysis is forgotten")).clicked();
     });
     if (s.mode, s.smoothing, s.rotation, s.scale) != (before.mode, before.smoothing, before.rotation, before.scale) {
         s.refresh();

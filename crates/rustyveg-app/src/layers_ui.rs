@@ -11,13 +11,13 @@ use rveg_video::color::{ColorSpace, Grade};
 use rveg_video::secondary::{Layer, MaskStyle, MaskView, Qualifier, Window, WindowKind, WindowShape};
 
 use crate::app::{FxTarget, State};
-use crate::color_ui::{LABEL_W, Pick, color_target, float_row, grade_of, key_buttons, local_time, slider, slot};
+use crate::color_ui::{Pick, color_target, float_row, grade_of, key_buttons, local_time, slider, slot};
 use crate::inspector::{half_frame, set_at};
 use crate::tracker::{TrackRequest, TrackTarget, WindowHost};
+use crate::{icons, theme};
 
-const HEAD: Color32 = Color32::from_rgb(150, 170, 220);
 const WINDOW_LINE: Color32 = Color32::from_rgb(235, 235, 240);
-const WINDOW_SELECTED: Color32 = Color32::from_rgb(255, 205, 90);
+const WINDOW_SELECTED: Color32 = theme::MARK;
 
 /// Displayed name of a layer.
 pub fn layer_name(l: &Layer, i: usize) -> String {
@@ -42,13 +42,15 @@ pub fn layer_name(l: &Layer, i: usize) -> String {
 pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: FrameRate) -> Option<&'static str> {
     let mut changed = None;
     st.color_layer = st.color_layer.min(g.layers.len());
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(tr!("Layers")).strong().color(HEAD));
-        ui.label(RichText::new(tr!("top to bottom")).color(Color32::GRAY).size(11.0));
-    });
+    if !theme::fold(ui, "color layers", tr!("Layers"), Some(tr!("top to bottom")), true) {
+        return None;
+    }
     let sel = st.color_layer;
-    if ui.selectable_label(sel == 0, tr!("Primary")).on_hover_text(tr!("The base correction: source, wheels, settings, curves, LUT")).clicked() {
+    let primary = theme::heading(ui, sel == 0, |ui| {
+        ui.add_space(5.0);
+        theme::heading_name(ui, RichText::new(tr!("Primary")).color(if sel == 0 { theme::BRIGHT } else { theme::TEXT }), 0)
+    });
+    if primary.on_hover_text(tr!("The base correction: source, wheels, settings, curves, LUT")).clicked() {
         st.color_layer = 0;
         st.color_window = None;
     }
@@ -56,32 +58,32 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
     // (layer, move): −1 up, +1 down, 0 delete.
     let mut action: Option<(usize, i32)> = None;
     for (i, l) in g.layers.iter_mut().enumerate() {
-        ui.horizontal(|ui| {
+        let chosen = sel == i + 1;
+        theme::heading(ui, chosen, |ui| {
+            ui.add_space(3.0);
             if ui.checkbox(&mut l.enabled, "").on_hover_text(tr!("Enable layer")).changed() {
                 changed = Some(n_("Enable layer"));
             }
-            let mut marks = String::new();
-            if l.qualifier.is_some() {
-                marks.push_str(" 🎨");
+            let mut text = layer_name(l, i);
+            for (on, icon) in [(!l.windows.is_empty(), icons::ZONE), (l.qualifier.is_some(), icons::PIPETTE), (l.parallel && i > 0, icons::TRACKS)] {
+                if on {
+                    text = icons::with(icon, text);
+                }
             }
-            if !l.windows.is_empty() {
-                marks.push_str(" ⭕");
-            }
-            let mode = if l.parallel && i > 0 { "‖ " } else { "" };
-            let text = RichText::new(format!("{mode}{}{marks}", layer_name(l, i)));
-            let text = if l.enabled { text } else { text.color(Color32::GRAY) };
-            if ui.selectable_label(sel == i + 1, text).on_hover_text(tr!("Adjust this layer")).clicked() {
+            let color = if !l.enabled { theme::FAINT } else if chosen { theme::BRIGHT } else { theme::TEXT };
+            // Three buttons and the opacity after it.
+            if theme::heading_name(ui, RichText::new(text).color(color), 5).on_hover_text(tr!("Adjust this layer")).clicked() {
                 st.color_layer = i + 1;
                 st.color_window = None;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("✕").on_hover_text(tr!("Delete layer")).clicked() {
+                if theme::tool(ui, icons::CLOSE, tr!("Delete layer")).clicked() {
                     action = Some((i, 0));
                 }
-                if ui.add_enabled(i + 1 < n, egui::Button::new("↓").small()).on_hover_text(tr!("Move down (applied later)")).clicked() {
+                if theme::tool_if(ui, i + 1 < n, icons::ARROW_DOWN, false, tr!("Move down (applied later)")).clicked() {
                     action = Some((i, 1));
                 }
-                if ui.add_enabled(i > 0, egui::Button::new("↑").small()).on_hover_text(tr!("Move up (applied earlier)")).clicked() {
+                if theme::tool_if(ui, i > 0, icons::ARROW_UP, false, tr!("Move up (applied earlier)")).clicked() {
                     action = Some((i, -1));
                 }
                 let mut v = l.opacity.value_at(t);
@@ -117,6 +119,7 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
         }
         st.color_window = None;
     }
+    ui.add_space(2.0);
     ui.horizontal_wrapped(|ui| {
         let mut add = |st: &mut State, layer: Layer| {
             g.layers.push(layer);
@@ -124,15 +127,15 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
             st.color_window = None;
             changed = Some(n_("Add layer"));
         };
-        if ui.button(tr!("+ Layer")).on_hover_text(tr!("One more correction over the whole frame")).clicked() {
+        if ui.button(icons::with(icons::PLUS, tr!("Layer"))).on_hover_text(tr!("One more correction over the whole frame")).clicked() {
             add(st, Layer::default());
         }
-        if ui.button(tr!("+ Secondary")).on_hover_text(tr!("Correct a single color (skin, sky): then click it in the preview")).clicked() {
+        if ui.button(icons::with(icons::PLUS, tr!("Secondary"))).on_hover_text(tr!("Correct a single color (skin, sky): then click it in the preview")).clicked() {
             add(st, Layer { qualifier: Some(Qualifier::default()), ..Layer::default() });
             st.pick = Some(Pick::Qualifier { extend: false });
             st.status = tr!("Click the color to isolate in the preview (the preview shows the image entering the layer).").into();
         }
-        if ui.button(tr!("+ Area")).on_hover_text(tr!("Correct an area of the frame: a soft ellipse to place in the preview")).clicked() {
+        if ui.button(icons::with(icons::PLUS, tr!("Area"))).on_hover_text(tr!("Correct an area of the frame: a soft ellipse to place in the preview")).clicked() {
             add(st, Layer { windows: vec![Window::new(WindowKind::Ellipse)], ..Layer::default() });
             st.color_window = Some(0);
         }
@@ -143,56 +146,39 @@ pub fn stack(ui: &mut egui::Ui, st: &mut State, g: &mut Grade, t: Time, rate: Fr
 /// Settings of a layer (name, mode, opacity, mask, qualifier, windows).
 pub fn layer_panel(ui: &mut egui::Ui, st: &mut State, l: &mut Layer, index: usize, t: Time, rate: FrameRate) -> Option<&'static str> {
     let mut changed = None;
-    ui.add_space(6.0);
-    ui.label(RichText::new(tr!("Layer: {name}", name = layer_name(l, index))).strong().color(HEAD));
-    ui.horizontal(|ui| {
-        ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.set_min_width(LABEL_W);
-            ui.label(tr!("Name"));
-        });
-        let hint = layer_name(&Layer { name: String::new(), ..l.clone() }, index);
-        if ui.add(egui::TextEdit::singleline(&mut l.name).hint_text(hint).desired_width(ui.available_width() - 8.0)).changed() {
-            changed = Some(n_("Rename layer"));
+    if !theme::fold(ui, "color layer", &tr!("Layer: {name}", name = layer_name(l, index)), None, true) {
+        return None;
+    }
+    let hint = layer_name(&Layer { name: String::new(), ..l.clone() }, index);
+    if theme::row(ui, tr!("Name"), "", |ui| ui.add(egui::TextEdit::singleline(&mut l.name).hint_text(hint).desired_width(ui.available_width())).changed()) {
+        changed = Some(n_("Rename layer"));
+    }
+    if index > 0 {
+        let modes = [
+            (false, tr!("Serial"), tr!("The layer corrects the image already corrected by the layer above")),
+            (true, tr!("Parallel"), tr!("The layer reads the same image as the layer above and their corrections add up: two isolated colors don't get in each other's way")),
+        ];
+        if theme::row(ui, tr!("Mode"), tr!("What the layer reads"), |ui| theme::choice(ui, &mut l.parallel, &modes)) {
+            changed = Some(n_("Layer mode"));
         }
-    });
-    ui.horizontal(|ui| {
-        ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.set_min_width(LABEL_W);
-            ui.label(tr!("Mode")).on_hover_text(tr!("What the layer reads"));
-        });
-        ui.add_enabled_ui(index > 0, |ui| {
-            if ui.selectable_value(&mut l.parallel, false, tr!("Serial")).on_hover_text(tr!("The layer corrects the image already corrected by the layer above")).changed() {
-                changed = Some(n_("Layer mode"));
-            }
-            if ui.selectable_value(&mut l.parallel, true, tr!("‖ Parallel")).on_hover_text(tr!("The layer reads the same image as the layer above and their corrections add up: two isolated colors don't get in each other's way")).changed() {
-                changed = Some(n_("Layer mode"));
-            }
-        });
-    });
+    }
     if float_row(ui, tr!("Opacity"), tr!("Layer strength"), &mut l.opacity, 0.0..=1.0, 1.0, t, rate, 2) {
         changed = Some(n_("Layer opacity"));
     }
-    ui.horizontal(|ui| {
-        ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.set_min_width(LABEL_W);
-            ui.label(tr!("Mask")).on_hover_text(tr!("Show in the preview what the layer affects"));
-        });
-        for (style, text, tip) in [
+    theme::row(ui, tr!("Mask"), tr!("Show in the preview what the layer affects"), |ui| {
+        let styles = [
             (None, tr!("Hidden"), tr!("The corrected image")),
             (Some(MaskStyle::Highlight), tr!("Highlight"), tr!("The selected area in color, the rest in gray")),
             (Some(MaskStyle::Matte), tr!("B&W"), tr!("The mask itself, in black and white: white = corrected")),
-        ] {
-            if ui.selectable_label(st.mask_style == style, text).on_hover_text(tip).clicked() {
-                st.mask_style = style;
-            }
-        }
+        ];
+        theme::choice(ui, &mut st.mask_style, &styles);
     });
 
     // Qualifier.
-    ui.add_space(6.0);
+    ui.add_space(3.0);
     match &mut l.qualifier {
         None => {
-            if ui.button(tr!("+ Qualifier: isolate a color")).clicked() {
+            if ui.button(icons::with(icons::PIPETTE, tr!("Qualifier: isolate a color"))).clicked() {
                 l.qualifier = Some(Qualifier::default());
                 st.pick = Some(Pick::Qualifier { extend: false });
                 changed = Some(n_("Add qualifier"));
@@ -211,24 +197,18 @@ pub fn layer_panel(ui: &mut egui::Ui, st: &mut State, l: &mut Layer, index: usiz
     }
 
     // Windows.
-    ui.add_space(6.0);
+    ui.add_space(3.0);
     if let Some(c) = windows_ui(ui, st, &mut l.windows, index, t, rate) {
         changed = Some(c);
     }
-    ui.add_space(4.0);
-    ui.label(RichText::new(tr!("The layer's correction is set below (wheels, settings, curves).")).color(Color32::GRAY).size(11.0));
+    ui.label(theme::note(tr!("The layer's correction is set below (wheels, settings, curves).")));
     changed
 }
 
 /// Row of a simple (non-animated) setting: name, slider; double-click = `neutral`.
 fn plain_row(ui: &mut egui::Ui, label: &str, tip: &str, v: &mut f32, range: std::ops::RangeInclusive<f32>, neutral: f32, digits: usize) -> bool {
     let mut changed = false;
-    ui.horizontal(|ui| {
-        ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.set_min_width(LABEL_W);
-            ui.label(label).on_hover_text(format!("{tip}\n{}", tr!("Double-click: neutral value")));
-        });
-        ui.spacing_mut().slider_width = (ui.available_width() - 70.0).max(50.0);
+    theme::row(ui, label, &format!("{tip}\n{}", tr!("Double-click: neutral value")), |ui| {
         let r = ui.add(slider(v, range, digits));
         if r.double_clicked() {
             *v = neutral;
@@ -312,7 +292,7 @@ fn range_bar(ui: &mut egui::Ui, band: Band, lo: &mut f32, hi: &mut f32, soft: f3
             painter.line_segment([pos2(x, rect.top() - 1.0), pos2(x, rect.bottom() + 1.0)], Stroke::new(2.0, Color32::WHITE));
         }
     }
-    painter.rect_stroke(rect, 2.0, Stroke::new(1.0, Color32::from_gray(70)), egui::StrokeKind::Outside);
+    painter.rect_stroke(rect, 2.0, Stroke::new(1.0, theme::LINE), egui::StrokeKind::Outside);
     if !active {
         return false;
     }
@@ -379,11 +359,8 @@ fn range_bar(ui: &mut egui::Ui, band: Band, lo: &mut f32, hi: &mut f32, soft: f3
 #[allow(clippy::too_many_arguments)]
 fn band_row(ui: &mut egui::Ui, band: Band, label: &str, tip: &str, used: &mut bool, lo: &mut f32, hi: &mut f32, soft: &mut f32) -> bool {
     let mut changed = false;
-    ui.horizontal(|ui| {
-        ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.set_min_width(LABEL_W);
-            changed |= ui.checkbox(used, label).on_hover_text(tip).changed();
-        });
+    let mut on = *used;
+    theme::row_with(ui, |ui| drop(ui.checkbox(&mut on, label).on_hover_text(tip)), |ui| {
         changed |= range_bar(ui, band, lo, hi, *soft, *used);
         ui.spacing_mut().slider_width = 40.0;
         let max = if band == Band::Hue { 0.25 } else { 0.4 };
@@ -395,25 +372,26 @@ fn band_row(ui: &mut egui::Ui, band: Band, label: &str, tip: &str, used: &mut bo
             changed = true;
         }
     });
+    changed |= on != *used;
+    *used = on;
     changed
 }
 
 fn qualifier_ui(ui: &mut egui::Ui, st: &mut State, q: &mut Qualifier, remove: &mut bool) -> Option<&'static str> {
     let mut changed = None;
-    ui.horizontal(|ui| {
-        if ui.checkbox(&mut q.enabled, RichText::new(tr!("Qualifier")).strong().color(HEAD)).on_hover_text(tr!("Isolate a color: hue, saturation, luminance")).changed() {
+    theme::heading(ui, false, |ui| {
+        ui.add_space(3.0);
+        if ui.checkbox(&mut q.enabled, theme::strong(tr!("Qualifier"))).on_hover_text(tr!("Isolate a color: hue, saturation, luminance")).changed() {
             changed = Some(n_("Enable qualifier"));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.small_button("✕").on_hover_text(tr!("Remove qualifier")).clicked() {
-                *remove = true;
-            }
+            *remove |= theme::tool(ui, icons::CLOSE, tr!("Remove qualifier")).clicked();
         });
     });
     ui.horizontal_wrapped(|ui| {
-        for (extend, text, tip) in [(false, tr!("Eyedropper"), tr!("Click the color to isolate in the preview")), (true, tr!("+ Extend"), tr!("Click another shade to add to the selection"))] {
+        for (extend, icon, text, tip) in [(false, icons::PIPETTE, tr!("Eyedropper"), tr!("Click the color to isolate in the preview")), (true, icons::PLUS, tr!("Extend"), tr!("Click another shade to add to the selection"))] {
             let on = st.pick == Some(Pick::Qualifier { extend });
-            if ui.selectable_label(on, text).on_hover_text(tip).clicked() {
+            if theme::switch(ui, icon, text, on).on_hover_text(tip).clicked() {
                 st.pick = if on { None } else { Some(Pick::Qualifier { extend }) };
             }
         }
@@ -433,7 +411,7 @@ fn qualifier_ui(ui: &mut egui::Ui, st: &mut State, q: &mut Qualifier, remove: &m
     if band_row(ui, Band::Lum, tr!("Luminance"), tr!("Luminance range (left: blacks)"), &mut q.use_lum, &mut q.lum_low, &mut q.lum_high, &mut q.lum_soft) {
         changed = Some(n_("Qualifier"));
     }
-    egui::CollapsingHeader::new(tr!("Mask refinement")).id_salt("affinage_masque").default_open(false).show(ui, |ui| {
+    if theme::subfold(ui, "mask refinement", tr!("Mask refinement"), false) {
         let rows: [(&str, &str, &mut f32, std::ops::RangeInclusive<f32>, usize); 3] = [
             (tr!("Blur"), tr!("Softens the mask (radius in % of the frame height)"), &mut q.blur, 0.0..=10.0, 1),
             (tr!("Clean blacks"), tr!("Removes isolated specks picked by mistake"), &mut q.clean_black, 0.0..=0.5, 2),
@@ -444,7 +422,7 @@ fn qualifier_ui(ui: &mut egui::Ui, st: &mut State, q: &mut Qualifier, remove: &m
                 changed = Some(n_("Mask refinement"));
             }
         }
-    });
+    }
     changed
 }
 
@@ -481,7 +459,7 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
     let mut changed = None;
     // An effect's mask has its own folding header.
     if !cx.effect {
-        ui.label(RichText::new(tr!("Windows")).strong().color(HEAD)).on_hover_text(tr!("Limit the correction to an area; several windows add up"));
+        ui.label(theme::strong(tr!("Windows"))).on_hover_text(tr!("Limit the correction to an area; several windows add up"));
     }
     ui.horizontal_wrapped(|ui| {
         for kind in WindowKind::ALL {
@@ -493,7 +471,7 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
                 (WindowKind::Gradient, false) => tr!("A sky, the ground: corrected on the arrow side, with a soft transition"),
                 (WindowKind::Gradient, true) => tr!("One side of the frame, with a soft transition: the effect on the arrow side"),
             };
-            if ui.button(format!("+ {}", kind.label())).on_hover_text(tip).clicked() {
+            if ui.button(icons::with(icons::PLUS, kind.label())).on_hover_text(tip).clicked() {
                 windows.push(Window::new(kind));
                 *cx.selected = Some(windows.len() - 1);
                 changed = Some(n_("Add window"));
@@ -504,22 +482,26 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
     let mut remove = None;
     let tol = half_frame(rate);
     for (i, w) in windows.iter_mut().enumerate() {
-        ui.horizontal(|ui| {
+        let chosen = sel == Some(i);
+        theme::heading(ui, chosen, |ui| {
+            ui.add_space(3.0);
             if ui.checkbox(&mut w.enabled, "").on_hover_text(tr!("Enable window")).changed() {
                 changed = Some(n_("Enable window"));
             }
-            if ui.selectable_label(sel == Some(i), format!("{} {}", w.kind.label(), i + 1)).on_hover_text(tr!("Adjust it (handles in the preview)")).clicked() {
+            let text = RichText::new(format!("{} {}", w.kind.label(), i + 1)).color(if chosen { theme::BRIGHT } else { theme::TEXT });
+            // The inversion, the keyframes and the cross after it.
+            if theme::heading_name(ui, text, 6).on_hover_text(tr!("Adjust it (handles in the preview)")).clicked() {
                 *cx.selected = Some(i);
             }
-            if ui.checkbox(&mut w.invert, tr!("Invert")).on_hover_text(tr!("The outside of the window")).changed() {
-                changed = Some(n_("Invert window"));
-            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("✕").on_hover_text(tr!("Delete window")).clicked() {
+                if theme::tool(ui, icons::CLOSE, tr!("Delete window")).clicked() {
                     remove = Some(i);
                 }
                 if key_buttons(ui, &mut w.shape, t, rate) {
                     changed = Some(n_("Animate window"));
+                }
+                if ui.checkbox(&mut w.invert, tr!("Invert")).on_hover_text(tr!("The outside of the window")).changed() {
+                    changed = Some(n_("Invert window"));
                 }
             });
         });
@@ -528,7 +510,7 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
             let before = s;
             let soft_max = if w.kind == WindowKind::Gradient { 2.0 } else { 0.6 };
             plain_row(ui, tr!("Softness"), tr!("Width of the soft edge (fraction of the frame height)"), &mut s.soft, 0.0..=soft_max, if w.kind == WindowKind::Gradient { 0.5 } else { 0.08 }, 2);
-            egui::CollapsingHeader::new(tr!("Exact position")).id_salt(("fenetre_position", i)).default_open(false).show(ui, |ui| {
+            if theme::subfold(ui, ("window position", i), tr!("Exact position"), false) {
                 ui.horizontal_wrapped(|ui| {
                     let field = |ui: &mut egui::Ui, label: &str, v: &mut f32, speed: f64, suffix: &str| {
                         ui.label(label);
@@ -542,8 +524,8 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
                     }
                     field(ui, tr!("Angle"), &mut s.angle, 0.5, "°");
                 });
-                ui.label(RichText::new(tr!("Unit: the frame height, from its center.")).color(Color32::GRAY).size(11.0));
-            });
+                ui.label(theme::note(tr!("Unit: the frame height, from its center.")));
+            }
             s.width = s.width.max(0.01);
             s.height = s.height.max(0.01);
             s.soft = s.soft.max(0.0);
@@ -562,7 +544,7 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
         changed = Some(n_("Delete window"));
     }
     if !windows.is_empty() {
-        ui.label(RichText::new(tr!("In the preview: drag the window or its handles (size, rotation); polygon: drag a vertex, double-click an edge = new vertex, right-click = remove it.")).color(Color32::GRAY).size(11.0));
+        ui.label(theme::note(tr!("In the preview: drag the window or its handles (size, rotation); polygon: drag a vertex, double-click an edge = new vertex, right-click = remove it.")));
     }
     changed
 }
@@ -570,9 +552,7 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
 /// Motion tracking of window `i` (on a clip only).
 fn tracking_ui(ui: &mut egui::Ui, cx: &mut WindowsCx, w: &mut Window, i: usize, rate: FrameRate) -> Option<&'static str> {
     let mut changed = None;
-    let note = |ui: &mut egui::Ui, text: String| {
-        ui.label(RichText::new(text).color(Color32::GRAY).size(11.0));
-    };
+    let note = |ui: &mut egui::Ui, text: String| drop(ui.label(theme::note(text)));
     let (event, host, start) = match &cx.track {
         Ok(x) => *x,
         Err(why) => {
@@ -582,15 +562,11 @@ fn tracking_ui(ui: &mut egui::Ui, cx: &mut WindowsCx, w: &mut Window, i: usize, 
     };
     let target = TrackTarget { event, host, window: i };
     let tracking = &mut *cx.tracking;
-    ui.horizontal(|ui| {
-        ui.allocate_ui_with_layout(vec2(LABEL_W, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.set_min_width(LABEL_W);
-            ui.label(tr!("Tracking")).on_hover_text(tr!("The window follows what it surrounds (a face, an object): place it over it, then track it"));
-        });
+    theme::row(ui, tr!("Tracking"), tr!("The window follows what it surrounds (a face, an object): place it over it, then track it"), |ui| {
         if let Some((done, total)) = tracking.progress(target) {
             let frac = if total > 0 { done as f32 / total as f32 } else { 0.0 };
             ui.add(egui::ProgressBar::new(frac).desired_width((ui.available_width() - 90.0).max(60.0)).text(trn!("{done} / {n} frame", "{done} / {n} frames", total, done = done)));
-            if ui.button(tr!("■ Stop")).on_hover_text(tr!("Stop tracking (Esc): frames already tracked are kept")).clicked() {
+            if ui.button(icons::with(icons::STOP, tr!("Stop"))).on_hover_text(tr!("Stop tracking (Esc): frames already tracked are kept")).clicked() {
                 tracking.stop();
             }
             return;
@@ -609,11 +585,10 @@ fn tracking_ui(ui: &mut egui::Ui, cx: &mut WindowsCx, w: &mut Window, i: usize, 
             }
         });
     });
-    ui.horizontal(|ui| {
-        ui.add_space(LABEL_W + ui.spacing().item_spacing.x);
+    theme::row(ui, "", "", |ui| {
         ui.checkbox(&mut tracking.allow.scale, tr!("Size")).on_hover_text(tr!("Also track zoom: the object moves closer or farther away"));
         ui.checkbox(&mut tracking.allow.rotation, tr!("Rotation")).on_hover_text(tr!("Also track the rotation of the object"));
-        if w.track.is_some() && ui.small_button(tr!("Clear tracking")).on_hover_text(tr!("The window goes back to its place, without the tracked motion")).clicked() {
+        if w.track.is_some() && ui.button(tr!("Clear tracking")).on_hover_text(tr!("The window goes back to its place, without the tracked motion")).clicked() {
             w.track = None;
             changed = Some(n_("Clear tracking"));
         }
@@ -629,25 +604,15 @@ fn tracking_ui(ui: &mut egui::Ui, cx: &mut WindowsCx, w: &mut Window, i: usize, 
     changed
 }
 
-/// Drawn tracking button (the text arrows come out as emoji): two triangles to go
-/// to the clip's edge, a triangle and a bar for a single frame.
+/// Button of the tracking: up to the edge of the clip, or a single frame.
 fn track_button(ui: &mut egui::Ui, forward: bool, single: bool, tip: &str) -> bool {
-    let r = ui.add(egui::Button::new("").min_size(vec2(32.0, 20.0))).on_hover_text(tip);
-    let color = if ui.is_enabled() { ui.style().interact(&r).fg_stroke.color } else { Color32::from_gray(90) };
-    let (c, dir) = (r.rect.center(), if forward { 1.0 } else { -1.0 });
-    let triangle = |x: f32| {
-        let (tip, back) = (c.x + x + dir * 3.5, c.x + x - dir * 3.5);
-        egui::Shape::convex_polygon(vec![pos2(back, c.y - 5.0), pos2(tip, c.y), pos2(back, c.y + 5.0)], color, Stroke::NONE)
+    let icon = match (forward, single) {
+        (false, false) => icons::BACKWARD,
+        (false, true) => icons::ARROW_LEFT,
+        (true, true) => icons::ARROW_RIGHT,
+        (true, false) => icons::FORWARD,
     };
-    let painter = ui.painter();
-    if single {
-        painter.add(triangle(-dir * 2.0));
-        painter.line_segment([pos2(c.x + dir * 4.5, c.y - 5.0), pos2(c.x + dir * 4.5, c.y + 5.0)], Stroke::new(1.6, color));
-    } else {
-        painter.add(triangle(-dir * 3.5));
-        painter.add(triangle(dir * 3.5));
-    }
-    r.clicked()
+    theme::transport(ui, icon, false, tip).clicked()
 }
 
 /// Adjusted window: the chosen one, otherwise the first.
@@ -928,9 +893,9 @@ fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Window], sel_io:
                 let s = w.shape.value_at(k.time);
                 [s.x, s.y]
             }))).collect();
-            painter.add(egui::Shape::line(path.clone(), Stroke::new(1.0, Color32::from_rgba_unmultiplied(WINDOW_SELECTED.r(), WINDOW_SELECTED.g(), WINDOW_SELECTED.b(), 110))));
+            painter.add(egui::Shape::line(path.clone(), Stroke::new(1.0, theme::faded(WINDOW_SELECTED, 0.43))));
             for p in path.iter().step_by(5) {
-                painter.circle_filled(*p, 1.5, Color32::from_rgba_unmultiplied(WINDOW_SELECTED.r(), WINDOW_SELECTED.g(), WINDOW_SELECTED.b(), 150));
+                painter.circle_filled(*p, 1.5, theme::faded(WINDOW_SELECTED, 0.6));
             }
         }
     }
@@ -972,10 +937,10 @@ fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Window], sel_io:
                     if w.kind != WindowKind::Gradient {
                         painter.line_segment([rotate_handle(&map, w, &s, area).0, p], Stroke::new(1.0, WINDOW_SELECTED));
                     }
-                    painter.circle(p, 5.0, Color32::from_rgb(40, 42, 50), Stroke::new(1.5, WINDOW_SELECTED));
+                    painter.circle(p, 5.0, theme::POPUP, Stroke::new(1.5, WINDOW_SELECTED));
                 }
                 Grab::Move => {
-                    painter.rect(Rect::from_center_size(p, vec2(9.0, 9.0)), 1.0, Color32::from_rgb(40, 42, 50), Stroke::new(1.5, WINDOW_SELECTED), egui::StrokeKind::Middle);
+                    painter.rect(Rect::from_center_size(p, vec2(9.0, 9.0)), 1.0, theme::POPUP, Stroke::new(1.5, WINDOW_SELECTED), egui::StrokeKind::Middle);
                 }
                 _ => {
                     painter.circle(p, 4.5, WINDOW_SELECTED, Stroke::new(1.0, Color32::from_black_alpha(160)));

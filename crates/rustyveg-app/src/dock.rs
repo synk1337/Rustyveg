@@ -16,9 +16,12 @@
 
 use std::path::PathBuf;
 
-use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, CursorIcon, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
 use rveg_core::i18n::{n_, tr};
 use rveg_core::tr;
+
+use crate::icons;
+use crate::theme::{self, ACCENT};
 
 /// A panel of the interface.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -57,6 +60,23 @@ impl Tab {
             Tab::Scopes => n_("Scopes"),
             Tab::Gallery => n_("Gallery"),
         })
+    }
+
+    /// Its icon, in the header of a window.
+    fn icon(self) -> &'static str {
+        match self {
+            Tab::Media => icons::FILM,
+            Tab::Effects | Tab::Fx => icons::WAND,
+            Tab::Transitions => icons::TRANSITION,
+            Tab::AudioFx | Tab::Mixer => icons::SPEAKER,
+            Tab::Sounds => icons::MUSIC,
+            Tab::Properties => icons::OPTIONS,
+            Tab::PanCrop => icons::ZONE,
+            Tab::Project => icons::PROJECT,
+            Tab::Color => icons::PALETTE,
+            Tab::Scopes => icons::BEAT,
+            Tab::Gallery => icons::CAMERA,
+        }
     }
 
     /// Name in the layout file.
@@ -99,7 +119,7 @@ impl Tab {
 
     /// The panel manages its own space (otherwise: automatic vertical scrolling).
     fn fills(self) -> bool {
-        matches!(self, Tab::Media | Tab::PanCrop | Tab::Mixer | Tab::Scopes)
+        matches!(self, Tab::Media | Tab::Effects | Tab::Transitions | Tab::AudioFx | Tab::Sounds | Tab::PanCrop | Tab::Mixer | Tab::Scopes)
     }
 }
 
@@ -250,9 +270,36 @@ pub struct Dock {
     previous: Option<String>,
 }
 
-const TAB_H: f32 = 24.0;
-const SPLIT_H: f32 = 6.0;
-const ACCENT: Color32 = Color32::from_rgb(110, 150, 240);
+/// Between two panels, wherever they are.
+const GAP: f32 = 4.0;
+
+/// Width of the button that lists the tabs without room.
+const MORE: f32 = 26.0;
+
+/// The tabs of a bar `room` wide that show, with their width: all of them where they fit (closer
+/// together if need be), else the first ones, and always the `front` one. `widths`: their titles.
+fn fitting(widths: &[f32], front: usize, room: f32) -> Vec<(usize, f32)> {
+    let total: f32 = widths.iter().sum();
+    let n = widths.len() as f32;
+    for pad in [22.0, 14.0] {
+        if total + pad * n <= room {
+            return widths.iter().map(|w| w + pad).enumerate().collect();
+        }
+    }
+    let tabs = || widths.iter().map(|w| w + 14.0).enumerate();
+    let mut left = room - MORE - (widths[front] + 14.0);
+    let mut full = false;
+    tabs()
+        .filter(|&(k, w)| {
+            if k == front {
+                return true;
+            }
+            full |= w > left;
+            left -= w;
+            !full
+        })
+        .collect()
+}
 
 impl Default for Dock {
     fn default() -> Self {
@@ -577,17 +624,18 @@ impl Dock {
     /// The two docked columns (to call in place of the old side panels).
     pub fn side_panels(&mut self, ui: &mut egui::Ui, show: &mut dyn FnMut(&mut egui::Ui, Tab)) {
         self.targets.clear();
+        let frame = |left: f32, right: f32| egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin { left: left as i8, right: right as i8, top: 0, bottom: 0 });
         if let Some((l, r)) = self.widths.take() {
             let w = ui.ctx().content_rect().width();
             self.left_width = (l * w).round().max(220.0);
             self.right_width = (r * w).round().max(260.0);
         }
         if !self.left.is_empty() {
-            let r = egui::Panel::left(("dock_gauche", self.generation)).resizable(true).default_size(self.left_width).min_size(150.0).show(ui, |ui| self.column(ui, Side::Left, show));
+            let r = egui::Panel::left(("dock_gauche", self.generation)).frame(frame(4.0, GAP)).show_separator_line(false).resizable(true).default_size(self.left_width).min_size(150.0).show(ui, |ui| self.column(ui, Side::Left, show));
             self.left_width = r.response.rect.width().round();
         }
         if !self.right.is_empty() {
-            let r = egui::Panel::right(("dock_droite", self.generation)).resizable(true).default_size(self.right_width).min_size(150.0).show(ui, |ui| self.column(ui, Side::Right, show));
+            let r = egui::Panel::right(("dock_droite", self.generation)).frame(frame(GAP, 4.0)).show_separator_line(false).resizable(true).default_size(self.right_width).min_size(150.0).show(ui, |ui| self.column(ui, Side::Right, show));
             self.right_width = r.response.rect.width().round();
         }
     }
@@ -597,7 +645,7 @@ impl Dock {
         let mut groups = std::mem::take(self.groups(side));
         let n = groups.len();
         let total: f32 = groups.iter().map(|g| g.weight).sum::<f32>().max(1e-3);
-        let room = (rect.height() - SPLIT_H * (n.saturating_sub(1)) as f32).max(40.0);
+        let room = (rect.height() - GAP * (n.saturating_sub(1)) as f32).max(40.0);
         let mut y = rect.top();
         for i in 0..n {
             let h = room * groups[i].weight / total;
@@ -605,10 +653,12 @@ impl Dock {
             self.group_ui(ui, side, i, &mut groups[i], grect, show);
             y += h;
             if i + 1 < n {
-                let split = Rect::from_min_size(pos2(rect.left(), y), vec2(rect.width(), SPLIT_H));
-                let resp = ui.interact(split, egui::Id::unique(("rveg_dock_split", side.key(), i)), Sense::drag()).on_hover_cursor(CursorIcon::ResizeVertical);
-                let color = if resp.hovered() || resp.dragged() { ACCENT } else { Color32::from_rgb(52, 56, 66) };
-                ui.painter().hline(split.x_range(), split.center().y, Stroke::new(2.0, color));
+                let split = Rect::from_min_size(pos2(rect.left(), y), vec2(rect.width(), GAP));
+                // Easier to take than it is thick.
+                let resp = ui.interact(split.expand2(vec2(0.0, 2.0)), egui::Id::unique(("rveg_dock_split", side.key(), i)), Sense::drag()).on_hover_cursor(CursorIcon::ResizeVertical);
+                if resp.hovered() || resp.dragged() {
+                    ui.painter().rect_filled(split.shrink2(vec2(0.0, 1.0)), 0.0, ACCENT);
+                }
                 if resp.dragged() {
                     let dw = resp.drag_delta().y / room * total;
                     let min = total * 0.08;
@@ -616,7 +666,7 @@ impl Dock {
                     groups[i].weight += dw;
                     groups[i + 1].weight -= dw;
                 }
-                y += SPLIT_H;
+                y += GAP;
             }
         }
         *self.groups(side) = groups;
@@ -626,36 +676,20 @@ impl Dock {
     #[allow(clippy::too_many_arguments)]
     fn group_ui(&mut self, ui: &mut egui::Ui, side: Side, index: usize, g: &mut Group, rect: Rect, show: &mut dyn FnMut(&mut egui::Ui, Tab)) {
         let painter = ui.painter().with_clip_rect(rect);
-        // ---- Tab bar (on several lines if the column is narrow) ----
-        let font = FontId::proportional(12.5);
-        let mut chips = Vec::new();
-        let (mut x, mut y) = (rect.left() + 2.0, rect.top());
-        for (k, tab) in g.tabs.iter().enumerate() {
-            let w = painter.layout_no_wrap(tab.title().into(), font.clone(), Color32::WHITE).size().x + 18.0;
-            if x + w > rect.right() - 2.0 && x > rect.left() + 2.0 {
-                x = rect.left() + 2.0;
-                y += TAB_H;
-            }
-            chips.push((k, *tab, Rect::from_min_size(pos2(x, y + 2.0), vec2(w, TAB_H - 2.0))));
-            x += w + 2.0;
-        }
-        let bar = Rect::from_min_max(rect.min, pos2(rect.right(), y + TAB_H));
-        painter.rect_filled(bar, 0.0, Color32::from_rgb(34, 36, 43));
-        for (k, tab, r) in chips {
+        painter.rect_filled(rect, 0.0, theme::PANEL);
+        // ---- Tab bar, on one line: in a narrow column, the tabs without room wait in a menu ----
+        let bar = Rect::from_min_size(rect.min, vec2(rect.width(), theme::TABS));
+        painter.rect_filled(bar, 0.0, theme::TABS_BG);
+        let front = g.active.min(g.tabs.len() - 1);
+        let widths: Vec<f32> = g.tabs.iter().map(|t| painter.layout_no_wrap(t.title().into(), theme::font(theme::TAB), Color32::WHITE).size().x).collect();
+        let shown = fitting(&widths, front, bar.width());
+        let mut x = bar.left();
+        for &(k, w) in &shown {
+            let tab = g.tabs[k];
+            let r = Rect::from_min_size(pos2(x, bar.top()), vec2(w, bar.height()));
+            x += w;
             let resp = ui.interact(r, egui::Id::unique(("rveg_tab", tab.key())), Sense::click_and_drag());
-            let active = k == g.active.min(g.tabs.len() - 1);
-            let bg = if active {
-                Color32::from_rgb(58, 63, 78)
-            } else if resp.hovered() {
-                Color32::from_rgb(48, 52, 63)
-            } else {
-                Color32::from_rgb(40, 43, 52)
-            };
-            painter.rect_filled(r, egui::CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }, bg);
-            if active {
-                painter.hline(r.x_range(), r.top() + 1.0, Stroke::new(2.0, ACCENT));
-            }
-            painter.text(r.center(), Align2::CENTER_CENTER, tab.title(), font.clone(), if active { Color32::WHITE } else { Color32::from_rgb(170, 176, 190) });
+            theme::tab(&painter, r, tab.title(), k == front, resp.hovered());
             if resp.clicked() {
                 g.active = k;
             }
@@ -668,6 +702,20 @@ impl Dock {
             let resp = resp.on_hover_text(tr!("Drag to move elsewhere · right-click: options"));
             resp.context_menu(|ui| self.tab_menu(ui, tab, Some(side)));
         }
+        if shown.len() < g.tabs.len() {
+            let r = Rect::from_min_max(pos2(bar.right() - MORE, bar.top()), bar.max);
+            let resp = ui.interact(r, egui::Id::unique(("rveg_more_tabs", side.key(), index)), Sense::click());
+            painter.text(r.center(), Align2::CENTER_CENTER, icons::CHEVRON_DOWN, theme::font(13.0), if resp.hovered() { theme::BRIGHT } else { theme::DIM });
+            egui::Popup::menu(&resp).show(|ui| {
+                for (k, tab) in g.tabs.iter().enumerate().filter(|(k, _)| !shown.iter().any(|s| s.0 == *k)) {
+                    if ui.button(tab.title()).clicked() {
+                        g.active = k;
+                        ui.close();
+                    }
+                }
+            });
+            resp.on_hover_text(tr!("Other panels"));
+        }
         // ---- Content ----
         let content = Rect::from_min_max(pos2(rect.left(), bar.bottom()), rect.max);
         if self.dragging.is_some() {
@@ -677,12 +725,12 @@ impl Dock {
             self.targets.push((bar.union(content.shrink2(vec2(0.0, third))), Drop::Join(side, index)));
         }
         let tab = g.active_tab();
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(content.shrink2(vec2(4.0, 3.0))).layout(egui::Layout::top_down(egui::Align::Min)).id_salt(("rveg_dock_content", tab.key())));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(content.min + vec2(theme::MARGIN, 7.0), content.max - vec2(theme::MARGIN, 4.0))).layout(egui::Layout::top_down(egui::Align::Min)).id_salt(("rveg_dock_content", tab.key())));
         child.set_clip_rect(content.intersect(ui.clip_rect()));
         if tab.fills() {
             show(&mut child, tab);
         } else {
-            egui::ScrollArea::vertical().id_salt(("rveg_dock_scroll", tab.key())).auto_shrink(false).show(&mut child, |ui| show(ui, tab));
+            theme::scroll(&mut child, ("dock", tab.key()), |ui| show(ui, tab));
         }
     }
 
@@ -710,7 +758,7 @@ impl Dock {
             ui.close();
         }
         ui.separator();
-        if ui.button(tr!("Close\tMiddle-click")).clicked() {
+        if ui.button(crate::theme::entry(tr!("Close\tMiddle-click"))).clicked() {
             self.actions.push(Action::Close(tab));
             ui.close();
         }
@@ -738,15 +786,15 @@ impl Dock {
             let mut win = egui::Window::new(tab.title())
                 .id(egui::Id::unique(("rveg_float", tab.key())))
                 .default_size(tab.float_size())
-                .collapsible(false)
-                .resizable(true)
-                .open(&mut open);
+                .title_bar(false)
+                .resizable(true);
             win = if f.place { win.current_pos(f.pos) } else { win.default_pos(f.pos) };
             f.place = false;
             let resp = win.show(ctx, |ui| {
+                open = !theme::window_head(ui, tab.icon(), tab.title(), true);
                 ui.horizontal(|ui| {
                     let grip = ui
-                        .add(egui::Button::new(egui::RichText::new(tr!("⠿ Dock")).size(12.0)).sense(Sense::click_and_drag()))
+                        .add(egui::Button::new(icons::with(icons::GRIP, tr!("Dock"))).sense(Sense::click_and_drag()))
                         .on_hover_text(tr!("Drag onto a column (or an edge of the preview) to dock this panel; click: options"));
                     if grip.drag_started() {
                         self.dragging = Some(tab);
@@ -754,7 +802,6 @@ impl Dock {
                     egui::Popup::menu(&grip).show(|ui| self.tab_menu(ui, tab, None));
                     grip.context_menu(|ui| self.tab_menu(ui, tab, None));
                 });
-                ui.separator();
                 if tab.fills() {
                     show(ui, tab);
                 } else {
@@ -790,7 +837,7 @@ impl Dock {
             // All possible zones, discreet; the targeted one, clearly visible.
             for (r, d) in &self.targets {
                 if matches!(d, Drop::Insert(..)) {
-                    painter.rect_stroke(r.shrink(2.0), 4.0, Stroke::new(1.0, Color32::from_rgba_unmultiplied(110, 150, 240, 70)), StrokeKind::Inside);
+                    painter.rect_stroke(r.shrink(2.0), 3.0, Stroke::new(1.0, theme::faded(ACCENT, 0.28)), StrokeKind::Inside);
                 }
             }
             let label = match target {
@@ -798,12 +845,12 @@ impl Dock {
                     let shown = match d {
                         Drop::Insert(..) => {
                             let band = if r.height() > 60.0 { r.shrink(4.0) } else { r };
-                            painter.rect_filled(band, 4.0, Color32::from_rgba_unmultiplied(110, 150, 240, 70));
+                            painter.rect_filled(band, 3.0, theme::faded(ACCENT, 0.28));
                             band
                         }
                         _ => r,
                     };
-                    painter.rect_stroke(shown, 4.0, Stroke::new(2.0, ACCENT), StrokeKind::Inside);
+                    painter.rect_stroke(shown, 3.0, Stroke::new(2.0, ACCENT), StrokeKind::Inside);
                     match d {
                         Drop::Join(..) => tr!("Add to this group"),
                         Drop::Insert(..) => tr!("New group here"),
@@ -814,9 +861,9 @@ impl Dock {
             };
             if let Some(p) = pointer {
                 let text = format!("{}  —  {label}", tab.title());
-                let galley = painter.layout_no_wrap(text, FontId::proportional(12.5), Color32::WHITE);
+                let galley = painter.layout_no_wrap(text, theme::font(12.5), theme::BRIGHT);
                 let pos = p + vec2(14.0, 10.0);
-                painter.rect_filled(Rect::from_min_size(pos - vec2(6.0, 4.0), galley.size() + vec2(12.0, 8.0)), 5.0, Color32::from_rgba_unmultiplied(30, 40, 70, 235));
+                painter.rect(Rect::from_min_size(pos - vec2(8.0, 5.0), galley.size() + vec2(16.0, 10.0)), theme::ROUND, theme::POPUP, Stroke::new(1.0, ACCENT), StrokeKind::Inside);
                 painter.galley(pos, galley, Color32::WHITE);
             }
             if !ctx.input(|i| i.pointer.primary_down()) {
@@ -861,7 +908,7 @@ impl Dock {
                 ui.close();
             }
         });
-        if ui.button(tr!("Default layout\tAlt+D, D")).clicked() {
+        if ui.button(crate::theme::entry(tr!("Default layout\tAlt+D, D"))).clicked() {
             self.reset();
             ui.close();
         }
@@ -883,6 +930,16 @@ mod tests {
             right: vec![Group::new(vec![Tab::Mixer, Tab::Properties, Tab::Color])],
             ..Dock::empty()
         }
+    }
+
+    #[test]
+    fn tabs_without_room_leave_the_bar_but_not_the_front_one() {
+        let shown = |front, room| fitting(&[60.0, 80.0, 50.0, 70.0], front, room).iter().map(|t| t.0).collect::<Vec<_>>();
+        assert_eq!(fitting(&[60.0, 80.0], 0, 200.0), [(0, 82.0), (1, 102.0)]);
+        assert_eq!(shown(0, 320.0), [0, 1, 2, 3], "closer together");
+        assert_eq!(shown(0, 260.0), [0, 1, 2]);
+        assert_eq!(shown(3, 260.0), [0, 3], "in order, none skipped");
+        assert_eq!(shown(1, 60.0), [1]);
     }
 
     #[test]

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
-use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, Rect, Sense, Stroke, pos2, vec2};
 use rveg_audio::{AudioBuffer, AudioSource};
 use rveg_core::i18n::{self, n_, tr};
 use rveg_core::params::ParamKind;
@@ -22,12 +22,13 @@ use rveg_core::{Envelope, ParamValue, ParamValues, Params, Time, tr, trn};
 use rveg_engine::sounds::{self, Shape};
 use rveg_engine::{AudioEvent, Id, MediaSource, Project, ProjectSettings, Registry, Runtime, edit};
 
+use crate::{icons, theme};
 use crate::app::{Payload, State};
 use crate::audio_library::Audition;
 
 /// The moment a sound strikes: on its waveform, on the clips, on the timeline while dropping.
-pub const STRIKE: Color32 = Color32::from_rgb(255, 122, 92);
-const HOT: Color32 = Color32::from_rgb(255, 196, 90);
+pub const STRIKE: Color32 = theme::BAD;
+const HOT: Color32 = theme::MARK;
 const ROW_H: f32 = 26.0;
 /// Number of bars of a small waveform.
 const BARS: usize = 64;
@@ -500,28 +501,27 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     }
     let filter_name = |f: Filter| match f {
         Filter::All => i18n::trc("sounds", "All").to_owned(),
-        Filter::Favorites => format!("★ {}", tr!("Favorites")),
+        Filter::Favorites => icons::with(icons::STAR, tr!("Favorites")),
         Filter::Category(i) => categories.get(i).map_or(String::new(), |c| tr(c).to_owned()),
-        Filter::Mine => format!("📁 {}", tr!("My sounds")),
+        Filter::Mine => icons::with(icons::FOLDER, tr!("My sounds")),
     };
     // Two lines only: the list matters more, in a panel that may be short.
     ui.horizontal(|ui| {
-        let settings = 26.0;
-        ui.add(egui::TextEdit::singleline(&mut lib.search).hint_text(tr!("🔍 Search a sound")).desired_width(ui.available_width() - settings - 12.0));
-        ui.menu_button("⚙", |ui| {
+        let width = theme::beside(ui, 2);
+        theme::search(ui, &mut lib.search, tr!("Search a sound"), width);
+        theme::help(ui, tr!("Click: listen · double-click: place at the cursor · or drag onto the timeline"));
+        theme::menu(ui, icons::OPTIONS, "", |ui| {
             if ui.checkbox(&mut lib.align, tr!("Strongest moment on the cut")).on_hover_text(tr!("A sound is placed and moved by the moment it strikes, drawn on its waveform: the crack of a whip, the middle of a whoosh, the end of a riser. Unchecked: by its start.")).changed() {
                 lib.save();
             }
         });
     });
-    egui::ComboBox::from_id_salt("sound category").width(ui.available_width() - 8.0).height(420.0).selected_text(filter_name(lib.filter)).show_ui(ui, |ui| {
+    theme::combo("sound category").width(ui.available_width()).height(420.0).selected_text(filter_name(lib.filter)).show_ui(ui, |ui| {
         let filters = [Filter::All, Filter::Favorites, Filter::Mine].into_iter().chain((0..categories.len()).map(Filter::Category));
         for f in filters {
             ui.selectable_value(&mut lib.filter, f, filter_name(f));
         }
     });
-    ui.label(RichText::new(tr!("Click: listen · double-click: place at the cursor · or drag onto the timeline")).size(11.5).color(Color32::GRAY));
-    ui.add_space(4.0);
 
     if lib.filter == Filter::Mine {
         folders_ui(ui, lib);
@@ -568,10 +568,10 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     if sections.is_empty() {
         let text = match lib.filter {
             Filter::Favorites if words.is_empty() => tr!("No favorite yet: click the star of a sound"),
-            Filter::Mine if words.is_empty() => "",
+            Filter::Mine if words.is_empty() => return,
             _ => tr!("Nothing found"),
         };
-        ui.label(RichText::new(text).color(Color32::GRAY));
+        theme::empty(ui, if words.is_empty() { icons::STAR } else { icons::SEARCH }, text);
         return;
     }
 
@@ -580,24 +580,29 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     let registry = st.rt.registry.clone();
     let mut action = None;
     let spacing = ui.spacing().item_spacing.y;
-    for (title, rows) in &sections {
-        ui.label(RichText::new(title).strong().color(Color32::from_rgb(150, 170, 220)));
-        ui.spacing_mut().item_spacing.y = 0.0;
-        for row in rows {
-            // Rows out of sight only take their place: folders may hold thousands of sounds.
-            let space = ui.available_rect_before_wrap();
-            let rect = Rect::from_min_size(space.min, vec2(space.width(), ROW_H));
-            if !ui.is_rect_visible(rect) {
-                ui.allocate_exact_size(rect.size(), Sense::hover());
+    let everything = words.is_empty();
+    theme::scroll(ui, "sounds", |ui| {
+        for (title, rows) in &sections {
+            // What is searched for shows, whatever was folded.
+            if !theme::fold(ui, ("sounds", title, everything), title, Some(&rows.len().to_string()), true) {
                 continue;
             }
-            st.sounds.want(&row.key, &row.pick.source, &registry, ui.ctx());
-            let heard = playing.as_ref().filter(|(k, _)| *k == row.key).map(|(_, t)| *t);
-            row_ui(ui, &st.sounds, row, heard, replaces, &mut action);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for row in rows {
+                // Rows out of sight only take their place: folders may hold thousands of sounds.
+                let space = ui.available_rect_before_wrap();
+                let rect = Rect::from_min_size(space.min, vec2(space.width(), ROW_H));
+                if !ui.is_rect_visible(rect) {
+                    ui.allocate_exact_size(rect.size(), Sense::hover());
+                    continue;
+                }
+                st.sounds.want(&row.key, &row.pick.source, &registry, ui.ctx());
+                let heard = playing.as_ref().filter(|(k, _)| *k == row.key).map(|(_, t)| *t);
+                row_ui(ui, &st.sounds, row, heard, replaces, &mut action);
+            }
+            ui.spacing_mut().item_spacing.y = spacing;
         }
-        ui.spacing_mut().item_spacing.y = spacing;
-        ui.add_space(4.0);
-    }
+    });
     match action {
         Some(Action::Listen(key, pick)) => listen(st, ui.ctx(), &key, &pick),
         Some(Action::Place(pick)) => {
@@ -615,11 +620,11 @@ fn folders_ui(ui: &mut egui::Ui, lib: &mut SoundLibrary) {
     let mut remove = None;
     for (i, f) in lib.folders.iter().enumerate() {
         ui.horizontal(|ui| {
-            if ui.small_button("✕").on_hover_text(tr!("Remove this folder from the list (its files stay where they are)")).clicked() {
+            if theme::tool(ui, icons::CLOSE, tr!("Remove this folder from the list (its files stay where they are)")).clicked() {
                 remove = Some(i);
             }
             let name = f.file_name().map_or_else(|| f.display().to_string(), |n| n.to_string_lossy().into_owned());
-            ui.add(egui::Label::new(format!("📁 {name}")).truncate()).on_hover_text(f.display().to_string());
+            ui.add(egui::Label::new(icons::with(icons::FOLDER, name)).truncate()).on_hover_text(f.display().to_string());
         });
     }
     if let Some(i) = remove {
@@ -628,21 +633,20 @@ fn folders_ui(ui: &mut egui::Ui, lib: &mut SoundLibrary) {
         lib.save();
     }
     ui.horizontal(|ui| {
-        if ui.button(tr!("＋ Add a folder…")).on_hover_text(tr!("Your sounds appear here with those of its subfolders; they stay where they are")).clicked() {
+        if ui.button(icons::with(icons::PLUS, tr!("Add a folder…"))).on_hover_text(tr!("Your sounds appear here with those of its subfolders; they stay where they are")).clicked() {
             if let Some(folder) = rfd::FileDialog::new().set_title(tr!("Folder of sounds")).pick_folder() {
                 lib.add_folder(folder);
             }
         }
-        if !lib.folders.is_empty() && ui.button("↻").on_hover_text(tr!("Read the folders again")).clicked() {
+        if !lib.folders.is_empty() && theme::tool(ui, icons::REFRESH, tr!("Read the folders again")).clicked() {
             lib.scan.1 = false;
         }
     });
     if lib.folders.is_empty() {
-        ui.label(RichText::new(tr!("Add the folders where you keep your sounds: they can be searched, heard and placed like the others.")).size(11.5).color(Color32::GRAY));
+        ui.label(theme::note(tr!("Add the folders where you keep your sounds: they can be searched, heard and placed like the others.")));
     } else {
-        ui.label(RichText::new(trn!("{n} sound", "{n} sounds", lib.files.len())).size(11.5).color(Color32::GRAY));
+        ui.label(theme::note(trn!("{n} sound", "{n} sounds", lib.files.len())));
     }
-    ui.add_space(4.0);
 }
 
 /// Length of a sound, in a few characters.
@@ -666,25 +670,22 @@ fn row_ui(ui: &mut egui::Ui, lib: &SoundLibrary, row: &Row, heard: Option<f64>, 
     let inner = crate::panels::drag_source(ui, id, Payload::Sound(row.pick.clone()), |ui| {
         if dragged {
             // Under the mouse, only a label: the cut aimed at stays visible.
-            let galley = ui.painter().layout_no_wrap(format!("🔊 {}", row.pick.name), FontId::proportional(12.0), Color32::WHITE);
-            let (rect, _) = ui.allocate_exact_size(galley.size() + vec2(14.0, 8.0), Sense::hover());
-            ui.painter().rect(rect, CornerRadius::same(4), Color32::from_rgba_unmultiplied(40, 26, 22, 230), Stroke::new(1.0, STRIKE), StrokeKind::Inside);
-            ui.painter().galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
+            theme::dragged(ui, icons::SPEAKER, &row.pick.name);
             return Rect::NOTHING;
         }
         let (rect, _) = ui.allocate_exact_size(vec2(width, ROW_H), Sense::hover());
         let painter = ui.painter_at(rect);
         let hot = ui.rect_contains_pointer(rect);
         if heard.is_some() || hot {
-            painter.rect_filled(rect.shrink2(vec2(0.0, 1.0)), CornerRadius::same(4), if heard.is_some() { Color32::from_rgb(58, 50, 38) } else { Color32::from_rgb(48, 52, 64) });
+            painter.rect_filled(rect.shrink2(vec2(0.0, 1.0)), theme::ROUND, theme::RAISED);
         }
         let y = rect.center().y;
-        let (icon, color) = if heard.is_some() { ("■", HOT) } else if waiting { ("…", HOT) } else { ("▶", Color32::from_gray(if hot { 235 } else { 150 })) };
-        painter.text(pos2(rect.left() + 11.0, y), Align2::CENTER_CENTER, icon, FontId::proportional(11.0), color);
+        let (icon, color) = if heard.is_some() { (icons::STOP, HOT) } else if waiting { ("…", HOT) } else { (icons::PLAY, if hot { theme::BRIGHT } else { theme::FAINT }) };
+        painter.text(pos2(rect.left() + 11.0, y), Align2::CENTER_CENTER, icon, theme::font(11.5), color);
 
         // From the right: length, waveform, star.
         let length = outline.and_then(|o| o.shape).map_or_else(|| if outline.is_some() { "—".to_owned() } else { String::new() }, |s| length_text(s.length));
-        painter.text(pos2(rect.right() - 4.0, y), Align2::RIGHT_CENTER, length, FontId::proportional(11.0), Color32::from_gray(150));
+        painter.text(pos2(rect.right() - 4.0, y), Align2::RIGHT_CENTER, length, theme::digits(theme::SMALL), theme::DIM);
         let wave_w = (width * 0.3).clamp(48.0, 150.0);
         let wave = Rect::from_min_max(pos2(rect.right() - 46.0 - wave_w, rect.top() + 4.0), pos2(rect.right() - 46.0, rect.bottom() - 4.0));
         if let Some((o, shape)) = outline.and_then(|o| o.shape.map(|s| (o, s))) {
@@ -694,7 +695,7 @@ fn row_ui(ui: &mut egui::Ui, lib: &SoundLibrary, row: &Row, heard: Option<f64>, 
             for (i, v) in o.bars.iter().enumerate() {
                 let x = wave.left() + (i as f32 + 0.5) * step;
                 let h = (v * wave.height() / 2.0).max(0.5);
-                let color = if played.is_some_and(|p| x <= p) { HOT } else { Color32::from_rgb(110, 176, 146) };
+                let color = if played.is_some_and(|p| x <= p) { HOT } else { theme::AUDIO };
                 painter.vline(x, wave.center().y - h..=wave.center().y + h, Stroke::new((step * 0.8).clamp(1.0, 2.0), color));
             }
             if lib.align && shape.moment > Time::ZERO {
@@ -704,13 +705,12 @@ fn row_ui(ui: &mut egui::Ui, lib: &SoundLibrary, row: &Row, heard: Option<f64>, 
         let star = Rect::from_center_size(pos2(wave.left() - 11.0, y), vec2(18.0, ROW_H));
         if favorite || hot {
             let over = ui.rect_contains_pointer(star);
-            let color = if favorite { Color32::from_rgb(255, 205, 60) } else { Color32::from_gray(if over { 235 } else { 130 }) };
-            painter.text(star.center(), Align2::CENTER_CENTER, if favorite { "★" } else { "☆" }, FontId::proportional(14.0), color);
+            let color = if favorite { theme::MARK } else if over { theme::BRIGHT } else { theme::DIM };
+            painter.text(star.center(), Align2::CENTER_CENTER, if favorite { icons::STAR } else { icons::STAR_OUTLINE }, theme::font(12.5), color);
         }
-        let mut job = egui::text::LayoutJob::simple_singleline(row.pick.name.clone(), FontId::proportional(13.0), if hot || heard.is_some() { Color32::WHITE } else { Color32::from_rgb(208, 213, 224) });
-        job.wrap = egui::text::TextWrapping { max_width: (star.left() - rect.left() - 24.0).max(20.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
-        let galley = painter.layout_job(job);
-        painter.galley(pos2(rect.left() + 22.0, y - galley.size().y / 2.0), galley, Color32::WHITE);
+        let color = if hot || heard.is_some() { theme::BRIGHT } else { theme::TEXT };
+        let name = theme::cut(&painter, &row.pick.name, theme::font(theme::BODY), color, (star.left() - rect.left() - 26.0).max(20.0));
+        painter.galley(pos2(rect.left() + 24.0, y - name.size().y / 2.0), name, color);
         star
     });
     let (star, resp) = (inner.inner, inner.response);

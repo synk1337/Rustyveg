@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::Arc;
 
-use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, Rect, RichText, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
 use rveg_audio::AudioSource;
 use rveg_core::i18n::{n_, tr, trc};
 use rveg_core::{PluginInfo, PluginRef, Time, tr, trn};
@@ -29,13 +29,13 @@ use crate::source_viewer;
 use crate::thumbs::Thumbs;
 use crate::timeline::snap_to_frame;
 use crate::waves::{self, Waves};
+use crate::{icons, theme};
 
 /// In and out points, and the piece between them.
-pub const MARK: Color32 = Color32::from_rgb(255, 184, 64);
-const SOUND: Color32 = Color32::from_rgb(92, 178, 138);
-const PICKED: Color32 = Color32::from_rgb(110, 150, 255);
-const USED: Color32 = Color32::from_rgb(140, 220, 160);
-const BACK: Color32 = Color32::from_rgb(17, 18, 22);
+pub const MARK: Color32 = theme::MARK;
+const PICKED: Color32 = theme::ACCENT;
+const USED: Color32 = theme::GOOD;
+const BACK: Color32 = theme::FIELD;
 const GAP: f32 = 6.0;
 const NAME_H: f32 = 17.0;
 const ROW_H: f32 = 36.0;
@@ -169,12 +169,12 @@ impl Kind {
 
     fn icon(self) -> &'static str {
         match self {
-            Kind::Video => "🎞",
-            Kind::Image => "🖼",
-            Kind::Sound => "🎵",
-            Kind::Picture => "🎨",
-            Kind::Effect => "🔊",
-            Kind::Offline => "⚠",
+            Kind::Video => icons::FILM,
+            Kind::Image => icons::IMAGE,
+            Kind::Sound => icons::MUSIC,
+            Kind::Picture => icons::SHAPES,
+            Kind::Effect => icons::SPEAKER,
+            Kind::Offline => icons::WARNING,
         }
     }
 }
@@ -316,10 +316,7 @@ pub fn paint_frame(ctx: &egui::Context, thumbs: &mut Thumbs, painter: &egui::Pai
 pub fn drag_label(ctx: &egui::Context, text: &str) {
     let Some(p) = ctx.pointer_latest_pos() else { return };
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("media drag")));
-    let galley = painter.layout_no_wrap(text.to_owned(), FontId::proportional(12.0), Color32::WHITE);
-    let rect = Rect::from_min_size(p + vec2(14.0, 14.0), galley.size() + vec2(14.0, 8.0));
-    painter.rect(rect, CornerRadius::same(4), Color32::from_rgba_unmultiplied(38, 34, 24, 235), Stroke::new(1.0, MARK), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
+    theme::dragged_at(&painter, p + vec2(14.0, 14.0), text);
 }
 
 // ---- What is placed --------------------------------------------------------------------------
@@ -675,7 +672,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     st.media.load();
     // The search and the buttons stay in place above the tiles.
     header(ui, st);
-    egui::ScrollArea::vertical().id_salt("media tiles").auto_shrink(false).show(ui, |ui| tiles(ui, st));
+    theme::scroll(ui, "media", |ui| tiles(ui, st));
 }
 
 fn tiles(ui: &mut egui::Ui, st: &mut State) {
@@ -717,7 +714,7 @@ fn tiles(ui: &mut egui::Ui, st: &mut State) {
     // Out of the state during the drawing: the tiles need the thumbnails, and the rest is read.
     let mut panel = std::mem::take(&mut st.media);
     let mut actions = Vec::new();
-    let (width, list) = (ui.available_width() - 4.0, panel.look == Look::List);
+    let (width, list) = (ui.available_width(), panel.look == Look::List);
     let columns = if list { 1 } else { ((width + GAP) / (panel.look.width() + GAP)).floor().max(1.0) as usize };
     let cell_w = (width - GAP * (columns - 1) as f32) / columns as f32;
     let size = if list { vec2(width, ROW_H) } else { vec2(cell_w, (cell_w * 9.0 / 16.0).round() + NAME_H) };
@@ -752,33 +749,34 @@ fn tiles(ui: &mut egui::Ui, st: &mut State) {
 /// Buttons, search and filter; what is going on in the background.
 fn header(ui: &mut egui::Ui, st: &mut State) {
     ui.horizontal(|ui| {
-        if ui.button(tr!("Import…")).on_hover_text(tr!("Videos, images, sounds (Ctrl+I); you can also drop files and folders on the window")).clicked() {
+        let (import, generate) = (icons::with(icons::FOLDER, tr!("Import…")), icons::with(icons::PLUS, tr!("Generate")));
+        // In a narrow panel, "Generate" keeps only its icon.
+        let room = theme::beside(ui, 2) - theme::button_width(ui, &import) - ui.spacing().item_spacing.x;
+        let generate = if theme::button_width(ui, &generate) <= room { generate } else { icons::PLUS.to_owned() };
+        if ui.button(import).on_hover_text(tr!("Videos, images, sounds (Ctrl+I); you can also drop files and folders on the window")).clicked() {
             st.import = crate::app::pick_media();
         }
-        ui.menu_button(format!("＋ {}", tr!("Generate")), |ui| generators(ui, st)).response.on_hover_text(tr!("A picture or a sound made by Rustyveg: a color, a title, a tone…"));
+        ui.menu_button(generate, |ui| generators(ui, st)).response.on_hover_text(tr!("A picture or a sound made by Rustyveg: a color, a title, a tone…"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add_space(4.0);
-            ui.menu_button("⚙", |ui| options(ui, st)).response.on_hover_text(tr!("Thumbnail size, sorting, cleaning up"));
+            theme::menu(ui, icons::OPTIONS, tr!("Thumbnail size, sorting, cleaning up"), |ui| options(ui, st));
+            theme::help(ui, tr!("Click: look and trim · double-click: place at the cursor · or drag onto the timeline"));
         });
     });
     ui.horizontal(|ui| {
-        let filter_w = 104.0;
-        ui.add(egui::TextEdit::singleline(&mut st.media.search).hint_text(tr!("🔍 Search a media")).desired_width((ui.available_width() - filter_w - 24.0).max(60.0)));
-        egui::ComboBox::from_id_salt("media filter").width(filter_w).height(320.0).selected_text(st.media.filter.label()).show_ui(ui, |ui| {
+        let filter_w = 112.0;
+        let width = ui.available_width() - filter_w - ui.spacing().item_spacing.x;
+        theme::search(ui, &mut st.media.search, tr!("Search a media"), width);
+        theme::combo("media filter").width(filter_w).height(320.0).selected_text(st.media.filter.label()).show_ui(ui, |ui| {
             for f in Filter::ALL {
                 ui.selectable_value(&mut st.media.filter, f, f.label());
             }
         });
     });
-    // Once the panel is in use, its room goes to the tiles.
-    if st.doc.project.media.iter().map(|m| 1 + m.parts.len()).sum::<usize>() <= 6 {
-        ui.label(RichText::new(tr!("Click: look and trim · double-click: place at the cursor · or drag onto the timeline")).size(11.5).color(Color32::GRAY));
-    }
     if let Some((ready, total)) = st.media.opening {
         ui.horizontal(|ui| {
             ui.spinner();
             ui.label(trn!("Opening {n} file ({ready} ready)…", "Opening {n} files ({ready} ready)…", total, ready = ready));
-            st.media.cancel_opening |= ui.small_button("✕").on_hover_text(tr!("Cancel")).clicked();
+            st.media.cancel_opening |= theme::tool(ui, icons::CLOSE, tr!("Cancel")).clicked();
         });
     }
     if let Some(s) = &st.media.shots {
@@ -786,7 +784,7 @@ fn header(ui: &mut egui::Ui, st: &mut State) {
             ui.spinner();
             let percent = (f32::from_bits(s.progress.load(Ordering::Relaxed)) * 100.0) as u32;
             ui.add(egui::Label::new(tr!("Finding the shots of “{name}”: {percent}%", name = s.name, percent = percent)).truncate());
-            if ui.small_button("✕").on_hover_text(tr!("Cancel")).clicked() {
+            if theme::tool(ui, icons::CLOSE, tr!("Cancel")).clicked() {
                 s.stop.store(true, Ordering::Relaxed);
             }
         });
@@ -794,11 +792,11 @@ fn header(ui: &mut egui::Ui, st: &mut State) {
     let missing: Vec<Id> = st.doc.project.media.iter().filter(|m| matches!(m.source, MediaSource::File { .. }) && st.rt.is_offline(m.id)).map(|m| m.id).collect();
     if let Some(first) = missing.first() {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("⚠ {}", trn!("{n} file not found", "{n} files not found", missing.len()))).color(Color32::from_rgb(240, 150, 100)));
-            if ui.small_button(tr!("Find…")).on_hover_text(tr!("Choose where the first one is: the others are looked for in the same folder")).clicked() {
+            ui.label(theme::warning(trn!("{n} file not found", "{n} files not found", missing.len())));
+            if ui.button(tr!("Find…")).on_hover_text(tr!("Choose where the first one is: the others are looked for in the same folder")).clicked() {
                 pick_file(st, *first);
             }
-            if ui.small_button("↻").on_hover_text(tr!("Try to open them again")).clicked() {
+            if theme::tool(ui, icons::REFRESH, tr!("Try to open them again")).clicked() {
                 let mut rt = (*st.rt).clone();
                 rt.forget_offline();
                 st.rt = Arc::new(rt);
@@ -818,7 +816,7 @@ fn pick_file(st: &mut State, media: Id) {
 }
 
 fn generators(ui: &mut egui::Ui, st: &mut State) {
-    let title = |ui: &mut egui::Ui, text: &str| ui.label(RichText::new(text).size(11.5).color(Color32::GRAY));
+    let title = |ui: &mut egui::Ui, text: &str| ui.label(theme::note(text));
     let mut add = None;
     title(ui, tr!("Video generator"));
     let list: Vec<&'static PluginInfo> = st.rt.registry.video_generators.iter().map(|g| g.info()).collect();
@@ -885,35 +883,19 @@ fn options(ui: &mut egui::Ui, st: &mut State) {
 /// Nothing to show: how to bring media in, or why nothing matches.
 fn empty(ui: &mut egui::Ui, st: &mut State) {
     if !st.doc.project.media.is_empty() {
-        ui.label(RichText::new(tr!("Nothing found")).color(Color32::GRAY));
+        theme::empty(ui, icons::SEARCH, tr!("Nothing found"));
         return;
     }
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width() - 6.0, 130.0), Sense::click());
-    let color = if resp.hovered() { Color32::from_gray(200) } else { Color32::from_gray(120) };
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 132.0), Sense::click());
+    let color = if resp.hovered() { theme::BRIGHT } else { theme::DIM };
     let corners = [rect.left_top(), rect.right_top(), rect.right_bottom(), rect.left_bottom(), rect.left_top()];
     ui.painter().extend(egui::Shape::dashed_line(&corners, Stroke::new(1.5, color.gamma_multiply(0.6)), 6.0, 5.0));
-    ui.painter().text(rect.center() - vec2(0.0, 18.0), Align2::CENTER_CENTER, "🎞", FontId::proportional(28.0), color);
-    let galley = ui.painter().layout(tr!("Drop videos, images, sounds or folders here, or click to choose").to_owned(), FontId::proportional(12.5), color, rect.width() - 24.0);
+    ui.painter().text(rect.center() - vec2(0.0, 18.0), Align2::CENTER_CENTER, icons::FILM, theme::font(28.0), color);
+    let galley = ui.painter().layout(tr!("Drop videos, images, sounds or folders here, or click to choose").to_owned(), theme::font(12.5), color, rect.width() - 24.0);
     ui.painter().galley(pos2(rect.center().x - galley.size().x / 2.0, rect.center().y + 6.0), galley, color);
     if resp.clicked() {
         st.import = crate::app::pick_media();
     }
-}
-
-/// A small dark label over a picture; `at` is its corner `align`. Returns its place.
-fn badge(painter: &egui::Painter, at: egui::Pos2, align: Align2, text: &str, color: Color32) -> Rect {
-    let galley = painter.layout_no_wrap(text.to_owned(), FontId::proportional(10.5), color);
-    let r = align.anchor_size(at, galley.size() + vec2(8.0, 3.0));
-    painter.rect_filled(r, 3.0, Color32::from_black_alpha(175));
-    painter.galley(r.min + vec2(4.0, 1.5), galley, color);
-    r
-}
-
-fn one_line(painter: &egui::Painter, at: egui::Pos2, width: f32, text: &str, size: f32, color: Color32) {
-    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), FontId::proportional(size), color);
-    job.wrap = egui::text::TextWrapping { max_width: width.max(10.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
-    let galley = painter.layout_job(job);
-    painter.galley(at, galley, color);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -932,9 +914,9 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
     } else {
         Rect::from_min_size(rect.min, vec2(size.x, size.y - NAME_H))
     };
-    let back = if picked { Color32::from_rgb(52, 66, 104) } else if hot { Color32::from_rgb(50, 54, 66) } else if cell.part.is_some() { Color32::from_rgb(44, 42, 38) } else { Color32::TRANSPARENT };
-    painter.rect_filled(rect, 4.0, back);
-    painter.rect_filled(picture, 3.0, BACK);
+    let back = if picked { theme::faded(theme::CHOSEN, 0.55) } else if hot { theme::RAISED } else { theme::faded(theme::BAR, 0.6) };
+    painter.rect_filled(rect, theme::ROUND, back);
+    painter.rect_filled(picture, theme::ROUND, BACK);
 
     // The picture under the mouse: from one end of the tile to the other, the whole span.
     let (from, to) = cell.span();
@@ -945,7 +927,7 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
         (Some(v), _) => paint_frame(&ctx, panel.thumbs(), &inside, picture, v, skimmed.unwrap_or(cell.poster())),
         (None, Some(a)) => match panel.waves.get(&ctx, a) {
             Some(wave) => {
-                waves::paint(&inside, picture.shrink2(vec2(2.0, 5.0)), &wave, (from.seconds(), to.seconds()), SOUND);
+                waves::paint(&inside, picture.shrink2(vec2(2.0, 5.0)), &wave, (from.seconds(), to.seconds()), theme::AUDIO);
                 true
             }
             None => false,
@@ -953,8 +935,8 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
         _ => false,
     };
     if !drawn {
-        let color = if e.kind == Kind::Offline { Color32::from_rgb(230, 120, 90) } else { Color32::from_gray(90) };
-        painter.text(picture.center(), Align2::CENTER_CENTER, e.kind.icon(), FontId::proportional(picture.height() * 0.38), color);
+        let color = if e.kind == Kind::Offline { theme::BAD } else { theme::FAINT };
+        painter.text(picture.center(), Align2::CENTER_CENTER, e.kind.icon(), theme::font(picture.height() * 0.34), color);
     }
     // Between the in and out points: what will be placed.
     if let (None, Some((a, b)), Some(d)) = (cell.part, e.marks, e.length) {
@@ -978,19 +960,19 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
     let mut fold = Rect::NOTHING;
     if !list {
         if let Some(text) = &time {
-            badge(&painter, picture.right_bottom() - vec2(3.0, 4.0), Align2::RIGHT_BOTTOM, text, if skimmed.is_some() { MARK } else { Color32::from_gray(230) });
+            theme::badge(&painter, picture.right_bottom() - vec2(3.0, 4.0), Align2::RIGHT_BOTTOM, text, if skimmed.is_some() { MARK } else { theme::BRIGHT });
         }
         if cell.part.is_some() {
-            badge(&painter, picture.min + vec2(3.0, 3.0), Align2::LEFT_TOP, "✂", MARK);
+            theme::badge(&painter, picture.min + vec2(3.0, 3.0), Align2::LEFT_TOP, icons::SCISSORS, MARK);
         } else if e.kind != Kind::Video && drawn {
-            badge(&painter, picture.min + vec2(3.0, 3.0), Align2::LEFT_TOP, e.kind.icon(), Color32::from_gray(220));
+            theme::badge(&painter, picture.min + vec2(3.0, 3.0), Align2::LEFT_TOP, e.kind.icon(), theme::BRIGHT);
         }
         if cell.part.is_none() && e.uses > 0 {
-            badge(&painter, picture.right_top() + vec2(-3.0, 3.0), Align2::RIGHT_TOP, &format!("×{}", e.uses), USED);
+            theme::badge(&painter, picture.right_top() + vec2(-3.0, 3.0), Align2::RIGHT_TOP, &format!("×{}", e.uses), USED);
         }
         if cell.part.is_none() && !e.parts.is_empty() {
-            let arrow = if panel.folded.contains(&e.id) { "▸" } else { "▾" };
-            fold = badge(&painter, picture.left_bottom() + vec2(3.0, -4.0), Align2::LEFT_BOTTOM, &format!("{arrow} ✂ {}", e.parts.len()), MARK);
+            let arrow = if panel.folded.contains(&e.id) { icons::CHEVRON_RIGHT } else { icons::CHEVRON_DOWN };
+            fold = theme::badge(&painter, picture.left_bottom() + vec2(3.0, -4.0), Align2::LEFT_BOTTOM, &format!("{arrow} {}", e.parts.len()), MARK);
         }
     }
 
@@ -998,7 +980,7 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
     let text_left = if list { picture.right() + 7.0 } else { rect.left() + 3.0 };
     let name_rect = if list { Rect::from_min_max(pos2(text_left, rect.top() + 2.0), pos2(rect.right() - 58.0, rect.top() + 19.0)) } else { Rect::from_min_max(pos2(text_left, picture.bottom()), rect.max - vec2(3.0, 0.0)) };
     if let Some(r) = panel.renaming.as_mut().filter(|r| r.item == item) {
-        let field = ui.put(name_rect, egui::TextEdit::singleline(&mut r.text).font(FontId::proportional(11.5)).margin(vec2(2.0, 0.0)));
+        let field = ui.put(name_rect, egui::TextEdit::singleline(&mut r.text).font(theme::font(theme::SMALL)).margin(vec2(2.0, 0.0)));
         if !r.focused {
             r.focused = true;
             field.request_focus();
@@ -1009,27 +991,28 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
             panel.renaming = None;
         }
     } else {
-        let color = if e.kind == Kind::Offline { Color32::from_rgb(240, 130, 100) } else if picked || hot { Color32::WHITE } else { Color32::from_rgb(200, 206, 218) };
-        one_line(&painter, name_rect.min + vec2(0.0, 1.0), name_rect.width(), cell.name(), if list { 12.5 } else { 11.5 }, color);
+        let color = if e.kind == Kind::Offline { theme::BAD } else if picked || hot { theme::BRIGHT } else { theme::TEXT };
+        let name = theme::cut(&painter, cell.name(), theme::font(if list { 12.5 } else { theme::SMALL }), color, name_rect.width());
+        painter.galley(name_rect.min + vec2(0.0, 1.0), name, color);
     }
     if list {
-        let mut about = if cell.part.is_some() { format!("✂ {}", e.name) } else { format!("{} {}", e.kind.icon(), e.about) };
+        let mut about = icons::with(if cell.part.is_some() { icons::SCISSORS } else { e.kind.icon() }, if cell.part.is_some() { &e.name } else { &e.about });
         if cell.part.is_none() && e.uses > 0 {
             about += &format!(" · ×{}", e.uses);
         }
-        one_line(&painter, pos2(text_left, rect.top() + 19.0), rect.right() - text_left - 58.0, &about, 10.5, Color32::from_gray(140));
+        painter.galley(pos2(text_left, rect.top() + 18.0), theme::cut(&painter, &about, theme::font(theme::TINY), theme::DIM, rect.right() - text_left - 58.0), theme::DIM);
         let right = pos2(rect.right() - 5.0, rect.top() + 4.0);
         if let Some(text) = &time {
-            painter.text(right, Align2::RIGHT_TOP, text, FontId::proportional(12.0), if skimmed.is_some() || e.marks.is_some() && cell.part.is_none() { MARK } else { Color32::from_gray(190) });
+            painter.text(right, Align2::RIGHT_TOP, text, theme::digits(theme::SMALL), if skimmed.is_some() || e.marks.is_some() && cell.part.is_none() { MARK } else { theme::DIM });
         }
         if cell.part.is_none() && !e.parts.is_empty() {
-            let arrow = if panel.folded.contains(&e.id) { "▸" } else { "▾" };
-            fold = badge(&painter, pos2(rect.right() - 3.0, rect.bottom() - 2.0), Align2::RIGHT_BOTTOM, &format!("{arrow} ✂ {}", e.parts.len()), MARK);
+            let arrow = if panel.folded.contains(&e.id) { icons::CHEVRON_RIGHT } else { icons::CHEVRON_DOWN };
+            fold = theme::badge(&painter, pos2(rect.right() - 3.0, rect.bottom() - 2.0), Align2::RIGHT_BOTTOM, &format!("{arrow} {}", e.parts.len()), MARK);
         }
     }
-    let border = if open == Some(item) { Some(MARK) } else if picked { Some(PICKED) } else if hot { Some(Color32::from_white_alpha(70)) } else { None };
+    let border = if open == Some(item) { Some(MARK) } else if picked { Some(PICKED) } else if hot { Some(theme::FAINT) } else { None };
     if let Some(color) = border {
-        painter.rect_stroke(rect, 4.0, Stroke::new(if picked || open == Some(item) { 1.5 } else { 1.0 }, color), StrokeKind::Inside);
+        painter.rect_stroke(rect, theme::ROUND, Stroke::new(if picked || open == Some(item) { 1.5 } else { 1.0 }, color), StrokeKind::Inside);
     }
 
     // Gestures.
@@ -1037,7 +1020,7 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
     if resp.dragged() {
         let list: Vec<(String, Piece)> = if picked { cells.iter().filter(|c| panel.picked.contains(&c.item())).map(|c| (c.name().to_owned(), c.piece())).collect() } else { vec![(cell.name().to_owned(), cell.piece())] };
         resp.dnd_set_drag_payload(Payload::Media(list));
-        let text = if several.len() > 1 { trn!("{n} media", "{n} media", several.len()) } else { format!("{} {}", if cell.part.is_some() { "✂" } else { e.kind.icon() }, cell.name()) };
+        let text = if several.len() > 1 { trn!("{n} media", "{n} media", several.len()) } else { icons::with(if cell.part.is_some() { icons::SCISSORS } else { e.kind.icon() }, cell.name()) };
         drag_label(&ctx, &text);
         return;
     }
@@ -1063,21 +1046,21 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
     }
     resp.on_hover_ui(|ui| {
         ui.set_max_width(360.0);
-        ui.label(RichText::new(cell.name()).strong());
+        ui.label(theme::strong(cell.name()));
         if cell.part.is_some() {
             ui.label(tr!("Part of “{name}”", name = e.name));
         }
         if !e.about.is_empty() {
-            ui.label(RichText::new(&e.about).color(if e.kind == Kind::Offline { Color32::from_rgb(240, 150, 110) } else { Color32::GRAY }));
+            ui.label(RichText::new(&e.about).color(if e.kind == Kind::Offline { theme::BAD } else { theme::DIM }));
         }
         if e.kind == Kind::Video && e.audio.is_none() {
-            ui.label(RichText::new(tr!("Without sound")).color(Color32::GRAY));
+            ui.label(RichText::new(tr!("Without sound")).color(theme::DIM));
         }
         if cell.part.is_none() {
             ui.label(RichText::new(if e.uses == 0 { tr!("Not on the timeline yet").to_owned() } else { trn!("{n} time on the timeline", "{n} times on the timeline", e.uses) }).color(USED));
         }
         if let Some(p) = &e.path {
-            ui.label(RichText::new(p.display().to_string()).size(11.0).color(Color32::GRAY));
+            ui.label(theme::note(p.display().to_string()));
         }
     });
 }

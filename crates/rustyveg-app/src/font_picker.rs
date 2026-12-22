@@ -11,6 +11,8 @@ use egui::{Color32, TextureHandle, vec2};
 use rveg_core::{tr, trn};
 use rveg_video::font;
 
+use crate::theme;
+
 /// Height of a sample (pixels of the interface).
 const SAMPLE: f32 = 17.0;
 
@@ -44,10 +46,10 @@ pub fn pick(ui: &mut egui::Ui, salt: impl Hash + std::fmt::Debug, current: &mut 
     let installed = font::family(current).is_some();
     let shown = if installed || font::families().is_empty() { current.clone() } else { tr!("{name} (not installed)", name = current.as_str()) };
     let mut changed = false;
-    egui::ComboBox::from_id_salt(id).selected_text(shown).width(180.0).height(360.0).show_ui(ui, |ui| {
+    theme::combo(id).selected_text(shown).width(180.0).height(360.0).show_ui(ui, |ui| {
         let search_id = id.with("search");
         let mut search: String = ui.data(|d| d.get_temp(search_id)).unwrap_or_default();
-        let field = ui.add(egui::TextEdit::singleline(&mut search).hint_text(tr!("Search a font")).desired_width(260.0));
+        let field = theme::search(ui, &mut search, tr!("Search a font"), 290.0);
         if field.changed() {
             ui.data_mut(|d| d.insert_temp(search_id, search.clone()));
         }

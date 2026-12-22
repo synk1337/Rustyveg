@@ -23,9 +23,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, RichText};
 use rveg_core::i18n::tr;
 use rveg_core::tr;
+
+use crate::{icons, theme};
 
 /// GitHub repository of the published releases.
 pub const REPO: &str = "synk1337/Rustyveg";
@@ -433,7 +435,7 @@ fn notes_ui(ui: &mut egui::Ui, notes: &str) {
         if text.trim().is_empty() {
             ui.add_space(4.0);
         } else if level > 0 {
-            ui.label(RichText::new(text).strong());
+            ui.label(theme::strong(text));
         } else {
             ui.label(text);
         }
@@ -624,12 +626,12 @@ impl Updater {
     /// Button in the menu bar when a newer version exists.
     pub fn badge(&mut self, ui: &mut egui::Ui) {
         let text = match self.phase() {
-            Phase::Available(r) if !self.snoozed => tr!("⬆ Rustyveg {version} available", version = r.version),
-            Phase::Downloading(r) => format!("⬇ Rustyveg {}…", r.version),
-            Phase::Ready(r, _) => tr!("⬆ Install Rustyveg {version}", version = r.version),
+            Phase::Available(r) if !self.snoozed => icons::with(icons::DOWNLOAD, tr!("Rustyveg {version} available", version = r.version)),
+            Phase::Downloading(r) => icons::with(icons::DOWNLOAD, format!("Rustyveg {}…", r.version)),
+            Phase::Ready(r, _) => icons::with(icons::DOWNLOAD, tr!("Install Rustyveg {version}", version = r.version)),
             _ => return,
         };
-        let button = egui::Button::new(RichText::new(text).color(Color32::BLACK)).fill(Color32::from_rgb(120, 200, 120));
+        let button = egui::Button::new(RichText::new(text).color(theme::GOOD)).fill(theme::faded(theme::GOOD, 0.14));
         if ui.add(button).on_hover_text(tr("New version of Rustyveg")).clicked() {
             self.window = true;
         }
@@ -637,7 +639,7 @@ impl Updater {
 
     /// Entries of the Help menu.
     pub fn help_menu(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new(format!("Rustyveg {CURRENT}")).strong());
+        ui.label(theme::note(format!("Rustyveg {CURRENT}")));
         if ui.button(tr("Check for updates…")).clicked() {
             let ctx = ui.ctx().clone();
             self.check(&ctx, true);
@@ -662,8 +664,9 @@ impl Updater {
         let mut action = None;
         let mut retry = false;
         let mut next: Option<Phase> = None;
-        egui::Window::new(tr("Rustyveg update")).collapsible(false).resizable(false).default_width(440.0).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).open(&mut open).show(ctx, |ui| {
-            ui.set_width(440.0);
+        egui::Window::new(tr("Rustyveg update")).title_bar(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).show(ctx, |ui| {
+            ui.set_width(460.0);
+            open = !theme::window_head(ui, icons::DOWNLOAD, tr("Rustyveg update"), true);
             match &phase {
                 Phase::Idle => {}
                 Phase::Checking => {
@@ -674,12 +677,14 @@ impl Updater {
                 }
                 Phase::UpToDate => {
                     ui.label(tr!("Rustyveg is up to date (version {version}).", version = Version::current()));
+                    ui.add_space(6.0);
                     if ui.button(tr("Close")).clicked() {
                         next = Some(Phase::Idle);
                     }
                 }
                 Phase::Failed(e) => {
-                    ui.label(RichText::new(e).color(Color32::from_rgb(255, 140, 120)));
+                    ui.label(theme::warning(e));
+                    ui.add_space(6.0);
                     ui.horizontal(|ui| {
                         if ui.button(tr("Retry")).clicked() {
                             retry = true;
@@ -693,8 +698,8 @@ impl Updater {
                     });
                 }
                 Phase::Available(r) | Phase::Downloading(r) | Phase::Ready(r, _) => {
-                    ui.heading(&r.title);
-                    ui.label(RichText::new(tr!("Installed version: {version}", version = Version::current())).color(Color32::GRAY));
+                    ui.label(theme::strong(&r.title));
+                    ui.label(theme::note(tr!("Installed version: {version}", version = Version::current())));
                     if !r.notes.trim().is_empty() {
                         ui.add_space(4.0);
                         egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
@@ -715,17 +720,18 @@ impl Updater {
                         }
                         Phase::Ready(_, path) => {
                             ui.label(tr("The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."));
-                            if ui.button(tr("Install and restart")).clicked() {
+                            ui.add_space(6.0);
+                            if theme::main_button(ui, true, tr("Install and restart")).clicked() {
                                 action = Some(Action::Install(path.clone()));
                             }
                         }
                         _ => {
                             ui.horizontal_wrapped(|ui| {
                                 if installed() && r.installer.is_some() && r.sums.is_some() {
-                                    if ui.button(tr("Update")).on_hover_text(tr("Downloads the installer, verifies its checksum, then installs it")).clicked() {
+                                    if theme::main_button(ui, true, tr("Update")).on_hover_text(tr("Downloads the installer, verifies its checksum, then installs it")).clicked() {
                                         next = Some(Phase::Downloading(r.clone()));
                                     }
-                                } else if ui.button(tr("Download…")).on_hover_text(tr("Portable copy: opens the release page")).clicked() {
+                                } else if theme::main_button(ui, true, tr("Download…")).on_hover_text(tr("Portable copy: opens the release page")).clicked() {
                                     open_page(&r.page);
                                 }
                                 if ui.button(tr("Later")).clicked() {

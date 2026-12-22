@@ -27,11 +27,12 @@ use crate::playback::Playback;
 use crate::preview::Preview;
 use crate::scopes::{self, Scopes};
 use crate::source_viewer::Viewer;
+use crate::theme;
 use crate::timeline::{DropSpot, Timeline, snap_to_frame};
 use crate::tools::{self, Mode, Tool};
 use crate::keys::Cmd;
 use crate::update::{self, Updater};
-use crate::{inspector, keys, panels};
+use crate::{icons, inspector, keys, panels};
 
 mod commands;
 
@@ -606,7 +607,7 @@ impl App {
             let i = render.adapter.get_info();
             crate::crash::note("Display", format!("{} ({:?}, driver {} {})", i.name, i.backend, i.driver, i.driver_info));
         }
-        style(&cc.egui_ctx);
+        crate::theme::apply(&cc.egui_ctx);
         let empty = || Document::new(Project::new(Default::default()));
         let (doc, status) = match path {
             Some(p) => match Document::open(&p) {
@@ -1409,7 +1410,7 @@ impl App {
     fn menu_bar(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         // A menu entry: its text, the command's key, and the command itself.
-        let item = |ui: &mut egui::Ui, text: &str, cmd: Cmd| ui.button(format!("{text}\t{}", keys::key_of(cmd))).clicked();
+        let item = |ui: &mut egui::Ui, text: &str, cmd: Cmd| ui.add(egui::Button::new(text).shortcut_text(keys::key_of(cmd))).clicked();
         let mut run: Option<Cmd> = None;
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button(i18n::trc("menu", "File"), |ui| {
@@ -1441,17 +1442,17 @@ impl App {
                     self.st.show_tab(Tab::Project);
                 }
                 ui.separator();
-                if ui.button(format!("{}\tAlt+F4", tr!("Exit"))).clicked() {
+                if ui.button(theme::entry(&format!("{}\tAlt+F4", tr!("Exit")))).clicked() {
                     self.request(Pending::Quit, &ctx);
                 }
             });
             ui.menu_button(i18n::trc("menu", "Edit"), |ui| {
                 let undo = self.st.doc.history.undo_label().map(|l| format!("{}\tCtrl+Z", tr!("Undo “{action}”", action = i18n::tr(l))));
-                if ui.add_enabled(undo.is_some(), egui::Button::new(undo.unwrap_or_else(|| format!("{}\tCtrl+Z", tr!("Undo"))))).clicked() {
+                if ui.add_enabled(undo.is_some(), egui::Button::new(theme::entry(&undo.unwrap_or_else(|| format!("{}\tCtrl+Z", tr!("Undo")))))).clicked() {
                     self.undo();
                 }
                 let redo = self.st.doc.history.redo_label().map(|l| format!("{}\tCtrl+Y", tr!("Redo “{action}”", action = i18n::tr(l))));
-                if ui.add_enabled(redo.is_some(), egui::Button::new(redo.unwrap_or_else(|| format!("{}\tCtrl+Y", tr!("Redo"))))).clicked() {
+                if ui.add_enabled(redo.is_some(), egui::Button::new(theme::entry(&redo.unwrap_or_else(|| format!("{}\tCtrl+Y", tr!("Redo")))))).clicked() {
                     self.redo();
                 }
                 ui.separator();
@@ -1473,10 +1474,10 @@ impl App {
                     }
                 }
                 ui.separator();
-                ui.menu_button(format!("{}\t{}", tr!("Ripple editing"), keys::key_of(Cmd::Ripple)), |ui| self.ripple_menu(ui));
-                ui.checkbox(&mut self.st.snapping, format!("{}\t{}", tr!("Snapping (Shift to ignore)"), keys::key_of(Cmd::Snapping)));
+                ui.menu_button(theme::entry(&format!("{}\t{}", tr!("Ripple editing"), keys::key_of(Cmd::Ripple))), |ui| self.ripple_menu(ui));
+                ui.checkbox(&mut self.st.snapping, theme::entry(&format!("{}\t{}", tr!("Snapping (Shift to ignore)"), keys::key_of(Cmd::Snapping))));
                 ui.separator();
-                ui.menu_button(format!("{}\t{}", tr!("Edit tool"), tools::active_name(self.st.tool, self.st.mode)), |ui| tools::tool_menu(ui, &mut self.st));
+                ui.menu_button(theme::entry(&format!("{}\t{}", tr!("Edit tool"), tools::active_name(self.st.tool, self.st.mode))), |ui| tools::tool_menu(ui, &mut self.st));
             });
             ui.menu_button(i18n::trc("menu", "Insert"), |ui| {
                 for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Title"), Cmd::InsertTitle), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker)] {
@@ -1492,9 +1493,9 @@ impl App {
                     }
                 }
                 ui.separator();
-                ui.checkbox(&mut self.timeline.show_buttons, format!("{}\t{}", tr!("Event buttons"), keys::key_of(Cmd::ToggleEventButtons)));
-                ui.checkbox(&mut self.timeline.show_waves, format!("{}\t{}", tr!("Waveforms"), keys::key_of(Cmd::ToggleWaveforms)));
-                ui.checkbox(&mut self.timeline.show_envs, format!("{}\t{}", tr!("Envelopes"), keys::key_of(Cmd::ToggleEnvelopes)));
+                ui.checkbox(&mut self.timeline.show_buttons, theme::entry(&format!("{}\t{}", tr!("Event buttons"), keys::key_of(Cmd::ToggleEventButtons))));
+                ui.checkbox(&mut self.timeline.show_waves, theme::entry(&format!("{}\t{}", tr!("Waveforms"), keys::key_of(Cmd::ToggleWaveforms))));
+                ui.checkbox(&mut self.timeline.show_envs, theme::entry(&format!("{}\t{}", tr!("Envelopes"), keys::key_of(Cmd::ToggleEnvelopes))));
                 ui.separator();
                 if item(ui, tr!("Color"), Cmd::ShowColor) {
                     self.st.show_tab(Tab::Color);
@@ -1534,7 +1535,7 @@ impl App {
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // Language, at the far right under its own name: findable whatever the language shown.
-                ui.menu_button(format!("🌐 {}", i18n::language().native_name()), crate::lang::menu).response.on_hover_text("Language · Langue · Idioma · Sprache · Lingua · Język · Dil · Язык · 言語 · 언어 · 语言");
+                ui.menu_button(icons::with(icons::GLOBE, i18n::language().native_name()), crate::lang::menu).response.on_hover_text("Language · Langue · Idioma · Sprache · Lingua · Język · Dil · Язык · 言語 · 언어 · 语言");
                 self.edit_buttons(ui);
                 self.updater.badge(ui);
             });
@@ -1548,39 +1549,40 @@ impl App {
     fn transport(&mut self, ui: &mut egui::Ui, frame: i64) {
         let rate = self.st.doc.project.settings.frame_rate;
         ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
             let playing = self.playback.is_playing();
-            if icon_button(ui, if playing { Icon::Pause } else { Icon::Play }, false).on_hover_text(tr!("Play / stop (Space)")).clicked() {
-                self.toggle_play();
-            }
-            if icon_button(ui, Icon::Stop, false).on_hover_text(tr!("Stop and return to where playback started (Esc)")).clicked() && playing {
-                self.toggle_play();
-            }
-            if icon_button(ui, Icon::ToStart, false).on_hover_text(tr!("Start of project (Ctrl+Home or W)")).clicked() {
+            if theme::transport(ui, icons::TO_START, false, tr!("Start of project (Ctrl+Home or W)")).clicked() {
                 self.st.set_cursor(Time::ZERO);
             }
-            if icon_button(ui, Icon::ToEnd, false).on_hover_text(tr!("End of project (Ctrl+End)")).clicked() {
+            if theme::transport(ui, if playing { icons::PAUSE } else { icons::PLAY }, false, tr!("Play / stop (Space)")).clicked() {
+                self.toggle_play();
+            }
+            if theme::transport(ui, icons::STOP, false, tr!("Stop and return to where playback started (Esc)")).clicked() && playing {
+                self.toggle_play();
+            }
+            if theme::transport(ui, icons::TO_END, false, tr!("End of project (Ctrl+End)")).clicked() {
                 self.st.set_cursor(self.st.doc.project.duration());
             }
-            if icon_button(ui, Icon::Loop, self.loop_playback).on_hover_text(tr!("Loop playback (Q): of the render region, if there is one")).clicked() {
+            if theme::transport(ui, icons::LOOP, self.loop_playback, tr!("Loop playback (Q): of the render region, if there is one")).clicked() {
                 self.loop_playback ^= true;
             }
-            ui.separator();
-            ui.label(egui::RichText::new(rate.timecode(self.st.cursor)).monospace().size(20.0).color(Color32::from_rgb(255, 150, 60)));
-            ui.label(egui::RichText::new(format!("/ {}", rate.timecode(self.st.doc.project.duration()))).monospace().color(Color32::GRAY));
+            ui.add_space(8.0);
+            ui.label(egui::RichText::new(rate.timecode(self.st.cursor)).font(theme::digits(19.0)).color(theme::CURSOR));
+            // The length of the project, unless the choices on the right need its place.
+            let length = format!("/ {}", rate.timecode(self.st.doc.project.duration()));
+            let width = |text: &str, font| ui.painter().layout_no_wrap(text.to_owned(), font, theme::DIM).size().x;
+            // The long names without what is in brackets: the list has it.
+            let quality = self.quality.label();
+            let quality = if theme::button_width(ui, quality) <= 100.0 { quality } else { quality.split(['(', '（']).next().unwrap_or(quality).trim_end() };
+            let choices = (theme::button_width(ui, quality) + 20.0).max(98.0) + 66.0 + 24.0 + 4.0 * ui.spacing().item_spacing.x;
+            if width(&length, theme::digits(theme::BODY)) + choices <= ui.available_width() {
+                ui.label(egui::RichText::new(length).monospace().color(theme::DIM));
+            }
             let speed = self.playback.speed();
             if playing && speed != 1.0 {
-                let arrows = if speed < 0.0 { "◀◀" } else { "▶▶" };
-                ui.label(egui::RichText::new(format!("{arrows} {}", speed_label(speed))).monospace().strong().color(Color32::from_rgb(120, 200, 255)))
-                    .on_hover_text(tr!("Shuttle (J / K / L)"));
+                let arrows = if speed < 0.0 { icons::BACKWARD } else { icons::FORWARD };
+                ui.label(egui::RichText::new(icons::with(arrows, speed_label(speed))).color(theme::ACCENT)).on_hover_text(tr!("Shuttle (J / K / L)"));
             }
-            ui.separator();
-            ui.label(tr!("Quality:"));
-            egui::ComboBox::from_id_salt("qualite").selected_text(self.quality.label()).show_ui(ui, |ui| {
-                for q in QualityMode::ALL {
-                    ui.selectable_value(&mut self.quality, q, q.label());
-                }
-            });
-            self.engine_choice(ui);
             let s = &self.st.doc.project.settings;
             let info = tr!(
                 "{width}×{height} · {fps} fps · frame {frame}{state} · {ms} ms/frame ({engine})",
@@ -1601,16 +1603,30 @@ impl App {
             let hdr = s.hdr;
             let ram = self.preview.ram_status();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.engine_choice(ui);
+                theme::combo("qualite").width(98.0).selected_text(quality).show_ui(ui, |ui| {
+                    for q in QualityMode::ALL {
+                        ui.selectable_value(&mut self.quality, q, q.label());
+                    }
+                })
+                .response
+                .on_hover_text(tr!("Quality of the preview"));
                 if let Some(r) = ram {
-                    let text = if r.building { tr!("RAM {percent}%", percent = r.ready * 100 / r.total.max(1)) } else { trn!("RAM ✔ {n} frame", "RAM ✔ {n} frames", r.ready) };
-                    ui.label(egui::RichText::new(text).size(12.0).strong().color(Color32::from_rgb(120, 220, 150)))
+                    let text = if r.building { tr!("RAM {percent}%", percent = r.ready * 100 / r.total.max(1)) } else { trn!("RAM: {n} frame", "RAM: {n} frames", r.ready) };
+                    ui.label(egui::RichText::new(text).size(theme::SMALL).color(theme::GOOD))
                         .on_hover_text(trn!("RAM preview (Shift+B): {ready} of {total} frame ready, {mb} MB.\nAny change to the project clears it.", "RAM preview (Shift+B): {ready} of {total} frames ready, {mb} MB.\nAny change to the project clears it.", r.total, ready = r.ready, total = r.total, mb = r.bytes >> 20));
                 }
                 if let Some(h) = hdr {
-                    ui.label(egui::RichText::new(h.label()).size(12.0).strong().color(Color32::from_rgb(255, 196, 120)))
+                    ui.label(egui::RichText::new(h.label()).size(theme::SMALL).color(theme::MARK))
                         .on_hover_text(tr!("HDR project: on this SDR display, highlights above white are softened in the preview.\nScopes and export keep the full image.\nSetting: project properties (Alt+Enter)."));
                 }
-                ui.add(egui::Label::new(egui::RichText::new(info).size(12.0).color(Color32::GRAY)).truncate());
+                // In full where there is room, under an "i" otherwise: never cut.
+                let wide = ui.painter().layout_no_wrap(info.clone(), theme::font(theme::SMALL), theme::DIM).size().x;
+                if wide + 4.0 <= ui.available_width() {
+                    ui.label(theme::note(info));
+                } else if ui.available_width() > 24.0 {
+                    theme::help(ui, &info);
+                }
             });
         });
     }
@@ -1630,7 +1646,7 @@ impl App {
             about = about
         );
         let mut choice = on;
-        egui::ComboBox::from_id_salt("moteur").selected_text(shown).show_ui(ui, |ui| {
+        theme::combo("moteur").width(66.0).selected_text(shown).show_ui(ui, |ui| {
             ui.selectable_value(&mut choice, true, tr!("Graphics card (GPU)"));
             ui.selectable_value(&mut choice, false, tr!("Processor (CPU)"));
         })
@@ -1650,7 +1666,7 @@ impl App {
         const GB: f64 = (1u64 << 30) as f64;
         let (free, total) = crate::preview::memory();
         if let (Some(free), Some(total)) = (free, total) {
-            ui.label(egui::RichText::new(tr!("Free memory: {free} GB of {total} GB", free = format!("{:.1}", free as f64 / GB), total = format!("{:.0}", total as f64 / GB))).color(Color32::GRAY));
+            ui.label(egui::RichText::new(tr!("Free memory: {free} GB of {total} GB", free = format!("{:.1}", free as f64 / GB), total = format!("{:.0}", total as f64 / GB))).color(theme::DIM));
         }
         let chosen = self.updater.prefs().ram_mb;
         let mut auto = chosen == 0;
@@ -1671,27 +1687,28 @@ impl App {
         let budget = crate::preview::ram_budget(self.updater.prefs().ram_mb) as f64;
         let per_second = s.frame_rate.fps() / preview_step(s.frame_rate, 1.0) as f64;
         let seconds = budget / frame.max(1.0) / per_second.max(1.0);
-        ui.label(egui::RichText::new(tr!("About {seconds} s of the project at the preview quality ({quality})", seconds = format!("{seconds:.0}"), quality = self.quality.label())).color(Color32::GRAY));
+        ui.label(egui::RichText::new(tr!("About {seconds} s of the project at the preview quality ({quality})", seconds = format!("{seconds:.0}"), quality = self.quality.label())).color(theme::DIM));
         if free.is_some_and(|f| budget > f as f64) {
-            ui.label(egui::RichText::new(tr!("More than the free memory: Windows may slow down while it is computed")).color(Color32::from_rgb(240, 180, 80)));
+            ui.label(theme::warning(tr!("More than the free memory: Windows may slow down while it is computed")));
         }
     }
 
     /// Snapping, undo and redo: on the right of the menu bar.
     fn edit_buttons(&mut self, ui: &mut egui::Ui) {
         let redo = self.st.doc.history.redo_label().map(|l| format!("{}  (Ctrl+Y)", tr!("Redo “{action}”", action = i18n::tr(l)))).unwrap_or_else(|| tr!("Nothing to redo").into());
-        if ui.add_enabled(self.st.doc.history.redo_label().is_some(), egui::Button::new("↷")).on_hover_text(redo).clicked() {
+        if theme::tool_if(ui, self.st.doc.history.redo_label().is_some(), icons::REDO, false, redo).clicked() {
             self.redo();
         }
         let undo = self.st.doc.history.undo_label().map(|l| format!("{}  (Ctrl+Z)", tr!("Undo “{action}”", action = i18n::tr(l)))).unwrap_or_else(|| tr!("Nothing to undo").into());
-        if ui.add_enabled(self.st.doc.history.undo_label().is_some(), egui::Button::new("↶")).on_hover_text(undo).clicked() {
+        if theme::tool_if(ui, self.st.doc.history.undo_label().is_some(), icons::UNDO, false, undo).clicked() {
             self.undo();
         }
-        ui.separator();
-        ui.toggle_value(&mut self.st.snapping, format!("🧲 {}", tr!("Snapping"))).on_hover_text(tr!("Snaps to edges, the cursor, markers and beats (Shift to ignore)"));
+        ui.add_space(6.0);
+        if theme::switch(ui, icons::MAGNET, tr!("Snapping"), self.st.snapping).on_hover_text(tr!("Snaps to edges, the cursor, markers and beats (Shift to ignore)")).clicked() {
+            self.st.snapping ^= true;
+        }
         let on = self.st.ripple.is_on();
-        let resp = ui
-            .selectable_label(on, format!("⇶ {}", tr!("Ripple")))
+        let resp = theme::switch(ui, icons::RIPPLE, tr!("Ripple"), on)
             .on_hover_text(tr!("Ripple editing (Ctrl+L): {mode}\nDeleting closes the gap, trimming or moving pulls what follows, dropping media inserts it.\nRight-click: scope", mode = self.st.ripple.label()));
         if resp.clicked() {
             self.st.toggle_ripple();
@@ -1722,9 +1739,9 @@ impl App {
         let frame = rate.frame_at(snap_to_frame(self.st.cursor, rate));
         let avail = ui.available_rect_before_wrap();
         // Under the frame: the transport bar (playback, time, quality).
-        let bar_h = 34.0;
+        let bar_h = 36.0;
         let (area, _) = ui.allocate_exact_size(egui::vec2(avail.width(), (avail.height() - bar_h).max(40.0)), egui::Sense::hover());
-        ui.painter().rect_filled(area, 0.0, Color32::from_rgb(12, 12, 14));
+        ui.painter().rect_filled(area, 0.0, theme::STAGE);
         let k = (area.width() / w).min(area.height() / h);
         let img = egui::Rect::from_center_size(area.center(), egui::vec2(w * k, h * k));
         let ctx = ui.ctx().clone();
@@ -1746,8 +1763,8 @@ impl App {
         crate::fx_library::audition_overlay(ui, &self.st, img);
         crate::compositing_ui::hover_overlay(ui, &self.st, img);
         crate::fx_library::eyedropper_overlay(ui, &mut self.st, img);
-        ui.add_space(5.0);
-        self.transport(ui, frame);
+        let bar = egui::Rect::from_min_max(egui::pos2(area.left() + 8.0, area.bottom()), egui::pos2(area.right() - 8.0, avail.bottom()));
+        self.transport(&mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center))), frame);
     }
 
     /// Over the preview: zebras, before / after curtain, eyedropper.
@@ -1786,13 +1803,10 @@ impl App {
             }
             let painter = ui.painter();
             painter.line_segment([egui::pos2(x, img.top()), egui::pos2(x, img.bottom())], egui::Stroke::new(2.0, Color32::from_white_alpha(230)));
-            painter.circle(egui::pos2(x, img.center().y), 7.0, Color32::from_rgb(40, 42, 50), egui::Stroke::new(2.0, Color32::WHITE));
+            painter.circle(egui::pos2(x, img.center().y), 7.0, theme::POPUP, egui::Stroke::new(2.0, Color32::WHITE));
             let (left, right) = if self.st.compare_ref.is_some() { (tr!("Reference"), tr!("Shot")) } else { (tr!("Before"), tr!("After")) };
             for (text, pos, align) in [(left, img.left_top() + egui::vec2(8.0, 8.0), egui::Align2::LEFT_TOP), (right, img.right_top() + egui::vec2(-8.0, 8.0), egui::Align2::RIGHT_TOP)] {
-                let galley = painter.layout_no_wrap(text.to_owned(), egui::FontId::proportional(12.5), Color32::WHITE);
-                let r = align.anchor_size(pos, galley.size());
-                painter.rect_filled(r.expand2(egui::vec2(5.0, 2.0)), 3.0, Color32::from_black_alpha(160));
-                painter.galley(r.min, galley, Color32::WHITE);
+                theme::badge(painter, pos, align, text, theme::BRIGHT);
             }
         }
         if let Some(pick) = self.st.pick {
@@ -1823,19 +1837,18 @@ impl App {
         let mut choice = None;
         let modal = egui::Modal::new(egui::Id::unique("adapter-projet")).show(ctx, |ui| {
             ui.set_width(420.0);
-            ui.heading(tr!("Match project settings to this media?"));
+            theme::title(ui, icons::PROJECT, tr!("Match project settings to this media?"), "");
             let what = match offer.rate {
                 Some(r) => tr!("“{name}”: {width}×{height} video at {fps} fps.", name = offer.name, width = offer.width, height = offer.height, fps = fps_label(r)),
                 None => tr!("“{name}”: {width}×{height} image.", name = offer.name, width = offer.width, height = offer.height),
             };
             ui.label(what);
-            ui.label(tr!("Current project: {width}×{height} at {fps} fps.", width = s.width, height = s.height, fps = fps_label(s.frame_rate)));
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                if ui.button(tr!("Match project")).clicked() {
+            ui.label(theme::note(tr!("Current project: {width}×{height} at {fps} fps.", width = s.width, height = s.height, fps = fps_label(s.frame_rate))));
+            theme::buttons(ui, |ui| {
+                if theme::main_button(ui, true, tr!("Match project")).clicked() {
                     choice = Some(true);
                 }
-                if ui.button(tr!("Keep settings")).clicked() {
+                if theme::other_button(ui, tr!("Keep settings")).clicked() {
                     choice = Some(false);
                 }
             });
@@ -1871,17 +1884,16 @@ impl App {
         let mut choice = None;
         egui::Modal::new(egui::Id::unique("enregistrer?")).show(ctx, |ui| {
             ui.set_width(380.0);
-            ui.heading(tr!("Save changes?"));
+            theme::title(ui, icons::WARNING, tr!("Save changes?"), "");
             ui.label(tr!("“{name}” has been modified.", name = self.st.doc.title()));
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                if ui.button(tr!("Save")).clicked() {
+            theme::buttons(ui, |ui| {
+                if theme::main_button(ui, true, tr!("Save")).clicked() {
                     choice = Some(0);
                 }
-                if ui.button(tr!("Don't save")).clicked() {
+                if theme::other_button(ui, tr!("Don't save")).clicked() {
                     choice = Some(1);
                 }
-                if ui.button(tr!("Cancel")).clicked() {
+                if theme::other_button(ui, tr!("Cancel")).clicked() {
                     choice = Some(2);
                 }
             });
@@ -2075,24 +2087,26 @@ impl eframe::App for App {
         self.st.settle_clip_region();
 
         // ---- Panels ----------------------------------------------------------------------------
-        egui::Panel::top("menus").show(ui, |ui| {
+        // Panels are plain blocks on a darker background, with the same gap between all of them.
+        let strip = |y: i8| egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::symmetric(6, y));
+        egui::Panel::top("menus").frame(strip(3)).show_separator_line(false).show(ui, |ui| {
             self.menu_bar(ui);
         });
-        egui::Panel::bottom("etat").show(ui, |ui| {
+        egui::Panel::bottom("etat").frame(strip(1)).show_separator_line(false).show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(&self.st.status).size(12.0));
+                theme::line(ui, theme::note(&self.st.status));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let n = self.st.doc.history.len();
-                    ui.label(egui::RichText::new(trn!("{n} history step", "{n} history steps", n)).size(12.0).color(Color32::GRAY));
+                    ui.label(theme::note(trn!("{n} history step", "{n} history steps", n)));
                     ui.separator();
                     // The active edit tool, always in view.
                     let (tool, mode) = (self.st.tool, self.st.mode);
-                    ui.label(egui::RichText::new(tr!("Tool: {tool}", tool = tools::active_name(tool, mode))).size(12.0).color(if tool == Tool::Normal && mode == Mode::Normal { Color32::GRAY } else { Color32::from_rgb(255, 204, 36) }))
+                    ui.label(theme::note(tr!("Tool: {tool}", tool = tools::active_name(tool, mode))).color(if tool == Tool::Normal && mode == Mode::Normal { theme::DIM } else { theme::MARK }))
                         .on_hover_text(tools::active_help(tool, mode));
                 });
             });
         });
-        egui::Panel::bottom("timeline").resizable(true).default_size(330.0).min_size(160.0).show(ui, |ui| {
+        egui::Panel::bottom("timeline").frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin { left: 4, right: 4, top: 4, bottom: 0 })).show_separator_line(false).resizable(true).default_size(330.0).min_size(160.0).show(ui, |ui| {
             if self.fit {
                 self.timeline.zoom_to_fit(&self.st.doc.project);
                 self.fit = false;
@@ -2116,7 +2130,7 @@ impl eframe::App for App {
             let mut show = |ui: &mut egui::Ui, tab: Tab| panels.show(ui, tab);
             self.dock.side_panels(ui, &mut show);
         }
-        let center = egui::CentralPanel::default().show(ui, |ui| self.preview_panel(ui)).response.rect;
+        let center = egui::CentralPanel::default().frame(egui::Frame::new().fill(theme::PANEL)).show(ui, |ui| self.preview_panel(ui)).response.rect;
         self.dock.center_targets(center);
         {
             let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, gallery: &mut self.gallery, preview: &self.preview };
@@ -2309,15 +2323,6 @@ fn demo_doc() -> Document {
     Document::new(rveg_engine::demo::build())
 }
 
-fn style(ctx: &egui::Context) {
-    let mut v = egui::Visuals::dark();
-    v.panel_fill = Color32::from_rgb(36, 38, 45);
-    v.window_fill = Color32::from_rgb(40, 42, 50);
-    v.extreme_bg_color = Color32::from_rgb(24, 25, 30);
-    v.selection.bg_fill = Color32::from_rgb(70, 96, 170);
-    ctx.set_visuals(v);
-}
-
 /// The mouse, in the help (F1); the keyboard shortcuts come from `keys::BINDINGS`.
 const MOUSE_HELP: &[&[&str]] = &[
     &[n_("Cursor: click in the ruler or the timeline; drag the playhead")],
@@ -2359,9 +2364,9 @@ const MOUSE_HELP: &[&[&str]] = &[
     &[n_("A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)")],
     &[
         n_("Color: the clip under the cursor (or selected), its track or the output; wheels (Ctrl: fine adjustment), curves, LUT,"),
-        n_("secondary layers and windows (placed in the preview), window tracking (Esc stops); ◧ before / after"),
+        n_("secondary layers and windows (placed in the preview), window tracking (Esc stops); before / after"),
     ],
-    &[n_("Gallery: “Import image…” for a reference; double-click = compare it in the preview; ≈ Match")],
+    &[n_("Gallery: “Import image…” for a reference; double-click = compare it in the preview; Match")],
     &[n_("Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)")],
     &[n_("Panels: drag a tab by its title to put it elsewhere or detach it; “Window” menu to reopen them")],
     &[n_("Mixer: faders in dB (double-click: 0 dB; Ctrl: fine adjustment), meters, clipping indicator (click: reset)")],
@@ -2411,59 +2416,6 @@ impl App {
             ctx2.request_repaint();
         })));
     }
-}
-
-#[derive(Copy, Clone)]
-pub(crate) enum Icon {
-    Play,
-    Pause,
-    Stop,
-    ToStart,
-    ToEnd,
-    Loop,
-}
-
-/// Drawn transport button (no dependency on icon fonts).
-pub(crate) fn icon_button(ui: &mut egui::Ui, icon: Icon, active: bool) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(32.0, 24.0), egui::Sense::click());
-    let visuals = ui.style().interact_selectable(&resp, active);
-    let p = ui.painter();
-    p.rect(rect, 4.0, visuals.weak_bg_fill, visuals.bg_stroke, egui::StrokeKind::Inside);
-    let c = rect.center();
-    let col = if active { Color32::WHITE } else { visuals.fg_stroke.color };
-    let tri = |dir: f32, x: f32| egui::Shape::convex_polygon(vec![egui::pos2(x - 4.0 * dir, c.y - 6.0), egui::pos2(x + 5.0 * dir, c.y), egui::pos2(x - 4.0 * dir, c.y + 6.0)], col, egui::Stroke::NONE);
-    match icon {
-        Icon::Play => {
-            p.add(tri(1.0, c.x));
-        }
-        Icon::Pause => {
-            for dx in [-3.5, 3.5] {
-                p.rect_filled(egui::Rect::from_center_size(c + egui::vec2(dx, 0.0), egui::vec2(3.5, 12.0)), 0.0, col);
-            }
-        }
-        Icon::Stop => {
-            p.rect_filled(egui::Rect::from_center_size(c, egui::vec2(11.0, 11.0)), 1.0, col);
-        }
-        Icon::ToStart => {
-            p.rect_filled(egui::Rect::from_center_size(c + egui::vec2(-6.0, 0.0), egui::vec2(2.5, 12.0)), 0.0, col);
-            p.add(tri(-1.0, c.x + 1.5));
-        }
-        Icon::ToEnd => {
-            p.rect_filled(egui::Rect::from_center_size(c + egui::vec2(6.0, 0.0), egui::vec2(2.5, 12.0)), 0.0, col);
-            p.add(tri(1.0, c.x - 1.5));
-        }
-        Icon::Loop => {
-            let r = 6.0;
-            let pts: Vec<egui::Pos2> = (0..=20).map(|k| {
-                let a = 0.4 + k as f32 / 20.0 * 5.2;
-                c + egui::vec2(a.cos() * r, a.sin() * r)
-            }).collect();
-            let end = *pts.last().expect("points");
-            p.add(egui::Shape::line(pts, egui::Stroke::new(1.8, col)));
-            p.add(egui::Shape::convex_polygon(vec![end + egui::vec2(-1.0, -4.0), end + egui::vec2(4.5, 0.5), end + egui::vec2(-1.5, 3.5)], col, egui::Stroke::NONE));
-        }
-    }
-    resp
 }
 
 fn save_png(path: &std::path::Path, img: &egui::ColorImage) {

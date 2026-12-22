@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use eframe::egui::{self, Color32, RichText, Sense, vec2};
+use eframe::egui::{self, Color32, Sense, vec2};
 use rveg_core::i18n::{decimal, n_};
 use rveg_core::{Time, tr, trn};
 use rveg_engine::{Id, Project, Quality, Runtime, VideoEvent, edit};
@@ -26,13 +26,12 @@ use crate::app::{FxTarget, State};
 use crate::color_ui;
 use crate::inspector::{half_frame, set_at};
 use crate::timeline::snap_to_frame;
+use crate::{icons, theme};
 
 /// Longest side of a kept image.
 const STILL_SIDE: u32 = 960;
 /// Width of a thumbnail in the panel.
 const THUMB_W: f32 = 128.0;
-const ACCENT: Color32 = Color32::from_rgb(110, 150, 240);
-const COMPARED: Color32 = Color32::from_rgb(255, 170, 80);
 
 /// What another panel asks of the gallery (handled on the next frame).
 #[derive(Clone, Debug, PartialEq)]
@@ -331,10 +330,10 @@ impl Gallery {
     pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State) {
         let ctx = ui.ctx().clone();
         ui.horizontal_wrapped(|ui| {
-            if ui.button(tr!("📷 Capture preview")).on_hover_text(tr!("Adds the frame at the cursor, with the clip's grade (Ctrl+Alt+G)")).clicked() {
+            if ui.button(icons::with(icons::CAMERA, tr!("Capture preview"))).on_hover_text(tr!("Adds the frame at the cursor, with the clip's grade (Ctrl+Alt+G)")).clicked() {
                 st.gallery_requests.push(GalleryRequest::Capture);
             }
-            if ui.button(tr!("Import image…")).on_hover_text(tr!("A reference image: a photo, a frame from a film…")).clicked() {
+            if ui.button(icons::with(icons::FOLDER, tr!("Import image…"))).on_hover_text(tr!("A reference image: a photo, a frame from a film…")).clicked() {
                 let ext: Vec<&str> = crate::app::IMAGE_EXT.iter().chain(&crate::app::VIDEO_EXT).copied().collect();
                 if let Some(path) = rfd::FileDialog::new().set_title(tr!("Reference image")).add_filter(tr!("Images and videos"), &ext).pick_file() {
                     self.import(path, st, &ctx);
@@ -346,36 +345,33 @@ impl Gallery {
         });
         ui.add_space(4.0);
         if self.stills.is_empty() {
-            ui.label(
-                RichText::new(tr!("No images. Capture the preview (Ctrl+Alt+G) or import a reference image: you can then compare your shots with it, match them to it, or reuse its grade."))
-                    .color(Color32::GRAY),
-            );
+            theme::empty(ui, icons::CAMERA, tr!("No images. Capture the preview (Ctrl+Alt+G) or import a reference image: you can then compare your shots with it, match them to it, or reuse its grade."));
             return;
         }
 
         let mut action: Option<(usize, Action)> = None;
-        let thumb_h = THUMB_W * 9.0 / 16.0;
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+        let (columns, thumb_w) = theme::columns(ui, THUMB_W * 0.8, THUMB_W * 1.4);
+        let thumb_h = (thumb_w * 9.0 / 16.0).round();
+        egui::Grid::new("gallery").num_columns(columns).spacing(vec2(theme::TILE_GAP, 4.0)).show(ui, |ui| {
             for (i, s) in self.stills.iter_mut().enumerate() {
-                let (rect, resp) = ui.allocate_exact_size(vec2(THUMB_W, thumb_h + 16.0), Sense::click());
-                let frame = egui::Rect::from_min_size(rect.min, vec2(THUMB_W, thumb_h));
+                let (rect, resp) = ui.allocate_exact_size(vec2(thumb_w, thumb_h + 17.0), Sense::click());
+                let frame = egui::Rect::from_min_size(rect.min, vec2(thumb_w, thumb_h));
                 let painter = ui.painter();
                 painter.rect_filled(frame, 2.0, Color32::BLACK);
                 let (w, h) = (s.size[0] as f32, s.size[1] as f32);
-                let k = (THUMB_W / w).min(thumb_h / h);
+                let k = (thumb_w / w).min(thumb_h / h);
                 let fit = egui::Rect::from_center_size(frame.center(), vec2(w * k, h * k));
                 let tex = s.texture(&ctx);
                 painter.image(tex.id(), fit, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
                 let compared = st.compare_ref.as_ref().is_some_and(|c| c.id == s.id);
                 let selected = self.selected.as_deref() == Some(&s.id);
-                if compared || selected || resp.hovered() {
-                    let color = if compared { COMPARED } else if selected { ACCENT } else { Color32::from_gray(120) };
-                    painter.rect_stroke(frame.expand(1.0), 2.0, egui::Stroke::new(2.0, color), egui::StrokeKind::Outside);
+                theme::tile_outline(painter, frame, resp.hovered(), selected);
+                if compared {
+                    theme::badge(painter, frame.min + vec2(4.0, 4.0), egui::Align2::LEFT_TOP, icons::COMPARE, theme::MARK);
                 }
-                let galley = painter.layout(s.label.clone(), egui::FontId::proportional(11.0), Color32::from_gray(200), THUMB_W);
-                let line = egui::Rect::from_min_max(egui::pos2(rect.left(), frame.bottom() + 2.0), rect.max);
-                painter.with_clip_rect(line).galley(line.min, galley, Color32::from_gray(200));
+                let color = if selected || resp.hovered() { theme::BRIGHT } else { theme::TEXT };
+                let label = theme::cut(painter, &s.label, theme::font(theme::SMALL), color, thumb_w - 2.0);
+                painter.galley(egui::pos2(rect.left() + 1.0, frame.bottom() + 1.0), label, color);
                 let resp = resp.on_hover_text(format!("{}\n{}\n{}", s.label, s.origin, tr!("Double-click: compare in the preview")));
                 if resp.clicked() {
                     self.selected = Some(s.id.clone());
@@ -389,14 +385,16 @@ impl Gallery {
                         ui.close();
                     }
                 });
+                if (i + 1) % columns == 0 {
+                    ui.end_row();
+                }
             }
         });
 
         if let Some(i) = self.selected_index() {
-            ui.separator();
             let s = &self.stills[i];
-            ui.label(RichText::new(&s.label).strong());
-            ui.label(RichText::new(&s.origin).size(11.0).color(Color32::GRAY));
+            theme::section(ui, &s.label);
+            theme::line(ui, theme::note(&s.origin));
             let compared = st.compare_ref.as_ref().is_some_and(|c| c.id == s.id);
             ui.horizontal_wrapped(|ui| {
                 if let Some(a) = actions(ui, s, st, compared) {
@@ -456,10 +454,10 @@ enum Action {
 fn actions(ui: &mut egui::Ui, s: &Still, st: &State, compared: bool) -> Option<Action> {
     let n = targets(st).len();
     let mut out = None;
-    if ui.selectable_label(compared, tr!("◧ Compare")).on_hover_text(tr!("In the preview: this image left of the divider, the shot on the right")).clicked() {
+    if theme::switch(ui, icons::COMPARE, tr!("Compare"), compared).on_hover_text(tr!("In the preview: this image left of the divider, the shot on the right")).clicked() {
         out = Some(Action::Compare);
     }
-    let what = if n > 1 { trn!("≈ Match {n} clip", "≈ Match the {n} clips", n) } else { tr!("≈ Match the clip").to_owned() };
+    let what = if n > 1 { trn!("Match {n} clip", "Match the {n} clips", n) } else { tr!("Match the clip").to_owned() };
     let tip = tr!("Brings the colors of the clip (or the selected clips) closer to this image: lift, gamma and gain wheels and saturation in the Color panel");
     if ui.add_enabled(n > 0 && s.stats.is_some(), egui::Button::new(what)).on_hover_text(tip).on_disabled_hover_text(tr!("Select a video clip, or put the cursor on one")).clicked() {
         out = Some(Action::Match);
@@ -472,7 +470,7 @@ fn actions(ui: &mut egui::Ui, s: &Still, st: &State, compared: bool) -> Option<A
     {
         out = Some(Action::ApplyGrade);
     }
-    if ui.button("🗑").on_hover_text(tr!("Remove from the gallery")).clicked() {
+    if ui.button(icons::TRASH).on_hover_text(tr!("Remove from the gallery")).clicked() {
         out = Some(Action::Delete);
     }
     out

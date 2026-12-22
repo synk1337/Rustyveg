@@ -18,7 +18,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use eframe::egui::{self, Color32, CornerRadius, FontId, Rect, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
+use eframe::egui::{self, Color32, CornerRadius, Rect, Sense, Stroke, pos2, vec2};
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{ParamValues, Params, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Cut, EditPoint};
@@ -27,6 +27,7 @@ use rveg_video::fx::FxContext;
 use rveg_video::transition::{CROSSFADE_ID, PRESETS, TransitionFx};
 use rveg_video::{Frame, Rgba};
 
+use crate::{icons, theme};
 use crate::app::{Payload, State};
 
 /// Size of a thumbnail frame, and number of frames of its animation.
@@ -278,7 +279,7 @@ impl Library {
         let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         let name = self.draft.trim().to_owned();
         if self.presets.iter().any(|p| p.name == name) {
-            ui.label(RichText::new(tr!("A preset of this name exists: it will be replaced")).size(11.0).color(Color32::from_rgb(240, 190, 90)));
+            ui.label(theme::warning(tr!("A preset of this name exists: it will be replaced")));
         }
         let save = ui.add_enabled(!name.is_empty(), egui::Button::new(tr!("Save"))).clicked() || (enter && !name.is_empty());
         if save {
@@ -519,46 +520,41 @@ enum Action {
 pub fn show(ui: &mut egui::Ui, st: &mut State) {
     st.library.load();
     st.library.receive(ui.ctx());
-    ui.add_space(4.0);
-    ui.label(
-        RichText::new(tr!("Drag a transition onto a cut, an overlap or the free end of a video clip, or double-click it to apply it at the cursor. Right-click: more."))
-            .size(11.5)
-            .color(Color32::GRAY),
-    );
-    ui.add_space(4.0);
     let all = entries(st);
-    // The length of a new transition, and the one T adds.
-    let frame = st.doc.project.settings.frame_rate.frame_duration().seconds();
     let default_name = all.iter().find(|e| st.library.is_default(&e.key)).map_or_else(|| tr!("Crossfade").to_owned(), |e| e.name.clone());
-    let lib = &mut st.library;
-    ui.horizontal_wrapped(|ui| {
-        ui.label(tr!("Length"));
-        let mut seconds = lib.length().seconds();
-        let drag = ui
-            .add(egui::DragValue::new(&mut seconds).range(frame..=10.0).speed(0.01).suffix(" s").fixed_decimals(2))
-            .on_hover_text(tr!("Length of a transition dropped on a cut or on the free end of a clip, or added with T"));
-        if drag.changed() {
-            lib.seconds = seconds;
-        }
-        if drag.drag_stopped() || drag.lost_focus() {
-            lib.save();
-        }
-        // In one piece: on the next row rather than cut in two.
-        ui.add(egui::Label::new(RichText::new(tr!("T adds “{name}”", name = default_name)).size(11.5).color(Color32::GRAY)).wrap_mode(egui::TextWrapMode::Extend))
-            .on_hover_text(tr!("On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default"));
+    ui.horizontal(|ui| {
+        let width = theme::beside(ui, 1);
+        theme::search(ui, &mut st.library.search, tr!("Search transitions"), width);
+        let more = tr!("On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default");
+        theme::help(ui, &format!("{}\n\n{}\n{more}", tr!("Drag a transition onto a cut, an overlap or the free end of a video clip, or double-click it to apply it at the cursor. Right-click: more."), tr!("T adds “{name}”", name = default_name)));
     });
-    // What the thumbnails play on: the samples, or the user's own cut.
-    ui.horizontal_wrapped(|ui| {
-        ui.label(tr!("Preview on"));
+    ui.horizontal(|ui| {
+        // What the thumbnails play on: the samples, or the user's own cut.
         let lib = &mut st.library;
-        let mut changed = ui.selectable_value(&mut lib.on_cut, false, tr!("Samples")).changed();
-        changed |= ui
-            .selectable_value(&mut lib.on_cut, true, tr!("The cut at the cursor"))
-            .on_hover_text(tr!("Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"))
-            .changed();
-        if changed {
+        let hint = tr!("Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)");
+        let room = ui.available_width() - 60.0;
+        let changed = ui.vertical(|ui| {
+            // On two rows rather than under the length.
+            ui.set_max_width(room);
+            theme::choice(ui, &mut lib.on_cut, &[(false, tr!("Samples"), tr!("Preview on")), (true, tr!("The cut at the cursor"), hint)])
+        });
+        if changed.inner {
             lib.save();
         }
+        // The length of a new transition, and the one T adds.
+        let frame = st.doc.project.settings.frame_rate.frame_duration().seconds();
+        let mut seconds = lib.length().seconds();
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let drag = ui
+                .add(egui::DragValue::new(&mut seconds).range(frame..=10.0).speed(0.01).suffix(" s").fixed_decimals(2))
+                .on_hover_text(tr!("Length of a transition dropped on a cut or on the free end of a clip, or added with T"));
+            if drag.changed() {
+                lib.seconds = seconds;
+            }
+            if drag.drag_stopped() || drag.lost_focus() {
+                lib.save();
+            }
+        });
     });
     let near = if st.library.on_cut { NearCut::find(st) } else { None };
     let found_cut = near.is_some();
@@ -571,25 +567,24 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
             _ => String::new(),
         };
         if !hint.is_empty() {
-            ui.add(egui::Label::new(RichText::new(hint).size(11.5).color(Color32::GRAY)).truncate());
+            theme::line(ui, theme::note(hint));
         }
     }
-    ui.add_space(4.0);
-    ui.add(egui::TextEdit::singleline(&mut st.library.search).hint_text(format!("🔍 {}", tr!("Search transitions"))).desired_width(f32::INFINITY));
-    ui.add_space(6.0);
+    ui.add_space(3.0);
+    theme::scroll(ui, "transitions", |ui| tiles(ui, st, &all));
+}
 
+/// The tiles, by category, or those the search finds.
+fn tiles(ui: &mut egui::Ui, st: &mut State, all: &[Entry]) {
     let query = folded(st.library.search.trim());
     let now = ui.input(|i| i.time);
     let mut actions = Vec::new();
     let mut hovered = None;
-    // As many columns as the panel holds; the tiles share the width.
-    let (gap, min_width) = (8.0, 112.0);
-    let columns = ((ui.available_width() + gap) / (min_width + gap)).floor().max(1.0) as usize;
-    let width = ((ui.available_width() - gap * (columns - 1) as f32) / columns as f32).clamp(60.0, 200.0);
+    let (columns, width) = theme::columns(ui, 112.0, 200.0);
     let mut grid = |ui: &mut egui::Ui, items: &[&Entry], lib: &mut Library| {
         for row in items.chunks(columns) {
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = gap;
+                ui.spacing_mut().item_spacing.x = theme::TILE_GAP;
                 for e in row {
                     lib.request(&st.rt, e, ui.ctx());
                     let (hot, action) = tile(ui, lib, e, now, width);
@@ -599,23 +594,23 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
                     actions.extend(action);
                 }
             });
-            ui.add_space(gap);
+            ui.add_space(2.0);
         }
     };
     let lib = &mut st.library;
     if !query.is_empty() {
         let found: Vec<&Entry> = all.iter().filter(|e| matches(e, &query)).collect();
         if found.is_empty() {
-            ui.label(RichText::new(tr!("No transition matches “{query}”", query = lib.search.trim())).color(Color32::GRAY));
+            theme::empty(ui, icons::SEARCH, &tr!("No transition matches “{query}”", query = lib.search.trim()));
         } else {
             grid(ui, &found, lib);
         }
     } else {
         let favorites: Vec<&Entry> = lib.favorites.iter().filter_map(|k| all.iter().find(|e| e.key == *k)).collect();
-        if !favorites.is_empty() {
-            heading(ui, &format!("★ {}", tr!("Favorites")));
-            grid(ui, &favorites, lib);
-        }
+        if !favorites.is_empty()
+            && theme::fold(ui, ("transitions", "favorites"), &icons::with(icons::STAR, tr!("Favorites")), Some(&favorites.len().to_string()), true) {
+                grid(ui, &favorites, lib);
+            }
         let mut categories: Vec<&'static str> = Vec::new();
         for c in all.iter().filter_map(|e| e.category) {
             if !categories.contains(&c) {
@@ -623,15 +618,16 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
             }
         }
         for c in categories {
-            heading(ui, tr(c));
             let items: Vec<&Entry> = all.iter().filter(|e| e.category == Some(c)).collect();
-            grid(ui, &items, lib);
+            if theme::fold(ui, ("transitions", c), tr(c), Some(&items.len().to_string()), true) {
+                grid(ui, &items, lib);
+            }
         }
         let mine: Vec<&Entry> = all.iter().filter(|e| e.category.is_none()).collect();
-        if !mine.is_empty() {
-            heading(ui, tr!("My presets"));
-            grid(ui, &mine, lib);
-        }
+        if !mine.is_empty()
+            && theme::fold(ui, ("transitions", "mine"), tr!("My presets"), Some(&mine.len().to_string()), true) {
+                grid(ui, &mine, lib);
+            }
     }
 
     // Animation of the hovered tile: it starts over when another tile is hovered.
@@ -789,7 +785,7 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
 /// A target at `at` on the preview `img`, with a shadow to stay visible on any picture.
 pub(crate) fn draw_target(ui: &egui::Ui, img: Rect, at: egui::Pos2, hot: bool) {
     let painter = ui.painter_at(img.expand(14.0));
-    let color = if hot { Color32::from_rgb(255, 196, 90) } else { Color32::WHITE };
+    let color = if hot { theme::MARK } else { Color32::WHITE };
     for (stroke, alpha) in [(3.5, 120u8), (1.5, 255)] {
         let c = if alpha == 255 { color } else { Color32::from_black_alpha(alpha) };
         painter.circle_stroke(at, 9.0, Stroke::new(stroke, c));
@@ -797,11 +793,6 @@ pub(crate) fn draw_target(ui: &egui::Ui, img: Rect, at: egui::Pos2, hot: bool) {
             painter.line_segment([at + d * 4.0, at + d * 14.0], Stroke::new(stroke, c));
         }
     }
-}
-
-fn heading(ui: &mut egui::Ui, text: &str) {
-    ui.label(RichText::new(text).strong().color(Color32::from_rgb(150, 170, 220)));
-    ui.add_space(2.0);
 }
 
 /// Whether a tile answers the search `query` ([`folded`]): by its name, its category, the
@@ -847,10 +838,7 @@ fn tile(ui: &mut egui::Ui, lib: &Library, e: &Entry, now: f64, width: f32) -> (b
     let inner = crate::panels::drag_source(ui, id, Payload::Transition(pick.clone()), |ui| {
         if dragged {
             // Under the mouse, only a label: the cut or overlap aimed at stays visible.
-            let galley = ui.painter().layout_no_wrap(format!("⇄ {}", e.name), FontId::proportional(12.0), Color32::WHITE);
-            let (rect, _) = ui.allocate_exact_size(galley.size() + vec2(14.0, 8.0), Sense::hover());
-            ui.painter().rect(rect, CornerRadius::same(4), Color32::from_rgba_unmultiplied(40, 34, 20, 230), Stroke::new(1.0, Color32::from_rgb(255, 196, 90)), StrokeKind::Inside);
-            ui.painter().galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
+            theme::dragged(ui, icons::TRANSITION, &e.name);
             return false;
         }
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -872,27 +860,22 @@ fn tile(ui: &mut egui::Ui, lib: &Library, e: &Entry, now: f64, width: f32) -> (b
                 painter.image(texture.id(), thumb, uv, Color32::WHITE);
             }
             None => {
-                painter.rect_filled(thumb, CornerRadius::same(3), Color32::from_rgb(40, 43, 52));
+                painter.rect_filled(thumb, CornerRadius::same(2), theme::BAR);
             }
         }
-        let border = if hot { Stroke::new(2.0, Color32::from_rgb(255, 196, 90)) } else { Stroke::new(1.0, Color32::from_white_alpha(28)) };
-        painter.rect_stroke(thumb, CornerRadius::same(3), border, StrokeKind::Inside);
+        theme::tile_outline(&painter, thumb, hot, false);
         if lib.is_favorite(&e.key) {
-            painter.text(thumb.right_top() + vec2(-5.0, 3.0), egui::Align2::RIGHT_TOP, "★", FontId::proportional(14.0), Color32::from_rgb(255, 205, 60));
+            theme::badge(&painter, thumb.right_top() + vec2(-4.0, 4.0), egui::Align2::RIGHT_TOP, icons::STAR, theme::MARK);
         }
         if e.category.is_none() {
-            painter.text(thumb.left_top() + vec2(5.0, 3.0), egui::Align2::LEFT_TOP, "✎", FontId::proportional(12.0), Color32::WHITE);
+            theme::badge(&painter, thumb.left_top() + vec2(4.0, 4.0), egui::Align2::LEFT_TOP, icons::PENCIL, theme::BRIGHT);
         }
         if lib.is_default(&e.key) {
             // The one T adds: a key cap in the corner.
-            let cap = Rect::from_min_size(thumb.left_bottom() + vec2(4.0, -18.0), vec2(14.0, 14.0));
-            painter.rect(cap, CornerRadius::same(3), Color32::from_rgb(40, 34, 20), Stroke::new(1.0, Color32::from_rgb(255, 196, 90)), StrokeKind::Inside);
-            painter.text(cap.center(), egui::Align2::CENTER_CENTER, "T", FontId::proportional(10.0), Color32::from_rgb(255, 214, 140));
+            theme::badge(&painter, thumb.left_bottom() + vec2(4.0, -4.0), egui::Align2::LEFT_BOTTOM, "T", theme::MARK);
         }
-        let mut job = egui::text::LayoutJob::simple_singleline(e.name.clone(), FontId::proportional(12.0), if hot { Color32::WHITE } else { Color32::from_rgb(205, 210, 222) });
-        job.wrap = egui::text::TextWrapping { max_width: width, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
-        let galley = painter.layout_job(job);
-        painter.galley(pos2(rect.center().x - galley.size().x / 2.0, thumb.bottom() + 3.0), galley, Color32::WHITE);
+        let color = if hot { theme::BRIGHT } else { theme::TEXT };
+        painter.galley(pos2(thumb.left() + 1.0, thumb.bottom() + 2.0), theme::cut(&painter, &e.name, theme::font(12.0), color, width - 2.0), color);
         hot
     });
     let (hot, resp) = (inner.inner, inner.response);
@@ -918,13 +901,13 @@ fn tile(ui: &mut egui::Ui, lib: &Library, e: &Entry, now: f64, width: f32) -> (b
         }
         ui.separator();
         if lib.is_default(&e.key) {
-            ui.label(RichText::new(tr!("Default transition (T)")).color(Color32::GRAY));
+            ui.label(theme::note(tr!("Default transition (T)")));
         } else if ui.button(tr!("Make it the default (T)")).clicked() {
             action = Some(Action::MakeDefault(e.key.clone(), e.name.clone()));
             ui.close();
         }
         let favorite = if lib.is_favorite(&e.key) { tr!("Remove from favorites") } else { tr!("Add to favorites") };
-        if ui.button(format!("★ {favorite}")).clicked() {
+        if ui.button(favorite).clicked() {
             action = Some(Action::Favorite(e.key.clone()));
             ui.close();
         }

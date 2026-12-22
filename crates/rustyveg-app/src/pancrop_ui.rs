@@ -23,11 +23,12 @@ use rveg_core::{Curve, Envelope, FrameRate, Keyframe, Time, tr, trn};
 use rveg_engine::edit;
 use rveg_engine::{Id, VideoEvent};
 use rveg_video::{CropRect, PanCrop, VideoSource};
-use eframe::egui::{self, Align2, Color32, FontId, PointerButton, Pos2, Rect, RichText, Sense, Stroke, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, PointerButton, Pos2, Rect, Sense, Stroke, pos2, vec2};
 
 use crate::app::State;
+use crate::{icons, theme};
 use crate::inspector::set_at;
-use crate::timeline::{BG, CURSOR, CURSOR_HOT, DIM, HEADER_BG, LANE_A, TEXT, ruler_steps, snap_to_frame};
+use crate::timeline::{BG, CURSOR, DIM, HEADER_BG, LANE_A, TEXT, ruler_steps, snap_to_frame};
 
 /// The keyframe timeline: its header column, ruler, track and scroll bar (px).
 const HEAD_W: f32 = 96.0;
@@ -37,7 +38,7 @@ const BAR_H: f32 = 10.0;
 /// Room at both ends of the clip in the track (px), so its first and last keys can be grabbed.
 const PAD: f32 = 10.0;
 /// Selected keyframes.
-const SELECTED: Color32 = Color32::from_rgb(90, 190, 255);
+const SELECTED: Color32 = theme::ACCENT;
 
 enum Drag {
     Move { start: CropRect, p0: Pos2 },
@@ -150,13 +151,12 @@ impl PanCropEditor {
             _ => None,
         });
         let Some(id) = target else {
-            ui.add_space(8.0);
-            ui.label(egui::RichText::new(tr!("Click the Pan/Crop icon of a video event (top right of the clip) to reframe it here.")).color(Color32::GRAY));
+            theme::empty(ui, icons::ZONE, tr!("Click the Pan/Crop icon of a video event (top right of the clip) to reframe it here."));
             return;
         };
         let Some(e) = edit::video_event(&st.doc.project, id).cloned() else { return };
         let name = st.doc.project.media_item(e.media).map_or("?".into(), |m| m.name.clone());
-        ui.label(egui::RichText::new(format!("🎞 {name}")).strong());
+        theme::title(ui, icons::FILM, &name, "");
         self.contents(ui, st, id, &e);
     }
 
@@ -213,19 +213,19 @@ impl PanCropEditor {
             ui.label(tr!("Rotation"));
             c |= ui.add(egui::DragValue::new(&mut r.rotation).speed(0.5).suffix("°").fixed_decimals(1)).changed();
             let zoom = (fit(r.rotation).width / r.width) * 100.0;
-            ui.label(egui::RichText::new(tr!("zoom {value}%", value = format!("{zoom:.0}"))).color(Color32::GRAY));
+            ui.label(theme::note(tr!("zoom {value}%", value = format!("{zoom:.0}"))));
             if c {
                 ch.rect = Some(r);
             }
         });
-
+        ui.add_space(2.0);
 
         // ---- Work area ----
         let avail = ui.available_size();
         let keys_h = RULER_H + LANE_H + BAR_H + self.row_h + 2.0 * ui.spacing().item_spacing.y + 4.0;
         let (canvas, resp) = ui.allocate_exact_size(vec2(avail.x, (avail.y - keys_h).max(160.0)), Sense::click_and_drag());
         let painter = ui.painter_at(canvas);
-        painter.rect_filled(canvas, 0.0, Color32::from_rgb(20, 20, 24));
+        painter.rect_filled(canvas, theme::ROUND, theme::STAGE);
         let k = (canvas.width() as f64 / (sw as f64 * 1.5)).min(canvas.height() as f64 / (sh as f64 * 1.5));
         let origin = canvas.center() - vec2((sw as f64 * k / 2.0) as f32, (sh as f64 * k / 2.0) as f32);
         let to_screen = |x: f64, y: f64| pos2(origin.x + (x * k) as f32, origin.y + (y * k) as f32);
@@ -260,12 +260,12 @@ impl PanCropEditor {
         if let Some((_, tex)) = &self.texture {
             painter.image(tex.id(), src_rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::from_white_alpha(150));
         }
-        painter.rect_stroke(src_rect, 0.0, Stroke::new(1.0, Color32::from_gray(90)), egui::StrokeKind::Outside);
+        painter.rect_stroke(src_rect, 0.0, Stroke::new(1.0, theme::FAINT), egui::StrokeKind::Outside);
 
         // The frame, and its "F" as the output shows it (turned, mirrored).
         let shown = ch.rect.unwrap_or(rect);
         let pts: Vec<Pos2> = corners(&shown).iter().map(|(x, y)| to_screen(*x, *y)).collect();
-        let orange = Color32::from_rgb(255, 160, 60);
+        let orange = theme::MARK;
         painter.add(egui::Shape::closed_line(pts.clone(), Stroke::new(2.0, orange)));
         for p in &pts {
             painter.rect_filled(Rect::from_center_size(*p, vec2(9.0, 9.0)), 1.0, orange);
@@ -353,7 +353,7 @@ impl PanCropEditor {
         let keys = pc.frame.keys().to_vec();
         let at_cursor = keys.iter().position(|k| (k.time - local).0.abs() <= tolerance.0);
         resp.context_menu(|ui| {
-            ui.label(RichText::new(tr!("Frame at {time}", time = rate.timecode(local))).color(DIM));
+            ui.label(theme::note(tr!("Frame at {time}", time = rate.timecode(local))));
             let mut pick = |ui: &mut egui::Ui, text: &str, hint: &str, r: CropRect| {
                 let b = ui.button(text);
                 let b = if hint.is_empty() { b } else { b.on_hover_text(hint) };
@@ -427,7 +427,7 @@ impl PanCropEditor {
         self.timeline(ui, id, e, &pc, local, rate, &mut ch);
         let rule = trn!("{n} keyframe · changing the frame creates a key at the cursor", "{n} keyframes · changing the frame creates a key at the cursor", keys.len());
         let row = ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(at_cursor.is_none(), egui::Button::new(format!("◆ {}", tr!("Keyframe at cursor")))).on_hover_text(&rule).on_disabled_hover_text(&rule).clicked() {
+            if ui.add_enabled(at_cursor.is_none(), egui::Button::new(icons::with(icons::KEY, tr!("Keyframe at cursor")))).on_hover_text(&rule).on_disabled_hover_text(&rule).clicked() {
                 let mut p = pc.clone();
                 edit::add_key_keeping_value(&mut p.frame, local);
                 ch.pc = Some(p);
@@ -446,13 +446,13 @@ impl PanCropEditor {
             // to a second row as one group.
             ui.add_space(10.0);
             ui.horizontal(|ui| {
-                if ui.small_button("−").on_hover_text(tr!("Zoom out")).clicked() {
+                if theme::tool(ui, icons::MINUS, tr!("Zoom out")).clicked() {
                     self.zoom_by(1.0 / 1.6, local.seconds());
                 }
-                if ui.small_button("+").on_hover_text(tr!("Zoom in")).clicked() {
+                if theme::tool(ui, icons::PLUS, tr!("Zoom in")).clicked() {
                     self.zoom_by(1.6, local.seconds());
                 }
-                if ui.add_enabled(self.view.px_per_sec.is_some(), egui::Button::new(tr!("Whole clip")).small()).on_hover_text(tr!("Zoom to see the whole clip")).clicked() {
+                if ui.add_enabled(self.view.px_per_sec.is_some(), egui::Button::new(tr!("Whole clip"))).on_hover_text(tr!("Zoom to see the whole clip")).clicked() {
                     self.view.px_per_sec = None;
                 }
             });
@@ -587,7 +587,7 @@ impl PanCropEditor {
         painter.rect_filled(area, 0.0, BG);
 
         // ---- Ruler ----
-        painter.rect_filled(ruler, 0.0, Color32::from_rgb(40, 43, 51));
+        painter.rect_filled(ruler, 0.0, theme::BAR);
         let rp = painter.with_clip_rect(ruler);
         let (label_step, minor) = ruler_steps(rate, pps);
         let first = ((scroll / minor).floor() * minor).max(0.0);
@@ -602,7 +602,11 @@ impl PanCropEditor {
             let is_label = ((t / label_step).round() * label_step - t).abs() < minor * 0.01;
             rp.vline(x, (ruler.bottom() - if is_label { 10.0 } else { 4.0 })..=ruler.bottom(), Stroke::new(1.0, DIM));
             if is_label {
-                rp.text(pos2(x + 3.0, ruler.top() + 2.0), Align2::LEFT_TOP, rate.timecode(Time::from_seconds(t)), FontId::monospace(10.5), DIM);
+                let label = rp.layout_no_wrap(rate.timecode(Time::from_seconds(t)), theme::digits(theme::TINY), DIM);
+                // Whole, or not at all.
+                if x + 3.0 + label.size().x <= ruler.right() {
+                    rp.galley(pos2(x + 3.0, ruler.top() + 2.0), label, DIM);
+                }
             }
             n += 1;
         }
@@ -615,7 +619,7 @@ impl PanCropEditor {
         lp.rect_filled(Rect::from_min_max(lane.min, pos2(start, lane.bottom())), 0.0, BG);
         lp.rect_filled(Rect::from_min_max(pos2(end, lane.top()), lane.max), 0.0, BG);
         let y = lane.center().y;
-        let line = Color32::from_rgb(110, 110, 130);
+        let line = theme::FAINT;
         // The frame held before the first key and after the last.
         if let (Some(a), Some(b)) = (keys.first(), keys.last()) {
             lp.line_segment([pos2(start, y), pos2(x_of(a.time.seconds()), y)], Stroke::new(1.0, line.gamma_multiply(0.6)));
@@ -624,9 +628,9 @@ impl PanCropEditor {
         for w in keys.windows(2) {
             let (a, b) = (x_of(w[0].time.seconds()), x_of(w[1].time.seconds()));
             lp.line_segment([pos2(a, y), pos2(b, y)], Stroke::new(2.0, line));
-            let label = lp.layout_no_wrap(w[0].curve.label().to_owned(), FontId::proportional(10.0), Color32::GRAY);
+            let label = lp.layout_no_wrap(w[0].curve.label().to_owned(), theme::font(theme::TINY), DIM);
             if label.size().x + 24.0 < b - a {
-                lp.galley(pos2((a + b - label.size().x) / 2.0, lane.top() + 2.0), label, Color32::GRAY);
+                lp.galley(pos2((a + b - label.size().x) / 2.0, lane.top() + 2.0), label, DIM);
             }
         }
         let lane_resp = ui.interact(lane, ui.scope_id().with(("pancrop keys", id)), Sense::click_and_drag());
@@ -639,7 +643,7 @@ impl PanCropEditor {
             let here = (kf.time - local).0.abs() <= tolerance.0;
             let chosen = self.selected.contains(&kf.time);
             let r = if hovered_key == Some(i) { 9.0 } else { 7.0 };
-            let c = if chosen { SELECTED } else if here { CURSOR } else if hovered_key == Some(i) { Color32::WHITE } else { Color32::from_rgb(200, 200, 215) };
+            let c = if chosen { SELECTED } else if here { CURSOR } else if hovered_key == Some(i) { theme::BRIGHT } else { theme::TEXT };
             let edge = if chosen && here { Stroke::new(2.0, CURSOR) } else if chosen { Stroke::new(1.5, Color32::WHITE) } else { Stroke::new(1.0, Color32::BLACK) };
             lp.add(egui::Shape::convex_polygon(vec![p + vec2(0.0, -r), p + vec2(r, 0.0), p + vec2(0.0, r), p + vec2(-r, 0.0)], c, edge));
         }
@@ -647,23 +651,21 @@ impl PanCropEditor {
         // ---- Header column ----
         painter.rect_filled(head, 0.0, HEADER_BG);
         painter.hline(head.x_range(), ruler.bottom(), Stroke::new(1.0, BG));
-        painter.text(pos2(head.left() + 8.0, ruler.center().y), Align2::LEFT_CENTER, rate.timecode(local), FontId::monospace(12.0), CURSOR);
-        painter.text(pos2(head.left() + 8.0, y), Align2::LEFT_CENTER, tr!("Position"), FontId::proportional(12.5), TEXT);
-        let count = if self.selected.is_empty() { format!("◆{}", keys.len()) } else { format!("{}/{}", self.selected.len(), keys.len()) };
-        painter.text(pos2(head.right() - 6.0, y), Align2::RIGHT_CENTER, count, FontId::proportional(10.5), if self.selected.is_empty() { DIM } else { SELECTED });
+        painter.text(pos2(head.left() + 8.0, ruler.center().y), Align2::LEFT_CENTER, rate.timecode(local), theme::digits(12.0), CURSOR);
+        painter.text(pos2(head.left() + 8.0, y), Align2::LEFT_CENTER, tr!("Position"), theme::font(12.0), TEXT);
+        let count = if self.selected.is_empty() { format!("{} {}", icons::KEY, keys.len()) } else { format!("{}/{}", self.selected.len(), keys.len()) };
+        painter.text(pos2(head.right() - 6.0, y), Align2::RIGHT_CENTER, count, theme::font(theme::TINY), if self.selected.is_empty() { DIM } else { SELECTED });
 
         // ---- Cursor ----
         let ruler_resp = ui.interact(ruler, ui.scope_id().with(("pancrop ruler", id)), Sense::click_and_drag());
         let cx = x_of(local.seconds());
         let hot = ruler_resp.hovered() || matches!(self.drag, Some(Drag::Scrub));
         if cx >= lane.left() && cx <= lane.right() {
-            let color = if hot { CURSOR_HOT } else { CURSOR };
-            painter.vline(cx, ruler.top()..=lane.bottom(), Stroke::new(1.5, color));
-            painter.add(egui::Shape::convex_polygon(vec![pos2(cx - 6.0, ruler.top()), pos2(cx + 6.0, ruler.top()), pos2(cx, ruler.top() + 9.0)], color, Stroke::NONE));
+            theme::playhead(&painter, cx, (ruler.top()..=lane.bottom()).into(), hot);
         }
 
         // ---- Scroll bar ----
-        painter.rect_filled(bar, 0.0, Color32::from_rgb(26, 28, 33));
+        painter.rect_filled(bar, 0.0, theme::FIELD);
         // Zoomed in (not the whole clip, up to the rounding of `fit`).
         if pps > fit * 1.0001 {
             let w = ((span / len) as f32 * bar.width()).max(24.0).min(bar.width());
@@ -671,7 +673,7 @@ impl PanCropEditor {
             let thumb = Rect::from_min_max(pos2(x, bar.top() + 2.0), pos2(x + w, bar.bottom() - 2.0));
             let bar_resp = ui.interact(bar, ui.scope_id().with(("pancrop bar", id)), Sense::click_and_drag());
             let grabbed = matches!(self.drag, Some(Drag::Thumb { .. }));
-            painter.rect_filled(thumb, 3.0, if grabbed || bar_resp.hovered() { Color32::from_gray(150) } else { Color32::from_gray(95) });
+            painter.rect_filled(thumb, 3.0, if grabbed || bar_resp.hovered() { theme::DIM } else { theme::FAINT });
             let place = |left: f32| ((left - bar.left()) / (bar.width() - w).max(1.0)).clamp(0.0, 1.0) as f64 * (len - span);
             if bar_resp.drag_started_by(PointerButton::Primary) {
                 if let Some(p) = bar_resp.interact_pointer_pos() {
@@ -817,9 +819,9 @@ impl PanCropEditor {
             (Some(i), _) if i < keys.len() => {
                 let key = &keys[i];
                 if picked.len() > 1 {
-                    ui.label(RichText::new(trn!("{n} keyframe selected", "{n} keyframes selected", picked.len())).color(DIM));
+                    ui.label(theme::note(trn!("{n} keyframe selected", "{n} keyframes selected", picked.len())));
                 } else {
-                    ui.label(RichText::new(tr!("Keyframe {time}", time = rate.timecode(key.time))).color(DIM));
+                    ui.label(theme::note(tr!("Keyframe {time}", time = rate.timecode(key.time))));
                     if ui.button(tr!("Go to this keyframe")).clicked() {
                         ch.cursor = Some(key.time);
                         ui.close();
@@ -860,7 +862,7 @@ impl PanCropEditor {
                 }
             }
             (_, t) => {
-                ui.label(RichText::new(rate.timecode(t)).color(DIM));
+                ui.label(theme::note(rate.timecode(t)));
                 if ui.button(tr!("Add a keyframe here")).clicked() {
                     let mut p = pc.clone();
                     edit::add_key_keeping_value(&mut p.frame, t);

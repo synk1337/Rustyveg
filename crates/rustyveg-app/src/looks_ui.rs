@@ -5,7 +5,7 @@
 
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-use eframe::egui::{self, Color32, CornerRadius, FontId, RichText, Sense, Stroke, StrokeKind, TextureHandle, pos2, vec2};
+use eframe::egui::{self, Color32, Sense, TextureHandle, pos2, vec2};
 use rveg_core::i18n::{n_, tr, trc};
 use rveg_core::{FrameRate, Time, tr};
 use rveg_engine::{Quality, edit, event_graded, render_at};
@@ -16,9 +16,9 @@ use rveg_video::Frame;
 use crate::app::{FxTarget, State};
 use crate::color_ui::slot;
 use crate::inspector::{half_frame, set_at};
+use crate::theme;
 
 const THUMB_W: f32 = 112.0;
-const ACCENT: Color32 = Color32::from_rgb(255, 190, 110);
 
 /// What the thumbnails show: the target, the instant and the project version.
 type Key = (FxTarget, Time, u64);
@@ -42,17 +42,18 @@ impl LookBrowser {
     /// `t`). Returns the label of a change to `g`.
     pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State, target: FxTarget, g: &mut Grade, t: Time, rate: FrameRate) -> Option<&'static str> {
         let current = looks::current(g);
-        let title = match current {
-            Some(l) => RichText::new(tr!("Looks  ·  {name}", name = tr(l.name))).color(ACCENT),
-            None if g.layers.iter().any(looks::is_look) => RichText::new(tr!("Looks  ·  custom")).color(ACCENT),
-            None => RichText::new(tr!("Looks")),
+        let about = match current {
+            Some(l) => Some(tr(l.name)),
+            None if g.layers.iter().any(looks::is_look) => Some(tr!("custom")),
+            None => None,
         };
         let mut changed = None;
-        let open = std::mem::take(&mut self.open).then_some(true);
-        egui::CollapsingHeader::new(title).id_salt("couleur_looks").default_open(false).open(open).show(ui, |ui| {
+        if std::mem::take(&mut self.open) {
+            theme::set_fold(ui, "color looks", true);
+        }
+        if theme::fold(ui, "color looks", tr!("Looks"), about, false) {
             self.refresh(ui.ctx(), st, target, g);
-            ui.label(RichText::new(tr!("Click a look to place it under the other layers; Ctrl+Z undoes it.")).color(Color32::GRAY).size(11.0));
-            ui.add_space(2.0);
+            ui.label(theme::note(tr!("Click a look to place it under the other layers; Ctrl+Z undoes it.")));
             if let Some(action) = self.grid(ui, current) {
                 match action {
                     None => {
@@ -71,9 +72,7 @@ impl LookBrowser {
                 st.color_window = None;
             }
             if let Some(v) = looks::intensity(g, t) {
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    ui.label(tr!("Intensity"));
+                theme::row(ui, tr!("Intensity"), "", |ui| {
                     let mut v = v;
                     let r = ui.add(egui::Slider::new(&mut v, 0.0..=1.0).custom_formatter(|v, _| tr!("{value}%", value = format!("{:.0}", v * 100.0))).custom_parser(|s| s.trim().trim_end_matches('%').trim().replace(',', ".").parse::<f64>().ok().map(|v| v / 100.0)));
                     if r.changed() {
@@ -89,7 +88,7 @@ impl LookBrowser {
                     }
                 });
             }
-        });
+        }
         changed
     }
 
@@ -97,45 +96,41 @@ impl LookBrowser {
     fn grid(&self, ui: &mut egui::Ui, current: Option<&'static Look>) -> Option<Option<&'static Look>> {
         let mut picked = None;
         let aspect = self.textures.first().map_or(9.0 / 16.0, |t| t.resolution_vec2().y / t.resolution_vec2().x.max(1.0)).clamp(0.3, 1.5);
-        let thumb = vec2(THUMB_W, (THUMB_W * aspect).round());
-        ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-        ui.horizontal_wrapped(|ui| {
-            let entries = std::iter::once(None).chain(LOOKS.iter().map(Some));
-            for (i, look) in entries.enumerate() {
-                let (rect, resp) = ui.allocate_exact_size(thumb + vec2(0.0, 17.0), Sense::click());
-                let image = egui::Rect::from_min_size(rect.min, thumb);
-                let p = ui.painter();
-                match self.textures.get(i) {
-                    Some(tex) => {
-                        p.image(tex.id(), image, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        let (columns, width) = theme::columns(ui, THUMB_W * 0.8, THUMB_W * 1.4);
+        let thumb = vec2(width, (width * aspect).round());
+        let entries: Vec<(usize, Option<&'static Look>)> = std::iter::once(None).chain(LOOKS.iter().map(Some)).enumerate().collect();
+        for row in entries.chunks(columns) {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = theme::TILE_GAP;
+                for &(i, look) in row {
+                    let (rect, resp) = ui.allocate_exact_size(thumb + vec2(0.0, 17.0), Sense::click());
+                    let image = egui::Rect::from_min_size(rect.min, thumb);
+                    let p = ui.painter();
+                    match self.textures.get(i) {
+                        Some(tex) => {
+                            p.image(tex.id(), image, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+                        }
+                        None => {
+                            p.rect_filled(image, theme::ROUND, theme::BAR);
+                        }
                     }
-                    None => {
-                        p.rect_filled(image, 3.0, Color32::from_rgb(30, 32, 38));
+                    let selected = match look {
+                        None => current.is_none(),
+                        Some(l) => current == Some(l),
+                    };
+                    theme::tile_outline(p, image, resp.hovered(), selected);
+                    let name = look.map_or(trc("look", "None"), |l| tr(l.name));
+                    let color = if selected || resp.hovered() { theme::BRIGHT } else { theme::TEXT };
+                    p.galley(pos2(image.left() + 1.0, image.bottom() + 1.0), theme::cut(p, name, theme::font(theme::SMALL), color, image.width() - 2.0), color);
+                    let resp = resp.on_hover_text(look.map_or(tr!("No look"), |l| tr(l.hint))).on_hover_cursor(egui::CursorIcon::PointingHand);
+                    if resp.clicked() && !selected {
+                        picked = Some(look);
                     }
                 }
-                let selected = match look {
-                    None => current.is_none(),
-                    Some(l) => current == Some(l),
-                };
-                let stroke = if selected {
-                    Stroke::new(2.0, ACCENT)
-                } else if resp.hovered() {
-                    Stroke::new(1.5, Color32::from_rgb(150, 170, 220))
-                } else {
-                    Stroke::new(1.0, Color32::from_rgb(55, 58, 68))
-                };
-                p.rect_stroke(image, CornerRadius::same(3), stroke, StrokeKind::Outside);
-                let name = look.map_or(trc("look", "None"), |l| tr(l.name));
-                let color = if selected { ACCENT } else { Color32::from_rgb(200, 204, 214) };
-                p.text(pos2(image.center().x, image.bottom() + 9.0), egui::Align2::CENTER_CENTER, name, FontId::proportional(11.5), color);
-                let resp = resp.on_hover_text(look.map_or(tr!("No look"), |l| tr(l.hint))).on_hover_cursor(egui::CursorIcon::PointingHand);
-                if resp.clicked() && !selected {
-                    picked = Some(look);
-                }
-            }
-        });
+            });
+        }
         if self.textures.is_empty() {
-            ui.label(RichText::new(tr!("Computing thumbnails…")).color(Color32::GRAY).size(11.0));
+            ui.label(theme::note(tr!("Computing thumbnails…")));
         }
         picked
     }

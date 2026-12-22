@@ -1143,6 +1143,30 @@ to the same picture, is not a cut. Gradual transitions are not detected.
 Waveforms, in the panel, the viewer and the timeline, are computed on their own threads: a long
 recording no longer holds the interface the first time it is drawn.
 
+### 4.8 The look of the interface
+
+Every panel is made of the same pieces, taken from one module: a panel does not choose its own
+shades, text sizes or spacing.
+
+- **`theme`** holds the colors (each named after its role: panel, field, line, chosen, cursor,
+  marker…), the text sizes, and the pieces themselves: title of what is edited, folding sections,
+  rows of a name and its setting, search field, choices side by side, icon buttons, keyframe
+  buttons, headers of the floating windows, main button of a window. One color for one meaning: blue
+  is what is chosen, orange the cursor, yellow the markers and the fades, green the sound.
+- **`icons`** draws the icons in code, on a 24 × 24 grid with strokes of one width, and turns them
+  into a small TrueType font at start-up. An icon is a character: it goes wherever text goes, in the
+  size and the color of that text. No emoji: Windows draws those each in its own style.
+- **Room comes first.** Explanations are under an "i" or in a tooltip instead of taking lines. Names
+  are cut with "…", never drawn over their neighbor; where there is no room, a button keeps only its
+  icon, a choice goes on two rows, a low mixer drops the name under the pan and keeps the faders.
+  Thin lines fall on whole pixels.
+- The timeline follows the same rules: the names of the clips stay in view when their start is
+  scrolled away, the icons of a clip are quiet until the mouse is over it, and fades and crossfades
+  never cover the names.
+
+Checked by captures of the whole window, from 1200 × 800 to 2560 × 1360, in several languages
+(German and Russian for the length of the words, Japanese for the characters).
+
 ## 5. Target architecture
 
 | Layer | Proposed choice | Why |

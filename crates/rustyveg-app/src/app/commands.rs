@@ -13,6 +13,7 @@ use super::{AUDIO_EXT, App, IMAGE_EXT, Pending, State, VIDEO_EXT, pick_media, se
 use crate::dock::Tab;
 use crate::gallery::GalleryRequest;
 use crate::keys::{self, BINDINGS, Cmd, Section};
+use crate::{icons, theme};
 use crate::timeline::{self, snap_to_frame};
 use crate::tools::{Mode, Tool};
 
@@ -1128,19 +1129,19 @@ impl App {
         let mut open = true;
         let screen = ctx.viewport_rect();
         egui::Window::new(tr!("Keyboard and mouse shortcuts"))
-            .open(&mut open)
+            .title_bar(false)
             .default_size([860.0, (screen.height() - 140.0).min(720.0)])
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(screen.center())
-            .vscroll(true)
             .show(ctx, |ui| {
+            open = !theme::window_head(ui, icons::HELP, tr!("Keyboard and mouse shortcuts"), true);
+            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             ui.label(tr!("Vegas Pro shortcuts, for everything Rustyveg can do. Numpad: with Num Lock on."));
             if keys::azerty() {
-                ui.label(egui::RichText::new(tr!("AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift.")).weak());
+                ui.label(theme::note(tr!("AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift.")));
             }
             for section in Section::ALL {
-                ui.add_space(6.0);
-                ui.heading(section.title());
+                theme::section(ui, section.title());
                 egui::Grid::new(section.title()).num_columns(2).striped(true).min_col_width(190.0).show(ui, |ui| {
                     let mut seen: Vec<Cmd> = Vec::new();
                     for &(_, cmd) in BINDINGS {
@@ -1149,21 +1150,21 @@ impl App {
                         }
                         seen.push(cmd);
                         let keys = if matches!(cmd, Cmd::GoToMarker(_)) { tr!("1 … 9, 0 (not the numpad)").to_owned() } else { keys::keys_of(cmd) };
-                        ui.label(egui::RichText::new(keys).monospace().color(egui::Color32::from_rgb(255, 196, 110)));
+                        ui.label(egui::RichText::new(keys).color(theme::MARK));
                         ui.label(cmd.label());
                         ui.end_row();
                     }
                     if section == Section::Playback {
-                        ui.label(egui::RichText::new("J / K / L").monospace().color(egui::Color32::from_rgb(255, 196, 110)));
+                        ui.label(egui::RichText::new("J / K / L").color(theme::MARK));
                         ui.label(tr!("Shuttle: L = forward, J = reverse (each press doubles the speed, up to ×8), K = pause; hold K + J or L = slow motion"));
                         ui.end_row();
                     }
                 });
             }
-            ui.add_space(6.0);
-            ui.heading(tr!("Mouse"));
+            theme::section(ui, tr!("Mouse"));
             let mouse: Vec<String> = super::MOUSE_HELP.iter().flat_map(|item| item.iter().enumerate().map(|(k, line)| format!("{}{}", if k > 0 { "  " } else { "" }, i18n::tr(line)))).collect();
             ui.label(mouse.join("\n"));
+            });
         });
         self.help = open;
     }
@@ -1173,9 +1174,11 @@ impl App {
         let Some((text, focused)) = &mut self.goto else { return };
         let rate = self.st.doc.project.settings.frame_rate;
         let (mut go, mut close) = (false, false);
-        egui::Window::new(tr!("Go to")).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_TOP, [0.0, 90.0]).show(ctx, |ui| {
+        egui::Window::new(tr!("Go to")).title_bar(false).resizable(false).anchor(egui::Align2::CENTER_TOP, [0.0, 90.0]).show(ctx, |ui| {
+            ui.set_width(280.0);
+            close = theme::window_head(ui, icons::ARROW_RIGHT, tr!("Go to"), true);
             ui.label(tr!("Timecode (HH:MM:SS:FF) or seconds:"));
-            let mut out = egui::TextEdit::singleline(text).font(egui::TextStyle::Monospace).desired_width(220.0).show(ui);
+            let mut out = egui::TextEdit::singleline(text).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY).show(ui);
             let r = out.response.response.clone();
             if !*focused {
                 // Like Vegas: the displayed time is fully selected, what is typed replaces it.
@@ -1188,9 +1191,9 @@ impl App {
             if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                 go = true;
             }
-            ui.horizontal(|ui| {
-                go |= ui.button(tr!("Go")).clicked();
-                close |= ui.button(tr!("Cancel")).clicked();
+            theme::buttons(ui, |ui| {
+                go |= theme::main_button(ui, true, tr!("Go")).clicked();
+                close |= theme::other_button(ui, tr!("Cancel")).clicked();
             });
         });
         if ctx.input(|i| i.key_pressed(Key::Escape)) {

@@ -12,14 +12,15 @@
 
 use std::sync::Arc;
 
-use eframe::egui::{self, Align2, Color32, FontId, Key, Rect, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, Key, Rect, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
 use rveg_core::i18n::n_;
 use rveg_core::{FrameRate, Time, tr};
 use rveg_engine::edit::DEFAULT_STILL_LENGTH;
 use rveg_engine::pieces::{self, Piece};
 use rveg_engine::{AudioEvent, Id, Project, ProjectSettings, Quality, Runtime, VideoEvent};
 
-use crate::app::{Icon, MAX_SHUTTLE, Payload, SLOW_SHUTTLE, State, icon_button, preview_step, speed_label};
+use crate::app::{MAX_SHUTTLE, Payload, SLOW_SHUTTLE, State, preview_step, speed_label};
+use crate::{icons, theme};
 use crate::gpu;
 use crate::media_ui::{self, Item, MARK, Where};
 use crate::playback::Playback;
@@ -195,15 +196,17 @@ pub fn tabs(ui: &mut egui::Ui, st: &mut State) {
     let Some((_, name)) = st.source.item.and_then(|i| media_ui::describe(&st.doc.project, i)) else { return };
     let part = matches!(st.source.item, Some(Item::Part(_)));
     ui.horizontal(|ui| {
-        ui.set_height(TABS_H - 4.0);
-        if ui.selectable_label(!st.source.shown, tr!("Project")).on_hover_text(tr!("The project's preview (Esc, or a click on the timeline)")).clicked() {
+        ui.set_height(TABS_H);
+        ui.spacing_mut().item_spacing.x = 2.0;
+        ui.add_space(4.0);
+        if theme::switch(ui, icons::PROJECT, tr!("Project"), !st.source.shown).on_hover_text(tr!("The project's preview (Esc, or a click on the timeline)")).clicked() {
             st.source.shown = false;
         }
         let short: String = if name.chars().count() > 40 { name.chars().take(39).chain(['…']).collect() } else { name };
-        if ui.selectable_label(st.source.shown, format!("{} {short}", if part { "✂" } else { "🎞" })).on_hover_text(tr!("The media opened, to look at it and trim it")).clicked() {
+        if theme::switch(ui, if part { icons::SCISSORS } else { icons::FILM }, &short, st.source.shown).on_hover_text(tr!("The media opened, to look at it and trim it")).clicked() {
             st.source.shown = true;
         }
-        if ui.small_button("✕").on_hover_text(tr!("Close this media")).clicked() {
+        if theme::tool(ui, icons::CLOSE, tr!("Close this media")).clicked() {
             (st.source.item, st.source.shown) = (None, false);
         }
     });
@@ -466,7 +469,7 @@ impl Viewer {
         let strip_h = if has_length { RULER_H + if has_video { FILM_H + if has_audio { WAVE_H } else { 0.0 } } else { SOUND_H } } else { 0.0 };
         let avail = ui.available_rect_before_wrap();
         let (area, resp) = ui.allocate_exact_size(vec2(avail.width(), (avail.height() - strip_h - BUTTONS_H).max(40.0)), Sense::click_and_drag());
-        ui.painter().rect_filled(area, 0.0, Color32::from_rgb(12, 12, 14));
+        ui.painter().rect_filled(area, 0.0, theme::STAGE);
 
         let alone = self.alone(st, media);
         if let (true, Some((key, project, rt))) = (has_video, alone) {
@@ -496,12 +499,12 @@ impl Viewer {
             let span = 4.0f64.min(length.seconds());
             let from = (st.source.at.seconds() - span / 2.0).clamp(0.0, (length.seconds() - span).max(0.0));
             let rect = area.shrink2(vec2(10.0, area.height() * 0.2));
-            waves::paint(ui.painter(), rect, &wave, (from, from + span), Color32::from_rgb(92, 178, 138));
+            waves::paint(ui.painter(), rect, &wave, (from, from + span), theme::AUDIO);
             let x = rect.left() + ((st.source.at.seconds() - from) / span.max(1e-6)) as f32 * rect.width();
             ui.painter().vline(x, rect.y_range(), Stroke::new(2.0, CURSOR));
         } else {
             let text = st.rt.error(media).map_or_else(|| tr!("Reading…").to_owned(), str::to_owned);
-            ui.painter().text(area.center(), Align2::CENTER_CENTER, text, FontId::proportional(14.0), Color32::from_rgb(230, 140, 110));
+            ui.painter().text(area.center(), Align2::CENTER_CENTER, text, theme::font(14.0), theme::BAD);
         }
         // From the picture to the timeline.
         if resp.dragged() {
@@ -527,7 +530,7 @@ impl Viewer {
         let total = length.seconds().max(1e-6);
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click_and_drag());
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 0.0, Color32::from_rgb(20, 21, 26));
+        painter.rect_filled(rect, 0.0, theme::FIELD);
         let lane = Rect::from_min_max(rect.min + vec2(8.0, 0.0), rect.max - vec2(8.0, 0.0));
 
         // Wheel: zoom around the mouse; Shift + wheel: along. While playing, the page turns.
@@ -586,7 +589,7 @@ impl Viewer {
         }
         if let Some(wave) = st.rt.audio(media).and_then(|a| st.media.waves.get(&ctx, &a)) {
             let area = Rect::from_min_max(pos2(lane.left(), film.bottom() + 1.0), lane.max);
-            waves::paint(&painter, area, &wave, (from, from + span), Color32::from_rgb(92, 178, 138));
+            waves::paint(&painter, area, &wave, (from, from + span), theme::AUDIO);
         }
 
         // What the timeline already uses, in green under the time.
@@ -670,8 +673,7 @@ impl Viewer {
             }
         }
         let x = x_of(st.source.at.seconds());
-        painter.vline(x, rect.y_range(), Stroke::new(1.5, CURSOR));
-        painter.add(egui::Shape::convex_polygon(vec![pos2(x - 5.0, rect.top()), pos2(x + 5.0, rect.top()), pos2(x, rect.top() + 7.0)], CURSOR, Stroke::NONE));
+        theme::playhead(&painter, x, rect.y_range(), self.drag == Drag::Scrub);
         // On the times only: elsewhere it would hide the pictures.
         if resp.is_pointer_button_down_on() || !resp.hover_pos().is_some_and(bar) {
             return;
@@ -682,16 +684,16 @@ impl Viewer {
     /// Times, and the parts kept from this media.
     #[allow(clippy::too_many_arguments)]
     fn ruler(&self, ui: &egui::Ui, painter: &egui::Painter, st: &State, media: Id, rate: FrameRate, ruler: Rect, (from, span): (f64, f64), x_of: &dyn Fn(f64) -> f32) {
-        painter.rect_filled(ruler, 0.0, Color32::from_rgb(30, 32, 39));
+        painter.rect_filled(ruler, 0.0, theme::BAR);
         const STEPS: [f64; 15] = [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1800.0, 3600.0];
         let least = span * 78.0 / f64::from(ruler.width().max(1.0));
         let step = STEPS.into_iter().find(|s| *s >= least).unwrap_or(7200.0);
         for k in (from / step).ceil() as i64..=((from + span) / step).floor() as i64 {
             let t = k as f64 * step;
             let x = x_of(t);
-            painter.vline(x, ruler.bottom() - 6.0..=ruler.bottom(), Stroke::new(1.0, Color32::from_gray(95)));
+            theme::vline(painter, x, (ruler.bottom() - 6.0..=ruler.bottom()).into(), 1.0, theme::FAINT);
             let label = if step < 1.0 { rate.timecode(Time::from_seconds(t))[3..].to_owned() } else if t >= 3600.0 { format!("{}:{:02}:{:02}", t as u64 / 3600, t as u64 / 60 % 60, t as u64 % 60) } else { format!("{}:{:02}", t as u64 / 60, t as u64 % 60) };
-            painter.text(pos2(x + 3.0, ruler.bottom() - 2.0), Align2::LEFT_BOTTOM, label, FontId::proportional(9.5), Color32::from_gray(150));
+            painter.text(pos2(x + 3.0, ruler.bottom() - 2.0), Align2::LEFT_BOTTOM, label, theme::digits(9.5), theme::DIM);
         }
         let Some(m) = st.doc.project.media_item(media) else { return };
         for part in &m.parts {
@@ -699,7 +701,7 @@ impl Viewer {
             let r = Rect::from_min_max(pos2(x0 + 0.5, ruler.top()), pos2((x1 - 0.5).max(x0 + 2.0), ruler.top() + 5.0));
             let open = st.source.item == Some(Item::Part(part.id));
             let hot = ui.rect_contains_pointer(Rect::from_min_max(r.min, pos2(r.right(), ruler.bottom())));
-            painter.rect_filled(r, 1.0, if open || hot { MARK } else { Color32::from_rgb(150, 112, 48) });
+            painter.rect_filled(r, 1.0, if open || hot { MARK } else { theme::faded(MARK, 0.55) });
         }
     }
 
@@ -707,62 +709,65 @@ impl Viewer {
         let marks = range(st);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 5.0;
+            ui.add_space(theme::MARGIN);
             let playing = self.is_playing();
-            if icon_button(ui, if playing { Icon::Pause } else { Icon::Play }, false).on_hover_text(tr!("Play / pause (Space, or a click on the picture)")).clicked() {
-                self.toggle(st);
-            }
-            if icon_button(ui, Icon::ToStart, false).on_hover_text(tr!("To the in point (Shift+I)")).clicked() {
+            if theme::transport(ui, icons::TO_START, false, tr!("To the in point (Shift+I)")).clicked() {
                 move_to(st, marks.map_or(Time::ZERO, |r| r.0));
             }
-            if icon_button(ui, Icon::ToEnd, false).on_hover_text(tr!("To the out point (Shift+O)")).clicked() {
+            if theme::transport(ui, if playing { icons::PAUSE } else { icons::PLAY }, false, tr!("Play / pause (Space, or a click on the picture)")).clicked() {
+                self.toggle(st);
+            }
+            if theme::transport(ui, icons::TO_END, false, tr!("To the out point (Shift+O)")).clicked() {
                 move_to(st, marks.map_or(length, |r| r.1) - Time(1));
             }
-            if icon_button(ui, Icon::Loop, st.source.looped).on_hover_text(tr!("Loop what is between the in and out points (Q)")).clicked() {
+            if theme::transport(ui, icons::LOOP, st.source.looped, tr!("Loop what is between the in and out points (Q)")).clicked() {
                 st.source.looped ^= true;
             }
-            ui.label(RichText::new(rate.timecode(st.source.at)).monospace().size(17.0).color(CURSOR));
+            ui.label(RichText::new(rate.timecode(st.source.at)).font(theme::digits(17.0)).color(CURSOR));
             if playing && self.speed() != 1.0 {
-                ui.label(RichText::new(format!("{} {}", if self.speed() < 0.0 { "◀◀" } else { "▶▶" }, speed_label(self.speed()))).monospace().color(Color32::from_rgb(120, 200, 255)));
+                ui.label(RichText::new(icons::with(if self.speed() < 0.0 { icons::BACKWARD } else { icons::FORWARD }, speed_label(self.speed()))).color(theme::ACCENT));
             }
-            ui.separator();
+            ui.add_space(6.0);
             if has_length {
-                let yellow = |t: &str| RichText::new(t).color(MARK).strong();
-                if ui.button(yellow("[ I")).on_hover_text(tr!("In point: the frame shown is the first one taken (I)")).clicked() {
+                if theme::transport(ui, icons::MARK_IN, false, "").on_hover_text(tr!("In point: the frame shown is the first one taken (I)")).clicked() {
                     mark_in(st);
                 }
-                if ui.button(yellow("O ]")).on_hover_text(tr!("Out point: the frame shown is the last one taken (O)")).clicked() {
+                if theme::transport(ui, icons::MARK_OUT, false, "").on_hover_text(tr!("Out point: the frame shown is the last one taken (O)")).clicked() {
                     mark_out(st);
                 }
-                if marks.is_some() && matches!(st.source.item, Some(Item::Media(_))) && ui.button("✕").on_hover_text(tr!("Take the whole media again")).clicked() {
+                if marks.is_some() && matches!(st.source.item, Some(Item::Media(_))) && theme::transport(ui, icons::CLOSE, false, "").on_hover_text(tr!("Take the whole media again")).clicked() {
                     set_range(st, None);
                 }
                 let (a, b) = marks.unwrap_or((Time::ZERO, length));
-                ui.label(RichText::new(rate.timecode(b - a)).monospace().color(if marks.is_some() { MARK } else { Color32::GRAY }))
+                ui.label(RichText::new(rate.timecode(b - a)).monospace().color(if marks.is_some() { MARK } else { theme::DIM }))
                     .on_hover_text(tr!("Length of what is taken: from {from} to {to}", from = rate.timecode(a), to = rate.timecode(b)));
                 // Without room for its name, its icon alone.
-                let full = format!("✂ {}", tr!("Keep this part"));
+                let full = icons::with(icons::SCISSORS, tr!("Keep this part"));
                 let wide = ui.painter().layout_no_wrap(full.clone(), egui::TextStyle::Button.resolve(ui.style()), Color32::WHITE).size().x + ui.spacing().button_padding.x * 2.0;
-                let text = if wide <= ui.available_width() { full } else { "✂".to_owned() };
+                let text = if wide <= ui.available_width() { full } else { icons::SCISSORS.to_owned() };
                 if ui.add_enabled(marks.is_some(), egui::Button::new(text)).on_hover_text(tr!("Kept under the media, ready to be placed; then choose the next one (M)")).clicked() {
                     keep(st);
                 }
             } else {
-                ui.label(RichText::new(tr!("No length of its own: it lasts {n} s once placed", n = DEFAULT_STILL_LENGTH.seconds())).color(Color32::GRAY));
+                ui.label(theme::note(tr!("No length of its own: it lasts {n} s once placed", n = DEFAULT_STILL_LENGTH.seconds())));
             }
         });
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 5.0;
+            ui.add_space(theme::MARGIN);
             if st.rt.has_video(media) && st.rt.has_audio(media) {
                 // At least one of the two.
                 let (mut v, mut a) = (st.source.video, st.source.audio);
-                if ui.toggle_value(&mut v, "🎞").on_hover_text(tr!("Place its picture")).changed() {
+                if theme::toggle(ui, icons::FILM, v, tr!("Place its picture")).clicked() {
+                    v ^= true;
                     a |= !v;
                 }
-                if ui.toggle_value(&mut a, "🔊").on_hover_text(tr!("Place its sound")).changed() {
+                if theme::toggle(ui, icons::SPEAKER, a, tr!("Place its sound")).clicked() {
+                    a ^= true;
                     v |= !a;
                 }
                 (st.source.video, st.source.audio) = (v, a);
-                ui.separator();
+                ui.add_space(4.0);
             }
             for (to, text, help) in [
                 (Where::Cursor, tr!("Place at the cursor"), tr!("On the timeline, at the project's cursor, which then goes to its end (A)")),
@@ -773,14 +778,12 @@ impl Viewer {
                     place(st, to);
                 }
             }
-            if st.media.can_find_shots(st, media) {
-                ui.separator();
-                if ui.button(tr!("Find the shots")).on_hover_text(tr!("Looks for the cuts of this video, and keeps each shot as a part under it")).clicked() {
+            if st.media.can_find_shots(st, media)
+                && ui.button(tr!("Find the shots")).on_hover_text(tr!("Looks for the cuts of this video, and keeps each shot as a part under it")).clicked() {
                     let ctx = ui.ctx().clone();
                     media_ui::find_shots(st, &ctx, media);
                 }
-            }
-            ui.add(egui::Label::new(RichText::new(tr!("or drag the picture onto the timeline")).size(11.5).color(Color32::GRAY)).truncate());
+            ui.add(egui::Label::new(theme::note(tr!("or drag the picture onto the timeline"))).truncate());
         });
     }
 }
