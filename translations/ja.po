@@ -176,6 +176,10 @@ msgstr "60 fps"
 msgid "8-bit"
 msgstr "8ビット"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "808 bass"
+msgstr "808 ベース"
+
 #: crates/rveg-video/src/fx.rs
 msgid "> hello, world"
 msgstr "> こんにちは、世界"
@@ -227,6 +231,10 @@ msgstr "レポートの保存先："
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A sky, the ground: corrected on the arrow side, with a soft transition"
 msgstr "空や地面など：矢印側を補正し、境界はなめらかに変化します"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "A sound is placed and moved by the moment it strikes, drawn on its waveform: the crack of a whip, the middle of a whoosh, the end of a riser. Unchecked: by its start."
+msgstr "音は、波形に描かれた「当たる瞬間」を基準に配置・移動されます：ムチの音、ウーッシュの中央、ライザーの終わり。オフの場合は先頭が基準です。"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "A strip, a frame"
@@ -356,7 +364,7 @@ msgstr "ここにポイントを追加\tダブルクリック"
 msgid "Add qualifier"
 msgstr "クオリファイアーを追加"
 
-#: crates/rustyveg-app/src/panels.rs
+#: crates/rustyveg-app/src/panels.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Add sound effect"
 msgstr "効果音を追加"
 
@@ -364,11 +372,15 @@ msgstr "効果音を追加"
 msgid "Add the default transition: on both ends of the selected video clips, or at the cursor"
 msgstr "デフォルトのトランジションを追加：選択したビデオクリップの両端、またはカーソル位置に"
 
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "Add the folders where you keep your sounds: they can be searched, heard and placed like the others."
+msgstr "自分の音を入れているフォルダーを追加すると、ほかの音と同じように検索・試聴・配置できます。"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Add title"
 msgstr "タイトルの追加"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Add to favorites"
 msgstr "お気に入りに追加"
 
@@ -457,6 +469,14 @@ msgstr "クリップのメディアや長さを変更した後に"
 msgid "Airbrush"
 msgstr "エアブラシ"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Airy whoosh"
+msgstr "空気のウーッシュ"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Alarm clock"
+msgstr "目覚まし時計"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Alien"
 msgstr "エイリアン"
@@ -512,6 +532,14 @@ msgstr "Alt+D の後に：D または V = 既定のレイアウト · 1～4 = �
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Alt+Enter (or Ctrl+K) to open or close it"
 msgstr "Alt+Enter（または Ctrl+K）で開閉"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Ambience"
+msgstr "環境音"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Ambiences"
+msgstr "環境音いろいろ"
 
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Amount"
@@ -798,6 +826,10 @@ msgstr "背景の角丸"
 msgid "Backward"
 msgstr "逆順"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Bad signal"
+msgstr "電波障害"
+
 #: crates/rveg-audio/src/effects.rs
 msgid "Band-pass"
 msgstr "バンドパス"
@@ -838,6 +870,10 @@ msgstr "適用前"
 msgid "Before grading"
 msgstr "グレーディング前"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Bell"
+msgstr "鐘"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Best (full + blur)"
 msgstr "最高画質（フル + ブラー）"
@@ -857,6 +893,10 @@ msgstr "粗いモザイク"
 #: crates/rveg-video/src/transition.rs
 msgid "Big tile flip"
 msgstr "大きなタイルフリップ"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Birds"
+msgstr "鳥のさえずり"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Bitcrusher"
@@ -977,6 +1017,10 @@ msgstr "ぼかしアウト"
 #: crates/rveg-video/src/fx.rs
 msgid "Blur the background"
 msgstr "背景をぼかす"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Boing"
+msgstr "ボヨーン"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Boing boing"
@@ -1134,7 +1178,7 @@ msgstr "参照…"
 msgid "Brush size"
 msgstr "ブラシサイズ"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/fx.rs
 msgid "Bubble"
 msgstr "バブル"
 
@@ -1177,6 +1221,10 @@ msgstr "カメラ LUT（Log → Rec.709）またはクリエイティブルッ�
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Camera LUT: then set the color space to Rec.709"
 msgstr "カメラ LUT：適用後、色空間を Rec.709 に設定してください"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Camera shutter"
+msgstr "カメラのシャッター"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Can't match: the clip's image is empty or transparent."
@@ -1230,6 +1278,18 @@ msgstr "カルーセル"
 msgid "Cartoon"
 msgstr "カートゥーン"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Cartoon and game sound"
+msgstr "アニメ・ゲームの音"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Cartoon and games"
+msgstr "アニメとゲーム"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Cash register"
+msgstr "レジ"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Cathedral"
 msgstr "大聖堂"
@@ -1249,6 +1309,10 @@ msgstr "セル"
 #: crates/rveg-video/src/fx.rs
 msgid "Censor"
 msgstr "モザイク"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Censor beep"
+msgstr "自主規制音"
 
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/title.rs
 msgid "Center"
@@ -1278,13 +1342,17 @@ msgstr "カーソルを中央に表示"
 msgid "Center the view on the cursor"
 msgstr "カーソルが中央に来るように表示"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/document.rs
 msgid "Change"
 msgstr "変更"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Change color"
 msgstr "色の置き換え"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Change only this clip"
+msgstr "このクリップだけを変更"
 
 #: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs
 msgid "Change playback rate"
@@ -1366,13 +1434,25 @@ msgstr "シネマバー"
 msgid "Cinematic"
 msgstr "シネマティック"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Cinematic impact"
+msgstr "映画的なインパクト"
+
 #: crates/rveg-video/src/optics.rs crates/rveg-video/src/transform.rs
 msgid "Circle"
 msgstr "円"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Clap"
+msgstr "クラップ"
+
 #: crates/rveg-video/src/enhance.rs
 msgid "Clarity"
 msgstr "明瞭度"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Classic"
+msgstr "クラシック"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Clean blacks"
@@ -1405,6 +1485,10 @@ msgstr "グループを解除"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Clear tracking"
 msgstr "トラッキングをクリア"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Click"
+msgstr "クリック"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Click a color in the preview: three points are placed on its hue; drag the middle one"
@@ -1458,6 +1542,10 @@ msgstr "ビデオイベントの「fx」アイコン、またはトラックや�
 msgid "Click to fold or unfold"
 msgstr "クリックで折りたたみ／展開"
 
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "Click: listen · double-click: place at the cursor · or drag onto the timeline"
+msgstr "クリック：試聴 · ダブルクリック：カーソル位置に配置 · タイムラインへドラッグも可"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr "クリック：マウス位置で分割 · ドラッグ：そこで分割し、マウスが通った部分を左右どちらでも削除します。"
@@ -1500,6 +1588,10 @@ msgstr "閉じる\t中クリック"
 msgid "Close project"
 msgstr "プロジェクトを閉じる"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Closed hi-hat"
+msgstr "クローズハイハット"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Closing doors"
 msgstr "閉じるドア"
@@ -1527,6 +1619,10 @@ msgstr "クラブストロボ"
 #: crates/rveg-video/src/fx.rs
 msgid "Coarse grain"
 msgstr "粗い粒子"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Coin"
+msgstr "コイン"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Cold flare"
@@ -1720,6 +1816,10 @@ msgstr "1フレーム分圧縮（再生レート）"
 msgid "Compressor"
 msgstr "コンプレッサー"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Computing"
+msgstr "計算中"
+
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Computing thumbnails…"
 msgstr "サムネイルを生成中…"
@@ -1867,6 +1967,10 @@ msgstr "カバーフロー"
 #: crates/rveg-video/src/repair.rs
 msgid "Cover with"
 msgstr "覆うもの"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Crash cymbal"
+msgstr "クラッシュシンバル"
 
 #: crates/rveg-video/src/title.rs
 msgid "Crawl (to the left)"
@@ -2036,6 +2140,10 @@ msgstr "暗い部分から"
 msgid "Dark color"
 msgstr "暗い色"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Dark drone"
+msgstr "暗いドローン"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Day for night"
 msgstr "デイ・フォー・ナイト"
@@ -2056,9 +2164,17 @@ msgstr "減衰"
 msgid "Decode"
 msgstr "デコード"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Deep boom"
+msgstr "重低音ブーム"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Deep voice"
 msgstr "低い声"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Deep whoosh"
+msgstr "重いウーッシュ"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Default layout\tAlt+D, D"
@@ -2225,9 +2341,13 @@ msgstr "ひし形"
 msgid "Diamonds"
 msgstr "ひし形"
 
-#: crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/stylize.rs
 msgid "Digital glitch"
 msgstr "デジタルグリッチ"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Ding"
+msgstr "チーン"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Dip in the middle: both sounds fade together"
@@ -2311,6 +2431,10 @@ msgstr "保存しない"
 msgid "Done in {seconds} s → {folder}"
 msgstr "{seconds} 秒で完了 → {folder}"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Door slam"
+msgstr "ドアが閉まる音"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Doors"
 msgstr "ドア"
@@ -2330,6 +2454,10 @@ msgstr "ドット"
 #: crates/rveg-video/src/transition.rs
 msgid "Dots all at once"
 msgstr "ドット一斉"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Double whoosh"
+msgstr "2 連ウーッシュ"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Double-click the curve to add a point"
@@ -2552,6 +2680,18 @@ msgstr "トランジションをカット点、重なり、またはビデオク
 msgid "Drops quickly, then eases off"
 msgstr "すばやく下がり、その後ゆるやかに"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Drum"
+msgstr "ドラム音"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Drum roll"
+msgstr "ドラムロール"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Drums"
+msgstr "ドラム"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Dry level"
 msgstr "ドライレベル"
@@ -2668,6 +2808,10 @@ msgstr "エラスティック"
 msgid "Elastic entrance"
 msgstr "弾むように登場"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Electric zap"
+msgstr "電気ショック"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Elegant serif"
 msgstr "エレガントなセリフ体"
@@ -2732,6 +2876,10 @@ msgstr "範囲の終わり（範囲がなければ表示範囲の終わり）"
 msgid "End point"
 msgstr "終点"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Endless riser"
+msgstr "無限ライザー"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Endless spin"
 msgstr "回り続ける"
@@ -2767,6 +2915,10 @@ msgstr "エンベロープを表示しました"
 #: crates/rveg-video/src/fx.rs
 msgid "Erase an object"
 msgstr "物体を消す"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Error"
+msgstr "エラー"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Esc during a drag: cancels the gesture"
@@ -2899,6 +3051,10 @@ msgstr "終了"
 #: crates/rveg-video/src/animate.rs
 msgid "Exit animation"
 msgstr "退場アニメーション"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Explosion"
+msgstr "爆発"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Export"
@@ -3056,6 +3212,14 @@ msgstr "フェード：イベントの上端の角を引っぱり、黄色いバ
 msgid "Falling letters"
 msgstr "落ちる文字"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Falling noise"
+msgstr "下降するノイズ"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Falling synth"
+msgstr "下降するシンセ"
+
 #: crates/rveg-video/src/fx.rs
 msgid "False color infrared"
 msgstr "疑似カラー赤外線"
@@ -3092,6 +3256,10 @@ msgstr "始まりを速く"
 msgid "Fast strobe"
 msgstr "高速ストロボ"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Fast whoosh"
+msgstr "速いウーッシュ"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Fast zoom in, or zoom to the region"
 msgstr "高速ズームイン、または範囲にズーム"
@@ -3104,7 +3272,7 @@ msgstr "高速ズームアウト"
 msgid "Fast, slow motion on the key moment, fast again"
 msgstr "速く、見せ場でスロー、また速く"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Favorites"
 msgstr "お気に入り"
 
@@ -3203,6 +3371,10 @@ msgstr "細かい粒子"
 #: crates/rveg-audio/src/effects.rs
 msgid "Fine tune"
 msgstr "微調整"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Fire"
+msgstr "焚き火"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Fireflies"
@@ -3315,6 +3487,10 @@ msgstr "フォーカス"
 #: crates/rveg-video/src/fx.rs
 msgid "Focus in"
 msgstr "フォーカスイン"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "Folder of sounds"
+msgstr "音のフォルダー"
 
 #: crates/rveg-video/src/repair.rs
 msgid "Follow the motion"
@@ -3469,6 +3645,10 @@ msgstr "ギャラリー"
 msgid "Gallery: “Import image…” for a reference; double-click = compare it in the preview; ≈ Match"
 msgstr "ギャラリー：参照用に「画像を読み込み…」。ダブルクリック = プレビューで比較。≈ マッチ"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Game over"
+msgstr "ゲームオーバー"
+
 #: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
 msgid "Gamma"
 msgstr "ガンマ"
@@ -3545,9 +3725,21 @@ msgstr "背後にゴースト"
 msgid "GitHub: {message}"
 msgstr "GitHub：{message}"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Gives this clip a sound of its own"
+msgstr "このクリップ専用の音にします"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Glass break"
+msgstr "ガラスが割れる音"
+
+#: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/transition.rs
 msgid "Glitch"
 msgstr "グリッチ"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Glitches and machines"
+msgstr "グリッチと機械"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Glitter"
@@ -3873,7 +4065,7 @@ msgstr "カーソル位置の1秒間を視聴"
 msgid "Heart"
 msgstr "ハート"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Heartbeat"
 msgstr "鼓動"
 
@@ -3893,7 +4085,7 @@ msgstr "強いRGBずれ"
 msgid "Heavy glitch"
 msgstr "強いグリッチ"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/fx.rs
 msgid "Heavy rain"
 msgstr "大雨"
 
@@ -4081,9 +4273,13 @@ msgstr "画像 {width}×{height}"
 msgid "Images and videos"
 msgstr "画像とビデオ"
 
-#: crates/rveg-audio/src/source.rs
+#: crates/rveg-audio/src/sounds.rs
 msgid "Impact"
 msgstr "インパクト"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Impacts"
+msgstr "インパクト音"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Impasto"
@@ -4149,6 +4345,10 @@ msgstr "プレビュー上：分割線の左にこの画像、右にショット
 msgid "Infrared"
 msgstr "赤外線"
 
+#: crates/rustyveg-app/src/sound_library.rs crates/rveg-audio/src/sounds.rs
+msgid "Inhale"
+msgstr "吸い込み"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Ink"
 msgstr "インク"
@@ -4204,6 +4404,14 @@ msgstr "強いバーン"
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/looks_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Intensity"
 msgstr "強度"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Interface"
+msgstr "インターフェース"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Interface sound"
+msgstr "インターフェース音"
 
 #: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Invert"
@@ -4273,6 +4481,10 @@ msgstr "ジョグで戻る（トリミング中：左端）"
 msgid "Jog forward (trimming: right edge)"
 msgstr "ジョグで進む（トリミング中：右端）"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Jump"
+msgstr "ジャンプ"
+
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
 msgid "Kaleidoscope"
 msgstr "万華鏡"
@@ -4337,6 +4549,10 @@ msgstr "キーボードトリミング：イベントの始点（もう一度押
 msgid "Keyboard trimming: start of “{name}”  ·  Numpad 1 / 3: one frame · 4 / 6: one pixel · F3 / F9 · Numpad 7 / 9: other edge · Numpad 5 or Esc: finish"
 msgstr "キーボードトリミング：「{name}」の始点  ·  テンキー 1 / 3：1フレーム · 4 / 6：1ピクセル · F3 / F9 · テンキー 7 / 9：もう一方の端 · テンキー 5 または Esc：終了"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Keyboard typing"
+msgstr "キーボードを打つ音"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Keyframe at cursor"
 msgstr "カーソル位置にキーフレーム"
@@ -4361,9 +4577,17 @@ msgstr "キーイング"
 msgid "Keystone"
 msgstr "台形"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Kick"
+msgstr "キック"
+
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Kind"
 msgstr "種類"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Knock on a door"
+msgstr "ドアをノック"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "L {value}"
@@ -4408,6 +4632,10 @@ msgstr "風景（テスト写真）"
 #: crates/rveg-video/src/fx.rs
 msgid "Landscape pop"
 msgstr "風景を鮮やかに"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Laser"
+msgstr "レーザー"
 
 #: crates/rustyveg-app/src/crash.rs
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
@@ -4485,7 +4713,7 @@ msgstr "左側は編集：追加するメディア、トランジション、エ
 msgid "Left, everything you drag onto the timeline, with media and effects visible at the same time. Right, everything that adjusts the selected clip in one place; mixer and scopes below."
 msgstr "左側にはタイムラインにドラッグするものすべてを置き、メディアとエフェクトを同時に表示。右側には選択クリップを調整するものを1か所にまとめ、ミキサーとスコープはその下に。"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Length"
 msgstr "長さ"
 
@@ -5043,6 +5271,14 @@ msgstr "メルト"
 msgid "Meme"
 msgstr "ミーム"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Metal hit"
+msgstr "金属の打撃音"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Metallic whoosh"
+msgstr "金属的なウーッシュ"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Mid 1: Q"
 msgstr "中域 1：Q"
@@ -5295,6 +5531,10 @@ msgstr "くすみカラー"
 msgid "My presets"
 msgstr "マイプリセット"
 
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "My sounds"
+msgstr "自分の音"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Name"
 msgstr "名前"
@@ -5447,6 +5687,10 @@ msgstr "エフェクトはありません。"
 msgid "No envelope point selected: with the Envelope tool, click points or drag a rectangle around them"
 msgstr "エンベロープポイントが選択されていません：エンベロープツールでポイントをクリックするか、四角形で囲んでください"
 
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "No favorite yet: click the star of a sound"
+msgstr "お気に入りはまだありません：音の星をクリックしてください"
+
 #: crates/rustyveg-app/src/font_picker.rs
 msgid "No font found"
 msgstr "フォントが見つかりません"
@@ -5547,6 +5791,10 @@ msgstr "ノイズゲート"
 msgid "Noise reduction"
 msgstr "ノイズ除去"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Noise riser"
+msgstr "ノイズライザー"
+
 #: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "None"
 msgstr "なし"
@@ -5571,7 +5819,7 @@ msgstr "ソロ対象外"
 msgid "Notch"
 msgstr "ノッチ"
 
-#: crates/rustyveg-app/src/audio_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Nothing found"
 msgstr "見つかりません"
 
@@ -5607,6 +5855,10 @@ msgstr "この方向にはトラッキングできません：カーソルがク
 msgid "Nothing to undo"
 msgstr "元に戻す操作はありません"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Notification"
+msgstr "通知"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Numpad {key}"
 msgstr "テンキー {key}"
@@ -5627,6 +5879,14 @@ msgstr "深夜営業"
 msgid "OUTLINED"
 msgstr "縁取り"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Object"
+msgstr "物の音"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Objects"
+msgstr "物の音いろいろ"
+
 #: crates/rveg-video/src/creative.rs
 msgid "Ocean"
 msgstr "オーシャン"
@@ -5634,6 +5894,10 @@ msgstr "オーシャン"
 #: crates/rveg-video/src/fx.rs
 msgid "Ocean depths"
 msgstr "深海"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Ocean waves"
+msgstr "海の波"
 
 #: crates/rveg-video/src/optics.rs
 msgid "Octagon"
@@ -5671,6 +5935,10 @@ msgstr "油彩画"
 msgid "Old TV"
 msgstr "古いテレビ"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Old TV off"
+msgstr "ブラウン管オフ"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Old film"
 msgstr "古いフィルム"
@@ -5682,6 +5950,10 @@ msgstr "古いフィルムのちらつき"
 #: crates/rveg-video/src/fx.rs
 msgid "Old master"
 msgstr "古典絵画"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Old phone"
+msgstr "黒電話"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Old photo"
@@ -5770,6 +6042,10 @@ msgstr "プロジェクトまたはメディアを開く"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Open a project or media file"
 msgstr "プロジェクトまたはメディアファイルを開く"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Open hi-hat"
+msgstr "オープンハイハット"
 
 #: crates/rustyveg-app/src/crash.rs
 msgid "Open it? Attached to a bug report on GitHub, it helps fix the problem."
@@ -6110,7 +6386,7 @@ msgstr "ピンクとブルーのデュオトーン"
 msgid "Pinwheel"
 msgstr "風車"
 
-#: crates/rveg-audio/src/effects.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs
 msgid "Pitch"
 msgstr "ピッチ"
 
@@ -6146,7 +6422,7 @@ msgstr "顔にモザイク"
 msgid "Place"
 msgstr "配置"
 
-#: crates/rustyveg-app/src/panels.rs
+#: crates/rustyveg-app/src/panels.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Place at cursor"
 msgstr "カーソル位置に配置"
 
@@ -6209,6 +6485,10 @@ msgstr "再生レート"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Playback rate {value}%"
 msgstr "再生レート {value}%"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Plop"
+msgstr "ポンッ"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Podcast voice"
@@ -6285,6 +6565,18 @@ msgstr "位置 Y"
 #: crates/rveg-video/src/stylize.rs
 msgid "Posterize"
 msgstr "ポスタリゼーション"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Power down"
+msgstr "電源オフ"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Power on"
+msgstr "電源オン"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Power-up"
+msgstr "パワーアップ"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Preserve luminosity"
@@ -6433,6 +6725,14 @@ msgstr "引き"
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs
 msgid "Pulse"
 msgstr "パルス"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Pulsing riser"
+msgstr "脈打つライザー"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Punch"
+msgstr "パンチ"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Punch zoom"
@@ -6588,11 +6888,15 @@ msgstr "放射状ブラー"
 msgid "Radio & phone"
 msgstr "ラジオ・電話"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Radio tuning"
+msgstr "ラジオの選局"
+
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Radius"
 msgstr "半径"
 
-#: crates/rveg-video/src/particles.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/particles.rs
 msgid "Rain"
 msgstr "雨"
 
@@ -6655,6 +6959,10 @@ msgstr "光線の数"
 #: crates/rveg-video/src/transition.rs
 msgid "Rays from above"
 msgstr "上からの光線"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "Read the folders again"
+msgstr "フォルダーを再読み込み"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ready-made ramps"
@@ -6832,7 +7140,7 @@ msgstr "カラーグレードを削除"
 msgid "Remove envelope"
 msgstr "エンベロープを削除"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Remove from favorites"
 msgstr "お気に入りから削除"
 
@@ -6895,6 +7203,10 @@ msgstr "グレードをすべて削除"
 #: crates/rveg-video/src/creative.rs
 msgid "Remove this color instead"
 msgstr "代わりにこの色を除く"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "Remove this folder from the list (its files stay where they are)"
+msgstr "このフォルダーをリストから外す（ファイルはそのまま残ります）"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Remove velocity"
@@ -7010,6 +7322,14 @@ msgstr "遅れて音を繰り返します：エコー。"
 msgid "Replace the picture"
 msgstr "画像を置き換え"
 
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "Replace the sound"
+msgstr "音を置き換え"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "Replace the sound of the selected clip"
+msgstr "選択したクリップの音を置き換え"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Replicate"
 msgstr "複製"
@@ -7086,7 +7406,7 @@ msgstr "レトロな影"
 msgid "Retry"
 msgstr "再試行"
 
-#: crates/rveg-audio/src/fx.rs
+#: crates/rveg-audio/src/fx.rs crates/rveg-audio/src/sounds.rs
 msgid "Reverb"
 msgstr "リバーブ"
 
@@ -7101,6 +7421,18 @@ msgstr "逆再生（−100%）"
 #: crates/rveg-video/src/transition.rs
 msgid "Reverse zoom"
 msgstr "リバースズーム"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Reversed"
+msgstr "逆再生"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Reversed cymbal"
+msgstr "逆再生シンバル"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Reversed impact"
+msgstr "逆再生インパクト"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Revert to a plain fade"
@@ -7183,6 +7515,14 @@ msgstr "波紋"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
 msgid "Rise"
 msgstr "ふわっと上昇"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Riser"
+msgstr "ライザー"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Risers and falls"
+msgstr "上昇音と下降音"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Rises gently, then speeds up"
@@ -7307,6 +7647,10 @@ msgstr "SOURCE (S)"
 #: crates/rustyveg-cli/src/main.rs
 msgid "SPEED (%)"
 msgstr "SPEED (%)"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Sad trombone"
+msgstr "悲しいトロンボーン"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Same first and last pictures"
@@ -7768,6 +8112,10 @@ msgstr "一語ずつ一緒に歌おう"
 msgid "Sink"
 msgstr "ふわっと下降"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Siren"
+msgstr "サイレン"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Six-pointed star"
 msgstr "六芒星"
@@ -7827,6 +8175,14 @@ msgstr "左へスライドアウト"
 #: crates/rveg-video/src/fx.rs
 msgid "Slide out to the right"
 msgstr "右へスライドアウト"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Slide whistle down"
+msgstr "スライドホイッスル 下降"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Slide whistle up"
+msgstr "スライドホイッスル 上昇"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Slide {time}"
@@ -7920,6 +8276,10 @@ msgstr "スナップ：オン"
 msgid "Snaps to edges, the cursor, markers and beats (Shift to ignore)"
 msgstr "端、カーソル、マーカー、拍にスナップします（Shift で無視）"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Snare"
+msgstr "スネア"
+
 #: crates/rveg-video/src/particles.rs
 msgid "Snow"
 msgstr "雪"
@@ -7959,6 +8319,10 @@ msgstr "なめらか肌"
 #: crates/rveg-video/src/fx.rs
 msgid "Soft spotlight"
 msgstr "やわらかいスポットライト"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Soft whoosh"
+msgstr "柔らかいウーッシュ"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Soft wipe"
@@ -8024,9 +8388,13 @@ msgstr "ソロ：このトラックのみ再生されます（他のビデオト
 msgid "Sound effect"
 msgstr "効果音"
 
-#: crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/dock.rs crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/sounds.rs
 msgid "Sound effects"
 msgstr "効果音"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Sound effects library"
+msgstr "効果音ライブラリ"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Source"
@@ -8063,6 +8431,10 @@ msgstr "ソース | クリップ設定"
 #: crates/rveg-audio/src/fx.rs
 msgid "Space"
 msgstr "空間系"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Sparkle"
+msgstr "キラキラ"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Sparkles"
@@ -8128,6 +8500,10 @@ msgstr "回転する文字"
 msgid "Spinning planet"
 msgstr "回転する惑星"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Spinning whoosh"
+msgstr "回転するウーッシュ"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timeline.rs
 msgid "Split"
 msgstr "分割"
@@ -8175,6 +8551,10 @@ msgstr "ばらつき"
 #: crates/rveg-video/src/generator.rs
 msgid "Square size"
 msgstr "マスのサイズ"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Squeaky toy"
+msgstr "鳴くおもちゃ"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stabilization"
@@ -8308,9 +8688,17 @@ msgstr "解析を停止（Esc）：クリップはそのままです"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "トラッキングを停止（Esc）：トラッキング済みのフレームは保持されます"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Storm"
+msgstr "嵐"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Straighten (0°)"
 msgstr "まっすぐにする（0°）"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Stream"
+msgstr "小川"
 
 #: crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
@@ -8368,7 +8756,11 @@ msgstr "強いノイズ除去"
 msgid "Strong temporal noise reduction"
 msgstr "強い時間軸ノイズ除去"
 
-#: crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "Strongest moment on the cut"
+msgstr "最も強い瞬間をカットに合わせる"
+
+#: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/title.rs
 msgid "Style"
 msgstr "スタイル"
 
@@ -8379,6 +8771,10 @@ msgstr "スタイル"
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/transition.rs
 msgid "Stylize"
 msgstr "スタイライズ"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Sub drop"
+msgstr "サブドロップ"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Subtitle"
@@ -8396,9 +8792,17 @@ msgstr "控えめなグリッチ"
 msgid "Subtle vignette"
 msgstr "控えめなビネット"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Success"
+msgstr "成功"
+
 #: crates/rveg-video/src/looks.rs
 msgid "Summer"
 msgstr "夏"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Summer night"
+msgstr "夏の夜"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Sun flare"
@@ -8452,6 +8856,10 @@ msgstr "スイングイン"
 msgid "Swinging"
 msgstr "ゆらゆら"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Swipe"
+msgstr "スワイプ"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Swirl"
 msgstr "渦巻き"
@@ -8459,6 +8867,10 @@ msgstr "渦巻き"
 #: crates/rveg-video/src/transform.rs
 msgid "Swivel"
 msgstr "スイベル"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Synth riser"
+msgstr "シンセライザー"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Synthwave floor"
@@ -8492,6 +8904,10 @@ msgstr "選択イベントをグループから外す"
 msgid "Taller waveforms"
 msgstr "波形の高さを拡大"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Tape stop"
+msgstr "テープストップ"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Tape tracking"
 msgstr "トラッキング"
@@ -8515,6 +8931,10 @@ msgstr "テンポ"
 #: crates/rveg-video/src/repair.rs
 msgid "Temporal noise reduction"
 msgstr "時間軸ノイズ除去"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Tension strings"
+msgstr "緊張のストリングス"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Terminal"
@@ -8567,6 +8987,14 @@ msgstr "クリップ"
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The clip goes back to its shaky camera, and the analysis is forgotten"
 msgstr "クリップは手ぶれのある状態に戻り、解析結果は破棄されます"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "The clip keeps its place: the new sound strikes at the same time"
+msgstr "クリップの位置はそのまま：新しい音も同じ瞬間に当たります"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "The clip now plays “{name}”"
+msgstr "クリップの音が「{name}」になりました"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The clip's whole video track"
@@ -8679,6 +9107,10 @@ msgstr "左にできるだけ大きなプレビュー。右に全パネルを1�
 #: crates/rustyveg-app/src/scopes.rs
 msgid "The preview has no frame yet."
 msgstr "プレビューにまだフレームがありません。"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The same sound, a little different: so that one heard several times does not sound copied"
+msgstr "同じ音を少しだけ変えます：何度も鳴らしてもコピーに聞こえません"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The same tempo from the first beat to the last"
@@ -8805,6 +9237,10 @@ msgstr "このショートカット一覧"
 msgid "This media is used on the timeline: delete its events first"
 msgstr "このメディアはタイムラインで使用中です：先にそのイベントを削除してください"
 
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "This sound cannot be played: {error}"
+msgstr "この音を再生できません：{error}"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track"
 msgstr "このビデオにはリンクされたオーディオがありません：パンはオーディオトラックで設定します"
@@ -8828,6 +9264,18 @@ msgstr "しきい値レベル"
 #: crates/rveg-video/src/looks.rs
 msgid "Thriller"
 msgstr "スリラー"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Thunder"
+msgstr "雷"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Tick"
+msgstr "チック"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Ticking clock"
+msgstr "時計の秒針"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Tight curl"
@@ -8885,6 +9333,10 @@ msgstr "タイムコード"
 msgid "Timecode (HH:MM:SS:FF) or seconds:"
 msgstr "タイムコード（HH:MM:SS:FF）または秒数："
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Timpani"
+msgstr "ティンパニ"
+
 #: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
 msgid "Tint"
 msgstr "ティント"
@@ -8928,6 +9380,10 @@ msgstr "右へ"
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/keying.rs
 msgid "Tolerance"
 msgstr "許容値"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Tom"
+msgstr "タム"
 
 #: crates/rveg-audio/src/source.rs
 msgid "Tone"
@@ -9236,7 +9692,7 @@ msgstr "タイトルの文字入力"
 msgid "Typed words"
 msgstr "タイプした言葉"
 
-#: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
 msgid "Typewriter"
 msgstr "タイプライター"
 
@@ -9348,7 +9804,7 @@ msgstr "VHS"
 msgid "VIDEO FX"
 msgstr "VIDEO FX"
 
-#: crates/rveg-audio/src/source.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/transition.rs
 msgid "Variation"
 msgstr "バリエーション"
 
@@ -9491,6 +9947,14 @@ msgstr "ビネット"
 #: crates/rveg-video/src/looks.rs
 msgid "Vintage photo: gray blacks, faded colors, greenish shadows, warm highlights."
 msgstr "ヴィンテージ写真：グレーがかった黒、色あせた色、緑がかったシャドウ、暖かいハイライト。"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Vinyl crackle"
+msgstr "レコードのノイズ"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Vinyl scratch"
+msgstr "レコードスクラッチ"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Vivid"
@@ -9668,6 +10132,10 @@ msgstr "聞こえる拍と拍の間にずれているとき"
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
 msgstr "クリップをスロー／早送りにしたとき、またはフレームレートがプロジェクトと異なるとき：各瞬間をカバーするフレーム（くっきり）、近い2枚のブレンド（なめらかだが二重像が出る）、または動きを追って作るその間のフレーム（オプティカルフロー：なめらかなスロー、計算は遅め）"
 
+#: crates/rveg-audio/src/sounds.rs
+msgid "Whip"
+msgstr "ムチ"
+
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Whip pan"
 msgstr "ホイップパン"
@@ -9716,9 +10184,13 @@ msgstr "プロジェクト全体（{length}）"
 msgid "Whole tracks"
 msgstr "トラック全体"
 
-#: crates/rveg-audio/src/source.rs
+#: crates/rveg-audio/src/sounds.rs
 msgid "Whoosh"
 msgstr "ウーッシュ"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "Whooshes"
+msgstr "ウーッシュ音"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Wide stereo"
@@ -9732,7 +10204,7 @@ msgstr "幅"
 msgid "Width of the soft edge (fraction of the frame height)"
 msgstr "ソフトエッジの幅（フレームの高さに対する割合）"
 
-#: crates/rveg-video/src/particles.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/transition.rs
 msgid "Wind"
 msgstr "風"
 
@@ -9804,6 +10276,10 @@ msgstr "ここまでの単語"
 #: crates/rveg-video/src/fx.rs
 msgid "Your caption here"
 msgstr "ここにキャプション"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "Your sounds appear here with those of its subfolders; they stay where they are"
+msgstr "サブフォルダーの音も含めてここに表示されます。ファイルは移動しません"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Your title"
@@ -10089,6 +10565,10 @@ msgstr "ms"
 msgid "neutral"
 msgstr "ニュートラル"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "new track"
+msgstr "新しいトラック"
+
 #: crates/rustyveg-app/src/playback.rs
 msgid "no audio output ({error}): silent playback"
 msgstr "オーディオ出力がありません（{error}）：音声なしで再生します"
@@ -10104,6 +10584,10 @@ msgstr "このファイルには画像がありません"
 #: crates/rustyveg-app/src/playback.rs
 msgid "no output device"
 msgstr "出力デバイスがありません"
+
+#: crates/rustyveg-app/src/sound_library.rs crates/rveg-engine/src/sounds.rs
+msgid "no sound in this file"
+msgstr "このファイルに音声がありません"
 
 #: crates/rveg-media/src/probe.rs
 msgid "no video or audio track"
@@ -10153,7 +10637,7 @@ msgstr "インストーラーの読み込み：{error}"
 msgid "right-click: change"
 msgstr "右クリック：切り替え"
 
-#: crates/rveg-audio/src/source.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs
 msgid "s"
 msgstr "秒"
 
@@ -10176,6 +10660,10 @@ msgstr "{name} がシェーダーを拒否しました：{error}"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "shutter"
 msgstr "シャッター"
+
+#: crates/rveg-audio/src/sounds.rs
+msgid "st"
+msgstr "半音"
 
 #: crates/rveg-media/src/encode.rs
 msgid "temporary audio file: {error}"
@@ -10604,6 +11092,11 @@ msgid_plural "{n} media files inserted: what follows shifted to make room (rippl
 msgstr[0] "{n} 個のメディアファイルを挿入しました：後続部分はその分だけ後ろへずれました（リップル編集）"
 
 #: crates/rustyveg-app/src/inspector.rs
+msgid "{n} other clip plays this sound: it changes too."
+msgid_plural "{n} other clips play this sound: they change too."
+msgstr[0] "ほかに {n} 個のクリップがこの音を使っています：一緒に変わります。"
+
+#: crates/rustyveg-app/src/inspector.rs
 msgid "{n} point"
 msgid_plural "{n} points"
 msgstr[0] "{n} ポイント"
@@ -10612,6 +11105,15 @@ msgstr[0] "{n} ポイント"
 msgid "{n} point: {time}"
 msgid_plural "{n} points: {time}"
 msgstr[0] "{n} ポイント：{time}"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "{n} s"
+msgstr "{n} 秒"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "{n} sound"
+msgid_plural "{n} sounds"
+msgstr[0] "{n} 個の音"
 
 #: crates/rustyveg-app/src/font_picker.rs
 msgid "{n} style"
@@ -10808,6 +11310,14 @@ msgid "“{name}” on {n} clip"
 msgid_plural "“{name}” on {n} clips"
 msgstr[0] "「{name}」を {n} 個のクリップに適用しました"
 
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "“{name}” placed at {time}"
+msgstr "「{name}」を {time} に配置しました"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "“{name}” placed: it strikes at {time}"
+msgstr "「{name}」を配置しました：{time} に当たります"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "“{name}” {value}"
 msgstr "「{name}」{value}"
@@ -10893,6 +11403,10 @@ msgstr "⬆ Rustyveg {version} をインストール"
 msgid "⬆ Rustyveg {version} available"
 msgstr "⬆ Rustyveg {version} が利用可能"
 
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "＋ Add a folder…"
+msgstr "＋ フォルダーを追加…"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "＋ Add effect"
 msgstr "＋ エフェクトを追加"
@@ -10901,6 +11415,10 @@ msgstr "＋ エフェクトを追加"
 msgid "🎞 Clip"
 msgstr "🎞 クリップ"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "🎲 Another variation"
+msgstr "🎲 別のバリエーション"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "📷 Capture preview"
 msgstr "📷 プレビューをキャプチャ"
@@ -10908,6 +11426,14 @@ msgstr "📷 プレビューをキャプチャ"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "📷 Gallery"
 msgstr "📷 ギャラリー"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "🔊 Sound"
+msgstr "🔊 音"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgid "🔍 Search a sound"
+msgstr "🔍 音を検索"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "🔍 Search an effect or a preset"
@@ -11261,6 +11787,11 @@ msgstr "順方向"
 msgctxt "shuttle"
 msgid "reverse"
 msgstr "逆方向"
+
+#: crates/rustyveg-app/src/sound_library.rs
+msgctxt "sounds"
+msgid "All"
+msgstr "すべて"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"

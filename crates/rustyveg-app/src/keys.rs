@@ -336,6 +336,7 @@ pub enum Cmd {
     ShowTransitions,
     ShowVideoFx,
     ShowAudioFx,
+    ShowSounds,
     ShowScopes,
     ShowProperties,
     ShowColor,
@@ -501,7 +502,7 @@ impl Cmd {
         use Cmd::*;
         matches!(
             self,
-            NewProject | NewProjectQuick | CloseProject | Open | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | Help | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
+            NewProject | NewProjectQuick | CloseProject | Open | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | Help | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
         )
     }
 
@@ -509,7 +510,7 @@ impl Cmd {
         use Cmd::*;
         match self {
             NewProject | NewProjectQuick | CloseProject | Open | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | Help => Section::File,
-            ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord => Section::Windows,
+            ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord => Section::Windows,
             ToggleEventButtons | ToggleWaveforms | ToggleEnvelopes | ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | ZoomFrames | ZoomAll | CenterCursor | TallerTracks | ShorterTracks | MinimizeTracks | DefaultTrackHeights | WaveformsTaller | WaveformsShorter | RebuildPeaks => Section::View,
             GoTo | SelectionStart | SelectionEnd | ProjectStart | ProjectEnd | PreviousRegion | GridLeft | GridRight | FrameLeft | FrameRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | CursorToPlayback | GoToMarker(_) | RegionIn | RegionOut | RegionSelect => Section::Cursor,
             Cut | Copy | Paste | PasteInsert | Undo | Redo | Delete | SelectAll | SelectNone | Split | AddTransition | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | Marker | NextTool | PrevTool | NormalTool => Section::Edit,
@@ -541,6 +542,7 @@ impl Cmd {
             ShowTransitions => n_("Transitions"),
             ShowVideoFx => n_("Video FX"),
             ShowAudioFx => n_("Audio FX (plug-ins)"),
+            ShowSounds => n_("Sound effects library"),
             ShowScopes => n_("Scopes"),
             ShowProperties => n_("Event properties"),
             ShowColor => n_("Color grading (Color panel)"),
@@ -791,6 +793,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::Num7).alt(), Cmd::ShowTransitions),
     (k(Key::Num8).alt(), Cmd::ShowVideoFx),
     (k(Key::Num1).alt().ctrl(), Cmd::ShowAudioFx),
+    (k(Key::Num6).alt(), Cmd::ShowSounds),
     (k(Key::Num2).alt().ctrl(), Cmd::ShowScopes),
     (k(Key::O).ctrl().shift(), Cmd::ShowScopes),
     (k(Key::Num4).alt().ctrl(), Cmd::ShowProperties),

@@ -27,6 +27,7 @@ pub enum Tab {
     Effects,
     Transitions,
     AudioFx,
+    Sounds,
     Properties,
     Mixer,
     PanCrop,
@@ -38,7 +39,7 @@ pub enum Tab {
 }
 
 impl Tab {
-    pub const ALL: [Tab; 12] = [Tab::Media, Tab::Effects, Tab::Transitions, Tab::AudioFx, Tab::Mixer, Tab::Properties, Tab::Fx, Tab::PanCrop, Tab::Color, Tab::Scopes, Tab::Gallery, Tab::Project];
+    pub const ALL: [Tab; 13] = [Tab::Media, Tab::Sounds, Tab::Effects, Tab::Transitions, Tab::AudioFx, Tab::Mixer, Tab::Properties, Tab::Fx, Tab::PanCrop, Tab::Color, Tab::Scopes, Tab::Gallery, Tab::Project];
 
     pub fn title(self) -> &'static str {
         tr(match self {
@@ -46,6 +47,7 @@ impl Tab {
             Tab::Effects => n_("Video FX"),
             Tab::Transitions => n_("Transitions"),
             Tab::AudioFx => n_("Audio FX"),
+            Tab::Sounds => n_("Sound effects"),
             Tab::Properties => n_("Properties"),
             Tab::Mixer => n_("Mixer"),
             Tab::PanCrop => n_("Pan/Crop"),
@@ -64,6 +66,7 @@ impl Tab {
             Tab::Effects => "effets-video",
             Tab::Transitions => "transitions",
             Tab::AudioFx => "effets-audio",
+            Tab::Sounds => "bruitages",
             Tab::Properties => "proprietes",
             Tab::Mixer => "mixeur",
             Tab::PanCrop => "pancrop",
@@ -89,6 +92,7 @@ impl Tab {
             Tab::Color => vec2(440.0, 820.0),
             Tab::Scopes => vec2(520.0, 360.0),
             Tab::Gallery => vec2(440.0, 520.0),
+            Tab::Sounds => vec2(360.0, 600.0),
             _ => vec2(300.0, 460.0),
         }
     }
@@ -143,20 +147,20 @@ impl Preset {
         use Tab::*;
         match self {
             Preset::Finishing => [
-                (0.21, &[(0.58, Media, &[Media, Transitions, Effects, AudioFx]), (0.42, Properties, &[Properties, Fx, PanCrop, Project])]),
+                (0.21, &[(0.58, Media, &[Media, Sounds, Transitions, Effects, AudioFx]), (0.42, Properties, &[Properties, Fx, PanCrop, Project])]),
                 (0.30, &[(0.64, Color, &[Color, Mixer, Gallery]), (0.36, Scopes, &[Scopes])]),
             ],
             Preset::Sources => [
-                (0.21, &[(0.45, Media, &[Media, Gallery]), (0.55, Transitions, &[Transitions, Effects, AudioFx])]),
+                (0.21, &[(0.45, Media, &[Media, Sounds, Gallery]), (0.55, Transitions, &[Transitions, Effects, AudioFx])]),
                 (0.30, &[(0.62, Properties, &[Properties, Fx, PanCrop, Color, Project]), (0.38, Mixer, &[Mixer, Scopes])]),
             ],
             Preset::Vegas => [
-                (0.30, &[(0.5, Media, &[Media, Transitions, Effects, AudioFx, Gallery]), (0.5, Properties, &[Properties, Fx, PanCrop, Color, Scopes, Project])]),
+                (0.30, &[(0.5, Media, &[Media, Sounds, Transitions, Effects, AudioFx, Gallery]), (0.5, Properties, &[Properties, Fx, PanCrop, Color, Scopes, Project])]),
                 (0.11, &[(1.0, Mixer, &[Mixer])]),
             ],
             Preset::OneSide => [
                 (0.0, &[]),
-                (0.34, &[(0.36, Media, &[Media, Transitions, Effects, AudioFx, Gallery]), (0.40, Properties, &[Properties, Fx, PanCrop, Color, Project]), (0.24, Mixer, &[Mixer, Scopes])]),
+                (0.34, &[(0.36, Media, &[Media, Sounds, Transitions, Effects, AudioFx, Gallery]), (0.40, Properties, &[Properties, Fx, PanCrop, Color, Project]), (0.24, Mixer, &[Mixer, Scopes])]),
             ],
         }
     }
@@ -360,8 +364,8 @@ impl Dock {
         }
         let mut dock = Dock::empty();
         let mut seen: Vec<Tab> = Vec::new();
-        // Without a "connus" line: file from before the Color and Scopes tabs.
-        let mut known: Vec<Tab> = Tab::ALL.into_iter().filter(|t| !matches!(t, Tab::Color | Tab::Scopes)).collect();
+        // Without a "connus" line: file from before the Color, Scopes and Sound effects tabs.
+        let mut known: Vec<Tab> = Tab::ALL.into_iter().filter(|t| !matches!(t, Tab::Color | Tab::Scopes | Tab::Sounds)).collect();
         for line in lines {
             let w: Vec<&str> = line.split_whitespace().collect();
             match w.as_slice() {
@@ -402,6 +406,22 @@ impl Dock {
             match dock.right.first_mut() {
                 Some(g) => g.tabs.push(Tab::Color),
                 None => dock.right.push(Group::new(vec![Tab::Color])),
+            }
+        }
+        // The sound effects: next to the project's media, wherever they are docked.
+        if !known.contains(&Tab::Sounds) && !seen.contains(&Tab::Sounds) {
+            let place = |g: &Group| g.tabs.iter().position(|t| *t == Tab::Media);
+            match dock.left.iter_mut().chain(&mut dock.right).find_map(|g| place(g).map(|i| (g, i))) {
+                Some((g, i)) => {
+                    g.tabs.insert(i + 1, Tab::Sounds);
+                    if g.active > i {
+                        g.active += 1;
+                    }
+                }
+                None => match dock.left.first_mut() {
+                    Some(g) => g.tabs.push(Tab::Sounds),
+                    None => dock.left.push(Group::new(vec![Tab::Sounds])),
+                },
             }
         }
         Some(dock)
@@ -884,10 +904,21 @@ mod tests {
         let d = Dock::default();
         assert!(Tab::ALL.iter().all(|t| d.is_open(*t)) && d.floating.is_empty());
         // Media and effects on the left, clip settings then mixer on the right.
-        assert_eq!(tabs(&d.left), vec![vec![Tab::Media, Tab::Gallery], vec![Tab::Transitions, Tab::Effects, Tab::AudioFx]]);
+        assert_eq!(tabs(&d.left), vec![vec![Tab::Media, Tab::Sounds, Tab::Gallery], vec![Tab::Transitions, Tab::Effects, Tab::AudioFx]]);
         assert_eq!(tabs(&d.right), vec![vec![Tab::Properties, Tab::Fx, Tab::PanCrop, Tab::Color, Tab::Project], vec![Tab::Mixer, Tab::Scopes]]);
         // A layout read back keeps its widths: nothing to recompute.
         assert!(Dock::parse(&d.serialize()).expect("read back").widths.is_none());
+    }
+
+    #[test]
+    fn the_sound_effects_join_the_media_of_an_older_layout() {
+        let old = "rustyveg-disposition 1\ngauche 1.0 transitions\ngauche 1.0 medias *galerie\ndroite 1.0 mixeur\nconnus medias transitions mixeur galerie couleur";
+        let d = Dock::parse(old).expect("read");
+        assert_eq!(tabs(&d.left), vec![vec![Tab::Transitions], vec![Tab::Media, Tab::Sounds, Tab::Gallery]]);
+        assert!(d.is_visible(Tab::Gallery), "the tab in front stays there");
+        // Closed since then: it does not come back.
+        let closed = format!("{old} bruitages");
+        assert!(!Dock::parse(&closed).expect("read").is_open(Tab::Sounds));
     }
 
     #[test]
@@ -962,7 +993,7 @@ mod tests {
         assert!(Dock::parse("something else").is_none());
         // A duplicate or unknown tab is ignored, not fatal.
         let odd = Dock::parse("rustyveg-disposition 1\ngauche 1 *medias inconnu medias\n").expect("read back");
-        assert_eq!(tabs(&odd.left), vec![vec![Tab::Media]]);
+        assert_eq!(tabs(&odd.left), vec![vec![Tab::Media, Tab::Sounds]]);
         // Layout from before the Color tab: it joins the first right-hand group.
         let old = Dock::parse("rustyveg-disposition 1\ndroite 1.000 *mixeur proprietes\n").expect("read back");
         assert_eq!(tabs(&old.right), vec![vec![Tab::Mixer, Tab::Properties, Tab::Color]]);

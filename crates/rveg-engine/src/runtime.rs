@@ -184,14 +184,14 @@ impl Runtime {
     }
 }
 
-struct OpenedFile {
-    video: Option<Arc<dyn VideoSource>>,
-    audio: Option<Arc<dyn AudioSource>>,
-    warning: Option<String>,
+pub(crate) struct OpenedFile {
+    pub video: Option<Arc<dyn VideoSource>>,
+    pub audio: Option<Arc<dyn AudioSource>>,
+    pub warning: Option<String>,
 }
 
 /// Opens a file: WAV read directly, everything else (video, image, MP3…) through FFmpeg.
-fn open_file(path: &Path, sample_rate: u32, channels: usize, frame_rate: FrameRate) -> Result<OpenedFile, String> {
+pub(crate) fn open_file(path: &Path, sample_rate: u32, channels: usize, frame_rate: FrameRate) -> Result<OpenedFile, String> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if matches!(ext.as_str(), "wav" | "wave") {
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;

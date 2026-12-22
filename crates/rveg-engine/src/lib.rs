@@ -21,6 +21,7 @@ pub mod registry;
 pub mod render_audio;
 pub mod render_video;
 pub mod runtime;
+pub mod sounds;
 pub mod speed;
 pub mod subtitles;
 pub mod track;

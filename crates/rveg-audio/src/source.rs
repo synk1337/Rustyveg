@@ -143,10 +143,14 @@ impl AudioSource for Synth {
 }
 
 /// Deterministic white-noise generator (xorshift32).
-struct Noise(u32);
+pub(crate) struct Noise(u32);
 
 impl Noise {
-    fn next(&mut self) -> f32 {
+    pub fn new(seed: u32) -> Noise {
+        Noise(seed.max(1))
+    }
+
+    pub fn next(&mut self) -> f32 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 17;
         self.0 ^= self.0 << 5;
@@ -285,24 +289,6 @@ impl AudioGenerator for BuiltinGenerator {
     }
 }
 
-static WHOOSH: PluginInfo = PluginInfo {
-    id: "rveg.gen.whoosh",
-    name: n_("Whoosh"),
-    category: n_("Sound effects"),
-    params: &[
-        ParamSpec::float("length", n_("Length"), n_("s"), 0.05, 10.0, 0.9),
-        ParamSpec::float("seed", n_("Variation"), "", 1.0, 9999.0, 7.0),
-    ],
-};
-static IMPACT: PluginInfo = PluginInfo {
-    id: "rveg.gen.impact",
-    name: n_("Impact"),
-    category: n_("Sound effects"),
-    params: &[
-        ParamSpec::float("length", n_("Length"), n_("s"), 0.05, 10.0, 1.4),
-        ParamSpec::float("seed", n_("Variation"), "", 1.0, 9999.0, 11.0),
-    ],
-};
 static TONE: PluginInfo = PluginInfo {
     id: "rveg.gen.tone",
     name: n_("Tone"),
@@ -330,15 +316,15 @@ pub fn builtin() -> Vec<Arc<dyn AudioGenerator>> {
     };
     // A generator's parameters are not animated: they are read at t = 0.
     const Z: Time = Time::ZERO;
-    vec![
-        g(&WHOOSH, |p, sr| Arc::new(sfx::whoosh(sr, p.float("length", Z), p.float("seed", Z) as u32))),
-        g(&IMPACT, |p, sr| Arc::new(sfx::impact(sr, p.float("length", Z), p.float("seed", Z) as u32))),
+    let mut all = crate::sounds::generators();
+    all.extend([
         g(&TONE, |p, sr| {
             let amplitude = crate::db_to_gain(p.float("level", Z));
             Arc::new(Tone { sample_rate: sr, freq: p.float("freq", Z), amplitude, length: p.float("length", Z) })
         }),
         g(&SONG, |p, sr| Arc::new(demo_song(sr, p.float("length", Z), p.float("bpm", Z)))),
-    ]
+    ]);
+    all
 }
 
 #[cfg(test)]
@@ -350,8 +336,9 @@ mod tests {
         for g in builtin() {
             let v = rveg_core::params::defaults(g.info().params);
             let src = g.create(&Params::new(g.info().params, &v), 48_000);
-            let mut buf = AudioBuffer::new(src.channels(), 4800);
-            src.read(2400, &mut buf);
+            // Three seconds: some sounds take their time to rise.
+            let mut buf = AudioBuffer::new(src.channels(), 144_000);
+            src.read(0, &mut buf);
             assert!(buf.peak() > 0.01, "{}", g.info().name);
         }
     }

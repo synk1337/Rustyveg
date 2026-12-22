@@ -28,11 +28,12 @@
 //!   (picture, sound, duration).
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{Curve, Envelope, FrameRate, MAX_VELOCITY, MIN_VELOCITY, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
+use rveg_engine::sounds;
 use rveg_engine::{Fade, Id, Project, VideoEvent};
 use rveg_video::animate::Motion;
 use rveg_video::VideoSource;
@@ -425,6 +426,9 @@ enum RegionZone {
     Outside,
 }
 
+/// Something measured on a sound, by the address of that sound.
+type BySound<T> = HashMap<usize, (Weak<dyn rveg_audio::AudioSource>, T)>;
+
 pub struct Timeline {
     pub px_per_sec: f32,
     /// Time (s) at the left edge of the tracks.
@@ -442,7 +446,11 @@ pub struct Timeline {
     /// Right-click on a track envelope (point or line).
     context_env: Option<EnvContext>,
     thumbs: Thumbs,
-    peaks: HashMap<usize, Arc<Vec<[f32; 2]>>>,
+    /// Waveforms, by sound. The sounds are held weakly: their address is not given to another
+    /// one as long as its waveform is here.
+    peaks: BySound<Arc<Vec<[f32; 2]>>>,
+    /// When each sound effect of the tracks strikes, in its media (same keys).
+    strikes: BySound<Time>,
     lanes_width: f32,
     /// Height of the enlarged or reduced tracks (the others keep the normal height).
     heights: HashMap<Id, f32>,
@@ -504,6 +512,7 @@ impl Default for Timeline {
             context_env: None,
             thumbs: Thumbs::default(),
             peaks: HashMap::new(),
+            strikes: HashMap::new(),
             lanes_width: 800.0,
             heights: HashMap::new(),
             resizing: None,
@@ -564,8 +573,10 @@ impl Timeline {
     /// Time (snapped to a frame) and tracks where a media dropped at `p` would land: on a video
     /// track, it (and the first audio track for the sound); on an audio track, it (and the first
     /// video track for the picture); below the tracks, new tracks.
-    fn spot_at(&self, project: &Project, rows: &[Row], lane_left: f32, p: Pos2) -> DropSpot {
-        let at = snap_to_frame(Time::from_seconds(self.t_of(lane_left, p.x).max(0.0)), project.settings.frame_rate);
+    /// With snapping, its start goes to the nearest snap point.
+    fn spot_at(&self, st: &State, rows: &[Row], lane_left: f32, p: Pos2, snapping: bool) -> DropSpot {
+        let project = &st.doc.project;
+        let at = self.drag_time(project, st.cursor, self.t_of(lane_left, p.x), snapping, &[]);
         let (video_track, audio_track) = match rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height) {
             Some(Row { kind: Kind::Video, track, .. }) => (*track, 0),
             Some(Row { kind: Kind::Audio, track, .. }) => (0, *track),
@@ -576,16 +587,61 @@ impl Timeline {
 
     /// Where files dropped at `p` would land (`None`: off the tracks), according to the
     /// layout of the tracks at the last frame.
-    pub fn drop_spot(&self, project: &Project, p: Pos2) -> Option<DropSpot> {
+    pub fn drop_spot(&self, st: &State, p: Pos2, snapping: bool) -> Option<DropSpot> {
         let g = self.geom.as_ref()?;
-        g.lanes.contains(p).then(|| self.spot_at(project, &g.rows, g.lane_left, p))
+        g.lanes.contains(p).then(|| self.spot_at(st, &g.rows, g.lane_left, p, snapping))
+    }
+
+    /// Where a sound dropped at `p` strikes (on a snap point, otherwise on a frame; `true`: it
+    /// snapped), and the audio track aimed at.
+    fn sound_spot(&self, st: &State, rows: &[Row], lane_left: f32, p: Pos2, snapping: bool) -> (Time, bool, Option<usize>) {
+        let project = &st.doc.project;
+        let t = self.t_of(lane_left, p.x).max(0.0);
+        let snapped = if snapping { self.snap(t, &Self::strike_points(project, st.cursor, &[])) } else { None };
+        let at = snapped.map_or_else(|| snap_to_frame(Time::from_seconds(t), project.settings.frame_rate), Time::from_seconds);
+        let track = rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height && r.kind == Kind::Audio).map(|r| r.track);
+        (at, snapped.is_some(), track)
+    }
+
+    /// Ghost of a sound dragged at `p`: the place it will take, and a line where it strikes.
+    #[allow(clippy::too_many_arguments)]
+    fn paint_sound_ghost(&self, painter: &egui::Painter, st: &State, rows: &[Row], lanes: Rect, rows_bottom: f32, p: Pos2, snapping: bool, pick: &crate::sound_library::Pick) {
+        let color = crate::sound_library::STRIKE;
+        let (at, snapped, wanted) = self.sound_spot(st, rows, lanes.left(), p, snapping);
+        let shape = crate::sound_library::placed_shape(&st.sounds, pick.shape.unwrap_or(sounds::Shape { length: Time::from_seconds(1.0), moment: Time::ZERO }));
+        let (start, end, _) = shape.at(at);
+        let track = sounds::track_for(&st.doc.project, &st.rt, start, end, wanted);
+        let lane = track.and_then(|t| rows.iter().find(|r| r.kind == Kind::Audio && r.track == t));
+        let (top, height) = lane.map_or((rows_bottom, AUDIO_H), |r| (r.top, r.height));
+        let (x0, x1) = (self.x_of(lanes.left(), secs(start)), self.x_of(lanes.left(), secs(end)));
+        let r = Rect::from_min_max(pos2(x0, top + 3.0), pos2(x1.max(x0 + 3.0), top + height - 3.0));
+        painter.rect(r, 4.0, color.gamma_multiply(0.18), Stroke::new(1.5, color), StrokeKind::Inside);
+        let label = if lane.is_none() { tr!("{name} — new track", name = pick.name) } else { pick.name.clone() };
+        // Beside a short sound rather than cut off within it.
+        let galley = painter.layout_no_wrap(label, FontId::proportional(12.0), TEXT);
+        let x = if galley.size().x + 12.0 < r.width() { r.left() + 6.0 } else { r.right() + 5.0 };
+        painter.galley(pos2(x, r.top() + 4.0), galley, TEXT);
+        // The track is chosen by itself when the mouse is elsewhere, and may be out of sight.
+        if !(top..top + height).contains(&p.y) {
+            let to = track.map_or_else(|| tr!("new track").to_owned(), |t| st.doc.project.audio_tracks[t].name.clone());
+            let galley = painter.layout_no_wrap(format!("→ {to}"), FontId::proportional(12.0), TEXT);
+            let pos = p + vec2(14.0, 20.0);
+            painter.rect_filled(Rect::from_min_size(pos - vec2(5.0, 3.0), galley.size() + vec2(10.0, 6.0)), 4.0, Color32::from_black_alpha(200));
+            painter.galley(pos, galley, TEXT);
+        }
+        let x = self.x_of(lanes.left(), secs(at));
+        painter.vline(x, lanes.y_range(), Stroke::new(if snapped { 2.5 } else { 1.5 }, color));
+        if snapped {
+            // Held by a cut, a beat, a marker…
+            painter.add(egui::Shape::convex_polygon(vec![pos2(x - 6.0, lanes.top()), pos2(x + 6.0, lanes.top()), pos2(x, lanes.top() + 8.0)], color, Stroke::NONE));
+        }
     }
 
     /// Ghost of the media dragged at `p`: the place each will take, one after another
     /// (still being read: the duration of a still image, paler).
     #[allow(clippy::too_many_arguments)]
-    fn paint_ghost(&self, painter: &egui::Painter, project: &Project, rows: &[Row], lanes: Rect, rows_bottom: f32, p: Pos2, items: &[(String, Option<edit::Footprint>)]) {
-        let spot = self.spot_at(project, rows, lanes.left(), p);
+    fn paint_ghost(&self, painter: &egui::Painter, st: &State, rows: &[Row], lanes: Rect, rows_bottom: f32, p: Pos2, snapping: bool, items: &[(String, Option<edit::Footprint>)]) {
+        let spot = self.spot_at(st, rows, lanes.left(), p, snapping);
         let lane = |kind: Kind, track: usize| rows.iter().find(|r| r.kind == kind && r.track == track).map(|r| ((r.top, r.height), false));
         // Tracks to create: drawn below the others.
         let any_video = items.iter().any(|(_, f)| f.is_none_or(|f| f.video));
@@ -702,6 +758,7 @@ impl Timeline {
     /// Waveforms recomputed at the next frame (Shift+F5).
     pub fn clear_peaks(&mut self) {
         self.peaks.clear();
+        self.strikes.clear();
     }
 
     /// Scrolls vertically so that the track is visible.
@@ -913,6 +970,16 @@ impl Timeline {
         pts
     }
 
+    /// Where a sound effect wants to strike: the snap points, and the middle of the transitions
+    /// (a whoosh passes when the pictures do).
+    fn strike_points(project: &Project, cursor: Time, exclude: &[Id]) -> Vec<f64> {
+        let mut pts = Self::snap_points(project, cursor, exclude);
+        for t in &project.video_tracks {
+            pts.extend(t.events.windows(2).filter(|w| w[1].start < w[0].end()).map(|w| (secs(w[1].start) + secs(w[0].end())) / 2.0));
+        }
+        pts
+    }
+
     fn snap(&self, value: f64, points: &[f64]) -> Option<f64> {
         let tol = SNAP_PX as f64 / self.px_per_sec as f64;
         points.iter().copied().filter(|p| (p - value).abs() <= tol).min_by(|a, b| (a - value).abs().total_cmp(&(b - value).abs()))
@@ -971,6 +1038,9 @@ impl Timeline {
         // No scrolling back before 0 (neither with the wheel, nor dragging, nor zooming).
         self.scroll = self.scroll.max(0.0);
         self.view_h = tracks_area.height();
+        if let Some(track) = st.sounds.placed.take() {
+            self.reveal_track(&st.doc.project, Kind::Audio, track);
+        }
         let rows_height: f32 = self.rows(&st.doc.project, 0.0).iter().map(|r| r.height).sum();
         self.scroll_y = self.scroll_y.clamp(0.0, (rows_height - tracks_area.height() + 40.0).max(0.0));
         let rows = self.rows(&st.doc.project, tracks_area.top());
@@ -1072,9 +1142,10 @@ impl Timeline {
         }
 
         // Files dragged from Explorer: their ghost, where they would land.
+        let snapping = st.snapping != ui.input(|i| i.modifiers.shift);
         let file_ghost = self.file_drag.as_ref().and_then(|d| d.pos.filter(|p| lanes.contains(*p)).map(|p| (p, &d.items)));
         if let Some((p, items)) = file_ghost {
-            self.paint_ghost(&lane_painter, &st.doc.project, &rows, lanes, rows_bottom, p, items);
+            self.paint_ghost(&lane_painter, st, &rows, lanes, rows_bottom, p, snapping, items);
         } else if st.doc.project.video_tracks.is_empty() && st.doc.project.audio_tracks.is_empty() && !egui::DragAndDrop::has_any_payload(ui.ctx()) {
             painter.text(lanes.center(), Align2::CENTER_CENTER, tr!("Drag media here, from “Project media” or File Explorer"), FontId::proportional(16.0), DIM);
         }
@@ -1094,7 +1165,12 @@ impl Timeline {
                 {
                     let name = st.doc.project.media_item(media).map_or_else(String::new, |m| m.name.clone());
                     let items = [(name, Some(edit::footprint(&st.rt, media)))];
-                    self.paint_ghost(&lane_painter, &st.doc.project, &rows, lanes, rows_bottom, p, &items);
+                    self.paint_ghost(&lane_painter, st, &rows, lanes, rows_bottom, p, snapping, &items);
+                }
+                if let Payload::Sound(pick) = &*payload
+                    && lanes.contains(p)
+                {
+                    self.paint_sound_ghost(&lane_painter, st, &rows, lanes, rows_bottom, p, snapping, pick);
                 }
                 if matches!(*payload, Payload::Transition(_)) && drop_target.is_none() && lanes.contains(p) {
                     // Near a cut or a free end: the overlap or the fade that the drop will make.
@@ -1142,7 +1218,7 @@ impl Timeline {
         }
         if let Some(payload) = resp.dnd_release_payload::<Payload>() {
             if let Some(p) = ui.ctx().pointer_interact_pos() {
-                self.drop_payload(st, &rows, lane_left, p, &payload);
+                self.drop_payload(st, &rows, lane_left, p, snapping, &payload);
             }
         }
 
@@ -1576,8 +1652,8 @@ impl Timeline {
                                 let mid = (r.top() + STRIP_H + r.bottom()) / 2.0;
                                 let half = (r.bottom() - r.top() - STRIP_H) / 2.0 - 1.0;
                                 let gain = rveg_audio::db_to_gain(e.gain_db) * self.wave_zoom;
-                                let px0 = r.left().max(clip.left()).floor() as i32;
-                                let px1 = r.right().min(clip.right()).ceil() as i32;
+                                let px0 = r.left().max(clip.left()).ceil() as i32;
+                                let px1 = r.right().min(clip.right()).floor() as i32;
                                 for px in px0..px1 {
                                     let la = ((px as f32 - r.left()) / self.px_per_sec) as f64;
                                     let lb = ((px as f32 + 1.0 - r.left()) / self.px_per_sec) as f64;
@@ -1590,12 +1666,22 @@ impl Timeline {
                                     let (lo, hi) = peaks[a..b.min(peaks.len())].iter().fold((0.0f32, 0.0f32), |(lo, hi), p| (lo.min(p[0]), hi.max(p[1])));
                                     let g = gain * e.fade_in.gain_in(Time::from_seconds(la)) * e.fade_out.gain_out(e.length - Time::from_seconds(la));
                                     let (top, bot) = (mid - (hi * g).min(1.0) * half, mid - (lo * g).max(-1.0) * half);
-                                    painter.vline(px as f32 + 0.5, top..=bot.max(top + 1.0), Stroke::new(1.0, wave));
+                                    // Whole pixels, two at least: anything thinner would not be drawn.
+                                    let line = mid.round();
+                                    let bar = Rect::from_min_max(pos2(px as f32, top.floor().min(line - 1.0)), pos2(px as f32 + 1.0, bot.ceil().max(line + 1.0)));
+                                    painter.rect_filled(bar, 0.0, wave);
                                 }
                             }
                         }
                         painter.rect_filled(Rect::from_min_max(r.min, pos2(r.right(), r.top() + STRIP_H)), egui::CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, strip);
                         self.paint_beats(painter, r, lane_left, &rveg_engine::beats::of_event(project, e));
+                        // When a sound effect strikes: what snaps when it is moved.
+                        if let Some(k) = self.strike_of(st, e).filter(|_| r.width() > 12.0) {
+                            let (x, top) = (r.left() + secs(k) as f32 * self.px_per_sec, r.top() + STRIP_H);
+                            let color = crate::sound_library::STRIKE;
+                            painter.vline(x, top..=r.bottom(), Stroke::new(1.0, color.gamma_multiply(0.7)));
+                            painter.add(egui::Shape::convex_polygon(vec![pos2(x - 4.0, top), pos2(x + 4.0, top), pos2(x, top + 6.0)], color, Stroke::NONE));
+                        }
                         let mut label = project.media_item(e.media).map_or("?".to_owned(), |m| m.name.clone());
                         if (e.playback_rate - 1.0).abs() > 1e-6 {
                             label += &format!("  ×{:.2}", e.playback_rate);
@@ -1698,7 +1784,7 @@ impl Timeline {
     /// Peaks (min, max) of an audio media, computed once (media ≤ 10 min).
     fn peaks_for(&mut self, src: &Arc<dyn rveg_audio::AudioSource>) -> Option<Arc<Vec<[f32; 2]>>> {
         let key = Arc::as_ptr(src) as *const () as usize;
-        if let Some(p) = self.peaks.get(&key) {
+        if let Some((_, p)) = self.peaks.get(&key) {
             return Some(p.clone());
         }
         let total = (src.duration()?.seconds() * src.sample_rate() as f64) as usize;
@@ -1726,8 +1812,29 @@ impl Timeline {
             pos += PEAK_BIN * 256;
         }
         let peaks = Arc::new(peaks);
-        self.peaks.insert(key, peaks.clone());
+        self.peaks.retain(|_, (src, _)| src.strong_count() > 0);
+        self.peaks.insert(key, (Arc::downgrade(src), peaks.clone()));
         Some(peaks)
+    }
+
+    /// When the sound of the clip `e` strikes, from the clip's start: only for a sound effect on
+    /// its own that does not strike at its very beginning. Computed once per sound.
+    fn strike_of(&mut self, st: &State, e: &rveg_engine::AudioEvent) -> Option<Time> {
+        if e.group.is_some() || !st.sounds.align() || !sounds::is_effect(&st.doc.project, &st.rt, e.media) {
+            return None;
+        }
+        let src = st.rt.audio(e.media)?;
+        let key = Arc::as_ptr(&src) as *const () as usize;
+        let moment = match self.strikes.get(&key) {
+            Some((_, m)) => *m,
+            None => {
+                let m = Time::from_seconds(rveg_audio::sounds::moment(src.as_ref()));
+                self.strikes.retain(|_, (src, _)| src.strong_count() > 0);
+                self.strikes.insert(key, (Arc::downgrade(&src), m));
+                m
+            }
+        };
+        sounds::strike(e, moment)
     }
 
     /// Fade-in and fade-out: shadow above the gain curve and **yellow vertical bar** at the limit of
@@ -1917,8 +2024,8 @@ impl Timeline {
         }
     }
 
-    fn drop_payload(&mut self, st: &mut State, rows: &[Row], lane_left: f32, p: Pos2, payload: &Payload) {
-        let spot = self.spot_at(&st.doc.project, rows, lane_left, p);
+    fn drop_payload(&mut self, st: &mut State, rows: &[Row], lane_left: f32, p: Pos2, snapping: bool, payload: &Payload) {
+        let spot = self.spot_at(st, rows, lane_left, p, snapping && matches!(payload, Payload::Media(_)));
         let t = spot.at;
         let row = rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height).copied();
         let hit = self.hit(&st.rt, &st.doc.project, rows, lane_left, p);
@@ -1933,6 +2040,10 @@ impl Timeline {
                 });
                 st.selection = created;
                 st.status = if ripple.is_on() { tr!("Media inserted: what follows moved later by the same amount (ripple editing)").into() } else { tr!("Media added to the timeline").into() };
+            }
+            Payload::Sound(pick) => {
+                let (at, _, track) = self.sound_spot(st, rows, lane_left, p, snapping);
+                crate::sound_library::place(st, pick, at, track);
             }
             Payload::VideoFx(pick) => {
                 use crate::fx_library::Target;
@@ -2418,6 +2529,8 @@ impl Timeline {
         // During the drag: restart from the starting state at every frame (no drift).
         if let Some(p) = resp.interact_pointer_pos().filter(|_| resp.dragged()) {
             let t_ptr = self.t_of(lane_left, p.x);
+            let moved = if let Drag::Move { anchor, .. } = &self.drag { edit::audio_event(st.doc.baseline(), *anchor).cloned() } else { None };
+            let strike = moved.and_then(|e| self.strike_of(st, &e));
             match &self.drag {
                 Drag::Region { anchor } => {
                     let (anchor, t) = (*anchor, self.region_time(st, t_ptr, snapping));
@@ -2444,16 +2557,21 @@ impl Timeline {
                     let moving: Vec<Id> = ids.iter().flat_map(|id| edit::with_group(&base, *id)).collect();
                     let Some((s0, e0, _)) = edit::span(&base, *anchor) else { return };
                     let mut start = secs(s0) + (t_ptr - t0);
+                    // A sound effect first by the moment it strikes, which then falls exactly on
+                    // the cut or the beat: its start may be between two frames.
+                    let mut exact = None;
                     if snapping {
                         let pts = Self::snap_points(&base, st.cursor, &moving);
                         let len = secs(e0) - secs(s0);
-                        if let Some(sn) = self.snap(start, &pts) {
+                        if let Some((at, k)) = strike.filter(|_| moving.iter().all(|id| edit::audio_event(&base, *id).is_some())).and_then(|k| self.snap(start + secs(k), &Self::strike_points(&base, st.cursor, &moving)).map(|at| (Time::from_seconds(at), k))).filter(|(at, k)| at >= k) {
+                            exact = Some(at - k);
+                        } else if let Some(sn) = self.snap(start, &pts) {
                             start = sn;
                         } else if let Some(sn) = self.snap(start + len, &pts) {
                             start = sn - len;
                         }
                     }
-                    let start = snap_to_frame(Time::from_seconds(start.max(0.0)), rate);
+                    let start = exact.unwrap_or_else(|| snap_to_frame(Time::from_seconds(start.max(0.0)), rate));
                     let mut project = base;
                     // Track change (same type), if only one type is selected.
                     let rows_now = (*row0).zip(rows.iter().position(|r| p.y >= r.top && p.y < r.top + r.height));

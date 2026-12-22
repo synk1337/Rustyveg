@@ -11,6 +11,7 @@
 //! - [`effects`]: the library's other effects (filters, restoration, dynamics, modulation,
 //!   character, pitch, stereo);
 //! - [`presets`]: ready-made chains (telephone, radio, robot voice…) and what each effect does;
+//! - [`sounds`]: the sound effects (whooshes, impacts, risers, ambiences…), all synthesized;
 //! - [`beats`]: the tempo of a piece of music and where its beats fall.
 
 pub mod beats;
@@ -18,7 +19,9 @@ pub mod buffer;
 pub mod effects;
 pub mod fx;
 pub mod presets;
+pub mod sounds;
 pub mod source;
+mod synth;
 pub mod wav;
 
 pub use buffer::AudioBuffer;

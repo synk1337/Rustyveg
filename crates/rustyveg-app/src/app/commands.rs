@@ -187,6 +187,7 @@ impl App {
             Cmd::ShowTransitions => self.st.tab_requests.push((Tab::Transitions, true)),
             Cmd::ShowVideoFx => self.st.tab_requests.push((Tab::Effects, true)),
             Cmd::ShowAudioFx => self.st.tab_requests.push((Tab::AudioFx, true)),
+            Cmd::ShowSounds => self.st.tab_requests.push((Tab::Sounds, true)),
             Cmd::ShowScopes => self.st.tab_requests.push((Tab::Scopes, true)),
             Cmd::ShowProperties => self.st.tab_requests.push((Tab::Properties, true)),
             Cmd::ShowColor => self.st.tab_requests.push((Tab::Color, true)),

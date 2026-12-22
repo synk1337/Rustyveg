@@ -844,7 +844,7 @@ fn tile(ui: &mut egui::Ui, lib: &Library, e: &Entry, now: f64, width: f32) -> (b
     let pick = Pick { plugin: e.plugin.clone(), name: e.name.clone() };
     let id = egui::Id::unique(("transition tile", &e.key));
     let dragged = ui.ctx().is_being_dragged(id);
-    let inner = ui.dnd_drag_source(id, Payload::Transition(pick.clone()), |ui| {
+    let inner = crate::panels::drag_source(ui, id, Payload::Transition(pick.clone()), |ui| {
         if dragged {
             // Under the mouse, only a label: the cut or overlap aimed at stays visible.
             let galley = ui.painter().layout_no_wrap(format!("⇄ {}", e.name), FontId::proportional(12.0), Color32::WHITE);
@@ -853,7 +853,7 @@ fn tile(ui: &mut egui::Ui, lib: &Library, e: &Entry, now: f64, width: f32) -> (b
             ui.painter().galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
             return false;
         }
-        let (rect, _) = ui.allocate_exact_size(size, Sense::click());
+        let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
         let painter = ui.painter_at(rect.expand(1.0));
         let thumb = Rect::from_min_size(rect.min, vec2(width, thumb_h));
         // The drag area lies over the tile: hovering is read from the pointer itself.

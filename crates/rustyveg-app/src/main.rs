@@ -32,6 +32,7 @@ mod playback;
 mod preview;
 mod rhythm;
 mod scopes;
+mod sound_library;
 mod stabilize_ui;
 mod thumbs;
 mod timeline;

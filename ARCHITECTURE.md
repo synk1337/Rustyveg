@@ -63,7 +63,7 @@ Causes often cited by the Vegas community (to be confirmed with your own crashes
 rustyveg/
 ├── crates/rveg-core     exact time, curves, envelopes, velocity      (0 dependencies)
 ├── crates/rveg-video    reference CPU renderer: Pan/Crop, transitions, effects, generators, color grading; WGSL shaders
-├── crates/rveg-audio    buffers, sources, 22 effects (EQ, dynamics, noise reduction, pitch, modulation…), presets, SFX, beat detection
+├── crates/rveg-audio    buffers, sources, 22 effects (EQ, dynamics, noise reduction, pitch, modulation…), presets, 90 synthesized sound effects, beat detection
 ├── crates/rveg-media    import/export through out-of-process FFmpeg: probing, exact frame access, audio, encoding
 ├── crates/rveg-engine   serializable project, registry, editing, undo/redo, video and audio rendering, export
 ├── crates/rustyveg-app  the editor: timeline, preview, dockable panels, mixer, Pan/Crop, Color, scopes, playback (egui + cpal), GPU engine (wgpu)
@@ -152,7 +152,7 @@ Velocity points **snap** to beats, markers, the cursor and the edges of clips wh
 **Done.** Audio events, fades and **automatic crossfades** on overlap (as in Vegas), volume and
 pan envelopes (the side being panned away from folds into the other one, at constant power: § 7),
 track and master FX chains: parametric equalizer (RBJ biquads, same bands as the Vegas track EQ),
-compressor, noise gate, delay, reverb (Freeverb). Synthesized sound effects (whoosh, impact) and a
+compressor, noise gate, delay, reverb (Freeverb). A library of sound effects (below) and a
 small synth for the demo. Muted or **soloed** tracks (audio solo only silences audio, video solo
 only video). **Mixer**: one channel strip per audio track (fader in dB, pan, M/S, effects) and the
 master bus; stereo meters fed by the peaks of the mix actually being played (`Levels`), 1.5 s peak
@@ -162,6 +162,28 @@ on video tracks; shown with `V` / `P` or the header menu (visibility is saved in
 sit in front of the events: dragging the line moves the segment, double-click = point,
 right-click = curve, round values, deletion.
 See `out/forme_onde.png`: the whooshes land right in the middle of the transitions.
+
+**The sound effects library** (`sound_library`, the "Sound effects" tab, Alt+6). Ninety sounds in
+nine families: whooshes, impacts, risers and falls, interface, cartoon and games, objects, glitches
+and machines, drums, ambiences. All of them are computed here (`rveg_audio::sounds`, on the small
+synthesis kit of `rveg_audio::synth`: filtered noise, sweeping tones, struck objects made of damped
+sines, a room): no sound file, nothing to download or to license. Each family is a generator with
+the same settings, found in the clip's Properties: style, length, pitch, reverb, reversed, and
+**variation**, which draws the same sound again, slightly different, so that one heard ten times in
+an edit does not sound copied. Your own folders of sounds stand next to them ("My sounds",
+subfolders included, files left where they are); favorites and folders are kept in
+`%APPDATA%\Rustyveg\sounds.json`. A click listens, a double-click places at the cursor, or drag
+onto the timeline; right-click: replace the sound of the selected clip.
+
+*A sound is placed by the moment it strikes*, not by its start: the crack of a whip, the middle of
+a whoosh, the end of a riser (`rveg_audio::sounds::moment`, which reads the sound itself, thus also
+works on your files; 0 for sounds over 15 s, or when nothing stands out). That moment is drawn on
+the waveform, in the library and on the clip; it is what snaps to cuts, to the middle of
+transitions, to beats and markers when a sound is dropped or moved, exactly, below the frame. When
+the sound is replaced or its settings change, the clip moves so as to strike at the same time
+(`rveg_engine::sounds::refit`). A sound goes on the track aimed at if nothing plays there,
+otherwise on the first free track of sound effects, created if needed; it never pushes anything.
+Nothing is ever added on its own: transitions and cuts come without sound.
 
 **The beat of the music** (`rveg_audio::beats`, `rveg_engine::beats`). *Find the beat*, in an audio
 clip's Properties or right-click menu, listens to its media on a separate thread. The attacks are
@@ -223,7 +245,7 @@ selected audio track, else the audio clip at the cursor, else the master bus.
 - Aux buses and sends, resampling (`rubato`), time stretching with formants kept
   (Signalsmith Stretch, MIT; Rubber Band, GPL), a learned noise profile ("learn from a
   selection"), favorites and user presets in the Audio FX library as in the video one.
-- SFX library browser (sound files) with audition and drag and drop, waveform cache.
+- Waveform cache on disk; online sound banks in the sound effects library.
 
 ### 4.3 Pan/Crop
 

@@ -1163,7 +1163,7 @@ fn tile(ui: &mut egui::Ui, lib: &FxLibrary, e: &Entry, menu: &Menu, width: f32) 
     let pick = Pick { chain: e.chain.clone(), name: e.name.clone() };
     let id = egui::Id::unique(("effect tile", &e.key));
     let dragged = ui.ctx().is_being_dragged(id);
-    let inner = ui.dnd_drag_source(id, Payload::VideoFx(pick.clone()), |ui| {
+    let inner = crate::panels::drag_source(ui, id, Payload::VideoFx(pick.clone()), |ui| {
         if dragged {
             // Under the mouse, only a label: the clip or track aimed at stays visible.
             let galley = ui.painter().layout_no_wrap(format!("fx {}", e.name), FontId::proportional(12.0), Color32::WHITE);
@@ -1172,7 +1172,7 @@ fn tile(ui: &mut egui::Ui, lib: &FxLibrary, e: &Entry, menu: &Menu, width: f32) 
             ui.painter().galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
             return false;
         }
-        let (rect, _) = ui.allocate_exact_size(size, Sense::click());
+        let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
         let painter = ui.painter_at(rect.expand(1.0));
         let thumb = Rect::from_min_size(rect.min, vec2(width, thumb_h));
         // The drag area lies over the tile: hovering is read from the pointer itself.

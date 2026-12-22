@@ -82,11 +82,16 @@ pub(crate) fn half_frame(rate: FrameRate) -> Time {
 }
 
 /// An animatable real: slider + keyframe button.
-fn float_env(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f32, f32, f32), unit: &str, t: Time, rate: FrameRate) -> bool {
+fn float_env(ui: &mut egui::Ui, env: &mut Envelope<f32>, range: (f32, f32, f32), unit: &str, t: Time, rate: FrameRate) -> bool {
+    float_value(ui, env, range, unit, t, Some(rate))
+}
+
+/// A number, with its keyframe button if it can be animated (`rate`: `None` if it cannot).
+fn float_value(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f32, f32, f32), unit: &str, t: Time, rate: Option<FrameRate>) -> bool {
     let mut changed = false;
     let mut v = env.value_at(t);
     ui.horizontal(|ui| {
-        let mut slider = egui::Slider::new(&mut v, min..=max).logarithmic(unit == "Hz" && min > 0.0).suffix(if unit.is_empty() { String::new() } else { format!(" {}", i18n::tr(unit)) });
+        let mut slider = egui::Slider::new(&mut v, min..=max).logarithmic(min > 0.0 && (unit == "Hz" || unit == "s" && max / min >= 1000.0)).suffix(if unit.is_empty() { String::new() } else { format!(" {}", i18n::tr(unit)) });
         if step > 0.0 {
             slider = slider.step_by(step as f64);
             if step.fract() == 0.0 {
@@ -94,9 +99,10 @@ fn float_env(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f32,
             }
         }
         if ui.add(slider).changed() {
-            set_at(env, t, half_frame(rate), v);
+            set_at(env, t, rate.map_or(Time::ZERO, half_frame), v);
             changed = true;
         }
+        let Some(rate) = rate else { return };
         let has_key = env.keys().iter().any(|k| (k.time - t).0.abs() <= half_frame(rate).0);
         let n = env.keys().len();
         let diamond = if n > 1 && has_key { "◆" } else { "◇" };
@@ -114,7 +120,7 @@ fn float_env(ui: &mut egui::Ui, env: &mut Envelope<f32>, (min, max, step): (f32,
 
 /// Generated settings of a plug-in.
 fn params_ui(ui: &mut egui::Ui, info: &PluginInfo, values: &mut ParamValues, t: Time, rate: FrameRate) -> bool {
-    params_ui_with(ui, info, &[], values, t, rate, None)
+    params_ui_with(ui, info, &[], values, t, Some(rate), None)
 }
 
 /// The eyedropper of a chain's color settings: what is being picked, and the chain's effect
@@ -126,8 +132,8 @@ struct Eyedropper<'a> {
 }
 
 /// [`params_ui`], then the settings `extra` that every plug-in of its kind has (the mix of a video
-/// effect).
-fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: FrameRate, mut dropper: Option<Eyedropper>) -> bool {
+/// effect). `rate`: `None` for settings that cannot be animated.
+fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: Option<FrameRate>, mut dropper: Option<Eyedropper>) -> bool {
     let mut changed = false;
     let sections = rveg_video::fx::sections(info.id);
     grid(ui, info.id, |ui| {
@@ -170,7 +176,7 @@ fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::Para
             let before = changed;
             changed = false;
             match (&spec.kind, &mut value) {
-                (ParamKind::Float { min, max, step, .. }, ParamValue::Float(env)) => changed |= float_env(ui, env, (*min, *max, *step), spec.unit, t, rate),
+                (ParamKind::Float { min, max, step, .. }, ParamValue::Float(env)) => changed |= float_value(ui, env, (*min, *max, *step), spec.unit, t, rate),
                 (ParamKind::Toggle { .. }, ParamValue::Toggle(b)) => changed |= ui.checkbox(b, "").changed(),
                 (ParamKind::Color { .. }, ParamValue::Color(c)) => {
                     ui.horizontal(|ui| {
@@ -294,7 +300,7 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
             header.body(|ui| {
                 if video {
                     let dropper = tools.as_mut().map(|tools| Eyedropper { pick: &mut *tools.pick, target: tools.target, index: i });
-                    changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, rate, dropper);
+                    changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, Some(rate), dropper);
                     if let Some(tools) = tools.as_mut() {
                         changed |= mask_ui(ui, tools, fx, i, t, rate);
                     }
@@ -984,15 +990,58 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             changed = Some(n_("Fade"));
         }
     });
-    let media = e.media;
+    let (media, fx) = (e.media, e.fx.clone());
+    let effect = rveg_engine::sounds::is_effect(&st.doc.project, &st.rt, media);
+    let sound = if effect { sound_section(ui, st, id, media) } else { None };
     section(ui, tr!("Effects"));
-    let open_fx = fx_summary(ui, &registry, &e.fx);
+    let open_fx = fx_summary(ui, &registry, &fx);
     if open_fx {
         st.fx_target = Some(FxTarget::AudioEvent(id));
         st.show_tab(Tab::Fx);
     }
+    // A sound effect has no beat to look for, unlike a piece of music.
+    if effect {
+        return sound.or(changed);
+    }
     section(ui, tr!("🥁 Beat"));
     crate::rhythm::beat_section(ui, st, media).or(changed)
+}
+
+/// The sound of a sound effect clip. Several clips may play the same sound: they change together,
+/// unless this one is given its own.
+fn sound_section(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id, media: rveg_engine::Id) -> Changed {
+    if !st.doc.project.media_item(media).is_some_and(|m| matches!(m.source, MediaSource::AudioGenerator { .. })) {
+        return None;
+    }
+    section(ui, tr!("🔊 Sound"));
+    let others = rveg_engine::sounds::uses(&st.doc.project, media).saturating_sub(1);
+    let mut changed = None;
+    if others > 0 {
+        ui.label(RichText::new(trn!("{n} other clip plays this sound: it changes too.", "{n} other clips play this sound: they change too.", others)).size(11.5).color(Color32::GRAY));
+        if ui.button(tr!("Change only this clip")).on_hover_text(tr!("Gives this clip a sound of its own")).clicked() {
+            rveg_engine::sounds::make_own(&mut st.doc.project, id);
+            changed = Some(n_("Sound effect"));
+        }
+    }
+    sound_settings(ui, st, media).or(changed)
+}
+
+/// Settings of a generated sound, and another variation of it.
+fn sound_settings(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Changed {
+    let MediaSource::AudioGenerator { generator } = &st.doc.project.media_item(media)?.source else { return None };
+    let info = st.rt.registry.info(&generator.plugin)?;
+    let mut values = generator.params.clone();
+    // Made once and for all: nothing to animate.
+    let mut changed = params_ui_with(ui, info, &[], &mut values, Time::ZERO, None, None);
+    if info.params.iter().any(|s| s.id == "seed") && ui.button(tr!("🎲 Another variation")).on_hover_text(tr!("The same sound, a little different: so that one heard several times does not sound copied")).clicked() {
+        values = crate::sound_library::other_variation(&values);
+        changed = true;
+    }
+    if !changed {
+        return None;
+    }
+    crate::sound_library::change(st, media, values);
+    Some(n_("Sound effect"))
 }
 
 fn track_ui(ui: &mut egui::Ui, st: &mut State, kind: Kind, track: usize) -> Changed {
@@ -1145,13 +1194,9 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
                 }
             }
         }
-        MediaSource::AudioGenerator { generator } => {
+        MediaSource::AudioGenerator { .. } => {
             section(ui, tr!("Audio generator (sound effect)"));
-            if let Some(info) = rt.registry.info(&generator.plugin) {
-                if params_ui(ui, info, &mut generator.params, Time::ZERO, rate) {
-                    changed = Some(n_("Sound effect"));
-                }
-            }
+            return sound_settings(ui, st, media).or(changed);
         }
     }
     changed

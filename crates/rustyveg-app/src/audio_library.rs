@@ -303,12 +303,11 @@ fn row(ui: &mut egui::Ui, e: &Entry, playing: bool, to: &str, action: &mut Optio
             *action = Some(Action::Listen(e.key.clone(), pick.clone()));
         }
         let id = egui::Id::unique(("audio fx", &e.key));
-        let resp = ui
-            .dnd_drag_source(id, Payload::AudioFx(pick.clone()), |ui| {
-                let text = if e.chain.len() > 1 { format!("{}  ×{}", e.name, e.chain.len()) } else { e.name.clone() };
-                ui.add(egui::Label::new(text).selectable(false));
-            })
-            .response;
+        let resp = crate::panels::drag_source(ui, id, Payload::AudioFx(pick.clone()), |ui| {
+            let text = if e.chain.len() > 1 { format!("{}  ×{}", e.name, e.chain.len()) } else { e.name.clone() };
+            ui.add(egui::Label::new(text).selectable(false));
+        })
+        .response;
         if resp.double_clicked() {
             *action = Some(Action::Apply(pick));
         }

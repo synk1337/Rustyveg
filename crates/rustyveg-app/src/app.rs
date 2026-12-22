@@ -37,6 +37,7 @@ pub enum Payload {
     Media(Id),
     VideoFx(crate::fx_library::Pick),
     AudioFx(crate::audio_library::Pick),
+    Sound(crate::sound_library::Pick),
     Transition(crate::library::Pick),
 }
 
@@ -129,6 +130,8 @@ pub struct State {
     /// Video FX library: favorites, presets, thumbnails, the effect shown in the preview.
     pub fx_library: crate::fx_library::FxLibrary,
     pub audio_library: crate::audio_library::AudioLibrary,
+    /// Sound effects library: favorites, folders (kept from one project to the next).
+    pub sounds: crate::sound_library::SoundLibrary,
         /// What the Audio FX library's ▶ asked to hear (the app plays it on a second output).
     pub audition: Option<crate::audio_library::Audition>,
     /// Effects copied in the Effects panel (kept from one project to the next).
@@ -186,6 +189,7 @@ impl State {
             library: Default::default(),
             fx_library: Default::default(),
             audio_library: Default::default(),
+            sounds: Default::default(),
             audition: None,
             fx_clipboard: Vec::new(),
             tool: Tool::Normal,
@@ -254,7 +258,7 @@ impl State {
         self.live_label = Some(label);
     }
 
-    fn sync_runtime(&mut self) {
+    pub(crate) fn sync_runtime(&mut self) {
         if self.rt_revision == self.doc.revision() {
             return;
         }
@@ -349,6 +353,11 @@ fn set_group(p: &mut Project, id: Id, g: Option<Id>) {
 pub(crate) const VIDEO_EXT: [&str; 14] = ["mp4", "mov", "m4v", "mkv", "avi", "webm", "mts", "m2ts", "mxf", "wmv", "flv", "mpg", "mpeg", "3gp"];
 pub(crate) const IMAGE_EXT: [&str; 9] = ["png", "jpg", "jpeg", "bmp", "tif", "tiff", "webp", "tga", "gif"];
 const AUDIO_EXT: [&str; 10] = ["wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "aif", "aiff", "wma"];
+
+/// A sound file, by its extension.
+pub fn is_audio_file(path: &std::path::Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| AUDIO_EXT.iter().any(|a| e.eq_ignore_ascii_case(a)))
+}
 
 /// Frames per second that the preview computes at most during playback (the screen shows no more).
 const PREVIEW_MAX_FPS: f64 = 120.0;
@@ -707,6 +716,21 @@ impl App {
                     let target = crate::audio_library::target(&self.st);
                     crate::audio_library::apply(&mut self.st, &target, &crate::audio_library::Pick { chain, name: v.to_owned() });
                 }
+                // sounds: the Sound effects tab; sfind:TEXT, its search; scat:N|fav|mine, what it
+                // shows; sfav:ID, a favorite; salign:0, sounds placed by their start; sfolder:PATH, a folder of sounds; sound:ID places
+                // that sound at the cursor.
+                "sounds" => self.st.show_tab(Tab::Sounds),
+                "sfind" => self.st.sounds.set_search(v),
+                "scat" => self.st.sounds.set_filter(v),
+                "sfav" => self.st.sounds.favorite(v),
+                "salign" => self.st.sounds.set_align(v != "0"),
+                "sfolder" => self.st.sounds.add_folder(PathBuf::from(v)),
+                "sound" => {
+                    if let Some(pick) = crate::sound_library::pick_of(v) {
+                        let at = self.st.cursor;
+                        crate::sound_library::place(&mut self.st, &pick, at, None);
+                    }
+                }
                 "props" => self.st.show_tab(Tab::Project),
                 "inspector" => self.st.show_tab(Tab::Properties),
                 "fx" => self.st.show_tab(Tab::Fx),
@@ -887,11 +911,13 @@ impl App {
         self.playback.stop();
         let library = std::mem::take(&mut self.st.library);
         let fx_library = std::mem::take(&mut self.st.fx_library);
+        let sounds = std::mem::take(&mut self.st.sounds);
         let fx_clipboard = std::mem::take(&mut self.st.fx_clipboard);
         let (tool, mode) = (self.st.tool, self.st.mode);
         self.st = State::new(doc);
         self.st.library = library;
         self.st.fx_library = fx_library;
+        self.st.sounds = sounds;
         self.st.fx_clipboard = fx_clipboard;
         (self.st.tool, self.st.mode) = (tool, mode);
         self.match_offer = None;
@@ -1117,6 +1143,7 @@ impl App {
         }
         // Playing: until its end, or until the timeline plays.
         if let (Some(a), Some((player, _))) = (&self.st.audition, &self.listener) {
+            self.st.sounds.heard = player.position().seconds();
             if self.playback.is_playing() || !player.is_playing() || player.position() >= a.until {
                 self.st.audition = None;
             }
@@ -1812,7 +1839,7 @@ impl eframe::App for App {
         self.timeline.file_drag = self.files.hover(&ctx).map(|d| file_drop::FileDrag { pos: scripted.or(d.pos), ..d });
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
         if !dropped.is_empty() {
-            let spot = scripted.or_else(|| file_drop::pointer(&ctx)).and_then(|p| self.timeline.drop_spot(&self.st.doc.project, p));
+            let spot = scripted.or_else(|| file_drop::pointer(&ctx)).and_then(|p| self.timeline.drop_spot(&self.st, p, self.st.snapping != ctx.input(|i| i.modifiers.shift)));
             self.import_files(dropped, &ctx, spot);
         }
         if let Some(paths) = self.st.import.take() {
@@ -1939,6 +1966,7 @@ impl eframe::App for App {
         crate::tracker::poll(&mut self.st, &ctx);
         crate::stabilize_ui::poll(&mut self.st, &ctx);
         crate::rhythm::poll(&mut self.st, &ctx);
+        crate::sound_library::poll(&mut self.st, &ctx);
         let revision = self.st.doc.revision();
         let project = self.project_arc();
         let rt = self.st.rt.clone();
@@ -2061,7 +2089,7 @@ impl Panels<'_> {
     fn show(&mut self, ui: &mut egui::Ui, tab: Tab) {
         let st = &mut *self.st;
         match tab {
-            Tab::Media | Tab::Effects | Tab::Transitions | Tab::AudioFx => panels::show(ui, st, tab),
+            Tab::Media | Tab::Effects | Tab::Transitions | Tab::AudioFx | Tab::Sounds => panels::show(ui, st, tab),
             Tab::Properties => inspector::show(ui, st),
             Tab::Mixer => self.mixer.show(ui, st),
             Tab::PanCrop => self.pancrop.panel(ui, st),
