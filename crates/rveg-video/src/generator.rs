@@ -12,7 +12,7 @@ use rveg_core::{FrameRate, ParamSpec, Params, PluginInfo, Time};
 
 use crate::draw::{fill_circle, fill_rect, stroke_circle, stroke_line};
 use crate::text::{draw_text, text_height, text_width};
-use crate::{Frame, Rgba};
+use crate::{Frame, Picture, Rgba};
 
 pub trait VideoSource: Debug + Send + Sync {
     /// Native size in pixels.
@@ -33,6 +33,16 @@ pub trait VideoSource: Debug + Send + Sync {
     fn frame_for(&self, index: i64, size: (u32, u32), copy: bool) -> Frame {
         let _ = (size, copy);
         self.frame(index)
+    }
+    /// [`VideoSource::frame_for`], still as the file keeps it when the engine that renders can do the
+    /// rest: lighter, and faster to come by.
+    fn picture_for(&self, index: i64, size: (u32, u32), copy: bool) -> Picture {
+        Picture::Rgb(self.frame_for(index, size, copy))
+    }
+    /// Size of the frames read for `size`: native, or a whole fraction of it.
+    fn read_size(&self, size: (u32, u32)) -> (u32, u32) {
+        let _ = size;
+        self.size()
     }
     /// Size of the light copy of this video (a proxy), if it has one: any of its frames is read in
     /// no time.

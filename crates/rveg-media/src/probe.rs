@@ -5,6 +5,7 @@ use std::process::Stdio;
 
 use rveg_core::i18n::tr;
 use rveg_core::{FrameRate, Time};
+use rveg_video::yuv::{Layout, Matrix};
 use serde_json::Value;
 
 use crate::tools::{NO_FFMPEG, command, first_error, tools};
@@ -23,6 +24,10 @@ pub struct VideoInfo {
     pub transfer: String,
         /// Declared primaries (`color_primaries`: "bt2020"…).
     pub primaries: String,
+    /// Declared Y'CbCr matrix (`color_space`: "bt709"…).
+    pub matrix: String,
+    /// Samples declared over the full range (`color_range`: "pc").
+    pub full_range: bool,
         /// Decoded pixel format (`pix_fmt`: "yuv420p10le"…).
     pub pix_fmt: String,
         /// Declared bits per component (0: unknown).
@@ -54,6 +59,36 @@ impl VideoInfo {
             c[c.len() - n..].parse::<u32>().unwrap_or(0)
         });
         self.bits > 8 || (9..=64).contains(&bits) || ["p21", "p41", "y21", "xv3", "v210", "x2rgb10", "x2bgr10"].iter().any(|k| f.starts_with(k))
+    }
+
+    /// How the samples of the file are laid out, for the formats the engine turns into RGB itself
+    /// (nearly all videos); `None`: FFmpeg does it (RGB, transparency, rare layouts).
+    pub fn layout(&self) -> Option<Layout> {
+        let f = self.pix_fmt.as_str();
+        let (name, bits) = match f {
+            "nv12" => ("yuv420p", 8),
+            "p010le" => ("yuv420p", 10),
+            _ => match f.strip_suffix("10le").map(|n| (n, 10)).or_else(|| f.strip_suffix("12le").map(|n| (n, 12))) {
+                Some(deep) => deep,
+                None => (f, 8),
+            },
+        };
+        let (across, down) = match name {
+            "yuv420p" | "yuvj420p" => (2, 2),
+            "yuv422p" | "yuvj422p" => (2, 1),
+            "yuv444p" | "yuvj444p" => (1, 1),
+            _ => return None,
+        };
+        // Without a declared matrix, that of standard definition, as FFmpeg does.
+        let matrix = match self.matrix.as_str() {
+            "bt709" => Matrix::Bt709,
+            "bt2020nc" | "bt2020c" => Matrix::Bt2020,
+            "fcc" => Matrix::Fcc,
+            "smpte240m" => Matrix::Smpte240,
+            "" | "unknown" | "reserved" | "smpte170m" | "bt470bg" => Matrix::Bt601,
+            _ => return None,
+        };
+        Some(Layout { across, down, bits, matrix, full: self.full_range || name.starts_with("yuvj") })
     }
 
         /// The format carries transparency.
@@ -174,6 +209,8 @@ pub(crate) fn parse(v: &Value) -> Result<MediaInfo, String> {
                 codec,
                 transfer: s["color_transfer"].as_str().unwrap_or("").to_owned(),
                 primaries: s["color_primaries"].as_str().unwrap_or("").to_owned(),
+                matrix: s["color_space"].as_str().unwrap_or("").to_owned(),
+                full_range: s["color_range"] == "pc",
                 pix_fmt: s["pix_fmt"].as_str().unwrap_or("").to_owned(),
                 bits: num(&s["bits_per_raw_sample"]).unwrap_or(0.0) as u32,
             }

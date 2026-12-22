@@ -7,6 +7,7 @@
 //! - every format FFmpeg can read (MP4, MOV, MKV, AVCHD, images, MP3, FLAC…).
 
 mod audio;
+pub mod cards;
 mod encode;
 mod jpeg;
 mod probe;
@@ -23,6 +24,7 @@ use rveg_core::FrameRate;
 use rveg_video::VideoSource;
 
 pub use audio::decode_audio;
+pub use cards::Device;
 pub use encode::{EncodeOptions, Encoder, NO_HDR_H264, VideoCodec};
 pub use probe::{AudioInfo, MediaInfo, VideoInfo, probe};
 pub use proxy::Proxy;
@@ -115,7 +117,7 @@ mod tests {
         let mut enc = Encoder::start(&ours, 64, 48, FrameRate::FPS_25, None, &EncodeOptions { crf: 0, ..Default::default() }).unwrap();
         for n in 0..60 {
             let g = (16.0 + 3.0 * n as f32) / 255.0;
-            enc.write(&Frame::filled(64, 48, Rgba::rgb(g, g, g))).unwrap();
+            enc.write_frame(&Frame::filled(64, 48, Rgba::rgb(g, g, g))).unwrap();
         }
         enc.finish().unwrap();
         check_every_seek(&ours, 60);
@@ -134,7 +136,7 @@ mod tests {
         let mut enc = Encoder::start(&ours, 64, 48, FrameRate::new(1000, 1), None, &EncodeOptions { crf: 0, ..Default::default() }).unwrap();
         for n in 0..60 {
             let g = (16.0 + 3.0 * n as f32) / 255.0;
-            enc.write(&Frame::filled(64, 48, Rgba::rgb(g, g, g))).unwrap();
+            enc.write_frame(&Frame::filled(64, 48, Rgba::rgb(g, g, g))).unwrap();
         }
         enc.finish().unwrap();
         assert_eq!(probe(&ours).unwrap().video.unwrap().frame_rate, FrameRate::new(1000, 1));
@@ -234,6 +236,51 @@ mod tests {
         }
     }
 
+    /// Every layout of samples the engine turns into RGB itself gives the colors FFmpeg would.
+    #[test]
+    fn the_samples_of_a_file_give_its_colors() {
+        let Some(d) = dir() else { return };
+        let t = tools().unwrap();
+        for (pix, tags, encoder) in [
+            ("yuv420p", "", "ffv1"),
+            ("yuv420p", "bt709", "ffv1"),
+            ("yuv420p", "bt2020nc", "ffv1"),
+            ("yuv422p", "bt709", "ffv1"),
+            ("yuv444p", "smpte170m", "ffv1"),
+            ("yuv420p10le", "bt2020nc", "ffv1"),
+            ("yuv422p10le", "bt709", "ffv1"),
+            ("yuv444p12le", "bt709", "ffv1"),
+            ("yuvj420p", "bt709", "libx264"),
+        ] {
+            let name = format!("echantillons-{pix}-{tags}");
+            let path = d.join(format!("{name}.mkv"));
+            let range = if pix.starts_with("yuvj") { "pc" } else { "tv" };
+            let matrix = if tags.is_empty() { "bt601" } else { tags.trim_end_matches("nc") };
+            let mut filter = format!("scale=out_color_matrix={matrix}:out_range={range},format={pix}");
+            if !tags.is_empty() {
+                filter += &format!(",setparams=colorspace={tags}:range={range}");
+            }
+            ffmpeg(&["-f", "lavfi", "-i", PICTURE, "-frames:v", "12", "-vf", &filter, "-c:v", encoder, "-qp", "0", path.to_str().unwrap()]);
+            let info = probe(&path).unwrap().video.unwrap();
+            let layout = info.layout().unwrap_or_else(|| panic!("{name}: read through FFmpeg, {info:?}"));
+            assert_eq!((layout.full, layout.bits), (range == "pc", if pix.contains("10") { 10 } else if pix.contains("12") { 12 } else { 8 }), "{name}");
+            let info_bits = layout.bits;
+            let video = FfmpegVideo::new(&path, info);
+            let ours = video.frame(7);
+            // FFmpeg's own, over 8 or 10 bits: it darkens what it turns into 16.
+            let deep = info_bits > 8;
+            let out = tools::command(&t.ffmpeg).args(["-v", "error", "-i"]).arg(&path).args(["-vf", "select=eq(n\\,7),scale=flags=bicubic+accurate_rnd+full_chroma_int", "-frames:v", "1", "-pix_fmt", if deep { "x2rgb10le" } else { "rgba" }, "-f", "rawvideo", "-"]).output().unwrap();
+            let theirs = if deep { Frame::from_x2rgb10(640, 360, &out.stdout) } else { Frame::from_rgba8(640, 360, &out.stdout) };
+            let (most, mean) = difference(&theirs, &ours);
+            assert!(most < 0.02 && mean < 0.003 && shift(&theirs, &ours) < HALF, "{name}: {most} at most, {mean} on average, {} shifted", shift(&theirs, &ours));
+            // Read smaller, the same picture smaller.
+            let small = video.frame_for(9, (320, 180), false);
+            assert_eq!(small.size(), (320, 180));
+            let (most, mean) = difference(&small, &video.frame(9).downscale(320, 180));
+            assert!(most < 0.03 && mean < 0.005, "{name}, reduced: {most} at most, {mean} on average");
+        }
+    }
+
     #[test]
     fn images_keep_their_exact_colors() {
         let Some(d) = dir() else { return };
@@ -270,15 +317,15 @@ mod tests {
             proxy.frame(k * 7919 % n).unwrap();
         }
         println!("proxy, frames in any order, one thread: {:.1} ms", ms(t) / 60.0);
-        let video = FfmpegVideo::new(&path, info);
-        let half = (video.info().width / 2, video.info().height / 2);
-        for (name, size) in [("full size", (video.info().width, video.info().height)), ("reduced", half)] {
+        let (whole, half) = ((info.width, info.height), (info.width / 2, info.height / 2));
+        for (name, size) in [("full size", whole), ("reduced", half)] {
+            let video = FfmpegVideo::new(&path, info.clone());
             let t = Instant::now();
-            video.frame_for(n / 2, size, false);
+            video.picture_for(n / 2, size, false);
             let jump = ms(t);
             let t = Instant::now();
             for k in 1..=60 {
-                video.frame_for(n / 2 + k, size, false);
+                video.picture_for(n / 2 + k, size, false);
             }
             println!("original, {name}: jump {jump:.0} ms, then {:.1} ms per frame", ms(t) / 60.0);
         }
@@ -354,7 +401,7 @@ mod tests {
 
     #[test]
     fn proxies_are_for_videos_that_need_them() {
-        let info = |w, h, fps, codec: &str| VideoInfo { width: w, height: h, frame_rate: FrameRate::new(fps, 1), duration: Some(Time::from_seconds(10.0)), still: false, codec: codec.into(), transfer: String::new(), primaries: String::new(), pix_fmt: "yuv420p".into(), bits: 8 };
+        let info = |w, h, fps, codec: &str| VideoInfo { width: w, height: h, frame_rate: FrameRate::new(fps, 1), duration: Some(Time::from_seconds(10.0)), still: false, codec: codec.into(), transfer: String::new(), primaries: String::new(), matrix: String::new(), full_range: false, pix_fmt: "yuv420p".into(), bits: 8 };
         for (i, size, heavy) in [
             (info(3840, 2160, 30, "h264"), (1920, 1080), true),
             (info(2160, 3840, 30, "h264"), (1080, 1920), true),
@@ -433,7 +480,7 @@ mod tests {
             let mut enc = Encoder::start(&path, w, h, FrameRate::FPS_30, Some((&audio, 48_000)), &opts).unwrap();
             for n in 0..30 {
                 let g = (16.0 + 6.0 * n as f32) / 255.0;
-                enc.write(&Frame::filled(w, h, Rgba::rgb(g, g, g))).unwrap();
+                enc.write_frame(&Frame::filled(w, h, Rgba::rgb(g, g, g))).unwrap();
             }
             enc.finish().unwrap();
             let info = probe(&path).unwrap();
@@ -447,5 +494,81 @@ mod tests {
             let back = open(&path, 48_000, 2, FrameRate::FPS_30).unwrap().audio.unwrap();
             assert!((back.duration().unwrap() - Time::from_seconds(1.0)).seconds().abs() < 0.05);
         }
+    }
+
+    /// A picture that moves, with colors apart: what an encoder must give back.
+    fn moving(w: u32, h: u32, n: i64) -> Frame {
+        let mut f = Frame::new(w, h);
+        for y in 0..h {
+            for x in 0..w {
+                let (u, v) = ((x as f32 + 6.0 * n as f32) / 90.0, y as f32 / 70.0);
+                f.set(x, y, Rgba::rgb(0.45 + 0.25 * u.sin(), 0.45 + 0.25 * v.cos(), 0.45 + 0.2 * (u + v).sin()));
+            }
+        }
+        f
+    }
+
+    #[test]
+    fn every_encoder_here_gives_the_picture_back() {
+        use rveg_video::color::{Hdr, HdrTransfer};
+        let Some(d) = dir() else { return };
+        let (w, h) = (641, 361);
+        let pq = Hdr { transfer: HdrTransfer::Pq, peak: 1000.0 };
+        let check = &|codec: VideoCodec, hdr: Option<Hdr>, maker: cards::Maker| {
+            let what = format!("{codec:?} {:?} hdr {}", maker.device(), hdr.is_some());
+            let path = d.join(format!("card-{codec:?}-{:?}-{}.{}", maker.device(), hdr.is_some(), codec.extension()));
+            let mut enc = Encoder::start_with(maker, &path, w, h, FrameRate::FPS_30, None, &EncodeOptions { codec, hdr, ..Default::default() }).unwrap();
+            for n in 0..20 {
+                enc.write_frame(&moving(w, h, n)).unwrap();
+            }
+            enc.finish().unwrap_or_else(|e| panic!("{what}: {e}"));
+            let v = probe(&path).unwrap().video.unwrap();
+            // Even sizes, where the colors are halved.
+            assert_eq!((v.width, v.height, v.frame_count()), (642, if codec == VideoCodec::ProRes { 361 } else { 362 }, 20), "{what}");
+            assert_eq!(v.deep(), hdr.is_some() || matches!(codec, VideoCodec::Av1 | VideoCodec::ProRes), "{what}");
+            let tags = if hdr.is_some() { ("smpte2084", "bt2020") } else { ("bt709", "bt709") };
+            assert_eq!((v.transfer.as_str(), v.primaries.as_str(), v.full_range), (tags.0, tags.1, false), "{what}");
+            let film = FfmpegVideo::new(&path, v);
+            for n in [0, 7, 19] {
+                let (got, want) = (film.frame(n), moving(w, h, n));
+                let mut off = 0.0;
+                for (y, x) in (0..h).flat_map(|y| (0..w).map(move |x| (y, x))) {
+                    let (a, b) = (got.get(x, y), want.get(x, y));
+                    // The file holds the HDR signal; the project it returns to decodes it.
+                    let b = hdr.map_or([b.r, b.g, b.b], |h| h.encode([b.r, b.g, b.b]));
+                    off += (a.r - b[0]).abs() + (a.g - b[1]).abs() + (a.b - b[2]).abs();
+                }
+                let off = off / (3 * w * h) as f32;
+                assert!(off < 0.006, "{what}, frame {n}: {off} off on average");
+            }
+            what
+        };
+        let tested: Vec<String> = std::thread::scope(|s| {
+            let all = VideoCodec::ALL.map(|codec| {
+                s.spawn(move || {
+                    let outputs = [None, Some(pq)].into_iter().filter(|h| h.is_none() || codec.supports_hdr());
+                    outputs.flat_map(|hdr| cards::encoders(codec, hdr.is_some(), true).into_iter().map(move |m| check(codec, hdr, m))).collect::<Vec<_>>()
+                })
+            });
+            all.into_iter().flat_map(|t| t.join().expect("an encoder failed")).collect()
+        });
+        eprintln!("{}", tested.join("\n"));
+        assert!(tested.len() >= 4, "{tested:?}");
+    }
+
+    #[test]
+    fn lossless_keeps_every_sample() {
+        let Some(d) = dir() else { return };
+        let path = d.join("lossless.mp4");
+        let mut enc = Encoder::start(&path, 66, 50, FrameRate::FPS_30, None, &EncodeOptions { crf: 0, ..Default::default() }).unwrap();
+        let coded: Vec<Vec<u8>> = (0..5).map(|n| enc.coding().code(&moving(66, 50, n))).collect();
+        for c in &coded {
+            enc.write(c).unwrap();
+        }
+        assert!(enc.write(&coded[0][1..]).is_err(), "a frame cut short");
+        enc.finish().unwrap();
+        let t = tools().unwrap();
+        let back = tools::command(&t.ffmpeg).args(["-v", "error", "-i"]).arg(&path).args(["-pix_fmt", "nv12", "-f", "rawvideo", "-"]).output().unwrap().stdout;
+        assert!(back == coded.concat(), "{} bytes", back.len());
     }
 }

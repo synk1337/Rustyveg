@@ -23,7 +23,7 @@ use rveg_video::pancrop::{Bars, Fit, Placing, over_bars, render_trail};
 use rveg_video::secondary::MaskView;
 use rveg_video::flow::{Flow, flow_size};
 use rveg_video::transition::{CROSSFADE_ID, TransitionFx, interpolate, interpolate_along};
-use rveg_video::{CropRect, Frame, FxContext, Rgba, VideoFx, VideoSource};
+use rveg_video::{CropRect, Frame, FxContext, Picture, Planes, Rgba, VideoFx, VideoSource};
 
 use crate::model::{BlendMode, Id, Matte, MatteKind, Project, ProjectSettings, Resample, VideoEvent, VideoTrack};
 use rveg_video::blend;
@@ -88,6 +88,8 @@ impl Quality {
 pub enum Node {
         /// Ready-made frame (decoded source, velocity and resampling applied).
     Image(Frame),
+    /// Decoded source, still as its file keeps it: the engine turns it into RGB.
+    Planes(Planes),
     /// A frame of a single color (transparent: the "nothing" of a transition from or to black).
     Fill { width: u32, height: u32, color: Rgba },
         /// Area-average reduction (reduced-resolution preview).
@@ -141,6 +143,15 @@ pub enum Node {
     Split { before: Box<Node>, after: Box<Node>, x: u32 },
         /// Average of several times (motion blur).
     Average(Vec<Node>),
+}
+
+impl From<Picture> for Node {
+    fn from(p: Picture) -> Node {
+        match p {
+            Picture::Rgb(frame) => Node::Image(frame),
+            Picture::Yuv(planes) => Node::Planes(planes),
+        }
+    }
 }
 
 impl Node {
@@ -280,6 +291,27 @@ impl<'a> Ctx<'a> {
         };
         let needed = f64::from(sw) * f64::from(self.width) / shown.max(1.0);
         (self.copies == Copies::Any || f64::from(w) >= needed * 0.99).then_some((w, h))
+    }
+
+    /// The size the original is read at, at full quality: native, or the whole fraction of it that
+    /// still has a pixel for each one shown, at the closest of the Pan/Crop. A 4K clip in a Full HD
+    /// project is then read four times lighter, for the same picture: the framing averages those
+    /// pixels anyway. Effects that work on the source itself, with sizes in its pixels, get it whole.
+    fn read_size(&self, e: &VideoEvent, src: &dyn VideoSource) -> (u32, u32) {
+        let (sw, sh) = src.size();
+        if e.fx[..framed_from(self.rt, &e.fx)].iter().any(|r| r.enabled) {
+            return (sw, sh);
+        }
+        let s = &self.project.settings;
+        // Pixels of the output per pixel of the source.
+        let scale = |r: &CropRect, fit: Fit| fit.scales(r, f64::from(self.width), f64::from(self.height));
+        let (kx, ky) = match &e.pan_crop {
+            Some(pc) => pc.frame.keys().iter().map(|k| scale(&k.value, pc.fit())).fold((0.0, 0.0), |a: (f64, f64), b| (a.0.max(b.0.abs()), a.1.max(b.1.abs()))),
+            None => scale(&CropRect::fit(sw, sh, s.width as f64 / s.height as f64), Fit::KEEP),
+        };
+        // A hair less: a source framed from edge to edge falls a rounding away.
+        let needed = |source: u32, k: f64| (f64::from(source) * k * 0.999).ceil() as u32;
+        src.read_size((needed(sw, kx), needed(sh, ky)))
     }
 
         /// Mask view requested for this color grade.
@@ -570,22 +602,8 @@ pub struct FlowKey {
 }
 
 impl FlowKey {
-    fn of(a: &Frame, b: &Frame, width: u32, height: u32) -> FlowKey {
-        // FNV-1a over a 24 × 14 grid of pixels of both frames.
-        let mut print = 0xcbf2_9ce4_8422_2325u64;
-        for f in [a, b] {
-            let (w, h) = f.size();
-            print = (print ^ u64::from(w) << 32 ^ u64::from(h)).wrapping_mul(0x100_0000_01b3);
-            for j in 0..14 {
-                for i in 0..24 {
-                    let p = f.get((i * 2 + 1) * w / 48, (j * 2 + 1) * h / 28);
-                    for c in [p.r, p.g, p.b, p.a] {
-                        print = (print ^ u64::from(c.to_bits())).wrapping_mul(0x100_0000_01b3);
-                    }
-                }
-            }
-        }
-        FlowKey { print, width, height }
+    fn of(a: &Picture, b: &Picture, width: u32, height: u32) -> FlowKey {
+        FlowKey { print: b.print(a.print(0xcbf2_9ce4_8422_2325)), width, height }
     }
 }
 
@@ -778,19 +796,19 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
     // Reduced preview: the source is shrunk before the effects (much faster), and
     // pixel-based parameters such as the Pan/Crop frame are scaled the same way.
     let reduced = c.scale < 1.0 && sw > 4 && sh > 4;
-    let exact = if reduced { (((sw as f32 * c.scale).round() as u32).max(2), ((sh as f32 * c.scale).round() as u32).max(2)) } else { (sw, sh) };
+    let exact = if reduced { (((sw as f32 * c.scale).round() as u32).max(2), ((sh as f32 * c.scale).round() as u32).max(2)) } else { c.read_size(e, src.as_ref()) };
     let copy = c.copy_size(e, src.as_ref(), exact);
     let size = copy.unwrap_or(exact);
     let k = if size == (sw, sh) { 1.0 } else { size.0 as f64 / sw as f64 };
     let read = |i: i64| {
-        let Some(r) = c.reading else { return src.frame_for(i, size, copy.is_some()) };
+        let Some(r) = c.reading else { return src.picture_for(i, size, copy.is_some()) };
         let now = r.get();
         r.set(Reading { slow: now.slow || !src.at_hand(i, exact), copied: now.copied || copy.is_some() });
-        Frame::new(4, 4)
+        Picture::Rgb(Frame::new(4, 4))
     };
-    let shrink = |frame: Frame| {
-        let done = frame.size() == size;
-        let node = Node::Image(frame);
+    let shrink = |picture: Picture| {
+        let done = picture.size() == size;
+        let node = Node::from(picture);
         if done { node } else { Node::Downscale { input: node.boxed(), width: size.0, height: size.1 } }
     };
     let mut node = match pick(src.as_ref(), e, local) {
@@ -802,12 +820,10 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
             let key = FlowKey::of(&a, &b, size.0, size.1);
             Node::Between { a: shrink(a).boxed(), b: shrink(b).boxed(), progress: w, key }
         }
+        // The mix of both neighbors, on that engine too (a crossfade without a plug-in).
         Pick::Two(i0, i1, w) => {
-            let (mut a, mut b) = (read(i0), read(i1));
-            if a.size() != b.size() {
-                (a, b) = (a.downscale(size.0, size.1), b.downscale(size.0, size.1));
-            }
-            shrink(a.lerp(&b, w))
+            let (a, b) = (shrink(read(i0)).boxed(), shrink(read(i1)).boxed());
+            Node::Transition { a, b, fx: None, params: ParamValues::default(), progress: w, ctx: c.fx(local, k as f32) }
         }
     };
     if let Some(inverse) = stabilization(src.as_ref(), e, local) {
@@ -877,6 +893,7 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
     let run = |node: Node| run_in(node, below);
     match node {
         Node::Image(frame) => frame,
+        Node::Planes(planes) => planes.to_frame(),
         Node::Fill { width, height, color } => Frame::filled(width, height, color),
         Node::Downscale { input, width, height } => run(*input).downscale(width, height),
         Node::Grade { input, op, view } => {

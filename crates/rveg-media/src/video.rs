@@ -24,7 +24,8 @@ use std::sync::{Arc, Mutex, RwLock};
 
 use rveg_core::i18n::tr;
 use rveg_core::{FrameRate, Time};
-use rveg_video::{Frame, VideoSource};
+use rveg_video::yuv::Layout;
+use rveg_video::{Frame, Picture, Planes, VideoSource};
 
 use crate::probe::VideoInfo;
 use crate::proxy::Proxy;
@@ -117,21 +118,32 @@ struct State {
     spawns: u32,
 }
 
-/// Pixels requested from FFmpeg: 8 bits, or 10 bits packed into 32 (same bit rate, no
-/// transparency), or 16 bits with transparency.
+/// Pixels requested from FFmpeg: the samples of the file as they are, whenever the engine can turn
+/// them into RGB itself (FFmpeg takes several times longer over it than over decoding), otherwise
+/// 8 bits, or 10 bits packed into 32 (same bit rate, no transparency), or 16 bits with transparency.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pixels {
     Rgba8,
     Rgb10,
     Rgba16,
+    Yuv(Layout),
 }
 
 impl Pixels {
     fn of(info: &VideoInfo) -> Pixels {
-        match (info.deep(), info.has_alpha()) {
-            (false, _) => Pixels::Rgba8,
-            (true, false) => Pixels::Rgb10,
-            (true, true) => Pixels::Rgba16,
+        match (info.layout(), info.deep(), info.has_alpha()) {
+            (Some(layout), ..) => Pixels::Yuv(layout),
+            (_, false, _) => Pixels::Rgba8,
+            (_, true, false) => Pixels::Rgb10,
+            (_, true, true) => Pixels::Rgba16,
+        }
+    }
+
+    /// Those of a frame reduced `by` times: its chroma, reduced less, is then full size.
+    fn reduced(self, by: u32) -> Pixels {
+        match self {
+            Pixels::Yuv(layout) if by > 1 => Pixels::Yuv(Layout { across: 1, down: 1, ..layout }),
+            pixels => pixels,
         }
     }
 
@@ -140,21 +152,36 @@ impl Pixels {
             Pixels::Rgba8 => "rgba",
             Pixels::Rgb10 => "x2rgb10le",
             Pixels::Rgba16 => "rgba64le",
+            Pixels::Yuv(l) => match (l.across, l.down, l.bits) {
+                (2, 2, 8) => "yuv420p",
+                (2, 1, 8) => "yuv422p",
+                (_, _, 8) => "yuv444p",
+                (2, 2, 10) => "yuv420p10le",
+                (2, 1, 10) => "yuv422p10le",
+                (_, _, 10) => "yuv444p10le",
+                (2, 2, _) => "yuv420p12le",
+                (2, 1, _) => "yuv422p12le",
+                _ => "yuv444p12le",
+            },
         }
     }
 
-    fn bytes(self) -> usize {
+    /// Bytes of a frame.
+    fn bytes(self, width: u32, height: u32) -> usize {
+        let pixels = width as usize * height as usize;
         match self {
-            Pixels::Rgba8 | Pixels::Rgb10 => 4,
-            Pixels::Rgba16 => 8,
+            Pixels::Rgba8 | Pixels::Rgb10 => pixels * 4,
+            Pixels::Rgba16 => pixels * 8,
+            Pixels::Yuv(layout) => layout.bytes(width, height),
         }
     }
 
-    fn frame(self, width: u32, height: u32, data: &[u8]) -> Frame {
+    fn picture(self, width: u32, height: u32, data: &Arc<Vec<u8>>) -> Picture {
         match self {
-            Pixels::Rgba8 => Frame::from_rgba8(width, height, data),
-            Pixels::Rgb10 => Frame::from_x2rgb10(width, height, data),
-            Pixels::Rgba16 => Frame::from_rgba16(width, height, data),
+            Pixels::Rgba8 => Picture::Rgb(Frame::from_rgba8(width, height, data)),
+            Pixels::Rgb10 => Picture::Rgb(Frame::from_x2rgb10(width, height, data)),
+            Pixels::Rgba16 => Picture::Rgb(Frame::from_rgba16(width, height, data)),
+            Pixels::Yuv(layout) => Picture::Yuv(Planes::new(width, height, layout, data.clone())),
         }
     }
 }
@@ -219,13 +246,13 @@ impl FfmpegVideo {
         if self.pixels == Pixels::Rgba16 || self.info.has_alpha() { 1 } else { [8, 4, 2].into_iter().find(|by| fits(*by)).unwrap_or(1) }
     }
 
-    fn decoded(&self, n: i64, by: u32) -> Frame {
-        match self.rgba(n, by) {
+    fn decoded(&self, n: i64, by: u32) -> Picture {
+        match self.data(n, by) {
             Some((data, by)) => {
                 let (w, h) = self.reduced(by);
-                self.pixels.frame(w, h, &data)
+                self.pixels.reduced(by).picture(w, h, &data)
             }
-            None => Frame::new(self.info.width, self.info.height),
+            None => Picture::Rgb(Frame::new(self.info.width, self.info.height)),
         }
     }
 
@@ -248,14 +275,15 @@ impl FfmpegVideo {
         if by > 1 {
             let (w, h) = self.reduced(by);
             filter += &format!(",scale={w}:{h}:flags=area+{EXACT}");
-        } else {
+        } else if !matches!(self.pixels, Pixels::Yuv(_)) {
             filter += &format!(",scale=flags=bicubic+{EXACT}");
         }
+        let pixels = self.pixels.reduced(by);
         cmd.arg("-i")
             .arg(&self.path)
             .args(["-map", "0:v:0", "-an", "-sn", "-dn"])
             .args(["-vf", &filter])
-            .args(["-pix_fmt", self.pixels.ffmpeg(), "-f", "rawvideo", "-"])
+            .args(["-pix_fmt", pixels.ffmpeg(), "-f", "rawvideo", "-"])
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         let mut child = cmd.spawn().map_err(|e| format!("ffmpeg: {e}"))?;
@@ -265,7 +293,7 @@ impl FfmpegVideo {
 
     /// Pixels of frame `n` (already clamped) reduced `by` times, or less if it was already
     /// decoded: with the reduction found.
-    fn rgba(&self, n: i64, by: u32) -> Option<(Arc<Vec<u8>>, u32)> {
+    fn data(&self, n: i64, by: u32) -> Option<(Arc<Vec<u8>>, u32)> {
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let n = st.end.map_or(n, |end| n.min(end));
         if let Some(kept) = st.kept(n, by) {
@@ -298,7 +326,7 @@ impl FfmpegVideo {
         };
         decoder.used = clock;
         let (w, h) = self.reduced(by);
-        let size = w as usize * h as usize * self.pixels.bytes();
+        let size = self.pixels.reduced(by).bytes(w, h);
         loop {
             let mut buf = vec![0u8; size];
             match decoder.out.read_exact(&mut buf) {
@@ -323,7 +351,7 @@ impl FfmpegVideo {
                     let end = st.end.map_or(last, |e| e.min(last));
                     st.end = Some(end);
                     drop(st);
-                    return self.rgba(end, by);
+                    return self.data(end, by);
                 }
             }
         }
@@ -348,13 +376,24 @@ impl VideoSource for FfmpegVideo {
     }
 
     fn frame(&self, index: i64) -> Frame {
-        self.decoded(index.clamp(0, self.frames - 1), 1)
+        self.decoded(index.clamp(0, self.frames - 1), 1).into_frame()
     }
 
     fn frame_for(&self, index: i64, size: (u32, u32), copy: bool) -> Frame {
+        self.picture_for(index, size, copy).into_frame()
+    }
+
+    fn picture_for(&self, index: i64, size: (u32, u32), copy: bool) -> Picture {
         let n = index.clamp(0, self.frames - 1);
         let copied = self.proxy().filter(|p| copy && p.size().0 >= size.0 && p.size().1 >= size.1).and_then(|p| p.frame(n));
-        copied.unwrap_or_else(|| self.decoded(n, self.reduction(size)))
+        copied.map_or_else(|| self.decoded(n, self.reduction(size)), Picture::Rgb)
+    }
+
+    fn read_size(&self, size: (u32, u32)) -> (u32, u32) {
+        // Whole pixels only: half a pixel left over would shift the framing.
+        let (w, h) = self.size();
+        let by = self.reduction(size);
+        if w % by == 0 && h % by == 0 { (w / by, h / by) } else { (w, h) }
     }
 
     fn copy_size(&self) -> Option<(u32, u32)> {
@@ -380,7 +419,7 @@ impl VideoSource for FfmpegVideo {
         let cached = self.state.try_lock().ok().and_then(|st| st.kept(n, u32::MAX));
         if let Some((data, by)) = cached {
             let (w, h) = self.reduced(by);
-            return self.pixels.frame(w, h, &data).downscale(width, height);
+            return self.pixels.reduced(by).picture(w, h, &data).into_frame().downscale(width, height);
         }
         // Otherwise, a separate decode, shrunk by FFmpeg: playback is not disturbed.
         let Some(tools) = tools() else { return Frame::new(width, height) };
@@ -423,11 +462,11 @@ impl StillImage {
             .stderr(Stdio::piped())
             .output()
             .map_err(|e| format!("ffmpeg: {e}"))?;
-        let expected = info.width as usize * info.height as usize * pixels.bytes();
+        let expected = pixels.bytes(info.width, info.height);
         if !out.status.success() || out.stdout.len() != expected {
             return Err(rveg_core::tr!("unreadable image ({error})", error = first_error(&out.stderr)));
         }
-        Ok(StillImage { frame: pixels.frame(info.width, info.height, &out.stdout), rate })
+        Ok(StillImage { frame: pixels.picture(info.width, info.height, &Arc::new(out.stdout)).into_frame(), rate })
     }
 }
 

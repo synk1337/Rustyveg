@@ -700,6 +700,14 @@ impl Hdr {
         }
     }
 
+    /// What [`Hdr::encode`] computes with, for the graphics card (`yuv_out`): the matrix from a linear
+    /// image color to cd/m² in Rec.2020, the peak, the HLG gamma.
+    pub(crate) fn params(&self) -> Vec<f32> {
+        let mut p: Vec<f32> = REC709_TO_2020.iter().flatten().map(|v| v * REFERENCE_WHITE).collect();
+        p.extend([self.peak, self.hlg_gamma()]);
+        p
+    }
+
     /// Output signal → image color (inverse of [`Hdr::encode`] below the peak).
     pub fn decode(&self, s: [f32; 3]) -> [f32; 3] {
         let nits = match self.transfer {
@@ -712,24 +720,6 @@ impl Hdr {
             }
         };
         mul3(&REC2020_TO_709, nits.map(|v| v / REFERENCE_WHITE)).map(display_encode)
-    }
-
-    /// Whole image → 16-bit little-endian RGB (`rgb48le`) for the encoder, composited over black;
-    /// shared between the cores.
-    pub fn rgb48(&self, frame: &Frame) -> Vec<u8> {
-        let pixels = frame.pixels();
-        let mut out = vec![0u8; pixels.len() * 6];
-        par_chunks(&mut out, 6, |start, chunk| {
-            for (i, px) in chunk.chunks_exact_mut(6).enumerate() {
-                let p = pixels[start / 6 + i];
-                let s = self.encode([p.r, p.g, p.b]);
-                for (k, v) in s.into_iter().enumerate() {
-                    let q = (v.clamp(0.0, 1.0) * 65535.0 + 0.5) as u16;
-                    px[2 * k..2 * k + 2].copy_from_slice(&q.to_le_bytes());
-                }
-            }
-        });
-        out
     }
 
     /// Preview on an SDR screen: highlights beyond 0.75 × the reference white are gently brought
@@ -1946,12 +1936,6 @@ mod tests {
         let c = h.to_sdr([1.6, 1.2, 0.8]).map(display_decode);
         let src = [1.6f32, 1.2, 0.8].map(display_decode);
         assert!((c[1] / c[0] - src[1] / src[0]).abs() < 1e-3);
-        // Whole image in 16 bits: PQ reference white = 0.5807 × 65535.
-        let f = Frame::filled(4, 2, Rgba::WHITE);
-        let bytes = h.rgb48(&f);
-        assert_eq!(bytes.len(), 4 * 2 * 6);
-        let v = u16::from_le_bytes([bytes[6], bytes[7]]) as f32 / 65535.0;
-        assert!((v - 0.5807).abs() < 1e-3, "{v}");
     }
 
     #[test]

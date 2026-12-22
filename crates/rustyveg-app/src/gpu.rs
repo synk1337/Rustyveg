@@ -28,6 +28,7 @@ use rveg_video::color::Hdr;
 use rveg_video::flow::Flow;
 use rveg_video::gpu::{self as wg, FxKernel, K, PARAMS};
 use rveg_video::transition::Side;
+use rveg_video::yuv::{Coding, Planes};
 use rveg_video::{Bars, CropRect, Fit, Frame, Placing, Rgba, Transition};
 
 /// Frame for the screen and, in HDR, its signal (see [`crate::preview`]).
@@ -172,8 +173,12 @@ pub struct Gpu {
     pub software: bool,
     layout: wgpu::BindGroupLayout,
     display_layout: wgpu::BindGroupLayout,
+    samples_layout: wgpu::BindGroupLayout,
     pipes: Vec<(&'static str, wgpu::ComputePipeline)>,
     display: wgpu::ComputePipeline,
+    /// The two ends: decoded samples to pixels, pixels to the samples of the encoders.
+    yuv_in: wgpu::ComputePipeline,
+    yuv_out: wgpu::ComputePipeline,
     dummy: wgpu::Buffer,
     pool: Mutex<Vec<wgpu::Buffer>>,
     staging: Mutex<Vec<wgpu::Buffer>>,
@@ -310,12 +315,17 @@ impl Gpu {
             label: Some("display"),
             entries: &[storage(0, true), storage(2, false), uniform(3), storage(4, true)],
         });
+        let samples_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("samples"),
+            entries: &[storage(0, true), storage(2, false), uniform(3)],
+        });
         let pipeline_layout = |l: &wgpu::BindGroupLayout| device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(l)], immediate_size: 0 });
         let module = |label: &str, src: String| device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(label), source: wgpu::ShaderSource::Wgsl(src.into()) });
         let kernels = module("passes", format!("{}\n{}", wg::PRELUDE, wg::KERNELS));
         let grade = module("grade", format!("{}\n{}", wg::PRELUDE, wg::GRADE));
         let display = module("display", wg::DISPLAY.to_owned());
-        let (main, disp) = (pipeline_layout(&layout), pipeline_layout(&display_layout));
+        let (yuv_in, yuv_out) = (module("yuv_in", wg::YUV_IN.to_owned()), module("yuv_out", wg::YUV_OUT.to_owned()));
+        let (main, disp, ends) = (pipeline_layout(&layout), pipeline_layout(&display_layout), pipeline_layout(&samples_layout));
         if let Some(e) = block_on(scope.pop()) {
             return Err(tr!("shaders rejected by {name}: {error}", name = info.name, error = e));
         }
@@ -333,8 +343,9 @@ impl Gpu {
             });
             (entry, pipeline, block_on(scope.pop()))
         };
-        // The display pass last.
-        let jobs: Vec<_> = KERNELS.iter().map(|e| (*e, &kernels, &main)).chain([("grade", &grade, &main), ("display", &display, &disp)]).collect();
+        // Those with a layout of their own last.
+        let own = [("display", &display, &disp), ("yuv_in", &yuv_in, &ends), ("yuv_out", &yuv_out, &ends)];
+        let jobs: Vec<_> = KERNELS.iter().map(|e| (*e, &kernels, &main)).chain([("grade", &grade, &main)]).chain(own).collect();
         let built: Vec<_> = std::thread::scope(|s| {
             let threads: Vec<_> = jobs.iter().map(|&job| std::thread::Builder::new().name("gpu-shaders".into()).stack_size(8 << 20).spawn_scoped(s, move || compile(job))).collect();
             // A thread that could not start: its pipeline is compiled here.
@@ -344,7 +355,8 @@ impl Gpu {
             return Err(tr!("shaders rejected by {name}: {error}", name = info.name, error = e));
         }
         let mut pipes: Vec<(&'static str, wgpu::ComputePipeline)> = built.into_iter().map(|(entry, p, _)| (entry, p)).collect();
-        let (_, display) = pipes.pop().expect("the display pass");
+        let mut last = || pipes.pop().expect("a pass of its own").1;
+        let (yuv_out, yuv_in, display) = (last(), last(), last());
         let dummy = device.create_buffer(&wgpu::BufferDescriptor { label: Some("empty"), size: 16, usage: wgpu::BufferUsages::STORAGE, mapped_at_creation: false });
         let name = format!("{} · {:?}", info.name, info.backend);
         let max_binding = limits.max_storage_buffer_binding_size.min(limits.max_buffer_size);
@@ -357,6 +369,9 @@ impl Gpu {
             display_layout,
             pipes,
             display,
+            samples_layout,
+            yuv_in,
+            yuv_out,
             dummy,
             pool: Mutex::new(Vec::new()),
             staging: Mutex::new(Vec::new()),
@@ -374,6 +389,7 @@ impl Gpu {
     }
 
     /// Renders a graph to a float frame (export, tests).
+    #[cfg(test)]
     pub fn render(&self, node: Node) -> Result<Frame, String> {
         let (w, h, data) = self.frame(node, |x, img| {
             let (w, h) = (img.w, img.h);
@@ -400,6 +416,22 @@ impl Gpu {
         })?;
         let image = |data: Vec<u8>| egui::ColorImage::from_rgba_premultiplied(size, &data[..size[0] * size[1] * 4]);
         Ok((image(shown), signal.map(image)))
+    }
+
+    /// Renders a graph to the samples an encoder takes: converted here, a frame weighs a tenth of its
+    /// floating-point pixels to read back.
+    pub fn render_coded(&self, node: Node, coding: &Coding) -> Result<Vec<u8>, String> {
+        self.frame(node, |x, img| {
+            let bytes = coding.bytes(img.w, img.h);
+            let words = (bytes as u64).next_multiple_of(4);
+            let out = x.gpu.take(words.max(16));
+            x.samples(&x.gpu.yuv_out, &img.buf, &out, &coding.params(img.w, img.h), (1024, (words / 4).div_ceil(1024) as u32));
+            let mut data = x.read(&out, words.max(16))?;
+            x.gpu.give([out]);
+            x.free(img);
+            data.truncate(bytes);
+            Ok(data)
+        })
     }
 
     /// One frame: its sources prepared, then a slot on the GPU to compute `node` and
@@ -507,6 +539,31 @@ impl Gpu {
     }
 }
 
+/// A source of a graph, as it goes to the graphics card.
+#[derive(Clone, Copy)]
+enum Source<'a> {
+    Frame(&'a Frame),
+    Planes(&'a Planes),
+}
+
+impl Source<'_> {
+    fn size(&self) -> (u32, u32) {
+        match self {
+            Source::Frame(f) => f.size(),
+            Source::Planes(p) => p.size(),
+        }
+    }
+
+    fn same(&self, other: &Source) -> bool {
+        match (self, other) {
+            (Source::Frame(a), Source::Frame(b)) => same(a, b),
+            // A frame of a video read twice comes from the memory of its decoder.
+            (Source::Planes(a), Source::Planes(b)) => a.size() == b.size() && a.layout() == b.layout() && Arc::ptr_eq(a.data(), b.data()),
+            _ => false,
+        }
+    }
+}
+
 /// Two identical frames? About a hundred pixels spread out are compared first: two different
 /// frames are discarded without comparing everything.
 fn same(a: &Frame, b: &Frame) -> bool {
@@ -548,11 +605,12 @@ struct Upload {
 
 impl Sources {
     /// The sources of `node`, and the frames to upload (one per distinct source).
-    fn find(node: &Node) -> (Sources, Vec<&Frame>) {
-        fn collect<'a>(node: &'a Node, out: &mut Vec<&'a Frame>, largest: &mut u64) {
-            let mut collect = |n, out: &mut Vec<&'a Frame>| collect(n, out, largest);
+    fn find(node: &Node) -> (Sources, Vec<Source<'_>>) {
+        fn collect<'a>(node: &'a Node, out: &mut Vec<Source<'a>>, largest: &mut u64) {
+            let mut collect = |n, out: &mut Vec<Source<'a>>| collect(n, out, largest);
             match node {
-                Node::Image(f) => out.push(f),
+                Node::Image(f) => out.push(Source::Frame(f)),
+                Node::Planes(p) => out.push(Source::Planes(p)),
                 Node::Fill { width, height, .. } => *largest = (*largest).max(image_bytes(*width, *height)),
                 Node::Downscale { input, width, height } | Node::Place { input, width, height, .. } => {
                     collect(input, out);
@@ -591,10 +649,10 @@ impl Sources {
         }
         let (mut frames, mut largest) = (Vec::new(), 0);
         collect(node, &mut frames, &mut largest);
-        let mut unique: Vec<(&Frame, usize)> = Vec::new();
+        let mut unique: Vec<(Source, usize)> = Vec::new();
         let order = frames
             .into_iter()
-            .map(|f| match unique.iter().position(|(u, _)| same(u, f)) {
+            .map(|f| match unique.iter().position(|(u, _)| u.same(&f)) {
                 Some(i) => {
                     unique[i].1 += 1;
                     i
@@ -605,7 +663,7 @@ impl Sources {
                 }
             })
             .collect();
-        let data: Vec<Upload> = unique.iter().map(|(f, uses)| Upload { w: f.width(), h: f.height(), uses: *uses, buf: None }).collect();
+        let data: Vec<Upload> = unique.iter().map(|(f, uses)| (f.size(), uses)).map(|((w, h), uses)| Upload { w, h, uses: *uses, buf: None }).collect();
         let sources: u64 = data.iter().map(|u| image_bytes(u.w, u.h)).sum();
         let largest = data.iter().map(|u| image_bytes(u.w, u.h)).fold(largest, u64::max);
         (Sources { order, next: 0, data, peak: sources + 5 * largest }, unique.into_iter().map(|(f, _)| f).collect())
@@ -664,8 +722,8 @@ impl Exec<'_> {
     }
 
     /// Graph source, already uploaded (shared if it comes back several times).
-    fn source(&mut self, frame: Frame) -> Result<Img, String> {
-        let Some(i) = self.sources.next() else { return self.upload(&frame) };
+    fn source(&mut self, frame: Source) -> Result<Img, String> {
+        let Some(i) = self.sources.next() else { return self.upload(frame) };
         let u = &mut self.sources.data[i];
         let found = match &u.buf {
             Some(buf) if (u.w, u.h) == frame.size() && u.uses > 1 => Some(Img { buf: buf.clone(), w: u.w, h: u.h, shared: true }),
@@ -674,24 +732,43 @@ impl Exec<'_> {
         };
         match found {
             Some(img) => Ok(img),
-            None => self.upload(&frame),
+            None => self.upload(frame),
         }
     }
 
-    fn upload(&mut self, frame: &Frame) -> Result<Img, String> {
+    fn upload(&mut self, frame: Source) -> Result<Img, String> {
         let (w, h) = frame.size();
         Ok(Img { buf: self.send(frame)?, w, h, shared: false })
     }
 
     /// Uploads a frame into a new buffer or one from the reserve: written into upload buffers,
-    /// then copied by the GPU before the following passes.
-    fn send(&mut self, frame: &Frame) -> Result<wgpu::Buffer, String> {
+    /// then copied by the GPU before the following passes. The samples of a decoded frame go up as
+    /// they are, and the graphics card makes the pixels.
+    fn send(&mut self, frame: Source) -> Result<wgpu::Buffer, String> {
         let (w, h) = frame.size();
         let bytes = image_bytes(w, h);
         if bytes > self.gpu.max_binding {
             return Err(format!("{w}×{h} image too large for the GPU"));
         }
         let buf = self.gpu.take(bytes);
+        let frame = match frame {
+            Source::Frame(f) => f,
+            Source::Planes(p) => {
+                let raw = self.gpu.take((p.data().len() as u64).next_multiple_of(4).max(16));
+                for (k, part) in p.data().chunks(STAGING as usize).enumerate() {
+                    // Copies go by 4 bytes: the last word may be only partly written.
+                    let n = (part.len() as u64).next_multiple_of(4);
+                    let staging = self.gpu.upload_buffer();
+                    staging.get_mapped_range_mut(..n).map_err(|e| e.to_string())?.slice(..part.len()).copy_from_slice(part);
+                    staging.unmap();
+                    self.enc.copy_buffer_to_buffer(&staging, 0, &raw, k as u64 * STAGING, n);
+                    self.staged.push(staging);
+                }
+                self.samples(&self.gpu.yuv_in, &raw, &buf, &p.params(), (w, h));
+                self.dead.push(raw);
+                return Ok(buf);
+            }
+        };
         const PIXELS: usize = STAGING as usize / 16;
         for (k, px) in frame.pixels().chunks(PIXELS).enumerate() {
             let n = px.len() as u64 * 16;
@@ -814,6 +891,24 @@ impl Exec<'_> {
         cp.dispatch_workgroups(out.w.div_ceil(16), out.h.div_ceil(16), 1);
     }
 
+    /// A pass between pixels and samples: `calls` across and down.
+    fn samples(&mut self, pipe: &wgpu::ComputePipeline, from: &wgpu::Buffer, to: &wgpu::Buffer, params: &[f32], calls: (u32, u32)) {
+        let mut block = [0f32; PARAMS];
+        block[..params.len()].copy_from_slice(params);
+        let device = &self.gpu.device;
+        let ubuf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: None, contents: &f32_bytes(&block), usage: wgpu::BufferUsages::UNIFORM });
+        let entries = [
+            wgpu::BindGroupEntry { binding: 0, resource: from.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 2, resource: to.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 3, resource: ubuf.as_entire_binding() },
+        ];
+        let bg = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &self.gpu.samples_layout, entries: &entries });
+        let mut cp = self.enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("samples"), timestamp_writes: None });
+        cp.set_pipeline(pipe);
+        cp.set_bind_group(0, &bg, &[]);
+        cp.dispatch_workgroups(calls.0.div_ceil(16), calls.1.div_ceil(16), 1);
+    }
+
     /// `imgs` (all the same size) one above the other in a new frame; they are freed.
     fn stack(&mut self, imgs: Vec<Img>) -> Result<Img, String> {
         let (w, h) = (imgs[0].w, imgs[0].h);
@@ -908,18 +1003,23 @@ impl Exec<'_> {
                 self.sources.next();
                 frame
             }
+            Node::Planes(planes) => {
+                self.sources.next();
+                planes.to_frame()
+            }
             other => {
                 let img = self.exec(other)?;
                 self.download(img)?
             }
         };
         f(&mut frame);
-        self.upload(&frame)
+        self.upload(Source::Frame(&frame))
     }
 
     fn exec(&mut self, node: Node) -> Result<Img, String> {
         match node {
-            Node::Image(frame) => self.source(frame),
+            Node::Image(frame) => self.source(Source::Frame(&frame)),
+            Node::Planes(planes) => self.source(Source::Planes(&planes)),
             Node::Fill { width, height, color } => {
                 let out = self.alloc(width, height)?;
                 self.pass("fill", &out, None, None, &[color.r, color.g, color.b, color.a], &[]);
@@ -968,7 +1068,7 @@ impl Exec<'_> {
                         };
                         let mut frame = self.download(a)?;
                         rveg_video::fx::apply_masked_over(fx.as_ref(), &mut frame, below.as_ref(), &p, &ctx, mix, mask.as_ref());
-                        self.upload(&frame)
+                        self.upload(Source::Frame(&frame))
                     }
                 }
             }
@@ -1077,7 +1177,7 @@ impl Exec<'_> {
                     None => {
                         let t = fx.expect("transition without a GPU equivalent");
                         let (fa, fb) = (self.download(ia)?, self.download(ib)?);
-                        self.upload(&t.apply(&fa, &fb, progress, &Params::new(t.info().params, &params), &ctx))
+                        self.upload(Source::Frame(&t.apply(&fa, &fb, progress, &Params::new(t.info().params, &params), &ctx)))
                     }
                 }
             }
@@ -1678,15 +1778,15 @@ impl Shared {
         }
     }
 
-    /// Frame `index` of the timeline, on the GPU if possible (otherwise on the CPU);
-    /// `true` if the GPU rendered it.
-    pub fn render_frame(&self, project: &Project, rt: &Runtime, index: i64, q: Quality) -> (Frame, bool) {
+    /// Frame `index` of the timeline at full quality, as an encoder takes it: on the GPU if possible,
+    /// otherwise on the CPU.
+    pub fn render_coded(&self, project: &Project, rt: &Runtime, index: i64, coding: &Coding) -> Vec<u8> {
         if let Some(g) = self.get()
-            && let Ok(frame) = g.render(plan_frame(project, rt, index, q))
+            && let Ok(data) = g.render_coded(plan_frame(project, rt, index, Quality::FULL), coding)
         {
-            return (frame, true);
+            return data;
         }
-        (rveg_engine::render_frame(project, rt, index, q), false)
+        coding.code(&rveg_engine::render_frame(project, rt, index, Quality::FULL))
     }
 
     /// Frame `index` ready for the editor screen (see [`crate::preview`]).
@@ -1701,9 +1801,9 @@ impl Shared {
         ((crate::preview::display_image(&frame, hdr), hdr.map(|h| crate::preview::signal_image(&frame, h))), false)
     }
 
-    /// Is the GPU still opening?
+    /// Is the GPU, if chosen, still opening?
     pub fn opening(&self) -> bool {
-        matches!(*self.state.lock().expect("GPU state"), State::Opening)
+        self.enabled.load(Ordering::Relaxed) && matches!(*self.state.lock().expect("GPU state"), State::Opening)
     }
 
     /// For the status bar: (ready to use, description).
@@ -1812,6 +1912,53 @@ mod tests {
     }
 
     const TIGHT: (f32, f32) = (2e-5, 2e-3);
+
+    /// The two ends of the engine: the samples of a decoded frame to pixels in every layout, a
+    /// rendered frame to the samples of an encoder, in SDR and in HDR, odd sizes included.
+    #[test]
+    fn samples_match_the_cpu_both_ways() {
+        use rveg_video::color::HdrTransfer;
+        use rveg_video::yuv::{Layout, Matrix};
+        let Some(g) = gpu() else { return };
+        // Samples without any order: every weight and every edge counts.
+        let mut seed = 7u32;
+        let mut noise = move || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            seed >> 16
+        };
+        for (across, down, bits, matrix, full) in [(2, 2, 8, Matrix::Bt709, false), (2, 2, 8, Matrix::Bt601, true), (2, 1, 10, Matrix::Bt709, false), (1, 1, 8, Matrix::Bt709, false), (2, 2, 10, Matrix::Bt2020, false), (1, 1, 12, Matrix::Bt709, true)] {
+            for (w, h) in [(64, 36), (51, 33)] {
+                let layout = Layout { across, down, bits, matrix, full };
+                let count = layout.bytes(w, h) / if bits > 8 { 2 } else { 1 };
+                let data = (0..count).flat_map(|_| { let v = (noise() % (1 << bits)) as u16; if bits > 8 { v.to_le_bytes().to_vec() } else { vec![v as u8] } }).collect();
+                let planes = Planes::new(w, h, layout, Arc::new(data));
+                let (mean, max) = diff(&planes.to_frame(), &g.render(Node::Planes(planes.clone())).unwrap());
+                assert!(mean < 2e-6 && max < 2e-5, "{layout:?} at {w}×{h}: mean difference {mean}, maximum {max}");
+            }
+        }
+        // A picture with highlights for the HDR outputs, colored edges everywhere.
+        let codings = [
+            Coding { deep: false, tall: false, hdr: None },
+            Coding { deep: true, tall: false, hdr: None },
+            Coding { deep: true, tall: true, hdr: None },
+            Coding { deep: true, tall: false, hdr: Some(Hdr::default()) },
+            Coding { deep: true, tall: true, hdr: Some(Hdr { transfer: HdrTransfer::Hlg, peak: 1000.0 }) },
+        ];
+        for coding in codings {
+            for (w, h) in [(96, 54), (51, 33), (2, 2)] {
+                let top = if coding.hdr.is_some() { 2.0 } else { 1.2 };
+                let px: Vec<Rgba> = (0..w * h).map(|_| [(); 3].map(|_| noise() as f32 / 65535.0 * top - 0.1)).map(|c| Rgba::rgb(c[0], c[1], c[2])).collect();
+                let frame = Frame::from_pixels(w, h, px);
+                let (cpu, gpu) = (coding.code(&frame), g.render_coded(Node::Image(frame), &coding).unwrap());
+                assert_eq!(cpu.len(), gpu.len());
+                let step = if coding.deep { 2 } else { 1 };
+                let codes = |b: &[u8]| -> Vec<i32> { b.chunks_exact(step).map(|b| if step == 2 { i32::from(u16::from_le_bytes([b[0], b[1]]) >> 6) } else { i32::from(b[0]) }).collect() };
+                let off: Vec<i32> = codes(&cpu).iter().zip(codes(&gpu)).map(|(a, b)| (a - b).abs()).collect();
+                let (most, count) = (off.iter().max().unwrap(), off.iter().filter(|d| **d > 0).count());
+                assert!(*most <= 1 && count * 100 <= off.len().max(100), "{coding:?} at {w}×{h}: {count} samples of {} differ, by {most} at most", off.len());
+            }
+        }
+    }
 
     #[test]
     fn the_smooth_cut_matches_the_cpu_on_a_jump_cut() {

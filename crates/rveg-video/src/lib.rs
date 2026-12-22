@@ -75,9 +75,11 @@ pub mod title;
 pub mod tracking;
 pub mod transform;
 pub mod transition;
+pub mod yuv;
 
 pub use frame::{Frame, Rgba};
 pub use fx::{FxContext, VideoFx};
 pub use generator::{VideoGenerator, VideoSource};
 pub use pancrop::{Bars, CropRect, Fit, Follow, PanCrop, Placing};
 pub use transition::{Direction, Opening, Transition, TransitionFx};
+pub use yuv::{Coding, Picture, Planes};

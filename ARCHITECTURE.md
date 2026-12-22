@@ -1176,10 +1176,10 @@ follows cuts and trims.
        source comes out identical from a project with the same output (tested, end to end through
        the export).
      - Export (`Hdr::encode`): Rec.709 → Rec.2020, clipping at the peak, PQ or HLG (inverse OOTF),
-       sent to FFmpeg in 16 bits; HEVC Main 10 in 4:2:0 or ProRes 422 HQ, BT.2020 / ST 2084 or
-       ARIB B67 tags. In HEVC PQ, HDR10 metadata in the stream: P3-D65 mastering display at the
-       peak, MaxCLL = peak (the image never exceeds it). H.264 stays SDR: the choice switches to
-       HEVC. SDR ProRes is also fed in 16 bits.
+       then 10-bit Y'CbCr (§ 5.3); HEVC Main 10 and AV1 in 4:2:0 or ProRes 422 HQ, BT.2020 /
+       ST 2084 or ARIB B67 tags. In PQ, HDR10 metadata in the HEVC and AV1 streams: P3-D65
+       mastering display at the peak, MaxCLL = peak (the image never exceeds it). H.264 stays SDR:
+       the choice switches to HEVC.
      - Tags: set on the frames with `setparams`, because this FFmpeg replaces the output options
        with those of the filtered frames ("unknown"); SDR exports were not tagged BT.709 before.
      - Preview: the editor's display is SDR; above 0.75 × white, highlights are smoothly brought
@@ -1402,7 +1402,7 @@ Checked by captures of the whole window, from 1200 × 800 to 2560 × 1360, in se
 
 | Layer | Proposed choice | Why |
 |---|---|---|
-| Decoding / encoding | FFmpeg as **external programs** (`ffprobe`, `ffmpeg`), raw frames over pipes — done. Hardware decoding (D3D11VA, NVDEC) was measured and brings nothing noticeable here (§ 5.2) | Every format; no linking, so no license constraints, and FFmpeg is updated separately. |
+| Decoding / encoding | FFmpeg as **external programs** (`ffprobe`, `ffmpeg`), raw frames over pipes, in the samples of the video and of the encoder — done (§ 5.2, § 5.3). Encoding on the NVIDIA, AMD and Intel cards. Hardware decoding (D3D11VA, NVDEC) was measured and brings nothing noticeable here (§ 5.2) | Every format; no linking, so no license constraints, and FFmpeg is updated separately. |
 | Frame access | Cache of decoded frames + **proxies** — done (§ 5.2) | Frame-accurate seeking; smooth scrubbing through long GOPs. |
 | Rendering | `wgpu` (DX12 / Vulkan / Metal) + WGSL shaders, per-frame render graph — done (§ 5.1) | Cross-platform; the current CPU engine serves as a fallback and as the **test reference**. |
 | Real-time audio | `cpal` + lock-free ring of slices (atomics, no `unsafe`), mixing on a separate render thread; no allocation or lock in the audio thread — done | The audio clock drives playback: no A/V drift, and a heavy project never makes the sound card crackle. |
@@ -1452,9 +1452,11 @@ memory of the frames in flight fits within 768 MB. An identical source (motion b
 image, the same frame of a video) is uploaded only once. Uploads go through reused 16 MB buffers:
 fresh upload memory for every frame topped out at 1.3 GB/s in 4K, versus 12 GB/s.
 The preview receives 8-bit pixels directly (and the HDR signal for the scopes); the export
-reads back the floating-point image.
+reads back the samples the encoder takes (§ 5.3), 5 to 10 times less than the floating-point image.
+The frames of the videos are sent as FFmpeg decodes them, in Y'CbCr, and turned into colors on the
+card (`yuv_in.wgsl`): in 4K, 12 MB instead of 133.
 
-**GPU = CPU tests** (19 tests, each case compared with the CPU engine): rotated and flipped Pan/Crop, its
+**GPU = CPU tests** (20 tests, each case compared with the CPU engine): rotated and flipped Pan/Crop, its
 motion blur, blurred and colored bars and a frame carried by its subject (also at ½ preview), fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), optical-flow resampling (a clock slowed down to
@@ -1486,6 +1488,7 @@ rising from the center lit and glowing, spinning out, scrambled with the highlig
 slammed in at random, credits rolling, a wave and a flicker; also at ½ preview), before / after, motion blur, the 13 effects at full quality
 and at ½ preview, color grading from the 19 camera spaces (hue curves included), PQ / HLG HDR
 output, input and output LUTs, correction layer through the fallback, SDR and HDR display pixels,
+every layout of video samples read and written (8 and 10 bits, odd sizes, PQ and HLG),
 shared sources and sources larger than 16 MB. They pass on Vulkan and DX12 (RTX 5070) and
 on Windows software rendering (WARP, with `RUSTYVEG_GPU_LOGICIEL=1`); without a GPU, they are
 skipped. GitHub's CI machines, which have no GPU, run them on WARP in a separate, blocking
@@ -1495,12 +1498,11 @@ together crashed there (access violation).
 **Measurements** (RTX 5070, Ryzen 9 9900X, 1080p, two tracks: color grading, rotated Pan/Crop,
 crossfade): **13 ms per frame on the GPU versus 130 ms on the CPU**, display included
 (10 ms versus 41 ms at ½ preview). About 10 ms of source reading remains on the CPU, which the
-GPU does not speed up: exporting the demo project (generators, 6-subframe motion blur) is as fast
-on the GPU as on the CPU (~7.4 s), limited by its generators.
+GPU does not speed up: exporting the demo project (generators, 6-subframe motion blur) takes 4.5 s,
+limited by its generators.
 
 **To do.** Correction layers and scopes in WGSL; display the GPU texture without
-reading it back; upload decoded frames in 8 / 10 bits (4 bytes per pixel instead of 16);
-conversion for the encoder on the GPU; the command line still renders on the CPU.
+reading it back; the command line still renders on the CPU (but encodes on the card with `--fast`).
 
 ### 5.2 Reading the videos: proxies
 
@@ -1542,17 +1544,74 @@ speed. Still images are read at their own depth (8 bits turned into 16 by FFmpeg
 an image comes in with its exact values. Tests check every level of an image, and that a video and
 its proxy stay within one level of the picture that was encoded, on average.
 
+**Without a proxy**, the usual videos come out of FFmpeg in their own samples (`yuv::Planes`: 4:2:0,
+4:2:2 or 4:4:4, 8 to 12 bits), not in RGB: its conversion was the slowest part of the whole reading,
+and it goes through 4 to 6 times fewer bytes. The colors are computed by the engine that needs them,
+with the matrix and the range announced by the file, the chroma brought back by a cubic; they match
+FFmpeg's to within a level (tested on 9 formats). What is shown smaller than it was filmed (4K in a
+Full HD project) is read at the smallest whole fraction that still has a pixel for each one on the
+screen, at full quality too, unless an effect works on the source itself.
+
 **Measurements** (Ryzen 9 9900X), for one frame read on one thread:
 
 | Video | Jump, full size | Jump, reduced | Next frame, full size | Next frame, reduced | Proxy, any frame | Made at |
 |---|---|---|---|---|---|---|
-| 4K 60 fps H.264 | 1,404 ms | 754 ms | 60.6 ms | 14.1 ms | 12 ms | 163 fps, 7.5 MB/s |
-| 4K 60 fps HEVC 10-bit | 1,337 ms | 759 ms | 56.4 ms | 13.2 ms | 12 ms | 120 fps, 7.2 MB/s |
-| 1080p 60 fps H.264 | 740 ms | 261 ms | 9.2 ms | 4.4 ms | 2.7 ms | 324 fps, 2.7 MB/s |
+| 4K 60 fps H.264 | 1,099 ms | 1,088 ms | 5.6 ms | 4.3 ms | 12 ms | 162 fps, 6.6 MB/s |
+| 4K 60 fps HEVC 10-bit | 1,096 ms | 1,035 ms | 13.6 ms | 6.9 ms | 12 ms | 130 fps, 6.4 MB/s |
+| 1080p 60 fps H.264 | 679 ms | 682 ms | 1.5 ms | 1.5 ms | 2.7 ms | 368 fps, 2.4 MB/s |
+
+(In RGB, the next frame took 43, 44 and 8.9 ms at full size, 9.2, 10 and 2.3 ms reduced.)
 
 In the editor, a 4K 60 fps project at ½ preview: a jump shows its picture in 60 to 80 ms with a
 proxy, 200 to 1,660 ms without. Hardware decoding does not help: the start of FFmpeg and the
 way back from the graphics card cost more than what it saves.
+
+### 5.3 Export
+
+**One line, three stages at once** (`rveg_engine::export`). The sound is mixed first. Then every core
+renders frames ahead, within 512 MB, while one thread hands them in order to FFmpeg, which encodes in
+its own process: none waits for the others as long as there is work ahead. A panic in a render ends
+the export, it does not freeze it.
+
+**What the encoder takes** (`yuv::Coding`). The engine that rendered a frame also turns it into the
+samples of its encoder: Y'CbCr with the colors halved, in 8 or 10 bits (`nv12`, `p010`, `p210`). On
+the GPU, `yuv_out.wgsl`; on the CPU, the same computation (tested one against the other). The chroma
+is reduced by a cubic across and an average of two lines, with the siting players expect. An odd
+size is made even by doubling the last column or line, instead of a black edge.
+
+**Who encodes** (`rveg_media::cards`). *Fast*: the graphics card, NVIDIA (NVENC), AMD (AMF) or Intel
+(Quick Sync); *Best*: the processor (x264, x265, SVT-AV1; always, for ProRes). A card is not taken
+at its word: each is asked once to encode a few frames with the very settings of an export, first the
+best ones, then plainer ones for older models; the window does it in the background. If a card
+refuses a movie (wider than 4096 pixels in H.264), the next encoder takes over by itself, and the
+window says who encoded. `RUSTYVEG_CARD=amd` (or `nvidia`, `intel`, `none`) keeps to one, to test.
+
+**One quality for all** (`encode::level`). Each encoder has its own scale; the setting is x264's CRF,
+and gives the same picture whoever encodes. Matched on a 1080p sequence of photos moved slowly,
+whipped and shaken, with grain and titles (VMAF, mean and worst 5 % of the frames):
+
+| At 18 | Size | VMAF | Worst 5 % |
+|---|---|---|---|
+| H.264, processor / NVIDIA / AMD | 38.7 / 34.7 / 38.2 Mb/s | 98.7 / 98.4 / 98.7 | 93 / 89 / 93 |
+| HEVC, processor / NVIDIA / AMD | 24.3 / 27.3 / 29.5 Mb/s | 98.1 / 98.1 / 98.4 | 90 / 88 / 91 |
+| AV1, processor / NVIDIA | 23.2 / 26.4 Mb/s | 98.3 / 98.0 | 89 / 85 |
+
+What came out of it: without a ceiling of our own, NVENC silently keeps to about 20 Mb/s in Full HD and
+spoils what moves; its adaptive quantization and lookahead lowered the score at the same size, so
+they stay off; AV1 is always in 10 bits. Levels are those devices read (4.1 for a Full HD H.264).
+**Not tested for lack of the hardware:** Intel, and AV1 on AMD, which follow their makers' scales.
+
+**Measurements** (RTX 5070, Ryzen 9 9900X; one clip to 1080p, 30 fps, sound included):
+
+| Source | Before | Fast | Best |
+|---|---|---|---|
+| 1080p 60 fps H.264, 40 s | 42 fps | 305 fps | 78 fps |
+| 1080p 60 fps H.264, 10 s | 27 fps | 262 fps | 82 fps |
+| 4K 60 fps H.264, 10 s | 15 fps | 119 fps | 75 fps |
+| 4K 60 fps H.264, 40 s, to HEVC | | 115 fps | |
+
+**To do.** Several exports in a queue, presets for the usual sites; rendering on the GPU from the
+command line; measured MaxFALL.
 
 ## 6. In-house project format
 
@@ -1646,9 +1705,9 @@ Status as of December 18, 2026: the v0 editor works (Vegas-style timeline, multi
 with Draft → Best qualities, playback locked to the audio clock, inspector with generated controls,
 velocity envelope on the timeline, keyframed Pan/Crop) and edits real files: import through FFmpeg
 (exact frame access verified by tests, up to 4 playback positions per file, thumbnails computed in
-the background), project settings suggested from the first media file, H.264 / HEVC / ProRes export
-in the background. Measurements on a 1080p clip at 29.97 fps (Ryzen 9 9900X): during playback, 11 /
-18 / 43 ms per frame at ¼ / ½ / full quality; export at ~50 fps. Known import limits: a jump far
+the background), project settings suggested from the first media file, H.264 / HEVC / AV1 / ProRes export
+in the background (§ 5.3). Measurements on a 1080p clip at 29.97 fps (Ryzen 9 9900X): during playback, 11 /
+18 / 43 ms per frame at ¼ / ½ / full quality; export at 110 to 300 fps on the graphics card. Known import limits: a jump far
 into a video costs ~0.5 s in 1080p (FFmpeg restarts and decodes from the keyframe); audio is decoded
 entirely into memory (~23 MB per minute). Proxies remove the cost of the jumps and make 4K play
 smoothly (§ 5.2). Free project frame rate from 1 to 1000 fps (Ctrl+K): a 1000 fps

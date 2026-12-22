@@ -1,9 +1,13 @@
 //! Export: rendered frames go into `ffmpeg`'s input pipe, audio into a temporary file; FFmpeg
-//! encodes (H.264, HEVC or ProRes) and muxes.
+//! encodes (H.264, HEVC, AV1 or ProRes) and muxes.
 //!
-//! SDR: Rec.709, 8 bits (ProRes: 10 bits, fed as 16 bits). HDR: Rec.2020 PQ or HLG in 10 bits,
-//! HEVC Main 10 or ProRes, with color tags; in PQ HEVC, the HDR10 metadata (mastering display,
-//! MaxCLL) is written into the stream.
+//! Frames arrive as the encoders take them ([`Coding`]): converted by the engine that rendered
+//! them, they are only repacked here. SDR: Rec.709, 8 bits (AV1 and ProRes: 10). HDR: Rec.2020 PQ or
+//! HLG in 10 bits, with color tags; in PQ, the HDR10 metadata (mastering display, MaxCLL) is written
+//! into the stream.
+//!
+//! The same quality setting stands for the same picture whoever encodes, the processor or a graphics
+//! card: each encoder has its own scale, matched by measure ([`level`]).
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -14,27 +18,31 @@ use rveg_audio::AudioBuffer;
 use rveg_core::FrameRate;
 use rveg_core::i18n::{n_, tr};
 use rveg_video::color::{Hdr, HdrTransfer};
-use rveg_video::{Frame, Rgba};
+use rveg_video::{Coding, Frame};
 
+use crate::cards::{self, Device, Maker};
 use crate::tools::{NO_FFMPEG, command, first_error, tools};
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum VideoCodec {
-        /// H.264 (x264): plays everywhere.
+        /// H.264: plays everywhere.
     H264,
-        /// HEVC (x265): files half the size at equal quality.
+        /// HEVC: smaller files at equal quality.
     Hevc,
+    /// AV1: the smallest files, for recent devices and the web.
+    Av1,
         /// ProRes 422 HQ: to continue editing elsewhere (large files).
     ProRes,
 }
 
 impl VideoCodec {
-    pub const ALL: [VideoCodec; 3] = [VideoCodec::H264, VideoCodec::Hevc, VideoCodec::ProRes];
+    pub const ALL: [VideoCodec; 4] = [VideoCodec::H264, VideoCodec::Hevc, VideoCodec::Av1, VideoCodec::ProRes];
 
     pub fn label(self) -> &'static str {
         match self {
             VideoCodec::H264 => "MP4 — H.264",
             VideoCodec::Hevc => "MP4 — HEVC (H.265)",
+            VideoCodec::Av1 => "MP4 — AV1",
             VideoCodec::ProRes => "MOV — ProRes 422 HQ",
         }
     }
@@ -50,16 +58,25 @@ impl VideoCodec {
     pub fn supports_hdr(self) -> bool {
         self != VideoCodec::H264
     }
+
+    /// What its encoders take for each frame.
+    pub fn coding(self, hdr: Option<Hdr>) -> Coding {
+        // AV1 is always decoded in 10 bits where it is at all: smoother skies, for no larger a file.
+        Coding { deep: hdr.is_some() || matches!(self, VideoCodec::Av1 | VideoCodec::ProRes), tall: self == VideoCodec::ProRes, hdr }
+    }
 }
 
 /// Message when HDR is requested with H.264.
-pub const NO_HDR_H264: &str = n_("HDR exports to HEVC or ProRes (H.264 stays 8-bit SDR)");
+pub const NO_HDR_H264: &str = n_("HDR exports to HEVC, AV1 or ProRes (H.264 stays 8-bit SDR)");
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct EncodeOptions {
     pub codec: VideoCodec,
-        /// Constant quality factor (x264/x265: 0 = lossless, 18 ≈ transparent, 23 = default).
+        /// Constant quality, on the scale of x264 (0 = lossless, 18 ≈ transparent, 23 = its default):
+    /// the other encoders give the same picture for the same number.
     pub crf: u8,
+    /// Encode on a graphics card, if one can; otherwise on the processor.
+    pub fast: bool,
     pub audio_kbps: u32,
         /// HDR output (the project's); `None`: SDR Rec.709.
     pub hdr: Option<Hdr>,
@@ -67,16 +84,151 @@ pub struct EncodeOptions {
 
 impl Default for EncodeOptions {
     fn default() -> Self {
-        EncodeOptions { codec: VideoCodec::H264, crf: 18, audio_kbps: 320, hdr: None }
+        EncodeOptions { codec: VideoCodec::H264, crf: 18, fast: false, audio_kbps: 320, hdr: None }
     }
 }
 
-/// What the encoder receives for each frame.
-#[derive(Copy, Clone, Debug, PartialEq)]
-enum Feed {
-    Rgb8,
-    Rgb16,
-    Hdr(Hdr),
+/// The setting of an encoder that gives the picture x264 gives at `crf`.
+///
+/// Matched by measure (VMAF and PSNR, on photos moved slowly, whipped and shaken, with grain and
+/// titles): the level each needs at 18, then its slope toward the better and the lighter. Not
+/// measured: AV1 on AMD, and Intel (no such card at hand); they follow their makers' scales.
+fn level(codec: VideoCodec, device: Device, crf: u8) -> u32 {
+    let (at_18, better, lighter, most) = match (codec, device) {
+        (VideoCodec::Av1, Device::Processor) => (20.0, 1.5, 2.25, 63.0),
+        (_, Device::Processor) => return u32::from(crf),
+        (VideoCodec::H264, Device::Nvidia) => (16.0, 1.0, 1.5, 51.0),
+        (VideoCodec::Av1, Device::Nvidia) => (18.0, 1.5, 2.5, 63.0),
+        (_, Device::Nvidia) => (18.0, 1.0, 1.75, 51.0),
+        (VideoCodec::H264, Device::Amd) => (21.0, 1.0, 1.2, 51.0),
+        (VideoCodec::Av1, Device::Amd) => (50.0, 5.0, 10.0, 255.0),
+        (_, Device::Amd) => (22.0, 1.0, 1.0, 51.0),
+        (VideoCodec::Av1, Device::Intel) => (22.0, 1.5, 1.75, 51.0),
+        (_, Device::Intel) => (18.0, 1.0, 1.0, 51.0),
+    };
+    let d = f32::from(crf) - 18.0;
+    (at_18 + d * if d < 0.0 { better } else { lighter }).round().clamp(1.0, most) as u32
+}
+
+/// Mastering display (P3-D65) and MaxCLL of an HDR10 file: the peak, which the picture never exceeds
+/// (it is clipped there). In units of 0.00002 and 0.0001 cd/m².
+fn hdr10(h: &Hdr) -> (String, u32) {
+    let peak = h.peak.round() as u32;
+    (format!("G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L({},1)", peak * 10_000), peak)
+}
+
+/// What FFmpeg is told before its input: the HDR10 metadata, for the encoders of the cards.
+pub(crate) fn input_args(maker: Maker, hdr: Option<&Hdr>) -> Vec<String> {
+    match hdr {
+        Some(h) if maker.device != Device::Processor && h.transfer == HdrTransfer::Pq => {
+            let (display, peak) = hdr10(h);
+            ["-mastering_display".into(), display, "-content_light".into(), format!("{peak},0")].into()
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The encoder and its settings, for `size` frames at `fps`.
+pub(crate) fn video_args(codec: VideoCodec, maker: Maker, crf: u8, hdr: Option<&Hdr>, size: (u32, u32), fps: f64) -> Vec<String> {
+    let q = level(codec, maker.device, crf).to_string();
+    let rate = f64::from(size.0) * f64::from(size.1) * fps;
+    let mut args = String::new();
+    match maker.device {
+        Device::Processor => match codec {
+            VideoCodec::H264 => args = format!("-c:v libx264 -preset medium -crf {q}"),
+            VideoCodec::Hevc => {
+                let (primaries, trc, matrix) = tags(hdr);
+                args = format!("-c:v libx265 -preset medium -crf {q} -x265-params log-level=error:colorprim={primaries}:transfer={trc}:colormatrix={matrix}:range=limited");
+                if let Some(h) = hdr {
+                    args += ":repeat-headers=1";
+                    if h.transfer == HdrTransfer::Pq {
+                        let (display, peak) = hdr10(h);
+                        args += &format!(":hdr10=1:master-display={display}:max-cll={peak},0");
+                    }
+                }
+            }
+            VideoCodec::Av1 => {
+                args = format!("-c:v libsvtav1 -preset 6 -crf {q}");
+                if let Some(h) = hdr.filter(|h| h.transfer == HdrTransfer::Pq) {
+                    let peak = h.peak.round();
+                    args += &format!(" -svtav1-params mastering-display=G(0.265,0.69)B(0.15,0.06)R(0.68,0.32)WP(0.3127,0.329)L({peak},0.0001):content-light={peak},0");
+                }
+            }
+            VideoCodec::ProRes => args += "-c:v prores_ks -profile:v 3 -vendor apl0",
+        },
+        Device::Nvidia => {
+            let name = match codec {
+                VideoCodec::H264 => "h264_nvenc",
+                VideoCodec::Av1 => "av1_nvenc",
+                _ => "hevc_nvenc",
+            };
+            // Without a ceiling of our own, the card keeps to that of its lowest level (20 Mb/s in
+            // Full HD) and spoils what moves; this one is that of a level all devices read.
+            let most = if crf >= 18 && rate <= 1920.0 * 1088.0 * 60.5 { 60 } else { 240 };
+            args = format!("-c:v {name} -rc vbr -cq {q} -b:v 0 -maxrate {most}M -bufsize {most}M");
+            args += match (codec, maker.plain) {
+                (_, true) => " -preset p5 -tune hq",
+                // Its best mode: half as fast, and it loses the HDR10 metadata.
+                (VideoCodec::Hevc | VideoCodec::Av1, false) if hdr.is_none() && rate <= 2560.0 * 1440.0 * 60.5 => " -preset p4 -tune uhq",
+                _ => " -preset p5 -tune hq -bf 3 -b_ref_mode middle",
+            };
+        }
+        Device::Amd => {
+            args = match codec {
+                VideoCodec::H264 => format!("-c:v h264_amf -rc cqp -qp_i {q} -qp_p {q} -qp_b {q} -profile:v high"),
+                VideoCodec::Av1 => format!("-c:v av1_amf -rc cqp -qp_i {q} -qp_p {q}"),
+                _ => format!("-c:v hevc_amf -rc cqp -qp_i {q} -qp_p {q} -profile:v {}", if hdr.is_some() { "main10" } else { "main" }),
+            };
+            if !maker.plain {
+                args += " -usage transcoding -quality quality";
+                // Otherwise it announces the highest level there is.
+                if codec == VideoCodec::Hevc && rate <= 3840.0 * 2160.0 * 60.5 {
+                    args += " -level 5.1";
+                }
+            }
+        }
+        Device::Intel => {
+            let name = match codec {
+                VideoCodec::H264 => "h264_qsv",
+                VideoCodec::Av1 => "av1_qsv",
+                _ => "hevc_qsv",
+            };
+            args = format!("-c:v {name} -global_quality {q}");
+            if !maker.plain {
+                args += " -preset slow";
+            }
+        }
+    }
+    if codec == VideoCodec::Hevc {
+        args += " -tag:v hvc1";
+    }
+    args.split(' ').map(str::to_owned).collect()
+}
+
+/// Color tags: primaries, transfer, matrix.
+fn tags(hdr: Option<&Hdr>) -> (&'static str, &'static str, &'static str) {
+    match hdr.map(|h| h.transfer) {
+        None => ("bt709", "bt709", "bt709"),
+        Some(HdrTransfer::Pq) => ("bt2020", "smpte2084", "bt2020nc"),
+        Some(HdrTransfer::Hlg) => ("bt2020", "arib-std-b67", "bt2020nc"),
+    }
+}
+
+/// The filters between the pipe and the encoder. Color tags are set on the frames themselves
+/// (`setparams`): output options alone are overridden by those of the filtered frames ("unknown").
+/// The encoders of the processor take their planes apart: the same samples, in another order.
+pub(crate) fn filters(codec: VideoCodec, maker: Maker, hdr: Option<&Hdr>) -> String {
+    let (primaries, trc, matrix) = tags(hdr);
+    let mut f = format!("setparams=color_primaries={primaries}:color_trc={trc}:colorspace={matrix}:range=tv");
+    if maker.device == Device::Processor {
+        let coding = codec.coding(hdr.copied());
+        f += match (coding.tall, coding.deep) {
+            (false, false) => ",format=yuv420p",
+            (false, true) => ",format=yuv420p10le",
+            (true, _) => ",format=yuv422p10le",
+        };
+    }
+    f
 }
 
 pub struct Encoder {
@@ -84,23 +236,28 @@ pub struct Encoder {
     stdin: Option<ChildStdin>,
     stderr: Option<JoinHandle<Vec<u8>>>,
     size: (u32, u32),
-    feed: Feed,
+    coding: Coding,
     audio_tmp: Option<PathBuf>,
     out: PathBuf,
 }
 
 impl Encoder {
-        /// Starts encoding `out`; `audio` is the full mix (or `None`: no sound).
+        /// Starts encoding `out` with the first of [`cards::encoders`]; `audio` is the full mix (or
+    /// `None`: no sound).
     pub fn start(out: &Path, width: u32, height: u32, rate: FrameRate, audio: Option<(&AudioBuffer, u32)>, opts: &EncodeOptions) -> Result<Encoder, String> {
+        let maker = cards::encoders(opts.codec, opts.hdr.is_some(), opts.fast).first().copied().ok_or_else(|| tr(cards::NO_AV1))?;
+        Encoder::start_with(maker, out, width, height, rate, audio, opts)
+    }
+
+    /// Like [`Encoder::start`], with this encoder.
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_with(maker: Maker, out: &Path, width: u32, height: u32, rate: FrameRate, audio: Option<(&AudioBuffer, u32)>, opts: &EncodeOptions) -> Result<Encoder, String> {
         let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
         if opts.hdr.is_some() && !opts.codec.supports_hdr() {
             return Err(tr(NO_HDR_H264).into());
         }
-        let feed = match opts.hdr {
-            Some(h) => Feed::Hdr(h),
-            None if opts.codec == VideoCodec::ProRes => Feed::Rgb16,
-            None => Feed::Rgb8,
-        };
+        let hdr = opts.hdr.as_ref();
+        let coding = opts.codec.coding(opts.hdr);
         let audio_tmp = match audio {
             Some((buf, _)) => {
                 let tmp = std::env::temp_dir().join(format!("rustyveg-export-{}-{}.f32", std::process::id(), out.file_stem().map_or("x".into(), |s| s.to_string_lossy().into_owned())));
@@ -110,9 +267,13 @@ impl Encoder {
             }
             None => None,
         };
+        let (w, h) = coding.size(width, height);
         let mut cmd = command(&tools.ffmpeg);
+        // SVT-AV1 writes its settings on the error output whatever FFmpeg is told.
+        cmd.env("SVT_LOG", "1");
         cmd.args(["-y", "-v", "error"])
-            .args(["-f", "rawvideo", "-pix_fmt", if feed == Feed::Rgb8 { "rgb24" } else { "rgb48le" }, "-s", &format!("{width}x{height}"), "-framerate", &format!("{}/{}", rate.num, rate.den), "-i", "-"]);
+            .args(input_args(maker, hdr))
+            .args(["-f", "rawvideo", "-pix_fmt", coding.ffmpeg(), "-s", &format!("{w}x{h}"), "-framerate", &format!("{}/{}", rate.num, rate.den), "-i", "-"]);
         if let (Some(tmp), Some((buf, sr))) = (&audio_tmp, audio) {
             cmd.args(["-f", "f32le", "-ar", &sr.to_string(), "-ac", &buf.channels().to_string(), "-i"]).arg(tmp);
         }
@@ -120,42 +281,9 @@ impl Encoder {
         if audio_tmp.is_some() {
             cmd.args(["-map", "1:a:0"]);
         }
-        // RGB → YUV conversion (BT.709, or BT.2020 in HDR), video range, even dimensions for
-        // 4:2:0.
-        let (pix, even) = match opts.codec {
-            VideoCodec::ProRes => ("yuv422p10le", "pad=ceil(iw/2)*2:ih"),
-            _ if opts.hdr.is_some() => ("yuv420p10le", "pad=ceil(iw/2)*2:ceil(ih/2)*2"),
-            _ => ("yuv420p", "pad=ceil(iw/2)*2:ceil(ih/2)*2"),
-        };
-        let (matrix, primaries, trc, x265_trc) = match opts.hdr.map(|h| h.transfer) {
-            None => ("bt709", "bt709", "bt709", "bt709"),
-            Some(HdrTransfer::Pq) => ("bt2020nc", "bt2020", "smpte2084", "smpte2084"),
-            Some(HdrTransfer::Hlg) => ("bt2020nc", "bt2020", "arib-std-b67", "arib-std-b67"),
-        };
-        let scale_matrix = if opts.hdr.is_some() { "bt2020" } else { "bt709" };
-        // Color tags are set on the frames themselves (`setparams`): output options alone are
-        // overridden by those of the filtered frames ("unknown").
-        cmd.args([
-            "-vf",
-            &format!("{even},scale=out_color_matrix={scale_matrix}:out_range=tv,format={pix},setparams=color_primaries={primaries}:color_trc={trc}:colorspace={matrix}:range=tv"),
-        ]);
-        match opts.codec {
-            VideoCodec::H264 => cmd.args(["-c:v", "libx264", "-preset", "medium", "-crf", &opts.crf.to_string()]),
-            VideoCodec::Hevc => {
-                let mut params = format!("log-level=error:colorprim={primaries}:transfer={x265_trc}:colormatrix={matrix}:range=limited");
-                if let Some(h) = opts.hdr {
-                    params.push_str(":repeat-headers=1");
-                    if h.transfer == HdrTransfer::Pq {
-                        // P3-D65 mastering display (units of 0.00002 and 0.0001 cd/m²); MaxCLL:
-                        // the peak, which the picture never exceeds (it is clipped there).
-                        let peak = h.peak.round() as u32;
-                        params.push_str(&format!(":hdr10=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L({},1):max-cll={peak},0", peak * 10_000));
-                    }
-                }
-                cmd.args(["-c:v", "libx265", "-preset", "medium", "-crf", &(opts.crf + 4).to_string(), "-tag:v", "hvc1", "-x265-params", &params])
-            }
-            VideoCodec::ProRes => cmd.args(["-c:v", "prores_ks", "-profile:v", "3", "-vendor", "apl0"]),
-        };
+        cmd.args(["-vf", &filters(opts.codec, maker, hdr)]);
+        cmd.args(video_args(opts.codec, maker, opts.crf, hdr, (w, h), rate.fps()));
+        let (primaries, trc, matrix) = tags(hdr);
         cmd.args(["-colorspace", matrix, "-color_primaries", primaries, "-color_trc", trc, "-color_range", "tv"]);
         if audio_tmp.is_some() {
             match opts.codec {
@@ -176,25 +304,35 @@ impl Encoder {
             let _ = err.read_to_end(&mut v);
             v
         });
-        Ok(Encoder { child: Some(child), stdin, stderr: Some(stderr), size: (width, height), feed, audio_tmp, out: out.to_path_buf() })
+        Ok(Encoder { child: Some(child), stdin, stderr: Some(stderr), size: (width, height), coding, audio_tmp, out: out.to_path_buf() })
     }
 
-    pub fn write(&mut self, frame: &Frame) -> Result<(), String> {
-        if frame.size() != self.size {
-            return Err(rveg_core::tr!("frame of {got} instead of {expected}", got = format!("{:?}", frame.size()), expected = format!("{:?}", self.size)));
+    /// What it takes for each frame ([`Encoder::write`]).
+    pub fn coding(&self) -> &Coding {
+        &self.coding
+    }
+
+    /// The next frame, already in the encoder's coding.
+    pub fn write(&mut self, coded: &[u8]) -> Result<(), String> {
+        let expected = self.coding.bytes(self.size.0, self.size.1);
+        if coded.len() != expected {
+            return Err(rveg_core::tr!("frame of {got} instead of {expected}", got = coded.len(), expected = expected));
         }
-        let bytes = match self.feed {
-            Feed::Rgb8 => frame.to_rgb8(Rgba::BLACK),
-            Feed::Rgb16 => frame.to_rgb16(Rgba::BLACK),
-            Feed::Hdr(h) => h.rgb48(frame),
-        };
         let stdin = self.stdin.as_mut().ok_or_else(|| rveg_core::tr!("encoder closed"))?;
-        if stdin.write_all(&bytes).is_err() {
+        if stdin.write_all(coded).is_err() {
             // FFmpeg stopped: its error message says why.
             self.stdin = None;
             return Err(self.wait().err().unwrap_or_else(|| rveg_core::tr!("FFmpeg stopped").into()));
         }
         Ok(())
+    }
+
+    /// The next frame, converted here.
+    pub fn write_frame(&mut self, frame: &Frame) -> Result<(), String> {
+        if frame.size() != self.size {
+            return Err(rveg_core::tr!("frame of {got} instead of {expected}", got = format!("{:?}", frame.size()), expected = format!("{:?}", self.size)));
+        }
+        self.write(&self.coding.code(frame))
     }
 
     fn wait(&mut self) -> Result<(), String> {
@@ -235,5 +373,23 @@ impl Drop for Encoder {
         if let Some(tmp) = &self.audio_tmp {
             let _ = std::fs::remove_file(tmp);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_quality_setting_is_one_picture_for_all() {
+        for codec in [VideoCodec::H264, VideoCodec::Hevc, VideoCodec::Av1] {
+            for device in [Device::Processor, Device::Nvidia, Device::Amd, Device::Intel] {
+                let levels: Vec<u32> = (0..=51).map(|crf| level(codec, device, crf)).collect();
+                assert!(levels.is_sorted() && levels[12..=30].windows(2).all(|w| w[0] < w[1]), "{codec:?} {device:?}: {levels:?}");
+            }
+        }
+        assert_eq!(level(VideoCodec::H264, Device::Processor, 0), 0, "lossless stays so");
+        assert_eq!((level(VideoCodec::H264, Device::Nvidia, 18), level(VideoCodec::H264, Device::Nvidia, 26)), (16, 28));
+        assert_eq!(level(VideoCodec::H264, Device::Nvidia, 0), 1, "never the encoder's own choice (0)");
     }
 }

@@ -193,7 +193,7 @@ impl App {
                     self.import_files(paths, ctx, None);
                 }
             }
-            Cmd::Export => self.export.open(&self.st),
+            Cmd::Export => self.export.open(ctx, &self.st),
             Cmd::ImportSubtitles => self.import_subtitles(None),
             Cmd::ExportSubtitles => self.export_subtitles(),
             Cmd::Help => self.help ^= true,

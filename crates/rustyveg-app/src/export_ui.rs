@@ -10,10 +10,10 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText};
-use rveg_engine::export::{EncodeOptions, Progress, Report, VideoCodec};
-use rveg_core::i18n::{decimal, n_, tr};
+use rveg_engine::export::{Device, EncodeOptions, Progress, Report, VideoCodec, cards};
+use rveg_core::i18n::{decimal, n_, tr, trc};
 use rveg_core::{Time, tr, trn};
-use rveg_engine::{Project, Quality, Runtime};
+use rveg_engine::{Project, Runtime};
 
 use crate::app::{State, fps_label};
 use crate::gpu;
@@ -28,10 +28,71 @@ struct Job {
     engine: &'static str,
 }
 
+/// The settings of an export, kept for the next ones.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Chosen {
+    pub codec: VideoCodec,
+    /// Encoded by the graphics card if one can.
+    pub fast: bool,
+    pub crf: u8,
+}
+
+impl Default for Chosen {
+    fn default() -> Chosen {
+        Chosen { codec: VideoCodec::H264, fast: true, crf: 18 }
+    }
+}
+
+impl Chosen {
+    const NAMES: [&str; VideoCodec::ALL.len()] = ["h264", "hevc", "av1", "prores"];
+
+    /// As written in the preferences ("h264,1,18"); what is missing or unreadable is as at first.
+    pub fn parse(text: &str) -> Chosen {
+        let (mut parts, first) = (text.trim().split(','), Chosen::default());
+        let codec = parts.next().and_then(|n| Chosen::NAMES.iter().position(|k| *k == n)).map_or(first.codec, |i| VideoCodec::ALL[i]);
+        let fast = parts.next().map_or(first.fast, |v| v != "0");
+        let crf = parts.next().and_then(|v| v.parse().ok()).filter(|v| QUALITY.contains(v)).unwrap_or(first.crf);
+        Chosen { codec, fast, crf }
+    }
+
+    pub fn serialize(&self) -> String {
+        let name = VideoCodec::ALL.iter().position(|c| *c == self.codec).map_or("", |i| Chosen::NAMES[i]);
+        format!("{name},{},{}", u8::from(self.fast), self.crf)
+    }
+
+    /// The codec for this output: an HDR project does not go to H.264.
+    fn codec(&self, hdr: bool) -> VideoCodec {
+        if hdr && !self.codec.supports_hdr() { VideoCodec::Hevc } else { self.codec }
+    }
+}
+
+/// Quality settings, from the most faithful to the lightest.
+const QUALITY: std::ops::RangeInclusive<u8> = 12..=30;
+
+/// What a format is for.
+fn codec_note(codec: VideoCodec) -> &'static str {
+    tr(match codec {
+        VideoCodec::H264 => n_("plays everywhere"),
+        VideoCodec::Hevc => n_("smaller files, 4K and HDR"),
+        VideoCodec::Av1 => n_("the smallest files, recent devices"),
+        VideoCodec::ProRes => n_("to go on editing, large files"),
+    })
+}
+
+/// "NVIDIA graphics card", "processor".
+fn device_name(device: Device) -> String {
+    match device.maker() {
+        Some(maker) => tr!("{maker} graphics card", maker = maker),
+        None => tr!("processor").into(),
+    }
+}
+
+#[derive(Default)]
 pub struct ExportDialog {
     pub open: bool,
-    codec: VideoCodec,
-    crf: u8,
+    chosen: Chosen,
+    /// The settings changed: to be kept.
+    pub changed: Option<Chosen>,
     path: Option<PathBuf>,
     /// Export only the render region drawn on the timeline.
     only_region: bool,
@@ -39,12 +100,6 @@ pub struct ExportDialog {
     result: Option<Result<(PathBuf, Report), String>>,
     /// The editor's GPU: the export uses it when it is chosen.
     pub gpu: gpu::Shared,
-}
-
-impl Default for ExportDialog {
-    fn default() -> Self {
-        ExportDialog { open: false, codec: VideoCodec::H264, crf: 18, path: None, only_region: false, job: None, result: None, gpu: gpu::Shared::default() }
-    }
 }
 
 fn quality_label(crf: u8) -> &'static str {
@@ -57,8 +112,13 @@ fn quality_label(crf: u8) -> &'static str {
 }
 
 impl ExportDialog {
-    pub fn with_gpu(gpu: gpu::Shared) -> ExportDialog {
-        ExportDialog { gpu, ..ExportDialog::default() }
+    pub fn new(gpu: gpu::Shared, chosen: Chosen) -> ExportDialog {
+        ExportDialog { gpu, chosen, ..ExportDialog::default() }
+    }
+
+    /// Settings other than the usual ones, for the automatic verification mode ("av1,1,18").
+    pub fn choose(&mut self, text: &str) {
+        self.chosen = Chosen::parse(text);
     }
 
     pub fn is_running(&self) -> bool {
@@ -66,28 +126,30 @@ impl ExportDialog {
     }
 
     /// Opens the window, with a file name suggested from the project.
-    pub fn open(&mut self, st: &State) {
+    pub fn open(&mut self, ctx: &egui::Context, st: &State) {
         self.open = true;
+        let hdr = st.doc.project.settings.hdr.is_some();
+        let codec = self.chosen.codec(hdr);
+        if VideoCodec::ALL.into_iter().any(|c| (!hdr || c.supports_hdr()) && cards::known(c, hdr).is_none()) {
+            let ctx = ctx.clone();
+            let look = move || {
+                cards::look(codec, hdr);
+                ctx.request_repaint();
+            };
+            let _ = std::thread::Builder::new().name("encoders".into()).spawn(look);
+        }
         if self.job.is_none() {
             self.result = None;
             // A region drawn on the timeline: that is what we want to export, presumably.
             self.only_region = st.region.is_some();
         }
-        self.fit_output(st);
-        if self.path.is_none() {
+        let extension = codec.extension();
+        if let Some(p) = &mut self.path {
+            p.set_extension(extension);
+        } else {
             let stem = st.doc.path.as_ref().and_then(|p| p.file_stem()).map_or_else(|| st.doc.title(), |s| s.to_string_lossy().into_owned());
             let dir = st.doc.path.as_ref().and_then(|p| p.parent().map(Path::to_path_buf)).or_else(|| std::env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join("Videos")));
-            self.path = dir.map(|d| d.join(format!("{stem}.{}", self.codec.extension())));
-        }
-    }
-
-    /// An HDR project is not exported as H.264: we switch to HEVC.
-    fn fit_output(&mut self, st: &State) {
-        if st.doc.project.settings.hdr.is_some() && !self.codec.supports_hdr() {
-            self.codec = VideoCodec::Hevc;
-            if let Some(p) = &mut self.path {
-                p.set_extension(self.codec.extension());
-            }
+            self.path = dir.map(|d| d.join(format!("{stem}.{extension}")));
         }
     }
 
@@ -96,15 +158,19 @@ impl ExportDialog {
         if self.job.is_some() {
             return;
         }
-        if project.settings.hdr.is_some() && !self.codec.supports_hdr() {
-            self.codec = VideoCodec::Hevc;
-        }
         let progress = Arc::new(Progress::default());
-        let opts = EncodeOptions { codec: self.codec, crf: self.crf, ..Default::default() };
+        let codec = self.chosen.codec(project.settings.hdr.is_some());
+        let opts = EncodeOptions { codec, crf: self.chosen.crf, fast: self.chosen.fast, ..Default::default() };
         let (p, out, gpu) = (progress.clone(), path.clone(), self.gpu.clone());
-        let engine = if gpu.get().is_some() { n_("GPU") } else { n_("CPU") };
+        let engine = if gpu.get().is_some() || gpu.opening() { n_("GPU") } else { n_("CPU") };
         // Each frame goes through the GPU if it is chosen and ready, otherwise through the CPU.
-        let render = move || rveg_engine::export::export_with(&project, &rt, &out, &opts, range, &p, &|i| gpu.render_frame(&project, &rt, i, Quality::FULL).0);
+        let render = move || {
+            // Right after the editor opens: waiting for the card is shorter than doing without it.
+            while gpu.opening() && !p.cancel.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            rveg_engine::export::export_with(&project, &rt, &out, &opts, range, &p, &|i, coding| gpu.render_coded(&project, &rt, i, coding))
+        };
         let handle = std::thread::Builder::new().name("export".into()).spawn(render).expect("export thread");
         self.result = None;
         self.path = Some(path.clone());
@@ -136,9 +202,6 @@ impl ExportDialog {
             self.only_region = false;
         }
         let range = st.region.filter(|_| self.only_region);
-        if !running {
-            self.fit_output(st);
-        }
         let window = egui::Window::new(tr!("Export video")).id(egui::Id::unique("export")).title_bar(false).resizable(false).pivot(egui::Align2::CENTER_CENTER).default_pos(ctx.viewport_rect().center());
         window.show(ctx, |ui| {
             ui.set_width(540.0);
@@ -171,29 +234,65 @@ impl ExportDialog {
                     });
                     ui.end_row();
                     theme::name(ui, tr!("Format"));
-                    let before = self.codec;
-                    theme::combo("export_codec").selected_text(self.codec.label()).width(240.0).show_ui(ui, |ui| {
-                        for c in VideoCodec::ALL {
-                            let ok = hdr.is_none() || c.supports_hdr();
-                            ui.add_enabled_ui(ok, |ui| ui.selectable_value(&mut self.codec, c, c.label())).response.on_disabled_hover_text(tr!("H.264 can't carry HDR: use HEVC or ProRes."));
-                        }
+                    let before = self.chosen;
+                    let codec = self.chosen.codec(hdr.is_some());
+                    ui.horizontal(|ui| {
+                        theme::combo("export_codec").selected_text(codec.label()).width(168.0).show_ui(ui, |ui| {
+                            for c in VideoCodec::ALL {
+                                let ok = hdr.is_none() || c.supports_hdr();
+                                let text = theme::entry(&format!("{}\t{}", c.label(), codec_note(c)));
+                                let entry = ui.add_enabled_ui(ok, |ui| ui.add(egui::Button::selectable(codec == c, text).min_size(egui::vec2(380.0, 0.0)))).inner;
+                                if entry.on_disabled_hover_text(tr!("H.264 can't carry HDR: use HEVC, AV1 or ProRes.")).clicked() {
+                                    self.chosen.codec = c;
+                                }
+                            }
+                        });
+                        ui.add(egui::Label::new(theme::note(codec_note(codec))).truncate());
                     });
-                    if self.codec != before {
-                        if let Some(p) = &mut self.path {
-                            p.set_extension(self.codec.extension());
-                        }
+                    let codec = self.chosen.codec(hdr.is_some());
+                    if let Some(p) = self.path.as_mut().filter(|_| self.chosen.codec != before.codec) {
+                        p.set_extension(codec.extension());
                     }
                     ui.end_row();
-                    if self.codec != VideoCodec::ProRes {
-                        theme::name(ui, tr!("Quality"));
-                        let label = quality_label(self.crf);
-                        // Reversed range wanted: to the right, better quality (lower CRF).
-                        #[allow(clippy::reversed_empty_ranges)]
-                        let range = 30..=12;
-                        ui.spacing_mut().slider_width = 170.0;
-                        ui.add(egui::Slider::new(&mut self.crf, range).text(label))
-                            .on_hover_text(tr!("Constant rate factor (CRF): the lower it is, the more faithful the image and the larger the file."));
+                    if codec != VideoCodec::ProRes {
+                        theme::name(ui, tr!("Encoding"));
+                        let known = cards::known(codec, hdr.is_some());
+                        ui.horizontal(|ui| {
+                            let options = [
+                                (true, trc("encoding", "Fast"), tr!("The graphics card encodes: several times faster, for a file of about the same size.")),
+                                (false, trc("encoding", "Best"), tr!("The processor encodes: slower, and a little better in what moves the most.")),
+                            ];
+                            // With only one able to do it, there is nothing to choose.
+                            let mut fast = match known {
+                                Some((card, processor)) => card.is_some() && (self.chosen.fast || !processor),
+                                None => self.chosen.fast,
+                            };
+                            let both = known.is_none_or(|(card, processor)| card.is_some() && processor);
+                            ui.add_enabled_ui(both, |ui| {
+                                if theme::choice(ui, &mut fast, &options) {
+                                    self.chosen.fast = fast;
+                                }
+                            });
+                            let who = match known {
+                                None => tr!("looking for the graphics card…").to_owned(),
+                                Some((None, false)) => tr(cards::NO_AV1).to_owned(),
+                                Some((None, true)) => tr!("processor: no graphics card here encodes this format").to_owned(),
+                                Some((Some(card), _)) => device_name(if fast { card } else { Device::Processor }),
+                            };
+                            ui.add(egui::Label::new(theme::note(&who)).truncate()).on_hover_text(who);
+                        });
                         ui.end_row();
+                        theme::name(ui, tr!("Quality"));
+                        let label = quality_label(self.chosen.crf);
+                        // To the right, better quality (lower CRF).
+                        let label_width = ui.painter().layout_no_wrap(label.to_owned(), theme::font(theme::BODY), theme::TEXT).size().x;
+                        ui.spacing_mut().slider_width = (ui.available_width() - 86.0 - label_width).clamp(80.0, 170.0);
+                        ui.add(egui::Slider::new(&mut self.chosen.crf, *QUALITY.end()..=*QUALITY.start()).text(label))
+                            .on_hover_text(tr!("Constant quality, on the CRF scale: the lower it is, the more faithful the image and the larger the file. The same number gives the same picture in every format."));
+                        ui.end_row();
+                    }
+                    if self.chosen != before {
+                        self.changed = Some(self.chosen);
                     }
                     theme::name(ui, tr!("File"));
                     let browse = ui
@@ -205,7 +304,7 @@ impl ExportDialog {
                         })
                         .inner;
                     if browse {
-                        let mut dialog = rfd::FileDialog::new().set_title(tr!("Export video")).add_filter(self.codec.label(), &[self.codec.extension()]);
+                        let mut dialog = rfd::FileDialog::new().set_title(tr!("Export video")).add_filter(codec.label(), &[codec.extension()]);
                         if let Some(p) = &self.path {
                             if let Some(dir) = p.parent() {
                                 dialog = dialog.set_directory(dir);
@@ -215,7 +314,7 @@ impl ExportDialog {
                             }
                         }
                         if let Some(mut p) = dialog.save_file() {
-                            p.set_extension(self.codec.extension());
+                            p.set_extension(codec.extension());
                             self.path = Some(p);
                         }
                     }
@@ -236,16 +335,25 @@ impl ExportDialog {
                 };
                 ui.add(egui::ProgressBar::new(fraction).text(text).animate(true));
                 ui.add_space(4.0);
-                if ui.button(tr!("Cancel")).clicked() {
-                    job.progress.cancel.store(true, Ordering::Relaxed);
-                }
+                ui.horizontal(|ui| {
+                    if ui.button(tr!("Cancel")).clicked() {
+                        job.progress.cancel.store(true, Ordering::Relaxed);
+                    }
+                    if done > 0 && elapsed > 1.0 {
+                        ui.label(theme::note(tr!("{fps} fps", fps = format!("{:.0}", done as f32 / elapsed))));
+                    }
+                });
             } else {
                 match &self.result {
                     Some(Ok((path, r))) => {
                         ui.label(RichText::new(icons::with(icons::CHECK, tr!("Done: {frames} frames in {secs} s ({size} MB)", frames = r.frames, secs = decimal(r.seconds, 1), size = decimal(r.bytes as f64 / 1e6, 1)))).color(theme::GOOD));
-                        if ui.button(tr!("Show in Explorer")).clicked() {
-                            crate::app::show_in_explorer(path);
-                        }
+                        ui.horizontal(|ui| {
+                            if ui.button(tr!("Show in Explorer")).clicked() {
+                                crate::app::show_in_explorer(path);
+                            }
+                            let fps = format!("{:.0}", r.frames as f64 / r.seconds.max(1e-3));
+                            ui.label(theme::note(tr!("{fps} fps, encoded by: {device}", fps = fps, device = device_name(r.device))));
+                        });
                     }
                     Some(Err(e)) => {
                         ui.label(theme::warning(e));
@@ -272,5 +380,21 @@ impl ExportDialog {
         if !open {
             self.open = false;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_export_settings_are_kept() {
+        for codec in VideoCodec::ALL {
+            let c = Chosen { codec, fast: codec != VideoCodec::Av1, crf: 23 };
+            assert_eq!(Chosen::parse(&c.serialize()), c);
+        }
+        assert_eq!(Chosen::parse(""), Chosen::default());
+        assert_eq!(Chosen::parse("vp9,0,99"), Chosen { fast: false, ..Chosen::default() });
+        assert_eq!(Chosen::default().codec(true), VideoCodec::Hevc);
     }
 }

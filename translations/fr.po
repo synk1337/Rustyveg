@@ -49,8 +49,8 @@ msgid "(none)"
 msgstr "(aucun)"
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "--codec expects h264, hevc or prores"
-msgstr "--codec attend h264, hevc ou prores"
+msgid "--codec expects h264, hevc, av1 or prores"
+msgstr "--codec attend h264, hevc, av1 ou prores"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "--crf expects a number from 0 (lossless) to 51"
@@ -2071,8 +2071,8 @@ msgid "Constant power: ideal between two different sounds (default)"
 msgstr "Puissance constante : idéal entre deux sons différents (par défaut)"
 
 #: crates/rustyveg-app/src/export_ui.rs
-msgid "Constant rate factor (CRF): the lower it is, the more faithful the image and the larger the file."
-msgstr "Facteur de qualité constante (CRF) : plus il est bas, plus l'image est fidèle et le fichier lourd."
+msgid "Constant quality, on the CRF scale: the lower it is, the more faithful the image and the larger the file. The same number gives the same picture in every format."
+msgstr "Qualité constante, sur l'échelle CRF : plus elle est basse, plus l'image est fidèle et le fichier lourd. Le même nombre donne la même image dans tous les formats."
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs
 msgid "Contrast"
@@ -3203,6 +3203,10 @@ msgstr "Activer la fenêtre"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Enabled"
 msgstr "Actif"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Encoding"
+msgstr "Encodage"
 
 #: crates/rveg-video/src/generate.rs
 msgid "End X"
@@ -4417,12 +4421,12 @@ msgid "H"
 msgstr "Haut."
 
 #: crates/rustyveg-app/src/export_ui.rs
-msgid "H.264 can't carry HDR: use HEVC or ProRes."
-msgstr "H.264 ne porte pas le HDR : HEVC ou ProRes."
+msgid "H.264 can't carry HDR: use HEVC, AV1 or ProRes."
+msgstr "H.264 ne porte pas le HDR : HEVC, AV1 ou ProRes."
 
 #: crates/rveg-media/src/encode.rs
-msgid "HDR exports to HEVC or ProRes (H.264 stays 8-bit SDR)"
-msgstr "le HDR s'exporte en HEVC ou en ProRes (H.264 reste en SDR 8 bits)"
+msgid "HDR exports to HEVC, AV1 or ProRes (H.264 stays 8-bit SDR)"
+msgstr "le HDR s'exporte en HEVC, en AV1 ou en ProRes (H.264 reste en SDR 8 bits)"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs
 msgid "HDR output"
@@ -10370,6 +10374,10 @@ msgstr "Le cadre prend les proportions du projet"
 msgid "The frame that covers each instant: always sharp, choppy in slow motion"
 msgstr "L’image qui couvre chaque instant : toujours nette, saccadée au ralenti"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The graphics card encodes: several times faster, for a file of about the same size."
+msgstr "La carte graphique encode : plusieurs fois plus rapide, pour un fichier à peu près aussi lourd."
+
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
 msgstr "L'installeur est prêt et vérifié. L'éditeur va se fermer (le projet est d'abord enregistré) puis se rouvrir à jour."
@@ -10485,6 +10493,10 @@ msgstr "L'aperçu le plus grand possible, à gauche ; tous les panneaux en une c
 #: crates/rustyveg-app/src/scopes.rs
 msgid "The preview has no frame yet."
 msgstr "L'aperçu n'a pas encore d'image."
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The processor encodes: slower, and a little better in what moves the most."
+msgstr "Le processeur encode : plus lent, et un peu mieux dans ce qui bouge le plus."
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The project's preview (Esc, or a click on the timeline)"
@@ -12132,6 +12144,10 @@ msgstr "sa poignée, au bas du chevauchement : glisser = la déplacer, ses bouts
 msgid "line {n} is unreadable: “{text}”"
 msgstr "ligne {n} illisible : « {text} »"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "looking for the graphics card…"
+msgstr "recherche de la carte graphique…"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "looped region playback"
 msgstr "lecture de la région en boucle"
@@ -12147,6 +12163,10 @@ msgstr "média"
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "ms"
 msgstr "ms"
+
+#: crates/rveg-media/src/cards.rs
+msgid "neither FFmpeg nor the graphics card can encode AV1 here"
+msgstr "ni FFmpeg ni la carte graphique ne savent encoder l'AV1 ici"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "neutral"
@@ -12216,6 +12236,18 @@ msgstr "crête"
 msgid "playback"
 msgstr "lecture"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "plays everywhere"
+msgstr "lu partout"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "processor"
+msgstr "processeur"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "processor: no graphics card here encodes this format"
+msgstr "processeur : aucune carte graphique n'encode ce format ici"
+
 #: crates/rustyveg-cli/src/main.rs
 msgid "project"
 msgstr "projet"
@@ -12259,6 +12291,10 @@ msgstr "shaders refusés par {name} : {error}"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "shutter"
 msgstr "obt."
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "smaller files, 4K and HDR"
+msgstr "fichiers plus légers, 4K et HDR"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "source viewer: I and O choose what is taken, M keeps that part aside, A places it at the cursor (Shift+A inserts it, E adds it at the end), Shift+Space plays it, Esc goes back to the project"
@@ -12304,6 +12340,10 @@ msgstr "le proxy n’a pas pu être écrit ({error})"
 msgid "the render crashed"
 msgstr "le rendu a planté"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "the smallest files, recent devices"
+msgstr "fichiers les plus légers, appareils récents"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "the {n} selected clip"
 msgid_plural "the {n} selected clips"
@@ -12318,9 +12358,17 @@ msgstr "leur fantôme montre la place qu'ils prendront (image, son, durée), sur
 msgid "then D or V: default layout; 1 to 4: ready-made layouts"
 msgstr "puis D ou V : disposition par défaut ; 1 à 4 : dispositions toutes prêtes"
 
+#: crates/rveg-engine/src/export.rs
+msgid "this file is used in the project, the export would erase it: choose another name"
+msgstr "ce fichier sert dans le projet, l'export l'effacerait : choisissez un autre nom"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "this version has no verifiable installer"
 msgstr "cette version n'a pas d'installeur vérifiable"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "to go on editing, large files"
+msgstr "pour continuer un montage, fichiers lourds"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "unexpected download address"
@@ -12381,10 +12429,10 @@ msgstr "format WAV non géré (code {format}, {bits} bits)"
 #: crates/rustyveg-cli/src/main.rs
 msgid ""
 "usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n"
-"       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|prores] [--crf N] [--from S] [--to S | --region]"
+"       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--from S] [--to S | --region]"
 msgstr ""
 "usage : rustyveg-render [PROJET.rveg] [--out DOSSIER] [--video]\n"
-"        rustyveg-render [PROJET.rveg] --export FILM.mp4 [--codec h264|hevc|prores] [--crf N] [--from S] [--to S | --region]"
+"        rustyveg-render [PROJET.rveg] --export FILM.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--from S] [--to S | --region]"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "very high"
@@ -12518,9 +12566,13 @@ msgstr "{fade} : courbe {curve}"
 msgid "{file}: {error}"
 msgstr "{file} : {error}"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
 msgid "{fps} fps"
 msgstr "{fps} im/s"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{fps} fps, encoded by: {device}"
+msgstr "{fps} im/s, encodé par : {device}"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "{frames} frames in {seconds} s ({fps} fps), {size} MB → {file}"
@@ -12557,6 +12609,10 @@ msgstr[1] "{label} : {n} clips, écart {before} → {after}. Retouchez les roues
 #: crates/rustyveg-app/src/dock.rs
 msgid "{layout}  (default)"
 msgstr "{layout}  (par défaut)"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{maker} graphics card"
+msgstr "carte graphique {maker}"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{name} (bypassed)"
@@ -13308,6 +13364,16 @@ msgstr "Étirer/compresser le temps"
 msgctxt "edit tool"
 msgid "Zoom"
 msgstr "Zoom"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "encoding"
+msgid "Best"
+msgstr "Soigné"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "encoding"
+msgid "Fast"
+msgstr "Rapide"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgctxt "fade"

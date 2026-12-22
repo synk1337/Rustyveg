@@ -19,6 +19,10 @@ pub const KERNELS: &str = include_str!("wgsl/kernels.wgsl");
 pub const GRADE: &str = include_str!("wgsl/grade.wgsl");
 /// Conversion to 8-bit pixels for the screen (and HDR signal for the scopes).
 pub const DISPLAY: &str = include_str!("wgsl/display.wgsl");
+/// Samples of a decoded frame to RGBA pixels ([`crate::yuv::Planes`]).
+pub const YUV_IN: &str = include_str!("wgsl/yuv_in.wgsl");
+/// Rendered frame to the samples an encoder takes ([`crate::yuv::Coding`]).
+pub const YUV_OUT: &str = include_str!("wgsl/yuv_out.wgsl");
 
 /// Number of values in a pass's parameter block.
 pub const PARAMS: usize = 256;

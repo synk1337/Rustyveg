@@ -76,8 +76,8 @@ msgid "(none)"
 msgstr "(없음)"
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "--codec expects h264, hevc or prores"
-msgstr "--codec 값은 h264, hevc 또는 prores여야 합니다"
+msgid "--codec expects h264, hevc, av1 or prores"
+msgstr "--codec에는 h264, hevc, av1 또는 prores가 필요합니다"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "--crf expects a number from 0 (lossless) to 51"
@@ -2091,8 +2091,8 @@ msgid "Constant power: ideal between two different sounds (default)"
 msgstr "정전력: 서로 다른 두 소리 사이에 적합 (기본값)"
 
 #: crates/rustyveg-app/src/export_ui.rs
-msgid "Constant rate factor (CRF): the lower it is, the more faithful the image and the larger the file."
-msgstr "고정 품질 계수(CRF): 낮을수록 이미지가 원본에 가깝고 파일이 커집니다."
+msgid "Constant quality, on the CRF scale: the lower it is, the more faithful the image and the larger the file. The same number gives the same picture in every format."
+msgstr "CRF 척도의 고정 품질: 낮을수록 원본에 충실하고 파일이 커집니다. 같은 숫자는 모든 형식에서 같은 화질을 냅니다."
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs
 msgid "Contrast"
@@ -3219,6 +3219,10 @@ msgstr "윈도우 활성화"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Enabled"
 msgstr "활성화"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Encoding"
+msgstr "인코딩"
 
 #: crates/rveg-video/src/generate.rs
 msgid "End X"
@@ -4429,12 +4433,12 @@ msgid "H"
 msgstr "H"
 
 #: crates/rustyveg-app/src/export_ui.rs
-msgid "H.264 can't carry HDR: use HEVC or ProRes."
-msgstr "H.264는 HDR을 지원하지 않습니다: HEVC 또는 ProRes를 사용하세요."
+msgid "H.264 can't carry HDR: use HEVC, AV1 or ProRes."
+msgstr "H.264는 HDR을 담을 수 없습니다: HEVC, AV1 또는 ProRes를 사용하세요."
 
 #: crates/rveg-media/src/encode.rs
-msgid "HDR exports to HEVC or ProRes (H.264 stays 8-bit SDR)"
-msgstr "HDR은 HEVC 또는 ProRes로 내보냅니다 (H.264는 8비트 SDR로 유지)"
+msgid "HDR exports to HEVC, AV1 or ProRes (H.264 stays 8-bit SDR)"
+msgstr "HDR은 HEVC, AV1 또는 ProRes로 내보냅니다(H.264는 8비트 SDR로 유지)"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs
 msgid "HDR output"
@@ -10360,6 +10364,10 @@ msgstr "프레임이 프로젝트의 화면비를 따릅니다"
 msgid "The frame that covers each instant: always sharp, choppy in slow motion"
 msgstr "각 순간을 덮는 프레임: 항상 선명하지만 슬로 모션에서는 끊김"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The graphics card encodes: several times faster, for a file of about the same size."
+msgstr "그래픽 카드로 인코딩합니다: 비슷한 파일 크기에 몇 배 빠릅니다."
+
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
 msgstr "설치 프로그램이 준비되고 확인되었습니다. 편집기가 닫히고(프로젝트를 먼저 저장) 최신 버전으로 다시 열립니다."
@@ -10475,6 +10483,10 @@ msgstr "왼쪽에는 최대한 큰 미리 보기, 오른쪽에는 모든 패널�
 #: crates/rustyveg-app/src/scopes.rs
 msgid "The preview has no frame yet."
 msgstr "미리 보기에 아직 프레임이 없습니다."
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The processor encodes: slower, and a little better in what moves the most."
+msgstr "프로세서로 인코딩합니다: 더 느리지만 움직임이 많은 장면이 조금 더 좋습니다."
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The project's preview (Esc, or a click on the timeline)"
@@ -12117,6 +12129,10 @@ msgstr "겹친 부분 아래쪽의 핸들: 드래그 = 이동, 양 끝 = 길게 
 msgid "line {n} is unreadable: “{text}”"
 msgstr "{n}행을 읽을 수 없습니다: “{text}”"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "looking for the graphics card…"
+msgstr "그래픽 카드 확인 중…"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "looped region playback"
 msgstr "구간 반복 재생"
@@ -12132,6 +12148,10 @@ msgstr "미디어"
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "ms"
 msgstr "ms"
+
+#: crates/rveg-media/src/cards.rs
+msgid "neither FFmpeg nor the graphics card can encode AV1 here"
+msgstr "이 컴퓨터에서는 FFmpeg도 그래픽 카드도 AV1을 인코딩할 수 없습니다"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "neutral"
@@ -12201,6 +12221,18 @@ msgstr "피크"
 msgid "playback"
 msgstr "재생"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "plays everywhere"
+msgstr "어디서나 재생됨"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "processor"
+msgstr "프로세서"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "processor: no graphics card here encodes this format"
+msgstr "프로세서: 이 형식을 인코딩할 그래픽 카드가 없습니다"
+
 #: crates/rustyveg-cli/src/main.rs
 msgid "project"
 msgstr "프로젝트"
@@ -12244,6 +12276,10 @@ msgstr "{name}이(가) 셰이더를 거부했습니다: {error}"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "shutter"
 msgstr "셔터"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "smaller files, 4K and HDR"
+msgstr "더 작은 파일, 4K와 HDR"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "source viewer: I and O choose what is taken, M keeps that part aside, A places it at the cursor (Shift+A inserts it, E adds it at the end), Shift+Space plays it, Esc goes back to the project"
@@ -12289,6 +12325,10 @@ msgstr "프록시를 쓸 수 없습니다 ({error})"
 msgid "the render crashed"
 msgstr "렌더링이 충돌했습니다"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "the smallest files, recent devices"
+msgstr "가장 작은 파일, 최신 기기"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "the {n} selected clip"
 msgid_plural "the {n} selected clips"
@@ -12302,9 +12342,17 @@ msgstr "반투명 미리 보기로 차지할 공간(비디오, 오디오, 길이
 msgid "then D or V: default layout; 1 to 4: ready-made layouts"
 msgstr "이어서 D 또는 V: 기본 레이아웃, 1~4: 기본 제공 레이아웃"
 
+#: crates/rveg-engine/src/export.rs
+msgid "this file is used in the project, the export would erase it: choose another name"
+msgstr "이 파일은 프로젝트에서 사용 중이라 내보내면 지워집니다: 다른 이름을 선택하세요"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "this version has no verifiable installer"
 msgstr "이 버전에는 확인 가능한 설치 프로그램이 없습니다"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "to go on editing, large files"
+msgstr "편집을 이어가기 위한 용도, 큰 파일"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "unexpected download address"
@@ -12365,10 +12413,10 @@ msgstr "지원하지 않는 WAV 형식 (코드 {format}, {bits}비트)"
 #: crates/rustyveg-cli/src/main.rs
 msgid ""
 "usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n"
-"       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|prores] [--crf N] [--from S] [--to S | --region]"
+"       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--from S] [--to S | --region]"
 msgstr ""
 "사용법: rustyveg-render [프로젝트.rveg] [--out 폴더] [--video]\n"
-"        rustyveg-render [프로젝트.rveg] --export 동영상.mp4 [--codec h264|hevc|prores] [--crf N] [--from S] [--to S | --region]"
+"        rustyveg-render [프로젝트.rveg] --export 동영상.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--from S] [--to S | --region]"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "very high"
@@ -12496,9 +12544,13 @@ msgstr "{fade} 커브: {curve}"
 msgid "{file}: {error}"
 msgstr "{file}: {error}"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
 msgid "{fps} fps"
 msgstr "{fps} fps"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{fps} fps, encoded by: {device}"
+msgstr "{fps} fps, 인코딩: {device}"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "{frames} frames in {seconds} s ({fps} fps), {size} MB → {file}"
@@ -12533,6 +12585,10 @@ msgstr[0] "{label}: 클립 {n}개, 차이 {before} → {after}. 필요하면 색
 #: crates/rustyveg-app/src/dock.rs
 msgid "{layout}  (default)"
 msgstr "{layout}  (기본값)"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{maker} graphics card"
+msgstr "{maker} 그래픽 카드"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{name} (bypassed)"
@@ -13235,6 +13291,16 @@ msgstr "시간 늘이기/줄이기"
 msgctxt "edit tool"
 msgid "Zoom"
 msgstr "확대/축소"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "encoding"
+msgid "Best"
+msgstr "최고 품질"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "encoding"
+msgid "Fast"
+msgstr "빠름"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgctxt "fade"

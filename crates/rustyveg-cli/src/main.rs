@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! rustyveg-render [PROJECT.rveg] [--out DIR] [--video]
-//! rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|prores] [--crf N] [--from S] [--to S | --region]
+//! rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--from S] [--to S | --region]
 //! ```
 //!
 //! Without a project, renders the built-in demo and also saves it as `demo.rveg` (to open in
@@ -14,8 +14,9 @@
 //! - `video.y4m`     : with `--video`, the complete uncompressed video (VLC, mpv).
 //!
 //! With `--export`, only encodes the movie (picture and sound) through FFmpeg: H.264 by default,
-//! ProRes if the file ends in `.mov`. `--from` / `--to` (in seconds; `--de` / `--a` also work)
-//! export only a part; `--region`, the render region saved in the project.
+//! ProRes if the file ends in `.mov`; `--fast` encodes on the graphics card, if it can. `--from` /
+//! `--to` (in seconds; `--de` / `--a` also work) export only a part; `--region`, the render region
+//! saved in the project.
 
 mod export;
 
@@ -58,8 +59,10 @@ fn main() -> ExitCode {
                 Some("h264") => codec = Some(VideoCodec::H264),
                 Some("hevc" | "h265") => codec = Some(VideoCodec::Hevc),
                 Some("prores") => codec = Some(VideoCodec::ProRes),
-                _ => return usage(tr!("--codec expects h264, hevc or prores")),
+                Some("av1") => codec = Some(VideoCodec::Av1),
+                _ => return usage(tr!("--codec expects h264, hevc, av1 or prores")),
             },
+            "--fast" => opts.fast = true,
             "--crf" => match args.next().and_then(|v| v.parse::<u8>().ok()).filter(|v| *v <= 51) {
                 Some(v) => opts.crf = v,
                 None => return usage(tr!("--crf expects a number from 0 (lossless) to 51")),
@@ -99,7 +102,7 @@ fn usage(error: &str) -> ExitCode {
     }
     eprintln!(
         "{}",
-        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|prores] [--crf N] [--from S] [--to S | --region]")
+        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--from S] [--to S | --region]")
     );
     if error.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

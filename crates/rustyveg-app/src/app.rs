@@ -712,6 +712,7 @@ impl App {
             color: ColorPanel::new(),
             scopes: Scopes::new(),
             gallery: Gallery::new(&cc.egui_ctx, std::env::var_os("RUSTYVEG_CAPTURE").is_none()),
+            export: ExportDialog::new(gpu.clone(), updater.prefs().export),
             updater,
             quality: QualityMode::Preview,
             gpu: gpu.clone(),
@@ -722,7 +723,6 @@ impl App {
             loop_playback: false,
             loop_region: false,
             slow_shuttle: false,
-            export: ExportDialog::with_gpu(gpu),
             help: false,
             goto: None,
             layout_chord: None,
@@ -1176,6 +1176,7 @@ impl App {
                     self.export.open = true;
                     self.export.start(PathBuf::from(v), project, self.st.rt.clone(), self.st.region);
                 }
+                "exportas" => self.export.choose(v),
                 "wait" => {
                     if let Some(c) = &mut self.capture {
                         c.min_frames = n as u32;
@@ -2465,6 +2466,9 @@ impl eframe::App for App {
             self.st.compare_ref = None;
         }
         self.export.show(&ctx, &mut self.st, || (project.clone(), rt.clone()));
+        if let Some(chosen) = self.export.changed.take() {
+            self.updater.set_export(chosen);
+        }
         if self.playback.is_playing() {
             self.playback.update(project.clone(), rt.clone());
         }
