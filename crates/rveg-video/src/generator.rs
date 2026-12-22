@@ -1,8 +1,7 @@
 //! Video sources and "media generators".
 //!
 //! [`VideoSource`] is the contract of every video media: **random** access to any frame by its
-//! number. The future FFmpeg decoder (out of process, with a frame cache) will implement it too;
-//! in the meantime the demo uses synthetic generators.
+//! number. The files read through FFmpeg implement it in `rveg-media`; the generators are here.
 
 use std::f32::consts::{PI, TAU};
 use std::fmt::Debug;
@@ -24,6 +23,23 @@ pub trait VideoSource: Debug + Send + Sync {
     fn duration(&self) -> Option<Time>;
     /// Frame number `index`, without depending on the previous frames.
     fn frame(&self, index: i64) -> Frame;
+    /// Frame number `index`, about to be reduced to `size`: a decoder can read it smaller than
+    /// native, never smaller than that (much faster). `copy`: its light copy
+    /// ([`VideoSource::copy_size`]) can stand for it.
+    fn frame_for(&self, index: i64, size: (u32, u32), copy: bool) -> Frame {
+        let _ = (size, copy);
+        self.frame(index)
+    }
+    /// Size of the light copy of this video (a proxy), if it has one: any of its frames is read in
+    /// no time.
+    fn copy_size(&self) -> Option<(u32, u32)> {
+        None
+    }
+    /// Whether [`VideoSource::frame_for`] gives this frame, without the copy, in no time.
+    fn at_hand(&self, index: i64, size: (u32, u32)) -> bool {
+        let _ = (index, size);
+        true
+    }
     /// Small image for the timeline. A decoder can produce it separately, without disturbing the
     /// playback in progress; called off the interface thread.
     fn thumbnail(&self, index: i64, width: u32, height: u32) -> Frame {

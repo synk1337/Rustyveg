@@ -35,6 +35,7 @@ mod pancrop_ui;
 mod panels;
 mod playback;
 mod preview;
+mod proxies;
 mod reframe;
 mod rhythm;
 mod scopes;

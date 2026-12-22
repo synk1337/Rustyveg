@@ -486,7 +486,8 @@ impl Viewer {
             } else {
                 vec![now]
             };
-            preview.request(&frames);
+            let used = if playing { crate::app::preview_use(rate, speed) } else { crate::preview::Use::Still };
+            preview.request(&ctx, &frames, used);
             let (w, h, _) = st.rt.video_format(media).unwrap_or((16, 9, rate));
             let k = (area.width() / w as f32).min(area.height() / h as f32);
             let img = Rect::from_center_size(area.center(), vec2(w as f32 * k, h as f32 * k));

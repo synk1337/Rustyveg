@@ -10,6 +10,8 @@
 //! application's GPU engine executes the same graph on the GPU, which guarantees
 //! they render the same frame.
 
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -28,6 +30,27 @@ use rveg_video::blend;
 use rveg_video::time::{EchoMode, Temporal};
 use crate::runtime::Runtime;
 
+/// Whether the light copies of the videos (proxies) can stand for them.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum Copies {
+    /// Only the originals: export, RAM preview, a picture at rest.
+    #[default]
+    Never,
+    /// Those with enough pixels for the quality: playback.
+    Enough,
+    /// Any of them: the cursor on the move.
+    Any,
+}
+
+/// What it takes to read the sources of a frame ([`reading`]).
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Reading {
+    /// An original is not at hand: a decoder must go and find it.
+    pub slow: bool,
+    /// A copy stands for one of them.
+    pub copied: bool,
+}
+
 /// Render quality: full for export, reduced for preview.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Quality {
@@ -41,6 +64,7 @@ pub struct Quality {
     pub compare: Option<f32>,
         /// Mask of a correction layer shown in place of the result (Color panel).
     pub mask_view: Option<(GradeSlot, MaskView)>,
+    pub copies: Copies,
 }
 
 /// Where a color grade sits.
@@ -52,11 +76,11 @@ pub enum GradeSlot {
 }
 
 impl Quality {
-    pub const FULL: Quality = Quality { scale: 1.0, motion_blur: true, grades: true, compare: None, mask_view: None };
+    pub const FULL: Quality = Quality { scale: 1.0, motion_blur: true, grades: true, compare: None, mask_view: None, copies: Copies::Never };
 
         /// Preview: reduced resolution, no motion blur.
     pub fn preview(scale: f32) -> Quality {
-        Quality { scale: scale.clamp(0.05, 1.0), motion_blur: false, grades: true, compare: None, mask_view: None }
+        Quality { scale: scale.clamp(0.05, 1.0), motion_blur: false, grades: true, compare: None, mask_view: None, copies: Copies::Never }
     }
 }
 
@@ -145,7 +169,7 @@ fn local_in(e: &VideoEvent, t: Time) -> Time {
 pub fn event_source(rt: &Runtime, e: &VideoEvent, t: Time, max: u32) -> (Frame, ColorSpace) {
     let src = rt.video(e.media);
     let local = local_in(e, t);
-    let frame = reduce(&source_frame(src.as_ref(), e, local), max);
+    let frame = reduce(&source_frame(src.as_ref(), e, local, max), max);
     let frame = match stabilization(src.as_ref(), e, local) {
         Some(inverse) => rveg_video::stabilize::warp(&frame, &inverse),
         None => frame,
@@ -221,9 +245,43 @@ struct Ctx<'a> {
     /// The project's motion blur averages several instants: the time between two of them. The
     /// trail of a moving frame then fills that gap, instead of its own shutter's.
     gap: Option<Time>,
+    copies: Copies,
+    /// Size of the copy of each media, looked up once: a proxy that arrives meanwhile would change
+    /// the size of a clip in the middle of a frame.
+    sizes: RefCell<HashMap<Id, Option<(u32, u32)>>>,
+    /// The sources are not read: only what it would take is noted.
+    reading: Option<&'a Cell<Reading>>,
 }
 
-impl Ctx<'_> {
+impl<'a> Ctx<'a> {
+    fn new(project: &'a Project, rt: &'a Runtime, q: Quality) -> Ctx<'a> {
+        let (width, height) = output_size(&project.settings, q);
+        Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: None, gap: None, copies: q.copies, sizes: RefCell::default(), reading: None }
+    }
+
+    /// The size an event is read at from the copy of its media, if one can stand for it: `exact` is
+    /// the size of the original at this quality.
+    fn copy_size(&self, e: &VideoEvent, src: &dyn VideoSource, exact: (u32, u32)) -> Option<(u32, u32)> {
+        if self.copies == Copies::Never {
+            return None;
+        }
+        let (w, h) = (*self.sizes.borrow_mut().entry(e.media).or_insert_with(|| src.copy_size()))?;
+        if w >= exact.0 {
+            return Some(exact);
+        }
+        // Smaller than the original at this quality: enough if the frame shows no more pixels, at
+        // the closest of its Pan/Crop (the same for the whole clip, so that it does not change size
+        // on the way).
+        let s = &self.project.settings;
+        let (sw, sh) = src.size();
+        let shown = match &e.pan_crop {
+            Some(pc) => pc.frame.keys().iter().map(|k| k.value.width).fold(f64::INFINITY, f64::min),
+            None => CropRect::fit(sw, sh, s.width as f64 / s.height as f64).width,
+        };
+        let needed = f64::from(sw) * f64::from(self.width) / shown.max(1.0);
+        (self.copies == Copies::Any || f64::from(w) >= needed * 0.99).then_some((w, h))
+    }
+
         /// Mask view requested for this color grade.
     fn view(&self, slot: GradeSlot) -> Option<MaskView> {
         self.mask_view.filter(|(s, _)| *s == slot).map(|(_, v)| v)
@@ -257,6 +315,10 @@ pub fn render_frame(project: &Project, rt: &Runtime, index: i64, q: Quality) -> 
 
 /// Render graph of frame number `index` (motion blur included if the quality asks for it).
 pub fn plan_frame(project: &Project, rt: &Runtime, index: i64, q: Quality) -> Node {
+    plan_frame_with(project, rt, index, q, None)
+}
+
+fn plan_frame_with(project: &Project, rt: &Runtime, index: i64, q: Quality, reading: Option<&Cell<Reading>>) -> Node {
     let s = &project.settings;
     let t = s.frame_rate.time_of_frame(index);
     match s.motion_blur {
@@ -264,9 +326,9 @@ pub fn plan_frame(project: &Project, rt: &Runtime, index: i64, q: Quality) -> No
             let open = s.frame_rate.frame_duration().scale(mb.shutter as f64);
             let n = subframes(project, rt, t, open, mb.samples);
             let gap = Some(open.scale(1.0 / n as f64));
-            Node::Average((0..n).map(|k| plan_instant(project, rt, t + open.scale(k as f64 / n as f64), q, gap)).collect())
+            Node::Average((0..n).map(|k| plan_instant(project, rt, t + open.scale(k as f64 / n as f64), q, gap, reading)).collect())
         }
-        _ => plan_at(project, rt, t, q),
+        _ => plan_instant(project, rt, t, q, None, reading),
     }
 }
 
@@ -315,6 +377,14 @@ pub fn render_frames_with(indices: &[i64], render: impl Fn(i64) -> Frame + Sync)
     results.into_inner().expect("poisoned lock").into_iter().map(|f| f.expect("rendered frame")).collect()
 }
 
+/// What it takes to read the sources of frame number `index`, without reading them: whether an
+/// original must be looked for (a jump in a file), and whether a copy would stand for one.
+pub fn reading(project: &Project, rt: &Runtime, index: i64, q: Quality) -> Reading {
+    let found = Cell::new(Reading::default());
+    drop(plan_frame_with(project, rt, index, q, Some(&found)));
+    found.get()
+}
+
 /// Renders the timeline at exact time `t` (no motion blur).
 pub fn render_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Frame {
     run(plan_at(project, rt, t, q))
@@ -324,8 +394,7 @@ pub fn render_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Frame 
 /// effects and Pan/Crop, in the project frame (the transitions library plays every transition on
 /// the two clips of a cut). An adjustment clip changes the tracks beneath its own.
 pub fn render_event(project: &Project, rt: &Runtime, e: &VideoEvent, t: Time, q: Quality) -> Frame {
-    let (width, height) = output_size(&project.settings, q);
-    let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: None, gap: None };
+    let c = Ctx::new(project, rt, q);
     let below = project.is_adjustment(e.media).then(|| run(plan_stack(&c, tracks_beneath(project, e.id), t)));
     run_in(plan_event(&c, e, t), below.as_ref())
 }
@@ -333,8 +402,7 @@ pub fn render_event(project: &Project, rt: &Runtime, e: &VideoEvent, t: Time, q:
 /// What lies beneath event `id` at project time `t`: the tracks below its own, composited over
 /// black (the picture an adjustment clip starts from).
 pub fn render_beneath(project: &Project, rt: &Runtime, id: Id, t: Time, q: Quality) -> Frame {
-    let (width, height) = output_size(&project.settings, q);
-    let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: None, gap: None };
+    let c = Ctx::new(project, rt, q);
     run(plan_stack(&c, tracks_beneath(project, id), t))
 }
 
@@ -347,21 +415,20 @@ fn tracks_beneath(project: &Project, id: Id) -> &[VideoTrack] {
 
 /// Render graph of the timeline at exact time `t` (without the project's motion blur).
 pub fn plan_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Node {
-    plan_instant(project, rt, t, q, None)
+    plan_instant(project, rt, t, q, None, None)
 }
 
 /// [`plan_at`], for one of the instants averaged by the project's motion blur (`gap`: the time to
 /// the next one).
-fn plan_instant(project: &Project, rt: &Runtime, t: Time, q: Quality, gap: Option<Time>) -> Node {
+fn plan_instant(project: &Project, rt: &Runtime, t: Time, q: Quality, gap: Option<Time>, reading: Option<&Cell<Reading>>) -> Node {
     if let Some(split) = q.compare {
-        let after = plan_instant(project, rt, t, Quality { compare: None, ..q }, gap);
-        let before = plan_instant(project, rt, t, Quality { compare: None, grades: false, ..q }, gap);
+        let after = plan_instant(project, rt, t, Quality { compare: None, ..q }, gap, reading);
+        let before = plan_instant(project, rt, t, Quality { compare: None, grades: false, ..q }, gap, reading);
         let (w, _) = output_size(&project.settings, q);
         let x = (split.clamp(0.0, 1.0) * w as f32).round() as u32;
         return Node::Split { before: before.boxed(), after: after.boxed(), x };
     }
-    let (width, height) = output_size(&project.settings, q);
-    let c = Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: q.mask_view.filter(|_| q.grades), gap };
+    let c = Ctx { mask_view: q.mask_view.filter(|_| q.grades), gap, reading, ..Ctx::new(project, rt, q) };
     let hdr = project.settings.hdr.as_ref();
     let mut out = plan_stack(&c, &project.video_tracks, t);
     if let Some(g) = project.video_output_grade.as_ref().filter(|g| g.enabled && c.grades) {
@@ -559,13 +626,18 @@ pub fn forget_flows() {
     }
 }
 
-/// Source frame of an event at local time `local` (velocity and resampling included).
-fn source_frame(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Frame {
+/// Source frame of an event at local time `local` (velocity and resampling included), about to be
+/// reduced so that its longest side is `max`: it may already be.
+fn source_frame(src: &dyn VideoSource, e: &VideoEvent, local: Time, max: u32) -> Frame {
+    let size = size_within(src.size(), max);
     match pick(src, e, local) {
-        Pick::One(i) => src.frame(i),
+        Pick::One(i) => src.frame_for(i, size, false),
         Pick::Two(i0, i1, w) => {
-            let (a, b) = (src.frame(i0), src.frame(i1));
-            if e.resample == Resample::OpticalFlow && a.size() == b.size() {
+            let (mut a, mut b) = (src.frame_for(i0, size, false), src.frame_for(i1, size, false));
+            if a.size() != b.size() {
+                (a, b) = (a.downscale(size.0, size.1), b.downscale(size.0, size.1));
+            }
+            if e.resample == Resample::OpticalFlow {
                 interpolate(&a, &b, w)
             } else {
                 a.lerp(&b, w)
@@ -574,7 +646,11 @@ fn source_frame(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Frame {
     }
 }
 
-
+/// `size` reduced so that its longest side is at most `max`.
+pub(crate) fn size_within((w, h): (u32, u32), max: u32) -> (u32, u32) {
+    let k = (f64::from(max) / f64::from(w.max(h).max(1))).min(1.0);
+    (((f64::from(w) * k).round() as u32).max(1), ((f64::from(h) * k).round() as u32).max(1))
+}
 
 /// Frame of an event at the output size: velocity → color grade → event FX → Pan/Crop → the
 /// event FX that work on the framed picture (drop shadow, stroke…) and those after them; then its
@@ -698,36 +774,40 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
         return (node, (s.width, s.height), c.width as f64 / s.width.max(1) as f64);
     }
     let src = c.rt.video(e.media);
-    // Optical flow: both neighbors go into the graph and the frame between them is made on the
-    // engine that renders (the GPU too); otherwise one frame, already made.
-    enum Source {
-        Made(Frame),
-        Between(Frame, Frame, f32),
-    }
-    let source = match pick(src.as_ref(), e, local) {
-        Pick::Two(i0, i1, w) if e.resample == Resample::OpticalFlow => {
-            let (a, b) = (src.frame(i0), src.frame(i1));
-            if a.size() == b.size() { Source::Between(a, b, w) } else { Source::Made(a) }
-        }
-        _ => Source::Made(source_frame(src.as_ref(), e, local)),
-    };
-    let (sw, sh) = match &source {
-        Source::Made(f) | Source::Between(f, ..) => f.size(),
-    };
+    let (sw, sh) = src.size();
     // Reduced preview: the source is shrunk before the effects (much faster), and
     // pixel-based parameters such as the Pan/Crop frame are scaled the same way.
     let reduced = c.scale < 1.0 && sw > 4 && sh > 4;
-    let (nw, nh) = (((sw as f32 * c.scale).round() as u32).max(2), ((sh as f32 * c.scale).round() as u32).max(2));
-    let k = if reduced { nw as f64 / sw as f64 } else { 1.0 };
-    let shrink = |frame: Frame| {
-        let node = Node::Image(frame);
-        if reduced { Node::Downscale { input: node.boxed(), width: nw, height: nh } } else { node }
+    let exact = if reduced { (((sw as f32 * c.scale).round() as u32).max(2), ((sh as f32 * c.scale).round() as u32).max(2)) } else { (sw, sh) };
+    let copy = c.copy_size(e, src.as_ref(), exact);
+    let size = copy.unwrap_or(exact);
+    let k = if size == (sw, sh) { 1.0 } else { size.0 as f64 / sw as f64 };
+    let read = |i: i64| {
+        let Some(r) = c.reading else { return src.frame_for(i, size, copy.is_some()) };
+        let now = r.get();
+        r.set(Reading { slow: now.slow || !src.at_hand(i, exact), copied: now.copied || copy.is_some() });
+        Frame::new(4, 4)
     };
-    let mut node = match source {
-        Source::Made(f) => shrink(f),
-        Source::Between(a, b, w) => {
-            let key = if reduced { FlowKey::of(&a, &b, nw, nh) } else { FlowKey::of(&a, &b, sw, sh) };
+    let shrink = |frame: Frame| {
+        let done = frame.size() == size;
+        let node = Node::Image(frame);
+        if done { node } else { Node::Downscale { input: node.boxed(), width: size.0, height: size.1 } }
+    };
+    let mut node = match pick(src.as_ref(), e, local) {
+        Pick::One(i) => shrink(read(i)),
+        // Optical flow: both neighbors go into the graph and the frame between them is made on the
+        // engine that renders (the GPU too).
+        Pick::Two(i0, i1, w) if e.resample == Resample::OpticalFlow => {
+            let (a, b) = (read(i0), read(i1));
+            let key = FlowKey::of(&a, &b, size.0, size.1);
             Node::Between { a: shrink(a).boxed(), b: shrink(b).boxed(), progress: w, key }
+        }
+        Pick::Two(i0, i1, w) => {
+            let (mut a, mut b) = (read(i0), read(i1));
+            if a.size() != b.size() {
+                (a, b) = (a.downscale(size.0, size.1), b.downscale(size.0, size.1));
+            }
+            shrink(a.lerp(&b, w))
         }
     };
     if let Some(inverse) = stabilization(src.as_ref(), e, local) {

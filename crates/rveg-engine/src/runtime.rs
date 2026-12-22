@@ -14,6 +14,7 @@ use std::sync::Arc;
 use rveg_audio::AudioSource;
 use rveg_audio::wav::{decode_wav, resample};
 use rveg_core::{FrameRate, Params, Time, tr};
+use rveg_media::FfmpegVideo;
 use rveg_video::VideoSource;
 use rveg_video::generator::OfflineMedia;
 
@@ -33,6 +34,7 @@ struct Key {
 struct Entry {
     key: Key,
     video: Option<Arc<dyn VideoSource>>,
+    decoder: Option<Arc<FfmpegVideo>>,
     audio: Option<Arc<dyn AudioSource>>,
     error: Option<String>,
         /// Non-blocking problem (unreadable audio track of a readable video…).
@@ -134,7 +136,7 @@ impl Runtime {
     }
 
     fn open(&self, key: Key, s: &ProjectSettings) -> Entry {
-        let mut entry = Entry { key: key.clone(), video: None, audio: None, error: None, warning: None };
+        let mut entry = Entry { key: key.clone(), video: None, decoder: None, audio: None, error: None, warning: None };
         match &key.source {
             MediaSource::VideoGenerator { generator, width, height } => match self.registry.video_generator(&generator.plugin) {
                 Some(g) => {
@@ -165,6 +167,7 @@ impl Runtime {
                 match opened {
                     Ok(f) => {
                         entry.video = f.video;
+                        entry.decoder = f.decoder;
                         entry.audio = f.audio;
                         entry.warning = f.warning;
                     }
@@ -190,6 +193,11 @@ impl Runtime {
         /// Video stream of a media (offline test pattern if it is missing).
     pub fn video(&self, id: Id) -> Arc<dyn VideoSource> {
         self.entries.get(&id).and_then(|e| e.video.clone()).unwrap_or_else(|| self.offline.clone())
+    }
+
+    /// The video of a media read by FFmpeg, which can be given a proxy.
+    pub fn decoder(&self, id: Id) -> Option<&Arc<FfmpegVideo>> {
+        self.entries.get(&id)?.decoder.as_ref()
     }
 
         /// Audio stream of a media (`None`: silence).
@@ -234,6 +242,7 @@ impl Runtime {
 
 pub(crate) struct OpenedFile {
     pub video: Option<Arc<dyn VideoSource>>,
+    pub decoder: Option<Arc<FfmpegVideo>>,
     pub audio: Option<Arc<dyn AudioSource>>,
     pub warning: Option<String>,
 }
@@ -245,11 +254,11 @@ pub(crate) fn open_file(path: &Path, sample_rate: u32, channels: usize, frame_ra
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
         // An exotic WAV (64-bit float, ADPCM…) goes through FFmpeg.
         if let Ok(clip) = decode_wav(&bytes) {
-            return Ok(OpenedFile { video: None, audio: Some(Arc::new(resample(&clip, sample_rate))), warning: None });
+            return Ok(OpenedFile { video: None, decoder: None, audio: Some(Arc::new(resample(&clip, sample_rate))), warning: None });
         }
     }
     let f = rveg_media::open(path, sample_rate, channels, frame_rate)?;
-    Ok(OpenedFile { video: f.video, audio: f.audio, warning: f.warning })
+    Ok(OpenedFile { video: f.video, decoder: f.decoder, audio: f.audio, warning: f.warning })
 }
 
 #[cfg(test)]

@@ -78,6 +78,10 @@ msgid " (others off)"
 msgstr " (le altre no)"
 
 #: crates/rustyveg-app/src/app.rs
+msgid " (proxy)"
+msgstr " (proxy)"
+
+#: crates/rustyveg-app/src/app.rs
 msgid " (rendering…)"
 msgstr " (rendering…)"
 
@@ -2445,6 +2449,10 @@ msgstr "Elimina"
 msgid "Delete\tDelete"
 msgstr "Elimina\tCanc"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Delete all"
+msgstr "Elimina tutto"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete envelope points"
 msgstr "Elimina punti dell'inviluppo"
@@ -2460,6 +2468,10 @@ msgstr "Elimina dissolvenza in entrata"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete fade-out"
 msgstr "Elimina dissolvenza in uscita"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Delete its proxy"
+msgstr "Elimina il proxy"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete keyframe"
@@ -3827,6 +3839,14 @@ msgstr "Segui il movimento"
 msgid "Font"
 msgstr "Carattere"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "For all videos"
+msgstr "Per tutti i video"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "For heavy videos"
+msgstr "Per i video pesanti"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
@@ -3961,7 +3981,7 @@ msgstr "Pannello in vetro smerigliato"
 msgid "Fuzz"
 msgstr "Fuzz"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs
 msgid "GB"
 msgstr "GB"
 
@@ -4887,6 +4907,14 @@ msgstr "Corsivo"
 msgid "Its brightness: white shows, black hides"
 msgstr "La sua luminosità: il bianco mostra, il nero nasconde"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Its proxy is being made: {percent}%"
+msgstr "Creazione del proxy: {percent}%"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Its proxy will be made after the others"
+msgstr "Il suo proxy verrà creato dopo gli altri"
+
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
 msgstr "La sua trasparenza: dove ha un'immagine"
@@ -4910,6 +4938,10 @@ msgstr "Jog avanti (rifilatura: bordo destro)"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Jump"
 msgstr "Salto"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Jumps and backward playback are immediate in every video; takes more space"
+msgstr "I salti e la riproduzione all’indietro sono immediati in tutti i video; occupa più spazio"
 
 #: crates/rveg-engine/src/moves.rs
 msgid "Jumps closer on each beat, then moves back"
@@ -5090,6 +5122,10 @@ msgstr "Paesaggio vivido"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Large thumbnails"
 msgstr "Miniature grandi"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Larger than Full HD, more than 60 frames per second, HEVC, AV1, VP9 or 10 bits"
+msgstr "Più grandi del Full HD, oltre 60 fotogrammi al secondo, HEVC, AV1, VP9 o 10 bit"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Laser"
@@ -5286,6 +5322,18 @@ msgstr "Luce e ombra"
 #: crates/rveg-video/src/artistic.rs
 msgid "Light color"
 msgstr "Colore chiaro"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid ""
+"Light copies of the heavy videos, for a smooth playback. You can go on editing.\n"
+"Settings: View menu, Proxies"
+msgstr ""
+"Copie leggere dei video pesanti, per una riproduzione fluida. Potete continuare il montaggio.\n"
+"Impostazioni: menu Visualizza, Proxy"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Light copies of the videos: playback, jumps and backward playback are immediate. At rest and in exports, the original files are shown."
+msgstr "Copie leggere dei video: riproduzione, salti e riproduzione all’indietro sono immediati. Da fermo e nell’esportazione si usano i file originali."
 
 #: crates/rveg-video/src/fx.rs
 msgid "Light fog"
@@ -5587,6 +5635,10 @@ msgstr "Lente d'ingrandimento"
 msgid "Mains frequency"
 msgstr "Frequenza di rete"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Make a proxy"
+msgstr "Crea un proxy"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Make all tracks shorter"
 msgstr "Riduci l'altezza di tutte le tracce"
@@ -5614,6 +5666,12 @@ msgstr "Gain di compensazione"
 #: crates/rveg-video/src/fx.rs
 msgid "Making waves"
 msgstr "Fare onde"
+
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/proxies.rs
+msgid "Making {n} proxy: {percent}%"
+msgid_plural "Making {n} proxies: {percent}%"
+msgstr[0] "Creazione di {n} proxy: {percent}%"
+msgstr[1] "Creazione di {n} proxy: {percent}%"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Mandala"
@@ -6081,6 +6139,10 @@ msgstr "Insegna al neon"
 msgid "Neutral curve"
 msgstr "Curva neutra"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Never use them"
+msgstr "Non usarli mai"
+
 #: crates/rveg-video/src/creative.rs
 msgid "New color"
 msgstr "Nuovo colore"
@@ -6276,6 +6338,10 @@ msgstr "Nessun preset per ora: regola la transizione, poi «Salva come preset…
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No previous region"
 msgstr "Nessuna regione precedente"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "No proxy: {error}"
+msgstr "Nessun proxy: {error}"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No region: draw one (drag in the top strip, or I and O)"
@@ -6568,6 +6634,10 @@ msgstr "Solo le ombre (sotto l'intervallo basso)"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Only what they have in common"
 msgstr "Solo ciò che hanno in comune"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Only when I ask"
+msgstr "Solo su richiesta"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Opacity"
@@ -7364,6 +7434,14 @@ msgstr "Proprietà"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Proportions"
 msgstr "Proporzioni"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Proxies"
+msgstr "Proxy"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Proxy: {width}×{height}, {mb} MB"
+msgstr "Proxy: {width}×{height}, {mb} MB"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Psychedelic"
@@ -8190,6 +8268,10 @@ msgstr "Creste"
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/title.rs
 msgid "Right"
 msgstr "Destra"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Right-click a video in Project media, then “Make a proxy”"
+msgstr "Clic destro su un video in Media del progetto, poi “Crea un proxy”"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Right-click: copy it, save it as a preset"
@@ -9273,6 +9355,10 @@ msgstr "Sorgenti | impostazioni clip"
 msgid "Space"
 msgstr "Spazio"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Space at most"
+msgstr "Spazio massimo"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Sparkle"
 msgstr "Scintillio"
@@ -9544,6 +9630,10 @@ msgstr "Non seguire più"
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Stop listening"
 msgstr "Interrompi l’ascolto"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Stop making its proxy"
+msgstr "Interrompi la creazione del proxy"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Stop motion"
@@ -10029,6 +10119,10 @@ msgstr "L'immagine si ferma a ogni tempo, poi recupera"
 msgid "The picture turns slowly from one side to the other"
 msgstr "L'immagine ruota lentamente da un lato all'altro"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "The preview always reads the original files"
+msgstr "L’anteprima legge sempre i file originali"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."
 msgstr "L'anteprima più grande possibile, a sinistra; tutti i pannelli in una colonna a destra, dall'alto (ciò che aggiungi) al basso (ciò che misuri)."
@@ -10166,6 +10260,10 @@ msgstr "Queste clip non possono essere disposte a ritmo: troppe si sovrappongono
 #: crates/rustyveg-app/src/app.rs
 msgid "These files are already in the project"
 msgstr "Questi file sono già nel progetto"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "They can be made again at any time: no original file is touched"
+msgstr "Si possono ricreare in qualsiasi momento: nessun file originale viene toccato"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Thick fog"
@@ -10785,6 +10883,10 @@ msgstr "Capovolto"
 msgid "Upward"
 msgstr "Verso l'alto"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Used: {size} GB"
+msgstr "In uso: {size} GB"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Utility"
 msgstr "Utilità"
@@ -11136,6 +11238,10 @@ msgstr "Ciò che non era salvato è stato conservato: verrà proposto al prossim
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "Ruote"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "When it is reached, the proxies unused for the longest are deleted"
+msgstr "Quando è raggiunto, vengono eliminati i proxy inutilizzati da più tempo"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "When the beats fall between those you hear"
@@ -11495,7 +11601,7 @@ msgstr "esportazione annullata"
 msgid "ffmpeg: no error output"
 msgstr "ffmpeg: nessun output di errore"
 
-#: crates/rveg-media/src/shots.rs crates/rveg-media/src/video.rs
+#: crates/rveg-media/src/proxy.rs crates/rveg-media/src/shots.rs crates/rveg-media/src/video.rs
 msgid "ffmpeg: no output"
 msgstr "ffmpeg: nessun output"
 
@@ -11635,6 +11741,10 @@ msgstr "nessun dispositivo di uscita"
 msgid "no picture in this file"
 msgstr "nessuna immagine in questo file"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "no room left for proxies"
+msgstr "spazio esaurito per i proxy"
+
 #: crates/rustyveg-app/src/sound_library.rs crates/rveg-engine/src/sounds.rs
 msgid "no sound in this file"
 msgstr "nessun suono in questo file"
@@ -11751,6 +11861,10 @@ msgstr "il checksum del programma di installazione non corrisponde ({actual} inv
 msgid "the master bus"
 msgstr "bus master"
 
+#: crates/rustyveg-app/src/proxies.rs crates/rveg-media/src/proxy.rs
+msgid "the proxy could not be written ({error})"
+msgstr "impossibile scrivere il proxy ({error})"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-cli/src/main.rs
 msgid "the render crashed"
 msgstr "il rendering si è bloccato"
@@ -11805,7 +11919,7 @@ msgstr "audio illeggibile ({error})"
 msgid "unreadable ffprobe output: {error}"
 msgstr "output di ffprobe illeggibile: {error}"
 
-#: crates/rveg-media/src/probe.rs
+#: crates/rveg-media/src/probe.rs crates/rveg-media/src/proxy.rs
 msgid "unreadable file ({error})"
 msgstr "file illeggibile ({error})"
 

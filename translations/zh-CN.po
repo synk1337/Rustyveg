@@ -66,6 +66,10 @@ msgid " (others off)"
 msgstr "（其余已取消）"
 
 #: crates/rustyveg-app/src/app.rs
+msgid " (proxy)"
+msgstr "（代理）"
+
+#: crates/rustyveg-app/src/app.rs
 msgid " (rendering…)"
 msgstr "（渲染中…）"
 
@@ -2427,6 +2431,10 @@ msgstr "删除"
 msgid "Delete\tDelete"
 msgstr "删除\tDelete"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Delete all"
+msgstr "全部删除"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete envelope points"
 msgstr "删除包络线点"
@@ -2442,6 +2450,10 @@ msgstr "删除淡入"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete fade-out"
 msgstr "删除淡出"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Delete its proxy"
+msgstr "删除代理"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete keyframe"
@@ -3805,6 +3817,14 @@ msgstr "跟随运动"
 msgid "Font"
 msgstr "字体"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "For all videos"
+msgstr "用于所有视频"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "For heavy videos"
+msgstr "用于高负荷视频"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
@@ -3938,7 +3958,7 @@ msgstr "磨砂玻璃面板"
 msgid "Fuzz"
 msgstr "法兹"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs
 msgid "GB"
 msgstr "GB"
 
@@ -4862,6 +4882,14 @@ msgstr "斜体"
 msgid "Its brightness: white shows, black hides"
 msgstr "亮度：白色显示，黑色隐藏"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Its proxy is being made: {percent}%"
+msgstr "正在制作代理：{percent}%"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Its proxy will be made after the others"
+msgstr "其代理将在其他代理之后制作"
+
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
 msgstr "透明度：有画面的地方"
@@ -4885,6 +4913,10 @@ msgstr "向前微移（修剪时：右边缘）"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Jump"
 msgstr "跳跃"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Jumps and backward playback are immediate in every video; takes more space"
+msgstr "所有视频的跳转和倒放都即时响应；占用更多空间"
 
 #: crates/rveg-engine/src/moves.rs
 msgid "Jumps closer on each beat, then moves back"
@@ -5065,6 +5097,10 @@ msgstr "风景增艳"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Large thumbnails"
 msgstr "大缩略图"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Larger than Full HD, more than 60 frames per second, HEVC, AV1, VP9 or 10 bits"
+msgstr "大于全高清、每秒超过 60 帧、HEVC、AV1、VP9 或 10 位"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Laser"
@@ -5261,6 +5297,18 @@ msgstr "光与影"
 #: crates/rveg-video/src/artistic.rs
 msgid "Light color"
 msgstr "亮色"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid ""
+"Light copies of the heavy videos, for a smooth playback. You can go on editing.\n"
+"Settings: View menu, Proxies"
+msgstr ""
+"高负荷视频的轻量副本，使播放流畅。您可以继续剪辑。\n"
+"设置：视图菜单 > 代理"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Light copies of the videos: playback, jumps and backward playback are immediate. At rest and in exports, the original files are shown."
+msgstr "视频的轻量副本：播放、跳转和倒放即时响应。静止时和导出时使用原始文件。"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Light fog"
@@ -5562,6 +5610,10 @@ msgstr "放大镜"
 msgid "Mains frequency"
 msgstr "电源频率"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Make a proxy"
+msgstr "制作代理"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Make all tracks shorter"
 msgstr "降低所有轨道高度"
@@ -5589,6 +5641,11 @@ msgstr "补偿增益"
 #: crates/rveg-video/src/fx.rs
 msgid "Making waves"
 msgstr "掀起波浪"
+
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/proxies.rs
+msgid "Making {n} proxy: {percent}%"
+msgid_plural "Making {n} proxies: {percent}%"
+msgstr[0] "正在制作 {n} 个代理：{percent}%"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Mandala"
@@ -6053,6 +6110,10 @@ msgstr "霓虹招牌"
 msgid "Neutral curve"
 msgstr "中性曲线"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Never use them"
+msgstr "从不使用"
+
 #: crates/rveg-video/src/creative.rs
 msgid "New color"
 msgstr "新颜色"
@@ -6248,6 +6309,10 @@ msgstr "还没有预设：先调好设置，再点“另存为预设…”"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No previous region"
 msgstr "没有上一个区域"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "No proxy: {error}"
+msgstr "无代理：{error}"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No region: draw one (drag in the top strip, or I and O)"
@@ -6540,6 +6605,10 @@ msgstr "仅阴影（低于低范围）"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Only what they have in common"
 msgstr "仅保留重叠部分"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Only when I ask"
+msgstr "仅在我要求时"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Opacity"
@@ -7332,6 +7401,14 @@ msgstr "属性"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Proportions"
 msgstr "比例"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Proxies"
+msgstr "代理"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Proxy: {width}×{height}, {mb} MB"
+msgstr "代理：{width}×{height}，{mb} MB"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Psychedelic"
@@ -8152,6 +8229,10 @@ msgstr "脊状"
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/title.rs
 msgid "Right"
 msgstr "右"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Right-click a video in Project media, then “Make a proxy”"
+msgstr "在项目媒体中右键单击视频，然后选择“制作代理”"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Right-click: copy it, save it as a preset"
@@ -9233,6 +9314,10 @@ msgstr "素材 | 片段设置"
 msgid "Space"
 msgstr "空间"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Space at most"
+msgstr "最大占用"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Sparkle"
 msgstr "闪烁声"
@@ -9504,6 +9589,10 @@ msgstr "停止跟随"
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Stop listening"
 msgstr "停止试听"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Stop making its proxy"
+msgstr "停止制作代理"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Stop motion"
@@ -9989,6 +10078,10 @@ msgstr "画面在每拍停住，然后追上进度"
 msgid "The picture turns slowly from one side to the other"
 msgstr "画面从一侧缓慢倾斜到另一侧"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "The preview always reads the original files"
+msgstr "预览始终读取原始文件"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."
 msgstr "预览尽可能大，位于左侧；所有面板在右侧一栏中，从上（添加的内容）到下（测量的内容）。"
@@ -10125,6 +10218,10 @@ msgstr "无法按节拍排列这些片段：重叠过多"
 #: crates/rustyveg-app/src/app.rs
 msgid "These files are already in the project"
 msgstr "这些文件已在项目中"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "They can be made again at any time: no original file is touched"
+msgstr "可随时重新制作：不会改动任何原始文件"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Thick fog"
@@ -10741,6 +10838,10 @@ msgstr "上下颠倒"
 msgid "Upward"
 msgstr "向上"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Used: {size} GB"
+msgstr "已用：{size} GB"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Utility"
 msgstr "实用工具"
@@ -11092,6 +11193,10 @@ msgstr "未保存的内容已保留：下次启动时可以恢复。"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "色轮"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "When it is reached, the proxies unused for the longest are deleted"
+msgstr "达到上限时，会删除最久未使用的代理"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "When the beats fall between those you hear"
@@ -11450,7 +11555,7 @@ msgstr "导出已取消"
 msgid "ffmpeg: no error output"
 msgstr "ffmpeg：无错误输出"
 
-#: crates/rveg-media/src/shots.rs crates/rveg-media/src/video.rs
+#: crates/rveg-media/src/proxy.rs crates/rveg-media/src/shots.rs crates/rveg-media/src/video.rs
 msgid "ffmpeg: no output"
 msgstr "ffmpeg：无输出"
 
@@ -11590,6 +11695,10 @@ msgstr "没有输出设备"
 msgid "no picture in this file"
 msgstr "此文件中没有画面"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "no room left for proxies"
+msgstr "代理空间已用完"
+
 #: crates/rustyveg-app/src/sound_library.rs crates/rveg-engine/src/sounds.rs
 msgid "no sound in this file"
 msgstr "此文件没有声音"
@@ -11706,6 +11815,10 @@ msgstr "安装程序的校验和不匹配（实际为 {actual}，应为 {expecte
 msgid "the master bus"
 msgstr "主总线"
 
+#: crates/rustyveg-app/src/proxies.rs crates/rveg-media/src/proxy.rs
+msgid "the proxy could not be written ({error})"
+msgstr "无法写入代理（{error}）"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-cli/src/main.rs
 msgid "the render crashed"
 msgstr "渲染崩溃"
@@ -11759,7 +11872,7 @@ msgstr "无法读取音频（{error}）"
 msgid "unreadable ffprobe output: {error}"
 msgstr "无法读取 ffprobe 输出：{error}"
 
-#: crates/rveg-media/src/probe.rs
+#: crates/rveg-media/src/probe.rs crates/rveg-media/src/proxy.rs
 msgid "unreadable file ({error})"
 msgstr "无法读取文件（{error}）"
 

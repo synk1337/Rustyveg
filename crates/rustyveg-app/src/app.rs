@@ -79,6 +79,8 @@ pub struct State {
     /// The "Project media" panel, and the media opened in the source viewer.
     pub media: crate::media_ui::MediaPanel,
     pub source: crate::source_viewer::Source,
+    /// Light copies of the heavy videos.
+    pub proxies: crate::proxies::Proxies,
     /// The project is playing.
     pub playing: bool,
     /// Time that the timeline must bring into view.
@@ -182,6 +184,7 @@ impl State {
             marks: view.marks,
             media: Default::default(),
             source: Default::default(),
+            proxies: Default::default(),
             playing: false,
             show_time: None,
             snapping: true,
@@ -437,6 +440,12 @@ pub fn pick_media() -> Option<Vec<PathBuf>> {
         .add_filter(tr!("Audio files"), &AUDIO_EXT)
         .add_filter(tr!("All files"), &["*"])
         .pick_files()
+}
+
+/// What playback at `speed` asks of the preview: at a normal pace or slower, the decoders follow.
+pub fn preview_use(rate: rveg_core::FrameRate, speed: f64) -> crate::preview::Use {
+    let each = preview_step(rate, speed) as f64 / rate.fps() / speed.abs().max(0.01) * 1000.0;
+    crate::preview::Use::Playing { any_copy: speed < 0.0 || speed > 1.5, each: each as f32 }
 }
 
 /// "29.97", "25"… (the decimal separator follows the language).
@@ -1630,6 +1639,7 @@ impl App {
                     ui.close();
                 }
                 ui.menu_button(tr!("RAM preview memory"), |ui| self.ram_memory_menu(ui));
+                ui.menu_button(tr!("Proxies"), |ui| self.st.proxies.menu(ui, &mut self.updater));
                 let mut compare = self.st.compare.is_some() && self.st.compare_ref.is_none();
                 if ui.checkbox(&mut compare, tr!("Compare before / after")).changed() {
                     self.st.compare_ref = None;
@@ -1712,6 +1722,8 @@ impl App {
                 frame = frame,
                 state = if self.preview.in_ram(frame) {
                     " (RAM)"
+                } else if self.preview.shows_copies() {
+                    tr!(" (proxy)")
                 } else if self.preview.is_ready(frame) {
                     ""
                 } else {
@@ -2137,6 +2149,11 @@ impl eframe::App for App {
                     c.script.push_front("noop".into());
                 }
             }
+            // cursor SECONDS: the cursor placed there.
+            Some("cursor") => {
+                self.st.cursor = Time::from_seconds(f64::from(num(1)));
+                self.st.cursor_moved = true;
+            }
             Some("shot") => c.shot = w.get(1).map(PathBuf::from),
             Some("crash") => panic!("crash asked by the script"),
             // hoverfile X Y PATH…: files from Explorer hover over the window at X Y;
@@ -2313,6 +2330,9 @@ impl eframe::App for App {
         crate::sound_library::poll(&mut self.st, &ctx);
         media_ui::poll(&mut self.st, &ctx);
         self.poll_imports(false, idle);
+        let (wanted, gb) = (self.updater.prefs().proxies, self.updater.prefs().proxy_gb);
+        self.st.proxies.give_way(self.playback.is_playing());
+        self.st.proxies.tick(&ctx, &self.st.doc.project, &self.st.rt, wanted, gb);
         let revision = self.st.doc.revision();
         let project = self.project_arc();
         let rt = self.st.rt.clone();
@@ -2394,7 +2414,8 @@ impl eframe::App for App {
         } else {
             vec![current]
         };
-        self.preview.request(&frames);
+        let used = if self.playback.is_playing() { preview_use(rate, self.playback.speed()) } else { crate::preview::Use::Still };
+        self.preview.request(&ctx, &frames, used);
         self.ram_preview_poll();
 
         // Region and cursor leave with the project; a changed region marks it "modified".
@@ -2536,7 +2557,7 @@ impl App {
             return;
         }
         // Files or shots on their way.
-        if !self.imports.is_empty() || self.st.media.busy() || self.timeline.is_reading() {
+        if !self.imports.is_empty() || self.st.media.busy() || self.st.proxies.busy() || self.timeline.is_reading() {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
@@ -2551,7 +2572,7 @@ impl App {
         self.allow_close = true;
         let path = c.path.clone();
         // Final state of the project and of the history, to check the simulated gestures.
-        let report = format!("{}\n// history: {:?}\n// selection: {:?}\n// cursor: {:.3} s\n// playback: {}\n// region: {}\n// preview: {:.1} ms/frame ({})\n// RAM preview: {}\n// status: {}\n", document::to_json(&self.st.doc.project), self.st.doc.history.labels().collect::<Vec<_>>(), self.st.selection, self.st.cursor.seconds(), if self.playback.is_playing() { format!("playing ×{}", self.playback.speed()) } else { "stopped".to_owned() }, self.st.region.map_or("none".to_owned(), |(a, b)| format!("{:.3} → {:.3} s", a.seconds(), b.seconds())), self.preview.last_ms, self.quality.name(), self.preview.ram_status().map_or("none".to_owned(), |r| format!("{}/{} frames ({}…{}){}{}", r.ready, r.total, r.first, r.last, if r.building { ", computing" } else { "" }, if r.full { ", memory full" } else { "" })), self.st.status);
+        let report = format!("{}\n// history: {:?}\n// selection: {:?}\n// cursor: {:.3} s\n// playback: {}\n// region: {}\n// preview: {:.1} ms/frame ({})\n// RAM preview: {}\n// frames in time: {}/{}\n// waits: {:?}\n// status: {}\n", document::to_json(&self.st.doc.project), self.st.doc.history.labels().collect::<Vec<_>>(), self.st.selection, self.st.cursor.seconds(), if self.playback.is_playing() { format!("playing ×{}", self.playback.speed()) } else { "stopped".to_owned() }, self.st.region.map_or("none".to_owned(), |(a, b)| format!("{:.3} → {:.3} s", a.seconds(), b.seconds())), self.preview.last_ms, self.quality.name(), self.preview.ram_status().map_or("none".to_owned(), |r| format!("{}/{} frames ({}…{}){}{}", r.ready, r.total, r.first, r.last, if r.building { ", computing" } else { "" }, if r.full { ", memory full" } else { "" })), self.preview.pace.in_time, self.preview.pace.played, self.preview.pace.waits, self.st.status);
         let _ = std::fs::write(path.with_extension("txt"), report);
         let ctx2 = ctx.clone();
         ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {

@@ -64,6 +64,10 @@ msgid " (others off)"
 msgstr " (diğerleri kapalı)"
 
 #: crates/rustyveg-app/src/app.rs
+msgid " (proxy)"
+msgstr " (proxy)"
+
+#: crates/rustyveg-app/src/app.rs
 msgid " (rendering…)"
 msgstr " (render ediliyor…)"
 
@@ -2431,6 +2435,10 @@ msgstr "Sil"
 msgid "Delete\tDelete"
 msgstr "Sil\tDelete"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Delete all"
+msgstr "Tümünü sil"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete envelope points"
 msgstr "Zarf noktalarını sil"
@@ -2446,6 +2454,10 @@ msgstr "Belirmeyi sil"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete fade-out"
 msgstr "Kaybolmayı sil"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Delete its proxy"
+msgstr "Proxy’sini sil"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete keyframe"
@@ -3813,6 +3825,14 @@ msgstr "Hareketi takip et"
 msgid "Font"
 msgstr "Yazı tipi"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "For all videos"
+msgstr "Tüm videolar için"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "For heavy videos"
+msgstr "Ağır videolar için"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
@@ -3947,7 +3967,7 @@ msgstr "Buzlu cam panel"
 msgid "Fuzz"
 msgstr "Fuzz"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs
 msgid "GB"
 msgstr "GB"
 
@@ -4873,6 +4893,14 @@ msgstr "İtalik"
 msgid "Its brightness: white shows, black hides"
 msgstr "Parlaklığı: beyaz gösterir, siyah gizler"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Its proxy is being made: {percent}%"
+msgstr "Proxy’si oluşturuluyor: %{percent}"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Its proxy will be made after the others"
+msgstr "Proxy’si diğerlerinden sonra oluşturulacak"
+
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
 msgstr "Saydamlığı: görüntü olan yerler"
@@ -4896,6 +4924,10 @@ msgstr "İleriye adım (kırpma: sağ kenar)"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Jump"
 msgstr "Zıplama"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Jumps and backward playback are immediate in every video; takes more space"
+msgstr "Atlamalar ve geri oynatma her videoda anında olur; daha çok yer kaplar"
 
 #: crates/rveg-engine/src/moves.rs
 msgid "Jumps closer on each beat, then moves back"
@@ -5076,6 +5108,10 @@ msgstr "Canlı manzara"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Large thumbnails"
 msgstr "Büyük küçük resimler"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Larger than Full HD, more than 60 frames per second, HEVC, AV1, VP9 or 10 bits"
+msgstr "Full HD’den büyük, saniyede 60 kareden fazla, HEVC, AV1, VP9 veya 10 bit"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Laser"
@@ -5272,6 +5308,18 @@ msgstr "Işık ve gölge"
 #: crates/rveg-video/src/artistic.rs
 msgid "Light color"
 msgstr "Açık renk"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid ""
+"Light copies of the heavy videos, for a smooth playback. You can go on editing.\n"
+"Settings: View menu, Proxies"
+msgstr ""
+"Akıcı oynatma için ağır videoların hafif kopyaları. Kurguya devam edebilirsiniz.\n"
+"Ayarlar: Görünüm menüsü, Proxy’ler"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Light copies of the videos: playback, jumps and backward playback are immediate. At rest and in exports, the original files are shown."
+msgstr "Videoların hafif kopyaları: oynatma, atlama ve geri oynatma anında olur. Durunca ve dışa aktarırken özgün dosyalar kullanılır."
 
 #: crates/rveg-video/src/fx.rs
 msgid "Light fog"
@@ -5573,6 +5621,10 @@ msgstr "Büyüteç"
 msgid "Mains frequency"
 msgstr "Şebeke frekansı"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Make a proxy"
+msgstr "Proxy oluştur"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Make all tracks shorter"
 msgstr "Tüm parçaların yüksekliğini azalt"
@@ -5600,6 +5652,12 @@ msgstr "Telafi kazancı"
 #: crates/rveg-video/src/fx.rs
 msgid "Making waves"
 msgstr "Dalga dalga"
+
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/proxies.rs
+msgid "Making {n} proxy: {percent}%"
+msgid_plural "Making {n} proxies: {percent}%"
+msgstr[0] "{n} proxy oluşturuluyor: %{percent}"
+msgstr[1] "{n} proxy oluşturuluyor: %{percent}"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Mandala"
@@ -6067,6 +6125,10 @@ msgstr "Neon tabela"
 msgid "Neutral curve"
 msgstr "Nötr eğri"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Never use them"
+msgstr "Hiç kullanma"
+
 #: crates/rveg-video/src/creative.rs
 msgid "New color"
 msgstr "Yeni renk"
@@ -6262,6 +6324,10 @@ msgstr "Henüz ön ayar yok: ayarlayın, ardından “Ön ayar olarak kaydet…�
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No previous region"
 msgstr "Önceki bölge yok"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "No proxy: {error}"
+msgstr "Proxy yok: {error}"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No region: draw one (drag in the top strip, or I and O)"
@@ -6554,6 +6620,10 @@ msgstr "Yalnızca gölgeler (düşük aralığın altı)"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Only what they have in common"
 msgstr "Yalnızca ortak kısımları"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Only when I ask"
+msgstr "Yalnızca istediğimde"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Opacity"
@@ -7350,6 +7420,14 @@ msgstr "Özellikler"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Proportions"
 msgstr "Oranlar"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Proxies"
+msgstr "Proxy’ler"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Proxy: {width}×{height}, {mb} MB"
+msgstr "Proxy: {width}×{height}, {mb} MB"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Psychedelic"
@@ -8176,6 +8254,10 @@ msgstr "Sırtlı"
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/title.rs
 msgid "Right"
 msgstr "Sağ"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Right-click a video in Project media, then “Make a proxy”"
+msgstr "Proje medyasında bir videoya sağ tıklayın, ardından “Proxy oluştur”"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Right-click: copy it, save it as a preset"
@@ -9259,6 +9341,10 @@ msgstr "Kaynaklar | klip ayarları"
 msgid "Space"
 msgstr "Mekân"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Space at most"
+msgstr "En fazla alan"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Sparkle"
 msgstr "Işıltı"
@@ -9530,6 +9616,10 @@ msgstr "İzlemeyi bırak"
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Stop listening"
 msgstr "Dinlemeyi durdur"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Stop making its proxy"
+msgstr "Proxy oluşturmayı durdur"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Stop motion"
@@ -10015,6 +10105,10 @@ msgstr "Görüntü her vuruşta durur, sonra arayı kapatır"
 msgid "The picture turns slowly from one side to the other"
 msgstr "Görüntü yavaşça bir yandan öbür yana döner"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "The preview always reads the original files"
+msgstr "Önizleme her zaman özgün dosyaları okur"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."
 msgstr "Solda olabildiğince büyük önizleme; sağda tek sütunda tüm paneller, yukarıdan (eklediklerinizden) aşağıya (ölçtüklerinize)."
@@ -10152,6 +10246,10 @@ msgstr "Bu klipler ritme göre yerleştirilemiyor: çok fazlası üst üste bini
 #: crates/rustyveg-app/src/app.rs
 msgid "These files are already in the project"
 msgstr "Bu dosyalar zaten projede"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "They can be made again at any time: no original file is touched"
+msgstr "İstendiğinde yeniden oluşturulabilir: özgün dosyalara dokunulmaz"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Thick fog"
@@ -10771,6 +10869,10 @@ msgstr "Baş aşağı"
 msgid "Upward"
 msgstr "Yukarı doğru"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Used: {size} GB"
+msgstr "Kullanılan: {size} GB"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Utility"
 msgstr "Yardımcı araçlar"
@@ -11122,6 +11224,10 @@ msgstr "Kaydedilmeyen çalışma saklandı: bir sonraki açılışta sunulacak."
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "Tekerlekler"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "When it is reached, the proxies unused for the longest are deleted"
+msgstr "Dolduğunda en uzun süredir kullanılmayan proxy’ler silinir"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "When the beats fall between those you hear"
@@ -11481,7 +11587,7 @@ msgstr "dışa aktarma iptal edildi"
 msgid "ffmpeg: no error output"
 msgstr "ffmpeg: hata çıktısı yok"
 
-#: crates/rveg-media/src/shots.rs crates/rveg-media/src/video.rs
+#: crates/rveg-media/src/proxy.rs crates/rveg-media/src/shots.rs crates/rveg-media/src/video.rs
 msgid "ffmpeg: no output"
 msgstr "ffmpeg: çıktı yok"
 
@@ -11621,6 +11727,10 @@ msgstr "çıkış aygıtı yok"
 msgid "no picture in this file"
 msgstr "bu dosyada görüntü yok"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "no room left for proxies"
+msgstr "proxy’ler için yer kalmadı"
+
 #: crates/rustyveg-app/src/sound_library.rs crates/rveg-engine/src/sounds.rs
 msgid "no sound in this file"
 msgstr "bu dosyada ses yok"
@@ -11737,6 +11847,10 @@ msgstr "yükleyicinin sağlama toplamı eşleşmiyor ({expected} yerine {actual}
 msgid "the master bus"
 msgstr "ana çıkış"
 
+#: crates/rustyveg-app/src/proxies.rs crates/rveg-media/src/proxy.rs
+msgid "the proxy could not be written ({error})"
+msgstr "proxy yazılamadı ({error})"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-cli/src/main.rs
 msgid "the render crashed"
 msgstr "render çöktü"
@@ -11791,7 +11905,7 @@ msgstr "okunamayan ses ({error})"
 msgid "unreadable ffprobe output: {error}"
 msgstr "okunamayan ffprobe çıktısı: {error}"
 
-#: crates/rveg-media/src/probe.rs
+#: crates/rveg-media/src/probe.rs crates/rveg-media/src/proxy.rs
 msgid "unreadable file ({error})"
 msgstr "okunamayan dosya ({error})"
 

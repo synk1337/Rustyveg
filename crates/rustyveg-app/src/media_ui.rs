@@ -24,6 +24,7 @@ use rveg_engine::{Id, MediaItem, MediaSource, Part, Project};
 use rveg_video::VideoSource;
 
 use crate::app::{Payload, State, fps_label};
+use crate::proxies::Status;
 use crate::sound_library::length_text;
 use crate::source_viewer;
 use crate::thumbs::Thumbs;
@@ -574,6 +575,7 @@ struct Entry {
     about: String,
     video: Option<Arc<dyn VideoSource>>,
     audio: Option<Arc<dyn AudioSource>>,
+    proxy: Option<Status>,
 }
 
 impl Entry {
@@ -598,6 +600,7 @@ impl Entry {
             about,
             video: (rt.has_video(m.id) && kind != Kind::Offline).then(|| rt.video(m.id)),
             audio: rt.audio(m.id),
+            proxy: st.proxies.status(rt, m.id).cloned(),
         }
     }
 
@@ -663,6 +666,8 @@ enum Action {
     ShowUses(Id),
     Replace(Id),
     Shots(Id),
+    MakeProxy(Id),
+    DeleteProxy(Id),
     ClearMarks(Id),
     Remove(Vec<Item>, bool),
 }
@@ -787,6 +792,13 @@ fn header(ui: &mut egui::Ui, st: &mut State) {
             if theme::tool(ui, icons::CLOSE, tr!("Cancel")).clicked() {
                 s.stop.store(true, Ordering::Relaxed);
             }
+        });
+    }
+    if let Some((n, done)) = st.proxies.progress() {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.add(egui::Label::new(trn!("Making {n} proxy: {percent}%", "Making {n} proxies: {percent}%", n, percent = (done * 100.0) as u32)).truncate())
+                .on_hover_text(tr!("Light copies of the heavy videos, for a smooth playback. You can go on editing.\nSettings: View menu, Proxies"));
         });
     }
     let missing: Vec<Id> = st.doc.project.media.iter().filter(|m| matches!(m.source, MediaSource::File { .. }) && st.rt.is_offline(m.id)).map(|m| m.id).collect();
@@ -946,6 +958,12 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
         inside.rect_filled(Rect::from_min_max(pos2(x(b), picture.top()), picture.max), 0.0, dark);
         inside.rect_filled(Rect::from_min_max(pos2(x(a), picture.bottom() - 3.0), pos2(x(b).max(x(a) + 2.0), picture.bottom())), 0.0, MARK);
     }
+    // Its proxy: a bar that fills while it is made.
+    if let (None, Some(Status::Making(p))) = (cell.part, &e.proxy) {
+        let bar = Rect::from_min_max(pos2(picture.left(), picture.bottom() - 3.0), picture.max);
+        inside.rect_filled(bar, 0.0, Color32::from_black_alpha(170));
+        inside.rect_filled(Rect::from_min_max(bar.min, pos2(bar.left() + bar.width() * p.progress(), bar.bottom())), 0.0, theme::ACCENT);
+    }
     if let Some(x) = over {
         inside.vline((picture.left() + x * picture.width()).round(), picture.y_range(), Stroke::new(1.5, Color32::WHITE));
     }
@@ -1059,6 +1077,19 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
         if cell.part.is_none() {
             ui.label(RichText::new(if e.uses == 0 { tr!("Not on the timeline yet").to_owned() } else { trn!("{n} time on the timeline", "{n} times on the timeline", e.uses) }).color(USED));
         }
+        if let (None, Some(status)) = (cell.part, &e.proxy) {
+            let (w, h) = match status {
+                Status::Making(p) | Status::Ready(p) => p.size(),
+                _ => (0, 0),
+            };
+            match status {
+                Status::Looking | Status::None => {}
+                Status::Waiting => drop(ui.label(theme::note(tr!("Its proxy will be made after the others")))),
+                Status::Making(p) => drop(ui.label(theme::note(tr!("Its proxy is being made: {percent}%", percent = (p.progress() * 100.0) as u32)))),
+                Status::Ready(p) => drop(ui.label(theme::note(tr!("Proxy: {width}×{height}, {mb} MB", width = w, height = h, mb = p.bytes() >> 20)))),
+                Status::Failed(e) => drop(ui.label(theme::warning(tr!("No proxy: {error}", error = e)))),
+            }
+        }
         if let Some(p) = &e.path {
             ui.label(theme::note(p.display().to_string()));
         }
@@ -1085,6 +1116,12 @@ fn menu(ui: &mut egui::Ui, cell: Cell, several: &[Item], actions: &mut Vec<Actio
         ui.separator();
     }
     push(ui, one && media && e.kind == Kind::Video, tr!("Find the shots (a part for each)"), &|| Action::Shots(e.id));
+    match e.proxy.as_ref().filter(|_| one && media) {
+        Some(Status::None | Status::Failed(_)) => push(ui, true, tr!("Make a proxy"), &|| Action::MakeProxy(e.id)),
+        Some(Status::Waiting | Status::Making(_)) => push(ui, true, tr!("Stop making its proxy"), &|| Action::DeleteProxy(e.id)),
+        Some(Status::Ready(_)) => push(ui, true, tr!("Delete its proxy"), &|| Action::DeleteProxy(e.id)),
+        _ => {}
+    }
     push(ui, one && media && e.marks.is_some(), tr!("Clear the in and out points"), &|| Action::ClearMarks(e.id));
     push(ui, one, tr!("Rename"), &|| Action::StartRenaming(item));
     push(ui, one && media && e.uses > 0, tr!("Show it on the timeline"), &|| Action::ShowUses(e.id));
@@ -1180,6 +1217,8 @@ fn act(ctx: &egui::Context, st: &mut State, action: Action, order: &[Item]) {
         Action::ShowUses(id) => show_uses(st, id),
         Action::Replace(id) => pick_file(st, id),
         Action::Shots(id) => find_shots(st, ctx, id),
+        Action::MakeProxy(id) => st.proxies.ask(&st.rt, id),
+        Action::DeleteProxy(id) => st.proxies.delete(&st.rt, id),
         Action::ClearMarks(id) => drop(st.marks.remove(&id)),
         Action::Remove(items, clips) => remove(st, &items, clips),
     }

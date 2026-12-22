@@ -1228,6 +1228,9 @@ to the same picture, is not a cut. Gradual transitions are not detected.
 Waveforms, in the panel, the viewer and the timeline, are computed on their own threads: a long
 recording no longer holds the interface the first time it is drawn.
 
+Heavy videos get a proxy in the background (§ 5.2): a bar fills under the thumbnail while it is
+made, and the menu of the media makes or deletes it.
+
 ### 4.8 The look of the interface
 
 Every panel is made of the same pieces, taken from one module: a panel does not choose its own
@@ -1265,8 +1268,8 @@ Checked by captures of the whole window, from 1200 × 800 to 2560 × 1360, in se
 
 | Layer | Proposed choice | Why |
 |---|---|---|
-| Decoding / encoding | FFmpeg as **external programs** (`ffprobe`, `ffmpeg`), raw frames over pipes — done. Later: hardware decoding (`-hwaccel` D3D11VA, NVDEC…) | Every format; no linking, so no license constraints, and FFmpeg is updated separately. |
-| Frame access | Frame index built at import + LRU cache of decoded frames + **proxies** | Frame-accurate seeking; smooth scrubbing through long GOPs. |
+| Decoding / encoding | FFmpeg as **external programs** (`ffprobe`, `ffmpeg`), raw frames over pipes — done. Hardware decoding (D3D11VA, NVDEC) was measured and brings nothing noticeable here (§ 5.2) | Every format; no linking, so no license constraints, and FFmpeg is updated separately. |
+| Frame access | Cache of decoded frames + **proxies** — done (§ 5.2) | Frame-accurate seeking; smooth scrubbing through long GOPs. |
 | Rendering | `wgpu` (DX12 / Vulkan / Metal) + WGSL shaders, per-frame render graph — done (§ 5.1) | Cross-platform; the current CPU engine serves as a fallback and as the **test reference**. |
 | Real-time audio | `cpal` + lock-free ring of slices (atomics, no `unsafe`), mixing on a separate render thread; no allocation or lock in the audio thread — done | The audio clock drives playback: no A/V drift, and a heavy project never makes the sound card crackle. |
 | Interface | `egui` / `eframe` for v0, in-house dockable panels (`dock` module) | Fast iteration, `wgpu` texture displayed directly; the engine does not depend on the UI, so it can be replaced. |
@@ -1365,6 +1368,58 @@ on the GPU as on the CPU (~7.4 s), limited by its generators.
 reading it back; upload decoded frames in 8 / 10 bits (4 bytes per pixel instead of 16);
 conversion for the encoder on the GPU; the command line still renders on the CPU.
 
+### 5.2 Reading the videos: proxies
+
+Compressed videos are made to be read forward, from a keyframe. Anywhere else, FFmpeg has to be
+started again (~0.5 s, most of it the start of the program itself) and to decode everything since
+the last keyframe. A **proxy** (`rveg_media::proxy`) is a light copy of the video in which every
+picture stands alone, read by Rustyveg without FFmpeg.
+
+**The file.** Every frame of the video, with the same numbers, as a JPEG picture (4:2:0): a header,
+the pictures one after another, then the place of each. Its size is the video's halved until the
+longest side is 1920 at most, and at least once above 1280. The decoder (`rveg_media::jpeg`) is
+ours, in safe Rust; damaged data gives no picture, never a crash. Any thread reads any frame, at the
+same cost in both directions. A proxy is usable **while it is being made**, for the part already
+there, and one that was interrupted goes on where it stopped. Unlike ordinary JPEG files, the
+pictures hold video levels (16 to 235): FFmpeg rounds the full range wrongly.
+
+**When it is shown.** A frame plan has a quality and a rule on copies (`Copies`). An export never
+uses them. In the preview, while something moves (playback, a drag), a copy serves when it is at
+least as large as what is shown; backward and in fast playback, any copy does. Once at rest for
+0.18 s, the frame is made again from the original: what is looked at closely, graded or measured is
+always the real picture, and the RAM preview is made from the originals only. Hovering over the size
+under the preview says "(proxy)" when the picture comes from one.
+
+**Making them** (`proxies`, in the editor). One at a time, at a low priority, the clips on the
+timeline first, and not during the first 1.5 s of playback, which needs the computer to take its
+lead. By default for the heavy videos only: larger than Full HD, more than 60 fps, HEVC, AV1, VP9
+or 10 bits. View → Proxies sets which videos get one and the space they may take (50 GB): beyond
+it, those unused for the longest go first, and 8 GB always stay free on the disk. They are in
+`%LOCALAPPDATA%\Rustyveg\proxies` (`RUSTYVEG_PROXIES` replaces it), named after the file, its size
+and its date: a proxy is found again whatever the project, and a file that changed gets a new one.
+
+**Without a proxy**, the frames are decoded at the size that is needed (½, ¼ or ⅛ of the original,
+never smaller than what is shown), and playback that falls behind asks for the frames it can still
+reach instead of running after those already past.
+
+**Colors.** FFmpeg's default conversion to RGB is fast and slightly wrong: 1 to 2.3 levels (of 255)
+too dark. All decoding now asks for the exact one (`accurate_rnd+full_chroma_int`), at the same
+speed. Still images are read at their own depth (8 bits turned into 16 by FFmpeg lost up to a level):
+an image comes in with its exact values. Tests check every level of an image, and that a video and
+its proxy stay within one level of the picture that was encoded, on average.
+
+**Measurements** (Ryzen 9 9900X), for one frame read on one thread:
+
+| Video | Jump, full size | Jump, reduced | Next frame, full size | Next frame, reduced | Proxy, any frame | Made at |
+|---|---|---|---|---|---|---|
+| 4K 60 fps H.264 | 1,404 ms | 754 ms | 60.6 ms | 14.1 ms | 12 ms | 163 fps, 7.5 MB/s |
+| 4K 60 fps HEVC 10-bit | 1,337 ms | 759 ms | 56.4 ms | 13.2 ms | 12 ms | 120 fps, 7.2 MB/s |
+| 1080p 60 fps H.264 | 740 ms | 261 ms | 9.2 ms | 4.4 ms | 2.7 ms | 324 fps, 2.7 MB/s |
+
+In the editor, a 4K 60 fps project at ½ preview: a jump shows its picture in 60 to 80 ms with a
+proxy, 200 to 1,660 ms without. Hardware decoding does not help: the start of FFmpeg and the
+way back from the graphics card cost more than what it saves.
+
 ## 6. In-house project format
 
 JSON text file (`.rveg` extension), versioned (`"version": 1` + migrations), readable
@@ -1461,12 +1516,10 @@ the background), project settings suggested from the first media file, H.264 / H
 in the background. Measurements on a 1080p clip at 29.97 fps (Ryzen 9 9900X): during playback, 11 /
 18 / 43 ms per frame at ¼ / ½ / full quality; export at ~50 fps. Known import limits: a jump far
 into a video costs ~0.5 s in 1080p (FFmpeg restarts and decodes from the keyframe); audio is decoded
-entirely into memory (~23 MB per minute); the reduced preview still decodes the frame at full size;
-no hardware decoding or proxies yet. Free project frame rate from 1 to 1000 fps (Ctrl+K): a 1000 fps
-recording is imported, played back and exported frame-accurately, but its real-time **playback**
-cannot keep up yet (~400 ms per preview frame at 720p) — FFmpeg decodes this file at 1263 fps, and
-at 3651 fps if it keeps only one frame in 9: the bottleneck is the way we drive the decoders during
-playback. During a drag (playhead, region, event, edge, fade), the timeline scrolls by itself near
+entirely into memory (~23 MB per minute). Proxies remove the cost of the jumps and make 4K play
+smoothly (§ 5.2). Free project frame rate from 1 to 1000 fps (Ctrl+K): a 1000 fps
+recording is imported, played back and exported frame-accurately, and plays in real time (one frame
+in 9 is shown). During a drag (playhead, region, event, edge, fade), the timeline scrolls by itself near
 the edges, faster as the mouse moves further out. Render region drawn on the timeline (empty track
 area or top strip, handles at both ends; double-click on a clip: its extent, as in Vegas): the
 export is limited to it, frame-accurately (`--from` / `--to` on the command line), and loop playback

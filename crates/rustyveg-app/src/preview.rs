@@ -15,6 +15,11 @@
 //! Frames are computed on the GPU when it is available ([`crate::gpu`]),
 //! otherwise on the CPU: the result is the same.
 //!
+//! Proxies: a frame whose originals would take a while to read (a jump in a heavy video) is first
+//! rendered from their light copies, then, once the cursor rests, from the originals. Playback
+//! uses the copies that have enough pixels for the quality; the frame it stops on is rendered
+//! again from the originals.
+//!
 //! RAM preview (Shift+B, as in Vegas): all the frames of a range are computed in advance,
 //! at the preview quality, and kept in memory; playback takes them as they are, without
 //! stutter even when a frame takes longer than its duration to compute. The slightest change
@@ -23,9 +28,9 @@
 use std::collections::{BTreeMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use rveg_engine::{Project, Quality, Runtime};
+use rveg_engine::{Copies, Project, Quality, Runtime};
 use rveg_video::color::Hdr;
 use rveg_video::{Frame, Rgba};
 use eframe::egui;
@@ -37,11 +42,48 @@ struct Snapshot {
     generation: u64,
 }
 
+/// What the originals must be for a frame to be worth rendering.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum From {
+    /// The originals, whatever it takes.
+    Originals,
+    /// The originals if they are at hand, otherwise any copy: the cursor on the move.
+    AtHand,
+    /// The copies with enough pixels: playback.
+    Copies,
+    /// Any copy: playback backward or fast.
+    AnyCopy,
+}
+
+/// How long the cursor rests on a frame shown from copies before its originals are read: a jump
+/// in them keeps a decoder busy, moving the cursor would pile them up.
+const REST: Duration = Duration::from_millis(180);
+
+/// What the frames asked of the preview are for.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Use {
+    /// The frame at the cursor.
+    Still,
+    /// Those that follow it, in playback; `any_copy`: backward or fast, even the copies that have
+    /// fewer pixels than the quality asks for; `each`: time a frame stays on screen (ms).
+    Playing { any_copy: bool, each: f32 },
+}
+
+/// Which of the `frames` to come playback asks for, when the one on screen is not ready: those
+/// that would be finished too late (a render takes `render` ms, a frame lasts `each`) are given up,
+/// otherwise every one arrives late. `ready`: already there.
+fn in_reach(frames: &[i64], render: f32, each: f32, ready: impl Fn(i64) -> bool) -> &[i64] {
+    match frames.first() {
+        Some(f) if !ready(*f) => &frames[((render / each.max(0.1)).ceil() as usize).min(frames.len() / 2)..],
+        _ => frames,
+    }
+}
+
 #[derive(Default)]
 struct Jobs {
     snapshot: Option<Arc<Snapshot>>,
-    wanted: Vec<i64>,
-    in_flight: HashSet<i64>,
+    wanted: Vec<(i64, From)>,
+    in_flight: HashSet<(i64, From)>,
     quit: bool,
 }
 
@@ -56,6 +98,8 @@ struct Done {
     generation: u64,
     frame: i64,
     image: Picture,
+    /// Made from the originals alone.
+    exact: bool,
     millis: f32,
     on_gpu: bool,
 }
@@ -251,21 +295,65 @@ mod os {
     }
 }
 
+/// How well the preview follows, for the automated checks: the frames playback went through and
+/// those that were ready in time; for each move of the cursor, how long its picture took, then the
+/// one made from the originals (ms).
+#[derive(Default, Debug)]
+pub struct Pace {
+    pub played: usize,
+    pub in_time: usize,
+    pub waits: Vec<(f32, Option<f32>)>,
+    last: Option<(u64, i64)>,
+    asked: Option<Instant>,
+}
+
+impl Pace {
+    /// `ready`: the picture of `frame` is there, made from the originals or not.
+    fn note(&mut self, generation: u64, frame: i64, still: bool, ready: Option<bool>) {
+        if self.last != Some((generation, frame)) {
+            self.last = Some((generation, frame));
+            self.asked = still.then(Instant::now);
+            if !still {
+                self.played += 1;
+                self.in_time += usize::from(ready.is_some());
+            } else if self.waits.len() < 100 {
+                self.waits.push((f32::NAN, None));
+            }
+        }
+        let (Some(asked), Some(exact), Some(wait)) = (self.asked, ready, self.waits.last_mut()) else { return };
+        let ms = asked.elapsed().as_secs_f32() * 1000.0;
+        if wait.0.is_nan() {
+            wait.0 = ms;
+        }
+        if exact {
+            wait.1 = Some(ms);
+            self.asked = None;
+        }
+    }
+}
+
 pub struct Preview {
     shared: Arc<Shared>,
     rx: Receiver<Done>,
     generation: u64,
     key: Option<(u64, Quality)>,
-    cache: BTreeMap<i64, Picture>,
+    /// The frames ready; `true`: made from the originals alone.
+    cache: BTreeMap<i64, (Picture, bool)>,
+    /// Frame at the cursor made from copies, and since when.
+    resting: Option<(u64, i64, Instant)>,
     /// RAM preview (Shift+B) of the current generation.
     ram: Option<Ram>,
     /// Last finished frame of an outdated generation: (generation, frame, pixels).
     late: Option<(u64, i64, Picture)>,
     texture: Option<egui::TextureHandle>,
-    shown: Option<(u64, i64)>,
+    /// Generation, number, made from the originals.
+    shown: Option<(u64, i64, bool)>,
     /// Copy of the displayed frame (scopes, eyedropper) and its number, which changes with it.
     shown_image: Option<Picture>,
     stamp: u64,
+    pub pace: Pace,
+    /// Duration of a render lately (ms).
+    usual_ms: f32,
     /// Duration of the last render (ms), for display.
     pub last_ms: f32,
     /// Was the last render done on the GPU?
@@ -284,7 +372,7 @@ impl Preview {
                 std::thread::Builder::new().name(format!("preview-{i}")).spawn(move || worker(&shared, &tx, &ctx, &gpu)).expect("render thread")
             })
             .collect();
-        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), ram: None, late: None, texture: None, shown: None, shown_image: None, stamp: 0, last_ms: 0.0, last_gpu: false, workers }
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), resting: None, ram: None, late: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
     }
 
     /// Sets the content to render; `revision` changes with every change to the project.
@@ -312,7 +400,7 @@ impl Preview {
     /// to compute at the current quality; those already ready are kept.
     pub fn build_ram(&mut self, first: i64, last: i64, step: i64, budget: usize) {
         let mut ram = Ram::new(first, last, step, budget);
-        for (f, image) in self.cache.range(ram.first..=ram.last) {
+        for (f, (image, _)) in self.cache.range(ram.first..=ram.last).filter(|(_, (_, exact))| *exact) {
             ram.add(*f, image);
         }
         self.ram = Some(ram);
@@ -336,18 +424,26 @@ impl Preview {
     }
 
     /// Collects finished frames and requests `frames` (in priority order).
-    pub fn request(&mut self, frames: &[i64]) {
+    pub fn request(&mut self, ctx: &egui::Context, frames: &[i64], used: Use) {
         while let Ok(done) = self.rx.try_recv() {
             self.last_ms = done.millis;
+            self.usual_ms += (done.millis - self.usual_ms) * if self.usual_ms == 0.0 { 1.0 } else { 0.2 };
             self.last_gpu = done.on_gpu;
             if done.generation == self.generation {
-                if let Some(ram) = &mut self.ram {
+                if let Some(ram) = self.ram.as_mut().filter(|_| done.exact) {
                     ram.add(done.frame, &done.image);
                 }
-                self.cache.insert(done.frame, done.image);
+                // A copy that arrives after the original does not replace it.
+                if done.exact || !self.cache.get(&done.frame).is_some_and(|(_, exact)| *exact) {
+                    self.cache.insert(done.frame, (done.image, done.exact));
+                }
             } else if self.late.as_ref().is_none_or(|(g, _, _)| done.generation >= *g) {
                 self.late = Some((done.generation, done.frame, done.image));
             }
+        }
+        if let Some(f) = frames.first() {
+            let ready = if self.in_ram(*f) { Some(true) } else { self.cache.get(f).map(|(_, exact)| *exact) };
+            self.pace.note(self.generation, *f, used == Use::Still, ready);
         }
         // We keep a little lead and lag around the requested frames (spaced out at high
         // frame rates: one in 9 at 1000 fps).
@@ -358,12 +454,34 @@ impl Preview {
         }
         let ram = self.ram.as_ref();
         let in_ram = |f: &i64| ram.is_some_and(|r| r.get(*f).is_some());
-        let mut wanted: Vec<i64> = frames.iter().copied().filter(|f| !self.cache.contains_key(f) && !in_ram(f)).collect();
+        let from = match used {
+            Use::Still => From::AtHand,
+            Use::Playing { any_copy: true, .. } => From::AnyCopy,
+            Use::Playing { any_copy: false, .. } => From::Copies,
+        };
+        let reached = match used {
+            Use::Playing { each, .. } => in_reach(frames, self.usual_ms, each, |f| self.cache.contains_key(&f) || in_ram(&f)),
+            Use::Still => frames,
+        };
+        let mut wanted: Vec<(i64, From)> = reached.iter().filter(|f| !self.cache.contains_key(f) && !in_ram(f)).map(|f| (*f, from)).collect();
+        // The frame at rest, shown from copies: its originals.
+        let copied = frames.first().copied().filter(|f| used == Use::Still && !in_ram(f) && self.cache.get(f).is_some_and(|(_, exact)| !exact));
+        match (copied, self.resting) {
+            (Some(f), Some((g, rest, since))) if (g, rest) == (self.generation, f) => match REST.checked_sub(since.elapsed()) {
+                Some(left) if !left.is_zero() => ctx.request_repaint_after(left),
+                _ => wanted.push((f, From::Originals)),
+            },
+            (Some(f), _) => {
+                self.resting = Some((self.generation, f, Instant::now()));
+                ctx.request_repaint_after(REST);
+            }
+            (None, _) => self.resting = None,
+        }
         // RAM preview: after the requested frames, the rest of the range, a few
         // ahead for each render thread.
         if let Some(r) = ram.filter(|r| r.building()) {
-            let ahead: Vec<i64> = r.grid().filter(|f| !r.frames.contains_key(f) && !wanted.contains(f)).take(2 * self.workers.len()).collect();
-            wanted.extend(ahead);
+            let ahead: Vec<i64> = r.grid().filter(|f| !r.frames.contains_key(f)).take(2 * self.workers.len()).collect();
+            wanted.extend(ahead.into_iter().map(|f| (f, From::Originals)));
         }
         let mut jobs = self.shared.jobs.lock().expect("render queue");
         if jobs.wanted != wanted {
@@ -376,16 +494,16 @@ impl Preview {
     pub fn texture(&mut self, ctx: &egui::Context, frame: i64) -> Option<&egui::TextureHandle> {
         // RAM preview: the frame that is already ready.
         if let Some((k, image)) = self.ram.as_ref().and_then(|r| r.get(frame)) {
-            if self.shown != Some((self.generation, k)) {
+            if self.shown != Some((self.generation, k, true)) {
                 let image = image.clone();
-                self.show_image(ctx, image, (self.generation, k));
+                self.show_image(ctx, image, (self.generation, k, true));
             }
             return self.texture.as_ref();
         }
         let best = self.cache.range(..=frame).next_back().map(|(k, _)| *k).or_else(|| self.cache.keys().next().copied());
         // The exact frame of the current generation first; otherwise a frame from a just-outdated
         // generation near this position, if it is more recent than the one on screen (drag in progress).
-        let late = self.late.as_ref().filter(|(g, f, _)| *f == frame && self.shown.is_none_or(|(sg, _)| *g > sg)).map(|(g, f, _)| (*g, *f));
+        let late = self.late.as_ref().filter(|(g, f, _)| *f == frame && self.shown.is_none_or(|(sg, ..)| *g > sg)).map(|(g, f, _)| (*g, *f));
         let pick = match (best, late) {
             (Some(k), _) if k == frame => Some((self.generation, k)),
             (_, Some(l)) => Some(l),
@@ -393,16 +511,18 @@ impl Preview {
             (None, None) => None,
         };
         if let Some((g, k)) = pick {
-            if self.shown != Some((g, k)) {
-                let image = if g == self.generation { self.cache[&k].clone() } else { self.late.as_ref().map(|(_, _, i)| i.clone()).expect("late frame") };
-                self.show_image(ctx, image, (g, k));
+            let exact = g != self.generation || self.cache[&k].1;
+            if self.shown != Some((g, k, exact)) {
+                let image = if g == self.generation { self.cache[&k].0.clone() } else { self.late.as_ref().map(|(_, _, i)| i.clone()).expect("late frame") };
+                self.show_image(ctx, image, (g, k, exact));
             }
         }
         self.texture.as_ref()
     }
 
-    /// Puts `image` on screen; `key`: its generation and number.
-    fn show_image(&mut self, ctx: &egui::Context, image: Picture, key: (u64, i64)) {
+    /// Puts `image` on screen; `key`: its generation and number, whether it is made from the
+    /// originals.
+    fn show_image(&mut self, ctx: &egui::Context, image: Picture, key: (u64, i64, bool)) {
         self.shown_image = Some(image.clone());
         self.stamp += 1;
         match &mut self.texture {
@@ -422,9 +542,14 @@ impl Preview {
         self.shown_image.as_ref().and_then(|i| i.1.as_ref())
     }
 
-    /// Is frame `frame` of the current generation ready?
+    /// Is frame `frame` of the current generation ready, made from the originals?
     pub fn is_ready(&self, frame: i64) -> bool {
-        self.cache.contains_key(&frame) || self.ram.as_ref().is_some_and(|r| r.frames.contains_key(&frame))
+        self.cache.get(&frame).is_some_and(|(_, exact)| *exact) || self.ram.as_ref().is_some_and(|r| r.frames.contains_key(&frame))
+    }
+
+    /// Is the picture on screen made from proxies?
+    pub fn shows_copies(&self) -> bool {
+        self.shown.is_some_and(|(_, _, exact)| !exact)
     }
 
     /// Is frame `frame` in the RAM preview (playback without computation)?
@@ -445,7 +570,7 @@ impl Drop for Preview {
 
 fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context, gpu: &gpu::Shared) {
     loop {
-        let (snap, frame) = {
+        let (snap, (frame, from)) = {
             let mut jobs = shared.jobs.lock().expect("render queue");
             loop {
                 if jobs.quit {
@@ -461,17 +586,27 @@ fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context, gpu: &gpu::Sh
         };
         let t0 = Instant::now();
         // Motion blur is applied when the quality asks for it.
-        let (image, on_gpu) = gpu.render_display(&snap.project, &snap.rt, frame, snap.quality);
+        let any = Quality { copies: Copies::Any, ..snap.quality };
+        let quality = match from {
+            From::Originals => snap.quality,
+            From::Copies => Quality { copies: Copies::Enough, ..snap.quality },
+            From::AnyCopy => any,
+            // Reading the originals is worth a wait only if no copy can stand for them.
+            From::AtHand if rveg_engine::reading(&snap.project, &snap.rt, frame, any).slow => any,
+            From::AtHand => snap.quality,
+        };
+        let exact = quality.copies == Copies::Never || !rveg_engine::reading(&snap.project, &snap.rt, frame, quality).copied;
+        let (image, on_gpu) = gpu.render_display(&snap.project, &snap.rt, frame, quality);
         let millis = t0.elapsed().as_secs_f32() * 1000.0;
         // Send before freeing the slot: the interface will not request a frame that is on its way again.
-        if tx.send(Done { generation: snap.generation, frame, image, millis, on_gpu }).is_err() {
+        if tx.send(Done { generation: snap.generation, frame, image, exact, millis, on_gpu }).is_err() {
             return;
         }
         {
             let mut jobs = shared.jobs.lock().expect("render queue");
             if jobs.snapshot.as_ref().is_some_and(|s| s.generation == snap.generation) {
-                jobs.in_flight.remove(&frame);
-                jobs.wanted.retain(|f| *f != frame);
+                jobs.in_flight.remove(&(frame, from));
+                jobs.wanted.retain(|w| *w != (frame, from));
             }
         }
         ctx.request_repaint();
@@ -527,6 +662,18 @@ mod tests {
         assert_eq!(ram.frames.keys().copied().collect::<Vec<_>>(), [0, 1]);
         assert_eq!(ram.bytes, 2 * 400);
         assert!(ram.get(2).is_none());
+    }
+
+    #[test]
+    fn playback_behind_asks_for_the_frames_it_can_reach() {
+        let frames: Vec<i64> = (100..124).collect();
+        // On time: all of them, in order.
+        assert_eq!(in_reach(&frames, 50.0, 16.7, |f| f < 105)[0], 100);
+        // Behind: a render of 50 ms ends three frames later.
+        assert_eq!(in_reach(&frames, 50.0, 16.7, |_| false)[0], 103);
+        // Very slow renders still leave frames to compute.
+        assert_eq!(in_reach(&frames, 5000.0, 16.7, |_| false).len(), 12);
+        assert!(in_reach(&[], 50.0, 16.7, |_| false).is_empty());
     }
 
     #[test]

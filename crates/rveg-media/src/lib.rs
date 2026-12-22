@@ -8,7 +8,9 @@
 
 mod audio;
 mod encode;
+mod jpeg;
 mod probe;
+pub mod proxy;
 mod shots;
 mod tools;
 mod video;
@@ -23,6 +25,7 @@ use rveg_video::VideoSource;
 pub use audio::decode_audio;
 pub use encode::{EncodeOptions, Encoder, NO_HDR_H264, VideoCodec};
 pub use probe::{AudioInfo, MediaInfo, VideoInfo, probe};
+pub use proxy::Proxy;
 pub use shots::find_shots;
 pub use tools::{NO_FFMPEG, Tools, tools};
 pub use video::{FfmpegVideo, StillImage};
@@ -31,6 +34,8 @@ pub use video::{FfmpegVideo, StillImage};
 pub struct Opened {
     pub info: MediaInfo,
     pub video: Option<Arc<dyn VideoSource>>,
+    /// The same, for a video decoded by FFmpeg: it can be given a proxy.
+    pub decoder: Option<Arc<FfmpegVideo>>,
     pub audio: Option<Arc<dyn AudioSource>>,
         /// Non-blocking problem (unreadable audio track while the picture is readable…).
     pub warning: Option<String>,
@@ -40,10 +45,10 @@ pub struct Opened {
 /// image takes the project's frame rate `project_rate`.
 pub fn open(path: &Path, sample_rate: u32, channels: usize, project_rate: FrameRate) -> Result<Opened, String> {
     let info = probe(path)?;
+    let decoder = info.video.as_ref().filter(|v| !v.still).map(|v| Arc::new(FfmpegVideo::new(path, v.clone())));
     let video: Option<Arc<dyn VideoSource>> = match &info.video {
         Some(v) if v.still => Some(Arc::new(StillImage::load(path, v, project_rate)?)),
-        Some(v) => Some(Arc::new(FfmpegVideo::new(path, v.clone()))),
-        None => None,
+        _ => decoder.clone().map(|d| d as Arc<dyn VideoSource>),
     };
     let (audio, warning) = match &info.audio {
         Some(a) => match decode_audio(path, sample_rate, channels, a.channels) {
@@ -53,7 +58,7 @@ pub fn open(path: &Path, sample_rate: u32, channels: usize, project_rate: FrameR
         },
         None => (None, None),
     };
-    Ok(Opened { info, video, audio, warning })
+    Ok(Opened { info, video, decoder, audio, warning })
 }
 
 #[cfg(test)]
@@ -171,6 +176,200 @@ mod tests {
         let thumb = video.thumbnail(33, 16, 12);
         assert_eq!(thumb.size(), (16, 12));
         assert_eq!(ramp_index(&thumb), 33);
+    }
+
+    /// Largest and mean difference between two pictures of the same size (0 to 1).
+    fn difference(a: &Frame, b: &Frame) -> (f32, f32) {
+        assert_eq!(a.size(), b.size());
+        let d: Vec<f32> = a.pixels().iter().zip(b.pixels()).map(|(a, b)| (a.r - b.r).abs().max((a.g - b.g).abs()).max((a.b - b.b).abs())).collect();
+        (d.iter().fold(0.0, |m: f32, d| m.max(*d)), d.iter().sum::<f32>() / d.len() as f32)
+    }
+
+    /// How much brighter `b` is than `a` on average, for the channel where it is the most.
+    fn shift(a: &Frame, b: &Frame) -> f32 {
+        let sum = |f: &Frame| f.pixels().iter().fold([0.0f64; 3], |s, p| [s[0] + f64::from(p.r), s[1] + f64::from(p.g), s[2] + f64::from(p.b)]);
+        let (sa, sb) = (sum(a), sum(b));
+        (0..3).map(|i| ((sb[i] - sa[i]) / a.pixels().len() as f64).abs()).fold(0.0, f64::max) as f32
+    }
+
+    /// Half a level out of 255.
+    const HALF: f32 = 0.5 / 255.0;
+
+    /// A picture with colors and gradients, that moves without noise.
+    const PICTURE: &str = "gradients=s=640x360:r=30:d=2:c0=0x20408a:c1=0xe0a030:c2=0x30a060:c3=0xb03060:nb_colors=4:speed=0.05:seed=7";
+
+    #[test]
+    fn a_proxy_gives_the_frames_and_the_colors_of_its_video() {
+        let Some(d) = dir() else { return };
+        for (name, args) in [
+            ("sd", vec!["-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv420p"]),
+            ("bt709", vec!["-vf", "scale=out_color_matrix=bt709:out_range=tv,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709", "-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv420p"]),
+            ("bt2020", vec!["-vf", "scale=out_color_matrix=bt2020:out_range=tv,setparams=colorspace=bt2020nc:color_primaries=bt2020:color_trc=arib-std-b67", "-c:v", "libx265", "-crf", "8", "-pix_fmt", "yuv420p10le", "-x265-params", "log-level=error"]),
+        ] {
+            let path = d.join(format!("couleurs-{name}.mp4"));
+            let mut all = vec!["-f", "lavfi", "-i", PICTURE];
+            all.extend(args);
+            all.push(path.to_str().unwrap());
+            ffmpeg(&all);
+            let info = probe(&path).unwrap().video.unwrap();
+            let to = d.join(format!("{name}.{}", proxy::EXTENSION));
+            let made = proxy::make(&path, &info, &to, |_| {}, || proxy::Pace::Go).unwrap().expect("made");
+            assert!(made.is_complete());
+            assert_eq!(made.frames(), info.frame_count());
+            let video = FfmpegVideo::new(&path, info.clone());
+            for n in [0, 17, 59] {
+                let (original, copy) = (video.frame(n), made.frame(n).unwrap());
+                let (most, mean) = difference(&original, &copy);
+                assert!(most < 0.05 && mean < 0.008 && shift(&original, &copy) < 2.0 * HALF, "{name}, frame {n}: {most} at most, {mean} on average, {} shifted", shift(&original, &copy));
+            }
+            // Neither darker nor brighter than what went into the file (whose encoding, made by
+            // FFmpeg, is itself off by half a level).
+            let still = d.join("couleurs.png");
+            ffmpeg(&["-f", "lavfi", "-i", PICTURE, "-frames:v", "1", still.to_str().unwrap()]);
+            let source = open(&still, 48_000, 2, FrameRate::FPS_30).unwrap().video.unwrap().frame(0);
+            assert!(shift(&source, &video.frame(0)) < 2.0 * HALF, "{name}: {}", shift(&source, &video.frame(0)));
+            // Past the end, the last frame; opened again, the same.
+            assert!(made.frame(500).is_some());
+            assert_eq!(Proxy::open(&to, &info).unwrap().frames(), info.frame_count());
+        }
+    }
+
+    #[test]
+    fn images_keep_their_exact_colors() {
+        let Some(d) = dir() else { return };
+        // Every level of 8 bits, then of 16 bits by steps of 257: the same colors.
+        for (name, format) in [("niveaux-8.png", "rgb24"), ("niveaux-16.png", "rgb48be")] {
+            let path = d.join(name);
+            let wide = if format == "rgb24" { "format=gbrp,geq=r=X:g=255-X:b=X/2" } else { "format=gbrp16le,geq=r=X*257:g=(255-X)*257:b=floor(X/2)*257" };
+            ffmpeg(&["-f", "lavfi", "-i", &format!("color=c=black:s=256x4,{wide}"), "-frames:v", "1", "-pix_fmt", format, path.to_str().unwrap()]);
+            let image = open(&path, 48_000, 2, FrameRate::FPS_30).unwrap().video.unwrap().frame(0);
+            for x in 0..256 {
+                let p = image.pixels()[x];
+                let level = |v: f32| v * 255.0;
+                let off = (level(p.r) - x as f32).abs().max((level(p.g) - (255 - x) as f32).abs()).max((level(p.b) - (x / 2) as f32).abs());
+                assert!(off < 0.001 && p.a == 1.0, "{name}, level {x}: {p:?}");
+            }
+        }
+    }
+
+    /// Timings, on the file `RUSTYVEG_TIMED` (a heavy video): to run by hand.
+    #[test]
+    #[ignore = "measures, on a file to give"]
+    fn timings() {
+        use std::time::Instant;
+        let Some(path) = std::env::var_os("RUSTYVEG_TIMED").map(PathBuf::from) else { return };
+        let info = probe(&path).unwrap().video.unwrap();
+        let to = dir().unwrap().join(format!("timed.{}", proxy::EXTENSION));
+        let ms = |t: Instant| t.elapsed().as_secs_f64() * 1000.0;
+        let t = Instant::now();
+        let proxy = proxy::make(&path, &info, &to, |_| {}, || proxy::Pace::Go).unwrap().unwrap();
+        let n = proxy.frames();
+        println!("{}x{} at {} fps: proxy {:?} made at {:.0} fps, {:.1} MB/s of video", info.width, info.height, info.frame_rate.fps(), proxy.size(), n as f64 / ms(t) * 1000.0, std::fs::metadata(&to).unwrap().len() as f64 / 1e6 / (n as f64 / info.frame_rate.fps()));
+        let t = Instant::now();
+        for k in 0..60 {
+            proxy.frame(k * 7919 % n).unwrap();
+        }
+        println!("proxy, frames in any order, one thread: {:.1} ms", ms(t) / 60.0);
+        let video = FfmpegVideo::new(&path, info);
+        let half = (video.info().width / 2, video.info().height / 2);
+        for (name, size) in [("full size", (video.info().width, video.info().height)), ("reduced", half)] {
+            let t = Instant::now();
+            video.frame_for(n / 2, size, false);
+            let jump = ms(t);
+            let t = Instant::now();
+            for k in 1..=60 {
+                video.frame_for(n / 2 + k, size, false);
+            }
+            println!("original, {name}: jump {jump:.0} ms, then {:.1} ms per frame", ms(t) / 60.0);
+        }
+    }
+
+    #[test]
+    fn a_proxy_is_exact_and_goes_on_after_an_interruption() {
+        let Some(d) = dir() else { return };
+        let path = d.join("rampe-proxy.mp4");
+        ffmpeg(&["-f", "lavfi", "-i", "color=c=black:s=64x48:r=30000/1001:d=2.5,format=gray,geq=lum='16+3*N'", "-c:v", "libx264", "-qp", "0", "-g", "25", "-bf", "3", "-pix_fmt", "yuv420p", path.to_str().unwrap()]);
+        let info = probe(&path).unwrap().video.unwrap();
+        let to = d.join(format!("rampe.{}", proxy::EXTENSION));
+        // Stopped after 20 frames: they can be read, and nothing has taken the final name.
+        let mut left = 21;
+        let mut early = None;
+        let stopped = proxy::make(&path, &info, &to, |p| early = Some(p), || {
+            left -= 1;
+            if left == 0 { proxy::Pace::Stop } else { proxy::Pace::Go }
+        });
+        assert!(stopped.unwrap().is_none() && !to.exists());
+        let early = early.unwrap();
+        assert_eq!((early.frames(), early.is_complete()), (20, false));
+        assert!((early.progress() - 20.0 / 75.0).abs() < 1e-3);
+        assert_eq!(early.frame(19).map(|f| ramp_index(&f)), Some(19));
+        assert!(early.frame(20).is_none(), "not there yet");
+        drop(early);
+        // The last frame half written, as when the power goes.
+        let part = proxy::part_of(&to);
+        let len = std::fs::metadata(&part).unwrap().len();
+        std::fs::File::options().write(true).open(&part).unwrap().set_len(len - 5).unwrap();
+        let mut asked = 0;
+        let made = proxy::make(&path, &info, &to, |p| assert_eq!(p.frames(), 19), || {
+            asked += 1;
+            proxy::Pace::Go
+        });
+        let made = made.unwrap().unwrap();
+        assert_eq!(asked, 75 - 19 + 1, "only what was missing");
+        assert!(to.exists() && !part.exists());
+        for n in 0..75 {
+            assert_eq!(ramp_index(&made.frame(n).unwrap()), n, "frame {n}");
+        }
+        // Another file of that name, or another size: not its proxy.
+        assert!(Proxy::open(&to, &VideoInfo { width: 128, ..info.clone() }).is_none());
+        // Given to the video, it serves where a copy is allowed, without FFmpeg.
+        let video = FfmpegVideo::new(&path, info);
+        assert!(!video.at_hand(40, (64, 48)));
+        video.set_proxy(Some(made));
+        assert_eq!(video.copy_size(), Some((64, 48)));
+        for n in [70, 3, 40, 39] {
+            assert_eq!(ramp_index(&video.frame_for(n, (64, 48), true)), n);
+        }
+        assert_eq!(video.spawns(), 0);
+        assert_eq!(ramp_index(&video.frame_for(40, (64, 48), false)), 40);
+        assert_eq!(video.spawns(), 1, "the original");
+        assert!(video.at_hand(40, (64, 48)) && video.at_hand(41, (64, 48)) && !video.at_hand(60, (64, 48)));
+    }
+
+    #[test]
+    fn a_reduced_picture_is_decoded_reduced() {
+        let Some(d) = dir() else { return };
+        let path = d.join("reduite.mp4");
+        ffmpeg(&["-f", "lavfi", "-i", PICTURE, "-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv420p", path.to_str().unwrap()]);
+        let video = FfmpegVideo::new(&path, probe(&path).unwrap().video.unwrap());
+        assert_eq!(video.frame_for(5, (320, 180), false).size(), (320, 180));
+        assert_eq!(video.frame_for(30, (321, 180), false).size(), (640, 360), "never smaller than asked");
+        assert_eq!(video.frame_for(45, (100, 50), false).size(), (160, 90));
+        // A larger one already decoded serves; not a smaller one.
+        assert_eq!(video.frame_for(30, (320, 180), false).size(), (640, 360));
+        assert_eq!(video.frame(5).size(), (640, 360));
+        let (most, mean) = difference(&video.frame_for(20, (320, 180), false), &video.frame(20).downscale(320, 180));
+        assert!(most < 0.03 && mean < 0.006 && shift(&video.frame_for(21, (320, 180), false), &video.frame(21).downscale(320, 180)) < HALF, "{most} at most, {mean} on average");
+    }
+
+    #[test]
+    fn proxies_are_for_videos_that_need_them() {
+        let info = |w, h, fps, codec: &str| VideoInfo { width: w, height: h, frame_rate: FrameRate::new(fps, 1), duration: Some(Time::from_seconds(10.0)), still: false, codec: codec.into(), transfer: String::new(), primaries: String::new(), pix_fmt: "yuv420p".into(), bits: 8 };
+        for (i, size, heavy) in [
+            (info(3840, 2160, 30, "h264"), (1920, 1080), true),
+            (info(2160, 3840, 30, "h264"), (1080, 1920), true),
+            (info(7680, 4320, 24, "hevc"), (1920, 1080), true),
+            (info(1920, 1080, 60, "h264"), (960, 540), false),
+            (info(1920, 1080, 30, "hevc"), (960, 540), true),
+            (info(1280, 720, 1000, "h264"), (1280, 720), true),
+            (info(1366, 768, 30, "h264"), (683, 384), false),
+            (info(640, 480, 25, "hevc"), (640, 480), false),
+        ] {
+            assert_eq!((proxy::size_for(&i), proxy::heavy(&i)), (size, heavy), "{i:?}");
+            assert!(proxy::suits(&i));
+        }
+        assert!(!proxy::suits(&VideoInfo { still: true, ..info(64, 64, 30, "png") }));
+        assert!(!proxy::suits(&VideoInfo { pix_fmt: "yuva444p10le".into(), ..info(64, 64, 30, "prores") }));
     }
 
     #[test]

@@ -396,8 +396,8 @@ impl PanCropEditor {
                 let q = rveg_engine::Quality::preview((720.0 / sw.max(1) as f32).min(1.0));
                 rveg_engine::render_beneath(&st.doc.project, &st.rt, id, st.cursor, q)
             } else {
-                let f = src.frame(index);
-                if (tw, th) == (sw, sh) { f } else { f.downscale(tw.max(1), th.max(1)) }
+                let f = src.frame_for(index, (tw.max(1), th.max(1)), true);
+                if (tw, th) == f.size() { f } else { f.downscale(tw.max(1), th.max(1)) }
             };
             let rgb = small.to_rgb8(rveg_video::Rgba::BLACK);
             let img = egui::ColorImage::from_rgb([small.width() as usize, small.height() as usize], &rgb);

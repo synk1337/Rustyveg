@@ -57,6 +57,10 @@ msgid " (others off)"
 msgstr "（他は解除）"
 
 #: crates/rustyveg-app/src/app.rs
+msgid " (proxy)"
+msgstr "（プロキシ）"
+
+#: crates/rustyveg-app/src/app.rs
 msgid " (rendering…)"
 msgstr "（レンダリング中…）"
 
@@ -2418,6 +2422,10 @@ msgstr "削除"
 msgid "Delete\tDelete"
 msgstr "削除\tDelete"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Delete all"
+msgstr "すべて削除"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete envelope points"
 msgstr "エンベロープポイントを削除"
@@ -2433,6 +2441,10 @@ msgstr "フェードインを削除"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete fade-out"
 msgstr "フェードアウトを削除"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Delete its proxy"
+msgstr "プロキシを削除"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Delete keyframe"
@@ -3796,6 +3808,14 @@ msgstr "動きを追う"
 msgid "Font"
 msgstr "フォント"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "For all videos"
+msgstr "すべての動画"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "For heavy videos"
+msgstr "重い動画のみ"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "For the {n} selected clip"
 msgid_plural "For the {n} selected clips"
@@ -3929,7 +3949,7 @@ msgstr "すりガラスのパネル"
 msgid "Fuzz"
 msgstr "ファズ"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs
 msgid "GB"
 msgstr "GB"
 
@@ -4853,6 +4873,14 @@ msgstr "斜体"
 msgid "Its brightness: white shows, black hides"
 msgstr "明るさ：白で表示、黒で非表示"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Its proxy is being made: {percent}%"
+msgstr "プロキシを作成中：{percent}%"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Its proxy will be made after the others"
+msgstr "プロキシはほかの後に作成されます"
+
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
 msgstr "透明度：画像がある部分"
@@ -4876,6 +4904,10 @@ msgstr "ジョグで進む（トリミング中：右端）"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Jump"
 msgstr "ジャンプ"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Jumps and backward playback are immediate in every video; takes more space"
+msgstr "すべての動画でジャンプと逆再生がすぐに反応します。より多くの容量を使います"
 
 #: crates/rveg-engine/src/moves.rs
 msgid "Jumps closer on each beat, then moves back"
@@ -5056,6 +5088,10 @@ msgstr "風景を鮮やかに"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Large thumbnails"
 msgstr "大きいサムネイル"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Larger than Full HD, more than 60 frames per second, HEVC, AV1, VP9 or 10 bits"
+msgstr "フル HD より大きい、毎秒 60 フレームを超える、HEVC、AV1、VP9、または 10 ビット"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Laser"
@@ -5252,6 +5288,18 @@ msgstr "光と影"
 #: crates/rveg-video/src/artistic.rs
 msgid "Light color"
 msgstr "明るい色"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid ""
+"Light copies of the heavy videos, for a smooth playback. You can go on editing.\n"
+"Settings: View menu, Proxies"
+msgstr ""
+"なめらかに再生するための、重い動画の軽いコピーです。編集はそのまま続けられます。\n"
+"設定：表示メニューの「プロキシ」"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Light copies of the videos: playback, jumps and backward playback are immediate. At rest and in exports, the original files are shown."
+msgstr "動画の軽いコピーです。再生、ジャンプ、逆再生がすぐに反応します。停止中と書き出しでは元のファイルを使います。"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Light fog"
@@ -5553,6 +5601,10 @@ msgstr "虫眼鏡"
 msgid "Mains frequency"
 msgstr "電源周波数"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Make a proxy"
+msgstr "プロキシを作成"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Make all tracks shorter"
 msgstr "すべてのトラックの高さを縮小"
@@ -5580,6 +5632,11 @@ msgstr "メイクアップゲイン"
 #: crates/rveg-video/src/fx.rs
 msgid "Making waves"
 msgstr "波打つ文字"
+
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/proxies.rs
+msgid "Making {n} proxy: {percent}%"
+msgid_plural "Making {n} proxies: {percent}%"
+msgstr[0] "{n} 個のプロキシを作成中：{percent}%"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Mandala"
@@ -6044,6 +6101,10 @@ msgstr "ネオンサイン"
 msgid "Neutral curve"
 msgstr "ニュートラルカーブ"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Never use them"
+msgstr "使用しない"
+
 #: crates/rveg-video/src/creative.rs
 msgid "New color"
 msgstr "新しい色"
@@ -6239,6 +6300,10 @@ msgstr "プリセットはまだありません。設定してから「プリセ
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No previous region"
 msgstr "前の範囲はありません"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "No proxy: {error}"
+msgstr "プロキシなし：{error}"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No region: draw one (drag in the top strip, or I and O)"
@@ -6531,6 +6596,10 @@ msgstr "シャドウのみ（ローレンジより下）"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Only what they have in common"
 msgstr "重なっている部分だけ"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Only when I ask"
+msgstr "指定したときのみ"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs
 msgid "Opacity"
@@ -7323,6 +7392,14 @@ msgstr "プロパティ"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Proportions"
 msgstr "縦横比"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Proxies"
+msgstr "プロキシ"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Proxy: {width}×{height}, {mb} MB"
+msgstr "プロキシ：{width}×{height}、{mb} MB"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Psychedelic"
@@ -8143,6 +8220,10 @@ msgstr "稜線"
 #: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/title.rs
 msgid "Right"
 msgstr "右"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Right-click a video in Project media, then “Make a proxy”"
+msgstr "プロジェクトメディアで動画を右クリックし、「プロキシを作成」を選びます"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Right-click: copy it, save it as a preset"
@@ -9224,6 +9305,10 @@ msgstr "ソース | クリップ設定"
 msgid "Space"
 msgstr "空間系"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Space at most"
+msgstr "上限"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Sparkle"
 msgstr "キラキラ"
@@ -9495,6 +9580,10 @@ msgstr "追従をやめる"
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Stop listening"
 msgstr "試聴を停止"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Stop making its proxy"
+msgstr "プロキシの作成を中止"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Stop motion"
@@ -9980,6 +10069,10 @@ msgstr "拍ごとに映像が止まり、遅れを取り戻します"
 msgid "The picture turns slowly from one side to the other"
 msgstr "映像が片側から反対側へゆっくり傾く"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "The preview always reads the original files"
+msgstr "プレビューは常に元のファイルを読み込みます"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "The preview as large as possible, on the left; all panels in one column on the right, from top (what you add) to bottom (what you measure)."
 msgstr "左にできるだけ大きなプレビュー。右に全パネルを1列にまとめ、上（追加するもの）から下（測定するもの）へ配置。"
@@ -10116,6 +10209,10 @@ msgstr "これらのクリップはビートに並べられません：重なり
 #: crates/rustyveg-app/src/app.rs
 msgid "These files are already in the project"
 msgstr "これらのファイルは既にプロジェクトにあります"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "They can be made again at any time: no original file is touched"
+msgstr "いつでも作り直せます。元のファイルには影響しません"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Thick fog"
@@ -10732,6 +10829,10 @@ msgstr "上下逆さま"
 msgid "Upward"
 msgstr "上へ"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Used: {size} GB"
+msgstr "使用中：{size} GB"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "Utility"
 msgstr "ユーティリティ"
@@ -11083,6 +11184,10 @@ msgstr "保存していなかった作業は残してあります。次回の起
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
 msgstr "ホイール"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "When it is reached, the proxies unused for the longest are deleted"
+msgstr "上限に達すると、最も長く使われていないプロキシから削除されます"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "When the beats fall between those you hear"
@@ -11441,7 +11546,7 @@ msgstr "書き出しをキャンセルしました"
 msgid "ffmpeg: no error output"
 msgstr "ffmpeg：エラー出力がありません"
 
-#: crates/rveg-media/src/shots.rs crates/rveg-media/src/video.rs
+#: crates/rveg-media/src/proxy.rs crates/rveg-media/src/shots.rs crates/rveg-media/src/video.rs
 msgid "ffmpeg: no output"
 msgstr "ffmpeg：出力がありません"
 
@@ -11581,6 +11686,10 @@ msgstr "出力デバイスがありません"
 msgid "no picture in this file"
 msgstr "このファイルには映像がありません"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "no room left for proxies"
+msgstr "プロキシ用の空き容量がありません"
+
 #: crates/rustyveg-app/src/sound_library.rs crates/rveg-engine/src/sounds.rs
 msgid "no sound in this file"
 msgstr "このファイルに音声がありません"
@@ -11697,6 +11806,10 @@ msgstr "インストーラーのチェックサムが一致しません（{expec
 msgid "the master bus"
 msgstr "マスターバス"
 
+#: crates/rustyveg-app/src/proxies.rs crates/rveg-media/src/proxy.rs
+msgid "the proxy could not be written ({error})"
+msgstr "プロキシを書き込めませんでした（{error}）"
+
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-cli/src/main.rs
 msgid "the render crashed"
 msgstr "レンダリングがクラッシュしました"
@@ -11750,7 +11863,7 @@ msgstr "オーディオを読み込めません（{error}）"
 msgid "unreadable ffprobe output: {error}"
 msgstr "ffprobe の出力を読み取れません：{error}"
 
-#: crates/rveg-media/src/probe.rs
+#: crates/rveg-media/src/probe.rs crates/rveg-media/src/proxy.rs
 msgid "unreadable file ({error})"
 msgstr "ファイルを読み込めません（{error}）"
 

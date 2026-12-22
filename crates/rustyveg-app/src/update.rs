@@ -27,6 +27,7 @@ use eframe::egui::{self, RichText};
 use rveg_core::i18n::tr;
 use rveg_core::tr;
 
+use crate::proxies::Wanted;
 use crate::{icons, theme};
 
 /// GitHub repository of the published releases.
@@ -464,6 +465,9 @@ pub struct Prefs {
     pub reframe: bool,
     /// Minutes between two automatic copies of the project.
     pub copy_minutes: u32,
+    /// Which videos get a proxy, and the space they may take (GB).
+    pub proxies: Wanted,
+    pub proxy_gb: u32,
 }
 
 impl Prefs {
@@ -477,6 +481,8 @@ impl Prefs {
                 Some(("apercu_ram_mo", v)) => p.ram_mb = v.trim().parse().unwrap_or(0),
                 Some(("recadrer_apercu", v)) => p.reframe = v.trim() != "0",
                 Some(("copie_auto_min", v)) => p.copy_minutes = v.trim().parse().unwrap_or(p.copy_minutes).clamp(1, 120),
+                Some(("proxys", v)) => p.proxies = v.trim().parse().ok().and_then(|i: usize| Wanted::ALL.get(i).copied()).unwrap_or_default(),
+                Some(("proxys_go", v)) => p.proxy_gb = v.trim().parse().unwrap_or(p.proxy_gb).clamp(5, 1000),
                 _ => {}
             }
         }
@@ -485,20 +491,22 @@ impl Prefs {
 
     pub fn serialize(&self) -> String {
         format!(
-            "maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\napercu_ram_mo={}\nrecadrer_apercu={}\ncopie_auto_min={}\n",
+            "maj_auto={}\nmaj_ignoree={}\nmoteur_gpu={}\napercu_ram_mo={}\nrecadrer_apercu={}\ncopie_auto_min={}\nproxys={}\nproxys_go={}\n",
             u8::from(self.auto),
             self.skip.as_deref().unwrap_or(""),
             u8::from(self.gpu),
             self.ram_mb,
             u8::from(self.reframe),
-            self.copy_minutes
+            self.copy_minutes,
+            Wanted::ALL.iter().position(|w| *w == self.proxies).unwrap_or(0),
+            self.proxy_gb
         )
     }
 }
 
 impl Default for Prefs {
     fn default() -> Prefs {
-        Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, copy_minutes: 5 }
+        Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, copy_minutes: 5, proxies: Wanted::Heavy, proxy_gb: 50 }
     }
 }
 
@@ -581,6 +589,22 @@ impl Updater {
     pub fn set_copy_minutes(&mut self, minutes: u32) {
         self.prefs.copy_minutes = minutes;
         self.save_prefs();
+    }
+
+    /// Which videos get a proxy, kept for the next startups.
+    pub fn set_proxies(&mut self, wanted: Wanted) {
+        self.prefs.proxies = wanted;
+        self.save_prefs();
+    }
+
+    /// Space the proxies may take (GB); `save`: as for [`Updater::set_ram_mb`].
+    pub fn set_proxy_gb(&mut self, gb: u32, save: bool) {
+        let changed = self.prefs.proxy_gb != gb;
+        self.prefs.proxy_gb = gb;
+        if save && (changed || self.unsaved) {
+            self.save_prefs();
+        }
+        self.unsaved = !save && (changed || self.unsaved);
     }
 
     /// Memory of the RAM preview (MB, 0: automatic); `save`: kept for the next startups (once a
@@ -889,9 +913,9 @@ mod tests {
         let sums = "0000000000000000000000000000000000000000000000000000000000000000  autre.zip\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad *Rustyveg-0.2.1-setup.exe\n";
         assert_eq!(to_hex(&expected_hash(sums, "Rustyveg-0.2.1-setup.exe").unwrap()), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert!(expected_hash(sums, "absent.exe").is_none());
-        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false, ram_mb: 6144, reframe: false, copy_minutes: 2 };
+        let p = Prefs { auto: false, skip: Some("0.2.1".into()), gpu: false, ram_mb: 6144, reframe: false, copy_minutes: 2, proxies: Wanted::Asked, proxy_gb: 120 };
         assert_eq!(Prefs::parse(&p.serialize()), p);
-        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, copy_minutes: 5 });
+        assert_eq!(Prefs::parse(""), Prefs { auto: true, skip: None, gpu: true, ram_mb: 0, reframe: true, copy_minutes: 5, proxies: Wanted::Heavy, proxy_gb: 50 });
         // File from a previous version: the GPU by default, the RAM preview's memory automatic.
         let old = Prefs::parse("maj_auto=0\nmaj_ignoree=\n");
         assert!(old.gpu);

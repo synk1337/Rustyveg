@@ -101,6 +101,12 @@ impl Frame {
         Frame { width, height, pixels: vec![color; width as usize * height as usize] }
     }
 
+    /// Frame made of these pixels, row by row.
+    pub fn from_pixels(width: u32, height: u32, pixels: Vec<Rgba>) -> Frame {
+        assert_eq!(pixels.len(), width as usize * height as usize, "number of pixels");
+        Frame { width, height, pixels }
+    }
+
     /// Frame computed pixel by pixel: `f(x, y)`.
     pub fn from_fn(width: u32, height: u32, mut f: impl FnMut(u32, u32) -> Rgba) -> Frame {
         let mut pixels = Vec::with_capacity(width as usize * height as usize);

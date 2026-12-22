@@ -8,7 +8,7 @@ use rveg_video::stabilize::Stabilize;
 use rveg_video::tracking::{Allow, CameraTracker, Gray, Motion, Tracker, WORK};
 
 use crate::model::VideoEvent;
-use crate::render_video::{event_source, source_span};
+use crate::render_video::{event_source, size_within, source_span};
 use crate::runtime::Runtime;
 
 /// Frames read at once when tracking backwards: a backward seek restarts the decoder, so we read
@@ -25,7 +25,7 @@ pub fn analyze_camera(rt: &Runtime, e: &VideoEvent, rate: FrameRate, mut each: i
     let mut camera = CameraTracker::new();
     let mut path = Vec::with_capacity(total);
     for (done, i) in (first..=last).enumerate() {
-        path.push(camera.push(Gray::from_frame(&reduce(&src.frame(i), WORK))));
+        path.push(camera.push(Gray::from_frame(&reduce(&src.frame_for(i, size_within(src.size(), WORK), false), WORK))));
         if !each(done + 1, total) {
             return None;
         }

@@ -81,6 +81,9 @@ fn find() -> Option<Tools> {
     dirs.iter().find_map(|d| in_dir(d))
 }
 
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
 /// Command without a console window (the editor is a graphical application).
 pub(crate) fn command(program: &Path) -> Command {
     let mut c = Command::new(program);
@@ -88,8 +91,19 @@ pub(crate) fn command(program: &Path) -> Command {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         c.creation_flags(CREATE_NO_WINDOW);
+    }
+    c
+}
+
+/// [`command`] for a long work: the editor and its decoders go before it.
+pub(crate) fn background(program: &Path) -> Command {
+    let mut c = command(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x4000;
+        c.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
     }
     c
 }
