@@ -3576,6 +3576,10 @@ msgstr "Szybkie pomniejszenie"
 msgid "Fast, slow motion on the key moment, fast again"
 msgstr "Szybko, spowolnienie w kluczowym momencie, znów szybko"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Faster or slower, the pitch stays the same: a voice stays the same voice"
+msgstr "Szybciej czy wolniej, wysokość się nie zmienia: głos pozostaje tym samym głosem"
+
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Favorites"
 msgstr "Ulubione"
@@ -3953,6 +3957,10 @@ msgstr "Od środka"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "From the cursor to the end, then to the start (Esc stops)"
 msgstr "Od kursora do końca, potem do początku (Esc zatrzymuje)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "From the cursor, the sound slows down until it stops, its pitch with it"
+msgstr "Od kursora dźwięk zwalnia aż do zatrzymania, a jego wysokość spada razem z nim"
 
 #: crates/rveg-video/src/title.rs
 msgid "From the edges"
@@ -4898,6 +4906,10 @@ msgstr "Nadal działa; V lub P (albo menu nagłówka ścieżki) pokazuje ją pon
 msgid "It stays in File > Autosaves"
 msgstr "Zostaje w Plik > Autozapisy"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "It takes the speed of its picture, always in sync with it."
+msgstr "Przejmuje prędkość swojego obrazu i zawsze jest z nim zsynchronizowany."
+
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
 msgstr "Kursywa"
@@ -5381,6 +5393,10 @@ msgstr "Jak w Vegas Pro: szeroki obszar kart na lewo od podglądu (biblioteki u 
 #: crates/rveg-video/src/looks.rs
 msgid "Like a bleach bypass print: muted colors, hard contrast, metallic look."
 msgstr "Jak odbitka bleach bypass: stłumione kolory, twardy kontrast, metaliczny wygląd."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Like a tape"
+msgstr "Jak taśma"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Limit the correction to an area; several windows are combined"
@@ -6409,6 +6425,10 @@ msgstr "Brak (liniowe)"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Normal playback rate"
 msgstr "Normalna prędkość odtwarzania"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Normal speed"
+msgstr "Normalna prędkość"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Normal track height"
@@ -7768,6 +7788,10 @@ msgstr "Przywołaj region (kursor na jego początek, odtwarzanie do jego końca)
 msgid "Recent peak (dB)"
 msgstr "Ostatni szczyt (dB)"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Record stop"
+msgstr "Zatrzymanie płyty"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Recover"
 msgstr "Odzyskaj"
@@ -8496,8 +8520,16 @@ msgid "Sad trombone"
 msgstr "Smutny puzon"
 
 #: crates/rustyveg-app/src/rhythm.rs
+msgid "Same beginning and end"
+msgstr "Ten sam początek i koniec"
+
+#: crates/rustyveg-app/src/rhythm.rs
 msgid "Same first and last pictures"
 msgstr "Ten sam pierwszy i ostatni obraz"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Same pitch"
+msgstr "Ta sama wysokość"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Sample"
@@ -8698,6 +8730,10 @@ msgstr "Zaznacz zdarzenia"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Select events: their playback rate changes with their length"
 msgstr "Zaznacz zdarzenia: ich prędkość odtwarzania zmienia się wraz z długością"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Select its picture"
+msgstr "Zaznacz jego obraz"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Select none"
@@ -9322,6 +9358,10 @@ msgstr "Solo: gra tylko ta ścieżka (pozostałe ścieżki wideo są ukryte); ki
 msgid "Sound"
 msgstr "Dźwięk"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Sound at another speed"
+msgstr "Dźwięk przy innej prędkości"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Sound effect"
 msgstr "Efekt dźwiękowy"
@@ -9405,6 +9445,10 @@ msgstr "Przyspiesz"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Speed up, slow down, freeze or reverse time in the event (−100% to 1000%)."
 msgstr "Przyspiesz, zwolnij, zatrzymaj lub odwróć czas w zdarzeniu (od −100% do 1000%)."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Speed up, slow down, stop or reverse the sound (−100% to 1000%)."
+msgstr "Przyspiesz, zwolnij, zatrzymaj lub odwróć dźwięk (od −100% do 1000%)."
 
 #: crates/rveg-video/src/keying.rs
 msgid "Spill removal"
@@ -9629,6 +9673,10 @@ msgstr "Tekst naklejka"
 #: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stop"
 msgstr "Zatrzymaj"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Stop (0%)"
+msgstr "Zatrzymanie (0%)"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Stop (back to the start point)"
@@ -10134,6 +10182,10 @@ msgstr "Obraz zatrzymuje się na każdym uderzeniu, potem nadrabia"
 msgid "The picture turns slowly from one side to the other"
 msgstr "Obraz powoli przechyla się z jednej strony na drugą"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The pitch goes down and up with the speed, like a tape or a record"
+msgstr "Wysokość spada i rośnie wraz z prędkością, jak na taśmie lub płycie"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "The preview always reads the original files"
 msgstr "Podgląd zawsze czyta oryginalne pliki"
@@ -10182,6 +10234,10 @@ msgstr "Nie udało się znaleźć ujęć w „{name}”: {error}"
 msgid "The size that shows the whole source, keeping the place and the angle"
 msgstr "Rozmiar pokazujący całe źródło, z zachowaniem położenia i kąta"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
+msgstr "Dźwięk nie przejmuje prędkości swojego obrazu: gra normalnie i nie jest już z nim zsynchronizowany"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "Dźwięk przechodzi z lewej na prawą i z powrotem."
@@ -10189,6 +10245,10 @@ msgstr "Dźwięk przechodzi z lewej na prawą i z powrotem."
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
 msgstr "Prędkości są dobierane tak, by klip przechodził przez tę samą część materiału co wcześniej: zachowuje miejsce i cięcia i nigdy nie brakuje mu obrazów. W przeciwnym razie prędkości są dokładnie takie jak w rampie."
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The speeds are adjusted so that the clip plays the same part of its media as before: what follows it stays in place, and it never runs out of sound. Otherwise, the speeds are exactly those of the ramp."
+msgstr "Prędkości są dobierane tak, by klip odtwarzał tę samą część materiału co wcześniej: to, co po nim następuje, pozostaje na miejscu i nigdy nie brakuje mu dźwięku. W przeciwnym razie prędkości są dokładnie takie jak w rampie."
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The subject in the middle of the frame, all along. To place it elsewhere, move the frame."
@@ -11237,6 +11297,10 @@ msgstr "Grubość"
 #: crates/rveg-audio/src/fx.rs
 msgid "Wet level"
 msgstr "Poziom mokry"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "What is heard when the clip is slowed down, sped up, stopped or reversed"
+msgstr "Co słychać, gdy klip jest zwolniony, przyspieszony, zatrzymany lub odwrócony"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows around the picture, where it does not fill the frame"

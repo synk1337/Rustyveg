@@ -207,16 +207,16 @@ fn scaled_to(shape: &Envelope<f64>, length: Time, target: f64) -> Envelope<f64> 
     times(hi)
 }
 
-/// Seconds of media (before the playback rate) that a video clip goes through.
+/// Seconds of media (before the playback rate) that a clip goes through.
 pub fn advance(p: &Project, id: Id) -> Option<f64> {
-    let e = edit::video_event(p, id)?;
-    Some(match &e.velocity {
-        Some(v) => VelocityMap::new(v.clone()).source_offset(e.length),
-        None => e.length.seconds(),
+    let (start, end, _) = edit::span(p, id)?;
+    Some(match edit::velocity(p, id) {
+        Some(v) => VelocityMap::new(v.clone()).source_offset(end - start),
+        None => (end - start).seconds(),
     })
 }
 
-/// Gives the video clip `id` the speed ramp `preset`. `through`: the seconds of media it must go
+/// Gives the clip `id`, video or audio, the speed ramp `preset`. `through`: the seconds of media it must go
 /// through when it keeps its ends ([`advance`] before the ramp). `false`: nothing done (no such
 /// clip, or a preset on the beat without a known beat).
 pub fn apply(p: &mut Project, id: Id, preset: &SpeedPreset, options: &SpeedOptions, through: f64) -> bool {
@@ -226,10 +226,8 @@ pub fn apply(p: &mut Project, id: Id, preset: &SpeedPreset, options: &SpeedOptio
         let Some(found) = beats::grid_of_clip(p, options.every, start, end) else { return false };
         (grid, first) = found;
     }
-    let Some(e) = edit::video_event_mut(p, id) else { return false };
-    let Some(env) = preset.envelope(e.length, &grid, first, options, options.same_ends.then_some(through)) else { return false };
-    e.velocity = Some(env);
-    true
+    let Some(env) = preset.envelope(end - start, &grid, first, options, options.same_ends.then_some(through)) else { return false };
+    edit::velocity_mut(p, id).map(|v| *v = Some(env)).is_some()
 }
 
 #[cfg(test)]

@@ -119,9 +119,10 @@ impl Beat {
 /// The beats an audio event plays, on the timeline.
 pub fn of_event(p: &Project, e: &AudioEvent) -> Vec<Beat> {
     let Some(b) = p.media_item(e.media).and_then(|m| m.beats.as_ref()) else { return Vec::new() };
-    let rate = e.playback_rate.max(1e-6);
-    let (offset, start) = (e.take_offset.seconds(), e.start.seconds());
-    b.between(offset, offset + e.length.seconds() * rate).into_iter().map(|(t, place)| Beat { time: Time::from_seconds(start + (t - offset) / rate), place }).collect()
+    let (from, to) = e.played();
+    let beats = b.between(from.seconds(), to.seconds());
+    let times: Vec<Time> = beats.iter().map(|(t, _)| Time::from_seconds(*t)).collect();
+    e.locals_of(&times).into_iter().map(|(i, local)| Beat { time: e.start + local, place: beats[i].1 }).collect()
 }
 
 /// The beats of all the audio events between two instants, in order. Those of the events in
@@ -397,6 +398,13 @@ mod tests {
         edit::audio_event_mut(&mut p, id).unwrap().playback_rate = 2.0;
         assert_eq!(times(&between(&p, Time::ZERO, s(3.0), &[])), [2.125, 2.375, 2.625, 2.875]);
         assert!(between(&p, Time::ZERO, s(3.0), &[id]).is_empty());
+        // Half its speed from 1 s into the clip: twice as far apart from there.
+        let e = edit::audio_event_mut(&mut p, id).unwrap();
+        (e.playback_rate, e.velocity) = (1.0, Some({
+            use rveg_core::{Curve, Envelope, Keyframe};
+            Envelope::from_keys([Keyframe::at(0.0, 1.0, Curve::Hold), Keyframe::at(1.0, 0.5, Curve::Hold)])
+        }));
+        assert_eq!(times(&between(&p, Time::ZERO, s(6.0), &[])), [2.25, 2.75, 3.5, 4.5, 5.5]);
         // Cut in two: no beat twice, none lost.
         edit::audio_event_mut(&mut p, id).unwrap().playback_rate = 1.0;
         let whole = times(&between(&p, Time::ZERO, s(30.0), &[]));

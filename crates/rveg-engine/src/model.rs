@@ -335,6 +335,11 @@ impl VideoEvent {
         self
     }
 
+    /// Does it play at its own speed all along?
+    pub fn at_own_speed(&self) -> bool {
+        own_speed(self.playback_rate, &self.velocity)
+    }
+
     pub fn with_take_offset(mut self, offset: Time) -> Self {
         self.take_offset = offset;
         self
@@ -443,11 +448,22 @@ pub struct AudioEvent {
     pub group: Option<Id>,
     #[serde(default, skip_serializing_if = "is_zero_time")]
     pub take_offset: Time,
-        /// Playback rate (time stretch tool, Ctrl + drag an edge): the sound plays faster or
-        /// slower and its pitch follows, like a tape (the same rate as the video it is grouped
-        /// with, so both stay in sync).
+        /// Playback rate (time stretch tool, Ctrl + drag an edge), multiplies the velocity: the
+        /// same as the video it is grouped with, so both stay in sync.
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub playback_rate: f64,
+    /// Velocity envelope, like a video event's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub velocity: Option<Envelope<f64>>,
+    /// The sound of a picture (same media, same group) takes its speed
+    /// ([`edit::follow_pictures`](crate::edit::follow_pictures)). Absent from the file: no, as
+    /// before this setting.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub follows: bool,
+    /// The pitch at another speed than its own. Absent from the file: like a tape, as before this
+    /// setting.
+    #[serde(default, skip_serializing_if = "Pitch::is_tape")]
+    pub pitch: Pitch,
     #[serde(default)]
     pub gain_db: f32,
     #[serde(default, skip_serializing_if = "Fade::is_none")]
@@ -467,6 +483,27 @@ pub struct AudioEvent {
     pub fx: Vec<PluginRef>,
 }
 
+fn own_speed(rate: f64, velocity: &Option<Envelope<f64>>) -> bool {
+    (rate - 1.0).abs() < 1e-9 && velocity.as_ref().is_none_or(|v| v.is_constant() && v.keys()[0].value == 1.0)
+}
+
+/// The pitch of a sound that does not play at its own speed.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Pitch {
+    /// It goes with the speed, like a tape or a record.
+    #[default]
+    Tape,
+    /// It stays (a new event): a voice stays the same voice.
+    Kept,
+}
+
+impl Pitch {
+    fn is_tape(&self) -> bool {
+        *self == Pitch::Tape
+    }
+}
+
 fn smooth_curve() -> Curve {
     Curve::Smooth
 }
@@ -477,7 +514,7 @@ fn is_smooth_curve(c: &Curve) -> bool {
 
 impl AudioEvent {
     pub fn new(id: Id, media: Id, start: Time, length: Time) -> AudioEvent {
-        AudioEvent { id, media, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, gain_db: 0.0, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast, fx: Vec::new() }
+        AudioEvent { id, media, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, velocity: None, follows: true, pitch: Pitch::Kept, gain_db: 0.0, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast, fx: Vec::new() }
     }
 
     pub fn with_fx(mut self, fx: PluginRef) -> Self {
@@ -489,9 +526,43 @@ impl AudioEvent {
         self.start + self.length
     }
 
-        /// Position in the media at local time `local` (the playback rate applied).
+        /// Position in the media at local time `local` (the playback rate and the velocity
+        /// applied).
     pub fn source_time(&self, local: Time) -> Time {
-        self.take_offset + local.scale(self.playback_rate)
+        match &self.velocity {
+            Some(env) => self.take_offset + Time::from_seconds(self.playback_rate * VelocityMap::new(env.clone()).source_offset(local)),
+            None => self.take_offset + local.scale(self.playback_rate),
+        }
+    }
+
+    /// The lowest and the highest position played in the media: a velocity envelope may go back.
+    pub fn played(&self) -> (Time, Time) {
+        let parts = if self.velocity.is_some() { 32 } else { 1 };
+        let times = (0..=parts).map(|k| self.source_time(self.length.scale(f64::from(k) / f64::from(parts))));
+        times.fold((Time::MAX, Time(i64::MIN)), |(a, b), t| (a.min(t), b.max(t)))
+    }
+
+    /// When the event plays each of `times` (positions in the media, sorted), from its start:
+    /// index in `times` and local time, in order. A moment played several times comes back.
+    pub fn locals_of(&self, times: &[Time]) -> Vec<(usize, Time)> {
+        let rate = self.playback_rate.max(1e-6);
+        match &self.velocity {
+            Some(env) => {
+                let offsets: Vec<f64> = times.iter().map(|t| (*t - self.take_offset).seconds() / rate).collect();
+                VelocityMap::new(env.clone()).crossings(&offsets, self.length)
+            }
+            None => times.iter().map(|t| (*t - self.take_offset).scale(1.0 / rate)).enumerate().filter(|(_, t)| (Time::ZERO..=self.length).contains(t)).collect(),
+        }
+    }
+
+    /// Does it play at its own speed all along?
+    pub fn at_own_speed(&self) -> bool {
+        own_speed(self.playback_rate, &self.velocity)
+    }
+
+    pub fn with_velocity(mut self, envelope: Envelope<f64>) -> Self {
+        self.velocity = Some(envelope);
+        self
     }
 
     pub fn with_gain(mut self, db: f32) -> Self {

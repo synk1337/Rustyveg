@@ -3550,6 +3550,10 @@ msgstr "빠르게 축소"
 msgid "Fast, slow motion on the key moment, fast again"
 msgstr "빠르게, 핵심 순간은 슬로 모션, 다시 빠르게"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Faster or slower, the pitch stays the same: a voice stays the same voice"
+msgstr "빠르게 하든 느리게 하든 음높이는 그대로입니다. 목소리가 같은 목소리로 남습니다"
+
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Favorites"
 msgstr "즐겨찾기"
@@ -3923,6 +3927,10 @@ msgstr "중앙에서"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "From the cursor to the end, then to the start (Esc stops)"
 msgstr "커서에서 끝까지, 그다음 처음까지(Esc로 중지)"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "From the cursor, the sound slows down until it stops, its pitch with it"
+msgstr "커서부터 소리가 멈출 때까지 느려지고 음높이도 함께 내려갑니다"
 
 #: crates/rveg-video/src/title.rs
 msgid "From the edges"
@@ -4864,6 +4872,10 @@ msgstr "계속 적용됩니다. V 또는 P(또는 트랙 헤더 메뉴)로 다�
 msgid "It stays in File > Autosaves"
 msgstr "파일 > 자동 저장에 남아 있습니다"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "It takes the speed of its picture, always in sync with it."
+msgstr "화면의 속도를 따르며 항상 화면과 맞습니다."
+
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
 msgstr "기울임꼴"
@@ -5347,6 +5359,10 @@ msgstr "Vegas Pro 스타일: 미리 보기 왼쪽에 넓은 탭 영역(위에는
 #: crates/rveg-video/src/looks.rs
 msgid "Like a bleach bypass print: muted colors, hard contrast, metallic look."
 msgstr "블리치 바이패스 인화처럼: 가라앉은 색, 강한 대비, 금속성 느낌."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Like a tape"
+msgstr "테이프처럼"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Limit the correction to an area; several windows are combined"
@@ -6367,6 +6383,10 @@ msgstr "없음 (선형)"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Normal playback rate"
 msgstr "기본 재생 속도"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Normal speed"
+msgstr "보통 속도"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Normal track height"
@@ -7706,6 +7726,10 @@ msgstr "구간 불러오기 (커서는 구간 시작으로, 재생은 구간 끝
 msgid "Recent peak (dB)"
 msgstr "최근 피크 (dB)"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Record stop"
+msgstr "레코드 정지"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Recover"
 msgstr "복구"
@@ -8432,8 +8456,16 @@ msgid "Sad trombone"
 msgstr "슬픈 트롬본"
 
 #: crates/rustyveg-app/src/rhythm.rs
+msgid "Same beginning and end"
+msgstr "처음과 끝 유지"
+
+#: crates/rustyveg-app/src/rhythm.rs
 msgid "Same first and last pictures"
 msgstr "첫 화면과 마지막 화면 유지"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Same pitch"
+msgstr "음높이 유지"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Sample"
@@ -8634,6 +8666,10 @@ msgstr "이벤트 선택"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Select events: their playback rate changes with their length"
 msgstr "이벤트를 선택하세요: 길이에 따라 재생 속도가 바뀝니다"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Select its picture"
+msgstr "화면 선택"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Select none"
@@ -9256,6 +9292,10 @@ msgstr "솔로: 이 트랙만 재생됩니다 (다른 비디오 트랙은 숨김
 msgid "Sound"
 msgstr "소리"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Sound at another speed"
+msgstr "다른 속도에서의 소리"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Sound effect"
 msgstr "효과음"
@@ -9339,6 +9379,10 @@ msgstr "가속"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Speed up, slow down, freeze or reverse time in the event (−100% to 1000%)."
 msgstr "이벤트의 시간을 빠르게, 느리게, 정지 또는 역재생합니다 (−100% ~ 1000%)."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Speed up, slow down, stop or reverse the sound (−100% to 1000%)."
+msgstr "소리를 빠르게, 느리게, 정지 또는 역재생합니다 (−100% ~ 1000%)."
 
 #: crates/rveg-video/src/keying.rs
 msgid "Spill removal"
@@ -9563,6 +9607,10 @@ msgstr "스티커 글자"
 #: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stop"
 msgstr "중지"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Stop (0%)"
+msgstr "정지 (0%)"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Stop (back to the start point)"
@@ -10068,6 +10116,10 @@ msgstr "박마다 화면이 멈췄다가 따라잡습니다"
 msgid "The picture turns slowly from one side to the other"
 msgstr "영상이 한쪽에서 반대쪽으로 천천히 기욺"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The pitch goes down and up with the speed, like a tape or a record"
+msgstr "테이프나 레코드처럼 속도에 따라 음높이가 오르내립니다"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "The preview always reads the original files"
 msgstr "미리 보기는 항상 원본 파일을 읽습니다"
@@ -10116,6 +10168,10 @@ msgstr "“{name}”의 샷을 찾을 수 없습니다: {error}"
 msgid "The size that shows the whole source, keeping the place and the angle"
 msgstr "위치와 각도를 유지한 채 소스 전체가 보이는 크기"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
+msgstr "소리가 화면의 속도를 따르지 않습니다. 보통으로 재생되며 더 이상 화면과 맞지 않습니다"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "소리가 왼쪽에서 오른쪽으로 오갑니다."
@@ -10123,6 +10179,10 @@ msgstr "소리가 왼쪽에서 오른쪽으로 오갑니다."
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
 msgstr "클립이 전과 같은 구간의 미디어를 지나도록 속도를 조정합니다. 위치와 컷이 유지되고 화면이 모자라지 않습니다. 끄면 램프의 속도가 그대로 적용됩니다."
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The speeds are adjusted so that the clip plays the same part of its media as before: what follows it stays in place, and it never runs out of sound. Otherwise, the speeds are exactly those of the ramp."
+msgstr "클립이 전과 같은 구간의 미디어를 재생하도록 속도를 조정합니다. 뒤에 오는 것은 제자리에 남고 소리가 모자라지 않습니다. 끄면 램프의 속도가 그대로 적용됩니다."
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The subject in the middle of the frame, all along. To place it elsewhere, move the frame."
@@ -11163,6 +11223,10 @@ msgstr "굵기"
 #: crates/rveg-audio/src/fx.rs
 msgid "Wet level"
 msgstr "웻 레벨"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "What is heard when the clip is slowed down, sped up, stopped or reversed"
+msgstr "클립을 느리게, 빠르게, 정지 또는 역재생할 때 들리는 소리"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows around the picture, where it does not fill the frame"

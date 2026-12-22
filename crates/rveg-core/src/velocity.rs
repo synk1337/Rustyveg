@@ -62,6 +62,46 @@ impl VelocityMap {
         self.antiderivative(t) - self.antiderivative(Time::ZERO)
     }
 
+    /// When the media is at each of `offsets` (seconds of media since the start, sorted), between
+    /// the start and `length`: index in `offsets` and local instant, in order of time. A position
+    /// crossed several times (rewind) comes back; one never reached does not come.
+    pub fn crossings(&self, offsets: &[f64], length: Time) -> Vec<(usize, Time)> {
+        // Between two instants of this list, the position goes one way (or barely turns).
+        const PARTS: i64 = 24;
+        let mut instants = vec![Time::ZERO, length];
+        let keys = self.envelope.keys();
+        for pair in keys.windows(2) {
+            let span = pair[1].time - pair[0].time;
+            instants.extend((0..PARTS).map(|k| pair[0].time + Time(span.0 * k / PARTS)));
+        }
+        instants.push(keys[keys.len() - 1].time);
+        instants.retain(|t| (Time::ZERO..=length).contains(t));
+        instants.sort();
+        instants.dedup();
+        let mut found = Vec::new();
+        for pair in instants.windows(2) {
+            let (a, b) = (self.source_offset(pair[0]), self.source_offset(pair[1]));
+            let forward = b >= a;
+            let first = offsets.partition_point(|x| if forward { *x < a } else { *x <= b });
+            let last = offsets.partition_point(|x| if forward { *x < b } else { *x <= a });
+            let mut inside: Vec<(usize, Time)> = (first..last)
+                .map(|i| {
+                    let (mut low, mut high) = (pair[0], pair[1]);
+                    while high.0 - low.0 > 1 {
+                        let mid = Time((low.0 + high.0) / 2);
+                        if (self.source_offset(mid) < offsets[i]) == forward { low = mid } else { high = mid }
+                    }
+                    (i, if (self.source_offset(low) - offsets[i]).abs() <= (self.source_offset(high) - offsets[i]).abs() { low } else { high })
+                })
+                .collect();
+            if !forward {
+                inside.reverse();
+            }
+            found.extend(inside);
+        }
+        found
+    }
+
     /// Primitive `F(t) = ∫ v` from the first key.
     fn antiderivative(&self, t: Time) -> f64 {
         let keys = self.envelope.keys();
@@ -111,6 +151,19 @@ mod tests {
         assert!(close(VelocityMap::constant(0.5).source_offset(s(2.0)), 1.0));
         assert!(close(VelocityMap::constant(0.0).source_offset(s(2.0)), 0.0));
         assert!(close(VelocityMap::constant(-1.0).source_offset(s(1.5)), -1.5));
+    }
+
+    #[test]
+    fn crossings_are_the_instants_of_a_position() {
+        // Forward 1 s, back 0.5 s, forward again.
+        let map = VelocityMap::new(Envelope::from_keys([Keyframe::at(0.0, 1.0, Curve::Hold), Keyframe::at(1.0, -1.0, Curve::Hold), Keyframe::at(1.5, 2.0, Curve::Linear)]));
+        let near = |found: Vec<(usize, Time)>, expected: &[(usize, f64)]| {
+            assert_eq!(found.len(), expected.len(), "{found:?}");
+            assert!(found.iter().zip(expected).all(|((i, t), (j, e))| i == j && (t.seconds() - e).abs() < 1e-6), "{found:?}");
+        };
+        near(map.crossings(&[0.25, 0.75, 2.0, 9.0], s(3.0)), &[(0, 0.25), (1, 0.75), (1, 1.25), (1, 1.625), (2, 2.25)]);
+        near(VelocityMap::constant(0.5).crossings(&[0.0, 1.0, 1.6], s(3.0)), &[(0, 0.0), (1, 2.0)]);
+        assert!(VelocityMap::constant(0.0).crossings(&[0.0, 1.0], s(3.0)).is_empty(), "a freeze goes nowhere");
     }
 
     #[test]

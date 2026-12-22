@@ -7,7 +7,7 @@
 use rveg_core::i18n::trc;
 use rveg_core::{Envelope, Keyframe, ParamValue, PluginRef, Time, tr};
 
-use crate::model::{AudioEvent, Fade, Id, Project, VideoEvent};
+use crate::model::{AudioEvent, Fade, Id, MediaSource, Pitch, Project, VideoEvent};
 use crate::runtime::Runtime;
 
 /// Duration of an event created from a media without a duration (still image, generator).
@@ -161,6 +161,11 @@ pub fn split(p: &mut Project, id: Id, t: Time) -> Vec<Id> {
             right.start = t;
             right.length = e.end() - t;
             right.take_offset = e.source_time(local);
+            if let Some(v) = &e.velocity {
+                let (a, b) = v.split_at(local);
+                e.velocity = Some(a);
+                right.velocity = Some(b);
+            }
             right.fade_in = Fade::NONE;
             right.group = new_group.or(e.group);
             let (l, r) = split_params(&e.fx, local);
@@ -238,6 +243,7 @@ fn trim_start_one(p: &mut Project, m: Id, new_start: Time, min_len: Time) {
         e.length = end - new_start;
     } else if let Some(e) = audio_event_mut(p, m) {
         e.take_offset = e.source_time(dt);
+        e.velocity = e.velocity.as_ref().map(|v| v.shifted(Time::ZERO - dt));
         shift_params(&mut e.fx, Time::ZERO - dt);
         e.start = new_start;
         e.length = end - new_start;
@@ -265,6 +271,123 @@ fn trim_end_one(p: &mut Project, m: Id, new_end: Time, min_len: Time) {
 /// Ctrl + drag the end: the same content fills the new duration (the rate changes).
 pub fn stretch_end(p: &mut Project, id: Id, new_end: Time, min_len: Time) {
     stretch(p, id, false, new_end, min_len);
+}
+
+/// Velocity envelope of an event, video or audio.
+pub fn velocity(p: &Project, id: Id) -> Option<&Envelope<f64>> {
+    video_event(p, id).map(|e| &e.velocity).or_else(|| audio_event(p, id).map(|e| &e.velocity))?.as_ref()
+}
+
+/// [`velocity`], to be changed; `None`: no such event.
+pub fn velocity_mut(p: &mut Project, id: Id) -> Option<&mut Option<Envelope<f64>>> {
+    if video_event(p, id).is_some() {
+        return video_event_mut(p, id).map(|e| &mut e.velocity);
+    }
+    audio_event_mut(p, id).map(|e| &mut e.velocity)
+}
+
+/// The video event whose speed the sound `e` takes: its picture, unless it plays at its own speed.
+pub fn picture_of(p: &Project, e: &AudioEvent) -> Option<Id> {
+    if e.follows { linked_picture(p, e) } else { None }
+}
+
+/// The sounds of the video event `id`: the same media, in the same group.
+pub fn linked_sounds(p: &Project, id: Id) -> Vec<Id> {
+    let Some((media, Some(group))) = video_event(p, id).map(|e| (e.media, e.group)) else { return Vec::new() };
+    p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.group == Some(group) && e.media == media).map(|e| e.id).collect()
+}
+
+/// The picture of the sound `e`: the same media, in the same group.
+pub fn linked_picture(p: &Project, e: &AudioEvent) -> Option<Id> {
+    let group = e.group?;
+    let same = p.video_tracks.iter().flat_map(|t| &t.events).filter(|v| v.group == Some(group) && v.media == e.media);
+    // Several pieces of it in one group: the one it plays the longest with.
+    same.max_by_key(|v| v.end().min(e.end()) - v.start.max(e.start)).map(|v| v.id)
+}
+
+/// The event whose speed `id` plays at: the picture of a sound that follows it, itself otherwise.
+pub fn speed_owner(p: &Project, id: Id) -> Id {
+    audio_event(p, id).and_then(|e| picture_of(p, e)).unwrap_or(id)
+}
+
+/// Position in the media (seconds) of an event, video or audio, at local time `local`.
+pub fn source_at(p: &Project, id: Id, local: Time) -> Option<f64> {
+    video_event(p, id).map(|e| e.source_seconds(local)).or_else(|| audio_event(p, id).map(|e| e.source_time(local).seconds()))
+}
+
+/// Back to the playback rate ×1, the same content filling its own duration; the group with it.
+pub fn restore_rate(p: &mut Project, id: Id, min_len: Time) {
+    let (Some((start, end, _)), Some(rate)) = (span(p, id), rate_of(p, id)) else { return };
+    stretch(p, id, false, start + (end - start).scale(rate), min_len);
+    for m in with_group(p, id) {
+        // What the rounding of the lengths left.
+        let one = |r: &mut f64| {
+            if (*r - 1.0).abs() < 1e-5 {
+                *r = 1.0;
+            }
+        };
+        if let Some(e) = video_event_mut(p, m) {
+            one(&mut e.playback_rate);
+        } else if let Some(e) = audio_event_mut(p, m) {
+            one(&mut e.playback_rate);
+        }
+    }
+}
+
+/// Gives each sound that follows its picture the speed of that picture, instant for instant on
+/// the timeline. What it plays where the picture starts does not change: a sound slipped on
+/// purpose stays slipped. To be called after any change; nothing happens where nothing changed.
+pub fn follow_pictures(p: &mut Project) {
+    let mut changes = Vec::new();
+    for e in p.audio_tracks.iter().flat_map(|t| &t.events) {
+        let Some(v) = picture_of(p, e).and_then(|id| video_event(p, id)) else { continue };
+        let velocity = v.velocity.as_ref().map(|env| if v.start == e.start { env.clone() } else { env.shifted(v.start - e.start) });
+        if velocity == e.velocity && v.playback_rate == e.playback_rate {
+            continue;
+        }
+        let local = v.start - e.start;
+        let mut new = AudioEvent { velocity, playback_rate: v.playback_rate, ..e.clone() };
+        new.take_offset += e.source_time(local) - new.source_time(local);
+        changes.push(new);
+    }
+    for new in changes {
+        if let Some(e) = audio_event_mut(p, new.id) {
+            *e = new;
+        }
+    }
+}
+
+/// Sounds from before they could follow their picture: those that play at their own speed, like
+/// their picture if they have one, take what a new clip has. Nothing sounds different; a speed
+/// given from now on is heard. To be called on a project just read.
+pub(crate) fn adopt_sounds(p: &mut Project) {
+    let own = |v: Id| video_event(p, v).is_some_and(VideoEvent::at_own_speed);
+    // A sound set to its own speed has its pitch kept: both at once only come from old files.
+    let old = |e: &&AudioEvent| !e.follows && e.pitch == Pitch::Tape && e.at_own_speed() && linked_picture(p, e).is_none_or(own);
+    let ids: Vec<Id> = p.audio_tracks.iter().flat_map(|t| &t.events).filter(old).map(|e| e.id).collect();
+    for id in ids {
+        let generated = audio_event(p, id).and_then(|e| p.media_item(e.media)).is_some_and(|m| matches!(m.source, MediaSource::AudioGenerator { .. }));
+        if let Some(e) = audio_event_mut(p, id) {
+            (e.follows, e.pitch) = (true, if generated { Pitch::Tape } else { Pitch::Kept });
+        }
+    }
+}
+
+/// The sound takes the speed of its picture, or plays at its own.
+pub fn set_follows(p: &mut Project, id: Id, on: bool) {
+    let picture = audio_event(p, id).and_then(|e| linked_picture(p, e)).and_then(|v| video_event(p, v)).map(|v| v.start);
+    let Some(e) = audio_event_mut(p, id) else { return };
+    e.follows = on;
+    if !on {
+        e.pitch = Pitch::Kept;
+    }
+    if let (false, Some(start)) = (on, picture) {
+        let local = start - e.start;
+        let before = e.source_time(local);
+        (e.velocity, e.playback_rate) = (None, 1.0);
+        e.take_offset += before - e.source_time(local);
+    }
+    follow_pictures(p);
 }
 
 /// Playback rate of an event, video or audio.
@@ -306,6 +429,7 @@ pub fn stretch(p: &mut Project, id: Id, left: bool, edge: Time, min_len: Time) {
             }
         } else if let Some(ev) = audio_event_mut(p, m) {
             (ev.start, ev.length, ev.playback_rate) = (start, length, ev.playback_rate / f);
+            ev.velocity = ev.velocity.as_ref().map(|v| v.stretched(f));
         }
     }
     resort(p);
@@ -1641,6 +1765,11 @@ mod tests {
         let (ve, ae) = (video_event(&p, v).unwrap(), audio_event(&p, a).unwrap());
         assert_eq!((ve.start, ve.end(), ve.playback_rate, ve.take_offset), (s(6.0), s(11.0), 1.0, Time::ZERO));
         assert_eq!((ae.start, ae.end(), ae.playback_rate, ae.take_offset), (s(6.0), s(11.0), 1.0, Time::ZERO));
+        // Back to the normal rate in one go, picture and sound.
+        stretch(&mut p, v, false, s(9.0), s(0.1));
+        restore_rate(&mut p, a, s(0.1));
+        let (ve, ae) = (video_event(&p, v).unwrap(), audio_event(&p, a).unwrap());
+        assert_eq!((ve.length, ve.playback_rate, ae.length, ae.playback_rate), (s(5.0), 1.0, s(5.0), 1.0));
         // A faster sound consumes its media faster: trims and splits follow its rate.
         audio_event_mut(&mut p, a).unwrap().playback_rate = 2.0;
         video_event_mut(&mut p, v).unwrap().group = None;
@@ -1649,6 +1778,100 @@ mod tests {
         let right = split(&mut p, a, s(8.0))[0];
         assert_eq!(audio_event(&p, right).unwrap().take_offset, s(4.0));
         assert!(p.validate().is_ok());
+    }
+
+    /// The sound plays the same moment of the media as its picture, all along.
+    fn assert_together(p: &Project, v: Id, a: Id, apart: f64) {
+        let (ve, ae) = (video_event(p, v).unwrap(), audio_event(p, a).unwrap());
+        for k in 0..=20 {
+            let t = ve.start + ve.length.scale(f64::from(k) / 20.0);
+            let (seen, heard) = (ve.source_seconds(t - ve.start), ae.source_time(t - ae.start).seconds());
+            assert!((heard - seen - apart).abs() < 1e-6, "at {}: {seen} seen, {heard} heard", t.seconds());
+        }
+    }
+
+    #[test]
+    fn a_sound_follows_the_speed_of_its_picture() {
+        let (mut p, rt, clock, tone) = project();
+        let (v, a) = av_pair(&mut p, &rt, clock, tone, 1.0, 5.0);
+        audio_event_mut(&mut p, a).unwrap().media = clock;
+        // The sound starts before the picture (its media with it) and is slipped by 0.2 s.
+        video_event_mut(&mut p, v).unwrap().take_offset = s(1.0);
+        audio_event_mut(&mut p, a).unwrap().take_offset = s(0.7);
+        (audio_event_mut(&mut p, a).unwrap().start, audio_event_mut(&mut p, a).unwrap().length) = (s(0.5), s(5.5));
+        let mut d = crate::Document::new(p);
+        assert!(!d.is_dirty() && !d.is_live(), "nothing changes by itself");
+        let ramp = Envelope::ramp(s(1.0), 1.0, s(3.0), -0.5, Curve::Smooth);
+        d.edit("Velocity", |p| video_event_mut(p, v).unwrap().velocity = Some(ramp.clone()));
+        assert_eq!(audio_event(&d.project, a).unwrap().velocity, Some(ramp.shifted(s(0.5))));
+        assert_together(&d.project, v, a, 0.2);
+        // Live, then one step to undo for both.
+        video_event_mut(&mut d.project, v).unwrap().playback_rate = 1.5;
+        d.touch();
+        assert_together(&d.project, v, a, 0.2);
+        d.checkpoint("Playback rate");
+        assert!(!d.checkpoint("Nothing more"));
+        d.undo();
+        assert_eq!(audio_event(&d.project, a).unwrap().playback_rate, 1.0);
+        // Every cut keeps them together.
+        let frame = s(1.0 / 30.0);
+        d.edit("Trim", |p| trim_start(p, v, s(1.8), frame));
+        assert_together(&d.project, v, a, 0.2);
+        let mut right = Vec::new();
+        d.edit("Split", |p| right = split(p, v, s(3.0)));
+        assert_together(&d.project, v, a, 0.2);
+        assert_together(&d.project, right[0], right[1], 0.2);
+        d.edit("Stretch", |p| stretch(p, right[1], false, s(9.0), frame));
+        assert_together(&d.project, right[0], right[1], 0.2);
+        d.edit("Slip", |p| {
+            slip(p, &rt, right[0], s(0.1));
+        });
+        assert_together(&d.project, right[0], right[1], 0.2);
+        d.edit("Roll", |p| {
+            roll(p, v, false, s(-0.3), frame);
+        });
+        assert_together(&d.project, v, a, 0.2);
+        assert_together(&d.project, right[0], right[1], 0.2);
+        assert!(d.project.validate().is_ok());
+    }
+
+    #[test]
+    fn a_sound_may_keep_its_own_speed() {
+        let (mut p, rt, clock, tone) = project();
+        let (v, a) = av_pair(&mut p, &rt, clock, tone, 1.0, 4.0);
+        audio_event_mut(&mut p, a).unwrap().media = clock;
+        video_event_mut(&mut p, v).unwrap().velocity = Some(Envelope::constant(0.5));
+        follow_pictures(&mut p);
+        assert_together(&p, v, a, 0.0);
+        set_follows(&mut p, a, false);
+        assert!(audio_event(&p, a).unwrap().at_own_speed());
+        assert_eq!(audio_event(&p, a).unwrap().take_offset, Time::ZERO, "still together where the picture starts");
+        follow_pictures(&mut p);
+        assert!(audio_event(&p, a).unwrap().at_own_speed());
+        set_follows(&mut p, a, true);
+        assert_together(&p, v, a, 0.0);
+        // Alone, it keeps the speed it had; another media in the group never takes it.
+        audio_event_mut(&mut p, a).unwrap().group = None;
+        video_event_mut(&mut p, v).unwrap().velocity = None;
+        follow_pictures(&mut p);
+        assert_eq!(audio_event(&p, a).unwrap().velocity, Some(Envelope::constant(0.5)));
+        assert_eq!(picture_of(&p, audio_event(&p, a).unwrap()), None);
+        // A project from before this setting: its sounds stay as they were.
+        let old: AudioEvent = serde_json::from_str(r#"{"id":1,"media":2,"start":0,"length":705600000,"group":3}"#).unwrap();
+        assert!(!old.follows && old.pitch == Pitch::Tape && old.velocity.is_none());
+        // Opened, they are ready to follow, except where that would change what is heard.
+        for (velocity, ready) in [(None, true), (Some(Envelope::constant(0.5)), false)] {
+            video_event_mut(&mut p, v).unwrap().velocity = velocity;
+            let group = video_event(&p, v).unwrap().group;
+            let e = audio_event_mut(&mut p, a).unwrap();
+            (e.group, e.velocity, e.follows, e.pitch) = (group, None, false, Pitch::Tape);
+            adopt_sounds(&mut p);
+            let e = audio_event(&p, a).unwrap();
+            assert_eq!((e.follows, e.pitch == Pitch::Kept, e.at_own_speed()), (ready, ready, true));
+        }
+        // And a new one comes back from its file as it was.
+        let new = audio_event(&p, a).unwrap();
+        assert_eq!(&serde_json::from_str::<AudioEvent>(&serde_json::to_string(new).unwrap()).unwrap(), new);
     }
 
     #[test]

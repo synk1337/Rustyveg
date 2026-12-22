@@ -3551,6 +3551,10 @@ msgstr "高速ズームアウト"
 msgid "Fast, slow motion on the key moment, fast again"
 msgstr "速く、見せ場でスロー、また速く"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Faster or slower, the pitch stays the same: a voice stays the same voice"
+msgstr "速くしても遅くしても音の高さは変わりません。声は同じ声のままです"
+
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Favorites"
 msgstr "お気に入り"
@@ -3924,6 +3928,10 @@ msgstr "中央から"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "From the cursor to the end, then to the start (Esc stops)"
 msgstr "カーソルから終わりまで、次に始まりまで（Esc で停止）"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "From the cursor, the sound slows down until it stops, its pitch with it"
+msgstr "カーソル位置から音が止まるまで遅くなり、高さも一緒に下がります"
 
 #: crates/rveg-video/src/title.rs
 msgid "From the edges"
@@ -4865,6 +4873,10 @@ msgstr "効果は引き続き適用されます。V または P（またはト�
 msgid "It stays in File > Autosaves"
 msgstr "ファイル > 自動保存 に残ります"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "It takes the speed of its picture, always in sync with it."
+msgstr "映像の速度に従い、常に同期します。"
+
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
 msgstr "斜体"
@@ -5348,6 +5360,10 @@ msgstr "Vegas Pro 風：プレビューの左に広いタブ領域（上にラ�
 #: crates/rveg-video/src/looks.rs
 msgid "Like a bleach bypass print: muted colors, hard contrast, metallic look."
 msgstr "ブリーチバイパス処理したプリント風：くすんだ色、硬いコントラスト、メタリックな質感。"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Like a tape"
+msgstr "テープのように"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Limit the correction to an area; several windows are combined"
@@ -6368,6 +6384,10 @@ msgstr "なし（リニア）"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Normal playback rate"
 msgstr "通常の再生レート"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Normal speed"
+msgstr "通常の速度"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Normal track height"
@@ -7707,6 +7727,10 @@ msgstr "範囲を呼び出す（カーソルを始点へ、終点まで再生）
 msgid "Recent peak (dB)"
 msgstr "直近のピーク（dB）"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Record stop"
+msgstr "レコードストップ"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Recover"
 msgstr "復元"
@@ -8433,8 +8457,16 @@ msgid "Sad trombone"
 msgstr "悲しいトロンボーン"
 
 #: crates/rustyveg-app/src/rhythm.rs
+msgid "Same beginning and end"
+msgstr "最初と最後を保つ"
+
+#: crates/rustyveg-app/src/rhythm.rs
 msgid "Same first and last pictures"
 msgstr "最初と最後の映像を保つ"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Same pitch"
+msgstr "音の高さを保つ"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Sample"
@@ -8635,6 +8667,10 @@ msgstr "イベントを選択"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Select events: their playback rate changes with their length"
 msgstr "イベントを選択してください：長さに応じて再生レートが変わります"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Select its picture"
+msgstr "映像を選択"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Select none"
@@ -9257,6 +9293,10 @@ msgstr "ソロ：このトラックのみ再生されます（他のビデオト
 msgid "Sound"
 msgstr "音"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Sound at another speed"
+msgstr "速度を変えたときの音"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Sound effect"
 msgstr "効果音"
@@ -9340,6 +9380,10 @@ msgstr "加速"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Speed up, slow down, freeze or reverse time in the event (−100% to 1000%)."
 msgstr "イベント内の時間を加速、減速、停止、逆再生します（−100%～1000%）。"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Speed up, slow down, stop or reverse the sound (−100% to 1000%)."
+msgstr "音を加速、減速、停止、逆再生します（−100%～1000%）。"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Spill removal"
@@ -9564,6 +9608,10 @@ msgstr "ステッカー文字"
 #: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stop"
 msgstr "停止"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Stop (0%)"
+msgstr "停止（0%）"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Stop (back to the start point)"
@@ -10069,6 +10117,10 @@ msgstr "拍ごとに映像が止まり、遅れを取り戻します"
 msgid "The picture turns slowly from one side to the other"
 msgstr "映像が片側から反対側へゆっくり傾く"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The pitch goes down and up with the speed, like a tape or a record"
+msgstr "テープやレコードのように、速度に合わせて音の高さが上下します"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "The preview always reads the original files"
 msgstr "プレビューは常に元のファイルを読み込みます"
@@ -10117,6 +10169,10 @@ msgstr "「{name}」のショットを検出できませんでした：{error}"
 msgid "The size that shows the whole source, keeping the place and the angle"
 msgstr "位置と角度を保ったまま、ソース全体が見えるサイズ"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
+msgstr "音声は映像の速度に従いません。通常どおり再生され、映像とは同期しなくなります"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "音が左から右へ行き来します。"
@@ -10124,6 +10180,10 @@ msgstr "音が左から右へ行き来します。"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
 msgstr "クリップがこれまでと同じ範囲の素材を通るように速度を調整します。位置とカットはそのままで、映像が足りなくなることもありません。オフにすると、ランプどおりの速度になります。"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The speeds are adjusted so that the clip plays the same part of its media as before: what follows it stays in place, and it never runs out of sound. Otherwise, the speeds are exactly those of the ramp."
+msgstr "クリップがこれまでと同じ範囲の素材を再生するように速度を調整します。後に続くものは動かず、音が足りなくなることもありません。オフにすると、ランプどおりの速度になります。"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The subject in the middle of the frame, all along. To place it elsewhere, move the frame."
@@ -11164,6 +11224,10 @@ msgstr "太さ"
 #: crates/rveg-audio/src/fx.rs
 msgid "Wet level"
 msgstr "ウェットレベル"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "What is heard when the clip is slowed down, sped up, stopped or reversed"
+msgstr "クリップを減速、加速、停止、逆再生したときの音の聞こえ方"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows around the picture, where it does not fill the frame"

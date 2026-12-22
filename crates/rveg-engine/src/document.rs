@@ -426,6 +426,8 @@ impl Document {
         if let Some(h) = fs::read_to_string(history_path(path)).ok().and_then(|t| History::from_file(&t, &d.project)) {
             d.history = h;
         }
+        crate::edit::adopt_sounds(&mut d.project);
+        d.baseline = d.project.clone();
         Ok(d)
     }
 
@@ -434,7 +436,8 @@ impl Document {
     /// Without that project (never saved, or gone since), it opens without a name.
     pub fn recover(file: &Path) -> Result<Document, String> {
         let text = fs::read_to_string(file).map_err(|e| tr!("can't open {file}: {error}", file = file.display(), error = e))?;
-        let (project, view) = from_json_with_view(&text)?;
+        let (mut project, view) = from_json_with_view(&text)?;
+        crate::edit::adopt_sounds(&mut project);
         let of = autosave_in(&text);
         if let Some(mut d) = of.as_ref().and_then(Autosave::of).and_then(|p| Document::open(p).ok()) {
             let before = std::mem::replace(&mut d.project, project);
@@ -457,6 +460,7 @@ impl Document {
 
         /// Signals a live modification (not in the history yet).
     pub fn touch(&mut self) {
+        crate::edit::follow_pictures(&mut self.project);
         self.revision = next_revision();
     }
 
@@ -467,6 +471,7 @@ impl Document {
 
         /// Records the live modifications as a step named `label`.
     pub fn checkpoint(&mut self, label: &str) -> bool {
+        crate::edit::follow_pictures(&mut self.project);
         if self.project == self.baseline {
             return false;
         }
@@ -491,6 +496,7 @@ impl Document {
 
         /// Finishes a modification started on `before`.
     pub fn commit(&mut self, label: &str, before: Project) -> bool {
+        crate::edit::follow_pictures(&mut self.project);
         if self.project == before {
             return false;
         }
@@ -686,6 +692,32 @@ mod tests {
         d.revert_live();
         assert_eq!(d.project, sample());
         assert!(d.history.is_empty());
+    }
+
+    /// A project from before sounds followed their picture opens as it was, without anything to
+    /// save, its history whole; its sounds are ready to follow.
+    #[test]
+    fn older_projects_open_with_sounds_that_follow() {
+        let dir = std::env::temp_dir().join(format!("rustyveg-sounds-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("old.rveg");
+        let mut d = Document::new(sample());
+        d.edit("Old sounds", |p| {
+            let (media, id) = (p.add_media("Voice", MediaSource::File { path: "voice.wav".into() }), p.new_id());
+            p.add_audio_track("A1").add(AudioEvent::new(id, media, Time::ZERO, Time::from_seconds(2.0)));
+            for e in p.audio_tracks.iter_mut().flat_map(|t| &mut t.events) {
+                (e.follows, e.pitch) = (false, Pitch::Tape);
+            }
+        });
+        d.edit("Rename", |p| p.settings.width += 2);
+        d.save_as(&path).unwrap();
+        let mut old = Document::open(&path).unwrap();
+        assert!(!old.is_dirty() && !old.is_live());
+        let sounds: Vec<_> = old.project.audio_tracks.iter().flat_map(|t| &t.events).collect();
+        assert!(!sounds.is_empty() && sounds.iter().all(|e| e.follows && e.at_own_speed()));
+        assert_eq!(old.undo().as_deref(), Some("Rename"));
+        assert_eq!(old.project.settings.width, d.project.settings.width - 2);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

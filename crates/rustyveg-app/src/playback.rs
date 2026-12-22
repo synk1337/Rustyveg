@@ -418,6 +418,7 @@ impl Mixdown {
     #[allow(clippy::too_many_arguments)]
     fn chunk(&mut self, project: &Project, rt: &Runtime, pos: &mut f64, step: f64, audible: bool, out: &mut [f32], out_channels: usize, levels: &mut Levels) {
         let channels = project.settings.channels;
+        self.renderer.scrub(step < 0.0);
         for frame in out.chunks_exact_mut(out_channels) {
             if audible {
                 let i = pos.floor() as i64;

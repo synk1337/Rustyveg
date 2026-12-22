@@ -169,6 +169,12 @@ fn vel_band(row: &Row) -> (f32, f32) {
     (row.top + STRIP_H + 6.0, row.top + row.height - 8.0)
 }
 
+/// The velocity envelope drawn on a clip, and changed there: a sound that takes the speed of its
+/// picture has its line on the picture.
+fn own_velocity(p: &Project, id: Id) -> Option<&Envelope<f64>> {
+    edit::velocity(p, id).filter(|_| edit::speed_owner(p, id) == id)
+}
+
 /// Vertical position of a velocity: −100 % at the bottom, 100 % at mid-height, 1000 % at the top.
 fn vel_y(v: f64, top: f32, bottom: f32) -> f32 {
     let frac = if v <= 1.0 { (v + 1.0) / 2.0 * 0.5 } else { 0.5 + (v - 1.0) / 9.0 * 0.5 };
@@ -868,7 +874,7 @@ impl Timeline {
                 }
             }
             // Velocity envelope: its points come before the rest.
-            if let Some(env) = edit::video_event(project, id).and_then(|e| e.velocity.as_ref()) {
+            if let Some(env) = own_velocity(project, id) {
                 let (top, bottom) = vel_band(row);
                 if p.y > top - 4.0 {
                     for (i, k) in env.keys().iter().enumerate() {
@@ -1664,6 +1670,9 @@ impl Timeline {
                             (Color32::from_rgb(38, 82, 70), Color32::from_rgb(58, 124, 104), Color32::from_rgb(140, 220, 180))
                         };
                         painter.rect_filled(r, 3.0, body);
+                        // Under the line of its speed, the waveform steps back.
+                        let speed_line = own_velocity(project, e.id);
+                        let wave = if speed_line.is_some() { wave.gamma_multiply(0.5) } else { wave };
                         // Waveform (enlarged by Shift+↑, hidden by Ctrl+Shift+W).
                         if let Some(src) = st.rt.audio(e.media).filter(|_| self.show_waves) {
                             let peaks = self.peaks_for(painter.ctx(), &src);
@@ -1674,15 +1683,25 @@ impl Timeline {
                                 let gain = rveg_audio::db_to_gain(e.gain_db) * self.wave_zoom;
                                 let px0 = r.left().max(clip.left()).ceil() as i32;
                                 let px1 = r.right().min(clip.right()).floor() as i32;
+                                // What is heard at each instant: tighter where the sound is sped
+                                // up, wider where it is slowed down, reversed where it goes back,
+                                // flat where it stops.
+                                let speeds = e.velocity.as_ref().map(|v| rveg_core::VelocityMap::new(v.clone()));
+                                let bin = |local: f64| {
+                                    let through = speeds.as_ref().map_or(local, |v| v.source_offset(Time::from_seconds(local)));
+                                    (secs(e.take_offset) + through * e.playback_rate) * sr / PEAK_BIN as f64
+                                };
+                                let mut next = bin(((px0 as f32 - r.left()) / self.px_per_sec) as f64);
                                 for px in px0..px1 {
                                     let la = ((px as f32 - r.left()) / self.px_per_sec) as f64;
-                                    let lb = ((px as f32 + 1.0 - r.left()) / self.px_per_sec) as f64;
-                                    // A stretched sound reads its media faster or slower.
-                                    let a = ((secs(e.take_offset) + la * e.playback_rate) * sr / PEAK_BIN as f64).floor().max(0.0) as usize;
-                                    let b = (((secs(e.take_offset) + lb * e.playback_rate) * sr / PEAK_BIN as f64).ceil() as usize).max(a + 1);
-                                    if a >= peaks.len() {
+                                    let (from, to) = (next, bin(((px as f32 + 1.0 - r.left()) / self.px_per_sec) as f64));
+                                    next = to;
+                                    let a = from.min(to).floor().max(0.0) as usize;
+                                    let b = (from.max(to).ceil().max(0.0) as usize).max(a + 1);
+                                    if a >= peaks.len() || from.max(to) < 0.0 {
                                         continue;
                                     }
+                                    let gain = gain * e.velocity.as_ref().map_or(1.0, |v| rveg_audio::stretch::audible(v.value_at(Time::from_seconds(la)) * e.playback_rate));
                                     let (lo, hi) = peaks[a..b.min(peaks.len())].iter().fold((0.0f32, 0.0f32), |(lo, hi), p| (lo.min(p[0]), hi.max(p[1])));
                                     let g = gain * e.fade_in.gain_in(Time::from_seconds(la)) * e.fade_out.gain_out(e.length - Time::from_seconds(la));
                                     let (top, bot) = (mid - (hi * g).min(1.0) * half, mid - (lo * g).max(-1.0) * half);
@@ -1712,6 +1731,9 @@ impl Timeline {
                         if (e.playback_rate - 1.0).abs() > 1e-6 {
                             more.push(format!("×{:.2}", e.playback_rate));
                         }
+                        if e.velocity.is_some() {
+                            more.push(icons::SPEED.to_owned());
+                        }
                         if e.gain_db.abs() > 0.05 {
                             more.push(format!("{:+.1} dB", e.gain_db));
                         }
@@ -1719,6 +1741,9 @@ impl Timeline {
                             more.push("fx".to_owned());
                         }
                         clip_name(painter, r, fx_icon.map_or(edge, |fx| fx.left()), name, &more.join("  "), sel);
+                        if let Some(env) = speed_line {
+                            self.paint_velocity(painter, row, x0, x1, env);
+                        }
                         if let Some(fx) = fx_icon {
                             icon_fx(painter, fx, !e.fx.is_empty(), zone_of(e.id) == Some(Zone::FxIcon));
                         }
@@ -1981,7 +2006,7 @@ impl Timeline {
         }
     }
 
-    /// Velocity envelope of an event, over its pictures.
+    /// Velocity envelope of an event, over its pictures or its waveform.
     fn paint_velocity(&self, painter: &egui::Painter, row: &Row, x0: f32, x1: f32, env: &Envelope<f64>) {
         let (top, bottom) = vel_band(row);
         let clip = painter.clip_rect();
@@ -2003,6 +2028,8 @@ impl Timeline {
             }
             x = (x + 2.0).min(b);
         }
+        // Its shadow keeps it apart from a waveform.
+        painter.add(egui::Shape::line(pts.clone(), Stroke::new(4.0, Color32::from_black_alpha(110))));
         painter.add(egui::Shape::line(pts, Stroke::new(1.5, green)));
         for k in env.keys() {
             let kx = x0 + secs(k.time) as f32 * self.px_per_sec;
@@ -2177,8 +2204,8 @@ impl Timeline {
                     ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
                     // On hover, the point's speed, nothing else, and immediately: drawn as during a
                     // drag, without the delay of a tooltip.
-                    let key = edit::video_event(&st.doc.project, h.id).and_then(|e| e.velocity.as_ref()).and_then(|env| env.keys().get(i));
-                    if let (Some(k), Drag::None, Some(p)) = (key, drag, resp.hover_pos()) {
+                    let key = edit::velocity(&st.doc.project, h.id).and_then(|env| env.keys().get(i));
+                    if let (Some(k), Drag::None, Some(p), false) = (key, drag, resp.hover_pos(), egui::Popup::is_any_open(ui.ctx())) {
                         drag_tip(ui, p, velocity_text(k.value), Color32::from_rgb(120, 255, 150));
                     }
                 }
@@ -2329,11 +2356,8 @@ impl Timeline {
                 Some(Hit { id, zone: Zone::VelLine, .. }) => {
                     let t = st.cursor;
                     st.doc.edit(n_("Velocity point"), |p| {
-                        if let Some(e) = edit::video_event_mut(p, id) {
-                            let local = (t - e.start).max(Time::ZERO).min(e.length);
-                            if let Some(env) = &mut e.velocity {
-                                edit::add_key_keeping_value(env, local);
-                            }
+                        if let (Some((a, b, _)), Some(Some(env))) = (edit::span(p, id), edit::velocity_mut(p, id)) {
+                            edit::add_key_keeping_value(env, (t - a).max(Time::ZERO).min(b - a));
                         }
                     });
                 }
@@ -2379,7 +2403,7 @@ impl Timeline {
             self.context_key = hit.and_then(|h| if let Zone::VelKey(i) = h.zone { Some((h.id, i)) } else { None });
             if let Some((id, i)) = self.context_key {
                 // "Speed" field of the menu: the point's value, fully selected.
-                let v = edit::video_event(&st.doc.project, id).and_then(|e| e.velocity.as_ref()).and_then(|env| env.keys().get(i)).map_or(1.0, |k| k.value);
+                let v = edit::velocity(&st.doc.project, id).and_then(|env| env.keys().get(i)).map_or(1.0, |k| k.value);
                 self.vel_entry = (velocity_number(v), false);
             }
             let t = Time::from_seconds(resp.interact_pointer_pos().map_or(0.0, |p| self.t_of(lane_left, p.x)).max(0.0));
@@ -2777,20 +2801,22 @@ impl Timeline {
                 Drag::VelKey { id, index } => {
                     let (id, index) = (*id, *index);
                     let mut project = st.doc.baseline().clone();
-                    let row = edit::locate(&project, id).and_then(|l| rows.iter().find(|r| r.kind == Kind::Video && r.track == l.track).copied());
-                    let snapped = if snapping { self.snap(t_ptr, &Self::snap_points(&project, st.cursor, &[])) } else { None };
-                    if let (Some(row), Some(e)) = (row, edit::video_event_mut(&mut project, id)) {
+                    let row = edit::locate(&project, id).and_then(|l| rows.iter().find(|r| r.kind == l.kind && r.track == l.track).copied());
+                    // The beats of the sound itself move with its speed: nothing to hold on to.
+                    let itself: &[Id] = if edit::audio_event(&project, id).is_some() { &[id] } else { &[] };
+                    let snapped = if snapping { self.snap(t_ptr, &Self::snap_points(&project, st.cursor, itself)) } else { None };
+                    if let (Some(row), Some((start, end, _))) = (row, edit::span(&project, id)) {
                         let (top, bottom) = vel_band(&row);
                         // On a beat, exactly there: a speed does not need a whole frame.
-                        let at = snapped.map_or_else(|| snap_to_frame(Time::from_seconds(t_ptr - secs(e.start)), rate), |t| Time::from_seconds(t) - e.start);
-                        let local = at.max(Time::ZERO).min(e.length);
+                        let at = snapped.map_or_else(|| snap_to_frame(Time::from_seconds(t_ptr - secs(start)), rate), |t| Time::from_seconds(t) - start);
+                        let local = at.max(Time::ZERO).min(end - start);
                         let v = vel_from_y(p.y, top, bottom);
-                        if let Some(env) = &mut e.velocity {
-                            if index < env.keys().len() {
-                                env.move_key(index, local, v);
-                            }
+                        if let Some(Some(env)) = edit::velocity_mut(&mut project, id)
+                            && index < env.keys().len()
+                        {
+                            env.move_key(index, local, v);
                         }
-                        let source = rate.timecode(Time::from_seconds(e.source_seconds(local).max(0.0)));
+                        let source = rate.timecode(Time::from_seconds(edit::source_at(&project, id, local).unwrap_or(0.0).max(0.0)));
                         let tip = tr!("Velocity {value}%  ·  {time}  ·  source {source}", value = format!("{:.0}", v * 100.0), time = rate.timecode(local), source = source);
                         drag_tip(ui, p, tip, Color32::from_rgb(120, 255, 150));
                     }
@@ -3387,7 +3413,7 @@ fn parse_percent(text: &str) -> Option<f64> {
 /// (field already selected: type, Enter), ready-made speeds and deletion; below,
 /// the curve toward the next point.
 fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize, (text, focused): &mut (String, bool)) {
-    let Some(key) = edit::video_event(&st.doc.project, id).and_then(|e| e.velocity.as_ref()).and_then(|env| env.keys().get(index).cloned()) else {
+    let Some(key) = edit::velocity(&st.doc.project, id).and_then(|env| env.keys().get(index).cloned()) else {
         ui.close();
         return;
     };
@@ -3439,7 +3465,8 @@ fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize, (t
         }
     });
     ui.horizontal(|ui| {
-        if ui.selectable_label(current(0.0), tr!("Freeze frame (0%)")).clicked() {
+        let stop = if edit::audio_event(&st.doc.project, id).is_some() { tr!("Stop (0%)") } else { tr!("Freeze frame (0%)") };
+        if ui.selectable_label(current(0.0), stop).clicked() {
             change = Some(set(0.0));
         }
         if ui.selectable_label(current(-1.0), tr!("Reverse (−100%)")).clicked() {
@@ -3460,7 +3487,7 @@ fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize, (t
     }
     if let Some(f) = change {
         st.doc.edit(n_("Velocity"), |p| {
-            if let Some(env) = edit::video_event_mut(p, id).and_then(|e| e.velocity.as_mut()) {
+            if let Some(Some(env)) = edit::velocity_mut(p, id) {
                 f(env);
             }
         });
@@ -3483,36 +3510,29 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
         ui.close();
     }
     ui.separator();
+    if edit::rate_of(&st.doc.project, id).is_some_and(|r| (r - 1.0).abs() > 1e-9) && ui.button(tr!("Restore normal playback rate (×1)")).clicked() {
+        let frame = st.doc.project.settings.frame_rate.frame_duration();
+        st.doc.edit(n_("Normal playback rate"), |p| edit::restore_rate(p, id, frame));
+        ui.close();
+    }
+    // The speed of a sound that follows its picture is the picture's.
+    let owner = edit::speed_owner(&st.doc.project, id);
+    if edit::velocity(&st.doc.project, owner).is_none() {
+        if ui.button(tr!("Insert velocity envelope")).clicked() {
+            st.doc.edit(n_("Velocity envelope"), |p| edit::velocity_mut(p, owner).map(|v| *v = Some(Envelope::constant(1.0))).unwrap_or_default());
+            st.selection = vec![owner];
+            ui.close();
+        }
+    } else if ui.button(tr!("Remove velocity envelope")).clicked() {
+        st.doc.edit(n_("Remove velocity"), |p| edit::velocity_mut(p, owner).map(|v| *v = None).unwrap_or_default());
+        ui.close();
+    }
+    let targets = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
+    if crate::rhythm::ramps_menu(ui, st, &targets) || crate::inspector::sound_speed_menu(ui, st, &targets) {
+        ui.close();
+    }
     if let Some(e) = edit::video_event(&st.doc.project, id).cloned() {
-        if (e.playback_rate - 1.0).abs() > 1e-9 && ui.button(tr!("Restore normal playback rate (×1)")).clicked() {
-            st.doc.edit(n_("Normal playback rate"), |p| {
-                if let Some(e) = edit::video_event_mut(p, id) {
-                    e.length = Time::from_seconds(e.length.seconds() * e.playback_rate);
-                    e.playback_rate = 1.0;
-                }
-            });
-            ui.close();
-        }
-        if e.velocity.is_none() {
-            if ui.button(tr!("Insert velocity envelope")).clicked() {
-                st.doc.edit(n_("Velocity envelope"), |p| {
-                    if let Some(e) = edit::video_event_mut(p, id) {
-                        e.velocity = Some(Envelope::constant(1.0));
-                    }
-                });
-                st.selection = vec![id];
-                ui.close();
-            }
-        } else if ui.button(tr!("Remove velocity envelope")).clicked() {
-            st.doc.edit(n_("Remove velocity"), |p| {
-                if let Some(e) = edit::video_event_mut(p, id) {
-                    e.velocity = None;
-                }
-            });
-            ui.close();
-        }
-        let targets = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
-        if crate::moves_ui::menu(ui, st, &targets) || crate::masks::menu(ui, st, &targets) || crate::rhythm::menu(ui, st, &targets) {
+        if crate::rhythm::beat_menu(ui, st, &targets) || crate::moves_ui::menu(ui, st, &targets) || crate::masks::menu(ui, st, &targets) {
             ui.close();
         }
         ui.menu_button(tr!("Resample"), |ui| {
@@ -3563,11 +3583,8 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
             st.rhythm.request = Some(media);
             ui.close();
         }
-        if known {
-            let targets = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
-            if crate::rhythm::menu(ui, st, &targets) {
-                ui.close();
-            }
+        if known && crate::rhythm::beat_menu(ui, st, &targets) {
+            ui.close();
         }
     }
     if edit::span(&st.doc.project, id).is_some_and(|s| s.2.is_some()) && ui.button(crate::theme::entry(tr!("Ungroup\tU"))).clicked() {

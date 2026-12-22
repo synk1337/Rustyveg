@@ -21,6 +21,7 @@ pub mod fx;
 pub mod presets;
 pub mod sounds;
 pub mod source;
+pub mod stretch;
 mod synth;
 pub mod wav;
 

@@ -103,7 +103,8 @@ pub fn used_parts(p: &Project, media: Id) -> Vec<(Id, Time, Time)> {
         parts.push((e.id, Time::from_seconds(a), Time::from_seconds(b)));
     }
     for e in p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == media && !e.group.is_some_and(|g| groups.contains(&g))) {
-        parts.push((e.id, e.take_offset, e.source_time(e.length)));
+        let (a, b) = e.played();
+        parts.push((e.id, a, b));
     }
     parts.sort_by_key(|(id, a, _)| (*a, *id));
     parts

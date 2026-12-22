@@ -63,7 +63,7 @@ Causes often cited by the Vegas community (to be confirmed with your own crashes
 rustyveg/
 ├── crates/rveg-core     exact time, curves, envelopes, velocity      (0 dependencies)
 ├── crates/rveg-video    reference CPU renderer: Pan/Crop, transitions, effects, generators, color grading; WGSL shaders
-├── crates/rveg-audio    buffers, sources, 22 effects (EQ, dynamics, noise reduction, pitch, modulation…), presets, 90 synthesized sound effects, beat detection
+├── crates/rveg-audio    buffers, sources, 22 effects (EQ, dynamics, noise reduction, pitch, modulation…), presets, 90 synthesized sound effects, beat detection, time stretching
 ├── crates/rveg-media    import/export through out-of-process FFmpeg: probing, exact frame access, audio, encoding
 ├── crates/rveg-engine   serializable project, registry, editing, undo/redo, video and audio rendering, export
 ├── crates/rustyveg-app  the editor: timeline, preview, dockable panels, mixer, Pan/Crop, Color, scopes, playback (egui + cpal), GPU engine (wgpu)
@@ -138,6 +138,33 @@ its cuts, and does not run out of pictures, where a ramp drawn by hand shifts al
 follows it in the clip. The result is an ordinary velocity envelope, edited like any other.
 A slowed-down clip that repeats frames offers optical flow in one click. Time-stretching a clip
 (Ctrl + drag an edge) stretches its envelope too, so its content does not change.
+
+**The sound follows** (`edit::follow_pictures`, `rveg_audio::stretch`). Vegas leaves the sound of a
+clip at its normal speed under a velocity envelope, and the two drift apart; here, ramps, slow
+motion, freezes and rewinds are heard, always in sync. An audio event has its own velocity envelope;
+the sound of a picture (same media, same group) takes the picture's after every change, in the same
+undo step, and what it plays where the picture starts does not move (a sound slipped on purpose
+stays slipped). The waveform shows what is heard: tighter, wider, reversed, flat on a freeze. A
+sound alone (music, a voice-over) has its own line, its ramps and a **record stop**. For each clip
+(Properties, or the right-click menu for the whole selection): *Same pitch* (the default), *Like a
+tape* (the pitch goes with the speed: sound effects placed from the library), or *Normal speed*, as
+in Vegas. Projects made before sound the same: the sounds whose picture already had another speed
+stay as they were, the others are ready to follow.
+
+- *Like a tape* (`stretch::tape`): the media read at the exact position of each sample, through a
+  windowed sinc whose cutoff goes down when the sound is sped up (no aliasing). It keeps no state,
+  so the backward shuttle, which asks for blocks in reverse order, uses it for every clip.
+- *Same pitch* (`stretch::Stretch`): a phase vocoder (4,096 samples, a quarter of that per hop).
+  Each group of bins around a peak turns as one, both channels together, by the angle found from
+  the frame one hop earlier *in the media*: the tones go on without a seam and the stereo image
+  holds. Attacks are taken out first (medians in time and in frequency) and played once each, as
+  they are, at the instant the map crosses them: a drum hit at 25 % is one sharp hit, not a smear.
+  At ×1 the original comes back exactly. Measured against the source on a voice and on music
+  (log-spectral distance), it is closer than Rubber Band in 18 measures out of 20 and level with
+  FFmpeg's `atempo`, neither of which follows a speed that changes at each sample, stops and goes
+  back. It takes 2 to 9 % of a core per clip.
+- Below 10 % of the speed, the level goes down with it: silent when stopped. Beats and the moment
+  sound effects strike follow the same map (`VelocityMap::crossings`).
 
 Velocity points **snap** to beats, markers, the cursor and the edges of clips while they are dragged
 (Shift to ignore), and the tip shows the source position under the point.
@@ -242,9 +269,9 @@ selected audio track, else the audio clip at the cursor, else the master bus.
 - Out-of-process **CLAP** and **VST3** hosting (the VST3 SDK moved to the MIT license with
   version 3.8 in late 2025 — to be confirmed at integration time), latency compensation (the
   noise reduction and the limiter report theirs through `AudioProcessor::latency`).
-- Aux buses and sends, resampling (`rubato`), time stretching with formants kept
-  (Signalsmith Stretch, MIT; Rubber Band, GPL), a learned noise profile ("learn from a
-  selection"), favorites and user presets in the Audio FX library as in the video one.
+- Aux buses and sends, resampling (`rubato`), a pitch in semitones per clip with formants kept,
+  a learned noise profile ("learn from a selection"), favorites and user presets in the Audio FX
+  library as in the video one.
 - Waveform cache on disk; online sound banks in the sound effects library.
 
 ### 4.3 Pan/Crop
@@ -1587,9 +1614,8 @@ Normal, Shuffle, Slip, Slide, Time stretch/compress, Split trim. Better than Veg
 are also modifiers of the Normal tool, so one rarely switches: Alt + drag = slip (`edit::slip`; on
 an edge, `slip_trim`), Ctrl+Alt + drag = slide (`edit::slide`: the neighbors that touch or overlap
 follow), Ctrl+Alt on a cut or a crossfade = rolling edit (`edit::roll`), Ctrl + edge = time
-stretch (`edit::stretch`) on picture and sound together: an audio event has a `playback_rate`
-(varispeed, the pitch follows like a tape; `render_audio` reads its media with linear
-interpolation). Shuffle (`edit::shuffle`) takes the events out, closes their gap and puts them back
+stretch (`edit::stretch`) on picture and sound together: an audio event has a `playback_rate` as
+well, and keeps its pitch or not (§ 4.1). Shuffle (`edit::shuffle`) takes the events out, closes their gap and puts them back
 at the nearest cut, with no gap or overlap; split trim (`edit::split_trim`) splits under the mouse
 and removes what the drag covers. The Selection, Envelope and Zoom rectangles cross tracks; a
 right-click while dragging switches between rectangle, time range on all tracks and whole tracks
@@ -1599,8 +1625,7 @@ points of several envelopes; dragging one moves them all by the same time and th
 the value range (`edit::move_keys` keeps each between the keys that stay); Delete / Ctrl+A / Esc
 act on points. The Zoom rectangle also fits the heights of the tracks it covers to the view. The
 mouse cursors are drawn in `tools` (a small SDF rasterizer, cached): an arrow, a resize or a
-magnifier with a badge of the active tool or mode; the status bar names the tool. Still to do: a
-pitch-preserving time stretch for sound. **Lock-free audio thread**: a render thread mixes the project (at the requested speed and
+magnifier with a badge of the active tool or mode; the status bar names the tool. **Lock-free audio thread**: a render thread mixes the project (at the requested speed and
 direction) and drops slices of 256 frames into a ring of 16 (~85 ms); the sound card callback only
 copies them and discards those from before a jump. Stage 4 is complete. **Color grading** (stage 5,
 § 4.6): Color panel, scopes, secondary corrections, layers, reference gallery and shot matching,

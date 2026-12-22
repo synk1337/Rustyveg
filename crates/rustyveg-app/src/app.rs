@@ -278,7 +278,8 @@ impl State {
 
     /// Replaces the project during a gesture (drag), only if it changed: otherwise the preview
     /// would restart its render every frame without ever displaying it.
-    pub fn set_live_project(&mut self, project: Project) {
+    pub fn set_live_project(&mut self, mut project: Project) {
+        rveg_engine::edit::follow_pictures(&mut project);
         if project != self.doc.project {
             self.doc.project = project;
             self.doc.touch();

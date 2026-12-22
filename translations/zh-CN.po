@@ -3560,6 +3560,10 @@ msgstr "快速缩小"
 msgid "Fast, slow motion on the key moment, fast again"
 msgstr "快速，关键时刻慢动作，再次快速"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Faster or slower, the pitch stays the same: a voice stays the same voice"
+msgstr "无论加快还是减慢，音高都不变：人声仍是原来的人声"
+
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Favorites"
 msgstr "收藏"
@@ -3933,6 +3937,10 @@ msgstr "从中心"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "From the cursor to the end, then to the start (Esc stops)"
 msgstr "从光标到结尾，再到开头（Esc 停止）"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "From the cursor, the sound slows down until it stops, its pitch with it"
+msgstr "从光标处开始，声音逐渐减慢直至停止，音高也随之下降"
 
 #: crates/rveg-video/src/title.rs
 msgid "From the edges"
@@ -4874,6 +4882,10 @@ msgstr "它仍然生效；按 V 或 P（或使用轨道头菜单）可重新显�
 msgid "It stays in File > Autosaves"
 msgstr "仍保留在“文件 > 自动保存”中"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "It takes the speed of its picture, always in sync with it."
+msgstr "它跟随画面的速度，始终与画面同步。"
+
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
 msgstr "斜体"
@@ -5357,6 +5369,10 @@ msgstr "仿 Vegas Pro：预览左侧是宽阔的选项卡区域（上方为素�
 #: crates/rveg-video/src/looks.rs
 msgid "Like a bleach bypass print: muted colors, hard contrast, metallic look."
 msgstr "类似漂白旁路冲印：色彩暗淡，对比强烈，带金属质感。"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Like a tape"
+msgstr "像磁带一样"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Limit the correction to an area; several windows are combined"
@@ -6377,6 +6393,10 @@ msgstr "无（线性）"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Normal playback rate"
 msgstr "正常播放速率"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Normal speed"
+msgstr "正常速度"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Normal track height"
@@ -7716,6 +7736,10 @@ msgstr "调用区域（光标移至其开头，播放至其结尾）"
 msgid "Recent peak (dB)"
 msgstr "近期峰值（dB）"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Record stop"
+msgstr "唱片停转"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Recover"
 msgstr "恢复"
@@ -8442,8 +8466,16 @@ msgid "Sad trombone"
 msgstr "悲伤长号"
 
 #: crates/rustyveg-app/src/rhythm.rs
+msgid "Same beginning and end"
+msgstr "保持首尾不变"
+
+#: crates/rustyveg-app/src/rhythm.rs
 msgid "Same first and last pictures"
 msgstr "保持首尾画面不变"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Same pitch"
+msgstr "音高不变"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Sample"
@@ -8644,6 +8676,10 @@ msgstr "选择事件"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Select events: their playback rate changes with their length"
 msgstr "请选择事件：其播放速率会随长度变化"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Select its picture"
+msgstr "选择对应画面"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Select none"
@@ -9266,6 +9302,10 @@ msgstr "独奏：仅播放此轨道（其他视频轨道隐藏）；可同时独
 msgid "Sound"
 msgstr "声音"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Sound at another speed"
+msgstr "变速时的声音"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Sound effect"
 msgstr "音效"
@@ -9349,6 +9389,10 @@ msgstr "加速"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Speed up, slow down, freeze or reverse time in the event (−100% to 1000%)."
 msgstr "在事件中加快、减慢、定格或倒放时间（−100% 至 1000%）。"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Speed up, slow down, stop or reverse the sound (−100% to 1000%)."
+msgstr "加快、减慢、停止或倒放声音（−100% 至 1000%）。"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Spill removal"
@@ -9573,6 +9617,10 @@ msgstr "贴纸文字"
 #: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stop"
 msgstr "停止"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Stop (0%)"
+msgstr "停止（0%）"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Stop (back to the start point)"
@@ -10078,6 +10126,10 @@ msgstr "画面在每拍停住，然后追上进度"
 msgid "The picture turns slowly from one side to the other"
 msgstr "画面从一侧缓慢倾斜到另一侧"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The pitch goes down and up with the speed, like a tape or a record"
+msgstr "音高随速度升降，如同磁带或唱片"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "The preview always reads the original files"
 msgstr "预览始终读取原始文件"
@@ -10126,6 +10178,10 @@ msgstr "无法查找“{name}”的镜头：{error}"
 msgid "The size that shows the whole source, keeping the place and the angle"
 msgstr "显示整个源的大小，保持位置和角度"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
+msgstr "声音不跟随画面的速度：正常播放，不再与画面同步"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "声音在左右之间来回移动。"
@@ -10133,6 +10189,10 @@ msgstr "声音在左右之间来回移动。"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The speeds are adjusted so that the clip goes through the same part of its media as before: it keeps its place and its cuts, and never runs out of pictures. Otherwise, the speeds are exactly those of the ramp."
 msgstr "调整速度，使片段经过与之前相同的素材部分：位置和剪切点保持不变，也不会缺少画面。否则速度与渐变完全一致。"
+
+#: crates/rustyveg-app/src/rhythm.rs
+msgid "The speeds are adjusted so that the clip plays the same part of its media as before: what follows it stays in place, and it never runs out of sound. Otherwise, the speeds are exactly those of the ramp."
+msgstr "调整速度，使片段播放与之前相同的素材部分：其后的内容保持不动，声音也不会不够。否则速度与渐变完全一致。"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The subject in the middle of the frame, all along. To place it elsewhere, move the frame."
@@ -11173,6 +11233,10 @@ msgstr "字重"
 #: crates/rveg-audio/src/fx.rs
 msgid "Wet level"
 msgstr "湿声电平"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "What is heard when the clip is slowed down, sped up, stopped or reversed"
+msgstr "片段减慢、加快、停止或倒放时听到的声音"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows around the picture, where it does not fill the frame"

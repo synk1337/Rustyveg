@@ -8,10 +8,11 @@
 //! a setting (volume, effect parameter) and the effect is immediate. The DSP processors are
 //! only recreated if the structure (tracks, effect chains) changes.
 
+use rveg_audio::stretch::{Stretch, tape};
 use rveg_audio::{AudioBuffer, AudioContext, AudioProcessor, db_to_gain};
-use rveg_core::{Params, PluginRef, Time};
+use rveg_core::{Params, PluginRef, Time, VelocityMap};
 
-use crate::model::{AudioEvent, AudioTrack, Id, Project};
+use crate::model::{AudioEvent, AudioTrack, Id, Pitch, Project};
 use crate::runtime::Runtime;
 
 /// Default block size (≈ 10.7 ms at 48 kHz).
@@ -30,6 +31,10 @@ pub struct AudioRenderer {
     event_fx: Vec<(Id, Chain)>,
     track_buf: AudioBuffer,
     event_buf: AudioBuffer,
+    /// The events that play at another speed while their pitch stays: where each one is.
+    voices: Vec<(Id, Id, Stretch)>,
+    /// Blocks asked for backward: see [`AudioRenderer::scrub`].
+    scrub: bool,
         /// An event's samples in the block, at the project's channels, for its effects.
     clip_buf: AudioBuffer,
         /// Peaks measured since the last call to [`AudioRenderer::take_levels`].
@@ -121,6 +126,13 @@ impl AudioRenderer {
         self.track_fx.iter_mut().flatten().flatten().for_each(|p| p.reset());
         self.master_fx.iter_mut().flatten().for_each(|p| p.reset());
         self.event_fx.iter_mut().flat_map(|(_, c)| c).flatten().for_each(|p| p.reset());
+        self.voices.clear();
+    }
+
+    /// The blocks to come are asked for backward (shuttle), each on its own: a pitch cannot be
+    /// kept from one to the next, all sounds play like a tape.
+    pub fn scrub(&mut self, on: bool) {
+        self.scrub = on;
     }
 
         /// Peaks measured since the previous call (reset to zero).
@@ -178,29 +190,33 @@ impl AudioRenderer {
         }
         let Some(src) = rt.audio(event.media) else { return };
         let src_channels = src.channels().max(1);
-        let rate = event.playback_rate;
-        // Faster or slower (time stretch tool): the media is read over the span the block
-        // consumes, then resampled linearly, like a tape (the pitch follows the speed).
-        let varispeed = (rate - 1.0).abs() > 1e-9;
-        let read_from = |i: i64| event.take_offset.seconds() * sr as f64 + (from - ev_start + i) as f64 * rate;
-        let first = read_from(0).floor() as i64;
-        if varispeed {
-            let span = (read_from(to - from - 1).floor() as i64 - first + 2).max(1) as usize;
-            self.event_buf.resize(src_channels, span);
+        self.event_buf.resize(src_channels, (to - from) as usize);
+        if event.at_own_speed() {
+            src.read(event.take_offset.to_samples(sr) + (from - ev_start), &mut self.event_buf);
         } else {
-            self.event_buf.resize(src_channels, (to - from) as usize);
-        }
-        src.read(if varispeed { first } else { event.take_offset.to_samples(sr) + (from - ev_start) }, &mut self.event_buf);
-        let sample_at = |buf: &AudioBuffer, ch: usize, i: usize| -> f32 {
-            if !varispeed {
-                return buf.channel(ch)[i];
+            // Position in the media (samples) at each sample of the clip.
+            let speeds = event.velocity.as_ref().map(|v| VelocityMap::new(v.clone()));
+            let (offset, rate, per_second) = (event.take_offset.seconds(), event.playback_rate, f64::from(sr));
+            let map = |t: f64| {
+                let local = t / per_second;
+                (offset + rate * speeds.as_ref().map_or(local, |v| v.source_offset(Time::from_seconds(local)))) * per_second
+            };
+            if event.pitch == Pitch::Tape || self.scrub {
+                tape(&*src, &map, from - ev_start, &mut self.event_buf);
+            } else {
+                let voice = match self.voices.iter().position(|(id, media, _)| (*id, *media) == (event.id, event.media)) {
+                    Some(i) => i,
+                    None => {
+                        self.voices.push((event.id, event.media, Stretch::new(sr, src_channels)));
+                        self.voices.len() - 1
+                    }
+                };
+                self.voices[voice].2.render(&*src, &map, from - ev_start, &mut self.event_buf);
+                if to == ev_end {
+                    self.voices.swap_remove(voice);
+                }
             }
-            let x = read_from(i as i64) - first as f64;
-            let (k, f) = (x.floor().max(0.0) as usize, (x - x.floor()) as f32);
-            let c = buf.channel(ch);
-            let a = c[k.min(c.len() - 1)];
-            a + (c[(k + 1).min(c.len() - 1)] - a) * f
-        };
+        }
 
         // An overlap on the track becomes an automatic crossfade: the incoming sound
         // follows the overlap's curve, the outgoing one its reciprocal (reversed in time).
@@ -221,7 +237,7 @@ impl AudioRenderer {
         self.clip_buf.resize(channels, len);
         for ch in 0..channels {
             for i in 0..len {
-                self.clip_buf.channel_mut(ch)[i] = sample_at(&self.event_buf, ch.min(src_channels - 1), i);
+                self.clip_buf.channel_mut(ch)[i] = self.event_buf.channel(ch.min(src_channels - 1))[i];
             }
         }
         if let Some((_, procs)) = self.event_fx.iter_mut().find(|(id, _)| *id == event.id) {
@@ -388,17 +404,48 @@ mod tests {
         let (mut p, tone, _) = project();
         let id = p.new_id();
         let mut e = AudioEvent::new(id, tone, Time::ZERO, s(1.0));
-        e.playback_rate = 2.0;
+        (e.playback_rate, e.pitch) = (2.0, Pitch::Tape);
         p.audio_tracks[0].add(e);
         let rt = Runtime::for_project(&p);
         let out = render_audio(&p, &rt, Time::ZERO, s(1.5));
         // Twice the frequency of the 1 kHz tone: 4000 sign changes per second.
-        let c = &out.channel(0)[(0.1 * SR as f64) as usize..(0.9 * SR as f64) as usize];
-        let crossings = c.windows(2).filter(|w| (w[0] < 0.0) != (w[1] < 0.0)).count();
-        assert!((crossings as f64 - 3200.0).abs() < 20.0, "{crossings}");
+        assert!((crossings(&out, 0.1, 0.9) - 3200.0).abs() < 20.0);
         // Same level, and silence once the event ends.
         assert!((peak(&out, 0, 0.1, 0.9) - 0.5).abs() < 0.01);
         assert_eq!(peak(&out, 0, 1.01, 1.5), 0.0);
+    }
+
+    /// Sign changes between two instants.
+    fn crossings(out: &AudioBuffer, from: f64, to: f64) -> f64 {
+        let c = &out.channel(0)[(from * SR as f64) as usize..(to * SR as f64) as usize];
+        c.windows(2).filter(|w| (w[0] < 0.0) != (w[1] < 0.0)).count() as f64
+    }
+
+    #[test]
+    fn a_speed_ramp_is_heard_and_keeps_the_pitch() {
+        let (mut p, tone, _) = project();
+        let id = p.new_id();
+        // Full speed, then a stop from 1 s to 1.5 s, then backward.
+        let keys = [rveg_core::Keyframe::at(0.0, 1.0, Curve::Linear), rveg_core::Keyframe::at(1.0, 0.0, Curve::Hold), rveg_core::Keyframe::at(1.5, -0.5, Curve::Hold)];
+        p.audio_tracks[0].add(AudioEvent::new(id, tone, Time::ZERO, s(2.4)).with_velocity(rveg_core::Envelope::from_keys(keys)));
+        let rt = Runtime::for_project(&p);
+        let out = render_audio(&p, &rt, Time::ZERO, s(2.5));
+        // 1 kHz all along, silent at the stop.
+        assert!((crossings(&out, 0.1, 0.8) - 1400.0).abs() < 20.0, "{}", crossings(&out, 0.1, 0.8));
+        assert!((crossings(&out, 1.6, 2.3) - 1400.0).abs() < 20.0, "{}", crossings(&out, 1.6, 2.3));
+        assert!(peak(&out, 0, 0.1, 0.8) > 0.45 && peak(&out, 0, 1.05, 1.45) == 0.0 && peak(&out, 0, 1.6, 2.3) > 0.45);
+        // Like a tape: half the speed, half the pitch.
+        p.audio_tracks[0].events[0].pitch = Pitch::Tape;
+        let tape = render_audio(&p, &rt, Time::ZERO, s(2.5));
+        assert!((crossings(&tape, 1.6, 2.3) - 700.0).abs() < 10.0, "{}", crossings(&tape, 1.6, 2.3));
+        // Shuttle backward: each block stands on its own, at the same place as when played whole.
+        p.audio_tracks[0].events[0].pitch = Pitch::Kept;
+        let mut r = AudioRenderer::new();
+        r.scrub(true);
+        let mut block = AudioBuffer::new(2, BLOCK);
+        r.render(&p, &rt, s(1.8).to_samples(SR), &mut block);
+        let at = s(1.8).to_samples(SR) as usize;
+        assert!(block.channel(0).iter().zip(&tape.channel(0)[at..]).all(|(a, b)| (a - b).abs() < 1e-4));
     }
 
     #[test]

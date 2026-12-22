@@ -10,7 +10,7 @@
 use rveg_core::i18n::{self, n_};
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, Lerp, ParamKind, ParamValue, ParamValues, PluginInfo, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
-use rveg_engine::{Fade, MediaSource, MotionBlur, ProgressKey, Registry, Resample, progress_at};
+use rveg_engine::{Fade, MediaSource, MotionBlur, Pitch, ProgressKey, Registry, Resample, progress_at};
 use eframe::egui::{self, Color32, RichText};
 
 use rveg_video::transition::{CROSSFADE_ID, PRESETS};
@@ -667,6 +667,175 @@ pub(crate) fn resample_name(mode: Resample) -> &'static str {
     }
 }
 
+/// What a sound does at another speed than its own, with what it means (shown on hover). `None`:
+/// it does not take the speed of its picture.
+const SOUND_SPEEDS: [(Option<Pitch>, &str); 3] = [
+    (Some(Pitch::Kept), n_("Faster or slower, the pitch stays the same: a voice stays the same voice")),
+    (Some(Pitch::Tape), n_("The pitch goes down and up with the speed, like a tape or a record")),
+    (None, n_("The sound does not take the speed of its picture: it plays normally, no longer in sync with it")),
+];
+
+fn sound_speed_name(mode: Option<Pitch>) -> &'static str {
+    match mode {
+        Some(Pitch::Kept) => tr!("Same pitch"),
+        Some(Pitch::Tape) => tr!("Like a tape"),
+        None => tr!("Normal speed"),
+    }
+}
+
+/// How the sounds `ids` go with the speed (`None` inside: not with that of their picture);
+/// `None`: they differ, or there are none.
+fn sound_speed_of(p: &rveg_engine::Project, ids: &[rveg_engine::Id]) -> Option<Option<Pitch>> {
+    let mut modes = ids.iter().filter_map(|id| edit::audio_event(p, *id)).map(|e| (e.follows || edit::linked_picture(p, e).is_none()).then_some(e.pitch));
+    let first = modes.next()?;
+    modes.all(|m| m == first).then_some(first)
+}
+
+fn set_sound_speed(p: &mut rveg_engine::Project, ids: &[rveg_engine::Id], mode: Option<Pitch>) {
+    for id in ids {
+        if let (Some(pitch), Some(e)) = (mode, edit::audio_event_mut(p, *id)) {
+            e.pitch = pitch;
+        }
+        edit::set_follows(p, *id, mode.is_some());
+    }
+}
+
+/// The choice of [`SOUND_SPEEDS`], as a setting. `linked`: the sound of a picture. Returns the new
+/// choice.
+fn sound_speed_row(ui: &mut egui::Ui, current: Option<Option<Pitch>>, linked: bool) -> Option<Option<Pitch>> {
+    let mut chosen = None;
+    theme::name(ui, tr!("Sound")).on_hover_text(tr!("What is heard when the clip is slowed down, sped up, stopped or reversed"));
+    theme::combo("sound speed").selected_text(current.map_or("…", sound_speed_name)).show_ui(ui, |ui| {
+        for (mode, hint) in SOUND_SPEEDS.into_iter().filter(|(mode, _)| linked || mode.is_some()) {
+            if ui.selectable_label(current == Some(mode), sound_speed_name(mode)).on_hover_text(i18n::tr(hint)).clicked() {
+                chosen = Some(mode);
+            }
+        }
+    });
+    ui.end_row();
+    chosen
+}
+
+/// The same choice in the menu of the clips `ids`, for their sounds. `true`: done.
+pub(crate) fn sound_speed_menu(ui: &mut egui::Ui, st: &mut State, ids: &[rveg_engine::Id]) -> bool {
+    let p = &st.doc.project;
+    let mut sounds: Vec<_> = ids.iter().flat_map(|id| if edit::audio_event(p, *id).is_some() { vec![*id] } else { edit::linked_sounds(p, *id) }).collect();
+    sounds.sort();
+    sounds.dedup();
+    if sounds.is_empty() {
+        return false;
+    }
+    let linked = sounds.iter().filter_map(|id| edit::audio_event(p, *id)).any(|e| edit::linked_picture(p, e).is_some());
+    let current = sound_speed_of(p, &sounds);
+    let mut chosen = None;
+    ui.menu_button(tr!("Sound at another speed"), |ui| {
+        for (mode, hint) in SOUND_SPEEDS.into_iter().filter(|(mode, _)| linked || mode.is_some()) {
+            if ui.radio(current == Some(mode), sound_speed_name(mode)).on_hover_text(i18n::tr(hint)).clicked() {
+                chosen = Some(mode);
+            }
+        }
+    });
+    let Some(mode) = chosen else { return false };
+    st.doc.edit(n_("Sound at another speed"), |p| set_sound_speed(p, &sounds, mode));
+    true
+}
+
+/// The velocity envelope of a clip: made in one click, then point by point. `sound`: the pitch of
+/// an audio clip.
+fn velocity_editor(ui: &mut egui::Ui, velocity: &mut Option<Envelope<f64>>, sound: Option<&mut Pitch>, local: Time, rate: rveg_core::FrameRate) -> Changed {
+    let mut changed = None;
+    let Some(env) = velocity else {
+        ui.label(theme::note(match sound {
+            None => tr!("Speed up, slow down, freeze or reverse time in the event (−100% to 1000%)."),
+            Some(_) => tr!("Speed up, slow down, stop or reverse the sound (−100% to 1000%)."),
+        }));
+        theme::flow(ui, |ui| {
+            if ui.button(tr!("Add envelope")).clicked() {
+                *velocity = Some(Envelope::constant(1.0));
+                changed = Some(n_("Velocity envelope"));
+            }
+            if ui.button(tr!("Ramp 100 → 25%")).clicked() {
+                *velocity = Some(Envelope::ramp(local, 1.0, local + Time::from_seconds(0.5), 0.25, Curve::Smooth));
+                changed = Some(n_("Velocity envelope"));
+            }
+            match sound {
+                None => {
+                    if ui.button(tr!("Freeze frame")).clicked() {
+                        *velocity = Some(Envelope::constant(1.0).key(local, 1.0, Curve::Hold).key(local + rate.frame_duration(), 0.0, Curve::Linear));
+                        changed = Some(n_("Velocity envelope"));
+                    }
+                }
+                Some(pitch) => {
+                    if ui.button(tr!("Record stop")).on_hover_text(tr!("From the cursor, the sound slows down until it stops, its pitch with it")).clicked() {
+                        *velocity = Some(Envelope::ramp(local, 1.0, local + Time::from_seconds(0.9), 0.0, Curve::Linear));
+                        *pitch = Pitch::Tape;
+                        changed = Some(n_("Record stop"));
+                    }
+                }
+            }
+        });
+        return changed;
+    };
+    ui.label(theme::note(tr!("On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve.")));
+    let mut remove = None;
+    // A ramp on the beat has dozens of points: the list then waits to be asked for.
+    let n = env.keys().len();
+    let list = n <= 8 || theme::subfold(ui, "velocity points", &trn!("{n} point", "{n} points", n), false);
+    list.then(|| egui::Grid::new("velocite").num_columns(4).spacing([6.0, 4.0]).show(ui, |ui| {
+        let keys: Vec<Keyframe<f64>> = env.keys().to_vec();
+        for (i, k) in keys.iter().enumerate() {
+            ui.label(RichText::new(rate.timecode(k.time)).monospace().color(theme::DIM));
+            let mut pct = k.value * 100.0;
+            if ui.add(egui::DragValue::new(&mut pct).range(-100.0..=1000.0).speed(1.0).suffix(i18n::trc("unit suffix", "%")).fixed_decimals(0)).changed() {
+                env.move_key(i, k.time, pct / 100.0);
+                changed = Some(n_("Velocity"));
+            }
+            let mut c = k.curve;
+            if curve_combo(ui, &mut c, &format!("courbe_v{i}")) {
+                env.set_curve(i, c);
+                changed = Some(n_("Velocity"));
+            }
+            if keys.len() > 1 && theme::tool(ui, icons::CLOSE, tr!("Remove")).clicked() {
+                remove = Some(i);
+            }
+            ui.end_row();
+        }
+    }));
+    if let Some(i) = remove {
+        env.remove(i);
+        changed = Some(n_("Velocity"));
+    }
+    ui.horizontal(|ui| {
+        if ui.button(icons::with(icons::KEY, tr!("Point at cursor"))).clicked() {
+            edit::add_key_keeping_value(env, local);
+            changed = Some(n_("Velocity"));
+        }
+        if ui.button(tr!("Remove envelope")).clicked() {
+            changed = Some(n_("Remove velocity"));
+        }
+    });
+    if changed == Some(n_("Remove velocity")) {
+        *velocity = None;
+    }
+    changed
+}
+
+/// The playback rate of a clip, back to ×1 in one click. `true`: changed.
+fn rate_editor(ui: &mut egui::Ui, playback_rate: &mut f64) -> bool {
+    ui.horizontal(|ui| {
+        let mut changed = ui
+            .add(egui::DragValue::new(playback_rate).range(edit::MIN_RATE..=edit::MAX_RATE).speed(0.01).prefix("×").fixed_decimals(3))
+            .on_hover_text(tr!("Ctrl+drag the right edge of the event to change the playback rate too"))
+            .changed();
+        if (*playback_rate - 1.0).abs() > 1e-9 && ui.small_button("×1").clicked() {
+            *playback_rate = 1.0;
+            changed = true;
+        }
+        changed
+    })
+    .inner
+}
+
 fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Changed {
     let rt = st.rt.clone();
     let rate = st.doc.project.settings.frame_rate;
@@ -686,6 +855,9 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let cursor = st.cursor;
     let transition_length = st.library.length();
     let (beat, music) = (crate::rhythm::has_beat(&st.doc.project), crate::rhythm::music_name(st));
+    // The sounds of this picture, and what they do with its speed.
+    let linked = edit::linked_sounds(&st.doc.project, id);
+    let sounds = (!linked.is_empty()).then(|| sound_speed_of(&st.doc.project, &linked));
     let e = edit::video_event_mut(&mut st.doc.project, id)?;
     let local = (cursor - e.start).max(Time::ZERO).min(e.length);
 
@@ -699,15 +871,9 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             ui.label(rate.timecode(e.length));
             ui.end_row();
             theme::name(ui, tr!("Playback rate"));
-            ui.horizontal(|ui| {
-                if ui.add(egui::DragValue::new(&mut e.playback_rate).range(edit::MIN_RATE..=edit::MAX_RATE).speed(0.01).prefix("×").fixed_decimals(3)).on_hover_text(tr!("Ctrl+drag the right edge of the event to change the playback rate too")).changed() {
-                    changed = Some(n_("Playback rate"));
-                }
-                if (e.playback_rate - 1.0).abs() > 1e-9 && ui.small_button("×1").clicked() {
-                    e.playback_rate = 1.0;
-                    changed = Some(n_("Playback rate"));
-                }
-            });
+            if rate_editor(ui, &mut e.playback_rate) {
+                changed = Some(n_("Playback rate"));
+            }
             ui.end_row();
             theme::name(ui, tr!("Resample")).on_hover_text(tr!("When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"));
             theme::combo("resample").selected_text(resample_name(e.resample)).show_ui(ui, |ui| {
@@ -728,73 +894,16 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
 
     // ---- Velocity ----
     let velocity = e.velocity.as_ref().map(|v| trn!("{n} point", "{n} points", v.keys().len()));
+    let mut sound = None;
     if theme::fold(ui, "velocity", &icons::with(icons::SPEED, tr!("Velocity")), velocity.as_deref(), true) {
-        match &mut e.velocity {
-            None => {
-                ui.label(theme::note(tr!("Speed up, slow down, freeze or reverse time in the event (−100% to 1000%).")));
-                theme::flow(ui, |ui| {
-                    if ui.button(tr!("Add envelope")).clicked() {
-                        e.velocity = Some(Envelope::constant(1.0));
-                        changed = Some(n_("Velocity envelope"));
-                    }
-                    if ui.button(tr!("Ramp 100 → 25%")).clicked() {
-                        e.velocity = Some(Envelope::ramp(local, 1.0, local + Time::from_seconds(0.5), 0.25, Curve::Smooth));
-                        changed = Some(n_("Velocity envelope"));
-                    }
-                    if ui.button(tr!("Freeze frame")).clicked() {
-                        e.velocity = Some(Envelope::constant(1.0).key(local, 1.0, Curve::Hold).key(local + rate.frame_duration(), 0.0, Curve::Linear));
-                        changed = Some(n_("Velocity envelope"));
-                    }
-                });
-            }
-            Some(env) => {
-                ui.label(theme::note(tr!("On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve.")));
-                let mut remove = None;
-                // A ramp on the beat has dozens of points: the list then waits to be asked for.
-                let n = env.keys().len();
-                let list = n <= 8 || theme::subfold(ui, "velocity points", &trn!("{n} point", "{n} points", n), false);
-                list.then(|| egui::Grid::new("velocite").num_columns(4).spacing([6.0, 4.0]).show(ui, |ui| {
-                    let keys: Vec<Keyframe<f64>> = env.keys().to_vec();
-                    for (i, k) in keys.iter().enumerate() {
-                        ui.label(RichText::new(rate.timecode(k.time)).monospace().color(theme::DIM));
-                        let mut pct = k.value * 100.0;
-                        if ui.add(egui::DragValue::new(&mut pct).range(-100.0..=1000.0).speed(1.0).suffix(i18n::trc("unit suffix", "%")).fixed_decimals(0)).changed() {
-                            env.move_key(i, k.time, pct / 100.0);
-                            changed = Some(n_("Velocity"));
-                        }
-                        let mut c = k.curve;
-                        if curve_combo(ui, &mut c, &format!("courbe_v{i}")) {
-                            env.set_curve(i, c);
-                            changed = Some(n_("Velocity"));
-                        }
-                        if keys.len() > 1 && theme::tool(ui, icons::CLOSE, tr!("Remove")).clicked() {
-                            remove = Some(i);
-                        }
-                        ui.end_row();
-                    }
-                }));
-                if let Some(i) = remove {
-                    env.remove(i);
-                    changed = Some(n_("Velocity"));
-                }
-                ui.horizontal(|ui| {
-                    if ui.button(icons::with(icons::KEY, tr!("Point at cursor"))).clicked() {
-                        edit::add_key_keeping_value(env, local);
-                        changed = Some(n_("Velocity"));
-                    }
-                    if ui.button(tr!("Remove envelope")).clicked() {
-                        changed = Some(n_("Remove velocity"));
-                    }
-                });
-                if changed == Some(n_("Remove velocity")) {
-                    e.velocity = None;
-                }
-            }
+        changed = velocity_editor(ui, &mut e.velocity, None, local, rate).or(changed);
+        if let Some(current) = sounds.filter(|_| !e.at_own_speed()) {
+            grid(ui, "velocity sound", |ui| sound = sound_speed_row(ui, current, true));
         }
     }
     let mut ramp = None;
     if theme::fold(ui, "ramps", tr!("Ready-made ramps"), None, true) {
-        let (ask, c) = crate::rhythm::ramps_section(ui, &mut st.rhythm, e, beat, &music);
+        let (ask, c) = crate::rhythm::ramps_section(ui, &mut st.rhythm, id, e.velocity.as_ref(), Some(&mut e.resample), beat, &music);
         ramp = Some(ask);
         changed = c.or(changed);
     }
@@ -970,6 +1079,10 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
 
     // ---- Effects ----
     let open_fx = fx_section(ui, "event effects", tr!("Event FX"), &rt.registry, &e.fx);
+    if let Some(mode) = sound {
+        set_sound_speed(&mut st.doc.project, &linked, mode);
+        changed = Some(n_("Sound at another speed"));
+    }
     if let Some(c) = ramp.and_then(|ask| crate::rhythm::ramps_done(st, id, ask)) {
         changed = Some(c);
     }
@@ -1013,6 +1126,9 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     };
     let mut changed = None;
     let registry = st.rt.registry.clone();
+    let e = edit::audio_event(&st.doc.project, id)?;
+    let (local, picture) = ((st.cursor - e.start).max(Time::ZERO).min(e.length), edit::linked_picture(&st.doc.project, e));
+    let (mode, follows) = (sound_speed_of(&st.doc.project, &[id]), picture.filter(|_| e.follows));
     let e = edit::audio_event_mut(&mut st.doc.project, id)?;
     theme::title(ui, icons::SPEAKER, &media_name, tr!("Audio event"));
     theme::section(ui, tr!("Settings"));
@@ -1035,7 +1151,51 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     });
     let (media, fx) = (e.media, e.fx.clone());
     let effect = rveg_engine::sounds::is_effect(&st.doc.project, &st.rt, media);
+    let generated = st.doc.project.media_item(media).is_some_and(|m| matches!(m.source, MediaSource::AudioGenerator { .. }));
     let sound = if effect { sound_section(ui, st, id, media) } else { None };
+
+    // ---- Velocity ----
+    let e = edit::audio_event_mut(&mut st.doc.project, id)?;
+    let points = e.velocity.as_ref().filter(|_| follows.is_none()).map(|v| trn!("{n} point", "{n} points", v.keys().len()));
+    let mut select = None;
+    let mut chosen = None;
+    let mut ramp = None;
+    if theme::fold(ui, "velocity", &icons::with(icons::SPEED, tr!("Velocity")), points.as_deref(), !generated) {
+        grid(ui, "audio_speed", |ui| {
+            if follows.is_none() {
+                theme::name(ui, tr!("Playback rate"));
+                if rate_editor(ui, &mut e.playback_rate) {
+                    changed = Some(n_("Playback rate"));
+                }
+                ui.end_row();
+            }
+            chosen = sound_speed_row(ui, mode, picture.is_some());
+        });
+        match follows {
+            Some(picture) => {
+                ui.label(theme::note(tr!("It takes the speed of its picture, always in sync with it.")));
+                if ui.button(tr!("Select its picture")).clicked() {
+                    select = Some(picture);
+                }
+            }
+            None => {
+                changed = velocity_editor(ui, &mut e.velocity, Some(&mut e.pitch), local, rate).or(changed);
+                if theme::subfold(ui, "sound ramps", tr!("Ready-made ramps"), e.velocity.is_some()) {
+                    ramp = Some(crate::rhythm::ramps_section(ui, &mut st.rhythm, id, e.velocity.as_ref(), None, false, &None).0);
+                }
+            }
+        }
+    }
+    if let Some(mode) = chosen {
+        set_sound_speed(&mut st.doc.project, &[id], mode);
+        changed = Some(n_("Sound at another speed"));
+    }
+    if let Some(c) = ramp.and_then(|ask| crate::rhythm::ramps_done(st, id, ask)) {
+        changed = Some(c);
+    }
+    if let Some(picture) = select {
+        st.selection = vec![picture];
+    }
     let open_fx = fx_section(ui, "event effects", tr!("Effects"), &registry, &fx);
     if open_fx {
         st.fx_target = Some(FxTarget::AudioEvent(id));

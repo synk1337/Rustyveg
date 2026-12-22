@@ -9,7 +9,7 @@ use rveg_audio::AudioSource;
 use rveg_audio::sounds::moment;
 use rveg_core::{Time, tr};
 
-use crate::model::{AudioEvent, Fade, Id, MediaSource, Project};
+use crate::model::{AudioEvent, Fade, Id, MediaSource, Pitch, Project};
 use crate::runtime::Runtime;
 
 /// A file longer than this is not a sound effect (seconds).
@@ -55,7 +55,7 @@ pub fn is_effect(p: &Project, rt: &Runtime, media: Id) -> bool {
 
 /// Where the clip strikes, from its start, if it plays that moment of its media (`moment`).
 pub fn strike(e: &AudioEvent, moment: Time) -> Option<Time> {
-    let local = (moment - e.take_offset).scale(1.0 / e.playback_rate);
+    let local = e.locals_of(&[moment]).first()?.1;
     (local > Time::ZERO && local < e.length).then_some(local)
 }
 
@@ -83,6 +83,8 @@ pub fn place(p: &mut Project, rt: &Runtime, media: Id, shape: Shape, at: Time, w
     let id = p.new_id();
     let mut e = AudioEvent::new(id, media, start, end - start);
     e.take_offset = skipped;
+    // An effect played faster is higher, like the thing that makes it.
+    e.pitch = Pitch::Tape;
     if is_ambience(p, media) {
         let fade = AMBIENCE_FADE.min(e.length.scale(0.25));
         (e.fade_in, e.fade_out) = (Fade { length: fade, ..Default::default() }, Fade { length: fade, ..Default::default() });
@@ -111,6 +113,9 @@ fn refit_clip(e: &mut AudioEvent, old: Shape, new: Shape) {
     let (from, to) = (e.take_offset, e.source_time(e.length));
     // Whole, or missing only what would come before the start of the project.
     let whole = (from <= tolerance || e.start == Time::ZERO) && (to - old.length).max(old.length - to) <= tolerance;
+    if e.velocity.is_some() {
+        return;
+    }
     if !whole || e.group.is_some() {
         // A part of it: it stays where it is, within the new sound.
         let left = (new.length - e.take_offset).scale(1.0 / e.playback_rate);
@@ -249,6 +254,16 @@ mod tests {
         assert_eq!((e.start, strike(e, new.moment)), (Time::ZERO, Some(s(1.0))));
         replace(&mut p, c, impact, new, hit);
         assert_eq!(crate::edit::audio_event(&p, c).map(|e| (e.start, e.length)), Some((s(1.0), hit.length)));
+    }
+
+    #[test]
+    fn a_strike_follows_the_speed_of_the_clip() {
+        let mut e = AudioEvent::new(Id(1), Id(2), s(5.0), s(4.0));
+        assert_eq!(strike(&e, s(1.0)), Some(s(1.0)));
+        e.velocity = Some(rveg_core::Envelope::constant(0.5));
+        let at = strike(&e, s(1.0)).unwrap();
+        assert!((at.seconds() - 2.0).abs() < 1e-6);
+        assert_eq!(strike(&e, s(3.0)), None, "never reached");
     }
 
     #[test]
