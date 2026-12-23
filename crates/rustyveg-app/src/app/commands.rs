@@ -482,19 +482,7 @@ impl App {
             // ---- Tracks ---------------------------------------------------------------------
             Cmd::InsertAudioTrack | Cmd::InsertVideoTrack => {
                 let kind = if cmd == Cmd::InsertVideoTrack { Kind::Video } else { Kind::Audio };
-                let mut index = 0;
-                self.st.doc.edit(n_("Add track"), |p| match kind {
-                    Kind::Video => {
-                        index = p.video_tracks.len();
-                        p.add_video_track(&tr!("Video {n}", n = index + 1));
-                    }
-                    Kind::Audio => {
-                        index = p.audio_tracks.len();
-                        p.add_audio_track(&tr!("Audio {n}", n = index + 1));
-                    }
-                });
-                self.st.selected_track = Some((kind, index));
-                self.timeline.reveal_track(&self.st.doc.project, kind, index);
+                self.timeline.add_track(&mut self.st, kind);
             }
             Cmd::InsertAdjustment => self.insert_adjustment(),
             Cmd::InsertTitle => self.insert_title(),
@@ -546,6 +534,7 @@ impl App {
                 self.preview_until = Some(cursor + Time::from_seconds(CURSOR_PREVIEW));
             }
             Cmd::RamPreview => self.ram_preview(),
+            Cmd::ClearRamPreview => self.clear_ram_preview(),
         }
         // The moved cursor stays visible.
         if self.st.cursor != cursor && !self.playback.is_playing() {
@@ -1309,13 +1298,23 @@ impl App {
         self.preview_until = None;
         let first = rate.frame_at(from);
         let last = (rate.frame_at(to) - i64::from(rate.time_of_frame(rate.frame_at(to)) >= to)).max(first);
-        self.preview.build_ram(first, last, super::preview_step(rate, 1.0), crate::preview::ram_budget(self.updater.prefs().ram_mb));
+        self.preview.build_ram(first, last, super::preview_step(rate, 1.0), crate::preview::ram_budget(self.updater.prefs().ram_mb, self.preview.ram_status().map_or(0, |s| s.bytes)));
         self.ram_play = Some(RamPlay { from, to, region });
         self.st.set_cursor(from);
         if region {
             self.st.use_region();
         }
         self.ram_preview_status();
+    }
+
+    /// Ctrl+Shift+B: frees the memory of the RAM preview.
+    fn clear_ram_preview(&mut self) {
+        self.ram_play = None;
+        self.st.status = match self.preview.ram_status() {
+            Some(s) => tr!("RAM preview removed: {mb} MB freed", mb = s.bytes >> 20),
+            None => tr!("No RAM preview (Shift+B makes one)").into(),
+        };
+        self.preview.clear_ram();
     }
 
     /// State of the RAM preview computation in the status bar.
@@ -1329,9 +1328,8 @@ impl App {
     pub(super) fn ram_preview_poll(&mut self) {
         let Some(play) = self.ram_play else { return };
         let Some(s) = self.preview.ram_status() else {
-            // Project or quality changed during the computation: the preview is discarded.
+            // The project's frame rate has changed.
             self.ram_play = None;
-            self.st.status = tr!("RAM preview abandoned: the project changed").into();
             return;
         };
         if s.building {
@@ -1355,8 +1353,8 @@ impl App {
             self.preview_until = Some(until);
         }
         self.st.status = trn!(
-            "RAM preview ready: {n} frame, {mb} MB{note} · {playback} · any change to the project clears it",
-            "RAM preview ready: {n} frames, {mb} MB{note} · {playback} · any change to the project clears it",
+            "RAM preview ready: {n} frame, {mb} MB{note} · {playback}",
+            "RAM preview ready: {n} frames, {mb} MB{note} · {playback}",
             s.ready,
             mb = s.bytes >> 20,
             note = if s.full { tr!(" (memory full: shortened)") } else if !complete { tr!(" (stopped before the end)") } else { "" },

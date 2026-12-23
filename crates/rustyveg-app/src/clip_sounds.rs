@@ -219,7 +219,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rustyveg-sounds-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("match.mkv");
-        let ok = std::process::Command::new(&tools.ffmpeg)
+        let ok = rveg_media::command(&tools.ffmpeg)
             .args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=64x36:r=30:d=3", "-f", "lavfi", "-i", "anoisesrc=c=brown:a=0.4:d=3:r=48000:seed=1", "-f", "lavfi", "-i", "aevalsrc='0.3*sin(2*PI*600*t)*lt(mod(t,1),0.5)':s=48000:d=3"])
             .args(["-filter_complex", "[1:a]asplit[g][g2];[2:a]asplit[m][m2];[g2][m2]amix=inputs=2:normalize=0[all]", "-map", "0:v", "-map", "[all]", "-map", "[g]", "-map", "[m]"])
             .args(["-metadata:s:a:0", "title=Track1", "-metadata:s:a:1", "title=Game", "-metadata:s:a:2", "title=Mic", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"])

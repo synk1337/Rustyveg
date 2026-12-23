@@ -1943,8 +1943,21 @@ as they are, with the region looping. Allocated memory (View → RAM preview mem
 `preferences.txt`): automatic, half of the free memory (`GlobalMemoryStatusEx`) between 256 MB and
 16 GB, or chosen by half-gigabytes up to 90 % of the computer's memory; the menu shows the free
 memory, how many seconds of the project it holds at the preview quality, and warns when the choice
-is more than what is free. When it is full, the pass is shortened to the part ready in one piece
-from its start. The document revision number (key for the preview, the
+is more than what is free. A range that would not fit is shortened from the start. **It stays** until it
+is removed (Ctrl+Shift+B, View, or the menu of the region bar), replaced by another one, whose shared
+frames are kept, or until another project is opened. Each frame is kept with its *print*
+(`rveg_engine::frame_prints`, module `prints`): a number made of everything its picture depends on —
+format and quality, output bus, the tracks that show, the clips there at that instant, their fades and
+transitions, their media. After an edit the prints of the range are made again, without rendering
+anything (0.1 ms for ten seconds of a project of 2,000 clips): a frame whose print is the same is still
+good, the others are not shown any more and are computed again, after a second without an edit, a press
+or a move of the cursor; an undo makes them good at once. The print errs on the safe side (a keyframe
+moved in a clip makes the whole clip new), and `prints` takes the project, the tracks and the clips
+apart field by field, so that a new field does not compile until its place is decided there; the robot
+of `tests/robot.rs` checks after its edits that a frame of the same print has the same picture. What is
+tried for a moment (an effect hovered in the library, the before / after curtain) is shown over it and
+leaves it as it is. The bar of the region shows it as a green line: bright where the frames are in
+memory, faint where they are still to compute; its tooltip says how much it holds. The document revision number (key for the preview, the
 runtime and the autosave) comes from a global counter: two documents never share one, so a new
 project no longer shows the frames of the previous one. **Dragging from Explorer** (module
 `file_drop`): during an OLE drag, Windows does not send the mouse position to the window; it is read
@@ -1955,7 +1968,13 @@ dragged from the panel; a new project then offers to match its settings to the f
 own type; a video above the first one, too; the track exists once the mouse is released. While its
 track changes, the clip holds on to the moment it was at, even with snapping off: its old place stays
 outlined, two lines link it to the new one, and it only lets go 28 pixels to the side, or with Shift.
-The tracks scroll when the mouse goes past their edges.
+The tracks scroll when the mouse goes past their edges, with a clip, a rectangle of selection, or media
+brought from a panel or from File Explorer.
+**Tracks out of sight.** As soon as they do not all fit, a bar at the right scrolls them, like the one
+of the time below: its thumb shows the part in sight, and a press beside it brings it there. So do the
+wheel over the track headers or over that bar, Ctrl + wheel anywhere, and the middle button held, which
+moves the view both ways. The wheel alone zooms, as in Vegas; tilted, it goes sideways. A track that is
+added comes into sight.
 **Ripple editing** (Ctrl+L, `*_ripple` functions of `edit`, tested): deleting closes the gap without
 pulling anything that comes before it, trimming an edge or moving pulls what follows along (a
 trimmed start keeps the event in place), dropping media inserts it, splitting whatever straddles it;

@@ -12,7 +12,6 @@
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -32,7 +31,7 @@ use rveg_engine::*;
 use rveg_video::blend::BlendMode;
 use rveg_video::color::{Grade, Hdr, HdrTransfer, Wheel};
 use rveg_video::pancrop::Bars;
-use rveg_video::{CropRect, PanCrop};
+use rveg_video::{CropRect, Frame, PanCrop};
 
 /// Numbers drawn from a seed (SplitMix64).
 struct Dice(u64);
@@ -70,6 +69,8 @@ struct Journal {
     last: Mutex<VecDeque<String>>,
     steps: AtomicU64,
     seed: AtomicU64,
+    /// Pictures whose print had not changed, and rightly so.
+    same: AtomicU64,
     /// Nothing more to do.
     over: AtomicBool,
 }
@@ -100,14 +101,20 @@ struct Robot<'a> {
     own: Option<OwnMove>,
     curve: Option<SpeedCurve>,
     sound: AudioRenderer,
+    /// Draws what [`Robot::watch`] looks at: the edits of a seed do not depend on it.
+    eye: Dice,
+    watched: Option<Watched>,
 }
+
+/// A frame as it was: its number, the quality, its print and its picture.
+type Watched = (i64, Quality, u64, Frame);
 
 impl Robot<'_> {
     fn new<'a>(seed: u64, journal: &'a Journal, files: &'a [PathBuf], folder: &Path) -> Robot<'a> {
         let mut dice = Dice(seed);
         let project = if dice.once_in(3) { demo::build() } else { Project::new(ProjectSettings { width: 320, height: 180, ..Default::default() }) };
         let rt = Runtime::for_project(&project);
-        let mut robot = Robot { dice, doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, own: None, curve: None, sound: AudioRenderer::new() };
+        let mut robot = Robot { dice, doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, own: None, curve: None, sound: AudioRenderer::new(), eye: Dice(!seed), watched: None };
         let _ = std::fs::create_dir_all(&robot.folder);
         for _ in 0..4 {
             robot.new_media();
@@ -119,6 +126,7 @@ impl Robot<'_> {
     fn take(&mut self, project: Project) {
         self.rt = Runtime::for_project(&project);
         self.sound = AudioRenderer::new();
+        self.watched = None;
         self.doc = Document::new(project);
     }
 
@@ -834,6 +842,32 @@ impl Robot<'_> {
         assert_eq!(wrong, 0, "pixels that are no numbers");
     }
 
+    /// A frame whose print has not changed since the last time has the same picture; from time to
+    /// time, another frame.
+    fn watch(&mut self) {
+        let p = &self.doc.project;
+        let print = |index: i64, q: Quality| frame_prints(p, &self.rt, q, index, 1, 1)[0];
+        let again = self.watched.take().filter(|_| !self.eye.once_in(8));
+        let (index, q) = match again {
+            Some((index, q, before, picture)) if print(index, q) == before => {
+                self.journal.note(format!("frame {index} should be the same, {q:?}"));
+                let now = render_frame(p, &self.rt, index, q);
+                assert!(now == picture, "frame {index} has changed, its print has not ({q:?})");
+                self.watched = Some((index, q, before, picture));
+                self.journal.same.fetch_add(1, Ordering::Relaxed);
+                return;
+            }
+            Some((index, q, ..)) => (index, q),
+            None => {
+                let t = self.eye.between(0.0, p.duration().seconds());
+                let q = Quality { motion_blur: self.eye.once_in(3), ..Quality::preview((60.0 / p.settings.height.max(1) as f32).min(1.0)) };
+                (p.settings.frame_rate.frame_at(Time::from_seconds(t)), q)
+            }
+        };
+        self.journal.note(format!("watch frame {index}, {q:?}"));
+        self.watched = Some((index, q, print(index, q), render_frame(p, &self.rt, index, q)));
+    }
+
     fn listen(&mut self) {
         let s = &self.doc.project.settings;
         let mut at = (self.dice.between(-0.2, self.doc.project.duration().seconds() + 0.5) * f64::from(s.sample_rate)) as i64;
@@ -938,6 +972,9 @@ fn session(seed: u64, steps: usize, until: Option<Instant>, journal: &Journal, f
         robot.step();
         robot.shorten();
         robot.check("after this");
+        if n % 4 == 3 {
+            robot.watch();
+        }
         if n % 10 == 9 {
             robot.look();
             robot.listen();
@@ -1049,7 +1086,7 @@ fn files(folder: &Path) -> Vec<PathBuf> {
     let _ = std::fs::create_dir_all(folder);
     let make = |name: &str, args: &[&str]| {
         let path = folder.join(name);
-        let ok = Command::new(&tools.ffmpeg).args(["-v", "error", "-y"]).args(args).arg(&path).status().is_ok_and(|s| s.success());
+        let ok = rveg_media::command(&tools.ffmpeg).args(["-v", "error", "-y"]).args(args).arg(&path).status().is_ok_and(|s| s.success());
         ok.then_some(path)
     };
     [
@@ -1127,6 +1164,7 @@ fn bench(name: &str, usual: usize, session: Session) {
     });
     let _ = std::fs::remove_dir_all(&folder);
     let failures = failures.into_inner().unwrap();
-    println!("{name}: {} operations, {} sessions", total.load(Ordering::Relaxed), next.load(Ordering::Relaxed).min(sessions));
+    let same: u64 = journals.iter().map(|j| j.same.load(Ordering::Relaxed)).sum();
+    println!("{name}: {} operations, {same} pictures found the same, {} sessions", total.load(Ordering::Relaxed), next.load(Ordering::Relaxed).min(sessions));
     assert!(failures.is_empty(), "{} failures\n{}", failures.len(), failures.join("\n"));
 }

@@ -47,6 +47,7 @@ use eframe::egui::{self, Align2, Color32, CursorIcon, Pos2, Rect, Sense, Stroke,
 use crate::app::{FxTarget, Payload, State};
 use crate::dock::Tab;
 use crate::file_drop::FileDrag;
+use crate::keys::{self, Cmd};
 use crate::thumbs::Thumbs;
 use crate::tools::{self, Glyph, Mode, Tool};
 use crate::{icons, theme, transition_ui};
@@ -58,7 +59,7 @@ pub(crate) use volume::LOUDEST as LOUDEST_CLIP;
 const HEADER_W: f32 = 176.0;
 const RULER_H: f32 = 28.0;
 /// Render region band, above the ruler.
-const REGION_H: f32 = 14.0;
+const REGION_H: f32 = 17.0;
 /// Distance (px) at which the mouse "grabs" the playhead.
 const CURSOR_GRAB: f32 = 5.0;
 const VIDEO_H: f32 = 76.0;
@@ -78,6 +79,12 @@ const CUT_GRAB: f32 = 14.0;
 const SCROLLBAR_H: f32 = 12.0;
 /// Band at the bottom: the edit tools (under the headers) and the scroll bar.
 const BOTTOM_H: f32 = 24.0;
+/// Bar at the right that scrolls the tracks, when they do not all fit.
+const TRACKS_BAR_W: f32 = 16.0;
+/// Room kept below the last track, to drop a clip there.
+const BELOW_TRACKS: f32 = 40.0;
+/// What a notch of the wheel scrolls the tracks by: most of one.
+const TRACKS_NOTCH: f32 = 60.0;
 
 pub(crate) const BG: Color32 = theme::TABS_BG;
 pub(crate) const LANE_A: Color32 = Color32::from_rgb(33, 35, 41);
@@ -232,29 +239,13 @@ enum TrackChange {
     Delete(Kind, usize),
 }
 
-fn apply_track_change(st: &mut State, change: TrackChange) {
-    match change {
-        TrackChange::Add(Kind::Video) => {
-            st.doc.edit(n_("Add track"), |p| {
-                let n = p.video_tracks.len() + 1;
-                p.add_video_track(&tr!("Video {n}", n = n));
-            });
-        }
-        TrackChange::Add(Kind::Audio) => {
-            st.doc.edit(n_("Add track"), |p| {
-                let n = p.audio_tracks.len() + 1;
-                p.add_audio_track(&tr!("Audio {n}", n = n));
-            });
-        }
-        TrackChange::Delete(kind, track) => {
-            st.doc.edit(n_("Delete track"), |p| match kind {
-                Kind::Video => drop(p.video_tracks.remove(track)),
-                Kind::Audio => drop(p.audio_tracks.remove(track)),
-            });
-            st.selected_track = None;
-            st.selection.clear();
-        }
-    }
+fn delete_track(st: &mut State, kind: Kind, track: usize) {
+    st.doc.edit(n_("Delete track"), |p| match kind {
+        Kind::Video => drop(p.video_tracks.remove(track)),
+        Kind::Audio => drop(p.audio_tracks.remove(track)),
+    });
+    st.selected_track = None;
+    st.selection.clear();
 }
 
 /// Transition under the mouse: a right-click inside it offers its curve.
@@ -359,6 +350,14 @@ fn volume_or_body(zone: Zone, tool: Tool, mode: Mode, m: egui::Modifiers) -> Zon
     if line && taken { Zone::Body } else { zone }
 }
 
+/// The thumb of a bar `along` pixels long, for `view` pixels in sight and `hidden` more, scrolled by
+/// `scroll`: where it starts, and its length.
+fn thumb(along: f32, view: f32, hidden: f32, scroll: f32) -> (f32, f32) {
+    let along = along.max(0.0);
+    let length = (along * view.max(0.0) / (view.max(0.0) + hidden).max(1.0)).max(24.0).min(along);
+    ((along - length) * (scroll / hidden.max(1.0)).clamp(0.0, 1.0), length)
+}
+
 /// The type and the number of the track at height `y`.
 fn row_under(rows: &[Row], y: f32) -> Option<(Kind, usize)> {
     rows.iter().find(|r| y >= r.top && y < r.top + r.height).map(|r| (r.kind, r.track))
@@ -461,7 +460,7 @@ struct EnvPoint {
 enum Drag {
     None,
     Scrub,
-    Pan { scroll0: f64, x0: f32 },
+    Pan { scroll0: (f64, f32), from: Pos2 },
     /// The events `ids` move, `anchor` grabbed at `t0` (s) on the track `from`.
     Move { ids: Vec<Id>, anchor: Id, t0: f64, from: Option<(Kind, usize)> },
     /// Trim (`stretch`: time stretch); `ripple`: a ripple mode that replaces the current one.
@@ -499,6 +498,8 @@ enum Drag {
     /// The length of the entrance or exit animation `index` of event `id`.
     Motion { id: Id, index: usize, out: bool },
     ScrollBar { scroll0: f64, x0: f32, secs_per_px: f64 },
+    /// `grab`: where the thumb of the bar of the tracks is held, from its top.
+    TracksBar { grab: f32 },
     /// Drawing the render region (or moving one of its ends): the other end stays fixed.
     Region { anchor: Time },
     /// Moving the whole region.
@@ -1102,9 +1103,13 @@ impl Timeline {
 
     pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State) {
         let full = ui.available_rect_before_wrap();
-        let (rect, resp) = ui.allocate_exact_size(full.size(), Sense::click_and_drag());
-        let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 0.0, BG);
+        let (full, resp) = ui.allocate_exact_size(full.size(), Sense::click_and_drag());
+        let painter = ui.painter_at(full);
+        painter.rect_filled(full, 0.0, BG);
+        // The bar of the tracks is there as soon as some are out of sight.
+        let rows_height: f32 = self.rows(&st.doc.project, 0.0).iter().map(|r| r.height).sum();
+        let hidden = (rows_height + BELOW_TRACKS - (full.height() - REGION_H - RULER_H - BOTTOM_H)).max(0.0);
+        let rect = if hidden > 0.0 { full.with_max_x(full.right() - TRACKS_BAR_W) } else { full };
         let lane_left = rect.left() + HEADER_W;
         self.lanes_width = (rect.right() - lane_left).max(50.0);
         let region_bar = Rect::from_min_max(pos2(lane_left, rect.top()), pos2(rect.right(), rect.top() + REGION_H));
@@ -1114,18 +1119,17 @@ impl Timeline {
         let rate = st.doc.project.settings.frame_rate;
 
         // ---- Wheel ------------------------------------------------------------------------
-        if let Some(hover) = resp.hover_pos() {
+        // Wherever the mouse is in the timeline: buttons, bars, and with media in hand too.
+        if let Some(hover) = ui.input(|i| i.pointer.latest_pos()).filter(|_| ui.rect_contains_pointer(full)) {
             let events = ui.input(|i| i.events.clone());
             for ev in events {
                 if let egui::Event::MouseWheel { unit, delta, modifiers, .. } = ev {
-                    let d = match unit {
-                        egui::MouseWheelUnit::Point => delta.y / 60.0,
-                        egui::MouseWheelUnit::Line => delta.y,
-                        egui::MouseWheelUnit::Page => delta.y * 8.0,
-                    } + match unit {
-                        egui::MouseWheelUnit::Point => delta.x / 60.0,
-                        _ => delta.x,
+                    let notches = match unit {
+                        egui::MouseWheelUnit::Point => delta / 60.0,
+                        egui::MouseWheelUnit::Line => delta,
+                        egui::MouseWheelUnit::Page => delta * 8.0,
                     };
+                    let d = notches.x + notches.y;
                     // Like Vegas: Ctrl = tracks, Shift = scrolling, Ctrl + Shift = cursor (or edge
                     // in keyboard trimming) in small steps, with Alt frame by frame.
                     let ctrl = modifiers.ctrl || modifiers.command;
@@ -1139,13 +1143,15 @@ impl Timeline {
                             let step = if modifiers.alt { frame } else { (5.0 * self.pixel()).max(frame) };
                             st.set_cursor(snap_to_frame(Time::from_seconds((secs(st.cursor) + step * notches).max(0.0)), rate));
                         }
-                    } else if ctrl || hover.x < lane_left {
-                        self.scroll_y -= d * 30.0;
-                    } else if modifiers.shift {
+                    } else if ctrl || hover.x < lane_left || hover.x > rect.right() {
+                        self.scroll_y -= d * TRACKS_NOTCH;
+                    } else if modifiers.shift || hover.y > tracks_area.bottom() {
                         self.scroll -= d as f64 * 80.0 / self.px_per_sec as f64;
                     } else {
                         let around = self.t_of(lane_left, hover.x);
-                        self.zoom(1.2f32.powf(d), Some(around));
+                        self.zoom(1.2f32.powf(notches.y), Some(around));
+                        // A wheel that tilts, two fingers sideways.
+                        self.scroll -= notches.x as f64 * 80.0 / self.px_per_sec as f64;
                     }
                 }
             }
@@ -1162,8 +1168,12 @@ impl Timeline {
         if let Some(track) = st.sounds.placed.take() {
             self.reveal_track(&st.doc.project, Kind::Audio, track);
         }
-        let rows_height: f32 = self.rows(&st.doc.project, 0.0).iter().map(|r| r.height).sum();
-        self.scroll_y = self.scroll_y.clamp(0.0, (rows_height - tracks_area.height() + 40.0).max(0.0));
+        // Media, a sound or files brought over the ruler or under the tracks: they scroll too.
+        let brought = resp.dnd_hover_payload::<Payload>().and_then(|_| ui.ctx().pointer_hover_pos()).or(self.file_drag.as_ref().and_then(|d| d.pos));
+        if let Some(p) = brought.filter(|p| rect.contains(*p) && p.x >= lane_left) {
+            self.autoscroll_tracks(ui, lanes, p);
+        }
+        self.scroll_y = self.scroll_y.clamp(0.0, hidden);
         let rows = self.rows(&st.doc.project, tracks_area.top());
 
         // ---- Track background and headers ---------------------------------------------------
@@ -1264,6 +1274,11 @@ impl Timeline {
 
         // ---- Scroll bar, and the edit tools under the headers ----------------------------------
         self.scrollbar(ui, st, &painter, Rect::from_min_max(pos2(lane_left, rect.bottom() - BOTTOM_H), rect.max));
+        if hidden > 0.0 {
+            self.tracks_bar(ui, &painter, Rect::from_min_max(pos2(rect.right(), full.top()), full.max), tracks_area.y_range(), hidden);
+        } else if matches!(self.drag, Drag::TracksBar { .. }) {
+            self.drag = Drag::None;
+        }
         let tool_bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - BOTTOM_H), pos2(lane_left - 1.0, rect.bottom()));
         painter.rect_filled(tool_bar, 0.0, HEADER_BG);
         painter.rect_filled(Rect::from_min_size(tool_bar.min, vec2(tool_bar.width(), 1.0)), 0.0, theme::BG);
@@ -1340,6 +1355,9 @@ impl Timeline {
         // Adding and removing wait for the end of the loop: each row designates its track by its
         // index, which a removal would shift for the following rows.
         let mut change: Option<TrackChange> = None;
+        // The part of a header that is out of sight does not take clicks from the ruler or the tools.
+        let clip = ui.clip_rect();
+        ui.set_clip_rect(clip.intersect(area));
         for row in rows {
             let r = Rect::from_min_max(pos2(left, row.top), pos2(left + HEADER_W - 1.0, row.top + row.height - 1.0));
             if r.bottom() < area.top() || r.top() > area.bottom() {
@@ -1513,9 +1531,30 @@ impl Timeline {
                 toggle_linked_balance(st, &linked);
             }
         }
-        let Some(change) = change else { return false };
-        apply_track_change(st, change);
+        ui.set_clip_rect(clip);
+        match change {
+            Some(TrackChange::Add(kind)) => self.add_track(st, kind),
+            Some(TrackChange::Delete(kind, track)) => delete_track(st, kind, track),
+            None => return false,
+        }
         true
+    }
+
+    /// A new track after the others of its type, selected and in sight.
+    pub fn add_track(&mut self, st: &mut State, kind: Kind) {
+        let mut index = 0;
+        st.doc.edit(n_("Add track"), |p| match kind {
+            Kind::Video => {
+                index = p.video_tracks.len();
+                p.add_video_track(&tr!("Video {n}", n = index + 1));
+            }
+            Kind::Audio => {
+                index = p.audio_tracks.len();
+                p.add_audio_track(&tr!("Audio {n}", n = index + 1));
+            }
+        });
+        st.selected_track = Some((kind, index));
+        self.reveal_track(&st.doc.project, kind, index);
     }
 
     /// Time of a region end: snapped (cursor, markers, event edges), then to the frame.
@@ -1546,6 +1585,16 @@ impl Timeline {
     fn paint_region(&self, painter: &egui::Painter, st: &State, lane_left: f32, bar: Rect, below: Rect, pointer: Option<Pos2>) {
         painter.rect_filled(bar, 0.0, theme::TABS_BG);
         let p = painter.with_clip_rect(bar);
+        self.paint_region_band(painter, st, lane_left, bar, below, pointer);
+        // The RAM preview, over it: what is in memory, and fainter what is still to compute.
+        for (from, to, right) in st.ram.iter().flat_map(|r| &r.spans) {
+            let x = self.x_of(lane_left, secs(*from))..=self.x_of(lane_left, secs(*to));
+            p.rect_filled(Rect::from_x_y_ranges(x, ram_strip(bar)), 0.0, if *right { theme::GOOD } else { theme::GOOD.gamma_multiply(0.3) });
+        }
+    }
+
+    fn paint_region_band(&self, painter: &egui::Painter, st: &State, lane_left: f32, bar: Rect, below: Rect, pointer: Option<Pos2>) {
+        let p = painter.with_clip_rect(bar);
         let Some((a, b)) = st.region else {
             p.text(pos2(bar.left() + 8.0, bar.center().y), Align2::LEFT_CENTER, tr!("Render region: drag here, or in an empty area of the tracks"), theme::font(theme::TINY), theme::FAINT);
             return;
@@ -1556,7 +1605,9 @@ impl Timeline {
         for x in [xa, xb] {
             v.vline(x, below.y_range(), Stroke::new(1.0, Color32::from_rgba_unmultiplied(90, 190, 255, 150)));
         }
-        let band = Rect::from_x_y_ranges(xa..=xb, (bar.top() + 2.0)..=(bar.bottom() - 2.0));
+        // The RAM preview has its line beneath.
+        let bottom = if st.ram.is_some() { ram_strip(bar).min - 1.0 } else { bar.bottom() - 2.0 };
+        let band = Rect::from_x_y_ranges(xa..=xb, (bar.top() + 1.0)..=bottom);
         let inside = pointer.is_some_and(|q| bar.contains(q) && matches!(self.region_zone(lane_left, st.region, q.x), RegionZone::Inside));
         p.rect_filled(band, 3.0, Color32::from_rgba_unmultiplied(90, 190, 255, if inside { 170 } else { 125 }));
         let rate = st.doc.project.settings.frame_rate;
@@ -1565,11 +1616,11 @@ impl Timeline {
         let text = if st.region_play { icons::with(icons::PLAY, rate.timecode(b - a)) } else { rate.timecode(b - a) };
         let galley = painter.layout_no_wrap(text, theme::digits(theme::TINY), theme::FIELD);
         if galley.size().x + 24.0 < xb - xa {
-            p.galley(pos2((xa + xb - galley.size().x) / 2.0, bar.center().y - galley.size().y / 2.0), galley, theme::FIELD);
+            p.galley(pos2((xa + xb - galley.size().x) / 2.0, band.center().y - galley.size().y / 2.0), galley, theme::FIELD);
         }
         for x in [xa, xb] {
             let hot = pointer.is_some_and(|q| bar.expand(2.0).contains(q) && (q.x - x).abs() <= 7.0);
-            let c = pos2(x, bar.center().y);
+            let c = pos2(x, band.center().y);
             p.circle_filled(c, if hot { 6.0 } else { 4.5 }, if hot { Color32::WHITE } else { Color32::from_rgb(214, 238, 255) });
             p.circle_stroke(c, if hot { 6.0 } else { 4.5 }, Stroke::new(1.5, REGION));
         }
@@ -2161,6 +2212,34 @@ impl Timeline {
         }
     }
 
+    /// The bar at the right of the tracks: its thumb, beside them (`along`), shows which ones are in
+    /// sight; `hidden`: how far they scroll.
+    fn tracks_bar(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, bar: Rect, along: egui::Rangef, hidden: f32) {
+        painter.rect_filled(bar, 0.0, theme::TABS_BG);
+        theme::vline(painter, bar.left(), bar.y_range(), 1.0, theme::BG);
+        let along = along.shrink(2.0);
+        let (top, height) = thumb(along.span(), self.view_h, hidden, self.scroll_y);
+        let resp = ui.interact(bar, ui.scope_id().with("tracks bar"), Sense::click_and_drag()).on_hover_text(tr!("Drag: scroll the tracks (or Ctrl + wheel, or the wheel over their headers)"));
+        let held = resp.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down());
+        if let Some(p) = resp.interact_pointer_pos().filter(|_| held) {
+            let y = p.y - along.min;
+            let grab = match self.drag {
+                Drag::TracksBar { grab } => grab,
+                // Beside the thumb: it comes under the mouse.
+                _ if (top..=top + height).contains(&y) => y - top,
+                _ => height / 2.0,
+            };
+            self.drag = Drag::TracksBar { grab };
+            self.scroll_y = (hidden * (y - grab) / (along.span() - height).max(1.0)).clamp(0.0, hidden);
+            ui.ctx().request_repaint();
+        } else if matches!(self.drag, Drag::TracksBar { .. }) {
+            self.drag = Drag::None;
+        }
+        let (top, height) = thumb(along.span(), self.view_h, hidden, self.scroll_y);
+        let shape = Rect::from_min_size(pos2(bar.center().x - 4.5, along.min + top), vec2(10.0, height));
+        painter.rect_filled(shape, 4.0, if resp.hovered() || held { theme::DIM } else { theme::PRESSED });
+    }
+
     fn drop_payload(&mut self, st: &mut State, rows: &[Row], lane_left: f32, p: Pos2, snapping: bool, payload: &Payload) {
         let spot = self.spot_at(st, rows, lane_left, p, snapping && matches!(payload, Payload::Media(_)));
         let t = spot.at;
@@ -2247,6 +2326,11 @@ impl Timeline {
                 (RegionZone::Edge(_), _) => ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal),
                 (RegionZone::Inside, Drag::None) => ui.ctx().set_cursor_icon(CursorIcon::Grab),
                 _ => {}
+            }
+            // Over the green strip of the RAM preview: what it holds.
+            let t = Time::from_seconds(self.t_of(lane_left, p.x));
+            if let Some(ram) = st.ram.as_ref().filter(|r| p.y >= ram_strip(region_bar).min - 1.0 && r.spans.iter().any(|(a, b, _)| *a <= t && t < *b)) {
+                resp.clone().on_hover_text_at_pointer(crate::app::about_ram(&ram.status));
             }
         }
         if matches!(self.drag, Drag::RegionMove { .. }) {
@@ -2582,17 +2666,11 @@ impl Timeline {
             (Some(id), None, None) => event_menu(ui, st, id),
             (None, None, None) => {
                 if ui.button(tr!("Add video track")).clicked() {
-                    st.doc.edit(n_("Add track"), |p| {
-                        let n = p.video_tracks.len() + 1;
-                        p.add_video_track(&tr!("Video {n}", n = n));
-                    });
+                    self.add_track(st, Kind::Video);
                     ui.close();
                 }
                 if ui.button(tr!("Add audio track")).clicked() {
-                    st.doc.edit(n_("Add track"), |p| {
-                        let n = p.audio_tracks.len() + 1;
-                        p.add_audio_track(&tr!("Audio {n}", n = n));
-                    });
+                    self.add_track(st, Kind::Audio);
                     ui.close();
                 }
             }
@@ -2600,7 +2678,7 @@ impl Timeline {
 
         // Start of a drag.
         if resp.drag_started_by(egui::PointerButton::Middle) {
-            self.drag = Drag::Pan { scroll0: self.scroll, x0: resp.interact_pointer_pos().map_or(0.0, |p| p.x) };
+            self.drag = Drag::Pan { scroll0: (self.scroll, self.scroll_y), from: resp.interact_pointer_pos().unwrap_or_default() };
         } else if resp.drag_started_by(egui::PointerButton::Primary) {
             let origin = ui.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos());
             if let Some(p) = origin {
@@ -2754,7 +2832,11 @@ impl Timeline {
                     st.region = Some((a, a + len));
                 }
                 Drag::Scrub => st.set_cursor(snap_to_frame(Time::from_seconds(t_ptr.max(0.0)), rate)),
-                Drag::Pan { scroll0, x0 } => self.scroll = scroll0 - (p.x - x0) as f64 / self.px_per_sec as f64,
+                Drag::Pan { scroll0, from } => {
+                    self.scroll = scroll0.0 - (p.x - from.x) as f64 / self.px_per_sec as f64;
+                    self.scroll_y = scroll0.1 - (p.y - from.y);
+                    ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+                }
                 Drag::Move { ids, anchor, t0, from } => {
                     let base = st.doc.baseline().clone();
                     // The tracks as they were: those the move makes do not count.
@@ -3080,7 +3162,7 @@ impl Timeline {
                     }
                     st.set_live_project(project);
                 }
-                Drag::None | Drag::ScrollBar { .. } | Drag::Rect { .. } => {}
+                Drag::None | Drag::ScrollBar { .. } | Drag::TracksBar { .. } | Drag::Rect { .. } => {}
             }
         }
         if resp.drag_stopped() && !matches!(self.drag, Drag::Rect { .. }) {
@@ -3159,7 +3241,7 @@ impl Timeline {
         if d > 0.0 || d < 0.0 && self.scroll_y > 0.0 {
             let dt = ui.input(|i| i.stable_dt).clamp(0.001, 0.05);
             // Its end is set when the tracks are laid out.
-            self.scroll_y = (self.scroll_y + (d * 8.0).clamp(-1200.0, 1200.0) * dt).max(0.0);
+            self.scroll_y = (self.scroll_y + (d.signum() * 120.0 + d * 14.0).clamp(-1600.0, 1600.0) * dt).max(0.0);
             ui.ctx().request_repaint();
         }
     }
@@ -3230,6 +3312,9 @@ impl Timeline {
         let (events, points) = (events.clone(), points.clone());
         let Some(p) = pos else { return };
         self.autoscroll(ui, lanes, p);
+        if axis != Axis::Time {
+            self.autoscroll_tracks(ui, lanes, p);
+        }
         // What it covers: a time range (s) and a height on the screen.
         let t1 = self.t_of(lane_left, p.x);
         let (ta, tb) = if axis == Axis::Tracks { (f64::NEG_INFINITY, f64::INFINITY) } else { (t0.min(t1), t0.max(t1)) };
@@ -3416,6 +3501,19 @@ fn region_menu(ui: &mut egui::Ui, st: &mut State) {
         st.region = None;
         ui.close();
     }
+    ui.separator();
+    let entry = |name: &str, cmd| egui::Button::new(crate::theme::entry(&format!("{name}\t{}", keys::key_of(cmd))));
+    for (name, cmd, on) in [(tr!("RAM preview"), Cmd::RamPreview, d > Time::ZERO), (tr!("Remove the RAM preview"), Cmd::ClearRamPreview, st.ram.is_some())] {
+        if ui.add_enabled(on, entry(name, cmd)).clicked() {
+            st.asked = Some(cmd);
+            ui.close();
+        }
+    }
+}
+
+/// Where the RAM preview shows in the bar of the region: along its bottom.
+fn ram_strip(bar: Rect) -> egui::Rangef {
+    egui::Rangef::new(bar.bottom() - 4.0, bar.bottom() - 1.0)
 }
 
 /// Curves offered for a fade or a transition (hold makes no sense here), with their effect
@@ -4618,6 +4716,16 @@ mod tests {
         // Below them all, a new one; above the first pictures too, a little further than their edge.
         assert_eq!([aimed(Kind::Video, 300.0), aimed(Kind::Audio, 300.0)], [Some(2), Some(1)]);
         assert_eq!([aimed(Kind::Video, 95.0), aimed(Kind::Video, 80.0)], [Some(0), Some(-1)]);
+    }
+
+    #[test]
+    fn the_bar_of_the_tracks_shows_the_part_in_sight() {
+        // A third in sight: at the top, in the middle, at the bottom.
+        assert_eq!([0.0, 300.0, 600.0].map(|s| thumb(300.0, 300.0, 600.0, s)), [(0.0, 100.0), (100.0, 100.0), (200.0, 100.0)]);
+        // A hundred tracks: still wide enough to be held, and it reaches the end.
+        assert_eq!(thumb(300.0, 300.0, 6000.0, 6000.0), (276.0, 24.0));
+        // A timeline that has no height left.
+        assert_eq!((thumb(10.0, 10.0, 500.0, 80.0), thumb(-5.0, -5.0, 500.0, 0.0)), ((0.0, 10.0), (0.0, 0.0)));
     }
 
     #[test]

@@ -625,7 +625,7 @@ mod tests {
         let Some(tools) = rveg_media::tools() else { return };
         let dir = Folder::new("made");
         let film = dir.0.join("film.mp4");
-        let ok = std::process::Command::new(&tools.ffmpeg)
+        let ok = rveg_media::command(&tools.ffmpeg)
             .args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=120:d=0.5", "-c:v", "libx264", "-pix_fmt", "yuv420p"])
             .arg(&film)
             .status()

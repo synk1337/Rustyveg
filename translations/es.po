@@ -453,7 +453,7 @@ msgstr "Añadir a la cola"
 msgid "Add to this group"
 msgstr "Añadir a este grupo"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline.rs
 msgid "Add track"
 msgstr "Añadir pista"
 
@@ -2387,6 +2387,10 @@ msgstr "Negros aplastados"
 msgid "Crystals"
 msgstr "Cristales"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Ctrl + Shift: cursor (or edge in keyboard trimming), with Alt as well: frame by frame   ·   scroll bar: double-click = whole project"
+msgstr "Ctrl + Mayús: cursor (o borde en el recorte con el teclado), con Alt además: fotograma a fotograma   ·   barra de desplazamiento: doble clic = todo el proyecto"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ctrl+drag the right edge of the event to change the playback rate too"
 msgstr "Ctrl+arrastrar el borde derecho del evento también cambia la velocidad de reproducción"
@@ -3050,6 +3054,10 @@ msgstr "Arrastrar: mover · bordes: recortar · Ctrl + borde: estirar el tiempo 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: move · right-click: curve, delete"
 msgstr "Arrastrar: mover · clic derecho: curva, eliminar"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: scroll the tracks (or Ctrl + wheel, or the wheel over their headers)"
+msgstr "Arrastrar: desplazar las pistas (o Ctrl + rueda, o la rueda sobre sus encabezados)"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: scroll · double-click: whole project"
@@ -5155,6 +5163,10 @@ msgstr "Sigue aplicándose; V o P (o el menú del encabezado de pista) la vuelve
 msgid "It stays in File > Autosaves"
 msgstr "Queda en Archivo > Guardados automáticos"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "It stays until you remove it ({key}) or make another one. What an edit changes is computed again by itself."
+msgstr "Permanece hasta que se quite ({key}) o se haga otra. Lo que cambia una edición se vuelve a calcular solo."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "It takes the speed of its picture, always in sync with it."
 msgstr "Toma la velocidad de su imagen, siempre sincronizado con ella."
@@ -6290,8 +6302,8 @@ msgid "Mouse"
 msgstr "Ratón"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Mouse wheel: zoom   ·   Ctrl: tracks   ·   Shift: scroll   ·   Ctrl + Shift: cursor (or edge in keyboard trimming);"
-msgstr "Rueda del ratón: zoom   ·   Ctrl: pistas   ·   Mayús: desplazar   ·   Ctrl + Mayús: cursor (o borde en el recorte con el teclado);"
+msgid "Mouse wheel: zoom   ·   Ctrl, or over the track headers: up and down   ·   Shift: sideways   ·   middle button held: moves the view;"
+msgstr "Rueda del ratón: zoom   ·   Ctrl, o sobre los encabezados de las pistas: arriba y abajo   ·   Mayús: izquierda y derecha   ·   botón central pulsado: mueve la vista;"
 
 #: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs
 msgid "Move"
@@ -6588,6 +6600,10 @@ msgstr "Nitro"
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "Nitro Basic, or a boosted server"
 msgstr "Nitro Basic o servidor mejorado"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No RAM preview (Shift+B makes one)"
+msgstr "No hay vista previa en RAM (Mayús+B crea una)"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
@@ -8043,41 +8059,31 @@ msgstr "Silencio entre frases"
 msgid "R {value}"
 msgstr "D {value}"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly"
-msgstr "Vista previa en RAM (Mayús+B): la región (si no, 10 s desde el cursor) se calcula en memoria y luego se reproduce con fluidez"
+#: crates/rustyveg-app/src/timeline.rs
+msgid "RAM preview"
+msgstr "Vista previa en RAM"
 
 #: crates/rustyveg-app/src/app.rs
-msgid ""
-"RAM preview (Shift+B): {ready} of {total} frame ready, {mb} MB.\n"
-"Any change to the project clears it."
-msgid_plural ""
-"RAM preview (Shift+B): {ready} of {total} frames ready, {mb} MB.\n"
-"Any change to the project clears it."
-msgstr[0] ""
-"Vista previa en RAM (Mayús+B): {ready} de {total} fotograma listo, {mb} MB.\n"
-"Cualquier cambio en el proyecto la borra."
-msgstr[1] ""
-"Vista previa en RAM (Mayús+B): {ready} de {total} fotogramas listos, {mb} MB.\n"
-"Cualquier cambio en el proyecto la borra."
+msgid "RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly. It stays, in green above the ruler, until you remove it (Ctrl+Shift+B)"
+msgstr "Vista previa en RAM (Mayús+B): la región (si no, 10 s desde el cursor) se calcula en memoria y luego se reproduce con fluidez. Permanece, en verde sobre la regla, hasta que se quite (Ctrl+Mayús+B)"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM preview (region, or 10 s from the cursor)"
 msgstr "Vista previa en RAM (región, o 10 s desde el cursor)"
-
-#: crates/rustyveg-app/src/app/commands.rs
-msgid "RAM preview abandoned: the project changed"
-msgstr "Vista previa en RAM abandonada: el proyecto ha cambiado"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM preview memory"
 msgstr "Memoria de la vista previa en RAM"
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "RAM preview ready: {n} frame, {mb} MB{note} · {playback} · any change to the project clears it"
-msgid_plural "RAM preview ready: {n} frames, {mb} MB{note} · {playback} · any change to the project clears it"
-msgstr[0] "Vista previa en RAM lista: {n} fotograma, {mb} MB{note} · {playback} · cualquier cambio en el proyecto la borra"
-msgstr[1] "Vista previa en RAM lista: {n} fotogramas, {mb} MB{note} · {playback} · cualquier cambio en el proyecto la borra"
+msgid "RAM preview ready: {n} frame, {mb} MB{note} · {playback}"
+msgid_plural "RAM preview ready: {n} frames, {mb} MB{note} · {playback}"
+msgstr[0] "Vista previa en RAM lista: {n} fotograma, {mb} MB{note} · {playback}"
+msgstr[1] "Vista previa en RAM lista: {n} fotogramas, {mb} MB{note} · {playback}"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview removed: {mb} MB freed"
+msgstr "Vista previa en RAM quitada: {mb} MB liberados"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "RAM preview: no frames ready (not enough memory?)"
@@ -8096,6 +8102,12 @@ msgid "RAM preview: {ready} / {total} frame in memory ({mb} MB)… Shift+B: stop
 msgid_plural "RAM preview: {ready} / {total} frames in memory ({mb} MB)… Shift+B: stop and play"
 msgstr[0] "Vista previa en RAM: {ready} / {total} fotograma en memoria ({mb} MB)… Mayús+B: detener y reproducir"
 msgstr[1] "Vista previa en RAM: {ready} / {total} fotogramas en memoria ({mb} MB)… Mayús+B: detener y reproducir"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "RAM preview: {ready} of {total} frame in memory, {mb} MB"
+msgid_plural "RAM preview: {ready} of {total} frames in memory, {mb} MB"
+msgstr[0] "Vista previa en RAM: {ready} de {total} fotograma en memoria, {mb} MB"
+msgstr[1] "Vista previa en RAM: {ready} de {total} fotogramas en memoria, {mb} MB"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM {percent}%"
@@ -8486,6 +8498,10 @@ msgstr "Quitar región\tdoble clic"
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Remove stabilization"
 msgstr "Quitar la estabilización"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/timeline.rs
+msgid "Remove the RAM preview"
+msgstr "Quitar la vista previa en RAM"
 
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Remove the camera move"
@@ -12960,10 +12976,6 @@ msgstr "aviso: medio «{name}»: {error}"
 #: crates/rustyveg-app/src/scopes.rs
 msgid "white"
 msgstr "blanco"
-
-#: crates/rustyveg-app/src/app.rs
-msgid "with Alt as well: frame by frame   ·   scroll bar: double-click = whole project"
-msgstr "con Alt además: fotograma a fotograma   ·   barra de desplazamiento: doble clic = todo el proyecto"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "wrote {file}"

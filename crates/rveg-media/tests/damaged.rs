@@ -6,7 +6,6 @@
 //! time with `RUSTYVEG_DAMAGED=1234` (a seed). Nothing runs without FFmpeg.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, channel};
@@ -42,7 +41,7 @@ impl Samples {
     /// A small file made by FFmpeg, if it knows how.
     fn make(&self, name: &str, args: &str) -> Option<PathBuf> {
         let path = self.dir.join(name);
-        let ok = Command::new(&tools()?.ffmpeg).args(["-v", "error", "-y"]).args(args.split_whitespace()).arg(format!("file:{}", path.display())).status().is_ok_and(|s| s.success());
+        let ok = rveg_media::command(&tools()?.ffmpeg).args(["-v", "error", "-y"]).args(args.split_whitespace()).arg(format!("file:{}", path.display())).status().is_ok_and(|s| s.success());
         ok.then_some(path)
     }
 }

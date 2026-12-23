@@ -8,8 +8,10 @@
 //! which keeps audio available without FFmpeg.
 
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use rveg_audio::AudioSource;
 use rveg_audio::wav::{decode_wav, resample};
@@ -46,11 +48,13 @@ struct Entry {
     warning: Option<String>,
     /// Still being opened: what is missing is on its way.
     opening: bool,
+    /// Its file when it was opened: size and date.
+    stamp: Option<(u64, Option<SystemTime>)>,
 }
 
 impl Entry {
     fn empty(key: Key) -> Entry {
-        Entry { key, video: None, decoder: None, sounds: Vec::new(), chosen: None, audio: None, error: None, warning: None, opening: false }
+        Entry { key, video: None, decoder: None, sounds: Vec::new(), chosen: None, audio: None, error: None, warning: None, opening: false, stamp: None }
     }
 
     /// Until the file of `key` is open. If it is the one there was `before`, for a project whose
@@ -199,7 +203,7 @@ impl Runtime {
     pub fn arrive(&mut self, id: Id, media: Ahead) -> bool {
         let Some(e) = self.entries.get_mut(&id).filter(|e| e.opening && e.key == media.0.key) else { return false };
         if media.0.opening {
-            (e.video, e.decoder) = (media.0.video, media.0.decoder);
+            (e.video, e.decoder, e.stamp) = (media.0.video, media.0.decoder, media.0.stamp);
         } else {
             let chosen = e.chosen.take();
             *e = media.0;
@@ -282,9 +286,11 @@ impl Runtime {
             },
             MediaSource::File { path } => {
                 let path = self.resolve(path);
+                entry.stamp = std::fs::metadata(&path).ok().map(|m| (m.len(), m.modified().ok()));
+                let stamp = entry.stamp;
                 let mut open = || {
                     open_file(&path, s.sample_rate, s.channels, s.frame_rate, &mut |f| {
-                        picture(Entry { video: f.video, decoder: f.decoder, opening: true, ..Entry::empty(key.clone()) });
+                        picture(Entry { video: f.video, decoder: f.decoder, opening: true, stamp, ..Entry::empty(key.clone()) });
                     })
                 };
                 // A file just written may be held for a moment (an antivirus, the program that
@@ -331,6 +337,16 @@ impl Runtime {
             Some(Entry { opening: true, .. }) => self.waiting.clone(),
             _ => self.offline.clone(),
         }
+    }
+
+    /// What the picture of a media depends on, beside its source in the project: whether it is
+    /// there, and its file as it was when it was opened. The same number: the same pictures.
+    pub(crate) fn picture_print(&self, id: Id) -> u64 {
+        let mut h = DefaultHasher::new();
+        if let Some(e) = self.entries.get(&id) {
+            (e.video.is_some(), &e.error, e.stamp).hash(&mut h);
+        }
+        h.finish()
     }
 
     /// The video of a media read by FFmpeg, which can be given a proxy.
@@ -555,7 +571,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rustyveg-picture-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("shot.mkv");
-        let made = std::process::Command::new(&tools.ffmpeg).args(["-v", "error", "-y", "-f", "lavfi", "-i", "color=red:s=64x36:r=30:d=1", "-f", "lavfi", "-i", "sine=d=1", "-shortest"]).arg(&path).status().unwrap();
+        let made = rveg_media::command(&tools.ffmpeg).args(["-v", "error", "-y", "-f", "lavfi", "-i", "color=red:s=64x36:r=30:d=1", "-f", "lavfi", "-i", "sine=d=1", "-shortest"]).arg(&path).status().unwrap();
         assert!(made.success());
         let mut p = Project::default();
         let shot = p.add_media("shot", MediaSource::File { path });

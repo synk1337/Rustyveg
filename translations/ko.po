@@ -445,7 +445,7 @@ msgstr "대기열에 추가"
 msgid "Add to this group"
 msgstr "이 그룹에 추가"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline.rs
 msgid "Add track"
 msgstr "트랙 추가"
 
@@ -2372,6 +2372,10 @@ msgstr "짙은 블랙"
 msgid "Crystals"
 msgstr "결정"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Ctrl + Shift: cursor (or edge in keyboard trimming), with Alt as well: frame by frame   ·   scroll bar: double-click = whole project"
+msgstr "Ctrl + Shift: 커서 (키보드 트리밍 중에는 가장자리), Alt도 함께: 프레임 단위   ·   스크롤 막대: 더블클릭 = 프로젝트 전체"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ctrl+drag the right edge of the event to change the playback rate too"
 msgstr "이벤트의 오른쪽 가장자리를 Ctrl+드래그하면 재생 속도도 바뀝니다"
@@ -3032,6 +3036,10 @@ msgstr "드래그: 이동 · 가장자리: 트리밍 · Ctrl + 가장자리: 시
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: move · right-click: curve, delete"
 msgstr "드래그: 이동 · 우클릭: 커브, 삭제"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: scroll the tracks (or Ctrl + wheel, or the wheel over their headers)"
+msgstr "드래그: 트랙 스크롤 (또는 Ctrl + 휠, 또는 트랙 헤더 위에서 휠)"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: scroll · double-click: whole project"
@@ -5132,6 +5140,10 @@ msgstr "계속 적용됩니다. V 또는 P(또는 트랙 헤더 메뉴)로 다�
 msgid "It stays in File > Autosaves"
 msgstr "파일 > 자동 저장에 남아 있습니다"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "It stays until you remove it ({key}) or make another one. What an edit changes is computed again by itself."
+msgstr "제거하거나 ({key}) 다른 미리 보기를 만들 때까지 유지됩니다. 편집으로 바뀐 부분은 자동으로 다시 계산됩니다."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "It takes the speed of its picture, always in sync with it."
 msgstr "화면의 속도를 따르며 항상 화면과 맞습니다."
@@ -6262,8 +6274,8 @@ msgid "Mouse"
 msgstr "마우스"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Mouse wheel: zoom   ·   Ctrl: tracks   ·   Shift: scroll   ·   Ctrl + Shift: cursor (or edge in keyboard trimming);"
-msgstr "마우스 휠: 확대/축소   ·   Ctrl: 트랙   ·   Shift: 스크롤   ·   Ctrl + Shift: 커서 (키보드 트리밍 중에는 가장자리)"
+msgid "Mouse wheel: zoom   ·   Ctrl, or over the track headers: up and down   ·   Shift: sideways   ·   middle button held: moves the view;"
+msgstr "마우스 휠: 확대/축소   ·   Ctrl 또는 트랙 헤더 위: 위아래   ·   Shift: 좌우   ·   가운데 버튼을 누른 채: 화면 이동"
 
 #: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs
 msgid "Move"
@@ -6560,6 +6572,10 @@ msgstr "Nitro"
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "Nitro Basic, or a boosted server"
 msgstr "Nitro Basic 또는 부스트된 서버"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No RAM preview (Shift+B makes one)"
+msgstr "RAM 미리 보기 없음 (Shift+B로 만들기)"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
@@ -8006,37 +8022,30 @@ msgstr "문장 사이 조용히"
 msgid "R {value}"
 msgstr "R {value}"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly"
-msgstr "RAM 미리 보기 (Shift+B): 구간(없으면 커서부터 10초)을 메모리에서 계산한 뒤 끊김 없이 재생합니다"
+#: crates/rustyveg-app/src/timeline.rs
+msgid "RAM preview"
+msgstr "RAM 미리 보기"
 
 #: crates/rustyveg-app/src/app.rs
-msgid ""
-"RAM preview (Shift+B): {ready} of {total} frame ready, {mb} MB.\n"
-"Any change to the project clears it."
-msgid_plural ""
-"RAM preview (Shift+B): {ready} of {total} frames ready, {mb} MB.\n"
-"Any change to the project clears it."
-msgstr[0] ""
-"RAM 미리 보기 (Shift+B): {total}프레임 중 {ready}프레임 준비됨, {mb} MB.\n"
-"프로젝트를 변경하면 지워집니다."
+msgid "RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly. It stays, in green above the ruler, until you remove it (Ctrl+Shift+B)"
+msgstr "RAM 미리 보기 (Shift+B): 구간(없으면 커서부터 10초)을 메모리에서 계산한 뒤 끊김 없이 재생합니다. 제거할 때까지 (Ctrl+Shift+B) 눈금자 위에 녹색으로 남아 있습니다"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM preview (region, or 10 s from the cursor)"
 msgstr "RAM 미리 보기 (구간, 또는 커서부터 10초)"
-
-#: crates/rustyveg-app/src/app/commands.rs
-msgid "RAM preview abandoned: the project changed"
-msgstr "RAM 미리 보기 중단: 프로젝트가 변경되었습니다"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM preview memory"
 msgstr "RAM 미리 보기 메모리"
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "RAM preview ready: {n} frame, {mb} MB{note} · {playback} · any change to the project clears it"
-msgid_plural "RAM preview ready: {n} frames, {mb} MB{note} · {playback} · any change to the project clears it"
-msgstr[0] "RAM 미리 보기 준비됨: {n}프레임, {mb} MB{note} · {playback} · 프로젝트를 변경하면 지워집니다"
+msgid "RAM preview ready: {n} frame, {mb} MB{note} · {playback}"
+msgid_plural "RAM preview ready: {n} frames, {mb} MB{note} · {playback}"
+msgstr[0] "RAM 미리 보기 준비됨: {n}프레임, {mb} MB{note} · {playback}"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview removed: {mb} MB freed"
+msgstr "RAM 미리 보기 제거됨: {mb} MB 확보"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "RAM preview: no frames ready (not enough memory?)"
@@ -8054,6 +8063,11 @@ msgstr "RAM 미리 보기: 프로젝트가 비어 있습니다"
 msgid "RAM preview: {ready} / {total} frame in memory ({mb} MB)… Shift+B: stop and play"
 msgid_plural "RAM preview: {ready} / {total} frames in memory ({mb} MB)… Shift+B: stop and play"
 msgstr[0] "RAM 미리 보기: 메모리에 {ready} / {total}프레임 ({mb} MB)… Shift+B: 중지 후 재생"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "RAM preview: {ready} of {total} frame in memory, {mb} MB"
+msgid_plural "RAM preview: {ready} of {total} frames in memory, {mb} MB"
+msgstr[0] "RAM 미리 보기: {total}프레임 중 {ready}프레임이 메모리에 있음, {mb} MB"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM {percent}%"
@@ -8443,6 +8457,10 @@ msgstr "구간 제거\t더블클릭"
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Remove stabilization"
 msgstr "흔들림 보정 제거"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/timeline.rs
+msgid "Remove the RAM preview"
+msgstr "RAM 미리 보기 제거"
 
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Remove the camera move"
@@ -12906,10 +12924,6 @@ msgstr "경고: 미디어 “{name}”: {error}"
 #: crates/rustyveg-app/src/scopes.rs
 msgid "white"
 msgstr "흰색"
-
-#: crates/rustyveg-app/src/app.rs
-msgid "with Alt as well: frame by frame   ·   scroll bar: double-click = whole project"
-msgstr "Alt도 함께: 프레임 단위   ·   스크롤 막대: 더블클릭 = 프로젝트 전체"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "wrote {file}"

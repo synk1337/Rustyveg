@@ -487,6 +487,7 @@ pub enum Cmd {
     Loop,
     PreviewCursor,
     RamPreview,
+    ClearRamPreview,
 }
 
 /// Help sections.
@@ -561,7 +562,7 @@ impl Cmd {
             Cut | Copy | Paste | PasteInsert | Undo | Redo | Delete | SelectAll | SelectNone | Split | AddTransition | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | Marker | NextTool | PrevTool | NormalTool => Section::Edit,
             EdgeStart | EdgeEnd | EdgeExit | NudgeFrameLeft | NudgeFrameRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown | PitchUp | PitchDown | PitchCentUp | PitchCentDown | PitchOctaveUp | PitchOctaveDown | PitchReset => Section::Events,
             PrevTrack | NextTrack | InsertAudioTrack | InsertVideoTrack | InsertAdjustment | InsertTitle | Mute | MuteOnly | Solo | SoloOnly | Snapping | Ripple | VolumeEnvelope | RemoveVolumeEnvelope | BalanceEnvelope | RemoveBalanceEnvelope | BalanceLeft | BalanceRight => Section::Tracks,
-            PlayStop | PlayAnywhere | PlayFromStart | PlayPause | Stop | Loop | PreviewCursor | RamPreview => Section::Playback,
+            PlayStop | PlayAnywhere | PlayFromStart | PlayPause | Stop | Loop | PreviewCursor | RamPreview | ClearRamPreview => Section::Playback,
         }
     }
 
@@ -701,6 +702,7 @@ impl Cmd {
             Loop => n_("Loop playback"),
             PreviewCursor => n_("Hear / see one second at the cursor"),
             RamPreview => n_("RAM preview: render the region (otherwise what follows the cursor) to memory, then play it back smoothly"),
+            ClearRamPreview => n_("Remove the RAM preview"),
         })
     }
 }
@@ -721,6 +723,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::L).ctrl().shift(), Cmd::Loop),
     (k(Key::Num0).pad(), Cmd::PreviewCursor),
     (k(Key::B).shift(), Cmd::RamPreview),
+    (k(Key::B).ctrl().shift(), Cmd::ClearRamPreview),
     // Cursor and region
     (k(Key::ArrowLeft), Cmd::FrameLeft),
     (k(Key::ArrowRight), Cmd::FrameRight),

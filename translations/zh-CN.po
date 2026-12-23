@@ -455,7 +455,7 @@ msgstr "添加到队列"
 msgid "Add to this group"
 msgstr "添加到此组"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline.rs
 msgid "Add track"
 msgstr "添加轨道"
 
@@ -2382,6 +2382,10 @@ msgstr "压暗黑位"
 msgid "Crystals"
 msgstr "晶体"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Ctrl + Shift: cursor (or edge in keyboard trimming), with Alt as well: frame by frame   ·   scroll bar: double-click = whole project"
+msgstr "Ctrl + Shift：光标（键盘修剪时为边缘），再加 Alt：逐帧   ·   滚动条：双击 = 整个项目"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ctrl+drag the right edge of the event to change the playback rate too"
 msgstr "按住 Ctrl 拖动事件右边缘，还可更改播放速率"
@@ -3042,6 +3046,10 @@ msgstr "拖动：移动 · 边缘：修剪 · Ctrl + 边缘：时间伸缩 · Al
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: move · right-click: curve, delete"
 msgstr "拖动：移动 · 右键单击：曲线、删除"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: scroll the tracks (or Ctrl + wheel, or the wheel over their headers)"
+msgstr "拖动：滚动轨道（或 Ctrl + 滚轮，或在轨道头上滚动滚轮）"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: scroll · double-click: whole project"
@@ -5142,6 +5150,10 @@ msgstr "它仍然生效；按 V 或 P（或使用轨道头菜单）可重新显�
 msgid "It stays in File > Autosaves"
 msgstr "仍保留在“文件 > 自动保存”中"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "It stays until you remove it ({key}) or make another one. What an edit changes is computed again by itself."
+msgstr "它会一直保留，直到您将其移除（{key}）或创建另一个。编辑所改变的部分会自动重新计算。"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "It takes the speed of its picture, always in sync with it."
 msgstr "它跟随画面的速度，始终与画面同步。"
@@ -6272,8 +6284,8 @@ msgid "Mouse"
 msgstr "鼠标"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Mouse wheel: zoom   ·   Ctrl: tracks   ·   Shift: scroll   ·   Ctrl + Shift: cursor (or edge in keyboard trimming);"
-msgstr "鼠标滚轮：缩放   ·   Ctrl：轨道   ·   Shift：滚动   ·   Ctrl + Shift：光标（键盘修剪时为边缘）；"
+msgid "Mouse wheel: zoom   ·   Ctrl, or over the track headers: up and down   ·   Shift: sideways   ·   middle button held: moves the view;"
+msgstr "鼠标滚轮：缩放   ·   Ctrl，或在轨道头上：上下   ·   Shift：左右   ·   按住中键：移动视图；"
 
 #: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs
 msgid "Move"
@@ -6570,6 +6582,10 @@ msgstr "Nitro"
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "Nitro Basic, or a boosted server"
 msgstr "Nitro Basic 或已助力的服务器"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No RAM preview (Shift+B makes one)"
+msgstr "没有 RAM 预览（按 Shift+B 创建）"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
@@ -8016,37 +8032,30 @@ msgstr "句间静音"
 msgid "R {value}"
 msgstr "右 {value}"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly"
-msgstr "RAM 预览（Shift+B）：将区域（无区域时为光标后 10 秒）计算到内存中，然后流畅播放"
+#: crates/rustyveg-app/src/timeline.rs
+msgid "RAM preview"
+msgstr "RAM 预览"
 
 #: crates/rustyveg-app/src/app.rs
-msgid ""
-"RAM preview (Shift+B): {ready} of {total} frame ready, {mb} MB.\n"
-"Any change to the project clears it."
-msgid_plural ""
-"RAM preview (Shift+B): {ready} of {total} frames ready, {mb} MB.\n"
-"Any change to the project clears it."
-msgstr[0] ""
-"RAM 预览（Shift+B）：已就绪 {ready} / {total} 帧，{mb} MB。\n"
-"对项目的任何更改都会将其清除。"
+msgid "RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly. It stays, in green above the ruler, until you remove it (Ctrl+Shift+B)"
+msgstr "RAM 预览（Shift+B）：将区域（无区域时为光标后 10 秒）计算到内存中，然后流畅播放。它会以绿色显示在标尺上方，直到您将其移除（Ctrl+Shift+B）"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM preview (region, or 10 s from the cursor)"
 msgstr "RAM 预览（区域，或光标后 10 秒）"
-
-#: crates/rustyveg-app/src/app/commands.rs
-msgid "RAM preview abandoned: the project changed"
-msgstr "已放弃 RAM 预览：项目已更改"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM preview memory"
 msgstr "RAM 预览内存"
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "RAM preview ready: {n} frame, {mb} MB{note} · {playback} · any change to the project clears it"
-msgid_plural "RAM preview ready: {n} frames, {mb} MB{note} · {playback} · any change to the project clears it"
-msgstr[0] "RAM 预览已就绪：{n} 帧，{mb} MB{note} · {playback} · 对项目的任何更改都会将其清除"
+msgid "RAM preview ready: {n} frame, {mb} MB{note} · {playback}"
+msgid_plural "RAM preview ready: {n} frames, {mb} MB{note} · {playback}"
+msgstr[0] "RAM 预览已就绪：{n} 帧，{mb} MB{note} · {playback}"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview removed: {mb} MB freed"
+msgstr "已移除 RAM 预览：释放了 {mb} MB"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "RAM preview: no frames ready (not enough memory?)"
@@ -8064,6 +8073,11 @@ msgstr "RAM 预览：项目为空"
 msgid "RAM preview: {ready} / {total} frame in memory ({mb} MB)… Shift+B: stop and play"
 msgid_plural "RAM preview: {ready} / {total} frames in memory ({mb} MB)… Shift+B: stop and play"
 msgstr[0] "RAM 预览：内存中已有 {ready} / {total} 帧（{mb} MB）… Shift+B：停止并播放"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "RAM preview: {ready} of {total} frame in memory, {mb} MB"
+msgid_plural "RAM preview: {ready} of {total} frames in memory, {mb} MB"
+msgstr[0] "RAM 预览：内存中已有 {ready} / {total} 帧，{mb} MB"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM {percent}%"
@@ -8453,6 +8467,10 @@ msgstr "移除区域\t双击"
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Remove stabilization"
 msgstr "移除防抖"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/timeline.rs
+msgid "Remove the RAM preview"
+msgstr "移除 RAM 预览"
 
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Remove the camera move"
@@ -12916,10 +12934,6 @@ msgstr "警告：媒体“{name}”：{error}"
 #: crates/rustyveg-app/src/scopes.rs
 msgid "white"
 msgstr "白色"
-
-#: crates/rustyveg-app/src/app.rs
-msgid "with Alt as well: frame by frame   ·   scroll bar: double-click = whole project"
-msgstr "再加 Alt：逐帧   ·   滚动条：双击 = 整个项目"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "wrote {file}"

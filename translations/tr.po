@@ -455,7 +455,7 @@ msgstr "Kuyruğa ekle"
 msgid "Add to this group"
 msgstr "Bu gruba ekle"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline.rs
 msgid "Add track"
 msgstr "Parça ekle"
 
@@ -2389,6 +2389,10 @@ msgstr "Ezilmiş siyahlar"
 msgid "Crystals"
 msgstr "Kristaller"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Ctrl + Shift: cursor (or edge in keyboard trimming), with Alt as well: frame by frame   ·   scroll bar: double-click = whole project"
+msgstr "Ctrl + Shift: imleç (veya klavyeyle kırpmada kenar), Alt ile birlikte: kare kare   ·   kaydırma çubuğu: çift tık = tüm proje"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ctrl+drag the right edge of the event to change the playback rate too"
 msgstr "Oynatma hızını da değiştirmek için klibin sağ kenarını Ctrl ile sürükleyin"
@@ -3052,6 +3056,10 @@ msgstr "Sürükle: taşı · kenarlar: kırp · Ctrl + kenar: zamanı esnet · A
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: move · right-click: curve, delete"
 msgstr "Sürükle: taşı · sağ tık: eğri, sil"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: scroll the tracks (or Ctrl + wheel, or the wheel over their headers)"
+msgstr "Sürükle: parçaları kaydır (veya Ctrl + tekerlek ya da başlıkların üzerinde tekerlek)"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: scroll · double-click: whole project"
@@ -5157,6 +5165,10 @@ msgstr "Çalışmaya devam eder; V veya P (ya da parça başlığı menüsü) on
 msgid "It stays in File > Autosaves"
 msgstr "Dosya > Otomatik kayıtlar içinde kalır"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "It stays until you remove it ({key}) or make another one. What an edit changes is computed again by itself."
+msgstr "Kaldırılana ({key}) veya başka biri yapılana kadar kalır. Bir düzenlemenin değiştirdiği kısım kendiliğinden yeniden hesaplanır."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "It takes the speed of its picture, always in sync with it."
 msgstr "Görüntüsünün hızını alır, onunla her zaman eşzamanlıdır."
@@ -6292,8 +6304,8 @@ msgid "Mouse"
 msgstr "Fare"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Mouse wheel: zoom   ·   Ctrl: tracks   ·   Shift: scroll   ·   Ctrl + Shift: cursor (or edge in keyboard trimming);"
-msgstr "Fare tekerleği: yakınlaştırma   ·   Ctrl: parçalar   ·   Shift: kaydırma   ·   Ctrl + Shift: imleç (veya klavyeyle kırpmada kenar);"
+msgid "Mouse wheel: zoom   ·   Ctrl, or over the track headers: up and down   ·   Shift: sideways   ·   middle button held: moves the view;"
+msgstr "Fare tekerleği: yakınlaştırma   ·   Ctrl veya parça başlıklarının üzerinde: yukarı ve aşağı   ·   Shift: yana   ·   orta düğme basılı: görünümü taşır;"
 
 #: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs
 msgid "Move"
@@ -6590,6 +6602,10 @@ msgstr "Nitro"
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "Nitro Basic, or a boosted server"
 msgstr "Nitro Basic veya takviyeli sunucu"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No RAM preview (Shift+B makes one)"
+msgstr "RAM önizleme yok (Shift+B oluşturur)"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
@@ -8045,41 +8061,31 @@ msgstr "Cümleler arasında sessizlik"
 msgid "R {value}"
 msgstr "Sağ {value}"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly"
-msgstr "RAM önizleme (Shift+B): bölge (yoksa imleçten itibaren 10 sn) bellekte hesaplanır, sonra akıcı biçimde oynatılır"
+#: crates/rustyveg-app/src/timeline.rs
+msgid "RAM preview"
+msgstr "RAM önizleme"
 
 #: crates/rustyveg-app/src/app.rs
-msgid ""
-"RAM preview (Shift+B): {ready} of {total} frame ready, {mb} MB.\n"
-"Any change to the project clears it."
-msgid_plural ""
-"RAM preview (Shift+B): {ready} of {total} frames ready, {mb} MB.\n"
-"Any change to the project clears it."
-msgstr[0] ""
-"RAM önizleme (Shift+B): {total} karenin {ready} tanesi hazır, {mb} MB.\n"
-"Projedeki her değişiklik onu temizler."
-msgstr[1] ""
-"RAM önizleme (Shift+B): {total} karenin {ready} tanesi hazır, {mb} MB.\n"
-"Projedeki her değişiklik onu temizler."
+msgid "RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly. It stays, in green above the ruler, until you remove it (Ctrl+Shift+B)"
+msgstr "RAM önizleme (Shift+B): bölge (yoksa imleçten itibaren 10 sn) bellekte hesaplanır, sonra akıcı biçimde oynatılır. Kaldırılana kadar (Ctrl+Shift+B) cetvelin üzerinde yeşil olarak kalır"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM preview (region, or 10 s from the cursor)"
 msgstr "RAM önizleme (bölge veya imleçten itibaren 10 sn)"
-
-#: crates/rustyveg-app/src/app/commands.rs
-msgid "RAM preview abandoned: the project changed"
-msgstr "RAM önizleme iptal edildi: proje değişti"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM preview memory"
 msgstr "RAM önizleme belleği"
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "RAM preview ready: {n} frame, {mb} MB{note} · {playback} · any change to the project clears it"
-msgid_plural "RAM preview ready: {n} frames, {mb} MB{note} · {playback} · any change to the project clears it"
-msgstr[0] "RAM önizleme hazır: {n} kare, {mb} MB{note} · {playback} · projedeki her değişiklik onu temizler"
-msgstr[1] "RAM önizleme hazır: {n} kare, {mb} MB{note} · {playback} · projedeki her değişiklik onu temizler"
+msgid "RAM preview ready: {n} frame, {mb} MB{note} · {playback}"
+msgid_plural "RAM preview ready: {n} frames, {mb} MB{note} · {playback}"
+msgstr[0] "RAM önizleme hazır: {n} kare, {mb} MB{note} · {playback}"
+msgstr[1] "RAM önizleme hazır: {n} kare, {mb} MB{note} · {playback}"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview removed: {mb} MB freed"
+msgstr "RAM önizleme kaldırıldı: {mb} MB boşaltıldı"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "RAM preview: no frames ready (not enough memory?)"
@@ -8098,6 +8104,12 @@ msgid "RAM preview: {ready} / {total} frame in memory ({mb} MB)… Shift+B: stop
 msgid_plural "RAM preview: {ready} / {total} frames in memory ({mb} MB)… Shift+B: stop and play"
 msgstr[0] "RAM önizleme: bellekte {ready} / {total} kare ({mb} MB)… Shift+B: durdur ve oynat"
 msgstr[1] "RAM önizleme: bellekte {ready} / {total} kare ({mb} MB)… Shift+B: durdur ve oynat"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "RAM preview: {ready} of {total} frame in memory, {mb} MB"
+msgid_plural "RAM preview: {ready} of {total} frames in memory, {mb} MB"
+msgstr[0] "RAM önizleme: {total} kareden {ready} tanesi bellekte, {mb} MB"
+msgstr[1] "RAM önizleme: {total} kareden {ready} tanesi bellekte, {mb} MB"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM {percent}%"
@@ -8488,6 +8500,10 @@ msgstr "Bölgeyi kaldır\tçift tıklama"
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Remove stabilization"
 msgstr "Sabitlemeyi kaldır"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/timeline.rs
+msgid "Remove the RAM preview"
+msgstr "RAM önizlemeyi kaldır"
 
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Remove the camera move"
@@ -12962,10 +12978,6 @@ msgstr "uyarı: medya “{name}”: {error}"
 #: crates/rustyveg-app/src/scopes.rs
 msgid "white"
 msgstr "beyaz"
-
-#: crates/rustyveg-app/src/app.rs
-msgid "with Alt as well: frame by frame   ·   scroll bar: double-click = whole project"
-msgstr "Alt ile birlikte: kare kare   ·   kaydırma çubuğu: çift tık = tüm proje"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "wrote {file}"

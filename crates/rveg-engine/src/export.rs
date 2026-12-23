@@ -647,7 +647,7 @@ mod tests {
             assert!(info.deep());
             // HDR10: mastering display and MaxCLL in the stream.
             if transfer == HdrTransfer::Pq {
-                let side = std::process::Command::new(&tools.ffprobe)
+                let side = rveg_media::command(&tools.ffprobe)
                     .args(["-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1", "-show_frames", "-show_entries", "frame=side_data_list", "-of", "json"])
                     .arg(&out)
                     .output()
@@ -696,7 +696,7 @@ mod tests {
     /// Four seconds that move all the time, with a beep, at 60 fps.
     fn busy(dir: &Path) -> (Project, Runtime) {
         let film = dir.join("busy.mkv");
-        let made = std::process::Command::new(&rveg_media::tools().unwrap().ffmpeg)
+        let made = rveg_media::command(&rveg_media::tools().unwrap().ffmpeg)
             .args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=60:d=4,noise=alls=14:allf=t", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10", "-pix_fmt", "yuv420p"])
             .arg(&film)
             .status();

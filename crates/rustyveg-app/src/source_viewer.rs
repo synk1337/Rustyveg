@@ -474,7 +474,7 @@ impl Viewer {
         let alone = self.alone(st, media);
         if let (true, Some((key, project, rt))) = (has_video, alone) {
             let preview = self.preview.get_or_insert_with(|| Preview::new(&ctx, gpu.clone()));
-            preview.set_content(key, quality, || (project, rt));
+            preview.set_content(key, quality, true, || (project, rt));
             let now = rate.frame_at(st.source.at);
             let playing = self.player.as_ref().is_some_and(Playback::is_playing);
             let speed = self.player.as_ref().map_or(1.0, Playback::speed);

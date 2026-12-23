@@ -123,6 +123,10 @@ pub struct State {
     pub region_of_clip: Option<Id>,
     /// A panel asks to play from the cursor (done on the next frame).
     pub play: bool,
+    /// A panel asks for this command (the same).
+    pub asked: Option<Cmd>,
+    /// The RAM preview, shown in the band of the region.
+    pub ram: Option<crate::preview::RamBand>,
     /// Target of the Color panel chosen by hand (track, output); otherwise the clip.
     pub color_target: Option<FxTarget>,
     /// Before / after comparison: position of the curtain in the preview (0..1).
@@ -235,6 +239,8 @@ impl State {
             region_play: false,
             region_of_clip: None,
             play: false,
+            asked: None,
+            ram: None,
             color_target: None,
             compare: None,
             compare_ref: None,
@@ -1203,6 +1209,8 @@ impl App {
     fn replace_document(&mut self, doc: Document) {
         self.playback.stop();
         self.viewer.stop();
+        self.preview.clear_ram();
+        self.ram_play = None;
         self.imports.clear();
         let library = std::mem::take(&mut self.st.library);
         let media = std::mem::take(&mut self.st.media).renewed();
@@ -1777,6 +1785,10 @@ impl App {
                     run = Some(Cmd::RamPreview);
                     ui.close();
                 }
+                if ui.add_enabled(self.preview.ram_status().is_some(), egui::Button::new(theme::entry(&format!("{}\t{}", tr!("Remove the RAM preview"), keys::key_of(Cmd::ClearRamPreview))))).clicked() {
+                    run = Some(Cmd::ClearRamPreview);
+                    ui.close();
+                }
                 ui.menu_button(tr!("RAM preview memory"), |ui| self.ram_memory_menu(ui));
                 ui.menu_button(tr!("Proxies"), |ui| self.st.proxies.menu(ui, &mut self.updater));
                 let mut compare = self.st.compare.is_some() && self.st.compare_ref.is_none();
@@ -1884,9 +1896,13 @@ impl App {
                 .response
                 .on_hover_text(tr!("Quality of the preview"));
                 if let Some(r) = ram {
-                    let text = if r.building { tr!("RAM {percent}%", percent = r.ready * 100 / r.total.max(1)) } else { trn!("RAM: {n} frame", "RAM: {n} frames", r.ready) };
-                    ui.label(egui::RichText::new(text).size(theme::SMALL).color(theme::GOOD))
-                        .on_hover_text(trn!("RAM preview (Shift+B): {ready} of {total} frame ready, {mb} MB.\nAny change to the project clears it.", "RAM preview (Shift+B): {ready} of {total} frames ready, {mb} MB.\nAny change to the project clears it.", r.total, ready = r.ready, total = r.total, mb = r.bytes >> 20));
+                    let text = if r.ready < r.total { tr!("RAM {percent}%", percent = r.ready * 100 / r.total.max(1)) } else { trn!("RAM: {n} frame", "RAM: {n} frames", r.ready) };
+                    // Shorter where there is no room, the rest on hover.
+                    let wide = |text: &str| ui.painter().layout_no_wrap(text.to_owned(), theme::font(theme::SMALL), theme::GOOD).size().x + 8.0;
+                    let text = if wide(&text) <= ui.available_width() { text } else { "RAM".to_owned() };
+                    if wide(&text) <= ui.available_width() {
+                        ui.label(egui::RichText::new(text).size(theme::SMALL).color(theme::GOOD)).on_hover_text(about_ram(&r));
+                    }
                 }
                 if let Some(h) = hdr {
                     ui.label(egui::RichText::new(h.label()).size(theme::SMALL).color(theme::MARK))
@@ -1947,14 +1963,16 @@ impl App {
         if let (Some(free), Some(total)) = (free, total) {
             ui.label(egui::RichText::new(tr!("Free memory: {free} GB of {total} GB", free = format!("{:.1}", free as f64 / GB), total = format!("{:.0}", total as f64 / GB))).color(theme::DIM));
         }
+        let held = self.preview.ram_status().map_or(0, |r| r.bytes);
+        let automatic = crate::preview::auto_ram_budget(held);
         let chosen = self.updater.prefs().ram_mb;
         let mut auto = chosen == 0;
-        if ui.checkbox(&mut auto, tr!("Automatic: half of the free memory ({size} GB now)", size = format!("{:.1}", crate::preview::auto_ram_budget() as f64 / GB))).changed() {
-            let mb = if auto { 0 } else { (crate::preview::auto_ram_budget() >> 20) as u32 };
+        if ui.checkbox(&mut auto, tr!("Automatic: half of the free memory ({size} GB now)", size = format!("{:.1}", automatic as f64 / GB))).changed() {
+            let mb = if auto { 0 } else { (automatic >> 20) as u32 };
             self.updater.set_ram_mb(mb, true);
         }
         let most = total.map_or(64.0, |t| (t as f64 / GB * 0.9 * 2.0).floor() / 2.0).max(0.5);
-        let mut gb = if auto { crate::preview::auto_ram_budget() as f64 / GB } else { f64::from(chosen) / 1024.0 };
+        let mut gb = if auto { automatic as f64 / GB } else { f64::from(chosen) / 1024.0 };
         let slider = ui.add_enabled(!auto, egui::Slider::new(&mut gb, 0.5..=most).step_by(0.5).suffix(format!(" {}", tr!("GB"))));
         if slider.changed() || slider.drag_stopped() {
             self.updater.set_ram_mb((gb * 1024.0).round() as u32, !slider.dragged());
@@ -1963,11 +1981,11 @@ impl App {
         let s = &self.st.doc.project.settings;
         let scale = f64::from(self.quality.quality().scale);
         let frame = (f64::from(s.width) * scale).ceil() * (f64::from(s.height) * scale).ceil() * 4.0;
-        let budget = crate::preview::ram_budget(self.updater.prefs().ram_mb) as f64;
+        let budget = crate::preview::ram_budget(self.updater.prefs().ram_mb, held) as f64;
         let per_second = s.frame_rate.fps() / preview_step(s.frame_rate, 1.0) as f64;
         let seconds = budget / frame.max(1.0) / per_second.max(1.0);
         ui.label(egui::RichText::new(tr!("About {seconds} s of the project at the preview quality ({quality})", seconds = format!("{seconds:.0}"), quality = self.quality.label())).color(theme::DIM));
-        if free.is_some_and(|f| budget > f as f64) {
+        if free.is_some_and(|f| budget > (f + held) as f64) {
             ui.label(theme::warning(tr!("More than the free memory: Windows may slow down while it is computed")));
         }
     }
@@ -2275,8 +2293,12 @@ impl eframe::App for App {
         let pos = egui::pos2(num(1), num(2));
         match w.first().copied() {
             Some("move") => raw.events.push(egui::Event::PointerMoved(pos)),
-            Some("down" | "up" | "rdown" | "rup") => {
-                let button = if w[0].starts_with('r') { egui::PointerButton::Secondary } else { egui::PointerButton::Primary };
+            Some("down" | "up" | "rdown" | "rup" | "mdown" | "mup") => {
+                let button = match w[0].as_bytes()[0] {
+                    b'r' => egui::PointerButton::Secondary,
+                    b'm' => egui::PointerButton::Middle,
+                    _ => egui::PointerButton::Primary,
+                };
                 raw.events.push(egui::Event::PointerMoved(pos));
                 raw.events.push(egui::Event::PointerButton { pos, button, pressed: w[0].ends_with("down"), modifiers: c.modifiers });
             }
@@ -2445,6 +2467,7 @@ impl eframe::App for App {
                 self.timeline.zoom_to_fit(&self.st.doc.project);
                 self.fit = false;
             }
+            self.st.ram = self.preview.ram_band();
             self.timeline.show(ui, &mut self.st);
         });
         self.st.playing = self.playback.is_playing();
@@ -2473,6 +2496,9 @@ impl eframe::App for App {
         }
         self.listen(&ctx);
         // Playback asked by a panel (preview of a transition).
+        if let Some(cmd) = self.st.asked.take() {
+            self.run_cmd(cmd, &ctx);
+        }
         if std::mem::take(&mut self.st.play) {
             self.playback.stop();
             self.start_play(self.st.cursor, 1.0);
@@ -2551,7 +2577,7 @@ impl eframe::App for App {
         match (entering, blend, audition) {
             (None, Some((key, target, mode)), _) => {
                 let base = &self.st.doc.project;
-                self.preview.set_content(revision ^ key, quality, || {
+                self.preview.set_content(revision ^ key, quality, false, || {
                     let mut p = base.clone();
                     crate::compositing_ui::set_mode(&mut p, target, mode);
                     (Arc::new(p), rt)
@@ -2562,7 +2588,7 @@ impl eframe::App for App {
                 let mut h = std::collections::hash_map::DefaultHasher::new();
                 (target, index, "entering").hash(&mut h);
                 let base = &self.st.doc.project;
-                self.preview.set_content(revision ^ (h.finish() | 1 << 63), quality, || {
+                self.preview.set_content(revision ^ (h.finish() | 1 << 63), quality, false, || {
                     let mut p = base.clone();
                     crate::fx_library::bypassed_from(&mut p, target, index);
                     (Arc::new(p), rt)
@@ -2570,13 +2596,13 @@ impl eframe::App for App {
             }
             (None, None, Some((key, target, pick))) => {
                 let base = &self.st.doc.project;
-                self.preview.set_content(revision ^ key, quality, || {
+                self.preview.set_content(revision ^ key, quality, false, || {
                     let mut p = base.clone();
                     crate::fx_library::add_to(&mut p, &target, &pick.chain);
                     (Arc::new(p), rt)
                 });
             }
-            (None, None, None) => self.preview.set_content(revision, quality, || (project, rt)),
+            (None, None, None) => self.preview.set_content(revision, quality, true, || (project, rt)),
         }
         let rate = self.st.doc.project.settings.frame_rate;
         if looped.is_some() {
@@ -2629,6 +2655,12 @@ impl Drop for App {
         let (autosaves, doc) = (&mut self.autosaves, &self.st.doc);
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| autosaves.end(doc, unsaved)));
     }
+}
+
+/// What the RAM preview holds, and what becomes of it.
+pub fn about_ram(r: &crate::preview::RamStatus) -> String {
+    let held = trn!("RAM preview: {ready} of {total} frame in memory, {mb} MB", "RAM preview: {ready} of {total} frames in memory, {mb} MB", r.total, ready = r.ready, total = r.total, mb = r.bytes >> 20);
+    format!("{held}\n{}", tr!("It stays until you remove it ({key}) or make another one. What an edit changes is computed again by itself.", key = keys::key_of(Cmd::ClearRamPreview)))
 }
 
 /// What the dockable panels need.
@@ -2708,7 +2740,7 @@ const MOUSE_HELP: &[&[&str]] = &[
         n_("their ghost shows the space they will take (video, audio, length), on the target track or on new tracks;"),
         n_("the first media file of a new project offers to match the project to it (size, frame rate)"),
     ],
-    &[n_("RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly")],
+    &[n_("RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly. It stays, in green above the ruler, until you remove it (Ctrl+Shift+B)")],
     &[
         n_("Render region: drag in the empty part of the tracks, the top strip, or Ctrl + Shift + drag over an event;"),
         n_("double-click a clip: region over the whole clip;"),
@@ -2743,8 +2775,8 @@ const MOUSE_HELP: &[&[&str]] = &[
     &[n_("Mixer: faders in dB (double-click: 0 dB; Ctrl: fine adjustment), meters, clipping indicator (click: reset)")],
     &[n_("Render engine (below the preview, next to the quality): GPU = graphics card, CPU = processor; same image, choice remembered")],
     &[
-        n_("Mouse wheel: zoom   ·   Ctrl: tracks   ·   Shift: scroll   ·   Ctrl + Shift: cursor (or edge in keyboard trimming);"),
-        n_("with Alt as well: frame by frame   ·   scroll bar: double-click = whole project"),
+        n_("Mouse wheel: zoom   ·   Ctrl, or over the track headers: up and down   ·   Shift: sideways   ·   middle button held: moves the view;"),
+        n_("Ctrl + Shift: cursor (or edge in keyboard trimming), with Alt as well: frame by frame   ·   scroll bar: double-click = whole project"),
     ],
     &[n_("Esc during a drag: cancels the gesture")],
     &[n_("Undo: 300 steps, kept with the project when saving")],

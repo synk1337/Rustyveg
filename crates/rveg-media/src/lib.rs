@@ -31,7 +31,7 @@ pub use probe::{AudioInfo, MediaInfo, VideoInfo, probe};
 pub use proxy::Proxy;
 pub use shots::find_shots;
 pub use store::{forget_sounds, keep_sounds_in, kept_sounds};
-pub use tools::{NO_FFMPEG, Tools, free_space, tools};
+pub use tools::{NO_FFMPEG, Tools, command, free_space, tools};
 pub use video::{FfmpegVideo, StillImage};
 
 /// An open file: its streams ready for the engine.

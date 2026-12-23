@@ -84,8 +84,9 @@ fn find() -> Option<Tools> {
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// Command without a console window (the editor is a graphical application).
-pub(crate) fn command(program: &Path) -> Command {
+/// Command without a console window (the editor is a graphical application): each one would open a
+/// terminal on the screen.
+pub fn command(program: &Path) -> Command {
     let mut c = Command::new(program);
     c.stdin(Stdio::null());
     #[cfg(windows)]

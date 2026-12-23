@@ -22,16 +22,20 @@
 //!
 //! RAM preview (Shift+B, as in Vegas): all the frames of a range are computed in advance,
 //! at the preview quality, and kept in memory; playback takes them as they are, without
-//! stutter even when a frame takes longer than its duration to compute. The slightest change
-//! to the project (or to the quality) erases them.
+//! stutter even when a frame takes longer than its duration to compute. They stay until they are
+//! removed or another range is asked for: after a change to the project, those it does not touch
+//! are still good ([`rveg_engine::frame_prints`]), the others are not shown any more and are
+//! computed again once the editor is at rest.
 
 use std::collections::{BTreeMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use rveg_engine::{Copies, Project, Quality, Runtime};
+use rveg_core::{FrameRate, Time};
+use rveg_engine::{Copies, GradeSlot, Project, Quality, Runtime, frame_prints};
 use rveg_video::color::Hdr;
+use rveg_video::secondary::MaskView;
 use rveg_video::{Frame, Rgba};
 use eframe::egui;
 
@@ -42,6 +46,19 @@ struct Snapshot {
     /// Size of the frames.
     pixels: usize,
     generation: u64,
+}
+
+impl Snapshot {
+    /// Tells a RAM preview what its frames must now be; `own`: this is the project itself.
+    fn tell(&self, ram: &mut Ram, own: bool) {
+        let q = self.quality;
+        let own = own && ram.view == (q.compare, q.mask_view);
+        if own || ram.kept.is_empty() {
+            ram.make_room(self.pixels * if self.project.settings.hdr.is_some() { 8 } else { 4 });
+        }
+        let prints = frame_prints(&self.project, &self.rt, q, ram.first, ram.step, ram.kept.len());
+        ram.look(prints, own);
+    }
 }
 
 /// What the originals must be for a frame to be worth rendering.
@@ -168,37 +185,64 @@ pub fn signal_image(frame: &Frame, h: &Hdr) -> egui::ColorImage {
     egui::ColorImage::new([frame.width() as usize, frame.height() as usize], pixels)
 }
 
-/// Frames of a RAM preview: those of `first..=last` on a grid of `step` frames (one
+/// Nothing moved for this long: the frames of the RAM preview that a change has made outdated are
+/// computed again.
+const RAM_REST: Duration = Duration::from_millis(1000);
+
+/// Frames of a RAM preview at most, however small they are.
+const MOST_RAM: usize = 200_000;
+
+/// Frames of a RAM preview: `asked` of them from `first` on a grid of `step` frames (one
 /// in 9 at 1000 fps: the screen shows no more), as during playback.
 struct Ram {
     first: i64,
-    /// Last frame of the range (inclusive); moved earlier if the allocated memory is not enough.
-    last: i64,
     step: i64,
-    frames: BTreeMap<i64, Picture>,
+    asked: usize,
+    rate: FrameRate,
+    /// The frames kept and their prints, in order: fewer than asked for if the memory is short.
+    kept: Vec<Option<(Picture, u64)>>,
+    /// Prints of the frames of the project.
+    own: Vec<u64>,
+    /// Those of what the preview shows: the same, or an effect tried on a clip.
+    shown: Vec<u64>,
+    /// The comparison and the mask it was asked with; under others, it waits.
+    view: (Option<f32>, Option<(GradeSlot, MaskView)>),
+    /// The preview shows the project, in that view: the frames computed are those to keep.
+    at_home: bool,
     bytes: usize,
     budget: usize,
-    /// The allocated memory ran out: the range was shortened.
-    full: bool,
+    /// Just asked for: computed at once. Later changes wait for a rest.
+    building: bool,
     /// Stopped before the end (Shift+B during the computation).
     stopped: bool,
+    /// Since when nothing has changed.
+    rest: Instant,
 }
 
 /// State of the RAM preview.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RamStatus {
     pub first: i64,
+    /// Last frame of the range.
     pub last: i64,
     /// Frames ready, out of how many.
     pub ready: usize,
     pub total: usize,
     pub bytes: usize,
-    /// Computation in progress.
+    /// First computation in progress.
     pub building: bool,
     /// Range shortened for lack of memory.
     pub full: bool,
     /// Range shortened: memory full, or computation stopped before the end.
     pub cut: bool,
+}
+
+/// The RAM preview as the timeline shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RamBand {
+    pub status: RamStatus,
+    /// Its stretches, one after the other; `true`: in memory, `false`: to compute.
+    pub spans: Vec<(Time, Time, bool)>,
 }
 
 /// Memory of a ready frame (displayed pixels, and HDR signal if there is one).
@@ -208,73 +252,140 @@ fn picture_bytes(p: &Picture) -> usize {
 }
 
 impl Ram {
-    fn new(first: i64, last: i64, step: i64, budget: usize) -> Ram {
+    fn new(first: i64, last: i64, step: i64, rate: FrameRate, budget: usize) -> Ram {
         let step = step.max(1);
         let first = first.div_euclid(step) * step;
-        Ram { first, last: last.max(first), step, frames: BTreeMap::new(), bytes: 0, budget, full: false, stopped: false }
+        let asked = ((last.max(first) - first) / step + 1) as usize;
+        Ram { first, step, asked, rate, kept: Vec::new(), own: Vec::new(), shown: Vec::new(), view: (None, None), at_home: false, bytes: 0, budget, building: true, stopped: false, rest: Instant::now() }
     }
 
-    /// The frames of the range, in order.
-    fn grid(&self) -> impl Iterator<Item = i64> + use<> {
-        (self.first..=self.last).step_by(self.step as usize)
+    /// As many frames as the memory holds, if each of them takes `size` bytes.
+    fn make_room(&mut self, size: usize) {
+        // What keeps a frame takes some memory too: very small ones count for more.
+        let most = (self.budget / (size + 128)).clamp(1, MOST_RAM);
+        self.resize(self.asked.min(most));
     }
 
-    fn total(&self) -> usize {
-        ((self.last - self.first) / self.step + 1) as usize
+    fn resize(&mut self, len: usize) {
+        let gone = self.kept.iter().skip(len).flatten().map(|(p, _)| picture_bytes(p)).sum::<usize>();
+        self.bytes -= gone;
+        self.kept.resize_with(len, || None);
+        // Not known yet: no frame is right.
+        self.own.resize(len, 0);
+        self.shown.resize(len, 0);
     }
 
+    /// The preview shows something else. `own`: it is the project, which has changed.
+    fn look(&mut self, prints: Vec<u64>, own: bool) {
+        self.at_home = own;
+        if own {
+            self.own.clone_from(&prints);
+            self.rest = Instant::now();
+        }
+        self.shown = prints;
+    }
+
+    /// Place of a frame on the grid.
+    fn place(&self, frame: i64) -> Option<usize> {
+        let from = usize::try_from(frame - self.first).ok()?;
+        Some(from / self.step as usize).filter(|k| *k < self.kept.len())
+    }
+
+    fn frame(&self, k: usize) -> i64 {
+        self.first + k as i64 * self.step
+    }
+
+    /// The frame kept at place `k` is that of the project.
+    fn right(&self, k: usize) -> bool {
+        self.kept[k].as_ref().is_some_and(|(_, print)| *print == self.own[k])
+    }
+
+    /// The frames to compute, in order.
+    fn missing(&self) -> impl Iterator<Item = i64> + '_ {
+        (0..self.kept.len()).filter(|k| !self.right(*k)).map(|k| self.frame(k))
+    }
+
+    /// Keeps a frame that has just been computed as the preview shows it.
     fn add(&mut self, frame: i64, image: &Picture) {
-        if frame < self.first || frame > self.last || (frame - self.first) % self.step != 0 || self.frames.contains_key(&frame) {
-            return;
-        }
-        let size = picture_bytes(image);
-        if self.bytes + size > self.budget {
-            // Memory full: we keep the start as one contiguous run.
-            self.full = true;
-            self.cut_to_ready();
-            return;
-        }
-        self.bytes += size;
-        self.frames.insert(frame, image.clone());
+        let Some(k) = self.place(frame).filter(|k| self.frame(*k) == frame && self.shown[*k] == self.own[*k] && !self.right(*k)) else { return };
+        let print = self.own[k];
+        self.put(k, image.clone(), print);
     }
 
-    /// The range stops at its last ready frame that is contiguous from the start.
-    fn cut_to_ready(&mut self) {
-        let mut end = self.first - self.step;
-        while end + self.step <= self.last && self.frames.contains_key(&(end + self.step)) {
-            end += self.step;
+    fn put(&mut self, k: usize, image: Picture, print: u64) {
+        self.bytes += picture_bytes(&image);
+        if let Some((old, _)) = self.kept[k].replace((image, print)) {
+            self.bytes -= picture_bytes(&old);
         }
-        self.last = end;
-        self.frames.retain(|f, _| *f <= end);
-        self.bytes = self.frames.values().map(picture_bytes).sum();
     }
 
-    fn building(&self) -> bool {
-        !self.stopped && !self.full && self.frames.len() < self.total()
+    /// Takes the frames of another range that are right in this one.
+    fn take_from(&mut self, other: Ram) {
+        if other.rate != self.rate {
+            return;
+        }
+        let first = other.first;
+        for (k, (image, print)) in other.kept.into_iter().enumerate().filter_map(|(k, kept)| Some((k, kept?))) {
+            let frame = first + k as i64 * other.step;
+            if let Some(k) = self.place(frame).filter(|k| self.frame(*k) == frame && self.own[*k] == print) {
+                self.put(k, image, print);
+            }
+        }
+    }
+
+    /// Stops where the frames ready follow one another from the start.
+    fn stop(&mut self) {
+        let ready = (0..self.kept.len()).take_while(|k| self.right(*k)).count();
+        self.resize(ready);
+        (self.asked, self.stopped, self.building) = (ready, true, false);
+    }
+
+    fn ready(&self) -> usize {
+        (0..self.kept.len()).filter(|k| self.right(*k)).count()
+    }
+
+    fn full(&self) -> bool {
+        self.kept.len() < self.asked
+    }
+
+    fn status(&self) -> RamStatus {
+        let (ready, total) = (self.ready(), self.kept.len());
+        RamStatus { first: self.first, last: self.frame(total) - 1, ready, total, bytes: self.bytes, building: self.building, full: self.full(), cut: self.full() || self.stopped }
+    }
+
+    fn band(&self) -> RamBand {
+        let mut spans: Vec<(Time, Time, bool)> = Vec::new();
+        for k in 0..self.kept.len() {
+            let (from, to) = (self.rate.time_of_frame(self.frame(k)), self.rate.time_of_frame(self.frame(k + 1)));
+            match spans.last_mut() {
+                Some((_, end, right)) if *right == self.right(k) => *end = to,
+                _ => spans.push((from, to, self.right(k))),
+            }
+        }
+        RamBand { status: self.status(), spans }
     }
 
     /// Frame to show for `frame`: the one on the grid just before (or itself).
     fn get(&self, frame: i64) -> Option<(i64, &Picture)> {
-        if frame < self.first || frame >= self.last + self.step {
-            return None;
-        }
-        self.frames.range(..=frame).next_back().filter(|(k, _)| frame - **k < self.step).map(|(k, p)| (*k, p))
+        let k = self.place(frame)?;
+        self.kept[k].as_ref().filter(|(_, print)| *print == self.shown[k]).map(|(p, _)| (self.frame(k), p))
     }
 }
 
 /// Memory allocated to the RAM preview: `chosen_mb` (at most 90 % of the computer's memory), or
-/// with 0, half of the free memory, between 256 MB and 16 GB.
-pub fn ram_budget(chosen_mb: u32) -> usize {
+/// with 0, half of the free memory, between 256 MB and 16 GB. `held`: what it takes already.
+pub fn ram_budget(chosen_mb: u32, held: usize) -> usize {
     if chosen_mb == 0 {
-        return auto_ram_budget();
+        return auto_ram_budget(held);
     }
     let most = os::total_memory().map_or(usize::MAX, |t| t / 10 * 9);
     ((chosen_mb as usize) << 20).min(most).max(256 << 20)
 }
 
 /// The automatic memory of the RAM preview: half of the free memory, between 256 MB and 16 GB.
-pub fn auto_ram_budget() -> usize {
-    (os::available_memory().unwrap_or(4 << 30) / 2).clamp(256 << 20, 16 << 30)
+/// The memory it takes already (`held`) counts as free.
+pub fn auto_ram_budget(held: usize) -> usize {
+    ((os::available_memory().unwrap_or(4 << 30) + held) / 2).clamp(256 << 20, 16 << 30)
 }
 
 /// The computer's memory: free and in all (bytes), if known.
@@ -378,8 +489,12 @@ pub struct Preview {
     most: usize,
     /// Frame at the cursor made from copies, and since when.
     resting: Option<(u64, i64, Instant)>,
-    /// RAM preview (Shift+B) of the current generation.
+    /// What the preview shows, and whether it is the project itself.
+    content: Option<(Arc<Snapshot>, bool)>,
+    /// RAM preview (Shift+B).
     ram: Option<Ram>,
+    /// Frame at the cursor, and since when it rests there.
+    still: (i64, Instant),
     /// Last finished frame of an outdated generation: (generation, frame, pixels).
     late: Option<(u64, i64, Picture)>,
     texture: Option<egui::TextureHandle>,
@@ -409,24 +524,31 @@ impl Preview {
                 std::thread::Builder::new().name(format!("preview-{i}")).spawn(move || worker(&shared, &tx, &ctx, &gpu)).expect("render thread")
             })
             .collect();
-        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, resting: None, ram: None, late: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, resting: None, content: None, ram: None, still: (0, Instant::now()), late: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
     }
 
-    /// Sets the content to render; `revision` changes with every change to the project.
-    pub fn set_content(&mut self, revision: u64, quality: Quality, project: impl FnOnce() -> (Arc<Project>, Arc<Runtime>)) {
+    /// Sets the content to render; `revision` changes with every change to the project. `own`: it is
+    /// the project itself, not something tried on it for a moment.
+    pub fn set_content(&mut self, revision: u64, quality: Quality, own: bool, project: impl FnOnce() -> (Arc<Project>, Arc<Runtime>)) {
         if self.key == Some((revision, quality)) {
             return;
         }
         self.key = Some((revision, quality));
         self.generation += 1;
         self.cache.clear();
-        self.ram = None;
         let (project, rt) = project();
         let s = &project.settings;
         let pixels = (s.width as f64 * s.height as f64 * (quality.scale as f64).powi(2)) as usize;
         self.most = most_ready(rooms().0, pixels, s.hdr.is_some());
+        // Frames of another rate are not at the same times.
+        self.ram.take_if(|r| r.rate != s.frame_rate);
+        let content = Arc::new(Snapshot { project, rt, quality, pixels, generation: self.generation });
+        if let Some(ram) = &mut self.ram {
+            content.tell(ram, own);
+        }
+        self.content = Some((content.clone(), own));
         let mut jobs = self.shared.jobs.lock().expect("render queue");
-        jobs.snapshot = Some(Arc::new(Snapshot { project, rt, quality, pixels, generation: self.generation }));
+        jobs.snapshot = Some(content);
         jobs.in_flight.clear();
         self.shared.cv.notify_all();
     }
@@ -439,8 +561,14 @@ impl Preview {
     /// RAM preview of frames `first..=last`, one every `step` (at most `budget` bytes),
     /// to compute at the current quality; those already ready are kept.
     pub fn build_ram(&mut self, first: i64, last: i64, step: i64, budget: usize) {
-        let mut ram = Ram::new(first, last, step, budget);
-        for (f, (image, _)) in self.cache.range(ram.first..=ram.last).filter(|(_, (_, exact))| *exact) {
+        let Some((content, own)) = self.content.clone() else { return };
+        let mut ram = Ram::new(first, last, step, content.project.settings.frame_rate, budget);
+        ram.view = (content.quality.compare, content.quality.mask_view);
+        content.tell(&mut ram, own);
+        if let Some(before) = self.ram.take() {
+            ram.take_from(before);
+        }
+        for (f, (image, _)) in self.cache.iter().filter(|(_, (_, exact))| *exact) {
             ram.add(*f, image);
         }
         self.ram = Some(ram);
@@ -449,8 +577,7 @@ impl Preview {
     /// Stops the RAM preview computation: the contiguous ready start remains.
     pub fn stop_ram(&mut self) {
         if let Some(ram) = &mut self.ram {
-            ram.stopped = true;
-            ram.cut_to_ready();
+            ram.stop();
         }
     }
 
@@ -460,7 +587,37 @@ impl Preview {
     }
 
     pub fn ram_status(&self) -> Option<RamStatus> {
-        self.ram.as_ref().map(|r| RamStatus { first: r.first, last: r.last, ready: r.frames.len(), total: r.total(), bytes: r.bytes, building: r.building(), full: r.full, cut: r.full || r.stopped })
+        self.ram.as_ref().map(Ram::status)
+    }
+
+    /// The RAM preview, for the timeline.
+    pub fn ram_band(&self) -> Option<RamBand> {
+        self.ram.as_ref().map(Ram::band)
+    }
+
+    /// The frames of the RAM preview to compute now, a few ahead for each render thread: at once
+    /// when it has just been asked for; those that a change has made outdated, once nothing moves
+    /// any more. `busy`: something else comes first.
+    fn ram_wanted(&mut self, ctx: &egui::Context, busy: bool) -> Vec<i64> {
+        let ahead = 2 * self.workers.len();
+        let Some(ram) = self.ram.as_mut().filter(|r| r.at_home) else { return Vec::new() };
+        let missing: Vec<i64> = ram.missing().take(ahead).collect();
+        if missing.is_empty() {
+            ram.building = false;
+        }
+        if missing.is_empty() || ram.building {
+            return missing;
+        }
+        if busy || ctx.input(|i| i.pointer.any_down()) {
+            return Vec::new();
+        }
+        match RAM_REST.checked_sub(ram.rest.max(self.still.1).elapsed()) {
+            Some(left) if !left.is_zero() => {
+                ctx.request_repaint_after(left);
+                Vec::new()
+            }
+            _ => missing,
+        }
     }
 
     /// Collects finished frames and requests `frames` (in priority order).
@@ -521,12 +678,12 @@ impl Preview {
             }
             (None, _) => self.resting = None,
         }
-        // RAM preview: after the requested frames, the rest of the range, a few
-        // ahead for each render thread.
-        if let Some(r) = ram.filter(|r| r.building()) {
-            let ahead: Vec<i64> = r.grid().filter(|f| !r.frames.contains_key(f)).take(2 * self.workers.len()).collect();
-            wanted.extend(ahead.into_iter().map(|f| (f, From::Originals)));
+        // RAM preview: after the requested frames, the rest of the range.
+        if let (Use::Still, Some(f)) = (used, frames.first().filter(|f| **f != self.still.0)) {
+            self.still = (*f, Instant::now());
         }
+        let busy = used != Use::Still && !wanted.is_empty();
+        wanted.extend(self.ram_wanted(ctx, busy).into_iter().map(|f| (f, From::Originals)));
         let mut jobs = self.shared.jobs.lock().expect("render queue");
         if jobs.wanted != wanted {
             jobs.wanted = wanted;
@@ -588,7 +745,7 @@ impl Preview {
 
     /// Is frame `frame` of the current generation ready, made from the originals?
     pub fn is_ready(&self, frame: i64) -> bool {
-        self.cache.get(&frame).is_some_and(|(_, exact)| *exact) || self.ram.as_ref().is_some_and(|r| r.frames.contains_key(&frame))
+        self.cache.get(&frame).is_some_and(|(_, exact)| *exact) || self.ram.as_ref().is_some_and(|r| r.get(frame).is_some_and(|(k, _)| k == frame))
     }
 
     /// Is the picture on screen made from proxies?
@@ -687,46 +844,114 @@ mod tests {
         assert!(too_many(5..=14, 10, 20, 10).is_empty());
     }
 
-    #[test]
-    fn ram_fills_its_span_and_serves_every_frame_of_the_grid() {
-        // 1000 fps: one frame in 9, the grid starting at a multiple of 9.
-        let mut ram = Ram::new(20, 60, 9, usize::MAX);
-        assert_eq!(ram.first, 18);
-        assert_eq!(ram.grid().collect::<Vec<_>>(), [18, 27, 36, 45, 54]);
-        assert_eq!(ram.total(), 5);
-        for f in ram.grid().collect::<Vec<_>>() {
-            assert!(ram.building());
-            ram.add(f, &picture());
+    /// A range of frames of 400 bytes, and the prints of the project: the numbers of the frames.
+    fn range(first: i64, last: i64, step: i64, budget: usize) -> Ram {
+        let mut ram = Ram::new(first, last, step, FrameRate::FPS_30, budget);
+        ram.make_room(400);
+        let prints = (0..ram.kept.len()).map(|k| 1000 + ram.frame(k) as u64).collect();
+        ram.look(prints, true);
+        ram
+    }
+
+    /// The project changes: the prints of these frames do.
+    fn edit(ram: &mut Ram, frames: &[i64], own: bool) {
+        let mut prints = ram.own.clone();
+        for f in frames {
+            prints[ram.place(*f).unwrap()] += 5000;
         }
-        assert!(!ram.building());
-        // Off the grid or off the range: nothing is kept.
-        ram.add(19, &picture());
-        ram.add(90, &picture());
-        assert_eq!(ram.frames.len(), 5);
-        assert_eq!(ram.bytes, 5 * 400);
-        // Each frame read takes the one on the grid just before.
-        assert_eq!(ram.get(18).map(|(k, _)| k), Some(18));
-        assert_eq!(ram.get(26).map(|(k, _)| k), Some(18));
-        assert_eq!(ram.get(62).map(|(k, _)| k), Some(54));
-        assert_eq!(ram.get(63).map(|(k, _)| k), None);
-        assert_eq!(ram.get(17).map(|(k, _)| k), None);
+        ram.look(prints, own);
+    }
+
+    fn numbers(ram: &Ram) -> Vec<i64> {
+        (0..ram.kept.len()).filter(|k| ram.right(*k)).map(|k| ram.frame(k)).collect()
     }
 
     #[test]
-    fn ram_full_keeps_the_ready_start_of_the_span() {
-        // Room for 3 frames: the 4th overflows.
-        let mut ram = Ram::new(0, 9, 1, 3 * 400);
-        // Render threads finish out of order: 0, 1, 3, then 2 no longer fits.
-        for f in [0, 1, 3] {
+    fn ram_fills_its_span_and_serves_every_frame_of_the_grid() {
+        // 1000 fps: one frame in 9, the grid starting at a multiple of 9.
+        let mut ram = range(20, 60, 9, usize::MAX);
+        assert_eq!(ram.first, 18);
+        assert_eq!(ram.missing().collect::<Vec<_>>(), [18, 27, 36, 45, 54]);
+        for f in ram.missing().collect::<Vec<_>>() {
             ram.add(f, &picture());
         }
-        ram.add(2, &picture());
-        assert!(ram.full);
-        assert!(!ram.building());
-        assert_eq!(ram.last, 1, "the span stops at the last frame ready without a gap");
-        assert_eq!(ram.frames.keys().copied().collect::<Vec<_>>(), [0, 1]);
-        assert_eq!(ram.bytes, 2 * 400);
-        assert!(ram.get(2).is_none());
+        assert_eq!(ram.missing().count(), 0);
+        // Off the grid or off the range: nothing is kept.
+        for f in [19, 9, 63, 90] {
+            ram.add(f, &picture());
+        }
+        assert_eq!((ram.ready(), ram.bytes), (5, 5 * 400));
+        // Each frame read takes the one on the grid just before.
+        assert_eq!([17, 18, 26, 62, 63].map(|f| ram.get(f).map(|(k, _)| k)), [None, Some(18), Some(18), Some(54), None]);
+        let s = ram.status();
+        assert_eq!((s.first, s.last, s.ready, s.total, s.cut), (18, 62, 5, 5, false));
+    }
+
+    #[test]
+    fn ram_short_of_memory_keeps_the_start_of_the_span() {
+        // Room for three frames, with what it takes to keep them.
+        let mut ram = range(0, 9, 1, 3 * (400 + 128) + 100);
+        assert_eq!(ram.missing().collect::<Vec<_>>(), [0, 1, 2]);
+        assert!(ram.full() && ram.status().cut);
+        for f in 0..10 {
+            ram.add(f, &picture());
+        }
+        assert_eq!((numbers(&ram), ram.bytes), (vec![0, 1, 2], 3 * 400));
+        // Larger frames: fewer of them; smaller ones: all of those asked for.
+        ram.make_room(1000);
+        assert_eq!((ram.kept.len(), ram.bytes), (1, 400));
+        ram.make_room(1);
+        assert_eq!(ram.kept.len(), 10);
+        assert!(!ram.full());
+        // However small the frames are, and however long the project.
+        let mut long = Ram::new(0, i64::MAX / 4, 1, FrameRate::FPS_30, usize::MAX);
+        long.make_room(1);
+        assert_eq!(long.kept.len(), MOST_RAM);
+    }
+
+    #[test]
+    fn ram_outlives_the_edits() {
+        let mut ram = range(0, 9, 1, usize::MAX);
+        (0..10).for_each(|f| ram.add(f, &picture()));
+        // A clip changed from 3 to 5: those are neither shown nor counted, the others are.
+        let before = ram.own.clone();
+        edit(&mut ram, &[3, 4, 5], true);
+        assert_eq!(ram.missing().collect::<Vec<_>>(), [3, 4, 5]);
+        assert!(ram.get(4).is_none() && ram.get(6).is_some());
+        let half = |a: i64, b: i64, right| (ram.rate.time_of_frame(a), ram.rate.time_of_frame(b), right);
+        assert_eq!(ram.band().spans, [half(0, 3, true), half(3, 6, false), half(6, 10, true)]);
+        // Undone: they are good again.
+        ram.look(before, true);
+        assert_eq!(ram.missing().count(), 0);
+        // Computed again: they take the place of the old ones.
+        edit(&mut ram, &[3, 4, 5], true);
+        ram.add(4, &picture());
+        assert_eq!((ram.missing().collect::<Vec<_>>(), ram.bytes), (vec![3, 5], 10 * 400));
+        // An effect tried out on 7 and 8: they are not shown, what is computed meanwhile is only
+        // kept where it is the project's.
+        edit(&mut ram, &[7, 8], false);
+        assert!(ram.get(7).is_none() && ram.get(6).is_some());
+        assert_eq!(ram.missing().collect::<Vec<_>>(), [3, 5]);
+        ram.add(3, &picture());
+        ram.add(7, &picture());
+        assert_eq!(ram.missing().collect::<Vec<_>>(), [5]);
+        ram.look(ram.own.clone(), true);
+        assert!(ram.get(7).is_some());
+    }
+
+    #[test]
+    fn another_ram_preview_takes_the_frames_it_shares() {
+        let mut before = range(0, 9, 1, usize::MAX);
+        (0..10).for_each(|f| before.add(f, &picture()));
+        edit(&mut before, &[7], true);
+        let mut after = range(5, 14, 1, usize::MAX);
+        after.take_from(before);
+        // The picture of 7 is still that of the first content: right in this one.
+        assert_eq!((numbers(&after), after.bytes), (vec![5, 6, 7, 8, 9], 5 * 400));
+        let mut other = range(5, 14, 1, usize::MAX);
+        other.rate = FrameRate::FPS_60;
+        other.take_from(after);
+        assert_eq!(other.ready(), 0);
     }
 
     #[test]
@@ -743,15 +968,15 @@ mod tests {
 
     #[test]
     fn stopped_ram_keeps_what_is_ready() {
-        let mut ram = Ram::new(0, 99, 1, usize::MAX);
+        let mut ram = range(0, 99, 1, usize::MAX);
         for f in [0, 1, 2, 5] {
             ram.add(f, &picture());
         }
-        ram.stopped = true;
-        ram.cut_to_ready();
-        assert!(!ram.building());
-        assert_eq!(ram.last, 2);
-        assert_eq!(ram.total(), 3);
-        assert_eq!(ram.frames.len(), 3);
+        ram.stop();
+        let s = ram.status();
+        assert_eq!((s.last, s.ready, s.total, s.bytes, s.building, s.cut, s.full), (2, 3, 3, 3 * 400, false, true, false));
+        // It does not grow back.
+        ram.make_room(1);
+        assert_eq!(ram.kept.len(), 3);
     }
 }

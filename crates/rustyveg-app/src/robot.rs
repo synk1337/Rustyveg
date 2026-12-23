@@ -165,7 +165,7 @@ fn make_files(ffmpeg: &Path, folder: &Path) {
     let make = |name: &str, args: &str| {
         let path = folder.join(name);
         if !path.exists() {
-            let _ = std::process::Command::new(ffmpeg).args(["-v", "error", "-y"]).args(args.split_whitespace()).arg(&path).status();
+            let _ = rveg_media::command(ffmpeg).args(["-v", "error", "-y"]).args(args.split_whitespace()).arg(&path).status();
         }
     };
     make("video.mp4", "-f lavfi -i testsrc2=s=640x360:r=30:d=6 -f lavfi -i sine=440:d=6 -pix_fmt yuv420p");
