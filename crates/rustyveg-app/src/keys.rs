@@ -636,7 +636,7 @@ impl Cmd {
             RegionSelect => n_("Recall the region (cursor to its start, playback to its end)"),
             Cut => n_("Cut the selected events"),
             Copy => n_("Copy the selected events"),
-            Paste => n_("Paste at the cursor (on the selected track)"),
+            Paste => n_("Paste at the cursor (on the track clicked last)"),
             PasteInsert => n_("Paste and insert (what follows moves along)"),
             Undo => n_("Undo"),
             Redo => n_("Redo"),

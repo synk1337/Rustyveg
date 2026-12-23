@@ -264,6 +264,16 @@ pub fn cut(painter: &egui::Painter, text: &str, font: FontId, color: Color32, wi
     painter.layout_job(job)
 }
 
+/// What the preview shows when it is not the frame of the playhead, over its picture `img`, framed in
+/// `color`.
+pub fn caption(ui: &Ui, img: Rect, text: &str, color: Color32) {
+    let painter = ui.painter_at(img);
+    let galley = cut(&painter, text, font(12.5), BRIGHT, img.width() - 30.0);
+    let rect = Rect::from_min_size(img.left_top() + vec2(8.0, 8.0), galley.size() + vec2(14.0, 8.0));
+    painter.rect(rect, ROUND, faded(POPUP, 0.92), Stroke::new(1.0, color), StrokeKind::Inside);
+    painter.galley(rect.min + vec2(7.0, 4.0), galley, BRIGHT);
+}
+
 // ---- Pieces of the panels ----------------------------------------------------------------------
 
 /// What a panel is about: an icon, a name, and what kind of thing it is.

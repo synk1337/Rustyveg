@@ -7,7 +7,8 @@
 //!   on a crossfade: the crossfade moves);
 //! - drag an edge: trim (in an overlap, the end of the covered clip comes in front of the next
 //!   clip, like its start); **Ctrl + drag** an edge: time stretch (the playback rate changes,
-//!   picture and sound together); **Alt**: slip trim; **Ctrl + Alt**: rolling edit;
+//!   picture and sound together); **Alt**: slip trim; **Ctrl + Alt**: rolling edit. The preview
+//!   shows the frame of the edge in hand (see `edge_view`);
 //! - pull an upper corner, then drag the yellow bar: fade-in / fade-out;
 //! - the line over a sound clip: its volume (see `volume`), up and down; double-click = point;
 //! - a clip dragged past the tracks makes one; on another track, it holds on to the moment it was at;
@@ -17,8 +18,10 @@
 //!   drag the line or a point, double-click = point, right-click = curve;
 //! - overlap two events: automatic crossfade; drop a transition on it: change it;
 //! - right-click on a fade's bar, inside it, or in an overlap: its curve;
-//! - velocity point: its speed on hover; right-click: type it (field already selected),
-//!   ready-made speeds, delete, curve;
+//! - velocity line: right-click between two points: the curve of that part; double-click: point;
+//! - velocity point: its speed on hover; double-click: back to 100 %; right-click: type it (field
+//!   already selected), ready-made speeds, delete, curve;
+//! - click anywhere in a track after a copy: Ctrl+V pastes there;
 //! - drag near an edge: the timeline scrolls by itself;
 //! - wheel: zoom around the mouse; Ctrl + wheel: tracks; Shift + wheel: scrolling;
 //!   Ctrl + Shift + wheel: cursor (or edge in keyboard trimming); with Alt: frame by frame;
@@ -44,8 +47,9 @@ use rveg_video::animate::Motion;
 use rveg_video::VideoSource;
 use eframe::egui::{self, Align2, Color32, CursorIcon, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 
-use crate::app::{FxTarget, Payload, State};
+use crate::app::{Aimed, FxTarget, Payload, State};
 use crate::dock::Tab;
+use crate::edge_view::{self, Held};
 use crate::file_drop::FileDrag;
 use crate::keys::{self, Cmd};
 use crate::thumbs::Thumbs;
@@ -91,6 +95,7 @@ pub(crate) const LANE_A: Color32 = Color32::from_rgb(33, 35, 41);
 const LANE_B: Color32 = Color32::from_rgb(29, 31, 37);
 pub(crate) const HEADER_BG: Color32 = theme::BAR;
 const HEADER_SEL: Color32 = Color32::from_rgb(52, 60, 82);
+const HEADER_AIMED: Color32 = Color32::from_rgb(45, 49, 62);
 pub(crate) const CURSOR: Color32 = theme::CURSOR;
 const REGION: Color32 = Color32::from_rgb(90, 190, 255);
 const MARKER: Color32 = theme::MARK;
@@ -191,6 +196,24 @@ fn icons_shown<const N: usize>(painter: &egui::Painter, icons: [Rect; N], lit: [
 /// Vertical band where a track's velocity envelope is drawn.
 fn vel_band(row: &Row) -> (f32, f32) {
     (row.top + STRIP_H + 6.0, row.top + row.height - 8.0)
+}
+
+/// How far `p` is from a line of height `y`: where it is steep, a pixel aside is a long way up.
+fn line_distance(y: impl Fn(f32) -> f32, p: Pos2) -> f32 {
+    let at = |i: i32| pos2(p.x + i as f32, y(p.x + i as f32));
+    let to = |(a, b): (Pos2, Pos2)| {
+        let ab = b - a;
+        let u = ((p - a).dot(ab) / ab.length_sq().max(1e-6)).clamp(0.0, 1.0);
+        (a + ab * u).distance(p)
+    };
+    (-4..4).map(|i| to((at(i), at(i + 1)))).fold(f32::INFINITY, f32::min)
+}
+
+/// The part of an envelope between two of its points, at time `t`: the number of the first one, which
+/// carries its curve. `None`: before the first point or after the last one.
+fn part_at<T: rveg_core::Lerp>(env: &Envelope<T>, t: Time) -> Option<usize> {
+    let after = env.keys().partition_point(|k| k.time <= t);
+    (after > 0 && after < env.keys().len()).then(|| after - 1)
 }
 
 /// The velocity envelope drawn on a clip, and changed there: a sound that takes the speed of its
@@ -527,12 +550,18 @@ pub struct Timeline {
     context_key: Option<(Id, usize)>,
     /// "Speed" field of a velocity point's menu: typed text, and already focused?
     vel_entry: (String, bool),
+    /// Moment of the last right-click.
+    context_time: Time,
     /// Right-click in the region band.
     context_region: bool,
     /// Right-click in a fade or an overlap.
     context_fade: Option<FadeSpot>,
     /// Right-click on a track envelope (point or line).
     context_env: Option<EnvContext>,
+    /// Right-click on the velocity line of an event, at this time of the event.
+    context_speed: Option<(Id, Time)>,
+    /// The part of a velocity line under the mouse, or whose menu is open: it lights up.
+    lit_speed: Option<(Id, usize)>,
     thumbs: Thumbs,
     /// When each sound effect of the tracks strikes, in its media. The sounds are held weakly:
     /// their address is not given to another one as long as its moment is here.
@@ -590,9 +619,12 @@ impl Default for Timeline {
             context: None,
             context_key: None,
             vel_entry: (String::new(), false),
+            context_time: Time::ZERO,
             context_region: false,
             context_fade: None,
             context_env: None,
+            context_speed: None,
+            lit_speed: None,
             thumbs: Thumbs::default(),
             strikes: HashMap::new(),
             lanes_width: 800.0,
@@ -944,8 +976,8 @@ impl Timeline {
                     if let Some(i) = self.velocity_point(row, x0, env, p) {
                         return Some(Hit { id, kind: row.kind, zone: Zone::VelKey(i) });
                     }
-                    let local = Time::from_seconds(((p.x - x0) / self.px_per_sec) as f64);
-                    if (vel_y(env.value_at(local), top, bottom) - p.y).abs() <= 4.0 && p.x > x0 + EDGE && p.x < x1 - EDGE {
+                    let y = |x: f32| vel_y(env.value_at(Time::from_seconds(((x - x0) / self.px_per_sec) as f64)), top, bottom);
+                    if p.x > x0 + EDGE && p.x < x1 - EDGE && line_distance(y, p) <= 4.0 {
                         return Some(Hit { id, kind: row.kind, zone: Zone::VelLine });
                     }
                 }
@@ -1364,7 +1396,9 @@ impl Timeline {
                 continue;
             }
             let selected = st.selected_track == Some((row.kind, row.track));
-            painter.rect_filled(r, 0.0, if selected { HEADER_SEL } else { HEADER_BG });
+            // The track clicked last, where a paste would go, stands out a little.
+            let aimed = st.selected_track.is_none() && st.aimed.is_some_and(|a| a.track == row.id);
+            painter.rect_filled(r, 0.0, if selected { HEADER_SEL } else if aimed { HEADER_AIMED } else { HEADER_BG });
             // Nothing overflows onto the next track when the track is short.
             let painter = &painter.with_clip_rect(r.intersect(painter.clip_rect()));
             let (name, muted, solo, fx, accent) = match row.kind {
@@ -1377,7 +1411,7 @@ impl Timeline {
                     (t.name.clone(), t.muted, t.solo, t.fx.len(), theme::AUDIO)
                 }
             };
-            painter.rect_filled(Rect::from_min_size(r.min, vec2(3.0, r.height())), 0.0, if selected { accent } else { theme::faded(accent, 0.75) });
+            painter.rect_filled(Rect::from_min_size(r.min, vec2(3.0, r.height())), 0.0, if selected || aimed { accent } else { theme::faded(accent, 0.75) });
             let number = match row.kind {
                 Kind::Video => row.track + 1,
                 Kind::Audio => st.doc.project.video_tracks.len() + row.track + 1,
@@ -1775,7 +1809,7 @@ impl Timeline {
                         self.paint_fades(painter, r, e.fade_in, e.fade_out, zone_of(e.id), edge_spot(spot, e.id), names);
                         self.paint_motions(painter, r, &st.rt, e, zone_of(e.id));
                         if let Some(env) = &e.velocity {
-                            self.paint_velocity(painter, row, x0, x1, env);
+                            self.paint_velocity(painter, row, e.id, (x0, x1), env);
                         }
                         if let Some([color, pan_crop, fx]) = marks {
                             let zone = zone_of(e.id);
@@ -1913,7 +1947,7 @@ impl Timeline {
                         }
                         clip_name(painter, r, fx_icon.map_or(edge, |fx| fx.left()), name, &more.join("  "), sel);
                         if let Some(env) = speed_line {
-                            self.paint_velocity(painter, row, x0, x1, env);
+                            self.paint_velocity(painter, row, e.id, (x0, x1), env);
                         }
                         if let Some(fx) = fx_icon {
                             icon_fx(painter, fx, !e.fx.is_empty(), zone_of(e.id) == Some(Zone::FxIcon));
@@ -2149,8 +2183,8 @@ impl Timeline {
         }
     }
 
-    /// Velocity envelope of an event, over its pictures or its waveform.
-    fn paint_velocity(&self, painter: &egui::Painter, row: &Row, x0: f32, x1: f32, env: &Envelope<f64>) {
+    /// Velocity envelope of event `id`, over its pictures or its waveform.
+    fn paint_velocity(&self, painter: &egui::Painter, row: &Row, id: Id, (x0, x1): (f32, f32), env: &Envelope<f64>) {
         let (top, bottom) = vel_band(row);
         let clip = painter.clip_rect();
         let (a, b) = (x0.max(clip.left()), x1.min(clip.right()));
@@ -2168,7 +2202,14 @@ impl Timeline {
         let pts: Vec<Pos2> = xs.into_iter().map(|x| pos2(x, vel_y(env.value_at(Time::from_seconds(((x - x0) / self.px_per_sec) as f64)), top, bottom))).collect();
         // Its shadow keeps it apart from a waveform.
         painter.add(egui::Shape::line(pts.clone(), Stroke::new(4.0, Color32::from_black_alpha(110))));
-        painter.add(egui::Shape::line(pts, Stroke::new(1.5, green)));
+        // The part between two points that a right-click would change.
+        let part = self.lit_speed.filter(|(lit, _)| *lit == id).and_then(|(_, i)| env.keys().get(i..i + 2));
+        let lit = part.map(|k| [0, 1].map(|j| x0 + secs(k[j].time) as f32 * self.px_per_sec));
+        painter.add(egui::Shape::line(pts.clone(), Stroke::new(1.5, green)));
+        if let Some([from, to]) = lit {
+            let pts: Vec<Pos2> = pts.into_iter().filter(|q| (from..=to).contains(&q.x)).collect();
+            painter.add(egui::Shape::line(pts, Stroke::new(3.0, Color32::from_rgb(170, 255, 185))));
+        }
         self.paint_velocity_points(painter, row, x0, env, Rect::from_x_y_ranges(x0 - 1.0..=x1 + 1.0, f32::NEG_INFINITY..=f32::INFINITY));
     }
 
@@ -2319,6 +2360,7 @@ impl Timeline {
         // The playhead under the mouse comes before the event beneath it (see `playhead_first`).
         let playhead_hover = matches!(self.drag, Drag::None) && resp.hover_pos().is_some_and(|p| self.on_playhead(st, lane_left, lanes, p, hover.map(|h| h.zone), modifiers));
         let hover = hover.filter(|_| !playhead_hover);
+        self.lit_speed = None;
 
         // Region band: handles, interior.
         if let Some(p) = resp.hover_pos().filter(|p| region_bar.contains(*p)) {
@@ -2387,7 +2429,16 @@ impl Timeline {
                         drag_tip(ui, p, velocity_text(k.value), Color32::from_rgb(120, 255, 150));
                     }
                 }
-                (Zone::VelLine, Drag::None) => ui.ctx().set_cursor_icon(CursorIcon::PointingHand),
+                (Zone::VelLine, Drag::None) => {
+                    ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                    if let (Some(p), Some(env), Some((start, ..)), false) = (resp.hover_pos(), edit::velocity(&st.doc.project, h.id), edit::span(&st.doc.project, h.id), egui::Popup::is_any_open(ui.ctx())) {
+                        let local = Time::from_seconds(self.t_of(lane_left, p.x)) - start;
+                        let part = part_at(env, local);
+                        self.lit_speed = part.map(|i| (h.id, i));
+                        let hint = if part.is_some() { tr!("Right-click: curve between these two points · double-click: add a point") } else { tr!("Double-click: add a point") };
+                        resp.clone().on_hover_text_at_pointer(format!("{}\n{hint}", velocity_text(env.value_at(local))));
+                    }
+                }
                 (Zone::EnvKey(env, i), Drag::None) => {
                     ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
                     if let Some(k) = track_env(&st.doc.project, h.kind, h.id, env).and_then(|e| e.keys().get(i)) {
@@ -2452,6 +2503,12 @@ impl Timeline {
             tools::set_cursor(ui.ctx(), base, badge);
         }
 
+        // The track clicked: a paste goes there.
+        if (resp.clicked() || resp.secondary_clicked()) && st.tool != Tool::Zoom
+            && let Some(p) = resp.interact_pointer_pos().filter(|p| lanes.contains(*p))
+        {
+            st.aimed = row_under(rows, p.y).map(|(kind, track)| Aimed { kind, track: track_id(&st.doc.project, kind, track), since_copy: true });
+        }
         // Simple click.
         if resp.clicked() {
             if let Some(p) = resp.interact_pointer_pos() {
@@ -2559,6 +2616,16 @@ impl Timeline {
         } else if resp.double_clicked() && st.tool != Tool::Zoom {
             let pointer = resp.interact_pointer_pos();
             match pointer.and_then(|p| self.hit(&st.rt, &st.doc.project, rows, lane_left, p)) {
+                // A velocity point goes back to normal speed.
+                Some(Hit { id, zone: Zone::VelKey(i), .. }) => {
+                    st.doc.edit(n_("Velocity"), |p| {
+                        if let Some(Some(env)) = edit::velocity_mut(p, id)
+                            && let Some(t) = env.keys().get(i).map(|k| k.time)
+                        {
+                            env.move_key(i, t, 1.0);
+                        }
+                    });
+                }
                 Some(Hit { id, zone: Zone::VelLine, .. }) => {
                     let t = st.cursor;
                     st.doc.edit(n_("Velocity point"), |p| {
@@ -2619,17 +2686,21 @@ impl Timeline {
                 self.vel_entry = (velocity_number(v), false);
             }
             let t = Time::from_seconds(resp.interact_pointer_pos().map_or(0.0, |p| self.t_of(lane_left, p.x)).max(0.0));
+            self.context_time = t;
+            self.context_speed = hit.filter(|h| h.zone == Zone::VelLine).and_then(|h| Some((h.id, t - edit::span(&st.doc.project, h.id)?.0)));
             self.context_env = hit.and_then(|h| match h.zone {
                 Zone::EnvKey(env, i) => Some(EnvContext { kind: h.kind, track: h.id, env, key: Some(i), t }),
-                // The line of a clip's volume: the menu of the clip, where its volume is too.
-                Zone::EnvLine(env) if env != TrackEnv::Clip => Some(EnvContext { kind: h.kind, track: h.id, env, key: None, t }),
+                // The line of a clip's volume, away from its points: the menu of the clip, where its
+                // volume is too.
+                Zone::EnvLine(TrackEnv::Clip) if track_env(&st.doc.project, h.kind, h.id, TrackEnv::Clip).is_none_or(|e| part_at(e, t - env_origin(&st.doc.project, TrackEnv::Clip, h.id)).is_none()) => None,
+                Zone::EnvLine(env) => Some(EnvContext { kind: h.kind, track: h.id, env, key: None, t }),
                 _ => None,
             });
             let hit = hit.filter(|_| self.context_env.is_none());
             // Mouse in a fade or an overlap: the transition's menu (its curve).
             self.context_fade = resp
                 .interact_pointer_pos()
-                .filter(|p| self.context_key.is_none() && self.context_env.is_none() && !self.context_region && lanes.contains(*p))
+                .filter(|p| self.context_key.is_none() && self.context_env.is_none() && self.context_speed.is_none() && !self.context_region && lanes.contains(*p))
                 .and_then(|p| self.fade_spot(&st.doc.project, rows, lane_left, p));
             // Its handle goes beyond a short overlap.
             if let Some(o) = hit.filter(|h| matches!(h.zone, Zone::Transition | Zone::TransitionEnd { .. })).and_then(|h| overlap_of(&st.doc.project, h.id)) {
@@ -2648,7 +2719,7 @@ impl Timeline {
             }
         }
         let (context, context_key) = (self.context, self.context_key);
-        let (context_region, context_fade, context_env) = (self.context_region, self.context_fade, self.context_env);
+        let (context_region, context_fade, context_env, context_speed) = (self.context_region, self.context_fade, self.context_env, self.context_speed);
         let open = if !menu {
             Some(egui::SetOpenCommand::Bool(false))
         } else if resp.secondary_clicked() {
@@ -2658,13 +2729,20 @@ impl Timeline {
         } else {
             None
         };
-        egui::Popup::context_menu(resp).open_memory(open).show(|ui| match (context, context_key, context_fade) {
+        let shown = egui::Popup::context_menu(resp).open_memory(open).show(|ui| match (context, context_key, context_fade) {
             _ if context_region => region_menu(ui, st),
             _ if context_env.is_some() => env_menu(ui, st, context_env.expect("envelope")),
+            _ if context_speed.is_some() => velocity_line_menu(ui, st, context_speed.expect("velocity line")),
             (_, Some((id, index)), _) => velocity_key_menu(ui, st, id, index, &mut self.vel_entry),
             (_, None, Some(spot)) => fade_menu(ui, st, spot),
             (Some(id), None, None) => event_menu(ui, st, id),
             (None, None, None) => {
+                let paste = egui::Button::new(icons::with(icons::PASTE, tr!("Paste here"))).shortcut_text(keys::key_of(Cmd::Paste));
+                if st.clips_copied && ui.add(paste).clicked() {
+                    st.set_cursor(snap_to_frame(self.context_time, rate));
+                    st.asked = Some(Cmd::Paste);
+                    ui.close();
+                }
                 if ui.button(tr!("Add video track")).clicked() {
                     self.add_track(st, Kind::Video);
                     ui.close();
@@ -2675,6 +2753,9 @@ impl Timeline {
                 }
             }
         });
+        if let (Some(_), Some((id, t)), false) = (shown, context_speed, context_region || context_env.is_some()) {
+            self.lit_speed = edit::velocity(&st.doc.project, id).and_then(|env| part_at(env, t)).map(|i| (id, i));
+        }
 
         // Start of a drag.
         if resp.drag_started_by(egui::PointerButton::Middle) {
@@ -3203,12 +3284,37 @@ impl Timeline {
             st.doc.revert_live();
             self.drag = Drag::None;
         }
+        st.edges = if resp.dragged() { self.held_edges(st) } else { Vec::new() };
     }
 }
 
 // ---- Edit tools -------------------------------------------------------------------------------
 
 impl Timeline {
+    /// The ends of clips that the gesture in progress changes, for the preview.
+    fn held_edges(&self, st: &State) -> Vec<Held> {
+        let p = &st.doc.project;
+        match &self.drag {
+            Drag::Trim { id, left, .. } => vec![Held { id: *id, first: *left }],
+            // Both change, or one moves and the other shows another moment of the media.
+            Drag::Slip { id, .. } | Drag::SlipTrim { id, .. } | Drag::Slide { id, .. } => edge_view::both_ends(*id),
+            Drag::Roll { id, left, .. } => edge_view::cut(p, *id, *left),
+            // What is left on each side of what goes away.
+            Drag::SplitTrim { id, at } => {
+                let base = st.doc.baseline();
+                let Some(loc) = edit::locate(base, *id) else { return Vec::new() };
+                let new = |e: Id| edit::span(base, e).is_none();
+                let piece = match loc.kind {
+                    Kind::Video => p.video_tracks[loc.track].events.iter().map(|e| e.id).find(|e| new(*e)),
+                    Kind::Audio => p.audio_tracks[loc.track].events.iter().map(|e| e.id).find(|e| new(*e)),
+                };
+                let before = edit::span(p, *id).is_some_and(|(_, end, _)| end <= *at).then_some(Held { id: *id, first: false });
+                before.into_iter().chain(piece.map(|id| Held { id, first: true })).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
     /// Mouse time `t` (s) for an edge or a cut: on a snap point if snapping (`exclude`: the events
     /// that move), then on a frame.
     fn drag_time(&self, project: &Project, cursor: Time, t: f64, snapping: bool, exclude: &[Id]) -> Time {
@@ -3613,6 +3719,29 @@ fn curve_icon(ui: &mut egui::Ui, curve: Curve, selected: bool, falling: bool) {
     p.add(egui::Shape::line(pts, Stroke::new(1.5, color)));
 }
 
+/// A curve to choose in a menu: its shape (`falling`: toward a lower value), then its name.
+fn curve_row(ui: &mut egui::Ui, curve: Curve, selected: bool, falling: bool) -> egui::Response {
+    let row = ui.horizontal(|ui| {
+        curve_icon(ui, curve, selected, falling);
+        ui.selectable_label(selected, curve.label())
+    });
+    row.inner | row.response.interact(Sense::click())
+}
+
+/// The curves of the part of `env` that starts at its point `i`, to choose from. Nothing without a
+/// point after it.
+fn curve_rows<T: rveg_core::Lerp + PartialOrd>(ui: &mut egui::Ui, env: &Envelope<T>, i: usize) -> Option<Curve> {
+    let (key, next) = (env.keys().get(i)?, env.keys().get(i + 1)?);
+    let falling = next.value < key.value;
+    let mut chosen = None;
+    for c in Curve::ALL {
+        if curve_row(ui, c, key.curve == c, falling).clicked() {
+            chosen = Some(c);
+        }
+    }
+    chosen
+}
+
 /// Right-click menu in a transition (fade-in, fade-out or overlap): its curve, and a way to
 /// remove it or return to the crossfade. Changing the transition is done by dragging another
 /// one from the "Transitions" panel.
@@ -3650,14 +3779,7 @@ fn fade_menu(ui: &mut egui::Ui, st: &mut State, spot: FadeSpot) {
     }
     for (c, hints) in FADE_CURVES {
         let selected = c == curve && !custom;
-        let clicked = ui
-            .horizontal(|ui| {
-                curve_icon(ui, c, selected, which == 1);
-                ui.selectable_label(selected, c.label())
-            })
-            .inner
-            .on_hover_text(tr(hints[which]))
-            .clicked();
+        let clicked = curve_row(ui, c, selected, which == 1).on_hover_text(tr(hints[which])).clicked();
         if clicked {
             st.doc.edit(if which >= 2 { n_("Transition curve") } else { n_("Fade curve") }, |p| match spot {
                 FadeSpot::Edge { id, fade_in, .. } => {
@@ -3744,7 +3866,7 @@ fn parse_percent(text: &str) -> Option<f64> {
 /// (field already selected: type, Enter), ready-made speeds and deletion; below,
 /// the curve toward the next point.
 fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize, (text, focused): &mut (String, bool)) {
-    let Some(key) = edit::velocity(&st.doc.project, id).and_then(|env| env.keys().get(index).cloned()) else {
+    let Some((env, key)) = edit::velocity(&st.doc.project, id).and_then(|env| Some((env.clone(), env.keys().get(index)?.clone()))) else {
         ui.close();
         return;
     };
@@ -3809,10 +3931,10 @@ fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize, (t
             env.remove(index);
         }));
     }
-    ui.separator();
-    ui.weak(tr!("Curve to next point"));
-    for c in Curve::ALL {
-        if ui.selectable_label(key.curve == c, c.label()).clicked() {
+    if index + 1 < env.keys().len() {
+        ui.separator();
+        ui.weak(tr!("Curve to next point"));
+        if let Some(c) = curve_rows(ui, &env, index) {
             change = Some(Box::new(move |env| env.set_curve(index, c)));
         }
     }
@@ -3822,6 +3944,49 @@ fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize, (t
                 f(env);
             }
         });
+        ui.close();
+    }
+}
+
+/// Menu of the velocity line of event `id`, at its time `t`: how the speed goes from the point before
+/// to the next one, a new point there, and what the menu of the clip offers for its speed.
+fn velocity_line_menu(ui: &mut egui::Ui, st: &mut State, (id, t): (Id, Time)) {
+    let Some(env) = edit::velocity(&st.doc.project, id).cloned() else {
+        ui.close();
+        return;
+    };
+    let part = part_at(&env, t);
+    ui.set_min_width(200.0);
+    let what = match part {
+        Some(i) => format!("{} → {}", velocity_text(env.keys()[i].value), velocity_text(env.keys()[i + 1].value)),
+        None => velocity_text(env.value_at(t)),
+    };
+    ui.label(egui::RichText::new(format!("{} · {what}", tr!("Velocity"))).strong());
+    if let Some(i) = part {
+        ui.weak(tr!("Curve between these two points"));
+        if let Some(c) = curve_rows(ui, &env, i) {
+            st.doc.edit(n_("Velocity curve"), |p| {
+                if let Some(Some(env)) = edit::velocity_mut(p, id) {
+                    env.set_curve(i, c);
+                }
+            });
+            st.status = tr!("Velocity: {curve} curve", curve = c.label().to_lowercase());
+            ui.close();
+        }
+    }
+    ui.separator();
+    if ui.button(theme::entry(tr!("Add point here\tdouble-click"))).clicked() {
+        let rate = st.doc.project.settings.frame_rate;
+        st.doc.edit(n_("Velocity point"), |p| {
+            if let (Some((a, b, _)), Some(Some(env))) = (edit::span(p, id), edit::velocity_mut(p, id)) {
+                edit::add_key_keeping_value(env, (snap_to_frame(a + t, rate) - a).max(Time::ZERO).min(b - a));
+            }
+        });
+        ui.close();
+    }
+    let mut done = false;
+    ui.menu_button(tr!("Speed (velocity)"), |ui| done |= speed_menu(ui, st, id, &[id]));
+    if done {
         ui.close();
     }
 }
@@ -4544,13 +4709,13 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
         Some((i, key)) => {
             ui.label(egui::RichText::new(tr!("Point · {envelope} {value} · {time}", envelope = c.env.name(), value = c.env.text(key.value), time = rate.timecode(env_origin(&st.doc.project, c.env, c.track) + key.time))).strong());
             ui.separator();
-            ui.label(egui::RichText::new(tr!("Curve to next point")).weak());
-            for cv in Curve::ALL {
-                if ui.selectable_label(key.curve == cv, cv.label()).clicked() {
+            if i + 1 < e.keys().len() {
+                ui.label(egui::RichText::new(tr!("Curve to next point")).weak());
+                if let Some(cv) = curve_rows(ui, &e, i) {
                     change = Some(Box::new(move |env| env.set_curve(i, cv)));
                 }
+                ui.separator();
             }
-            ui.separator();
             let presets: Vec<(String, f32)> = match c.env {
                 TrackEnv::Volume | TrackEnv::Clip => vec![("0 dB".to_owned(), 0.0), ("−6 dB".to_owned(), -6.0), ("−12 dB".to_owned(), -12.0), (tr!("Silence (−∞)").to_owned(), SILENCE_DB)],
                 TrackEnv::Pan => vec![(tr!("Center").to_owned(), 0.0), (tr!("Left").to_owned(), -1.0), (tr!("Right").to_owned(), 1.0)],
@@ -4575,9 +4740,16 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
             }
         }
         None => {
-            ui.label(egui::RichText::new(format!("{} {}", c.env.name(), c.env.text(e.value_at(c.t)))).strong());
+            let origin = env_origin(&st.doc.project, c.env, c.track);
+            ui.label(egui::RichText::new(format!("{} {}", c.env.name(), c.env.text(e.value_at(c.t - origin)))).strong());
+            if let Some(i) = part_at(&e, c.t - origin) {
+                ui.weak(tr!("Curve between these two points"));
+                if let Some(cv) = curve_rows(ui, &e, i) {
+                    change = Some(Box::new(move |env| env.set_curve(i, cv)));
+                }
+            }
             ui.separator();
-            let t = snap_to_frame(c.t, rate);
+            let t = (snap_to_frame(c.t, rate) - origin).max(Time::ZERO);
             if ui.button(crate::theme::entry(tr!("Add point here\tdouble-click"))).clicked() {
                 change = Some(Box::new(move |env| edit::add_key_keeping_value(env, t)));
             }
@@ -4585,8 +4757,11 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
             if ui.add_enabled(!e.is_constant() || e.keys()[0].value != default, egui::Button::new(tr!("Reset (no points)"))).clicked() {
                 change = Some(Box::new(move |env| *env = Envelope::constant(default)));
             }
-            ui.separator();
-            if ui.button(tr!("Hide envelope")).on_hover_text(tr!("It keeps working; V or P (or the track header menu) shows it again")).clicked() {
+            if c.env == TrackEnv::Clip {
+                if volume::menu(ui, st, c.track) {
+                    ui.close();
+                }
+            } else if ui.button(tr!("Hide envelope")).on_hover_text(tr!("It keeps working; V or P (or the track header menu) shows it again")).clicked() {
                 hide = true;
             }
         }
@@ -4625,10 +4800,9 @@ impl Timeline {
             }
         }
         if best.is_none() {
-            let t = Time::from_seconds(self.t_of(lane_left, p.x).max(0.0));
             for &env in &shown {
                 let Some(e) = track_env(project, row.kind, row.id, env) else { continue };
-                let d = (env_y(env, e.value_at(t), top, bottom) - p.y).abs();
+                let d = line_distance(|x| env_y(env, e.value_at(Time::from_seconds(self.t_of(lane_left, x).max(0.0))), top, bottom), p);
                 if d <= 4.0 && best.is_none_or(|(bd, _)| d < bd) {
                     best = Some((d, Zone::EnvLine(env)));
                 }
@@ -4751,6 +4925,25 @@ mod tests {
         for v in [-0.7, 0.35, 1.3, 2.5, 6.0, 9.5] {
             assert!((vel_from_y(y(v), 0.0, 1000.0) - v).abs() < 0.011, "{v}");
         }
+    }
+
+    #[test]
+    fn a_steep_line_is_found_beside_it_too() {
+        // 300 pixels up in 3: a pixel aside, the line is far above or below.
+        let steep = |x: f32| (100.0 * (x - 50.0)).clamp(0.0, 300.0);
+        assert!(line_distance(steep, pos2(52.5, 150.0)) < 2.0 && (steep(52.5) - 150.0).abs() > 90.0);
+        assert!(line_distance(steep, pos2(70.0, 150.0)) > 4.0);
+        let flat = |_: f32| 20.0;
+        assert_eq!((line_distance(flat, pos2(0.0, 23.0)), line_distance(flat, pos2(0.0, 26.0))), (3.0, 6.0));
+    }
+
+    #[test]
+    fn a_part_of_an_envelope_is_between_two_of_its_points() {
+        let s = Time::from_seconds;
+        let env = Envelope::constant(1.0f64).key(s(1.0), 2.0, Curve::Linear).key(s(3.0), 0.5, Curve::Hold);
+        assert_eq!([0.0, 0.5, 1.0, 2.9, 3.0, 9.0].map(|t| part_at(&env, s(t))), [Some(0), Some(0), Some(1), Some(1), None, None]);
+        assert_eq!(part_at(&env.shifted(s(1.0)), s(0.5)), None, "before the first one");
+        assert_eq!(part_at(&Envelope::constant(1.0f64), s(1.0)), None);
     }
 
     #[test]

@@ -15,6 +15,7 @@ mod color_ui;
 mod compositing_ui;
 mod crash;
 mod dock;
+mod edge_view;
 mod export_presets;
 mod export_queue;
 mod export_ui;

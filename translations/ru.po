@@ -2453,6 +2453,10 @@ msgstr "Кривизна"
 msgid "Curve"
 msgstr "Кривая"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Curve between these two points"
+msgstr "Кривая между этими двумя точками"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Curve point (preview)"
 msgstr "Точка кривой (окно просмотра)"
@@ -2908,6 +2912,10 @@ msgstr "Двойной свист"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Double-click the curve to add a point"
 msgstr "Дважды щёлкните кривую, чтобы добавить точку"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Double-click: add a point"
+msgstr "Двойной щелчок: добавить точку"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Double-click: add it to {target}"
@@ -3387,6 +3395,10 @@ msgstr "Конец проекта"
 #: crates/rustyveg-app/src/keys.rs
 msgid "End of the region (otherwise of the view)"
 msgstr "Конец области (иначе — видимой части)"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "End of “{name}”"
+msgstr "Конец «{name}»"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "End point"
@@ -3966,6 +3978,10 @@ msgid ""
 msgstr ""
 "Имя Фамилия\n"
 "Должность"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "First frame · {name}"
+msgstr "Первый кадр · {name}"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Fisheye"
@@ -5447,6 +5463,10 @@ msgstr "Больше Full HD, более 60 кадров в секунду, HEVC
 #: crates/rveg-audio/src/sounds.rs
 msgid "Laser"
 msgstr "Лазер"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "Last frame · {name}"
+msgstr "Последний кадр · {name}"
 
 #: crates/rustyveg-app/src/crash.rs
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
@@ -7446,8 +7466,8 @@ msgid "Paste and insert (what follows moves along)"
 msgstr "Вставить со сдвигом (последующее сдвигается)"
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "Paste at the cursor (on the selected track)"
-msgstr "Вставить в позицию курсора (на выделенную дорожку)"
+msgid "Paste at the cursor (on the track clicked last)"
+msgstr "Вставить в позицию курсора (на дорожку, по которой щёлкнули последней)"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Paste color grade"
@@ -7463,6 +7483,10 @@ msgstr[2] "Вставить цветокоррекцию в {n} клипов"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Paste grade"
 msgstr "Вставить цветокоррекцию"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Paste here"
+msgstr "Вставить сюда"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Paste insert"
@@ -8844,6 +8868,10 @@ msgstr "Щёлкните видео правой кнопкой в «Медиа�
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Right-click: copy it, save it as a preset"
 msgstr "Правый щелчок: копировать, сохранить как пресет"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Right-click: curve between these two points · double-click: add a point"
+msgstr "Правый щелчок: кривая между этими двумя точками · двойной щелчок: добавить точку"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Ring modulator"
@@ -10243,6 +10271,10 @@ msgstr "Начало проекта"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Start of the region (otherwise of the view)"
 msgstr "Начало области (иначе — видимой части)"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "Start of “{name}”"
+msgstr "Начало «{name}»"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Start point"
@@ -11796,6 +11828,10 @@ msgstr "Сочетания клавиш Vegas Pro — для всего, что 
 msgid "Velocity"
 msgstr "Скорость"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity curve"
+msgstr "Кривая скорости"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Velocity envelope"
 msgstr "Огибающая скорости"
@@ -11813,8 +11849,12 @@ msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr "Скорость {value}%  ·  {time}  ·  исходник {source}"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Velocity: right-click the event → envelope; double-click the line: point"
-msgstr "Скорость: правый щелчок по событию → огибающая; двойной щелчок по линии: точка"
+msgid "Velocity: right-click the event → envelope; on its line, double-click: point; right-click: curve between two points;"
+msgstr "Скорость: правый щелчок по событию → огибающая; на её линии двойной щелчок: точка; правый щелчок: кривая между двумя точками;"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity: {curve} curve"
+msgstr "Скорость: {curve} кривая"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Vertical"
@@ -12575,10 +12615,6 @@ msgstr "потеряна связь с видеокартой: {message}"
 msgid "high (recommended)"
 msgstr "высокое (рекомендуется)"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "hover a point: its speed; right-click it: type the speed (Enter), preset speeds, delete, curve"
-msgstr "наведите на точку — её скорость; правый щелчок по ней — ввести скорость (Enter), готовые скорости, удалить, кривая"
-
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "hue {hue}° → {shift}°"
 msgstr "тон {hue}° → {shift}°"
@@ -12738,6 +12774,10 @@ msgstr "это не WAV-файл (нет заголовка RIFF/WAVE)"
 #: crates/rveg-engine/src/export.rs
 msgid "nothing to encode"
 msgstr "нечего кодировать"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "on a point, hover: its speed; double-click: back to 100%; right-click: type the speed (Enter), preset speeds, delete, curve"
+msgstr "на точке, при наведении: её скорость; двойной щелчок: обратно к 100 %; правый щелчок: ввести скорость (Enter), готовые скорости, удалить, кривая"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "once drawn, the playhead is at its start and Space plays it to its end (“▶”); click elsewhere: normal playback"
@@ -13265,11 +13305,11 @@ msgstr[1] "{n} события"
 msgstr[2] "{n} событий"
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "{n} event copied: Ctrl+V to paste it at the cursor (on the chosen track)"
-msgid_plural "{n} events copied: Ctrl+V to paste them at the cursor (on the chosen track)"
-msgstr[0] "Скопировано {n} событие: Ctrl+V — вставить его в позицию курсора (на выбранную дорожку)"
-msgstr[1] "Скопировано {n} события: Ctrl+V — вставить их в позицию курсора (на выбранную дорожку)"
-msgstr[2] "Скопировано {n} событий: Ctrl+V — вставить их в позицию курсора (на выбранную дорожку)"
+msgid "{n} event copied: click a track, then Ctrl+V to paste it there"
+msgid_plural "{n} events copied: click a track, then Ctrl+V to paste them there"
+msgstr[0] "Скопировано {n} событие: щёлкните по дорожке, затем Ctrl+V — вставить его туда"
+msgstr[1] "Скопировано {n} события: щёлкните по дорожке, затем Ctrl+V — вставить их туда"
+msgstr[2] "Скопировано {n} событий: щёлкните по дорожке, затем Ctrl+V — вставить их туда"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "{n} event cut: Ctrl+V to paste it at the cursor"

@@ -497,6 +497,9 @@ pub struct Preview {
     still: (i64, Instant),
     /// Last finished frame of an outdated generation: (generation, frame, pixels).
     late: Option<(u64, i64, Picture)>,
+    /// Generation from which any late frame is good to show, whatever its number: see
+    /// [`Preview::chase`].
+    chased: Option<u64>,
     texture: Option<egui::TextureHandle>,
     /// Generation, number, made from the originals.
     shown: Option<(u64, i64, bool)>,
@@ -524,7 +527,7 @@ impl Preview {
                 std::thread::Builder::new().name(format!("preview-{i}")).spawn(move || worker(&shared, &tx, &ctx, &gpu)).expect("render thread")
             })
             .collect();
-        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, resting: None, content: None, ram: None, still: (0, Instant::now()), late: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, resting: None, content: None, ram: None, still: (0, Instant::now()), late: None, chased: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
     }
 
     /// Sets the content to render; `revision` changes with every change to the project. `own`: it is
@@ -550,7 +553,34 @@ impl Preview {
         let mut jobs = self.shared.jobs.lock().expect("render queue");
         jobs.snapshot = Some(content);
         jobs.in_flight.clear();
+        // The frame asked for before is not the one to show of this content: a render thread that
+        // wakes up before the next request would make a picture of another moment.
+        if self.chased.is_some() {
+            jobs.wanted.clear();
+        }
         self.shared.cv.notify_all();
+    }
+
+    /// During a gesture that changes the frame shown along with the content (the edge of a clip that is
+    /// trimmed): every picture that arrives is shown, even when the mouse has moved on. Otherwise
+    /// none would be before it stops. To say before [`Preview::set_content`].
+    pub fn chase(&mut self, on: bool) {
+        self.chased = if on { self.chased.or(Some(self.generation + 1)) } else { None };
+    }
+
+    /// Nothing more to show: lets go of the project, its files and the last picture.
+    pub fn clear(&mut self) {
+        if self.key.take().is_none() {
+            return;
+        }
+        self.generation += 1;
+        self.cache.clear();
+        (self.content, self.late, self.chased) = (None, None, None);
+        (self.texture, self.shown, self.shown_image) = (None, None, None);
+        let mut jobs = self.shared.jobs.lock().expect("render queue");
+        jobs.snapshot = None;
+        jobs.wanted.clear();
+        jobs.in_flight.clear();
     }
 
     /// Recomputes the frames (same content: those on screen stay until the new ones).
@@ -704,7 +734,8 @@ impl Preview {
         let best = self.cache.range(..=frame).next_back().map(|(k, _)| *k).or_else(|| self.cache.keys().next().copied());
         // The exact frame of the current generation first; otherwise a frame from a just-outdated
         // generation near this position, if it is more recent than the one on screen (drag in progress).
-        let late = self.late.as_ref().filter(|(g, f, _)| *f == frame && self.shown.is_none_or(|(sg, ..)| *g > sg)).map(|(g, f, _)| (*g, *f));
+        let any = |g: u64| self.chased.is_some_and(|from| g >= from);
+        let late = self.late.as_ref().filter(|(g, f, _)| (*f == frame || any(*g)) && self.shown.is_none_or(|(sg, ..)| *g > sg)).map(|(g, f, _)| (*g, *f));
         let pick = match (best, late) {
             (Some(k), _) if k == frame => Some((self.generation, k)),
             (_, Some(l)) => Some(l),

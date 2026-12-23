@@ -2410,6 +2410,10 @@ msgstr ""
 msgid "Curve"
 msgstr ""
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Curve between these two points"
+msgstr ""
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Curve point (preview)"
 msgstr ""
@@ -2855,6 +2859,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Double-click the curve to add a point"
+msgstr ""
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Double-click: add a point"
 msgstr ""
 
 #: crates/rustyveg-app/src/audio_library.rs
@@ -3333,6 +3341,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "End of the region (otherwise of the view)"
+msgstr ""
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "End of “{name}”"
 msgstr ""
 
 #: crates/rustyveg-app/src/fx_library.rs
@@ -3909,6 +3921,10 @@ msgstr ""
 msgid ""
 "First Last\n"
 "Job title"
+msgstr ""
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "First frame · {name}"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -5382,6 +5398,10 @@ msgstr ""
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Laser"
+msgstr ""
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "Last frame · {name}"
 msgstr ""
 
 #: crates/rustyveg-app/src/crash.rs
@@ -7367,7 +7387,7 @@ msgid "Paste and insert (what follows moves along)"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "Paste at the cursor (on the selected track)"
+msgid "Paste at the cursor (on the track clicked last)"
 msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
@@ -7382,6 +7402,10 @@ msgstr[1] ""
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Paste grade"
+msgstr ""
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Paste here"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
@@ -8753,6 +8777,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Right-click: copy it, save it as a preset"
+msgstr ""
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Right-click: curve between these two points · double-click: add a point"
 msgstr ""
 
 #: crates/rveg-audio/src/effects.rs
@@ -10146,6 +10174,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Start of the region (otherwise of the view)"
+msgstr ""
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "Start of “{name}”"
 msgstr ""
 
 #: crates/rustyveg-app/src/fx_library.rs
@@ -11696,6 +11728,10 @@ msgstr ""
 msgid "Velocity"
 msgstr ""
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity curve"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Velocity envelope"
 msgstr ""
@@ -11713,7 +11749,11 @@ msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Velocity: right-click the event → envelope; double-click the line: point"
+msgid "Velocity: right-click the event → envelope; on its line, double-click: point; right-click: curve between two points;"
+msgstr ""
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity: {curve} curve"
 msgstr ""
 
 #: crates/rveg-video/src/transition.rs
@@ -12474,10 +12514,6 @@ msgstr ""
 msgid "high (recommended)"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs
-msgid "hover a point: its speed; right-click it: type the speed (Enter), preset speeds, delete, curve"
-msgstr ""
-
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "hue {hue}° → {shift}°"
 msgstr ""
@@ -12634,6 +12670,10 @@ msgstr ""
 
 #: crates/rveg-engine/src/export.rs
 msgid "nothing to encode"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "on a point, hover: its speed; double-click: back to 100%; right-click: type the speed (Enter), preset speeds, delete, curve"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
@@ -13145,8 +13185,8 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "{n} event copied: Ctrl+V to paste it at the cursor (on the chosen track)"
-msgid_plural "{n} events copied: Ctrl+V to paste them at the cursor (on the chosen track)"
+msgid "{n} event copied: click a track, then Ctrl+V to paste it there"
+msgid_plural "{n} events copied: click a track, then Ctrl+V to paste them there"
 msgstr[0] ""
 msgstr[1] ""
 

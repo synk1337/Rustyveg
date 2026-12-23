@@ -2449,6 +2449,10 @@ msgstr "Eğrilik"
 msgid "Curve"
 msgstr "Eğri"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Curve between these two points"
+msgstr "Bu iki nokta arasındaki eğri"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Curve point (preview)"
 msgstr "Eğri noktası (önizleme)"
@@ -2902,6 +2906,10 @@ msgstr "Çift whoosh"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Double-click the curve to add a point"
 msgstr "Nokta eklemek için eğriye çift tıklayın"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Double-click: add a point"
+msgstr "Çift tık: nokta ekle"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Double-click: add it to {target}"
@@ -3380,6 +3388,10 @@ msgstr "Projenin sonu"
 #: crates/rustyveg-app/src/keys.rs
 msgid "End of the region (otherwise of the view)"
 msgstr "Bölgenin sonu (yoksa görünümün)"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "End of “{name}”"
+msgstr "“{name}” sonu"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "End point"
@@ -3958,6 +3970,10 @@ msgid ""
 msgstr ""
 "Ad Soyad\n"
 "Unvan"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "First frame · {name}"
+msgstr "İlk kare · {name}"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Fisheye"
@@ -5434,6 +5450,10 @@ msgstr "Full HD’den büyük, saniyede 60 kareden fazla, HEVC, AV1, VP9 veya 10
 #: crates/rveg-audio/src/sounds.rs
 msgid "Laser"
 msgstr "Lazer"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "Last frame · {name}"
+msgstr "Son kare · {name}"
 
 #: crates/rustyveg-app/src/crash.rs
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
@@ -7422,8 +7442,8 @@ msgid "Paste and insert (what follows moves along)"
 msgstr "Yapıştır ve araya ekle (sonrası kayar)"
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "Paste at the cursor (on the selected track)"
-msgstr "İmlece yapıştır (seçili parçaya)"
+msgid "Paste at the cursor (on the track clicked last)"
+msgstr "İmlece yapıştır (son tıklanan parçaya)"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Paste color grade"
@@ -7438,6 +7458,10 @@ msgstr[1] "Renk derecelendirmesini {n} klibe yapıştır"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Paste grade"
 msgstr "Derecelendirmeyi yapıştır"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Paste here"
+msgstr "Buraya yapıştır"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Paste insert"
@@ -8814,6 +8838,10 @@ msgstr "Proje medyasında bir videoya sağ tıklayın, ardından “Proxy oluşt
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Right-click: copy it, save it as a preset"
 msgstr "Sağ tık: kopyala, ön ayar olarak kaydet"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Right-click: curve between these two points · double-click: add a point"
+msgstr "Sağ tık: bu iki nokta arasındaki eğri · çift tık: nokta ekle"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Ring modulator"
@@ -10210,6 +10238,10 @@ msgstr "Projenin başı"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Start of the region (otherwise of the view)"
 msgstr "Bölgenin başı (yoksa görünümün)"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "Start of “{name}”"
+msgstr "“{name}” başlangıcı"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Start point"
@@ -11759,6 +11791,10 @@ msgstr "Vegas Pro kısayolları, Rustyveg'in yapabildiği her şey için. Sayıs
 msgid "Velocity"
 msgstr "Hız"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity curve"
+msgstr "Hız eğrisi"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Velocity envelope"
 msgstr "Hız zarfı"
@@ -11776,8 +11812,12 @@ msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr "Hız %{value}  ·  {time}  ·  kaynak {source}"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Velocity: right-click the event → envelope; double-click the line: point"
-msgstr "Hız: klibe sağ tıklayın → zarf; çizgiye çift tık: nokta"
+msgid "Velocity: right-click the event → envelope; on its line, double-click: point; right-click: curve between two points;"
+msgstr "Hız: klibe sağ tıklayın → zarf; çizgisinde çift tık: nokta; sağ tık: iki nokta arasındaki eğri;"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity: {curve} curve"
+msgstr "Hız: {curve} eğri"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Vertical"
@@ -12537,10 +12577,6 @@ msgstr "ekran kartı kayboldu: {message}"
 msgid "high (recommended)"
 msgstr "yüksek (önerilen)"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "hover a point: its speed; right-click it: type the speed (Enter), preset speeds, delete, curve"
-msgstr "bir noktanın üzerine gelin: hızı; sağ tıklayın: hızı yazın (Enter), hazır hızlar, sil, eğri"
-
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "hue {hue}° → {shift}°"
 msgstr "ton {hue}° → {shift}°"
@@ -12700,6 +12736,10 @@ msgstr "WAV dosyası değil (RIFF/WAVE başlığı eksik)"
 #: crates/rveg-engine/src/export.rs
 msgid "nothing to encode"
 msgstr "kodlanacak bir şey yok"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "on a point, hover: its speed; double-click: back to 100%; right-click: type the speed (Enter), preset speeds, delete, curve"
+msgstr "bir noktada, üzerine gelin: hızı; çift tık: %100'e dönüş; sağ tık: hızı yazın (Enter), hazır hızlar, sil, eğri"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "once drawn, the playhead is at its start and Space plays it to its end (“▶”); click elsewhere: normal playback"
@@ -13212,10 +13252,10 @@ msgstr[0] "{n} klip"
 msgstr[1] "{n} klip"
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "{n} event copied: Ctrl+V to paste it at the cursor (on the chosen track)"
-msgid_plural "{n} events copied: Ctrl+V to paste them at the cursor (on the chosen track)"
-msgstr[0] "{n} klip kopyalandı: imlece (seçili parçaya) yapıştırmak için Ctrl+V"
-msgstr[1] "{n} klip kopyalandı: imlece (seçili parçaya) yapıştırmak için Ctrl+V"
+msgid "{n} event copied: click a track, then Ctrl+V to paste it there"
+msgid_plural "{n} events copied: click a track, then Ctrl+V to paste them there"
+msgstr[0] "{n} klip kopyalandı: bir parçaya tıklayın, sonra oraya yapıştırmak için Ctrl+V"
+msgstr[1] "{n} klip kopyalandı: bir parçaya tıklayın, sonra oraya yapıştırmak için Ctrl+V"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "{n} event cut: Ctrl+V to paste it at the cursor"

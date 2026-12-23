@@ -26,6 +26,7 @@ use crate::media_ui;
 use crate::mixer::Mixer;
 use crate::pancrop_ui::PanCropEditor;
 use crate::playback::Playback;
+use crate::edge_view::{self, Side};
 use crate::preview::Preview;
 use crate::robot::{Robot, Wish};
 use crate::scopes::{self, Scopes};
@@ -38,7 +39,7 @@ use crate::update::{self, Updater};
 use crate::{icons, inspector, keys, outside, panels, user_file};
 
 mod commands;
-pub use commands::claim_clipboard;
+pub use commands::{claim_clipboard, event_name};
 
 /// What can be dragged from the panels onto the timeline.
 #[derive(Clone, Debug)]
@@ -81,6 +82,10 @@ pub struct State {
     pub cursor_moved: bool,
     pub selection: Vec<Id>,
     pub selected_track: Option<(Kind, usize)>,
+    /// The track last clicked among the clips: what is copied goes there.
+    pub aimed: Option<Aimed>,
+    /// Clips are copied (Ctrl+C), ready to be pasted.
+    pub clips_copied: bool,
     pub selected_media: Option<Id>,
     /// In and out points of the media: what is placed of them (saved with the view).
     pub marks: BTreeMap<Id, (Time, Time)>,
@@ -171,6 +176,10 @@ pub struct State {
     pub masks: crate::masks::Masks,
     /// Keyboard trimming (numpad 7 / 9, [ / ]): the event and its edge (`true`: the start).
     pub trim_edge: Option<(Id, bool)>,
+    /// Where the playhead was when that edge was chosen: the preview shows the edge until it leaves.
+    pub trim_from: Option<Time>,
+    /// The ends of clips held in the timeline: the preview shows their frames.
+    pub edges: Vec<crate::edge_view::Held>,
     /// The transitions picked on the timeline, and the one copied.
     pub transitions: crate::transition_ui::Picked,
     /// Transitions library: favorites, presets, thumbnails (kept from one project to the next).
@@ -217,6 +226,8 @@ impl State {
             cursor_moved: true,
             selection: Vec::new(),
             selected_track: None,
+            aimed: None,
+            clips_copied: false,
             selected_media: None,
             marks: view.marks,
             media: Default::default(),
@@ -264,6 +275,8 @@ impl State {
             masks: Default::default(),
             reframe: Default::default(),
             trim_edge: None,
+            trim_from: None,
+            edges: Vec::new(),
             library: Default::default(),
             fx_library: Default::default(),
             audio_library: Default::default(),
@@ -533,6 +546,15 @@ impl QualityMode {
     }
 }
 
+/// A track clicked in the timeline, beside its header.
+#[derive(Clone, Copy, Debug)]
+pub struct Aimed {
+    pub kind: Kind,
+    pub track: Id,
+    /// Clicked since the last copy: a paste goes there. Otherwise it goes where the copy comes from.
+    pub since_copy: bool,
+}
+
 /// Action waiting for an answer to "Save changes?".
 enum Pending {
     /// New project; `properties`: then open its properties (Ctrl+N, like Vegas).
@@ -550,6 +572,10 @@ pub struct App {
     st: State,
     timeline: Timeline,
     preview: Preview,
+    /// The ends of clips the preview shows in place of the frame of the playhead, while they are
+    /// trimmed; the second one has a preview of its own.
+    sides: Vec<Side>,
+    second: Option<Preview>,
     playback: Playback,
         /// Second output for the Audio FX library's ▶ (opened the first time), and the project
         /// it is playing.
@@ -707,6 +733,8 @@ impl App {
             st,
             timeline: Timeline::default(),
             preview: Preview::new(&cc.egui_ctx, gpu.clone()),
+            sides: Vec::new(),
+            second: None,
             playback,
             listener: None,
             viewer: Viewer::default(),
@@ -2025,7 +2053,8 @@ impl App {
 
     fn preview_panel(&mut self, ui: &mut egui::Ui) {
         crate::source_viewer::tabs(ui, &mut self.st);
-        if self.st.source.shown {
+        // An edge being trimmed comes first: its picture, in place of the media looked at.
+        if self.st.source.shown && self.sides.is_empty() {
             let gpu = self.gpu.clone();
             self.viewer.show(ui, &mut self.st, &gpu, self.quality.quality());
             return;
@@ -2042,6 +2071,15 @@ impl App {
         let k = (area.width() / w).min(area.height() / h);
         let img = egui::Rect::from_center_size(area.center(), egui::vec2(w * k, h * k));
         let ctx = ui.ctx().clone();
+        let bar = egui::Rect::from_min_max(egui::pos2(area.left() + 8.0, area.bottom()), egui::pos2(area.right() - 8.0, avail.bottom()));
+        if !self.sides.is_empty() {
+            for (i, (side, img)) in self.sides.iter().zip(edge_view::places(area, self.sides.len(), (w, h))).enumerate() {
+                let preview = if i == 0 { Some(&mut self.preview) } else { self.second.as_mut() };
+                edge_view::paint(ui.painter(), preview.and_then(|p| p.texture(&ctx, side.frame)), img);
+                side.caption(ui, &self.st.doc.project, img);
+            }
+            return self.transport(&mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center))), frame);
+        }
         if let Some(tex) = self.preview.texture(&ctx, frame) {
             ui.painter().image(tex.id(), img, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
         }
@@ -2068,7 +2106,6 @@ impl App {
         crate::fx_library::audition_overlay(ui, &self.st, img);
         crate::compositing_ui::hover_overlay(ui, &self.st, img);
         crate::fx_library::eyedropper_overlay(ui, &mut self.st, img);
-        let bar = egui::Rect::from_min_max(egui::pos2(area.left() + 8.0, area.bottom()), egui::pos2(area.right() - 8.0, avail.bottom()));
         self.transport(&mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center))), frame);
     }
 
@@ -2468,6 +2505,7 @@ impl eframe::App for App {
                 self.fit = false;
             }
             self.st.ram = self.preview.ram_band();
+            self.st.clips_copied = self.clipboard.is_some() && !self.st.transitions.paste && !self.st.keys_clip.paste;
             self.timeline.show(ui, &mut self.st);
         });
         self.st.playing = self.playback.is_playing();
@@ -2574,7 +2612,23 @@ impl eframe::App for App {
             (None, None, Some((_, target, pick))) if !self.playback.is_playing() => crate::fx_library::audition_time(&self.st, target, pick, ctx.input(|i| i.time)),
             _ => None,
         };
+        // The edge of a clip being trimmed, instead of the frame under the playhead.
+        let sides = if self.playback.is_playing() || entering.is_some() || blend.is_some() || audition.is_some() { Vec::new() } else { edge_view::held(&self.st) };
+        self.preview.chase(!sides.is_empty());
         match (entering, blend, audition) {
+            _ if !sides.is_empty() => {
+                let quality = Quality { compare: None, mask_view: None, ..quality };
+                let (p, gpu) = (&self.st.doc.project, &self.gpu);
+                for (i, side) in sides.iter().take(2).enumerate() {
+                    let preview = if i == 0 { &mut self.preview } else { self.second.get_or_insert_with(|| Preview::new(&ctx, gpu.clone())) };
+                    preview.chase(true);
+                    let key = side.key(p);
+                    preview.set_content(revision ^ key, quality, key == 0, || (if key == 0 { project.clone() } else { Arc::new(side.project(p, &rt)) }, rt.clone()));
+                    if i > 0 {
+                        preview.request(&ctx, &[side.frame], crate::preview::Use::Still);
+                    }
+                }
+            }
             (None, Some((key, target, mode)), _) => {
                 let base = &self.st.doc.project;
                 self.preview.set_content(revision ^ key, quality, false, || {
@@ -2604,11 +2658,15 @@ impl eframe::App for App {
             }
             (None, None, None) => self.preview.set_content(revision, quality, true, || (project, rt)),
         }
+        if let Some(second) = self.second.as_mut().filter(|_| sides.len() < 2) {
+            second.clear();
+        }
         let rate = self.st.doc.project.settings.frame_rate;
         if looped.is_some() {
             ctx.request_repaint();
         }
-        let current = rate.frame_at(snap_to_frame(looped.unwrap_or(self.st.cursor), rate));
+        let current = sides.first().map_or_else(|| rate.frame_at(snap_to_frame(looped.unwrap_or(self.st.cursor), rate)), |s| s.frame);
+        self.sides = sides;
         let frames: Vec<i64> = if self.playback.is_playing() {
             // The screen shows no more than ~120 frames per second: at 1000 fps, only one frame out
             // of 9 is computed, on a fixed grid so the cache serves from one frame to the next. In
@@ -2748,8 +2806,8 @@ const MOUSE_HELP: &[&[&str]] = &[
         n_("once drawn, the playhead is at its start and Space plays it to its end (“▶”); click elsewhere: normal playback"),
     ],
     &[
-        n_("Velocity: right-click the event → envelope; double-click the line: point"),
-        n_("hover a point: its speed; right-click it: type the speed (Enter), preset speeds, delete, curve"),
+        n_("Velocity: right-click the event → envelope; on its line, double-click: point; right-click: curve between two points;"),
+        n_("on a point, hover: its speed; double-click: back to 100%; right-click: type the speed (Enter), preset speeds, delete, curve"),
     ],
     &[
         n_("Volume of a sound: drag up or down the line over it; double-click the line: point"),

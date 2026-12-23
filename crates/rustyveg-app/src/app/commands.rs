@@ -51,6 +51,27 @@ pub(super) struct EventClip {
     origin: Time,
 }
 
+impl EventClip {
+    /// How many tracks further down the copied pictures and sounds land in `p`, pasted at `at` on the
+    /// track `aim`: the highest copied track of its type lands there. The sound of a clip pasted on
+    /// another picture track stays on its own, or on the first one below with room for it: it does not
+    /// fall on another sound (unless `insert`, which makes room).
+    fn shifts(&self, p: &Project, at: Time, aim: Option<(Kind, usize)>, insert: bool) -> (isize, isize) {
+        let Some((kind, track)) = aim else { return (0, 0) };
+        let top = |tracks: &mut dyn Iterator<Item = usize>| tracks.min().map(|top| track as isize - top as isize);
+        let dv = if kind == Kind::Video { top(&mut self.video.iter().map(|x| x.0)) } else { None };
+        let da = if kind == Kind::Audio { top(&mut self.audio.iter().map(|x| x.0)) } else { None };
+        let free = |by: &usize| {
+            self.audio.iter().all(|(track, e)| {
+                let (from, to) = (at + (e.start - self.origin), at + (e.end() - self.origin));
+                p.audio_tracks.get(track + by).is_none_or(|t| t.events.iter().all(|o| o.end() <= from || o.start >= to))
+            })
+        };
+        let room = || if insert { 0 } else { (0..).find(free).unwrap_or(0) as isize };
+        (dv.unwrap_or(0), da.unwrap_or_else(room))
+    }
+}
+
 /// Alt+D waits for a second key during this time (s).
 const CHORD_DELAY: f64 = 3.0;
 
@@ -883,10 +904,14 @@ impl App {
         let origin = video.iter().map(|(_, e)| e.start).chain(audio.iter().map(|(_, e)| e.start)).min().unwrap_or(Time::ZERO);
         let n = video.len() + audio.len();
         self.clipboard = Some(EventClip { video, audio, origin });
+        // Without another click, the paste goes to the same tracks.
+        if let Some(aimed) = &mut self.st.aimed {
+            aimed.since_copy = false;
+        }
         self.st.transitions.paste = false;
         self.st.keys_clip.paste = false;
         claim_clipboard(ctx);
-        self.st.status = trn!("{n} event copied: Ctrl+V to paste it at the cursor (on the chosen track)", "{n} events copied: Ctrl+V to paste them at the cursor (on the chosen track)", n);
+        self.st.status = trn!("{n} event copied: click a track, then Ctrl+V to paste it there", "{n} events copied: click a track, then Ctrl+V to paste them there", n);
         true
     }
 
@@ -902,8 +927,8 @@ impl App {
         }
     }
 
-    /// Pastes at the cursor; on the chosen track if there is one (the highest copied track of that
-    /// type lands there). `insert` (Ctrl+Shift+V): what follows shifts to make room.
+    /// Pastes at the cursor, on the track chosen or clicked since the copy (see [`EventClip::shifts`]),
+    /// otherwise on those of the copy. `insert` (Ctrl+Shift+V): what follows shifts to make room.
     fn paste(&mut self, insert: bool) {
         let Some(clip) = &self.clipboard else {
             self.st.status = tr!("Nothing to paste: copy events first (Ctrl+C)").into();
@@ -916,12 +941,14 @@ impl App {
         }
         let rate = p.settings.frame_rate;
         let at = snap_to_frame(self.st.cursor, rate);
-        let top = |v: &[usize]| v.iter().copied().min().unwrap_or(0) as isize;
-        let (dv, da) = match self.st.selected_track {
-            Some((Kind::Video, t)) if !clip.video.is_empty() => (t as isize - top(&clip.video.iter().map(|x| x.0).collect::<Vec<_>>()), 0),
-            Some((Kind::Audio, t)) if !clip.audio.is_empty() => (0, t as isize - top(&clip.audio.iter().map(|x| x.0).collect::<Vec<_>>())),
-            _ => (0, 0),
-        };
+        let clicked = self.st.aimed.filter(|a| a.since_copy).and_then(|a| {
+            let track = match a.kind {
+                Kind::Video => p.video_tracks.iter().position(|t| t.id == a.track),
+                Kind::Audio => p.audio_tracks.iter().position(|t| t.id == a.track),
+            };
+            Some((a.kind, track?))
+        });
+        let (dv, da) = clip.shifts(p, at, self.st.selected_track.or(clicked), insert);
         let (video, audio, origin) = (clip.video.clone(), clip.audio.clone(), clip.origin);
         let mode = if !insert {
             Ripple::Off
@@ -1064,6 +1091,7 @@ impl App {
             return;
         };
         self.st.trim_edge = Some((id, left));
+        self.st.trim_from = Some(self.st.cursor);
         self.st.selection = vec![id];
         self.st.selected_track = None;
         let name = event_name(&self.st.doc.project, id);
@@ -1427,7 +1455,7 @@ fn edit_points(p: &Project) -> Vec<Time> {
     v
 }
 
-fn event_name(p: &Project, id: Id) -> String {
+pub fn event_name(p: &Project, id: Id) -> String {
     let media = edit::video_event(p, id).map(|e| e.media).or_else(|| edit::audio_event(p, id).map(|e| e.media));
     media.and_then(|m| p.media_item(m)).map_or("?".to_owned(), |m| m.name.clone())
 }
@@ -1502,6 +1530,35 @@ fn subtitle_chain(style: &[rveg_core::PluginRef], text: &str) -> Vec<rveg_core::
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The copy lands on the track aimed at; its sound finds room.
+    #[test]
+    fn what_is_copied_goes_to_the_track_clicked() {
+        let s = Time::from_seconds;
+        let mut p = Project::new(Default::default());
+        for _ in 0..3 {
+            p.add_video_track("V");
+            p.add_audio_track("A");
+        }
+        let ids = [0; 4].map(|_| p.new_id());
+        let media = p.new_id();
+        let sound = |id, from: f64| AudioEvent::new(id, media, s(from), s(2.0));
+        let clip = EventClip { video: vec![(1, VideoEvent::new(ids[0], media, s(4.0), s(2.0)))], audio: vec![(0, sound(ids[1], 4.0))], origin: s(4.0) };
+        // No track clicked since the copy: the same ones.
+        assert_eq!(clip.shifts(&p, s(10.0), None, false), (0, 0));
+        assert_eq!(clip.shifts(&p, s(10.0), Some((Kind::Video, 0)), false), (-1, 0));
+        assert_eq!(clip.shifts(&p, s(10.0), Some((Kind::Audio, 2)), false), (0, 2));
+        // Another sound on its track there: the first one below that has room, past the last if need be.
+        p.audio_tracks[0].add(sound(ids[2], 11.0));
+        assert_eq!(clip.shifts(&p, s(10.0), Some((Kind::Video, 2)), false), (1, 1));
+        p.audio_tracks[1].add(sound(ids[3], 9.0));
+        p.audio_tracks[2].add(sound(ids[3], 9.0));
+        assert_eq!(clip.shifts(&p, s(10.0), Some((Kind::Video, 2)), false), (1, 3));
+        assert_eq!(clip.shifts(&p, s(10.0), Some((Kind::Video, 2)), true), (1, 0), "what follows makes room");
+        // Several tracks: the highest one lands on the track clicked.
+        let two = EventClip { audio: vec![(2, sound(ids[1], 4.0)), (1, sound(ids[2], 4.0))], video: Vec::new(), origin: s(4.0) };
+        assert_eq!(two.shifts(&p, s(20.0), Some((Kind::Audio, 0)), false), (0, -1));
+    }
 
     /// Imported subtitles are titles in the subtitle style, on frames, and export as they came.
     #[test]

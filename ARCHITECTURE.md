@@ -184,6 +184,24 @@ the very pace it had below, so that a curve crossing 100 % shows no peak the spe
 Points added by hand are **smooth** from the start, and one button (Properties, the clip's menu)
 gives the smooth curve to every point of a curve but its freezes.
 
+**The line has its own menu.** A right-click on the velocity line, between two points, offers the
+curves of that part, each with its drawing (`velocity_line_menu`); the part is lit under the mouse
+(`part_at`, `lit_speed`), so that it is clear which one will change. The rest of the clip keeps the
+clip's menu. A double-click on the line adds a point, on a point it brings it back to 100 %. The line
+is caught by its distance to the mouse (`line_distance`), not by its height at that instant: a steep
+ramp is as easy to click as a flat one. The envelopes of the tracks and the volume line of the clips
+offer their curves the same way.
+
+**What is trimmed is seen** (`edge_view` module). While an edge is dragged, the preview shows the frame
+of that edge, not the one under the playhead, which stays where it is: the first frame of the clip, or
+its last one. When two pictures change they are side by side: both sides of a cut that rolls or of a
+split trim, both ends of a clip that slips or slides. A sound shows the picture it is grouped with.
+Keyboard trimming does the same for the edge it holds. The clip is shown whole (`edge_view::alone`):
+without its fades, entrance, exit and transition, on a track that shows, without the clips above that
+hide it; an edge that opens on a fade would otherwise be black just where it matters. A late frame is
+still shown during the gesture (`Preview::chase`), so that the picture follows a mouse that never stops.
+The second picture has a `Preview` of its own, made the first time it is needed, then emptied and kept.
+
 Velocity points **snap** to beats, markers, the cursor and the edges of clips while they are dragged
 (Shift to ignore), and the tip shows the source position under the point.
 
@@ -596,6 +614,11 @@ Timing and workflow, beyond what the rivals do in one place:
 - **Copy and paste** (`transitions::Look`): the transition, its settings, its progress and its
   length, from one cut to those picked, to the cuts of the selected clips, or to the cut at the
   cursor. Ctrl+V pastes what was copied last, clips or transition.
+- **Clips are pasted on the track clicked last** (`State::aimed`, `EventClip::shifts`): copy, click
+  anywhere in a track, or on its header, Ctrl+V, or *Paste here* in the menu of an empty place. The
+  header of that track is slightly lit. Clips copied from several tracks keep their distances from it;
+  the sound that goes with a picture stays on its own track, or takes the next free one. Without a
+  click since the copy, they go back to the tracks they come from.
 - **A different transition on each cut** (the dice of the library, the menu of several transitions):
   drawn from the favorites, from a family or from the whole library, on the transitions picked, the
   cuts of the selected clips, or every cut. Each one comes once before any comes back, never twice

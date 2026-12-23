@@ -2442,6 +2442,10 @@ msgstr "曲率"
 msgid "Curve"
 msgstr "曲线"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Curve between these two points"
+msgstr "这两点之间的曲线"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Curve point (preview)"
 msgstr "曲线点（预览）"
@@ -2893,6 +2897,10 @@ msgstr "双重嗖声"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Double-click the curve to add a point"
 msgstr "双击曲线以添加点"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Double-click: add a point"
+msgstr "双击：添加点"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Double-click: add it to {target}"
@@ -3370,6 +3378,10 @@ msgstr "项目结尾"
 #: crates/rustyveg-app/src/keys.rs
 msgid "End of the region (otherwise of the view)"
 msgstr "区域结尾（无区域时为视图结尾）"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "End of “{name}”"
+msgstr "“{name}”的结尾"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "End point"
@@ -3947,6 +3959,10 @@ msgid ""
 msgstr ""
 "姓名\n"
 "职位"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "First frame · {name}"
+msgstr "第一帧 · {name}"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Fisheye"
@@ -5418,6 +5434,10 @@ msgstr "大于全高清、每秒超过 60 帧、HEVC、AV1、VP9 或 10 位"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Laser"
 msgstr "激光"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "Last frame · {name}"
+msgstr "最后一帧 · {name}"
 
 #: crates/rustyveg-app/src/crash.rs
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
@@ -7395,8 +7415,8 @@ msgid "Paste and insert (what follows moves along)"
 msgstr "粘贴并插入（其后的内容随之后移）"
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "Paste at the cursor (on the selected track)"
-msgstr "粘贴到光标处（所选轨道上）"
+msgid "Paste at the cursor (on the track clicked last)"
+msgstr "粘贴到光标处（最后单击的轨道上）"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Paste color grade"
@@ -7410,6 +7430,10 @@ msgstr[0] "将调色粘贴到 {n} 个片段"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Paste grade"
 msgstr "粘贴调色"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Paste here"
+msgstr "粘贴到此处"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Paste insert"
@@ -8781,6 +8805,10 @@ msgstr "在项目媒体中右键单击视频，然后选择“制作代理”"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Right-click: copy it, save it as a preset"
 msgstr "右键：复制、另存为预设"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Right-click: curve between these two points · double-click: add a point"
+msgstr "右键单击：这两点之间的曲线 · 双击：添加点"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Ring modulator"
@@ -10174,6 +10202,10 @@ msgstr "项目开头"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Start of the region (otherwise of the view)"
 msgstr "区域开头（无区域时为视图开头）"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "Start of “{name}”"
+msgstr "“{name}”的开头"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Start point"
@@ -11719,6 +11751,10 @@ msgstr "Vegas Pro 快捷键，涵盖 Rustyveg 能做的一切。小键盘：需�
 msgid "Velocity"
 msgstr "速度"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity curve"
+msgstr "速度曲线"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Velocity envelope"
 msgstr "速度包络线"
@@ -11736,8 +11772,12 @@ msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr "速度 {value}%  ·  {time}  ·  素材 {source}"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Velocity: right-click the event → envelope; double-click the line: point"
-msgstr "速度：右键单击事件 → 包络线；双击线条：添加点"
+msgid "Velocity: right-click the event → envelope; on its line, double-click: point; right-click: curve between two points;"
+msgstr "速度：右键单击事件 → 包络线；在线条上双击：添加点；右键单击：两点之间的曲线；"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity: {curve} curve"
+msgstr "速度：{curve}曲线"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Vertical"
@@ -12496,10 +12536,6 @@ msgstr "显卡设备丢失：{message}"
 msgid "high (recommended)"
 msgstr "高（推荐）"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "hover a point: its speed; right-click it: type the speed (Enter), preset speeds, delete, curve"
-msgstr "悬停在点上：显示其速度；右键单击点：输入速度（Enter）、预设速度、删除、曲线"
-
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "hue {hue}° → {shift}°"
 msgstr "色相 {hue}° → {shift}°"
@@ -12659,6 +12695,10 @@ msgstr "不是 WAV 文件（缺少 RIFF/WAVE 文件头）"
 #: crates/rveg-engine/src/export.rs
 msgid "nothing to encode"
 msgstr "没有可编码的内容"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "on a point, hover: its speed; double-click: back to 100%; right-click: type the speed (Enter), preset speeds, delete, curve"
+msgstr "在点上悬停：显示其速度；双击：恢复到 100%；右键单击：输入速度（Enter）、预设速度、删除、曲线"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "once drawn, the playhead is at its start and Space plays it to its end (“▶”); click elsewhere: normal playback"
@@ -13156,9 +13196,9 @@ msgid_plural "{n} events"
 msgstr[0] "{n} 个事件"
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "{n} event copied: Ctrl+V to paste it at the cursor (on the chosen track)"
-msgid_plural "{n} events copied: Ctrl+V to paste them at the cursor (on the chosen track)"
-msgstr[0] "已复制 {n} 个事件：按 Ctrl+V 粘贴到光标处（所选轨道上）"
+msgid "{n} event copied: click a track, then Ctrl+V to paste it there"
+msgid_plural "{n} events copied: click a track, then Ctrl+V to paste them there"
+msgstr[0] "已复制 {n} 个事件：单击一条轨道，再按 Ctrl+V 粘贴到该轨道"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "{n} event cut: Ctrl+V to paste it at the cursor"

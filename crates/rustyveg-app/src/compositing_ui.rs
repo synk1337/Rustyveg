@@ -8,7 +8,7 @@
 
 use std::hash::{Hash, Hasher};
 
-use eframe::egui::{self, Rect, Stroke, StrokeKind, vec2};
+use eframe::egui::{self, Rect};
 use rveg_core::i18n::n_;
 use rveg_core::tr;
 use rveg_engine::edit;
@@ -93,12 +93,7 @@ pub fn hovered(st: &State, frame: u64) -> Option<(u64, BlendTarget, BlendMode)> 
 /// Over the preview `img`, while a mode is hovered: its name.
 pub fn hover_overlay(ui: &mut egui::Ui, st: &State, img: Rect) {
     let Some((_, _, mode)) = hovered(st, ui.ctx().cumulative_frame_nr()) else { return };
-    let text = tr!("Preview of the blend mode “{name}” · click it to apply it", name = mode.label());
-    let painter = ui.painter_at(img);
-    let galley = painter.layout_no_wrap(text, theme::font(12.5), theme::BRIGHT);
-    let rect = Rect::from_min_size(img.left_top() + vec2(8.0, 8.0), galley.size() + vec2(14.0, 8.0));
-    painter.rect(rect, theme::ROUND, theme::faded(theme::POPUP, 0.92), Stroke::new(1.0, theme::MARK), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 4.0), galley, theme::BRIGHT);
+    theme::caption(ui, img, &tr!("Preview of the blend mode “{name}” · click it to apply it", name = mode.label()), theme::MARK);
 }
 
 /// Automated checks: `blend:screen` gives the mode to the selected clip (otherwise the selected

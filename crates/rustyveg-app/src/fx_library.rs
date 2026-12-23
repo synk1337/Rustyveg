@@ -17,7 +17,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
+use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Stroke, pos2, vec2};
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{FrameRate, ParamValue, ParamValues, Params, PluginRef, Time, tr, trn};
 use rveg_engine::edit::{self, Kind};
@@ -1250,12 +1250,7 @@ pub fn generated_clip(st: &mut State, pick: &Pick, track: usize, at: Time) {
 pub fn audition_overlay(ui: &mut egui::Ui, st: &State, img: Rect) {
     let frame = ui.ctx().cumulative_frame_nr();
     let Some((_, _, pick)) = audition(st, frame) else { return };
-    let text = tr!("Preview of “{name}” · double-click the tile to apply it", name = pick.name);
-    let painter = ui.painter_at(img);
-    let galley = painter.layout_no_wrap(text, theme::font(12.5), theme::BRIGHT);
-    let rect = Rect::from_min_size(img.left_top() + vec2(8.0, 8.0), galley.size() + vec2(14.0, 8.0));
-    painter.rect(rect, theme::ROUND, theme::faded(theme::POPUP, 0.92), Stroke::new(1.0, theme::MARK), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
+    theme::caption(ui, img, &tr!("Preview of “{name}” · double-click the tile to apply it", name = pick.name), theme::MARK);
 }
 
 /// Over the preview `img`, during an effect's eyedropper: what to do, and Escape to give up.
@@ -1266,12 +1261,7 @@ pub fn eyedropper_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
         return;
     }
     let name = chain_of(st, target).and_then(|(c, _)| c.get(index)).and_then(|r| st.rt.registry.info(&r.plugin)).map_or("", |i| i.name);
-    let text = tr!("Eyedropper of “{name}”: click the color to take · Esc to cancel", name = rveg_core::i18n::tr(name));
-    let painter = ui.painter_at(img);
-    let galley = painter.layout_no_wrap(text, theme::font(12.5), theme::BRIGHT);
-    let rect = Rect::from_min_size(img.left_top() + vec2(8.0, 8.0), galley.size() + vec2(14.0, 8.0));
-    painter.rect(rect, theme::ROUND, theme::faded(theme::POPUP, 0.92), Stroke::new(1.0, theme::ACCENT), StrokeKind::Inside);
-    painter.galley(rect.min + vec2(7.0, 4.0), galley, Color32::WHITE);
+    theme::caption(ui, img, &tr!("Eyedropper of “{name}”: click the color to take · Esc to cancel", name = rveg_core::i18n::tr(name)), theme::ACCENT);
 }
 
 /// The effect chain of a video `target` of the Effects panel, and the aspect ratio of the frame

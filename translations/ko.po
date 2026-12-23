@@ -2432,6 +2432,10 @@ msgstr "곡률"
 msgid "Curve"
 msgstr "커브"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Curve between these two points"
+msgstr "이 두 포인트 사이의 커브"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Curve point (preview)"
 msgstr "커브 포인트 (미리 보기)"
@@ -2883,6 +2887,10 @@ msgstr "두 번 휙"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Double-click the curve to add a point"
 msgstr "커브를 더블클릭하여 포인트 추가"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Double-click: add a point"
+msgstr "더블클릭: 포인트 추가"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Double-click: add it to {target}"
@@ -3360,6 +3368,10 @@ msgstr "프로젝트 끝"
 #: crates/rustyveg-app/src/keys.rs
 msgid "End of the region (otherwise of the view)"
 msgstr "구간 끝 (없으면 화면 끝)"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "End of “{name}”"
+msgstr "“{name}”의 끝"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "End point"
@@ -3937,6 +3949,10 @@ msgid ""
 msgstr ""
 "이름\n"
 "직함"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "First frame · {name}"
+msgstr "첫 프레임 · {name}"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Fisheye"
@@ -5408,6 +5424,10 @@ msgstr "Full HD보다 크거나, 초당 60프레임 초과, HEVC, AV1, VP9 또�
 #: crates/rveg-audio/src/sounds.rs
 msgid "Laser"
 msgstr "레이저"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "Last frame · {name}"
+msgstr "마지막 프레임 · {name}"
 
 #: crates/rustyveg-app/src/crash.rs
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
@@ -7385,8 +7405,8 @@ msgid "Paste and insert (what follows moves along)"
 msgstr "붙여넣고 삽입 (뒤의 내용이 함께 이동)"
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "Paste at the cursor (on the selected track)"
-msgstr "커서 위치에 붙여넣기 (선택한 트랙에)"
+msgid "Paste at the cursor (on the track clicked last)"
+msgstr "커서 위치에 붙여넣기 (마지막으로 클릭한 트랙에)"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Paste color grade"
@@ -7400,6 +7420,10 @@ msgstr[0] "클립 {n}개에 컬러 그레이딩 붙여넣기"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Paste grade"
 msgstr "그레이딩 붙여넣기"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Paste here"
+msgstr "여기에 붙여넣기"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Paste insert"
@@ -8771,6 +8795,10 @@ msgstr "프로젝트 미디어에서 동영상을 마우스 오른쪽 버튼으�
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Right-click: copy it, save it as a preset"
 msgstr "오른쪽 클릭: 복사, 프리셋으로 저장"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Right-click: curve between these two points · double-click: add a point"
+msgstr "우클릭: 이 두 포인트 사이의 커브 · 더블클릭: 포인트 추가"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Ring modulator"
@@ -10164,6 +10192,10 @@ msgstr "프로젝트 시작"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Start of the region (otherwise of the view)"
 msgstr "구간 시작 (없으면 화면 시작)"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "Start of “{name}”"
+msgstr "“{name}”의 시작"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Start point"
@@ -11709,6 +11741,10 @@ msgstr "Rustyveg가 할 수 있는 모든 기능에 Vegas Pro 단축키를 사�
 msgid "Velocity"
 msgstr "속도"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity curve"
+msgstr "속도 커브"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Velocity envelope"
 msgstr "속도 엔벨로프"
@@ -11726,8 +11762,12 @@ msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr "속도 {value}%  ·  {time}  ·  소스 {source}"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Velocity: right-click the event → envelope; double-click the line: point"
-msgstr "속도: 이벤트를 우클릭 → 엔벨로프, 선을 더블클릭: 포인트"
+msgid "Velocity: right-click the event → envelope; on its line, double-click: point; right-click: curve between two points;"
+msgstr "속도: 이벤트를 우클릭 → 엔벨로프, 선 위에서 더블클릭: 포인트, 우클릭: 두 포인트 사이의 커브,"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity: {curve} curve"
+msgstr "속도 커브: {curve}"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Vertical"
@@ -12486,10 +12526,6 @@ msgstr "그래픽 카드 연결 끊김: {message}"
 msgid "high (recommended)"
 msgstr "높음 (권장)"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "hover a point: its speed; right-click it: type the speed (Enter), preset speeds, delete, curve"
-msgstr "포인트에 마우스를 올리면: 속도 표시, 우클릭: 속도 입력 (Enter), 기본 속도, 삭제, 커브"
-
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "hue {hue}° → {shift}°"
 msgstr "색조 {hue}° → {shift}°"
@@ -12649,6 +12685,10 @@ msgstr "WAV 파일이 아닙니다 (RIFF/WAVE 헤더 없음)"
 #: crates/rveg-engine/src/export.rs
 msgid "nothing to encode"
 msgstr "인코딩할 것이 없습니다"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "on a point, hover: its speed; double-click: back to 100%; right-click: type the speed (Enter), preset speeds, delete, curve"
+msgstr "포인트에서 마우스를 올리면: 속도 표시, 더블클릭: 100%로 복귀, 우클릭: 속도 입력 (Enter), 기본 속도, 삭제, 커브"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "once drawn, the playhead is at its start and Space plays it to its end (“▶”); click elsewhere: normal playback"
@@ -13146,9 +13186,9 @@ msgid_plural "{n} events"
 msgstr[0] "이벤트 {n}개"
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "{n} event copied: Ctrl+V to paste it at the cursor (on the chosen track)"
-msgid_plural "{n} events copied: Ctrl+V to paste them at the cursor (on the chosen track)"
-msgstr[0] "이벤트 {n}개 복사됨: Ctrl+V로 커서 위치(선택한 트랙)에 붙여 넣으세요"
+msgid "{n} event copied: click a track, then Ctrl+V to paste it there"
+msgid_plural "{n} events copied: click a track, then Ctrl+V to paste them there"
+msgstr[0] "이벤트 {n}개 복사됨: 트랙을 클릭한 뒤 Ctrl+V로 그 트랙에 붙여 넣으세요"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "{n} event cut: Ctrl+V to paste it at the cursor"

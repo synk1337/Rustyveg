@@ -2433,6 +2433,10 @@ msgstr "曲率"
 msgid "Curve"
 msgstr "カーブ"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Curve between these two points"
+msgstr "この 2 つのポイント間のカーブ"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Curve point (preview)"
 msgstr "カーブポイント（プレビュー）"
@@ -2884,6 +2888,10 @@ msgstr "2 連ウーッシュ"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Double-click the curve to add a point"
 msgstr "カーブをダブルクリックしてポイントを追加"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Double-click: add a point"
+msgstr "ダブルクリック：ポイントを追加"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Double-click: add it to {target}"
@@ -3361,6 +3369,10 @@ msgstr "プロジェクトの末尾"
 #: crates/rustyveg-app/src/keys.rs
 msgid "End of the region (otherwise of the view)"
 msgstr "範囲の終わり（範囲がなければ表示範囲の終わり）"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "End of “{name}”"
+msgstr "「{name}」の末尾"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "End point"
@@ -3938,6 +3950,10 @@ msgid ""
 msgstr ""
 "氏名\n"
 "肩書き"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "First frame · {name}"
+msgstr "最初のフレーム · {name}"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Fisheye"
@@ -5409,6 +5425,10 @@ msgstr "フル HD より大きい、毎秒 60 フレームを超える、HEVC、
 #: crates/rveg-audio/src/sounds.rs
 msgid "Laser"
 msgstr "レーザー"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "Last frame · {name}"
+msgstr "最後のフレーム · {name}"
 
 #: crates/rustyveg-app/src/crash.rs
 msgid "Last time, Rustyveg stopped answering or closed because of an error."
@@ -7386,8 +7406,8 @@ msgid "Paste and insert (what follows moves along)"
 msgstr "挿入して貼り付け（後続部分も移動）"
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "Paste at the cursor (on the selected track)"
-msgstr "カーソル位置に貼り付け（選択トラック上）"
+msgid "Paste at the cursor (on the track clicked last)"
+msgstr "カーソル位置に貼り付け（最後にクリックしたトラック上）"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Paste color grade"
@@ -7401,6 +7421,10 @@ msgstr[0] "{n} 個のクリップにカラーグレードを貼り付け"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Paste grade"
 msgstr "グレードを貼り付け"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Paste here"
+msgstr "ここに貼り付け"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Paste insert"
@@ -8772,6 +8796,10 @@ msgstr "プロジェクトメディアで動画を右クリックし、「プロ
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Right-click: copy it, save it as a preset"
 msgstr "右クリック：コピー、プリセットとして保存"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Right-click: curve between these two points · double-click: add a point"
+msgstr "右クリック：この 2 つのポイント間のカーブ · ダブルクリック：ポイントを追加"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Ring modulator"
@@ -10165,6 +10193,10 @@ msgstr "プロジェクトの先頭"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Start of the region (otherwise of the view)"
 msgstr "範囲の始め（範囲がなければ表示範囲の始め）"
+
+#: crates/rustyveg-app/src/edge_view.rs
+msgid "Start of “{name}”"
+msgstr "「{name}」の先頭"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Start point"
@@ -11710,6 +11742,10 @@ msgstr "Rustyveg で可能なすべての操作に Vegas Pro のショートカ�
 msgid "Velocity"
 msgstr "ベロシティ"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity curve"
+msgstr "ベロシティのカーブ"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Velocity envelope"
 msgstr "ベロシティエンベロープ"
@@ -11727,8 +11763,12 @@ msgid "Velocity {value}%  ·  {time}  ·  source {source}"
 msgstr "ベロシティ {value}%  ·  {time}  ·  ソース {source}"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Velocity: right-click the event → envelope; double-click the line: point"
-msgstr "ベロシティ：イベントを右クリック → エンベロープ。線をダブルクリック：ポイント"
+msgid "Velocity: right-click the event → envelope; on its line, double-click: point; right-click: curve between two points;"
+msgstr "ベロシティ：イベントを右クリック → エンベロープ。線の上でダブルクリック：ポイント、右クリック：2 つのポイント間のカーブ。"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Velocity: {curve} curve"
+msgstr "ベロシティ：{curve}カーブ"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Vertical"
@@ -12487,10 +12527,6 @@ msgstr "グラフィックカードとの接続が失われました：{message}
 msgid "high (recommended)"
 msgstr "高（推奨）"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "hover a point: its speed; right-click it: type the speed (Enter), preset speeds, delete, curve"
-msgstr "ポイントにカーソルを合わせる：速度を表示。右クリック：速度を入力（Enter）、プリセット速度、削除、カーブ"
-
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "hue {hue}° → {shift}°"
 msgstr "色相 {hue}° → {shift}°"
@@ -12650,6 +12686,10 @@ msgstr "WAV ファイルではありません（RIFF/WAVE ヘッダーがあり�
 #: crates/rveg-engine/src/export.rs
 msgid "nothing to encode"
 msgstr "エンコードするものがありません"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "on a point, hover: its speed; double-click: back to 100%; right-click: type the speed (Enter), preset speeds, delete, curve"
+msgstr "ポイントの上で、カーソルを合わせる：速度を表示。ダブルクリック：100% に戻す。右クリック：速度を入力（Enter）、プリセット速度、削除、カーブ"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "once drawn, the playhead is at its start and Space plays it to its end (“▶”); click elsewhere: normal playback"
@@ -13147,9 +13187,9 @@ msgid_plural "{n} events"
 msgstr[0] "{n} 個のイベント"
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "{n} event copied: Ctrl+V to paste it at the cursor (on the chosen track)"
-msgid_plural "{n} events copied: Ctrl+V to paste them at the cursor (on the chosen track)"
-msgstr[0] "{n} 個のイベントをコピーしました：Ctrl+V でカーソル位置に貼り付けます（選択トラック上）"
+msgid "{n} event copied: click a track, then Ctrl+V to paste it there"
+msgid_plural "{n} events copied: click a track, then Ctrl+V to paste them there"
+msgstr[0] "{n} 個のイベントをコピーしました：トラックをクリックし、Ctrl+V でそこに貼り付けます"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "{n} event cut: Ctrl+V to paste it at the cursor"
