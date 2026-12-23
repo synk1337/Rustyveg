@@ -1,12 +1,7 @@
 //! Automatic subtitles: a voice of the project is listened to on this computer, and its words are
-//! laid as title clips on a track of their own ([`rveg_engine::speech`]). The model that writes the
-//! speech down is downloaded once, when its button is clicked.
+//! laid as title clips on a track of their own ([`rveg_engine::speech`]).
 
 use std::collections::HashMap;
-use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Sense, pos2, vec2};
@@ -14,15 +9,15 @@ use rveg_core::i18n::{n_, tr};
 use rveg_core::params::{ParamValue, Params};
 use rveg_core::{PluginRef, Time, tr, trn};
 use rveg_engine::edit::Kind;
-use rveg_engine::speech::{self, Pace, Part, Said, Transcript, Unheard, Writing};
-use rveg_engine::{AudioEvent, Id, MediaSource, Project, ProjectSettings, Runtime, edit};
-use rveg_media::speech::{LANGUAGES, MODELS, Model};
+use rveg_engine::speech::{self, Pace, Said, Writing};
+use rveg_engine::{AudioEvent, Id, Project, ProjectSettings, edit};
 use rveg_video::fx::{FX_PRESETS, FxContext};
 use rveg_video::{Frame, Rgba};
 use serde_json::{Value, json};
 
 use crate::app::State;
-use crate::{icons, theme, update, user_file};
+use crate::listening::{self, For};
+use crate::{icons, theme, user_file};
 
 /// The ready-made styles offered, among those of the titles.
 const STYLES: [&str; 8] = [
@@ -52,9 +47,6 @@ struct Wish {
     scope: Scope,
     /// The track of the voice.
     voice: Option<Id>,
-    /// `None`: found by itself.
-    language: Option<&'static str>,
-    model: &'static str,
     /// A ready-made style, or "user:" and the name of one of the user's.
     style: String,
     pace: Pace,
@@ -64,7 +56,7 @@ struct Wish {
 
 impl Default for Wish {
     fn default() -> Wish {
-        Wish { scope: Scope::All, voice: None, language: None, model: MODELS[0].id, style: STYLES[0].to_owned(), pace: Pace::Lines, capitals: false, punctuation: true }
+        Wish { scope: Scope::All, voice: None, style: STYLES[0].to_owned(), pace: Pace::Lines, capitals: false, punctuation: true }
     }
 }
 
@@ -73,14 +65,12 @@ const PACES: [(Pace, &str); 3] = [(Pace::Lines, "lines"), (Pace::Few, "few"), (P
 impl Wish {
     fn text(&self) -> String {
         let pace = PACES.iter().find(|p| p.0 == self.pace).map(|p| p.1);
-        json!({ "language": self.language, "model": self.model, "style": self.style, "pace": pace, "capitals": self.capitals, "punctuation": self.punctuation }).to_string()
+        json!({ "style": self.style, "pace": pace, "capitals": self.capitals, "punctuation": self.punctuation }).to_string()
     }
 
     fn read(&mut self, text: &str) {
         let Ok(v) = serde_json::from_str::<Value>(text) else { return };
         let word = |key: &str| v[key].as_str().unwrap_or_default();
-        self.language = LANGUAGES.iter().map(|l| l.0).find(|l| *l == word("language"));
-        self.model = MODELS.iter().map(|m| m.id).find(|m| *m == word("model")).unwrap_or(self.model);
         self.pace = PACES.iter().find(|p| p.1 == word("pace")).map_or(self.pace, |p| p.0);
         if !word("style").is_empty() {
             self.style = word("style").to_owned();
@@ -88,41 +78,14 @@ impl Wish {
         self.capitals = v["capitals"].as_bool().unwrap_or(self.capitals);
         self.punctuation = v["punctuation"].as_bool().unwrap_or(self.punctuation);
     }
-
-    fn model(&self) -> &'static Model {
-        MODELS.iter().find(|m| m.id == self.model).unwrap_or(&MODELS[0])
-    }
 }
 
-/// A model on its way.
-struct Download {
-    model: &'static Model,
-    /// The file being written.
-    part: PathBuf,
-    rx: Receiver<Result<(), String>>,
-    stop: Arc<AtomicBool>,
-}
-
-/// What was heard in each part, with its language; or why nothing was.
-type Heard = Result<Vec<(String, Vec<speech::Word>)>, String>;
-
-/// A voice being listened to.
-struct Listening {
+/// Subtitles to be made once the voice is heard.
+struct Waiting {
     wish: Wish,
-    /// The clips it is for, and the part of the timeline.
+    /// The clips they are for, and the part of the timeline.
     clips: Vec<Id>,
     region: Option<(Time, Time)>,
-    parts: Vec<Unheard>,
-    rx: Receiver<Heard>,
-    /// How far it is, in thousandths.
-    done: Arc<AtomicU32>,
-    stop: Arc<AtomicBool>,
-}
-
-impl Listening {
-    fn fraction(&self) -> f32 {
-        self.done.load(Ordering::Relaxed) as f32 / 1000.0
-    }
 }
 
 #[derive(Default)]
@@ -132,66 +95,13 @@ pub struct Captions {
     wish: Wish,
     /// The clips the window was opened for.
     clips: Vec<Id>,
-    download: Option<Download>,
-    listening: Option<Listening>,
+    waiting: Option<Waiting>,
     problem: Option<String>,
-    /// Everything heard since the editor was started, by file: undoing the subtitles does not make
-    /// it listen again.
-    heard: Vec<(PathBuf, Transcript)>,
     /// The subtitles made last: their track, and their clips.
     last: Option<(Id, Vec<Id>)>,
     replace: bool,
     /// The styles as drawn, and what for.
     pictures: HashMap<String, (egui::TextureHandle, u64)>,
-}
-
-impl Drop for Captions {
-    fn drop(&mut self) {
-        self.stop_listening();
-        if let Some(d) = self.download.take() {
-            d.stop.store(true, Ordering::Relaxed);
-        }
-    }
-}
-
-/// Where the models are; `None` during automated checks, unless `RUSTYVEG_MODELS` says where: the
-/// robot, which clicks everywhere, must not download any.
-fn folder() -> Option<PathBuf> {
-    const PLACE: &str = "RUSTYVEG_MODELS";
-    (!crate::robot::is_on() || std::env::var_os(PLACE).is_some()).then(|| crate::proxies::folder("models", PLACE))?
-}
-
-/// Whether FFmpeg can write speech down, asked once on a thread of its own: `None` meanwhile.
-fn able(ctx: &egui::Context) -> Option<bool> {
-    static ASKED: AtomicBool = AtomicBool::new(false);
-    if !ASKED.swap(true, Ordering::Relaxed) {
-        let ctx = ctx.clone();
-        std::thread::spawn(move || {
-            rveg_media::speech::can_hear();
-            ctx.request_repaint();
-        });
-    }
-    rveg_media::speech::known_to_hear()
-}
-
-/// The words, in any language, that a track of voice is often called by.
-const VOICES: [&str; 26] = [
-    "mic", "voice", "voix", "voz", "vocal", "voce", "stimme", "mikro", "mikrofon", "głos", "ses", "comment", "komment", "narrat", "speech", "speak", "podcast", "interview", "голос", "микрофон", "マイク", "声", "마이크", "목소리", "麦克风", "语音",
-];
-
-/// The track the voice most likely is on, among those with one of `events` (all, if there are none).
-fn guess(p: &Project, rt: &Runtime, events: &[Id]) -> Option<Id> {
-    let solo = p.audio_tracks.iter().any(|t| t.solo);
-    let score = |t: &rveg_engine::AudioTrack| {
-        let names = |e: &AudioEvent| crate::clip_sounds::clip_name(p, rt, e);
-        let called = |name: &str| VOICES.iter().any(|v| name.to_lowercase().contains(v));
-        let named = called(&t.name) || t.events.iter().take(20).any(|e| called(&names(e)));
-        let filmed = t.events.iter().any(|e| rt.has_video(e.media));
-        (t.plays(solo), named, filmed)
-    };
-    let with = |t: &&rveg_engine::AudioTrack| !t.events.is_empty() && (events.is_empty() || t.events.iter().any(|e| events.contains(&e.id)));
-    // The first of the best ones.
-    p.audio_tracks.iter().rev().filter(with).max_by_key(|t| score(t)).map(|t| t.id)
 }
 
 fn style_of(key: &str, st: &State) -> Option<(String, Vec<PluginRef>)> {
@@ -216,8 +126,9 @@ impl Captions {
             }
         }
         st.fx_library.shelf.load();
+        st.speech.load();
         self.open = true;
-        if self.listening.is_some() {
+        if self.waiting.is_some() {
             return;
         }
         self.problem = None;
@@ -229,7 +140,7 @@ impl Captions {
             None => Scope::All,
         };
         let there = |id: Id| p.audio_tracks.iter().any(|t| t.id == id && (self.clips.is_empty() || t.events.iter().any(|e| self.clips.contains(&e.id))));
-        self.wish.voice = self.wish.voice.filter(|v| there(*v)).or_else(|| guess(p, &st.rt, &self.clips));
+        self.wish.voice = self.wish.voice.filter(|v| there(*v)).or_else(|| listening::voice_track(p, &st.rt, &self.clips));
         if style_of(&self.wish.style, st).is_none() {
             self.wish.style = STYLES[0].to_owned();
         }
@@ -240,8 +151,7 @@ impl Captions {
         for word in text.split(',').map(str::trim) {
             if let Some(p) = PACES.iter().find(|p| p.1 == word) {
                 self.wish.pace = p.0;
-            } else if let Some(m) = MODELS.iter().find(|m| m.id == word) {
-                self.wish.model = m.id;
+            } else if st.speech.set_model(word) {
             } else if let Some(s) = STYLES.iter().find(|s| s.ends_with(&format!("_{word}")) || **s == format!("fxpreset.{word}")) {
                 self.wish.style = (*s).to_owned();
             } else if word == "capitals" {
@@ -259,21 +169,9 @@ impl Captions {
         }
     }
 
-    pub fn busy(&self) -> bool {
-        self.listening.is_some()
-    }
-
-    fn stop_listening(&mut self) {
-        if let Some(l) = self.listening.take() {
-            l.stop.store(true, Ordering::Relaxed);
-        }
-    }
-
-    /// Another project is opened: what was going on was for the clips of the last one. A model being
-    /// downloaded goes on.
+    /// Another project is opened: what was going on was for the clips of the last one.
     pub fn elsewhere(&mut self) {
-        self.stop_listening();
-        (self.last, self.problem, self.wish.voice, self.open) = (None, None, None, false);
+        (self.waiting, self.last, self.problem, self.wish.voice, self.open) = (None, None, None, None, false);
         self.clips.clear();
     }
 
@@ -288,26 +186,12 @@ impl Captions {
         track.events.iter().filter(within).collect()
     }
 
-    /// The project with all that was heard in its files.
-    fn informed(&self, project: &Project) -> Project {
-        let mut p = project.clone();
-        for (path, t) in &self.heard {
-            let of_file = |m: &&rveg_engine::MediaItem| matches!(&m.source, MediaSource::File { path: own } if own == path);
-            let known = |m: &rveg_engine::MediaItem| m.transcripts.iter().any(|k| k.stream == t.stream && k.from <= t.from && k.to >= t.to);
-            let missing: Vec<Id> = p.media.iter().filter(of_file).filter(|m| !known(m)).map(|m| m.id).collect();
-            for id in missing {
-                speech::learn(&mut p, id, t.clone());
-            }
-        }
-        p
-    }
-
     fn start(&mut self, st: &mut State, ctx: &egui::Context) {
         self.problem = None;
         user_file::save(FILE, &self.wish.text());
         let region = st.region.filter(|_| self.wish.scope == Scope::Region);
-        let p = self.informed(&st.doc.project);
-        let clips: Vec<AudioEvent> = self.voice(&p, region).into_iter().cloned().collect();
+        let p = &st.doc.project;
+        let clips: Vec<AudioEvent> = self.voice(p, region).into_iter().cloned().collect();
         let ids: Vec<Id> = clips.iter().map(|e| e.id).collect();
         // Of a clip at a constant speed, only what the region plays.
         let heard: Vec<AudioEvent> = clips.into_iter().map(|e| match region {
@@ -317,57 +201,15 @@ impl Captions {
             }
             _ => e,
         }).collect();
-        let rt = &st.rt;
-        let parts = speech::unheard(&p, &heard, self.wish.language, self.wish.model, |media, stream| {
-            let sound = rt.sound(media, stream)?;
-            Some(sound.duration().unwrap_or(Time::from_seconds(3600.0)))
-        });
-        let sounds: Vec<Part> = parts.iter().filter_map(|u| Some(Part { src: rt.sound(u.media, u.stream)?, from: u.from, to: u.to })).collect();
-        let model = folder().and_then(|f| self.wish.model().in_folder(&f));
-        let (tx, rx) = channel();
-        let (done, stop) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicBool::new(false)));
-        self.listening = Some(Listening { wish: self.wish.clone(), clips: ids, region, parts, rx, done: done.clone(), stop: stop.clone() });
-        if sounds.is_empty() {
-            let _ = tx.send(Ok(Vec::new()));
-            return;
-        }
-        let Some(model) = model else {
-            let _ = tx.send(Err(tr!("Download a model first").to_owned()));
-            return;
-        };
-        let (language, ctx) = (self.wish.language, ctx.clone());
-        let spawned = std::thread::Builder::new().name("speech".into()).spawn(move || {
-            let far = |x: f32| {
-                done.store((x * 1000.0) as u32, Ordering::Relaxed);
-                ctx.request_repaint();
-            };
-            let _ = tx.send(speech::listen(&sounds, &model, language, &far, &stop));
-            ctx.request_repaint();
-        });
-        if let Err(e) = spawned {
-            self.listening = None;
-            self.problem = Some(e.to_string());
-        }
+        self.waiting = Some(Waiting { wish: self.wish.clone(), clips: ids, region });
+        st.speech.start(p, &st.rt, &heard, For::Subtitles, ctx);
     }
 
     /// What was heard, laid on the timeline. The number of the new track.
-    fn finish(&mut self, st: &mut State, l: Listening, found: Vec<(String, Vec<speech::Word>)>) -> Option<usize> {
-        let path_of = |id: Id| match st.doc.project.media_item(id).map(|m| &m.source) {
-            Some(MediaSource::File { path }) => Some(path.clone()),
-            _ => None,
-        };
-        let mut generated = Vec::new();
-        for (u, (language, words)) in l.parts.iter().zip(found) {
-            let t = Transcript { stream: u.stream, language, model: l.wish.model.to_owned(), from: u.from, to: u.to, words };
-            match path_of(u.media) {
-                Some(path) => self.heard.push((path, t)),
-                None => generated.push((u.media, t)),
-            }
-        }
-        let mut p = self.informed(&st.doc.project);
-        generated.into_iter().for_each(|(id, t)| speech::learn(&mut p, id, t));
+    fn finish(&mut self, st: &mut State, l: Waiting) -> Option<usize> {
+        let p = &st.doc.project;
         let events: Vec<&AudioEvent> = p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| l.clips.contains(&e.id)).collect();
-        let mut words = speech::said_by(&p, events);
+        let mut words = speech::said_by(p, events);
         if let Some((a, b)) = l.region {
             words.retain(|w| (a..b).contains(&(w.start + (w.end - w.start).scale(0.5))));
         }
@@ -381,16 +223,10 @@ impl Captions {
             self.open = true;
             return None;
         }
-        let heard: Vec<(Id, Vec<Transcript>)> = p.media.iter().filter(|m| !m.transcripts.is_empty()).map(|m| (m.id, m.transcripts.clone())).collect();
-        let old = self.before(&st.doc.project).filter(|_| self.replace);
+        let old = self.before(p).filter(|_| self.replace);
         let (picture, name) = (tr!("Title"), tr!("Subtitles"));
         let mut track = None;
         st.doc.edit(n_("Automatic subtitles"), |p| {
-            for (id, t) in heard {
-                if let Some(m) = p.media.iter_mut().find(|m| m.id == id) {
-                    m.transcripts = t;
-                }
-            }
             let id = speech::place(p, &list, picture, name);
             // In the place of those they replace.
             if let Some(i) = old.and_then(|old| p.video_tracks.iter().position(|t| t.id == old)) {
@@ -418,33 +254,17 @@ impl Captions {
 
     /// Follows what goes on in the background. Called at every frame; the video track of the
     /// subtitles that were just made.
-    pub fn poll(&mut self, st: &mut State, ctx: &egui::Context) -> Option<usize> {
+    pub fn poll(&mut self, st: &mut State) -> Option<usize> {
         if let Some(clips) = st.caption.take() {
             self.show_for(st, clips);
         }
-        if let Some(d) = &self.download {
-            match d.rx.try_recv() {
-                Err(TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(100)),
-                Err(TryRecvError::Disconnected) => self.download = None,
-                Ok(Ok(())) => self.download = None,
-                Ok(Err(e)) => {
-                    self.problem = Some(tr!("The model could not be downloaded: {error}", error = e));
-                    self.download = None;
-                }
+        match st.speech.ended(For::Subtitles)? {
+            Ok(()) => {
+                let w = self.waiting.take()?;
+                self.finish(st, w)
             }
-        }
-        let result = match self.listening.as_ref()?.rx.try_recv() {
-            Err(TryRecvError::Empty) => {
-                ctx.request_repaint_after(Duration::from_millis(100));
-                return None;
-            }
-            Err(TryRecvError::Disconnected) => Err(tr!("the speech recognizer stopped").to_owned()),
-            Ok(result) => result,
-        };
-        let l = self.listening.take()?;
-        match result {
-            Ok(found) => self.finish(st, l, found),
             Err(e) => {
+                self.waiting = None;
                 st.status = tr!("Automatic subtitles: {error}", error = e);
                 self.problem = Some(e);
                 self.open = true;
@@ -454,10 +274,10 @@ impl Captions {
     }
 
     /// In the bar at the bottom of the editor, while a voice is listened to and the window closed.
-    pub fn progress(&mut self, ui: &mut egui::Ui) {
-        let Some(l) = self.listening.as_ref().filter(|_| !self.open) else { return };
-        let text = tr!("Subtitles: {percent}%", percent = format!("{:.0}", l.fraction() * 100.0));
-        if theme::progress_chip(ui, &text, l.fraction()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+    pub fn progress(&mut self, ui: &mut egui::Ui, st: &State) {
+        let Some((For::Subtitles, share)) = st.speech.progress().filter(|_| !self.open) else { return };
+        let text = tr!("Subtitles: {percent}%", percent = format!("{:.0}", share * 100.0));
+        if theme::progress_chip(ui, &text, share).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
             self.open = true;
         }
     }
@@ -471,7 +291,7 @@ impl Captions {
         window.show(ctx, |ui| {
             ui.set_width(WIDTH);
             closed = theme::window_head(ui, icons::CAPTIONS, tr!("Automatic subtitles"), true);
-            ui.add_enabled_ui(self.listening.is_none(), |ui| {
+            ui.add_enabled_ui(self.waiting.is_none(), |ui| {
                 self.settings(ui, st);
                 ui.add_space(8.0);
                 self.styles(ui, st);
@@ -486,16 +306,10 @@ impl Captions {
         }
     }
 
-    fn settings(&mut self, ui: &mut egui::Ui, st: &State) {
-        let p = &st.doc.project;
+    fn settings(&mut self, ui: &mut egui::Ui, st: &mut State) {
         theme::grid(ui, "captions_grid", |ui| {
             theme::name(ui, tr!("Voice"));
-            let label = |id: Option<Id>| p.audio_tracks.iter().position(|t| Some(t.id) == id).map_or_else(|| tr!("No sound").to_owned(), |i| track_label(p, &st.rt, i));
-            theme::combo("captions_voice").selected_text(label(self.wish.voice)).width(300.0).truncate().show_ui(ui, |ui| {
-                for t in p.audio_tracks.iter().filter(|t| !t.events.is_empty()) {
-                    ui.selectable_value(&mut self.wish.voice, Some(t.id), label(Some(t.id)));
-                }
-            }).response.on_hover_text(tr!("The track on which someone speaks. With the microphone apart from the game, the words are understood better."));
+            listening::track_choice(ui, "captions_voice", 300.0, &st.doc.project, &st.rt, &mut self.wish.voice);
             ui.end_row();
 
             theme::name(ui, tr!("Range"));
@@ -510,16 +324,11 @@ impl Captions {
             ui.end_row();
 
             theme::name(ui, tr!("Language"));
-            let name = |code: Option<&str>| LANGUAGES.iter().find(|l| Some(l.0) == code).map_or(tr!("Automatic"), |l| l.1);
-            theme::combo("captions_language").selected_text(name(self.wish.language)).width(168.0).show_ui(ui, |ui| {
-                for code in std::iter::once(None).chain(LANGUAGES.iter().map(|l| Some(l.0))) {
-                    ui.selectable_value(&mut self.wish.language, code, name(code));
-                }
-            });
+            st.speech.language_choice(ui, "captions_language");
             ui.end_row();
 
             theme::name(ui, tr!("Model"));
-            ui.horizontal(|ui| self.model(ui));
+            ui.horizontal(|ui| st.speech.model_choice(ui));
             ui.end_row();
 
             theme::name(ui, tr!("Show"));
@@ -539,47 +348,6 @@ impl Captions {
             });
             ui.end_row();
         });
-    }
-
-    /// Which model writes the speech down, and its file: there, on its way, or to be downloaded.
-    fn model(&mut self, ui: &mut egui::Ui) {
-        ui.add_enabled_ui(self.download.is_none(), |ui| {
-            let options = MODELS.each_ref().map(|m| (m.id, tr(m.name), tr(m.note)));
-            theme::choice(ui, &mut self.wish.model, &options);
-        });
-        ui.add_space(6.0);
-        if let Some(d) = &self.download {
-            let have = std::fs::metadata(&d.part).map_or(0, |m| m.len());
-            let share = have as f32 / d.model.bytes as f32;
-            let mb = |b: u64| format!("{:.0}", b as f64 / 1e6);
-            let text = if have >= d.model.bytes { tr!("Checking…").to_owned() } else { tr!("{done} of {size} MB", done = mb(have), size = mb(d.model.bytes)) };
-            theme::progress_chip(ui, &text, share.min(1.0));
-            if theme::tool(ui, icons::CLOSE, tr!("Stop. The download goes on from there next time.")).clicked() {
-                d.stop.store(true, Ordering::Relaxed);
-                self.download = None;
-            }
-            return;
-        }
-        let model = self.wish.model();
-        let Some(folder) = folder() else { return };
-        if let Some(path) = model.in_folder(&folder) {
-            ui.label(theme::note(icons::with(icons::CHECK, tr!("Ready"))).color(theme::GOOD)).on_hover_text(path.display().to_string());
-            return;
-        }
-        let size = format!("{:.0}", model.bytes as f64 / 1e6);
-        let tip = tr!("Only once, from Hugging Face, into {folder}. The sound itself never leaves this computer.", folder = folder.display());
-        if ui.button(icons::with(icons::DOWNLOAD, tr!("Download ({size} MB)", size = size))).on_hover_text(tip).clicked() {
-            self.problem = None;
-            let (tx, rx) = channel();
-            let stop = Arc::new(AtomicBool::new(false));
-            let part = folder.join(format!("{}.part", model.file));
-            self.download = Some(Download { model, part, rx, stop: stop.clone() });
-            let ctx = ui.ctx().clone();
-            std::thread::spawn(move || {
-                let _ = tx.send(update::fetch(&model.url(), &folder.join(model.file), model.bytes, model.sha256, false, &stop));
-                ctx.request_repaint();
-            });
-        }
     }
 
     /// The styles, as they will look.
@@ -658,9 +426,9 @@ impl Captions {
     }
 
     /// The buttons, and how far it is. Returns whether to start.
-    fn footer(&mut self, ui: &mut egui::Ui, st: &State) -> bool {
-        if let Some(l) = &self.listening {
-            let (share, mut stop) = (l.fraction(), false);
+    fn footer(&mut self, ui: &mut egui::Ui, st: &mut State) -> bool {
+        if self.waiting.is_some() {
+            let (share, mut stop) = (st.speech.progress().map_or(1.0, |p| p.1), false);
             theme::buttons(ui, |ui| {
                 stop = theme::other_button(ui, tr!("Cancel")).clicked();
                 ui.add_space(6.0);
@@ -668,30 +436,30 @@ impl Captions {
                 ui.allocate_ui_with_layout(room, egui::Layout::left_to_right(egui::Align::Center), |ui| theme::progress_bar(ui, &tr!("Listening… {percent}%", percent = format!("{:.0}", share * 100.0)), share));
             });
             if stop {
-                self.stop_listening();
+                self.waiting = None;
+                st.speech.stop();
             }
             return false;
         }
-        let able = able(ui.ctx());
+        let able = listening::able(ui.ctx());
         if able == Some(false) {
             ui.add_space(6.0);
-            let text = if rveg_media::tools().is_none() { tr(rveg_media::NO_FFMPEG) } else { tr!("This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build.") };
-            ui.label(theme::warning(text));
-        } else if let Some(problem) = &self.problem {
+            ui.label(theme::warning(listening::unable()));
+        } else if let Some(problem) = self.problem.as_ref().or(st.speech.problem.as_ref()) {
             ui.add_space(6.0);
             ui.label(theme::warning(problem));
         }
         let p = &st.doc.project;
         let clips = self.voice(p, st.region);
         let opening = clips.iter().any(|e| st.rt.is_opening(e.media));
-        let model = self.wish.model();
-        let ready = folder().is_some_and(|f| model.in_folder(&f).is_some());
         let why = if clips.is_empty() {
             Some(tr!("There is no sound of this track there"))
         } else if opening {
             Some(tr!("The media of the project are still being opened."))
-        } else if !ready {
+        } else if !st.speech.ready() {
             Some(tr!("Download a model first"))
+        } else if matches!(st.speech.progress(), Some((For::Transcript, _))) {
+            Some(tr!("The transcript is being written: wait for its end"))
         } else {
             None
         };
@@ -711,16 +479,6 @@ impl Captions {
             });
             button.clicked()
         })
-    }
-}
-
-/// An audio track in the list: its name, and what plays on it.
-fn track_label(p: &Project, rt: &Runtime, index: usize) -> String {
-    let t = &p.audio_tracks[index];
-    let name = if t.name.is_empty() { tr!("Track {n}", n = index + 1) } else { t.name.clone() };
-    match t.events.first() {
-        Some(e) => format!("{name}  ·  {}", crate::clip_sounds::clip_name(p, rt, e)),
-        None => name,
     }
 }
 
@@ -773,7 +531,8 @@ fn draw(st: &State, writing: &Writing, words: &[Said], t: Option<Time>, (w, h): 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rveg_engine::{Document, VideoEvent};
+    use rveg_engine::speech::{Spoken, Unheard, Word};
+    use rveg_engine::{Document, MediaSource, VideoEvent};
 
     fn s(t: f64) -> Time {
         Time::from_seconds(t)
@@ -803,20 +562,19 @@ mod tests {
         (State::new(Document::new(p)), voice, ids)
     }
 
-    /// What the recognizer would answer: a word every second, from `from` to `to`.
-    fn heard(c: &Captions, st: &State, parts: &[(Id, f64, f64)], region: Option<(Time, Time)>) -> (Listening, Vec<(String, Vec<speech::Word>)>) {
-        let (_, rx) = channel();
-        let l = Listening {
-            wish: c.wish.clone(),
-            clips: c.voice(&st.doc.project, region).iter().map(|e| e.id).collect(),
-            region,
-            parts: parts.iter().map(|(media, a, b)| Unheard { media: *media, stream: 0, from: s(*a), to: s(*b) }).collect(),
-            rx,
-            done: Default::default(),
-            stop: Default::default(),
-        };
-        let words = |a: f64, b: f64| (a as i32..b as i32).map(|i| speech::Word { start: s(f64::from(i) + 0.2), end: s(f64::from(i) + 0.8), text: format!("w{i}"), glued: false }).collect();
-        (l, parts.iter().map(|(_, a, b)| ("en".to_owned(), words(*a, *b))).collect())
+    /// What the recognizer would answer is known: a word every second, from `from` to `to`. Then the
+    /// subtitles are made.
+    fn make(c: &mut Captions, st: &mut State, part: Option<(Id, f64, f64)>, region: Option<(Time, Time)>) -> Option<usize> {
+        if let Some((media, a, b)) = part {
+            let word = |i: i32| Word { start: s(f64::from(i) + 0.2), end: s(f64::from(i) + 0.8), text: format!("w{i}"), glued: false };
+            let words = (a as i32..b as i32).map(word).collect();
+            let part = Unheard { media, stream: 0, from: s(a), to: s(b) };
+            st.speech.keep(&mut st.doc, "precise", &[part], vec![Spoken { language: "en".into(), words, sounds: Vec::new() }]);
+        }
+        st.speech.inform(&mut st.doc);
+        let clips = c.voice(&st.doc.project, region).iter().map(|e| e.id).collect();
+        let w = Waiting { wish: c.wish.clone(), clips, region };
+        c.finish(st, w)
     }
 
     fn texts(st: &State) -> Vec<String> {
@@ -831,58 +589,51 @@ mod tests {
         c.show_for(&mut st, Vec::new());
         assert_eq!(c.wish.voice, Some(st.doc.project.audio_tracks[1].id), "the microphone, not the music");
         c.wish.pace = Pace::Word;
-        let (l, found) = heard(&c, &st, &[(voice, 0.0, 12.0)], None);
-        assert_eq!(c.finish(&mut st, l, found), Some(0));
+        assert_eq!(make(&mut c, &mut st, Some((voice, 0.0, 12.0)), None), Some(0));
         assert_eq!(texts(&st), ["w0", "w1", "w2", "w3", "w6", "w7", "w8", "w9"], "the words that the clips play");
         assert!(!c.open && st.doc.project.media_item(voice).unwrap().transcripts.len() == 1);
         // Another style: nothing to listen to, and the same place on the timeline.
         c.show_for(&mut st, Vec::new());
         (c.wish.capitals, c.wish.style) = (true, "fxpreset.title_karaoke".into());
-        let (l, found) = heard(&c, &st, &[], None);
-        assert_eq!(c.finish(&mut st, l, found), Some(0));
+        assert_eq!(make(&mut c, &mut st, None, None), Some(0));
         assert!(st.doc.project.video_tracks.len() == 2 && texts(&st)[0] == "W0", "in place of the others");
-        // Undone, everything goes, but what was heard is still known.
+        // Undone, they go.
         assert!(st.doc.undo().is_some() && st.doc.undo().is_some());
-        assert!(st.doc.project.video_tracks.len() == 1 && st.doc.project.media_item(voice).unwrap().transcripts.is_empty());
-        assert_eq!(c.informed(&st.doc.project).media_item(voice).unwrap().transcripts.len(), 1);
+        assert!(st.doc.project.video_tracks.len() == 1);
         assert!(c.before(&st.doc.project).is_none());
         // One clip only, then a region.
         c.show_for(&mut st, vec![ids[2]]);
         assert!(c.wish.scope == Scope::Clips);
-        let (l, found) = heard(&c, &st, &[], None);
-        c.finish(&mut st, l, found);
+        make(&mut c, &mut st, None, None);
         assert_eq!(texts(&st), ["W6", "W7", "W8", "W9"]);
         c.wish.scope = Scope::Region;
-        let (l, found) = heard(&c, &st, &[], Some((s(2.0), s(12.0))));
-        c.finish(&mut st, l, found);
+        make(&mut c, &mut st, None, Some((s(2.0), s(12.0))));
         assert_eq!(texts(&st), ["W2", "W3", "W6", "W7"]);
         // Nobody speaks there: said, and nothing changes.
         let tracks = st.doc.project.video_tracks.len();
-        let (l, found) = heard(&c, &st, &[], Some((s(5.0), s(8.0))));
-        assert!(c.finish(&mut st, l, found).is_none() && c.problem.is_some() && st.doc.project.video_tracks.len() == tracks);
+        assert!(make(&mut c, &mut st, None, Some((s(5.0), s(8.0)))).is_none() && c.problem.is_some() && st.doc.project.video_tracks.len() == tracks);
     }
 
     #[test]
     fn another_project_does_not_get_the_words_of_the_last_one() {
-        let (mut st, voice, _) = state();
+        let (mut st, ..) = state();
         let mut c = Captions::default();
         c.show_for(&mut st, Vec::new());
-        let (l, found) = heard(&c, &st, &[(voice, 0.0, 12.0)], None);
-        let (tx, rx) = channel();
-        let stop = l.stop.clone();
-        c.listening = Some(Listening { rx, ..l });
+        c.start(&mut st, &egui::Context::default());
+        assert!(c.waiting.is_some() && st.speech.busy());
         c.elsewhere();
-        assert!(stop.load(Ordering::Relaxed) && !c.busy() && !c.open);
+        st.speech.elsewhere();
+        assert!(!st.speech.busy() && !c.open && c.waiting.is_none());
         // The same numbers name other clips there.
         let (mut other, ..) = state();
-        let _ = tx.send(Ok(found));
-        assert!(c.poll(&mut other, &egui::Context::default()).is_none());
-        assert!(other.doc.project.video_tracks.len() == 1 && other.doc.project.media.iter().all(|m| m.transcripts.is_empty()));
+        std::mem::swap(&mut other.speech, &mut st.speech);
+        other.speech.poll(&mut other.doc, &egui::Context::default());
+        assert!(c.poll(&mut other).is_none() && other.doc.project.video_tracks.len() == 1);
     }
 
     #[test]
     fn wishes_are_read_back() {
-        let wish = Wish { language: Some("fr"), model: MODELS[1].id, style: STYLES[3].into(), pace: Pace::Few, capitals: true, punctuation: false, ..Wish::default() };
+        let wish = Wish { style: STYLES[3].into(), pace: Pace::Few, capitals: true, punctuation: false, ..Wish::default() };
         let mut back = Wish::default();
         back.read(&wish.text());
         assert_eq!(back, wish);

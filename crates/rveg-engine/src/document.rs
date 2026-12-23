@@ -604,6 +604,13 @@ impl Document {
         &self.baseline
     }
 
+    /// Notes something found out about the project (what is said in a media): no step of the history.
+    pub fn note(&mut self, f: impl Fn(&mut Project)) {
+        f(&mut self.project);
+        f(&mut self.baseline);
+        self.touch();
+    }
+
         /// Records the live modifications as a step named `label`.
     pub fn checkpoint(&mut self, label: &str) -> bool {
         crate::edit::follow_pictures(&mut self.project);

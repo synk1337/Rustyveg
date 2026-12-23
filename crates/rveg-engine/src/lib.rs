@@ -12,6 +12,7 @@
 //! ```
 
 pub mod beats;
+pub mod by_text;
 pub mod demo;
 pub mod document;
 pub mod edit;

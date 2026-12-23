@@ -132,6 +132,9 @@ pub struct State {
     pub asked: Option<Cmd>,
     /// Clips whose words are to be written, asked for in their menu.
     pub caption: Option<Vec<Id>>,
+    /// Listening to the voices of the project, and its transcript.
+    pub speech: crate::listening::Listener,
+    pub text: crate::text_ui::TextPanel,
     /// The RAM preview, shown in the band of the region.
     pub ram: Option<crate::preview::RamBand>,
     /// Target of the Color panel chosen by hand (track, output); otherwise the clip.
@@ -254,6 +257,8 @@ impl State {
             play: false,
             asked: None,
             caption: None,
+            speech: Default::default(),
+            text: Default::default(),
             ram: None,
             color_target: None,
             compare: None,
@@ -1067,6 +1072,8 @@ impl App {
                 "adjust" => self.insert_adjustment(),
                 "title" => self.insert_title(),
                 "subs" => self.import_subtitles(Some(PathBuf::from(v))),
+                // text:TRACK then words, see `text_ui::automate`.
+                "text" => crate::text_ui::automate(&mut self.st, ctx, v),
                 "captions" => self.captions.automate(&mut self.st, ctx, v),
                 // titleedit:TEXT, its words typed in the box under the title in the preview.
                 "titleedit" => ctx.data_mut(|d| {
@@ -1248,6 +1255,8 @@ impl App {
         self.ram_play = None;
         self.imports.clear();
         self.captions.elsewhere();
+        self.st.speech.elsewhere();
+        let (speech, text) = (std::mem::take(&mut self.st.speech), std::mem::take(&mut self.st.text).elsewhere());
         let library = std::mem::take(&mut self.st.library);
         let media = std::mem::take(&mut self.st.media).renewed();
         let fx_library = std::mem::take(&mut self.st.fx_library);
@@ -1267,6 +1276,7 @@ impl App {
         self.st.sounds = sounds;
         (self.st.own_ramps, self.st.own_moves) = (own_ramps, own_moves);
         self.st.keys_clip = keys_clip;
+        (self.st.speech, self.st.text) = (speech, text);
         self.st.audio_library = audio_library;
         (self.st.fx_clipboard, self.st.audio_fx_clipboard) = (fx_clipboard, audio_fx_clipboard);
         (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options) = (tool, mode, reframe, moves);
@@ -2495,7 +2505,8 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     self.export.progress(ui);
-                    self.captions.progress(ui);
+                    self.captions.progress(ui, &self.st);
+                    crate::text_ui::progress(ui, &mut self.st);
                     let n = self.st.doc.history.len();
                     ui.label(theme::note(trn!("{n} history step", "{n} history steps", n)));
                     ui.separator();
@@ -2574,7 +2585,9 @@ impl eframe::App for App {
         self.clean_selection();
         self.dock.save_if_changed(idle);
 
-        if let Some(track) = self.captions.poll(&mut self.st, &ctx) {
+        self.st.speech.poll(&mut self.st.doc, &ctx);
+        crate::text_ui::poll(&mut self.st);
+        if let Some(track) = self.captions.poll(&mut self.st) {
             self.timeline.reveal_track(&self.st.doc.project, Kind::Video, track);
         }
         // Content modified → runtime, preview and audio up to date (motion tracking reads the
@@ -2759,6 +2772,7 @@ impl Panels<'_> {
             Tab::Color => self.color.show(ui, st),
             Tab::Scopes => self.scopes.show(ui, st, self.preview.shown(), self.preview.shown_signal()),
             Tab::Gallery => self.gallery.show(ui, st),
+            Tab::Text => crate::text_ui::show(ui, st),
         }
     }
 }
@@ -2889,7 +2903,7 @@ impl App {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
-        if self.st.tracking.busy() || self.captions.busy() {
+        if self.st.tracking.busy() || self.st.speech.busy() {
             c.frames = 0;
             return;
         }

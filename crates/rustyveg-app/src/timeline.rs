@@ -2106,7 +2106,8 @@ impl Timeline {
         for (fade_in, x, length) in [(true, xin, fin.length), (false, xout, fout.length)] {
             let grabbed = hover == Some(if fade_in { Zone::FadeIn } else { Zone::FadeOut });
             let hot = grabbed || spot == Some(fade_in);
-            if length > Time::ZERO {
+            // Too short to be seen, it only softens a cut: its handle waits for the mouse.
+            if length > Time::ZERO && (hot || secs(length) as f32 * self.px_per_sec >= 2.0) {
                 // Under the name at rest, over the whole height once it can be taken; a halo so
                 // that it can be seen on all images, and a handle at its top.
                 let y = if hot { r.y_range() } else { (top..=r.bottom()).into() };
@@ -4120,6 +4121,10 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
     let speaks = edit::sounds_of(&st.doc.project, &targets);
     if !speaks.is_empty() && ui.button(tr!("Automatic subtitles…")).clicked() {
         st.caption = Some(speaks);
+        ui.close();
+    }
+    if edit::audio_event(&st.doc.project, id).is_some() && ui.button(tr!("Edit by the text")).clicked() {
+        crate::text_ui::open_for(st, id);
         ui.close();
     }
     if let Some((media, stream)) = edit::audio_event(&st.doc.project, id).map(|e| (e.media, e.stream)) {

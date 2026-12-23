@@ -1129,8 +1129,10 @@ length, and its words become title clips on a track of their own, in one undo st
   Measured on voices whose words are known, alone and under music: 0.07 to 0.15 s off on average,
   against 0.6 to 0.8 s.
 - *Keeping it* (`rveg_engine::speech`). What is said belongs to the media
-  (`MediaItem::transcripts`: stream, language, model, part listened to, words), as its beat does,
-  and is saved with the project. `said` finds the words a clip plays, whatever its cuts and its
+  (`MediaItem::transcripts`: stream, language, model, part listened to, words, and what is heard
+  between them), as its beat does, and is saved with the project. It is no step of the history
+  (`Document::note`): undoing never makes the editor forget it (`listening` module, which this
+  window and the transcript share). `said` finds the words a clip plays, whatever its cuts and its
   speed; `unheard` tells what is still to be listened to, so that another style, another pace or
   another cut costs nothing.
 - *Writing* (`captions`, `Writing`). **Sentences** (two lines at most), **a few words** or **word by
@@ -1143,7 +1145,38 @@ length, and its words become title clips on a track of their own, in one undo st
 
 The window can be closed while it works (the status bar shows how far it is), and doing it again
 can take the place of the last subtitles. A title clip shows its words on the timeline.
-Not yet: telling speakers apart, correcting the words in a list, editing by the text.
+Not yet: telling speakers apart.
+
+**Editing by the text** (`rveg_engine::by_text`; `text_ui`, the **Transcript** tab, Alt+T). What a
+track says is read as a text: click a word to go there, drag to choose some, Delete to take them
+out. The project is cut at the same time, on all its tracks.
+
+- *Reading* (`read`). The words the clips of the track play, whatever was cut before, with what is
+  heard between them: the pauses, the hesitations, and the other sounds (a laugh, a shout), which
+  are kept from passing for a silence.
+- *Hesitations*. The recognizer writes "um" in English but leaves out every "euh" in French, and
+  shifts the words around it. So they are found by the sound (`rveg_audio::speech`): the timbre of a
+  held sound changes less than half as fast as that of words. Where the voice holds and no word
+  needs it, it is a hesitation, and the words keep out of it. On 84 hesitations placed at known
+  moments in synthetic voices, 7 in 10 are found and 9 in 10 of those found are right; none is found
+  in texts that have none, music included. Those the recognizer writes are known by their language's
+  usual spellings.
+- *Where to cut* (`without`, `tidied`). In the middle of the pauses, away from the words, whose
+  edges are only known to a tenth of a second. Of the two pauses around what goes, about the longer
+  one stays. **Silences** shortens those longer than a length to another; **Hesitations** takes them
+  all out: one click and one undo step each. The mouse over the button strikes out what would go.
+- *What is cut* (`cut_with`, `neat`, `take_out`). The clips of the voice, their groups, what the same
+  recording shows and plays at that moment, and a camera that filmed it apart (it starts and ends
+  with the voice; once cut, it is known by two pieces as far apart in both). The others go on over the
+  cut and end sooner: a music does not jump, a picture over the voice hides the cut. Each track can be
+  told to do otherwise. Cuts fall on frames, never leave a splinter of a clip, and the sound comes in
+  and out in 10 ms so as not to click. Envelopes, markers, the region and the cursor follow. An hour
+  of voice loses 1,500 silences in less than a second.
+
+The word being said is underlined during playback and the text follows it; there is a search, and a
+right click keeps only what is chosen, copies the text, sets the region on it or corrects a word,
+for the subtitles too. The layout "Edit by the text" gives it the whole height on the left.
+Not yet: moving a passage, subtitles already made that follow the cuts word by word.
 
 Not yet: shaping for scripts that need it (Arabic, Indic: the glyphs are those of the character
 map, one per character), color emoji (drawn in one color), text along a path.
@@ -1989,7 +2022,7 @@ Pan/Crop and FX icons, audio clips their FX icon; track headers carry M (mute), 
 to move it, layout saved in `%APPDATA%\Rustyveg\disposition.txt`). By default, all tabs are docked,
 arranged by use ("Sources | clip settings"): on the left, what you drag onto the timeline, media and
 effects visible together; on the right, everything that adjusts the selected clip, then the mixer
-and the scopes. Three other ready-made layouts (Window menu, Alt+D then 1 to 4); the column width
+and the scopes. Four other ready-made layouts (Window menu, Alt+D then 1 to 5); the column width
 follows the window's width. A panel shortcut (Alt+Enter, Alt+3…) brings the tab to the front, then
 gives the spot back to the previous one without taking it out of its group. Track envelopes (volume,
 pan, opacity) are drawn and edited on the timeline (`V` / `P`; P on a video track acts on the pan of

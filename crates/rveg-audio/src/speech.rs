@@ -27,6 +27,11 @@ const ENOUGH: f64 = 10.0;
 const MARGIN: f64 = 0.3;
 /// How long a unit of [`weight`] is said (seconds).
 const UNIT: f64 = 0.165;
+/// A voice whose timbre changes less than this, on average and at any time, holds a sound: "euh",
+/// "um", or a long vowel.
+const HELD: (f32, f32) = (0.65, 1.1);
+/// The shortest hesitation, and the longest (seconds): beyond, it is a shout or a song.
+const HESITATION: (f64, f64) = (0.14, 1.5);
 
 /// A part of a sound, to listen to in one go.
 #[derive(Clone, Debug)]
@@ -35,8 +40,34 @@ pub struct Piece {
     pub from: i64,
     /// Its sound, in mono.
     pub samples: Vec<f32>,
-    /// How loud a voice would be, every [`STEP`] (dB).
-    pub voice: Vec<f32>,
+    pub voice: Voice,
+}
+
+/// The voice in a sound, every [`STEP`].
+#[derive(Clone, Debug, Default)]
+pub struct Voice {
+    /// How loud it would be (dB).
+    pub level: Vec<f32>,
+    /// How much its timbre changes, against what it usually does while someone speaks (1). Infinite
+    /// where there is no tone.
+    pub change: Vec<f32>,
+}
+
+impl Voice {
+    /// One that says as much everywhere.
+    pub fn even(steps: usize) -> Voice {
+        Voice { level: vec![-20.0; steps], change: vec![f32::INFINITY; steps] }
+    }
+}
+
+/// Something heard between the words, that the recognizer did not write (seconds from the start of
+/// its piece).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sound {
+    pub start: f64,
+    pub end: f64,
+    /// A held sound: "euh", "um". Otherwise a laugh, a breath, a shout, a noise.
+    pub hesitation: bool,
 }
 
 /// What a recognizer heard: a sentence or a part of one (seconds from the start of its piece).
@@ -133,25 +164,61 @@ fn db(power: f32) -> f32 {
     10.0 * power.max(1e-12).log10()
 }
 
-/// The level of the band where voices are (250 to 3800 Hz), every [`STEP`].
-fn voice(samples: &[f32], rate: u32) -> Vec<f32> {
+/// The voice of a sound: its level in the band where voices are (250 to 3800 Hz), and its timbre.
+fn voice(samples: &[f32], rate: u32) -> Voice {
+    const BANDS: usize = 22;
+    const SHAPE: usize = 9;
     let hop = (f64::from(rate) * STEP) as usize;
     let size = (2 * hop).next_power_of_two();
     let window: Vec<f32> = (0..size).map(|i| 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / size as f32).cos()).collect();
     let bin = |hz: f32| ((hz * size as f32 / rate as f32) as usize).clamp(1, size / 2 - 1);
     let (low, high) = (bin(250.0), bin(3800.0));
+    // Bands as the ear hears them, from 150 to 5000 Hz.
+    let edges: Vec<usize> = (0..=BANDS + 1).map(|i| bin(700.0 * (10f32.powf((219.0 + 2145.0 * i as f32 / (BANDS + 1) as f32) / 2595.0) - 1.0))).collect();
+    // The period of a voice, from 70 to 350 Hz.
+    let periods = (rate / 350) as usize..(rate / 70) as usize;
     let (mut re, mut im) = (vec![0.0; size], vec![0.0; size]);
-    (0..samples.len() / hop)
-        .map(|k| {
-            let middle = (k * hop + hop / 2) as i64 - size as i64 / 2;
-            for (i, w) in window.iter().enumerate() {
-                re[i] = usize::try_from(middle + i as i64).ok().and_then(|j| samples.get(j)).copied().unwrap_or(0.0) * w;
-                im[i] = 0.0;
-            }
-            fft(&mut re, &mut im, false);
-            db((low..=high).map(|i| re[i] * re[i] + im[i] * im[i]).sum::<f32>() / (size * size) as f32)
-        })
-        .collect()
+    let (mut level, mut shapes, mut tone) = (Vec::new(), Vec::new(), Vec::new());
+    for k in 0..samples.len() / hop {
+        let middle = (k * hop + hop / 2) as i64 - size as i64 / 2;
+        for (i, w) in window.iter().enumerate() {
+            re[i] = usize::try_from(middle + i as i64).ok().and_then(|j| samples.get(j)).copied().unwrap_or(0.0) * w;
+            im[i] = 0.0;
+        }
+        fft(&mut re, &mut im, false);
+        for (r, i) in re.iter_mut().zip(&mut im) {
+            (*r, *i) = (*r * *r + *i * *i, 0.0);
+        }
+        level.push(db((low..=high).map(|i| re[i]).sum::<f32>() / (size * size) as f32));
+        let bands: Vec<f32> = edges.windows(3).map(|e| {
+            let (from, to) = (e[0], e[2].max(e[0] + 1));
+            (re[from..to].iter().sum::<f32>() / (to - from) as f32 / size as f32 + 1e-7).ln()
+        }).collect();
+        let shape: [f32; SHAPE] = std::array::from_fn(|q| bands.iter().enumerate().map(|(i, b)| b * (std::f32::consts::PI * (q + 1) as f32 * (i as f32 + 0.5) / BANDS as f32).cos()).sum());
+        shapes.push(shape);
+        // How much it repeats itself after a period.
+        fft(&mut re, &mut im, false);
+        tone.push(periods.clone().map(|p| re[p]).fold(0.0, f32::max) / re[0].max(1e-12));
+    }
+    let n = level.len();
+    // Over three steps, against the harmonics that beat.
+    let around = |k: usize, q: usize| (shapes[k - 1][q] + shapes[k][q] + shapes[k + 1][q]) / 3.0;
+    let mut change = vec![f32::INFINITY; n];
+    let loud = ranked(&level, 0.95) - 27.0;
+    for k in (3..n.saturating_sub(3)).filter(|&k| tone[k] > 0.48 && level[k] > loud) {
+        change[k] = (0..SHAPE).map(|q| (around(k + 2, q) - around(k - 2, q)).powi(2)).sum::<f32>().sqrt();
+    }
+    let known: Vec<f32> = change.iter().copied().filter(|c| c.is_finite()).collect();
+    let usual = if known.is_empty() { 1.0 } else { ranked(&known, 0.5).max(1e-6) };
+    change.iter_mut().for_each(|c| *c /= usual);
+    Voice { level, change }
+}
+
+/// The value that a share `q` of `values` does not reach.
+fn ranked(values: &[f32], q: f64) -> f32 {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f32::total_cmp);
+    sorted.get((sorted.len().saturating_sub(1) as f64 * q) as usize).copied().unwrap_or(0.0)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -246,18 +313,21 @@ fn weight(word: &str) -> f64 {
     0.35 + 0.55 * syllables.max(usize::from(digits == 0)) as f64 + 0.09 * letters as f64 + 0.75 * digits as f64
 }
 
-/// The words of `phrases`, heard in a piece whose voice is `voice` ([`Piece::voice`]).
-pub fn place(phrases: &[Phrase], voice: &[f32]) -> Vec<Word> {
-    let mut out = Vec::new();
+/// The words of `phrases`, heard in a piece whose voice is `voice` ([`Piece::voice`]), and what is
+/// heard between them: recognizers leave out the hesitations, in French more than in English.
+pub fn place(phrases: &[Phrase], voice: &Voice) -> (Vec<Word>, Vec<Sound>) {
+    let mut out: Vec<Word> = Vec::new();
+    let steps = voice.level.len();
+    let held = held(voice);
     for (i, phrase) in phrases.iter().enumerate() {
         let words = split(&phrase.text);
-        if words.is_empty() || voice.len() < 4 {
+        if words.is_empty() || steps < 4 {
             continue;
         }
         let next = phrases.get(i + 1).map_or(f64::MAX, |n| n.start);
-        let from = (((phrase.start - 0.2) / STEP).max(0.0) as usize).min(voice.len() - 3);
-        let to = (((phrase.end + 0.3).min(next + 0.1) / STEP) as usize).clamp(from + 2, voice.len() - 1);
-        let spans = spread(&words, &voice[from..=to]);
+        let from = (((phrase.start - 0.2) / STEP).max(0.0) as usize).min(steps - 3);
+        let to = (((phrase.end + 0.3).min(next + 0.1) / STEP) as usize).clamp(from + 2, steps - 1);
+        let spans = spread(&words, &voice.level[from..=to], &held[from..=to]);
         for ((text, glued), (a, b)) in words.into_iter().zip(spans) {
             let at = |s: usize| (from + s) as f64 * STEP;
             out.push(Word { start: at(a), end: at(b), text, glued });
@@ -269,13 +339,64 @@ pub fn place(phrases: &[Phrase], voice: &[f32]) -> Vec<Word> {
         let before = &mut out[i - 1];
         before.end = before.end.min(start.max(before.start));
     }
+    let sounds = between(&out, voice, &held);
+    (out, sounds)
+}
+
+/// The steps of the held sounds, with the way in and out of them.
+fn held(voice: &Voice) -> Vec<bool> {
+    let n = voice.change.len();
+    let mut out = vec![false; n];
+    let least = (HESITATION.0 / STEP) as usize;
+    let mut k = 0;
+    while k < n {
+        let mut end = k;
+        while end < n && voice.change[end] < HELD.1 {
+            end += 1;
+        }
+        if end - k >= least && voice.change[k..end].iter().sum::<f32>() / (end - k) as f32 <= HELD.0 {
+            out[k.saturating_sub(1)..(end + 1).min(n)].fill(true);
+        }
+        k = end + 1;
+    }
+    out
+}
+
+/// What is heard outside the words.
+fn between(words: &[Word], voice: &Voice, held: &[bool]) -> Vec<Sound> {
+    let n = voice.level.len();
+    let (low, high) = (ranked(&voice.level, 0.08), ranked(&voice.level, 0.92));
+    let loud = low + (high - low).max(8.0) * 0.45;
+    let mut free = vec![true; n];
+    for w in words {
+        let (a, b) = ((w.start / STEP).round() as usize, (w.end / STEP).round() as usize);
+        free[a.min(n)..b.clamp(a.min(n), n)].fill(false);
+    }
+    let mut out: Vec<Sound> = Vec::new();
+    let mut k = 0;
+    while k < n {
+        let mut end = k;
+        while end < n && free[end] && voice.level[end] > loud {
+            end += 1;
+        }
+        if end > k {
+            let part = held[k..end].iter().filter(|h| **h).count();
+            let length = (end - k) as f64 * STEP;
+            let hesitation = 2 * part >= end - k && (HESITATION.0..HESITATION.1).contains(&length);
+            if hesitation || length >= 0.16 {
+                out.push(Sound { start: k as f64 * STEP, end: end as f64 * STEP, hesitation });
+            }
+        }
+        k = end + 1;
+    }
     out
 }
 
 /// Where each of `words` is said over the levels `voice`: its first step and the one after its last.
 /// The cheapest way to share the steps between the words, the pauses between them and the silence
-/// around, for each of a few speeds of speech.
-fn spread(words: &[(String, bool)], voice: &[f32]) -> Vec<(usize, usize)> {
+/// around, for each of a few speeds of speech. The sounds `held` may be left out: one hesitates
+/// there, or draws out a vowel.
+fn spread(words: &[(String, bool)], voice: &[f32], held: &[bool]) -> Vec<(usize, usize)> {
     const RATES: [f64; 6] = [0.8, 0.9, 1.0, 1.1, 1.25, 1.4];
     // The quietest and the loudest, but for a few steps: from no voice (0) to a voice (1).
     let mut sorted = voice.to_vec();
@@ -284,15 +405,16 @@ fn spread(words: &[(String, bool)], voice: &[f32]) -> Vec<(usize, usize)> {
     let (low, range) = (rank(0.08), (rank(0.92) - rank(0.08)).max(4.0));
     let said: Vec<f64> = voice.iter().map(|v| f64::from(((v - low) / range).clamp(0.0, 1.0))).collect();
     let (n, len) = (words.len(), voice.len());
-    let sum = |f: &dyn Fn(f64) -> f64| {
+    let sum = |f: &dyn Fn(usize, f64) -> f64| {
         let mut total = vec![0.0; len + 1];
         for (i, s) in said.iter().enumerate() {
-            total[i + 1] = total[i] + f(*s);
+            total[i + 1] = total[i] + f(i, *s);
         }
         total
     };
     // Up to each step: what it costs to leave the voice out of the words, and the silence in them.
-    let (left, hollow) = (sum(&|s| 0.18 * (1.2 * s + 0.03)), sum(&|s| 0.18 * (1.0 - s)));
+    let left = sum(&|i, s| 0.18 * (if held[i] { 0.1 } else { 1.05 } * s + 0.03));
+    let hollow = sum(&|_, s| 0.18 * (1.0 - s));
     let ends = |w: &str| w.ends_with(|c: char| !c.is_alphanumeric());
     let mut best: Option<(f64, Vec<(usize, usize)>)> = None;
     for rate in RATES {
@@ -305,7 +427,7 @@ fn spread(words: &[(String, bool)], voice: &[f32]) -> Vec<(usize, usize)> {
             let longest = (expected * 3.2) as usize + 4;
             let lasting: Vec<f64> = (0..=longest).map(|d| (d.max(1) as f64 / expected).ln().powi(2)).collect();
             let last = k + 1 == n;
-            let pause = if last || ends(word) { 0.25 } else { 1.4 };
+            let pause = if last || ends(word) { 0.25 } else { 0.6 };
             let mut now = vec![f64::MAX; len + 1];
             // The best end of the word for a pause that goes on.
             let (mut quiet, mut quiet_at) = (f64::MAX, 0);
@@ -396,13 +518,37 @@ mod tests {
         let piece = pieces(&src, Time::ZERO, Time::from_seconds(6.0)).next().unwrap();
         let at = piece.from as f64 / f64::from(RATE);
         let phrase = Phrase { start: 0.8 - at, end: 6.0 - at, text: "Watch out, behind the wall.".into() };
-        let words = place(&[phrase], &piece.voice);
+        let (words, sounds) = place(&[phrase], &piece.voice);
+        assert!(sounds.is_empty(), "{sounds:?}");
         assert_eq!(words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>(), ["Watch", "out,", "behind", "the", "wall."]);
         for (w, start) in words.iter().zip([1.0, 1.3, 3.0, 3.4, 3.55]) {
             assert!((w.start + at - start).abs() < 0.12, "{} at {}, said at {start}", w.text, w.start + at);
         }
         assert!((words[4].end + at - 3.85).abs() < 0.12, "ends with the voice: {}", words[4].end + at);
         assert!(words.windows(2).all(|w| w[0].end <= w[1].start && w[0].start < w[0].end));
+    }
+
+    #[test]
+    fn a_held_sound_that_no_word_needs_is_a_hesitation() {
+        // Syllables whose timbre changes all along, and a flat sound of 0.4 s after the third.
+        let mut src = buzz(&[], 4.0);
+        let mut phase = 0.0f32;
+        for (a, b, held) in [(0.5, 0.75, false), (0.8, 1.05, false), (1.1, 1.35, false), (1.4, 1.8, true), (1.85, 2.1, false), (2.15, 2.4, false)] {
+            for i in (a * f64::from(RATE)) as usize..(b * f64::from(RATE)) as usize {
+                phase += std::f32::consts::TAU * 150.0 / RATE as f32;
+                let along = ((i as f64 / f64::from(RATE) - a) / (b - a)) as f32;
+                // A formant that goes from 500 to 2500 Hz, or stays at 1400.
+                let formant = if held { 1400.0 } else { 500.0 + 2000.0 * along };
+                src.data.channel_mut(0)[i] = (1..25).map(|h| (phase * h as f32).sin() * (-((150.0 * h as f32 - formant) / 300.0).powi(2)).exp()).sum::<f32>() * 0.2;
+            }
+        }
+        let piece = pieces(&src, Time::ZERO, Time::from_seconds(4.0)).next().unwrap();
+        let at = piece.from as f64 / f64::from(RATE);
+        let phrase = Phrase { start: 0.4 - at, end: 2.4 - at, text: "Donc on va par là.".into() };
+        let (words, sounds) = place(&[phrase], &piece.voice);
+        assert_eq!(sounds.len(), 1, "{sounds:?}");
+        assert!(sounds[0].hesitation && (sounds[0].start + at - 1.4).abs() < 0.08 && (sounds[0].end + at - 1.8).abs() < 0.08, "{sounds:?}");
+        assert!((words[2].end + at - 1.35).abs() < 0.1 && (words[3].start + at - 1.85).abs() < 0.1, "the words keep out of it: {words:?}");
     }
 
     #[test]

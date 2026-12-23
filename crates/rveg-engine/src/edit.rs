@@ -80,7 +80,7 @@ pub fn with_group(p: &Project, id: Id) -> Vec<Id> {
 }
 
 /// The events `ids` and those of their groups.
-fn with_groups(p: &Project, ids: &[Id]) -> HashSet<Id> {
+pub(crate) fn with_groups(p: &Project, ids: &[Id]) -> HashSet<Id> {
     let all = || p.video_tracks.iter().flat_map(|t| &t.events).map(|e| (e.id, e.group)).chain(p.audio_tracks.iter().flat_map(|t| &t.events).map(|e| (e.id, e.group)));
     let mut chosen: HashSet<Id> = ids.iter().copied().collect();
     let groups: HashSet<Id> = all().filter(|(id, _)| chosen.contains(id)).filter_map(|(_, g)| g).collect();
@@ -282,6 +282,24 @@ fn split_video(e: &mut VideoEvent, t: Time, id: Id, group: Option<Id>) -> VideoE
     e.fade_out = Fade::NONE;
     e.fade_out_transition = None;
     right
+}
+
+/// What `e` plays between `a` and `b`, as the clip `id`; `e` then ends at `a`.
+pub(crate) fn part_of_video(e: &mut VideoEvent, a: Time, b: Time, id: Id) -> VideoEvent {
+    let mut part = if a > e.start { split_video(e, a, id, e.group) } else { VideoEvent { id, ..e.clone() } };
+    if b < part.end() {
+        split_video(&mut part, b, id, None);
+    }
+    part
+}
+
+/// [`part_of_video`] for a sound.
+pub(crate) fn part_of_audio(e: &mut AudioEvent, a: Time, b: Time, id: Id) -> AudioEvent {
+    let mut part = if a > e.start { split_audio(e, a, id, e.group) } else { AudioEvent { id, ..e.clone() } };
+    if b < part.end() {
+        split_audio(&mut part, b, id, None);
+    }
+    part
 }
 
 /// [`split_video`] for a sound.
@@ -1289,6 +1307,11 @@ fn shift_lanes(p: &mut Project, mode: Ripple, tracks: &[(Kind, usize)], at: Time
         }
         p.markers.sort_by_key(|m| m.time);
     }
+}
+
+/// The time from `a` to `b` is gone: the envelopes of all the tracks and the markers follow.
+pub(crate) fn close_lanes(p: &mut Project, a: Time, b: Time) {
+    shift_lanes(p, Ripple::All, &[], b, a - b, true);
 }
 
 /// What follows a modified event (`group`, which started at `start` and ended at `end`)

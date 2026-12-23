@@ -567,7 +567,7 @@ msgid "Also track zoom: the object moves closer or farther away"
 msgstr ""
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "Alt+D, then: D or V = default layout · 1 to 4 = ready-made layouts · A = mixing · C = color grading"
+msgid "Alt+D, then: D or V = default layout · 1 to 5 = ready-made layouts · A = mixing · C = color grading"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
@@ -866,7 +866,7 @@ msgstr ""
 msgid "Auto-pan"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/color.rs
+#: crates/rustyveg-app/src/listening.rs crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr ""
 
@@ -1458,7 +1458,7 @@ msgstr ""
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Cancel"
 msgstr ""
 
@@ -1630,11 +1630,15 @@ msgstr ""
 msgid "Check this if the log image looks washed out or too harsh: the file is read with “data” levels"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Checked: this track loses the same moments as the voice, and stays in sync with it. Otherwise its clips go on over the cuts, like a music, and end sooner."
+msgstr ""
+
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/transition.rs
 msgid "Checkerboard"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/listening.rs
 msgid "Checking…"
 msgstr ""
 
@@ -2234,6 +2238,14 @@ msgstr ""
 msgid "Copy the speed curve"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Copy the text"
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Copy the whole text"
+msgstr ""
+
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Copy the {n} selected keyframe"
 msgid_plural "Copy the {n} selected keyframes"
@@ -2284,6 +2296,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/lang.rs
 msgid "Correct or complete a translation on GitHub"
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Correct the word"
 msgstr ""
 
 #: crates/rustyveg-app/src/update.rs
@@ -2486,6 +2502,14 @@ msgstr ""
 msgid "Cut the selected events"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Cut the text"
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Cut with the voice"
+msgstr ""
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Cyan and magenta (4)"
 msgstr ""
@@ -2602,7 +2626,7 @@ msgstr ""
 msgid "Delayed grid"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Delete"
 msgstr ""
 
@@ -2951,11 +2975,11 @@ msgstr ""
 msgid "Down and to the right"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/listening.rs
 msgid "Download ({size} MB)"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Download a model first"
 msgstr ""
 
@@ -3289,6 +3313,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Edit"
+msgstr ""
+
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/timeline.rs
+msgid "Edit by the text"
 msgstr ""
 
 #: crates/rustyveg-app/src/app/commands.rs
@@ -4758,6 +4786,10 @@ msgstr ""
 msgid "Help translate…"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Hesitations"
+msgstr ""
+
 #: crates/rveg-core/src/path.rs crates/rveg-video/src/optics.rs
 msgid "Hexagon"
 msgstr ""
@@ -5294,6 +5326,10 @@ msgstr ""
 msgid "Keep one color"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Keep only this text"
+msgstr ""
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Keep settings"
 msgstr ""
@@ -5464,7 +5500,7 @@ msgstr ""
 msgid "Landscape pop"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Language"
 msgstr ""
 
@@ -5542,6 +5578,10 @@ msgstr ""
 
 #: crates/rveg-engine/src/moves.rs
 msgid "Leans to one side on a beat, to the other on the next"
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Leave"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
@@ -5794,6 +5834,10 @@ msgstr ""
 msgid "Listen: {target} through it, for a few seconds, without changing anything"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Listening"
+msgstr ""
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Listening to “{name}”…"
 msgstr ""
@@ -5802,7 +5846,7 @@ msgstr ""
 msgid "Listening…"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Listening… {percent}%"
 msgstr ""
 
@@ -5836,6 +5880,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Long for {size}: the picture will be small. A shorter part would look better."
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Longer than"
 msgstr ""
 
 #: crates/rveg-video/src/stylize.rs
@@ -6302,7 +6350,7 @@ msgstr ""
 msgid "Mode"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Model"
 msgstr ""
 
@@ -6630,6 +6678,10 @@ msgstr ""
 msgid "Next marker (selected track: its volume / level)"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Next one (Enter)"
+msgstr ""
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Next room (muffled)"
 msgstr ""
@@ -6726,6 +6778,10 @@ msgstr ""
 msgid "No font found"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "No hesitation was heard"
+msgstr ""
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "No images. Capture the preview (Ctrl+Alt+G) or import a reference image: you can then compare your shots with it, match them to it, or reuse its grade."
 msgstr ""
@@ -6798,11 +6854,15 @@ msgstr ""
 msgid "No shape yet: the whole picture shows. Choose one, or draw it in the preview."
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "No silence is longer than what the settings say"
+msgstr ""
+
+#: crates/rustyveg-app/src/listening.rs
 msgid "No sound"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/text_ui.rs
 msgid "No speech was heard there"
 msgstr ""
 
@@ -7150,7 +7210,7 @@ msgstr ""
 msgid "One volume for the whole clip: the one at the cursor"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/listening.rs
 msgid "Only once, from Hugging Face, into {folder}. The sound itself never leaves this computer."
 msgstr ""
 
@@ -7962,6 +8022,10 @@ msgstr ""
 msgid "Previous marker (selected track: its volume / level)"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Previous one"
+msgstr ""
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Previous region (up to 5)"
 msgstr ""
@@ -8350,7 +8414,7 @@ msgstr ""
 msgid "Reading…"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/listening.rs
 msgid "Ready"
 msgstr ""
 
@@ -8618,6 +8682,10 @@ msgstr ""
 msgid "Remove the camera move"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Remove the hesitations"
+msgstr ""
+
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Remove the look (its layers)"
 msgstr ""
@@ -8632,6 +8700,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Remove the pan envelope"
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Remove the silences"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
@@ -8721,6 +8793,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs
 msgid "Render region"
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Render region on it"
 msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
@@ -9296,6 +9372,10 @@ msgstr ""
 msgid "Search effects"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Search the text"
+msgstr ""
+
 #: crates/rustyveg-app/src/library.rs
 msgid "Search transitions"
 msgstr ""
@@ -9564,6 +9644,10 @@ msgstr ""
 msgid "Short freeze"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Shorten all the silences of the voice: everything after comes closer, on all the tracks"
+msgstr ""
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Shorter waveforms"
 msgstr ""
@@ -9680,8 +9764,16 @@ msgstr ""
 msgid "Silence (−∞)"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Silences"
+msgstr ""
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Silences the sound between phrases, when it falls under a threshold."
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Silences, tracks cut with the voice, language and model"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -10440,7 +10532,7 @@ msgstr ""
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/listening.rs
 msgid "Stop. The download goes on from there next time."
 msgstr ""
 
@@ -10664,8 +10756,16 @@ msgstr ""
 msgid "TV wall"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Take a sentence out of the text, and the video is cut with it. The voice of this track is first to be written down, on this computer."
+msgstr ""
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Take off the list"
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Take out all the “uh” and “um” of the voice"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
@@ -10674,6 +10774,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Take the whole media again"
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Takes out all the rest of the voice"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
@@ -10904,7 +11008,7 @@ msgstr ""
 msgid "The media of the copied events are not in this project"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/text_ui.rs
 msgid "The media of the project are still being opened."
 msgstr ""
 
@@ -10920,7 +11024,7 @@ msgstr ""
 msgid "The mix of the project, without its picture."
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/listening.rs
 msgid "The model could not be downloaded: {error}"
 msgstr ""
 
@@ -10958,6 +11062,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The outside of the window"
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "The pauses shorter than this stay: they are the rhythm of the voice"
 msgstr ""
 
 #: crates/rustyveg-app/src/moves_ui.rs
@@ -11010,6 +11118,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The processor encodes: slower, and a little better in what moves the most."
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "The project is {length} shorter"
 msgstr ""
 
 #: crates/rustyveg-app/src/source_viewer.rs
@@ -11122,12 +11234,20 @@ msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/listening.rs
 msgid "The track on which someone speaks. With the microphone apart from the game, the words are understood better."
 msgstr ""
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The tracks beneath, or black"
+msgstr ""
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "The transcript is being written: wait for its end"
+msgstr ""
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "The transcript over the whole height on the left: for an interview, a tutorial, a podcast. The clip's properties and the mixer on the right."
 msgstr ""
 
 #: crates/rustyveg-app/src/export_ui.rs
@@ -11234,7 +11354,7 @@ msgstr ""
 msgid "Thin (100)"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/listening.rs
 msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
 msgstr ""
 
@@ -11562,7 +11682,7 @@ msgstr ""
 msgid "Track window"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Track {n}"
 msgstr ""
 
@@ -11608,6 +11728,18 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)"
+msgstr ""
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Transcript"
+msgstr ""
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Transcript: edit the video by its text"
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Transcript: {percent}%"
 msgstr ""
 
 #: crates/rveg-video/src/transform.rs
@@ -12248,12 +12380,20 @@ msgstr ""
 msgid "What is heard when the clip is slowed down, sped up, stopped or reversed"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "What is said in the project is written here, and is edited like a text. Put a clip in which someone speaks on the timeline."
+msgstr ""
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows around the picture, where it does not fill the frame"
 msgstr ""
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows of the picture: move, size and turn the frame on it"
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "What stays of each silence"
 msgstr ""
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
@@ -12464,6 +12604,10 @@ msgstr ""
 
 #: crates/rveg-video/src/title.rs
 msgid "Words so far"
+msgstr ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "Write the text"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -12924,7 +13068,7 @@ msgstr ""
 msgid "right-click: change"
 msgstr ""
 
-#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs
 msgid "s"
 msgstr ""
 
@@ -13024,7 +13168,7 @@ msgstr ""
 msgid "the smallest files, recent devices"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-media/src/speech.rs
+#: crates/rustyveg-app/src/listening.rs crates/rveg-media/src/speech.rs
 msgid "the speech recognizer stopped"
 msgstr ""
 
@@ -13212,7 +13356,7 @@ msgid_plural "{done} / {total} frames"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/listening.rs
 msgid "{done} of {size} MB"
 msgstr ""
 
@@ -13298,11 +13442,15 @@ msgstr[1] ""
 msgid "{layout}  (default)"
 msgstr ""
 
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "{length} of this track are not written yet"
+msgstr ""
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{maker} graphics card"
 msgstr ""
 
-#: crates/rustyveg-app/src/export_queue.rs
+#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/text_ui.rs
 msgid "{m} min {s} s"
 msgstr ""
 
@@ -13365,6 +13513,12 @@ msgstr[1] ""
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "{n} cut on the beat"
 msgid_plural "{n} cuts on the beat"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/text_ui.rs
+msgid "{n} cut: the project is {length} shorter"
+msgid_plural "{n} cuts: the project is {length} shorter"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -13572,7 +13726,7 @@ msgid_plural "{n} points: {time}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs
 msgid "{n} s"
 msgstr ""
 

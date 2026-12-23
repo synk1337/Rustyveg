@@ -157,6 +157,11 @@ impl Project {
                     t.words.sort_by_key(|w| w.start);
                     r.0 += 1;
                 }
+                r.keep(&mut t.sounds, |s| s.start >= Time::ZERO && s.end >= s.start);
+                if !t.sounds.is_sorted_by_key(|s| s.start) {
+                    t.sounds.sort_by_key(|s| s.start);
+                    r.0 += 1;
+                }
             }
         }
 

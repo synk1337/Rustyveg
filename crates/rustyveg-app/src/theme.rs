@@ -521,7 +521,13 @@ pub fn help(ui: &mut Ui, text: &str) -> Response {
 
 /// A search field with its magnifier, and a cross to empty it. `width`: all of it.
 pub fn search(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Response {
-    let resp = ui.add(egui::TextEdit::singleline(text).hint_text(RichText::new(hint).color(FAINT)).desired_width(width).margin(Margin { left: 25, right: 22, top: 2, bottom: 2 }).min_size(vec2(60.0, ROW)).align(Align2::LEFT_CENTER));
+    let id = ui.next_auto_id();
+    search_as(ui, id, text, hint, width)
+}
+
+/// [`search`] known by its `id`, to give it the keyboard.
+pub fn search_as(ui: &mut Ui, id: egui::Id, text: &mut String, hint: &str, width: f32) -> Response {
+    let resp = ui.add(egui::TextEdit::singleline(text).id(id).hint_text(RichText::new(hint).color(FAINT)).desired_width(width).margin(Margin { left: 25, right: 22, top: 2, bottom: 2 }).min_size(vec2(60.0, ROW)).align(Align2::LEFT_CENTER));
     let rect = resp.rect;
     ui.painter().text(pos2(rect.left() + 13.0, rect.center().y), Align2::CENTER_CENTER, icons::SEARCH, font(12.5), if resp.has_focus() { TEXT } else { FAINT });
     if !text.is_empty() {

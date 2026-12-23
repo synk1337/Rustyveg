@@ -177,12 +177,13 @@ impl App {
                 self.dock.show_tab(Tab::Scopes, screen);
                 self.st.status = tr!("Color grading layout: color and scopes").into();
             }
-            Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4 => {
+            Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4 | Key::Num5 => {
                 let preset = crate::dock::Preset::ALL[match key {
                     Key::Num1 => 0,
                     Key::Num2 => 1,
                     Key::Num3 => 2,
-                    _ => 3,
+                    Key::Num4 => 3,
+                    _ => 4,
                 }];
                 self.dock.apply(preset);
                 self.st.status = tr!("“{layout}” layout (Window menu → Layouts to go back to the previous one)", layout = preset.title());
@@ -193,6 +194,9 @@ impl App {
     }
 
     pub(super) fn run_cmd(&mut self, cmd: Cmd, ctx: &egui::Context) {
+        if crate::text_ui::command(&mut self.st, cmd, ctx) {
+            return;
+        }
         let rate = self.st.doc.project.settings.frame_rate;
         let frame = rate.frame_duration();
         let cursor = self.st.cursor;
@@ -231,6 +235,7 @@ impl App {
             Cmd::ShowVideoFx => self.st.tab_requests.push((Tab::Effects, true)),
             Cmd::ShowAudioFx => self.st.tab_requests.push((Tab::AudioFx, true)),
             Cmd::ShowSounds => self.st.tab_requests.push((Tab::Sounds, true)),
+            Cmd::ShowTranscript => self.st.tab_requests.push((Tab::Text, true)),
             Cmd::ShowScopes => self.st.tab_requests.push((Tab::Scopes, true)),
             Cmd::ShowProperties => self.st.tab_requests.push((Tab::Properties, true)),
             Cmd::ShowColor => self.st.tab_requests.push((Tab::Color, true)),
@@ -240,7 +245,7 @@ impl App {
             }
             Cmd::LayoutChord => {
                 self.layout_chord = Some(ctx.input(|i| i.time));
-                self.st.status = tr!("Alt+D, then: D or V = default layout · 1 to 4 = ready-made layouts · A = mixing · C = color grading").into();
+                self.st.status = tr!("Alt+D, then: D or V = default layout · 1 to 5 = ready-made layouts · A = mixing · C = color grading").into();
             }
 
             // ---- View -----------------------------------------------------------------------

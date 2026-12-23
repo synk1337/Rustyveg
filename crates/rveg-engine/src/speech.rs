@@ -47,6 +47,41 @@ impl From<Word> for (i64, i64, String) {
     }
 }
 
+/// Something heard between the words, in the time of its media. In a project file:
+/// `[start, end, hesitation]`, in milliseconds.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(from = "(i64, i64, bool)", into = "(i64, i64, bool)")]
+pub struct Sound {
+    pub start: Time,
+    pub end: Time,
+    /// "Euh", "um". Otherwise a laugh, a breath, a shout, a noise.
+    pub hesitation: bool,
+}
+
+impl From<(i64, i64, bool)> for Sound {
+    fn from((start, end, hesitation): (i64, i64, bool)) -> Sound {
+        Sound { start: Time::from_millis(start), end: Time::from_millis(end), hesitation }
+    }
+}
+
+impl From<Sound> for (i64, i64, bool) {
+    fn from(s: Sound) -> Self {
+        let ms = |t: Time| (t.seconds() * 1000.0).round() as i64;
+        (ms(s.start), ms(s.end), s.hesitation)
+    }
+}
+
+/// What is said in a part of a sound.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Spoken {
+    pub language: String,
+    pub words: Vec<Word>,
+    pub sounds: Vec<Sound>,
+}
+
+/// How speech is listened to nowadays: what was heard before is heard again when it is needed.
+pub const EDITION: u32 = 1;
+
 /// What is said in a part of one of the sounds of a media. Those of the same sound never cover each
 /// other.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -63,6 +98,12 @@ pub struct Transcript {
     pub from: Time,
     pub to: Time,
     pub words: Vec<Word>,
+    /// What is heard between them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sounds: Vec<Sound>,
+    /// The [`EDITION`] that heard it.
+    #[serde(default)]
+    pub edition: u32,
 }
 
 fn is_first(n: &usize) -> bool {
@@ -82,15 +123,15 @@ struct Told {
     part: usize,
     from: i64,
     samples: usize,
-    voice: Vec<f32>,
+    voice: voice::Voice,
     language: String,
     phrases: Vec<Phrase>,
 }
 
 /// What is said in each of `parts` (of sounds at the same rate), written down with the model `model`
-/// in `language` (`None`: the one they are in): its language and its words. `done` is told how far it
+/// in `language` (`None`: the one they are in). `done` is told how far it
 /// is, from 0 to 1.
-pub fn listen(parts: &[Part], model: &Path, language: Option<&str>, done: &(dyn Fn(f32) + Sync), stop: &AtomicBool) -> Result<Vec<(String, Vec<Word>)>, String> {
+pub fn listen(parts: &[Part], model: &Path, language: Option<&str>, done: &(dyn Fn(f32) + Sync), stop: &AtomicBool) -> Result<Vec<Spoken>, String> {
     let Some(rate) = parts.first().map(|p| p.src.sample_rate()) else { return Ok(Vec::new()) };
     let whole = parts.iter().map(|p| (p.to - p.from).seconds()).sum::<f64>().max(1e-3);
     // The seconds of the parts before each one.
@@ -139,8 +180,8 @@ pub fn listen(parts: &[Part], model: &Path, language: Option<&str>, done: &(dyn 
         fill(&mut told, heard, &|i| again.get(i).copied().unwrap_or(usize::MAX));
     }
     forget_echoes(&mut told);
-    let mut out: Vec<(String, Vec<Word>)> = parts.iter().map(|_| (main.clone(), Vec::new())).collect();
-    for (i, (language, words)) in out.iter_mut().enumerate() {
+    let mut out: Vec<Spoken> = parts.iter().map(|_| Spoken { language: main.clone(), ..Spoken::default() }).collect();
+    for (i, Spoken { language, words, sounds }) in out.iter_mut().enumerate() {
         let of = || told.iter().filter(|t| t.part == i);
         if let Some(own) = main_language(of()) {
             *language = own;
@@ -148,7 +189,9 @@ pub fn listen(parts: &[Part], model: &Path, language: Option<&str>, done: &(dyn 
         for t in of() {
             let start = t.from as f64 / f64::from(rate);
             let at = |s: f64| Time::from_seconds(start + s);
-            words.extend(voice::place(&t.phrases, &t.voice).into_iter().map(|w| Word { start: at(w.start), end: at(w.end), text: w.text, glued: w.glued }));
+            let (said, between) = voice::place(&t.phrases, &t.voice);
+            sounds.extend(between.into_iter().map(|s| Sound { start: at(s.start), end: at(s.end), hesitation: s.hesitation }));
+            words.extend(said.into_iter().map(|w| Word { start: at(w.start), end: at(w.end), text: w.text, glued: w.glued }));
         }
     }
     Ok(out)
@@ -209,7 +252,7 @@ pub struct Unheard {
 /// Whether what was heard answers to these wishes: the language, and a model at least as good.
 fn answers(t: &Transcript, language: Option<&str>, model: &str) -> bool {
     let rank = |id: &str| MODELS.iter().position(|m| m.id == id).unwrap_or(usize::MAX);
-    language.is_none_or(|l| l == t.language) && rank(&t.model) <= rank(model)
+    t.edition >= EDITION && language.is_none_or(|l| l == t.language) && rank(&t.model) <= rank(model)
 }
 
 /// What is to be listened to before the words of `events` are known, in `language` (`None`: any) and
@@ -253,9 +296,15 @@ pub fn unheard<'a>(p: &Project, events: impl IntoIterator<Item = &'a AudioEvent>
 
 /// Keeps what was heard in a media, in place of what was known of the same part.
 pub fn learn(p: &mut Project, media: Id, heard: Transcript) {
-    let Some(m) = p.media.iter_mut().find(|m| m.id == media) else { return };
+    if let Some(m) = p.media.iter_mut().find(|m| m.id == media) {
+        add(&mut m.transcripts, heard);
+    }
+}
+
+/// [`learn`] for the transcripts of a media.
+pub fn add(all: &mut Vec<Transcript>, heard: Transcript) {
     let mut kept = Vec::new();
-    for t in m.transcripts.drain(..) {
+    for t in all.drain(..) {
         if t.stream != heard.stream || t.to <= heard.from || t.from >= heard.to {
             kept.push(t);
             continue;
@@ -263,39 +312,68 @@ pub fn learn(p: &mut Project, media: Id, heard: Transcript) {
         for (from, to) in [(t.from, heard.from), (heard.to, t.to)] {
             if to > from {
                 let words = t.words.iter().filter(|w| (from..to).contains(&w.middle())).cloned().collect();
-                kept.push(Transcript { from, to, words, ..t.clone() });
+                let sounds = t.sounds.iter().filter(|s| (from..to).contains(&middle(s.start, s.end))).copied().collect();
+                kept.push(Transcript { from, to, words, sounds, ..t.clone() });
             }
         }
     }
     kept.push(heard);
     kept.sort_by_key(|t| (t.stream, t.from));
-    m.transcripts = kept;
+    *all = kept;
+}
+
+/// Whether `all` (the transcripts of a media) hold what `t` heard, in one part or several.
+pub fn holds(all: &[Transcript], t: &Transcript) -> bool {
+    let near = Time::from_millis(50);
+    let alike = |k: &&Transcript| (k.stream, &k.language, &k.model, k.edition) == (t.stream, &t.language, &t.model, t.edition);
+    // They are in order.
+    let reached = all.iter().filter(alike).fold(t.from, |at, k| if k.from <= at + near { at.max(k.to) } else { at });
+    reached + near >= t.to
+}
+
+/// Writes `text` in place of the word that starts at `start` in the sound `stream` of a media.
+pub fn correct(p: &mut Project, (media, stream, start): (Id, usize, Time), text: &str) {
+    let words = p.media.iter_mut().filter(|m| m.id == media).flat_map(|m| &mut m.transcripts).filter(|t| t.stream == stream).flat_map(|t| &mut t.words);
+    let text = text.trim();
+    for w in words.filter(|w| w.start == start && !text.is_empty()) {
+        text.clone_into(&mut w.text);
+    }
 }
 
 impl Word {
     fn middle(&self) -> Time {
-        self.start + (self.end - self.start).scale(0.5)
+        middle(self.start, self.end)
     }
+}
+
+fn middle(start: Time, end: Time) -> Time {
+    start + (end - start).scale(0.5)
+}
+
+/// When the event `e` plays each of `spans` of its media (sorted), on the timeline: those whose
+/// middle it plays, forward.
+pub(crate) fn heard_at(e: &AudioEvent, spans: &[(Time, Time)]) -> Vec<(usize, Time, Time)> {
+    let middles: Vec<Time> = spans.iter().map(|s| middle(s.0, s.1)).collect();
+    let mut out: Vec<(usize, Time, Time)> = e
+        .locals_of(&middles)
+        .into_iter()
+        .filter_map(|(i, at)| {
+            let speed = e.playback_rate * e.velocity.as_ref().map_or(1.0, |v| v.value_at(at));
+            let half = (spans[i].1 - spans[i].0).scale(0.5 / speed.max(0.05));
+            (speed > 0.0).then(|| (i, e.start + (at - half).max(Time::ZERO), e.start + (at + half).min(e.length)))
+        })
+        .collect();
+    out.sort_by_key(|s| s.1);
+    out
 }
 
 /// The words the event `e` says, where it says them: those whose middle it plays, forward.
 pub fn said(p: &Project, e: &AudioEvent) -> Vec<Said> {
     let known = p.media_item(e.media).map_or(&[][..], |m| &m.transcripts).iter().filter(|t| t.stream == e.stream);
     let words: Vec<&Word> = known.flat_map(|t| &t.words).collect();
-    let middles: Vec<Time> = words.iter().map(|w| w.middle()).collect();
-    let mut out: Vec<Said> = e
-        .locals_of(&middles)
-        .into_iter()
-        .filter_map(|(i, at)| {
-            let speed = e.playback_rate * e.velocity.as_ref().map_or(1.0, |v| v.value_at(at));
-            let w = words[i];
-            let half = (w.end - w.start).scale(0.5 / speed.max(0.05));
-            let (start, end) = ((at - half).max(Time::ZERO), (at + half).min(e.length));
-            (speed > 0.0).then(|| Said { start: e.start + start, end: e.start + end, text: w.text.clone(), glued: w.glued, of: (e.media, w.start) })
-        })
-        .collect();
-    out.sort_by_key(|w| w.start);
-    out
+    let spans: Vec<(Time, Time)> = words.iter().map(|w| (w.start, w.end)).collect();
+    let word = |(i, start, end): (usize, Time, Time)| Said { start, end, text: words[i].text.clone(), glued: words[i].glued, of: (e.media, words[i].start) };
+    heard_at(e, &spans).into_iter().map(word).collect()
 }
 
 /// The words of several events, in order. One that two clips share, on each side of a cut or in a
@@ -318,7 +396,7 @@ pub fn said_by<'a>(p: &Project, events: impl IntoIterator<Item = &'a AudioEvent>
 
 /// `text` as if it were said in `seconds`, to show a style on it.
 pub fn example(text: &str, seconds: f64) -> Vec<Said> {
-    let words = voice::place(&[Phrase { start: 0.0, end: seconds, text: text.to_owned() }], &vec![-20.0; (seconds / voice::STEP) as usize]);
+    let words = voice::place(&[Phrase { start: 0.0, end: seconds, text: text.to_owned() }], &voice::Voice::even((seconds / voice::STEP) as usize)).0;
     // Each as long as it is written.
     let long = |w: &voice::Word| width(&w.text) as f64 + 2.0;
     let (whole, mut at) = (words.iter().map(long).sum::<f64>().max(1.0), 0.0);
@@ -707,7 +785,7 @@ mod tests {
         let mut p = Project::new(Default::default());
         let media = p.add_media("voice", MediaSource::File { path: "voice.wav".into() });
         let words = (0..10).map(|i| Word { start: s(i as f64), end: s(i as f64 + 0.5), text: i.to_string(), glued: false }).collect();
-        p.media[0].transcripts.push(Transcript { stream: 0, language: "en".into(), model: "light".into(), from: s(0.0), to: s(10.0), words });
+        p.media[0].transcripts.push(Transcript { stream: 0, language: "en".into(), model: "light".into(), from: s(0.0), to: s(10.0), words, sounds: Vec::new(), edition: EDITION });
         let id = p.new_id();
         let mut e = AudioEvent::new(id, media, s(20.0), s(3.0));
         e.take_offset = s(4.0);
@@ -744,6 +822,8 @@ mod tests {
             from: s(from),
             to: s(to),
             words: words.iter().map(|t| Word { start: s(*t), end: s(t + 0.4), text: format!("{model}{t}"), glued: false }).collect(),
+            sounds: Vec::new(),
+            edition: EDITION,
         };
         learn(&mut p, media, heard(0.0, 11.0, "precise", &[1.0, 6.0, 10.0]));
         assert_eq!(ask(&p, &clips, None, "precise"), [(96.0, 100.0)]);
@@ -798,8 +878,11 @@ mod tests {
         let to = src.duration().unwrap();
         let start = std::time::Instant::now();
         let heard = listen(&[Part { src, from: Time::ZERO, to }], &model, None, &|_| {}, &AtomicBool::new(false)).expect("heard");
-        let (language, words) = &heard[0];
+        let Spoken { language, words, sounds } = &heard[0];
         println!("{} words in “{language}”, {:.1} s for {:.1} s", words.len(), start.elapsed().as_secs_f64(), to.seconds());
+        for s in sounds {
+            println!("S\t{}\t{}\t{}", (s.start.seconds() * 1000.0).round(), (s.end.seconds() * 1000.0).round(), s.hesitation);
+        }
         for w in words {
             println!("{}\t{}\t{}", (w.start.seconds() * 1000.0).round(), (w.end.seconds() * 1000.0).round(), w.text);
         }

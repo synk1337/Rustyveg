@@ -181,8 +181,23 @@ fn make_files(ffmpeg: &Path, folder: &Path) {
     let _ = std::fs::write(folder.join("nothing.png"), "");
     let demo = document::to_json(&rveg_engine::demo::build());
     let _ = std::fs::write(folder.join("project.rveg"), &demo);
+    let _ = std::fs::write(folder.join("spoken.rveg"), document::to_json(&spoken()));
     let _ = std::fs::write(folder.join("damaged.rveg"), demo.replacen("\"height\": 1080", "\"height\": 0", 1).replacen("\"num\": 30", "\"num\": 0", 1));
     let _ = std::fs::write(folder.join("cut short.rveg"), &demo[..demo.len() / 3]);
+}
+
+/// The demo, whose sounds say something: a text to edit.
+fn spoken() -> rveg_engine::Project {
+    use rveg_core::Time;
+    use rveg_engine::speech::{EDITION, Sound, Transcript, Word};
+    let mut p = rveg_engine::demo::build();
+    let ms = Time::from_millis;
+    for m in &mut p.media {
+        let words = (0..100).filter(|k| k % 7 != 3 && k % 13 < 10).map(|k| Word { start: ms(k * 300), end: ms(k * 300 + 260), text: format!("word{k}{}", if k % 9 == 8 { "." } else { "" }), glued: false }).collect();
+        let sounds = (0..14).map(|k| Sound { start: ms(k * 2100 + 920), end: ms(k * 2100 + 1150), hesitation: k % 3 != 0 }).collect();
+        m.transcripts.push(Transcript { stream: 0, language: "en".into(), model: "precise".into(), from: Time::ZERO, to: ms(30_000), words, sounds, edition: EDITION });
+    }
+    p
 }
 
 /// Follows the frames; one that never ends stops everything.
@@ -328,11 +343,12 @@ impl Robot {
             return None;
         }
         let files = FOLDER.get()?.join("files");
-        let wish = match self.dice.below(6) {
+        let wish = match self.dice.below(7) {
             0 => Wish::Empty,
             1 => Wish::Open(files.join("project.rveg")),
             2 => Wish::Open(files.join("damaged.rveg")),
             3 => Wish::Open(files.join("cut short.rveg")),
+            4 => Wish::Open(files.join("spoken.rveg")),
             _ => Wish::Demo,
         };
         note(match &wish {
