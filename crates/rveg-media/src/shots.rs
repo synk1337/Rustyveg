@@ -15,8 +15,8 @@ use crate::probe::VideoInfo;
 use crate::tools::{NO_FFMPEG, command, tools};
 
 /// Size of the frames compared.
-const W: usize = 16;
-const H: usize = 9;
+pub const W: usize = 16;
+pub const H: usize = 9;
 const SIZE: usize = W * H * 3;
 /// Frames on each side that a cut must stand out from.
 const AROUND: usize = 12;
@@ -26,7 +26,8 @@ const TIMES: f32 = 3.5;
 /// A flash is over within this time (s).
 const FLASH: f64 = 0.2;
 
-type Small = Vec<u8>;
+/// Red, green and blue of each of its pixels.
+pub type Small = Vec<u8>;
 
 /// Average difference between two small frames, 0..255.
 fn difference(a: &[u8], b: &[u8]) -> f32 {
@@ -36,7 +37,7 @@ fn difference(a: &[u8], b: &[u8]) -> f32 {
 
 /// First frame of each shot but the first, among `frames` (`fps` frames per second); no shot is
 /// shorter than `shortest` frames.
-fn cuts(frames: &[Small], fps: f64, shortest: usize) -> Vec<i64> {
+pub fn cuts(frames: &[Small], fps: f64, shortest: usize) -> Vec<i64> {
     // changes[i]: from frame i to frame i + 1.
     let changes: Vec<f32> = frames.windows(2).map(|w| difference(&w[0], &w[1])).collect();
     let flash = ((FLASH * fps).round() as usize).max(2);

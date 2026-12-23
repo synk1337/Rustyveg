@@ -911,7 +911,7 @@ pub fn framed_from(rt: &Runtime, chain: &[PluginRef]) -> usize {
 }
 
 /// Fractional position (in source frames) reached at local time `local`.
-fn source_position(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> f64 {
+pub(crate) fn source_position(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> f64 {
     let mut secs = e.source_seconds(local);
     if let Some(d) = src.duration() {
         let d = d.seconds();
@@ -921,7 +921,7 @@ fn source_position(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> f64 {
 }
 
 /// Brings a frame number into the media (looped or clamped to the first/last frame).
-fn clamp_index(src: &dyn VideoSource, e: &VideoEvent, index: i64) -> i64 {
+pub(crate) fn clamp_index(src: &dyn VideoSource, e: &VideoEvent, index: i64) -> i64 {
     match src.duration() {
         None => index.max(0),
         Some(d) => {

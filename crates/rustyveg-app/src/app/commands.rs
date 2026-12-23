@@ -226,6 +226,7 @@ impl App {
                 let clips = if self.st.selection.len() > 1 { self.st.selection.clone() } else { Vec::new() };
                 self.captions.show_for(&mut self.st, clips);
             }
+            Cmd::VerticalVersion => self.vertical.show_for(&self.st, self.st.selection.clone()),
             Cmd::Help => self.help ^= true,
 
             // ---- Windows --------------------------------------------------------------------
@@ -1468,6 +1469,14 @@ fn edit_points(p: &Project) -> Vec<Time> {
 pub fn event_name(p: &Project, id: Id) -> String {
     let media = edit::video_event(p, id).map(|e| e.media).or_else(|| edit::audio_event(p, id).map(|e| e.media));
     media.and_then(|m| p.media_item(m)).map_or("?".to_owned(), |m| m.name.clone())
+}
+
+/// Where the version of a project in another shape goes: `film.rveg` → `film 9x16.rveg`.
+pub(super) fn upright_path(path: &Path, (w, h): (u32, u32)) -> PathBuf {
+    let stem = path.file_stem().map_or("project".into(), |s| s.to_string_lossy().into_owned());
+    let shape = [(9, 16), (4, 5), (1, 1), (16, 9)].into_iter().find(|(x, y)| (f64::from(w) * f64::from(*y) / f64::from(h) / f64::from(*x) - 1.0).abs() < 0.01).unwrap_or((w, h));
+    let new = path.with_file_name(format!("{stem} {}x{}.{}", shape.0, shape.1, document::EXTENSION));
+    if new.exists() { next_version(&new) } else { new }
 }
 
 /// Next version of a project: `film.rveg` → `film_01.rveg`, `film_01.rveg` → `film_02.rveg`

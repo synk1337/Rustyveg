@@ -132,6 +132,8 @@ pub struct State {
     pub asked: Option<Cmd>,
     /// Clips whose words are to be written, asked for in their menu.
     pub caption: Option<Vec<Id>>,
+    /// Clips to be framed again by themselves, asked for in their menu.
+    pub upright: Option<Vec<Id>>,
     /// Listening to the voices of the project, and its transcript.
     pub speech: crate::listening::Listener,
     pub text: crate::text_ui::TextPanel,
@@ -257,6 +259,7 @@ impl State {
             play: false,
             asked: None,
             caption: None,
+            upright: None,
             speech: Default::default(),
             text: Default::default(),
             ram: None,
@@ -617,6 +620,7 @@ pub struct App {
     slow_shuttle: bool,
     export: ExportDialog,
     captions: crate::captions_ui::Captions,
+    vertical: crate::vertical_ui::Vertical,
     /// Automated check: PNG screenshot then close (`RUSTYVEG_CAPTURE`).
     capture: Option<Capture>,
     /// The bench: gestures at random (`RUSTYVEG_ROBOT`).
@@ -757,6 +761,7 @@ impl App {
             gallery: Gallery::new(&cc.egui_ctx, user_file::kept()),
             export: ExportDialog::new(gpu.clone(), &updater.prefs().export),
             captions: Default::default(),
+            vertical: Default::default(),
             updater,
             quality: QualityMode::Preview,
             gpu: gpu.clone(),
@@ -824,7 +829,8 @@ impl App {
     /// selected), `audiofx` (the Audio FX tab), `afind:TEXT` (its search, `_` for spaces),
     /// `apreset:ID` (an audio preset or effect applied as a double-click would); rhythm: `beat`
     /// (finds the beat of the music), `captions:open,few,karaoke,go` (automatic subtitles, see
-    /// [`crate::captions_ui::Captions::automate`]), `ramp:ID` (a speed ramp on the selected clips), `cutbeat:N`
+    /// [`crate::captions_ui::Captions::automate`]), `vertical:open,above,go` (see
+    /// [`crate::vertical_ui::Vertical::automate`]), `ramp:ID` (a speed ramp on the selected clips), `cutbeat:N`
     /// (cuts them on the N-th kind of beat), `laybeat:N` (lays them on it), `selecttrack:N` (all
     /// the clips of a video track). Paths must not contain spaces.
     fn with_setup(mut self, ctx: &egui::Context, setup: String) -> App {
@@ -1075,6 +1081,7 @@ impl App {
                 // text:TRACK then words, see `text_ui::automate`.
                 "text" => crate::text_ui::automate(&mut self.st, ctx, v),
                 "captions" => self.captions.automate(&mut self.st, ctx, v),
+                "vertical" => self.vertical.automate(&self.st, v),
                 // titleedit:TEXT, its words typed in the box under the title in the preview.
                 "titleedit" => ctx.data_mut(|d| {
                     d.insert_temp(egui::Id::unique(crate::fx_library::TITLE_EDIT), v.replace('|', "\n"));
@@ -1255,6 +1262,7 @@ impl App {
         self.ram_play = None;
         self.imports.clear();
         self.captions.elsewhere();
+        self.vertical.elsewhere();
         self.st.speech.elsewhere();
         let (speech, text) = (std::mem::take(&mut self.st.speech), std::mem::take(&mut self.st.text).elsewhere());
         let library = std::mem::take(&mut self.st.library);
@@ -1378,6 +1386,20 @@ impl App {
             self.pending = Some(action);
         } else {
             self.run(action, ctx);
+        }
+    }
+
+    /// The vertical version was made: a copy is saved beside the project, and opened.
+    fn reshaped(&mut self, outcome: crate::vertical_ui::Outcome, ctx: &egui::Context) {
+        let crate::vertical_ui::Outcome::Copy(project) = outcome else { return };
+        let Some(path) = self.st.doc.path.as_deref() else { return };
+        let path = commands::upright_path(path, (project.settings.width, project.settings.height));
+        match document::save_with_view(&project, &self.view(), &path) {
+            Ok(()) => {
+                self.st.status = tr!("Saved: {path}", path = path.display());
+                self.request(Pending::Open(Some(path)), ctx);
+            }
+            Err(e) => self.st.status = tr!("Save failed: {error}", error = e),
         }
     }
 
@@ -1749,7 +1771,7 @@ impl App {
                     self.autosaves.browse(self.st.doc.path.as_deref());
                 }
                 ui.separator();
-                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export…"), Cmd::Export), (tr!("Export subtitles…"), Cmd::ExportSubtitles)] {
+                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export…"), Cmd::Export), (tr!("Export subtitles…"), Cmd::ExportSubtitles), (tr!("Vertical version…"), Cmd::VerticalVersion)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2506,6 +2528,7 @@ impl eframe::App for App {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     self.export.progress(ui);
                     self.captions.progress(ui, &self.st);
+                    self.vertical.progress(ui);
                     crate::text_ui::progress(ui, &mut self.st);
                     let n = self.st.doc.history.len();
                     ui.label(theme::note(trn!("{n} history step", "{n} history steps", n)));
@@ -2616,6 +2639,10 @@ impl eframe::App for App {
         }
         self.export.show(&ctx, &mut self.st, || (project.clone(), rt.clone()));
         self.captions.show(&ctx, &mut self.st);
+        let polled = self.vertical.poll(&mut self.st, &ctx);
+        if let Some(outcome) = polled.or_else(|| self.vertical.show(&ctx, &mut self.st, &self.gpu)) {
+            self.reshaped(outcome, &ctx);
+        }
         if self.playback.is_playing() {
             self.playback.update(project.clone(), rt.clone());
         }

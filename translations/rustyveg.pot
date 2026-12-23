@@ -762,6 +762,10 @@ msgstr ""
 msgid "As in the project ({fps})"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "As large as its own proportions ask"
+msgstr ""
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Asked again at the next start"
 msgstr ""
@@ -866,7 +870,7 @@ msgstr ""
 msgid "Auto-pan"
 msgstr ""
 
-#: crates/rustyveg-app/src/listening.rs crates/rveg-video/src/color.rs
+#: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr ""
 
@@ -988,6 +992,10 @@ msgstr ""
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Bad signal"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Balanced"
 msgstr ""
 
 #: crates/rveg-audio/src/effects.rs
@@ -1426,12 +1434,20 @@ msgstr ""
 msgid "CPU"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Calm"
+msgstr ""
+
 #: crates/rveg-engine/src/moves.rs
 msgid "Calm, then a sudden zoom in the middle of the clip"
 msgstr ""
 
 #: crates/rveg-engine/src/speed.rs
 msgid "Calm, then rushes out: to lead into a cut"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Camera"
 msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
@@ -1442,12 +1458,24 @@ msgstr ""
 msgid "Camera LUT: then set the color space to Rec.709"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Camera above"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Camera below"
+msgstr ""
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Camera move"
 msgstr ""
 
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Camera moves"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Camera over"
 msgstr ""
 
 #: crates/rveg-audio/src/sounds.rs
@@ -1458,7 +1486,7 @@ msgstr ""
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Cancel"
 msgstr ""
 
@@ -1774,8 +1802,16 @@ msgstr ""
 msgid "Click a shade to add in the preview."
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Click again to let the frame choose by itself"
+msgstr ""
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Click another shade to add to the selection"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Click on someone, or on a place, for the frame to follow in this shot"
 msgstr ""
 
 #: crates/rustyveg-app/src/source_viewer.rs
@@ -2358,7 +2394,7 @@ msgstr ""
 msgid "Crawl (to the left)"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Create"
 msgstr ""
 
@@ -3053,6 +3089,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Drag onto a column (or an edge of the preview) to dock this panel; click: options"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Drag the camera of the player, or its edges, to where it is in the picture"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
@@ -4149,7 +4189,7 @@ msgstr[1] ""
 msgid "Forget the beat"
 msgstr ""
 
-#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Format"
 msgstr ""
 
@@ -4177,6 +4217,10 @@ msgstr ""
 msgid "Frame at {time}"
 msgstr ""
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Frame automatically…"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Frame blending"
 msgstr ""
@@ -4193,7 +4237,7 @@ msgstr ""
 msgid "Frames around"
 msgstr ""
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Framing"
 msgstr ""
 
@@ -4914,6 +4958,10 @@ msgstr ""
 msgid "How calm the frame is: at 0, it is glued to the subject"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "How close the frame is: at 100 %, it takes the whole height of what was filmed"
+msgstr ""
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "How far the moves go"
 msgstr ""
@@ -5056,6 +5104,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Import…"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "In a copy of the project"
 msgstr ""
 
 #: crates/rustyveg-app/src/dock.rs
@@ -5854,6 +5906,10 @@ msgstr ""
 msgid "Little planet"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Lively"
+msgstr ""
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Lo-fi"
 msgstr ""
@@ -5912,6 +5968,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Looking for a new version…"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Looking for who is filmed… {percent}%"
 msgstr ""
 
 #: crates/rustyveg-app/src/looks_ui.rs
@@ -6486,6 +6546,10 @@ msgstr ""
 msgid "Moved by {time}"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Movement"
+msgstr ""
+
 #: crates/rveg-video/src/title.rs
 msgid "Movement amount"
 msgstr ""
@@ -6942,6 +7006,10 @@ msgstr ""
 msgid "Nothing found"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Nothing is cut: the picture over itself, enlarged and blurred"
+msgstr ""
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Nothing is heard in it"
 msgstr ""
@@ -6984,6 +7052,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Nothing to undo"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Nothing was filmed here"
 msgstr ""
 
 #: crates/rveg-audio/src/sounds.rs
@@ -7830,6 +7902,10 @@ msgstr ""
 msgid "Play from the start (of the region when looping)"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Play here, without sound"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Play the transition, with half a second before and after"
 msgstr ""
@@ -7940,6 +8016,10 @@ msgstr ""
 
 #: crates/rveg-video/src/stylize.rs
 msgid "Posterize"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Posts of Instagram and Facebook"
 msgstr ""
 
 #: crates/rveg-audio/src/sounds.rs
@@ -9296,6 +9376,10 @@ msgstr ""
 msgid "Save new version"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Save the project first"
+msgstr ""
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Save this curve…"
 msgstr ""
@@ -9378,6 +9462,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Search transitions"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Second person"
 msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
@@ -9472,7 +9560,7 @@ msgstr ""
 msgid "Select video clips first, or place the cursor on a cut"
 msgstr ""
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Selected clips"
 msgstr ""
 
@@ -10344,7 +10432,7 @@ msgstr ""
 msgid "Spread"
 msgstr ""
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Square"
 msgstr ""
 
@@ -10624,6 +10712,10 @@ msgstr ""
 msgid "Sub drop"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Subject"
+msgstr ""
+
 #: crates/rveg-video/src/fx.rs
 msgid "Subtitle"
 msgstr ""
@@ -10860,6 +10952,14 @@ msgstr ""
 msgid "The camera moving forward and back"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The camera of the player above the game"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The camera of the player below the game"
+msgstr ""
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The camera seems fixed on a tripod: for a shot that shouldn't move"
 msgstr ""
@@ -10948,6 +11048,22 @@ msgstr ""
 msgid "The frame follows a face or an object"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The frame follows whoever is filmed; without anyone, it stays in the middle"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The frame moves as little as it can"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The frame rests, then goes with whoever leaves it"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The frame stays close to whoever moves"
+msgstr ""
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame stops at the edges of the picture: never any bars"
 msgstr ""
@@ -10964,8 +11080,16 @@ msgstr ""
 msgid "The frame that covers each instant: always sharp, choppy in slow motion"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The game on the whole height, the camera of the player over it"
+msgstr ""
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The graphics card encodes: several times faster, for a file of about the same size."
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The height of the camera, of that of the picture"
 msgstr ""
 
 #: crates/rustyveg-app/src/update.rs
@@ -11096,6 +11220,10 @@ msgstr ""
 msgid "The picture turns slowly from one side to the other"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The pictures are still being watched"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The pitch goes down and up with the speed, like a tape or a record"
 msgstr ""
@@ -11118,6 +11246,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The processor encodes: slower, and a little better in what moves the most."
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The project is now {width} × {height}"
 msgstr ""
 
 #: crates/rustyveg-app/src/text_ui.rs
@@ -11154,6 +11286,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "The same thing in another language"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The same, but two people too far apart are shown one above the other"
 msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
@@ -11298,6 +11434,10 @@ msgstr ""
 msgid "The whole source, upright, at the output's proportions"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The width of the camera, of that of the picture"
+msgstr ""
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The window follows what it surrounds (a face, an object): place it over it at the cursor, then track it forward or backward through the shot"
 msgstr ""
@@ -11320,6 +11460,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "There is no video in the project"
 msgstr ""
 
 #: crates/rveg-video/src/creative.rs
@@ -11368,6 +11512,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "This list of shortcuts"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "This project stays as it is; the copy is saved beside it, and opened"
 msgstr ""
 
 #: crates/rustyveg-app/src/sound_library.rs
@@ -11424,6 +11572,10 @@ msgstr ""
 
 #: crates/rveg-video/src/transition.rs
 msgid "Tight curl"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "TikTok, YouTube Shorts, Instagram Reels"
 msgstr ""
 
 #: crates/rveg-video/src/transform.rs
@@ -11888,6 +12040,10 @@ msgstr ""
 msgid "Twist"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Two people"
+msgstr ""
+
 #: crates/rveg-audio/src/effects.rs
 msgid "Type"
 msgstr ""
@@ -12098,6 +12254,22 @@ msgstr ""
 
 #: crates/rveg-video/src/transition.rs
 msgid "Vertical sweep"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Vertical version"
+msgstr ""
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Vertical version: the project in 9:16, the frame following whoever is filmed"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Vertical version: {percent}%"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Vertical version…"
 msgstr ""
 
 #: crates/rveg-video/src/transform.rs
@@ -12476,11 +12648,11 @@ msgstr ""
 msgid "White outline"
 msgstr ""
 
-#: crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/transform.rs
 msgid "Whole picture"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Whole project"
 msgstr ""
 
@@ -12608,6 +12780,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Write the text"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "YouTube, television"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs

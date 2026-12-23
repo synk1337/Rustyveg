@@ -798,6 +798,10 @@ msgstr "与项目相同"
 msgid "As in the project ({fps})"
 msgstr "与项目相同（{fps}）"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "As large as its own proportions ask"
+msgstr "按其自身比例决定大小"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Asked again at the next start"
 msgstr "下次启动时会再次询问"
@@ -902,7 +906,7 @@ msgstr "自动"
 msgid "Auto-pan"
 msgstr "自动声像"
 
-#: crates/rustyveg-app/src/listening.rs crates/rveg-video/src/color.rs
+#: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr "自动"
 
@@ -1025,6 +1029,10 @@ msgstr "倒序"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Bad signal"
 msgstr "信号不良"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Balanced"
+msgstr "均衡"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Band-pass"
@@ -1462,6 +1470,10 @@ msgstr "电影感"
 msgid "CPU"
 msgstr "CPU"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Calm"
+msgstr "平稳"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "Calm, then a sudden zoom in the middle of the clip"
 msgstr "先平稳，然后在片段中间突然推近"
@@ -1469,6 +1481,10 @@ msgstr "先平稳，然后在片段中间突然推近"
 #: crates/rveg-engine/src/speed.rs
 msgid "Calm, then rushes out: to lead into a cut"
 msgstr "先平稳，后猛然加速：用于引入剪切点"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Camera"
+msgstr "摄像头"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Camera LUT (log → Rec.709) or creative look"
@@ -1478,6 +1494,14 @@ msgstr "摄像机 LUT（log → Rec.709）或创意风格"
 msgid "Camera LUT: then set the color space to Rec.709"
 msgstr "摄像机 LUT：随后将色彩空间设为 Rec.709"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Camera above"
+msgstr "摄像头在上"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Camera below"
+msgstr "摄像头在下"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Camera move"
 msgstr "运镜"
@@ -1485,6 +1509,10 @@ msgstr "运镜"
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Camera moves"
 msgstr "运镜"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Camera over"
+msgstr "叠加"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Camera shutter"
@@ -1494,7 +1522,7 @@ msgstr "相机快门"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "无法匹配：片段的图像为空或透明。"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Cancel"
 msgstr "取消"
 
@@ -1810,9 +1838,17 @@ msgstr "单击风格可将其放在其他图层下方；按 Ctrl+Z 可撤销。"
 msgid "Click a shade to add in the preview."
 msgstr "在预览中单击要添加的色调。"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Click again to let the frame choose by itself"
+msgstr "单击：恢复自动选择"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Click another shade to add to the selection"
 msgstr "单击另一种色调以添加到选区"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Click on someone, or on a place, for the frame to follow in this shot"
+msgstr "单击某人或某处：画面在此镜头中跟随它"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Click or drag: move through the media · drag the yellow edges: what is taken · wheel: zoom · Shift + wheel: along"
@@ -2390,7 +2426,7 @@ msgstr "急推"
 msgid "Crawl (to the left)"
 msgstr "横向滚动（向左）"
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Create"
 msgstr "创建"
 
@@ -3090,6 +3126,10 @@ msgstr "将媒体从“项目媒体”或文件资源管理器拖到此处"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Drag onto a column (or an edge of the preview) to dock this panel; click: options"
 msgstr "拖到某一栏（或预览边缘）以停靠此面板；单击：选项"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Drag the camera of the player, or its edges, to where it is in the picture"
+msgstr "将玩家的摄像头或其边缘拖到画面中的实际位置"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Drag them together, split them (S), group them (G) or delete them (Delete)."
@@ -4185,7 +4225,7 @@ msgstr[0] "对选中的 {n} 个片段"
 msgid "Forget the beat"
 msgstr "清除节拍"
 
-#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Format"
 msgstr "格式"
 
@@ -4213,6 +4253,10 @@ msgstr "分形杂色"
 msgid "Frame at {time}"
 msgstr "{time} 处的取景框"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Frame automatically…"
+msgstr "自动取景…"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Frame blending"
 msgstr "帧混合"
@@ -4229,7 +4273,7 @@ msgstr "帧大小"
 msgid "Frames around"
 msgstr "前后帧数"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Framing"
 msgstr "取景"
 
@@ -4950,6 +4994,10 @@ msgstr "将鼠标悬停在特效上即可在预览中查看。将其拖到片段
 msgid "How calm the frame is: at 0, it is glued to the subject"
 msgstr "取景框的平稳程度：为 0 时紧贴主体"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "How close the frame is: at 100 %, it takes the whole height of what was filmed"
+msgstr "取景的远近：100 % 时占满拍摄画面的整个高度"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "How far the moves go"
 msgstr "运镜的幅度"
@@ -5093,6 +5141,10 @@ msgstr "导入的图像"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Import…"
 msgstr "导入…"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "In a copy of the project"
+msgstr "在项目副本中创建"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "In its own group (below)"
@@ -5891,6 +5943,10 @@ msgstr "正在聆听… {percent}%"
 msgid "Little planet"
 msgstr "小星球"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Lively"
+msgstr "灵敏"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Lo-fi"
 msgstr "低保真"
@@ -5950,6 +6006,10 @@ msgstr "风格：{name}"
 #: crates/rustyveg-app/src/update.rs
 msgid "Looking for a new version…"
 msgstr "正在查找新版本…"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Looking for who is filmed… {percent}%"
+msgstr "正在寻找画面中的人… {percent}%"
 
 #: crates/rustyveg-app/src/looks_ui.rs
 msgid "Looks"
@@ -6519,6 +6579,10 @@ msgstr "移动：拖动事件（Shift：不吸附），也可拖到另一条轨�
 msgid "Moved by {time}"
 msgstr "偏移 {time}"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Movement"
+msgstr "移动"
+
 #: crates/rveg-video/src/title.rs
 msgid "Movement amount"
 msgstr "运动幅度"
@@ -6975,6 +7039,10 @@ msgstr "陷波"
 msgid "Nothing found"
 msgstr "未找到"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Nothing is cut: the picture over itself, enlarged and blurred"
+msgstr "不裁切：完整画面叠在放大并模糊的自身之上"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Nothing is heard in it"
 msgstr "其中没有任何声音"
@@ -7018,6 +7086,10 @@ msgstr "此方向上没有可跟踪的内容：光标已在片段边缘。"
 #: crates/rustyveg-app/src/app.rs
 msgid "Nothing to undo"
 msgstr "没有可撤销的操作"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Nothing was filmed here"
+msgstr "此处没有拍摄的画面"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Notification"
@@ -7856,6 +7928,10 @@ msgstr "播放 / 停止，输入文字时也有效"
 msgid "Play from the start (of the region when looping)"
 msgstr "从头播放（循环时从区域开头）"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Play here, without sound"
+msgstr "在此播放（无声）"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Play the transition, with half a second before and after"
 msgstr "播放转场（前后各留半秒）"
@@ -7967,6 +8043,10 @@ msgstr "位置 Y"
 #: crates/rveg-video/src/stylize.rs
 msgid "Posterize"
 msgstr "色调分离"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Posts of Instagram and Facebook"
+msgstr "Instagram 和 Facebook 帖子"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Power down"
@@ -9325,6 +9405,10 @@ msgstr "保存失败：{error}"
 msgid "Save new version"
 msgstr "保存新版本"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Save the project first"
+msgstr "请先保存项目"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Save this curve…"
 msgstr "保存此曲线…"
@@ -9408,6 +9492,10 @@ msgstr "搜索文字"
 #: crates/rustyveg-app/src/library.rs
 msgid "Search transitions"
 msgstr "搜索转场"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Second person"
+msgstr "第二个人"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Secondary"
@@ -9501,7 +9589,7 @@ msgstr "选择整个编组"
 msgid "Select video clips first, or place the cursor on a cut"
 msgstr "请先选择视频片段，或将光标放在剪切点上"
 
-#: crates/rustyveg-app/src/captions_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Selected clips"
 msgstr "选中的剪辑"
 
@@ -10371,7 +10459,7 @@ msgstr "聚光灯"
 msgid "Spread"
 msgstr "分散"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Square"
 msgstr "方形"
 
@@ -10651,6 +10739,10 @@ msgstr "风格化"
 msgid "Sub drop"
 msgstr "低音下坠"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Subject"
+msgstr "主体"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Subtitle"
 msgstr "字幕"
@@ -10887,6 +10979,14 @@ msgstr "每拍震动一下，然后平静下来"
 msgid "The camera moving forward and back"
 msgstr "摄像机前后移动"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The camera of the player above the game"
+msgstr "玩家摄像头在游戏上方"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The camera of the player below the game"
+msgstr "玩家摄像头在游戏下方"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The camera seems fixed on a tripod: for a shot that shouldn't move"
 msgstr "摄像机仿佛固定在三脚架上：适合本应静止的镜头"
@@ -10975,6 +11075,22 @@ msgstr "跟随运动生成的最近两帧之间的帧：流畅的慢动作；运
 msgid "The frame follows a face or an object"
 msgstr "取景框跟随人脸或物体"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The frame follows whoever is filmed; without anyone, it stays in the middle"
+msgstr "画面跟随被拍摄的人；没有人时停在中间"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The frame moves as little as it can"
+msgstr "画面尽量少移动"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The frame rests, then goes with whoever leaves it"
+msgstr "画面保持静止，有人离开时再跟随"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The frame stays close to whoever moves"
+msgstr "画面紧跟移动的人"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame stops at the edges of the picture: never any bars"
 msgstr "取景框停在画面边缘：绝不出现黑边"
@@ -10991,9 +11107,17 @@ msgstr "取景框采用项目的宽高比"
 msgid "The frame that covers each instant: always sharp, choppy in slow motion"
 msgstr "覆盖每个时刻的帧：始终清晰，慢动作时卡顿"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The game on the whole height, the camera of the player over it"
+msgstr "游戏占满整个高度，玩家摄像头叠在上面"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The graphics card encodes: several times faster, for a file of about the same size."
 msgstr "由显卡编码：速度快数倍，文件大小相近。"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The height of the camera, of that of the picture"
+msgstr "摄像头高度占画面高度的比例"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "The installer is ready and verified. The editor will close (the project is saved first), then reopen up to date."
@@ -11123,6 +11247,10 @@ msgstr "画面在每拍停住，然后追上进度"
 msgid "The picture turns slowly from one side to the other"
 msgstr "画面从一侧缓慢倾斜到另一侧"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The pictures are still being watched"
+msgstr "画面仍在分析中"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The pitch goes down and up with the speed, like a tape or a record"
 msgstr "音高随速度升降，如同磁带或唱片"
@@ -11146,6 +11274,10 @@ msgstr "预览尚无画面。"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The processor encodes: slower, and a little better in what moves the most."
 msgstr "由处理器编码：较慢，但剧烈运动的画面略好一些。"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The project is now {width} × {height}"
+msgstr "项目现在为 {width} × {height}"
 
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "The project is {length} shorter"
@@ -11182,6 +11314,10 @@ msgstr "从第一拍到最后一拍速度相同"
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "The same thing in another language"
 msgstr "同样的内容，另一种语言"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The same, but two people too far apart are shown one above the other"
+msgstr "相同，但相距太远的两个人会上下分屏显示"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The selected area in color, the rest in gray"
@@ -11324,6 +11460,10 @@ msgstr "素材全部可见，必要时加黑边"
 msgid "The whole source, upright, at the output's proportions"
 msgstr "整个源，摆正，按输出宽高比"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The width of the camera, of that of the picture"
+msgstr "摄像头宽度占画面宽度的比例"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The window follows what it surrounds (a face, an object): place it over it at the cursor, then track it forward or backward through the shot"
 msgstr "窗口会跟随所围绕的对象（人脸、物体）：在光标处将其放在对象上，然后在镜头中向前或向后跟踪"
@@ -11347,6 +11487,10 @@ msgstr "然后在预览中单击要吸取的颜色；此时预览显示进入此
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
 msgstr "此轨道在那里没有声音"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "There is no video in the project"
+msgstr "项目中没有视频"
 
 #: crates/rveg-video/src/creative.rs
 msgid "Thermal"
@@ -11395,6 +11539,10 @@ msgstr "此图像不能用作参考。"
 #: crates/rustyveg-app/src/keys.rs
 msgid "This list of shortcuts"
 msgstr "此快捷键列表"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "This project stays as it is; the copy is saved beside it, and opened"
+msgstr "此项目保持不变；副本会保存在旁边并打开"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "This sound cannot be played: {error}"
@@ -11451,6 +11599,10 @@ msgstr "时钟滴答"
 #: crates/rveg-video/src/transition.rs
 msgid "Tight curl"
 msgstr "紧密卷页"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "TikTok, YouTube Shorts, Instagram Reels"
+msgstr "TikTok, YouTube Shorts, Instagram Reels"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Tile"
@@ -11911,6 +12063,10 @@ msgstr "扭转"
 msgid "Twist"
 msgstr "扭转"
 
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Two people"
+msgstr "两个人"
+
 #: crates/rveg-audio/src/effects.rs
 msgid "Type"
 msgstr "类型"
@@ -12122,6 +12278,22 @@ msgstr "垂直拉伸"
 #: crates/rveg-video/src/transition.rs
 msgid "Vertical sweep"
 msgstr "垂直扫光"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Vertical version"
+msgstr "竖屏版本"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Vertical version: the project in 9:16, the frame following whoever is filmed"
+msgstr "竖屏版本：项目变为 9:16，画面跟随被拍摄的人"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Vertical version: {percent}%"
+msgstr "竖屏版本：{percent}%"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Vertical version…"
+msgstr "竖屏版本…"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Vertically"
@@ -12499,11 +12671,11 @@ msgstr "白平衡：色温 {temperature}，色调 {tint}"
 msgid "White outline"
 msgstr "白色描边"
 
-#: crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/transform.rs
 msgid "Whole picture"
 msgstr "完整画面"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Whole project"
 msgstr "整个项目"
 
@@ -12631,6 +12803,10 @@ msgstr "已到的词"
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Write the text"
 msgstr "转写文字"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "YouTube, television"
+msgstr "YouTube、电视"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Your caption here"

@@ -67,6 +67,7 @@ mod tools;
 mod tracker;
 mod transition_ui;
 mod update;
+mod vertical_ui;
 mod user_file;
 mod waves;
 mod window_overlay;

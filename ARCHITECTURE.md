@@ -1181,6 +1181,40 @@ Not yet: moving a passage, subtitles already made that follow the cuts word by w
 Not yet: shaping for scripts that need it (Arabic, Indic: the glyphs are those of the character
 map, one per character), color emoji (drawn in one color), text along a path.
 
+**Vertical version** (**File → Vertical version…**; `rveg_engine::vertical`, `vertical_ui`). A project
+in 16:9 becomes one in 9:16, 4:5 or 1:1 whose frame goes after whoever is filmed, in one undo step or
+in a copy saved beside it. What it leaves are ordinary clips with ordinary Pan/Crop keyframes.
+
+- *Finding the faces* (`rveg_video::faces`). YuNet, a small network (Wu, Peng and Yu, 2023; MIT; its
+  weights are `assets/yunet.f32`, 200 KB), is computed here, without any library: convolutions of 3 × 3
+  and 1 × 1 on a picture 640 pixels wide. A picture where nothing is found is looked at again smaller,
+  for faces larger than those it knows.
+- *Watching* (`watch`). The part of each media that the clips play is read once, six pictures per
+  second are looked at for faces, all of them for the cuts (the rules of `rveg_media::shots`). A minute
+  of 720p takes two seconds. Someone who turns away stays followed for ten seconds by the colors of
+  their head and shoulders (`lost`), forward and backward.
+- *Whom to follow*. Faces are linked from look to look; the main person is the largest, surest and
+  most central one over the shot, and changing for another has a cost. Those who fit in the frame with
+  them are framed together. Without anyone, where it clearly moves, or the middle. A click on someone,
+  or on a place, decides for the shot.
+- *The hand* (`operator`). The path is that of a camera operator: at rest while the subject is well
+  placed, then at an even speed, with gentle starts and stops. It is what comes out when speed, its
+  changes and its jerks are each kept small by their size, not their square (Grundmann et al., 2011),
+  solved by reweighted least squares on a band matrix. It is then drawn with the fewest keyframes and
+  curves that stay within 1% of the frame's width; the frame jumps where the shot changes.
+- *The player's camera* (`facecam`). A small face that never moves gives it away, and the straight
+  edges that are there in every picture give its rectangle, to the pixel on test pictures. Someone cut
+  out on the game has no edges: what surrounds the face is taken. It can be drawn by hand.
+- *The layouts*. The subject; two people one above the other when they are too far apart; the player's
+  camera above, below or over the game; the whole picture over itself, blurred. The camera and the
+  second person are the same clip again on a track above, cut by the Crop effect and grouped with it.
+- *What stays*. Zooms and tracked frames (each frame is cut from what the clip showed), a picture in a
+  corner and its place, titles: their pictures take the new size, their letters keep theirs on screen
+  or nearly, and their lines are cut evenly where they are too long.
+
+The window shows what was filmed, with what is kept of it, the result and the six layouts on the
+picture under the cursor. Not yet: text burnt in the picture is cut like the rest.
+
 **Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
 engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
 the effects **before** them in its chain (`plan_upto`, at most two effects of time within each

@@ -4118,6 +4118,13 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
             }
         });
     }
+    // Clips placed in a vertical project, still framed for a wide one.
+    let upright = st.doc.project.settings.width <= st.doc.project.settings.height;
+    let filmed: Vec<Id> = targets.iter().copied().filter(|id| edit::video_event(&st.doc.project, *id).is_some_and(|e| rveg_engine::vertical::filmed(&st.doc.project, e.media))).collect();
+    if upright && !filmed.is_empty() && ui.button(tr!("Frame automatically…")).clicked() {
+        st.upright = Some(filmed);
+        ui.close();
+    }
     let speaks = edit::sounds_of(&st.doc.project, &targets);
     if !speaks.is_empty() && ui.button(tr!("Automatic subtitles…")).clicked() {
         st.caption = Some(speaks);

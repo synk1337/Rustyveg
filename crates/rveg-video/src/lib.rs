@@ -49,6 +49,7 @@ pub mod cutout;
 pub mod distort;
 pub mod generate;
 pub mod draw;
+pub mod faces;
 pub mod flow;
 pub mod frame;
 pub mod fx;

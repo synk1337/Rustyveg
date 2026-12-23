@@ -13,7 +13,7 @@ mod encode;
 mod jpeg;
 mod probe;
 pub mod proxy;
-mod shots;
+pub mod shots;
 pub mod speech;
 mod store;
 mod tools;

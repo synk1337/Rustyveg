@@ -253,6 +253,13 @@ impl Runtime {
         self.entries.retain(|_, e| e.error.is_none());
     }
 
+    /// For the tests: media `id` has this picture.
+    #[cfg(test)]
+    pub(crate) fn set_video(&mut self, id: Id, video: Arc<dyn VideoSource>) {
+        let e = self.entries.get_mut(&id).expect("known media");
+        (e.video, e.error) = (Some(video), None);
+    }
+
     /// For the tests: media `id` has these sounds.
     #[cfg(test)]
     pub(crate) fn set_sounds(&mut self, id: Id, sounds: Vec<Sound>) {
