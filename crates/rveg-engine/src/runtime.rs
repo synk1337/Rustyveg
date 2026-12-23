@@ -44,9 +44,26 @@ struct Entry {
     error: Option<String>,
         /// Non-blocking problem (unreadable audio track of a readable video…).
     warning: Option<String>,
+    /// Still being opened: what is missing is on its way.
+    opening: bool,
 }
 
 impl Entry {
+    fn empty(key: Key) -> Entry {
+        Entry { key, video: None, decoder: None, sounds: Vec::new(), chosen: None, audio: None, error: None, warning: None, opening: false }
+    }
+
+    /// Until the file of `key` is open. If it is the one there was `before`, for a project whose
+    /// format has changed, its picture stays meanwhile, and its sounds if they are still right.
+    fn waiting(key: Key, before: Option<Entry>) -> Entry {
+        let same = before.filter(|e| e.error.is_none() && (&e.key.source, &e.key.base_dir) == (&key.source, &key.base_dir));
+        let mut entry = same.unwrap_or_else(|| Entry::empty(key.clone()));
+        if (entry.key.sample_rate, entry.key.channels) != (key.sample_rate, key.channels) {
+            (entry.sounds, entry.audio) = (Vec::new(), None);
+        }
+        Entry { key, opening: true, ..entry }
+    }
+
     /// The sounds to place: those chosen, otherwise all but those left aside.
     fn placed(&self) -> Vec<usize> {
         match &self.chosen {
@@ -69,6 +86,19 @@ impl Ahead {
     pub fn error(&self) -> Option<&str> {
         self.0.error.as_deref()
     }
+
+    /// Its sounds are still to come.
+    pub fn is_opening(&self) -> bool {
+        self.0.opening
+    }
+}
+
+/// A file of the project that is not open yet: see [`Runtime::sync_but_files`].
+#[derive(Clone, Debug)]
+pub struct Unopened {
+    pub id: Id,
+    key: Key,
+    settings: ProjectSettings,
 }
 
 /// Files opened at the same time: each one runs FFmpeg and decodes a whole sound track.
@@ -81,11 +111,12 @@ pub struct Runtime {
     pub base_dir: Option<PathBuf>,
     entries: HashMap<Id, Entry>,
     offline: Arc<dyn VideoSource>,
+    waiting: Arc<dyn VideoSource>,
 }
 
 impl Runtime {
     pub fn new(registry: Arc<Registry>) -> Runtime {
-        Runtime { registry, base_dir: None, entries: HashMap::new(), offline: Arc::new(OfflineMedia::new(320, 180, "")) }
+        Runtime { registry, base_dir: None, entries: HashMap::new(), offline: Arc::new(OfflineMedia::new(320, 180, "")), waiting: Arc::new(OfflineMedia::waiting()) }
     }
 
         /// Runtime ready for `project`, with the built-in plug-ins.
@@ -98,39 +129,34 @@ impl Runtime {
         /// Opens new media, reopens those that changed, forgets those that disappeared.
         /// Returns `true` if anything changed.
     pub fn sync(&mut self, project: &Project) -> bool {
+        let (changed, files) = self.sync_but_files(project);
+        let some = !files.is_empty();
+        for (id, media) in self.in_parallel(&files, |file| (file.id, self.open_file(file, &mut |_| ()))) {
+            self.arrive(id, media);
+        }
+        changed | some
+    }
+
+    /// The same, without waiting for the files: those to open are returned. Meanwhile their media
+    /// are [waited for](Runtime::is_opening), with neither picture nor sound, then each one
+    /// [arrives](Runtime::arrive) once [open](Runtime::open_file). The project can be edited at
+    /// once, whatever the length of its recordings.
+    pub fn sync_but_files(&mut self, project: &Project) -> (bool, Vec<Unopened>) {
         let s = &project.settings;
         let mut changed = false;
         let before = self.entries.len();
         self.entries.retain(|id, _| project.media.iter().any(|m| m.id == *id));
         changed |= before != self.entries.len();
-        let todo: Vec<(Id, Key)> = project
-            .media
-            .iter()
-            .map(|item| {
-                let key = Key { source: item.source.clone(), sample_rate: s.sample_rate, channels: s.channels, frame_rate: s.frame_rate, base_dir: self.base_dir.clone() };
-                (item.id, key)
-            })
-            .filter(|(id, key)| self.entries.get(id).is_none_or(|e| e.key != *key))
-            .collect();
-        // Files open in parallel, a few at a time.
-        let opened: Vec<(Id, Entry)> = if todo.len() > 1 {
-            let next = std::sync::atomic::AtomicUsize::new(0);
-            let open_some = || {
-                let mut opened = Vec::new();
-                while let Some((id, key)) = todo.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-                    opened.push((*id, self.open(key.clone(), &project.settings)));
-                }
-                opened
-            };
-            std::thread::scope(|scope| {
-                let handles: Vec<_> = (0..todo.len().min(OPENERS)).map(|_| scope.spawn(open_some)).collect();
-                handles.into_iter().filter_map(|h| h.join().ok()).flatten().collect()
-            })
-        } else {
-            todo.into_iter().map(|(id, key)| (id, self.open(key, s))).collect()
-        };
-        changed |= !opened.is_empty();
-        self.entries.extend(opened);
+        let todo = project.media.iter().map(|item| Unopened { id: item.id, key: self.key(&item.source, s), settings: s.clone() });
+        let todo = todo.filter(|t| self.entries.get(&t.id).is_none_or(|e| e.key != t.key));
+        let (files, made): (Vec<_>, Vec<_>) = todo.partition(|t| matches!(t.key.source, MediaSource::File { .. }));
+        changed |= !files.is_empty() || !made.is_empty();
+        let made = self.in_parallel(&made, |t| (t.id, self.open(t.key.clone(), s, &mut |_| ())));
+        self.entries.extend(made);
+        for file in &files {
+            let before = self.entries.remove(&file.id);
+            self.entries.insert(file.id, Entry::waiting(file.key.clone(), before));
+        }
         for item in &project.media {
             if let Some(e) = self.entries.get_mut(&item.id).filter(|e| e.chosen != item.sounds) {
                 e.choose(item.sounds.clone());
@@ -140,14 +166,81 @@ impl Runtime {
         if changed {
             self.offline = Arc::new(OfflineMedia::new(s.width.max(2), s.height.max(2), tr!("MEDIA NOT FOUND")));
         }
-        changed
+        (changed, files)
+    }
+
+    /// Opens a few of them at the same time.
+    fn in_parallel<T: Sync, R: Send>(&self, todo: &[T], open: impl Fn(&T) -> R + Sync) -> Vec<R> {
+        if todo.len() < 2 {
+            return todo.iter().map(open).collect();
+        }
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let some = || {
+            let mut opened = Vec::new();
+            while let Some(t) = todo.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                opened.push(open(t));
+            }
+            opened
+        };
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..todo.len().min(OPENERS)).map(|_| scope.spawn(some)).collect();
+            handles.into_iter().filter_map(|h| h.join().ok()).flatten().collect()
+        })
+    }
+
+    /// Opens a file of the project, away from the interface. `picture` is given the media as soon
+    /// as its picture can be shown, before its sounds are ready.
+    pub fn open_file(&self, file: &Unopened, picture: &mut dyn FnMut(Ahead)) -> Ahead {
+        Ahead(self.open(file.key.clone(), &file.settings, &mut |entry| picture(Ahead(entry))))
+    }
+
+    /// Media `id` that was waited for is there, or its picture. `false`: it is not waited for any
+    /// more, the project has changed since.
+    pub fn arrive(&mut self, id: Id, media: Ahead) -> bool {
+        let Some(e) = self.entries.get_mut(&id).filter(|e| e.opening && e.key == media.0.key) else { return false };
+        if media.0.opening {
+            (e.video, e.decoder) = (media.0.video, media.0.decoder);
+        } else {
+            let chosen = e.chosen.take();
+            *e = media.0;
+            e.choose(chosen);
+        }
+        true
+    }
+
+    /// Those still waited for will not come: they could not be opened.
+    pub fn give_up_opening(&mut self) {
+        for e in self.entries.values_mut().filter(|e| e.opening) {
+            (e.opening, e.error) = (false, Some(tr!("unknown error").into()));
+        }
+    }
+
+    /// The media is still being opened: its sounds are missing, and maybe its picture.
+    pub fn is_opening(&self, id: Id) -> bool {
+        self.entries.get(&id).is_some_and(|e| e.opening)
+    }
+
+    /// The media is still being opened and its picture is not there: its size is not known, nothing
+    /// that depends on it (a frame, a camera move) can be made yet.
+    pub fn awaits_picture(&self, id: Id) -> bool {
+        self.is_opening(id) && !self.has_video(id)
+    }
+
+    /// How many media are still being opened.
+    pub fn opening(&self) -> usize {
+        self.entries.values().filter(|e| e.opening).count()
+    }
+
+    fn key(&self, source: &MediaSource, s: &ProjectSettings) -> Key {
+        // The folder of the project only counts for what is found from it.
+        let relative = matches!(source, MediaSource::File { path } if path.is_relative());
+        Key { source: source.clone(), sample_rate: s.sample_rate, channels: s.channels, frame_rate: s.frame_rate, base_dir: self.base_dir.clone().filter(|_| relative) }
     }
 
     /// Opens a media without touching the project, away from the interface: a long recording
     /// takes a few seconds. It is then given to the project's media by [`Runtime::adopt`].
     pub fn open_ahead(&self, source: &MediaSource, settings: &ProjectSettings) -> Ahead {
-        let key = Key { source: source.clone(), sample_rate: settings.sample_rate, channels: settings.channels, frame_rate: settings.frame_rate, base_dir: self.base_dir.clone() };
-        Ahead(self.open(key, settings))
+        Ahead(self.open(self.key(source, settings), settings, &mut |_| ()))
     }
 
     /// Forgets the media that could not be opened: they are tried again at the next
@@ -169,8 +262,9 @@ impl Runtime {
         self.entries.insert(id, ahead.0);
     }
 
-    fn open(&self, key: Key, s: &ProjectSettings) -> Entry {
-        let mut entry = Entry { key: key.clone(), video: None, decoder: None, sounds: Vec::new(), chosen: None, audio: None, error: None, warning: None };
+    /// `picture`: see [`Runtime::open_file`].
+    fn open(&self, key: Key, s: &ProjectSettings, picture: &mut dyn FnMut(Entry)) -> Entry {
+        let mut entry = Entry::empty(key.clone());
         match &key.source {
             MediaSource::VideoGenerator { generator, width, height } => match self.registry.video_generator(&generator.plugin) {
                 Some(g) => {
@@ -188,7 +282,11 @@ impl Runtime {
             },
             MediaSource::File { path } => {
                 let path = self.resolve(path);
-                let open = || open_file(&path, s.sample_rate, s.channels, s.frame_rate);
+                let mut open = || {
+                    open_file(&path, s.sample_rate, s.channels, s.frame_rate, &mut |f| {
+                        picture(Entry { video: f.video, decoder: f.decoder, opening: true, ..Entry::empty(key.clone()) });
+                    })
+                };
                 // A file just written may be held for a moment (an antivirus, the program that
                 // records it): a second try before giving it up.
                 let opened = open().or_else(|e| {
@@ -225,9 +323,14 @@ impl Runtime {
         }
     }
 
-        /// Video stream of a media (offline test pattern if it is missing).
+    /// Video stream of a media (offline test pattern if it is missing, nothing while it is being
+    /// opened).
     pub fn video(&self, id: Id) -> Arc<dyn VideoSource> {
-        self.entries.get(&id).and_then(|e| e.video.clone()).unwrap_or_else(|| self.offline.clone())
+        match self.entries.get(&id) {
+            Some(Entry { video: Some(video), .. }) => video.clone(),
+            Some(Entry { opening: true, .. }) => self.waiting.clone(),
+            _ => self.offline.clone(),
+        }
     }
 
     /// The video of a media read by FFmpeg, which can be given a proxy.
@@ -307,7 +410,8 @@ pub(crate) struct OpenedFile {
 const LONG_WAV: u64 = 4 << 20;
 
 /// Opens a file: WAV read directly, everything else (video, image, MP3…) through FFmpeg.
-pub(crate) fn open_file(path: &Path, sample_rate: u32, channels: usize, frame_rate: FrameRate) -> Result<OpenedFile, String> {
+/// `picture` is given a video before its sounds are ready.
+pub(crate) fn open_file(path: &Path, sample_rate: u32, channels: usize, frame_rate: FrameRate, picture: &mut dyn FnMut(OpenedFile)) -> Result<OpenedFile, String> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if matches!(ext.as_str(), "wav" | "wave") {
         // A long one goes through FFmpeg if it is there: the disk keeps it, not the memory.
@@ -321,8 +425,8 @@ pub(crate) fn open_file(path: &Path, sample_rate: u32, channels: usize, frame_ra
             return Ok(OpenedFile { video: None, decoder: None, sounds: vec![Sound::alone(Arc::new(resample(&clip, sample_rate)))], warning: None });
         }
     }
-    let f = rveg_media::open(path, sample_rate, channels, frame_rate)?;
-    Ok(OpenedFile { video: f.video, decoder: f.decoder, sounds: f.sounds, warning: f.warning })
+    let opened = |f: rveg_media::Opened| OpenedFile { video: f.video, decoder: f.decoder, sounds: f.sounds, warning: f.warning };
+    rveg_media::open_with(path, sample_rate, channels, frame_rate, |f| picture(opened(f))).map(opened)
 }
 
 #[cfg(test)]
@@ -406,6 +510,69 @@ mod tests {
             assert!(a == b, "{n} samples from {from}");
         }
         drop((rt, src));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn the_files_of_a_project_arrive_after_it() {
+        let dir = std::env::temp_dir().join(format!("rustyveg-arrive-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("take.wav");
+        std::fs::write(&path, rveg_audio::wav::encode_wav16(&rveg_audio::fx::sine(48_000, 330.0, 0.4, 48_000), 48_000)).unwrap();
+        let mut p = Project::default();
+        let tone = p.add_media("tone", MediaSource::AudioGenerator { generator: PluginRef::with_defaults(Registry::builtin().audio_generator("rveg.gen.tone").unwrap().info()) });
+        let take = p.add_media("take", MediaSource::File { path: path.clone() });
+        let lost = p.add_media("lost", MediaSource::File { path: dir.join("lost.wav") });
+        let mut rt = Runtime::new(Arc::new(Registry::builtin()));
+        let (changed, files) = rt.sync_but_files(&p);
+        assert!(changed && files.iter().map(|f| f.id).eq([take, lost]));
+        // The generators are there; the files are neither there nor lost.
+        assert!(rt.has_audio(tone) && !rt.is_opening(tone) && rt.opening() == 2);
+        assert!(rt.is_opening(take) && !rt.is_offline(take) && rt.error(take).is_none() && !rt.has_audio(take) && !rt.has_video(take));
+        assert_eq!((rt.duration(take), rt.video(take).frame(0).get(3, 3).a), (None, 0.0));
+        // Asked for once only.
+        assert!(matches!(rt.sync_but_files(&p), (false, files) if files.is_empty()));
+        let opened: Vec<Ahead> = files.iter().map(|f| rt.open_file(f, &mut |_| ())).collect();
+        // Chosen while it was on its way.
+        p.media.iter_mut().filter(|m| m.id == take).for_each(|m| m.sounds = Some(vec![]));
+        rt.sync_but_files(&p);
+        assert!(files.iter().zip(&opened).all(|(f, o)| rt.arrive(f.id, o.clone())));
+        assert!(!rt.is_offline(take) && rt.sounds(take).len() == 1 && !rt.has_audio(take));
+        assert!(rt.is_offline(lost) && rt.error(lost).is_some() && rt.opening() == 0);
+        assert!(!rt.arrive(take, opened[0].clone()), "not waited for any more");
+        // Another project rate: what had arrived for the former one is refused.
+        p.settings.sample_rate = 44_100;
+        let (_, files) = rt.sync_but_files(&p);
+        assert!(files.len() == 2 && rt.is_opening(take) && rt.sounds(take).is_empty() && !rt.arrive(take, opened[0].clone()));
+        rt.give_up_opening();
+        assert!(rt.is_offline(take) && rt.opening() == 0);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn the_picture_of_a_file_comes_before_its_sounds() {
+        let Some(tools) = rveg_media::tools() else { return };
+        let dir = std::env::temp_dir().join(format!("rustyveg-picture-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("shot.mkv");
+        let made = std::process::Command::new(&tools.ffmpeg).args(["-v", "error", "-y", "-f", "lavfi", "-i", "color=red:s=64x36:r=30:d=1", "-f", "lavfi", "-i", "sine=d=1", "-shortest"]).arg(&path).status().unwrap();
+        assert!(made.success());
+        let mut p = Project::default();
+        let shot = p.add_media("shot", MediaSource::File { path });
+        let mut rt = Runtime::new(Arc::new(Registry::builtin()));
+        let (_, files) = rt.sync_but_files(&p);
+        let mut first = None;
+        let whole = rt.open_file(&files[0], &mut |picture| first = Some(picture));
+        let first = first.expect("the picture first");
+        assert!(first.is_opening() && !whole.is_opening() && rt.arrive(shot, first));
+        assert!(rt.has_video(shot) && rt.is_opening(shot) && !rt.has_audio(shot));
+        let picture = rt.video(shot);
+        assert!(rt.arrive(shot, whole) && !rt.is_opening(shot) && rt.has_audio(shot));
+        assert!(Arc::ptr_eq(&picture, &rt.video(shot)), "the same picture: nothing is read again");
+        // Another frame rate: neither the picture nor the sound goes away meanwhile.
+        p.settings.frame_rate = FrameRate::FPS_60;
+        let (_, files) = rt.sync_but_files(&p);
+        assert!(files.len() == 1 && rt.is_opening(shot) && rt.has_video(shot) && rt.has_audio(shot));
         std::fs::remove_dir_all(dir).ok();
     }
 }

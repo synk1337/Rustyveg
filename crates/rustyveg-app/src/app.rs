@@ -68,7 +68,12 @@ pub enum FxTarget {
 pub struct State {
     pub doc: Document,
     pub rt: Arc<Runtime>,
-    rt_revision: u64,
+    pub(crate) rt_revision: u64,
+    /// Files on their way ([`crate::opening`]), and how many times some have arrived.
+    pub(crate) opening: Vec<crate::opening::Opening>,
+    pub(crate) arrivals: u64,
+    /// What to refresh when they arrive (`None`: they are waited for).
+    pub(crate) window: Option<egui::Context>,
     pub cursor: Time,
     /// The cursor was moved by the user (playback restarts from there).
     pub cursor_moved: bool,
@@ -181,14 +186,25 @@ pub struct State {
 }
 
 impl State {
+    /// With its files open.
+    #[cfg(test)]
     pub(crate) fn new(doc: Document) -> State {
-        let rt = runtime_for(&doc);
+        State::open(doc, None)
+    }
+
+    /// The files are opened in the background and `window` is refreshed when they arrive.
+    pub(crate) fn open(doc: Document, window: Option<egui::Context>) -> State {
+        let mut rt = Runtime::new(Arc::new(rveg_engine::Registry::builtin()));
+        rt.base_dir = doc.path.as_ref().and_then(|p| p.parent().map(|d| d.to_path_buf()));
         // Render region and cursor restored as saved with the project.
         let view = doc.view.clone();
-        State {
-            rt_revision: doc.revision(),
+        let mut st = State {
+            rt_revision: !doc.revision(),
             doc,
             rt: Arc::new(rt),
+            opening: Vec::new(),
+            arrivals: 0,
+            window,
             cursor: view.cursor,
             cursor_moved: true,
             selection: Vec::new(),
@@ -247,7 +263,9 @@ impl State {
             audio_fx_clipboard: Vec::new(),
             tool: Tool::Normal,
             mode: Mode::Normal,
-        }
+        };
+        st.sync_runtime();
+        st
     }
 
     /// Chooses the timeline's edit tool (and the Normal tool's mode); the status bar says what
@@ -329,17 +347,6 @@ impl State {
     pub fn live(&mut self, label: &'static str) {
         self.doc.touch();
         self.live_label = Some(label);
-    }
-
-    pub(crate) fn sync_runtime(&mut self) {
-        if self.rt_revision == self.doc.revision() {
-            return;
-        }
-        self.rt_revision = self.doc.revision();
-        let mut rt = (*self.rt).clone();
-        if rt.sync(&self.doc.project) {
-            self.rt = Arc::new(rt);
-        }
     }
 
     /// Splits at the cursor (S): the selected events, or failing that all those under the cursor.
@@ -492,13 +499,6 @@ pub fn preview_use(rate: rveg_core::FrameRate, speed: f64) -> crate::preview::Us
 pub fn fps_label(rate: rveg_core::FrameRate) -> String {
     let fps = rate.fps();
     if (fps - fps.round()).abs() < 1e-6 { format!("{}", fps.round()) } else { i18n::decimal(fps, 3).trim_end_matches('0').to_owned() }
-}
-
-fn runtime_for(doc: &Document) -> Runtime {
-    let mut rt = Runtime::new(Arc::new(rveg_engine::Registry::builtin()));
-    rt.base_dir = doc.path.as_ref().and_then(|p| p.parent().map(|d| d.to_path_buf()));
-    rt.sync(&doc.project);
-    rt
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -687,7 +687,7 @@ impl App {
             None => (empty(), tr!("New project: import media (Ctrl+I, or drag it from File Explorer) · Ctrl+O: open a project · F1: shortcuts").into()),
         };
         crate::crash::step("project ready");
-        let mut st = State::new(doc);
+        let mut st = State::open(doc, Some(cc.egui_ctx.clone()));
         st.status = status;
         let snapshot = Arc::new(st.doc.project.clone());
         let playback = Playback::new(snapshot.clone(), st.rt.clone());
@@ -786,6 +786,9 @@ impl App {
     /// (cuts them on the N-th kind of beat), `laybeat:N` (lays them on it), `selecttrack:N` (all
     /// the clips of a video track). Paths must not contain spaces.
     fn with_setup(mut self, ctx: &egui::Context, setup: String) -> App {
+        if !setup.trim().is_empty() {
+            self.st.receive_media(true);
+        }
         for token in setup.split_whitespace() {
             let (k, v) = token.split_once(':').unwrap_or((token, ""));
             let n: usize = v.parse().unwrap_or(0);
@@ -1214,7 +1217,8 @@ impl App {
         let (tool, mode, reframe, moves) = (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options);
         let ramps_follow = self.st.ramps_follow;
         self.autosaves.opened(&doc);
-        self.st = State::new(doc);
+        let window = self.st.window.take();
+        self.st = State::open(doc, window);
         self.st.library = library;
         self.st.media = media;
         self.st.fx_library = fx_library;
@@ -1414,7 +1418,10 @@ impl App {
             self.finish_import(import);
         }
         let total: usize = self.imports.iter().map(|i| i.paths.len()).sum();
-        self.st.media.opening = (total > 0).then(|| (total - self.imports.iter().map(|i| i.left).sum::<usize>(), total));
+        let imported = (total - self.imports.iter().map(|i| i.left).sum::<usize>(), total);
+        let of_project = self.st.opening_progress().unwrap_or((0, 0));
+        self.st.media.opening = (total + of_project.1 > 0).then_some((imported.0 + of_project.0, total + of_project.1));
+        self.st.media.can_cancel = total > 0;
     }
 
     /// Files all opened: they join the project, and the timeline if they were dropped there.
@@ -1453,7 +1460,8 @@ impl App {
         let mut placed = Vec::new();
         if let Some(spot) = spot {
             let mut at = spot.at;
-            for (id, _) in ids.iter().filter(|(id, _)| rt.error(*id).is_none()) {
+            // One that the project has already may still be on its way.
+            for (id, _) in ids.iter().filter(|(id, _)| rt.error(*id).is_none() && !rt.is_opening(*id)) {
                 let (created, length) = pieces::insert(&mut self.st.doc.project, &rt, &Piece::whole(*id), at, (spot.video_track, spot.audio_track), self.st.ripple);
                 at += length;
                 placed.extend(created);
@@ -2306,7 +2314,7 @@ impl eframe::App for App {
         // dropped on the tracks, they are placed there (elsewhere, they join the project's media).
         let scripted = self.capture.as_ref().and_then(|c| c.file_pos);
         let (project, rt) = (&self.st.doc.project, &self.st.rt);
-        let open = |path: &std::path::Path| media_of_file(&self.st, path).filter(|id| !rt.is_offline(*id)).map(|id| pieces::footprint(project, rt, &Piece::whole(id)).1);
+        let open = |path: &std::path::Path| media_of_file(&self.st, path).filter(|id| !rt.is_offline(*id) && !rt.is_opening(*id)).map(|id| pieces::footprint(project, rt, &Piece::whole(id)).1);
         self.timeline.file_drag = self.files.hover(&ctx, open).map(|d| file_drop::FileDrag { pos: scripted.or(d.pos), ..d });
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
         if !dropped.is_empty() {
@@ -2448,6 +2456,7 @@ impl eframe::App for App {
         // Content modified → runtime, preview and audio up to date (motion tracking reads the
         // runtime's media, and its tracked frames enter the project).
         self.st.sync_runtime();
+        self.st.receive_media(false);
         crate::tracker::poll(&mut self.st, &ctx);
         crate::stabilize_ui::poll(&mut self.st, &ctx);
         crate::rhythm::poll(&mut self.st, &ctx);
@@ -2458,7 +2467,7 @@ impl eframe::App for App {
         let (wanted, gb) = (self.updater.prefs().proxies, self.updater.prefs().proxy_gb);
         self.st.proxies.give_way(self.playback.is_playing());
         self.st.proxies.tick(&ctx, &self.st.doc.project, &self.st.rt, wanted, gb);
-        let revision = self.st.doc.revision();
+        let revision = self.st.content();
         let project = self.project_arc();
         let rt = self.st.rt.clone();
         for r in std::mem::take(&mut self.st.gallery_requests) {
@@ -2688,7 +2697,7 @@ impl App {
             return;
         }
         // Files or shots on their way.
-        if !self.imports.is_empty() || self.st.media.busy() || self.st.proxies.busy() || self.timeline.is_reading() {
+        if !self.imports.is_empty() || self.st.opening_progress().is_some() || self.st.media.busy() || self.st.proxies.busy() || crate::waves::are_waited_for() {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.

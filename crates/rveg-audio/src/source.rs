@@ -11,7 +11,7 @@ use std::sync::Arc;
 use rveg_core::i18n::n_;
 use rveg_core::{ParamSpec, Params, PluginInfo, Time};
 
-use crate::AudioBuffer;
+use crate::{AudioBuffer, Outline};
 
 pub trait AudioSource: Debug + Send + Sync {
     fn sample_rate(&self) -> u32;
@@ -24,6 +24,10 @@ pub trait AudioSource: Debug + Send + Sync {
     /// The loudest sample of each [`WINDOW`](crate::together::WINDOW) samples, all channels
     /// together, when it is known without reading the sound.
     fn loudness(&self) -> Option<&[f32]> {
+        None
+    }
+    /// Its waveform, when it is known without reading the sound ([`Outline::of`] reads it).
+    fn outline(&self) -> Option<Outline> {
         None
     }
 }

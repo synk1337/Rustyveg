@@ -336,6 +336,11 @@ impl OfflineMedia {
         draw_text(&mut image, x.max(4), height as i64 / 2 + 10 * scale as i64, scale, Rgba::hex(0xFFB0B0), &reason);
         OfflineMedia { image }
     }
+
+    /// A media that is still being opened: nothing to see yet.
+    pub fn waiting() -> OfflineMedia {
+        OfflineMedia { image: Frame::from_fn(16, 9, |_, _| Rgba::TRANSPARENT) }
+    }
 }
 
 impl VideoSource for OfflineMedia {

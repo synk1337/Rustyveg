@@ -12,12 +12,14 @@
 //!   character, pitch, stereo);
 //! - [`presets`]: ready-made chains (telephone, radio, robot voice…) and what each effect does;
 //! - [`sounds`]: the sound effects (whooshes, impacts, risers, ambiences…), all synthesized;
-//! - [`beats`]: the tempo of a piece of music and where its beats fall.
+//! - [`beats`]: the tempo of a piece of music and where its beats fall;
+//! - [`outline`]: the waveform of a sound, at every scale.
 
 pub mod beats;
 pub mod buffer;
 pub mod effects;
 pub mod fx;
+pub mod outline;
 pub mod presets;
 pub mod sounds;
 pub mod source;
@@ -28,6 +30,7 @@ pub mod wav;
 
 pub use buffer::AudioBuffer;
 pub use fx::{AudioContext, AudioFx, AudioProcessor};
+pub use outline::Outline;
 pub use source::{AudioGenerator, AudioSource};
 pub use together::{Aside, Together};
 

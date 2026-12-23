@@ -259,7 +259,7 @@ impl App {
             Cmd::PrevTrack => self.focus_track(-1),
             Cmd::NextTrack => self.focus_track(1),
             Cmd::RebuildPeaks => {
-                self.timeline.clear_peaks();
+                crate::waves::rebuild(ctx);
                 self.st.status = tr!("Waveforms rebuilt").into();
             }
 

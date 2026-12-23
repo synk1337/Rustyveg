@@ -132,6 +132,10 @@ impl PanCropEditor {
             return;
         };
         let Some(e) = edit::video_event(&st.doc.project, id).cloned() else { return };
+        if st.rt.awaits_picture(e.media) {
+            theme::empty(ui, icons::REFRESH, tr!("Reading…"));
+            return;
+        }
         let name = st.doc.project.media_item(e.media).map_or("?".into(), |m| m.name.clone());
         // On a small screen, the panel scrolls rather than hide the keyframes.
         const LEAST: f32 = 330.0;

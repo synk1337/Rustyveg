@@ -6930,14 +6930,13 @@ msgstr[0] "已打开：{path}  ·  已恢复历史记录：{n} 步，按 Ctrl+Z 
 msgid "Opening"
 msgstr "开启方向"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Opening files: {ready}/{n}…"
+msgstr "正在打开文件：{ready}/{n}…"
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "Opening the GPU…"
 msgstr "正在打开 GPU…"
-
-#: crates/rustyveg-app/src/media_ui.rs
-msgid "Opening {n} file ({ready} ready)…"
-msgid_plural "Opening {n} files ({ready} ready)…"
-msgstr[0] "正在打开 {n} 个文件（{ready} 个就绪）…"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Opens the project as it was then. Ctrl+Z gives it as it was last saved."
@@ -7988,7 +7987,11 @@ msgstr "自上而下的光线"
 msgid "Read the folders again"
 msgstr "重新读取文件夹"
 
-#: crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Reading the sound…"
+msgstr "正在读取声音…"
+
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Reading…"
 msgstr "正在读取…"
 
@@ -10459,6 +10462,10 @@ msgstr "蒙版本身，以黑白显示：白色 = 已校正"
 msgid "The media of the copied events are not in this project"
 msgstr "所复制事件的媒体不在此项目中"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The media of the project are still being opened."
+msgstr "项目的媒体仍在打开。"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The media opened, to look at it and trim it"
 msgstr "已打开的媒体，可查看并裁剪"
@@ -12465,7 +12472,7 @@ msgstr "响应异常"
 msgid "unknown argument: {arg}"
 msgstr "未知参数：{arg}"
 
-#: crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
+#: crates/rveg-engine/src/runtime.rs crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr "未知错误"
 
@@ -13116,6 +13123,10 @@ msgstr "“{name}”是单个镜头"
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” is already in the project"
 msgstr "“{name}”已在项目中"
+
+#: crates/rustyveg-app/src/opening.rs
+msgid "“{name}” is still being opened: it can be placed in a moment"
+msgstr "“{name}”仍在打开：稍后即可放置"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "“{name}” is the default transition: T adds it"

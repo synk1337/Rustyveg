@@ -6973,16 +6973,13 @@ msgstr[2] "Открыто: {path}  ·  история восстановлена
 msgid "Opening"
 msgstr "Раскрытие"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Opening files: {ready}/{n}…"
+msgstr "Открытие файлов: {ready}/{n}…"
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "Opening the GPU…"
 msgstr "Инициализация видеокарты…"
-
-#: crates/rustyveg-app/src/media_ui.rs
-msgid "Opening {n} file ({ready} ready)…"
-msgid_plural "Opening {n} files ({ready} ready)…"
-msgstr[0] "Открывается {n} файл (готово: {ready})…"
-msgstr[1] "Открывается {n} файла (готово: {ready})…"
-msgstr[2] "Открывается {n} файлов (готово: {ready})…"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Opens the project as it was then. Ctrl+Z gives it as it was last saved."
@@ -8051,7 +8048,11 @@ msgstr "Лучи сверху"
 msgid "Read the folders again"
 msgstr "Перечитать папки"
 
-#: crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Reading the sound…"
+msgstr "Чтение звука…"
+
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Reading…"
 msgstr "Чтение файла…"
 
@@ -10528,6 +10529,10 @@ msgstr "Сама маска в чёрно-белом: белое = коррек�
 msgid "The media of the copied events are not in this project"
 msgstr "Медиафайлов скопированных событий нет в этом проекте"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The media of the project are still being opened."
+msgstr "Медиафайлы проекта ещё открываются."
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The media opened, to look at it and trim it"
 msgstr "Открытый медиафайл для просмотра и обрезки"
@@ -12546,7 +12551,7 @@ msgstr "неожиданный ответ"
 msgid "unknown argument: {arg}"
 msgstr "неизвестный аргумент: {arg}"
 
-#: crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
+#: crates/rveg-engine/src/runtime.rs crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr "неизвестная ошибка"
 
@@ -13309,6 +13314,10 @@ msgstr "«{name}» — это один план"
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” is already in the project"
 msgstr "«{name}» уже есть в проекте"
+
+#: crates/rustyveg-app/src/opening.rs
+msgid "“{name}” is still being opened: it can be placed in a moment"
+msgstr "«{name}» ещё открывается: его можно будет разместить через мгновение"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "“{name}” is the default transition: T adds it"

@@ -28,11 +28,11 @@
 //!   (picture, sound, duration).
 
 use std::collections::HashMap;
-use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Weak};
 
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{Curve, Envelope, FrameRate, MAX_VELOCITY, MIN_VELOCITY, PluginRef, Time, tr, trn};
+use rveg_audio::outline::CELL;
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::pieces;
 use rveg_engine::{sounds, streams};
@@ -478,11 +478,8 @@ pub struct Timeline {
     /// Right-click on a track envelope (point or line).
     context_env: Option<EnvContext>,
     thumbs: Thumbs,
-    /// Waveforms, by sound. The sounds are held weakly: their address is not given to another
-    /// one as long as its waveform is here.
-    peaks: BySound<Option<Peaks>>,
-    new_peaks: (Sender<NewPeaks>, Receiver<NewPeaks>),
-    /// When each sound effect of the tracks strikes, in its media (same keys).
+    /// When each sound effect of the tracks strikes, in its media. The sounds are held weakly:
+    /// their address is not given to another one as long as its moment is here.
     strikes: BySound<Time>,
     lanes_width: f32,
     /// Height of the enlarged or reduced tracks (the others keep the normal height).
@@ -527,9 +524,6 @@ pub struct DropSpot {
     pub audio_track: usize,
 }
 
-/// Samples per waveform cell.
-const PEAK_BIN: usize = 256;
-
 impl Default for Timeline {
     fn default() -> Self {
         Timeline {
@@ -544,8 +538,6 @@ impl Default for Timeline {
             context_fade: None,
             context_env: None,
             thumbs: Thumbs::default(),
-            peaks: HashMap::new(),
-            new_peaks: channel(),
             strikes: HashMap::new(),
             lanes_width: 800.0,
             heights: HashMap::new(),
@@ -790,12 +782,6 @@ impl Timeline {
     pub fn default_heights(&mut self) {
         self.heights.clear();
         self.saved_heights = None;
-    }
-
-    /// Waveforms recomputed at the next frame (Shift+F5).
-    pub fn clear_peaks(&mut self) {
-        self.peaks.clear();
-        self.strikes.clear();
     }
 
     /// Scrolls vertically so that the track is visible.
@@ -1624,6 +1610,7 @@ impl Timeline {
                             }
                         }
                         // Thumbnail filmstrip.
+                        let to_come = st.rt.awaits_picture(e.media);
                         let src = st.rt.video(e.media);
                         let thumb_h = r.height() - STRIP_H - 2.0;
                         let (sw, sh) = src.size();
@@ -1635,7 +1622,7 @@ impl Timeline {
                         let mut x = r.left().max(clip.left() - thumb_w);
                         // Align the thumbnails to the event (not to the screen).
                         x = r.left() + ((x - r.left()) / thumb_w).floor() * thumb_w;
-                        while x < r.right().min(clip.right()) && thumb_h > 10.0 && !adjust && !blank {
+                        while x < r.right().min(clip.right()) && thumb_h > 10.0 && !adjust && !blank && !to_come {
                             let local = Time::from_seconds(((x - r.left()) / self.px_per_sec) as f64);
                             let index = source_frame(e, src.as_ref(), local);
                             if let Some(tex) = self.thumbs.get(ctx, &src, index, (px_w, px_h)) {
@@ -1737,10 +1724,14 @@ impl Timeline {
                         // Under the line of its speed, the waveform steps back.
                         let speed_line = own_velocity(project, e.id);
                         let wave = if speed_line.is_some() { wave.gamma_multiply(0.5) } else { wave };
+                        if st.rt.is_opening(e.media) && st.rt.sound(e.media, e.stream).is_none() {
+                            let shown = r.intersect(clip);
+                            let at = pos2(shown.left() + 8.0, (shown.top() + STRIP_H + shown.bottom()) / 2.0);
+                            painter.with_clip_rect(shown).text(at, Align2::LEFT_CENTER, tr!("Reading the sound…"), theme::font(12.0), wave.gamma_multiply(0.8));
+                        }
                         // Waveform (enlarged by Shift+↑, hidden by Ctrl+Shift+W).
                         if let Some(src) = st.rt.sound(e.media, e.stream).filter(|_| self.show_waves) {
-                            let peaks = self.peaks_for(painter.ctx(), &src);
-                            if let Some(peaks) = peaks {
+                            if let Some(outline) = crate::waves::get(painter.ctx(), &src) {
                                 let sr = project.settings.sample_rate as f64;
                                 let mid = (r.top() + STRIP_H + r.bottom()) / 2.0;
                                 let half = (r.bottom() - r.top() - STRIP_H) / 2.0 - 1.0;
@@ -1753,7 +1744,7 @@ impl Timeline {
                                 let speeds = e.velocity.as_ref().map(|v| rveg_core::VelocityMap::new(v.clone()));
                                 let bin = |local: f64| {
                                     let through = speeds.as_ref().map_or(local, |v| v.source_offset(Time::from_seconds(local)));
-                                    (secs(e.take_offset) + through * e.playback_rate) * sr / PEAK_BIN as f64
+                                    (secs(e.take_offset) + through * e.playback_rate) * sr / CELL as f64
                                 };
                                 let mut next = bin(((px0 as f32 - r.left()) / self.px_per_sec) as f64);
                                 for px in px0..px1 {
@@ -1762,11 +1753,11 @@ impl Timeline {
                                     next = to;
                                     let a = from.min(to).floor().max(0.0) as usize;
                                     let b = (from.max(to).ceil().max(0.0) as usize).max(a + 1);
-                                    if a >= peaks.len() || from.max(to) < 0.0 {
+                                    if a >= outline.cells().len() || from.max(to) < 0.0 {
                                         continue;
                                     }
                                     let gain = gain * e.velocity.as_ref().map_or(1.0, |v| rveg_audio::stretch::audible(v.value_at(Time::from_seconds(la)) * e.playback_rate));
-                                    let (lo, hi) = peaks[a..b.min(peaks.len())].iter().fold((0.0f32, 0.0f32), |(lo, hi), p| (lo.min(p[0]), hi.max(p[1])));
+                                    let (lo, hi) = outline.extent(a, b);
                                     let g = gain * e.fade_in.gain_in(Time::from_seconds(la)) * e.fade_out.gain_out(e.length - Time::from_seconds(la));
                                     let (top, bot) = (mid - (hi * g).min(1.0) * half, mid - (lo * g).max(-1.0) * half);
                                     // Whole pixels, two at least: anything thinner would not be drawn.
@@ -1896,37 +1887,6 @@ impl Timeline {
             let x = self.x_of(lane_left, secs(b.time));
             painter.vline(x, lanes.y_range(), Stroke::new(1.0, crate::rhythm::BEAT.gamma_multiply(if b.starts_bar() { 0.5 } else { 0.22 })));
         }
-    }
-
-    /// Waveform of a sound once it is ready: computed in the background the first time, a long
-    /// recording takes a moment. `None` too for an endless sound, or one of several days.
-    fn peaks_for(&mut self, ctx: &egui::Context, src: &Arc<dyn rveg_audio::AudioSource>) -> Option<Peaks> {
-        while let Ok((key, peaks)) = self.new_peaks.1.try_recv() {
-            if let Some(known) = self.peaks.get_mut(&key) {
-                known.1 = Some(Arc::new(peaks));
-            }
-        }
-        let key = Arc::as_ptr(src) as *const () as usize;
-        if let Some((_, p)) = self.peaks.get(&key) {
-            return p.clone();
-        }
-        let total = (src.duration()?.seconds() * src.sample_rate() as f64) as usize;
-        if total > src.sample_rate() as usize * 3600 * 48 {
-            return None;
-        }
-        self.peaks.retain(|_, (src, _)| src.strong_count() > 0);
-        self.peaks.insert(key, (Arc::downgrade(src), None));
-        let (src, ctx, done) = (src.clone(), ctx.clone(), self.new_peaks.0.clone());
-        std::thread::spawn(move || {
-            let _ = done.send((key, peaks_of(src.as_ref(), total)));
-            ctx.request_repaint();
-        });
-        None
-    }
-
-    /// Waveforms are still being computed.
-    pub fn is_reading(&self) -> bool {
-        self.peaks.values().any(|(src, p)| p.is_none() && src.strong_count() > 0)
     }
 
     /// When the sound of the clip `e` strikes, from the clip's start: only for a sound effect on
@@ -2144,6 +2104,7 @@ impl Timeline {
         let row = rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height).copied();
         let hit = self.hit(&st.rt, &st.doc.project, rows, lane_left, p);
         match payload {
+            Payload::Media(list) if st.not_ready(list.iter().map(|(_, piece)| piece.media)) => {}
             Payload::Media(list) => {
                 let rt = st.rt.clone();
                 let (mut created, mut t) = (Vec::new(), t);
@@ -4474,30 +4435,6 @@ impl Timeline {
             painter.galley(pos, galley, color);
         }
     }
-}
-
-/// Lowest and highest samples of each group of [`PEAK_BIN`] samples.
-type Peaks = Arc<Vec<[f32; 2]>>;
-/// Those of a sound (by its address) that have just been computed.
-type NewPeaks = (usize, Vec<[f32; 2]>);
-
-fn peaks_of(src: &dyn rveg_audio::AudioSource, total: usize) -> Vec<[f32; 2]> {
-    let mut peaks = Vec::with_capacity(total / PEAK_BIN + 1);
-    let mut buf = rveg_audio::AudioBuffer::new(src.channels(), PEAK_BIN * 256);
-    for pos in (0..total).step_by(PEAK_BIN * 256) {
-        src.read(pos as i64, &mut buf);
-        for bin in 0..(total - pos).div_ceil(PEAK_BIN).min(256) {
-            let (mut lo, mut hi) = (0.0f32, 0.0f32);
-            for ch in 0..buf.channels() {
-                for s in &buf.channel(ch)[bin * PEAK_BIN..(bin + 1) * PEAK_BIN] {
-                    lo = lo.min(*s);
-                    hi = hi.max(*s);
-                }
-            }
-            peaks.push([lo, hi]);
-        }
-    }
-    peaks
 }
 
 #[cfg(test)]

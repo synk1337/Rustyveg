@@ -40,7 +40,7 @@ impl Shape {
 
 /// Reads the sound of a file, whole (long files take a while: not on the interface's thread).
 pub fn open(path: &Path, sample_rate: u32) -> Result<Arc<dyn AudioSource>, String> {
-    crate::runtime::open_file(path, sample_rate, 2, rveg_core::FrameRate::FPS_30)?.sounds.into_iter().next().map(|s| s.audio).ok_or_else(|| tr!("no sound in this file").into())
+    crate::runtime::open_file(path, sample_rate, 2, rveg_core::FrameRate::FPS_30, &mut |_| ())?.sounds.into_iter().next().map(|s| s.audio).ok_or_else(|| tr!("no sound in this file").into())
 }
 
 /// Is this media a sound effect: a generated one (not the test tone, nor the demo music), or a

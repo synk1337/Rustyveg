@@ -48,12 +48,21 @@ pub struct Opened {
 /// Opens a file: audio is decoded at `sample_rate` / `channels` (the project's), a still
 /// image takes the project's frame rate `project_rate`.
 pub fn open(path: &Path, sample_rate: u32, channels: usize, project_rate: FrameRate) -> Result<Opened, String> {
+    open_with(path, sample_rate, channels, project_rate, |_| ())
+}
+
+/// The same. `picture` is given the file without its sounds as soon as its picture can be read:
+/// the sounds of a long recording take a few seconds, the first time.
+pub fn open_with(path: &Path, sample_rate: u32, channels: usize, project_rate: FrameRate, picture: impl FnOnce(Opened)) -> Result<Opened, String> {
     let info = probe(path)?;
     let decoder = info.video.as_ref().filter(|v| !v.still).map(|v| Arc::new(FfmpegVideo::new(path, v.clone())));
     let video: Option<Arc<dyn VideoSource>> = match &info.video {
         Some(v) if v.still => Some(Arc::new(StillImage::load(path, v, project_rate)?)),
         _ => decoder.clone().map(|d| d as Arc<dyn VideoSource>),
     };
+    if video.is_some() && !info.audio.is_empty() {
+        picture(Opened { info: info.clone(), video: video.clone(), decoder: decoder.clone(), sounds: Vec::new(), warning: None });
+    }
     let (sounds, warning) = match audio::decode_all(&store::Store::current(), path, &info.audio, sample_rate, channels) {
         Ok(sounds) => sounds,
         Err(e) if video.is_some() => (Vec::new(), Some(e)),

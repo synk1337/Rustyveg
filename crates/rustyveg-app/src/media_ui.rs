@@ -29,7 +29,7 @@ use crate::sound_library::length_text;
 use crate::source_viewer;
 use crate::thumbs::Thumbs;
 use crate::timeline::snap_to_frame;
-use crate::waves::{self, Waves};
+use crate::waves;
 use crate::{icons, theme};
 
 /// In and out points, and the piece between them.
@@ -153,6 +153,8 @@ enum Kind {
     Sound,
     Picture,
     Effect,
+    /// Not known yet.
+    Opening,
     Offline,
 }
 
@@ -160,6 +162,7 @@ impl Kind {
     fn of(st: &State, m: &MediaItem) -> Kind {
         match &m.source {
             _ if st.rt.is_offline(m.id) => Kind::Offline,
+            _ if st.rt.awaits_picture(m.id) => Kind::Opening,
             MediaSource::File { .. } if st.rt.has_video(m.id) && st.rt.duration(m.id).is_none() => Kind::Image,
             MediaSource::File { .. } if st.rt.has_video(m.id) => Kind::Video,
             MediaSource::File { .. } => Kind::Sound,
@@ -175,6 +178,7 @@ impl Kind {
             Kind::Sound => icons::MUSIC,
             Kind::Picture => icons::SHAPES,
             Kind::Effect => icons::SPEAKER,
+            Kind::Opening => icons::REFRESH,
             Kind::Offline => icons::WARNING,
         }
     }
@@ -212,11 +216,12 @@ pub struct MediaPanel {
     /// Tile to bring into view.
     reveal: Option<Item>,
     thumbs: Option<Thumbs>,
-    pub waves: Waves,
     shots: Option<Search>,
     /// Files being opened: how many are ready, of how many.
     pub opening: Option<(usize, usize)>,
     pub cancel_opening: bool,
+    /// Some of them were imported: they can be given up.
+    pub can_cancel: bool,
 }
 
 fn saved_path() -> PathBuf {
@@ -358,7 +363,7 @@ fn free_audio_track(p: &Project, start: Time, end: Time, wanted: usize) -> usize
 /// Places pieces on the timeline, one after another, and leaves the cursor at their end: the next
 /// ones follow.
 pub fn place(st: &mut State, list: &[Piece], to: Where) {
-    if list.is_empty() {
+    if list.is_empty() || st.not_ready(list.iter().map(|p| p.media)) {
         return;
     }
     let rt = st.rt.clone();
@@ -549,7 +554,6 @@ pub fn poll(st: &mut State, ctx: &egui::Context) {
     if let Some(thumbs) = &mut st.media.thumbs {
         thumbs.receive(ctx);
     }
-    st.media.waves.receive();
     poll_shots(st);
     let p = &st.doc.project;
     st.marks.retain(|id, _| p.media_item(*id).is_some());
@@ -584,6 +588,7 @@ impl Entry {
         let kind = Kind::of(st, m);
         let about = match (kind, rt.error(m.id), rt.video_format(m.id)) {
             (Kind::Offline, e, _) => e.unwrap_or_default().to_owned(),
+            (Kind::Opening, ..) => tr!("Reading…").to_owned(),
             (Kind::Video, _, Some((w, h, r))) => format!("{w}×{h} · {}", tr!("{fps} fps", fps = fps_label(r))),
             (_, _, Some((w, h, _))) => format!("{w}×{h}"),
             _ => String::new(),
@@ -785,8 +790,10 @@ fn header(ui: &mut egui::Ui, st: &mut State) {
     if let Some((ready, total)) = st.media.opening {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(trn!("Opening {n} file ({ready} ready)…", "Opening {n} files ({ready} ready)…", total, ready = ready));
-            st.media.cancel_opening |= theme::tool(ui, icons::CLOSE, tr!("Cancel")).clicked();
+            ui.label(tr!("Opening files: {ready}/{n}…", ready = ready, n = total));
+            if st.media.can_cancel {
+                st.media.cancel_opening |= theme::tool(ui, icons::CLOSE, tr!("Cancel")).clicked();
+            }
         });
     }
     if let Some(s) = &st.media.shots {
@@ -808,17 +815,21 @@ fn header(ui: &mut egui::Ui, st: &mut State) {
     }
     let missing: Vec<Id> = st.doc.project.media.iter().filter(|m| matches!(m.source, MediaSource::File { .. }) && st.rt.is_offline(m.id)).map(|m| m.id).collect();
     if let Some(first) = missing.first() {
-        ui.horizontal(|ui| {
-            ui.label(theme::warning(trn!("{n} file not found", "{n} files not found", missing.len())));
-            if ui.button(tr!("Find…")).on_hover_text(tr!("Choose where the first one is: the others are looked for in the same folder")).clicked() {
-                pick_file(st, *first);
-            }
+        let row = vec2(ui.available_width(), ui.spacing().interact_size.y);
+        ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if theme::tool(ui, icons::REFRESH, tr!("Try to open them again")).clicked() {
                 let mut rt = (*st.rt).clone();
                 rt.forget_offline();
                 st.rt = Arc::new(rt);
-                st.doc.touch();
+                // Nothing to save: only the media are looked at again.
+                st.rt_revision = !st.doc.revision();
             }
+            if ui.button(tr!("Find…")).on_hover_text(tr!("Choose where the first one is: the others are looked for in the same folder")).clicked() {
+                pick_file(st, *first);
+            }
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add(egui::Label::new(theme::warning(trn!("{n} file not found", "{n} files not found", missing.len()))).truncate());
+            });
         });
     }
     ui.add_space(4.0);
@@ -942,7 +953,7 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
     let inside = painter.with_clip_rect(picture.intersect(ui.clip_rect()));
     let drawn = match (&e.video, &e.audio) {
         (Some(v), _) => paint_frame(&ctx, panel.thumbs(), &inside, picture, v, skimmed.unwrap_or(cell.poster())),
-        (None, Some(a)) => match panel.waves.get(&ctx, a) {
+        (None, Some(a)) => match waves::get(&ctx, a) {
             Some(wave) => {
                 waves::paint(&inside, picture.shrink2(vec2(2.0, 5.0)), &wave, (from.seconds(), to.seconds()), theme::AUDIO);
                 true

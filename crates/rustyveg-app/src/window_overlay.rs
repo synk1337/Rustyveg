@@ -67,7 +67,7 @@ pub(crate) fn frame_map_in(st: &State, target: FxTarget, img: Rect, source: bool
     let (w, h) = (p.settings.width as f64, p.settings.height as f64);
     let normalized: Box<dyn Fn(f64, f64) -> (f64, f64)> = match target {
         FxTarget::Event(id) if source => {
-            let e = edit::video_event(p, id)?;
+            let e = edit::video_event(p, id).filter(|e| !st.rt.awaits_picture(e.media))?;
             let (sw, sh) = st.rt.video(e.media).size();
             let (sw, sh) = (sw as f64, sh as f64);
             let local = local_time(st, target);

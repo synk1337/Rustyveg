@@ -559,7 +559,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
             }
         });
     });
-    let near = if st.library.on_cut { NearCut::find(st) } else { None };
+    let near = if st.library.on_cut { NearCut::find(st).filter(|c| ![&c.outgoing, &c.incoming].iter().any(|e| st.rt.awaits_picture(e.media))) } else { None };
     let found_cut = near.is_some();
     let rt = st.rt.clone();
     st.library.follow(&rt, &st.doc.project, near, ui.input(|i| i.time), ui.ctx());

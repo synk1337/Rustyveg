@@ -170,7 +170,7 @@ impl OwnMove {
 }
 
 fn scene(p: &Project, rt: &Runtime, id: Id, fit: Fit) -> Option<Scene> {
-    let e = edit::video_event(p, id)?;
+    let e = edit::video_event(p, id).filter(|e| !rt.awaits_picture(e.media))?;
     Some(Scene { src: rt.video(e.media).size(), out: (p.settings.width, p.settings.height), fit })
 }
 

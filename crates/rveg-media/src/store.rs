@@ -10,8 +10,8 @@
 //! exactly; what is rounded elsewhere is 90 dB (or 138) below the loudest sample of the block. A
 //! silent block takes no room: a microphone that speaks from time to time is a small file.
 //!
-//! File: a header, the blocks, then their index (the place and the loudest sample of each) and a
-//! trailer. It takes its name once finished: what bears it is complete. The system still takes a
+//! File: a header, the blocks, then their index (the place and the loudest sample of each), the
+//! waveform of the sound ([`rveg_audio::outline`], made meanwhile) and a trailer. It takes its name once finished: what bears it is complete. The system still takes a
 //! while to put it on the disk; that is noted when it is done, and without that note a file from
 //! before the computer started is not trusted: the power may have been cut.
 //!
@@ -27,16 +27,17 @@ use std::sync::mpsc::{Sender, SyncSender, channel, sync_channel};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError, RwLock, Weak};
 use std::time::{Duration, Instant, SystemTime};
 
+use rveg_audio::outline::{self, CELL, Cell};
 use rveg_audio::source::Clip;
 use rveg_audio::together::WINDOW;
-use rveg_audio::{Aside, AudioBuffer, AudioSource};
+use rveg_audio::{Aside, AudioBuffer, AudioSource, Outline};
 use rveg_core::Time;
 
 use crate::probe::AudioInfo;
 use crate::proxy::{identity, read_at};
 use crate::tools::free_space;
 
-const MAGIC: &[u8; 8] = b"RVSOUND1";
+const MAGIC: &[u8; 8] = b"RVSOUND2";
 const END: &[u8; 8] = b"RVSOUNDE";
 const HEADER: usize = 64;
 /// Where the header says why the sound is left aside, and that the disk has it all.
@@ -49,6 +50,10 @@ const BLOCK: usize = WINDOW;
 /// The place of a block with nothing in it (below −140 dB).
 const SILENT: u32 = u32::MAX;
 const SILENCE: f32 = 1e-7;
+/// Cells of the waveform in a block, and the bytes of the index and of the waveform for each one.
+const CELLS: usize = BLOCK / CELL;
+const INDEX: usize = 8;
+const DRAWN: usize = 4 * CELLS;
 
 /// Sounds up to this long (s) stay in memory.
 const SHORT: f64 = 5.0;
@@ -348,6 +353,7 @@ struct Writing {
     part: Option<PathBuf>,
     places: Vec<u32>,
     loudness: Vec<f32>,
+    cells: Vec<Cell>,
     /// Blocks written, silent ones left out.
     written: u32,
 }
@@ -386,7 +392,7 @@ impl Keeper {
             self.store = None;
             return;
         };
-        let mut writing = Writing { file, part, places: Vec::new(), loudness: Vec::new(), written: 0 };
+        let mut writing = Writing { file, part, places: Vec::new(), loudness: Vec::new(), cells: Vec::new(), written: 0 };
         let begun = writing.file.write_all(&[0; HEADER]).is_ok();
         self.file = Some(writing);
         if !begun {
@@ -402,7 +408,13 @@ impl Keeper {
         let mut out = Vec::with_capacity(count * self.shape.block());
         for i in 0..count {
             let channels: Vec<&[f32]> = self.held.iter().map(|h| &h[i * BLOCK..((i + 1) * BLOCK).min(held)]).collect();
-            let loudest = channels.iter().flat_map(|c| c.iter()).fold(0.0f32, |m, s| m.max(s.abs()));
+            let mut loudest = 0.0f32;
+            for i in 0..CELLS {
+                let of = |c: &&[f32]| outline::extent(&c[(i * CELL).min(c.len())..((i + 1) * CELL).min(c.len())]);
+                let (lo, hi) = channels.iter().map(of).fold((0.0f32, 0.0f32), |m, c| (m.0.min(c.0), m.1.max(c.1)));
+                loudest = loudest.max(hi).max(-lo);
+                to.cells.push(outline::cell(lo, hi));
+            }
             to.loudness.push(loudest);
             if loudest < SILENCE {
                 to.places.push(SILENT);
@@ -417,6 +429,7 @@ impl Keeper {
         } else {
             to.places.truncate(to.places.len() - count);
             to.loudness.truncate(to.places.len());
+            to.cells.truncate(to.places.len() * CELLS);
             self.give_up();
         }
     }
@@ -466,6 +479,7 @@ impl Keeper {
     /// Writes the index, then gives the file its name.
     fn close(&self, mut w: Writing) -> Result<Stored, Writing> {
         let mut tail: Vec<u8> = w.places.iter().zip(&w.loudness).flat_map(|(p, l)| [p.to_le_bytes(), l.to_le_bytes()]).flatten().collect();
+        tail.extend(w.cells.iter().flatten().flat_map(|v| v.to_le_bytes()));
         tail.extend(END);
         let head = self.shape.header(self.frames, w.places.len(), w.written);
         if w.file.write_all(&tail).and_then(|()| write_at(&w.file, &head, 0)).is_err() {
@@ -598,18 +612,17 @@ impl Inner {
             return None;
         }
         let index = HEADER as u64 + u64::from(written) * shape.block() as u64;
-        if file.metadata().ok()?.len() != index.checked_add(blocks.checked_mul(8)?)?.checked_add(8)? {
+        let drawn = index.checked_add(blocks.checked_mul(INDEX as u64)?)?;
+        let end = drawn.checked_add(blocks.checked_mul(DRAWN as u64)?)?;
+        let mut trailer = [0; 8];
+        if file.metadata().ok()?.len() != end.checked_add(8)? || read_at(&file, &mut trailer, end).is_err() || trailer != *END {
             return None;
         }
-        let mut tail = vec![0; blocks as usize * 8 + 8];
-        read_at(&file, &mut tail, index).ok()?;
-        let (list, end) = tail.split_at(blocks as usize * 8);
-        if end != END {
-            return None;
-        }
+        let mut list = vec![0; blocks as usize * INDEX];
+        read_at(&file, &mut list, index).ok()?;
         let word = |b: &[u8]| [b[0], b[1], b[2], b[3]];
-        let places: Vec<u32> = list.chunks_exact(8).map(|b| u32::from_le_bytes(word(b))).collect();
-        let loudness = list.chunks_exact(8).map(|b| f32::from_le_bytes(word(&b[4..]))).collect();
+        let places: Vec<u32> = list.chunks_exact(INDEX).map(|b| u32::from_le_bytes(word(b))).collect();
+        let loudness = list.chunks_exact(INDEX).map(|b| f32::from_le_bytes(word(&b[4..]))).collect();
         // In order: a silent block aside, each one follows the one before.
         if !places.iter().filter(|p| **p != SILENT).copied().eq(0..written) {
             return None;
@@ -627,6 +640,17 @@ impl Inner {
             let _ = found.aside.set(aside);
         }
         Some((found, safe))
+    }
+
+    /// The waveform, read from the file: only what is shown needs it.
+    fn outline(&self) -> Option<Outline> {
+        let blocks = self.places.len();
+        let written = self.places.iter().filter(|p| **p != SILENT).count();
+        let mut drawn = vec![0; blocks * DRAWN];
+        read_at(&self.file, &mut drawn, (HEADER + written * self.shape.block() + blocks * INDEX) as u64).ok()?;
+        let mut cells: Vec<Cell> = drawn.chunks_exact(4).map(|c| [i16::from_le_bytes([c[0], c[1]]), i16::from_le_bytes([c[2], c[3]])]).collect();
+        cells.truncate(self.frames.div_ceil(CELL as u64) as usize);
+        Some(Outline::new(self.shape.sample_rate, cells))
     }
 
     /// Reads blocks from the disk: `BLOCK` samples of each channel for each one.
@@ -715,6 +739,10 @@ impl AudioSource for Stored {
 
     fn loudness(&self) -> Option<&[f32]> {
         Some(&self.0.loudness)
+    }
+
+    fn outline(&self) -> Option<Outline> {
+        self.0.outline()
     }
 
     fn read(&self, start: i64, out: &mut AudioBuffer) {
@@ -924,6 +952,7 @@ mod tests {
             // Three seconds of silence take no room.
             let there = src.0.places.iter().filter(|p| **p != SILENT).count();
             assert!(src.0.places.len() == 118 && (83..=85).contains(&there), "{there} of {}", src.0.places.len());
+            assert!(src.outline().unwrap() == Outline::of(&clip).unwrap(), "{codec}: the waveform");
             // Short and long reads, over the edges, forward and backward.
             let mut seed = 99;
             let length = data.frames() as i64;
@@ -973,6 +1002,7 @@ mod tests {
         drop((kept, again));
         // Closed, then opened again.
         let again = find(&store, &source, &info, 2);
+        assert!(again.outline().is_some_and(|o| o == Outline::of(&again).unwrap()));
         assert_eq!(Kept::Stored(again.clone()).aside(), Some(Some(Aside::Within(3))));
         let mut out = AudioBuffer::new(2, data.frames());
         again.read(0, &mut out);

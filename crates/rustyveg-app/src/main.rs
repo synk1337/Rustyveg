@@ -34,6 +34,7 @@ mod masks;
 mod media_ui;
 mod mixer;
 mod moves_ui;
+mod opening;
 mod own_moves_ui;
 mod pancrop_ui;
 mod path_ui;

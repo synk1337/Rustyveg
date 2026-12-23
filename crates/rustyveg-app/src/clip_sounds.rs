@@ -27,6 +27,10 @@ pub fn label(rt: &Runtime, media: Id, stream: usize) -> String {
 /// The name of an audio clip: that of its media, after that of its sound when there are several.
 pub fn clip_name(p: &Project, rt: &Runtime, e: &AudioEvent) -> String {
     let media = p.media_item(e.media).map_or("?", |m| m.name.as_str());
+    // The names of its sounds come with them.
+    if rt.is_opening(e.media) && rt.sounds(e.media).is_empty() {
+        return media.to_owned();
+    }
     if has_several(rt, e.media) || e.stream > 0 { format!("{} · {media}", label(rt, e.media, e.stream)) } else { media.to_owned() }
 }
 

@@ -364,9 +364,12 @@ impl ExportDialog {
                 if rveg_media::tools().is_none() {
                     ui.label(theme::warning(tr(rveg_media::NO_FFMPEG)));
                 } else {
-                    let can = self.path.is_some() && range.map_or(st.doc.project.duration(), |(a, b)| b - a) > Time::ZERO;
+                    let opening = st.rt.opening() > 0;
+                    let can = !opening && self.path.is_some() && range.map_or(st.doc.project.duration(), |(a, b)| b - a) > Time::ZERO;
                     theme::buttons(ui, |ui| {
-                        start = theme::main_button(ui, can, &icons::with(icons::EXPORT, tr!("Export"))).clicked();
+                        let button = theme::main_button(ui, can, &icons::with(icons::EXPORT, tr!("Export")));
+                        let button = if opening { button.on_disabled_hover_text(tr!("The media of the project are still being opened.")) } else { button };
+                        start = button.clicked();
                     });
                 }
             }

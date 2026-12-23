@@ -148,7 +148,7 @@ impl LookBrowser {
                 Err(TryRecvError::Disconnected) => self.job = None,
             }
         }
-        let key = (target, st.cursor, st.doc.revision());
+        let key = (target, st.cursor, st.content());
         let busy = self.job.is_some();
         // Not during a gesture (wheel, slider…): we wait until it is finished.
         let gesture = ctx.input(|i| i.pointer.any_down()) && !self.textures.is_empty();

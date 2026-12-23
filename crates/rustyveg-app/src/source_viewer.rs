@@ -495,7 +495,7 @@ impl Viewer {
                 Some(tex) => drop(ui.painter().image(tex, img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE)),
                 None => drop(media_ui::paint_frame(&ctx, st.media.thumbs(), ui.painter(), img, &st.rt.video(media), st.source.at)),
             }
-        } else if let Some(wave) = st.rt.audio(media).and_then(|a| st.media.waves.get(&ctx, &a)) {
+        } else if let Some(wave) = st.rt.audio(media).and_then(|a| waves::get(&ctx, &a)) {
             // A sound: its waveform around the cursor.
             let span = 4.0f64.min(length.seconds());
             let from = (st.source.at.seconds() - span / 2.0).clamp(0.0, (length.seconds() - span).max(0.0));
@@ -588,7 +588,7 @@ impl Viewer {
                 }
             }
         }
-        if let Some(wave) = st.rt.audio(media).and_then(|a| st.media.waves.get(&ctx, &a)) {
+        if let Some(wave) = st.rt.audio(media).and_then(|a| waves::get(&ctx, &a)) {
             let area = Rect::from_min_max(pos2(lane.left(), film.bottom() + 1.0), lane.max);
             waves::paint(&painter, area, &wave, (from, from + span), theme::AUDIO);
         }

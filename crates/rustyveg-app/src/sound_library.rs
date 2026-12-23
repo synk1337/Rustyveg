@@ -380,7 +380,7 @@ pub fn placed_shape(lib: &SoundLibrary, shape: Shape) -> Shape {
 fn bring(st: &mut State, pick: &Pick, before: &Project) -> Option<(Id, Shape)> {
     let media = sounds::media_for(&mut st.doc.project, &pick.name, &pick.source);
     st.doc.touch();
-    st.sync_runtime();
+    st.sync_runtime_now();
     let shape = st.rt.audio(media).and_then(|s| Shape::of(s.as_ref()));
     if shape.is_none() {
         let e = st.rt.error(media).map_or_else(|| tr!("no sound in this file").to_owned(), str::to_owned);

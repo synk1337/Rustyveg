@@ -6967,15 +6967,13 @@ msgstr[1] "Aperto: {path}  ·  cronologia ripristinata: {n} passaggi, Ctrl+Z per
 msgid "Opening"
 msgstr "Apertura"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Opening files: {ready}/{n}…"
+msgstr "Apertura dei file: {ready}/{n}…"
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "Opening the GPU…"
 msgstr "Apertura della GPU…"
-
-#: crates/rustyveg-app/src/media_ui.rs
-msgid "Opening {n} file ({ready} ready)…"
-msgid_plural "Opening {n} files ({ready} ready)…"
-msgstr[0] "Apertura di {n} file ({ready} pronto)…"
-msgstr[1] "Apertura di {n} file ({ready} pronti)…"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Opens the project as it was then. Ctrl+Z gives it as it was last saved."
@@ -8035,7 +8033,11 @@ msgstr "Raggi dall'alto"
 msgid "Read the folders again"
 msgstr "Rileggi le cartelle"
 
-#: crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Reading the sound…"
+msgstr "Caricamento del suono…"
+
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Reading…"
 msgstr "Lettura del file…"
 
@@ -10509,6 +10511,10 @@ msgstr "La maschera stessa, in bianco e nero: bianco = corretto"
 msgid "The media of the copied events are not in this project"
 msgstr "I media degli eventi copiati non sono in questo progetto"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The media of the project are still being opened."
+msgstr "I media del progetto sono ancora in apertura."
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The media opened, to look at it and trim it"
 msgstr "Il media aperto, per guardarlo e tagliarlo"
@@ -12521,7 +12527,7 @@ msgstr "risposta inattesa"
 msgid "unknown argument: {arg}"
 msgstr "argomento sconosciuto: {arg}"
 
-#: crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
+#: crates/rveg-engine/src/runtime.rs crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr "errore sconosciuto"
 
@@ -13228,6 +13234,10 @@ msgstr "«{name}» è un'unica inquadratura"
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” is already in the project"
 msgstr "«{name}» è già nel progetto"
+
+#: crates/rustyveg-app/src/opening.rs
+msgid "“{name}” is still being opened: it can be placed in a moment"
+msgstr "“{name}” è ancora in apertura: potrà essere posizionato tra un istante"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "“{name}” is the default transition: T adds it"

@@ -6920,14 +6920,13 @@ msgstr[0] "열림: {path}  ·  작업 내역 복원됨: {n}단계, Ctrl+Z로 되
 msgid "Opening"
 msgstr "열림 방향"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Opening files: {ready}/{n}…"
+msgstr "파일 여는 중: {ready}/{n}…"
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "Opening the GPU…"
 msgstr "GPU 여는 중…"
-
-#: crates/rustyveg-app/src/media_ui.rs
-msgid "Opening {n} file ({ready} ready)…"
-msgid_plural "Opening {n} files ({ready} ready)…"
-msgstr[0] "파일 {n}개 여는 중 ({ready}개 준비됨)…"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Opens the project as it was then. Ctrl+Z gives it as it was last saved."
@@ -7978,7 +7977,11 @@ msgstr "위에서 내리는 빛줄기"
 msgid "Read the folders again"
 msgstr "폴더 다시 읽기"
 
-#: crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Reading the sound…"
+msgstr "소리를 읽는 중…"
+
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Reading…"
 msgstr "읽는 중…"
 
@@ -10449,6 +10452,10 @@ msgstr "마스크 자체를 흑백으로: 흰색 = 보정됨"
 msgid "The media of the copied events are not in this project"
 msgstr "복사한 이벤트의 미디어가 이 프로젝트에 없습니다"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The media of the project are still being opened."
+msgstr "프로젝트의 미디어를 아직 여는 중입니다."
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The media opened, to look at it and trim it"
 msgstr "열려 있는 미디어: 보고 자르기"
@@ -12455,7 +12462,7 @@ msgstr "예상치 못한 응답"
 msgid "unknown argument: {arg}"
 msgstr "알 수 없는 인수: {arg}"
 
-#: crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
+#: crates/rveg-engine/src/runtime.rs crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr "알 수 없는 오류"
 
@@ -13106,6 +13113,10 @@ msgstr "“{name}”은(는) 하나의 샷입니다"
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” is already in the project"
 msgstr "“{name}”은(는) 이미 프로젝트에 있습니다"
+
+#: crates/rustyveg-app/src/opening.rs
+msgid "“{name}” is still being opened: it can be placed in a moment"
+msgstr "“{name}”을(를) 아직 여는 중입니다: 잠시 후 배치할 수 있습니다"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "“{name}” is the default transition: T adds it"

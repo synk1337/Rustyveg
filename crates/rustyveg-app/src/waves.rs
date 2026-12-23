@@ -1,112 +1,90 @@
-//! Loudness of the media's sounds, computed in the background: the waveforms of the media panel
-//! and of the source viewer. A long recording takes a moment to read; the interface never waits.
+//! The waveforms shown: on the timeline, in the media panel, in the source viewer. A sound kept on
+//! the disk has its own there; the others are read in the background. The interface never waits.
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Weak};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError, Weak};
 
 use eframe::egui;
-use rveg_audio::{AudioBuffer, AudioSource};
+use rveg_audio::{AudioSource, Outline};
 
-/// Peaks per second.
-const PER_SECOND: usize = 100;
-/// Peaks grouped to draw a long sound quickly.
-const GROUP: usize = 32;
-
-/// The loudest sample (0..1) of each hundredth of a second of a sound.
-pub struct Wave {
-    peaks: Vec<f32>,
-    /// The loudest of each group of [`GROUP`] peaks.
-    groups: Vec<f32>,
+struct Wave {
+    /// Held weakly: its address is not given to another sound as long as its waveform is here.
+    src: Weak<dyn AudioSource>,
+    outline: Option<Arc<Outline>>,
+    /// Being read, for the first time or again.
+    waiting: bool,
 }
 
-impl Wave {
-    pub fn new(src: &dyn AudioSource) -> Wave {
-        let step = (src.sample_rate() as usize / PER_SECOND).max(1);
-        let total = src.duration().map_or(0, |d| (d.seconds() * f64::from(src.sample_rate())) as usize);
-        let mut peaks = Vec::with_capacity(total / step + 1);
-        let mut buf = AudioBuffer::new(src.channels(), step * 256);
-        for start in (0..total).step_by(step * 256) {
-            src.read(start as i64, &mut buf);
-            for bin in 0..(total - start).div_ceil(step).min(256) {
-                let loudest = |ch| buf.channel(ch)[bin * step..(bin + 1) * step].iter().fold(0.0f32, |m, s| m.max(s.abs()));
-                peaks.push((0..buf.channels()).map(loudest).fold(0.0, f32::max));
-            }
-        }
-        let groups = peaks.chunks(GROUP).map(|c| c.iter().copied().fold(0.0, f32::max)).collect();
-        Wave { peaks, groups }
-    }
+/// What to read: the sound, and whether what it keeps is to be ignored.
+type Job = (Arc<dyn AudioSource>, bool, egui::Context);
 
-    /// The loudest sample between `from` and `to` (s).
-    pub fn peak(&self, from: f64, to: f64) -> f32 {
-        let index = |t: f64| (t.max(0.0) * PER_SECOND as f64) as usize;
-        let (a, b) = (index(from), index(to).max(index(from) + 1).min(self.peaks.len()));
-        if a >= b {
-            return 0.0;
-        }
-        let loudest = |v: &[f32]| v.iter().copied().fold(0.0, f32::max);
-        if b - a > 4 * GROUP { loudest(&self.groups[a / GROUP..b.div_ceil(GROUP)]) } else { loudest(&self.peaks[a..b]) }
-    }
+/// By the address of the sound.
+static WAVES: LazyLock<Mutex<HashMap<usize, Wave>>> = LazyLock::new(Mutex::default);
+
+fn waves() -> MutexGuard<'static, HashMap<usize, Wave>> {
+    WAVES.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-type Known = (Weak<dyn AudioSource>, Option<Arc<Wave>>);
-type Job = (usize, Arc<dyn AudioSource>, egui::Context);
-type Done = (usize, Wave);
-
-pub struct Waves {
-    /// By the address of the sound: the weak reference keeps it from being given to another one.
-    known: HashMap<usize, Known>,
-    jobs: Option<Sender<Job>>,
-    done: (Sender<Done>, Receiver<Done>),
-}
-
-impl Default for Waves {
-    fn default() -> Self {
-        Waves { known: HashMap::new(), jobs: None, done: channel() }
-    }
-}
-
-impl Waves {
-    /// Takes in the waveforms that have arrived, forgets those of closed media; once per frame.
-    pub fn receive(&mut self) {
-        while let Ok((key, wave)) = self.done.1.try_recv() {
-            if let Some(known) = self.known.get_mut(&key) {
-                known.1 = Some(Arc::new(wave));
-            }
-        }
-        self.known.retain(|_, (src, _)| src.strong_count() > 0);
-    }
-
-    /// The waveform of a sound if it is ready; otherwise it is asked for. `None` too for an
-    /// endless sound.
-    pub fn get(&mut self, ctx: &egui::Context, src: &Arc<dyn AudioSource>) -> Option<Arc<Wave>> {
-        src.duration()?;
-        let key = Arc::as_ptr(src) as *const () as usize;
-        if let Some((_, wave)) = self.known.get(&key) {
-            return wave.clone();
-        }
-        self.known.insert(key, (Arc::downgrade(src), None));
-        let done = &self.done.0;
-        let jobs = self.jobs.get_or_insert_with(|| {
-            let (tx, rx) = channel::<Job>();
-            let done = done.clone();
-            let _ = std::thread::Builder::new().name("waveforms".into()).spawn(move || {
-                while let Ok((key, src, ctx)) = rx.recv() {
-                    if done.send((key, Wave::new(src.as_ref()))).is_err() {
-                        return;
-                    }
-                    ctx.request_repaint();
+/// Two at a time: a long one does not hold the others back.
+static JOBS: LazyLock<Sender<Job>> = LazyLock::new(|| {
+    let (tx, rx) = channel::<Job>();
+    let rx = Arc::new(Mutex::new(rx));
+    for i in 0..2 {
+        let rx: Arc<Mutex<Receiver<Job>>> = rx.clone();
+        let _ = std::thread::Builder::new().name(format!("waveforms-{i}")).spawn(move || {
+            loop {
+                let job = rx.lock().unwrap_or_else(PoisonError::into_inner).recv();
+                let Ok((src, afresh, ctx)) = job else { return };
+                let outline = src.outline().filter(|_| !afresh).or_else(|| Outline::of(src.as_ref()));
+                if let Some(wave) = waves().get_mut(&key(&src)) {
+                    (wave.outline, wave.waiting) = (outline.map(Arc::new), false);
                 }
-            });
-            tx
+                ctx.request_repaint();
+            }
         });
-        let _ = jobs.send((key, src.clone(), ctx.clone()));
-        None
+    }
+    tx
+});
+
+fn key(src: &Arc<dyn AudioSource>) -> usize {
+    Arc::as_ptr(src) as *const () as usize
+}
+
+/// The waveform of a sound if it is ready; otherwise it is asked for. `None` too for an endless
+/// sound, or one of several days.
+pub fn get(ctx: &egui::Context, src: &Arc<dyn AudioSource>) -> Option<Arc<Outline>> {
+    const LONGEST: f64 = 48.0 * 3600.0;
+    if src.duration()?.seconds() > LONGEST {
+        return None;
+    }
+    let mut waves = waves();
+    if let Some(wave) = waves.get(&key(src)) {
+        return wave.outline.clone();
+    }
+    waves.retain(|_, w| w.src.strong_count() > 0);
+    waves.insert(key(src), Wave { src: Arc::downgrade(src), outline: None, waiting: true });
+    let _ = JOBS.send((src.clone(), false, ctx.clone()));
+    None
+}
+
+/// Waveforms are still being read.
+pub fn are_waited_for() -> bool {
+    waves().values().any(|w| w.waiting && w.src.strong_count() > 0)
+}
+
+/// Makes them all again from their sounds, whatever these keep.
+pub fn rebuild(ctx: &egui::Context) {
+    for wave in waves().values_mut() {
+        if let Some(src) = wave.src.upgrade() {
+            wave.waiting = true;
+            let _ = JOBS.send((src, true, ctx.clone()));
+        }
     }
 }
 
 /// Draws the sound heard between `from` and `to` (s) across `rect`, both sides of its middle.
-pub fn paint(painter: &egui::Painter, rect: egui::Rect, wave: &Wave, (from, to): (f64, f64), color: egui::Color32) {
+pub fn paint(painter: &egui::Painter, rect: egui::Rect, wave: &Outline, (from, to): (f64, f64), color: egui::Color32) {
     let columns = (rect.width() / 2.0).floor().max(1.0) as usize;
     let per_column = (to - from) / columns as f64;
     let mid = rect.center().y.round();
@@ -126,14 +104,46 @@ pub fn paint(painter: &egui::Painter, rect: egui::Rect, wave: &Wave, (from, to):
 mod tests {
     use super::*;
 
+    /// A sound that keeps a waveform, which is not its own.
+    #[derive(Debug)]
+    struct Kept(rveg_audio::source::Clip);
+
+    impl AudioSource for Kept {
+        fn sample_rate(&self) -> u32 {
+            self.0.sample_rate
+        }
+        fn channels(&self) -> usize {
+            self.0.channels()
+        }
+        fn duration(&self) -> Option<rveg_core::Time> {
+            self.0.duration()
+        }
+        fn read(&self, start: i64, out: &mut rveg_audio::AudioBuffer) {
+            self.0.read(start, out);
+        }
+        fn outline(&self) -> Option<Outline> {
+            Some(Outline::new(48_000, vec![[-8192, 8192]; 10]))
+        }
+    }
+
     #[test]
-    fn peaks_follow_the_sound() {
-        // Half a second of silence, then half a second at 0.5.
-        let mut data = AudioBuffer::new(2, 48_000);
-        data.channel_mut(1)[24_000..].fill(-0.5);
-        let wave = Wave::new(&rveg_audio::source::Clip { sample_rate: 48_000, data });
-        assert_eq!((wave.peaks.len(), wave.groups.len()), (100, 4));
-        assert_eq!((wave.peak(0.0, 0.49), wave.peak(0.5, 0.51), wave.peak(0.0, 1.0)), (0.0, 0.5, 0.5));
-        assert_eq!((wave.peak(0.0, 9.0), wave.peak(3.0, 4.0), wave.peak(-1.0, 0.2)), (0.5, 0.0, 0.0));
+    fn a_waveform_kept_with_the_sound_is_taken_until_it_is_rebuilt() {
+        let ctx = egui::Context::default();
+        let mut data = rveg_audio::AudioBuffer::new(1, 2560);
+        data.channel_mut(0).fill(0.25);
+        let src: Arc<dyn AudioSource> = Arc::new(Kept(rveg_audio::source::Clip { sample_rate: 48_000, data }));
+        let wait = || {
+            for _ in 0..500 {
+                if waves().get(&key(&src)).is_some_and(|w| !w.waiting) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            get(&ctx, &src).expect("read").extent(0, 10)
+        };
+        assert!(get(&ctx, &src).is_none());
+        assert_eq!(wait(), (-0.5, 0.5));
+        rebuild(&ctx);
+        assert_eq!(wait(), (0.0, 0.25));
     }
 }

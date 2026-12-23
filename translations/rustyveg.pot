@@ -6900,15 +6900,13 @@ msgstr[1] ""
 msgid "Opening"
 msgstr ""
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Opening files: {ready}/{n}…"
+msgstr ""
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "Opening the GPU…"
 msgstr ""
-
-#: crates/rustyveg-app/src/media_ui.rs
-msgid "Opening {n} file ({ready} ready)…"
-msgid_plural "Opening {n} files ({ready} ready)…"
-msgstr[0] ""
-msgstr[1] ""
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Opens the project as it was then. Ctrl+Z gives it as it was last saved."
@@ -7962,7 +7960,11 @@ msgstr ""
 msgid "Read the folders again"
 msgstr ""
 
-#: crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Reading the sound…"
+msgstr ""
+
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Reading…"
 msgstr ""
 
@@ -10428,6 +10430,10 @@ msgstr ""
 msgid "The media of the copied events are not in this project"
 msgstr ""
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The media of the project are still being opened."
+msgstr ""
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The media opened, to look at it and trim it"
 msgstr ""
@@ -12438,7 +12444,7 @@ msgstr ""
 msgid "unknown argument: {arg}"
 msgstr ""
 
-#: crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
+#: crates/rveg-engine/src/runtime.rs crates/rveg-media/src/audio.rs crates/rveg-media/src/tools.rs
 msgid "unknown error"
 msgstr ""
 
@@ -13142,6 +13148,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” is already in the project"
+msgstr ""
+
+#: crates/rustyveg-app/src/opening.rs
+msgid "“{name}” is still being opened: it can be placed in a moment"
 msgstr ""
 
 #: crates/rustyveg-app/src/library.rs

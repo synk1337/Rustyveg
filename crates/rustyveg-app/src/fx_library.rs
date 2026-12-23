@@ -901,7 +901,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
         let hint = target_hint(st, &target);
         theme::line(ui, theme::note(&hint)).on_hover_text(hint);
     });
-    let clip = if st.fx_library.on_clip { shown_clip(st, &target) } else { None };
+    let clip = if st.fx_library.on_clip { shown_clip(st, &target).filter(|c| !st.rt.awaits_picture(c.0.media)) } else { None };
     let found_clip = clip.is_some();
     let rt = st.rt.clone();
     let now = ui.input(|i| i.time);

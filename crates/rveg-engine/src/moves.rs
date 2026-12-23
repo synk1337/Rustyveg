@@ -240,17 +240,17 @@ impl CameraMove {
 
 /// The Pan/Crop a clip has without any setting of its own.
 pub fn default_frame(p: &Project, rt: &Runtime, id: Id) -> Option<PanCrop> {
-    let e = edit::video_event(p, id)?;
+    let e = edit::video_event(p, id).filter(|e| !rt.awaits_picture(e.media))?;
     Some(PanCrop::default_for(rt.video(e.media).size(), (p.settings.width, p.settings.height)))
 }
 
 /// Gives the video clip `id` the camera move `mv`, from its Pan/Crop `before` (the one it had
 /// before any move; `None`: the default frame): its frame at the start of the clip, its flips, its
-/// bars, the subject it follows. `false`: nothing done (no such clip, or a move on the beat
-/// without a known beat).
+/// bars, the subject it follows. `false`: nothing done (no such clip, its picture is not there
+/// yet, or a move on the beat without a known beat).
 pub fn apply(p: &mut Project, rt: &Runtime, id: Id, mv: &CameraMove, options: &MoveOptions, before: Option<&PanCrop>) -> bool {
     let Some((start, end, _)) = edit::span(p, id) else { return false };
-    let Some(media) = edit::video_event(p, id).map(|e| e.media) else { return false };
+    let Some(media) = edit::video_event(p, id).map(|e| e.media).filter(|m| !rt.awaits_picture(*m)) else { return false };
     let grid = match mv.beats {
         Some(_) => match beats::grid_of_clip(p, options.every, start, end) {
             Some(g) => Some(g),
@@ -299,6 +299,21 @@ mod tests {
 
     fn pan_crop(p: &Project, id: Id) -> PanCrop {
         edit::video_event(p, id).unwrap().pan_crop.clone().unwrap()
+    }
+
+    #[test]
+    fn no_move_is_made_from_a_size_not_known_yet() {
+        let (mut p, _, id) = project((1920, 1080));
+        let shot = p.add_media("Shot", MediaSource::File { path: "shot.mkv".into() });
+        edit::video_event_mut(&mut p, id).unwrap().media = shot;
+        let mut rt = Runtime::new(std::sync::Arc::new(crate::Registry::builtin()));
+        rt.sync_but_files(&p);
+        assert!(rt.awaits_picture(shot) && default_frame(&p, &rt, id).is_none());
+        let still = CAMERA_MOVES.iter().find(|m| m.beats.is_none()).unwrap();
+        assert!(!apply(&mut p, &rt, id, still, &MoveOptions::default(), None));
+        assert!(edit::video_event(&p, id).unwrap().pan_crop.is_none());
+        rt.give_up_opening();
+        assert!(!rt.awaits_picture(shot) && default_frame(&p, &rt, id).is_some());
     }
 
     #[test]

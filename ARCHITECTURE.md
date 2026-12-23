@@ -1391,8 +1391,8 @@ several takes, is split into its shots, one part each. The whole file is decoded
 cut is a difference that stands out from those around it, on both sides. A flash, which comes back
 to the same picture, is not a cut. Gradual transitions are not detected.
 
-Waveforms, in the panel, the viewer and the timeline, are computed on their own threads: a long
-recording no longer holds the interface the first time it is drawn.
+Waveforms, in the panel, the viewer and the timeline, are the same one, kept with the sound
+(§ 5.2): it is there as soon as the sound is.
 
 Heavy videos get a proxy in the background (§ 5.2): a bar fills under the thumbnail while it is
 made, and the menu of the media makes or deletes it.
@@ -1608,6 +1608,11 @@ there: only what is being played is in memory, 64 MB at most for all of them tog
   of stereo is 0.7 GB on the disk; a silent block takes nothing, so a microphone or a chat is a
   fraction of that. An index gives the place and the loudest sample of each block: finding the mix
   among the tracks of a recording (§ 4.7) no longer reads them whole, and its answer is noted too.
+- *Its waveform* (`rveg_audio::outline`), made meanwhile, is in the file as well: the lowest and the
+  highest sample of every 256, 2.7 MB for an hour, read only when the sound is shown. The timeline,
+  the media panel and the source viewer share it (`waves.rs`); the sounds that are not in a file are
+  read in the background, on two threads. Coarser levels, each 16 times smaller, are made from it: a
+  pixel that covers an hour is as quick to draw as one that covers a second, with the real peaks.
 - *Reading.* Any thread, anywhere, in both directions. When blocks are read one after the other, the
   next two seconds are fetched in the background: a disk that takes its time is not heard. Long
   reads (waveforms, beats) go straight to the file and do not push out what is being played.
@@ -1623,13 +1628,23 @@ Measured on an hour with four sound tracks (Ryzen 9 9900X), the whole editor:
 | | Before | Now |
 |---|---|---|
 | Memory at the highest | 7.1 GB | 0.7 GB, as with no sound at all |
-| First opening of the project | 5.1 s | 7.4 to 8.7 s |
-| Next ones | 5.1 s | 2.5 s |
+| First opening, until the last waveform | 5.1 s | 7.2 s |
+| Next ones | 5.1 s | 2.0 s |
 | Memory of an export | 9.2 GB | 0.6 GB |
 
-The first opening pays once for the 2.2 GB written meanwhile; the decoding itself is as fast as
+The first opening pays once for the 1.6 GB written meanwhile; the decoding itself is as fast as
 FFmpeg alone (3.3 s for the four hours of sound). The slowest read while playing the four of them
 ten times too fast: 1.4 ms.
+
+**Opening a project** (`opening.rs`, in the editor). The window does not wait for the files:
+`Runtime::sync_but_files` gives the project at once, its media waited for, and up to six threads open
+them, those under the cursor first. Of each one the picture arrives first, then the sounds; what has
+arrived is drawn again and playback takes it in as it goes. Meanwhile everything can be edited, except
+that a media whose length is not known yet cannot be placed, that a clip cannot be framed or given a
+camera move before the size of its picture is known, and that an export waits. The same goes
+for a file found again, or a project whose sample rate changes: the picture already there stays until
+the new one is ready. With 65 s cut from recordings of an hour never decoded before, the window is
+there after 1.3 to 1.8 s (6 s when it waited), its picture a second later; after 1.1 s the next times.
 
 ### 5.3 Export
 
