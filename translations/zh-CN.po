@@ -81,10 +81,6 @@ msgstr "（未到结尾即停止）"
 msgid "(constant power between two different sounds; smooth keeps the level across a cut in the same sound)"
 msgstr "（两段不同的声音之间用恒定功率；同一声音中的剪切处用平滑，以保持电平）"
 
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "(none)"
-msgstr "（无）"
-
 #: crates/rustyveg-cli/src/main.rs
 msgid "--codec expects h264, hevc, av1 or prores"
 msgstr "--codec 需要 h264、hevc、av1 或 prores"
@@ -98,12 +94,28 @@ msgid "--export expects a file (movie.mp4)"
 msgstr "--export 需要一个文件（movie.mp4）"
 
 #: crates/rustyveg-cli/src/main.rs
+msgid "--fps expects a whole number of frames per second"
+msgstr "--fps 需要每秒帧数的整数"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "--lines expects the size of the short side, in pixels (e.g. 1080)"
+msgstr "--lines 需要短边的像素数（例如 1080）"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "--max-mb expects a size in megabytes (e.g. 20)"
+msgstr "--max-mb 需要以兆字节为单位的大小（例如 20）"
+
+#: crates/rustyveg-cli/src/main.rs
 msgid "--out expects a folder"
 msgstr "--out 需要一个文件夹"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "--region: this project has no saved render region"
 msgstr "--region：此项目没有已保存的渲染区域"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "--shape expects 16:9, 9:16, 4:5 or 1:1"
+msgstr "--shape 需要 16:9、9:16、4:5 或 1:1"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "0 = black and white; luminance is preserved"
@@ -140,6 +152,10 @@ msgstr "每个 2 拍"
 #: crates/rveg-video/src/generator.rs
 msgid "240 fps"
 msgstr "240 fps"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "256 colors, no sound"
+msgstr "256 色，无声音"
 
 #: crates/rveg-video/src/generator.rs
 msgid "30 fps"
@@ -431,6 +447,10 @@ msgstr "添加标题"
 msgid "Add to favorites"
 msgstr "添加到收藏"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Add to the queue"
+msgstr "添加到队列"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "Add to this group"
 msgstr "添加到此组"
@@ -653,6 +673,10 @@ msgstr "动画"
 msgid "Animate window"
 msgstr "窗口动画"
 
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Animated GIF"
+msgstr "GIF 动图"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Animation"
 msgstr "动画"
@@ -758,6 +782,14 @@ msgstr "箭头"
 msgid "Artistic"
 msgstr "艺术"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "As in the project"
+msgstr "与项目相同"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "As in the project ({fps})"
+msgstr "与项目相同（{fps}）"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Asked again at the next start"
 msgstr "下次启动时会再次询问"
@@ -773,6 +805,14 @@ msgstr "匀速"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "At its own pace"
 msgstr "按原有节奏"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "At least 1440p: YouTube keeps much more detail from it, even in a movie edited in 1080p."
+msgstr "至少 1440p：即使影片以 1080p 剪辑，YouTube 也能保留更多细节。"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "At most"
+msgstr "最多"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the cursor"
@@ -938,6 +978,10 @@ msgstr "恢复片段之前的取景框"
 msgid "Back to the previous layout"
 msgstr "返回上一个布局"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Back to the settings of the preset"
+msgstr "恢复预设的设置"
+
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
 msgid "Background"
 msgstr "背景"
@@ -1022,6 +1066,10 @@ msgstr "钟声"
 msgid "Best (full + blur)"
 msgstr "最佳（完整 + 模糊）"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Better than MP3 at the same size"
+msgstr "相同大小下优于 MP3"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Between the two ranges"
 msgstr "两个范围之间"
@@ -1045,6 +1093,10 @@ msgstr "鸟鸣"
 #: crates/rveg-audio/src/effects.rs
 msgid "Bitcrusher"
 msgstr "比特粉碎"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Bitrate"
+msgstr "比特率"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Bits"
@@ -1382,7 +1434,7 @@ msgstr "按类型"
 msgid "CINEMATIC"
 msgstr "电影感"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_queue.rs
 msgid "CPU"
 msgstr "CPU"
 
@@ -1418,9 +1470,13 @@ msgstr "相机快门"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "无法匹配：片段的图像为空或透明。"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Cancel"
 msgstr "取消"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Cancel this export"
+msgstr "取消此导出"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Canvas texture"
@@ -1778,6 +1834,10 @@ msgstr "单击：在鼠标处分割 · 拖动：在该处分割，并移除鼠�
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "单击：光标 · 拖动：选择关键帧（Ctrl：添加） · 双击：关键帧 · 右键：选项 · 滚轮：缩放（Shift：滚动）"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Click: use it · right-click: delete it"
+msgstr "单击：使用 · 右键单击：删除"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Clip"
 msgstr "片段"
@@ -1811,6 +1871,10 @@ msgstr "关闭"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Close\tMiddle-click"
 msgstr "关闭\t中键单击"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Close anyway"
+msgstr "仍然关闭"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Close project"
@@ -2591,6 +2655,10 @@ msgstr "删除此关键帧"
 msgid "Delete this move"
 msgstr "删除此运镜"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Delete this preset"
+msgstr "删除此预设"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Delete this ramp"
 msgstr "删除此渐变"
@@ -2764,10 +2832,6 @@ msgstr "不保存"
 #: crates/rustyveg-cli/src/main.rs
 msgid "Done in {seconds} s → {folder}"
 msgstr "完成，用时 {seconds} 秒 → {folder}"
-
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "Done: {frames} frames in {secs} s ({size} MB)"
-msgstr "完成：{frames} 帧，用时 {secs} 秒（{size} MB）"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Door slam"
@@ -2961,6 +3025,10 @@ msgstr "拖动：偏移颜色（Ctrl：微调） · 双击：居中"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: up / down · double-click: add point"
 msgstr "拖动：上 / 下 · 双击：添加点"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Drag: what is kept of the picture · double-click: the middle"
+msgstr "拖动：画面保留的部分 · 双击：居中"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Dramatic sky"
@@ -3462,7 +3530,7 @@ msgstr "爆炸"
 msgid "Export"
 msgstr "导出"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_queue.rs
 msgid "Export finished in {secs} s ({engine}) → {path}"
 msgstr "导出完成，用时 {secs} 秒（{engine}）→ {path}"
 
@@ -3482,17 +3550,21 @@ msgstr "将所选轨道（或所有轨道）的标题片段导出为 SubRip 字�
 msgid "Export this grade as a LUT…"
 msgstr "将此调色导出为 LUT…"
 
-#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/keys.rs
 msgid "Export video"
 msgstr "导出视频"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "Export video…"
-msgstr "导出视频…"
-
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_queue.rs
 msgid "Export: {error}"
 msgstr "导出：{error}"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Export: {percent}%"
+msgstr "导出：{percent}%"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Export…"
+msgstr "导出…"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Exposure"
@@ -3714,6 +3786,10 @@ msgstr[0] "文件已替换，并在同一文件夹中另外找到 {n} 个"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "File replaced: the clips keep their place"
 msgstr "文件已替换：片段位置保持不变"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "File size"
+msgstr "文件大小"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Fill"
@@ -3996,7 +4072,7 @@ msgstr "{time} 处的取景框"
 msgid "Frame blending"
 msgstr "帧混合"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/time.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/time.rs
 msgid "Frame rate"
 msgstr "帧率"
 
@@ -4007,6 +4083,10 @@ msgstr "帧大小"
 #: crates/rveg-video/src/repair.rs
 msgid "Frames around"
 msgstr "前后帧数"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Framing"
+msgstr "取景"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Free memory: {free} GB of {total} GB"
@@ -4100,7 +4180,7 @@ msgstr "GB"
 msgid "GOLDEN"
 msgstr "金色"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_queue.rs
 msgid "GPU"
 msgstr "GPU"
 
@@ -5097,6 +5177,10 @@ msgstr "卡拉OK"
 msgid "Keep a part"
 msgstr "保留选段"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Keep exporting"
+msgstr "继续导出"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Keep its size"
 msgstr "保持大小"
@@ -5621,6 +5705,10 @@ msgstr "Log"
 msgid "Log wheel ranges"
 msgstr "Log 色轮范围"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Long for {size}: the picture will be small. A shorter part would look better."
+msgstr "对 {size} 来说偏长：画面会变小。截取更短的片段效果更好。"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Look"
 msgstr "外观"
@@ -5757,6 +5845,10 @@ msgstr "亮度范围（左侧：黑色）"
 msgid "Lying flat"
 msgstr "平躺"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "MB"
+msgstr "MB"
+
 #: crates/rveg-engine/src/runtime.rs
 msgid "MEDIA NOT FOUND"
 msgstr "MEDIA NOT FOUND"
@@ -5812,6 +5904,14 @@ msgstr "在不改变时长的情况下升高或降低嗓音。"
 #: crates/rveg-audio/src/fx.rs
 msgid "Makeup gain"
 msgstr "补偿增益"
+
+#: crates/rustyveg-app/src/export_queue.rs
+msgid "Making it fit…"
+msgstr "正在调整到限定大小…"
+
+#: crates/rustyveg-app/src/export_queue.rs
+msgid "Making the GIF…"
+msgstr "正在生成 GIF…"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Making waves"
@@ -6057,7 +6157,7 @@ msgstr "混音器（主总线）"
 msgid "Mixer: faders in dB (double-click: 0 dB; Ctrl: fine adjustment), meters, clipping indicator (click: reset)"
 msgstr "混音器：以 dB 为单位的推子（双击：0 dB；Ctrl：微调）、电平表、削波指示灯（单击：重置）"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_queue.rs
 msgid "Mixing audio…"
 msgstr "正在混合音频…"
 
@@ -6265,7 +6365,7 @@ msgstr "柔和色彩"
 msgid "My moves"
 msgstr "我的运镜"
 
-#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
 msgstr "我的预设"
 
@@ -6276,6 +6376,10 @@ msgstr "我的渐变"
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "My sounds"
 msgstr "我的声音"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "My {place} {n}"
+msgstr "我的 {place} {n}"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Name"
@@ -6404,6 +6508,14 @@ msgstr "夜视"
 #: crates/rveg-video/src/fx.rs
 msgid "Night vision goggles"
 msgstr "夜视仪"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Nitro"
+msgstr "Nitro"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Nitro Basic, or a boosted server"
+msgstr "Nitro Basic 或已助力的服务器"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
@@ -6612,6 +6724,14 @@ msgstr "未找到"
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Nothing is heard in it"
 msgstr "其中没有任何声音"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Nothing is lost, and half the size of a WAV"
+msgstr "无损，大小只有 WAV 的一半"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Nothing is lost: to go on working on it"
+msgstr "无损：便于继续处理"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Nothing is selected."
@@ -7034,13 +7154,13 @@ msgstr "输出文件"
 msgid "Output white"
 msgstr "输出白场"
 
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "Output: {hdr}, Rec.2020, 10-bit"
-msgstr "输出：{hdr}，Rec.2020，10 位"
-
 #: crates/rveg-video/src/cutout.rs
 msgid "Outside"
 msgstr "外部"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Over 3 minutes: YouTube will not take it as a Short."
+msgstr "超过 3 分钟：YouTube 不会将其视为 Short。"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Over how long the camera's motion is smoothed: longer is steadier, shorter follows the moves more closely"
@@ -7465,6 +7585,14 @@ msgstr "播放速率"
 msgid "Playback rate {value}%"
 msgstr "播放速率 {value}%"
 
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Plays by itself, in a loop, without sound. For a few seconds."
+msgstr "自动循环播放，无声音。适合几秒钟的片段。"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Plays everywhere"
+msgstr "随处可播放"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Plop"
 msgstr "啵"
@@ -7528,6 +7656,10 @@ msgstr "便携版：打开发布页面"
 #: crates/rveg-video/src/fx.rs
 msgid "Portrait retouch"
 msgstr "人像修饰"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Portrait: the largest in the feed of Instagram"
+msgstr "竖幅：在 Instagram 动态中显示最大"
 
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs
 msgid "Position"
@@ -8377,10 +8509,6 @@ msgstr "渲染区域：在此处或轨道的空白区域拖动"
 msgid "Render region: drag in the empty part of the tracks, the top strip, or Ctrl + Shift + drag over an event;"
 msgstr "渲染区域：在轨道的空白部分或顶部条带中拖动，或在事件上按住 Ctrl + Shift 拖动；"
 
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "Render region: {start} → {end}"
-msgstr "渲染区域：{start} → {end}"
-
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Render region: {start} → {end} ({length})  ·  Space: play it  ·  double-click in the top band to remove it"
 msgstr "渲染区域：{start} → {end}（{length}）  ·  空格：播放  ·  双击顶部条带可将其移除"
@@ -8729,6 +8857,10 @@ msgid "Rustyveg — export {codec} ({output}): {width}×{height} at {fps} fps, {
 msgstr "Rustyveg — 导出 {codec}（{output}）：{width}×{height}，{fps} fps，{length} 秒 → {file}"
 
 #: crates/rustyveg-cli/src/main.rs
+msgid "Rustyveg — sound {codec}: {length} s → {file}"
+msgstr "Rustyveg — 声音 {codec}：{length} 秒 → {file}"
+
+#: crates/rustyveg-cli/src/main.rs
 msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {samples} subframes"
 msgstr "Rustyveg — {kind}：{width}×{height}，{fps} fps，{frames} 帧，{length} 秒，运动模糊 {samples} 个子帧"
 
@@ -8741,8 +8873,12 @@ msgid "SDR output"
 msgstr "SDR 输出"
 
 #: crates/rustyveg-app/src/export_ui.rs
-msgid "SDR output: Rec.709"
-msgstr "SDR 输出：Rec.709"
+msgid "SDR, Rec.709"
+msgstr "SDR，Rec.709"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "SDR, Rec.709 (the project is in HDR)"
+msgstr "SDR，Rec.709（项目为 HDR）"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "SEPIA + SHAKE"
@@ -8820,7 +8956,7 @@ msgstr "保存版本（项目_01、_02…）"
 msgid "Save as"
 msgstr "另存为"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Save as preset…"
 msgstr "另存为预设…"
 
@@ -9072,13 +9208,13 @@ msgstr "棕褐色"
 msgid "Serial"
 msgstr "串行"
 
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "Set in the project properties (Alt+Enter)."
-msgstr "在项目属性中设置（Alt+Enter）。"
-
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Settings"
 msgstr "设置"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Settings you save here serve in every project."
+msgstr "保存在此处的设置可用于所有项目。"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Several"
@@ -9128,7 +9264,7 @@ msgstr "震动"
 msgid "Shaky text"
 msgstr "颤抖文字"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/layers_ui.rs crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Shape"
 msgstr "形状"
 
@@ -9320,7 +9456,7 @@ msgstr "警笛"
 msgid "Six-pointed star"
 msgstr "六角星"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Size"
 msgstr "大小"
 
@@ -9661,6 +9797,10 @@ msgstr "音效"
 msgid "Sound effects library"
 msgstr "音效库"
 
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Sound only"
+msgstr "仅声音"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Sound {n}"
 msgstr "声音 {n}"
@@ -9850,6 +9990,10 @@ msgstr "聚光灯"
 msgid "Spread"
 msgstr "分散"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Square"
+msgstr "方形"
+
 #: crates/rveg-video/src/generator.rs
 msgid "Square size"
 msgstr "方格大小"
@@ -10001,6 +10145,10 @@ msgstr "停止并返回播放开始处（Esc）"
 #: crates/rustyveg-app/src/fx_keys.rs
 msgid "Stop animating this setting"
 msgstr "停止此参数的动画"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Stop exporting?"
+msgstr "停止导出？"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Stop following"
@@ -10242,6 +10390,10 @@ msgstr "顶部文字"
 msgid "TV wall"
 msgstr "电视墙"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Take off the list"
+msgstr "从列表中移除"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Take the selection out of its group"
 msgstr "将所选内容移出其编组"
@@ -10314,6 +10466,10 @@ msgstr "节拍加快一倍"
 msgid "The beat is twice as slow"
 msgstr "节拍减慢一半"
 
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "The best picture that fits in the size allowed: 20 MB without a subscription."
+msgstr "在允许的大小内获得最佳画面：无订阅时为 20 MB。"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The blacks (white doesn't move)"
 msgstr "黑色（白色不变）"
@@ -10377,6 +10533,10 @@ msgstr "效果仅在窗口内显示，反转时则在窗口外。可模糊人脸
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "The file for “{name}”"
 msgstr "“{name}”的文件"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The file never weighs more than this: the picture is made as good as it can be within it"
+msgstr "文件绝不会超过此大小：画面在此范围内尽可能清晰"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The final image, all tracks included"
@@ -10474,6 +10634,10 @@ msgstr "已打开的媒体，可查看并裁剪"
 msgid "The midtones (black and white don't move)"
 msgstr "中间调（黑色和白色不变）"
 
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "The mix of the project, without its picture."
+msgstr "项目的混音，不含画面。"
+
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The move gets faster or slower to last as long as the clip"
 msgstr "运镜会加快或放慢，以与剪辑等长"
@@ -10481,6 +10645,10 @@ msgstr "运镜会加快或放慢，以与剪辑等长"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The move lasts as long as in the clip it comes from"
 msgstr "运镜时长与其原剪辑中相同"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "The movie as it is, in the format of your choice."
+msgstr "影片保持原样，格式自选。"
 
 #: crates/rveg-video/src/transition.rs
 msgid "The new clip slides in"
@@ -10505,6 +10673,10 @@ msgstr "窗口外部"
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "The picture always fills the frame: a photo or a clip of other proportions is cropped. Otherwise, the move starts from the frame as it is, bars included."
 msgstr "画面始终填满：其他比例的照片或片段会被裁剪。否则，运镜从当前取景框开始，包括黑边。"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The picture covers everything: drag it above to choose what is kept"
+msgstr "画面铺满：在上方拖动以选择保留的部分"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The picture grows as fast at the end as at the start. Otherwise, the size of the frame changes evenly, and a zoom in seems to speed up."
@@ -10558,6 +10730,10 @@ msgstr "项目预览（Esc，或单击时间线）"
 msgid "The ramp gets shorter or longer to last as long as the clip"
 msgstr "渐变会缩短或拉长，与剪辑等长"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The range of light of the project, for the screens that have it"
+msgstr "项目的亮度范围，适用于支持它的屏幕"
+
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The same keyframes, at the same times from the start of the clip"
 msgstr "从剪辑开头起，在相同的时刻放置相同的关键帧"
@@ -10594,6 +10770,10 @@ msgstr "所选轨道，或所选片段或光标处片段所在的轨道"
 msgid "The shakes go, the intended moves (pans, travelling) stay, smoothed"
 msgstr "抖动消失，有意的运动（摇镜、移动镜头）平滑后保留"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The shape of the project"
+msgstr "项目的画面比例"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "The shots of “{name}” could not be found: {error}"
 msgstr "无法查找“{name}”的镜头：{error}"
@@ -10601,6 +10781,10 @@ msgstr "无法查找“{name}”的镜头：{error}"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The size that shows the whole source, keeping the place and the angle"
 msgstr "显示整个源的大小，保持位置和角度"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The sizes Discord allows"
+msgstr "Discord 允许的大小"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
@@ -10651,6 +10835,10 @@ msgstr[0] "速度有变化：逐一跟踪了 {n} 个拍点。"
 msgid "The tracks beneath, or black"
 msgstr "下方轨道，或黑色"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The usual range, for every screen"
+msgstr "常规范围，适用于所有屏幕"
+
 #: crates/rustyveg-app/src/pitch.rs
 msgid "The voice sings higher or lower and stays that of the same person, neither a mouse nor a giant. Drums and consonants keep their sound."
 msgstr "人声升高或降低后仍是同一个人的声音，既不像老鼠也不像巨人。鼓声和辅音保持原样。"
@@ -10678,6 +10866,14 @@ msgstr "恢复整个画面"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "The whole picture, after the tracks"
 msgstr "整个画面，在各轨道之后"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The whole picture, over black"
+msgstr "完整画面，黑色背景"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The whole picture, over itself enlarged and blurred"
+msgstr "完整画面，背景为其放大模糊的自身"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "The whole source visible, with bars if needed"
@@ -10942,6 +11138,10 @@ msgstr "音调"
 #: crates/rveg-video/src/stylize.rs
 msgid "Tone levels"
 msgstr "色阶数"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Too long for {size}: export a shorter part, or allow a larger file."
+msgstr "对 {size} 来说太长：请导出更短的片段，或允许更大的文件。"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Too shaky to hide the edges at all times: they show now and then. Shorten the smoothing, or stop correcting the rotation."
@@ -11326,7 +11526,7 @@ msgstr "无法读取图像：{error}"
 msgid "Unroll"
 msgstr "展开"
 
-#: crates/rustyveg-app/src/autosave.rs crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/export_ui.rs crates/rveg-engine/src/document.rs
 msgid "Untitled"
 msgstr "未命名"
 
@@ -11345,6 +11545,14 @@ msgstr "更新"
 #: crates/rustyveg-app/src/crash.rs
 msgid "Updating the graphics card driver often fixes this."
 msgstr "更新显卡驱动程序通常可以解决此问题。"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Upright, for the three of them. Shorts stop at 3 minutes."
+msgstr "竖屏，三者通用。Shorts 最长 3 分钟。"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Upright: TikTok, Shorts, Reels, stories"
+msgstr "竖屏：TikTok、Shorts、Reels、快拍"
 
 #: crates/rveg-engine/src/speed.rs
 msgid "Ups and downs"
@@ -11446,6 +11654,10 @@ msgstr "垂直扫光"
 msgid "Vertically"
 msgstr "垂直"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Very heavy at this length: draw a render region of a few seconds."
+msgstr "此长度下文件非常大：请绘制几秒钟的渲染区域。"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Vibrance"
 msgstr "自然饱和度"
@@ -11461,6 +11673,10 @@ msgstr "视频特效，从上到下依次应用。动画参数随光标所在时
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Video event"
 msgstr "视频事件"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Video file"
+msgstr "视频文件"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Video files"
@@ -11794,13 +12010,9 @@ msgstr "白色描边"
 msgid "Whole picture"
 msgstr "完整画面"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs
 msgid "Whole project"
 msgstr "整个项目"
-
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "Whole project ({length})"
-msgstr "整个项目（{length}）"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Whole tracks"
@@ -11817,6 +12029,10 @@ msgstr "嗖声类"
 #: crates/rveg-audio/src/presets.rs
 msgid "Wide stereo"
 msgstr "宽立体声"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Wide: YouTube, televisions"
+msgstr "宽屏：YouTube、电视"
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/transition.rs
 msgid "Width"
@@ -12103,7 +12319,7 @@ msgstr "编码器已关闭"
 msgid "error: {error}"
 msgstr "错误：{error}"
 
-#: crates/rveg-engine/src/export.rs
+#: crates/rveg-media/src/convert.rs
 msgid "export canceled"
 msgstr "导出已取消"
 
@@ -12126,6 +12342,10 @@ msgstr "fps"
 #: crates/rveg-media/src/encode.rs
 msgid "frame of {got} instead of {expected}"
 msgstr "帧大小为 {got}，应为 {expected}"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "free account"
+msgstr "免费账户"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "grade.cube"
@@ -12299,6 +12519,10 @@ msgstr "不是 Rustyveg 项目（格式“{format}”）"
 msgid "not a WAV file (RIFF/WAVE header missing)"
 msgstr "不是 WAV 文件（缺少 RIFF/WAVE 文件头）"
 
+#: crates/rveg-engine/src/export.rs
+msgid "nothing to encode"
+msgstr "没有可编码的内容"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "once drawn, the playhead is at its start and Space plays it to its end (“▶”); click elsewhere: normal playback"
 msgstr "绘制后，播放头位于其开头，按空格键可播放到其结尾（“▶”）；单击别处：正常播放"
@@ -12403,13 +12627,25 @@ msgstr "临时音频文件：{error}"
 msgid "temporary folder: {error}"
 msgstr "临时文件夹：{error}"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "the best that fits in the size below"
+msgstr "在下方大小内的最佳质量"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "the clip “{name}”"
 msgstr "片段“{name}”"
 
+#: crates/rveg-engine/src/export.rs crates/rveg-media/src/convert.rs
+msgid "the file could not be written ({error})"
+msgstr "无法写入文件（{error}）"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "the first media file of a new project offers to match the project to it (size, frame rate)"
 msgstr "新项目中的第一个媒体文件会提示让项目与其匹配（尺寸、帧率）"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "the former limit"
+msgstr "以前的限制"
 
 #: crates/rustyveg-app/src/gpu.rs
 msgid "the graphics driver crashed while opening"
@@ -12427,7 +12663,7 @@ msgstr "主总线"
 msgid "the proxy could not be written ({error})"
 msgstr "无法写入代理（{error}）"
 
-#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-cli/src/main.rs
+#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-cli/src/main.rs
 msgid "the render crashed"
 msgstr "渲染崩溃"
 
@@ -12459,6 +12695,10 @@ msgstr "此版本没有可校验的安装程序"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "to go on editing, large files"
 msgstr "用于继续剪辑，文件较大"
+
+#: crates/rveg-media/src/convert.rs
+msgid "too long for this size: export a shorter part, or allow a larger file"
+msgstr "对此大小来说太长：请导出更短的片段，或允许更大的文件"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "unexpected download address"
@@ -12519,10 +12759,14 @@ msgstr "不支持的 WAV 格式（代码 {format}，{bits} 位）"
 #: crates/rustyveg-cli/src/main.rs
 msgid ""
 "usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n"
-"       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--from S] [--to S | --region]"
+"       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
 msgstr ""
 "用法：rustyveg-render [项目.rveg] [--out 文件夹] [--video]\n"
-"      rustyveg-render [项目.rveg] --export 影片.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--from S] [--to S | --region]"
+"      rustyveg-render [项目.rveg] --export 影片.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "very boosted server"
+msgstr "高等级助力服务器"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "very high"
@@ -12541,6 +12785,10 @@ msgstr[0] "视频：{done}/{total} 帧"
 msgid "video: {frames} frame in {seconds} s ({fps} fps) → {file}"
 msgid_plural "video: {frames} frames in {seconds} s ({fps} fps) → {file}"
 msgstr[0] "视频：{frames} 帧，用时 {seconds} 秒（{fps} fps）→ {file}"
+
+#: crates/rustyveg-app/src/export_queue.rs
+msgid "waiting"
+msgstr "等待中"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "warning: media “{name}”: {error}"
@@ -12611,15 +12859,10 @@ msgid "{done} / {n} frame"
 msgid_plural "{done} / {n} frames"
 msgstr[0] "{done} / {n} 帧"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_queue.rs
 msgid "{done} / {total} frame"
 msgid_plural "{done} / {total} frames"
 msgstr[0] "{done} / {total} 帧"
-
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "{done} / {total} frame — about {secs} s left"
-msgid_plural "{done} / {total} frames — about {secs} s left"
-msgstr[0] "{done} / {total} 帧 — 约剩 {secs} 秒"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "{done}/{total} frames ({percent}%)"
@@ -12670,6 +12913,10 @@ msgstr "已渲染 {frames} 帧，用时 {seconds} 秒（{fps} fps，{renders} �
 msgid "{hdr} · scale in cd/m²"
 msgstr "{hdr} · 刻度单位 cd/m²"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{hdr}, Rec.2020, 10-bit"
+msgstr "{hdr}，Rec.2020，10 位"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "{input}% → {output}%"
 msgstr "{input}% → {output}%"
@@ -12677,6 +12924,10 @@ msgstr "{input}% → {output}%"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "{input}% → ×{gain}"
 msgstr "{input}% → ×{gain}"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{kbps} kb/s"
+msgstr "{kbps} kb/s"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "{label}: {n} clip ({failed} without image), difference {before} → {after}."
@@ -12696,6 +12947,10 @@ msgstr "{layout}（默认）"
 msgid "{maker} graphics card"
 msgstr "{maker} 显卡"
 
+#: crates/rustyveg-app/src/export_queue.rs
+msgid "{m} min {s} s"
+msgstr "{m} 分 {s} 秒"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{name} (bypassed)"
 msgstr "{name}（已旁通）"
@@ -12707,6 +12962,10 @@ msgstr "{name}（未安装）"
 #: crates/rustyveg-app/src/gpu.rs
 msgid "{name} (software rendering)"
 msgstr "{name}（软件渲染）"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{name} (will be replaced)"
+msgstr "{name}（将被替换）"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{name} — new track"
@@ -12795,6 +13054,11 @@ msgstr[0] "已粘贴 {n} 个事件"
 msgid "{n} event selected"
 msgid_plural "{n} events selected"
 msgstr[0] "已选择 {n} 个事件"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{n} export is not finished: closing Rustyveg gives it up."
+msgid_plural "{n} exports are not finished: closing Rustyveg gives them up."
+msgstr[0] "{n} 个导出尚未完成：关闭 Rustyveg 将放弃它们。"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} file not found"
@@ -12896,7 +13160,7 @@ msgid "{n} point: {time}"
 msgid_plural "{n} points: {time}"
 msgstr[0] "{n} 个点：{time}"
 
-#: crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/sound_library.rs
 msgid "{n} s"
 msgstr "{n} 秒"
 
@@ -12965,6 +13229,15 @@ msgid "{n} transition deleted: a cut again"
 msgid_plural "{n} transitions deleted: cuts again"
 msgstr[0] "已删除 {n} 个转场：恢复为硬切"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{n} waiting"
+msgid_plural "{n} waiting"
+msgstr[0] "{n} 个等待中"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{picture} · {fps} fps · {size} in {secs} s"
+msgstr "{picture} · {fps} fps · {size}，用时 {secs} 秒"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{plugin} (unknown, ignored)"
 msgstr "{plugin}（未知，已忽略）"
@@ -12972,6 +13245,30 @@ msgstr "{plugin}（未知，已忽略）"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "{point} of “{name}”: drag it. Double-click: back to its place"
 msgstr "“{name}”的{point}：拖动以移动。双击：回到原位"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{rate} Hz, 24-bit: nothing is lost"
+msgstr "{rate} Hz，24 位：无损"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{rate} Hz, {kbps} kb/s"
+msgstr "{rate} Hz，{kbps} kb/s"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{size} MB"
+msgstr "{size} MB"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "{size} MB in {seconds} s → {file}"
+msgstr "{size} MB，用时 {seconds} 秒 → {file}"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{size} in {secs} s"
+msgstr "{size}，用时 {secs} 秒"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{start} → {end}"
+msgstr "{start} → {end}"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "{status}   ·   Audio: {device}"
@@ -13001,6 +13298,10 @@ msgstr "右 {value}%"
 msgid "{volume} dB   pan {pan}"
 msgstr "{volume} dB   声像 {pan}"
 
+#: crates/rustyveg-app/src/export_queue.rs
+msgid "{what} — about {time} left"
+msgstr "{what} — 剩余约 {time}"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{what}: {values}"
 msgstr "{what}：{values}"
@@ -13008,10 +13309,6 @@ msgstr "{what}：{values}"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "{what}: {value} dB (double-click: 0 dB; Ctrl: fine adjustment)"
 msgstr "{what}：{value} dB（双击：0 dB；Ctrl：微调）"
-
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "{width}×{height} at {fps} fps · {length} · audio {rate} Hz"
-msgstr "{width}×{height}，{fps} fps · {length} · 音频 {rate} Hz"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "{width}×{height} · {fps} fps · frame {frame}{state} · {ms} ms/frame ({engine})"
@@ -13432,6 +13729,21 @@ msgctxt "file name"
 msgid "project"
 msgstr "项目"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "framing"
+msgid "Black bars"
+msgstr "黑边"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "framing"
+msgid "Blurred edges"
+msgstr "模糊边缘"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "framing"
+msgid "Fill"
+msgstr "填满"
+
 #: crates/rustyveg-app/src/keys.rs
 msgctxt "key"
 msgid "Alt"
@@ -13582,6 +13894,11 @@ msgctxt "ripple editing"
 msgid "Off"
 msgstr "关"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "shape"
+msgid "Original"
+msgstr "原始"
+
 #: crates/rustyveg-app/src/app.rs
 msgctxt "shuttle"
 msgid "forward"
@@ -13591,6 +13908,11 @@ msgstr "前进"
 msgctxt "shuttle"
 msgid "reverse"
 msgstr "倒退"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "size"
+msgid "Automatic"
+msgstr "自动"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgctxt "sounds"

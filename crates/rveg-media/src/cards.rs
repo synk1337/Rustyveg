@@ -82,7 +82,7 @@ fn try_out(codec: VideoCodec, hdr: bool, maker: Maker) -> bool {
         .args(input_args(maker, hdr.as_ref()))
         .args(["-f", "lavfi", "-i", &format!("color=c=gray:s=640x360:r=30,format={}", coding.ffmpeg()), "-frames:v", "6"])
         .args(["-vf", &filters(codec, maker, hdr.as_ref())])
-        .args(video_args(codec, maker, 20, hdr.as_ref(), (640, 360), 30.0))
+        .args(video_args(codec, maker, 20.0, hdr.as_ref(), (640, 360), 30.0))
         .args(["-f", "null", "-"])
         .stdout(Stdio::null())
         .stderr(Stdio::null())

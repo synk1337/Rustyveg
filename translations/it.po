@@ -93,10 +93,6 @@ msgstr " (interrotta prima della fine)"
 msgid "(constant power between two different sounds; smooth keeps the level across a cut in the same sound)"
 msgstr "(potenza costante tra due suoni diversi; morbida mantiene il livello attraverso un taglio nello stesso suono)"
 
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "(none)"
-msgstr "(nessuno)"
-
 #: crates/rustyveg-cli/src/main.rs
 msgid "--codec expects h264, hevc, av1 or prores"
 msgstr "--codec richiede h264, hevc, av1 o prores"
@@ -110,12 +106,28 @@ msgid "--export expects a file (movie.mp4)"
 msgstr "--export richiede un file (film.mp4)"
 
 #: crates/rustyveg-cli/src/main.rs
+msgid "--fps expects a whole number of frames per second"
+msgstr "--fps richiede un numero intero di fotogrammi al secondo"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "--lines expects the size of the short side, in pixels (e.g. 1080)"
+msgstr "--lines richiede la dimensione del lato corto, in pixel (es. 1080)"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "--max-mb expects a size in megabytes (e.g. 20)"
+msgstr "--max-mb richiede una dimensione in megabyte (es. 20)"
+
+#: crates/rustyveg-cli/src/main.rs
 msgid "--out expects a folder"
 msgstr "--out richiede una cartella"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "--region: this project has no saved render region"
 msgstr "--region: questo progetto non ha una regione di rendering salvata"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "--shape expects 16:9, 9:16, 4:5 or 1:1"
+msgstr "--shape richiede 16:9, 9:16, 4:5 o 1:1"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "0 = black and white; luminance is preserved"
@@ -152,6 +164,10 @@ msgstr "2 tempi ciascuna"
 #: crates/rveg-video/src/generator.rs
 msgid "240 fps"
 msgstr "240 fps"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "256 colors, no sound"
+msgstr "256 colori, senza audio"
 
 #: crates/rveg-video/src/generator.rs
 msgid "30 fps"
@@ -445,6 +461,10 @@ msgstr "Aggiunta di un titolo"
 msgid "Add to favorites"
 msgstr "Aggiungi ai preferiti"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Add to the queue"
+msgstr "Aggiungi alla coda"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "Add to this group"
 msgstr "Aggiungi a questo gruppo"
@@ -669,6 +689,10 @@ msgstr "Anima"
 msgid "Animate window"
 msgstr "Anima finestra"
 
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Animated GIF"
+msgstr "GIF animata"
+
 #: crates/rveg-video/src/animate.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Animation"
 msgstr "Animazione"
@@ -775,6 +799,14 @@ msgstr "Freccia"
 msgid "Artistic"
 msgstr "Artistico"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "As in the project"
+msgstr "Come il progetto"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "As in the project ({fps})"
+msgstr "Come il progetto ({fps})"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Asked again at the next start"
 msgstr "Verrà chiesto di nuovo al prossimo avvio"
@@ -790,6 +822,14 @@ msgstr "A ritmo costante"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "At its own pace"
 msgstr "Al proprio ritmo"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "At least 1440p: YouTube keeps much more detail from it, even in a movie edited in 1080p."
+msgstr "Almeno 1440p: YouTube ne conserva molti più dettagli, anche per un filmato montato in 1080p."
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "At most"
+msgstr "Al massimo"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the cursor"
@@ -955,6 +995,10 @@ msgstr "Torna all'inquadratura che la clip aveva prima"
 msgid "Back to the previous layout"
 msgstr "Torna al layout precedente"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Back to the settings of the preset"
+msgstr "Torna alle impostazioni del preset"
+
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
 msgid "Background"
 msgstr "Sfondo"
@@ -1039,6 +1083,10 @@ msgstr "Campana"
 msgid "Best (full + blur)"
 msgstr "Ottima (piena + sfocatura)"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Better than MP3 at the same size"
+msgstr "Meglio dell'MP3 a parità di dimensione"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Between the two ranges"
 msgstr "Tra i due intervalli"
@@ -1062,6 +1110,10 @@ msgstr "Uccelli"
 #: crates/rveg-audio/src/effects.rs
 msgid "Bitcrusher"
 msgstr "Bitcrusher"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Bitrate"
+msgstr "Bitrate"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Bits"
@@ -1399,7 +1451,7 @@ msgstr "Per tipo"
 msgid "CINEMATIC"
 msgstr "CINEMA"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_queue.rs
 msgid "CPU"
 msgstr "CPU"
 
@@ -1435,9 +1487,13 @@ msgstr "Scatto fotografico"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "Impossibile abbinare: l'immagine della clip è vuota o trasparente."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Cancel"
 msgstr "Annulla"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Cancel this export"
+msgstr "Annulla questa esportazione"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Canvas texture"
@@ -1795,6 +1851,10 @@ msgstr "Clic: dividi sotto il mouse · trascina: dividi lì e rimuovi ciò che c
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "Clic: il cursore · trascina: seleziona fotogrammi chiave (Ctrl: aggiungi) · doppio clic: un fotogramma chiave · clic destro: opzioni · rotellina: zoom (Maiusc: scorri)"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Click: use it · right-click: delete it"
+msgstr "clic: usarlo · clic destro: eliminarlo"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Clip"
 msgstr "Clip"
@@ -1830,6 +1890,10 @@ msgstr "Chiudi"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Close\tMiddle-click"
 msgstr "Chiudi\tclic centrale"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Close anyway"
+msgstr "Chiudi comunque"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Close project"
@@ -2613,6 +2677,10 @@ msgstr "Elimina questo fotogramma chiave"
 msgid "Delete this move"
 msgstr "Elimina questo movimento"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Delete this preset"
+msgstr "Elimina questo preset"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Delete this ramp"
 msgstr "Elimina questa rampa"
@@ -2786,10 +2854,6 @@ msgstr "Non salvare"
 #: crates/rustyveg-cli/src/main.rs
 msgid "Done in {seconds} s → {folder}"
 msgstr "Completato in {seconds} s → {folder}"
-
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "Done: {frames} frames in {secs} s ({size} MB)"
-msgstr "Completato: {frames} fotogrammi in {secs} s ({size} MB)"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Door slam"
@@ -2984,6 +3048,10 @@ msgstr "Trascina: sposta il colore (Ctrl: regolazione fine) · doppio clic: cent
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: up / down · double-click: add point"
 msgstr "Trascina: su / giù · doppio clic: aggiungi punto"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Drag: what is kept of the picture · double-click: the middle"
+msgstr "trascinare: ciò che resta dell'immagine · doppio clic: il centro"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Dramatic sky"
@@ -3485,7 +3553,7 @@ msgstr "Esplosione"
 msgid "Export"
 msgstr "Esporta"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_queue.rs
 msgid "Export finished in {secs} s ({engine}) → {path}"
 msgstr "Esportazione completata in {secs} s ({engine}) → {path}"
 
@@ -3505,17 +3573,21 @@ msgstr "Esporta le clip titolo della traccia selezionata (o di tutte) come sotto
 msgid "Export this grade as a LUT…"
 msgstr "Esporta questo grading come LUT…"
 
-#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/keys.rs
 msgid "Export video"
 msgstr "Esporta video"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "Export video…"
-msgstr "Esporta video…"
-
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_queue.rs
 msgid "Export: {error}"
 msgstr "Esportazione: {error}"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Export: {percent}%"
+msgstr "Esportazione: {percent}%"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Export…"
+msgstr "Esporta…"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Exposure"
@@ -3738,6 +3810,10 @@ msgstr[1] "File sostituito, e altri {n} trovati nella stessa cartella"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "File replaced: the clips keep their place"
 msgstr "File sostituito: le clip restano al loro posto"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "File size"
+msgstr "Peso del file"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Fill"
@@ -4021,7 +4097,7 @@ msgstr "Inquadratura a {time}"
 msgid "Frame blending"
 msgstr "Fusione fotogrammi"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/time.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/time.rs
 msgid "Frame rate"
 msgstr "Frequenza fotogrammi"
 
@@ -4032,6 +4108,10 @@ msgstr "Dimensione fotogramma"
 #: crates/rveg-video/src/repair.rs
 msgid "Frames around"
 msgstr "Fotogrammi attorno"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Framing"
+msgstr "Inquadratura"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Free memory: {free} GB of {total} GB"
@@ -4125,7 +4205,7 @@ msgstr "GB"
 msgid "GOLDEN"
 msgstr "DORATO"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_queue.rs
 msgid "GPU"
 msgstr "GPU"
 
@@ -5125,6 +5205,10 @@ msgstr "Karaoke"
 msgid "Keep a part"
 msgstr "Conserva uno spezzone"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Keep exporting"
+msgstr "Continua l'esportazione"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Keep its size"
 msgstr "Mantieni la dimensione"
@@ -5649,6 +5733,10 @@ msgstr "Log"
 msgid "Log wheel ranges"
 msgstr "Intervalli delle ruote log"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Long for {size}: the picture will be small. A shorter part would look better."
+msgstr "Lungo per {size}: l'immagine sarà piccola. Una parte più breve renderebbe meglio."
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Look"
 msgstr "Aspetto"
@@ -5785,6 +5873,10 @@ msgstr "Intervallo di luminanza (a sinistra: i neri)"
 msgid "Lying flat"
 msgstr "Disteso"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "MB"
+msgstr "MB"
+
 #: crates/rveg-engine/src/runtime.rs
 msgid "MEDIA NOT FOUND"
 msgstr "MEDIA NON TROVATO"
@@ -5840,6 +5932,14 @@ msgstr "Rende una voce più acuta o più grave senza cambiarne la durata."
 #: crates/rveg-audio/src/fx.rs
 msgid "Makeup gain"
 msgstr "Gain di compensazione"
+
+#: crates/rustyveg-app/src/export_queue.rs
+msgid "Making it fit…"
+msgstr "Adattamento alla dimensione…"
+
+#: crates/rustyveg-app/src/export_queue.rs
+msgid "Making the GIF…"
+msgstr "Creazione della GIF…"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Making waves"
@@ -6089,7 +6189,7 @@ msgstr "Mixer (bus master)"
 msgid "Mixer: faders in dB (double-click: 0 dB; Ctrl: fine adjustment), meters, clipping indicator (click: reset)"
 msgstr "Mixer: fader in dB (doppio clic: 0 dB; Ctrl: regolazione fine), misuratori, indicatore di clipping (clic: azzera)"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_queue.rs
 msgid "Mixing audio…"
 msgstr "Mixaggio audio…"
 
@@ -6297,7 +6397,7 @@ msgstr "Colori tenui"
 msgid "My moves"
 msgstr "I miei movimenti"
 
-#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs
 msgid "My presets"
 msgstr "I miei preset"
 
@@ -6308,6 +6408,10 @@ msgstr "Le mie rampe"
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "My sounds"
 msgstr "I miei suoni"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "My {place} {n}"
+msgstr "Il mio {place} {n}"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Name"
@@ -6436,6 +6540,14 @@ msgstr "Visione notturna"
 #: crates/rveg-video/src/fx.rs
 msgid "Night vision goggles"
 msgstr "Visore notturno"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Nitro"
+msgstr "Nitro"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Nitro Basic, or a boosted server"
+msgstr "Nitro Basic o server potenziato"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
@@ -6644,6 +6756,14 @@ msgstr "Nessun risultato"
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Nothing is heard in it"
 msgstr "Non si sente nulla"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Nothing is lost, and half the size of a WAV"
+msgstr "Non si perde nulla, a metà del peso di un WAV"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Nothing is lost: to go on working on it"
+msgstr "Non si perde nulla: per continuare a lavorarci"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Nothing is selected."
@@ -7071,13 +7191,13 @@ msgstr "File di uscita"
 msgid "Output white"
 msgstr "Bianco in uscita"
 
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "Output: {hdr}, Rec.2020, 10-bit"
-msgstr "Uscita: {hdr}, Rec.2020, 10 bit"
-
 #: crates/rveg-video/src/cutout.rs
 msgid "Outside"
 msgstr "Esterno"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Over 3 minutes: YouTube will not take it as a Short."
+msgstr "Oltre 3 minuti: YouTube non lo accetterà come Short."
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Over how long the camera's motion is smoothed: longer is steadier, shorter follows the moves more closely"
@@ -7505,6 +7625,14 @@ msgstr "Velocità di riproduzione"
 msgid "Playback rate {value}%"
 msgstr "Velocità di riproduzione {value}%"
 
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Plays by itself, in a loop, without sound. For a few seconds."
+msgstr "Si avvia da sola, in loop, senza audio. Per pochi secondi."
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Plays everywhere"
+msgstr "Si legge ovunque"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Plop"
 msgstr "Plop"
@@ -7568,6 +7696,10 @@ msgstr "Copia portatile: apre la pagina della versione"
 #: crates/rveg-video/src/fx.rs
 msgid "Portrait retouch"
 msgstr "Ritocco ritratto"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Portrait: the largest in the feed of Instagram"
+msgstr "Ritratto: il più grande nel feed di Instagram"
 
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs
 msgid "Position"
@@ -8423,10 +8555,6 @@ msgstr "Regione di rendering: trascina qui, o in un'area vuota delle tracce"
 msgid "Render region: drag in the empty part of the tracks, the top strip, or Ctrl + Shift + drag over an event;"
 msgstr "Regione di rendering: trascina nella parte vuota delle tracce, nella striscia in alto, o Ctrl + Maiusc + trascina su un evento;"
 
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "Render region: {start} → {end}"
-msgstr "Regione di rendering: {start} → {end}"
-
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Render region: {start} → {end} ({length})  ·  Space: play it  ·  double-click in the top band to remove it"
 msgstr "Regione di rendering: {start} → {end} ({length})  ·  Spazio: riproducila  ·  doppio clic nella striscia in alto per rimuoverla"
@@ -8776,6 +8904,10 @@ msgid "Rustyveg — export {codec} ({output}): {width}×{height} at {fps} fps, {
 msgstr "Rustyveg — esportazione {codec} ({output}): {width}×{height} a {fps} fps, {length} s → {file}"
 
 #: crates/rustyveg-cli/src/main.rs
+msgid "Rustyveg — sound {codec}: {length} s → {file}"
+msgstr "Rustyveg — audio {codec}: {length} s → {file}"
+
+#: crates/rustyveg-cli/src/main.rs
 msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {samples} subframes"
 msgstr "Rustyveg — {kind}: {width}×{height} a {fps} fps, {frames} fotogrammi, {length} s, sfocatura di movimento {samples} sottofotogrammi"
 
@@ -8788,8 +8920,12 @@ msgid "SDR output"
 msgstr "Uscita SDR"
 
 #: crates/rustyveg-app/src/export_ui.rs
-msgid "SDR output: Rec.709"
-msgstr "Uscita SDR: Rec.709"
+msgid "SDR, Rec.709"
+msgstr "SDR, Rec.709"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "SDR, Rec.709 (the project is in HDR)"
+msgstr "SDR, Rec.709 (il progetto è in HDR)"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "SEPIA + SHAKE"
@@ -8867,7 +9003,7 @@ msgstr "Salva una versione (progetto_01, _02…)"
 msgid "Save as"
 msgstr "Salva con nome"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Save as preset…"
 msgstr "Salva come preset…"
 
@@ -9119,13 +9255,13 @@ msgstr "Seppia"
 msgid "Serial"
 msgstr "In serie"
 
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "Set in the project properties (Alt+Enter)."
-msgstr "Si imposta nelle proprietà del progetto (Alt+Invio)."
-
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Settings"
 msgstr "Impostazioni"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Settings you save here serve in every project."
+msgstr "Le impostazioni salvate qui servono in tutti i progetti."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Several"
@@ -9175,7 +9311,7 @@ msgstr "Scosse"
 msgid "Shaky text"
 msgstr "Testo tremante"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/layers_ui.rs crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Shape"
 msgstr "Forma"
 
@@ -9367,7 +9503,7 @@ msgstr "Sirena"
 msgid "Six-pointed star"
 msgstr "Stella a sei punte"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Size"
 msgstr "Dimensione"
 
@@ -9709,6 +9845,10 @@ msgstr "Effetti sonori"
 msgid "Sound effects library"
 msgstr "Libreria di effetti sonori"
 
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Sound only"
+msgstr "Solo audio"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Sound {n}"
 msgstr "Suono {n}"
@@ -9899,6 +10039,10 @@ msgstr "Riflettore"
 msgid "Spread"
 msgstr "Dispersione"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Square"
+msgstr "Quadrato"
+
 #: crates/rveg-video/src/generator.rs
 msgid "Square size"
 msgstr "Dimensione riquadri"
@@ -10050,6 +10194,10 @@ msgstr "Interrompi e torna al punto di inizio della riproduzione (Esc)"
 #: crates/rustyveg-app/src/fx_keys.rs
 msgid "Stop animating this setting"
 msgstr "Non animare più questa impostazione"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Stop exporting?"
+msgstr "Interrompere l'esportazione?"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Stop following"
@@ -10291,6 +10439,10 @@ msgstr "TESTO IN ALTO"
 msgid "TV wall"
 msgstr "Parete di televisori"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Take off the list"
+msgstr "Togli dall'elenco"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Take the selection out of its group"
 msgstr "Estrai la selezione dal suo gruppo"
@@ -10363,6 +10515,10 @@ msgstr "Il ritmo è due volte più veloce"
 msgid "The beat is twice as slow"
 msgstr "Il ritmo è due volte più lento"
 
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "The best picture that fits in the size allowed: 20 MB without a subscription."
+msgstr "La migliore immagine che sta nella dimensione consentita: 20 MB senza abbonamento."
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The blacks (white doesn't move)"
 msgstr "I neri (il bianco non si sposta)"
@@ -10426,6 +10582,10 @@ msgstr "L'effetto si vede solo dentro le finestre, o fuori se invertite. Sfocate
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "The file for “{name}”"
 msgstr "Il file di «{name}»"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The file never weighs more than this: the picture is made as good as it can be within it"
+msgstr "Il file non supera mai questo peso: l'immagine è la migliore possibile entro il limite"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The final image, all tracks included"
@@ -10523,6 +10683,10 @@ msgstr "Il media aperto, per guardarlo e tagliarlo"
 msgid "The midtones (black and white don't move)"
 msgstr "I mezzitoni (nero e bianco non si spostano)"
 
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "The mix of the project, without its picture."
+msgstr "Il mix del progetto, senza l'immagine."
+
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The move gets faster or slower to last as long as the clip"
 msgstr "Il movimento accelera o rallenta per durare quanto la clip"
@@ -10530,6 +10694,10 @@ msgstr "Il movimento accelera o rallenta per durare quanto la clip"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The move lasts as long as in the clip it comes from"
 msgstr "Il movimento dura quanto nella clip di origine"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "The movie as it is, in the format of your choice."
+msgstr "Il filmato così com'è, nel formato che preferisci."
 
 #: crates/rveg-video/src/transition.rs
 msgid "The new clip slides in"
@@ -10554,6 +10722,10 @@ msgstr "L'esterno della finestra"
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "The picture always fills the frame: a photo or a clip of other proportions is cropped. Otherwise, the move starts from the frame as it is, bars included."
 msgstr "L'immagine riempie sempre l'inquadratura: una foto o una clip di altre proporzioni viene ritagliata. Altrimenti il movimento parte dall'inquadratura così com'è, bande comprese."
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The picture covers everything: drag it above to choose what is kept"
+msgstr "L'immagine copre tutto: trascinarla in alto per scegliere cosa resta"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The picture grows as fast at the end as at the start. Otherwise, the size of the frame changes evenly, and a zoom in seems to speed up."
@@ -10607,6 +10779,10 @@ msgstr "L'anteprima del progetto (Esc, o un clic sulla timeline)"
 msgid "The ramp gets shorter or longer to last as long as the clip"
 msgstr "La rampa si accorcia o si allunga per durare quanto la clip"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The range of light of the project, for the screens that have it"
+msgstr "La gamma di luce del progetto, per gli schermi che ce l'hanno"
+
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The same keyframes, at the same times from the start of the clip"
 msgstr "Gli stessi fotogrammi chiave, agli stessi istanti dall’inizio della clip"
@@ -10643,6 +10819,10 @@ msgstr "La traccia selezionata, o quella della clip selezionata o della clip al 
 msgid "The shakes go, the intended moves (pans, travelling) stay, smoothed"
 msgstr "Le vibrazioni spariscono, i movimenti voluti (panoramiche, carrellate) restano, levigati"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The shape of the project"
+msgstr "La forma del progetto"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "The shots of “{name}” could not be found: {error}"
 msgstr "Impossibile trovare le inquadrature di «{name}»: {error}"
@@ -10650,6 +10830,10 @@ msgstr "Impossibile trovare le inquadrature di «{name}»: {error}"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The size that shows the whole source, keeping the place and the angle"
 msgstr "La dimensione che mostra tutta la sorgente, mantenendo posizione e angolo"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The sizes Discord allows"
+msgstr "Le dimensioni consentite da Discord"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
@@ -10701,6 +10885,10 @@ msgstr[1] "Il tempo varia: {n} battiti, seguiti uno per uno."
 msgid "The tracks beneath, or black"
 msgstr "Le tracce sottostanti, o nero"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The usual range, for every screen"
+msgstr "La gamma abituale, per tutti gli schermi"
+
 #: crates/rustyveg-app/src/pitch.rs
 msgid "The voice sings higher or lower and stays that of the same person, neither a mouse nor a giant. Drums and consonants keep their sound."
 msgstr "La voce sale o scende e resta quella della stessa persona, né topo né gigante. Percussioni e consonanti mantengono il loro suono."
@@ -10728,6 +10916,14 @@ msgstr "Di nuovo tutta l'immagine"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "The whole picture, after the tracks"
 msgstr "L'intera immagine, dopo le tracce"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The whole picture, over black"
+msgstr "L'immagine intera, su nero"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "The whole picture, over itself enlarged and blurred"
+msgstr "L'immagine intera, su se stessa ingrandita e sfocata"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/reframe.rs
 msgid "The whole source visible, with bars if needed"
@@ -10992,6 +11188,10 @@ msgstr "Tono"
 #: crates/rveg-video/src/stylize.rs
 msgid "Tone levels"
 msgstr "Livelli di tono"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Too long for {size}: export a shorter part, or allow a larger file."
+msgstr "Troppo lungo per {size}: esportare una parte più breve o consentire un file più grande."
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Too shaky to hide the edges at all times: they show now and then. Shorten the smoothing, or stop correcting the rotation."
@@ -11379,7 +11579,7 @@ msgstr "Immagine illeggibile: {error}"
 msgid "Unroll"
 msgstr "Srotolare"
 
-#: crates/rustyveg-app/src/autosave.rs crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/export_ui.rs crates/rveg-engine/src/document.rs
 msgid "Untitled"
 msgstr "Senza titolo"
 
@@ -11398,6 +11598,14 @@ msgstr "Aggiorna"
 #: crates/rustyveg-app/src/crash.rs
 msgid "Updating the graphics card driver often fixes this."
 msgstr "Aggiornare il driver della scheda video spesso risolve il problema."
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Upright, for the three of them. Shorts stop at 3 minutes."
+msgstr "In verticale, per tutti e tre. Gli Shorts arrivano a 3 minuti."
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Upright: TikTok, Shorts, Reels, stories"
+msgstr "Verticale: TikTok, Shorts, Reels, storie"
 
 #: crates/rveg-engine/src/speed.rs
 msgid "Ups and downs"
@@ -11499,6 +11707,10 @@ msgstr "Scia verticale"
 msgid "Vertically"
 msgstr "Verticalmente"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Very heavy at this length: draw a render region of a few seconds."
+msgstr "Molto pesante a questa durata: tracciare una regione di rendering di pochi secondi."
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Vibrance"
 msgstr "Vividezza"
@@ -11514,6 +11726,10 @@ msgstr "Effetti video, applicati dall'alto in basso. Un'impostazione animata si 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Video event"
 msgstr "Evento video"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "Video file"
+msgstr "File video"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Video files"
@@ -11847,13 +12063,9 @@ msgstr "Contorno bianco"
 msgid "Whole picture"
 msgstr "Immagine intera"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs
 msgid "Whole project"
 msgstr "Intero progetto"
-
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "Whole project ({length})"
-msgstr "Intero progetto ({length})"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Whole tracks"
@@ -11870,6 +12082,10 @@ msgstr "Whoosh"
 #: crates/rveg-audio/src/presets.rs
 msgid "Wide stereo"
 msgstr "Stereo ampio"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Wide: YouTube, televisions"
+msgstr "Largo: YouTube, televisori"
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/transition.rs
 msgid "Width"
@@ -12157,7 +12373,7 @@ msgstr "encoder chiuso"
 msgid "error: {error}"
 msgstr "errore: {error}"
 
-#: crates/rveg-engine/src/export.rs
+#: crates/rveg-media/src/convert.rs
 msgid "export canceled"
 msgstr "esportazione annullata"
 
@@ -12180,6 +12396,10 @@ msgstr "fps"
 #: crates/rveg-media/src/encode.rs
 msgid "frame of {got} instead of {expected}"
 msgstr "fotogramma di {got} invece di {expected}"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "free account"
+msgstr "account gratuito"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "grade.cube"
@@ -12353,6 +12573,10 @@ msgstr "non è un progetto Rustyveg (formato «{format}»)"
 msgid "not a WAV file (RIFF/WAVE header missing)"
 msgstr "non è un file WAV (intestazione RIFF/WAVE mancante)"
 
+#: crates/rveg-engine/src/export.rs
+msgid "nothing to encode"
+msgstr "niente da codificare"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "once drawn, the playhead is at its start and Space plays it to its end (“▶”); click elsewhere: normal playback"
 msgstr "una volta tracciata, l'indicatore di riproduzione è al suo inizio e Spazio la riproduce fino alla fine («▶»); clic altrove: riproduzione normale"
@@ -12457,13 +12681,25 @@ msgstr "file audio temporaneo: {error}"
 msgid "temporary folder: {error}"
 msgstr "cartella temporanea: {error}"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "the best that fits in the size below"
+msgstr "la migliore che sta nel peso qui sotto"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "the clip “{name}”"
 msgstr "clip «{name}»"
 
+#: crates/rveg-engine/src/export.rs crates/rveg-media/src/convert.rs
+msgid "the file could not be written ({error})"
+msgstr "impossibile scrivere il file ({error})"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "the first media file of a new project offers to match the project to it (size, frame rate)"
 msgstr "il primo file multimediale di un nuovo progetto propone di adattarvi il progetto (dimensione, frequenza fotogrammi)"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "the former limit"
+msgstr "il vecchio limite"
 
 #: crates/rustyveg-app/src/gpu.rs
 msgid "the graphics driver crashed while opening"
@@ -12481,7 +12717,7 @@ msgstr "bus master"
 msgid "the proxy could not be written ({error})"
 msgstr "impossibile scrivere il proxy ({error})"
 
-#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-cli/src/main.rs
+#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-cli/src/main.rs
 msgid "the render crashed"
 msgstr "il rendering si è bloccato"
 
@@ -12514,6 +12750,10 @@ msgstr "questa versione non ha un programma di installazione verificabile"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "to go on editing, large files"
 msgstr "per continuare il montaggio, file pesanti"
+
+#: crates/rveg-media/src/convert.rs
+msgid "too long for this size: export a shorter part, or allow a larger file"
+msgstr "troppo lungo per questa dimensione: esportare una parte più breve o consentire un file più grande"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "unexpected download address"
@@ -12574,10 +12814,14 @@ msgstr "formato WAV non supportato (codice {format}, {bits} bit)"
 #: crates/rustyveg-cli/src/main.rs
 msgid ""
 "usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n"
-"       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--from S] [--to S | --region]"
+"       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
 msgstr ""
 "uso: rustyveg-render [PROGETTO.rveg] [--out CARTELLA] [--video]\n"
-"     rustyveg-render [PROGETTO.rveg] --export FILM.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--from S] [--to S | --region]"
+"     rustyveg-render [PROGETTO.rveg] --export FILM.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
+
+#: crates/rustyveg-app/src/export_presets.rs
+msgid "very boosted server"
+msgstr "server molto potenziato"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "very high"
@@ -12598,6 +12842,10 @@ msgid "video: {frames} frame in {seconds} s ({fps} fps) → {file}"
 msgid_plural "video: {frames} frames in {seconds} s ({fps} fps) → {file}"
 msgstr[0] "video: {frames} fotogramma in {seconds} s ({fps} fps) → {file}"
 msgstr[1] "video: {frames} fotogrammi in {seconds} s ({fps} fps) → {file}"
+
+#: crates/rustyveg-app/src/export_queue.rs
+msgid "waiting"
+msgstr "in attesa"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "warning: media “{name}”: {error}"
@@ -12669,17 +12917,11 @@ msgid_plural "{done} / {n} frames"
 msgstr[0] "{done} / {n} fotogramma"
 msgstr[1] "{done} / {n} fotogrammi"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_queue.rs
 msgid "{done} / {total} frame"
 msgid_plural "{done} / {total} frames"
 msgstr[0] "{done} / {total} fotogramma"
 msgstr[1] "{done} / {total} fotogrammi"
-
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "{done} / {total} frame — about {secs} s left"
-msgid_plural "{done} / {total} frames — about {secs} s left"
-msgstr[0] "{done} / {total} fotogramma — circa {secs} s rimanenti"
-msgstr[1] "{done} / {total} fotogrammi — circa {secs} s rimanenti"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "{done}/{total} frames ({percent}%)"
@@ -12731,6 +12973,10 @@ msgstr "{frames} fotogrammi renderizzati in {seconds} s ({fps} fps, {renders} re
 msgid "{hdr} · scale in cd/m²"
 msgstr "{hdr} · scala in cd/m²"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{hdr}, Rec.2020, 10-bit"
+msgstr "{hdr}, Rec.2020, 10 bit"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "{input}% → {output}%"
 msgstr "{input}% → {output}%"
@@ -12738,6 +12984,10 @@ msgstr "{input}% → {output}%"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "{input}% → ×{gain}"
 msgstr "{input}% → ×{gain}"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{kbps} kb/s"
+msgstr "{kbps} kb/s"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "{label}: {n} clip ({failed} without image), difference {before} → {after}."
@@ -12759,6 +13009,10 @@ msgstr "{layout}  (predefinito)"
 msgid "{maker} graphics card"
 msgstr "scheda grafica {maker}"
 
+#: crates/rustyveg-app/src/export_queue.rs
+msgid "{m} min {s} s"
+msgstr "{m} min {s} s"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{name} (bypassed)"
 msgstr "{name} (bypass)"
@@ -12770,6 +13024,10 @@ msgstr "{name} (non installato)"
 #: crates/rustyveg-app/src/gpu.rs
 msgid "{name} (software rendering)"
 msgstr "{name} (rendering software)"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{name} (will be replaced)"
+msgstr "{name} (sarà sostituito)"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{name} — new track"
@@ -12870,6 +13128,12 @@ msgid "{n} event selected"
 msgid_plural "{n} events selected"
 msgstr[0] "{n} evento selezionato"
 msgstr[1] "{n} eventi selezionati"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{n} export is not finished: closing Rustyveg gives it up."
+msgid_plural "{n} exports are not finished: closing Rustyveg gives them up."
+msgstr[0] "{n} esportazione non è terminata: chiudendo Rustyveg viene abbandonata."
+msgstr[1] "{n} esportazioni non sono terminate: chiudendo Rustyveg vengono abbandonate."
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} file not found"
@@ -12991,7 +13255,7 @@ msgid_plural "{n} points: {time}"
 msgstr[0] "{n} punto: {time}"
 msgstr[1] "{n} punti: {time}"
 
-#: crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/sound_library.rs
 msgid "{n} s"
 msgstr "{n} s"
 
@@ -13073,6 +13337,16 @@ msgid_plural "{n} transitions deleted: cuts again"
 msgstr[0] "{n} transizione eliminata: di nuovo un taglio netto"
 msgstr[1] "{n} transizioni eliminate: di nuovo tagli netti"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{n} waiting"
+msgid_plural "{n} waiting"
+msgstr[0] "{n} in attesa"
+msgstr[1] "{n} in attesa"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{picture} · {fps} fps · {size} in {secs} s"
+msgstr "{picture} · {fps} fps · {size} in {secs} s"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{plugin} (unknown, ignored)"
 msgstr "{plugin} (sconosciuto, ignorato)"
@@ -13080,6 +13354,30 @@ msgstr "{plugin} (sconosciuto, ignorato)"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "{point} of “{name}”: drag it. Double-click: back to its place"
 msgstr "{point} di «{name}»: trascina per spostare. Doppio clic: torna al suo posto"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{rate} Hz, 24-bit: nothing is lost"
+msgstr "{rate} Hz, 24 bit: non si perde nulla"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{rate} Hz, {kbps} kb/s"
+msgstr "{rate} Hz, {kbps} kb/s"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{size} MB"
+msgstr "{size} MB"
+
+#: crates/rustyveg-cli/src/main.rs
+msgid "{size} MB in {seconds} s → {file}"
+msgstr "{size} MB in {seconds} s → {file}"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{size} in {secs} s"
+msgstr "{size} in {secs} s"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "{start} → {end}"
+msgstr "{start} → {end}"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "{status}   ·   Audio: {device}"
@@ -13109,6 +13407,10 @@ msgstr "{value}% a destra"
 msgid "{volume} dB   pan {pan}"
 msgstr "{volume} dB   pan {pan}"
 
+#: crates/rustyveg-app/src/export_queue.rs
+msgid "{what} — about {time} left"
+msgstr "{what} — ancora ~{time}"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{what}: {values}"
 msgstr "{what}: {values}"
@@ -13116,10 +13418,6 @@ msgstr "{what}: {values}"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "{what}: {value} dB (double-click: 0 dB; Ctrl: fine adjustment)"
 msgstr "{what}: {value} dB (doppio clic: 0 dB; Ctrl: regolazione fine)"
-
-#: crates/rustyveg-app/src/export_ui.rs
-msgid "{width}×{height} at {fps} fps · {length} · audio {rate} Hz"
-msgstr "{width}×{height} a {fps} fps · {length} · audio {rate} Hz"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "{width}×{height} · {fps} fps · frame {frame}{state} · {ms} ms/frame ({engine})"
@@ -13545,6 +13843,21 @@ msgctxt "file name"
 msgid "project"
 msgstr "progetto"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "framing"
+msgid "Black bars"
+msgstr "Bande nere"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "framing"
+msgid "Blurred edges"
+msgstr "Bordi sfocati"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "framing"
+msgid "Fill"
+msgstr "Riempi"
+
 #: crates/rustyveg-app/src/keys.rs
 msgctxt "key"
 msgid "Alt"
@@ -13695,6 +14008,11 @@ msgctxt "ripple editing"
 msgid "Off"
 msgstr "Disattivata"
 
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "shape"
+msgid "Original"
+msgstr "Originale"
+
 #: crates/rustyveg-app/src/app.rs
 msgctxt "shuttle"
 msgid "forward"
@@ -13704,6 +14022,11 @@ msgstr "avanti"
 msgctxt "shuttle"
 msgid "reverse"
 msgstr "indietro"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgctxt "size"
+msgid "Automatic"
+msgstr "Automatico"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgctxt "sounds"

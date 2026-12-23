@@ -34,13 +34,14 @@ use rveg_video::{Bars, CropRect, Fit, Frame, Placing, Rgba, Transition};
 /// Frame for the screen and, in HDR, its signal (see [`crate::preview`]).
 pub type Picture = (egui::ColorImage, Option<egui::ColorImage>);
 
-/// Size of an upload buffer (bytes): a larger frame is sent in several chunks.
+/// Size of an upload buffer (bytes): the sources of a frame follow one another in it, and what does
+/// not fit goes on in another.
 const STAGING: u64 = 16 << 20;
 /// Upload buffers kept for the following frames.
-const STAGING_KEPT: usize = 24;
+const STAGING_KEPT: usize = 16;
 
-/// Video memory of the frames computed at the same time (bytes).
-const BUDGET: u64 = 768 << 20;
+/// Memory of the frames computed at the same time, with their uploads (bytes).
+const BUDGET: u64 = 1 << 30;
 /// Memory kept in reserve for the following frames (bytes).
 const POOL_BYTES: u64 = 512 << 20;
 
@@ -450,7 +451,7 @@ impl Gpu {
         // Identical sources (motion blur of a still image, same frame of the video)
         // are uploaded only once.
         let (sources, frames) = Sources::find(&node);
-        let need = sources.peak;
+        let need = sources.peak + frames.iter().map(Source::bytes).sum::<u64>().next_multiple_of(STAGING);
         let (lock, cv) = &self.slots;
         {
             let mut used = lock.lock().expect("GPU memory slots");
@@ -461,7 +462,7 @@ impl Gpu {
         }
         let oom = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let mut x = Exec { gpu: self, enc: self.encoder(), dead: Vec::new(), staged: Vec::new(), sources, below: Vec::new() };
+        let mut x = Exec { gpu: self, enc: self.encoder(), dead: Vec::new(), staged: Vec::new(), filled: 0, sources, below: Vec::new() };
         let mut sent = Ok(());
         for (i, frame) in frames.into_iter().enumerate() {
             match x.send(frame) {
@@ -554,6 +555,14 @@ impl Source<'_> {
         }
     }
 
+    /// What is sent to the graphics card.
+    fn bytes(&self) -> u64 {
+        match self {
+            Source::Frame(f) => image_bytes(f.width(), f.height()),
+            Source::Planes(p) => p.data().len() as u64,
+        }
+    }
+
     fn same(&self, other: &Source) -> bool {
         match (self, other) {
             (Source::Frame(a), Source::Frame(b)) => same(a, b),
@@ -569,6 +578,9 @@ impl Source<'_> {
 fn same(a: &Frame, b: &Frame) -> bool {
     if a.size() != b.size() {
         return false;
+    }
+    if a.shared().0 == b.shared().0 {
+        return true;
     }
     let (pa, pb) = (a.pixels(), b.pixels());
     let step = (pa.len() / 97).max(1);
@@ -691,6 +703,8 @@ struct Exec<'g> {
     dead: Vec<wgpu::Buffer>,
     /// Upload buffers used by the commands being recorded.
     staged: Vec<wgpu::Buffer>,
+    /// Bytes used in the last of them.
+    filled: u64,
     sources: Sources,
     /// The picture beneath the layer being computed, one per stack entered (blend modes, light
     /// wrap).
@@ -755,35 +769,47 @@ impl Exec<'_> {
             Source::Frame(f) => f,
             Source::Planes(p) => {
                 let raw = self.gpu.take((p.data().len() as u64).next_multiple_of(4).max(16));
-                for (k, part) in p.data().chunks(STAGING as usize).enumerate() {
+                let (data, mut done) = (p.data(), 0);
+                while done < data.len() {
+                    let (staging, at, len) = self.stage((data.len() - done) as u64);
                     // Copies go by 4 bytes: the last word may be only partly written.
-                    let n = (part.len() as u64).next_multiple_of(4);
-                    let staging = self.gpu.upload_buffer();
-                    staging.get_mapped_range_mut(..n).map_err(|e| e.to_string())?.slice(..part.len()).copy_from_slice(part);
-                    staging.unmap();
-                    self.enc.copy_buffer_to_buffer(&staging, 0, &raw, k as u64 * STAGING, n);
-                    self.staged.push(staging);
+                    let (part, n) = (&data[done..done + len as usize], len.next_multiple_of(4));
+                    staging.get_mapped_range_mut(at..at + n).map_err(|e| e.to_string())?.slice(..part.len()).copy_from_slice(part);
+                    self.enc.copy_buffer_to_buffer(&staging, at, &raw, done as u64, n);
+                    done += part.len();
                 }
                 self.samples(&self.gpu.yuv_in, &raw, &buf, &p.params(), (w, h));
                 self.dead.push(raw);
                 return Ok(buf);
             }
         };
-        const PIXELS: usize = STAGING as usize / 16;
-        for (k, px) in frame.pixels().chunks(PIXELS).enumerate() {
-            let n = px.len() as u64 * 16;
-            let staging = self.gpu.upload_buffer();
-            write_pixels(staging.get_mapped_range_mut(..n).map_err(|e| e.to_string())?.slice(..), px);
-            staging.unmap();
-            self.enc.copy_buffer_to_buffer(&staging, 0, &buf, k as u64 * STAGING, n);
-            self.staged.push(staging);
+        let (pixels, mut done) = (frame.pixels(), 0);
+        while done < pixels.len() {
+            let (staging, at, n) = self.stage((pixels.len() - done) as u64 * 16);
+            let part = &pixels[done..done + n as usize / 16];
+            write_pixels(staging.get_mapped_range_mut(at..at + n).map_err(|e| e.to_string())?.slice(..), part);
+            self.enc.copy_buffer_to_buffer(&staging, at, &buf, done as u64 * 16, n);
+            done += part.len();
         }
         Ok(buf)
+    }
+
+    /// Room in an upload buffer for the first of `left` bytes: where it is, and how many go there (a
+    /// multiple of 16, or all of them).
+    fn stage(&mut self, left: u64) -> (wgpu::Buffer, u64, u64) {
+        if self.staged.is_empty() || STAGING - self.filled < left.min(1 << 20) {
+            self.staged.push(self.gpu.upload_buffer());
+            self.filled = 0;
+        }
+        let (at, n) = (self.filled, left.min(STAGING - self.filled));
+        self.filled += n.next_multiple_of(16);
+        (self.staged[self.staged.len() - 1].clone(), at, n)
     }
 
     /// Submits the recorded commands; dead frames go back to the reserve.
     fn submit(&mut self) -> wgpu::SubmissionIndex {
         let enc = std::mem::replace(&mut self.enc, self.gpu.encoder());
+        self.staged.iter().for_each(wgpu::Buffer::unmap);
         let index = self.gpu.queue.submit([enc.finish()]);
         self.gpu.give(self.dead.drain(..));
         // Upload buffers return to the reserve once the GPU has read them.
@@ -1778,15 +1804,24 @@ impl Shared {
         }
     }
 
-    /// Frame `index` of the timeline at full quality, as an encoder takes it: on the GPU if possible,
-    /// otherwise on the CPU.
-    pub fn render_coded(&self, project: &Project, rt: &Runtime, index: i64, coding: &Coding) -> Vec<u8> {
+    /// The graph made by `plan`, as an encoder takes it: on the GPU if possible, otherwise on the CPU.
+    pub fn render_coded(&self, plan: &dyn Fn() -> Node, coding: &Coding) -> Vec<u8> {
         if let Some(g) = self.get()
-            && let Ok(data) = g.render_coded(plan_frame(project, rt, index, Quality::FULL), coding)
+            && let Ok(data) = g.render_coded(plan(), coding)
         {
             return data;
         }
-        coding.code(&rveg_engine::render_frame(project, rt, index, Quality::FULL))
+        coding.code(&rveg_engine::run(plan()))
+    }
+
+    /// The graph made by `plan`, for the screen.
+    pub fn picture(&self, plan: &dyn Fn() -> Node, hdr: Option<&Hdr>) -> egui::ColorImage {
+        if let Some(g) = self.get()
+            && let Ok((picture, _)) = g.render_display(plan(), hdr)
+        {
+            return picture;
+        }
+        crate::preview::display_image(&rveg_engine::run(plan()), hdr)
     }
 
     /// Frame `index` ready for the editor screen (see [`crate::preview`]).
@@ -2733,6 +2768,22 @@ mod tests {
         let (cpu, gpu) = (run(plan_frame(&p, &rt, 20, Quality::FULL)), g.render(plan_frame(&p, &rt, 20, Quality::FULL)).unwrap());
         let (mean, max) = diff(&cpu, &gpu);
         assert!(mean <= TIGHT.0 && max <= TIGHT.1, "motion blur: {mean} {max}");
+    }
+
+    #[test]
+    fn exports_of_another_size_and_shape_match_the_cpu() {
+        use rveg_engine::order::{Framing, Order, Shape};
+        let Some(g) = gpu() else { return };
+        // 640 × 360: titles, transitions, a video wall… made at 1.5 times, and at less than half.
+        let p = rveg_engine::demo::build();
+        let rt = Runtime::for_project(&p);
+        for (shape, framing, lines, t) in [(Shape::Project, Framing::Blur, 540, 1.0), (Shape::Tall, Framing::Blur, 270, 4.0), (Shape::Tall, Framing::Fill, 360, 6.5), (Shape::Square, Framing::Black, 150, 9.2)] {
+            let order = Order { shape, framing, at: 0.3, ..Order::default() };
+            let (cpu, gpu) = (run(order.glimpse(&p, &rt, s(t), lines)), g.render(order.glimpse(&p, &rt, s(t), lines)).unwrap());
+            assert_eq!(cpu.size(), gpu.size());
+            let (mean, max) = diff(&cpu, &gpu);
+            assert!(mean <= 1e-3 && max <= 0.06, "{shape:?} {framing:?} {lines}: {mean} {max}");
+        }
     }
 
     #[test]

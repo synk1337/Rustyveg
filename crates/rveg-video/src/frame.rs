@@ -4,6 +4,8 @@
 //! on transparent edges. Values are in the source's gamma space (like Vegas's 8-bit mode); a
 //! linear/ACES pipeline is planned (see ARCHITECTURE.md).
 
+use std::sync::Arc;
+
 use std::ops::{Add, Mul};
 
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
@@ -83,12 +85,13 @@ impl Mul<f32> for Rgba {
     }
 }
 
-/// Frame of `width × height` pixels, stored row by row.
+/// Frame of `width × height` pixels, stored row by row. A clone shares them, until one of the two
+/// is changed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
     width: u32,
     height: u32,
-    pixels: Vec<Rgba>,
+    pixels: Arc<Vec<Rgba>>,
 }
 
 impl Frame {
@@ -98,13 +101,13 @@ impl Frame {
     }
 
     pub fn filled(width: u32, height: u32, color: Rgba) -> Frame {
-        Frame { width, height, pixels: vec![color; width as usize * height as usize] }
+        Frame { width, height, pixels: vec![color; width as usize * height as usize].into() }
     }
 
     /// Frame made of these pixels, row by row.
     pub fn from_pixels(width: u32, height: u32, pixels: Vec<Rgba>) -> Frame {
         assert_eq!(pixels.len(), width as usize * height as usize, "number of pixels");
-        Frame { width, height, pixels }
+        Frame { width, height, pixels: Arc::new(pixels) }
     }
 
     /// Frame computed pixel by pixel: `f(x, y)`.
@@ -115,7 +118,7 @@ impl Frame {
                 pixels.push(f(x, y));
             }
         }
-        Frame { width, height, pixels }
+        Frame { width, height, pixels: Arc::new(pixels) }
     }
 
     /// Frame from 8-bit RGBA pixels with "straight" alpha (decoder output, PNG…).
@@ -129,7 +132,7 @@ impl Frame {
                 Rgba { r: p[0] as f32 * k, g: p[1] as f32 * k, b: p[2] as f32 * k, a }
             })
             .collect();
-        Frame { width, height, pixels }
+        Frame { width, height, pixels: Arc::new(pixels) }
     }
 
     /// Frame from 16-bit little-endian RGBA pixels (`rgba64le`) with "straight" alpha.
@@ -143,7 +146,7 @@ impl Frame {
                 Rgba { r: v(p, 0) * a, g: v(p, 1) * a, b: v(p, 2) * a, a }
             })
             .collect();
-        Frame { width, height, pixels }
+        Frame { width, height, pixels: Arc::new(pixels) }
     }
 
     /// Opaque frame from 10-bit RGB pixels packed in 32 bits (`x2rgb10le`: 2 unused bits, then 10-bit
@@ -158,7 +161,7 @@ impl Frame {
                 Rgba { r: ((w >> 20) & 0x3ff) as f32 * k, g: ((w >> 10) & 0x3ff) as f32 * k, b: (w & 0x3ff) as f32 * k, a: 1.0 }
             })
             .collect();
-        Frame { width, height, pixels }
+        Frame { width, height, pixels: Arc::new(pixels) }
     }
 
     pub fn width(&self) -> u32 {
@@ -178,7 +181,12 @@ impl Frame {
     }
 
     pub fn pixels_mut(&mut self) -> &mut [Rgba] {
-        &mut self.pixels
+        Arc::make_mut(&mut self.pixels).as_mut_slice()
+    }
+
+    /// Where the pixels are, and how many frames share them.
+    pub fn shared(&self) -> (usize, usize) {
+        (Arc::as_ptr(&self.pixels) as usize, Arc::strong_count(&self.pixels))
     }
 
     #[inline]
@@ -189,7 +197,7 @@ impl Frame {
     #[inline]
     pub fn set(&mut self, x: u32, y: u32, c: Rgba) {
         let w = self.width as usize;
-        self.pixels[y as usize * w + x as usize] = c;
+        self.pixels_mut()[y as usize * w + x as usize] = c;
     }
 
     /// Pixel, or transparent outside the frame.
@@ -248,14 +256,14 @@ impl Frame {
 
     /// Applies `f` to every pixel.
     pub fn map_in_place(&mut self, f: impl Fn(Rgba) -> Rgba) {
-        for p in &mut self.pixels {
+        for p in self.pixels_mut() {
             *p = f(*p);
         }
     }
 
     /// Applies `f` to the **straight** color of every non-transparent pixel (color effects).
     pub fn map_straight(&mut self, f: impl Fn([f32; 3]) -> [f32; 3]) {
-        for p in &mut self.pixels {
+        for p in self.pixels_mut() {
             if p.a > 1e-6 {
                 *p = Rgba::from_straight(f(p.straight()), p.a);
             }
@@ -265,8 +273,8 @@ impl Frame {
     /// Linear blend of two frames of the same size.
     pub fn lerp(&self, other: &Frame, t: f32) -> Frame {
         assert_eq!(self.size(), other.size(), "different sizes");
-        let pixels = self.pixels.iter().zip(&other.pixels).map(|(a, b)| a.lerp(*b, t)).collect();
-        Frame { width: self.width, height: self.height, pixels }
+        let pixels = self.pixels.iter().zip(other.pixels()).map(|(a, b)| a.lerp(*b, t)).collect();
+        Frame { width: self.width, height: self.height, pixels: Arc::new(pixels) }
     }
 
     /// Area-average reduction (thumbnails, contact sheets).
@@ -308,7 +316,7 @@ impl Frame {
     pub fn to_rgb8(&self, background: Rgba) -> Vec<u8> {
         let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
         let mut out = Vec::with_capacity(self.pixels.len() * 3);
-        for p in &self.pixels {
+        for p in self.pixels() {
             let c = p.over(background);
             out.extend_from_slice(&[q(c.r), q(c.g), q(c.b)]);
         }
@@ -319,7 +327,7 @@ impl Frame {
     pub fn to_rgb16(&self, background: Rgba) -> Vec<u8> {
         let q = |v: f32| ((v.clamp(0.0, 1.0) * 65535.0 + 0.5) as u16).to_le_bytes();
         let mut out = Vec::with_capacity(self.pixels.len() * 6);
-        for p in &self.pixels {
+        for p in self.pixels() {
             let c = p.over(background);
             for v in [c.r, c.g, c.b] {
                 out.extend_from_slice(&q(v));

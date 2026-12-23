@@ -44,6 +44,11 @@ pub trait VideoSource: Debug + Send + Sync {
         let _ = size;
         self.size()
     }
+    /// It has no pixels of its own: [`VideoSource::frame_for`] draws it at any size, larger than its
+    /// own too.
+    fn any_size(&self) -> bool {
+        false
+    }
     /// Size of the light copy of this video (a proxy), if it has one: any of its frames is read in
     /// no time.
     fn copy_size(&self) -> Option<(u32, u32)> {
@@ -76,6 +81,12 @@ pub struct SolidColor {
 impl VideoSource for SolidColor {
     fn is_still(&self) -> bool {
         true
+    }
+    fn any_size(&self) -> bool {
+        true
+    }
+    fn frame_for(&self, _: i64, (width, height): (u32, u32), _: bool) -> Frame {
+        Frame::filled(width, height, self.color)
     }
     fn size(&self) -> (u32, u32) {
         (self.width, self.height)

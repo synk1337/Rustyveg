@@ -575,6 +575,8 @@ pub struct App {
     autosaves: Autosaves,
     pending: Option<Pending>,
     allow_close: bool,
+    /// What was to close the editor while there are exports: asked about.
+    leaving: Option<Pending>,
     fit: bool,
     loop_playback: bool,
     /// Playback started inside the render region: looping repeats it (started outside, it plays
@@ -717,13 +719,14 @@ impl App {
             color: ColorPanel::new(),
             scopes: Scopes::new(),
             gallery: Gallery::new(&cc.egui_ctx, std::env::var_os("RUSTYVEG_CAPTURE").is_none()),
-            export: ExportDialog::new(gpu.clone(), updater.prefs().export),
+            export: ExportDialog::new(gpu.clone(), &updater.prefs().export),
             updater,
             quality: QualityMode::Preview,
             gpu: gpu.clone(),
             autosaves,
             pending: None,
             allow_close: false,
+            leaving: None,
             fit: true,
             loop_playback: false,
             loop_region: false,
@@ -1229,6 +1232,7 @@ impl App {
         (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options) = (tool, mode, reframe, moves);
         self.st.ramps_follow = ramps_follow;
         self.match_offer = None;
+        self.export.forget_file();
         self.regions.clear();
         self.settled_region = self.st.region;
         self.fit = true;
@@ -1240,6 +1244,10 @@ impl App {
 
     /// Runs an action that closes the current project (after confirmation if needed).
     fn run(&mut self, action: Pending, ctx: &egui::Context) {
+        if matches!(action, Pending::Quit | Pending::Update(_)) && self.export.is_running() {
+            self.leaving = Some(action);
+            return;
+        }
         match action {
             Pending::New { properties } => {
                 self.replace_document(Document::new(Project::new(Default::default())));
@@ -1686,7 +1694,7 @@ impl App {
                     self.autosaves.browse(self.st.doc.path.as_deref());
                 }
                 ui.separator();
-                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export video…"), Cmd::Export), (tr!("Export subtitles…"), Cmd::ExportSubtitles)] {
+                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export…"), Cmd::Export), (tr!("Export subtitles…"), Cmd::ExportSubtitles)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2157,13 +2165,43 @@ impl App {
         self.st.status = tr!("Project set to {width}×{height} at {fps} fps, like “{name}”", width = offer.width, height = offer.height, fps = fps_label(rate), name = offer.name);
     }
 
+    /// The editor is about to close, and exports are not finished.
+    fn leaving_dialog(&mut self, ctx: &egui::Context) {
+        if self.leaving.is_none() {
+            return;
+        }
+        let left = self.export.queue.left();
+        // The last one has just ended: nothing holds it back any more.
+        let mut choice = (left == 0).then_some(true);
+        egui::Modal::new(egui::Id::unique("exports left?")).show(ctx, |ui| {
+            ui.set_width(400.0);
+            theme::title(ui, icons::EXPORT, tr!("Stop exporting?"), "");
+            ui.label(trn!("{n} export is not finished: closing Rustyveg gives it up.", "{n} exports are not finished: closing Rustyveg gives them up.", left));
+            theme::buttons(ui, |ui| {
+                if theme::main_button(ui, true, tr!("Keep exporting")).clicked() {
+                    choice = Some(false);
+                }
+                if theme::other_button(ui, tr!("Close anyway")).clicked() {
+                    choice = Some(true);
+                }
+            });
+        });
+        if let Some(leave) = choice {
+            let action = self.leaving.take();
+            if leave && let Some(action) = action {
+                self.export.queue.stop();
+                self.run(action, ctx);
+            }
+        }
+    }
+
     fn close_dialog(&mut self, ctx: &egui::Context) {
         let Some(_) = &self.pending else { return };
         let mut choice = None;
         egui::Modal::new(egui::Id::unique("enregistrer?")).show(ctx, |ui| {
             ui.set_width(380.0);
             theme::title(ui, icons::WARNING, tr!("Save changes?"), "");
-            ui.label(tr!("“{name}” has been modified.", name = self.st.doc.title()));
+            ui.label(tr!("“{name}” has been modified.", name = self.st.doc.title().trim_end_matches(" *")));
             theme::buttons(ui, |ui| {
                 if theme::main_button(ui, true, tr!("Save")).clicked() {
                     choice = Some(0);
@@ -2305,10 +2343,10 @@ impl eframe::App for App {
         let _frame_done = crate::crash::frame();
         let ctx = ui.ctx().clone();
 
-        // Window closing: ask whether to save.
-        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && self.st.doc.is_dirty() {
+        // Window closing: ask whether to save, and about the exports that are not finished.
+        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && (self.st.doc.is_dirty() || self.export.is_running()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.pending = Some(Pending::Quit);
+            self.request(Pending::Quit, &ctx);
         }
         // Files dragged from Explorer: their ghost on the timeline while hovering;
         // dropped on the tracks, they are placed there (elsewhere, they join the project's media).
@@ -2324,7 +2362,7 @@ impl eframe::App for App {
         if let Some(paths) = self.st.import.take() {
             self.import_files(paths, &ctx, None);
         }
-        if self.pending.is_none() && self.match_offer.is_none() && !self.autosaves.asking() {
+        if self.pending.is_none() && self.leaving.is_none() && self.match_offer.is_none() && !self.autosaves.asking() {
             if self.viewer.keys(&ctx, &mut self.st) {
                 // Its J, K and L are not the project's.
                 self.slow_shuttle = false;
@@ -2382,6 +2420,7 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 theme::line(ui, theme::note(&self.st.status));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    self.export.progress(ui);
                     let n = self.st.doc.history.len();
                     ui.label(theme::note(trn!("{n} history step", "{n} history steps", n)));
                     ui.separator();
@@ -2478,9 +2517,6 @@ impl eframe::App for App {
             self.st.compare_ref = None;
         }
         self.export.show(&ctx, &mut self.st, || (project.clone(), rt.clone()));
-        if let Some(chosen) = self.export.changed.take() {
-            self.updater.set_export(chosen);
-        }
         if self.playback.is_playing() {
             self.playback.update(project.clone(), rt.clone());
         }
@@ -2566,6 +2602,7 @@ impl eframe::App for App {
         self.help_window(&ctx);
         self.goto_window(&ctx);
         self.close_dialog(&ctx);
+        self.leaving_dialog(&ctx);
         self.match_dialog(&ctx);
         self.autosave_windows(&ctx);
         if let Some(update::Action::Install(setup)) = self.updater.show(&ctx) {

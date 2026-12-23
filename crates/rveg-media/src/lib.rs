@@ -8,6 +8,7 @@
 
 mod audio;
 pub mod cards;
+pub mod convert;
 mod encode;
 mod jpeg;
 mod probe;
@@ -25,7 +26,7 @@ use rveg_video::VideoSource;
 
 pub use audio::{Sound, heard, likely_sounds};
 pub use cards::Device;
-pub use encode::{EncodeOptions, Encoder, Mix, NO_HDR_H264, VideoCodec};
+pub use encode::{EncodeOptions, Encoder, Mix, NO_HDR_H264, VideoCodec, even};
 pub use probe::{AudioInfo, MediaInfo, VideoInfo, probe};
 pub use proxy::Proxy;
 pub use shots::find_shots;
@@ -522,6 +523,24 @@ mod tests {
         let found: Vec<_> = sounds.iter().map(|s| (s.name.as_str(), s.aside)).collect();
         assert_eq!(found, [("ENG", None), ("FRE", Some(rveg_audio::Aside::Language))]);
         assert_eq!(likely_sounds(&path, &probe(&path).unwrap().audio).len(), 1);
+    }
+
+    #[test]
+    fn photos_are_read_no_larger_than_needed() {
+        let Some(d) = dir() else { return };
+        let file = d.join("photo.png");
+        ffmpeg(&["-f", "lavfi", "-i", "testsrc2=s=480x320", "-frames:v", "1", file.to_str().unwrap()]);
+        let photo = open(&file, 48_000, 2, FrameRate::FPS_30).unwrap().video.unwrap();
+        let whole = photo.frame(0);
+        // Twice, four and eight times smaller, never under what is asked.
+        for (asked, given) in [((480, 320), (480, 320)), ((241, 100), (480, 320)), ((240, 160), (240, 160)), ((100, 70), (120, 80)), ((8, 8), (60, 40)), ((900, 600), (480, 320))] {
+            assert_eq!((photo.read_size(asked), photo.frame_for(0, asked, false).size()), (given, given), "{asked:?}");
+        }
+        let small = photo.frame_for(0, (120, 80), false);
+        assert!(small == whole.downscale(120, 80));
+        // The same pixels each time, not a copy.
+        assert_eq!(small.shared().0, photo.frame_for(9, (120, 80), false).shared().0);
+        assert_eq!(whole.shared().0, photo.frame(3).shared().0);
     }
 
     #[test]

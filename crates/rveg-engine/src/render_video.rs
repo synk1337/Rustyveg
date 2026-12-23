@@ -54,8 +54,11 @@ pub struct Reading {
 /// Render quality: full for export, reduced for preview.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Quality {
-        /// Resolution relative to the project's (1 = full, 0.5 = half…).
+    /// Resolution relative to the project's (1 = full, 0.5 = half, 2 = twice…).
     pub scale: f32,
+    /// The sources are read as finely as the result needs, whatever the scale; otherwise a scale
+    /// under 1 reduces them first, which is faster but softens a clip that is zoomed in.
+    pub whole: bool,
     pub motion_blur: bool,
         /// Color grades applied (otherwise: only the interpretation of the sources).
     pub grades: bool,
@@ -76,11 +79,11 @@ pub enum GradeSlot {
 }
 
 impl Quality {
-    pub const FULL: Quality = Quality { scale: 1.0, motion_blur: true, grades: true, compare: None, mask_view: None, copies: Copies::Never };
+    pub const FULL: Quality = Quality { scale: 1.0, whole: true, motion_blur: true, grades: true, compare: None, mask_view: None, copies: Copies::Never };
 
         /// Preview: reduced resolution, no motion blur.
     pub fn preview(scale: f32) -> Quality {
-        Quality { scale: scale.clamp(0.05, 1.0), motion_blur: false, grades: true, compare: None, mask_view: None, copies: Copies::Never }
+        Quality { scale: scale.clamp(0.05, 1.0), whole: false, motion_blur: false, grades: true, compare: None, mask_view: None, copies: Copies::Never }
     }
 }
 
@@ -157,6 +160,49 @@ impl From<Picture> for Node {
 impl Node {
     fn boxed(self) -> Box<Node> {
         Box::new(self)
+    }
+
+    /// Memory taken by the pictures of the graph (bytes): each counts once, and not at all when it is
+    /// kept elsewhere anyway, as a photo is.
+    pub fn weight(&self) -> usize {
+        // Where it is, how many hold it beside the graph, its size.
+        let mut pictures: Vec<(usize, usize, usize)> = Vec::new();
+        self.each_source(&mut |node| {
+            let (at, holders, bytes) = match node {
+                Node::Image(f) => (f.shared().0, f.shared().1, std::mem::size_of_val(f.pixels())),
+                // Those of a decoder leave its memory at any time.
+                Node::Planes(p) => (Arc::as_ptr(p.data()) as usize, 1, p.data().len()),
+                _ => return,
+            };
+            match pictures.iter_mut().find(|p| p.0 == at) {
+                Some(p) => p.1 = p.1.saturating_sub(1),
+                None => pictures.push((at, holders.saturating_sub(1), bytes)),
+            }
+        });
+        pictures.iter().filter(|p| p.1 == 0).map(|p| p.2).sum()
+    }
+
+    /// Calls `f` on every node that has none beneath.
+    fn each_source(&self, f: &mut dyn FnMut(&Node)) {
+        match self {
+            Node::Image(_) | Node::Planes(_) | Node::Fill { .. } | Node::Backdrop { .. } => f(self),
+            Node::Downscale { input, .. }
+            | Node::Grade { input, .. }
+            | Node::Fx { input, .. }
+            | Node::Stabilize { input, .. }
+            | Node::Place { input, .. }
+            | Node::Gain { input, .. }
+            | Node::Blend { input, .. } => input.each_source(f),
+            Node::Transition { a, b, .. } | Node::Between { a, b, .. } => [a, b].into_iter().for_each(|n| n.each_source(f)),
+            Node::Matte { input: a, matte: b, .. } | Node::Mixed { before: a, after: b, .. } | Node::Split { before: a, after: b, .. } => [a, b].into_iter().for_each(|n| n.each_source(f)),
+            Node::Echo { layers, .. } => layers.iter().for_each(|l| l.0.each_source(f)),
+            Node::Stack { layers, .. } => layers.iter().for_each(|l| l.0.each_source(f)),
+            Node::Wall { layers: nodes, .. } | Node::Average(nodes) => nodes.iter().for_each(|n| n.each_source(f)),
+            Node::Repair { now, others, .. } => {
+                now.each_source(f);
+                others.iter().for_each(|n| n.each_source(f));
+            }
+        }
     }
 }
 
@@ -239,7 +285,7 @@ pub fn match_event(rt: &Runtime, e: &VideoEvent, t: Time, target: &ColorStats) -
 
 /// Size of the rendered frame for a given quality.
 pub fn output_size(s: &ProjectSettings, q: Quality) -> (u32, u32) {
-    if q.scale >= 1.0 {
+    if q.scale == 1.0 {
         return (s.width, s.height);
     }
     (((s.width as f32 * q.scale).round() as u32).max(2), ((s.height as f32 * q.scale).round() as u32).max(2))
@@ -251,6 +297,7 @@ struct Ctx<'a> {
     width: u32,
     height: u32,
     scale: f32,
+    whole: bool,
     grades: bool,
     mask_view: Option<(GradeSlot, MaskView)>,
     /// The project's motion blur averages several instants: the time between two of them. The
@@ -267,7 +314,7 @@ struct Ctx<'a> {
 impl<'a> Ctx<'a> {
     fn new(project: &'a Project, rt: &'a Runtime, q: Quality) -> Ctx<'a> {
         let (width, height) = output_size(&project.settings, q);
-        Ctx { project, rt, width, height, scale: q.scale.min(1.0), grades: q.grades, mask_view: None, gap: None, copies: q.copies, sizes: RefCell::default(), reading: None }
+        Ctx { project, rt, width, height, scale: q.scale, whole: q.whole, grades: q.grades, mask_view: None, gap: None, copies: q.copies, sizes: RefCell::default(), reading: None }
     }
 
     /// The size an event is read at from the copy of its media, if one can stand for it: `exact` is
@@ -795,7 +842,8 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
     let (sw, sh) = src.size();
     // Reduced preview: the source is shrunk before the effects (much faster), and
     // pixel-based parameters such as the Pan/Crop frame are scaled the same way.
-    let reduced = c.scale < 1.0 && sw > 4 && sh > 4;
+    // A drawing without pixels of its own is made at the size of a larger output, the same way.
+    let reduced = if c.scale < 1.0 { !c.whole && sw > 4 && sh > 4 } else { c.scale > 1.0 && src.any_size() };
     let exact = if reduced { (((sw as f32 * c.scale).round() as u32).max(2), ((sh as f32 * c.scale).round() as u32).max(2)) } else { c.read_size(e, src.as_ref()) };
     let copy = c.copy_size(e, src.as_ref(), exact);
     let size = copy.unwrap_or(exact);
@@ -1108,6 +1156,22 @@ mod tests {
         fn create(&self, _: &Params, _: u32, _: u32, _: FrameRate) -> std::sync::Arc<dyn VideoSource> {
             std::sync::Arc::new(Drift)
         }
+    }
+
+    #[test]
+    fn a_picture_weighs_once_and_not_when_it_is_kept_elsewhere() {
+        let bytes = 16 * 8 * 8;
+        let picture = || Frame::new(8, 8);
+        let mean = |nodes: Vec<Node>| Node::Average(nodes).weight();
+        let own = picture();
+        assert_eq!(mean(vec![Node::Image(own.clone()), Node::Image(own), Node::Image(picture())]), 2 * bytes);
+        // A photo stays with its media.
+        let photo = picture();
+        assert_eq!(mean(vec![Node::Image(photo.clone()), Node::Image(photo.clone()), Node::Image(picture())]), bytes);
+        // Changing a frame leaves the ones that shared its pixels alone.
+        let mut painted = photo.clone();
+        painted.set(1, 1, Rgba::WHITE);
+        assert_eq!((photo.get(1, 1), painted.get(1, 1)), (Rgba::TRANSPARENT, Rgba::WHITE));
     }
 
     #[test]

@@ -4,48 +4,114 @@
 //! feeds them, in order, to the encoder in its own process: neither waits for the other as long as
 //! there is work ahead ([`in_order`]). The export reads a copy of the project: you can keep editing
 //! while it runs. [`export_with`] renders the frames with another engine (the editor passes the GPU).
+//!
+//! What comes out is an [`Order`]: a movie, a GIF or the sound alone. A movie that must fit in a given
+//! size, and a GIF, are made in a second time from the movie of the first
+//! ([`rveg_media::convert`]). Everything is written beside the file asked for, which is replaced at
+//! the very end: a canceled export does not cost the one of the day before.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use std::sync::{Condvar, Mutex, MutexGuard};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
+use std::sync::{OnceLock, Condvar, Mutex, MutexGuard};
 use std::time::Instant;
 
-use rveg_core::Time;
 use rveg_core::i18n::{n_, tr};
-use rveg_media::{Encoder, Mix};
-pub use rveg_media::{Device, EncodeOptions, VideoCodec, cards};
+use rveg_core::{FrameRate, Time, tr};
+use rveg_media::convert::{self, Fit, Fitted};
+use rveg_media::{EncodeOptions, Encoder, Mix};
+pub use rveg_media::{Device, VideoCodec, cards};
 use rveg_video::Coding;
 
+use crate::order::{Lines, Order, What};
 use crate::render_audio::render_audio_to;
-use crate::render_video::output_size;
-use crate::{MediaSource, Project, Quality, Runtime, render_frame};
+use crate::{MediaSource, Node, Project, Runtime, run};
 
 /// Progress shared with the interface (read from another thread).
 #[derive(Debug, Default)]
 pub struct Progress {
+    /// Frames of the movie: made, and to be made (0: none, the sound alone).
     pub done: AtomicI64,
     pub total: AtomicI64,
     pub cancel: AtomicBool,
+    /// What follows, in thousandths: bringing the movie under its size, making the GIF, writing the
+    /// sound.
+    after: AtomicU32,
+    /// There is something after the frames.
+    twice: AtomicBool,
+    /// When the first frame came out: what goes before says nothing of the pace.
+    begun: OnceLock<Instant>,
+}
+
+/// What an export is doing.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Stage {
+    /// The sound is mixed.
+    Sound,
+    /// Its frames are made and encoded.
+    Frames,
+    /// The finished movie is brought under its size, or turned into a GIF.
+    After,
 }
 
 impl Progress {
+    /// Share of the frames in an export that goes on after them.
+    const FRAMES: f32 = 0.6;
+
+    pub fn stage(&self) -> Stage {
+        let (done, total) = (self.done.load(Ordering::Relaxed), self.total.load(Ordering::Relaxed));
+        if total > 0 && done >= total && self.twice.load(Ordering::Relaxed) {
+            Stage::After
+        } else if done > 0 {
+            Stage::Frames
+        } else {
+            Stage::Sound
+        }
+    }
+
     pub fn fraction(&self) -> f32 {
         let total = self.total.load(Ordering::Relaxed);
-        if total <= 0 { 0.0 } else { self.done.load(Ordering::Relaxed) as f32 / total as f32 }
+        let frames = if total <= 0 { 0.0 } else { self.done.load(Ordering::Relaxed) as f32 / total as f32 };
+        let after = self.after.load(Ordering::Relaxed) as f32 / 1000.0;
+        match (total <= 0, self.twice.load(Ordering::Relaxed)) {
+            (true, _) => after,
+            (false, false) => frames,
+            (false, true) => Progress::FRAMES * frames + (1.0 - Progress::FRAMES) * after,
+        }
+    }
+
+    /// Seconds still to wait, once the pace is known.
+    pub fn left(&self) -> Option<f64> {
+        let (since, f) = (self.begun.get()?.elapsed().as_secs_f64(), f64::from(self.fraction()));
+        (since > 1.0 && f > 0.01).then(|| since * (1.0 - f) / f)
+    }
+
+    /// For what follows the frames.
+    fn tell(&self) -> impl FnMut(f32) -> bool {
+        |p| {
+            self.after.store((p * 1000.0) as u32, Ordering::Relaxed);
+            self.begun.get_or_init(Instant::now);
+            !self.cancel.load(Ordering::Relaxed)
+        }
     }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Report {
+    /// Where it is: beside the file asked for, if that one could not be replaced.
+    pub path: PathBuf,
+    /// 0: the sound alone.
     pub frames: i64,
     pub seconds: f64,
     pub bytes: u64,
     /// Who encoded: a card asked for may have failed.
     pub device: Device,
+    /// What the picture became to fit.
+    pub size: (u32, u32),
+    pub rate: FrameRate,
 }
 
-pub const CANCELLED: &str = n_("export canceled");
+pub const CANCELLED: &str = convert::STOPPED;
 
 /// Message when the export would replace a file the project is made of.
 pub const IS_A_SOURCE: &str = n_("this file is used in the project, the export would erase it: choose another name");
@@ -75,13 +141,84 @@ pub fn frame_range(project: &Project, range: Option<(Time, Time)>) -> std::ops::
 }
 
 /// Exports the whole project to `out`, or only `range` (the render region drawn on the
-/// timeline). On failure or cancellation, the incomplete file is deleted.
-pub fn export(project: &Project, rt: &Runtime, out: &Path, opts: &EncodeOptions, range: Option<(Time, Time)>, progress: &Progress) -> Result<Report, String> {
-    export_with(project, rt, out, opts, range, progress, &|index, coding| coding.code(&render_frame(project, rt, index, Quality::FULL)))
+/// timeline). On failure or cancellation, nothing is left, and a file already there stays.
+pub fn export(project: &Project, rt: &Runtime, out: &Path, order: &Order, range: Option<(Time, Time)>, progress: &Progress) -> Result<Report, String> {
+    export_with(project, rt, out, order, range, progress, &|plan, coding| coding.code(&run(plan())))
 }
+
+/// Renders the graph of a frame in the coding of an encoder. The graph is made on demand: an engine
+/// that fails hands over to another.
+pub type Render<'a> = dyn Fn(&dyn Fn() -> Node, &Coding) -> Vec<u8> + Sync + 'a;
 
 /// Memory of the frames rendered ahead of the encoder (bytes).
 const AHEAD: usize = 512 << 20;
+
+/// Memory of the frames being made at the same time (bytes).
+const MAKING: usize = 1 << 30;
+
+/// Lets in as many frames as fit in a certain memory. What one weighs is only known once its graph is
+/// made: until then it counts for as much as the last ones, and the very first goes alone. One is
+/// always let in, whatever it weighs.
+struct Room {
+    size: usize,
+    state: Mutex<Inside>,
+    freed: Condvar,
+}
+
+#[derive(Default)]
+struct Inside {
+    frames: usize,
+    weight: usize,
+    expected: Option<usize>,
+}
+
+/// A frame let in, until it is dropped.
+struct Pass<'a> {
+    room: &'a Room,
+    weight: std::cell::Cell<usize>,
+}
+
+impl Room {
+    fn new(size: usize) -> Room {
+        Room { size, state: Mutex::default(), freed: Condvar::new() }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Inside> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Waits for room.
+    fn enter(&self) -> Pass<'_> {
+        let mut s = self.lock();
+        while s.frames > 0 && s.expected.is_none_or(|e| s.weight + e > self.size) {
+            s = self.freed.wait(s).unwrap_or_else(|e| e.into_inner());
+        }
+        let weight = s.expected.unwrap_or(0);
+        s.frames += 1;
+        s.weight += weight;
+        Pass { room: self, weight: weight.into() }
+    }
+}
+
+impl Pass<'_> {
+    /// Says what the frame really weighs.
+    fn weighs(&self, weight: usize) {
+        let mut s = self.room.lock();
+        s.weight = s.weight - self.weight.replace(weight) + weight;
+        // A heavy passage is remembered for a while: the frames that follow are often like it.
+        s.expected = Some(s.expected.map_or(weight, |e| weight.max(e - e / 8)));
+        self.room.freed.notify_all();
+    }
+}
+
+impl Drop for Pass<'_> {
+    fn drop(&mut self) {
+        let mut s = self.room.lock();
+        s.frames -= 1;
+        s.weight -= self.weight.get();
+        self.room.freed.notify_all();
+    }
+}
 
 /// Makes `total` items with `make` on several threads, and hands them in order to `take` on this
 /// one, at the same time. At most `ahead` of them wait or are being made. Stops at the first error of
@@ -159,42 +296,141 @@ fn in_order<T: Send, E>(total: i64, ahead: usize, make: &(dyn Fn(i64) -> T + Syn
 /// which the next one is tried.
 const SURE: i64 = 200;
 
-/// Like [`export`], with the (full-quality) frames rendered by `render`, in the coding it is given:
-/// the same graph run by another engine. Called in parallel from several threads.
-pub fn export_with(project: &Project, rt: &Runtime, out: &Path, opts: &EncodeOptions, range: Option<(Time, Time)>, progress: &Progress, render: &(dyn Fn(i64, &Coding) -> Vec<u8> + Sync)) -> Result<Report, String> {
+/// A file that goes away unless it was put in its place.
+struct Draft(PathBuf);
+
+impl Draft {
+    /// Beside `out`, for `what`.
+    fn new(out: &Path, what: &str, extension: &str) -> Draft {
+        let stem = out.file_stem().unwrap_or_default().to_string_lossy();
+        Draft(out.with_file_name(format!("{stem}.{what}-{}.{extension}", std::process::id())))
+    }
+
+    /// Puts it at `out`, or beside it under a free name if that file is open somewhere.
+    fn settle(self, out: &Path) -> Result<PathBuf, String> {
+        let (stem, extension) = (out.file_stem().unwrap_or_default().to_string_lossy().into_owned(), out.extension().unwrap_or_default().to_string_lossy().into_owned());
+        let others = (2..100).map(|n| out.with_file_name(format!("{stem} ({n}).{extension}"))).filter(|p| !p.exists());
+        let mut failed = None;
+        for to in std::iter::once(out.to_path_buf()).chain(others.take(3)) {
+            match std::fs::rename(&self.0, &to) {
+                Ok(()) => return Ok(to),
+                Err(e) => failed = failed.or(Some(e)),
+            }
+        }
+        Err(tr!("the file could not be written ({error})", error = failed.map_or_else(String::new, |e| e.to_string())))
+    }
+}
+
+impl Drop for Draft {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Quality of the movie a GIF is made from.
+const FOR_GIF: u8 = 12;
+
+/// Like [`export`], with the frames rendered by `render`: the same graph run by another engine.
+/// Called in parallel from several threads.
+pub fn export_with(project: &Project, rt: &Runtime, out: &Path, order: &Order, range: Option<(Time, Time)>, progress: &Progress, render: &Render) -> Result<Report, String> {
     let started = Instant::now();
-    let s = &project.settings;
-    let frames = frame_range(project, range);
-    let (first, total) = (frames.start, frames.end - frames.start);
-    progress.total.store(total, Ordering::Relaxed);
-    progress.done.store(0, Ordering::Relaxed);
-    // The output (SDR or HDR) is the project's.
-    let opts = &EncodeOptions { hdr: s.hdr, ..*opts };
-    if opts.hdr.is_some() && !opts.codec.supports_hdr() {
+    let own = &order.project(project);
+    let s = &own.settings;
+    if let What::Video(codec) = order.what
+        && order.is_hdr(&project.settings)
+        && !codec.supports_hdr()
+    {
         return Err(tr(rveg_media::NO_HDR_H264).into());
     }
     if is_a_source(project, rt, out) {
         return Err(tr(IS_A_SOURCE).into());
     }
-    let cancelled = || if progress.cancel.load(Ordering::Relaxed) { Err(tr(CANCELLED).to_owned()) } else { Ok(()) };
-    let (w, h) = output_size(s, Quality::FULL);
-    let coding = opts.codec.coding(opts.hdr);
-    let ahead = (AHEAD / coding.bytes(w, h).max(1)).clamp(4, 3 * std::thread::available_parallelism().map_or(8, |n| n.get()));
-    let mut encoders = cards::encoders(opts.codec, opts.hdr.is_some(), opts.fast).into_iter();
-    let mut encoder = encoders.next().ok_or_else(|| tr(cards::NO_AV1))?;
+    let frames = frame_range(own, range);
     let (from, to) = (s.frame_rate.time_of_frame(frames.start), s.frame_rate.time_of_frame(frames.end));
+    let seconds = (to - from).seconds();
+    let limit = order.limit.filter(|_| !matches!(order.what, What::Sound(_)));
+    if limit.is_some_and(|l| order.what != What::Gif && !convert::can_fit(l, seconds)) {
+        return Err(tr(convert::TOO_LONG).into());
+    }
+    let total = if matches!(order.what, What::Sound(_)) { 0 } else { frames.end - frames.start };
+    progress.twice.store(limit.is_some() || order.what == What::Gif, Ordering::Relaxed);
+    progress.after.store(0, Ordering::Relaxed);
+    progress.done.store(0, Ordering::Relaxed);
+    progress.total.store(total, Ordering::Relaxed);
+    let cancelled = || if progress.cancel.load(Ordering::Relaxed) { Err(tr(CANCELLED).to_owned()) } else { Ok(()) };
+    cancelled()?;
+    let mut report = Report { path: out.to_path_buf(), frames: total, seconds: 0.0, bytes: 0, device: Device::Processor, size: order.size(&project.settings), rate: s.frame_rate };
     let sound = Mix::record(s.sample_rate, s.channels, |write| {
-        render_audio_to(project, rt, from, to, |block| {
+        render_audio_to(own, rt, from, to, |block| {
             cancelled()?;
             write(block)
         })
     })?;
+    let done = Draft::new(out, "partial", order.what.extension());
+    match order.what {
+        What::Sound(codec) => convert::write_sound(&sound, &done.0, codec, order.audio_kbps, &mut progress.tell())?,
+        What::Gif => {
+            // Made twice as large, for its colors, which a movie keeps at half its size.
+            let (w, h) = report.size;
+            let master = Order { what: What::Video(VideoCodec::H264), quality: FOR_GIF, fast: true, limit: None, lines: Lines::Exactly(w.min(h) * 2), ..*order };
+            let movie = Draft::new(out, "master", "mp4");
+            film(own, rt, &movie.0, &master, frames.start, total, None, progress, render)?;
+            report.size = convert::gif(&movie.0, &done.0, report.size, limit, seconds, &mut progress.tell())?;
+        }
+        What::Video(codec) => {
+            // First as if it could weigh anything, on the card if there is one: it may well fit.
+            let first = Order { fast: order.fast || limit.is_some(), ..*order };
+            report.device = film(own, rt, &done.0, &first, frames.start, total, Some(sound.clone()), progress, render)?;
+            if let Some(limit) = limit.filter(|l| std::fs::metadata(&done.0).is_ok_and(|m| m.len() > *l)) {
+                let movie = Draft::new(out, "master", codec.extension());
+                std::fs::rename(&done.0, &movie.0).map_err(|e| e.to_string())?;
+                let maker = cards::encoders(codec, false, order.fast).into_iter().next().ok_or_else(|| tr(cards::NO_AV1))?;
+                let size = rveg_media::even(report.size);
+                let fit = Fit { from: &movie.0, to: &done.0, sound: &sound, limit, size, rate: s.frame_rate, codec, maker };
+                let Fitted { size, rate } = convert::fit(&fit, &mut progress.tell())?;
+                (report.size, report.rate, report.device) = (size, rate, maker.device());
+            }
+        }
+    }
+    progress.after.store(1000, Ordering::Relaxed);
+    report.path = done.settle(out)?;
+    report.bytes = std::fs::metadata(&report.path).map_or(0, |m| m.len());
+    report.seconds = started.elapsed().as_secs_f64();
+    Ok(report)
+}
+
+/// Makes the movie `order` of `total` frames of `project` from `first`, and says who encoded it.
+#[allow(clippy::too_many_arguments)]
+fn film(project: &Project, rt: &Runtime, out: &Path, order: &Order, first: i64, total: i64, sound: Option<std::sync::Arc<Mix>>, progress: &Progress, render: &Render) -> Result<Device, String> {
+    let s = &project.settings;
+    let What::Video(codec) = order.what else { return Err(tr!("nothing to encode").into()) };
+    let opts = &EncodeOptions { codec, crf: order.quality, fast: order.fast, audio_kbps: order.audio_kbps, hdr: s.hdr };
+    let (w, h) = order.size(s);
+    let coding = codec.coding(opts.hdr);
+    let ahead = (AHEAD / coding.bytes(w, h).max(1)).clamp(4, 3 * std::thread::available_parallelism().map_or(8, |n| n.get()));
+    // Beside its sources, a frame takes at least a picture of the size of the output.
+    let (room, working) = (Room::new(MAKING), w as usize * h as usize * size_of::<rveg_video::Rgba>());
+    let mut encoders = cards::encoders(codec, opts.hdr.is_some(), opts.fast).into_iter();
+    let mut encoder = encoders.next().ok_or_else(|| tr(cards::NO_AV1))?;
     loop {
-        let mut enc = Encoder::start_with(encoder, out, w, h, s.frame_rate, Some(sound.clone()), opts)?;
-        let result = in_order(total, ahead, &|i| render(first + i, &coding), |i, frame| {
-            cancelled()?;
+        let mut enc = Encoder::start_with(encoder, out, w, h, s.frame_rate, sound.clone(), opts)?;
+        let make = |i| {
+            let pass = room.enter();
+            let plan = || {
+                let node = order.plan(project, rt, first + i);
+                pass.weighs(node.weight() + working);
+                node
+            };
+            render(&plan, &coding)
+        };
+        let result = in_order(total, ahead, &make, |i, frame| {
+            if progress.cancel.load(Ordering::Relaxed) {
+                return Err(tr(CANCELLED).to_owned());
+            }
             enc.write(&frame)?;
-            progress.done.store(i + 1, Ordering::Relaxed);
+            // The last one is only done once the file is.
+            progress.done.store((i + 1).min(total - 1), Ordering::Relaxed);
+            progress.begun.get_or_init(Instant::now);
             Ok(())
         });
         let result = match result {
@@ -204,23 +440,64 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, opts: &EncodeOpt
                 Err(e)
             }
         };
-        let Err(e) = result else { break };
+        let Err(e) = result else {
+            progress.done.store(total, Ordering::Relaxed);
+            return Ok(encoder.device());
+        };
         let _ = std::fs::remove_file(out);
         // A card that refuses this size, or is busy elsewhere, says so at once: the next one.
         let sure = progress.cancel.load(Ordering::Relaxed) || progress.done.load(Ordering::Relaxed) >= SURE;
         encoder = encoders.next().filter(|_| !sure).ok_or(e)?;
         progress.done.store(0, Ordering::Relaxed);
     }
-    let bytes = std::fs::metadata(out).map(|m| m.len()).unwrap_or(0);
-    Ok(Report { frames: total, seconds: started.elapsed().as_secs_f64(), bytes, device: encoder.device() })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::*;
+    use crate::Quality;
+    use crate::order::{Framing, Shape, SoundCodec};
     use rveg_core::PluginRef;
     use rveg_core::params::values;
+
+    #[test]
+    fn frames_made_at_once_fit_in_their_room() {
+        let room = Room::new(100);
+        let inside = || {
+            let s = room.lock();
+            (s.frames, s.weight, s.expected)
+        };
+        // The first one goes alone; those that follow count for as much.
+        let first = room.enter();
+        assert_eq!(inside(), (1, 0, None));
+        first.weighs(30);
+        let (second, third) = (room.enter(), room.enter());
+        assert_eq!(inside(), (3, 90, Some(30)));
+        second.weighs(5);
+        assert_eq!(inside(), (3, 65, Some(27)));
+        drop((first, second, third));
+        assert_eq!(inside(), (0, 0, Some(27)));
+        // Never more than fits, but one always gets in; and a frame that panics leaves its place.
+        let most = Mutex::new(0);
+        let make = |i: i64| {
+            let pass = room.enter();
+            let weight = if i == 40 { 500 } else { 40 };
+            pass.weighs(weight);
+            std::thread::sleep(std::time::Duration::from_micros(200));
+            let frames = inside().0;
+            let mut most = most.lock().unwrap();
+            *most = (*most).max(frames);
+        };
+        assert_eq!(in_order(200, 16, &make, |_, ()| Ok::<(), ()>(())), Ok(()));
+        let most = most.into_inner().unwrap();
+        assert!((1..=4).contains(&most), "{most}");
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _pass = room.enter();
+            panic!("a frame");
+        }));
+        assert_eq!((inside().0, inside().1), (0, 0));
+    }
 
     #[test]
     fn items_made_at_once_are_taken_in_order() {
@@ -272,7 +549,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let out = dir.join("film.mp4");
         let progress = Progress::default();
-        let report = export(&p, &rt, &out, &EncodeOptions::default(), None, &progress).unwrap();
+        let report = export(&p, &rt, &out, &Order::default(), None, &progress).unwrap();
         assert_eq!(report.frames, p.frame_count());
         assert_eq!(progress.fraction(), 1.0);
 
@@ -285,7 +562,7 @@ mod tests {
         // It is now a source: no export may replace it, however its path is written.
         let before = std::fs::metadata(&out).unwrap().len();
         for path in [out.clone(), dir.join(".").join("film.mp4")] {
-            assert_eq!(export(&q, &rt2, &path, &EncodeOptions::default(), None, &Progress::default()), Err(IS_A_SOURCE.into()));
+            assert_eq!(export(&q, &rt2, &path, &Order::default(), None, &Progress::default()), Err(IS_A_SOURCE.into()));
         }
         assert_eq!(std::fs::metadata(&out).unwrap().len(), before);
         let v = rt2.video(film);
@@ -308,12 +585,12 @@ mod tests {
         let cancelled = dir.join("annule.mp4");
         let progress = Progress::default();
         progress.cancel.store(true, Ordering::Relaxed);
-        assert_eq!(export(&p, &rt, &cancelled, &EncodeOptions::default(), None, &progress), Err(CANCELLED.into()));
+        assert_eq!(export(&p, &rt, &cancelled, &Order::default(), None, &progress), Err(CANCELLED.into()));
         assert!(!cancelled.exists());
 
         // Render region from 0.5 to 1.5 s: one second, half red then half blue, beep throughout.
         let part = dir.join("region.mp4");
-        let report = export(&p, &rt, &part, &EncodeOptions::default(), Some((Time::from_seconds(1.5), Time::from_seconds(0.5))), &Progress::default()).unwrap();
+        let report = export(&p, &rt, &part, &Order::default(), Some((Time::from_seconds(1.5), Time::from_seconds(0.5))), &Progress::default()).unwrap();
         assert_eq!(report.frames, 30);
         let mut q = Project::new(ProjectSettings { width: 96, height: 54, ..Default::default() });
         let film = q.add_media("Region", MediaSource::File { path: part.clone() });
@@ -361,9 +638,9 @@ mod tests {
             let rt = Runtime::for_project(&p);
             let out = dir.join(file);
             // H.264 can't carry HDR: refused before any rendering.
-            let h264 = EncodeOptions { codec: VideoCodec::H264, ..Default::default() };
+            let h264 = Order { what: What::Video(VideoCodec::H264), ..Default::default() };
             assert_eq!(export(&p, &rt, &out, &h264, None, &Progress::default()), Err(rveg_media::NO_HDR_H264.into()));
-            export(&p, &rt, &out, &EncodeOptions { codec, fast, ..Default::default() }, None, &Progress::default()).unwrap();
+            export(&p, &rt, &out, &Order { what: What::Video(codec), fast, ..Default::default() }, None, &Progress::default()).unwrap();
             // Color tags and 10-bit.
             let info = rveg_media::probe(&out).unwrap().video.unwrap();
             assert_eq!((info.transfer.as_str(), info.primaries.as_str(), info.pix_fmt.as_str()), (trc, "bt2020", pix));
@@ -409,11 +686,122 @@ mod tests {
         p.video_tracks[0].add(VideoEvent::new(id, red, Time::ZERO, Time::from_seconds(1.0)));
         let out = std::env::temp_dir().join(format!("rustyveg-wide-{}.mp4", std::process::id()));
         let progress = Progress::default();
-        let report = export(&p, &Runtime::for_project(&p), &out, &EncodeOptions { fast: true, ..Default::default() }, None, &progress).unwrap();
+        let report = export(&p, &Runtime::for_project(&p), &out, &Order { fast: true, ..Default::default() }, None, &progress).unwrap();
         assert_eq!((report.device, report.frames, progress.fraction()), (Device::Processor, 30, 1.0));
         let film = rveg_media::probe(&out).unwrap().video.unwrap();
         assert_eq!((film.width, film.height, film.frame_count()), (4160, 160, 30));
         std::fs::remove_file(out).ok();
+    }
+
+    /// Four seconds that move all the time, with a beep, at 60 fps.
+    fn busy(dir: &Path) -> (Project, Runtime) {
+        let film = dir.join("busy.mkv");
+        let made = std::process::Command::new(&rveg_media::tools().unwrap().ffmpeg)
+            .args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=60:d=4,noise=alls=14:allf=t", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10", "-pix_fmt", "yuv420p"])
+            .arg(&film)
+            .status();
+        assert!(made.unwrap().success());
+        let mut p = Project::new(ProjectSettings { width: 640, height: 360, frame_rate: FrameRate::FPS_60, ..Default::default() });
+        let film = p.add_media("Busy", MediaSource::File { path: film });
+        let beep = p.add_media("Beep", MediaSource::AudioGenerator { generator: PluginRef::new("rveg.gen.tone", Default::default()) });
+        p.add_video_track("V");
+        p.add_audio_track("A");
+        let (a, b) = (p.new_id(), p.new_id());
+        p.video_tracks[0].add(VideoEvent::new(a, film, Time::ZERO, Time::from_seconds(4.0)));
+        p.audio_tracks[0].add(AudioEvent::new(b, beep, Time::from_seconds(1.0), Time::from_seconds(3.0)));
+        let rt = Runtime::for_project(&p);
+        (p, rt)
+    }
+
+    /// What is left in `dir`.
+    fn names(dir: &Path) -> Vec<String> {
+        let mut all: Vec<String> = std::fs::read_dir(dir).unwrap().flatten().map(|f| f.file_name().to_string_lossy().into_owned()).collect();
+        all.sort();
+        all
+    }
+
+    #[test]
+    fn a_movie_never_weighs_more_than_allowed() {
+        if rveg_media::tools().is_none() {
+            return eprintln!("FFmpeg missing: test skipped");
+        }
+        let dir = std::env::temp_dir().join(format!("rustyveg-limit-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (p, rt) = busy(&dir);
+        let out = dir.join("small.mp4");
+        // The one of the day before, that a canceled export leaves alone.
+        std::fs::write(&out, "yesterday").unwrap();
+        let progress = Progress::default();
+        let order = Order { limit: Some(400_000), ..Default::default() };
+        let render = |plan: &dyn Fn() -> Node, coding: &Coding| {
+            progress.cancel.store(true, Ordering::Relaxed);
+            coding.code(&run(plan()))
+        };
+        assert_eq!(export_with(&p, &rt, &out, &order, None, &progress, &render), Err(CANCELLED.into()));
+        assert_eq!(std::fs::read(&out).unwrap(), b"yesterday");
+        assert_eq!(export(&p, &rt, &out, &Order { limit: Some(9_000), ..order }, None, &Progress::default()), Err(convert::TOO_LONG.into()));
+        assert_eq!(names(&dir), ["busy.mkv", "small.mp4"]);
+
+        for (limit, codec) in [(1_500_000, VideoCodec::H264), (400_000, VideoCodec::H264), (120_000, VideoCodec::H264), (400_000, VideoCodec::Hevc)] {
+            let progress = Progress::default();
+            let report = export(&p, &rt, &out, &Order { what: What::Video(codec), limit: Some(limit), ..order }, None, &progress).unwrap();
+            let bytes = std::fs::metadata(&out).unwrap().len();
+            let what = format!("{limit}: {report:?}");
+            assert!(bytes == report.bytes && bytes <= limit && bytes as f64 > limit as f64 * 0.7, "{what}");
+            assert_eq!((progress.fraction(), progress.stage()), (1.0, Stage::After));
+            let info = rveg_media::probe(&out).unwrap();
+            let film = info.video.unwrap();
+            assert_eq!((film.width, film.height), report.size, "{what}");
+            assert!((film.frame_count() as f64 - 4.0 * report.rate.fps()).abs() <= 1.0, "{what}: {} frames", film.frame_count());
+            assert!(!info.audio.is_empty(), "{what}");
+        }
+        // Room to spare: made once, as it is.
+        let report = export(&p, &rt, &out, &Order { limit: Some(500_000_000), ..order }, None, &Progress::default()).unwrap();
+        assert_eq!((report.size, report.rate), ((640, 360), FrameRate::FPS_60));
+        assert_eq!(names(&dir), ["busy.mkv", "small.mp4"]);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_project_comes_out_as_a_gif_or_as_its_sound() {
+        if rveg_media::tools().is_none() {
+            return eprintln!("FFmpeg missing: test skipped");
+        }
+        let dir = std::env::temp_dir().join(format!("rustyveg-gif-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (p, rt) = busy(&dir);
+        let out = dir.join("loop.gif");
+        let gif = Order { what: What::Gif, lines: Lines::Exactly(180), rate: Some(FrameRate::FPS_25), ..Default::default() };
+        let second = Some((Time::from_seconds(1.0), Time::from_seconds(2.0)));
+        let whole = export(&p, &rt, &out, &gif, second, &Progress::default()).unwrap();
+        assert_eq!((whole.size, whole.frames, whole.rate), ((320, 180), 25, FrameRate::FPS_25));
+        let read = |path: &Path| rveg_media::probe(path).unwrap().video.unwrap();
+        let film = read(&out);
+        assert_eq!((film.width, film.height, film.frame_count()), (320, 180, 25));
+        assert!(std::fs::read(&out).unwrap().windows(11).any(|w| w == b"NETSCAPE2.0"), "it does not loop");
+        // Under a size: smaller, but whole.
+        let less = export(&p, &rt, &out, &Order { limit: Some(whole.bytes / 2), ..gif }, second, &Progress::default()).unwrap();
+        assert!(less.bytes <= whole.bytes / 2 && less.size.1 < 180 && read(&out).frame_count() == 25, "{less:?}");
+        // Upright.
+        let tall = Order { shape: Shape::Tall, framing: Framing::Blur, ..gif };
+        assert_eq!(export(&p, &rt, &out, &tall, second, &Progress::default()).unwrap().size, (180, 320));
+
+        for codec in SoundCodec::ALL {
+            let out = dir.join("sound").with_extension(codec.extension());
+            let progress = Progress::default();
+            let report = export(&p, &rt, &out, &Order { what: What::Sound(codec), ..Default::default() }, None, &progress).unwrap();
+            assert_eq!((report.frames, progress.fraction()), (0, 1.0));
+            let mut q = Project::new(ProjectSettings::default());
+            let sound = q.add_media("S", MediaSource::File { path: out });
+            let rt = Runtime::for_project(&q);
+            assert!((rt.duration(sound).unwrap().seconds() - 4.0).abs() < 0.08, "{codec:?}: {:?}", rt.duration(sound));
+            let (audio, mut buf) = (rt.audio(sound).unwrap(), rveg_audio::AudioBuffer::new(2, 4800));
+            audio.read(24_000, &mut buf);
+            assert!(buf.rms() < 0.001, "{codec:?}: no silence");
+            audio.read(96_000, &mut buf);
+            assert!(buf.rms() > 0.01, "{codec:?}: no beep");
+        }
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]

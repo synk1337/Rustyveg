@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! rustyveg-render [PROJECT.rveg] [--out DIR] [--video]
-//! rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--from S] [--to S | --region]
+//! rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]
 //! ```
 //!
 //! Without a project, renders the built-in demo and also saves it as `demo.rveg` (to open in
@@ -14,9 +14,11 @@
 //! - `video.y4m`     : with `--video`, the complete uncompressed video (VLC, mpv).
 //!
 //! With `--export`, only encodes the movie (picture and sound) through FFmpeg: H.264 by default,
-//! ProRes if the file ends in `.mov`; `--fast` encodes on the graphics card, if it can. `--from` /
-//! `--to` (in seconds; `--de` / `--a` also work) export only a part; `--region`, the render region
-//! saved in the project.
+//! ProRes if the file ends in `.mov`, a GIF if it ends in `.gif`, the sound alone in `.mp3`, `.m4a`,
+//! `.wav` or `.flac`; `--fast` encodes on the graphics card, if it can. `--lines` is the size of the
+//! picture (1080: Full HD), `--shape` its proportions (9:16, 4:5, 1:1, 16:9; the picture whole over
+//! blurred edges), `--max-mb` what the file may weigh. `--from` / `--to` (in seconds; `--de` / `--a`
+//! also work) export only a part; `--region`, the render region saved in the project.
 
 mod export;
 
@@ -27,8 +29,9 @@ use std::process::ExitCode;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
-use rveg_core::{Time, VelocityMap, tr, trn};
-use rveg_engine::export::{EncodeOptions, Progress, VideoCodec};
+use rveg_core::{FrameRate, Time, VelocityMap, tr, trn};
+use rveg_engine::export::{Progress, VideoCodec};
+use rveg_engine::order::{Lines, Order, Shape, SoundCodec, What};
 use rveg_engine::{Project, Quality, Runtime, demo, document, render_audio, render_frames};
 use rveg_video::draw::{fill_circle, fill_rect, polyline, stroke_line};
 use rveg_video::text::{draw_text, text_width};
@@ -40,7 +43,7 @@ fn main() -> ExitCode {
     let mut project_path = None;
     let mut export_to: Option<PathBuf> = None;
     let mut codec: Option<VideoCodec> = None;
-    let mut opts = EncodeOptions::default();
+    let mut order = Order::default();
     let (mut from, mut to): (Option<f64>, Option<f64>) = (None, None);
     let mut region = false;
     let mut args = std::env::args().skip(1);
@@ -62,10 +65,29 @@ fn main() -> ExitCode {
                 Some("av1") => codec = Some(VideoCodec::Av1),
                 _ => return usage(tr!("--codec expects h264, hevc, av1 or prores")),
             },
-            "--fast" => opts.fast = true,
+            "--fast" => order.fast = true,
             "--crf" => match args.next().and_then(|v| v.parse::<u8>().ok()).filter(|v| *v <= 51) {
-                Some(v) => opts.crf = v,
+                Some(v) => order.quality = v,
                 None => return usage(tr!("--crf expects a number from 0 (lossless) to 51")),
+            },
+            "--lines" => match args.next().and_then(|v| v.parse::<u32>().ok()).filter(|v| (64..=4320).contains(v)) {
+                Some(v) => order.lines = Lines::Exactly(v),
+                None => return usage(tr!("--lines expects the size of the short side, in pixels (e.g. 1080)")),
+            },
+            "--shape" => {
+                let asked = args.next().unwrap_or_default();
+                match Shape::ALL.into_iter().find(|s| s.ratio().is_some_and(|(w, h)| asked == format!("{w}:{h}"))) {
+                    Some(shape) => order.shape = shape,
+                    None => return usage(tr!("--shape expects 16:9, 9:16, 4:5 or 1:1")),
+                }
+            }
+            "--fps" => match args.next().and_then(|v| v.parse::<u32>().ok()).filter(|v| (1..=240).contains(v)) {
+                Some(v) => order.rate = Some(FrameRate::new(v, 1)),
+                None => return usage(tr!("--fps expects a whole number of frames per second")),
+            },
+            "--max-mb" => match args.next().and_then(|v| v.replace(',', ".").parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.1) {
+                Some(v) => order.limit = Some((v * 1e6) as u64),
+                None => return usage(tr!("--max-mb expects a size in megabytes (e.g. 20)")),
             },
             // `--de` / `--a`: the first names (French), still accepted.
             "--from" | "--to" | "--de" | "--a" => match args.next().and_then(|v| v.replace(',', ".").parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.0) {
@@ -81,9 +103,13 @@ fn main() -> ExitCode {
     }
     let result = match export_to {
         Some(file) => {
-            let is_mov = file.extension().is_some_and(|e| e.eq_ignore_ascii_case("mov"));
-            opts.codec = codec.unwrap_or(if is_mov { VideoCodec::ProRes } else { VideoCodec::H264 });
-            export_film(project_path.as_deref(), &file, &opts, codec.is_some(), (from, to), region)
+            let extension = file.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+            order.what = match SoundCodec::ALL.into_iter().find(|c| c.extension() == extension) {
+                Some(sound) => What::Sound(sound),
+                None if extension == "gif" => What::Gif,
+                None => What::Video(codec.unwrap_or(if extension == "mov" { VideoCodec::ProRes } else { VideoCodec::H264 })),
+            };
+            export_film(project_path.as_deref(), &file, order, codec.is_some(), (from, to), region)
         }
         None => run(project_path.as_deref(), &out_dir, video),
     };
@@ -102,7 +128,7 @@ fn usage(error: &str) -> ExitCode {
     }
     eprintln!(
         "{}",
-        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--from S] [--to S | --region]")
+        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]")
     );
     if error.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
@@ -133,44 +159,61 @@ fn load(project_path: Option<&Path>) -> Result<(Project, Runtime, document::View
 
 /// `--export`: the movie (whole, from `--from` to `--to`, or over the saved render region),
 /// encoded by FFmpeg, with progress.
-fn export_film(project_path: Option<&Path>, file: &Path, opts: &EncodeOptions, chosen: bool, (from, to): (Option<f64>, Option<f64>), region: bool) -> Result<(), Box<dyn std::error::Error>> {
+fn export_film(project_path: Option<&Path>, file: &Path, mut order: Order, chosen: bool, (from, to): (Option<f64>, Option<f64>), region: bool) -> Result<(), Box<dyn std::error::Error>> {
     let (project, rt, view) = load(project_path)?;
     let s = &project.settings;
     // An HDR project goes to HEVC if no codec was requested (H.264 can't carry HDR).
-    let mut opts = *opts;
-    if s.hdr.is_some() && !chosen && !opts.codec.supports_hdr() {
-        opts.codec = VideoCodec::Hevc;
+    if order.is_hdr(s) && !chosen && matches!(order.what, What::Video(c) if !c.supports_hdr()) {
+        order.what = What::Video(VideoCodec::Hevc);
     }
-    let opts = &opts;
+    let order = &order;
     let range = if region {
         Some(view.region.ok_or_else(|| tr!("--region: this project has no saved render region"))?)
     } else {
         (from.is_some() || to.is_some()).then(|| (Time::from_seconds(from.unwrap_or(0.0)), to.map_or(project.duration(), Time::from_seconds)))
     };
-    let output = s.hdr.map_or("SDR Rec.709".to_owned(), |h| h.label());
-    println!(
-        "{}",
-        tr!(
-            "Rustyveg — export {codec} ({output}): {width}×{height} at {fps} fps, {length} s → {file}",
-            codec = opts.codec.label(),
-            output = output,
-            width = s.width,
-            height = s.height,
-            fps = format!("{:.3}", s.frame_rate.fps()),
-            length = format!("{:.1}", range.map_or(project.duration(), |(a, b)| (b - a).max(Time::ZERO)).seconds()),
-            file = file.display()
-        )
-    );
+    let output = s.hdr.filter(|_| order.is_hdr(s)).map_or("SDR Rec.709".to_owned(), |h| h.label());
+    let length = format!("{:.1}", range.map_or(project.duration(), |(a, b)| (b - a).max(Time::ZERO)).seconds());
+    let codec = match order.what {
+        What::Video(codec) => codec.label(),
+        What::Gif => "GIF",
+        What::Sound(codec) => codec.label(),
+    };
+    if let What::Sound(_) = order.what {
+        println!("{}", tr!("Rustyveg — sound {codec}: {length} s → {file}", codec = codec, length = length, file = file.display()));
+    } else {
+        let (width, height) = order.size(s);
+        println!(
+            "{}",
+            tr!(
+                "Rustyveg — export {codec} ({output}): {width}×{height} at {fps} fps, {length} s → {file}",
+                codec = codec,
+                output = output,
+                width = width,
+                height = height,
+                fps = format!("{:.3}", order.frame_rate(s).fps()),
+                length = length,
+                file = file.display()
+            )
+        );
+    }
     let progress = Progress::default();
     let report = std::thread::scope(|scope| {
-        let job = scope.spawn(|| rveg_engine::export::export(&project, &rt, file, opts, range, &progress));
+        let job = scope.spawn(|| rveg_engine::export::export(&project, &rt, file, order, range, &progress));
         while !job.is_finished() {
             std::thread::sleep(std::time::Duration::from_millis(250));
+            if progress.total.load(Ordering::Relaxed) == 0 {
+                continue;
+            }
             print!("\r  {}", tr!("{done}/{total} frames ({percent}%)", done = progress.done.load(Ordering::Relaxed), total = progress.total.load(Ordering::Relaxed), percent = format!("{:.0}", progress.fraction() * 100.0)));
             let _ = std::io::stdout().flush();
         }
         job.join().unwrap_or_else(|_| Err(tr!("the render crashed").into()))
     })?;
+    if report.frames == 0 {
+        println!("  {}", tr!("{size} MB in {seconds} s → {file}", size = format!("{:.1}", report.bytes as f64 / 1e6), seconds = format!("{:.1}", report.seconds), file = report.path.display()));
+        return Ok(());
+    }
     println!(
         "\r  {}",
         tr!(
@@ -179,7 +222,7 @@ fn export_film(project_path: Option<&Path>, file: &Path, opts: &EncodeOptions, c
             seconds = format!("{:.1}", report.seconds),
             fps = format!("{:.1}", report.frames as f64 / report.seconds.max(1e-6)),
             size = format!("{:.1}", report.bytes as f64 / 1e6),
-            file = file.display()
+            file = report.path.display()
         )
     );
     Ok(())

@@ -11,7 +11,7 @@
 
 use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread::JoinHandle;
@@ -90,15 +90,20 @@ impl Default for EncodeOptions {
     }
 }
 
+/// `size` as the encoders take it: whole pairs of pixels, the last column or line doubled.
+pub fn even(size: (u32, u32)) -> (u32, u32) {
+    (size.0.next_multiple_of(2), size.1.next_multiple_of(2))
+}
+
 /// The setting of an encoder that gives the picture x264 gives at `crf`.
 ///
 /// Matched by measure (VMAF and PSNR, on photos moved slowly, whipped and shaken, with grain and
 /// titles): the level each needs at 18, then its slope toward the better and the lighter. Not
 /// measured: AV1 on AMD, and Intel (no such card at hand); they follow their makers' scales.
-fn level(codec: VideoCodec, device: Device, crf: u8) -> u32 {
+fn level(codec: VideoCodec, device: Device, crf: f32) -> f32 {
     let (at_18, better, lighter, most) = match (codec, device) {
         (VideoCodec::Av1, Device::Processor) => (20.0, 1.5, 2.25, 63.0),
-        (_, Device::Processor) => return u32::from(crf),
+        (_, Device::Processor) => return crf,
         (VideoCodec::H264, Device::Nvidia) => (16.0, 1.0, 1.5, 51.0),
         (VideoCodec::Av1, Device::Nvidia) => (18.0, 1.5, 2.5, 63.0),
         (_, Device::Nvidia) => (18.0, 1.0, 1.75, 51.0),
@@ -108,8 +113,8 @@ fn level(codec: VideoCodec, device: Device, crf: u8) -> u32 {
         (VideoCodec::Av1, Device::Intel) => (22.0, 1.5, 1.75, 51.0),
         (_, Device::Intel) => (18.0, 1.0, 1.0, 51.0),
     };
-    let d = f32::from(crf) - 18.0;
-    (at_18 + d * if d < 0.0 { better } else { lighter }).round().clamp(1.0, most) as u32
+    let d = crf - 18.0;
+    (at_18 + d * if d < 0.0 { better } else { lighter }).round().clamp(1.0, most)
 }
 
 /// Mastering display (P3-D65) and MaxCLL of an HDR10 file: the peak, which the picture never exceeds
@@ -131,7 +136,7 @@ pub(crate) fn input_args(maker: Maker, hdr: Option<&Hdr>) -> Vec<String> {
 }
 
 /// The encoder and its settings, for `size` frames at `fps`.
-pub(crate) fn video_args(codec: VideoCodec, maker: Maker, crf: u8, hdr: Option<&Hdr>, size: (u32, u32), fps: f64) -> Vec<String> {
+pub(crate) fn video_args(codec: VideoCodec, maker: Maker, crf: f32, hdr: Option<&Hdr>, size: (u32, u32), fps: f64) -> Vec<String> {
     let q = level(codec, maker.device, crf).to_string();
     let rate = f64::from(size.0) * f64::from(size.1) * fps;
     let mut args = String::new();
@@ -166,7 +171,7 @@ pub(crate) fn video_args(codec: VideoCodec, maker: Maker, crf: u8, hdr: Option<&
             };
             // Without a ceiling of our own, the card keeps to that of its lowest level (20 Mb/s in
             // Full HD) and spoils what moves; this one is that of a level all devices read.
-            let most = if crf >= 18 && rate <= 1920.0 * 1088.0 * 60.5 { 60 } else { 240 };
+            let most = if crf >= 18.0 && rate <= 1920.0 * 1088.0 * 60.5 { 60 } else { 240 };
             args = format!("-c:v {name} -rc vbr -cq {q} -b:v 0 -maxrate {most}M -bufsize {most}M");
             args += match (codec, maker.plain) {
                 (_, true) => " -preset p5 -tune hq",
@@ -273,6 +278,20 @@ impl Mix {
         Ok(Arc::new(mix))
     }
 
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    pub fn seconds(&self) -> f64 {
+        let bytes = std::fs::metadata(&self.path).map_or(0, |m| m.len());
+        bytes as f64 / 4.0 / self.channels.max(1) as f64 / f64::from(self.sample_rate.max(1))
+    }
+
+    /// Gives it to FFmpeg, as its next input.
+    pub(crate) fn input(&self, cmd: &mut Command) {
+        cmd.args(["-f", "f32le", "-ar", &self.sample_rate.to_string(), "-ac", &self.channels.to_string(), "-i"]).arg(&self.path);
+    }
+
     /// A sound that is in memory.
     pub fn of(sound: &AudioBuffer, sample_rate: u32) -> Result<Arc<Mix>, String> {
         Mix::record(sample_rate, sound.channels(), |write| write(sound))
@@ -310,14 +329,14 @@ impl Encoder {
             .args(input_args(maker, hdr))
             .args(["-f", "rawvideo", "-pix_fmt", coding.ffmpeg(), "-s", &format!("{w}x{h}"), "-framerate", &format!("{}/{}", rate.num, rate.den), "-i", "-"]);
         if let Some(mix) = &sound {
-            cmd.args(["-f", "f32le", "-ar", &mix.sample_rate.to_string(), "-ac", &mix.channels.to_string(), "-i"]).arg(&mix.path);
+            mix.input(&mut cmd);
         }
         cmd.args(["-map", "0:v:0"]);
         if sound.is_some() {
             cmd.args(["-map", "1:a:0"]);
         }
         cmd.args(["-vf", &filters(opts.codec, maker, hdr)]);
-        cmd.args(video_args(opts.codec, maker, opts.crf, hdr, (w, h), rate.fps()));
+        cmd.args(video_args(opts.codec, maker, f32::from(opts.crf), hdr, (w, h), rate.fps()));
         let (primaries, trc, matrix) = tags(hdr);
         cmd.args(["-colorspace", matrix, "-color_primaries", primaries, "-color_trc", trc, "-color_range", "tv"]);
         if sound.is_some() {
@@ -416,12 +435,12 @@ mod tests {
     fn a_quality_setting_is_one_picture_for_all() {
         for codec in [VideoCodec::H264, VideoCodec::Hevc, VideoCodec::Av1] {
             for device in [Device::Processor, Device::Nvidia, Device::Amd, Device::Intel] {
-                let levels: Vec<u32> = (0..=51).map(|crf| level(codec, device, crf)).collect();
+                let levels: Vec<f32> = (0..=51).map(|crf| level(codec, device, crf as f32)).collect();
                 assert!(levels.is_sorted() && levels[12..=30].windows(2).all(|w| w[0] < w[1]), "{codec:?} {device:?}: {levels:?}");
             }
         }
-        assert_eq!(level(VideoCodec::H264, Device::Processor, 0), 0, "lossless stays so");
-        assert_eq!((level(VideoCodec::H264, Device::Nvidia, 18), level(VideoCodec::H264, Device::Nvidia, 26)), (16, 28));
-        assert_eq!(level(VideoCodec::H264, Device::Nvidia, 0), 1, "never the encoder's own choice (0)");
+        assert_eq!(level(VideoCodec::H264, Device::Processor, 0.0), 0.0, "lossless stays so");
+        assert_eq!((level(VideoCodec::H264, Device::Nvidia, 18.0), level(VideoCodec::H264, Device::Nvidia, 26.0)), (16.0, 28.0));
+        assert_eq!(level(VideoCodec::H264, Device::Nvidia, 0.0), 1.0, "never the encoder's own choice (0)");
     }
 }

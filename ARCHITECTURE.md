@@ -1654,6 +1654,14 @@ renders frames ahead, within 512 MB, while one thread hands them in order to FFm
 its own process: none waits for the others as long as there is work ahead. A panic in a render ends
 the export, it does not freeze it.
 
+**What it takes in memory** (`export::Room`, `Node::weight`). A frame is only started if what its graph
+holds fits in 1 GB with those already being made; the heavier the frames, the fewer at once. A `Frame`
+shares its pixels with its clones until one of them is changed, so a photo is never copied for each
+instant of a motion blur, and it is read reduced 2, 4 or 8 times when no more shows (like a video). The
+uploads of a frame follow one another in the same buffers and count in what the graphics card is given.
+Before that, a 24-megapixel photo in a Full HD project took more than 10 GB within a second and the
+export could end the program; it now takes 2.1 GB, window included, and 2.3 s for 3 s of movie.
+
 **What the encoder takes** (`yuv::Coding`). The engine that rendered a frame also turns it into the
 samples of its encoder: Y'CbCr with the colors halved, in 8 or 10 bits (`nv12`, `p010`, `p210`). On
 the GPU, `yuv_out.wgsl`; on the CPU, the same computation (tested one against the other). The chroma
@@ -1691,8 +1699,51 @@ they stay off; AV1 is always in 10 bits. Levels are those devices read (4.1 for 
 | 4K 60 fps H.264, 10 s | 15 fps | 119 fps | 75 fps |
 | 4K 60 fps H.264, 40 s, to HEVC | | 115 fps | |
 
-**To do.** Several exports in a queue, presets for the usual sites; rendering on the GPU from the
-command line; measured MaxFALL.
+**What comes out** (`rveg_engine::order::Order`). A movie, a GIF or the sound alone; the shape and the
+size of its picture, its frame rate, what it may weigh. The picture is not made at the size of the
+project and stretched afterwards: `Quality::scale` goes above 1, the sources are read as finely as the
+output needs, and what has no pixels of its own (titles, solids) is drawn at that size. Another shape
+is one more `Node::Place` at the end, whole over blurred or black edges, or filling the frame. Another
+frame rate, or SDR out of an HDR project, is a copy of the project with other settings. The CPU and
+the GPU are tested one against the other on all of it.
+
+**A movie that fits** (`rveg_media::convert::fit`). First exported at a high quality: if it is under
+the limit, it is the result. Otherwise it is encoded again from that file, at a constant quality looked
+for from one attempt to the next, until it uses most of the room without ever going over. An average
+bitrate would be the usual way, but no encoder keeps to it on a short movie: x264 in two passes, asked
+for 10 Mb/s over 6 s, gave 29. When the quality drops too low, the picture gets smaller, then loses one
+frame in two: at 1 Mb/s, 540 lines score 85 (VMAF, back at 1080p) where 1080 lines score 70. A file over
+the limit is never delivered: if even the smallest picture is too heavy, the export says so.
+
+| Source | Limit | Result | VMAF | Time |
+|---|---|---|---|---|
+| Photos moved and shaken, 1080p 30 fps, 6 s | 3 MB | 2.78 MB, 1080p | 92.5 | |
+| | 1.5 MB | 1.49 MB, 900p | 88.6 | |
+| | 0.75 MB | 0.74 MB, 540p | 80.9 | |
+| Action, 720p 60 fps, 10 s | 5 MB | 4.73 MB, 720p | 90.5 | |
+| | 2.5 MB | 2.25 MB, 720p | 84.4 | |
+| Recording, 1080p 60 fps, 40 s | 20 MB | 19.2 MB, 1080p | | 19 s |
+| | 10 MB | 9.2 MB, 720p | | 37 s |
+
+**GIF** (`convert::gif`). From a movie twice as large, with one palette for the whole and a pattern of
+dots that stays still, so that only what changes is written again. The conversion to RGB is the exact
+one: with the default of FFmpeg, a pure green came out at (45, 252, 21). Rates are those a GIF can
+keep, which counts in hundredths of a second.
+
+**The file** is written beside the one asked for, and takes its place at the very end: a canceled
+export leaves the former one alone. If that one is open elsewhere, the new one goes beside it.
+
+**The window** (`export_ui`, `export_presets`, `export_queue`). On the left what the export is for
+(video file, YouTube, upright sites, Discord, GIF, sound) and the user's own presets; on the right a
+small picture of the frame at the cursor in the shape it will have, which is dragged to choose what is
+kept, and the settings, remembered for each place (`exports.json`). Each export asked for joins a queue
+with its own copy of the project; they are made one after another while editing goes on, the bar at the
+bottom of the editor says how far they are, and closing the editor asks before giving them up. What the
+sites ask for was looked up in December 2026: Discord takes 20 MB without a subscription (10 before
+August 2026), YouTube encodes better what comes in 1440p or more, Shorts stop at 3 minutes.
+
+**To do.** Rendering on the GPU from the command line; measured MaxFALL; an enlargement sharper than
+bilinear.
 
 ## 6. In-house project format
 

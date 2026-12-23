@@ -20,7 +20,7 @@ use std::collections::VecDeque;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Stdio};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use rveg_core::i18n::tr;
 use rveg_core::{FrameRate, Time};
@@ -446,6 +446,8 @@ impl VideoSource for FfmpegVideo {
 #[derive(Debug)]
 pub struct StillImage {
     frame: Frame,
+    /// Reduced 2, 4 and 8 times, made when first asked for.
+    smaller: [OnceLock<Frame>; 3],
     rate: FrameRate,
 }
 
@@ -466,7 +468,15 @@ impl StillImage {
         if !out.status.success() || out.stdout.len() != expected {
             return Err(rveg_core::tr!("unreadable image ({error})", error = first_error(&out.stderr)));
         }
-        Ok(StillImage { frame: pixels.picture(info.width, info.height, &Arc::new(out.stdout)).into_frame(), rate })
+        Ok(StillImage { frame: pixels.picture(info.width, info.height, &Arc::new(out.stdout)).into_frame(), smaller: Default::default(), rate })
+    }
+
+    /// How many times it can be reduced for a picture shown at `size`, in whole pixels, as a power of
+    /// two.
+    fn reduction(&self, size: (u32, u32)) -> u32 {
+        let (w, h) = self.frame.size();
+        let fits = |n: &u32| w % (1 << n) == 0 && h % (1 << n) == 0 && w >> n >= size.0 && h >> n >= size.1;
+        (1..=3).rev().find(fits).unwrap_or(0)
     }
 }
 
@@ -489,5 +499,17 @@ impl VideoSource for StillImage {
 
     fn frame(&self, _: i64) -> Frame {
         self.frame.clone()
+    }
+
+    fn frame_for(&self, _: i64, size: (u32, u32), _: bool) -> Frame {
+        match self.reduction(size) {
+            0 => self.frame.clone(),
+            n => self.smaller[n as usize - 1].get_or_init(|| self.frame.downscale(self.frame.width() >> n, self.frame.height() >> n)).clone(),
+        }
+    }
+
+    fn read_size(&self, size: (u32, u32)) -> (u32, u32) {
+        let n = self.reduction(size);
+        (self.frame.width() >> n, self.frame.height() >> n)
     }
 }

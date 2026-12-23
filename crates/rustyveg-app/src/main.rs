@@ -15,6 +15,8 @@ mod color_ui;
 mod compositing_ui;
 mod crash;
 mod dock;
+mod export_presets;
+mod export_queue;
 mod export_ui;
 mod file_drop;
 mod font_picker;

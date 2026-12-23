@@ -1,73 +1,33 @@
-//! "Export video" window: format, quality, file, then progress.
-//!
-//! The export runs on a separate thread on a copy of the project: the interface stays smooth and you
-//! can keep editing (changes do not touch the movie being exported).
+//! The "Export" window: what the export is for on the left, its settings and what it will look like
+//! on the right, the exports asked for below ([`crate::export_queue`]).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
-use std::thread::JoinHandle;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, RichText};
-use rveg_engine::export::{Device, EncodeOptions, Progress, Report, VideoCodec, cards};
+use eframe::egui::{self, Align2, Color32, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
 use rveg_core::i18n::{decimal, n_, tr, trc};
-use rveg_core::{Time, tr, trn};
-use rveg_engine::{Project, Runtime};
+use rveg_core::{FrameRate, Time, tr, trn};
+use rveg_engine::export::{Device, VideoCodec, cards};
+use rveg_engine::order::{Framing, GIF_RATES, Lines, Order, Shape, SoundCodec, What};
+use rveg_engine::{Project, ProjectSettings, Runtime};
+use rveg_media::convert;
 
-use crate::app::{State, fps_label};
-use crate::gpu;
-use crate::{icons, theme};
+use crate::app::{self, State, fps_label};
+use crate::export_presets::{LIMITS, MB, Place, Presets, QUALITY};
+use crate::export_queue::{self, Job, Queue};
+use crate::{gpu, icons, theme};
 
-struct Job {
-    progress: Arc<Progress>,
-    handle: JoinHandle<Result<Report, String>>,
-    path: PathBuf,
-    started: Instant,
-    /// Engine at the start of the export ("GPU" or "CPU").
-    engine: &'static str,
-}
-
-/// The settings of an export, kept for the next ones.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Chosen {
-    pub codec: VideoCodec,
-    /// Encoded by the graphics card if one can.
-    pub fast: bool,
-    pub crf: u8,
-}
-
-impl Default for Chosen {
-    fn default() -> Chosen {
-        Chosen { codec: VideoCodec::H264, fast: true, crf: 18 }
-    }
-}
-
-impl Chosen {
-    const NAMES: [&str; VideoCodec::ALL.len()] = ["h264", "hevc", "av1", "prores"];
-
-    /// As written in the preferences ("h264,1,18"); what is missing or unreadable is as at first.
-    pub fn parse(text: &str) -> Chosen {
-        let (mut parts, first) = (text.trim().split(','), Chosen::default());
-        let codec = parts.next().and_then(|n| Chosen::NAMES.iter().position(|k| *k == n)).map_or(first.codec, |i| VideoCodec::ALL[i]);
-        let fast = parts.next().map_or(first.fast, |v| v != "0");
-        let crf = parts.next().and_then(|v| v.parse().ok()).filter(|v| QUALITY.contains(v)).unwrap_or(first.crf);
-        Chosen { codec, fast, crf }
-    }
-
-    pub fn serialize(&self) -> String {
-        let name = VideoCodec::ALL.iter().position(|c| *c == self.codec).map_or("", |i| Chosen::NAMES[i]);
-        format!("{name},{},{}", u8::from(self.fast), self.crf)
-    }
-
-    /// The codec for this output: an HDR project does not go to H.264.
-    fn codec(&self, hdr: bool) -> VideoCodec {
-        if hdr && !self.codec.supports_hdr() { VideoCodec::Hevc } else { self.codec }
-    }
-}
-
-/// Quality settings, from the most faithful to the lightest.
-const QUALITY: std::ops::RangeInclusive<u8> = 12..=30;
+const WIDTH: f32 = 780.0;
+/// The list of places.
+const LEFT: f32 = 206.0;
+/// The same whatever is chosen: the window does not jump.
+const HEIGHT: f32 = 404.0;
+/// Room for the picture.
+const PICTURE: Vec2 = vec2(216.0, 124.0);
+/// An export in the list.
+const JOB: f32 = 26.0;
 
 /// What a format is for.
 fn codec_note(codec: VideoCodec) -> &'static str {
@@ -87,21 +47,6 @@ fn device_name(device: Device) -> String {
     }
 }
 
-#[derive(Default)]
-pub struct ExportDialog {
-    pub open: bool,
-    chosen: Chosen,
-    /// The settings changed: to be kept.
-    pub changed: Option<Chosen>,
-    path: Option<PathBuf>,
-    /// Export only the render region drawn on the timeline.
-    only_region: bool,
-    job: Option<Job>,
-    result: Option<Result<(PathBuf, Report), String>>,
-    /// The editor's GPU: the export uses it when it is chosen.
-    pub gpu: gpu::Shared,
-}
-
 fn quality_label(crf: u8) -> &'static str {
     tr(match crf {
         0..=15 => n_("very high"),
@@ -111,293 +56,856 @@ fn quality_label(crf: u8) -> &'static str {
     })
 }
 
-impl ExportDialog {
-    pub fn new(gpu: gpu::Shared, chosen: Chosen) -> ExportDialog {
-        ExportDialog { gpu, chosen, ..ExportDialog::default() }
-    }
+fn size_label((w, h): (u32, u32)) -> String {
+    format!("{w}×{h}")
+}
 
-    /// Settings other than the usual ones, for the automatic verification mode ("av1,1,18").
-    pub fn choose(&mut self, text: &str) {
-        self.chosen = Chosen::parse(text);
-    }
+/// "20 MB", "3.5 MB".
+fn weight_label(bytes: u64) -> String {
+    let mb = bytes as f64 / MB as f64;
+    tr!("{size} MB", size = decimal(mb, if mb < 100.0 && (mb - mb.round()).abs() > 0.05 { 1 } else { 0 }))
+}
 
-    pub fn is_running(&self) -> bool {
-        self.job.is_some()
+/// `order` as this project can have it: HDR does not go to H.264.
+fn settled(order: &Order, s: &ProjectSettings) -> Order {
+    match order.what {
+        What::Video(codec) if order.is_hdr(s) && !codec.supports_hdr() => Order { what: What::Video(VideoCodec::Hevc), ..*order },
+        _ => *order,
     }
+}
 
-    /// Opens the window, with a file name suggested from the project.
-    pub fn open(&mut self, ctx: &egui::Context, st: &State) {
-        self.open = true;
-        let hdr = st.doc.project.settings.hdr.is_some();
-        let codec = self.chosen.codec(hdr);
-        if VideoCodec::ALL.into_iter().any(|c| (!hdr || c.supports_hdr()) && cards::known(c, hdr).is_none()) {
-            let ctx = ctx.clone();
-            let look = move || {
-                cards::look(codec, hdr);
-                ctx.request_repaint();
-            };
-            let _ = std::thread::Builder::new().name("encoders".into()).spawn(look);
-        }
-        if self.job.is_none() {
-            self.result = None;
-            // A region drawn on the timeline: that is what we want to export, presumably.
-            self.only_region = st.region.is_some();
-        }
-        let extension = codec.extension();
-        if let Some(p) = &mut self.path {
-            p.set_extension(extension);
-        } else {
-            let stem = st.doc.path.as_ref().and_then(|p| p.file_stem()).map_or_else(|| st.doc.title(), |s| s.to_string_lossy().into_owned());
-            let dir = st.doc.path.as_ref().and_then(|p| p.parent().map(Path::to_path_buf)).or_else(|| std::env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join("Videos")));
-            self.path = dir.map(|d| d.join(format!("{stem}.{extension}")));
-        }
-    }
+/// Where the file goes: the name comes from the project, unless it was typed.
+#[derive(Default)]
+struct Target {
+    /// The project it is about (`None` inside: not saved yet).
+    of: Option<Option<PathBuf>>,
+    folder: PathBuf,
+    stem: String,
+    /// The name was typed, for exports with this suffix: it is taken as it is.
+    typed: Option<String>,
+    /// Whether a file is there, looked at now and then.
+    seen: Option<(PathBuf, Instant, bool)>,
+}
 
-    /// Starts the export to `path` (also used by the automatic verification mode).
-    pub fn start(&mut self, path: PathBuf, project: Arc<Project>, rt: Arc<Runtime>, range: Option<(Time, Time)>) {
-        if self.job.is_some() {
+impl Target {
+    /// Named after the project of `st`, when it is another one.
+    fn follow(&mut self, st: &State) {
+        let of = st.doc.path.clone();
+        if self.of.as_ref() == Some(&of) {
             return;
         }
-        let progress = Arc::new(Progress::default());
-        let codec = self.chosen.codec(project.settings.hdr.is_some());
-        let opts = EncodeOptions { codec, crf: self.chosen.crf, fast: self.chosen.fast, ..Default::default() };
-        let (p, out, gpu) = (progress.clone(), path.clone(), self.gpu.clone());
-        let engine = if gpu.get().is_some() || gpu.opening() { n_("GPU") } else { n_("CPU") };
-        // Each frame goes through the GPU if it is chosen and ready, otherwise through the CPU.
-        let render = move || {
-            // Right after the editor opens: waiting for the card is shorter than doing without it.
-            while gpu.opening() && !p.cancel.load(Ordering::Relaxed) {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            rveg_engine::export::export_with(&project, &rt, &out, &opts, range, &p, &|i, coding| gpu.render_coded(&project, &rt, i, coding))
-        };
-        let handle = std::thread::Builder::new().name("export".into()).spawn(render).expect("export thread");
-        self.result = None;
-        self.path = Some(path.clone());
-        self.job = Some(Job { progress, handle, path, started: Instant::now(), engine });
+        let own = |p: &PathBuf| Some((p.parent()?.to_path_buf(), p.file_stem()?.to_string_lossy().into_owned()));
+        let videos = || std::env::var_os("USERPROFILE").map_or_else(std::env::temp_dir, |h| PathBuf::from(h).join("Videos"));
+        (self.folder, self.stem) = of.as_ref().and_then(own).unwrap_or_else(|| (videos(), tr!("Untitled").to_owned()));
+        (self.of, self.typed) = (Some(of), None);
     }
 
-    /// Shows the window; `snapshot` provides the copy of the project to export.
-    pub fn show(&mut self, ctx: &egui::Context, st: &mut State, snapshot: impl FnOnce() -> (Arc<Project>, Arc<Runtime>)) {
-        // End of the export?
-        if self.job.as_ref().is_some_and(|j| j.handle.is_finished()) {
-            let job = self.job.take().expect("export running");
-            let result = job.handle.join().unwrap_or_else(|_| Err(tr!("the render crashed").into()));
-            st.status = match &result {
-                Ok(r) => tr!("Export finished in {secs} s ({engine}) → {path}", secs = decimal(r.seconds, 1), engine = tr(job.engine), path = job.path.display()),
-                Err(e) => tr!("Export: {error}", error = e),
-            };
-            self.result = Some(result.map(|r| (job.path, r)));
-        }
-        if self.job.is_some() {
-            ctx.request_repaint_after(Duration::from_millis(100));
-        }
-        if !self.open {
-            return;
-        }
-        let mut open = true;
-        let mut start = false;
-        let running = self.job.is_some();
-        if st.region.is_none() {
-            self.only_region = false;
-        }
-        let range = st.region.filter(|_| self.only_region);
-        let window = egui::Window::new(tr!("Export video")).id(egui::Id::unique("export")).title_bar(false).resizable(false).pivot(egui::Align2::CENTER_CENTER).default_pos(ctx.viewport_rect().center());
-        window.show(ctx, |ui| {
-            ui.set_width(540.0);
-            open = !theme::window_head(ui, icons::EXPORT, tr!("Export video"), !running);
-            let s = &st.doc.project.settings;
-            let length = range.map_or(st.doc.project.duration(), |(a, b)| b - a);
-            ui.label(tr!("{width}×{height} at {fps} fps · {length} · audio {rate} Hz", width = s.width, height = s.height, fps = fps_label(s.frame_rate), length = s.frame_rate.timecode(length), rate = s.sample_rate));
-            let hdr = s.hdr;
-            match &hdr {
-                Some(h) => ui.label(theme::note(tr!("Output: {hdr}, Rec.2020, 10-bit", hdr = h.label())).color(theme::MARK)),
-                None => ui.label(theme::note(tr!("SDR output: Rec.709"))),
+    fn path(&self, suffix: &str, extension: &str) -> PathBuf {
+        let suffix = if self.typed.as_deref() == Some(suffix) { "" } else { suffix };
+        self.folder.join(format!("{}{suffix}.{extension}", self.stem))
+    }
+
+    fn is_there(&mut self, path: &Path) -> bool {
+        match &self.seen {
+            Some((p, at, there)) if p == path && at.elapsed() < Duration::from_secs(1) => *there,
+            _ => {
+                let there = path.is_file();
+                self.seen = Some((path.to_path_buf(), Instant::now(), there));
+                there
             }
-            .on_hover_text(tr!("Set in the project properties (Alt+Enter)."));
-            ui.add_space(6.0);
-            ui.add_enabled_ui(!running, |ui| {
-                theme::grid(ui, "export_grid", |ui| {
-                    let rate = st.doc.project.settings.frame_rate;
-                    theme::name(ui, tr!("Range"));
-                    ui.vertical(|ui| {
-                        ui.radio_value(&mut self.only_region, false, tr!("Whole project ({length})", length = rate.timecode(st.doc.project.duration())));
-                        match st.region {
-                            Some((a, b)) => {
-                                ui.radio_value(&mut self.only_region, true, tr!("Render region: {start} → {end}", start = rate.timecode(a), end = rate.timecode(b)));
-                            }
-                            None => {
-                                ui.add_enabled(false, egui::RadioButton::new(false, tr!("Render region")))
-                                    .on_disabled_hover_text(tr!("Drag in the strip above the timeline ruler to draw one."));
-                            }
-                        }
-                    });
-                    ui.end_row();
-                    theme::name(ui, tr!("Format"));
-                    let before = self.chosen;
-                    let codec = self.chosen.codec(hdr.is_some());
-                    ui.horizontal(|ui| {
-                        theme::combo("export_codec").selected_text(codec.label()).width(168.0).show_ui(ui, |ui| {
-                            for c in VideoCodec::ALL {
-                                let ok = hdr.is_none() || c.supports_hdr();
-                                let text = theme::entry(&format!("{}\t{}", c.label(), codec_note(c)));
-                                let entry = ui.add_enabled_ui(ok, |ui| ui.add(egui::Button::selectable(codec == c, text).min_size(egui::vec2(380.0, 0.0)))).inner;
-                                if entry.on_disabled_hover_text(tr!("H.264 can't carry HDR: use HEVC, AV1 or ProRes.")).clicked() {
-                                    self.chosen.codec = c;
-                                }
-                            }
-                        });
-                        ui.add(egui::Label::new(theme::note(codec_note(codec))).truncate());
-                    });
-                    let codec = self.chosen.codec(hdr.is_some());
-                    if let Some(p) = self.path.as_mut().filter(|_| self.chosen.codec != before.codec) {
-                        p.set_extension(codec.extension());
-                    }
-                    ui.end_row();
-                    if codec != VideoCodec::ProRes {
-                        theme::name(ui, tr!("Encoding"));
-                        let known = cards::known(codec, hdr.is_some());
-                        ui.horizontal(|ui| {
-                            let options = [
-                                (true, trc("encoding", "Fast"), tr!("The graphics card encodes: several times faster, for a file of about the same size.")),
-                                (false, trc("encoding", "Best"), tr!("The processor encodes: slower, and a little better in what moves the most.")),
-                            ];
-                            // With only one able to do it, there is nothing to choose.
-                            let mut fast = match known {
-                                Some((card, processor)) => card.is_some() && (self.chosen.fast || !processor),
-                                None => self.chosen.fast,
-                            };
-                            let both = known.is_none_or(|(card, processor)| card.is_some() && processor);
-                            ui.add_enabled_ui(both, |ui| {
-                                if theme::choice(ui, &mut fast, &options) {
-                                    self.chosen.fast = fast;
-                                }
-                            });
-                            let who = match known {
-                                None => tr!("looking for the graphics card…").to_owned(),
-                                Some((None, false)) => tr(cards::NO_AV1).to_owned(),
-                                Some((None, true)) => tr!("processor: no graphics card here encodes this format").to_owned(),
-                                Some((Some(card), _)) => device_name(if fast { card } else { Device::Processor }),
-                            };
-                            ui.add(egui::Label::new(theme::note(&who)).truncate()).on_hover_text(who);
-                        });
-                        ui.end_row();
-                        theme::name(ui, tr!("Quality"));
-                        let label = quality_label(self.chosen.crf);
-                        // To the right, better quality (lower CRF).
-                        let label_width = ui.painter().layout_no_wrap(label.to_owned(), theme::font(theme::BODY), theme::TEXT).size().x;
-                        ui.spacing_mut().slider_width = (ui.available_width() - 86.0 - label_width).clamp(80.0, 170.0);
-                        ui.add(egui::Slider::new(&mut self.chosen.crf, *QUALITY.end()..=*QUALITY.start()).text(label))
-                            .on_hover_text(tr!("Constant quality, on the CRF scale: the lower it is, the more faithful the image and the larger the file. The same number gives the same picture in every format."));
-                        ui.end_row();
-                    }
-                    if self.chosen != before {
-                        self.changed = Some(self.chosen);
-                    }
-                    theme::name(ui, tr!("File"));
-                    let browse = ui
-                        .horizontal(|ui| {
-                            let button = ui.button(icons::with(icons::FOLDER, tr!("Browse…"))).clicked();
-                            let shown = self.path.as_ref().map_or(tr!("(none)").to_owned(), |p| p.display().to_string());
-                            ui.add(egui::Label::new(theme::note(&shown)).truncate()).on_hover_text(format!("{}\n{shown}", tr!("Output file")));
-                            button
-                        })
-                        .inner;
-                    if browse {
-                        let mut dialog = rfd::FileDialog::new().set_title(tr!("Export video")).add_filter(codec.label(), &[codec.extension()]);
-                        if let Some(p) = &self.path {
-                            if let Some(dir) = p.parent() {
-                                dialog = dialog.set_directory(dir);
-                            }
-                            if let Some(name) = p.file_name() {
-                                dialog = dialog.set_file_name(name.to_string_lossy());
-                            }
-                        }
-                        if let Some(mut p) = dialog.save_file() {
-                            p.set_extension(codec.extension());
-                            self.path = Some(p);
-                        }
-                    }
-                    ui.end_row();
-                });
-            });
-            ui.add_space(8.0);
-            if let Some(job) = &self.job {
-                let fraction = job.progress.fraction();
-                let (done, total) = (job.progress.done.load(Ordering::Relaxed), job.progress.total.load(Ordering::Relaxed));
-                let elapsed = job.started.elapsed().as_secs_f32();
-                let text = if done == 0 {
-                    tr!("Mixing audio…").to_owned()
-                } else if fraction > 0.02 {
-                    trn!("{done} / {total} frame — about {secs} s left", "{done} / {total} frames — about {secs} s left", total, done = done, total = total, secs = format!("{:.0}", elapsed / fraction - elapsed))
-                } else {
-                    trn!("{done} / {total} frame", "{done} / {total} frames", total, done = done, total = total)
-                };
-                ui.add(egui::ProgressBar::new(fraction).text(text).animate(true));
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    if ui.button(tr!("Cancel")).clicked() {
-                        job.progress.cancel.store(true, Ordering::Relaxed);
-                    }
-                    if done > 0 && elapsed > 1.0 {
-                        ui.label(theme::note(tr!("{fps} fps", fps = format!("{:.0}", done as f32 / elapsed))));
-                    }
-                });
-            } else {
-                match &self.result {
-                    Some(Ok((path, r))) => {
-                        ui.label(RichText::new(icons::with(icons::CHECK, tr!("Done: {frames} frames in {secs} s ({size} MB)", frames = r.frames, secs = decimal(r.seconds, 1), size = decimal(r.bytes as f64 / 1e6, 1)))).color(theme::GOOD));
-                        ui.horizontal(|ui| {
-                            if ui.button(tr!("Show in Explorer")).clicked() {
-                                crate::app::show_in_explorer(path);
-                            }
-                            let fps = format!("{:.0}", r.frames as f64 / r.seconds.max(1e-3));
-                            ui.label(theme::note(tr!("{fps} fps, encoded by: {device}", fps = fps, device = device_name(r.device))));
-                        });
-                    }
-                    Some(Err(e)) => {
-                        ui.label(theme::warning(e));
-                    }
-                    None => {}
-                }
-                ui.add_space(4.0);
-                if rveg_media::tools().is_none() {
-                    ui.label(theme::warning(tr(rveg_media::NO_FFMPEG)));
-                } else {
-                    let opening = st.rt.opening() > 0;
-                    let can = !opening && self.path.is_some() && range.map_or(st.doc.project.duration(), |(a, b)| b - a) > Time::ZERO;
-                    theme::buttons(ui, |ui| {
-                        let button = theme::main_button(ui, can, &icons::with(icons::EXPORT, tr!("Export")));
-                        let button = if opening { button.on_disabled_hover_text(tr!("The media of the project are still being opened.")) } else { button };
-                        start = button.clicked();
-                    });
-                }
-            }
-        });
-        if start {
-            if let Some(path) = self.path.clone() {
-                let (project, rt) = snapshot();
-                self.start(path, project, rt, range);
-            }
-        }
-        if !open {
-            self.open = false;
         }
     }
 }
 
+/// What a glimpse shows: the instant, the project, and the shape of its picture.
+type Seen = (Time, u64, Option<(Shape, Framing)>);
+
+/// The picture at the cursor as it will come out, made on a thread.
+#[derive(Default)]
+struct Glimpse {
+    texture: Option<egui::TextureHandle>,
+    shown: Option<Seen>,
+    job: Option<(Seen, Receiver<egui::ColorImage>)>,
+}
+
+impl Glimpse {
+    fn refresh(&mut self, ctx: &egui::Context, st: &State, gpu: &gpu::Shared, order: &Order) {
+        if let Some((seen, rx)) = &self.job {
+            match rx.try_recv() {
+                Ok(image) => {
+                    self.texture = Some(ctx.load_texture("export picture", image, egui::TextureOptions::LINEAR));
+                    (self.shown, self.job) = (Some(*seen), None);
+                }
+                Err(TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(30)),
+                Err(TryRecvError::Disconnected) => self.job = None,
+            }
+        }
+        let s = &st.doc.project.settings;
+        // Cut: the whole picture is shown, with what is kept of it.
+        let reshaped = order.reshapes(s) && order.framing != Framing::Fill;
+        let seen = (st.cursor, st.content(), reshaped.then_some((order.shape, order.framing)));
+        if self.shown == Some(seen) || self.job.is_some() {
+            return;
+        }
+        let (tx, rx) = channel();
+        let small = Order { shape: if reshaped { order.shape } else { Shape::Project }, what: What::Video(VideoCodec::Hevc), limit: None, hdr: true, ..*order };
+        let (w, h) = small.size(s);
+        // Sharp on a dense screen.
+        let k = (PICTURE.x / w as f32).min(PICTURE.y / h as f32) * ctx.pixels_per_point().max(1.0) * 1.25;
+        let lines = ((w.min(h) as f32 * k).round() as u32).max(16);
+        let (project, rt, gpu, at) = (st.doc.project.clone(), st.rt.clone(), gpu.clone(), st.cursor);
+        let work = move || {
+            let hdr = project.settings.hdr;
+            let _ = tx.send(gpu.picture(&|| small.glimpse(&project, &rt, at, lines), hdr.as_ref()));
+        };
+        if std::thread::Builder::new().name("export picture".into()).spawn(work).is_ok() {
+            self.job = Some((seen, rx));
+            ctx.request_repaint_after(Duration::from_millis(30));
+        }
+    }
+
+    /// Shows it; what is kept of it can be moved. Returns whether it was.
+    fn show(&self, ui: &mut egui::Ui, order: &mut Order, s: &ProjectSettings) -> bool {
+        let (room, _) = ui.allocate_exact_size(PICTURE, Sense::hover());
+        let p = ui.painter_at(room);
+        p.rect_filled(room, theme::ROUND, theme::STAGE);
+        let cut = order.reshapes(s) && order.framing == Framing::Fill;
+        let out = order.size(s);
+        let (w, h) = if cut { (s.width, s.height) } else { out };
+        let k = (room.width() / w.max(1) as f32).min(room.height() / h.max(1) as f32);
+        let image = Rect::from_center_size(room.center(), vec2(w as f32 * k, h as f32 * k));
+        if let Some(texture) = &self.texture {
+            p.image(texture.id(), image, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        }
+        if !cut {
+            p.rect_stroke(image, 0.0, Stroke::new(1.0, Color32::from_white_alpha(22)), StrokeKind::Inside);
+            return false;
+        }
+        let aspect = out.0 as f32 / out.1.max(1) as f32;
+        let kept = vec2(image.width().min(image.height() * aspect), image.height().min(image.width() / aspect));
+        let free = image.size() - kept;
+        let resp = ui.interact(image, ui.scope_id().with("kept"), Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::Grab).on_hover_text(tr!("Drag: what is kept of the picture · double-click: the middle"));
+        let mut moved = false;
+        if resp.double_clicked() {
+            (order.at, moved) = (0.5, true);
+        } else if let Some(at) = resp.interact_pointer_pos().filter(|_| resp.dragged() || resp.is_pointer_button_down_on()) {
+            // Taken by its middle.
+            let to = at - image.min - kept / 2.0;
+            let v = if free.x > free.y { to.x / free.x.max(1.0) } else { to.y / free.y.max(1.0) }.clamp(0.0, 1.0);
+            moved = v != order.at;
+            order.at = v;
+        }
+        let frame = Rect::from_min_size(image.min + free * order.at, kept);
+        for dark in [
+            Rect::from_min_max(image.min, pos2(frame.left(), image.bottom())),
+            Rect::from_min_max(pos2(frame.right(), image.top()), image.max),
+            Rect::from_min_max(image.min, pos2(image.right(), frame.top())),
+            Rect::from_min_max(pos2(image.left(), frame.bottom()), image.max),
+        ] {
+            p.rect_filled(dark, 0.0, Color32::from_black_alpha(170));
+        }
+        p.rect_stroke(frame, 0.0, Stroke::new(2.0, if resp.hovered() || resp.dragged() { theme::MARK } else { theme::ACCENT }), StrokeKind::Inside);
+        moved
+    }
+}
+
+pub struct ExportDialog {
+    pub open: bool,
+    presets: Presets,
+    /// The settings changed, and are not written yet (a slider being dragged).
+    unsaved: bool,
+    target: Target,
+    /// Export only the render region drawn on the timeline.
+    only_region: bool,
+    glimpse: Glimpse,
+    pub queue: Queue,
+    /// Name typed in "Save as preset…", and the last frame that menu was shown.
+    draft: String,
+    menu_frame: u64,
+}
+
+impl ExportDialog {
+    /// `former`: the settings of the last export, from before the presets.
+    pub fn new(gpu: gpu::Shared, former: &str) -> ExportDialog {
+        ExportDialog {
+            open: false,
+            presets: Presets::load(former),
+            unsaved: false,
+            target: Target::default(),
+            only_region: false,
+            glimpse: Glimpse::default(),
+            queue: Queue::new(gpu),
+            draft: String::new(),
+            menu_frame: 0,
+        }
+    }
+
+    /// Settings other than the usual ones, for the automatic verification mode ("discord,3000000").
+    pub fn choose(&mut self, text: &str) {
+        self.presets.apply(text);
+    }
+
+    /// Another project is open: its exports have its name.
+    pub fn forget_file(&mut self) {
+        self.target = Target::default();
+    }
+
+    pub fn is_running(&self) -> bool {
+        self.queue.left() > 0
+    }
+
+    /// Opens the window.
+    pub fn open(&mut self, ctx: &egui::Context, st: &State) {
+        if !self.open {
+            // A region drawn on the timeline: that is what we want to export, presumably.
+            self.only_region = st.region.is_some();
+        }
+        self.open = true;
+        let hdr = st.doc.project.settings.hdr.is_some();
+        if VideoCodec::ALL.into_iter().any(|c| cards::known(c, hdr && c.supports_hdr()).is_none()) {
+            let first = match settled(&self.presets.order, &st.doc.project.settings).what {
+                What::Video(codec) => codec,
+                _ => VideoCodec::H264,
+            };
+            let ctx = ctx.clone();
+            let look = move || {
+                cards::look(first, hdr && first.supports_hdr());
+                ctx.request_repaint();
+                if hdr {
+                    // Their SDR side too: a site may want it.
+                    cards::look(VideoCodec::H264, false);
+                    ctx.request_repaint();
+                }
+            };
+            let _ = std::thread::Builder::new().name("encoders".into()).spawn(look);
+        }
+    }
+
+    /// Exports to `path` (also used by the automatic verification mode).
+    pub fn start(&mut self, path: PathBuf, project: Arc<Project>, rt: Arc<Runtime>, range: Option<(Time, Time)>) {
+        let order = settled(&self.presets.order, &project.settings);
+        self.queue.add(path, order, project, rt, range);
+    }
+
+    /// In the bar at the bottom of the editor, while there are exports: how far they are.
+    pub fn progress(&mut self, ui: &mut egui::Ui) {
+        let Some(job) = self.queue.current() else { return };
+        let waiting = self.queue.left() - 1;
+        let percent = tr!("Export: {percent}%", percent = format!("{:.0}", (job.progress.fraction() * 100.0).floor()));
+        let text = if waiting > 0 { format!("{percent} · {}", trn!("{n} waiting", "{n} waiting", waiting)) } else { percent };
+        let galley = ui.painter().layout_no_wrap(text, theme::font(theme::SMALL), theme::BRIGHT);
+        let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 20.0, ui.available_height().min(17.0)), Sense::click());
+        let p = ui.painter();
+        p.rect_filled(rect, theme::ROUND, if resp.hovered() { theme::HOVER } else { theme::RAISED });
+        p.with_clip_rect(Rect::from_min_size(rect.min, vec2(rect.width() * job.progress.fraction(), rect.height()))).rect_filled(rect, theme::ROUND, theme::CHOSEN);
+        p.galley(rect.center() - galley.size() / 2.0, galley, theme::BRIGHT);
+        let tip = format!("{}\n{}", job.path.display(), job.text());
+        if resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+            self.open = true;
+        }
+    }
+
+    /// Shows the window; `snapshot` provides the copy of the project to export.
+    pub fn show(&mut self, ctx: &egui::Context, st: &mut State, snapshot: impl FnOnce() -> (Arc<Project>, Arc<Runtime>)) {
+        while let Some(said) = self.queue.poll() {
+            st.status = said;
+        }
+        if self.is_running() {
+            ctx.request_repaint_after(Duration::from_millis(100));
+        }
+        if self.unsaved && !ctx.input(|i| i.pointer.any_down()) {
+            self.unsaved = false;
+            self.presets.save();
+        }
+        if !self.open {
+            return;
+        }
+        self.target.follow(st);
+        self.only_region &= st.region.is_some();
+        let range = st.region.filter(|_| self.only_region);
+        let (mut closed, mut start) = (false, false);
+        let window = egui::Window::new(tr!("Export")).id(egui::Id::unique("export")).title_bar(false).resizable(false).pivot(Align2::CENTER_CENTER).default_pos(ctx.viewport_rect().center());
+        window.show(ctx, |ui| {
+            ui.set_width(WIDTH);
+            closed = theme::window_head(ui, icons::EXPORT, tr!("Export"), true);
+            let (area, _) = ui.allocate_exact_size(vec2(WIDTH, HEIGHT), Sense::hover());
+            let side = |ui: &mut egui::Ui, rect: Rect, id: &str| ui.new_child(egui::UiBuilder::new().id_salt(id).max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)));
+            let line = area.left() + LEFT + 10.0;
+            self.places(&mut side(ui, Rect::from_min_max(area.min, pos2(area.left() + LEFT, area.bottom())), "places"));
+            theme::vline(ui.painter(), line, area.y_range(), 1.0, theme::LINE);
+            self.settings(&mut side(ui, Rect::from_min_max(pos2(line + 12.0, area.top()), area.max), "settings"), st, range);
+            self.jobs(ui);
+            start = self.footer(ui, st, range);
+        });
+        if start {
+            let (project, rt) = snapshot();
+            self.start(self.path(&st.doc.project.settings), project, rt, range);
+        }
+        if closed {
+            self.open = false;
+        }
+    }
+
+    /// Added to the name of the file.
+    fn suffix(&self) -> String {
+        self.presets.named.as_ref().map_or_else(|| self.presets.place.suffix().to_owned(), |n| format!(" - {}", n.replace(['\\', '/', ':', '*', '?', '"', '<', '>', '|'], "-")))
+    }
+
+    fn path(&self, s: &ProjectSettings) -> PathBuf {
+        self.target.path(&self.suffix(), settled(&self.presets.order, s).what.extension())
+    }
+
+    /// What the export is for, and the user's presets.
+    fn places(&mut self, ui: &mut egui::Ui) {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        let row = |ui: &mut egui::Ui, icon: &str, name: &str, on: bool, tip: &str| {
+            let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 27.0), Sense::click());
+            let p = ui.painter();
+            if on || resp.hovered() {
+                p.rect_filled(rect, theme::ROUND, if on { theme::CHOSEN } else { theme::RAISED });
+            }
+            let color = if on || resp.hovered() { theme::BRIGHT } else { theme::TEXT };
+            p.text(pos2(rect.left() + 14.0, rect.center().y), Align2::CENTER_CENTER, icon, theme::font(14.0), if on { theme::BRIGHT } else { theme::DIM });
+            let text = theme::cut(p, name, theme::font(theme::BODY), color, rect.width() - 34.0);
+            let tip = if text.elided { format!("{name}\n{tip}") } else { tip.to_owned() };
+            p.galley(pos2(rect.left() + 28.0, rect.center().y - text.size().y / 2.0), text, color);
+            if tip.is_empty() { resp } else { resp.on_hover_text(tip) }
+        };
+        let chosen = |p: &Presets| (p.place, p.named.clone());
+        let before = chosen(&self.presets);
+        for place in Place::ALL {
+            let on = self.presets.named.is_none() && self.presets.place == place;
+            if row(ui, place.icon(), place.name(), on, place.about()).clicked() {
+                self.presets.choose(place);
+            }
+        }
+        ui.add_space(6.0);
+        ui.label(theme::strong(tr!("My presets")));
+        let (mut picked, mut delete) = (None, None);
+        let room = (ui.available_height() - 34.0).max(40.0);
+        ui.allocate_ui(vec2(ui.available_width(), room), |ui| {
+            ui.set_min_height(room);
+            if self.presets.own.is_empty() {
+                ui.add(egui::Label::new(theme::note(tr!("Settings you save here serve in every project."))).wrap());
+            }
+            egui::ScrollArea::vertical().id_salt("own exports").max_height(room).auto_shrink(false).show(ui, |ui| {
+                for own in &self.presets.own {
+                    let on = self.presets.named.as_ref() == Some(&own.name);
+                    let resp = row(ui, own.place.icon(), &own.name, on, tr!("Click: use it · right-click: delete it"));
+                    if resp.clicked() {
+                        picked = Some(own.name.clone());
+                    }
+                    resp.context_menu(|ui| {
+                        if ui.button(icons::with(icons::TRASH, tr!("Delete this preset"))).clicked() {
+                            delete = Some(own.name.clone());
+                            ui.close();
+                        }
+                    });
+                }
+            });
+        });
+        if let Some(name) = picked {
+            self.presets.choose_own(&name);
+        }
+        if let Some(name) = delete {
+            self.presets.remove(&name);
+        }
+        let save = ui.add(egui::Button::new(tr!("Save as preset…")).min_size(vec2(ui.available_width(), theme::ROW)).truncate());
+        let mut name = None;
+        egui::Popup::menu(&save).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+            let own = &self.presets.own;
+            name = theme::name_menu(ui, &mut self.draft, &mut self.menu_frame, &self.presets.suggestion(), |name| own.iter().any(|o| o.name == name));
+        });
+        if let Some(name) = name {
+            self.presets.keep(&name);
+        }
+        if chosen(&self.presets) != before {
+            self.unsaved = true;
+        }
+    }
+
+    fn settings(&mut self, ui: &mut egui::Ui, st: &State, range: Option<(Time, Time)>) {
+        let s = &st.doc.project.settings;
+        let before = self.presets.order;
+        let length = range.map_or(st.doc.project.duration(), |(a, b)| b - a);
+        let is_sound = matches!(before.what, What::Sound(_));
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 14.0;
+            if is_sound {
+                let (rect, _) = ui.allocate_exact_size(PICTURE, Sense::hover());
+                ui.painter().rect_filled(rect, theme::ROUND, theme::STAGE);
+                ui.painter().text(rect.center(), Align2::CENTER_CENTER, icons::MUSIC, theme::font(34.0), theme::FAINT);
+            } else {
+                self.glimpse.refresh(ui.ctx(), st, &self.queue.gpu, &before);
+                self.glimpse.show(ui, &mut self.presets.order, s);
+            }
+            ui.vertical(|ui| {
+                ui.set_width(ui.available_width());
+                ui.set_height(PICTURE.y);
+                self.summary(ui, s, length);
+            });
+        });
+        ui.add_space(8.0);
+        theme::grid(ui, "export_grid", |ui| {
+            self.range_row(ui, st);
+            let order = &mut self.presets.order;
+            match order.what {
+                What::Video(_) => format_row(ui, order, s),
+                What::Sound(codec) => sound_rows(ui, order, codec),
+                What::Gif => {}
+            }
+            if !is_sound {
+                shape_rows(ui, order, s, self.presets.place);
+                rate_row(ui, order, s);
+            }
+            if let What::Video(codec) = settled(order, s).what {
+                encoding_rows(ui, order, codec, s);
+            }
+            if order.what == What::Gif || matches!(order.what, What::Video(c) if c != VideoCodec::ProRes) {
+                limit_row(ui, order, self.presets.place);
+            }
+            self.file_row(ui, s);
+        });
+        if self.presets.order != before {
+            self.presets.changed();
+            self.unsaved = true;
+        }
+    }
+
+    /// What comes out, in a few words, and what to know about it.
+    fn summary(&self, ui: &mut egui::Ui, s: &ProjectSettings, length: Time) {
+        let order = settled(&self.presets.order, s);
+        let rate = order.frame_rate(s);
+        ui.spacing_mut().item_spacing.y = 3.0;
+        let time = s.frame_rate.timecode(length);
+        let head = match order.what {
+            What::Sound(codec) => format!("{} · {time}", codec.label()),
+            _ => format!("{} · {} · {time}", size_label(order.size(s)), tr!("{fps} fps", fps = fps_label(rate))),
+        };
+        ui.add(egui::Label::new(theme::strong(head)).truncate());
+        let about = match (order.what, &s.hdr) {
+            (What::Sound(codec), _) if codec.is_exact() => tr!("{rate} Hz, 24-bit: nothing is lost", rate = s.sample_rate),
+            (What::Sound(_), _) => tr!("{rate} Hz, {kbps} kb/s", rate = s.sample_rate, kbps = order.audio_kbps),
+            (_, Some(h)) if order.is_hdr(s) => tr!("{hdr}, Rec.2020, 10-bit", hdr = h.label()),
+            (_, Some(_)) => tr!("SDR, Rec.709 (the project is in HDR)").into(),
+            (What::Gif, None) => tr!("256 colors, no sound").into(),
+            _ => tr!("SDR, Rec.709").into(),
+        };
+        ui.add(egui::Label::new(theme::note(about)).truncate());
+        ui.add_space(3.0);
+        let seconds = length.seconds();
+        let warning = match (self.presets.place, order.limit) {
+            _ if seconds <= 0.0 => None,
+            (_, Some(l)) if order.what != What::Gif && !convert::can_fit(l, seconds) => Some(tr!("Too long for {size}: export a shorter part, or allow a larger file.", size = weight_label(l))),
+            (_, Some(l)) if order.what != What::Gif && (l as f64) * 8.0 / seconds < 900e3 => Some(tr!("Long for {size}: the picture will be small. A shorter part would look better.", size = weight_label(l))),
+            (Place::Upright, _) if seconds > 180.0 => Some(tr!("Over 3 minutes: YouTube will not take it as a Short.").into()),
+            (Place::Gif, _) if seconds > 20.0 => Some(tr!("Very heavy at this length: draw a render region of a few seconds.").into()),
+            _ => None,
+        };
+        let text = warning.map_or_else(|| theme::note(self.presets.place.about()), |w: String| theme::warning(w).size(theme::SMALL));
+        ui.add(egui::Label::new(text).wrap());
+    }
+
+    fn range_row(&mut self, ui: &mut egui::Ui, st: &State) {
+        let rate = st.doc.project.settings.frame_rate;
+        theme::name(ui, tr!("Range"));
+        ui.horizontal(|ui| {
+            let region = st.region.map(|(a, b)| tr!("{start} → {end}", start = rate.timecode(a), end = rate.timecode(b)));
+            let tip = region.clone().unwrap_or_default();
+            let options = [(false, tr!("Whole project"), ""), (true, tr!("Render region"), tip.as_str())];
+            ui.add_enabled_ui(region.is_some(), |ui| theme::choice(ui, &mut self.only_region, &options)).response.on_disabled_hover_text(tr!("Drag in the strip above the timeline ruler to draw one."));
+            if let Some(region) = region.filter(|_| self.only_region) {
+                ui.add(egui::Label::new(theme::note(region)).truncate());
+            }
+        });
+        ui.end_row();
+    }
+
+    fn file_row(&mut self, ui: &mut egui::Ui, s: &ProjectSettings) {
+        theme::name(ui, tr!("File"));
+        let path = self.path(s);
+        let mut browse = false;
+        ui.horizontal(|ui| {
+            browse = ui.button(icons::with(icons::FOLDER, tr!("Browse…"))).clicked();
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let there = self.target.is_there(&path);
+            let text = if there { theme::note(tr!("{name} (will be replaced)", name = name)).color(theme::WARN) } else { theme::note(name) };
+            ui.add(egui::Label::new(text).truncate()).on_hover_text(format!("{}\n{}", tr!("Output file"), path.display()));
+        });
+        ui.end_row();
+        if !browse {
+            return;
+        }
+        let extension = path.extension().unwrap_or_default().to_string_lossy().into_owned();
+        let dialog = rfd::FileDialog::new().set_title(tr!("Export")).add_filter(extension.to_uppercase(), &[&extension]).set_directory(&self.target.folder).set_file_name(path.file_name().unwrap_or_default().to_string_lossy());
+        if let Some(p) = dialog.save_file()
+            && let (Some(folder), Some(name)) = (p.parent(), p.file_name())
+        {
+            let name = name.to_string_lossy();
+            let stem = name.strip_suffix(&format!(".{extension}")).unwrap_or(&name).to_owned();
+            // The name offered, kept as it was: it still follows the place.
+            if path.file_stem().is_some_and(|s| s.to_string_lossy() != stem) {
+                (self.target.stem, self.target.typed) = (stem, Some(self.suffix()));
+            }
+            self.target.folder = folder.to_path_buf();
+        }
+    }
+
+    /// The exports asked for.
+    fn jobs(&mut self, ui: &mut egui::Ui) {
+        if self.queue.jobs.is_empty() {
+            return;
+        }
+        ui.add_space(8.0);
+        let mut remove = None;
+        let shown = self.queue.jobs.len().min(3) as f32;
+        egui::ScrollArea::vertical().id_salt("exports").max_height(shown * (JOB + 3.0)).auto_shrink([false, true]).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 3.0;
+            for job in self.queue.in_view() {
+                if job_row(ui, job) {
+                    remove = Some(job.id);
+                }
+            }
+        });
+        if let Some(id) = remove {
+            self.queue.remove(id);
+        }
+    }
+
+    /// The buttons. Returns whether to export.
+    fn footer(&mut self, ui: &mut egui::Ui, st: &State, range: Option<(Time, Time)>) -> bool {
+        if rveg_media::tools().is_none() {
+            ui.add_space(6.0);
+            ui.label(theme::warning(tr(rveg_media::NO_FFMPEG)));
+            return false;
+        }
+        let (order, first) = (self.presets.order, self.presets.first());
+        let length = range.map_or(st.doc.project.duration(), |(a, b)| b - a);
+        let opening = st.rt.opening() > 0;
+        let fits = matches!(order.what, What::Sound(_) | What::Gif) || order.limit.is_none_or(|l| convert::can_fit(l, length.seconds()));
+        let text = if self.is_running() { tr!("Add to the queue") } else { tr!("Export") };
+        theme::buttons(ui, |ui| {
+            let button = theme::main_button(ui, !opening && fits && length > Time::ZERO, &icons::with(icons::EXPORT, text));
+            let button = if opening { button.on_disabled_hover_text(tr!("The media of the project are still being opened.")) } else { button };
+            ui.add_space(4.0);
+            if order != first && theme::tool(ui, icons::RESET, tr!("Back to the settings of the preset")).clicked() {
+                self.presets.order = first;
+                self.presets.changed();
+                self.unsaved = true;
+            }
+            button.clicked()
+        })
+    }
+}
+
+fn format_row(ui: &mut egui::Ui, order: &mut Order, s: &ProjectSettings) {
+    let What::Video(codec) = settled(order, s).what else { return };
+    theme::name(ui, tr!("Format"));
+    ui.horizontal(|ui| {
+        theme::combo("export_codec").selected_text(codec.label()).width(168.0).show_ui(ui, |ui| {
+            for c in VideoCodec::ALL {
+                let text = theme::entry(&format!("{}\t{}", c.label(), codec_note(c)));
+                let ok = !order.is_hdr(s) || c.supports_hdr();
+                let entry = ui.add_enabled_ui(ok, |ui| ui.add(egui::Button::selectable(codec == c, text).min_size(vec2(380.0, 0.0)))).inner;
+                if entry.on_disabled_hover_text(tr!("H.264 can't carry HDR: use HEVC, AV1 or ProRes.")).clicked() {
+                    order.what = What::Video(c);
+                    if c == VideoCodec::ProRes {
+                        // It has one quality, and weighs what it weighs.
+                        order.limit = None;
+                    }
+                }
+            }
+        });
+        if s.hdr.is_some() && order.limit.is_none() {
+            theme::choice(ui, &mut order.hdr, &[(true, "HDR", tr!("The range of light of the project, for the screens that have it")), (false, "SDR", tr!("The usual range, for every screen"))]);
+        } else {
+            ui.add(egui::Label::new(theme::note(codec_note(codec))).truncate());
+        }
+    });
+    ui.end_row();
+}
+
+fn sound_rows(ui: &mut egui::Ui, order: &mut Order, codec: SoundCodec) {
+    theme::name(ui, tr!("Format"));
+    let mut chosen = codec;
+    let tip = |c: SoundCodec| match c {
+        SoundCodec::Mp3 => tr!("Plays everywhere"),
+        SoundCodec::Aac => tr!("Better than MP3 at the same size"),
+        SoundCodec::Wav => tr!("Nothing is lost: to go on working on it"),
+        SoundCodec::Flac => tr!("Nothing is lost, and half the size of a WAV"),
+    };
+    let options = SoundCodec::ALL.map(|c| (c, c.label(), tip(c)));
+    if theme::choice(ui, &mut chosen, &options) {
+        order.what = What::Sound(chosen);
+    }
+    ui.end_row();
+    if !chosen.is_exact() {
+        theme::name(ui, tr!("Bitrate"));
+        let label = |k: u32| tr!("{kbps} kb/s", kbps = k);
+        theme::combo("export_bitrate").selected_text(label(order.audio_kbps)).show_ui(ui, |ui| {
+            for k in [320, 256, 192, 128, 96] {
+                ui.selectable_value(&mut order.audio_kbps, k, label(k));
+            }
+        });
+        ui.end_row();
+    }
+}
+
+fn shape_rows(ui: &mut egui::Ui, order: &mut Order, s: &ProjectSettings, place: Place) {
+    theme::name(ui, tr!("Shape"));
+    let tip = |shape| match shape {
+        Shape::Project => tr!("The shape of the project"),
+        Shape::Tall => tr!("Upright: TikTok, Shorts, Reels, stories"),
+        Shape::Portrait => tr!("Portrait: the largest in the feed of Instagram"),
+        Shape::Square => tr!("Square"),
+        Shape::Wide => tr!("Wide: YouTube, televisions"),
+    };
+    let name = |shape: Shape| shape.ratio().map_or_else(|| trc("shape", "Original").to_owned(), |(w, h)| format!("{w}:{h}"));
+    let names = Shape::ALL.map(name);
+    let options: Vec<(Shape, &str, &str)> = Shape::ALL.into_iter().zip(&names).map(|(shape, n)| (shape, n.as_str(), tip(shape))).collect();
+    theme::choice(ui, &mut order.shape, &options);
+    ui.end_row();
+    if order.reshapes(s) {
+        theme::name(ui, tr!("Framing"));
+        let options = [
+            (Framing::Blur, trc("framing", "Blurred edges"), tr!("The whole picture, over itself enlarged and blurred")),
+            (Framing::Fill, trc("framing", "Fill"), tr!("The picture covers everything: drag it above to choose what is kept")),
+            (Framing::Black, trc("framing", "Black bars"), tr!("The whole picture, over black")),
+        ];
+        theme::choice(ui, &mut order.framing, &options);
+        ui.end_row();
+    }
+    theme::name(ui, tr!("Size"));
+    let size = |lines| size_label(Order { lines, ..*order }.size(s));
+    let named = |n: u32| match n {
+        2160 => "4K".to_owned(),
+        n => format!("{n}p"),
+    };
+    let name = |lines| match lines {
+        Lines::Project => tr!("As in the project").to_owned(),
+        Lines::Exactly(n) => named(n),
+        Lines::AtLeast(_) | Lines::AtMost(_) => trc("size", "Automatic").to_owned(),
+    };
+    let automatic = place.order().lines;
+    let mut all = vec![Lines::Project];
+    if !matches!(automatic, Lines::Exactly(_) | Lines::Project) {
+        all.insert(0, automatic);
+    }
+    let exact: &[u32] = if order.what == What::Gif { &[720, 540, 480, 360, 240, 180] } else { &[2160, 1440, 1080, 720, 480, 360] };
+    all.extend(exact.iter().map(|n| Lines::Exactly(*n)));
+    let mut chosen = order.lines;
+    ui.horizontal(|ui| {
+        theme::combo("export_size").selected_text(name(chosen)).width(168.0).show_ui(ui, |ui| {
+            for lines in all {
+                let text = theme::entry(&format!("{}\t{}", name(lines), size(lines)));
+                if ui.add(egui::Button::selectable(chosen == lines, text).min_size(vec2(250.0, 0.0))).clicked() {
+                    chosen = lines;
+                }
+            }
+        });
+        ui.label(theme::note(size(order.lines)));
+    });
+    order.lines = chosen;
+    ui.end_row();
+}
+
+/// The frame rates worth offering for a project at `own`.
+fn rates(own: FrameRate, gif: bool) -> Vec<FrameRate> {
+    let all: Vec<FrameRate> = match (gif, own.den) {
+        (true, _) => GIF_RATES.iter().rev().map(|r| FrameRate::new(*r, 1)).collect(),
+        (_, 1001) => vec![FrameRate::FPS_59_94, FrameRate::FPS_29_97, FrameRate::FPS_23_976],
+        _ => vec![FrameRate::FPS_60, FrameRate::FPS_50, FrameRate::FPS_30, FrameRate::FPS_25, FrameRate::FPS_24],
+    };
+    all.into_iter().filter(|r| r.fps() < own.fps() - 0.01).collect()
+}
+
+fn rate_row(ui: &mut egui::Ui, order: &mut Order, s: &ProjectSettings) {
+    theme::name(ui, tr!("Frame rate"));
+    let own = tr!("As in the project ({fps})", fps = fps_label(s.frame_rate));
+    let label = |r: FrameRate| tr!("{fps} fps", fps = fps_label(r));
+    // One asked for that the project does not reach: the project's.
+    let mut chosen = order.rate.filter(|_| order.frame_rate(s) != s.frame_rate);
+    let before = chosen;
+    theme::combo("export_rate").selected_text(chosen.map_or(own.clone(), label)).width(168.0).show_ui(ui, |ui| {
+        ui.selectable_value(&mut chosen, None, own);
+        for r in rates(s.frame_rate, order.what == What::Gif) {
+            ui.selectable_value(&mut chosen, Some(r), label(r));
+        }
+    });
+    if chosen != before {
+        order.rate = chosen;
+    }
+    ui.end_row();
+}
+
+fn encoding_rows(ui: &mut egui::Ui, order: &mut Order, codec: VideoCodec, s: &ProjectSettings) {
+    if codec == VideoCodec::ProRes {
+        return;
+    }
+    theme::name(ui, tr!("Encoding"));
+    let known = cards::known(codec, order.is_hdr(s));
+    ui.horizontal(|ui| {
+        let options = [
+            (true, trc("encoding", "Fast"), tr!("The graphics card encodes: several times faster, for a file of about the same size.")),
+            (false, trc("encoding", "Best"), tr!("The processor encodes: slower, and a little better in what moves the most.")),
+        ];
+        // With only one able to do it, there is nothing to choose.
+        let mut fast = match known {
+            Some((card, processor)) => card.is_some() && (order.fast || !processor),
+            None => order.fast,
+        };
+        let both = known.is_none_or(|(card, processor)| card.is_some() && processor);
+        ui.add_enabled_ui(both, |ui| {
+            if theme::choice(ui, &mut fast, &options) {
+                order.fast = fast;
+            }
+        });
+        let who = match known {
+            None => tr!("looking for the graphics card…").to_owned(),
+            Some((None, false)) => tr(cards::NO_AV1).to_owned(),
+            Some((None, true)) => tr!("processor: no graphics card here encodes this format").to_owned(),
+            Some((Some(card), _)) => device_name(if fast { card } else { Device::Processor }),
+        };
+        ui.add(egui::Label::new(theme::note(&who)).truncate()).on_hover_text(who);
+    });
+    ui.end_row();
+    theme::name(ui, tr!("Quality"));
+    if order.limit.is_some() {
+        ui.label(theme::note(tr!("the best that fits in the size below")));
+    } else {
+        let label = quality_label(order.quality);
+        // To the right, better quality (lower CRF).
+        let label_width = ui.painter().layout_no_wrap(label.to_owned(), theme::font(theme::BODY), theme::TEXT).size().x;
+        ui.spacing_mut().slider_width = (ui.available_width() - 86.0 - label_width).clamp(80.0, 170.0);
+        ui.add(egui::Slider::new(&mut order.quality, *QUALITY.end()..=*QUALITY.start()).text(label))
+            .on_hover_text(tr!("Constant quality, on the CRF scale: the lower it is, the more faithful the image and the larger the file. The same number gives the same picture in every format."));
+    }
+    ui.end_row();
+}
+
+/// What the file may weigh.
+fn limit_row(ui: &mut egui::Ui, order: &mut Order, place: Place) {
+    theme::name(ui, tr!("File size"));
+    ui.horizontal(|ui| {
+        let mut on = order.limit.is_some();
+        let tip = tr!("The file never weighs more than this: the picture is made as good as it can be within it");
+        if ui.checkbox(&mut on, tr!("At most")).on_hover_text(tip).changed() {
+            order.limit = on.then(|| place.order().limit.unwrap_or(20 * MB));
+        }
+        let mut mb = order.limit.unwrap_or(20 * MB) as f64 / MB as f64;
+        ui.add_enabled_ui(on, |ui| {
+            let value = egui::DragValue::new(&mut mb).range(0.5..=10_000.0).speed(0.2).custom_formatter(|v, _| decimal(v, if (v - v.round()).abs() > 0.05 { 1 } else { 0 })).custom_parser(|t| t.trim().replace(',', ".").parse().ok()).suffix(format!(" {}", tr!("MB")));
+            if ui.add(value).changed() {
+                order.limit = Some((mb * MB as f64) as u64);
+            }
+            theme::menu(ui, icons::CHEVRON_DOWN, tr!("The sizes Discord allows"), |ui| {
+                for (what, mb) in LIMITS {
+                    let text = theme::entry(&format!("{}\t{}", weight_label(mb * MB), tr(what)));
+                    if ui.add(egui::Button::selectable(order.limit == Some(mb * MB), text).min_size(vec2(260.0, 0.0))).clicked() {
+                        order.limit = Some(mb * MB);
+                    }
+                }
+            });
+        });
+    });
+    ui.end_row();
+}
+
+/// An export of the list, with how far it is. Returns whether it is to be stopped, or taken away.
+fn job_row(ui: &mut egui::Ui, job: &Job) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), JOB), Sense::hover());
+    let p = ui.painter_at(rect);
+    p.rect_filled(rect, theme::ROUND, theme::FIELD);
+    let (icon, color) = match &job.state {
+        export_queue::State::Done(Ok(_)) => (icons::CHECK, theme::GOOD),
+        export_queue::State::Done(Err(_)) => (icons::WARNING, theme::WARN),
+        export_queue::State::Running(..) => (icons::EXPORT, theme::BRIGHT),
+        export_queue::State::Waiting => (icons::EXPORT, theme::FAINT),
+    };
+    if matches!(job.state, export_queue::State::Running(..)) {
+        let done = Rect::from_min_size(rect.min, vec2(rect.width() * job.progress.fraction(), rect.height()));
+        p.with_clip_rect(done).rect_filled(rect, theme::ROUND, theme::faded(theme::CHOSEN, 0.75));
+    }
+    p.rect_stroke(rect, theme::ROUND, Stroke::new(1.0, theme::LINE), StrokeKind::Inside);
+    p.text(pos2(rect.left() + 14.0, rect.center().y), Align2::CENTER_CENTER, icon, theme::font(13.0), color);
+    let mut tip = job.path.display().to_string();
+    let (text, color) = match &job.state {
+        export_queue::State::Done(Ok(r)) => {
+            let weight = weight_label(r.bytes);
+            let took = decimal(r.seconds, 1);
+            tip = r.path.display().to_string();
+            if r.frames == 0 {
+                (tr!("{size} in {secs} s", size = weight, secs = took), theme::TEXT)
+            } else {
+                tip += &format!("\n{}", tr!("{fps} fps, encoded by: {device}", fps = format!("{:.0}", r.frames as f64 / r.seconds.max(1e-3)), device = device_name(r.device)));
+                (tr!("{picture} · {fps} fps · {size} in {secs} s", picture = size_label(r.size), fps = fps_label(r.rate), size = weight, secs = took), theme::TEXT)
+            }
+        }
+        export_queue::State::Done(Err(e)) => {
+            tip += &format!("\n{e}");
+            (e.clone(), theme::WARN)
+        }
+        _ => (job.text(), theme::BRIGHT),
+    };
+    resp.on_hover_text(tip);
+    let buttons = if matches!(job.state, export_queue::State::Done(Ok(_))) { 54.0 } else { 28.0 };
+    let (left, right) = (rect.left() + 28.0, rect.right() - buttons - 4.0);
+    let text = theme::cut(&p, &text, theme::font(theme::SMALL), color, (right - left) * 0.62);
+    let name = job.path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let name = theme::cut(&p, &name, theme::font(theme::BODY), theme::BRIGHT, right - left - text.size().x - 14.0);
+    p.galley(pos2(left, rect.center().y - name.size().y / 2.0), name, theme::BRIGHT);
+    p.galley(pos2(right - text.size().x, rect.center().y - text.size().y / 2.0), text, color);
+    let mut remove = false;
+    let place = Rect::from_min_max(pos2(right + 4.0, rect.top()), rect.max - vec2(2.0, 0.0));
+    let mut ui = ui.new_child(egui::UiBuilder::new().id_salt(job.id).max_rect(place).layout(egui::Layout::right_to_left(egui::Align::Center)));
+    ui.spacing_mut().item_spacing.x = 2.0;
+    let what = if job.is_done() { tr!("Take off the list") } else { tr!("Cancel this export") };
+    if theme::tool(&mut ui, icons::CLOSE, what).clicked() {
+        remove = true;
+    }
+    if let export_queue::State::Done(Ok(r)) = &job.state
+        && theme::tool(&mut ui, icons::FOLDER, tr!("Show in Explorer")).clicked()
+    {
+        app::show_in_explorer(&r.path);
+    }
+    remove
+}
+
 #[cfg(test)]
 mod tests {
+    use rveg_video::color::Hdr;
+
     use super::*;
 
     #[test]
-    fn the_export_settings_are_kept() {
-        for codec in VideoCodec::ALL {
-            let c = Chosen { codec, fast: codec != VideoCodec::Av1, crf: 23 };
-            assert_eq!(Chosen::parse(&c.serialize()), c);
-        }
-        assert_eq!(Chosen::parse(""), Chosen::default());
-        assert_eq!(Chosen::parse("vp9,0,99"), Chosen { fast: false, ..Chosen::default() });
-        assert_eq!(Chosen::default().codec(true), VideoCodec::Hevc);
+    fn a_file_is_named_after_the_project_and_what_it_is_for() {
+        let mut t = Target { folder: PathBuf::from("D:/films"), stem: "Trip".into(), ..Target::default() };
+        assert_eq!(t.path("", "mp4"), PathBuf::from("D:/films/Trip.mp4"));
+        assert_eq!(t.path(" - YouTube", "mp4"), PathBuf::from("D:/films/Trip - YouTube.mp4"));
+        // A name with dots stays whole.
+        t.stem = "Trip v1.2".into();
+        assert_eq!(t.path("", "mov"), PathBuf::from("D:/films/Trip v1.2.mov"));
+        // Typed: as it is, for that place only.
+        t.typed = Some(" - Discord".into());
+        assert_eq!((t.path(" - Discord", "mp4"), t.path(" - YouTube", "mp4")), (PathBuf::from("D:/films/Trip v1.2.mp4"), PathBuf::from("D:/films/Trip v1.2 - YouTube.mp4")));
+    }
+
+    #[test]
+    fn hdr_goes_to_a_format_that_carries_it() {
+        let mut s = ProjectSettings::default();
+        let order = Place::YouTube.order();
+        assert_eq!(settled(&order, &s).what, What::Video(VideoCodec::H264));
+        s.hdr = Some(Hdr::default());
+        assert_eq!(settled(&order, &s).what, What::Video(VideoCodec::Hevc));
+        assert_eq!(settled(&Place::Discord.order(), &s).what, What::Video(VideoCodec::H264), "made in SDR");
+    }
+
+    #[test]
+    fn frame_rates_are_those_a_project_can_give() {
+        assert_eq!(rates(FrameRate::FPS_60, false), [FrameRate::FPS_50, FrameRate::FPS_30, FrameRate::FPS_25, FrameRate::FPS_24]);
+        assert_eq!(rates(FrameRate::FPS_59_94, false), [FrameRate::FPS_29_97, FrameRate::FPS_23_976]);
+        assert_eq!(rates(FrameRate::FPS_30, true), [FrameRate::FPS_25, FrameRate::new(20, 1), FrameRate::new(10, 1)]);
+        assert_eq!(weight_label(20 * MB), "20 MB");
+        assert_eq!(weight_label(3_460_000), "3.5 MB");
     }
 }
