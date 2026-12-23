@@ -404,7 +404,7 @@ pub fn launch_installer(setup: &Path, project: Option<&Path>) -> std::io::Result
 
 /// Opens a page in the browser.
 pub fn open_page(url: &str) {
-    if !url.starts_with("https://") {
+    if !url.starts_with("https://") || crate::robot::is_on() {
         return;
     }
     #[cfg(windows)]
@@ -648,7 +648,7 @@ impl Updater {
     /// Requests the release list in the background. `manual`: the result is shown even if there is
     /// nothing new, and an ignored version is still offered.
     pub fn check(&mut self, ctx: &egui::Context, manual: bool) {
-        if matches!(self.phase(), Phase::Checking | Phase::Downloading(_)) {
+        if matches!(self.phase(), Phase::Checking | Phase::Downloading(_)) || crate::robot::is_on() {
             return;
         }
         if manual {

@@ -735,7 +735,7 @@ impl ColorPanel {
             match &mut g.lut {
                 None => {
                     if ui.button(tr!("Load a .cube LUT…")).on_hover_text(tr!("Camera LUT (log → Rec.709) or creative look")).clicked() {
-                        if let Some(path) = rfd::FileDialog::new().add_filter("LUT", &["cube", "CUBE"]).pick_file() {
+                        if let Some(path) = crate::outside::pick_file(rfd::FileDialog::new().add_filter("LUT", &["cube", "CUBE"])) {
                             match color::load_cube(&path) {
                                 Ok(l) => {
                                     let name = path.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
@@ -799,7 +799,7 @@ fn project_relative(st: &State, path: PathBuf) -> String {
 }
 
 fn export_lut(st: &mut State, g: &Grade, t: Time, detected: ColorSpace, name: &str) {
-    let Some(path) = rfd::FileDialog::new().add_filter("LUT", &["cube"]).set_file_name(tr!("grade.cube")).save_file() else { return };
+    let Some(path) = crate::outside::save_file(rfd::FileDialog::new().add_filter("LUT", &["cube"]).set_file_name(tr!("grade.cube")), "cube") else { return };
     // The LUT targets other software: in SDR, whatever the project's output.
     let mut lut = rveg_engine::grade_op(&st.rt, g, t, detected, None).bake(33);
     lut.title = format!("Rustyveg — {name}");

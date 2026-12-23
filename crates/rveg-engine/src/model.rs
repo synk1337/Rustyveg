@@ -75,6 +75,11 @@ impl Fade {
         self.length <= Time::ZERO
     }
 
+    /// As a new event has it: not worth writing. (A curve chosen for a fade of no length is.)
+    fn is_untouched(&self) -> bool {
+        *self == Fade::NONE
+    }
+
         /// Curve of a fade dragged from an event edge, like Vegas Pro 2026 (measured): smooth for
         /// video; for audio, fast at the entry and slow at the exit, the pair that keeps the
         /// power roughly constant in a crossfade (the "+3 dB" of Premiere or
@@ -191,7 +196,7 @@ fn opaque() -> Param {
 }
 
 fn is_opaque(p: &Param) -> bool {
-    p.is_constant() && p.keys()[0].value >= 1.0
+    *p == opaque()
 }
 
 fn is_normal(b: &BlendMode) -> bool {
@@ -226,9 +231,9 @@ pub struct VideoEvent {
         /// `None` = default setting (whole source at the output's aspect ratio).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pan_crop: Option<PanCrop>,
-    #[serde(default, skip_serializing_if = "Fade::is_none")]
+    #[serde(default, skip_serializing_if = "Fade::is_untouched")]
     pub fade_in: Fade,
-    #[serde(default, skip_serializing_if = "Fade::is_none")]
+    #[serde(default, skip_serializing_if = "Fade::is_untouched")]
     pub fade_out: Fade,
     /// Transition played by the fade-in, from nothing (the tracks below, or black) to the event;
     /// `None`: a plain fade.
@@ -478,9 +483,9 @@ pub struct AudioEvent {
     pub natural: bool,
     #[serde(default)]
     pub gain_db: f32,
-    #[serde(default, skip_serializing_if = "Fade::is_none")]
+    #[serde(default, skip_serializing_if = "Fade::is_untouched")]
     pub fade_in: Fade,
-    #[serde(default, skip_serializing_if = "Fade::is_none")]
+    #[serde(default, skip_serializing_if = "Fade::is_untouched")]
     pub fade_out: Fade,
         /// Shape of the crossfade when this event overlaps the previous one: the incoming sound
         /// follows this curve, the outgoing one its reciprocal ([`Curve::reciprocal`]), like Vegas.
@@ -830,16 +835,8 @@ impl Project {
                 if !(e.playback_rate.is_finite() && e.playback_rate > 0.0) {
                     errors.push(tr!("{at}: invalid playback rate ({rate})", at = at, rate = e.playback_rate));
                 }
-                if let Some(prev) = i.checked_sub(1).map(|p| &track.events[p]) {
-                    if prev.start > e.start {
-                        errors.push(tr!("{at}: events out of order", at = at));
-                    }
-                    if i >= 2 && track.events[i - 2].end() > e.start {
-                        errors.push(tr!("{at}: more than two events overlap", at = at));
-                    }
-                    if prev.end() >= e.end() {
-                        errors.push(tr!("{at}: entirely covered by the previous event", at = at));
-                    }
+                if i > 0 && track.events[i - 1].start > e.start {
+                    errors.push(tr!("{at}: events out of order", at = at));
                 }
             }
         }
@@ -863,6 +860,14 @@ impl Project {
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors) }
+    }
+
+    /// Video events that a transition cannot place: a third one over two others, or one that ends
+    /// before the one it covers. They play all the same (the last two count), but nobody wants them
+    /// from a command that lays clips by itself.
+    pub fn crowded(&self) -> usize {
+        let on = |events: &[VideoEvent]| (1..events.len()).filter(|&i| events[i - 1].end() >= events[i].end() || i >= 2 && events[i - 2].end() > events[i].start).count();
+        self.video_tracks.iter().map(|t| on(&t.events)).sum()
     }
 }
 

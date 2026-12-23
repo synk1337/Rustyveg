@@ -1,0 +1,1100 @@
+//! A robot that edits at random, to find what breaks before people do.
+//!
+//! It knows every operation the editor can ask of a project, and throws them one after another with
+//! times on the edges of clips, a tick beside them, before zero or an hour away. After each one the
+//! project must still make sense; now and then it is undone, saved and read again, played, rendered.
+//! It also damages project files, opens them and goes on editing.
+//! The same seed always gives the same session: a failure names the seed and the last operations.
+//!
+//! A short session runs with the tests. For a long one, on several threads:
+//! `RUSTYVEG_ROBOT_MINUTES=480 cargo test --release -p rveg-engine --test robot -- --nocapture`,
+//! and to see one again, `RUSTYVEG_ROBOT_SEED=1234`.
+
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+
+use rveg_audio::AudioBuffer;
+use rveg_core::{Curve, Envelope, FrameRate, Keyframe, ParamKind, ParamSpec, ParamValue, ParamValues, PluginInfo, PluginRef, Time};
+use rveg_engine::beats::{self, Beats, Every, Lengths};
+use rveg_engine::edit::{self, EditPoint, Ripple};
+use rveg_engine::moves::{self, CAMERA_MOVES, MoveOptions};
+use rveg_engine::own_moves::{Copied, OwnMove};
+use rveg_engine::pieces::{self, Piece};
+use rveg_engine::speed::{self, Place, SPEED_PRESETS, SpeedCurve, SpeedOptions};
+use rveg_engine::subtitles::{self, Cue};
+use rveg_engine::*;
+use rveg_video::blend::BlendMode;
+use rveg_video::color::{Grade, Hdr, HdrTransfer, Wheel};
+use rveg_video::pancrop::Bars;
+use rveg_video::{CropRect, PanCrop};
+
+/// Numbers drawn from a seed (SplitMix64).
+struct Dice(u64);
+
+impl Dice {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n.max(1) as u64) as usize
+    }
+
+    /// Once in `n`.
+    fn once_in(&mut self, n: usize) -> bool {
+        self.below(n) == 0
+    }
+
+    fn between(&mut self, a: f64, b: f64) -> f64 {
+        a + (b - a) * (self.next() >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    fn pick<'a, T>(&mut self, all: &'a [T]) -> &'a T {
+        &all[self.below(all.len())]
+    }
+}
+
+/// What the robot is doing, for the report of a failure.
+#[derive(Default)]
+struct Journal {
+    last: Mutex<VecDeque<String>>,
+    steps: AtomicU64,
+    seed: AtomicU64,
+    /// Nothing more to do.
+    over: AtomicBool,
+}
+
+impl Journal {
+    fn note(&self, what: String) {
+        let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
+        if last.len() == 25 {
+            last.pop_front();
+        }
+        last.push_back(what);
+        self.steps.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn text(&self) -> String {
+        self.last.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|l| format!("  {l}\n")).collect()
+    }
+}
+
+struct Robot<'a> {
+    dice: Dice,
+    doc: Document,
+    rt: Runtime,
+    journal: &'a Journal,
+    files: &'a [PathBuf],
+    folder: PathBuf,
+    copied: Option<Copied>,
+    own: Option<OwnMove>,
+    curve: Option<SpeedCurve>,
+    sound: AudioRenderer,
+}
+
+impl Robot<'_> {
+    fn new<'a>(seed: u64, journal: &'a Journal, files: &'a [PathBuf], folder: &Path) -> Robot<'a> {
+        let mut dice = Dice(seed);
+        let project = if dice.once_in(3) { demo::build() } else { Project::new(ProjectSettings { width: 320, height: 180, ..Default::default() }) };
+        let rt = Runtime::for_project(&project);
+        let mut robot = Robot { dice, doc: Document::new(project), rt, journal, files, folder: folder.join(format!("s{seed}")), copied: None, own: None, curve: None, sound: AudioRenderer::new() };
+        let _ = std::fs::create_dir_all(&robot.folder);
+        for _ in 0..4 {
+            robot.new_media();
+        }
+        robot
+    }
+
+    /// Goes on with another project.
+    fn take(&mut self, project: Project) {
+        self.rt = Runtime::for_project(&project);
+        self.sound = AudioRenderer::new();
+        self.doc = Document::new(project);
+    }
+
+    fn p(&self) -> &Project {
+        &self.doc.project
+    }
+
+    fn frame(&self) -> Time {
+        self.p().settings.frame_rate.frame_duration()
+    }
+
+    fn clips(&self) -> Vec<Id> {
+        let p = self.p();
+        p.video_tracks.iter().flat_map(|t| t.events.iter().map(|e| e.id)).chain(p.audio_tracks.iter().flat_map(|t| t.events.iter().map(|e| e.id))).collect()
+    }
+
+    fn pictures(&self) -> Vec<Id> {
+        self.p().video_tracks.iter().flat_map(|t| t.events.iter().map(|e| e.id)).collect()
+    }
+
+    fn sounds(&self) -> Vec<Id> {
+        self.p().audio_tracks.iter().flat_map(|t| t.events.iter().map(|e| e.id)).collect()
+    }
+
+    fn any_of(&mut self, ids: Vec<Id>) -> Id {
+        // Sometimes one that is gone.
+        if ids.is_empty() || self.dice.once_in(200) { Id(999_999) } else { *self.dice.pick(&ids) }
+    }
+
+    fn clip(&mut self) -> Id {
+        let all = self.clips();
+        self.any_of(all)
+    }
+
+    fn picture(&mut self) -> Id {
+        let all = self.pictures();
+        self.any_of(all)
+    }
+
+    /// A selection: a few clips, with what is grouped with them or not.
+    fn selection(&mut self) -> Vec<Id> {
+        let mut ids = Vec::new();
+        for _ in 0..1 + self.dice.below(4) {
+            let id = self.clip();
+            let more = if self.dice.once_in(4) { vec![id] } else { edit::with_group(self.p(), id) };
+            ids.extend(more);
+        }
+        if self.dice.once_in(30) {
+            ids = self.clips();
+        }
+        if !self.dice.once_in(20) {
+            let mut seen = std::collections::HashSet::new();
+            ids.retain(|id| seen.insert(*id));
+        }
+        ids
+    }
+
+    /// An instant of the timeline: on an edge, a tick beside one, on a frame, anywhere, far away.
+    fn time(&mut self) -> Time {
+        let end = self.p().duration();
+        let edge = |r: &mut Self| {
+            let id = r.clip();
+            let (a, b, _) = edit::span(r.p(), id).unwrap_or_default();
+            if r.dice.once_in(2) { a } else { b }
+        };
+        match self.dice.below(12) {
+            0 => Time::ZERO,
+            1 | 2 => edge(self),
+            3 => edge(self) + Time(self.dice.below(3) as i64 - 1),
+            4 => edge(self) + self.short(),
+            5 => Time(self.dice.next() as i64 % (end.0 + 1).max(1)).max(Time::ZERO),
+            6 => Time::ZERO - self.short(),
+            7 => Time::from_seconds(self.dice.between(0.0, 4000.0)),
+            _ => {
+                let n = self.p().settings.frame_rate.frame_at(end) + 60;
+                self.p().settings.frame_rate.time_of_frame(self.dice.below(n.max(1) as usize) as i64)
+            }
+        }
+    }
+
+    /// An instant within clip `id`, most of the time.
+    fn within(&mut self, id: Id) -> Time {
+        let Some((a, b, _)) = edit::span(self.p(), id) else { return self.time() };
+        match self.dice.below(8) {
+            0 => self.time(),
+            1 => a + Time(1),
+            2 => b - Time(1),
+            _ => a + (b - a).scale(self.dice.between(0.0, 1.0)),
+        }
+    }
+
+    /// How far a gesture goes, one way or the other.
+    fn shift(&mut self) -> Time {
+        let t = self.short();
+        if self.dice.once_in(2) { Time::ZERO - t } else { t }
+    }
+
+    fn short(&mut self) -> Time {
+        let frame = self.frame();
+        match self.dice.below(8) {
+            0 => Time::ZERO,
+            1 => Time(1),
+            2 | 3 => frame.scale(self.dice.below(12) as f64),
+            4 => Time::from_seconds(self.dice.between(0.0, 600.0)),
+            _ => Time::from_seconds(self.dice.between(0.0, 3.0)),
+        }
+    }
+
+    fn ripple(&mut self) -> Ripple {
+        *self.dice.pick(&[Ripple::Off, Ripple::Off, Ripple::Tracks, Ripple::All])
+    }
+
+    fn every(&mut self) -> Every {
+        *self.dice.pick(&Every::ALL)
+    }
+
+    fn any_curve(&mut self) -> Curve {
+        *self.dice.pick(&Curve::ALL)
+    }
+
+    fn envelope<T: rveg_core::Lerp>(&mut self, length: Time, mut value: impl FnMut(&mut Dice) -> T) -> Envelope<T> {
+        if self.dice.once_in(3) {
+            return Envelope::constant(value(&mut self.dice));
+        }
+        let n = 1 + self.dice.below(6);
+        let keys: Vec<Keyframe<T>> = (0..n)
+            .map(|_| {
+                let t = length.scale(self.dice.between(-0.1, 1.2));
+                let t = if self.dice.once_in(6) { length } else { t.max(Time::ZERO) };
+                Keyframe::new(t, value(&mut self.dice), self.any_curve())
+            })
+            .collect();
+        Envelope::from_keys(keys)
+    }
+
+    /// Settings of a plug-in, at their limits more often than not.
+    fn values(&mut self, specs: &[ParamSpec]) -> ParamValues {
+        let mut values = rveg_core::params::defaults(specs);
+        for s in specs {
+            if self.dice.once_in(2) {
+                continue;
+            }
+            let v = match &s.kind {
+                ParamKind::Float { min, max, .. } => {
+                    let (min, max) = (f64::from(*min), f64::from(*max));
+                    let one = move |d: &mut Dice| match d.below(4) {
+                        0 => min as f32,
+                        1 => max as f32,
+                        _ => d.between(min, max) as f32,
+                    };
+                    if self.dice.once_in(4) { ParamValue::Float(self.envelope(Time::from_seconds(3.0), one)) } else { one(&mut self.dice).into() }
+                }
+                ParamKind::Toggle { .. } => ParamValue::Toggle(self.dice.once_in(2)),
+                ParamKind::Color { .. } => ParamValue::Color(std::array::from_fn(|_| self.dice.between(0.0, 1.0) as f32)),
+                ParamKind::Choice { options, .. } => ParamValue::Choice(self.dice.below(options.len()) as u32),
+                ParamKind::Text { .. } => ParamValue::Text((*self.dice.pick(&["", "A", "Été 🎬\nligne 2", "00:00:01;02", "   ", "مرحبا 你好", "{\\an8}<b>x"])).into()),
+                ParamKind::Font { .. } => ParamValue::Text((*self.dice.pick(&["", "Arial", "No such font"])).into()),
+            };
+            values.insert(s.id.into(), v);
+        }
+        values
+    }
+
+    fn plugin(&mut self, infos: &[&'static PluginInfo]) -> PluginRef {
+        let info = *self.dice.pick(infos);
+        let mut p = PluginRef::new(info.id, self.values(info.params));
+        p.enabled = !self.dice.once_in(8);
+        if self.dice.once_in(60) {
+            p.plugin = "gone.plugin".into();
+        }
+        p
+    }
+
+    fn video_fx(&mut self) -> PluginRef {
+        let all: Vec<_> = self.rt.registry.video_fx.iter().map(|f| f.info()).collect();
+        self.plugin(&all)
+    }
+
+    fn audio_fx(&mut self) -> PluginRef {
+        let all: Vec<_> = self.rt.registry.audio_fx.iter().map(|f| f.info()).collect();
+        self.plugin(&all)
+    }
+
+    fn transition(&mut self) -> Option<PluginRef> {
+        let all: Vec<_> = self.rt.registry.transitions.iter().map(|f| f.info()).collect();
+        (!self.dice.once_in(4)).then(|| self.plugin(&all))
+    }
+
+    fn grade(&mut self) -> Grade {
+        let l = Time::from_seconds(2.0);
+        let wheel = |r: &mut Self| r.envelope(l, |d| Wheel { x: d.between(-1.0, 1.0) as f32, y: d.between(-1.0, 1.0) as f32, master: d.between(-1.0, 1.0) as f32 });
+        let (lift, gamma, gain) = (wheel(self), wheel(self), wheel(self));
+        Grade {
+            enabled: !self.dice.once_in(6),
+            exposure: self.envelope(l, |d| d.between(-6.0, 6.0) as f32),
+            temperature: self.envelope(l, |d| d.between(-1.0, 1.0) as f32),
+            contrast: self.envelope(l, |d| d.between(0.0, 3.0) as f32),
+            saturation: self.envelope(l, |d| d.between(0.0, 3.0) as f32),
+            intensity: self.envelope(l, |d| d.between(0.0, 1.0) as f32),
+            lift,
+            gamma,
+            gain,
+            ..Grade::default()
+        }
+    }
+
+    fn new_media(&mut self) {
+        let (name, source) = match self.dice.below(4) {
+            0 if !self.files.is_empty() => {
+                let f = self.dice.pick(self.files).clone();
+                (f.file_name().unwrap().to_string_lossy().into_owned(), MediaSource::File { path: f })
+            }
+            1 => {
+                let all: Vec<_> = self.rt.registry.audio_generators.iter().map(|g| g.info()).collect();
+                let generator = self.plugin(&all);
+                (generator.plugin.clone(), MediaSource::AudioGenerator { generator })
+            }
+            _ => {
+                let all: Vec<_> = self.rt.registry.video_generators.iter().map(|g| g.info()).collect();
+                let generator = self.plugin(&all);
+                let (width, height) = *self.dice.pick(&[(320, 180), (180, 320), (64, 64), (2, 2), (640, 100), (33, 17)]);
+                (generator.plugin.clone(), MediaSource::VideoGenerator { generator, width, height })
+            }
+        };
+        self.doc.edit("Media", |p| {
+            let id = p.add_media(&name, source);
+            // The tempo of a music, now and then.
+            if id.0 % 3 == 0 {
+                p.media.last_mut().unwrap().beats = Some(Beats { bpm: 60.0 + (id.0 % 140) as f64, first: Time::from_millis(id.0 as i64 % 700), free: Vec::new(), bar: 1 + (id.0 % 5) as u32, downbeat: 0 });
+            }
+        });
+        self.rt.sync(&self.doc.project);
+    }
+
+    fn media(&mut self) -> Id {
+        let all: Vec<Id> = self.p().media.iter().map(|m| m.id).collect();
+        if all.is_empty() { Id(999_999) } else { *self.dice.pick(&all) }
+    }
+
+    /// Its clips get longer and longer: what goes past three hours is cut off (cutting a whole day on
+    /// every half beat makes three hundred thousand clips).
+    fn shorten(&mut self) {
+        let most = Time::from_seconds(10_800.0);
+        if self.p().duration() <= most {
+            return;
+        }
+        self.journal.note("shorten".into());
+        let gone: Vec<Id> = self.clips().into_iter().filter(|id| edit::span(self.p(), *id).is_some_and(|(_, end, _)| end > most)).collect();
+        self.doc.edit("Robot", |p| edit::delete(p, &gone));
+    }
+
+    /// One operation, drawn at random.
+    fn step(&mut self) {
+        let frame = self.frame();
+        let mode = self.ripple();
+        let label = "Robot";
+        macro_rules! act {
+            ($what:literal, |$p:ident, $rt:ident| $do:expr $(, $arg:ident)*) => {{
+                self.journal.note(format!(concat!($what $(, " ", stringify!($arg), "={:?}")*) $(, $arg)*));
+                let $rt = &self.rt;
+                self.doc.edit(label, |$p| { let _ = $do; });
+            }};
+        }
+        match self.dice.below(48) {
+            0..=4 => {
+                let (media, at) = (self.media(), self.time().max(Time::ZERO));
+                let (nv, na) = (self.p().video_tracks.len() + 1, self.p().audio_tracks.len() + 1);
+                let tracks = (self.dice.below(nv), self.dice.below(na));
+                let range = self.dice.once_in(3).then(|| (self.short(), self.short())).filter(|(a, b)| b > a);
+                let rt = &self.rt;
+                self.journal.note(format!("place media={media:?} at={at:?} tracks={tracks:?} range={range:?} mode={mode:?}"));
+                self.doc.edit(label, |p| {
+                    if range.is_none() && mode == Ripple::Off {
+                        edit::place_media(p, rt, media, at, tracks.0, tracks.1);
+                    } else {
+                        pieces::insert(p, rt, &Piece::of(media, range), at, tracks, mode);
+                    }
+                });
+            }
+            5..=7 => {
+                let id = self.clip();
+                let t = self.within(id);
+                act!("split", |p, _rt| edit::split(p, id, t), id, t);
+            }
+            8 | 9 => {
+                let (ids, dt) = (self.selection(), self.shift());
+                act!("move", |p, _rt| edit::move_ripple(p, &ids, dt, mode), ids, dt, mode);
+            }
+            10 => {
+                let (id, n) = (self.clip(), self.p().video_tracks.len().max(self.p().audio_tracks.len()));
+                let track = self.dice.below(n);
+                act!("to track", |p, _rt| {
+                    let n = edit::locate(p, id).map_or(0, |l| if l.kind == edit::Kind::Video { p.video_tracks.len() } else { p.audio_tracks.len() });
+                    if track < n {
+                        edit::move_to_track(p, id, track)
+                    }
+                }, id, track);
+            }
+            11..=13 => {
+                let id = self.clip();
+                let (t, left, stretch) = (self.within(id) + self.shift(), self.dice.once_in(2), self.dice.once_in(4));
+                act!("trim", |p, _rt| if left { edit::trim_start_ripple(p, id, t, frame, mode) } else { edit::trim_end_ripple(p, id, t, frame, stretch, mode) }, id, t, left, stretch, mode);
+            }
+            14 => {
+                let id = self.clip();
+                let (t, left) = (self.within(id) + self.shift(), self.dice.once_in(2));
+                act!("stretch", |p, _rt| if left && mode.is_on() { edit::stretch_start_ripple(p, id, t, frame, mode) } else { edit::stretch(p, id, left, t, frame) }, id, t, left, mode);
+            }
+            15 => {
+                let (id, dt) = (self.clip(), self.shift());
+                act!("slip", |p, rt| edit::slip(p, rt, id, dt), id, dt);
+            }
+            16 => {
+                let id = self.clip();
+                let (t, left) = (self.within(id) + self.shift(), self.dice.once_in(2));
+                act!("slip trim", |p, rt| edit::slip_trim(p, rt, id, left, t, frame), id, t, left);
+            }
+            17 => {
+                let (id, dt, left) = (self.clip(), self.shift(), self.dice.once_in(2));
+                act!("roll", |p, _rt| edit::roll(p, id, left, dt, frame), id, dt, left);
+            }
+            18 => {
+                let (id, dt) = (self.clip(), self.shift());
+                act!("slide", |p, rt| edit::slide(p, rt, id, dt, frame), id, dt);
+            }
+            19 => {
+                let ids = self.selection();
+                let (anchor, t) = (self.any_of(ids.clone()), self.time());
+                act!("shuffle", |p, _rt| edit::shuffle(p, &ids, anchor, t), ids, anchor, t);
+            }
+            20 => {
+                let id = self.clip();
+                let (at, to) = (self.within(id), self.time());
+                act!("split trim", |p, _rt| edit::split_trim(p, id, at, to, frame, mode), id, at, to, mode);
+            }
+            21 | 22 => {
+                let ids = self.selection();
+                act!("delete", |p, _rt| edit::delete_ripple(p, &ids, mode), ids, mode);
+            }
+            23 | 24 => self.speed(),
+            25..=27 => self.framing(),
+            28..=30 => self.transitions(),
+            31..=33 => self.effects(),
+            34 => {
+                let id = self.picture();
+                let (opacity, blend) = (self.envelope(Time::from_seconds(3.0), |d| d.between(0.0, 1.0) as f32), BlendMode::GROUPS.concat());
+                let blend = *self.dice.pick(&blend);
+                let resample = *self.dice.pick(&[Resample::Nearest, Resample::Blend, Resample::OpticalFlow]);
+                act!("opacity", |p, _rt| if let Some(e) = edit::video_event_mut(p, id) {
+                    (e.opacity, e.blend, e.resample) = (opacity, blend, resample);
+                }, id, blend, resample);
+            }
+            35 => {
+                let (id, a, b, ca, cb) = (self.clip(), self.short(), self.short(), self.any_curve(), self.any_curve());
+                act!("fades", |p, _rt| {
+                    let length = edit::span(p, id).map_or(Time::ZERO, |(a, b, _)| b - a);
+                    let (a, b) = (Fade::new(a.min(length), ca), Fade::new(b.min(length), cb));
+                    if let Some(e) = edit::video_event_mut(p, id) {
+                        (e.fade_in, e.fade_out) = (a, b);
+                    }
+                    if let Some(e) = edit::audio_event_mut(p, id) {
+                        (e.fade_in, e.fade_out) = (a, b);
+                    }
+                }, id, a, b);
+            }
+            36 => self.tracks(),
+            37 => {
+                let (t, k) = (self.time().max(Time::ZERO), self.dice.below(3));
+                act!("marker", |p, _rt| {
+                    if k == 0 && !p.markers.is_empty() {
+                        p.markers.pop();
+                    } else {
+                        p.markers.push(Marker { time: t, label: "é".into() });
+                        p.markers.sort_by_key(|m| m.time);
+                    }
+                }, t, k);
+            }
+            38 | 39 => {
+                let (ids, every, how) = (self.selection(), self.every(), self.dice.below(3));
+                act!("beats", |p, rt| match how {
+                    0 => drop(beats::cut(p, &ids, every)),
+                    1 => drop(beats::lay(p, rt, &ids, every, Lengths::Same)),
+                    _ => drop(beats::lay(p, rt, &ids, every, Lengths::Own)),
+                }, ids, every, how);
+            }
+            40 => {
+                let (media, a, b, gone) = (self.media(), self.short(), self.short(), self.dice.once_in(5));
+                act!("piece", |p, _rt| {
+                    let kept = pieces::keep(p, media, (a, b), "part");
+                    if gone {
+                        pieces::remove(p, &[kept.unwrap_or(media)]);
+                    }
+                }, media, a, b, gone);
+                self.rt.sync(&self.doc.project);
+            }
+            41 => {
+                let all = self.sounds();
+                let id = self.any_of(all);
+                let (semitones, gain, kept, follows) = (self.dice.between(-30.0, 30.0) as f32, self.dice.between(-60.0, 24.0) as f32, self.dice.once_in(2), self.dice.once_in(2));
+                act!("sound", |p, _rt| {
+                    edit::transpose(p, &[id], semitones);
+                    if let Some(e) = edit::audio_event_mut(p, id) {
+                        (e.gain_db, e.pitch) = (gain, if kept { Pitch::Kept } else { Pitch::Tape });
+                    }
+                    edit::set_follows(p, id, follows);
+                }, id, semitones, gain, kept, follows);
+            }
+            42 => {
+                let (id, stream, on) = (self.clip(), self.dice.below(3), self.dice.once_in(2));
+                act!("clip sound", |p, rt| streams::set_clip_sound(p, rt, id, stream, on), id, stream, on);
+            }
+            43 => {
+                let at = self.time().max(Time::ZERO);
+                let cues: Vec<Cue> = (0..self.dice.below(4)).map(|k| Cue { start: at + Time::from_millis(700 * k as i64), end: at + Time::from_millis(700 * k as i64 + 600), text: "a\nb é".into() }).collect();
+                act!("subtitles", |p, _rt| {
+                    let rate = p.settings.frame_rate;
+                    subtitles::place(p, &cues, rate, "Subtitles", "Subtitles", |text| vec![PluginRef::new("rveg.title", rveg_core::params::values([("text", ParamValue::Text(text.into()))]))])
+                }, cues);
+                self.rt.sync(&self.doc.project);
+            }
+            44 => self.settings(),
+            45 => {
+                self.new_media();
+                self.journal.note("new media".into());
+            }
+            _ => self.history(),
+        }
+    }
+
+    fn speed(&mut self) {
+        let id = self.clip();
+        let length = edit::span(self.p(), id).map_or(Time::from_seconds(1.0), |(a, b, _)| b - a);
+        let how = self.dice.below(7);
+        let env = self.envelope(length, |d| if d.once_in(6) { 0.0 } else { d.between(-4.0, 8.0) });
+        let (preset, every, strength, cursor) = (self.dice.pick(SPEED_PRESETS), self.every(), self.dice.between(0.0, 2.0), self.within(id));
+        let place = *self.dice.pick(&[Place::Start, Place::Cursor, Place::Whole]);
+        self.journal.note(format!("speed how={how} id={id:?} env={env:?} preset={} every={every:?} strength={strength} cursor={cursor:?} place={place:?}", preset.id));
+        if how == 5 {
+            self.curve = SpeedCurve::of(self.p(), id).or(self.curve.take());
+            return;
+        }
+        let (curve, frame, same_ends) = (self.curve.clone(), self.frame(), self.dice.once_in(2));
+        self.doc.edit("Speed", |p| match how {
+            0 | 1 => {
+                let owner = edit::speed_owner(p, id);
+                if let Some(v) = edit::velocity_mut(p, owner) {
+                    *v = Some(env);
+                }
+            }
+            2 => edit::restore_rate(p, id, frame),
+            3 => {
+                let through = beats_through(&env);
+                speed::apply(p, id, preset, &SpeedOptions { every, strength, same_ends }, through);
+            }
+            4 => {
+                if let Some(v) = edit::velocity(p, id).map(edit::smoothed)
+                    && let Some(old) = edit::velocity_mut(p, id)
+                {
+                    *old = Some(v);
+                }
+            }
+            _ => {
+                if let Some(c) = &curve {
+                    speed::give(p, id, c, place, cursor);
+                }
+            }
+        });
+    }
+
+    fn framing(&mut self) {
+        let id = self.picture();
+        let Some((a, b, _)) = edit::span(self.p(), id) else { return };
+        let how = self.dice.below(6);
+        let src = edit::video_event(self.p(), id).and_then(|e| self.rt.video_format(e.media)).map_or((320.0, 180.0), |f| (f64::from(f.0), f64::from(f.1)));
+        let rects = self.envelope(b - a, |d| CropRect {
+            center_x: d.between(-src.0, 2.0 * src.0),
+            center_y: d.between(-src.1, 2.0 * src.1),
+            width: if d.once_in(8) { 1.0 } else { d.between(0.05, 4.0) * src.0 },
+            height: if d.once_in(8) { 1.0 } else { d.between(0.05, 4.0) * src.1 },
+            rotation: d.between(-720.0, 720.0),
+        });
+        let bars = *self.dice.pick(&[Bars::Empty, Bars::BLUR, Bars::Blur { blur: 1.0, dim: 1.0 }, Bars::Color([0.2, 0.9, 0.1])]);
+        let (mv, strength, fill, blur) = (self.dice.pick(CAMERA_MOVES), self.dice.between(0.0, 2.0), self.dice.once_in(2), self.dice.once_in(2));
+        let (every, whole) = (self.every(), self.dice.once_in(2));
+        self.journal.note(format!("framing how={how} id={id:?} rects={rects:?} bars={bars:?} move={} strength={strength} fill={fill} every={every:?}", mv.id));
+        let (rt, copied, own) = (&self.rt, &mut self.copied, &mut self.own);
+        self.doc.edit("Framing", |p| match how {
+            0 | 1 => {
+                if let Some(e) = edit::video_event_mut(p, id) {
+                    let mut pc = PanCrop::new(rects);
+                    (pc.stretch_to_fill, pc.flip_h, pc.motion_blur, pc.bars) = (fill, blur, if whole { 0.5 } else { 0.0 }, bars);
+                    e.pan_crop = Some(pc);
+                }
+            }
+            2 | 3 => drop(moves::apply(p, rt, id, mv, &MoveOptions { every, strength, fill, blur }, None)),
+            4 => match copied {
+                Some(c) => drop(c.paste(p, rt, id)),
+                None => *copied = Copied::of(p, rt, id),
+            },
+            _ => match own {
+                Some(m) => drop(own_moves::apply(p, rt, id, m, strength, whole, None)),
+                None => {
+                    let out = (p.settings.width, p.settings.height);
+                    *own = edit::video_event(p, id).and_then(|e| Some(OwnMove::of(e.pan_crop.as_ref()?, e.length, (src.0 as u32, src.1 as u32), out)?));
+                }
+            },
+        });
+    }
+
+    fn transitions(&mut self) {
+        let ids = self.selection();
+        let points = edit::edit_points(self.p(), &ids);
+        let overlaps: Vec<_> = self.pictures().into_iter().filter_map(|id| rveg_engine::transitions::overlap_of(self.p(), id)).collect();
+        let (how, plugin, length, dt, curve) = (self.dice.below(6), self.transition(), self.short(), self.shift(), self.any_curve());
+        let keys = (0..self.dice.below(4)).map(|_| ProgressKey::new(self.dice.between(-0.1, 1.1) as f32, self.dice.between(-0.1, 1.1) as f32, self.any_curve())).collect::<Vec<_>>();
+        let frame = self.frame();
+        let point = (!points.is_empty()).then(|| *self.dice.pick(&points));
+        let overlap = (!overlaps.is_empty()).then(|| overlaps[self.dice.below(overlaps.len())]);
+        self.journal.note(format!("transition how={how} point={point:?} overlap={overlap:?} plugin={:?} length={length:?} dt={dt:?}", plugin.as_ref().map(|p| &p.plugin)));
+        let rt = &self.rt;
+        self.doc.edit("Transition", |p| match (how, point, overlap) {
+            (0..=2, Some(point), _) => drop(edit::put_transition(p, rt, point, plugin, length, frame)),
+            (3, _, Some(o)) => drop(rveg_engine::transitions::move_overlap(p, rt, &o, dt, frame)),
+            (4, _, Some(o)) => drop(rveg_engine::transitions::remove(p, o.outgoing, o.incoming, frame)),
+            (5, Some(point), Some(o)) => {
+                if let Some(e) = edit::video_event_mut(p, o.incoming) {
+                    (e.transition_curve, e.transition_keys) = (curve, keys);
+                }
+                if let Some(look) = rveg_engine::transitions::look(p, &o) {
+                    rveg_engine::transitions::give(p, rt, point, &look, frame);
+                }
+            }
+            (_, Some(EditPoint::Cut(cut)), _) => drop(edit::overlap_cut(p, rt, &cut, length, frame)),
+            (_, _, Some(o)) => drop(edit::resize_overlap(p, rt, o.outgoing, o.incoming, length, frame)),
+            _ => {}
+        });
+    }
+
+    fn effects(&mut self) {
+        let (id, how, video, audio, grade, k) = (self.clip(), self.dice.below(8), self.video_fx(), self.audio_fx(), self.grade(), self.dice.below(5));
+        self.journal.note(format!("effect how={how} id={id:?} video={video:?} audio={audio:?}"));
+        self.doc.edit("Effect", |p| {
+            let nv = p.video_tracks.len().max(1);
+            let na = p.audio_tracks.len().max(1);
+            match how {
+                0..=2 => {
+                    if let Some(e) = edit::video_event_mut(p, id) {
+                        e.fx.insert(k.min(e.fx.len()), video);
+                        e.fx.truncate(4);
+                    }
+                    if let Some(e) = edit::audio_event_mut(p, id) {
+                        e.fx.insert(k.min(e.fx.len()), audio);
+                        e.fx.truncate(4);
+                    }
+                }
+                3 => {
+                    if let Some(e) = edit::video_event_mut(p, id) {
+                        e.fx.pop();
+                    }
+                }
+                4 => {
+                    if let Some(e) = edit::video_event_mut(p, id) {
+                        e.grade = Some(grade);
+                    }
+                }
+                5 => {
+                    if let Some(t) = p.video_tracks.get_mut(k % nv) {
+                        t.fx = vec![video];
+                        t.grade = (k == 0).then_some(grade);
+                    }
+                }
+                6 => {
+                    if let Some(t) = p.audio_tracks.get_mut(k % na) {
+                        t.fx = vec![audio];
+                    }
+                }
+                _ => {
+                    p.video_output_fx = if k == 0 { vec![video] } else { Vec::new() };
+                    p.master_fx = if k == 1 { vec![audio] } else { Vec::new() };
+                }
+            }
+        });
+    }
+
+    fn tracks(&mut self) {
+        let (how, k, kind) = (self.dice.below(8), self.dice.below(6), self.dice.once_in(2));
+        let level = self.envelope(Time::from_seconds(5.0), |d| d.between(-60.0, 12.0) as f32);
+        let opacity = self.envelope(Time::from_seconds(5.0), |d| d.between(0.0, 1.0) as f32);
+        self.journal.note(format!("track how={how} k={k} kind={kind}"));
+        self.doc.edit("Track", |p| {
+            let (nv, na) = (p.video_tracks.len(), p.audio_tracks.len());
+            match how {
+                0 | 1 if kind => drop(p.add_video_track("V")),
+                0 | 1 => drop(p.add_audio_track("A")),
+                2 if kind && nv > 1 => drop(p.video_tracks.remove(k % nv)),
+                2 if na > 1 => drop(p.audio_tracks.remove(k % na)),
+                3 if kind && nv > 1 => p.video_tracks.swap(k % nv, 0),
+                3 if na > 1 => p.audio_tracks.swap(k % na, 0),
+                4 | 5 => {
+                    if let Some(t) = p.video_tracks.get_mut(k) {
+                        (t.muted, t.solo) = (kind, k == 1);
+                    }
+                    if let Some(t) = p.audio_tracks.get_mut(k) {
+                        (t.muted, t.solo) = (kind, k == 1);
+                    }
+                }
+                6 => {
+                    let other = p.video_tracks.get(k + 1).map(|t| t.id);
+                    if let Some(t) = p.video_tracks.get_mut(k) {
+                        t.opacity = opacity;
+                        t.matte = other.map(|track| Matte { track, kind: if kind { MatteKind::Alpha } else { MatteKind::Luma }, invert: k == 2 });
+                    }
+                }
+                _ => {
+                    if let Some(t) = p.audio_tracks.get_mut(k) {
+                        t.volume_db = level;
+                    }
+                }
+            }
+        });
+    }
+
+    fn settings(&mut self) {
+        let (width, height) = *self.dice.pick(&[(320, 180), (180, 320), (2, 2), (128, 128), (426, 240)]);
+        let frame_rate = *self.dice.pick(&[FrameRate::FPS_30, FrameRate::FPS_25, FrameRate::new(24_000, 1001), FrameRate::new(60, 1), FrameRate::new(1, 1), FrameRate::new(240, 1)]);
+        let (sample_rate, channels) = *self.dice.pick(&[(48_000, 2), (44_100, 2), (8_000, 1), (96_000, 2), (48_000, 6)]);
+        let motion_blur = self.dice.once_in(4).then(|| MotionBlur { samples: 1 + self.dice.below(6) as u32, shutter: self.dice.between(0.0, 1.0) as f32 });
+        let hdr = self.dice.once_in(4).then_some(Hdr { transfer: HdrTransfer::Hlg, peak: 1000.0 });
+        let settings = ProjectSettings { width, height, frame_rate, sample_rate, channels, motion_blur, hdr };
+        self.journal.note(format!("settings {settings:?}"));
+        self.doc.edit("Settings", |p| p.settings = settings);
+        self.rt.sync(&self.doc.project);
+        self.sound.reset();
+    }
+
+    /// Back and forth in the history, or through a file.
+    fn history(&mut self) {
+        match self.dice.below(5) {
+            0..=2 => {
+                let n = 1 + self.dice.below(6);
+                self.journal.note(format!("undo and redo {n} times"));
+                let before = self.doc.project.clone();
+                let done = (0..n).take_while(|_| self.doc.undo().is_some()).count();
+                self.check("after undoing");
+                let again = (0..done).filter(|_| self.doc.redo().is_some()).count();
+                assert_eq!(done, again, "as many steps redone as undone");
+                assert!(self.doc.project == before, "redoing everything gives the project back");
+                (0..self.dice.below(n)).for_each(|_| drop(self.doc.undo()));
+            }
+            _ => {
+                self.journal.note("save and open again".into());
+                if let Some(p) = settled(self.p()) {
+                    self.take(p);
+                }
+                let file = self.folder.join("robot.rveg");
+                self.doc.save_as(&file).unwrap();
+                let again = Document::open(&file).unwrap();
+                same(self.p(), &again.project, "saved and read again");
+                assert_eq!(again.damage, None, "a project just saved");
+                self.doc = again;
+            }
+        }
+        self.rt.sync(&self.doc.project);
+    }
+
+    /// What must be true of any project.
+    fn check(&self, when: &str) {
+        let faults = faults(self.p());
+        assert!(faults.is_empty(), "{when}: {faults:#?}");
+    }
+
+    fn look(&mut self) {
+        let p = &self.doc.project;
+        let t = self.dice.between(-0.5, p.duration().seconds() + 1.0);
+        let scale = 90.0 / p.settings.height.max(1) as f32;
+        let q = Quality { motion_blur: self.dice.once_in(3), ..Quality::preview(scale.min(1.0)) };
+        self.journal.note(format!("look at {t} {q:?}"));
+        let frame = render_at(&self.doc.project, &self.rt, Time::from_seconds(t), q);
+        assert_eq!(frame.size(), output_size(&p.settings, q), "size of the picture");
+        let wrong = frame.pixels().iter().filter(|p| ![p.r, p.g, p.b, p.a].iter().all(|v| v.is_finite())).count();
+        assert_eq!(wrong, 0, "pixels that are no numbers");
+    }
+
+    fn listen(&mut self) {
+        let s = &self.doc.project.settings;
+        let mut at = (self.dice.between(-0.2, self.doc.project.duration().seconds() + 0.5) * f64::from(s.sample_rate)) as i64;
+        self.journal.note(format!("listen from {at}"));
+        let mut block = AudioBuffer::new(s.channels, 512);
+        for _ in 0..6 {
+            self.sound.render(&self.doc.project, &self.rt, at, &mut block);
+            for c in 0..block.channels() {
+                let loudest = block.channel(c).iter().fold(0.0f32, |m, v| if v.is_finite() { m.max(v.abs()) } else { f32::INFINITY });
+                assert!(loudest < 1e6, "sound of channel {c}: {loudest}");
+            }
+            at += 512;
+        }
+    }
+}
+
+fn beats_through(env: &Envelope<f64>) -> f64 {
+    env.value_at(Time::ZERO).abs()
+}
+
+/// The two projects are the same, down to the last digit of a number: reading one back from its text
+/// may change it by a hair.
+fn same(a: &Project, b: &Project, what: &str) {
+    if a == b {
+        return;
+    }
+    let near = |x: &str, y: &str| {
+        let number = |l: &str| l.rsplit([' ', ':']).next().and_then(|v| v.trim_end_matches(',').parse::<f64>().ok());
+        x == y || number(x).zip(number(y)).is_some_and(|(x, y)| (x - y).abs() <= 1e-12 * x.abs().max(y.abs()))
+    };
+    let (a, b) = (format!("{a:#?}"), format!("{b:#?}"));
+    let differs: Vec<_> = a.lines().zip(b.lines()).filter(|(x, y)| !near(x, y)).take(5).collect();
+    assert!(differs.is_empty() && a.lines().count() == b.lines().count(), "{what}: {differs:#?}");
+}
+
+/// Slowed down again and again, a clip has hidden points years after its end: reading a file brings
+/// them back. `None`: nothing is that far.
+fn settled(p: &Project) -> Option<Project> {
+    fn far(v: &Value) -> bool {
+        match v {
+            Value::Number(n) => n.as_i64().is_some_and(|i| i.unsigned_abs() > Time::from_seconds(1e8).0 as u64),
+            Value::Array(all) => all.iter().any(far),
+            Value::Object(all) => all.values().any(far),
+            _ => false,
+        }
+    }
+    let text = document::to_json(p);
+    far(&serde_json::from_str(&text).unwrap()).then(|| document::from_json(&text).unwrap())
+}
+
+fn read_again(p: &Project, what: &str) {
+    let before = settled(p).unwrap_or_else(|| p.clone());
+    same(&before, &document::from_json(&document::to_json(&before)).unwrap(), what);
+}
+
+fn faults(p: &Project) -> Vec<String> {
+    let mut all = p.validate().err().unwrap_or_default();
+    // A damaged project keeps instants up to three years; adding a few of them is allowed.
+    let far = Time::from_seconds(2.1e9);
+    let mut clip = |id: Id, start: Time, length: Time, offset: Time, rate: f64, velocity: &Option<Envelope<f64>>, fades: [&Fade; 2]| {
+        if start < Time::ZERO || start > far || length > far || offset > far || offset < Time::ZERO - far {
+            all.push(format!("{id:?}: starts at {}, lasts {}, from {}", start.seconds(), length.seconds(), offset.seconds()));
+        }
+        if !(1e-4..=1e4).contains(&rate) {
+            all.push(format!("{id:?}: rate {rate}"));
+        }
+        if let Some(v) = velocity {
+            all.extend(curve(v, |x| x.is_finite() && x.abs() < 1e4).map(|e| format!("{id:?}: speed {e}")));
+        }
+        if fades.iter().any(|f| f.length < Time::ZERO) {
+            all.push(format!("{id:?}: fades {fades:?}"));
+        }
+    };
+    for e in p.video_tracks.iter().flat_map(|t| &t.events) {
+        clip(e.id, e.start, e.length, e.take_offset, e.playback_rate, &e.velocity, [&e.fade_in, &e.fade_out]);
+    }
+    for e in p.audio_tracks.iter().flat_map(|t| &t.events) {
+        clip(e.id, e.start, e.length, e.take_offset, e.playback_rate, &e.velocity, [&e.fade_in, &e.fade_out]);
+    }
+    for e in p.video_tracks.iter().flat_map(|t| &t.events) {
+        if let Some(pc) = &e.pan_crop {
+            all.extend(curve(&pc.frame, |r| [r.center_x, r.center_y, r.width, r.height, r.rotation].iter().all(|v| v.is_finite()) && r.width > 0.0 && r.height > 0.0).map(|m| format!("{:?}: frame {m}", e.id)));
+        }
+        all.extend(curve(&e.opacity, |v| (0.0..=1.0).contains(v)).map(|m| format!("{:?}: opacity {m}", e.id)));
+    }
+    if p.markers.iter().any(|m| m.time < Time::ZERO) || !p.markers.is_sorted_by_key(|m| m.time) {
+        all.push(format!("markers {:?}", p.markers));
+    }
+    all
+}
+
+/// What is wrong with a curve, if anything.
+fn curve<T: rveg_core::Lerp + std::fmt::Debug>(env: &Envelope<T>, good: impl Fn(&T) -> bool) -> Option<String> {
+    let keys = env.keys();
+    (keys.is_empty() || !keys.is_sorted_by_key(|k| k.time) || !keys.iter().all(|k| good(&k.value))).then(|| format!("{keys:?}"))
+}
+
+/// Edits for `steps` steps, or until `until`.
+fn session(seed: u64, steps: usize, until: Option<Instant>, journal: &Journal, files: &[PathBuf], folder: &Path) {
+    let mut robot = Robot::new(seed, journal, files, folder);
+    for n in 0..steps {
+        robot.step();
+        robot.shorten();
+        robot.check("after this");
+        if n % 10 == 9 {
+            robot.look();
+            robot.listen();
+        }
+        if n % 50 == 49 {
+            read_again(robot.p(), "written and read again");
+        }
+        if until.is_some_and(|t| Instant::now() > t) {
+            break;
+        }
+    }
+    let _ = std::fs::remove_dir_all(&robot.folder);
+}
+
+/// Damages a value of a project file, somewhere: gone, of another kind, or a number that makes no
+/// sense there. Says what it did.
+fn wound(v: &mut Value, dice: &mut Dice) -> String {
+    let deeper = !dice.once_in(25);
+    match v {
+        Value::Object(all) if deeper && !all.is_empty() => {
+            let key = all.keys().nth(dice.below(all.len())).unwrap().clone();
+            if dice.once_in(12) {
+                all.remove(&key);
+                return format!(".{key} gone");
+            }
+            return format!(".{key}{}", wound(all.get_mut(&key).unwrap(), dice));
+        }
+        Value::Array(all) if deeper && !all.is_empty() => {
+            let k = dice.below(all.len());
+            match dice.below(20) {
+                0 => {
+                    all.remove(k);
+                    return format!("[{k}] gone");
+                }
+                1 => {
+                    all.push(all[k].clone());
+                    return format!("[{k}] twice");
+                }
+                _ => return format!("[{k}]{}", wound(&mut all[k], dice)),
+            }
+        }
+        _ => {}
+    }
+    let numbers = [json!(0), json!(-1), json!(1), json!(0.5), json!(1e300), json!(-1e300), json!(1e-300), json!(i64::MAX), json!(i64::MIN), json!(u64::MAX), json!(4_000_000_000u32), json!(70_000)];
+    let others = [Value::Null, json!(""), json!("x"), json!([]), json!({}), json!(true), json!("smooth")];
+    // Another kind of value is refused at once: mostly numbers for numbers.
+    let new = match v {
+        Value::Number(n) if !dice.once_in(20) => match dice.below(16) {
+            0 => json!(-n.as_f64().unwrap_or(1.0)),
+            1 => json!(n.as_f64().unwrap_or(1.0) * 1000.0),
+            2 => json!(n.as_i64().unwrap_or(1).wrapping_neg()),
+            3 => json!(n.as_i64().unwrap_or(1).wrapping_mul(1000)),
+            _ => dice.pick(&numbers).clone(),
+        },
+        Value::Bool(b) => json!(!*b),
+        _ => dice.pick(&others).clone(),
+    };
+    let said = format!(" = {new}");
+    *v = new;
+    said
+}
+
+/// Damages project files, opens them, and goes on editing the ones that open.
+fn wounded(seed: u64, steps: usize, until: Option<Instant>, journal: &Journal, files: &[PathBuf], folder: &Path) {
+    let mut robot = Robot::new(seed, journal, files, folder);
+    let mut whole = Value::Null;
+    for n in 0..steps {
+        if n % 20 == 0 {
+            // Another project to damage.
+            robot.take(if n % 40 == 0 { demo::build() } else { Project::new(ProjectSettings { width: 320, height: 180, ..Default::default() }) });
+            (0..4).for_each(|_| robot.new_media());
+            (0..60).for_each(|_| robot.step());
+            robot.shorten();
+            robot.check("before the damage");
+            whole = serde_json::from_str(&document::to_json(robot.p())).unwrap();
+        }
+        let mut file = whole.clone();
+        let wounds: Vec<String> = (0..1 + robot.dice.below(4)).map(|_| wound(&mut file["project"], &mut robot.dice)).collect();
+        journal.last.lock().unwrap().clear();
+        journal.note(format!("damaged: {}", wounds.join("  ")));
+        match document::from_json(&file.to_string()) {
+            Err(why) => assert!(why.len() > 10, "refused with “{why}”"),
+            Ok(p) => {
+                robot.take(p);
+                robot.check("opened damaged");
+                robot.look();
+                robot.look();
+                robot.listen();
+                for _ in 0..5 {
+                    robot.step();
+                    robot.shorten();
+                    robot.check("after this, on a damaged project");
+                }
+                robot.look();
+                robot.listen();
+                read_again(robot.p(), "a damaged project, written and read again");
+            }
+        }
+        if until.is_some_and(|t| Instant::now() > t) {
+            break;
+        }
+    }
+    let _ = std::fs::remove_dir_all(&robot.folder);
+}
+
+/// Small files to edit with: a video with two sounds, a photo, a music.
+fn files(folder: &Path) -> Vec<PathBuf> {
+    let Some(tools) = rveg_media::tools() else { return Vec::new() };
+    let _ = std::fs::create_dir_all(folder);
+    let make = |name: &str, args: &[&str]| {
+        let path = folder.join(name);
+        let ok = Command::new(&tools.ffmpeg).args(["-v", "error", "-y"]).args(args).arg(&path).status().is_ok_and(|s| s.success());
+        ok.then_some(path)
+    };
+    [
+        make("video.mp4", &["-f", "lavfi", "-i", "testsrc2=s=160x90:r=30:d=4", "-f", "lavfi", "-i", "sine=440:d=4", "-f", "lavfi", "-i", "sine=880:d=3", "-map", "0", "-map", "1", "-map", "2", "-pix_fmt", "yuv420p"]),
+        make("photo.png", &["-f", "lavfi", "-i", "testsrc2=s=120x200,format=rgba", "-frames:v", "1"]),
+        make("music.wav", &["-f", "lavfi", "-i", "sine=220:d=5"]),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+#[test]
+fn a_robot_edits_at_random_without_breaking_anything() {
+    bench("edits", 250, session);
+}
+
+#[test]
+fn damaged_projects_open_repaired_or_say_why_not() {
+    bench("damaged", 60, wounded);
+}
+
+type Session = fn(u64, usize, Option<Instant>, &Journal, &[PathBuf], &Path);
+
+fn bench(name: &str, usual: usize, session: Session) {
+    let number = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u64>().ok());
+    let (minutes, only) = (number("RUSTYVEG_ROBOT_MINUTES"), number("RUSTYVEG_ROBOT_SEED"));
+    let folder = std::env::temp_dir().join(format!("rustyveg-robot-{name}-{}", std::process::id()));
+    let files = files(&folder);
+    let until = minutes.map(|m| Instant::now() + Duration::from_secs(60 * m));
+    let first = only.or(number("RUSTYVEG_ROBOT_FIRST")).unwrap_or(1);
+    let (sessions, steps) = match (only, minutes) {
+        (Some(_), _) => (1, 4000),
+        (_, Some(_)) => (u64::MAX, 4000),
+        _ => (6, usual),
+    };
+    let threads = if only.is_some() { 1 } else { std::thread::available_parallelism().map_or(2, |n| (n.get() / 4).clamp(1, 6)) };
+    let (next, failures, total) = (AtomicU64::new(0), Mutex::new(Vec::new()), AtomicU64::new(0));
+    let journals: Vec<Arc<Journal>> = (0..threads).map(|_| Arc::default()).collect();
+    std::thread::scope(|s| {
+        for journal in &journals {
+            s.spawn(|| {
+                while next.load(Ordering::Relaxed) < sessions && until.is_none_or(|t| Instant::now() < t) && failures.lock().unwrap().len() < 12 {
+                    let k = next.fetch_add(1, Ordering::Relaxed);
+                    if k >= sessions {
+                        break;
+                    }
+                    journal.last.lock().unwrap().clear();
+                    journal.seed.store(first + k, Ordering::Relaxed);
+                    let before = journal.steps.load(Ordering::Relaxed);
+                    let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| session(first + k, steps, until, journal, &files, &folder)));
+                    total.fetch_add(journal.steps.load(Ordering::Relaxed) - before, Ordering::Relaxed);
+                    if let Err(e) = done {
+                        let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| (*s).to_owned())).unwrap_or_default();
+                        failures.lock().unwrap().push(format!("seed {}: {why}\n{}", first + k, journal.text()));
+                    }
+                }
+                journal.over.store(true, Ordering::Relaxed);
+            });
+        }
+        // A step that never ends is a failure too: nothing else would tell.
+        let mut seen = vec![(0, Instant::now()); threads];
+        while !journals.iter().all(|j| j.over.load(Ordering::Relaxed)) {
+            std::thread::sleep(Duration::from_millis(50));
+            for (journal, seen) in journals.iter().zip(&mut seen) {
+                let steps = journal.steps.load(Ordering::Relaxed);
+                if steps != seen.0 {
+                    *seen = (steps, Instant::now());
+                } else if seen.1.elapsed() > Duration::from_secs(60) && !journal.over.load(Ordering::Relaxed) {
+                    eprintln!("seed {}, stuck for a minute:\n{}", journal.seed.load(Ordering::Relaxed), journal.text());
+                    std::process::exit(101);
+                }
+            }
+        }
+    });
+    let _ = std::fs::remove_dir_all(&folder);
+    let failures = failures.into_inner().unwrap();
+    println!("{name}: {} operations, {} sessions", total.load(Ordering::Relaxed), next.load(Ordering::Relaxed).min(sessions));
+    assert!(failures.is_empty(), "{} failures\n{}", failures.len(), failures.join("\n"));
+}

@@ -37,6 +37,7 @@ mod media_ui;
 mod mixer;
 mod moves_ui;
 mod opening;
+mod outside;
 mod own_moves_ui;
 mod pancrop_ui;
 mod path_ui;
@@ -48,6 +49,7 @@ mod proxies;
 mod ramps;
 mod reframe;
 mod rhythm;
+mod robot;
 mod scopes;
 mod shelf;
 mod sound_library;
@@ -71,6 +73,7 @@ fn main() -> eframe::Result {
         println!("Rustyveg {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
+    robot::prepare();
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     let demo = args.iter().any(|a| a == "--demo") || std::env::var_os("RUSTYVEG_DEMO").is_some();
     let path = args.into_iter().find(|a| !a.to_string_lossy().starts_with("--")).map(std::path::PathBuf::from);
@@ -87,11 +90,11 @@ fn main() -> eframe::Result {
         .ok()
         .filter(|_| std::env::var_os("RUSTYVEG_CAPTURE").is_some())
         .and_then(|v| v.split_once('x').and_then(|(w, h)| Some([w.parse().ok()?, h.parse().ok()?])))
-        .unwrap_or([1500.0, 920.0]);
+        .unwrap_or(robot::size().map_or([1500.0, 920.0], Into::into));
     // The window, on the graphics APIs `apis`.
     let window = |apis: eframe::wgpu::Backends| {
         let mut options = eframe::NativeOptions {
-            viewport: egui::ViewportBuilder::default().with_title("Rustyveg").with_icon(icon.clone()).with_inner_size(size).with_min_inner_size([900.0, 600.0]),
+            viewport: robot::hidden(egui::ViewportBuilder::default().with_title("Rustyveg").with_icon(icon.clone()).with_inner_size(size).with_min_inner_size([900.0, 600.0])),
             ..Default::default()
         };
         if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup {

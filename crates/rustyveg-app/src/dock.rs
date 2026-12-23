@@ -307,6 +307,13 @@ impl Default for Dock {
     }
 }
 
+/// What the group above really gains of `dw` when the bar between two groups is dragged: both keep a
+/// little room, or share what there is if there are too many groups for that.
+fn shared(above: f32, below: f32, total: f32, dw: f32) -> f32 {
+    let least = (total * 0.08).min((above + below) / 2.0);
+    dw.max(least - above).min(below - least)
+}
+
 impl Dock {
     /// With no tab at all (a base for reading a file back).
     fn empty() -> Dock {
@@ -420,7 +427,7 @@ impl Dock {
                 ["largeur-droite", v] => dock.right_width = v.parse().ok()?,
                 [side @ ("gauche" | "droite"), weight, tabs @ ..] => {
                     let mut g = Group::new(Vec::new());
-                    g.weight = weight.parse::<f32>().ok()?.clamp(0.05, 20.0);
+                    g.weight = weight.parse::<f32>().ok().filter(|w| w.is_finite())?.clamp(0.05, 20.0);
                     for t in tabs {
                         let (active, key) = t.strip_prefix('*').map_or((false, *t), |k| (true, k));
                         if let Some(tab) = Tab::from_key(key).filter(|t| !seen.contains(t)) {
@@ -661,8 +668,7 @@ impl Dock {
                 }
                 if resp.dragged() {
                     let dw = resp.drag_delta().y / room * total;
-                    let min = total * 0.08;
-                    let dw = dw.clamp(min - groups[i].weight, groups[i + 1].weight - min);
+                    let dw = shared(groups[i].weight, groups[i + 1].weight, total, dw);
                     groups[i].weight += dw;
                     groups[i + 1].weight -= dw;
                 }
@@ -919,6 +925,18 @@ impl Dock {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_groups_share_their_room() {
+        assert_eq!(shared(1.0, 1.0, 2.0, 0.5), 0.5);
+        assert_eq!(shared(1.0, 1.0, 2.0, 9.0), 1.0 - 2.0 * 0.08);
+        assert_eq!(shared(1.0, 1.0, 2.0, -9.0), 2.0 * 0.08 - 1.0);
+        // Many groups in the column: these two have less than the least room.
+        for dw in [-1.0, 0.0, 0.03, 1.0] {
+            let gain = shared(0.05, 0.11, 4.0, dw);
+            assert!((gain - 0.03).abs() < 1e-6, "{gain}");
+        }
+    }
 
     fn tabs(groups: &[Group]) -> Vec<Vec<Tab>> {
         groups.iter().map(|g| g.tabs.clone()).collect()

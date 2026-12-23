@@ -138,6 +138,11 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
     if !st.reframe.on {
         return;
     }
+    // No room for the handles: the picture is a few pixels wide.
+    if area.width().min(area.height()) < 40.0 {
+        st.reframe.drag = None;
+        return;
+    }
     let resp = ui.interact(area, ui.scope_id().with("reframe"), Sense::click_and_drag());
     let pointer = resp.interact_pointer_pos().or(resp.hover_pos());
     let Some(id) = target(st) else {
@@ -415,7 +420,7 @@ fn e_has_own(pc: &PanCrop, src: (u32, u32), out: (u32, u32)) -> bool {
 
 /// `p`, or where the way from `mid` to it leaves `area`.
 fn pull_in(p: Pos2, mid: Pos2, area: Rect) -> Pos2 {
-    if area.contains(p) {
+    if area.contains(p) || area.is_negative() {
         return p;
     }
     let from = area.clamp(mid);
@@ -505,6 +510,8 @@ mod tests {
         assert!((p - pos2(100.0, 60.0)).length() < 0.01, "{p:?}");
         assert_eq!(pull_in(pos2(20.0, 20.0), pos2(50.0, 30.0), area), pos2(20.0, 20.0));
         assert!(area.contains(pull_in(pos2(-400.0, 30.0), pos2(500.0, 30.0), area)));
+        // A preview narrower than its margins.
+        assert_eq!(pull_in(pos2(20.0, 20.0), pos2(50.0, 30.0), Rect::from_min_max(pos2(9.0, 9.0), pos2(5.0, 90.0))), pos2(20.0, 20.0));
     }
 
     #[test]

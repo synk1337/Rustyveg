@@ -184,7 +184,8 @@ pub mod sfx {
         for i in 0..n {
             let x = i as f32 / n as f32;
             let bell = (PI * x).sin().powi(2);
-            let freq = 300.0 + 4500.0 * bell;
+            // Beyond a sixth of the sample rate, this filter runs away.
+            let freq = (300.0 + 4500.0 * bell).min(sr / 6.0);
             let f = 2.0 * (PI * freq / sr).sin();
             let input = noise.next();
             low += f * band;
@@ -349,6 +350,11 @@ mod tests {
             let mut buf = AudioBuffer::new(src.channels(), 144_000);
             src.read(0, &mut buf);
             assert!(buf.peak() > 0.01, "{}", g.info().name);
+            // And none runs away at a low sample rate.
+            let src = g.create(&Params::new(g.info().params, &v), 8_000);
+            let mut buf = AudioBuffer::new(src.channels(), 24_000);
+            src.read(0, &mut buf);
+            assert!(buf.peak() < 4.0, "{} at 8 kHz: {}", g.info().name, buf.peak());
         }
     }
 

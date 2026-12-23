@@ -1257,8 +1257,9 @@ pub struct Lut {
 }
 
 fn triple(words: &[&str]) -> Option<[f32; 3]> {
+    let number = |w: &str| w.parse::<f32>().ok().filter(|v| v.is_finite());
     match words {
-        [a, b, c, ..] => Some([a.parse().ok()?, b.parse().ok()?, c.parse().ok()?]),
+        [a, b, c, ..] => Some([number(a)?, number(b)?, number(c)?]),
         _ => None,
     }
 }
@@ -1284,8 +1285,8 @@ impl Lut {
                 "DOMAIN_MIN" => min = triple(&words[1..]).ok_or_else(bad)?,
                 "DOMAIN_MAX" => max = triple(&words[1..]).ok_or_else(bad)?,
                 "LUT_1D_INPUT_RANGE" | "LUT_3D_INPUT_RANGE" => {
-                    let lo: f32 = words.get(1).and_then(|s| s.parse().ok()).ok_or_else(bad)?;
-                    let hi: f32 = words.get(2).and_then(|s| s.parse().ok()).ok_or_else(bad)?;
+                    let ends = [words.get(1), words.get(2)].map(|w| w.and_then(|w| w.parse::<f32>().ok()).filter(|v| v.is_finite()));
+                    let [Some(lo), Some(hi)] = ends else { return Err(bad().to_string()) };
                     (min, max) = ([lo; 3], [hi; 3]);
                 }
                 w if w.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '+' | '.')) => data.push(triple(&words).ok_or_else(bad)?),
@@ -2056,6 +2057,9 @@ mod tests {
         let again = Lut::parse_cube(&lut.to_cube()).unwrap();
         assert!(close(again.apply([0.1, 0.7, 0.3]), lut.apply([0.1, 0.7, 0.3]), 1e-5));
         assert!(Lut::parse_cube("LUT_3D_SIZE 2\n0 0 0\n").is_err());
+        for damaged in ["0 0 0\n1e99 1 1\n", "DOMAIN_MAX 1 inf 1\n0 0 0\n1 1 1\n", "DOMAIN_MIN NaN 0 0\n0 0 0\n1 1 1\n", "LUT_1D_INPUT_RANGE NaN 1\n0 0 0\n1 1 1\n"] {
+            assert!(Lut::parse_cube(&format!("LUT_1D_SIZE 2\n{damaged}")).is_err(), "{damaged}");
+        }
         let one = Lut::parse_cube("LUT_1D_SIZE 3\n0 0 0\n0.25 0.25 0.25\n1 1 1\n").unwrap();
         assert!((one.apply([0.5, 0.75, 1.0])[0] - 0.25).abs() < 1e-6);
     }

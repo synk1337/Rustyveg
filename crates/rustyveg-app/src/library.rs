@@ -154,7 +154,7 @@ impl Library {
             return;
         }
         self.loaded = true;
-        self.persist = std::env::var_os("RUSTYVEG_CAPTURE").is_none();
+        self.persist = crate::user_file::kept();
         if !self.persist {
             return;
         }

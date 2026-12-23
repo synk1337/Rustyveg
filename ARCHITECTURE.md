@@ -1745,13 +1745,38 @@ August 2026), YouTube encodes better what comes in 1440p or more, Shorts stop at
 **To do.** Rendering on the GPU from the command line; measured MaxFALL; an enlargement sharper than
 bilinear.
 
+### 5.4 The bench: what breaks, found before people find it
+
+Tests check what someone thought of. The bench does what nobody thinks of, at random and for hours;
+the same seed always gives the same session, so a failure can be replayed.
+
+- **A robot in the engine** (`rveg-engine/tests/robot.rs`) knows every operation the editor can ask of
+  a project and throws them one after another, at instants chosen to hurt: on the edge of a clip, a
+  tick beside it, before zero, an hour away. After each one the project must still make sense; every
+  few, a frame and a stretch of sound are rendered and must hold only numbers; the project is saved,
+  read again, undone to its beginning and redone.
+- **Damaged projects** (same file): values of a project file are removed, exchanged or made absurd,
+  the file is opened, and the robot goes on editing it.
+- **Damaged media** (`rveg-media/tests/damaged.rs`): 22 kinds of files cut short, emptied, with holes,
+  changed bytes or a wrong name, pictures of one pixel, sounds of three samples, names that a command
+  line would misread. Each must open, or say why not in words, within a minute.
+- **A robot in the real editor** (`rustyveg-app/src/robot.rs`, `RUSTYVEG_ROBOT=SEED,MINUTES`) clicks,
+  drags, types, turns the wheel and drops files, about 1,000 gestures a minute, on the GPU. It aims at
+  the widgets that egui knows of, menus and windows first. It cannot reach the rest of the computer:
+  its window is off the screen and silent, its settings, caches and exports are in a folder of its
+  own, and file dialogs, links and File Explorer (`outside.rs`) answer from that folder or not at all.
+  Its log holds each gesture before it is made, and notes every frame longer than 0.7 s.
+
+A short session of the first three runs with the tests (`cargo test`). For hours:
+`RUSTYVEG_ROBOT_MINUTES=480 cargo test --release -p rveg-engine --test robot -- --nocapture`.
+
 ## 6. In-house project format
 
 JSON text file (`.rveg` extension), versioned (`"version": 1` + migrations), readable
 and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
-parameters; the program finds them in a registry. An unknown or damaged file is refused
-with a clear message, never half-loaded.
+parameters; the program finds them in a registry. A file of another kind, or of a later version, is
+refused with a clear message.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older
 projects open unchanged.
@@ -1760,7 +1785,13 @@ projects open unchanged.
   **saved with the project** in `.rveg.history`: each state is stored only as its JSON line diff
   from the next one, and the file is only reused if it leads exactly to the opened project.
 - **Atomic save**: write to a temporary file, then rename — a crash during
-  saving cannot damage the existing project.
+  saving cannot damage the existing project. The text is read again before it takes the place of the
+  former one: a project that could not be opened is never written over one that can.
+- **A damaged file** (a full disk, a failing one, an edit by hand) opens with what is left of it. What
+  would stop the editor or a rendering is put right (`repair.rs`): absurd sizes, rates and instants,
+  identifiers used twice, clips of no length, media missing from the list. If it cannot be read at
+  all, the previous save (`.rveg.bak`) opens in its place. Both say so, and leave the project to be
+  saved.
 - **Autosaves** (`rustyveg-app/src/autosave.rs`), in `%APPDATA%\Rustyveg\autosaves`, written by a
   thread of their own; each is a project file that opens as such.
   - The **work in progress** of each editor, at most 10 s after a change, and at once when a panic

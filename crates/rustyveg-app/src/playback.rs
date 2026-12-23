@@ -252,6 +252,9 @@ impl Drop for Playback {
 /// Output device and configuration: the project's rate if possible, otherwise the device's
 /// (with resampling).
 fn pick_output(project_rate: u32) -> Result<(cpal::Device, cpal::StreamConfig, String), String> {
+    if crate::robot::is_on() {
+        return Err("robot".into());
+    }
     let host = cpal::default_host();
     let device = host.default_output_device().ok_or(tr!("no output device"))?;
     let name = device.description().map(|d| d.name().to_string()).unwrap_or_else(|_| tr!("audio output").into());

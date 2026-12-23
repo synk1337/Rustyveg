@@ -407,7 +407,7 @@ fn film(project: &Project, rt: &Runtime, out: &Path, order: &Order, first: i64, 
     let opts = &EncodeOptions { codec, crf: order.quality, fast: order.fast, audio_kbps: order.audio_kbps, hdr: s.hdr };
     let (w, h) = order.size(s);
     let coding = codec.coding(opts.hdr);
-    let ahead = (AHEAD / coding.bytes(w, h).max(1)).clamp(4, 3 * std::thread::available_parallelism().map_or(8, |n| n.get()));
+    let ahead = (AHEAD / coding.bytes(w, h).max(1)).clamp(4, 3 * std::thread::available_parallelism().map_or(8, |n| n.get()).max(2));
     // Beside its sources, a frame takes at least a picture of the size of the output.
     let (room, working) = (Room::new(MAKING), w as usize * h as usize * size_of::<rveg_video::Rgba>());
     let mut encoders = cards::encoders(codec, opts.hdr.is_some(), opts.fast).into_iter();

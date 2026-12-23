@@ -22,6 +22,7 @@ pub mod order;
 pub mod own_moves;
 pub mod pieces;
 pub mod registry;
+mod repair;
 pub mod render_audio;
 pub mod render_video;
 pub mod runtime;

@@ -137,6 +137,9 @@ pub fn probe(path: &Path) -> Result<MediaInfo, String> {
     if !path.is_file() {
         return Err(rveg_core::tr!("file not found").into());
     }
+    if path.metadata().is_ok_and(|m| m.len() == 0) {
+        return Err(rveg_core::tr!("empty file").into());
+    }
     let out = command(&tools.ffprobe)
         .args(["-v", "error", "-print_format", "json", "-show_format", "-show_streams"])
         .arg(path)
@@ -145,6 +148,10 @@ pub fn probe(path: &Path) -> Result<MediaInfo, String> {
         .output()
         .map_err(|e| format!("ffprobe: {e}"))?;
     if !out.status.success() {
+        // An MP4 or MOV says where its pictures are at its very end.
+        if String::from_utf8_lossy(&out.stderr).contains("moov atom not found") {
+            return Err(rveg_core::tr!("incomplete file: its recording or its copy never finished").into());
+        }
         return Err(rveg_core::tr!("unreadable file ({error})", error = first_error(&out.stderr)));
     }
     let v: Value = serde_json::from_slice(&out.stdout).map_err(|e| rveg_core::tr!("unreadable ffprobe output: {error}", error = e))?;

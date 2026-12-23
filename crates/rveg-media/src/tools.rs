@@ -130,5 +130,14 @@ pub fn free_space(_: &Path) -> Option<u64> {
 /// First useful line of an FFmpeg error output.
 pub(crate) fn first_error(stderr: &[u8]) -> String {
     let text = String::from_utf8_lossy(stderr);
-    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or(tr!("unknown error")).chars().take(200).collect()
+    let said = |l: &str| {
+        // "[mov,mp4,m4a @ 0000023c] moov atom not found", "C:\\a folder\\file.mp4: Invalid data found".
+        let l = l.trim();
+        let l = if l.starts_with('[') { l.split_once("] ").map_or(l, |(_, said)| said) } else { l };
+        match l.rsplit_once(": ") {
+            Some((file, said)) if file.contains(['/', '\\']) => said.trim().to_owned(),
+            _ => l.trim().to_owned(),
+        }
+    };
+    text.lines().map(said).find(|l| !l.is_empty()).unwrap_or_else(|| tr!("unknown error").to_string()).chars().take(200).collect()
 }

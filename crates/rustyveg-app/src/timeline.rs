@@ -1949,7 +1949,7 @@ impl Timeline {
                 painter.rect(knob, 2.0, if hot { HANDLE_HOT } else { HANDLE }, Stroke::new(1.0, Color32::from_black_alpha(160)), StrokeKind::Outside);
             } else if grabbed {
                 // Hovered corner: the bar about to be pulled.
-                painter.vline(x.clamp(x0 + 1.5, x1 - 1.5), r.y_range(), Stroke::new(3.0, HANDLE_HOT));
+                painter.vline(x.min(x1 - 1.5).max(x0 + 1.5), r.y_range(), Stroke::new(3.0, HANDLE_HOT));
             }
         }
     }
@@ -2078,7 +2078,7 @@ impl Timeline {
         let visible = bar.width() as f64 / self.px_per_sec as f64;
         let total = (secs(st.doc.project.duration()) + visible * 0.5).max(self.scroll + visible).max(visible);
         let x0 = bar.left() + (self.scroll.max(0.0) / total) as f32 * bar.width();
-        let w = ((visible / total) as f32 * bar.width()).clamp(20.0, bar.width());
+        let w = ((visible / total) as f32 * bar.width()).max(20.0).min(bar.width());
         let thumb = Rect::from_min_size(pos2(x0.min(bar.right() - w), bar.center().y - SCROLLBAR_H / 2.0 + 2.0), vec2(w, SCROLLBAR_H - 4.0));
         let resp = ui.interact(bar, id, Sense::click_and_drag()).on_hover_text(tr!("Drag: scroll · double-click: whole project"));
         if resp.double_clicked() {

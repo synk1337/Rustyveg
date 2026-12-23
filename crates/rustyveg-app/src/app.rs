@@ -11,6 +11,7 @@ use rveg_core::i18n::{self, n_};
 use rveg_core::{tr, trn};
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::pieces::{self, Piece};
+use rveg_engine::document::Damage;
 use rveg_engine::{Document, Id, Project, Quality, Runtime, document};
 use eframe::egui::{self, Color32, Key, Modifiers};
 
@@ -26,6 +27,7 @@ use crate::mixer::Mixer;
 use crate::pancrop_ui::PanCropEditor;
 use crate::playback::Playback;
 use crate::preview::Preview;
+use crate::robot::{Robot, Wish};
 use crate::scopes::{self, Scopes};
 use crate::source_viewer::Viewer;
 use crate::theme;
@@ -33,7 +35,7 @@ use crate::timeline::{DropSpot, Timeline, snap_to_frame};
 use crate::tools::{self, Mode, Tool};
 use crate::keys::Cmd;
 use crate::update::{self, Updater};
-use crate::{icons, inspector, keys, panels};
+use crate::{icons, inspector, keys, outside, panels, user_file};
 
 mod commands;
 pub use commands::claim_clipboard;
@@ -439,20 +441,6 @@ pub fn is_audio_file(path: &std::path::Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| AUDIO_EXT.iter().any(|a| e.eq_ignore_ascii_case(a)))
 }
 
-/// Opens the folder of a file, the file selected.
-pub fn show_in_explorer(path: &std::path::Path) {
-    let mut explorer = std::process::Command::new("explorer");
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // The path alone in quotes: with the whole option in quotes, a path with spaces is lost.
-        explorer.raw_arg(format!("/select,\"{}\"", path.display()));
-    }
-    #[cfg(not(windows))]
-    explorer.arg(path);
-    let _ = explorer.spawn();
-}
-
 /// A video, image or sound file, by its extension.
 pub fn is_media_file(path: &std::path::Path) -> bool {
     is_audio_file(path) || path.extension().and_then(|e| e.to_str()).is_some_and(|e| VIDEO_EXT.iter().chain(&IMAGE_EXT).any(|a| e.eq_ignore_ascii_case(a)))
@@ -479,14 +467,14 @@ pub(crate) fn speed_label(speed: f64) -> String {
 /// Import dialog: videos, images and sounds.
 pub fn pick_media() -> Option<Vec<PathBuf>> {
     let all: Vec<&str> = VIDEO_EXT.iter().chain(&IMAGE_EXT).chain(&AUDIO_EXT).copied().collect();
-    rfd::FileDialog::new()
+    let dialog = rfd::FileDialog::new()
         .set_title(tr!("Import media"))
         .add_filter(tr!("Media files"), &all)
         .add_filter(tr!("Video files"), &VIDEO_EXT)
         .add_filter(tr!("Image files"), &IMAGE_EXT)
         .add_filter(tr!("Audio files"), &AUDIO_EXT)
-        .add_filter(tr!("All files"), &["*"])
-        .pick_files()
+        .add_filter(tr!("All files"), &["*"]);
+    outside::pick_files(dialog)
 }
 
 /// What playback at `speed` asks of the preview: at a normal pace or slower, the decoders follow.
@@ -587,6 +575,8 @@ pub struct App {
     export: ExportDialog,
     /// Automated check: PNG screenshot then close (`RUSTYVEG_CAPTURE`).
     capture: Option<Capture>,
+    /// The bench: gestures at random (`RUSTYVEG_ROBOT`).
+    robot: Option<Robot>,
     /// Shortcuts window (F1).
     help: bool,
     /// "Go to" (Ctrl+G): typed text, and whether the field has already received focus.
@@ -650,7 +640,7 @@ fn media_of_file(st: &State, path: &std::path::Path) -> Option<Id> {
 
 /// File "dropped" by an automated check (`dropfile`).
 #[derive(Debug)]
-struct ScriptedFile(PathBuf);
+pub(crate) struct ScriptedFile(pub PathBuf);
 
 impl egui::DroppedFile for ScriptedFile {
     fn path(&self) -> &std::path::Path {
@@ -697,7 +687,7 @@ impl App {
         crate::crash::step("audio output opened");
         crate::crash::note("Audio", audio.clone());
         st.status = tr!("{status}   ·   Audio: {device}", status = st.status, device = audio);
-        let updater = Updater::new(std::env::var_os("RUSTYVEG_CAPTURE").is_none());
+        let updater = Updater::new(user_file::kept());
         st.reframe.on = updater.prefs().reframe;
         st.ramps_follow = updater.prefs().ramps_follow;
         let gpu = gpu::Shared::open(&cc.egui_ctx, updater.prefs().gpu);
@@ -714,11 +704,11 @@ impl App {
             imports: Vec::new(),
             pancrop: PanCropEditor::default(),
             // Automated checks always start from the default layout.
-            dock: Dock::load(std::env::var_os("RUSTYVEG_CAPTURE").is_none()),
+            dock: Dock::load(user_file::kept()),
             mixer: Mixer::default(),
             color: ColorPanel::new(),
             scopes: Scopes::new(),
-            gallery: Gallery::new(&cc.egui_ctx, std::env::var_os("RUSTYVEG_CAPTURE").is_none()),
+            gallery: Gallery::new(&cc.egui_ctx, user_file::kept()),
             export: ExportDialog::new(gpu.clone(), &updater.prefs().export),
             updater,
             quality: QualityMode::Preview,
@@ -741,6 +731,7 @@ impl App {
             ram_play: None,
             files: Files::default(),
             match_offer: None,
+            robot: Robot::new(),
             capture: std::env::var_os("RUSTYVEG_CAPTURE").map(|p| Capture {
                 script: std::env::var("RUSTYVEG_SCRIPT").unwrap_or_default().split(';').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect(),
                 modifiers: Modifiers::NONE,
@@ -1261,7 +1252,7 @@ impl App {
                 self.st.status = tr!("Demo project").into();
             }
             Pending::Open(path) => {
-                let path = path.or_else(|| rfd::FileDialog::new().add_filter(tr!("Rustyveg project"), &[document::EXTENSION]).pick_file());
+                let path = path.or_else(|| outside::pick_file(rfd::FileDialog::new().add_filter(tr!("Rustyveg project"), &[document::EXTENSION])));
                 if let Some(path) = path {
                     match Document::open(&path) {
                         Ok(d) => {
@@ -1273,6 +1264,8 @@ impl App {
                     }
                 }
             }
+            // The robot goes on.
+            Pending::Quit | Pending::Update(_) if self.robot.is_some() => {}
             Pending::Quit => {
                 self.allow_close = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -1337,7 +1330,10 @@ impl App {
     fn save(&mut self, save_as: bool) -> bool {
         let path = match (&self.st.doc.path, save_as) {
             (Some(p), false) => Some(p.clone()),
-            _ => rfd::FileDialog::new().add_filter(tr!("Rustyveg project"), &[document::EXTENSION]).set_file_name(format!("{}.{}", i18n::trc("file name", "project"), document::EXTENSION)).save_file(),
+            _ => {
+                let dialog = rfd::FileDialog::new().add_filter(tr!("Rustyveg project"), &[document::EXTENSION]).set_file_name(format!("{}.{}", i18n::trc("file name", "project"), document::EXTENSION));
+                outside::save_file(dialog, document::EXTENSION)
+            }
         };
         let Some(path) = path else { return false };
         self.save_to(path)
@@ -1504,7 +1500,7 @@ impl App {
             let settings = &self.st.doc.project.settings;
             self.match_offer = ids
                 .iter()
-                .find_map(|(id, name)| rt.video_format(*id).map(|(w, h, r)| (name, w, h, rt.duration(*id).map(|_| r))))
+                .find_map(|(id, name)| rt.video_format(*id).map(|(w, h, r)| (name, project_side(w), project_side(h), rt.duration(*id).map(|_| r))))
                 .filter(|(_, w, h, rate)| (*w, *h) != (settings.width, settings.height) || rate.is_some_and(|r| r != settings.frame_rate))
                 .map(|(name, width, height, rate)| MatchOffer { name: name.clone(), width, height, rate });
         }
@@ -2234,7 +2230,7 @@ impl App {
 }
 
 impl eframe::App for App {
-    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         let Some(c) = &mut self.capture else { return };
         // Only the script's gestures count: the real mouse (and keyboard) of whoever is using the
         // PC during the check must not move the simulated pointer.
@@ -2256,6 +2252,13 @@ impl eframe::App for App {
                     | egui::Event::Touch { .. }
             )
         });
+        if let Some(mut robot) = self.robot.take() {
+            if let Some(wish) = robot.play(ctx, raw, &self.st.doc.project) {
+                self.grant(wish, ctx);
+            }
+            self.robot = Some(robot);
+            return;
+        }
         // Files "dragged from Explorer": they hover over the window on every frame.
         raw.hovered_files = c.files.iter().map(|p| egui::HoveredFile { path: Some(p.clone()), ..Default::default() }).collect();
         if c.frames < 20 {
@@ -2350,7 +2353,7 @@ impl eframe::App for App {
         }
         // Files dragged from Explorer: their ghost on the timeline while hovering;
         // dropped on the tracks, they are placed there (elsewhere, they join the project's media).
-        let scripted = self.capture.as_ref().and_then(|c| c.file_pos);
+        let scripted = self.capture.as_ref().and_then(|c| c.file_pos).or(self.robot.as_ref().and_then(Robot::pointer));
         let (project, rt) = (&self.st.doc.project, &self.st.rt);
         let open = |path: &std::path::Path| media_of_file(&self.st, path).filter(|id| !rt.is_offline(*id) && !rt.is_opening(*id)).map(|id| pieces::footprint(project, rt, &Piece::whole(id)).1);
         self.timeline.file_drag = self.files.hover(&ctx, open).map(|d| file_drop::FileDrag { pos: scripted.or(d.pos), ..d });
@@ -2418,7 +2421,6 @@ impl eframe::App for App {
         });
         egui::Panel::bottom("etat").frame(strip(1)).show_separator_line(false).show(ui, |ui| {
             ui.horizontal(|ui| {
-                theme::line(ui, theme::note(&self.st.status));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     self.export.progress(ui);
                     let n = self.st.doc.history.len();
@@ -2428,6 +2430,8 @@ impl eframe::App for App {
                     let (tool, mode) = (self.st.tool, self.st.mode);
                     ui.label(theme::note(tr!("Tool: {tool}", tool = tools::active_name(tool, mode))).color(if tool == Tool::Normal && mode == Mode::Normal { theme::DIM } else { theme::MARK }))
                         .on_hover_text(tools::active_help(tool, mode));
+                    // What was just done, in the room that is left.
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| theme::line(ui, theme::note(&self.st.status)));
                 });
             });
         });
@@ -2609,6 +2613,7 @@ impl eframe::App for App {
             self.request(Pending::Update(setup), &ctx);
         }
         self.capture_step(&ctx, current);
+        crate::robot::keep_in(&ctx);
     }
 }
 
@@ -2651,7 +2656,17 @@ impl Panels<'_> {
 }
 
 /// Message when opening a project (with the recovered history, if there is one).
+/// The side of a project made for a picture of this side: even, and within what a project can be.
+fn project_side(side: u32) -> u32 {
+    side.next_multiple_of(2).clamp(*inspector::FRAME_SIDES.start(), *inspector::FRAME_SIDES.end())
+}
+
 fn opened_status(path: &std::path::Path, d: &Document) -> String {
+    match d.damage {
+        Some(Damage::Repaired(n)) => return trn!("Opened: {path}  ·  its file is damaged: {n} thing put right, check the project before saving it", "Opened: {path}  ·  its file is damaged: {n} things put right, check the project before saving it", n, path = path.display()),
+        Some(Damage::Former) => return tr!("{path} is damaged: opened as it was at the save before  ·  other copies: File > Autosaves", path = path.display()),
+        None => {}
+    }
     match d.history.len() {
         0 => tr!("Opened: {path}", path = path.display()),
         n => trn!("Opened: {path}  ·  history restored: {n} step, Ctrl+Z to go back", "Opened: {path}  ·  history restored: {n} steps, Ctrl+Z to go back", n, path = path.display()),
@@ -2722,11 +2737,30 @@ const MOUSE_HELP: &[&[&str]] = &[
 ];
 
 impl App {
+    /// What the robot of the bench cannot do with a mouse.
+    fn grant(&mut self, wish: Wish, ctx: &egui::Context) {
+        match wish {
+            Wish::Demo => self.run(Pending::Demo, ctx),
+            Wish::Empty => self.run(Pending::New { properties: false }, ctx),
+            Wish::Open(path) => self.run(Pending::Open(Some(path)), ctx),
+            Wish::StopExports => self.export.queue.stop(),
+            Wish::Picture(path) => ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| save_png(&path, &img)))),
+            Wish::Close => {
+                self.export.queue.stop();
+                self.allow_close = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+    }
+
     /// Check mode: waits for the preview to be ready, saves a screenshot, then quits.
     fn capture_step(&mut self, ctx: &egui::Context, frame: i64) {
         let Some(c) = &mut self.capture else { return };
         c.frames += 1;
         ctx.request_repaint();
+        if self.robot.is_some() {
+            return;
+        }
         if let Some(path) = c.shot.take() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| save_png(&path, &img))));
         }

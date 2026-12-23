@@ -471,7 +471,7 @@ pub fn lay_selection(st: &mut State, ids: &[Id], every: Every, lengths: Lengths)
     if n == 0 {
         return;
     }
-    if project.validate().is_err() {
+    if project.crowded() > st.doc.project.crowded() {
         st.status = tr!("These clips cannot be laid on the beat: too many overlap").into();
         return;
     }

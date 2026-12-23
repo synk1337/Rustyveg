@@ -14,7 +14,7 @@ use rveg_engine::order::{Framing, GIF_RATES, Lines, Order, Shape, SoundCodec, Wh
 use rveg_engine::{Project, ProjectSettings, Runtime};
 use rveg_media::convert;
 
-use crate::app::{self, State, fps_label};
+use crate::app::{State, fps_label};
 use crate::export_presets::{LIMITS, MB, Place, Presets, QUALITY};
 use crate::export_queue::{self, Job, Queue};
 use crate::{gpu, icons, theme};
@@ -538,7 +538,7 @@ impl ExportDialog {
         }
         let extension = path.extension().unwrap_or_default().to_string_lossy().into_owned();
         let dialog = rfd::FileDialog::new().set_title(tr!("Export")).add_filter(extension.to_uppercase(), &[&extension]).set_directory(&self.target.folder).set_file_name(path.file_name().unwrap_or_default().to_string_lossy());
-        if let Some(p) = dialog.save_file()
+        if let Some(p) = crate::outside::save_file(dialog, &extension)
             && let (Some(folder), Some(name)) = (p.parent(), p.file_name())
         {
             let name = name.to_string_lossy();
@@ -866,7 +866,7 @@ fn job_row(ui: &mut egui::Ui, job: &Job) -> bool {
     if let export_queue::State::Done(Ok(r)) = &job.state
         && theme::tool(&mut ui, icons::FOLDER, tr!("Show in Explorer")).clicked()
     {
-        app::show_in_explorer(&r.path);
+        crate::outside::show_in_explorer(&r.path);
     }
     remove
 }

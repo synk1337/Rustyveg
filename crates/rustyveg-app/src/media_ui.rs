@@ -235,7 +235,7 @@ impl MediaPanel {
             return;
         }
         self.loaded = true;
-        self.persist = std::env::var_os("RUSTYVEG_CAPTURE").is_none() && !cfg!(test);
+        self.persist = crate::user_file::kept();
         if !self.persist {
             return;
         }
@@ -838,7 +838,7 @@ fn header(ui: &mut egui::Ui, st: &mut State) {
 /// Asks for the new file of a media.
 fn pick_file(st: &mut State, media: Id) {
     let name = st.doc.project.media_item(media).map_or_else(String::new, |m| m.name.clone());
-    if let Some(path) = rfd::FileDialog::new().set_title(tr!("The file for “{name}”", name = name)).set_file_name(name).pick_file() {
+    if let Some(path) = crate::outside::pick_file(rfd::FileDialog::new().set_title(tr!("The file for “{name}”", name = name)).set_file_name(name)) {
         replace_file(st, media, &path);
     }
 }
@@ -1228,7 +1228,7 @@ fn act(ctx: &egui::Context, st: &mut State, action: Action, order: &[Item]) {
             });
         }
         Action::Explorer(path) => {
-            crate::app::show_in_explorer(&path);
+            crate::outside::show_in_explorer(&path);
         }
         Action::ShowUses(id) => show_uses(st, id),
         Action::Replace(id) => pick_file(st, id),

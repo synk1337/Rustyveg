@@ -169,6 +169,11 @@ impl<T: Lerp> Envelope<T> {
         self.keys.binary_search_by_key(&time, |k| k.time).unwrap_or(0)
     }
 
+    /// Changes the value of each key in turn.
+    pub fn each_value(&mut self, mut change: impl FnMut(&mut T)) {
+        self.keys.iter_mut().for_each(|k| change(&mut k.value));
+    }
+
     pub fn set_curve(&mut self, index: usize, curve: Curve) {
         if let Some(k) = self.keys.get_mut(index) {
             k.curve = curve;

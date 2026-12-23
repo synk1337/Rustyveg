@@ -144,7 +144,7 @@ impl SoundLibrary {
         }
         self.loaded = true;
         self.builtin = rveg_audio::sounds::library();
-        self.persist = std::env::var_os("RUSTYVEG_CAPTURE").is_none() && !cfg!(test);
+        self.persist = crate::user_file::kept();
         if !self.persist {
             return;
         }
@@ -634,7 +634,7 @@ fn folders_ui(ui: &mut egui::Ui, lib: &mut SoundLibrary) {
     }
     ui.horizontal(|ui| {
         if ui.button(icons::with(icons::PLUS, tr!("Add a folder…"))).on_hover_text(tr!("Your sounds appear here with those of its subfolders; they stay where they are")).clicked() {
-            if let Some(folder) = rfd::FileDialog::new().set_title(tr!("Folder of sounds")).pick_folder() {
+            if let Some(folder) = crate::outside::pick_folder(rfd::FileDialog::new().set_title(tr!("Folder of sounds"))) {
                 lib.add_folder(folder);
             }
         }

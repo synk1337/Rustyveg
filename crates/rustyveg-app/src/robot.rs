@@ -1,0 +1,514 @@
+//! The bench of the interface: a robot that clicks, drags, types and drops files at random in the
+//! real editor, for hours if asked, to find the crashes and the freezes before people do.
+//!
+//! `RUSTYVEG_ROBOT=SEED,MINUTES` starts it. It lives in a folder of its own (`RUSTYVEG_ROBOT_FOLDER`,
+//! else one in the temporary folder), where the editor also finds its settings, its caches and its
+//! exports: nothing of the user's is read or written. Its window stays off the screen, silent
+//! ([`crate::outside`]), and the real mouse and keyboard do not reach it.
+//!
+//! `robot.log`, in that folder, holds its gestures, each written before it is made: after a crash
+//! (exit code 101, with the report `robot.crash.txt`) or a freeze (102), the last lines say what led
+//! to it. A frame that took long is noted too.
+
+use std::collections::VecDeque;
+use std::fs::File;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2, pos2, vec2};
+use rveg_engine::{Project, document};
+
+static FOLDER: OnceLock<PathBuf> = OnceLock::new();
+/// Frames begun: a thread of its own watches that they go on.
+static FRAMES: AtomicU64 = AtomicU64::new(0);
+/// For what the file dialogs answer.
+static ANSWERS: Mutex<Dice> = Mutex::new(Dice(1));
+static LOG: Mutex<Option<File>> = Mutex::new(None);
+
+/// A frame longer than this is noted.
+const LONG: Duration = Duration::from_millis(700);
+
+/// A window that no longer answers.
+const FROZEN: Duration = Duration::from_secs(120);
+
+pub fn is_on() -> bool {
+    FOLDER.get().is_some()
+}
+
+struct Dice(u64);
+
+impl Dice {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n.max(1) as u64) as usize
+    }
+
+    fn once_in(&mut self, n: usize) -> bool {
+        self.below(n) == 0
+    }
+
+    fn between(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * (self.next() >> 40) as f32 / (1 << 24) as f32
+    }
+
+    fn pick<'a, T>(&mut self, all: &'a [T]) -> &'a T {
+        &all[self.below(all.len())]
+    }
+}
+
+fn note(line: &str) {
+    if let Some(log) = LOG.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        let _ = writeln!(log, "{line}");
+    }
+}
+
+// ---- What the system's dialogs answer -----------------------------------------------------------
+
+/// A file of the robot's folder, of any kind (people do choose the wrong one); `None`: cancelled.
+pub fn some_file() -> Option<PathBuf> {
+    let mut dice = ANSWERS.lock().unwrap_or_else(|e| e.into_inner());
+    let files: Vec<PathBuf> = std::fs::read_dir(FOLDER.get()?.join("files")).ok()?.flatten().map(|f| f.path()).collect();
+    let file = (!files.is_empty() && !dice.once_in(5)).then(|| dice.pick(&files).clone());
+    note(&format!("  the dialog answers {file:?}"));
+    file
+}
+
+pub fn folder() -> Option<PathBuf> {
+    Some(FOLDER.get()?.join("files"))
+}
+
+pub fn new_file(extension: &str) -> Option<PathBuf> {
+    let mut dice = ANSWERS.lock().unwrap_or_else(|e| e.into_inner());
+    let file = (!dice.once_in(5)).then(|| dice.below(4)).and_then(|n| Some(FOLDER.get()?.join("files").join(format!("written {n}.{extension}"))));
+    note(&format!("  the dialog answers {file:?}"));
+    file
+}
+
+// ---- Start --------------------------------------------------------------------------------------
+
+/// Reads `RUSTYVEG_ROBOT` and moves the editor into the robot's folder. First thing in `main`: no
+/// other thread runs yet.
+pub fn prepare() {
+    let Ok(asked) = std::env::var("RUSTYVEG_ROBOT") else { return };
+    let seed = asked.split(',').next().and_then(|s| s.trim().parse().ok()).unwrap_or(1u64);
+    // FFmpeg is looked for with the user's own folders.
+    let tools = rveg_media::tools();
+    let folder = std::env::var_os("RUSTYVEG_ROBOT_FOLDER").map_or_else(|| std::env::temp_dir().join(format!("rustyveg-robot-ui-{seed}")), PathBuf::from);
+    let (home, files) = (folder.join("home"), folder.join("files"));
+    if std::fs::create_dir_all(home.join("Videos")).and_then(|()| std::fs::create_dir_all(&files)).is_err() {
+        eprintln!("robot: can't write in {}", folder.display());
+        std::process::exit(2);
+    }
+    for (name, value) in [("APPDATA", home.as_path()), ("LOCALAPPDATA", &home), ("USERPROFILE", &home), ("RUSTYVEG_CAPTURE", &folder.join("robot.png"))] {
+        // SAFETY: a single thread runs, the one of `main`.
+        unsafe { std::env::set_var(name, value) };
+    }
+    if let Some(tools) = tools {
+        make_files(&tools.ffmpeg, &files);
+    }
+    *LOG.lock().unwrap_or_else(|e| e.into_inner()) = File::create(folder.join("robot.log")).ok();
+    damage(&home.join("Rustyveg"), &mut Dice(seed ^ 0xbad));
+    ANSWERS.lock().unwrap_or_else(|e| e.into_inner()).0 = seed ^ 0x5eed;
+    let _ = FOLDER.set(folder);
+    note(&format!("robot {asked}, Rustyveg {}", env!("CARGO_PKG_VERSION")));
+    std::thread::spawn(watch);
+}
+
+/// Damages a third of what a former session left there: settings, autosaves, proxies, thumbnails.
+/// The editor must open all the same.
+fn damage(folder: &Path, dice: &mut Dice) {
+    for file in std::fs::read_dir(folder).into_iter().flatten().flatten().map(|f| f.path()) {
+        if file.is_dir() {
+            damage(&file, dice);
+            continue;
+        }
+        let Some(mut bytes) = dice.once_in(3).then(|| std::fs::read(&file).ok()).flatten().filter(|b| !b.is_empty()) else { continue };
+        let what = match dice.below(4) {
+            0 => {
+                bytes.truncate(dice.below(bytes.len()));
+                "cut short"
+            }
+            1 => {
+                bytes.fill(0);
+                "zeroed"
+            }
+            2 => {
+                for _ in 0..1 + bytes.len() / 200 {
+                    let at = dice.below(bytes.len());
+                    bytes[at] = dice.below(256) as u8;
+                }
+                "changed here and there"
+            }
+            _ => {
+                // The digits, so that a text stays readable and its numbers are absurd.
+                bytes.iter_mut().filter(|b| b.is_ascii_digit()).for_each(|b| *b = b'0' + dice.below(10) as u8);
+                "with other numbers"
+            }
+        };
+        note(&format!("left by the former session, {what}: {}", file.display()));
+        let _ = std::fs::write(&file, bytes);
+    }
+}
+
+/// Media of every kind, small, and files that are not what they seem.
+fn make_files(ffmpeg: &Path, folder: &Path) {
+    let make = |name: &str, args: &str| {
+        let path = folder.join(name);
+        if !path.exists() {
+            let _ = std::process::Command::new(ffmpeg).args(["-v", "error", "-y"]).args(args.split_whitespace()).arg(&path).status();
+        }
+    };
+    make("video.mp4", "-f lavfi -i testsrc2=s=640x360:r=30:d=6 -f lavfi -i sine=440:d=6 -pix_fmt yuv420p");
+    make("recording.mkv", "-f lavfi -i mandelbrot=s=320x240:r=60 -f lavfi -i sine=440 -f lavfi -i sine=880 -map 0 -map 1 -map 2 -t 4 -pix_fmt yuv420p");
+    make("tall été.mov", "-f lavfi -i testsrc=s=180x320:r=25:d=3 -c:v prores_ks");
+    make("photo.png", "-f lavfi -i testsrc2=s=500x700,format=rgba -frames:v 1");
+    make("music.wav", "-f lavfi -i aevalsrc=0.4*sin(2*PI*110*t)*lt(mod(t\\,0.5)\\,0.1):d=12");
+    if let Ok(whole) = std::fs::read(folder.join("video.mp4")) {
+        let _ = std::fs::write(folder.join("cut short.mp4"), &whole[..whole.len() / 2]);
+    }
+    let _ = std::fs::write(folder.join("words.srt"), "1\n00:00:00,500 --> 00:00:02,000\nHello\n\n2\n00:00:02,100 --> 00:00:01,000\n<i>Été 🎬</i>\n");
+    let _ = std::fs::write(folder.join("look.cube"), "LUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n");
+    let _ = std::fs::write(folder.join("nothing.png"), "");
+    let demo = document::to_json(&rveg_engine::demo::build());
+    let _ = std::fs::write(folder.join("project.rveg"), &demo);
+    let _ = std::fs::write(folder.join("damaged.rveg"), demo.replacen("\"height\": 1080", "\"height\": 0", 1).replacen("\"num\": 30", "\"num\": 0", 1));
+    let _ = std::fs::write(folder.join("cut short.rveg"), &demo[..demo.len() / 3]);
+}
+
+/// Follows the frames; one that never ends stops everything.
+fn watch() {
+    let (mut seen, mut since, mut said) = (0, Instant::now(), false);
+    loop {
+        std::thread::sleep(Duration::from_millis(500));
+        let frames = FRAMES.load(Ordering::Relaxed);
+        if frames != seen || frames == 0 {
+            (seen, since, said) = (frames, Instant::now(), false);
+        } else if since.elapsed() > FROZEN {
+            note("FROZEN: given up");
+            std::process::exit(102);
+        } else if since.elapsed() > FROZEN / 10 && !said {
+            note("no answer for 12 s");
+            said = true;
+        }
+    }
+}
+
+// ---- Gestures -----------------------------------------------------------------------------------
+
+/// What only the editor can do for the robot.
+pub enum Wish {
+    Demo,
+    Empty,
+    Open(PathBuf),
+    StopExports,
+    /// Its window as it is, to see what became of it.
+    Picture(PathBuf),
+    Close,
+}
+
+pub struct Robot {
+    dice: Dice,
+    until: Instant,
+    began: Instant,
+    /// The rest of the gesture under way: the events of each frame.
+    steps: VecDeque<Vec<Event>>,
+    /// Files held over the window, dropped when `true`.
+    files: Option<(Vec<PathBuf>, bool)>,
+    at: Pos2,
+    frame: Option<Instant>,
+    last: String,
+    gestures: usize,
+    long: usize,
+}
+
+const TEXTS: [&str; 16] = ["1", "0", "-1", "12.5", "1e9", "99999999999999999999", "abc", "", "00:00:05;00", "50%", "Été 🎬 你好 مرحبا", "a/b", "1/0", " ", "0.0000001", "The quick brown fox jumps over the lazy dog"];
+
+const KEYS: [Key; 24] = [Key::Space, Key::S, Key::Delete, Key::Escape, Key::Enter, Key::Tab, Key::ArrowLeft, Key::ArrowRight, Key::ArrowUp, Key::ArrowDown, Key::Home, Key::End, Key::T, Key::M, Key::B, Key::J, Key::K, Key::L, Key::I, Key::O, Key::G, Key::Z, Key::D, Key::Backspace];
+
+impl Robot {
+    pub fn new() -> Option<Robot> {
+        FOLDER.get()?;
+        let asked = std::env::var("RUSTYVEG_ROBOT").ok()?;
+        let mut numbers = asked.split(',').map(|n| n.trim().parse::<f64>().unwrap_or(1.0));
+        let (seed, minutes) = (numbers.next().unwrap_or(1.0), numbers.next().unwrap_or(5.0));
+        let now = Instant::now();
+        Some(Robot { dice: Dice(seed as u64), until: now + Duration::from_secs_f64(minutes * 60.0), began: now, steps: VecDeque::new(), files: None, at: pos2(500.0, 400.0), frame: None, last: String::new(), gestures: 0, long: 0 })
+    }
+
+    /// The input of the next frame. `modal` or not, everything on the screen can be reached.
+    pub fn play(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput, project: &Project) -> Option<Wish> {
+        FRAMES.fetch_add(1, Ordering::Relaxed);
+        let now = Instant::now();
+        if let Some(took) = self.frame.map(|f| now - f).filter(|t| *t > LONG) {
+            self.long += 1;
+            note(&format!("  long: {:.1} s", took.as_secs_f32()));
+        }
+        // Off the screen nothing slows the frames down: no more than a screen would show.
+        if let Some(left) = self.frame.and_then(|f| Duration::from_millis(6).checked_sub(now - f)) {
+            std::thread::sleep(left);
+        }
+        self.frame = Some(Instant::now());
+        if FRAMES.load(Ordering::Relaxed) < 30 {
+            return None;
+        }
+        if now > self.until {
+            note(&format!("done: {} gestures, {} frames, {} long ones, in {:.0} s", self.gestures, FRAMES.load(Ordering::Relaxed), self.long, self.began.elapsed().as_secs_f32()));
+            return Some(Wish::Close);
+        }
+        if self.steps.is_empty() && self.files.is_none() {
+            self.gestures += 1;
+            if self.gestures % 40 == 0 {
+                self.check(project);
+            }
+            if let Some(wish) = self.wish(project) {
+                return Some(wish);
+            }
+            self.choose(ctx);
+        }
+        if let Some((files, dropped)) = &mut self.files {
+            if *dropped {
+                raw.dropped_files = std::mem::take(files).into_iter().map(|p| std::sync::Arc::new(crate::app::ScriptedFile(p)) as egui::DroppedFileHandle).collect();
+                self.files = None;
+            } else {
+                raw.hovered_files = files.iter().map(|p| egui::HoveredFile { path: Some(p.clone()), ..Default::default() }).collect();
+                *dropped = self.steps.is_empty();
+            }
+        }
+        raw.events.extend(self.steps.pop_front().unwrap_or_default());
+        for e in &raw.events {
+            if let Event::PointerMoved(p) = e {
+                self.at = *p;
+            }
+        }
+        None
+    }
+
+    /// Where the mouse is, for the files held over the window.
+    pub fn pointer(&self) -> Option<Pos2> {
+        self.files.as_ref().map(|_| self.at)
+    }
+
+    fn check(&mut self, project: &Project) {
+        if let Err(errors) = project.validate() {
+            panic!("the project no longer makes sense: {errors:#?}");
+        }
+        if let Err(e) = document::from_json(&document::to_json(project)) {
+            panic!("the project could not be read again: {e}");
+        }
+        note(&format!("{:.0} s, {} clips, {:.0} s long", self.began.elapsed().as_secs_f32(), project.video_tracks.iter().map(|t| t.events.len()).chain(project.audio_tracks.iter().map(|t| t.events.len())).sum::<usize>(), project.duration().seconds()));
+    }
+
+    /// Now and then, another project, before this one gets too long or too poor.
+    fn wish(&mut self, project: &Project) -> Option<Wish> {
+        if self.gestures % 500 == 499 {
+            // The last twenty.
+            return Some(Wish::Picture(FOLDER.get()?.join(format!("seen {:02}.png", self.gestures / 500 % 20))));
+        }
+        if self.gestures % 150 == 0 {
+            // Exports of random projects can last hours and fill the disk.
+            for f in FOLDER.get().and_then(|f| std::fs::read_dir(f.join("home").join("Videos")).ok()).into_iter().flatten().flatten() {
+                let _ = std::fs::remove_file(f.path());
+            }
+            note("exports stopped");
+            return Some(Wish::StopExports);
+        }
+        let clips: usize = project.video_tracks.iter().map(|t| t.events.len()).sum();
+        let poor = clips == 0 && self.dice.once_in(60);
+        if !(poor || self.dice.once_in(900) || clips > 300 || project.duration().seconds() > 7200.0) {
+            return None;
+        }
+        let files = FOLDER.get()?.join("files");
+        let wish = match self.dice.below(6) {
+            0 => Wish::Empty,
+            1 => Wish::Open(files.join("project.rveg")),
+            2 => Wish::Open(files.join("damaged.rveg")),
+            3 => Wish::Open(files.join("cut short.rveg")),
+            _ => Wish::Demo,
+        };
+        note(match &wish {
+            Wish::Empty => "another project: empty",
+            Wish::Open(_) => "another project: from a file",
+            _ => "another project: the demo",
+        });
+        Some(wish)
+    }
+
+    /// The widget that is aimed at: what it is and where.
+    fn aim(&mut self, ctx: &egui::Context) -> (String, Pos2) {
+        let screen = ctx.viewport_rect();
+        if self.dice.once_in(4) {
+            let p = pos2(self.dice.between(screen.left(), screen.right()), self.dice.between(screen.top(), screen.bottom()));
+            return ("anywhere".into(), p);
+        }
+        if self.dice.once_in(6) {
+            let p = self.at + vec2(self.dice.between(-60.0, 60.0), self.dice.between(-60.0, 60.0));
+            return ("nearby".into(), p.clamp(screen.min, screen.max));
+        }
+        let (mut above, mut all): (Vec<Rect>, Vec<_>) = Default::default();
+        ctx.viewport(|v| {
+            for (layer, widgets) in v.prev_pass.widgets.layers() {
+                for w in widgets.iter().filter(|w| w.enabled && w.visible && w.sense.interactive() && w.interact_rect.is_positive() && screen.intersects(w.interact_rect)) {
+                    all.push(w.interact_rect);
+                    if layer.order > egui::Order::Middle {
+                        above.push(w.interact_rect);
+                    }
+                }
+            }
+        });
+        // A menu or a window that is open: most often, people go on with it.
+        let from = if !above.is_empty() && !self.dice.once_in(4) { above } else { all };
+        if from.is_empty() {
+            return ("nothing".into(), screen.center());
+        }
+        let rect = *self.dice.pick(&from);
+        let at = |d: &mut Dice, a: f32, b: f32| if d.once_in(2) { (a + b) / 2.0 } else { d.between(a, b) };
+        let p = pos2(at(&mut self.dice, rect.left(), rect.right()), at(&mut self.dice, rect.top(), rect.bottom()));
+        (format!("{:.0}×{:.0}", rect.width(), rect.height()), p)
+    }
+
+    fn modifiers(&mut self) -> Modifiers {
+        let ctrl = self.dice.once_in(5);
+        Modifiers { ctrl, command: ctrl, shift: self.dice.once_in(6), alt: self.dice.once_in(8), ..Modifiers::NONE }
+    }
+
+    fn do_it(&mut self, what: String) {
+        note(&what);
+        self.last = what;
+    }
+
+    fn button(&mut self, pos: Pos2, button: PointerButton, pressed: bool, modifiers: Modifiers) {
+        self.steps.push_back(vec![Event::PointerMoved(pos), Event::PointerButton { pos, button, pressed, modifiers }]);
+    }
+
+    fn key(&mut self, key: Key, modifiers: Modifiers) {
+        // The system turns these three into events of their own.
+        let special = match key {
+            Key::C if modifiers.ctrl => Some(Event::Copy),
+            Key::X if modifiers.ctrl => Some(Event::Cut),
+            Key::V if modifiers.ctrl => Some(Event::Paste("12".into())),
+            _ => None,
+        };
+        let event = |pressed| Event::Key { key, physical_key: None, pressed, repeat: false, modifiers };
+        self.steps.push_back(vec![Event::ModifiersChanged(modifiers), special.unwrap_or(event(true))]);
+        self.steps.push_back(vec![event(false), Event::ModifiersChanged(Modifiers::NONE)]);
+    }
+
+    fn pause(&mut self, frames: usize) {
+        self.steps.extend(std::iter::repeat_with(Vec::new).take(frames));
+    }
+
+    fn choose(&mut self, ctx: &egui::Context) {
+        let typing = ctx.memory(|m| m.focused()).is_some();
+        if typing && !self.dice.once_in(3) {
+            let text = *self.dice.pick(&TEXTS);
+            let end = *self.dice.pick(&[Key::Enter, Key::Enter, Key::Tab, Key::Escape]);
+            self.do_it(format!("type “{text}” {end:?}"));
+            if self.dice.once_in(2) {
+                self.key(Key::A, Modifiers::COMMAND | Modifiers::CTRL);
+            }
+            self.steps.push_back(vec![Event::Text(text.into())]);
+            self.key(end, Modifiers::NONE);
+            return;
+        }
+        let (target, p) = self.aim(ctx);
+        let modifiers = self.modifiers();
+        let with = format!("{}{}{}", if modifiers.ctrl { " ctrl" } else { "" }, if modifiers.shift { " shift" } else { "" }, if modifiers.alt { " alt" } else { "" });
+        let place = format!("{:.0} {:.0} ({target}){with}", p.x, p.y);
+        self.steps.push_back(vec![Event::ModifiersChanged(modifiers), Event::PointerMoved(p)]);
+        match self.dice.below(100) {
+            0..=43 => {
+                self.do_it(format!("click {place}"));
+                self.button(p, PointerButton::Primary, true, modifiers);
+                self.button(p, PointerButton::Primary, false, modifiers);
+            }
+            44..=49 => {
+                self.do_it(format!("double click {place}"));
+                for pressed in [true, false, true, false] {
+                    self.button(p, PointerButton::Primary, pressed, modifiers);
+                }
+            }
+            50..=57 => {
+                self.do_it(format!("right click {place}"));
+                self.button(p, PointerButton::Secondary, true, modifiers);
+                self.button(p, PointerButton::Secondary, false, modifiers);
+                self.pause(3);
+            }
+            58..=79 => {
+                let to = match self.dice.below(3) {
+                    0 => self.aim(ctx).1,
+                    1 => p + vec2(self.dice.between(-300.0, 300.0), self.dice.between(-20.0, 20.0)),
+                    _ => p + vec2(self.dice.between(-80.0, 80.0), self.dice.between(-80.0, 80.0)),
+                };
+                let (n, button) = (2 + self.dice.below(12), *self.dice.pick(&[PointerButton::Primary, PointerButton::Primary, PointerButton::Primary, PointerButton::Primary, PointerButton::Secondary, PointerButton::Middle]));
+                let interrupted = self.dice.once_in(10).then(|| *self.dice.pick(&[Key::Escape, Key::Delete, Key::Space, Key::Z, Key::S]));
+                self.do_it(format!("drag {button:?} {place} to {:.0} {:.0}{}", to.x, to.y, interrupted.map_or(String::new(), |k| format!(", {k:?} on the way"))));
+                self.button(p, button, true, modifiers);
+                for k in 1..=n {
+                    let q = p + (to - p) * (k as f32 / n as f32);
+                    self.steps.push_back(vec![Event::PointerMoved(q)]);
+                    if let Some(key) = interrupted.filter(|_| k == n / 2 + 1) {
+                        self.key(key, if key == Key::Z { Modifiers::COMMAND | Modifiers::CTRL } else { Modifiers::NONE });
+                    }
+                }
+                self.button(to, button, false, modifiers);
+            }
+            80..=86 => {
+                let notches = self.dice.between(-4.0, 4.0).round();
+                self.do_it(format!("wheel {notches} {place}"));
+                for _ in 0..1 + self.dice.below(4) {
+                    self.steps.push_back(vec![Event::MouseWheel { unit: egui::MouseWheelUnit::Line, delta: vec2(0.0, notches), modifiers, phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Wheel }]);
+                }
+            }
+            87..=95 => {
+                let key = if self.dice.once_in(3) { *self.dice.pick(Key::ALL) } else { *self.dice.pick(&KEYS) };
+                let times = if self.dice.once_in(4) { 1 + self.dice.below(6) } else { 1 };
+                self.do_it(format!("key {key:?}{with} ×{times}"));
+                (0..times).for_each(|_| self.key(key, modifiers));
+            }
+            96 => {
+                let folder = FOLDER.get().map(|f| f.join("files")).unwrap_or_default();
+                let all: Vec<PathBuf> = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|f| f.path()).collect();
+                let files: Vec<PathBuf> = (0..1 + self.dice.below(3)).filter_map(|_| (!all.is_empty()).then(|| self.dice.pick(&all).clone())).collect();
+                let names: Vec<_> = files.iter().filter_map(|f| f.file_name()).map(|n| n.to_string_lossy()).collect();
+                self.do_it(format!("drop {names:?} at {place}"));
+                self.files = Some((files, false));
+                self.pause(4);
+            }
+            _ => {
+                let frames = self.dice.below(80);
+                self.do_it(format!("wait {frames} over {place}"));
+                self.pause(frames);
+            }
+        }
+        self.steps.push_back(vec![Event::ModifiersChanged(Modifiers::NONE)]);
+    }
+}
+
+/// Where its window goes: past every screen, without taking the keyboard from the user.
+pub fn hidden(window: egui::ViewportBuilder) -> egui::ViewportBuilder {
+    if is_on() { window.with_position(pos2(-20_000.0, 200.0)).with_active(false).with_taskbar(false) } else { window }
+}
+
+/// What the interface asked of the system at the end of a frame (text to the clipboard, links to
+/// open) goes nowhere.
+pub fn keep_in(ctx: &egui::Context) {
+    if is_on() {
+        ctx.output_mut(|o| o.commands.clear());
+    }
+}
+
+/// A size of window among those people have.
+pub fn size() -> Option<Vec2> {
+    let seed = std::env::var("RUSTYVEG_ROBOT").ok()?.split(',').next()?.trim().parse::<usize>().ok()?;
+    Some([vec2(1500.0, 920.0), vec2(1200.0, 800.0), vec2(1920.0, 1040.0), vec2(900.0, 600.0)][seed % 4])
+}

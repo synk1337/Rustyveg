@@ -152,7 +152,7 @@ fn folder(name: &str, var: &str) -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os(var).filter(|d| !d.is_empty()) {
         return Some(PathBuf::from(dir));
     }
-    if cfg!(test) || std::env::var_os("RUSTYVEG_CAPTURE").is_some() {
+    if !crate::user_file::kept() {
         return None;
     }
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);

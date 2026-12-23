@@ -689,7 +689,7 @@ impl<D: Clone> KeysView<D> {
                     out.cursor = Some(*anchor + shift);
                 }
                 Some(Drag::Marquee { from, before }) => {
-                    let inside = |y: f32| y.clamp(lanes.top() + 1.0, lanes.bottom() - 1.0);
+                    let inside = |y: f32| y.min(lanes.bottom() - 1.0).max(lanes.top() + 1.0);
                     let frame = Rect::from_two_pos(pos2(from.x, inside(from.y)), pos2(p.x, inside(p.y)));
                     let mut chosen = before.clone();
                     for (_, row) in rows.iter().enumerate().filter(|(i, _)| lane_of(*i).y_range().intersects(frame.y_range())) {

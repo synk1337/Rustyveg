@@ -226,7 +226,7 @@ pub fn trim_start(p: &mut Project, id: Id, new_start: Time, min_len: Time) {
 /// [`trim_start`] of a single event, without its group (the track is not re-sorted).
 fn trim_start_one(p: &mut Project, m: Id, new_start: Time, min_len: Time) {
     let Some((start, end, _)) = span(p, m) else { return };
-    let new_start = new_start.max(Time::ZERO).min(end - min_len);
+    let new_start = new_start.min(end - min_len).max(Time::ZERO);
     let dt = new_start - start;
     if dt == Time::ZERO {
         return;
@@ -641,7 +641,7 @@ pub fn slip_trim(p: &mut Project, rt: &Runtime, id: Id, left: bool, t: Time, min
         let len = (e - s).seconds();
         if left {
             // The start keeps its frame: extending it lengthens what the end consumes.
-            d = d.max(-s.seconds()).min(len - min_len.seconds());
+            d = d.min(len - min_len.seconds()).max(-s.seconds());
             if let (false, Some(dur)) = (tk.loops, rt.duration(tk.media)) {
                 d = d.max(-((dur.seconds() - tk.offset - tk.used) / tk.rate).max(0.0));
             }
@@ -782,7 +782,7 @@ fn shuffle_point(p: &Project, kind: Kind, track: usize, t: Time) -> Time {
     if let Some(&(s, e)) = spans.iter().find(|(s, e)| t >= *s && t < *e) {
         return if t - s < e - t { s } else { e };
     }
-    spans.iter().flat_map(|&(s, e)| [s, e]).min_by_key(|c| (*c - t).0.abs()).unwrap_or(t)
+    spans.iter().flat_map(|&(s, e)| [s, e]).min_by_key(|c| (*c - t).0.abs()).unwrap_or(t.max(Time::ZERO))
 }
 
 /// Shuffle tool: `ids` (and their groups) leave their place, whose gap closes, then go back in at
@@ -941,6 +941,10 @@ pub fn place_media(p: &mut Project, rt: &Runtime, media: Id, at: Time, video_tra
 /// and [`crate::pieces::insert`].
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn place_events(p: &mut Project, rt: &Runtime, media: Id, offset: Time, footprint: &Footprint, at: Time, (video_track, audio_track): (usize, usize), ripple: Ripple) -> Vec<Id> {
+    if p.media_item(media).is_none() {
+        // Removed from the project while it was carried.
+        return Vec::new();
+    }
     let Footprint { video, sounds, length } = footprint;
     let group = (usize::from(*video) + sounds.len() > 1).then(|| p.new_id());
     let tracks = streams::tracks_of(p, rt, footprint, at, audio_track, ripple.is_on());

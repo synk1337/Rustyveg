@@ -12,10 +12,10 @@
 //!
 //! The history is **saved with the project**, in `project.rveg.history`: on reopening,
 //! Ctrl+Z goes back through the steps of previous sessions. On disk, each state is described only
-//! by its difference from the next one (a few lines of JSON), not in full. The file is only
+//! by its difference from the next one (a few pieces of JSON), not in full. The file is only
 //! used if it matches the open project exactly; otherwise it is ignored.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -140,6 +140,11 @@ pub fn from_json(text: &str) -> Result<Project, String> {
 
 /// File text → project and view (region, cursor).
 pub fn from_json_with_view(text: &str) -> Result<(Project, View), String> {
+    read(text).map(|(project, view, _)| (project, view))
+}
+
+/// The same, with the number of damaged things that were put right ([`Project::repair`]).
+fn read(text: &str) -> Result<(Project, View, usize), String> {
     let header: FileHeader = serde_json::from_str(text).map_err(|e| tr!("unreadable file: {error}", error = e))?;
     if header.format != FORMAT {
         return Err(tr!("not a Rustyveg project (format “{format}”)", format = header.format));
@@ -151,30 +156,18 @@ pub fn from_json_with_view(text: &str) -> Result<(Project, View), String> {
             max = VERSION
         ));
     }
-    let file: FileIn = serde_json::from_str(text).map_err(|e| tr!("corrupted project: {error}", error = e))?;
+    let damaged = |e: serde_json::Error| tr!("corrupted project: {error}", error = e);
+    let mut all: serde_json::Value = serde_json::from_str(text).map_err(damaged)?;
+    let tamed = crate::repair::tame(&mut all);
+    let file: FileIn = serde_json::from_value(all).map_err(damaged)?;
     let mut project = file.project;
     let mut view = file.view;
     // An empty or reversed region is useless.
     view.region = view.region.filter(|(a, b)| b > a && *a >= Time::ZERO);
     view.cursor = view.cursor.max(Time::ZERO);
     view.marks.retain(|_, (a, b)| *b > *a && *a >= Time::ZERO);
-    // Risk-free repairs: event order and identifier counter.
-    for t in &mut project.video_tracks {
-        t.sort();
-    }
-    for t in &mut project.audio_tracks {
-        t.sort();
-    }
-    let max_id = project
-        .media
-        .iter()
-        .flat_map(|m| std::iter::once(m.id.0).chain(m.parts.iter().map(|part| part.id.0)))
-        .chain(project.video_tracks.iter().flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().map(|e| e.id.0))))
-        .chain(project.audio_tracks.iter().flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().map(|e| e.id.0))))
-        .max()
-        .unwrap_or(0);
-    project.next_id = project.next_id.max(max_id + 1);
-    Ok((project, view))
+    let repaired = tamed + project.repair();
+    Ok((project, view, repaired))
 }
 
 /// Writes `contents` to `path` atomically, keeping the previous version as `.bak`.
@@ -204,7 +197,9 @@ pub fn save(project: &Project, path: &Path) -> Result<(), String> {
 }
 
 pub fn save_with_view(project: &Project, view: &View, path: &Path) -> Result<(), String> {
-    write_atomic(path, to_json_with_view(project, view).as_bytes(), true).map_err(|e| tr!("can't save {file}: {error}", file = path.display(), error = e))
+    let text = to_json_with_view(project, view);
+    // A project that could not be read again never takes the place of the one that can.
+    from_json(&text).and_then(|_| write_atomic(path, text.as_bytes(), true).map_err(|e| e.to_string())).map_err(|e| tr!("can't save {file}: {error}", file = path.display(), error = e))
 }
 
 pub fn load(path: &Path) -> Result<Project, String> {
@@ -212,8 +207,13 @@ pub fn load(path: &Path) -> Result<Project, String> {
 }
 
 pub fn load_with_view(path: &Path) -> Result<(Project, View), String> {
-    let text = fs::read_to_string(path).map_err(|e| tr!("can't open {file}: {error}", file = path.display(), error = e))?;
-    from_json_with_view(&text)
+    from_json_with_view(&text_of(path)?)
+}
+
+fn text_of(path: &Path) -> Result<String, String> {
+    let bytes = fs::read(path).map_err(|e| tr!("can't open {file}: {error}", file = path.display(), error = e))?;
+    // A letter damaged in a name does not lose the project.
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// History file of a project: `project.rveg` → `project.rveg.history`.
@@ -223,51 +223,136 @@ pub fn history_path(path: &Path) -> PathBuf {
 
 pub const HISTORY_FORMAT: &str = "rustyveg-history";
 
-/// A history state on disk: its JSON text, described by its difference from the neighboring state
-/// (common lines kept at the start and end, the middle replaced).
+/// A history state on disk: its JSON text, described by what it takes from the neighboring state.
 #[derive(Serialize, Deserialize)]
-struct StepFile {
-    label: String,
-    head: usize,
-    tail: usize,
-    lines: Vec<String>,
+#[serde(untagged)]
+enum StepFile {
+    /// `size`: bytes of the state, to be sure that nothing went wrong.
+    Pieces { label: String, size: usize, pieces: Vec<Piece> },
+    /// Up to version 0.8.0: the lines kept at the start and at the end, the ones between them replaced.
+    Lines { label: String, head: usize, tail: usize, lines: Vec<String> },
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+enum Piece {
+    /// The bytes of the neighboring state between two positions.
+    Same(usize, usize),
+    New(String),
 }
 
 #[derive(Serialize, Deserialize)]
 struct HistoryFile {
     format: String,
     version: u32,
-        /// State the history leads to: it must be identical to the open project.
+    /// State the history leads to: it must be identical to the open project.
     project: Project,
-        /// From most recent to oldest; each state is described relative to the previous one in
-        /// the list (the first, relative to `project`).
+    /// From most recent to oldest; each state is described relative to the previous one in
+    /// the list (the first, relative to `project`).
     undo: Vec<StepFile>,
-        /// From nearest to farthest, same principle.
+    /// From nearest to farthest, same principle.
     redo: Vec<StepFile>,
 }
 
-fn json_lines(p: &Project) -> Vec<String> {
-    serde_json::to_string_pretty(p).expect("a project is always serializable").lines().map(str::to_owned).collect()
+fn json(p: &Project) -> String {
+    serde_json::to_string(p).expect("a project is always serializable")
 }
 
-/// `to` described relative to `from`.
-fn diff_lines(label: &str, from: &[String], to: &[String]) -> StepFile {
-    let head = from.iter().zip(to).take_while(|(a, b)| a == b).count();
-    let room = from.len().min(to.len()) - head;
-    let tail = from.iter().rev().zip(to.iter().rev()).take(room).take_while(|(a, b)| a == b).count();
-    StepFile { label: label.to_owned(), head, tail, lines: to[head..to.len() - tail].to_vec() }
-}
-
-/// Inverse of [`diff_lines`]; `None` if the step doesn't apply to `from`.
-fn patch_lines(from: &[String], step: &StepFile) -> Option<Vec<String>> {
-    if step.head + step.tail > from.len() {
-        return None;
+/// How many bytes two texts have in common at their start.
+fn common_start(a: &str, b: &str) -> usize {
+    const BLOCK: usize = 1024;
+    let (x, y) = (a.as_bytes(), b.as_bytes());
+    let blocks = x.chunks_exact(BLOCK).zip(y.chunks_exact(BLOCK)).take_while(|(x, y)| x == y).count() * BLOCK;
+    let mut n = blocks + x[blocks..].iter().zip(&y[blocks..]).take_while(|(x, y)| x == y).count();
+    while !a.is_char_boundary(n) {
+        n -= 1;
     }
-    let mut out = Vec::with_capacity(step.head + step.lines.len() + step.tail);
-    out.extend_from_slice(&from[..step.head]);
-    out.extend(step.lines.iter().cloned());
-    out.extend_from_slice(&from[from.len() - step.tail..]);
-    Some(out)
+    n
+}
+
+/// The same at their end.
+fn common_end(a: &str, b: &str) -> usize {
+    const BLOCK: usize = 1024;
+    let (x, y) = (a.as_bytes(), b.as_bytes());
+    let blocks = x.rchunks_exact(BLOCK).zip(y.rchunks_exact(BLOCK)).take_while(|(x, y)| x == y).count() * BLOCK;
+    let mut n = blocks + x[..x.len() - blocks].iter().rev().zip(y[..y.len() - blocks].iter().rev()).take_while(|(x, y)| x == y).count();
+    while !a.is_char_boundary(a.len() - n) {
+        n -= 1;
+    }
+    n
+}
+
+/// `to` described relative to `from`. What changed is compared object by object: moving a hundred
+/// clips stores their new instants, not their curves nor what is between them.
+fn pieces(from: &str, to: &str) -> Vec<Piece> {
+    fn take(out: &mut Vec<Piece>, from: usize, to: usize) {
+        match out.last_mut() {
+            _ if from == to => {}
+            Some(Piece::Same(_, end)) if *end == from => *end = to,
+            _ => out.push(Piece::Same(from, to)),
+        }
+    }
+    let mut out = Vec::new();
+    let head = common_start(from, to);
+    let tail = common_end(&from[head..], &to[head..]);
+    take(&mut out, 0, head);
+    // Its objects, and where each one starts.
+    let mut at = head;
+    let olds: Vec<(usize, &str)> = from[head..from.len() - tail]
+        .split_inclusive('{')
+        .map(|part| {
+            at += part.len();
+            (at - part.len(), part)
+        })
+        .collect();
+    let mut places: HashMap<&str, usize> = HashMap::with_capacity(olds.len());
+    for (k, (_, part)) in olds.iter().enumerate() {
+        places.entry(part).or_insert(k);
+    }
+    // The one that should come now, if nothing had changed.
+    let mut next = 0;
+    for part in to[head..to.len() - tail].split_inclusive('{') {
+        let same = if olds.get(next).is_some_and(|(_, old)| *old == part) { Some(next) } else { places.get(part).copied() };
+        match (same, out.last_mut()) {
+            (Some(k), _) => {
+                take(&mut out, olds[k].0, olds[k].0 + part.len());
+                next = k + 1;
+                continue;
+            }
+            (None, Some(Piece::New(text))) => text.push_str(part),
+            (None, _) => out.push(Piece::New(part.to_owned())),
+        }
+        next += 1;
+    }
+    take(&mut out, from.len() - tail, from.len());
+    out
+}
+
+/// The state that `step` describes; `None` if it doesn't apply to `from`.
+fn patched(from: &str, step: &StepFile) -> Option<String> {
+    match step {
+        StepFile::Pieces { size, pieces, .. } => {
+            let mut out = String::with_capacity(from.len() + 1024);
+            for piece in pieces {
+                out.push_str(match piece {
+                    Piece::Same(a, b) => from.get(*a..*b)?,
+                    Piece::New(text) => text,
+                });
+            }
+            (out.len() == *size).then_some(out)
+        }
+        StepFile::Lines { head, tail, lines, .. } => {
+            let all: Vec<&str> = from.lines().collect();
+            let end = all.len().checked_sub(*tail)?;
+            let kept = (*head <= end).then(|| (&all[..*head], &all[end..]))?;
+            Some(kept.0.iter().copied().chain(lines.iter().map(String::as_str)).chain(kept.1.iter().copied()).collect::<Vec<_>>().join("\n"))
+        }
+    }
+}
+
+/// How many states of a history are written or read together.
+fn hands() -> usize {
+    std::thread::available_parallelism().map_or(2, |n| n.get()).min(12)
 }
 
 /// Undo history by snapshots.
@@ -322,40 +407,63 @@ impl History {
         self.undo.is_empty()
     }
 
-        /// Text of the history file, for a project in state `current`.
+    /// Text of the history file, for a project in state `current`.
     pub fn to_file(&self, current: &Project) -> String {
-        let base = json_lines(current);
-        let chain = |stack: &[(String, Project)]| {
-            let mut prev = base.clone();
-            stack
-                .iter()
-                .rev()
-                .map(|(label, p)| {
-                    let next = json_lines(p);
-                    let step = diff_lines(label, &prev, &next);
-                    prev = next;
-                    step
-                })
-                .collect()
+        // Three hundred states of a long project are a gigabyte of text: several threads, each
+        // with two states at a time.
+        let chain = |stack: &[(String, Project)]| -> Vec<StepFile> {
+            let all: Vec<&(String, Project)> = stack.iter().rev().collect();
+            let part = all.len().div_ceil(hands()).max(1);
+            std::thread::scope(|s| {
+                let parts: Vec<_> = (0..all.len())
+                    .step_by(part)
+                    .map(|from| {
+                        let all = &all;
+                        s.spawn(move || {
+                            let mut before = json(if from == 0 { current } else { &all[from - 1].1 });
+                            let steps = all[from..].iter().take(part).map(|(label, p)| {
+                                let text = json(p);
+                                let step = StepFile::Pieces { label: label.clone(), size: text.len(), pieces: pieces(&before, &text) };
+                                before = text;
+                                step
+                            });
+                            steps.collect::<Vec<_>>()
+                        })
+                    })
+                    .collect();
+                parts.into_iter().flat_map(|t| t.join().expect("a state of the history")).collect()
+            })
         };
         let file = HistoryFile { format: HISTORY_FORMAT.into(), version: VERSION, project: current.clone(), undo: chain(&self.undo), redo: chain(&self.redo) };
         serde_json::to_string(&file).expect("a history is always serializable")
     }
 
-        /// History read from a file, if it does lead to the project `current` (otherwise `None`).
+    /// History read from a file, if it does lead to the project `current` (otherwise `None`).
     pub fn from_file(text: &str, current: &Project) -> Option<History> {
         let file: HistoryFile = serde_json::from_str(text).ok()?;
         if file.format != HISTORY_FORMAT || file.version > VERSION || file.project != *current {
             return None;
         }
-        let base = json_lines(current);
         let unchain = |steps: &[StepFile]| -> Option<Vec<(String, Project)>> {
-            let mut prev = base.clone();
+            let mut before = match steps.first() {
+                Some(StepFile::Lines { .. }) => serde_json::to_string_pretty(current).ok()?,
+                _ => json(current),
+            };
             let mut out = Vec::with_capacity(steps.len());
-            for step in steps {
-                let next = patch_lines(&prev, step)?;
-                out.push((step.label.clone(), serde_json::from_str(&next.join("\n")).ok()?));
-                prev = next;
+            for some in steps.chunks(hands()) {
+                let mut texts = Vec::with_capacity(some.len());
+                for step in some {
+                    before = patched(&before, step)?;
+                    texts.push(before.clone());
+                }
+                let read: Vec<Option<Project>> = std::thread::scope(|s| {
+                    let all: Vec<_> = texts.iter().map(|t| s.spawn(|| serde_json::from_str(t).ok())).collect();
+                    all.into_iter().map(|t| t.join().ok().flatten()).collect()
+                });
+                for (step, p) in some.iter().zip(read) {
+                    let (StepFile::Pieces { label, .. } | StepFile::Lines { label, .. }) = step;
+                    out.push((label.clone(), p?));
+                }
             }
             out.reverse();
             Some(out)
@@ -386,6 +494,17 @@ pub struct Document {
     baseline: Project,
     revision: u64,
     saved_revision: u64,
+    /// What was wrong with its file when it was opened.
+    pub damage: Option<Damage>,
+}
+
+/// How a project opened although its file is damaged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Damage {
+    /// That many things were put right.
+    Repaired(usize),
+    /// It could not be read: here it is as it was at the save before (`.rveg.bak`).
+    Former,
 }
 
 /// Version numbers unique across the whole program. The preview, the engine and the audio keep
@@ -414,13 +533,25 @@ impl Document {
             saved_view: View::default(),
             revision,
             saved_revision: revision,
+            damage: None,
         }
     }
 
     pub fn open(path: &Path) -> Result<Document, String> {
-        let (project, view) = load_with_view(path)?;
+        let text = text_of(path)?;
+        let former = |e: String| {
+            // Cut short or full of holes: as it was at the save before.
+            let is_project = serde_json::from_str::<FileHeader>(&text).map_or(text.is_empty() || text.contains(FORMAT) || text.starts_with('\0'), |h| h.format == FORMAT && h.version <= VERSION);
+            text_of(&sibling(path, "bak")).ok().filter(|_| is_project).and_then(|t| read(&t).ok()).ok_or(e)
+        };
+        let (project, view, damage) = match read(&text) {
+            Ok((project, view, 0)) => (project, view, None),
+            Ok((project, view, n)) => (project, view, Some(Damage::Repaired(n))),
+            Err(e) => former(e).map(|(project, view, _)| (project, view, Some(Damage::Former)))?,
+        };
         let mut d = Document::new(project);
         d.path = Some(path.to_path_buf());
+        d.damage = damage;
         (d.view, d.saved_view) = (view.clone(), view);
         // The history of previous sessions, if it was saved with this project.
         if let Some(h) = fs::read_to_string(history_path(path)).ok().and_then(|t| History::from_file(&t, &d.project)) {
@@ -428,6 +559,10 @@ impl Document {
         }
         crate::edit::adopt_sounds(&mut d.project);
         d.baseline = d.project.clone();
+        if damage.is_some() {
+            // What is on the disk is not this: to be saved.
+            d.touch();
+        }
         Ok(d)
     }
 
@@ -435,7 +570,7 @@ impl Document {
     /// is a copy of as one step of its history: Ctrl+Z gives the project as it was last saved.
     /// Without that project (never saved, or gone since), it opens without a name.
     pub fn recover(file: &Path) -> Result<Document, String> {
-        let text = fs::read_to_string(file).map_err(|e| tr!("can't open {file}: {error}", file = file.display(), error = e))?;
+        let text = text_of(file)?;
         let (mut project, view) = from_json_with_view(&text)?;
         crate::edit::adopt_sounds(&mut project);
         let of = autosave_in(&text);
@@ -720,14 +855,106 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// A project cut short by a full disk opens as it was at the save before; one with a few wrong
+    /// numbers opens repaired; what is no project, or comes from a later version, says so.
     #[test]
-    fn line_diffs_round_trip() {
-        let l = |s: &str| s.split(' ').filter(|w| !w.is_empty()).map(str::to_owned).collect::<Vec<_>>();
-        for (a, b) in [("a b c", "a b c"), ("a b c", "a x c"), ("a b c", "a c"), ("a c", "a b c"), ("", "a"), ("a", ""), ("a a a", "a a"), ("a b", "x y z"), ("a b a", "a b a b a")] {
-            let (a, b) = (l(a), l(b));
-            let step = diff_lines("", &a, &b);
-            assert_eq!(patch_lines(&a, &step).unwrap(), b, "{a:?} → {b:?}");
+    fn a_damaged_project_opens_from_its_backup() {
+        let dir = std::env::temp_dir().join(format!("rustyveg-damaged-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("film.rveg");
+        let mut d = Document::new(sample());
+        d.save_as(&path).unwrap();
+        d.edit("Rename", |p| p.video_tracks[0].name = "Later".into());
+        d.save_as(&path).unwrap();
+        let whole = std::fs::read(&path).unwrap();
+        assert_eq!(Document::open(&path).unwrap().damage, None);
+        for cut in [0, 300, whole.len() / 2, whole.len() - 3] {
+            std::fs::write(&path, &whole[..cut]).unwrap();
+            let back = Document::open(&path).unwrap();
+            assert_eq!((back.damage, back.is_dirty(), back.is_live()), (Some(Damage::Former), true, false), "cut at {cut}");
+            assert_eq!((back.project, back.path.as_deref()), (sample(), Some(path.as_path())));
         }
+        std::fs::write(&path, vec![0; 5000]).unwrap();
+        assert_eq!(Document::open(&path).unwrap().damage, Some(Damage::Former));
+        let text = String::from_utf8(whole.clone()).unwrap();
+        std::fs::write(&path, text.replacen("\"num\": 30", "\"num\": 0", 1)).unwrap();
+        let back = Document::open(&path).unwrap();
+        assert!(matches!(back.damage, Some(Damage::Repaired(1..))) && back.is_dirty() && back.project.video_tracks[0].name == "Later");
+        // A name with a broken letter.
+        let mut broken = whole.clone();
+        let at = text.find("Later").unwrap();
+        broken[at] = 0xff;
+        std::fs::write(&path, &broken).unwrap();
+        assert!(Document::open(&path).unwrap().project.video_tracks[0].name.ends_with("ater"));
+        for (other, says) in [("Dear diary".to_owned(), "unreadable"), (text.replacen("\"version\": ", "\"version\": 9", 1), "newer version")] {
+            std::fs::write(&path, other).unwrap();
+            assert!(Document::open(&path).unwrap_err().contains(says));
+        }
+        // Without a backup, there is only the reason.
+        std::fs::remove_file(sibling(&path, "bak")).unwrap();
+        std::fs::write(&path, &whole[..400]).unwrap();
+        assert!(Document::open(&path).is_err());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// What could not be read again is not written over what can.
+    #[test]
+    fn an_unreadable_project_is_not_saved_over_the_former_one() {
+        let dir = std::env::temp_dir().join(format!("rustyveg-unreadable-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("film.rveg");
+        let mut d = Document::new(sample());
+        d.save_as(&path).unwrap();
+        d.edit("Broken", |p| p.master_volume_db = rveg_core::Param::constant(f32::NAN));
+        assert!(d.save_as(&path).is_err() && d.is_dirty());
+        assert_eq!(load(&path).unwrap(), sample());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_state_is_described_by_what_changed() {
+        let step = |a: &str, b: &str| StepFile::Pieces { label: String::new(), size: b.len(), pieces: pieces(a, b) };
+        for (a, b) in [
+            ("{a{b{c", "{a{b{c"),
+            ("{a{b{c", "{a{x{c"),
+            ("{a{b{c", "{a{c"),
+            ("{a{c", "{a{b{c"),
+            ("", "{a"),
+            ("{a", ""),
+            ("{a{a{a", "{a{a"),
+            ("{a{b", "x{y{z"),
+            ("{a{b{a", "{a{b{a{b{a"),
+            ("{é{è{ê", "{é{ê{è"),
+            ("été", "êtê"),
+        ] {
+            assert_eq!(patched(a, &step(a, b)).as_deref(), Some(b), "{a} → {b}");
+        }
+        assert_eq!(patched("{a{b", &step("{a{b{c", "{a{b{d")), None, "not the state it was made from");
+        // Everything moved: what the clips contain is not stored again.
+        let clip = |k: usize, start: usize| format!("{{\"id\":{k},\"start\":{start},\"keys\":[{{\"value\":{k},\"curve\":\"{}\"}}]}},", "smooth".repeat(50));
+        let all = |by: usize| (0..100).map(|k| clip(k, 1000 * k + by)).collect::<String>();
+        let (a, b) = (all(0), all(7));
+        let moved = step(&a, &b);
+        assert_eq!(patched(&a, &moved).as_deref(), Some(b.as_str()));
+        assert!(serde_json::to_string(&moved).unwrap().len() < b.len() / 5);
+    }
+
+    /// The history written by a version up to 0.8.0 is still read.
+    #[test]
+    fn an_older_history_is_read() {
+        let (mut now, mut before) = (sample(), sample());
+        now.video_tracks[0].name = "Now".into();
+        before.video_tracks[0].events[0].start = Time::from_seconds(2.0);
+        before.markers.clear();
+        let lines = |p: &Project| serde_json::to_string_pretty(p).unwrap().lines().map(str::to_owned).collect::<Vec<_>>();
+        let (from, to) = (lines(&now), lines(&before));
+        let head = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+        let tail = from.iter().rev().zip(to.iter().rev()).take_while(|(a, b)| a == b).count();
+        let step = serde_json::json!({ "label": "Move", "head": head, "tail": tail, "lines": to[head..to.len() - tail] });
+        let file = serde_json::json!({ "format": HISTORY_FORMAT, "version": 1, "project": now, "undo": [step], "redo": [] });
+        let mut history = History::from_file(&file.to_string(), &now).unwrap();
+        assert_eq!(history.undo(&mut now).as_deref(), Some("Move"));
+        assert_eq!(now, before);
     }
 
     #[test]

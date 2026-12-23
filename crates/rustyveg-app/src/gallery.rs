@@ -110,7 +110,7 @@ impl Still {
         let grade = serde_json::from_value::<Option<Grade>>(meta["grade"].clone()).ok().flatten();
         let id = json.file_stem()?.to_string_lossy().into_owned();
         let rgb = std::fs::read(json.with_extension("rgb")).ok()?;
-        if width == 0 || height == 0 || rgb.len() != width * height * 3 {
+        if rgb.is_empty() || width.checked_mul(height).and_then(|n| n.checked_mul(3)) != Some(rgb.len()) {
             return None;
         }
         let mut s = Still { id, label: text("label"), origin: text("origin"), grade, size: [width, height], rgb, stats: None, texture: None };
@@ -335,7 +335,7 @@ impl Gallery {
             }
             if ui.button(icons::with(icons::FOLDER, tr!("Import image…"))).on_hover_text(tr!("A reference image: a photo, a frame from a film…")).clicked() {
                 let ext: Vec<&str> = crate::app::IMAGE_EXT.iter().chain(&crate::app::VIDEO_EXT).copied().collect();
-                if let Some(path) = rfd::FileDialog::new().set_title(tr!("Reference image")).add_filter(tr!("Images and videos"), &ext).pick_file() {
+                if let Some(path) = crate::outside::pick_file(rfd::FileDialog::new().set_title(tr!("Reference image")).add_filter(tr!("Images and videos"), &ext)) {
                     self.import(path, st, &ctx);
                 }
             }

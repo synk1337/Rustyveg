@@ -266,7 +266,7 @@ fn default_dir() -> Option<PathBuf> {
         return Some(dir.into());
     }
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    std::env::var_os("RUSTYVEG_CAPTURE").is_none().then(|| base.join("Rustyveg").join("autosaves"))
+    crate::user_file::kept().then(|| base.join("Rustyveg").join("autosaves"))
 }
 
 impl Autosaves {

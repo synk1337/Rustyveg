@@ -9,8 +9,9 @@ fn path(name: &str) -> PathBuf {
     base.join("Rustyveg").join(name)
 }
 
-fn kept() -> bool {
-    !cfg!(test) && std::env::var_os("RUSTYVEG_CAPTURE").is_none()
+/// Does the editor read and keep settings? The robot's are in its own folder.
+pub fn kept() -> bool {
+    !cfg!(test) && (crate::robot::is_on() || std::env::var_os("RUSTYVEG_CAPTURE").is_none())
 }
 
 pub fn read(name: &str) -> Option<String> {

@@ -1838,6 +1838,9 @@ fn fx_settings(ui: &mut egui::Ui, st: &mut State, target: FxTarget) {
     }
 }
 
+/// The width or the height of a project.
+pub(crate) const FRAME_SIDES: std::ops::RangeInclusive<u32> = 16..=8192;
+
 fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
     let rt = st.rt.clone();
     let t = st.cursor;
@@ -1849,12 +1852,17 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
         let s = &mut p.settings;
         theme::name(ui, tr!("Frame size"));
         ui.horizontal(|ui| {
-            let a = ui.add(egui::DragValue::new(&mut s.width).range(16..=7680)).changed();
+            let mut side = |ui: &mut egui::Ui, side: &mut u32| {
+                let before = *side;
+                if ui.add(egui::DragValue::new(side).range(FRAME_SIDES)).changed() {
+                    // Encoders want even sizes: up when it grows, down when it shrinks.
+                    *side = if *side < before { *side / 2 * 2 } else { side.next_multiple_of(2) };
+                    changed = Some(n_("Frame size"));
+                }
+            };
+            side(ui, &mut s.width);
             ui.label("×");
-            let b = ui.add(egui::DragValue::new(&mut s.height).range(16..=4320)).changed();
-            if a || b {
-                changed = Some(n_("Frame size"));
-            }
+            side(ui, &mut s.height);
         });
         ui.end_row();
         theme::name(ui, tr!("Frame rate"));
