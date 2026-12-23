@@ -483,6 +483,10 @@ pub struct AudioEvent {
     pub natural: bool,
     #[serde(default)]
     pub gain_db: f32,
+    /// Its volume along the clip (dB, in the clip's time) once it has points: it then replaces
+    /// `gain_db` ([`AudioEvent::volume_at`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume: Option<Param>,
     #[serde(default, skip_serializing_if = "Fade::is_untouched")]
     pub fade_in: Fade,
     #[serde(default, skip_serializing_if = "Fade::is_untouched")]
@@ -542,7 +546,7 @@ fn is_smooth_curve(c: &Curve) -> bool {
 
 impl AudioEvent {
     pub fn new(id: Id, media: Id, start: Time, length: Time) -> AudioEvent {
-        AudioEvent { id, media, stream: 0, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, velocity: None, follows: true, pitch: Pitch::Kept, semitones: 0.0, natural: false, gain_db: 0.0, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast, fx: Vec::new() }
+        AudioEvent { id, media, stream: 0, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, velocity: None, follows: true, pitch: Pitch::Kept, semitones: 0.0, natural: false, gain_db: 0.0, volume: None, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast, fx: Vec::new() }
     }
 
     pub fn with_fx(mut self, fx: PluginRef) -> Self {
@@ -586,6 +590,29 @@ impl AudioEvent {
     /// Does it play at its own speed all along?
     pub fn at_own_speed(&self) -> bool {
         own_speed(self.playback_rate, &self.velocity)
+    }
+
+    /// Its volume at local time `local`, in decibels.
+    pub fn volume_at(&self, local: Time) -> f32 {
+        self.volume.as_ref().map_or(self.gain_db, |v| v.value_at(local))
+    }
+
+    /// Its volume envelope, made from its gain if it has none.
+    pub fn volume_mut(&mut self) -> &mut Param {
+        let gain = self.gain_db;
+        self.volume.get_or_insert_with(|| gain.into())
+    }
+
+    /// One volume for the whole clip, without points.
+    pub fn set_gain(&mut self, db: f32) {
+        (self.gain_db, self.volume) = (db, None);
+    }
+
+    /// Louder by `db` all along, points included, each value between `range`.
+    pub fn louder(&mut self, db: f32, range: std::ops::RangeInclusive<f32>) {
+        let by = |v: &mut f32| *v = (*v + db).clamp(*range.start(), *range.end());
+        by(&mut self.gain_db);
+        self.volume.iter_mut().for_each(|v| v.each_value(by));
     }
 
     /// How its pitch is moved ([`AudioEvent::semitones`]).

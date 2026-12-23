@@ -8,6 +8,8 @@
 //! one, a right-click gives their curve and options. The wheel zooms around the mouse (Shift:
 //! scrolls); over the header column, it goes through the lanes when they do not all fit.
 //!
+//! Keyframes are copied and pasted from a clip to another ([`crate::keys_clip`]).
+//!
 //! [`KeysView`] does not know what it edits: it is given a value ([`Timed::value`]) and how to find
 //! its lanes, and returns the value changed.
 
@@ -204,6 +206,8 @@ pub struct Timed<'a, D> {
     pub rate: FrameRate,
     /// Over a clip, else over the whole project (a track, an output).
     pub clip: bool,
+    /// Keyframes copied can be pasted here.
+    pub paste: bool,
 }
 
 impl<D: Clone> Timed<'_, D> {
@@ -220,6 +224,18 @@ pub struct Outcome<D> {
     pub value: Option<D>,
     /// The cursor (from the start of the clip).
     pub cursor: Option<Time>,
+    /// The keys to copy.
+    pub copy: Option<Picked>,
+    /// Where to paste those copied, the first one there.
+    pub paste: Option<Time>,
+}
+
+/// What the buttons under the timeline ask for.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub enum Press {
+    Delete,
+    Copy,
+    Paste,
 }
 
 /// Where the menu opened: a lane, the key under the mouse, the instant.
@@ -231,7 +247,7 @@ pub struct Spot {
 }
 
 /// Selected keys: their lanes and instants.
-type Picked = Vec<(egui::Id, Time)>;
+pub type Picked = Vec<(egui::Id, Time)>;
 
 enum Drag<D> {
     /// The keys `picked` of `start` (the value when the drag began), `anchor` the instant of the one
@@ -258,6 +274,8 @@ pub struct KeysView<D> {
     fit: f32,
     drag: Option<Drag<D>>,
     selected: Picked,
+    /// What [`KeysView::choose`] was asked for.
+    chosen: Option<(egui::Id, Picked)>,
     menu_at: Option<Spot>,
     /// Where its panel is: a click outside it lets go of the selected keys.
     panel: Rect,
@@ -269,8 +287,13 @@ pub struct KeysView<D> {
 
 impl<D> Default for KeysView<D> {
     fn default() -> Self {
-        KeysView { owner: None, px_per_sec: None, scroll: 0.0, seen: Time::ZERO, fit: 0.0, drag: None, selected: Vec::new(), menu_at: None, panel: Rect::NOTHING, drawn_at: None, capture: (false, 1.0) }
+        KeysView { owner: None, px_per_sec: None, scroll: 0.0, seen: Time::ZERO, fit: 0.0, drag: None, selected: Vec::new(), chosen: None, menu_at: None, panel: Rect::NOTHING, drawn_at: None, capture: (false, 1.0) }
     }
+}
+
+/// "Copy this keyframe", or the `n` selected.
+fn copy_label(n: usize) -> String {
+    if n == 1 { tr!("Copy this keyframe").to_owned() } else { trn!("Copy the {n} selected keyframe", "Copy the {n} selected keyframes", n) }
 }
 
 /// "Delete this keyframe", or the `n` selected.
@@ -334,6 +357,17 @@ impl<D: Clone> KeysView<D> {
         Some(without(value, lanes, &std::mem::take(&mut self.selected), local))
     }
 
+    /// The keys selected for `owner`; none if the timeline is no longer shown.
+    pub fn picked(&self, owner: egui::Id) -> &[(egui::Id, Time)] {
+        let shown = self.drawn_at.is_some_and(|t| t.elapsed().as_secs_f32() < 0.5);
+        if shown && self.owner == Some(owner) { &self.selected } else { &[] }
+    }
+
+    /// Selects these keys the next time `owner` is shown.
+    pub fn choose(&mut self, owner: egui::Id, picked: Picked) {
+        self.chosen = Some((owner, picked));
+    }
+
     /// The instants of the keys selected for `owner`.
     pub fn selected(&self, owner: egui::Id) -> Vec<Time> {
         if self.owner == Some(owner) { self.selected.iter().map(|(_, t)| *t).collect() } else { Vec::new() }
@@ -351,11 +385,11 @@ impl<D: Clone> KeysView<D> {
     }
 
     /// The buttons after those of the panel, together: on a narrow panel they go to a second row as
-    /// one group. `here`: what the first one deletes when no key is selected (the keys at the
-    /// cursor), `None` if there is nothing. `true`: it was pressed.
-    pub fn buttons(&mut self, ui: &mut egui::Ui, local: Time, clip: bool, here: Option<&str>) -> bool {
+    /// one group. `here`: what the third one deletes when no key is selected (the keys at the
+    /// cursor), `None` if there is nothing. `paste`: keyframes copied can be pasted.
+    pub fn buttons(&mut self, ui: &mut egui::Ui, local: Time, clip: bool, here: Option<&str>, paste: bool) -> Option<Press> {
         const GAP: f32 = 8.0;
-        let width = 4.0 * 24.0 + GAP + 4.0 * ui.spacing().item_spacing.x;
+        let width = 6.0 * 24.0 + GAP + 2.0 * 6.0;
         if ui.available_size_before_wrap().x < width {
             ui.end_row();
         }
@@ -365,7 +399,17 @@ impl<D: Clone> KeysView<D> {
                 0 => here.unwrap_or(tr!("Click a keyframe first, or draw a frame around several")).to_owned(),
                 n => format!("{}\n{}", delete_label(n), tr!("Or press Delete")),
             };
-            let delete = theme::tool_if(ui, here.is_some() || !self.selected.is_empty(), icons::TRASH, false, tip).clicked();
+            let mut press = None;
+            if theme::tool(ui, icons::COPY, tr!("Copy the selected keyframes (Ctrl+C), or all of them if none is selected")).clicked() {
+                press = Some(Press::Copy);
+            }
+            let hint = format!("{}\n{}", tr!("Paste the keyframes copied (Ctrl+V)"), tr!("All those of a clip, on another one: at the same times from its start. Otherwise, the first one at the cursor."));
+            if theme::tool_if(ui, paste, icons::PASTE, false, hint).clicked() {
+                press = Some(Press::Paste);
+            }
+            if theme::tool_if(ui, here.is_some() || !self.selected.is_empty(), icons::TRASH, false, tip).clicked() {
+                press = Some(Press::Delete);
+            }
             ui.add_space(GAP);
             if theme::tool(ui, icons::MINUS, tr!("Zoom out")).clicked() {
                 self.zoom_by(1.0 / 1.6, local.seconds());
@@ -376,7 +420,7 @@ impl<D: Clone> KeysView<D> {
             if theme::tool_if(ui, self.px_per_sec.is_some(), icons::WHOLE, false, zoom_out_label(clip)).clicked() {
                 self.px_per_sec = None;
             }
-            delete
+            press
         })
         .inner
     }
@@ -384,7 +428,7 @@ impl<D: Clone> KeysView<D> {
     /// Draws the lanes and follows the mouse. `extra`: what the panel adds to the menu of a key
     /// (before "Delete") and of a lane (at the end).
     pub fn show(&mut self, ui: &mut egui::Ui, of: &Timed<D>, extra: &mut dyn FnMut(&mut egui::Ui, Spot, &mut Outcome<D>)) -> Outcome<D> {
-        let mut out = Outcome { value: None, cursor: None };
+        let mut out = Outcome { value: None, cursor: None, copy: None, paste: None };
         self.drawn_at = Some(std::time::Instant::now());
         let (rate, local) = (of.rate, of.local);
         let rows: Vec<Row> = {
@@ -401,9 +445,13 @@ impl<D: Clone> KeysView<D> {
         let tolerance = rate.frame_duration().scale(0.5);
 
         // ---- The view: zoom and scrolling ----
+        let chosen = self.chosen.take();
         if self.owner != Some(of.owner) {
             let capture = self.capture;
             *self = KeysView { owner: Some(of.owner), seen: local, panel: self.panel, drawn_at: self.drawn_at, capture, ..KeysView::default() };
+        }
+        if let Some((_, picked)) = chosen.filter(|c| c.0 == of.owner) {
+            self.selected = picked;
         }
         self.selected.retain(|(id, t)| rows.iter().any(|r| r.id == *id && r.keys.iter().any(|k| k.0 == *t)));
         // The lanes that do not fit are reached with a scroll bar on their right.
@@ -793,6 +841,14 @@ impl<D: Clone> KeysView<D> {
                     }
                     ui.separator();
                 }
+                if ui.button(theme::entry(&format!("{}\tCtrl+C", copy_label(picked.len())))).clicked() {
+                    out.copy = Some(picked.clone());
+                    ui.close();
+                }
+                if of.paste && ui.button(tr!("Paste the keyframes here")).clicked() {
+                    out.paste = Some(t);
+                    ui.close();
+                }
                 if picked.len() == 1 {
                     extra(ui, spot, &mut out);
                 }
@@ -811,6 +867,15 @@ impl<D: Clone> KeysView<D> {
                 }
                 ui.separator();
                 let all: Picked = rows.iter().flat_map(|r| r.keys.iter().map(|k| (r.id, k.0))).collect();
+                if ui.add_enabled(!all.is_empty(), egui::Button::new(tr!("Copy all the keyframes"))).clicked() {
+                    out.copy = Some(all.clone());
+                    ui.close();
+                }
+                if ui.add_enabled(of.paste, egui::Button::new(tr!("Paste the keyframes here"))).clicked() {
+                    out.paste = Some(spot.time);
+                    ui.close();
+                }
+                ui.separator();
                 if ui.add_enabled(all.len() > 1, egui::Button::new(tr!("Select all keyframes"))).clicked() {
                     self.selected = all;
                     ui.close();

@@ -10,7 +10,8 @@ use rveg_engine::{Project, Registry, edit};
 use rveg_video::fx::MIX;
 
 use crate::app::{FxTarget, State};
-use crate::keys_view::{KeysView, Lane, Timed, WindowKeys, without};
+use crate::keys_clip::{self, Place, Setting};
+use crate::keys_view::{KeysView, Lane, Picked, Press, Timed, WindowKeys, without};
 use crate::{icons, theme};
 
 type Chain = Vec<PluginRef>;
@@ -60,6 +61,33 @@ pub fn is_animated(fx: &PluginRef) -> bool {
     fx.params.values().any(|v| matches!(v, ParamValue::Float(e) if e.is_animated())) || fx.mask.iter().any(moves)
 }
 
+/// The lane of the setting `what` of the effect number `i`.
+fn lane_id(i: usize, plugin: &str, what: &str) -> egui::Id {
+    egui::Id::unique((i, plugin, what))
+}
+
+/// The keyframes `picked`, setting by setting. Those of masks are left out.
+fn settings(chain: &Chain, picked: &[(egui::Id, Time)]) -> Vec<Setting> {
+    let mut found = Vec::new();
+    for (i, fx) in chain.iter().enumerate() {
+        let nth = chain[..i].iter().filter(|f| f.plugin == fx.plugin).count();
+        for (name, value) in &fx.params {
+            let ParamValue::Float(env) = value else { continue };
+            let id = lane_id(i, &fx.plugin, name);
+            let keys: Vec<_> = env.keys().iter().filter(|k| picked.contains(&(id, k.time))).cloned().collect();
+            if !keys.is_empty() {
+                found.push(Setting { fx: fx.clone(), nth, name: name.clone(), keys });
+            }
+        }
+    }
+    found
+}
+
+/// Every keyframe of the chain, with its lane.
+fn all_keys(registry: &Registry, chain: &mut Chain) -> Picked {
+    lanes(registry, chain).iter().flat_map(|l| l.keys.keys().into_iter().map(|k| (l.id, k.0))).collect()
+}
+
 /// The animated settings of the chain, in the order the panel shows them.
 fn lanes<'a>(registry: &Registry, chain: &'a mut Chain) -> Vec<Lane<'a>> {
     let mut found = Vec::new();
@@ -69,7 +97,7 @@ fn lanes<'a>(registry: &Registry, chain: &'a mut Chain) -> Vec<Lane<'a>> {
         // The same effect twice: numbered.
         let same = |upto: usize| ids[..upto].iter().filter(|p| **p == ids[i]).count();
         let group = if same(ids.len()) > 1 { format!("{} {}", i18n::tr(info.name), same(i) + 1) } else { i18n::tr(info.name).to_owned() };
-        let id = |what: &str| egui::Id::unique((i, &ids[i], what));
+        let id = |what: &str| lane_id(i, &ids[i], what);
         let place = |name: &str| info.params.iter().chain([&MIX]).position(|s: &ParamSpec| s.id == name);
         let mut settings: Vec<(usize, Lane)> = Vec::new();
         for (name, value) in &mut fx.params {
@@ -125,7 +153,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, target: FxTarget, most: usize) {
     let last = rows.iter().flat_map(|r| &r.1).map(|k| k.0).max().unwrap_or(Time::ZERO);
     let length = if is_clip(target) { length } else { length.max(last) };
     let local = (cursor - start).max(Time::ZERO).min(length);
-    let of = Timed { owner: owner(target), value: &chain, lanes: &|c| lanes(&rt.registry, c), head: HEAD_W, most, length, local, rate, clip: is_clip(target) };
+    let of = Timed { owner: owner(target), value: &chain, lanes: &|c| lanes(&rt.registry, c), head: HEAD_W, most, length, local, rate, clip: is_clip(target), paste: st.keys_clip.holds(false) };
     ui.add_space(4.0);
     let mut out = st.fx_keys.show(ui, &of, &mut |ui, spot, out| {
         if spot.key.is_none() && ui.button(tr!("Stop animating this setting")).on_hover_text(tr!("Its keyframes go away; it keeps the value it has at the cursor")).clicked() {
@@ -134,6 +162,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, target: FxTarget, most: usize) {
             ui.close();
         }
     });
+    let mut usual = false;
     let here = |t: Time| (t - local).0.abs() <= rate.frame_duration().scale(0.5).0;
     let row = theme::flow(ui, |ui| {
         let missing = rows.iter().any(|r| !r.1.iter().any(|k| here(k.0)));
@@ -147,7 +176,16 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, target: FxTarget, most: usize) {
             out.value = Some(keyed);
         }
         let at_cursor: Vec<_> = rows.iter().flat_map(|r| r.1.iter().filter(|k| here(k.0)).map(|k| (r.0, k.0))).collect();
-        if st.fx_keys.buttons(ui, local, of.clip, (!at_cursor.is_empty()).then(|| tr!("Delete the keyframes at the cursor"))) {
+        let press = st.fx_keys.buttons(ui, local, of.clip, (!at_cursor.is_empty()).then(|| tr!("Delete the keyframes at the cursor")), of.paste);
+        match press {
+            Some(Press::Copy) => {
+                let picked = st.fx_keys.picked(of.owner).to_vec();
+                out.copy = Some(if picked.is_empty() { rows.iter().flat_map(|r| r.1.iter().map(|k| (r.0, k.0))).collect() } else { picked });
+            }
+            Some(Press::Paste) => usual = true,
+            _ => {}
+        }
+        if press == Some(Press::Delete) {
             out.value = st.fx_keys.delete_selected(of.owner, &chain, of.lanes, local).or_else(|| Some(without(&chain, of.lanes, &at_cursor, local)));
         }
     });
@@ -164,6 +202,39 @@ pub fn show(ui: &mut egui::Ui, st: &mut State, target: FxTarget, most: usize) {
     }
     if let Some(t) = out.cursor {
         st.set_cursor(crate::timeline::snap_to_frame(start + t, rate));
+    }
+    if let Some(picked) = out.copy {
+        copy(st, ui.ctx(), target, &picked);
+    }
+    if usual || out.paste.is_some() {
+        paste(st, out.paste.map_or(Place::Panel, Place::At));
+    }
+}
+
+fn copy(st: &mut State, ctx: &egui::Context, target: FxTarget, picked: &[(egui::Id, Time)]) {
+    let rt = st.rt.clone();
+    let Some(chain) = chain_mut(&mut st.doc.project, target) else { return };
+    let whole = all_keys(&rt.registry, chain).iter().all(|k| picked.contains(k));
+    let settings = settings(chain, picked);
+    keys_clip::copy_settings(st, ctx, target, settings, whole);
+}
+
+/// Ctrl+C: the keyframes selected in the Effects panel, if it shows some (else `false`).
+pub fn copy_selected(st: &mut State, ctx: &egui::Context) -> bool {
+    let Some(target) = crate::inspector::fx_target(st) else { return false };
+    let picked = st.fx_keys.picked(owner(target)).to_vec();
+    if !picked.is_empty() {
+        copy(st, ctx, target, &picked);
+    }
+    !picked.is_empty()
+}
+
+/// Pastes the keyframes copied.
+pub fn paste(st: &mut State, place: Place) {
+    let given = keys_clip::paste(st, crate::inspector::fx_target(st), place);
+    // The panel goes to the clip that got them, if it was held on another.
+    if let ([(target, _)], true) = (given.as_slice(), st.fx_target.is_some()) {
+        st.fx_target = Some(*target);
     }
 }
 

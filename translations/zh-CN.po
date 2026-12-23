@@ -572,6 +572,10 @@ msgstr "所有这些特效按此顺序和这些设置，成为视频特效库中
 msgid "All these effects, in this order and with these settings, join your presets in the Audio FX library"
 msgstr "所有这些特效按此顺序和这些设置，加入音频特效库中你的预设"
 
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "All those of a clip, on another one: at the same times from its start. Otherwise, the first one at the cursor."
+msgstr "将一个片段的全部关键帧粘贴到另一个片段：从其开头起的相同时刻。否则第一个位于光标处。"
+
 #: crates/rveg-engine/src/edit.rs
 msgid "All tracks and markers"
 msgstr "所有轨道和标记"
@@ -1852,6 +1856,10 @@ msgid "Clip stabilized: {n} frame analyzed in {secs} s, zoom {zoom} %."
 msgid_plural "Clip stabilized: {n} frames analyzed in {secs} s, zoom {zoom} %."
 msgstr[0] "已防抖：{secs} 秒内分析了 {n} 帧，缩放 {zoom}%。"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Clip volume"
+msgstr "片段音量"
+
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Clipping (above 0 dB): click to clear"
 msgstr "削波（超过 0 dB）：单击清除"
@@ -2204,6 +2212,10 @@ msgstr "复制这些特效及其设置，以便粘贴到其他片段、轨道或
 msgid "Copy"
 msgstr "复制"
 
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Copy all the keyframes"
+msgstr "复制所有关键帧"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Copy color grade"
 msgstr "复制调色"
@@ -2220,9 +2232,18 @@ msgstr "复制取景框"
 msgid "Copy the selected events"
 msgstr "复制所选事件"
 
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Copy the selected keyframes (Ctrl+C), or all of them if none is selected"
+msgstr "复制所选关键帧（Ctrl+C）；如果未选择任何关键帧，则复制全部"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Copy the speed curve"
 msgstr "复制速度曲线"
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Copy the {n} selected keyframe"
+msgid_plural "Copy the {n} selected keyframes"
+msgstr[0] "复制选中的 {n} 个关键帧"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Copy this effect"
@@ -2231,6 +2252,10 @@ msgstr "复制此特效"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Copy this grade"
 msgstr "复制此调色"
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Copy this keyframe"
+msgstr "复制此关键帧"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Copy transition"
@@ -2938,6 +2963,10 @@ msgstr "向下"
 msgid "Draft (¼)"
 msgstr "草稿（¼）"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Drag a clip past the last track: a new track; a video above the first one: the same"
+msgstr "将片段拖到最后一条轨道下方：新建轨道；将视频拖到第一条轨道上方：同样"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag a rectangle to select events across tracks; right-click while dragging: rectangle, time range on all tracks, or whole tracks · Ctrl adds · drag a selected event to move the selection."
 msgstr "拖动矩形以跨轨道选择事件；拖动时右键单击：在矩形、所有轨道上的时间范围、整条轨道之间切换 · Ctrl 添加 · 拖动已选事件可移动所选内容。"
@@ -3021,6 +3050,10 @@ msgstr "拖动：滚动 · 双击：整个项目"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Drag: shift the color (Ctrl: fine adjustment) · double-click: center"
 msgstr "拖动：偏移颜色（Ctrl：微调） · 双击：居中"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: this part, up / down (Ctrl: all of it) · double-click: add point"
+msgstr "拖动：此段上 / 下（Ctrl：整条线） · 双击：添加点"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: up / down · double-click: add point"
@@ -4196,7 +4229,7 @@ msgstr "GPU 出错，改用 CPU 渲染：{error}"
 msgid "GPU unavailable: {error}"
 msgstr "GPU 不可用：{error}"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Gain"
 msgstr "增益"
 
@@ -5017,6 +5050,10 @@ msgstr "插入媒体"
 msgid "Insert velocity envelope"
 msgstr "插入速度包络线"
 
+#: crates/rustyveg-app/src/timeline/volume.rs
+msgid "Insert volume envelope"
+msgstr "插入音量包络线"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Inserted at {time}: what follows moved later"
 msgstr "已插入到 {time}：后面的内容已后移"
@@ -5280,6 +5317,15 @@ msgstr "关键帧 {time} — 拖动可移动，右键单击可设置曲线"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Keyframes"
 msgstr "关键帧"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Keyframes of Pan/Crop and effects: select them, Ctrl+C, then Ctrl+V on another clip"
+msgstr "平移/裁剪和效果的关键帧：选中后按 Ctrl+C，再到另一个片段按 Ctrl+V"
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "Keyframes pasted on {n} clip, at the same times from its start"
+msgid_plural "Keyframes pasted on {n} clips, at the same times from their start"
+msgstr[0] "已将关键帧粘贴到 {n} 个片段（从开头起的相同时刻）"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Keying"
@@ -6297,6 +6343,10 @@ msgstr "运镜“{name}”已保存到“我的运镜”"
 msgid "Move: drag the event (Shift: without snapping), also to another track"
 msgstr "移动：拖动事件（Shift：不吸附），也可拖到另一条轨道"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Moved by {time}"
+msgstr "偏移 {time}"
+
 #: crates/rveg-video/src/title.rs
 msgid "Movement amount"
 msgstr "运动幅度"
@@ -6448,6 +6498,10 @@ msgstr "新项目：导入媒体（Ctrl+I，或从文件资源管理器拖入）
 #: crates/rustyveg-app/src/app.rs
 msgid "New project: import media or add a generator (left panel)"
 msgstr "新项目：导入媒体或添加生成器（左侧面板）"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "New track"
+msgstr "新轨道"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "New version of Rustyveg"
@@ -6973,6 +7027,10 @@ msgstr "一侧到另一侧"
 msgid "One step closer on each beat, then back after four"
 msgstr "每拍靠近一步，四拍后返回"
 
+#: crates/rustyveg-app/src/timeline/volume.rs
+msgid "One volume for the whole clip: the one at the cursor"
+msgstr "整个片段使用同一音量：光标处的音量"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Only solo tracks play (video and audio separately)"
 msgstr "仅播放独奏轨道（视频和音频分开计算）"
@@ -7045,6 +7103,11 @@ msgstr "已打开：{path}"
 msgid "Opened: {path}  ·  history restored: {n} step, Ctrl+Z to go back"
 msgid_plural "Opened: {path}  ·  history restored: {n} steps, Ctrl+Z to go back"
 msgstr[0] "已打开：{path}  ·  已恢复历史记录：{n} 步，按 Ctrl+Z 可返回"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Opened: {path}  ·  its file is damaged: {n} thing put right, check the project before saving it"
+msgid_plural "Opened: {path}  ·  its file is damaged: {n} things put right, check the project before saving it"
+msgstr[0] "已打开：{path}  ·  其文件已损坏：修复了 {n} 处，请在保存前检查项目"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Opening"
@@ -7336,6 +7399,10 @@ msgstr "粘贴调色"
 msgid "Paste insert"
 msgstr "粘贴插入"
 
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "Paste keyframes"
+msgstr "粘贴关键帧"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Paste on {n} clip"
 msgid_plural "Paste on the {n} clips"
@@ -7349,9 +7416,13 @@ msgstr "粘贴平移/裁剪"
 msgid "Paste the frame"
 msgstr "粘贴取景框"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "Paste the frame here"
-msgstr "在此粘贴取景框"
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Paste the keyframes copied (Ctrl+V)"
+msgstr "粘贴已复制的关键帧（Ctrl+V）"
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Paste the keyframes here"
+msgstr "在此处粘贴关键帧"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Paste the speed curve"
@@ -7616,6 +7687,10 @@ msgstr "点 · {envelope} {value} · {time}"
 #: crates/rveg-video/src/transition.rs
 msgid "Points"
 msgstr "角数"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline/volume.rs
+msgid "Points along the clip, each with its volume: double-click the line to add some, drag them"
+msgstr "沿片段设置点，每个点有各自的音量：双击线条添加点，拖动可移动"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Points placed on hue {hue}°: drag the middle one in the “{curve}” curve."
@@ -8427,6 +8502,10 @@ msgstr "移除速度"
 msgid "Remove velocity envelope"
 msgstr "移除速度包络线"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline/volume.rs
+msgid "Remove volume envelope"
+msgstr "移除音量包络线"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Remove white"
 msgstr "去除白色"
@@ -8904,6 +8983,10 @@ msgstr "保持首尾不变"
 msgid "Same first and last pictures"
 msgstr "保持首尾画面不变"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Same moment: {time}"
+msgstr "同一时刻：{time}"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Same pitch"
 msgstr "音高不变"
@@ -9123,6 +9206,10 @@ msgstr "选择对应画面"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Select none"
 msgstr "取消全选"
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "Select the clip these keyframes go to"
+msgstr "请选择要粘贴这些关键帧的片段"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Select the clips to match (or put the cursor on a clip)."
@@ -9873,6 +9960,10 @@ msgstr "对话气泡"
 msgid "Speed"
 msgstr "速度"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Speed (velocity)"
+msgstr "速度（Velocity）"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Speed curve copied: right-click other clips to paste it"
 msgstr "已复制速度曲线：右键单击其他剪辑即可粘贴"
@@ -10593,6 +10684,10 @@ msgstr "安装程序已就绪并通过校验。编辑器将关闭（会先保存
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The key button of a setting animates it: its keyframes show here, on a timeline."
 msgstr "按下参数的关键帧按钮即可制作动画：其关键帧会显示在此处的时间轴上。"
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "The keyframes of a mask stay with it: copy those of the settings"
+msgstr "蒙版的关键帧无法复制：请复制设置的关键帧"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The layer corrects the image already corrected by the layer above"
@@ -11778,7 +11873,11 @@ msgstr "音量"
 msgid "Volume (dB)"
 msgstr "音量（dB）"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline/volume.rs
+msgid "Volume back to 0 dB"
+msgstr "音量恢复为 0 dB"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume envelope"
 msgstr "音量包络线"
 
@@ -11789,6 +11888,10 @@ msgstr "音量包络线\tV"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Volume envelope (opacity for video)"
 msgstr "音量包络线（视频为不透明度）"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Volume of a sound: drag up or down the line over it; double-click the line: point"
+msgstr "声音的音量：上下拖动其上的线条；双击线条：添加点"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "W"
@@ -12232,6 +12335,10 @@ msgid "audio: {length} s mixed in {seconds} s, peak {peak} dBFS"
 msgstr "音频：{length} 秒，混音用时 {seconds} 秒，峰值 {peak} dBFS"
 
 #: crates/rustyveg-app/src/app.rs
+msgid "between two points, only that part of the line moves (Ctrl: all of it); Shift: finer"
+msgstr "在两点之间，只有该段线条移动（Ctrl：整条线）；Shift：更精细"
+
+#: crates/rustyveg-app/src/app.rs
 msgid "blue dots = adjust; double-click in the top strip = remove;"
 msgstr "蓝点 = 调整；在顶部条带中双击 = 移除；"
 
@@ -12307,6 +12414,10 @@ msgstr "下载失败"
 msgid "drag a point; right-click = curve, delete, hide"
 msgstr "拖动点；右键单击 = 曲线、删除、隐藏"
 
+#: crates/rveg-media/src/probe.rs
+msgid "empty file"
+msgstr "空文件"
+
 #: crates/rveg-media/src/encode.rs
 msgid "encoder already closed"
 msgstr "编码器已关闭"
@@ -12347,6 +12458,10 @@ msgstr "帧大小为 {got}，应为 {expected}"
 msgid "free account"
 msgstr "免费账户"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "from a track to another, a clip holds on to the moment it was at: move further aside, or Shift, to let go"
+msgstr "移到另一条轨道时，片段会吸附在原来的时刻：再往旁边移动或按 Shift 即可脱离"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "grade.cube"
 msgstr "调色.cube"
@@ -12378,6 +12493,10 @@ msgstr "色相 {hue}° → ×{gain}"
 #: crates/rveg-engine/src/model.rs
 msgid "identifier {id} duplicated or out of range"
 msgstr "标识符 {id} 重复或超出范围"
+
+#: crates/rveg-media/src/probe.rs
+msgid "incomplete file: its recording or its copy never finished"
+msgstr "文件不完整：录制或复制从未完成"
 
 #: crates/rveg-audio/src/wav.rs
 msgid "inconsistent format: {channels} channels at {rate} Hz"
@@ -12823,10 +12942,6 @@ msgid "{arg} expects a time in seconds (e.g. 2.5)"
 msgstr "{arg} 需要以秒为单位的时间（例如 2.5）"
 
 #: crates/rveg-engine/src/model.rs
-msgid "{at}: entirely covered by the previous event"
-msgstr "{at}：被上一个事件完全覆盖"
-
-#: crates/rveg-engine/src/model.rs
 msgid "{at}: events out of order"
 msgstr "{at}：事件顺序错乱"
 
@@ -12837,10 +12952,6 @@ msgstr "{at}：播放速率无效（{rate}）"
 #: crates/rveg-engine/src/model.rs
 msgid "{at}: media {media} not found"
 msgstr "{at}：未找到媒体 {media}"
-
-#: crates/rveg-engine/src/model.rs
-msgid "{at}: more than two events overlap"
-msgstr "{at}：超过两个事件重叠"
 
 #: crates/rveg-engine/src/model.rs
 msgid "{at}: zero or negative length"
@@ -13080,6 +13191,26 @@ msgid "{n} keyframe"
 msgid_plural "{n} keyframes"
 msgstr[0] "{n} 个关键帧"
 
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "{n} keyframe copied: select another clip, or move the cursor, and press Ctrl+V"
+msgid_plural "{n} keyframes copied: select another clip, or move the cursor, and press Ctrl+V"
+msgstr[0] "已复制 {n} 个关键帧：选择另一个片段或移动光标，然后按 Ctrl+V"
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "{n} keyframe pasted"
+msgid_plural "{n} keyframes pasted"
+msgstr[0] "已粘贴 {n} 个关键帧"
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "{n} keyframe pasted at the cursor"
+msgid_plural "{n} keyframes pasted from the cursor on"
+msgstr[0] "已从光标处粘贴 {n} 个关键帧"
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "{n} keyframe pasted, at the same time from the start of the clip"
+msgid_plural "{n} keyframes pasted, at the same times from the start of the clip"
+msgstr[0] "已粘贴 {n} 个关键帧（从片段开头起的相同时刻）"
+
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "{n} keyframe selected"
 msgid_plural "{n} keyframes selected"
@@ -13233,6 +13364,10 @@ msgstr[0] "已删除 {n} 个转场：恢复为硬切"
 msgid "{n} waiting"
 msgid_plural "{n} waiting"
 msgstr[0] "{n} 个等待中"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{path} is damaged: opened as it was at the save before  ·  other copies: File > Autosaves"
+msgstr "{path} 已损坏：已按上一次保存的状态打开  ·  其他副本：文件 > 自动保存"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{picture} · {fps} fps · {size} in {secs} s"

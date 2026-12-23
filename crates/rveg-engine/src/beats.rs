@@ -4,10 +4,12 @@
 //! The beat belongs to the **media** ([`MediaItem::beats`](crate::MediaItem)), in its own time:
 //! the clips that play it carry it along, moved, trimmed or stretched.
 
+use std::collections::HashSet;
+
 use rveg_core::{FrameRate, Time, tr};
 use serde::{Deserialize, Serialize};
 
-use crate::edit::{self, Cut};
+use crate::edit::{self, Aside, Cut};
 use crate::model::{AudioEvent, Id, Project};
 use crate::runtime::Runtime;
 
@@ -244,19 +246,21 @@ fn on_frame(t: Time, rate: FrameRate) -> Time {
 pub fn cut(p: &mut Project, ids: &[Id], every: Every) -> Vec<Id> {
     let rate = p.settings.frame_rate;
     let beats: Vec<Time> = every.of(&between(p, Time::ZERO, p.duration(), &[])).into_iter().map(|t| on_frame(t, rate)).collect();
-    let mut done: Vec<Id> = Vec::new();
+    let mut done: HashSet<Id> = HashSet::new();
     let mut created = Vec::new();
+    let mut aside = Aside::of(p);
     for id in ids {
         if done.contains(id) {
             continue;
         }
-        done.extend(edit::with_group(p, *id));
-        let Some((start, end, _)) = edit::span(p, *id) else { continue };
-        // From the end: the left part keeps its identifier.
-        for t in beats.iter().rev().filter(|t| **t > start && **t < end) {
-            created.extend(edit::split(p, *id, *t));
-        }
+        aside.with(p, &[*id], |p| {
+            done.extend(edit::with_group(p, *id));
+            let Some((start, end, _)) = edit::span(p, *id) else { return };
+            let (a, b) = (beats.partition_point(|t| *t <= start), beats.partition_point(|t| *t < end));
+            created.extend(edit::split_all(p, *id, &beats[a.min(b)..b]));
+        });
     }
+    aside.put_back(p);
     created
 }
 
@@ -277,6 +281,7 @@ pub enum Lengths {
 pub fn lay(p: &mut Project, rt: &Runtime, ids: &[Id], every: Every, lengths: Lengths) -> usize {
     let rate = p.settings.frame_rate;
     let frame = rate.frame_duration();
+    let ids: HashSet<Id> = ids.iter().copied().collect();
     let mut count = 0;
     for track in 0..p.video_tracks.len() {
         let events = &p.video_tracks[track].events;
@@ -314,19 +319,21 @@ pub fn lay(p: &mut Project, rt: &Runtime, ids: &[Id], every: Every, lengths: Len
         if grid.is_empty() {
             continue;
         }
-        let nearest = |t: Time| grid.iter().enumerate().min_by_key(|(_, g)| (**g - t).0.abs()).map_or(0, |(i, _)| i);
+        let nearest = |t: Time| {
+            let i = grid.partition_point(|g| *g < t);
+            if i == grid.len() || i > 0 && t - grid[i - 1] <= grid[i] - t { i - 1 } else { i }
+        };
         let begin = if held { start } else { grid[nearest(start)].max(if a > 0 { events[a - 1].end() } else { Time::ZERO }) };
 
         // Where every cut goes.
         let mut cuts = vec![begin];
-        for (id, (s, e)) in run.iter().zip(&from) {
+        for (clip, (s, e)) in events[a..=z].iter().zip(&from) {
             let at = cuts[cuts.len() - 1];
             let next = grid.partition_point(|g| *g < at + frame + frame).min(grid.len() - 1);
             let wanted = match lengths {
                 Lengths::Same => next,
                 Lengths::Own => nearest(at + (*e - *s)).max(next),
             };
-            let clip = edit::video_event(p, *id).expect("laid clip");
             // What the media still has after the clip, past what it shows now.
             let limit = Time::from_seconds(3600.0);
             let more = edit::media_reach(rt, clip, false, limit);
@@ -335,15 +342,20 @@ pub fn lay(p: &mut Project, rt: &Runtime, ids: &[Id], every: Every, lengths: Len
         }
 
         // Cuts instead of overlaps, each clip at its place, then the overlaps again.
+        let mut aside = Aside::of(p);
         for ((id, (s, e)), w) in run.iter().zip(&from).zip(cuts.windows(2)) {
-            edit::trim_end(p, *id, *e, frame);
-            edit::trim_start(p, *id, *s, frame);
-            edit::move_by(p, &[*id], w[0] - *s);
-            edit::trim_end(p, *id, w[1], frame);
+            aside.with(p, &[*id], |p| {
+                edit::trim_end(p, *id, *e, frame);
+                edit::trim_start(p, *id, *s, frame);
+                edit::move_by(p, &[*id], w[0] - *s);
+                edit::trim_end(p, *id, w[1], frame);
+            });
         }
         for (i, overlap) in overlaps.iter().enumerate().filter(|(_, o)| **o > Time::ZERO) {
-            edit::overlap_cut(p, rt, &Cut { outgoing: run[i], incoming: run[i + 1], at: cuts[i + 1] }, *overlap, frame);
+            let cut = Cut { outgoing: run[i], incoming: run[i + 1], at: cuts[i + 1] };
+            aside.with(p, &[cut.outgoing, cut.incoming], |p| edit::overlap_cut(p, rt, &cut, *overlap, frame));
         }
+        aside.put_back(p);
         // What followed closely still does; what is in the way moves on.
         let new_end = cuts[cuts.len() - 1];
         if let Some((next, ..)) = after.first().and_then(|id| edit::span(p, *id)) {

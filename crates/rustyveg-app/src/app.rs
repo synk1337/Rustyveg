@@ -157,6 +157,8 @@ pub struct State {
     pub rhythm: crate::rhythm::Rhythm,
     pub own_ramps: crate::ramps::OwnRamps,
     pub own_moves: crate::own_moves_ui::OwnMoves,
+    /// Keyframes copied.
+    pub keys_clip: crate::keys_clip::KeysClip,
     /// The camera moves given to clips, and their options.
     pub moves: crate::moves_ui::Moves,
     /// Reframing in the preview.
@@ -251,6 +253,7 @@ impl State {
             rhythm: Default::default(),
             own_ramps: Default::default(),
             own_moves: Default::default(),
+            keys_clip: Default::default(),
             moves: Default::default(),
             masks: Default::default(),
             reframe: Default::default(),
@@ -1206,6 +1209,7 @@ impl App {
         let fx_library = std::mem::take(&mut self.st.fx_library);
         let sounds = std::mem::take(&mut self.st.sounds);
         let (own_ramps, own_moves) = (std::mem::take(&mut self.st.own_ramps), std::mem::take(&mut self.st.own_moves));
+        let keys_clip = std::mem::take(&mut self.st.keys_clip).elsewhere();
         let audio_library = std::mem::take(&mut self.st.audio_library);
         let (fx_clipboard, audio_fx_clipboard) = (std::mem::take(&mut self.st.fx_clipboard), std::mem::take(&mut self.st.audio_fx_clipboard));
         let (tool, mode, reframe, moves) = (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options);
@@ -1218,6 +1222,7 @@ impl App {
         self.st.fx_library = fx_library;
         self.st.sounds = sounds;
         (self.st.own_ramps, self.st.own_moves) = (own_ramps, own_moves);
+        self.st.keys_clip = keys_clip;
         self.st.audio_library = audio_library;
         (self.st.fx_clipboard, self.st.audio_fx_clipboard) = (fx_clipboard, audio_fx_clipboard);
         (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options) = (tool, mode, reframe, moves);
@@ -2714,6 +2719,15 @@ const MOUSE_HELP: &[&[&str]] = &[
         n_("Velocity: right-click the event → envelope; double-click the line: point"),
         n_("hover a point: its speed; right-click it: type the speed (Enter), preset speeds, delete, curve"),
     ],
+    &[
+        n_("Volume of a sound: drag up or down the line over it; double-click the line: point"),
+        n_("between two points, only that part of the line moves (Ctrl: all of it); Shift: finer"),
+    ],
+    &[
+        n_("Drag a clip past the last track: a new track; a video above the first one: the same"),
+        n_("from a track to another, a clip holds on to the moment it was at: move further aside, or Shift, to let go"),
+    ],
+    &[n_("Keyframes of Pan/Crop and effects: select them, Ctrl+C, then Ctrl+V on another clip")],
     &[
         n_("Track envelopes (V, P or right-click the header): drag the line = raise / lower; double-click = point;"),
         n_("drag a point; right-click = curve, delete, hide"),

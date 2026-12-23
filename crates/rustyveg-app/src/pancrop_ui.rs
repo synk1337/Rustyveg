@@ -28,9 +28,10 @@ use rveg_video::secondary::WindowShape;
 use rveg_video::{Bars, CropRect, Follow, PanCrop, VideoSource};
 use eframe::egui::{self, Color32, PointerButton, Pos2, Rect, Sense, Stroke, pos2, vec2};
 
-use crate::app::State;
+use crate::app::{FxTarget, State};
 use crate::{icons, theme};
-use crate::keys_view::{Keys, KeysView, Lane, Timed};
+use crate::keys_clip::{self, Place};
+use crate::keys_view::{Keys, KeysView, Lane, Press, Timed};
 use crate::path_ui::{self, Way};
 use crate::timeline::snap_to_frame;
 
@@ -68,6 +69,9 @@ struct Change {
     reset: bool,
     /// The cursor (s from the clip's start).
     cursor: Option<Time>,
+    /// The keyframes to copy, and where to paste those copied.
+    copy: Option<Vec<Time>>,
+    paste: Option<Place>,
 }
 
 pub struct PanCropEditor {
@@ -75,7 +79,8 @@ pub struct PanCropEditor {
     texture: Option<((usize, i64), egui::TextureHandle)>,
     drag: Option<Drag>,
     lock_aspect: bool,
-    /// The frame copied ("Copy the frame"), to paste at another instant or on another clip.
+    /// The frame copied ("Copy the frame", on the picture), to paste at another instant or on another
+    /// clip.
     copied: Option<CropRect>,
     /// The keyframe the menu was opened on, on the picture.
     point: Option<Time>,
@@ -224,7 +229,8 @@ impl PanCropEditor {
 
         // ---- Keyframes ----
         ui.add_space(4.0);
-        self.timeline(ui, id, e, &pc, local, rate, &mut ch);
+        let holds = st.keys_clip.holds(true);
+        self.timeline(ui, id, e, &pc, local, rate, holds, &mut ch);
         let rule = trn!("{n} keyframe · changing the frame creates a key at the cursor", "{n} keyframes · changing the frame creates a key at the cursor", keys.len());
         let row = theme::flow(ui, |ui| {
             let mut animated = !pc.is_still();
@@ -252,7 +258,14 @@ impl PanCropEditor {
                 ch.pc = Some(p);
             }
             let here = at_cursor.filter(|_| keys.len() > 1);
-            if self.keys.buttons(ui, local, true, here.map(|_| tr!("Delete keyframe"))) {
+            let press = self.keys.buttons(ui, local, true, here.map(|_| tr!("Delete keyframe")), holds);
+            match press {
+                // Without a keyframe, the frame of the whole clip.
+                Some(Press::Copy) => ch.copy = Some(if on.is_empty() { pc.frame.keys().iter().map(|k| k.time).collect() } else { on }),
+                Some(Press::Paste) => ch.paste = Some(Place::Panel),
+                _ => {}
+            }
+            if press == Some(Press::Delete) {
                 ch.pc = self.keys.delete_selected(owner(id), &pc, &position, local).or_else(|| {
                     let mut p = pc.clone();
                     Keys::remove(&mut p, here.as_slice(), local);
@@ -287,6 +300,37 @@ impl PanCropEditor {
         }
         if let Some(t) = ch.cursor {
             st.set_cursor(snap_to_frame(e.start + t, rate));
+        }
+        if let Some(times) = ch.copy {
+            keys_clip::copy_frames(st, ui.ctx(), id, &times);
+        }
+        if let Some(place) = ch.paste {
+            self.paste(st, place);
+        }
+    }
+
+    /// Ctrl+C: the keyframes selected in the panel, if it shows some (else `false`).
+    pub fn copy_selected_keys(&mut self, st: &mut State, ctx: &egui::Context) -> bool {
+        let Some(id) = target(st) else { return false };
+        let times: Vec<Time> = self.keys.picked(owner(id)).iter().map(|k| k.1).collect();
+        if !times.is_empty() {
+            keys_clip::copy_frames(st, ctx, id, &times);
+        }
+        !times.is_empty()
+    }
+
+    /// Pastes the keyframes copied, which are then those selected.
+    pub fn paste(&mut self, st: &mut State, place: Place) {
+        let shown = target(st);
+        let given = keys_clip::paste(st, shown.map(FxTarget::Event), place);
+        // The panel goes to the clip that got them, if it was held on another.
+        if let ([(FxTarget::Event(id), _)], true) = (given.as_slice(), st.pancrop.is_some()) {
+            st.pancrop = Some(*id);
+        }
+        for (to, times) in given {
+            if let FxTarget::Event(id) = to {
+                self.keys.choose(owner(id), times.into_iter().map(|t| (position_id(), t)).collect());
+            }
         }
     }
 
@@ -661,31 +705,12 @@ impl PanCropEditor {
 
     /// The clip's keyframes on a timeline of their own ([`crate::keys_view`]): the "Position" lane.
     #[allow(clippy::too_many_arguments)]
-    fn timeline(&mut self, ui: &mut egui::Ui, id: Id, e: &VideoEvent, pc: &PanCrop, local: Time, rate: FrameRate, ch: &mut Change) {
-        let of = Timed { owner: owner(id), value: pc, lanes: &position, head: HEAD_W, most: 1, length: e.length, local, rate, clip: true };
-        let tolerance = rate.frame_duration().scale(0.5);
-        let (copied, mut reset) = (&mut self.copied, false);
-        let paste = |at: Time, frame: CropRect| {
-            let mut p = pc.clone();
-            p.set_at(at, tolerance, frame);
-            p
-        };
+    fn timeline(&mut self, ui: &mut egui::Ui, id: Id, e: &VideoEvent, pc: &PanCrop, local: Time, rate: FrameRate, paste: bool, ch: &mut Change) {
+        let of = Timed { owner: owner(id), value: pc, lanes: &position, head: HEAD_W, most: 1, length: e.length, local, rate, clip: true, paste };
+        let mut reset = false;
         let out = self.keys.show(ui, &of, &mut |ui, spot, out| {
-            if let Some(t) = spot.key {
-                if ui.button(tr!("Copy the frame")).clicked() {
-                    *copied = Some(pc.keyed_at(t));
-                    ui.close();
-                }
-                if ui.add_enabled(copied.is_some(), egui::Button::new(tr!("Paste the frame"))).clicked() {
-                    out.value = copied.map(|v| paste(t, v));
-                    ui.close();
-                }
+            if spot.key.is_some() {
                 return;
-            }
-            if ui.add_enabled(copied.is_some(), egui::Button::new(tr!("Paste the frame here"))).clicked() {
-                out.value = copied.map(|v| paste(spot.time, v));
-                out.cursor = Some(spot.time);
-                ui.close();
             }
             if ui.add_enabled(pc.frame.keys().len() > 1, egui::Button::new(tr!("Delete the other keyframes"))).on_hover_text(tr!("The frame at the cursor for the whole clip")).clicked() {
                 out.value = Some(PanCrop { frame: Envelope::constant(pc.keyed_at(local)), ..pc.clone() });
@@ -703,6 +728,12 @@ impl PanCropEditor {
         if out.cursor.is_some() {
             ch.cursor = out.cursor;
         }
+        if let Some(picked) = out.copy {
+            ch.copy = Some(picked.into_iter().map(|k| k.1).collect());
+        }
+        if let Some(t) = out.paste {
+            ch.paste = Some(Place::At(t));
+        }
     }
 }
 
@@ -719,9 +750,13 @@ fn owner(id: Id) -> egui::Id {
     egui::Id::unique(("pancrop keys", id))
 }
 
+fn position_id() -> egui::Id {
+    egui::Id::unique("position")
+}
+
 /// The only lane of the keyframes: the frame.
 fn position(pc: &mut PanCrop) -> Vec<Lane<'_>> {
-    vec![Lane { id: egui::Id::unique("position"), name: tr!("Position").to_owned(), group: String::new(), level: None, keys: Box::new(pc) }]
+    vec![Lane { id: position_id(), name: tr!("Position").to_owned(), group: String::new(), level: None, keys: Box::new(pc) }]
 }
 
 /// The options of the picture, whatever the frame does: its bars, its flips, how the frame moves.

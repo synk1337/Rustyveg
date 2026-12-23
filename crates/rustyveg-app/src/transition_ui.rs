@@ -84,6 +84,7 @@ pub fn copy(st: &mut State, ctx: &egui::Context, o: &Overlap) {
     let name = name_of(&st.rt.registry, look.transition.as_ref());
     st.transitions.copied = Some(look);
     st.transitions.paste = true;
+    st.keys_clip.paste = false;
     crate::app::claim_clipboard(ctx);
     st.status = tr!("Transition “{name}” copied: pick others, or select clips, and press Ctrl+V", name = name);
 }

@@ -534,6 +534,10 @@ msgstr ""
 msgid "All these effects, in this order and with these settings, join your presets in the Audio FX library"
 msgstr ""
 
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "All those of a clip, on another one: at the same times from its start. Otherwise, the first one at the cursor."
+msgstr ""
+
 #: crates/rveg-engine/src/edit.rs
 msgid "All tracks and markers"
 msgstr ""
@@ -1818,6 +1822,10 @@ msgid_plural "Clip stabilized: {n} frames analyzed in {secs} s, zoom {zoom} %."
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Clip volume"
+msgstr ""
+
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Clipping (above 0 dB): click to clear"
 msgstr ""
@@ -2170,6 +2178,10 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Copy all the keyframes"
+msgstr ""
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Copy color grade"
 msgstr ""
@@ -2186,9 +2198,19 @@ msgstr ""
 msgid "Copy the selected events"
 msgstr ""
 
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Copy the selected keyframes (Ctrl+C), or all of them if none is selected"
+msgstr ""
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Copy the speed curve"
 msgstr ""
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Copy the {n} selected keyframe"
+msgid_plural "Copy the {n} selected keyframes"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Copy this effect"
@@ -2196,6 +2218,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Copy this grade"
+msgstr ""
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Copy this keyframe"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
@@ -2901,6 +2927,10 @@ msgstr ""
 msgid "Draft (¼)"
 msgstr ""
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Drag a clip past the last track: a new track; a video above the first one: the same"
+msgstr ""
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag a rectangle to select events across tracks; right-click while dragging: rectangle, time range on all tracks, or whole tracks · Ctrl adds · drag a selected event to move the selection."
 msgstr ""
@@ -2983,6 +3013,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Drag: shift the color (Ctrl: fine adjustment) · double-click: center"
+msgstr ""
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: this part, up / down (Ctrl: all of it) · double-click: add point"
 msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
@@ -4159,7 +4193,7 @@ msgstr ""
 msgid "GPU unavailable: {error}"
 msgstr ""
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Gain"
 msgstr ""
 
@@ -4980,6 +5014,10 @@ msgstr ""
 msgid "Insert velocity envelope"
 msgstr ""
 
+#: crates/rustyveg-app/src/timeline/volume.rs
+msgid "Insert volume envelope"
+msgstr ""
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Inserted at {time}: what follows moved later"
 msgstr ""
@@ -5243,6 +5281,16 @@ msgstr ""
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Keyframes"
 msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Keyframes of Pan/Crop and effects: select them, Ctrl+C, then Ctrl+V on another clip"
+msgstr ""
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "Keyframes pasted on {n} clip, at the same times from its start"
+msgid_plural "Keyframes pasted on {n} clips, at the same times from their start"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/rveg-video/src/keying.rs
 msgid "Keying"
@@ -6262,6 +6310,10 @@ msgstr ""
 msgid "Move: drag the event (Shift: without snapping), also to another track"
 msgstr ""
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Moved by {time}"
+msgstr ""
+
 #: crates/rveg-video/src/title.rs
 msgid "Movement amount"
 msgstr ""
@@ -6412,6 +6464,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
 msgid "New project: import media or add a generator (left panel)"
+msgstr ""
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "New track"
 msgstr ""
 
 #: crates/rustyveg-app/src/update.rs
@@ -6942,6 +6998,10 @@ msgstr ""
 msgid "One step closer on each beat, then back after four"
 msgstr ""
 
+#: crates/rustyveg-app/src/timeline/volume.rs
+msgid "One volume for the whole clip: the one at the cursor"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Only solo tracks play (video and audio separately)"
 msgstr ""
@@ -7013,6 +7073,12 @@ msgstr ""
 #: crates/rustyveg-app/src/app.rs
 msgid "Opened: {path}  ·  history restored: {n} step, Ctrl+Z to go back"
 msgid_plural "Opened: {path}  ·  history restored: {n} steps, Ctrl+Z to go back"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Opened: {path}  ·  its file is damaged: {n} thing put right, check the project before saving it"
+msgid_plural "Opened: {path}  ·  its file is damaged: {n} things put right, check the project before saving it"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -7306,6 +7372,10 @@ msgstr ""
 msgid "Paste insert"
 msgstr ""
 
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "Paste keyframes"
+msgstr ""
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Paste on {n} clip"
 msgid_plural "Paste on the {n} clips"
@@ -7320,8 +7390,12 @@ msgstr ""
 msgid "Paste the frame"
 msgstr ""
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "Paste the frame here"
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Paste the keyframes copied (Ctrl+V)"
+msgstr ""
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Paste the keyframes here"
 msgstr ""
 
 #: crates/rustyveg-app/src/ramps.rs
@@ -7586,6 +7660,10 @@ msgstr ""
 
 #: crates/rveg-video/src/transition.rs
 msgid "Points"
+msgstr ""
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline/volume.rs
+msgid "Points along the clip, each with its volume: double-click the line to add some, drag them"
 msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
@@ -8400,6 +8478,10 @@ msgstr ""
 msgid "Remove velocity envelope"
 msgstr ""
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline/volume.rs
+msgid "Remove volume envelope"
+msgstr ""
+
 #: crates/rveg-video/src/fx.rs
 msgid "Remove white"
 msgstr ""
@@ -8870,6 +8952,10 @@ msgstr ""
 msgid "Same first and last pictures"
 msgstr ""
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Same moment: {time}"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Same pitch"
 msgstr ""
@@ -9088,6 +9174,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Select none"
+msgstr ""
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "Select the clip these keyframes go to"
 msgstr ""
 
 #: crates/rustyveg-app/src/gallery.rs
@@ -9840,6 +9930,10 @@ msgstr ""
 msgid "Speed"
 msgstr ""
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Speed (velocity)"
+msgstr ""
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Speed curve copied: right-click other clips to paste it"
 msgstr ""
@@ -10560,6 +10654,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The key button of a setting animates it: its keyframes show here, on a timeline."
+msgstr ""
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "The keyframes of a mask stay with it: copy those of the settings"
 msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
@@ -11750,7 +11848,11 @@ msgstr ""
 msgid "Volume (dB)"
 msgstr ""
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline/volume.rs
+msgid "Volume back to 0 dB"
+msgstr ""
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume envelope"
 msgstr ""
 
@@ -11760,6 +11862,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Volume envelope (opacity for video)"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Volume of a sound: drag up or down the line over it; double-click the line: point"
 msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
@@ -12205,6 +12311,10 @@ msgid "audio: {length} s mixed in {seconds} s, peak {peak} dBFS"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
+msgid "between two points, only that part of the line moves (Ctrl: all of it); Shift: finer"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
 msgid "blue dots = adjust; double-click in the top strip = remove;"
 msgstr ""
 
@@ -12280,6 +12390,10 @@ msgstr ""
 msgid "drag a point; right-click = curve, delete, hide"
 msgstr ""
 
+#: crates/rveg-media/src/probe.rs
+msgid "empty file"
+msgstr ""
+
 #: crates/rveg-media/src/encode.rs
 msgid "encoder already closed"
 msgstr ""
@@ -12320,6 +12434,10 @@ msgstr ""
 msgid "free account"
 msgstr ""
 
+#: crates/rustyveg-app/src/app.rs
+msgid "from a track to another, a clip holds on to the moment it was at: move further aside, or Shift, to let go"
+msgstr ""
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "grade.cube"
 msgstr ""
@@ -12350,6 +12468,10 @@ msgstr ""
 
 #: crates/rveg-engine/src/model.rs
 msgid "identifier {id} duplicated or out of range"
+msgstr ""
+
+#: crates/rveg-media/src/probe.rs
+msgid "incomplete file: its recording or its copy never finished"
 msgstr ""
 
 #: crates/rveg-audio/src/wav.rs
@@ -12795,10 +12917,6 @@ msgid "{arg} expects a time in seconds (e.g. 2.5)"
 msgstr ""
 
 #: crates/rveg-engine/src/model.rs
-msgid "{at}: entirely covered by the previous event"
-msgstr ""
-
-#: crates/rveg-engine/src/model.rs
 msgid "{at}: events out of order"
 msgstr ""
 
@@ -12808,10 +12926,6 @@ msgstr ""
 
 #: crates/rveg-engine/src/model.rs
 msgid "{at}: media {media} not found"
-msgstr ""
-
-#: crates/rveg-engine/src/model.rs
-msgid "{at}: more than two events overlap"
 msgstr ""
 
 #: crates/rveg-engine/src/model.rs
@@ -13074,6 +13188,30 @@ msgid_plural "{n} keyframes"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "{n} keyframe copied: select another clip, or move the cursor, and press Ctrl+V"
+msgid_plural "{n} keyframes copied: select another clip, or move the cursor, and press Ctrl+V"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "{n} keyframe pasted"
+msgid_plural "{n} keyframes pasted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "{n} keyframe pasted at the cursor"
+msgid_plural "{n} keyframes pasted from the cursor on"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "{n} keyframe pasted, at the same time from the start of the clip"
+msgid_plural "{n} keyframes pasted, at the same times from the start of the clip"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "{n} keyframe selected"
 msgid_plural "{n} keyframes selected"
@@ -13257,6 +13395,10 @@ msgid "{n} waiting"
 msgid_plural "{n} waiting"
 msgstr[0] ""
 msgstr[1] ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{path} is damaged: opened as it was at the save before  ·  other copies: File > Autosaves"
+msgstr ""
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{picture} · {fps} fps · {size} in {secs} s"

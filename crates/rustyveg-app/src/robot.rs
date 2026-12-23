@@ -478,7 +478,8 @@ impl Robot {
             96 => {
                 let folder = FOLDER.get().map(|f| f.join("files")).unwrap_or_default();
                 let all: Vec<PathBuf> = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|f| f.path()).collect();
-                let files: Vec<PathBuf> = (0..1 + self.dice.below(3)).filter_map(|_| (!all.is_empty()).then(|| self.dice.pick(&all).clone())).collect();
+                let n = if all.is_empty() { 0 } else { 1 + self.dice.below(3) };
+                let files: Vec<PathBuf> = (0..n).map(|_| self.dice.pick(&all).clone()).collect();
                 let names: Vec<_> = files.iter().filter_map(|f| f.file_name()).map(|n| n.to_string_lossy()).collect();
                 self.do_it(format!("drop {names:?} at {place}"));
                 self.files = Some((files, false));

@@ -203,21 +203,56 @@ impl Copied {
         Some(Copied { pan_crop, src: s.src, out: s.out })
     }
 
-    /// Gives it to the clip `id`, at the same times: the same frames on a picture of the same size,
-    /// what shows the same on another. The subject followed stays that of its own clip.
-    pub fn paste(&self, p: &mut Project, rt: &Runtime, id: Id) -> bool {
+    /// Only its keyframes at `times`. `None`: there are none.
+    pub fn keys(mut self, times: &[Time]) -> Option<Copied> {
+        let kept: Vec<_> = self.pan_crop.frame.keys().iter().filter(|k| times.contains(&k.time)).cloned().collect();
+        if kept.is_empty() {
+            return None;
+        }
+        self.pan_crop.frame = Envelope::from_keys(kept);
+        Some(self)
+    }
+
+    /// Its frames on the picture of `to`: the same on one of the same size, what shows the same on
+    /// another.
+    fn frames(&self, to: Scene) -> Envelope<CropRect> {
         let from = Scene { src: self.src, out: self.out, fit: self.pan_crop.fit() };
-        let Some(to) = scene(p, rt, id, from.fit) else { return false };
-        let frame = if to.src == from.src {
-            self.pan_crop.frame.clone()
-        } else {
-            let mv = OwnMove::written(&self.pan_crop, Time::from_seconds(1.0), from);
-            let turn = (self.pan_crop.frame.keys()[0].value.rotation / 90.0).round() * 90.0;
-            mv.frames(to, to.base(mv.fills, turn), 1.0, 1.0)
-        };
+        if to.src == from.src && to.fit == from.fit {
+            return self.pan_crop.frame.clone();
+        }
+        let mv = OwnMove::written(&self.pan_crop, Time::from_seconds(1.0), from);
+        let turn = (self.pan_crop.frame.keys()[0].value.rotation / 90.0).round() * 90.0;
+        mv.frames(to, to.base(mv.fills, turn), 1.0, 1.0)
+    }
+
+    /// Gives it to the clip `id`, at the same times. The subject followed stays that of its own
+    /// clip.
+    pub fn paste(&self, p: &mut Project, rt: &Runtime, id: Id) -> bool {
+        let Some(to) = scene(p, rt, id, self.pan_crop.fit()) else { return false };
+        let frame = self.frames(to);
         let Some(e) = edit::video_event_mut(p, id) else { return false };
         e.pan_crop = Some(PanCrop { frame, follow: None, ..self.pan_crop.clone() });
         true
+    }
+
+    /// Adds its keyframes to those of the clip `id`, in the place of those they cover: the first one
+    /// at `at`, or (`None`) as far from the start as where they come from. The rest of the
+    /// Pan/Crop of the clip (its flips, its bars, what it follows) stays. Returns their instants.
+    pub fn paste_keys(&self, p: &mut Project, rt: &Runtime, id: Id, at: Option<Time>) -> Vec<Time> {
+        let Some(own) = edit::video_event(p, id).map(|e| e.pan_crop.clone()) else { return Vec::new() };
+        let Some(before) = own.clone().or_else(|| crate::moves::default_frame(p, rt, id)) else { return Vec::new() };
+        let Some(to) = scene(p, rt, id, before.fit()) else { return Vec::new() };
+        let frames = self.frames(to);
+        let first = frames.keys()[0].time;
+        let frames = frames.shifted(at.map_or(Time::ZERO, |t| t - first));
+        let times: Vec<Time> = frames.keys().iter().map(|k| k.time).collect();
+        let covered = times[0]..=times[times.len() - 1];
+        // A frame that does not move has no keyframe to keep.
+        let others = own.filter(|pc| !pc.is_still()).map_or(Vec::new(), |pc| pc.frame.keys().iter().filter(|k| !covered.contains(&k.time)).cloned().collect());
+        let Some(e) = edit::video_event_mut(p, id) else { return Vec::new() };
+        let frame = Envelope::from_keys(others.into_iter().chain(frames.keys().iter().cloned()));
+        e.pan_crop = Some(PanCrop { frame, still: false, ..before });
+        times
     }
 }
 
@@ -354,6 +389,36 @@ mod tests {
         edit::video_event_mut(&mut p, ids[0]).unwrap().pan_crop = Some(still);
         assert!(Copied::of(&p, &rt, ids[0]).unwrap().paste(&mut p, &rt, ids[3]));
         assert!((pan_crop(&p, ids[3]).keyed_at(Time::ZERO).width - 540.0).abs() < 1e-6);
+        assert!(p.validate().is_ok());
+    }
+
+    #[test]
+    fn some_keyframes_go_to_another_clip() {
+        let (mut p, rt, ids) = project(&[(1920, 1080), (1920, 1080), (960, 540), (1920, 1080)]);
+        let made = PanCrop { flip_h: true, ..path(INSIDE) };
+        let times: Vec<Time> = made.frame.keys().iter().map(|k| k.time).collect();
+        edit::video_event_mut(&mut p, ids[0]).unwrap().pan_crop = Some(made.clone());
+        let copied = Copied::of(&p, &rt, ids[0]).unwrap();
+        assert!(copied.clone().keys(&[s(77.0)]).is_none());
+        // All of them, at the same instants, on a clip that had no Pan/Crop: not the flip.
+        assert_eq!(copied.paste_keys(&mut p, &rt, ids[1], None), times);
+        let pasted = pan_crop(&p, ids[1]);
+        assert!(!pasted.flip_h && !pasted.still && pasted.frame.keys().len() == times.len());
+        assert!((pasted.keyed_at(s(1.5)).width - made.keyed_at(s(1.5)).width).abs() < 1e-3, "as close");
+        // The last two, the first of them at 0.5 s, on a picture half the size: those of the clip
+        // they cover make way for them, the others stay.
+        let own = [0.0, 0.8, 9.0].map(|t| Keyframe::at(t, CropRect::full(960, 540), Curve::Hold));
+        edit::video_event_mut(&mut p, ids[2]).unwrap().pan_crop = Some(PanCrop { flip_v: true, ..PanCrop::new(Envelope::from_keys(own)) });
+        let some = copied.clone().keys(&times[times.len() - 2..]).unwrap();
+        let there = some.paste_keys(&mut p, &rt, ids[2], Some(s(0.5)));
+        assert_eq!((there.len(), there[0], there[1] - there[0]), (2, s(0.5), times[times.len() - 1] - times[times.len() - 2]));
+        let after = pan_crop(&p, ids[2]);
+        assert_eq!(after.frame.keys().iter().map(|k| k.time).collect::<Vec<_>>(), [s(0.0), there[0], there[1], s(9.0)]);
+        assert!(after.flip_v && !after.flip_h);
+        // One frame for the whole clip: it gives way.
+        edit::video_event_mut(&mut p, ids[3]).unwrap().pan_crop = Some(PanCrop { still: true, ..PanCrop::new(Envelope::constant(CropRect::full(1920, 1080))) });
+        copied.paste_keys(&mut p, &rt, ids[3], Some(s(1.0)));
+        assert_eq!(pan_crop(&p, ids[3]).frame.keys().len(), times.len());
         assert!(p.validate().is_ok());
     }
 }

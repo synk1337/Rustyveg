@@ -213,6 +213,17 @@ in Vegas: volume (fader scale, bottom = silence) and pan (left at the top) on au
 on video tracks; shown with `V` / `P` or the header menu (visibility is saved in the `.rveg`), they
 sit in front of the events: dragging the line moves the segment, double-click = point,
 right-click = curve, round values, deletion.
+
+**The volume of a clip is on the clip** (`timeline/volume.rs`): a line over the whole length of each
+sound, at the height of its volume on the scale of the faders, dragged up and down (Shift: finer;
+it stops for a moment at 0 dB); the other selected sounds move by as many dB. A double-click makes it
+an envelope (`AudioEvent::volume`, in dB, times from the start of the clip): its points are dragged,
+between two of them only that part of the line moves (Ctrl: all of it), and trimming, splitting or
+stretching the clip keeps them on what they were set on. It is heard as it is drawn: read every 64
+samples of the clip, whatever the blocks asked for. The waveform follows. The line leaves the clip to
+the actions asked for with a key or a mode (slip, slide, shuffle), and the title of the clip always
+moves it. On a sound, the menu and the properties put the volume first; its speed (velocity) is a
+part of its own, closed until it is used.
 See `out/forme_onde.png`: the whooshes land right in the middle of the transitions.
 
 **The sound effects library** (`sound_library`, the "Sound effects" tab, Alt+6). Ninety sounds in
@@ -342,6 +353,15 @@ keys move together (snapped to frames, kept inside the clip), take a curve toget
 Slow, Smooth, Sharp, Hold, from their right-click menu) and are deleted together (the menu, the
 button or the Delete key, which acts on them while the window is in use). Removing every
 keyframe leaves the frame at the cursor.
+
+**Keyframes go from a clip to others** (`keys_clip`, `Copied::paste_keys`): Ctrl+C on those selected in
+the panel, Ctrl+V on another clip, or on several; also the buttons under the keyframes (all of them if
+none is selected) and the right-click menu, where they can be pasted under the mouse. All those of a
+clip, given to another, keep their times from its start; a part of them, or on the same clip, starts at
+the cursor; the status bar says which. On a picture of another size they show the same thing. They
+take the place of the keyframes they cover, and what else the clip has (its flips, its bars, what it
+follows) stays. The keyframes of effects are copied in the same way, setting by setting: they go to
+the same effect of the other clip, which is added if it does not have it.
 
 **Animated from the first keyframe** (`PanCrop::set_at`, `is_still`). The frame set at the start of a
 clip is a keyframe like any other: changing the frame further on adds one, and the start stays as it
@@ -1767,6 +1787,11 @@ the same seed always gives the same session, so a failure can be replayed.
   own, and file dialogs, links and File Explorer (`outside.rs`) answer from that folder or not at all.
   Its log holds each gesture before it is made, and notes every frame longer than 0.7 s.
 
+- **Thousands of clips.** One command can make ten thousand (two hours of music cut on every beat).
+  What changes many clips never looks each of them up in the tracks: `edit::with_groups` goes through
+  the project once, and `edit::Aside` keeps in the tracks only the clips at hand. Laying two hours of
+  clips on the beat takes 40 ms instead of 20 s.
+
 A short session of the first three runs with the tests (`cargo test`). For hours:
 `RUSTYVEG_ROBOT_MINUTES=480 cargo test --release -p rveg-engine --test robot -- --nocapture`.
 
@@ -1782,8 +1807,10 @@ New fields are optional and left out when empty (`transition_keys`, `fade_in_tra
 projects open unchanged.
 
 - **Undo/redo** through snapshots of the document (300 steps, cheap copies),
-  **saved with the project** in `.rveg.history`: each state is stored only as its JSON line diff
-  from the next one, and the file is only reused if it leads exactly to the opened project.
+  **saved with the project** in `.rveg.history`: each state is stored only as the pieces of its text
+  that differ from the next one, and the file is only reused if it leads exactly to the opened
+  project. On 2,000 clips, 300 steps take 1.7 MB and 0.3 s to save (714 MB and 23 s when each step
+  was written line by line; those files still open).
 - **Atomic save**: write to a temporary file, then rename — a crash during
   saving cannot damage the existing project. The text is read again before it takes the place of the
   former one: a project that could not be opened is never written over one that can.
@@ -1918,6 +1945,11 @@ project no longer shows the frames of the previous one. **Dragging from Explorer
 with `GetCursorPos`. Each file hovered over is probed by FFprobe in the background (~0.4 s) and the
 timeline draws its ghost (image, audio, duration) where it will be dropped, as for a media file
 dragged from the panel; a new project then offers to match its settings to the first media file.
+**Dragging a clip to another track** (`edit::move_tracks`): past the last track, it makes one, of its
+own type; a video above the first one, too; the track exists once the mouse is released. While its
+track changes, the clip holds on to the moment it was at, even with snapping off: its old place stays
+outlined, two lines link it to the new one, and it only lets go 28 pixels to the side, or with Shift.
+The tracks scroll when the mouse goes past their edges.
 **Ripple editing** (Ctrl+L, `*_ripple` functions of `edit`, tested): deleting closes the gap without
 pulling anything that comes before it, trimming an edge or moving pulls what follows along (a
 trimmed start keeps the event in place), dropping media inserts it, splitting whatever straddles it;

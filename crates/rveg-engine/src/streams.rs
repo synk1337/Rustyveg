@@ -131,7 +131,7 @@ pub fn set_clip_sound(p: &mut Project, rt: &Runtime, id: Id, stream: usize, on: 
     // Like the sound that is already there, trimmed the same way; its level and its effects are
     // its own. Otherwise like the picture.
     let mut event = match (&other, picture.and_then(|v| edit::video_event(p, v))) {
-        (Some(o), _) => AudioEvent { id: new, stream, gain_db: 0.0, semitones: 0.0, natural: false, fx: Vec::new(), ..o.clone() },
+        (Some(o), _) => AudioEvent { id: new, stream, gain_db: 0.0, volume: None, semitones: 0.0, natural: false, fx: Vec::new(), ..o.clone() },
         (None, Some(v)) => AudioEvent { stream, take_offset: v.take_offset, playback_rate: v.playback_rate, velocity: v.velocity.clone(), group: v.group, ..AudioEvent::new(new, v.media, v.start, v.length) },
         (None, None) => return false,
     };

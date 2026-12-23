@@ -366,7 +366,9 @@ impl Robot<'_> {
             return;
         }
         self.journal.note("shorten".into());
-        let gone: Vec<Id> = self.clips().into_iter().filter(|id| edit::span(self.p(), *id).is_some_and(|(_, end, _)| end > most)).collect();
+        let video = self.p().video_tracks.iter().flat_map(|t| &t.events).map(|e| (e.id, e.end()));
+        let audio = self.p().audio_tracks.iter().flat_map(|t| &t.events).map(|e| (e.id, e.end()));
+        let gone: Vec<Id> = video.chain(audio).filter(|(_, end)| *end > most).map(|(id, _)| id).collect();
         self.doc.edit("Robot", |p| edit::delete(p, &gone));
     }
 
@@ -382,7 +384,7 @@ impl Robot<'_> {
                 self.doc.edit(label, |$p| { let _ = $do; });
             }};
         }
-        match self.dice.below(48) {
+        match self.dice.below(51) {
             0..=4 => {
                 let (media, at) = (self.media(), self.time().max(Time::ZERO));
                 let (nv, na) = (self.p().video_tracks.len() + 1, self.p().audio_tracks.len() + 1);
@@ -526,6 +528,27 @@ impl Robot<'_> {
                     edit::set_follows(p, id, follows);
                 }, id, semitones, gain, kept, follows);
             }
+            46 | 47 => {
+                let all = self.sounds();
+                let id = self.any_of(all);
+                let (how, louder) = (self.dice.below(5), self.dice.between(-40.0, 40.0) as f32);
+                let points = self.envelope(Time::from_seconds(4.0), |d| if d.once_in(5) { -96.0 } else { d.between(-60.0, 12.0) as f32 });
+                act!("volume", |p, _rt| if let Some(e) = edit::audio_event_mut(p, id) {
+                    match how {
+                        0 | 1 => e.volume = Some(points),
+                        2 => edit::add_key_keeping_value(e.volume_mut(), Time::from_seconds(1.0)),
+                        3 => e.louder(louder, -96.0..=12.0),
+                        _ => e.set_gain(louder.min(24.0)),
+                    }
+                }, id, how, louder);
+            }
+            48 => {
+                let (ids, by) = (self.selection(), self.dice.below(7) as i64 - 3);
+                let kind = if self.dice.once_in(2) { edit::Kind::Video } else { edit::Kind::Audio };
+                // Not too many: a project of hundreds of tracks is another matter.
+                let by = if self.p().video_tracks.len() + self.p().audio_tracks.len() > 12 { by.signum() * i64::from(by < 0 && kind == edit::Kind::Audio) } else { by };
+                act!("tracks", |p, _rt| edit::move_tracks(p, &ids, kind, by, &|n| format!("New {n}")), ids, by, kind);
+            }
             42 => {
                 let (id, stream, on) = (self.clip(), self.dice.below(3), self.dice.once_in(2));
                 act!("clip sound", |p, rt| streams::set_clip_sound(p, rt, id, stream, on), id, stream, on);
@@ -615,14 +638,19 @@ impl Robot<'_> {
             }
             2 | 3 => drop(moves::apply(p, rt, id, mv, &MoveOptions { every, strength, fill, blur }, None)),
             4 => match copied {
-                Some(c) => drop(c.paste(p, rt, id)),
+                Some(c) if whole => drop(c.paste(p, rt, id)),
+                Some(c) => {
+                    let times = c.paste_keys(p, rt, id, fill.then(|| Time::from_seconds(strength)));
+                    // The next ones: some of these, or the whole of another.
+                    *copied = if blur { Copied::of(p, rt, id).and_then(|c| c.keys(&times[..times.len().div_ceil(2)])) } else { None };
+                }
                 None => *copied = Copied::of(p, rt, id),
             },
             _ => match own {
                 Some(m) => drop(own_moves::apply(p, rt, id, m, strength, whole, None)),
                 None => {
                     let out = (p.settings.width, p.settings.height);
-                    *own = edit::video_event(p, id).and_then(|e| Some(OwnMove::of(e.pan_crop.as_ref()?, e.length, (src.0 as u32, src.1 as u32), out)?));
+                    *own = edit::video_event(p, id).and_then(|e| OwnMove::of(e.pan_crop.as_ref()?, e.length, (src.0 as u32, src.1 as u32), out));
                 }
             },
         });
@@ -1087,7 +1115,7 @@ fn bench(name: &str, usual: usize, session: Session) {
                 if steps != seen.0 {
                     *seen = (steps, Instant::now());
                 } else if seen.1.elapsed() > Duration::from_secs(60) && !journal.over.load(Ordering::Relaxed) {
-                    eprintln!("seed {}, stuck for a minute:\n{}", journal.seed.load(Ordering::Relaxed), journal.text());
+                    eprintln!("{}\nseed {}, stuck for a minute:\n{}", failures.lock().unwrap().join("\n"), journal.seed.load(Ordering::Relaxed), journal.text());
                     std::process::exit(101);
                 }
             }

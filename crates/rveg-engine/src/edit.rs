@@ -4,10 +4,12 @@
 //! cut (S), trim an edge, Ctrl + drag an edge to change the rate, move,
 //! drop a media (video + audio grouped), delete.
 
+use std::collections::{HashMap, HashSet};
+
 use rveg_core::i18n::trc;
 use rveg_core::{Curve, Envelope, Keyframe, ParamValue, PluginRef, Time, tr};
 
-use crate::model::{AudioEvent, Fade, Id, MAX_SEMITONES, MediaSource, Pitch, Project, VideoEvent};
+use crate::model::{AudioEvent, Fade, Id, MAX_SEMITONES, MediaSource, Pitch, Project, VideoEvent, VideoTrack};
 use crate::runtime::Runtime;
 use crate::streams::{self, Stream};
 
@@ -77,6 +79,99 @@ pub fn with_group(p: &Project, id: Id) -> Vec<Id> {
     v.chain(a).collect()
 }
 
+/// The events `ids` and those of their groups.
+fn with_groups(p: &Project, ids: &[Id]) -> HashSet<Id> {
+    let all = || p.video_tracks.iter().flat_map(|t| &t.events).map(|e| (e.id, e.group)).chain(p.audio_tracks.iter().flat_map(|t| &t.events).map(|e| (e.id, e.group)));
+    let mut chosen: HashSet<Id> = ids.iter().copied().collect();
+    let groups: HashSet<Id> = all().filter(|(id, _)| chosen.contains(id)).filter_map(|(_, g)| g).collect();
+    chosen.extend(all().filter(|(_, g)| g.is_some_and(|g| groups.contains(&g))).map(|(id, _)| id));
+    chosen
+}
+
+/// The events of a project set aside from its tracks, to change thousands of them one after another:
+/// only those at hand go back in the tracks meanwhile, where they are found at once.
+pub(crate) struct Aside {
+    video: Vec<(usize, Option<VideoEvent>)>,
+    audio: Vec<(usize, Option<AudioEvent>)>,
+    at: HashMap<Id, (Kind, usize)>,
+    groups: HashMap<Id, Vec<Id>>,
+}
+
+impl Aside {
+    pub(crate) fn of(p: &mut Project) -> Aside {
+        let mut aside = Aside { video: Vec::new(), audio: Vec::new(), at: HashMap::new(), groups: HashMap::new() };
+        aside.store(p);
+        for (id, group) in aside.video.iter().flat_map(|(_, e)| e).map(|e| (e.id, e.group)).chain(aside.audio.iter().flat_map(|(_, e)| e).map(|e| (e.id, e.group))) {
+            if let Some(g) = group {
+                aside.groups.entry(g).or_default().push(id);
+            }
+        }
+        aside
+    }
+
+    fn store(&mut self, p: &mut Project) {
+        for (track, t) in p.video_tracks.iter_mut().enumerate() {
+            for e in t.events.drain(..) {
+                let next = self.video.len();
+                let (_, i) = *self.at.entry(e.id).or_insert((Kind::Video, next));
+                if i == next {
+                    self.video.push((track, None));
+                }
+                self.video[i] = (track, Some(e));
+            }
+        }
+        for (track, t) in p.audio_tracks.iter_mut().enumerate() {
+            for e in t.events.drain(..) {
+                let next = self.audio.len();
+                let (_, i) = *self.at.entry(e.id).or_insert((Kind::Audio, next));
+                if i == next {
+                    self.audio.push((track, None));
+                }
+                self.audio[i] = (track, Some(e));
+            }
+        }
+    }
+
+    /// Changes the events `ids` and their groups, the only ones of the project meanwhile.
+    pub(crate) fn with<R>(&mut self, p: &mut Project, ids: &[Id], change: impl FnOnce(&mut Project) -> R) -> R {
+        for id in ids {
+            let group = match self.at.get(id) {
+                Some((Kind::Video, i)) => self.video[*i].1.as_ref().and_then(|e| e.group),
+                Some((Kind::Audio, i)) => self.audio[*i].1.as_ref().and_then(|e| e.group),
+                None => None,
+            };
+            for id in group.and_then(|g| self.groups.get(&g)).map_or(std::slice::from_ref(id), |g| g) {
+                match self.at.get(id) {
+                    Some((Kind::Video, i)) => {
+                        let (track, e) = &mut self.video[*i];
+                        p.video_tracks[*track].events.extend(e.take());
+                    }
+                    Some((Kind::Audio, i)) => {
+                        let (track, e) = &mut self.audio[*i];
+                        p.audio_tracks[*track].events.extend(e.take());
+                    }
+                    None => {}
+                }
+            }
+        }
+        resort(p);
+        let done = change(p);
+        self.store(p);
+        done
+    }
+
+    /// Every event back on its track.
+    pub(crate) fn put_back(self, p: &mut Project) {
+        for (track, e) in self.video {
+            p.video_tracks[track].events.extend(e);
+        }
+        for (track, e) in self.audio {
+            p.audio_tracks[track].events.extend(e);
+        }
+        resort(p);
+    }
+}
+
 fn resort(p: &mut Project) {
     p.video_tracks.iter_mut().for_each(|t| t.sort());
     p.audio_tracks.iter_mut().for_each(|t| t.sort());
@@ -111,91 +206,118 @@ fn split_params(fx: &[PluginRef], at: Time) -> (Vec<PluginRef>, Vec<PluginRef>) 
 /// Cuts event `id` (and its group) at timeline time `t`.
 /// Returns the identifiers of the new right-hand parts.
 pub fn split(p: &mut Project, id: Id, t: Time) -> Vec<Id> {
-    let members = with_group(p, id);
-    let new_group = if members.len() > 1 { Some(p.new_id()) } else { None };
+    split_all(p, id, &[t])
+}
+
+/// [`split`] at each of the instants `times`, in one go: the first part keeps its identifier.
+/// Returns those of the new parts, the last ones first.
+pub fn split_all(p: &mut Project, id: Id, times: &[Time]) -> Vec<Id> {
+    let mut times = times.to_vec();
+    times.sort();
+    times.dedup();
+    let members: Vec<(Id, Time, Time)> = with_group(p, id).into_iter().filter_map(|m| span(p, m).map(|(s, e, _)| (m, s, e))).collect();
     let mut created = Vec::new();
-    for m in members {
-        let Some((start, end, _)) = span(p, m) else { continue };
-        if t <= start || t >= end {
-            continue;
+    let mut cuts: Vec<Vec<(Time, Id, Option<Id>)>> = vec![Vec::new(); members.len()];
+    for t in times.into_iter().rev() {
+        let group = (members.len() > 1).then(|| p.new_id());
+        for ((_, start, end), cuts) in members.iter().zip(&mut cuts) {
+            if t > *start && t < *end {
+                let part = p.new_id();
+                created.push(part);
+                cuts.push((t, part, group));
+            }
         }
-        let right_id = p.new_id();
-        let local = t - start;
-        if let Some(e) = video_event_mut(p, m) {
-            let mut right = e.clone();
-            right.id = right_id;
-            right.start = t;
-            right.length = e.end() - t;
-            right.take_offset = Time::from_seconds(e.source_seconds(local));
-            right.fade_in = Fade::NONE;
-            right.fade_in_transition = None;
-            right.transition = None;
-            right.transition_keys.clear();
-            right.group = new_group.or(e.group);
-            if let Some(v) = &e.velocity {
-                let (a, b) = v.split_at(local);
-                e.velocity = Some(a);
-                right.velocity = Some(b);
+    }
+    for ((m, ..), cuts) in members.into_iter().zip(cuts) {
+        let Some(loc) = locate(p, m).filter(|_| !cuts.is_empty()) else { continue };
+        // From the end: what is left of the event is cut again.
+        match loc.kind {
+            Kind::Video => {
+                let track = &mut p.video_tracks[loc.track];
+                let parts: Vec<VideoEvent> = cuts.into_iter().map(|(t, id, group)| split_video(&mut track.events[loc.index], t, id, group)).collect();
+                track.events.extend(parts);
+                track.sort();
             }
-            if let Some(pc) = &e.pan_crop {
-                let (a, b) = pc.split_at(local);
-                e.pan_crop = Some(a);
-                right.pan_crop = Some(b);
+            Kind::Audio => {
+                let track = &mut p.audio_tracks[loc.track];
+                let parts: Vec<AudioEvent> = cuts.into_iter().map(|(t, id, group)| split_audio(&mut track.events[loc.index], t, id, group)).collect();
+                track.events.extend(parts);
+                track.sort();
             }
-            let (l, r) = split_params(&e.fx, local);
-            e.fx = l;
-            right.fx = r;
-            (e.opacity, right.opacity) = e.opacity.split_at(local);
-            if let Some(g) = &e.grade {
-                let (l, r) = g.split_at(local);
-                e.grade = Some(l);
-                right.grade = Some(r);
-            }
-            e.length = local;
-            e.fade_out = Fade::NONE;
-            e.fade_out_transition = None;
-            let track = p.video_tracks.iter_mut().find(|tr| tr.events.iter().any(|x| x.id == m)).expect("track");
-            track.add(right);
-        } else if let Some(e) = audio_event_mut(p, m) {
-            let mut right = e.clone();
-            right.id = right_id;
-            right.start = t;
-            right.length = e.end() - t;
-            right.take_offset = e.source_time(local);
-            if let Some(v) = &e.velocity {
-                let (a, b) = v.split_at(local);
-                e.velocity = Some(a);
-                right.velocity = Some(b);
-            }
-            right.fade_in = Fade::NONE;
-            right.group = new_group.or(e.group);
-            let (l, r) = split_params(&e.fx, local);
-            e.fx = l;
-            right.fx = r;
-            e.length = local;
-            e.fade_out = Fade::NONE;
-            let track = p.audio_tracks.iter_mut().find(|tr| tr.events.iter().any(|x| x.id == m)).expect("track");
-            track.add(right);
         }
-        created.push(right_id);
     }
     created
 }
 
+/// `e` ends at `t`; what followed is the new event `id`, in the group `group`.
+fn split_video(e: &mut VideoEvent, t: Time, id: Id, group: Option<Id>) -> VideoEvent {
+    let local = t - e.start;
+    let mut right = e.clone();
+    (right.id, right.group) = (id, group);
+    right.start = t;
+    right.length = e.end() - t;
+    right.take_offset = Time::from_seconds(e.source_seconds(local));
+    right.fade_in = Fade::NONE;
+    right.fade_in_transition = None;
+    right.transition = None;
+    right.transition_keys.clear();
+    if let Some(v) = &e.velocity {
+        let (a, b) = v.split_at(local);
+        e.velocity = Some(a);
+        right.velocity = Some(b);
+    }
+    if let Some(pc) = &e.pan_crop {
+        let (a, b) = pc.split_at(local);
+        e.pan_crop = Some(a);
+        right.pan_crop = Some(b);
+    }
+    (e.fx, right.fx) = split_params(&e.fx, local);
+    (e.opacity, right.opacity) = e.opacity.split_at(local);
+    if let Some(g) = &e.grade {
+        let (l, r) = g.split_at(local);
+        e.grade = Some(l);
+        right.grade = Some(r);
+    }
+    e.length = local;
+    e.fade_out = Fade::NONE;
+    e.fade_out_transition = None;
+    right
+}
+
+/// [`split_video`] for a sound.
+fn split_audio(e: &mut AudioEvent, t: Time, id: Id, group: Option<Id>) -> AudioEvent {
+    let local = t - e.start;
+    let mut right = e.clone();
+    (right.id, right.group) = (id, group);
+    right.start = t;
+    right.length = e.end() - t;
+    right.take_offset = e.source_time(local);
+    if let Some(v) = &e.velocity {
+        let (a, b) = v.split_at(local);
+        e.velocity = Some(a);
+        right.velocity = Some(b);
+    }
+    if let Some(v) = &e.volume {
+        let (a, b) = v.split_at(local);
+        e.volume = Some(a);
+        right.volume = Some(b);
+    }
+    right.fade_in = Fade::NONE;
+    (e.fx, right.fx) = split_params(&e.fx, local);
+    e.length = local;
+    e.fade_out = Fade::NONE;
+    right
+}
+
 /// Moves the event (and its group) by `dt`, without going before 0.
 pub fn move_by(p: &mut Project, ids: &[Id], dt: Time) {
-    let mut all: Vec<Id> = ids.iter().flat_map(|id| with_group(p, *id)).collect();
-    all.sort();
-    all.dedup();
-    let earliest = all.iter().filter_map(|id| span(p, *id)).map(|s| s.0).min().unwrap_or(Time::ZERO);
-    let dt = if earliest + dt < Time::ZERO { Time::ZERO - earliest } else { dt };
-    for id in all {
-        if let Some(e) = video_event_mut(p, id) {
-            e.start += dt;
-        } else if let Some(e) = audio_event_mut(p, id) {
-            e.start += dt;
-        }
-    }
+    let all = with_groups(p, ids);
+    let video = p.video_tracks.iter_mut().flat_map(|t| &mut t.events).map(|e| (e.id, &mut e.start));
+    let audio = p.audio_tracks.iter_mut().flat_map(|t| &mut t.events).map(|e| (e.id, &mut e.start));
+    let starts: Vec<&mut Time> = video.chain(audio).filter(|(id, _)| all.contains(id)).map(|(_, start)| start).collect();
+    let earliest = starts.iter().map(|s| **s).min().unwrap_or(Time::ZERO);
+    let dt = dt.max(Time::ZERO - earliest);
+    starts.into_iter().for_each(|s| *s += dt);
     resort(p);
 }
 
@@ -212,6 +334,61 @@ pub fn move_to_track(p: &mut Project, id: Id, track: usize) {
             p.audio_tracks[track].add(e);
         }
         _ => {}
+    }
+}
+
+/// Moves the events of type `kind` among `ids` by `by` tracks, all together: those on several
+/// tracks stay as far apart. Where there is no track, one is made: after the last one, and for
+/// videos above the first one too. `name`: what the nth track is called.
+pub fn move_tracks(p: &mut Project, ids: &[Id], kind: Kind, by: i64, name: &dyn Fn(usize) -> String) {
+    let ids: HashSet<Id> = ids.iter().copied().collect();
+    let on: Vec<bool> = match kind {
+        Kind::Video => p.video_tracks.iter().map(|t| t.events.iter().any(|e| ids.contains(&e.id))).collect(),
+        Kind::Audio => p.audio_tracks.iter().map(|t| t.events.iter().any(|e| ids.contains(&e.id))).collect(),
+    };
+    let (Some(first), Some(last)) = (on.iter().position(|on| *on), on.iter().rposition(|on| *on)) else { return };
+    let (first, last) = (first as i64, last as i64);
+    let mut by = by;
+    if kind == Kind::Audio {
+        // Above the first sounds are the pictures.
+        by = by.max(-first);
+    }
+    let above = (-(first + by)).max(0);
+    for _ in 0..above {
+        let track = VideoTrack::new(p.new_id(), &name(p.video_tracks.len() + 1));
+        p.video_tracks.insert(0, track);
+    }
+    let count = |p: &Project| if kind == Kind::Video { p.video_tracks.len() } else { p.audio_tracks.len() } as i64;
+    while count(p) <= last + by + above {
+        let name = name(count(p) as usize + 1);
+        match kind {
+            Kind::Video => {
+                p.add_video_track(&name);
+            }
+            Kind::Audio => {
+                p.add_audio_track(&name);
+            }
+        }
+    }
+    match kind {
+        Kind::Video => shift_tracks(p.video_tracks.iter_mut().map(|t| &mut t.events).collect(), by, |e| ids.contains(&e.id), |e| e.start),
+        Kind::Audio => shift_tracks(p.audio_tracks.iter_mut().map(|t| &mut t.events).collect(), by, |e| ids.contains(&e.id), |e| e.start),
+    }
+}
+
+/// The events that `moves` go `by` tracks further.
+fn shift_tracks<E>(mut tracks: Vec<&mut Vec<E>>, by: i64, moves: impl Fn(&E) -> bool, start: impl Fn(&E) -> Time) {
+    let mut moved: Vec<(usize, E)> = Vec::new();
+    for (i, events) in tracks.iter_mut().enumerate() {
+        let (gone, kept): (Vec<E>, Vec<E>) = std::mem::take(*events).into_iter().partition(&moves);
+        **events = kept;
+        moved.extend(gone.into_iter().map(|e| ((i as i64 + by) as usize, e)));
+    }
+    for (i, e) in moved {
+        tracks[i].push(e);
+    }
+    for events in tracks {
+        events.sort_by_key(&start);
     }
 }
 
@@ -245,6 +422,7 @@ fn trim_start_one(p: &mut Project, m: Id, new_start: Time, min_len: Time) {
     } else if let Some(e) = audio_event_mut(p, m) {
         e.take_offset = e.source_time(dt);
         e.velocity = e.velocity.as_ref().map(|v| v.shifted(Time::ZERO - dt));
+        e.volume = e.volume.as_ref().map(|v| v.shifted(Time::ZERO - dt));
         shift_params(&mut e.fx, Time::ZERO - dt);
         e.start = new_start;
         e.length = end - new_start;
@@ -533,14 +711,18 @@ pub fn stretch(p: &mut Project, id: Id, left: bool, edge: Time, min_len: Time) {
     let Some((s0, e0, _)) = span(p, id) else { return };
     let new = if left { e0 - edge.max(Time::ZERO).min(e0 - min_len) } else { (edge - s0).max(min_len) };
     let members = with_group(p, id);
-    let mut f = new.seconds() / (e0 - s0).seconds();
+    // The group scales around the edge that stays: as far as the rate of each member goes, none
+    // before zero, nor shorter than `min_len` (one that was already does not shrink).
+    let pivot = if left { e0 } else { s0 };
+    let (mut least, mut most) = (0.0f64, f64::INFINITY);
     for m in &members {
-        if let Some(r) = rate_of(p, *m) {
-            f = f.clamp(r / MAX_RATE, r / MIN_RATE);
+        let (Some(r), Some((s, e, _))) = (rate_of(p, *m), span(p, *m)) else { continue };
+        (least, most) = (least.max(r / MAX_RATE).max(min_len.seconds() / (e - s).seconds()), most.min(r / MIN_RATE));
+        if s < pivot {
+            most = most.min(pivot.seconds() / (pivot - s).seconds());
         }
     }
-    // The group scales around the edge that stays.
-    let pivot = if left { e0 } else { s0 };
+    let f = (new.seconds() / (e0 - s0).seconds()).max(least.min(1.0)).min(most.max(1.0));
     for m in members {
         let Some((s, e, _)) = span(p, m) else { continue };
         let (start, length) = (pivot + (s - pivot).scale(f), Time::from_seconds((e - s).seconds() * f));
@@ -560,6 +742,7 @@ pub fn stretch(p: &mut Project, id: Id, left: bool, edge: Time, min_len: Time) {
         } else if let Some(ev) = audio_event_mut(p, m) {
             (ev.start, ev.length, ev.playback_rate) = (start, length, ev.playback_rate / f);
             ev.velocity = ev.velocity.as_ref().map(|v| v.stretched(f));
+            ev.volume = ev.volume.as_ref().map(|v| v.stretched(f));
         }
     }
     resort(p);
@@ -635,21 +818,24 @@ pub fn slip(p: &mut Project, rt: &Runtime, id: Id, dt: Time) -> Time {
 pub fn slip_trim(p: &mut Project, rt: &Runtime, id: Id, left: bool, t: Time, min_len: Time) -> Time {
     let Some((s0, e0, _)) = span(p, id) else { return Time::ZERO };
     let members = with_group(p, id);
-    let mut d = if left { t.max(Time::ZERO).min(e0 - min_len) - s0 } else { t.max(s0 + min_len) - e0 }.seconds();
+    // How far each way every member lets the edge go: a clip already shorter than `min_len` stays as
+    // it is, without pushing the others.
+    let (mut lo, mut hi) = (f64::NEG_INFINITY, f64::INFINITY);
     for m in &members {
         let (Some(tk), Some((s, e, _))) = (take_of(p, *m), span(p, *m)) else { continue };
         let len = (e - s).seconds();
         if left {
             // The start keeps its frame: extending it lengthens what the end consumes.
-            d = d.min(len - min_len.seconds()).max(-s.seconds());
+            (lo, hi) = (lo.max(-s.seconds()), hi.min(len - min_len.seconds()));
             if let (false, Some(dur)) = (tk.loops, rt.duration(tk.media)) {
-                d = d.max(-((dur.seconds() - tk.offset - tk.used) / tk.rate).max(0.0));
+                lo = lo.max(-((dur.seconds() - tk.offset - tk.used) / tk.rate).max(0.0));
             }
         } else {
             // The end keeps its frame: the offset goes down by `d × rate`.
-            d = d.max(min_len.seconds() - len).min((tk.offset / tk.rate).max(0.0));
+            (lo, hi) = (lo.max(min_len.seconds() - len), hi.min(tk.offset / tk.rate));
         }
     }
+    let d = (t - if left { s0 } else { e0 }).seconds().max(lo.min(0.0)).min(hi.max(0.0));
     for m in members {
         let (Some(tk), Some((s, e, _))) = (take_of(p, m), span(p, m)) else { continue };
         let dt = Time::from_seconds(d);
@@ -907,6 +1093,7 @@ pub fn remove_keys<T: rveg_core::Lerp>(env: &mut Envelope<T>, indices: &[usize])
 }
 
 pub fn delete(p: &mut Project, ids: &[Id]) {
+    let ids: HashSet<Id> = ids.iter().copied().collect();
     for t in &mut p.video_tracks {
         t.events.retain(|e| !ids.contains(&e.id));
     }
@@ -1229,20 +1416,20 @@ pub fn trim_start_ripple(p: &mut Project, id: Id, new_start: Time, min_len: Time
 /// Move; when rippling, what follows the moved events on their tracks (or everywhere)
 /// goes with them.
 pub fn move_ripple(p: &mut Project, ids: &[Id], dt: Time, mode: Ripple) {
-    let mut all: Vec<Id> = ids.iter().flat_map(|id| with_group(p, *id)).collect();
-    all.sort();
-    all.dedup();
-    let Some(s0) = all.iter().filter_map(|id| span(p, *id)).map(|s| s.0).min() else { return };
-    move_by(p, ids, dt);
     if !mode.is_on() {
+        move_by(p, ids, dt);
         return;
     }
-    let Some(s1) = all.iter().filter_map(|id| span(p, *id)).map(|s| s.0).min() else { return };
+    let all = with_groups(p, ids);
+    let first = |p: &Project| earliest(p, |_, _, _, id| all.contains(&id));
+    let Some(s0) = first(p) else { return };
+    move_by(p, ids, dt);
+    let Some(s1) = first(p) else { return };
     let dt = s1 - s0;
     if dt == Time::ZERO {
         return;
     }
-    let tracks = tracks_of(p, &all);
+    let tracks = tracks_of(p, &all.iter().copied().collect::<Vec<_>>());
     let pick = |k: Kind, t: usize, s: Time, id: Id| !all.contains(&id) && in_scope(mode, &tracks, k, t) && s >= s0;
     let dt = earliest(p, pick).map_or(dt, |first| dt.max(Time::ZERO - first));
     shift_events(p, dt, pick);
@@ -1813,6 +2000,18 @@ mod tests {
         slip_trim(&mut p, &rt, v, false, s(20.0), s(0.1));
         let e = video_event(&p, v).unwrap();
         assert_eq!((e.end(), e.take_offset), (s(8.0), Time::ZERO));
+        // With a clip shorter than the least length in its group: nobody goes before zero.
+        let short = place_media(&mut p, &rt, clock, s(20.0), 0, 0)[0];
+        video_event_mut(&mut p, short).unwrap().length = s(0.05);
+        for (id, start) in [(v, Time::ZERO), (short, s(20.0))] {
+            let e = video_event_mut(&mut p, id).unwrap();
+            (e.start, e.group) = (start, Some(Id(77)));
+        }
+        for (id, left, t) in [(v, true, s(1.0)), (short, true, s(20.02)), (v, false, s(2.0))] {
+            slip_trim(&mut p, &rt, id, left, t, s(0.1));
+            let (a, b) = (video_event(&p, v).unwrap(), video_event(&p, short).unwrap());
+            assert_eq!((a.start, b.start, b.length), (Time::ZERO, s(20.0), s(0.05)));
+        }
     }
 
     #[test]
@@ -2074,6 +2273,62 @@ mod tests {
     }
 
     #[test]
+    fn a_volume_envelope_stays_on_its_sound() {
+        let (mut p, rt, _, tone) = project();
+        let id = place_media(&mut p, &rt, tone, s(0.0), 0, 0)[0];
+        let points = Envelope::from_keys([(1.0, 0.0), (2.0, -12.0), (5.0, -12.0), (6.0, 3.0)].map(|(t, v)| Keyframe::at(t, v, Curve::Smooth)));
+        let e = audio_event_mut(&mut p, id).unwrap();
+        (e.length, e.gain_db) = (s(8.0), -6.0);
+        assert_eq!((e.volume_at(s(3.0)), e.volume_mut().is_constant(), e.volume_at(s(3.0))), (-6.0, true, -6.0), "its envelope starts from its gain");
+        e.volume = Some(points.clone());
+        let heard = |p: &Project, t: f64| p.audio_tracks[0].events.iter().find(|e| s(t) >= e.start && s(t) < e.end()).map(|e| e.volume_at(s(t) - e.start)).unwrap();
+        let before: Vec<f32> = (0..80).map(|k| heard(&p, k as f64 * 0.1)).collect();
+        // Trimmed, then cut in the middle of a slope: every instant is as loud as it was.
+        trim_start(&mut p, id, s(0.7), s(0.04));
+        trim_end(&mut p, id, s(7.5), s(0.04));
+        split(&mut p, id, s(5.4));
+        for (k, before) in before.iter().enumerate().take(75).skip(7) {
+            assert!((heard(&p, k as f64 * 0.1) - before).abs() < 1e-4, "{k}");
+        }
+        // Slower, the points go with what they were on.
+        let mut slow = p.clone();
+        stretch_end(&mut slow, id, s(0.7) + (s(5.4) - s(0.7)).scale(2.0), s(0.04));
+        let slowed = audio_event(&slow, id).unwrap();
+        assert!((slowed.volume_at((s(2.0) - s(0.7)).scale(2.0)) + 12.0).abs() < 1e-3);
+        // Louder all along, within the limits; one volume again.
+        let e = audio_event_mut(&mut p, id).unwrap();
+        e.louder(20.0, -96.0..=12.0);
+        assert_eq!((e.volume_at(s(2.0)), e.volume_at(s(0.0))), (8.0, 12.0));
+        e.set_gain(-3.0);
+        assert!(e.volume.is_none() && e.volume_at(s(2.0)) == -3.0);
+        assert!(p.validate().is_ok());
+    }
+
+    #[test]
+    fn a_clip_dragged_past_the_tracks_makes_one() {
+        let (mut p, rt, clock, tone) = project();
+        let sound = place_media(&mut p, &rt, tone, s(0.0), 0, 0)[0];
+        let (low, high) = (place_media(&mut p, &rt, clock, s(0.0), 0, 0)[0], place_media(&mut p, &rt, clock, s(0.0), 1, 0)[0]);
+        let name = |n: usize| format!("Track {n}");
+        let at = |p: &Project, id: Id| locate(p, id).map(|l| l.track).unwrap();
+        let sizes = |p: &Project| (p.video_tracks.len(), p.audio_tracks.len());
+        assert_eq!(sizes(&p), (2, 1));
+        // A sound below the last one: a new track, under its name. Above the first: it stays.
+        move_tracks(&mut p, &[sound, low], Kind::Audio, 1, &name);
+        assert_eq!((at(&p, sound), at(&p, low), sizes(&p), p.audio_tracks[1].name.as_str()), (1, 0, (2, 2), "Track 2"));
+        move_tracks(&mut p, &[sound], Kind::Audio, -5, &name);
+        assert_eq!((at(&p, sound), sizes(&p)), (0, (2, 2)));
+        // Two pictures on two tracks stay one above the other, up and down.
+        let first = p.video_tracks[0].id;
+        move_tracks(&mut p, &[low, high], Kind::Video, -1, &name);
+        assert_eq!((at(&p, low), at(&p, high), sizes(&p)), (0, 1, (3, 2)));
+        assert_eq!(p.video_tracks[1].id, first, "the new one is above");
+        move_tracks(&mut p, &[low, high], Kind::Video, 2, &name);
+        assert_eq!((at(&p, low), at(&p, high), sizes(&p)), (2, 3, (4, 2)));
+        assert!(p.validate().is_ok());
+    }
+
+    #[test]
     fn velocity_points_keep_their_spacing() {
         let frame = s(1.0 / 30.0);
         let curve = |points: &[(f64, f64)]| Envelope::from_keys(points.iter().map(|(t, v)| Keyframe::at(*t, *v, Curve::Smooth)));
@@ -2170,6 +2425,37 @@ mod tests {
         // And a new one comes back from its file as it was.
         let new = audio_event(&p, a).unwrap();
         assert_eq!(&serde_json::from_str::<AudioEvent>(&serde_json::to_string(new).unwrap()).unwrap(), new);
+    }
+
+    #[test]
+    fn a_group_stretches_as_far_as_each_of_its_clips_can() {
+        let (mut p, rt, clock, _) = project();
+        let [long, short, before] = [10.0, 12.0, 1.0].map(|t| place_media(&mut p, &rt, clock, s(t), 0, 0)[0]);
+        for (id, length) in [(long, 5.0), (short, 0.2), (before, 2.0)] {
+            let e = video_event_mut(&mut p, id).unwrap();
+            (e.length, e.group) = (s(length), Some(Id(77)));
+        }
+        // To a tenth: the short clip would be shorter than a frame.
+        let mut small = p.clone();
+        stretch(&mut small, long, false, s(10.5), s(0.04));
+        assert_eq!([long, short].map(|id| video_event(&small, id).unwrap().length), [s(1.0), s(0.04)]);
+        // Twice as long from the end: the first clip stops at zero, and the others with it.
+        stretch(&mut p, long, true, s(5.0), s(0.04));
+        let of = |id| video_event(&p, id).unwrap();
+        assert_eq!((of(before).start, of(long).end()), (Time::ZERO, s(15.0)));
+        assert!((of(before).length.seconds() / 2.0 - of(long).length.seconds() / 5.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_clip_alone_in_its_group_is_cut_in_two_clips() {
+        let (mut p, rt, clock, _) = project();
+        let id = place_media(&mut p, &rt, clock, s(2.0), 0, 0)[0];
+        video_event_mut(&mut p, id).unwrap().group = Some(Id(77));
+        let parts = split_all(&mut p, id, &[s(3.0), s(4.0), s(3.0), s(1.0), s(30.0)]);
+        let starts: Vec<Time> = parts.iter().map(|id| video_event(&p, *id).unwrap().start).collect();
+        assert_eq!(starts, [s(4.0), s(3.0)]);
+        move_by(&mut p, &parts[..1], s(5.0));
+        assert_eq!([id, parts[1]].map(|id| video_event(&p, id).unwrap().start), [s(2.0), s(3.0)]);
     }
 
     #[test]

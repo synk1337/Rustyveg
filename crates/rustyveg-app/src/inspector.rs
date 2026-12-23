@@ -1290,10 +1290,33 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         theme::name(ui, tr!("Length"));
         ui.label(rate.timecode(e.length));
         ui.end_row();
-        theme::name(ui, tr!("Gain"));
-        if ui.add(egui::Slider::new(&mut e.gain_db, -60.0..=24.0).suffix(" dB")).changed() {
-            changed = Some(n_("Gain"));
+        // With points, the volume at the cursor: changing it makes one there.
+        theme::name(ui, tr!("Volume"));
+        let mut db = e.volume_at(local);
+        if ui.add(egui::Slider::new(&mut db, -60.0..=crate::timeline::LOUDEST_CLIP).suffix(" dB")).changed() {
+            match &mut e.volume {
+                Some(v) => set_at(v, local, half_frame(rate), db),
+                None => e.gain_db = db,
+            }
+            changed = Some(n_("Clip volume"));
         }
+        ui.end_row();
+        theme::name(ui, "");
+        ui.horizontal(|ui| match e.volume.as_ref().map(|v| v.keys().len()) {
+            Some(n) => {
+                ui.label(theme::note(trn!("{n} point", "{n} points", n)));
+                if theme::tool(ui, icons::TRASH, tr!("Remove volume envelope")).clicked() {
+                    e.set_gain(e.volume_at(local));
+                    changed = Some(n_("Clip volume"));
+                }
+            }
+            None => {
+                if ui.button(icons::with(icons::KEY, tr!("Volume envelope"))).on_hover_text(tr!("Points along the clip, each with its volume: double-click the line to add some, drag them")).clicked() {
+                    e.volume_mut();
+                    changed = Some(n_("Clip volume"));
+                }
+            }
+        });
         ui.end_row();
         // The sound of a sound effect has a pitch of its own, further down.
         if (!has_pitch || e.semitones != 0.0) && crate::pitch::rows(ui, e) {
@@ -1306,7 +1329,6 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     });
     let (media, stream, fx) = (e.media, e.stream, e.fx.clone());
     let effect = rveg_engine::sounds::is_effect(&st.doc.project, &st.rt, media);
-    let generated = st.doc.project.media_item(media).is_some_and(|m| matches!(m.source, MediaSource::AudioGenerator { .. }));
     let sound = if effect { sound_section(ui, st, id, media) } else { None };
 
     // ---- Velocity ----
@@ -1315,7 +1337,8 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let mut select = None;
     let mut chosen = None;
     let (mut ramp, mut own) = (None, None);
-    if theme::fold(ui, "velocity", &icons::with(icons::SPEED, tr!("Velocity")), points.as_deref(), !generated) {
+    // Rarely changed on a sound: closed, unless it has a curve of its own.
+    if theme::fold(ui, "sound speed", &icons::with(icons::SPEED, tr!("Speed (velocity)")), points.as_deref(), points.is_some()) {
         grid(ui, "audio_speed", |ui| {
             if follows.is_none() {
                 theme::name(ui, tr!("Playback rate"));

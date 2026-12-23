@@ -90,7 +90,7 @@ fn damage(whole: &[u8], how: usize, seed: &mut u64) -> Vec<u8> {
     let n = whole.len();
     let mut data = whole.to_vec();
     match how {
-        0 => data.truncate(0),
+        0 => data.clear(),
         1 => data.truncate(n / 20),
         2 => data.truncate(n / 2),
         3 => data.truncate(n * 95 / 100),

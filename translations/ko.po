@@ -562,6 +562,10 @@ msgstr "이 효과들이 모두 이 순서와 설정 그대로 비디오 효과 
 msgid "All these effects, in this order and with these settings, join your presets in the Audio FX library"
 msgstr "이 효과들이 모두 이 순서와 설정 그대로 오디오 효과 라이브러리의 내 프리셋에 추가됩니다"
 
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "All those of a clip, on another one: at the same times from its start. Otherwise, the first one at the cursor."
+msgstr "한 클립의 전체를 다른 클립에: 시작부터 같은 시점. 그 외에는 첫 번째가 커서 위치에."
+
 #: crates/rveg-engine/src/edit.rs
 msgid "All tracks and markers"
 msgstr "모든 트랙과 마커"
@@ -1842,6 +1846,10 @@ msgid "Clip stabilized: {n} frame analyzed in {secs} s, zoom {zoom} %."
 msgid_plural "Clip stabilized: {n} frames analyzed in {secs} s, zoom {zoom} %."
 msgstr[0] "흔들림 보정 완료: {n}프레임을 {secs}초 만에 분석, 줌 {zoom}%."
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Clip volume"
+msgstr "클립 볼륨"
+
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Clipping (above 0 dB): click to clear"
 msgstr "클리핑 (0 dB 초과): 클릭하여 지우기"
@@ -2194,6 +2202,10 @@ msgstr "이 효과들을 설정과 함께 복사해 다른 클립, 트랙 또는
 msgid "Copy"
 msgstr "복사"
 
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Copy all the keyframes"
+msgstr "모든 키프레임 복사"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Copy color grade"
 msgstr "컬러 그레이딩 복사"
@@ -2210,9 +2222,18 @@ msgstr "프레임 복사"
 msgid "Copy the selected events"
 msgstr "선택한 이벤트 복사"
 
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Copy the selected keyframes (Ctrl+C), or all of them if none is selected"
+msgstr "선택한 키프레임 복사 (Ctrl+C), 선택한 것이 없으면 모두"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Copy the speed curve"
 msgstr "속도 곡선 복사"
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Copy the {n} selected keyframe"
+msgid_plural "Copy the {n} selected keyframes"
+msgstr[0] "선택한 키프레임 {n}개 복사"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Copy this effect"
@@ -2221,6 +2242,10 @@ msgstr "이 효과 복사"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Copy this grade"
 msgstr "이 그레이딩 복사"
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Copy this keyframe"
+msgstr "이 키프레임 복사"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
 msgid "Copy transition"
@@ -2928,6 +2953,10 @@ msgstr "아래로"
 msgid "Draft (¼)"
 msgstr "초안 (¼)"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Drag a clip past the last track: a new track; a video above the first one: the same"
+msgstr "클립을 마지막 트랙 아래로 드래그: 새 트랙, 비디오를 첫 트랙 위로: 마찬가지"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Drag a rectangle to select events across tracks; right-click while dragging: rectangle, time range on all tracks, or whole tracks · Ctrl adds · drag a selected event to move the selection."
 msgstr "사각형을 드래그하여 여러 트랙의 이벤트를 선택합니다. 드래그 중 우클릭: 사각형, 모든 트랙의 시간 범위, 트랙 전체 · Ctrl은 추가 · 선택한 이벤트를 드래그하면 선택 항목이 이동합니다."
@@ -3011,6 +3040,10 @@ msgstr "드래그: 스크롤 · 더블클릭: 프로젝트 전체"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Drag: shift the color (Ctrl: fine adjustment) · double-click: center"
 msgstr "드래그: 색 이동 (Ctrl: 미세 조정) · 더블클릭: 중앙"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Drag: this part, up / down (Ctrl: all of it) · double-click: add point"
+msgstr "드래그: 이 구간 위 / 아래 (Ctrl: 선 전체) · 더블클릭: 포인트 추가"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drag: up / down · double-click: add point"
@@ -4186,7 +4219,7 @@ msgstr "GPU 오류, CPU로 렌더링합니다: {error}"
 msgid "GPU unavailable: {error}"
 msgstr "GPU를 사용할 수 없습니다: {error}"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/inspector.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/fx.rs
 msgid "Gain"
 msgstr "게인"
 
@@ -5007,6 +5040,10 @@ msgstr "미디어 삽입"
 msgid "Insert velocity envelope"
 msgstr "속도 엔벨로프 삽입"
 
+#: crates/rustyveg-app/src/timeline/volume.rs
+msgid "Insert volume envelope"
+msgstr "볼륨 엔벨로프 삽입"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Inserted at {time}: what follows moved later"
 msgstr "{time}에 삽입함: 뒤쪽이 밀려났습니다"
@@ -5270,6 +5307,15 @@ msgstr "키프레임 {time} — 드래그하여 이동, 우클릭하여 커브 �
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/fx_keys.rs
 msgid "Keyframes"
 msgstr "키프레임"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Keyframes of Pan/Crop and effects: select them, Ctrl+C, then Ctrl+V on another clip"
+msgstr "Pan/Crop과 효과의 키프레임: 선택하고 Ctrl+C, 다른 클립에서 Ctrl+V"
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "Keyframes pasted on {n} clip, at the same times from its start"
+msgid_plural "Keyframes pasted on {n} clips, at the same times from their start"
+msgstr[0] "클립 {n}개에 키프레임을 붙여넣음 (시작부터 같은 시점)"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Keying"
@@ -6287,6 +6333,10 @@ msgstr "움직임 “{name}”을(를) “내 움직임”에 저장했습니다
 msgid "Move: drag the event (Shift: without snapping), also to another track"
 msgstr "이동: 이벤트를 드래그 (Shift: 스냅 없이), 다른 트랙으로도 가능"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Moved by {time}"
+msgstr "이동: {time}"
+
 #: crates/rveg-video/src/title.rs
 msgid "Movement amount"
 msgstr "움직임 크기"
@@ -6438,6 +6488,10 @@ msgstr "새 프로젝트: 미디어를 가져오세요 (Ctrl+I 또는 파일 탐
 #: crates/rustyveg-app/src/app.rs
 msgid "New project: import media or add a generator (left panel)"
 msgstr "새 프로젝트: 미디어를 가져오거나 생성기를 추가하세요 (왼쪽 패널)"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "New track"
+msgstr "새 트랙"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "New version of Rustyveg"
@@ -6963,6 +7017,10 @@ msgstr "한쪽, 그다음 반대쪽"
 msgid "One step closer on each beat, then back after four"
 msgstr "박마다 한 단계씩 다가가고 네 박 뒤 복귀"
 
+#: crates/rustyveg-app/src/timeline/volume.rs
+msgid "One volume for the whole clip: the one at the cursor"
+msgstr "클립 전체에 하나의 볼륨: 커서 위치의 볼륨"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Only solo tracks play (video and audio separately)"
 msgstr "솔로 트랙만 재생됩니다 (비디오와 오디오 따로)"
@@ -7035,6 +7093,11 @@ msgstr "열림: {path}"
 msgid "Opened: {path}  ·  history restored: {n} step, Ctrl+Z to go back"
 msgid_plural "Opened: {path}  ·  history restored: {n} steps, Ctrl+Z to go back"
 msgstr[0] "열림: {path}  ·  작업 내역 복원됨: {n}단계, Ctrl+Z로 되돌리기"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Opened: {path}  ·  its file is damaged: {n} thing put right, check the project before saving it"
+msgid_plural "Opened: {path}  ·  its file is damaged: {n} things put right, check the project before saving it"
+msgstr[0] "열림: {path}  ·  파일이 손상됨: {n}곳을 바로잡았습니다. 저장하기 전에 프로젝트를 확인하세요"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Opening"
@@ -7326,6 +7389,10 @@ msgstr "그레이딩 붙여넣기"
 msgid "Paste insert"
 msgstr "삽입 붙여넣기"
 
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "Paste keyframes"
+msgstr "키프레임 붙여넣기"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Paste on {n} clip"
 msgid_plural "Paste on the {n} clips"
@@ -7339,9 +7406,13 @@ msgstr "Pan/Crop 붙여넣기"
 msgid "Paste the frame"
 msgstr "프레임 붙여넣기"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "Paste the frame here"
-msgstr "여기에 프레임 붙여넣기"
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Paste the keyframes copied (Ctrl+V)"
+msgstr "복사한 키프레임 붙여넣기 (Ctrl+V)"
+
+#: crates/rustyveg-app/src/keys_view.rs
+msgid "Paste the keyframes here"
+msgstr "여기에 키프레임 붙여넣기"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Paste the speed curve"
@@ -7606,6 +7677,10 @@ msgstr "포인트 · {envelope} {value} · {time}"
 #: crates/rveg-video/src/transition.rs
 msgid "Points"
 msgstr "꼭짓점 수"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline/volume.rs
+msgid "Points along the clip, each with its volume: double-click the line to add some, drag them"
+msgstr "클립을 따라 포인트마다 볼륨을 설정: 선을 더블클릭해 추가하고, 드래그해 옮깁니다"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Points placed on hue {hue}°: drag the middle one in the “{curve}” curve."
@@ -8417,6 +8492,10 @@ msgstr "속도 제거"
 msgid "Remove velocity envelope"
 msgstr "속도 엔벨로프 제거"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline/volume.rs
+msgid "Remove volume envelope"
+msgstr "볼륨 엔벨로프 제거"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Remove white"
 msgstr "흰색 제거"
@@ -8894,6 +8973,10 @@ msgstr "처음과 끝 유지"
 msgid "Same first and last pictures"
 msgstr "첫 화면과 마지막 화면 유지"
 
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Same moment: {time}"
+msgstr "같은 시점: {time}"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Same pitch"
 msgstr "음높이 유지"
@@ -9113,6 +9196,10 @@ msgstr "화면 선택"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Select none"
 msgstr "선택 해제"
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "Select the clip these keyframes go to"
+msgstr "이 키프레임을 붙여넣을 클립을 선택하세요"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Select the clips to match (or put the cursor on a clip)."
@@ -9863,6 +9950,10 @@ msgstr "말풍선"
 msgid "Speed"
 msgstr "속도"
 
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+msgid "Speed (velocity)"
+msgstr "속도 (벨로시티)"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Speed curve copied: right-click other clips to paste it"
 msgstr "속도 곡선을 복사했습니다. 다른 클립을 오른쪽 클릭해 붙여넣으세요"
@@ -10583,6 +10674,10 @@ msgstr "설치 프로그램이 준비되고 확인되었습니다. 편집기가 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The key button of a setting animates it: its keyframes show here, on a timeline."
 msgstr "설정의 키 버튼을 누르면 애니메이션이 적용되고, 키프레임이 여기 타임라인에 표시됩니다."
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "The keyframes of a mask stay with it: copy those of the settings"
+msgstr "마스크의 키프레임은 복사할 수 없습니다. 설정의 키프레임을 복사하세요"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The layer corrects the image already corrected by the layer above"
@@ -11768,7 +11863,11 @@ msgstr "볼륨"
 msgid "Volume (dB)"
 msgstr "볼륨 (dB)"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline/volume.rs
+msgid "Volume back to 0 dB"
+msgstr "볼륨을 0 dB로 되돌리기"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Volume envelope"
 msgstr "볼륨 엔벨로프"
 
@@ -11779,6 +11878,10 @@ msgstr "볼륨 엔벨로프\tV"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Volume envelope (opacity for video)"
 msgstr "볼륨 엔벨로프 (비디오는 불투명도)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Volume of a sound: drag up or down the line over it; double-click the line: point"
+msgstr "소리의 볼륨: 위에 있는 선을 위아래로 드래그, 선을 더블클릭: 포인트"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "W"
@@ -12222,6 +12325,10 @@ msgid "audio: {length} s mixed in {seconds} s, peak {peak} dBFS"
 msgstr "오디오: {length}초를 {seconds}초 만에 믹싱, 피크 {peak} dBFS"
 
 #: crates/rustyveg-app/src/app.rs
+msgid "between two points, only that part of the line moves (Ctrl: all of it); Shift: finer"
+msgstr "두 포인트 사이에서는 그 구간만 움직입니다 (Ctrl: 선 전체). Shift: 미세하게"
+
+#: crates/rustyveg-app/src/app.rs
 msgid "blue dots = adjust; double-click in the top strip = remove;"
 msgstr "파란 점 = 조정, 위쪽 띠 더블클릭 = 제거,"
 
@@ -12297,6 +12404,10 @@ msgstr "다운로드 실패"
 msgid "drag a point; right-click = curve, delete, hide"
 msgstr "포인트 드래그, 우클릭 = 커브, 삭제, 숨기기"
 
+#: crates/rveg-media/src/probe.rs
+msgid "empty file"
+msgstr "빈 파일"
+
 #: crates/rveg-media/src/encode.rs
 msgid "encoder already closed"
 msgstr "인코더가 이미 닫혔습니다"
@@ -12337,6 +12448,10 @@ msgstr "{expected} 대신 {got} 크기의 프레임"
 msgid "free account"
 msgstr "무료 계정"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "from a track to another, a clip holds on to the moment it was at: move further aside, or Shift, to let go"
+msgstr "다른 트랙으로 옮길 때 클립은 원래 시점에 붙어 있습니다. 더 옆으로 옮기거나 Shift를 누르면 떨어집니다"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "grade.cube"
 msgstr "그레이딩.cube"
@@ -12368,6 +12483,10 @@ msgstr "색조 {hue}° → ×{gain}"
 #: crates/rveg-engine/src/model.rs
 msgid "identifier {id} duplicated or out of range"
 msgstr "식별자 {id}가 중복되었거나 범위를 벗어났습니다"
+
+#: crates/rveg-media/src/probe.rs
+msgid "incomplete file: its recording or its copy never finished"
+msgstr "불완전한 파일: 녹화 또는 복사가 끝나지 않았습니다"
 
 #: crates/rveg-audio/src/wav.rs
 msgid "inconsistent format: {channels} channels at {rate} Hz"
@@ -12813,10 +12932,6 @@ msgid "{arg} expects a time in seconds (e.g. 2.5)"
 msgstr "{arg}에는 초 단위 시간을 지정하세요 (예: 2.5)"
 
 #: crates/rveg-engine/src/model.rs
-msgid "{at}: entirely covered by the previous event"
-msgstr "{at}: 이전 이벤트에 완전히 가려짐"
-
-#: crates/rveg-engine/src/model.rs
 msgid "{at}: events out of order"
 msgstr "{at}: 이벤트 순서가 맞지 않음"
 
@@ -12827,10 +12942,6 @@ msgstr "{at}: 잘못된 재생 속도 ({rate})"
 #: crates/rveg-engine/src/model.rs
 msgid "{at}: media {media} not found"
 msgstr "{at}: 미디어 {media}을(를) 찾을 수 없음"
-
-#: crates/rveg-engine/src/model.rs
-msgid "{at}: more than two events overlap"
-msgstr "{at}: 이벤트가 세 개 이상 겹침"
 
 #: crates/rveg-engine/src/model.rs
 msgid "{at}: zero or negative length"
@@ -13070,6 +13181,26 @@ msgid "{n} keyframe"
 msgid_plural "{n} keyframes"
 msgstr[0] "키프레임 {n}개"
 
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "{n} keyframe copied: select another clip, or move the cursor, and press Ctrl+V"
+msgid_plural "{n} keyframes copied: select another clip, or move the cursor, and press Ctrl+V"
+msgstr[0] "키프레임 {n}개를 복사함: 다른 클립을 선택하거나 커서를 옮기고 Ctrl+V"
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "{n} keyframe pasted"
+msgid_plural "{n} keyframes pasted"
+msgstr[0] "키프레임 {n}개를 붙여넣음"
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "{n} keyframe pasted at the cursor"
+msgid_plural "{n} keyframes pasted from the cursor on"
+msgstr[0] "커서 위치부터 키프레임 {n}개를 붙여넣음"
+
+#: crates/rustyveg-app/src/keys_clip.rs
+msgid "{n} keyframe pasted, at the same time from the start of the clip"
+msgid_plural "{n} keyframes pasted, at the same times from the start of the clip"
+msgstr[0] "키프레임 {n}개를 붙여넣음 (클립 시작부터 같은 시점)"
+
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "{n} keyframe selected"
 msgid_plural "{n} keyframes selected"
@@ -13223,6 +13354,10 @@ msgstr[0] "전환 {n}개를 삭제함: 다시 컷이 됨"
 msgid "{n} waiting"
 msgid_plural "{n} waiting"
 msgstr[0] "{n}개 대기 중"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{path} is damaged: opened as it was at the save before  ·  other copies: File > Autosaves"
+msgstr "{path}이(가) 손상됨: 이전 저장 상태로 열었습니다  ·  다른 사본: 파일 > 자동 저장"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{picture} · {fps} fps · {size} in {secs} s"

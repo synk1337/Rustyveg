@@ -345,6 +345,12 @@ impl App {
             }
 
             // ---- Edit -----------------------------------------------------------------------
+            // The keyframes selected in the Pan/Crop or the Effects panel come first: they are let go
+            // by a click anywhere else.
+            Cmd::Cut if self.copy_keys(ctx) => {
+                let _ = self.pancrop.delete_selected_keys(&mut self.st) || crate::fx_keys::delete_selected(&mut self.st);
+            }
+            Cmd::Copy if self.copy_keys(ctx) => {}
             Cmd::Cut if !self.st.transitions.ids.is_empty() => {
                 self.copy_transition(ctx);
                 let picked = self.st.picked_transitions();
@@ -366,6 +372,10 @@ impl App {
                 self.copy_selection(ctx);
             }
             Cmd::Paste | Cmd::PasteInsert if self.st.transitions.paste => crate::transition_ui::paste(&mut self.st),
+            Cmd::Paste | Cmd::PasteInsert if self.st.keys_clip.paste => {
+                let place = crate::keys_clip::Place::Usual;
+                if self.st.keys_clip.holds(true) { self.pancrop.paste(&mut self.st, place) } else { crate::fx_keys::paste(&mut self.st, place) }
+            }
             Cmd::Paste => self.paste(false),
             Cmd::PasteInsert => self.paste(true),
             Cmd::Undo => self.undo(),
@@ -885,9 +895,15 @@ impl App {
         let n = video.len() + audio.len();
         self.clipboard = Some(EventClip { video, audio, origin });
         self.st.transitions.paste = false;
+        self.st.keys_clip.paste = false;
         claim_clipboard(ctx);
         self.st.status = trn!("{n} event copied: Ctrl+V to paste it at the cursor (on the chosen track)", "{n} events copied: Ctrl+V to paste them at the cursor (on the chosen track)", n);
         true
+    }
+
+    /// Copies the keyframes selected in a panel. `false`: there are none.
+    fn copy_keys(&mut self, ctx: &egui::Context) -> bool {
+        self.pancrop.copy_selected_keys(&mut self.st, ctx) || crate::fx_keys::copy_selected(&mut self.st, ctx)
     }
 
     /// Copies the first of the transitions picked.

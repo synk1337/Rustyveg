@@ -260,10 +260,23 @@ impl AudioRenderer {
             let ctx = AudioContext { sample_rate: sr, time: Time::from_samples(from - ev_start, sr) };
             run_chain(rt, &event.fx, procs, &mut self.clip_buf, &ctx);
         }
+        // A volume that moves is read every `STEP` samples of the clip, whatever the blocks.
+        const STEP: i64 = 64;
         let gain = db_to_gain(event.gain_db);
+        let volume = event.volume.as_ref().map(|v| move |step: i64| db_to_gain(v.value_at(Time::from_samples(step * STEP, sr))));
+        let (mut step, mut ends) = (i64::MIN, (gain, gain));
         for i in 0..len {
-            let local = Time::from_samples(from - ev_start + i as i64, sr);
+            let sample = from - ev_start + i as i64;
+            let local = Time::from_samples(sample, sr);
             let mut g = gain;
+            if let Some(at) = &volume {
+                let now = sample.div_euclid(STEP);
+                if now != step {
+                    ends = (if now == step.wrapping_add(1) { ends.1 } else { at(now) }, at(now + 1));
+                    step = now;
+                }
+                g = ends.0 + (ends.1 - ends.0) * (sample - now * STEP) as f32 / STEP as f32;
+            }
             if local < fade_in_len {
                 g *= fade_in_curve.shape(local.seconds() / fade_in_len.seconds()) as f32;
             }
@@ -413,6 +426,31 @@ mod tests {
         r.render(&p, &rt, s(1.9).to_samples(SR), &mut block);
         let reference = render_audio(&p, &rt, s(1.9), s(1.9) + Time::from_samples(BLOCK as i64, SR));
         assert_eq!(block.channel(0), reference.channel(0));
+    }
+
+    #[test]
+    fn a_clips_volume_follows_its_points_whatever_the_blocks() {
+        let (mut p, tone, _) = project();
+        let id = p.new_id();
+        let mut e = AudioEvent::new(id, tone, s(0.5), s(2.0));
+        // Down to a quarter in half a second, silence at once at 1 s, back at 1.5 s.
+        e.volume = Some(rveg_core::Envelope::from_keys([(0.0, 0.0f32, Curve::Linear), (0.5, -12.0412, Curve::Hold), (1.0, -96.0, Curve::Hold), (1.5, 0.0, Curve::Linear)].map(|(t, v, c)| rveg_core::Keyframe::at(t, v, c))));
+        p.audio_tracks[0].add(e);
+        let rt = Runtime::for_project(&p);
+        let out = render_audio(&p, &rt, Time::ZERO, s(3.0));
+        for (from, to, level) in [(0.5, 0.502, 0.5), (0.749, 0.751, 0.25), (1.1, 1.4, 0.125), (1.51, 1.99, 0.0), (2.01, 2.4, 0.5)] {
+            let heard = peak(&out, 0, from, to);
+            assert!((heard - level).abs() < 0.01, "{from}: {heard}");
+        }
+        // From anywhere, in blocks of any size: the same samples.
+        let mut r = AudioRenderer::new();
+        for (from, size) in [(30_001i64, 777usize), (30_778, 64), (40_000, 1)] {
+            let mut block = AudioBuffer::new(2, size);
+            r.render(&p, &rt, from, &mut block);
+            for i in 0..size {
+                assert!((block.channel(0)[i] - out.channel(0)[from as usize + i]).abs() < 1e-6, "{from} + {i}");
+            }
+        }
     }
 
     #[test]

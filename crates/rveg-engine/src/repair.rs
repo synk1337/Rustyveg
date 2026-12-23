@@ -158,11 +158,16 @@ impl Project {
             r.set(&mut e.playback_rate, rate);
             r.fade(&mut e.fade_in);
             r.fade(&mut e.fade_out);
+            if let Some(v) = &mut e.velocity {
+                r.values(v, speed);
+            }
             if let Some(pc) = &mut e.pan_crop {
+                // Far enough apart, so that editing it afterwards does not make it damage again.
+                let place = |v: f64| if v.abs() > 1e10 { v.clamp(-1e7, 1e7) } else { v };
                 r.values(&mut pc.frame, |mut f| {
                     // A frame of no size shows nothing.
                     (f.width, f.height) = (f.width.clamp(1e-6, 1e9), f.height.clamp(1e-6, 1e9));
-                    (f.center_x, f.center_y) = (f.center_x.clamp(-1e7, 1e7), f.center_y.clamp(-1e7, 1e7));
+                    (f.center_x, f.center_y) = (place(f.center_x), place(f.center_y));
                     f.rotation = f.rotation.clamp(-1e6, 1e6);
                     f
                 });
@@ -178,8 +183,14 @@ impl Project {
             r.set(&mut e.playback_rate, rate);
             r.fade(&mut e.fade_in);
             r.fade(&mut e.fade_out);
+            if let Some(v) = &mut e.velocity {
+                r.values(v, speed);
+            }
             r.set(&mut e.semitones, |v| v.clamp(-MAX_SEMITONES, MAX_SEMITONES));
             r.set(&mut e.gain_db, |v| v.min(LOUD));
+            if let Some(v) = &mut e.volume {
+                r.values(v, |v| v.min(LOUD));
+            }
         }
         for t in &mut self.video_tracks {
             r.values(&mut t.opacity, |v| v.clamp(0.0, 1.0));
@@ -222,6 +233,11 @@ const LOUD: f32 = 60.0;
 
 fn rate(r: f64) -> f64 {
     if r > 0.0 { r.clamp(MIN_RATE, MAX_RATE) } else { 1.0 }
+}
+
+/// The same for the speed at a point of a velocity curve, backwards too.
+fn speed(v: f64) -> f64 {
+    if v.abs() > 1e3 { v.clamp(-MAX_RATE, MAX_RATE) } else { v }
 }
 
 fn settings(r: &mut Repair, s: &mut ProjectSettings) {
@@ -268,6 +284,7 @@ mod tests {
         p.settings.frame_rate = FrameRate { num: 0, den: 0 };
         let e = &mut p.video_tracks[0].events[0];
         (e.start, e.playback_rate, e.media) = (Time::ZERO - Time::from_seconds(3.0), 0.0, Id(777_777));
+        e.velocity = Some(Envelope::constant(-70_000.0));
         p.video_tracks[1].id = p.video_tracks[0].id;
         p.master_volume_db = Envelope::constant(9_000.0);
         assert!(p.validate().is_err());
@@ -276,6 +293,7 @@ mod tests {
         assert_eq!((back.settings.width, back.settings.frame_rate), (1920, FrameRate::FPS_30));
         assert_eq!(back.video_tracks.iter().map(|t| t.events.len()).sum::<usize>(), clips);
         assert_eq!(back.master_volume_db.value_at(Time::ZERO), LOUD);
+        assert!(back.video_tracks[0].events.iter().any(|e| e.velocity == Some(Envelope::constant(-MAX_RATE))));
         assert!(back.media.iter().any(|m| m.id == Id(777_777)));
         // Numbers that would overflow.
         let far = to_json(&crate::demo::build()).replacen("\"start\": 0", "\"start\": 9223372036854775807", 1).replacen("\"value\": 1.0", "\"value\": 1e300", 1);
