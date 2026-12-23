@@ -47,8 +47,12 @@ impl Time {
     }
 
     /// Multiplies a duration by a real factor (rounded to the nearest flick).
+    ///
+    /// No further than three years: a hidden point of a curve that is stretched again and again stops
+    /// there, where shifting it cannot overflow.
     pub fn scale(self, factor: f64) -> Self {
-        Time((self.0 as f64 * factor).round() as i64)
+        let far = (100_000_000 * FLICKS_PER_SECOND).max(self.0.saturating_abs());
+        Time(((self.0 as f64 * factor).round() as i64).clamp(-far, far))
     }
 }
 
@@ -199,6 +203,15 @@ fn gcd(a: u64, b: u64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scaling_stops_before_it_overflows() {
+        let t = Time::from_seconds(3.0);
+        assert_eq!((t.scale(2.0), t.scale(-0.5)), (Time::from_seconds(6.0), Time::from_seconds(-1.5)));
+        let far = t.scale(-1e30);
+        assert_eq!((far, far.scale(20.0), t.scale(f64::INFINITY)), (Time::from_seconds(-1e8), far, Time::from_seconds(1e8)));
+        assert!(far - Time::from_seconds(1e8) < far);
+    }
 
     const RATES: [FrameRate; 10] = [
         FrameRate::FPS_23_976,

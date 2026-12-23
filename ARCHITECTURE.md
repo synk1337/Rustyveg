@@ -1682,6 +1682,12 @@ uploads of a frame follow one another in the same buffers and count in what the 
 Before that, a 24-megapixel photo in a Full HD project took more than 10 GB within a second and the
 export could end the program; it now takes 2.1 GB, window included, and 2.3 s for 3 s of movie.
 
+The preview does the same (`preview.rs`). The frames it keeps ready around the cursor hold in a
+sixteenth of the computer's memory (512 MB to 2 GB), and those it renders at the same time in an
+eighth (1 to 4 GB), counted from the size of the project and the quality chosen: 150 frames and 8 at
+once in HD, some 60 frames in 4K with 32 GB, 15 in 8K. An 8K project at full quality takes 4.3 GB instead of
+10 and more.
+
 **What the encoder takes** (`yuv::Coding`). The engine that rendered a frame also turns it into the
 samples of its encoder: Y'CbCr with the colors halved, in 8 or 10 bits (`nv12`, `p010`, `p210`). On
 the GPU, `yuv_out.wgsl`; on the CPU, the same computation (tested one against the other). The chroma

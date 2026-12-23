@@ -39,6 +39,8 @@ struct Snapshot {
     project: Arc<Project>,
     rt: Arc<Runtime>,
     quality: Quality,
+    /// Size of the frames.
+    pixels: usize,
     generation: u64,
 }
 
@@ -84,7 +86,40 @@ struct Jobs {
     snapshot: Option<Arc<Snapshot>>,
     wanted: Vec<(i64, From)>,
     in_flight: HashSet<(i64, From)>,
+    /// Frames being rendered, outdated ones too.
+    rendering: usize,
     quit: bool,
+}
+
+/// Memory of the frames kept ready around the cursor, and of those being rendered at the same time:
+/// a part of the computer's (bytes).
+fn rooms() -> (usize, usize) {
+    let total = os::total_memory().unwrap_or(8 << 30);
+    ((total / 16).clamp(512 << 20, 2 << 30), (total / 8).clamp(1 << 30, 4 << 30))
+}
+
+/// Frames of `pixels` pixels kept ready at most.
+fn most_ready(room: usize, pixels: usize, hdr: bool) -> usize {
+    (room / (pixels * if hdr { 8 } else { 4 }).max(1)).max(4)
+}
+
+/// Frames of `pixels` pixels rendered at the same time at most: on the CPU, each one works on
+/// several pictures of floating-point pixels; on the GPU, only the result comes back.
+fn most_rendering(room: usize, pixels: usize, on_gpu: bool) -> usize {
+    (room / (pixels * if on_gpu { 16 } else { 48 }).max(1)).max(1)
+}
+
+/// The frames to give up when only `most` are kept around `first`, playing toward `last`: those
+/// already played, then the furthest.
+fn too_many(ready: impl Iterator<Item = i64>, first: i64, last: i64, most: usize) -> Vec<i64> {
+    let mut ready: Vec<i64> = ready.collect();
+    let extra = ready.len().saturating_sub(most);
+    ready.sort_by_key(|k| {
+        let played = if last < first { *k > first } else { *k < first };
+        (!played, -(k - first).abs())
+    });
+    ready.truncate(extra);
+    ready
 }
 
 struct Shared {
@@ -339,6 +374,8 @@ pub struct Preview {
     key: Option<(u64, Quality)>,
     /// The frames ready; `true`: made from the originals alone.
     cache: BTreeMap<i64, (Picture, bool)>,
+    /// How many are kept at most: they weigh what the project and the quality make them.
+    most: usize,
     /// Frame at the cursor made from copies, and since when.
     resting: Option<(u64, i64, Instant)>,
     /// RAM preview (Shift+B) of the current generation.
@@ -372,7 +409,7 @@ impl Preview {
                 std::thread::Builder::new().name(format!("preview-{i}")).spawn(move || worker(&shared, &tx, &ctx, &gpu)).expect("render thread")
             })
             .collect();
-        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), resting: None, ram: None, late: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, resting: None, ram: None, late: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
     }
 
     /// Sets the content to render; `revision` changes with every change to the project.
@@ -385,8 +422,11 @@ impl Preview {
         self.cache.clear();
         self.ram = None;
         let (project, rt) = project();
+        let s = &project.settings;
+        let pixels = (s.width as f64 * s.height as f64 * (quality.scale as f64).powi(2)) as usize;
+        self.most = most_ready(rooms().0, pixels, s.hdr.is_some());
         let mut jobs = self.shared.jobs.lock().expect("render queue");
-        jobs.snapshot = Some(Arc::new(Snapshot { project, rt, quality, generation: self.generation }));
+        jobs.snapshot = Some(Arc::new(Snapshot { project, rt, quality, pixels, generation: self.generation }));
         jobs.in_flight.clear();
         self.shared.cv.notify_all();
     }
@@ -451,6 +491,9 @@ impl Preview {
             let span = last - first;
             let keep = (first - 30.max(span / 4))..=(first + 120.max(span + 1));
             self.cache.retain(|k, _| keep.contains(k));
+            for k in too_many(self.cache.keys().copied(), first, last, self.most) {
+                self.cache.remove(&k);
+            }
         }
         let ram = self.ram.as_ref();
         let in_ram = |f: &i64| ram.is_some_and(|r| r.get(*f).is_some());
@@ -463,6 +506,7 @@ impl Preview {
             Use::Playing { each, .. } => in_reach(frames, self.usual_ms, each, |f| self.cache.contains_key(&f) || in_ram(&f)),
             Use::Still => frames,
         };
+        let reached = &reached[..reached.len().min(self.most)];
         let mut wanted: Vec<(i64, From)> = reached.iter().filter(|f| !self.cache.contains_key(f) && !in_ram(f)).map(|f| (*f, from)).collect();
         // The frame at rest, shown from copies: its originals.
         let copied = frames.first().copied().filter(|f| used == Use::Still && !in_ram(f) && self.cache.get(f).is_some_and(|(_, exact)| !exact));
@@ -569,6 +613,7 @@ impl Drop for Preview {
 }
 
 fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context, gpu: &gpu::Shared) {
+    let room = rooms().1;
     loop {
         let (snap, (frame, from)) = {
             let mut jobs = shared.jobs.lock().expect("render queue");
@@ -577,8 +622,11 @@ fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context, gpu: &gpu::Sh
                     return;
                 }
                 let next = jobs.wanted.iter().copied().find(|f| !jobs.in_flight.contains(f));
-                if let (Some(f), Some(snap)) = (next, jobs.snapshot.clone()) {
+                if let (Some(f), Some(snap)) = (next, jobs.snapshot.clone())
+                    && jobs.rendering < most_rendering(room, snap.pixels, gpu.get().is_some())
+                {
                     jobs.in_flight.insert(f);
+                    jobs.rendering += 1;
                     break (snap, f);
                 }
                 jobs = shared.cv.wait(jobs).expect("render queue");
@@ -604,6 +652,8 @@ fn worker(shared: &Shared, tx: &Sender<Done>, ctx: &egui::Context, gpu: &gpu::Sh
         }
         {
             let mut jobs = shared.jobs.lock().expect("render queue");
+            jobs.rendering -= 1;
+            shared.cv.notify_all();
             if jobs.snapshot.as_ref().is_some_and(|s| s.generation == snap.generation) {
                 jobs.in_flight.remove(&(frame, from));
                 jobs.wanted.retain(|w| *w != (frame, from));
@@ -620,6 +670,21 @@ mod tests {
     /// A 10 × 10 frame: 400 bytes.
     fn picture() -> Picture {
         (egui::ColorImage::filled([10, 10], egui::Color32::WHITE), None)
+    }
+
+    #[test]
+    fn large_frames_are_fewer() {
+        let (hd, uhd, largest) = (1920 * 1080, 3840 * 2160, 8192 * 8192);
+        // 2 GB of frames ready: four seconds in HD, two in 4K; a few always.
+        assert_eq!([hd, uhd, largest].map(|n| most_ready(2 << 30, n, false)), [258, 64, 8]);
+        assert_eq!(most_ready(512 << 20, largest, true), 4);
+        assert_eq!([hd, uhd, largest].map(|n| most_rendering(4 << 30, n, false)), [43, 10, 1]);
+        assert_eq!([hd, uhd, largest].map(|n| most_rendering(4 << 30, n, true)), [129, 32, 4]);
+        // What was played goes first, then what is furthest ahead; backwards too.
+        assert_eq!(too_many(5..=14, 10, 20, 6), [5, 6, 7, 8]);
+        assert_eq!(too_many(8..=14, 10, 20, 3), [8, 9, 14, 13]);
+        assert_eq!(too_many(5..=14, 10, 0, 7), [14, 13, 12]);
+        assert!(too_many(5..=14, 10, 20, 10).is_empty());
     }
 
     #[test]

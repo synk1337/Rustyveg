@@ -14,7 +14,7 @@ fn main() {
         return;
     }
     let Some(rc) = find_rc() else {
-        println!("cargo:warning=rc.exe introuvable (kit Windows) : rustyveg.exe sera sans icône");
+        println!("cargo:warning=rc.exe not found (Windows kit): rustyveg.exe will have no icon");
         return;
     };
     let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
@@ -33,13 +33,13 @@ FILETYPE 0x1
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
-    BLOCK "040C04B0"
+    BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "Rustyveg"
-      VALUE "FileDescription", "Rustyveg, éditeur vidéo"
+      VALUE "FileDescription", "Rustyveg video editor"
       VALUE "FileVersion", "{version}"
       VALUE "InternalName", "rustyveg"
-      VALUE "LegalCopyright", "Les contributeurs de Rustyveg (MIT OR Apache-2.0)"
+      VALUE "LegalCopyright", "Rustyveg contributors (MIT OR Apache-2.0)"
       VALUE "OriginalFilename", "rustyveg.exe"
       VALUE "ProductName", "Rustyveg"
       VALUE "ProductVersion", "{version}"
@@ -47,7 +47,7 @@ BEGIN
   END
   BLOCK "VarFileInfo"
   BEGIN
-    VALUE "Translation", 0x040C, 1200
+    VALUE "Translation", 0x0409, 1200
   END
 END
 "#,
@@ -55,12 +55,12 @@ END
     );
     let rc_file = out.join("rustyveg.rc");
     let res_file = out.join("rustyveg.res");
-    std::fs::write(&rc_file, script).expect("écriture du .rc");
+    std::fs::write(&rc_file, script).expect("writing the .rc");
     let ok = Command::new(&rc).args(["/nologo", "/fo"]).arg(&res_file).arg(&rc_file).status().is_ok_and(|s| s.success());
     if ok {
         println!("cargo:rustc-link-arg-bins={}", res_file.display());
     } else {
-        println!("cargo:warning=rc.exe a échoué : rustyveg.exe sera sans icône");
+        println!("cargo:warning=rc.exe failed: rustyveg.exe will have no icon");
     }
 }
 

@@ -362,13 +362,17 @@ impl Robot<'_> {
     /// every half beat makes three hundred thousand clips).
     fn shorten(&mut self) {
         let most = Time::from_seconds(10_800.0);
-        if self.p().duration() <= most {
+        let video = self.p().video_tracks.iter().flat_map(|t| &t.events).map(|e| (e.id, e.end()));
+        let audio = self.p().audio_tracks.iter().flat_map(|t| &t.events).map(|e| (e.id, e.end()));
+        let mut all: Vec<(Id, Time)> = video.chain(audio).collect();
+        all.sort_by_key(|(_, end)| *end);
+        // One cut on the beat of a sped-up music makes hundreds of thousands of clips.
+        let kept = all.partition_point(|(_, end)| *end <= most).min(20_000);
+        if kept == all.len() {
             return;
         }
         self.journal.note("shorten".into());
-        let video = self.p().video_tracks.iter().flat_map(|t| &t.events).map(|e| (e.id, e.end()));
-        let audio = self.p().audio_tracks.iter().flat_map(|t| &t.events).map(|e| (e.id, e.end()));
-        let gone: Vec<Id> = video.chain(audio).filter(|(_, end)| *end > most).map(|(id, _)| id).collect();
+        let gone: Vec<Id> = all[kept..].iter().map(|(id, _)| *id).collect();
         self.doc.edit("Robot", |p| edit::delete(p, &gone));
     }
 
