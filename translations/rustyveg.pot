@@ -2420,6 +2420,10 @@ msgstr ""
 msgid "Decode"
 msgstr ""
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Decoded sounds: {size} GB"
+msgstr ""
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Deep boom"
 msgstr ""
@@ -2464,7 +2468,7 @@ msgstr ""
 msgid "Delayed grid"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs
 msgid "Delete"
 msgstr ""
 
@@ -3395,6 +3399,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Exact position"
+msgstr ""
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Except those of the open project. They are decoded again when needed."
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
@@ -10562,6 +10570,10 @@ msgstr ""
 
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
+msgstr ""
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "The sounds of the media, decoded once and for all: projects open faster and take little memory. {n} GB at most, those unused for the longest are deleted."
 msgstr ""
 
 #: crates/rustyveg-app/src/source_viewer.rs

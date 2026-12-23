@@ -9,9 +9,11 @@
 //! The same quality setting stands for the same picture whoever encodes, the processor or a graphics
 //! card: each encoder has its own scale, matched by measure ([`level`]).
 
-use std::io::{Read, Write};
+use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread::JoinHandle;
 
 use rveg_audio::AudioBuffer;
@@ -237,36 +239,69 @@ pub struct Encoder {
     stderr: Option<JoinHandle<Vec<u8>>>,
     size: (u32, u32),
     coding: Coding,
-    audio_tmp: Option<PathBuf>,
+    /// Kept while FFmpeg reads it.
+    _sound: Option<Arc<Mix>>,
     out: PathBuf,
 }
 
+/// The sound of an export, complete, waiting in a file: an hour of it takes more than a gigabyte.
+/// The file goes with it.
+pub struct Mix {
+    path: PathBuf,
+    sample_rate: u32,
+    channels: usize,
+}
+
+impl Mix {
+    /// Writes the blocks `render` gives, one after the other.
+    pub fn record(sample_rate: u32, channels: usize, render: impl FnOnce(&mut dyn FnMut(&AudioBuffer) -> Result<(), String>) -> Result<(), String>) -> Result<Arc<Mix>, String> {
+        static NUMBER: AtomicU32 = AtomicU32::new(0);
+        let failed = |e: std::io::Error| rveg_core::tr!("temporary audio file: {error}", error = e);
+        let path = std::env::temp_dir().join(format!("rustyveg-export-{}-{}.f32", std::process::id(), NUMBER.fetch_add(1, Ordering::Relaxed)));
+        let file = std::fs::File::create(&path).map_err(failed)?;
+        let mix = Mix { path, sample_rate, channels };
+        let mut to = BufWriter::with_capacity(1 << 20, file);
+        render(&mut |block| {
+            for i in 0..block.frames() {
+                for ch in 0..channels {
+                    to.write_all(&block.channel(ch)[i].to_le_bytes()).map_err(failed)?;
+                }
+            }
+            Ok(())
+        })?;
+        to.flush().map_err(failed)?;
+        Ok(Arc::new(mix))
+    }
+
+    /// A sound that is in memory.
+    pub fn of(sound: &AudioBuffer, sample_rate: u32) -> Result<Arc<Mix>, String> {
+        Mix::record(sample_rate, sound.channels(), |write| write(sound))
+    }
+}
+
+impl Drop for Mix {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
 impl Encoder {
-        /// Starts encoding `out` with the first of [`cards::encoders`]; `audio` is the full mix (or
+        /// Starts encoding `out` with the first of [`cards::encoders`]; `sound` is the full mix (or
     /// `None`: no sound).
-    pub fn start(out: &Path, width: u32, height: u32, rate: FrameRate, audio: Option<(&AudioBuffer, u32)>, opts: &EncodeOptions) -> Result<Encoder, String> {
+    pub fn start(out: &Path, width: u32, height: u32, rate: FrameRate, sound: Option<Arc<Mix>>, opts: &EncodeOptions) -> Result<Encoder, String> {
         let maker = cards::encoders(opts.codec, opts.hdr.is_some(), opts.fast).first().copied().ok_or_else(|| tr(cards::NO_AV1))?;
-        Encoder::start_with(maker, out, width, height, rate, audio, opts)
+        Encoder::start_with(maker, out, width, height, rate, sound, opts)
     }
 
     /// Like [`Encoder::start`], with this encoder.
     #[allow(clippy::too_many_arguments)]
-    pub fn start_with(maker: Maker, out: &Path, width: u32, height: u32, rate: FrameRate, audio: Option<(&AudioBuffer, u32)>, opts: &EncodeOptions) -> Result<Encoder, String> {
+    pub fn start_with(maker: Maker, out: &Path, width: u32, height: u32, rate: FrameRate, sound: Option<Arc<Mix>>, opts: &EncodeOptions) -> Result<Encoder, String> {
         let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
         if opts.hdr.is_some() && !opts.codec.supports_hdr() {
             return Err(tr(NO_HDR_H264).into());
         }
         let hdr = opts.hdr.as_ref();
         let coding = opts.codec.coding(opts.hdr);
-        let audio_tmp = match audio {
-            Some((buf, _)) => {
-                let tmp = std::env::temp_dir().join(format!("rustyveg-export-{}-{}.f32", std::process::id(), out.file_stem().map_or("x".into(), |s| s.to_string_lossy().into_owned())));
-                let bytes: Vec<u8> = buf.interleaved().iter().flat_map(|s| s.to_le_bytes()).collect();
-                std::fs::write(&tmp, bytes).map_err(|e| rveg_core::tr!("temporary audio file: {error}", error = e))?;
-                Some(tmp)
-            }
-            None => None,
-        };
         let (w, h) = coding.size(width, height);
         let mut cmd = command(&tools.ffmpeg);
         // SVT-AV1 writes its settings on the error output whatever FFmpeg is told.
@@ -274,18 +309,18 @@ impl Encoder {
         cmd.args(["-y", "-v", "error"])
             .args(input_args(maker, hdr))
             .args(["-f", "rawvideo", "-pix_fmt", coding.ffmpeg(), "-s", &format!("{w}x{h}"), "-framerate", &format!("{}/{}", rate.num, rate.den), "-i", "-"]);
-        if let (Some(tmp), Some((buf, sr))) = (&audio_tmp, audio) {
-            cmd.args(["-f", "f32le", "-ar", &sr.to_string(), "-ac", &buf.channels().to_string(), "-i"]).arg(tmp);
+        if let Some(mix) = &sound {
+            cmd.args(["-f", "f32le", "-ar", &mix.sample_rate.to_string(), "-ac", &mix.channels.to_string(), "-i"]).arg(&mix.path);
         }
         cmd.args(["-map", "0:v:0"]);
-        if audio_tmp.is_some() {
+        if sound.is_some() {
             cmd.args(["-map", "1:a:0"]);
         }
         cmd.args(["-vf", &filters(opts.codec, maker, hdr)]);
         cmd.args(video_args(opts.codec, maker, opts.crf, hdr, (w, h), rate.fps()));
         let (primaries, trc, matrix) = tags(hdr);
         cmd.args(["-colorspace", matrix, "-color_primaries", primaries, "-color_trc", trc, "-color_range", "tv"]);
-        if audio_tmp.is_some() {
+        if sound.is_some() {
             match opts.codec {
                 VideoCodec::ProRes => cmd.args(["-c:a", "pcm_s24le"]),
                 _ => cmd.args(["-c:a", "aac", "-b:a", &format!("{}k", opts.audio_kbps)]),
@@ -304,7 +339,7 @@ impl Encoder {
             let _ = err.read_to_end(&mut v);
             v
         });
-        Ok(Encoder { child: Some(child), stdin, stderr: Some(stderr), size: (width, height), coding, audio_tmp, out: out.to_path_buf() })
+        Ok(Encoder { child: Some(child), stdin, stderr: Some(stderr), size: (width, height), coding, _sound: sound, out: out.to_path_buf() })
     }
 
     /// What it takes for each frame ([`Encoder::write`]).
@@ -369,9 +404,6 @@ impl Drop for Encoder {
         if let Some(mut c) = self.child.take() {
             let _ = c.kill();
             let _ = c.wait();
-        }
-        if let Some(tmp) = &self.audio_tmp {
-            let _ = std::fs::remove_file(tmp);
         }
     }
 }

@@ -75,6 +75,7 @@ fn main() -> eframe::Result {
     lang::pick();
     crash::offer_last_report();
     crash::install();
+    proxies::keep_sounds();
     // Numeric keypad told apart from the keyboard's digit row (Vegas shortcuts).
     keys::install();
     let icon = std::sync::Arc::new(egui::IconData { rgba: include_bytes!("../assets/icone-64.rgba").to_vec(), width: 64, height: 64 });

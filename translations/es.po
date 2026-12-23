@@ -2457,6 +2457,10 @@ msgstr "Atenuación"
 msgid "Decode"
 msgstr "Descifrado"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Decoded sounds: {size} GB"
+msgstr "Sonidos descodificados: {size} GB"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Deep boom"
 msgstr "Boom profundo"
@@ -2501,7 +2505,7 @@ msgstr "Retraso entre pantallas"
 msgid "Delayed grid"
 msgstr "Cuadrícula con retraso"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs
 msgid "Delete"
 msgstr "Eliminar"
 
@@ -3440,6 +3444,10 @@ msgstr "Velocidad de evolución"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Exact position"
 msgstr "Posición exacta"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Except those of the open project. They are decoded again when needed."
+msgstr "Excepto los del proyecto abierto. Se vuelven a descodificar cuando hacen falta."
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Exit"
@@ -10628,6 +10636,10 @@ msgstr "El sonido no toma la velocidad de su imagen: se reproduce normalmente y 
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "El sonido va de izquierda a derecha y vuelve."
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "The sounds of the media, decoded once and for all: projects open faster and take little memory. {n} GB at most, those unused for the longest are deleted."
+msgstr "Los sonidos de los medios, descodificados una sola vez: los proyectos se abren más rápido y ocupan poca memoria. {n} GB como máximo; se eliminan los que llevan más tiempo sin usarse."
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The sounds of the recording that come with it"

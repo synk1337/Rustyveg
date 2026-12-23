@@ -62,7 +62,7 @@ pub enum Aside {
 
 /// Length of an instant listened to (samples), and samples averaged into one: what compression
 /// changes the most, the high frequencies, does not count.
-const WINDOW: usize = 4096;
+pub const WINDOW: usize = 4096;
 const AVERAGED: usize = 8;
 /// Instants listened to: the loudest of each sound (a microphone that says three words in an hour
 /// is heard too), and others spread over the file.
@@ -172,6 +172,9 @@ fn excerpts(sounds: &[Arc<dyn AudioSource>]) -> Vec<Option<Vec<f64>>> {
 
 /// The loudest sample of each window of a sound.
 fn peaks(src: &dyn AudioSource) -> Vec<f32> {
+    if let Some(known) = src.loudness() {
+        return known.to_vec();
+    }
     let total = src.duration().map_or(0, |d| (d.seconds() * f64::from(src.sample_rate())).ceil() as usize);
     let mut buf = AudioBuffer::new(src.channels().max(1), WINDOW);
     let windows = (0..total).step_by(WINDOW);

@@ -13,6 +13,7 @@ mod jpeg;
 mod probe;
 pub mod proxy;
 mod shots;
+mod store;
 mod tools;
 mod video;
 
@@ -22,13 +23,14 @@ use std::sync::Arc;
 use rveg_core::FrameRate;
 use rveg_video::VideoSource;
 
-pub use audio::{Sound, decode_audio, heard, likely_sounds};
+pub use audio::{Sound, heard, likely_sounds};
 pub use cards::Device;
-pub use encode::{EncodeOptions, Encoder, NO_HDR_H264, VideoCodec};
+pub use encode::{EncodeOptions, Encoder, Mix, NO_HDR_H264, VideoCodec};
 pub use probe::{AudioInfo, MediaInfo, VideoInfo, probe};
 pub use proxy::Proxy;
 pub use shots::find_shots;
-pub use tools::{NO_FFMPEG, Tools, tools};
+pub use store::{forget_sounds, keep_sounds_in, kept_sounds};
+pub use tools::{NO_FFMPEG, Tools, free_space, tools};
 pub use video::{FfmpegVideo, StillImage};
 
 /// An open file: its streams ready for the engine.
@@ -52,7 +54,7 @@ pub fn open(path: &Path, sample_rate: u32, channels: usize, project_rate: FrameR
         Some(v) if v.still => Some(Arc::new(StillImage::load(path, v, project_rate)?)),
         _ => decoder.clone().map(|d| d as Arc<dyn VideoSource>),
     };
-    let (sounds, warning) = match audio::decode_all(path, &info.audio, sample_rate, channels) {
+    let (sounds, warning) = match audio::decode_all(&store::Store::current(), path, &info.audio, sample_rate, channels) {
         Ok(sounds) => sounds,
         Err(e) if video.is_some() => (Vec::new(), Some(e)),
         Err(e) => return Err(e),
@@ -74,6 +76,14 @@ mod tests {
 
     fn dir() -> Option<PathBuf> {
         tools()?;
+        // The tests share it: the next run clears it.
+        static CLEARED: std::sync::Once = std::sync::Once::new();
+        CLEARED.call_once(|| {
+            let old = |f: &std::fs::DirEntry| f.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e.as_secs() > 1800));
+            for f in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten().filter(|f| f.file_name().to_string_lossy().starts_with("rustyveg-media-tests-") && old(f)) {
+                let _ = std::fs::remove_dir_all(f.path());
+            }
+        });
         let d = std::env::temp_dir().join(format!("rustyveg-media-tests-{}", std::process::id()));
         std::fs::create_dir_all(&d).ok()?;
         Some(d)
@@ -545,7 +555,7 @@ mod tests {
                 *s = 0.25 * (i as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin();
             }
             let opts = EncodeOptions { codec, ..Default::default() };
-            let mut enc = Encoder::start(&path, w, h, FrameRate::FPS_30, Some((&audio, 48_000)), &opts).unwrap();
+            let mut enc = Encoder::start(&path, w, h, FrameRate::FPS_30, Some(Mix::of(&audio, 48_000).unwrap()), &opts).unwrap();
             for n in 0..30 {
                 let g = (16.0 + 6.0 * n as f32) / 255.0;
                 enc.write_frame(&Frame::filled(w, h, Rgba::rgb(g, g, g))).unwrap();

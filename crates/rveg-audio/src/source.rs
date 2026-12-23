@@ -21,6 +21,11 @@ pub trait AudioSource: Debug + Send + Sync {
     /// Fills `out` (which has `self.channels()` channels) starting at sample `start`.
     /// Outside the media (before 0 or after the end): silence.
     fn read(&self, start: i64, out: &mut AudioBuffer);
+    /// The loudest sample of each [`WINDOW`](crate::together::WINDOW) samples, all channels
+    /// together, when it is known without reading the sound.
+    fn loudness(&self) -> Option<&[f32]> {
+        None
+    }
 }
 
 /// In-memory clip (already decoded sound file, synthesized sound effect…).

@@ -317,7 +317,7 @@ Both libraries, audio and video, keep them with the same code (`shelf`), in
   noise reduction and the limiter report theirs through `AudioProcessor::latency`).
 - Aux buses and sends, resampling (`rubato`), a learned noise profile ("learn from a selection").
 - A pitch that changes along the clip (an envelope of semitones).
-- Waveform cache on disk; online sound banks in the sound effects library.
+- Online sound banks in the sound effects library.
 
 ### 4.3 Pan/Crop
 
@@ -1384,7 +1384,7 @@ before).
   tracks.
 - Measured on ten minutes of 1080p60: one track, 1.03 GB of memory at the highest instead of 1.39
   (the samples are put in place as they come, without a copy of the whole), in the same time; four
-  tracks, 2.0 GB, and one second more. Reading sound from the disk is next.
+  tracks, 2.0 GB, and one second more. Since then, sounds are read from the disk (§ 5.2).
 
 **Finding the shots** (`rveg_media::find_shots`). A video already edited, or a long recording with
 several takes, is split into its shots, one part each. The whole file is decoded at 16×9 pixels; a
@@ -1536,7 +1536,7 @@ limited by its generators.
 **To do.** Correction layers and scopes in WGSL; display the GPU texture without
 reading it back; the command line still renders on the CPU (but encodes on the card with `--fast`).
 
-### 5.2 Reading the videos: proxies
+### 5.2 Reading the videos and the sounds
 
 Compressed videos are made to be read forward, from a keyframe. Anywhere else, FFmpeg has to be
 started again (~0.5 s, most of it the start of the program itself) and to decode everything since
@@ -1598,9 +1598,43 @@ In the editor, a 4K 60 fps project at ½ preview: a jump shows its picture in 60
 proxy, 200 to 1,660 ms without. Hardware decoding does not help: the start of FFmpeg and the
 way back from the graphics card cost more than what it saves.
 
+**The sounds** (`rveg_media::store`). An hour of stereo takes 1.4 GB once decoded, and a recording
+may hold four such sounds. Each one is decoded once, in one go, to a file of its own, and read from
+there: only what is being played is in memory, 64 MB at most for all of them together.
+
+- *The file.* Blocks of 4096 samples (85 ms), each channel on a scale of its own, the smallest power
+  of two that holds its loudest sample, in 16 bits for a compressed or 16-bit sound, 24 for the
+  others. Files of 16 and 24 bits come back to the bit; AAC comes back 88 dB below itself. An hour
+  of stereo is 0.7 GB on the disk; a silent block takes nothing, so a microphone or a chat is a
+  fraction of that. An index gives the place and the loudest sample of each block: finding the mix
+  among the tracks of a recording (§ 4.7) no longer reads them whole, and its answer is noted too.
+- *Reading.* Any thread, anywhere, in both directions. When blocks are read one after the other, the
+  next two seconds are fetched in the background: a disk that takes its time is not heard. Long
+  reads (waveforms, beats) go straight to the file and do not push out what is being played.
+- *Keeping.* In `%LOCALAPPDATA%\Rustyveg\sounds` (`RUSTYVEG_SOUNDS` replaces it), named after the
+  file, its size and its date, like the proxies: a project opens again without decoding anything. 20
+  GB at most, those unused for the longest go first, and 2 GB always stay free. View → Proxies shows
+  their size and deletes them. A file cut short by a power failure is recognized and made again.
+- *In memory all the same*: sounds under five seconds (sound effects), and everything when the disk
+  is full. The command line keeps nothing: its files go when it ends.
+
+Measured on an hour with four sound tracks (Ryzen 9 9900X), the whole editor:
+
+| | Before | Now |
+|---|---|---|
+| Memory at the highest | 7.1 GB | 0.7 GB, as with no sound at all |
+| First opening of the project | 5.1 s | 7.4 to 8.7 s |
+| Next ones | 5.1 s | 2.5 s |
+| Memory of an export | 9.2 GB | 0.6 GB |
+
+The first opening pays once for the 2.2 GB written meanwhile; the decoding itself is as fast as
+FFmpeg alone (3.3 s for the four hours of sound). The slowest read while playing the four of them
+ten times too fast: 1.4 ms.
+
 ### 5.3 Export
 
-**One line, three stages at once** (`rveg_engine::export`). The sound is mixed first. Then every core
+**One line, three stages at once** (`rveg_engine::export`). The sound is mixed first, into a file
+that FFmpeg reads, never whole in memory. Then every core
 renders frames ahead, within 512 MB, while one thread hands them in order to FFmpeg, which encodes in
 its own process: none waits for the others as long as there is work ahead. A panic in a render ends
 the export, it does not freeze it.

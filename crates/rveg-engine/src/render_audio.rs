@@ -334,22 +334,34 @@ fn apply_volume_pan(track: &AudioTrack, src: &AudioBuffer, out: &mut AudioBuffer
 /// Renders all the audio between `start` and `end` (offline, in blocks of [`BLOCK`]).
 pub fn render_audio(project: &Project, rt: &Runtime, start: Time, end: Time) -> AudioBuffer {
     let s = &project.settings;
-    let (first, last) = (start.to_samples(s.sample_rate), end.to_samples(s.sample_rate));
-    let total = (last - first).max(0) as usize;
+    let total = (end.to_samples(s.sample_rate) - start.to_samples(s.sample_rate)).max(0) as usize;
     let mut out = AudioBuffer::new(s.channels, total);
+    let mut pos = 0;
+    let _ = render_audio_to(project, rt, start, end, |block| {
+        out.write_at(pos, block);
+        pos += block.frames();
+        Ok::<(), ()>(())
+    });
+    out
+}
+
+/// [`render_audio`], block after block: `take` receives each one, and stops everything with an
+/// error.
+pub fn render_audio_to<E>(project: &Project, rt: &Runtime, start: Time, end: Time, mut take: impl FnMut(&AudioBuffer) -> Result<(), E>) -> Result<(), E> {
+    let s = &project.settings;
+    let (mut pos, last) = (start.to_samples(s.sample_rate), end.to_samples(s.sample_rate));
     let mut renderer = AudioRenderer::new();
     let mut block = AudioBuffer::new(s.channels, BLOCK);
-    let mut pos = 0;
-    while pos < total {
-        let len = BLOCK.min(total - pos);
+    while pos < last {
+        let len = BLOCK.min((last - pos) as usize);
         if block.frames() != len {
             block.resize(s.channels, len);
         }
-        renderer.render(project, rt, first + pos as i64, &mut block);
-        out.write_at(pos, &block);
-        pos += len;
+        renderer.render(project, rt, pos, &mut block);
+        take(&block)?;
+        pos += len as i64;
     }
-    out
+    Ok(())
 }
 
 #[cfg(test)]

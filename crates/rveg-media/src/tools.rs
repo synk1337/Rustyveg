@@ -108,6 +108,25 @@ pub(crate) fn background(program: &Path) -> Command {
     c
 }
 
+/// Room left on the disk of a folder (bytes); `None` if it is not known.
+#[cfg(windows)]
+pub fn free_space(dir: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetDiskFreeSpaceExW(dir: *const u16, available: *mut u64, total: *mut u64, free: *mut u64) -> i32;
+    }
+    let wide: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
+    let (mut available, mut total, mut free) = (0, 0, 0);
+    // SAFETY: a zero-terminated path and three valid integers, as Windows requires.
+    (unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut available, &mut total, &mut free) } != 0).then_some(available)
+}
+
+#[cfg(not(windows))]
+pub fn free_space(_: &Path) -> Option<u64> {
+    None
+}
+
 /// First useful line of an FFmpeg error output.
 pub(crate) fn first_error(stderr: &[u8]) -> String {
     let text = String::from_utf8_lossy(stderr);

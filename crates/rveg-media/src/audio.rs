@@ -9,12 +9,13 @@ use std::io::Read;
 use std::path::Path;
 use std::process::Stdio;
 use std::sync::Arc;
+use std::sync::mpsc::sync_channel;
 
-use rveg_audio::source::Clip;
-use rveg_audio::{Aside, AudioBuffer, AudioSource, Together, together};
+use rveg_audio::{Aside, AudioSource, Together, together};
 use rveg_core::i18n::tr;
 
 use crate::probe::AudioInfo;
+use crate::store::{Keeper, Kept, Store};
 use crate::tools::{NO_FFMPEG, command, first_error, tools};
 
 /// One of the sounds of a media.
@@ -40,16 +41,16 @@ pub fn heard(sounds: &[Sound], chosen: &[usize]) -> Option<Arc<dyn AudioSource>>
     if playing.len() > 1 { Some(Arc::new(Together(playing))) } else { playing.pop() }
 }
 
-/// Decodes the track `info` of a file. It starts with the file, as the pictures do: silence comes
-/// first if the sound was recorded later, and fills its gaps.
-pub fn decode_audio(path: &Path, info: &AudioInfo, sample_rate: u32, channels: usize) -> Result<Clip, String> {
-    decode_part(path, info, sample_rate, channels, None)
+/// The channels a track is decoded to: a mono sound stays so.
+fn channels_for(info: &AudioInfo, channels: usize) -> usize {
+    if info.channels == 1 { 1 } else { channels.max(1) }
 }
 
-/// [`decode_audio`], up to `end` seconds.
-fn decode_part(path: &Path, info: &AudioInfo, sample_rate: u32, channels: usize, end: Option<f64>) -> Result<Clip, String> {
+/// Decodes the track `info` of a file, up to `end` seconds, on `channels` channels. It starts with
+/// the file, as the pictures do: silence comes first if the sound was recorded later, and fills its
+/// gaps. The samples go to the disk as they come: an hour of them takes more than a gigabyte.
+fn decode(path: &Path, info: &AudioInfo, sample_rate: u32, channels: usize, end: Option<f64>, mut to: Keeper) -> Result<Kept, String> {
     let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
-    let channels = if info.channels == 1 { 1 } else { channels.max(1) };
     let mut child = command(&tools.ffmpeg)
         .args(["-v", "error", "-nostdin"])
         .args(end.map(|s| ["-t".to_owned(), s.to_string()]).into_iter().flatten())
@@ -67,36 +68,50 @@ fn decode_part(path: &Path, info: &AudioInfo, sample_rate: u32, channels: usize,
         let _ = err.read_to_end(&mut text);
         text
     });
-    // An hour takes more than a gigabyte: put in place as it comes, without a copy of it all.
-    let seconds = info.duration.map_or(0.0, |d| d.seconds().min(end.unwrap_or(f64::MAX)));
-    let expected = ((seconds + 1.0) * f64::from(sample_rate)) as usize;
-    let mut data: Vec<Vec<f32>> = (0..channels).map(|ch| Vec::with_capacity(expected * if ch == 0 { channels } else { 1 })).collect();
-    let (mut buf, mut held) = (vec![0u8; 1 << 18], 0);
+    // Written on another thread: FFmpeg goes on meanwhile.
     let frame = 4 * channels;
-    loop {
-        let n = match out.read(&mut buf[held..]) {
-            Ok(0) => break,
-            Ok(n) => n,
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(_) => break,
-        };
-        held += n;
-        let whole = held / frame * frame;
-        for samples in buf[..whole].chunks_exact(frame) {
-            for (ch, bytes) in samples.chunks_exact(4).enumerate() {
-                let v = f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
-                data[ch].push(if v.is_finite() { v } else { 0.0 });
+    let written = std::thread::scope(|scope| {
+        let (tx, rx) = sync_channel::<Vec<u8>>(16);
+        let writer = scope.spawn(move || {
+            rx.into_iter().for_each(|samples| to.push(&samples));
+            to
+        });
+        let (mut buf, mut held) = (vec![0u8; 1 << 18], 0);
+        loop {
+            let n = match out.read(&mut buf[held..]) {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => break,
+            };
+            held += n;
+            let whole = held / frame * frame;
+            if whole < buf.len() / 2 {
+                continue;
             }
+            if tx.send(buf[..whole].to_vec()).is_err() {
+                break;
+            }
+            buf.copy_within(whole..held, 0);
+            held -= whole;
         }
-        buf.copy_within(whole..held, 0);
-        held -= whole;
-    }
+        let _ = tx.send(buf[..held / frame * frame].to_vec());
+        drop(tx);
+        writer.join()
+    });
+    // Closed first: FFmpeg would wait forever to give the rest.
+    drop(out);
     let status = child.wait().map_err(|e| format!("ffmpeg: {e}"))?;
     let errors = errors.join().unwrap_or_default();
     if !status.success() {
         return Err(rveg_core::tr!("unreadable audio ({error})", error = first_error(&errors)));
     }
-    Ok(Clip { sample_rate, data: AudioBuffer::from_channels(data) })
+    written.map(Keeper::finish).map_err(|_| rveg_core::tr!("unknown error").into())
+}
+
+/// A track that says nothing.
+fn nothing(sample_rate: u32) -> Kept {
+    Keeper::for_now(sample_rate, 1).finish()
 }
 
 /// The tracks of a file without those that say the same thing in another language than the one a
@@ -106,9 +121,15 @@ fn same_language(tracks: &[AudioInfo]) -> impl Iterator<Item = &AudioInfo> {
     tracks.iter().filter(move |t| main.is_empty() || t.language.is_empty() || t.language == main)
 }
 
-/// Which tracks do not come with the others, once decoded.
-fn left_aside(tracks: &[AudioInfo], audio: &[Arc<dyn AudioSource>]) -> Vec<Option<Aside>> {
-    let mut asides = together::asides(audio);
+/// Which tracks do not come with the others, once decoded: found by listening, unless that is
+/// noted with them.
+fn left_aside(tracks: &[AudioInfo], kept: &[Kept]) -> Vec<Option<Aside>> {
+    let known: Option<Vec<_>> = kept.iter().map(Kept::aside).collect();
+    let mut asides = known.unwrap_or_else(|| {
+        let asides = together::asides(&kept.iter().map(Kept::source).collect::<Vec<_>>());
+        kept.iter().zip(&asides).for_each(|(k, a)| k.note_aside(*a));
+        asides
+    });
     let same: Vec<usize> = same_language(tracks).map(|t| t.index).collect();
     for (aside, track) in asides.iter_mut().zip(tracks) {
         if aside.is_none() && !same.contains(&track.index) {
@@ -129,38 +150,45 @@ pub fn likely_sounds<'a>(path: &Path, tracks: &'a [AudioInfo]) -> Vec<&'a AudioI
     if tracks.len() < 2 {
         return tracks.iter().collect();
     }
-    let read = |t: &AudioInfo| decode_part(path, t, 48_000, 1, Some(LISTENED)).unwrap_or(Clip { sample_rate: 48_000, data: AudioBuffer::new(1, 0) });
-    let audio: Vec<Arc<dyn AudioSource>> = std::thread::scope(|scope| {
+    let read = |t: &AudioInfo| decode(path, t, 48_000, 1, Some(LISTENED), Keeper::for_now(48_000, 1)).unwrap_or_else(|_| nothing(48_000));
+    let kept: Vec<Kept> = std::thread::scope(|scope| {
         let jobs: Vec<_> = tracks.iter().map(|t| scope.spawn(|| read(t))).collect();
-        jobs.into_iter().filter_map(|j| j.join().ok()).map(|c| Arc::new(c) as Arc<dyn AudioSource>).collect()
+        jobs.into_iter().filter_map(|j| j.join().ok()).collect()
     });
-    let asides = left_aside(tracks, &audio);
+    let asides = left_aside(tracks, &kept);
     tracks.iter().zip(asides).filter(|(_, a)| a.is_none()).map(|(t, _)| t).collect()
 }
 
-/// Decodes all the tracks of a file, at the same time, and says which ones are left aside. An
-/// unreadable track is silent; `Err` if none can be read, and otherwise the first problem.
-pub(crate) fn decode_all(path: &Path, tracks: &[AudioInfo], sample_rate: u32, channels: usize) -> Result<(Vec<Sound>, Option<String>), String> {
+/// Decodes all the tracks of a file, at the same time, and says which ones are left aside. Those
+/// `store` has already are taken from there. An unreadable track is silent; `Err` if none can be
+/// read, and otherwise the first problem.
+pub(crate) fn decode_all(store: &Store, path: &Path, tracks: &[AudioInfo], sample_rate: u32, channels: usize) -> Result<(Vec<Sound>, Option<String>), String> {
     if tracks.is_empty() {
         return Ok((Vec::new(), None));
     }
-    let decoded: Vec<Result<Clip, String>> = std::thread::scope(|scope| {
-        let jobs: Vec<_> = tracks.iter().map(|t| scope.spawn(|| decode_audio(path, t, sample_rate, channels))).collect();
+    let read = |t: &AudioInfo| {
+        let channels = channels_for(t, channels);
+        match store.find(path, t, sample_rate, channels) {
+            Some(found) => Ok(Kept::Stored(found)),
+            None => decode(path, t, sample_rate, channels, None, store.keeper(path, t, sample_rate, channels)),
+        }
+    };
+    let decoded: Vec<Result<Kept, String>> = std::thread::scope(|scope| {
+        let jobs: Vec<_> = tracks.iter().map(|t| scope.spawn(|| read(t))).collect();
         jobs.into_iter().map(|j| j.join().unwrap_or_else(|_| Err(rveg_core::tr!("unknown error").into()))).collect()
     });
     let problem = decoded.iter().find_map(|d| d.as_ref().err().cloned());
     if let (true, Some(problem)) = (decoded.iter().all(Result::is_err), &problem) {
         return Err(problem.clone());
     }
-    let audio: Vec<Arc<dyn AudioSource>> =
-        decoded.into_iter().map(|d| Arc::new(d.unwrap_or_else(|_| Clip { sample_rate, data: AudioBuffer::new(1, 0) })) as Arc<dyn AudioSource>).collect();
-    let asides = left_aside(tracks, &audio);
+    let kept: Vec<Kept> = decoded.into_iter().map(|d| d.unwrap_or_else(|_| nothing(sample_rate))).collect();
+    let asides = left_aside(tracks, &kept);
     let languages = asides.contains(&Some(Aside::Language));
     let name = |t: &AudioInfo| match tracks.len() {
         1 => String::new(),
         _ if t.name.is_empty() && languages => t.language.to_uppercase(),
         _ => t.name.clone(),
     };
-    let sounds = audio.into_iter().zip(tracks).zip(asides).map(|((audio, t), aside)| Sound { audio, name: name(t), aside }).collect();
+    let sounds = kept.iter().zip(tracks).zip(asides).map(|((kept, t), aside)| Sound { audio: kept.source(), name: name(t), aside }).collect();
     Ok((sounds, problem))
 }

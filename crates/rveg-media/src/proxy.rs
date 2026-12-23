@@ -66,12 +66,16 @@ pub fn heavy(info: &VideoInfo) -> bool {
 /// Name of the proxy of a file, without its folder: it follows the file when it moves, and changes
 /// with its contents. `None` if the file cannot be read.
 pub fn name_for(source: &Path) -> Option<String> {
+    Some(format!("{:016x}.{EXTENSION}", identity(source)?))
+}
+
+/// What tells a file from the others and from what it was before: its name, its size and its date.
+pub(crate) fn identity(source: &Path) -> Option<u64> {
     let meta = std::fs::metadata(source).ok()?;
     let changed = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let name = source.file_name()?.to_string_lossy().to_lowercase();
     // FNV-1a.
-    let hash = format!("{name}|{}|{changed}", meta.len()).bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
-    Some(format!("{hash:016x}.{EXTENSION}"))
+    Some(format!("{name}|{}|{changed}", meta.len()).bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)))
 }
 
 #[derive(Default)]
@@ -108,7 +112,7 @@ fn header(info: &VideoInfo) -> Vec<u8> {
 }
 
 #[cfg(windows)]
-fn read_at(file: &File, buf: &mut [u8], mut at: u64) -> io::Result<()> {
+pub(crate) fn read_at(file: &File, buf: &mut [u8], mut at: u64) -> io::Result<()> {
     use std::os::windows::fs::FileExt;
     let mut done = 0;
     while done < buf.len() {
@@ -121,7 +125,7 @@ fn read_at(file: &File, buf: &mut [u8], mut at: u64) -> io::Result<()> {
 }
 
 #[cfg(unix)]
-fn read_at(file: &File, buf: &mut [u8], at: u64) -> io::Result<()> {
+pub(crate) fn read_at(file: &File, buf: &mut [u8], at: u64) -> io::Result<()> {
     std::os::unix::fs::FileExt::read_exact_at(file, buf, at)
 }
 

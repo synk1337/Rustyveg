@@ -1899,7 +1899,7 @@ impl Timeline {
     }
 
     /// Waveform of a sound once it is ready: computed in the background the first time, a long
-    /// recording takes a moment. `None` too for an endless sound, or one of several hours.
+    /// recording takes a moment. `None` too for an endless sound, or one of several days.
     fn peaks_for(&mut self, ctx: &egui::Context, src: &Arc<dyn rveg_audio::AudioSource>) -> Option<Peaks> {
         while let Ok((key, peaks)) = self.new_peaks.1.try_recv() {
             if let Some(known) = self.peaks.get_mut(&key) {
@@ -1911,7 +1911,7 @@ impl Timeline {
             return p.clone();
         }
         let total = (src.duration()?.seconds() * src.sample_rate() as f64) as usize;
-        if total > src.sample_rate() as usize * 3600 * 4 {
+        if total > src.sample_rate() as usize * 3600 * 48 {
             return None;
         }
         self.peaks.retain(|_, (src, _)| src.strong_count() > 0);

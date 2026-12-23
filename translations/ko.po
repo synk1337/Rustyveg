@@ -2443,6 +2443,10 @@ msgstr "감쇠"
 msgid "Decode"
 msgstr "해독"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Decoded sounds: {size} GB"
+msgstr "디코딩된 소리: {size} GB"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Deep boom"
 msgstr "깊은 쿵"
@@ -2487,7 +2491,7 @@ msgstr "화면 간 지연"
 msgid "Delayed grid"
 msgstr "시간차 격자"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs
 msgid "Delete"
 msgstr "삭제"
 
@@ -3423,6 +3427,10 @@ msgstr "변화 속도"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Exact position"
 msgstr "정확한 위치"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Except those of the open project. They are decoded again when needed."
+msgstr "열려 있는 프로젝트의 소리는 제외됩니다. 필요하면 다시 디코딩됩니다."
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Exit"
@@ -10584,6 +10592,10 @@ msgstr "소리가 화면의 속도를 따르지 않습니다. 보통으로 재�
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "소리가 왼쪽에서 오른쪽으로 오갑니다."
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "The sounds of the media, decoded once and for all: projects open faster and take little memory. {n} GB at most, those unused for the longest are deleted."
+msgstr "미디어의 소리를 한 번만 디코딩해 보관합니다: 프로젝트가 더 빨리 열리고 메모리를 적게 씁니다. 최대 {n}GB이며 가장 오래 사용하지 않은 것부터 삭제됩니다."
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The sounds of the recording that come with it"

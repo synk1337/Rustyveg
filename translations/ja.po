@@ -2444,6 +2444,10 @@ msgstr "減衰"
 msgid "Decode"
 msgstr "デコード"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Decoded sounds: {size} GB"
+msgstr "デコード済みの音声: {size} GB"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Deep boom"
 msgstr "重低音ブーム"
@@ -2488,7 +2492,7 @@ msgstr "画面間の遅延"
 msgid "Delayed grid"
 msgstr "時間差グリッド"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs
 msgid "Delete"
 msgstr "削除"
 
@@ -3424,6 +3428,10 @@ msgstr "変化の速さ"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Exact position"
 msgstr "正確な位置"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Except those of the open project. They are decoded again when needed."
+msgstr "開いているプロジェクトのものを除きます。必要なときに再びデコードされます。"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Exit"
@@ -10585,6 +10593,10 @@ msgstr "音声は映像の速度に従いません。通常どおり再生され
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "音が左から右へ行き来します。"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "The sounds of the media, decoded once and for all: projects open faster and take little memory. {n} GB at most, those unused for the longest are deleted."
+msgstr "メディアの音声を一度だけデコードして保存します: プロジェクトが速く開き、メモリもほとんど使いません。最大 {n} GB で、長く使われていないものから削除されます。"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The sounds of the recording that come with it"

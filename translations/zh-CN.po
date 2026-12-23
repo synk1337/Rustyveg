@@ -2453,6 +2453,10 @@ msgstr "衰减"
 msgid "Decode"
 msgstr "解码"
 
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Decoded sounds: {size} GB"
+msgstr "已解码的声音：{size} GB"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Deep boom"
 msgstr "低沉轰响"
@@ -2497,7 +2501,7 @@ msgstr "屏幕间延迟"
 msgid "Delayed grid"
 msgstr "延时网格"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs
 msgid "Delete"
 msgstr "删除"
 
@@ -3433,6 +3437,10 @@ msgstr "演变速度"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Exact position"
 msgstr "精确位置"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "Except those of the open project. They are decoded again when needed."
+msgstr "当前打开的项目除外。需要时会重新解码。"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Exit"
@@ -10594,6 +10602,10 @@ msgstr "声音不跟随画面的速度：正常播放，不再与画面同步"
 #: crates/rveg-audio/src/presets.rs
 msgid "The sound moves from left to right and back."
 msgstr "声音在左右之间来回移动。"
+
+#: crates/rustyveg-app/src/proxies.rs
+msgid "The sounds of the media, decoded once and for all: projects open faster and take little memory. {n} GB at most, those unused for the longest are deleted."
+msgstr "媒体的声音只需解码一次：项目打开更快，占用内存更少。最多 {n} GB，最久未使用的会被删除。"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "The sounds of the recording that come with it"

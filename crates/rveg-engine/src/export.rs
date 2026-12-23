@@ -1,6 +1,6 @@
 //! Export: the timeline rendered at full quality (motion blur included) and encoded by FFmpeg.
 //!
-//! Audio is mixed first, in full. Then frames are rendered by several threads at once while another
+//! Audio is mixed first, into a file. Then frames are rendered by several threads at once while another
 //! feeds them, in order, to the encoder in its own process: neither waits for the other as long as
 //! there is work ahead ([`in_order`]). The export reads a copy of the project: you can keep editing
 //! while it runs. [`export_with`] renders the frames with another engine (the editor passes the GPU).
@@ -13,12 +13,13 @@ use std::time::Instant;
 
 use rveg_core::Time;
 use rveg_core::i18n::{n_, tr};
-use rveg_media::Encoder;
+use rveg_media::{Encoder, Mix};
 pub use rveg_media::{Device, EncodeOptions, VideoCodec, cards};
 use rveg_video::Coding;
 
+use crate::render_audio::render_audio_to;
 use crate::render_video::output_size;
-use crate::{MediaSource, Project, Quality, Runtime, render_audio, render_frame};
+use crate::{MediaSource, Project, Quality, Runtime, render_frame};
 
 /// Progress shared with the interface (read from another thread).
 #[derive(Debug, Default)]
@@ -175,19 +176,23 @@ pub fn export_with(project: &Project, rt: &Runtime, out: &Path, opts: &EncodeOpt
     if is_a_source(project, rt, out) {
         return Err(tr(IS_A_SOURCE).into());
     }
-    let mix = || render_audio(project, rt, s.frame_rate.time_of_frame(frames.start), s.frame_rate.time_of_frame(frames.end));
+    let cancelled = || if progress.cancel.load(Ordering::Relaxed) { Err(tr(CANCELLED).to_owned()) } else { Ok(()) };
     let (w, h) = output_size(s, Quality::FULL);
     let coding = opts.codec.coding(opts.hdr);
     let ahead = (AHEAD / coding.bytes(w, h).max(1)).clamp(4, 3 * std::thread::available_parallelism().map_or(8, |n| n.get()));
     let mut encoders = cards::encoders(opts.codec, opts.hdr.is_some(), opts.fast).into_iter();
     let mut encoder = encoders.next().ok_or_else(|| tr(cards::NO_AV1))?;
+    let (from, to) = (s.frame_rate.time_of_frame(frames.start), s.frame_rate.time_of_frame(frames.end));
+    let sound = Mix::record(s.sample_rate, s.channels, |write| {
+        render_audio_to(project, rt, from, to, |block| {
+            cancelled()?;
+            write(block)
+        })
+    })?;
     loop {
-        // The sound waits in a file, not in memory.
-        let mut enc = Encoder::start_with(encoder, out, w, h, s.frame_rate, Some((&mix(), s.sample_rate)), opts)?;
+        let mut enc = Encoder::start_with(encoder, out, w, h, s.frame_rate, Some(sound.clone()), opts)?;
         let result = in_order(total, ahead, &|i| render(first + i, &coding), |i, frame| {
-            if progress.cancel.load(Ordering::Relaxed) {
-                return Err(tr(CANCELLED).to_owned());
-            }
+            cancelled()?;
             enc.write(&frame)?;
             progress.done.store(i + 1, Ordering::Relaxed);
             Ok(())

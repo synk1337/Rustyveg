@@ -135,16 +135,28 @@ pub struct Proxies {
     playing: Option<Instant>,
 }
 
-/// Folder of the proxies; `None` during automated checks.
-fn folder() -> Option<PathBuf> {
-    if let Some(dir) = std::env::var_os("RUSTYVEG_PROXIES").filter(|d| !d.is_empty()) {
+/// Space the decoded sounds may take: about thirty hours of stereo.
+const SOUNDS: u64 = 20 << 30;
+
+/// From now on, the sounds once decoded are kept in `%LOCALAPPDATA%\Rustyveg\sounds`
+/// (`RUSTYVEG_SOUNDS` replaces it): a project opens again without decoding them.
+pub fn keep_sounds() {
+    if let Some(dir) = folder("sounds", "RUSTYVEG_SOUNDS") {
+        rveg_media::keep_sounds_in(dir, SOUNDS);
+    }
+}
+
+/// Folder `name` of what can be made again, that the variable `var` replaces; `None` during
+/// automated checks, unless it is set.
+fn folder(name: &str, var: &str) -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os(var).filter(|d| !d.is_empty()) {
         return Some(PathBuf::from(dir));
     }
     if cfg!(test) || std::env::var_os("RUSTYVEG_CAPTURE").is_some() {
         return None;
     }
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    Some(base.join("Rustyveg").join("proxies"))
+    Some(base.join("Rustyveg").join(name))
 }
 
 /// The proxies of the folder, unfinished ones included: path, size, last use; oldest first.
@@ -249,7 +261,7 @@ impl Shared {
                 looked = Some(Instant::now());
                 let used = before + making.borrow().as_ref().map_or(0, |p| p.bytes());
                 self.used.store(used, Ordering::Relaxed);
-                full = used > self.limit.load(Ordering::Relaxed) || os::free_space(&self.dir).is_some_and(|f| f < SPARE);
+                full = used > self.limit.load(Ordering::Relaxed) || rveg_media::free_space(&self.dir).is_some_and(|f| f < SPARE);
                 ctx.request_repaint();
             }
             if full { Pace::Stop } else { Pace::Go }
@@ -313,7 +325,7 @@ fn work(shared: &Shared, tx: &Sender<News>, ctx: &egui::Context, makes: bool) {
 
 impl Default for Proxies {
     fn default() -> Proxies {
-        Proxies::new(folder())
+        Proxies::new(folder("proxies", "RUSTYVEG_PROXIES"))
     }
 }
 
@@ -524,6 +536,17 @@ impl Proxies {
         if let Some((left, done)) = self.progress() {
             ui.label(theme::note(trn!("Making {n} proxy: {percent}%", "Making {n} proxies: {percent}%", left, percent = (done * 100.0) as u32)));
         }
+        ui.separator();
+        let used = rveg_media::kept_sounds();
+        ui.horizontal(|ui| {
+            ui.set_min_height(26.0);
+            let size = rveg_core::i18n::decimal(used as f64 / (1u64 << 30) as f64, 1);
+            ui.label(theme::note(tr!("Decoded sounds: {size} GB", size = size)))
+                .on_hover_text(tr!("The sounds of the media, decoded once and for all: projects open faster and take little memory. {n} GB at most, those unused for the longest are deleted.", n = SOUNDS >> 30));
+            if used > 0 && theme::other_button(ui, tr!("Delete")).on_hover_text(tr!("Except those of the open project. They are decoded again when needed.")).clicked() {
+                rveg_media::forget_sounds();
+            }
+        });
     }
 }
 
@@ -533,31 +556,6 @@ impl Drop for Proxies {
             s.queue().quit = true;
             s.cv.notify_all();
         }
-    }
-}
-
-#[cfg(windows)]
-mod os {
-    use std::os::windows::ffi::OsStrExt;
-
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn GetDiskFreeSpaceExW(dir: *const u16, available: *mut u64, total: *mut u64, free: *mut u64) -> i32;
-    }
-
-    /// Room left on the disk of a folder (bytes).
-    pub fn free_space(dir: &std::path::Path) -> Option<u64> {
-        let wide: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
-        let (mut available, mut total, mut free) = (0, 0, 0);
-        // SAFETY: a zero-terminated path and three valid integers, as Windows requires.
-        (unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut available, &mut total, &mut free) } != 0).then_some(available)
-    }
-}
-
-#[cfg(not(windows))]
-mod os {
-    pub fn free_space(_: &std::path::Path) -> Option<u64> {
-        None
     }
 }
 
@@ -604,7 +602,7 @@ mod tests {
     #[test]
     fn the_folder_knows_its_free_space() {
         if cfg!(windows) {
-            assert!(os::free_space(&std::env::temp_dir()).is_some_and(|f| f > 0));
+            assert!(rveg_media::free_space(&std::env::temp_dir()).is_some_and(|f| f > 0));
         }
     }
 

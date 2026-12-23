@@ -303,10 +303,18 @@ pub(crate) struct OpenedFile {
     pub warning: Option<String>,
 }
 
+/// Size of a WAV that is long (bytes): about twenty seconds.
+const LONG_WAV: u64 = 4 << 20;
+
 /// Opens a file: WAV read directly, everything else (video, image, MP3…) through FFmpeg.
 pub(crate) fn open_file(path: &Path, sample_rate: u32, channels: usize, frame_rate: FrameRate) -> Result<OpenedFile, String> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if matches!(ext.as_str(), "wav" | "wave") {
+        // A long one goes through FFmpeg if it is there: the disk keeps it, not the memory.
+        let long = std::fs::metadata(path).is_ok_and(|m| m.len() > LONG_WAV);
+        if let Some(f) = long.then(|| rveg_media::open(path, sample_rate, channels, frame_rate).ok()).flatten().filter(|f| !f.sounds.is_empty()) {
+            return Ok(OpenedFile { video: None, decoder: None, sounds: f.sounds, warning: f.warning });
+        }
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
         // An exotic WAV (64-bit float, ADPCM…) goes through FFmpeg.
         if let Ok(clip) = decode_wav(&bytes) {
@@ -370,6 +378,34 @@ mod tests {
         let a = rt.audio(id).expect("audio imported");
         assert_eq!(a.sample_rate(), 48_000);
         assert!((rt.duration(id).unwrap().seconds() - 1.0).abs() < 1e-3);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_long_wav_read_from_the_disk_is_the_same() {
+        if rveg_media::tools().is_none() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rustyveg-long-wav-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("take.wav");
+        let bytes = rveg_audio::wav::encode_wav16(&rveg_audio::fx::sine(48_000, 330.0, 0.4, 48_000 * 24), 48_000);
+        assert!(bytes.len() as u64 > LONG_WAV);
+        std::fs::write(&path, &bytes).unwrap();
+        let whole = decode_wav(&bytes).unwrap();
+        let mut p = Project::default();
+        let id = p.add_media("take", MediaSource::File { path });
+        let rt = Runtime::for_project(&p);
+        let src = rt.audio(id).unwrap();
+        assert!(src.loudness().is_some(), "on the disk");
+        assert_eq!(rt.duration(id), Some(Time::from_seconds(24.0)));
+        for (from, n) in [(0, 512), (100_000, 5_000), (600_001, 300_000), (48_000 * 24 - 100, 512)] {
+            let (mut a, mut b) = (rveg_audio::AudioBuffer::new(2, n), rveg_audio::AudioBuffer::new(2, n));
+            src.read(from, &mut a);
+            whole.read(from, &mut b);
+            assert!(a == b, "{n} samples from {from}");
+        }
+        drop((rt, src));
         std::fs::remove_dir_all(dir).ok();
     }
 }
