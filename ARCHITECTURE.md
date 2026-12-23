@@ -1105,8 +1105,45 @@ Windows-1252; the tags `<i>`, `{\an8}` and the entities are removed, the cue set
 and puts each cue on a title clip in the subtitle style, on a new "Subtitles" track at the top,
 in one undo step: the times snapped to frames, a cue cut where the next one starts. Being clips,
 they are moved, trimmed and restyled like any title, and retyped in the preview. **File → Export subtitles…** writes the title clips of the selected track (or of every
-track) as a SubRip file, each clip's text on its times. Not yet: burned-in subtitle styles per
-speaker, speech to text.
+track) as a SubRip file, each clip's text on its times. Not yet: styles per speaker.
+
+**Automatic subtitles** (**Insert → Automatic subtitles…**, or a right click on a sound clip;
+`captions_ui`). A voice of the project is written down **on this computer**, without limit of
+length, and its words become title clips on a track of their own, in one undo step.
+
+- *Hearing* (`rveg_media::speech`). The `whisper` filter of FFmpeg (whisper.cpp, on the graphics
+  card when it can; FFmpeg 8 or later, "full" build) runs as a separate process. The filter cuts
+  its input wherever its length falls, unless a voice detector runs along, which makes the work
+  twenty times longer. So the sound is cut beforehand in its silences, in pieces of 28 s at most
+  (`rveg_audio::speech::pieces`), each filled up to the filter's own length. Ten minutes of voice
+  under music take 20 s on an RTX 5070. A piece whose answer is doubtful (another language than the
+  rest) is heard again in the main language, and the sentences a recognizer invents over silence or
+  music are removed (`clean`, echoes).
+- *Models*. **Precise** (large-v3-turbo, 574 MB) or **Lightweight** (small, 190 MB), in
+  `%LOCALAPPDATA%\Rustyveg\models`. Nothing is downloaded by itself: the window has a button that
+  says the size. The download goes on from where it stopped, and the file is only used once its
+  SHA-256 is the expected one (`update::fetch`). The sound never leaves the computer.
+- *Placing the words* (`rveg_audio::speech::place`). The recognizer writes well but is off by half
+  a second or more on the words inside a sentence. Each word is placed again by the sound: it lasts
+  about as long as its syllables, falls where the voice is and changes where the voice dips.
+  Measured on voices whose words are known, alone and under music: 0.07 to 0.15 s off on average,
+  against 0.6 to 0.8 s.
+- *Keeping it* (`rveg_engine::speech`). What is said belongs to the media
+  (`MediaItem::transcripts`: stream, language, model, part listened to, words), as its beat does,
+  and is saved with the project. `said` finds the words a clip plays, whatever its cuts and its
+  speed; `unheard` tells what is still to be listened to, so that another style, another pace or
+  another cut costs nothing.
+- *Writing* (`captions`, `Writing`). **Sentences** (two lines at most), **a few words** or **word by
+  word**. Where to cut is the cheapest of all ways (dynamic programming): at the end of a sentence,
+  where one breathes, never after a small word, with lines of similar lengths. Capitals and
+  punctuation are optional. Eight styles, plus the user's own title presets, shown on their tiles
+  with a sample sentence. In a style with a highlight, **each word lights up when it is said**:
+  the title's "Highlight position" gets a keyframe per word. Upright pictures get narrower lines,
+  higher above the bottom.
+
+The window can be closed while it works (the status bar shows how far it is), and doing it again
+can take the place of the last subtitles. A title clip shows its words on the timeline.
+Not yet: telling speakers apart, correcting the words in a list, editing by the text.
 
 Not yet: shaping for scripts that need it (Arabic, Indic: the glyphs are those of the character
 map, one per character), color emoji (drawn in one color), text along a path.

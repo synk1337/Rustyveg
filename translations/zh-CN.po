@@ -238,6 +238,10 @@ msgstr "人脸、车牌、天空：效果的作用区域，随后在预览中放
 msgid "A face, an object, a sky: the area to correct, placed then in the preview"
 msgstr "人脸、物体、天空：要校正的区域，随后在预览中放置"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "A few words"
+msgstr "几个词"
+
 #: crates/rveg-video/src/fx.rs
 msgid "A handwritten note"
 msgstr "手写便条"
@@ -898,7 +902,7 @@ msgstr "自动"
 msgid "Auto-pan"
 msgstr "自动声像"
 
-#: crates/rveg-video/src/color.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr "自动"
 
@@ -909,6 +913,22 @@ msgstr "自动（根据文件）"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Automatic ({space})"
 msgstr "自动（{space}）"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Automatic subtitles"
+msgstr "自动字幕"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Automatic subtitles: write down what is said, on this computer"
+msgstr "自动字幕：在本机上写下所说的话"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Automatic subtitles: {error}"
+msgstr "自动字幕：{error}"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timeline.rs
+msgid "Automatic subtitles…"
+msgstr "自动字幕…"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Automatic: half of the free memory ({size} GB now)"
@@ -1474,7 +1494,7 @@ msgstr "相机快门"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "无法匹配：片段的图像为空或透明。"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Cancel"
 msgstr "取消"
 
@@ -1489,6 +1509,10 @@ msgstr "画布纹理"
 #: crates/rveg-audio/src/presets.rs
 msgid "Canyon echo"
 msgstr "峡谷回声"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Capitals"
+msgstr "大写"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Capsule"
@@ -1645,6 +1669,10 @@ msgstr "若 log 图像看起来发灰或过于生硬，请勾选此项：将以�
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/transition.rs
 msgid "Checkerboard"
 msgstr "棋盘格"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Checking…"
+msgstr "正在检查…"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Chipmunk voice"
@@ -2346,6 +2374,10 @@ msgstr "急推"
 msgid "Crawl (to the left)"
 msgstr "横向滚动（向左）"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Create"
+msgstr "创建"
+
 #: crates/rveg-video/src/title.rs
 msgid "Credits (upward)"
 msgstr "片尾字幕（向上）"
@@ -2493,6 +2525,10 @@ msgstr "青色和品红 (4)"
 #: crates/rveg-video/src/animate.rs
 msgid "Cycle"
 msgstr "周期"
+
+#: crates/rveg-video/src/fx.rs
+msgid "DID YOU SEE THAT?"
+msgstr "你看到了吗？"
 
 #: crates/rveg-video/src/stylize.rs
 msgid "Damaged film"
@@ -2951,6 +2987,14 @@ msgstr "向左下"
 msgid "Down and to the right"
 msgstr "向右下"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Download ({size} MB)"
+msgstr "下载（{size} MB）"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Download a model first"
+msgstr "请先下载模型"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Downloading and verifying ({size} MB)…"
 msgstr "正在下载并校验（{size} MB）…"
@@ -3234,6 +3278,10 @@ msgstr "每个片段大致保持原长度：剪切点移到最近的拍点"
 #: crates/rveg-video/src/repair.rs
 msgid "Each region"
 msgstr "每个区域"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Each word alone, when it is said"
+msgstr "每个词单独显示，在说到它时"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Earlier in the chain"
@@ -3547,9 +3595,17 @@ msgstr "所有速度点都改用平滑曲线：速度变化不再突兀。定格
 msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
 msgstr "每个转场都在离时间线光标最近的剪切点的两个片段上播放(如果所选视频轨道上有剪切点，则在该轨道上)"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Every word lights up when you say it"
+msgstr "说到哪里字幕就亮到哪里"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Everything but the chosen color"
 msgstr "所选颜色以外的全部"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Everything happens on this computer: no sound is sent anywhere."
+msgstr "一切都在本机完成：不会发送任何声音。"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Evolution speed"
@@ -4075,6 +4131,10 @@ msgstr "跟随运动"
 #: crates/rveg-video/src/title.rs
 msgid "Font"
 msgstr "字体"
+
+#: crates/rveg-media/src/speech.rs
+msgid "For a modest computer: a few more mistakes"
+msgstr "适合配置一般的电脑：错误稍多"
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "For all videos"
@@ -4794,6 +4854,14 @@ msgstr "突出显示"
 msgid "Highlight color"
 msgstr "高亮颜色"
 
+#: crates/rveg-video/src/title.rs
+msgid "Highlight position"
+msgstr "高亮位置"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Highlighter captions"
+msgstr "荧光笔字幕"
+
 #: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/optics.rs
 msgid "Highlights"
 msgstr "高光"
@@ -4853,6 +4921,10 @@ msgstr "取景框的平稳程度：为 0 时紧贴主体"
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "How far the moves go"
 msgstr "运镜的幅度"
+
+#: crates/rveg-video/src/fx.rs
+msgid "How far through the letters the highlight is: with keyframes, each word lights up when it is said. 0: it goes evenly through the clip"
+msgstr "高亮在字母中走到哪里：有关键帧时，每个词在说到时亮起。0：在整个剪辑中匀速前进"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
@@ -4993,6 +5065,10 @@ msgstr "导入…"
 #: crates/rustyveg-app/src/dock.rs
 msgid "In its own group (below)"
 msgstr "放入单独的组（下方）"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "In place of the last ones"
+msgstr "替换上次的字幕"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "In point: the frame shown is the first one taken (I)"
@@ -5423,6 +5499,10 @@ msgstr "风景（测试照片）"
 msgid "Landscape pop"
 msgstr "风景增艳"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Language"
+msgstr "语言"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Large thumbnails"
 msgstr "大缩略图"
@@ -5679,6 +5759,10 @@ msgstr "光线包裹"
 msgid "Lightness"
 msgstr "明度"
 
+#: crates/rveg-media/src/speech.rs
+msgid "Lightweight"
+msgstr "轻量"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "Like Vegas Pro"
 msgstr "仿 Vegas Pro"
@@ -5754,6 +5838,10 @@ msgstr "正在分析“{name}”…"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Listening…"
 msgstr "正在分析…"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Listening… {percent}%"
+msgstr "正在聆听… {percent}%"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Little planet"
@@ -6247,6 +6335,10 @@ msgstr "混音布局：混音器和音频特效"
 msgid "Mode"
 msgstr "模式"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Model"
+msgstr "模型"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Modes of the Normal tool"
 msgstr "常规工具的模式"
@@ -6492,6 +6584,10 @@ msgid "Neon"
 msgstr "霓虹"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Neon captions"
+msgstr "霓虹字幕"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Neon outlines"
 msgstr "霓虹轮廓"
 
@@ -6734,6 +6830,14 @@ msgstr "此处没有放置转场的空间"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No shape yet: the whole picture shows. Choose one, or draw it in the preview."
 msgstr "尚无形状：显示整个画面。请选择一个形状，或在预览中绘制。"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "No sound"
+msgstr "没有声音"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "No speech was heard there"
+msgstr "那里没有听到说话声"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No subtitles found in “{name}”"
@@ -6987,6 +7091,10 @@ msgstr "放到时间线上的项目光标处，随后光标移到其末尾（A�
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "在时间线上：双击绿线添加点，拖动点进行调整，右键单击点设置其曲线。"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "On two lines at most, cut where one breathes"
+msgstr "最多两行，在换气处断开"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "On {n} cut of the project"
 msgid_plural "On {n} cuts of the project"
@@ -7055,6 +7163,10 @@ msgstr "升高半音"
 msgid "One semitone lower"
 msgstr "降低半音"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "One short line at a time, as in short videos"
+msgstr "每次一短行，就像短视频那样"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "One side, then the other"
 msgstr "一侧到另一侧"
@@ -7066,6 +7178,10 @@ msgstr "每拍靠近一步，四拍后返回"
 #: crates/rustyveg-app/src/timeline/volume.rs
 msgid "One volume for the whole clip: the one at the cursor"
 msgstr "整个片段使用同一音量：光标处的音量"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Only once, from Hugging Face, into {folder}. The sound itself never leaves this computer."
+msgstr "只需一次，从 Hugging Face 下载到 {folder}。声音本身绝不会离开本机。"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Only solo tracks play (video and audio separately)"
@@ -7804,6 +7920,10 @@ msgstr "开机"
 msgid "Power-up"
 msgstr "强化道具"
 
+#: crates/rveg-media/src/speech.rs
+msgid "Precise"
+msgstr "精确"
+
 #: crates/rveg-video/src/creative.rs
 msgid "Preserve luminosity"
 msgstr "保留明度"
@@ -7988,6 +8108,14 @@ msgstr "急推模糊"
 msgid "Punchy"
 msgstr "鲜明有力"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Punchy captions"
+msgstr "冲击力字幕"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Punctuation"
+msgstr "标点"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Push"
 msgstr "推移"
@@ -8051,6 +8179,10 @@ msgstr "两端快速切换，中间平稳混合"
 #: crates/rveg-audio/src/presets.rs
 msgid "Quiet between phrases"
 msgstr "句间静音"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Quiet captions"
+msgstr "低调字幕"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "R {value}"
@@ -8196,7 +8328,7 @@ msgstr "随机瓷砖翻转"
 msgid "Randomness"
 msgstr "随机性"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs
 msgid "Range"
 msgstr "范围"
 
@@ -8239,6 +8371,10 @@ msgstr "正在读取声音…"
 #: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Reading…"
 msgstr "正在读取…"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Ready"
+msgstr "就绪"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ready-made"
@@ -8411,6 +8547,10 @@ msgstr "松开：浮动窗口"
 #: crates/rustyveg-app/src/update.rs
 msgid "Releases page"
 msgstr "发布页面"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Remember this part"
+msgstr "记住这一段"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/keying.rs
 msgid "Remove"
@@ -8606,7 +8746,7 @@ msgstr ""
 "两种引擎生成的图像相同；显卡要快得多。\n"
 "显卡暂时无法计算的部分（校正图层、时间码）由 CPU 处理。"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs
 msgid "Render region"
 msgstr "渲染区域"
 
@@ -9021,6 +9161,10 @@ msgstr "SPEED (%)"
 msgid "Sad trombone"
 msgstr "悲伤长号"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Said in a low voice"
+msgstr "轻声说出"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Same beginning and end"
 msgstr "保持首尾不变"
@@ -9277,6 +9421,10 @@ msgstr "选择整个编组"
 msgid "Select video clips first, or place the cursor on a cut"
 msgstr "请先选择视频片段，或将光标放在剪切点上"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Selected clips"
+msgstr "选中的剪辑"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Selected sounds: a hundredth of a semitone higher"
 msgstr "所选声音：升高百分之一个半音"
@@ -9332,6 +9480,10 @@ msgstr "半音"
 #: crates/rveg-audio/src/effects.rs crates/rveg-video/src/repair.rs
 msgid "Sensitivity"
 msgstr "灵敏度"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Sentences"
+msgstr "句子"
 
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Sepia"
@@ -9453,7 +9605,7 @@ msgstr "镜头"
 msgid "Shot {n}"
 msgstr "镜头 {n}"
 
-#: crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
 msgid "Show"
 msgstr "显示"
 
@@ -10315,6 +10467,10 @@ msgstr "停止分析（Esc）：片段保持原样"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "停止跟踪（Esc）：保留已跟踪的帧"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Stop. The download goes on from there next time."
+msgstr "停止。下次从这里继续下载。"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Storm"
 msgstr "暴风雨"
@@ -10407,9 +10563,13 @@ msgstr "低音下坠"
 msgid "Subtitle"
 msgstr "字幕"
 
-#: crates/rustyveg-app/src/app/commands.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs
 msgid "Subtitles"
 msgstr "字幕"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Subtitles: {percent}%"
+msgstr "字幕：{percent}%"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Subtle glitch"
@@ -10583,7 +10743,7 @@ msgstr "紧张弦乐"
 msgid "Terminal"
 msgstr "终端"
 
-#: crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
 msgid "Text"
 msgstr "文本"
 
@@ -10670,6 +10830,10 @@ msgstr "边缘会在距形状此范围内贴合主体轮廓：先大致围绕绘
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The effect shows only inside the windows, or outside when inverted. Blur a face, brighten a sky, follow an object with tracking."
 msgstr "效果仅在窗口内显示，反转时则在窗口外。可模糊人脸、提亮天空，或用跟踪跟随物体。"
+
+#: crates/rveg-media/src/speech.rs
+msgid "The fewest mistakes, even over music and in a noisy game"
+msgstr "错误最少，即使有音乐或在嘈杂的游戏中"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "The file for “{name}”"
@@ -10767,7 +10931,7 @@ msgstr "蒙版本身，以黑白显示：白色 = 已校正"
 msgid "The media of the copied events are not in this project"
 msgstr "所复制事件的媒体不在此项目中"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs
 msgid "The media of the project are still being opened."
 msgstr "项目的媒体仍在打开。"
 
@@ -10782,6 +10946,10 @@ msgstr "中间调（黑色和白色不变）"
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "The mix of the project, without its picture."
 msgstr "项目的混音，不含画面。"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "The model could not be downloaded: {error}"
+msgstr "无法下载模型：{error}"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The move gets faster or slower to last as long as the clip"
@@ -10806,6 +10974,10 @@ msgstr "新镜头缓慢进入，然后加速"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "The new shot comes in quickly, then the blend slows down"
 msgstr "新镜头快速进入，然后混合放缓"
+
+#: crates/rveg-video/src/fx.rs
+msgid "The night is young"
+msgstr "夜色正好"
 
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"
@@ -10976,6 +11148,10 @@ msgid "The tempo varies: {n} beat, followed one by one."
 msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] "速度有变化：逐一跟踪了 {n} 个拍点。"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "The track on which someone speaks. With the microphone apart from the game, the words are understood better."
+msgstr "有人说话的轨道。麦克风与游戏声分开时，识别更准确。"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The tracks beneath, or black"
 msgstr "下方轨道，或黑色"
@@ -11048,6 +11224,10 @@ msgstr "然后在预览中单击本应为灰色或白色的地方"
 msgid "Then click the color to take in the preview, which shows the picture entering this effect meanwhile"
 msgstr "然后在预览中单击要吸取的颜色；此时预览显示进入此效果之前的画面"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "There is no sound of this track there"
+msgstr "此轨道在那里没有声音"
+
 #: crates/rveg-video/src/creative.rs
 msgid "Thermal"
 msgstr "热成像"
@@ -11079,6 +11259,10 @@ msgstr "粗细"
 #: crates/rveg-video/src/title.rs
 msgid "Thin (100)"
 msgstr "极细 (100)"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
+msgstr "此 FFmpeg 无法将语音写成文字：需要 8 或更高版本的“full”构建。"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This clip is too short for a transition"
@@ -11216,7 +11400,7 @@ msgstr "定音鼓"
 msgid "Tint"
 msgstr "色调"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/title.rs
 msgid "Title"
 msgstr "标题"
 
@@ -11403,6 +11587,10 @@ msgstr "轨道音量"
 #: crates/rustyveg-app/src/tracker.rs
 msgid "Track window"
 msgstr "跟踪窗口"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Track {n}"
+msgstr "轨道 {n}"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Tracked from {from} to {to} ({n} frame). It stays adjustable: moving it shifts it on top of the tracking."
@@ -11915,6 +12103,10 @@ msgstr "鲜艳"
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "鲜艳而不会让肤色过饱和的色彩（自然饱和度），对比度强劲。"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Voice"
+msgstr "人声"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Voice changer"
 msgstr "变声"
@@ -12171,7 +12363,7 @@ msgstr "白色描边"
 msgid "Whole picture"
 msgstr "完整画面"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs
 msgid "Whole project"
 msgstr "整个项目"
 
@@ -12272,11 +12464,15 @@ msgstr "与列表中位于其上方的窗口组合"
 msgid "Without bars"
 msgstr "无黑边"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Without it, only question and exclamation marks stay"
+msgstr "关闭后只保留问号和感叹号"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Without sound"
 msgstr "无声音"
 
-#: crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/title.rs
 msgid "Word by word"
 msgstr "逐词"
 
@@ -12816,6 +13012,10 @@ msgstr "片段“{name}”"
 msgid "the file could not be written ({error})"
 msgstr "无法写入文件（{error}）"
 
+#: crates/rustyveg-app/src/update.rs
+msgid "the file received is not the one expected: it was deleted"
+msgstr "收到的文件与预期不符：已删除"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "the first media file of a new project offers to match the project to it (size, frame rate)"
 msgstr "新项目中的第一个媒体文件会提示让项目与其匹配（尺寸、帧率）"
@@ -12847,6 +13047,10 @@ msgstr "渲染崩溃"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "the smallest files, recent devices"
 msgstr "文件最小，适合较新的设备"
+
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-media/src/speech.rs
+msgid "the speech recognizer stopped"
+msgstr "语音识别已停止"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "the {n} selected clip"
@@ -13028,6 +13232,10 @@ msgstr[0] "{done} / {n} 帧"
 msgid "{done} / {total} frame"
 msgid_plural "{done} / {total} frames"
 msgstr[0] "{done} / {total} 帧"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "{done} of {size} MB"
+msgstr "{done} / {size} MB"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "{done}/{total} frames ({percent}%)"
@@ -13379,6 +13587,11 @@ msgid "{n} subtitle imported from “{name}”"
 msgid_plural "{n} subtitles imported from “{name}”"
 msgstr[0] "已从“{name}”导入 {n} 条字幕"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "{n} subtitle on its own track"
+msgid_plural "{n} subtitles on their own track"
+msgstr[0] "{n} 条字幕已放在单独的轨道上"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} time on the timeline"
 msgid_plural "{n} times on the timeline"
@@ -13422,6 +13635,10 @@ msgstr[0] "{n} 个等待中"
 #: crates/rustyveg-app/src/app.rs
 msgid "{path} is damaged: opened as it was at the save before  ·  other copies: File > Autosaves"
 msgstr "{path} 已损坏：已按上一次保存的状态打开  ·  其他副本：文件 > 自动保存"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "{path}: {error}"
+msgstr "{path}：{error}"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{picture} · {fps} fps · {size} in {secs} s"

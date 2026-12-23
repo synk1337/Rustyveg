@@ -228,6 +228,10 @@ msgstr "얼굴, 번호판, 하늘: 효과를 줄 영역이며 미리 보기에�
 msgid "A face, an object, a sky: the area to correct, placed then in the preview"
 msgstr "얼굴, 물체, 하늘: 보정할 영역이며 미리 보기에서 배치합니다"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "A few words"
+msgstr "몇 단어씩"
+
 #: crates/rveg-video/src/fx.rs
 msgid "A handwritten note"
 msgstr "손글씨 메모"
@@ -888,7 +892,7 @@ msgstr "자동"
 msgid "Auto-pan"
 msgstr "오토 팬"
 
-#: crates/rveg-video/src/color.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr "자동"
 
@@ -899,6 +903,22 @@ msgstr "자동 (파일 기준)"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Automatic ({space})"
 msgstr "자동 ({space})"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Automatic subtitles"
+msgstr "자동 자막"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Automatic subtitles: write down what is said, on this computer"
+msgstr "자동 자막: 말한 내용을 이 컴퓨터에서 글로 옮기기"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Automatic subtitles: {error}"
+msgstr "자동 자막: {error}"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timeline.rs
+msgid "Automatic subtitles…"
+msgstr "자동 자막…"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Automatic: half of the free memory ({size} GB now)"
@@ -1464,7 +1484,7 @@ msgstr "카메라 셔터"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "매칭할 수 없음: 클립의 이미지가 비어 있거나 투명합니다."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Cancel"
 msgstr "취소"
 
@@ -1479,6 +1499,10 @@ msgstr "캔버스 질감"
 #: crates/rveg-audio/src/presets.rs
 msgid "Canyon echo"
 msgstr "협곡 메아리"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Capitals"
+msgstr "대문자"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Capsule"
@@ -1635,6 +1659,10 @@ msgstr "log 이미지가 물 빠진 듯하거나 너무 강해 보이면 선택�
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/transition.rs
 msgid "Checkerboard"
 msgstr "체커보드"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Checking…"
+msgstr "확인 중…"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Chipmunk voice"
@@ -2336,6 +2364,10 @@ msgstr "급격한 줌"
 msgid "Crawl (to the left)"
 msgstr "가로 흐름 (왼쪽으로)"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Create"
+msgstr "만들기"
+
 #: crates/rveg-video/src/title.rs
 msgid "Credits (upward)"
 msgstr "크레딧 (위로)"
@@ -2483,6 +2515,10 @@ msgstr "시안과 마젠타 (4)"
 #: crates/rveg-video/src/animate.rs
 msgid "Cycle"
 msgstr "주기"
+
+#: crates/rveg-video/src/fx.rs
+msgid "DID YOU SEE THAT?"
+msgstr "방금 봤어?"
 
 #: crates/rveg-video/src/stylize.rs
 msgid "Damaged film"
@@ -2941,6 +2977,14 @@ msgstr "왼쪽 아래로"
 msgid "Down and to the right"
 msgstr "오른쪽 아래로"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Download ({size} MB)"
+msgstr "다운로드({size} MB)"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Download a model first"
+msgstr "먼저 모델을 다운로드하세요"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Downloading and verifying ({size} MB)…"
 msgstr "다운로드 및 확인 중 ({size} MB)…"
@@ -3224,6 +3268,10 @@ msgstr "각 클립의 길이를 거의 유지하고, 컷을 가장 가까운 박
 #: crates/rveg-video/src/repair.rs
 msgid "Each region"
 msgstr "영역별"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Each word alone, when it is said"
+msgstr "말하는 순간 단어 하나씩"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Earlier in the chain"
@@ -3537,9 +3585,17 @@ msgstr "모든 포인트가 부드러운 곡선이 되어 속도가 덜컥거리
 msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
 msgstr "각 트랜지션은 타임라인 커서에 가장 가까운 컷의 두 클립에서 재생됩니다(선택한 비디오 트랙에 컷이 있으면 그 트랙에서)"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Every word lights up when you say it"
+msgstr "말할 때마다 단어가 빛나요"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Everything but the chosen color"
 msgstr "선택한 색 이외의 전체"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Everything happens on this computer: no sound is sent anywhere."
+msgstr "모든 작업은 이 컴퓨터에서 이루어지며 소리는 전송되지 않습니다."
 
 #: crates/rveg-video/src/generate.rs
 msgid "Evolution speed"
@@ -4065,6 +4121,10 @@ msgstr "움직임 따라가기"
 #: crates/rveg-video/src/title.rs
 msgid "Font"
 msgstr "글꼴"
+
+#: crates/rveg-media/src/speech.rs
+msgid "For a modest computer: a few more mistakes"
+msgstr "사양이 낮은 컴퓨터용: 실수가 조금 더 많음"
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "For all videos"
@@ -4784,6 +4844,14 @@ msgstr "강조 표시"
 msgid "Highlight color"
 msgstr "강조 색"
 
+#: crates/rveg-video/src/title.rs
+msgid "Highlight position"
+msgstr "강조 위치"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Highlighter captions"
+msgstr "형광펜 자막"
+
 #: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/optics.rs
 msgid "Highlights"
 msgstr "하이라이트"
@@ -4843,6 +4911,10 @@ msgstr "프레임이 차분한 정도: 0이면 피사체에 딱 붙습니다"
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "How far the moves go"
 msgstr "움직임의 크기"
+
+#: crates/rveg-video/src/fx.rs
+msgid "How far through the letters the highlight is: with keyframes, each word lights up when it is said. 0: it goes evenly through the clip"
+msgstr "강조가 글자의 어디까지 왔는지: 키프레임이 있으면 말하는 순간 각 단어가 빛납니다. 0: 클립 전체에 고르게 진행됩니다"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
@@ -4983,6 +5055,10 @@ msgstr "가져오기…"
 #: crates/rustyveg-app/src/dock.rs
 msgid "In its own group (below)"
 msgstr "별도 그룹으로 (아래쪽)"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "In place of the last ones"
+msgstr "이전 자막 대신"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "In point: the frame shown is the first one taken (I)"
@@ -5413,6 +5489,10 @@ msgstr "풍경 (테스트 사진)"
 msgid "Landscape pop"
 msgstr "선명한 풍경"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Language"
+msgstr "언어"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Large thumbnails"
 msgstr "큰 썸네일"
@@ -5669,6 +5749,10 @@ msgstr "라이트 랩"
 msgid "Lightness"
 msgstr "밝기"
 
+#: crates/rveg-media/src/speech.rs
+msgid "Lightweight"
+msgstr "경량"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "Like Vegas Pro"
 msgstr "Vegas Pro 스타일"
@@ -5744,6 +5828,10 @@ msgstr "“{name}” 듣는 중…"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Listening…"
 msgstr "듣는 중…"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Listening… {percent}%"
+msgstr "듣는 중… {percent}%"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Little planet"
@@ -6237,6 +6325,10 @@ msgstr "믹싱 레이아웃: 믹서와 오디오 효과"
 msgid "Mode"
 msgstr "모드"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Model"
+msgstr "모델"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Modes of the Normal tool"
 msgstr "일반 도구 모드"
@@ -6482,6 +6574,10 @@ msgid "Neon"
 msgstr "네온"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Neon captions"
+msgstr "네온 자막"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Neon outlines"
 msgstr "네온 윤곽선"
 
@@ -6724,6 +6820,14 @@ msgstr "그곳에는 전환을 넣을 공간이 없습니다"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No shape yet: the whole picture shows. Choose one, or draw it in the preview."
 msgstr "아직 모양이 없어 영상 전체가 보입니다. 모양을 고르거나 미리 보기에서 그리세요."
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "No sound"
+msgstr "소리 없음"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "No speech was heard there"
+msgstr "말소리를 찾지 못했습니다"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No subtitles found in “{name}”"
@@ -6977,6 +7081,10 @@ msgstr "타임라인의 프로젝트 커서 위치에 놓고, 커서는 그 끝�
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "타임라인에서: 초록색 선을 더블클릭하여 포인트 추가, 포인트를 드래그하여 조정, 포인트를 우클릭하여 커브 선택."
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "On two lines at most, cut where one breathes"
+msgstr "최대 두 줄, 숨 쉬는 곳에서 나눔"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "On {n} cut of the project"
 msgid_plural "On {n} cuts of the project"
@@ -7045,6 +7153,10 @@ msgstr "반음 높게"
 msgid "One semitone lower"
 msgstr "반음 낮게"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "One short line at a time, as in short videos"
+msgstr "쇼츠 영상처럼 짧은 한 줄씩"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "One side, then the other"
 msgstr "한쪽, 그다음 반대쪽"
@@ -7056,6 +7168,10 @@ msgstr "박마다 한 단계씩 다가가고 네 박 뒤 복귀"
 #: crates/rustyveg-app/src/timeline/volume.rs
 msgid "One volume for the whole clip: the one at the cursor"
 msgstr "클립 전체에 하나의 볼륨: 커서 위치의 볼륨"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Only once, from Hugging Face, into {folder}. The sound itself never leaves this computer."
+msgstr "한 번만, Hugging Face에서 {folder}(으)로 받습니다. 소리 자체는 이 컴퓨터를 벗어나지 않습니다."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Only solo tracks play (video and audio separately)"
@@ -7794,6 +7910,10 @@ msgstr "전원 켜짐"
 msgid "Power-up"
 msgstr "파워업"
 
+#: crates/rveg-media/src/speech.rs
+msgid "Precise"
+msgstr "정밀"
+
 #: crates/rveg-video/src/creative.rs
 msgid "Preserve luminosity"
 msgstr "광도 유지"
@@ -7978,6 +8098,14 @@ msgstr "펀치인 흐림"
 msgid "Punchy"
 msgstr "강렬한"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Punchy captions"
+msgstr "강렬한 자막"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Punctuation"
+msgstr "문장 부호"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Push"
 msgstr "밀기"
@@ -8041,6 +8169,10 @@ msgstr "양 끝에서 빠르게 전환, 가운데는 일정하게 혼합"
 #: crates/rveg-audio/src/presets.rs
 msgid "Quiet between phrases"
 msgstr "문장 사이 조용히"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Quiet captions"
+msgstr "차분한 자막"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "R {value}"
@@ -8186,7 +8318,7 @@ msgstr "무작위 타일 뒤집기"
 msgid "Randomness"
 msgstr "무작위성"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs
 msgid "Range"
 msgstr "범위"
 
@@ -8229,6 +8361,10 @@ msgstr "소리를 읽는 중…"
 #: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Reading…"
 msgstr "읽는 중…"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Ready"
+msgstr "준비됨"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ready-made"
@@ -8401,6 +8537,10 @@ msgstr "놓기: 플로팅 창"
 #: crates/rustyveg-app/src/update.rs
 msgid "Releases page"
 msgstr "릴리스 페이지"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Remember this part"
+msgstr "이 부분을 기억하세요"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/keying.rs
 msgid "Remove"
@@ -8596,7 +8736,7 @@ msgstr ""
 "두 엔진의 결과 이미지는 같으며, 그래픽 카드가 훨씬 빠릅니다.\n"
 "그래픽 카드가 아직 계산하지 못하는 것(보정 레이어, 타임코드)은 CPU에서 처리합니다."
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs
 msgid "Render region"
 msgstr "렌더링 구간"
 
@@ -9011,6 +9151,10 @@ msgstr "SPEED (%)"
 msgid "Sad trombone"
 msgstr "슬픈 트롬본"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Said in a low voice"
+msgstr "낮은 목소리로"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Same beginning and end"
 msgstr "처음과 끝 유지"
@@ -9267,6 +9411,10 @@ msgstr "그룹 전체 선택"
 msgid "Select video clips first, or place the cursor on a cut"
 msgstr "먼저 비디오 클립을 선택하거나 커서를 컷 지점에 두세요"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Selected clips"
+msgstr "선택한 클립"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Selected sounds: a hundredth of a semitone higher"
 msgstr "선택한 소리: 반음의 100분의 1만큼 높게"
@@ -9322,6 +9470,10 @@ msgstr "반음"
 #: crates/rveg-audio/src/effects.rs crates/rveg-video/src/repair.rs
 msgid "Sensitivity"
 msgstr "감도"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Sentences"
+msgstr "문장"
 
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Sepia"
@@ -9443,7 +9595,7 @@ msgstr "샷"
 msgid "Shot {n}"
 msgstr "샷 {n}"
 
-#: crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
 msgid "Show"
 msgstr "표시"
 
@@ -10305,6 +10457,10 @@ msgstr "분석 중지 (Esc): 클립은 그대로 유지됩니다"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "트래킹 중지 (Esc): 이미 트래킹한 프레임은 유지됩니다"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Stop. The download goes on from there next time."
+msgstr "중지. 다음에 여기서부터 이어서 받습니다."
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Storm"
 msgstr "폭풍우"
@@ -10397,9 +10553,13 @@ msgstr "서브 드롭"
 msgid "Subtitle"
 msgstr "자막"
 
-#: crates/rustyveg-app/src/app/commands.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs
 msgid "Subtitles"
 msgstr "자막"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Subtitles: {percent}%"
+msgstr "자막: {percent}%"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Subtle glitch"
@@ -10573,7 +10733,7 @@ msgstr "긴장감 있는 현악"
 msgid "Terminal"
 msgstr "터미널"
 
-#: crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
 msgid "Text"
 msgstr "텍스트"
 
@@ -10660,6 +10820,10 @@ msgstr "가장자리가 모양에서 이 거리까지 피사체의 윤곽에 맞
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The effect shows only inside the windows, or outside when inverted. Blur a face, brighten a sky, follow an object with tracking."
 msgstr "효과는 윈도우 안쪽에만, 반전하면 바깥쪽에만 보입니다. 얼굴을 흐리게 하거나 하늘을 밝히고, 트래킹으로 물체를 따라가세요."
+
+#: crates/rveg-media/src/speech.rs
+msgid "The fewest mistakes, even over music and in a noisy game"
+msgstr "음악이나 시끄러운 게임 속에서도 실수가 가장 적음"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "The file for “{name}”"
@@ -10757,7 +10921,7 @@ msgstr "마스크 자체를 흑백으로: 흰색 = 보정됨"
 msgid "The media of the copied events are not in this project"
 msgstr "복사한 이벤트의 미디어가 이 프로젝트에 없습니다"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs
 msgid "The media of the project are still being opened."
 msgstr "프로젝트의 미디어를 아직 여는 중입니다."
 
@@ -10772,6 +10936,10 @@ msgstr "미드톤 (검정과 흰색은 그대로)"
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "The mix of the project, without its picture."
 msgstr "프로젝트의 믹스만, 화면 없이."
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "The model could not be downloaded: {error}"
+msgstr "모델을 다운로드할 수 없습니다: {error}"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The move gets faster or slower to last as long as the clip"
@@ -10796,6 +10964,10 @@ msgstr "새 샷이 천천히 들어오다 빨라집니다"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "The new shot comes in quickly, then the blend slows down"
 msgstr "새 샷이 빠르게 들어온 뒤 혼합이 느려집니다"
+
+#: crates/rveg-video/src/fx.rs
+msgid "The night is young"
+msgstr "밤은 이제 시작이야"
 
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"
@@ -10966,6 +11138,10 @@ msgid "The tempo varies: {n} beat, followed one by one."
 msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] "템포가 변합니다: {n}박을 하나씩 추적했습니다."
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "The track on which someone speaks. With the microphone apart from the game, the words are understood better."
+msgstr "누군가 말하는 트랙. 마이크가 게임 소리와 분리되어 있으면 단어를 더 잘 알아듣습니다."
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The tracks beneath, or black"
 msgstr "아래 트랙 또는 검정"
@@ -11038,6 +11214,10 @@ msgstr "그다음 미리 보기에서 회색이나 흰색이어야 할 부분을
 msgid "Then click the color to take in the preview, which shows the picture entering this effect meanwhile"
 msgstr "그런 다음 미리 보기에서 가져올 색을 클릭하세요. 그동안 미리 보기는 이 효과에 들어가는 영상을 보여 줍니다"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "There is no sound of this track there"
+msgstr "그곳에는 이 트랙의 소리가 없습니다"
+
 #: crates/rveg-video/src/creative.rs
 msgid "Thermal"
 msgstr "열화상"
@@ -11069,6 +11249,10 @@ msgstr "두께"
 #: crates/rveg-video/src/title.rs
 msgid "Thin (100)"
 msgstr "가장 얇게 (100)"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
+msgstr "이 FFmpeg는 말을 글로 옮길 수 없습니다. 버전 8 이상의 “full” 빌드가 필요합니다."
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This clip is too short for a transition"
@@ -11206,7 +11390,7 @@ msgstr "팀파니"
 msgid "Tint"
 msgstr "틴트"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/title.rs
 msgid "Title"
 msgstr "제목"
 
@@ -11393,6 +11577,10 @@ msgstr "트랙 볼륨"
 #: crates/rustyveg-app/src/tracker.rs
 msgid "Track window"
 msgstr "윈도우 트래킹"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Track {n}"
+msgstr "트랙 {n}"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Tracked from {from} to {to} ({n} frame). It stays adjustable: moving it shifts it on top of the tracking."
@@ -11905,6 +12093,10 @@ msgstr "선명한 색"
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "피부 톤을 태우지 않는 선명한 색 (생동감), 힘 있는 대비."
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Voice"
+msgstr "목소리"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Voice changer"
 msgstr "음성 변조"
@@ -12161,7 +12353,7 @@ msgstr "흰색 외곽선"
 msgid "Whole picture"
 msgstr "전체 이미지"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs
 msgid "Whole project"
 msgstr "프로젝트 전체"
 
@@ -12262,11 +12454,15 @@ msgstr "목록에서 위에 있는 윈도우와의 결합 방식"
 msgid "Without bars"
 msgstr "여백 없이"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Without it, only question and exclamation marks stay"
+msgstr "끄면 물음표와 느낌표만 남습니다"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Without sound"
 msgstr "소리 없음"
 
-#: crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/title.rs
 msgid "Word by word"
 msgstr "한 단어씩"
 
@@ -12806,6 +13002,10 @@ msgstr "클립 “{name}”"
 msgid "the file could not be written ({error})"
 msgstr "파일을 쓸 수 없습니다({error})"
 
+#: crates/rustyveg-app/src/update.rs
+msgid "the file received is not the one expected: it was deleted"
+msgstr "받은 파일이 예상한 파일이 아니어서 삭제했습니다"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "the first media file of a new project offers to match the project to it (size, frame rate)"
 msgstr "새 프로젝트에 첫 미디어 파일을 넣으면 프로젝트를 그 파일에 맞출지 묻습니다 (크기, 프레임 속도)"
@@ -12837,6 +13037,10 @@ msgstr "렌더링이 충돌했습니다"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "the smallest files, recent devices"
 msgstr "가장 작은 파일, 최신 기기"
+
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-media/src/speech.rs
+msgid "the speech recognizer stopped"
+msgstr "음성 인식이 중단되었습니다"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "the {n} selected clip"
@@ -13018,6 +13222,10 @@ msgstr[0] "{done} / {n}프레임"
 msgid "{done} / {total} frame"
 msgid_plural "{done} / {total} frames"
 msgstr[0] "{done} / {total}프레임"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "{done} of {size} MB"
+msgstr "{size} MB 중 {done}"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "{done}/{total} frames ({percent}%)"
@@ -13369,6 +13577,11 @@ msgid "{n} subtitle imported from “{name}”"
 msgid_plural "{n} subtitles imported from “{name}”"
 msgstr[0] "“{name}”에서 자막 {n}개를 가져옴"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "{n} subtitle on its own track"
+msgid_plural "{n} subtitles on their own track"
+msgstr[0] "자막 {n}개를 별도 트랙에 배치했습니다"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} time on the timeline"
 msgid_plural "{n} times on the timeline"
@@ -13412,6 +13625,10 @@ msgstr[0] "{n}개 대기 중"
 #: crates/rustyveg-app/src/app.rs
 msgid "{path} is damaged: opened as it was at the save before  ·  other copies: File > Autosaves"
 msgstr "{path}이(가) 손상됨: 이전 저장 상태로 열었습니다  ·  다른 사본: 파일 > 자동 저장"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "{path}: {error}"
+msgstr "{path}: {error}"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{picture} · {fps} fps · {size} in {secs} s"

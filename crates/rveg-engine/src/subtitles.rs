@@ -188,9 +188,9 @@ pub fn is_title_clip(p: &Project, e: &VideoEvent) -> bool {
 }
 
 /// `cues` placed on a new track named `track_name` at the top of the project, on frames of
-/// `rate`: a title clip each, whose effects `chain` makes from its words, cut where the next one
+/// `rate`: a title clip each, whose effects `chain` makes from its number and its words, cut where the next one
 /// starts (two subtitles never overlap into a crossfade). The new track's index (0).
-pub fn place(p: &mut Project, cues: &[Cue], rate: FrameRate, picture: &str, track_name: &str, chain: impl Fn(&str) -> Vec<PluginRef>) -> usize {
+pub fn place(p: &mut Project, cues: &[Cue], rate: FrameRate, picture: &str, track_name: &str, chain: impl Fn(usize, &str) -> Vec<PluginRef>) -> usize {
     let media = title_picture(p, picture);
     let snap = |t: Time| rate.time_of_frame(rate.frame_at(t + rate.frame_duration().scale(0.5)));
     let id = p.new_id();
@@ -206,7 +206,7 @@ pub fn place(p: &mut Project, cues: &[Cue], rate: FrameRate, picture: &str, trac
         }
         let id = p.new_id();
         let mut e = VideoEvent::new(id, media, start, end - start);
-        e.fx = chain(&c.text);
+        e.fx = chain(k, &c.text);
         track.add(e);
     }
     p.video_tracks.insert(0, track);
@@ -253,7 +253,7 @@ mod tests {
         let mut cues = parse(SRT);
         cues[0].end = Time::from_millis(5000);
         let rate = p.settings.frame_rate;
-        let chain = |text: &str| {
+        let chain = |_: usize, text: &str| {
             let mut t = PluginRef::new(TITLE, Default::default());
             t.params.insert("text".to_owned(), ParamValue::Text(text.to_owned()));
             vec![t]

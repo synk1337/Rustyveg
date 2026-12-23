@@ -1788,6 +1788,25 @@ impl Timeline {
                         // Color, Pan/Crop and effects icons at the top right; the name stops before them.
                         let edge = open_right.min(clip.right());
                         let name = project.media_item(e.media).map_or("?", |m| m.name.as_str());
+                        // A title clip: its words, on the blank picture they are written on.
+                        let words = rveg_engine::subtitles::title_text(e).filter(|_| rveg_engine::subtitles::is_title_clip(project, e));
+                        let body = Rect::from_min_max(pos2(r.left().max(clip.left()), r.top() + STRIP_H), pos2(r.right().min(clip.right()), r.bottom())).shrink2(vec2(5.0, 2.0));
+                        let one_line = words.filter(|_| body.height() < 14.0).map(|w| w.replace('\n', " "));
+                        let name = one_line.as_deref().unwrap_or(name);
+                        if let Some(words) = words.filter(|_| one_line.is_none() && body.width() > 40.0) {
+                            let (font, color) = (theme::font(theme::SMALL), theme::faded(theme::BRIGHT, 0.85));
+                            let mut job = egui::text::LayoutJob::simple(words.replace('\n', " "), font.clone(), color, body.width());
+                            job.halign = egui::Align::Center;
+                            job.wrap.max_rows = ((body.height() / 14.0) as usize).max(1);
+                            // Never broken inside a word: too narrow for one, a single line cut short.
+                            // Scripts without spaces break anywhere.
+                            let whole = |w: &&str| w.chars().all(|c| c < '\u{2E80}');
+                            if words.split_whitespace().filter(whole).any(|w| painter.layout_no_wrap(w.to_owned(), font.clone(), color).size().x > body.width()) {
+                                (job.wrap.max_rows, job.wrap.break_anywhere) = (1, true);
+                            }
+                            let galley = painter.layout_job(job);
+                            painter.with_clip_rect(body.intersect(clip)).galley(pos2(body.center().x, body.center().y - galley.size().y / 2.0), galley, theme::BRIGHT);
+                        }
                         let lit = [e.grade.as_ref().is_some_and(|g| g.enabled && !g.is_neutral()), e.pan_crop.is_some(), !e.fx.is_empty()];
                         let marks = event_icons(x0.max(clip.left()), edge, r.top())
                             .filter(|_| self.show_buttons)
@@ -4097,6 +4116,11 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
                 }
             }
         });
+    }
+    let speaks = edit::sounds_of(&st.doc.project, &targets);
+    if !speaks.is_empty() && ui.button(tr!("Automatic subtitles…")).clicked() {
+        st.caption = Some(speaks);
+        ui.close();
     }
     if let Some((media, stream)) = edit::audio_event(&st.doc.project, id).map(|e| (e.media, e.stream)) {
         let known = st.doc.project.media_item(media).is_some_and(|m| m.beats.is_some());

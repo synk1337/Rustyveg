@@ -151,6 +151,13 @@ impl Project {
                     r.0 += 1;
                 }
             }
+            for t in &mut m.transcripts {
+                r.keep(&mut t.words, |w| w.start >= Time::ZERO && w.end >= w.start && !w.text.is_empty());
+                if !t.words.is_sorted_by_key(|w| w.start) {
+                    t.words.sort_by_key(|w| w.start);
+                    r.0 += 1;
+                }
+            }
         }
 
         for e in self.video_tracks.iter_mut().flat_map(|t| &mut t.events) {
@@ -219,7 +226,7 @@ impl Project {
             // Its number may be that of a track or of another clip.
             let new = if seen.insert(id) { id } else { self.new_id() };
             self.next_id = self.next_id.max(new.0 + 1);
-            self.media.push(MediaItem { id: new, name: "?".into(), source: MediaSource::File { path: PathBuf::new() }, beats: None, parts: Vec::new(), sounds: None });
+            self.media.push(MediaItem { id: new, name: "?".into(), source: MediaSource::File { path: PathBuf::new() }, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new() });
             let video = self.video_tracks.iter_mut().flat_map(|t| t.events.iter_mut().map(|e| &mut e.media));
             video.chain(self.audio_tracks.iter_mut().flat_map(|t| t.events.iter_mut().map(|e| &mut e.media))).filter(|m| **m == id).for_each(|m| *m = new);
             r.0 += 1;

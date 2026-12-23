@@ -148,7 +148,7 @@ pub fn keep_sounds() {
 
 /// Folder `name` of what can be made again, that the variable `var` replaces; `None` during
 /// automated checks, unless it is set.
-fn folder(name: &str, var: &str) -> Option<PathBuf> {
+pub(crate) fn folder(name: &str, var: &str) -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os(var).filter(|d| !d.is_empty()) {
         return Some(PathBuf::from(dir));
     }

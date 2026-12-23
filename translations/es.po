@@ -235,6 +235,10 @@ msgstr "Una cara, una matrícula, un cielo: la zona del efecto, que luego se col
 msgid "A face, an object, a sky: the area to correct, placed then in the preview"
 msgstr "Una cara, un objeto, un cielo: la zona que corregir, que luego se coloca en la vista previa"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "A few words"
+msgstr "Unas palabras"
+
 #: crates/rveg-video/src/fx.rs
 msgid "A handwritten note"
 msgstr "Una nota manuscrita"
@@ -899,7 +903,7 @@ msgstr "Auto"
 msgid "Auto-pan"
 msgstr "Paneo automático"
 
-#: crates/rveg-video/src/color.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/color.rs
 msgid "Automatic"
 msgstr "Automático"
 
@@ -910,6 +914,22 @@ msgstr "Automático (según el archivo)"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Automatic ({space})"
 msgstr "Automático ({space})"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Automatic subtitles"
+msgstr "Subtítulos automáticos"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Automatic subtitles: write down what is said, on this computer"
+msgstr "Subtítulos automáticos: escribir lo que se dice, en este ordenador"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Automatic subtitles: {error}"
+msgstr "Subtítulos automáticos: {error}"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timeline.rs
+msgid "Automatic subtitles…"
+msgstr "Subtítulos automáticos…"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Automatic: half of the free memory ({size} GB now)"
@@ -1475,7 +1495,7 @@ msgstr "Obturador de cámara"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "No se puede igualar: la imagen del clip está vacía o es transparente."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -1490,6 +1510,10 @@ msgstr "Textura del lienzo"
 #: crates/rveg-audio/src/presets.rs
 msgid "Canyon echo"
 msgstr "Eco de cañón"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Capitals"
+msgstr "Mayúsculas"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Capsule"
@@ -1646,6 +1670,10 @@ msgstr "Márcalo si la imagen log se ve lavada o demasiado dura: el archivo se l
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/transition.rs
 msgid "Checkerboard"
 msgstr "Tablero de ajedrez"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Checking…"
+msgstr "Comprobando…"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Chipmunk voice"
@@ -2351,6 +2379,10 @@ msgstr "Zoom brusco"
 msgid "Crawl (to the left)"
 msgstr "Desplazamiento (hacia la izquierda)"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Create"
+msgstr "Crear"
+
 #: crates/rveg-video/src/title.rs
 msgid "Credits (upward)"
 msgstr "Créditos (hacia arriba)"
@@ -2498,6 +2530,10 @@ msgstr "Cian y magenta (4)"
 #: crates/rveg-video/src/animate.rs
 msgid "Cycle"
 msgstr "Ciclo"
+
+#: crates/rveg-video/src/fx.rs
+msgid "DID YOU SEE THAT?"
+msgstr "¿HAS VISTO ESO?"
 
 #: crates/rveg-video/src/stylize.rs
 msgid "Damaged film"
@@ -2959,6 +2995,14 @@ msgstr "Hacia abajo a la izquierda"
 msgid "Down and to the right"
 msgstr "Hacia abajo a la derecha"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Download ({size} MB)"
+msgstr "Descargar ({size} MB)"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Download a model first"
+msgstr "Descarga antes un modelo"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Downloading and verifying ({size} MB)…"
 msgstr "Descargando y verificando ({size} MB)…"
@@ -3242,6 +3286,10 @@ msgstr "Cada clip conserva más o menos su duración: cada corte va al tiempo m�
 #: crates/rveg-video/src/repair.rs
 msgid "Each region"
 msgstr "Cada zona"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Each word alone, when it is said"
+msgstr "Cada palabra sola, cuando se dice"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Earlier in the chain"
@@ -3555,9 +3603,17 @@ msgstr "Todos los puntos toman la curva suave: la velocidad cambia sin tirones. 
 msgid "Every transition plays on the two clips of the cut nearest the timeline cursor (on the selected video track, if it has one)"
 msgstr "Cada transición se reproduce en los dos clips del corte más cercano al cursor de la línea de tiempo (en la pista de vídeo seleccionada, si tiene uno)"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Every word lights up when you say it"
+msgstr "Cada palabra se ilumina cuando la dices"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Everything but the chosen color"
 msgstr "Todo excepto el color elegido"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Everything happens on this computer: no sound is sent anywhere."
+msgstr "Todo ocurre en este ordenador: no se envía ningún sonido."
 
 #: crates/rveg-video/src/generate.rs
 msgid "Evolution speed"
@@ -4084,6 +4140,10 @@ msgstr "Seguir el movimiento"
 #: crates/rveg-video/src/title.rs
 msgid "Font"
 msgstr "Fuente"
+
+#: crates/rveg-media/src/speech.rs
+msgid "For a modest computer: a few more mistakes"
+msgstr "Para un ordenador modesto: algunos errores más"
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "For all videos"
@@ -4807,6 +4867,14 @@ msgstr "Resaltado"
 msgid "Highlight color"
 msgstr "Color de resaltado"
 
+#: crates/rveg-video/src/title.rs
+msgid "Highlight position"
+msgstr "Posición del resaltado"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Highlighter captions"
+msgstr "Rótulos con marcador"
+
 #: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/optics.rs
 msgid "Highlights"
 msgstr "Altas luces"
@@ -4866,6 +4934,10 @@ msgstr "Lo tranquilo que es el encuadre: a 0, va pegado al sujeto"
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "How far the moves go"
 msgstr "La amplitud de los movimientos"
+
+#: crates/rveg-video/src/fx.rs
+msgid "How far through the letters the highlight is: with keyframes, each word lights up when it is said. 0: it goes evenly through the clip"
+msgstr "Por dónde va el resaltado en las letras: con claves, cada palabra se ilumina cuando se dice. 0: avanza de forma regular durante el clip"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
@@ -5006,6 +5078,10 @@ msgstr "Importar…"
 #: crates/rustyveg-app/src/dock.rs
 msgid "In its own group (below)"
 msgstr "En su propio grupo (debajo)"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "In place of the last ones"
+msgstr "En lugar de los anteriores"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "In point: the frame shown is the first one taken (I)"
@@ -5437,6 +5513,10 @@ msgstr "Paisaje (foto de prueba)"
 msgid "Landscape pop"
 msgstr "Paisaje vibrante"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Language"
+msgstr "Idioma"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Large thumbnails"
 msgstr "Miniaturas grandes"
@@ -5693,6 +5773,10 @@ msgstr "Envoltura de luz"
 msgid "Lightness"
 msgstr "Luminosidad"
 
+#: crates/rveg-media/src/speech.rs
+msgid "Lightweight"
+msgstr "Ligero"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "Like Vegas Pro"
 msgstr "Como Vegas Pro"
@@ -5768,6 +5852,10 @@ msgstr "Escuchando «{name}»…"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Listening…"
 msgstr "Escuchando…"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Listening… {percent}%"
+msgstr "Escuchando… {percent} %"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Little planet"
@@ -6265,6 +6353,10 @@ msgstr "Diseño de mezcla: mezclador y FX de audio"
 msgid "Mode"
 msgstr "Modo"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Model"
+msgstr "Modelo"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Modes of the Normal tool"
 msgstr "Modos de la herramienta Normal"
@@ -6510,6 +6602,10 @@ msgid "Neon"
 msgstr "Neón"
 
 #: crates/rveg-video/src/fx.rs
+msgid "Neon captions"
+msgstr "Rótulos de neón"
+
+#: crates/rveg-video/src/fx.rs
 msgid "Neon outlines"
 msgstr "Contornos de neón"
 
@@ -6752,6 +6848,14 @@ msgstr "No hay espacio para una transición ahí"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "No shape yet: the whole picture shows. Choose one, or draw it in the preview."
 msgstr "Aún no hay forma: se ve toda la imagen. Elija una o dibújela en la vista previa."
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "No sound"
+msgstr "Ningún sonido"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "No speech was heard there"
+msgstr "No se ha oído ninguna palabra ahí"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No subtitles found in “{name}”"
@@ -7005,6 +7109,10 @@ msgstr "En la línea de tiempo, en el cursor del proyecto, que luego va a su fin
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "En la línea de tiempo: doble clic en la línea verde para añadir un punto, arrastra un punto para ajustarlo, clic derecho en un punto para su curva."
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "On two lines at most, cut where one breathes"
+msgstr "En dos líneas como mucho, cortadas donde se respira"
+
 #: crates/rustyveg-app/src/library.rs
 msgid "On {n} cut of the project"
 msgid_plural "On {n} cuts of the project"
@@ -7077,6 +7185,10 @@ msgstr "Un semitono más agudo"
 msgid "One semitone lower"
 msgstr "Un semitono más grave"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "One short line at a time, as in short videos"
+msgstr "Una línea corta cada vez, como en los vídeos cortos"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "One side, then the other"
 msgstr "Un lado y luego el otro"
@@ -7088,6 +7200,10 @@ msgstr "Un paso más cerca en cada tiempo y vuelta tras cuatro"
 #: crates/rustyveg-app/src/timeline/volume.rs
 msgid "One volume for the whole clip: the one at the cursor"
 msgstr "Un solo volumen para todo el clip: el del cursor"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Only once, from Hugging Face, into {folder}. The sound itself never leaves this computer."
+msgstr "Una sola vez, desde Hugging Face, en {folder}. El sonido nunca sale de este ordenador."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Only solo tracks play (video and audio separately)"
@@ -7831,6 +7947,10 @@ msgstr "Encendido"
 msgid "Power-up"
 msgstr "Potenciador"
 
+#: crates/rveg-media/src/speech.rs
+msgid "Precise"
+msgstr "Preciso"
+
 #: crates/rveg-video/src/creative.rs
 msgid "Preserve luminosity"
 msgstr "Conservar luminosidad"
@@ -8015,6 +8135,14 @@ msgstr "Zoom de impacto"
 msgid "Punchy"
 msgstr "Contundente"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Punchy captions"
+msgstr "Rótulos impactantes"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Punctuation"
+msgstr "Puntuación"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Push"
 msgstr "Empujar"
@@ -8078,6 +8206,10 @@ msgstr "Cambio rápido en ambos extremos, mezcla estable en el centro"
 #: crates/rveg-audio/src/presets.rs
 msgid "Quiet between phrases"
 msgstr "Silencio entre frases"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Quiet captions"
+msgstr "Rótulos discretos"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "R {value}"
@@ -8227,7 +8359,7 @@ msgstr "Volteo de baldosas aleatorio"
 msgid "Randomness"
 msgstr "Aleatoriedad"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs
 msgid "Range"
 msgstr "Rango"
 
@@ -8270,6 +8402,10 @@ msgstr "Leyendo el sonido…"
 #: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Reading…"
 msgstr "Leyendo…"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Ready"
+msgstr "Listo"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Ready-made"
@@ -8442,6 +8578,10 @@ msgstr "Soltar: ventana flotante"
 #: crates/rustyveg-app/src/update.rs
 msgid "Releases page"
 msgstr "Página de versiones"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Remember this part"
+msgstr "Recuerda esta parte"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/looks_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/keying.rs
 msgid "Remove"
@@ -8637,7 +8777,7 @@ msgstr ""
 "Ambos motores dan la misma imagen; la tarjeta gráfica es mucho más rápida.\n"
 "Lo que aún no puede calcular (capas de corrección, código de tiempo) pasa por la CPU."
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs
 msgid "Render region"
 msgstr "Región de renderizado"
 
@@ -9053,6 +9193,10 @@ msgstr "VELOCIDAD (%)"
 msgid "Sad trombone"
 msgstr "Trombón triste"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Said in a low voice"
+msgstr "Dicho en voz baja"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Same beginning and end"
 msgstr "Mismo principio y final"
@@ -9309,6 +9453,10 @@ msgstr "Seleccionar todo el grupo"
 msgid "Select video clips first, or place the cursor on a cut"
 msgstr "Selecciona primero clips de vídeo, o coloca el cursor en un corte"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Selected clips"
+msgstr "Clips seleccionados"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Selected sounds: a hundredth of a semitone higher"
 msgstr "Sonidos seleccionados: una centésima de semitono más agudo"
@@ -9364,6 +9512,10 @@ msgstr "Semitonos"
 #: crates/rveg-audio/src/effects.rs crates/rveg-video/src/repair.rs
 msgid "Sensitivity"
 msgstr "Sensibilidad"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Sentences"
+msgstr "Frases"
 
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Sepia"
@@ -9485,7 +9637,7 @@ msgstr "Plano"
 msgid "Shot {n}"
 msgstr "Plano {n}"
 
-#: crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
 msgid "Show"
 msgstr "Mostrar"
 
@@ -10349,6 +10501,10 @@ msgstr "Detener el análisis (Esc): el clip queda como estaba"
 msgid "Stop tracking (Esc): frames already tracked are kept"
 msgstr "Detener el seguimiento (Esc): se conservan los fotogramas ya seguidos"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Stop. The download goes on from there next time."
+msgstr "Detener. La descarga seguirá desde ahí la próxima vez."
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Storm"
 msgstr "Tormenta"
@@ -10441,9 +10597,13 @@ msgstr "Caída de graves"
 msgid "Subtitle"
 msgstr "Subtítulo"
 
-#: crates/rustyveg-app/src/app/commands.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs
 msgid "Subtitles"
 msgstr "Subtítulos"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Subtitles: {percent}%"
+msgstr "Subtítulos: {percent} %"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Subtle glitch"
@@ -10617,7 +10777,7 @@ msgstr "Cuerdas de tensión"
 msgid "Terminal"
 msgstr "Terminal"
 
-#: crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/title.rs
 msgid "Text"
 msgstr "Texto"
 
@@ -10704,6 +10864,10 @@ msgstr "El borde se ajusta al contorno del sujeto, hasta esta distancia de la fo
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The effect shows only inside the windows, or outside when inverted. Blur a face, brighten a sky, follow an object with tracking."
 msgstr "El efecto solo se ve dentro de las ventanas, o fuera si se invierten. Desenfoque una cara, aclare un cielo, siga un objeto con el seguimiento."
+
+#: crates/rveg-media/src/speech.rs
+msgid "The fewest mistakes, even over music and in a noisy game"
+msgstr "Los mínimos errores, incluso con música o en un juego ruidoso"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "The file for “{name}”"
@@ -10801,7 +10965,7 @@ msgstr "La propia máscara, en blanco y negro: blanco = corregido"
 msgid "The media of the copied events are not in this project"
 msgstr "Los medios de los eventos copiados no están en este proyecto"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs
 msgid "The media of the project are still being opened."
 msgstr "Los medios del proyecto todavía se están abriendo."
 
@@ -10816,6 +10980,10 @@ msgstr "Los tonos medios (el negro y el blanco no se mueven)"
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "The mix of the project, without its picture."
 msgstr "La mezcla del proyecto, sin la imagen."
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "The model could not be downloaded: {error}"
+msgstr "No se ha podido descargar el modelo: {error}"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The move gets faster or slower to last as long as the clip"
@@ -10840,6 +11008,10 @@ msgstr "El nuevo plano entra suavemente y luego se acelera"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "The new shot comes in quickly, then the blend slows down"
 msgstr "El nuevo plano entra rápido y luego la mezcla se ralentiza"
+
+#: crates/rveg-video/src/fx.rs
+msgid "The night is young"
+msgstr "La noche es joven"
 
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"
@@ -11011,6 +11183,10 @@ msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] "El tempo varía: {n} tiempo, seguido uno a uno."
 msgstr[1] "El tempo varía: {n} tiempos, seguidos uno a uno."
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "The track on which someone speaks. With the microphone apart from the game, the words are understood better."
+msgstr "La pista en la que alguien habla. Con el micrófono separado del juego, las palabras se entienden mejor."
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The tracks beneath, or black"
 msgstr "Las pistas de debajo, o negro"
@@ -11083,6 +11259,10 @@ msgstr "Luego haz clic en la vista previa sobre algo que debería ser gris o bla
 msgid "Then click the color to take in the preview, which shows the picture entering this effect meanwhile"
 msgstr "Luego haz clic en la vista previa en el color que quieres tomar; mientras tanto muestra la imagen que entra en este efecto"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "There is no sound of this track there"
+msgstr "Ahí esta pista no tiene ningún sonido"
+
 #: crates/rveg-video/src/creative.rs
 msgid "Thermal"
 msgstr "Térmica"
@@ -11114,6 +11294,10 @@ msgstr "Grosor"
 #: crates/rveg-video/src/title.rs
 msgid "Thin (100)"
 msgstr "Fina (100)"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
+msgstr "Este FFmpeg no sabe transcribir la voz: hace falta la versión 8 o posterior, en su edición «full»."
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This clip is too short for a transition"
@@ -11251,7 +11435,7 @@ msgstr "Timbales"
 msgid "Tint"
 msgstr "Tinte"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/title.rs
 msgid "Title"
 msgstr "Título"
 
@@ -11438,6 +11622,10 @@ msgstr "Volumen de la pista"
 #: crates/rustyveg-app/src/tracker.rs
 msgid "Track window"
 msgstr "Seguir ventana"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Track {n}"
+msgstr "Pista {n}"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Tracked from {from} to {to} ({n} frame). It stays adjustable: moving it shifts it on top of the tracking."
@@ -11953,6 +12141,10 @@ msgstr "Vívido"
 msgid "Vivid colors that do not burn skin tones (vibrance), punchy contrast."
 msgstr "Colores vivos que no queman los tonos de piel (vivacidad), contraste marcado."
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Voice"
+msgstr "Voz"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Voice changer"
 msgstr "Cambiador de voz"
@@ -12209,7 +12401,7 @@ msgstr "Contorno blanco"
 msgid "Whole picture"
 msgstr "Imagen completa"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/keys.rs
 msgid "Whole project"
 msgstr "Todo el proyecto"
 
@@ -12311,11 +12503,15 @@ msgstr "Con las ventanas que están encima en la lista"
 msgid "Without bars"
 msgstr "Sin bandas"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "Without it, only question and exclamation marks stay"
+msgstr "Sin ella, solo quedan los signos de interrogación y de exclamación"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Without sound"
 msgstr "Sin sonido"
 
-#: crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/title.rs
 msgid "Word by word"
 msgstr "Palabra a palabra"
 
@@ -12855,6 +13051,10 @@ msgstr "el clip «{name}»"
 msgid "the file could not be written ({error})"
 msgstr "no se pudo escribir el archivo ({error})"
 
+#: crates/rustyveg-app/src/update.rs
+msgid "the file received is not the one expected: it was deleted"
+msgstr "el archivo recibido no es el esperado: se ha eliminado"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "the first media file of a new project offers to match the project to it (size, frame rate)"
 msgstr "el primer medio de un proyecto nuevo ofrece adaptar el proyecto a él (tamaño, frecuencia de fotogramas)"
@@ -12886,6 +13086,10 @@ msgstr "el renderizado falló"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "the smallest files, recent devices"
 msgstr "los archivos más ligeros, dispositivos recientes"
+
+#: crates/rustyveg-app/src/captions_ui.rs crates/rveg-media/src/speech.rs
+msgid "the speech recognizer stopped"
+msgstr "el reconocimiento de voz se ha detenido"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "the {n} selected clip"
@@ -13072,6 +13276,10 @@ msgid "{done} / {total} frame"
 msgid_plural "{done} / {total} frames"
 msgstr[0] "{done} / {total} fotograma"
 msgstr[1] "{done} / {total} fotogramas"
+
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "{done} of {size} MB"
+msgstr "{done} de {size} MB"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "{done}/{total} frames ({percent}%)"
@@ -13469,6 +13677,12 @@ msgid_plural "{n} subtitles imported from “{name}”"
 msgstr[0] "{n} subtítulo importado de «{name}»"
 msgstr[1] "{n} subtítulos importados de «{name}»"
 
+#: crates/rustyveg-app/src/captions_ui.rs
+msgid "{n} subtitle on its own track"
+msgid_plural "{n} subtitles on their own track"
+msgstr[0] "{n} subtítulo en su propia pista"
+msgstr[1] "{n} subtítulos en su propia pista"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} time on the timeline"
 msgid_plural "{n} times on the timeline"
@@ -13520,6 +13734,10 @@ msgstr[1] "{n} en espera"
 #: crates/rustyveg-app/src/app.rs
 msgid "{path} is damaged: opened as it was at the save before  ·  other copies: File > Autosaves"
 msgstr "{path} está dañado: abierto como estaba en el guardado anterior  ·  otras copias: Archivo > Guardados automáticos"
+
+#: crates/rustyveg-app/src/update.rs
+msgid "{path}: {error}"
+msgstr "{path}: {error}"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{picture} · {fps} fps · {size} in {secs} s"

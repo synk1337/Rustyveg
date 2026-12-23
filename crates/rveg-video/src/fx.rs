@@ -371,6 +371,7 @@ pub fn tip(plugin: &str, param: &str) -> Option<&'static str> {
     Some(match (plugin, param) {
         ("rveg.mask", "edge") => n_("The edge settles on the outline of the subject, up to this far from the shape: draw it roughly around, then raise this. 0: the edge as drawn"),
         ("rveg.mask", "outside") => n_("How much of the picture stays visible around the shape"),
+        ("rveg.title", "highlight_at") => n_("How far through the letters the highlight is: with keyframes, each word lights up when it is said. 0: it goes evenly through the clip"),
         ("rveg.mask", "view") => n_("Matte: what is kept in white, to check the edge"),
         _ => return None,
     })
@@ -981,6 +982,29 @@ pub const FX_PRESETS: &[FxPreset] = &[
             "rveg.title",
             &[("text", Text(n_("EVERY WORD LIGHTS UP"))), ("weight", Choice(8)), ("size", Float(8.0)), ("center_y", Float(28.0)), ("outline", Float(12.0)), ("highlight", Choice(1)), ("highlight_color", Color([0.45, 1.0, 0.2, 1.0])), ("anim_in", Choice(5)), ("anim_by", Choice(1)), ("in_duration", Float(0.6))],
         )],
+    },
+    FxPreset {
+        id: "fxpreset.caption_punchy",
+        name: n_("Punchy captions"),
+        chain: &[(
+            "rveg.title",
+            &[("text", Text(n_("DID YOU SEE THAT?"))), ("font", Text("Arial Black")), ("weight", Choice(8)), ("size", Float(8.0)), ("center_y", Float(24.0)), ("outline", Float(16.0)), ("shadow", Float(80.0)), ("shadow_distance", Float(7.0)), ("shadow_softness", Float(2.0)), ("highlight", Choice(1)), ("highlight_color", Color([1.0, 0.82, 0.1, 1.0])), ("anim_in", Choice(6)), ("anim_by", Choice(2)), ("in_duration", Float(0.25))],
+        )],
+    },
+    FxPreset {
+        id: "fxpreset.caption_highlighter",
+        name: n_("Highlighter captions"),
+        chain: &[("rveg.title", &[("text", Text(n_("Remember this part"))), ("weight", Choice(7)), ("size", Float(6.0)), ("center_y", Float(34.0)), ("color", Color([0.08, 0.08, 0.1, 1.0])), ("box", Color([1.0, 0.86, 0.2, 1.0])), ("box_margin", Float(38.0)), ("box_round", Float(22.0)), ("highlight", Choice(1)), ("highlight_color", Color([0.8, 0.1, 0.12, 1.0]))])],
+    },
+    FxPreset {
+        id: "fxpreset.caption_neon",
+        name: n_("Neon captions"),
+        chain: &[("rveg.title", &[("text", Text(n_("The night is young"))), ("weight", Choice(6)), ("size", Float(7.0)), ("center_y", Float(32.0)), ("color", Color([1.0, 0.9, 0.98, 1.0])), ("outline", Float(3.0)), ("outline_color", Color([0.35, 0.02, 0.3, 1.0])), ("glow", Float(90.0)), ("glow_size", Float(32.0)), ("glow_color", Color([1.0, 0.12, 0.7, 1.0])), ("highlight", Choice(3)), ("highlight_color", Color([0.45, 0.95, 1.0, 1.0]))])],
+    },
+    FxPreset {
+        id: "fxpreset.caption_quiet",
+        name: n_("Quiet captions"),
+        chain: &[("rveg.title", &[("text", Text(n_("Said in a low voice"))), ("weight", Choice(3)), ("size", Float(4.6)), ("center_y", Float(41.0)), ("color", Color([0.97, 0.96, 0.93, 1.0])), ("shadow", Float(85.0)), ("shadow_distance", Float(3.0)), ("shadow_softness", Float(14.0)), ("anim_in", Choice(2)), ("anim_by", Choice(2)), ("in_duration", Float(0.2)), ("anim_out", Choice(2)), ("out_duration", Float(0.2))])],
     },
     FxPreset {
         id: "fxpreset.title_credits",

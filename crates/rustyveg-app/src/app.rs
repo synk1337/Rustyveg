@@ -130,6 +130,8 @@ pub struct State {
     pub play: bool,
     /// A panel asks for this command (the same).
     pub asked: Option<Cmd>,
+    /// Clips whose words are to be written, asked for in their menu.
+    pub caption: Option<Vec<Id>>,
     /// The RAM preview, shown in the band of the region.
     pub ram: Option<crate::preview::RamBand>,
     /// Target of the Color panel chosen by hand (track, output); otherwise the clip.
@@ -251,6 +253,7 @@ impl State {
             region_of_clip: None,
             play: false,
             asked: None,
+            caption: None,
             ram: None,
             color_target: None,
             compare: None,
@@ -608,6 +611,7 @@ pub struct App {
     /// Slow motion in progress (K held with J or L): releasing pauses.
     slow_shuttle: bool,
     export: ExportDialog,
+    captions: crate::captions_ui::Captions,
     /// Automated check: PNG screenshot then close (`RUSTYVEG_CAPTURE`).
     capture: Option<Capture>,
     /// The bench: gestures at random (`RUSTYVEG_ROBOT`).
@@ -747,6 +751,7 @@ impl App {
             scopes: Scopes::new(),
             gallery: Gallery::new(&cc.egui_ctx, user_file::kept()),
             export: ExportDialog::new(gpu.clone(), &updater.prefs().export),
+            captions: Default::default(),
             updater,
             quality: QualityMode::Preview,
             gpu: gpu.clone(),
@@ -813,7 +818,8 @@ impl App {
     /// region, above the selected track, selected); audio: `audio:N` (the Nth audio clip
     /// selected), `audiofx` (the Audio FX tab), `afind:TEXT` (its search, `_` for spaces),
     /// `apreset:ID` (an audio preset or effect applied as a double-click would); rhythm: `beat`
-    /// (finds the beat of the music), `ramp:ID` (a speed ramp on the selected clips), `cutbeat:N`
+    /// (finds the beat of the music), `captions:open,few,karaoke,go` (automatic subtitles, see
+    /// [`crate::captions_ui::Captions::automate`]), `ramp:ID` (a speed ramp on the selected clips), `cutbeat:N`
     /// (cuts them on the N-th kind of beat), `laybeat:N` (lays them on it), `selecttrack:N` (all
     /// the clips of a video track). Paths must not contain spaces.
     fn with_setup(mut self, ctx: &egui::Context, setup: String) -> App {
@@ -1061,6 +1067,7 @@ impl App {
                 "adjust" => self.insert_adjustment(),
                 "title" => self.insert_title(),
                 "subs" => self.import_subtitles(Some(PathBuf::from(v))),
+                "captions" => self.captions.automate(&mut self.st, ctx, v),
                 // titleedit:TEXT, its words typed in the box under the title in the preview.
                 "titleedit" => ctx.data_mut(|d| {
                     d.insert_temp(egui::Id::unique(crate::fx_library::TITLE_EDIT), v.replace('|', "\n"));
@@ -1240,6 +1247,7 @@ impl App {
         self.preview.clear_ram();
         self.ram_play = None;
         self.imports.clear();
+        self.captions.elsewhere();
         let library = std::mem::take(&mut self.st.library);
         let media = std::mem::take(&mut self.st.media).renewed();
         let fx_library = std::mem::take(&mut self.st.fx_library);
@@ -1780,7 +1788,7 @@ impl App {
                 ui.menu_button(theme::entry(&format!("{}\t{}", tr!("Edit tool"), tools::active_name(self.st.tool, self.st.mode))), |ui| tools::tool_menu(ui, &mut self.st));
             });
             ui.menu_button(i18n::trc("menu", "Insert"), |ui| {
-                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Title"), Cmd::InsertTitle), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker)] {
+                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Title"), Cmd::InsertTitle), (tr!("Automatic subtitles…"), Cmd::AutoSubtitles), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2487,6 +2495,7 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     self.export.progress(ui);
+                    self.captions.progress(ui);
                     let n = self.st.doc.history.len();
                     ui.label(theme::note(trn!("{n} history step", "{n} history steps", n)));
                     ui.separator();
@@ -2565,6 +2574,9 @@ impl eframe::App for App {
         self.clean_selection();
         self.dock.save_if_changed(idle);
 
+        if let Some(track) = self.captions.poll(&mut self.st, &ctx) {
+            self.timeline.reveal_track(&self.st.doc.project, Kind::Video, track);
+        }
         // Content modified → runtime, preview and audio up to date (motion tracking reads the
         // runtime's media, and its tracked frames enter the project).
         self.st.sync_runtime();
@@ -2590,6 +2602,7 @@ impl eframe::App for App {
             self.st.compare_ref = None;
         }
         self.export.show(&ctx, &mut self.st, || (project.clone(), rt.clone()));
+        self.captions.show(&ctx, &mut self.st);
         if self.playback.is_playing() {
             self.playback.update(project.clone(), rt.clone());
         }
@@ -2876,7 +2889,7 @@ impl App {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
-        if self.st.tracking.busy() {
+        if self.st.tracking.busy() || self.captions.busy() {
             c.frames = 0;
             return;
         }

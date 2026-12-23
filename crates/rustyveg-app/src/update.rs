@@ -21,6 +21,7 @@ use std::fmt;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering as Memory};
 use std::sync::{Arc, Mutex};
 
 use eframe::egui::{self, RichText};
@@ -337,8 +338,14 @@ fn curl(test: bool) -> Command {
 
 fn run(mut c: Command) -> Result<Vec<u8>, String> {
     let out = c.output().map_err(|e| tr!("curl not found ({error})", error = e))?;
+    result(&out)?;
+    Ok(out.stdout)
+}
+
+/// What went wrong, in curl's words.
+fn result(out: &std::process::Output) -> Result<(), String> {
     if out.status.success() {
-        Ok(out.stdout)
+        Ok(())
     } else {
         let err = String::from_utf8_lossy(&out.stderr);
         let line = err.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or(tr("download failed"));
@@ -385,6 +392,45 @@ pub fn download(release: &Release, dir: &Path, test: bool) -> Result<PathBuf, St
         return Err(tr!("the installer checksum does not match ({actual} instead of {expected}): file deleted", actual = &to_hex(&actual)[..12], expected = &to_hex(&expected)[..12]));
     }
     Ok(path)
+}
+
+/// Downloads a large file of known size and fingerprint to `to`, beside which its beginning is kept
+/// (`.part`): stopped, or cut, it goes on from there the next time.
+pub fn fetch(url: &str, to: &Path, bytes: u64, sha256: &str, test: bool, stop: &AtomicBool) -> Result<(), String> {
+    let failed = |e: std::io::Error| tr!("{path}: {error}", path = to.display(), error = e);
+    if !test && !url.starts_with("https://") {
+        return Err(tr("unexpected download address").into());
+    }
+    std::fs::create_dir_all(to.parent().unwrap_or(Path::new("."))).map_err(failed)?;
+    let part = to.with_file_name(format!("{}.part", to.file_name().unwrap_or_default().to_string_lossy()));
+    let have = std::fs::metadata(&part).map_or(0, |m| m.len());
+    if have > bytes {
+        std::fs::remove_file(&part).map_err(failed)?;
+    }
+    if have != bytes {
+        let mut c = curl(test);
+        // Given up when nothing comes for a minute.
+        c.args(["--speed-limit", "1", "--speed-time", "60", "--continue-at", "-", "--output"]).arg(&part).arg(url);
+        c.stdout(Stdio::null());
+        let mut child = c.spawn().map_err(|e| tr!("curl not found ({error})", error = e))?;
+        loop {
+            if stop.load(Memory::Relaxed) {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Ok(());
+            }
+            if child.try_wait().map_err(failed)?.is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        result(&child.wait_with_output().map_err(failed)?)?;
+    }
+    if to_hex(&sha256_file(&part).map_err(failed)?) != sha256 {
+        let _ = std::fs::remove_file(&part);
+        return Err(tr("the file received is not the one expected: it was deleted").into());
+    }
+    std::fs::rename(&part, to).map_err(failed)
 }
 
 /// Editor installed (uninstaller next to the executable) rather than a portable copy.
@@ -946,6 +992,31 @@ mod tests {
             assert_eq!(crate::preview::ram_budget(1024, 0), (1usize << 30).min(total / 10 * 9));
             assert_eq!(crate::preview::ram_budget(u32::MAX >> 1, 0), total / 10 * 9);
         }
+    }
+
+    /// A large file: whole, from where it stopped, and refused when it is another one.
+    #[test]
+    fn a_download_goes_on_from_where_it_stopped() {
+        let dir = std::env::temp_dir().join(format!("rustyveg-fetch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("there")).unwrap();
+        let from = dir.join("there").join("model.bin");
+        let content: Vec<u8> = (0..200_000u32).map(|i| (i * 7 % 251) as u8).collect();
+        std::fs::write(&from, &content).unwrap();
+        let sha = to_hex(&sha256_file(&from).unwrap());
+        let url = format!("file:///{}", from.display().to_string().replace('\\', "/"));
+        let (to, part) = (dir.join("here").join("model.bin"), dir.join("here").join("model.bin.part"));
+        let go = |sha: &str, stop: bool| fetch(&url, &to, content.len() as u64, sha, true, &AtomicBool::new(stop));
+        assert!(fetch(&url, &to, 1, &sha, false, &AtomicBool::new(false)).is_err(), "only https outside a test");
+        go(&sha, true).unwrap();
+        assert!(!to.exists(), "stopped at once");
+        std::fs::write(&part, &content[..90_000]).unwrap();
+        go(&sha, false).unwrap();
+        assert!(std::fs::read(&to).unwrap() == content && !part.exists());
+        std::fs::remove_file(&to).unwrap();
+        assert!(go(&"0".repeat(64), false).is_err());
+        assert!(!to.exists() && !part.exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// End to end with `curl` on local files: list, download, fingerprint;

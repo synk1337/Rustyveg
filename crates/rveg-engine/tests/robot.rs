@@ -570,7 +570,7 @@ impl Robot<'_> {
                 let cues: Vec<Cue> = (0..self.dice.below(4)).map(|k| Cue { start: at + Time::from_millis(700 * k as i64), end: at + Time::from_millis(700 * k as i64 + 600), text: "a\nb é".into() }).collect();
                 act!("subtitles", |p, _rt| {
                     let rate = p.settings.frame_rate;
-                    subtitles::place(p, &cues, rate, "Subtitles", "Subtitles", |text| vec![PluginRef::new("rveg.title", rveg_core::params::values([("text", ParamValue::Text(text.into()))]))])
+                    subtitles::place(p, &cues, rate, "Subtitles", "Subtitles", |_, text| vec![PluginRef::new("rveg.title", rveg_core::params::values([("text", ParamValue::Text(text.into()))]))])
                 }, cues);
                 self.rt.sync(&self.doc.project);
             }

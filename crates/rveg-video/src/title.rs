@@ -729,10 +729,13 @@ pub fn animate(p: &Params, t: f64, length: Option<f64>, l: &Layout) -> Option<(L
         ((since - r * u * (1.0 - overlap)) / u).clamp(0.0, 1.0)
     };
     // What lights up: the words in turn (as long as their letters) or the letters, between the
-    // end of the coming in and the start of the going out.
+    // end of the coming in and the start of the going out; or where its keyframes say.
     let from = din;
     let to = if out_at.is_finite() { out_at } else { length.unwrap_or(from + SPAN) };
-    let along = ((t - from) / (to - from).max(1e-3)).clamp(0.0, 1.0) as f32;
+    let along = match p.float("highlight_at", Time::from_seconds(t)) / 100.0 {
+        at if at > 0.0 || p.is_animated("highlight_at") => at,
+        _ => ((t - from) / (to - from).max(1e-3)).clamp(0.0, 1.0) as f32,
+    };
     let words = l.glyphs.iter().filter(|g| shown(g)).map(|g| g.word as usize + 1).max().unwrap_or(1);
     let mut starts = vec![0.0f32; words + 1];
     for g in l.glyphs.iter().filter(|g| shown(g)) {
@@ -893,6 +896,13 @@ fn arrange(p: &Params, t: Time, length: Option<Time>, w: u32, h: u32) -> (TextSt
     }
     let angle = p.float("angle", t).to_radians();
     (style, l, Placement { center, half, angle })
+}
+
+/// Where a title's block stands at rest, with another text than its own.
+pub fn placement_of(p: &Params, text: &str, w: u32, h: u32) -> Placement {
+    let mut values = p.values().clone();
+    values.insert("text".to_owned(), rveg_core::ParamValue::Text(text.to_owned()));
+    placement(&Params::new(Title::INFO.params, &values), Time::ZERO, None, w, h)
 }
 
 /// Where a title's block stands at `t` of a clip `length` long (for the handles of the preview).
@@ -1076,6 +1086,7 @@ plugin!(Title, "rveg.title", n_("Title"), TITLES, [
     ParamSpec::float("loop_speed", n_("Movement speed"), "%", 10.0, 400.0, 100.0),
     ParamSpec::choice("highlight", n_("Highlight"), HIGHLIGHTS, 0),
     ParamSpec::color("highlight_color", n_("Highlight color"), [1.0, 0.84, 0.1, 1.0]),
+    ParamSpec::float("highlight_at", n_("Highlight position"), "%", 0.0, 100.0, 0.0),
     ParamSpec::choice("roll", n_("Roll"), ROLLS, 0),
     draw_spec(1),
 ]);
@@ -1257,6 +1268,14 @@ mod tests {
         so_far.insert("highlight".into(), ParamValue::Choice(2));
         let middle = lit(&so_far, 1.5);
         assert!(middle[0] == 1.0 && middle[4] == 1.0 && middle[8] == 0.0);
+        // Where its keyframes say: the third word from the first second on.
+        let mut told = v.clone();
+        let at = |t: f64, letter: f32| rveg_core::Keyframe::new(Time::from_seconds(t), 100.0 * letter / 11.0, rveg_core::Curve::Hold);
+        told.insert("highlight_at".into(), rveg_core::Envelope::from_keys([at(0.0, 0.5), at(0.2, 3.5), at(1.0, 6.5)]).into());
+        for (t, word) in [(0.1, 0), (0.5, 4), (1.2, 8), (2.9, 8)] {
+            let lit = lit(&told, t);
+            assert!([0, 4, 8].iter().all(|&g| (lit[g] - f32::from(u8::from(g == word))).abs() < 1e-3), "{t}: {lit:?}");
+        }
         // Scrambled: other glyphs halfway, the text's own once settled.
         let v = anim(&[("text", ParamValue::Text("DECODE".into())), ("anim_in", ParamValue::Choice(9)), ("in_duration", 1.0.into())]);
         let p = Params::new(Title::INFO.params, &v);

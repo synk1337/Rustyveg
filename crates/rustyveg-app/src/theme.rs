@@ -599,6 +599,28 @@ pub fn main_button(ui: &mut Ui, enabled: bool, text: &str) -> Response {
     ui.add_enabled(enabled, egui::Button::new(RichText::new(text).font(bold(BODY)).color(BRIGHT)).fill(fill).min_size(vec2(90.0, 26.0)))
 }
 
+/// How far something is, in a small button that says it.
+pub fn progress_chip(ui: &mut Ui, text: &str, share: f32) -> Response {
+    let galley = ui.painter().layout_no_wrap(text.to_owned(), font(SMALL), BRIGHT);
+    let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 20.0, ui.available_height().min(17.0)), Sense::click());
+    progress_in(ui, rect, if resp.hovered() { HOVER } else { RAISED }, galley, share);
+    resp
+}
+
+/// How far the work of a window is, in the room there is.
+pub fn progress_bar(ui: &mut Ui, text: &str, share: f32) {
+    let galley = cut(ui.painter(), text, font(BODY), BRIGHT, ui.available_width() - 12.0);
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
+    progress_in(ui, rect, FIELD, galley, share);
+}
+
+fn progress_in(ui: &Ui, rect: Rect, fill: Color32, text: Arc<egui::Galley>, share: f32) {
+    let p = ui.painter();
+    p.rect_filled(rect, ROUND, fill);
+    p.with_clip_rect(Rect::from_min_size(rect.min, vec2(rect.width() * share.clamp(0.0, 1.0), rect.height()))).rect_filled(rect, ROUND, CHOSEN);
+    p.galley(rect.center() - text.size() / 2.0, text, BRIGHT);
+}
+
 /// Another button beside it, of the same height.
 pub fn other_button(ui: &mut Ui, text: &str) -> Response {
     ui.add(egui::Button::new(text).min_size(vec2(70.0, 26.0)))

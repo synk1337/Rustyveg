@@ -10,6 +10,7 @@
 mod app;
 mod audio_library;
 mod autosave;
+mod captions_ui;
 mod clip_sounds;
 mod color_ui;
 mod compositing_ui;

@@ -718,6 +718,9 @@ pub struct MediaItem {
     /// would not be heard twice ([`rveg_audio::Aside`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sounds: Option<Vec<usize>>,
+    /// What is said in it, once listened to: one for each of its sounds that was.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub transcripts: Vec<crate::speech::Transcript>,
 }
 
 /// Timeline marker (M key).
@@ -785,7 +788,7 @@ impl Project {
         /// Adds a media and returns its identifier.
     pub fn add_media(&mut self, name: &str, source: MediaSource) -> Id {
         let id = self.new_id();
-        self.media.push(MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None });
+        self.media.push(MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new() });
         id
     }
 

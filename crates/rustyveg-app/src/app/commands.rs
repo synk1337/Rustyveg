@@ -217,6 +217,11 @@ impl App {
             Cmd::Export => self.export.open(ctx, &self.st),
             Cmd::ImportSubtitles => self.import_subtitles(None),
             Cmd::ExportSubtitles => self.export_subtitles(),
+            Cmd::AutoSubtitles => {
+                // Several clips chosen: for them; a single one may be selected by chance.
+                let clips = if self.st.selection.len() > 1 { self.st.selection.clone() } else { Vec::new() };
+                self.captions.show_for(&mut self.st, clips);
+            }
             Cmd::Help => self.help ^= true,
 
             // ---- Windows --------------------------------------------------------------------
@@ -744,7 +749,7 @@ impl App {
             return;
         }
         let style = subtitle_style();
-        let chain = |text: &str| subtitle_chain(&style, text);
+        let chain = |_: usize, text: &str| subtitle_chain(&style, text);
         let rate = self.st.doc.project.settings.frame_rate;
         let (picture, track) = (tr!("Title"), tr!("Subtitles"));
         let mut index = 0;
@@ -1570,7 +1575,7 @@ mod tests {
         p.add_video_track("Video");
         let style = subtitle_style();
         assert!(style.iter().any(|f| f.plugin == subtitles::TITLE), "the subtitle preset has a title");
-        let index = subtitles::place(&mut p, &cues, FrameRate::FPS_25, "Title", "Subtitles", |t| subtitle_chain(&style, t));
+        let index = subtitles::place(&mut p, &cues, FrameRate::FPS_25, "Title", "Subtitles", |_, t| subtitle_chain(&style, t));
         assert_eq!(index, 0);
         assert_eq!(p.video_tracks.len(), 2);
         let track = &p.video_tracks[0];

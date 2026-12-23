@@ -147,6 +147,10 @@ impl<'a> Params<'a> {
         Params { specs, values }
     }
 
+    pub fn values(&self) -> &'a ParamValues {
+        self.values
+    }
+
     /// Whether the plug-in declares the parameter `id`.
     pub fn declares(&self, id: &str) -> bool {
         self.specs.iter().any(|s| s.id == id)
@@ -169,6 +173,11 @@ impl<'a> Params<'a> {
             _ => default,
         };
         if v.is_finite() { v.clamp(min, max) } else { default }
+    }
+
+    /// Whether the number `id` has keyframes.
+    pub fn is_animated(&self, id: &str) -> bool {
+        matches!(self.values.get(id), Some(ParamValue::Float(env)) if env.is_animated())
     }
 
     pub fn toggle(&self, id: &str) -> bool {

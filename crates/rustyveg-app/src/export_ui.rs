@@ -293,12 +293,7 @@ impl ExportDialog {
         let waiting = self.queue.left() - 1;
         let percent = tr!("Export: {percent}%", percent = format!("{:.0}", (job.progress.fraction() * 100.0).floor()));
         let text = if waiting > 0 { format!("{percent} · {}", trn!("{n} waiting", "{n} waiting", waiting)) } else { percent };
-        let galley = ui.painter().layout_no_wrap(text, theme::font(theme::SMALL), theme::BRIGHT);
-        let (rect, resp) = ui.allocate_exact_size(vec2(galley.size().x + 20.0, ui.available_height().min(17.0)), Sense::click());
-        let p = ui.painter();
-        p.rect_filled(rect, theme::ROUND, if resp.hovered() { theme::HOVER } else { theme::RAISED });
-        p.with_clip_rect(Rect::from_min_size(rect.min, vec2(rect.width() * job.progress.fraction(), rect.height()))).rect_filled(rect, theme::ROUND, theme::CHOSEN);
-        p.galley(rect.center() - galley.size() / 2.0, galley, theme::BRIGHT);
+        let resp = theme::progress_chip(ui, &text, job.progress.fraction());
         let tip = format!("{}\n{}", job.path.display(), job.text());
         if resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
             self.open = true;
