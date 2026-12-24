@@ -315,6 +315,10 @@ msgstr "Önizleme kalitesinde ({quality}) projenin yaklaşık {seconds} sn’si"
 msgid "Above the high range"
 msgstr "Yüksek aralığın üstü"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Action"
+msgstr "Aksiyon"
+
 #: crates/rveg-core/src/window.rs
 msgid "Add"
 msgstr "Ekle"
@@ -1113,6 +1117,22 @@ msgstr "Çan"
 msgid "Best (full + blur)"
 msgstr "En iyi (tam + bulanıklık)"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Best moments"
+msgstr "En iyi anlar"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Best moments of the recordings"
+msgstr "Kayıtların en iyi anları"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Best moments: {percent}%"
+msgstr "En iyi anlar: %{percent}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Best moments…"
+msgstr "En iyi anlar…"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Better than MP3 at the same size"
 msgstr "Aynı boyutta MP3'ten daha iyi"
@@ -1537,7 +1557,7 @@ msgstr "Kamera deklanşörü"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "Eşleştirilemiyor: klibin görüntüsü boş veya saydam."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Cancel"
 msgstr "İptal"
 
@@ -1724,6 +1744,10 @@ msgstr "Dama tahtası"
 #: crates/rustyveg-app/src/listening.rs
 msgid "Checking…"
 msgstr "Denetleniyor…"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Cheers"
+msgstr "Tezahürat"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Chipmunk voice"
@@ -1948,6 +1972,14 @@ msgstr "Tık: imleç · sürükle: ana kareleri seç (Ctrl: ekle) · çift tık:
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Click: use it · right-click: delete it"
 msgstr "tıklama: kullan · sağ tıklama: sil"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid ""
+"Click: watch it, and trim it under the picture · check: take it · drag: onto the timeline\n"
+"In the viewer, down and up arrows: next and previous · X: check or not"
+msgstr ""
+"Tıklama: izleyin ve görüntünün altında kırpın · işaret: alın · sürükleme: zaman çizelgesine\n"
+"Görüntüleyicide aşağı ve yukarı oklar: sonraki ve önceki · X: işaretle ya da kaldır"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Clip"
@@ -3505,6 +3537,10 @@ msgstr "Zarif tırnaklı yazı"
 msgid "Ellipse"
 msgstr "Elips"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Elsewhere"
+msgstr "Başka yere"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Emboss"
 msgstr "Kabartma"
@@ -3768,6 +3804,10 @@ msgstr "Genişlet"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Explosion"
 msgstr "Patlama"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Explosions"
+msgstr "Patlamalar"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Export"
@@ -4106,6 +4146,18 @@ msgstr "Ritmi bul"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Find the beat of “{name}”"
 msgstr "“{name}” ritmini bul"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Find the best moments"
+msgstr "En iyi anları bul"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Find the best moments of a recording: kills, gunshots, shouts, laughs"
+msgstr "Bir kaydın en iyi anlarını bul: öldürmeler, silah sesleri, bağırışlar, kahkahalar"
+
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timeline.rs
+msgid "Find the best moments…"
+msgstr "En iyi anları bul…"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Find the dust"
@@ -4845,6 +4897,14 @@ msgstr "Seçimi grupla\tG"
 msgid "Grow"
 msgstr "Büyüme"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Gunshots"
+msgstr "Silah sesleri"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Gunshots and explosions heard close by"
+msgstr "Yakından duyulan silah sesleri ve patlamalar"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "H"
 msgstr "Y"
@@ -5143,6 +5203,10 @@ msgstr "Çerçeve hareket ederken deklanşörün açık kalma süresi: %0 net, %
 msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
 msgstr "Deklanşörün açık kalma süresi: %50 sinema kamerası gibi, %100 çok güçlü. Kare hızı ne olursa olsun her videoya uygulanır."
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "How many of the best ones are taken"
+msgstr "En iyilerden kaç tanesinin alınacağı"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "How much of the object it looks at (part of the height of the picture): larger when it is lost, smaller when what is around moves differently. It is then followed again from the cursor"
 msgstr "Nesnenin ne kadarına baktığı (görüntü yüksekliğinin bir bölümü): kaybediyorsa daha büyük, çevresi farklı hareket ediyorsa daha küçük. Ardından imleçten itibaren yeniden izlenir"
@@ -5311,6 +5375,10 @@ msgstr "Yarım ton olarak: {values}"
 msgid "In stops, on real light (before rendering)"
 msgstr "Stop cinsinden, gerçek ışık üzerinde (render öncesi)"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "In the order of the recording"
+msgstr "Kayıttaki sırayla"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "In the order they were added"
 msgstr "Eklenme sırasına göre"
@@ -5363,7 +5431,7 @@ msgstr "Giriş beyazı"
 msgid "Insert"
 msgstr "Araya ekle"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Insert at the cursor, pushing what follows"
 msgstr "İmlece ekle, sonrasını ötele"
 
@@ -5531,6 +5599,10 @@ msgstr "Proxy’si oluşturuluyor: %{percent}"
 msgid "Its proxy will be made after the others"
 msgstr "Proxy’si diğerlerinden sonra oluşturulacak"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Its sound could not be read"
+msgstr "Sesi okunamadı"
+
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
 msgstr "Saydamlığı: görüntü olan yerler"
@@ -5575,6 +5647,14 @@ msgstr "Karaoke"
 msgid "Keep a part"
 msgstr "Bir parça sakla"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Keep as a part in Project media"
+msgstr "Proje medyasında parça olarak sakla"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Keep as parts in Project media"
+msgstr "Proje medyasında parçalar olarak sakla"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Keep exporting"
 msgstr "Dışa aktarmaya devam et"
@@ -5594,6 +5674,10 @@ msgstr "Yalnızca bu metni tut"
 #: crates/rustyveg-app/src/app.rs
 msgid "Keep settings"
 msgstr "Ayarları koru"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Keep the best moments"
+msgstr "En iyi anları sakla"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Keep the greens"
@@ -5705,6 +5789,10 @@ msgstr "Yamuk"
 msgid "Kick"
 msgstr "Kick"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Kills"
+msgstr "Öldürmeler"
+
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Kind"
 msgstr "Tür"
@@ -5792,6 +5880,10 @@ msgstr "Daha sonra"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Later in the chain"
 msgstr "Zincirde daha sonra"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Laughs"
+msgstr "Kahkahalar"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Lay on the beat"
@@ -6093,6 +6185,12 @@ msgstr "Liste"
 msgid "Listen again"
 msgstr "Yeniden dinle"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Listen to the other one"
+msgid_plural "Listen to the {n} others"
+msgstr[0] "Diğerini dinle"
+msgstr[1] "Diğer {n} kaydı dinle"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Listen: {target} through it, for a few seconds, without changing anything"
 msgstr "Bu efektle birkaç saniye dinle, hiçbir şey değişmez (hedef: {target})"
@@ -6109,7 +6207,7 @@ msgstr "“{name}” dinleniyor…"
 msgid "Listening…"
 msgstr "Dinleniyor…"
 
-#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Listening… {percent}%"
 msgstr "Dinleniyor… %{percent}"
 
@@ -6153,6 +6251,10 @@ msgstr "{size} için uzun: görüntü küçük olacak. Daha kısa bir bölüm da
 msgid "Longer than"
 msgstr "Şundan uzun"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Longest clip"
+msgstr "En uzun klip"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Look"
 msgstr "Görünüm"
@@ -6180,6 +6282,10 @@ msgstr "Look: {name}"
 #: crates/rustyveg-app/src/update.rs
 msgid "Looking for a new version…"
 msgstr "Yeni sürüm aranıyor…"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Looking for the kills… {percent}%"
+msgstr "Öldürmeler aranıyor… %{percent}"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Looking for who is filmed… {percent}%"
@@ -7245,6 +7351,10 @@ msgstr "Hiçbir şey kaybolmaz: üzerinde çalışmaya devam etmek için"
 msgid "Nothing is selected."
 msgstr "Hiçbir şey seçili değil."
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Nothing stands out: it is calm all along"
+msgstr "Öne çıkan bir şey yok: baştan sona sakin"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Nothing to copy: select events"
 msgstr "Kopyalanacak bir şey yok: klip seçin"
@@ -7640,6 +7750,10 @@ msgstr "Yörünge"
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Order"
 msgstr "Sıra"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Order, length of the clips"
+msgstr "Sıra, kliplerin uzunluğu"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Ordered"
@@ -8059,7 +8173,7 @@ msgstr "Yüzü pikselleştir"
 msgid "Place"
 msgstr "Yerleştir"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Place after the last clip"
 msgstr "Son klipten sonra yerleştir"
 
@@ -8075,7 +8189,7 @@ msgstr "Giriş ve çıkış noktalarını yok sayıp tümünü yerleştir"
 msgid "Place at cursor"
 msgstr "İmlece yerleştir"
 
-#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Place at the cursor"
 msgstr "İmlece yerleştir"
 
@@ -8086,6 +8200,10 @@ msgstr "Görüntüsünü yerleştir"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Place its sound"
 msgstr "Sesini yerleştir"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Place on the timeline"
+msgstr "Zaman çizelgesine yerleştir"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Place the cursor inside a selected event"
@@ -8971,6 +9089,10 @@ msgstr "Projeden kaldır"
 msgid "Remove from the gallery"
 msgstr "Galeriden kaldır"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Remove from this list"
+msgstr "Bu listeden kaldır"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Remove haze"
 msgstr "Pusu kaldır"
@@ -9486,6 +9608,10 @@ msgstr "Rustyveg penceresini açamadı: {error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg is up to date (version {version})."
 msgstr "Rustyveg güncel (sürüm {version})."
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Rustyveg listens to the recording, looks for the kills, and proposes the clips worth keeping. Everything stays on this computer."
+msgstr "Rustyveg kaydı dinler, öldürmeleri arar ve saklamaya değer klipleri önerir. Her şey bu bilgisayarda kalır."
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Rustyveg project"
@@ -10017,6 +10143,10 @@ msgstr "Çekim"
 msgid "Shot {n}"
 msgstr "Çekim {n}"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Shouts"
+msgstr "Bağırışlar"
+
 #: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
 msgid "Show"
 msgstr "Göster"
@@ -10486,6 +10616,14 @@ msgstr "Solo: yalnızca bu parça çalar (diğer ses parçaları susar); birden 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Solo: only this track plays (the other video tracks are hidden); several tracks can be soloed"
 msgstr "Solo: yalnızca bu parça oynar (diğer video parçaları gizlenir); birden çok parça solo olabilir"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Someone laughs"
+msgstr "Birisi gülüyor"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Someone shouts or gets excited; cheers and applause"
+msgstr "Birisi bağırıyor ya da heyecanlanıyor; tezahürat ve alkış"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Sound"
@@ -11121,6 +11259,10 @@ msgstr "TV duvarı"
 msgid "Take a sentence out of the text, and the video is cut with it. The voice of this track is first to be written down, on this computer."
 msgstr "Metinden bir cümle çıkarın, video da onunla kesilsin. Önce bu parçadaki sesin bu bilgisayarda yazıya dökülmesi gerekir."
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Take it or not (X)"
+msgstr "Al ya da alma (X)"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Take off the list"
 msgstr "Listeden çıkar"
@@ -11204,6 +11346,14 @@ msgstr "Ritim iki kat hızlı"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The beat is twice as slow"
 msgstr "Ritim iki kat yavaş"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "The best first"
+msgstr "Önce en iyiler"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "The best moments of a long recording are found here: kills, gunshots, shouts, laughs. Add a video with its sound to the project."
+msgstr "Uzun bir kaydın en iyi anları burada bulunur: öldürmeler, silah sesleri, bağırışlar, kahkahalar. Projeye sesli bir video ekleyin."
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "The best picture that fits in the size allowed: 20 MB without a subscription."
@@ -11376,6 +11526,10 @@ msgstr "Bir ayarın ana kare düğmesi onu canlandırır: ana kareleri burada, b
 #: crates/rustyveg-app/src/keys_clip.rs
 msgid "The keyframes of a mask stay with it: copy those of the settings"
 msgstr "Bir maskenin ana kareleri onunla kalır: ayarlarınkileri kopyalayın"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "The kills of the player, seen in the list of Counter-Strike: a moment for each series"
+msgstr "Oyuncunun Counter-Strike listesinde görülen öldürmeleri: her seri için bir an"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The layer corrects the image already corrected by the layer above"
@@ -11834,6 +11988,10 @@ msgstr "Bu videonun bağlı sesi yok: pan bir ses parçasında ayarlanır"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press P)"
 msgstr "Bu videonun bağlı sesi yok: pan bir ses parçasında ayarlanır (parçayı seçip P'ye basın)"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Those that are checked, one after another, after the last clip"
+msgstr "İşaretlenenler, art arda, son klipten sonra"
 
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Those ticked come with it on the timeline, each on its own track."
@@ -12732,6 +12890,10 @@ msgstr "Isıtıcı, hafif"
 #: crates/rveg-video/src/artistic.rs
 msgid "Wash"
 msgstr "Sulandırma"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Watch it"
+msgstr "İzle"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Water caustics"
@@ -13951,11 +14113,29 @@ msgstr "{name}: {time} (uzunluğu değiştirmek için sürükleyin)"
 msgid "{next}: next tool · {prev}: previous tool · {normal}: Normal tool"
 msgstr "{next}: sonraki araç · {prev}: önceki araç · {normal}: Normal araç"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} clip"
+msgid_plural "{n} clips"
+msgstr[0] "{n} klip"
+msgstr[1] "{n} klip"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "{n} clip laid on the beat"
 msgid_plural "{n} clips laid on the beat"
 msgstr[0] "{n} klip ritme göre yerleştirildi"
 msgstr[1] "{n} klip ritme göre yerleştirildi"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} clip placed at {time}"
+msgid_plural "{n} clips placed at {time}"
+msgstr[0] "{n} klip {time} konumuna yerleştirildi"
+msgstr[1] "{n} klip {time} konumuna yerleştirildi"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} clip · {length}"
+msgid_plural "{n} clips · {length}"
+msgstr[0] "{n} klip · {length}"
+msgstr[1] "{n} klip · {length}"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "{n} cross"
@@ -14107,6 +14287,12 @@ msgid_plural "{n} keyframes. Right-click to delete it."
 msgstr[0] "{n} ana kare. Silmek için sağ tıklayın."
 msgstr[1] "{n} ana kare. Silmek için sağ tıklayın."
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} kill"
+msgid_plural "{n} kills"
+msgstr[0] "{n} öldürme"
+msgstr[1] "{n} öldürme"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media"
 msgid_plural "{n} media"
@@ -14143,17 +14329,33 @@ msgid_plural "{n} media removed from the project"
 msgstr[0] "{n} medya projeden kaldırıldı"
 msgstr[1] "{n} medya projeden kaldırıldı"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} min"
+msgstr "{n} dk"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "{n} minute"
 msgid_plural "{n} minutes"
 msgstr[0] "{n} dakika"
 msgstr[1] "{n} dakika"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} moment found in “{name}”"
+msgid_plural "{n} moments found in “{name}”"
+msgstr[0] "“{name}” içinde {n} an bulundu"
+msgstr[1] "“{name}” içinde {n} an bulundu"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} other clip plays this sound: it changes too."
 msgid_plural "{n} other clips play this sound: they change too."
 msgstr[0] "Bu sesi {n} klip daha çalıyor: o da değişir."
 msgstr[1] "Bu sesi {n} klip daha çalıyor: o da değişir."
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} part kept under its media, in Project media"
+msgid_plural "{n} parts kept under their media, in Project media"
+msgstr[0] "{n} parça, Proje medyası içinde kendi medyasının altında saklandı"
+msgstr[1] "{n} parça, Proje medyası içinde kendi medyasının altında saklandı"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} part removed"
@@ -14179,7 +14381,13 @@ msgid_plural "{n} points: {time}"
 msgstr[0] "{n} nokta: {time}"
 msgstr[1] "{n} nokta: {time}"
 
-#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} recording"
+msgid_plural "All the recordings ({n})"
+msgstr[0] "{n} kayıt"
+msgstr[1] "Tüm kayıtlar ({n})"
+
+#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs
 msgid "{n} s"
 msgstr "{n} sn"
 

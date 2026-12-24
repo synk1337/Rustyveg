@@ -77,6 +77,8 @@ $doc = New-Object System.Text.StringBuilder
 # The model that finds the faces, whose weights are in the executables.
 $texts.Add(([IO.File]::ReadAllText((Join-Path $root "crates\rveg-video\assets\yunet.LICENSE"))).Trim())
 $lines.Add("YuNet (face_detection_yunet_2023mar, weights converted) - MIT - [$($texts.Count)]")
+$texts.Add(([IO.File]::ReadAllText((Join-Path $root "crates\rveg-audio\assets\yamnet.LICENSE"))).Trim())
+$lines.Add("YAMNet (weights converted) - Apache-2.0 - [$($texts.Count)]")
 [void]$doc.AppendLine("Rustyveg $version - third-party licenses")
 [void]$doc.AppendLine("")
 [void]$doc.AppendLine("Rustyveg is distributed under the MIT or Apache-2.0 license (LICENSE-MIT, LICENSE-APACHE).")

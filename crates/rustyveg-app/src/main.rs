@@ -27,6 +27,7 @@ mod fx_keys;
 mod fx_library;
 mod gallery;
 mod gpu;
+mod highlights_ui;
 mod icons;
 mod inspector;
 mod keys;

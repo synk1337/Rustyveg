@@ -315,6 +315,10 @@ msgstr "按预览质量（{quality}）约为项目的 {seconds} 秒"
 msgid "Above the high range"
 msgstr "高于高范围"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Action"
+msgstr "动作"
+
 #: crates/rveg-core/src/window.rs
 msgid "Add"
 msgstr "相加"
@@ -1110,6 +1114,22 @@ msgstr "钟声"
 msgid "Best (full + blur)"
 msgstr "最佳（完整 + 模糊）"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Best moments"
+msgstr "精彩时刻"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Best moments of the recordings"
+msgstr "录像的精彩时刻"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Best moments: {percent}%"
+msgstr "精彩时刻：{percent}%"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Best moments…"
+msgstr "精彩时刻…"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Better than MP3 at the same size"
 msgstr "相同大小下优于 MP3"
@@ -1534,7 +1554,7 @@ msgstr "相机快门"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "无法匹配：片段的图像为空或透明。"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Cancel"
 msgstr "取消"
 
@@ -1721,6 +1741,10 @@ msgstr "棋盘格"
 #: crates/rustyveg-app/src/listening.rs
 msgid "Checking…"
 msgstr "正在检查…"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Cheers"
+msgstr "欢呼"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Chipmunk voice"
@@ -1945,6 +1969,14 @@ msgstr "单击：光标 · 拖动：选择关键帧（Ctrl：添加） · 双击
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Click: use it · right-click: delete it"
 msgstr "单击：使用 · 右键单击：删除"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid ""
+"Click: watch it, and trim it under the picture · check: take it · drag: onto the timeline\n"
+"In the viewer, down and up arrows: next and previous · X: check or not"
+msgstr ""
+"单击：观看并在画面下方修剪 · 勾选：选取 · 拖动：放到时间线\n"
+"在查看器中，下／上箭头：下一个／上一个 · X：勾选或取消"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Clip"
@@ -3495,6 +3527,10 @@ msgstr "优雅衬线"
 msgid "Ellipse"
 msgstr "椭圆"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Elsewhere"
+msgstr "其他位置"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Emboss"
 msgstr "浮雕"
@@ -3758,6 +3794,10 @@ msgstr "扩展"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Explosion"
 msgstr "爆炸"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Explosions"
+msgstr "爆炸声"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Export"
@@ -4095,6 +4135,18 @@ msgstr "检测节拍"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Find the beat of “{name}”"
 msgstr "检测“{name}”的节拍"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Find the best moments"
+msgstr "查找精彩时刻"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Find the best moments of a recording: kills, gunshots, shouts, laughs"
+msgstr "查找录像的精彩时刻：击杀、枪声、喊叫、笑声"
+
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timeline.rs
+msgid "Find the best moments…"
+msgstr "查找精彩时刻…"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Find the dust"
@@ -4829,6 +4881,14 @@ msgstr "将所选内容编组\tG"
 msgid "Grow"
 msgstr "放大入场"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Gunshots"
+msgstr "枪声"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Gunshots and explosions heard close by"
+msgstr "近处听到的枪声和爆炸声"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "H"
 msgstr "高"
@@ -5127,6 +5187,10 @@ msgstr "取景框移动时快门开启的时长：0% 清晰，50% 如同电影�
 msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
 msgstr "快门开启的时长：50% 如同电影摄影机，100% 非常强。适用于所有视频，无论帧率是多少。"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "How many of the best ones are taken"
+msgstr "选取最好的几个"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "How much of the object it looks at (part of the height of the picture): larger when it is lost, smaller when what is around moves differently. It is then followed again from the cursor"
 msgstr "观察对象的范围（占画面高度的比例）：跟丢时调大，周围移动不同时调小。随后从光标处重新跟踪"
@@ -5295,6 +5359,10 @@ msgstr "半音数：{values}"
 msgid "In stops, on real light (before rendering)"
 msgstr "以挡为单位，作用于真实光线（渲染前）"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "In the order of the recording"
+msgstr "按录像顺序"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "In the order they were added"
 msgstr "按添加顺序"
@@ -5347,7 +5415,7 @@ msgstr "输入白场"
 msgid "Insert"
 msgstr "插入"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Insert at the cursor, pushing what follows"
 msgstr "在光标处插入，并把后面的内容后移"
 
@@ -5515,6 +5583,10 @@ msgstr "正在制作代理：{percent}%"
 msgid "Its proxy will be made after the others"
 msgstr "其代理将在其他代理之后制作"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Its sound could not be read"
+msgstr "无法读取其声音"
+
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
 msgstr "透明度：有画面的地方"
@@ -5559,6 +5631,14 @@ msgstr "卡拉OK"
 msgid "Keep a part"
 msgstr "保留选段"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Keep as a part in Project media"
+msgstr "作为选段保留在项目媒体中"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Keep as parts in Project media"
+msgstr "作为选段保留在项目媒体中"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Keep exporting"
 msgstr "继续导出"
@@ -5578,6 +5658,10 @@ msgstr "仅保留这段文字"
 #: crates/rustyveg-app/src/app.rs
 msgid "Keep settings"
 msgstr "保留设置"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Keep the best moments"
+msgstr "保留精彩时刻"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Keep the greens"
@@ -5688,6 +5772,10 @@ msgstr "梯形"
 msgid "Kick"
 msgstr "底鼓"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Kills"
+msgstr "击杀"
+
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Kind"
 msgstr "类型"
@@ -5775,6 +5863,10 @@ msgstr "稍后"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Later in the chain"
 msgstr "在链中后移"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Laughs"
+msgstr "笑声"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Lay on the beat"
@@ -6076,6 +6168,11 @@ msgstr "列表"
 msgid "Listen again"
 msgstr "重新检测"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Listen to the other one"
+msgid_plural "Listen to the {n} others"
+msgstr[0] "听其余 {n} 个"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Listen: {target} through it, for a few seconds, without changing anything"
 msgstr "用此效果试听{target}几秒钟，不做任何更改"
@@ -6092,7 +6189,7 @@ msgstr "正在分析“{name}”…"
 msgid "Listening…"
 msgstr "正在分析…"
 
-#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Listening… {percent}%"
 msgstr "正在聆听… {percent}%"
 
@@ -6136,6 +6233,10 @@ msgstr "对 {size} 来说偏长：画面会变小。截取更短的片段效果�
 msgid "Longer than"
 msgstr "长于"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Longest clip"
+msgstr "最长剪辑"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Look"
 msgstr "外观"
@@ -6163,6 +6264,10 @@ msgstr "风格：{name}"
 #: crates/rustyveg-app/src/update.rs
 msgid "Looking for a new version…"
 msgstr "正在查找新版本…"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Looking for the kills… {percent}%"
+msgstr "正在查找击杀… {percent}%"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Looking for who is filmed… {percent}%"
@@ -7224,6 +7329,10 @@ msgstr "无损：便于继续处理"
 msgid "Nothing is selected."
 msgstr "未选择任何内容。"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Nothing stands out: it is calm all along"
+msgstr "没有突出的内容：全程平静"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Nothing to copy: select events"
 msgstr "没有可复制的内容：请选择事件"
@@ -7611,6 +7720,10 @@ msgstr "环绕"
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Order"
 msgstr "顺序"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Order, length of the clips"
+msgstr "顺序、剪辑长度"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Ordered"
@@ -8027,7 +8140,7 @@ msgstr "人脸像素化"
 msgid "Place"
 msgstr "放置"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Place after the last clip"
 msgstr "放到最后一个片段之后"
 
@@ -8043,7 +8156,7 @@ msgstr "忽略入点和出点，放置全部内容"
 msgid "Place at cursor"
 msgstr "放到光标处"
 
-#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Place at the cursor"
 msgstr "放到光标处"
 
@@ -8054,6 +8167,10 @@ msgstr "放置画面"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Place its sound"
 msgstr "放置声音"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Place on the timeline"
+msgstr "放到时间线上"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Place the cursor inside a selected event"
@@ -8935,6 +9052,10 @@ msgstr "从项目中移除"
 msgid "Remove from the gallery"
 msgstr "从画廊中移除"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Remove from this list"
+msgstr "从此列表中移除"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Remove haze"
 msgstr "去除雾霾"
@@ -9450,6 +9571,10 @@ msgstr "Rustyveg 无法打开窗口：{error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg is up to date (version {version})."
 msgstr "Rustyveg 已是最新版本（{version}）。"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Rustyveg listens to the recording, looks for the kills, and proposes the clips worth keeping. Everything stays on this computer."
+msgstr "Rustyveg 会聆听录像、查找击杀，并推荐值得保留的剪辑。一切都留在这台电脑上。"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Rustyveg project"
@@ -9980,6 +10105,10 @@ msgstr "镜头"
 msgid "Shot {n}"
 msgstr "镜头 {n}"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Shouts"
+msgstr "喊叫"
+
 #: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
 msgid "Show"
 msgstr "显示"
@@ -10448,6 +10577,14 @@ msgstr "独奏：仅播放此轨道（其他音频轨道静音）；可同时独
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Solo: only this track plays (the other video tracks are hidden); several tracks can be soloed"
 msgstr "独奏：仅播放此轨道（其他视频轨道隐藏）；可同时独奏多条轨道"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Someone laughs"
+msgstr "有人在笑"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Someone shouts or gets excited; cheers and applause"
+msgstr "有人喊叫或激动；欢呼和掌声"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Sound"
@@ -11082,6 +11219,10 @@ msgstr "电视墙"
 msgid "Take a sentence out of the text, and the video is cut with it. The voice of this track is first to be written down, on this computer."
 msgstr "从文字中删去一句话，视频也随之剪切。首先需要在本机上将此轨道的人声转写成文字。"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Take it or not (X)"
+msgstr "选取或不选 (X)"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Take off the list"
 msgstr "从列表中移除"
@@ -11165,6 +11306,14 @@ msgstr "节拍加快一倍"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The beat is twice as slow"
 msgstr "节拍减慢一半"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "The best first"
+msgstr "最好的在前"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "The best moments of a long recording are found here: kills, gunshots, shouts, laughs. Add a video with its sound to the project."
+msgstr "在这里查找长录像的精彩时刻：击杀、枪声、喊叫、笑声。请向项目添加带声音的视频。"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "The best picture that fits in the size allowed: 20 MB without a subscription."
@@ -11337,6 +11486,10 @@ msgstr "按下参数的关键帧按钮即可制作动画：其关键帧会显示
 #: crates/rustyveg-app/src/keys_clip.rs
 msgid "The keyframes of a mask stay with it: copy those of the settings"
 msgstr "蒙版的关键帧无法复制：请复制设置的关键帧"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "The kills of the player, seen in the list of Counter-Strike: a moment for each series"
+msgstr "在 Counter-Strike 击杀列表中看到的玩家击杀：每次连杀为一个时刻"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The layer corrects the image already corrected by the layer above"
@@ -11794,6 +11947,10 @@ msgstr "此视频没有链接的音频：请在音频轨道上设置声像"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press P)"
 msgstr "此视频没有链接的音频：请在音频轨道上设置声像（选择该轨道，然后按 P）"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Those that are checked, one after another, after the last clip"
+msgstr "将勾选的依次放在最后一个剪辑之后"
 
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Those ticked come with it on the timeline, each on its own track."
@@ -12691,6 +12848,10 @@ msgstr "加温（轻）"
 #: crates/rveg-video/src/artistic.rs
 msgid "Wash"
 msgstr "淡彩"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Watch it"
+msgstr "观看"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Water caustics"
@@ -13901,10 +14062,25 @@ msgstr "{name}：{time}（拖动以更改时长）"
 msgid "{next}: next tool · {prev}: previous tool · {normal}: Normal tool"
 msgstr "{next}：下一个工具 · {prev}：上一个工具 · {normal}：常规工具"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} clip"
+msgid_plural "{n} clips"
+msgstr[0] "{n} 个剪辑"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "{n} clip laid on the beat"
 msgid_plural "{n} clips laid on the beat"
 msgstr[0] "已按节拍排列 {n} 个片段"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} clip placed at {time}"
+msgid_plural "{n} clips placed at {time}"
+msgstr[0] "已将 {n} 个剪辑放在 {time}"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} clip · {length}"
+msgid_plural "{n} clips · {length}"
+msgstr[0] "{n} 个剪辑 · {length}"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "{n} cross"
@@ -14031,6 +14207,11 @@ msgid "{n} keyframe. Right-click to delete it."
 msgid_plural "{n} keyframes. Right-click to delete it."
 msgstr[0] "{n} 个关键帧。右键单击可删除。"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} kill"
+msgid_plural "{n} kills"
+msgstr[0] "{n} 次击杀"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media"
 msgid_plural "{n} media"
@@ -14061,15 +14242,29 @@ msgid "{n} media removed from the project"
 msgid_plural "{n} media removed from the project"
 msgstr[0] "已从项目中移除 {n} 个媒体"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} min"
+msgstr "{n} 分钟"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "{n} minute"
 msgid_plural "{n} minutes"
 msgstr[0] "{n} 分钟"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} moment found in “{name}”"
+msgid_plural "{n} moments found in “{name}”"
+msgstr[0] "在“{name}”中找到 {n} 个精彩时刻"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} other clip plays this sound: it changes too."
 msgid_plural "{n} other clips play this sound: they change too."
 msgstr[0] "另有 {n} 个片段使用此声音：也会随之改变。"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} part kept under its media, in Project media"
+msgid_plural "{n} parts kept under their media, in Project media"
+msgstr[0] "已在项目媒体中将 {n} 个选段保留在其媒体下"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} part removed"
@@ -14091,7 +14286,12 @@ msgid "{n} point: {time}"
 msgid_plural "{n} points: {time}"
 msgstr[0] "{n} 个点：{time}"
 
-#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} recording"
+msgid_plural "All the recordings ({n})"
+msgstr[0] "所有录像（{n}）"
+
+#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs
 msgid "{n} s"
 msgstr "{n} 秒"
 

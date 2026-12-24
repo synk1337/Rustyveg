@@ -226,6 +226,18 @@ impl App {
                 let clips = if self.st.selection.len() > 1 { self.st.selection.clone() } else { Vec::new() };
                 self.captions.show_for(&mut self.st, clips);
             }
+            Cmd::FindHighlights => {
+                // Those of the clips or of the media that are chosen; otherwise the panel says how to begin.
+                let p = &self.st.doc.project;
+                let of = |id: &Id| edit::video_event(p, *id).map(|e| e.media).or_else(|| edit::audio_event(p, *id).map(|e| e.media));
+                let mut media: Vec<Id> = self.st.selection.iter().filter_map(of).collect();
+                if media.is_empty() {
+                    media = self.st.media.picked.iter().filter_map(|i| crate::media_ui::describe(p, *i)).map(|d| d.0).collect();
+                }
+                media.sort_unstable();
+                media.dedup();
+                crate::highlights_ui::find(&mut self.st, &media);
+            }
             Cmd::VerticalVersion => self.vertical.show_for(&self.st, self.st.selection.clone()),
             Cmd::Help => self.help ^= true,
 
@@ -237,6 +249,7 @@ impl App {
             Cmd::ShowAudioFx => self.st.tab_requests.push((Tab::AudioFx, true)),
             Cmd::ShowSounds => self.st.tab_requests.push((Tab::Sounds, true)),
             Cmd::ShowTranscript => self.st.tab_requests.push((Tab::Text, true)),
+            Cmd::ShowHighlights => self.st.tab_requests.push((Tab::Highlights, true)),
             Cmd::ShowScopes => self.st.tab_requests.push((Tab::Scopes, true)),
             Cmd::ShowProperties => self.st.tab_requests.push((Tab::Properties, true)),
             Cmd::ShowColor => self.st.tab_requests.push((Tab::Color, true)),

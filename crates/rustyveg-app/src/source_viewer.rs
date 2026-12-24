@@ -90,6 +90,23 @@ pub fn open(st: &mut State, item: Item) {
     }
 }
 
+/// Plays a passage of a media, which becomes its in and out points.
+pub fn play(st: &mut State, media: Id, (a, b): (Time, Time)) {
+    st.marks.insert(media, (a, b));
+    let item = Item::Media(media);
+    if st.source.item == Some(item) {
+        st.source.shown = true;
+        move_to(st, a);
+    } else {
+        open(st, item);
+    }
+    let length = (b - a).seconds();
+    if length * 8.0 < st.rt.duration(media).map_or(0.0, Time::seconds) {
+        (st.source.span, st.source.from) = (length * 2.0, (a.seconds() - length * 0.5).max(0.0));
+    }
+    st.source.play = Some((a, b));
+}
+
 /// Opens the media of a clip where the clip shows it, its in and out points on what it plays.
 pub fn open_clip(st: &mut State, clip: Id) {
     let p = &st.doc.project;

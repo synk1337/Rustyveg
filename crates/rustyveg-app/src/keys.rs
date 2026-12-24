@@ -363,6 +363,7 @@ pub enum Cmd {
     ExportSubtitles,
     AutoSubtitles,
     VerticalVersion,
+    FindHighlights,
     Help,
     // Windows
     ShowMixer,
@@ -372,6 +373,7 @@ pub enum Cmd {
     ShowAudioFx,
     ShowSounds,
     ShowTranscript,
+    ShowHighlights,
     ShowScopes,
     ShowProperties,
     ShowColor,
@@ -551,15 +553,15 @@ impl Cmd {
         use Cmd::*;
         matches!(
             self,
-            NewProject | NewProjectQuick | CloseProject | Open | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | AutoSubtitles | VerticalVersion | Help | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
+            NewProject | NewProjectQuick | CloseProject | Open | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | AutoSubtitles | VerticalVersion | FindHighlights | Help | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
         )
     }
 
     pub fn section(self) -> Section {
         use Cmd::*;
         match self {
-            NewProject | NewProjectQuick | CloseProject | Open | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | AutoSubtitles | VerticalVersion | Help => Section::File,
-            ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord => Section::Windows,
+            NewProject | NewProjectQuick | CloseProject | Open | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | AutoSubtitles | VerticalVersion | FindHighlights | Help => Section::File,
+            ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord => Section::Windows,
             ToggleEventButtons | ToggleWaveforms | ToggleEnvelopes | ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | ZoomFrames | ZoomAll | CenterCursor | TallerTracks | ShorterTracks | MinimizeTracks | DefaultTrackHeights | WaveformsTaller | WaveformsShorter | RebuildPeaks => Section::View,
             GoTo | SelectionStart | SelectionEnd | ProjectStart | ProjectEnd | PreviousRegion | GridLeft | GridRight | FrameLeft | FrameRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | CursorToPlayback | GoToMarker(_) | RegionIn | RegionOut | RegionSelect => Section::Cursor,
             Cut | Copy | Paste | PasteInsert | Undo | Redo | Delete | SelectAll | SelectNone | Split | AddTransition | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | Marker | NextTool | PrevTool | NormalTool => Section::Edit,
@@ -586,6 +588,7 @@ impl Cmd {
             ImportSubtitles => n_("Import subtitles (SubRip or WebVTT) as title clips on a track of their own"),
             ExportSubtitles => n_("Export the title clips of the selected track (or of every track) as SubRip subtitles"),
             AutoSubtitles => n_("Automatic subtitles: write down what is said, on this computer"),
+            FindHighlights => n_("Find the best moments of a recording: kills, gunshots, shouts, laughs"),
             VerticalVersion => n_("Vertical version: the project in 9:16, the frame following whoever is filmed"),
             Help => n_("This list of shortcuts"),
             ShowMixer => n_("Mixer (master bus)"),
@@ -595,6 +598,7 @@ impl Cmd {
             ShowAudioFx => n_("Audio FX (plug-ins)"),
             ShowSounds => n_("Sound effects library"),
             ShowTranscript => n_("Transcript: edit the video by its text"),
+            ShowHighlights => n_("Best moments of the recordings"),
             ShowScopes => n_("Scopes"),
             ShowProperties => n_("Event properties"),
             ShowColor => n_("Color grading (Color panel)"),
@@ -864,6 +868,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::Num1).alt().ctrl(), Cmd::ShowAudioFx),
     (k(Key::Num6).alt(), Cmd::ShowSounds),
     (k(Key::T).alt(), Cmd::ShowTranscript),
+    (k(Key::H).alt(), Cmd::ShowHighlights),
     (k(Key::Num2).alt().ctrl(), Cmd::ShowScopes),
     (k(Key::O).ctrl().shift(), Cmd::ShowScopes),
     (k(Key::Num4).alt().ctrl(), Cmd::ShowProperties),

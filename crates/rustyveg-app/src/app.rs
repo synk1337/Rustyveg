@@ -98,6 +98,8 @@ pub struct State {
     pub playing: bool,
     /// Time that the timeline must bring into view.
     pub show_time: Option<Time>,
+    /// The timeline is to show the whole project.
+    pub show_all: bool,
     pub snapping: bool,
     /// The velocity points follow the edges of a clip that is trimmed (see [`State::trim`]).
     pub ramps_follow: bool,
@@ -137,6 +139,8 @@ pub struct State {
     /// Listening to the voices of the project, and its transcript.
     pub speech: crate::listening::Listener,
     pub text: crate::text_ui::TextPanel,
+    /// The best moments of the recordings.
+    pub highlights: crate::highlights_ui::Highlights,
     /// The RAM preview, shown in the band of the region.
     pub ram: Option<crate::preview::RamBand>,
     /// Target of the Color panel chosen by hand (track, output); otherwise the clip.
@@ -242,6 +246,7 @@ impl State {
             proxies: Default::default(),
             playing: false,
             show_time: None,
+            show_all: false,
             snapping: true,
             ramps_follow: true,
             ripple: edit::Ripple::Off,
@@ -262,6 +267,7 @@ impl State {
             upright: None,
             speech: Default::default(),
             text: Default::default(),
+            highlights: Default::default(),
             ram: None,
             color_target: None,
             compare: None,
@@ -1089,6 +1095,8 @@ impl App {
                 "subs" => self.import_subtitles(Some(PathBuf::from(v))),
                 // text:TRACK then words, see `text_ui::automate`.
                 "text" => crate::text_ui::automate(&mut self.st, ctx, v),
+                // highlights:WORDS, see `highlights_ui::automate`.
+                "highlights" => crate::highlights_ui::automate(&mut self.st, v),
                 "captions" => self.captions.automate(&mut self.st, ctx, v),
                 "vertical" => self.vertical.automate(&self.st, v),
                 // titleedit:TEXT, its words typed in the box under the title in the preview.
@@ -1283,6 +1291,7 @@ impl App {
         let (speech, text) = (std::mem::take(&mut self.st.speech), std::mem::take(&mut self.st.text).elsewhere());
         let library = std::mem::take(&mut self.st.library);
         let media = std::mem::take(&mut self.st.media).renewed();
+        let highlights = std::mem::take(&mut self.st.highlights).elsewhere();
         let fx_library = std::mem::take(&mut self.st.fx_library);
         let sounds = std::mem::take(&mut self.st.sounds);
         let (own_ramps, own_moves) = (std::mem::take(&mut self.st.own_ramps), std::mem::take(&mut self.st.own_moves));
@@ -1295,6 +1304,7 @@ impl App {
         let window = self.st.window.take();
         self.st = State::open(doc, window);
         self.st.library = library;
+        self.st.highlights = highlights;
         self.st.media = media;
         self.st.fx_library = fx_library;
         self.st.sounds = sounds;
@@ -1783,7 +1793,7 @@ impl App {
                     self.autosaves.browse(self.st.doc.path.as_deref());
                 }
                 ui.separator();
-                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export…"), Cmd::Export), (tr!("Export subtitles…"), Cmd::ExportSubtitles), (tr!("Vertical version…"), Cmd::VerticalVersion)] {
+                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export…"), Cmd::Export), (tr!("Export subtitles…"), Cmd::ExportSubtitles), (tr!("Best moments…"), Cmd::FindHighlights), (tr!("Vertical version…"), Cmd::VerticalVersion)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2487,6 +2497,7 @@ impl eframe::App for App {
         }
         let asking = self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
         if !asking {
+            crate::highlights_ui::keys(&ctx, &mut self.st);
             if self.viewer.keys(&ctx, &mut self.st) {
                 // Its J, K and L are not the project's.
                 self.slow_shuttle = false;
@@ -2547,6 +2558,7 @@ impl eframe::App for App {
                     self.captions.progress(ui, &self.st);
                     self.vertical.progress(ui);
                     crate::text_ui::progress(ui, &mut self.st);
+                    crate::highlights_ui::progress(ui, &mut self.st);
                     let n = self.st.doc.history.len();
                     ui.label(theme::note(trn!("{n} history step", "{n} history steps", n)));
                     ui.separator();
@@ -2560,7 +2572,7 @@ impl eframe::App for App {
             });
         });
         egui::Panel::bottom("timeline").frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin { left: 4, right: 4, top: 4, bottom: 0 })).show_separator_line(false).resizable(true).default_size(330.0).min_size(160.0).show(ui, |ui| {
-            if self.fit {
+            if std::mem::take(&mut self.st.show_all) || self.fit {
                 self.timeline.zoom_to_fit(&self.st.doc.project);
                 self.fit = false;
             }
@@ -2647,6 +2659,7 @@ impl eframe::App for App {
         self.updater.set_ramps_follow(self.st.ramps_follow);
         crate::sound_library::poll(&mut self.st, &ctx);
         media_ui::poll(&mut self.st, &ctx);
+        crate::highlights_ui::poll(&mut self.st, &ctx);
         self.poll_imports(false, idle);
         let (wanted, gb) = (self.updater.prefs().proxies, self.updater.prefs().proxy_gb);
         self.st.proxies.give_way(self.playback.is_playing());
@@ -2831,6 +2844,7 @@ impl Panels<'_> {
             Tab::Scopes => self.scopes.show(ui, st, self.preview.shown(), self.preview.shown_signal()),
             Tab::Gallery => self.gallery.show(ui, st),
             Tab::Text => crate::text_ui::show(ui, st),
+            Tab::Highlights => crate::highlights_ui::show(ui, st),
         }
     }
 }
@@ -2964,7 +2978,7 @@ impl App {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
-        if self.st.crosses.busy() || self.st.speech.busy() {
+        if self.st.crosses.busy() || self.st.speech.busy() || self.st.highlights.busy() {
             c.frames = 0;
             return;
         }

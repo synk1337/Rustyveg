@@ -306,6 +306,10 @@ msgstr "プレビュー品質（{quality}）でプロジェクト約 {seconds} �
 msgid "Above the high range"
 msgstr "ハイレンジより上"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Action"
+msgstr "アクション"
+
 #: crates/rveg-core/src/window.rs
 msgid "Add"
 msgstr "追加"
@@ -1101,6 +1105,22 @@ msgstr "鐘"
 msgid "Best (full + blur)"
 msgstr "最高画質（フル + ブラー）"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Best moments"
+msgstr "ハイライト"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Best moments of the recordings"
+msgstr "録画のハイライト"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Best moments: {percent}%"
+msgstr "ハイライト: {percent}%"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Best moments…"
+msgstr "ハイライト…"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Better than MP3 at the same size"
 msgstr "同じサイズなら MP3 より高音質"
@@ -1525,7 +1545,7 @@ msgstr "カメラのシャッター"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "マッチできません：クリップの画像が空か透明です。"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Cancel"
 msgstr "キャンセル"
 
@@ -1712,6 +1732,10 @@ msgstr "チェッカーボード"
 #: crates/rustyveg-app/src/listening.rs
 msgid "Checking…"
 msgstr "確認中…"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Cheers"
+msgstr "歓声"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Chipmunk voice"
@@ -1936,6 +1960,14 @@ msgstr "クリック：カーソル · ドラッグ：キーフレームを選�
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Click: use it · right-click: delete it"
 msgstr "クリック: 使う · 右クリック: 削除"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid ""
+"Click: watch it, and trim it under the picture · check: take it · drag: onto the timeline\n"
+"In the viewer, down and up arrows: next and previous · X: check or not"
+msgstr ""
+"クリック：再生して映像の下でトリミング · チェック：使う · ドラッグ：タイムラインへ\n"
+"ビューアーで下／上矢印：次／前 · X：チェックの切り替え"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Clip"
@@ -3486,6 +3518,10 @@ msgstr "エレガントなセリフ体"
 msgid "Ellipse"
 msgstr "楕円"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Elsewhere"
+msgstr "別の場所へ"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Emboss"
 msgstr "エンボス"
@@ -3749,6 +3785,10 @@ msgstr "拡張"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Explosion"
 msgstr "爆発"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Explosions"
+msgstr "爆発音"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Export"
@@ -4086,6 +4126,18 @@ msgstr "ビートを検出"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Find the beat of “{name}”"
 msgstr "「{name}」のビートを検出"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Find the best moments"
+msgstr "ハイライトを検出"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Find the best moments of a recording: kills, gunshots, shouts, laughs"
+msgstr "録画のハイライトを検出：キル、銃声、叫び声、笑い声"
+
+#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timeline.rs
+msgid "Find the best moments…"
+msgstr "ハイライトを検出…"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Find the dust"
@@ -4820,6 +4872,14 @@ msgstr "選択項目をグループ化\tG"
 msgid "Grow"
 msgstr "拡大"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Gunshots"
+msgstr "銃声"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Gunshots and explosions heard close by"
+msgstr "近くで聞こえる銃声と爆発音"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "H"
 msgstr "高さ"
@@ -5118,6 +5178,10 @@ msgstr "フレームが動く間にシャッターが開いている長さ：0% 
 msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
 msgstr "シャッターが開いている長さ：50% は映画カメラ相当、100% はとても強い。フレームレートに関係なく、すべての動画に効きます。"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "How many of the best ones are taken"
+msgstr "上位からいくつ使うか"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "How much of the object it looks at (part of the height of the picture): larger when it is lost, smaller when what is around moves differently. It is then followed again from the cursor"
 msgstr "対象をどの範囲で見るか（画面の高さに対する割合）：見失うときは大きく、周囲が違う動きをするときは小さく。変更するとカーソルから追跡し直します"
@@ -5286,6 +5350,10 @@ msgstr "半音単位：{values}"
 msgid "In stops, on real light (before rendering)"
 msgstr "ストップ単位、実際の光量に作用（レンダリング前）"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "In the order of the recording"
+msgstr "録画の順"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "In the order they were added"
 msgstr "追加した順"
@@ -5338,7 +5406,7 @@ msgstr "入力の白"
 msgid "Insert"
 msgstr "挿入"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Insert at the cursor, pushing what follows"
 msgstr "カーソル位置に挿入し、後ろをずらす"
 
@@ -5506,6 +5574,10 @@ msgstr "プロキシを作成中：{percent}%"
 msgid "Its proxy will be made after the others"
 msgstr "プロキシはほかの後に作成されます"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Its sound could not be read"
+msgstr "音声を読み込めませんでした"
+
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Its transparency: where it has a picture"
 msgstr "透明度：画像がある部分"
@@ -5550,6 +5622,14 @@ msgstr "カラオケ"
 msgid "Keep a part"
 msgstr "パートを残す"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Keep as a part in Project media"
+msgstr "パートとしてプロジェクトメディアに残す"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Keep as parts in Project media"
+msgstr "パートとしてプロジェクトメディアに残す"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Keep exporting"
 msgstr "書き出しを続ける"
@@ -5569,6 +5649,10 @@ msgstr "このテキストだけ残す"
 #: crates/rustyveg-app/src/app.rs
 msgid "Keep settings"
 msgstr "設定を維持"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Keep the best moments"
+msgstr "ハイライトを残す"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Keep the greens"
@@ -5679,6 +5763,10 @@ msgstr "台形"
 msgid "Kick"
 msgstr "キック"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Kills"
+msgstr "キル"
+
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Kind"
 msgstr "種類"
@@ -5766,6 +5854,10 @@ msgstr "後で"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Later in the chain"
 msgstr "チェーンの後へ"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Laughs"
+msgstr "笑い声"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Lay on the beat"
@@ -6067,6 +6159,11 @@ msgstr "リスト"
 msgid "Listen again"
 msgstr "もう一度検出"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Listen to the other one"
+msgid_plural "Listen to the {n} others"
+msgstr[0] "残りの {n} 件を聞く"
+
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Listen: {target} through it, for a few seconds, without changing anything"
 msgstr "{target}をこのエフェクトで数秒間試聴（何も変更しません）"
@@ -6083,7 +6180,7 @@ msgstr "「{name}」を解析中…"
 msgid "Listening…"
 msgstr "解析中…"
 
-#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Listening… {percent}%"
 msgstr "聞き取り中… {percent}%"
 
@@ -6127,6 +6224,10 @@ msgstr "{size} には長めです: 映像が小さくなります。短くする
 msgid "Longer than"
 msgstr "これより長い"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Longest clip"
+msgstr "クリップの最大の長さ"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Look"
 msgstr "見た目"
@@ -6154,6 +6255,10 @@ msgstr "ルック：{name}"
 #: crates/rustyveg-app/src/update.rs
 msgid "Looking for a new version…"
 msgstr "新しいバージョンを確認中…"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Looking for the kills… {percent}%"
+msgstr "キルを検索中… {percent}%"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Looking for who is filmed… {percent}%"
@@ -7215,6 +7320,10 @@ msgstr "劣化なし: 続けて編集する場合に"
 msgid "Nothing is selected."
 msgstr "何も選択されていません。"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Nothing stands out: it is calm all along"
+msgstr "目立つ場面はありません：最初から最後まで穏やかです"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Nothing to copy: select events"
 msgstr "コピーするものがありません：イベントを選択してください"
@@ -7602,6 +7711,10 @@ msgstr "周回"
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Order"
 msgstr "順序"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Order, length of the clips"
+msgstr "並び順、クリップの長さ"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Ordered"
@@ -8018,7 +8131,7 @@ msgstr "顔にモザイク"
 msgid "Place"
 msgstr "配置"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Place after the last clip"
 msgstr "最後のクリップの後ろに配置"
 
@@ -8034,7 +8147,7 @@ msgstr "イン点とアウト点を無視して全体を配置"
 msgid "Place at cursor"
 msgstr "カーソル位置に配置"
 
-#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/source_viewer.rs
 msgid "Place at the cursor"
 msgstr "カーソル位置に配置"
 
@@ -8045,6 +8158,10 @@ msgstr "映像を配置"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Place its sound"
 msgstr "音声を配置"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Place on the timeline"
+msgstr "タイムラインに配置"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Place the cursor inside a selected event"
@@ -8926,6 +9043,10 @@ msgstr "プロジェクトから削除"
 msgid "Remove from the gallery"
 msgstr "ギャラリーから削除"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Remove from this list"
+msgstr "このリストから外す"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Remove haze"
 msgstr "かすみを取る"
@@ -9441,6 +9562,10 @@ msgstr "Rustyveg のウィンドウを開けませんでした：{error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg is up to date (version {version})."
 msgstr "Rustyveg は最新です（バージョン {version}）。"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Rustyveg listens to the recording, looks for the kills, and proposes the clips worth keeping. Everything stays on this computer."
+msgstr "Rustyveg が録画を聞き、キルを探して、残す価値のあるクリップを提案します。すべてこのコンピューター内で処理されます。"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Rustyveg project"
@@ -9971,6 +10096,10 @@ msgstr "ショット"
 msgid "Shot {n}"
 msgstr "ショット {n}"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Shouts"
+msgstr "叫び声"
+
 #: crates/rustyveg-app/src/captions_ui.rs crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
 msgid "Show"
 msgstr "表示"
@@ -10439,6 +10568,14 @@ msgstr "ソロ：このトラックのみ再生されます（他のオーディ
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Solo: only this track plays (the other video tracks are hidden); several tracks can be soloed"
 msgstr "ソロ：このトラックのみ再生されます（他のビデオトラックは非表示）。複数のトラックをソロにできます"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Someone laughs"
+msgstr "誰かが笑っている"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Someone shouts or gets excited; cheers and applause"
+msgstr "誰かが叫ぶ、興奮する。歓声と拍手"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Sound"
@@ -11073,6 +11210,10 @@ msgstr "テレビの壁"
 msgid "Take a sentence out of the text, and the video is cut with it. The voice of this track is first to be written down, on this computer."
 msgstr "テキストから文を消すと、動画も一緒にカットされます。まず、このトラックの声をこのコンピューターで文字にします。"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Take it or not (X)"
+msgstr "使う／使わない (X)"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Take off the list"
 msgstr "リストから外す"
@@ -11156,6 +11297,14 @@ msgstr "ビートは 2 倍の速さです"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The beat is twice as slow"
 msgstr "ビートは半分の速さです"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "The best first"
+msgstr "良い順"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "The best moments of a long recording are found here: kills, gunshots, shouts, laughs. Add a video with its sound to the project."
+msgstr "長い録画のハイライト（キル、銃声、叫び声、笑い声）をここで見つけます。音声付きの動画をプロジェクトに追加してください。"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "The best picture that fits in the size allowed: 20 MB without a subscription."
@@ -11328,6 +11477,10 @@ msgstr "設定のキーボタンを押すとアニメートされ、キーフレ
 #: crates/rustyveg-app/src/keys_clip.rs
 msgid "The keyframes of a mask stay with it: copy those of the settings"
 msgstr "マスクのキーフレームはコピーできません。設定のキーフレームをコピーしてください"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "The kills of the player, seen in the list of Counter-Strike: a moment for each series"
+msgstr "Counter-Strike のキルログに表示されたプレイヤーのキル：連続キルごとに 1 場面"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The layer corrects the image already corrected by the layer above"
@@ -11785,6 +11938,10 @@ msgstr "このビデオにはリンクされたオーディオがありません
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track (select it, then press P)"
 msgstr "このビデオにはリンクされたオーディオがありません：パンはオーディオトラックで設定します（トラックを選択して P を押してください）"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Those that are checked, one after another, after the last clip"
+msgstr "チェックしたものを、最後のクリップの後ろに順番に"
 
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Those ticked come with it on the timeline, each on its own track."
@@ -12682,6 +12839,10 @@ msgstr "暖色系（弱）"
 #: crates/rveg-video/src/artistic.rs
 msgid "Wash"
 msgstr "淡さ"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "Watch it"
+msgstr "見る"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Water caustics"
@@ -13892,10 +14053,25 @@ msgstr "{name}：{time}（ドラッグで長さを変更）"
 msgid "{next}: next tool · {prev}: previous tool · {normal}: Normal tool"
 msgstr "{next}：次のツール · {prev}：前のツール · {normal}：通常ツール"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} clip"
+msgid_plural "{n} clips"
+msgstr[0] "{n} クリップ"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "{n} clip laid on the beat"
 msgid_plural "{n} clips laid on the beat"
 msgstr[0] "{n} 個のクリップをビートに並べました"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} clip placed at {time}"
+msgid_plural "{n} clips placed at {time}"
+msgstr[0] "{n} クリップを {time} に配置しました"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} clip · {length}"
+msgid_plural "{n} clips · {length}"
+msgstr[0] "{n} クリップ · {length}"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "{n} cross"
@@ -14022,6 +14198,11 @@ msgid "{n} keyframe. Right-click to delete it."
 msgid_plural "{n} keyframes. Right-click to delete it."
 msgstr[0] "キーフレーム {n} 個。右クリックで削除できます。"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} kill"
+msgid_plural "{n} kills"
+msgstr[0] "{n} キル"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media"
 msgid_plural "{n} media"
@@ -14052,15 +14233,29 @@ msgid "{n} media removed from the project"
 msgid_plural "{n} media removed from the project"
 msgstr[0] "プロジェクトから {n} 個のメディアを削除しました"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} min"
+msgstr "{n} 分"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "{n} minute"
 msgid_plural "{n} minutes"
 msgstr[0] "{n} 分"
 
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} moment found in “{name}”"
+msgid_plural "{n} moments found in “{name}”"
+msgstr[0] "「{name}」で {n} 件のハイライトを検出しました"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{n} other clip plays this sound: it changes too."
 msgid_plural "{n} other clips play this sound: they change too."
 msgstr[0] "ほかに {n} 個のクリップがこの音を使っています：一緒に変わります。"
+
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} part kept under its media, in Project media"
+msgid_plural "{n} parts kept under their media, in Project media"
+msgstr[0] "{n} 個のパートをプロジェクトメディアの元メディアの下に残しました"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} part removed"
@@ -14082,7 +14277,12 @@ msgid "{n} point: {time}"
 msgid_plural "{n} points: {time}"
 msgstr[0] "{n} ポイント：{time}"
 
-#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/highlights_ui.rs
+msgid "{n} recording"
+msgid_plural "All the recordings ({n})"
+msgstr[0] "すべての録画 ({n})"
+
+#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs
 msgid "{n} s"
 msgstr "{n} 秒"
 

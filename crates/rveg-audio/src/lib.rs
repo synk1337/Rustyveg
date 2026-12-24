@@ -13,11 +13,13 @@
 //! - [`presets`]: ready-made chains (telephone, radio, robot voice…) and what each effect does;
 //! - [`sounds`]: the sound effects (whooshes, impacts, risers, ambiences…), all synthesized;
 //! - [`beats`]: the tempo of a piece of music and where its beats fall;
+//! - [`ears`]: what is heard in a sound: a voice, a laugh, shots;
 //! - [`speech`]: a voice cut into pieces for a speech recognizer, and its words placed in time;
 //! - [`outline`]: the waveform of a sound, at every scale.
 
 pub mod beats;
 pub mod buffer;
+pub mod ears;
 pub mod effects;
 pub mod fx;
 pub mod outline;

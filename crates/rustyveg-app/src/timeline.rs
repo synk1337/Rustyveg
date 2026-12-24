@@ -4127,7 +4127,14 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
     }
     let speaks = edit::sounds_of(&st.doc.project, &targets);
     if !speaks.is_empty() && ui.button(tr!("Automatic subtitles…")).clicked() {
-        st.caption = Some(speaks);
+        st.caption = Some(speaks.clone());
+        ui.close();
+    }
+    let mut recordings: Vec<Id> = speaks.iter().filter_map(|id| edit::audio_event(&st.doc.project, *id)).map(|e| e.media).filter(|m| crate::highlights_ui::can(st, *m)).collect();
+    recordings.sort_unstable();
+    recordings.dedup();
+    if !recordings.is_empty() && ui.button(tr!("Find the best moments…")).clicked() {
+        crate::highlights_ui::find(st, &recordings);
         ui.close();
     }
     if edit::audio_event(&st.doc.project, id).is_some() && ui.button(tr!("Edit by the text")).clicked() {

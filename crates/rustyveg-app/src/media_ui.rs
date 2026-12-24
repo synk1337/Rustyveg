@@ -579,6 +579,8 @@ struct Entry {
     about: String,
     video: Option<Arc<dyn VideoSource>>,
     audio: Option<Arc<dyn AudioSource>>,
+    /// Its highlights can be looked for.
+    recording: bool,
     proxy: Option<Status>,
 }
 
@@ -610,6 +612,7 @@ impl Entry {
             about,
             video: (rt.has_video(m.id) && kind != Kind::Offline).then(|| rt.video(m.id)),
             audio: rt.audio(m.id),
+            recording: crate::highlights_ui::can(st, m.id),
             proxy: st.proxies.status(rt, m.id).cloned(),
         }
     }
@@ -676,6 +679,7 @@ enum Action {
     ShowUses(Id),
     Replace(Id),
     Shots(Id),
+    Highlights(Vec<Id>),
     MakeProxy(Id),
     DeleteProxy(Id),
     ClearMarks(Id),
@@ -1131,6 +1135,8 @@ fn menu(ui: &mut egui::Ui, cell: Cell, several: &[Item], actions: &mut Vec<Actio
     if one {
         ui.separator();
     }
+    let recordings = || several.iter().filter_map(|i| if let Item::Media(id) = i { Some(*id) } else { None }).collect();
+    push(ui, media && e.recording, tr!("Find the best moments…"), &|| Action::Highlights(recordings()));
     push(ui, one && media && e.kind == Kind::Video, tr!("Find the shots (a part for each)"), &|| Action::Shots(e.id));
     match e.proxy.as_ref().filter(|_| one && media) {
         Some(Status::None | Status::Failed(_)) => push(ui, true, tr!("Make a proxy"), &|| Action::MakeProxy(e.id)),
@@ -1233,6 +1239,7 @@ fn act(ctx: &egui::Context, st: &mut State, action: Action, order: &[Item]) {
         Action::ShowUses(id) => show_uses(st, id),
         Action::Replace(id) => pick_file(st, id),
         Action::Shots(id) => find_shots(st, ctx, id),
+        Action::Highlights(media) => crate::highlights_ui::find(st, &media),
         Action::MakeProxy(id) => st.proxies.ask(&st.rt, id),
         Action::DeleteProxy(id) => st.proxies.delete(&st.rt, id),
         Action::ClearMarks(id) => drop(st.marks.remove(&id)),

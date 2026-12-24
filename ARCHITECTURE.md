@@ -1292,6 +1292,33 @@ in a copy saved beside it. What it leaves are ordinary clips with ordinary Pan/C
 The window shows what was filmed, with what is kept of it, the result and the six layouts on the
 picture under the cursor. Not yet: text burnt in the picture is cut like the rest.
 
+**Best moments** (**File → Best moments…**, or a right click on a recording; `rveg_engine::highlights`;
+`highlights_ui`, the **Best moments** tab, Alt+H). Rustyveg listens to a long recording and proposes the
+clips worth keeping. Everything is computed on the computer.
+
+- *Hearing* (`rveg_audio::ears`). YAMNet, a network of Google (Apache 2.0; its weights are
+  `assets/yamnet.i8`, 3.3 MB on 8 bits), is computed here, without any library. Twice a second it
+  says how likely it is that someone speaks, shouts or laughs, that shots, explosions, cheers or music
+  are heard. It tells a voice from a shot very well, a shout from a loud voice much less: how high and
+  how loud the voice is, against what it usually is in this recording, is measured beside it. Five
+  minutes are heard in less than half a second. When the microphone has its own sound, the voices of the
+  game count for little.
+- *Watching* (`rveg_media::kills`). Where shots are heard, the list of kills of Counter-Strike is looked
+  at: the lines of the player have a red frame, whatever the language and the size of the interface.
+  Nothing is read. The pictures the file holds whole are looked at first, then all of them around those
+  that show a line. Five minutes of 1080p take six to ten seconds. The other games are only listened to.
+- *Choosing* (`find`). What happens close together is one moment, from the calmer instant before it to
+  the one after it. Kills count the most and those that follow one another are one feat; then how
+  strong and how long the rest is. A moment longer than asked is cut around its best part.
+- *The panel*. The recording as a strip with its moments, the higher the better; how many of the best to
+  take, with one slider; and the list. A click plays a moment in the source viewer, where its in and
+  out points are moved as for any media; the down and up arrows go from one to the next, X takes it or
+  not. Those that are checked go to the timeline one after another, or are kept as parts of the media.
+  What was decided stays when something else is looked for.
+
+Not yet: the kills of other games. A menu with loud music or a video played on the desktop is not told
+from the game.
+
 **Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
 engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
 the effects **before** them in its chain (`plan_upto`, at most two effects of time within each

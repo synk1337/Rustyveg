@@ -325,7 +325,7 @@ fn seconds(s: f64) -> String {
 }
 
 /// Moment of the project, above a paragraph.
-fn moment(t: Time) -> String {
+pub fn clock(t: Time) -> String {
     let s = t.seconds() as i64;
     if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) }
 }
@@ -778,7 +778,7 @@ impl TextPanel {
         let first = self.laid.paragraphs.partition_point(|p| p.1 < view.top());
         for (r, (top, _)) in self.read.paragraphs.iter().zip(&self.laid.paragraphs).skip(first).take_while(|(_, p)| p.0 < view.bottom()) {
             let head = pos2(0.0, *top) + origin;
-            p.text(head + vec2(0.0, HEAD / 2.0), Align2::LEFT_CENTER, moment(self.read.pieces[r.start].start), theme::digits(theme::TINY), theme::FAINT);
+            p.text(head + vec2(0.0, HEAD / 2.0), Align2::LEFT_CENTER, clock(self.read.pieces[r.start].start), theme::digits(theme::TINY), theme::FAINT);
             for i in r.clone() {
                 let (piece, rect) = (&self.read.pieces[i], self.laid.pieces[i].translate(origin));
                 let on = chosen.contains(&i);
@@ -1031,6 +1031,6 @@ mod tests {
         assert_eq!(t.sentence(at("w11.")), (at("w8"), at("w11.")));
         assert_eq!(seconds(0.84), "0.8 s");
         assert_eq!(seconds(200.2), "3 min 20 s");
-        assert_eq!((moment(s(75.4)), moment(s(3700.0))), ("1:15".into(), "1:01:40".into()));
+        assert_eq!((clock(s(75.4)), clock(s(3700.0))), ("1:15".into(), "1:01:40".into()));
     }
 }

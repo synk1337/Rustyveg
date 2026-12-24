@@ -21,6 +21,7 @@ pub mod document;
 pub mod edit;
 pub mod export;
 pub mod facecam;
+pub mod highlights;
 mod lost;
 pub mod model;
 pub mod moves;
