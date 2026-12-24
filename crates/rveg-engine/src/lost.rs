@@ -185,7 +185,7 @@ mod tests {
 
     #[test]
     fn someone_who_turns_away_is_still_followed() {
-        let face = |k: usize| Face { x: 0.3 + 0.012 * k as f32, y: 0.4, w: 0.08, h: 0.2, score: 0.9 };
+        let face = |k: usize| Face::upright(0.3 + 0.012 * k as f32, 0.4, 0.08, 0.2, 0.9);
         let minis: Vec<Mini> = (0..40).map(|k| Mini::new(&picture(k))).collect();
         // Their face is seen from the 10th to the 20th look.
         let blank = |k: usize| Look { frame: 5 * k as i64, faces: if (10..20).contains(&k) { vec![face(k)] } else { vec![] }, action: [0.5, 0.5, 0.0] };

@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::window::Window;
-use crate::{Envelope, Time};
+use crate::{Attach, Envelope, Time};
 
 /// Kind and bounds of a parameter.
 #[derive(Clone, Debug, PartialEq)]
@@ -89,7 +89,14 @@ pub enum ParamValue {
     Color([f32; 4]),
     Choice(u32),
     Text(String),
+    /// Where what it is attached to brings a number for an instant: a point may leave the picture,
+    /// past the bounds of its setting. Made at render time, never in a project.
+    #[serde(skip)]
+    Placed(f32),
 }
+
+/// How far a number may be brought past its bounds ([`ParamValue::Placed`]), in times their width.
+const PAST: f32 = 10.0;
 
 impl From<f32> for ParamValue {
     fn from(v: f32) -> Self {
@@ -170,9 +177,15 @@ impl<'a> Params<'a> {
         };
         let v = match self.values.get(id) {
             Some(ParamValue::Float(env)) => env.value_at(t),
+            Some(ParamValue::Placed(v)) if v.is_finite() => return v.clamp(min - PAST * (max - min), max + PAST * (max - min)),
             _ => default,
         };
         if v.is_finite() { v.clamp(min, max) } else { default }
+    }
+
+    /// Whether the plug-in declares the number `id`.
+    pub fn is_number(&self, id: &str) -> bool {
+        self.specs.iter().any(|s| s.id == id && matches!(s.kind, ParamKind::Float { .. }))
     }
 
     /// Whether the number `id` has keyframes.
@@ -239,6 +252,10 @@ pub struct PluginRef {
     /// frame.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mask: Vec<Window>,
+    /// Video effects: their points attached to a tracked detail of a clip, by the name of the point
+    /// (`center` for the settings `center_x` and `center_y`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub attach: BTreeMap<String, Attach>,
 }
 
 fn enabled_by_default() -> bool {
@@ -251,7 +268,7 @@ fn is_true(v: &bool) -> bool {
 
 impl PluginRef {
     pub fn new(plugin: &str, params: ParamValues) -> Self {
-        PluginRef { plugin: plugin.to_owned(), enabled: true, params, mask: Vec::new() }
+        PluginRef { plugin: plugin.to_owned(), enabled: true, params, mask: Vec::new(), attach: BTreeMap::new() }
     }
 
     /// Instance with all parameters at their default value.

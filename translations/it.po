@@ -93,6 +93,10 @@ msgstr " (interrotta prima della fine)"
 msgid "(constant power between two different sounds; smooth keeps the level across a cut in the same sound)"
 msgstr "(potenza costante tra due suoni diversi; morbida mantiene il livello attraverso un taglio nello stesso suono)"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "(deleted cross)"
+msgstr "(croce eliminata)"
+
 #: crates/rustyveg-cli/src/main.rs
 msgid "--codec expects h264, hevc, av1 or prores"
 msgstr "--codec richiede h264, hevc, av1 o prores"
@@ -227,6 +231,10 @@ msgstr "Pan/Crop, effetti e color grading di una clip: le sue icone in alto a de
 msgid "A copy every"
 msgstr "Una copia ogni"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "A cross is put on it and follows it by itself"
+msgstr "Vi si posa una croce che lo segue da sola"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "A different move for each"
 msgstr "Un movimento diverso per ognuna"
@@ -304,10 +312,6 @@ msgid "A transition on {n} cut"
 msgid_plural "A different transition on each of {n} cuts: once more for another draw"
 msgstr[0] "Una transizione su {n} taglio"
 msgstr[1] "Una transizione diversa su ognuno dei {n} tagli: ripeti per un'altra estrazione"
-
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "A window appears on the picture: place it over a face or an object, then track it. The frame goes with it, whatever its size and its keyframes."
-msgstr "Sull'immagine appare una finestra: posizionatela su un volto o un oggetto, poi tracciatelo. L'inquadratura lo accompagna, qualunque siano la sua dimensione e i suoi fotogrammi chiave."
 
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
@@ -611,14 +615,6 @@ msgstr "Correggi anche"
 msgid "Also select the clips to match (Ctrl+click), then right-click this shot"
 msgstr "Seleziona anche le clip da abbinare (Ctrl+clic), poi fai clic destro su questa inquadratura"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Also track the rotation of the object"
-msgstr "Segui anche la rotazione dell'oggetto"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Also track zoom: the object moves closer or farther away"
-msgstr "Segui anche lo zoom: l'oggetto si avvicina o si allontana"
-
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Alt+D, then: D or V = default layout · 1 to 5 = ready-made layouts · A = mixing · C = color grading"
 msgstr "Alt+D, poi: D o V = layout predefinito · da 1 a 5 = layout pronti · A = mixaggio · C = color grading"
@@ -642,6 +638,10 @@ msgstr "Quantità"
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Amplitude"
 msgstr "Ampiezza"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "An adjustment clip covers the whole picture: its effects can go with an object, in the Effects tab."
+msgstr "Una clip di regolazione copre tutta l'immagine: sono i suoi effetti a poter seguire un oggetto, nella scheda Effetti."
 
 #: crates/rveg-video/src/fx.rs
 msgid "An elegant title"
@@ -716,6 +716,10 @@ msgstr "Durata dell'animazione"
 #: crates/rveg-video/src/transform.rs
 msgid "Animation speed"
 msgstr "Velocità dell'animazione"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Another object…"
+msgstr "Un altro oggetto…"
 
 #: crates/rveg-video/src/repair.rs
 msgid "Another part of the picture"
@@ -858,6 +862,10 @@ msgstr "Al cursore del progetto, spostando ciò che segue (Maiusc+A)"
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the start of the clip"
 msgstr "All’inizio della clip"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Attached: it goes with the object"
+msgstr "Agganciato: va con l'oggetto"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Attack"
@@ -1539,7 +1547,7 @@ msgstr "Scatto fotografico"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "Impossibile abbinare: l'immagine della clip è vuota o trasparente."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Cancel"
 msgstr "Annulla"
 
@@ -1662,6 +1670,10 @@ msgstr "Centro di «{name}»: trascinalo. Doppio clic: torna al centro"
 #: crates/rustyveg-app/src/app.rs
 msgid "Center on cursor"
 msgstr "Centra sul cursore"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Center on the object"
+msgstr "Centra sull'oggetto"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Center the view on the cursor"
@@ -1839,6 +1851,10 @@ msgstr "Clic"
 msgid "Click a color in the preview: three points are placed on its hue; drag the middle one"
 msgstr "Fai clic su un colore nell'anteprima: vengono posizionati tre punti sulla sua tonalità; trascina quello centrale"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click a face or an object of this clip: a cross is put on it and followed by itself. The frame goes with it, whatever its size and its keyframes."
+msgstr "Fai clic su un volto o un oggetto di questa clip: vi viene messa una croce che lo segue da sola. L'inquadratura va con essa, quali che siano le sue dimensioni e i suoi fotogrammi chiave."
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Click a gray or a white in the preview."
 msgstr "Fai clic su un grigio o un bianco nell'anteprima."
@@ -1862,6 +1878,10 @@ msgstr "Clic: lasciare che l’inquadratura scelga da sola"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Click another shade to add to the selection"
 msgstr "Fai clic su un'altra sfumatura da aggiungere alla selezione"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Click it in the preview…"
+msgstr "Fai clic su di esso nell'anteprima…"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Click on someone, or on a place, for the frame to follow in this shot"
@@ -1895,6 +1915,14 @@ msgstr "Fai clic nell'anteprima sul colore da isolare."
 msgid "Click the color to take in the preview."
 msgstr "Fai clic nell'anteprima sul colore da prendere."
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Click the object to follow: a face, a logo, a detail that stands out · Esc: cancel"
+msgstr "Clic sull'oggetto da seguire: un volto, un logo, un dettaglio che risalta · Esc: annulla"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Click the object, on this picture or in the preview."
+msgstr "Fai clic sull'oggetto, in questa immagine o nell'anteprima."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Click the “fx” icon of a video event, or the FX button of a track or of a mixer channel: its effects show here."
 msgstr "Fai clic sull'icona «fx» di un evento video, o sul pulsante FX di una traccia o di un canale del mixer: i suoi effetti appaiono qui."
@@ -1906,6 +1934,10 @@ msgstr "Fai clic per comprimere o espandere"
 #: crates/rustyveg-app/src/masks.rs
 msgid "Click: a corner · Drag: a curve · First point or Enter: done · Backspace: undo the last point · Esc: cancel"
 msgstr "Clic: un angolo · Trascina: una curva · Primo punto o Invio: fine · Backspace: annulla l'ultimo punto · Esc: annulla"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Click: its settings, and its box in the preview"
+msgstr "Clic: le sue impostazioni, e il suo riquadro nell'anteprima"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Click: listen · double-click: place at the cursor · or drag onto the timeline"
@@ -2471,9 +2503,17 @@ msgstr "Ritaglia per rimuovere le bande"
 msgid "Cross"
 msgstr "Croce"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Cross on an object"
+msgstr "Croce su un oggetto"
+
 #: crates/rveg-video/src/looks.rs
 msgid "Cross process"
 msgstr "Cross processing"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Cross {number}"
+msgstr "Croce {number}"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/transition_ui.rs crates/rveg-video/src/transition.rs
 msgid "Crossfade"
@@ -2727,6 +2767,10 @@ msgstr "Elimina\tCanc"
 msgid "Delete all"
 msgstr "Elimina tutto"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Delete cross"
+msgstr "Elimina la croce"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete crossfade"
 msgstr "Elimina dissolvenza incrociata"
@@ -2854,6 +2898,22 @@ msgstr "Profondità"
 #: crates/rveg-video/src/creative.rs
 msgid "Desaturation"
 msgstr "Desaturazione"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Detach"
+msgstr "Sgancia"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Detach from the object"
+msgstr "Sgancia dall'oggetto"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Detach: it stays where it is now"
+msgstr "Sgancia: resta dov'è adesso"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Detached: it stays where it is now"
+msgstr "Sganciato: resta dov'è adesso"
 
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/transition.rs
 msgid "Detail"
@@ -4221,13 +4281,43 @@ msgstr "Messa a fuoco"
 msgid "Folder of sounds"
 msgstr "Cartella di suoni"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/crosses.rs
 msgid "Follow a subject"
 msgstr "Segui un soggetto"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Follow again"
+msgstr "Segui di nuovo"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Follow again from here"
+msgstr "Segui di nuovo da qui"
+
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/layers_ui.rs
+msgid "Follow an object"
+msgstr "Segui un oggetto"
 
 #: crates/rveg-video/src/repair.rs
 msgid "Follow the motion"
 msgstr "Segui il movimento"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Follow what it surrounds"
+msgstr "Segui ciò che circonda"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Followed over {n} frame"
+msgid_plural "Followed over {n} frames"
+msgstr[0] "Seguita per {n} fotogramma"
+msgstr[1] "Seguita per {n} fotogrammi"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Following the object: {share}% · Esc: stop"
+msgstr "Inseguimento dell'oggetto: {share}% · Esc: ferma"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Following the object… (Esc stops)"
+msgstr "Inseguimento dell'oggetto… (Esc ferma)"
 
 #: crates/rveg-video/src/title.rs
 msgid "Font"
@@ -4363,10 +4453,6 @@ msgstr "Da destra a sinistra; un panorama viene percorso da un capo all'altro"
 msgid "From the center"
 msgstr "Dal centro"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "From the cursor to the end, then to the start (Esc stops)"
-msgstr "Dal cursore alla fine, poi all'inizio (Esc interrompe)"
-
 #: crates/rustyveg-app/src/inspector.rs
 msgid "From the cursor, the sound slows down until it stops, its pitch with it"
 msgstr "Dal cursore, il suono rallenta fino a fermarsi, e la sua altezza scende con lui"
@@ -4378,6 +4464,10 @@ msgstr "Dai bordi"
 #: crates/rveg-engine/src/moves.rs
 msgid "From top to bottom; a tall picture is gone down whole"
 msgstr "Dall'alto in basso; un'immagine alta viene percorsa tutta"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "From where it is at the cursor, up to the places where it was put by hand"
+msgstr "Da dov'è al cursore, fino ai punti in cui è stata messa a mano"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
@@ -4612,6 +4702,10 @@ msgstr "Destinazione: {target}"
 #: crates/rveg-video/src/title.rs
 msgid "Goes out"
 msgstr "Uscita"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Goes with"
+msgstr "Va con"
 
 #: crates/rveg-video/src/title.rs
 msgid "Going out duration"
@@ -4927,6 +5021,10 @@ msgstr "Nascondi tutti gli spezzoni"
 msgid "Hide envelope"
 msgstr "Nascondi inviluppo"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Hide it with the object"
+msgstr "Nascondilo con l'oggetto"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Hide the edges"
 msgstr "Nascondi i bordi"
@@ -5050,6 +5148,10 @@ msgstr "Quanto resta aperto l'otturatore mentre l'inquadratura si muove: 0%, nit
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
 msgstr "Quanto resta aperto l'otturatore: 50%, come una cinepresa; 100%, molto forte. Vale per tutti i video, qualunque sia la loro frequenza dei fotogrammi."
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "How much of the object it looks at (part of the height of the picture): larger when it is lost, smaller when what is around moves differently. It is then followed again from the cursor"
+msgstr "Quanto guarda dell'oggetto (parte dell'altezza dell'immagine): più grande se lo perde, più piccolo se ciò che sta intorno si muove diversamente. L'inseguimento riparte poi dal cursore"
 
 #: crates/rveg-video/src/fx.rs
 msgid "How much of the picture stays visible around the shape"
@@ -5355,9 +5457,29 @@ msgstr "Irregolarità"
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr "Isola un colore: tonalità, saturazione, luminanza"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "It goes with an object of another clip: click the object in the preview, it is tracked by itself"
+msgstr "Va con un oggetto di un'altra clip: fai clic sull'oggetto nell'anteprima, viene seguito da solo"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "It goes with an object of the picture: click it in the preview, it is tracked by itself"
+msgstr "Va con un oggetto dell'immagine: fai clic su di esso nell'anteprima, viene seguito da solo"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "It grows as the object comes closer"
+msgstr "Cresce quando l'oggetto si avvicina"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "It has a tracked motion of its own, from {from} to {to}: moving it shifts it on top."
+msgstr "Ha un proprio movimento tracciato, da {from} a {to}: spostarla la sposta in aggiunta."
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "It holds all the others: with them, everything is heard twice"
 msgstr "Contiene tutti gli altri: insieme a loro si sente tutto due volte"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "It is seen all along"
+msgstr "Si vede per tutto il tempo"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
@@ -5371,9 +5493,17 @@ msgstr "Resta in File > Salvataggi automatici"
 msgid "It stays until you remove it ({key}) or make another one. What an edit changes is computed again by itself."
 msgstr "Resta finché non la rimuovi ({key}) o ne crei un’altra. Ciò che una modifica cambia viene ricalcolato da solo."
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "It stays where it is now"
+msgstr "Resta dov'è adesso"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "It takes the speed of its picture, always in sync with it."
 msgstr "Prende la velocità della sua immagine, sempre sincronizzato con essa."
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "It turns with the object"
+msgstr "Ruota con l'oggetto"
 
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
@@ -5390,6 +5520,10 @@ msgstr "Le sue clip riproducono allora questi suoni e nessun altro della registr
 #: crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
 msgstr "I suoi fotogrammi chiave spariscono; mantiene il valore che ha al cursore"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Its middle comes on the cross"
+msgstr "Il suo centro va sulla croce"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Its proxy is being made: {percent}%"
@@ -6533,18 +6667,6 @@ msgstr "Sfocatura di movimento"
 msgid "Motion blur only shows in “Best” quality and in exports."
 msgstr "La sfocatura di movimento appare solo in qualità «Ottima» e nelle esportazioni."
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Motion tracking: on the color grade of a clip."
-msgstr "Tracking del movimento: sul grading di una clip."
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Motion tracking: on the effects of a clip."
-msgstr "Tracking del movimento: sugli effetti di una clip."
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Motion tracking: on the effects that come before the framed picture (drop shadow, stroke)."
-msgstr "Tracking del movimento: sugli effetti prima dell'immagine inquadrata (ombra esterna, contorno)."
-
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Mouse"
 msgstr "Mouse"
@@ -6596,6 +6718,10 @@ msgstr "Sposta punti"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Move title"
 msgstr "Sposta il titolo"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Move tracking cross"
+msgstr "Sposta la croce di inseguimento"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Move transition"
@@ -6713,7 +6839,7 @@ msgstr "I miei suoni"
 msgid "My {place} {n}"
 msgstr "Il mio {place} {n}"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Name"
 msgstr "Nome"
 
@@ -6825,6 +6951,10 @@ msgstr "Marcatore successivo (traccia selezionata: il suo volume / livello)"
 msgid "Next one (Enter)"
 msgstr "Successivo (Invio)"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Next place out of sight"
+msgstr "Prossimo punto fuori vista"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Next room (muffled)"
 msgstr "Stanza accanto (ovattato)"
@@ -6880,6 +7010,10 @@ msgstr "Nessun ritmo chiaro in «{name}»: una voce o un'atmosfera non ne hanno,
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "No clip at the cursor: sample picture"
 msgstr "Nessuna clip al cursore: immagine di esempio"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "No clip shows this object: there is nothing to follow"
+msgstr "Nessuna clip mostra questo oggetto: non c'è nulla da seguire"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "No copy of this project yet"
@@ -7029,6 +7163,10 @@ msgstr "Nessuna traccia sotto per questi eventi"
 msgid "No transition matches “{query}”"
 msgstr "Nessuna transizione corrisponde a «{query}»"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "No video there: click an object of a clip that was filmed or recorded"
+msgstr "Lì non c'è video: fai clic su un oggetto di una clip filmata o registrata"
+
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs
 msgid "Noise"
 msgstr "Rumore"
@@ -7089,6 +7227,10 @@ msgstr "Nessun risultato"
 msgid "Nothing is cut: the picture over itself, enlarged and blurred"
 msgstr "Non si taglia nulla: l’immagine sopra sé stessa, ingrandita e sfocata"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Nothing is followed"
+msgstr "Non si segue nulla"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Nothing is heard in it"
 msgstr "Non si sente nulla"
@@ -7125,10 +7267,6 @@ msgstr "Niente da ripetere"
 msgid "Nothing to split under the cursor"
 msgstr "Niente da dividere sotto il cursore"
 
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Nothing to track in this direction: the cursor is at the edge of the clip."
-msgstr "Niente da seguire in questa direzione: il cursore è al bordo della clip."
-
 #: crates/rustyveg-app/src/app.rs
 msgid "Nothing to undo"
 msgstr "Niente da annullare"
@@ -7164,6 +7302,18 @@ msgstr "CONTORNO"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Object"
 msgstr "Oggetto"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Object followed over {frames} frames ({secs} s), out of sight {n} time. If the cross is off, drag it back onto the object."
+msgid_plural "Object followed over {frames} frames ({secs} s), out of sight {n} times. Where the cross is off, drag it back onto the object."
+msgstr[0] "Oggetto seguito per {frames} fotogrammi ({secs} s), fuori vista {n} volta. Se la croce è fuori posto, trascinala di nuovo sull'oggetto."
+msgstr[1] "Oggetto seguito per {frames} fotogrammi ({secs} s), fuori vista {n} volte. Dove la croce è fuori posto, trascinala di nuovo sull'oggetto."
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Object followed over {n} frame ({secs} s)."
+msgid_plural "Object followed over {n} frames ({secs} s)."
+msgstr[0] "Oggetto seguito per {n} fotogramma ({secs} s)."
+msgstr[1] "Oggetto seguito per {n} fotogrammi ({secs} s)."
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Objects"
@@ -7244,6 +7394,10 @@ msgstr "Foto d'epoca"
 #: crates/rveg-audio/src/presets.rs
 msgid "Old radio"
 msgstr "Vecchia radio"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "On another detail of the same object: the size and the rotation are then those of the line between the two, much steadier than those of a single detail"
+msgstr "Su un altro dettaglio dello stesso oggetto: dimensione e rotazione sono allora quelle della linea fra i due, molto più stabili che con un solo dettaglio"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "On both ends of each selected video clip: its cuts and overlaps, and from or to black where nothing touches it"
@@ -7564,6 +7718,10 @@ msgstr "Oltre 3 minuti: YouTube non lo accetterà come Short."
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Over how long the camera's motion is smoothed: longer is steadier, shorter follows the moves more closely"
 msgstr "Su quanto tempo viene levigato il movimento della videocamera: più lungo è più stabile, più corto segue meglio i movimenti"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Over how long the motion is averaged: longer is steadier, shorter follows more closely"
+msgstr "Su quanto tempo si fa la media del movimento: più lungo è più stabile, più corto segue più da vicino"
 
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Over the clip"
@@ -7939,9 +8097,9 @@ msgstr "Posiziona il cursore all'interno di un evento selezionato"
 msgid "Place the cursor on a cut or in an overlap of two video clips, then double-click the transition"
 msgstr "Posiziona il cursore su un taglio o in una sovrapposizione di due clip video, poi fai doppio clic sulla transizione"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "Place the window over the subject at the cursor, then track it."
-msgstr "Posizionate la finestra sul soggetto al cursore, poi tracciatelo."
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Place the window over a face or an object at the cursor: a cross is put in it, and the window goes with it over the whole clip, with its size and its rotation"
+msgstr "Metti la finestra su un volto o un oggetto al cursore: vi viene messa una croce e la finestra va con essa per tutta la clip, con le sue dimensioni e la sua rotazione"
 
 #: crates/rustyveg-app/src/window_overlay.rs
 msgid "Place window"
@@ -8083,7 +8241,7 @@ msgstr "Ritocco ritratto"
 msgid "Portrait: the largest in the feed of Instagram"
 msgstr "Ritratto: il più grande nel feed di Instagram"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs
 msgid "Position"
 msgstr "Posizione"
 
@@ -8338,6 +8496,14 @@ msgstr "Posiziona il cursore su una clip video (o selezionane una): il suo gradi
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Put the cursor over the clip first: the ramp goes there"
 msgstr "Porta prima il cursore sulla clip: la rampa va lì"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Put the cursor where the clip shows the object"
+msgstr "Metti il cursore dove la clip mostra l'oggetto"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Puts the cursor where the object is next lost: the cross can be dragged back onto it"
+msgstr "Mette il cursore dove l'oggetto si perde la prossima volta: lì la croce può essere rimessa su di esso"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Puts the sound in a room, from a small room to a cathedral."
@@ -8923,6 +9089,10 @@ msgstr "Rimuove il ronzio di rete a 50 o 60 Hz e le sue armoniche."
 msgid "Rename"
 msgstr "Rinomina"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Rename cross"
+msgstr "Rinomina la croce"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Rename layer"
 msgstr "Rinomina livello"
@@ -9275,7 +9445,7 @@ msgstr "Rosato"
 msgid "Rose leak"
 msgstr "Infiltrazione di luce rosa"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Rotation"
 msgstr "Rotazione"
 
@@ -9552,6 +9722,10 @@ msgstr "Cerca nel testo"
 #: crates/rustyveg-app/src/library.rs
 msgid "Search transitions"
 msgstr "Cerca transizioni"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Second cross"
+msgstr "Seconda croce"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Second person"
@@ -9981,9 +10155,13 @@ msgstr "Sirena"
 msgid "Six-pointed star"
 msgstr "Stella a sei punte"
 
-#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Size"
 msgstr "Dimensione"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Size of the cross"
+msgstr "Dimensione della croce"
 
 #: crates/rveg-video/src/enhance.rs
 msgid "Skin smoothing"
@@ -10159,7 +10337,7 @@ msgstr "Rendi fluido il rallentatore"
 msgid "Smooth the speed curve"
 msgstr "Ammorbidisci la curva di velocità"
 
-#: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
 msgid "Smoothing"
 msgstr "Levigatura"
 
@@ -10661,7 +10839,7 @@ msgstr "Adesivo"
 msgid "Sticker text"
 msgstr "Testo adesivo"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/stabilize_ui.rs
+#: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stop"
 msgstr "Stop"
 
@@ -10704,10 +10882,6 @@ msgstr "Stop motion"
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stop the analysis (Esc): the clip stays as it was"
 msgstr "Ferma l'analisi (Esc): la clip resta com'era"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Stop tracking (Esc): frames already tracked are kept"
-msgstr "Interrompi il tracking (Esc): i fotogrammi già elaborati vengono mantenuti"
 
 #: crates/rustyveg-app/src/listening.rs
 msgid "Stop. The download goes on from there next time."
@@ -11081,6 +11255,10 @@ msgstr "L'intera traccia video della clip"
 msgid "The corrected image"
 msgstr "L'immagine corretta"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The cross on the object it follows: it is in the preview, and can be dragged where it drifted"
+msgstr "La croce sull'oggetto che segue: è nell'anteprima, e si trascina dove è andata fuori posto"
+
 #: crates/rustyveg-app/src/window_overlay.rs
 msgid "The curve passes through it without a break"
 msgstr "La curva vi passa senza spezzarsi"
@@ -11361,6 +11539,10 @@ msgstr "La gamma di luce del progetto, per gli schermi che ce l'hanno"
 msgid "The same keyframes, at the same times from the start of the clip"
 msgstr "Gli stessi fotogrammi chiave, agli stessi istanti dall’inizio della clip"
 
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The same motion, as ordinary keyframes to change by hand: it is no longer attached"
+msgstr "Lo stesso movimento, in normali fotogrammi chiave da modificare a mano: non è più agganciato"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The same points, at the same times from the start of the clip"
 msgstr "Gli stessi punti, agli stessi istanti dall’inizio della clip"
@@ -11380,6 +11562,10 @@ msgstr "La stessa cosa in un'altra lingua"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The same, but two people too far apart are shown one above the other"
 msgstr "Lo stesso, ma due persone troppo lontane sono mostrate una sopra l’altra"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The second cross goes on the same clip as the first one"
+msgstr "La seconda croce va sulla stessa clip della prima"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The selected area in color, the rest in gray"
@@ -11459,9 +11645,17 @@ msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] "Il tempo varia: {n} battito, seguito uno per uno."
 msgstr[1] "Il tempo varia: {n} battiti, seguiti uno per uno."
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The title, the picture or the video goes with an object of another clip: click the object in the preview, it is tracked by itself"
+msgstr "Il titolo, l'immagine o il video va con un oggetto di un'altra clip: fai clic sull'oggetto nell'anteprima, viene seguito da solo"
+
 #: crates/rustyveg-app/src/listening.rs
 msgid "The track on which someone speaks. With the microphone apart from the game, the words are understood better."
 msgstr "La traccia su cui qualcuno parla. Con il microfono separato dal gioco, le parole si capiscono meglio."
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The tracked motion is now ordinary keyframes"
+msgstr "Il movimento seguito è ora in normali fotogrammi chiave"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The tracks beneath, or black"
@@ -11528,12 +11722,16 @@ msgid "The width of the camera, of that of the picture"
 msgstr "La larghezza della camera rispetto a quella dell’immagine"
 
 #: crates/rustyveg-app/src/layers_ui.rs
-msgid "The window follows what it surrounds (a face, an object): place it over it at the cursor, then track it forward or backward through the shot"
-msgstr "La finestra segue ciò che circonda (un volto, un oggetto): posizionatela sopra al cursore, poi tracciatelo in avanti o indietro nell'inquadratura"
-
-#: crates/rustyveg-app/src/layers_ui.rs
 msgid "The window goes back to its place, without the tracked motion"
 msgstr "La finestra torna al suo posto, senza il movimento tracciato"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The window goes with a cross put on an object, as titles, pictures and effects do"
+msgstr "La finestra va con una croce messa su un oggetto, come i titoli, le immagini e gli effetti"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The window surrounds no video here: put it around an object of a clip that was filmed or recorded"
+msgstr "Qui la finestra non circonda nessun video: mettila intorno a un oggetto di una clip filmata o registrata"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The windows above, minus this one"
@@ -11546,6 +11744,10 @@ msgstr "Poi fai clic nell'anteprima su qualcosa che dovrebbe essere grigio o bia
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Then click the color to take in the preview, which shows the picture entering this effect meanwhile"
 msgstr "Poi fai clic nell'anteprima sul colore da prendere; nel frattempo mostra l'immagine che entra in questo effetto"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Then click the object in the preview: it is followed by itself. Titles, pictures and effects can be attached to it"
+msgstr "Poi fai clic sull'oggetto nell'anteprima: viene seguito da solo. Vi si possono agganciare titoli, immagini ed effetti"
 
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
@@ -11595,6 +11797,10 @@ msgstr "Questo FFmpeg non sa trascrivere la voce: serve la versione 8 o successi
 msgid "This clip is too short for a transition"
 msgstr "Questa clip è troppo corta per una transizione"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "This clip itself goes with an object of another one"
+msgstr "Questa clip va a sua volta con un oggetto di un'altra"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "This image can't be used as a reference."
 msgstr "Questa immagine non può essere usata come riferimento."
@@ -11610,6 +11816,10 @@ msgstr "Questo progetto resta com’è; la copia viene salvata accanto e aperta"
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "This sound cannot be played: {error}"
 msgstr "Impossibile riprodurre questo suono: {error}"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "This spot is too plain to be followed for sure. Drag the cross onto a detail that stands out: an edge, an eye, a logo."
+msgstr "Questo punto è troppo uniforme per essere seguito con sicurezza. Trascina la croce su un dettaglio che risalta: un bordo, un occhio, un logo."
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track"
@@ -11879,17 +12089,9 @@ msgstr "Effetti traccia (audio)"
 msgid "Track FX (opens the Effects panel)"
 msgstr "Effetti traccia (apre il pannello Effetti)"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Track backward to the start of the clip (Esc stops)"
-msgstr "Tracking all'indietro fino all'inizio della clip (Esc interrompe)"
-
 #: crates/rustyveg-app/src/app.rs
 msgid "Track envelopes (V, P or right-click the header): drag the line = raise / lower; double-click = point;"
 msgstr "Inviluppi di traccia (V, P o clic destro sull'intestazione): trascina la linea = alza / abbassa; doppio clic = punto;"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Track forward to the end of the clip (Esc stops)"
-msgstr "Tracking in avanti fino alla fine della clip (Esc interrompe)"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Track height restored"
@@ -11903,61 +12105,17 @@ msgstr "Livello traccia"
 msgid "Track matte"
 msgstr "Maschera di traccia"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Track one frame backward"
-msgstr "Tracking di un fotogramma all'indietro"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Track one frame forward"
-msgstr "Tracking di un fotogramma in avanti"
-
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "Track the whole clip"
-msgstr "Traccia tutta la clip"
-
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Track volume"
 msgstr "Volume traccia"
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Track window"
-msgstr "Tracking della finestra"
 
 #: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Track {n}"
 msgstr "Traccia {n}"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Tracked from {from} to {to} ({n} frame). It stays adjustable: moving it shifts it on top of the tracking."
-msgid_plural "Tracked from {from} to {to} ({n} frames). It stays adjustable: moving it shifts it on top of the tracking."
-msgstr[0] "Tracking da {from} a {to} ({n} fotogramma). La finestra resta regolabile: spostarla aggiunge uno scostamento al tracking."
-msgstr[1] "Tracking da {from} a {to} ({n} fotogrammi). La finestra resta regolabile: spostarla aggiunge uno scostamento al tracking."
-
-#: crates/rustyveg-app/src/layers_ui.rs
+#: crates/rustyveg-app/src/crosses.rs
 msgid "Tracking"
 msgstr "Tracking"
-
-#: crates/rustyveg-app/src/app.rs
-msgid "Tracking canceled"
-msgstr "Tracking annullato"
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Tracking interrupted: the window no longer exists."
-msgstr "Tracking interrotto: la finestra non esiste più."
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Tracking lost at {time}: the object left the frame, got hidden or changed too much. Put the window back on it and track again."
-msgstr "Tracking perso a {time}: l'oggetto è uscito dall'inquadratura, è stato nascosto o è cambiato troppo. Riposiziona la finestra sull'oggetto e riavvia il tracking."
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Tracking stopped after {n} frame."
-msgid_plural "Tracking stopped after {n} frames."
-msgstr[0] "Tracking interrotto dopo {n} fotogramma."
-msgstr[1] "Tracking interrotto dopo {n} fotogrammi."
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Tracking the window… (Esc stops)"
-msgstr "Tracking della finestra… (Esc interrompe)"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Tracks"
@@ -12105,6 +12263,10 @@ msgstr "Turbolento"
 msgid "Turbulent displace"
 msgstr "Spostamento turbolento"
 
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Turn into keyframes"
+msgstr "Converti in fotogrammi chiave"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Turn off to see the clip without its grade"
 msgstr "Disattiva per vedere la clip senza grading"
@@ -12116,6 +12278,10 @@ msgstr "Ruota l’immagine di 90° in senso orario"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Turn the picture 90° counterclockwise"
 msgstr "Ruota l’immagine di 90° in senso antiorario"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Turn tracking into keyframes"
+msgstr "Converti l'inseguimento in fotogrammi chiave"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
@@ -12637,6 +12803,10 @@ msgstr "Peso"
 msgid "Wet level"
 msgstr "Livello wet"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "What is attached to it stays where it is now"
+msgstr "Ciò che vi è agganciato resta dov'è adesso"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What is heard when the clip is slowed down, sped up, stopped or reversed"
 msgstr "Ciò che si sente quando la clip è rallentata, accelerata, fermata o invertita"
@@ -12644,6 +12814,10 @@ msgstr "Ciò che si sente quando la clip è rallentata, accelerata, fermata o in
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "What is said in the project is written here, and is edited like a text. Put a clip in which someone speaks on the timeline."
 msgstr "Ciò che viene detto nel progetto è scritto qui e si modifica come un testo. Mettete sulla timeline una clip in cui qualcuno parla."
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "What it takes of the motion of the object"
+msgstr "Che cosa prende dal movimento dell'oggetto"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows around the picture, where it does not fill the frame"
@@ -12684,6 +12858,10 @@ msgstr "Quando una clip viene rifilata, i suoi punti di velocità si spostano co
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"
 msgstr "Quando è raggiunto, vengono eliminati i proxy inutilizzati da più tempo"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "When something passes in front of the object, it goes too, and comes back with it"
+msgstr "Quando qualcosa passa davanti all'oggetto, sparisce anche lui, e torna con esso"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "When the beats fall between those you hear"
@@ -12788,16 +12966,6 @@ msgstr "Vento verso l'alto"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Window shape"
 msgstr "Forma della finestra"
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Window tracked over one frame."
-msgstr "Tracking della finestra su un fotogramma."
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Window tracked over {n} frame ({secs} s)."
-msgid_plural "Window tracked over {n} frames ({secs} s)."
-msgstr[0] "Tracking della finestra su {n} fotogramma ({secs} s)."
-msgstr[1] "Tracking della finestra su {n} fotogrammi ({secs} s)."
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Windows"
@@ -13295,6 +13463,12 @@ msgstr "o trascina l'immagine sulla timeline"
 msgid "other language"
 msgstr "altra lingua"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "out of sight in {n}"
+msgid_plural "out of sight in {n}"
+msgstr[0] "fuori vista in {n}"
+msgstr[1] "fuori vista in {n}"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "peak"
 msgstr "picco"
@@ -13348,8 +13522,8 @@ msgid "same as “{name}”"
 msgstr "uguale a “{name}”"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "secondary layers and windows (placed in the preview), window tracking (Esc stops); before / after"
-msgstr "livelli secondari e finestre (posizionate nell'anteprima), tracking delle finestre (Esc interrompe); prima / dopo"
+msgid "secondary layers and windows (placed in the preview), windows that follow an object; before / after"
+msgstr "livelli secondari e finestre (posizionate nell'anteprima), finestre che seguono un oggetto; prima / dopo"
 
 #: crates/rustyveg-app/src/gpu.rs
 msgid "shaders rejected by {name}: {error}"
@@ -13605,12 +13779,6 @@ msgstr "{a} o {b}"
 msgid "{count} values instead of {expected}"
 msgstr "{count} valori invece di {expected}"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "{done} / {n} frame"
-msgid_plural "{done} / {n} frames"
-msgstr[0] "{done} / {n} fotogramma"
-msgstr[1] "{done} / {n} fotogrammi"
-
 #: crates/rustyveg-app/src/export_queue.rs
 msgid "{done} / {total} frame"
 msgid_plural "{done} / {total} frames"
@@ -13749,9 +13917,17 @@ msgstr "{name}, dal nero"
 msgid "{name}, to black"
 msgstr "{name}, verso il nero"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "{name}: drag it back onto the object where it drifted, and only that stretch is followed again. Alt: what is under it. Right-click: more"
+msgstr "{name}: trascinala di nuovo sull'oggetto dove è andata fuori posto, e solo quel tratto viene seguito di nuovo. Alt: ciò che sta sotto. Clic destro: altro"
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "{name}: software rendering, slower than the CPU"
 msgstr "{name}: rendering software, più lento della CPU"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "{name}: the object is out of sight here. Drag it onto the object if it is there"
+msgstr "{name}: qui l'oggetto è fuori vista. Se c'è, trascinala su di esso"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs
 msgid "{name}: {error}"
@@ -13770,6 +13946,12 @@ msgid "{n} clip laid on the beat"
 msgid_plural "{n} clips laid on the beat"
 msgstr[0] "{n} clip disposta a ritmo"
 msgstr[1] "{n} clip disposte a ritmo"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "{n} cross"
+msgid_plural "{n} crosses"
+msgstr[0] "{n} croce"
+msgstr[1] "{n} croci"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "{n} cut on the beat"
@@ -14096,6 +14278,10 @@ msgstr "{picture} · {fps} fps · {size} in {secs} s"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{plugin} (unknown, ignored)"
 msgstr "{plugin} (sconosciuto, ignorato)"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "{point} of “{name}”, attached to an object: drag its ring to put it beside. Double-click: back on the object"
+msgstr "{point} di «{name}», agganciato a un oggetto: trascina l'anello per metterlo accanto. Doppio clic: di nuovo sull'oggetto"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "{point} of “{name}”: drag it. Double-click: back to its place"
@@ -14754,6 +14940,11 @@ msgctxt "ripple editing"
 msgid "Off"
 msgstr "Disattivata"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgctxt "second cross"
+msgid "None"
+msgstr "Nessuna"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgctxt "shape"
 msgid "Original"
@@ -14778,6 +14969,11 @@ msgstr "Automatico"
 msgctxt "sounds"
 msgid "All"
 msgstr "Tutti"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgctxt "tracking"
+msgid "Follows"
+msgstr "Segue"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"

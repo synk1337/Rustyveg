@@ -165,8 +165,6 @@ pub struct State {
     /// last laid out (one or two rows).
     pub fx_keys: crate::keys_view::KeysView<Vec<rveg_core::PluginRef>>,
     pub fx_keys_row: f32,
-    /// Motion tracking of the windows (requests, computation in progress).
-    pub tracking: crate::tracker::Tracking,
     /// Analysis of a clip's camera, for its stabilization.
     pub stabilizing: crate::stabilize_ui::Stabilizing,
     /// The beat of the music, and the speed ramps.
@@ -181,6 +179,8 @@ pub struct State {
     pub reframe: crate::reframe::Reframe,
     /// Drawing masks in the preview.
     pub masks: crate::masks::Masks,
+    /// The crosses put on objects, to follow them.
+    pub crosses: crate::crosses::Crosses,
     /// Keyboard trimming (numpad 7 / 9, [ / ]): the event and its edge (`true`: the start).
     pub trim_edge: Option<(Id, bool)>,
     /// Where the playhead was when that edge was chosen: the preview shows the edge until it leaves.
@@ -276,7 +276,6 @@ impl State {
             fx_keys: Default::default(),
             fx_keys_row: 0.0,
             mask_style: None,
-            tracking: Default::default(),
             stabilizing: Default::default(),
             rhythm: Default::default(),
             own_ramps: Default::default(),
@@ -284,6 +283,7 @@ impl State {
             keys_clip: Default::default(),
             moves: Default::default(),
             masks: Default::default(),
+            crosses: Default::default(),
             reframe: Default::default(),
             trim_edge: None,
             trim_from: None,
@@ -814,7 +814,7 @@ impl App {
     /// selected event), `grade:exposure=1,saturation=1.2` (`layer=sec|ellipse|…`: see
     /// `color_ui::apply_text`),
     /// `pick` (eyedropper), `qpick` (qualifier eyedropper), `clayer:N` (adjusted layer), `cwin:N`
-    /// (adjusted window), `trackfwd`, `trackback`, `trackone` (track that window), `mask`,
+    /// (adjusted window), `wtrack` (it goes with what it surrounds), `mask`,
     /// `matte` (mask view), `curve:N`; transitions: `transitions` (library tab), `tsearch:TEXT`,
     /// `tfav:KEY` (favorite), `split` (the selection at the cursor), `tapply:KEY` (a library tile
     /// at the cursor), `tdefault:KEY` (the default transition), `tadd` (what T does), `tdraw:`, `tpick:`; video FX:
@@ -930,9 +930,7 @@ impl App {
                 }
                 "pczoom" => self.pancrop.keys.capture.1 = v.parse().unwrap_or(1.0),
                 // pcmode:moves (frame, follow, options): what the Pan/Crop panel shows; move:ID, a
-                // camera move on the selected clips; bars, blurred bars for the selected clip;
-                // follow:X,Y,W,H, its frame follows what is there (heights of the picture, from its
-                // center), tracked over the whole clip.
+                // camera move on the selected clips; bars, blurred bars for the selected clip.
                 // pckey:T,X,Y,ZOOM,ANGLE: a keyframe of the selected clip's frame (its center, 0 to 1
                 // of the picture; zoom 1, the whole of it); glide:1, a smooth path.
                 "pcmode" => self.pancrop.set_mode(v),
@@ -946,10 +944,9 @@ impl App {
                     crate::moves_ui::move_selection(&mut self.st, &ids, rveg_engine::moves::camera_move(&format!("move.{v}")).map(crate::moves_ui::Move::Ready));
                 }
                 "msave" | "mgive" | "pccopy" | "pcpaste" => crate::own_moves_ui::automate(&mut self.st, k, v),
-                "bars" | "follow" => {
+                "bars" => {
                     let Some(id) = self.st.selection.first().copied() else { continue };
-                    let v: Vec<f32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
-                    crate::pancrop_ui::automate(&mut self.st, id, &v);
+                    crate::pancrop_ui::automate(&mut self.st, id);
                 }
                 // audiofx: the Audio FX tab; afind:TEXT, its search; afav:ID, a favorite; apreset:ID,
                 // that preset (or effect) applied as a double-click would, its chain shown in the
@@ -1033,11 +1030,11 @@ impl App {
                 "qpick" => self.st.pick = Some(Pick::Qualifier { extend: false }),
                 "clayer" => self.st.color_layer = n,
                 "cwin" => self.st.color_window = Some(n),
-                "trackfwd" | "trackback" | "trackone" => {
-                    // Track the adjusted window of the adjusted layer, on the Color panel's clip.
-                    if let (Some(FxTarget::Event(event)), Some(layer)) = (color_ui::color_target(&self.st), self.st.color_layer.checked_sub(1)) {
-                        let target = crate::tracker::TrackTarget { event, host: crate::tracker::WindowHost::Layer(layer), window: self.st.color_window.unwrap_or(0) };
-                        self.st.tracking.requests.push(crate::tracker::TrackRequest { target, forward: k != "trackback", single: k == "trackone", both: false });
+                // The adjusted window of the adjusted layer goes with what it surrounds.
+                "wtrack" => {
+                    if let (Some(host), Some(layer)) = (color_ui::color_target(&self.st).and_then(crate::crosses::host), self.st.color_layer.checked_sub(1)) {
+                        let window = self.st.color_window.unwrap_or(0);
+                        self.st.crosses.ask(crate::crosses::Request::Surrounded(rveg_engine::attaching::Thing::Window { host, layer, window }));
                     }
                 }
                 "maj" => self.updater.window = true,
@@ -1140,6 +1137,13 @@ impl App {
                         });
                     }
                 }
+                // attach:clip,0.4,0.5 (frame, fx, mask, second, cross, wait): goes with the object there in the
+                // preview.
+                "attach" => {
+                    let (what, at) = v.split_once(',').unwrap_or((v, "0.5,0.5"));
+                    let (x, y) = at.split_once(',').unwrap_or((at, "0.5"));
+                    crate::crosses::automate(&mut self.st, what, [x, y].map(|n| n.parse().unwrap_or(0.5)));
+                }
                 // maskshape:star: a ready shape cuts the selected clip out; maskdraw:pen,X,Y,X,Y… (or
                 // freehand): a shape being drawn on it, with these points (X, Y, and where the
                 // curve leaves), closed if it ends with "done"; maskjoin:subtract: how
@@ -1192,7 +1196,8 @@ impl App {
                 }
                 "fxmask" | "fxtrack" => {
                     // fxmask:ellipse (rectangle, polygon, gradient): a window in the mask of the
-                    // Effects panel's last effect, adjusted in the preview; fxtrack: tracks it forward.
+                    // Effects panel's last effect, adjusted in the preview; fxtrack: it goes with
+                    // what it surrounds.
                     if let Some(target) = crate::inspector::fx_target(&self.st) {
                         let kind = rveg_video::secondary::WindowKind::ALL.into_iter().find(|k| format!("{k:?}").eq_ignore_ascii_case(v));
                         let mut added = None;
@@ -1209,9 +1214,8 @@ impl App {
                         });
                         if let Some((index, window)) = added {
                             self.st.fx_mask = Some((target, index, window));
-                            if let (true, FxTarget::Event(event)) = (k == "fxtrack", target) {
-                                let target = crate::tracker::TrackTarget { event, host: crate::tracker::WindowHost::Fx(index), window };
-                                self.st.tracking.requests.push(crate::tracker::TrackRequest { target, forward: true, single: false, both: false });
+                            if let (true, Some(host)) = (k == "fxtrack", crate::crosses::host(target)) {
+                                self.st.crosses.ask(crate::crosses::Request::Surrounded(rveg_engine::attaching::Thing::Mask { host, fx: index, window }));
                             }
                         }
                     }
@@ -1696,11 +1700,7 @@ impl App {
     }
 
     fn undo(&mut self) {
-        // During tracking, Ctrl+Z stops it and undoes it entirely (and only it).
-        if crate::tracker::cancel(&mut self.st) == Some(false) {
-            self.st.status = tr!("Tracking canceled").into();
-            return;
-        }
+        crate::crosses::cancel(&mut self.st);
         match self.st.doc.undo() {
             Some(l) => self.st.status = tr!("Undone: {action}", action = i18n::tr(&l)),
             None => self.st.status = tr!("Nothing to undo").into(),
@@ -1709,7 +1709,7 @@ impl App {
     }
 
     fn redo(&mut self) {
-        crate::tracker::cancel(&mut self.st);
+        crate::crosses::cancel(&mut self.st);
         match self.st.doc.redo() {
             Some(l) => self.st.status = tr!("Redone: {action}", action = i18n::tr(&l)),
             None => self.st.status = tr!("Nothing to redo").into(),
@@ -2120,12 +2120,13 @@ impl App {
             }
             return self.transport(&mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center))), frame);
         }
-        if let Some(tex) = self.preview.texture(&ctx, frame) {
-            ui.painter().image(tex.id(), img, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+        let shown = self.preview.texture(&ctx, frame).map(|tex| tex.id());
+        if let Some(tex) = shown {
+            ui.painter().image(tex, img, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
         }
         // The selected clip, moved and sized by hand: beneath everything else that takes the mouse.
-        // A shape being drawn has the mouse for itself.
-        let drawing = crate::masks::overlay(ui, &mut self.st, img, area);
+        // A shape being drawn has the mouse for itself, so does the object about to be followed.
+        let drawing = crate::masks::overlay(ui, &mut self.st, img, area) || crate::crosses::pick_overlay(ui, &mut self.st, img, area, shown);
         if !self.playback.is_playing() && self.st.pick.is_none() && !drawing {
             crate::reframe::overlay(ui, &mut self.st, img, area);
         }
@@ -2142,6 +2143,8 @@ impl App {
             if self.dock.is_visible(Tab::Fx) {
                 crate::fx_library::center_overlay(ui, &mut self.st, img);
             }
+            let panels = (self.dock.is_visible(Tab::Fx), self.dock.is_visible(Tab::Color));
+            crate::crosses::overlay(ui, &mut self.st, img, area, shown, panels);
         }
         crate::fx_library::audition_overlay(ui, &self.st, img);
         crate::compositing_ui::hover_overlay(ui, &self.st, img);
@@ -2617,8 +2620,8 @@ impl eframe::App for App {
         // runtime's media, and its tracked frames enter the project).
         self.st.sync_runtime();
         self.st.receive_media(false);
-        crate::tracker::poll(&mut self.st, &ctx);
         crate::stabilize_ui::poll(&mut self.st, &ctx);
+        crate::crosses::poll(&mut self.st, &ctx);
         crate::rhythm::poll(&mut self.st, &ctx);
         self.updater.set_ramps_follow(self.st.ramps_follow);
         crate::sound_library::poll(&mut self.st, &ctx);
@@ -2879,7 +2882,7 @@ const MOUSE_HELP: &[&[&str]] = &[
     &[n_("A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)")],
     &[
         n_("Color: the clip under the cursor (or selected), its track or the output; wheels (Ctrl: fine adjustment), curves, LUT,"),
-        n_("secondary layers and windows (placed in the preview), window tracking (Esc stops); before / after"),
+        n_("secondary layers and windows (placed in the preview), windows that follow an object; before / after"),
     ],
     &[n_("Gallery: “Import image…” for a reference; double-click = compare it in the preview; Match")],
     &[n_("Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)")],
@@ -2930,7 +2933,7 @@ impl App {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
-        if self.st.tracking.busy() || self.st.speech.busy() {
+        if self.st.crosses.busy() || self.st.speech.busy() {
             c.frames = 0;
             return;
         }

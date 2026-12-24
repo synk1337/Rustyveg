@@ -13,8 +13,9 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 
-use rveg_core::{PluginRef, Time};
+use rveg_core::{Attach, PluginRef, Time};
 use rveg_video::color::Grade;
+use rveg_video::pancrop::PanCrop;
 use serde::Serialize;
 
 use crate::model::{Id, MediaSource, Project, ProjectSettings, VideoEvent, VideoTrack};
@@ -47,7 +48,8 @@ impl Printer<'_> {
     /// Print of a color grade; the file of its LUT counts with its date.
     fn grade(&mut self, g: Option<&Grade>) -> u64 {
         let Some(g) = g.filter(|g| g.enabled) else { return 0 };
-        let grade = self.of(g);
+        let attached = g.layers.iter().flat_map(|l| &l.windows).filter_map(|w| w.attach.as_ref());
+        let grade = attached.fold(self.of(g), |all, a| mix(all, self.attached(a, 0)));
         let Some(lut) = &g.lut else { return grade };
         let rt = self.rt;
         let file = *self.luts.entry(rt.resolve(std::path::Path::new(&lut.path))).or_insert_with_key(|p| hash(&std::fs::metadata(p).and_then(|m| m.modified()).ok()));
@@ -56,7 +58,41 @@ impl Printer<'_> {
 
     /// Print of an effect chain (0: none that shows).
     fn chain(&mut self, chain: &[PluginRef]) -> u64 {
-        chain.iter().filter(|r| r.enabled).fold(0, |all, r| mix(all, self.of(r)))
+        chain.iter().filter(|r| r.enabled).fold(0, |all, r| {
+            let print = self.of(r);
+            let attached = r.attach.values().chain(r.mask.iter().filter_map(|w| w.attach.as_ref()));
+            mix(all, attached.fold(print, |all, a| mix(all, self.attached(a, 0))))
+        })
+    }
+
+    /// Print of a Pan/Crop, with the cross its frame goes with.
+    fn frame(&mut self, pc: Option<&PanCrop>) -> u64 {
+        let print = self.of(&pc);
+        let cross = pc.and_then(|pc| pc.follow.as_ref()?.window.attach.as_ref());
+        cross.map_or(print, |a| mix(print, self.crosses(a)))
+    }
+
+    fn crosses(&mut self, a: &Attach) -> u64 {
+        let project = self.project;
+        let crosses = project.media_item(a.media).map_or(&[][..], |m| &m.crosses).iter().filter(|c| a.holds(a.media, c.id));
+        crosses.fold(self.of(a), |all, c| mix(all, self.of(c)))
+    }
+
+    /// Print of what moves the thing attached by `a`: the crosses of the media, and every clip that
+    /// may show it.
+    fn attached(&mut self, a: &Attach, depth: u32) -> u64 {
+        let project = self.project;
+        let mut print = self.crosses(a);
+        for (n, track) in project.video_tracks.iter().enumerate() {
+            for e in track.events.iter().filter(|e| e.media == a.media) {
+                let place = self.of(&(n, e.id, e.start, e.length, &e.stabilize, &e.attach));
+                print = mix(mix(mix(print, place), self.frame(e.pan_crop.as_ref())), self.of(&(e.take_offset, e.playback_rate, &e.velocity, e.loop_media, e.resample)));
+                if let Some(next) = e.attach.as_ref().filter(|_| depth < 3) {
+                    print = mix(print, self.attached(next, depth + 1));
+                }
+            }
+        }
+        print
     }
 
     fn transition(&mut self, r: Option<&PluginRef>) -> u64 {
@@ -116,6 +152,7 @@ impl Printer<'_> {
             resample,
             fx,
             pan_crop,
+            attach,
             fade_in: _,
             fade_out: _,
             fade_in_transition: _,
@@ -130,7 +167,9 @@ impl Printer<'_> {
         } = e;
         let named = if self.q.mask_view.is_some() { id.0 } else { 0 };
         let time = self.of(&(start, take_offset, playback_rate, velocity, loop_media, resample));
-        let picture = self.of(&(pan_crop, stabilize, opacity, blend));
+        let picture = self.of(&(stabilize, opacity, blend));
+        let picture = mix(picture, self.frame(pan_crop.as_ref()));
+        let picture = attach.as_ref().map_or(picture, |a| mix(picture, self.attached(a, 0)));
         let fx = self.chain(fx);
         // The effects know where the clip ends.
         let length = if fx == 0 { 0 } else { length.0 as u64 };

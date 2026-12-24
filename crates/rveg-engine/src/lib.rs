@@ -11,8 +11,11 @@
 //!       ─▶ track FX ─▶ opacity + blend mode ─▶ compositing ─▶ output FX
 //! ```
 
+pub mod attached;
+pub mod attaching;
 pub mod beats;
 pub mod by_text;
+pub mod cross;
 pub mod demo;
 pub mod document;
 pub mod edit;
@@ -50,4 +53,4 @@ pub use render_audio::{AudioRenderer, Levels, render_audio};
 pub use render_video::{Copies, FlowKey, GradeSlot, Node, Quality, Reading, cached_flow, forget_flows, event_graded, event_source, framed_from, grade_op, is_matte, match_event, output_size, plan_at, plan_frame, reading, render_at, render_beneath, render_event, render_frame, render_frames, render_frames_with, run};
 pub use runtime::Runtime;
 pub use speech::Transcript;
-pub use track::{TrackEnd, analyze_camera, event_frames, track_window};
+pub use track::{analyze_camera, event_frames};

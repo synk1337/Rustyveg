@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use rveg_core::{ParamValues, Params, PluginRef, Time};
+use rveg_core::{ParamValues, Params, PluginInfo, PluginRef, Time};
 use rveg_core::window::{MaskOp, Motion};
 use rveg_video::color::{ColorSpace, Grade, GradeOp, Hdr, Lut};
 use rveg_video::matching::{ColorStats, Matched, SAMPLE, match_shot, reduce};
@@ -27,6 +27,7 @@ use rveg_video::optics::{to_display, to_linear};
 use rveg_video::transition::{CROSSFADE_ID, TransitionFx, interpolate, interpolate_along};
 use rveg_video::{CropRect, Frame, FxContext, Picture, Planes, Rgba, VideoFx, VideoSource};
 
+use crate::attached::{Scene, Space};
 use crate::model::{BlendMode, Id, Matte, MatteKind, Project, ProjectSettings, Resample, VideoEvent, VideoTrack};
 use rveg_video::blend;
 use rveg_video::time::{EchoMode, Temporal};
@@ -243,7 +244,7 @@ pub fn event_source(rt: &Runtime, e: &VideoEvent, t: Time, max: u32) -> (Frame, 
 
 /// The stabilization of an event at local time `local`: where each pixel of its source frame
 /// reads (`None`: not stabilized).
-fn stabilization(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Option<Motion> {
+pub(crate) fn stabilization(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Option<Motion> {
     let s = e.stabilize.as_ref().filter(|s| s.active())?;
     let pos = source_position(src, e, local);
     let pos = match e.resample {
@@ -363,9 +364,25 @@ impl<'a> Ctx<'a> {
             Some(pc) => pc.frame.keys().iter().map(|k| scale(&k.value, pc.fit())).fold((0.0, 0.0), |a: (f64, f64), b| (a.0.max(b.0.abs()), a.1.max(b.1.abs()))),
             None => scale(&CropRect::fit(sw, sh, s.width as f64 / s.height as f64), Fit::KEEP),
         };
+        // A clip that grows with what it is attached to, at its full size.
+        if e.attach.as_ref().is_some_and(|a| a.size) {
+            return (sw, sh);
+        }
         // A hair less: a source framed from edge to edge falls a rounding away.
         let needed = |source: u32, k: f64| (f64::from(source) * k * 0.999).ceil() as u32;
         src.read_size((needed(sw, kx), needed(sh, ky)))
+    }
+
+    /// Where what is attached to a cross goes, at this instant of the shutter.
+    fn scene(&self) -> Scene<'a> {
+        Scene { project: self.project, rt: self.rt, shutter: self.shutter }
+    }
+
+    /// The operations of color grade `g` at `local`, for its owner (`t` in the project), its windows
+    /// where what they are attached to brings them.
+    fn grade(&self, g: &Grade, space: Space, t: Time, local: Time, detected: ColorSpace) -> GradeOp {
+        let placed = self.scene().grade(g, space, t);
+        grade_op(self.rt, placed.as_ref().unwrap_or(g), local, detected, self.project.settings.hdr.as_ref())
     }
 
         /// Mask view requested for this color grade.
@@ -377,15 +394,32 @@ impl<'a> Ctx<'a> {
         FxContext { time, scale, frame_rate: self.project.settings.frame_rate, length: None }
     }
 
-        /// Adds an effect chain; disabled or unknown effects, and those mixed at 0 %, are ignored.
-    fn chain(&self, chain: &[PluginRef], mut node: Node, ctx: FxContext) -> Node {
+        /// Adds an effect chain (of a track, or of the output); disabled or unknown effects, and
+        /// those mixed at 0 %, are ignored.
+    fn chain(&self, chain: &[PluginRef], space: Space, mut node: Node, ctx: FxContext) -> Node {
         for r in chain.iter().filter(|r| r.enabled) {
-            let mix = rveg_video::fx::mix_at(&r.params, ctx.time);
-            if let Some(fx) = self.rt.registry.video_fx(&r.plugin).filter(|_| mix > 0.0) {
-                node = Node::Fx { input: node.boxed(), fx: fx.clone(), params: r.params.clone(), ctx, mix, mask: MaskOp::new(&r.mask, ctx.time) };
+            let Some(fx) = self.rt.registry.video_fx(&r.plugin) else { continue };
+            let (params, mix) = self.settings(fx.info(), r, space, ctx.time, ctx.time);
+            if mix > 0.0 {
+                node = Node::Fx { input: node.boxed(), fx: fx.clone(), params, ctx, mix, mask: self.mask(r, space, ctx.time, ctx.time) };
             }
         }
         node
+    }
+
+    /// The settings of effect `r` at project time `t` (`local`, for its owner) and its mix, once its
+    /// points are where what they are attached to brings them.
+    fn settings(&self, info: &PluginInfo, r: &PluginRef, space: Space, t: Time, local: Time) -> (ParamValues, f32) {
+        let mix = rveg_video::fx::mix_at(&r.params, local);
+        match self.scene().params(info, r, space, t, local) {
+            Some((params, shows)) => (params, mix * shows),
+            None => (r.params.clone(), mix),
+        }
+    }
+
+    fn mask(&self, r: &PluginRef, space: Space, t: Time, local: Time) -> Option<MaskOp> {
+        let placed = self.scene().windows(&r.mask, space, t);
+        MaskOp::new(placed.as_ref().unwrap_or(&r.mask), local)
     }
 }
 
@@ -427,9 +461,9 @@ fn plan_frame_with(project: &Project, rt: &Runtime, index: i64, q: Quality, read
 
 /// The shutter of the project's motion blur, at one of the instants averaged while it is open.
 #[derive(Copy, Clone, Debug)]
-struct Shutter {
+pub(crate) struct Shutter {
     /// Time since it opened.
-    since: Time,
+    pub(crate) since: Time,
     /// Time to the next instant (or to its closing): what moves leaves its trail over it.
     gap: Time,
 }
@@ -444,18 +478,23 @@ const INSTANTS: u32 = 16;
 /// picture meanwhile, or when a clip goes through several frames of its media, one for each.
 fn instants(project: &Project, rt: &Runtime, t: Time, open: Time, size: (u32, u32)) -> u32 {
     // An effect whose computation is not the same halfway through moves something.
-    let moves = |chain: &[PluginRef], time: Time, length: Option<Time>| {
+    let moves = |chain: &[PluginRef], space: Space, time: Time, length: Option<Time>| {
         chain.iter().filter(|r| r.enabled).any(|r| {
             let Some(fx) = rt.registry.video_fx(&r.plugin) else { return false };
-            let kernel = |time: Time| fx.kernel(&Params::new(fx.info().params, &r.params), &FxContext { time, scale: 1.0, frame_rate: project.settings.frame_rate, length }, size.0, size.1);
-            kernel(time) != kernel(time + open.scale(0.5))
+            let kernel = |since: Time| {
+                let time = time + since;
+                let scene = Scene { project, rt, shutter: Some(Shutter { since, gap: open }) };
+                let placed = scene.params(fx.info(), r, space, t + since, time).map(|p| p.0);
+                fx.kernel(&Params::new(fx.info().params, placed.as_ref().unwrap_or(&r.params)), &FxContext { time, scale: 1.0, frame_rate: project.settings.frame_rate, length }, size.0, size.1)
+            };
+            kernel(Time::ZERO) != kernel(open.scale(0.5))
         })
     };
     let transition = |r: Option<&PluginRef>| r.is_some_and(|r| r.enabled && r.plugin != CROSSFADE_ID);
     let solo = project.video_tracks.iter().any(|t| t.solo);
     let mut crossed = 1.0f64;
-    let mut moving = moves(&project.video_output_fx, t, Some(project.duration()));
-    for track in project.video_tracks.iter().filter(|tr| tr.plays(solo)) {
+    let mut moving = moves(&project.video_output_fx, Space::Frame(None), t, Some(project.duration()));
+    for (n, track) in project.video_tracks.iter().enumerate().filter(|(_, tr)| tr.plays(solo)) {
         let mut before = false;
         for e in track.events.iter().filter(|e| e.start <= t && t < e.end()) {
             let local = t - e.start;
@@ -463,13 +502,15 @@ fn instants(project: &Project, rt: &Runtime, t: Time, open: Time, size: (u32, u3
                 let (fade, into) = if fade_in { (e.fade_in, local) } else { (e.fade_out, e.end() - t) };
                 into < fade.length && transition(e.fade_transition(fade_in))
             };
-            moving = moving || moves(&e.fx, local, Some(e.length)) || (before && transition(e.transition.as_ref())) || fading(true) || fading(false);
+            let framed = framed_from(rt, &e.fx);
+            let own = || moves(&e.fx[..framed], Space::Picture(e), local, Some(e.length)) || moves(&e.fx[framed..], Space::Clip(e), local, Some(e.length));
+            moving = moving || own() || (before && transition(e.transition.as_ref())) || fading(true) || fading(false);
             before = true;
             if let Some((_, _, rate)) = rt.video_format(e.media).filter(|_| !rt.is_still(e.media)) {
                 crossed = crossed.max((e.source_seconds((local + open).min(e.length)) - e.source_seconds(local)).abs() * rate.fps());
             }
         }
-        moving = moving || (before && moves(&track.fx, t, None));
+        moving = moving || (before && moves(&track.fx, Space::Frame(Some(n)), t, None));
     }
     // A hair less: a whole number of frames falls a rounding away.
     if moving { INSTANTS } else { ((crossed - 1e-3).ceil() as u32).clamp(1, INSTANTS) }
@@ -551,13 +592,12 @@ fn plan_instant(project: &Project, rt: &Runtime, t: Time, q: Quality, shutter: O
         return Node::Split { before: before.boxed(), after: after.boxed(), x };
     }
     let c = Ctx { mask_view: q.mask_view.filter(|_| q.grades), shutter, reading, ..Ctx::new(project, rt, q) };
-    let hdr = project.settings.hdr.as_ref();
     let mut out = plan_stack(&c, &project.video_tracks, t);
     if let Some(g) = project.video_output_grade.as_ref().filter(|g| g.enabled && c.grades) {
-        out = graded(out, grade_op(rt, g, t, ColorSpace::Rec709, hdr), c.view(GradeSlot::Output));
+        out = graded(out, c.grade(g, Space::Frame(None), t, t, ColorSpace::Rec709), c.view(GradeSlot::Output));
     }
     // The output's exit animation ends with the project.
-    c.chain(&project.video_output_fx, out, FxContext { length: Some(project.duration()), ..c.fx(t, c.scale) })
+    c.chain(&project.video_output_fx, Space::Frame(None), out, FxContext { length: Some(project.duration()), ..c.fx(t, c.scale) })
 }
 
 /// `tracks` composited at time `t`, from the bottom one to the top one, over black.
@@ -589,10 +629,11 @@ fn plan_stack(c: &Ctx, tracks: &[VideoTrack], t: Time) -> Node {
 /// Picture of a track at time `t`, its grade and effects included (`None`: nothing there).
 fn plan_layer(c: &Ctx, track: &VideoTrack, t: Time) -> Option<Node> {
     let mut layer = plan_track(c, track, t)?;
+    let space = Space::Frame(c.project.video_tracks.iter().position(|x| x.id == track.id));
     if let Some(g) = track.grade.as_ref().filter(|g| g.enabled && c.grades) {
-        layer = graded(layer, grade_op(c.rt, g, t, ColorSpace::Rec709, c.project.settings.hdr.as_ref()), c.view(GradeSlot::Track(track.id)));
+        layer = graded(layer, c.grade(g, space, t, t, ColorSpace::Rec709), c.view(GradeSlot::Track(track.id)));
     }
-    Some(c.chain(&track.fx, layer, c.fx(t, c.scale)))
+    Some(c.chain(&track.fx, space, layer, c.fx(t, c.scale)))
 }
 
 /// Whether track `id` is the matte of another track (then it is not shown itself).
@@ -859,7 +900,8 @@ pub(crate) fn size_within((w, h): (u32, u32), max: u32) -> (u32, u32) {
 /// event FX that work on the framed picture (drop shadow, stroke…) and those after them; then its
 /// opacity and blend mode.
 fn plan_event(c: &Ctx, e: &VideoEvent, t: Time) -> Node {
-    composited(e, plan_upto(c, e, t, e.fx.len(), 0), t - e.start)
+    let shows = e.attach.as_ref().map_or(1.0, |a| c.scene().presence(a, Space::Whole(e), t));
+    composited(e, plan_upto(c, e, t, e.fx.len(), 0), t - e.start, shows)
 }
 
 /// Effects of time within effects of time, at most: beyond, they are ignored.
@@ -876,22 +918,34 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
     let place = |node: Node| {
         let s = &c.project.settings;
         // An adjustment clip without Pan/Crop is already the frame beneath.
-        if c.project.is_adjustment(e.media) && e.pan_crop.is_none() {
-            return node;
-        }
+        let Some((still, fit)) = c.scene().framed(e, t) else { return node };
         let (src, out) = ((sw, sh), (s.width, s.height));
-        let Some(pc) = &e.pan_crop else {
-            let rect = CropRect::fit(sw, sh, s.width as f64 / s.height as f64).scaled(k);
-            return Node::Place { input: node.boxed(), rect, trail: None, bars: None, fit: Fit::KEEP, width: c.width, height: c.height };
+        let rect = c.scene().carry(e, t, still, fit, 0);
+        let pc = e.pan_crop.as_ref();
+        let own_blur = pc.map_or(0.0, |pc| pc.motion_blur);
+        // The project's shutter blurs what goes with something; the clip's own, its Pan/Crop too.
+        let open = match c.shutter {
+            Some(s) if own_blur > 0.0 || e.attach.is_some() => Some(s.gap),
+            None if own_blur > 0.0 => Some(s.frame_rate.frame_duration().scale(own_blur.min(1.0) as f64)),
+            _ => None,
         };
-        let (rect, fit) = (pc.rect_at(local, src, out), pc.fit());
-        let trail = (pc.motion_blur > 0.0)
-            .then(|| c.shutter.map_or_else(|| s.frame_rate.frame_duration().scale(pc.motion_blur.min(1.0) as f64), |s| s.gap))
-            .and_then(|open| pc.trail(local, open, src, (c.width, c.height)));
+        let trail = open.and_then(|open| {
+            let framed = pc.filter(|_| own_blur > 0.0).and_then(|pc| c.scene().solved(e, pc, local).trail(local, open, src, (c.width, c.height)));
+            if e.attach.is_none() {
+                return framed;
+            }
+            let since = c.shutter.map_or(Time::ZERO, |s| s.since);
+            let scene = |more: Time| Scene { shutter: Some(Shutter { since: since + more, gap: open }), ..c.scene() };
+            let from = scene(Time::ZERO).carry(e, t, still, fit, 0);
+            let mut to = scene(open).carry(e, t + open, framed.map_or(still, |(to, _)| to), fit, 0);
+            // From where it is drawn, the short way round.
+            to.rotation = rect.rotation + (to.rotation - from.rotation + 180.0).rem_euclid(360.0) - 180.0;
+            (to.center_x, to.center_y) = (to.center_x + rect.center_x - from.center_x, to.center_y + rect.center_y - from.center_y);
+            rveg_video::positions(&rect, &to, fit, (c.width, c.height)).map(|n| (to, n))
+        });
         // Bars that do not show are not computed.
         let covers = |r: &CropRect| Placing::new(r, fit, s.width as f64, s.height as f64).covers(src);
-        let hidden = covers(&rect) && trail.as_ref().is_none_or(|(to, _)| covers(to));
-        let bars = (!hidden && !pc.bars.is_empty()).then(|| (pc.bars, pc.behind(src, out).scaled(k)));
+        let bars = pc.filter(|pc| !pc.bars.is_empty() && !(covers(&rect) && trail.as_ref().is_none_or(|(to, _)| covers(to)))).map(|pc| (pc.bars, pc.behind(src, out).scaled(k)));
         let trail = trail.map(|(to, n)| (to.scaled(k), n));
         Node::Place { input: node.boxed(), rect: rect.scaled(k), trail, bars, fit, width: c.width, height: c.height }
     };
@@ -902,10 +956,14 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
             placed = true;
         }
         let ctx = FxContext { length: Some(e.length), ..c.fx(local, if placed { c.scale } else { k as f32 }) };
-        let mix = rveg_video::fx::mix_at(&r.params, ctx.time);
-        let Some(fx) = c.rt.registry.video_fx(&r.plugin).filter(|_| r.enabled && mix > 0.0) else { continue };
-        let mask = MaskOp::new(&r.mask, ctx.time);
-        let temporal = if depth < TIME_DEPTH { fx.temporal(&Params::new(fx.info().params, &r.params), &ctx) } else { None };
+        let Some(fx) = c.rt.registry.video_fx(&r.plugin).filter(|_| r.enabled) else { continue };
+        let space = if placed { Space::Clip(e) } else { Space::Picture(e) };
+        let (params, mix) = c.settings(fx.info(), r, space, t, local);
+        if mix <= 0.0 {
+            continue;
+        }
+        let mask = c.mask(r, space, t, local);
+        let temporal = if depth < TIME_DEPTH { fx.temporal(&Params::new(fx.info().params, &params), &ctx) } else { None };
         node = match temporal {
             Some(tm) => {
                 // The result, whether the picture received was taken for it, whether the mix is
@@ -958,7 +1016,7 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
                     Node::Mixed { before: before.boxed(), after: result.boxed(), mix, mask }
                 }
             }
-            None => Node::Fx { input: node.boxed(), fx: fx.clone(), params: r.params.clone(), ctx, mix, mask },
+            None => Node::Fx { input: node.boxed(), fx: fx.clone(), params, ctx, mix, mask },
         };
     }
     // The first framed effect may be one of time (motion blur): what it reads is placed too.
@@ -978,7 +1036,7 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
         // What lies beneath, already at the output's size; graded like a source.
         let mut node = Node::Backdrop { width: c.width, height: c.height };
         if let Some(g) = e.grade.as_ref().filter(|g| g.enabled && c.grades) {
-            node = graded(node, grade_op(c.rt, g, local, ColorSpace::Rec709, hdr), c.view(GradeSlot::Event(e.id)));
+            node = graded(node, c.grade(g, Space::Picture(e), e.start + local, local, ColorSpace::Rec709), c.view(GradeSlot::Event(e.id)));
         }
         return (node, (s.width, s.height), c.width as f64 / s.width.max(1) as f64);
     }
@@ -1044,7 +1102,7 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
     // brought down to the display: that is its interpretation, not a correction.
     let detected = src.color_space();
     let op = match e.grade.as_ref().filter(|g| g.enabled) {
-        Some(g) if c.grades => Some(grade_op(c.rt, g, local, detected, hdr)),
+        Some(g) if c.grades => Some(c.grade(g, Space::Picture(e), e.start + local, local, detected)),
         Some(g) => Some(grade_op(c.rt, &g.input_only(), local, detected, hdr)),
         None if detected != ColorSpace::Rec709 => Some(grade_op(c.rt, &Grade::default(), local, detected, hdr)),
         None => None,
@@ -1060,8 +1118,8 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
 }
 
 /// An event's opacity, then its blend mode, after its effects.
-fn composited(e: &VideoEvent, mut node: Node, local: Time) -> Node {
-    let opacity = e.opacity.value_at(local).clamp(0.0, 1.0);
+fn composited(e: &VideoEvent, mut node: Node, local: Time, shows: f32) -> Node {
+    let opacity = e.opacity.value_at(local).clamp(0.0, 1.0) * shows;
     if opacity < 1.0 {
         node = Node::Gain { input: node.boxed(), gain: opacity };
     }
@@ -1078,7 +1136,7 @@ pub fn framed_from(rt: &Runtime, chain: &[PluginRef]) -> usize {
 }
 
 /// Position (in source frames) reached at local time `local`, that a loop does not bring back.
-fn source_run(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> f64 {
+pub(crate) fn source_run(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> f64 {
     let secs = e.source_seconds(local);
     let secs = match src.duration() {
         Some(d) if !e.loop_media => secs.clamp(0.0, d.seconds()),

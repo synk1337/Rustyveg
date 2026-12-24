@@ -4,8 +4,9 @@
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2, pos2, vec2};
 use rveg_core::i18n::n_;
 use rveg_core::path::Path;
-use rveg_core::window::{Window, WindowKind, WindowOp, WindowShape};
-use rveg_core::{Time, tr, trn};
+use rveg_core::window::{Motion, Window, WindowKind, WindowOp, WindowShape};
+use rveg_core::{Envelope, Time, tr, trn};
+use rveg_engine::attached::Scene;
 use rveg_engine::edit;
 use rveg_video::CropRect;
 
@@ -13,6 +14,7 @@ use crate::app::{FxTarget, State};
 use crate::color_ui::{color_target, grade_of, local_time, slot};
 use crate::inspector::{half_frame, set_at};
 use crate::layers_ui::selected_window;
+use crate::masks::Goal;
 use crate::theme;
 
 const WINDOW_LINE: Color32 = Color32::from_rgb(235, 235, 240);
@@ -35,6 +37,12 @@ impl Map {
     /// An upright picture whose center is at `o` and which is `height` tall on screen.
     pub(crate) fn upright(o: Pos2, height: f32) -> Map {
         Map { o, a: vec2(height, 0.0), b: vec2(0.0, height) }
+    }
+
+    /// The map that does what `f` does, which keeps lines straight.
+    pub(crate) fn through(f: impl Fn([f32; 2]) -> Pos2) -> Map {
+        let o = f([0.0, 0.0]);
+        Map { o, a: f([1.0, 0.0]) - o, b: f([0.0, 1.0]) - o }
     }
 
     pub(crate) fn screen(&self, p: [f32; 2]) -> Pos2 {
@@ -71,10 +79,9 @@ pub(crate) fn frame_map_in(st: &State, target: FxTarget, img: Rect, source: bool
             let (sw, sh) = st.rt.video(e.media).size();
             let (sw, sh) = (sw as f64, sh as f64);
             let local = local_time(st, target);
-            let (rect, fit) = match &e.pan_crop {
-                Some(pc) => (pc.rect_at(local, (sw as u32, sh as u32), (p.settings.width, p.settings.height)), pc.fit()),
-                None => (CropRect::fit(sw as u32, sh as u32, w / h), rveg_video::Fit::KEEP),
-            };
+            // Where it is on screen, with the object it is attached to.
+            let placed = Scene::new(p, &st.rt).placed(e, e.start + local);
+            let (rect, fit) = placed.unwrap_or_else(|| (CropRect::fit(sw as u32, sh as u32, w / h), rveg_video::Fit::KEEP));
             let (sx, sy) = fit.scales(&rect, w, h);
             let (sin, cos) = rect.rotation.to_radians().sin_cos();
             Box::new(move |u, v| {
@@ -378,8 +385,10 @@ pub fn layer_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) -
     let t = local_time(st, target);
     let tol = half_frame(st.doc.project.settings.frame_rate);
     let mut sel = selected_window(st, l.windows.len());
+    let own = carry(st, Goal::Layer(target, layer), &mut l.windows);
     let step = windows_overlay(ui, &map, &mut l.windows, &mut sel, &mut st.masks.points, t, tol, area, egui::Id::unique(("layer windows", target, layer)));
     st.color_window = sel;
+    put_back(&mut l.windows, own);
     if let Some(step) = step
         && let Some(s) = slot(&mut st.doc.project, target)
     {
@@ -405,13 +414,35 @@ pub fn mask_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
     let t = local_time(st, target);
     let tol = half_frame(st.doc.project.settings.frame_rate);
     let mut sel = Some(window.min(fx.mask.len() - 1));
+    let own = carry(st, Goal::Effect(target, index), &mut fx.mask);
     let step = windows_overlay(ui, &map, &mut fx.mask, &mut sel, &mut st.masks.points, t, tol, area, mask_id(target, index));
     st.fx_mask = Some((target, index, sel.unwrap_or(0)));
+    put_back(&mut fx.mask, own);
     if let Some(step) = step
         && let Some(c) = crate::fx_library::chain_of_mut(&mut st.doc.project, target)
     {
         *c = chain;
         st.live(step);
+    }
+}
+
+/// The windows of `goal` attached to an object, where it brings them at the cursor. Returns their
+/// own tracking, for [`put_back`].
+pub(crate) fn carry(st: &State, goal: Goal, windows: &mut [Window]) -> Vec<(usize, Option<Envelope<Motion>>)> {
+    let mut own = Vec::new();
+    for (i, w) in windows.iter_mut().enumerate().filter(|(_, w)| w.attach.is_some()) {
+        if let Some(thing) = crate::crosses::window(goal, i) {
+            own.push((i, w.track.replace(Envelope::constant(thing.motion(&st.doc.project, &st.rt, st.cursor)))));
+        }
+    }
+    own
+}
+
+pub(crate) fn put_back(windows: &mut [Window], own: Vec<(usize, Option<Envelope<Motion>>)>) {
+    for (i, track) in own {
+        if let Some(w) = windows.get_mut(i) {
+            w.track = track;
+        }
     }
 }
 

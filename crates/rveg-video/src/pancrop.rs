@@ -345,8 +345,7 @@ impl PanCrop {
             return None;
         }
         let (a, b) = (self.rect_at(t, src, out), self.rect_at(t + open, src, out));
-        let n = (path(&a, &b, self.fit(), out) / 1.5).ceil();
-        (n > 1.0).then_some((b, n.min(MOST_POSITIONS as f64) as u32))
+        positions(&a, &b, self.fit(), out).map(|n| (b, n))
     }
 
     /// The frame that covers the whole output with the picture, for blurred [`Bars`]: upright or
@@ -354,6 +353,40 @@ impl PanCrop {
     pub fn behind(&self, src: (u32, u32), out: (u32, u32)) -> CropRect {
         let turn = (self.frame.keys()[0].value.rotation / 90.0).round() * 90.0;
         CropRect::fill_turned(src.0, src.1, out.0 as f64 / out.1 as f64, turn)
+    }
+
+    /// The same with a subject to follow, whose window is at first in the middle of the frame `rect`
+    /// that shows. The frame fills the output (a wide video in a tall project shows a slice of it);
+    /// as large as the picture, it could not go anywhere: it gets closer.
+    pub fn following(&self, rect: CropRect, src: (u32, u32), out_aspect: f64) -> PanCrop {
+        let filling = |r: CropRect| r.seen(self.fit(), out_aspect).kept_inside(src);
+        let mut seen = filling(rect);
+        let room = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)].into_iter().map(|d| seen.room(src, d)).fold(0.0, f64::max);
+        let closer = if room < 0.04 * seen.width { 1.4 } else { 1.0 };
+        let mut p = self.clone();
+        p.frame.each_value(|r| *r = filling(*r).zoom(closer));
+        seen = seen.zoom(closer);
+        let h = f64::from(src.1.max(1));
+        let size = seen.width.min(seen.height) / h;
+        let mut follow = Follow::default();
+        follow.window.shape = Envelope::constant(WindowShape {
+            x: ((seen.center_x - f64::from(src.0) / 2.0) / h) as f32,
+            y: ((seen.center_y - f64::from(src.1) / 2.0) / h) as f32,
+            width: (0.35 * size) as f32,
+            height: (0.45 * size) as f32,
+            ..WindowShape::default()
+        });
+        p.follow = Some(follow);
+        p
+    }
+
+    /// The same without the subject it follows: its frames where the subject has them at `t`.
+    pub fn left_at(&self, t: Time, src: (u32, u32), out: (u32, u32)) -> PanCrop {
+        let mut p = self.clone();
+        if let Some(f) = p.follow.take() {
+            p.frame.each_value(|r| *r = f.carry(*r, t, self.fit(), src, out));
+        }
+        p
     }
 
     /// The subject it follows in the middle of the frame, all along.
@@ -422,6 +455,14 @@ impl PanCrop {
 /// Most positions averaged along a trail.
 pub const MOST_POSITIONS: u32 = 96;
 
+/// The number of positions to average from frame `a` to frame `b` so that the trail is one, not a row
+/// of copies, for a picture of `out` pixels. `None`: they are the same, or less than a pixel or two
+/// apart.
+pub fn positions(a: &CropRect, b: &CropRect, fit: Fit, out: (u32, u32)) -> Option<u32> {
+    let n = (path(a, b, fit, out) / 1.5).ceil();
+    (n > 1.0).then_some(n.min(MOST_POSITIONS as f64) as u32)
+}
+
 /// The longest way a point of the output goes when the frame passes from `a` to `b` (output
 /// pixels).
 fn path(a: &CropRect, b: &CropRect, fit: Fit, out: (u32, u32)) -> f64 {
@@ -464,8 +505,8 @@ impl Bars {
     }
 }
 
-/// The frame follows a subject of the picture: a window put on it, whose motion is tracked
-/// (`crate::tracking`). The frame keeps its own keyframes: the subject stays where it was in the
+/// The frame follows a subject of the picture: a window put on it, which goes with a tracking cross
+/// (its [`Attach`](rveg_core::Attach)) or, in older projects, has its own track. The frame keeps its own keyframes: the subject stays where it was in the
 /// frame, whatever the frame does.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]

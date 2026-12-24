@@ -2722,6 +2722,47 @@ mod tests {
         }
     }
 
+    /// A detail wanders and leaves the frame, with a clip, the light of a flare, a loupe that grows
+    /// and the window of a mask attached to it.
+    #[test]
+    fn what_goes_with_an_object_matches_the_cpu() {
+        use rveg_core::attach::Attach;
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let (ph, film) = (photo(&mut p), clock(&mut p));
+        let ids: Vec<Id> = (0..5).map(|_| p.new_id()).collect();
+        for (track, event, media) in [(ids[0], ids[1], ph), (ids[2], ids[3], film)] {
+            let mut v = VideoTrack::new(track, "V");
+            v.add(VideoEvent::new(event, media, Time::ZERO, s(2.0)));
+            p.video_tracks.push(v);
+        }
+        let mut cross = rveg_engine::cross::Cross::new(ids[4], [0.1, 0.05], 0);
+        let way: Vec<Option<Motion>> = (0..60).map(|k| k as f32).map(|t| Some(Motion { x: 0.1 + 0.03 * t, y: 0.05 - 0.004 * t, scale: 1.0 + 0.01 * t, angle: t })).collect();
+        cross.learn(0, &way[..1], &way);
+        p.media.iter_mut().find(|m| m.id == film).expect("its media").crosses.push(cross);
+        let goes = Attach { size: true, rotation: true, ..Attach::new(film, ids[4], Motion { x: 0.1, y: 0.05, ..Motion::IDENTITY }) };
+        let of = |plugin: &str| PluginRef { attach: [("center".to_owned(), goes.clone())].into(), ..PluginRef::new(plugin, Default::default()) };
+        let window = Window { attach: Some(goes.clone()), ..Window::new(WindowKind::Ellipse) };
+        let masked = PluginRef { mask: vec![window], ..PluginRef::new("rveg.pixelate", Default::default()) };
+        let small = PanCrop::new(Envelope::constant(CropRect { width: 192.0 * 3.0, height: 108.0 * 3.0, ..CropRect::full(192, 108) }));
+        let look = |p: &Project, name: &str| {
+            for t in [0.0, 0.3, 0.6] {
+                compare(&g, p, s(t), Quality::FULL, TIGHT, &format!("{name}, at {t}"));
+                compare(&g, p, s(t), Quality::preview(0.5), TIGHT, &format!("{name}, at {t}, ½ preview"));
+            }
+        };
+        p.video_tracks[0].events[0].pan_crop = Some(small.clone());
+        p.video_tracks[0].events[0].attach = Some(goes.clone());
+        look(&p, "a small picture");
+        p.video_tracks[0].events[0].pan_crop = Some(PanCrop { motion_blur: 1.0, ..small });
+        look(&p, "a small picture and its trail");
+        p.video_tracks[0].events.clear();
+        for (name, fx) in [("a flare", of("rveg.fx_lens_flare")), ("a loupe", of("rveg.magnifier")), ("a mask", masked)] {
+            p.video_tracks[1].events[0].fx = vec![fx];
+            look(&p, name);
+        }
+    }
+
     #[test]
     fn pan_crop_fades_transitions_and_stacking_match_the_cpu() {
         let Some(g) = gpu() else { return };

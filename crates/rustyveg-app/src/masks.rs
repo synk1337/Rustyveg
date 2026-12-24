@@ -507,7 +507,7 @@ fn draw_pen(painter: &egui::Painter, map: &Map, points: &[PathPoint], mouse: Opt
 }
 
 /// A few words at the bottom of the preview, on several lines if needed.
-fn hint(painter: &egui::Painter, bottom: Pos2, text: &str, width: f32) {
+pub(crate) fn hint(painter: &egui::Painter, bottom: Pos2, text: &str, width: f32) {
     let mut job = egui::text::LayoutJob::simple(text.to_owned(), theme::font(theme::SMALL), theme::BRIGHT, width);
     job.halign = egui::Align::Center;
     let galley = painter.layout_job(job);

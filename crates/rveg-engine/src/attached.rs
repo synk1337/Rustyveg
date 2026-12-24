@@ -1,0 +1,687 @@
+//! Where what is attached to a tracking cross goes ([`rveg_core::Attach`], [`crate::cross`]).
+//!
+//! The cross is known in the pictures of its media; what is attached lives in the picture of its
+//! own clip (an effect before the frame, a mask, a grade) or in the frame of the project (a title,
+//! a picture, an effect of a track…). From one to the other, the clip that shows the media is
+//! followed all the way: its speed, its stabilization, its Pan/Crop, and what it is itself attached
+//! to. The preview and the engines ask the same functions: what is drawn is where it is rendered.
+
+use std::borrow::Cow;
+
+use rveg_core::window::Window;
+use rveg_core::{Attach, Curve, Envelope, Keyframe, ParamValue, ParamValues, Params, PluginInfo, PluginRef, Time};
+use rveg_video::color::Grade;
+use rveg_video::pancrop::{Follow, PanCrop};
+use rveg_video::tracking::Motion;
+use rveg_video::{CropRect, Fit, Placing, VideoSource};
+
+use crate::cross::Cross;
+use crate::model::{Id, Project, Resample, VideoEvent};
+use crate::render_video::{Shutter, clamp_index, source_run, stabilization};
+use crate::runtime::Runtime;
+
+/// The frame of reference something attached is in.
+#[derive(Clone, Copy, Debug)]
+pub enum Space<'a> {
+    /// The picture of a clip, stabilized, before its Pan/Crop.
+    Picture(&'a VideoEvent),
+    /// The frame of the project, for the effects of a clip once framed.
+    Clip(&'a VideoEvent),
+    /// The frame of the project, for a clip itself: it shows none of the crosses it goes with.
+    Whole(&'a VideoEvent),
+    /// The frame of the project, for a track (by its place), or for the output.
+    Frame(Option<usize>),
+}
+
+impl<'a> Space<'a> {
+    fn event(self) -> Option<&'a VideoEvent> {
+        match self {
+            Space::Picture(e) | Space::Clip(e) | Space::Whole(e) => Some(e),
+            Space::Frame(_) => None,
+        }
+    }
+}
+
+/// Something attached to something that is itself attached, at most: beyond, it stays in place
+/// (they may go round in circles).
+const DEPTH: u32 = 3;
+
+/// Pictures over which what hides with its detail fades.
+const FADE: f64 = 2.5;
+
+/// The settings of an effect that grow with the detail one of its points is attached to, when it
+/// follows its size: how large what it draws is.
+pub(crate) const GROWN: [(&str, &str); 4] = [("rveg.magnifier", "size"), ("rveg.bulge", "radius"), ("rveg.twirl", "radius"), ("rveg.title", "size")];
+
+/// Whether effect `plugin` grows with what its point `point` is attached to.
+pub fn grows(plugin: &str, point: &str) -> bool {
+    point == "center" && GROWN.iter().any(|g| g.0 == plugin)
+}
+
+/// The project at an instant, to look for what is attached to what.
+#[derive(Clone, Copy)]
+pub struct Scene<'a> {
+    pub project: &'a Project,
+    pub rt: &'a Runtime,
+    pub(crate) shutter: Option<Shutter>,
+}
+
+impl<'a> Scene<'a> {
+    pub fn new(project: &'a Project, rt: &'a Runtime) -> Scene<'a> {
+        Scene { project, rt, shutter: None }
+    }
+
+    /// The size of the picture of a clip, in pixels of the project for an adjustment clip.
+    fn size(&self, e: &VideoEvent) -> (u32, u32) {
+        if self.project.is_adjustment(e.media) { (self.project.settings.width, self.project.settings.height) } else { self.rt.video(e.media).size() }
+    }
+
+    /// The width of the picture something is in, for a height of 1.
+    pub fn aspect(&self, space: Space) -> f32 {
+        let (w, h) = match space {
+            Space::Picture(e) => self.size(e),
+            _ => (self.project.settings.width, self.project.settings.height),
+        };
+        w as f32 / h.max(1) as f32
+    }
+
+    /// The clip that shows `media` at time `t` for something in `space`: its own clip if it does;
+    /// otherwise the first one beneath it, then above it; if none does, the nearest in time.
+    pub fn shown_by(&self, media: Id, space: Space, t: Time) -> Option<&'a VideoEvent> {
+        let own = space.event();
+        let itself = if let Space::Whole(e) = space { Some(e.id) } else { None };
+        if let Some(e) = own.filter(|e| e.media == media && itself.is_none()) {
+            // As it is in the project, not as it was given (they are the same).
+            return self.project.video_tracks.iter().flat_map(|tr| &tr.events).find(|x| x.id == e.id);
+        }
+        let tracks = &self.project.video_tracks;
+        let from = match space {
+            Space::Frame(track) => track,
+            _ => own.and_then(|e| tracks.iter().position(|tr| tr.events.iter().any(|x| x.id == e.id))),
+        }
+        .unwrap_or(0)
+        .min(tracks.len());
+        let order = || tracks[from..].iter().chain(tracks[..from].iter().rev());
+        let there = |e: &&VideoEvent| e.media == media && itself != Some(e.id);
+        order().find_map(|tr| tr.events.iter().rev().filter(there).find(|e| e.start <= t && t < e.end())).or_else(|| {
+            let far = |e: &VideoEvent| if t < e.start { (e.start - t).0 } else { (t - e.end()).0 };
+            order().flat_map(|tr| tr.events.iter().filter(there)).min_by_key(|e| far(e))
+        })
+    }
+
+    /// The picture of its media (fractional: on the way to the next one) that clip `e` shows at
+    /// local time `local`.
+    pub fn picture(&self, src: &dyn VideoSource, e: &VideoEvent, local: Time) -> f64 {
+        if src.is_still() {
+            return 0.0;
+        }
+        let now = source_run(src, e, local);
+        let pos = match (e.resample, self.shutter) {
+            (Resample::Nearest, None) => (now + 1e-6).floor(),
+            // As its motion blur goes: from the picture shown, at its pace.
+            (Resample::Nearest, Some(s)) => {
+                let opening = source_run(src, e, (local - s.since).max(Time::ZERO));
+                (opening + 1e-6).floor() + (now - opening)
+            }
+            _ => now,
+        };
+        let whole = (pos + 1e-9).floor();
+        clamp_index(src, e, whole as i64) as f64 + (pos - whole).max(0.0)
+    }
+
+    /// Where the cross (or the two) of `a` is at time `t` in `space`, and how much of it is seen
+    /// (0..1). `None`: it does not exist, or nothing shows it.
+    pub fn pose(&self, a: &Attach, space: Space, t: Time) -> Option<(Motion, f32)> {
+        self.pose_in(a, space, t, 0)
+    }
+
+    fn pose_in(&self, a: &Attach, space: Space, t: Time, depth: u32) -> Option<(Motion, f32)> {
+        let item = self.project.media_item(a.media)?;
+        let cross = |id: Id| item.crosses.iter().find(|c| c.id == id);
+        let (first, second) = (cross(a.cross)?, a.second.and_then(cross));
+        let shown = self.shown_by(a.media, space, t)?;
+        let src = self.rt.video(a.media);
+        let local = (t - shown.start).max(Time::ZERO).min((shown.length - Time(1)).max(Time::ZERO));
+        let pos = self.picture(src.as_ref(), shown, local);
+        let around = f64::from(a.smooth.clamp(0.0, rveg_core::attach::MAX_SMOOTH)) * 0.5 * src.frame_rate().fps();
+        let at = |c: &Cross| c.steady(pos, around);
+        let mut m = at(first);
+        let mut seen = first.presence(pos, FADE);
+        if let Some(second) = second {
+            let o = at(second);
+            let d = [o.x - m.x, o.y - m.y];
+            m = Motion { scale: d[0].hypot(d[1]).max(1e-4), angle: d[1].atan2(d[0]).to_degrees(), ..m };
+            seen = seen.min(second.presence(pos, FADE));
+        }
+        if let Some(inverse) = stabilization(src.as_ref(), shown, local) {
+            m = m.then(&inverse.inverse());
+        }
+        if matches!(space, Space::Picture(e) if e.id == shown.id) {
+            return Some((m, seen));
+        }
+        m = carried(m, |p| self.to_frame(shown, shown.start + local, p, depth))?;
+        if let Space::Picture(e) = space {
+            m = carried(m, |p| self.to_picture(e, t, p, depth))?;
+        }
+        Some((m, seen))
+    }
+
+    /// From heights of the picture of clip `e`, stabilized, to heights of the frame.
+    fn to_frame(self, e: &VideoEvent, t: Time, p: [f64; 2], depth: u32) -> [f64; 2] {
+        let Some((placing, (sw, sh), (w, h))) = self.placing(e, t, depth) else { return p };
+        let (x, y) = placing.output(p[0] * sh + sw / 2.0, p[1] * sh + sh / 2.0);
+        [(x - w / 2.0) / h, (y - h / 2.0) / h]
+    }
+
+    fn to_picture(self, e: &VideoEvent, t: Time, p: [f64; 2], depth: u32) -> [f64; 2] {
+        let Some((placing, (sw, sh), (w, h))) = self.placing(e, t, depth) else { return p };
+        let (x, y) = placing.source(p[0] * h + w / 2.0, p[1] * h + h / 2.0);
+        [(x - sw / 2.0) / sh, (y - sh / 2.0) / sh]
+    }
+
+    /// The picture of its media clip `e` shows at time `t`, and where the place `p` of the frame (in
+    /// its heights, from its center) is in it, before its stabilization.
+    pub fn in_picture(&self, e: &VideoEvent, t: Time, p: [f32; 2]) -> (f64, [f32; 2]) {
+        let src = self.rt.video(e.media);
+        let local = t - e.start;
+        let q = self.to_picture(e, t, p.map(f64::from), 0).map(|v| v as f32);
+        let q = stabilization(src.as_ref(), e, local).map_or(q, |reads| reads.apply(q));
+        (self.picture(src.as_ref(), e, local), q)
+    }
+
+    /// The other way round: where a place of the picture of clip `e` is in the frame at time `t`.
+    pub fn in_frame(&self, e: &VideoEvent, t: Time, p: [f32; 2]) -> [f32; 2] {
+        let reads = stabilization(self.rt.video(e.media).as_ref(), e, t - e.start);
+        let q = reads.map_or(p, |reads| reads.inverse().apply(p));
+        self.to_frame(e, t, q.map(f64::from), 0).map(|v| v as f32)
+    }
+
+    /// Where the place `p` of the frame is in the picture of clip `e` once stabilized, at time `t`.
+    pub fn to_own(self, e: &VideoEvent, t: Time, p: [f32; 2]) -> [f32; 2] {
+        self.to_picture(e, t, p.map(f64::from), 0).map(|v| v as f32)
+    }
+
+    /// How clip `e` is placed, with the size of its picture and that of the frame.
+    #[allow(clippy::type_complexity)]
+    fn placing(&self, e: &VideoEvent, t: Time, depth: u32) -> Option<(Placing, (f64, f64), (f64, f64))> {
+        let (rect, fit) = self.placed_in(e, t, depth)?;
+        let ((sw, sh), s) = (self.size(e), &self.project.settings);
+        let (w, h) = (f64::from(s.width), f64::from(s.height));
+        Some((Placing::new(&rect, fit, w, h), (f64::from(sw), f64::from(sh)), (w, h)))
+    }
+
+    /// The part of its picture clip `e` shows at time `t`: its Pan/Crop, carried by what it is
+    /// attached to. `None`: an adjustment clip that is the frame beneath as it is.
+    pub fn placed(&self, e: &VideoEvent, t: Time) -> Option<(CropRect, Fit)> {
+        self.placed_in(e, t, 0)
+    }
+
+    fn placed_in(&self, e: &VideoEvent, t: Time, depth: u32) -> Option<(CropRect, Fit)> {
+        let (rect, fit) = self.framed(e, t)?;
+        Some((self.carry(e, t, rect, fit, depth), fit))
+    }
+
+    /// The same, left where its Pan/Crop puts it.
+    pub fn framed(&self, e: &VideoEvent, t: Time) -> Option<(CropRect, Fit)> {
+        let ((sw, sh), out) = (self.size(e), (self.project.settings.width, self.project.settings.height));
+        match &e.pan_crop {
+            Some(pc) => Some((self.solved(e, pc, t - e.start).rect_at(t - e.start, (sw, sh), out), pc.fit())),
+            None if self.project.is_adjustment(e.media) => None,
+            None => Some((CropRect::fit(sw, sh, f64::from(out.0) / f64::from(out.1)), Fit::KEEP)),
+        }
+    }
+
+    /// `pc`, a Pan/Crop for clip `e`, around its local time `t` (a frame before and after, as far as
+    /// it is smoothed): when its frame goes with a cross, the motion of the cross is in it.
+    pub fn solved<'b>(&self, e: &VideoEvent, pc: &'b PanCrop, t: Time) -> Cow<'b, PanCrop> {
+        self.solved_at(e, pc, |f| {
+            let frame = self.project.settings.frame_rate.frame_duration();
+            // Whole frames apart: between two of them, a picture is still the one before.
+            let reach = (3.0 * f64::from(f.smooth.clamp(0.0, 5.0)) / frame.seconds()).ceil() as i64 + 1;
+            let step = (reach / 45).max(1);
+            (-reach / step - 1..=reach / step + 1).map(|k| t + frame.scale((k * step) as f64)).chain([t - frame, t + frame]).collect()
+        })
+    }
+
+    /// The same for the whole clip: for its way on the picture, to an instant or so when it is long.
+    pub fn solved_whole<'b>(&self, e: &VideoEvent, pc: &'b PanCrop) -> Cow<'b, PanCrop> {
+        self.solved_at(e, pc, |_| {
+            const MOST: i64 = 2000;
+            let rate = self.project.settings.frame_rate;
+            let n = rate.frame_at(e.length).max(1);
+            if n <= MOST { (0..=n).map(|k| rate.time_of_frame(k)).collect() } else { (0..=MOST).map(|k| e.length.scale(k as f64 / MOST as f64)).collect() }
+        })
+    }
+
+    fn solved_at<'b>(&self, e: &VideoEvent, pc: &'b PanCrop, times: impl FnOnce(&Follow) -> Vec<Time>) -> Cow<'b, PanCrop> {
+        let Some((follow, a)) = pc.follow.as_ref().and_then(|f| Some((f, f.window.attach.as_ref()?))) else { return Cow::Borrowed(pc) };
+        let last = (e.length - Time(1)).max(Time::ZERO);
+        let mut times: Vec<Time> = times(follow).into_iter().map(|t| t.clamp(Time::ZERO, last)).collect();
+        times.sort_unstable();
+        times.dedup();
+        // Only an object of its own picture.
+        let motion = |t: Time| if a.media == e.media { self.motion(a, Space::Picture(e), e.start + t) } else { Motion::IDENTITY };
+        let track = Envelope::from_keys(times.into_iter().map(|t| Keyframe::new(t, motion(t), Curve::Linear)));
+        let window = Window { track: Some(track), attach: None, ..follow.window.clone() };
+        Cow::Owned(PanCrop { follow: Some(Follow { window, ..follow.clone() }), ..pc.clone() })
+    }
+
+    /// `rect`, the part of its picture that clip `e` shows, once carried by what it is attached to.
+    pub(crate) fn carry(&self, e: &VideoEvent, t: Time, rect: CropRect, fit: Fit, depth: u32) -> CropRect {
+        let Some(a) = e.attach.as_ref().filter(|_| depth < DEPTH) else { return rect };
+        let Some((now, _)) = self.pose_in(a, Space::Whole(e), t, depth + 1) else { return rect };
+        let s = &self.project.settings;
+        moved(&rect, fit, &a.motion(&now), (f64::from(s.width), f64::from(s.height)))
+    }
+
+    /// What carries the thing attached by `a`, in `space`, at time `t` (nothing if its cross is
+    /// gone).
+    pub fn motion(&self, a: &Attach, space: Space, t: Time) -> Motion {
+        self.pose(a, space, t).map_or(Motion::IDENTITY, |(now, _)| a.motion(&now))
+    }
+
+    /// How much of the thing attached by `a` shows at time `t`.
+    pub fn presence(&self, a: &Attach, space: Space, t: Time) -> f32 {
+        if a.hides { self.pose(a, space, t).map_or(1.0, |(_, seen)| seen) } else { 1.0 }
+    }
+
+    /// The settings of effect `r` at time `t` (`local`, for its owner), its points where what they
+    /// are attached to brings them, and how much of it shows. `None`: nothing is attached.
+    pub fn params(&self, info: &PluginInfo, r: &PluginRef, space: Space, t: Time, local: Time) -> Option<(ParamValues, f32)> {
+        if r.attach.is_empty() {
+            return None;
+        }
+        let (now, aspect) = (Params::new(info.params, &r.params), self.aspect(space));
+        let mut out = r.params.clone();
+        let mut shows = 1.0f32;
+        for (point, a) in &r.attach {
+            let (x, y) = (format!("{point}_x"), format!("{point}_y"));
+            if !now.is_number(&x) || !now.is_number(&y) {
+                continue;
+            }
+            let Some((pose, seen)) = self.pose(a, space, t) else { continue };
+            let m = a.motion(&pose);
+            let p = m.apply([now.float(&x, local) / 100.0 * aspect, now.float(&y, local) / 100.0]);
+            out.insert(x, ParamValue::Placed(p[0] / aspect * 100.0));
+            out.insert(y, ParamValue::Placed(p[1] * 100.0));
+            for (_, size) in GROWN.iter().filter(|g| g.0 == r.plugin && point == "center" && a.size && now.is_number(g.1)) {
+                out.insert((*size).to_owned(), ParamValue::Float(Envelope::constant(now.float(size, local) * m.scale)));
+            }
+            if a.hides {
+                shows = shows.min(seen);
+            }
+        }
+        Some((out, shows))
+    }
+
+    /// The windows of a mask at time `t`, those attached where their cross brings them. `None`:
+    /// none is.
+    pub fn windows(&self, windows: &[Window], space: Space, t: Time) -> Option<Vec<Window>> {
+        let place = |w: &Window| match &w.attach {
+            Some(a) => Window { track: Some(Envelope::constant(self.motion(a, space, t))), attach: None, ..w.clone() },
+            None => w.clone(),
+        };
+        windows.iter().any(|w| w.attach.is_some()).then(|| windows.iter().map(place).collect())
+    }
+
+    /// The same for the windows of the layers of a grade.
+    pub fn grade(&self, g: &Grade, space: Space, t: Time) -> Option<Grade> {
+        if !g.layers.iter().any(|l| l.windows.iter().any(|w| w.attach.is_some())) {
+            return None;
+        }
+        let mut g = g.clone();
+        for l in &mut g.layers {
+            if let Some(windows) = self.windows(&l.windows, space, t) {
+                l.windows = windows;
+            }
+        }
+        Some(g)
+    }
+}
+
+/// The pose `m` seen through `map`, which keeps shapes. `None`: it brings it nowhere.
+fn carried(m: Motion, map: impl Fn([f64; 2]) -> [f64; 2]) -> Option<Motion> {
+    const ARM: f64 = 0.05;
+    let (s, c) = f64::from(m.angle).to_radians().sin_cos();
+    let at = [f64::from(m.x), f64::from(m.y)];
+    let (o, end) = (map(at), map([at[0] + ARM * c, at[1] + ARM * s]));
+    let arm = [end[0] - o[0], end[1] - o[1]];
+    let scale = f64::from(m.scale) * arm[0].hypot(arm[1]) / ARM;
+    let out = Motion { x: o[0] as f32, y: o[1] as f32, scale: scale as f32, angle: arm[1].atan2(arm[0]).to_degrees() as f32 };
+    (out.x.is_finite() && out.y.is_finite() && out.scale.is_finite() && out.scale > 0.0).then_some(out)
+}
+
+/// The part of a picture shown by a clip in a frame of `out` pixels, once the clip is moved there
+/// by `m`: the other way round, `rect` moves, and grows as the clip gets smaller.
+pub fn moved(rect: &CropRect, fit: Fit, m: &Motion, out: (f64, f64)) -> CropRect {
+    let k = f64::from(m.scale).max(1e-4);
+    let (sx, sy) = fit.scales(rect, out.0, out.1);
+    // The middle of the frame, brought back to where it was before the motion.
+    let (sin, cos) = f64::from(m.angle).to_radians().sin_cos();
+    let (tx, ty) = (-f64::from(m.x) * out.1 / k, -f64::from(m.y) * out.1 / k);
+    let (dx, dy) = ((tx * cos + ty * sin) / sx, (-tx * sin + ty * cos) / sy);
+    let (rs, rc) = rect.rotation.to_radians().sin_cos();
+    // Mirrored, it turns the other way.
+    let turn = if fit.flip_h != fit.flip_v { f64::from(m.angle) } else { -f64::from(m.angle) };
+    CropRect { center_x: rect.center_x + dx * rc - dy * rs, center_y: rect.center_y + dx * rs + dy * rc, width: rect.width / k, height: rect.height / k, rotation: rect.rotation + turn }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::cross::{self, Cross, Look};
+    use crate::model::{MediaSource, MotionBlur, ProjectSettings, VideoTrack};
+    use crate::render_video::{Quality, render_at};
+    use rveg_core::params::values;
+    use rveg_core::{Curve, FrameRate, Keyframe};
+    use rveg_video::secondary::WindowKind;
+    use rveg_video::{Frame, PanCrop, Rgba};
+    use std::sync::Arc;
+
+    pub const W: u32 = 480;
+    pub const H: u32 = 270;
+
+    pub fn s(x: f64) -> Time {
+        Time::from_seconds(x)
+    }
+
+    /// A green ball with a pattern on a gray background, that wanders: 480 × 270, 25 frames per
+    /// second, 4 seconds.
+    #[derive(Debug)]
+    pub struct Ball;
+
+    impl Ball {
+        /// Where it is in picture `i` (pixels).
+        pub fn at(i: f64) -> [f64; 2] {
+            let t = i / 25.0;
+            [240.0 + 110.0 * (1.3 * t).sin(), 135.0 + 50.0 * (2.1 * t).sin()]
+        }
+
+        pub fn motion(i: f64) -> Motion {
+            let [x, y] = Ball::at(i);
+            Motion { x: ((x - 240.0) / 270.0) as f32, y: ((y - 135.0) / 270.0) as f32, ..Motion::IDENTITY }
+        }
+    }
+
+    impl VideoSource for Ball {
+        fn size(&self) -> (u32, u32) {
+            (W, H)
+        }
+        fn frame_rate(&self) -> FrameRate {
+            FrameRate::FPS_25
+        }
+        fn duration(&self) -> Option<Time> {
+            Some(s(4.0))
+        }
+        fn frame(&self, i: i64) -> Frame {
+            let [bx, by] = Ball::at(i as f64);
+            Frame::from_fn(W, H, |x, y| {
+                let (dx, dy) = (f64::from(x) + 0.5 - bx, f64::from(y) + 0.5 - by);
+                let inside = (18.0 - dx.hypot(dy)).clamp(0.0, 1.0) as f32;
+                let pattern = (0.6 + 0.4 * (dx * 0.45).sin() * (dy * 0.5 + 0.7).cos()) as f32;
+                Rgba::rgb(0.05, 0.05 + inside * (0.8 * pattern), 0.05)
+            })
+        }
+    }
+
+    #[derive(Debug)]
+    struct BallGenerator;
+
+    static BALL: PluginInfo = PluginInfo { id: "test.ball", name: "Ball", category: "Test", params: &[] };
+
+    impl rveg_video::VideoGenerator for BallGenerator {
+        fn info(&self) -> &'static PluginInfo {
+            &BALL
+        }
+        fn create(&self, _: &Params, _: u32, _: u32, _: FrameRate) -> Arc<dyn VideoSource> {
+            Arc::new(Ball)
+        }
+    }
+
+    fn generator(id: &str, params: ParamValues, width: u32, height: u32) -> MediaSource {
+        MediaSource::VideoGenerator { generator: PluginRef::new(id, params), width, height }
+    }
+
+    /// The ball on the second track, from 1 s to 4 s, with its cross; above it, a red square of 20
+    /// pixels from 1 to 4 s, attached to the ball, that was in its middle at picture 0.
+    pub struct Case {
+        pub p: Project,
+        pub rt: Runtime,
+        pub ball: Id,
+        pub square: Id,
+        pub media: Id,
+        pub cross: Id,
+    }
+
+    impl Case {
+        pub fn new() -> Case {
+            let mut p = Project::new(ProjectSettings { width: W, height: H, frame_rate: FrameRate::FPS_25, ..Default::default() });
+            let media = p.add_media("Ball", generator("test.ball", Default::default(), W, H));
+            let red = p.add_media("Red", generator("rveg.gen.solid", values([("color", [1.0, 0.0, 0.0, 1.0].into())]), 20, 20));
+            let (ball, square, cross) = (p.new_id(), p.new_id(), p.new_id());
+            let mut c = Cross::new(cross, [0.0, 0.0], 0);
+            let path: Vec<Option<Motion>> = (0..100).map(|i| Some(Ball::motion(f64::from(i)))).collect();
+            c.learn(0, &path[..1], &path);
+            p.media[0].crosses.push(c);
+            let mut clip = VideoEvent::new(square, red, s(1.0), s(3.0));
+            // 20 pixels stay 20 pixels.
+            let mut rect = CropRect::full(20, 20);
+            (rect.width, rect.height) = (f64::from(W), f64::from(H));
+            clip.pan_crop = Some(PanCrop::new(Envelope::constant(rect)));
+            clip.attach = Some(Attach::new(media, cross, Motion::IDENTITY));
+            for e in [clip, VideoEvent::new(ball, media, s(1.0), s(3.0))] {
+                let id = p.new_id();
+                let mut track = VideoTrack::new(id, "V");
+                track.add(e);
+                p.video_tracks.push(track);
+            }
+            let mut registry = crate::Registry::builtin();
+            registry.video_generators.push(Arc::new(BallGenerator));
+            let mut rt = Runtime::new(Arc::new(registry));
+            rt.sync(&p);
+            Case { p, rt, ball, square, media, cross }
+        }
+
+        pub fn event(&mut self, id: Id) -> &mut VideoEvent {
+            crate::edit::video_event_mut(&mut self.p, id).unwrap()
+        }
+
+        /// The middle of what is red, and of what is green, at time `t` (pixels), the square being
+        /// taken away for the second.
+        pub fn seen(&self, t: Time) -> ([f64; 2], [f64; 2]) {
+            let middle = |p: &Project, c: fn(Rgba) -> f32| {
+                let f = render_at(p, &self.rt, t, Quality::FULL);
+                let (mut sum, mut x0, mut y0) = (0.0f64, 0.0, 0.0);
+                for (i, px) in f.pixels().iter().enumerate() {
+                    let v = f64::from((c(*px) - 0.1).max(0.0));
+                    let (x, y) = ((i as u32 % W) as f64 + 0.5, (i as u32 / W) as f64 + 0.5);
+                    (sum, x0, y0) = (sum + v, x0 + v * x, y0 + v * y);
+                }
+                [x0 / sum, y0 / sum]
+            };
+            let mut without = self.p.clone();
+            without.video_tracks.remove(0);
+            (middle(&self.p, |c| c.r), middle(&without, |c| if c.g > 0.1 { 1.0 } else { 0.0 }))
+        }
+
+        pub fn follows(&self, times: &[f64], tolerance: f64, what: &str) {
+            for t in times {
+                let (red, green) = self.seen(s(*t));
+                let gap = (red[0] - green[0]).hypot(red[1] - green[1]);
+                assert!(gap < tolerance, "{what}, {t} s: {red:?} on {green:?}");
+            }
+        }
+    }
+
+    pub const TIMES: [f64; 4] = [1.02, 1.9, 2.7, 3.94];
+
+    #[test]
+    fn a_clip_goes_with_the_detail_it_is_attached_to() {
+        let mut c = Case::new();
+        c.follows(&TIMES, 0.4, "as it is");
+        // Off the ball, it stays as far from it.
+        c.event(c.square).attach.as_mut().unwrap().from = Motion { x: -40.0 / 270.0, ..Motion::IDENTITY };
+        let (red, green) = c.seen(s(2.0));
+        assert!((red[0] - green[0] - 40.0).abs() < 0.4 && (red[1] - green[1]).abs() < 0.4, "{red:?} {green:?}");
+        c.event(c.square).attach.as_mut().unwrap().from = Motion::IDENTITY;
+        // Whatever becomes of the clip that shows it: cut, faster, backwards, moved, reframed.
+        let ball = c.ball;
+        c.event(ball).take_offset = s(0.6);
+        c.event(ball).playback_rate = 1.4;
+        c.follows(&TIMES, 0.4, "faster");
+        c.event(ball).velocity = Some(Envelope::constant(1.0).key(s(0.0), 1.0, Curve::Linear).key(s(2.0), -1.0, Curve::Smooth));
+        c.follows(&TIMES, 0.4, "with a velocity");
+        let zoomed = CropRect { center_x: 220.0, center_y: 140.0, width: 330.0, height: 185.6, rotation: 20.0 };
+        c.event(ball).pan_crop = Some(PanCrop { flip_h: true, ..PanCrop::new(Envelope::from_keys([Keyframe::new(s(0.0), CropRect::full(W, H), Curve::Linear), Keyframe::new(s(3.0), zoomed, Curve::Linear)])) });
+        c.follows(&TIMES, 0.7, "reframed");
+        // No clip shows it any more: it stays where it was last.
+        c.event(ball).length = s(1.0);
+        let c1 = c.p.video_tracks[0].events[0].clone();
+        let scene = Scene::new(&c.p, &c.rt);
+        assert_eq!(scene.placed(&c1, s(2.5)), scene.placed(&c1, s(3.5)));
+        // Its cross gone, it is where its Pan/Crop puts it.
+        c.p.media[0].crosses.clear();
+        let scene = Scene::new(&c.p, &c.rt);
+        assert_eq!(scene.placed(&c1, s(1.5)), scene.framed(&c1, s(1.5)));
+    }
+
+    #[test]
+    fn it_grows_and_turns_with_two_crosses() {
+        let mut c = Case::new();
+        // A second cross that goes away from the first one, and around it.
+        let second = c.p.new_id();
+        let mut other = Cross::new(second, [0.1, 0.0], 0);
+        let path: Vec<Option<Motion>> = (0..100)
+            .map(|i| {
+                let m = Ball::motion(f64::from(i));
+                let (sin, cos) = (i as f32 * 0.9f32).to_radians().sin_cos();
+                let far = 0.1 * (1.0 + i as f32 / 50.0);
+                Some(Motion { x: m.x + far * cos, y: m.y + far * sin, ..Motion::IDENTITY })
+            })
+            .collect();
+        other.learn(0, &path[..1], &path);
+        c.p.media[0].crosses.push(other);
+        let from = Motion { scale: 0.1, ..Motion::IDENTITY };
+        c.event(c.square).attach = Some(Attach { second: Some(second), size: true, rotation: true, from, ..Attach::new(c.media, c.cross, from) });
+        c.follows(&TIMES, 0.5, "with two crosses");
+        // Twice the size and turned by 45° after 50 pictures: 40 pixels wide along its diagonal.
+        let f = render_at(&c.p, &c.rt, s(3.0), Quality::FULL);
+        let red = f.pixels().iter().map(|p| f64::from(p.r.clamp(0.0, 1.0))).filter(|v| *v > 0.1).sum::<f64>();
+        assert!((red - 1600.0).abs() < 60.0, "{red} pixels");
+        let row = |y: u32| (0..W).filter(|x| f.get(*x, y).r > 0.5).count();
+        let [_, y] = Ball::at(50.0);
+        assert!((row(y as u32) as f64 - 56.6).abs() < 3.0, "{}", row(y as u32));
+        // Attached to something that is attached to it: they do not go round forever.
+        let (ball, square) = (c.ball, c.square);
+        let red = c.p.media[1].id;
+        let there = c.p.new_id();
+        c.p.media[1].crosses.push(Cross::new(there, [0.0, 0.0], 0));
+        c.event(ball).attach = Some(Attach::new(red, there, Motion::IDENTITY));
+        let e = c.event(square).clone();
+        assert!(Scene::new(&c.p, &c.rt).placed(&e, s(2.0)).is_some());
+    }
+
+    #[test]
+    fn an_effect_and_a_mask_go_with_it_even_out_of_the_picture() {
+        let mut c = Case::new();
+        let (ball, media, cross) = (c.ball, c.media, c.cross);
+        c.p.video_tracks.remove(0);
+        // Its own clip, zoomed: the point is in the picture of the clip.
+        c.event(ball).pan_crop = Some(PanCrop::new(Envelope::constant(CropRect { center_x: 200.0, center_y: 100.0, width: 240.0, height: 135.0, rotation: 0.0 })));
+        let mut flare = PluginRef::new("rveg.fx_lens_flare", values([("center_x", 10.0.into()), ("center_y", 0.0.into())]));
+        flare.attach.insert("center".into(), Attach::new(media, cross, Motion::IDENTITY));
+        c.event(ball).fx = vec![flare.clone()];
+        let e = c.event(ball).clone();
+        let info = c.rt.registry.info("rveg.fx_lens_flare").unwrap();
+        let place = |c: &Case, space: Space, t: f64| {
+            let (v, shows) = Scene::new(&c.p, &c.rt).params(info, &flare, space, s(t), s(t - 1.0)).unwrap();
+            let p = Params::new(info.params, &v);
+            ([p.float("center_x", s(0.0)) as f64, p.float("center_y", s(0.0)) as f64], shows)
+        };
+        let [x, y] = Ball::at(25.0);
+        let (at, shows) = place(&c, Space::Picture(&e), 2.0);
+        assert!((at[0] - 10.0 - (x - 240.0) / 4.8).abs() < 0.01 && (at[1] - (y - 135.0) / 2.7).abs() < 0.01 && shows == 1.0, "{at:?}");
+        // The same on its track: in the frame, twice as large, and beyond its edges.
+        let (at, _) = place(&c, Space::Frame(Some(0)), 2.0);
+        assert!((at[0] - 10.0 - (x - 200.0) / 2.4).abs() < 0.01 && (at[1] - (y - 100.0) / 1.35).abs() < 0.01 && at[0] > 50.0, "{at:?}");
+        assert!(render_at(&c.p, &c.rt, s(2.0), Quality { scale: 0.5, ..Quality::FULL }).pixels().iter().all(|p| p.r.is_finite()));
+        // A mask around the ball: outside of it, nothing changes.
+        let window = Window { attach: Some(Attach::new(media, cross, Motion::IDENTITY)), ..Window::new(WindowKind::Ellipse) };
+        let windows = Scene::new(&c.p, &c.rt).windows(std::slice::from_ref(&window), Space::Picture(&e), s(2.0)).unwrap();
+        let shape = windows[0].shape_at(s(1.0));
+        assert!((f64::from(shape.x) - (x - 240.0) / 270.0).abs() < 1e-4 && shape.width == window.shape_at(s(1.0)).width);
+        // Hidden with it.
+        c.p.media[0].crosses[0].hidden = vec![(20, 30)];
+        let mut hides = flare.clone();
+        hides.attach.get_mut("center").unwrap().hides = true;
+        let shows = |c: &Case, r: &PluginRef, t: f64| Scene::new(&c.p, &c.rt).params(info, r, Space::Picture(&e), s(t), s(t - 1.0)).unwrap().1;
+        assert_eq!((shows(&c, &flare, 2.0), shows(&c, &hides, 2.0), shows(&c, &hides, 1.4)), (1.0, 0.0, 1.0));
+    }
+
+    #[test]
+    fn it_leaves_a_trail_with_the_motion_blur_of_the_project() {
+        let mut c = Case::new();
+        c.p.settings.motion_blur = Some(MotionBlur::new(1.0));
+        let q = Quality { motion_blur: true, ..Quality::FULL };
+        let width = |c: &Case| {
+            let f = crate::render_frame(&c.p, &c.rt, 26, q);
+            let y = Ball::at(1.0)[1] as u32;
+            (0..W).filter(|x| f.get(*x, y).r > 0.08).count()
+        };
+        // 5.7 pixels per picture at the start.
+        let moving = width(&c);
+        assert!((24..=28).contains(&moving), "{moving}");
+        c.event(c.square).attach = None;
+        assert_eq!(width(&c), 20);
+    }
+
+    #[test]
+    fn the_frames_it_shows_in_are_the_only_ones_computed_again() {
+        let mut c = Case::new();
+        let prints = |c: &Case| crate::frame_prints(&c.p, &c.rt, Quality::FULL, 0, 1, 110);
+        let square = c.square;
+        (c.event(square).start, c.event(square).length) = (s(2.0), s(1.0));
+        let before = prints(&c);
+        let changed = |c: &Case| prints(c).iter().zip(&before).enumerate().filter(|(_, (a, b))| a != b).map(|(i, _)| i).collect::<Vec<_>>();
+        let was = c.p.clone();
+        // The cross corrected: where the square is.
+        c.p.media[0].crosses[0].learn(60, &[Some(Motion::IDENTITY)], &[Some(Motion::IDENTITY)]);
+        assert_eq!(changed(&c), (50..75).collect::<Vec<_>>());
+        c.p = was;
+        // The clip that shows it moved: where it is, and where the square is.
+        let ball = c.ball;
+        c.event(ball).fx.push(PluginRef::new("rveg.invert", values([])));
+        assert_eq!(changed(&c), (25..100).collect::<Vec<_>>());
+        c.p.media[0].crosses.push(Cross::new(Id(999), [0.0, 0.0], 0));
+        c.event(ball).fx.clear();
+        assert!(changed(&c).is_empty());
+    }
+
+    #[test]
+    fn a_detail_is_followed_from_a_click_to_the_render() {
+        let mut c = Case::new();
+        let src = c.rt.video(c.media);
+        let e = c.event(c.ball).clone();
+        let (first, last) = cross::span(&c.rt, &e, FrameRate::FPS_25).unwrap();
+        assert_eq!((first, last), (0, 99));
+        // Clicked in picture 40.
+        let mut found = Cross { look: Look { radius: 0.05, ..Look::default() }, ..Cross::new(c.cross, [Ball::motion(40.0).x, Ball::motion(40.0).y], 40) };
+        let there = found.at(40.0);
+        let run = |to: i64| {
+            let mut seen = Vec::new();
+            assert!(cross::follow(src.as_ref(), found.look, there, 40, to, |i, m| {
+                assert_eq!((i - 40).abs(), seen.len() as i64);
+                seen.push(m);
+                true
+            }));
+            seen
+        };
+        let (back, ahead) = (run(first), run(last));
+        found.learn(40, &back, &ahead);
+        assert_eq!((found.first, found.last(), found.hidden.len()), (0, 99, 0));
+        let worst = (0..100).map(|i| (found.at(f64::from(i)), Ball::motion(f64::from(i)))).map(|(a, b)| 270.0 * (a.x - b.x).hypot(a.y - b.y)).fold(0.0f32, f32::max);
+        assert!(worst < 0.3, "{worst} px");
+        c.p.media[0].crosses[0] = found;
+        c.follows(&TIMES, 0.6, "followed");
+    }
+}

@@ -1,0 +1,107 @@
+//! What is attached to a tracked detail of a clip: a title, a picture, the center of an effect, a
+//! mask…
+//!
+//! The detail is followed by a **cross** put on the media ([`Attach::cross`], in the project). What
+//! is attached keeps its own place, and is carried from there: by how far the cross has gone since
+//! [`Attach::from`], where it was when the thing was attached. Moving the thing afterwards only
+//! changes how far from the cross it stays; correcting the cross corrects everything attached to it.
+
+use serde::{Deserialize, Serialize};
+
+use crate::window::Motion;
+
+/// Stable identifier (media, track, event, cross). Never changes, even after a move or a
+/// reorder: the interface and the history refer to it.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Id(pub u64);
+
+/// The attachment of something to a cross, or to two of them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Attach {
+    /// The media the cross is on.
+    pub media: Id,
+    pub cross: Id,
+    /// A second cross on the same media: the size and the rotation are then those of the line from
+    /// the first to the second, instead of those of the detail itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub second: Option<Id>,
+    /// Where the cross was when the thing was attached, in the frame of reference the thing is in
+    /// (heights of the picture, from its center).
+    pub from: Motion,
+    /// What it takes of the motion.
+    pub position: bool,
+    pub size: bool,
+    pub rotation: bool,
+    /// How long the motion is averaged over, in seconds: the longer, the steadier.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub smooth: f32,
+    /// It goes when the detail is hidden, and comes back with it.
+    #[serde(skip_serializing_if = "is_false")]
+    pub hides: bool,
+}
+
+fn is_zero(v: &f32) -> bool {
+    *v == 0.0
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+
+impl Default for Attach {
+    fn default() -> Attach {
+        Attach { media: Id(0), cross: Id(0), second: None, from: Motion::IDENTITY, position: true, size: false, rotation: false, smooth: 0.0, hides: false }
+    }
+}
+
+/// The longest smoothing ([`Attach::smooth`]), in seconds.
+pub const MAX_SMOOTH: f32 = 2.0;
+
+impl Attach {
+    pub fn new(media: Id, cross: Id, from: Motion) -> Attach {
+        Attach { media, cross, from, ..Attach::default() }
+    }
+
+    /// Whether it holds this cross.
+    pub fn holds(&self, media: Id, cross: Id) -> bool {
+        self.media == media && (self.cross == cross || self.second == Some(cross))
+    }
+
+    /// What carries the thing from its own place to where it is once the cross is at `now`.
+    pub fn motion(&self, now: &Motion) -> Motion {
+        let sane = |v: f32, other: f32| if v.is_finite() { v } else { other };
+        let scale = if self.size { sane(now.scale / self.from.scale, 1.0).clamp(0.01, 100.0) } else { 1.0 };
+        let angle = if self.rotation { sane(now.angle - self.from.angle, 0.0) } else { 0.0 };
+        let to = if self.position { [sane(now.x, self.from.x), sane(now.y, self.from.y)] } else { [self.from.x, self.from.y] };
+        // Around the cross.
+        let turned = Motion { x: 0.0, y: 0.0, scale, angle }.apply([self.from.x, self.from.y]);
+        Motion { x: to[0] - turned[0], y: to[1] - turned[1], scale, angle }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_attached_goes_with_the_cross() {
+        let from = Motion { x: 0.2, y: -0.1, scale: 0.5, angle: 10.0 };
+        let now = Motion { x: 0.5, y: 0.3, scale: 1.0, angle: 100.0 };
+        let near = |a: [f32; 2], b: [f32; 2]| assert!((a[0] - b[0]).abs() < 1e-5 && (a[1] - b[1]).abs() < 1e-5, "{a:?} {b:?}");
+        let a = Attach::new(Id(1), Id(2), from);
+        assert_eq!(a.motion(&from), Motion::IDENTITY);
+        // Its distance to the cross stays.
+        near(a.motion(&now).apply([0.3, -0.1]), [0.6, 0.3]);
+        // Twice the size, a quarter turn: to the right of the cross, it is below it.
+        let all = Attach { size: true, rotation: true, ..a.clone() };
+        near(all.motion(&now).apply([0.3, -0.1]), [0.5, 0.5]);
+        near(all.motion(&now).apply([0.2, -0.1]), [0.5, 0.3]);
+        let still = Attach { position: false, rotation: true, ..a };
+        near(still.motion(&now).apply([0.2, -0.1]), [0.2, -0.1]);
+        // Damaged, it stays in place.
+        let nothing = Motion { scale: 0.0, ..from };
+        assert_eq!(Attach { size: true, from: nothing, ..all }.motion(&nothing).scale, 1.0);
+    }
+}

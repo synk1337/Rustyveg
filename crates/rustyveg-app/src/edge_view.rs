@@ -7,6 +7,7 @@
 
 use eframe::egui::{self, Color32, Rect, vec2};
 use rveg_core::{Param, Time, tr};
+use rveg_engine::attached::Scene;
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::{Fade, Id, MediaSource, Project, Runtime, VideoEvent};
 use rveg_video::blend::BlendMode;
@@ -160,7 +161,8 @@ fn hides(p: &Project, rt: &Runtime, e: &VideoEvent, at: Time) -> bool {
         return false;
     }
     let (src, frame) = (source.size(), (p.settings.width, p.settings.height));
-    e.pan_crop.as_ref().is_none_or(|pc| Placing::new(&pc.rect_at(at - e.start, src, frame), pc.fit(), f64::from(frame.0), f64::from(frame.1)).covers(src))
+    let framed = e.pan_crop.as_ref().and_then(|_| Scene::new(p, rt).framed(e, at));
+    framed.is_none_or(|(rect, fit)| Placing::new(&rect, fit, f64::from(frame.0), f64::from(frame.1)).covers(src))
 }
 
 /// The places of `n` pictures of `w` × `h` side by side in `area`.

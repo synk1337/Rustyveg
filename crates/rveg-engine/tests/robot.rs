@@ -20,7 +20,9 @@ use serde_json::{Value, json};
 
 use rveg_audio::AudioBuffer;
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, ParamKind, ParamSpec, ParamValue, ParamValues, PluginInfo, PluginRef, Time};
+use rveg_engine::attaching::{self, Host, Thing};
 use rveg_engine::beats::{self, Beats, Every, Lengths};
+use rveg_engine::cross::Cross;
 use rveg_engine::edit::{self, EditPoint, Ripple};
 use rveg_engine::moves::{self, CAMERA_MOVES, MoveOptions};
 use rveg_engine::own_moves::{Copied, OwnMove};
@@ -31,6 +33,8 @@ use rveg_engine::*;
 use rveg_video::blend::BlendMode;
 use rveg_video::color::{Grade, Hdr, HdrTransfer, Wheel};
 use rveg_video::pancrop::Bars;
+use rveg_video::secondary::{Layer, Window, WindowKind, WindowShape};
+use rveg_video::tracking::Motion;
 use rveg_video::{CropRect, Frame, PanCrop};
 
 /// Numbers drawn from a seed (SplitMix64).
@@ -301,8 +305,17 @@ impl Robot<'_> {
     }
 
     fn video_fx(&mut self) -> PluginRef {
-        let all: Vec<_> = self.rt.registry.video_fx.iter().map(|f| f.info()).collect();
-        self.plugin(&all)
+        let all: Vec<_> = self.rt.registry.video_fx.iter().map(|f| f.info()).filter(|f| f.id == "rveg.fx_lens_flare" || !self.dice.once_in(4)).collect();
+        PluginRef { mask: self.windows(), ..self.plugin(&all) }
+    }
+
+    /// The windows of a mask: most often, none.
+    fn windows(&mut self) -> Vec<Window> {
+        if !self.dice.once_in(3) {
+            return Vec::new();
+        }
+        let shape = WindowShape { x: self.dice.between(-1.0, 1.0) as f32, y: self.dice.between(-0.5, 0.5) as f32, width: 0.4, height: 0.3, angle: 20.0, soft: 0.05, grow: 0.0 };
+        vec![Window { shape: Envelope::constant(shape), ..Window::new(*self.dice.pick(&[WindowKind::Ellipse, WindowKind::Rectangle, WindowKind::Polygon, WindowKind::Gradient])) }]
     }
 
     fn audio_fx(&mut self) -> PluginRef {
@@ -329,6 +342,7 @@ impl Robot<'_> {
             lift,
             gamma,
             gain,
+            layers: Vec::from([Layer { windows: self.windows(), ..Layer::default() }]),
             ..Grade::default()
         }
     }
@@ -396,7 +410,7 @@ impl Robot<'_> {
                 self.doc.edit(label, |$p| { let _ = $do; });
             }};
         }
-        match self.dice.below(51) {
+        match self.dice.below(54) {
             0..=4 => {
                 let (media, at) = (self.media(), self.time().max(Time::ZERO));
                 let (nv, na) = (self.p().video_tracks.len() + 1, self.p().audio_tracks.len() + 1);
@@ -575,6 +589,7 @@ impl Robot<'_> {
                 self.rt.sync(&self.doc.project);
             }
             44 => self.settings(),
+            51..=53 => self.attaching(),
             45 => {
                 self.new_media();
                 self.journal.note("new media".into());
@@ -789,9 +804,85 @@ impl Robot<'_> {
         let hdr = self.dice.once_in(4).then_some(Hdr { transfer: HdrTransfer::Hlg, peak: 1000.0 });
         let settings = ProjectSettings { width, height, frame_rate, sample_rate, channels, motion_blur, hdr };
         self.journal.note(format!("settings {settings:?}"));
-        self.doc.edit("Settings", |p| p.settings = settings);
+        let (rt, resettled) = (&self.rt, self.dice.once_in(2));
+        self.doc.edit("Settings", |p| {
+            let before = p.clone();
+            p.settings = settings;
+            if resettled {
+                attaching::resettle(&before, p, rt);
+            }
+        });
         self.rt.sync(&self.doc.project);
         self.sound.reset();
+    }
+
+    /// Crosses on a media, and what goes with them.
+    fn attaching(&mut self) {
+        let shown = self.picture();
+        let media = if self.dice.once_in(20) { self.media() } else { edit::video_event(self.p(), shown).map_or(Id(999_999), |e| e.media) };
+        let t = self.within(shown);
+        let crosses: Vec<Id> = self.p().media_item(media).iter().flat_map(|m| &m.crosses).map(|c| c.id).collect();
+        let (cross, second) = (self.any_of(crosses.clone()), self.any_of(crosses.clone()));
+        // Followed over a stretch, seen here and there.
+        let (at, first) = (self.dice.below(400) as i64, [self.dice.between(-1.0, 1.0) as f32, self.dice.between(-0.6, 0.6) as f32]);
+        let mut now = Motion { x: first[0], y: first[1], ..Motion::IDENTITY };
+        let mut way = |n: usize| -> Vec<Option<Motion>> {
+            let first = std::iter::once(Some(now));
+            let mut then = Vec::new();
+            for _ in 0..n {
+                let d = &mut self.dice;
+                (now.x, now.y) = (now.x + d.between(-0.01, 0.01) as f32, now.y + d.between(-0.01, 0.01) as f32);
+                (now.scale, now.angle) = ((now.scale * d.between(0.97, 1.03) as f32).clamp(0.02, 50.0), now.angle + d.between(-2.0, 2.0) as f32);
+                then.push((!d.once_in(9)).then_some(now));
+            }
+            first.chain(then).collect()
+        };
+        let (back, ahead) = (way(at.min(60) as usize), way(at as usize));
+        // Something that is attached, or that can be.
+        let mut things = attaching::all(self.p());
+        if things.is_empty() || !self.dice.once_in(3) {
+            let id = self.picture();
+            things = vec![Thing::Clip(id), Thing::Frame(id)];
+            let hosts = [Host::Clip(id), Host::Clip(shown), Host::Output].into_iter().chain(self.p().video_tracks.first().map(|t| Host::Track(t.id)));
+            for host in hosts {
+                things.push(Thing::Point { host, fx: self.dice.below(2), point: self.dice.pick(&["center", "?"]).to_string() });
+                things.push(Thing::Mask { host, fx: self.dice.below(2), window: 0 });
+                things.push(Thing::Window { host, layer: 0, window: 0 });
+            }
+        }
+        let thing = self.dice.pick(&things).clone();
+        let how = self.dice.below(14);
+        let takes = [0; 4].map(|_| self.dice.once_in(2));
+        let smooth = *self.dice.pick(&[0.0, 0.3, 2.0]);
+        self.journal.note(format!("attaching how={how} media={media:?} crosses={crosses:?} {cross:?} {second:?} at={at} {thing:?} t={t:?} takes={takes:?} smooth={smooth}"));
+        let rt = &self.rt;
+        self.doc.edit("Attaching", |p| match how {
+            0..=3 => {
+                let id = p.new_id();
+                let Some(m) = p.media.iter_mut().find(|m| m.id == media && m.crosses.len() < 5) else { return };
+                let mut c = Cross::new(id, first, at);
+                c.learn(at, &back, &ahead);
+                m.crosses.push(c);
+                thing.follow(p, rt, media, id, t, takes[0]);
+            }
+            4 => {
+                if let Some(c) = p.media.iter_mut().flat_map(|m| &mut m.crosses).find(|c| c.id == cross) {
+                    c.learn(at, &back, &ahead);
+                }
+            }
+            5..=7 => drop(thing.follow(p, rt, media, cross, t, takes[0])),
+            8 => thing.with_second(p, rt, takes[0].then_some(second), t),
+            9 => thing.center(p, rt, t),
+            10 => {
+                if let Some(a) = thing.attach_mut(p) {
+                    [a.position, a.size, a.rotation, a.hides] = takes;
+                    a.smooth = smooth;
+                }
+            }
+            11 => thing.leave(p, rt, t),
+            12 => thing.to_keys(p, rt),
+            _ => attaching::remove(p, rt, media, cross, t),
+        });
     }
 
     /// Back and forth in the history, or through a file.
@@ -952,6 +1043,17 @@ fn faults(p: &Project) -> Vec<String> {
             all.extend(curve(&pc.frame, |r| [r.center_x, r.center_y, r.width, r.height, r.rotation].iter().all(|v| v.is_finite()) && r.width > 0.0 && r.height > 0.0).map(|m| format!("{:?}: frame {m}", e.id)));
         }
         all.extend(curve(&e.opacity, |v| (0.0..=1.0).contains(v)).map(|m| format!("{:?}: opacity {m}", e.id)));
+    }
+    let sane = |m: &Motion| [m.x, m.y, m.angle].iter().all(|v| v.is_finite() && v.abs() < 1e6) && (1e-4..1e6).contains(&m.scale);
+    for c in p.media.iter().flat_map(|m| &m.crosses) {
+        if c.path.is_empty() || !c.path.iter().all(sane) || !c.fixes.is_sorted() || c.hidden.iter().any(|(a, b)| a > b) {
+            all.push(format!("cross {:?}: {} pictures from {}, put at {:?}, hidden {:?}", c.id, c.path.len(), c.first, c.fixes, c.hidden));
+        }
+    }
+    for thing in attaching::all(p) {
+        if let Some(a) = thing.attach(p).filter(|a| !sane(&a.from) || !(0.0..=2.0).contains(&a.smooth)) {
+            all.push(format!("{thing:?}: attached as {a:?}"));
+        }
     }
     if p.markers.iter().any(|m| m.time < Time::ZERO) || !p.markers.is_sorted_by_key(|m| m.time) {
         all.push(format!("markers {:?}", p.markers));

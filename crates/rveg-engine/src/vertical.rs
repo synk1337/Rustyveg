@@ -18,6 +18,7 @@ use rveg_video::faces::Face;
 use rveg_video::pancrop::{Bars, CropRect, PanCrop};
 use rveg_video::title;
 
+use crate::attached::Scene;
 use crate::edit::part_of_video;
 use crate::facecam::{self, Part};
 use crate::model::{Id, MediaSource, Project, VideoEvent, VideoTrack};
@@ -781,6 +782,8 @@ fn filling(m: &Making, cam: Part, size: (u32, u32), place: Place) -> Framed {
 pub fn apply(p: &mut Project, rt: &Runtime, eyes: &Eyes, wish: &Wish, ids: Option<&[Id]>, above: &str) -> Vec<Shown> {
     let mut shown_by = Vec::new();
     let old = (p.settings.width, p.settings.height);
+    // What goes with a tracked detail is put back beside it at the end.
+    let before = (!crate::attaching::all(p).is_empty()).then(|| p.clone());
     let reshaped = (f64::from(old.0) / f64::from(old.1) / wish.shape - 1.0).abs() > 0.01;
     let new = if reshaped { wish.size(old) } else { old };
     let m = Making { rt, eyes, wish, old, new, rate: p.settings.frame_rate };
@@ -796,17 +799,19 @@ pub fn apply(p: &mut Project, rt: &Runtime, eyes: &Eyes, wish: &Wish, ids: Optio
         let (mut whole, mut others) = (Vec::new(), Vec::new());
         for e in p.video_tracks[k].events.iter().filter(|e| wanted(e) && filmed(p, e.media)) {
             let mut e = e.clone();
-            if !reshaped {
-                // Framed again, from the start.
-                e.pan_crop = None;
-            }
+            let goes_with = e.pan_crop.as_ref().and_then(|pc| pc.follow.as_ref()?.window.attach.clone());
+            // Framed again from the start, or from where the object it goes with has it.
+            e.pan_crop = e.pan_crop.as_ref().filter(|_| reshaped).map(|pc| Scene::new(p, rt).solved_whole(&e, pc).into_owned());
             match m.sits(&e, rt.video(e.media).size()) {
                 Sits::Whole => whole.push(e),
-                other => others.push((e, other)),
+                other => others.push((e, other, goes_with)),
             }
         }
-        for (mut e, sits) in others {
+        for (mut e, sits, goes_with) in others {
             reseat(&m, &mut e, sits);
+            if let (Some(a), Some(f)) = (goes_with, e.pan_crop.as_mut().and_then(|pc| pc.follow.as_mut())) {
+                (f.window.track, f.window.attach) = (None, Some(a));
+            }
             done.insert(e.id, e);
         }
         // The shape of the camera decides of its share: that of the first one, for all of them.
@@ -918,6 +923,9 @@ pub fn apply(p: &mut Project, rt: &Runtime, eyes: &Eyes, wish: &Wish, ids: Optio
         k += 1;
     }
     (p.settings.width, p.settings.height) = new;
+    if let Some(before) = before {
+        crate::attaching::resettle(&before, p, rt);
+    }
     shown_by
 }
 
@@ -1126,7 +1134,7 @@ mod tests {
     }
 
     fn face(x: f64, y: f64) -> Face {
-        Face { x: x as f32, y: y as f32, w: 0.06, h: 0.16, score: 0.9 }
+        Face::upright(x as f32, y as f32, 0.06, 0.16, 0.9)
     }
 
     /// The film was watched: who is there at each instant, and its cuts.

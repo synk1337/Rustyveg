@@ -83,6 +83,7 @@ impl App {
         let typing = ctx.egui_wants_keyboard_input();
         if !typing {
             crate::masks::keys(&mut self.st, ctx);
+            crate::crosses::keys(&mut self.st, ctx);
         }
         // Ctrl+X / C / V (and Shift+Delete, Ctrl+Insert, Shift+Insert) arrive as separate
         // events.
@@ -588,7 +589,7 @@ impl App {
             // The points chosen on a free shape: none any more.
         } else if self.help {
             self.help = false;
-        } else if self.timeline_idle() && !self.st.tracking.busy() {
+        } else if self.timeline_idle() {
             self.st.selection.clear();
             self.st.transitions.ids.clear();
             self.timeline.clear_env_points();

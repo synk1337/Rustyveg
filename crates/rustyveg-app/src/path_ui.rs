@@ -77,11 +77,10 @@ impl Way {
     }
 }
 
-/// The Pan/Crop whose keyframe `t` shows the frame `shown`, its curve and its instant kept.
-pub fn with_key(pc: &PanCrop, t: Time, shown: CropRect, src: (u32, u32)) -> PanCrop {
+/// The Pan/Crop whose keyframe `t` is `keyed`, its curve and its instant kept.
+pub fn with_key(pc: &PanCrop, t: Time, keyed: CropRect) -> PanCrop {
     let mut pc = pc.clone();
     if let Some(i) = pc.frame.keys().iter().position(|k| k.time == t) {
-        let keyed = pc.keyed_for(shown, t, src);
         pc.frame.move_key(i, t, keyed);
     }
     pc
@@ -199,7 +198,7 @@ mod tests {
         let gaps: Vec<f32> = way.dots.windows(2).map(|w| w[1].x - w[0].x).collect();
         assert!((gaps[0] / gaps[gaps.len() - 1] - 2.0).abs() < 0.01 && gaps[0] > 7.0, "{gaps:?}");
         // The keyframe moved: the others and its curve stay.
-        let moved = with_key(&pc, s(1.0), pc.keyed_at(s(1.0)).centered_at(900.0, 600.0), (1600, 900));
+        let moved = with_key(&pc, s(1.0), pc.keyed_at(s(1.0)).centered_at(900.0, 600.0));
         assert_eq!(moved.frame.keys()[1].value.center_y, 600.0);
         assert!([0, 2].iter().all(|i| moved.frame.keys()[*i] == pc.frame.keys()[*i]) && moved.frame.keys().len() == 3);
         // A frame that does not move has no way; one with too many keyframes shows its line only.

@@ -4073,7 +4073,7 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
     }
     crate::clip_sounds::menu(ui, st, id, &targets);
     if let Some(e) = edit::video_event(&st.doc.project, id).cloned() {
-        if crate::rhythm::beat_menu(ui, st, &targets) || crate::moves_ui::menu(ui, st, &targets) || crate::own_moves_ui::copy_menu(ui, st, id, &targets) || crate::masks::menu(ui, st, &targets) {
+        if crate::rhythm::beat_menu(ui, st, &targets) || crate::moves_ui::menu(ui, st, &targets) || crate::own_moves_ui::copy_menu(ui, st, id, &targets) || crate::masks::menu(ui, st, &targets) || crate::crosses::menu(ui, st, &targets) {
             ui.close();
         }
         ui.menu_button(tr!("Resample"), |ui| {

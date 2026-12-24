@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::i18n::{n_, tr};
 use crate::path::{Path, PathPoint, ReadyShape};
-use crate::{Envelope, Keyframe, Lerp, Time};
+use crate::{Attach, Envelope, Keyframe, Lerp, Time};
 
 fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
@@ -205,7 +205,8 @@ mod path_file {
         Ok(match Stored::deserialize(from)? {
             Stored::Still(path) => Envelope::constant(path),
             Stored::Keys(keys) if keys.is_empty() => Envelope::constant(Path::default()),
-            Stored::Keys(keys) => Envelope::from_keys(keys),
+            // A single keyframe is written twice.
+            Stored::Keys(keys) => Envelope::try_from(keys).map_err(serde::de::Error::custom)?,
         })
     }
 }
@@ -228,6 +229,14 @@ pub struct Window {
     /// key per tracked frame. It is added to its placement, which stays adjustable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub track: Option<Envelope<Motion>>,
+    /// A tracked detail of a clip it goes with, instead of [`track`](Self::track).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attach: Option<Attach>,
+}
+
+/// A path that does not move has no time, as it is written in the files.
+fn resting(path: Envelope<Path>) -> Envelope<Path> {
+    if path.is_animated() { path } else { Envelope::constant(path.value_at(Time::ZERO)) }
 }
 
 impl Default for Window {
@@ -249,7 +258,7 @@ impl Window {
             // Correction at the top of the image, fading toward the bottom (a sky).
             WindowKind::Gradient => (shape(0.6, 0.6, 90.0, 0.5), Path::default()),
         };
-        Window { kind, enabled: true, invert: false, join: Join::Add, shape, path: Envelope::constant(path), track: None }
+        Window { kind, enabled: true, invert: false, join: Join::Add, shape, path: Envelope::constant(path), track: None, attach: None }
     }
 
     /// A window with a ready-made free shape, `height` tall, its edge sharp.
@@ -297,7 +306,7 @@ impl Window {
 
     /// The envelopes shifted by `dt` (trimmed event start).
     pub fn shifted(&self, dt: Time) -> Window {
-        Window { shape: self.shape.shifted(dt), path: self.path.shifted(dt), track: self.track.as_ref().map(|m| m.shifted(dt)), ..self.clone() }
+        Window { shape: self.shape.shifted(dt), path: resting(self.path.shifted(dt)), track: self.track.as_ref().map(|m| m.shifted(dt)), ..self.clone() }
     }
 
     /// The envelopes stretched in time by `factor`, around 0 (a clip stretched: its windows stay on
@@ -310,6 +319,7 @@ impl Window {
     pub fn split_at(&self, at: Time) -> (Window, Window) {
         let (sa, sb) = self.shape.split_at(at);
         let (pa, pb) = self.path.split_at(at);
+        let (pa, pb) = (resting(pa), resting(pb));
         let (ta, tb) = match &self.track {
             Some(m) => {
                 let (a, b) = m.split_at(at);
@@ -322,7 +332,7 @@ impl Window {
 
     /// Moves over time (keyframes or tracking).
     pub fn is_animated(&self) -> bool {
-        !self.shape.is_constant() || !self.path.is_constant() || self.track.is_some()
+        !self.shape.is_constant() || !self.path.is_constant() || self.track.is_some() || self.attach.is_some()
     }
 }
 
@@ -640,6 +650,16 @@ mod tests {
         let (a, b) = w.split_at(Time::from_seconds(1.0));
         assert_eq!(a.path.value_at(Time::from_seconds(0.5)), w.path.value_at(Time::from_seconds(0.5)));
         assert_eq!(b.path.value_at(Time::ZERO), w.path.value_at(Time::from_seconds(1.0)));
+        // A path with a single keyframe keeps it, one that does not move has none: in a file too.
+        let read = |w: &Window| -> Window { serde_json::from_value(serde_json::to_value(w).unwrap()).unwrap() };
+        let still = Window { path: Envelope::constant(w.path.value_at(Time::ZERO)), ..w.clone() };
+        let keyed = Window { path: still.path.clone().animated(), ..w.clone() };
+        for w in [&still, &keyed] {
+            let (a, b) = w.split_at(Time::from_seconds(0.7));
+            for part in [w.shifted(Time::from_seconds(-3.0)), a, b] {
+                assert!(read(&part) == part && part.path.is_animated() == w.path.is_animated());
+            }
+        }
         // A window of an old file.
         let old: Window = serde_json::from_str(r#"{"kind":"polygon","enabled":true,"invert":false,"shape":[{"time":0,"value":{"x":0,"y":0,"width":1,"height":1,"angle":0,"soft":0},"curve":"linear"}],"points":[[-0.5,-0.5],[0.5,-0.5],[0.5,0.5]]}"#).unwrap();
         assert_eq!((old.path.value_at(Time::ZERO).len(), old.join), (3, Join::Add));

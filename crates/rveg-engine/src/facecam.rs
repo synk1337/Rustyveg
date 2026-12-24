@@ -62,7 +62,7 @@ fn settled(looks: &[&Look]) -> Option<Face> {
         v.sort_by(f32::total_cmp);
         v[v.len() / 2]
     };
-    Some(Face { x: middle(|f| f.x), y: middle(|f| f.y), w: middle(|f| f.w), h: middle(|f| f.h), score: count(best) as f32 / some.len() as f32 })
+    Some(Face::upright(middle(|f| f.x), middle(|f| f.y), middle(|f| f.w), middle(|f| f.h), count(best) as f32 / some.len() as f32))
 }
 
 /// Lines of edges that are always there, in one direction.
@@ -193,7 +193,7 @@ mod tests {
     fn the_camera_of_a_player_is_found() {
         for cam in [[10, 110, 90, 170], [230, 0, 320, 68], [0, 60, 70, 120]] {
             let [l, t, r, b] = cam.map(|v| v as f32);
-            let face = Face { x: (l + r) / 640.0, y: (t + 0.45 * (b - t)) / 180.0, w: 0.06, h: 0.14, score: 0.9 };
+            let face = Face::upright((l + r) / 640.0, (t + 0.45 * (b - t)) / 180.0, 0.06, 0.14, 0.9);
             let (found, sure) = find(&seen(Some(cam), face)).unwrap();
             let expected = [l / 320.0, t / 180.0, r / 320.0, b / 180.0];
             assert!(sure && found.iter().zip(expected).all(|(a, b)| (a - b).abs() < 0.013), "{found:?} instead of {expected:?}");
@@ -202,10 +202,10 @@ mod tests {
 
     #[test]
     fn someone_filmed_is_not_a_players_camera() {
-        let near = Face { x: 0.5, y: 0.4, w: 0.2, h: 0.45, score: 0.9 };
+        let near = Face::upright(0.5, 0.4, 0.2, 0.45, 0.9);
         assert!(find(&seen(None, near)).is_none(), "a large face");
         // Someone cut out on the game: no edges, only a face that stays there.
-        let out = seen(None, Face { x: 0.12, y: 0.8, w: 0.06, h: 0.14, score: 0.9 });
+        let out = seen(None, Face::upright(0.12, 0.8, 0.06, 0.14, 0.9));
         let (part, sure) = find(&out).unwrap();
         assert!(sure && part[0] < 0.06 && part[2] > 0.18 && part[1] < 0.72 && part[3] > 0.9, "{part:?}");
         // Someone in a corner, and nothing else: they are who is filmed.
@@ -213,7 +213,7 @@ mod tests {
         still[0].looks.iter_mut().for_each(|l| l.action = [0.15, 0.85, 0.5]);
         assert!(!find(&still).unwrap().1);
         // Someone who walks across.
-        let mut walk = seen(None, Face { x: 0.1, y: 0.4, w: 0.06, h: 0.14, score: 0.9 });
+        let mut walk = seen(None, Face::upright(0.1, 0.4, 0.06, 0.14, 0.9));
         walk[0].looks.iter_mut().enumerate().for_each(|(k, l)| l.faces.iter_mut().for_each(|f| f.x = 0.1 + 0.02 * k as f32));
         assert!(find(&walk).is_none());
         assert!(find(&[]).is_none());

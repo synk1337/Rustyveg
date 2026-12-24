@@ -16,11 +16,7 @@ use rveg_video::color::{Grade, Hdr};
 use rveg_video::stabilize::Stabilize;
 use serde::{Deserialize, Serialize};
 
-/// Stable identifier (media, track, event). Never changes, even after a move or a
-/// reorder: the interface and the history refer to it.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct Id(pub u64);
+pub use rveg_core::{Attach, Id};
 
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MotionBlur {
@@ -243,6 +239,9 @@ pub struct VideoEvent {
         /// `None` = default setting (whole source at the output's aspect ratio).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pan_crop: Option<PanCrop>,
+    /// A detail of another clip it goes with, once framed ([`crate::attached`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attach: Option<Attach>,
     #[serde(default, skip_serializing_if = "Fade::is_untouched")]
     pub fade_in: Fade,
     #[serde(default, skip_serializing_if = "Fade::is_untouched")]
@@ -294,6 +293,7 @@ impl VideoEvent {
             resample: Resample::Nearest,
             fx: Vec::new(),
             pan_crop: None,
+            attach: None,
             fade_in: Fade::NONE,
             fade_out: Fade::NONE,
             fade_in_transition: None,
@@ -733,6 +733,9 @@ pub struct MediaItem {
     /// What is said in it, once listened to: one for each of its sounds that was.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub transcripts: Vec<crate::speech::Transcript>,
+    /// The details followed in its picture ([`crate::cross`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub crosses: Vec<crate::cross::Cross>,
 }
 
 /// Timeline marker (M key).
@@ -800,7 +803,7 @@ impl Project {
         /// Adds a media and returns its identifier.
     pub fn add_media(&mut self, name: &str, source: MediaSource) -> Id {
         let id = self.new_id();
-        self.media.push(MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new() });
+        self.media.push(MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), crosses: Vec::new() });
         id
     }
 

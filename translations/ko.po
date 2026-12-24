@@ -71,6 +71,10 @@ msgstr " (끝나기 전에 중지됨)"
 msgid "(constant power between two different sounds; smooth keeps the level across a cut in the same sound)"
 msgstr "(서로 다른 두 소리 사이는 정전력, 같은 소리를 자른 곳에서는 ‘부드럽게’가 레벨을 유지)"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "(deleted cross)"
+msgstr "(삭제된 십자)"
+
 #: crates/rustyveg-cli/src/main.rs
 msgid "--codec expects h264, hevc, av1 or prores"
 msgstr "--codec에는 h264, hevc, av1 또는 prores가 필요합니다"
@@ -204,6 +208,10 @@ msgstr "클립의 Pan/Crop, 효과, 컬러 그레이딩: 오른쪽 위의 아이
 msgid "A copy every"
 msgstr "복사본 간격"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "A cross is put on it and follows it by itself"
+msgstr "그 위에 십자가 놓이고 자동으로 따라갑니다"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "A different move for each"
 msgstr "클립마다 다른 움직임"
@@ -280,10 +288,6 @@ msgstr "소용돌이치며 휩쓰는 소리."
 msgid "A transition on {n} cut"
 msgid_plural "A different transition on each of {n} cuts: once more for another draw"
 msgstr[0] "컷 {n}개에 각각 다른 전환을 적용함: 다시 하면 다른 조합"
-
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "A window appears on the picture: place it over a face or an object, then track it. The frame goes with it, whatever its size and its keyframes."
-msgstr "화면에 윈도우가 나타납니다. 얼굴이나 물체 위에 놓고 트래킹하세요. 프레임의 크기나 키프레임과 상관없이 함께 움직입니다."
 
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
@@ -586,14 +590,6 @@ msgstr "추가 보정"
 msgid "Also select the clips to match (Ctrl+click), then right-click this shot"
 msgstr "매칭할 클립도 선택한 뒤 (Ctrl+클릭) 이 샷을 우클릭하세요"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Also track the rotation of the object"
-msgstr "물체의 회전도 트래킹"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Also track zoom: the object moves closer or farther away"
-msgstr "줌도 트래킹: 물체가 가까워지거나 멀어질 때"
-
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Alt+D, then: D or V = default layout · 1 to 5 = ready-made layouts · A = mixing · C = color grading"
 msgstr "Alt+D 다음: D 또는 V = 기본 레이아웃 · 1~5 = 기본 제공 레이아웃 · A = 믹싱 · C = 컬러 그레이딩"
@@ -617,6 +613,10 @@ msgstr "양"
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Amplitude"
 msgstr "진폭"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "An adjustment clip covers the whole picture: its effects can go with an object, in the Effects tab."
+msgstr "조정 클립은 화면 전체를 덮습니다. 대상을 따라갈 수 있는 것은 효과 탭의 효과입니다."
 
 #: crates/rveg-video/src/fx.rs
 msgid "An elegant title"
@@ -690,6 +690,10 @@ msgstr "애니메이션 길이"
 #: crates/rveg-video/src/transform.rs
 msgid "Animation speed"
 msgstr "애니메이션 속도"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Another object…"
+msgstr "다른 대상…"
 
 #: crates/rveg-video/src/repair.rs
 msgid "Another part of the picture"
@@ -831,6 +835,10 @@ msgstr "프로젝트 커서 위치에 넣고 뒤쪽을 밀어냄 (Shift+A)"
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the start of the clip"
 msgstr "클립 시작 부분"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Attached: it goes with the object"
+msgstr "연결됨: 대상과 함께 움직입니다"
 
 #: crates/rveg-audio/src/fx.rs
 msgid "Attack"
@@ -1512,7 +1520,7 @@ msgstr "카메라 셔터"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "매칭할 수 없음: 클립의 이미지가 비어 있거나 투명합니다."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Cancel"
 msgstr "취소"
 
@@ -1635,6 +1643,10 @@ msgstr "“{name}”의 중심: 드래그하세요. 더블클릭: 가운데로 �
 #: crates/rustyveg-app/src/app.rs
 msgid "Center on cursor"
 msgstr "커서를 중앙에"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Center on the object"
+msgstr "대상 가운데로"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Center the view on the cursor"
@@ -1812,6 +1824,10 @@ msgstr "클릭"
 msgid "Click a color in the preview: three points are placed on its hue; drag the middle one"
 msgstr "미리 보기에서 색을 클릭하세요: 그 색조에 점 세 개가 놓입니다. 가운데 점을 드래그하세요"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click a face or an object of this clip: a cross is put on it and followed by itself. The frame goes with it, whatever its size and its keyframes."
+msgstr "이 클립의 얼굴이나 물체를 클릭하면 그 위에 십자가 놓이고 자동으로 따라갑니다. 프레임은 크기와 키프레임에 상관없이 십자와 함께 움직입니다."
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Click a gray or a white in the preview."
 msgstr "미리 보기에서 회색이나 흰색을 클릭하세요."
@@ -1835,6 +1851,10 @@ msgstr "클릭: 다시 자동으로 선택"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Click another shade to add to the selection"
 msgstr "선택 영역에 추가할 다른 색조를 클릭하세요"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Click it in the preview…"
+msgstr "미리보기에서 클릭…"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Click on someone, or on a place, for the frame to follow in this shot"
@@ -1868,6 +1888,14 @@ msgstr "미리 보기에서 분리할 색을 클릭하세요."
 msgid "Click the color to take in the preview."
 msgstr "미리 보기에서 가져올 색을 클릭하세요."
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Click the object to follow: a face, a logo, a detail that stands out · Esc: cancel"
+msgstr "따라갈 대상을 클릭: 얼굴, 로고, 눈에 띄는 부분 · Esc: 취소"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Click the object, on this picture or in the preview."
+msgstr "이 그림이나 미리 보기에서 대상을 클릭하세요."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Click the “fx” icon of a video event, or the FX button of a track or of a mixer channel: its effects show here."
 msgstr "비디오 이벤트의 “fx” 아이콘이나 트랙 또는 믹서 채널의 FX 버튼을 클릭하면 여기에 효과가 표시됩니다."
@@ -1879,6 +1907,10 @@ msgstr "클릭하여 접기 또는 펼치기"
 #: crates/rustyveg-app/src/masks.rs
 msgid "Click: a corner · Drag: a curve · First point or Enter: done · Backspace: undo the last point · Esc: cancel"
 msgstr "클릭: 모서리 · 드래그: 곡선 · 첫 포인트 또는 Enter: 완료 · Backspace: 마지막 포인트 취소 · Esc: 취소"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Click: its settings, and its box in the preview"
+msgstr "클릭: 설정과 미리보기의 상자"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Click: listen · double-click: place at the cursor · or drag onto the timeline"
@@ -2440,9 +2472,17 @@ msgstr "검은 띠가 없도록 자르기"
 msgid "Cross"
 msgstr "십자"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Cross on an object"
+msgstr "대상에 십자 놓기"
+
 #: crates/rveg-video/src/looks.rs
 msgid "Cross process"
 msgstr "크로스 프로세스"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Cross {number}"
+msgstr "십자 {number}"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/transition_ui.rs crates/rveg-video/src/transition.rs
 msgid "Crossfade"
@@ -2696,6 +2736,10 @@ msgstr "삭제\tDelete"
 msgid "Delete all"
 msgstr "모두 삭제"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Delete cross"
+msgstr "십자 삭제"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Delete crossfade"
 msgstr "크로스페이드 삭제"
@@ -2821,6 +2865,22 @@ msgstr "깊이"
 #: crates/rveg-video/src/creative.rs
 msgid "Desaturation"
 msgstr "채도 감소"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Detach"
+msgstr "분리"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Detach from the object"
+msgstr "대상에서 분리"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Detach: it stays where it is now"
+msgstr "분리: 지금 위치에 그대로 남습니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Detached: it stays where it is now"
+msgstr "분리됨: 지금 위치에 그대로 남습니다"
 
 #: crates/rveg-video/src/generate.rs crates/rveg-video/src/transition.rs
 msgid "Detail"
@@ -4186,13 +4246,42 @@ msgstr "초점 맞추며 등장"
 msgid "Folder of sounds"
 msgstr "소리 폴더"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/crosses.rs
 msgid "Follow a subject"
 msgstr "피사체 따라가기"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Follow again"
+msgstr "다시 추적"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Follow again from here"
+msgstr "여기서부터 다시 추적"
+
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/layers_ui.rs
+msgid "Follow an object"
+msgstr "대상 따라가기"
 
 #: crates/rveg-video/src/repair.rs
 msgid "Follow the motion"
 msgstr "움직임 따라가기"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Follow what it surrounds"
+msgstr "둘러싼 대상 따라가기"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Followed over {n} frame"
+msgid_plural "Followed over {n} frames"
+msgstr[0] "{n}프레임 추적됨"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Following the object: {share}% · Esc: stop"
+msgstr "대상 추적 중: {share}% · Esc: 중지"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Following the object… (Esc stops)"
+msgstr "대상 추적 중… (Esc로 중지)"
 
 #: crates/rveg-video/src/title.rs
 msgid "Font"
@@ -4327,10 +4416,6 @@ msgstr "오른쪽에서 왼쪽으로. 파노라마는 끝에서 끝까지 훑습
 msgid "From the center"
 msgstr "중앙에서"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "From the cursor to the end, then to the start (Esc stops)"
-msgstr "커서에서 끝까지, 그다음 처음까지(Esc로 중지)"
-
 #: crates/rustyveg-app/src/inspector.rs
 msgid "From the cursor, the sound slows down until it stops, its pitch with it"
 msgstr "커서부터 소리가 멈출 때까지 느려지고 음높이도 함께 내려갑니다"
@@ -4342,6 +4427,10 @@ msgstr "가장자리부터"
 #: crates/rveg-engine/src/moves.rs
 msgid "From top to bottom; a tall picture is gone down whole"
 msgstr "위에서 아래로. 세로로 긴 그림은 전체를 훑습니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "From where it is at the cursor, up to the places where it was put by hand"
+msgstr "커서 위치에서 손으로 놓은 곳까지"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
@@ -4575,6 +4664,10 @@ msgstr "적용 대상: {target}"
 #: crates/rveg-video/src/title.rs
 msgid "Goes out"
 msgstr "퇴장"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Goes with"
+msgstr "함께 움직임"
 
 #: crates/rveg-video/src/title.rs
 msgid "Going out duration"
@@ -4888,6 +4981,10 @@ msgstr "모든 구간 숨기기"
 msgid "Hide envelope"
 msgstr "엔벨로프 숨기기"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Hide it with the object"
+msgstr "대상과 함께 숨기기"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Hide the edges"
 msgstr "가장자리 숨기기"
@@ -5011,6 +5108,10 @@ msgstr "프레임이 움직이는 동안 셔터가 열려 있는 정도: 0%는 �
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
 msgstr "셔터가 열려 있는 정도: 50%는 영화 카메라처럼, 100%는 매우 강하게. 프레임 레이트와 관계없이 모든 영상에 적용됩니다."
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "How much of the object it looks at (part of the height of the picture): larger when it is lost, smaller when what is around moves differently. It is then followed again from the cursor"
+msgstr "대상을 얼마나 넓게 보는지(화면 높이 대비): 놓치면 크게, 주변이 다르게 움직이면 작게. 바꾸면 커서부터 다시 추적합니다"
 
 #: crates/rveg-video/src/fx.rs
 msgid "How much of the picture stays visible around the shape"
@@ -5316,9 +5417,29 @@ msgstr "불규칙성"
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr "색 분리: 색조, 채도, 휘도"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "It goes with an object of another clip: click the object in the preview, it is tracked by itself"
+msgstr "다른 클립의 대상과 함께 움직입니다. 미리보기에서 대상을 클릭하면 자동으로 추적합니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "It goes with an object of the picture: click it in the preview, it is tracked by itself"
+msgstr "화면 속 대상과 함께 움직입니다. 미리보기에서 클릭하면 자동으로 추적합니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "It grows as the object comes closer"
+msgstr "대상이 가까워지면 커집니다"
+
+#: crates/rustyveg-app/src/layers_ui.rs
+msgid "It has a tracked motion of its own, from {from} to {to}: moving it shifts it on top."
+msgstr "{from}부터 {to}까지 자체 트래킹된 움직임이 있습니다. 옮기면 그 움직임에 더해 이동합니다."
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "It holds all the others: with them, everything is heard twice"
 msgstr "다른 모든 소리가 들어 있습니다: 함께 재생하면 모두 두 번 들립니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "It is seen all along"
+msgstr "계속 보입니다"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
@@ -5332,9 +5453,17 @@ msgstr "파일 > 자동 저장에 남아 있습니다"
 msgid "It stays until you remove it ({key}) or make another one. What an edit changes is computed again by itself."
 msgstr "제거하거나 ({key}) 다른 미리 보기를 만들 때까지 유지됩니다. 편집으로 바뀐 부분은 자동으로 다시 계산됩니다."
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "It stays where it is now"
+msgstr "지금 위치에 그대로 남습니다"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "It takes the speed of its picture, always in sync with it."
 msgstr "화면의 속도를 따르며 항상 화면과 맞습니다."
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "It turns with the object"
+msgstr "대상과 함께 회전합니다"
 
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
@@ -5351,6 +5480,10 @@ msgstr "그 클립은 이 소리들만 재생하고 녹화의 다른 소리는 �
 #: crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
 msgstr "키프레임이 사라지고 커서 위치의 값이 유지됩니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Its middle comes on the cross"
+msgstr "가운데가 십자 위로 옵니다"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Its proxy is being made: {percent}%"
@@ -6489,18 +6622,6 @@ msgstr "모션 블러"
 msgid "Motion blur only shows in “Best” quality and in exports."
 msgstr "모션 블러는 “최상” 품질과 내보내기에서만 표시됩니다."
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Motion tracking: on the color grade of a clip."
-msgstr "모션 트래킹: 클립의 컬러 그레이딩에서 사용합니다."
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Motion tracking: on the effects of a clip."
-msgstr "모션 트래킹: 클립의 효과에서 사용합니다."
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Motion tracking: on the effects that come before the framed picture (drop shadow, stroke)."
-msgstr "모션 트래킹: 프레이밍된 이미지 이전의 효과에서 사용합니다 (그림자, 외곽선)."
-
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Mouse"
 msgstr "마우스"
@@ -6552,6 +6673,10 @@ msgstr "포인트 이동"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Move title"
 msgstr "제목 이동"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Move tracking cross"
+msgstr "추적 십자 이동"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Move transition"
@@ -6669,7 +6794,7 @@ msgstr "내 소리"
 msgid "My {place} {n}"
 msgstr "내 {place} {n}"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Name"
 msgstr "이름"
 
@@ -6781,6 +6906,10 @@ msgstr "다음 마커 (선택한 트랙: 볼륨 / 레벨)"
 msgid "Next one (Enter)"
 msgstr "다음 (Enter)"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Next place out of sight"
+msgstr "다음으로 안 보이는 곳"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Next room (muffled)"
 msgstr "옆방 (먹먹하게)"
@@ -6836,6 +6965,10 @@ msgstr "“{name}”에 뚜렷한 비트가 없습니다. 음성이나 환경음
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "No clip at the cursor: sample picture"
 msgstr "커서 위치에 클립이 없음: 샘플 이미지"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "No clip shows this object: there is nothing to follow"
+msgstr "이 대상을 보여 주는 클립이 없어 추적할 것이 없습니다"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "No copy of this project yet"
@@ -6985,6 +7118,10 @@ msgstr "이 이벤트들을 옮길 아래 트랙이 없습니다"
 msgid "No transition matches “{query}”"
 msgstr "“{query}”에 해당하는 전환이 없습니다"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "No video there: click an object of a clip that was filmed or recorded"
+msgstr "그곳에는 영상이 없습니다. 촬영하거나 녹화한 클립의 대상을 클릭하세요"
+
 #: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs
 msgid "Noise"
 msgstr "노이즈"
@@ -7045,6 +7182,10 @@ msgstr "찾은 항목 없음"
 msgid "Nothing is cut: the picture over itself, enlarged and blurred"
 msgstr "잘리지 않음: 확대해 흐리게 한 화면 위에 전체 화면을 표시"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Nothing is followed"
+msgstr "추적하는 것이 없습니다"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Nothing is heard in it"
 msgstr "아무 소리도 들리지 않습니다"
@@ -7081,10 +7222,6 @@ msgstr "다시 실행할 작업 없음"
 msgid "Nothing to split under the cursor"
 msgstr "커서 아래에 분할할 항목이 없습니다"
 
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Nothing to track in this direction: the cursor is at the edge of the clip."
-msgstr "이 방향으로 트래킹할 것이 없습니다: 커서가 클립 가장자리에 있습니다."
-
 #: crates/rustyveg-app/src/app.rs
 msgid "Nothing to undo"
 msgstr "실행 취소할 작업 없음"
@@ -7120,6 +7257,16 @@ msgstr "외곽선"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Object"
 msgstr "사물"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Object followed over {frames} frames ({secs} s), out of sight {n} time. If the cross is off, drag it back onto the object."
+msgid_plural "Object followed over {frames} frames ({secs} s), out of sight {n} times. Where the cross is off, drag it back onto the object."
+msgstr[0] "{frames}프레임 동안 대상을 추적했습니다({secs}초). 보이지 않은 횟수: {n}. 십자가 어긋난 곳에서는 대상 위로 다시 끌어 놓으세요."
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Object followed over {n} frame ({secs} s)."
+msgid_plural "Object followed over {n} frames ({secs} s)."
+msgstr[0] "{n}프레임 동안 대상을 추적했습니다({secs}초)."
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Objects"
@@ -7200,6 +7347,10 @@ msgstr "오래된 사진"
 #: crates/rveg-audio/src/presets.rs
 msgid "Old radio"
 msgstr "옛날 라디오"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "On another detail of the same object: the size and the rotation are then those of the line between the two, much steadier than those of a single detail"
+msgstr "같은 대상의 다른 부분에 놓습니다. 크기와 회전을 두 점을 잇는 선에서 구하므로 한 점일 때보다 훨씬 안정적입니다"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "On both ends of each selected video clip: its cuts and overlaps, and from or to black where nothing touches it"
@@ -7514,6 +7665,10 @@ msgstr "3분 초과: YouTube에서 Shorts로 인정되지 않습니다."
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Over how long the camera's motion is smoothed: longer is steadier, shorter follows the moves more closely"
 msgstr "카메라 움직임을 부드럽게 하는 시간: 길수록 안정적이고, 짧을수록 움직임을 더 가깝게 따라갑니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Over how long the motion is averaged: longer is steadier, shorter follows more closely"
+msgstr "움직임을 평균 내는 길이: 길수록 안정적이고, 짧을수록 바짝 따라갑니다"
 
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Over the clip"
@@ -7886,9 +8041,9 @@ msgstr "선택한 이벤트 안에 커서를 놓으세요"
 msgid "Place the cursor on a cut or in an overlap of two video clips, then double-click the transition"
 msgstr "커서를 두 비디오 클립의 컷 지점이나 겹친 부분에 두고 전환을 더블클릭하세요"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "Place the window over the subject at the cursor, then track it."
-msgstr "커서 위치에서 피사체 위에 윈도우를 놓고 트래킹하세요."
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Place the window over a face or an object at the cursor: a cross is put in it, and the window goes with it over the whole clip, with its size and its rotation"
+msgstr "커서 위치에서 얼굴이나 물체 위에 윈도우를 놓으면 그 안에 십자가 놓이고, 윈도우가 크기와 회전까지 포함해 클립 전체에서 함께 움직입니다"
 
 #: crates/rustyveg-app/src/window_overlay.rs
 msgid "Place window"
@@ -8030,7 +8185,7 @@ msgstr "인물 보정"
 msgid "Portrait: the largest in the feed of Instagram"
 msgstr "세로형: Instagram 피드에서 가장 크게 보임"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs
 msgid "Position"
 msgstr "위치"
 
@@ -8285,6 +8440,14 @@ msgstr "커서를 비디오 클립 위에 두거나 클립을 선택하세요: �
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Put the cursor over the clip first: the ramp goes there"
 msgstr "먼저 커서를 클립 위에 놓으세요. 램프가 그 자리에 들어갑니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Put the cursor where the clip shows the object"
+msgstr "클립에 대상이 보이는 곳에 커서를 두세요"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Puts the cursor where the object is next lost: the cross can be dragged back onto it"
+msgstr "다음으로 대상을 놓치는 곳으로 커서를 옮깁니다. 그곳에서 십자를 다시 대상 위로 끌 수 있습니다"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Puts the sound in a room, from a small room to a cathedral."
@@ -8866,6 +9029,10 @@ msgstr "50 또는 60 Hz 전원 험과 그 배음을 제거합니다."
 msgid "Rename"
 msgstr "이름 바꾸기"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Rename cross"
+msgstr "십자 이름 바꾸기"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Rename layer"
 msgstr "레이어 이름 바꾸기"
@@ -9218,7 +9385,7 @@ msgstr "로즈"
 msgid "Rose leak"
 msgstr "장밋빛 번짐"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Rotation"
 msgstr "회전"
 
@@ -9494,6 +9661,10 @@ msgstr "텍스트 검색"
 #: crates/rustyveg-app/src/library.rs
 msgid "Search transitions"
 msgstr "전환 검색"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Second cross"
+msgstr "두 번째 십자"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Second person"
@@ -9923,9 +10094,13 @@ msgstr "사이렌"
 msgid "Six-pointed star"
 msgstr "육각 별"
 
-#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Size"
 msgstr "크기"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Size of the cross"
+msgstr "십자 크기"
 
 #: crates/rveg-video/src/enhance.rs
 msgid "Skin smoothing"
@@ -10100,7 +10275,7 @@ msgstr "슬로 모션 부드럽게"
 msgid "Smooth the speed curve"
 msgstr "속도 곡선 부드럽게"
 
-#: crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/stylize.rs
 msgid "Smoothing"
 msgstr "부드럽게"
 
@@ -10601,7 +10776,7 @@ msgstr "스티커"
 msgid "Sticker text"
 msgstr "스티커 글자"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/stabilize_ui.rs
+#: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stop"
 msgstr "중지"
 
@@ -10644,10 +10819,6 @@ msgstr "스톱 모션"
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stop the analysis (Esc): the clip stays as it was"
 msgstr "분석 중지 (Esc): 클립은 그대로 유지됩니다"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Stop tracking (Esc): frames already tracked are kept"
-msgstr "트래킹 중지 (Esc): 이미 트래킹한 프레임은 유지됩니다"
 
 #: crates/rustyveg-app/src/listening.rs
 msgid "Stop. The download goes on from there next time."
@@ -11021,6 +11192,10 @@ msgstr "클립이 있는 비디오 트랙 전체"
 msgid "The corrected image"
 msgstr "보정된 이미지"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The cross on the object it follows: it is in the preview, and can be dragged where it drifted"
+msgstr "따라가는 대상에 놓인 십자: 미리보기에 있으며 어긋난 곳에서 끌어 고칠 수 있습니다"
+
 #: crates/rustyveg-app/src/window_overlay.rs
 msgid "The curve passes through it without a break"
 msgstr "곡선이 꺾이지 않고 지나갑니다"
@@ -11301,6 +11476,10 @@ msgstr "프로젝트의 밝기 범위, 지원하는 화면용"
 msgid "The same keyframes, at the same times from the start of the clip"
 msgstr "클립 시작부터 같은 시점에 같은 키프레임을 넣습니다"
 
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/pancrop_ui.rs
+msgid "The same motion, as ordinary keyframes to change by hand: it is no longer attached"
+msgstr "같은 움직임을 손으로 바꿀 수 있는 일반 키프레임으로 만듭니다. 연결은 해제됩니다"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The same points, at the same times from the start of the clip"
 msgstr "클립 시작부터 같은 시점에 같은 포인트를 넣습니다"
@@ -11320,6 +11499,10 @@ msgstr "같은 내용의 다른 언어"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The same, but two people too far apart are shown one above the other"
 msgstr "같지만, 너무 떨어진 두 사람은 위아래로 나누어 보여 줍니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The second cross goes on the same clip as the first one"
+msgstr "두 번째 십자는 첫 번째와 같은 클립에 놓습니다"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The selected area in color, the rest in gray"
@@ -11398,9 +11581,17 @@ msgid "The tempo varies: {n} beat, followed one by one."
 msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] "템포가 변합니다: {n}박을 하나씩 추적했습니다."
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The title, the picture or the video goes with an object of another clip: click the object in the preview, it is tracked by itself"
+msgstr "제목, 그림 또는 영상이 다른 클립의 대상과 함께 움직입니다. 미리보기에서 대상을 클릭하면 자동으로 추적합니다"
+
 #: crates/rustyveg-app/src/listening.rs
 msgid "The track on which someone speaks. With the microphone apart from the game, the words are understood better."
 msgstr "누군가 말하는 트랙. 마이크가 게임 소리와 분리되어 있으면 단어를 더 잘 알아듣습니다."
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The tracked motion is now ordinary keyframes"
+msgstr "추적한 움직임이 일반 키프레임이 되었습니다"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The tracks beneath, or black"
@@ -11467,12 +11658,16 @@ msgid "The width of the camera, of that of the picture"
 msgstr "화면 너비에 대한 카메라의 너비"
 
 #: crates/rustyveg-app/src/layers_ui.rs
-msgid "The window follows what it surrounds (a face, an object): place it over it at the cursor, then track it forward or backward through the shot"
-msgstr "윈도우가 둘러싼 대상(얼굴, 물체)을 따라갑니다: 커서 위치에서 대상 위에 놓고, 샷 앞이나 뒤로 트래킹하세요"
-
-#: crates/rustyveg-app/src/layers_ui.rs
 msgid "The window goes back to its place, without the tracked motion"
 msgstr "트래킹된 움직임 없이 윈도우가 원래 위치로 돌아갑니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The window goes with a cross put on an object, as titles, pictures and effects do"
+msgstr "제목, 그림, 효과처럼 대상에 놓은 십자와 함께 창이 움직입니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "The window surrounds no video here: put it around an object of a clip that was filmed or recorded"
+msgstr "여기서는 윈도우가 영상을 둘러싸고 있지 않습니다. 촬영하거나 녹화한 클립의 대상 주위에 놓으세요"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The windows above, minus this one"
@@ -11485,6 +11680,10 @@ msgstr "그다음 미리 보기에서 회색이나 흰색이어야 할 부분을
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Then click the color to take in the preview, which shows the picture entering this effect meanwhile"
 msgstr "그런 다음 미리 보기에서 가져올 색을 클릭하세요. 그동안 미리 보기는 이 효과에 들어가는 영상을 보여 줍니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Then click the object in the preview: it is followed by itself. Titles, pictures and effects can be attached to it"
+msgstr "그런 다음 미리보기에서 대상을 클릭하면 자동으로 추적합니다. 제목, 그림, 효과를 연결할 수 있습니다"
 
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
@@ -11534,6 +11733,10 @@ msgstr "이 FFmpeg는 말을 글로 옮길 수 없습니다. 버전 8 이상의 
 msgid "This clip is too short for a transition"
 msgstr "이 클립은 전환을 넣기에 너무 짧습니다"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "This clip itself goes with an object of another one"
+msgstr "이 클립 자체가 다른 클립의 대상을 따라가고 있습니다"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "This image can't be used as a reference."
 msgstr "이 이미지는 참조로 사용할 수 없습니다."
@@ -11549,6 +11752,10 @@ msgstr "이 프로젝트는 그대로 두고, 사본을 옆에 저장한 뒤 엽
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "This sound cannot be played: {error}"
 msgstr "이 소리를 재생할 수 없습니다: {error}"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "This spot is too plain to be followed for sure. Drag the cross onto a detail that stands out: an edge, an eye, a logo."
+msgstr "이곳은 너무 밋밋해서 확실히 추적하기 어렵습니다. 가장자리, 눈, 로고처럼 눈에 띄는 부분으로 십자를 끄세요."
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This video has no linked audio: pan is set on an audio track"
@@ -11818,17 +12025,9 @@ msgstr "트랙 효과 (오디오)"
 msgid "Track FX (opens the Effects panel)"
 msgstr "트랙 효과 (효과 패널 열기)"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Track backward to the start of the clip (Esc stops)"
-msgstr "클립 시작까지 뒤로 트래킹 (Esc로 중지)"
-
 #: crates/rustyveg-app/src/app.rs
 msgid "Track envelopes (V, P or right-click the header): drag the line = raise / lower; double-click = point;"
 msgstr "트랙 엔벨로프 (V, P 또는 헤더 우클릭): 선 드래그 = 올리기 / 내리기, 더블클릭 = 포인트,"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Track forward to the end of the clip (Esc stops)"
-msgstr "클립 끝까지 앞으로 트래킹 (Esc로 중지)"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Track height restored"
@@ -11842,59 +12041,17 @@ msgstr "트랙 레벨"
 msgid "Track matte"
 msgstr "트랙 매트"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Track one frame backward"
-msgstr "1프레임 뒤로 트래킹"
-
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Track one frame forward"
-msgstr "1프레임 앞으로 트래킹"
-
-#: crates/rustyveg-app/src/pancrop_ui.rs
-msgid "Track the whole clip"
-msgstr "클립 전체 트래킹"
-
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Track volume"
 msgstr "트랙 볼륨"
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Track window"
-msgstr "윈도우 트래킹"
 
 #: crates/rustyveg-app/src/listening.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Track {n}"
 msgstr "트랙 {n}"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "Tracked from {from} to {to} ({n} frame). It stays adjustable: moving it shifts it on top of the tracking."
-msgid_plural "Tracked from {from} to {to} ({n} frames). It stays adjustable: moving it shifts it on top of the tracking."
-msgstr[0] "{from}부터 {to}까지 트래킹했습니다 ({n}프레임). 계속 조정할 수 있으며, 이동하면 트래킹 위에 오프셋이 더해집니다."
-
-#: crates/rustyveg-app/src/layers_ui.rs
+#: crates/rustyveg-app/src/crosses.rs
 msgid "Tracking"
 msgstr "트래킹"
-
-#: crates/rustyveg-app/src/app.rs
-msgid "Tracking canceled"
-msgstr "트래킹 취소됨"
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Tracking interrupted: the window no longer exists."
-msgstr "트래킹 중단: 윈도우가 더 이상 없습니다."
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Tracking lost at {time}: the object left the frame, got hidden or changed too much. Put the window back on it and track again."
-msgstr "{time}에서 트래킹을 놓쳤습니다: 물체가 화면 밖으로 나갔거나, 가려졌거나, 너무 많이 변했습니다. 윈도우를 다시 물체 위에 놓고 다시 트래킹하세요."
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Tracking stopped after {n} frame."
-msgid_plural "Tracking stopped after {n} frames."
-msgstr[0] "{n}프레임 후 트래킹이 중지되었습니다."
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Tracking the window… (Esc stops)"
-msgstr "윈도우 트래킹 중… (Esc로 중지)"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Tracks"
@@ -12041,6 +12198,10 @@ msgstr "난류"
 msgid "Turbulent displace"
 msgstr "난류 변위"
 
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Turn into keyframes"
+msgstr "키프레임으로 변환"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Turn off to see the clip without its grade"
 msgstr "끄면 그레이딩 없이 클립을 볼 수 있습니다"
@@ -12052,6 +12213,10 @@ msgstr "이미지를 시계 방향으로 90° 회전"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Turn the picture 90° counterclockwise"
 msgstr "이미지를 시계 반대 방향으로 90° 회전"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "Turn tracking into keyframes"
+msgstr "추적을 키프레임으로 변환"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
@@ -12573,6 +12738,10 @@ msgstr "굵기"
 msgid "Wet level"
 msgstr "웻 레벨"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "What is attached to it stays where it is now"
+msgstr "연결된 것은 지금 위치에 그대로 남습니다"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What is heard when the clip is slowed down, sped up, stopped or reversed"
 msgstr "클립을 느리게, 빠르게, 정지 또는 역재생할 때 들리는 소리"
@@ -12580,6 +12749,10 @@ msgstr "클립을 느리게, 빠르게, 정지 또는 역재생할 때 들리는
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "What is said in the project is written here, and is edited like a text. Put a clip in which someone speaks on the timeline."
 msgstr "프로젝트에서 말한 내용이 여기에 적히고 글처럼 편집됩니다. 누군가 말하는 클립을 타임라인에 놓으세요."
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "What it takes of the motion of the object"
+msgstr "대상의 움직임 중 무엇을 따를지"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows around the picture, where it does not fill the frame"
@@ -12620,6 +12793,10 @@ msgstr "클립을 트리밍하면 속도 포인트가 가장자리와 함께 이
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"
 msgstr "한도에 도달하면 가장 오래 사용하지 않은 프록시부터 삭제됩니다"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "When something passes in front of the object, it goes too, and comes back with it"
+msgstr "무언가가 대상 앞을 지나가면 함께 사라졌다가 대상과 함께 돌아옵니다"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "When the beats fall between those you hear"
@@ -12724,15 +12901,6 @@ msgstr "위로 바람"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Window shape"
 msgstr "윈도우 모양"
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Window tracked over one frame."
-msgstr "윈도우를 1프레임 트래킹했습니다."
-
-#: crates/rustyveg-app/src/tracker.rs
-msgid "Window tracked over {n} frame ({secs} s)."
-msgid_plural "Window tracked over {n} frames ({secs} s)."
-msgstr[0] "윈도우를 {n}프레임 트래킹했습니다 ({secs}초)."
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Windows"
@@ -13230,6 +13398,11 @@ msgstr "또는 영상을 타임라인으로 드래그"
 msgid "other language"
 msgstr "다른 언어"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "out of sight in {n}"
+msgid_plural "out of sight in {n}"
+msgstr[0] "{n}프레임에서 안 보임"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "peak"
 msgstr "피크"
@@ -13283,8 +13456,8 @@ msgid "same as “{name}”"
 msgstr "“{name}”와 같음"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "secondary layers and windows (placed in the preview), window tracking (Esc stops); before / after"
-msgstr "2차 보정 레이어와 윈도우 (미리 보기에서 배치), 윈도우 트래킹 (Esc로 중지), 보정 전 / 후"
+msgid "secondary layers and windows (placed in the preview), windows that follow an object; before / after"
+msgstr "2차 보정 레이어와 윈도우 (미리 보기에서 배치), 대상을 따라가는 윈도우, 보정 전 / 후"
 
 #: crates/rustyveg-app/src/gpu.rs
 msgid "shaders rejected by {name}: {error}"
@@ -13537,11 +13710,6 @@ msgstr "{a} 또는 {b}"
 msgid "{count} values instead of {expected}"
 msgstr "값이 {expected}개가 아니라 {count}개임"
 
-#: crates/rustyveg-app/src/layers_ui.rs
-msgid "{done} / {n} frame"
-msgid_plural "{done} / {n} frames"
-msgstr[0] "{done} / {n}프레임"
-
 #: crates/rustyveg-app/src/export_queue.rs
 msgid "{done} / {total} frame"
 msgid_plural "{done} / {total} frames"
@@ -13675,9 +13843,17 @@ msgstr "{name}, 검은 화면에서"
 msgid "{name}, to black"
 msgstr "{name}, 검은 화면으로"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgid "{name}: drag it back onto the object where it drifted, and only that stretch is followed again. Alt: what is under it. Right-click: more"
+msgstr "{name}: 어긋난 곳에서 대상 위로 다시 끌면 그 구간만 다시 추적합니다. Alt: 아래에 있는 것. 오른쪽 클릭: 더 보기"
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "{name}: software rendering, slower than the CPU"
 msgstr "{name}: 소프트웨어 렌더링, CPU보다 느림"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "{name}: the object is out of sight here. Drag it onto the object if it is there"
+msgstr "{name}: 여기서는 대상이 보이지 않습니다. 대상이 있다면 그 위로 끄세요"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/gpu.rs
 msgid "{name}: {error}"
@@ -13695,6 +13871,11 @@ msgstr "{next}: 다음 도구 · {prev}: 이전 도구 · {normal}: 일반 도�
 msgid "{n} clip laid on the beat"
 msgid_plural "{n} clips laid on the beat"
 msgstr[0] "클립 {n}개를 비트에 맞춰 배치함"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgid "{n} cross"
+msgid_plural "{n} crosses"
+msgstr[0] "십자 {n}개"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "{n} cut on the beat"
@@ -13970,6 +14151,10 @@ msgstr "{picture} · {fps} fps · {size}, {secs}초"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "{plugin} (unknown, ignored)"
 msgstr "{plugin} (알 수 없음, 무시됨)"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "{point} of “{name}”, attached to an object: drag its ring to put it beside. Double-click: back on the object"
+msgstr "“{name}”의 {point}, 대상에 연결됨: 고리를 끌어 옆으로 옮깁니다. 두 번 클릭: 다시 대상 위로"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "{point} of “{name}”: drag it. Double-click: back to its place"
@@ -14623,6 +14808,11 @@ msgctxt "ripple editing"
 msgid "Off"
 msgstr "끔"
 
+#: crates/rustyveg-app/src/crosses.rs
+msgctxt "second cross"
+msgid "None"
+msgstr "없음"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgctxt "shape"
 msgid "Original"
@@ -14647,6 +14837,11 @@ msgstr "자동"
 msgctxt "sounds"
 msgid "All"
 msgstr "모두"
+
+#: crates/rustyveg-app/src/crosses.rs
+msgctxt "tracking"
+msgid "Follows"
+msgstr "따라가는 항목"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/path_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgctxt "unit suffix"

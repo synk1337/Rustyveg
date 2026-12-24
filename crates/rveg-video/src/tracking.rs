@@ -1,20 +1,17 @@
-//! Motion tracking of correction windows (step 5, § 4.6 point 4).
+//! Motion of the camera from frame to frame, for stabilization ([`crate::stabilize`]). What follows
+//! an object is in [`crate::pinpoint`].
 //!
-//! A window placed on a face or an object follows it from frame to frame:
-//! - corners (Shi-Tomasi) are chosen inside the window;
+//! - corners (Shi-Tomasi) are chosen over the whole frame;
 //! - each one is found again in the next frame by pyramidal Lucas-Kanade, then verified by going
 //!   back: a point that does not return to its place is discarded;
-//! - the overall motion (position, and optionally size and rotation) is estimated by RANSAC,
-//!   then refined by least squares on the points that agree;
+//! - the overall motion (position, size and rotation) is estimated by RANSAC, then refined by least
+//!   squares on the points that agree;
 //! - the frame-to-frame motions are chained.
 //!
-//! Tracking reads the luminance of the source reduced to [`WORK`] pixels on a side. A frame costs
-//! a few milliseconds on top of its decoding.
+//! It reads the luminance of the source reduced to [`WORK`] pixels on a side. A frame costs a few
+//! milliseconds on top of its decoding.
 
 use crate::Frame;
-use crate::secondary::{Window, WindowKind, WindowShape};
-use rveg_core::Time;
-use rveg_core::window::WindowOp;
 
 /// Maximum side of the analyzed frame.
 pub const WORK: u32 = 960;
@@ -28,7 +25,7 @@ const MAX_POINTS: usize = 160;
 const INLIER: f32 = 1.5;
 /// Maximum deviation (pixels) of a round trip.
 const ROUND_TRIP: f32 = 1.0;
-/// Below this number of agreeing points, tracking is lost.
+/// Below this number of agreeing points, the motion is not measured.
 const MIN_INLIERS: usize = 5;
 
 // ---------------------------------------------------------------------------------------------
@@ -75,7 +72,7 @@ impl Gray {
     }
 
     /// Halved (average of 2 × 2).
-    fn half(&self) -> Gray {
+    pub(crate) fn half(&self) -> Gray {
         let (w, h) = (self.width / 2, self.height / 2);
         let mut data = Vec::with_capacity(w * h);
         for y in 0..h {
@@ -88,7 +85,7 @@ impl Gray {
         Gray { width: w, height: h, data }
     }
 
-    fn at(&self, x: i32, y: i32) -> f32 {
+    pub(crate) fn at(&self, x: i32, y: i32) -> f32 {
         let x = x.clamp(0, self.width as i32 - 1) as usize;
         let y = y.clamp(0, self.height as i32 - 1) as usize;
         self.data[y * self.width + x]
@@ -96,7 +93,7 @@ impl Gray {
 }
 
 /// Interpolated value (bilinear, extended edges) of a `w` × `h` map.
-fn sample(map: &[f32], w: usize, h: usize, x: f32, y: f32) -> f32 {
+pub(crate) fn sample(map: &[f32], w: usize, h: usize, x: f32, y: f32) -> f32 {
     let x = x.clamp(0.0, (w - 1) as f32);
     let y = y.clamp(0.0, (h - 1) as f32);
     let (x0, y0) = (x.floor() as usize, y.floor() as usize);
@@ -161,12 +158,11 @@ impl Pyramid {
 
 /// Shi-Tomasi corners of rectangle `bbox` (x0, y0, x1, y1 inclusive) where `inside` is true,
 /// strongest first, at least `spacing` pixels apart.
-fn corners(lv: &Level, inside: &dyn Fn(f32, f32) -> bool, bbox: [i32; 4], max: usize, spacing: f32) -> Vec<[f32; 2]> {
+fn corners(lv: &Level, inside: &dyn Fn(f32, f32) -> bool, max: usize, spacing: f32) -> Vec<[f32; 2]> {
     let (w, h) = (lv.img.width as i32, lv.img.height as i32);
     const R: i32 = 2;
     let m = HALF + 2;
-    let (x0, y0) = (bbox[0].max(m), bbox[1].max(m));
-    let (x1, y1) = (bbox[2].min(w - 1 - m), bbox[3].min(h - 1 - m));
+    let (x0, y0, x1, y1) = (m, m, w - 1 - m, h - 1 - m);
     if x1 - x0 < 4 || y1 - y0 < 4 {
         return Vec::new();
     }
@@ -315,23 +311,10 @@ fn lucas_kanade(prev: &Pyramid, next: &Pyramid, p: [f32; 2], guess: [f32; 2]) ->
 // ---------------------------------------------------------------------------------------------
 // Overall motion
 
-/// What tracking may change besides the position.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Allow {
-    pub scale: bool,
-    pub rotation: bool,
-}
-
-impl Default for Allow {
-    fn default() -> Allow {
-        Allow { scale: true, rotation: true }
-    }
-}
-
 type Pair = ([f32; 2], [f32; 2]);
 
 /// Least-squares similarity that maps the first points of the pairs onto the second ones.
-fn fit(pairs: &[Pair], allow: Allow) -> Option<Motion> {
+fn fit(pairs: &[Pair]) -> Option<Motion> {
     if pairs.is_empty() {
         return None;
     }
@@ -348,16 +331,7 @@ fn fit(pairs: &[Pair], allow: Allow) -> Option<Motion> {
         cross += a[0] * b[1] - a[1] * b[0];
         norm += a[0] * a[0] + a[1] * a[1];
     }
-    let (scale, angle) = if norm < 1e-6 {
-        (1.0, 0.0)
-    } else {
-        match (allow.scale, allow.rotation) {
-            (true, true) => (dot.hypot(cross) / norm, cross.atan2(dot)),
-            (false, true) => (1.0, cross.atan2(dot)),
-            (true, false) => ((dot / norm).max(0.05), 0.0),
-            (false, false) => (1.0, 0.0),
-        }
-    };
+    let (scale, angle) = if norm < 1e-6 { (1.0, 0.0) } else { (dot.hypot(cross) / norm, cross.atan2(dot)) };
     let m = Motion { x: 0.0, y: 0.0, scale, angle: angle.to_degrees() };
     let r = m.apply(pc);
     Some(Motion { x: qc[0] - r[0], y: qc[1] - r[1], ..m })
@@ -370,14 +344,13 @@ fn residual(m: &Motion, (p, q): &Pair) -> f32 {
 
 /// Robust overall motion (RANSAC then least squares) and the number of points that agree
 /// with it.
-fn robust_fit(pairs: &[Pair], allow: Allow) -> Option<(Motion, usize)> {
+fn robust_fit(pairs: &[Pair]) -> Option<(Motion, usize)> {
     let n = pairs.len();
     if n < 2 {
         return None;
     }
-    let minimal = if allow.scale || allow.rotation { 2 } else { 1 };
     let inliers = |m: &Motion| pairs.iter().filter(|pq| residual(m, pq) < INLIER).count();
-    // Deterministic draws (xorshift): the same tracking gives the same result.
+    // Deterministic draws (xorshift): the same pictures give the same result.
     let mut seed = 0x9E37_79B9_7F4A_7C15u64 ^ n as u64;
     let mut rand = |k: usize| {
         seed ^= seed << 13;
@@ -387,18 +360,12 @@ fn robust_fit(pairs: &[Pair], allow: Allow) -> Option<(Motion, usize)> {
     };
     let mut best: Option<(Motion, usize)> = None;
     for _ in 0..120 {
-        let i = rand(n);
-        let sample: Vec<Pair> = if minimal == 1 {
-            vec![pairs[i]]
-        } else {
-            let j = rand(n);
-            let (a, b) = (pairs[i].0, pairs[j].0);
-            if i == j || (a[0] - b[0]).hypot(a[1] - b[1]) < 4.0 {
-                continue;
-            }
-            vec![pairs[i], pairs[j]]
-        };
-        let Some(m) = fit(&sample, allow) else { continue };
+        let (i, j) = (rand(n), rand(n));
+        let (a, b) = (pairs[i].0, pairs[j].0);
+        if i == j || (a[0] - b[0]).hypot(a[1] - b[1]) < 4.0 {
+            continue;
+        }
+        let Some(m) = fit(&[pairs[i], pairs[j]]) else { continue };
         let k = inliers(&m);
         if best.is_none_or(|(_, b)| k > b) {
             best = Some((m, k));
@@ -407,61 +374,28 @@ fn robust_fit(pairs: &[Pair], allow: Allow) -> Option<(Motion, usize)> {
     let (mut m, _) = best?;
     for _ in 0..3 {
         let kept: Vec<Pair> = pairs.iter().copied().filter(|pq| residual(&m, pq) < INLIER).collect();
-        m = fit(&kept, allow)?;
+        m = fit(&kept)?;
     }
     Some((m, inliers(&m)))
 }
 
 // ---------------------------------------------------------------------------------------------
-// Tracking
+// From frame to frame
 
-/// Area in which to choose points: the window (in pixels of the analyzed frame).
-struct Region<'a> {
-    window: &'a WindowOp,
-    w: usize,
-    h: usize,
-}
+/// Share of the frame, from its center, where points are chosen: all of it but its very edges.
+const INSIDE: f32 = 0.47;
 
-impl Region<'_> {
-    fn unit(&self, x: f32, y: f32) -> (f32, f32) {
-        let c = center(self.w, self.h);
-        ((x - c[0]) / self.h as f32, (y - c[1]) / self.h as f32)
-    }
-
-    fn inside(&self, x: f32, y: f32) -> bool {
-        if self.window.kind() == WindowKind::Gradient {
-            return true;
-        }
-        let (u, v) = self.unit(x, y);
-        self.window.distance(u, v) <= self.window.shape().soft * 0.25
-    }
-
-    fn bbox(&self) -> [i32; 4] {
-        let (w, h) = (self.w as i32, self.h as i32);
-        if self.window.kind() == WindowKind::Gradient {
-            return [0, 0, w - 1, h - 1];
-        }
-        let s = self.window.shape();
-        let reach = (self.window.reach() + s.grow + s.soft * 0.25).max(0.0);
-        let c = center(self.w, self.h);
-        let k = self.h as f32;
-        let (cx, cy, r) = (c[0] + s.x * k, c[1] + s.y * k, reach * k + 1.0);
-        [(cx - r).floor() as i32, (cy - r).floor() as i32, (cx + r).ceil() as i32, (cy + r).ceil() as i32]
-    }
-}
-
-/// Motion from one frame to the next (pixels), in the `window`; `predict`: the
-/// expected motion (that of the previous frame). Also returns the number of points that agree.
-fn step(prev: &Pyramid, next: &Pyramid, window: &WindowOp, predict: Motion, allow: Allow) -> Option<(Motion, usize)> {
+/// Motion from one frame to the next (pixels); `predict`: the expected motion (that of the previous
+/// frame).
+fn step(prev: &Pyramid, next: &Pyramid, predict: Motion) -> Option<Motion> {
     let (w, h) = prev.size();
     if next.size() != (w, h) {
         return None;
     }
-    let region = Region { window, w, h };
-    let b = region.bbox();
-    let area = ((b[2] - b[0]).clamp(1, w as i32) * (b[3] - b[1]).clamp(1, h as i32)) as f32;
-    let spacing = (area / (MAX_POINTS as f32 * 2.0)).sqrt().clamp(4.0, 24.0);
-    let points = corners(&prev.levels[0], &|x, y| region.inside(x, y), b, MAX_POINTS, spacing);
+    let c = center(w, h);
+    let inside = |x: f32, y: f32| (x - c[0]).abs() <= INSIDE * w as f32 && (y - c[1]).abs() <= INSIDE * h as f32;
+    let spacing = ((w * h) as f32 / (MAX_POINTS as f32 * 2.0)).sqrt().clamp(4.0, 24.0);
+    let points = corners(&prev.levels[0], &inside, MAX_POINTS, spacing);
     if points.len() < MIN_INLIERS {
         return None;
     }
@@ -478,46 +412,10 @@ fn step(prev: &Pyramid, next: &Pyramid, window: &WindowOp, predict: Motion, allo
         let jobs: Vec<_> = points.chunks(chunk).map(|c| s.spawn(move || c.iter().filter_map(|p| follow(*p)).collect::<Vec<_>>())).collect();
         jobs.into_iter().flat_map(|j| j.join().unwrap_or_default()).collect()
     });
-    let (m, inliers) = robust_fit(&pairs, allow)?;
+    let (m, inliers) = robust_fit(&pairs)?;
     // A huge jump in size or rotation from one frame to the next is an error.
     let sane = (0.8..1.25).contains(&m.scale) && m.angle.abs() < 15.0;
-    (sane && inliers >= MIN_INLIERS.max(pairs.len() / 4)).then_some((m, inliers))
-}
-
-/// Tracks a window frame after frame. It is given the frames in tracking order (forward or
-/// backward); the first one is the reference.
-pub struct Tracker {
-    window: Window,
-    allow: Allow,
-    motion: Motion,
-    /// The last frame, and the time the window was read at.
-    prev: Option<(Pyramid, Time)>,
-    /// Motion in pixels of the last frame (prediction for the next).
-    velocity: Motion,
-}
-
-impl Tracker {
-    /// `start`: the window's motion at the first frame (the identity, or the tracking already done
-    /// at that instant).
-    pub fn new(window: &Window, start: Motion, allow: Allow) -> Tracker {
-        Tracker { window: Window { track: None, ..window.clone() }, allow, motion: start, prev: None, velocity: Motion::IDENTITY }
-    }
-
-    /// Next frame, at time `t` of the window. Returns the
-    /// window's motion at this frame, or `None` if tracking is lost: the object left, was hidden,
-    /// or the frame changed too much.
-    pub fn push(&mut self, image: Gray, t: Time) -> Option<Motion> {
-        let pyramid = Pyramid::new(image);
-        if let Some((prev, before)) = &self.prev {
-            let (w, h) = prev.size();
-            let window = WindowOp::placed(&self.window, self.motion.shape(&self.window.shape.value_at(*before)), *before);
-            let (m, _) = step(prev, &pyramid, &window, self.velocity, self.allow)?;
-            self.velocity = m;
-            self.motion = self.motion.then(&pixels_to_window(m, w, h));
-        }
-        self.prev = Some((pyramid, t));
-        Some(self.motion)
-    }
+    (sane && inliers >= MIN_INLIERS.max(pairs.len() / 4)).then_some(m)
 }
 
 /// Measures the camera's motion frame after frame, for stabilization ([`crate::stabilize`]): the
@@ -544,11 +442,8 @@ impl CameraTracker {
         let pyramid = Pyramid::new(image);
         if let Some(prev) = &self.prev {
             let (w, h) = prev.size();
-            // The whole frame, but its very edges.
-            let shape = WindowShape { x: 0.0, y: 0.0, width: w as f32 / h.max(1) as f32 * 0.94, height: 0.94, ..WindowShape::default() };
-            let whole = WindowOp::placed(&Window::new(WindowKind::Rectangle), shape, Time::ZERO);
-            match step(prev, &pyramid, &whole, self.velocity, Allow::default()) {
-                Some((m, _)) => {
+            match step(prev, &pyramid, self.velocity) {
+                Some(m) => {
                     self.velocity = m;
                     self.camera = self.camera.then(&pixels_to_window(m, w, h));
                 }
@@ -567,6 +462,7 @@ impl CameraTracker {
 mod tests {
     use super::*;
     use crate::Rgba;
+    use rveg_core::window::{Window, WindowKind, WindowShape};
     use rveg_core::{Envelope, Time};
 
     const W: usize = 480;
@@ -595,19 +491,6 @@ mod tests {
 
     fn ellipse() -> Window {
         Window { shape: Envelope::constant(WindowShape { x: 0.1, y: -0.05, width: 0.6, height: 0.5, angle: 20.0, soft: 0.1, ..WindowShape::default() }), ..Window::new(WindowKind::Ellipse) }
-    }
-
-    /// Tracks `n` frames where the scene moves by `per_frame` (pixels, around the center) each
-    /// frame; returns the motion found and the true one, in pixels.
-    fn run(window: &Window, per_frame: Motion, n: usize, allow: Allow) -> (Motion, Motion) {
-        let mut tracker = Tracker::new(window, Motion::IDENTITY, allow);
-        let mut truth = Motion::IDENTITY;
-        let mut found = tracker.push(image(&truth), Time::ZERO).unwrap();
-        for _ in 0..n {
-            truth = truth.then(&per_frame);
-            found = tracker.push(image(&truth), Time::ZERO).expect("tracking lost");
-        }
-        (window_to_pixels(found, W, H), truth)
     }
 
     fn about_center(dx: f32, dy: f32, scale: f32, angle: f32) -> Motion {
@@ -664,49 +547,18 @@ mod tests {
     }
 
     #[test]
-    fn a_window_follows_a_moving_zooming_turning_scene() {
-        let per_frame = about_center(2.5, -1.2, 1.008, 0.6);
-        let (found, truth) = run(&ellipse(), per_frame, 15, Allow::default());
-        // Compared where the window is (at the center and around its edge).
-        let c = center(W, H);
-        let pts = [[c[0] + 27.0, c[1] - 13.5], [c[0] - 60.0, c[1] - 50.0], [c[0] + 110.0, c[1] + 40.0]];
-        let gap = worst_gap(&found, &truth, &pts);
-        assert!(gap < 0.8, "error {gap} px: found {found:?}, true {truth:?}");
-        assert!((found.scale - truth.scale).abs() < 0.01, "{found:?} / {truth:?}");
-        assert!((found.angle - truth.angle).abs() < 0.4, "{found:?} / {truth:?}");
-    }
-
-    #[test]
-    fn position_only_tracking_keeps_size_and_angle() {
-        let per_frame = about_center(-3.0, 2.0, 1.0, 0.0);
-        let (found, truth) = run(&ellipse(), per_frame, 10, Allow { scale: false, rotation: false });
-        assert_eq!((found.scale, found.angle), (1.0, 0.0));
-        assert!((found.x - truth.x).abs() < 0.3 && (found.y - truth.y).abs() < 0.3, "{found:?} / {truth:?}");
-    }
-
-    #[test]
-    fn a_gradient_follows_the_whole_image_and_a_polygon_its_inside() {
-        let per_frame = about_center(1.5, 1.0, 1.0, -0.4);
-        for window in [Window::new(WindowKind::Gradient), Window::new(WindowKind::Polygon), Window::new(WindowKind::Rectangle)] {
-            let (found, truth) = run(&window, per_frame, 8, Allow::default());
-            let c = center(W, H);
-            let gap = worst_gap(&found, &truth, &[c, [c[0] + 50.0, c[1] + 30.0]]);
-            assert!(gap < 0.8, "{:?}: error {gap}", window.kind);
-        }
-    }
-
-    #[test]
-    fn the_track_is_lost_when_the_picture_changes_completely() {
-        let w = ellipse();
-        let mut tracker = Tracker::new(&w, Motion::IDENTITY, Allow::default());
-        assert!(tracker.push(image(&Motion::IDENTITY), Time::ZERO).is_some());
-        // A flat area: no point to find.
-        assert!(tracker.push(Gray { width: W, height: H, data: vec![0.4; W * H] }, Time::ZERO).is_none());
-        // Another scene.
-        let mut tracker = Tracker::new(&w, Motion::IDENTITY, Allow::default());
-        tracker.push(image(&Motion::IDENTITY), Time::ZERO);
+    fn a_picture_that_changes_completely_counts_as_still() {
+        let mut camera = CameraTracker::new();
+        let moved = image(&about_center(2.0, 1.0, 1.0, 0.0));
+        camera.push(image(&Motion::IDENTITY));
+        let before = camera.push(moved);
+        assert!((before.x - 2.0 / H as f32).abs() < 1e-3 && camera.lost == 0, "{before:?}");
+        // A flat picture: no point to find. Then another scene.
+        assert_eq!(camera.push(Gray { width: W, height: H, data: vec![0.4; W * H] }), before);
+        assert_eq!(camera.push(image(&Motion::IDENTITY)), before);
         let other = Gray { width: W, height: H, data: (0..W * H).map(|i| texture((i % W) as f32 * 1.7 + 300.0, (i / W) as f32 * 0.6 - 80.0)).collect() };
-        assert!(tracker.push(other, Time::ZERO).is_none());
+        assert_eq!(camera.push(other), before);
+        assert_eq!(camera.lost, 3);
     }
 
     #[test]

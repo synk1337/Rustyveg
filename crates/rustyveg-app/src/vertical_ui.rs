@@ -947,7 +947,7 @@ mod tests {
         assert!((v.usual_share(&st) - 9.0 / 16.0 / (16.0 / 9.0)).abs() < 1e-6);
         // Put there for want of better, it goes where one is found; moved by hand, it stays.
         let seen = |there: bool| {
-            let face = Face { x: 0.12, y: 0.8, w: 0.06, h: 0.14, score: 0.9 };
+            let face = Face::upright(0.12, 0.8, 0.06, 0.14, 0.9);
             let looks = (0..40).map(|k| Look { frame: 5 * k, faces: if there { vec![face] } else { vec![] }, action: [0.5, 0.5, 0.0] }).collect();
             Seen { last: 199, step: 5, looks, ..Seen::default() }
         };

@@ -120,7 +120,13 @@ impl Shelf {
     /// Saves `chain` as `name` (instead of the preset of this name, in its place). Returns its key.
     pub fn add_preset(&mut self, name: &str, chain: &[PluginRef]) -> String {
         self.load();
-        let preset = UserPreset { name: name.trim().to_owned(), chain: chain.to_vec() };
+        let mut chain = chain.to_vec();
+        for r in &mut chain {
+            // The object it goes with is of this project.
+            r.attach.clear();
+            r.mask.iter_mut().for_each(|w| w.attach = None);
+        }
+        let preset = UserPreset { name: name.trim().to_owned(), chain };
         let key = preset.key();
         match self.presets.iter_mut().find(|p| p.name == preset.name) {
             Some(p) => *p = preset,

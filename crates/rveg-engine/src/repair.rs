@@ -93,7 +93,7 @@ impl Project {
 
         // Identifiers: each its own, below the next one.
         let largest = |p: &Project| {
-            let media = p.media.iter().flat_map(|m| std::iter::once(m.id.0).chain(m.parts.iter().map(|part| part.id.0)));
+            let media = p.media.iter().flat_map(|m| std::iter::once(m.id.0).chain(m.parts.iter().map(|part| part.id.0)).chain(m.crosses.iter().map(|c| c.id.0)));
             let video = p.video_tracks.iter().flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().map(|e| e.id.0)));
             let audio = p.audio_tracks.iter().flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().map(|e| e.id.0)));
             media.chain(video).chain(audio).max().unwrap_or(0)
@@ -111,6 +111,7 @@ impl Project {
         for m in &mut self.media {
             own(&mut r, &mut m.id);
             m.parts.iter_mut().for_each(|part| own(&mut r, &mut part.id));
+            m.crosses.iter_mut().for_each(|c| own(&mut r, &mut c.id));
         }
         for t in &mut self.video_tracks {
             own(&mut r, &mut t.id);
@@ -137,6 +138,16 @@ impl Project {
 
         for m in &mut self.media {
             r.keep(&mut m.parts, |part| part.end > part.start);
+            for c in &mut m.crosses {
+                r.set(&mut c.look.radius, |v| v.clamp(crate::cross::MIN_RADIUS, crate::cross::MAX_RADIUS));
+                c.look.about.iter_mut().for_each(|a| r.set(a, |v| v.clamp(-crate::cross::MAX_RADIUS, crate::cross::MAX_RADIUS)));
+                r.set(&mut c.first, |v| v.clamp(0, i64::from(u32::MAX)));
+                r.keep(&mut c.hidden, |(a, b)| a <= b);
+                if !c.fixes.is_sorted() {
+                    c.fixes.sort_unstable();
+                    r.0 += 1;
+                }
+            }
             if let MediaSource::VideoGenerator { width, height, .. } = &mut m.source {
                 r.set(width, |v| v.clamp(1, 16_384));
                 r.set(height, |v| v.clamp(1, 16_384));
@@ -231,7 +242,7 @@ impl Project {
             // Its number may be that of a track or of another clip.
             let new = if seen.insert(id) { id } else { self.new_id() };
             self.next_id = self.next_id.max(new.0 + 1);
-            self.media.push(MediaItem { id: new, name: "?".into(), source: MediaSource::File { path: PathBuf::new() }, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new() });
+            self.media.push(MediaItem { id: new, name: "?".into(), source: MediaSource::File { path: PathBuf::new() }, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), crosses: Vec::new() });
             let video = self.video_tracks.iter_mut().flat_map(|t| t.events.iter_mut().map(|e| &mut e.media));
             video.chain(self.audio_tracks.iter_mut().flat_map(|t| t.events.iter_mut().map(|e| &mut e.media))).filter(|m| **m == id).for_each(|m| *m = new);
             r.0 += 1;

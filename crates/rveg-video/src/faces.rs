@@ -2,9 +2,9 @@
 //!
 //! The detector is **YuNet** (Shiqi Yu and others, "YuNet: A Tiny Millisecond-level Face Detector",
 //! 2023), as published in the OpenCV Zoo under the MIT license (`assets/yunet.LICENSE`). It is so
-//! small, 51,000 weights, that it is run here without any library: convolutions of 1 × 1 and 3 × 3,
+//! small, 53,000 weights, that it is run here without any library: convolutions of 1 × 1 and 3 × 3,
 //! halvings, and three grids (one cell for 8, 16 and 32 pixels) that each say whether a face is
-//! centered there, and how large. Its output for the landmarks of the face is left out.
+//! centered there, how large, and where its eyes and its mouth are.
 //!
 //! The pictures are reduced to [`WORK`] pixels on a side: a face is seen from about 10 pixels there,
 //! that is 30 pixels in a 1080p picture.
@@ -31,11 +31,27 @@ pub struct Face {
     pub y: f32,
     pub w: f32,
     pub h: f32,
+    /// Its eyes, then the corners of its mouth, from the left to the right.
+    pub marks: [[f32; 2]; 4],
     /// How sure it is, 0..1.
     pub score: f32,
 }
 
 impl Face {
+    /// A face seen from the front, upright.
+    pub fn upright(x: f32, y: f32, w: f32, h: f32, score: f32) -> Face {
+        Face { x, y, w, h, marks: [[-0.22, -0.13], [0.22, -0.13], [-0.18, 0.24], [0.18, 0.24]].map(|[u, v]| [x + u * w, y + v * h]), score }
+    }
+
+    /// How far it leans, in degrees clockwise, in a picture `ratio` times wider than high.
+    /// Its eyes tell it from the front, what is between them and its mouth from the side.
+    pub fn leans(&self, ratio: f32) -> f32 {
+        let [a, b, c, d] = self.marks.map(|m| [m[0] * ratio, m[1]]);
+        let across = [b[0] - a[0], b[1] - a[1]];
+        let down = [(c[0] + d[0] - a[0] - b[0]) / 2.0, (c[1] + d[1] - a[1] - b[1]) / 2.0];
+        (across[1] - down[0]).atan2(across[0] + down[1]).to_degrees()
+    }
+
     /// What two faces have in common, over what they cover together (0..1).
     pub fn overlap(&self, o: &Face) -> f32 {
         let side = |a: f32, la: f32, b: f32, lb: f32| ((a + la / 2.0).min(b + lb / 2.0) - (a - la / 2.0).max(b - lb / 2.0)).max(0.0);
@@ -81,8 +97,11 @@ fn look(f: &Frame) -> Vec<Face> {
             let n = g.cls.data.len();
             let b = |k: usize| g.bbox.data[k * n + i];
             let (cx, cy) = ((i % g.cls.w) as f32, (i / g.cls.w) as f32);
-            let face = Face { x: (cx + b(0)) * step / w as f32, y: (cy + b(1)) * step / h as f32, w: b(2).exp() * step / w as f32, h: b(3).exp() * step / h as f32, score };
-            if [face.x, face.y, face.w, face.h].iter().all(|v| v.is_finite()) {
+            // Eyes, nose, corners of the mouth: x and y of each.
+            let p = |k: usize| [(cx + g.marks.data[2 * k * n + i]) * step / w as f32, (cy + g.marks.data[(2 * k + 1) * n + i]) * step / h as f32];
+            let marks = [p(0), p(1), p(3), p(4)];
+            let face = Face { x: (cx + b(0)) * step / w as f32, y: (cy + b(1)) * step / h as f32, w: b(2).exp() * step / w as f32, h: b(3).exp() * step / h as f32, marks, score };
+            if [face.x, face.y, face.w, face.h].iter().chain(marks.as_flattened()).all(|v| v.is_finite()) {
                 found.push(face);
             }
         }
@@ -165,6 +184,7 @@ struct Grid {
     cls: Map,
     obj: Map,
     bbox: Map,
+    marks: Map,
 }
 
 /// The weights not read yet.
@@ -300,7 +320,8 @@ fn run(input: Map) -> [Grid; 3] {
     let cls = levels.map(|x| l.pair(x, 1));
     let bbox = levels.map(|x| l.pair(x, 4));
     let obj = levels.map(|x| l.pair(x, 1));
-    let mut all = cls.into_iter().zip(obj).zip(bbox).map(|((cls, obj), bbox)| Grid { cls, obj, bbox });
+    let marks = levels.map(|x| l.pair(x, 10));
+    let mut all = cls.into_iter().zip(obj).zip(bbox).zip(marks).map(|(((cls, obj), bbox), marks)| Grid { cls, obj, bbox, marks });
     std::array::from_fn(|_| all.next().expect("three grids"))
 }
 
@@ -326,8 +347,17 @@ mod tests {
             [[0.581788, 3.67255e-05, 0.526886, 0.477605, 0.0783737, 0.257324], [0.564339, 2.33748e-05, 0.423852, 0.473389, 0.0125048, 0.458393], [0.49152, 6.6549e-05, 0.453556, 0.435215, -0.180897, -0.0949843]],
             [[0.536168, 0.000148691, 0.954586, 1.12243, 0.845283, 1.04859], [0.483605, 0.000171165, 0.215395, 0.742648, 0.494518, 0.615776], [0.510055, 0.000360437, 0.168655, 0.597469, 0.780851, 0.874412]],
         ];
-        for (g, cells) in run(x).iter().zip(expected) {
+        // For the first cell: the eyes, the nose, the corners of the mouth.
+        let marks = [
+            [0.0956454, -0.167263, 0.689984, -0.331761, 0.321344, 0.881898, 0.188462, 0.474916, 0.561063, 1.58462],
+            [0.255242, 0.0389955, 0.330062, 0.0371412, 0.215536, 0.128871, 0.193521, 0.236955, 0.308459, 0.226579],
+            [0.0727621, 0.39618, 0.767365, 0.410661, 0.371888, 1.14488, 0.207043, 1.57397, 0.666269, 1.61375],
+        ];
+        for ((g, cells), marks) in run(x).iter().zip(expected).zip(marks) {
             let n = g.cls.data.len();
+            for (k, e) in marks.into_iter().enumerate() {
+                assert!((g.marks.data[k * n] - e).abs() < 1e-3, "{} instead of {e}", g.marks.data[k * n]);
+            }
             for (i, e) in [0, n / 2, n - 1].into_iter().zip(cells) {
                 let b = |k: usize| g.bbox.data[k * n + i];
                 let got = [sigmoid(g.cls.data[i]), sigmoid(g.obj.data[i]), b(0), b(1), b(2), b(3)];
@@ -340,7 +370,7 @@ mod tests {
 
     #[test]
     fn all_the_weights_are_used_and_nothing_is_no_face() {
-        assert_eq!(weights().len(), 50_854);
+        assert_eq!(weights().len(), 53_104);
         let plain = Frame::from_fn(320, 180, |x, y| crate::Rgba::rgb(x as f32 / 320.0, y as f32 / 180.0, 0.4));
         assert!(faces(&plain).is_empty());
         for (w, h) in [(1, 1), (7, 90), (33, 9), (1280, 20)] {

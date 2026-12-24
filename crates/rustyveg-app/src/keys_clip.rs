@@ -25,7 +25,7 @@ pub struct Setting {
 }
 
 enum What {
-    Frames(Copied),
+    Frames(Box<Copied>),
     Settings(Vec<Setting>),
 }
 
@@ -82,7 +82,7 @@ fn keep(st: &mut State, ctx: &egui::Context, n: usize, kept: Kept) {
 pub fn copy_frames(st: &mut State, ctx: &egui::Context, id: Id, times: &[Time]) {
     let all = edit::video_event(&st.doc.project, id).and_then(|e| e.pan_crop.as_ref()).map_or(0, |pc| pc.frame.keys().len());
     if let Some(copied) = Copied::of(&st.doc.project, &st.rt, id).and_then(|c| c.keys(times)) {
-        keep(st, ctx, times.len(), Kept { what: What::Frames(copied), from: FxTarget::Event(id), whole: times.len() == all, away: false });
+        keep(st, ctx, times.len(), Kept { what: What::Frames(Box::new(copied)), from: FxTarget::Event(id), whole: times.len() == all, away: false });
     }
 }
 

@@ -48,6 +48,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
         theme::flow(ui, |ui| {
             crate::moves_ui::menu(ui, st, &ids);
             crate::masks::menu(ui, st, &ids);
+            crate::crosses::menu(ui, st, &ids);
             crate::rhythm::menu(ui, st, &ids);
             crate::pitch::menu(ui, st, &ids);
         });
@@ -264,9 +265,9 @@ struct ChainTools<'a> {
     target: FxTarget,
     /// The effect mask adjusted in the preview ([`crate::app::State::fx_mask`]).
     mask: &'a mut Option<(FxTarget, usize, usize)>,
-    tracking: &'a mut crate::tracker::Tracking,
     /// The shape being drawn in the preview.
     drawing: &'a mut Option<crate::masks::Drawing>,
+    crosses: &'a mut crate::crosses::Crosses,
     /// What the preview shows of the picture.
     seen: crate::window_overlay::Seen,
     /// A clip's chain: its start, and where its effects reach the framed picture.
@@ -331,8 +332,9 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                         action = Some((i, -1));
                     }
                     let defaults = rveg_core::params::defaults(info.params);
-                    if theme::tool_if(ui, fx.params != defaults, icons::RESET, false, tr!("Back to the default settings")).clicked() {
+                    if theme::tool_if(ui, fx.params != defaults || !fx.attach.is_empty(), icons::RESET, false, tr!("Back to the default settings")).clicked() {
                         fx.params = defaults;
+                        fx.attach.clear();
                         changed = true;
                     }
                 });
@@ -349,6 +351,9 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                 if video {
                     let dropper = Eyedropper { pick: &mut *tools.pick, target: tools.target, index: i };
                     changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, Some(rate), Some(dropper));
+                    if let Some(host) = crate::crosses::host(tools.target) {
+                        changed |= crate::crosses::points_ui(ui, tools.crosses, host, i, info, fx);
+                    }
                     if !owned {
                         changed |= mask_ui(ui, &mut tools, fx, i, t, rate, false);
                     }
@@ -449,14 +454,9 @@ fn mask_ui(ui: &mut egui::Ui, tools: &mut ChainTools, fx: &mut PluginRef, i: usi
         }
         let mut selected = if active { tools.mask.map(|m| m.2) } else { None };
         let before = selected;
-        let track = match target {
-            FxTarget::Event(id) if i < tools.framed_from => Ok((id, crate::tracker::WindowHost::Fx(i), tools.start)),
-            FxTarget::Event(_) => Err(tr!("Motion tracking: on the effects that come before the framed picture (drop shadow, stroke).").to_owned()),
-            _ => Err(tr!("Motion tracking: on the effects of a clip.").to_owned()),
-        };
         // Once framed, the picture is the frame.
         let seen = if i < tools.framed_from { tools.seen } else { crate::window_overlay::Seen::ALL };
-        let mut cx = crate::layers_ui::WindowsCx { selected: &mut selected, first_by_default: active, tracking: &mut *tools.tracking, track, effect: true, cut: owned, seen, drawing: &mut *tools.drawing, goal: crate::masks::Goal::Effect(target, i) };
+        let mut cx = crate::layers_ui::WindowsCx { selected: &mut selected, first_by_default: active, start: tools.start, effect: true, cut: owned, seen, drawing: &mut *tools.drawing, crosses: &mut *tools.crosses, goal: crate::masks::Goal::Effect(target, i) };
         changed = crate::layers_ui::windows_list(ui, &mut cx, &mut fx.mask, t, rate).is_some();
         if selected != before {
             *tools.mask = match selected {
@@ -893,6 +893,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     // The sounds of this picture, and what they do with its speed.
     let linked = edit::linked_sounds(&st.doc.project, id);
     let sounds = (!linked.is_empty()).then(|| sound_speed_of(&st.doc.project, &linked));
+    let crosses = crate::crosses::OfClip::new(&st.doc.project, id)?;
     let e = edit::video_event_mut(&mut st.doc.project, id)?;
     let local = (cursor - e.start).max(Time::ZERO).min(e.length);
 
@@ -973,6 +974,11 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
                 }
             }
         });
+    }
+
+    // ---- Tracking ----
+    if crate::crosses::fold(ui, &mut st.crosses, &crosses) {
+        changed = crate::crosses::section(ui, &mut st.crosses, &crosses, e).or(changed);
     }
 
     // ---- Compositing ----
@@ -1844,8 +1850,8 @@ fn fx_settings(ui: &mut egui::Ui, st: &mut State, target: FxTarget) {
         pick: &mut st.pick,
         target,
         mask: &mut st.fx_mask,
-        tracking: &mut st.tracking,
         drawing: &mut st.masks.drawing,
+        crosses: &mut st.crosses,
         seen,
         start,
         framed_from,

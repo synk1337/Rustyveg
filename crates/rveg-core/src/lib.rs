@@ -11,6 +11,7 @@
 //! - [`window`]: soft windows and their tracked motion (masks of corrections and effects);
 //! - [`path`]: their free shapes, made of Bézier curves.
 
+pub mod attach;
 pub mod curve;
 pub mod envelope;
 pub mod i18n;
@@ -20,6 +21,7 @@ pub mod time;
 pub mod velocity;
 pub mod window;
 
+pub use attach::{Attach, Id};
 pub use curve::Curve;
 pub use envelope::{Envelope, Keyframe, Lerp, Param};
 pub use params::{ParamKind, ParamSpec, ParamValue, ParamValues, Params, PluginInfo, PluginRef};

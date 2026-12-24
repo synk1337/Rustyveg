@@ -5,8 +5,8 @@
 use eframe::egui::{self, Color32, Rect, RichText, Sense, Stroke, pos2, vec2};
 use rveg_core::i18n::n_;
 use rveg_core::window::Join;
-use rveg_core::{Envelope, FrameRate, Time, tr, trn};
-use rveg_engine::{GradeSlot, Id, edit};
+use rveg_core::{Envelope, FrameRate, Time, tr};
+use rveg_engine::{GradeSlot, edit};
 use rveg_video::color::{ColorSpace, Grade};
 use rveg_video::secondary::{Layer, MaskStyle, MaskView, Qualifier, Window, WindowKind};
 
@@ -14,7 +14,6 @@ use crate::app::{FxTarget, State};
 use crate::color_ui::{Pick, color_target, float_row, grade_of, key_buttons, slider};
 use crate::inspector::{half_frame, set_at};
 use crate::masks::{Drawing, Goal, Tool, shape_name, shape_tiles};
-use crate::tracker::{TrackRequest, TrackTarget, WindowHost};
 use crate::window_overlay::Seen;
 use crate::{icons, theme};
 
@@ -443,15 +442,15 @@ fn qualifier_ui(ui: &mut egui::Ui, st: &mut State, q: &mut Qualifier, remove: &m
     changed
 }
 
-/// What a list of windows needs beyond the windows: the chosen one, the tracking, and the clip
-/// and place of the windows to track them (otherwise why they can't be).
+/// What a list of windows needs beyond the windows: the chosen one, whose they are, and the
+/// tracking crosses.
 pub(crate) struct WindowsCx<'a> {
     pub selected: &'a mut Option<usize>,
     /// Without a choice, the first window counts as chosen (a layer's windows); otherwise none is
     /// (an effect's mask, until it is clicked).
     pub first_by_default: bool,
-    pub tracking: &'a mut crate::tracker::Tracking,
-    pub track: Result<(Id, WindowHost, Time), String>,
+    /// Where their time starts in the project.
+    pub start: Time,
     /// The windows of an effect's mask (texts).
     pub effect: bool,
     /// They cut the picture out: new ones have a clean edge.
@@ -461,6 +460,7 @@ pub(crate) struct WindowsCx<'a> {
     /// The shape being drawn, and where it goes when it is for these windows.
     pub drawing: &'a mut Option<Drawing>,
     pub goal: Goal,
+    pub crosses: &'a mut crate::crosses::Crosses,
 }
 
 /// Adjusted window: the chosen one, otherwise the first (if `first_by_default`).
@@ -469,13 +469,10 @@ fn chosen(cx: &WindowsCx, n: usize) -> Option<usize> {
 }
 
 fn windows_ui(ui: &mut egui::Ui, st: &mut State, windows: &mut Vec<Window>, layer: usize, t: Time, rate: FrameRate) -> Option<&'static str> {
-    let track = match color_target(st) {
-        Some(FxTarget::Event(event)) => Ok((event, WindowHost::Layer(layer), edit::video_event(&st.doc.project, event).map_or(Time::ZERO, |e| e.start))),
-        _ => Err(tr!("Motion tracking: on the color grade of a clip.").to_owned()),
-    };
     let target = color_target(st).unwrap_or(FxTarget::VideoOutput);
+    let start = if let FxTarget::Event(id) = target { edit::video_event(&st.doc.project, id).map_or(Time::ZERO, |e| e.start) } else { Time::ZERO };
     let (goal, seen) = (Goal::Layer(target, layer), Seen::of(st, target));
-    let mut cx = WindowsCx { selected: &mut st.color_window, first_by_default: true, tracking: &mut st.tracking, track, effect: false, cut: false, seen, drawing: &mut st.masks.drawing, goal };
+    let mut cx = WindowsCx { selected: &mut st.color_window, first_by_default: true, start, effect: false, cut: false, seen, drawing: &mut st.masks.drawing, goal, crosses: &mut st.crosses };
     windows_list(ui, &mut cx, windows, t, rate)
 }
 
@@ -622,70 +619,22 @@ fn window_keys(ui: &mut egui::Ui, w: &mut Window, t: Time, rate: FrameRate) -> b
     changed
 }
 
-/// Motion tracking of window `i` (on a clip only).
+/// The object window `i` goes with.
 fn tracking_ui(ui: &mut egui::Ui, cx: &mut WindowsCx, w: &mut Window, i: usize, rate: FrameRate) -> Option<&'static str> {
-    let mut changed = None;
-    let note = |ui: &mut egui::Ui, text: String| drop(ui.label(theme::note(text)));
-    let (event, host, start) = match &cx.track {
-        Ok(x) => *x,
-        Err(why) => {
-            note(ui, why.clone());
-            return None;
-        }
-    };
-    let target = TrackTarget { event, host, window: i };
-    let tracking = &mut *cx.tracking;
-    theme::row(ui, tr!("Tracking"), tr!("The window follows what it surrounds (a face, an object): place it over it at the cursor, then track it forward or backward through the shot"), |ui| tracking_buttons(ui, tracking, target));
-    theme::row(ui, "", "", |ui| {
-        ui.checkbox(&mut tracking.allow.scale, tr!("Size")).on_hover_text(tr!("Also track zoom: the object moves closer or farther away"));
-        ui.checkbox(&mut tracking.allow.rotation, tr!("Rotation")).on_hover_text(tr!("Also track the rotation of the object"));
-        if w.track.is_some() && ui.button(tr!("Clear tracking")).on_hover_text(tr!("The window goes back to its place, without the tracked motion")).clicked() {
-            w.track = None;
-            changed = Some(n_("Clear tracking"));
-        }
-    });
-    if let Some(m) = &w.track {
-        let keys = m.keys();
-        let (a, b) = (keys[0].time, keys[keys.len() - 1].time);
-        note(ui, trn!("Tracked from {from} to {to} ({n} frame). It stays adjustable: moving it shifts it on top of the tracking.", "Tracked from {from} to {to} ({n} frames). It stays adjustable: moving it shifts it on top of the tracking.", keys.len(), from = rate.timecode(start + a), to = rate.timecode(start + b)));
+    let thing = crate::crosses::window(cx.goal, i)?;
+    if let Some(a) = &mut w.attach {
+        return crate::crosses::settings(ui, cx.crosses, &thing, a, crate::crosses::Takes::WINDOW).then_some(n_("Follow an object"));
     }
-    changed
-}
-
-/// The buttons that track a window, or how far its tracking is.
-pub(crate) fn tracking_buttons(ui: &mut egui::Ui, tracking: &mut crate::tracker::Tracking, target: TrackTarget) {
-    if let Some((done, total)) = tracking.progress(target) {
-        let frac = if total > 0 { done as f32 / total as f32 } else { 0.0 };
-        ui.add(egui::ProgressBar::new(frac).desired_width((ui.available_width() - 90.0).max(60.0)).text(trn!("{done} / {n} frame", "{done} / {n} frames", total, done = done)));
-        if ui.button(icons::with(icons::STOP, tr!("Stop"))).on_hover_text(tr!("Stop tracking (Esc): frames already tracked are kept")).clicked() {
-            tracking.stop();
-        }
-        return;
+    crate::crosses::window_buttons(ui, cx.crosses, &thing, w.kind != WindowKind::Gradient);
+    // A motion of its own: turned into keyframes, or from an older project.
+    let keys = w.track.as_ref()?.keys();
+    let (a, b) = (keys[0].time, keys[keys.len() - 1].time);
+    ui.label(theme::note(tr!("It has a tracked motion of its own, from {from} to {to}: moving it shifts it on top.", from = rate.timecode(cx.start + a), to = rate.timecode(cx.start + b))));
+    if ui.button(tr!("Clear tracking")).on_hover_text(tr!("The window goes back to its place, without the tracked motion")).clicked() {
+        w.track = None;
+        return Some(n_("Clear tracking"));
     }
-    let idle = !tracking.busy();
-    ui.add_enabled_ui(idle, |ui| {
-        for (forward, single, tip) in [
-            (false, false, tr!("Track backward to the start of the clip (Esc stops)")),
-            (false, true, tr!("Track one frame backward")),
-            (true, true, tr!("Track one frame forward")),
-            (true, false, tr!("Track forward to the end of the clip (Esc stops)")),
-        ] {
-            if track_button(ui, forward, single, tip) {
-                tracking.requests.push(TrackRequest { target, forward, single, both: false });
-            }
-        }
-    });
-}
-
-/// Button of the tracking: up to the edge of the clip, or a single frame.
-fn track_button(ui: &mut egui::Ui, forward: bool, single: bool, tip: &str) -> bool {
-    let icon = match (forward, single) {
-        (false, false) => icons::BACKWARD,
-        (false, true) => icons::ARROW_LEFT,
-        (true, true) => icons::ARROW_RIGHT,
-        (true, false) => icons::FORWARD,
-    };
-    theme::transport(ui, icon, false, tip).clicked()
+    None
 }
 
 /// Adjusted window: the chosen one, otherwise the first.

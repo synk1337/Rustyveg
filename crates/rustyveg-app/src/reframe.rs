@@ -11,7 +11,10 @@
 use eframe::egui::{self, CursorIcon, PointerButton, Pos2, Rect, Sense, Stroke, Vec2, pos2, vec2};
 use rveg_core::i18n::n_;
 use rveg_core::{Time, tr};
+use rveg_engine::attached::{Scene, moved};
+use rveg_engine::attaching::Thing;
 use rveg_engine::{Id, Quality, edit};
+use rveg_video::tracking::Motion;
 use rveg_video::{Bars, CropRect, Fit, PanCrop, Placing};
 
 use crate::app::State;
@@ -155,7 +158,14 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
     let pc = e.pan_crop.clone().unwrap_or_else(|| PanCrop::default_for(src, out)).settled(e.length);
     let local = (st.cursor - e.start).max(Time::ZERO).min(e.length);
     let view = View { src, out, fit: pc.fit() };
-    let mut rect = pc.rect_at(local, src, out);
+    // Attached to an object, it shows where the object brings it; what is set is its own place.
+    let carried = Thing::Clip(id).motion(&st.doc.project, &st.rt, st.cursor);
+    let size = (out.0 as f64, out.1 as f64);
+    let carry = |r: &CropRect| if carried == Motion::IDENTITY { *r } else { moved(r, view.fit, &carried, size) };
+    let own = |r: &CropRect| if carried == Motion::IDENTITY { *r } else { moved(r, view.fit, &carried.inverse(), size) };
+    // With the motion of the object its frame goes with.
+    let whole = Scene::new(&st.doc.project, &st.rt).solved_whole(&e, &pc).into_owned();
+    let mut rect = carry(&Scene::new(&st.doc.project, &st.rt).solved(&e, &pc, local).rect_at(local, src, out));
     let k = img.width() as f64 / out.0.max(1) as f64;
     let screen = |(x, y): (f64, f64)| img.min + vec2((x * k) as f32, (y * k) as f32);
     let handles = |r: &CropRect| {
@@ -174,7 +184,7 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
     // A picture smaller than the frame at some time. One that always fills it does not seem to go
     // anywhere: its way is on the picture, in the panel.
     let small = pc.frame.keys().iter().any(|k| !view.placing(&k.value).covers(src));
-    let way = if small { Way::new(&pc, e.length, rate, |t| screen(view.middle(&pc.rect_at(t, src, out)))) } else { None };
+    let way = if small { Way::new(&pc, e.length, rate, |t| screen(view.middle(&carry(&whole.rect_at(t, src, out))))) } else { None };
 
     // ---- The mouse ----
     let hit = |q: Pos2| -> Option<Hold> {
@@ -191,7 +201,7 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
     };
     if resp.drag_started_by(PointerButton::Primary) {
         let hold = ui.input(|i| i.pointer.press_origin()).and_then(hit);
-        st.reframe.drag = hold.map(|h| (id, h, if let Hold::Move { key: Some(t), .. } = h { pc.rect_at(t, src, out) } else { rect }));
+        st.reframe.drag = hold.map(|h| (id, h, if let Hold::Move { key: Some(t), .. } = h { carry(&whole.rect_at(t, src, out)) } else { rect }));
     }
     let free = !st.snapping || ui.input(|i| i.modifiers.shift);
     let mut guides: Vec<[Pos2; 2]> = Vec::new();
@@ -248,12 +258,12 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
         };
         if let Hold::Move { key: Some(t), .. } = hold {
             if let Some(e) = edit::video_event_mut(&mut st.doc.project, id) {
-                e.pan_crop = Some(path_ui::with_key(&pc, t, next, src));
+                e.pan_crop = Some(path_ui::with_key(&pc, t, whole.keyed_for(own(&next), t, src)));
             }
             st.live(n_("Move a keyframe"));
         } else if next != rect {
             rect = next;
-            commit(st, id, &pc, local, next, src);
+            commit(st, id, &pc, local, own(&next), src);
         }
     }
     if resp.drag_stopped() {
@@ -307,14 +317,15 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
         }
         _ => select(st, &resp, img, Some(id)),
     }
-    menu(&resp, st, id, &pc, rect, local, view);
+    menu(&resp, st, id, &pc, own(&rect), local, view);
 }
 
 /// Gives the clip the frame `shown` at `local`.
 fn commit(st: &mut State, id: Id, pc: &PanCrop, local: Time, shown: CropRect, src: (u32, u32)) {
     let tolerance = half_frame(st.doc.project.settings.frame_rate);
     let mut pc = pc.clone();
-    let keyed = pc.keyed_for(shown, local, src);
+    let of = edit::video_event(&st.doc.project, id);
+    let keyed = of.map_or(shown, |e| Scene::new(&st.doc.project, &st.rt).solved(e, &pc, local).keyed_for(shown, local, src));
     if edit::video_event(&st.doc.project, id).is_some_and(|e| e.pan_crop.is_none()) {
         // The whole clip, and a keyframe where it was set.
         pc.frame.move_key(0, local, keyed);
@@ -382,7 +393,7 @@ fn menu(resp: &egui::Response, st: &mut State, id: Id, pc: &PanCrop, rect: CropR
             whole = Some(PanCrop { bars: if blurred { Bars::BLUR } else { Bars::Empty }, ..pc.clone() });
         }
         ui.separator();
-        if crate::moves_ui::menu(ui, st, &[id]) || crate::own_moves_ui::copy_menu(ui, st, id, &[id]) || crate::masks::menu(ui, st, &[id]) {
+        if crate::moves_ui::menu(ui, st, &[id]) || crate::own_moves_ui::copy_menu(ui, st, id, &[id]) || crate::masks::menu(ui, st, &[id]) || crate::crosses::menu(ui, st, &[id]) {
             ui.close();
         }
         if ui.button(tr!("Open Pan/Crop…")).clicked() {

@@ -468,14 +468,15 @@ the whole clip or at its own pace; the strength works on it too. The clip menu a
 Pan/Crop** (frame, keyframes, flips, bars) and pastes it on other clips, in another project too: the
 same keyframes on a picture of the same size, what shows the same on another.
 
-**Following a subject** (`Follow`). A window put on a face or an object, tracked by the same
-analysis as the windows of the color grade (§ 4.6; `WindowHost::Frame`), both ways from the cursor
-in one step of the history. The frame is carried by its motion on top of its own keyframes, which
-stay editable: zooming, or giving it a camera move, does not undo the tracking. The motion is
-smoothed by a Gaussian average over an adjustable time; past the ends of the track, it is carried on
-by its mirror image, so that the frame does not slow down before the subject does. It can also keep
-the subject the same size, and stops at the edges of the picture. In a tall project, a wide video is
-cut to a slice that follows its subject.
+**Following a subject** (`Follow`). *Follow* in the panel, a click on a face or an object of the
+picture, and the frame goes with it: it is attached to a tracking cross (§ 4.5), like a title or a
+mask, in one step of the history. The motion is carried on top of its own keyframes, which stay
+editable: zooming, or giving it a camera move, does not undo the tracking. It is smoothed by a
+Gaussian average over an adjustable time; past the ends of the path, it is carried on by its mirror
+image, so that the frame does not slow down before the subject does. It can also keep the subject the
+same size, and stops at the edges of the picture. In a tall project, a wide video is cut to a slice
+that follows its subject. What the frame does at an instant is worked out from the cross around it
+(`attached::Scene::solved`): correcting the cross corrects the frame.
 
 **Reframing in the preview** (`reframe`; the button beside the loop, remembered). The selected clip
 shows its outline under the mouse: dragged, it moves; its corners size it; its handle turns it
@@ -765,7 +766,7 @@ Every effect can have a **mask** (`PluginRef::mask`): the color grade's windows,
 (`fx::apply_masked`, `fx_mask_mix` on the GPU, which reads the windows packed by `MaskOp::pack`
 from the table). The windows live in the picture the effect receives: the source, which follows
 Pan/Crop, for a clip's effects; the frame for framed effects, track and output effects. A clip
-effect's window can be **tracked** with the color grade's tracker (`WindowHost::Fx`), so a blurred
+effect's window can go with an object (the tracking crosses, below), so a blurred
 face follows the face. Trimming, splitting and stretching a clip shift, split and stretch the
 keyframes and tracks of its masks. In Premiere Pro and DaVinci Resolve, masks belong to the effect
 in the same way; Vegas masks the whole clip, in Pan/Crop's Mask tab or with a separate effect.
@@ -808,8 +809,9 @@ The same tools serve the masks of every effect and the windows of the color laye
 **Stabilization** (`rveg_video::stabilize`, `rveg_engine::analyze_camera`) belongs to the clip,
 in its Properties, as Premiere Pro's Warp Stabilizer does, and not to an effect as in Vegas. One
 analysis in the background (Esc stops it, the clip stays unchanged) follows the camera over the
-clip's source frames with the tracker's search on the whole frame (`CameraTracker`: shift,
-rotation, zoom; a frame it loses counts as still). The path is stored once per source frame, so
+clip's source frames (`rveg_video::tracking::CameraTracker`: corners followed from one frame to the
+next by pyramidal Lucas-Kanade, both ways, and the shift, rotation and zoom most of them agree on; a
+frame it loses counts as still). The path is stored once per source frame, so
 trims and splits keep it. **Smooth motion** keeps the intended moves: each frame's steady
 position is a Gaussian-weighted local linear fit of the path (±3σ, σ = the smoothing, 0.1 to
 5 s), which neither lags behind a pan nor jerks at the clip's ends as a plain average does.
@@ -819,6 +821,52 @@ edges** zooms in just enough that no frame shows its edges, the largest zoom any
 and then. The correction is one inverse similarity applied right after the source is decoded
 (`Node::Stabilize`, a `stabilize` kernel on the GPU), so the grade, the effects, their masks and
 Pan/Crop all see the steadied picture.
+
+**Tracking crosses** (`rveg_video::pinpoint`, `rveg_engine::cross`, `attached`, `attaching`; `crosses`
+in the editor). A small cross put on a detail of the picture is followed by itself over the whole
+clip, and anything can be attached to it: a title, a picture, a video, the window of a mask or of a
+grade, the frame of a Pan/Crop, the point of an effect (flare, loupe, rays, centered blurs). "Follow an
+object…", a click on the object, and it is done, in one step of the history. It is the only tracking of
+the editor. The windows and the frames tracked by the one before it (a `track` in the project file)
+still show as they did, and can be cleared.
+- **The cross belongs to the media**, its path to the numbers of the pictures of the file. Cutting a
+  clip, changing its speed or copying it breaks nothing; several things share a cross, and correcting
+  it corrects them all. A clip made longer has its crosses followed further by itself. In the project
+  file, a path is a text of differences between pictures, about 10 characters each.
+- **It does not drift.** The detail is found near where it should be by its likeness with what it was
+  a moment ago, then set to a fraction of a pixel, with its size and rotation, on what it was *where
+  the cross was put*; that reference is replaced only when the detail has changed too much for it.
+  Hidden, it is not made up: it is looked for wider and wider, and the path goes straight from where
+  it left to where it came back. A detail that leaves the picture goes on its way out of it.
+- **It looks at what it should** (`Look`, kept with the cross). On a detail, that is the detail. In the
+  middle of something plain (the lens of a scope, a lamp, a ball), nothing there can be told from what
+  is beside it: the outline around it is found, and followed instead, its middle measured in every
+  picture. On the scope of a rifle that crosses the picture in slow motion, the cross stays within 0.2
+  of the radius of the lens in nine pictures out of ten, over 730 pictures.
+- **It does not tremble** (`Steady`). Each place is that of the curve that goes the nearest to what is
+  seen around it (a weighted local fit over ±0.08 s, ±0.2 s for sizes, rotations and whole faces), which is neither
+  late nor cut short where the object turns back; it never leaves what was measured by more than a
+  small share of the picture.
+- **On a face**, the detector of the vertical version (below) helps: when a head turns, what is under
+  the cross changes all at once. If the detail is lost for three pictures, or is found off the face, the
+  cross goes on from its place on the face. The size and the tilt are those of the face, from its eyes
+  and its mouth, not those of a detail that is turning away.
+- **Corrected by hand**: the cross is dragged where it drifted, and only the stretch up to the places
+  where it was put before is followed again; the new path joins the old one where they are closest.
+- **A window follows what it surrounds**, in one click: the cross is put in its middle, and looks at as
+  much of the picture as the window covers (70 % of it: the edges are mostly what is behind). Around a
+  face, it goes with the whole face; put around the whole head, with the head, whose middle is told
+  from the side the eyes and the mouth are on. A face the detector is not sure of (under 0.8), or that
+  leaves the detail all at once, is not believed.
+- **What is attached** keeps its own place and its own keyframes, and is carried by the motion of the
+  cross since then: nothing jumps. It chooses what it follows (position, size, rotation), how smoothly, and
+  whether it hides with the object. A **second cross** gives the size and the rotation of the line
+  between the two, much steadier than those of a detail. Detached, it stays where it is; or the motion
+  becomes ordinary keyframes, as few as keep it within a pixel and a half in Full HD.
+- `attached::Scene` tells where a cross is in the frame of reference of what is attached: through the
+  speed, the stabilization and the Pan/Crop of the clip that shows it, and what that clip is itself
+  attached to. The preview, both engines and the export ask it, so the handles are where the picture is.
+  An attached point may leave the frame: the light of a flare goes out with the lamp.
 
 **Compositing** (`rveg_video::blend`). The **26 blend modes** of Photoshop and After Effects, in
 the order and with the formulas of the W3C's *Compositing and Blending* (normal; darken,
@@ -1315,9 +1363,9 @@ again go through After Effects or DaVinci Resolve for color.
 
 **Status (stage 5, complete)**: items 1 to 8 are done, including window tracking, ready-made
 looks and HDR output. Additions that remain possible are noted item by item ("To do"). The engine
-is `rveg_video::color`, `rveg_video::secondary`, `rveg_video::matching`, `rveg_video::tracking`
+is `rveg_video::color`, `rveg_video::secondary`, `rveg_video::matching`
 and `rveg_video::looks` (covered by accuracy tests). The interface is made of the editor's
-`color_ui`, `layers_ui`, `looks_ui`, `gallery`, `tracker` and `scopes` modules. The grade is saved
+`color_ui`, `layers_ui`, `looks_ui`, `gallery` and `scopes` modules. The grade is saved
 in the `.rveg` (the `grade` field of an event or a track, the project's `video_output_grade`) and
 follows cuts and trims.
 
@@ -1403,32 +1451,10 @@ follows cuts and trims.
        resolution of the preview nor on that of the source.
      - Animatable, invertible, combined in order (add, subtract, intersect).
      - Placed with the mouse in the preview, through the clip's Pan/Crop.
-   - **Done**: window motion tracking (`rveg_video::tracking`,
-     `rveg_engine::track_window`, the editor's `tracker` module).
-     - Computation: Shi-Tomasi corners inside the window, tracked from one frame to the next with
-       pyramidal Lucas-Kanade (15 × 15 pixels, 4 levels), checked with a forward-backward pass
-       (error < 1 pixel). The overall motion, a similarity transform, is estimated with RANSAC
-       (deterministic sampling), then refined by least squares. Motions are chained frame to
-       frame, and the motion of one frame predicts the next.
-     - It covers position, and optionally scale and rotation. It reads the luminance of the source
-       scaled down to 960 pixels on a side, in the windows' coordinate frame (before effects and
-       Pan/Crop). A gradient follows the whole image.
-     - Storage: the window's `track` field, one key per tracked frame (4 numbers: translation,
-       scale, angle). It is added on top of the window's animated placement, which stays
-       adjustable: moving the window in the preview shifts the whole track. Cuts and trims take
-       precedence.
-     - Interface: forward or backward, up to the edge of the clip or by one frame. The computation
-       runs on its own thread, the cursor and the preview follow along, Esc stops it. A single
-       history step, which Ctrl+Z during tracking undoes entirely. Restarting from the cursor only
-       redoes what follows. Backward, frames are read in batches of 24, in order, so the decoder
-       is not restarted for every frame.
-     - Measurements (Ryzen 9 9900X): an object in 720p footage that crosses the frame, rotates by
-       43° and grows by 30% over 5 s is tracked to within 1–4 pixels, 0.2% in size and 0.5° in
-       angle, in 3.2 s for 149 frames (decoding included). On synthetic images, the error is
-       0.02 pixel over 8 frames.
-     - Limits: drift accumulates from frame to frame (no reference frame); tracking stops if the
-       object leaves the frame, is hidden or changes too much (reposition the window and start
-       again); no perspective; on a clip only, not on a track or the output.
+   - **Done**: windows that go with an object (the tracking crosses, § 4.5): *Follow what it surrounds*
+     in one click, or a click on any object of the picture. The motion is added on top of the window's
+     animated placement, which stays adjustable: moving the window in the preview shifts it all along.
+     Not yet: perspective; on a clip only, not on a track or the output.
 5. **Correction layers** — **done**.
    - A stack under the primary correction, applied to the image already rendered (Rec.709).
    - Each layer has its own correction (wheels, adjustments, curves), an animatable opacity and a

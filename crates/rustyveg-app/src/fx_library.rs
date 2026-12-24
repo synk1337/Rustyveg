@@ -20,6 +20,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Stroke, pos2, vec2};
 use rveg_core::i18n::{n_, tr};
 use rveg_core::{FrameRate, ParamValue, ParamValues, Params, PluginRef, Time, tr, trn};
+use rveg_core::window::Motion as Carried;
+use rveg_engine::attached::{Scene, Space};
+use rveg_engine::attaching::Thing;
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::{Id, MediaSource, Project, Quality, Runtime, VideoEvent};
 use rveg_video::animate::{Motion, is_animation};
@@ -1279,7 +1282,7 @@ pub fn eyedropper_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
 
 /// The effect chain of a video `target` of the Effects panel, and the aspect ratio of the frame
 /// its effects see (the clip's source, or the project's frame).
-fn chain_of(st: &State, target: FxTarget) -> Option<(&Vec<PluginRef>, f32)> {
+pub(crate) fn chain_of(st: &State, target: FxTarget) -> Option<(&Vec<PluginRef>, f32)> {
     let p = &st.doc.project;
     let project = p.settings.width as f32 / p.settings.height.max(1) as f32;
     match target {
@@ -1326,8 +1329,14 @@ struct Point {
     /// Its settings (x, y) and what it is (one of [`POINTS`]).
     ids: (&'static str, &'static str),
     what: &'static str,
-    /// Where it is now, its bounds and its default (% of the frame).
-    at: [f32; 2],
+    /// Where it is now on the preview, by which map of its frame of reference, that wide for its height.
+    shown: egui::Pos2,
+    map: crate::window_overlay::Map,
+    aspect: f32,
+    /// Itself when it is attached to an object, and what this brings.
+    thing: Option<Thing>,
+    carried: Carried,
+    /// Its bounds and its default (% of the frame).
     min: [f32; 2],
     max: [f32; 2],
     home: [f32; 2],
@@ -1340,8 +1349,9 @@ struct Point {
 /// (double-click: back to their place).
 pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
     let Some(target) = crate::inspector::fx_target(st) else { return };
-    let Some((_, aspect)) = chain_of(st, target) else { return };
-    let Some(map) = crate::window_overlay::frame_map(st, target, img) else { return };
+    if chain_of(st, target).is_none() {
+        return;
+    }
     let local = crate::color_ui::local_time(st, target);
     let bounds = |s: &rveg_core::ParamSpec| match s.kind {
         rveg_core::ParamKind::Float { min, max, default, .. } => Some((min, max, default)),
@@ -1355,6 +1365,7 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
         .filter(|(_, f)| f.enabled && f.plugin != "rveg.title")
         .flat_map(|(i, f)| {
             let Some(info) = st.rt.registry.info(&f.plugin) else { return Vec::new() };
+            let Some((map, aspect)) = frame_of(st, target, i, img) else { return Vec::new() };
             let params = Params::new(info.params, &f.params);
             POINTS
                 .iter()
@@ -1362,17 +1373,19 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
                     let spec = |id: &str| info.params.iter().find(|s| s.id == id).and_then(bounds);
                     let ((x0, x1, xd), (y0, y1, yd)) = (spec(x)?, spec(y)?);
                     let at = [params.float(x, local), params.float(y, local)];
-                    Some(Point { fx: i, name: info.name, ids: (x, y), what, at, min: [x0, y0], max: [x1, y1], home: [xd, yd] })
+                    let thing = thing_of(target, i, x).filter(|t| t.attach(&st.doc.project).is_some());
+                    // Attached to an object, it is where the object brings it.
+                    let carried = thing.as_ref().map_or(Carried::IDENTITY, |t| t.motion(&st.doc.project, &st.rt, st.cursor));
+                    let shown = map.screen(carried.apply([at[0] / 100.0 * aspect, at[1] / 100.0]));
+                    Some(Point { fx: i, name: info.name, ids: (x, y), what, shown, map, aspect, thing, carried, min: [x0, y0], max: [x1, y1], home: [xd, yd] })
                 })
                 .collect()
         })
         .collect();
-    // Effect points are in % of the frame, from its middle; the map's unit is its height.
-    let screen = |p: [f32; 2]| map.screen([p[0] / 100.0 * aspect, p[1] / 100.0]);
     // A corner pin's outline, a gradient's line, under their points.
     let painter = ui.painter_at(img);
     for fx in points.iter().map(|p| p.fx).collect::<std::collections::BTreeSet<_>>() {
-        let of = |ids: &[&str]| -> Vec<egui::Pos2> { points.iter().filter(|p| p.fx == fx && ids.contains(&p.ids.0)).map(|p| screen(p.at)).collect() };
+        let of = |ids: &[&str]| -> Vec<egui::Pos2> { points.iter().filter(|p| p.fx == fx && ids.contains(&p.ids.0)).map(|p| p.shown).collect() };
         let corners = of(&["top_left_x", "top_right_x", "bottom_right_x", "bottom_left_x"]);
         let ends = of(&["start_x", "end_x"]);
         for (stroke, color) in [(3.0, Color32::from_black_alpha(110)), (1.2, Color32::from_white_alpha(200))] {
@@ -1385,23 +1398,30 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
         }
     }
     for p in points {
-        let at = screen(p.at);
-        let tip = if p.ids.0 == "center_x" {
+        let at = p.shown;
+        let tip = if p.thing.is_some() {
+            tr!("{point} of “{name}”, attached to an object: drag its ring to put it beside. Double-click: back on the object", point = tr(p.what), name = tr(p.name))
+        } else if p.ids.0 == "center_x" {
             tr!("Center of “{name}”: drag it. Double-click: back to the middle", name = tr(p.name))
         } else {
             tr!("{point} of “{name}”: drag it. Double-click: back to its place", point = tr(p.what), name = tr(p.name))
         };
-        let resp = ui.interact(Rect::from_center_size(at, vec2(26.0, 26.0)), ui.scope_id().with(("effect point", target, p.fx, p.ids.0)), Sense::click_and_drag()).on_hover_text(tip);
+        // Around the cross, which is dragged by its middle.
+        let reach = if p.thing.is_some() { 36.0 } else { 26.0 };
+        let resp = ui.interact(Rect::from_center_size(at, vec2(reach, reach)), ui.scope_id().with(("effect point", target, p.fx, p.ids.0)), Sense::click_and_drag()).on_hover_text(tip);
         let hot = resp.hovered() || resp.dragged();
         if hot {
             ui.ctx().set_cursor_icon(if resp.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
         }
-        let moved = if resp.double_clicked() {
+        let moved = if let Some(thing) = p.thing.as_ref().filter(|_| resp.double_clicked()) {
+            st.crosses.ask(crate::crosses::Request::Center(thing.clone()));
+            None
+        } else if resp.double_clicked() {
             Some(p.home)
         } else if resp.dragged() {
             resp.interact_pointer_pos().map(|pos| {
-                let [u, v] = map.window(pos);
-                [(u / aspect * 100.0).clamp(p.min[0], p.max[0]), (v * 100.0).clamp(p.min[1], p.max[1])]
+                let [u, v] = p.carried.inverse().apply(p.map.window(pos));
+                [(u / p.aspect * 100.0).clamp(p.min[0], p.max[0]), (v * 100.0).clamp(p.min[1], p.max[1])]
             })
         } else {
             None
@@ -1414,7 +1434,11 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
                 st.live(if p.ids.0 == "center_x" { n_("Effect center") } else { n_("Effect point") });
             }
         }
-        crate::library::draw_target(ui, img, at, hot);
+        if p.thing.is_some() {
+            crate::crosses::ring(&painter, at, hot);
+        } else {
+            crate::library::draw_target(ui, img, at, hot);
+        }
     }
     patch_sources(ui, st, target, img, local);
 }
@@ -1425,30 +1449,35 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
 pub const TITLE_EDIT: &str = "rustyveg title edit";
 
 fn title_boxes(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, local: Time) {
-    let Some((chain, aspect)) = chain_of(st, target) else { return };
-    let Some(map) = crate::window_overlay::frame_map(st, target, img) else { return };
+    let Some((chain, _)) = chain_of(st, target) else { return };
     // Placed in a frame 1000 pixels high: the map's unit is the frame's height.
     const H: f32 = 1000.0;
-    let w = (aspect * H).round().max(1.0);
     // The length its chain plays over (a rolling title crosses the frame over it).
     let length = match target {
         FxTarget::Event(id) => edit::video_event(&st.doc.project, id).map(|e| e.length),
         FxTarget::VideoOutput => Some(st.doc.project.duration()),
         _ => None,
     };
-    let titles: Vec<(usize, &'static str, rveg_video::title::Placement, String, [f32; 2])> = chain
+    #[allow(clippy::type_complexity)]
+    let titles: Vec<(usize, &'static str, rveg_video::title::Placement, String, [f32; 2], (crate::window_overlay::Map, f32), Carried)> = chain
         .iter()
         .enumerate()
         .filter(|(_, f)| f.enabled && f.plugin == "rveg.title")
         .filter_map(|(i, f)| {
             let info = st.rt.registry.info(&f.plugin)?;
+            let (map, aspect) = frame_of(st, target, i, img)?;
+            // With the object it is attached to.
+            let (scene, thing) = (Scene::new(&st.doc.project, &st.rt), thing_of(target, i, "center_x")?);
+            let carried = scene.params(info, f, thing.space(&st.doc.project, &st.rt)?, st.cursor, local);
+            let shown = Params::new(info.params, carried.as_ref().map_or(&f.params, |c| &c.0));
+            let at = rveg_video::title::placement(&shown, local, length, (aspect * H).round().max(1.0) as u32, H as u32);
             let p = Params::new(info.params, &f.params);
-            let at = rveg_video::title::placement(&p, local, length, w as u32, H as u32);
-            Some((i, info.name, at, p.text("text").to_owned(), [p.float("center_x", local), p.float("center_y", local)]))
+            Some((i, info.name, at, p.text("text").to_owned(), [p.float("center_x", local), p.float("center_y", local)], (map, aspect), thing.motion(&st.doc.project, &st.rt, st.cursor)))
         })
         .collect();
     let painter = ui.painter_at(img);
-    for (i, name, at, text, center) in titles {
+    for (i, name, at, text, center, (map, aspect), carried) in titles {
+        let w = (aspect * H).round().max(1.0);
         let (s, c) = at.angle.sin_cos();
         let (hx, hy) = (at.half[0].max(20.0) + 10.0, at.half[1].max(20.0) + 10.0);
         let corners: Vec<egui::Pos2> = [(-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)]
@@ -1473,7 +1502,8 @@ fn title_boxes(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, l
         }
         if resp.dragged() {
             if let Some(pos) = resp.interact_pointer_pos() {
-                let ([u1, v1], [u0, v0]) = (map.window(pos), map.window(pos - resp.drag_delta()));
+                let own = |q| carried.inverse().apply(map.window(q));
+                let ([u1, v1], [u0, v0]) = (own(pos), own(pos - resp.drag_delta()));
                 let x = (center[0] + (u1 - u0) / aspect * 100.0).clamp(-50.0, 50.0);
                 let y = (center[1] + (v1 - v0) * 100.0).clamp(-50.0, 50.0);
                 let half = Time(st.doc.project.settings.frame_rate.frame_duration().0 / 2);
@@ -1530,6 +1560,25 @@ fn title_boxes(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, l
     }
 }
 
+/// The points of an effect that can go with an object ([`POINTS`]): the start of the names of their
+/// settings, and what they are.
+pub(crate) fn points_of(info: &rveg_core::PluginInfo) -> impl Iterator<Item = (&'static str, &'static str)> {
+    POINTS.into_iter().filter(|(x, y, _)| [x, y].iter().all(|id| info.params.iter().any(|s| s.id == **id))).filter_map(|(x, _, what)| Some((x.strip_suffix("_x")?, what)))
+}
+
+/// The point `x` (its setting) of effect `fx` of `target`, for what it may be attached to.
+fn thing_of(target: FxTarget, fx: usize, x: &str) -> Option<Thing> {
+    Some(Thing::Point { host: crate::crosses::host(target)?, fx, point: x.strip_suffix("_x")?.to_owned() })
+}
+
+/// Where effect `fx` of `target` puts its points: from their settings (% of its frame of
+/// reference, from the middle) to the preview `img`, and how wide that frame is for its height.
+fn frame_of(st: &State, target: FxTarget, fx: usize, img: Rect) -> Option<(crate::window_overlay::Map, f32)> {
+    let space = thing_of(target, fx, "center_x")?.space(&st.doc.project, &st.rt)?;
+    let map = crate::window_overlay::frame_map_in(st, target, img, matches!(space, Space::Picture(_)))?;
+    Some((map, Scene::new(&st.doc.project, &st.rt).aspect(space)))
+}
+
 /// The source of each patch that covers with another part of the picture: a target as far from
 /// its mask as its offset, the mask's outline there and a dashed line between them; dragged, it
 /// sets the offset (double-click: back to its place). The source follows the mask, tracked or
@@ -1537,6 +1586,11 @@ fn title_boxes(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, l
 fn patch_sources(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, local: Time) {
     let Some((chain, _)) = chain_of(st, target) else { return };
     let Some(map) = crate::window_overlay::frame_map(st, target, img) else { return };
+    let shown = |i: usize, mask: &[rveg_core::window::Window]| {
+        let mut mask = mask.to_vec();
+        crate::window_overlay::carry(st, crate::masks::Goal::Effect(target, i), &mut mask);
+        mask
+    };
     let sources: Vec<(usize, &'static str, rveg_core::window::Window, rveg_core::window::WindowShape, [f32; 2])> = chain
         .iter()
         .enumerate()
@@ -1544,7 +1598,7 @@ fn patch_sources(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect,
         .filter_map(|(i, f)| {
             let info = st.rt.registry.info(&f.plugin)?;
             let params = Params::new(info.params, &f.params);
-            let window = f.mask.iter().find(|w| w.enabled)?.clone();
+            let window = shown(i, &f.mask).into_iter().find(|w| w.enabled)?;
             let shape = window.shape_at(local);
             (params.choice("mode") == 0).then_some((i, info.name, window, shape, [params.float("source_x", local) / 100.0, params.float("source_y", local) / 100.0]))
         })

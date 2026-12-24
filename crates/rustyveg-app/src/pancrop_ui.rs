@@ -21,14 +21,16 @@
 //! "Ken Burns effect". "Animate" turned off: one frame for the whole clip, wherever the cursor is.
 
 use rveg_core::i18n::{n_, trc};
-use rveg_core::{Envelope, FrameRate, Keyframe, Time, tr, trn};
+use rveg_core::{Envelope, FrameRate, Time, tr, trn};
+use rveg_engine::attached::Scene;
+use rveg_engine::attaching::Thing;
 use rveg_engine::edit;
 use rveg_engine::{Id, VideoEvent};
-use rveg_video::secondary::WindowShape;
-use rveg_video::{Bars, CropRect, Follow, PanCrop, VideoSource};
+use rveg_video::{Bars, CropRect, PanCrop, VideoSource};
 use eframe::egui::{self, Color32, PointerButton, Pos2, Rect, Sense, Stroke, pos2, vec2};
 
 use crate::app::{FxTarget, State};
+use crate::crosses::Request;
 use crate::{icons, theme};
 use crate::keys_clip::{self, Place};
 use crate::keys_view::{Keys, KeysView, Lane, Press, Timed};
@@ -165,7 +167,7 @@ impl PanCropEditor {
         let local = (st.cursor - e.start).max(Time::ZERO).min(e.length);
         let pc = e.pan_crop.clone().unwrap_or_else(|| PanCrop::default_for((sw, sh), (out_w, out_h))).settled(e.length);
         let (src_size, out) = ((sw, sh), (out_w, out_h));
-        let rect = pc.rect_at(local, src_size, out);
+        let rect = Scene::new(&st.doc.project, &st.rt).solved(e, &pc, local).rect_at(local, src_size, out);
         let tolerance = rate.frame_duration().scale(0.5);
         let mut ch = Change::default();
         let mode = &mut self.mode;
@@ -197,7 +199,7 @@ impl PanCropEditor {
         let keys_h = KeysView::<PanCrop>::height(1, 1) + self.row_h + 2.0 * ui.spacing().item_spacing.y + 4.0;
         match self.mode {
             Mode::Frame => self.frame_tools(ui, rect, src_size, out_aspect, &mut ch),
-            Mode::Follow => follow_tools(ui, st, id, &pc, rect, src_size, out_aspect, &mut ch),
+            Mode::Follow => follow_tools(ui, st, e, &pc, src_size, &mut ch),
             Mode::Moves | Mode::Options => {
                 // In the place of the picture, to scroll through.
                 // Its scroll bar beside that of the panel, on a small screen.
@@ -290,7 +292,7 @@ impl PanCropEditor {
             if let Some(r) = ch.rect {
                 // During a drag we start again from the starting frame: the key at the cursor is
                 // created at the first movement, then updated.
-                let keyed = pc.keyed_for(r, local, src_size);
+                let keyed = Scene::new(&st.doc.project, &st.rt).solved(e, &pc, local).keyed_for(r, local, src_size);
                 pc.set_at(local, tolerance, keyed);
             }
             if let Some(ev) = edit::video_event_mut(&mut st.doc.project, id) {
@@ -439,10 +441,12 @@ impl PanCropEditor {
         }
         painter.rect_stroke(src_rect, 0.0, Stroke::new(1.0, theme::FAINT), egui::StrokeKind::Outside);
 
-        // While a subject is chosen, the frame only shows: its window takes the mouse.
-        let following = self.mode == Mode::Follow && pc.follow.is_some();
+        // With the motion of the object the frame goes with.
+        let whole = Scene::new(&st.doc.project, &st.rt).solved_whole(e, pc).into_owned();
+        // While the subject is chosen or corrected, the frame only shows: the cross takes the mouse.
+        let following = self.mode == Mode::Follow;
         let way = Way::new(pc, e.length, rate, |t| {
-            let r = pc.rect_at(t, (sw, sh), out);
+            let r = whole.rect_at(t, (sw, sh), out);
             to_screen(r.center_x, r.center_y)
         });
         let on_way = |p: Pos2| way.as_ref().and_then(|w| w.key_at(p, local, tolerance));
@@ -480,7 +484,7 @@ impl PanCropEditor {
             None => resp.hover_pos().filter(|p| !following && hover_corner(*p).is_none()).and_then(on_way),
         };
         if let Some(t) = hot {
-            let frame = corners(&pc.rect_at(t, (sw, sh), out)).map(|(x, y)| to_screen(x, y));
+            let frame = corners(&whole.rect_at(t, (sw, sh), out)).map(|(x, y)| to_screen(x, y));
             painter.add(egui::Shape::closed_line(frame.to_vec(), Stroke::new(1.2, theme::BRIGHT.gamma_multiply(0.7))));
         }
         if let Some(way) = &way {
@@ -518,7 +522,7 @@ impl PanCropEditor {
                 self.drag = Some(if hover_corner(p).is_some() {
                     Drag::Corner { start: rect }
                 } else if let Some(time) = on_way(p).filter(|_| !following) {
-                    Drag::Key { time, start: pc.rect_at(time, (sw, sh), out), p0: p }
+                    Drag::Key { time, start: whole.rect_at(time, (sw, sh), out), p0: p }
                 } else if inside(p) {
                     Drag::Move { start: rect, p0: p }
                 } else {
@@ -537,7 +541,7 @@ impl PanCropEditor {
                 Some(Drag::Key { time, start, p0 }) => {
                     let d = p - *p0;
                     let shown = start.centered_at(start.center_x + d.x as f64 / k, start.center_y + d.y as f64 / k);
-                    ch.pc = Some(path_ui::with_key(pc, *time, shown, (sw, sh)));
+                    ch.pc = Some(path_ui::with_key(pc, *time, whole.keyed_for(shown, *time, (sw, sh))));
                     ch.label = Some(n_("Move a keyframe"));
                 }
                 Some(Drag::Corner { start }) => {
@@ -565,7 +569,7 @@ impl PanCropEditor {
         }
 
         if following {
-            self.subject(ui, pc, local, tolerance, canvas, (to_screen(sw as f64 / 2.0, sh as f64 / 2.0), (sh as f64 * k) as f32), (sw, sh), ch);
+            crate::crosses::on_picture(ui, st, e, src_rect, canvas, self.texture.as_ref().map(|t| t.1.id()));
             return;
         }
         if resp.clicked() && hot.is_some() {
@@ -661,23 +665,6 @@ impl PanCropEditor {
                 ui.close();
             }
         });
-    }
-
-    /// The window around the subject the frame follows, to place on the picture (`center` and
-    /// `height` of the picture on screen). Until it is tracked, the frame goes along with it.
-    #[allow(clippy::too_many_arguments)]
-    fn subject(&mut self, ui: &mut egui::Ui, pc: &PanCrop, local: Time, tolerance: Time, canvas: Rect, (center, height): (Pos2, f32), src: (u32, u32), ch: &mut Change) {
-        let Some(mut follow) = pc.follow.clone() else { return };
-        let map = crate::window_overlay::Map::upright(center, height);
-        let mut chosen = Some(0);
-        if crate::window_overlay::windows_overlay(ui, &map, std::slice::from_mut(&mut follow.window), &mut chosen, &mut Default::default(), local, tolerance, canvas, egui::Id::unique("pancrop subject")).is_some() {
-            let placed = follow.window.track.is_none();
-            let mut p = PanCrop { follow: Some(follow), ..pc.clone() };
-            if placed {
-                p.center_on_subject(src);
-            }
-            ch.pc = Some(p);
-        }
     }
 
     /// Whether keyframes of the "Position" lane are selected.
@@ -828,64 +815,30 @@ fn options(ui: &mut egui::Ui, pc: &PanCrop, ch: &mut Change) {
     }
 }
 
-/// `pc` with a subject to follow, whose window is at first in the middle of the frame `rect` that
-/// shows. The frame fills the output (a wide video in a tall project shows a slice of it); as large
-/// as the picture, it could not go anywhere: it gets closer.
-fn following(pc: &PanCrop, rect: CropRect, src: (u32, u32), out_aspect: f64) -> PanCrop {
-    let mut p = pc.clone();
-    let filling = |r: CropRect| r.seen(pc.fit(), out_aspect).kept_inside(src);
-    let mut seen = filling(rect);
-    let room = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)].into_iter().map(|d| seen.room(src, d)).fold(0.0, f64::max);
-    let closer = if room < 0.04 * seen.width { 1.4 } else { 1.0 };
-    p.frame = Envelope::from_keys(pc.frame.keys().iter().map(|k| Keyframe { value: filling(k.value).zoom(closer), ..*k }));
-    seen = seen.zoom(closer);
-    let h = src.1.max(1) as f64;
-    let size = seen.width.min(seen.height) / h;
-    let mut follow = Follow::default();
-    follow.window.shape = Envelope::constant(WindowShape {
-        x: ((seen.center_x - src.0 as f64 / 2.0) / h) as f32,
-        y: ((seen.center_y - src.1 as f64 / 2.0) / h) as f32,
-        width: (0.35 * size) as f32,
-        height: (0.45 * size) as f32,
-        ..WindowShape::default()
-    });
-    p.follow = Some(follow);
-    p
-}
-
-/// The subject the frame follows: its tracking, and how the frame goes with it.
-#[allow(clippy::too_many_arguments)]
-fn follow_tools(ui: &mut egui::Ui, st: &mut State, id: Id, pc: &PanCrop, rect: CropRect, src: (u32, u32), out_aspect: f64, ch: &mut Change) {
+/// The subject the frame follows: the cross on it, and how the frame goes with it.
+fn follow_tools(ui: &mut egui::Ui, st: &mut State, e: &VideoEvent, pc: &PanCrop, src: (u32, u32), ch: &mut Change) {
+    let tip = tr!("Click a face or an object of this clip: a cross is put on it and followed by itself. The frame goes with it, whatever its size and its keyframes.");
     let Some(follow) = &pc.follow else {
-        ui.horizontal(|ui| {
-            if theme::main_button(ui, true, tr!("Follow a subject")).clicked() {
-                ch.pc = Some(following(pc, rect, src, out_aspect));
-                ch.label = Some(n_("Follow a subject"));
-            }
-            theme::help(ui, tr!("A window appears on the picture: place it over a face or an object, then track it. The frame goes with it, whatever its size and its keyframes."));
-        });
+        theme::flow(ui, |ui| crate::crosses::frame_buttons(ui, &mut st.crosses, e.id, e.media, tip));
         return;
     };
-    let target = crate::tracker::TrackTarget { event: id, host: crate::tracker::WindowHost::Frame, window: 0 };
-    let busy = st.tracking.busy();
-    theme::flow(ui, |ui| {
-        if !busy && theme::main_button(ui, true, tr!("Track the whole clip")).on_hover_text(tr!("From the cursor to the end, then to the start (Esc stops)")).clicked() {
-            st.tracking.requests.push(crate::tracker::TrackRequest { target, forward: true, single: false, both: true });
+    let thing = Thing::Frame(e.id);
+    // The cross is on what this clip shows; the frame may come from another one.
+    match follow.window.attach.as_ref().filter(|a| a.media == e.media) {
+        Some(a) => {
+            crate::crosses::goes_with(ui, &mut st.crosses, &thing, a, Some(e.media));
+            if follow.size {
+                crate::crosses::second_cross(ui, &mut st.crosses, &thing, a);
+            }
         }
-        crate::layers_ui::tracking_buttons(ui, &mut st.tracking, target);
-        if busy {
-            return;
-        }
-        if ui.button(tr!("Center it")).on_hover_text(tr!("The subject in the middle of the frame, all along. To place it elsewhere, move the frame.")).clicked() {
-            let mut p = pc.clone();
-            p.center_on_subject(src);
-            ch.pc = Some(p);
-        }
-        if ui.button(tr!("Stop following")).clicked() {
-            ch.pc = Some(PanCrop { follow: None, ..pc.clone() });
-            ch.label = Some(n_("Stop following"));
-        }
-    });
+        None => theme::flow(ui, |ui| {
+            crate::crosses::frame_buttons(ui, &mut st.crosses, e.id, e.media, tip);
+            if ui.button(tr!("Stop following")).clicked() {
+                ch.pc = Some(PanCrop { follow: None, ..pc.clone() });
+                ch.label = Some(n_("Stop following"));
+            }
+        }).inner,
+    }
     let mut f = follow.clone();
     theme::row(ui, tr!("Smoothness"), tr!("How calm the frame is: at 0, it is glued to the subject"), |ui| {
         ui.add(egui::Slider::new(&mut f.smooth, 0.0..=2.0).suffix(format!(" {}", tr!("s"))).max_decimals(2));
@@ -893,33 +846,26 @@ fn follow_tools(ui: &mut egui::Ui, st: &mut State, id: Id, pc: &PanCrop, rect: C
     theme::flow(ui, |ui| {
         ui.checkbox(&mut f.size, tr!("Keep its size")).on_hover_text(tr!("The frame also zooms: the subject stays as large when it moves closer or farther away"));
         ui.checkbox(&mut f.inside, tr!("Stay in the picture")).on_hover_text(tr!("The frame stops at the edges of the picture: never any bars"));
+        if ui.button(tr!("Center it")).on_hover_text(tr!("The subject in the middle of the frame, all along. To place it elsewhere, move the frame.")).clicked() {
+            let mut p = pc.clone();
+            p.center_on_subject(src);
+            ch.pc = Some(p);
+        }
+        if f.window.attach.is_some() && ui.button(tr!("Turn into keyframes")).on_hover_text(tr!("The same motion, as ordinary keyframes to change by hand: it is no longer attached")).clicked() {
+            st.crosses.ask(Request::Keys(vec![thing.clone()]));
+        }
     });
-    if follow.window.track.is_none() {
-        ui.label(theme::note(tr!("Place the window over the subject at the cursor, then track it.")));
-    }
     if f != *follow {
         ch.pc = Some(PanCrop { follow: Some(f), ..pc.clone() });
     }
 }
 
-/// For the captures: blurred bars on the clip `id`, or its frame following what is at `window`
-/// (x, y, width, height), tracked over the whole clip.
-pub fn automate(st: &mut State, id: Id, window: &[f32]) {
+/// For the captures: blurred bars on the clip `id`.
+pub fn automate(st: &mut State, id: Id) {
     let out = (st.doc.project.settings.width, st.doc.project.settings.height);
     let Some(e) = edit::video_event(&st.doc.project, id) else { return };
-    let (src, local) = (st.rt.video(e.media).size(), (st.cursor - e.start).max(Time::ZERO).min(e.length));
-    let mut pc = e.pan_crop.clone().unwrap_or_else(|| PanCrop::default_for(src, out));
-    if let [x, y, width, height] = *window {
-        pc = following(&pc, pc.rect_at(local, src, out), src, out.0 as f64 / out.1 as f64);
-        if let Some(f) = &mut pc.follow {
-            f.window.shape = Envelope::constant(WindowShape { x, y, width, height, angle: 0.0, soft: 0.0, ..WindowShape::default() });
-        }
-        pc.center_on_subject(src);
-        let target = crate::tracker::TrackTarget { event: id, host: crate::tracker::WindowHost::Frame, window: 0 };
-        st.tracking.requests.push(crate::tracker::TrackRequest { target, forward: true, single: false, both: true });
-    } else {
-        pc.bars = Bars::BLUR;
-    }
+    let mut pc = e.pan_crop.clone().unwrap_or_else(|| PanCrop::default_for(st.rt.video(e.media).size(), out));
+    pc.bars = Bars::BLUR;
     st.doc.edit(n_("Pan/Crop"), |p| {
         if let Some(e) = edit::video_event_mut(p, id) {
             e.pan_crop = Some(pc);
@@ -936,7 +882,7 @@ mod tests {
         for (src, out) in [((1920, 1080), (1920, 1080)), ((1920, 1080), (1080, 1920)), ((1080, 1920), (1920, 1080))] {
             let aspect = out.0 as f64 / out.1 as f64;
             let pc = PanCrop::default_for(src, out);
-            let p = following(&pc, pc.keyed_at(Time::ZERO), src, aspect);
+            let p = pc.following(pc.keyed_at(Time::ZERO), src, aspect);
             let r = p.rect_at(Time::ZERO, src, out);
             assert!(rveg_video::Placing::new(&r, p.fit(), out.0 as f64, out.1 as f64).covers(src), "{src:?} in {out:?}: {r:?}");
             assert!([(1.0, 0.0), (0.0, 1.0)].iter().any(|d| r.room(src, *d) > 0.1 * r.width.min(r.height)), "{src:?} in {out:?}: {r:?}");

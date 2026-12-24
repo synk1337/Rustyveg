@@ -235,10 +235,6 @@ icons! {
         p.line(&[(12.0, 5.0), (12.0, 18.6)]);
         p.line(&[(6.4, 13.0), (12.0, 18.6), (17.6, 13.0)]);
     }
-    ARROW_LEFT = p => {
-        p.line(&[(19.0, 12.0), (5.4, 12.0)]);
-        p.line(&[(11.0, 6.4), (5.4, 12.0), (11.0, 17.6)]);
-    }
     ARROW_RIGHT = p => {
         p.line(&[(5.0, 12.0), (18.6, 12.0)]);
         p.line(&[(13.0, 6.4), (18.6, 12.0), (13.0, 17.6)]);
@@ -467,6 +463,14 @@ icons! {
     /// A zone of the picture.
     ZONE = p => {
         p.ring(12.0, 12.0, 7.6);
+    }
+    /// A cross put on an object, to follow it.
+    TARGET = p => {
+        p.ring(12.0, 12.0, 5.6);
+        for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+            p.line(&[(12.0 + 3.2 * dx, 12.0 + 3.2 * dy), (12.0 + 9.6 * dx, 12.0 + 9.6 * dy)]);
+        }
+        p.disc(12.0, 12.0, 1.0);
     }
     /// A picture to move and size by its corners.
     REFRAME = p => {
