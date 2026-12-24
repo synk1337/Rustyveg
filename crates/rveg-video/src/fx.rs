@@ -22,6 +22,7 @@ use crate::artistic::{Halftone, OilPaint, PixelArt, RetroScreen, Solarize, Thres
 use crate::enhance::{Clarity, Dehaze, NoiseReduction, SkinSmoothing};
 use crate::creative::{ChangeColor, ChannelMixer, GradientMap, HueSaturation, KeepColor, Levels, PhotoFilter};
 use crate::particles::{LightLeak, Particles};
+use crate::exposure::MotionBlur;
 use crate::time::{ChoppyFrameRate, Echo, Strobe};
 use crate::transform::{CornerPin, Flip, LittlePlanet, Magnifier, Tile, Transform3d, VideoWall};
 use crate::animate::{AnimateIn, AnimateLoop, AnimateOut};
@@ -152,6 +153,7 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(Threshold),
         Arc::new(Solarize),
         Arc::new(GaussianBlur),
+        Arc::new(MotionBlur),
         Arc::new(DirectionalBlur),
         Arc::new(RadialBlur),
         Arc::new(ZoomBlur),
@@ -433,6 +435,8 @@ pub const FX_PRESETS: &[FxPreset] = &[
     FxPreset { id: "fxpreset.dramatic_sky", name: n_("Dramatic sky"), chain: &[("rveg.color_corrector", &[("saturation", Float(1.35)), ("gamma", Float(0.75)), ("tint", Color([0.9, 0.95, 1.0, 1.0]))])] },
     FxPreset { id: "fxpreset.handheld", name: n_("Handheld camera"), chain: &[("rveg.shake", &[("amplitude", Float(5.0)), ("rotation", Float(0.8)), ("frequency", Float(1.5))])] },
     FxPreset { id: "fxpreset.earthquake", name: n_("Earthquake"), chain: &[("rveg.shake", &[("amplitude", Float(28.0)), ("rotation", Float(3.0)), ("frequency", Float(14.0))])] },
+    FxPreset { id: "fxpreset.film_shutter", name: n_("Film camera blur"), chain: &[("rveg.motion_blur", &[("strength", Float(50.0))])] },
+    FxPreset { id: "fxpreset.extreme_blur", name: n_("Extreme motion blur"), chain: &[("rveg.motion_blur", &[("strength", Float(250.0))])] },
     FxPreset { id: "fxpreset.whip_pan", name: n_("Whip pan"), chain: &[("rveg.directional_blur", &[("length", Float(140.0))])] },
     FxPreset { id: "fxpreset.fast_spin", name: n_("Fast spin"), chain: &[("rveg.radial_blur", &[("angle", Float(35.0))])] },
     FxPreset { id: "fxpreset.punch_in", name: n_("Punch-in blur"), chain: &[("rveg.zoom_blur", &[("amount", Float(45.0))])] },

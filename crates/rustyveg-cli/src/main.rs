@@ -239,18 +239,18 @@ fn run(project_path: Option<&Path>, out_dir: &Path, video: bool) -> Result<(), B
     }
     let s = &project.settings;
     let rate = s.frame_rate;
-    let blur = s.motion_blur.map_or(1, |m| m.samples);
+    let blur = s.motion_blur.map_or(0.0, |m| m.shutter * 100.0);
     println!(
         "{}",
         tr!(
-            "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {samples} subframes",
+            "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {strength} %",
             kind = if is_demo { tr!("demo project") } else { tr!("project") },
             width = s.width,
             height = s.height,
             fps = rate.fps(),
             frames = project.frame_count(),
             length = format!("{:.1}", project.duration().seconds()),
-            samples = blur
+            strength = blur.round()
         )
     );
 
@@ -264,11 +264,10 @@ fn run(project_path: Option<&Path>, out_dir: &Path, video: bool) -> Result<(), B
     println!(
         "  {}",
         tr!(
-            "{frames} frames rendered in {seconds} s ({fps} fps, {renders} timeline renders)",
+            "{frames} frames rendered in {seconds} s ({fps} fps)",
             frames = frames.len(),
             seconds = format!("{dt:.2}"),
-            fps = format!("{:.1}", frames.len() as f64 / dt),
-            renders = frames.len() as u32 * blur
+            fps = format!("{:.1}", frames.len() as f64 / dt)
         )
     );
     let sheet = contact_sheet(&frames, &times, is_demo);

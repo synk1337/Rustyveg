@@ -79,7 +79,7 @@ preview identical to the export):
 media ─▶ velocity + resampling ─▶ event color grading (+ layers) ─▶ event FX ─▶ Pan/Crop
       ─▶ event opacity + blend mode ─▶ fade / transition ─▶ track color grading + FX
       ─▶ track matte ─▶ track opacity + blend mode ─▶ compositing (bottom → top)
-      ─▶ output color grading + FX ─▶ (× N subframes if motion blur)
+      ─▶ output color grading + FX ─▶ (averaged over the shutter if motion blur)
 ```
 
 Audio chain (stateful, in blocks of 512 samples):
@@ -120,12 +120,32 @@ around the middle instead of a double image. The flow (~60 ms in Full HD on one 
 ~25 ms on the CPU, almost nothing on the GPU) is kept for the next frames (`cached_flow`: at 25 %,
 four frames in a row are made between the same two), under a fingerprint of both frames' pixels
 and their size, shared by both engines. The setting is saved with each clip, so projects made
-before keep their blend. Motion blur through temporal supersampling (high frame rate sources such
-as 240 fps captures → real blur; with optical flow, also from ordinary sources). Its **subframe
-count follows the speed** (`render_video::subframes`): a sped-up clip gets one subframe per source
-frame that goes by while the shutter is open, up to 4 times the project's setting, so that a fast
-passage is a trail rather than a row of copies, and the rest costs what it did.
+before keep their blend.
 See `out/velocite.png` and `out/images/1_velocite_400pc.png`.
+
+**Motion blur** (`rveg_video::exposure`, `render_video::trail`). What a camera lets in while its
+shutter is open, with a single setting, its **Strength** (the opening, in % of a frame: 50, a film
+camera). Between two neighboring frames of the source, the picture is moved along the optical flow
+to as many positions as the fastest point crosses pixels (one every 1.5 pixel, at most 96), and
+those are averaged: the trail is one, not a row of copies, and there is **no number of samples to
+choose**. It works on **every video**, whatever its frame rate, its speed and its resampling: a clip
+that shows whole frames keeps its pace, only the trail follows the flow. On the last frame of a
+media, the motion that led there goes on. The average is made **in linear light**, as on a sensor: a
+lamp that passes leaves a bright streak, not a grey one (the averages of the Pan/Crop, of the
+animations and of the instants below too); the color grading comes before it, so that a log picture
+adds up as light. Against the exact blur of a drawn scene (a disc crossing a city that pans the other
+way at 48 pixels per frame): 35.2 dB at 50 % and 36.9 dB at 100 %, versus 26.7 and 25.6 dB for the
+earlier average of 16 and 32 copies in display values, along the same flow. Two frames that the
+motion does not explain (a cut inside the media, a flash, a move too fast for the flow) stay sharp:
+over 10 % of the picture missed, not counting what enters or leaves the frame (measured: under 3 %
+up to 250 pixels per frame in Full HD, from 14 % on cuts).
+One instant of the project per frame is therefore enough; `render_video::instants` takes more when
+an effect or a transition moves the picture meanwhile (16), or when a clip goes through several
+frames of its media while the shutter is open (one each, up to 16). The projects saved before keep
+their opening; their number of samples is still written (16), for the versions that ask for it.
+The **Motion blur effect** (§ 4.5) does the same on one clip, from 0 to 300 %. Exporting 4 s of a
+moving Full HD clip at 60 fps on the graphics card (RTX 5070, Ryzen 9 9900X) takes 1.9 s without
+blur, 4.9 s with the project's at 50 %, 10.9 s with the effect at 100 %.
 
 **Speed ramps** (`rveg_engine::speed`). Fourteen ready-made ones, drawn as small curves in the
 clip's Properties and listed in the right-click menu for every selected clip. Nine cover the clip
@@ -420,8 +440,9 @@ stays still while the frame moves). It is blurred at ½ or ¼ size when the blur
 bars is opaque; nothing is computed when the picture covers the output (`Placing::covers`).
 
 **Motion blur** (`PanCrop::trail`). How long the shutter stays open, in frames (0.5: a film camera).
-The frame at the start and at the end of the opening are averaged over as many positions as the
-fastest point crosses pixels (at most 96), so that the trail is one, not a row of copies. A frame on
+The frame moves from its place at the start of the opening to its place at the end, averaged in
+linear light over as many positions as the fastest point crosses pixels (at most 96), so that the
+trail is one, not a row of copies. A frame on
 hold jumps without a trail. The kernel `place_trail` is its GPU version.
 
 **Camera moves** (`rveg_engine::moves`, `moves_ui`). Twenty moves, written relative to the frame the
@@ -644,9 +665,9 @@ instead, on both engines.
 
 ### 4.5 Video FX
 
-**Done.** 87 animatable effects: brightness/contrast, color corrector, black and white,
+**Done.** 88 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, hue and saturation, levels, channel mixer, photo filter, gradient map, keep one
-color, change color, noise reduction, skin smoothing, clarity, dehaze, Gaussian, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
+color, change color, noise reduction, skin smoothing, clarity, dehaze, Gaussian, motion, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
 bloom, light rays, lens flare, light leak, chromatic aberration, lens distortion, twirl, bulge, waves,
 turbulent displace, mirror, kaleidoscope, 3D transform, corner pin, video wall, tile, little planet,
 magnifier, flip, gradient, fractal noise, grid, cells, sunburst, fill,
@@ -655,6 +676,14 @@ edges, threshold, solarize, oil paint, watercolor, halftone, retro screen, pixel
 pixelate, procedural shake, particles, echo, choppy frame rate, strobe light, timecode, entrance, exit
 and looping animations, deflicker, dust and dead pixels, temporal noise reduction, patch, title. Chains on events,
 tracks, the output and adjustment clips.
+
+**Motion blur of a clip** (`rveg.motion_blur`). The shutter opened around the frame, half before and
+half after, along the optical flow to the neighboring frames of the clip (`Temporal::Expose`, the
+trail of § 4.1); its **Strength** goes from 0 to 300 % of the way from one frame to the next, beyond
+what a camera can do. A slowed-down clip, which shows the same frame several times, is blurred by the
+motion between two different ones. At the ends of a clip, the only neighbor gives the motion on both
+sides. Like any effect, it can be animated, mixed and limited by a mask (to spare the interface of a
+game, for instance).
 
 **Blurs and light in linear light** (`optics.rs`). A lens averages light, not display values:
 the blurs decode the picture with the color pipeline's display curve, work, and encode it back,
@@ -1600,7 +1629,7 @@ full / half / quarter) as in Vegas, instead of letting the audio drift out of sy
 generators) and describe the rest of the frame as a graph (`Node`): preview downscaling,
 color grading, effect, Pan/Crop, transition, fade gain, blend mode, track matte, track stack, the
 picture beneath (adjustment clips), echoes and the mix of an effect of time, before / after,
-averaging of the motion blur subframes. `rveg_engine::run` executes it on the CPU: that is the
+the trail of a video between two frames, averaging of the instants of the motion blur. `rveg_engine::run` executes it on the CPU: that is the
 reference. The editor's `gpu` module executes the same graph on the GPU (`wgpu`,
 re-exported by eframe: no extra dependency). The WGSL shaders and the description of their
 parameters are in `rveg_video::gpu` (prelude, passes, color grading, display). Each pass is a
@@ -1639,7 +1668,8 @@ card (`yuv_in.wgsl`): in 4K, 12 MB instead of 133.
 motion blur, blurred and colored bars and a frame carried by its subject (also at ½ preview), fades,
 the 54 transitions and their settings (3D stage, lens flare and rays included; also at ½
 preview; the smooth cut on a real jump cut), optical-flow resampling (a clock slowed down to
-25 %, each engine with its own flow, then one kept by the other; also at ½ preview), the 26 blend modes of clips and tracks, clip
+25 %, each engine with its own flow, then one kept by the other; also at ½ preview), motion blur
+along the flow (one frame, sped up, graded, and the effect at the start and inside a clip, with a Pan/Crop, at ½ size), the 26 blend modes of clips and tracks, clip
 opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
 blend mode, at ½ preview), the echo in its three modes, the choppy frame rate and the strobe
 (mixed and masked), the frosted glass, the 7 kinds of particles and the light leaks in every
@@ -1677,7 +1707,7 @@ together crashed there (access violation).
 **Measurements** (RTX 5070, Ryzen 9 9900X, 1080p, two tracks: color grading, rotated Pan/Crop,
 crossfade): **13 ms per frame on the GPU versus 130 ms on the CPU**, display included
 (10 ms versus 41 ms at ½ preview). About 10 ms of source reading remains on the CPU, which the
-GPU does not speed up: exporting the demo project (generators, 6-subframe motion blur) takes 4.5 s,
+GPU does not speed up: exporting the demo project (generators, motion blur) takes 4.5 s,
 limited by its generators.
 
 **To do.** Correction layers and scopes in WGSL; display the GPU texture without

@@ -18,6 +18,7 @@ use rveg_core::window::{Window, WindowKind, WindowShape};
 use rveg_core::{Curve, Envelope, Keyframe, Lerp, Time};
 
 use crate::fx::gaussian_blur;
+use crate::optics::{to_display, to_linear};
 use crate::{Frame, Rgba};
 
 /// Pan/Crop frame, in source pixels.
@@ -656,7 +657,14 @@ pub fn render_trail(src: &Frame, rect: &CropRect, trail: Option<(CropRect, u32)>
         }
     };
     let weight = 1.0 / (n * n * steps.len()) as f32;
-    Frame::from_fn(out_w, out_h, |ox, oy| {
+    // A trail averages light, as on a sensor: a lamp stays bright.
+    let light = trail.is_some().then(|| {
+        let mut src = src.clone();
+        to_linear(&mut src);
+        src
+    });
+    let src = light.as_ref().unwrap_or(src);
+    let mut out = Frame::from_fn(out_w, out_h, |ox, oy| {
         let mut acc = Rgba::TRANSPARENT;
         for p in &steps {
             for j in 0..n {
@@ -667,7 +675,11 @@ pub fn render_trail(src: &Frame, rect: &CropRect, trail: Option<(CropRect, u32)>
             }
         }
         acc.scale(weight)
-    })
+    });
+    if light.is_some() {
+        to_display(&mut out);
+    }
+    out
 }
 
 /// `front` (the picture placed in the frame) over its bars: the picture `src` through the frame
@@ -866,8 +878,9 @@ mod tests {
         let lit = |f: &Frame, y: u32| (0..160).filter(|&x| f.get(x, y).r > 0.02).count();
         assert!(lit(&trail, 45) > lit(&sharp, 45) + 14, "{} {}", lit(&trail, 45), lit(&sharp, 45));
         assert_eq!(lit(&trail, 20), 0);
-        let sum = |f: &Frame| f.pixels().iter().map(|p| p.r).sum::<f32>();
-        assert!((sum(&trail) / sum(&sharp) - 1.0).abs() < 0.01);
+        // As much light as in the picture, twice as large each way, spread.
+        let light: f32 = trail.pixels().iter().map(|p| p.r.powf(2.4)).sum();
+        assert!((light / (4.0 * 40.0) - 1.0).abs() < 0.02, "{light}");
     }
 
     #[test]

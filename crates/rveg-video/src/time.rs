@@ -34,6 +34,9 @@ pub enum Temporal {
     /// The picture now repaired with the frames around it (in frames: −1 the one before), within
     /// the clip ([`crate::repair::repair`]).
     Repair { frames: Vec<i32>, repair: crate::repair::Repair },
+    /// The picture blurred by its motion, around now, for `open` of the time from one frame to the
+    /// next ([`crate::exposure`]).
+    Expose { open: f32 },
 }
 
 /// How the echoes combine with the picture.

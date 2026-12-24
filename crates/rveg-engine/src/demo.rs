@@ -60,7 +60,7 @@ pub fn build() -> Project {
         frame_rate: rate,
         sample_rate: SAMPLE_RATE,
         channels: 2,
-        motion_blur: Some(MotionBlur { samples: 6, shutter: 0.5 }),
+        motion_blur: Some(MotionBlur::new(0.5)),
         hdr: None,
     });
 

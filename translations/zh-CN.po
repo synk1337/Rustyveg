@@ -1230,7 +1230,7 @@ msgstr "蓝幕"
 msgid "Blueprint"
 msgstr "蓝图"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
 msgstr "模糊"
 
@@ -3759,6 +3759,10 @@ msgstr "特粗 (800)"
 msgid "Extra light (200)"
 msgstr "特细 (200)"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Extreme motion blur"
+msgstr "极致运动模糊"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Eyedropper"
 msgstr "吸管"
@@ -3991,6 +3995,10 @@ msgstr "填补所选区域中的小孔洞"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/transition.rs
 msgid "Film burn"
 msgstr "胶片烧灼"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Film camera blur"
+msgstr "电影摄影机模糊"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Film dust"
@@ -5009,6 +5017,10 @@ msgstr "高亮在字母中走到哪里：有关键帧时，每个词在说到时
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
 msgstr "取景框移动时快门开启的时长：0% 清晰，50% 如同电影摄影机"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
+msgstr "快门开启的时长：50% 如同电影摄影机，100% 非常强。适用于所有视频，无论帧率是多少。"
 
 #: crates/rveg-video/src/fx.rs
 msgid "How much of the picture stays visible around the shape"
@@ -6479,7 +6491,7 @@ msgstr "马赛克"
 msgid "Motion"
 msgstr "运动"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/transition.rs
 msgid "Motion blur"
 msgstr "运动模糊"
 
@@ -9282,8 +9294,8 @@ msgid "Rustyveg — sound {codec}: {length} s → {file}"
 msgstr "Rustyveg — 声音 {codec}：{length} 秒 → {file}"
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {samples} subframes"
-msgstr "Rustyveg — {kind}：{width}×{height}，{fps} fps，{frames} 帧，{length} 秒，运动模糊 {samples} 个子帧"
+msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {strength} %"
+msgstr "Rustyveg — {kind}：{width}×{height}，{fps} fps，{frames} 帧，{length} 秒，运动模糊 {strength}%"
 
 #: crates/rveg-video/src/fx.rs
 msgid "SCARY"
@@ -10663,7 +10675,7 @@ msgstr "摆正（0°）"
 msgid "Stream"
 msgstr "溪流"
 
-#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "强度"
 
@@ -13280,10 +13292,6 @@ msgstr "sRGB（图像、屏幕截图）"
 msgid "same as “{name}”"
 msgstr "与“{name}”相同"
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "samples"
-msgstr "采样"
-
 #: crates/rustyveg-app/src/app.rs
 msgid "secondary layers and windows (placed in the preview), window tracking (Esc stops); before / after"
 msgstr "二级调色图层和窗口（在预览中放置）、窗口跟踪（Esc 停止）；前 / 后"
@@ -13291,10 +13299,6 @@ msgstr "二级调色图层和窗口（在预览中放置）、窗口跟踪（Esc
 #: crates/rustyveg-app/src/gpu.rs
 msgid "shaders rejected by {name}: {error}"
 msgstr "{name} 拒绝了着色器：{error}"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "shutter"
-msgstr "快门"
 
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "silent"
@@ -13599,8 +13603,8 @@ msgid "{frames} frames in {seconds} s ({fps} fps), {size} MB → {file}"
 msgstr "{frames} 帧，用时 {seconds} 秒（{fps} fps），{size} MB → {file}"
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "{frames} frames rendered in {seconds} s ({fps} fps, {renders} timeline renders)"
-msgstr "已渲染 {frames} 帧，用时 {seconds} 秒（{fps} fps，{renders} 次时间线渲染）"
+msgid "{frames} frames rendered in {seconds} s ({fps} fps)"
+msgstr "已渲染 {frames} 帧，用时 {seconds} 秒（{fps} fps）"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgid "{hdr} · scale in cd/m²"

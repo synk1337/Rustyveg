@@ -140,7 +140,8 @@ Eight versions are out, from the first timeline to a complete editor. Seven step
 | **0.8** | Sound that follows velocity, masks, keyframe timeline, autosave recovery, proxies |
 
 **Already on `main`, for the next version:** save and reuse your own speed ramps and camera moves, smooth
-camera paths, clip pitch in semitones, and transitions you move, resize and copy right on the timeline.
+camera paths, clip pitch in semitones, transitions you move, resize and copy right on the timeline, and a
+motion blur like a real camera's, for the whole project or clip by clip.
 
 ### To come
 

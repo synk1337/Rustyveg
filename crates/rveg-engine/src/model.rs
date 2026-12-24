@@ -24,10 +24,22 @@ pub struct Id(pub u64);
 
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MotionBlur {
-        /// Sub-frames averaged per frame (temporal oversampling).
-    pub samples: u32,
-        /// Shutter opening as a fraction of the frame duration (0.5 = 180°).
+    /// Written for the versions up to 0.8.0, which had this setting and do not open the project
+    /// without it; the trails are continuous since, and nothing reads it.
+    #[serde(default = "MotionBlur::usual_samples")]
+    samples: u32,
+    /// Shutter opening as a fraction of the frame duration (0.5 = 180°).
     pub shutter: f32,
+}
+
+impl MotionBlur {
+    pub fn new(shutter: f32) -> MotionBlur {
+        MotionBlur { samples: Self::usual_samples(), shutter }
+    }
+
+    fn usual_samples() -> u32 {
+        16
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -926,5 +938,15 @@ mod tests {
         assert_eq!(e.transition_curve, Curve::Smooth);
         let saved = serde_json::to_string(&AudioEvent::new(Id(1), Id(2), Time::ZERO, Time::from_seconds(1.0))).unwrap();
         assert!(saved.contains("\"transition_curve\":\"fast\""), "{saved}");
+    }
+
+    /// Up to 0.8.0, the motion blur had a number of samples, and a project did not open without it.
+    #[test]
+    fn motion_blur_keeps_its_opening_between_versions() {
+        let old: MotionBlur = serde_json::from_str(r#"{"samples":8,"shutter":0.7}"#).unwrap();
+        assert_eq!(old.shutter, 0.7);
+        let new: MotionBlur = serde_json::from_str(r#"{"shutter":0.7}"#).unwrap();
+        assert_eq!(new, MotionBlur::new(0.7));
+        assert_eq!(serde_json::to_string(&new).unwrap(), r#"{"samples":16,"shutter":0.7}"#);
     }
 }

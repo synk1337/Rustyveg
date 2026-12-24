@@ -1194,7 +1194,7 @@ msgstr ""
 msgid "Blueprint"
 msgstr ""
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
 msgstr ""
 
@@ -3723,6 +3723,10 @@ msgstr ""
 msgid "Extra light (200)"
 msgstr ""
 
+#: crates/rveg-video/src/fx.rs
+msgid "Extreme motion blur"
+msgstr ""
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Eyedropper"
 msgstr ""
@@ -3955,6 +3959,10 @@ msgstr ""
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/transition.rs
 msgid "Film burn"
+msgstr ""
+
+#: crates/rveg-video/src/fx.rs
+msgid "Film camera blur"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -4972,6 +4980,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
+msgstr ""
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -6446,7 +6458,7 @@ msgstr ""
 msgid "Motion"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/transition.rs
 msgid "Motion blur"
 msgstr ""
 
@@ -9253,7 +9265,7 @@ msgid "Rustyveg — sound {codec}: {length} s → {file}"
 msgstr ""
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {samples} subframes"
+msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {strength} %"
 msgstr ""
 
 #: crates/rveg-video/src/fx.rs
@@ -10636,7 +10648,7 @@ msgstr ""
 msgid "Stream"
 msgstr ""
 
-#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr ""
 
@@ -13256,20 +13268,12 @@ msgstr ""
 msgid "same as “{name}”"
 msgstr ""
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "samples"
-msgstr ""
-
 #: crates/rustyveg-app/src/app.rs
 msgid "secondary layers and windows (placed in the preview), window tracking (Esc stops); before / after"
 msgstr ""
 
 #: crates/rustyveg-app/src/gpu.rs
 msgid "shaders rejected by {name}: {error}"
-msgstr ""
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "shutter"
 msgstr ""
 
 #: crates/rustyveg-app/src/clip_sounds.rs
@@ -13579,7 +13583,7 @@ msgid "{frames} frames in {seconds} s ({fps} fps), {size} MB → {file}"
 msgstr ""
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "{frames} frames rendered in {seconds} s ({fps} fps, {renders} timeline renders)"
+msgid "{frames} frames rendered in {seconds} s ({fps} fps)"
 msgstr ""
 
 #: crates/rustyveg-app/src/scopes.rs

@@ -577,6 +577,19 @@ fn time_picture(f: &Frame, temporal: impl Fn(Time) -> Option<rveg_video::time::T
             let weights = [1.0, 0.45, 0.2];
             echo(held.iter().zip(weights).map(|(a, k)| (at(a - now.seconds()), k)).collect(), EchoMode::Behind)
         }
+        // The card further and further along while the shutter is open, averaged as light.
+        Some(Temporal::Expose { open }) => {
+            use rveg_video::optics::{to_display, to_linear};
+            const POSITIONS: u32 = 48;
+            let mut sum = Frame::filled(w, h, Rgba::TRANSPARENT);
+            for k in 0..POSITIONS {
+                let mut f = at(0.12 * f64::from(open) * ((f64::from(k) + 0.5) / f64::from(POSITIONS) - 0.5));
+                to_linear(&mut f);
+                sum.pixels_mut().iter_mut().zip(f.pixels()).for_each(|(s, p)| *s = *s + p.scale(1.0 / POSITIONS as f32));
+            }
+            to_display(&mut sum);
+            sum
+        }
         Some(Temporal::Repair { .. }) | None => f.clone(),
     }
 }

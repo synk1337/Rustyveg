@@ -1221,7 +1221,7 @@ msgstr "ブルーバック"
 msgid "Blueprint"
 msgstr "青写真"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
 msgstr "ブラー"
 
@@ -3750,6 +3750,10 @@ msgstr "極太 (800)"
 msgid "Extra light (200)"
 msgstr "超細 (200)"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Extreme motion blur"
+msgstr "極端なモーションブラー"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Eyedropper"
 msgstr "スポイト"
@@ -3982,6 +3986,10 @@ msgstr "選択領域の小さな穴を埋めます"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/transition.rs
 msgid "Film burn"
 msgstr "フィルムバーン"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Film camera blur"
+msgstr "映画カメラのブラー"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Film dust"
@@ -5000,6 +5008,10 @@ msgstr "ハイライトが文字のどこまで進んだか：キーフレーム
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
 msgstr "フレームが動く間にシャッターが開いている長さ：0% はくっきり、50% は映画カメラ相当"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
+msgstr "シャッターが開いている長さ：50% は映画カメラ相当、100% はとても強い。フレームレートに関係なく、すべての動画に効きます。"
 
 #: crates/rveg-video/src/fx.rs
 msgid "How much of the picture stays visible around the shape"
@@ -6470,7 +6482,7 @@ msgstr "モザイク"
 msgid "Motion"
 msgstr "モーション"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/transition.rs
 msgid "Motion blur"
 msgstr "モーションブラー"
 
@@ -9273,8 +9285,8 @@ msgid "Rustyveg — sound {codec}: {length} s → {file}"
 msgstr "Rustyveg — 音声 {codec}: {length} 秒 → {file}"
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {samples} subframes"
-msgstr "Rustyveg — {kind}：{width}×{height}、{fps} fps、{frames} フレーム、{length} 秒、モーションブラー {samples} サブフレーム"
+msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {strength} %"
+msgstr "Rustyveg — {kind}：{width}×{height}、{fps} fps、{frames} フレーム、{length} 秒、モーションブラー {strength}%"
 
 #: crates/rveg-video/src/fx.rs
 msgid "SCARY"
@@ -10654,7 +10666,7 @@ msgstr "まっすぐにする（0°）"
 msgid "Stream"
 msgstr "小川"
 
-#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "強さ"
 
@@ -13271,10 +13283,6 @@ msgstr "sRGB（画像、スクリーンショット）"
 msgid "same as “{name}”"
 msgstr "「{name}」と同じ"
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "samples"
-msgstr "サンプル"
-
 #: crates/rustyveg-app/src/app.rs
 msgid "secondary layers and windows (placed in the preview), window tracking (Esc stops); before / after"
 msgstr "セカンダリレイヤーとウィンドウ（プレビュー上に配置）、ウィンドウのトラッキング（Esc で停止）。適用前 / 適用後"
@@ -13282,10 +13290,6 @@ msgstr "セカンダリレイヤーとウィンドウ（プレビュー上に配
 #: crates/rustyveg-app/src/gpu.rs
 msgid "shaders rejected by {name}: {error}"
 msgstr "{name} がシェーダーを拒否しました：{error}"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "shutter"
-msgstr "シャッター"
 
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "silent"
@@ -13590,8 +13594,8 @@ msgid "{frames} frames in {seconds} s ({fps} fps), {size} MB → {file}"
 msgstr "{frames} フレーム、{seconds} 秒（{fps} fps）、{size} MB → {file}"
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "{frames} frames rendered in {seconds} s ({fps} fps, {renders} timeline renders)"
-msgstr "{frames} フレームを {seconds} 秒でレンダリング（{fps} fps、タイムラインのレンダリング {renders} 回）"
+msgid "{frames} frames rendered in {seconds} s ({fps} fps)"
+msgstr "{frames} フレームを {seconds} 秒でレンダリング（{fps} fps）"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgid "{hdr} · scale in cd/m²"

@@ -1235,7 +1235,7 @@ msgstr "Bluescreen"
 msgid "Blueprint"
 msgstr "Blaupause"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
 msgstr "Unschärfe"
 
@@ -3771,6 +3771,10 @@ msgstr "Extrafett (800)"
 msgid "Extra light (200)"
 msgstr "Extraleicht (200)"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Extreme motion blur"
+msgstr "Extreme Bewegungsunschärfe"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Eyedropper"
 msgstr "Pipette"
@@ -4004,6 +4008,10 @@ msgstr "Füllt kleine Löcher im gewählten Bereich"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/transition.rs
 msgid "Film burn"
 msgstr "Filmbrand"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Film camera blur"
+msgstr "Unschärfe wie bei einer Filmkamera"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Film dust"
@@ -5026,6 +5034,10 @@ msgstr "Wie weit die Hervorhebung in den Buchstaben ist: Mit Keyframes leuchtet 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
 msgstr "Wie lange der Verschluss offen bleibt, während sich der Rahmen bewegt: 0 % scharf, 50 % wie eine Filmkamera"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
+msgstr "Wie lange der Verschluss offen bleibt: 50 % wie eine Filmkamera, 100 % sehr stark. Gilt für jedes Video, egal mit welcher Bildrate."
 
 #: crates/rveg-video/src/fx.rs
 msgid "How much of the picture stays visible around the shape"
@@ -6501,7 +6513,7 @@ msgstr "Mosaik"
 msgid "Motion"
 msgstr "Bewegung"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/transition.rs
 msgid "Motion blur"
 msgstr "Bewegungsunschärfe"
 
@@ -9318,8 +9330,8 @@ msgid "Rustyveg — sound {codec}: {length} s → {file}"
 msgstr "Rustyveg — Ton {codec}: {length} s → {file}"
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {samples} subframes"
-msgstr "Rustyveg — {kind}: {width}×{height} bei {fps} fps, {frames} Frames, {length} s, Bewegungsunschärfe {samples} Subframes"
+msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {strength} %"
+msgstr "Rustyveg — {kind}: {width}×{height} bei {fps} fps, {frames} Frames, {length} s, Bewegungsunschärfe {strength} %"
 
 #: crates/rveg-video/src/fx.rs
 msgid "SCARY"
@@ -10701,7 +10713,7 @@ msgstr "Gerade ausrichten (0°)"
 msgid "Stream"
 msgstr "Bach"
 
-#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "Stärke"
 
@@ -13323,10 +13335,6 @@ msgstr "sRGB (Bilder, Screenshots)"
 msgid "same as “{name}”"
 msgstr "wie „{name}“"
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "samples"
-msgstr "Samples"
-
 #: crates/rustyveg-app/src/app.rs
 msgid "secondary layers and windows (placed in the preview), window tracking (Esc stops); before / after"
 msgstr "Sekundärebenen und Fenster (in der Vorschau platziert), Fenster-Tracking (Esc stoppt); vorher / nachher"
@@ -13334,10 +13342,6 @@ msgstr "Sekundärebenen und Fenster (in der Vorschau platziert), Fenster-Trackin
 #: crates/rustyveg-app/src/gpu.rs
 msgid "shaders rejected by {name}: {error}"
 msgstr "Shader von {name} abgelehnt: {error}"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "shutter"
-msgstr "Verschluss"
 
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "silent"
@@ -13648,8 +13652,8 @@ msgid "{frames} frames in {seconds} s ({fps} fps), {size} MB → {file}"
 msgstr "{frames} Frames in {seconds} s ({fps} fps), {size} MB → {file}"
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "{frames} frames rendered in {seconds} s ({fps} fps, {renders} timeline renders)"
-msgstr "{frames} Frames gerendert in {seconds} s ({fps} fps, {renders} Timeline-Renderings)"
+msgid "{frames} frames rendered in {seconds} s ({fps} fps)"
+msgstr "{frames} Frames gerendert in {seconds} s ({fps} fps)"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgid "{hdr} · scale in cd/m²"

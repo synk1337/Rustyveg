@@ -2416,7 +2416,7 @@ impl HexGrid {
 /// Smooth cut: where the motion does not explain the pictures (a face that turned), the dissolve
 /// takes this part of the transition, around its middle, instead of all of it: a quick change
 /// reads better than two faces superimposed.
-const MISS_SHARP: f32 = 0.3;
+pub(crate) const MISS_SHARP: f32 = 0.3;
 
 /// The frame a fraction `p` of the way from `a` to `b`, two neighboring frames of a clip (same
 /// size): the smooth cut's morph with the whole motion followed, whatever the flow's trust (a
@@ -2444,18 +2444,12 @@ pub fn interpolate_params(p: f32, flow: &Flow) -> (Vec<f32>, Vec<f32>) {
 /// `a` and `b` each moved along `flow` to the instant of `g`, and dissolved (`case 37` in WGSL).
 fn morph(a: &Frame, b: &Frame, flow: &Flow, g: &Morph) -> Frame {
     let (w, h) = a.size();
-    let p = g.p;
-    par_frame(w, h, |x, y| {
-        let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-        let f = g.motion(flow, px, py);
-        let weight = g.weight(flow, px, py, f);
-        a.sample_mirror(px - p * f[0], py - p * f[1]).lerp(b.sample_mirror(px + (1.0 - p) * f[0], py + (1.0 - p) * f[1]), weight)
-    })
+    par_frame(w, h, |x, y| g.pixel(a, b, flow, x as f32 + 0.5, y as f32 + 0.5))
 }
 
 /// Smooth cut at one instant: how the flow grid maps to the frame, and how much of the motion is
 /// followed (`k`: the setting times the flow's trust; all of it between two frames of a clip).
-struct Morph {
+pub(crate) struct Morph {
     sx: f32,
     sy: f32,
     k: f32,
@@ -2463,8 +2457,17 @@ struct Morph {
 }
 
 impl Morph {
-    fn new(flow: &Flow, k: f32, p: f32, wf: f32, hf: f32) -> Morph {
+    pub(crate) fn new(flow: &Flow, k: f32, p: f32, wf: f32, hf: f32) -> Morph {
         Morph { sx: wf / flow.width as f32, sy: hf / flow.height as f32, k, p }
+    }
+
+    /// The pixel centered at (`px`, `py`): `a` and `b` each moved to this instant, and dissolved
+    /// (`morph_pixel` in WGSL).
+    pub(crate) fn pixel(&self, a: &Frame, b: &Frame, flow: &Flow, px: f32, py: f32) -> Rgba {
+        let p = self.p;
+        let f = self.motion(flow, px, py);
+        let weight = self.weight(flow, px, py, f);
+        a.sample_mirror(px - p * f[0], py - p * f[1]).lerp(b.sample_mirror(px + (1.0 - p) * f[0], py + (1.0 - p) * f[1]), weight)
     }
 
     /// Motion in pixels of the point seen at (x, y) at this instant. The flow lives on the
@@ -2488,7 +2491,9 @@ impl Morph {
     fn weight(&self, flow: &Flow, x: f32, y: f32, f: [f32; 2]) -> f32 {
         let miss = flow.miss_at((x - (self.p - 0.5) * f[0]) / self.sx - 0.5, (y - (self.p - 0.5) * f[1]) / self.sy - 0.5) * self.k;
         let q = ((self.p - 0.5) / MISS_SHARP + 0.5).clamp(0.0, 1.0);
-        self.p + (q * q * (3.0 - 2.0 * q) - self.p) * miss
+        // Before `a` or past `b` (motion blur): that picture alone.
+        let p = self.p.clamp(0.0, 1.0);
+        p + (q * q * (3.0 - 2.0 * q) - p) * miss
     }
 }
 

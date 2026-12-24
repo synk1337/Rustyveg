@@ -91,12 +91,15 @@ fn gain(@builtin(global_invocation_id) id: vec3<u32>) {
     img_out[i] = img_a[i] * pf(K);
 }
 
-/// Sum of two frames (motion blur).
+/// Sum of a frame in linear light and of one on the display curve (motion blur).
 @compute @workgroup_size(16, 16)
-fn add(@builtin(global_invocation_id) id: vec3<u32>) {
+fn add_light(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
     let i = id.y * out_w() + id.x;
-    img_out[i] = img_a[i] + img_b[i];
+    let p = img_b[i];
+    if (p.a <= 1e-6) { img_out[i] = img_a[i] + p; return; }
+    let c = straight(p);
+    img_out[i] = img_a[i] + premul(vec3<f32>(display_decode(c.r), display_decode(c.g), display_decode(c.b)), p.a);
 }
 
 /// Fills the output with a color (K..K+4).
@@ -661,6 +664,42 @@ fn morph_motion(x: f32, y: f32, p: f32, fw: u32, fh: u32, sx: f32, sy: f32, k: f
     return f;
 }
 
+/// `a` and `b` each moved to instant p and dissolved, sooner over where the motion leaves something
+/// unexplained (`transition::Morph::pixel`, `Morph::weight`).
+fn morph_pixel(x: f32, y: f32, p: f32, fw: u32, fh: u32, sx: f32, sy: f32, k: f32, sharp: f32) -> vec4<f32> {
+    let f = morph_motion(x, y, p, fw, fh, sx, sy, k);
+    let miss = miss_at((x - (p - 0.5) * f.x) / sx - 0.5, (y - (p - 0.5) * f.y) / sy - 0.5, fw, fh) * k;
+    let q = clamp((p - 0.5) / sharp + 0.5, 0.0, 1.0);
+    let m = clamp(p, 0.0, 1.0);
+    let weight = m + (q * q * (3.0 - 2.0 * q) - m) * miss;
+    return lerp4(sample_a_mirror(x - p * f.x, y - p * f.y), sample_b_mirror(x + (1.0 - p) * f.x, y + (1.0 - p) * f.y), weight);
+}
+
+/// Motion blur between two neighboring frames (`exposure::expose`): the average of the positions
+/// along their optical flow (table), both in linear light, back on the display curve.
+/// K: from, to, positions, flow width and height, `MISS_SHARP`.
+@compute @workgroup_size(16, 16)
+fn motion_trail(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (!pixel_index(id)) { return; }
+    let taps = pu(K + 2u);
+    let fw = pu(K + 3u);
+    let fh = pu(K + 4u);
+    let x = f32(id.x) + 0.5;
+    let y = f32(id.y) + 0.5;
+    let sx = f32(out_w()) / f32(fw);
+    let sy = f32(out_h()) / f32(fh);
+    var acc = vec4<f32>(0.0);
+    for (var k = 0u; k < taps; k++) {
+        let u = (f32(k) + 0.5) / f32(taps);
+        acc = acc + morph_pixel(x, y, pf(K) + (pf(K + 1u) - pf(K)) * u, fw, fh, sx, sy, 1.0, pf(K + 5u));
+    }
+    let p = acc * (1.0 / f32(taps));
+    let i = id.y * out_w() + id.x;
+    if (p.a <= 1e-6) { img_out[i] = p; return; }
+    let c = straight(p);
+    img_out[i] = premul(vec3<f32>(display_encode(c.r), display_encode(c.g), display_encode(c.b)), p.a);
+}
+
 /// The disk of radius 0.495 around (cx, cy), seen from the origin (`transition::disk_gauge`).
 fn disk_gauge(x: f32, y: f32, cx: f32, cy: f32) -> f32 {
     let qc = x * cx + y * cy;
@@ -1183,12 +1222,7 @@ fn transition(@builtin(global_invocation_id) id: vec3<u32>) {
             let sx = wf / f32(fw);
             let sy = hf / f32(fh);
             let k = pf(K + 4u);
-            let f = morph_motion(x, y, p, fw, fh, sx, sy, k);
-            // Sooner over where the motion leaves something unexplained (`Morph::weight`).
-            let miss = miss_at((x - (p - 0.5) * f.x) / sx - 0.5, (y - (p - 0.5) * f.y) / sy - 0.5, fw, fh) * k;
-            let q = clamp((p - 0.5) / pf(K + 5u) + 0.5, 0.0, 1.0);
-            let weight = p + (q * q * (3.0 - 2.0 * q) - p) * miss;
-            r = lerp4(sample_a_mirror(x - p * f.x, y - p * f.y), sample_b_mirror(x + (1.0 - p) * f.x, y + (1.0 - p) * f.y), weight);
+            r = morph_pixel(x, y, p, fw, fh, sx, sy, k, pf(K + 5u));
         }
         case 40u: {
             r = wipe_pixel(i, dots_edge(x, y), pf(K + 2u), pf(K + 8u), p4(K + 10u));

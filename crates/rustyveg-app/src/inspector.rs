@@ -1906,11 +1906,14 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
         ui.horizontal(|ui| {
             let mut on = s.motion_blur.is_some();
             if ui.checkbox(&mut on, "").changed() {
-                s.motion_blur = on.then_some(MotionBlur { samples: 8, shutter: 0.5 });
+                s.motion_blur = on.then(|| MotionBlur::new(0.5));
                 changed = Some(n_("Motion blur"));
             }
             if let Some(mb) = &mut s.motion_blur {
-                if ui.add(egui::DragValue::new(&mut mb.samples).range(2..=32).suffix(format!(" {}", tr!("samples")))).changed() | ui.add(egui::DragValue::new(&mut mb.shutter).range(0.05..=1.0).speed(0.01).prefix(format!("{} ", tr!("shutter")))).changed() {
+                let mut strength = mb.shutter * 100.0;
+                let field = egui::DragValue::new(&mut strength).range(5.0..=100.0).speed(0.5).max_decimals(0).prefix(format!("{} ", tr!("Strength"))).suffix(" %");
+                if ui.add(field).on_hover_text(tr!("How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate.")).changed() {
+                    mb.shutter = strength / 100.0;
                     changed = Some(n_("Motion blur"));
                 }
             }

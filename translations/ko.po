@@ -1220,7 +1220,7 @@ msgstr "블루 스크린"
 msgid "Blueprint"
 msgstr "청사진"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Blur"
 msgstr "흐림"
 
@@ -3749,6 +3749,10 @@ msgstr "매우 굵게 (800)"
 msgid "Extra light (200)"
 msgstr "매우 얇게 (200)"
 
+#: crates/rveg-video/src/fx.rs
+msgid "Extreme motion blur"
+msgstr "극단적인 모션 블러"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Eyedropper"
 msgstr "스포이트"
@@ -3981,6 +3985,10 @@ msgstr "선택 영역의 작은 구멍을 메웁니다"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/transition.rs
 msgid "Film burn"
 msgstr "필름 번"
+
+#: crates/rveg-video/src/fx.rs
+msgid "Film camera blur"
+msgstr "영화 카메라 블러"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Film dust"
@@ -4999,6 +5007,10 @@ msgstr "강조가 글자의 어디까지 왔는지: 키프레임이 있으면 �
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
 msgstr "프레임이 움직이는 동안 셔터가 열려 있는 정도: 0%는 선명, 50%는 영화 카메라처럼"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate."
+msgstr "셔터가 열려 있는 정도: 50%는 영화 카메라처럼, 100%는 매우 강하게. 프레임 레이트와 관계없이 모든 영상에 적용됩니다."
 
 #: crates/rveg-video/src/fx.rs
 msgid "How much of the picture stays visible around the shape"
@@ -6469,7 +6481,7 @@ msgstr "모자이크"
 msgid "Motion"
 msgstr "모션"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/transition.rs
 msgid "Motion blur"
 msgstr "모션 블러"
 
@@ -9272,8 +9284,8 @@ msgid "Rustyveg — sound {codec}: {length} s → {file}"
 msgstr "Rustyveg — 소리 {codec}: {length}초 → {file}"
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {samples} subframes"
-msgstr "Rustyveg — {kind}: {width}×{height}, {fps} fps, {frames}프레임, {length}초, 모션 블러 서브프레임 {samples}개"
+msgid "Rustyveg — {kind}: {width}×{height} at {fps} fps, {frames} frames, {length} s, motion blur {strength} %"
+msgstr "Rustyveg — {kind}: {width}×{height}, {fps} fps, {frames}프레임, {length}초, 모션 블러 {strength}%"
 
 #: crates/rveg-video/src/fx.rs
 msgid "SCARY"
@@ -10653,7 +10665,7 @@ msgstr "똑바로 (0°)"
 msgid "Stream"
 msgstr "시냇물"
 
-#: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "강도"
 
@@ -13270,10 +13282,6 @@ msgstr "sRGB (이미지, 스크린샷)"
 msgid "same as “{name}”"
 msgstr "“{name}”와 같음"
 
-#: crates/rustyveg-app/src/inspector.rs
-msgid "samples"
-msgstr "샘플"
-
 #: crates/rustyveg-app/src/app.rs
 msgid "secondary layers and windows (placed in the preview), window tracking (Esc stops); before / after"
 msgstr "2차 보정 레이어와 윈도우 (미리 보기에서 배치), 윈도우 트래킹 (Esc로 중지), 보정 전 / 후"
@@ -13281,10 +13289,6 @@ msgstr "2차 보정 레이어와 윈도우 (미리 보기에서 배치), 윈도�
 #: crates/rustyveg-app/src/gpu.rs
 msgid "shaders rejected by {name}: {error}"
 msgstr "{name}이(가) 셰이더를 거부했습니다: {error}"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "shutter"
-msgstr "셔터"
 
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "silent"
@@ -13589,8 +13593,8 @@ msgid "{frames} frames in {seconds} s ({fps} fps), {size} MB → {file}"
 msgstr "{seconds}초 동안 {frames}프레임 ({fps} fps), {size} MB → {file}"
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "{frames} frames rendered in {seconds} s ({fps} fps, {renders} timeline renders)"
-msgstr "{seconds}초 동안 {frames}프레임 렌더링 ({fps} fps, 타임라인 렌더링 {renders}회)"
+msgid "{frames} frames rendered in {seconds} s ({fps} fps)"
+msgstr "{seconds}초 동안 {frames}프레임 렌더링 ({fps} fps)"
 
 #: crates/rustyveg-app/src/scopes.rs
 msgid "{hdr} · scale in cd/m²"

@@ -155,7 +155,7 @@ pub fn frame_prints(project: &Project, rt: &Runtime, q: Quality, first: i64, ste
     let (Some(from), Some(to)) = (times.first().copied(), times.last().copied()) else { return prints };
     // Every instant from `t` to `t + open` counts in the picture of `t`.
     let open = match project.settings.motion_blur {
-        Some(mb) if q.motion_blur && mb.samples > 1 && mb.shutter > 0.0 => rate.frame_duration().scale(f64::from(mb.shutter)),
+        Some(mb) if q.motion_blur && mb.shutter > 0.0 => rate.frame_duration().scale(f64::from(mb.shutter)),
         _ => Time::ZERO,
     };
     let solo = project.video_tracks.iter().any(|t| t.solo);
@@ -335,7 +335,7 @@ mod tests {
         assert_eq!(of(&p, &|p| p.video_tracks[1].events[1].transition_curve = Curve::Fast), (6..10).collect::<Vec<_>>());
         assert_eq!(of(&p, &|p| p.video_tracks[1].events[0].fade_out.curve = Curve::Linear), Vec::<usize>::new());
         // With motion blur, the frame before a clip begins to show it.
-        p.settings.motion_blur = Some(MotionBlur { samples: 4, shutter: 0.5 });
+        p.settings.motion_blur = Some(MotionBlur::new(0.5));
         assert_eq!(of(&p, &|p| p.video_tracks[0].events[0].opacity = 0.5.into()), (10..20).collect::<Vec<_>>());
         p.video_tracks[0].events[0].start = s(1.04);
         assert_eq!(of(&p, &|p| p.video_tracks[0].events[0].opacity = 0.5.into()), (10..=20).collect::<Vec<_>>());

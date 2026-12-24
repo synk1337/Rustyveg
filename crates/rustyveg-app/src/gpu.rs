@@ -23,9 +23,11 @@ use eframe::wgpu::util::DeviceExt;
 use rveg_core::Params;
 use rveg_core::i18n::tr;
 use rveg_core::tr;
-use rveg_engine::{BlendMode, Node, Project, Quality, Runtime, plan_frame};
-use rveg_video::color::Hdr;
+use rveg_engine::{BlendMode, FlowKey, Node, Project, Quality, Runtime, plan_frame};
+use rveg_video::color::{GradeOp, Hdr};
+use rveg_video::exposure::Seen;
 use rveg_video::flow::Flow;
+use rveg_video::secondary::MaskView;
 use rveg_video::gpu::{self as wg, FxKernel, K, PARAMS};
 use rveg_video::transition::Side;
 use rveg_video::yuv::{Coding, Planes};
@@ -46,7 +48,7 @@ const BUDGET: u64 = 1 << 30;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 106] = [
+const KERNELS: [&str; 107] = [
     "fx_particles",
     "fx_light_leak",
     "fx_gradient_map",
@@ -89,11 +91,12 @@ const KERNELS: [&str; 106] = [
     "place",
     "place_trail",
     "gain",
-    "add",
+    "add_light",
     "fill",
     "split",
     "composite",
     "transition",
+    "motion_trail",
     "smear",
     "fx_affine",
     "fx_color_corrector",
@@ -648,7 +651,7 @@ impl Sources {
                     collect(before, out);
                     collect(after, out);
                 }
-                Node::Transition { a, b, .. } | Node::Between { a, b, .. } => {
+                Node::Transition { a, b, .. } | Node::Between { a, b, .. } | Node::Expose { a, b, .. } => {
                     collect(a, out);
                     collect(b, out);
                 }
@@ -1022,6 +1025,24 @@ impl Exec<'_> {
         Ok(out)
     }
 
+    /// A color grade; `view`: the mask of a layer shown in place of the result.
+    fn grade(&mut self, a: Img, op: &GradeOp, view: Option<MaskView>) -> Result<Img, String> {
+        match (view, op.gpu()) {
+            (None, Some(block)) => self.map("grade", a, &block.params, &block.tables),
+            _ => {
+                let a = self.kept(a)?;
+                let mut frame = self.download(a)?;
+                op.apply_with(&mut frame, view);
+                self.upload(Source::Frame(&frame))
+            }
+        }
+    }
+
+    /// `a`, or a copy of its own if it is read elsewhere too.
+    fn kept(&mut self, a: Img) -> Result<Img, String> {
+        if a.shared { self.map("gain", a, &[1.0], &[]) } else { Ok(a) }
+    }
+
     /// Computes `input` on the GPU, then `f` on the CPU (computation not ported yet).
     fn on_cpu(&mut self, input: Node, f: impl FnOnce(&mut Frame)) -> Result<Img, String> {
         let mut frame = match input {
@@ -1151,6 +1172,47 @@ impl Exec<'_> {
                 let (params, table) = rveg_video::transition::interpolate_params(progress, &flow);
                 let out = self.alloc(ia.w, ia.h)?;
                 self.pass("transition", &out, Some(&ia), Some(&ib), &params, &table);
+                self.free(ia);
+                self.free(ib);
+                Ok(out)
+            }
+            Node::Expose { a, b, exposure, key, grade } => {
+                let (mut ia, mut ib) = (self.exec(*a)?, self.exec(*b)?);
+                let (w, h) = (ia.w, ia.h);
+                // As for `Between`; the graded pictures in linear light, then the average along the flow.
+                let seen = if (ib.w, ib.h) == (w, h) {
+                    let (fw, fh) = rveg_video::flow::flow_size(w, h);
+                    let flow = match key {
+                        Some(key) => rveg_engine::cached_flow(key, || Ok::<_, String>(Flow::between(&self.reduced(&ia, fw, fh)?, &self.reduced(&ib, fw, fh)?)))?,
+                        None => {
+                            let (a, b) = (self.reduced(&ia, fw, fh)?, self.reduced(&ib, fw, fh)?);
+                            rveg_engine::cached_flow(FlowKey::seen(&a, &b, w, h), || Ok::<_, String>(Flow::between(&a, &b)))?
+                        }
+                    };
+                    match exposure.seen(&flow, w, h) {
+                        Seen::Trail(taps) => Some(exposure.params(taps, &flow)),
+                        Seen::First => None,
+                        Seen::Second => {
+                            std::mem::swap(&mut ia, &mut ib);
+                            None
+                        }
+                    }
+                } else {
+                    None
+                };
+                if let Some((op, view)) = &grade {
+                    ia = self.grade(ia, op, *view)?;
+                }
+                let Some((params, table)) = seen else {
+                    self.free(ib);
+                    return Ok(ia);
+                };
+                if let Some((op, view)) = &grade {
+                    ib = self.grade(ib, op, *view)?;
+                }
+                let (ia, ib) = (self.map("fx_linear", ia, &[0.0], &[])?, self.map("fx_linear", ib, &[0.0], &[])?);
+                let out = self.alloc(w, h)?;
+                self.pass("motion_trail", &out, Some(&ia), Some(&ib), &params, &table);
                 self.free(ia);
                 self.free(ib);
                 Ok(out)
@@ -1383,10 +1445,10 @@ impl Exec<'_> {
                 for node in nodes {
                     let sub = self.exec(node)?;
                     acc = Some(match acc {
-                        None => sub,
+                        None => self.map("fx_linear", sub, &[0.0], &[])?,
                         Some(a) => {
                             let out = self.alloc(a.w, a.h)?;
-                            self.pass("add", &out, Some(&a), Some(&sub), &[], &[]);
+                            self.pass("add_light", &out, Some(&a), Some(&sub), &[], &[]);
                             self.free(a);
                             self.free(sub);
                             out
@@ -1401,7 +1463,8 @@ impl Exec<'_> {
                         out
                     }
                 };
-                self.map("gain", acc, &[1.0 / n], &[])
+                let mean = self.map("gain", acc, &[1.0 / n], &[])?;
+                self.map("fx_linear", mean, &[1.0], &[])
             }
         }
     }
@@ -1418,13 +1481,18 @@ impl Exec<'_> {
                 self.pass("place", &out, Some(a), None, &[sx as f32, sy as f32, sin as f32, cos as f32, rect.center_x as f32, rect.center_y as f32, n], &[]);
             }
             Some((to, count)) => {
+                // The trail averages light.
+                let light = self.alloc(a.w, a.h)?;
+                self.pass("fx_linear", &light, Some(a), None, &[0.0], &[]);
                 let at = |r: &CropRect| {
                     let p = Placing::new(r, fit, w, h);
                     [p.step.0 as f32, p.step.1 as f32, r.rotation.to_radians() as f32, p.center.0 as f32, p.center.1 as f32]
                 };
                 let mut params = [at(rect), at(&to)].concat();
                 params.extend([n, count as f32]);
-                self.pass("place_trail", &out, Some(a), None, &params, &[]);
+                self.pass("place_trail", &out, Some(&light), None, &params, &[]);
+                self.free(light);
+                return self.map("fx_linear", out, &[1.0], &[]);
             }
         }
         Ok(out)
@@ -2053,11 +2121,52 @@ mod tests {
         both(10, Quality::preview(0.5), "optical flow at ½ preview");
         // A flow kept by one engine serves the other.
         compare(&g, &p, rate.time_of_frame(11), Quality::FULL, TIGHT, "optical flow, flow kept");
+        // The motion blur of the project, along the flow: a single instant, several (sped up), and
+        // with a grade, which comes before the light adds up.
+        let whole = |p: &Project, f: i64, what: &str| {
+            rveg_engine::forget_flows();
+            let gpu = g.render(plan_frame(p, &rt, f, Quality::FULL)).unwrap_or_else(|e| panic!("{what}: {e}"));
+            rveg_engine::forget_flows();
+            let cpu = run(plan_frame(p, &rt, f, Quality::FULL));
+            let (mean, max) = diff(&cpu, &gpu);
+            assert!(mean <= TIGHT.0 && max <= TIGHT.1, "{what}: mean difference {mean}, maximum {max}");
+            cpu
+        };
+        let mut blurred = p.clone();
+        blurred.settings.motion_blur = Some(rveg_engine::MotionBlur::new(1.0));
+        let e = &mut blurred.video_tracks[0].events[0];
+        (e.velocity, e.resample) = (None, rveg_engine::Resample::Nearest);
+        let soft = whole(&blurred, 10, "motion blur");
+        e_speed(&mut blurred, 3.0);
+        whole(&blurred, 10, "motion blur, sped up");
+        e_speed(&mut blurred, 1.0);
+        blurred.video_tracks[0].events[0].grade = Some(Grade { input: ColorSpace::SLog3, ..Grade::default() });
+        whole(&blurred, 10, "motion blur, graded");
+        blurred.settings.motion_blur = None;
+        blurred.video_tracks[0].events[0].grade = None;
+        assert!(diff(&soft, &whole(&blurred, 10, "sharp")).1 > 0.05, "the motion blur does not show");
+        // The effect, around the frame and at the start of the clip.
+        blurred.video_tracks[0].events[0].fx.push(PluginRef::new("rveg.motion_blur", values([("strength", 200.0.into())])));
+        for f in [0, 10] {
+            assert!(f == 0 || diff(&soft, &whole(&blurred, f, "motion blur effect")).1 > 0.05);
+        }
+        // On the picture as framed, at another size of the output too.
+        blurred.video_tracks[0].events[0].pan_crop = Some(PanCrop::new(Envelope::constant(CropRect::full(480, 270).zoom(1.7))));
+        whole(&blurred, 10, "motion blur effect, Pan/Crop");
+        let small = || plan_frame(&blurred, &rt, 10, Quality { scale: 0.5, ..Quality::FULL });
+        let (cpu, gpu) = (run(small()), g.render(small()).unwrap());
+        assert_eq!((cpu.size(), gpu.size()), ((240, 135), (240, 135)));
+        let (mean, max) = diff(&cpu, &gpu);
+        assert!(mean <= TIGHT.0 && max <= TIGHT.1, "motion blur effect, smaller: mean difference {mean}, maximum {max}");
         // It does follow the motion: not the blend of the two frames.
         let flow = run(plan_at(&p, &rt, rate.time_of_frame(10), Quality::FULL));
         p.video_tracks[0].events[0].resample = rveg_engine::Resample::Blend;
         let blend = run(plan_at(&p, &rt, rate.time_of_frame(10), Quality::FULL));
         assert!(diff(&flow, &blend).1 > 0.05, "the optical flow looks like a blend: {:?}", diff(&flow, &blend));
+    }
+
+    fn e_speed(p: &mut Project, speed: f64) {
+        p.video_tracks[0].events[0].velocity = Some(Envelope::constant(speed));
     }
 
     /// Blend modes of clips and tracks, clip opacity, track mattes and the light wrap: both
@@ -2763,7 +2872,7 @@ mod tests {
         // Before / after and motion blur.
         let split = Quality { compare: Some(0.4), ..Quality::FULL };
         compare(&g, &p, s(0.7), split, TIGHT, "before / after");
-        p.settings.motion_blur = Some(MotionBlur { samples: 3, shutter: 0.5 });
+        p.settings.motion_blur = Some(MotionBlur::new(0.5));
         let rt = Runtime::for_project(&p);
         let (cpu, gpu) = (run(plan_frame(&p, &rt, 20, Quality::FULL)), g.render(plan_frame(&p, &rt, 20, Quality::FULL)).unwrap());
         let (mean, max) = diff(&cpu, &gpu);
@@ -2800,17 +2909,23 @@ mod tests {
         v2.add(VideoEvent::new(ids[3], big, Time::ZERO, s(2.0)).with_pan_crop(PanCrop::new(Envelope::constant(CropRect::full(1600, 900).zoom(2.0)))));
         p.video_tracks.push(v2);
         p.video_tracks.push(v1);
-        p.settings.motion_blur = Some(MotionBlur { samples: 4, shutter: 0.5 });
+        p.settings.motion_blur = Some(MotionBlur::new(0.5));
         let rt = Runtime::for_project(&p);
-        // Still image, two tracks, four instants: a single source uploaded.
-        let plan = plan_frame(&p, &rt, 10, Quality::FULL);
-        let (sources, frames) = Sources::find(&plan);
-        assert_eq!((frames.len(), sources.order.len()), (1, 8));
+        // Still image, two tracks: one instant, unless a shake moves it, a single source uploaded.
+        let sources = |p: &Project| {
+            let plan = plan_frame(p, &rt, 10, Quality::FULL);
+            let (sources, frames) = Sources::find(&plan);
+            (frames.len(), sources.order.len())
+        };
+        assert_eq!(sources(&p), (1, 2));
+        p.video_tracks[0].events[0].fx.push(PluginRef::new("rveg.shake", values([])));
+        assert_eq!(sources(&p), (1, 32));
         let (cpu, gpu) = (run(plan_frame(&p, &rt, 10, Quality::FULL)), g.render(plan_frame(&p, &rt, 10, Quality::FULL)).unwrap());
         let (mean, max) = diff(&cpu, &gpu);
         assert!(mean <= TIGHT.0 && max <= TIGHT.1, "shared source: {mean} {max}");
         // Without blur: the large source also goes through the CPU fallback (timecode).
         p.settings.motion_blur = None;
+        p.video_tracks[0].events[0].fx.clear();
         p.video_tracks[1].events[0].fx.push(PluginRef::new("rveg.timecode", values([])));
         compare(&g, &p, s(0.5), Quality::FULL, TIGHT, "large source and CPU fallback");
     }

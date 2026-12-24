@@ -18,6 +18,7 @@ use rveg_core::{ParamSpec, Params, PluginInfo, Time};
 
 use crate::fx::{FxContext, VideoFx, plugin};
 use crate::gpu::FxKernel;
+use crate::optics::{to_display, to_linear};
 use crate::transform::{Homography, MIN_SIGMA, softened, with_blur};
 use crate::transition::par_frame;
 use crate::{Frame, Rgba};
@@ -223,9 +224,20 @@ impl Plan {
         acc * (1.0 / self.samples.len() as f32 * cover)
     }
 
+    /// Whether it leaves a trail: averaged in linear light, so that lights stay bright.
+    fn trails(&self) -> bool {
+        self.samples.len() > 1
+    }
+
     pub fn apply(&self, frame: &mut Frame) {
-        let src = softened(frame, self.sigma);
+        let mut src = softened(frame, self.sigma).into_owned();
+        if self.trails() {
+            to_linear(&mut src);
+        }
         *frame = par_frame(frame.width(), frame.height(), |x, y| self.pixel(&src, x as f32 + 0.5, y as f32 + 0.5));
+        if self.trails() {
+            to_display(frame);
+        }
     }
 
     /// K: samples, wipe (3), then for each sample its map (9) and opacity.
@@ -236,7 +248,8 @@ impl Plan {
             params.extend(map.h);
             params.push(*opacity);
         }
-        with_blur(self.sigma, FxKernel::Map { entry: "fx_animate", params, table: Vec::new() })
+        let map = FxKernel::Map { entry: "fx_animate", params, table: Vec::new() };
+        with_blur(self.sigma, if self.trails() { FxKernel::Seq(vec![FxKernel::Linear(true), map, FxKernel::Linear(false)]) } else { map })
     }
 }
 

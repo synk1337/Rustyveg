@@ -271,8 +271,7 @@ fn settings(r: &mut Repair, s: &mut ProjectSettings) {
         r.set(&mut s.channels, |_| usual.channels);
     }
     if let Some(b) = &mut s.motion_blur {
-        r.set(&mut b.samples, |v| v.clamp(1, 256));
-        r.set(&mut b.shutter, |v| v.clamp(0.0, 4.0));
+        r.set(&mut b.shutter, |v| v.clamp(0.0, 1.0));
     }
 }
 

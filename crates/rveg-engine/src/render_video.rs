@@ -21,7 +21,9 @@ use rveg_video::color::{ColorSpace, Grade, GradeOp, Hdr, Lut};
 use rveg_video::matching::{ColorStats, Matched, SAMPLE, match_shot, reduce};
 use rveg_video::pancrop::{Bars, Fit, Placing, over_bars, render_trail};
 use rveg_video::secondary::MaskView;
+use rveg_video::exposure::{Exposure, Seen, expose};
 use rveg_video::flow::{Flow, flow_size};
+use rveg_video::optics::{to_display, to_linear};
 use rveg_video::transition::{CROSSFADE_ID, TransitionFx, interpolate, interpolate_along};
 use rveg_video::{CropRect, Frame, FxContext, Picture, Planes, Rgba, VideoFx, VideoSource};
 
@@ -117,6 +119,11 @@ pub enum Node {
         /// resampled with the optical flow ([`rveg_video::transition::interpolate`]); the flow
         /// between them is kept under `key` ([`cached_flow`]).
     Between { a: Box<Node>, b: Box<Node>, progress: f32, key: FlowKey },
+    /// Motion blur between two neighboring frames ([`rveg_video::exposure`]): what is seen of the
+    /// way from `a` to `b` while the shutter is open, in linear light. Without a `key`, the flow is
+    /// kept under what the two pictures look like. `grade`: applied to both once the flow is
+    /// known, so that it is light that adds up, whatever the camera's curve.
+    Expose { a: Box<Node>, b: Box<Node>, exposure: Exposure, key: Option<FlowKey>, grade: Option<(Box<GradeOp>, Option<MaskView>)> },
         /// Opacity (fade-in and fade-out).
     Gain { input: Box<Node>, gain: f32 },
     /// An event mixed with what lies beneath its track (the layers below it in the stack) by
@@ -144,7 +151,7 @@ pub enum Node {
     Stack { width: u32, height: u32, layers: Vec<(Node, f32, BlendMode)> },
         /// Before / after: the columns to the left of `x` come from `before`.
     Split { before: Box<Node>, after: Box<Node>, x: u32 },
-        /// Average of several times (motion blur).
+    /// Average of several times, in linear light (motion blur).
     Average(Vec<Node>),
 }
 
@@ -193,7 +200,7 @@ impl Node {
             | Node::Place { input, .. }
             | Node::Gain { input, .. }
             | Node::Blend { input, .. } => input.each_source(f),
-            Node::Transition { a, b, .. } | Node::Between { a, b, .. } => [a, b].into_iter().for_each(|n| n.each_source(f)),
+            Node::Transition { a, b, .. } | Node::Between { a, b, .. } | Node::Expose { a, b, .. } => [a, b].into_iter().for_each(|n| n.each_source(f)),
             Node::Matte { input: a, matte: b, .. } | Node::Mixed { before: a, after: b, .. } | Node::Split { before: a, after: b, .. } => [a, b].into_iter().for_each(|n| n.each_source(f)),
             Node::Echo { layers, .. } => layers.iter().for_each(|l| l.0.each_source(f)),
             Node::Stack { layers, .. } => layers.iter().for_each(|l| l.0.each_source(f)),
@@ -300,9 +307,9 @@ struct Ctx<'a> {
     whole: bool,
     grades: bool,
     mask_view: Option<(GradeSlot, MaskView)>,
-    /// The project's motion blur averages several instants: the time between two of them. The
-    /// trail of a moving frame then fills that gap, instead of its own shutter's.
-    gap: Option<Time>,
+    /// The project's motion blur: what moves leaves a trail until the next instant averaged. That
+    /// of a moving frame is then over it, instead of its own shutter's.
+    shutter: Option<Shutter>,
     copies: Copies,
     /// Size of the copy of each media, looked up once: a proxy that arrives meanwhile would change
     /// the size of a clip in the middle of a frame.
@@ -314,7 +321,7 @@ struct Ctx<'a> {
 impl<'a> Ctx<'a> {
     fn new(project: &'a Project, rt: &'a Runtime, q: Quality) -> Ctx<'a> {
         let (width, height) = output_size(&project.settings, q);
-        Ctx { project, rt, width, height, scale: q.scale, whole: q.whole, grades: q.grades, mask_view: None, gap: None, copies: q.copies, sizes: RefCell::default(), reading: None }
+        Ctx { project, rt, width, height, scale: q.scale, whole: q.whole, grades: q.grades, mask_view: None, shutter: None, copies: q.copies, sizes: RefCell::default(), reading: None }
     }
 
     /// The size an event is read at from the copy of its media, if one can stand for it: `exact` is
@@ -401,34 +408,71 @@ fn plan_frame_with(project: &Project, rt: &Runtime, index: i64, q: Quality, read
     let s = &project.settings;
     let t = s.frame_rate.time_of_frame(index);
     match s.motion_blur {
-        Some(mb) if q.motion_blur && mb.samples > 1 && mb.shutter > 0.0 => {
+        Some(mb) if q.motion_blur && mb.shutter > 0.0 => {
             let open = s.frame_rate.frame_duration().scale(mb.shutter as f64);
-            let n = subframes(project, rt, t, open, mb.samples);
-            let gap = Some(open.scale(1.0 / n as f64));
-            Node::Average((0..n).map(|k| plan_instant(project, rt, t + open.scale(k as f64 / n as f64), q, gap, reading)).collect())
+            let n = instants(project, rt, t, open, output_size(s, q));
+            let gap = open.scale(1.0 / n as f64);
+            let mut nodes = (0..n).map(|k| {
+                let since = open.scale(k as f64 / n as f64);
+                plan_instant(project, rt, t + since, q, Some(Shutter { since, gap }), reading)
+            });
+            match nodes.next() {
+                Some(only) if n == 1 => only,
+                first => Node::Average(first.into_iter().chain(nodes).collect()),
+            }
         }
         _ => plan_instant(project, rt, t, q, None, reading),
     }
 }
 
-/// Most subframes of a sped-up clip, as a multiple of the project's setting.
-const MORE_SUBFRAMES: u32 = 4;
+/// The shutter of the project's motion blur, at one of the instants averaged while it is open.
+#[derive(Copy, Clone, Debug)]
+struct Shutter {
+    /// Time since it opened.
+    since: Time,
+    /// Time to the next instant (or to its closing): what moves leaves its trail over it.
+    gap: Time,
+}
 
-/// Subframes to average from `t` over the shutter's opening `open`: those of the project, or more
-/// when a clip goes through more frames of its media meanwhile (a high frame rate source sped up),
-/// one for each: with fewer, a fast motion shows as a row of copies instead of a blur.
-fn subframes(project: &Project, rt: &Runtime, t: Time, open: Time, samples: u32) -> u32 {
-    let solo = project.video_tracks.iter().any(|t| t.solo);
-    let events = project.video_tracks.iter().filter(|tr| tr.plays(solo)).flat_map(|tr| &tr.events).filter(|e| e.start <= t && t < e.end());
-    let crossed = events
-        .filter(|e| e.velocity.is_some() || e.playback_rate > 1.0)
-        .filter_map(|e| {
-            let (_, _, rate) = rt.video_format(e.media)?;
-            let local = t - e.start;
-            Some((e.source_seconds((local + open).min(e.length)) - e.source_seconds(local)).abs() * rate.fps())
+/// Most instants averaged for a frame, and those it takes when something moves that leaves no trail
+/// of its own.
+const INSTANTS: u32 = 16;
+
+/// Instants to average from `t` over the shutter's opening `open`, for a picture of `size`. What a
+/// video shows and the moves of a Pan/Crop leave a continuous trail by themselves ([`trail`],
+/// [`rveg_video::PanCrop::trail`]): one is enough. More when an effect or a transition moves the
+/// picture meanwhile, or when a clip goes through several frames of its media, one for each.
+fn instants(project: &Project, rt: &Runtime, t: Time, open: Time, size: (u32, u32)) -> u32 {
+    // An effect whose computation is not the same halfway through moves something.
+    let moves = |chain: &[PluginRef], time: Time, length: Option<Time>| {
+        chain.iter().filter(|r| r.enabled).any(|r| {
+            let Some(fx) = rt.registry.video_fx(&r.plugin) else { return false };
+            let kernel = |time: Time| fx.kernel(&Params::new(fx.info().params, &r.params), &FxContext { time, scale: 1.0, frame_rate: project.settings.frame_rate, length }, size.0, size.1);
+            kernel(time) != kernel(time + open.scale(0.5))
         })
-        .fold(0.0, f64::max);
-    (crossed.ceil() as u32).clamp(samples, samples.saturating_mul(MORE_SUBFRAMES).min(64).max(samples))
+    };
+    let transition = |r: Option<&PluginRef>| r.is_some_and(|r| r.enabled && r.plugin != CROSSFADE_ID);
+    let solo = project.video_tracks.iter().any(|t| t.solo);
+    let mut crossed = 1.0f64;
+    let mut moving = moves(&project.video_output_fx, t, Some(project.duration()));
+    for track in project.video_tracks.iter().filter(|tr| tr.plays(solo)) {
+        let mut before = false;
+        for e in track.events.iter().filter(|e| e.start <= t && t < e.end()) {
+            let local = t - e.start;
+            let fading = |fade_in: bool| {
+                let (fade, into) = if fade_in { (e.fade_in, local) } else { (e.fade_out, e.end() - t) };
+                into < fade.length && transition(e.fade_transition(fade_in))
+            };
+            moving = moving || moves(&e.fx, local, Some(e.length)) || (before && transition(e.transition.as_ref())) || fading(true) || fading(false);
+            before = true;
+            if let Some((_, _, rate)) = rt.video_format(e.media).filter(|_| !rt.is_still(e.media)) {
+                crossed = crossed.max((e.source_seconds((local + open).min(e.length)) - e.source_seconds(local)).abs() * rate.fps());
+            }
+        }
+        moving = moving || (before && moves(&track.fx, t, None));
+    }
+    // A hair less: a whole number of frames falls a rounding away.
+    if moving { INSTANTS } else { ((crossed - 1e-3).ceil() as u32).clamp(1, INSTANTS) }
 }
 
 /// Renders several frames in parallel (one per core), in the requested order.
@@ -497,17 +541,16 @@ pub fn plan_at(project: &Project, rt: &Runtime, t: Time, q: Quality) -> Node {
     plan_instant(project, rt, t, q, None, None)
 }
 
-/// [`plan_at`], for one of the instants averaged by the project's motion blur (`gap`: the time to
-/// the next one).
-fn plan_instant(project: &Project, rt: &Runtime, t: Time, q: Quality, gap: Option<Time>, reading: Option<&Cell<Reading>>) -> Node {
+/// [`plan_at`], for one of the instants of the project's motion blur (`shutter`).
+fn plan_instant(project: &Project, rt: &Runtime, t: Time, q: Quality, shutter: Option<Shutter>, reading: Option<&Cell<Reading>>) -> Node {
     if let Some(split) = q.compare {
-        let after = plan_instant(project, rt, t, Quality { compare: None, ..q }, gap, reading);
-        let before = plan_instant(project, rt, t, Quality { compare: None, grades: false, ..q }, gap, reading);
+        let after = plan_instant(project, rt, t, Quality { compare: None, ..q }, shutter, reading);
+        let before = plan_instant(project, rt, t, Quality { compare: None, grades: false, ..q }, shutter, reading);
         let (w, _) = output_size(&project.settings, q);
         let x = (split.clamp(0.0, 1.0) * w as f32).round() as u32;
         return Node::Split { before: before.boxed(), after: after.boxed(), x };
     }
-    let c = Ctx { mask_view: q.mask_view.filter(|_| q.grades), gap, reading, ..Ctx::new(project, rt, q) };
+    let c = Ctx { mask_view: q.mask_view.filter(|_| q.grades), shutter, reading, ..Ctx::new(project, rt, q) };
     let hdr = project.settings.hdr.as_ref();
     let mut out = plan_stack(&c, &project.video_tracks, t);
     if let Some(g) = project.video_output_grade.as_ref().filter(|g| g.enabled && c.grades) {
@@ -638,6 +681,89 @@ fn pick(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Pick {
     }
 }
 
+/// The motion blur of a clip at local time `local`, from this instant of the shutter to the next:
+/// two frames of its source, and what is seen of the way between them. `None`: a still, or a clip
+/// that stands still.
+///
+/// Whatever the clip's resampling, the frames between are made along the motion. One that shows
+/// whole frames only ([`Resample::Nearest`]) keeps its pace: the trail starts from the frame shown.
+fn trail(c: &Ctx, src: &dyn VideoSource, e: &VideoEvent, local: Time) -> Option<(i64, i64, Exposure)> {
+    let shutter = c.shutter.filter(|_| !src.is_still())?;
+    let (now, next) = (source_run(src, e, local), source_run(src, e, local + shutter.gap));
+    if (next - now).abs() < 1e-4 {
+        return None;
+    }
+    let from = match e.resample {
+        Resample::Nearest => {
+            let opening = source_run(src, e, (local - shutter.since).max(Time::ZERO));
+            (opening + 1e-6).floor() + (now - opening)
+        }
+        Resample::Blend | Resample::OpticalFlow => now,
+    };
+    let to = from + (next - now);
+    // Very fast, the frames are several apart.
+    let stride = (next - now).abs().round().max(1.0) as i64;
+    let mut first = (from.min(to) + 1e-6).floor() as i64;
+    let at = |i: i64| clamp_index(src, e, i);
+    // Two frames in the order of the media, as they follow each other there.
+    let follow = |i: i64| at(i) < at(i + stride);
+    if !follow(first) {
+        // The last frame of the media (or of a loop): the motion that led there goes on.
+        first -= stride;
+        if !follow(first) {
+            return None;
+        }
+    }
+    let part = |pos: f64| ((pos - first as f64) / stride as f64) as f32;
+    Some((at(first), at(first + stride), Exposure::new(part(from), part(to))))
+}
+
+/// The time from `local` to the instant where the source of the clip shows its next frame, or the
+/// one before (`forward`), never less than a frame of the project: from there, the picture has moved
+/// on whatever the frame rates and the speed.
+fn next_picture(c: &Ctx, e: &VideoEvent, local: Time, forward: bool) -> Time {
+    /// Slower than that, the source stands still.
+    const MOST_FRAMES: f64 = 32.0;
+    let sign = if forward { 1.0 } else { -1.0 };
+    let frame = c.project.settings.frame_rate.frame_duration();
+    let mut frames = 1.0;
+    if !c.project.is_adjustment(e.media) && !c.rt.is_still(e.media) {
+        let src = c.rt.video(e.media);
+        let run = |frames: f64| source_run(src.as_ref(), e, local + frame.scale(sign * frames)) - source_run(src.as_ref(), e, local);
+        // A hair more than a frame of the source, by successive proportions (its speed may change).
+        for _ in 0..4 {
+            let done = run(frames).abs();
+            if done < 1e-4 {
+                break;
+            }
+            frames = (frames * 1.0005 / done).clamp(1.0, MOST_FRAMES);
+        }
+    }
+    frame.scale(sign * frames)
+}
+
+/// The picture `now` of the clip blurred by its motion, around `t`, for `open` of the time from one
+/// frame to the next (the **Motion blur** effect): half before and half after, along the optical
+/// flow to the picture before and to the one after. At the ends of the clip, all along the only one.
+/// `plan`: the picture at another time of the project.
+fn exposed(c: &Ctx, e: &VideoEvent, t: Time, open: f32, plan: &dyn Fn(Time) -> Node) -> Option<Node> {
+    let frame = c.project.settings.frame_rate.frame_duration();
+    // The neighbor, and what half the opening is of the way to it.
+    let side = |forward: bool| {
+        let step = next_picture(c, e, t - e.start, forward);
+        let half = (0.5 * f64::from(open) * frame.seconds() / step.seconds().abs()) as f32;
+        let at = t + step;
+        (at >= e.start && at < e.end()).then_some((at, half))
+    };
+    let trail = |a: Time, b: Time, from: f32, to: f32| Node::Expose { a: plan(a).boxed(), b: plan(b).boxed(), exposure: Exposure::new(from, to), key: None, grade: None };
+    match (side(false), side(true)) {
+        (Some((before, k)), Some((after, l))) => Some(Node::Average(vec![trail(before, t, 1.0 - k, 1.0), trail(t, after, 0.0, l)])),
+        (None, Some((after, k))) => Some(trail(t, after, -k, k)),
+        (Some((before, k)), None) => Some(trail(before, t, 1.0 - k, 1.0 + k)),
+        (None, None) => None,
+    }
+}
+
 /// What identifies the optical flow between two neighboring frames: a fingerprint of both, and
 /// the size they are moved at (the preview at ½ reduces them first). Taken from their pixels, it
 /// cannot mix up two clips, two takes of a file or a file replaced since.
@@ -651,6 +777,18 @@ pub struct FlowKey {
 impl FlowKey {
     fn of(a: &Picture, b: &Picture, width: u32, height: u32) -> FlowKey {
         FlowKey { print: b.print(a.print(0xcbf2_9ce4_8422_2325)), width, height }
+    }
+
+    /// Told apart from others by these numbers too (FNV-1a).
+    fn with(self, numbers: impl IntoIterator<Item = u64>) -> FlowKey {
+        FlowKey { print: numbers.into_iter().fold(self.print, |print, n| (print ^ n).wrapping_mul(0x100_0000_01b3)), ..self }
+    }
+
+    /// The key of two pictures of `width × height` known only once they are made, from what the flow
+    /// is estimated on: both of them reduced.
+    pub fn seen(a: &Frame, b: &Frame, width: u32, height: u32) -> FlowKey {
+        let pixels = |f: &Frame| f.pixels().iter().map(|p| u64::from(p.r.to_bits()) << 32 ^ u64::from(p.g.to_bits()) << 16 ^ u64::from(p.b.to_bits())).collect::<Vec<_>>();
+        FlowKey { print: 0xcbf2_9ce4_8422_2325, width, height }.with(pixels(a)).with(pixels(b))
     }
 }
 
@@ -728,8 +866,8 @@ fn plan_event(c: &Ctx, e: &VideoEvent, t: Time) -> Node {
 const TIME_DEPTH: u32 = 2;
 
 /// The event at project time `t` with the first `n` effects of its chain: in the frame of the
-/// source while it has not reached the framed effects, placed in the output frame after (and
-/// always for the whole chain). An effect of time plans the event again at the instants it reads,
+/// source before those that work on the framed picture, placed in the output frame for the first of
+/// them and after (and always for the whole chain). An effect of time plans the event again at the instants it reads,
 /// up to itself (`depth`: how many effects of time asked for this one).
 fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
     let local = t - e.start;
@@ -748,7 +886,7 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
         };
         let (rect, fit) = (pc.rect_at(local, src, out), pc.fit());
         let trail = (pc.motion_blur > 0.0)
-            .then(|| c.gap.unwrap_or_else(|| s.frame_rate.frame_duration().scale(pc.motion_blur.min(1.0) as f64)))
+            .then(|| c.shutter.map_or_else(|| s.frame_rate.frame_duration().scale(pc.motion_blur.min(1.0) as f64), |s| s.gap))
             .and_then(|open| pc.trail(local, open, src, (c.width, c.height)));
         // Bars that do not show are not computed.
         let covers = |r: &CropRect| Placing::new(r, fit, s.width as f64, s.height as f64).covers(src);
@@ -804,6 +942,11 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
                         let others = frames.iter().map(|k| plan_upto(c, e, (t + step.scale(*k as f64)).max(e.start).min(last), i, depth + 1)).collect();
                         (Node::Repair { now: now.boxed(), others, repair }, true, false)
                     }
+                    Temporal::Expose { open } => match exposed(c, e, t, open, &|at| plan_upto(c, e, at, i, depth + 1)) {
+                        Some(result) => (result, false, false),
+                        // A clip of a single frame.
+                        None => continue,
+                    },
                 };
                 let mix = if weighted { 1.0 } else { mix.min(1.0) };
                 if mix >= 1.0 && mask.is_none() {
@@ -818,7 +961,8 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
             None => Node::Fx { input: node.boxed(), fx: fx.clone(), params: r.params.clone(), ctx, mix, mask },
         };
     }
-    if !placed && n >= e.fx.len() {
+    // The first framed effect may be one of time (motion blur): what it reads is placed too.
+    if !placed && n >= framed {
         node = place(node);
     }
     node
@@ -859,22 +1003,41 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
         let node = Node::from(picture);
         if done { node } else { Node::Downscale { input: node.boxed(), width: size.0, height: size.1 } }
     };
-    let mut node = match pick(src.as_ref(), e, local) {
+    // Two neighbors and the key of the flow between them: what they look like, and their places,
+    // since little may change from one to the next.
+    let pair = |i0: i64, i1: i64| {
+        let (a, b) = (read(i0), read(i1));
+        let key = FlowKey::of(&a, &b, size.0, size.1).with([i0 as u64, i1 as u64]);
+        (shrink(a), shrink(b), key)
+    };
+    // Motion blur: each neighbor stabilized on its own, the shutter sees what motion is left.
+    let blurred = trail(c, src.as_ref(), e, local).map(|(i0, i1, exposure)| {
+        let (mut a, mut b, mut key) = pair(i0, i1);
+        for (node, i) in [(&mut a, i0), (&mut b, i1)] {
+            if let Some(inverse) = e.stabilize.as_ref().and_then(|s| s.inverse_at(i as f64)) {
+                key = key.with([inverse.x, inverse.y, inverse.scale, inverse.angle].map(|v| u64::from(v.to_bits())));
+                let input = std::mem::replace(node, Node::Fill { width: 1, height: 1, color: Rgba::TRANSPARENT }).boxed();
+                *node = Node::Stabilize { input, inverse };
+            }
+        }
+        Node::Expose { a: a.boxed(), b: b.boxed(), exposure, key: Some(key), grade: None }
+    });
+    let unblurred = blurred.is_none();
+    let mut node = blurred.unwrap_or_else(|| match pick(src.as_ref(), e, local) {
         Pick::One(i) => shrink(read(i)),
         // Optical flow: both neighbors go into the graph and the frame between them is made on the
         // engine that renders (the GPU too).
         Pick::Two(i0, i1, w) if e.resample == Resample::OpticalFlow => {
-            let (a, b) = (read(i0), read(i1));
-            let key = FlowKey::of(&a, &b, size.0, size.1);
-            Node::Between { a: shrink(a).boxed(), b: shrink(b).boxed(), progress: w, key }
+            let (a, b, key) = pair(i0, i1);
+            Node::Between { a: a.boxed(), b: b.boxed(), progress: w, key }
         }
         // The mix of both neighbors, on that engine too (a crossfade without a plug-in).
         Pick::Two(i0, i1, w) => {
             let (a, b) = (shrink(read(i0)).boxed(), shrink(read(i1)).boxed());
             Node::Transition { a, b, fx: None, params: ParamValues::default(), progress: w, ctx: c.fx(local, k as f32) }
         }
-    };
-    if let Some(inverse) = stabilization(src.as_ref(), e, local) {
+    });
+    if let Some(inverse) = stabilization(src.as_ref(), e, local).filter(|_| unblurred) {
         node = Node::Stabilize { input: node.boxed(), inverse };
     }
     // Color grade. Without grading (or in "before" comparison), an HDR source is still
@@ -887,7 +1050,11 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
         None => None,
     };
     if let Some(op) = op {
-        node = graded(node, op, c.view(GradeSlot::Event(e.id)));
+        let view = c.view(GradeSlot::Event(e.id));
+        match &mut node {
+            Node::Expose { grade, .. } => *grade = op.changes(view).then(|| (Box::new(op), view)),
+            _ => node = graded(node, op, view),
+        }
     }
     (node, (sw, sh), k)
 }
@@ -908,6 +1075,16 @@ fn composited(e: &VideoEvent, mut node: Node, local: Time) -> Node {
 /// ([`rveg_video::fx::VideoFx::framed`]), the length of the chain if none does.
 pub fn framed_from(rt: &Runtime, chain: &[PluginRef]) -> usize {
     chain.iter().position(|r| r.enabled && rt.registry.video_fx(&r.plugin).is_some_and(|f| f.framed())).unwrap_or(chain.len())
+}
+
+/// Position (in source frames) reached at local time `local`, that a loop does not bring back.
+fn source_run(src: &dyn VideoSource, e: &VideoEvent, local: Time) -> f64 {
+    let secs = e.source_seconds(local);
+    let secs = match src.duration() {
+        Some(d) if !e.loop_media => secs.clamp(0.0, d.seconds()),
+        _ => secs,
+    };
+    secs * src.frame_rate().fps()
 }
 
 /// Fractional position (in source frames) reached at local time `local`.
@@ -1016,6 +1193,46 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
                 Err(()) => fa,
             }
         }
+        Node::Expose { a, b, exposure, key, grade } => {
+            let (mut fa, mut fb) = (run(*a), run(*b));
+            let (w, h) = fa.size();
+            let seen = if fb.size() == (w, h) {
+                let (fw, fh) = flow_size(w, h);
+                let small = || (fa.downscale(fw, fh), fb.downscale(fw, fh));
+                let flow = match key {
+                    Some(key) => cached_flow(key, || Ok::<_, ()>(small()).map(|(a, b)| Flow::between(&a, &b))),
+                    None => {
+                        let (a, b) = small();
+                        cached_flow(FlowKey::seen(&a, &b, w, h), || Ok(Flow::between(&a, &b)))
+                    }
+                };
+                flow.ok().map(|flow| (exposure.seen(&flow, w, h), flow))
+            } else {
+                None
+            };
+            let grade = |f: &mut Frame| {
+                if let Some((op, view)) = &grade {
+                    op.apply_with(f, *view);
+                }
+            };
+            match seen {
+                Some((Seen::Trail(taps), flow)) => {
+                    for f in [&mut fa, &mut fb] {
+                        grade(f);
+                        to_linear(f);
+                    }
+                    expose(&fa, &fb, &flow, exposure, taps)
+                }
+                Some((Seen::Second, _)) => {
+                    grade(&mut fb);
+                    fb
+                }
+                Some((Seen::First, _)) | None => {
+                    grade(&mut fa);
+                    fa
+                }
+            }
+        }
         Node::Gain { input, gain } => {
             let mut frame = run(*input);
             frame.map_in_place(|p| p.scale(gain));
@@ -1040,7 +1257,8 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
             let n = nodes.len().max(1) as f32;
             let mut acc: Option<Frame> = None;
             for node in nodes {
-                let sub = run(node);
+                let mut sub = run(node);
+                to_linear(&mut sub);
                 match &mut acc {
                     None => acc = Some(sub),
                     Some(a) => {
@@ -1052,6 +1270,7 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
             }
             let mut acc = acc.unwrap_or_else(|| Frame::new(2, 2));
             acc.map_in_place(|p| p.scale(1.0 / n));
+            to_display(&mut acc);
             acc
         }
     }
@@ -1664,7 +1883,7 @@ mod tests {
     #[test]
     fn pan_crop_and_motion_blur_render_in_parallel() {
         let mut settings = settings();
-        settings.motion_blur = Some(MotionBlur { samples: 4, shutter: 0.5 });
+        settings.motion_blur = Some(MotionBlur::new(0.5));
         let mut p = Project::new(settings);
         let clock = p.add_media("clock", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.clock", Default::default()), width: 64, height: 36 });
         let (tid, eid) = (p.new_id(), p.new_id());
@@ -1685,23 +1904,147 @@ mod tests {
         assert_eq!(frames[1], render_frame(&p, &rt, 10, Quality::FULL), "the parallel render is deterministic");
     }
 
+    /// A clip of the moving texture, and its mean difference with the exact picture of a shutter: the
+    /// texture averaged, as light, from `from` to `to` pixels, away from the edges.
+    fn drift_project() -> (Project, Runtime) {
+        let mut p = Project::new(ProjectSettings { width: 96, height: 54, ..settings() });
+        let m = p.add_media("drift", MediaSource::VideoGenerator { generator: PluginRef::new("test.drift", Default::default()), width: 96, height: 54 });
+        let mut reg = crate::Registry::builtin();
+        reg.video_generators.push(std::sync::Arc::new(DriftGen));
+        let mut rt = Runtime::new(std::sync::Arc::new(reg));
+        rt.sync(&p);
+        let id = p.new_id();
+        p.add_video_track("V1").add(VideoEvent::new(id, m, Time::ZERO, s(2.0)));
+        (p, rt)
+    }
+
+    fn off_shutter(f: &Frame, from: f32, to: f32) -> f32 {
+        let exact = |x: u32, y: u32| {
+            let light = (0..32).map(|k| drift_at(x, y, from + (to - from) * (k as f32 + 0.5) / 32.0).r.powf(2.4)).sum::<f32>() / 32.0;
+            light.powf(1.0 / 2.4)
+        };
+        let inside = || (6..48).flat_map(|y| (16..80).map(move |x| (x, y)));
+        inside().map(|(x, y)| (f.get(x, y).r - exact(x, y)).abs()).sum::<f32>() / inside().count() as f32
+    }
+
     #[test]
-    fn a_sped_up_clip_gets_a_subframe_for_each_source_frame() {
+    fn motion_blur_shows_on_any_video_as_a_camera_would() {
+        let (mut p, rt) = drift_project();
+        // The texture moves 2 px per frame of the source, at 30 frames per second as the project: one
+        // frame of the source for each. Moved faster by its speed.
+        let mut at = |speed: f64, resample: Resample, shutter: f32, frame: i64| {
+            p.settings.motion_blur = Some(MotionBlur::new(shutter));
+            let e = &mut p.video_tracks[0].events[0];
+            (e.velocity, e.resample) = ((speed != 1.0).then(|| Envelope::constant(speed)), resample);
+            render_frame(&p, &rt, frame, Quality::FULL)
+        };
+        for (speed, shutter) in [(1.0, 0.5), (1.0, 1.0), (4.0, 0.5), (4.0, 1.0)] {
+            for resample in [Resample::Nearest, Resample::Blend, Resample::OpticalFlow] {
+                let (made, start) = (at(speed, resample, shutter, 3), 6.0 * speed as f32);
+                let off = off_shutter(&made, start, start + 2.0 * speed as f32 * shutter);
+                assert!(off < 0.004, "{speed} {shutter} {resample:?}: {off}");
+                assert!(off_shutter(&made, start, start) > 2.0 * off, "it is blurred");
+            }
+        }
+        // Slowed down, whole frames keep their pace (frame 3 at 50 %: frame 1 of the source) and
+        // leave the trail of their speed; the flow gives the frame between.
+        let off = off_shutter(&at(0.5, Resample::Nearest, 1.0, 3), 2.0, 3.0);
+        assert!(off < 0.004, "whole frames in slow motion: {off}");
+        let off = off_shutter(&at(0.5, Resample::OpticalFlow, 1.0, 3), 3.0, 4.0);
+        assert!(off < 0.004, "slow motion along the flow: {off}");
+        // Frozen: sharp.
+        assert!(off_shutter(&at(0.0, Resample::Nearest, 1.0, 3), 0.0, 0.0) < 1e-4);
+        // In reverse from the first second (frame 30 of the source), and on the last frame of the
+        // media, which has none after it.
+        p.video_tracks[0].events[0].take_offset = s(1.0);
+        p.video_tracks[0].events[0].velocity = Some(Envelope::constant(-1.0));
+        let off = off_shutter(&render_frame(&p, &rt, 3, Quality::FULL), 54.0, 52.0);
+        assert!(off < 0.004, "in reverse: {off}");
+        p.video_tracks[0].events[0].take_offset = s(9.0);
+        p.video_tracks[0].events[0].velocity = None;
+        let off = off_shutter(&render_frame(&p, &rt, 29, Quality::FULL), 598.0, 600.0);
+        assert!(off < 0.004, "last frame: {off}");
+    }
+
+    #[test]
+    fn the_motion_blur_effect_opens_the_shutter_around_the_frame() {
+        let (mut p, rt) = drift_project();
+        let at = |p: &mut Project, strength: f32, speed: f64, frame: i64| {
+            let e = &mut p.video_tracks[0].events[0];
+            e.velocity = (speed != 1.0).then(|| Envelope::constant(speed));
+            e.fx = vec![PluginRef::new("rveg.motion_blur", values([("strength", strength.into())]))];
+            render_frame(p, &rt, frame, Quality::preview(1.0))
+        };
+        // Half before, half after; beyond a whole frame too.
+        for (strength, reach, close) in [(50.0, 0.5, 0.004), (100.0, 1.0, 0.004), (300.0, 3.0, 0.012)] {
+            let off = off_shutter(&at(&mut p, strength, 1.0, 5), 10.0 - reach, 10.0 + reach);
+            assert!(off < close, "{strength} %: {off}");
+        }
+        assert!(off_shutter(&at(&mut p, 0.0, 1.0, 5), 10.0, 10.0) < 1e-4, "nothing at 0 %");
+        // The first and the last frame of the clip, which have a neighbor on one side only.
+        assert!(off_shutter(&at(&mut p, 100.0, 1.0, 0), -1.0, 1.0) < 0.006);
+        assert!(off_shutter(&at(&mut p, 100.0, 1.0, 59), 117.0, 119.0) < 0.006);
+        // Each frame of the source shown three times (slowed down): the same trail on all of them,
+        // that of the speed they are played at.
+        for frame in [6, 7, 8] {
+            let off = off_shutter(&at(&mut p, 300.0, 1.0 / 3.0, frame), 3.0, 5.0);
+            assert!(off < 0.006, "frame {frame}: {off}");
+        }
+        // It blurs the picture as framed: the Pan/Crop stays, at any size of the output, and what
+        // moves on screen is what leaves a trail (twice as far at a zoom of 2).
+        let zoomed = |p: &mut Project, fx: bool| {
+            let e = &mut p.video_tracks[0].events[0];
+            e.pan_crop = Some(rveg_video::PanCrop::new(Envelope::constant(CropRect::full(96, 54).zoom(2.0))));
+            e.fx = if fx { vec![PluginRef::new("rveg.motion_blur", values([("strength", 100.0.into())]))] } else { Vec::new() };
+        };
+        for (q, size) in [(Quality::FULL, (96, 54)), (Quality::preview(0.5), (48, 27)), (Quality { scale: 0.25, ..Quality::FULL }, (24, 14))] {
+            p.video_tracks[0].events[0].velocity = None;
+            zoomed(&mut p, false);
+            let sharp = render_frame(&p, &rt, 5, q);
+            let sides = [render_frame(&p, &rt, 4, q), render_frame(&p, &rt, 6, q)];
+            zoomed(&mut p, true);
+            let soft = render_frame(&p, &rt, 5, q);
+            assert_eq!((soft.size(), sharp.size()), (size, size));
+            // Between the frame and its neighbors, as the sides of a trail, never another framing.
+            let far = |a: &Frame, b: &Frame| a.pixels().iter().zip(b.pixels()).map(|(a, b)| (a.r - b.r).abs()).sum::<f32>() / a.pixels().len() as f32;
+            let step = far(&sides[0], &sharp).max(far(&sides[1], &sharp));
+            assert!(far(&soft, &sharp) < step, "{size:?}: {} for {step}", far(&soft, &sharp));
+        }
+        p.video_tracks[0].events[0].pan_crop = None;
+        p.video_tracks[0].events[0].velocity = Some(Envelope::constant(1.0 / 3.0));
+        // Its mix, as for any effect.
+        p.video_tracks[0].events[0].fx[0].params.insert("mix".into(), 0.0.into());
+        assert!(off_shutter(&render_frame(&p, &rt, 6, Quality::preview(1.0)), 4.0, 4.0) < 1e-4);
+    }
+
+    #[test]
+    fn the_shutter_takes_as_many_instants_as_what_moves_needs() {
         let mut p = Project::new(settings());
         let clock = p.add_media("clock", MediaSource::VideoGenerator { generator: PluginRef::new("rveg.gen.clock", Default::default()), width: 64, height: 36 });
-        let id = p.new_id();
-        p.add_video_track("V").add(VideoEvent::new(id, clock, Time::ZERO, s(2.0)));
+        let (one, two) = (p.new_id(), p.new_id());
+        p.add_video_track("V").add(VideoEvent::new(one, clock, Time::ZERO, s(2.0)));
         let rt = Runtime::for_project(&p);
-        let fps = rt.video_format(clock).unwrap().2.fps();
-        assert_eq!(fps, 240.0);
+        assert_eq!(rt.video_format(clock).unwrap().2.fps(), 240.0);
         let open = p.settings.frame_rate.frame_duration().scale(0.5);
+        let count = |p: &Project, t: f64| instants(p, &rt, s(t), open, (32, 18));
+        // 1/60 s at 240 images per second: 4 at normal speed, 16 at 400 %, 40 at 1000 %.
         let mut at = |speed: f64| {
             p.video_tracks[0].events[0].velocity = Some(Envelope::constant(speed));
-            subframes(&p, &rt, s(1.0), open, 6)
+            count(&p, 1.0)
         };
-        // 1/60 s at 240 images per second: 4 at normal speed, 16 at 400 %, 40 at 1000 %.
-        assert_eq!([at(0.2), at(1.0), at(-1.0)], [6, 6, 6]);
-        assert_eq!([at(4.0), at(10.0)], [16, 24], "one each, up to four times the setting");
+        assert_eq!([at(0.2), at(1.0), at(-1.0), at(4.0), at(10.0)], [1, 4, 4, 16, 16]);
+        // An effect counts when it moves something: a camera shake, not a blur.
+        at(0.0);
+        p.video_tracks[0].events[0].fx.push(PluginRef::new("rveg.gaussian_blur", Default::default()));
+        assert_eq!(count(&p, 1.0), 1);
+        p.video_tracks[0].events[0].fx.push(PluginRef::new("rveg.shake", Default::default()));
+        assert_eq!(count(&p, 1.0), INSTANTS);
+        p.video_tracks[0].events[0].fx.clear();
+        // A transition, where the two clips overlap; a crossfade moves nothing.
+        p.video_tracks[0].add(VideoEvent::new(two, clock, s(1.5), s(2.0)).with_velocity(Envelope::constant(0.0)));
+        assert_eq!(count(&p, 1.7), 1);
+        p.video_tracks[0].events[1].transition = Some(PluginRef::new("rveg.push", Default::default()));
+        assert_eq!([count(&p, 1.0), count(&p, 1.7)], [1, INSTANTS]);
     }
 
     #[test]
