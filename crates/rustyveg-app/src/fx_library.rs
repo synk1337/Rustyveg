@@ -993,7 +993,7 @@ fn tiles(ui: &mut egui::Ui, st: &mut State, target: Target, now: f64) {
     }
 
     // The hovered tile: shown in the preview once hovered a moment.
-    let frame = ui.ctx().cumulative_frame_nr();
+    let frame = crate::windows::frame(ui.ctx());
     match (hovered, &lib.hover) {
         (Some((key, pick)), Some((k, since))) if *k == key => {
             if now - since >= AUDITION_DELAY {
@@ -1264,7 +1264,7 @@ pub fn generated_clip(st: &mut State, pick: &Pick, track: usize, at: Time) {
 
 /// Over the preview `img`, while a tile is auditioned: its name, and where it would go.
 pub fn audition_overlay(ui: &mut egui::Ui, st: &State, img: Rect) {
-    let frame = ui.ctx().cumulative_frame_nr();
+    let frame = crate::windows::frame(ui.ctx());
     let Some((_, _, pick)) = audition(st, frame) else { return };
     theme::caption(ui, img, &tr!("Preview of “{name}” · double-click the tile to apply it", name = pick.name), theme::MARK);
 }

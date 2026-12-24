@@ -1607,7 +1607,7 @@ shades, text sizes or spacing.
 - **`theme`** holds the colors (each named after its role: panel, field, line, chosen, cursor,
   marker…), the text sizes, and the pieces themselves: title of what is edited, folding sections,
   rows of a name and its setting, search field, choices side by side, icon buttons, keyframe
-  buttons, headers of the floating windows, main button of a window. One color for one meaning: blue
+  buttons, headers of the dialogs, main button of a window. One color for one meaning: blue
   is what is chosen, orange the cursor, yellow the markers and the fades, green the sound.
 - **`icons`** draws the icons in code, on a 24 × 24 grid with strokes of one width, and turns them
   into a small TrueType font at start-up. An icon is a character: it goes wherever text goes, in the
@@ -2108,10 +2108,33 @@ region changes; a changed region marks the project as modified, as do the in and
 media, § 4.7;
 `rustyveg-render --export film.mp4 --region` exports the saved region). Video clips carry their
 Pan/Crop and FX icons, audio clips their FX icon; track headers carry M (mute), S (solo) and FX. All panels are dockable tabs
-(`dock` module, no dependency: left / right columns of stacked groups, floating windows, drag a tab
-to move it, layout saved in `%APPDATA%\Rustyveg\disposition.txt`). By default, all tabs are docked,
-arranged by use ("Sources | clip settings"): on the left, what you drag onto the timeline, media and
-effects visible together; on the right, everything that adjusts the selected clip, then the mixer
+(`dock` module, no dependency: left / right columns of stacked groups, windows of their own, drag a
+tab to move it, layout saved in `%APPDATA%\Rustyveg\disposition.txt`).
+
+**A panel can leave for a window of its own**, on another screen if need be: its tab is dropped out
+of the editor, or the arrow at the end of the tabs is clicked; the menu of a tab also makes it fill
+another screen in one click. Such a window is a column of groups like those of the editor, so several
+panels can share it. It stays above the main window and goes down with it; the arrow of its tabs puts
+a panel back between its neighbors. A window comes back where it was at the next launch, and so does
+that of a panel closed then asked for again, filling the screen if it did, or over the middle of the
+editor if its screen is gone. The preview and the timeline stay in the main window.
+
+`egui` draws these windows within the frame of the main one ("immediate viewports"), and gives each
+its own mouse and keyboard. The `windows` module makes them one editor again:
+
+- a key typed in any window goes through the shortcuts of the main one at its next frame; what they
+  leave goes back to the window it was typed in. While typing in a field, only the shortcuts that work
+  everywhere are taken;
+- what is dragged from a panel is dropped on the timeline of the main window: the window it leaves
+  from keeps the mouse, its place is passed on through the pixels of the desktop;
+- a button held in any window is a gesture in progress: one step of the history, no autosave;
+- the places are asked of Windows and given back in pixels (the screens may have different scales):
+  each window is made out of sight, put in its place, then shown. The main one is its owner, and it
+  answers `WM_SHOWWINDOW` itself: Windows would make a window that filled the screen small again after
+  the editor was minimized. Elsewhere, the system is asked to place them.
+
+By default, all tabs are docked, arranged by use ("Sources | clip settings"): on the left, what you
+drag onto the timeline, media and effects visible together; on the right, everything that adjusts the selected clip, then the mixer
 and the scopes. Four other ready-made layouts (Window menu, Alt+D then 1 to 5); the column width
 follows the window's width. A panel shortcut (Alt+Enter, Alt+3…) brings the tab to the front, then
 gives the spot back to the previous one without taking it out of its group. Track envelopes (volume,

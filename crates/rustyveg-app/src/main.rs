@@ -71,6 +71,7 @@ mod vertical_ui;
 mod user_file;
 mod waves;
 mod window_overlay;
+mod windows;
 
 use eframe::egui;
 

@@ -954,6 +954,10 @@ msgstr ""
 msgid "Back and forth"
 msgstr ""
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Back in its place"
+msgstr ""
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Back to a cut, in the middle of the crossfade"
 msgstr ""
@@ -2962,10 +2966,6 @@ msgid "Dithering amount"
 msgstr ""
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Dock"
-msgstr ""
-
-#: crates/rustyveg-app/src/dock.rs
 msgid "Dock left"
 msgstr ""
 
@@ -3147,10 +3147,6 @@ msgstr ""
 msgid "Drag media here, from “Project media” or File Explorer"
 msgstr ""
 
-#: crates/rustyveg-app/src/dock.rs
-msgid "Drag onto a column (or an edge of the preview) to dock this panel; click: options"
-msgstr ""
-
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Drag the camera of the player, or its edges, to where it is in the picture"
 msgstr ""
@@ -3160,7 +3156,7 @@ msgid "Drag them together, split them (S), group them (G) or delete them (Delete
 msgstr ""
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Drag to move elsewhere · right-click: options"
+msgid "Drag to move elsewhere, even onto another screen · right-click: options"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
@@ -4199,10 +4195,6 @@ msgstr ""
 msgid "Floating in 3D"
 msgstr ""
 
-#: crates/rustyveg-app/src/dock.rs
-msgid "Floating window"
-msgstr ""
-
 #: crates/rveg-video/src/fx.rs
 msgid "Fly away"
 msgstr ""
@@ -4417,6 +4409,22 @@ msgstr ""
 
 #: crates/rveg-video/src/fx.rs
 msgid "Frosted glass panel"
+msgstr ""
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the left screen"
+msgstr ""
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the right screen"
+msgstr ""
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the screen above"
+msgstr ""
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the screen below"
 msgstr ""
 
 #: crates/rveg-audio/src/effects.rs
@@ -5222,6 +5230,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "In a copy of the project"
+msgstr ""
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "In a window of its own"
 msgstr ""
 
 #: crates/rustyveg-app/src/dock.rs
@@ -7761,7 +7773,7 @@ msgid ""
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Panels: drag a tab by its title to put it elsewhere or detach it; “Window” menu to reopen them"
+msgid "Panels: drag a tab by its title to put it elsewhere, or out of the window, onto another screen; “Window” menu to reopen them"
 msgstr ""
 
 #: crates/rveg-video/src/artistic.rs
@@ -8432,6 +8444,14 @@ msgstr ""
 msgid "Put the cursor where the clip shows the object"
 msgstr ""
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Put this panel back in its place in the main window"
+msgstr ""
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Put this panel in a window of its own, for another screen for example"
+msgstr ""
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Puts the cursor where the object is next lost: the cross can be dragged back onto it"
 msgstr ""
@@ -8841,7 +8861,7 @@ msgid "Release notes on GitHub"
 msgstr ""
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Release: floating window"
+msgid "Release: a window of its own"
 msgstr ""
 
 #: crates/rustyveg-app/src/update.rs
@@ -13472,6 +13492,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "the arrow at the end of the tabs does the same for the one in front, and puts it back"
 msgstr ""
 
 #: crates/rustyveg-app/src/export_ui.rs

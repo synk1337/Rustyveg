@@ -609,6 +609,8 @@ pub struct App {
     autosaves: Autosaves,
     pending: Option<Pending>,
     allow_close: bool,
+    /// The title the window was given.
+    title: String,
     /// What was to close the editor while there are exports: asked about.
     leaving: Option<Pending>,
     fit: bool,
@@ -671,11 +673,13 @@ struct Capture {
     /// Simulated inputs (`RUSTYVEG_SCRIPT`), one step per frame.
     script: std::collections::VecDeque<String>,
     modifiers: Modifiers,
-    shot: Option<PathBuf>,
+    shot: Option<(egui::ViewportId, PathBuf)>,
     path: PathBuf,
     frames: u32,
     min_frames: u32,
     requested: bool,
+    /// The other windows were taken.
+    others: bool,
     /// Files "dragged from Explorer" (`hoverfile`), and the mouse position.
     files: Vec<PathBuf>,
     file_pos: Option<egui::Pos2>,
@@ -714,6 +718,11 @@ impl App {
             crate::crash::note("Display", format!("{} ({:?}, driver {} {})", i.name, i.backend, i.driver, i.driver_info));
         }
         crate::theme::apply(&cc.egui_ctx);
+        // The bench of the interface stays within one window.
+        cc.egui_ctx.set_embed_viewports(crate::robot::is_on());
+        if std::env::var_os("RUSTYVEG_CAPTURE").is_some() {
+            cc.egui_ctx.add_plugin(crate::windows::Acted::default());
+        }
         let empty = || Document::new(Project::new(Default::default()));
         let (doc, status) = match path {
             Some(p) => match Document::open(&p) {
@@ -768,6 +777,7 @@ impl App {
             autosaves,
             pending: None,
             allow_close: false,
+            title: String::new(),
             leaving: None,
             fit: true,
             loop_playback: false,
@@ -791,7 +801,7 @@ impl App {
                 path: p.into(),
                 frames: 0,
                 min_frames: 20,
-                requested: false,
+                requested: false, others: false,
                 files: Vec::new(),
                 file_pos: None,
             }),
@@ -1004,6 +1014,8 @@ impl App {
                         });
                     }
                 }
+                // window:pancrop, a panel in a window of its own; window:pancrop,1, on the first of the other screens.
+                "window" => self.dock.auto(v, ctx),
                 "layout" => self.dock.apply(crate::dock::Preset::ALL[n.min(crate::dock::Preset::ALL.len() - 1)]),
                 "still" => self.st.gallery_requests.push(GalleryRequest::Capture),
                 "refimg" => self.gallery.import(PathBuf::from(v), &self.st, ctx),
@@ -1867,8 +1879,7 @@ impl App {
                 ui.checkbox(&mut self.st.zebra, tr!("Zebras (clipped highlights)"));
             });
             ui.menu_button(i18n::trc("menu", "Window"), |ui| {
-                let screen = ui.ctx().viewport_rect();
-                self.dock.windows_menu(ui, screen);
+                self.dock.windows_menu(ui);
             });
             ui.menu_button(i18n::trc("menu", "Help"), |ui| {
                 if item(ui, tr!("Keyboard and mouse shortcuts"), Cmd::Help) {
@@ -2332,29 +2343,13 @@ impl App {
     }
 }
 
-impl eframe::App for App {
-    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+impl App {
+    /// Automated checks: the gestures of the script, or of the robot, instead of the mouse's.
+    fn act(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         let Some(c) = &mut self.capture else { return };
         // Only the script's gestures count: the real mouse (and keyboard) of whoever is using the
         // PC during the check must not move the simulated pointer.
-        raw.events.retain(|e| {
-            !matches!(
-                e,
-                egui::Event::PointerMoved(_)
-                    | egui::Event::MouseMoved(_)
-                    | egui::Event::PointerButton { .. }
-                    | egui::Event::PointerGone
-                    | egui::Event::MouseWheel { .. }
-                    | egui::Event::Key { .. }
-                    | egui::Event::Text(_)
-                    | egui::Event::ModifiersChanged(_)
-                    | egui::Event::Copy
-                    | egui::Event::Cut
-                    | egui::Event::Paste(_)
-                    | egui::Event::Zoom(_)
-                    | egui::Event::Touch { .. }
-            )
-        });
+        raw.events.retain(|e| !crate::windows::by_hand(e));
         if let Some(mut robot) = self.robot.take() {
             if let Some(wish) = robot.play(ctx, raw, &self.st.doc.project) {
                 self.grant(wish, ctx);
@@ -2368,6 +2363,13 @@ impl eframe::App for App {
             return;
         }
         let Some(step) = c.script.pop_front() else { return };
+        // `1:move X Y`: in the first of the other windows.
+        let (window, step) = match step.split_once(':').and_then(|(n, s)| Some((n.parse::<usize>().ok()?, s))) {
+            Some((n, s)) => (n, s.to_owned()),
+            None => (0, step),
+        };
+        let there = window.checked_sub(1).and_then(|k| self.dock.viewports().get(k).copied()).unwrap_or(egui::ViewportId::ROOT);
+        let already = raw.events.len();
         let w: Vec<&str> = step.split_whitespace().collect();
         let num = |i: usize| w.get(i).and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.0);
         let pos = egui::pos2(num(1), num(2));
@@ -2392,7 +2394,7 @@ impl eframe::App for App {
                 }
                 steps.push(format!("up {x1} {y1}"));
                 for s in steps.into_iter().rev() {
-                    c.script.push_front(s);
+                    c.script.push_front(format!("{window}:{s}"));
                 }
             }
             Some("mods") => {
@@ -2432,7 +2434,7 @@ impl eframe::App for App {
                 self.st.cursor = Time::from_seconds(f64::from(num(1)));
                 self.st.cursor_moved = true;
             }
-            Some("shot") => c.shot = w.get(1).map(PathBuf::from),
+            Some("shot") => c.shot = w.get(1).map(|p| (there, PathBuf::from(p))),
             Some("crash") => panic!("crash asked by the script"),
             // hoverfile X Y PATH…: files from Explorer hover over the window at X Y;
             // dropfile: they are dropped there.
@@ -2447,11 +2449,22 @@ impl eframe::App for App {
             }
             _ => {}
         }
+        if there != egui::ViewportId::ROOT {
+            crate::windows::Acted::add(ctx, there, raw.events.split_off(already));
+        }
+    }
+}
+
+impl eframe::App for App {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        self.act(ctx, raw);
+        self.dock.deliver(ctx, raw);
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let _frame_done = crate::crash::frame();
         let ctx = ui.ctx().clone();
+        self.dock.relay.begin(&ctx);
 
         // Window closing: ask whether to save, and about the exports that are not finished.
         if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && (self.st.doc.is_dirty() || self.export.is_running()) {
@@ -2472,7 +2485,8 @@ impl eframe::App for App {
         if let Some(paths) = self.st.import.take() {
             self.import_files(paths, &ctx, None);
         }
-        if self.pending.is_none() && self.leaving.is_none() && self.match_offer.is_none() && !self.autosaves.asking() {
+        let asking = self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
+        if !asking {
             if self.viewer.keys(&ctx, &mut self.st) {
                 // Its J, K and L are not the project's.
                 self.slow_shuttle = false;
@@ -2576,7 +2590,14 @@ impl eframe::App for App {
         {
             let mut panels = Panels { st: &mut self.st, pancrop: &mut self.pancrop, mixer: &mut self.mixer, color: &mut self.color, scopes: &mut self.scopes, gallery: &mut self.gallery, preview: &self.preview };
             let mut show = |ui: &mut egui::Ui, tab: Tab| panels.show(ui, tab);
-            self.dock.floating_windows(&ctx, &mut show);
+            self.dock.show_windows(&ctx, crate::windows::Handle::of(frame), asking, &mut show);
+        }
+        for cmd in std::mem::take(&mut self.dock.asked) {
+            self.run_cmd(cmd, &ctx);
+        }
+        let files = std::mem::take(&mut self.dock.files);
+        if !files.is_empty() {
+            self.import_files(files, &ctx, None);
         }
         self.listen(&ctx);
         // Playback asked by a panel (preview of a transition).
@@ -2588,19 +2609,19 @@ impl eframe::App for App {
             self.start_play(self.st.cursor, 1.0);
         }
         // Panels requested during the frame (clip icons, Ctrl+K…), drop of a dragged tab.
-        let screen = ctx.viewport_rect();
         for (tab, toggle) in std::mem::take(&mut self.st.tab_requests) {
             if toggle {
-                self.dock.toggle_tab(tab, screen);
+                self.dock.toggle_tab(tab);
             } else {
-                self.dock.show_tab(tab, screen);
+                self.dock.show_tab(tab);
             }
             ctx.request_repaint();
         }
         self.dock.finish(&ctx);
 
         // End of gesture: record the live change in the history.
-        let idle = ctx.input(|i| !i.pointer.any_down()) && !ctx.egui_wants_keyboard_input();
+        let held = crate::windows::any_down(&ctx);
+        let idle = !held && !ctx.egui_wants_keyboard_input() && !self.dock.typing;
         if idle {
             if let Some(label) = self.st.live_label.take() {
                 self.st.doc.checkpoint(label);
@@ -2609,7 +2630,7 @@ impl eframe::App for App {
         }
         self.cursor_preview();
         self.clean_selection();
-        self.dock.save_if_changed(idle);
+        self.dock.save_if_changed(&ctx, idle);
 
         self.st.speech.poll(&mut self.st.doc, &ctx);
         crate::text_ui::poll(&mut self.st);
@@ -2661,8 +2682,8 @@ impl eframe::App for App {
             _ => None,
         };
         // A blend mode hovered in a menu: the preview shows it.
-        let blend = crate::compositing_ui::hovered(&self.st, ctx.cumulative_frame_nr());
-        let audition = crate::fx_library::audition(&self.st, ctx.cumulative_frame_nr());
+        let blend = crate::compositing_ui::hovered(&self.st, crate::windows::frame(&ctx));
+        let audition = crate::fx_library::audition(&self.st, crate::windows::frame(&ctx));
         // An animation auditioned: the preview plays it again and again.
         let looped = match (&entering, &blend, &audition) {
             (None, None, Some((_, target, pick))) if !self.playback.is_playing() => crate::fx_library::audition_time(&self.st, target, pick, ctx.input(|i| i.time)),
@@ -2742,9 +2763,15 @@ impl eframe::App for App {
 
         // Region and cursor leave with the project; a changed region marks it "modified".
         self.st.doc.view = self.view();
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("{} — Rustyveg", self.st.doc.title())));
+        // Only when it changes: any command to a window draws it once more, and the interface would never
+        // be at rest.
+        let title = format!("{} — Rustyveg", self.st.doc.title());
+        if title != self.title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            self.title = title;
+        }
         let (project, minutes) = (self.project_arc(), self.updater.prefs().copy_minutes);
-        if let Some(e) = self.autosaves.tick(&ctx, &self.st.doc, || project, ctx.input(|i| i.pointer.any_down()), minutes) {
+        if let Some(e) = self.autosaves.tick(&ctx, &self.st.doc, || project, held, minutes) {
             self.st.status = tr!("Autosave failed: {error}", error = e);
         }
 
@@ -2766,6 +2793,7 @@ impl Drop for App {
     /// The editor closes, or a panic is unwinding: what was not saved stays for the next start.
     fn drop(&mut self) {
         let unsaved = self.st.doc.is_dirty() && !self.allow_close;
+        self.dock.save();
         let (autosaves, doc) = (&mut self.autosaves, &self.st.doc);
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| autosaves.end(doc, unsaved)));
     }
@@ -2886,7 +2914,10 @@ const MOUSE_HELP: &[&[&str]] = &[
     ],
     &[n_("Gallery: “Import image…” for a reference; double-click = compare it in the preview; Match")],
     &[n_("Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)")],
-    &[n_("Panels: drag a tab by its title to put it elsewhere or detach it; “Window” menu to reopen them")],
+    &[
+        n_("Panels: drag a tab by its title to put it elsewhere, or out of the window, onto another screen; “Window” menu to reopen them"),
+        n_("the arrow at the end of the tabs does the same for the one in front, and puts it back"),
+    ],
     &[n_("Mixer: faders in dB (double-click: 0 dB; Ctrl: fine adjustment), meters, clipping indicator (click: reset)")],
     &[n_("Render engine (below the preview, next to the quality): GPU = graphics card, CPU = processor; same image, choice remembered")],
     &[
@@ -2922,8 +2953,8 @@ impl App {
         if self.robot.is_some() {
             return;
         }
-        if let Some(path) = c.shot.take() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| save_png(&path, &img))));
+        if let Some((window, path)) = c.shot.take() {
+            ctx.send_viewport_cmd_to(window, egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| save_png(&path, &img))));
         }
         if !c.script.is_empty() {
             return;
@@ -2939,6 +2970,18 @@ impl App {
         }
         if c.requested || c.frames < c.min_frames || (!self.preview.is_ready(frame) && c.frames < 600) || self.export.is_running() {
             return;
+        }
+        // The other windows first: NAME-1.png and the like.
+        if !std::mem::replace(&mut c.others, true) {
+            let stem = c.path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            for (k, window) in self.dock.viewports().into_iter().enumerate() {
+                let path = c.path.with_file_name(format!("{stem}-{}.png", k + 1));
+                ctx.send_viewport_cmd_to(window, egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| save_png(&path, &img))));
+                c.frames = c.min_frames.saturating_sub(8);
+            }
+            if c.frames < c.min_frames {
+                return;
+            }
         }
         c.requested = true;
         self.allow_close = true;

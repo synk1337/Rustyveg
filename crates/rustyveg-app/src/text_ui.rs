@@ -172,7 +172,7 @@ impl TextPanel {
 
     /// Whether the keys are for the text: some of it is chosen, and it is in view.
     fn holds(&self, ctx: &egui::Context) -> bool {
-        self.chosen.is_some() && self.frame + 1 >= ctx.cumulative_frame_nr()
+        self.chosen.is_some() && self.frame + 1 >= crate::windows::frame(ctx)
     }
 
     /// The sentence around a piece.
@@ -359,7 +359,7 @@ pub fn poll(st: &mut State) {
 /// In the bar at the bottom of the editor, while the panel is out of sight.
 pub fn progress(ui: &mut egui::Ui, st: &mut State) {
     let Some((For::Transcript, share)) = st.speech.progress() else { return };
-    if st.text.frame + 1 >= ui.ctx().cumulative_frame_nr() {
+    if st.text.frame + 1 >= crate::windows::frame(ui.ctx()) {
         return;
     }
     let text = tr!("Transcript: {percent}%", percent = format!("{:.0}", share * 100.0));
@@ -399,7 +399,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
     panel.load();
     st.speech.load();
     panel.show(ui, st);
-    panel.frame = ui.ctx().cumulative_frame_nr();
+    panel.frame = crate::windows::frame(ui.ctx());
     st.text = panel;
 }
 
@@ -408,7 +408,7 @@ impl TextPanel {
         // Something else is clicked: the keys are for it again.
         let clicked = ui.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten());
         let elsewhere = clicked.is_some_and(|p| !ui.max_rect().expand(theme::MARGIN).contains(p) && ui.ctx().layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background));
-        if elsewhere || (self.chosen.is_some() && ui.input(|i| i.key_pressed(Key::Escape))) {
+        if elsewhere || crate::windows::pressed_in_another(ui.ctx()) || (self.chosen.is_some() && ui.input(|i| i.key_pressed(Key::Escape))) {
             self.chosen = None;
         }
         self.refresh(st);

@@ -248,7 +248,7 @@ impl Points {
     }
 
     fn shown(&self, ctx: &egui::Context) -> bool {
-        !self.chosen.is_empty() && self.seen + 1 >= ctx.cumulative_frame_nr()
+        !self.chosen.is_empty() && self.seen + 1 >= crate::windows::frame(ctx)
     }
 
     /// The Delete key: takes the chosen points away, if the preview shows some.
@@ -471,7 +471,7 @@ pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Windo
     let sel = *sel_io;
     let painter = ui.painter_at(area);
     let free = sel.and_then(|i| windows.get(i)).filter(|w| w.kind == WindowKind::Polygon).map(|w| w.path.value_at(t).len());
-    points.focus(of.with(sel), free.unwrap_or(0), ui.ctx().cumulative_frame_nr());
+    points.focus(of.with(sel), free.unwrap_or(0), crate::windows::frame(ui.ctx()));
 
     // Path of the chosen window, if it is tracked.
     if let Some(w) = sel.and_then(|i| windows.get(i))
@@ -587,7 +587,7 @@ pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Windo
         }
     }
     // A click elsewhere (a clip…): the Delete key is no longer for the points.
-    let elsewhere = ui.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !area.contains(p)));
+    let elsewhere = ui.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !area.contains(p))) || crate::windows::pressed_in_another(ui.ctx());
     if elsewhere && !egui::Popup::is_any_open(ui.ctx()) {
         points.chosen.clear();
     }

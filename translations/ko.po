@@ -980,6 +980,10 @@ msgstr "BPM"
 msgid "Back and forth"
 msgstr "왕복"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Back in its place"
+msgstr "제자리로 되돌리기"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Back to a cut, in the middle of the crossfade"
 msgstr "크로스페이드 가운데에서 다시 컷으로"
@@ -2989,10 +2993,6 @@ msgid "Dithering amount"
 msgstr "디더링 강도"
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Dock"
-msgstr "도킹"
-
-#: crates/rustyveg-app/src/dock.rs
 msgid "Dock left"
 msgstr "왼쪽에 도킹"
 
@@ -3173,10 +3173,6 @@ msgstr "컷 지점, 겹친 부분 또는 비디오 클립의 빈 끝으로 드�
 msgid "Drag media here, from “Project media” or File Explorer"
 msgstr "“프로젝트 미디어” 또는 파일 탐색기에서 미디어를 여기로 드래그하세요"
 
-#: crates/rustyveg-app/src/dock.rs
-msgid "Drag onto a column (or an edge of the preview) to dock this panel; click: options"
-msgstr "열(또는 미리 보기 가장자리)로 드래그하면 이 패널이 도킹됩니다. 클릭: 옵션"
-
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Drag the camera of the player, or its edges, to where it is in the picture"
 msgstr "플레이어 카메라나 그 가장자리를 화면 속 위치로 드래그"
@@ -3186,8 +3182,8 @@ msgid "Drag them together, split them (S), group them (G) or delete them (Delete
 msgstr "함께 드래그하거나, 분할(S), 그룹화(G), 삭제(Delete)할 수 있습니다."
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Drag to move elsewhere · right-click: options"
-msgstr "드래그하여 다른 곳으로 이동 · 우클릭: 옵션"
+msgid "Drag to move elsewhere, even onto another screen · right-click: options"
+msgstr "드래그하여 다른 곳이나 다른 화면으로 이동 · 우클릭: 옵션"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Drag toward an edge of the timeline: it scrolls (faster the further you go)"
@@ -4226,10 +4222,6 @@ msgstr "떠다니는 먼지"
 msgid "Floating in 3D"
 msgstr "3D 떠다니기"
 
-#: crates/rustyveg-app/src/dock.rs
-msgid "Floating window"
-msgstr "플로팅 창"
-
 #: crates/rveg-video/src/fx.rs
 msgid "Fly away"
 msgstr "날아가기"
@@ -4443,6 +4435,22 @@ msgstr "젖빛 유리"
 #: crates/rveg-video/src/fx.rs
 msgid "Frosted glass panel"
 msgstr "젖빛 유리 패널"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the left screen"
+msgstr "왼쪽 화면에 최대 크기로"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the right screen"
+msgstr "오른쪽 화면에 최대 크기로"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the screen above"
+msgstr "위쪽 화면에 최대 크기로"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the screen below"
+msgstr "아래쪽 화면에 최대 크기로"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Fuzz"
@@ -5248,6 +5256,10 @@ msgstr "가져오기…"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "In a copy of the project"
 msgstr "프로젝트 사본에 만들기"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "In a window of its own"
+msgstr "별도 창으로"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "In its own group (below)"
@@ -7776,8 +7788,8 @@ msgstr ""
 "줄어드는 쪽의 소리는 체감 음량을 유지한 채 반대쪽으로 합쳐집니다"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Panels: drag a tab by its title to put it elsewhere or detach it; “Window” menu to reopen them"
-msgstr "패널: 탭 제목을 드래그하여 다른 곳으로 옮기거나 분리합니다. 다시 열려면 “창” 메뉴"
+msgid "Panels: drag a tab by its title to put it elsewhere, or out of the window, onto another screen; “Window” menu to reopen them"
+msgstr "패널: 탭 제목을 드래그하여 다른 곳이나 창 밖, 다른 화면으로 옮깁니다. 다시 열려면 “창” 메뉴"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Paper color"
@@ -8445,6 +8457,14 @@ msgstr "먼저 커서를 클립 위에 놓으세요. 램프가 그 자리에 들
 msgid "Put the cursor where the clip shows the object"
 msgstr "클립에 대상이 보이는 곳에 커서를 두세요"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Put this panel back in its place in the main window"
+msgstr "이 패널을 기본 창의 제자리로 되돌리기"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Put this panel in a window of its own, for another screen for example"
+msgstr "이 패널을 별도 창으로 (예: 다른 화면용)"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Puts the cursor where the object is next lost: the cross can be dragged back onto it"
 msgstr "다음으로 대상을 놓치는 곳으로 커서를 옮깁니다. 그곳에서 십자를 다시 대상 위로 끌 수 있습니다"
@@ -8850,8 +8870,8 @@ msgid "Release notes on GitHub"
 msgstr "GitHub의 릴리스 노트"
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Release: floating window"
-msgstr "놓기: 플로팅 창"
+msgid "Release: a window of its own"
+msgstr "놓기: 별도 창"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Releases page"
@@ -13486,6 +13506,10 @@ msgstr "임시 오디오 파일: {error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "임시 폴더: {error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "the arrow at the end of the tabs does the same for the one in front, and puts it back"
+msgstr "탭 끝의 화살표도 앞쪽 탭에 같은 작업을 하고 제자리로 되돌립니다"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "the best that fits in the size below"

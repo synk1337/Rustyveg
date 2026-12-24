@@ -990,6 +990,10 @@ msgstr "BPM"
 msgid "Back and forth"
 msgstr "往返"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Back in its place"
+msgstr "放回原位"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Back to a cut, in the middle of the crossfade"
 msgstr "恢复为硬切，位于交叉淡化的中点"
@@ -2999,10 +3003,6 @@ msgid "Dithering amount"
 msgstr "抖动强度"
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Dock"
-msgstr "停靠"
-
-#: crates/rustyveg-app/src/dock.rs
 msgid "Dock left"
 msgstr "停靠到左侧"
 
@@ -3183,10 +3183,6 @@ msgstr "拖到剪切点、重叠处或视频片段的空闲端 · 双击：应�
 msgid "Drag media here, from “Project media” or File Explorer"
 msgstr "将媒体从“项目媒体”或文件资源管理器拖到此处"
 
-#: crates/rustyveg-app/src/dock.rs
-msgid "Drag onto a column (or an edge of the preview) to dock this panel; click: options"
-msgstr "拖到某一栏（或预览边缘）以停靠此面板；单击：选项"
-
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Drag the camera of the player, or its edges, to where it is in the picture"
 msgstr "将玩家的摄像头或其边缘拖到画面中的实际位置"
@@ -3196,8 +3192,8 @@ msgid "Drag them together, split them (S), group them (G) or delete them (Delete
 msgstr "可一起拖动、分割（S）、编组（G）或删除（Delete）。"
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Drag to move elsewhere · right-click: options"
-msgstr "拖动以移到别处 · 右键单击：选项"
+msgid "Drag to move elsewhere, even onto another screen · right-click: options"
+msgstr "拖动以移到别处，也可移到其他屏幕 · 右键单击：选项"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Drag toward an edge of the timeline: it scrolls (faster the further you go)"
@@ -4236,10 +4232,6 @@ msgstr "漂浮的尘埃"
 msgid "Floating in 3D"
 msgstr "3D 漂浮"
 
-#: crates/rustyveg-app/src/dock.rs
-msgid "Floating window"
-msgstr "浮动窗口"
-
 #: crates/rveg-video/src/fx.rs
 msgid "Fly away"
 msgstr "飞走"
@@ -4453,6 +4445,22 @@ msgstr "磨砂玻璃"
 #: crates/rveg-video/src/fx.rs
 msgid "Frosted glass panel"
 msgstr "磨砂玻璃面板"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the left screen"
+msgstr "在左侧屏幕上最大化"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the right screen"
+msgstr "在右侧屏幕上最大化"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the screen above"
+msgstr "在上方屏幕上最大化"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the screen below"
+msgstr "在下方屏幕上最大化"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Fuzz"
@@ -5258,6 +5266,10 @@ msgstr "导入…"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "In a copy of the project"
 msgstr "在项目副本中创建"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "In a window of its own"
+msgstr "放入单独的窗口"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "In its own group (below)"
@@ -7786,8 +7798,8 @@ msgstr ""
 "离开的一侧会以相同的感知响度并入另一侧"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Panels: drag a tab by its title to put it elsewhere or detach it; “Window” menu to reopen them"
-msgstr "面板：拖动选项卡标题可将其移到别处或分离；用“窗口”菜单重新打开"
+msgid "Panels: drag a tab by its title to put it elsewhere, or out of the window, onto another screen; “Window” menu to reopen them"
+msgstr "面板：拖动选项卡标题可将其移到别处，或移出窗口、放到其他屏幕上；用“窗口”菜单重新打开"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Paper color"
@@ -8455,6 +8467,14 @@ msgstr "请先将光标放在剪辑上：渐变会放在那里"
 msgid "Put the cursor where the clip shows the object"
 msgstr "将光标放在剪辑显示该对象的位置"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Put this panel back in its place in the main window"
+msgstr "将此面板放回主窗口中的原位"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Put this panel in a window of its own, for another screen for example"
+msgstr "将此面板放入单独的窗口，例如用于其他屏幕"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Puts the cursor where the object is next lost: the cross can be dragged back onto it"
 msgstr "将光标移到下一处跟丢对象的位置：可在那里把十字拖回对象上"
@@ -8860,8 +8880,8 @@ msgid "Release notes on GitHub"
 msgstr "GitHub 上的发行说明"
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Release: floating window"
-msgstr "松开：浮动窗口"
+msgid "Release: a window of its own"
+msgstr "松开：单独的窗口"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Releases page"
@@ -13496,6 +13516,10 @@ msgstr "临时音频文件：{error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "临时文件夹：{error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "the arrow at the end of the tabs does the same for the one in front, and puts it back"
+msgstr "选项卡末尾的箭头可对最前面的选项卡执行相同操作，并可将其放回原位"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "the best that fits in the size below"

@@ -742,7 +742,7 @@ pub fn choice_width<T>(ui: &Ui, options: &[(T, &str, &str)]) -> f32 {
 /// `suggestion` is proposed when the menu opens, selected, ready to be typed over (`draft` and
 /// `last_frame`: what is remembered in between). Returns the name when it is to be saved.
 pub fn name_menu(ui: &mut Ui, draft: &mut String, last_frame: &mut u64, suggestion: &str, taken: impl FnOnce(&str) -> bool) -> Option<String> {
-    let frame = ui.ctx().cumulative_frame_nr();
+    let frame = crate::windows::frame(ui.ctx());
     let fresh = *last_frame + 1 < frame;
     *last_frame = frame;
     if fresh {

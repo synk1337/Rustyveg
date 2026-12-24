@@ -958,6 +958,10 @@ msgstr "BPM"
 msgid "Back and forth"
 msgstr "Aller-retour"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Back in its place"
+msgstr "Remettre à sa place"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Back to a cut, in the middle of the crossfade"
 msgstr "Retour à une coupe franche, au milieu du fondu"
@@ -2973,10 +2977,6 @@ msgid "Dithering amount"
 msgstr "Intensité du tramage"
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Dock"
-msgstr "Ancrer"
-
-#: crates/rustyveg-app/src/dock.rs
 msgid "Dock left"
 msgstr "Ancrer à gauche"
 
@@ -3158,10 +3158,6 @@ msgstr "Glissez-la sur une coupe, un chevauchement ou l'extrémité libre d'un c
 msgid "Drag media here, from “Project media” or File Explorer"
 msgstr "Glissez un média ici, depuis « Médias du projet » ou l'Explorateur"
 
-#: crates/rustyveg-app/src/dock.rs
-msgid "Drag onto a column (or an edge of the preview) to dock this panel; click: options"
-msgstr "Glissez sur une colonne (ou un bord de l'aperçu) pour ancrer ce panneau ; clic : options"
-
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Drag the camera of the player, or its edges, to where it is in the picture"
 msgstr "Glisser la caméra du joueur, ou ses bords, là où elle se trouve dans l'image"
@@ -3171,8 +3167,8 @@ msgid "Drag them together, split them (S), group them (G) or delete them (Delete
 msgstr "Glissez-les ensemble, coupez-les (S), groupez-les (G) ou supprimez-les (Suppr)."
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Drag to move elsewhere · right-click: options"
-msgstr "Glisser pour ranger ailleurs · clic droit : options"
+msgid "Drag to move elsewhere, even onto another screen · right-click: options"
+msgstr "Glisser pour ranger ailleurs, même sur un autre écran · clic droit : options"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Drag toward an edge of the timeline: it scrolls (faster the further you go)"
@@ -4212,10 +4208,6 @@ msgstr "Poussière en suspension"
 msgid "Floating in 3D"
 msgstr "Flottement en 3D"
 
-#: crates/rustyveg-app/src/dock.rs
-msgid "Floating window"
-msgstr "Fenêtre flottante"
-
 #: crates/rveg-video/src/fx.rs
 msgid "Fly away"
 msgstr "Envol"
@@ -4431,6 +4423,22 @@ msgstr "Verre dépoli"
 #: crates/rveg-video/src/fx.rs
 msgid "Frosted glass panel"
 msgstr "Panneau de verre dépoli"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the left screen"
+msgstr "En grand sur l'écran de gauche"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the right screen"
+msgstr "En grand sur l'écran de droite"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the screen above"
+msgstr "En grand sur l'écran du dessus"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the screen below"
+msgstr "En grand sur l'écran du dessous"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Fuzz"
@@ -5239,6 +5247,10 @@ msgstr "Importer…"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "In a copy of the project"
 msgstr "Dans une copie du projet"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "In a window of its own"
+msgstr "Dans sa propre fenêtre"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "In its own group (below)"
@@ -7781,8 +7793,8 @@ msgstr ""
 "Le côté quitté se replie dans l'autre, au même volume ressenti"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Panels: drag a tab by its title to put it elsewhere or detach it; “Window” menu to reopen them"
-msgstr "Panneaux : glisser un onglet par son titre pour le ranger ailleurs ou le détacher ; menu « Fenêtres » pour en rouvrir"
+msgid "Panels: drag a tab by its title to put it elsewhere, or out of the window, onto another screen; “Window” menu to reopen them"
+msgstr "Panneaux : glisser un onglet par son titre pour le ranger ailleurs, ou hors de la fenêtre, sur un autre écran ; menu « Fenêtres » pour en rouvrir"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Paper color"
@@ -8452,6 +8464,14 @@ msgstr "Placez d’abord le curseur sur le clip : la rampe se pose à cet endroi
 msgid "Put the cursor where the clip shows the object"
 msgstr "Placer le curseur là où le clip montre l'objet"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Put this panel back in its place in the main window"
+msgstr "Remettre ce panneau à sa place dans la fenêtre principale"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Put this panel in a window of its own, for another screen for example"
+msgstr "Mettre ce panneau dans sa propre fenêtre, pour un autre écran par exemple"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Puts the cursor where the object is next lost: the cross can be dragged back onto it"
 msgstr "Place le curseur là où l'objet est ensuite perdu : la croix peut y être remise dessus"
@@ -8861,8 +8881,8 @@ msgid "Release notes on GitHub"
 msgstr "Notes sur GitHub"
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Release: floating window"
-msgstr "Lâcher : fenêtre flottante"
+msgid "Release: a window of its own"
+msgstr "Lâcher : sa propre fenêtre"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Releases page"
@@ -13503,6 +13523,10 @@ msgstr "fichier son temporaire : {error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "dossier temporaire : {error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "the arrow at the end of the tabs does the same for the one in front, and puts it back"
+msgstr "la flèche au bout des onglets fait de même pour celui de devant, et le remet à sa place"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "the best that fits in the size below"

@@ -1,27 +1,30 @@
 //! Panel layout: tabs that you arrange wherever you want.
 //!
 //! Two columns, left and right of the preview, made of stacked tab groups (the boundary between
-//! two groups can be dragged), plus floating windows. A tab is **dragged by its
-//! title**:
+//! two groups can be dragged), and as many **windows of their own** as wanted, for the other screens:
+//! each is a column of groups too. A tab is **dragged by its title**:
 //! - onto the bar or the middle of a group: it joins that group;
 //! - onto the top or bottom of a group: new group above or below;
 //! - onto the left or right edge of the preview: it docks into that column;
-//! - anywhere else: it becomes a floating window (which re-docks the same way, by its
-//!   handle).
+//! - anywhere else, on any screen: it becomes a window.
 //!
-//! Right-click on a tab: the same choices as a menu, and "Close"; the "Window" menu
-//! reopens what was closed and offers ready-made layouts ([`Preset`]). The preview and
-//! the timeline stay in the center. The layout is saved and restored at the next
-//! launch.
+//! The button at the end of the tabs does the same for the one in front, and puts it back in its
+//! place. Right-click on a tab: the same choices as a menu, the other screens (which it fills), and
+//! "Close"; the "Window" menu reopens what was closed and offers ready-made layouts ([`Preset`]). A
+//! panel that is reopened comes back where its window was. The preview and the timeline stay in the
+//! center. The layout is saved and restored at the next launch. (`windows`: what the system and the
+//! keyboard need for that.)
 
 use std::path::PathBuf;
 
-use eframe::egui::{self, Align2, Color32, CursorIcon, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, CursorIcon, Key, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2, ViewportBuilder, ViewportClass, ViewportCommand, ViewportId, pos2, vec2};
 use rveg_core::i18n::{n_, tr};
 use rveg_core::tr;
 
 use crate::icons;
+use crate::keys::Cmd;
 use crate::theme::{self, ACCENT};
+use crate::windows::{self, Beside, Handle, Relay, Spot};
 
 /// A panel of the interface.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -64,24 +67,6 @@ impl Tab {
         })
     }
 
-    /// Its icon, in the header of a window.
-    fn icon(self) -> &'static str {
-        match self {
-            Tab::Media => icons::FILM,
-            Tab::Effects | Tab::Fx => icons::WAND,
-            Tab::Transitions => icons::TRANSITION,
-            Tab::AudioFx | Tab::Mixer => icons::SPEAKER,
-            Tab::Sounds => icons::MUSIC,
-            Tab::Properties => icons::OPTIONS,
-            Tab::PanCrop => icons::ZONE,
-            Tab::Project => icons::PROJECT,
-            Tab::Color => icons::PALETTE,
-            Tab::Scopes => icons::BEAT,
-            Tab::Gallery => icons::CAMERA,
-            Tab::Text => icons::CAPTIONS,
-        }
-    }
-
     /// Name in the layout file.
     fn key(self) -> &'static str {
         match self {
@@ -106,10 +91,10 @@ impl Tab {
         Tab::ALL.into_iter().find(|t| t.key() == key)
     }
 
-    /// Size of a new floating window.
-    fn float_size(self) -> Vec2 {
+    /// Size of a new window.
+    fn window_size(self) -> Vec2 {
         match self {
-            Tab::PanCrop => vec2(660.0, 600.0),
+            Tab::PanCrop => vec2(900.0, 700.0),
             Tab::Project => vec2(470.0, 620.0),
             Tab::Fx => vec2(380.0, 520.0),
             Tab::Mixer => vec2(460.0, 420.0),
@@ -199,10 +184,12 @@ impl Preset {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Side {
     Left,
     Right,
+    /// A window of its own.
+    Window(u32),
 }
 
 impl Side {
@@ -210,6 +197,7 @@ impl Side {
         match self {
             Side::Left => "gauche",
             Side::Right => "droite",
+            Side::Window(_) => "fenetre",
         }
     }
 }
@@ -235,14 +223,50 @@ impl Group {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-struct Floating {
-    tab: Tab,
-    pos: Pos2,
-    /// Position forced on the next frame (new window or moved by the program).
-    place: bool,
+/// A window of its own: groups of tabs, like a column.
+#[derive(Clone, Debug, Default)]
+struct Window {
+    id: u32,
+    groups: Vec<Group>,
+    /// Where it is; where to put it, as long as it is not open.
+    spot: Spot,
     /// To bring to the front on the next frame.
     raise: bool,
+    /// Open, it goes to `spot`.
+    moved: bool,
+    handle: Handle,
+    /// It is made, and in its place: it can show.
+    ready: bool,
+    /// It was there at the last launch: it does not take the keyboard from the main window.
+    restored: bool,
+    /// The last frame it had the keyboard: the one that had it last is above the others.
+    used: u64,
+}
+
+impl Window {
+    fn viewport(&self) -> ViewportId {
+        ViewportId::from_hash_of(("rveg_window", self.id))
+    }
+
+    /// What its panels in front are.
+    fn title(&self) -> String {
+        self.groups.iter().map(|g| g.active_tab().title()).collect::<Vec<_>>().join(" · ")
+    }
+
+    fn size(&self) -> Vec2 {
+        let sizes = self.groups.iter().map(|g| g.active_tab().window_size());
+        sizes.reduce(|a, b| vec2(a.x.max(b.x), a.y + b.y)).unwrap_or(vec2(400.0, 500.0)).min(vec2(1400.0, 900.0))
+    }
+}
+
+/// Where a tab was docked before it left for a window, to go back there.
+#[derive(Clone, Debug, PartialEq)]
+struct Home {
+    side: Side,
+    group: usize,
+    at: usize,
+    /// The tabs it was with: the group is known by them.
+    with: Vec<Tab>,
 }
 
 /// Where a dragged tab (or one moved through the menu) lands.
@@ -252,26 +276,62 @@ enum Drop {
     Join(Side, usize),
     /// New group at position `n` of the column (0: at the very top).
     Insert(Side, usize),
-    /// Floating window, top-left corner at this point.
-    Float(Pos2),
+    /// A window of its own.
+    Alone(Spot),
 }
 
 enum Action {
     Close(Tab),
     Move(Tab, Drop),
+    /// Out in a window of its own, where it was the last time.
+    Out(Tab),
+    /// Back where it was docked.
+    Back(Tab),
+}
+
+/// A tab being dragged, and the window it left from: that one has the mouse until it is released.
+#[derive(Clone, Copy)]
+struct Dragged {
+    tab: Tab,
+    from: ViewportId,
+}
+
+/// Where the dragged tab is: the window under the mouse, the mouse in it, and what it would do there.
+#[derive(Clone, Copy)]
+struct Hover {
+    window: ViewportId,
+    at: Pos2,
+    target: Option<(Rect, Drop)>,
 }
 
 pub struct Dock {
     left: Vec<Group>,
     right: Vec<Group>,
-    floating: Vec<Floating>,
+    windows: Vec<Window>,
+    /// How many windows were made: each has a number of its own.
+    made: u32,
+    /// Where the window of each tab was the last time.
+    spots: Vec<(Tab, Spot)>,
+    homes: Vec<(Tab, Home)>,
     left_width: f32,
     right_width: f32,
-    /// Tab being dragged.
-    dragging: Option<Tab>,
-    /// Drop zones of the current frame (computed while drawing).
-    targets: Vec<(Rect, Drop)>,
+    dragging: Option<Dragged>,
+    hover: Option<Hover>,
+    /// Drop zones of the current frame (computed while drawing), in each window.
+    targets: Vec<(ViewportId, Rect, Drop)>,
+    /// What follows the mouse between the windows, and its size.
+    label: Option<(Handle, Vec2)>,
+    /// The layout not saved yet, and since when.
+    changed: (String, f64),
     actions: Vec<Action>,
+    /// What goes from the windows to the main one.
+    pub relay: Relay,
+    /// Commands asked for by the keyboard while typing in a window.
+    pub asked: Vec<Cmd>,
+    /// Files dropped on a window.
+    pub files: Vec<PathBuf>,
+    /// Something is being typed in a window.
+    pub typing: bool,
     /// Last layout written (the file is only written if something changed).
     saved: String,
     persist: bool,
@@ -314,6 +374,22 @@ fn fitting(widths: &[f32], front: usize, room: f32) -> Vec<(usize, f32)> {
         .collect()
 }
 
+/// A window that fills a screen; when it no longer does, most of it.
+fn filling(screen: &windows::Screen) -> Spot {
+    let [l, t, r, b] = screen.room;
+    let (w, h) = ((r - l) * 3 / 4, (b - t) * 3 / 4);
+    Spot { at: Some([(l + r - w) / 2, (t + b - h) / 2]), size: Some([w, h]), full: true }
+}
+
+/// The tab being dragged and what releasing it does, beside the mouse. Returns the room it takes.
+fn carried(painter: &egui::Painter, at: Pos2, tab: Tab, label: &str) -> Rect {
+    let galley = painter.layout_no_wrap(format!("{}  —  {label}", tab.title()), theme::font(12.5), theme::BRIGHT);
+    let rect = Rect::from_min_size(at, galley.size() + vec2(16.0, 10.0));
+    painter.rect(rect, theme::ROUND, theme::POPUP, Stroke::new(1.0, ACCENT), StrokeKind::Inside);
+    painter.galley(rect.min + vec2(8.0, 5.0), galley, Color32::WHITE);
+    rect
+}
+
 impl Default for Dock {
     fn default() -> Self {
         Dock::from_preset(Preset::DEFAULT)
@@ -333,12 +409,22 @@ impl Dock {
         Dock {
             left: Vec::new(),
             right: Vec::new(),
-            floating: Vec::new(),
+            windows: Vec::new(),
+            made: 0,
+            spots: Vec::new(),
+            homes: Vec::new(),
             left_width: 250.0,
             right_width: 340.0,
             dragging: None,
+            hover: None,
             targets: Vec::new(),
+            label: None,
+            changed: Default::default(),
             actions: Vec::new(),
+            relay: Relay::default(),
+            asked: Vec::new(),
+            files: Vec::new(),
+            typing: false,
             saved: String::new(),
             persist: false,
             widths: None,
@@ -397,22 +483,40 @@ impl Dock {
     fn replace_with(&mut self, dock: Dock) {
         let previous = Some(self.serialize());
         let (persist, saved, generation) = (self.persist, std::mem::take(&mut self.saved), self.generation + 1);
-        *self = Dock { persist, saved, generation, previous, ..dock };
+        // The windows of the new layout are others, even if they are numbered the same.
+        let mut dock = dock;
+        dock.windows.iter_mut().for_each(|w| w.id += self.made);
+        let made = self.made + dock.made;
+        for (tab, spot) in std::mem::take(&mut self.spots) {
+            if !dock.spots.iter().any(|s| s.0 == tab) {
+                dock.spots.push((tab, spot));
+            }
+        }
+        *self = Dock { persist, saved, generation, previous, made, ..dock };
     }
 
     fn serialize(&self) -> String {
         let mut out = format!("rustyveg-disposition 1\nlargeur-gauche {:.0}\nlargeur-droite {:.0}\n", self.left_width, self.right_width);
+        let line = |word: &str, g: &Group| {
+            let tabs: String = g.tabs.iter().enumerate().map(|(i, t)| format!(" {}{}", if i == g.active { "*" } else { "" }, t.key())).collect();
+            format!("{word} {:.3}{tabs}\n", g.weight)
+        };
         for (side, groups) in [(Side::Left, &self.left), (Side::Right, &self.right)] {
-            for g in groups {
-                out += &format!("{} {:.3}", side.key(), g.weight);
-                for (i, t) in g.tabs.iter().enumerate() {
-                    out += &format!(" {}{}", if i == g.active { "*" } else { "" }, t.key());
-                }
-                out.push('\n');
-            }
+            groups.iter().for_each(|g| out += &line(side.key(), g));
         }
-        for f in &self.floating {
-            out += &format!("flottant {:.0} {:.0} {}\n", f.pos.x, f.pos.y, f.tab.key());
+        for w in &self.windows {
+            out += &format!("fenetre {}\n", w.spot.write());
+            w.groups.iter().for_each(|g| out += &line("groupe", g));
+        }
+        // Always in the same order: the file changes only if something did.
+        for tab in Tab::ALL {
+            if let Some((_, spot)) = self.spots.iter().find(|s| s.0 == tab) {
+                out += &format!("endroit {} {}\n", tab.key(), spot.write());
+            }
+            if let Some((_, h)) = self.homes.iter().find(|h| h.0 == tab) {
+                let with: String = h.with.iter().map(|t| format!(" {}", t.key())).collect();
+                out += &format!("chez {} {} {} {}{with}\n", tab.key(), h.side.key(), h.group, h.at);
+            }
         }
         // Tabs that exist at save time: a tab that appeared since is placed in its default position,
         // without reopening the ones that were closed on purpose.
@@ -438,7 +542,7 @@ impl Dock {
             match w.as_slice() {
                 ["largeur-gauche", v] => dock.left_width = v.parse().ok()?,
                 ["largeur-droite", v] => dock.right_width = v.parse().ok()?,
-                [side @ ("gauche" | "droite"), weight, tabs @ ..] => {
+                [side @ ("gauche" | "droite" | "groupe"), weight, tabs @ ..] => {
                     let mut g = Group::new(Vec::new());
                     g.weight = weight.parse::<f32>().ok().filter(|w| w.is_finite())?.clamp(0.05, 20.0);
                     for t in tabs {
@@ -452,14 +556,30 @@ impl Dock {
                         }
                     }
                     if !g.tabs.is_empty() {
-                        if *side == "gauche" { dock.left.push(g) } else { dock.right.push(g) }
+                        match (*side, dock.windows.last_mut()) {
+                            ("gauche", _) => dock.left.push(g),
+                            ("groupe", Some(w)) => w.groups.push(g),
+                            _ => dock.right.push(g),
+                        }
                     }
                 }
+                ["fenetre", spot @ ..] => {
+                    let window = dock.window(Spot::read(spot).unwrap_or_default());
+                    window.restored = true;
+                }
+                ["endroit", key, spot @ ..] => dock.spots.extend(Tab::from_key(key).zip(Spot::read(spot))),
+                ["chez", key, side, group, at, with @ ..] => {
+                    let side = if *side == "gauche" { Side::Left } else { Side::Right };
+                    let home = Home { side, group: group.parse().unwrap_or(0), at: at.parse().unwrap_or(0), with: with.iter().filter_map(|k| Tab::from_key(k)).collect() };
+                    dock.homes.extend(Tab::from_key(key).map(|t| (t, home)));
+                }
                 ["connus", keys @ ..] => known = keys.iter().filter_map(|k| Tab::from_key(k)).collect(),
-                ["flottant", x, y, key] => {
+                // From before the windows left the editor: over it.
+                ["flottant", _, _, key] => {
                     if let Some(tab) = Tab::from_key(key).filter(|t| !seen.contains(t)) {
                         seen.push(tab);
-                        dock.floating.push(Floating { tab, pos: pos2(x.parse().ok()?, y.parse().ok()?), place: true, raise: false });
+                        let window = dock.window(Spot::default());
+                        (window.groups, window.restored) = (vec![Group::new(vec![tab])], true);
                     }
                 }
                 _ => {}
@@ -468,6 +588,7 @@ impl Dock {
         if seen.is_empty() {
             return None;
         }
+        dock.windows.retain(|w| !w.groups.is_empty());
         // New tab docked by default: Color, with the mixer and the properties.
         if !known.contains(&Tab::Color) && !seen.contains(&Tab::Color) {
             match dock.right.first_mut() {
@@ -497,99 +618,166 @@ impl Dock {
         Some(dock)
     }
 
-    /// Saves the layout if it changed (mouse released: not during a gesture).
-    pub fn save_if_changed(&mut self, idle: bool) {
+    /// Saves the layout once it no longer changes: neither during a gesture (`idle`) nor while a window
+    /// is being moved.
+    pub fn save_if_changed(&mut self, ctx: &egui::Context, idle: bool) {
+        const SETTLED: f64 = 0.5;
         if !self.persist || !idle {
             return;
         }
+        let (text, time) = (self.serialize(), ctx.input(|i| i.time));
+        if text == self.saved {
+            return;
+        }
+        if text != self.changed.0 {
+            self.changed = (text, time);
+        }
+        let left = self.changed.1 + SETTLED - time;
+        if left > 0.0 {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+        } else {
+            self.save();
+        }
+    }
+
+    /// Saves the layout as it is, if it changed.
+    pub fn save(&mut self) {
         let text = self.serialize();
-        if text != self.saved {
-            let path = layout_path();
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir).ok();
-            }
-            if let Err(e) = std::fs::write(&path, &text) {
-                eprintln!("layout not saved ({}): {e}", path.display());
-            }
-            self.saved = text;
+        if !self.persist || text == self.saved {
+            return;
         }
+        let path = layout_path();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).ok();
+        }
+        if let Err(e) = std::fs::write(&path, &text) {
+            eprintln!("layout not saved ({}): {e}", path.display());
+        }
+        self.saved = text;
     }
 
-    fn groups(&mut self, side: Side) -> &mut Vec<Group> {
+    fn groups(&mut self, side: Side) -> Option<&mut Vec<Group>> {
         match side {
-            Side::Left => &mut self.left,
-            Side::Right => &mut self.right,
+            Side::Left => Some(&mut self.left),
+            Side::Right => Some(&mut self.right),
+            Side::Window(id) => self.windows.iter_mut().find(|w| w.id == id).map(|w| &mut w.groups),
         }
     }
 
-    fn find(&self, tab: Tab) -> Option<(Side, usize, usize)> {
-        for (side, groups) in [(Side::Left, &self.left), (Side::Right, &self.right)] {
-            for (gi, g) in groups.iter().enumerate() {
-                if let Some(k) = g.tabs.iter().position(|t| *t == tab) {
-                    return Some((side, gi, k));
-                }
-            }
-        }
-        None
+    /// The columns, then the windows.
+    fn sides(&self) -> impl Iterator<Item = (Side, &Vec<Group>)> {
+        [(Side::Left, &self.left), (Side::Right, &self.right)].into_iter().chain(self.windows.iter().map(|w| (Side::Window(w.id), &w.groups)))
     }
 
-    /// Is the tab displayed (in front of its group, or as a window)?
+    /// Where a tab is: its side, its group, its place in it, and whether it is in front.
+    fn find(&self, tab: Tab) -> Option<(Side, usize, usize, bool)> {
+        self.sides().find_map(|(side, groups)| groups.iter().enumerate().find_map(|(gi, g)| g.tabs.iter().position(|t| *t == tab).map(|k| (side, gi, k, g.active == k))))
+    }
+
+    /// Is the tab displayed (in front of its group)?
     pub fn is_visible(&self, tab: Tab) -> bool {
-        match self.find(tab) {
-            Some((side, gi, k)) => {
-                let groups = if side == Side::Left { &self.left } else { &self.right };
-                groups[gi].active == k
-            }
-            None => self.floating.iter().any(|f| f.tab == tab),
-        }
+        self.find(tab).is_some_and(|f| f.3)
     }
 
     pub fn is_open(&self, tab: Tab) -> bool {
-        self.find(tab).is_some() || self.floating.iter().any(|f| f.tab == tab)
+        self.find(tab).is_some()
     }
 
-    /// Shows a tab: in front in its group, window to the front, or a new floating window
-    /// in the middle of the screen if it was closed.
-    pub fn show_tab(&mut self, tab: Tab, screen: Rect) {
-        if let Some((side, gi, k)) = self.find(tab) {
-            let g = &mut self.groups(side)[gi];
+    /// Shows a tab: in front in its group, its window above the others, or a new window where its last
+    /// one was if it was closed.
+    pub fn show_tab(&mut self, tab: Tab) {
+        let Some((side, gi, k, _)) = self.find(tab) else {
+            self.out(tab);
+            return;
+        };
+        if let Some(g) = self.groups(side).and_then(|g| g.get_mut(gi)) {
             if g.active != k {
                 g.back = Some(g.active_tab());
                 g.active = k;
             }
-        } else if let Some(f) = self.floating.iter_mut().find(|f| f.tab == tab) {
-            f.raise = true;
-        } else {
-            let size = tab.float_size();
-            let pos = screen.center() - size / 2.0;
-            self.floating.push(Floating { tab, pos: pos2(pos.x.max(screen.left() + 20.0), pos.y.max(screen.top() + 40.0)), place: true, raise: true });
+        }
+        if let Side::Window(id) = side {
+            self.windows.iter_mut().filter(|w| w.id == id).for_each(|w| w.raise = true);
         }
     }
 
-    /// Alt+Enter, Alt+3 and the like: shows the tab; if it is already in front, a docked tab
-    /// gives way to the previous one (it stays in its group), a window closes.
-    pub fn toggle_tab(&mut self, tab: Tab, screen: Rect) {
-        if !self.is_visible(tab) {
-            self.show_tab(tab, screen);
-        } else if let Some((side, gi, k)) = self.find(tab) {
-            let g = &mut self.groups(side)[gi];
-            let back = g.back.take().and_then(|b| g.tabs.iter().position(|t| *t == b)).filter(|b| *b != k);
-            if let Some(b) = back.or((g.tabs.len() > 1).then(|| (k + 1) % g.tabs.len())) {
-                g.active = b;
-            }
-        } else {
+    /// Alt+Enter, Alt+3 and the like: shows the tab; if it is already in front, it gives way to the
+    /// previous one (it stays in its group); alone in a window, it closes.
+    pub fn toggle_tab(&mut self, tab: Tab) {
+        let Some((side, gi, k, true)) = self.find(tab) else {
+            self.show_tab(tab);
+            return;
+        };
+        let alone = matches!(side, Side::Window(_));
+        let Some(g) = self.groups(side).and_then(|g| g.get_mut(gi)) else { return };
+        if alone && g.tabs.len() == 1 {
             self.close(tab);
+            return;
         }
+        let back = g.back.take().and_then(|b| g.tabs.iter().position(|t| *t == b)).filter(|b| *b != k);
+        if let Some(b) = back.or((g.tabs.len() > 1).then(|| (k + 1) % g.tabs.len())) {
+            g.active = b;
+        }
+    }
+
+    /// In a window of its own, where it was the last time.
+    fn out(&mut self, tab: Tab) {
+        let spot = self.spots.iter().find(|s| s.0 == tab).map_or_else(Spot::default, |s| s.1);
+        self.place(tab, Drop::Alone(spot));
+    }
+
+    /// Automated checks: `KEY` in a window of its own, `KEY,N` on the N-th of the other screens.
+    pub fn auto(&mut self, what: &str, ctx: &egui::Context) {
+        let (key, screen) = what.split_once(',').map_or((what, None), |(k, n)| (k, n.parse::<usize>().ok()));
+        let Some(tab) = Tab::from_key(key) else { return };
+        match screen.and_then(|n| windows::other_screens(ctx).get(n.saturating_sub(1)).copied()) {
+            Some((_, screen)) => self.place(tab, Drop::Alone(filling(&screen))),
+            None => self.out(tab),
+        }
+    }
+
+    /// The windows of the panels.
+    pub fn viewports(&self) -> Vec<ViewportId> {
+        self.windows.iter().map(Window::viewport).collect()
+    }
+
+    /// Back where it was docked, or where it is by default.
+    fn back(&mut self, tab: Tab) {
+        let home = self.homes.iter().find(|h| h.0 == tab).map(|h| h.1.clone()).or_else(|| Dock::default().home(tab));
+        let Some(home) = home else { return };
+        self.detach(tab);
+        let Some(groups) = self.groups(home.side) else { return };
+        match groups.iter_mut().find(|g| g.tabs.iter().any(|t| home.with.contains(t))) {
+            Some(g) => {
+                let at = home.at.min(g.tabs.len());
+                g.tabs.insert(at, tab);
+                g.active = at;
+            }
+            None => self.place(tab, Drop::Insert(home.side, home.group)),
+        }
+    }
+
+    /// Where a docked tab is, to go back there.
+    fn home(&self, tab: Tab) -> Option<Home> {
+        let (side, group, at, _) = self.find(tab).filter(|f| !matches!(f.0, Side::Window(_)))?;
+        let groups = if side == Side::Left { &self.left } else { &self.right };
+        Some(Home { side, group, at, with: groups[group].tabs.iter().copied().filter(|t| *t != tab).collect() })
     }
 
     pub fn close(&mut self, tab: Tab) {
         self.detach(tab);
     }
 
-    /// Removes the tab from where it is (empty groups disappear).
+    /// One more window, without a panel yet.
+    fn window(&mut self, spot: Spot) -> &mut Window {
+        self.made += 1;
+        self.windows.push(Window { id: self.made, spot, ..Default::default() });
+        self.windows.last_mut().expect("just added")
+    }
+
+    /// Removes the tab from where it is (empty groups disappear, and windows with them).
     fn detach(&mut self, tab: Tab) {
-        for side in [Side::Left, Side::Right] {
-            let groups = self.groups(side);
+        for groups in [&mut self.left, &mut self.right].into_iter().chain(self.windows.iter_mut().map(|w| &mut w.groups)) {
             for g in groups.iter_mut() {
                 if let Some(k) = g.tabs.iter().position(|t| *t == tab) {
                     g.tabs.remove(k);
@@ -600,22 +788,38 @@ impl Dock {
             }
             groups.retain(|g| !g.tabs.is_empty());
         }
-        self.floating.retain(|f| f.tab != tab);
+        self.windows.retain(|w| !w.groups.is_empty());
     }
 
     fn place(&mut self, tab: Tab, drop: Drop) {
-        // Dropped on its own group: it simply comes to the front.
-        if let (Drop::Join(side, gi), Some((s, g, k))) = (drop, self.find(tab)) {
-            if s == side && g == gi {
-                self.groups(side)[gi].active = k;
+        let from = self.find(tab);
+        if let (Drop::Join(side, gi) | Drop::Insert(side, gi), Some((s, g, k, _))) = (drop, from)
+            && s == side
+        {
+            let groups = self.groups(side).map_or(&[][..], |g| &g[..]);
+            // Dropped on its own group: it simply comes to the front. Alone there, it stays.
+            let (same, alone) = (matches!(drop, Drop::Join(..)) && g == gi, groups.len() == 1 && groups[0].tabs.len() == 1);
+            if same || alone {
+                self.groups(side).into_iter().for_each(|groups| groups[g].active = k);
                 return;
             }
+        }
+        if let (Drop::Alone(_), Some(home)) = (drop, self.home(tab)) {
+            self.homes.retain(|h| h.0 != tab);
+            self.homes.push((tab, home));
+        }
+        // Alone in its window: that one moves.
+        if let (Drop::Alone(spot), Some((Side::Window(id), ..))) = (drop, from)
+            && let Some(w) = self.windows.iter_mut().find(|w| w.id == id && w.groups.len() == 1 && w.groups[0].tabs.len() == 1)
+        {
+            (w.spot, w.moved, w.raise) = (spot, true, true);
+            return;
         }
         // The target indices are those from before the removal: the target group is found by its
         // content, which does not change.
         let anchor = match drop {
-            Drop::Join(side, gi) | Drop::Insert(side, gi) => self.groups(side).get(gi).map(|g| g.tabs.clone()),
-            Drop::Float(_) => None,
+            Drop::Join(side, gi) | Drop::Insert(side, gi) => self.groups(side).and_then(|g| g.get(gi)).map(|g| g.tabs.clone()),
+            Drop::Alone(_) => None,
         };
         self.detach(tab);
         let locate = |groups: &Vec<Group>, anchor: &Option<Vec<Tab>>, fallback: usize| {
@@ -623,7 +827,7 @@ impl Dock {
         };
         match drop {
             Drop::Join(side, gi) => {
-                let groups = self.groups(side);
+                let Some(groups) = self.groups(side) else { return };
                 let at = locate(groups, &anchor, gi);
                 match groups.get_mut(at) {
                     Some(g) => {
@@ -634,13 +838,13 @@ impl Dock {
                 }
             }
             Drop::Insert(side, gi) => {
-                let groups = self.groups(side);
+                let Some(groups) = self.groups(side) else { return };
                 // Insertion before the located group, or at the end of the column.
                 let at = if anchor.is_none() { gi.min(groups.len()) } else { locate(groups, &anchor, gi) };
                 let weight = groups.iter().map(|g| g.weight).sum::<f32>().max(1.0) / (groups.len() + 1) as f32;
                 groups.insert(at.min(groups.len()), Group { weight, ..Group::new(vec![tab]) });
             }
-            Drop::Float(pos) => self.floating.push(Floating { tab, pos, place: true, raise: true }),
+            Drop::Alone(spot) => self.window(spot).groups = vec![Group::new(vec![tab])],
         }
     }
 
@@ -665,20 +869,21 @@ impl Dock {
 
     fn column(&mut self, ui: &mut egui::Ui, side: Side, show: &mut dyn FnMut(&mut egui::Ui, Tab)) {
         let rect = ui.available_rect_before_wrap();
-        let mut groups = std::mem::take(self.groups(side));
+        let Some(mut groups) = self.groups(side).map(std::mem::take) else { return };
         let n = groups.len();
         let total: f32 = groups.iter().map(|g| g.weight).sum::<f32>().max(1e-3);
+        let alone = groups.iter().map(|g| g.tabs.len()).sum::<usize>() == 1;
         let room = (rect.height() - GAP * (n.saturating_sub(1)) as f32).max(40.0);
         let mut y = rect.top();
         for i in 0..n {
             let h = room * groups[i].weight / total;
             let grect = Rect::from_min_size(pos2(rect.left(), y), vec2(rect.width(), h));
-            self.group_ui(ui, side, i, &mut groups[i], grect, show);
+            self.group_ui(ui, (side, i, alone), &mut groups[i], grect, show);
             y += h;
             if i + 1 < n {
                 let split = Rect::from_min_size(pos2(rect.left(), y), vec2(rect.width(), GAP));
                 // Easier to take than it is thick.
-                let resp = ui.interact(split.expand2(vec2(0.0, 2.0)), egui::Id::unique(("rveg_dock_split", side.key(), i)), Sense::drag()).on_hover_cursor(CursorIcon::ResizeVertical);
+                let resp = ui.interact(split.expand2(vec2(0.0, 2.0)), egui::Id::unique(("rveg_dock_split", side, i)), Sense::drag()).on_hover_cursor(CursorIcon::ResizeVertical);
                 if resp.hovered() || resp.dragged() {
                     ui.painter().rect_filled(split.shrink2(vec2(0.0, 1.0)), 0.0, ACCENT);
                 }
@@ -691,12 +896,15 @@ impl Dock {
                 y += GAP;
             }
         }
-        *self.groups(side) = groups;
+        if let Some(place) = self.groups(side) {
+            *place = groups;
+        }
         ui.allocate_rect(rect, Sense::hover());
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn group_ui(&mut self, ui: &mut egui::Ui, side: Side, index: usize, g: &mut Group, rect: Rect, show: &mut dyn FnMut(&mut egui::Ui, Tab)) {
+    /// `alone`: it is the only tab there.
+    fn group_ui(&mut self, ui: &mut egui::Ui, (side, index, alone): (Side, usize, bool), g: &mut Group, rect: Rect, show: &mut dyn FnMut(&mut egui::Ui, Tab)) {
         let painter = ui.painter().with_clip_rect(rect);
         painter.rect_filled(rect, 0.0, theme::PANEL);
         // ---- Tab bar, on one line: in a narrow column, the tabs without room wait in a menu ----
@@ -704,7 +912,9 @@ impl Dock {
         painter.rect_filled(bar, 0.0, theme::TABS_BG);
         let front = g.active.min(g.tabs.len() - 1);
         let widths: Vec<f32> = g.tabs.iter().map(|t| painter.layout_no_wrap(t.title().into(), theme::font(theme::TAB), Color32::WHITE).size().x).collect();
-        let shown = fitting(&widths, front, bar.width());
+        // At its end, the button that takes the tab in front out in a window, or back.
+        let button = Rect::from_min_max(pos2(bar.right() - MORE, bar.top()), bar.max);
+        let shown = fitting(&widths, front, bar.width() - MORE);
         let mut x = bar.left();
         for &(k, w) in &shown {
             let tab = g.tabs[k];
@@ -719,14 +929,14 @@ impl Dock {
                 self.actions.push(Action::Close(tab));
             }
             if resp.drag_started() {
-                self.dragging = Some(tab);
+                self.dragging = Some(Dragged { tab, from: ui.ctx().viewport_id() });
             }
-            let resp = resp.on_hover_text(tr!("Drag to move elsewhere · right-click: options"));
-            resp.context_menu(|ui| self.tab_menu(ui, tab, Some(side)));
+            let resp = resp.on_hover_text(tr!("Drag to move elsewhere, even onto another screen · right-click: options"));
+            resp.context_menu(|ui| self.tab_menu(ui, tab, side, g.tabs.len() > 1, alone));
         }
         if shown.len() < g.tabs.len() {
-            let r = Rect::from_min_max(pos2(bar.right() - MORE, bar.top()), bar.max);
-            let resp = ui.interact(r, egui::Id::unique(("rveg_more_tabs", side.key(), index)), Sense::click());
+            let r = button.translate(vec2(-MORE, 0.0));
+            let resp = ui.interact(r, egui::Id::unique(("rveg_more_tabs", side, index)), Sense::click());
             painter.text(r.center(), Align2::CENTER_CENTER, icons::CHEVRON_DOWN, theme::font(13.0), if resp.hovered() { theme::BRIGHT } else { theme::DIM });
             egui::Popup::menu(&resp).show(|ui| {
                 for (k, tab) in g.tabs.iter().enumerate().filter(|(k, _)| !shown.iter().any(|s| s.0 == *k)) {
@@ -738,13 +948,23 @@ impl Dock {
             });
             resp.on_hover_text(tr!("Other panels"));
         }
+        let resp = ui.interact(button, egui::Id::unique(("rveg_out", side, index)), Sense::click());
+        let (icon, tip, action) = match side {
+            Side::Window(_) => (icons::ATTACH, tr!("Put this panel back in its place in the main window"), Action::Back(g.tabs[front])),
+            _ => (icons::DETACH, tr!("Put this panel in a window of its own, for another screen for example"), Action::Out(g.tabs[front])),
+        };
+        painter.text(button.center(), Align2::CENTER_CENTER, icon, theme::font(13.0), if resp.hovered() { theme::BRIGHT } else { theme::DIM });
+        if resp.on_hover_text(tip).clicked() {
+            self.actions.push(action);
+        }
         // ---- Content ----
         let content = Rect::from_min_max(pos2(rect.left(), bar.bottom()), rect.max);
         if self.dragging.is_some() {
             let third = content.height() / 3.0;
-            self.targets.push((Rect::from_min_max(content.min, pos2(content.right(), content.top() + third)), Drop::Insert(side, index)));
-            self.targets.push((Rect::from_min_max(pos2(content.left(), content.bottom() - third), content.max), Drop::Insert(side, index + 1)));
-            self.targets.push((bar.union(content.shrink2(vec2(0.0, third))), Drop::Join(side, index)));
+            let window = ui.ctx().viewport_id();
+            self.targets.push((window, Rect::from_min_max(content.min, pos2(content.right(), content.top() + third)), Drop::Insert(side, index)));
+            self.targets.push((window, Rect::from_min_max(pos2(content.left(), content.bottom() - third), content.max), Drop::Insert(side, index + 1)));
+            self.targets.push((window, bar.union(content.shrink2(vec2(0.0, third))), Drop::Join(side, index)));
         }
         let tab = g.active_tab();
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(content.min + vec2(theme::MARGIN, 7.0), content.max - vec2(theme::MARGIN, 4.0))).layout(egui::Layout::top_down(egui::Align::Min)).id_salt(("rveg_dock_content", tab.key())));
@@ -756,34 +976,54 @@ impl Dock {
         }
     }
 
-    /// Menu of a tab (right-click): where to put it, or close it.
-    fn tab_menu(&mut self, ui: &mut egui::Ui, tab: Tab, docked: Option<Side>) {
+    /// Menu of a tab (right-click): where to put it, or close it. `grouped`: with others in its group;
+    /// `alone`: the only one on its side.
+    fn tab_menu(&mut self, ui: &mut egui::Ui, tab: Tab, side: Side, grouped: bool, alone: bool) {
         ui.label(egui::RichText::new(tab.title()).strong());
         ui.separator();
-        let float_at = ui.ctx().pointer_latest_pos().unwrap_or(pos2(200.0, 150.0));
-        if docked != Some(Side::Left) && ui.button(tr!("Dock left")).clicked() {
-            self.actions.push(Action::Move(tab, Drop::Join(Side::Left, usize::MAX)));
-            ui.close();
-        }
-        if docked != Some(Side::Right) && ui.button(tr!("Dock right")).clicked() {
-            self.actions.push(Action::Move(tab, Drop::Join(Side::Right, usize::MAX)));
-            ui.close();
-        }
-        if let Some(side) = docked {
-            if ui.button(tr!("In its own group (below)")).clicked() {
-                self.actions.push(Action::Move(tab, Drop::Insert(side, usize::MAX)));
+        let mut action = None;
+        let mut item = |ui: &mut egui::Ui, text: &str, a: Action| {
+            if ui.button(text).clicked() {
+                action = Some(a);
                 ui.close();
             }
+        };
+        if matches!(side, Side::Window(_)) {
+            item(ui, tr!("Back in its place"), Action::Back(tab));
         }
-        if docked.is_some() && ui.button(tr!("Floating window")).clicked() {
-            self.actions.push(Action::Move(tab, Drop::Float(float_at - vec2(40.0, 10.0))));
-            ui.close();
+        if side != Side::Left {
+            item(ui, tr!("Dock left"), Action::Move(tab, Drop::Join(Side::Left, usize::MAX)));
+        }
+        if side != Side::Right {
+            item(ui, tr!("Dock right"), Action::Move(tab, Drop::Join(Side::Right, usize::MAX)));
+        }
+        if grouped {
+            item(ui, tr!("In its own group (below)"), Action::Move(tab, Drop::Insert(side, usize::MAX)));
+        }
+        ui.separator();
+        // Alone in a window, it is there already.
+        if !(alone && matches!(side, Side::Window(_))) {
+            item(ui, tr!("In a window of its own"), Action::Out(tab));
+        }
+        // A click, and it fills another screen.
+        let screens = windows::other_screens(ui.ctx());
+        for (k, (beside, screen)) in screens.iter().enumerate() {
+            let text = match beside {
+                Beside::Left => tr!("Full size on the left screen"),
+                Beside::Right => tr!("Full size on the right screen"),
+                Beside::Above => tr!("Full size on the screen above"),
+                Beside::Below => tr!("Full size on the screen below"),
+            };
+            let nth = screens[..k].iter().filter(|s| s.0 == *beside).count();
+            let text = if nth > 0 { format!("{text} ({})", nth + 1) } else { text.to_owned() };
+            item(ui, &text, Action::Move(tab, Drop::Alone(filling(screen))));
         }
         ui.separator();
         if ui.button(crate::theme::entry(tr!("Close\tMiddle-click"))).clicked() {
-            self.actions.push(Action::Close(tab));
+            action = Some(Action::Close(tab));
             ui.close();
         }
+        self.actions.extend(action);
     }
 
     /// Preview edges: during a drag, a tab can be docked there into the neighboring column.
@@ -794,105 +1034,150 @@ impl Dock {
         let w = 90.0f32.min(center.width() / 3.0);
         let left = Rect::from_min_max(center.min, pos2(center.left() + w, center.bottom()));
         let right = Rect::from_min_max(pos2(center.right() - w, center.top()), center.max);
-        self.targets.push((left, Drop::Insert(Side::Left, if self.left.is_empty() { 0 } else { usize::MAX })));
-        self.targets.push((right, Drop::Insert(Side::Right, if self.right.is_empty() { 0 } else { usize::MAX })));
+        self.targets.push((ViewportId::ROOT, left, Drop::Insert(Side::Left, if self.left.is_empty() { 0 } else { usize::MAX })));
+        self.targets.push((ViewportId::ROOT, right, Drop::Insert(Side::Right, if self.right.is_empty() { 0 } else { usize::MAX })));
     }
 
-    /// Floating windows.
-    pub fn floating_windows(&mut self, ctx: &egui::Context, show: &mut dyn FnMut(&mut egui::Ui, Tab)) {
-        let mut floating = std::mem::take(&mut self.floating);
-        let mut closed = Vec::new();
-        for f in &mut floating {
-            let tab = f.tab;
-            let mut open = true;
-            let mut win = egui::Window::new(tab.title())
-                .id(egui::Id::unique(("rveg_float", tab.key())))
-                .default_size(tab.float_size())
-                .title_bar(false)
-                .resizable(true);
-            win = if f.place { win.current_pos(f.pos) } else { win.default_pos(f.pos) };
-            f.place = false;
-            let resp = win.show(ctx, |ui| {
-                let dock = icons::with(icons::GRIP, tr!("Dock"));
-                let width = theme::button_width(ui, &dock) + 2.0;
-                open = !theme::window_head_with(ui, tab.icon(), tab.title(), true, width, |ui| {
-                    let grip = ui
-                        .add(egui::Button::new(dock).sense(Sense::click_and_drag()))
-                        .on_hover_text(tr!("Drag onto a column (or an edge of the preview) to dock this panel; click: options"));
-                    if grip.drag_started() {
-                        self.dragging = Some(tab);
-                    }
-                    egui::Popup::menu(&grip).show(|ui| self.tab_menu(ui, tab, None));
-                    grip.context_menu(|ui| self.tab_menu(ui, tab, None));
-                });
-                if tab.fills() {
-                    show(ui, tab);
+    /// The windows. `main`: the one of the editor; `blocked`: it is asking something, nothing else
+    /// answers.
+    pub fn show_windows(&mut self, ctx: &egui::Context, main: Handle, blocked: bool, show: &mut dyn FnMut(&mut egui::Ui, Tab)) {
+        self.typing = false;
+        let mut left = self.relay.left(ctx);
+        let ids: Vec<u32> = self.windows.iter().map(|w| w.id).collect();
+        for (nth, id) in ids.into_iter().enumerate() {
+            let Some(k) = self.windows.iter().position(|w| w.id == id) else { continue };
+            let w = &mut self.windows[k];
+            let (viewport, title) = (w.viewport(), w.title());
+            // Where the system places the windows, it is asked to; otherwise they are put.
+            let place = |at: [i32; 2]| pos2(at[0] as f32, at[1] as f32) / ctx.pixels_per_point();
+            if std::mem::take(&mut w.moved) {
+                if cfg!(windows) {
+                    w.handle.put(w.spot, main, nth, true);
                 } else {
-                    egui::ScrollArea::vertical().id_salt(("rveg_float_scroll", tab.key())).auto_shrink(false).show(ui, |ui| show(ui, tab));
+                    ctx.send_viewport_cmd_to(viewport, ViewportCommand::Maximized(false));
+                    w.spot.at.into_iter().for_each(|at| ctx.send_viewport_cmd_to(viewport, ViewportCommand::OuterPosition(place(at))));
+                    ctx.send_viewport_cmd_to(viewport, ViewportCommand::Maximized(w.spot.full));
+                }
+            }
+            let mut builder = ViewportBuilder::default().with_title(&title).with_min_inner_size([260.0, 180.0]).with_taskbar(false).with_active(!w.restored);
+            if !w.ready {
+                builder = builder.with_inner_size(w.size());
+                if cfg!(windows) {
+                    // Made out of sight, put in its place, then shown.
+                    builder = builder.with_visible(false);
+                } else {
+                    builder = builder.with_maximized(w.spot.full);
+                    builder = w.spot.at.map_or(builder.clone(), |at| builder.with_position(place(at)));
+                    builder = w.spot.size.map_or(builder.clone(), |size| builder.with_inner_size(place(size).to_vec2()));
+                }
+            } else if cfg!(windows) {
+                builder = builder.with_visible(true).with_maximized(w.spot.full);
+            }
+            let left = left.take_if(|l| l.0 == viewport).map_or(Vec::new(), |l| l.1);
+            let mut left = Some(left);
+            let mut closed = false;
+            let mut real = false;
+            ctx.show_viewport_immediate(viewport, crate::robot::hidden(builder), |ui, class| {
+                real = class != ViewportClass::EmbeddedWindow;
+                let ctx = ui.ctx().clone();
+                if real {
+                    if blocked {
+                        ui.disable();
+                    } else {
+                        self.typing |= self.relay.listen(&ctx, left.take().unwrap_or_default(), &mut self.asked);
+                        self.files.extend(ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect::<Vec<_>>()));
+                    }
+                    closed = ctx.input(|i| i.viewport().close_requested());
+                    ui.painter().rect_filled(ui.max_rect(), 0.0, theme::BG);
+                    self.column(ui, Side::Window(id), show);
+                    self.overlay(&ctx);
+                    self.relay.carry(&ctx);
+                } else {
+                    // Within the main window (the bench of the interface).
+                    let (rect, _) = ui.allocate_exact_size(ui.available_size().max(vec2(200.0, 160.0)), Sense::hover());
+                    self.column(&mut ui.new_child(egui::UiBuilder::new().max_rect(rect)), Side::Window(id), show);
                 }
             });
-            if let Some(resp) = resp {
-                f.pos = resp.response.rect.min;
-                if f.raise {
-                    ctx.move_to_top(resp.response.layer_id);
+            let known: Vec<Handle> = self.windows.iter().map(|w| w.handle).collect();
+            let used = ctx.input_for(viewport, |i| i.focused).then(|| windows::frame(ctx));
+            let Some(w) = self.windows.iter_mut().find(|w| w.id == id) else { continue };
+            w.used = used.unwrap_or(w.used);
+            if !w.ready {
+                w.ready = true;
+                if let Some(h) = Handle::titled(&title, &known).filter(|_| real && !crate::robot::is_on()) {
+                    w.handle = h;
+                    h.belongs_to(main);
+                    h.put(w.spot, main, nth, false);
+                }
+                ctx.request_repaint();
+            } else if let Some(spot) = if cfg!(windows) { w.handle.spot() } else { windows::told(ctx, viewport, w.spot) } {
+                w.spot = spot;
+                for tab in w.groups.iter().flat_map(|g| g.tabs.iter().copied()) {
+                    self.spots.retain(|s| s.0 != tab);
+                    self.spots.push((tab, spot));
                 }
             }
-            f.raise = false;
-            if !open {
-                closed.push(tab);
+            let raise = std::mem::take(&mut w.raise);
+            if raise && cfg!(windows) {
+                w.handle.raise();
+            } else if raise {
+                ctx.send_viewport_cmd_to(viewport, ViewportCommand::Minimized(false));
+                ctx.send_viewport_cmd_to(viewport, ViewportCommand::Focus);
+            }
+            if closed {
+                self.windows.retain(|w| w.id != id);
+                ctx.request_repaint();
             }
         }
-        // Windows created during this frame (menus) stay in self.floating.
-        floating.append(&mut self.floating);
-        self.floating = floating;
-        for tab in closed {
-            self.close(tab);
-        }
+    }
+
+    /// The window of the editor under a point of the desktop: the last one used, the main one last.
+    fn under(&self, ctx: &egui::Context, p: Pos2) -> Option<ViewportId> {
+        let mut windows: Vec<&Window> = self.windows.iter().filter(|w| w.ready && !ctx.input_for(w.viewport(), |i| i.viewport().minimized == Some(true))).collect();
+        windows.sort_by_key(|w| std::cmp::Reverse(w.used));
+        windows.iter().map(|w| w.viewport()).chain([ViewportId::ROOT]).find(|id| windows::inside(ctx, *id).is_some_and(|(r, _)| r.contains(p)))
+    }
+
+    /// What the main window is about to receive: adds what comes from the others.
+    pub fn deliver(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let covered = self.relay.brought_at().and_then(|p| self.under(ctx, p)).is_some_and(|w| w != ViewportId::ROOT);
+        self.relay.deliver(ctx, raw, covered);
     }
 
     /// End of frame: drop of the dragged tab, menu actions.
     pub fn finish(&mut self, ctx: &egui::Context) {
-        if let Some(tab) = self.dragging {
-            ctx.set_cursor_icon(CursorIcon::Grabbing);
-            let pointer = ctx.pointer_latest_pos();
-            let target = pointer.and_then(|p| self.targets.iter().rev().find(|(r, _)| r.contains(p)).copied());
-            let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("rveg_dock_overlay")));
-            // All possible zones, discreet; the targeted one, clearly visible.
-            for (r, d) in &self.targets {
-                if matches!(d, Drop::Insert(..)) {
-                    painter.rect_stroke(r.shrink(2.0), 3.0, Stroke::new(1.0, theme::faded(ACCENT, 0.28)), StrokeKind::Inside);
-                }
-            }
-            let label = match target {
-                Some((r, d)) => {
-                    let shown = match d {
-                        Drop::Insert(..) => {
-                            let band = if r.height() > 60.0 { r.shrink(4.0) } else { r };
-                            painter.rect_filled(band, 3.0, theme::faded(ACCENT, 0.28));
-                            band
-                        }
-                        _ => r,
-                    };
-                    painter.rect_stroke(shown, 3.0, Stroke::new(2.0, ACCENT), StrokeKind::Inside);
-                    match d {
-                        Drop::Join(..) => tr!("Add to this group"),
-                        Drop::Insert(..) => tr!("New group here"),
-                        Drop::Float(_) => tr!("Floating window"),
-                    }
-                }
-                None => tr!("Release: floating window"),
+        if let Some(Dragged { tab, from }) = self.dragging {
+            let (pointer, down) = ctx.input_for(from, |i| (i.pointer.latest_pos(), i.pointer.primary_down()));
+            let desktop = pointer.and_then(|p| windows::on_desktop(ctx, from, p));
+            let window = match desktop {
+                Some(p) => self.under(ctx, p),
+                // No place on the desktop: the window it left from is all there is.
+                None => Some(from),
             };
-            if let Some(p) = pointer {
-                let text = format!("{}  —  {label}", tab.title());
-                let galley = painter.layout_no_wrap(text, theme::font(12.5), theme::BRIGHT);
-                let pos = p + vec2(14.0, 10.0);
-                painter.rect(Rect::from_min_size(pos - vec2(8.0, 5.0), galley.size() + vec2(16.0, 10.0)), theme::ROUND, theme::POPUP, Stroke::new(1.0, ACCENT), StrokeKind::Inside);
-                painter.galley(pos, galley, Color32::WHITE);
+            let at = window.zip(desktop).and_then(|(w, p)| windows::in_window(ctx, w, p)).or(pointer.filter(|_| desktop.is_none()));
+            self.hover = window.zip(at).map(|(window, at)| {
+                let target = self.targets.iter().rev().find(|(w, r, _)| *w == window && r.contains(at)).map(|t| (t.1, t.2));
+                Hover { window, at, target }
+            });
+            self.overlay(ctx);
+            let cancelled = ctx.input(|i| i.key_pressed(Key::Escape));
+            if self.hover.is_none() && down && !cancelled {
+                self.label(ctx, tab, desktop);
+            } else {
+                self.label = None;
             }
-            if !ctx.input(|i| i.pointer.primary_down()) {
+            if cancelled || !down {
                 self.dragging = None;
-                let drop = target.map(|(_, d)| d).unwrap_or(Drop::Float(pointer.unwrap_or(pos2(200.0, 150.0)) - vec2(60.0, 12.0)));
-                self.actions.push(Action::Move(tab, drop));
+                if !cancelled {
+                    let drop = self.hover.and_then(|h| h.target).map(|t| t.1).unwrap_or_else(|| {
+                        // Its title under the mouse, as large as it was.
+                        let scale = windows::inside(ctx, from).map_or(1.0, |r| r.1);
+                        let size = self.spots.iter().find(|s| s.0 == tab).and_then(|s| s.1.size);
+                        Drop::Alone(Spot { at: desktop.map(|p| [(p.x - 60.0 * scale) as i32, (p.y - 44.0 * scale) as i32]), size, full: false })
+                    });
+                    self.actions.push(Action::Move(tab, drop));
+                }
+                self.hover = None;
             }
             ctx.request_repaint();
         }
@@ -900,17 +1185,67 @@ impl Dock {
             match action {
                 Action::Close(tab) => self.close(tab),
                 Action::Move(tab, drop) => self.place(tab, drop),
+                Action::Out(tab) => self.out(tab),
+                Action::Back(tab) => self.back(tab),
             }
+            ctx.request_repaint();
         }
     }
 
+    /// Over the window being drawn, during the drag of a tab: where it can go, and where it would.
+    fn overlay(&self, ctx: &egui::Context) {
+        let Some(Dragged { tab, .. }) = self.dragging else { return };
+        let here = ctx.viewport_id();
+        ctx.set_cursor_icon(CursorIcon::Grabbing);
+        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("rveg_dock_overlay")));
+        // All possible zones, discreet; the targeted one, clearly visible.
+        for (_, r, _) in self.targets.iter().filter(|(w, _, d)| *w == here && matches!(d, Drop::Insert(..))) {
+            painter.rect_stroke(r.shrink(2.0), 3.0, Stroke::new(1.0, theme::faded(ACCENT, 0.28)), StrokeKind::Inside);
+        }
+        let Some(Hover { at, target, .. }) = self.hover.filter(|h| h.window == here) else { return };
+        let label = match target {
+            Some((r, d)) => {
+                let shown = match d {
+                    Drop::Insert(..) => {
+                        let band = if r.height() > 60.0 { r.shrink(4.0) } else { r };
+                        painter.rect_filled(band, 3.0, theme::faded(ACCENT, 0.28));
+                        band
+                    }
+                    _ => r,
+                };
+                painter.rect_stroke(shown, 3.0, Stroke::new(2.0, ACCENT), StrokeKind::Inside);
+                if matches!(d, Drop::Insert(..)) { tr!("New group here") } else { tr!("Add to this group") }
+            }
+            None => tr!("Release: a window of its own"),
+        };
+        carried(&painter, at + vec2(14.0, 10.0), tab, label);
+    }
+
+    /// Out of the windows of the editor, what is dragged still follows the mouse.
+    fn label(&mut self, ctx: &egui::Context, tab: Tab, desktop: Option<Pos2>) {
+        let Some(p) = desktop.filter(|_| cfg!(windows) && !ctx.embed_viewports()) else { return };
+        const TITLE: &str = "Rustyveg drag";
+        let (x, y) = (p.x as i32 + 18, p.y as i32 + 14);
+        // Made out of sight, measured and put there, then shown.
+        let size = self.label.map_or(vec2(300.0, 28.0), |l| l.1);
+        let builder = ViewportBuilder::default().with_title(TITLE).with_decorations(false).with_taskbar(false).with_active(false).with_resizable(false).with_always_on_top().with_mouse_passthrough(true);
+        let mut wanted = size;
+        ctx.show_viewport_immediate(ViewportId::from_hash_of("rveg_drag"), builder.with_inner_size(size).with_visible(self.label.is_some()), |ui, _| {
+            ui.painter().rect_filled(ui.max_rect(), 0.0, theme::POPUP);
+            wanted = carried(ui.painter(), Pos2::ZERO, tab, tr!("Release: a window of its own")).size().ceil();
+        });
+        let handle = self.label.map_or_else(|| Handle::titled(TITLE, &[]).unwrap_or_default(), |l| l.0);
+        handle.slide(x, y);
+        self.label = Some((handle, wanted));
+    }
+
     /// "Window" menu of the menu bar.
-    pub fn windows_menu(&mut self, ui: &mut egui::Ui, screen: Rect) {
+    pub fn windows_menu(&mut self, ui: &mut egui::Ui) {
         for tab in Tab::ALL {
             let mut open = self.is_open(tab);
             if ui.checkbox(&mut open, tab.title()).clicked() {
                 if open {
-                    self.show_tab(tab, screen);
+                    self.show_tab(tab);
                 } else {
                     self.close(tab);
                 }
@@ -940,7 +1275,11 @@ impl Dock {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
     use super::*;
+    use crate::app::Payload;
 
     #[test]
     fn two_groups_share_their_room() {
@@ -980,21 +1319,20 @@ mod tests {
     #[test]
     fn shortcuts_bring_a_docked_tab_forward_and_back() {
         let mut d = Dock::default();
-        let screen = Rect::from_min_size(Pos2::ZERO, vec2(2560.0, 1360.0));
         assert!(d.is_visible(Tab::Properties));
         // Alt+Enter: the Project panel comes to the front, then gives the place back to Properties.
-        d.toggle_tab(Tab::Project, screen);
+        d.toggle_tab(Tab::Project);
         assert!(d.is_visible(Tab::Project) && !d.is_visible(Tab::Properties));
-        d.toggle_tab(Tab::Project, screen);
+        d.toggle_tab(Tab::Project);
         assert!(d.is_visible(Tab::Properties));
         assert!(d.is_open(Tab::Project), "it stays in its group");
-        assert!(d.floating.is_empty());
+        assert!(d.windows.is_empty());
     }
 
     #[test]
     fn default_layout_docks_every_tab() {
         let d = Dock::default();
-        assert!(Tab::ALL.iter().all(|t| d.is_open(*t)) && d.floating.is_empty());
+        assert!(Tab::ALL.iter().all(|t| d.is_open(*t)) && d.windows.is_empty());
         // Media and effects on the left, clip settings then mixer on the right.
         assert_eq!(tabs(&d.left), vec![vec![Tab::Media, Tab::Text, Tab::Sounds, Tab::Gallery], vec![Tab::Transitions, Tab::Effects, Tab::AudioFx]]);
         assert_eq!(tabs(&d.right), vec![vec![Tab::Properties, Tab::Fx, Tab::PanCrop, Tab::Color, Tab::Project], vec![Tab::Mixer, Tab::Scopes]]);
@@ -1023,7 +1361,7 @@ mod tests {
             assert_eq!(seen.len(), Tab::ALL.len(), "{preset:?}");
             seen.sort_by_key(|t| Tab::ALL.iter().position(|a| a == t));
             assert_eq!(seen, Tab::ALL.to_vec(), "{preset:?}");
-            assert!(d.floating.is_empty());
+            assert!(d.windows.is_empty());
             assert!(Tab::ALL.iter().all(|t| d.is_open(*t)));
             // Read back from its file, it is identical.
             let back = Dock::parse(&d.serialize()).expect("read back");
@@ -1046,13 +1384,13 @@ mod tests {
         // Properties: new group below the mixer.
         d.place(Tab::Properties, Drop::Insert(Side::Right, 1));
         assert_eq!(tabs(&d.right), vec![vec![Tab::Mixer, Tab::Color, Tab::Transitions], vec![Tab::Properties]]);
-        // Floating window, then back to the left (new group at the top).
-        d.place(Tab::Properties, Drop::Float(pos2(10.0, 20.0)));
+        // A window of its own, then back to the left (new group at the top).
+        d.place(Tab::Properties, Drop::Alone(Spot::default()));
         assert_eq!(d.right.len(), 1, "the empty group disappears");
-        assert!(d.floating.iter().any(|f| f.tab == Tab::Properties));
+        assert_eq!(in_windows(&d), vec![vec![vec![Tab::Properties]]]);
         d.place(Tab::Properties, Drop::Insert(Side::Left, 0));
         assert_eq!(tabs(&d.left), vec![vec![Tab::Properties], vec![Tab::Media, Tab::Effects, Tab::AudioFx]]);
-        assert!(d.floating.is_empty());
+        assert!(d.windows.is_empty());
         // Emptied column: it disappears; a tab re-docks into it through the preview edge.
         for t in [Tab::Mixer, Tab::Color, Tab::Transitions] {
             d.close(t);
@@ -1060,11 +1398,10 @@ mod tests {
         assert!(d.right.is_empty());
         d.place(Tab::Mixer, Drop::Insert(Side::Right, 0));
         assert_eq!(tabs(&d.right), vec![vec![Tab::Mixer]]);
-        // Showing a closed tab: floating window; Ctrl+K closes it again.
-        let screen = Rect::from_min_size(Pos2::ZERO, vec2(1500.0, 900.0));
-        d.toggle_tab(Tab::Project, screen);
+        // Showing a closed tab: a window; Ctrl+K closes it again.
+        d.toggle_tab(Tab::Project);
         assert!(d.is_visible(Tab::Project));
-        d.toggle_tab(Tab::Project, screen);
+        d.toggle_tab(Tab::Project);
         assert!(!d.is_open(Tab::Project));
     }
 
@@ -1072,7 +1409,14 @@ mod tests {
     fn layout_round_trips_through_its_file() {
         let mut d = sample();
         d.place(Tab::Properties, Drop::Insert(Side::Right, 1));
-        d.place(Tab::PanCrop, Drop::Float(pos2(300.0, 120.0)));
+        d.place(Tab::Color, Drop::Alone(Spot::default()));
+        let spot = Spot { at: Some([-1900, 200]), size: Some([1200, 800]), full: true };
+        d.place(Tab::PanCrop, Drop::Alone(spot));
+        let window = Side::Window(d.windows[1].id);
+        d.place(Tab::Scopes, Drop::Insert(window, 1));
+        d.place(Tab::Gallery, Drop::Join(window, 1));
+        d.windows[1].groups[0].weight = 2.0;
+        d.spots.push((Tab::Mixer, spot));
         d.right[0].weight = 2.5;
         d.left[0].active = 2;
         d.left_width = 280.0;
@@ -1080,8 +1424,11 @@ mod tests {
         let back = Dock::parse(&text).expect("read back");
         assert_eq!(back.left, d.left);
         assert_eq!(back.right, d.right);
-        assert_eq!(back.floating.len(), 1);
-        assert_eq!(back.floating[0].tab, Tab::PanCrop);
+        assert_eq!(in_windows(&back), vec![vec![vec![Tab::Color]], vec![vec![Tab::PanCrop], vec![Tab::Scopes, Tab::Gallery]]]);
+        assert_eq!(back.windows.iter().map(|w| w.groups.clone()).collect::<Vec<_>>(), d.windows.iter().map(|w| w.groups.clone()).collect::<Vec<_>>());
+        assert_eq!((back.windows[1].spot, back.windows[1].restored), (spot, true));
+        assert_eq!((&back.spots, &back.homes), (&d.spots, &d.homes));
+        assert_eq!(back.serialize(), text);
         assert_eq!(back.left_width, 280.0);
         assert!(Dock::parse("something else").is_none());
         // A duplicate or unknown tab is ignored, not fatal.
@@ -1096,5 +1443,293 @@ mod tests {
         closed.close(Tab::Color);
         let back = Dock::parse(&closed.serialize()).expect("read back");
         assert!(!back.is_open(Tab::Color));
+        // Windows that were over the editor, from before they could leave it.
+        let old = Dock::parse("rustyveg-disposition 1\ngauche 1 *medias\nflottant 300 120 pancrop\nflottant 5 5 pancrop\nflottant 5 5 mixeur\n").expect("read back");
+        assert_eq!(in_windows(&old), vec![vec![vec![Tab::PanCrop]], vec![vec![Tab::Mixer]]]);
+        assert_eq!(old.windows[0].spot, Spot::default(), "over the middle of the editor");
+        // A window without a known panel is none.
+        assert!(Dock::parse("rustyveg-disposition 1\ngauche 1 *medias\nfenetre 1 2 300 400 0\ngroupe 1 *inconnu\n").expect("read back").windows.is_empty());
+    }
+
+    #[test]
+    fn a_panel_leaves_for_a_window_and_comes_back_to_its_place() {
+        let mut d = Dock::default();
+        let docked = (d.left.clone(), d.right.clone());
+        // Out, and back between the same tabs.
+        d.show_tab(Tab::PanCrop);
+        d.out(Tab::PanCrop);
+        assert_eq!(in_windows(&d), vec![vec![vec![Tab::PanCrop]]]);
+        assert!(d.is_visible(Tab::PanCrop) && !d.right.iter().any(|g| g.tabs.contains(&Tab::PanCrop)));
+        d.back(Tab::PanCrop);
+        assert_eq!((tabs(&d.left), tabs(&d.right)), (tabs(&docked.0), tabs(&docked.1)));
+        assert!(d.windows.is_empty() && d.is_visible(Tab::PanCrop));
+        // Moved to another screen, closed, then asked for again: it is there again.
+        let spot = Spot { at: Some([-1900, 200]), size: Some([1200, 800]), full: true };
+        d.place(Tab::PanCrop, Drop::Alone(spot));
+        d.spots.push((Tab::PanCrop, spot));
+        d.close(Tab::PanCrop);
+        assert!(!d.is_open(Tab::PanCrop) && d.windows.is_empty());
+        d.show_tab(Tab::PanCrop);
+        assert_eq!(d.windows[0].spot, spot);
+        // Its neighbors are gone too: a group of its own, where theirs was.
+        for tab in [Tab::Properties, Tab::Fx, Tab::Color, Tab::Project] {
+            d.close(tab);
+        }
+        d.back(Tab::PanCrop);
+        assert_eq!(tabs(&d.right), vec![vec![Tab::PanCrop], vec![Tab::Mixer, Tab::Scopes]]);
+        // Another layout, then this one again: the windows come back, as others.
+        d.out(Tab::Mixer);
+        let id = d.windows[0].id;
+        d.apply(Preset::Vegas);
+        assert!(d.windows.is_empty() && d.spots.iter().any(|s| s.0 == Tab::PanCrop), "what is known of the windows stays");
+        d.restore();
+        assert_eq!(in_windows(&d), vec![vec![vec![Tab::Mixer]]]);
+        assert_ne!(d.windows[0].id, id);
+    }
+
+    #[test]
+    fn a_window_holds_several_panels_and_moves_as_a_whole() {
+        let mut d = Dock::default();
+        d.out(Tab::PanCrop);
+        let (id, side) = (d.windows[0].id, Side::Window(d.windows[0].id));
+        d.place(Tab::Scopes, Drop::Insert(side, 1));
+        d.place(Tab::Fx, Drop::Join(side, 0));
+        assert_eq!(in_windows(&d), vec![vec![vec![Tab::PanCrop, Tab::Fx], vec![Tab::Scopes]]]);
+        assert_eq!(d.windows[0].title(), format!("{} · {}", Tab::Fx.title(), Tab::Scopes.title()));
+        // The shortcut of a tab in front goes back to the one before, as in the editor.
+        d.toggle_tab(Tab::PanCrop);
+        assert!(d.is_visible(Tab::PanCrop) && d.windows[0].raise);
+        d.toggle_tab(Tab::PanCrop);
+        assert!(d.is_visible(Tab::Fx) && d.is_open(Tab::PanCrop));
+        // One of them leaves for another screen: a second window.
+        let spot = Spot { at: Some([2600, 600]), size: None, full: true };
+        d.place(Tab::Scopes, Drop::Alone(spot));
+        assert_eq!(in_windows(&d), vec![vec![vec![Tab::PanCrop, Tab::Fx]], vec![vec![Tab::Scopes]]]);
+        // Alone in its window, it is that window that goes elsewhere.
+        let alone = d.windows[1].id;
+        d.place(Tab::Scopes, Drop::Alone(Spot { full: false, ..spot }));
+        assert_eq!((d.windows[1].id, d.windows[1].moved, d.windows[1].spot.full), (alone, true, false));
+        // Its last panel gone, the window is too.
+        d.close(Tab::Scopes);
+        assert_eq!(d.windows.iter().map(|w| w.id).collect::<Vec<_>>(), [id]);
+    }
+
+    /// The editor in small, without a screen: its main window, at the corner of the desktop, and the
+    /// windows of its panels, beside it.
+    struct Bench {
+        ctx: egui::Context,
+        dock: Dock,
+        others: Rc<RefCell<Others>>,
+        /// The commands of the keyboard, and what each window saw of it.
+        run: Vec<Cmd>,
+        seen: Vec<Key>,
+        text: String,
+        /// Where the media dragged were dropped in the main window.
+        dropped: Vec<Pos2>,
+    }
+
+    /// The other windows, and what happens in them.
+    #[derive(Default)]
+    struct Others {
+        ids: Vec<ViewportId>,
+        events: Vec<egui::Event>,
+    }
+
+    /// The inside of a window of its own on the desktop.
+    const BESIDE: Rect = Rect { min: pos2(2000.0, 100.0), max: pos2(2600.0, 700.0) };
+
+    impl Bench {
+        fn new(dock: Dock) -> Bench {
+            let ctx = egui::Context::default();
+            theme::apply(&ctx);
+            ctx.set_embed_viewports(false);
+            let others: Rc<RefCell<Others>> = Default::default();
+            let shared = others.clone();
+            egui::Context::set_immediate_viewport_renderer(move |ctx, mut viewport| {
+                let id = viewport.ids.this;
+                let raw = {
+                    let others = &mut *shared.borrow_mut();
+                    others.ids.retain(|i| *i != id);
+                    others.ids.push(id);
+                    egui::RawInput { events: std::mem::take(&mut others.events), ..Bench::input(&others.ids, id, BESIDE) }
+                };
+                let _ = ctx.run_ui(raw, |ui| (viewport.viewport_ui_cb)(ui));
+            });
+            Bench { ctx, dock, others, run: Vec::new(), seen: Vec::new(), text: String::new(), dropped: Vec::new() }
+        }
+
+        fn input(others: &[ViewportId], id: ViewportId, inside: Rect) -> egui::RawInput {
+            let info = |r: Rect| egui::ViewportInfo { inner_rect: Some(r), ..Default::default() };
+            let mut raw = egui::RawInput { viewport_id: id, screen_rect: Some(Rect::from_min_size(Pos2::ZERO, inside.size())), ..Default::default() };
+            raw.viewports = others.iter().map(|o| (*o, info(BESIDE))).chain([(ViewportId::ROOT, info(Bench::MAIN))]).collect();
+            raw
+        }
+
+        const MAIN: Rect = Rect { min: Pos2::ZERO, max: pos2(1600.0, 900.0) };
+
+        /// A frame: what happens in the main window, and in the others.
+        fn frame(&mut self, main: Vec<egui::Event>, others: Vec<egui::Event>) {
+            self.others.borrow_mut().events.extend(others);
+            let ctx = self.ctx.clone();
+            let mut raw = Bench::input(&self.others.borrow().ids, ViewportId::ROOT, Bench::MAIN);
+            raw.events = main;
+            self.dock.deliver(&ctx, &mut raw);
+            let Bench { dock, run, seen, text, dropped, .. } = self;
+            let _ = ctx.run_ui(raw, |ui| {
+                let ctx = ui.ctx().clone();
+                dock.relay.begin(&ctx);
+                for &(chord, cmd) in crate::keys::BINDINGS.iter().filter(|b| !ctx.egui_wants_keyboard_input() || b.1.global()) {
+                    run.extend(vec![cmd; crate::keys::pressed(&ctx, chord, !cmd.keep_event(), cmd.repeats())]);
+                }
+                let mut show = |ui: &mut egui::Ui, tab: Tab| {
+                    if tab == Tab::PanCrop {
+                        // At the top a field, then something to drag.
+                        ui.add(egui::TextEdit::singleline(text).desired_width(200.0));
+                        let r = ui.add(egui::Label::new("drag me").sense(Sense::drag()));
+                        r.dnd_set_drag_payload(Payload::Media(Vec::new()));
+                        seen.extend(ui.input(|i| i.events.iter().filter_map(|e| if let egui::Event::Key { key, pressed: true, .. } = e { Some(*key) } else { None }).collect::<Vec<_>>()));
+                    }
+                };
+                dock.side_panels(ui, &mut show);
+                let center = egui::CentralPanel::default().show(ui, |ui| ui.allocate_response(ui.available_size(), Sense::hover())).inner;
+                dock.center_targets(center.rect);
+                if center.dnd_release_payload::<Payload>().is_some() {
+                    dropped.extend(ctx.pointer_interact_pos());
+                }
+                dock.show_windows(&ctx, Handle::default(), false, &mut show);
+                run.append(&mut dock.asked);
+                dock.finish(&ctx);
+            });
+        }
+
+        fn frames(&mut self, n: usize) {
+            (0..n).for_each(|_| self.frame(Vec::new(), Vec::new()));
+        }
+    }
+
+    fn key(key: Key, modifiers: egui::Modifiers) -> Vec<egui::Event> {
+        [true, false].map(|pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers }).to_vec()
+    }
+
+    fn button(pos: Pos2, pressed: bool) -> Vec<egui::Event> {
+        vec![egui::Event::PointerMoved(pos), egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }]
+    }
+
+    fn moved(pos: Pos2) -> Vec<egui::Event> {
+        vec![egui::Event::PointerMoved(pos)]
+    }
+
+    /// In the window of the Pan/Crop panel: its field, and what can be dragged below.
+    const FIELD: Pos2 = pos2(60.0, 43.0);
+    const THING: Pos2 = pos2(30.0, 66.0);
+
+    #[test]
+    fn the_shortcuts_work_from_every_window() {
+        let mut b = Bench::new(Dock::default());
+        b.dock.out(Tab::PanCrop);
+        b.frames(3);
+        b.frame(vec![], key(Key::Space, Default::default()));
+        b.frames(2);
+        assert_eq!(b.run, [Cmd::PlayStop], "once");
+        assert!(b.seen.is_empty(), "and the panel does not have it as well");
+        // A key that is no shortcut is for the panel.
+        let free = Key::F35;
+        b.frame(vec![], key(free, Default::default()));
+        b.frames(2);
+        assert_eq!((b.run.len(), std::mem::take(&mut b.seen)), (1, vec![free]));
+        // Typing: the keys are for the text, but those that work everywhere.
+        b.frame(vec![], button(FIELD, true));
+        b.frame(vec![], button(FIELD, false));
+        b.frames(1);
+        assert!(b.dock.typing);
+        let space = key(Key::Space, Default::default()).into_iter().chain([egui::Event::Text("a b".into())]).collect();
+        b.frame(vec![], space);
+        b.frame(vec![], key(Key::S, egui::Modifiers::CTRL));
+        b.frames(2);
+        assert_eq!(b.text, "a b");
+        assert_eq!(b.run, [Cmd::PlayStop, Cmd::Save]);
+        // The main window is taken again: nothing is being typed in the other.
+        b.frame(vec![], vec![egui::Event::WindowFocused(false)]);
+        b.frames(2);
+    }
+
+    #[test]
+    fn what_is_dragged_from_a_window_is_dropped_on_the_main_one() {
+        let mut b = Bench::new(Dock::default());
+        b.dock.out(Tab::PanCrop);
+        b.frames(3);
+        // From the window beside, to the middle of the main one. The one it left from keeps the mouse.
+        let to = |p: Pos2| p - BESIDE.min.to_vec2();
+        b.frame(vec![], moved(THING));
+        b.frame(vec![], button(THING, true));
+        assert!(windows::any_down(&b.ctx));
+        b.frame(vec![], moved(THING + vec2(20.0, 20.0)));
+        b.frame(vec![], moved(to(pos2(800.0, 400.0))));
+        b.frames(1);
+        assert_eq!(b.ctx.pointer_latest_pos(), Some(pos2(800.0, 400.0)), "the main window sees it pass");
+        assert!(b.dropped.is_empty());
+        b.frame(vec![], button(to(pos2(820.0, 410.0)), false));
+        b.frames(3);
+        assert_eq!(b.dropped, [pos2(820.0, 410.0)]);
+        assert!(!windows::any_down(&b.ctx) && !egui::DragAndDrop::has_any_payload(&b.ctx));
+        // Released out of it: nowhere.
+        b.frame(vec![], button(THING, true));
+        b.frame(vec![], moved(to(pos2(800.0, 400.0))));
+        b.frame(vec![], button(to(pos2(1800.0, 400.0)), false));
+        b.frames(3);
+        assert_eq!(b.dropped.len(), 1);
+        assert!(!egui::DragAndDrop::has_any_payload(&b.ctx));
+    }
+
+    #[test]
+    fn a_tab_is_dragged_out_of_the_editor_and_back() {
+        let mut b = Bench::new(sample());
+        b.frames(3);
+        // The first tab on the left, dropped on another screen.
+        let tab = pos2(20.0, 12.0);
+        b.frame(button(tab, true), vec![]);
+        b.frame(moved(tab + vec2(30.0, 30.0)), vec![]);
+        b.frame(moved(pos2(-900.0, 300.0)), vec![]);
+        b.frame(button(pos2(-900.0, 300.0), false), vec![]);
+        b.frames(3);
+        assert_eq!(in_windows(&b.dock), vec![vec![vec![Tab::Media]]]);
+        assert_eq!(b.dock.windows[0].spot.at, Some([-960, 256]), "its title under the mouse");
+        // Another one joins it, on its tabs.
+        b.frame(button(tab, true), vec![]);
+        b.frame(moved(tab + vec2(30.0, 30.0)), vec![]);
+        b.frame(moved(BESIDE.min + vec2(100.0, 12.0)), vec![]);
+        b.frames(1);
+        assert!(b.dock.hover.is_some_and(|h| h.target.is_some()));
+        b.frame(button(BESIDE.min + vec2(100.0, 12.0), false), vec![]);
+        b.frames(3);
+        assert_eq!(in_windows(&b.dock), vec![vec![vec![Tab::Media, Tab::Effects]]]);
+        // From the window to the left edge of the preview.
+        let to = |p: Pos2| p - BESIDE.min.to_vec2();
+        b.frame(vec![], button(tab, true));
+        b.frame(vec![], moved(tab + vec2(30.0, 30.0)));
+        b.frames(1);
+        let edge = b.dock.targets.iter().rev().find(|t| t.0 == ViewportId::ROOT && matches!(t.2, Drop::Insert(Side::Left, _))).expect("an edge").1.center();
+        b.frame(vec![], moved(to(edge)));
+        b.frame(vec![], button(to(edge), false));
+        b.frames(3);
+        assert_eq!(in_windows(&b.dock), vec![vec![vec![Tab::Effects]]]);
+        assert_eq!(tabs(&b.dock.left), vec![vec![Tab::Transitions, Tab::AudioFx], vec![Tab::Media]]);
+        // Escape gives up.
+        b.frame(vec![], button(tab, true));
+        b.frame(vec![], moved(tab + vec2(30.0, 30.0)));
+        b.frame(vec![], key(Key::Escape, Default::default()));
+        b.frame(vec![], button(to(edge), false));
+        b.frames(3);
+        assert_eq!(in_windows(&b.dock), vec![vec![vec![Tab::Effects]]]);
+        // The button at the end of its tabs: back in its place.
+        let end = pos2(BESIDE.width() - 10.0, 12.0);
+        b.frame(vec![], button(end, true));
+        b.frame(vec![], button(end, false));
+        b.frames(3);
+        assert!(b.dock.windows.is_empty() && b.dock.left[0].tabs.contains(&Tab::Effects));
+    }
+
+    fn in_windows(d: &Dock) -> Vec<Vec<Vec<Tab>>> {
+        d.windows.iter().map(|w| tabs(&w.groups)).collect()
     }
 }

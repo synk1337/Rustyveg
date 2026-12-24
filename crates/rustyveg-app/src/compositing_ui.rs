@@ -32,7 +32,7 @@ pub type BlendHover = Option<(BlendTarget, BlendMode, u64)>;
 /// The blend mode menu, grouped; the mode hovered goes into `hover` for the preview.
 pub fn blend_menu(ui: &mut egui::Ui, id_salt: &str, value: &mut BlendMode, target: BlendTarget, hover: &mut BlendHover) -> bool {
     let mut changed = false;
-    let frame = ui.ctx().cumulative_frame_nr();
+    let frame = crate::windows::frame(ui.ctx());
     theme::combo(id_salt).selected_text(value.label()).height(720.0).show_ui(ui, |ui| {
         for (i, group) in BlendMode::GROUPS.iter().enumerate() {
             if i > 0 {
@@ -92,7 +92,7 @@ pub fn hovered(st: &State, frame: u64) -> Option<(u64, BlendTarget, BlendMode)> 
 
 /// Over the preview `img`, while a mode is hovered: its name.
 pub fn hover_overlay(ui: &mut egui::Ui, st: &State, img: Rect) {
-    let Some((_, _, mode)) = hovered(st, ui.ctx().cumulative_frame_nr()) else { return };
+    let Some((_, _, mode)) = hovered(st, crate::windows::frame(ui.ctx())) else { return };
     theme::caption(ui, img, &tr!("Preview of the blend mode “{name}” · click it to apply it", name = mode.label()), theme::MARK);
 }
 

@@ -162,20 +162,19 @@ impl App {
         });
         let Some(key) = key else { return };
         self.layout_chord = None;
-        let screen = ctx.viewport_rect();
         match key {
             Key::D | Key::V => {
                 self.dock.reset();
                 self.st.status = tr!("Default window layout").into();
             }
             Key::A => {
-                self.dock.show_tab(Tab::Mixer, screen);
-                self.dock.show_tab(Tab::AudioFx, screen);
+                self.dock.show_tab(Tab::Mixer);
+                self.dock.show_tab(Tab::AudioFx);
                 self.st.status = tr!("Mixing layout: mixer and audio FX").into();
             }
             Key::C => {
-                self.dock.show_tab(Tab::Color, screen);
-                self.dock.show_tab(Tab::Scopes, screen);
+                self.dock.show_tab(Tab::Color);
+                self.dock.show_tab(Tab::Scopes);
                 self.st.status = tr!("Color grading layout: color and scopes").into();
             }
             Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4 | Key::Num5 => {

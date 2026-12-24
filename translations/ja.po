@@ -981,6 +981,10 @@ msgstr "BPM"
 msgid "Back and forth"
 msgstr "行って戻る"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Back in its place"
+msgstr "元の場所に戻す"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Back to a cut, in the middle of the crossfade"
 msgstr "クロスフェードの中央でカットに戻します"
@@ -2990,10 +2994,6 @@ msgid "Dithering amount"
 msgstr "ディザの強さ"
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Dock"
-msgstr "ドッキング"
-
-#: crates/rustyveg-app/src/dock.rs
 msgid "Dock left"
 msgstr "左にドッキング"
 
@@ -3174,10 +3174,6 @@ msgstr "カット点、重なり、またはビデオクリップの空いてい
 msgid "Drag media here, from “Project media” or File Explorer"
 msgstr "「プロジェクトメディア」またはエクスプローラーからメディアをここにドラッグ"
 
-#: crates/rustyveg-app/src/dock.rs
-msgid "Drag onto a column (or an edge of the preview) to dock this panel; click: options"
-msgstr "列（またはプレビューの端）にドラッグしてこのパネルをドッキング。クリック：オプション"
-
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Drag the camera of the player, or its edges, to where it is in the picture"
 msgstr "プレイヤーのカメラ、またはその端を、画像内の位置に合わせてドラッグ"
@@ -3187,8 +3183,8 @@ msgid "Drag them together, split them (S), group them (G) or delete them (Delete
 msgstr "まとめてドラッグ、分割（S）、グループ化（G）、削除（Delete）ができます。"
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Drag to move elsewhere · right-click: options"
-msgstr "ドラッグ：別の場所へ移動 · 右クリック：オプション"
+msgid "Drag to move elsewhere, even onto another screen · right-click: options"
+msgstr "ドラッグ：別の場所や別の画面へ移動 · 右クリック：オプション"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Drag toward an edge of the timeline: it scrolls (faster the further you go)"
@@ -4227,10 +4223,6 @@ msgstr "舞うほこり"
 msgid "Floating in 3D"
 msgstr "3Dで浮遊"
 
-#: crates/rustyveg-app/src/dock.rs
-msgid "Floating window"
-msgstr "フローティングウィンドウ"
-
 #: crates/rveg-video/src/fx.rs
 msgid "Fly away"
 msgstr "飛び去る"
@@ -4444,6 +4436,22 @@ msgstr "すりガラス"
 #: crates/rveg-video/src/fx.rs
 msgid "Frosted glass panel"
 msgstr "すりガラスのパネル"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the left screen"
+msgstr "左の画面いっぱいに表示"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the right screen"
+msgstr "右の画面いっぱいに表示"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the screen above"
+msgstr "上の画面いっぱいに表示"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the screen below"
+msgstr "下の画面いっぱいに表示"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Fuzz"
@@ -5249,6 +5257,10 @@ msgstr "読み込み…"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "In a copy of the project"
 msgstr "プロジェクトのコピーに作成"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "In a window of its own"
+msgstr "単独のウィンドウにする"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "In its own group (below)"
@@ -7777,8 +7789,8 @@ msgstr ""
 "離れた側の音はもう一方に寄せられ、聴感上の音量は変わりません"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Panels: drag a tab by its title to put it elsewhere or detach it; “Window” menu to reopen them"
-msgstr "パネル：タブをタイトル部分でドラッグして別の場所へ移動、または切り離し。「ウィンドウ」メニューから再表示できます"
+msgid "Panels: drag a tab by its title to put it elsewhere, or out of the window, onto another screen; “Window” menu to reopen them"
+msgstr "パネル：タブをタイトル部分でドラッグして別の場所や、ウィンドウの外、別の画面へ移動できます。「ウィンドウ」メニューから再表示できます"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Paper color"
@@ -8446,6 +8458,14 @@ msgstr "先にカーソルをクリップの上に置いてください。そこ
 msgid "Put the cursor where the clip shows the object"
 msgstr "クリップに対象が映っている所へカーソルを置いてください"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Put this panel back in its place in the main window"
+msgstr "このパネルをメインウィンドウの元の場所に戻す"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Put this panel in a window of its own, for another screen for example"
+msgstr "このパネルを単独のウィンドウにする（別の画面用など）"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Puts the cursor where the object is next lost: the cross can be dragged back onto it"
 msgstr "次に対象を見失う所へカーソルを移動します。そこで十字を対象の上へ戻せます"
@@ -8851,8 +8871,8 @@ msgid "Release notes on GitHub"
 msgstr "GitHub のリリースノート"
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Release: floating window"
-msgstr "離すとフローティングウィンドウ"
+msgid "Release: a window of its own"
+msgstr "離すと単独のウィンドウ"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Releases page"
@@ -13487,6 +13507,10 @@ msgstr "一時オーディオファイル：{error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "一時フォルダー：{error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "the arrow at the end of the tabs does the same for the one in front, and puts it back"
+msgstr "タブの端の矢印でも、手前のタブを切り離したり元に戻したりできます"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "the best that fits in the size below"

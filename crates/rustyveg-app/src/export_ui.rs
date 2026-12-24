@@ -308,7 +308,7 @@ impl ExportDialog {
         if self.is_running() {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
-        if self.unsaved && !ctx.input(|i| i.pointer.any_down()) {
+        if self.unsaved && !crate::windows::any_down(ctx) {
             self.unsaved = false;
             self.presets.save();
         }

@@ -993,6 +993,10 @@ msgstr "BPM"
 msgid "Back and forth"
 msgstr "İleri geri"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Back in its place"
+msgstr "Yerine geri koy"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Back to a cut, in the middle of the crossfade"
 msgstr "Çapraz geçişin ortasında yeniden düz kesme"
@@ -3008,10 +3012,6 @@ msgid "Dithering amount"
 msgstr "Titreklik miktarı"
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Dock"
-msgstr "Yerleştir"
-
-#: crates/rustyveg-app/src/dock.rs
 msgid "Dock left"
 msgstr "Sola yerleştir"
 
@@ -3193,10 +3193,6 @@ msgstr "Bir kesme noktasına, örtüşmeye veya bir video klibinin boş ucuna s�
 msgid "Drag media here, from “Project media” or File Explorer"
 msgstr "Medyayı buraya sürükleyin: “Proje medyası” panelinden veya Dosya Gezgini'nden"
 
-#: crates/rustyveg-app/src/dock.rs
-msgid "Drag onto a column (or an edge of the preview) to dock this panel; click: options"
-msgstr "Bu paneli yerleştirmek için bir sütuna (veya önizlemenin bir kenarına) sürükleyin; tık: seçenekler"
-
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Drag the camera of the player, or its edges, to where it is in the picture"
 msgstr "Oyuncunun kamerasını veya kenarlarını görüntüdeki yerine sürükleyin"
@@ -3206,8 +3202,8 @@ msgid "Drag them together, split them (S), group them (G) or delete them (Delete
 msgstr "Birlikte sürükleyin, bölün (S), gruplayın (G) veya silin (Delete)."
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Drag to move elsewhere · right-click: options"
-msgstr "Başka yere taşımak için sürükleyin · sağ tık: seçenekler"
+msgid "Drag to move elsewhere, even onto another screen · right-click: options"
+msgstr "Başka yere, hatta başka bir ekrana taşımak için sürükleyin · sağ tık: seçenekler"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Drag toward an edge of the timeline: it scrolls (faster the further you go)"
@@ -4247,10 +4243,6 @@ msgstr "Uçuşan toz"
 msgid "Floating in 3D"
 msgstr "3B süzülme"
 
-#: crates/rustyveg-app/src/dock.rs
-msgid "Floating window"
-msgstr "Kayan pencere"
-
 #: crates/rveg-video/src/fx.rs
 msgid "Fly away"
 msgstr "Uçup gitme"
@@ -4466,6 +4458,22 @@ msgstr "Buzlu cam"
 #: crates/rveg-video/src/fx.rs
 msgid "Frosted glass panel"
 msgstr "Buzlu cam panel"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the left screen"
+msgstr "Soldaki ekranda tam boy"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the right screen"
+msgstr "Sağdaki ekranda tam boy"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the screen above"
+msgstr "Üstteki ekranda tam boy"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Full size on the screen below"
+msgstr "Alttaki ekranda tam boy"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Fuzz"
@@ -5274,6 +5282,10 @@ msgstr "İçe aktar…"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "In a copy of the project"
 msgstr "Projenin bir kopyasında"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "In a window of its own"
+msgstr "Kendi penceresinde"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "In its own group (below)"
@@ -7816,8 +7828,8 @@ msgstr ""
 "Bırakılan taraf, algılanan ses yüksekliği aynı kalarak diğerine katlanır"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Panels: drag a tab by its title to put it elsewhere or detach it; “Window” menu to reopen them"
-msgstr "Paneller: bir sekmeyi başlığından sürükleyerek başka yere taşıyın veya ayırın; yeniden açmak için “Pencere” menüsü"
+msgid "Panels: drag a tab by its title to put it elsewhere, or out of the window, onto another screen; “Window” menu to reopen them"
+msgstr "Paneller: bir sekmeyi başlığından sürükleyerek başka yere ya da pencerenin dışına, başka bir ekrana taşıyın; yeniden açmak için “Pencere” menüsü"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Paper color"
@@ -8487,6 +8499,14 @@ msgstr "Önce imleci klibin üzerine getirin: rampa oraya konur"
 msgid "Put the cursor where the clip shows the object"
 msgstr "İmleci klibin nesneyi gösterdiği yere koyun"
 
+#: crates/rustyveg-app/src/dock.rs
+msgid "Put this panel back in its place in the main window"
+msgstr "Bu paneli ana penceredeki yerine geri koy"
+
+#: crates/rustyveg-app/src/dock.rs
+msgid "Put this panel in a window of its own, for another screen for example"
+msgstr "Bu paneli kendi penceresine al, örneğin başka bir ekran için"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Puts the cursor where the object is next lost: the cross can be dragged back onto it"
 msgstr "İmleci nesnenin bir sonraki kaybolduğu yere koyar: artı orada yeniden üzerine sürüklenebilir"
@@ -8896,8 +8916,8 @@ msgid "Release notes on GitHub"
 msgstr "GitHub'daki sürüm notları"
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Release: floating window"
-msgstr "Bırakınca: kayan pencere"
+msgid "Release: a window of its own"
+msgstr "Bırakınca: kendi penceresi"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Releases page"
@@ -13538,6 +13558,10 @@ msgstr "geçici ses dosyası: {error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "geçici klasör: {error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "the arrow at the end of the tabs does the same for the one in front, and puts it back"
+msgstr "sekmelerin sonundaki ok, öndeki sekme için aynısını yapar ve onu yerine geri koyar"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "the best that fits in the size below"

@@ -638,7 +638,7 @@ impl Preview {
         if missing.is_empty() || ram.building {
             return missing;
         }
-        if busy || ctx.input(|i| i.pointer.any_down()) {
+        if busy || crate::windows::any_down(ctx) {
             return Vec::new();
         }
         match RAM_REST.checked_sub(ram.rest.max(self.still.1).elapsed()) {

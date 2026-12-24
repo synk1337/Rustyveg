@@ -430,13 +430,17 @@ icons! {
         p.line(&[(7.0, 9.8), (12.0, 14.8), (17.0, 9.8)]);
         p.line(&[(4.4, 19.8), (19.6, 19.8)]);
     }
-    /// Six dots: hold it to move something.
-    GRIP = p => {
-        for x in [9.0, 15.0] {
-            for y in [6.0, 12.0, 18.0] {
-                p.disc(x, y, 1.6);
-            }
-        }
+    /// Out in a window of its own.
+    DETACH = p => {
+        p.line(&[(11.0, 5.4), (5.0, 5.4), (5.0, 19.0), (18.6, 19.0), (18.6, 13.0)]);
+        p.line(&[(11.4, 12.6), (19.6, 4.4)]);
+        p.line(&[(14.4, 4.2), (19.8, 4.2), (19.8, 9.6)]);
+    }
+    /// Back in the main window.
+    ATTACH = p => {
+        p.line(&[(11.0, 5.4), (5.0, 5.4), (5.0, 19.0), (18.6, 19.0), (18.6, 13.0)]);
+        p.line(&[(19.8, 4.2), (11.6, 12.4)]);
+        p.line(&[(11.4, 7.2), (11.4, 12.6), (16.8, 12.6)]);
     }
     /// A transition: one picture gives way to the other.
     TRANSITION = p => {
