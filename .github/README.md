@@ -14,6 +14,7 @@ Everything happens on the timeline. No account, no watermark, no paid features.
 [![License: MIT or Apache-2.0](https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-3565c9)](#license)
 
 [**Download**](https://github.com/synk1337/Rustyveg/releases/latest) ·
+[User guide](https://github.com/synk1337/Rustyveg/wiki) ·
 [Features](#features) ·
 [Roadmap](#roadmap) ·
 [Build it](#build-from-source) ·
@@ -121,6 +122,9 @@ animated and mixed.
 
 At startup, Rustyveg asks GitHub whether a newer version exists. It sends nothing else, and you can turn
 this off in the Help menu.
+
+**New to video editing?** The [user guide](https://github.com/synk1337/Rustyveg/wiki) explains everything step by step, in plain words. Start with
+[Your first video](https://github.com/synk1337/Rustyveg/wiki/Your-First-Video).
 
 ## Roadmap
 
