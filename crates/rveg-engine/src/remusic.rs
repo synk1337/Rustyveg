@@ -191,12 +191,20 @@ fn retime(p: &mut Project, rt: &Runtime, music: Id, map: &Map) {
         let sounds = s.clips.iter().flat_map(|id| edit::linked_sounds(p, *id));
         held.extend(s.clips.iter().copied().chain(sounds).map(|id| (id, at)));
     }
+    // How much longer a clip lasts, put on the frames; and there, without that: a clip shorter than a
+    // frame lasts one, but what it shows is as far as before from the best instant of its place.
+    let longer = |start: Time, length: Time, lasts: Time| {
+        let (k, there) = (lasts.seconds() / length.seconds(), (map.at(start + length) - map.at(start)).seconds() / length.seconds());
+        // Nothing goes before the start of the timeline: there, what is left keeps its pace.
+        let there = if there > 1e-3 { there } else { 1.0 };
+        (if length < frame { there } else { k }, if (k - there).abs() > there * 0.02 { there } else { k })
+    };
     let kept = |id: Id, offset: Time, k: f64| held.get(&id).map_or(offset, |hit| Time::from_seconds((hit + (offset.seconds() - hit) * k).max(0.0)));
     for t in &mut p.video_tracks {
         for e in &mut t.events {
             let start = on_frame(map.at(e.start), rate);
             let end = on_frame(map.at(e.end()), rate).max(start + frame);
-            let k = (end - start).seconds() / e.length.seconds();
+            let (k, far) = longer(e.start, e.length, end - start);
             (e.start, e.length) = (start, end - start);
             e.velocity = e.velocity.as_ref().map(|v| v.stretched(k));
             e.pan_crop = e.pan_crop.as_ref().map(|pc| pc.stretched(k));
@@ -206,7 +214,7 @@ fn retime(p: &mut Project, rt: &Runtime, music: Id, map: &Map) {
             }
             effects_last(&mut e.fx, k);
             e.grade.iter_mut().flat_map(|g| &mut g.layers).flat_map(|l| &mut l.windows).for_each(|w| *w = w.stretched(k));
-            e.take_offset = kept(e.id, e.take_offset, k);
+            e.take_offset = kept(e.id, e.take_offset, far);
         }
         t.opacity = t.opacity.retimed(|t| map.at(t));
         effects_go(&mut t.fx, map);
@@ -245,7 +253,7 @@ fn retime(p: &mut Project, rt: &Runtime, music: Id, map: &Map) {
         let (start, end) = (map.at(e.start), map.at(e.end()));
         // Like its picture, on the frames.
         let (start, end) = (on_frame(start, rate), on_frame(end, rate).max(on_frame(start, rate) + frame));
-        let k = (end - start).seconds() / e.length.seconds();
+        let (k, far) = longer(e.start, e.length, end - start);
         (e.start, e.length) = (start, end - start);
         e.velocity = e.velocity.as_ref().map(|v| v.stretched(k));
         e.volume = e.volume.as_ref().map(|v| v.stretched(k));
@@ -253,7 +261,7 @@ fn retime(p: &mut Project, rt: &Runtime, music: Id, map: &Map) {
             f.length = f.length.scale(k);
         }
         effects_last(&mut e.fx, k);
-        e.take_offset = kept(e.id, e.take_offset, k);
+        e.take_offset = kept(e.id, e.take_offset, far);
     }
     for t in &mut p.audio_tracks {
         t.volume_db = t.volume_db.retimed(|t| map.at(t));
@@ -430,5 +438,17 @@ mod tests {
         let e = b.video(clips[0]);
         assert!((e.length.seconds() - 1.333).abs() < 0.02 && e.playback_rate < 0.84, "{} {}", e.length.seconds(), e.playback_rate);
         assert!(slots::played(e).1 <= 1.1 + 1e-6);
+    }
+
+    #[test]
+    fn a_sliver_of_a_clip_stays_beside_it() {
+        let (mut b, old, clips) = montage();
+        let end = b.video(clips[1]).end();
+        let sliver = edit::split(&mut b.p, clips[1], end - Time(1))[0];
+        let new = song(&mut b, "new", 60.0, Some(steady(150.0, 0.0, 0)));
+        change(&mut b.p, &b.rt, old, new, Time::ZERO).unwrap();
+        let (clip, sliver) = (b.video(clips[1]), b.video(sliver));
+        assert_eq!(sliver.length, b.p.settings.frame_rate.frame_duration());
+        assert!((sliver.take_offset.seconds() - slots::played(clip).1).abs() < 0.3, "{:?} after {:?}", sliver.take_offset, slots::played(clip));
     }
 }

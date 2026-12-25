@@ -322,7 +322,8 @@ impl Thing {
     /// of the detail itself. It stays where it is at `t`.
     pub fn with_second(&self, p: &mut Project, rt: &Runtime, second: Option<Id>, t: Time) {
         let t = self.within(p, t);
-        let Some(mut a) = self.attach(p).cloned().filter(|a| a.second != second) else { return };
+        // A line goes from one cross to another one.
+        let Some(mut a) = self.attach(p).cloned().filter(|a| a.second != second && second != Some(a.cross)) else { return };
         if a.second.is_none() {
             // What a second one is for.
             (a.size, a.rotation) = (true, true);
@@ -724,6 +725,8 @@ mod tests {
         assert!(window.follow(&mut c.p, &c.rt, media, cross, s(3.0), false));
         assert!(window.window(&c.p).unwrap().track.is_none() && (at(&c, 3.0).x - was.x).abs() < 1e-4 && (at(&c, 3.0).width - was.width).abs() < 1e-4);
         // The second cross taken away, then the first.
+        window.with_second(&mut c.p, &c.rt, Some(cross), s(3.0));
+        assert_eq!(window.attach(&c.p).unwrap().second, None, "the same cross twice is no line");
         window.with_second(&mut c.p, &c.rt, Some(second), s(3.0));
         assert_eq!((held(&c.p, media, cross).len(), held(&c.p, media, second).len()), (2, 1));
         remove(&mut c.p, &c.rt, media, second, s(3.0));

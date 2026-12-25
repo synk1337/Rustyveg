@@ -29,13 +29,14 @@ Everything happens on the timeline. No account, no watermark, no paid features.
 Rustyveg is a video editor written in Rust, with its own GPU engine. It keeps what makes the
 VEGAS way of editing so quick: drag two clips over each other and you have a crossfade, pull a corner and
 you have a fade, bend a line and you have slow motion. Then it adds what usually takes a second
-program: serious color grading, motion tracking, masks, animated titles and a full library of effects.
+program: automatic subtitles, vertical versions, motion tracking, serious color grading, masks, animated
+titles and a full library of effects.
 
 It started with gaming montages, where every cut lands on the beat. The goal is wider: an editor that
 opens in two seconds, never loses your work, and is a pleasure to use for any video.
 
 > [!NOTE]
-> Rustyveg is at version 0.8 and moves fast. It edits real footage today, but it is not
+> Rustyveg is at version 0.9 and moves fast. It edits real footage today, but it is not
 > finished: keep copies of important projects, and [tell us](https://github.com/synk1337/Rustyveg/issues)
 > what goes wrong.
 
@@ -73,9 +74,37 @@ log formats and HDR output.
 </td>
 <td width="50%" valign="top">
 <img src="images/effects.webp" alt="The effects library previewing neon outlines on a city at night"><br>
-<b>87 video effects</b><br>
-With nearly 300 presets and styles. Hover one to see it on your clip. Every effect can be masked,
+<b>88 video effects</b><br>
+With more than 300 presets and styles. Hover one to see it on your clip. Every effect can be masked,
 animated and mixed.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="images/subtitles.webp" alt="The transcript of a voice on the left, and a caption over the picture whose current word is highlighted"><br>
+<b>Subtitles, and editing by the text</b><br>
+Rustyveg writes down what is said, on your own computer and without limits, then lays animated captions word
+by word. Delete a sentence from the text, and the video is cut with it.
+</td>
+<td width="50%" valign="top">
+<img src="images/tracking.webp" alt="A label above a tower in a city at night; a small cross on the tower and the path it follows"><br>
+<b>Motion tracking</b><br>
+Put a small cross on anything, and attach a title, a picture, a mask or an effect to it. If the object is
+hidden for a while, the cross finds it again.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="images/moments.webp" alt="The best moments of a recording: a strip with peaks, and the list of clips to keep"><br>
+<b>Best moments</b><br>
+Give it a long recording: it finds the gunshots, explosions, shouts and laughs, and the kills of
+Counter-Strike. You choose how many to keep.
+</td>
+<td width="50%" valign="top">
+<img src="images/templates.webp" alt="A template being filled: its music, its texts and its clips on the left, the montage on the timeline"><br>
+<b>Templates</b><br>
+Turn a montage into a template. Drop other clips in, change the music: the cuts, ramps, effects and
+transitions stay, on the new beat. One file to share it.
 </td>
 </tr>
 </table>
@@ -84,11 +113,17 @@ animated and mixed.
 - Slip, slide, ripple, rolling edits and time stretch, from the mouse or the keyboard. VEGAS Pro
   shortcuts work for everything Rustyveg can do (press <kbd>F1</kbd> for the list).
 - A source viewer to choose the best part of a clip before it reaches the timeline.
-- Pan/Crop in the preview, 20 ready-made camera moves, subject following, stabilization.
+- Pan/Crop in the preview, 20 ready-made camera moves and your own, smooth paths, stabilization.
+- **Vertical version**: a 16:9 project becomes 9:16, 4:5 or 1:1, and the frame follows whoever is filmed. Six
+  layouts, with the player's camera above, below or over the game.
+- While you trim, the preview shows the very frame you are cutting on.
+- Any panel can leave the editor for a window of its own, and fill another screen.
 - Optical flow for smooth slow motion, and sources up to 1000 frames per second.
 
 **Titles and sound**
-- Titles with your own fonts, animated by letter, word or line. SRT and VTT subtitles.
+- Titles with your own fonts, animated by letter, word or line. SRT and VTT files are read too.
+- Recordings with several sound tracks (OBS): the game, the microphone and the chat each get their own.
+- The volume of each clip on its waveform, and its pitch in semitones.
 - 90 built-in sound effects, all made by Rustyveg itself, that snap by the moment they strike.
 - 22 audio effects, among them noise reduction, a de-esser, a compressor and a reverb, and a mixer.
 
@@ -98,10 +133,19 @@ animated and mixed.
 
 **Safe and smooth**
 - Preview and export computed on the graphics card, with an automatic fallback to the processor.
+- **Fast exports**, with the encoders of NVIDIA, AMD and Intel cards: a plain 1080p clip exports at about 260
+  frames per second on an RTX 5070.
+- Ready-to-publish exports for YouTube, TikTok, Shorts, Reels and Discord (never over the size limit), with
+  presets of your own and a queue that works while you edit.
+- MP4 (H.264, HEVC, AV1), MOV (ProRes), GIF, or the sound alone, in SDR or HDR.
+- Projects open at once, even with hours of recordings, and their sound does not fill the memory.
 - Proxies made in the background, so 4K plays smoothly forward and backward.
 - After a crash or a power cut, Rustyveg offers to recover the work that was not saved. Undo history
   is kept when you reopen a project.
-- Exports to MP4 (H.264, HEVC) and MOV (ProRes), in SDR or HDR.
+- Robots edit at random for hours, and damaged files are opened on purpose, to find crashes before you do.
+
+**Private**: the subtitles, the best moments, the faces and the tracking are computed on your computer. No
+video, no sound and no text is sent anywhere.
 
 **In your language**: English, Français, Español, Português (Brasil), Deutsch, Italiano, Polski, Türkçe,
 Русский, 日本語, 한국어, 简体中文.
@@ -120,6 +164,9 @@ animated and mixed.
    winget install Gyan.FFmpeg
    ```
 
+   Automatic subtitles need version 8 or later. The first time, they offer to download a speech model
+   (190 or 574 MB).
+
 At startup, Rustyveg asks GitHub whether a newer version exists. It sends nothing else, and you can turn
 this off in the Help menu.
 
@@ -128,7 +175,7 @@ this off in the Help menu.
 
 ## Roadmap
 
-Eight versions are out, from the first timeline to a complete editor. Seven steps are left before 1.0.
+Nine versions are out, from the first timeline to a complete editor. Six steps are left before 1.0.
 
 ### Done
 
@@ -142,17 +189,16 @@ Eight versions are out, from the first timeline to a complete editor. Seven step
 | **0.6** | Effects library with live previews, blend modes, adjustment clips, stabilization |
 | **0.7** | Source viewer, beat detection, optical flow, sound effects, animated titles, subtitles |
 | **0.8** | Sound that follows velocity, masks, keyframe timeline, autosave recovery, proxies |
+| **0.9** | Fast exports, OBS sound tracks, automatic subtitles, editing by the text, vertical versions, best moments, templates, tracking crosses, panels on other screens |
 
-**Already on `main`, for the next version:** save and reuse your own speed ramps and camera moves, smooth
-camera paths, clip pitch in semitones, transitions you move, resize and copy right on the timeline, and a
-motion blur like a real camera's, for the whole project or clip by clip.
+Version 0.9 brought what was planned for two versions, speed and gaming, then social videos. So 0.10 goes to
+the rest of the motion tracking.
 
 ### To come
 
 | Version | Theme | Status |
 |:--:|---|:--:|
-| **0.9** | [Speed and gaming](#09--speed-and-gaming) | **In progress** |
-| **0.10** | [Social videos](#010--social-videos) | Planned |
+| **0.10** | [Motion tracking](#010--motion-tracking) | **Next** |
 | **0.11** | [Long projects](#011--long-projects) | Planned |
 | **0.12** | [AI on your own computer](#012--ai-on-your-own-computer) | Planned |
 | **0.13** | [Professional sound](#013--professional-sound) | Planned |
@@ -161,19 +207,11 @@ motion blur like a real camera's, for the whole project or clip by clip.
 
 The order can change with what you report. A crash always comes before a new feature.
 
-#### 0.9 · Speed and gaming
-- [ ] Much faster exports, with NVIDIA, AMD and Intel encoders, and AV1
-- [ ] Recordings with several audio tracks (OBS): game, microphone and chat each on their own track
-- [ ] Hours of sound without filling the memory
-- [ ] Ready-to-publish exports: YouTube, TikTok, Shorts, Discord, GIF, and a queue
-- [ ] Hours of automated random editing, to find crashes before you do
-
-#### 0.10 · Social videos
-- [ ] Automatic subtitles, offline and without limits
-- [ ] Editing by text: delete a sentence, and the video is cut
-- [ ] Automatic vertical framing that follows the subject
-- [ ] Highlights found in long recordings
-- [ ] Templates to reuse and share
+#### 0.10 · Motion tracking
+- [x] A cross on any detail, and anything attached to it
+- [ ] A person or an object in one click, found again after being hidden
+- [ ] A surface: a picture or a video on a screen or a sign, in perspective
+- [ ] The camera in 3D: a title that stays in the scene while the camera moves
 
 #### 0.11 · Long projects
 - [ ] Several timelines, and timelines inside timelines

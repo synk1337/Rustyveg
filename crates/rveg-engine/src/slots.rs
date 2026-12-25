@@ -15,7 +15,7 @@ use rveg_video::pancrop::{CropRect, PanCrop};
 
 use crate::attaching::{self, Thing};
 use crate::beats;
-use crate::edit;
+use crate::edit::{self, MAX_RATE, MIN_RATE};
 use crate::model::{BlendMode, Id, InSlot, MediaItem, MediaSource, Project, VideoEvent};
 use crate::runtime::Runtime;
 use crate::streams;
@@ -265,10 +265,10 @@ pub struct Filled {
 }
 
 /// What of the media `d` seconds long is shown, `needs` seconds being gone through: where it
-/// starts, and the fraction of the speed.
-fn passage(needs: f64, d: Option<f64>, start: Option<f64>, best: Option<f64>, hit: f64) -> (f64, f64) {
+/// starts, and the fraction of the speed, `slowest` at least.
+fn passage(needs: f64, d: Option<f64>, start: Option<f64>, best: Option<f64>, hit: f64, slowest: f64) -> (f64, f64) {
     let Some(d) = d else { return (start.unwrap_or(0.0).max(0.0), 1.0) };
-    let slowed = if needs > d + 1e-6 { (d / needs).max(SLOWEST) } else { 1.0 };
+    let slowed = if needs > d + 1e-6 { (d / needs).max(slowest) } else { 1.0 };
     let from = match (best, start) {
         (Some(best), _) => best - hit * slowed,
         (None, Some(start)) => start,
@@ -276,6 +276,11 @@ fn passage(needs: f64, d: Option<f64>, start: Option<f64>, best: Option<f64>, hi
         (None, None) => d / 2.0 - hit * slowed,
     };
     (from.min(d - needs * slowed).max(0.0), slowed)
+}
+
+/// The playback rate of a clip that was slowed down by `was`, slowed down by `slowed`.
+fn paced(rate: f64, was: f64, slowed: f64) -> f64 {
+    (rate / was * slowed).clamp(MIN_RATE, MAX_RATE)
 }
 
 /// Puts a media in the place made of `clips`: the same cuts, speed, effects and transitions with
@@ -295,7 +300,10 @@ pub fn fill(p: &mut Project, rt: &Runtime, clips: &[Id], choice: &Choice) -> Opt
     let needs = (b - a) / was;
     let still = rt.is_still(choice.media);
     let length = rt.duration(choice.media).filter(|_| !still).map(Time::seconds);
-    let (from, slowed) = passage(needs, length, choice.range.map(|r| r.0.seconds()), choice.best.map(Time::seconds), hit);
+    // A clip that is already in slow motion does not go below the slowest there is.
+    let least = events.iter().map(|e| e.playback_rate / was).fold(f64::INFINITY, f64::min);
+    let slowest = (MIN_RATE / least).clamp(SLOWEST, 1.0);
+    let (from, slowed) = passage(needs, length, choice.range.map(|r| r.0.seconds()), choice.best.map(Time::seconds), hit, slowest);
     done.slowed = (slowed < 0.999).then_some(slowed);
     done.loops = length.is_some_and(|d| needs * slowed > d + 0.05);
 
@@ -317,7 +325,7 @@ pub fn fill(p: &mut Project, rt: &Runtime, clips: &[Id], choice: &Choice) -> Opt
         let Some(e) = edit::video_event_mut(p, *id) else { continue };
         e.media = choice.media;
         e.take_offset = if still { Time::ZERO } else { moved(e.take_offset) };
-        e.playback_rate = e.playback_rate / was * slowed;
+        e.playback_rate = paced(e.playback_rate, was, slowed);
         e.slot = Some(InSlot { id: named, slowed });
         e.pan_crop = reframed(e.pan_crop.take(), sizes.0, sizes.1, out);
         if old != choice.media {
@@ -339,7 +347,7 @@ pub fn fill(p: &mut Project, rt: &Runtime, clips: &[Id], choice: &Choice) -> Opt
         }
         e.media = choice.media;
         e.take_offset = moved(e.take_offset);
-        e.playback_rate = e.playback_rate / was * slowed;
+        e.playback_rate = paced(e.playback_rate, was, slowed);
     }
     drop_card(p, old);
     number_cards(p, rt);
@@ -499,7 +507,7 @@ pub fn empty(p: &mut Project, rt: &Runtime, clips: &[Id]) -> Option<Id> {
         let Some(new) = edit::video_event_mut(p, e.id) else { continue };
         new.media = card;
         new.take_offset = moved(e.take_offset);
-        new.playback_rate = e.playback_rate / was;
+        new.playback_rate = paced(e.playback_rate, was, 1.0);
         new.slot = Some(InSlot { id: e.slot.map_or(slot, |s| s.id), slowed: 1.0 });
         // The card has the shape of the picture, but for the rounding of its size.
         new.pan_crop = new.pan_crop.take().map(|mut pc| {
@@ -513,7 +521,7 @@ pub fn empty(p: &mut Project, rt: &Runtime, clips: &[Id]) -> Option<Id> {
     }
     for id in sounds {
         if let Some(e) = edit::audio_event_mut(p, id) {
-            (e.media, e.take_offset, e.playback_rate) = (card, moved(e.take_offset), e.playback_rate / was);
+            (e.media, e.take_offset, e.playback_rate) = (card, moved(e.take_offset), paced(e.playback_rate, was, 1.0));
         }
     }
     Some(card)
@@ -715,6 +723,14 @@ pub(crate) mod tests {
         // A long one again: at its own speed.
         fill(&mut b.p, &b.rt, &[id, half], &Choice { range: Some((s(10.0), s(12.0))), ..Choice::whole(game) }).unwrap();
         assert_eq!((b.video(id).playback_rate, b.video(id).take_offset, b.video(half).take_offset), (1.0, s(10.0), s(11.0)));
+        // Already nearly as slow as a clip can be: it repeats instead, and a file keeps its speed.
+        for clip in [id, half] {
+            edit::video_event_mut(&mut b.p, clip).unwrap().playback_rate = MIN_RATE * 1.25;
+        }
+        edit::video_event_mut(&mut b.p, id).unwrap().length = s(20.0);
+        let done = fill(&mut b.p, &b.rt, &[id], &Choice::whole(tiny)).unwrap();
+        assert!((done.slowed.unwrap() - 0.8).abs() < 1e-9 && done.loops);
+        assert!((b.video(id).playback_rate - MIN_RATE).abs() < 1e-12);
     }
 
     #[test]

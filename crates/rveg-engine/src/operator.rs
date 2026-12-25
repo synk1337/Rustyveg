@@ -134,15 +134,79 @@ fn solve(a: &mut [[f64; BAND + 1]], b: &mut [f64]) {
 /// instant ends the last one. `away(a, b, curve)`: how far a stroke from `a` to `b` goes from what is
 /// between them, 1 being the furthest allowed; `None` beyond. A frame that starts, goes and stops is
 /// made of just these curves.
+///
+/// Comparing all the ways takes a time that grows with the square of what does not move: a long stroke
+/// is taken as it comes, what is between them is drawn in pieces, and what never stops moving for
+/// too long is drawn with strokes that are only good.
 pub fn strokes(n: usize, away: impl Fn(usize, usize, Curve) -> Option<f64>) -> Vec<(usize, Curve)> {
+    let mut out = Vec::new();
+    let (mut open, mut a, mut compared) = (0, 0, 0);
+    while a + 1 < n {
+        let (b, curve) = longest(a, n - 1, &away);
+        if b - a >= LONG || compared > MANY {
+            out.extend(fewest(open, a, &away));
+            out.push((a, curve));
+            (open, compared) = (b, compared + a - open);
+        } else if b - open > PIECE {
+            out.extend(fewest(open, b, &away));
+            (open, compared) = (b, compared + b - open);
+        }
+        a = b;
+    }
+    if n > 0 {
+        out.extend(fewest(open, n - 1, &away));
+        out.push((n - 1, Curve::Linear));
+    }
+    out
+}
+
+/// A stroke of this many instants is long: two seconds at 60 frames per second.
+const LONG: usize = 120;
+/// The ways of this many instants are compared together.
+const PIECE: usize = 1_500;
+/// The ways of this many instants are compared in all.
+const MANY: usize = 20_000;
+const CURVES: [Curve; 4] = [Curve::Linear, Curve::Smooth, Curve::Slow, Curve::Fast];
+
+/// The longest stroke from `a`, up to `last`: its end, and its curve.
+fn longest(a: usize, last: usize, away: &impl Fn(usize, usize, Curve) -> Option<f64>) -> (usize, Curve) {
+    let fits = |b: usize| {
+        let all = CURVES.iter().filter_map(|c| Some((away(a, b, *c)?, *c)));
+        all.min_by(|x, y| x.0.total_cmp(&y.0)).map(|(_, c)| (b, c))
+    };
+    let mut good = (a + 1, Curve::Linear);
+    let mut bad = last + 1;
+    while good.0 < last && bad > last {
+        let b = (a + 2 * (good.0 - a)).min(last);
+        match fits(b) {
+            Some(found) => good = found,
+            None => bad = b,
+        }
+    }
+    while bad - good.0 > 1 && good.0 < last {
+        let b = good.0.midpoint(bad);
+        match fits(b) {
+            Some(found) => good = found,
+            None => bad = b,
+        }
+    }
+    // It went as far as it could: what comes next started a little before.
+    let before = (good.0 < last && good.0 - a >= LONG).then(|| fits(good.0 - LONG / 12)).flatten();
+    before.unwrap_or(good)
+}
+
+/// The fewest strokes from `start` to `end`, all the ways compared.
+fn fewest(start: usize, end: usize, away: &impl Fn(usize, usize, Curve) -> Option<f64>) -> Vec<(usize, Curve)> {
+    let n = end + 1 - start;
+    let away = |a: usize, b: usize, c: Curve| away(start + a, start + b, c);
     // The best way to the end from each instant: what it costs, the next instant and the curve.
     let mut best = vec![(0.0, 0, Curve::Linear); n];
-    for a in (0..n.saturating_sub(1)).rev() {
+    for a in (0..n - 1).rev() {
         let last = n - 1 - a;
         let mut found = (f64::MAX, a + 1, Curve::Linear);
         let mut long = 1;
         loop {
-            for c in [Curve::Linear, Curve::Smooth, Curve::Slow, Curve::Fast] {
+            for c in CURVES {
                 // Of as many strokes, those that are the closest.
                 if let Some(d) = away(a, a + long, c)
                     && 1.0 + 0.4 * d + best[a + long].0 < found.0 - 1e-9
@@ -161,11 +225,8 @@ pub fn strokes(n: usize, away: impl Fn(usize, usize, Curve) -> Option<f64>) -> V
     let mut out = Vec::new();
     let mut a = 0;
     while a + 1 < n {
-        out.push((a, best[a].2));
+        out.push((start + a, best[a].2));
         a = best[a].1;
-    }
-    if n > 0 {
-        out.push((n - 1, Curve::Linear));
     }
     out
 }
@@ -239,5 +300,25 @@ mod tests {
         assert!(smooth.len() <= 4 && smooth.iter().any(|(_, c)| *c == Curve::Smooth), "{smooth:?}");
         assert_eq!(drawn(&|t| t, 1, 0.1), [(0, Curve::Linear)]);
         assert!(drawn(&|t| t, 0, 0.1).is_empty());
+    }
+
+    #[test]
+    fn hours_that_hardly_move_are_drawn_at_once() {
+        // Two seconds of movement every `every` instants, at rest in between.
+        let every = |i: usize, every: usize| (i / every) as f64 + Curve::Smooth.shape((i % every) as f64 / 120.0);
+        let turning = |i: usize| (i as f64 / 90.0).sin() + (i as f64 / 37.0).sin() * 0.3;
+        for (n, rest, most) in [(6_000, 1_500, 25), (216_000, 10_000, 130), (6_000, 0, 400), (100_000, 0, 9_000)] {
+            let v: Vec<f64> = (0..n).map(|i| if rest > 0 { every(i, rest) } else { turning(i) }).collect();
+            let started = std::time::Instant::now();
+            let s = strokes(n, |a, b, c| {
+                (a..=b).try_fold(0.0, |most: f64, i| {
+                    let d = (v[a] + (v[b] - v[a]) * c.shape((i - a) as f64 / (b - a) as f64) - v[i]).abs() / 0.003;
+                    (d <= 1.0).then_some(most.max(d))
+                })
+            });
+            assert!(started.elapsed().as_secs() < 20, "{n} instants: {:?}", started.elapsed());
+            println!("{n} instants: {:?}, {} strokes", started.elapsed(), s.len());
+            assert!(s.len() <= most && s[0].0 == 0 && s[s.len() - 1].0 == n - 1 && s.is_sorted_by(|a, b| a.0 < b.0), "{} strokes: {s:?}", s.len());
+        }
     }
 }
