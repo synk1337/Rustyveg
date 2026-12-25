@@ -31,6 +31,7 @@ use crate::preview::Preview;
 use crate::robot::{Robot, Wish};
 use crate::scopes::{self, Scopes};
 use crate::source_viewer::Viewer;
+use crate::spots_ui::To;
 use crate::theme;
 use crate::timeline::{DropSpot, Timeline, snap_to_frame};
 use crate::tools::{self, Mode, Tool};
@@ -141,6 +142,10 @@ pub struct State {
     pub text: crate::text_ui::TextPanel,
     /// The best moments of the recordings.
     pub highlights: crate::highlights_ui::Highlights,
+    /// The templates, and the places of the montage.
+    pub templates: crate::templates_ui::Templates,
+    /// Files chosen for the montage, imported by the application on the next frame.
+    pub placing: Option<(Vec<PathBuf>, To)>,
     /// The RAM preview, shown in the band of the region.
     pub ram: Option<crate::preview::RamBand>,
     /// Target of the Color panel chosen by hand (track, output); otherwise the clip.
@@ -268,6 +273,8 @@ impl State {
             speech: Default::default(),
             text: Default::default(),
             highlights: Default::default(),
+            templates: Default::default(),
+            placing: None,
             ram: None,
             color_target: None,
             compare: None,
@@ -473,7 +480,7 @@ fn set_group(p: &mut Project, id: Id, g: Option<Id>) {
 
 pub(crate) const VIDEO_EXT: [&str; 14] = ["mp4", "mov", "m4v", "mkv", "avi", "webm", "mts", "m2ts", "mxf", "wmv", "flv", "mpg", "mpeg", "3gp"];
 pub(crate) const IMAGE_EXT: [&str; 9] = ["png", "jpg", "jpeg", "bmp", "tif", "tiff", "webp", "tga", "gif"];
-const AUDIO_EXT: [&str; 10] = ["wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "aif", "aiff", "wma"];
+pub(crate) const AUDIO_EXT: [&str; 10] = ["wav", "mp3", "flac", "ogg", "opus", "m4a", "aac", "aif", "aiff", "wma"];
 
 /// A sound file, by its extension.
 pub fn is_audio_file(path: &std::path::Path) -> bool {
@@ -583,6 +590,8 @@ enum Pending {
     Update(PathBuf),
     /// A copy of a project, made by an autosave.
     Recover(PathBuf),
+    /// A new project made of a template, with its name.
+    Template(String, Box<Project>),
 }
 
 pub struct App {
@@ -669,6 +678,8 @@ struct Import {
     paths: Vec<PathBuf>,
     /// Where they go on the timeline (files dropped on the tracks).
     spot: Option<DropSpot>,
+    /// Those that go in the montage, without changing it.
+    to: Option<To>,
     /// Those opened so far; the ones already in the project are not opened again.
     ready: Vec<Option<rveg_engine::runtime::Ahead>>,
     left: usize,
@@ -730,6 +741,8 @@ impl App {
             cc.egui_ctx.add_plugin(crate::windows::Acted::default());
         }
         let empty = || Document::new(Project::new(Default::default()));
+        // A template joins those of the user, once the window is there.
+        let (template, path) = if path.as_ref().is_some_and(|p| crate::templates_ui::is_template(p)) { (path, None) } else { (None, path) };
         let (doc, status) = match path {
             Some(p) => match Document::open(&p) {
                 Ok(d) => {
@@ -754,6 +767,8 @@ impl App {
         st.reframe.on = updater.prefs().reframe;
         st.ramps_follow = updater.prefs().ramps_follow;
         let gpu = gpu::Shared::open(&cc.egui_ctx, updater.prefs().gpu);
+        st.templates.gpu = Some(gpu.clone());
+        st.import = template.map(|p| vec![p]);
         crate::crash::step("GPU opening started, in the background");
         let autosaves = Autosaves::new(&st.doc);
         let mut app = App {
@@ -1097,6 +1112,8 @@ impl App {
                 "text" => crate::text_ui::automate(&mut self.st, ctx, v),
                 // highlights:WORDS, see `highlights_ui::automate`.
                 "highlights" => crate::highlights_ui::automate(&mut self.st, v),
+                // templates:WORDS, see `templates_ui::automate`.
+                "templates" => crate::templates_ui::automate(&mut self.st, v),
                 "captions" => self.captions.automate(&mut self.st, ctx, v),
                 "vertical" => self.vertical.automate(&self.st, v),
                 // titleedit:TEXT, its words typed in the box under the title in the preview.
@@ -1292,6 +1309,7 @@ impl App {
         let library = std::mem::take(&mut self.st.library);
         let media = std::mem::take(&mut self.st.media).renewed();
         let highlights = std::mem::take(&mut self.st.highlights).elsewhere();
+        let templates = std::mem::take(&mut self.st.templates).elsewhere();
         let fx_library = std::mem::take(&mut self.st.fx_library);
         let sounds = std::mem::take(&mut self.st.sounds);
         let (own_ramps, own_moves) = (std::mem::take(&mut self.st.own_ramps), std::mem::take(&mut self.st.own_moves));
@@ -1305,6 +1323,7 @@ impl App {
         self.st = State::open(doc, window);
         self.st.library = library;
         self.st.highlights = highlights;
+        self.st.templates = templates;
         self.st.media = media;
         self.st.fx_library = fx_library;
         self.st.sounds = sounds;
@@ -1373,6 +1392,10 @@ impl App {
             Pending::Recover(file) => {
                 self.recover(&file);
             }
+            Pending::Template(name, montage) => {
+                self.replace_document(Document::new(*montage));
+                crate::templates_ui::arrived(&mut self.st, &name);
+            }
         }
     }
 
@@ -1413,6 +1436,22 @@ impl App {
         } else {
             self.run(action, ctx);
         }
+    }
+
+    /// A template was chosen: it goes in the project if its timeline is empty, otherwise in a new one.
+    fn use_template(&mut self, name: String, montage: Project, ctx: &egui::Context) {
+        let p = &self.st.doc.project;
+        let empty = p.video_tracks.iter().all(|t| t.events.is_empty()) && p.audio_tracks.iter().all(|t| t.events.is_empty());
+        if !empty {
+            self.request(Pending::Template(name, Box::new(montage)), ctx);
+            return;
+        }
+        self.st.doc.edit(n_("Use a template"), |p| rveg_engine::template::pour(p, montage));
+        self.st.sync_runtime();
+        self.st.selection.clear();
+        self.st.selected_track = None;
+        self.fit = true;
+        crate::templates_ui::arrived(&mut self.st, &name);
     }
 
     /// The vertical version was made: a copy is saved beside the project, and opened.
@@ -1467,6 +1506,15 @@ impl App {
     /// the timeline, one after another (files dropped on the tracks). A `.rveg` project is opened.
     /// The files are opened in the background: see [`App::poll_imports`].
     fn import_files(&mut self, paths: Vec<PathBuf>, ctx: &egui::Context, spot: Option<DropSpot>) {
+        self.import_for(paths, ctx, spot, None);
+    }
+
+    /// The same, for the places of the montage (`to`).
+    fn import_for(&mut self, paths: Vec<PathBuf>, ctx: &egui::Context, spot: Option<DropSpot>, to: Option<To>) {
+        let (templates, paths): (Vec<PathBuf>, Vec<PathBuf>) = paths.into_iter().partition(|p| crate::templates_ui::is_template(p));
+        for path in templates {
+            crate::templates_ui::add(&mut self.st, path);
+        }
         if let Some(project) = paths.iter().find(|p| file_drop::is_project(p)) {
             self.request(Pending::Open(Some(project.clone())), ctx);
             return;
@@ -1501,8 +1549,9 @@ impl App {
                 }
             });
         }
-        self.imports.push(Import { ready: paths.iter().map(|_| None).collect(), paths, spot, left, rx });
-        if left > 0 {
+        let placed = to.is_some();
+        self.imports.push(Import { ready: paths.iter().map(|_| None).collect(), paths, spot, to, left, rx });
+        if left > 0 && !placed {
             self.st.show_tab(Tab::Media);
         }
         ctx.request_repaint();
@@ -1537,11 +1586,12 @@ impl App {
 
     /// Files all opened: they join the project, and the timeline if they were dropped there.
     fn finish_import(&mut self, import: Import) {
-        let Import { paths, spot, ready, .. } = import;
+        let Import { paths, spot, to, ready, .. } = import;
         // New project (no media or events): offer to match it to its first media.
         let p = &self.st.doc.project;
         let fresh = p.media.is_empty() && p.video_tracks.iter().all(|t| t.events.is_empty()) && p.audio_tracks.iter().all(|t| t.events.is_empty());
         let label = match (spot.is_some(), paths.len()) {
+            _ if to.as_ref().is_some_and(|t| *t != To::Music) => n_("Fill the montage"),
             (true, 1) => n_("Add media file"),
             (true, _) => n_("Add media files"),
             (false, 1) => n_("Import media file"),
@@ -1578,6 +1628,7 @@ impl App {
                 placed.extend(created);
             }
         }
+        let filled = to.as_ref().filter(|t| **t != To::Music).map(|to| crate::spots_ui::receive(&mut self.st, &ids.iter().map(|(id, _)| *id).collect::<Vec<_>>(), to));
         self.st.doc.commit(label, before);
         let errors: Vec<String> = ids.iter().filter_map(|(id, name)| rt.error(*id).map(|e| tr!("{name}: {error}", name = name, error = e))).collect();
         self.st.selected_media = ids.last().map(|(id, _)| *id);
@@ -1602,6 +1653,15 @@ impl App {
         };
         let status = std::mem::take(&mut self.st.status);
         self.st.status = crate::clip_sounds::with_note(&self.st, status, &placed);
+        if errors.is_empty() {
+            self.st.status = filled.unwrap_or_else(|| std::mem::take(&mut self.st.status));
+            if to == Some(To::Music) {
+                match ids.iter().find(|(id, _)| rt.has_audio(*id)) {
+                    Some((id, _)) => crate::spots_ui::set_music(&mut self.st, *id),
+                    None => self.st.status = tr!("“{name}” has no sound", name = ids[0].1),
+                }
+            }
+        }
         // Like Vegas: the first media of a new project offers its settings (size, frame rate).
         if fresh {
             let settings = &self.st.doc.project.settings;
@@ -1772,7 +1832,7 @@ impl App {
         let mut run: Option<Cmd> = None;
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button(i18n::trc("menu", "File"), |ui| {
-                for (text, cmd) in [(tr!("New…"), Cmd::NewProject), (tr!("Open…"), Cmd::Open)] {
+                for (text, cmd) in [(tr!("New…"), Cmd::NewProject), (tr!("New from a template…"), Cmd::NewFromTemplate), (tr!("Open…"), Cmd::Open)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -1793,7 +1853,7 @@ impl App {
                     self.autosaves.browse(self.st.doc.path.as_deref());
                 }
                 ui.separator();
-                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export…"), Cmd::Export), (tr!("Export subtitles…"), Cmd::ExportSubtitles), (tr!("Best moments…"), Cmd::FindHighlights), (tr!("Vertical version…"), Cmd::VerticalVersion)] {
+                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export…"), Cmd::Export), (tr!("Export subtitles…"), Cmd::ExportSubtitles), (tr!("Best moments…"), Cmd::FindHighlights), (tr!("Vertical version…"), Cmd::VerticalVersion), (tr!("Save as a template…"), Cmd::SaveTemplate)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2439,6 +2499,8 @@ impl App {
                     c.script.push_front("noop".into());
                 }
             }
+            // ready: once the templates have done what the setup asked of them.
+            Some("ready") if crate::templates_ui::waits(&self.st) => c.script.push_front(step),
             // cursor SECONDS: the cursor placed there.
             Some("cursor") => {
                 self.st.cursor = Time::from_seconds(f64::from(num(1)));
@@ -2489,11 +2551,23 @@ impl eframe::App for App {
         self.timeline.file_drag = self.files.hover(&ctx, open).map(|d| file_drop::FileDrag { pos: scripted.or(d.pos), ..d });
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
         if !dropped.is_empty() {
-            let spot = scripted.or_else(|| file_drop::pointer(&ctx)).and_then(|p| self.timeline.drop_spot(&self.st, p, self.st.snapping != ctx.input(|i| i.modifiers.shift)));
-            self.import_files(dropped, &ctx, spot);
+            let at = scripted.or_else(|| file_drop::pointer(&ctx));
+            // On a place of the montage: in its line, or on its clip.
+            let frame = crate::windows::frame(&ctx);
+            let seen = dropped.iter().any(|p| !is_audio_file(p));
+            let alt = ctx.input(|i| i.modifiers.alt);
+            let place = at.filter(|_| seen).and_then(|p| self.st.templates.spots.place_at(frame, p).or_else(|| Some(self.timeline.replaced_at(&self.st, p, alt)?.clips)));
+            let spot = at.filter(|_| place.is_none()).and_then(|p| self.timeline.drop_spot(&self.st, p, self.st.snapping != ctx.input(|i| i.modifiers.shift)));
+            self.import_for(dropped, &ctx, spot, place.map(To::Place));
         }
         if let Some(paths) = self.st.import.take() {
             self.import_files(paths, &ctx, None);
+        }
+        if let Some((paths, to)) = self.st.placing.take() {
+            self.import_for(paths, &ctx, None, Some(to));
+        }
+        if let Some((name, montage)) = self.st.templates.ready.take() {
+            self.use_template(name, montage, &ctx);
         }
         let asking = self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
         if !asking {
@@ -2660,6 +2734,7 @@ impl eframe::App for App {
         crate::sound_library::poll(&mut self.st, &ctx);
         media_ui::poll(&mut self.st, &ctx);
         crate::highlights_ui::poll(&mut self.st, &ctx);
+        crate::templates_ui::poll(&mut self.st, &ctx);
         self.poll_imports(false, idle);
         let (wanted, gb) = (self.updater.prefs().proxies, self.updater.prefs().proxy_gb);
         self.st.proxies.give_way(self.playback.is_playing());
@@ -2845,6 +2920,7 @@ impl Panels<'_> {
             Tab::Gallery => self.gallery.show(ui, st),
             Tab::Text => crate::text_ui::show(ui, st),
             Tab::Highlights => crate::highlights_ui::show(ui, st),
+            Tab::Templates => crate::templates_ui::show(ui, st),
         }
     }
 }
@@ -2929,6 +3005,10 @@ const MOUSE_HELP: &[&[&str]] = &[
     &[n_("Gallery: “Import image…” for a reference; double-click = compare it in the preview; Match")],
     &[n_("Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)")],
     &[
+        n_("Templates (Alt+M): a montage whose clips are replaced; its cuts, speed, effects and music stay. Drop a clip on an empty place"),
+        n_("of the timeline to fill it, or with Alt on any clip to replace it; right-click a clip: “Replace the clip…”"),
+    ],
+    &[
         n_("Panels: drag a tab by its title to put it elsewhere, or out of the window, onto another screen; “Window” menu to reopen them"),
         n_("the arrow at the end of the tabs does the same for the one in front, and puts it back"),
     ],
@@ -2978,7 +3058,7 @@ impl App {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
-        if self.st.crosses.busy() || self.st.speech.busy() || self.st.highlights.busy() {
+        if self.st.crosses.busy() || self.st.speech.busy() || self.st.highlights.busy() || crate::templates_ui::busy(&self.st) {
             c.frames = 0;
             return;
         }

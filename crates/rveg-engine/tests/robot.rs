@@ -27,7 +27,9 @@ use rveg_engine::edit::{self, EditPoint, Ripple};
 use rveg_engine::moves::{self, CAMERA_MOVES, MoveOptions};
 use rveg_engine::own_moves::{Copied, OwnMove};
 use rveg_engine::pieces::{self, Piece};
+use rveg_engine::slots::{self, Choice};
 use rveg_engine::speed::{self, Place, SPEED_PRESETS, SpeedCurve, SpeedOptions};
+use rveg_engine::starters::STARTERS;
 use rveg_engine::subtitles::{self, Cue};
 use rveg_engine::*;
 use rveg_video::blend::BlendMode;
@@ -410,7 +412,7 @@ impl Robot<'_> {
                 self.doc.edit(label, |$p| { let _ = $do; });
             }};
         }
-        match self.dice.below(54) {
+        match self.dice.below(57) {
             0..=4 => {
                 let (media, at) = (self.media(), self.time().max(Time::ZERO));
                 let (nv, na) = (self.p().video_tracks.len() + 1, self.p().audio_tracks.len() + 1);
@@ -590,6 +592,7 @@ impl Robot<'_> {
             }
             44 => self.settings(),
             51..=53 => self.attaching(),
+            54..=56 => self.templates(),
             45 => {
                 self.new_media();
                 self.journal.note("new media".into());
@@ -817,6 +820,73 @@ impl Robot<'_> {
     }
 
     /// Crosses on a media, and what goes with them.
+    /// Clips replaced in their places, another music, a template made and opened.
+    fn templates(&mut self) {
+        let label = "Robot";
+        let places = slots::all(self.p(), &self.rt);
+        let place = (!places.is_empty()).then(|| self.dice.pick(&places).clone());
+        match (self.dice.below(12), place) {
+            (0..=3, Some(place)) => {
+                let media = self.media();
+                let range = self.dice.once_in(2).then(|| (self.short(), self.short())).filter(|(a, b)| b > a);
+                let best = self.dice.once_in(3).then(|| self.short());
+                let choice = Choice { media, range, best };
+                self.journal.note(format!("fill {:?} with {choice:?}", place.clips));
+                let rt = &self.rt;
+                self.doc.edit(label, |p| drop(slots::fill(p, rt, &place.clips, &choice)));
+            }
+            (4 | 5, Some(place)) => {
+                let dt = self.shift();
+                self.journal.note(format!("another passage {:?} {dt:?}", place.clips));
+                let rt = &self.rt;
+                self.doc.edit(label, |p| {
+                    slots::slide(p, rt, &place.clips, dt);
+                });
+            }
+            (6 | 7, Some(place)) => {
+                self.journal.note(format!("empty {:?}", place.clips));
+                let rt = &self.rt;
+                self.doc.edit(label, |p| {
+                    slots::empty(p, rt, &place.clips);
+                    slots::number_cards(p, rt);
+                });
+            }
+            (8, _) => {
+                let (new, from) = (self.media(), self.short());
+                let Some(old) = remusic::music(self.p(), &self.rt) else { return };
+                self.journal.note(format!("music {new:?} from {from:?} instead of {old:?}"));
+                let rt = &self.rt;
+                self.doc.edit(label, |p| drop(remusic::change(p, rt, old, new, from)));
+            }
+            (9, _) => {
+                // Not too many: a project of hundreds of tracks is another matter.
+                if self.p().video_tracks.len() + self.p().audio_tracks.len() > 12 {
+                    return;
+                }
+                let which = self.dice.below(STARTERS.len());
+                self.journal.note(format!("starter {which}"));
+                self.doc.edit(label, |p| template::pour(p, STARTERS[which].build()));
+            }
+            _ => {
+                let without = template::brings(self.p(), &self.rt).into_iter().filter(|_| self.dice.once_in(2)).map(|(id, _)| id).collect();
+                let taken = self.dice.once_in(4);
+                self.journal.note(format!("template without {without:?}, taken {taken}"));
+                let made = template::make(self.p(), &self.rt, &without);
+                let path = self.folder.join("t.rvegt");
+                let about = template::About::of(self.p(), &self.rt, "é");
+                template::write(&path, &about, &made, None).expect("written");
+                let (found, p) = template::open(&path, &self.folder.join("media")).expect("opened");
+                assert_eq!((found.name, found.places), (about.name, about.places));
+                let wrong = faults(&p);
+                assert!(wrong.is_empty(), "the template: {wrong:?}");
+                if taken {
+                    self.take(p);
+                }
+            }
+        }
+        self.rt.sync(&self.doc.project);
+    }
+
     fn attaching(&mut self) {
         let shown = self.picture();
         let media = if self.dice.once_in(20) { self.media() } else { edit::video_event(self.p(), shown).map_or(Id(999_999), |e| e.media) };

@@ -852,7 +852,8 @@ fn generators(ui: &mut egui::Ui, st: &mut State) {
     let mut add = None;
     title(ui, tr!("Video generator"));
     let list: Vec<&'static PluginInfo> = st.rt.registry.video_generators.iter().map(|g| g.info()).collect();
-    for info in list {
+    // The card of an empty place comes with a template.
+    for info in list.into_iter().filter(|i| i.id != rveg_video::generator::SLOT_ID) {
         if ui.button(tr(info.name)).clicked() {
             let (width, height) = (st.doc.project.settings.width, st.doc.project.settings.height);
             add = Some((n_("Add generator"), info, MediaSource::VideoGenerator { generator: PluginRef::with_defaults(info), width, height }));
@@ -928,6 +929,12 @@ fn empty(ui: &mut egui::Ui, st: &mut State) {
     if resp.clicked() {
         st.import = crate::app::pick_media();
     }
+    ui.add_space(8.0);
+    ui.vertical_centered(|ui| {
+        if ui.button(tr!("Begin with a template…")).on_hover_text(tr!("A montage ready to receive your clips")).clicked() {
+            crate::templates_ui::browse(st);
+        }
+    });
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -1319,6 +1319,41 @@ clips worth keeping. Everything is computed on the computer.
 Not yet: the kills of other games. A menu with loud music or a video played on the desktop is not told
 from the game.
 
+**Templates** (the **Templates** tab, Alt+M; `rveg_engine::{slots, remusic, template, starters}`;
+`templates_ui`, `spots_ui`). A montage is made again with other clips: its cuts, its speed ramps, its
+effects, its transitions and its music stay.
+
+- *Places* (`slots`). Every montage has them, template or not: the clips that come from files. Clips
+  that show the same passage (the two halves of a cut clip, its blurred copy behind it, a replay) form
+  one place and are filled together. A logo, a texture, a light leak are part of the template: they are
+  recognized, and this can be changed (`MediaItem::stays`).
+- *Filling one*. The new clip plays through the same speed ramp. Its best instant, when it is known (a
+  highlight), falls in the slow motion of the place, or on the beat nearest to its middle; otherwise the
+  middle of the file is taken. The framing is kept, for its own proportions. Too short, it is slowed down,
+  to half its speed at most (`SLOWEST`), then starts again; the panel says so. What followed the old picture
+  (stabilization, tracked masks, attached things) lets go of it. An empty place is a card with its number
+  and how much footage it needs (`rveg.gen.slot`), drawn at the size it is asked for.
+- *Another music* (`remusic`). What fell on the beats of the old music falls on those of the new one: the
+  cuts, the keyframes, the ramps, the effects, the markers. The tempos are compared at the nearest beat,
+  its double or its half, so a song twice as fast does not halve the montage. Without a clear beat, the
+  cuts stay. A template without its music keeps the tempo with a metronome (`rveg.gen.metronome`), until
+  another one takes its place.
+- *The file* (`template`, `archive`). One `.rvegt` file: a ZIP archive, its contents stored as they are,
+  with what the template is (`template.json`), its project, its cover and the files it needs (music, logo,
+  LUT), each of which can be left out. The clips of its maker are not in it, nor any path. It may come from
+  anyone: sizes are bounded before anything is read, only pictures, sounds, videos and LUTs are taken out,
+  under names of their own, and the project goes through the same repair as any other (§ 6).
+- *Those included* (`starters`): six, written in code, in the language of the interface, without any sound
+  effect. Their covers are drawn by the engine, one after another, the first time the tab is seen.
+- *The panel*. Its first page has the templates; their covers play under the mouse. Those of the user are
+  the files of `%APPDATA%\Rustyveg\templates`. The second page is the montage: its music, whose part can
+  be dragged, its titles to type, and a line for each place, with the passage it plays, dragged as well.
+  Two lines are swapped by dropping one on the other. Several files fill the empty places in their order;
+  a long recording gives its best moments instead. On the timeline, a clip dropped on a card fills it, and
+  with Alt it replaces any clip.
+
+Not yet: places of a duration that changes with the clip, and templates found online.
+
 **Effects of time** (`rveg_video::time`, category Time). An effect sees one frame; these ask the
 engine for others (`VideoFx::temporal`): the engine plans the clip again at those instants with
 the effects **before** them in its chain (`plan_upto`, at most two effects of time within each
@@ -2013,7 +2048,7 @@ A short session of the first three runs with the tests (`cargo test`). For hours
 
 ## 6. In-house project format
 
-JSON text file (`.rveg` extension), versioned (`"version": 1` + migrations), readable
+JSON text file (`.rveg` extension; a template, `.rvegt`, is one with the files it needs, § 4.5), versioned (`"version": 1` + migrations), readable
 and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is

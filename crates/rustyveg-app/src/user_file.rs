@@ -4,6 +4,11 @@
 
 use std::path::{Path, PathBuf};
 
+/// A folder of the user's files.
+pub fn folder(name: &str) -> PathBuf {
+    path(name)
+}
+
 fn path(name: &str) -> PathBuf {
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
     base.join("Rustyveg").join(name)

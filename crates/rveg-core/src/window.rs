@@ -315,6 +315,11 @@ impl Window {
         Window { shape: self.shape.stretched(factor), path: self.path.stretched(factor), track: self.track.as_ref().map(|m| m.stretched(factor)), ..self.clone() }
     }
 
+    /// Its keys at other instants, in the same order ([`Envelope::retimed`]).
+    pub fn retimed(&self, at: impl Fn(Time) -> Time) -> Window {
+        Window { shape: self.shape.retimed(&at), path: self.path.retimed(&at), track: self.track.as_ref().map(|m| m.retimed(&at)), ..self.clone() }
+    }
+
     /// Cuts at local time `at`.
     pub fn split_at(&self, at: Time) -> (Window, Window) {
         let (sa, sb) = self.shape.split_at(at);

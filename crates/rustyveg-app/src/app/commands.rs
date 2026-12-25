@@ -238,6 +238,8 @@ impl App {
                 media.dedup();
                 crate::highlights_ui::find(&mut self.st, &media);
             }
+            Cmd::NewFromTemplate => crate::templates_ui::browse(&mut self.st),
+            Cmd::SaveTemplate => crate::templates_ui::save_as(&mut self.st),
             Cmd::VerticalVersion => self.vertical.show_for(&self.st, self.st.selection.clone()),
             Cmd::Help => self.help ^= true,
 
@@ -250,6 +252,7 @@ impl App {
             Cmd::ShowSounds => self.st.tab_requests.push((Tab::Sounds, true)),
             Cmd::ShowTranscript => self.st.tab_requests.push((Tab::Text, true)),
             Cmd::ShowHighlights => self.st.tab_requests.push((Tab::Highlights, true)),
+            Cmd::ShowTemplates => self.st.tab_requests.push((Tab::Templates, true)),
             Cmd::ShowScopes => self.st.tab_requests.push((Tab::Scopes, true)),
             Cmd::ShowProperties => self.st.tab_requests.push((Tab::Properties, true)),
             Cmd::ShowColor => self.st.tab_requests.push((Tab::Color, true)),
@@ -1207,6 +1210,7 @@ impl App {
             .add_filter(tr!("Projects and media"), &all)
             .add_filter(tr!("Rustyveg project"), &[document::EXTENSION])
             .add_filter(tr!("Media files"), &media)
+            .add_filter(tr!("Rustyveg template"), &[rveg_engine::template::EXTENSION])
             .add_filter(tr!("All files"), &["*"]);
         if let Some(paths) = outside::pick_files(dialog) {
             self.import_files(paths, ctx, None);

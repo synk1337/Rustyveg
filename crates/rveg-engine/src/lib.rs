@@ -11,6 +11,7 @@
 //!       ─▶ track FX ─▶ opacity + blend mode ─▶ compositing ─▶ output FX
 //! ```
 
+pub mod archive;
 pub mod attached;
 pub mod attaching;
 pub mod beats;
@@ -32,14 +33,18 @@ pub mod pieces;
 pub mod prints;
 pub mod registry;
 mod repair;
+pub mod remusic;
 pub mod render_audio;
 pub mod render_video;
 pub mod runtime;
+pub mod slots;
 pub mod sounds;
 pub mod speech;
 pub mod speed;
+pub mod starters;
 pub mod streams;
 pub mod subtitles;
+pub mod template;
 pub mod track;
 pub mod transitions;
 pub mod vertical;

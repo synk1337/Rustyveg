@@ -94,7 +94,7 @@ impl Project {
         // Identifiers: each its own, below the next one.
         let largest = |p: &Project| {
             let media = p.media.iter().flat_map(|m| std::iter::once(m.id.0).chain(m.parts.iter().map(|part| part.id.0)).chain(m.crosses.iter().map(|c| c.id.0)));
-            let video = p.video_tracks.iter().flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().map(|e| e.id.0)));
+            let video = p.video_tracks.iter().flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().flat_map(|e| std::iter::once(e.id.0).chain(e.slot.map(|s| s.id.0)))));
             let audio = p.audio_tracks.iter().flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().map(|e| e.id.0)));
             media.chain(video).chain(audio).max().unwrap_or(0)
         };
@@ -196,6 +196,9 @@ impl Project {
                 });
             }
             r.values(&mut e.opacity, |v| v.clamp(0.0, 1.0));
+            if let Some(s) = &mut e.slot {
+                r.set(&mut s.slowed, |v| if v > 0.0 { v.clamp(crate::slots::SLOWEST, 1.0) } else { 1.0 });
+            }
             for k in &mut e.transition_keys {
                 r.set(&mut k.at, |v| v.clamp(-10.0, 10.0));
                 r.set(&mut k.progress, |v| v.clamp(-10.0, 10.0));
@@ -242,7 +245,7 @@ impl Project {
             // Its number may be that of a track or of another clip.
             let new = if seen.insert(id) { id } else { self.new_id() };
             self.next_id = self.next_id.max(new.0 + 1);
-            self.media.push(MediaItem { id: new, name: "?".into(), source: MediaSource::File { path: PathBuf::new() }, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), crosses: Vec::new() });
+            self.media.push(MediaItem::new(new, "?", MediaSource::File { path: PathBuf::new() }));
             let video = self.video_tracks.iter_mut().flat_map(|t| t.events.iter_mut().map(|e| &mut e.media));
             video.chain(self.audio_tracks.iter_mut().flat_map(|t| t.events.iter_mut().map(|e| &mut e.media))).filter(|m| **m == id).for_each(|m| *m = new);
             r.0 += 1;

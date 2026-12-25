@@ -706,6 +706,42 @@ impl Timeline {
         g.lanes.contains(p).then(|| self.spot_at(st, &g.rows, g.lane_left, p, snapping))
     }
 
+    /// The place of the montage a media dropped at `p` would take: that of an empty one, or with
+    /// Alt that of any clip.
+    pub fn replaced_at(&self, st: &State, p: Pos2, alt: bool) -> Option<rveg_engine::slots::Slot> {
+        let g = self.geom.as_ref()?;
+        let project = &st.doc.project;
+        // Most of the time, nothing to look for.
+        if !g.lanes.contains(p) || !(alt || crate::spots_ui::any_empty(project)) {
+            return None;
+        }
+        let hit = self.hit(&st.rt, project, &g.rows, g.lane_left, p)?;
+        if !alt && !crate::spots_ui::is_card(project, hit.id) {
+            return None;
+        }
+        rveg_engine::slots::of_clip(project, &st.rt, hit.id)
+    }
+
+    /// [`Timeline::replaced_at`], for these pieces: a sound replaces no picture.
+    fn replaced_by(&self, st: &State, p: Pos2, alt: bool, list: &[(String, pieces::Piece)]) -> Option<rveg_engine::slots::Slot> {
+        list.iter().any(|(_, piece)| piece.video && st.rt.has_video(piece.media)).then(|| self.replaced_at(st, p, alt))?
+    }
+
+    /// The clips a dropped media would replace the picture of.
+    fn paint_replaced(&self, painter: &egui::Painter, st: &State, rows: &[Row], lane_left: f32, p: Pos2, slot: &rveg_engine::slots::Slot) {
+        let project = &st.doc.project;
+        for id in slot.clips.iter().flat_map(|id| edit::linked_sounds(project, *id)).chain(slot.clips.iter().copied()) {
+            let track = edit::locate(project, id);
+            let row = rows.iter().find(|r| track.as_ref().is_some_and(|l| r.kind == l.kind && r.track == l.track));
+            if let (Some(r), Some((a, b, _))) = (row, edit::span(project, id)) {
+                let clip = Rect::from_min_max(pos2(self.x_of(lane_left, secs(a)), r.top + 1.0), pos2(self.x_of(lane_left, secs(b)), r.top + r.height - 1.0));
+                painter.rect(clip, 3.0, theme::faded(theme::MARK, 0.22), Stroke::new(2.0, theme::MARK), StrokeKind::Inside);
+            }
+        }
+        let text = if slot.empty { tr!("Put it here: the cuts, speed and effects stay") } else { tr!("Replace the clip: its cuts, speed and effects stay") };
+        theme::tip_at(painter, p + vec2(20.0, 14.0), text.into(), TEXT);
+    }
+
     /// Is `p` on the tracks (or the ruler), beside their headers?
     pub fn on_lanes(&self, p: Pos2) -> bool {
         self.geom.as_ref().is_some_and(|g| p.x >= g.lane_left && p.x <= g.lanes.right() && p.y <= g.lanes.bottom() && p.y >= g.lanes.top() - RULER_H)
@@ -1297,7 +1333,11 @@ impl Timeline {
         // Files dragged from Explorer: their ghost, where they would land.
         let snapping = st.snapping != ui.input(|i| i.modifiers.shift);
         let file_ghost = self.file_drag.as_ref().and_then(|d| d.pos.filter(|p| lanes.contains(*p)).map(|p| (p, &d.items)));
-        if let Some((p, items)) = file_ghost {
+        let alt = ui.input(|i| i.modifiers.alt);
+        let onto = file_ghost.filter(|(_, items)| items.iter().any(|(_, f)| f.as_ref().is_none_or(|f| f.video))).and_then(|(p, _)| self.replaced_at(st, p, alt));
+        if let (Some((p, _)), Some(slot)) = (file_ghost, &onto) {
+            self.paint_replaced(&lane_painter, st, &rows, lane_left, p, slot);
+        } else if let Some((p, items)) = file_ghost {
             self.paint_ghost(&lane_painter, st, &rows, lanes, rows_bottom, p, snapping, items);
         } else if st.doc.project.video_tracks.is_empty() && st.doc.project.audio_tracks.is_empty() && !egui::DragAndDrop::has_any_payload(ui.ctx()) {
             painter.text(lanes.center() - vec2(0.0, 24.0), Align2::CENTER_CENTER, icons::FILM, theme::font(34.0), theme::FAINT);
@@ -1322,8 +1362,12 @@ impl Timeline {
                 if let Payload::Media(list) = &*payload
                     && lanes.contains(p)
                 {
-                    let items: Vec<_> = list.iter().map(|(name, piece)| (name.clone(), Some(pieces::footprint(&st.doc.project, &st.rt, piece).1))).collect();
-                    self.paint_ghost(&lane_painter, st, &rows, lanes, rows_bottom, p, snapping, &items);
+                    if let Some(slot) = self.replaced_by(st, p, alt, list) {
+                        self.paint_replaced(&lane_painter, st, &rows, lane_left, p, &slot);
+                    } else {
+                        let items: Vec<_> = list.iter().map(|(name, piece)| (name.clone(), Some(pieces::footprint(&st.doc.project, &st.rt, piece).1))).collect();
+                        self.paint_ghost(&lane_painter, st, &rows, lanes, rows_bottom, p, snapping, &items);
+                    }
                 }
                 if let Payload::Sound(pick) = &*payload
                     && lanes.contains(p)
@@ -1373,7 +1417,14 @@ impl Timeline {
         }
         if let Some(payload) = resp.dnd_release_payload::<Payload>() {
             if let Some(p) = ui.ctx().pointer_interact_pos() {
-                self.drop_payload(st, &rows, lane_left, p, snapping, &payload);
+                let list = if let Payload::Media(list) = &*payload { list.as_slice() } else { &[] };
+                match self.replaced_by(st, p, alt, list) {
+                    Some(slot) => {
+                        let pieces: Vec<pieces::Piece> = list.iter().map(|(_, piece)| *piece).collect();
+                        crate::spots_ui::replace(st, slot.clips[0], &pieces);
+                    }
+                    None => self.drop_payload(st, &rows, lane_left, p, snapping, &payload),
+                }
             }
         }
 
@@ -4052,6 +4103,10 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
     }
     if ui.button(tr!("Open its media in the source viewer")).on_hover_text(tr!("To look at all of it, or take another piece of it")).clicked() {
         crate::source_viewer::open_clip(st, id);
+        ui.close();
+    }
+    if rveg_engine::slots::of_clip(&st.doc.project, &st.rt, id).is_some_and(|s| !s.stays) && ui.button(tr!("Replace the clip…")).on_hover_text(tr!("Another file in its place: its cuts, speed, effects and transitions stay. Or drop one on it with Alt")).clicked() {
+        crate::spots_ui::pick_for(st, id);
         ui.close();
     }
     ui.separator();

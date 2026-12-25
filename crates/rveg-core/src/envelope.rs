@@ -197,6 +197,12 @@ impl<T: Lerp> Envelope<T> {
         if self.lone { env.animated() } else { env }
     }
 
+    /// Its keys at other instants, in the same order: `at` never goes back.
+    pub fn retimed(&self, at: impl Fn(Time) -> Time) -> Self {
+        let env = Envelope::from_keys(self.keys.iter().map(|k| Keyframe { time: at(k.time), ..k.clone() }));
+        if self.lone { env.animated() } else { env }
+    }
+
     /// Splits the envelope at instant `t` (when an event is split); the right part is rebased to 0.
     /// The split is **exact**: each part keeps the keys that bracket `t` (so a key may extend past
     /// the part), because a slice of a smooth or fast curve is not itself a smooth or fast curve.

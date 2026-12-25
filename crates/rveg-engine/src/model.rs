@@ -276,6 +276,19 @@ pub struct VideoEvent {
     /// How the event mixes with the tracks below it (its track's mode comes after).
     #[serde(default, skip_serializing_if = "is_normal")]
     pub blend: BlendMode,
+    /// The place it has in a template ([`crate::slots`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot: Option<InSlot>,
+}
+
+/// A clip in a place of a template, which another media can take.
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct InSlot {
+    /// Those of the same place are filled together.
+    pub id: Id,
+    /// What its speed was multiplied by, for a media too short to last as long as the place.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub slowed: f64,
 }
 
 impl VideoEvent {
@@ -305,6 +318,7 @@ impl VideoEvent {
             stabilize: None,
             opacity: opaque(),
             blend: BlendMode::SourceAlpha,
+            slot: None,
         }
     }
 
@@ -736,6 +750,21 @@ pub struct MediaItem {
     /// The details followed in its picture ([`crate::cross`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub crosses: Vec<crate::cross::Cross>,
+    /// It belongs to the montage (a logo, a texture), or gives its place to another one in a
+    /// template; `None`: by what it is ([`crate::slots::staying`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stays: Option<bool>,
+}
+
+impl MediaItem {
+    pub fn new(id: Id, name: &str, source: MediaSource) -> MediaItem {
+        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), crosses: Vec::new(), stays: None }
+    }
+
+    /// Is it the picture of a place still to be filled?
+    pub fn is_empty_slot(&self) -> bool {
+        matches!(&self.source, MediaSource::VideoGenerator { generator, .. } if generator.plugin == rveg_video::generator::SLOT_ID)
+    }
 }
 
 /// Timeline marker (M key).
@@ -803,7 +832,7 @@ impl Project {
         /// Adds a media and returns its identifier.
     pub fn add_media(&mut self, name: &str, source: MediaSource) -> Id {
         let id = self.new_id();
-        self.media.push(MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), crosses: Vec::new() });
+        self.media.push(MediaItem::new(id, name, source));
         id
     }
 

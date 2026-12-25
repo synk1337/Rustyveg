@@ -5,9 +5,9 @@
 
 use std::f32::consts::{PI, TAU};
 use std::fmt::Debug;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use rveg_core::i18n::n_;
+use rveg_core::i18n::{decimal, n_};
 use rveg_core::{FrameRate, ParamSpec, Params, PluginInfo, Time};
 
 use crate::draw::{fill_circle, fill_rect, stroke_circle, stroke_line};
@@ -321,6 +321,94 @@ pub fn landscape(width: u32, height: u32) -> Frame {
     f
 }
 
+/// A place to fill in a template. There may be dozens: its card is drawn at the size it is asked for,
+/// and only the last one is kept.
+#[derive(Debug)]
+struct SlotCard {
+    width: u32,
+    height: u32,
+    number: u32,
+    length: f32,
+    drawn: Mutex<Option<Frame>>,
+}
+
+impl VideoSource for SlotCard {
+    fn is_still(&self) -> bool {
+        true
+    }
+    fn any_size(&self) -> bool {
+        true
+    }
+    fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+    fn frame_rate(&self) -> FrameRate {
+        FrameRate::FPS_30
+    }
+    fn duration(&self) -> Option<Time> {
+        None
+    }
+    fn frame(&self, index: i64) -> Frame {
+        self.frame_for(index, self.size(), false)
+    }
+    fn frame_for(&self, _: i64, size: (u32, u32), _: bool) -> Frame {
+        let mut drawn = self.drawn.lock().unwrap_or_else(|e| e.into_inner());
+        if drawn.as_ref().is_none_or(|f| f.size() != size) {
+            *drawn = Some(slot_card(size.0, size.1, self.number, self.length));
+        }
+        drawn.clone().expect("drawn just now")
+    }
+}
+
+/// The card of a place to fill: a color of its own, its number and the footage it needs. Low in the
+/// picture: titles are often in the middle.
+fn slot_card(width: u32, height: u32, number: u32, length: f32) -> Frame {
+    let (w, h) = (width as f32, height as f32);
+    let small = w.min(h);
+    // Neighbors far apart on the color wheel.
+    let hue = (0.55 + number as f32 * 0.381_966).fract() * 6.0;
+    let shade = |v: f32| crate::creative::from_hsv(hue, 0.55, v);
+    let (top, bottom, line) = (shade(0.40), shade(0.13), shade(0.62));
+    let (inset, thin) = (small * 0.055, (small * 0.006).max(1.0));
+    let mut f = Frame::from_fn(width, height, |x, y| {
+        let (x, y) = (x as f32 + 0.5, y as f32 + 0.5);
+        let k = (0.35 * x / w + 0.65 * y / h).clamp(0.0, 1.0);
+        let edge = (x.min(w - x) - inset).min(y.min(h - y) - inset);
+        let on = if (0.0..thin).contains(&edge) { 0.7 } else { 0.0 };
+        let of = |c: usize| {
+            let ground = top[c] + (bottom[c] - top[c]) * k;
+            ground + (line[c] - ground) * on
+        };
+        Rgba::rgb(of(0), of(1), of(2))
+    });
+    let middle = h - small * 0.255;
+    write_in(&mut f, &number.to_string(), small * 0.25, middle, [1.0; 3], 0.92);
+    if length > 0.0 {
+        write_in(&mut f, &format!("{} s", decimal(f64::from(length), 1)), small * 0.085, middle + small * 0.145, line.map(|c| (c * 1.5).min(1.0)), 1.0);
+    }
+    f
+}
+
+/// Writes `text` in the middle of a line, `size` pixels high at `y`.
+fn write_in(f: &mut Frame, text: &str, size: f32, y: f32, color: [f32; 3], strength: f32) {
+    let (w, h) = f.size();
+    let Some((tw, th, cover)) = crate::title::sample(text, "Segoe UI", size.min(700.0)) else {
+        // No font: the bitmap one.
+        let scale = ((size / 9.0) as u32).max(1);
+        draw_text(f, (i64::from(w) - i64::from(text_width(text, scale))) / 2, y as i64 - i64::from(text_height(scale)) / 2, scale, Rgba::rgb(color[0], color[1], color[2]), text);
+        return;
+    };
+    let (left, top) = ((i64::from(w) - i64::from(tw)) / 2, y as i64 - i64::from(th) / 2);
+    for (i, c) in cover.iter().enumerate().filter(|(_, c)| **c > 0.0) {
+        let (x, y) = (left + i as i64 % i64::from(tw), top + i as i64 / i64::from(tw));
+        if (0..i64::from(w)).contains(&x) && (0..i64::from(h)).contains(&y) {
+            let p = &mut f.pixels_mut()[(y * i64::from(w) + x) as usize];
+            let k = c * strength;
+            (p.r, p.g, p.b) = (p.r + (color[0] - p.r) * k, p.g + (color[1] - p.g) * k, p.b + (color[2] - p.b) * k);
+        }
+    }
+}
+
 /// Offline media (file not found, decoder failure): an explicit red test pattern rather than a
 /// crash — like "Media Offline" in other software.
 #[derive(Debug, Clone)]
@@ -428,6 +516,14 @@ static TEXT: PluginInfo = PluginInfo {
 /// Resolve's adjustment clip). The engine reads it in place of a source; alone, it is transparent.
 pub const ADJUSTMENT_ID: &str = "rveg.gen.adjustment";
 static ADJUSTMENT: PluginInfo = PluginInfo { id: ADJUSTMENT_ID, name: n_("Adjustment clip"), category: n_("Generators"), params: &[] };
+/// Id of a place to fill in a template: a card with its number and how long it lasts.
+pub const SLOT_ID: &str = "rveg.gen.slot";
+static SLOT: PluginInfo = PluginInfo {
+    id: SLOT_ID,
+    name: n_("Clip to choose"),
+    category: n_("Generators"),
+    params: &[ParamSpec::float("number", n_("Number"), "", 1.0, 9999.0, 1.0), ParamSpec::float("length", n_("Length"), n_("s"), 0.0, 36_000.0, 0.0)],
+};
 static LANDSCAPE: PluginInfo = PluginInfo { id: "rveg.gen.landscape", name: n_("Landscape (test photo)"), category: n_("Generators"), params: &[] };
 static CHECKER: PluginInfo = PluginInfo {
     id: "rveg.gen.checker",
@@ -458,6 +554,7 @@ pub fn builtin() -> Vec<Arc<dyn VideoGenerator>> {
         }),
         g(&LANDSCAPE, |_, width, height, _| Arc::new(StillImage { image: landscape(width, height) })),
         g(&ADJUSTMENT, |_, width, height, _| Arc::new(Transparent { width, height })),
+        g(&SLOT, |p, width, height, _| Arc::new(SlotCard { width, height, number: p.float("number", Time::ZERO).round() as u32, length: p.float("length", Time::ZERO), drawn: Mutex::default() })),
         g(&CHECKER, |p, width, height, _| {
             let cell = p.float("cell", Time::ZERO).max(1.0) as u32;
             let (a, b) = (rgba(p.color("a")), rgba(p.color("b")));

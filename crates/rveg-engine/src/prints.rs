@@ -164,6 +164,7 @@ impl Printer<'_> {
             stabilize,
             opacity,
             blend,
+            slot: _,
         } = e;
         let named = if self.q.mask_view.is_some() { id.0 } else { 0 };
         let time = self.of(&(start, take_offset, playback_rate, velocity, loop_media, resample));

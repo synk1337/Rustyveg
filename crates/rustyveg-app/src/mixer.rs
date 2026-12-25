@@ -222,7 +222,8 @@ impl Mixer {
         // ---- Header: name (click: selects the track) ----
         let head = Rect::from_min_size(r.min, vec2(r.width(), 20.0));
         painter.rect_filled(Rect::from_min_size(r.min, vec2(r.width(), 2.0)), egui::CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }, accent);
-        painter.with_clip_rect(head.shrink(3.0).intersect(painter.clip_rect())).text(head.center() + vec2(0.0, 2.0), Align2::CENTER_CENTER, &name, theme::bold(12.0), theme::BRIGHT);
+        let shown = theme::cut(&painter, &name, theme::bold(12.0), theme::BRIGHT, head.width() - 8.0);
+        painter.galley(head.center() + vec2(0.0, 2.0) - shown.size() / 2.0, shown, theme::BRIGHT);
         if let Strip::Track(i, _) = which {
             let resp = ui.interact(head, uid.with("nom"), Sense::click()).on_hover_text(&name);
             if resp.clicked() {

@@ -53,7 +53,7 @@ pub fn hue_chroma(c: [f32; 3]) -> (f32, f32) {
 }
 
 /// The color of hue `h` (0..6), saturation `s` and value `v`.
-fn from_hsv(h: f32, s: f32, v: f32) -> [f32; 3] {
+pub(crate) fn from_hsv(h: f32, s: f32, v: f32) -> [f32; 3] {
     let f = |n: f32| {
         let k = wrap6(n + h);
         v - v * s * k.min(4.0 - k).clamp(0.0, 1.0)

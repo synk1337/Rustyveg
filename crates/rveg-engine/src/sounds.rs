@@ -47,7 +47,7 @@ pub fn open(path: &Path, sample_rate: u32) -> Result<Arc<dyn AudioSource>, Strin
 /// short sound file?
 pub fn is_effect(p: &Project, rt: &Runtime, media: Id) -> bool {
     match p.media_item(media).map(|m| &m.source) {
-        Some(MediaSource::AudioGenerator { generator }) => !matches!(generator.plugin.as_str(), "rveg.gen.tone" | "rveg.gen.demo_song"),
+        Some(MediaSource::AudioGenerator { generator }) => !matches!(generator.plugin.as_str(), "rveg.gen.tone" | "rveg.gen.demo_song" | rveg_audio::source::METRONOME_ID),
         Some(MediaSource::File { .. }) => !rt.has_video(media) && rt.duration(media).is_some_and(|d| d.seconds() <= EFFECT_WITHIN),
         _ => false,
     }

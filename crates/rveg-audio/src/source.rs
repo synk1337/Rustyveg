@@ -278,6 +278,47 @@ impl AudioSource for Tone {
     }
 }
 
+/// A click on every beat, higher on the first one of each bar: the tempo, until there is a music.
+#[derive(Debug, Clone)]
+pub struct Metronome {
+    pub sample_rate: u32,
+    pub bpm: f32,
+    /// Beats in a bar.
+    pub bar: u32,
+}
+
+impl AudioSource for Metronome {
+    fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+    fn channels(&self) -> usize {
+        2
+    }
+    fn duration(&self) -> Option<Time> {
+        None
+    }
+    fn read(&self, start: i64, out: &mut AudioBuffer) {
+        use std::f64::consts::TAU;
+        let sr = f64::from(self.sample_rate);
+        let beat = 60.0 / f64::from(self.bpm.max(20.0));
+        for ch in out.channels_mut() {
+            for (i, s) in ch.iter_mut().enumerate() {
+                let t = (start + i as i64) as f64 / sr;
+                let n = (t / beat).floor();
+                let since = t - n * beat;
+                *s = if t < 0.0 || since > 0.12 {
+                    0.0
+                } else {
+                    let first = n as i64 % i64::from(self.bar.max(1)) == 0;
+                    let (freq, level) = if first { (1568.0, 0.5) } else { (1046.5, 0.3) };
+                    // A soft start, so that it does not crackle.
+                    (level * (since / 0.0015).min(1.0) * (-since / 0.022).exp() * (TAU * freq * since).sin()) as f32
+                };
+            }
+        }
+    }
+}
+
 /// Audio generator as a plug-in.
 pub trait AudioGenerator: Debug + Send + Sync {
     fn info(&self) -> &'static PluginInfo;
@@ -318,6 +359,14 @@ static SONG: PluginInfo = PluginInfo {
         ParamSpec::float("bpm", n_("Tempo"), n_("BPM"), 40.0, 240.0, 120.0),
     ],
 };
+/// Id of the metronome, the music of a template that has none.
+pub const METRONOME_ID: &str = "rveg.gen.metronome";
+static METRONOME: PluginInfo = PluginInfo {
+    id: METRONOME_ID,
+    name: n_("Metronome"),
+    category: n_("Generators"),
+    params: &[ParamSpec::float("bpm", n_("Tempo"), n_("BPM"), 20.0, 400.0, 120.0), ParamSpec::float("bar", n_("Beats per bar"), "", 1.0, 16.0, 4.0)],
+};
 
 /// All the built-in audio generators.
 pub fn builtin() -> Vec<Arc<dyn AudioGenerator>> {
@@ -333,6 +382,7 @@ pub fn builtin() -> Vec<Arc<dyn AudioGenerator>> {
             Arc::new(Tone { sample_rate: sr, freq: p.float("freq", Z), amplitude, length: p.float("length", Z) })
         }),
         g(&SONG, |p, sr| Arc::new(demo_song(sr, p.float("length", Z), p.float("bpm", Z)))),
+        g(&METRONOME, |p, sr| Arc::new(Metronome { sample_rate: sr, bpm: p.float("bpm", Z), bar: p.float("bar", Z).round() as u32 })),
     ]);
     all
 }

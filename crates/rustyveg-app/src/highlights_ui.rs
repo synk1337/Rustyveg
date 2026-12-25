@@ -17,6 +17,7 @@ use rveg_core::i18n::n_;
 use rveg_core::{Time, tr, trn};
 use rveg_engine::highlights::{self, Known, Moment, Sign, Wish};
 use rveg_engine::pieces::{self, Piece};
+use rveg_engine::slots::Choice;
 use rveg_engine::{Id, MediaSource};
 use serde_json::{Value, json};
 
@@ -33,7 +34,7 @@ const ROW: f32 = 54.0;
 const VIEW: f32 = 30.0;
 /// Height of what is under the list, and of a panel where the list scrolls alone. In a lower one,
 /// what is above scrolls with it, and what is looked for is in the menu.
-const FOOT: f32 = 36.0;
+const FOOT: f32 = 44.0;
 const TALL: f32 = 370.0;
 /// Those that score more are checked at first.
 const GOOD_ONE: f32 = 0.4;
@@ -148,6 +149,8 @@ enum Action {
     Check(Place),
     Place(Vec<Place>, Where),
     Keep(Vec<Place>),
+    /// In the empty places of a template.
+    Fill(Vec<Place>),
     Forget(Place),
 }
 
@@ -166,18 +169,31 @@ pub fn can(st: &State, media: Id) -> bool {
 pub fn find(st: &mut State, media: &[Id]) {
     let media: Vec<Id> = media.iter().copied().filter(|m| can(st, *m)).collect();
     st.show_tab(Tab::Highlights);
-    let h = &mut st.highlights;
-    h.target = match media[..] {
+    st.highlights.target = match media[..] {
         [] => return,
         [one] => Some(Some(one)),
         _ => Some(None),
     };
-    for m in media {
+    listen_to(st, &media);
+}
+
+/// Looks for the highlights of those among these media that were not listened to yet.
+pub fn listen_to(st: &mut State, media: &[Id]) {
+    st.highlights.load();
+    let h = &mut st.highlights;
+    for m in media.iter().copied() {
         if !h.todo.contains(&m) && h.job.as_ref().is_none_or(|j| j.media != m) && h.found.iter().all(|f| f.media != m) {
             h.failed.retain(|f| *f != m);
             h.todo.push(m);
         }
     }
+}
+
+/// What was found in these media, but for what was set aside: each moment, and how good it is.
+pub fn moments(st: &State, media: &[Id]) -> Vec<(Choice, f32)> {
+    let found = st.highlights.found.iter().filter(|f| media.contains(&f.media));
+    let of = |f: &Found, c: &Clip| (Choice { media: f.media, range: Some(c.range), best: Some(c.moment.best) }, c.moment.score);
+    found.flat_map(|f| f.clips.iter().filter(|c| !c.gone).map(move |c| of(f, c))).collect()
 }
 
 /// Automated checks: words separated by commas. `find` (or `find=N`, the N-th media), `count=N`,
@@ -211,6 +227,7 @@ fn run(st: &mut State) {
             "place" => h.act(st, Some(Action::Place(checked, Where::End))),
             "cursor" => h.act(st, Some(Action::Place(checked, Where::Cursor))),
             "parts" => h.act(st, Some(Action::Keep(checked))),
+            "fill" => h.act(st, Some(Action::Fill(checked))),
             "best" => h.best_first ^= true,
             "longest" => h.change(|w| w.longest = n as f64),
             _ => {
@@ -312,7 +329,13 @@ impl Highlights {
         &self.found[f].clips[c]
     }
 
-    fn share(&self) -> f32 {
+    /// Stops listening.
+    pub fn stop(&mut self) {
+        self.job = None;
+        self.todo.clear();
+    }
+
+    pub fn share(&self) -> f32 {
         self.job.as_ref().map_or(0.0, |j| f32::from_bits(j.share.load(Ordering::Relaxed)))
     }
 
@@ -482,6 +505,11 @@ impl Highlights {
                 });
                 st.status = trn!("{n} part kept under its media, in Project media", "{n} parts kept under their media, in Project media", parts.len());
             }
+            Some(Action::Fill(places)) => {
+                let of = |p: &Place| (self.found[p.0].media, self.clip(*p));
+                let choices = places.iter().map(of).map(|(media, c)| Choice { media, range: Some(c.range), best: Some(c.moment.best) });
+                crate::spots_ui::fill_empty(st, choices.collect());
+            }
             Some(Action::Forget((f, c))) => self.found[f].clips[c].gone = true,
         }
     }
@@ -543,8 +571,7 @@ impl Highlights {
                 theme::tool(ui, icons::CLOSE, tr!("Cancel")).clicked()
             });
             if stop.inner {
-                self.job = None;
-                self.todo.clear();
+                self.stop();
             }
         }
         let missing: Vec<Id> = wanted.iter().copied().filter(|m| self.found.iter().all(|f| f.media != *m)).collect();
@@ -686,6 +713,9 @@ impl Highlights {
                     if ui.button(text).clicked() {
                         actions.push(Action::Place(checked.clone(), to));
                     }
+                }
+                if crate::spots_ui::any_empty(&st.doc.project) && ui.button(tr!("Fill the montage")).on_hover_text(tr!("They take the empty places of the template, in this order")).clicked() {
+                    actions.push(Action::Fill(checked.clone()));
                 }
                 ui.separator();
                 if ui.button(tr!("Keep as parts in Project media")).clicked() {

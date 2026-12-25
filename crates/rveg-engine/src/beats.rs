@@ -60,7 +60,7 @@ impl Beats {
     }
 
     /// The beats between two instants of the media (seconds), each with its place in its bar.
-    fn between(&self, a: f64, b: f64) -> Vec<(f64, u32)> {
+    pub(crate) fn between(&self, a: f64, b: f64) -> Vec<(f64, u32)> {
         let bar = self.bar.max(1) as i64;
         let place = |k: i64| (k - self.downbeat as i64).rem_euclid(bar) as u32;
         if !self.is_steady() {
@@ -235,7 +235,7 @@ pub fn carries(p: &Project, id: Id) -> bool {
 }
 
 /// The nearest whole frame: cuts fall on frames.
-fn on_frame(t: Time, rate: FrameRate) -> Time {
+pub(crate) fn on_frame(t: Time, rate: FrameRate) -> Time {
     let n = rate.frame_at(t);
     let (a, b) = (rate.time_of_frame(n), rate.time_of_frame(n + 1));
     if t - a <= b - t { a } else { b }
