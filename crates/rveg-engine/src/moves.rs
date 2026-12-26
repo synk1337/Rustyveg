@@ -241,7 +241,7 @@ impl CameraMove {
 /// The Pan/Crop a clip has without any setting of its own.
 pub fn default_frame(p: &Project, rt: &Runtime, id: Id) -> Option<PanCrop> {
     let e = edit::video_event(p, id).filter(|e| !rt.awaits_picture(e.media))?;
-    Some(PanCrop::default_for(rt.video(e.media).size(), (p.settings.width, p.settings.height)))
+    Some(PanCrop::default_for(rt.shown(e).size(), (p.settings.width, p.settings.height)))
 }
 
 /// Gives the video clip `id` the camera move `mv`, from its Pan/Crop `before` (the one it had

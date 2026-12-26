@@ -211,6 +211,15 @@ impl Proxy {
 
     /// Frame number `n` of the original, if it is ready. Past the last one, the last one.
     pub fn frame(&self, n: i64) -> Option<Frame> {
+        self.frame_for(n, self.size())
+    }
+
+    /// The same, about to be reduced to `size`: read smaller if it can be, never smaller than that.
+    pub fn frame_for(&self, n: i64, size: (u32, u32)) -> Option<Frame> {
+        let (w, h) = self.size();
+        // Whole pixels only: half a pixel left over would shift the framing.
+        let fits = |by: &u32| w % by == 0 && h % by == 0 && w / by >= size.0 && h / by >= size.1;
+        let by = [8, 4, 2].into_iter().find(fits).unwrap_or(1);
         let (from, to) = {
             let index = self.index();
             let n = usize::try_from(n).ok()?;
@@ -220,7 +229,7 @@ impl Proxy {
         };
         let mut data = vec![0; to.checked_sub(from)? as usize];
         read_at(&self.file, &mut data, from).ok()?;
-        jpeg::decode(&data).filter(|f| f.size() == self.size())
+        jpeg::decode(&data, by as usize).filter(|f| f.size() == (w / by, h / by))
     }
 }
 

@@ -377,8 +377,17 @@ impl Proxies {
         }
         self.known.retain(|_, k| k.video.strong_count() > 0);
 
-        // The clips on the timeline first.
-        let on_timeline: HashSet<Id> = project.video_tracks.iter().flat_map(|t| &t.events).map(|e| e.media).collect();
+        // The clips on the timeline first, and those of the timelines that are on it: all the cameras of
+        // a multicam clip play at once.
+        let mut on_timeline: HashSet<Id> = project.video_tracks.iter().flat_map(|t| &t.events).map(|e| e.media).collect();
+        let mut inside: Vec<Id> = if project.timelines.is_empty() { Vec::new() } else { on_timeline.iter().copied().collect() };
+        while let Some(id) = inside.pop() {
+            for m in project.timeline(id).into_iter().flat_map(|t| t.video).flat_map(|t| &t.events).map(|e| e.media) {
+                if on_timeline.insert(m) {
+                    inside.push(m);
+                }
+            }
+        }
         let mut videos: Vec<(bool, &Arc<FfmpegVideo>)> = project.media.iter().filter_map(|m| Some((!on_timeline.contains(&m.id), rt.decoder(m.id)?))).filter(|(_, v)| proxy::suits(v.info())).collect();
         videos.sort_by_key(|(after, _)| *after);
         let (mut looks, mut makes) = (Vec::new(), Vec::new());

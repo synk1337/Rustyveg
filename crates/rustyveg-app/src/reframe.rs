@@ -154,7 +154,7 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
         return;
     };
     let Some(e) = edit::video_event(&st.doc.project, id).filter(|e| !st.rt.awaits_picture(e.media)).cloned() else { return };
-    let (src, out) = (st.rt.video(e.media).size(), (st.doc.project.settings.width, st.doc.project.settings.height));
+    let (src, out) = (st.rt.shown(&e).size(), (st.doc.project.settings.width, st.doc.project.settings.height));
     let pc = e.pan_crop.clone().unwrap_or_else(|| PanCrop::default_for(src, out)).settled(e.length);
     let local = (st.cursor - e.start).max(Time::ZERO).min(e.length);
     let view = View { src, out, fit: pc.fit() };

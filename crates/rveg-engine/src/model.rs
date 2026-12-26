@@ -216,6 +216,10 @@ fn is_normal(b: &BlendMode) -> bool {
 pub struct VideoEvent {
     pub id: Id,
     pub media: Id,
+    /// The track of its media it shows, when that is a timeline with several cameras
+    /// ([`crate::cameras`]); `None`: the timeline as it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<Id>,
     pub start: Time,
     pub length: Time,
         /// Linked events (video + audio of the same file): moved and cut together.
@@ -297,6 +301,7 @@ impl VideoEvent {
         VideoEvent {
             id,
             media,
+            camera: None,
             start,
             length,
             group: None,

@@ -385,7 +385,7 @@ impl VideoSource for FfmpegVideo {
 
     fn picture_for(&self, index: i64, size: (u32, u32), copy: bool) -> Picture {
         let n = index.clamp(0, self.frames - 1);
-        let copied = self.proxy().filter(|p| copy && p.size().0 >= size.0 && p.size().1 >= size.1).and_then(|p| p.frame(n));
+        let copied = self.proxy().filter(|p| copy && p.size().0 >= size.0 && p.size().1 >= size.1).and_then(|p| p.frame_for(n, size));
         copied.map_or_else(|| self.decoded(n, self.reduction(size)), Picture::Rgb)
     }
 
@@ -412,7 +412,7 @@ impl VideoSource for FfmpegVideo {
     fn thumbnail(&self, index: i64, width: u32, height: u32) -> Frame {
         let (width, height) = (width.max(1), height.max(1));
         let n = index.clamp(0, self.frames - 1);
-        if let Some(f) = self.proxy().and_then(|p| p.frame(n)) {
+        if let Some(f) = self.proxy().and_then(|p| p.frame_for(n, (width, height))) {
             return f.downscale(width, height);
         }
         // Already decoded for playback: we shrink it. (While it decodes, its lock is held.)

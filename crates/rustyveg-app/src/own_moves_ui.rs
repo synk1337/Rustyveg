@@ -91,7 +91,7 @@ impl OwnMoves {
 fn move_of(st: &State, id: Id) -> Option<OwnMove> {
     let e = edit::video_event(&st.doc.project, id)?;
     let out = &st.doc.project.settings;
-    OwnMove::of(e.pan_crop.as_ref()?, e.length, st.rt.video(e.media).size(), (out.width, out.height))
+    OwnMove::of(e.pan_crop.as_ref()?, e.length, st.rt.shown(e).size(), (out.width, out.height))
 }
 
 /// Keeps what the frame of the clip `id` does as `name`. The clip then has this move, at the

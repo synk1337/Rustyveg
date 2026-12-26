@@ -110,7 +110,7 @@ pub(crate) fn local_time(st: &State, target: FxTarget) -> Time {
 /// Color space detected in the clip's file.
 fn detected(st: &State, target: FxTarget) -> ColorSpace {
     match target {
-        FxTarget::Event(id) => edit::video_event(&st.doc.project, id).map_or(ColorSpace::Rec709, |e| st.rt.video(e.media).color_space()),
+        FxTarget::Event(id) => edit::video_event(&st.doc.project, id).map_or(ColorSpace::Rec709, |e| st.rt.shown(e).color_space()),
         _ => ColorSpace::Rec709,
     }
 }

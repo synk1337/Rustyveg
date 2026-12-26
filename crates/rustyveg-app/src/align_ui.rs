@@ -12,6 +12,7 @@ use std::time::Duration;
 use eframe::egui::{self, CursorIcon};
 use rveg_core::i18n::n_;
 use rveg_core::{tr, trn};
+use rveg_engine::cameras;
 use rveg_engine::same_moment::{self, Clips, Moment, Recording};
 use rveg_engine::{Id, Project, edit};
 
@@ -71,6 +72,13 @@ pub fn multicam(st: &mut State, media: &[Id]) {
 
 /// In the menu of clip `id`; `targets`: the clips it is about. `true`: done.
 pub fn clip_menu(ui: &mut egui::Ui, st: &mut State, id: Id, targets: &[Id]) -> bool {
+    if cameras::can_gather(&st.doc.project, &st.rt, targets) {
+        let hint = tr!("They become a single clip, which shows one camera at a time: the preview shows them side by side, and a click cuts from one to another");
+        if ui.button(tr!("Make a multicam clip")).on_hover_text(hint).clicked() {
+            gather(st, targets);
+            return true;
+        }
+    }
     let p = &st.doc.project;
     let media = |id: &Id| edit::video_event(p, *id).map(|e| e.media).or_else(|| edit::audio_event(p, *id).map(|e| e.media));
     let sounds = |id: &Id| media(id).filter(|m| st.rt.has_audio(*m));
@@ -232,22 +240,67 @@ fn put(st: &mut State, clips: &Clips, found: &[Moment]) {
     st.status = said.join(" · ");
 }
 
-fn make(st: &mut State, media: &[Id], recordings: &[Recording], found: &[Moment]) {
+/// A name for a timeline with several cameras.
+fn free_name(p: &Project) -> String {
+    let taken: Vec<&str> = p.timeline_names().into_iter().map(|t| t.1).collect();
+    (1..).map(|n| tr!("Multicam {n}", n = n)).find(|n| !taken.contains(&n.as_str())).unwrap_or_default()
+}
+
+/// The clips `ids`, already in time with each other, become one clip with several cameras.
+pub fn gather(st: &mut State, ids: &[Id]) {
     let rt = st.rt.clone();
     let mut made = None;
+    st.doc.edit(n_("Multicam clip"), |p| {
+        let name = free_name(p);
+        made = cameras::gathered(p, &rt, ids, &name);
+    });
+    if let Some(made) = made {
+        view(st, made.clips);
+        st.status = tr!("“{name}”: click a camera in the preview, or press 1 to 9, to cut to it", name = name(&st.doc.project, made.timeline));
+    }
+}
+
+/// The cameras of the clip made of `parts` are shown side by side, from its start if the cursor is not
+/// on it.
+fn view(st: &mut State, parts: Vec<Id>) {
+    st.sync_runtime();
+    let span = parts.iter().find_map(|id| edit::span(&st.doc.project, *id));
+    if let Some((start, ..)) = span.filter(|s| st.cursor < s.0 || st.cursor >= s.1) {
+        st.set_cursor(start);
+    }
+    st.selection = parts;
+    st.selected_track = None;
+    st.source.shown = false;
+    st.cameras.on = true;
+}
+
+fn make(st: &mut State, media: &[Id], recordings: &[Recording], found: &[Moment]) {
+    let rt = st.rt.clone();
+    let (mut made, mut parts) = (None, Vec::new());
     st.doc.edit(n_("Multicam timeline"), |p| {
-        let taken: Vec<String> = p.timeline_names().into_iter().map(|t| t.1.to_owned()).collect();
-        let name = (1..).map(|n| tr!("Multicam {n}", n = n)).find(|n| !taken.contains(n)).unwrap_or_default();
+        let name = free_name(p);
         made = same_moment::multicam(p, &rt, media, recordings, found, &name);
+        // One clip of it here, if there is something to choose from.
+        let tracks = made.as_ref().and_then(|m| p.timeline(m.timeline)).filter(|_| !found.is_empty()).map(|t| t.video.iter().filter(|t| !t.events.is_empty()).map(|t| t.id).collect::<Vec<Id>>());
+        if let (Some(m), Some(tracks)) = (&made, tracks.filter(|t| t.len() > 1)) {
+            let first = cameras::opening(p, m.timeline, &tracks);
+            parts = cameras::placed(p, m.timeline, first);
+        }
     });
     let Some(made) = made else {
         st.status = tr!("Select the videos and the sounds of the same moment").into();
         return;
     };
-    crate::timelines_ui::open(st, made.timeline);
+    let here = !parts.is_empty();
+    if here {
+        view(st, parts);
+    } else {
+        crate::timelines_ui::open(st, made.timeline);
+    }
     st.show_all = true;
     let p = &st.doc.project;
     let mut said = vec![match made.together.len() {
+        n if here => trn!("“{name}”: {n} recording in time. Click a camera in the preview, or press 1 to 9, to cut to it", "“{name}”: {n} recordings in time. Click a camera in the preview, or press 1 to 9, to cut to it", n, name = name(p, made.timeline)),
         0 => tr!("“{name}” is open, but these recordings have no sound in common: they follow one another", name = name(p, made.timeline)),
         n => trn!("“{name}” is open: {n} recording in time", "“{name}” is open: {n} recordings in time with each other", n, name = name(p, made.timeline)),
     }];

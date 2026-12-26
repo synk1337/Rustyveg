@@ -15,6 +15,7 @@ use rveg_audio::{AudioBuffer, AudioSource};
 use rveg_core::{FrameRate, Time};
 use rveg_video::{Frame, VideoSource};
 
+use crate::cameras::{self, Camera};
 use crate::model::{Id, MediaItem, Project, Shared, Timeline};
 use crate::render_audio::{AudioRenderer, BLOCK};
 use crate::render_video::{Copies, is_at_hand, picture_of};
@@ -31,6 +32,7 @@ pub struct Nested {
     /// How many timelines there are one inside another, from this one.
     depth: usize,
     sound: Option<Arc<TimelineSound>>,
+    cameras: Vec<Camera>,
 }
 
 /// What rendering needs to know of a media, without what is only for the editor.
@@ -55,7 +57,8 @@ impl Nested {
         media.iter().for_each(|id| (id, rt.picture_print(*id)).hash(&mut print));
         let depth = 1 + media.iter().filter_map(|id| rt.nested_depth(*id)).max().unwrap_or(0);
         let sound = project.audio_tracks.iter().any(|t| !t.events.is_empty()).then(|| Arc::new(TimelineSound::new(project.clone(), rt.clone())));
-        Nested { content, project, rt, print: print.finish(), depth, sound }
+        let cameras = cameras::of(&project, &rt);
+        Nested { content, project, rt, print: print.finish(), depth, sound, cameras }
     }
 
     /// The same timeline with its media as they are in `rt`.
@@ -104,10 +107,25 @@ impl Nested {
         self.project.duration().max(self.project.settings.frame_rate.frame_duration())
     }
 
+    /// Its cameras, from the top track down.
+    pub fn cameras(&self) -> &[Camera] {
+        &self.cameras
+    }
+
+    /// Camera `wanted`, if there is still one.
+    pub(crate) fn camera(&self, wanted: Option<Id>) -> Option<Id> {
+        wanted.filter(|id| self.cameras.iter().any(|c| c.track == *id))
+    }
+
     /// As the picture of a media; `None`: there is only sound on it.
     pub(crate) fn picture(self: &Arc<Nested>) -> Option<Arc<dyn VideoSource>> {
         let shows = self.sound.is_none() || self.project.video_tracks.iter().any(|t| !t.events.is_empty());
-        shows.then(|| Arc::new(TimelinePicture(self.clone())) as Arc<dyn VideoSource>)
+        shows.then(|| self.seen_by(None))
+    }
+
+    /// The same from one of its cameras.
+    pub(crate) fn seen_by(self: &Arc<Nested>, camera: Option<Id>) -> Arc<dyn VideoSource> {
+        Arc::new(TimelinePicture { of: self.clone(), camera })
     }
 
     pub(crate) fn sound(&self) -> Option<Arc<dyn AudioSource>> {
@@ -117,7 +135,10 @@ impl Nested {
 
 /// A timeline as the picture of a media, computed on the CPU.
 #[derive(Debug)]
-struct TimelinePicture(Arc<Nested>);
+struct TimelinePicture {
+    of: Arc<Nested>,
+    camera: Option<Id>,
+}
 
 /// How much larger than its own size a timeline is computed, at most: a clip of it that is zoomed in
 /// shows the pixels of what is on it.
@@ -131,16 +152,16 @@ impl TimelinePicture {
 
 impl VideoSource for TimelinePicture {
     fn size(&self) -> (u32, u32) {
-        let s = &self.0.project.settings;
+        let s = &self.of.project.settings;
         (s.width, s.height)
     }
 
     fn frame_rate(&self) -> FrameRate {
-        self.0.project.settings.frame_rate
+        self.of.project.settings.frame_rate
     }
 
     fn duration(&self) -> Option<Time> {
-        Some(self.0.length())
+        Some(self.of.length())
     }
 
     fn is_continuous(&self) -> bool {
@@ -157,7 +178,7 @@ impl VideoSource for TimelinePicture {
 
     fn frame_for(&self, index: i64, size: (u32, u32), copy: bool) -> Frame {
         let size = (size.0.max(2), size.1.max(2));
-        picture_of(&self.0, self.at(index), size, if copy { Copies::Any } else { Copies::Never }, false)
+        picture_of(&self.of, self.camera, self.at(index), size, if copy { Copies::Any } else { Copies::Never }, false)
     }
 
     /// By eighths of its size, so that a slow zoom does not make it another one each time.
@@ -169,11 +190,11 @@ impl VideoSource for TimelinePicture {
     }
 
     fn at_hand(&self, index: i64, size: (u32, u32)) -> bool {
-        is_at_hand(&self.0, self.at(index), size)
+        is_at_hand(&self.of, self.camera, self.at(index), size)
     }
 
     fn thumbnail(&self, index: i64, width: u32, height: u32) -> Frame {
-        picture_of(&self.0, self.at(index), (width.max(2), height.max(2)), Copies::Any, true)
+        picture_of(&self.of, self.camera, self.at(index), (width.max(2), height.max(2)), Copies::Any, true)
     }
 }
 

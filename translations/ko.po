@@ -698,6 +698,10 @@ msgstr "사방"
 msgid "All files"
 msgstr "모든 파일"
 
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "All its tracks at once, from here on"
+msgstr "여기부터 모든 트랙을 한꺼번에"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "All on the right"
 msgstr "모두 오른쪽에"
@@ -741,6 +745,10 @@ msgstr "Alt+D 다음: D 또는 V = 기본 레이아웃 · 1~5 = 기본 제공 �
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Alt+Enter (or Ctrl+K) to open or close it"
 msgstr "Alt+Enter (또는 Ctrl+K)로 열거나 닫습니다"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Alt+click"
+msgstr "Alt+클릭"
 
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Amber line"
@@ -1732,7 +1740,7 @@ msgstr "잔잔하다가 클립 중간에 갑자기 줌"
 msgid "Calm, then rushes out: to lead into a cut"
 msgstr "차분하다가 확 빨라짐: 컷으로 이어질 때"
 
-#: crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/cameras_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Camera"
 msgstr "카메라"
 
@@ -1768,9 +1776,17 @@ msgstr "겹치기"
 msgid "Camera shutter"
 msgstr "카메라 셔터"
 
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Camera {n}: {name}"
+msgstr "카메라 {n}: {name}"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Cameras and recorders of the same moment: their sounds are compared, and each clip goes where it belongs. This one stays in place"
 msgstr "같은 순간을 담은 카메라와 녹음기: 소리를 비교해 각 클립을 제자리로 옮깁니다. 이 클립은 움직이지 않습니다"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Cameras side by side"
+msgstr "카메라 나란히 보기"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Can be replaced"
@@ -1927,6 +1943,10 @@ msgstr "변경"
 #: crates/rveg-video/src/creative.rs
 msgid "Change color"
 msgstr "색상 바꾸기"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Change of camera"
+msgstr "카메라 전환"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Change only this clip"
@@ -2227,6 +2247,13 @@ msgstr "클릭하면 중지"
 #: crates/rustyveg-app/src/masks.rs
 msgid "Click: a corner · Drag: a curve · First point or Enter: done · Backspace: undo the last point · Esc: cancel"
 msgstr "클릭: 모서리 · 드래그: 곡선 · 첫 포인트 또는 Enter: 완료 · Backspace: 마지막 포인트 취소 · Esc: 취소"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid ""
+"Click: cut to this camera at the cursor, while it plays too.\n"
+"Alt+click: the whole piece shows it.\n"
+"Right-click: more."
+msgstr "클릭: 재생 중에도 커서 위치에서 이 카메라로 컷.\nAlt+클릭: 조각 전체에 이 카메라 표시.\n우클릭: 더 보기."
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid ""
@@ -2836,7 +2863,7 @@ msgstr "가로 흐름 (왼쪽으로)"
 msgid "Create"
 msgstr "만들기"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/cameras_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Create a multicam timeline"
 msgstr "멀티캠 타임라인 만들기"
 
@@ -3003,6 +3030,10 @@ msgstr "선택한 이벤트 잘라내기"
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Cut the text"
 msgstr "텍스트 자르기"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Cut to this camera"
+msgstr "이 카메라로 컷"
 
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Cut with the voice"
@@ -7328,6 +7359,10 @@ msgstr "기본 타임라인"
 msgid "Mains frequency"
 msgstr "전원 주파수"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Make a multicam clip"
+msgstr "멀티캠 클립으로 만들기"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Make a proxy"
 msgstr "프록시 만들기"
@@ -7821,6 +7856,10 @@ msgid "Moving checkerboard"
 msgstr "움직이는 체커보드"
 
 #: crates/rustyveg-app/src/align_ui.rs
+msgid "Multicam clip"
+msgstr "멀티캠 클립"
+
+#: crates/rustyveg-app/src/align_ui.rs
 msgid "Multicam timeline"
 msgstr "멀티캠 타임라인"
 
@@ -8132,6 +8171,10 @@ msgstr "오디오 트랙 없음"
 msgid "No beat inside the selected clips"
 msgstr "선택한 클립 안에 박이 없습니다"
 
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "No camera {n}"
+msgstr "카메라 {n} 없음"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "No clear beat in “{name}”: a voice or an ambience has none, and less than a few seconds are not enough"
 msgstr "“{name}”에 뚜렷한 비트가 없습니다. 음성이나 환경음에는 비트가 없으며, 최소 몇 초가 필요합니다"
@@ -8147,6 +8190,10 @@ msgstr "배치할 수 있는 클립이 없었습니다"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "No clip shows this object: there is nothing to follow"
 msgstr "이 대상을 보여 주는 클립이 없어 추적할 것이 없습니다"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "No clip with several cameras here: select them in the project's media, then “{menu}” in their menu"
+msgstr "여기에는 카메라가 여러 개인 클립이 없습니다. 프로젝트 미디어에서 선택한 다음 메뉴에서 “{menu}”를 선택하세요"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "No copy of this project yet"
@@ -8347,6 +8394,10 @@ msgstr "보통 속도"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Normal track height"
 msgstr "기본 트랙 높이"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Not filming at this moment"
+msgstr "이 순간에는 촬영하지 않음"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Not on the timeline yet"
@@ -8821,6 +8872,10 @@ msgstr "원본 미디어를 소스 뷰어에서 열기"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Open now"
 msgstr "지금 열려 있음"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Open their timeline"
+msgstr "해당 타임라인 열기"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Open this timeline"
@@ -10661,7 +10716,7 @@ msgstr "복원"
 msgid "Restore normal playback rate (×1)"
 msgstr "기본 재생 속도로 복원 (×1)"
 
-#: crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/cameras_ui.rs crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
 msgid "Result"
 msgstr "결과"
 
@@ -11208,6 +11263,10 @@ msgstr "2차 보정 {number}"
 msgid "Security monitor"
 msgstr "감시 모니터"
 
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "See them side by side"
+msgstr "나란히 보기"
+
 #: crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs
 msgid "Seed"
 msgstr "시드"
@@ -11388,6 +11447,10 @@ msgstr "70년대"
 msgid "Several"
 msgstr "여러 개"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Several cameras side by side in the preview: a click, or 1 to 9, cuts to one of them"
+msgstr "미리보기에 여러 카메라를 나란히 표시: 클릭하거나 1~9를 눌러 그중 하나로 컷"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Several files at once: they go in the empty places, in their order. A long recording gives its best moments"
 msgstr "여러 파일을 한 번에: 빈자리에 순서대로 들어갑니다. 긴 녹화는 하이라이트가 쓰입니다"
@@ -11563,6 +11626,10 @@ msgstr "레이어가 영향을 주는 부분을 미리 보기에 표시"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Show it on the timeline"
 msgstr "타임라인에서 보기"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Show it on the whole piece"
+msgstr "조각 전체에 표시"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Show or hide an element of the flare"
@@ -12894,6 +12961,14 @@ msgstr "카메라가 삼각대에 고정된 것처럼 보입니다: 움직이지
 msgid "The camera turning around the lens"
 msgstr "렌즈를 축으로 한 카메라 회전"
 
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "The cameras show as soon as the cursor is on a clip that has several"
+msgstr "카메라가 여러 개인 클립에 커서를 놓으면 카메라가 표시됩니다"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "The cameras side by side ({key}): click one, or press 1 to 9, to cut to it while it plays"
+msgstr "카메라 나란히 보기 ({key}): 재생 중에 하나를 클릭하거나 1~9를 누르면 그 카메라로 컷합니다"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The center of the lens: the ghosts line up through it. Double-click: back to the middle"
 msgstr "렌즈 중심: 고스트가 이곳을 지나 늘어섭니다. 더블클릭: 가운데로"
@@ -13314,6 +13389,10 @@ msgstr "프로젝트의 밝기 범위, 지원하는 화면용"
 msgid "The recordings of the project are listened to: kills, gunshots, shouts, laughs. The best moments take the empty places"
 msgstr "프로젝트의 녹화를 듣고 찾습니다: 킬, 총성, 고함, 웃음. 하이라이트가 빈자리에 들어갑니다"
 
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "The result beside them"
+msgstr "옆에 결과 표시"
+
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The same keyframes, at the same times from the start of the clip"
 msgstr "클립 시작부터 같은 시점에 같은 키프레임을 넣습니다"
@@ -13462,6 +13541,10 @@ msgstr "템플릿을 저장하지 못했습니다: {error}"
 msgid "The tempo varies: {n} beat, followed one by one."
 msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] "템포가 변합니다: {n}박을 하나씩 추적했습니다."
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "The timeline as it is"
+msgstr "타임라인 그대로"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "The timeline stays in the project's media, and in the menu of the +"
@@ -13622,6 +13705,10 @@ msgstr "이 파일들은 이미 프로젝트에 있습니다"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "They become a single clip, to be moved, slowed down, framed or given effects as one. Nothing is lost: it opens with a double-click"
 msgstr "하나의 클립이 되어 한꺼번에 옮기고, 느리게 하고, 프레이밍하고, 효과를 줄 수 있습니다. 잃는 것은 없습니다: 더블클릭하면 열립니다"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "They become a single clip, which shows one camera at a time: the preview shows them side by side, and a click cuts from one to another"
+msgstr "한 번에 한 카메라를 보여 주는 하나의 클립이 됩니다. 미리보기에 나란히 표시되고, 클릭하면 다른 카메라로 컷합니다"
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "They can be made again at any time: no original file is touched"
@@ -16544,7 +16631,7 @@ msgstr "“fmt” 청크가 없습니다"
 msgid "“{layout}” layout (Window menu → Layouts to go back to the previous one)"
 msgstr "“{layout}” 레이아웃 (이전 레이아웃으로 돌아가려면 창 메뉴 → 레이아웃)"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/align_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "“{name}”"
 msgstr "“{name}”"
 
@@ -16753,6 +16840,10 @@ msgstr "“{name}” 저장됨: 창에 끌어다 놓으면 누구나 이 플레�
 msgid "“{name}” {value}"
 msgstr "“{name}” {value}"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "“{name}”: click a camera in the preview, or press 1 to 9, to cut to it"
+msgstr "“{name}”: 미리보기에서 카메라를 클릭하거나 1~9를 누르면 그 카메라로 컷합니다"
+
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}”: drag it to move it. Double-click: type its text"
 msgstr "“{name}”: 드래그하여 이동. 더블클릭: 텍스트 입력"
@@ -16766,6 +16857,11 @@ msgstr[0] "클립 {n}개에 “{name}”: 미리 보기에서 배치하고 모�
 msgid "“{name}”: {n} clip to choose, here or by dropping it on the timeline"
 msgid_plural "“{name}”: {n} clips to choose, here or by dropping them on the timeline"
 msgstr[0] "“{name}”: 클립 {n}개를 여기에서 고르거나 타임라인에 끌어다 놓으세요"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "“{name}”: {n} recording in time. Click a camera in the preview, or press 1 to 9, to cut to it"
+msgid_plural "“{name}”: {n} recordings in time. Click a camera in the preview, or press 1 to 9, to cut to it"
+msgstr[0] "“{name}”: 녹화 {n}개를 맞췄습니다. 미리보기에서 카메라를 클릭하거나 1~9를 누르면 그 카메라로 컷합니다"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}”: {width}×{height} image."

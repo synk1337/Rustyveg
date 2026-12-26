@@ -489,6 +489,7 @@ pub struct Preview {
     most: usize,
     /// Its part of the memory for them: one out of so many.
     part: usize,
+    of_copies: bool,
     /// Frame at the cursor made from copies, and since when.
     resting: Option<(u64, i64, Instant)>,
     /// What the preview shows, and whether it is the project itself.
@@ -529,7 +530,20 @@ impl Preview {
                 std::thread::Builder::new().name(format!("preview-{i}")).spawn(move || worker(&shared, &tx, &ctx, &gpu)).expect("render thread")
             })
             .collect();
-        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, part: 1, resting: None, content: None, ram: None, still: (0, Instant::now()), late: None, chased: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, part: 1, of_copies: false, resting: None, content: None, ram: None, still: (0, Instant::now()), late: None, chased: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
+    }
+
+    /// Another one, beside that of the project: it keeps `part` times fewer frames.
+    pub fn beside(ctx: &egui::Context, gpu: gpu::Shared, part: usize) -> Preview {
+        let mut preview = Preview::new(ctx, gpu);
+        preview.part = part;
+        preview
+    }
+
+    /// Pictures too small for the originals to show more than the copies: those stay, even at rest.
+    pub fn of_copies(mut self) -> Preview {
+        self.of_copies = true;
+        self
     }
 
     /// Sets the content to render; `revision` changes with every change to the project. `own`: it is
@@ -693,6 +707,7 @@ impl Preview {
         let ram = self.ram.as_ref();
         let in_ram = |f: &i64| ram.is_some_and(|r| r.get(*f).is_some());
         let from = match used {
+            Use::Still if self.of_copies => From::Copies,
             Use::Still => From::AtHand,
             Use::Playing { any_copy: true, .. } => From::AnyCopy,
             Use::Playing { any_copy: false, .. } => From::Copies,
@@ -704,7 +719,7 @@ impl Preview {
         let reached = &reached[..reached.len().min(self.most)];
         let mut wanted: Vec<(i64, From)> = reached.iter().filter(|f| !self.cache.contains_key(f) && !in_ram(f)).map(|f| (*f, from)).collect();
         // The frame at rest, shown from copies: its originals.
-        let copied = frames.first().copied().filter(|f| used == Use::Still && !in_ram(f) && self.cache.get(f).is_some_and(|(_, exact)| !exact));
+        let copied = frames.first().copied().filter(|f| used == Use::Still && !self.of_copies && !in_ram(f) && self.cache.get(f).is_some_and(|(_, exact)| !exact));
         match (copied, self.resting) {
             (Some(f), Some((g, rest, since))) if (g, rest) == (self.generation, f) => match REST.checked_sub(since.elapsed()) {
                 Some(left) if !left.is_zero() => ctx.request_repaint_after(left),
@@ -836,12 +851,7 @@ impl Finer {
             ctx.request_repaint_after(left);
             return;
         }
-        let preview = self.preview.get_or_insert_with(|| {
-            // Beside the preview, it keeps fewer frames.
-            let mut p = Preview::new(ctx, gpu.clone());
-            p.part = 8;
-            p
-        });
+        let preview = self.preview.get_or_insert_with(|| Preview::beside(ctx, gpu.clone(), 8));
         preview.set_content(revision, quality, false, || (project.clone(), rt.clone()));
         preview.request(ctx, &[frame], Use::Still);
     }

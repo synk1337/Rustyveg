@@ -14,7 +14,7 @@ use crate::runtime::Runtime;
 /// settings are kept, the analysis replaced). `each(done, total)` follows each frame; returning
 /// `false` stops the analysis (`None`).
 pub fn analyze_camera(rt: &Runtime, e: &VideoEvent, rate: FrameRate, mut each: impl FnMut(usize, usize) -> bool) -> Option<Stabilize> {
-    let src = rt.video(e.media);
+    let src = rt.shown(e);
     let (first, last) = source_span(src.as_ref(), e, rate)?;
     let total = (last - first + 1) as usize;
     let mut camera = CameraTracker::new();

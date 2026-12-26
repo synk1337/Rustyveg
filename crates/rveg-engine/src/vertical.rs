@@ -113,7 +113,7 @@ impl Eyes {
             if !filmed(p, e.media) {
                 continue;
             }
-            let src = rt.video(e.media);
+            let src = rt.shown(e);
             if !rt.has_video(e.media) {
                 continue;
             }
@@ -808,7 +808,7 @@ pub fn apply(p: &mut Project, rt: &Runtime, eyes: &Eyes, wish: &Wish, ids: Optio
             let goes_with = e.pan_crop.as_ref().and_then(|pc| pc.follow.as_ref()?.window.attach.clone());
             // Framed again from the start, or from where the object it goes with has it.
             e.pan_crop = e.pan_crop.as_ref().filter(|_| reshaped).map(|pc| Scene::new(p, rt).solved_whole(&e, pc).into_owned());
-            match m.sits(&e, rt.video(e.media).size()) {
+            match m.sits(&e, rt.shown(&e).size()) {
                 Sits::Whole => whole.push(e),
                 other => others.push((e, other, goes_with)),
             }
@@ -822,7 +822,7 @@ pub fn apply(p: &mut Project, rt: &Runtime, eyes: &Eyes, wish: &Wish, ids: Optio
         }
         // The shape of the camera decides of its share: that of the first one, for all of them.
         let shape = whole.iter().find_map(|e| {
-            let ([l, t, r, b], size) = (eyes.cam(e.media)?, rt.video(e.media).size());
+            let ([l, t, r, b], size) = (eyes.cam(e.media)?, rt.shown(e).size());
             Some(f64::from((r - l) * size.0 as f32) / f64::from((b - t) * size.1 as f32).max(1.0))
         });
         let (cam_place, game) = places(&m, shape.unwrap_or(16.0 / 9.0));
@@ -830,7 +830,7 @@ pub fn apply(p: &mut Project, rt: &Runtime, eyes: &Eyes, wish: &Wish, ids: Optio
         let mut second: Vec<(Id, Run, Keys)> = Vec::new();
         for take in takes(&m, whole.iter()) {
             let e = take.parts[0].0;
-            let size = rt.video(e.media).size();
+            let size = rt.shown(e).size();
             let cam = wish.layout.has_camera() && eyes.cam(e.media).is_some();
             if wish.layout == Layout::Whole {
                 for (e, run) in &take.parts {
@@ -865,7 +865,7 @@ pub fn apply(p: &mut Project, rt: &Runtime, eyes: &Eyes, wish: &Wish, ids: Optio
         }
         for e in &whole {
             let Some(own) = keys.remove(&e.id) else { continue };
-            let size = rt.video(e.media).size();
+            let size = rt.shown(e).size();
             let mut framed = e.clone();
             let cam = eyes.cam(e.media).filter(|_| wish.layout.has_camera());
             let (its, others): (Vec<_>, Vec<_>) = second.drain(..).partition(|s| s.0 == e.id);
@@ -937,7 +937,7 @@ pub fn apply(p: &mut Project, rt: &Runtime, eyes: &Eyes, wish: &Wish, ids: Optio
 
 /// The number of the picture of its media that a clip shows at `t`.
 pub fn picture_of(rt: &Runtime, e: &VideoEvent, t: Time) -> i64 {
-    let src = rt.video(e.media);
+    let src = rt.shown(e);
     if src.is_still() {
         return 0;
     }
@@ -952,7 +952,7 @@ pub fn main_clip<'a>(p: &'a Project, rt: &Runtime, t: Time) -> Option<&'a VideoE
     let m = Making { rt, eyes: &eyes, wish: &wish, old, new: old, rate: p.settings.frame_rate };
     let solo = p.video_tracks.iter().any(|t| t.solo);
     let there = || p.video_tracks.iter().filter(|t| t.plays(solo)).flat_map(|t| &t.events).filter(|e| e.start <= t && t < e.end() && filmed(p, e.media));
-    there().find(|e| m.sits(e, rt.video(e.media).size()) != Sits::Card).or_else(|| there().next())
+    there().find(|e| m.sits(e, rt.shown(e).size()) != Sits::Card).or_else(|| there().next())
 }
 
 /// How much closer to go to show each of two people alone in `place`.
@@ -967,7 +967,7 @@ fn closeness(m: &Making, pair: &[Person; 2], area: [f64; 4], size: (u32, u32), p
 
 /// A clip that is turned, or that does not fill the frame, in the new one.
 fn reseat(m: &Making, e: &mut VideoEvent, sits: Sits) {
-    let size = m.rt.video(e.media).size();
+    let size = m.rt.shown(e).size();
     let (old, new) = (m.old_aspect(), m.aspect());
     let Some(pc) = &mut e.pan_crop else { return };
     let fit = pc.fit();

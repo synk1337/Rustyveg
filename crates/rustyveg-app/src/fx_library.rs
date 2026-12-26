@@ -1316,7 +1316,7 @@ pub(crate) fn chain_of(st: &State, target: FxTarget) -> Option<(&Vec<PluginRef>,
     match target {
         FxTarget::Event(id) => {
             let e = edit::video_event(p, id)?;
-            let (sw, sh) = st.rt.video(e.media).size();
+            let (sw, sh) = st.rt.shown(e).size();
             Some((&e.fx, sw as f32 / sh.max(1) as f32))
         }
         FxTarget::VideoTrack(id) => Some((&p.video_tracks.iter().find(|t| t.id == id)?.fx, project)),

@@ -371,13 +371,13 @@ fn correct(st: &mut State, e: &VideoEvent, cross: Id, i: i64, at: [f32; 2], step
 /// The picture of its media that clip `e` shows at the cursor.
 fn picture(st: &State, e: &VideoEvent) -> i64 {
     let scene = Scene::new(&st.doc.project, &st.rt);
-    (scene.picture(st.rt.video(e.media).as_ref(), e, st.cursor - e.start) + 1e-6).floor() as i64
+    (scene.picture(st.rt.shown(e).as_ref(), e, st.cursor - e.start) + 1e-6).floor() as i64
 }
 
 /// The pictures of its media clip `e` shows from `from` to `to`.
 fn pictures(st: &State, e: &VideoEvent, from: Time, to: Time) -> Option<(i64, i64)> {
     let (from, to) = (from.max(e.start), to.min(e.end()));
-    let (src, rate) = (st.rt.video(e.media), st.doc.project.settings.frame_rate);
+    let (src, rate) = (st.rt.shown(e), st.doc.project.settings.frame_rate);
     if from >= to {
         return None;
     }
@@ -403,7 +403,7 @@ const ALONE: f64 = 60.0;
 /// more on each side.
 fn needed(st: &State, e: &VideoEvent, things: &[Thing]) -> Option<(i64, i64)> {
     let p = &st.doc.project;
-    let src = st.rt.video(e.media);
+    let src = st.rt.shown(e);
     if src.is_still() {
         return Some((0, 0));
     }
@@ -654,7 +654,7 @@ fn own_picture(wish: &Wish) -> Option<Id> {
 
 /// A place of the picture of clip `e`, unless it is out of it.
 fn inside(st: &State, e: &VideoEvent, at: [f32; 2]) -> Option<[f32; 2]> {
-    let (w, h) = st.rt.video(e.media).size();
+    let (w, h) = st.rt.shown(e).size();
     (at[0].abs() <= 0.5 * w as f32 / h.max(1) as f32 && at[1].abs() <= 0.5).then_some(at)
 }
 
@@ -667,7 +667,7 @@ fn put(st: &mut State, wish: &Wish, e: &VideoEvent, at: [f32; 2]) {
         return;
     }
     // On the detail that stands out the most, right beside; in a plain object, on its middle.
-    let gray = cross::gray(st.rt.video(e.media).as_ref(), picture(st, e));
+    let gray = cross::gray(st.rt.shown(e).as_ref(), picture(st, e));
     let (w, h) = (gray.width, gray.height);
     let there = Motion { x: at[0], y: at[1], ..Motion::IDENTITY };
     let look = Look::around(&gray, &there);
@@ -765,7 +765,7 @@ fn surrounded(st: &mut State, x: Thing) {
     const SHARE: f32 = 0.7;
     let radius = (SHARE * 0.5 * k * (s.width.abs() * s.height.abs()).sqrt()).clamp(cross::MIN_RADIUS, cross::MAX_RADIUS);
     // By its outline, when it is one that is around.
-    let gray = cross::gray(st.rt.video(e.media).as_ref(), picture(st, &e));
+    let gray = cross::gray(st.rt.shown(&e).as_ref(), picture(st, &e));
     let own = Look::around(&gray, &Motion { x: at[0], y: at[1], ..Motion::IDENTITY });
     let look = if own.round && (0.6..1.6).contains(&(own.radius * SHARE / radius)) { own } else { Look { radius, ..Look::default() } };
     let look = Look { whole: true, ..look };
@@ -934,7 +934,7 @@ fn one(ui: &mut egui::Ui, st: &mut State, (e, id): (&VideoEvent, Id), map: &Map,
     if job.is_some() && !(c.first..=c.last()).contains(&i) {
         return;
     }
-    way(&painter, map, c, i, st.rt.video(e.media).frame_rate().fps());
+    way(&painter, map, c, i, st.rt.shown(e).frame_rate().fps());
     let own = c.at(i as f64);
     let here = held.unwrap_or([own.x, own.y]);
     let at = map.screen(here);

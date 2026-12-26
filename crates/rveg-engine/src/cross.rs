@@ -386,7 +386,7 @@ mod path_text {
 /// The pictures of its media that event `e` shows, a second more on each side when they are there:
 /// a clip made a little longer still finds its crosses.
 pub fn span(rt: &Runtime, e: &VideoEvent, rate: FrameRate) -> Option<(i64, i64)> {
-    let src = rt.video(e.media);
+    let src = rt.shown(e);
     if src.is_still() {
         return Some((0, 0));
     }

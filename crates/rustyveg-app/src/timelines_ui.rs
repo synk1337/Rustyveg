@@ -88,10 +88,11 @@ pub fn nest(st: &mut State, ids: &[Id]) {
     }
 }
 
-/// The clips of a timeline take the place of its clip `id`.
-fn unnest(st: &mut State, id: Id) {
+/// The clips of a timeline take the place of its clips `ids`.
+fn unnest(st: &mut State, ids: &[Id]) {
     let mut back = Vec::new();
-    st.doc.edit(n_("Put the clips of a timeline back"), |p| back = timelines::unnest(p, id));
+    let rt = st.rt.clone();
+    st.doc.edit(n_("Put the clips of a timeline back"), |p| ids.iter().for_each(|id| back.extend(timelines::unnest(p, &rt, *id))));
     if !back.is_empty() {
         st.status = trn!("{n} clip put back; the timeline stays in the project's media", "{n} clips put back; the timeline stays in the project's media", back.len());
         st.selection = back;
@@ -168,13 +169,16 @@ pub fn clip_menu(ui: &mut egui::Ui, st: &mut State, id: Id, targets: &[Id]) -> b
             open(st, media);
             return true;
         }
+        if crate::cameras_ui::clip_menu(ui, st, id, targets) {
+            return true;
+        }
         let check = timelines::unnest_check(&st.doc.project, id);
         let why = match check {
             Some(Err(Kept::OtherSize)) => tr!("Its picture does not have the size of this timeline"),
             _ => tr!("This clip has its own speed, frame, effects or volume, which would be lost"),
         };
         if ui.add_enabled(check == Some(Ok(())), egui::Button::new(tr!("Put its clips back here"))).on_hover_text(tr!("The clips of this timeline take the place of its clip")).on_disabled_hover_text(why).clicked() {
-            unnest(st, id);
+            unnest(st, if targets.contains(&id) { targets } else { std::slice::from_ref(&id) });
             return true;
         }
     }
@@ -409,7 +413,7 @@ mod tests {
         close(&mut st, inner);
         assert_eq!((st.doc.project.open_timeline, st.doc.view.tabs_of(&st.doc.project).len()), (Some(main), 1));
         assert!(st.doc.project.is_timeline(inner));
-        unnest(&mut st, made[0]);
+        unnest(&mut st, &made[..1]);
         assert!(st.status.contains("put back"));
         delete(&mut st, inner);
         assert!(st.doc.project.timelines.is_empty() && st.doc.project.open_timeline.is_none());

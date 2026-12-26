@@ -85,7 +85,7 @@ impl Printer<'_> {
         let mut print = self.crosses(a);
         for (n, track) in project.video_tracks.iter().enumerate() {
             for e in track.events.iter().filter(|e| e.media == a.media) {
-                let place = self.of(&(n, e.id, e.start, e.length, &e.stabilize, &e.attach));
+                let place = self.of(&(n, e.id, e.camera, e.start, e.length, &e.stabilize, &e.attach));
                 print = mix(mix(mix(print, place), self.frame(e.pan_crop.as_ref())), self.of(&(e.take_offset, e.playback_rate, &e.velocity, e.loop_media, e.resample)));
                 if let Some(next) = e.attach.as_ref().filter(|_| depth < 3) {
                     print = mix(print, self.attached(next, depth + 1));
@@ -142,6 +142,7 @@ impl Printer<'_> {
         let VideoEvent {
             id,
             media,
+            camera,
             start,
             length,
             group: _,
@@ -174,7 +175,7 @@ impl Printer<'_> {
         let fx = self.chain(fx);
         // The effects know where the clip ends.
         let length = if fx == 0 { 0 } else { length.0 as u64 };
-        [self.media(*media), time, picture, fx, length, self.grade(grade.as_ref())].into_iter().fold(named, mix)
+        [self.media(*media), camera.map_or(0, |c| c.0), time, picture, fx, length, self.grade(grade.as_ref())].into_iter().fold(named, mix)
     }
 }
 

@@ -255,7 +255,7 @@ pub fn split_all(p: &mut Project, id: Id, times: &[Time]) -> Vec<Id> {
 }
 
 /// `e` ends at `t`; what followed is the new event `id`, in the group `group`.
-fn split_video(e: &mut VideoEvent, t: Time, id: Id, group: Option<Id>) -> VideoEvent {
+pub(crate) fn split_video(e: &mut VideoEvent, t: Time, id: Id, group: Option<Id>) -> VideoEvent {
     let local = t - e.start;
     let mut right = e.clone();
     (right.id, right.group) = (id, group);
@@ -308,7 +308,7 @@ pub(crate) fn part_of_audio(e: &mut AudioEvent, a: Time, b: Time, id: Id) -> Aud
 }
 
 /// [`split_video`] for a sound.
-fn split_audio(e: &mut AudioEvent, t: Time, id: Id, group: Option<Id>) -> AudioEvent {
+pub(crate) fn split_audio(e: &mut AudioEvent, t: Time, id: Id, group: Option<Id>) -> AudioEvent {
     let local = t - e.start;
     let mut right = e.clone();
     (right.id, right.group) = (id, group);

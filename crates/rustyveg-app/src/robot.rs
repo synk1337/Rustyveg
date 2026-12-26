@@ -182,6 +182,7 @@ fn make_files(ffmpeg: &Path, folder: &Path) {
     let demo = document::to_json(&rveg_engine::demo::build());
     let _ = std::fs::write(folder.join("project.rveg"), &demo);
     let _ = std::fs::write(folder.join("spoken.rveg"), document::to_json(&spoken()));
+    let _ = std::fs::write(folder.join("filmed.rveg"), document::to_json(&filmed()));
     let _ = std::fs::write(folder.join("damaged.rveg"), demo.replacen("\"height\": 1080", "\"height\": 0", 1).replacen("\"num\": 30", "\"num\": 0", 1));
     let _ = std::fs::write(folder.join("cut short.rveg"), &demo[..demo.len() / 3]);
 }
@@ -196,6 +197,36 @@ fn spoken() -> rveg_engine::Project {
         let words = (0..100).filter(|k| k % 7 != 3 && k % 13 < 10).map(|k| Word { start: ms(k * 300), end: ms(k * 300 + 260), text: format!("word{k}{}", if k % 9 == 8 { "." } else { "" }), glued: false }).collect();
         let sounds = (0..14).map(|k| Sound { start: ms(k * 2100 + 920), end: ms(k * 2100 + 1150), hesitation: k % 3 != 0 }).collect();
         m.transcripts.push(Transcript { stream: 0, language: "en".into(), model: "precise".into(), from: Time::ZERO, to: ms(30_000), words, sounds, edition: EDITION });
+    }
+    p
+}
+
+/// Three cameras and a sound in one clip, cut from one to another.
+fn filmed() -> rveg_engine::Project {
+    use rveg_core::{PluginRef, Time};
+    use rveg_engine::{MediaSource, Runtime, cameras, edit, pieces};
+    let mut p = rveg_engine::Project::new(Default::default());
+    let s = Time::from_seconds;
+    let picture = |id: &str| MediaSource::VideoGenerator { generator: PluginRef::new(id, Default::default()), width: 640, height: 360 };
+    let mut media = ["rveg.gen.plasma", "rveg.gen.clock", "rveg.gen.plasma"].map(|id| p.add_media(id, picture(id))).to_vec();
+    media.push(p.add_media("Recorder", MediaSource::AudioGenerator { generator: rveg_audio::sounds::library()[0].generator.clone() }));
+    let rt = Runtime::for_project(&p);
+    let mut clips = Vec::new();
+    for (k, m) in media.iter().enumerate() {
+        if k > 0 && k < 3 {
+            p.add_video_track("");
+        }
+        clips.extend(pieces::place(&mut p, &rt, &pieces::Piece::whole(*m), s(k as f64), k % 3, 0));
+    }
+    p.video_tracks.iter_mut().flat_map(|t| &mut t.events).for_each(|e| e.length = s(20.0));
+    p.audio_tracks.iter_mut().flat_map(|t| &mut t.events).for_each(|e| e.length = s(20.0));
+    let made = cameras::gathered(&mut p, &rt, &clips, "Multicam");
+    let rt = Runtime::for_project(&p);
+    if let Some(mut clip) = made.and_then(|m| m.clips.first().copied()) {
+        let all: Vec<_> = edit::video_event(&p, clip).map(|e| rt.cameras(e.media).iter().map(|c| c.track).collect()).unwrap_or_default();
+        for (k, c) in all.iter().cycle().take(8).enumerate() {
+            clip = cameras::cut_to(&mut p, clip, Some(*c), s(2.0 * k as f64)).unwrap_or(clip);
+        }
     }
     p
 }
@@ -343,7 +374,8 @@ impl Robot {
             return None;
         }
         let files = FOLDER.get()?.join("files");
-        let wish = match self.dice.below(7) {
+        let wish = match self.dice.below(8) {
+            7 => Wish::Open(files.join("filmed.rveg")),
             0 => Wish::Empty,
             1 => Wish::Open(files.join("project.rveg")),
             2 => Wish::Open(files.join("damaged.rveg")),
@@ -503,7 +535,7 @@ impl Robot {
             }
             97 => {
                 let (ctrl, alt) = (Modifiers::COMMAND | Modifiers::CTRL, Modifiers::ALT);
-                let (key, modifiers) = *self.dice.pick(&[(Key::N, ctrl | alt), (Key::N, alt), (Key::N, alt), (Key::PageUp, ctrl), (Key::PageDown, ctrl), (Key::PageDown, ctrl)]);
+                let (key, modifiers) = *self.dice.pick(&[(Key::N, ctrl | alt), (Key::N, alt), (Key::N, alt), (Key::PageUp, ctrl), (Key::PageDown, ctrl), (Key::PageDown, ctrl), (Key::D, ctrl | Modifiers::SHIFT), (Key::D, ctrl | Modifiers::SHIFT), (Key::Num1, Modifiers::NONE), (Key::Num2, Modifiers::NONE), (Key::Num3, Modifiers::NONE)]);
                 self.do_it(format!("timelines: {key:?} {modifiers:?}"));
                 if self.dice.once_in(4) {
                     self.key(Key::A, ctrl);

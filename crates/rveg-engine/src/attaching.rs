@@ -202,7 +202,7 @@ impl Thing {
             Thing::Clip(id) => {
                 let out = (p.settings.width, p.settings.height);
                 let Some(e) = edit::video_event_mut(p, *id) else { return };
-                let src = rt.video(e.media).size();
+                let src = rt.shown(e).size();
                 let pc = e.pan_crop.get_or_insert_with(|| PanCrop::default_for(src, out));
                 let size = (f64::from(out.0), f64::from(out.1));
                 let keyed: Vec<CropRect> = pc.frame.keys().iter().map(|k| pc.keyed_for(moved(&pc.rect_at(k.time, src, out), pc.fit(), m, size), k.time, src)).collect();
@@ -292,10 +292,9 @@ impl Thing {
     /// Attached, its middle comes on the cross.
     pub fn center(&self, p: &mut Project, rt: &Runtime, t: Time) {
         if let Thing::Frame(id) = self {
-            if let Some(e) = edit::video_event_mut(p, *id)
-                && let Some(pc) = &mut e.pan_crop
-            {
-                pc.center_on_subject(rt.video(e.media).size());
+            if let Some(e) = edit::video_event_mut(p, *id) {
+                let size = rt.shown(e).size();
+                e.pan_crop.iter_mut().for_each(|pc| pc.center_on_subject(size));
             }
             return;
         }
@@ -365,7 +364,7 @@ impl Thing {
                 let (scene, whole) = (Scene::new(p, rt), matches!(self, Thing::Clip(_)));
                 let rect = |t: Time| if whole { scene.placed(e, t) } else { scene.framed(e, t) };
                 let Some(rects) = times.iter().map(|t| Some(rect(start + *t)?.0)).collect::<Option<Vec<CropRect>>>() else { return };
-                let (src, out) = (rt.video(e.media).size(), (p.settings.width, p.settings.height));
+                let (src, out) = (rt.shown(e).size(), (p.settings.width, p.settings.height));
                 let opacity = hides.then(|| faded(&e.opacity, 1.0));
                 // How far apart two frames show the corners of the picture, 1 being a pixel and a half in Full HD.
                 let fit = e.pan_crop.as_ref().map_or(rveg_video::Fit::KEEP, PanCrop::fit);
@@ -426,7 +425,7 @@ fn frame_left(p: &Project, rt: &Runtime, id: Id, t: Time) -> Option<PanCrop> {
     let e = edit::video_event(p, id)?;
     let pc = e.pan_crop.as_ref().filter(|pc| pc.follow.is_some())?;
     let local = t - e.start;
-    Some(Scene::new(p, rt).solved(e, pc, local).left_at(local, rt.video(e.media).size(), (p.settings.width, p.settings.height)))
+    Some(Scene::new(p, rt).solved(e, pc, local).left_at(local, rt.shown(e).size(), (p.settings.width, p.settings.height)))
 }
 
 /// The frame of clip `id` goes with what `a` names, on its own media: from where it is at `t`, or
@@ -434,7 +433,7 @@ fn frame_left(p: &Project, rt: &Runtime, id: Id, t: Time) -> Option<PanCrop> {
 fn frame_goes(p: &mut Project, rt: &Runtime, id: Id, a: Attach, t: Time, on: bool) -> bool {
     let out = (p.settings.width, p.settings.height);
     let Some(e) = edit::video_event(p, id).filter(|e| e.media == a.media) else { return false };
-    let (src, local) = (rt.video(e.media).size(), t - e.start);
+    let (src, local) = (rt.shown(e).size(), t - e.start);
     let Some((from, _)) = Scene::new(p, rt).pose(&a, Space::Picture(e), t) else { return false };
     let was = e.pan_crop.as_ref().and_then(|pc| pc.follow.clone());
     let pc = frame_left(p, rt, id, t).or_else(|| e.pan_crop.clone()).unwrap_or_else(|| PanCrop::default_for(src, out));

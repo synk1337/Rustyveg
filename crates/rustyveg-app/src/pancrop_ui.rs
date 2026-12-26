@@ -223,7 +223,7 @@ impl PanCropEditor {
         let rate = st.doc.project.settings.frame_rate;
         let (out_w, out_h) = (st.doc.project.settings.width, st.doc.project.settings.height);
         let out_aspect = out_w as f64 / out_h as f64;
-        let src = st.rt.video(e.media);
+        let src = st.rt.shown(e);
         let (sw, sh) = src.size();
         let local = (st.cursor - e.start).max(Time::ZERO).min(e.length);
         let pc = e.pan_crop.clone().unwrap_or_else(|| PanCrop::default_for((sw, sh), (out_w, out_h))).settled(e.length);
@@ -458,7 +458,7 @@ impl PanCropEditor {
     /// Reads the source's picture at the cursor instant; for an adjustment clip, what lies beneath
     /// it (again after each edit). Looked at from close, it is read again finer once the cursor rests.
     fn picture(&mut self, ui: &egui::Ui, st: &State, id: Id, e: &VideoEvent, local: Time) {
-        let src = st.rt.video(e.media);
+        let src = st.rt.shown(e);
         let size = src.size();
         let rate = st.doc.project.settings.frame_rate;
         let adjust = st.doc.project.is_adjustment(e.media);
@@ -960,7 +960,7 @@ fn follow_tools(ui: &mut egui::Ui, st: &mut State, e: &VideoEvent, pc: &PanCrop,
 pub fn automate(st: &mut State, id: Id) {
     let out = (st.doc.project.settings.width, st.doc.project.settings.height);
     let Some(e) = edit::video_event(&st.doc.project, id) else { return };
-    let mut pc = e.pan_crop.clone().unwrap_or_else(|| PanCrop::default_for(st.rt.video(e.media).size(), out));
+    let mut pc = e.pan_crop.clone().unwrap_or_else(|| PanCrop::default_for(st.rt.shown(e).size(), out));
     pc.bars = Bars::BLUR;
     st.doc.edit(n_("Pan/Crop"), |p| {
         if let Some(e) = edit::video_event_mut(p, id) {

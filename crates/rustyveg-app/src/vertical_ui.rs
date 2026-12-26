@@ -677,7 +677,7 @@ impl Vertical {
     fn usual_share(&self, st: &State) -> f64 {
         let (p, rt) = (&st.doc.project, &st.rt);
         let shape = vertical::main_clip(p, rt, self.at).and_then(|e| {
-            let ([l, t, r, b], (w, h)) = (self.eyes.cam(e.media)?, rt.video(e.media).size());
+            let ([l, t, r, b], (w, h)) = (self.eyes.cam(e.media)?, rt.shown(e).size());
             Some(f64::from((r - l) * w as f32 / ((b - t) * h as f32)))
         });
         vertical::usual_share(self.wish.layout, self.wish.shape, shape.unwrap_or(16.0 / 9.0))
@@ -772,7 +772,7 @@ fn pictures(asked: Asked, trial: Arc<Trial>, p: &Project, rt: &Runtime, eyes: &E
     let mut parts = Vec::new();
     for x in trial.shown.iter().filter(|x| x.from <= at && at < x.to) {
         if let Some(e) = clips().find(|e| e.id == x.clip && Some(e.media) == main.map(|m| m.media)) {
-            parts.extend(x.part(e, rt.video(e.media).size(), (s.width, s.height), at));
+            parts.extend(x.part(e, rt.shown(e).size(), (s.width, s.height), at));
         }
     }
     let mut tiles = Vec::new();

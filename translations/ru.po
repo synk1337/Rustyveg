@@ -707,6 +707,10 @@ msgstr "Со всех сторон"
 msgid "All files"
 msgstr "Все файлы"
 
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "All its tracks at once, from here on"
+msgstr "Все его дорожки сразу, начиная отсюда"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "All on the right"
 msgstr "Всё справа"
@@ -750,6 +754,10 @@ msgstr "Alt+D, затем: D или V = компоновка по умолчан
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Alt+Enter (or Ctrl+K) to open or close it"
 msgstr "Alt+Enter (или Ctrl+K) — открыть или закрыть"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Alt+click"
+msgstr "Alt+щелчок"
 
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Amber line"
@@ -1745,7 +1753,7 @@ msgstr "Спокойно, затем резкий зум в середине к�
 msgid "Calm, then rushes out: to lead into a cut"
 msgstr "Спокойно, затем рывок: подводит к склейке"
 
-#: crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/cameras_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Camera"
 msgstr "Камера"
 
@@ -1781,9 +1789,17 @@ msgstr "Поверх игры"
 msgid "Camera shutter"
 msgstr "Затвор камеры"
 
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Camera {n}: {name}"
+msgstr "Камера {n}: {name}"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Cameras and recorders of the same moment: their sounds are compared, and each clip goes where it belongs. This one stays in place"
 msgstr "Камеры и диктофоны одного момента: их звук сравнивается, и каждый клип встаёт на своё место. Этот не двигается"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Cameras side by side"
+msgstr "Камеры рядом"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Can be replaced"
@@ -1940,6 +1956,10 @@ msgstr "Изменение"
 #: crates/rveg-video/src/creative.rs
 msgid "Change color"
 msgstr "Замена цвета"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Change of camera"
+msgstr "Смена камеры"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Change only this clip"
@@ -2240,6 +2260,13 @@ msgstr "Нажмите, чтобы остановить"
 #: crates/rustyveg-app/src/masks.rs
 msgid "Click: a corner · Drag: a curve · First point or Enter: done · Backspace: undo the last point · Esc: cancel"
 msgstr "Щелчок: угол · Перетаскивание: кривая · Первая точка или Enter: готово · Backspace: убрать последнюю точку · Esc: отмена"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid ""
+"Click: cut to this camera at the cursor, while it plays too.\n"
+"Alt+click: the whole piece shows it.\n"
+"Right-click: more."
+msgstr "Щелчок: склейка на эту камеру в позиции курсора, в том числе при воспроизведении.\nAlt+щелчок: её показывает весь фрагмент.\nПравый щелчок: ещё."
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid ""
@@ -2857,7 +2884,7 @@ msgstr "Бегущая строка (влево)"
 msgid "Create"
 msgstr "Создать"
 
-#: crates/rustyveg-app/src/media_ui.rs
+#: crates/rustyveg-app/src/cameras_ui.rs crates/rustyveg-app/src/media_ui.rs
 msgid "Create a multicam timeline"
 msgstr "Создать мультикамерный таймлайн"
 
@@ -3024,6 +3051,10 @@ msgstr "Вырезать выделенные события"
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Cut the text"
 msgstr "Вырезать текст"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Cut to this camera"
+msgstr "Переключить на эту камеру"
 
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Cut with the voice"
@@ -7373,6 +7404,10 @@ msgstr "Основной таймлайн"
 msgid "Mains frequency"
 msgstr "Частота сети"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Make a multicam clip"
+msgstr "Создать мультикамерный клип"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Make a proxy"
 msgstr "Создать прокси"
@@ -7874,6 +7909,10 @@ msgid "Moving checkerboard"
 msgstr "Движущаяся шахматная доска"
 
 #: crates/rustyveg-app/src/align_ui.rs
+msgid "Multicam clip"
+msgstr "Мультикамерный клип"
+
+#: crates/rustyveg-app/src/align_ui.rs
 msgid "Multicam timeline"
 msgstr "Мультикамерный таймлайн"
 
@@ -8185,6 +8224,10 @@ msgstr "Нет аудиодорожек"
 msgid "No beat inside the selected clips"
 msgstr "Внутри выбранных клипов нет долей"
 
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "No camera {n}"
+msgstr "Нет камеры {n}"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "No clear beat in “{name}”: a voice or an ambience has none, and less than a few seconds are not enough"
 msgstr "В «{name}» нет чёткого ритма: его нет у голоса и фоновых звуков, и нужно хотя бы несколько секунд"
@@ -8200,6 +8243,10 @@ msgstr "Не удалось поместить ни одного клипа"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "No clip shows this object: there is nothing to follow"
 msgstr "Ни один клип не показывает этот объект: отслеживать нечего"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "No clip with several cameras here: select them in the project's media, then “{menu}” in their menu"
+msgstr "Здесь нет клипа с несколькими камерами: выделите их в медиафайлах проекта и выберите «{menu}» в их меню"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "No copy of this project yet"
@@ -8400,6 +8447,10 @@ msgstr "Обычная скорость"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Normal track height"
 msgstr "Обычная высота дорожек"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Not filming at this moment"
+msgstr "В этот момент не снимает"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Not on the timeline yet"
@@ -8886,6 +8937,10 @@ msgstr "Открыть его медиафайл в просмотре исхо�
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Open now"
 msgstr "Сейчас открыт"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Open their timeline"
+msgstr "Открыть их таймлайн"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Open this timeline"
@@ -10744,7 +10799,7 @@ msgstr "Реставрация"
 msgid "Restore normal playback rate (×1)"
 msgstr "Восстановить обычную скорость (×1)"
 
-#: crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
+#: crates/rustyveg-app/src/cameras_ui.rs crates/rveg-video/src/cutout.rs crates/rveg-video/src/keying.rs
 msgid "Result"
 msgstr "Результат"
 
@@ -11293,6 +11348,10 @@ msgstr "Вторичная {number}"
 msgid "Security monitor"
 msgstr "Монитор наблюдения"
 
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "See them side by side"
+msgstr "Показать их рядом"
+
 #: crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs
 msgid "Seed"
 msgstr "Начальное число"
@@ -11473,6 +11532,10 @@ msgstr "Семидесятые"
 msgid "Several"
 msgstr "Разные"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Several cameras side by side in the preview: a click, or 1 to 9, cuts to one of them"
+msgstr "Несколько камер рядом в окне просмотра: щелчок или 1–9 переключает на одну из них"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Several files at once: they go in the empty places, in their order. A long recording gives its best moments"
 msgstr "Несколько файлов сразу: они займут пустые места по порядку. Длинная запись отдаст свои лучшие моменты"
@@ -11648,6 +11711,10 @@ msgstr "Показать в окне просмотра, на что влияе�
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Show it on the timeline"
 msgstr "Показать на таймлайне"
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "Show it on the whole piece"
+msgstr "Показать её на всём фрагменте"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Show or hide an element of the flare"
@@ -12983,6 +13050,14 @@ msgstr "Камера будто стоит на штативе: для кадр�
 msgid "The camera turning around the lens"
 msgstr "Камера поворачивается вокруг объектива"
 
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "The cameras show as soon as the cursor is on a clip that has several"
+msgstr "Камеры появятся, как только курсор окажется на клипе, где их несколько"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "The cameras side by side ({key}): click one, or press 1 to 9, to cut to it while it plays"
+msgstr "Камеры рядом ({key}): щёлкните одну или нажмите 1–9, чтобы переключиться на неё при воспроизведении"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The center of the lens: the ghosts line up through it. Double-click: back to the middle"
 msgstr "Центр объектива: отражения выстраиваются через него. Двойной щелчок: обратно в середину"
@@ -13403,6 +13478,10 @@ msgstr "Световой диапазон проекта, для экранов,
 msgid "The recordings of the project are listened to: kills, gunshots, shouts, laughs. The best moments take the empty places"
 msgstr "Записи проекта прослушиваются: убийства, выстрелы, крики, смех. Лучшие моменты занимают пустые места"
 
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "The result beside them"
+msgstr "Результат рядом с ними"
+
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The same keyframes, at the same times from the start of the clip"
 msgstr "Те же ключевые кадры в те же моменты от начала клипа"
@@ -13553,6 +13632,10 @@ msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] "Темп меняется: {n} доля, отслежена отдельно."
 msgstr[1] "Темп меняется: {n} доли, отслежены по одной."
 msgstr[2] "Темп меняется: {n} долей, отслежены по одной."
+
+#: crates/rustyveg-app/src/cameras_ui.rs
+msgid "The timeline as it is"
+msgstr "Таймлайн как есть"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "The timeline stays in the project's media, and in the menu of the +"
@@ -13713,6 +13796,10 @@ msgstr "Эти файлы уже есть в проекте"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "They become a single clip, to be moved, slowed down, framed or given effects as one. Nothing is lost: it opens with a double-click"
 msgstr "Они станут одним клипом, который можно целиком двигать, замедлять, кадрировать и обрабатывать эффектами. Ничего не теряется: он открывается двойным щелчком"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "They become a single clip, which shows one camera at a time: the preview shows them side by side, and a click cuts from one to another"
+msgstr "Они станут одним клипом, который показывает по одной камере: просмотр выводит их рядом, а щелчок переключает с одной на другую"
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "They can be made again at any time: no original file is touched"
@@ -16797,7 +16884,7 @@ msgstr "нет блока «fmt»"
 msgid "“{layout}” layout (Window menu → Layouts to go back to the previous one)"
 msgstr "Компоновка «{layout}» (меню «Окно» → «Компоновки» — вернуться к предыдущей)"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/align_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "“{name}”"
 msgstr "«{name}»"
 
@@ -17016,6 +17103,10 @@ msgstr "«{name}» записан: кто перетащит его на сво�
 msgid "“{name}” {value}"
 msgstr "«{name}» {value}"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "“{name}”: click a camera in the preview, or press 1 to 9, to cut to it"
+msgstr "«{name}»: щёлкните камеру в окне просмотра или нажмите 1–9, чтобы переключиться на неё"
+
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}”: drag it to move it. Double-click: type its text"
 msgstr "«{name}»: перетащите, чтобы переместить. Двойной щелчок: ввести текст"
@@ -17033,6 +17124,13 @@ msgid_plural "“{name}”: {n} clips to choose, here or by dropping them on the
 msgstr[0] "«{name}»: выберите {n} клип, здесь или перетащив его на таймлайн"
 msgstr[1] "«{name}»: выберите {n} клипа, здесь или перетащив их на таймлайн"
 msgstr[2] "«{name}»: выберите {n} клипов, здесь или перетащив их на таймлайн"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "“{name}”: {n} recording in time. Click a camera in the preview, or press 1 to 9, to cut to it"
+msgid_plural "“{name}”: {n} recordings in time. Click a camera in the preview, or press 1 to 9, to cut to it"
+msgstr[0] "«{name}»: синхронизирована {n} запись. Щёлкните камеру в окне просмотра или нажмите 1–9, чтобы переключиться на неё"
+msgstr[1] "«{name}»: синхронизированы {n} записи. Щёлкните камеру в окне просмотра или нажмите 1–9, чтобы переключиться на неё"
+msgstr[2] "«{name}»: синхронизировано {n} записей. Щёлкните камеру в окне просмотра или нажмите 1–9, чтобы переключиться на неё"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}”: {width}×{height} image."

@@ -7,6 +7,10 @@
 //! Starting FFmpeg takes about half a second, whatever the file: too long for each jump of the
 //! cursor. Reading the pictures here makes any frame of a proxy a few milliseconds away.
 //!
+//! A picture shown small is read small (a half, a quarter or an eighth): each block gives the
+//! averages of its samples at once, without the samples. It is the picture one would get by reducing
+//! the whole one, for a fraction of the time and of the memory.
+//!
 //! The values stay in floating point from the transform to the frame: nothing is rounded to 8 bits
 //! on the way. Damaged data gives a damaged picture or `None`, never a panic.
 
@@ -174,6 +178,16 @@ fn transposed(v: &[Row; 8]) -> [Row; 8] {
     out
 }
 
+/// What gives, from the eight coefficients of a line of a block, the averages of its samples by
+/// groups: `n` values out of 8.
+fn averages(n: usize) -> Vec<Row> {
+    let cos = |k: usize, over: f32| (k as f32 * std::f32::consts::PI / over).cos();
+    let group = 8 / n;
+    // The factors of the fast transform, already in the quantization table, taken out again.
+    let mean = |x: usize, u: usize| (x * group..(x + 1) * group).map(|i| cos((2 * i + 1) * u, 16.0)).sum::<f32>() / group as f32 / cos(u, 16.0);
+    (0..n).map(|x| std::array::from_fn(|u| mean(x, u))).collect()
+}
+
 struct Component {
     /// Blocks per unit, across and down.
     h: usize,
@@ -185,6 +199,9 @@ struct Component {
     /// Samples around zero, whole units.
     plane: Vec<f32>,
     stride: usize,
+    /// Values kept of each block, across and down, and what gives them when it is fewer than 8.
+    kept: (usize, usize),
+    means: (Vec<Row>, Vec<Row>),
 }
 
 /// Next block of a component, dequantized and transformed into its plane at `at`.
@@ -220,10 +237,22 @@ fn block(bits: &mut Bits, c: &mut Component, dc: &Huffman, ac: &Huffman, quant: 
         flat = false;
         k += 1;
     }
-    let stride = c.stride;
-    if flat {
-        for y in 0..8 {
-            c.plane[at + y * stride..][..8].fill(coefs[0][0]);
+    let (stride, (across, down)) = (c.stride, c.kept);
+    if flat || (across, down) == (1, 1) {
+        for y in 0..down {
+            c.plane[at + y * stride..][..across].fill(coefs[0][0]);
+        }
+        return;
+    }
+    if (across, down) != (8, 8) {
+        for (y, line) in c.means.1.iter().enumerate() {
+            let mut row = [0.0; 8];
+            for (k, coefs) in line.iter().zip(&coefs) {
+                row = zip(&row, coefs, |sum, v| sum + k * v);
+            }
+            for (out, means) in c.plane[at + y * stride..][..across].iter_mut().zip(&c.means.0) {
+                *out = zip(&row, means, |a, b| a * b).iter().sum();
+            }
         }
         return;
     }
@@ -239,8 +268,9 @@ fn u16_at(data: &[u8], at: usize) -> Option<usize> {
     Some(usize::from(*data.get(at)?) << 8 | usize::from(*data.get(at + 1)?))
 }
 
-/// The picture of a JPEG file, or `None` if it is not one FFmpeg writes for a proxy.
-pub fn decode(data: &[u8]) -> Option<Frame> {
+/// The picture of a JPEG file, `by` times smaller (1, 2, 4 or 8), or `None` if it is not one FFmpeg
+/// writes for a proxy.
+pub fn decode(data: &[u8], by: usize) -> Option<Frame> {
     if data.get(..2)? != [0xff, 0xd8] {
         return None;
     }
@@ -308,7 +338,7 @@ pub fn decode(data: &[u8]) -> Option<Frame> {
                     if !(1..=2).contains(&h) || !(1..=2).contains(&v) || c[2] > 3 {
                         return None;
                     }
-                    components.push((c[0], Component { h, v, quant: usize::from(c[2]), dc: 0, ac: 0, last_dc: 0, plane: Vec::new(), stride: 0 }));
+                    components.push((c[0], Component { h, v, quant: usize::from(c[2]), dc: 0, ac: 0, last_dc: 0, plane: Vec::new(), stride: 0, kept: (8, 8), means: Default::default() }));
                 }
             }
             // Other kinds of JPEG (progressive…).
@@ -334,9 +364,13 @@ pub fn decode(data: &[u8]) -> Option<Frame> {
         return None;
     }
     let (across, down) = (size.0.div_ceil(8 * hmax), size.1.div_ceil(8 * vmax));
+    let by = [1, 2, 4, 8].into_iter().rfind(|n| *n <= by).unwrap_or(1);
     for c in &mut comps {
-        c.stride = across * c.h * 8;
-        c.plane = vec![0.0; c.stride * down * c.v * 8];
+        // The reduced chroma has its values already, as far as it has enough of them.
+        c.kept = ((8 / by * (hmax / c.h)).min(8), (8 / by * (vmax / c.v)).min(8));
+        c.means = (averages(c.kept.0), averages(c.kept.1));
+        c.stride = across * c.h * c.kept.0;
+        c.plane = vec![0.0; c.stride * down * c.v * c.kept.1];
     }
 
     // The scan without its stuffed zeros, cut at its restart markers.
@@ -374,18 +408,18 @@ pub fn decode(data: &[u8]) -> Option<Frame> {
                 let quant = &quants[c.quant];
                 for by in 0..c.v {
                     for bx in 0..c.h {
-                        let at = (uy * c.v + by) * 8 * c.stride + (ux * c.h + bx) * 8;
+                        let at = (uy * c.v + by) * c.kept.1 * c.stride + (ux * c.h + bx) * c.kept.0;
                         block(&mut bits, c, dc, ac, quant, at);
                     }
                 }
             }
         }
     }
-    Some(picture(&comps, size, (hmax, vmax)))
+    Some(picture(&comps, (size.0.div_ceil(by), size.1.div_ceil(by))))
 }
 
 /// Colors of the picture (video levels, BT.601), the reduced chroma spread smoothly.
-fn picture(comps: &[Component], (width, height): (usize, usize), (hmax, vmax): (usize, usize)) -> Frame {
+fn picture(comps: &[Component], (width, height): (usize, usize)) -> Frame {
     // Planes are centered on 128, black is at 16.
     const BLACK: f32 = 112.0;
     const LUMA: f32 = 1.0 / 219.0;
@@ -403,7 +437,7 @@ fn picture(comps: &[Component], (width, height): (usize, usize), (hmax, vmax): (
             continue;
         }
         for (c, out) in [(&comps[1], &mut cb), (&comps[2], &mut cr)] {
-            let (halved_x, halved_y) = (c.h < hmax, c.v < vmax);
+            let (halved_x, halved_y) = (c.h * c.kept.0 < luma.h * luma.kept.0, c.v * c.kept.1 < luma.v * luma.kept.1);
             let (cw, ch) = (if halved_x { width.div_ceil(2) } else { width }, if halved_y { height.div_ceil(2) } else { height });
             let row = |r: usize| &c.plane[r.min(ch - 1) * c.stride..][..cw];
             // The line of chroma this one sits on, and the nearest other.
@@ -502,8 +536,8 @@ mod tests {
 
     #[test]
     fn damaged_data_never_panics() {
-        assert!(decode(&[]).is_none());
-        assert!(decode(&[0xff, 0xd8, 0xff]).is_none());
+        assert!(decode(&[], 1).is_none());
+        assert!(decode(&[0xff, 0xd8, 0xff], 1).is_none());
         // A picture of 16 × 16 in gray whose tables are right, its scan cut or filled with noise.
         let mut head = vec![0xff, 0xd8, 0xff, 0xdb, 0, 67, 0];
         head.extend([1u8; 64]);
@@ -512,17 +546,32 @@ mod tests {
             head.extend([0xff, 0xc4, 0, 19 + 3, class, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0xf0]);
         }
         head.extend([0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0]);
-        let mut noise = 1u32;
+        let (mut noise, mut seen) = (1u32, 0);
         for len in 0..200 {
             let mut data = head.clone();
             data.extend((0..len).map(|_| {
                 noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                 (noise >> 24) as u8
             }));
-            assert_eq!(decode(&data).map(|f| f.size()), Some((16, 16)), "{len}");
+            let whole = decode(&data, 1).unwrap();
+            assert_eq!(whole.size(), (16, 16), "{len}");
+            // Read smaller: the averages of the whole one (inside the levels, which are cut off).
+            for by in [2u32, 4, 8] {
+                let small = decode(&data, by as usize).unwrap();
+                assert_eq!(small.size(), (16 / by, 16 / by));
+                for (x, y) in (0..16 / by).flat_map(|x| (0..16 / by).map(move |y| (x, y))) {
+                    let all: Vec<f32> = (0..by * by).map(|k| whole.get(x * by + k % by, y * by + k / by).r).collect();
+                    if all.iter().all(|v| *v > 0.0 && *v < 1.0) {
+                        seen += 1;
+                        let (got, want) = (small.get(x, y).r, all.iter().sum::<f32>() / all.len() as f32);
+                        assert!((got - want).abs() < 1e-4, "{by}: {got}, {want}");
+                    }
+                }
+            }
         }
+        assert!(seen > 1000, "{seen}");
         for cut in 0..head.len() {
-            let _ = decode(&head[..cut]);
+            let _ = decode(&head[..cut], 1 + cut % 9);
         }
     }
 }

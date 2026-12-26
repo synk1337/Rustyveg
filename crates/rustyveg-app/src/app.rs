@@ -192,6 +192,8 @@ pub struct State {
     pub moves: crate::moves_ui::Moves,
     /// Reframing in the preview.
     pub reframe: crate::reframe::Reframe,
+    /// Several cameras side by side in the preview.
+    pub cameras: crate::cameras_ui::Cameras,
     /// Drawing masks in the preview.
     pub masks: crate::masks::Masks,
     /// The crosses put on objects, to follow them.
@@ -309,6 +311,7 @@ impl State {
             masks: Default::default(),
             crosses: Default::default(),
             reframe: Default::default(),
+            cameras: Default::default(),
             trim_edge: None,
             trim_from: None,
             edges: Vec::new(),
@@ -642,6 +645,8 @@ pub struct App {
     /// on screen (in project widths) when it is closer.
     close: CloseView,
     finer: Finer,
+    /// The cameras of a clip side by side, in place of the preview.
+    wall: crate::cameras_ui::Wall,
     wide: Option<f32>,
     playback: Playback,
         /// Second output for the Audio FX library's ▶ (opened the first time), and the project
@@ -822,6 +827,7 @@ impl App {
             second: None,
             close: CloseView::default(),
             finer: Finer::default(),
+            wall: Default::default(),
             wide: None,
             playback,
             listener: None,
@@ -972,6 +978,11 @@ impl App {
                     let media: Vec<_> = p.media.iter().map(|m| m.id).filter(|id| self.st.rt.has_audio(*id)).collect();
                     crate::align_ui::multicam(&mut self.st, &media);
                 }
+                // cameras: side by side in the preview; result: with the picture of the project; camera:N,
+                // the clip under the cursor cuts to it.
+                "cameras" => self.st.cameras.on = true,
+                "result" => self.st.cameras.result = true,
+                "camera" => drop(crate::cameras_ui::key(&mut self.st, n)),
                 "opentl" => {
                     if let Some(id) = p.timeline_names().get(n).map(|t| t.0) {
                         crate::timelines_ui::open(&mut self.st, id);
@@ -1948,7 +1959,7 @@ impl App {
                     }
                 }
                 ui.separator();
-                for (text, cmd) in [(tr!("Split at cursor"), Cmd::Split), (tr!("Trim to region"), Cmd::TrimToRegion), (tr!("Group"), Cmd::Group), (tr!("Remove from group"), Cmd::Ungroup), (tr!("Clear group"), Cmd::ClearGroup), (tr!("Nest in a new timeline"), Cmd::Nest), (tr!("Align by sound"), Cmd::AlignSounds)] {
+                for (text, cmd) in [(tr!("Split at cursor"), Cmd::Split), (tr!("Trim to region"), Cmd::TrimToRegion), (tr!("Group"), Cmd::Group), (tr!("Remove from group"), Cmd::Ungroup), (tr!("Clear group"), Cmd::ClearGroup), (tr!("Nest in a new timeline"), Cmd::Nest), (tr!("Align by sound"), Cmd::AlignSounds), (tr!("Cameras side by side"), Cmd::Cameras)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2054,6 +2065,9 @@ impl App {
             if theme::transport(ui, icons::REFRAME, self.st.reframe.on, tr!("Reframe in the preview: drag the selected clip to move it, its corners to size it, its handle to turn it (Shift: no snapping, 15° steps). Right-click: more.")).clicked() {
                 self.st.reframe.on ^= true;
                 self.updater.set_reframe(self.st.reframe.on);
+            }
+            if (self.st.cameras.on || crate::cameras_ui::any(&self.st.doc.project, &self.st.rt)) && theme::transport(ui, icons::CAMERAS, self.st.cameras.on, &tr!("The cameras side by side ({key}): click one, or press 1 to 9, to cut to it while it plays", key = keys::key_of(Cmd::Cameras))).clicked() {
+                crate::cameras_ui::toggle(&mut self.st);
             }
             ui.add_space(8.0);
             ui.label(egui::RichText::new(rate.timecode(self.st.cursor)).font(theme::digits(19.0)).color(theme::CURSOR));
@@ -2161,6 +2175,7 @@ impl App {
             // Same frame: only the speed changes, recompute to show it.
             self.preview.invalidate();
             self.finer.invalidate();
+            self.wall.invalidate();
         }
     }
 
@@ -2259,6 +2274,12 @@ impl App {
                 edge_view::paint(ui.painter(), preview.and_then(|p| p.texture(&ctx, side.frame)), img);
                 side.caption(ui, &self.st.doc.project, img);
             }
+            return self.transport(&mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center))), frame);
+        }
+        if self.wall.is_on() {
+            let result = if self.st.cameras.result { self.preview.texture(&ctx, frame).map(|tex| tex.id()) } else { None };
+            self.wide = None;
+            self.wall.show(ui, &mut self.st, area, result);
             return self.transport(&mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center))), frame);
         }
         // Looked at from closer; not in the middle of a gesture, which counts from where it started.
@@ -2877,6 +2898,7 @@ impl eframe::App for App {
         // The edge of a clip being trimmed, instead of the frame under the playhead.
         let sides = if self.playback.is_playing() || entering.is_some() || blend.is_some() || audition.is_some() || flare.is_some() { Vec::new() } else { edge_view::held(&self.st) };
         self.preview.chase(!sides.is_empty());
+        let tried = self.st.pick.is_some() || self.st.masks.drawing.is_some() || self.st.crosses.is_waiting() || blend.is_some() || audition.is_some() || flare.is_some();
         match (entering, blend, audition) {
             _ if !sides.is_empty() => {
                 let quality = Quality { compare: None, mask_view: None, ..quality };
@@ -2953,6 +2975,14 @@ impl eframe::App for App {
             vec![current]
         };
         let used = if self.playback.is_playing() { preview_use(rate, self.playback.speed()) } else { crate::preview::Use::Still };
+        // The cameras, unless the preview shows something else for a moment.
+        let frames = if self.st.cameras.on && self.sides.is_empty() && !tried && looped.is_none() && !self.st.source.shown {
+            let scale = if self.quality == QualityMode::Draft { 0.5 } else { 1.0 };
+            self.wall.follow(&ctx, &self.gpu, &self.st, &frames, used, scale)
+        } else {
+            self.wall.rest();
+            frames
+        };
         self.preview.request(&ctx, &frames, used);
         self.finer.follow(&ctx, &self.gpu, &self.preview, current, self.wide);
         self.ram_preview_poll();
@@ -3194,7 +3224,7 @@ impl App {
         self.allow_close = true;
         let path = c.path.clone();
         // Final state of the project and of the history, to check the simulated gestures.
-        let report = format!("{}\n// history: {:?}\n// selection: {:?}\n// cursor: {:.3} s\n// playback: {}\n// region: {}\n// preview: {:.1} ms/frame ({})\n// RAM preview: {}\n// frames in time: {}/{}\n// waits: {:?}\n// status: {}\n", document::to_json(&self.st.doc.project), self.st.doc.history.labels().collect::<Vec<_>>(), self.st.selection, self.st.cursor.seconds(), if self.playback.is_playing() { format!("playing ×{}", self.playback.speed()) } else { "stopped".to_owned() }, self.st.region.map_or("none".to_owned(), |(a, b)| format!("{:.3} → {:.3} s", a.seconds(), b.seconds())), self.preview.last_ms, self.quality.name(), self.preview.ram_status().map_or("none".to_owned(), |r| format!("{}/{} frames ({}…{}){}{}", r.ready, r.total, r.first, r.last, if r.building { ", computing" } else { "" }, if r.full { ", memory full" } else { "" })), self.preview.pace.in_time, self.preview.pace.played, self.preview.pace.waits, self.st.status);
+        let report = format!("{}\n// history: {:?}\n// selection: {:?}\n// cursor: {:.3} s\n// playback: {}\n// region: {}\n// preview: {:.1} ms/frame ({})\n// RAM preview: {}\n// frames in time: {}/{}\n// waits: {:?}\n// status: {}\n", document::to_json(&self.st.doc.project), self.st.doc.history.labels().collect::<Vec<_>>(), self.st.selection, self.st.cursor.seconds(), if self.playback.is_playing() { format!("playing ×{}", self.playback.speed()) } else { "stopped".to_owned() }, self.st.region.map_or("none".to_owned(), |(a, b)| format!("{:.3} → {:.3} s", a.seconds(), b.seconds())), self.preview.last_ms, self.quality.name(), self.preview.ram_status().map_or("none".to_owned(), |r| format!("{}/{} frames ({}…{}){}{}", r.ready, r.total, r.first, r.last, if r.building { ", computing" } else { "" }, if r.full { ", memory full" } else { "" })), self.wall.preview().unwrap_or(&self.preview).pace.in_time, self.wall.preview().unwrap_or(&self.preview).pace.played, self.preview.pace.waits, self.st.status);
         let _ = std::fs::write(path.with_extension("txt"), report);
         let ctx2 = ctx.clone();
         ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {

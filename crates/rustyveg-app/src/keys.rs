@@ -423,6 +423,7 @@ pub enum Cmd {
     JogRight,
     CursorToPlayback,
     GoToMarker(u8),
+    Cameras,
     RegionIn,
     RegionOut,
     RegionSelect,
@@ -575,7 +576,7 @@ impl Cmd {
             GoTo | SelectionStart | SelectionEnd | ProjectStart | ProjectEnd | PreviousRegion | GridLeft | GridRight | FrameLeft | FrameRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | CursorToPlayback | GoToMarker(_) | RegionIn | RegionOut | RegionSelect => Section::Cursor,
             Cut | Copy | Paste | PasteInsert | Undo | Redo | Delete | SelectAll | SelectNone | Split | AddTransition | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | Marker | NextTool | PrevTool | NormalTool => Section::Edit,
             EdgeStart | EdgeEnd | EdgeExit | NudgeFrameLeft | NudgeFrameRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown | PitchUp | PitchDown | PitchCentUp | PitchCentDown | PitchOctaveUp | PitchOctaveDown | PitchReset => Section::Events,
-            PrevTrack | NextTrack | InsertAudioTrack | InsertVideoTrack | InsertAdjustment | InsertTitle | NewTimeline | Nest | AlignSounds | PrevTimeline | NextTimeline | Mute | MuteOnly | Solo | SoloOnly | Snapping | Ripple | VolumeEnvelope | RemoveVolumeEnvelope | BalanceEnvelope | RemoveBalanceEnvelope | BalanceLeft | BalanceRight => Section::Tracks,
+            PrevTrack | NextTrack | InsertAudioTrack | InsertVideoTrack | InsertAdjustment | InsertTitle | NewTimeline | Nest | AlignSounds | Cameras | PrevTimeline | NextTimeline | Mute | MuteOnly | Solo | SoloOnly | Snapping | Ripple | VolumeEnvelope | RemoveVolumeEnvelope | BalanceEnvelope | RemoveBalanceEnvelope | BalanceLeft | BalanceRight => Section::Tracks,
             PlayStop | PlayAnywhere | PlayFromStart | PlayPause | Stop | Loop | PreviewCursor | RamPreview | ClearRamPreview => Section::Playback,
         }
     }
@@ -708,6 +709,7 @@ impl Cmd {
             NewTimeline => n_("New timeline in this project"),
             Nest => n_("Nest the selected clips in a timeline of their own: a single clip takes their place"),
             AlignSounds => n_("Align the selected clips by their sound: cameras and recorders of the same moment"),
+            Cameras => n_("Several cameras side by side in the preview: a click, or 1 to 9, cuts to one of them"),
             PrevTimeline => n_("Previous timeline"),
             NextTimeline => n_("Next timeline"),
             Mute => n_("Mute the selected track"),
@@ -859,6 +861,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::N).ctrl().alt(), Cmd::NewTimeline),
     (k(Key::N).alt(), Cmd::Nest),
     (k(Key::A).alt(), Cmd::AlignSounds),
+    (k(Key::D).ctrl().shift(), Cmd::Cameras),
     (k(Key::PageUp).ctrl(), Cmd::PrevTimeline),
     (k(Key::PageDown).ctrl(), Cmd::NextTimeline),
     (k(Key::F8), Cmd::Snapping),

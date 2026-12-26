@@ -12,8 +12,10 @@ use std::collections::{HashMap, HashSet};
 
 use rveg_core::{Envelope, Time, tr};
 
+use crate::cameras;
 use crate::edit::{self, Kind};
 use crate::model::{AudioEvent, AudioTrack, BlendMode, Id, MediaItem, MediaSource, Project, Shared, Timeline, VideoEvent, VideoTrack};
+use crate::runtime::Runtime;
 
 /// Timelines one inside another, at most.
 pub const DEEPEST: usize = 8;
@@ -602,8 +604,9 @@ pub fn unnest_check(p: &Project, id: Id) -> Option<Result<(), Kept>> {
         let (media, plain) = match (edit::video_event(p, id), edit::audio_event(p, id)) {
             (Some(e), _) => {
                 // As it was made, but for its place in it and its transition with the one before.
-                let new = VideoEvent { group: e.group, take_offset: e.take_offset, loop_media: e.loop_media, resample: e.resample, transition: e.transition.clone(), transition_curve: e.transition_curve, transition_keys: e.transition_keys.clone(), ..VideoEvent::new(e.id, e.media, e.start, e.length) };
-                (e.media, new == *e)
+                let new = VideoEvent { camera: e.camera, group: e.group, take_offset: e.take_offset, loop_media: e.loop_media, resample: e.resample, transition: e.transition.clone(), transition_curve: e.transition_curve, transition_keys: e.transition_keys.clone(), ..VideoEvent::new(e.id, e.media, e.start, e.length) };
+                // Cut from another one, the time of its only opacity is not 0 any more.
+                (e.media, is(&e.opacity, 1.0) && VideoEvent { opacity: e.opacity.clone(), ..new } == *e)
             }
             (_, Some(e)) => {
                 let new = AudioEvent { group: e.group, take_offset: e.take_offset, transition_curve: e.transition_curve, ..AudioEvent::new(e.id, e.media, e.start, e.length) };
@@ -622,9 +625,9 @@ pub fn unnest_check(p: &Project, id: Id) -> Option<Result<(), Kept>> {
     Some(Ok(()))
 }
 
-/// The clips of a timeline take the place of its clip `id`, and of its sound. The timeline stays in
-/// the project. Returns them.
-pub fn unnest(p: &mut Project, id: Id) -> Vec<Id> {
+/// The clips of a timeline take the place of its clip `id`, and of its sound; only those that are seen
+/// and heard if it shows one of its cameras. The timeline stays in the project. Returns them.
+pub fn unnest(p: &mut Project, rt: &Runtime, id: Id) -> Vec<Id> {
     let mut out = Vec::new();
     if unnest_check(p, id) != Some(Ok(())) {
         return out;
@@ -633,6 +636,16 @@ pub fn unnest(p: &mut Project, id: Id) -> Vec<Id> {
     let Some(media) = clips.first().and_then(|id| edit::video_event(p, *id).map(|e| e.media).or_else(|| edit::audio_event(p, *id).map(|e| e.media))) else { return out };
     let Some(content) = p.content_of(media) else { return out };
     let (mut video, mut audio) = (content.video_tracks.clone(), content.audio_tracks.clone());
+    let cameras = rt.cameras(media);
+    let camera = clips.iter().find_map(|id| edit::video_event(p, *id)?.camera);
+    if let Some(chosen) = camera.filter(|id| cameras.iter().any(|c| c.track == *id)) {
+        let mattes: Vec<(Id, Id)> = video.iter().filter_map(|t| Some((t.id, t.matte?.track))).collect();
+        video.retain(|t| cameras::shows(cameras, chosen, t));
+        // The matte of a track goes with it.
+        let kept: Vec<Id> = video.iter().map(|t| t.id).collect();
+        video.retain(|t| mattes.iter().all(|m| m.1 != t.id) || mattes.iter().any(|m| m.1 == t.id && kept.contains(&m.0)));
+        audio.retain(|t| !t.muted);
+    }
     renumbered(p, &mut video, &mut audio);
     let own = |id: &Id| edit::locate(p, *id);
     let (pictures, sounds): (Vec<_>, Vec<_>) = clips.iter().filter_map(own).partition(|l| l.kind == Kind::Video);
@@ -701,7 +714,6 @@ mod tests {
     use crate::document::{Document, History, from_json, history_path, to_json};
     use crate::render_audio::render_audio;
     use crate::render_video::{Quality, render_frame};
-    use crate::runtime::Runtime;
     use rveg_audio::AudioBuffer;
     use rveg_video::Frame;
 
@@ -819,7 +831,7 @@ mod tests {
 
             // Back where they were: the same pictures again.
             assert_eq!(unnest_check(&p, made.clips[0]), Some(Ok(())));
-            let back = unnest(&mut p, made.clips[0]);
+            let back = unnest(&mut p, &rt, made.clips[0]);
             assert_eq!(back.len(), edit::with_groups(&before, &ids).len());
             p.validate().unwrap();
             let rt = synced(&p);
@@ -849,7 +861,7 @@ mod tests {
         let rt = synced(&p);
         let times = [0.5, 1.1, 2.3, 4.0, 5.2, 6.9, 7.5];
         let seen: Vec<Frame> = times.iter().map(|t| picture(&p, &rt, *t)).collect();
-        assert!(!unnest(&mut p, made.clips[0]).is_empty());
+        assert!(!unnest(&mut p, &rt, made.clips[0]).is_empty());
         p.validate().unwrap();
         let rt = synced(&p);
         for (t, was) in times.iter().zip(&seen) {
@@ -863,7 +875,7 @@ mod tests {
         let made = nest(&mut p, &ids, "Again").unwrap();
         edit::video_event_mut(&mut p, made.clips[0]).unwrap().playback_rate = 0.5;
         assert_eq!(unnest_check(&p, made.clips[0]), Some(Err(Kept::Changed)));
-        assert!(unnest(&mut p, made.clips[0]).is_empty());
+        assert!(unnest(&mut p, &rt, made.clips[0]).is_empty());
     }
 
     #[test]

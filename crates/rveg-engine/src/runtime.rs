@@ -20,7 +20,8 @@ use rveg_media::{FfmpegVideo, Sound};
 use rveg_video::VideoSource;
 use rveg_video::generator::OfflineMedia;
 
-use crate::model::{Id, MediaSource, Project, ProjectSettings};
+use crate::cameras::Camera;
+use crate::model::{Id, MediaSource, Project, ProjectSettings, VideoEvent};
 use crate::nested::Nested;
 use crate::registry::Registry;
 
@@ -53,11 +54,13 @@ struct Entry {
     stamp: Option<(u64, Option<SystemTime>)>,
     /// A timeline of the project, as it was when it was last put away.
     nested: Option<Arc<Nested>>,
+    /// Its cameras, each one as the picture of a media.
+    cameras: Vec<(Id, Arc<dyn VideoSource>)>,
 }
 
 impl Entry {
     fn empty(key: Key) -> Entry {
-        Entry { key, video: None, decoder: None, sounds: Vec::new(), chosen: None, audio: None, error: None, warning: None, opening: false, stamp: None, nested: None }
+        Entry { key, video: None, decoder: None, sounds: Vec::new(), chosen: None, audio: None, error: None, warning: None, opening: false, stamp: None, nested: None, cameras: Vec::new() }
     }
 
     /// Until the file of `key` is open. If it is the one there was `before`, for a project whose
@@ -226,6 +229,7 @@ impl Runtime {
         let shown = !nested.is_too_deep();
         e.video = nested.picture().filter(|_| shown);
         e.sounds = nested.sound().filter(|_| shown).into_iter().map(Sound::alone).collect();
+        e.cameras = if shown { nested.cameras().iter().map(|c| (c.track, nested.seen_by(Some(c.track)))).collect() } else { Vec::new() };
         e.error = nested.is_too_deep().then(|| tr!("too many timelines inside one another").into());
         e.nested = Some(nested);
         e.choose(e.chosen.clone());
@@ -259,6 +263,17 @@ impl Runtime {
     /// The timeline that media `id` is.
     pub fn nested(&self, id: Id) -> Option<&Arc<Nested>> {
         self.entries.get(&id).and_then(|e| e.nested.as_ref()).filter(|n| !n.is_too_deep())
+    }
+
+    /// The cameras of the timeline that media `id` is.
+    pub fn cameras(&self, id: Id) -> &[Camera] {
+        self.nested(id).map_or(&[], |n| n.cameras())
+    }
+
+    /// The picture clip `e` shows: that of its media, or of the camera of it that is chosen.
+    pub fn shown(&self, e: &VideoEvent) -> Arc<dyn VideoSource> {
+        let camera = e.camera.and_then(|id| self.entries.get(&e.media)?.cameras.iter().find(|c| c.0 == id));
+        camera.map_or_else(|| self.video(e.media), |c| c.1.clone())
     }
 
     /// How many timelines there are one inside another from media `id`, if it is one.

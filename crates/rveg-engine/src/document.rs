@@ -30,13 +30,19 @@ use rveg_core::{Time, pictures, tr};
 use crate::model::{Id, Project};
 
 pub const FORMAT: &str = "rustyveg-project";
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 pub const EXTENSION: &str = "rveg";
 
 /// The version of the file of a project: that of the first Rustyveg that can read it whole. 2: it has
-/// several timelines.
+/// several timelines; 3: a clip shows one of the cameras of a timeline.
 fn version_of(p: &Project) -> u32 {
-    if p.open_timeline.is_some() || !p.timelines.is_empty() { 2 } else { 1 }
+    if p.open_timeline.is_none() && p.timelines.is_empty() {
+        1
+    } else if p.each_timeline().flat_map(|t| t.video).flat_map(|t| &t.events).any(|e| e.camera.is_some()) {
+        3
+    } else {
+        2
+    }
 }
 
 /// Where one is on a timeline that is not open.

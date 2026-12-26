@@ -171,7 +171,7 @@ impl OwnMove {
 
 fn scene(p: &Project, rt: &Runtime, id: Id, fit: Fit) -> Option<Scene> {
     let e = edit::video_event(p, id).filter(|e| !rt.awaits_picture(e.media))?;
-    Some(Scene { src: rt.video(e.media).size(), out: (p.settings.width, p.settings.height), fit })
+    Some(Scene { src: rt.shown(e).size(), out: (p.settings.width, p.settings.height), fit })
 }
 
 /// Gives the video clip `id` the move `mv`: over the whole clip (`whole`), or lasting as long as

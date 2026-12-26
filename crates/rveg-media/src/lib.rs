@@ -246,6 +246,15 @@ mod tests {
                 let (most, mean) = difference(&original, &copy);
                 assert!(most < 0.05 && mean < 0.008 && shift(&original, &copy) < 2.0 * HALF, "{name}, frame {n}: {most} at most, {mean} on average, {} shifted", shift(&original, &copy));
             }
+            // Read smaller, the picture it would be once reduced.
+            let whole = made.frame(17).unwrap();
+            for by in [2, 4, 8] {
+                let (w, h) = (whole.width() / by, whole.height() / by);
+                let (small, reduced) = (made.frame_for(17, (w, h)).unwrap(), whole.downscale(w, h));
+                let (most, mean) = difference(&small, &reduced);
+                assert!(small.size() == (w, h) && most < 0.05 && mean < 0.004 && shift(&small, &reduced) < HALF, "{name}, {by} times smaller: {most} at most, {mean} on average, {} shifted", shift(&small, &reduced));
+                assert_eq!(made.frame_for(17, (w + 1, h)).unwrap().size(), if by == 2 { whole.size() } else { (w * 2, h * 2) });
+            }
             // Neither darker nor brighter than what went into the file (whose encoding, made by
             // FFmpeg, is itself off by half a level).
             let still = d.join("couleurs.png");
@@ -339,6 +348,13 @@ mod tests {
             proxy.frame(k * 7919 % n).unwrap();
         }
         println!("proxy, frames in any order, one thread: {:.1} ms", ms(t) / 60.0);
+        for by in [2, 4, 8] {
+            let (t, (w, h)) = (Instant::now(), proxy.size());
+            for k in 0..60 {
+                proxy.frame_for(k * 7919 % n, (w / by, h / by)).unwrap();
+            }
+            println!("the same, {by} times smaller: {:.1} ms", ms(t) / 60.0);
+        }
         let (whole, half) = ((info.width, info.height), (info.width / 2, info.height / 2));
         for (name, size) in [("full size", whole), ("reduced", half)] {
             let video = FfmpegVideo::new(&path, info.clone());

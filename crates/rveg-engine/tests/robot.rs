@@ -22,6 +22,7 @@ use rveg_audio::AudioBuffer;
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, ParamKind, ParamSpec, ParamValue, ParamValues, PluginInfo, PluginRef, Time};
 use rveg_engine::attaching::{self, Host, Thing};
 use rveg_engine::beats::{self, Beats, Every, Lengths};
+use rveg_engine::cameras;
 use rveg_engine::cross::Cross;
 use rveg_engine::edit::{self, EditPoint, Ripple};
 use rveg_engine::moves::{self, CAMERA_MOVES, MoveOptions};
@@ -608,6 +609,7 @@ impl Robot<'_> {
             54..=56 => self.templates(),
             57..=61 => self.timelines(),
             62 => self.same_moment(),
+            63..=65 => self.cameras(),
             45 => {
                 self.new_media();
                 self.journal.note("new media".into());
@@ -1006,6 +1008,46 @@ impl Robot<'_> {
         self.rt.sync(&self.doc.project);
     }
 
+    /// From one camera of a clip to another, or clips made one with cameras.
+    fn cameras(&mut self) {
+        let of = |s: &Self, id: Id| edit::video_event(s.p(), id).map(|e| (e.start, e.length, s.rt.cameras(e.media).iter().map(|c| c.track).collect::<Vec<Id>>())).filter(|e| e.2.len() > 1);
+        let all: Vec<Id> = self.p().video_tracks.iter().flat_map(|t| &t.events).map(|e| e.id).filter(|id| of(self, *id).is_some()).collect();
+        let few = self.p().timeline_names().len() < 5;
+        let mut ids: Vec<Id> = self.p().video_tracks.iter().flat_map(|t| &t.events).map(|e| e.id).collect();
+        ids.retain(|_| self.dice.once_in(3));
+        let rt = &self.rt;
+        if all.is_empty() || (few && self.dice.once_in(8)) {
+            let can = cameras::can_gather(self.p(), rt, &ids);
+            self.journal.note(format!("gather {ids:?} {can}"));
+            if few && can {
+                self.doc.edit("Robot", |p| assert!(cameras::gathered(p, rt, &ids, "Gathered").is_some()));
+            }
+        } else {
+            // A few cuts one after the other, as while it plays.
+            let mut id = *self.dice.pick(&all);
+            for _ in 0..1 + self.dice.below(6) {
+                let Some((start, length, cams)) = of(self, id) else { break };
+                let camera = (!self.dice.once_in(6)).then(|| *self.dice.pick(&cams));
+                let rate = self.p().settings.frame_rate;
+                let t = rate.time_of_frame(rate.frame_at(start + length.scale(self.dice.between(-0.1, 1.1))));
+                let whole = self.dice.once_in(4);
+                self.journal.note(format!("camera {camera:?} of {id:?} at {t:?} whole={whole}"));
+                let (before, end) = (self.p().clone(), start + length);
+                let mut done = None;
+                self.doc.edit("Robot", |p| done = if whole { cameras::show(p, &[id], camera).pop() } else { cameras::cut_to(p, id, camera, t) });
+                match done.and_then(|id| edit::video_event(self.p(), id)) {
+                    None => assert!(*self.p() == before, "nothing changes"),
+                    Some(e) => {
+                        let at = if whole { start } else { t.max(start) };
+                        assert!(e.camera == camera && e.start <= at && e.end() >= end, "{e:?} from {at:?} to {end:?}");
+                        id = e.id;
+                    }
+                }
+            }
+        }
+        self.rt.sync(&self.doc.project);
+    }
+
     /// Timelines: a new one, a part of this one in its own, a copy, another one opened or taken away.
     fn timelines(&mut self) {
         let names: Vec<Id> = self.p().timeline_names().into_iter().map(|t| t.0).collect();
@@ -1025,7 +1067,8 @@ impl Robot<'_> {
                 self.doc.edit("Robot", |p| drop(timelines::nest(p, &ids, "Nested")));
             }
             (4, _) => {
-                self.doc.edit("Robot", |p| drop(timelines::unnest(p, clip)));
+                let rt = &self.rt;
+                self.doc.edit("Robot", |p| drop(timelines::unnest(p, rt, clip)));
             }
             (5, Some(id)) if few => {
                 self.doc.edit("Robot", |p| {

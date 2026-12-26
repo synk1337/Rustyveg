@@ -73,7 +73,7 @@ impl<'a> Scene<'a> {
 
     /// The size of the picture of a clip, in pixels of the project for an adjustment clip.
     fn size(&self, e: &VideoEvent) -> (u32, u32) {
-        if self.project.is_adjustment(e.media) { (self.project.settings.width, self.project.settings.height) } else { self.rt.video(e.media).size() }
+        if self.project.is_adjustment(e.media) { (self.project.settings.width, self.project.settings.height) } else { self.rt.shown(e).size() }
     }
 
     /// The width of the picture something is in, for a height of 1.
@@ -141,7 +141,7 @@ impl<'a> Scene<'a> {
         let cross = |id: Id| item.crosses.iter().find(|c| c.id == id);
         let (first, second) = (cross(a.cross)?, a.second.and_then(cross));
         let shown = self.shown_by(a.media, space, t)?;
-        let src = self.rt.video(a.media);
+        let src = self.rt.shown(shown);
         let local = (t - shown.start).max(Time::ZERO).min((shown.length - Time(1)).max(Time::ZERO));
         let pos = self.picture(src.as_ref(), shown, local);
         let around = f64::from(a.smooth.clamp(0.0, rveg_core::attach::MAX_SMOOTH)) * 0.5 * src.frame_rate().fps();
@@ -183,7 +183,7 @@ impl<'a> Scene<'a> {
     /// The picture of its media clip `e` shows at time `t`, and where the place `p` of the frame (in
     /// its heights, from its center) is in it, before its stabilization.
     pub fn in_picture(&self, e: &VideoEvent, t: Time, p: [f32; 2]) -> (f64, [f32; 2]) {
-        let src = self.rt.video(e.media);
+        let src = self.rt.shown(e);
         let local = t - e.start;
         let q = self.to_picture(e, t, p.map(f64::from), 0).map(|v| v as f32);
         let q = stabilization(src.as_ref(), e, local).map_or(q, |reads| reads.apply(q));
@@ -192,7 +192,7 @@ impl<'a> Scene<'a> {
 
     /// The other way round: where a place of the picture of clip `e` is in the frame at time `t`.
     pub fn in_frame(&self, e: &VideoEvent, t: Time, p: [f32; 2]) -> [f32; 2] {
-        let reads = stabilization(self.rt.video(e.media).as_ref(), e, t - e.start);
+        let reads = stabilization(self.rt.shown(e).as_ref(), e, t - e.start);
         let q = reads.map_or(p, |reads| reads.inverse().apply(p));
         self.to_frame(e, t, q.map(f64::from), 0).map(|v| v as f32)
     }

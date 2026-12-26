@@ -1840,7 +1840,7 @@ impl Timeline {
                         let nested = project.media_item(e.media).filter(|m| project.is_timeline(m.id)).map(|m| icons::with(icons::TIMELINE, &m.name));
                         // Thumbnail filmstrip.
                         let to_come = st.rt.awaits_picture(e.media);
-                        let src = st.rt.video(e.media);
+                        let src = st.rt.shown(e);
                         let thumb_h = r.height() - STRIP_H - 2.0;
                         let (sw, sh) = src.size();
                         let thumb_w = (thumb_h * sw as f32 / sh.max(1) as f32).clamp(8.0, 400.0);
@@ -1882,6 +1882,9 @@ impl Timeline {
                         let one_line = words.filter(|_| body.height() < 14.0).map(|w| w.replace('\n', " "));
                         let name = one_line.as_deref().unwrap_or(name);
                         let name = nested.as_deref().unwrap_or(name);
+                        // Of several cameras, the one it shows.
+                        let camera = crate::cameras_ui::shown(&st.rt, e);
+                        let name = camera.map_or(name, |c| c.1);
                         if let Some(words) = words.filter(|_| one_line.is_none() && body.width() > 40.0) {
                             let (font, color) = (theme::font(theme::SMALL), theme::faded(theme::BRIGHT, 0.85));
                             let mut job = egui::text::LayoutJob::simple(words.replace('\n', " "), font.clone(), color, body.width());
@@ -1911,7 +1914,16 @@ impl Timeline {
                         if marks.is_none() && !e.fx.is_empty() {
                             more.push("fx".to_owned());
                         }
-                        clip_name(painter, r, marks.iter().flatten().flatten().next().map_or(edge, |first| first.left()), name, &more.join("  "), sel);
+                        let end = marks.iter().flatten().flatten().next().map_or(edge, |first| first.left());
+                        let left = r.left().max(clip.left()) + 4.0;
+                        match camera.filter(|_| end - left > STRIP_H + 2.0) {
+                            Some((k, _)) => {
+                                painter.rect_filled(Rect::from_min_max(pos2(r.left(), r.top() + STRIP_H - 1.0), pos2(r.right(), r.top() + STRIP_H + 1.0)), 0.0, crate::cameras_ui::color(k));
+                                let after = crate::cameras_ui::number(painter, pos2(left, r.top() + (STRIP_H - 1.0) / 2.0), k, STRIP_H - 4.0);
+                                clip_name(painter, Rect::from_min_max(pos2(after - 1.0, r.top()), r.max), end, name, &more.join("  "), sel);
+                            }
+                            None => clip_name(painter, r, end, name, &more.join("  "), sel),
+                        }
                         let fade_name = |t: &Option<PluginRef>| t.as_ref().and_then(|t| st.rt.registry.transition(&t.plugin)).map(|t| tr(t.info().name));
                         let names = [fade_name(&e.fade_in_transition), fade_name(&e.fade_out_transition)];
                         self.paint_fades(painter, r, e.fade_in, e.fade_out, zone_of(e.id), edge_spot(spot, e.id), names);

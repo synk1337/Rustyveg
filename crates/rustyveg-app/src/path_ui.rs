@@ -157,7 +157,7 @@ pub fn automate(st: &mut State, id: Id, v: &[f64]) {
         }
         [t, x, y, zoom, angle] => {
             let Some(e) = edit::video_event(&st.doc.project, id) else { return };
-            let (w, h) = st.rt.video(e.media).size();
+            let (w, h) = st.rt.shown(e).size();
             let out = &st.doc.project.settings;
             let r = CropRect::fit(w, h, out.width as f64 / out.height as f64).zoom(zoom).centered_at(x * w as f64, y * h as f64).rotated(angle);
             pc.set_at(Time::from_seconds(t), Time::from_seconds(0.001), r);

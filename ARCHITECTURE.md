@@ -1885,7 +1885,10 @@ longest side is 1920 at most, and at least once above 1280. The decoder (`rveg_m
 ours, in safe Rust; damaged data gives no picture, never a crash. Any thread reads any frame, at the
 same cost in both directions. A proxy is usable **while it is being made**, for the part already
 there, and one that was interrupted goes on where it stopped. Unlike ordinary JPEG files, the
-pictures hold video levels (16 to 235): FFmpeg rounds the full range wrongly.
+pictures hold video levels (16 to 235): FFmpeg rounds the full range wrongly. A picture shown small
+(a camera among others, a thumbnail, a draft preview) is read small: each block of the file gives the
+averages of its pixels at once, which is the picture one would get by reducing the whole one. From a
+1920 × 1080 proxy, 11 ms for all of it, 3.4 ms at half its size, 1.7 ms at a quarter.
 
 **When it is shown.** A frame plan has a quality and a rule on copies (`Copies`). An export never
 uses them. In the preview, while something moves (playback, a drag), a copy serves when it is at
@@ -2174,6 +2177,36 @@ Measured on synthetic rooms (echoes, noise, a phone that crackles) and 930 pairs
 place. From 10 s of sound in common, 99% are found when the noise is not louder than the sound, all from
 20 s; the error stays below 0.2 ms. Two recordings of 48 minutes are compared in 0.2 s.
 
+### 5.7 From one camera to another
+
+A clip of a timeline can show a single track of it: `VideoEvent.camera`, the identifier of the track
+(`rveg_engine::cameras`). That is all a multicam clip is. Nothing is copied: a camera that is graded or
+reframed in the timeline is so in every piece that shows it, and every tool works on those pieces as on any
+clip.
+
+- **The cameras** are the tracks with something filmed on them, neither muted nor a matte. What has no camera
+  (titles, adjustments, a logo above) is seen whichever is chosen. A clip without a camera shows its timeline
+  as it is, as before; a camera that is gone counts as none.
+- **To cut** (`cut_to`) is to split the picture and its sound at the cursor, like `S`, and to change the camera
+  of what follows, up to the next cut. Two pieces that come to show the same camera are joined again, but only
+  if splitting the result would give them back exactly: nothing that was set on one of them is ever lost.
+- **The wall** of cameras (`cameras_ui`) is a preview of its own, of a project made for it (`cameras::wall`):
+  one track per camera, each one the clip of the timeline with that camera, placed by Pan/Crop in its cell. Its
+  frames are those of the *timeline*, not of the montage. So a cut changes nothing in what it shows: what was
+  rendered ahead stays good, and playback goes on without a jump.
+- **While it plays**, only the wall is rendered (and the montage where it has no cameras, or when it is shown
+  beside). A cell is read at its own size, from the original or from its proxy (§ 5.2).
+- **From clips already on the tracks** (`gathered`): they go inside a timeline, one sound is heard, and the clip
+  that takes their place shows the first camera that films.
+- A project with a camera chosen is written as version 3 (§ 6).
+
+Measured with four cameras at 60 fps, cutting from one to another while it plays (Ryzen 9 9900X, RTX 5070): 9
+pictures in 10 are ready in time from the first second, in Full HD H.264 as in 4K with its proxies, those of the
+first instant being the missing ones. Before pictures were read at the size of a cell, 4K with proxies had almost
+none. Without proxies, four 4K videos are more than the processor decodes: 3 in 10, the sound never waits.
+
+### 5.8 Clips dot for dot
+
 A picture that already fills the frame dot for dot, as most clips do, is no longer resampled by Pan/Crop:
 the same picture, and exports computed on the processor are 17% faster.
 
@@ -2184,7 +2217,8 @@ and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
 refused with a clear message. A project with several timelines is written as version 2, since an earlier
-Rustyveg would lose them; with only one, it stays version 1.
+Rustyveg would lose them, and as version 3 when a clip shows one camera of a timeline (§ 5.7); otherwise it
+stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older
 projects open unchanged.

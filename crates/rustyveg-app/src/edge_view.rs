@@ -148,7 +148,7 @@ const FULL: [&str; 5] = ["rveg.gen.checker", "rveg.gen.clock", "rveg.gen.landsca
 /// tells. A photo may be a frame or a logo with holes; a title, an adjustment clip or a blend lets
 /// through what is beneath.
 fn hides(p: &Project, rt: &Runtime, e: &VideoEvent, at: Time) -> bool {
-    let source = rt.video(e.media);
+    let source = rt.shown(e);
     let full = p.media_item(e.media).is_some_and(|m| match &m.source {
         MediaSource::File { .. } => !source.is_still(),
         MediaSource::VideoGenerator { generator, .. } => FULL.contains(&generator.plugin.as_str()),

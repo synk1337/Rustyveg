@@ -11,6 +11,7 @@ mod align_ui;
 mod app;
 mod audio_library;
 mod autosave;
+mod cameras_ui;
 mod captions_ui;
 mod clip_sounds;
 mod close_view;

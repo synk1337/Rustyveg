@@ -16,6 +16,7 @@ pub mod attached;
 pub mod attaching;
 pub mod beats;
 pub mod by_text;
+pub mod cameras;
 pub mod cross;
 pub mod demo;
 pub mod document;

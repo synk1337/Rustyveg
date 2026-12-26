@@ -28,6 +28,7 @@ use rveg_video::transition::{CROSSFADE_ID, TransitionFx, interpolate, interpolat
 use rveg_video::{CropRect, Frame, FxContext, Picture, Planes, Rgba, VideoFx, VideoSource};
 
 use crate::attached::{Scene, Space};
+use crate::cameras::{self, Camera};
 use crate::model::{BlendMode, Id, Matte, MatteKind, Project, ProjectSettings, Resample, VideoEvent, VideoTrack};
 use rveg_video::blend;
 use rveg_video::time::{EchoMode, Temporal};
@@ -234,7 +235,7 @@ fn local_in(e: &VideoEvent, t: Time) -> Time {
 /// reduced so its longest side doesn't exceed `max`, and the color space detected in
 /// its file.
 pub fn event_source(rt: &Runtime, e: &VideoEvent, t: Time, max: u32) -> (Frame, ColorSpace) {
-    let src = rt.video(e.media);
+    let src = rt.shown(e);
     let local = local_in(e, t);
     let frame = reduce(&source_frame(src.as_ref(), e, local, max), max);
     let frame = match stabilization(src.as_ref(), e, local) {
@@ -325,12 +326,14 @@ struct Ctx<'a> {
     clear: bool,
     /// For a small picture of the timeline: the sources are read apart from the playback.
     thumbnail: bool,
+    /// Only one of the cameras of this timeline is seen: which one, among those.
+    camera: Option<(Id, &'a [Camera])>,
 }
 
 impl<'a> Ctx<'a> {
     fn new(project: &'a Project, rt: &'a Runtime, q: Quality) -> Ctx<'a> {
         let (width, height) = output_size(&project.settings, q);
-        Ctx { project, rt, width, height, scale: q.scale, whole: q.whole, grades: q.grades, mask_view: None, shutter: None, copies: q.copies, sizes: RefCell::default(), reading: None, hdr: project.settings.hdr.as_ref(), clear: false, thumbnail: false }
+        Ctx { project, rt, width, height, scale: q.scale, whole: q.whole, grades: q.grades, mask_view: None, shutter: None, copies: q.copies, sizes: RefCell::default(), reading: None, hdr: project.settings.hdr.as_ref(), clear: false, thumbnail: false, camera: None }
     }
 
     /// The size an event is read at from the copy of its media, if one can stand for it: `exact` is
@@ -621,27 +624,27 @@ fn plan_whole(c: &Ctx, t: Time) -> Node {
 }
 
 /// What a timeline inside another one shows at its time `t`, in a picture of `size`, for one of the
-/// clips of `c`.
-fn plan_nested(c: &Ctx, nested: &Nested, t: Time, size: (u32, u32), shutter: Option<Shutter>) -> Node {
+/// clips of `c`; `camera`: from that one only.
+fn plan_nested(c: &Ctx, nested: &Nested, camera: Option<Id>, t: Time, size: (u32, u32), shutter: Option<Shutter>) -> Node {
     let project = nested.project();
     let scale = size.0 as f32 / project.settings.width.max(1) as f32;
-    let inside = Ctx { project, rt: nested.rt(), width: size.0, height: size.1, scale, mask_view: None, shutter, sizes: RefCell::default(), clear: true, ..*c };
+    let inside = Ctx { project, rt: nested.rt(), width: size.0, height: size.1, scale, mask_view: None, shutter, sizes: RefCell::default(), clear: true, camera: nested.camera(camera).map(|id| (id, nested.cameras())), ..*c };
     plan_whole(&inside, t)
 }
 
 /// The picture of a timeline by itself, on the CPU: for what reads the media of a clip one frame
 /// after another (thumbnails, tracking, colors…).
-pub(crate) fn picture_of(nested: &Nested, t: Time, size: (u32, u32), copies: Copies, thumbnail: bool) -> Frame {
+pub(crate) fn picture_of(nested: &Nested, camera: Option<Id>, t: Time, size: (u32, u32), copies: Copies, thumbnail: bool) -> Frame {
     let q = Quality { copies, ..Quality::preview(1.0) };
     let c = Ctx { thumbnail, ..Ctx::new(nested.project(), nested.rt(), q) };
-    run(plan_nested(&c, nested, t, size, None))
+    run(plan_nested(&c, nested, camera, t, size, None))
 }
 
 /// Whether what a timeline shows at time `t` can be read in no time.
-pub(crate) fn is_at_hand(nested: &Nested, t: Time, size: (u32, u32)) -> bool {
+pub(crate) fn is_at_hand(nested: &Nested, camera: Option<Id>, t: Time, size: (u32, u32)) -> bool {
     let found = Cell::new(Reading::default());
     let c = Ctx { reading: Some(&found), ..Ctx::new(nested.project(), nested.rt(), Quality::preview(1.0)) };
-    drop(plan_nested(&c, nested, t, size, None));
+    drop(plan_nested(&c, nested, camera, t, size, None));
     !found.get().slow
 }
 
@@ -651,7 +654,8 @@ fn plan_stack(c: &Ctx, tracks: &[VideoTrack], t: Time) -> Node {
     let mut layers = Vec::new();
     // A track that is another's matte is not shown.
     let solo = project.video_tracks.iter().any(|t| t.solo);
-    for track in tracks.iter().rev().filter(|t| t.plays(solo) && !is_matte(project, t.id)) {
+    let seen = |t: &VideoTrack| c.camera.map_or_else(|| t.plays(solo), |(chosen, cameras)| cameras::shows(cameras, chosen, t));
+    for track in tracks.iter().rev().filter(|t| seen(t) && !is_matte(project, t.id)) {
         if let Some(mut layer) = plan_layer(c, track, t) {
             if let Some((m, matte)) = matte_of(project, track) {
                 // No picture on the matte track: nothing shows (everything, inverted).
@@ -818,7 +822,7 @@ fn next_picture(c: &Ctx, e: &VideoEvent, local: Time, forward: bool) -> Time {
     let frame = c.project.settings.frame_rate.frame_duration();
     let mut frames = 1.0;
     if !c.project.is_adjustment(e.media) && !c.rt.is_still(e.media) {
-        let src = c.rt.video(e.media);
+        let src = c.rt.shown(e);
         let run = |frames: f64| source_run(src.as_ref(), e, local + frame.scale(sign * frames)) - source_run(src.as_ref(), e, local);
         // A hair more than a frame of the source, by successive proportions (its speed may change).
         for _ in 0..4 {
@@ -1095,7 +1099,7 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64, 
         }
         return (node, (s.width, s.height), c.width as f64 / s.width.max(1) as f64, (c.width, c.height));
     }
-    let src = c.rt.video(e.media);
+    let src = c.rt.shown(e);
     let (sw, sh) = src.size();
     let nested = c.rt.nested(e.media);
     // Reduced preview: the source is shrunk before the effects (much faster), and
@@ -1186,7 +1190,7 @@ fn nested_source(c: &Ctx, nested: &Nested, e: &VideoEvent, local: Time, size: (u
         let pace = ((e.source_seconds(local + s.gap) - now) / s.gap.seconds().max(1e-9)).abs();
         Shutter { since: s.since.scale(pace), gap: s.gap.scale(pace) }
     });
-    let plan = |seconds: f64| plan_nested(c, nested, at(seconds), size, shutter);
+    let plan = |seconds: f64| plan_nested(c, nested, e.camera, at(seconds), size, shutter);
     let frame = now * rate.fps();
     let part = (frame - frame.floor()) as f32;
     if e.resample == Resample::Nearest || shutter.is_some() || !(1e-3..=1.0 - 1e-3).contains(&part) {
@@ -1198,7 +1202,7 @@ fn nested_source(c: &Ctx, nested: &Nested, e: &VideoEvent, local: Time, size: (u
     let [i, j] = [frame.floor() as i64, frame.floor() as i64 + 1];
     let [a, b] = [i, j].map(|i| plan(rate.time_of_frame(i).seconds()).boxed());
     if e.resample == Resample::OpticalFlow {
-        let key = FlowKey { print: 0xcbf2_9ce4_8422_2325, width: size.0, height: size.1 }.with([nested.print(), i as u64, j as u64]);
+        let key = FlowKey { print: 0xcbf2_9ce4_8422_2325, width: size.0, height: size.1 }.with([nested.print(), nested.camera(e.camera).map_or(0, |c| c.0), i as u64, j as u64]);
         Node::Between { a, b, progress: part, key }
     } else {
         Node::Transition { a, b, fx: None, params: ParamValues::default(), progress: part, ctx: c.fx(local, size.0 as f32 / nested.project().settings.width.max(1) as f32) }

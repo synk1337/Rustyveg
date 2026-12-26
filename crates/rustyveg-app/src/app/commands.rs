@@ -364,7 +364,12 @@ impl App {
                     self.st.status = tr!("Edit cursor set at {time}: stopping will return here", time = rate.timecode(t));
                 }
             }
-            Cmd::GoToMarker(n) => self.go_to_marker(n),
+            Cmd::GoToMarker(n) => {
+                if !crate::cameras_ui::key(&mut self.st, n as usize) {
+                    self.go_to_marker(n);
+                }
+            }
+            Cmd::Cameras => crate::cameras_ui::toggle(&mut self.st),
             Cmd::RegionIn => {
                 let c = snap_to_frame(cursor, rate);
                 let end = match self.st.region {

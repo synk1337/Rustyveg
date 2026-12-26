@@ -130,6 +130,8 @@ behind what hides them, and use your own pictures.
 - Pan/Crop in the preview, 20 ready-made camera moves and your own, smooth paths, stabilization.
 - **Vertical version**: a 16:9 project becomes 9:16, 4:5 or 1:1, and the frame follows whoever is filmed. Six
   layouts, with the player's camera above, below or over the game. The wide one stays as it is.
+- **Multicam** *(next version)*: cameras and recorders are put in time by their sound, then shown side by side.
+  Click the one you want while it plays: the cuts are made for you, and stay ordinary cuts.
 - While you trim, the preview shows the very frame you are cutting on.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
 - Any panel can leave the editor for a window of its own, and fill another screen.
@@ -226,7 +228,8 @@ The order can change with what you report. A crash always comes before a new fea
 #### 0.10 · Long projects
 - [x] Open Flare: lens flares to choose from, take apart and make your own (0.9.1)
 - [x] Several timelines, and timelines inside timelines (0.9.1)
-- [ ] Multicam: cameras aligned by their sound (done, in the next version), then switching between them live
+- [x] Multicam: cameras put in time by their sound, shown side by side, and a click or a key to cut from one to
+  another while it plays (in the next version)
 - [ ] XML and EDL exchange with other editors
 - [ ] Shortcut profiles for people coming from other editors
 - [ ] Track folders, takes, timeline search, and a project gathered in one folder
