@@ -3,6 +3,7 @@
 //! ```text
 //! rustyveg-render [PROJECT.rveg] [--out DIR] [--video]
 //! rustyveg-render EDIT.xml --save PROJECT.rveg
+//! rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.edl
 //! rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]
 //! ```
 //!
@@ -23,7 +24,8 @@
 //!
 //! In place of a project, an edit of another program can be given: the XML of Premiere, Resolve,
 //! Vegas or Final Cut, or an edit decision list. `--save` only makes a project of it, and says what
-//! did not come along.
+//! did not come along. The other way round, `--save` with a name in `.xml` or `.edl` writes the edit
+//! for another program, and says what stays behind.
 
 mod export;
 
@@ -66,7 +68,7 @@ fn main() -> ExitCode {
             },
             "--save" => match args.next() {
                 Some(file) => save_to = Some(PathBuf::from(file)),
-                None => return usage(tr!("--save expects a file (project.rveg)")),
+                None => return usage(tr!("--save expects a file (project.rveg, edit.xml or edit.edl)")),
             },
             "--codec" => match args.next().as_deref() {
                 Some("h264") => codec = Some(VideoCodec::H264),
@@ -112,8 +114,11 @@ fn main() -> ExitCode {
         }
     }
     if let Some(file) = &save_to {
-        let saved = read(project_path.as_deref()).and_then(|(project, view)| Ok(document::save_with_view(&project, &view, file)?));
-        return finished(saved);
+        let saved = || match read(project_path.as_deref())? {
+            (project, _) if exchange::is_written(file) => save_edit(project_path.as_deref(), &project, file),
+            (project, view) => Ok(document::save_with_view(&project, &view, file)?),
+        };
+        return finished(saved());
     }
     let result = match export_to {
         Some(file) => {
@@ -146,7 +151,7 @@ fn usage(error: &str) -> ExitCode {
     }
     eprintln!(
         "{}",
-        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render EDIT.xml --save PROJECT.rveg\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]")
+        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render EDIT.xml --save PROJECT.rveg\n       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.edl\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]")
     );
     if error.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
@@ -169,18 +174,33 @@ fn read(project_path: Option<&Path>) -> Result<(Project, document::View), Box<dy
     Ok((project, view))
 }
 
+/// Writes the edit of `project` for another program, and says what stays behind.
+fn save_edit(project_path: Option<&Path>, project: &Project, file: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    // Only what goes with something in a picture has to be looked at.
+    let settled = if exchange::follows(project) { exchange::settled(project, &open(project_path, project)).into_owned() } else { project.clone() };
+    let written = exchange::write(&settled, project_path.and_then(Path::parent), file, &|_, _| {})?;
+    written.left.lines().iter().for_each(|l| println!("  {l}"));
+    written.files.iter().for_each(|f| println!("  {}", tr!("wrote {file}", file = f.display())));
+    Ok(())
+}
+
 /// The same, with its media open.
 fn load(project_path: Option<&Path>) -> Result<(Project, Runtime, document::View), Box<dyn std::error::Error>> {
     let (project, view) = read(project_path)?;
+    let rt = open(project_path, &project);
+    Ok((project, rt, view))
+}
+
+fn open(project_path: Option<&Path>, project: &Project) -> Runtime {
     let mut rt = Runtime::new(std::sync::Arc::new(rveg_engine::Registry::builtin()));
     rt.base_dir = project_path.and_then(Path::parent).map(Path::to_path_buf);
-    rt.sync(&project);
+    rt.sync(project);
     for m in &project.media {
         if let Some(e) = rt.error(m.id) {
             println!("  {}", tr!("warning: media “{name}”: {error}", name = m.name, error = e));
         }
     }
-    Ok((project, rt, view))
+    rt
 }
 
 /// `--export`: the movie (whole, from `--from` to `--to`, or over the saved render region),

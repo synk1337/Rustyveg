@@ -1,7 +1,7 @@
-//! Opening the edits of other programs ([`rveg_engine::exchange`]): read in the background, with how
-//! far it is, then what did not come along with them. Files that were not found can be looked for in
+//! The edits of other programs ([`rveg_engine::exchange`]): read in the background, with how far it
+//! is, then what did not come along with them. Files that were not found can be looked for in
 //! a folder: the edit is then read again, now that its files say where they start and how large they
-//! are.
+//! are. The other way round, the timeline is written for them, and what stays behind is said.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Key};
 use rveg_core::{tr, trn};
-use rveg_engine::exchange::{self, Opened, Report};
+use rveg_engine::Project;
+use rveg_engine::exchange::{self, Opened, Report, Written};
 
 use crate::{icons, outside, theme};
 
@@ -44,6 +45,9 @@ pub struct Exchange {
     coming: Option<Coming>,
     /// What did not come along with the edit that is open.
     told: Option<(From, Report)>,
+    going: Option<Receiver<Result<Written, String>>>,
+    /// The edit that was just written.
+    gone: Option<Written>,
 }
 
 /// An edit of another program, by its name; a text file, by what it begins with.
@@ -61,7 +65,62 @@ pub fn pick() -> Option<PathBuf> {
     outside::pick_file(rfd::FileDialog::new().set_title(tr!("Open an edit from another program")).add_filter(tr!("Edits of other programs (XML, EDL)"), &extensions()).add_filter(tr!("All files"), &["*"]))
 }
 
+/// Asks where to write the edit of the project at `project`, and in which way.
+pub fn pick_to(project: Option<&Path>) -> Option<PathBuf> {
+    let stem = project.and_then(Path::file_stem).map_or_else(|| rveg_core::i18n::trc("file name", "edit").to_owned(), |s| s.to_string_lossy().into_owned());
+    let mut dialog = rfd::FileDialog::new()
+        .set_title(tr!("Export the edit to another program"))
+        .add_filter(tr!("XML: Premiere, Resolve, Vegas"), &["xml"])
+        .add_filter(tr!("EDL: the cuts only"), &["edl"])
+        .set_file_name(format!("{stem}.xml"));
+    if let Some(folder) = project.and_then(Path::parent) {
+        dialog = dialog.set_directory(folder);
+    }
+    let path = outside::save_file(dialog, "xml")?;
+    Some(if exchange::is_written(&path) { path } else { with_ending(path) })
+}
+
+/// `path` with the ending of an XML after its name, whatever dots it has.
+fn with_ending(path: PathBuf) -> PathBuf {
+    let mut path = path.into_os_string();
+    path.push(".xml");
+    path.into()
+}
+
 impl Exchange {
+    /// Writes `project` at `to`, its files being beside `base`.
+    pub fn write(&mut self, to: PathBuf, project: Project, base: Option<PathBuf>, ctx: &egui::Context) {
+        let (tx, result) = channel();
+        let waker = ctx.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(exchange::write(&project, base.as_deref(), &to, &|_, _| {}));
+            waker.request_repaint();
+        });
+        self.gone = None;
+        self.going = Some(result);
+    }
+
+    /// Where the edit that was being written is, once it is; `wait`: now, for captures.
+    pub fn written(&mut self, wait: bool) -> Option<Result<PathBuf, String>> {
+        let going = self.going.as_ref()?;
+        let result = if wait { going.recv().map_err(|_| TryRecvError::Disconnected) } else { going.try_recv() };
+        let result = match result {
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => Err(tr!("it could not be written").to_owned()),
+            Ok(result) => result,
+        };
+        self.going = None;
+        Some(result.map(|w| {
+            let path = w.files.first().cloned().unwrap_or_default();
+            self.gone = Some(w);
+            path
+        }))
+    }
+
+    pub fn is_writing(&self) -> bool {
+        self.going.is_some()
+    }
+
     /// Reads the edit at `path`.
     pub fn open(&mut self, path: PathBuf, ctx: &egui::Context) {
         self.read(From { path, folders: Vec::new() }, ctx);
@@ -109,7 +168,7 @@ impl Exchange {
 
     /// A window is waiting for an answer.
     pub fn asking(&self) -> bool {
-        self.told.is_some() || self.is_slow()
+        self.told.is_some() || self.gone.is_some() || self.is_slow()
     }
 
     fn is_slow(&self) -> bool {
@@ -121,6 +180,7 @@ impl Exchange {
             self.progress(ctx);
         }
         self.report(ctx);
+        self.sent(ctx);
     }
 
     fn progress(&mut self, ctx: &egui::Context) {
@@ -151,16 +211,7 @@ impl Exchange {
             theme::title(ui, icons::PROJECT, tr!("The edit is open"), "");
             ui.label(tr!("“{name}”: its tracks, its cuts and its fades are there. This did not come along as it was:", name = name(&from.path)));
             ui.add_space(6.0);
-            let most = (ctx.viewport_rect().height() * 0.5).max(120.0);
-            egui::ScrollArea::vertical().max_height(most).show(ui, |ui| {
-                for line in report.lines() {
-                    ui.horizontal_top(|ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0;
-                        ui.label(theme::note("•"));
-                        ui.add(egui::Label::new(line).wrap());
-                    });
-                }
-            });
+            points(ui, &report.lines());
             theme::buttons(ui, |ui| {
                 let missing = report.missing > 0;
                 // What there is to do first.
@@ -182,6 +233,53 @@ impl Exchange {
             self.told = None;
         }
     }
+
+    /// The edit is written: how to open it, and what stays behind.
+    fn sent(&mut self, ctx: &egui::Context) {
+        let Some((written, first)) = self.gone.as_ref().and_then(|w| Some((w, w.files.first()?))) else { return };
+        let (mut close, mut show) = (false, false);
+        let modal = egui::Modal::new(egui::Id::unique("what stays behind")).show(ctx, |ui| {
+            ui.set_width(520.0);
+            theme::title(ui, icons::PROJECT, tr!("The edit is exported"), "");
+            ui.label(tr!("Open “{name}” in the other program: in Premiere, File › Import; in Resolve, File › Import › Timeline; in Vegas, File › Import.", name = name(first)));
+            ui.add_space(4.0);
+            ui.label(theme::note(tr!("It points at your videos and sounds where they are now: leave them there, or take them along.")));
+            let mut lines = written.left.lines();
+            if written.files.len() > 1 {
+                let names: Vec<String> = written.files[1..].iter().map(|f| name(f)).collect();
+                lines.insert(0, tr!("One EDL holds one video track and two audio tracks: the other tracks are in {names}.", names = names.join(", ")));
+            }
+            if !lines.is_empty() {
+                ui.add_space(8.0);
+                ui.label(theme::strong(tr!("What stays behind, or changes")));
+                points(ui, &lines);
+            }
+            theme::buttons(ui, |ui| {
+                close = theme::main_button(ui, true, tr!("Close")).clicked();
+                show = theme::other_button(ui, tr!("Show in File Explorer")).clicked();
+            });
+        });
+        if show {
+            outside::show_in_explorer(first);
+        }
+        if close || modal.should_close() || ctx.input(|i| i.key_pressed(Key::Enter)) && !show {
+            self.gone = None;
+        }
+    }
+}
+
+/// Things to know, one under the other.
+fn points(ui: &mut egui::Ui, lines: &[String]) {
+    let most = (ui.ctx().viewport_rect().height() * 0.5).max(120.0);
+    egui::ScrollArea::vertical().max_height(most).show(ui, |ui| {
+        for line in lines {
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                ui.label(theme::note("•"));
+                ui.add(egui::Label::new(line).wrap());
+            });
+        }
+    });
 }
 
 /// The name of a file, without where it is.

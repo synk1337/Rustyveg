@@ -120,12 +120,18 @@ impl Remap {
         let effect = effects(n).find(|e| is(e, "effectid", "timeremap"))?;
         let value = |id: &str| setting(effect, id).and_then(|p| p.number_at("value"));
         let speed = value("speed").unwrap_or(100.0);
-        // A hundredth of the speed makes no sense: some programs write 0.25 for 25 %.
-        let speed = if speed.abs() <= 2.0 { speed } else { speed / 100.0 };
         let backward = setting(effect, "reverse").is_some_and(|p| is(p, "value", "TRUE"));
         let mut graph: Vec<(f64, f64)> = setting(effect, "graphdict").into_iter().flat_map(|p| p.all("keyframe")).filter_map(|k| Some((k.number_at("when")?, k.number_at("value")?))).collect();
         graph.sort_by(|a, b| a.0.total_cmp(&b.0));
         graph.dedup_by(|b, a| b.0 <= a.0);
+        // A hundredth of the speed makes little sense: some programs write 0.25 for 25 %. What it plays
+        // says it for sure.
+        let played = graph.first().zip(graph.last()).filter(|(a, b)| b.0 > a.0).map(|(a, b)| ((b.1 - a.1) / (b.0 - a.0)).abs());
+        let percent = match played {
+            Some(played) if played > 0.0 => (speed.abs() / 100.0 - played).abs() < (speed.abs() - played).abs(),
+            _ => speed.abs() > 2.0,
+        };
+        let speed = if percent { speed / 100.0 } else { speed };
         Some(Remap { speed: if backward { -speed.abs() } else { speed }, varies: value("variablespeed").is_some_and(|v| v != 0.0) && graph.len() > 1, graph })
     }
 
@@ -287,6 +293,12 @@ impl<'a> Reader<'a> {
         };
         let passage = |length: Time, fade_in: bool| Passage { length, look: look.clone(), curve: curve(fade_in) };
         let near = frames(own, 1.0);
+        // It may be that of one clip only, whatever is on the other side of the cut.
+        let (from, to) = match t.text_at("alignment").unwrap_or_default().to_lowercase().as_str() {
+            "end-black" if from.is_some() => (from, None),
+            "start-black" if to.is_some() => (None, to),
+            _ => (from, to),
+        };
         match (from, to) {
             // Both go on as far as the transition does.
             (Some(a), Some(b)) if a.end() + near > start && b.start < end + near && b.start <= a.end() + near => {
@@ -311,9 +323,12 @@ impl<'a> Reader<'a> {
 
     fn look(&self, t: &Node, name: &str) -> Look {
         let through = t.child("effect").into_iter().flat_map(|e| e.all("parameter")).filter_map(|p| p.child("value")).find_map(color);
-        match names::transition(name, through) {
-            Look::Foreign => t.number_at("effect/wipecode").filter(|c| *c > 0.0).map_or(Look::Foreign, |c| names::wipe(c as u32)),
-            look => look,
+        // The number of a wipe says its way, which few names do.
+        let wipe = t.number_at("effect/wipecode").filter(|c| *c > 0.0).map_or(Look::Foreign, |c| names::wipe(c as u32));
+        match (names::transition(name, through), wipe) {
+            (Look::Known(named), Look::Known(wipe)) if named.plugin == wipe.plugin => Look::Known(wipe),
+            (Look::Foreign, wipe) => wipe,
+            (look, _) => look,
         }
     }
 
@@ -409,7 +424,9 @@ impl<'a> Reader<'a> {
             let there: Vec<(Time, f64)> = whens.iter().filter_map(|w| Some((frames_part(rate, w - first), remap.frame_at(*w)? / rate.fps()))).collect();
             let speeds = speeds(&there);
             let backward = speeds.first().is_some_and(|v| v.1 < 0.0);
-            clip.take = place(there.first().map_or(0.0, |k| k.1 * rate.fps()) + if backward { 1.0 } else { 0.0 });
+            let first_shown = there.first().map_or(0.0, |k| k.1 * rate.fps());
+            // Backward, the end of the picture shown.
+            clip.take = place(if backward { (first_shown + 1e-6).floor() + 1.0 } else { first_shown });
             clip.pace = Pace::of(speeds);
             return first;
         }
@@ -418,8 +435,9 @@ impl<'a> Reader<'a> {
         clip.take = place(match (speed < 0.0, slowed) {
             (false, true) => shown.unwrap_or(first * speed),
             (false, false) => first,
-            // The end of the first picture that shows.
-            (true, true) => shown.map(|f| f + 1.0).unwrap_or_else(|| whole() - first * speed.abs()),
+            // The end of the first picture that shows: a clip that goes backward all along is given by
+            // the ends of its pictures.
+            (true, true) => shown.unwrap_or_else(|| whole() - first * speed.abs()),
             (true, false) => first + spent,
         })
         .max(Time::ZERO);

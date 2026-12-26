@@ -12,7 +12,7 @@ use rveg_core::{tr, trn};
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::pieces::{self, Piece};
 use rveg_engine::document::Damage;
-use rveg_engine::{Document, Id, Project, Quality, Runtime, document};
+use rveg_engine::{Document, Id, Project, Quality, Runtime, document, exchange};
 use eframe::egui::{self, Color32, Key, Modifiers};
 
 use crate::autosave::{self, Autosaves};
@@ -933,6 +933,10 @@ impl App {
             let p = &self.st.doc.project;
             match k {
                 "new" => self.replace_document(Document::new(Project::new(Default::default()))),
+                "exchange" => {
+                    self.export_edit(PathBuf::from(v), ctx);
+                    self.edit_written(true);
+                }
                 "import" => {
                     self.import_files(vec![PathBuf::from(v)], ctx, None);
                     self.poll_imports(true, true);
@@ -1559,6 +1563,23 @@ impl App {
         }
     }
 
+    /// Writes the timeline that is open for another program.
+    fn export_edit(&mut self, to: PathBuf, ctx: &egui::Context) {
+        self.st.sync_runtime();
+        let project = self.project_arc();
+        self.st.status = tr!("Exporting the edit: {path}", path = to.display());
+        self.exchange.write(to, exchange::settled(&project, &self.st.rt).into_owned(), self.st.rt.base_dir.clone(), ctx);
+    }
+
+    /// The edit that was being written, once it is (`wait`: now, for captures).
+    fn edit_written(&mut self, wait: bool) {
+        match self.exchange.written(wait) {
+            Some(Ok(path)) => self.st.status = tr!("Exported: {path}", path = path.display()),
+            Some(Err(e)) => self.st.status = tr!("Could not export: {error}", error = e),
+            None => {}
+        }
+    }
+
     /// What is saved beside the project.
     fn view(&self) -> document::View {
         self.st.view()
@@ -1959,7 +1980,7 @@ impl App {
                     self.autosaves.browse(self.st.doc.path.as_deref());
                 }
                 ui.separator();
-                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export…"), Cmd::Export), (tr!("Export subtitles…"), Cmd::ExportSubtitles), (tr!("Best moments…"), Cmd::FindHighlights), (tr!("Vertical version…"), Cmd::VerticalVersion), (tr!("Save as a template…"), Cmd::SaveTemplate)] {
+                for (text, cmd) in [(tr!("Import media…"), Cmd::Import), (tr!("Import subtitles…"), Cmd::ImportSubtitles), (tr!("Export…"), Cmd::Export), (tr!("Export the edit to another program…"), Cmd::ExportEdit), (tr!("Export subtitles…"), Cmd::ExportSubtitles), (tr!("Best moments…"), Cmd::FindHighlights), (tr!("Vertical version…"), Cmd::VerticalVersion), (tr!("Save as a template…"), Cmd::SaveTemplate)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2711,6 +2732,7 @@ impl eframe::App for App {
             self.use_template(name, montage, &ctx);
         }
         self.receive_edit(false, &ctx);
+        self.edit_written(false);
         let asking = self.exchange.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
         if !asking {
             crate::highlights_ui::keys(&ctx, &mut self.st);
@@ -3237,7 +3259,7 @@ impl App {
             return;
         }
         // Files or shots on their way.
-        if !self.imports.is_empty() || self.exchange.is_reading() || self.st.opening_progress().is_some() || self.st.media.busy() || self.st.proxies.busy() || crate::waves::are_waited_for() {
+        if !self.imports.is_empty() || self.exchange.is_reading() || self.exchange.is_writing() || self.st.opening_progress().is_some() || self.st.media.busy() || self.st.proxies.busy() || crate::waves::are_waited_for() {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.

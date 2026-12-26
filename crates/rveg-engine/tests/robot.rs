@@ -1176,6 +1176,26 @@ impl Robot<'_> {
         self.watched = Some((index, q, print(index, q), render_frame(p, &self.rt, index, q)));
     }
 
+    /// Writes the edit for other programs, and opens what was written.
+    fn send(&mut self) {
+        let to = self.folder.join(if self.eye.once_in(3) { "sent.edl" } else { "sent.xml" });
+        self.journal.note(format!("write the edit in {to:?}"));
+        let settled = exchange::settled(self.p(), &self.rt);
+        assert!(!exchange::follows(&settled), "something still follows a cross");
+        let Ok(written) = exchange::write(&settled, self.rt.base_dir.as_deref(), &to, &|_, _| {}) else {
+            assert!(self.clips().is_empty(), "the edit could not be written");
+            return;
+        };
+        let _ = written.left.lines();
+        for file in &written.files {
+            match exchange::open(file, &[], &|_, _| {}) {
+                Ok(o) => assert!(faults(&o.project).is_empty(), "{file:?}: {:#?}", faults(&o.project)),
+                // What it holds may all have stayed behind.
+                Err(e) => assert!(e.contains("no edit was found"), "{file:?}: {e}"),
+            }
+        }
+    }
+
     fn listen(&mut self) {
         let s = &self.doc.project.settings;
         let mut at = (self.dice.between(-0.2, self.doc.project.duration().seconds() + 0.5) * f64::from(s.sample_rate)) as i64;
@@ -1300,6 +1320,7 @@ fn session(seed: u64, steps: usize, until: Option<Instant>, journal: &Journal, f
         }
         if n % 50 == 49 {
             read_again(robot.p(), "written and read again");
+            robot.send();
         }
         if until.is_some_and(|t| Instant::now() > t) {
             break;
@@ -1390,6 +1411,7 @@ fn wounded(seed: u64, steps: usize, until: Option<Instant>, journal: &Journal, f
                 robot.look();
                 robot.listen();
                 read_again(robot.p(), "a damaged project, written and read again");
+                robot.send();
             }
         }
         if until.is_some_and(|t| Instant::now() > t) {

@@ -5,12 +5,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use rveg_core::{Curve, Envelope, FrameRate, Keyframe, MAX_VELOCITY, Param, ParamValue, PluginRef, Time, tr};
+use rveg_core::{Curve, Envelope, FrameRate, Keyframe, MAX_VELOCITY, MIN_VELOCITY, Param, ParamValue, PluginRef, Time, tr};
 use rveg_video::{CropRect, PanCrop};
 
 use super::files::Beside;
 use super::report::{Report, count};
 use super::{Basis, Clip, Edit, Framing, Keys, Media, Pace, Passage, Source, Title, Track, Unit, edl, fcp7};
+use crate::edit::{MAX_RATE, MIN_RATE};
 use crate::model::{AudioEvent, AudioTrack, Fade, Id, Marker, MediaSource, Project, ProjectSettings, Shared, Timeline, VideoEvent, VideoTrack};
 use crate::subtitles::TITLE;
 
@@ -69,22 +70,28 @@ pub fn open(path: &Path, folders: &[PathBuf], step: &(dyn Fn(usize, usize) + Syn
 /// Where the files `media` are, and what they say.
 fn look(media: &[Media], beside: &Beside, step: &(dyn Fn(usize, usize) + Sync)) -> Vec<Found> {
     let found: Vec<Option<PathBuf>> = media.iter().map(|m| beside.find(&m.path, &m.name)).collect();
-    let out: Vec<Mutex<Option<Facts>>> = media.iter().map(|_| Mutex::new(None)).collect();
+    let facts = facts_of(&found, step);
+    found.into_iter().zip(facts).collect()
+}
+
+/// What each of these files says; `None`: there is none, or it cannot be read.
+pub fn facts_of(files: &[Option<PathBuf>], step: &(dyn Fn(usize, usize) + Sync)) -> Vec<Option<Facts>> {
+    let out: Vec<Mutex<Option<Facts>>> = files.iter().map(|_| Mutex::new(None)).collect();
     let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
     std::thread::scope(|s| {
-        for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get().clamp(2, 8)).min(media.len()) {
+        for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get().clamp(2, 8)).min(files.len()) {
             s.spawn(|| {
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
-                    let Some(file) = found.get(i) else { break };
+                    let Some(file) = files.get(i) else { break };
                     let facts = file.as_ref().and_then(|f| rveg_media::probe(f).ok()).map(|i| Facts::of(&i));
                     *out[i].lock().unwrap_or_else(|e| e.into_inner()) = facts;
-                    step(done.fetch_add(1, Ordering::Relaxed) + 1, media.len());
+                    step(done.fetch_add(1, Ordering::Relaxed) + 1, files.len());
                 }
             });
         }
     });
-    found.into_iter().zip(out).map(|(path, facts)| (path, facts.into_inner().unwrap_or_else(|e| e.into_inner()))).collect()
+    out.into_iter().map(|facts| facts.into_inner().unwrap_or_else(|e| e.into_inner())).collect()
 }
 
 /// The rate of the videos of an edit whose own was guessed, if the numbers of its frames go nearly
@@ -442,16 +449,20 @@ fn in_turn(mut clips: Vec<Clip>) -> Vec<Clip> {
 
 /// Speed and velocity of a clip that goes at `pace`, and whether it starts backward.
 fn pace(pace: &Pace) -> (f64, Option<Envelope<f64>>, bool) {
-    const FASTEST: f64 = 1000.0;
+    // What the rate of a clip cannot do alone, its velocity does with it.
     match pace {
-        Pace::Steady(s) if *s > 1e-6 => (s.min(FASTEST), None, false),
-        Pace::Steady(s) if *s < -1e-6 => (s.abs().min(FASTEST), Some(Envelope::constant(-1.0)), true),
+        Pace::Steady(s) if s.abs() > 1e-4 => {
+            let speed = s.clamp(MIN_VELOCITY * MAX_RATE, MAX_VELOCITY * MAX_RATE);
+            let rate = speed.abs().clamp(MIN_RATE, MAX_RATE);
+            let velocity = speed / rate;
+            (rate, ((velocity - 1.0).abs() > 1e-9).then(|| Envelope::constant(velocity)), speed < 0.0)
+        }
         Pace::Steady(_) => (1.0, Some(Envelope::constant(0.0)), false),
         Pace::Changing(keys) => {
             // A velocity goes from −100 % to 1000 %: beyond, the whole clip is faster.
-            let most = keys.iter().map(|k| (k.1 / MAX_VELOCITY).max(-k.1)).fold(1.0, f64::max).min(FASTEST);
+            let most = keys.iter().map(|k| (k.1 / MAX_VELOCITY).max(-k.1)).fold(1.0, f64::max).min(MAX_RATE);
             let backward = keys.first().is_some_and(|k| k.1 < 0.0);
-            (most, Some(Envelope::from_keys(keys.iter().map(|(t, v, c)| Keyframe::new(*t, v / most, *c)))), backward)
+            (most, Some(Envelope::from_keys(keys.iter().map(|(t, v, c)| Keyframe::new(*t, (v / most).clamp(MIN_VELOCITY, MAX_VELOCITY), *c)))), backward)
         }
     }
 }
@@ -473,7 +484,7 @@ fn value<T: Copy>(keys: &Keys<T>, t: Time, usual: T, between: impl Fn(T, T, f64)
 
 /// The points of a setting that are within a clip of `length`, and its value at its edges when it
 /// moves there.
-fn within<T: Copy + PartialEq>(keys: &Keys<T>, length: Time, usual: T, between: impl Fn(T, T, f64) -> T + Copy) -> Keys<T> {
+pub(super) fn within<T: Copy + PartialEq>(keys: &Keys<T>, length: Time, usual: T, between: impl Fn(T, T, f64) -> T + Copy) -> Keys<T> {
     let mut keys = keys.clone();
     keys.sort_by_key(|k| k.0);
     keys.dedup_by_key(|k| k.0);

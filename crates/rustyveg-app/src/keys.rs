@@ -362,6 +362,7 @@ pub enum Cmd {
     OpenEdit,
     ImportSubtitles,
     ExportSubtitles,
+    ExportEdit,
     AutoSubtitles,
     VerticalVersion,
     FindHighlights,
@@ -564,14 +565,14 @@ impl Cmd {
         use Cmd::*;
         matches!(
             self,
-            NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
+            NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | ExportEdit | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
         )
     }
 
     pub fn section(self) -> Section {
         use Cmd::*;
         match self {
-            NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help => Section::File,
+            NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | ExportEdit | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help => Section::File,
             ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord => Section::Windows,
             ToggleEventButtons | ToggleWaveforms | ToggleEnvelopes | ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | ZoomFrames | ZoomAll | CenterCursor | TallerTracks | ShorterTracks | MinimizeTracks | DefaultTrackHeights | WaveformsTaller | WaveformsShorter | RebuildPeaks => Section::View,
             GoTo | SelectionStart | SelectionEnd | ProjectStart | ProjectEnd | PreviousRegion | GridLeft | GridRight | FrameLeft | FrameRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | CursorToPlayback | GoToMarker(_) | RegionIn | RegionOut | RegionSelect => Section::Cursor,
@@ -598,6 +599,7 @@ impl Cmd {
             Import => n_("Import media"),
             Export => n_("Export video"),
             ImportSubtitles => n_("Import subtitles (SubRip or WebVTT) as title clips on a track of their own"),
+            ExportEdit => n_("Export the edit to another program: an XML for Premiere, Resolve or Vegas, or an EDL"),
             ExportSubtitles => n_("Export the title clips of the selected track (or of every track) as SubRip subtitles"),
             AutoSubtitles => n_("Automatic subtitles: write down what is said, on this computer"),
             FindHighlights => n_("Find the best moments of a recording: kills, gunshots, shouts, laughs"),

@@ -1,13 +1,17 @@
-//! Opening the edits of other programs, from the files they exchange: the XML of Final Cut Pro 7
-//! (Premiere, Resolve and Vegas write it), that of Final Cut Pro (`.fcpxml`), edit decision lists
-//! (`.edl`) and the text list of Vegas (`.txt`).
+//! Opening the edits of other programs, and writing ours for them, in the files they exchange: the
+//! XML of Final Cut Pro 7 (Premiere, Resolve and Vegas write it), that of Final Cut Pro
+//! (`.fcpxml`), edit decision lists (`.edl`) and the text list of Vegas (`.txt`).
 //!
 //! Each format is read into the same description ([`Edit`]), which only says what these files can
 //! say: tracks, clips, where they come from, their speed, their frame, their fades, their volume.
 //! It then becomes a project ([`build`]). The effects of each program are its own: they are left
 //! out, and what was is said ([`Report`]).
+//!
+//! The other way round, a project becomes the same description ([`describe`]), which is written as
+//! an XML or as a list ([`write`]).
 
 pub mod build;
+mod describe;
 mod edl;
 mod fcp7;
 mod fcpx;
@@ -15,6 +19,9 @@ pub mod files;
 mod names;
 mod report;
 mod vegas;
+mod write;
+mod write_edl;
+mod write_fcp7;
 pub mod xml;
 
 use std::path::{Path, PathBuf};
@@ -23,7 +30,9 @@ use rveg_core::{Curve, FrameRate, PluginRef, Time, tr};
 use rveg_video::blend::BlendMode;
 
 pub use build::{Facts, Opened, open};
-pub use report::Report;
+pub use describe::{Described, describe};
+pub use report::{Left, Report};
+pub use write::{WRITTEN, Written, follows, is_written, settled, write};
 
 /// The files these edits come in.
 pub const EXTENSIONS: [&str; 4] = ["xml", "fcpxml", "fcpxmld", "edl"];
@@ -287,8 +296,9 @@ fn speeds(keys: &[(Time, f64)]) -> Keys<f64> {
     let slopes: Vec<(Time, f64)> = keys.windows(2).filter(|k| k[1].0 > k[0].0).map(|k| (k[0].0, (k[1].1 - k[0].1) / (k[1].0 - k[0].0).seconds())).collect();
     let mut out: Keys<f64> = Vec::new();
     for (i, &(at, v)) in slopes.iter().enumerate() {
-        let sides = i.checked_sub(1).and_then(|b| slopes.get(b)).zip(slopes.get(i + 1));
-        match sides {
+        // From a speed that holds to another: two ramps in a row would each start late.
+        let before = i.checked_sub(1).and_then(|b| slopes.get(b)).filter(|_| out.last().is_some_and(|k| k.2 == Curve::Hold));
+        match before.zip(slopes.get(i + 1)) {
             Some((a, b)) if (a.1 - b.1).abs() > 0.05 && (v - (a.1 + b.1) / 2.0).abs() <= 0.02 * (a.1 - b.1).abs() + 1e-6 => out.push((at, a.1, Curve::Linear)),
             _ if out.last().is_some_and(|(_, last, c)| *c == Curve::Hold && (last - v).abs() < 1e-6) => {}
             _ => out.push((at, v, Curve::Hold)),
@@ -362,6 +372,10 @@ mod tests {
         // The same speed all along, backward.
         assert_eq!(speeds(&[(t(0.0), 9.0), (t(1.0), 8.0), (t(2.0), 7.0)]), [(t(0.0), -1.0, Curve::Hold)]);
         assert!(speeds(&[(t(1.0), 1.0), (t(1.0), 2.0)]).is_empty());
+        // Faster and faster: it stays on every point.
+        let points: Vec<(Time, f64)> = (0..20).map(|k| (t(f64::from(k)), f64::from(k * k) / 10.0)).collect();
+        let map = rveg_core::VelocityMap::new(rveg_core::Envelope::from_keys(speeds(&points).into_iter().map(|(t, v, c)| rveg_core::Keyframe::new(t, v, c))));
+        assert!(points.iter().all(|(t, x)| (map.source_offset(*t) - x).abs() < 1e-6));
     }
 
     #[test]
@@ -467,6 +481,21 @@ mod tests {
                 assert!(!made.project.video_tracks.is_empty() && !made.project.audio_tracks.is_empty());
                 let _ = made.report.lines();
                 opened += 1;
+                // It can be written, and what is written is an edit.
+                if round % 12 > 1 {
+                    continue;
+                }
+                let known: std::collections::HashMap<_, _> = made.project.media.iter().enumerate().filter(|(k, _)| k % 7 != 6).map(|(k, m)| (m.id, facts(k + round))).collect();
+                let list = round % 2 == 1;
+                let d = describe(&made.project, &known, None, list);
+                let _ = d.left.lines();
+                let written = if list { write_edl::write(&d, "x") } else { vec![write_fcp7::write(&d)] };
+                let clips = d.edit.sequences[d.edit.main].video.iter().filter(|t| !list || !t.muted).flat_map(|t| &t.clips).filter(|c| c.length.seconds() > 0.1 && !matches!(c.source, Source::Adjustment)).count();
+                let again: usize = written.iter().map(|w| if list || clips > 0 { of_text(w, "x", None).ok() } else { None }).map(|e| e.map_or(0, |e| e.sequences[e.main].video.iter().map(|t| t.clips.len()).sum())).sum();
+                assert!(again >= clips.min(1), "{clips} {again}\n{t}\n{}", written[0]);
+                for w in written.iter().filter(|_| !list) {
+                    xml::parse(w).unwrap_or_else(|e| panic!("{e}\n{w}"));
+                }
             }
         }
         assert!(opened > times / 2, "{opened}");

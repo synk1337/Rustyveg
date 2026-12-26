@@ -226,6 +226,11 @@ impl App {
             Cmd::Export => self.export.open(ctx, &self.st),
             Cmd::ImportSubtitles => self.import_subtitles(None),
             Cmd::ExportSubtitles => self.export_subtitles(),
+            Cmd::ExportEdit => {
+                if let Some(to) = exchange_ui::pick_to(self.st.doc.path.as_deref()) {
+                    self.export_edit(to, ctx);
+                }
+            }
             Cmd::AutoSubtitles => {
                 // Several clips chosen: for them; a single one may be selected by chance.
                 let clips = if self.st.selection.len() > 1 { self.st.selection.clone() } else { Vec::new() };

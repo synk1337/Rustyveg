@@ -81,8 +81,8 @@ msgid "--region: this project has no saved render region"
 msgstr "--region : ce projet n'a pas de région de rendu enregistrée"
 
 #: crates/rustyveg-cli/src/main.rs
-msgid "--save expects a file (project.rveg)"
-msgstr "--save attend un fichier (projet.rveg)"
+msgid "--save expects a file (project.rveg, edit.xml or edit.edl)"
+msgstr "--save attend un fichier (projet.rveg, montage.xml ou montage.edl)"
 
 #: crates/rustyveg-cli/src/main.rs
 msgid "--shape expects 16:9, 9:16, 4:5 or 1:1"
@@ -749,6 +749,10 @@ msgstr "Dosage"
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Amplitude"
 msgstr "Amplitude"
+
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "An EDL only says the cuts, the crossfades and the speeds: for the frame, the opacity, the volumes and the titles, export an XML."
+msgstr "Une EDL ne dit que les coupes, les fondus enchaînés et les vitesses : pour le cadrage, l'opacité, les volumes et les titres, exporter un XML."
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "An adjustment clip covers the whole picture: its effects can go with an object, in the Effects tab."
@@ -1478,7 +1482,7 @@ msgstr "Sortie floue"
 msgid "Blur the background"
 msgstr "Flouter l'arrière-plan"
 
-#: crates/rustyveg-app/src/reframe.rs
+#: crates/rustyveg-app/src/reframe.rs crates/rveg-engine/src/exchange/describe.rs
 msgid "Blurred bars"
 msgstr "Bandes floutées"
 
@@ -2340,7 +2344,7 @@ msgstr "Mire horloge"
 msgid "Clock wipe"
 msgstr "Volet horloge"
 
-#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/update.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/update.rs
 msgid "Close"
 msgstr "Fermer"
 
@@ -2464,7 +2468,7 @@ msgstr "Étalonnage copié"
 msgid "Color grade…\tAlt+G"
 msgstr "Étalonner…\tAlt+G"
 
-#: crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/keys.rs crates/rveg-engine/src/exchange/describe.rs
 msgid "Color grading (Color panel)"
 msgstr "Étalonnage (panneau Couleur)"
 
@@ -2795,6 +2799,10 @@ msgstr "Corriger le mot"
 #: crates/rustyveg-app/src/update.rs
 msgid "Could not check for updates: {error}"
 msgstr "Vérification impossible : {error}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Could not export: {error}"
+msgstr "Impossible d'exporter : {error}"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
 msgid "Could not open {path}: {error}"
@@ -3870,6 +3878,10 @@ msgstr "Poussière, rayures, gouttes, traces, givre, crasse, empreintes ou poils
 msgid "Dynamics"
 msgstr "Dynamique"
 
+#: crates/rustyveg-app/src/exchange_ui.rs
+msgid "EDL: the cuts only"
+msgstr "EDL : les coupes seulement"
+
 #: crates/rveg-audio/src/fx.rs
 msgid "EQ"
 msgstr "Égalisation"
@@ -3993,6 +4005,10 @@ msgstr "Point de l'effet"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/inspector.rs
 msgid "Effects"
 msgstr "Effets"
+
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "Effects left out, they belong to Rustyveg: {names}"
+msgstr "Effets laissés de côté, ils sont propres à Rustyveg : {names}"
 
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "Effects left out, they belong to the other program: {names}"
@@ -4354,6 +4370,18 @@ msgstr "Exporter les sous-titres"
 msgid "Export subtitles…"
 msgstr "Exporter les sous-titres…"
 
+#: crates/rustyveg-app/src/exchange_ui.rs
+msgid "Export the edit to another program"
+msgstr "Exporter le montage vers un autre logiciel"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Export the edit to another program: an XML for Premiere, Resolve or Vegas, or an EDL"
+msgstr "Exporter le montage vers un autre logiciel : un XML pour Premiere, Resolve ou Vegas, ou une EDL"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Export the edit to another program…"
+msgstr "Exporter le montage vers un autre logiciel…"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Export the title clips of the selected track (or of every track) as SubRip subtitles"
 msgstr "Exporter les clips titres de la piste sélectionnée (ou de toutes les pistes) en sous-titres SubRip"
@@ -4381,6 +4409,14 @@ msgstr "Export : {error}"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Export: {percent}%"
 msgstr "Export : {percent} %"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Exported: {path}"
+msgstr "Exporté : {path}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Exporting the edit: {path}"
+msgstr "Export du montage : {path}"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Export…"
@@ -6372,6 +6408,10 @@ msgstr "Elle continue d'agir ; V ou P (ou le menu de l'en-tête) la réaffiche"
 msgid "It looks for the lights of the picture by itself, and each one gets its flare. Threshold and “Stands out” say what counts as a light"
 msgstr "Il cherche lui-même les lumières de l'image, et chacune a son flare. Le seuil et « Ressort » disent ce qui compte comme une lumière"
 
+#: crates/rustyveg-app/src/exchange_ui.rs
+msgid "It points at your videos and sounds where they are now: leave them there, or take them along."
+msgstr "Il renvoie aux vidéos et aux sons là où ils sont : les laisser à leur place, ou les emporter avec lui."
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Autosaves"
 msgstr "Il reste dans Fichier > Sauvegardes automatiques"
@@ -7740,7 +7780,7 @@ msgstr "Mosaïque"
 msgid "Motion"
 msgstr "Mouvement"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-engine/src/exchange/describe.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/transition.rs
 msgid "Motion blur"
 msgstr "Flou de mouvement"
 
@@ -8740,6 +8780,10 @@ msgstr[1] "Sur les {n} transitions sélectionnées"
 msgid "On: each change makes a keyframe at the cursor, and the start stays as you set it. Off: one frame for the whole clip, the one at the cursor."
 msgstr "Coché : chaque changement crée une image clé au curseur, et le début reste comme vous l’avez réglé. Décoché : un seul cadre pour tout le clip, celui du curseur."
 
+#: crates/rustyveg-app/src/exchange_ui.rs
+msgid "One EDL holds one video track and two audio tracks: the other tracks are in {names}."
+msgstr "Une EDL contient une piste vidéo et deux pistes audio : les autres pistes sont dans {names}."
+
 #: crates/rustyveg-app/src/masks.rs
 msgid "One clip at a time: it is drawn over its picture"
 msgstr "Un clip à la fois : on dessine sur son image"
@@ -8923,6 +8967,10 @@ msgstr "Ouvrir leur timeline"
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Open this timeline"
 msgstr "Ouvrir cette timeline"
+
+#: crates/rustyveg-app/src/exchange_ui.rs
+msgid "Open “{name}” in the other program: in Premiere, File › Import; in Resolve, File › Import › Timeline; in Vegas, File › Import."
+msgstr "Ouvrir « {name} » dans l'autre logiciel : dans Premiere, Fichier › Importer ; dans Resolve, Fichier › Importer › Timeline ; dans Vegas, Fichier › Importer."
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Opened: {path}"
@@ -9407,6 +9455,10 @@ msgid "Picture"
 msgstr "Image"
 
 #: crates/rveg-engine/src/exchange/report.rs
+msgid "Pictures and sounds made by Rustyveg, left out: {names}"
+msgstr "Images et sons fabriqués par Rustyveg, laissés de côté : {names}"
+
+#: crates/rveg-engine/src/exchange/report.rs
 msgid "Pictures made by the other program, left empty: {names}"
 msgstr "Images fabriquées par l'autre logiciel, laissées vides : {names}"
 
@@ -9426,7 +9478,7 @@ msgstr "Bichromie rose et bleu"
 msgid "Pinwheel"
 msgstr "Moulinet"
 
-#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/effects.rs crates/rveg-audio/src/sounds.rs crates/rveg-engine/src/exchange/describe.rs
 msgid "Pitch"
 msgstr "Hauteur"
 
@@ -11676,7 +11728,7 @@ msgstr "Afficher l'enveloppe"
 msgid "Show in Explorer"
 msgstr "Afficher dans l'explorateur"
 
-#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs
+#: crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Show in File Explorer"
 msgstr "Afficher dans l'Explorateur"
 
@@ -12412,7 +12464,7 @@ msgstr "Taille des cases"
 msgid "Squeaky toy"
 msgstr "Jouet qui couine"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/stabilize_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-engine/src/exchange/describe.rs
 msgid "Stabilization"
 msgstr "Stabilisation"
 
@@ -13095,6 +13147,10 @@ msgstr "La coupe au curseur"
 #: crates/rveg-video/src/fx.rs
 msgid "The edge settles on the outline of the subject, up to this far from the shape: draw it roughly around, then raise this. 0: the edge as drawn"
 msgstr "Le bord se cale sur le contour du sujet, jusqu'à cette distance de la forme : dessinez-la grossièrement autour, puis augmentez ce réglage. 0 : le bord tel que dessiné"
+
+#: crates/rustyveg-app/src/exchange_ui.rs
+msgid "The edit is exported"
+msgstr "Le montage est exporté"
 
 #: crates/rustyveg-app/src/exchange_ui.rs
 msgid "The edit is open"
@@ -14178,7 +14234,7 @@ msgstr "Hauteur des pistes rétablie"
 msgid "Track level"
 msgstr "Niveau de la piste"
 
-#: crates/rustyveg-app/src/compositing_ui.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-engine/src/exchange/describe.rs
 msgid "Track matte"
 msgstr "Masque de piste"
 
@@ -14976,6 +15032,10 @@ msgstr "Ce qui apparaît autour de l'image, là où elle ne remplit pas le cadre
 msgid "What shows of the picture: move, size and turn the frame on it"
 msgstr "Ce qu'on voit de l'image : déplacez, agrandissez et tournez le cadre dessus"
 
+#: crates/rustyveg-app/src/exchange_ui.rs
+msgid "What stays behind, or changes"
+msgstr "Ce qui reste derrière, ou qui change"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "What stays of each silence"
 msgstr "Ce qu'il reste de chaque silence"
@@ -15229,6 +15289,10 @@ msgstr "Mots jusqu'ici"
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Write the text"
 msgstr "Écrire le texte"
+
+#: crates/rustyveg-app/src/exchange_ui.rs
+msgid "XML: Premiere, Resolve, Vegas"
+msgstr "XML : Premiere, Resolve, Vegas"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "You already have everything “{name}” holds"
@@ -15590,6 +15654,10 @@ msgstr "luminosité inversée"
 msgid "it could not be read"
 msgstr "il n'a pas pu être lu"
 
+#: crates/rustyveg-app/src/exchange_ui.rs
+msgid "it could not be written"
+msgstr "il n'a pas pu être écrit"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "it goes no further"
 msgstr "elle ne va pas plus loin"
@@ -15920,6 +15988,10 @@ msgstr "leur fantôme montre la place qu'ils prendront (image, son, durée), sur
 msgid "then D or V: default layout; 1 to 4: ready-made layouts"
 msgstr "puis D ou V : disposition par défaut ; 1 à 4 : dispositions toutes prêtes"
 
+#: crates/rveg-engine/src/exchange/write.rs
+msgid "there is no clip to export"
+msgstr "il n'y a aucun clip à exporter"
+
 #: crates/rveg-engine/src/exchange/mod.rs
 msgid "this XML file (“{name}”) is not an edit"
 msgstr "ce fichier XML (« {name} ») n'est pas un montage"
@@ -16024,8 +16096,9 @@ msgstr "format WAV non géré (code {format}, {bits} bits)"
 msgid ""
 "usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n"
 "       rustyveg-render EDIT.xml --save PROJECT.rveg\n"
+"       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.edl\n"
 "       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
-msgstr "utilisation : rustyveg-render [PROJET.rveg] [--out DOSSIER] [--video]\n       rustyveg-render MONTAGE.xml --save PROJET.rveg\n       rustyveg-render [PROJET.rveg] --export FILM.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
+msgstr "utilisation : rustyveg-render [PROJET.rveg] [--out DOSSIER] [--video]\n       rustyveg-render MONTAGE.xml --save PROJET.rveg\n       rustyveg-render PROJET.rveg --save MONTAGE.xml|MONTAGE.edl\n       rustyveg-render [PROJET.rveg] --export FILM.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "very boosted server"
@@ -16281,6 +16354,12 @@ msgstr "{next} : outil suivant · {prev} : outil précédent · {normal} : outil
 msgid "{n} MB"
 msgstr "{n} Mo"
 
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "{n} audio track is not in the middle: check it, few programs read it."
+msgid_plural "{n} audio tracks are not in the middle: check them, few programs read it."
+msgstr[0] "{n} piste audio n'est pas au centre : à vérifier, peu de logiciels le lisent."
+msgstr[1] "{n} pistes audio ne sont pas au centre : à vérifier, peu de logiciels le lisent."
+
 #: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/highlights_ui.rs
 msgid "{n} clip"
 msgid_plural "{n} clips"
@@ -16292,6 +16371,24 @@ msgid "{n} clip aligned by its sound"
 msgid_plural "{n} clips aligned by their sound"
 msgstr[0] "{n} clip calé par le son"
 msgstr[1] "{n} clips calés par le son"
+
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "{n} clip changes speed along the way: it has its average speed."
+msgid_plural "{n} clips change speed along the way: they have their average speed."
+msgstr[0] "{n} clip change de vitesse en route : il a sa vitesse moyenne."
+msgstr[1] "{n} clips changent de vitesse en route : ils ont leur vitesse moyenne."
+
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "{n} clip is louder than +12 dB: it stays at +12."
+msgid_plural "{n} clips are louder than +12 dB: they stay at +12."
+msgstr[0] "{n} clip dépasse +12 dB : il reste à +12."
+msgstr[1] "{n} clips dépassent +12 dB : ils restent à +12."
+
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "{n} clip is stretched: it keeps its proportions."
+msgid_plural "{n} clips are stretched: they keep their proportions."
+msgstr[0] "{n} clip est étiré : il garde ses proportions."
+msgstr[1] "{n} clips sont étirés : ils gardent leurs proportions."
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "{n} clip laid on the beat"
@@ -16328,6 +16425,12 @@ msgid "{n} clip put back; the timeline stays in the project's media"
 msgid_plural "{n} clips put back; the timeline stays in the project's media"
 msgstr[0] "{n} clip remis ; la timeline reste dans les médias du projet"
 msgstr[1] "{n} clips remis ; la timeline reste dans les médias du projet"
+
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "{n} clip shows another timeline: it is left out."
+msgid_plural "{n} clips show another timeline: they are left out."
+msgstr[0] "{n} clip montre une autre timeline : il est laissé de côté."
+msgstr[1] "{n} clips montrent une autre timeline : ils sont laissés de côté."
 
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} clip was turned off: it is on a muted track."
@@ -16436,6 +16539,12 @@ msgid "{n} file was not found: its clips are in place and wait for it."
 msgid_plural "{n} files were not found: their clips are in place and wait for them."
 msgstr[0] "{n} fichier est introuvable : ses clips sont en place et l'attendent."
 msgstr[1] "{n} fichiers sont introuvables : leurs clips sont en place et les attendent."
+
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "{n} file was not found: look at its clips in the other program."
+msgid_plural "{n} files were not found: look at their clips in the other program."
+msgstr[0] "{n} fichier est introuvable : regarder ses clips dans l'autre logiciel."
+msgstr[1] "{n} fichiers sont introuvables : regarder leurs clips dans l'autre logiciel."
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "{n} flare or element added from “{name}”"
@@ -16625,6 +16734,12 @@ msgid_plural "{n} sounds"
 msgstr[0] "{n} son"
 msgstr[1] "{n} sons"
 
+#: crates/rveg-engine/src/exchange/report.rs
+msgid "{n} sound has more than two channels: only the first two are there."
+msgid_plural "{n} sounds have more than two channels: only the first two are there."
+msgstr[0] "{n} son a plus de deux canaux : seuls les deux premiers y sont."
+msgstr[1] "{n} sons ont plus de deux canaux : seuls les deux premiers y sont."
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "{n} sound of the recording"
 msgid_plural "{n} sounds of the recording, each on its own track"
@@ -16749,7 +16864,7 @@ msgstr[1] "{n} sans son"
 msgid "{path} is damaged: opened as it was at the save before  ·  other copies: File > Autosaves"
 msgstr "{path} est abîmé : ouvert tel qu'à l'enregistrement d'avant  ·  autres copies : Fichier > Sauvegardes automatiques"
 
-#: crates/rustyveg-app/src/update.rs crates/rveg-engine/src/exchange/mod.rs
+#: crates/rustyveg-app/src/update.rs crates/rveg-engine/src/exchange/mod.rs crates/rveg-engine/src/exchange/write.rs
 msgid "{path}: {error}"
 msgstr "{path} : {error}"
 
@@ -17365,6 +17480,11 @@ msgstr "Entrée"
 msgctxt "fade"
 msgid "Out"
 msgstr "Sortie"
+
+#: crates/rustyveg-app/src/exchange_ui.rs
+msgctxt "file name"
+msgid "edit"
+msgstr "montage"
 
 #: crates/rustyveg-app/src/app.rs
 msgctxt "file name"

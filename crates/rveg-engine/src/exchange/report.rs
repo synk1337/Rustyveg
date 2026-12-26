@@ -74,6 +74,59 @@ impl Report {
     }
 }
 
+/// What an edit written for other programs could not say of the project.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Left {
+    /// By their names here.
+    pub effects: BTreeMap<String, usize>,
+    /// Those that no other program has.
+    pub transitions: BTreeMap<String, usize>,
+    /// Pictures and sounds that are not in a file.
+    pub generators: BTreeMap<String, usize>,
+    /// Texts, whose words are there.
+    pub titles: usize,
+    /// Files that were not found: nothing is said of their size nor of their length.
+    pub missing: usize,
+    /// Clips wider or narrower than their picture.
+    pub stretched: usize,
+    /// Sound tracks that are not in the middle.
+    pub pans: usize,
+    /// Clips louder than these files can say.
+    pub loud: usize,
+    /// Clips whose sound has more than two channels.
+    pub channels: usize,
+    /// It is an edit decision list, which knows neither the frame, nor the opacity, nor the volume.
+    pub list: bool,
+    /// Clips of a list whose speed changes, or that show another timeline.
+    pub speeds: usize,
+    pub nested: usize,
+}
+
+impl Left {
+    /// One sentence for each thing to know, what needs a hand first.
+    pub fn lines(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut say = |n: usize, line: &dyn Fn(usize) -> String| {
+            if n > 0 {
+                out.push(line(n));
+            }
+        };
+        say(self.missing, &|n| trn!("{n} file was not found: look at its clips in the other program.", "{n} files were not found: look at their clips in the other program.", n));
+        say(usize::from(self.list), &|_| tr!("An EDL only says the cuts, the crossfades and the speeds: for the frame, the opacity, the volumes and the titles, export an XML.").to_owned());
+        say(self.effects.len(), &|_| tr!("Effects left out, they belong to Rustyveg: {names}", names = listed(&self.effects)));
+        say(self.transitions.len(), &|_| tr!("Transitions replaced by a crossfade: {names}", names = listed(&self.transitions)));
+        say(self.generators.len(), &|_| tr!("Pictures and sounds made by Rustyveg, left out: {names}", names = listed(&self.generators)));
+        say(self.titles, &|n| trn!("{n} title has its words, not its look.", "{n} titles have their words, not their look.", n));
+        say(self.nested, &|n| trn!("{n} clip shows another timeline: it is left out.", "{n} clips show another timeline: they are left out.", n));
+        say(self.speeds, &|n| trn!("{n} clip changes speed along the way: it has its average speed.", "{n} clips change speed along the way: they have their average speed.", n));
+        say(self.stretched, &|n| trn!("{n} clip is stretched: it keeps its proportions.", "{n} clips are stretched: they keep their proportions.", n));
+        say(self.pans, &|n| trn!("{n} audio track is not in the middle: check it, few programs read it.", "{n} audio tracks are not in the middle: check them, few programs read it.", n));
+        say(self.loud, &|n| trn!("{n} clip is louder than +12 dB: it stays at +12.", "{n} clips are louder than +12 dB: they stay at +12.", n));
+        say(self.channels, &|n| trn!("{n} sound has more than two channels: only the first two are there.", "{n} sounds have more than two channels: only the first two are there.", n));
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

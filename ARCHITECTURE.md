@@ -2213,8 +2213,8 @@ the same picture, and exports computed on the processor are 17% faster.
 ### 5.9 Edits of other programs
 
 `rveg_engine::exchange` opens the files other editors exchange: the XML of Final Cut Pro 7, which Premiere,
-Resolve and Vegas write, that of Final Cut Pro (`.fcpxml`), and edit decision lists (`.edl`). No project file of
-another program is read.
+Resolve and Vegas write, that of Final Cut Pro (`.fcpxml`), and edit decision lists (`.edl`). It also writes the
+first and the last of these. No project file of another program is read.
 
 - **One description for all.** Each format has its reader (`fcp7`, `fcpx`, `edl`, `vegas`), and all give the same
   `Edit`: tracks, clips, where they come from, their speed, frame, fades and volume. `build` alone turns it into
@@ -2232,9 +2232,24 @@ another program is read.
   multicam clip its cameras (§ 5.7).
 - **Saving never touches the edit**: it proposes a project of the same name, in the same folder.
 
+Going the other way uses the same description:
+
+- **`describe` makes the `Edit` of a project, the writers only spell it.** `write_fcp7` gives the XML that Premiere,
+  Resolve and Vegas import, `write_edl` the lists. What a format cannot say is counted in `Left`, and a window shows
+  it after the export.
+- **What Rustyveg computes becomes plain data.** Attached and tracked things get keyframes (`settled`), a multicam
+  clip becomes cuts between the files of its cameras, a loop becomes as many clips as it has turns. Curves are
+  reduced to the few points that stay within a tolerance one cannot see.
+- **Clips that overlap** are crossfades in those programs. When they are something else, they go to a track above.
+- **Speeds that change** are written as Final Cut Pro 7 does, by the picture shown at each point.
+- **An EDL holds one video track and two sounds**: each other track has its own list beside the first one. A file of
+  the same name that is not one of ours is never replaced.
+
 These files come from anywhere: a test damages samples of each format, thousands of times on every run, and asks
-that each result be refused or make a sound project. An edit of 20,000 cuts opens in a second, once its media are
-known. `rustyveg-render EDIT.xml --save PROJECT.rveg` does the same without a window.
+that each result be refused or make a sound project. The robot that edits at random (§ 5.4) also writes what it made
+and opens it again. An edit of 20,000 cuts opens in a second, once its media are known, and is written in less.
+`rustyveg-render EDIT.xml --save PROJECT.rveg` does the same without a window, and `PROJECT.rveg --save EDIT.xml` the
+other way.
 
 ## 6. In-house project format
 

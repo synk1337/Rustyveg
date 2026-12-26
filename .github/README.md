@@ -132,8 +132,9 @@ behind what hides them, and use your own pictures.
   layouts, with the player's camera above, below or over the game. The wide one stays as it is.
 - **Multicam** *(next version)*: cameras and recorders are put in time by their sound, then shown side by side.
   Click the one you want while it plays: the cuts are made for you, and stay ordinary cuts.
-- **From another editor** *(next version)*: open an XML or EDL edit exported by VEGAS Pro, Premiere Pro, DaVinci
-  Resolve or Final Cut Pro. Tracks, cuts, speeds and fades come along, and what does not is listed.
+- **From and to other editors** *(next version)*: open an XML or EDL edit made in VEGAS Pro, Premiere Pro, DaVinci
+  Resolve or Final Cut Pro, or export yours to finish it there. Tracks, cuts, speeds and fades come along, and what
+  does not is listed.
 - While you trim, the preview shows the very frame you are cutting on.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
 - Any panel can leave the editor for a window of its own, and fill another screen.
@@ -233,7 +234,7 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] Multicam: cameras put in time by their sound, shown side by side, and a click or a key to cut from one to
   another while it plays (in the next version)
 - [x] Open the XML and EDL edits of other editors (in the next version)
-- [ ] Export XML and EDL edits to other editors
+- [x] Export XML and EDL edits to other editors (in the next version)
 - [ ] Shortcut profiles for people coming from other editors
 - [ ] Track folders, takes, timeline search, and a project gathered in one folder
 

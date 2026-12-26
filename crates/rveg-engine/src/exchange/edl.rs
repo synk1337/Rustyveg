@@ -196,6 +196,8 @@ pub fn read(text: &str, known: Option<FrameRate>) -> Edit {
                     last.marks.push((code, words.collect::<Vec<_>>().join(" ")));
                 }
             }
+            // Ours say it.
+            "FRAME RATE" => told = told.or_else(|| value?.parse().ok().filter(|n| (1.0..=1000.0).contains(n))),
             _ => last.frozen |= upper.contains("FREEZE FRAME"),
         }
     }
@@ -203,7 +205,7 @@ pub fn read(text: &str, known: Option<FrameRate>) -> Edit {
     let mut edit = Edit::default();
     let rate = known.unwrap_or_else(|| rate_of(&lines, drop, told, &mut edit));
     edit.sequences.push(Sequence { name: title, rate: Some(rate), ..Sequence::default() });
-    laid(&mut edit, &lines, rate, drop);
+    laid(&mut edit, &lines, rate, drop, told.is_some());
     edit
 }
 
@@ -224,13 +226,16 @@ fn rate_of(lines: &[Line], drop: bool, told: Option<f64>, edit: &mut Edit) -> Fr
 }
 
 /// The clips of the list, on a track for the pictures and one for each of its sounds.
-fn laid(edit: &mut Edit, lines: &[Line], rate: FrameRate, drop: bool) {
+fn laid(edit: &mut Edit, lines: &[Line], rate: FrameRate, drop: bool, ours: bool) {
     let base = rate.fps().ceil() as u32;
     let place = |c: Code| c.frames(base, drop);
     // Tapes start at one o'clock.
-    let first = lines.iter().filter(|l| place(l.record[1]) > place(l.record[0])).map(|l| place(l.record[0])).min().unwrap_or(0);
+    let cuts = lines.iter().filter(|l| place(l.record[1]) > place(l.record[0])).map(|l| place(l.record[0]));
+    let first = cuts.chain(lines.iter().flat_map(|l| &l.marks).map(|m| place(m.0))).min().unwrap_or(0);
     let hour = i64::from(base) * 3600;
     let zero = match first / hour * hour {
+        // Ours always do, however late their first cut is.
+        z if ours && (hour..10 * hour).contains(&z) => hour,
         z if first - z <= hour / 12 => z,
         _ => first,
     };
@@ -238,6 +243,13 @@ fn laid(edit: &mut Edit, lines: &[Line], rate: FrameRate, drop: bool) {
     let mut video = Track::default();
     let mut audio: HashMap<u32, Track> = HashMap::new();
     let mut media: HashMap<String, usize> = HashMap::new();
+    // Where a file is may be said below one of its lines only.
+    let mut paths: HashMap<String, &String> = HashMap::new();
+    for (l, path) in lines.iter().filter_map(|l| Some((l, l.path.as_ref()?))) {
+        if let Some(name) = l.to.as_ref().or(l.name.as_ref()).filter(|n| files::of_url(path).file_name().is_some_and(|f| f.to_string_lossy().eq_ignore_ascii_case(n))) {
+            paths.entry(name.to_lowercase()).or_insert(path);
+        }
+    }
     let mut link = 0;
     for (i, l) in lines.iter().enumerate() {
         let (start, end) = (at(l.record[0]), at(l.record[1]));
@@ -253,7 +265,7 @@ fn laid(edit: &mut Edit, lines: &[Line], rate: FrameRate, drop: bool) {
         // The names are below the second line, for both of them.
         let after = lines.get(i + 1).filter(|n| n.number == l.number && n.to.is_some());
         let name = if coming { l.to.as_ref().or(l.name.as_ref()) } else { l.name.as_ref().or(after.and_then(|n| n.name.as_ref())) };
-        let path = l.path.as_ref().filter(|_| !coming || l.to.is_none());
+        let path = l.path.as_ref().filter(|_| !coming || l.to.is_none()).or_else(|| paths.get(&name?.to_lowercase()).copied());
         let source = if is_black(&l.reel) {
             None
         } else {
@@ -266,7 +278,18 @@ fn laid(edit: &mut Edit, lines: &[Line], rate: FrameRate, drop: bool) {
             });
             Some((own, index))
         };
-        let Some((name, index)) = source else { continue };
+        let Some((name, index)) = source else {
+            // Black comes in over what is there: it goes away.
+            if let Some(Way::Dissolve(n) | Way::Wipe(_, n)) = l.way.as_ref().filter(|_| before.is_some()) {
+                let length = frames(rate, f64::from(*n));
+                let tracks = l.picture.then_some(&mut video).into_iter().chain(audio.iter_mut().filter(|(n, _)| l.sounds.contains(n)).map(|(_, t)| t));
+                for c in tracks.filter_map(|t| t.clips.last_mut()).filter(|c| (c.end() - start).seconds().abs() < 0.002) {
+                    c.length += length;
+                    c.fade_out = Some(Passage { length: length.min(c.length), look: None, curve: Curve::Linear });
+                }
+            }
+            continue;
+        };
         let mut clip = Clip::new(&name, Source::File(index), start, end - start);
         let source = [place(l.source[0]), place(l.source[1])];
         clip.take = frames(rate, source[0] as f64);
@@ -275,6 +298,8 @@ fn laid(edit: &mut Edit, lines: &[Line], rate: FrameRate, drop: bool) {
         clip.pace = Pace::Steady(match speed {
             Some(s) if s.abs() < 1e-3 => 0.0,
             Some(s) if (s - 1.0).abs() < 2e-3 => 1.0,
+            // Over a long clip, what it plays says it better than a number with one decimal.
+            Some(s) if s > 0.0 && (spent - s).abs() < 0.01 && place(l.record[1]) - place(l.record[0]) > 20 * i64::from(base) => spent,
             Some(s) => s,
             None if l.frozen => 0.0,
             // Without a word on it, only a clear difference is one of speed.

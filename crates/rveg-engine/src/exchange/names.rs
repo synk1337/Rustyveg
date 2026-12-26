@@ -94,6 +94,63 @@ pub fn wipe(code: u32) -> Look {
     }
 }
 
+/// The name other programs give to a transition, and its family; `None`: they have none like it.
+pub fn said(look: &PluginRef) -> Option<(&'static str, &'static str)> {
+    let choice = |name: &str| if let Some(ParamValue::Choice(c)) = look.params.get(name) { *c } else { 0 };
+    Some(match look.plugin.as_str() {
+        "rveg.crossfade" => DISSOLVE,
+        "rveg.dip_to_color" => match look.params.get("color") {
+            Some(ParamValue::Color([r, g, b, _])) if r.min(*g).min(*b) > 0.9 => ("Dip to White", "Dissolve"),
+            Some(ParamValue::Color([r, g, b, _])) if r.max(*g).max(*b) > 0.1 => return None,
+            _ => ("Dip to Black", "Dissolve"),
+        },
+        "rveg.additive_dissolve" => ("Additive Dissolve", "Dissolve"),
+        "rveg.noise_dissolve" => ("Dither Dissolve", "Dissolve"),
+        "rveg.smooth_cut" => ("Morph Cut", "Dissolve"),
+        "rveg.linear_wipe" => ("Wipe", "Wipe"),
+        "rveg.clock_wipe" => ("Clock Wipe", "Wipe"),
+        "rveg.luma_wipe" => ("Gradient Wipe", "Wipe"),
+        "rveg.checkerboard" => ("Checker Wipe", "Wipe"),
+        "rveg.blinds" => ("Venetian Blinds", "Wipe"),
+        "rveg.barn_doors" => ("Barn Doors", "Wipe"),
+        "rveg.iris" => ("Iris Round", "Iris"),
+        "rveg.star" => ("Star Iris", "Iris"),
+        "rveg.shape_iris" => (["Iris Box", "Iris Diamond", "Iris Cross"][choice("shape").min(2) as usize], "Iris"),
+        "rveg.page_curl" => ("Page Peel", "Page Peel"),
+        "rveg.push" => ("Push", "Slide"),
+        "rveg.slide" => ("Slide", "Slide"),
+        "rveg.whip_pan" => ("Whip", "Slide"),
+        "rveg.cube" => ("Cube Spin", "3D Simulation"),
+        "rveg.flip" => ("Flip Over", "3D Simulation"),
+        "rveg.zoom" => ("Cross Zoom", "Zoom"),
+        _ => return None,
+    })
+}
+
+/// One picture through the other: every program has it.
+pub const DISSOLVE: (&str, &str) = ("Cross Dissolve", "Dissolve");
+
+/// The number of a wipe ([`wipe`]); `None`: it is not one of those.
+pub fn wipe_code(look: &PluginRef) -> Option<u32> {
+    let choice = |name: &str| if let Some(ParamValue::Choice(c)) = look.params.get(name) { *c } else { 0 };
+    match look.plugin.as_str() {
+        "rveg.linear_wipe" => {
+            let angle = if let Some(ParamValue::Float(a)) = look.params.get("angle") { a.value_at(rveg_core::Time::ZERO) } else { 0.0 };
+            [(0.0, 1), (90.0, 2), (45.0, 3), (135.0, 4), (-135.0, 5), (-45.0, 6)].into_iter().find(|(a, _)| (angle - a).abs() <= 22.5).map(|(_, code)| code)
+        }
+        "rveg.barn_doors" => Some(21 + choice("opening").min(1)),
+        "rveg.shape_iris" => [101, 102].get(choice("shape") as usize).copied(),
+        "rveg.iris" => Some(119),
+        "rveg.clock_wipe" => Some(201),
+        _ => None,
+    }
+}
+
+/// The picture mirrored across, down.
+pub fn flipped((across, down): (bool, bool)) -> PluginRef {
+    PluginRef::new("rveg.flip_picture", [("horizontal".to_owned(), across.into()), ("vertical".to_owned(), down.into())].into())
+}
+
 /// The effect called `name`, if it only has to be there: no setting is read.
 pub fn effect(name: &str) -> Option<PluginRef> {
     let name = name.trim().to_lowercase();
@@ -105,6 +162,38 @@ pub fn effect(name: &str) -> Option<PluginRef> {
         "invert" => make("rveg.invert", &[]),
         "sepia" => make("rveg.sepia", &[]),
         _ => None,
+    }
+}
+
+/// The name other programs give to a blend mode.
+pub fn blend_said(mode: BlendMode) -> &'static str {
+    match mode {
+        BlendMode::SourceAlpha => "normal",
+        BlendMode::Add => "add",
+        BlendMode::Subtract => "subtract",
+        BlendMode::Difference => "difference",
+        BlendMode::Exclusion => "exclusion",
+        BlendMode::Divide => "divide",
+        BlendMode::Multiply => "multiply",
+        BlendMode::Screen => "screen",
+        BlendMode::Overlay => "overlay",
+        BlendMode::HardLight => "hardlight",
+        BlendMode::SoftLight => "softlight",
+        BlendMode::VividLight => "vividlight",
+        BlendMode::LinearLight => "linearlight",
+        BlendMode::PinLight => "pinlight",
+        BlendMode::HardMix => "hardmix",
+        BlendMode::Darken => "darken",
+        BlendMode::Lighten => "lighten",
+        BlendMode::DarkerColor => "darkercolor",
+        BlendMode::LighterColor => "lightercolor",
+        BlendMode::ColorBurn => "colorburn",
+        BlendMode::LinearBurn => "linearburn",
+        BlendMode::ColorDodge => "colordodge",
+        BlendMode::Hue => "hue",
+        BlendMode::Saturation => "saturation",
+        BlendMode::Color => "color",
+        BlendMode::Luminosity => "luminosity",
     }
 }
 
