@@ -373,6 +373,12 @@ impl VideoEvent {
         own_speed(self.playback_rate, &self.velocity)
     }
 
+    /// Does it play at its own speed, but for the difference between two clocks
+    /// ([`crate::same_moment`])?
+    pub fn at_clock_speed(&self) -> bool {
+        (self.playback_rate - 1.0).abs() <= CLOCK && own_speed(1.0, &self.velocity)
+    }
+
     pub fn with_take_offset(mut self, offset: Time) -> Self {
         self.take_offset = offset;
         self
@@ -531,6 +537,10 @@ pub struct AudioEvent {
     pub fx: Vec<PluginRef>,
 }
 
+/// The speed of a clip this close to the normal one makes up for a clock that is not right: less than
+/// a tenth of a semitone.
+pub const CLOCK: f64 = 0.005;
+
 fn own_speed(rate: f64, velocity: &Option<Envelope<f64>>) -> bool {
     (rate - 1.0).abs() < 1e-9 && velocity.as_ref().is_none_or(|v| v.is_constant() && v.keys()[0].value == 1.0)
 }
@@ -617,6 +627,12 @@ impl AudioEvent {
     /// Does it play at its own speed all along?
     pub fn at_own_speed(&self) -> bool {
         own_speed(self.playback_rate, &self.velocity)
+    }
+
+    /// Does it play at its own speed, but for the difference between two clocks
+    /// ([`crate::same_moment`])?
+    pub fn at_clock_speed(&self) -> bool {
+        (self.playback_rate - 1.0).abs() <= CLOCK && own_speed(1.0, &self.velocity)
     }
 
     /// Its volume at local time `local`, in decibels.

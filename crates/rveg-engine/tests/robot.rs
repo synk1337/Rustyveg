@@ -27,6 +27,7 @@ use rveg_engine::edit::{self, EditPoint, Ripple};
 use rveg_engine::moves::{self, CAMERA_MOVES, MoveOptions};
 use rveg_engine::own_moves::{Copied, OwnMove};
 use rveg_engine::pieces::{self, Piece};
+use rveg_engine::same_moment::{self, Clips, Clock, Moment, Recording};
 use rveg_engine::slots::{self, Choice};
 use rveg_engine::speed::{self, Place, SPEED_PRESETS, SpeedCurve, SpeedOptions};
 use rveg_engine::starters::STARTERS;
@@ -606,6 +607,7 @@ impl Robot<'_> {
             51..=53 => self.attaching(),
             54..=56 => self.templates(),
             57..=61 => self.timelines(),
+            62 => self.same_moment(),
             45 => {
                 self.new_media();
                 self.journal.note("new media".into());
@@ -966,6 +968,42 @@ impl Robot<'_> {
             12 => thing.to_keys(p, rt),
             _ => attaching::remove(p, rt, media, cross, t),
         });
+    }
+
+    /// Clips put in time with each other as if their sounds had been compared, wherever they were found;
+    /// or media, on a timeline of their own.
+    fn same_moment(&mut self) {
+        let ids: Vec<Id> = (0..1 + self.dice.below(5)).map(|_| self.clip()).collect();
+        let few = self.p().timeline_names().len() < 5;
+        let media: Vec<Id> = if self.dice.once_in(3) && few { (0..1 + self.dice.below(4)).map(|_| self.media()).collect() } else { Vec::new() };
+        let media: Vec<Id> = media.iter().enumerate().filter(|(i, m)| !media[..*i].contains(m)).map(|(_, m)| *m).collect();
+        let first = self.dice.once_in(2).then_some(ids[0]);
+        let clips = Clips::of(self.p(), &self.rt, &ids, first);
+        let recordings: Vec<Recording> = media.iter().filter_map(|m| Recording::of(&self.rt, *m)).collect();
+        let count = if media.is_empty() { clips.recordings.len() } else { recordings.len() };
+        let mut moments: Vec<Moment> = vec![Vec::new(); 2];
+        for i in 0..count {
+            let at = *self.dice.pick(&[0.0, 0.001, -0.02, 1.0, -3.7, 12.34, 3600.0]);
+            let rate = 1.0 + *self.dice.pick(&[0.0, 0.0, 3e-6, -4e-5, 4e-4]);
+            let k = self.dice.below(5).min(1);
+            let clock = if moments[k].is_empty() { Clock::SAME } else { Clock { at, rate } };
+            moments[k].push((i, clock));
+        }
+        moments.retain(|m| m.len() > 1);
+        // The clips can change while their sounds are compared.
+        let gone = self.dice.once_in(5).then(|| ids[self.dice.below(ids.len())]);
+        self.journal.note(format!("same moment {ids:?} {media:?} {moments:?} gone={gone:?}"));
+        let rt = &self.rt;
+        self.doc.edit("Robot", |p| {
+            if media.is_empty() {
+                edit::delete(p, gone.as_slice());
+                let done = clips.align(p, rt, &moments);
+                assert!(done.moved < done.together.len().max(1), "{done:?}");
+            } else {
+                let _ = same_moment::multicam(p, rt, &media, &recordings, &moments, "Multicam");
+            }
+        });
+        self.rt.sync(&self.doc.project);
     }
 
     /// Timelines: a new one, a part of this one in its own, a copy, another one opened or taken away.

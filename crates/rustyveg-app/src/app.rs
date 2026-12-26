@@ -143,6 +143,8 @@ pub struct State {
     pub text: crate::text_ui::TextPanel,
     /// The best moments of the recordings.
     pub highlights: crate::highlights_ui::Highlights,
+    /// Clips and media being put in time by their sound.
+    pub aligning: crate::align_ui::Aligning,
     /// The templates, and the places of the montage.
     pub templates: crate::templates_ui::Templates,
     /// Files chosen for the montage, imported by the application on the next frame.
@@ -279,6 +281,7 @@ impl State {
             speech: Default::default(),
             text: Default::default(),
             highlights: Default::default(),
+            aligning: Default::default(),
             templates: Default::default(),
             placing: None,
             ram: None,
@@ -959,6 +962,15 @@ impl App {
                     let ids = self.st.selection.clone();
                     crate::timelines_ui::nest(&mut self.st, &ids);
                     self.st.sync_runtime();
+                }
+                // align: the selected clips by their sound; multicam: every media with a sound.
+                "align" => {
+                    let ids = self.st.selection.clone();
+                    crate::align_ui::align(&mut self.st, &ids, None);
+                }
+                "multicam" => {
+                    let media: Vec<_> = p.media.iter().map(|m| m.id).filter(|id| self.st.rt.has_audio(*id)).collect();
+                    crate::align_ui::multicam(&mut self.st, &media);
                 }
                 "opentl" => {
                     if let Some(id) = p.timeline_names().get(n).map(|t| t.0) {
@@ -1936,7 +1948,7 @@ impl App {
                     }
                 }
                 ui.separator();
-                for (text, cmd) in [(tr!("Split at cursor"), Cmd::Split), (tr!("Trim to region"), Cmd::TrimToRegion), (tr!("Group"), Cmd::Group), (tr!("Remove from group"), Cmd::Ungroup), (tr!("Clear group"), Cmd::ClearGroup), (tr!("Nest in a new timeline"), Cmd::Nest)] {
+                for (text, cmd) in [(tr!("Split at cursor"), Cmd::Split), (tr!("Trim to region"), Cmd::TrimToRegion), (tr!("Group"), Cmd::Group), (tr!("Remove from group"), Cmd::Ungroup), (tr!("Clear group"), Cmd::ClearGroup), (tr!("Nest in a new timeline"), Cmd::Nest), (tr!("Align by sound"), Cmd::AlignSounds)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2705,6 +2717,7 @@ impl eframe::App for App {
                     self.vertical.progress(ui);
                     crate::text_ui::progress(ui, &mut self.st);
                     crate::highlights_ui::progress(ui, &mut self.st);
+                    crate::align_ui::progress(ui, &mut self.st);
                     let n = self.st.doc.history.len();
                     ui.label(theme::note(trn!("{n} history step", "{n} history steps", n)));
                     ui.separator();
@@ -2817,6 +2830,7 @@ impl eframe::App for App {
         crate::sound_library::poll(&mut self.st, &ctx);
         media_ui::poll(&mut self.st, &ctx);
         crate::highlights_ui::poll(&mut self.st, &ctx);
+        crate::align_ui::poll(&mut self.st, &ctx);
         crate::templates_ui::poll(&mut self.st, &ctx);
         self.poll_imports(false, idle);
         let (wanted, gb) = (self.updater.prefs().proxies, self.updater.prefs().proxy_gb);
@@ -3157,7 +3171,7 @@ impl App {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
-        if self.st.crosses.busy() || self.st.speech.busy() || self.st.highlights.busy() || crate::templates_ui::busy(&self.st) {
+        if self.st.crosses.busy() || self.st.speech.busy() || self.st.highlights.busy() || self.st.aligning.busy() || crate::templates_ui::busy(&self.st) {
             c.frames = 0;
             return;
         }

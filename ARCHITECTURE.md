@@ -2148,6 +2148,32 @@ one, up to 8 deep (`rveg_engine::nested`).
 Measured: an 18 s montage, flat then nested, gives the same movie to the last bit, at the same speed. Two
 hours made of 10 timelines of 200 clips take 4 ms per displayed frame, whether playing, zooming or dragging.
 
+### 5.6 Cameras of the same moment, by their sound
+
+Several cameras and a recorder that ran at the same moment heard the same thing. `rveg_audio::align` finds
+where two recordings belong, and `rveg_engine::same_moment` puts the clips there.
+
+- **First roughly.** Each recording is reduced to what changes in each band of its sound, a few numbers per
+  hundredth of a second, which neither the level nor the tone of a microphone alters much. Pieces of the
+  shorter one are looked for in the longer one (cross-correlation), and the places that several pieces agree
+  on are kept, along a line: its slope is the difference between the two clocks.
+- **Then to the sample.** For the best places, dozens of short excerpts are compared on the sound itself,
+  whitened, so that an echo louder than the direct sound does not win. Two devices never run at exactly the
+  same speed: over an hour, 30 parts per million are already 0.1 s, so the slope is measured too.
+- **Rather nothing than a wrong place.** The score is compared with what chance gives, near and far. A place
+  that is no better than another one (a loop, the same song twice) is refused, and the clip stays put.
+- **Every pair is compared**, and the strongest links are used first: two cameras too far apart to hear each
+  other meet through the recorder. Clips of the same recording already know their places by their media time.
+- **On the timeline**, the edges stay on frames and the content is moved by what is left, less than a frame.
+  A clock that differs becomes the speed of the clip when it matters (more than 10 ms over the clip), and
+  that speed is played without the time stretching of the slow motions, which nobody would want there.
+- **A multicam timeline** (`same_moment::multicam`) is an ordinary timeline (§ 5.5): a track for each camera,
+  the numbered files of one camera on the same track, one sound heard and the others muted.
+
+Measured on synthetic rooms (echoes, noise, a phone that crackles) and 930 pairs of recordings: no wrong
+place. From 10 s of sound in common, 99% are found when the noise is not louder than the sound, all from
+20 s; the error stays below 0.2 ms. Two recordings of 48 minutes are compared in 0.2 s.
+
 A picture that already fills the frame dot for dot, as most clips do, is no longer resampled by Pan/Crop:
 the same picture, and exports computed on the processor are 17% faster.
 

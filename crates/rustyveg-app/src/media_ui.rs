@@ -691,6 +691,7 @@ enum Action {
     Replace(Id),
     Shots(Id),
     Highlights(Vec<Id>),
+    Multicam(Vec<Id>),
     MakeProxy(Id),
     DeleteProxy(Id),
     ClearMarks(Id),
@@ -1161,8 +1162,13 @@ fn menu(ui: &mut egui::Ui, cell: Cell, several: &[Item], actions: &mut Vec<Actio
     if one {
         ui.separator();
     }
-    let recordings = || several.iter().filter_map(|i| if let Item::Media(id) = i { Some(*id) } else { None }).collect();
+    let recordings = || -> Vec<Id> { several.iter().filter_map(|i| if let Item::Media(id) = i { Some(*id) } else { None }).collect() };
     push(ui, media && e.recording, tr!("Find the best moments…"), &|| Action::Highlights(recordings()));
+    let mut together = false;
+    if e.audio.is_some() && recordings().len() > 1 && ui.button(tr!("Create a multicam timeline")).on_hover_text(tr!("A new timeline with a track for each camera, in time with each other: their sounds are compared. A recorder can be one of them")).clicked() {
+        together = true;
+        ui.close();
+    }
     push(ui, one && media && e.kind == Kind::Video, tr!("Find the shots (a part for each)"), &|| Action::Shots(e.id));
     match e.proxy.as_ref().filter(|_| one && media) {
         Some(Status::None | Status::Failed(_)) => push(ui, true, tr!("Make a proxy"), &|| Action::MakeProxy(e.id)),
@@ -1180,6 +1186,9 @@ fn menu(ui: &mut egui::Ui, cell: Cell, several: &[Item], actions: &mut Vec<Actio
     ui.separator();
     push(ui, true, if media { tr!("Remove from project") } else { tr!("Remove this part") }, &|| Action::Remove(several.to_vec(), false));
     push(ui, one && media && e.uses > 0, tr!("Remove with its clips on the timeline"), &|| Action::Remove(vec![item], true));
+    if together {
+        actions.push(Action::Multicam(recordings()));
+    }
 }
 
 fn pick_only(st: &mut State, item: Item) {
@@ -1267,6 +1276,7 @@ fn act(ctx: &egui::Context, st: &mut State, action: Action, order: &[Item]) {
         Action::Replace(id) => pick_file(st, id),
         Action::Shots(id) => find_shots(st, ctx, id),
         Action::Highlights(media) => crate::highlights_ui::find(st, &media),
+        Action::Multicam(media) => crate::align_ui::multicam(st, &media),
         Action::MakeProxy(id) => st.proxies.ask(&st.rt, id),
         Action::DeleteProxy(id) => st.proxies.delete(&st.rt, id),
         Action::ClearMarks(id) => drop(st.marks.remove(&id)),

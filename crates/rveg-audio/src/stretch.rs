@@ -169,7 +169,7 @@ impl AudioSource for Taped<'_> {
 
 /// Radix-2 transform of one size, its sines ready.
 #[derive(Debug)]
-struct Fft {
+pub(crate) struct Fft {
     size: usize,
     cos: Vec<f32>,
     sin: Vec<f32>,
@@ -183,13 +183,13 @@ struct Spectrum {
 }
 
 impl Fft {
-    fn new(size: usize) -> Fft {
+    pub(crate) fn new(size: usize) -> Fft {
         let angle = |k: usize| TAU as f64 * k as f64 / size as f64;
         Fft { size, cos: (0..size / 2).map(|k| angle(k).cos() as f32).collect(), sin: (0..size / 2).map(|k| angle(k).sin() as f32).collect() }
     }
 
     /// In place; `inverse`: not divided by the size.
-    fn run(&self, re: &mut [f32], im: &mut [f32], inverse: bool) {
+    pub(crate) fn run(&self, re: &mut [f32], im: &mut [f32], inverse: bool) {
         let n = self.size;
         let shift = usize::BITS - n.trailing_zeros();
         for i in 0..n {

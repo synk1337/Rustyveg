@@ -172,7 +172,7 @@ impl Aside {
     }
 }
 
-fn resort(p: &mut Project) {
+pub(crate) fn resort(p: &mut Project) {
     p.video_tracks.iter_mut().for_each(|t| t.sort());
     p.audio_tracks.iter_mut().for_each(|t| t.sort());
 }
@@ -424,7 +424,7 @@ pub fn trim_start(p: &mut Project, id: Id, new_start: Time, min_len: Time) {
 }
 
 /// [`trim_start`] of a single event, without its group (the track is not re-sorted).
-fn trim_start_one(p: &mut Project, m: Id, new_start: Time, min_len: Time) {
+pub(crate) fn trim_start_one(p: &mut Project, m: Id, new_start: Time, min_len: Time) {
     let Some((start, end, _)) = span(p, m) else { return };
     let new_start = new_start.min(end - min_len).max(Time::ZERO);
     let dt = new_start - start;
@@ -460,7 +460,7 @@ pub fn trim_end(p: &mut Project, id: Id, new_end: Time, min_len: Time) {
 }
 
 /// [`trim_end`] of a single event, without its group.
-fn trim_end_one(p: &mut Project, m: Id, new_end: Time, min_len: Time) {
+pub(crate) fn trim_end_one(p: &mut Project, m: Id, new_end: Time, min_len: Time) {
     let Some((start, _, _)) = span(p, m) else { return };
     let length = (new_end - start).max(min_len);
     if let Some(e) = video_event_mut(p, m) {

@@ -139,7 +139,7 @@ fn ranked(values: &[f32], q: f32) -> f32 {
 
 /// A sound read at [`RATE`], whatever its own rate: a windowed sinc, computed once for each place a
 /// sample may take between two others.
-struct Slower {
+pub(crate) struct Slower {
     rate: u32,
     /// Both rates, without what they have in common.
     up: i64,
@@ -150,7 +150,7 @@ struct Slower {
 }
 
 impl Slower {
-    fn new(rate: u32) -> Slower {
+    pub(crate) fn new(rate: u32) -> Slower {
         /// Zeros of the sinc on each side.
         const ZEROS: f64 = 12.0;
         let common = {
@@ -179,7 +179,7 @@ impl Slower {
     }
 
     /// `len` samples from the sample `at`, at [`RATE`], all channels together.
-    fn read(&self, src: &dyn AudioSource, at: i64, len: usize) -> Vec<f32> {
+    pub(crate) fn read(&self, src: &dyn AudioSource, at: i64, len: usize) -> Vec<f32> {
         if self.rate == RATE {
             return sound(src, at, len);
         }

@@ -183,7 +183,7 @@ pub fn clip_menu(ui: &mut egui::Ui, st: &mut State, id: Id, targets: &[Id]) -> b
         nest(st, targets);
         return true;
     }
-    false
+    crate::align_ui::clip_menu(ui, st, id, targets)
 }
 
 // ---- The strip -----------------------------------------------------------------------------------

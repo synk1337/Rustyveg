@@ -302,6 +302,10 @@ msgstr "只等放入你的剪辑的作品"
 msgid "A new picture on every beat, then a last one that stays"
 msgstr "每一拍换一个画面，最后一个停留"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "A new timeline with a track for each camera, in time with each other: their sounds are compared. A recorder can be one of them"
+msgstr "新建一个时间线，每台摄像机一条轨道，彼此同步：通过比较它们的声音实现。其中也可以有录音机"
+
 #: crates/rveg-video/src/looks.rs
 msgid "A night shot in broad daylight: dark, bluish, low saturation."
 msgstr "在白天拍出的夜景：偏暗、偏蓝、低饱和度。"
@@ -683,6 +687,14 @@ msgstr "闹钟"
 #: crates/rveg-audio/src/presets.rs
 msgid "Alien"
 msgstr "外星人"
+
+#: crates/rustyveg-app/src/align_ui.rs crates/rustyveg-app/src/app.rs
+msgid "Align by sound"
+msgstr "按声音对齐"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Align the selected clips by their sound: cameras and recorders of the same moment"
+msgstr "按声音对齐所选剪辑：同一时刻的摄像机和录音机"
 
 #: crates/rveg-video/src/title.rs
 msgid "Alignment"
@@ -1074,7 +1086,7 @@ msgstr "音频轨道 {number}"
 msgid "Audio track {number} · {name}"
 msgstr "音频轨道 {number} · {name}"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/timelines.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/timelines.rs
 msgid "Audio {n}"
 msgstr "音频 {n}"
 
@@ -1766,6 +1778,10 @@ msgstr "叠加"
 msgid "Camera shutter"
 msgstr "相机快门"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Cameras and recorders of the same moment: their sounds are compared, and each clip goes where it belongs. This one stays in place"
+msgstr "同一时刻的摄像机和录音机：比较它们的声音，把每个剪辑放到应在的位置。此剪辑保持不动"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Can be replaced"
 msgstr "可替换"
@@ -2214,6 +2230,10 @@ msgstr "单击视频事件的“fx”图标，或轨道、混音器通道的 FX 
 msgid "Click to fold or unfold"
 msgstr "单击折叠或展开"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Click to stop"
+msgstr "点击停止"
+
 #: crates/rustyveg-app/src/masks.rs
 msgid "Click: a corner · Drag: a curve · First point or Enter: done · Backspace: undo the last point · Esc: cancel"
 msgstr "单击：角点 · 拖动：曲线 · 第一个点或 Enter：完成 · Backspace：撤销上一个点 · Esc：取消"
@@ -2568,6 +2588,10 @@ msgstr "对比前 / 后"
 msgid "Compare with the shaky clip"
 msgstr "与抖动的片段对比"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Comparing the sounds: {percent}%"
+msgstr "正在比较声音：{percent}%"
+
 #: crates/rveg-video/src/generate.rs
 msgid "Complexity"
 msgstr "复杂度"
@@ -2821,6 +2845,10 @@ msgstr "横向滚动（向左）"
 #: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Create"
 msgstr "创建"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Create a multicam timeline"
+msgstr "创建多机位时间线"
 
 #: crates/rveg-video/src/title.rs
 msgid "Credits (upward)"
@@ -7802,6 +7830,14 @@ msgstr "电影片名"
 msgid "Moving checkerboard"
 msgstr "移动棋盘格"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Multicam timeline"
+msgstr "多机位时间线"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Multicam {n}"
+msgstr "多机位 {n}"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Multiplies the sound by a tone: metallic, robotic voices."
 msgstr "将声音与一个音调相乘：金属感、机器人般的嗓音。"
@@ -8703,6 +8739,10 @@ msgstr "别人给你的模板：它会加入你的模板"
 #: crates/rustyveg-app/src/timeline/volume.rs
 msgid "One volume for the whole clip: the one at the cursor"
 msgstr "整个片段使用同一音量：光标处的音量"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Only clips at their normal speed can be aligned"
+msgstr "只能对齐正常速度的剪辑"
 
 #: crates/rustyveg-app/src/listening.rs
 msgid "Only once, from Hugging Face, into {folder}. The sound itself never leaves this computer."
@@ -11214,6 +11254,10 @@ msgstr "请选择一条音频轨道或带音频的视频，以移除其声像"
 msgid "Select an event to trim it with the keyboard"
 msgstr "请选择一个事件，以便用键盘修剪"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Select clips of several recordings, with their sound, to align them"
+msgstr "请选择来自多个录像且带有声音的剪辑来对齐"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select envelope points"
 msgstr "选择包络线点"
@@ -11253,6 +11297,10 @@ msgstr "请选择要移动的事件"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Select the events to trim"
 msgstr "请选择要修剪的事件"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Select the videos and the sounds of the same moment"
+msgstr "请选择同一时刻的视频和声音"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Select the whole group"
@@ -12436,6 +12484,10 @@ msgstr "停止分析（Esc）：片段保持原样"
 msgid "Stop. The download goes on from there next time."
 msgstr "停止。下次从这里继续下载。"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Stopped: nothing was moved"
+msgstr "已停止：没有移动任何内容"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Storm"
 msgstr "暴风雨"
@@ -13356,6 +13408,10 @@ msgstr "声音不跟随画面的速度：正常播放，不再与画面同步"
 msgid "The sound moves from left to right and back."
 msgstr "声音在左右之间来回移动。"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "The sounds could not be compared"
+msgstr "无法比较这些声音"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "The sounds of the media, decoded once and for all: projects open faster and take little memory. {n} GB at most, those unused for the longest are deleted."
 msgstr "媒体的声音只需解码一次：项目打开更快，占用内存更少。最多 {n} GB，最久未使用的会被删除。"
@@ -13553,9 +13609,21 @@ msgstr "热成像"
 msgid "Thermal camera"
 msgstr "热成像相机"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "These clips are already in time with each other"
+msgstr "这些剪辑已经彼此同步"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "These clips are no longer there"
+msgstr "这些剪辑已不存在"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "These clips cannot be laid on the beat: too many overlap"
 msgstr "无法按节拍排列这些片段：重叠过多"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "These clips have no sound in common: nothing was moved"
+msgstr "这些剪辑没有共同的声音：没有移动任何内容"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "These files are already in the project"
@@ -14490,7 +14558,7 @@ msgstr "视频墙"
 msgid "Video wall 4 × 4"
 msgstr "视频墙 4 × 4"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs crates/rveg-engine/src/timelines.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/timelines.rs
 msgid "Video {n}"
 msgstr "视频 {n}"
 
@@ -15118,6 +15186,10 @@ msgstr "已包含在“{name}”中"
 msgid "an envelope must have at least one point"
 msgstr "包络线必须至少有一个点"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "at another speed, left in place: {names}"
+msgstr "速度不同，保持原位：{names}"
+
 #: crates/rustyveg-app/src/playback.rs
 msgid "audio output"
 msgstr "音频输出"
@@ -15133,6 +15205,10 @@ msgstr "音频轨道“{track}”，事件 {event}"
 #: crates/rustyveg-cli/src/main.rs
 msgid "audio: {length} s mixed in {seconds} s, peak {peak} dBFS"
 msgstr "音频：{length} 秒，混音用时 {seconds} 秒，峰值 {peak} dBFS"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "before the start of the timeline: {names}"
+msgstr "早于时间线起点：{names}"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "between two points, only that part of the line moves (Ctrl: all of it); Shift: finer"
@@ -15462,6 +15538,14 @@ msgstr "不是 Rustyveg 项目（格式“{format}”）"
 msgid "not a WAV file (RIFF/WAVE header missing)"
 msgstr "不是 WAV 文件（缺少 RIFF/WAVE 文件头）"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "nothing in common, at the end: {names}"
+msgstr "没有共同之处，放在末尾：{names}"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "nothing in common, left in place: {names}"
+msgstr "没有共同之处，保持原位：{names}"
+
 #: crates/rveg-engine/src/export.rs
 msgid "nothing to encode"
 msgstr "没有可编码的内容"
@@ -15590,6 +15674,11 @@ msgstr "在下方大小内的最佳质量"
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "the clip “{name}”"
 msgstr "片段“{name}”"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "the clock of {n} recording set right"
+msgid_plural "the clocks of {n} recordings set right"
+msgstr[0] "已校正 {n} 个录像的时钟"
 
 #: crates/rveg-engine/src/export.rs crates/rveg-media/src/convert.rs
 msgid "the file could not be written ({error})"
@@ -16003,6 +16092,11 @@ msgstr "{n} MB"
 msgid "{n} clip"
 msgid_plural "{n} clips"
 msgstr[0] "{n} 个剪辑"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "{n} clip aligned by its sound"
+msgid_plural "{n} clips aligned by their sound"
+msgstr[0] "已按声音对齐 {n} 个剪辑"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "{n} clip laid on the beat"
@@ -16590,6 +16684,15 @@ msgstr "“{name}”已在你的模板中"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is open"
 msgstr "已打开“{name}”"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "“{name}” is open, but these recordings have no sound in common: they follow one another"
+msgstr "“{name}”已打开，但这些录像没有共同的声音：它们依次排列"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "“{name}” is open: {n} recording in time"
+msgid_plural "“{name}” is open: {n} recordings in time with each other"
+msgstr[0] "“{name}”已打开：{n} 个录像彼此同步"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is put away: it stays in the project's media"

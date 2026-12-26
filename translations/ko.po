@@ -292,6 +292,10 @@ msgstr "클립만 넣으면 되는 편집본"
 msgid "A new picture on every beat, then a last one that stays"
 msgstr "박자마다 새 화면, 마지막 화면은 그대로"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "A new timeline with a track for each camera, in time with each other: their sounds are compared. A recorder can be one of them"
+msgstr "카메라마다 트랙이 하나씩 있고 서로 동기화된 새 타임라인: 소리를 비교합니다. 녹음기도 포함할 수 있습니다"
+
 #: crates/rveg-video/src/looks.rs
 msgid "A night shot in broad daylight: dark, bluish, low saturation."
 msgstr "대낮에 찍은 밤 장면: 어둡고 푸르스름하며 채도가 낮습니다."
@@ -673,6 +677,14 @@ msgstr "알람 시계"
 #: crates/rveg-audio/src/presets.rs
 msgid "Alien"
 msgstr "외계인"
+
+#: crates/rustyveg-app/src/align_ui.rs crates/rustyveg-app/src/app.rs
+msgid "Align by sound"
+msgstr "소리로 맞추기"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Align the selected clips by their sound: cameras and recorders of the same moment"
+msgstr "선택한 클립을 소리로 맞추기: 같은 순간을 담은 카메라와 녹음기"
 
 #: crates/rveg-video/src/title.rs
 msgid "Alignment"
@@ -1064,7 +1076,7 @@ msgstr "오디오 트랙 {number}"
 msgid "Audio track {number} · {name}"
 msgstr "오디오 트랙 {number} · {name}"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/timelines.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/timelines.rs
 msgid "Audio {n}"
 msgstr "오디오 {n}"
 
@@ -1756,6 +1768,10 @@ msgstr "겹치기"
 msgid "Camera shutter"
 msgstr "카메라 셔터"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Cameras and recorders of the same moment: their sounds are compared, and each clip goes where it belongs. This one stays in place"
+msgstr "같은 순간을 담은 카메라와 녹음기: 소리를 비교해 각 클립을 제자리로 옮깁니다. 이 클립은 움직이지 않습니다"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Can be replaced"
 msgstr "바꿀 수 있게 하기"
@@ -2204,6 +2220,10 @@ msgstr "비디오 이벤트의 “fx” 아이콘이나 트랙 또는 믹서 채
 msgid "Click to fold or unfold"
 msgstr "클릭하여 접기 또는 펼치기"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Click to stop"
+msgstr "클릭하면 중지"
+
 #: crates/rustyveg-app/src/masks.rs
 msgid "Click: a corner · Drag: a curve · First point or Enter: done · Backspace: undo the last point · Esc: cancel"
 msgstr "클릭: 모서리 · 드래그: 곡선 · 첫 포인트 또는 Enter: 완료 · Backspace: 마지막 포인트 취소 · Esc: 취소"
@@ -2558,6 +2578,10 @@ msgstr "보정 전 / 후 비교"
 msgid "Compare with the shaky clip"
 msgstr "흔들리는 클립과 비교"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Comparing the sounds: {percent}%"
+msgstr "소리 비교 중: {percent}%"
+
 #: crates/rveg-video/src/generate.rs
 msgid "Complexity"
 msgstr "복잡도"
@@ -2811,6 +2835,10 @@ msgstr "가로 흐름 (왼쪽으로)"
 #: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Create"
 msgstr "만들기"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Create a multicam timeline"
+msgstr "멀티캠 타임라인 만들기"
 
 #: crates/rveg-video/src/title.rs
 msgid "Credits (upward)"
@@ -7792,6 +7820,14 @@ msgstr "영화 제목"
 msgid "Moving checkerboard"
 msgstr "움직이는 체커보드"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Multicam timeline"
+msgstr "멀티캠 타임라인"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Multicam {n}"
+msgstr "멀티캠 {n}"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Multiplies the sound by a tone: metallic, robotic voices."
 msgstr "소리에 톤을 곱해 금속성·로봇 같은 목소리를 만듭니다."
@@ -8693,6 +8729,10 @@ msgstr "받은 파일: 내 템플릿에 추가됩니다"
 #: crates/rustyveg-app/src/timeline/volume.rs
 msgid "One volume for the whole clip: the one at the cursor"
 msgstr "클립 전체에 하나의 볼륨: 커서 위치의 볼륨"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Only clips at their normal speed can be aligned"
+msgstr "일반 속도의 클립만 맞출 수 있습니다"
 
 #: crates/rustyveg-app/src/listening.rs
 msgid "Only once, from Hugging Face, into {folder}. The sound itself never leaves this computer."
@@ -11204,6 +11244,10 @@ msgstr "팬을 제거할 오디오 트랙이나 오디오가 있는 비디오를
 msgid "Select an event to trim it with the keyboard"
 msgstr "키보드로 트리밍할 이벤트를 선택하세요"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Select clips of several recordings, with their sound, to align them"
+msgstr "맞추려면 여러 녹화의 클립을 소리와 함께 선택하세요"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select envelope points"
 msgstr "엔벨로프 포인트 선택"
@@ -11243,6 +11287,10 @@ msgstr "이동할 이벤트를 선택하세요"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Select the events to trim"
 msgstr "트리밍할 이벤트를 선택하세요"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Select the videos and the sounds of the same moment"
+msgstr "같은 순간의 비디오와 소리를 선택하세요"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Select the whole group"
@@ -12426,6 +12474,10 @@ msgstr "분석 중지 (Esc): 클립은 그대로 유지됩니다"
 msgid "Stop. The download goes on from there next time."
 msgstr "중지. 다음에 여기서부터 이어서 받습니다."
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Stopped: nothing was moved"
+msgstr "중지됨: 아무것도 옮기지 않았습니다"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Storm"
 msgstr "폭풍우"
@@ -13346,6 +13398,10 @@ msgstr "소리가 화면의 속도를 따르지 않습니다. 보통으로 재�
 msgid "The sound moves from left to right and back."
 msgstr "소리가 왼쪽에서 오른쪽으로 오갑니다."
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "The sounds could not be compared"
+msgstr "소리를 비교할 수 없었습니다"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "The sounds of the media, decoded once and for all: projects open faster and take little memory. {n} GB at most, those unused for the longest are deleted."
 msgstr "미디어의 소리를 한 번만 디코딩해 보관합니다: 프로젝트가 더 빨리 열리고 메모리를 적게 씁니다. 최대 {n}GB이며 가장 오래 사용하지 않은 것부터 삭제됩니다."
@@ -13543,9 +13599,21 @@ msgstr "열화상"
 msgid "Thermal camera"
 msgstr "열화상 카메라"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "These clips are already in time with each other"
+msgstr "이 클립들은 이미 서로 맞춰져 있습니다"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "These clips are no longer there"
+msgstr "이 클립들은 더 이상 없습니다"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "These clips cannot be laid on the beat: too many overlap"
 msgstr "이 클립들은 비트에 맞춰 배치할 수 없습니다: 겹치는 클립이 너무 많습니다"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "These clips have no sound in common: nothing was moved"
+msgstr "이 클립들에는 공통된 소리가 없습니다: 아무것도 옮기지 않았습니다"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "These files are already in the project"
@@ -14480,7 +14548,7 @@ msgstr "비디오 월"
 msgid "Video wall 4 × 4"
 msgstr "비디오 월 4 × 4"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs crates/rveg-engine/src/timelines.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/timelines.rs
 msgid "Video {n}"
 msgstr "비디오 {n}"
 
@@ -15108,6 +15176,10 @@ msgstr "“{name}”에 이미 있음"
 msgid "an envelope must have at least one point"
 msgstr "엔벨로프에는 포인트가 하나 이상 있어야 합니다"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "at another speed, left in place: {names}"
+msgstr "속도가 달라 그대로 둠: {names}"
+
 #: crates/rustyveg-app/src/playback.rs
 msgid "audio output"
 msgstr "오디오 출력"
@@ -15123,6 +15195,10 @@ msgstr "오디오 트랙 “{track}”, 이벤트 {event}"
 #: crates/rustyveg-cli/src/main.rs
 msgid "audio: {length} s mixed in {seconds} s, peak {peak} dBFS"
 msgstr "오디오: {length}초를 {seconds}초 만에 믹싱, 피크 {peak} dBFS"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "before the start of the timeline: {names}"
+msgstr "타임라인 시작보다 앞: {names}"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "between two points, only that part of the line moves (Ctrl: all of it); Shift: finer"
@@ -15452,6 +15528,14 @@ msgstr "Rustyveg 프로젝트가 아닙니다 (형식 “{format}”)"
 msgid "not a WAV file (RIFF/WAVE header missing)"
 msgstr "WAV 파일이 아닙니다 (RIFF/WAVE 헤더 없음)"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "nothing in common, at the end: {names}"
+msgstr "공통점이 없어 끝에 둠: {names}"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "nothing in common, left in place: {names}"
+msgstr "공통점이 없어 그대로 둠: {names}"
+
 #: crates/rveg-engine/src/export.rs
 msgid "nothing to encode"
 msgstr "인코딩할 것이 없습니다"
@@ -15580,6 +15664,11 @@ msgstr "아래 크기에 들어가는 최상"
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "the clip “{name}”"
 msgstr "클립 “{name}”"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "the clock of {n} recording set right"
+msgid_plural "the clocks of {n} recordings set right"
+msgstr[0] "녹화 {n}개의 시계를 보정함"
 
 #: crates/rveg-engine/src/export.rs crates/rveg-media/src/convert.rs
 msgid "the file could not be written ({error})"
@@ -15993,6 +16082,11 @@ msgstr "{n}MB"
 msgid "{n} clip"
 msgid_plural "{n} clips"
 msgstr[0] "클립 {n}개"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "{n} clip aligned by its sound"
+msgid_plural "{n} clips aligned by their sound"
+msgstr[0] "클립 {n}개를 소리로 맞춤"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "{n} clip laid on the beat"
@@ -16580,6 +16674,15 @@ msgstr "“{name}”이(가) 내 템플릿에 있습니다"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is open"
 msgstr "“{name}”을(를) 열었습니다"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "“{name}” is open, but these recordings have no sound in common: they follow one another"
+msgstr "“{name}”을(를) 열었지만 이 녹화들에는 공통된 소리가 없어 차례로 놓았습니다"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "“{name}” is open: {n} recording in time"
+msgid_plural "“{name}” is open: {n} recordings in time with each other"
+msgstr[0] "“{name}”을(를) 열었습니다: 녹화 {n}개가 서로 맞춰졌습니다"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is put away: it stays in the project's media"

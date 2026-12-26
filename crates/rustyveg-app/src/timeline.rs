@@ -1901,7 +1901,7 @@ impl Timeline {
                             .filter(|_| self.show_buttons)
                             .map(|icons| icons_shown(painter, icons, lit, x0.max(clip.left()), name, zone_of(e.id).is_some()));
                         let mut more = Vec::new();
-                        if (e.playback_rate - 1.0).abs() > 1e-6 {
+                        if (e.playback_rate - 1.0).abs() > rveg_engine::CLOCK {
                             more.push(format!("×{:.2}", e.playback_rate));
                         }
                         if e.velocity.is_some() {
@@ -2039,7 +2039,7 @@ impl Timeline {
                             .filter(|_| self.show_buttons)
                             .and_then(|[_, _, fx]| icons_shown(painter, [fx], [!e.fx.is_empty()], x0.max(clip.left()), name, zone_of(e.id).is_some())[0]);
                         let mut more = Vec::new();
-                        if (e.playback_rate - 1.0).abs() > 1e-6 {
+                        if (e.playback_rate - 1.0).abs() > rveg_engine::CLOCK {
                             more.push(format!("×{:.2}", e.playback_rate));
                         }
                         if e.velocity.is_some() {

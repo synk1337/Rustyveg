@@ -248,7 +248,7 @@ pub struct Robot {
 
 const TEXTS: [&str; 16] = ["1", "0", "-1", "12.5", "1e9", "99999999999999999999", "abc", "", "00:00:05;00", "50%", "Été 🎬 你好 مرحبا", "a/b", "1/0", " ", "0.0000001", "The quick brown fox jumps over the lazy dog"];
 
-const KEYS: [Key; 27] = [Key::N, Key::PageUp, Key::PageDown, Key::Space, Key::S, Key::Delete, Key::Escape, Key::Enter, Key::Tab, Key::ArrowLeft, Key::ArrowRight, Key::ArrowUp, Key::ArrowDown, Key::Home, Key::End, Key::T, Key::M, Key::B, Key::J, Key::K, Key::L, Key::I, Key::O, Key::G, Key::Z, Key::D, Key::Backspace];
+const KEYS: [Key; 28] = [Key::A, Key::N, Key::PageUp, Key::PageDown, Key::Space, Key::S, Key::Delete, Key::Escape, Key::Enter, Key::Tab, Key::ArrowLeft, Key::ArrowRight, Key::ArrowUp, Key::ArrowDown, Key::Home, Key::End, Key::T, Key::M, Key::B, Key::J, Key::K, Key::L, Key::I, Key::O, Key::G, Key::Z, Key::D, Key::Backspace];
 
 impl Robot {
     pub fn new() -> Option<Robot> {

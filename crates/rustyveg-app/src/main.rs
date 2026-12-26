@@ -7,6 +7,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod align_ui;
 mod app;
 mod audio_library;
 mod autosave;

@@ -212,7 +212,8 @@ impl AudioRenderer {
                 let local = t / per_second;
                 (offset + rate * speeds.as_ref().map_or(local, |v| v.source_offset(Time::from_seconds(local)))) * per_second
             };
-            let like_tape = event.pitch == Pitch::Tape && !event.at_own_speed();
+            // The speed of another clock is no reason to work on the pitch: nobody hears it move.
+            let like_tape = !event.at_own_speed() && (event.pitch == Pitch::Tape || event.at_clock_speed());
             if self.scrub || (like_tape && shift.is_none()) {
                 tape(&*src, map, from - ev_start, &mut self.event_buf);
             } else {

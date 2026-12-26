@@ -303,6 +303,10 @@ msgstr "Eine Montage, die auf Ihre Clips wartet"
 msgid "A new picture on every beat, then a last one that stays"
 msgstr "Ein neues Bild auf jeden Schlag, dann ein letztes, das bleibt"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "A new timeline with a track for each camera, in time with each other: their sounds are compared. A recorder can be one of them"
+msgstr "Eine neue Timeline mit einer Spur für jede Kamera, zueinander synchron: Ihre Töne werden verglichen. Ein Audiorekorder kann dabei sein"
+
 #: crates/rveg-video/src/looks.rs
 msgid "A night shot in broad daylight: dark, bluish, low saturation."
 msgstr "Eine Nachtszene am helllichten Tag: dunkel, bläulich, wenig gesättigt."
@@ -686,6 +690,14 @@ msgstr "Wecker"
 #: crates/rveg-audio/src/presets.rs
 msgid "Alien"
 msgstr "Außerirdischer"
+
+#: crates/rustyveg-app/src/align_ui.rs crates/rustyveg-app/src/app.rs
+msgid "Align by sound"
+msgstr "Nach Ton ausrichten"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Align the selected clips by their sound: cameras and recorders of the same moment"
+msgstr "Die ausgewählten Clips nach ihrem Ton ausrichten: Kameras und Audiorekorder desselben Moments"
 
 #: crates/rveg-video/src/title.rs
 msgid "Alignment"
@@ -1079,7 +1091,7 @@ msgstr "Audiospur {number}"
 msgid "Audio track {number} · {name}"
 msgstr "Audiospur {number} · {name}"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/timelines.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/timelines.rs
 msgid "Audio {n}"
 msgstr "Audio {n}"
 
@@ -1771,6 +1783,10 @@ msgstr "Kamera darüber"
 msgid "Camera shutter"
 msgstr "Kameraverschluss"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Cameras and recorders of the same moment: their sounds are compared, and each clip goes where it belongs. This one stays in place"
+msgstr "Kameras und Audiorekorder desselben Moments: Ihre Töne werden verglichen, und jeder Clip kommt an seinen Platz. Dieser bleibt, wo er ist"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Can be replaced"
 msgstr "Kann ersetzt werden"
@@ -2219,6 +2235,10 @@ msgstr "Auf das „fx“-Symbol eines Video-Events oder die FX-Schaltfläche ein
 msgid "Click to fold or unfold"
 msgstr "Klicken zum Ein- oder Ausklappen"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Click to stop"
+msgstr "Zum Anhalten klicken"
+
 #: crates/rustyveg-app/src/masks.rs
 msgid "Click: a corner · Drag: a curve · First point or Enter: done · Backspace: undo the last point · Esc: cancel"
 msgstr "Klick: eine Ecke · Ziehen: eine Kurve · Erster Punkt oder Eingabe: fertig · Rücktaste: letzten Punkt entfernen · Esc: abbrechen"
@@ -2575,6 +2595,10 @@ msgstr "Vorher/Nachher vergleichen"
 msgid "Compare with the shaky clip"
 msgstr "Mit dem verwackelten Clip vergleichen"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Comparing the sounds: {percent}%"
+msgstr "Töne werden verglichen: {percent} %"
+
 #: crates/rveg-video/src/generate.rs
 msgid "Complexity"
 msgstr "Komplexität"
@@ -2830,6 +2854,10 @@ msgstr "Laufschrift (nach links)"
 #: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Create"
 msgstr "Erstellen"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Create a multicam timeline"
+msgstr "Multicam-Timeline erstellen"
 
 #: crates/rveg-video/src/title.rs
 msgid "Credits (upward)"
@@ -7827,6 +7855,14 @@ msgstr "Filmtitel"
 msgid "Moving checkerboard"
 msgstr "Bewegtes Schachbrett"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Multicam timeline"
+msgstr "Multicam-Timeline"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Multicam {n}"
+msgstr "Multicam {n}"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Multiplies the sound by a tone: metallic, robotic voices."
 msgstr "Multipliziert den Klang mit einem Ton: metallische, roboterhafte Stimmen."
@@ -8734,6 +8770,10 @@ msgstr "Eine, die Sie bekommen haben: Sie kommt zu Ihren"
 #: crates/rustyveg-app/src/timeline/volume.rs
 msgid "One volume for the whole clip: the one at the cursor"
 msgstr "Eine Lautstärke für den ganzen Clip: die am Cursor"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Only clips at their normal speed can be aligned"
+msgstr "Nur Clips mit normaler Geschwindigkeit können ausgerichtet werden"
 
 #: crates/rustyveg-app/src/listening.rs
 msgid "Only once, from Hugging Face, into {folder}. The sound itself never leaves this computer."
@@ -11255,6 +11295,10 @@ msgstr "Audiospur oder ein Video mit Ton auswählen, um sein Pan zu entfernen"
 msgid "Select an event to trim it with the keyboard"
 msgstr "Event auswählen, um es per Tastatur zu trimmen"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Select clips of several recordings, with their sound, to align them"
+msgstr "Wählen Sie Clips aus mehreren Aufnahmen mit ihrem Ton, um sie auszurichten"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select envelope points"
 msgstr "Hüllkurvenpunkte auswählen"
@@ -11294,6 +11338,10 @@ msgstr "Zu verschiebende Events auswählen"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Select the events to trim"
 msgstr "Zu trimmende Events auswählen"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Select the videos and the sounds of the same moment"
+msgstr "Wählen Sie die Videos und Töne desselben Moments"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Select the whole group"
@@ -12479,6 +12527,10 @@ msgstr "Analyse stoppen (Esc): Der Clip bleibt, wie er war"
 msgid "Stop. The download goes on from there next time."
 msgstr "Anhalten. Der Download geht beim nächsten Mal dort weiter."
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "Stopped: nothing was moved"
+msgstr "Angehalten: Nichts wurde verschoben"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Storm"
 msgstr "Gewitter"
@@ -13399,6 +13451,10 @@ msgstr "Der Ton übernimmt nicht die Geschwindigkeit seines Bildes: Er läuft no
 msgid "The sound moves from left to right and back."
 msgstr "Der Klang wandert von links nach rechts und zurück."
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "The sounds could not be compared"
+msgstr "Die Töne konnten nicht verglichen werden"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "The sounds of the media, decoded once and for all: projects open faster and take little memory. {n} GB at most, those unused for the longest are deleted."
 msgstr "Die Töne der Medien, ein für alle Mal dekodiert: Projekte öffnen schneller und brauchen wenig Speicher. Höchstens {n} GB, die am längsten unbenutzten werden gelöscht."
@@ -13597,9 +13653,21 @@ msgstr "Wärmebild"
 msgid "Thermal camera"
 msgstr "Wärmebildkamera"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "These clips are already in time with each other"
+msgstr "Diese Clips sind bereits zueinander synchron"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "These clips are no longer there"
+msgstr "Diese Clips sind nicht mehr da"
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "These clips cannot be laid on the beat: too many overlap"
 msgstr "Diese Clips lassen sich nicht auf den Beat legen: zu viele überlappen sich"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "These clips have no sound in common: nothing was moved"
+msgstr "Diese Clips haben keinen gemeinsamen Ton: Nichts wurde verschoben"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "These files are already in the project"
@@ -14535,7 +14603,7 @@ msgstr "Videowand"
 msgid "Video wall 4 × 4"
 msgstr "Videowand 4 × 4"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs crates/rveg-engine/src/timelines.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/timelines.rs
 msgid "Video {n}"
 msgstr "Video {n}"
 
@@ -15163,6 +15231,10 @@ msgstr "schon in „{name}“"
 msgid "an envelope must have at least one point"
 msgstr "eine Hüllkurve muss mindestens einen Punkt haben"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "at another speed, left in place: {names}"
+msgstr "mit anderer Geschwindigkeit, nicht verschoben: {names}"
+
 #: crates/rustyveg-app/src/playback.rs
 msgid "audio output"
 msgstr "Audioausgabe"
@@ -15178,6 +15250,10 @@ msgstr "Audiospur „{track}“, Event {event}"
 #: crates/rustyveg-cli/src/main.rs
 msgid "audio: {length} s mixed in {seconds} s, peak {peak} dBFS"
 msgstr "Audio: {length} s gemischt in {seconds} s, Spitze {peak} dBFS"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "before the start of the timeline: {names}"
+msgstr "vor dem Anfang der Timeline: {names}"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "between two points, only that part of the line moves (Ctrl: all of it); Shift: finer"
@@ -15507,6 +15583,14 @@ msgstr "kein Rustyveg-Projekt (Format „{format}“)"
 msgid "not a WAV file (RIFF/WAVE header missing)"
 msgstr "keine WAV-Datei (RIFF/WAVE-Header fehlt)"
 
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "nothing in common, at the end: {names}"
+msgstr "nichts gemeinsam, am Ende: {names}"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "nothing in common, left in place: {names}"
+msgstr "nichts gemeinsam, nicht verschoben: {names}"
+
 #: crates/rveg-engine/src/export.rs
 msgid "nothing to encode"
 msgstr "nichts zu kodieren"
@@ -15636,6 +15720,12 @@ msgstr "die beste, die in die Größe unten passt"
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "the clip “{name}”"
 msgstr "Clip „{name}“"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "the clock of {n} recording set right"
+msgid_plural "the clocks of {n} recordings set right"
+msgstr[0] "Uhr von {n} Aufnahme korrigiert"
+msgstr[1] "Uhren von {n} Aufnahmen korrigiert"
 
 #: crates/rveg-engine/src/export.rs crates/rveg-media/src/convert.rs
 msgid "the file could not be written ({error})"
@@ -16058,6 +16148,12 @@ msgid "{n} clip"
 msgid_plural "{n} clips"
 msgstr[0] "{n} Clip"
 msgstr[1] "{n} Clips"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "{n} clip aligned by its sound"
+msgid_plural "{n} clips aligned by their sound"
+msgstr[0] "{n} Clip nach seinem Ton ausgerichtet"
+msgstr[1] "{n} Clips nach ihrem Ton ausgerichtet"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "{n} clip laid on the beat"
@@ -16716,6 +16812,16 @@ msgstr "„{name}“ ist in Ihren Vorlagen"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is open"
 msgstr "„{name}“ ist geöffnet"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "“{name}” is open, but these recordings have no sound in common: they follow one another"
+msgstr "„{name}“ ist geöffnet, aber diese Aufnahmen haben keinen gemeinsamen Ton: Sie folgen aufeinander"
+
+#: crates/rustyveg-app/src/align_ui.rs
+msgid "“{name}” is open: {n} recording in time"
+msgid_plural "“{name}” is open: {n} recordings in time with each other"
+msgstr[0] "„{name}“ ist geöffnet: {n} Aufnahme synchron"
+msgstr[1] "„{name}“ ist geöffnet: {n} Aufnahmen zueinander synchron"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "“{name}” is put away: it stays in the project's media"

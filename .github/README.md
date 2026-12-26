@@ -226,7 +226,7 @@ The order can change with what you report. A crash always comes before a new fea
 #### 0.10 · Long projects
 - [x] Open Flare: lens flares to choose from, take apart and make your own (0.9.1)
 - [x] Several timelines, and timelines inside timelines (0.9.1)
-- [ ] Multicam, with cameras aligned by their sound
+- [ ] Multicam: cameras aligned by their sound (done, in the next version), then switching between them live
 - [ ] XML and EDL exchange with other editors
 - [ ] Shortcut profiles for people coming from other editors
 - [ ] Track folders, takes, timeline search, and a project gathered in one folder

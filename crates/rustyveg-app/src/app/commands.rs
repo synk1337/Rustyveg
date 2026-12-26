@@ -540,6 +540,10 @@ impl App {
                 let ids = self.st.selection.clone();
                 crate::timelines_ui::nest(&mut self.st, &ids);
             }
+            Cmd::AlignSounds => {
+                let ids = self.st.selection.clone();
+                crate::align_ui::align(&mut self.st, &ids, None);
+            }
             Cmd::PrevTimeline | Cmd::NextTimeline => crate::timelines_ui::next(&mut self.st, cmd == Cmd::NextTimeline),
             Cmd::Mute => self.toggle_track_flag(false, false),
             Cmd::MuteOnly => self.toggle_track_flag(false, true),
