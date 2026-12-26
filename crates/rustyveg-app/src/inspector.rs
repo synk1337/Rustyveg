@@ -14,6 +14,7 @@ use rveg_engine::transitions::{Overlap, overlap_of};
 use rveg_engine::{Fade, MediaSource, MotionBlur, Pitch, ProgressKey, Registry, Resample, VideoEvent, progress_at};
 use eframe::egui::{self, Color32, RichText};
 
+use rveg_video::flare;
 use rveg_video::transition::{CROSSFADE_ID, PRESETS};
 
 use crate::app::{FxTarget, State, fps_label};
@@ -138,14 +139,37 @@ struct Eyedropper<'a> {
 
 /// [`params_ui`], then the settings `extra` that every plug-in of its kind has (the mix of a video
 /// effect). `rate`: `None` for settings that cannot be animated.
-fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: Option<FrameRate>, mut dropper: Option<Eyedropper>) -> bool {
-    let sections = rveg_video::fx::sections(info.id);
+fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: Option<FrameRate>, dropper: Option<Eyedropper>) -> bool {
+    sections_ui(ui, (info.id, info.params), rveg_video::fx::sections(info.id), extra, values, t, rate, dropper)
+}
+
+/// The settings of an element of an Open Flare.
+pub(crate) fn element_ui(ui: &mut egui::Ui, e: &mut rveg_video::flare::Element, t: Time, rate: FrameRate) -> bool {
+    sections_ui(ui, (flare::ELEMENT, e.kind.specs()), flare::ELEMENT_SECTIONS, &[], &mut e.values, t, Some(rate), None)
+}
+
+/// The settings of effect `index` of the video chain `target`, and what its points go with.
+pub(crate) fn effect_ui(ui: &mut egui::Ui, st: &mut State, target: FxTarget, index: usize) -> bool {
+    let (t, rate) = (crate::color_ui::local_time(st, target), st.doc.project.settings.frame_rate);
+    let Some(fx) = crate::fx_library::chain_of_mut(&mut st.doc.project, target).and_then(|c| c.get_mut(index)) else { return false };
+    let Some(info) = st.rt.registry.info(&fx.plugin) else { return false };
+    let dropper = Eyedropper { pick: &mut st.pick, target, index };
+    let mut changed = params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, Some(rate), Some(dropper));
+    if let Some(host) = crate::crosses::host(target) {
+        changed |= crate::crosses::points_ui(ui, &mut st.crosses, host, index, info, fx);
+    }
+    changed
+}
+
+/// The settings `specs` of what `id` names, by section.
+#[allow(clippy::too_many_arguments)]
+fn sections_ui(ui: &mut egui::Ui, (id, specs): (&'static str, &'static [rveg_core::ParamSpec]), sections: &'static [(&'static str, &'static str)], extra: &[rveg_core::ParamSpec], values: &mut ParamValues, t: Time, rate: Option<FrameRate>, mut dropper: Option<Eyedropper>) -> bool {
     // The settings, then those of each section, then those every plug-in has.
-    let starts: Vec<usize> = sections.iter().filter_map(|(first, _)| info.params.iter().position(|s| s.id == *first)).collect();
-    let mut parts: Vec<(Option<&'static str>, Vec<&rveg_core::ParamSpec>)> = vec![(None, info.params[..starts.iter().copied().min().unwrap_or(info.params.len())].iter().collect())];
+    let starts: Vec<usize> = sections.iter().filter_map(|(first, _)| specs.iter().position(|s| s.id == *first)).collect();
+    let mut parts: Vec<(Option<&'static str>, Vec<&rveg_core::ParamSpec>)> = vec![(None, specs[..starts.iter().copied().min().unwrap_or(specs.len())].iter().collect())];
     for (&start, (_, heading)) in starts.iter().zip(sections) {
-        let end = starts.iter().copied().filter(|&i| i > start).min().unwrap_or(info.params.len());
-        parts.push((Some(*heading), info.params[start..end].iter().collect()));
+        let end = starts.iter().copied().filter(|&i| i > start).min().unwrap_or(specs.len());
+        parts.push((Some(*heading), specs[start..end].iter().collect()));
     }
     let last = if sections.is_empty() { &mut parts[0].1 } else {
         parts.push((None, Vec::new()));
@@ -156,10 +180,10 @@ fn params_ui_with(ui: &mut egui::Ui, info: &PluginInfo, extra: &[rveg_core::Para
     for (k, (heading, specs)) in parts.into_iter().enumerate() {
         // A section is open while one of its settings is changed, until folded.
         let used = specs.iter().any(|s| values.get(s.id).is_some_and(|v| *v != s.default_value()));
-        if specs.is_empty() || heading.is_some_and(|h| !theme::subfold(ui, (info.id, h), i18n::tr(h), used)) {
+        if specs.is_empty() || heading.is_some_and(|h| !theme::subfold(ui, (id, h), i18n::tr(h), used)) {
             continue;
         }
-        changed |= specs_ui(ui, (info.id, k), &specs, values, t, rate, &mut dropper);
+        changed |= specs_ui(ui, (id, k), &specs, values, t, rate, &mut dropper);
     }
     changed
 }
@@ -268,6 +292,8 @@ struct ChainTools<'a> {
     /// The shape being drawn in the preview.
     drawing: &'a mut Option<crate::masks::Drawing>,
     crosses: &'a mut crate::crosses::Crosses,
+    /// The flare of the chain to open in its own panel.
+    flare: &'a mut Option<usize>,
     /// What the preview shows of the picture.
     seen: crate::window_overlay::Seen,
     /// A clip's chain: its start, and where its effects reach the framed picture.
@@ -286,7 +312,7 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
     let video = matches!(kind, ChainKind::Video);
     let mut changed = false;
     let infos: Vec<&'static PluginInfo> = match kind {
-        ChainKind::Video => registry.video_fx.iter().map(|f| f.info()).collect(),
+        ChainKind::Video => registry.video_fx.iter().map(|f| f.info()).filter(|i| !rveg_video::fx::retired(i.id)).collect(),
         ChainKind::Audio => registry.audio_fx.iter().map(|f| f.info()).collect(),
     };
     let mut action: Option<(usize, i32)> = None; // (index, -1 up / +1 down / 0 delete)
@@ -348,6 +374,19 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                 if owned {
                     changed |= mask_ui(ui, &mut tools, fx, i, t, rate, true);
                 }
+                if video && fx.plugin == flare::ID {
+                    if theme::main_button(ui, true, &icons::with(icons::FLARE, tr!("Edit in Open Flare"))).on_hover_text(tr!("Its library, its elements one by one, and all their settings")).clicked() {
+                        *tools.flare = Some(i);
+                    }
+                    ui.add_space(3.0);
+                } else if video && fx.plugin == flare::FORMER && ui.button(icons::with(icons::FLARE, tr!("Turn into an Open Flare"))).on_hover_text(tr!("The new flares: many kinds, and elements to change one by one. Its light, its brightness and its color are kept")).clicked() {
+                    fx.plugin = flare::ID.to_owned();
+                    fx.params = flare::from_former(&fx.params);
+                    *tools.flare = Some(i);
+                    changed = true;
+                }
+                // Its settings are now those of another effect.
+                let info = registry.info(&fx.plugin).unwrap_or(info);
                 if video {
                     let dropper = Eyedropper { pick: &mut *tools.pick, target: tools.target, index: i };
                     changed |= params_ui_with(ui, info, &[rveg_video::fx::MIX], &mut fx.params, t, Some(rate), Some(dropper));
@@ -394,7 +433,12 @@ fn fx_chain(ui: &mut egui::Ui, registry: &Registry, chain: &mut Vec<PluginRef>, 
                 ui.menu_button(i18n::tr(category), |ui| {
                     for info in infos.iter().copied().filter(|i| i.category == category) {
                         if ui.button(i18n::tr(info.name)).clicked() {
-                            chain.push(PluginRef::with_defaults(info));
+                            if info.id == flare::ID {
+                                chain.push(rveg_video::fx::ready_plugin(info));
+                                *tools.flare = Some(chain.len() - 1);
+                            } else {
+                                chain.push(PluginRef::with_defaults(info));
+                            }
                             // A chroma key starts with its eyedropper, so do the color to keep or to change.
                             if let Some((pick, text)) = crate::fx_library::key_pick(tools.target, chain, chain.len() - 1, i18n::tr(info.name))
                             {
@@ -1843,8 +1887,10 @@ fn fx_settings(ui: &mut egui::Ui, st: &mut State, target: FxTarget) {
         ChainKind::Video => (Library::Video(&mut st.fx_library), &mut st.fx_clipboard),
         ChainKind::Audio => (Library::Audio(&mut st.audio_library), &mut st.audio_fx_clipboard),
     };
+    let mut flare = None;
     let tools = ChainTools {
         library,
+        flare: &mut flare,
         clipboard,
         status: &mut st.status,
         pick: &mut st.pick,
@@ -1860,6 +1906,9 @@ fn fx_settings(ui: &mut egui::Ui, st: &mut State, target: FxTarget) {
     let still = chain.iter().any(|f| f.params.values().any(|v| matches!(v, ParamValue::Float(_)))) && !chain.iter().any(crate::fx_keys::is_animated);
     if changed {
         st.live(n_("Effects"));
+    }
+    if let Some(index) = flare {
+        crate::flare_ui::open(st, target, index);
     }
     if still {
         ui.add_space(4.0);

@@ -26,6 +26,7 @@ use rveg_engine::attaching::Thing;
 use rveg_engine::edit::{self, Kind};
 use rveg_engine::{Id, MediaSource, Project, Quality, Runtime, VideoEvent};
 use rveg_video::animate::{Motion, is_animation};
+use rveg_video::flare;
 use rveg_video::fx::{FX_PRESETS, FxContext, STYLES, VideoFx};
 use rveg_video::{Frame, Rgba};
 
@@ -59,6 +60,8 @@ struct Entry {
     /// Names of the effects it is made of (presets), to be found by them.
     bases: Vec<&'static str>,
     chain: Vec<PluginRef>,
+    /// Shown only by the search: a flare of the Open Flare panel.
+    aside: bool,
 }
 
 struct Job {
@@ -730,7 +733,7 @@ fn animates(chain: &[PluginRef]) -> bool {
 }
 
 /// The chain a library target names in the Effects panel (a single clip, a track, the output).
-fn panel_target(target: &Target) -> Option<FxTarget> {
+pub(crate) fn panel_target(target: &Target) -> Option<FxTarget> {
     match target {
         Target::Clips(ids) if ids.len() == 1 => Some(FxTarget::Event(ids[0])),
         Target::Clips(_) => None,
@@ -824,6 +827,14 @@ pub fn apply(st: &mut State, target: &Target, pick: &Pick) {
         st.fx_mask = Some((t, before + index, 0));
         st.status = tr!("“{name}” added: place its window in the preview (drag it, its handles resize it)", name = name);
     }
+    // A flare has its own panel.
+    if let ([r], Some(t)) = (&chain[..], panel_target(target))
+        && r.plugin == flare::ID
+        && let Some(index) = chain_of(st, t).map(|(c, _)| c.len() - 1)
+    {
+        crate::flare_ui::open(st, t, index);
+        return;
+    }
     st.show_tab(Tab::Fx);
 }
 
@@ -857,19 +868,25 @@ fn entries(st: &State) -> Vec<Entry> {
     let mut out = Vec::new();
     for fx in &registry.video_fx {
         let info = fx.info();
+        if rveg_video::fx::retired(info.id) {
+            continue;
+        }
         // Its own English name among its bases: it is found by it too, as the presets are.
-        out.push(Entry { key: info.id.to_owned(), name: tr(info.name).to_owned(), category: Some(info.category), bases: vec![info.name], chain: vec![rveg_video::fx::ready_plugin(info)] });
+        out.push(Entry { key: info.id.to_owned(), name: tr(info.name).to_owned(), category: Some(info.category), bases: vec![info.name], chain: vec![rveg_video::fx::ready_plugin(info)], aside: false });
+        if info.id == flare::ID {
+            out.extend(flare::LOOKS.iter().map(|l| Entry { key: l.id.to_owned(), name: tr(l.name).to_owned(), category: Some(info.category), bases: vec![info.name, l.name], chain: vec![l.plugin()], aside: true }));
+        }
         for preset in FX_PRESETS.iter().filter(|p| p.chain.len() == 1 && p.chain[0].0 == info.id) {
-            out.push(Entry { key: preset.id.to_owned(), name: tr(preset.name).to_owned(), category: Some(info.category), bases: vec![info.name], chain: preset.plugins() });
+            out.push(Entry { key: preset.id.to_owned(), name: tr(preset.name).to_owned(), category: Some(info.category), bases: vec![info.name], chain: preset.plugins(), aside: false });
         }
     }
     for preset in FX_PRESETS.iter().filter(|p| p.chain.len() > 1) {
         let bases = preset.chain.iter().filter_map(|(id, _)| name_of(id)).collect();
-        out.push(Entry { key: preset.id.to_owned(), name: tr(preset.name).to_owned(), category: Some(STYLES), bases, chain: preset.plugins() });
+        out.push(Entry { key: preset.id.to_owned(), name: tr(preset.name).to_owned(), category: Some(STYLES), bases, chain: preset.plugins(), aside: false });
     }
     for preset in st.fx_library.shelf.presets() {
         let bases = preset.chain.iter().filter_map(|r| name_of(&r.plugin)).collect();
-        out.push(Entry { key: preset.key(), name: preset.name.clone(), category: None, bases, chain: preset.chain.clone() });
+        out.push(Entry { key: preset.key(), name: preset.name.clone(), category: None, bases, chain: preset.chain.clone(), aside: false });
     }
     out
 }
@@ -985,7 +1002,7 @@ fn tiles(ui: &mut egui::Ui, st: &mut State, target: Target, now: f64) {
             }
         }
         for c in categories {
-            let items: Vec<&Entry> = all.iter().filter(|e| e.category == Some(c)).collect();
+            let items: Vec<&Entry> = all.iter().filter(|e| e.category == Some(c) && !e.aside).collect();
             if theme::fold(ui, ("effects", c), tr(c), Some(&items.len().to_string()), true) {
                 grid(ui, &items, lib);
             }
@@ -1220,8 +1237,12 @@ pub fn generate_key(st: &mut State, key: &str) {
     }
 }
 
-/// Whether `pick` starts with an effect that draws a picture of its own (a gradient, a grid…).
+/// Whether `pick` starts with an effect that draws a picture of its own (a gradient, a grid…) or
+/// with a flare, whose light goes over all there is beneath.
 pub fn generates(st: &State, pick: &Pick) -> bool {
+    if pick.chain.first().is_some_and(|f| f.plugin == flare::ID) {
+        return true;
+    }
     pick.chain.first().and_then(|f| st.rt.registry.video_fx(&f.plugin)).is_some_and(|fx| fx.generates())
 }
 
@@ -1229,11 +1250,14 @@ pub fn generates(st: &State, pick: &Pick) -> bool {
 /// `track` at `at`: a clip of its own there, a transparent generated media drawn on by its effects
 /// (as long as the gap allows, at most the length of a still). What the first of them would draw
 /// inside the picture, which has none, is drawn in its place (after it, inside is inside what it
-/// drew: the letters of a title).
+/// drew: the letters of a title). A flare goes on an adjustment clip: it lights the tracks beneath.
 pub fn generated_clip(st: &mut State, pick: &Pick, track: usize, at: Time) {
     let Some(solid) = st.rt.registry.video_generator("rveg.gen.solid").map(|g| g.info()) else { return };
     let mut generator = PluginRef::with_defaults(solid);
     generator.params.insert("color".to_owned(), ParamValue::Color([0.0; 4]));
+    if pick.chain.first().is_some_and(|f| f.plugin == flare::ID) {
+        generator = PluginRef::new(rveg_video::generator::ADJUSTMENT_ID, Default::default());
+    }
     let mut chain = pick.chain.clone();
     if let Some(f) = chain.iter_mut().find(|f| st.rt.registry.video_fx(&f.plugin).is_some_and(|fx| fx.generates()))
         && matches!(f.params.get("draw"), Some(ParamValue::Choice(3)))
@@ -1265,6 +1289,10 @@ pub fn generated_clip(st: &mut State, pick: &Pick, track: usize, at: Time) {
 /// Over the preview `img`, while a tile is auditioned: its name, and where it would go.
 pub fn audition_overlay(ui: &mut egui::Ui, st: &State, img: Rect) {
     let frame = crate::windows::frame(ui.ctx());
+    if let Some((_, tried)) = crate::flare_ui::tried(st, frame) {
+        theme::caption(ui, img, &tr!("Preview of “{name}” · click it to put it there", name = tried.name), theme::MARK);
+        return;
+    }
     let Some((_, _, pick)) = audition(st, frame) else { return };
     theme::caption(ui, img, &tr!("Preview of “{name}” · double-click the tile to apply it", name = pick.name), theme::MARK);
 }
@@ -1310,8 +1338,9 @@ pub(crate) fn chain_of_mut(p: &mut Project, target: FxTarget) -> Option<&mut Vec
 /// The points of an effect that the preview shows: its settings (x, y, in % of the frame from its
 /// middle) and what they are. The four corners, in this order, go around a corner pin; a
 /// gradient goes from its start to its end.
-const POINTS: [(&str, &str, &str); 8] = [
+const POINTS: [(&str, &str, &str); 9] = [
     ("center_x", "center_y", n_("Center")),
+    ("lens_x", "lens_y", n_("Lens center")),
     ("position_x", "position_y", n_("Position")),
     ("start_x", "start_y", n_("Start point")),
     ("end_x", "end_y", n_("End point")),
@@ -1388,6 +1417,8 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
         let of = |ids: &[&str]| -> Vec<egui::Pos2> { points.iter().filter(|p| p.fx == fx && ids.contains(&p.ids.0)).map(|p| p.shown).collect() };
         let corners = of(&["top_left_x", "top_right_x", "bottom_right_x", "bottom_left_x"]);
         let ends = of(&["start_x", "end_x"]);
+        let lens = of(&["lens_x"]);
+        let axis: Vec<egui::Pos2> = if lens.is_empty() { Vec::new() } else { of(&["center_x"]).into_iter().chain(lens).collect() };
         for (stroke, color) in [(3.0, Color32::from_black_alpha(110)), (1.2, Color32::from_white_alpha(200))] {
             if corners.len() == 4 {
                 painter.add(egui::Shape::closed_line(corners.clone(), Stroke::new(stroke, color)));
@@ -1395,12 +1426,18 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
             if ends.len() == 2 {
                 painter.extend(egui::Shape::dashed_line(&ends, Stroke::new(stroke, color), 6.0, 4.0));
             }
+            // The axis of a flare, along which its ghosts are.
+            if axis.len() == 2 {
+                painter.extend(egui::Shape::dashed_line(&axis, Stroke::new(stroke * 0.7, color.gamma_multiply(0.45)), 4.0, 6.0));
+            }
         }
     }
     for p in points {
         let at = p.shown;
         let tip = if p.thing.is_some() {
             tr!("{point} of “{name}”, attached to an object: drag its ring to put it beside. Double-click: back on the object", point = tr(p.what), name = tr(p.name))
+        } else if p.ids.0 == "center_x" && p.name == flare::OpenFlare::INFO.name {
+            tr!("The light of the flare: drag it. Double-click: back to its place").to_owned()
         } else if p.ids.0 == "center_x" {
             tr!("Center of “{name}”: drag it. Double-click: back to the middle", name = tr(p.name))
         } else {
@@ -1436,6 +1473,8 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
         }
         if p.thing.is_some() {
             crate::crosses::ring(&painter, at, hot);
+        } else if p.ids.0 == "lens_x" {
+            crate::flare_ui::draw_lens(&painter, at, hot);
         } else {
             crate::library::draw_target(ui, img, at, hot);
         }
@@ -1567,7 +1606,7 @@ pub(crate) fn points_of(info: &rveg_core::PluginInfo) -> impl Iterator<Item = (&
 }
 
 /// The point `x` (its setting) of effect `fx` of `target`, for what it may be attached to.
-fn thing_of(target: FxTarget, fx: usize, x: &str) -> Option<Thing> {
+pub(crate) fn thing_of(target: FxTarget, fx: usize, x: &str) -> Option<Thing> {
     Some(Thing::Point { host: crate::crosses::host(target)?, fx, point: x.strip_suffix("_x")?.to_owned() })
 }
 

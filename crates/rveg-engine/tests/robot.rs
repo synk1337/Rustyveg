@@ -34,6 +34,7 @@ use rveg_engine::subtitles::{self, Cue};
 use rveg_engine::*;
 use rveg_video::blend::BlendMode;
 use rveg_video::color::{Grade, Hdr, HdrTransfer, Wheel};
+use rveg_video::flare;
 use rveg_video::pancrop::Bars;
 use rveg_video::secondary::{Layer, Window, WindowKind, WindowShape};
 use rveg_video::tracking::Motion;
@@ -299,6 +300,15 @@ impl Robot<'_> {
     fn plugin(&mut self, infos: &[&'static PluginInfo]) -> PluginRef {
         let info = *self.dice.pick(infos);
         let mut p = PluginRef::new(info.id, self.values(info.params));
+        if info.id == flare::ID && !self.dice.once_in(4) {
+            let elements: Vec<_> = (0..self.dice.below(6))
+                .map(|_| {
+                    let kind = *self.dice.pick(&flare::Kind::ALL);
+                    flare::Element { on: !self.dice.once_in(6), solo: self.dice.once_in(8), values: self.values(kind.specs()), ..flare::Element::new(kind) }
+                })
+                .collect();
+            flare::set_elements(&mut p.params, &elements);
+        }
         p.enabled = !self.dice.once_in(8);
         if self.dice.once_in(60) {
             p.plugin = "gone.plugin".into();
@@ -307,7 +317,7 @@ impl Robot<'_> {
     }
 
     fn video_fx(&mut self) -> PluginRef {
-        let all: Vec<_> = self.rt.registry.video_fx.iter().map(|f| f.info()).filter(|f| f.id == "rveg.fx_lens_flare" || !self.dice.once_in(4)).collect();
+        let all: Vec<_> = self.rt.registry.video_fx.iter().map(|f| f.info()).filter(|f| f.id == flare::ID || !self.dice.once_in(4)).collect();
         PluginRef { mask: self.windows(), ..self.plugin(&all) }
     }
 

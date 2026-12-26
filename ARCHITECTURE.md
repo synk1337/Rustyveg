@@ -669,7 +669,7 @@ instead, on both engines.
 **Done.** 88 animatable effects: brightness/contrast, color corrector, black and white,
 sepia, negative, hue and saturation, levels, channel mixer, photo filter, gradient map, keep one
 color, change color, noise reduction, skin smoothing, clarity, dehaze, Gaussian, motion, directional, radial, zoom and lens blurs, tilt-shift, sharpen, glow,
-bloom, light rays, lens flare, light leak, chromatic aberration, lens distortion, twirl, bulge, waves,
+bloom, light rays, Open Flare, light leak, chromatic aberration, lens distortion, twirl, bulge, waves,
 turbulent displace, mirror, kaleidoscope, 3D transform, corner pin, video wall, tile, little planet,
 magnifier, flip, gradient, fractal noise, grid, cells, sunburst, fill,
 film grain, damaged film, VHS, digital glitch, posterize, cartoon, find
@@ -699,7 +699,7 @@ turned), gathered on a golden spiral of up to 256 samples over a pre-softened pi
 **tilt-shift** mixes three blur levels by the distance to a focus line (position, angle, sharp
 band, transition). The **bloom** takes the light above a threshold (soft knee), spreads it at four
 sizes, each twice the last, and adds it back tinted (halation: red); **light rays** stretch that
-light away from a center; the **lens flare** is the lens flare transition's flare, held still. The
+light away from a center. The
 **chromatic aberration** pulls red and blue apart, from the center as a lens does or by a shift.
 **Distortions** (`distort.rs`) are warps: each pixel takes its color from elsewhere, the outside
 of the frame being its mirror image (no holes), one `fx_warp` kernel on the GPU. Lens distortion
@@ -749,7 +749,7 @@ entering that effect (the green screen, not its key), and a click sets the color
 key turns its eyedropper on at once: one click on the background and it is gone; so do "Keep one
 color" and "Change color" while their color is still the default one (a preset chose its own).
 Effects with a center, a position or corners show them as **targets in the preview** while the
-Effects panel is open (`fx_library::POINTS`: the centers of blurs, light rays, a lens flare,
+Effects panel is open (`fx_library::POINTS`: the centers of blurs, light rays, the light and the lens of an Open Flare,
 distortions, a loupe, a little planet, a grid or a sunburst; the position of a 3D transform; the
 four corners of a corner pin, joined by its outline; the start and end of a gradient, joined by a
 dashed line): drag one (through the clip's Pan/Crop, within its setting's
@@ -1366,11 +1366,45 @@ mix the picture received with the result (`Node::Mixed`). Presets: light trails,
 stop motion, club strobe; style "Dance floor". Their thumbnails show the picture as a card moving
 across a night scene, its trail or its steps behind it.
 
+**Open Flare** (`rveg_video::flare`, `flare_looks`, the panel `flare_ui`): lens flares in the spirit of
+the dedicated tools of the studios, with 61 of our own, in eight families (natural light, cinema,
+gaming, energy, lamps, vintage, subtle, titles…).
+
+- **A flare is a stack of elements**, 60 at most, of 16 kinds. Of the light: glow, light rays, glint,
+  star of the iris, burst (a gunshot, new at each frame), streak, shimmer, sparks, plasma. Of the
+  lens: a ghost, a row of ghosts, halo, hoop, crescent, bokeh, dirty lens (dust, scratches, drops,
+  smudges, frost). Each has its settings, all animatable, and can be hidden, put in solo, named,
+  moved. They are declared like those of an effect, so sliders, keyframe lanes ("Ghost 2 · Size"),
+  history and damaged files need nothing special; in the project they are values of the effect
+  (`03.kind`, `03.size`), and a setting at its default is not written.
+- **The whole flare**: the light and the center of the lens (the ghosts line up through it), color,
+  anamorphic stretch, color fringes, flicker (gentle, nervous, failing lamp), a flash as the light
+  reaches the edge of the picture, how far out of it the light still shows.
+- **It reacts to the picture** (`sense`): on 24 × 24 points around the light, it finds whether there is
+  a light there (it lights up with a shot or a lamp, and goes out when something dark passes), where
+  exactly (it sticks to it), of what color; or whether the light is behind the opaque part of its clip
+  (letters, a cut-out character).
+- **It goes with an object** like any point of an effect (§ 4.3): a button on the stage of the panel, then
+  a click on the object. The size of the flare can follow that of the object.
+- **Rendering**: in linear light, without a ceiling, so that a strong colored light goes to white by itself,
+  as on film. The processor places the shapes of the instant (a row of ghosts is one shape per ghost)
+  and lists which ones reach each tile of the picture; the graphics card and the processor then add
+  them up with the same formulas. Compared on all 61 flares, every kind and every reaction.
+- **The panel** (Alt+O, or "Edit in Open Flare" in the Effects panel) opens in its own window and can be
+  docked: the library (hover: seen in the preview; click: takes the place of the flare there is, its
+  light and its keyframes kept; drag: onto a clip, a track, or an empty spot where it becomes an
+  adjustment clip), the stage (the flare on the picture it goes over, with handles), the stack, the
+  settings. A die draws another flare like it; "My flares" keeps the user's own. While the project
+  plays, the stage stands still: reading its pictures too would slow the playback down.
+- The **former lens flare** (`rveg.fx_lens_flare`) is no longer offered (`fx::retired`). A project that has
+  one renders as before, and a button turns it into an Open Flare with its light, its brightness, its
+  color and their keyframes.
+
 **Presets** (`fx::FX_PRESETS`): one effect with ready-made settings (warm, cool, soft focus,
 strong glow, censor, handheld camera, earthquake, whip pan, fast spin, punch-in blur, out of
 focus, hexagon bokeh, halation, dream glow, god rays, lens fringe, RGB split, fisheye,
 whirlpool, bubble, pinch, heat haze, water drop, reflection, mandala, fine and coarse grain,
-heavy and subtle glitch, comic book, neon outlines, pencil sketch, cold flare, blue screen,
+heavy and subtle glitch, comic book, neon outlines, pencil sketch, blue screen,
 clean key, remove black or white, rounded corners, capsule, cinema bars, soft edges, soft and
 hard shadow, white outline, outer glow, strong light wrap, clear glass, light trails, ghost trail,
 stop motion, club strobe, gentle snow, blizzard, heavy rain, glitter, confetti shower, floating
@@ -1691,6 +1725,11 @@ shades, text sizes or spacing.
   they would cut (those that say something, like "fx" on a clip that has effects, stay), and fades
   and crossfades never cover the names.
 
+**Windows and egui's second pass.** egui may draw a frame twice before showing it. The other windows are
+drawn within the main one: on the second pass, one could receive the letters added on the first before
+the main window had given the graphics card the picture they go in, which stops the program. While there
+are other windows, the frames are drawn once (`Dock::one_pass`).
+
 Checked by captures of the whole window, from 1200 × 800 to 2560 × 1360, in several languages
 (German and Russian for the length of the words, Japanese for the characters).
 
@@ -1761,7 +1800,8 @@ along the flow (one frame, sped up, graded, and the effect at the start and insi
 opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/Crop, a fade, a
 blend mode, at ½ preview), the echo in its three modes, the choppy frame rate and the strobe
 (mixed and masked), the frosted glass, the 7 kinds of particles and the light leaks in every
-style (also at ½ preview and on an adjustment clip), the creative color effects in every palette,
+style (also at ½ preview and on an adjustment clip), Open Flare (the 61 flares, each kind of
+element, the five marks on the lens, the reactions to the picture), the creative color effects in every palette,
 filter and channel and their four styles, noise reduction, skin smoothing, clarity and dehaze both
 ways (also at ½ preview) and their four styles, oil paint, watercolor, the halftone in its three
 inks and three shapes, the retro screen with its three masks, pixel art in levels and palettes

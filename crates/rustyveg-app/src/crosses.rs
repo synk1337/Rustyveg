@@ -1121,6 +1121,22 @@ pub fn follow_button(ui: &mut egui::Ui, crosses: &mut Crosses, things: &[Thing],
     }
 }
 
+/// [`follow_button`] as an icon, `on` when `thing` goes with an object already.
+pub fn follow_tool(ui: &mut egui::Ui, crosses: &mut Crosses, thing: Thing, on: bool, tip: &str) {
+    let button = theme::toggle(ui, icons::TARGET, on, tip);
+    if crosses.known.is_empty() {
+        if button.clicked() {
+            crosses.ask(Request::Ask(Wish::Things(vec![thing])));
+        }
+    } else {
+        egui::Popup::menu(&button).show(|ui| {
+            if follow_items(ui, crosses, &[thing], None) {
+                ui.close();
+            }
+        });
+    }
+}
+
 /// What makes a window go with an object: what it surrounds, or a click on another.
 pub fn window_buttons(ui: &mut egui::Ui, crosses: &mut Crosses, thing: &Thing, surrounds: bool) {
     theme::flow(ui, |ui| {

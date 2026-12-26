@@ -51,7 +51,7 @@ const FADE: f64 = 2.5;
 
 /// The settings of an effect that grow with the detail one of its points is attached to, when it
 /// follows its size: how large what it draws is.
-pub(crate) const GROWN: [(&str, &str); 4] = [("rveg.magnifier", "size"), ("rveg.bulge", "radius"), ("rveg.twirl", "radius"), ("rveg.title", "size")];
+pub(crate) const GROWN: [(&str, &str); 5] = [(rveg_video::flare::ID, "size"), ("rveg.magnifier", "size"), ("rveg.bulge", "radius"), ("rveg.twirl", "radius"), ("rveg.title", "size")];
 
 /// Whether effect `plugin` grows with what its point `point` is attached to.
 pub fn grows(plugin: &str, point: &str) -> bool {

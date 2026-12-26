@@ -45,10 +45,11 @@ pub enum Tab {
     Text,
     Highlights,
     Templates,
+    Flare,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 16] = [Tab::Media, Tab::Text, Tab::Highlights, Tab::Templates, Tab::Sounds, Tab::Effects, Tab::Transitions, Tab::AudioFx, Tab::Mixer, Tab::Properties, Tab::Fx, Tab::PanCrop, Tab::Color, Tab::Scopes, Tab::Gallery, Tab::Project];
+    pub const ALL: [Tab; 17] = [Tab::Media, Tab::Text, Tab::Highlights, Tab::Templates, Tab::Sounds, Tab::Effects, Tab::Transitions, Tab::AudioFx, Tab::Mixer, Tab::Properties, Tab::Fx, Tab::Flare, Tab::PanCrop, Tab::Color, Tab::Scopes, Tab::Gallery, Tab::Project];
 
     pub fn title(self) -> &'static str {
         tr(match self {
@@ -68,6 +69,7 @@ impl Tab {
             Tab::Text => n_("Transcript"),
             Tab::Highlights => n_("Best moments"),
             Tab::Templates => n_("Templates"),
+            Tab::Flare => n_("Open Flare"),
         })
     }
 
@@ -90,6 +92,7 @@ impl Tab {
             Tab::Text => "texte",
             Tab::Highlights => "moments",
             Tab::Templates => "modeles",
+            Tab::Flare => "open-flare",
         }
     }
 
@@ -101,6 +104,7 @@ impl Tab {
     fn window_size(self) -> Vec2 {
         match self {
             Tab::PanCrop => vec2(900.0, 700.0),
+            Tab::Flare => vec2(1180.0, 760.0),
             Tab::Project => vec2(470.0, 620.0),
             Tab::Fx => vec2(380.0, 520.0),
             Tab::Mixer => vec2(460.0, 420.0),
@@ -115,7 +119,13 @@ impl Tab {
 
     /// The panel manages its own space (otherwise: automatic vertical scrolling).
     fn fills(self) -> bool {
-        matches!(self, Tab::Media | Tab::Effects | Tab::Transitions | Tab::AudioFx | Tab::Sounds | Tab::Fx | Tab::PanCrop | Tab::Mixer | Tab::Scopes | Tab::Text | Tab::Highlights | Tab::Templates)
+        matches!(self, Tab::Media | Tab::Effects | Tab::Transitions | Tab::AudioFx | Tab::Sounds | Tab::Fx | Tab::PanCrop | Tab::Mixer | Tab::Scopes | Tab::Text | Tab::Highlights | Tab::Templates | Tab::Flare)
+    }
+
+    /// It opens in a window of its own, large enough for all it has: the ready-made layouts leave it
+    /// out. It can be docked like the others.
+    fn apart(self) -> bool {
+        self == Tab::Flare
     }
 }
 
@@ -332,6 +342,8 @@ pub struct Dock {
     actions: Vec<Action>,
     /// What goes from the windows to the main one.
     pub relay: Relay,
+    /// Other windows than the main one can be drawn in this frame; see [`Dock::one_pass`].
+    apart: bool,
     /// Commands asked for by the keyboard while typing in a window.
     pub asked: Vec<Cmd>,
     /// Files dropped on a window.
@@ -428,6 +440,7 @@ impl Dock {
             changed: Default::default(),
             actions: Vec::new(),
             relay: Relay::default(),
+            apart: false,
             asked: Vec::new(),
             files: Vec::new(),
             typing: false,
@@ -749,7 +762,9 @@ impl Dock {
 
     /// Back where it was docked, or where it is by default.
     fn back(&mut self, tab: Tab) {
-        let home = self.homes.iter().find(|h| h.0 == tab).map(|h| h.1.clone()).or_else(|| Dock::default().home(tab));
+        // A panel of its own joins the settings of the effects.
+        let usual = || Dock::default().home(if tab.apart() { Tab::Fx } else { tab }).map(|h| if tab.apart() { Home { with: vec![Tab::Fx, Tab::Properties], at: h.at + 1, ..h } } else { h });
+        let home = self.homes.iter().find(|h| h.0 == tab).map(|h| h.1.clone()).or_else(usual);
         let Some(home) = home else { return };
         self.detach(tab);
         let Some(groups) = self.groups(home.side) else { return };
@@ -1044,10 +1059,29 @@ impl Dock {
         self.targets.push((ViewportId::ROOT, right, Drop::Insert(Side::Right, if self.right.is_empty() { 0 } else { usize::MAX })));
     }
 
+    /// egui may draw a frame twice before showing it. The other windows, drawn within the main one,
+    /// would then receive the letters added since the first time before the main one gave the graphics
+    /// card the picture they go in: the frames are drawn once while there are any. Returns whether
+    /// this one is.
+    fn one_pass(&self, ctx: &egui::Context) -> bool {
+        let wanted = !self.windows.is_empty() || self.dragging.is_some();
+        let one = std::num::NonZeroUsize::MIN;
+        let once = ctx.current_pass_index() == 0 && ctx.options(|o| o.max_passes) == one;
+        ctx.options_mut(|o| o.max_passes = if wanted { one } else { one.saturating_add(1) });
+        if wanted && !once {
+            ctx.request_repaint();
+        }
+        once || ctx.embed_viewports()
+    }
+
     /// The windows. `main`: the one of the editor; `blocked`: it is asking something, nothing else
     /// answers.
     pub fn show_windows(&mut self, ctx: &egui::Context, main: Handle, blocked: bool, show: &mut dyn FnMut(&mut egui::Ui, Tab)) {
         self.typing = false;
+        self.apart = self.one_pass(ctx);
+        if !self.apart {
+            return;
+        }
         let mut left = self.relay.left(ctx);
         let ids: Vec<u32> = self.windows.iter().map(|w| w.id).collect();
         for (nth, id) in ids.into_iter().enumerate() {
@@ -1229,7 +1263,7 @@ impl Dock {
 
     /// Out of the windows of the editor, what is dragged still follows the mouse.
     fn label(&mut self, ctx: &egui::Context, tab: Tab, desktop: Option<Pos2>) {
-        let Some(p) = desktop.filter(|_| cfg!(windows) && !ctx.embed_viewports()) else { return };
+        let Some(p) = desktop.filter(|_| cfg!(windows) && self.apart && !ctx.embed_viewports()) else { return };
         const TITLE: &str = "Rustyveg drag";
         let (x, y) = (p.x as i32 + 18, p.y as i32 + 14);
         // Made out of sight, measured and put there, then shown.
@@ -1313,6 +1347,34 @@ mod tests {
     }
 
     #[test]
+    fn the_other_windows_are_drawn_only_in_a_frame_drawn_once() {
+        let ctx = egui::Context::default();
+        ctx.set_embed_viewports(false);
+        let mut dock = sample();
+        // What each pass of a frame says; the first one asks for a second.
+        let frame = |dock: &Dock| {
+            let mut said = Vec::new();
+            let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+                said.push(dock.one_pass(ui.ctx()));
+                if said.len() == 1 {
+                    ui.ctx().request_discard("a panel that has just opened");
+                }
+            });
+            said
+        };
+        assert_eq!(frame(&dock).len(), 2, "alone, the main window may be drawn twice");
+        dock.place(Tab::Color, Drop::Alone(Spot::default()));
+        assert!(!dock.windows.is_empty());
+        frame(&dock);
+        for _ in 0..3 {
+            assert_eq!(frame(&dock), [true], "with another window, once and with it");
+        }
+        dock.windows.clear();
+        frame(&dock);
+        assert_eq!(frame(&dock).len(), 2, "closed, as before");
+    }
+
+    #[test]
     fn tabs_without_room_leave_the_bar_but_not_the_front_one() {
         let shown = |front, room| fitting(&[60.0, 80.0, 50.0, 70.0], front, room).iter().map(|t| t.0).collect::<Vec<_>>();
         assert_eq!(fitting(&[60.0, 80.0], 0, 200.0), [(0, 82.0), (1, 102.0)]);
@@ -1338,7 +1400,7 @@ mod tests {
     #[test]
     fn default_layout_docks_every_tab() {
         let d = Dock::default();
-        assert!(Tab::ALL.iter().all(|t| d.is_open(*t)) && d.windows.is_empty());
+        assert!(Tab::ALL.iter().all(|t| d.is_open(*t) != t.apart()) && d.windows.is_empty());
         // Media and effects on the left, clip settings then mixer on the right.
         assert_eq!(tabs(&d.left), vec![vec![Tab::Media, Tab::Text, Tab::Highlights, Tab::Templates, Tab::Sounds, Tab::Gallery], vec![Tab::Transitions, Tab::Effects, Tab::AudioFx]]);
         assert_eq!(tabs(&d.right), vec![vec![Tab::Properties, Tab::Fx, Tab::PanCrop, Tab::Color, Tab::Project], vec![Tab::Mixer, Tab::Scopes]]);
@@ -1364,11 +1426,11 @@ mod tests {
             let mut d = sample();
             d.apply(preset);
             let mut seen: Vec<Tab> = d.left.iter().chain(&d.right).flat_map(|g| g.tabs.clone()).collect();
-            assert_eq!(seen.len(), Tab::ALL.len(), "{preset:?}");
+            let all: Vec<Tab> = Tab::ALL.into_iter().filter(|t| !t.apart()).collect();
+            assert_eq!(seen.len(), all.len(), "{preset:?}");
             seen.sort_by_key(|t| Tab::ALL.iter().position(|a| a == t));
-            assert_eq!(seen, Tab::ALL.to_vec(), "{preset:?}");
+            assert_eq!(seen, all, "{preset:?}");
             assert!(d.windows.is_empty());
-            assert!(Tab::ALL.iter().all(|t| d.is_open(*t)));
             // Read back from its file, it is identical.
             let back = Dock::parse(&d.serialize()).expect("read back");
             assert_eq!((back.left, back.right), (d.left.clone(), d.right.clone()), "{preset:?}");
@@ -1455,6 +1517,20 @@ mod tests {
         assert_eq!(old.windows[0].spot, Spot::default(), "over the middle of the editor");
         // A window without a known panel is none.
         assert!(Dock::parse("rustyveg-disposition 1\ngauche 1 *medias\nfenetre 1 2 300 400 0\ngroupe 1 *inconnu\n").expect("read back").windows.is_empty());
+    }
+
+    #[test]
+    fn a_panel_of_its_own_opens_in_a_window_and_can_be_docked() {
+        let mut d = Dock::default();
+        assert!(!d.is_open(Tab::Flare));
+        d.show_tab(Tab::Flare);
+        assert_eq!(in_windows(&d), vec![vec![vec![Tab::Flare]]]);
+        // Beside the effects, then in its window again.
+        d.back(Tab::Flare);
+        assert!(d.windows.is_empty() && d.is_visible(Tab::Flare));
+        assert!(d.right.iter().any(|g| g.tabs.windows(2).any(|t| t == [Tab::Fx, Tab::Flare])));
+        d.out(Tab::Flare);
+        assert_eq!(in_windows(&d), vec![vec![vec![Tab::Flare]]]);
     }
 
     #[test]

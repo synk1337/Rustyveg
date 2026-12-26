@@ -793,7 +793,7 @@ fn shoulder(d: f32, p: f32) -> f32 {
     if d <= knee { d } else { knee + (p - knee) * (1.0 - (-(d - knee) / (p - knee)).exp()) }
 }
 
-fn luma709(c: [f32; 3]) -> f32 {
+pub(crate) fn luma709(c: [f32; 3]) -> f32 {
     0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 }
 

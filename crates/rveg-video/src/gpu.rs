@@ -15,6 +15,8 @@
 pub const PRELUDE: &str = include_str!("wgsl/prelude.wgsl");
 /// Reduction, Pan/Crop, fades, transitions, compositing, effects.
 pub const KERNELS: &str = include_str!("wgsl/kernels.wgsl");
+/// The passes of Open Flare, compiled with [`KERNELS`].
+pub const FLARE: &str = include_str!("wgsl/flare.wgsl");
 /// Primary grading.
 pub const GRADE: &str = include_str!("wgsl/grade.wgsl");
 /// Conversion to 8-bit pixels for the screen (and HDR signal for the scopes).
@@ -74,6 +76,9 @@ pub enum FxKernel {
     Rays { threshold: f32, knee: f32, passes: Vec<crate::transition::SmearPass>, weight: [f32; 3] },
     /// Lens flare: the light (pixels), the frame height, its tint and its ghosts.
     Flare { x: f32, y: f32, hf: f32, tint: [f32; 3], ghosts: Vec<[f32; 6]> },
+    /// Open Flare (`fx_open_flare`), after what it reads in the picture around its light, if
+    /// anything (`sense`, the parameters of `fx_flare_sense`).
+    OpenFlare { sense: Option<Vec<f32>>, params: Vec<f32>, table: Vec<f32> },
     /// Chromatic aberration (`optics::Fringe::params`).
     Chromatic([f32; 6]),
     /// One pass of the kernel `entry` over the picture, with its parameters and table

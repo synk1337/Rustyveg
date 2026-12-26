@@ -48,7 +48,8 @@ const BUDGET: u64 = 1 << 30;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 107] = [
+const KERNELS: [&str; 109] = [
+    "fx_open_flare", "fx_flare_sense",
     "fx_particles",
     "fx_light_leak",
     "fx_gradient_map",
@@ -325,7 +326,7 @@ impl Gpu {
         });
         let pipeline_layout = |l: &wgpu::BindGroupLayout| device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(l)], immediate_size: 0 });
         let module = |label: &str, src: String| device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(label), source: wgpu::ShaderSource::Wgsl(src.into()) });
-        let kernels = module("passes", format!("{}\n{}", wg::PRELUDE, wg::KERNELS));
+        let kernels = module("passes", format!("{}\n{}\n{}", wg::PRELUDE, wg::KERNELS, wg::FLARE));
         let grade = module("grade", format!("{}\n{}", wg::PRELUDE, wg::GRADE));
         let display = module("display", wg::DISPLAY.to_owned());
         let (yuv_in, yuv_out) = (module("yuv_in", wg::YUV_IN.to_owned()), module("yuv_out", wg::YUV_OUT.to_owned()));
@@ -1623,6 +1624,23 @@ impl Exec<'_> {
                 let table: Vec<f32> = ghosts.iter().flatten().copied().collect();
                 self.map("fx_flare", a, &[x, y, hf, ghosts.len() as f32, tint[0], tint[1], tint[2]], &table)
             }
+            FxKernel::OpenFlare { sense, params, table } => {
+                let seen = match sense {
+                    Some(params) => {
+                        let seen = self.alloc(2, 1)?;
+                        self.pass("fx_flare_sense", &seen, Some(&a), None, &params, &[]);
+                        Some(seen)
+                    }
+                    None => None,
+                };
+                let out = self.alloc(a.w, a.h)?;
+                self.pass("fx_open_flare", &out, Some(&a), seen.as_ref(), &params, &table);
+                self.free(a);
+                if let Some(seen) = seen {
+                    self.free(seen);
+                }
+                Ok(out)
+            }
             FxKernel::Chromatic(params) => self.map("fx_chromatic", a, &params, &[]),
             FxKernel::Map { entry, params, table } => self.map(entry, a, &params, &table),
             FxKernel::Backdrop { make, sigma, join } => {
@@ -2307,6 +2325,53 @@ mod tests {
         p.video_tracks.insert(0, top);
         compare(&g, &p, s(2.2), Quality::FULL, TIGHT, "party on an adjustment clip");
         compare(&g, &p, s(2.2), Quality::preview(0.5), TIGHT, "party on an adjustment clip, ½ preview");
+    }
+
+    /// Open Flare: every ready-made flare, every element with unusual settings, every blending, and
+    /// what it reads in the picture (the light around it, what is in front, onto the brightest part).
+    #[test]
+    fn open_flare_matches_the_cpu() {
+        use rveg_video::flare::{self, Element, Kind, LOOKS};
+        let Some(g) = gpu() else { return };
+        let mut p = project(192, 108);
+        let ph = photo(&mut p);
+        let ids: Vec<Id> = (0..2).map(|_| p.new_id()).collect();
+        let mut track = VideoTrack::new(ids[0], "photo");
+        track.add(VideoEvent::new(ids[1], ph, Time::ZERO, s(3.0)));
+        p.video_tracks = vec![track];
+        let mut check = |fx: PluginRef, before: Option<PluginRef>, what: &str| {
+            p.video_tracks[0].events[0].fx = before.into_iter().chain([fx]).collect();
+            // A pixel on the point of a ray may round the other way.
+            compare(&g, &p, s(1.3), Quality::FULL, (2e-5, 0.02), what);
+        };
+        for (i, look) in LOOKS.iter().enumerate() {
+            let mut fx = look.plugin();
+            // A light out of the picture, at the edge, in the middle.
+            let (x, y) = [(-25.0, -20.0), (49.0, 10.0), (60.0, -30.0), (2.0, 1.0)][i % 4];
+            fx.params.extend(values([("center_x", x.into()), ("center_y", y.into()), ("blend", ParamValue::Choice((i % 3) as u32)), ("edge_boost", 80.0.into())]));
+            check(fx, None, look.id);
+        }
+        let hole = PluginRef::new("rveg.crop", values([("left", 20.0.into()), ("radius", 40.0.into()), ("feather", 6.0.into())]));
+        for kind in Kind::ALL {
+            let mut e = Element::new(kind);
+            e.values = values([("stretch", 30.0.into()), ("rotation", 25.0.into()), ("offset_x", 6.0.into()), ("spectrum", 50.0.into()), ("spin", 40.0.into()), ("arc", 200.0.into()), ("texture", 50.0.into())]);
+            for lens in 0..if kind == Kind::Lens { 5 } else { 1 } {
+                e.values.insert("on_lens".into(), ParamValue::Choice(lens));
+                let mut fx = PluginRef::new(flare::ID, values([("center_x", (-10.0).into()), ("hue", 40.0.into()), ("anamorphic", 40.0.into()), ("rotation", 12.0.into())]));
+                flare::set_elements(&mut fx.params, &[e.clone()]);
+                check(fx, Some(hole.clone()), &format!("{kind:?} {lens}, over transparency"));
+            }
+        }
+        for (what, set) in [
+            ("lit by the picture", values([("react", ParamValue::Choice(1)), ("zone", 20.0.into()), ("threshold", 50.0.into())])),
+            ("behind the clip", values([("react", ParamValue::Choice(2)), ("zone", 30.0.into()), ("center_x", (-30.0).into())])),
+            ("onto the brightest part, in its color", values([("stick", true.into()), ("sampled", 80.0.into()), ("zone", 30.0.into()), ("threshold", 40.0.into())])),
+            ("alone, flickering", values([("blend", ParamValue::Choice(3)), ("flicker", 60.0.into())])),
+        ] {
+            let mut fx = LOOKS[0].plugin();
+            fx.params.extend(set);
+            check(fx, Some(hole.clone()), what);
+        }
     }
 
     /// The creative color effects in every palette, filter and channel, kept and changed colors

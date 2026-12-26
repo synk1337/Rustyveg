@@ -202,6 +202,8 @@ pub struct State {
     pub library: crate::library::Library,
     /// Video FX library: favorites, presets, thumbnails, the effect shown in the preview.
     pub fx_library: crate::fx_library::FxLibrary,
+    /// The Open Flare panel: its favorites, the user's own flares.
+    pub flares: crate::flare_ui::Flares,
     pub audio_library: crate::audio_library::AudioLibrary,
     /// Sound effects library: favorites, folders (kept from one project to the next).
     pub sounds: crate::sound_library::SoundLibrary,
@@ -303,6 +305,7 @@ impl State {
             edges: Vec::new(),
             library: Default::default(),
             fx_library: Default::default(),
+            flares: Default::default(),
             audio_library: Default::default(),
             sounds: Default::default(),
             audition: None,
@@ -1114,6 +1117,7 @@ impl App {
                 "highlights" => crate::highlights_ui::automate(&mut self.st, v),
                 // templates:WORDS, see `templates_ui::automate`.
                 "templates" => crate::templates_ui::automate(&mut self.st, v),
+                "flare" => crate::flare_ui::automate(&mut self.st, v),
                 "captions" => self.captions.automate(&mut self.st, ctx, v),
                 "vertical" => self.vertical.automate(&self.st, v),
                 // titleedit:TEXT, its words typed in the box under the title in the preview.
@@ -1311,6 +1315,7 @@ impl App {
         let highlights = std::mem::take(&mut self.st.highlights).elsewhere();
         let templates = std::mem::take(&mut self.st.templates).elsewhere();
         let fx_library = std::mem::take(&mut self.st.fx_library);
+        let flares = std::mem::take(&mut self.st.flares);
         let sounds = std::mem::take(&mut self.st.sounds);
         let (own_ramps, own_moves) = (std::mem::take(&mut self.st.own_ramps), std::mem::take(&mut self.st.own_moves));
         let keys_clip = std::mem::take(&mut self.st.keys_clip).elsewhere();
@@ -1326,6 +1331,7 @@ impl App {
         self.st.templates = templates;
         self.st.media = media;
         self.st.fx_library = fx_library;
+        self.st.flares = flares;
         self.st.sounds = sounds;
         (self.st.own_ramps, self.st.own_moves) = (own_ramps, own_moves);
         self.st.keys_clip = keys_clip;
@@ -2221,10 +2227,11 @@ impl App {
         self.color_overlays(ui, img);
         if !self.playback.is_playing() && self.st.pick.is_none() && !drawing {
             crate::library::center_overlay(ui, &mut self.st, img);
-            if self.dock.is_visible(Tab::Fx) {
+            let effects = self.dock.is_visible(Tab::Fx) || self.dock.is_visible(Tab::Flare);
+            if effects {
                 crate::fx_library::center_overlay(ui, &mut self.st, img);
             }
-            let panels = (self.dock.is_visible(Tab::Fx), self.dock.is_visible(Tab::Color));
+            let panels = (effects, self.dock.is_visible(Tab::Color));
             crate::crosses::overlay(ui, &mut self.st, img, area, shown, panels);
         }
         crate::fx_library::audition_overlay(ui, &self.st, img);
@@ -2772,13 +2779,15 @@ impl eframe::App for App {
         // A blend mode hovered in a menu: the preview shows it.
         let blend = crate::compositing_ui::hovered(&self.st, crate::windows::frame(&ctx));
         let audition = crate::fx_library::audition(&self.st, crate::windows::frame(&ctx));
+        // A flare of the Open Flare panel, likewise.
+        let flare = crate::flare_ui::tried(&self.st, crate::windows::frame(&ctx));
         // An animation auditioned: the preview plays it again and again.
         let looped = match (&entering, &blend, &audition) {
             (None, None, Some((_, target, pick))) if !self.playback.is_playing() => crate::fx_library::audition_time(&self.st, target, pick, ctx.input(|i| i.time)),
             _ => None,
         };
         // The edge of a clip being trimmed, instead of the frame under the playhead.
-        let sides = if self.playback.is_playing() || entering.is_some() || blend.is_some() || audition.is_some() { Vec::new() } else { edge_view::held(&self.st) };
+        let sides = if self.playback.is_playing() || entering.is_some() || blend.is_some() || audition.is_some() || flare.is_some() { Vec::new() } else { edge_view::held(&self.st) };
         self.preview.chase(!sides.is_empty());
         match (entering, blend, audition) {
             _ if !sides.is_empty() => {
@@ -2821,7 +2830,17 @@ impl eframe::App for App {
                     (Arc::new(p), rt)
                 });
             }
-            (None, None, None) => self.preview.set_content(revision, quality, true, || (project, rt)),
+            (None, None, None) => match flare {
+                Some((key, tried)) => {
+                    let base = &self.st.doc.project;
+                    self.preview.set_content(revision ^ key, quality, false, || {
+                        let mut p = base.clone();
+                        tried.put(&mut p);
+                        (Arc::new(p), rt)
+                    });
+                }
+                None => self.preview.set_content(revision, quality, true, || (project, rt)),
+            },
         }
         if let Some(second) = self.second.as_mut().filter(|_| sides.len() < 2) {
             second.clear();
@@ -2921,6 +2940,7 @@ impl Panels<'_> {
             Tab::Text => crate::text_ui::show(ui, st),
             Tab::Highlights => crate::highlights_ui::show(ui, st),
             Tab::Templates => crate::templates_ui::show(ui, st),
+            Tab::Flare => crate::flare_ui::show(ui, st),
         }
     }
 }
@@ -3086,7 +3106,8 @@ impl App {
         let ctx2 = ctx.clone();
         ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
             save_png(&path, &img);
-            ctx2.send_viewport_cmd(egui::ViewportCommand::Close);
+            // From another thread, while any window may be the one being drawn.
+            ctx2.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
             ctx2.request_repaint();
         })));
     }

@@ -22,6 +22,7 @@ mod export_presets;
 mod export_queue;
 mod export_ui;
 mod file_drop;
+mod flare_ui;
 mod font_picker;
 mod fx_keys;
 mod fx_library;

@@ -377,6 +377,7 @@ pub enum Cmd {
     ShowTranscript,
     ShowHighlights,
     ShowTemplates,
+    ShowFlare,
     ShowScopes,
     ShowProperties,
     ShowColor,
@@ -556,7 +557,7 @@ impl Cmd {
         use Cmd::*;
         matches!(
             self,
-            NewProject | NewProjectQuick | CloseProject | Open | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowTemplates | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
+            NewProject | NewProjectQuick | CloseProject | Open | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
         )
     }
 
@@ -564,7 +565,7 @@ impl Cmd {
         use Cmd::*;
         match self {
             NewProject | NewProjectQuick | CloseProject | Open | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help => Section::File,
-            ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowTemplates | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord => Section::Windows,
+            ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord => Section::Windows,
             ToggleEventButtons | ToggleWaveforms | ToggleEnvelopes | ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | ZoomFrames | ZoomAll | CenterCursor | TallerTracks | ShorterTracks | MinimizeTracks | DefaultTrackHeights | WaveformsTaller | WaveformsShorter | RebuildPeaks => Section::View,
             GoTo | SelectionStart | SelectionEnd | ProjectStart | ProjectEnd | PreviousRegion | GridLeft | GridRight | FrameLeft | FrameRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | CursorToPlayback | GoToMarker(_) | RegionIn | RegionOut | RegionSelect => Section::Cursor,
             Cut | Copy | Paste | PasteInsert | Undo | Redo | Delete | SelectAll | SelectNone | Split | AddTransition | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | Marker | NextTool | PrevTool | NormalTool => Section::Edit,
@@ -605,6 +606,7 @@ impl Cmd {
             ShowTranscript => n_("Transcript: edit the video by its text"),
             ShowHighlights => n_("Best moments of the recordings"),
             ShowTemplates => n_("Templates: a montage whose clips are replaced"),
+            ShowFlare => n_("Open Flare: lens flares to choose and to take apart"),
             ShowScopes => n_("Scopes"),
             ShowProperties => n_("Event properties"),
             ShowColor => n_("Color grading (Color panel)"),
@@ -876,6 +878,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::T).alt(), Cmd::ShowTranscript),
     (k(Key::H).alt(), Cmd::ShowHighlights),
     (k(Key::M).alt(), Cmd::ShowTemplates),
+    (k(Key::O).alt(), Cmd::ShowFlare),
     (k(Key::Num2).alt().ctrl(), Cmd::ShowScopes),
     (k(Key::O).ctrl().shift(), Cmd::ShowScopes),
     (k(Key::Num4).alt().ctrl(), Cmd::ShowProperties),

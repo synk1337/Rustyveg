@@ -2,11 +2,14 @@
 //! ([`crate::keys_view`]) with a lane for each animated setting, all effects together, and for each
 //! animated window of their masks. A setting gets its lane when its keyframe button is pressed.
 
+use std::collections::HashMap;
+
 use eframe::egui;
 use rveg_core::i18n::{self, n_};
 use rveg_core::window::Window;
 use rveg_core::{ParamSpec, ParamValue, PluginRef, Time, tr};
 use rveg_engine::{Project, Registry, edit};
+use rveg_video::flare;
 use rveg_video::fx::MIX;
 
 use crate::app::{FxTarget, State};
@@ -99,11 +102,27 @@ fn lanes<'a>(registry: &Registry, chain: &'a mut Chain) -> Vec<Lane<'a>> {
         let group = if same(ids.len()) > 1 { format!("{} {}", i18n::tr(info.name), same(i) + 1) } else { i18n::tr(info.name).to_owned() };
         let id = |what: &str| lane_id(i, &ids[i], what);
         let place = |name: &str| info.params.iter().chain([&MIX]).position(|s: &ParamSpec| s.id == name);
+        // The settings of the elements of a flare come after its own.
+        let elements = if fx.plugin == flare::ID { flare::elements(&fx.params) } else { Vec::new() };
+        let names = flare::names(&elements);
+        let of_element: HashMap<String, (usize, String)> = fx
+            .params
+            .keys()
+            .filter_map(|name| {
+                let (i, spec) = flare::element_setting(&fx.params, name)?;
+                let nth = info.params.len() + 1 + i * 100 + elements.get(i)?.kind.specs().iter().position(|s| s.id == spec.id)?;
+                Some((name.clone(), (nth, format!("{} · {}", names.get(i)?, i18n::tr(spec.label)))))
+            })
+            .collect();
         let mut settings: Vec<(usize, Lane)> = Vec::new();
         for (name, value) in &mut fx.params {
-            if let (Some(at), ParamValue::Float(env)) = (place(name), value)
-                && env.is_animated()
-            {
+            let ParamValue::Float(env) = value else { continue };
+            if !env.is_animated() {
+                continue;
+            }
+            if let Some((at, label)) = of_element.get(name) {
+                settings.push((*at, Lane { id: id(name), name: label.clone(), group: group.clone(), level: Some(env.clone()), keys: Box::new(env) }));
+            } else if let Some(at) = place(name) {
                 let spec = info.params.get(at).unwrap_or(&MIX);
                 settings.push((at, Lane { id: id(name), name: i18n::tr(spec.label).to_owned(), group: group.clone(), level: Some(env.clone()), keys: Box::new(env) }));
             }
@@ -258,7 +277,7 @@ pub fn automate(p: &mut Project, id: rveg_engine::Id, name: &str) {
     let Some(e) = edit::video_event_mut(p, id) else { return };
     let length = e.length;
     for fx in &mut e.fx {
-        let spec = registry.info(&fx.plugin).and_then(|i| i.params.iter().chain([&MIX]).find(|s| s.id == name));
+        let spec = registry.info(&fx.plugin).and_then(|i| i.params.iter().chain([&MIX]).find(|s| s.id == name)).or_else(|| flare::element_setting(&fx.params, name).map(|s| s.1));
         let Some(rveg_core::ParamKind::Float { min, max, .. }) = spec.map(|s| s.kind.clone()) else { continue };
         let keys = [(0.05, min), (0.4, max), (0.6, (min + max) / 2.0), (0.95, min)];
         fx.params.insert(name.to_owned(), ParamValue::Float(rveg_core::Envelope::from_keys(keys.map(|(x, v)| rveg_core::Keyframe::at(length.seconds() * x, v, rveg_core::Curve::Smooth)))));

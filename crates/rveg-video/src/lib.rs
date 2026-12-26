@@ -51,6 +51,8 @@ pub mod generate;
 pub mod draw;
 pub mod faces;
 pub mod exposure;
+pub mod flare;
+mod flare_looks;
 pub mod flow;
 pub mod frame;
 pub mod fx;

@@ -476,6 +476,16 @@ icons! {
         }
         p.disc(12.0, 12.0, 1.0);
     }
+    /// A light, and its reflections in the lens.
+    FLARE = p => {
+        p.disc(8.6, 8.6, 2.5);
+        for k in 0..8 {
+            let (s, c) = (std::f32::consts::TAU * k as f32 / 8.0).sin_cos();
+            p.line(&[(8.6 + 4.6 * c, 8.6 + 4.6 * s), (8.6 + 6.4 * c, 8.6 + 6.4 * s)]);
+        }
+        p.disc(15.4, 15.4, 1.3);
+        p.ring(19.2, 19.2, 2.0);
+    }
     /// A picture to move and size by its corners.
     REFRAME = p => {
         p.frame(6.0, 6.0, 18.0, 18.0, 0.4);

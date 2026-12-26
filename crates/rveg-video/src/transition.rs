@@ -1315,7 +1315,7 @@ pub(crate) fn hash_u32(mut x: u32) -> u32 {
 }
 
 /// Random number of the cell `(cx, cy)` (`cell_noise` in WGSL).
-fn cell_noise(cx: u32, cy: u32, salt: u32) -> u32 {
+pub(crate) fn cell_noise(cx: u32, cy: u32, salt: u32) -> u32 {
     hash_u32(cx ^ hash_u32(cy ^ salt))
 }
 

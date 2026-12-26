@@ -203,6 +203,10 @@ msgstr "> merhaba, dünya"
 msgid "A blend of the two nearest frames: smoother, but with double images"
 msgstr "En yakın iki karenin karışımı: daha akıcı ama çift görüntülü"
 
+#: crates/rveg-video/src/flare.rs
+msgid "A bright crescent, the light bent by the edge of a lens"
+msgstr "Parlak bir hilal: bir merceğin kenarında bükülen ışık"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "A camera move on {n} clip"
 msgid_plural "Camera moves on {n} clips, a different one each"
@@ -216,6 +220,10 @@ msgstr "Değiştirilecek bir klip"
 #: crates/rustyveg-app/src/app.rs
 msgid "A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)"
 msgstr "Bir klibin Pan/Crop, efekt ve renk derecelendirmesi: sağ üstteki simgeleri (“Pan/Crop”, “Efektler”, “Renk” panelleri)"
+
+#: crates/rveg-video/src/flare.rs
+msgid "A cloud of energy that boils"
+msgstr "Kaynayan bir enerji bulutu"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "A copy every"
@@ -309,6 +317,14 @@ msgstr "Bir referans görüntü: bir fotoğraf, bir filmden bir kare…"
 msgid "A report was saved here:"
 msgstr "Bir rapor buraya kaydedildi:"
 
+#: crates/rveg-video/src/flare.rs
+msgid "A ring around the light, plain or in the colors of the rainbow"
+msgstr "Işığın çevresinde, düz ya da gökkuşağı renklerinde bir halka"
+
+#: crates/rveg-video/src/flare.rs
+msgid "A ring of very fine rays that never stop moving"
+msgstr "Hiç durmadan kıpırdayan çok ince ışınlardan bir halka"
+
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "A single file, to give to someone: everything it needs is in it"
 msgstr "Birine vermek için tek dosya: gereken her şey içinde"
@@ -316,6 +332,10 @@ msgstr "Birine vermek için tek dosya: gereken her şey içinde"
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "A sound is placed and moved by the moment it strikes, drawn on its waveform: the crack of a whip, the middle of a whoosh, the end of a riser. Unchecked: by its start."
 msgstr "Bir ses, dalga biçiminde çizilen vuruş anına göre yerleştirilir ve taşınır: kırbacın şaklaması, whoosh'un ortası, yükselişin sonu. İşaretli değilse: başlangıcına göre."
+
+#: crates/rveg-video/src/flare.rs
+msgid "A star with a few long points: 4, 6 or 8"
+msgstr "Birkaç uzun kollu bir yıldız: 4, 6 veya 8"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "A sweeping, jet-plane whoosh."
@@ -351,6 +371,10 @@ msgstr[1] "{n} kesme noktasının her birinde farklı bir geçiş: başka bir se
 msgid "A video or a photo is needed here"
 msgstr "Buraya bir video ya da fotoğraf gerekiyor"
 
+#: crates/rveg-video/src/flare.rs
+msgid "A wide arc made of fine rays, on the side of the lens center"
+msgstr "Mercek merkezi tarafında, ince ışınlardan geniş bir yay"
+
 #: crates/rveg-video/src/fx.rs
 msgid "ACCESS GRANTED"
 msgstr "ERİŞİM VERİLDİ"
@@ -367,11 +391,23 @@ msgstr "Önizleme kalitesinde ({quality}) projenin yaklaşık {seconds} sn’si"
 msgid "Above the high range"
 msgstr "Yüksek aralığın üstü"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Above zero, brighter on one side; below, on the other"
+msgstr "Sıfırın üstünde bir yan daha parlak, altında öteki yan"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Above zero, it only shows when the light nears the edges of the picture; below, only near the middle"
+msgstr "Sıfırın üstünde yalnızca ışık görüntünün kenarlarına yaklaşınca görünür; altında yalnızca ortaya yakınken"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Above zero, wider; below, taller"
+msgstr "Sıfırın üstünde daha geniş, altında daha yüksek"
+
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Action"
 msgstr "Aksiyon"
 
-#: crates/rveg-core/src/window.rs
+#: crates/rveg-core/src/window.rs crates/rveg-video/src/flare.rs
 msgid "Add"
 msgstr "Ekle"
 
@@ -411,6 +447,10 @@ msgstr "Ayar klibi ekle (efektleri altındaki tüm parçaları değiştirir)"
 msgid "Add an audio track"
 msgstr "Ses parçası ekle"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Add an element to the flare"
+msgstr "Parlamaya öğe ekle"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Add at the end"
 msgstr "Sona ekle"
@@ -423,9 +463,13 @@ msgstr "Ses parçası ekle"
 msgid "Add clip effect"
 msgstr "Klip efekti ekle"
 
-#: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Add effect"
 msgstr "Efekt ekle"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Add element"
+msgstr "Öğe ekle"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Add envelope"
@@ -438,6 +482,10 @@ msgstr "Oluşturulan klibi ekle"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Add generator"
 msgstr "Üreteç ekle"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Add it as one more flare"
+msgstr "Bir parlama daha olarak ekle"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Add it to {target}"
@@ -507,7 +555,7 @@ msgstr "Seslerini sakladığın klasörleri ekle: diğerleri gibi aranır, dinle
 msgid "Add title"
 msgstr "Başlık ekleme"
 
-#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Add to favorites"
 msgstr "Favorilere ekle"
 
@@ -550,6 +598,10 @@ msgstr "Şablon ekleniyor…"
 #: crates/rveg-video/src/transition.rs
 msgid "Additive dissolve"
 msgstr "Eklemeli erime"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Adds the element copied: {name}"
+msgstr "Kopyalanan öğeyi ekler: {name}"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Adds the frame at the cursor, with the clip's grade (Ctrl+Alt+G)"
@@ -669,6 +721,10 @@ msgstr "Alt+D, ardından: D veya V = varsayılan yerleşim · 1–5 = hazır yer
 msgid "Alt+Enter (or Ctrl+K) to open or close it"
 msgstr "Açmak veya kapatmak için Alt+Enter (veya Ctrl+K)"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Amber line"
+msgstr "Kehribar çizgi"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Ambience"
 msgstr "Ortam"
@@ -719,6 +775,10 @@ msgstr "Kameranın klip boyunca hareketini analiz et (Esc durdurur)"
 msgid "Analyzing the camera's motion… (Esc stops)"
 msgstr "Kamera hareketi analiz ediliyor… (Esc durdurur)"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Anamorphic"
+msgstr "Anamorfik"
+
 #: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Angle"
 msgstr "Açı"
@@ -766,6 +826,10 @@ msgstr "Animasyon hızı"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Another file in its place: its cuts, speed, effects and transitions stay. Or drop one on it with Alt"
 msgstr "Yerine başka bir dosya: kesimler, hız, efektler ve geçişler kalır. Ya da üzerine Alt ile bir dosya bırakın"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Another flare like this one: its elements are drawn again. Click as many times as you like"
+msgstr "Buna benzer başka bir parlama: öğeleri yeniden çekilir. İstediğiniz kadar tıklayın"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Another music: the montage gets longer or shorter so that its cuts fall on the beats"
@@ -840,6 +904,10 @@ msgid "Apply to {n} selected transition"
 msgid_plural "Apply to {n} selected transitions"
 msgstr[0] "Seçili {n} geçişe uygula"
 msgstr[1] "Seçili {n} geçişe uygula"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Arc"
+msgstr "Yay"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Arcade monitor"
@@ -1193,6 +1261,10 @@ msgstr "Bir şablonla başla…"
 msgid "Bell"
 msgstr "Çan"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Beside the axis, in % of the height of the picture"
+msgstr "Eksenin yanında, görüntü yüksekliğinin %'si olarak"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Best (full + blur)"
 msgstr "En iyi (tam + bulanıklık)"
@@ -1261,13 +1333,25 @@ msgstr "Siyah beyaz"
 msgid "Black and white toned warm brown."
 msgstr "Sıcak kahverengiye boyanmış siyah beyaz."
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Black hole"
+msgstr "Kara delik"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Black ink"
 msgstr "Siyah mürekkep"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Blade slash"
+msgstr "Kılıç darbesi"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Blades"
 msgstr "Kanatlar"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Blades of the iris"
+msgstr "Diyafram bıçakları"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/looks.rs
 msgid "Bleach bypass"
@@ -1284,6 +1368,10 @@ msgstr "Karışım"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Blend mode"
 msgstr "Karışım modu"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Blending"
+msgstr "Karıştırma"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Blinds"
@@ -1337,6 +1425,10 @@ msgstr "Mavi ← yeşil"
 msgid "Blue from red"
 msgstr "Mavi ← kırmızı"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Blue line"
+msgstr "Mavi çizgi"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Blue screen"
 msgstr "Mavi perde"
@@ -1381,7 +1473,7 @@ msgstr "Boing"
 msgid "Boing boing"
 msgstr "Hop hop"
 
-#: crates/rveg-video/src/particles.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/particles.rs
 msgid "Bokeh"
 msgstr "Bokeh"
 
@@ -1513,13 +1605,17 @@ msgstr "Önce parlak alanlar"
 msgid "Brighten"
 msgstr "Aydınlat"
 
-#: crates/rustyveg-app/src/compositing_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/flare_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs
 msgid "Brightness"
 msgstr "Parlaklık"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Brightness and contrast"
 msgstr "Parlaklık ve kontrast"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Brightness of an element of the flare"
+msgstr "Parlama öğesinin parlaklığı"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Brings the colors of the clip (or the selected clips) closer to this image: lift, gamma and gain wheels and saturation in the Color panel"
@@ -1552,6 +1648,10 @@ msgstr "Kabarcıklar"
 #: crates/rveg-video/src/distort.rs
 msgid "Bulge"
 msgstr "Şişkinlik"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Burst"
+msgstr "Patlayış"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Burst of rays"
@@ -1648,6 +1748,10 @@ msgstr "İptal"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Cancel this export"
 msgstr "Bu dışa aktarmayı iptal et"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Candle"
+msgstr "Mum"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Canvas texture"
@@ -1769,6 +1873,10 @@ msgstr "İmlece ortala"
 msgid "Center on the object"
 msgstr "Nesneye ortala"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Center or edges"
+msgstr "Merkez / kenarlar"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Center the view on the cursor"
 msgstr "Görünümü imlece ortala"
@@ -1853,6 +1961,10 @@ msgstr "Bu yer için bir dosya seç"
 msgid "Choose a file…"
 msgstr "Dosya seç…"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Choose a flare"
+msgstr "Parlama seç"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Choose a template"
 msgstr "Şablon seç"
@@ -1904,6 +2016,10 @@ msgstr "Kroma anahtar"
 #: crates/rveg-video/src/optics.rs
 msgid "Chromatic aberration"
 msgstr "Renk sapması"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Cinema"
+msgstr "Sinema"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Cinema bars"
@@ -2069,6 +2185,10 @@ msgstr ""
 "Tıklama: oraya git · çift tıklama: dosyasını seç · satırı bir diğerine sürükleme: klipleri takas et\n"
 "Zaman çizelgesinde de: boş bir yere ya da Alt ile herhangi bir klibin üzerine klip bırakın; yerini alır, kurgu korunur"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Click: goes on “{name}”"
+msgstr "Tıklama: “{name}” üzerine eklenir"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Click: its settings, and its box in the preview"
 msgstr "Tıklama: ayarları ve önizlemedeki kutusu"
@@ -2084,6 +2204,10 @@ msgstr "Tık: izle ve kırp · çift tık: imlece yerleştir · veya zaman çize
 #: crates/rustyveg-app/src/tools.rs
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr "Tık: farenin olduğu yerden böl · sürükle: orada böl ve farenin kapladığı kısmı iki yanda da kaldır."
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Click: takes the place of the flare of “{name}”"
+msgstr "Tıklama: “{name}” parlamasının yerini alır"
 
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
@@ -2209,10 +2333,6 @@ msgstr "Kaba gren"
 msgid "Coin"
 msgstr "Jeton"
 
-#: crates/rveg-video/src/fx.rs
-msgid "Cold flare"
-msgstr "Soğuk mercek parlaması"
-
 #: crates/rveg-video/src/looks.rs
 msgid "Cold green tint, muted colors, hard contrast."
 msgstr "Soğuk yeşil ton, donuk renkler, sert kontrast."
@@ -2221,7 +2341,7 @@ msgstr "Soğuk yeşil ton, donuk renkler, sert kontrast."
 msgid "Cold, clear light, restrained colors."
 msgstr "Soğuk, berrak ışık, ölçülü renkler."
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/time.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Color"
 msgstr "Renk"
 
@@ -2261,6 +2381,10 @@ msgstr "Renk düzeltici"
 msgid "Color dots"
 msgstr "Renkli noktalar"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Color fringes"
+msgstr "Renk saçakları"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Color grade copied"
 msgstr "Renk derecelendirmesi kopyalandı"
@@ -2288,6 +2412,14 @@ msgstr "Renk ayrıldı: ton {hue}°, doygunluk %{saturation}. Gerekirse aralıkl
 #: crates/rveg-video/src/enhance.rs
 msgid "Color noise"
 msgstr "Renk gürültüsü"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Color of the light"
+msgstr "Işığın rengi"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Color of the picture"
+msgstr "Görüntünün rengi"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Color phase"
@@ -2317,7 +2449,7 @@ msgstr "Değiştirilecek renk"
 msgid "Color to keep"
 msgstr "Korunacak renk"
 
-#: crates/rveg-video/src/particles.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/particles.rs
 msgid "Color variety"
 msgstr "Renk çeşitliliği"
 
@@ -2421,6 +2553,10 @@ msgstr "Hesaplama"
 msgid "Computing thumbnails…"
 msgstr "Küçük resimler hesaplanıyor…"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Concert"
+msgstr "Konser"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Concert hall"
 msgstr "Konser salonu"
@@ -2449,7 +2585,7 @@ msgstr "Sabit güç: iki farklı ses arasında ideal (varsayılan)"
 msgid "Constant quality, on the CRF scale: the lower it is, the more faithful the image and the larger the file. The same number gives the same picture in every format."
 msgstr "CRF ölçeğinde sabit kalite: ne kadar düşükse görüntü o kadar aslına sadık, dosya o kadar büyük olur. Aynı sayı her biçimde aynı görüntüyü verir."
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs
 msgid "Contrast"
 msgstr "Kontrast"
 
@@ -2481,7 +2617,7 @@ msgstr "Bu efektleri ayarlarıyla birlikte kopyalar; başka kliplere, parçalara
 msgid "Copies these effects with their settings, to paste them on other clips, tracks or the output"
 msgstr "Bu efektleri ayarlarıyla birlikte kopyalar; başka kliplere, parçalara veya çıkışa yapıştırmak için"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Copy"
 msgstr "Kopyala"
 
@@ -2530,6 +2666,10 @@ msgstr[1] "Seçili {n} ana kareyi kopyala"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Copy this effect"
 msgstr "Bu efekti kopyala"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Copy this flare, to paste it on another clip in the Effects panel"
+msgstr "Bu parlamayı kopyala; Efektler panelinde başka bir klibe yapıştırılabilir"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Copy this grade"
@@ -2605,6 +2745,10 @@ msgstr "{path} yazılamadı: {error}"
 msgid "Couldn't export the LUT: {error}"
 msgstr "LUT dışa aktarılamadı: {error}"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Count"
+msgstr "Adet"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Counterclockwise spin"
 msgstr "Ters yönde dönme"
@@ -2641,9 +2785,21 @@ msgstr "Oluştur"
 msgid "Credits (upward)"
 msgstr "Jenerik (yukarı)"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Crescent"
+msgstr "Hilal"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Crescent width"
+msgstr "Hilal genişliği"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Crisp detail"
 msgstr "Keskin ayrıntı"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Critical hit"
+msgstr "Kritik vuruş"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Crop"
@@ -2921,6 +3077,10 @@ msgstr "Sil\tDelete"
 msgid "Delete all"
 msgstr "Tümünü sil"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Delete an element of the flare"
+msgstr "Parlama öğesini sil"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Delete cross"
 msgstr "Artıyı sil"
@@ -2996,6 +3156,14 @@ msgid "Delete the {n} selected keyframe"
 msgid_plural "Delete the {n} selected keyframes"
 msgstr[0] "Seçili {n} ana kareyi sil"
 msgstr[1] "Seçili {n} ana kareyi sil"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Delete this element"
+msgstr "Bu öğeyi sil"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Delete this flare"
+msgstr "Bu parlamayı sil"
 
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete this keyframe"
@@ -3073,7 +3241,7 @@ msgstr "Ayır: şu an olduğu yerde kalır"
 msgid "Detached: it stays where it is now"
 msgstr "Ayrıldı: şu an olduğu yerde kalır"
 
-#: crates/rveg-video/src/generate.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transition.rs
 msgid "Detail"
 msgstr "Ayrıntı"
 
@@ -3100,6 +3268,10 @@ msgstr "Diyalog"
 #: crates/rveg-core/src/path.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/transition.rs
 msgid "Diamond"
 msgstr "Elmas"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Diamond sparkle"
+msgstr "Elmas ışıltısı"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Diamonds"
@@ -3151,15 +3323,23 @@ msgstr "Yön"
 msgid "Directional blur"
 msgstr "Yönlü bulanıklık"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Dirty lens"
+msgstr "Kirli mercek"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Disabled (sharp frames)"
 msgstr "Kapalı (net kareler)"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Discreet sun"
+msgstr "Hafif güneş"
 
 #: crates/rveg-video/src/transition.rs
 msgid "Dissolve"
 msgstr "Erime"
 
-#: crates/rveg-video/src/keying.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/keying.rs
 msgid "Distance"
 msgstr "Uzaklık"
 
@@ -3222,6 +3402,10 @@ msgstr "Noktalar"
 #: crates/rveg-video/src/transition.rs
 msgid "Dots all at once"
 msgstr "Tüm noktalar birden"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Double glass"
+msgstr "Çift cam"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Double whoosh"
@@ -3517,6 +3701,10 @@ msgstr "Geçişi bir kesme noktasına, örtüşmeye veya bir video klibinin boş
 msgid "Drop videos, images, sounds or folders here, or click to choose"
 msgstr "Videoları, görüntüleri, sesleri veya klasörleri buraya bırakın ya da seçmek için tıklayın"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Drops"
+msgstr "Damlalar"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Drops quickly, then eases off"
 msgstr "Hızla düşer, sonra yumuşar"
@@ -3541,6 +3729,14 @@ msgstr "Kuru seviye"
 msgid "Dry run: the verified installer would be launched ({path})."
 msgstr "Deneme çalıştırması: doğrulanan yükleyici başlatılırdı ({path})."
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Duplicate"
+msgstr "Çoğalt"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Duplicate an element of the flare"
+msgstr "Parlama öğesini çoğalt"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/own_moves_ui.rs crates/rveg-video/src/animate.rs
 msgid "Duration"
 msgstr "Süre"
@@ -3549,13 +3745,17 @@ msgstr "Süre"
 msgid "During playback: the return point becomes the playback position"
 msgstr "Oynatma sırasında: dönüş noktası oynatma konumu olur"
 
-#: crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs
 msgid "Dust"
 msgstr "Toz"
 
 #: crates/rveg-video/src/repair.rs
 msgid "Dust and dead pixels"
 msgstr "Toz ve ölü pikseller"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Dust, scratches, drops, smudges or frost, lit by the light"
+msgstr "Işığın aydınlattığı toz, çizik, damla, leke veya buz"
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "Dynamics"
@@ -3568,6 +3768,10 @@ msgstr "EQ"
 #: crates/rveg-video/src/fx.rs
 msgid "EVERY WORD LIGHTS UP"
 msgstr "HER KELİME PARLIYOR"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Each branch opens in two at its end"
+msgstr "Her kol ucunda ikiye ayrılır"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Each clip keeps about its length: every cut moves to the nearest beat"
@@ -3609,17 +3813,33 @@ msgstr "Yankılar"
 msgid "Echoes that bounce from one side to the other."
 msgstr "Bir yandan öbürüne seken yankılar."
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Eclipse"
+msgstr "Tutulma"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Edge darkening"
 msgstr "Kenar koyulaştırma"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Edge flash"
+msgstr "Kenarda parlama"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Edge softness: {value}"
 msgstr "Kenar yumuşaklığı: {value}"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Edge width"
+msgstr "Kenar genişliği"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Edges"
 msgstr "Kenarlar"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Edges of the picture"
+msgstr "Görüntünün kenarları"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Edit"
@@ -3632,6 +3852,10 @@ msgstr "Metinle kurgula"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Edit cursor set at {time}: stopping will return here"
 msgstr "Düzenleme imleci {time} konumuna kondu: durdurunca buraya dönülür"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Edit in Open Flare"
+msgstr "Open Flare'de düzenle"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Edit something, and it can become a template: its clips are replaced, its cuts, effects and music stay."
@@ -3665,6 +3889,10 @@ msgstr "Elastik"
 msgid "Elastic entrance"
 msgstr "Elastik giriş"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Electric"
+msgstr "Elektrikli"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Electric zap"
 msgstr "Elektrik çarpması"
@@ -3672,6 +3900,18 @@ msgstr "Elektrik çarpması"
 #: crates/rveg-video/src/fx.rs
 msgid "Elegant serif"
 msgstr "Zarif tırnaklı yazı"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Element copied: Paste adds it to another flare"
+msgstr "Öğe kopyalandı: Yapıştır onu başka bir parlamaya ekler"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Element of the flare"
+msgstr "Parlama öğesi"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Elements"
+msgstr "Öğeler"
 
 #: crates/rveg-core/src/window.rs
 msgid "Ellipse"
@@ -3693,7 +3933,7 @@ msgstr "Kurguda bir yeri boşalt"
 msgid "Empty the montage"
 msgstr "Kurguyu boşalt"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Enable / bypass"
 msgstr "Etkinleştir / atla"
 
@@ -3760,6 +4000,10 @@ msgstr "Sonsuz yükseliş"
 #: crates/rveg-video/src/fx.rs
 msgid "Endless spin"
 msgstr "Sonsuz dönüş"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Energy"
+msgstr "Enerji"
 
 #: crates/rveg-video/src/enhance.rs
 msgid "Enhance"
@@ -3901,6 +4145,10 @@ msgstr "Tüm ana kareler ve seçenekler kaldırılır: varsayılan çerçeve"
 msgid "Every other column"
 msgstr "Her iki sütundan biri"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Every other point"
+msgstr "Her ikinci kol"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Every other row"
 msgstr "Her iki satırdan biri"
@@ -3953,7 +4201,7 @@ msgstr "Çıkış animasyonu"
 msgid "Expand"
 msgstr "Genişlet"
 
-#: crates/rveg-audio/src/sounds.rs
+#: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/flare_looks.rs
 msgid "Explosion"
 msgstr "Patlama"
 
@@ -4065,6 +4313,10 @@ msgstr "FX (Efektler panelini açar)"
 msgid "FX…"
 msgstr "FX…"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Faces the light"
+msgstr "Işığa dönük"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/title.rs
 msgid "Fade"
 msgstr "Solma"
@@ -4125,6 +4377,14 @@ msgstr "Yavaşça azalır, sonra hızlanır (ses için varsayılan)"
 msgid "Fades: pull the top corner of an event, then drag the yellow bar; right-click it: its curve"
 msgstr "Belirme/kaybolma: bir klibin üst köşesini çekin, sonra sarı çubuğu sürükleyin; ona sağ tıklayın: eğrisi"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Failing lamp"
+msgstr "Bozuk lamba"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Failing tube"
+msgstr "Bozuk floresan"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Falling letters"
 msgstr "Düşen harfler"
@@ -4140,6 +4400,10 @@ msgstr "Düşen synth"
 #: crates/rveg-video/src/fx.rs
 msgid "False color infrared"
 msgstr "Sahte renkli kızılötesi"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Family film"
+msgstr "Aile filmi"
 
 #: crates/rveg-core/src/curve.rs
 msgid "Fast"
@@ -4197,7 +4461,7 @@ msgstr "Hızlı, kilit anda ağır çekim, yeniden hızlı"
 msgid "Faster or slower, the pitch stays the same: a voice stays the same voice"
 msgstr "Daha hızlı ya da daha yavaş, perde değişmez: bir ses aynı ses olarak kalır"
 
-#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Favorites"
 msgstr "Favoriler"
 
@@ -4262,6 +4526,10 @@ msgstr "En iyi anlarla doldur"
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Fill with the project media"
 msgstr "Proje medyasıyla doldur"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Filling"
+msgstr "Dolgu"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Fills small holes in the selected area"
@@ -4355,6 +4623,18 @@ msgstr "Bul…"
 msgid "Fine grain"
 msgstr "İnce gren"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Fine lines"
+msgstr "İnce çizgiler"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Fine rays"
+msgstr "İnce ışınlar"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Fine rays of all lengths around the light"
+msgstr "Işığın çevresinde her uzunlukta ince ışınlar"
+
 #: crates/rveg-audio/src/effects.rs
 msgid "Fine tune"
 msgstr "İnce ayar"
@@ -4362,6 +4642,10 @@ msgstr "İnce ayar"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Fire"
 msgstr "Ateş"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Fire soul"
+msgstr "Ateş ruhu"
 
 #: crates/rveg-video/src/particles.rs
 msgid "Fireflies"
@@ -4403,6 +4687,22 @@ msgstr "Geri sayımla beş an, her biri kendi numarasıyla"
 msgid "Flanger"
 msgstr "Flanger"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Flare alone"
+msgstr "Yalnızca parlama"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Flare {n}"
+msgstr "Parlama {n}"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Flare “{name}” deleted"
+msgstr "“{name}” parlaması silindi"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Flares"
+msgstr "Parlamalar"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Flash"
 msgstr "Flaş"
@@ -4411,13 +4711,29 @@ msgstr "Flaş"
 msgid "Flash length"
 msgstr "Flaş süresi"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Flashbang"
+msgstr "Flaş bombası"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Flashes"
 msgstr "Flaşlar"
 
-#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Flashlight"
+msgstr "El feneri"
+
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs
 msgid "Flicker"
 msgstr "Titreme"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Flicker speed"
+msgstr "Titreme hızı"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Flicker style"
+msgstr "Titreme tarzı"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Flickering lights"
@@ -4579,6 +4895,10 @@ msgstr "Dört renk (CMYK)"
 msgid "Four corners"
 msgstr "Dört köşe"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Four points"
+msgstr "Dört kol"
+
 #: crates/rveg-video/src/generate.rs
 msgid "Fractal noise"
 msgstr "Fraktal gürültü"
@@ -4639,6 +4959,10 @@ msgstr "Dondurmalar"
 msgid "Frequency"
 msgstr "Frekans"
 
+#: crates/rveg-video/src/flare.rs
+msgid "From"
+msgstr "Başlangıç"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "From black"
 msgstr "Siyahtan"
@@ -4659,6 +4983,10 @@ msgstr "Soldan sağa; bir panorama uçtan uca taranır"
 msgid "From right to left; a panorama is crossed from one end to the other"
 msgstr "Sağdan sola; bir panorama uçtan uca taranır"
 
+#: crates/rveg-video/src/flare.rs
+msgid "From straight sides to a circle"
+msgstr "Düz kenarlardan daireye"
+
 #: crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "From the center"
 msgstr "Merkezden"
@@ -4670,6 +4998,10 @@ msgstr "İmleçten itibaren ses durana kadar yavaşlar, perdesi de onunla birlik
 #: crates/rveg-video/src/title.rs
 msgid "From the edges"
 msgstr "Kenarlardan"
+
+#: crates/rveg-video/src/flare.rs
+msgid "From this brightness on, the picture counts as a light"
+msgstr "Bu parlaklıktan itibaren görüntü ışık sayılır"
 
 #: crates/rveg-engine/src/moves.rs
 msgid "From top to bottom; a tall picture is gone down whole"
@@ -4683,6 +5015,10 @@ msgstr "İmleçteki yerinden, elle konduğu yerlere kadar"
 msgid "From −100% (reverse) to 1000%: clamped to the limit"
 msgstr "−%100 (ters) ile %1000 arası: sınıra çekilir"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Frost"
+msgstr "Buz"
+
 #: crates/rveg-video/src/keying.rs
 msgid "Frosted glass"
 msgstr "Buzlu cam"
@@ -4690,6 +5026,14 @@ msgstr "Buzlu cam"
 #: crates/rveg-video/src/fx.rs
 msgid "Frosted glass panel"
 msgstr "Buzlu cam panel"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Frosted window"
+msgstr "Buzlu cam"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Full moon"
+msgstr "Dolunay"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Full size on the left screen"
@@ -4751,6 +5095,10 @@ msgstr "Galeri: referans için “Görüntü içe aktar…”; çift tık = öni
 msgid "Game over"
 msgstr "Oyun bitti"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Gaming"
+msgstr "Oyun"
+
 #: crates/rveg-engine/src/starters.rs
 msgid "Gaming montage"
 msgstr "Oyun montajı"
@@ -4790,6 +5138,10 @@ msgstr "Üreteç boyutu"
 #: crates/rveg-audio/src/source.rs crates/rveg-video/src/generator.rs
 msgid "Generators"
 msgstr "Üreteçler"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Gentle"
+msgstr "Hafif"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Gentle S-curve, barely lifted blacks, rolled-off highlights, slightly restrained colors."
@@ -4831,6 +5183,10 @@ msgstr "Hayalet"
 msgid "Ghost trail"
 msgstr "Hayalet iz"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Ghosts and glows stretched as by the lenses of widescreen cinema: above zero, upright ovals; below, flat ones"
+msgstr "Geniş ekran sinema mercekleriyle olduğu gibi uzayan hayaletler ve parıltılar: sıfırın üstünde dik, altında yatık ovaller"
+
 #: crates/rveg-video/src/time.rs
 msgid "Ghosts behind"
 msgstr "Arkada hayaletler"
@@ -4853,6 +5209,10 @@ msgstr "Bu klibe kendine ait bir ses verir"
 msgid "Glass break"
 msgstr "Cam kırılması"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Glint"
+msgstr "Işıltı"
+
 #: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/transition.rs
 msgid "Glitch"
 msgstr "Glitch"
@@ -4873,7 +5233,7 @@ msgstr "Parlaklık"
 msgid "Glossy flip"
 msgstr "Parlak çevirme"
 
-#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
+#: crates/rveg-video/src/artistic.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
 msgid "Glow"
 msgstr "Parıltı"
 
@@ -4949,7 +5309,7 @@ msgstr "Altın"
 msgid "Gold fill"
 msgstr "Altın dolgu"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/flare_looks.rs crates/rveg-video/src/fx.rs
 msgid "Gold letters"
 msgstr "Altın harfler"
 
@@ -4965,7 +5325,7 @@ msgstr "Altın ton"
 msgid "Golden"
 msgstr "Altın"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/flare_looks.rs crates/rveg-video/src/fx.rs
 msgid "Golden hour"
 msgstr "Altın saat"
 
@@ -5001,7 +5361,7 @@ msgid_plural "Grade pasted on {n} clips."
 msgstr[0] "Derecelendirme {n} klibe yapıştırıldı."
 msgstr[1] "Derecelendirme {n} klibe yapıştırıldı."
 
-#: crates/rveg-core/src/window.rs crates/rveg-video/src/generate.rs
+#: crates/rveg-core/src/window.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/generate.rs
 msgid "Gradient"
 msgstr "Degrade"
 
@@ -5143,6 +5503,10 @@ msgstr "Yarım vuruşlar"
 msgid "Halftone"
 msgstr "Yarım ton"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Halo"
+msgstr "Hale"
+
 #: crates/rveg-video/src/generator.rs
 msgid "Hand color"
 msgstr "İbre rengi"
@@ -5194,6 +5558,14 @@ msgstr "Pus"
 #: crates/rveg-video/src/enhance.rs
 msgid "Haze color"
 msgstr "Pus rengi"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Headlights"
+msgstr "Farlar"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Headshot"
+msgstr "Kafadan vuruş"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Hear / see one second at the cursor"
@@ -5267,6 +5639,10 @@ msgstr "Zarfı gizle"
 msgid "Hide it with the object"
 msgstr "Nesneyle birlikte gizle"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Hide or show this element"
+msgstr "Bu öğeyi gizle veya göster"
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Hide the edges"
 msgstr "Kenarları gizle"
@@ -5335,6 +5711,10 @@ msgstr "Tut"
 msgid "Hold the button and draw around the subject; let go to close the shape · Esc: cancel"
 msgstr "Düğmeyi basılı tutup konunun çevresini çizin; şekli kapatmak için bırakın · Esc: iptal"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Hollow"
+msgstr "Boşluk"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Hollow letters"
 msgstr "İçi boş harfler"
@@ -5351,6 +5731,10 @@ msgstr "Bal peteği"
 msgid "Honeycomb from the center"
 msgstr "Merkezden bal peteği"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Hoop"
+msgstr "Çember"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Horizontal"
 msgstr "Yatay"
@@ -5362,6 +5746,10 @@ msgstr "Yatay"
 #: crates/rveg-video/src/repair.rs
 msgid "Hot and dead pixels too"
 msgstr "Sıcak ve ölü pikseller de"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Hover a flare to see it in the preview, click it to put it there. It can also be dragged onto a clip, a track header or an empty spot of a track, where it becomes a clip of its own. Right-click: more."
+msgstr "Önizlemede görmek için bir parlamanın üzerine gelin, yerleştirmek için tıklayın. Bir klibe, bir iz başlığına veya bir izin boş yerine de sürüklenebilir; orada kendi başına bir klip olur. Sağ tıklama: daha fazlası."
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Hover an effect to see it in the preview. Drag it onto a clip, a track header or outside the tracks (video output). Right-click: more."
@@ -5375,6 +5763,22 @@ msgstr "Çerçevenin ne kadar sakin olduğu: 0'da konuya yapışıktır"
 msgid "How close the frame is: at 100 %, it takes the whole height of what was filmed"
 msgstr "Çerçevenin ne kadar yakın olduğu: %100’de çekimin tüm yüksekliğini alır"
 
+#: crates/rveg-video/src/flare.rs
+msgid "How different they are from one another"
+msgstr "Birbirlerinden ne kadar farklı oldukları"
+
+#: crates/rveg-video/src/flare.rs
+msgid "How far around the light the picture is looked at (in % of the height)"
+msgstr "Işığın çevresinde görüntüye ne kadar uzağa kadar bakıldığı (yüksekliğin %'si)"
+
+#: crates/rveg-video/src/flare.rs
+msgid "How far from the axis the ghosts may be"
+msgstr "Hayaletlerin eksenden ne kadar uzaklaşabileceği"
+
+#: crates/rveg-video/src/flare.rs
+msgid "How far out of the picture the light still makes a flare (in % of the height)"
+msgstr "Işığın görüntünün ne kadar dışındayken hâlâ parlama oluşturduğu (yüksekliğin %'si)"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "How far the moves go"
 msgstr "Hareketlerin genişliği"
@@ -5382,6 +5786,10 @@ msgstr "Hareketlerin genişliği"
 #: crates/rveg-video/src/fx.rs
 msgid "How far through the letters the highlight is: with keyframes, each word lights up when it is said. 0: it goes evenly through the clip"
 msgstr "Vurgunun harflerde nereye kadar geldiği: anahtar karelerle her kelime söylendiğinde parlar. 0: klip boyunca eşit hızla ilerler"
+
+#: crates/rveg-video/src/flare.rs
+msgid "How long every other point is: at 0 %, half as many points"
+msgstr "Her ikinci kolun uzunluğu: %0'da kol sayısı yarıya iner"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "How long the shutter stays open while the frame moves: 0%, sharp; 50%, like a film camera"
@@ -5395,6 +5803,10 @@ msgstr "Deklanşörün açık kalma süresi: %50 sinema kamerası gibi, %100 ço
 msgid "How many of the best ones are taken"
 msgstr "En iyilerden kaç tanesinin alınacağı"
 
+#: crates/rveg-video/src/flare.rs
+msgid "How many sides the shape has; under 3, a circle"
+msgstr "Şeklin kaç kenarı olduğu; 3'ün altında daire"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "How much of the object it looks at (part of the height of the picture): larger when it is lost, smaller when what is around moves differently. It is then followed again from the cursor"
 msgstr "Nesnenin ne kadarına baktığı (görüntü yüksekliğinin bir bölümü): kaybediyorsa daha büyük, çevresi farklı hareket ediyorsa daha küçük. Ardından imleçten itibaren yeniden izlenir"
@@ -5402,6 +5814,10 @@ msgstr "Nesnenin ne kadarına baktığı (görüntü yüksekliğinin bir bölüm
 #: crates/rveg-video/src/fx.rs
 msgid "How much of the picture stays visible around the shape"
 msgstr "Şeklin çevresinde görüntünün ne kadarının görünür kalacağı"
+
+#: crates/rveg-video/src/flare.rs
+msgid "How much the colors of the rainbow replace its own"
+msgstr "Gökkuşağı renklerinin kendi renginin yerini ne kadar aldığı"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
@@ -5415,7 +5831,7 @@ msgstr "Parçanın alttaki parçalarla nasıl karıştığı. Önizlemede görme
 msgid "How to read the source: standard video, HDR, or your camera's log"
 msgstr "Kaynağın nasıl okunacağı: standart video, HDR veya kameranızın log biçimi"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/creative.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs
 msgid "Hue"
 msgstr "Ton"
 
@@ -5454,6 +5870,10 @@ msgstr "Hz"
 #: crates/rustyveg-cli/src/main.rs
 msgid "IRIS TRANSITION"
 msgstr "IRIS GECISI"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Ice crystal"
+msgstr "Buz kristali"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Ice crystals"
@@ -5530,6 +5950,10 @@ msgstr "İçe aktarılan görüntü"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Import…"
 msgstr "İçe aktar…"
+
+#: crates/rveg-video/src/flare.rs
+msgid "In % of the height of the picture"
+msgstr "Görüntü yüksekliğinin %'si olarak"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "In a copy of the project"
@@ -5679,6 +6103,10 @@ msgstr "Arayüz"
 msgid "Interface sound"
 msgstr "Arayüz sesi"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Interrogation"
+msgstr "Sorgu"
+
 #: crates/rveg-core/src/window.rs
 msgid "Intersect"
 msgstr "Kesiştir"
@@ -5711,7 +6139,7 @@ msgstr "Pencereyi ters çevir"
 msgid "Iris"
 msgstr "İris"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/transition.rs
 msgid "Irregularity"
 msgstr "Düzensizlik"
 
@@ -5763,6 +6191,10 @@ msgstr "Şu an olduğu yerde kalır"
 msgid "It takes the speed of its picture, always in sync with it."
 msgstr "Görüntüsünün hızını alır, onunla her zaman eşzamanlıdır."
 
+#: crates/rveg-video/src/flare.rs
+msgid "It turns so as to keep looking at the center of the lens"
+msgstr "Hep mercek merkezine bakacak şekilde döner"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It turns with the object"
 msgstr "Nesneyle birlikte döner"
@@ -5786,6 +6218,10 @@ msgstr "Kesimleri, hızı, efektleri ve geçişleri kalır"
 #: crates/rustyveg-app/src/fx_keys.rs
 msgid "Its keyframes go away; it keeps the value it has at the cursor"
 msgstr "Ana kareleri kalkar; imleçteki değerini korur"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Its library, its elements one by one, and all their settings"
+msgstr "Kitaplığı, tek tek öğeleri ve bunların tüm ayarları"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Its middle comes on the cross"
@@ -5838,6 +6274,10 @@ msgstr "Atlamalar ve geri oynatma her videoda anında olur; daha çok yer kaplar
 #: crates/rveg-engine/src/moves.rs
 msgid "Jumps closer on each beat, then moves back"
 msgstr "Her vuruşta yakına sıçrar, sonra geri çekilir"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Just a glow"
+msgstr "Yalnızca bir parıltı"
 
 #: crates/rveg-video/src/distort.rs crates/rveg-video/src/transition.rs
 msgid "Kaleidoscope"
@@ -6045,6 +6485,10 @@ msgstr "LUT konumu"
 msgid "LUT_3D_SIZE or LUT_1D_SIZE missing"
 msgstr "LUT_3D_SIZE veya LUT_1D_SIZE eksik"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Lamps"
+msgstr "Lambalar"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "Landing"
 msgstr "İniş"
@@ -6072,6 +6516,10 @@ msgstr "Full HD’den büyük, saniyede 60 kareden fazla, HEVC, AV1, VP9 veya 10
 #: crates/rveg-audio/src/sounds.rs
 msgid "Laser"
 msgstr "Lazer"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Laser sight"
+msgstr "Lazer nişangâh"
 
 #: crates/rustyveg-app/src/edge_view.rs
 msgid "Last frame · {name}"
@@ -6181,7 +6629,7 @@ msgstr "Bir kesme noktasına veya bir klibin boş ucuna bırakılan ya da T ile 
 msgid "Length of what is taken: from {from} to {to}"
 msgstr "Alınan bölümün süresi: {from} – {to}"
 
-#: crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Lens"
 msgstr "Mercek"
 
@@ -6192,6 +6640,18 @@ msgstr "Mercek (merkezden)"
 #: crates/rveg-video/src/optics.rs
 msgid "Lens blur"
 msgstr "Mercek bulanıklığı"
+
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/fx_library.rs
+msgid "Lens center"
+msgstr "Mercek merkezi"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Lens center X"
+msgstr "Mercek merkezi X"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Lens center Y"
+msgstr "Mercek merkezi Y"
 
 #: crates/rveg-video/src/distort.rs
 msgid "Lens distortion"
@@ -6204,6 +6664,10 @@ msgstr "Mercek parlaması"
 #: crates/rveg-video/src/fx.rs
 msgid "Lens fringe"
 msgstr "Mercek renk saçağı"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Lens ghost"
+msgstr "Mercek hayaleti"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/title.rs
 msgid "Letter by letter"
@@ -6241,6 +6705,10 @@ msgstr "Seviye (çift tık: 0)"
 msgid "Level (opacity)"
 msgstr "Seviye (opaklık)"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Level up"
+msgstr "Seviye atlama"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Level {value}%"
 msgstr "Seviye %{value}"
@@ -6261,13 +6729,21 @@ msgstr "Lift"
 msgid "Lift (blacks), gamma (midtones), gain (whites), offset (everything)"
 msgstr "Lift (siyahlar), gamma (orta tonlar), gain (beyazlar), offset (her şey)"
 
-#: crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/transition.rs
 msgid "Light"
 msgstr "Işık"
 
 #: crates/rveg-video/src/title.rs
 msgid "Light (300)"
 msgstr "Hafif (300)"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Light X"
+msgstr "Işık X"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Light Y"
+msgstr "Işık Y"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Light and shadow"
@@ -6305,7 +6781,7 @@ msgstr "Hafif gürültü azaltma"
 msgid "Light only"
 msgstr "Yalnızca ışık"
 
-#: crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Light rays"
 msgstr "Işık huzmeleri"
 
@@ -6316,6 +6792,10 @@ msgstr "Işık taraması"
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/time.rs
 msgid "Light trails"
 msgstr "Işık izleri"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Light veil"
+msgstr "Işık perdesi"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Light wrap"
@@ -6450,6 +6930,10 @@ msgstr "Log"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Log wheel ranges"
 msgstr "Log tekerlek aralıkları"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Logo glint"
+msgstr "Logo ışıltısı"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Long for {size}: the picture will be small. A shorter part would look better."
@@ -6635,6 +7119,10 @@ msgstr "Dergi baskısı"
 msgid "Magenta (+) or green (−)"
 msgstr "Macenta (+) veya yeşil (−)"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Magenta dream"
+msgstr "Macenta rüya"
+
 #: crates/rveg-video/src/transform.rs
 msgid "Magnification"
 msgstr "Büyütme"
@@ -6700,6 +7188,10 @@ msgstr[1] "{n} proxy oluşturuluyor: %{percent}"
 #: crates/rveg-video/src/fx.rs
 msgid "Mandala"
 msgstr "Mandala"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Many reflections of the iris along the axis, all different"
+msgstr "Eksen boyunca diyaframın hepsi farklı birçok yansıması"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs
 msgid "Marble"
@@ -6891,6 +7383,10 @@ msgstr "Orta 2: frekans"
 msgid "Mid 2: gain"
 msgstr "Orta 2: gain"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Midday sun"
+msgstr "Öğle güneşi"
+
 #: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/creative.rs
 msgid "Midtones"
 msgstr "Orta tonlar"
@@ -6975,6 +7471,10 @@ msgstr "Canavar sesi"
 msgid "More than the free memory: Windows may slow down while it is computed"
 msgstr "Boş bellekten fazla: hesaplama sırasında Windows yavaşlayabilir"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Morning mist"
+msgstr "Sabah sisi"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Morph"
 msgstr "Morfing"
@@ -7011,6 +7511,14 @@ msgstr "Taşı"
 msgid "Move a keyframe"
 msgstr "Ana kareyi taşı"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Move an element of the flare"
+msgstr "Parlama öğesini taşı"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Move down"
+msgstr "Aşağı taşı"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move down (applied later)"
 msgstr "Aşağı taşı (daha sonra uygulanır)"
@@ -7043,6 +7551,10 @@ msgstr "Bir piksel sağa taşı (kırparken: kenarı)"
 msgid "Move points"
 msgstr "Noktaları taşı"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Move the light of the flare"
+msgstr "Parlamanın ışığını taşı"
+
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Move title"
 msgstr "Başlığı taşı"
@@ -7054,6 +7566,10 @@ msgstr "İzleme artısını taşı"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Move transition"
 msgstr "Geçişi taşı"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Move up"
+msgstr "Yukarı taşı"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move up (applied earlier)"
@@ -7098,6 +7614,10 @@ msgstr "Canlandır"
 #: crates/rveg-engine/src/moves.rs
 msgid "Moves back fast, then settles: to come out of a cut"
 msgstr "Hızla geri çekilir, sonra durulur: bir kesmeden çıkış için"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Movie title"
+msgstr "Film başlığı"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Moving checkerboard"
@@ -7147,9 +7667,17 @@ msgstr "Sessizde"
 msgid "Muted colors"
 msgstr "Soluk renkler"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Muzzle flash"
+msgstr "Namlu alevi"
+
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "My clips on its cover"
 msgstr "Kapağında kliplerim"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "My flares"
+msgstr "Parlamalarım"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "My moves"
@@ -7187,9 +7715,21 @@ msgstr "Ad"
 msgid "Name of the preset:"
 msgstr "Ön ayarın adı:"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Natural"
+msgstr "Doğal"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Natural light"
+msgstr "Doğal ışık"
+
 #: crates/rustyveg-app/src/pitch.rs
 msgid "Natural voice"
 msgstr "Doğal ses"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Natural: like light on film, bright without harsh edges. Add: stronger. Screen: softer. Flare alone: without the picture, to lay it over another track"
+msgstr "Doğal: filmdeki ışık gibi, sert kenarlar olmadan parlak. Toplama: daha güçlü. Ekran: daha yumuşak. Yalnızca parlama: görüntü olmadan, başka bir izin üzerine koymak için"
 
 #: crates/rveg-engine/src/moves.rs
 msgid "Near and far"
@@ -7203,7 +7743,7 @@ msgstr "En yakın vuruş"
 msgid "Neither clip has pictures left beyond the cut: trim one of them to make room for a transition"
 msgstr "İki klibin de kesme noktasının ötesinde görüntüsü kalmadı: geçişe yer açmak için birini kırpın"
 
-#: crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/creative.rs crates/rveg-video/src/flare_looks.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/stylize.rs
 msgid "Neon"
 msgstr "Neon"
 
@@ -7218,6 +7758,10 @@ msgstr "Neon hatlar"
 #: crates/rveg-video/src/fx.rs
 msgid "Neon sign"
 msgstr "Neon tabela"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Nervous"
+msgstr "Gergin"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Neutral curve"
@@ -7254,6 +7798,10 @@ msgstr "Yeni proje: medya içe aktarın (Ctrl+I veya Dosya Gezgini'nden sürükl
 #: crates/rustyveg-app/src/app.rs
 msgid "New project: import media or add a generator (left panel)"
 msgstr "Yeni proje: medya içe aktarın veya bir üreteç ekleyin (sol panel)"
+
+#: crates/rveg-video/src/flare.rs
+msgid "New shapes per second"
+msgstr "Saniyede şekil"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "New track"
@@ -7314,6 +7862,10 @@ msgstr "Sonraki araç"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next track"
 msgstr "Sonraki parça"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Night city"
+msgstr "Gece şehir"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Night video rescue"
@@ -7398,6 +7950,10 @@ msgstr "Seçili zarf noktası yok: Zarf aracıyla noktalara tıklayın veya çev
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "No favorite yet: click the star of a sound"
 msgstr "Henüz favori yok: bir sesin yıldızına tıkla"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "No flare matches “{query}”"
+msgstr "“{query}” ile eşleşen parlama yok"
 
 #: crates/rustyveg-app/src/font_picker.rs
 msgid "No font found"
@@ -7571,6 +8127,10 @@ msgstr "Solo değil"
 msgid "Notch"
 msgstr "Çentik"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Nothing"
+msgstr "Hiçbir şey"
+
 #: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Nothing found"
 msgstr "Hiçbir şey bulunamadı"
@@ -7643,6 +8203,10 @@ msgstr "Bildirim"
 msgid "Number"
 msgstr "Numara"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Number of rays"
+msgstr "Işın sayısı"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Numpad {key}"
 msgstr "Num {key}"
@@ -7699,6 +8263,22 @@ msgstr "Okyanus dalgaları"
 msgid "Octagon"
 msgstr "Sekizgen"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Of the lens"
+msgstr "Mercekten"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Of the light"
+msgstr "Işıktan"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Off the axis"
+msgstr "Eksen dışı"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Off-screen"
+msgstr "Ekran dışı"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"
 msgstr "Çevrimdışı: {error}"
@@ -7743,6 +8323,10 @@ msgstr "Eski film"
 msgid "Old film flicker"
 msgstr "Eski film titremesi"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Old lens"
+msgstr "Eski mercek"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Old master"
 msgstr "Eski usta"
@@ -7779,6 +8363,14 @@ msgstr "Tüm canlandırılmış ayarlarda, değiştirmeden: şu anki görünüm 
 msgid "On the beat"
 msgstr "Ritme göre"
 
+#: crates/rveg-video/src/flare.rs
+msgid "On the lens"
+msgstr "Mercek üzerinde"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "On the picture, or alone on black"
+msgstr "Görüntünün üzerinde ya da siyah üzerinde tek başına"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "On the timeline, at the project's cursor, which then goes to its end (A)"
 msgstr "Zaman çizelgesinde, projenin imlecine; imleç sonra bunun sonuna gider (A)"
@@ -7786,6 +8378,10 @@ msgstr "Zaman çizelgesinde, projenin imlecine; imleç sonra bunun sonuna gider 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
 msgstr "Zaman çizelgesinde: nokta eklemek için yeşil çizgiye çift tıklayın, ayarlamak için bir noktayı sürükleyin, eğrisi için noktaya sağ tıklayın."
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "On the water"
+msgstr "Su üzerinde"
 
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "On two lines at most, cut where one breathes"
@@ -7859,6 +8455,10 @@ msgstr "Bir oktav daha pes"
 msgid "One of the sounds of the recording"
 msgstr "Kaydın seslerinden biri"
 
+#: crates/rveg-video/src/flare.rs
+msgid "One reflection of the iris, placed where you want on the axis"
+msgstr "Diyaframın bir yansıması, eksende istediğiniz yerde"
+
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One semitone higher"
 msgstr "Yarım ton daha tiz"
@@ -7895,6 +8495,10 @@ msgstr "Yalnızca bir kez, Hugging Face'ten, {folder} içine. Sesin kendisi bu b
 msgid "Only solo tracks play (video and audio separately)"
 msgstr "Yalnızca solo parçalar çalar (video ve ses ayrı ayrı)"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Only the elements in solo show"
+msgstr "Yalnızca solodaki öğeler görünür"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Only the envelopes change, the events stay locked. Drag a rectangle to select points, then drag one of them to move them all · Delete removes them."
 msgstr "Yalnızca zarflar değişir, klipler kilitli kalır. Nokta seçmek için bir dikdörtgen sürükleyin, sonra hepsini taşımak için birini sürükleyin · Delete onları siler."
@@ -7930,6 +8534,14 @@ msgstr "Opaklık: %{value}"
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Open"
 msgstr "Aç"
+
+#: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/flare_ui.rs crates/rveg-video/src/flare.rs
+msgid "Open Flare"
+msgstr "Open Flare"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Open Flare: lens flares to choose and to take apart"
+msgstr "Open Flare: seçilecek ve parçalarına ayrılacak mercek parlamaları"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/reframe.rs
 msgid "Open Pan/Crop…"
@@ -8062,6 +8674,14 @@ msgstr "Odak dışı"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Out point: the frame shown is the last one taken (O)"
 msgstr "Çıkış noktası: gösterilen kare alınan son karedir (O)"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Out-of-focus discs scattered in the picture"
+msgstr "Görüntüye dağılmış bulanık diskler"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Outer color"
+msgstr "Dış renk"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Outer glow"
@@ -8261,7 +8881,7 @@ msgstr "Parçacıklar"
 msgid "Party"
 msgstr "Parti"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Paste"
 msgstr "Yapıştır"
 
@@ -8517,13 +9137,21 @@ msgstr "Pencere yerleştir"
 msgid "Placed at {time}; the cursor is at the end, ready for the next one"
 msgstr "{time} konumuna yerleştirildi; imleç sonda, sıradakine hazır"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Placement"
+msgstr "Yerleşim"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Plain fade"
 msgstr "Düz solma"
 
-#: crates/rveg-video/src/generator.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/generator.rs
 msgid "Plasma"
 msgstr "Plazma"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Plasma core"
+msgstr "Plazma çekirdeği"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Play / pause (Space, or a click on the picture)"
@@ -8597,7 +9225,7 @@ msgstr "Nokta %{value} konumuna kondu: “{curve}” eğrisinde sürükleyin."
 msgid "Point · {envelope} {value} · {time}"
 msgstr "Nokta · {envelope} {value} · {time}"
 
-#: crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/transition.rs
 msgid "Points"
 msgstr "Köşeler"
 
@@ -8608,6 +9236,10 @@ msgstr "Klip boyunca noktalar, her birinin ses düzeyi ayrı: eklemek için çiz
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Points placed on hue {hue}°: drag the middle one in the “{curve}” curve."
 msgstr "Noktalar {hue}° tonuna kondu: ortadakini “{curve}” eğrisinde sürükleyin."
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Police"
+msgstr "Polis"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Polka dots"
@@ -8640,6 +9272,10 @@ msgstr "Fırlayan harfler"
 #: crates/rustyveg-app/src/update.rs
 msgid "Portable copy: opens the release page"
 msgstr "Taşınabilir kopya: sürüm sayfasını açar"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Portal"
+msgstr "Portal"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Portrait retouch"
@@ -8724,6 +9360,10 @@ msgstr "Önizleme (½)"
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Preview of the blend mode “{name}” · click it to apply it"
 msgstr "“{name}” karışım modunun önizlemesi · uygulamak için tıklayın"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "Preview of “{name}” · click it to put it there"
+msgstr "“{name}” önizlemesi · yerleştirmek için tıklayın"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Preview of “{name}” · double-click the tile to apply it"
@@ -8949,6 +9589,10 @@ msgstr "Kalite"
 msgid "Quality of the preview"
 msgstr "Önizleme kalitesi"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Quantity"
+msgstr "Doz"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Quick at both ends, steady in the middle"
 msgstr "İki uçta hızlı, ortada sabit"
@@ -9081,13 +9725,17 @@ msgstr "Yarıçap"
 msgid "Rain"
 msgstr "Yağmur"
 
-#: crates/rveg-video/src/particles.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/particles.rs
 msgid "Rainbow"
 msgstr "Gökkuşağı"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Rainbow leak"
 msgstr "Gökkuşağı sızıntısı"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Rainy window"
+msgstr "Yağmurlu cam"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Raises or lowers the level."
@@ -9152,6 +9800,14 @@ msgstr "Işınlar"
 #: crates/rveg-video/src/transition.rs
 msgid "Rays from above"
 msgstr "Yukarıdan ışınlar"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Reaction to the picture"
+msgstr "Görüntüye tepki"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Reacts to"
+msgstr "Tepki verdiği"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Read the folders again"
@@ -9373,7 +10029,7 @@ msgstr "Renk derecelendirmesini kaldır"
 msgid "Remove envelope"
 msgstr "Zarfı kaldır"
 
-#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
+#: crates/rustyveg-app/src/audio_library.rs crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/library.rs crates/rustyveg-app/src/sound_library.rs
 msgid "Remove from favorites"
 msgstr "Favorilerden kaldır"
 
@@ -9437,6 +10093,10 @@ msgstr "RAM önizlemeyi kaldır"
 msgid "Remove the camera move"
 msgstr "Kamera hareketini kaldır"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Remove the flare"
+msgstr "Parlamayı kaldır"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Remove the hesitations"
 msgstr "Duraksamaları kaldır"
@@ -9472,6 +10132,10 @@ msgstr "Tüm derecelendirmeyi kaldır"
 #: crates/rveg-video/src/creative.rs
 msgid "Remove this color instead"
 msgstr "Bunun yerine bu rengi kaldır"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Remove this flare"
+msgstr "Bu parlamayı kaldır"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Remove this folder from the list (its files stay where they are)"
@@ -9513,9 +10177,13 @@ msgstr "Yanlışlıkla seçilen tek tük noktaları kaldırır"
 msgid "Removes the 50 or 60 Hz mains hum and its harmonics."
 msgstr "50 veya 60 Hz şebeke uğultusunu ve harmoniklerini giderir."
 
-#: crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Rename"
 msgstr "Yeniden adlandır"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Rename an element of the flare"
+msgstr "Parlama öğesini yeniden adlandır"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Rename cross"
@@ -9675,6 +10343,10 @@ msgstr "Tekerleği sıfırla"
 msgid "Resonance"
 msgstr "Rezonans"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Respawn"
+msgstr "Yeniden doğuş"
+
 #: crates/rveg-audio/src/effects.rs
 msgid "Restoration"
 msgstr "Onarım"
@@ -9770,6 +10442,10 @@ msgstr "Sağ tık: kopyala, ön ayar olarak kaydet"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Right-click: curve between these two points · double-click: add a point"
 msgstr "Sağ tık: bu iki nokta arasındaki eğri · çift tık: nokta ekle"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Rim"
+msgstr "Kenar çizgisi"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Ring modulator"
@@ -9881,7 +10557,7 @@ msgstr "Pembe"
 msgid "Rose leak"
 msgstr "Pembe ışık sızıntısı"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Rotation"
 msgstr "Döndürme"
 
@@ -9900,6 +10576,14 @@ msgstr "Yuvarlak ızgara"
 #: crates/rveg-video/src/transform.rs
 msgid "Rounded square"
 msgstr "Yuvarlak kare"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Roundness"
+msgstr "Yuvarlaklık"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Row of ghosts"
+msgstr "Hayalet dizisi"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Rows"
@@ -10035,7 +10719,7 @@ msgstr "Çoğunlukla donuk renkleri doyurur (ten tonları doğal kalır)"
 msgid "Saturates the sound: warm, crunchy or fuzzy."
 msgstr "Sesi doyurur: sıcak, cızırtılı ya da fuzz."
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs
 msgid "Saturation"
 msgstr "Doygunluk"
 
@@ -10099,6 +10783,10 @@ msgstr "Önce projeyi kaydedin"
 msgid "Save this curve…"
 msgstr "Bu eğriyi kaydet…"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Save this flare: it joins the library, under “My flares”"
+msgstr "Bu parlamayı kaydet: kitaplıkta “Parlamalarım” altına eklenir"
+
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Save this move…"
 msgstr "Bu hareketi kaydet…"
@@ -10119,6 +10807,10 @@ msgstr "Ölçek"
 msgid "Scanlines"
 msgstr "Tarama çizgileri"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Scope glint"
+msgstr "Dürbün parıltısı"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
 msgid "Scopes"
 msgstr "Skoplar"
@@ -10127,11 +10819,11 @@ msgstr "Skoplar"
 msgid "Scramble"
 msgstr "Karıştırma"
 
-#: crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/stylize.rs
 msgid "Scratches"
 msgstr "Çizikler"
 
-#: crates/rveg-video/src/generate.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/generate.rs
 msgid "Screen"
 msgstr "Ekran"
 
@@ -10175,6 +10867,10 @@ msgstr "Efekt veya ön ayar ara"
 msgid "Search effects"
 msgstr "Efekt ara"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Search flares"
+msgstr "Parlama ara"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Search the text"
 msgstr "Metinde ara"
@@ -10203,7 +10899,7 @@ msgstr "İkincil {number}"
 msgid "Security monitor"
 msgstr "Güvenlik monitörü"
 
-#: crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs
 msgid "Seed"
 msgstr "Tohum"
 
@@ -10363,6 +11059,10 @@ msgstr "Ayarlar"
 msgid "Settings you save here serve in every project."
 msgstr "Buraya kaydedilen ayarlar her projede kullanılabilir."
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Seventies"
+msgstr "Yetmişler"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Several"
 msgstr "Birden fazla"
@@ -10443,7 +11143,7 @@ msgstr "Net bant"
 msgid "Sharpen"
 msgstr "Keskinleştir"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/flare.rs
 msgid "Sharpness"
 msgstr "Keskinlik"
 
@@ -10451,9 +11151,25 @@ msgstr "Keskinlik"
 msgid "Shift"
 msgstr "Kaydırma"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Shift X"
+msgstr "Kaydırma X"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Shift Y"
+msgstr "Kaydırma Y"
+
 #: crates/rveg-video/src/looks.rs
 msgid "Shifted colors of a slide film developed as a negative: blue shadows, yellow-green highlights."
 msgstr "Negatif olarak banyo edilmiş bir slayt filminin kaymış renkleri: mavi gölgeler, sarı-yeşil vurgular."
+
+#: crates/rveg-video/src/flare.rs
+msgid "Shimmer"
+msgstr "Pırıltı"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Shimmer speed"
+msgstr "Pırıltı hızı"
 
 #: crates/rveg-engine/src/starters.rs
 msgid "Short film"
@@ -10503,6 +11219,10 @@ msgstr "Dalga biçimlerini göster / gizle"
 msgid "Show all the parts"
 msgstr "Tüm parçaları göster"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Show an element of the flare alone"
+msgstr "Parlamanın tek bir öğesini göster"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Show envelope"
 msgstr "Zarfı göster"
@@ -10522,6 +11242,10 @@ msgstr "Katmanın neyi etkilediğini önizlemede göster"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Show it on the timeline"
 msgstr "Zaman çizelgesinde göster"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Show or hide an element of the flare"
+msgstr "Parlama öğesini göster veya gizle"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Show the back"
@@ -10627,13 +11351,17 @@ msgstr "Siren"
 msgid "Six-pointed star"
 msgstr "Altı köşeli yıldız"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
 msgid "Size"
 msgstr "Boyut"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Size of the cross"
 msgstr "Artının boyutu"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Size of the marks"
+msgstr "İzlerin boyutu"
 
 #: crates/rveg-video/src/enhance.rs
 msgid "Skin smoothing"
@@ -10759,6 +11487,10 @@ msgstr "Sırayla yavaş hareketler: bir dizi fotoğrafa hayat verir"
 msgid "Slow roll"
 msgstr "Yavaş yatış"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Small bright strokes scattered around the light"
+msgstr "Işığın çevresine dağılmış küçük parlak çizgiler"
+
 #: crates/rveg-engine/src/moves.rs
 msgid "Small natural movements, as if the camera were held by hand: brings a still picture to life"
 msgstr "Kamera elde tutuluyormuş gibi küçük doğal hareketler: durağan bir görüntüye hayat verir"
@@ -10817,9 +11549,13 @@ msgstr "Hız eğrisini yumuşat"
 msgid "Smoothing"
 msgstr "Yumuşatma"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs
 msgid "Smoothness"
 msgstr "Yumuşaklık"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Smudges"
+msgstr "Lekeler"
 
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Snapping"
@@ -10877,6 +11613,10 @@ msgstr "Yumuşak iris"
 msgid "Soft light"
 msgstr "Yumuşak ışık"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Soft line"
+msgstr "Yumuşak çizgi"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Soft oval"
 msgstr "Yumuşak oval"
@@ -10917,9 +11657,13 @@ msgstr "Sesteki sert “s” ve “ş” seslerini yumuşatır."
 msgid "Softens the mask (radius in % of the frame height)"
 msgstr "Maskeyi yumuşatır (yarıçap, kare yüksekliğinin yüzdesi olarak)"
 
-#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/layers_ui.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/creative.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
 msgid "Softness"
 msgstr "Yumuşaklık"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Softness of the ends"
+msgstr "Uçların yumuşaklığı"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Solarize"
@@ -11049,6 +11793,10 @@ msgstr "Mekân"
 msgid "Space at most"
 msgstr "En fazla alan"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Space opera"
+msgstr "Uzay operası"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Sparkle"
 msgstr "Işıltı"
@@ -11057,11 +11805,15 @@ msgstr "Işıltı"
 msgid "Sparkles"
 msgstr "Pırıltılar"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Sparks"
+msgstr "Kıvılcımlar"
+
 #: crates/rveg-core/src/path.rs
 msgid "Speech bubble"
 msgstr "Konuşma balonu"
 
-#: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
+#: crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/distort.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/particles.rs
 msgid "Speed"
 msgstr "Hız"
 
@@ -11107,7 +11859,7 @@ msgstr "Sesi hızlandırın, yavaşlatın, durdurun veya tersine çevirin (−%1
 msgid "Spill removal"
 msgstr "Renk taşmasını giderme"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Spin"
 msgstr "Dönme"
 
@@ -11163,6 +11915,10 @@ msgstr "İmleçte böl\tS"
 msgid "Split at the cursor"
 msgstr "İmleçte böl"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Split ends"
+msgstr "Çatallı uçlar"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Split screen"
 msgstr "Bölünmüş ekran"
@@ -11187,7 +11943,7 @@ msgstr "Önizlemeyi ikiye ayırır: solda derecelendirmesiz, sağda derecelendir
 msgid "Spotlight"
 msgstr "Spot ışığı"
 
-#: crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transition.rs
 msgid "Spread"
 msgstr "Yayılma"
 
@@ -11223,6 +11979,10 @@ msgstr "Sabitle"
 msgid "Stadium"
 msgstr "Stadyum"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Stage spotlight"
+msgstr "Sahne ışığı"
+
 #: crates/rveg-audio/src/effects.rs
 msgid "Stages"
 msgstr "Kademe"
@@ -11242,6 +12002,10 @@ msgstr "Yıldız"
 #: crates/rveg-video/src/fx.rs
 msgid "Star cut-out"
 msgstr "Yıldız kesimi"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Star of the iris"
+msgstr "Diyafram yıldızı"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Start"
@@ -11323,6 +12087,10 @@ msgstr "Stereo genişliği"
 msgid "Stereo width (down to mono), swapped sides, inverted polarity."
 msgstr "Stereo genişlik (mono’ya kadar), yer değiştiren kanallar, ters kutup."
 
+#: crates/rveg-video/src/flare.rs
+msgid "Stick to the light"
+msgstr "Işığa yapış"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Sticker"
 msgstr "Çıkartma"
@@ -11387,15 +12155,23 @@ msgstr "Fırtına"
 msgid "Straighten (0°)"
 msgstr "Düzelt (0°)"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Streak"
+msgstr "Işık çizgisi"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Stream"
 msgstr "Dere"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Street lamp"
+msgstr "Sokak lambası"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/enhance.rs crates/rveg-video/src/exposure.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/repair.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/time.rs crates/rveg-video/src/transition.rs
 msgid "Strength"
 msgstr "Güç"
 
-#: crates/rveg-video/src/animate.rs crates/rveg-video/src/transition.rs
+#: crates/rveg-video/src/animate.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/transition.rs
 msgid "Stretch"
 msgstr "Germe"
 
@@ -11422,6 +12198,10 @@ msgstr "Flaşör"
 #: crates/rveg-video/src/keying.rs
 msgid "Stroke"
 msgstr "Kontur"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Stroke length"
+msgstr "Çizgi uzunluğu"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Strong clarity"
@@ -11483,6 +12263,10 @@ msgstr "Altyazılar"
 msgid "Subtitles: {percent}%"
 msgstr "Altyazılar: %{percent}"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Subtle"
+msgstr "Hafif olanlar"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Subtle glitch"
 msgstr "Hafif glitch"
@@ -11515,7 +12299,7 @@ msgstr "Güneş parlaması"
 msgid "Sunburst"
 msgstr "Güneş ışınları"
 
-#: crates/rveg-video/src/creative.rs
+#: crates/rveg-video/src/creative.rs crates/rveg-video/src/flare_looks.rs
 msgid "Sunset"
 msgstr "Gün batımı"
 
@@ -11659,6 +12443,10 @@ msgstr "Bant izleme"
 msgid "Teal shadows, orange skin tones and highlights, strong contrast: the look of big action movies."
 msgstr "Camgöbeği gölgeler, turuncu ten tonları ve vurgular, güçlü kontrast: büyük aksiyon filmlerinin look'u."
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Teal thriller"
+msgstr "Camgöbeği gerilim"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Telephone"
 msgstr "Telefon"
@@ -11775,6 +12563,14 @@ msgstr "Kamera tripoda sabitlenmiş gibi görünür: hareket etmemesi gereken ç
 msgid "The camera turning around the lens"
 msgstr "Kameranın objektif etrafında dönmesi"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "The center of the lens: the ghosts line up through it. Double-click: back to the middle"
+msgstr "Merceğin merkezi: hayaletler onun içinden sıralanır. Çift tıklama: ortaya döner"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "The chosen element: drag it along the axis"
+msgstr "Seçili öğe: eksen boyunca sürükleyin"
+
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "The clip"
 msgstr "Klip"
@@ -11798,6 +12594,10 @@ msgstr "Klip artık “{name}” çalıyor"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The clip's whole video track"
 msgstr "Klibin tüm video parçası"
+
+#: crates/rveg-video/src/flare.rs
+msgid "The color goes from the first one, in the middle, to this one"
+msgstr "Renk ortadaki ilk renkten buna doğru geçer"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The corrected image"
@@ -11846,6 +12646,22 @@ msgstr "Tüm parçalar dahil son görüntü"
 #: crates/rustyveg-app/src/ramps.rs
 msgid "The first change of speed falls on the cursor; the clip keeps its speed before the ramp and after it"
 msgstr "İlk hız değişimi imlecin olduğu yere gelir; klip, rampadan önce ve sonra hızını korur"
+
+#: crates/rveg-video/src/flare.rs
+msgid "The flare grows brighter as the light reaches the edge of the picture, like a real lens"
+msgstr "Işık görüntünün kenarına ulaşınca parlama gerçek bir mercekteki gibi güçlenir"
+
+#: crates/rveg-video/src/flare.rs
+msgid "The flare moves onto the brightest part of the zone"
+msgstr "Parlama bölgenin en parlak yerine gider"
+
+#: crates/rveg-video/src/flare.rs
+msgid "The flare takes the color of the light in the picture"
+msgstr "Parlama görüntüdeki ışığın rengini alır"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "The flares to choose from"
+msgstr "Aralarından seçilecek parlamalar"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
@@ -11903,6 +12719,10 @@ msgstr "Her anı kapsayan kare: her zaman net, ağır çekimde kesik kesik"
 msgid "The game on the whole height, the camera of the player over it"
 msgstr "Oyun tüm yükseklikte, üzerinde oyuncunun kamerası"
 
+#: crates/rveg-video/src/flare.rs
+msgid "The ghosts line up from the light through this point: the center of the lens, usually the middle of the picture"
+msgstr "Hayaletler ışıktan bu noktanın içinden geçerek sıralanır: merceğin merkezi, genellikle görüntünün ortası"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The graphics card encodes: several times faster, for a file of about the same size."
 msgstr "Ekran kartı kodlar: birkaç kat daha hızlı, dosya boyutu aşağı yukarı aynı."
@@ -11946,6 +12766,38 @@ msgstr "Kontrastın sabit bıraktığı seviye (0,41 = %18 gri)"
 #: crates/rveg-audio/src/presets.rs
 msgid "The level goes up and down in rhythm."
 msgstr "Seviye ritimle yükselip alçalır."
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "The light follows an object: click it in the preview, a cross follows it by itself"
+msgstr "Işık bir nesneyi izler: önizlemede üzerine tıklayın, bir artı onu kendiliğinden izler"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "The light goes with an object: drag it in the preview"
+msgstr "Işık bir nesneyle birlikte gider: önizlemede sürükleyin"
+
+#: crates/rustyveg-app/src/fx_library.rs
+msgid "The light of the flare: drag it. Double-click: back to its place"
+msgstr "Parlamanın ışığı: sürükleyin. Çift tıklama: yerine döner"
+
+#: crates/rveg-video/src/flare.rs
+msgid "The light of the picture"
+msgstr "Görüntünün ışığı"
+
+#: crates/rveg-video/src/flare.rs
+msgid "The light of the picture: the flare lights up when the picture is bright around it (a shot, a lamp that goes on) and goes out when something dark passes in front. What is in front: hidden by the parts of the clip that are not transparent"
+msgstr "Görüntünün ışığı: çevresinde görüntü parlak olunca parlama yanar (bir atış, yanan bir lamba), önünden karanlık bir şey geçince söner. Önde olan: klibin saydam olmayan yerleri onu gizler"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "The light, the color, the lens, how it flickers, how it reacts to the picture"
+msgstr "Işık, renk, mercek, titremesi ve görüntüye tepkisi"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "The light: drag it. Double-click: back to its place"
+msgstr "Işık: sürükleyin. Çift tıklama: yerine döner"
+
+#: crates/rveg-video/src/flare.rs
+msgid "The long line of the anamorphic lenses of cinema"
+msgstr "Sinemadaki anamorfik merceklerin uzun çizgisi"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The mask itself, in black and white: white = corrected"
@@ -11995,6 +12847,10 @@ msgstr "Kurgunun müziği"
 msgid "The new clip slides in"
 msgstr "Yeni klip kayarak girer"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The new flares: many kinds, and elements to change one by one. Its light, its brightness and its color are kept"
+msgstr "Yeni parlamalar: birçok tür ve tek tek değiştirilebilen öğeler. Işığı, parlaklığı ve rengi korunur"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "The new shot comes in gently, then speeds up"
 msgstr "Yeni çekim yavaşça girer, sonra hızlanır"
@@ -12014,6 +12870,10 @@ msgstr "Eski klip kayarak çıkar"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The outside of the window"
 msgstr "Pencerenin dışı"
+
+#: crates/rveg-video/src/flare.rs
+msgid "The part left empty around the light"
+msgstr "Işığın çevresinde boş bırakılan yer"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "The part of the music that is played: drag it to start elsewhere. The cuts stay on the beats"
@@ -12155,9 +13015,17 @@ msgstr "Seçili klip, yoksa imlecin altındaki"
 msgid "The selected track, or that of the selected clip or of the clip at the cursor"
 msgstr "Seçili parça ya da seçili klibin veya imleçteki klibin parçası"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "The settings of the flare, and of each of its elements, will be here."
+msgstr "Parlamanın ve her öğesinin ayarları burada olacak."
+
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The shakes go, the intended moves (pans, travelling) stay, smoothed"
 msgstr "Titremeler gider, istenen hareketler (pan, kaydırma) yumuşatılarak kalır"
+
+#: crates/rveg-video/src/flare.rs
+msgid "The shape changes this many times a second: a burst of fire. 0: it stays the same"
+msgstr "Şekil saniyede bu kadar kez değişir: bir atış serisi. 0: aynı kalır"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The shape of the project"
@@ -12174,6 +13042,10 @@ msgstr "Konumu ve açıyı koruyarak tüm kaynağı gösteren boyut"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The sizes Discord allows"
 msgstr "Discord'un izin verdiği boyutlar"
+
+#: crates/rveg-video/src/flare.rs
+msgid "The soft light around the source, from a hot core to a wide haze"
+msgstr "Kaynağın çevresindeki yumuşak ışık, sıcak çekirdekten geniş pusa"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "The sound does not take the speed of its picture: it plays normally, no longer in sync with it"
@@ -12202,6 +13074,10 @@ msgstr "Hızlar, klip medyasının öncekiyle aynı bölümünden geçecek şeki
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "The speeds are adjusted so that the clip plays the same part of its media as before: what follows it stays in place, and it never runs out of sound. Otherwise, the speeds are exactly those of the ramp."
 msgstr "Hızlar, klip medyasının öncekiyle aynı bölümünü çalacak şekilde ayarlanır: ardından gelenler yerinde kalır, sesi hiç tükenmez. Aksi halde hızlar tam olarak rampanınkilerdir."
+
+#: crates/rveg-video/src/flare.rs
+msgid "The star drawn by the blades of the iris around a strong light"
+msgstr "Diyafram bıçaklarının güçlü bir ışığın çevresinde çizdiği yıldız"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The subject in the middle of the frame, all along. To place it elsewhere, move the frame."
@@ -12272,6 +13148,10 @@ msgstr "Ses tizleşir ya da pesleşir ve aynı kişinin sesi olarak kalır; ne f
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whites (black doesn't move)"
 msgstr "Beyazlar (siyah kıpırdamaz)"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "The whole flare"
+msgstr "Parlamanın tamamı"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "The whole image, in log (like exposure and tint combined)"
@@ -12381,7 +13261,11 @@ msgstr "Şablonun boş yerlerine bu sırayla yerleşirler"
 msgid "Thick fog"
 msgstr "Yoğun sis"
 
-#: crates/rveg-video/src/generate.rs
+#: crates/rveg-video/src/flare.rs
+msgid "Thick pointed flames: a gunshot, an explosion, an impact"
+msgstr "Kalın sivri alevler: bir atış, bir patlama, bir çarpma"
+
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/generate.rs
 msgid "Thickness"
 msgstr "Kalınlık"
 
@@ -12449,7 +13333,7 @@ msgstr "İşaretli olanlar onunla birlikte zaman çizelgesine gelir, her biri ke
 msgid "Three columns"
 msgstr "Üç sütun"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs crates/rveg-video/src/artistic.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/stylize.rs
 msgid "Threshold"
 msgstr "Eşik"
 
@@ -12464,6 +13348,10 @@ msgstr "Gerilim"
 #: crates/rustyveg-app/src/path_ui.rs
 msgid "Through a keyframe, the frame follows a curve instead of turning sharply, and its speed does not jump. At the first and the last, it starts and stops gently."
 msgstr "Çerçeve, ana karelerde keskin dönmek yerine bir eğri izler ve hızı sıçramaz. İlk ve son ana karede yumuşakça başlar ve durur."
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Through the leaves"
+msgstr "Yaprakların arasından"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Thumbnail size, sorting, cleaning up"
@@ -12576,6 +13464,14 @@ msgstr "Kayarak gelen başlık"
 #: crates/rustyveg-app/src/app/commands.rs crates/rveg-engine/src/starters.rs crates/rveg-video/src/title.rs
 msgid "Titles"
 msgstr "Başlıklar"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Titles and glints"
+msgstr "Başlıklar ve ışıltılar"
+
+#: crates/rveg-video/src/flare.rs
+msgid "To"
+msgstr "Bitiş"
 
 #: crates/rveg-engine/src/starters.rs
 msgid "To be continued…"
@@ -12700,6 +13596,10 @@ msgstr "Her vuruşta en yüksek hız, sonrakine kadar ağır çekim"
 #: crates/rveg-video/src/transition.rs
 msgid "Tornado"
 msgstr "Hortum"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Toxic"
+msgstr "Zehirli"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Track"
@@ -12891,6 +13791,10 @@ msgstr "Türbülanslı"
 msgid "Turbulent displace"
 msgstr "Türbülanslı kaydırma"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Turn into an Open Flare"
+msgstr "Open Flare'e dönüştür"
+
 #: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Turn into keyframes"
 msgstr "Anahtar karelere dönüştür"
@@ -12923,6 +13827,10 @@ msgstr "Burgu"
 msgid "Twist"
 msgstr "Burulma"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Two ghosts"
+msgstr "İki hayalet"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Two people"
 msgstr "İki kişi"
@@ -12954,6 +13862,10 @@ msgstr "Daktilo"
 #: crates/rveg-video/src/title.rs
 msgid "Typing cursor"
 msgstr "Yazma imleci"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Ultimate"
+msgstr "Nihai güç"
 
 #: crates/rveg-video/src/generate.rs
 msgid "Under the picture"
@@ -13083,6 +13995,14 @@ msgstr "VIDEO EFEKTLERI"
 msgid "Variation"
 msgstr "Varyasyon"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Variety of sizes"
+msgstr "Boyut çeşitliliği"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Vary the flare"
+msgstr "Parlamayı çeşitlendir"
+
 #: crates/rustyveg-app/src/scopes.rs
 msgid "Vectorscope"
 msgstr "Vektörskop"
@@ -13203,7 +14123,7 @@ msgstr "Video dosyaları"
 msgid "Video generator"
 msgstr "Video üreteci"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Video output"
 msgstr "Video çıkışı"
 
@@ -13223,7 +14143,7 @@ msgstr "Video çıkış efektleri"
 msgid "Video track"
 msgstr "Video parçası"
 
-#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/compositing_ui.rs crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "Video track {number}"
 msgstr "Video parçası {number}"
 
@@ -13258,6 +14178,10 @@ msgstr "Görünüm"
 #: crates/rveg-video/src/fx.rs
 msgid "Vignette"
 msgstr "Vinyet"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Vintage"
+msgstr "Eski tarz"
 
 #: crates/rveg-video/src/looks.rs
 msgid "Vintage photo: gray blacks, faded colors, greenish shadows, warm highlights."
@@ -13367,6 +14291,10 @@ msgstr "Sıcak filtre"
 msgid "Warming, light"
 msgstr "Isıtıcı, hafif"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Warp drive"
+msgstr "Işık hızı"
+
 #: crates/rveg-video/src/artistic.rs
 msgid "Wash"
 msgstr "Sulandırma"
@@ -13451,6 +14379,10 @@ msgstr "Kalınlık"
 msgid "Wet level"
 msgstr "Islak seviye"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "What can be done with it"
+msgstr "Onunla yapılabilecekler"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "What is attached to it stays where it is now"
 msgstr "Ona bağlı olanlar şu an oldukları yerde kalır"
@@ -13458,6 +14390,10 @@ msgstr "Ona bağlı olanlar şu an oldukları yerde kalır"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What is heard when the clip is slowed down, sped up, stopped or reversed"
 msgstr "Klip yavaşlatıldığında, hızlandırıldığında, durdurulduğunda veya ters çevrildiğinde ne duyulacağı"
+
+#: crates/rveg-video/src/flare.rs
+msgid "What is in front"
+msgstr "Önde olan"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "What is played of this file: drag it to take another passage"
@@ -13490,6 +14426,10 @@ msgstr "Bu klibin çerçevesinin yaptığı, her projedeki her klip için bir ka
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
 msgstr "Katmanın okuduğu"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "What this flare is made of, and its settings"
+msgstr "Bu parlamanın nelerden oluştuğu ve ayarları"
 
 #: crates/rustyveg-app/src/crash.rs
 msgid "What was not saved has been kept: it is offered at the next start."
@@ -13526,6 +14466,10 @@ msgstr "Klip yavaşlatıldığında veya hızlandırıldığında ya da kare hı
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Where it goes"
 msgstr "Nereye konur"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Where it is on the axis: 0 % on the light, 100 % on the center of the lens, 200 % as far on the other side"
+msgstr "Eksendeki yeri: %0 ışıkta, %100 mercek merkezinde, %200 öteki yanda aynı uzaklıkta"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "While the project changes. The last {n} copies of each project are kept."
@@ -13599,6 +14543,10 @@ msgstr "Geniş stereo"
 msgid "Wide: YouTube, televisions"
 msgstr "Geniş: YouTube, televizyonlar"
 
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Widescreen"
+msgstr "Geniş ekran"
+
 #: crates/rveg-audio/src/effects.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/transition.rs
 msgid "Width"
 msgstr "Genişlik"
@@ -13630,6 +14578,10 @@ msgstr "Pencereler"
 #: crates/rveg-video/src/looks.rs
 msgid "Winter"
 msgstr "Kış"
+
+#: crates/rveg-video/src/flare_looks.rs
+msgid "Winter sun"
+msgstr "Kış güneşi"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Winter wonderland"
@@ -13738,6 +14690,10 @@ msgstr "Zebra"
 #: crates/rustyveg-app/src/app.rs
 msgid "Zebras (clipped highlights)"
 msgstr "Zebra (kırpılan vurgular)"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Zone"
+msgstr "Bölge"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Zoom"
@@ -14661,7 +15617,7 @@ msgstr "{next}: sonraki araç · {prev}: önceki araç · {normal}: Normal araç
 msgid "{n} MB"
 msgstr "{n} MB"
 
-#: crates/rustyveg-app/src/highlights_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/highlights_ui.rs
 msgid "{n} clip"
 msgid_plural "{n} clips"
 msgstr[0] "{n} klip"
@@ -14714,6 +15670,12 @@ msgid "{n} effect copied"
 msgid_plural "{n} effects copied"
 msgstr[0] "{n} efekt kopyalandı"
 msgstr[1] "{n} efekt kopyalandı"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "{n} element"
+msgid_plural "{n} elements"
+msgstr[0] "{n} öğe"
+msgstr[1] "{n} öğe"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "{n} envelope point deleted"
@@ -15227,6 +16189,10 @@ msgid_plural "“{name}” added to {n} clips"
 msgstr[0] "“{name}” {n} klibe eklendi"
 msgstr[1] "“{name}” {n} klibe eklendi"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "“{name}” added to “{clip}”: drag its light in the preview"
+msgstr "“{name}” “{clip}” klibine eklendi: ışığını önizlemede sürükleyin"
+
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "“{name}” added: click the background in the preview to remove it"
 msgstr "“{name}” eklendi: kaldırmak için önizlemede arka plana tıklayın"
@@ -15243,7 +16209,7 @@ msgstr "“{name}” eklendi: önizlemede korunacak renge tıklayın"
 msgid "“{name}” added: place its window in the preview (drag it, its handles resize it)"
 msgstr "“{name}” eklendi: penceresini önizlemede yerleştirin (sürükleyin, tutamaçlar boyutlandırır)"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "“{name}” copied: Paste adds it to another chain"
 msgstr "“{name}” kopyalandı: Yapıştır onu başka bir zincire ekler"
 
@@ -15258,6 +16224,10 @@ msgstr "“{name}” dosyasında ses yok"
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” imported: drag it onto the timeline"
 msgstr "“{name}” içe aktarıldı: zaman çizelgesine sürükleyin"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "“{name}” in the place of the flare of “{clip}”"
+msgstr "“{clip}” parlamasının yerinde “{name}”"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” inserted: what follows shifted to make room (ripple editing)"
@@ -15316,6 +16286,10 @@ msgstr "“{name}” {time} konumuna yerleştirildi"
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "“{name}” placed: it strikes at {time}"
 msgstr "“{name}” yerleştirildi: {time} anında vurur"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "“{name}” saved among your flares"
+msgstr "“{name}” parlamalarınız arasına kaydedildi"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "“{name}” {value}"

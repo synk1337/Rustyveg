@@ -253,6 +253,7 @@ impl App {
             Cmd::ShowTranscript => self.st.tab_requests.push((Tab::Text, true)),
             Cmd::ShowHighlights => self.st.tab_requests.push((Tab::Highlights, true)),
             Cmd::ShowTemplates => self.st.tab_requests.push((Tab::Templates, true)),
+            Cmd::ShowFlare => self.st.tab_requests.push((Tab::Flare, true)),
             Cmd::ShowScopes => self.st.tab_requests.push((Tab::Scopes, true)),
             Cmd::ShowProperties => self.st.tab_requests.push((Tab::Properties, true)),
             Cmd::ShowColor => self.st.tab_requests.push((Tab::Color, true)),

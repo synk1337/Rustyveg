@@ -163,6 +163,7 @@ pub fn builtin() -> Vec<Arc<dyn VideoFx>> {
         Arc::new(Glow),
         Arc::new(Bloom),
         Arc::new(LightRays),
+        Arc::new(crate::flare::OpenFlare),
         Arc::new(LensFlare),
         Arc::new(ChromaticAberration),
         Arc::new(LensDistortion),
@@ -364,6 +365,7 @@ fn ready_window((_, shape, invert, [x, y, width, height, soft]): &ReadyMask) -> 
 pub fn sections(plugin: &str) -> &'static [(&'static str, &'static str)] {
     match plugin {
         "rveg.title" => crate::title::SECTIONS,
+        crate::flare::ID => crate::flare::SECTIONS,
         _ => &[],
     }
 }
@@ -374,9 +376,17 @@ pub fn tip(plugin: &str, param: &str) -> Option<&'static str> {
         ("rveg.mask", "edge") => n_("The edge settles on the outline of the subject, up to this far from the shape: draw it roughly around, then raise this. 0: the edge as drawn"),
         ("rveg.mask", "outside") => n_("How much of the picture stays visible around the shape"),
         ("rveg.title", "highlight_at") => n_("How far through the letters the highlight is: with keyframes, each word lights up when it is said. 0: it goes evenly through the clip"),
+        (crate::flare::ID, _) => return crate::flare::tip(param),
+        (crate::flare::ELEMENT, _) => return crate::flare::element_tip(param),
         ("rveg.mask", "view") => n_("Matte: what is kept in white, to check the edge"),
         _ => return None,
     })
+}
+
+/// Whether an effect is no longer offered: another one does better, it only renders the projects
+/// that have it.
+pub fn retired(plugin: &str) -> bool {
+    plugin == crate::flare::FORMER
 }
 
 /// The effect `info` with its default values, ready to be added to a chain: with its mask if
@@ -385,6 +395,9 @@ pub fn ready_plugin(info: &'static PluginInfo) -> PluginRef {
     let mut plugin = PluginRef::with_defaults(info);
     if info.id == "rveg.title" {
         plugin.params.insert("text".to_owned(), ParamValue::Text(rveg_core::i18n::tr(n_("Your title")).to_owned()));
+    }
+    if info.id == crate::flare::ID {
+        plugin.params = crate::flare::LOOKS[0].values();
     }
     if let Some(m) = EFFECT_MASKS.iter().find(|m| m.0 == info.id) {
         plugin.mask = vec![ready_window(m)];
@@ -486,7 +499,6 @@ pub const FX_PRESETS: &[FxPreset] = &[
         chain: &[("rveg.find_edges", &[("strength", Float(4.0))]), ("rveg.glow", &[("threshold", Float(0.2)), ("intensity", Float(1.2)), ("radius", Float(20.0))])],
     },
     FxPreset { id: "fxpreset.pencil_sketch", name: n_("Pencil sketch"), chain: &[("rveg.find_edges", &[("look", Choice(1)), ("strength", Float(2.0))])] },
-    FxPreset { id: "fxpreset.cold_flare", name: n_("Cold flare"), chain: &[("rveg.fx_lens_flare", &[("strength", Float(1.2)), ("color", Color([0.7, 0.85, 1.0, 1.0]))])] },
     FxPreset { id: "fxpreset.blue_screen", name: n_("Blue screen"), chain: &[("rveg.chroma_key", &[("key", Color([0.15, 0.3, 0.75, 1.0]))])] },
     FxPreset {
         id: "fxpreset.clean_key",
