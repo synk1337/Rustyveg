@@ -359,6 +359,7 @@ pub enum Cmd {
     ProjectProperties,
     Import,
     Export,
+    OpenEdit,
     ImportSubtitles,
     ExportSubtitles,
     AutoSubtitles,
@@ -563,14 +564,14 @@ impl Cmd {
         use Cmd::*;
         matches!(
             self,
-            NewProject | NewProjectQuick | CloseProject | Open | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
+            NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help | ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord | Undo | Redo | PlayAnywhere
         )
     }
 
     pub fn section(self) -> Section {
         use Cmd::*;
         match self {
-            NewProject | NewProjectQuick | CloseProject | Open | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help => Section::File,
+            NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help => Section::File,
             ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord => Section::Windows,
             ToggleEventButtons | ToggleWaveforms | ToggleEnvelopes | ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | ZoomFrames | ZoomAll | CenterCursor | TallerTracks | ShorterTracks | MinimizeTracks | DefaultTrackHeights | WaveformsTaller | WaveformsShorter | RebuildPeaks => Section::View,
             GoTo | SelectionStart | SelectionEnd | ProjectStart | ProjectEnd | PreviousRegion | GridLeft | GridRight | FrameLeft | FrameRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | CursorToPlayback | GoToMarker(_) | RegionIn | RegionOut | RegionSelect => Section::Cursor,
@@ -589,6 +590,7 @@ impl Cmd {
             NewProjectQuick => n_("New project, without opening its properties"),
             CloseProject => n_("Close project"),
             Open => n_("Open a project or media file"),
+            OpenEdit => n_("Open an edit from another program: the XML of Premiere, Resolve, Vegas or Final Cut, or an EDL"),
             Save => n_("Save"),
             SaveAs => n_("Save as"),
             SaveVersion => n_("Save a version (project_01, _02…)"),

@@ -38,7 +38,7 @@ use crate::timeline::{DropSpot, Timeline, snap_to_frame};
 use crate::tools::{self, Mode, Tool};
 use crate::keys::Cmd;
 use crate::update::{self, Updater};
-use crate::{icons, inspector, keys, outside, panels, user_file};
+use crate::{exchange_ui, icons, inspector, keys, outside, panels, user_file};
 
 mod commands;
 pub use commands::{claim_clipboard, event_name};
@@ -140,6 +140,8 @@ pub struct State {
     pub upright: Option<Vec<Id>>,
     /// Listening to the voices of the project, and its transcript.
     pub speech: crate::listening::Listener,
+    /// The edit of another program the project was made of: it is saved beside it.
+    pub from_edit: Option<PathBuf>,
     pub text: crate::text_ui::TextPanel,
     /// The best moments of the recordings.
     pub highlights: crate::highlights_ui::Highlights,
@@ -281,6 +283,7 @@ impl State {
             caption: None,
             upright: None,
             speech: Default::default(),
+            from_edit: None,
             text: Default::default(),
             highlights: Default::default(),
             aligning: Default::default(),
@@ -631,6 +634,8 @@ enum Pending {
     Recover(PathBuf),
     /// A new project made of a template, with its name.
     Template(String, Box<Project>),
+    /// An edit of another program.
+    Edit(Box<exchange_ui::Arrival>),
 }
 
 pub struct App {
@@ -674,6 +679,8 @@ pub struct App {
     title: String,
     /// What was to close the editor while there are exports: asked about.
     leaving: Option<Pending>,
+    /// Edits of other programs, being opened.
+    exchange: exchange_ui::Exchange,
     fit: bool,
     loop_playback: bool,
     /// Playback started inside the render region: looping repeats it (started outside, it plays
@@ -787,8 +794,8 @@ impl App {
             cc.egui_ctx.add_plugin(crate::windows::Acted::default());
         }
         let empty = || Document::new(Project::new(Default::default()));
-        // A template joins those of the user, once the window is there.
-        let (template, path) = if path.as_ref().is_some_and(|p| crate::templates_ui::is_template(p)) { (path, None) } else { (None, path) };
+        // A template joins those of the user, and an edit of another program is read, once the window is there.
+        let (template, path) = if path.as_ref().is_some_and(|p| crate::templates_ui::is_template(p) || exchange_ui::is_edit(p)) { (path, None) } else { (None, path) };
         let (doc, status) = match path {
             Some(p) => match Document::open(&p) {
                 Ok(d) => {
@@ -851,6 +858,7 @@ impl App {
             allow_close: false,
             title: String::new(),
             leaving: None,
+            exchange: Default::default(),
             fit: true,
             loop_playback: false,
             loop_region: false,
@@ -928,6 +936,7 @@ impl App {
                 "import" => {
                     self.import_files(vec![PathBuf::from(v)], ctx, None);
                     self.poll_imports(true, true);
+                    self.receive_edit(true, ctx);
                 }
                 // The media panel: its look, its filter, its search; the source viewer: opens the
                 // N-th media, moves in it, sets its points, keeps a part, finds the shots.
@@ -1476,6 +1485,13 @@ impl App {
                 self.replace_document(Document::new(*montage));
                 crate::templates_ui::arrived(&mut self.st, &name);
             }
+            Pending::Edit(arrival) => {
+                let exchange_ui::Arrival { from, opened } = *arrival;
+                self.replace_document(Document::new(opened.project));
+                self.st.from_edit = Some(from.path.clone());
+                self.st.status = tr!("Opened: {path}", path = from.path.display());
+                self.exchange.tell(from, opened.report);
+            }
         }
     }
 
@@ -1534,6 +1550,15 @@ impl App {
         crate::templates_ui::arrived(&mut self.st, &name);
     }
 
+    /// The edit of another program that was being read, once it is (`wait`: now, for captures).
+    fn receive_edit(&mut self, wait: bool, ctx: &egui::Context) {
+        match self.exchange.arrived(wait) {
+            Some(Ok(arrival)) => self.request(Pending::Edit(Box::new(arrival)), ctx),
+            Some(Err(e)) => self.st.status = tr!("Could not open: {error}", error = e),
+            None => {}
+        }
+    }
+
     /// What is saved beside the project.
     fn view(&self) -> document::View {
         self.st.view()
@@ -1543,7 +1568,14 @@ impl App {
         let path = match (&self.st.doc.path, save_as) {
             (Some(p), false) => Some(p.clone()),
             _ => {
-                let dialog = rfd::FileDialog::new().add_filter(tr!("Rustyveg project"), &[document::EXTENSION]).set_file_name(format!("{}.{}", i18n::trc("file name", "project"), document::EXTENSION));
+                let mut dialog = rfd::FileDialog::new().add_filter(tr!("Rustyveg project"), &[document::EXTENSION]).set_file_name(format!("{}.{}", i18n::trc("file name", "project"), document::EXTENSION));
+                // Beside the edit it comes from, and with its name.
+                if let Some(edit) = self.st.from_edit.as_ref().filter(|_| self.st.doc.path.is_none()) {
+                    dialog = dialog.set_file_name(exchange_ui::name(&edit.with_extension(document::EXTENSION)));
+                    if let Some(folder) = edit.parent() {
+                        dialog = dialog.set_directory(folder);
+                    }
+                }
                 outside::save_file(dialog, document::EXTENSION)
             }
         };
@@ -1587,6 +1619,10 @@ impl App {
         }
         if let Some(project) = paths.iter().find(|p| file_drop::is_project(p)) {
             self.request(Pending::Open(Some(project.clone())), ctx);
+            return;
+        }
+        if let Some(edit) = paths.iter().find(|p| exchange_ui::is_edit(p)) {
+            self.exchange.open(edit.clone(), ctx);
             return;
         }
         // Subtitles: title clips on a track of their own.
@@ -1902,7 +1938,7 @@ impl App {
         let mut run: Option<Cmd> = None;
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button(i18n::trc("menu", "File"), |ui| {
-                for (text, cmd) in [(tr!("New…"), Cmd::NewProject), (tr!("New from a template…"), Cmd::NewFromTemplate), (tr!("Open…"), Cmd::Open)] {
+                for (text, cmd) in [(tr!("New…"), Cmd::NewProject), (tr!("New from a template…"), Cmd::NewFromTemplate), (tr!("Open…"), Cmd::Open), (tr!("Open an edit from another program…"), Cmd::OpenEdit)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2674,7 +2710,8 @@ impl eframe::App for App {
         if let Some((name, montage)) = self.st.templates.ready.take() {
             self.use_template(name, montage, &ctx);
         }
-        let asking = self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
+        self.receive_edit(false, &ctx);
+        let asking = self.exchange.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
         if !asking {
             crate::highlights_ui::keys(&ctx, &mut self.st);
             if self.viewer.keys(&ctx, &mut self.st) {
@@ -3006,6 +3043,9 @@ impl eframe::App for App {
         self.close_dialog(&ctx);
         self.leaving_dialog(&ctx);
         self.match_dialog(&ctx);
+        if self.pending.is_none() {
+            self.exchange.windows(&ctx);
+        }
         self.autosave_windows(&ctx);
         if let Some(update::Action::Install(setup)) = self.updater.show(&ctx) {
             self.request(Pending::Update(setup), &ctx);
@@ -3197,7 +3237,7 @@ impl App {
             return;
         }
         // Files or shots on their way.
-        if !self.imports.is_empty() || self.st.opening_progress().is_some() || self.st.media.busy() || self.st.proxies.busy() || crate::waves::are_waited_for() {
+        if !self.imports.is_empty() || self.exchange.is_reading() || self.st.opening_progress().is_some() || self.st.media.busy() || self.st.proxies.busy() || crate::waves::are_waited_for() {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.

@@ -21,6 +21,7 @@ pub mod cross;
 pub mod demo;
 pub mod document;
 pub mod edit;
+pub mod exchange;
 pub mod export;
 pub mod facecam;
 pub mod highlights;

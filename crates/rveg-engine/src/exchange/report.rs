@@ -1,0 +1,97 @@
+//! What an edit made elsewhere had that did not come along.
+
+use std::collections::BTreeMap;
+
+use rveg_core::{tr, trn};
+
+/// What was left out or replaced, and how many times.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Report {
+    /// By their names, in the language of the program they come from.
+    pub effects: BTreeMap<String, usize>,
+    pub transitions: BTreeMap<String, usize>,
+    pub generators: BTreeMap<String, usize>,
+    /// Files that are nowhere to be found.
+    pub missing: usize,
+    /// Clips turned off, on muted tracks.
+    pub off: usize,
+    /// Titles whose words could not be read.
+    pub wordless: usize,
+    /// Titles whose words are there, not their look.
+    pub titles: usize,
+    /// Pictures larger than the output, shown whole for want of knowing better.
+    pub fitted: usize,
+    /// Clips that played one side of a stereo sound.
+    pub sides: usize,
+    /// The number of frames per second had to be guessed.
+    pub guessed_rate: Option<f64>,
+}
+
+/// Counts one more `name`.
+pub fn count(of: &mut BTreeMap<String, usize>, name: &str) {
+    let name = name.trim();
+    *of.entry(if name.is_empty() { "?".to_owned() } else { name.chars().take(60).collect() }).or_default() += 1;
+}
+
+/// "Glow (3), Lumetri Color": the most used first.
+fn listed(of: &BTreeMap<String, usize>) -> String {
+    const MOST: usize = 12;
+    let mut names: Vec<(&String, usize)> = of.iter().map(|(name, n)| (name, *n)).collect();
+    names.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+    let mut out: Vec<String> = names.iter().take(MOST).map(|(name, n)| if *n > 1 { format!("{name} ({n})") } else { (*name).clone() }).collect();
+    if names.len() > MOST {
+        out.push("…".to_owned());
+    }
+    out.join(", ")
+}
+
+impl Report {
+    pub fn is_empty(&self) -> bool {
+        *self == Report::default()
+    }
+
+    /// One sentence for each thing to know, what needs a hand first.
+    pub fn lines(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut say = |n: usize, line: &dyn Fn(usize) -> String| {
+            if n > 0 {
+                out.push(line(n));
+            }
+        };
+        say(self.missing, &|n| trn!("{n} file was not found: its clips are in place and wait for it.", "{n} files were not found: their clips are in place and wait for them.", n));
+        say(self.effects.len(), &|_| tr!("Effects left out, they belong to the other program: {names}", names = listed(&self.effects)));
+        say(self.transitions.len(), &|_| tr!("Transitions replaced by a crossfade: {names}", names = listed(&self.transitions)));
+        say(self.generators.len(), &|_| tr!("Pictures made by the other program, left empty: {names}", names = listed(&self.generators)));
+        say(self.titles, &|n| trn!("{n} title has its words, not its look.", "{n} titles have their words, not their look.", n));
+        say(self.wordless, &|n| trn!("{n} title is only marked: its words are not written in this file.", "{n} titles are only marked: their words are not written in this file.", n));
+        say(self.fitted, &|n| trn!("{n} clip larger than the picture is shown whole: this file does not say whether it was.", "{n} clips larger than the picture are shown whole: this file does not say whether they were.", n));
+        say(self.sides, &|n| trn!("{n} clip played one side of a stereo sound: both are heard, in the middle.", "{n} clips played one side of a stereo sound: both are heard, in the middle.", n));
+        say(self.off, &|n| trn!("{n} clip was turned off: it is on a muted track.", "{n} clips were turned off: they are on muted tracks.", n));
+        if let Some(fps) = self.guessed_rate {
+            out.push(tr!("This file does not say how many frames per second it counts in: {fps} were assumed.", fps = rveg_core::i18n::decimal(fps, if fps.fract() == 0.0 { 0 } else { 2 })));
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_report_says_only_what_there_is_to_say() {
+        let mut r = Report::default();
+        assert!(r.is_empty() && r.lines().is_empty());
+        (0..3).for_each(|_| count(&mut r.effects, "Lumetri Color"));
+        count(&mut r.effects, "Blur");
+        count(&mut r.effects, " ");
+        r.off = 1;
+        r.guessed_rate = Some(29.97);
+        let lines = r.lines();
+        assert_eq!(lines.len(), 3);
+        assert!(lines[0].ends_with("Lumetri Color (3), ?, Blur"), "{}", lines[0]);
+        assert!(lines[2].contains("29.97") || lines[2].contains("29,97"), "{}", lines[2]);
+        (0..40).for_each(|n| count(&mut r.transitions, &format!("T{n}")));
+        assert!(r.lines()[1].ends_with("…"));
+    }
+}

@@ -463,18 +463,20 @@ pub fn remove(st: &mut State, items: &[Item], clips: bool) {
 }
 
 /// Another file for a media; the clips keep their place. The other files not found are looked
-/// for beside it.
+/// for beside it, and in the folders there.
 pub fn replace_file(st: &mut State, media: Id, path: &Path) {
     let missing: Vec<Id> = st.doc.project.media.iter().filter(|m| m.id != media && st.rt.is_offline(m.id)).map(|m| m.id).collect();
     let name_of = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let mut found = 0;
+    let beside = (!missing.is_empty()).then(|| rveg_engine::exchange::files::Beside::of(path, &[]));
     st.doc.edit(n_("Replace media file"), |p| {
         for m in &mut p.media {
             let MediaSource::File { path: old } = &mut m.source else { continue };
             let new = if m.id == media {
                 path.to_path_buf()
             } else {
-                match old.file_name().and_then(|n| Some(path.parent()?.join(n))).filter(|f| missing.contains(&m.id) && f.is_file()) {
+                // By the name of its file: that of the media may have been chosen.
+                match beside.as_ref().filter(|_| missing.contains(&m.id)).and_then(|b| b.find(old, "")) {
                     Some(f) => {
                         found += 1;
                         f
@@ -1378,10 +1380,13 @@ mod tests {
         let a = p.add_media("a.wav", MediaSource::File { path: "Z:/lost/a.wav".into() });
         let b = p.add_media("My sound", MediaSource::File { path: "Z:/lost/b.wav".into() });
         let c = p.add_media("c", MediaSource::File { path: "Z:/lost/gone.wav".into() });
+        let d = p.add_media("d", MediaSource::File { path: "Z:/lost/more/C.wav".into() });
+        let e = p.add_media("e", MediaSource::File { path: "a".into() });
         let mut st = State::new(Document::new(p));
         replace_file(&mut st, a, &dir.join("a.wav"));
         st.sync_runtime();
         assert!(!st.rt.is_offline(a) && !st.rt.is_offline(b) && st.rt.is_offline(c));
+        assert!(!st.rt.is_offline(d) && !st.rt.is_offline(e), "in a folder there, and written without its extension");
         assert_eq!(st.doc.project.media[1].name, "My sound");
         std::fs::remove_dir_all(&dir).unwrap();
     }

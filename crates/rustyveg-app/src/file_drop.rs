@@ -38,7 +38,8 @@ impl Default for Files {
     }
 }
 
-/// A `.rveg` project (when dropped, it is opened instead of being placed).
+/// A `.rveg` project (when dropped, it is opened instead of being placed), like the edits of other
+/// programs.
 pub fn is_project(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(document::EXTENSION))
 }
@@ -50,7 +51,7 @@ impl Files {
         while let Ok((path, footprint)) = self.rx.try_recv() {
             self.known.insert(path, Some(footprint));
         }
-        let paths: Vec<PathBuf> = ctx.input(|i| i.raw.hovered_files.iter().filter_map(|f| f.path.clone()).filter(|p| !is_project(p)).collect());
+        let paths: Vec<PathBuf> = ctx.input(|i| i.raw.hovered_files.iter().filter_map(|f| f.path.clone()).filter(|p| !is_project(p) && !rveg_engine::exchange::is_edit(p)).collect());
         if paths.is_empty() {
             self.known.retain(|_, f| f.is_none());
             return None;

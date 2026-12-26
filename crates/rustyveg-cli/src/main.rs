@@ -2,6 +2,7 @@
 //!
 //! ```text
 //! rustyveg-render [PROJECT.rveg] [--out DIR] [--video]
+//! rustyveg-render EDIT.xml --save PROJECT.rveg
 //! rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]
 //! ```
 //!
@@ -19,6 +20,10 @@
 //! picture (1080: Full HD), `--shape` its proportions (9:16, 4:5, 1:1, 16:9; the picture whole over
 //! blurred edges), `--max-mb` what the file may weigh. `--from` / `--to` (in seconds; `--de` / `--a`
 //! also work) export only a part; `--region`, the render region saved in the project.
+//!
+//! In place of a project, an edit of another program can be given: the XML of Premiere, Resolve,
+//! Vegas or Final Cut, or an edit decision list. `--save` only makes a project of it, and says what
+//! did not come along.
 
 mod export;
 
@@ -32,7 +37,7 @@ use std::time::Instant;
 use rveg_core::{FrameRate, Time, VelocityMap, tr, trn};
 use rveg_engine::export::{Progress, VideoCodec};
 use rveg_engine::order::{Lines, Order, Shape, SoundCodec, What};
-use rveg_engine::{Project, Quality, Runtime, demo, document, render_audio, render_frames};
+use rveg_engine::{Project, Quality, Runtime, demo, document, exchange, render_audio, render_frames};
 use rveg_video::draw::{fill_circle, fill_rect, polyline, stroke_line};
 use rveg_video::text::{draw_text, text_width};
 use rveg_video::{Frame, Rgba};
@@ -42,6 +47,7 @@ fn main() -> ExitCode {
     let mut video = false;
     let mut project_path = None;
     let mut export_to: Option<PathBuf> = None;
+    let mut save_to: Option<PathBuf> = None;
     let mut codec: Option<VideoCodec> = None;
     let mut order = Order::default();
     let (mut from, mut to): (Option<f64>, Option<f64>) = (None, None);
@@ -57,6 +63,10 @@ fn main() -> ExitCode {
             "--export" => match args.next() {
                 Some(file) => export_to = Some(PathBuf::from(file)),
                 None => return usage(tr!("--export expects a file (movie.mp4)")),
+            },
+            "--save" => match args.next() {
+                Some(file) => save_to = Some(PathBuf::from(file)),
+                None => return usage(tr!("--save expects a file (project.rveg)")),
             },
             "--codec" => match args.next().as_deref() {
                 Some("h264") => codec = Some(VideoCodec::H264),
@@ -101,6 +111,10 @@ fn main() -> ExitCode {
             other => return usage(&tr!("unknown argument: {arg}", arg = other)),
         }
     }
+    if let Some(file) = &save_to {
+        let saved = read(project_path.as_deref()).and_then(|(project, view)| Ok(document::save_with_view(&project, &view, file)?));
+        return finished(saved);
+    }
     let result = match export_to {
         Some(file) => {
             let extension = file.extension().unwrap_or_default().to_string_lossy().to_lowercase();
@@ -113,6 +127,10 @@ fn main() -> ExitCode {
         }
         None => run(project_path.as_deref(), &out_dir, video),
     };
+    finished(result)
+}
+
+fn finished(result: Result<(), Box<dyn std::error::Error>>) -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
@@ -128,26 +146,34 @@ fn usage(error: &str) -> ExitCode {
     }
     eprintln!(
         "{}",
-        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]")
+        tr!("usage: rustyveg-render [PROJECT.rveg] [--out FOLDER] [--video]\n       rustyveg-render EDIT.xml --save PROJECT.rveg\n       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]")
     );
     if error.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
-/// Project to render, its runtime (open media) and its view (render region); the demo if no
-/// project is given.
-fn load(project_path: Option<&Path>) -> Result<(Project, Runtime, document::View), Box<dyn std::error::Error>> {
-    let (project, view, base_dir) = match project_path {
-        Some(path) => {
-            let (project, view) = document::load_with_view(path)?;
-            (project, view, path.parent().map(Path::to_path_buf))
+/// The project, or the edit of another program, and its view (render region); the demo if none is
+/// given.
+fn read(project_path: Option<&Path>) -> Result<(Project, document::View), Box<dyn std::error::Error>> {
+    let (project, view) = match project_path {
+        Some(path) if exchange::is_edit(path) || exchange::is_vegas_list(path) => {
+            let opened = exchange::open(path, &[], &|_, _| {})?;
+            opened.report.lines().iter().for_each(|l| println!("  {l}"));
+            (opened.project, document::View::default())
         }
-        None => (demo::build(), document::View::default(), None),
+        Some(path) => document::load_with_view(path)?,
+        None => (demo::build(), document::View::default()),
     };
     if let Err(errors) = project.validate() {
         return Err(tr!("invalid project:\n  {errors}", errors = errors.join("\n  ")).into());
     }
+    Ok((project, view))
+}
+
+/// The same, with its media open.
+fn load(project_path: Option<&Path>) -> Result<(Project, Runtime, document::View), Box<dyn std::error::Error>> {
+    let (project, view) = read(project_path)?;
     let mut rt = Runtime::new(std::sync::Arc::new(rveg_engine::Registry::builtin()));
-    rt.base_dir = base_dir;
+    rt.base_dir = project_path.and_then(Path::parent).map(Path::to_path_buf);
     rt.sync(&project);
     for m in &project.media {
         if let Some(e) = rt.error(m.id) {

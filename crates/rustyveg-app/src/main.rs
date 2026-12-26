@@ -21,6 +21,7 @@ mod crash;
 mod crosses;
 mod dock;
 mod edge_view;
+mod exchange_ui;
 mod export_presets;
 mod export_queue;
 mod export_ui;

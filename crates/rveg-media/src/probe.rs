@@ -130,6 +130,8 @@ pub struct MediaInfo {
     pub audio: Vec<AudioInfo>,
     pub duration: Option<Time>,
     pub format: String,
+    /// The timecode of its first picture ("01:00:00:00"), as cameras and editors write it.
+    pub timecode: Option<String>,
 }
 
 pub fn probe(path: &Path) -> Result<MediaInfo, String> {
@@ -265,7 +267,9 @@ pub(crate) fn parse(v: &Value) -> Result<MediaInfo, String> {
     if video.is_none() && audio.is_empty() {
         return Err(rveg_core::tr!("no video or audio track").into());
     }
-    Ok(MediaInfo { video, audio, duration, format: format_name })
+    let code = |tags: &Value| ["timecode", "TIMECODE"].iter().find_map(|n| tags[n].as_str()).map(|t| t.trim().to_owned()).filter(|t| !t.is_empty());
+    let timecode = streams.iter().filter(|s| s["codec_type"] == "video").chain(&streams).find_map(|s| code(&s["tags"])).or_else(|| code(&format["tags"]));
+    Ok(MediaInfo { video, audio, duration, format: format_name, timecode })
 }
 
 #[cfg(test)]
@@ -290,6 +294,9 @@ mod tests {
         assert_eq!(video.frame_rate, FrameRate::FPS_29_97);
         assert!(!video.still);
         assert_eq!(info.audio[0].duration, Some(Time::from_seconds(12.5)));
+        assert_eq!(info.timecode, None);
+        let v: Value = serde_json::from_str(r#"{"format":{},"streams":[{"codec_type":"audio","codec_name":"aac"},{"codec_type":"data","tags":{"timecode":"01:02:03;04"}}]}"#).unwrap();
+        assert_eq!(parse(&v).unwrap().timecode.as_deref(), Some("01:02:03;04"));
     }
 
     #[test]

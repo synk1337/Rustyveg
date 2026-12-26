@@ -178,6 +178,14 @@ fn make_files(ffmpeg: &Path, folder: &Path) {
     }
     let _ = std::fs::write(folder.join("words.srt"), "1\n00:00:00,500 --> 00:00:02,000\nHello\n\n2\n00:00:02,100 --> 00:00:01,000\n<i>Été 🎬</i>\n");
     let _ = std::fs::write(folder.join("look.cube"), "LUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n");
+    // Edits of other programs: files that are there, one that is not, one that is cut short.
+    let edit = "TITLE: Mine\nFCM: NON-DROP FRAME\n001 AX AA/V C 00:00:00:00 00:00:03:00 01:00:00:00 01:00:03:00\n* FROM CLIP NAME: video.mp4\n002 AX V C 00:00:03:00 00:00:03:00 01:00:03:00 01:00:03:00\n002 AX V D 012 00:00:01:00 00:00:03:00 01:00:03:00 01:00:05:00\n* FROM CLIP NAME: video.mp4\n* TO CLIP NAME: recording.mkv\n003 AX V C 00:00:00:00 00:00:02:00 01:00:05:00 01:00:07:00\n* FROM CLIP NAME: gone.mov\n";
+    let _ = std::fs::write(folder.join("edit.edl"), edit);
+    let rate = "<rate><timebase>25</timebase><ntsc>FALSE</ntsc></rate>";
+    let clip = |name: &str, from: u32, to: u32| format!("<clipitem><name>{name}</name>{rate}<start>{from}</start><end>{to}</end><in>5</in><out>{}</out><file id=\"{name}\"><name>{name}</name></file><filter><effect><effectid>basic</effectid><parameter><parameterid>scale</parameterid><value>140</value></parameter></effect></filter></clipitem>", 5 + to - from);
+    let edit = format!("<!DOCTYPE xmeml><xmeml version=\"5\"><sequence><name>Mine</name>{rate}<media><video><format><samplecharacteristics><width>1280</width><height>720</height></samplecharacteristics></format><track>{}{}</track><track>{}</track></video><audio><track>{}</track></audio></media></sequence></xmeml>", clip("video.mp4", 0, 80), clip("tall été.mov", 80, 140), clip("photo.png", 20, 60), clip("music.wav", 0, 200));
+    let _ = std::fs::write(folder.join("edit.xml"), &edit);
+    let _ = std::fs::write(folder.join("cut short.xml"), &edit[..edit.len() / 2]);
     let _ = std::fs::write(folder.join("nothing.png"), "");
     let demo = document::to_json(&rveg_engine::demo::build());
     let _ = std::fs::write(folder.join("project.rveg"), &demo);

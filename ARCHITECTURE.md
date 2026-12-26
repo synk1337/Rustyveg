@@ -2210,6 +2210,32 @@ none. Without proxies, four 4K videos are more than the processor decodes: 3 in 
 A picture that already fills the frame dot for dot, as most clips do, is no longer resampled by Pan/Crop:
 the same picture, and exports computed on the processor are 17% faster.
 
+### 5.9 Edits of other programs
+
+`rveg_engine::exchange` opens the files other editors exchange: the XML of Final Cut Pro 7, which Premiere,
+Resolve and Vegas write, that of Final Cut Pro (`.fcpxml`), and edit decision lists (`.edl`). No project file of
+another program is read.
+
+- **One description for all.** Each format has its reader (`fcp7`, `fcpx`, `edl`, `vegas`), and all give the same
+  `Edit`: tracks, clips, where they come from, their speed, frame, fades and volume. `build` alone turns it into
+  a project, so a gap in one place is a gap to fill once.
+- **What the files leave unsaid is asked to the media.** Every file is probed, several at a time, while a window
+  shows how far it is. Its size gives the scale of a picture, its timecode the place of a clip in it, its rate that
+  of a list that does not say its own. An EDL is read again when its media prove its rate wrong.
+- **Files that moved** are looked for next to the edit, in its folders and their sub-folders, by name, then by name
+  without extension since lists often leave it out. What is not found keeps its clips, which wait for it.
+- **Nothing is lost in silence.** The effects of a program belong to it: they are left out, and `Report` says so,
+  with their names. The same goes for titles without their look, transitions replaced by a crossfade, clips that
+  were turned off. A window shows this list once, after opening.
+- **In place of twins, one clip.** These formats write a stereo sound as two clips on two tracks. They are put
+  back together; a sequence placed in another becomes a timeline in a timeline (§ 5.5), and the angles of a
+  multicam clip its cameras (§ 5.7).
+- **Saving never touches the edit**: it proposes a project of the same name, in the same folder.
+
+These files come from anywhere: a test damages samples of each format, thousands of times on every run, and asks
+that each result be refused or make a sound project. An edit of 20,000 cuts opens in a second, once its media are
+known. `rustyveg-render EDIT.xml --save PROJECT.rveg` does the same without a window.
+
 ## 6. In-house project format
 
 JSON text file (`.rveg` extension; a template, `.rvegt`, is one with the files it needs, § 4.5), versioned (`"version": 1` + migrations), readable

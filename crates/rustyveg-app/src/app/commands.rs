@@ -13,7 +13,7 @@ use super::{AUDIO_EXT, App, IMAGE_EXT, Pending, State, VIDEO_EXT, pick_media, se
 use crate::dock::Tab;
 use crate::gallery::GalleryRequest;
 use crate::keys::{self, BINDINGS, Cmd, Section};
-use crate::{icons, outside, theme};
+use crate::{exchange_ui, icons, outside, theme};
 use crate::timeline::{self, snap_to_frame};
 use crate::tools::{Mode, Tool};
 
@@ -205,6 +205,11 @@ impl App {
             Cmd::NewProject => self.request(Pending::New { properties: true }, ctx),
             Cmd::NewProjectQuick | Cmd::CloseProject => self.request(Pending::New { properties: false }, ctx),
             Cmd::Open => self.open_any(ctx),
+            Cmd::OpenEdit => {
+                if let Some(path) = exchange_ui::pick() {
+                    self.exchange.open(path, ctx);
+                }
+            }
             Cmd::Save => {
                 self.save(false);
             }
@@ -1226,11 +1231,13 @@ impl App {
         let media: Vec<&str> = VIDEO_EXT.iter().chain(&IMAGE_EXT).chain(&AUDIO_EXT).copied().collect();
         let mut all = vec![document::EXTENSION];
         all.extend(&media);
+        all.extend(rveg_engine::exchange::EXTENSIONS);
         let dialog = rfd::FileDialog::new()
             .set_title(tr!("Open a project or media"))
             .add_filter(tr!("Projects and media"), &all)
             .add_filter(tr!("Rustyveg project"), &[document::EXTENSION])
             .add_filter(tr!("Media files"), &media)
+            .add_filter(tr!("Edits of other programs (XML, EDL)"), &exchange_ui::extensions())
             .add_filter(tr!("Rustyveg template"), &[rveg_engine::template::EXTENSION])
             .add_filter(tr!("All files"), &["*"]);
         if let Some(paths) = outside::pick_files(dialog) {
