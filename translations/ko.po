@@ -252,6 +252,10 @@ msgstr "얼굴, 물체, 하늘: 보정할 영역이며 미리 보기에서 배�
 msgid "A few words"
 msgstr "몇 단어씩"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "A file to give to someone, with its pictures"
+msgstr "이미지까지 담아 다른 사람에게 줄 수 있는 파일"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "A file…"
 msgstr "파일…"
@@ -263,6 +267,10 @@ msgstr "당신의 영화"
 #: crates/rveg-video/src/fx.rs
 msgid "A handwritten note"
 msgstr "손글씨 메모"
+
+#: crates/rveg-video/src/flare.rs
+msgid "A light that looks small, far away, makes a smaller flare; it grows as the light comes nearer. For a flare that sticks to the light, or for several lights"
+msgstr "멀리 작게 보이는 빛은 플레어도 작아지고, 빛이 다가오면 커집니다. 빛에 붙는 플레어나 여러 빛에 쓰입니다"
 
 #: crates/rveg-video/src/fx.rs
 msgid "A line of dialogue"
@@ -287,6 +295,10 @@ msgstr "박자마다 새 화면, 마지막 화면은 그대로"
 #: crates/rveg-video/src/looks.rs
 msgid "A night shot in broad daylight: dark, bluish, low saturation."
 msgstr "대낮에 찍은 밤 장면: 어둡고 푸르스름하며 채도가 낮습니다."
+
+#: crates/rustyveg-app/src/picture_ui.rs
+msgid "A picture on a black background: only its light is added. It is copied into the project, the file is no longer needed."
+msgstr "검은 배경의 이미지: 빛만 더해집니다. 프로젝트에 복사되므로 파일은 더 이상 필요하지 않습니다."
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "A picture or a sound made by Rustyveg: a color, a title, a tone…"
@@ -376,6 +388,10 @@ msgstr "AZERTY 키보드: 키는 키보드상의 위치로 인식됩니다. [ = 
 #: crates/rustyveg-app/src/app.rs
 msgid "About {seconds} s of the project at the preview quality ({quality})"
 msgstr "미리 보기 품질({quality})로 프로젝트 약 {seconds}초"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Above 1, the flare looks for the lights of the picture by itself, this many at most, and each gets its own: the lamps of a street, the windows of a tower. The zone says where it looks"
+msgstr "1보다 크면 플레어가 화면의 빛을 스스로 찾아(최대 이 개수) 빛마다 하나씩 붙습니다: 거리의 가로등, 건물의 창문. 어디서 찾을지는 영역이 정합니다"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Above the high range"
@@ -666,7 +682,7 @@ msgstr "정렬"
 msgid "All around"
 msgstr "사방"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/picture_ui.rs
 msgid "All files"
 msgstr "모든 파일"
 
@@ -689,6 +705,10 @@ msgstr "한 클립의 전체를 다른 클립에: 시작부터 같은 시점. �
 #: crates/rveg-engine/src/edit.rs
 msgid "All tracks and markers"
 msgstr "모든 트랙과 마커"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "All your flares and all the elements you kept, in one file, with their pictures"
+msgstr "내 플레어와 보관한 요소를 모두 이미지와 함께 파일 하나에 담습니다"
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Alpha"
@@ -737,6 +757,10 @@ msgstr "조정 클립은 화면 전체를 덮습니다. 대상을 따라갈 수 
 #: crates/rveg-video/src/fx.rs
 msgid "An elegant title"
 msgstr "우아한 제목"
+
+#: crates/rveg-video/src/flare.rs
+msgid "An image of yours laid in the light: a texture, a photo of dirt, a logo"
+msgstr "빛 속에 놓는 내 이미지: 텍스처, 먼지 사진, 로고"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "An imported image, or one captured without a grade, has none"
@@ -944,6 +968,10 @@ msgstr "다음에 시작할 때 다시 묻습니다"
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr "GitHub에 새 버전이 있는지 확인합니다 (다른 데이터는 전송하지 않음)"
 
+#: crates/rveg-video/src/flare.rs
+msgid "At 0 %, grey: only the colors chosen above show"
+msgstr "0%에서는 회색: 위에서 고른 색만 보입니다"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At an even pace"
 msgstr "일정한 속도로"
@@ -951,6 +979,10 @@ msgstr "일정한 속도로"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "At its own pace"
 msgstr "원래 속도로"
+
+#: crates/rveg-video/src/flare.rs
+msgid "At its place on the axis"
+msgstr "축 위의 제자리"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "At least 1440p: YouTube keeps much more detail from it, even in a movie edited in 1080p."
@@ -1636,6 +1668,10 @@ msgstr "거품"
 msgid "Bulge"
 msgstr "볼록"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Burn"
+msgstr "빛 번짐"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Burst"
 msgstr "버스트"
@@ -1951,6 +1987,14 @@ msgstr "파일 고르기…"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Choose a flare"
 msgstr "플레어 선택"
+
+#: crates/rustyveg-app/src/picture_ui.rs
+msgid "Choose a picture"
+msgstr "이미지 선택"
+
+#: crates/rustyveg-app/src/picture_ui.rs
+msgid "Choose a picture…"
+msgstr "이미지 선택…"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Choose a template"
@@ -3198,7 +3242,7 @@ msgstr "데모 프로젝트: Space로 재생, S로 분할, Ctrl+Z로 실행 취�
 msgid "Density"
 msgstr "밀도"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/particles.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/particles.rs
 msgid "Depth"
 msgstr "깊이"
 
@@ -3257,6 +3301,10 @@ msgstr "다이아몬드 반짝임"
 #: crates/rveg-video/src/artistic.rs
 msgid "Diamonds"
 msgstr "마름모"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Diffraction"
+msgstr "회절"
 
 #: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/stylize.rs
 msgid "Digital glitch"
@@ -3734,8 +3782,16 @@ msgid "Dust and dead pixels"
 msgstr "먼지와 불량 화소"
 
 #: crates/rveg-video/src/flare.rs
-msgid "Dust, scratches, drops, smudges or frost, lit by the light"
-msgstr "빛에 비친 먼지, 스크래치, 물방울, 얼룩 또는 서리"
+msgid "Dust and scratches bend the light too: they add fine rays between the branches"
+msgstr "먼지와 스크래치도 빛을 휘게 합니다: 갈래 사이에 가는 광선을 더합니다"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Dust on the glass"
+msgstr "유리의 먼지"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Dust, scratches, drops, smudges, frost, grime, fingerprints or hairs, lit by the light"
+msgstr "빛에 비친 먼지, 스크래치, 물방울, 얼룩, 서리, 때, 지문 또는 털"
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "Dynamics"
@@ -3872,6 +3928,10 @@ msgstr "탄성 등장"
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Electric"
 msgstr "전기"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Electric discharge"
+msgstr "전기 방전"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Electric zap"
@@ -4197,6 +4257,14 @@ msgstr "내보내기"
 msgid "Export finished in {secs} s ({engine}) → {path}"
 msgstr "{secs}초 만에 내보내기 완료 ({engine}) → {path}"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Export flares"
+msgstr "플레어 내보내기"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Export my flares…"
+msgstr "내 플레어 내보내기…"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Export subtitles"
 msgstr "자막 내보내기"
@@ -4208,6 +4276,10 @@ msgstr "자막 내보내기…"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Export the title clips of the selected track (or of every track) as SubRip subtitles"
 msgstr "선택한 트랙(또는 모든 트랙)의 제목 클립을 SubRip 자막으로 내보내기"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Export this flare…"
+msgstr "이 플레어 내보내기…"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Export this grade as a LUT…"
@@ -4618,6 +4690,10 @@ msgstr "빛 주위의 길이가 제각각인 가는 광선"
 msgid "Fine tune"
 msgstr "미세 조정"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Fingerprints"
+msgstr "지문"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Fire"
 msgstr "불"
@@ -4666,6 +4742,14 @@ msgstr "카운트다운하는 다섯 순간, 각각 번호와 함께"
 msgid "Flanger"
 msgstr "플랜저"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Flare"
+msgstr "플레어"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Flare across the lens"
+msgstr "화면을 가로지르는 플레어"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Flare alone"
 msgstr "플레어만"
@@ -4690,7 +4774,7 @@ msgstr "플래시"
 msgid "Flash length"
 msgstr "플래시 길이"
 
-#: crates/rveg-video/src/flare_looks.rs
+#: crates/rveg-video/src/flare_looks.rs crates/rveg-video/src/transition.rs
 msgid "Flashbang"
 msgstr "섬광탄"
 
@@ -4940,6 +5024,10 @@ msgstr "주파수"
 msgid "From"
 msgstr "시작"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "From a file someone gave you. It can also be dropped on the window"
+msgstr "다른 사람이 준 파일에서. 창에 끌어다 놓아도 됩니다"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "From black"
 msgstr "검은 화면에서"
@@ -5177,6 +5265,10 @@ msgid "Give them to its {n} clip on the timeline"
 msgid_plural "Give them to its {n} clips on the timeline"
 msgstr[0] "타임라인의 클립 {n}개에 적용"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Give your flares to someone, or take theirs"
+msgstr "내 플레어를 다른 사람에게 주거나 받기"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Gives this clip a sound of its own"
 msgstr "이 클립에 전용 소리를 부여합니다"
@@ -5403,6 +5495,10 @@ msgstr "2 × 2 격자"
 msgid "Grid 3 × 3"
 msgstr "3 × 3 격자"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Grime"
+msgstr "때"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Group"
 msgstr "그룹"
@@ -5460,6 +5556,10 @@ msgstr "HDR: HEVC 또는 ProRes, Rec.2020 10비트로 내보냅니다. SDR 타�
 #: crates/rveg-video/src/fx.rs
 msgid "HOLLOW"
 msgstr "속이 빈"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Hairs"
+msgstr "털"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Halation"
@@ -5753,6 +5853,10 @@ msgstr "고스트가 축에서 얼마나 벗어날 수 있는지"
 msgid "How far out of the picture the light still makes a flare (in % of the height)"
 msgstr "화면 밖 어디까지 빛이 플레어를 만드는지(높이의 %)"
 
+#: crates/rveg-video/src/fx.rs
+msgid "How far the light goes across the picture during the transition, in % of its width; below zero, from right to left"
+msgstr "트랜지션 동안 빛이 화면을 가로지르는 거리(너비의 %). 0보다 작으면 오른쪽에서 왼쪽으로"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "How far the moves go"
 msgstr "움직임의 크기"
@@ -5781,6 +5885,10 @@ msgstr "가장 좋은 것 중 몇 개를 쓸지"
 msgid "How many sides the shape has; under 3, a circle"
 msgstr "도형의 변 개수. 3보다 작으면 원"
 
+#: crates/rveg-video/src/flare.rs
+msgid "How much brighter than what is around it a light must be. A white wall or the sky does not stand out: raise it if the flare lights up on them"
+msgstr "빛이 주변보다 얼마나 더 밝아야 하는지. 흰 벽이나 하늘은 두드러지지 않습니다: 그 위에서 플레어가 켜지면 높이세요"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "How much of the object it looks at (part of the height of the picture): larger when it is lost, smaller when what is around moves differently. It is then followed again from the cursor"
 msgstr "대상을 얼마나 넓게 보는지(화면 높이 대비): 놓치면 크게, 주변이 다르게 움직이면 작게. 바꾸면 커서부터 다시 추적합니다"
@@ -5792,6 +5900,10 @@ msgstr "모양 바깥에 영상을 얼마나 남길지"
 #: crates/rveg-video/src/flare.rs
 msgid "How much the colors of the rainbow replace its own"
 msgstr "무지개색이 원래 색을 얼마나 대신하는지"
+
+#: crates/rveg-video/src/fx.rs
+msgid "How much the light floods the whole picture at the cut, which it hides"
+msgstr "컷 순간에 빛이 화면 전체를 얼마나 뒤덮어 컷을 가리는지"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
@@ -5853,7 +5965,7 @@ msgstr "얼음 결정"
 msgid "Ice crystals"
 msgstr "얼음 결정"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/picture_ui.rs
 msgid "Image files"
 msgstr "이미지 파일"
 
@@ -5884,6 +5996,14 @@ msgstr "임팩트 소리"
 #: crates/rveg-video/src/fx.rs
 msgid "Impasto"
 msgstr "임파스토"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Import flares"
+msgstr "플레어 가져오기"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Import flares…"
+msgstr "플레어 가져오기…"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Import image…"
@@ -6145,9 +6265,17 @@ msgstr "다른 모든 소리가 들어 있습니다: 함께 재생하면 모두 
 msgid "It is seen all along"
 msgstr "계속 보입니다"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "It joins “My elements”, in “Add element”, for your other flares"
+msgstr "다른 플레어에서 쓸 수 있도록 “요소 추가”의 “내 요소”에 들어갑니다"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "계속 적용됩니다. V 또는 P(또는 트랙 헤더 메뉴)로 다시 표시합니다"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "It looks for the lights of the picture by itself, and each one gets its flare. Threshold and “Stands out” say what counts as a light"
+msgstr "화면의 빛을 스스로 찾아 빛마다 플레어가 붙습니다. 무엇이 빛인지는 임계값과 “두드러짐”이 정합니다"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Autosaves"
@@ -6197,9 +6325,17 @@ msgstr "키프레임이 사라지고 커서 위치의 값이 유지됩니다"
 msgid "Its library, its elements one by one, and all their settings"
 msgstr "라이브러리, 요소 하나하나, 그 모든 설정"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Its light stays where you put it, or follows its keyframes, or its object"
+msgstr "빛은 놓은 자리에 머물거나 키프레임 또는 개체를 따라갑니다"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Its middle comes on the cross"
 msgstr "가운데가 십자 위로 옵니다"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Its own colors"
+msgstr "원래 색"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Its place stays, to be filled with another one"
@@ -6308,6 +6444,10 @@ msgstr "초록만 남기기"
 #: crates/rveg-video/src/fx.rs
 msgid "Keep the reds"
 msgstr "빨강만 남기기"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Keep this element…"
+msgstr "이 요소 보관…"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Keep this part"
@@ -6459,6 +6599,10 @@ msgid "LUT_3D_SIZE or LUT_1D_SIZE missing"
 msgstr "LUT_3D_SIZE 또는 LUT_1D_SIZE가 없습니다"
 
 #: crates/rveg-video/src/flare.rs
+msgid "Laid"
+msgstr "배치"
+
+#: crates/rveg-video/src/flare.rs
 msgid "Lamps"
 msgstr "램프"
 
@@ -6597,6 +6741,10 @@ msgstr "길이"
 #: crates/rustyveg-app/src/library.rs
 msgid "Length of a transition dropped on a cut or on the free end of a clip, or added with T"
 msgstr "컷 지점이나 클립의 빈 끝에 놓거나 T로 추가한 전환의 길이"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Length of the rays"
+msgstr "광선 길이"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Length of what is taken: from {from} to {to}"
@@ -6777,6 +6925,14 @@ msgstr "라이트 랩"
 #: crates/rveg-video/src/creative.rs
 msgid "Lightness"
 msgstr "밝기"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Lights"
+msgstr "빛 개수"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Lights smaller than this (in % of the height) count less and less: raise it to leave out glints and small writings"
+msgstr "이보다 작은 빛(높이의 %)은 점점 덜 반영됩니다: 반짝임과 작은 글자를 빼려면 높이세요"
 
 #: crates/rveg-media/src/speech.rs
 msgid "Lightweight"
@@ -7379,6 +7535,10 @@ msgstr "거울 격자"
 msgid "Mirror the tiles"
 msgstr "타일 반전"
 
+#: crates/rustyveg-app/src/picture_ui.rs
+msgid "Missing picture"
+msgstr "이미지 없음"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Misty morning"
 msgstr "안개 낀 아침"
@@ -7642,6 +7802,10 @@ msgstr "총구 화염"
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "My clips on its cover"
 msgstr "표지에 내 클립 표시"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "My elements"
+msgstr "내 요소"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "My flares"
@@ -8325,6 +8489,14 @@ msgstr "선택한 비디오 클립의 양 끝 또는 커서 위치에. 전환을
 msgid "On every animated setting, without changing it: the present look is kept here"
 msgstr "애니메이션이 적용된 모든 설정에, 값을 바꾸지 않고 추가합니다. 지금 모습이 여기에 유지됩니다"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "On every light"
+msgstr "모든 빛에"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "On its light"
+msgstr "해당 빛에"
+
 #: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "On the beat"
 msgstr "비트에 맞춰"
@@ -8707,6 +8879,14 @@ msgstr "그림 위"
 msgid "Over the whole clip"
 msgstr "클립 전체"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Over the whole lens"
+msgstr "렌즈 전체에"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Over the whole lens: the picture covers everything and only shows near the light, like dirt on the glass. The size is then how far the light reveals it"
+msgstr "렌즈 전체: 이미지가 전체를 덮고 유리의 먼지처럼 빛 가까이에서만 보입니다. 이때 크기는 빛이 이미지를 어디까지 드러내는지입니다"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Overexposed"
 msgstr "노출 과다"
@@ -8985,6 +9165,10 @@ msgstr "사진이 하나씩 부드럽게 살아납니다"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pick from the preview"
 msgstr "미리 보기에서 선택"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Picture"
+msgstr "이미지"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Pinch"
@@ -9498,6 +9682,10 @@ msgstr "가장자리를 바깥쪽이나 안쪽으로 밉니다(프레임 높이 
 msgid "Put it here: the cuts, speed and effects stay"
 msgstr "여기에 넣기: 컷, 속도, 효과는 그대로입니다"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Put it near a lamp, a headlight, the sun: it settles on it and follows it, as long as it stays in the zone (the circle, on the picture)"
+msgstr "램프, 전조등, 태양 가까이에 놓으세요: 그 위에 자리 잡고, 영역(화면의 원) 안에 있는 동안 따라갑니다"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
 msgstr "커서를 비디오 클립 위에 두거나 클립을 선택하세요: 여기에 그레이딩이 표시됩니다."
@@ -9990,6 +10178,10 @@ msgstr "즐겨찾기에서 제거"
 msgid "Remove from group"
 msgstr "그룹에서 제거"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Remove from my elements"
+msgstr "내 요소에서 제거"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Remove from project"
 msgstr "프로젝트에서 제거"
@@ -10255,6 +10447,10 @@ msgstr "선택한 클립의 소리 바꾸기"
 #: crates/rustyveg-app/src/transition_ui.rs
 msgid "Replace with"
 msgstr "바꾸기"
+
+#: crates/rustyveg-app/src/picture_ui.rs
+msgid "Replace…"
+msgstr "바꾸기…"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Replicate"
@@ -10550,6 +10746,10 @@ msgstr "빠르게 들어와 차분해짐: 컷 직후에"
 msgid "Rustyveg could not open its window: {error}"
 msgstr "Rustyveg 창을 열 수 없습니다: {error}"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Rustyveg flares"
+msgstr "Rustyveg 플레어"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg is up to date (version {version})."
 msgstr "Rustyveg가 최신 버전입니다 (버전 {version})."
@@ -10690,6 +10890,10 @@ msgstr "저장"
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Save a copy…"
 msgstr "사본 저장…"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Save a flare first: it joins “My flares”"
+msgstr "먼저 플레어를 저장하세요: “내 플레어”에 들어갑니다"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Save a version (project_01, _02…)"
@@ -11303,7 +11507,7 @@ msgstr "사이렌"
 msgid "Six-pointed star"
 msgstr "육각 별"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Size"
 msgstr "크기"
 
@@ -11459,6 +11663,10 @@ msgstr "작은 방"
 msgid "Small thumbnails"
 msgstr "작은 썸네일"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Smallest light"
+msgstr "가장 작은 빛"
+
 #: crates/rveg-video/src/cutout.rs
 msgid "Smart edge"
 msgstr "스마트 가장자리"
@@ -11548,7 +11756,7 @@ msgstr "부드럽게"
 msgid "Soft cinema"
 msgstr "소프트 시네마"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs
 msgid "Soft edges"
 msgstr "부드러운 가장자리"
 
@@ -11944,6 +12152,10 @@ msgstr "스테인드글라스"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Standard video, 8-bit: plays everywhere."
 msgstr "표준 비디오, 8비트: 어디서나 재생됩니다."
+
+#: crates/rveg-video/src/flare.rs
+msgid "Stands out"
+msgstr "두드러짐"
 
 #: crates/rveg-core/src/path.rs crates/rveg-video/src/transition.rs
 msgid "Star"
@@ -13029,6 +13241,10 @@ msgstr "클립이 전과 같은 구간의 미디어를 재생하도록 속도를
 msgid "The star drawn by the blades of the iris around a strong light"
 msgstr "강한 빛 주위에 조리개 날이 그리는 별"
 
+#: crates/rveg-video/src/flare.rs
+msgid "The star of a real lens, worked out from its iris and the dust on its glass"
+msgstr "실제 렌즈의 별. 조리개와 유리의 먼지로 계산됩니다"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The subject in the middle of the frame, all along. To place it elsewhere, move the frame."
 msgstr "피사체를 내내 프레임 가운데에 둡니다. 다른 곳에 두려면 프레임을 옮기세요."
@@ -13158,6 +13374,10 @@ msgstr "여기서는 윈도우가 영상을 둘러싸고 있지 않습니다. �
 msgid "The windows above, minus this one"
 msgstr "위쪽 윈도우에서 이것을 뺀 부분"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "The zone where the flare looks for its light: drag to make it larger or smaller"
+msgstr "플레어가 빛을 찾는 영역: 끌어서 넓히거나 좁힙니다"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Their places stay, to be filled with others"
 msgstr "자리는 남아 다른 클립으로 채울 수 있습니다"
@@ -13245,6 +13465,10 @@ msgstr "이 단축키 목록"
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "This montage"
 msgstr "이 편집본"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "This picture could not be read: {error}"
+msgstr "이 이미지를 읽을 수 없습니다: {error}"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "This project stays as it is; the copy is saved beside it, and opened"
@@ -13390,7 +13614,7 @@ msgstr "타임코드 (HH:MM:SS:FF) 또는 초:"
 msgid "Timpani"
 msgstr "팀파니"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Tint"
 msgstr "틴트"
 
@@ -13674,6 +13898,10 @@ msgstr "전환: 크로스페이드로 되돌리기"
 #: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
 msgid "Transitions"
 msgstr "전환"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Travel"
+msgstr "이동 거리"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Tremolo"
@@ -14411,6 +14639,10 @@ msgstr "박이 들리는 박 사이에 놓일 때"
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
 msgstr "클립을 느리게 또는 빠르게 하거나 프레임 레이트가 프로젝트와 다를 때: 각 순간을 덮는 프레임(선명), 가장 가까운 두 프레임의 혼합(더 부드럽지만 이중 이미지), 또는 움직임을 따라 만든 그 사이의 프레임(옵티컬 플로우: 부드러운 슬로 모션, 계산이 더 느림)"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Where I put it"
+msgstr "내가 놓은 곳에"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Where it goes"
 msgstr "넣을 위치"
@@ -14418,6 +14650,14 @@ msgstr "넣을 위치"
 #: crates/rveg-video/src/flare.rs
 msgid "Where it is on the axis: 0 % on the light, 100 % on the center of the lens, 200 % as far on the other side"
 msgstr "축에서의 위치: 0%는 빛, 100%는 렌즈 중심, 200%는 반대쪽으로 같은 거리"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Where the flare is"
+msgstr "플레어 위치"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Which flare crosses the picture: one of the library, or one of yours (Open Flare panel, “Save this flare”)"
+msgstr "화면을 가로지르는 플레어: 라이브러리의 것 또는 내 것(Open Flare 패널, “이 플레어 저장”)"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "While the project changes. The last {n} copies of each project are kept."
@@ -14595,6 +14835,10 @@ msgstr "지금까지의 단어"
 msgid "Write the text"
 msgstr "글로 옮기기"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "You already have everything “{name}” holds"
+msgstr "“{name}”에 든 것은 이미 모두 있습니다"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "YouTube, television"
 msgstr "YouTube, TV"
@@ -14614,6 +14858,10 @@ msgstr "즐겨찾기가 여기에 표시됩니다: 라이브러리의 전환을 
 #: crates/rveg-engine/src/starters.rs
 msgid "Your name"
 msgstr "당신의 이름"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Your picture"
+msgstr "내 이미지"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Your sounds appear here with those of its subfolders; they stay where they are"
@@ -14642,6 +14890,10 @@ msgstr "제브라 (클리핑된 하이라이트)"
 #: crates/rveg-video/src/flare.rs
 msgid "Zone"
 msgstr "영역"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Zone of the flare"
+msgstr "플레어 영역"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Zoom"
@@ -14931,6 +15183,10 @@ msgstr "반전된 밝기"
 msgid "it goes no further"
 msgstr "더 이상 갈 수 없음"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "it is not a file of flares"
+msgstr "플레어 파일이 아닙니다"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "it stops before the last clip"
 msgstr "마지막 클립 전에 끝납니다"
@@ -15172,6 +15428,10 @@ msgstr "클립 “{name}”"
 msgid "the file could not be written ({error})"
 msgstr "파일을 쓸 수 없습니다({error})"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "the file is too large"
+msgstr "파일이 너무 큽니다"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "the file received is not the one expected: it was deleted"
 msgstr "받은 파일이 예상한 파일이 아니어서 삭제했습니다"
@@ -15293,7 +15553,7 @@ msgstr "파일을 읽을 수 없음 ({error})"
 msgid "unreadable file: {error}"
 msgstr "파일을 읽을 수 없음: {error}"
 
-#: crates/rveg-media/src/video.rs
+#: crates/rveg-media/src/texture.rs crates/rveg-media/src/video.rs
 msgid "unreadable image ({error})"
 msgstr "이미지를 읽을 수 없음 ({error})"
 
@@ -15655,6 +15915,11 @@ msgstr[0] "내보내기 {n}개가 끝나지 않았습니다: Rustyveg을 닫으�
 msgid "{n} file not found"
 msgid_plural "{n} files not found"
 msgstr[0] "파일 {n}개를 찾을 수 없음"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "{n} flare or element added from “{name}”"
+msgid_plural "{n} flares and elements added from “{name}”"
+msgstr[0] "“{name}”에서 플레어와 요소 {n}개를 추가했습니다"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "{n} frame analyzed."
@@ -16082,6 +16347,14 @@ msgstr "“{name}” 추가됨: 미리 보기에서 윈도우를 배치하세요
 msgid "“{name}” copied: Paste adds it to another chain"
 msgstr "“{name}”을(를) 복사했습니다: 붙여넣기로 다른 체인에 추가합니다"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "“{name}” could not be read: {error}"
+msgstr "“{name}”을(를) 읽을 수 없습니다: {error}"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "“{name}” could not be written: {error}"
+msgstr "“{name}”을(를) 쓸 수 없습니다: {error}"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” has been modified."
 msgstr "“{name}”이(가) 변경되었습니다."
@@ -16138,6 +16411,10 @@ msgstr "“{name}”이(가) 편집본의 음악입니다: 컷이 박자에 맞�
 msgid "“{name}” is the name of another template"
 msgstr "“{name}”은(는) 다른 템플릿의 이름입니다"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "“{name}” kept: it is in “Add element”, under “My elements”"
+msgstr "“{name}” 보관됨: “요소 추가”의 “내 요소”에 있습니다"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "“{name}” kept: it is under its media, ready to be placed"
 msgstr "“{name}” 보관됨: 미디어 아래에 있으며 바로 배치할 수 있습니다"
@@ -16158,6 +16435,10 @@ msgstr "“{name}” 배치됨: {time}에 울립니다"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” saved among your flares"
 msgstr "“{name}”을(를) 내 플레어에 저장했습니다"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "“{name}” written: whoever drops it on their window has these flares"
+msgstr "“{name}” 저장됨: 창에 끌어다 놓으면 누구나 이 플레어를 쓸 수 있습니다"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "“{name}” {value}"

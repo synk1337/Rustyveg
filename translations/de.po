@@ -263,6 +263,10 @@ msgstr "Ein Gesicht, ein Objekt, ein Himmel: der zu korrigierende Bereich, danac
 msgid "A few words"
 msgstr "Ein paar Wörter"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "A file to give to someone, with its pictures"
+msgstr "Eine Datei zum Weitergeben, mit ihren Bildern"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "A file…"
 msgstr "Eine Datei…"
@@ -274,6 +278,10 @@ msgstr "Ein Film von Ihnen"
 #: crates/rveg-video/src/fx.rs
 msgid "A handwritten note"
 msgstr "Eine handschriftliche Notiz"
+
+#: crates/rveg-video/src/flare.rs
+msgid "A light that looks small, far away, makes a smaller flare; it grows as the light comes nearer. For a flare that sticks to the light, or for several lights"
+msgstr "Ein Licht, das klein wirkt, weit weg, ergibt einen kleineren Flare; er wächst, wenn das Licht näher kommt. Für einen Flare, der am Licht haftet, oder für mehrere Lichter"
 
 #: crates/rveg-video/src/fx.rs
 msgid "A line of dialogue"
@@ -298,6 +306,10 @@ msgstr "Ein neues Bild auf jeden Schlag, dann ein letztes, das bleibt"
 #: crates/rveg-video/src/looks.rs
 msgid "A night shot in broad daylight: dark, bluish, low saturation."
 msgstr "Eine Nachtszene am helllichten Tag: dunkel, bläulich, wenig gesättigt."
+
+#: crates/rustyveg-app/src/picture_ui.rs
+msgid "A picture on a black background: only its light is added. It is copied into the project, the file is no longer needed."
+msgstr "Ein Bild auf schwarzem Grund: Nur sein Licht wird hinzugefügt. Es wird ins Projekt kopiert, die Datei wird nicht mehr gebraucht."
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "A picture or a sound made by Rustyveg: a color, a title, a tone…"
@@ -388,6 +400,10 @@ msgstr "AZERTY-Tastatur: Tasten zählen nach ihrer Position auf der Tastatur; [ 
 #: crates/rustyveg-app/src/app.rs
 msgid "About {seconds} s of the project at the preview quality ({quality})"
 msgstr "Etwa {seconds} s des Projekts in Vorschauqualität ({quality})"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Above 1, the flare looks for the lights of the picture by itself, this many at most, and each gets its own: the lamps of a street, the windows of a tower. The zone says where it looks"
+msgstr "Über 1 sucht der Flare selbst die Lichter des Bildes, höchstens so viele, und jedes bekommt seinen eigenen: die Laternen einer Straße, die Fenster eines Hochhauses. Der Bereich legt fest, wo er sucht"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Above the high range"
@@ -679,7 +695,7 @@ msgstr "Ausrichtung"
 msgid "All around"
 msgstr "Rundherum"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/picture_ui.rs
 msgid "All files"
 msgstr "Alle Dateien"
 
@@ -702,6 +718,10 @@ msgstr "Alle eines Clips, in einem anderen: zu denselben Zeiten ab dessen Anfang
 #: crates/rveg-engine/src/edit.rs
 msgid "All tracks and markers"
 msgstr "Alle Spuren und Marker"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "All your flares and all the elements you kept, in one file, with their pictures"
+msgstr "Alle Ihre Flares und alle behaltenen Elemente in einer Datei, mit ihren Bildern"
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Alpha"
@@ -750,6 +770,10 @@ msgstr "Ein Einstellungsclip bedeckt das ganze Bild: Seine Effekte können einem
 #: crates/rveg-video/src/fx.rs
 msgid "An elegant title"
 msgstr "Ein eleganter Titel"
+
+#: crates/rveg-video/src/flare.rs
+msgid "An image of yours laid in the light: a texture, a photo of dirt, a logo"
+msgstr "Ein eigenes Bild im Licht: eine Textur, ein Foto von Schmutz, ein Logo"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "An imported image, or one captured without a grade, has none"
@@ -959,6 +983,10 @@ msgstr "Wird beim nächsten Start erneut gefragt"
 msgid "Asks GitHub whether a newer version exists (no other data is sent)"
 msgstr "Fragt bei GitHub nach, ob es eine neuere Version gibt (es werden keine anderen Daten gesendet)"
 
+#: crates/rveg-video/src/flare.rs
+msgid "At 0 %, grey: only the colors chosen above show"
+msgstr "Bei 0 % grau: Nur die oben gewählten Farben sind zu sehen"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "At an even pace"
 msgstr "Mit gleichmäßigem Tempo"
@@ -966,6 +994,10 @@ msgstr "Mit gleichmäßigem Tempo"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "At its own pace"
 msgstr "Im eigenen Tempo"
+
+#: crates/rveg-video/src/flare.rs
+msgid "At its place on the axis"
+msgstr "An seinem Platz auf der Achse"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "At least 1440p: YouTube keeps much more detail from it, even in a movie edited in 1080p."
@@ -1651,6 +1683,10 @@ msgstr "Blasen"
 msgid "Bulge"
 msgstr "Ausbeulung"
 
+#: crates/rveg-video/src/transition.rs
+msgid "Burn"
+msgstr "Überstrahlung"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Burst"
 msgstr "Ausbruch"
@@ -1966,6 +2002,14 @@ msgstr "Datei wählen…"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Choose a flare"
 msgstr "Flare wählen"
+
+#: crates/rustyveg-app/src/picture_ui.rs
+msgid "Choose a picture"
+msgstr "Bild auswählen"
+
+#: crates/rustyveg-app/src/picture_ui.rs
+msgid "Choose a picture…"
+msgstr "Bild auswählen…"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Choose a template"
@@ -3219,7 +3263,7 @@ msgstr "Demoprojekt: Leertaste zum Abspielen, S zum Teilen, Strg+Z zum Rückgän
 msgid "Density"
 msgstr "Dichte"
 
-#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/particles.rs
+#: crates/rveg-audio/src/effects.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/particles.rs
 msgid "Depth"
 msgstr "Tiefe"
 
@@ -3278,6 +3322,10 @@ msgstr "Diamantfunkeln"
 #: crates/rveg-video/src/artistic.rs
 msgid "Diamonds"
 msgstr "Rauten"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Diffraction"
+msgstr "Beugung"
 
 #: crates/rveg-audio/src/sounds.rs crates/rveg-video/src/stylize.rs
 msgid "Digital glitch"
@@ -3756,8 +3804,16 @@ msgid "Dust and dead pixels"
 msgstr "Staub und tote Pixel"
 
 #: crates/rveg-video/src/flare.rs
-msgid "Dust, scratches, drops, smudges or frost, lit by the light"
-msgstr "Staub, Kratzer, Tropfen, Schlieren oder Frost, vom Licht beleuchtet"
+msgid "Dust and scratches bend the light too: they add fine rays between the branches"
+msgstr "Staub und Kratzer lenken das Licht ebenfalls ab: Sie fügen feine Strahlen zwischen den Zacken hinzu"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Dust on the glass"
+msgstr "Staub auf dem Glas"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Dust, scratches, drops, smudges, frost, grime, fingerprints or hairs, lit by the light"
+msgstr "Staub, Kratzer, Tropfen, Schlieren, Frost, Dreck, Fingerabdrücke oder Haare, vom Licht beleuchtet"
 
 #: crates/rveg-audio/src/effects.rs crates/rveg-audio/src/fx.rs
 msgid "Dynamics"
@@ -3894,6 +3950,10 @@ msgstr "Elastischer Auftritt"
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Electric"
 msgstr "Elektrisch"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Electric discharge"
+msgstr "Elektrische Entladung"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Electric zap"
@@ -4219,6 +4279,14 @@ msgstr "Exportieren"
 msgid "Export finished in {secs} s ({engine}) → {path}"
 msgstr "Export abgeschlossen in {secs} s ({engine}) → {path}"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Export flares"
+msgstr "Flares exportieren"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Export my flares…"
+msgstr "Meine Flares exportieren…"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Export subtitles"
 msgstr "Untertitel exportieren"
@@ -4230,6 +4298,10 @@ msgstr "Untertitel exportieren…"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Export the title clips of the selected track (or of every track) as SubRip subtitles"
 msgstr "Die Titelclips der ausgewählten Spur (oder aller Spuren) als SubRip-Untertitel exportieren"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Export this flare…"
+msgstr "Diesen Flare exportieren…"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Export this grade as a LUT…"
@@ -4641,6 +4713,10 @@ msgstr "Feine Strahlen aller Längen um das Licht"
 msgid "Fine tune"
 msgstr "Feinstimmung"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Fingerprints"
+msgstr "Fingerabdrücke"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Fire"
 msgstr "Feuer"
@@ -4689,6 +4765,14 @@ msgstr "Fünf Momente im Countdown, jeder mit seiner Nummer"
 msgid "Flanger"
 msgstr "Flanger"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Flare"
+msgstr "Flare"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Flare across the lens"
+msgstr "Flare quer durchs Bild"
+
 #: crates/rveg-video/src/flare.rs
 msgid "Flare alone"
 msgstr "Nur der Flare"
@@ -4713,7 +4797,7 @@ msgstr "Blitz"
 msgid "Flash length"
 msgstr "Blitzdauer"
 
-#: crates/rveg-video/src/flare_looks.rs
+#: crates/rveg-video/src/flare_looks.rs crates/rveg-video/src/transition.rs
 msgid "Flashbang"
 msgstr "Blendgranate"
 
@@ -4965,6 +5049,10 @@ msgstr "Frequenz"
 msgid "From"
 msgstr "Von"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "From a file someone gave you. It can also be dropped on the window"
+msgstr "Aus einer Datei, die Sie bekommen haben. Sie kann auch auf dem Fenster abgelegt werden"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "From black"
 msgstr "Aus Schwarz"
@@ -5203,6 +5291,10 @@ msgid_plural "Give them to its {n} clips on the timeline"
 msgstr[0] "Auf seinen {n} Clip in der Timeline übertragen"
 msgstr[1] "Auf seine {n} Clips in der Timeline übertragen"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Give your flares to someone, or take theirs"
+msgstr "Geben Sie Ihre Flares weiter, oder übernehmen Sie die von anderen"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Gives this clip a sound of its own"
 msgstr "Gibt diesem Clip einen eigenen Klang"
@@ -5431,6 +5523,10 @@ msgstr "Raster 2 × 2"
 msgid "Grid 3 × 3"
 msgstr "Raster 3 × 3"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Grime"
+msgstr "Dreck"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Group"
 msgstr "Gruppieren"
@@ -5488,6 +5584,10 @@ msgstr "HDR: Export als HEVC oder ProRes, Rec.2020 in 10 Bit. SDR-Titel und -Que
 #: crates/rveg-video/src/fx.rs
 msgid "HOLLOW"
 msgstr "HOHL"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Hairs"
+msgstr "Haare"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Halation"
@@ -5781,6 +5881,10 @@ msgstr "Wie weit die Geisterbilder von der Achse abweichen dürfen"
 msgid "How far out of the picture the light still makes a flare (in % of the height)"
 msgstr "Wie weit außerhalb des Bildes das Licht noch einen Flare erzeugt (in % der Höhe)"
 
+#: crates/rveg-video/src/fx.rs
+msgid "How far the light goes across the picture during the transition, in % of its width; below zero, from right to left"
+msgstr "Wie weit das Licht während des Übergangs durchs Bild wandert, in % der Breite; unter null von rechts nach links"
+
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "How far the moves go"
 msgstr "Wie weit die Fahrten gehen"
@@ -5809,6 +5913,10 @@ msgstr "Wie viele der besten genommen werden"
 msgid "How many sides the shape has; under 3, a circle"
 msgstr "Wie viele Seiten die Form hat; unter 3 ein Kreis"
 
+#: crates/rveg-video/src/flare.rs
+msgid "How much brighter than what is around it a light must be. A white wall or the sky does not stand out: raise it if the flare lights up on them"
+msgstr "Wie viel heller als seine Umgebung ein Licht sein muss. Eine weiße Wand oder der Himmel hebt sich nicht ab: Erhöhen Sie den Wert, wenn der Flare darauf anspringt"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "How much of the object it looks at (part of the height of the picture): larger when it is lost, smaller when what is around moves differently. It is then followed again from the cursor"
 msgstr "Wie viel vom Objekt es betrachtet (Anteil der Bildhöhe): größer, wenn es verloren geht; kleiner, wenn sich die Umgebung anders bewegt. Danach wird ab dem Cursor erneut verfolgt"
@@ -5820,6 +5928,10 @@ msgstr "Wie viel vom Bild um die Form herum sichtbar bleibt"
 #: crates/rveg-video/src/flare.rs
 msgid "How much the colors of the rainbow replace its own"
 msgstr "Wie stark die Regenbogenfarben die eigene Farbe ersetzen"
+
+#: crates/rveg-video/src/fx.rs
+msgid "How much the light floods the whole picture at the cut, which it hides"
+msgstr "Wie stark das Licht beim Schnitt das ganze Bild überflutet und ihn so verdeckt"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "How the clip mixes with the tracks below it, before its track's own mode. Hover a mode to see it in the preview"
@@ -5881,7 +5993,7 @@ msgstr "Eiskristall"
 msgid "Ice crystals"
 msgstr "Eiskristalle"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/picture_ui.rs
 msgid "Image files"
 msgstr "Bilddateien"
 
@@ -5912,6 +6024,14 @@ msgstr "Impacts"
 #: crates/rveg-video/src/fx.rs
 msgid "Impasto"
 msgstr "Impasto"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Import flares"
+msgstr "Flares importieren"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Import flares…"
+msgstr "Flares importieren…"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Import image…"
@@ -6173,9 +6293,17 @@ msgstr "Enthält alle anderen: zusammen mit ihnen ist alles doppelt zu hören"
 msgid "It is seen all along"
 msgstr "Es ist durchgehend zu sehen"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "It joins “My elements”, in “Add element”, for your other flares"
+msgstr "Es kommt zu „Meine Elemente“ unter „Element hinzufügen“, für Ihre anderen Flares"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "It keeps working; V or P (or the track header menu) shows it again"
 msgstr "Sie wirkt weiterhin; V oder P (oder das Menü im Spurkopf) zeigt sie wieder an"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "It looks for the lights of the picture by itself, and each one gets its flare. Threshold and “Stands out” say what counts as a light"
+msgstr "Er sucht selbst die Lichter des Bildes, und jedes bekommt seinen Flare. Der Schwellenwert und „Hebt sich ab“ legen fest, was als Licht zählt"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Autosaves"
@@ -6225,9 +6353,17 @@ msgstr "Ihre Keyframes verschwinden; sie behält den Wert am Cursor"
 msgid "Its library, its elements one by one, and all their settings"
 msgstr "Seine Bibliothek, seine Elemente einzeln und alle ihre Einstellungen"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Its light stays where you put it, or follows its keyframes, or its object"
+msgstr "Sein Licht bleibt, wo Sie es hinsetzen, oder folgt seinen Keyframes oder seinem Objekt"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Its middle comes on the cross"
 msgstr "Seine Mitte kommt auf das Kreuz"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Its own colors"
+msgstr "Eigene Farben"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Its place stays, to be filled with another one"
@@ -6336,6 +6472,10 @@ msgstr "Grüntöne behalten"
 #: crates/rveg-video/src/fx.rs
 msgid "Keep the reds"
 msgstr "Rottöne behalten"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Keep this element…"
+msgstr "Dieses Element behalten…"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Keep this part"
@@ -6488,6 +6628,10 @@ msgid "LUT_3D_SIZE or LUT_1D_SIZE missing"
 msgstr "LUT_3D_SIZE oder LUT_1D_SIZE fehlt"
 
 #: crates/rveg-video/src/flare.rs
+msgid "Laid"
+msgstr "Lage"
+
+#: crates/rveg-video/src/flare.rs
 msgid "Lamps"
 msgstr "Lampen"
 
@@ -6626,6 +6770,10 @@ msgstr "Länge"
 #: crates/rustyveg-app/src/library.rs
 msgid "Length of a transition dropped on a cut or on the free end of a clip, or added with T"
 msgstr "Länge eines Übergangs, der auf einen Schnitt oder das freie Ende eines Clips gezogen oder mit T hinzugefügt wird"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Length of the rays"
+msgstr "Länge der Strahlen"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Length of what is taken: from {from} to {to}"
@@ -6806,6 +6954,14 @@ msgstr "Light Wrap"
 #: crates/rveg-video/src/creative.rs
 msgid "Lightness"
 msgstr "Helligkeit"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Lights"
+msgstr "Lichter"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Lights smaller than this (in % of the height) count less and less: raise it to leave out glints and small writings"
+msgstr "Lichter, die kleiner sind (in % der Höhe), zählen immer weniger: Erhöhen Sie den Wert, um Glanzpunkte und kleine Schrift auszulassen"
 
 #: crates/rveg-media/src/speech.rs
 msgid "Lightweight"
@@ -7413,6 +7569,10 @@ msgstr "Spiegelraster"
 msgid "Mirror the tiles"
 msgstr "Kacheln spiegeln"
 
+#: crates/rustyveg-app/src/picture_ui.rs
+msgid "Missing picture"
+msgstr "Bild fehlt"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Misty morning"
 msgstr "Nebliger Morgen"
@@ -7676,6 +7836,10 @@ msgstr "Mündungsfeuer"
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "My clips on its cover"
 msgstr "Meine Clips auf dem Titelbild"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "My elements"
+msgstr "Meine Elemente"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "My flares"
@@ -8361,6 +8525,14 @@ msgstr "An beiden Enden der ausgewählten Videoclips oder am Cursor. Rechtsklick
 msgid "On every animated setting, without changing it: the present look is kept here"
 msgstr "Bei allen animierten Einstellungen, ohne sie zu ändern: Das jetzige Aussehen wird hier festgehalten"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "On every light"
+msgstr "Auf jedem Licht"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "On its light"
+msgstr "Auf seinem Licht"
+
 #: crates/rustyveg-app/src/moves_ui.rs crates/rustyveg-app/src/rhythm.rs
 msgid "On the beat"
 msgstr "Auf den Beat"
@@ -8749,6 +8921,14 @@ msgstr "Über dem Bild"
 msgid "Over the whole clip"
 msgstr "Über den ganzen Clip"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Over the whole lens"
+msgstr "Über das ganze Objektiv"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Over the whole lens: the picture covers everything and only shows near the light, like dirt on the glass. The size is then how far the light reveals it"
+msgstr "Über das ganze Objektiv: Das Bild bedeckt alles und zeigt sich nur nahe am Licht, wie Schmutz auf dem Glas. Die Größe sagt dann, wie weit das Licht es sichtbar macht"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Overexposed"
 msgstr "Überbelichtet"
@@ -9030,6 +9210,10 @@ msgstr "Fotos, die nacheinander sanft lebendig werden"
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Pick from the preview"
 msgstr "Aus der Vorschau aufnehmen"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Picture"
+msgstr "Bild"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transition.rs
 msgid "Pinch"
@@ -9543,6 +9727,10 @@ msgstr "Schiebt den Rand nach außen oder innen (Anteil der Bildhöhe)"
 msgid "Put it here: the cuts, speed and effects stay"
 msgstr "Hier einsetzen: Schnitte, Geschwindigkeit und Effekte bleiben"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Put it near a lamp, a headlight, the sun: it settles on it and follows it, as long as it stays in the zone (the circle, on the picture)"
+msgstr "Setzen Sie ihn in die Nähe einer Lampe, eines Scheinwerfers, der Sonne: Er rastet darauf ein und folgt ihr, solange sie im Bereich bleibt (der Kreis auf dem Bild)"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
 msgstr "Cursor auf einen Videoclip setzen (oder einen auswählen): Seine Farbkorrektur erscheint hier."
@@ -10039,6 +10227,10 @@ msgstr "Aus Favoriten entfernen"
 msgid "Remove from group"
 msgstr "Aus Gruppe entfernen"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Remove from my elements"
+msgstr "Aus meinen Elementen entfernen"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Remove from project"
 msgstr "Aus Projekt entfernen"
@@ -10304,6 +10496,10 @@ msgstr "Klang des ausgewählten Clips ersetzen"
 #: crates/rustyveg-app/src/transition_ui.rs
 msgid "Replace with"
 msgstr "Ersetzen durch"
+
+#: crates/rustyveg-app/src/picture_ui.rs
+msgid "Replace…"
+msgstr "Ersetzen…"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Replicate"
@@ -10599,6 +10795,10 @@ msgstr "Schießt los und beruhigt sich: kommt aus einem Schnitt"
 msgid "Rustyveg could not open its window: {error}"
 msgstr "Rustyveg konnte sein Fenster nicht öffnen: {error}"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Rustyveg flares"
+msgstr "Rustyveg-Flares"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg is up to date (version {version})."
 msgstr "Rustyveg ist auf dem neuesten Stand (Version {version})."
@@ -10740,6 +10940,10 @@ msgstr "Speichern"
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Save a copy…"
 msgstr "Kopie speichern…"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Save a flare first: it joins “My flares”"
+msgstr "Speichern Sie zuerst einen Flare: Er kommt zu „Meine Flares“"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Save a version (project_01, _02…)"
@@ -11353,7 +11557,7 @@ msgstr "Sirene"
 msgid "Six-pointed star"
 msgstr "Sechszackiger Stern"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/generate.rs crates/rveg-video/src/generator.rs crates/rveg-video/src/particles.rs crates/rveg-video/src/stylize.rs crates/rveg-video/src/title.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Size"
 msgstr "Größe"
 
@@ -11509,6 +11713,10 @@ msgstr "Kleiner Raum"
 msgid "Small thumbnails"
 msgstr "Kleine Miniaturen"
 
+#: crates/rveg-video/src/flare.rs
+msgid "Smallest light"
+msgstr "Kleinstes Licht"
+
 #: crates/rveg-video/src/cutout.rs
 msgid "Smart edge"
 msgstr "Intelligenter Rand"
@@ -11599,7 +11807,7 @@ msgstr "Weich"
 msgid "Soft cinema"
 msgstr "Weiches Kino"
 
-#: crates/rveg-video/src/fx.rs
+#: crates/rveg-video/src/flare.rs crates/rveg-video/src/fx.rs
 msgid "Soft edges"
 msgstr "Weiche Ränder"
 
@@ -11996,6 +12204,10 @@ msgstr "Buntglas"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Standard video, 8-bit: plays everywhere."
 msgstr "Standardvideo, 8 Bit: läuft überall."
+
+#: crates/rveg-video/src/flare.rs
+msgid "Stands out"
+msgstr "Hebt sich ab"
 
 #: crates/rveg-core/src/path.rs crates/rveg-video/src/transition.rs
 msgid "Star"
@@ -13081,6 +13293,10 @@ msgstr "Die Geschwindigkeiten werden so angepasst, dass der Clip denselben Teil 
 msgid "The star drawn by the blades of the iris around a strong light"
 msgstr "Der Stern, den die Blendenlamellen um ein starkes Licht zeichnen"
 
+#: crates/rveg-video/src/flare.rs
+msgid "The star of a real lens, worked out from its iris and the dust on its glass"
+msgstr "Der Stern eines echten Objektivs, berechnet aus seiner Blende und dem Staub auf dem Glas"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The subject in the middle of the frame, all along. To place it elsewhere, move the frame."
 msgstr "Das Motiv durchgehend in der Mitte des Rahmens. Um es anders zu platzieren, verschieben Sie den Rahmen."
@@ -13211,6 +13427,10 @@ msgstr "Das Fenster umrahmt hier kein Video: Setzen Sie es um ein Objekt in eine
 msgid "The windows above, minus this one"
 msgstr "Die Fenster darüber, ohne dieses"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "The zone where the flare looks for its light: drag to make it larger or smaller"
+msgstr "Der Bereich, in dem der Flare sein Licht sucht: Ziehen Sie, um ihn zu vergrößern oder zu verkleinern"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Their places stay, to be filled with others"
 msgstr "Ihre Plätze bleiben, für andere"
@@ -13298,6 +13518,10 @@ msgstr "Diese Liste der Tastenkürzel"
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "This montage"
 msgstr "Diese Montage"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "This picture could not be read: {error}"
+msgstr "Dieses Bild konnte nicht gelesen werden: {error}"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "This project stays as it is; the copy is saved beside it, and opened"
@@ -13443,7 +13667,7 @@ msgstr "Timecode (HH:MM:SS:FF) oder Sekunden:"
 msgid "Timpani"
 msgstr "Pauke"
 
-#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rveg-video/src/fx.rs crates/rveg-video/src/keying.rs crates/rveg-video/src/optics.rs crates/rveg-video/src/transition.rs
 msgid "Tint"
 msgstr "Tönung"
 
@@ -13728,6 +13952,10 @@ msgstr "Übergang: zurück zur Überblendung"
 #: crates/rustyveg-app/src/dock.rs crates/rustyveg-app/src/keys.rs
 msgid "Transitions"
 msgstr "Übergänge"
+
+#: crates/rveg-video/src/transition.rs
+msgid "Travel"
+msgstr "Weg"
 
 #: crates/rveg-audio/src/effects.rs
 msgid "Tremolo"
@@ -14465,6 +14693,10 @@ msgstr "Wenn die Schläge zwischen denen liegen, die du hörst"
 msgid "When the clip is slowed down or sped up, or its frame rate is not the project's: the frame that covers each instant (sharp), a blend of the two nearest (smoother, but with double images), or the frame between them made by following the motion (optical flow: smooth slow motion, slower to compute)"
 msgstr "Wenn der Clip verlangsamt oder beschleunigt ist oder seine Bildrate nicht die des Projekts ist: das Bild, das jeden Moment abdeckt (scharf), eine Mischung der zwei nächsten (flüssiger, aber mit Doppelbildern) oder das Bild dazwischen, erzeugt durch Verfolgen der Bewegung (optischer Fluss: flüssige Zeitlupe, langsamer zu berechnen)"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Where I put it"
+msgstr "Wo ich ihn hinsetze"
+
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Where it goes"
 msgstr "Wohin damit"
@@ -14472,6 +14704,14 @@ msgstr "Wohin damit"
 #: crates/rveg-video/src/flare.rs
 msgid "Where it is on the axis: 0 % on the light, 100 % on the center of the lens, 200 % as far on the other side"
 msgstr "Wo es auf der Achse liegt: 0 % auf dem Licht, 100 % auf der Objektivmitte, 200 % ebenso weit auf der anderen Seite"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Where the flare is"
+msgstr "Wo der Flare ist"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Which flare crosses the picture: one of the library, or one of yours (Open Flare panel, “Save this flare”)"
+msgstr "Welcher Flare durchs Bild zieht: einer aus der Bibliothek oder einer von Ihnen (Bedienfeld Open Flare, „Diesen Flare speichern“)"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "While the project changes. The last {n} copies of each project are kept."
@@ -14649,6 +14889,10 @@ msgstr "Wörter bis hier"
 msgid "Write the text"
 msgstr "Text schreiben"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "You already have everything “{name}” holds"
+msgstr "Sie haben schon alles, was „{name}“ enthält"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "YouTube, television"
 msgstr "YouTube, Fernsehen"
@@ -14668,6 +14912,10 @@ msgstr "Hier erscheinen die Favoriten: Rechtsklick auf einen Übergang der Bibli
 #: crates/rveg-engine/src/starters.rs
 msgid "Your name"
 msgstr "Ihr Name"
+
+#: crates/rveg-video/src/flare.rs
+msgid "Your picture"
+msgstr "Eigenes Bild"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Your sounds appear here with those of its subfolders; they stay where they are"
@@ -14696,6 +14944,10 @@ msgstr "Zebras (abgeschnittene Lichter)"
 #: crates/rveg-video/src/flare.rs
 msgid "Zone"
 msgstr "Bereich"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "Zone of the flare"
+msgstr "Bereich des Flares"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/stabilize_ui.rs crates/rustyveg-app/src/timeline.rs crates/rveg-video/src/animate.rs crates/rveg-video/src/transform.rs crates/rveg-video/src/transition.rs
 msgid "Zoom"
@@ -14985,6 +15237,10 @@ msgstr "invertierte Helligkeit"
 msgid "it goes no further"
 msgstr "weiter geht es nicht"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "it is not a file of flares"
+msgstr "es ist keine Flare-Datei"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "it stops before the last clip"
 msgstr "sie endet vor dem letzten Clip"
@@ -15227,6 +15483,10 @@ msgstr "Clip „{name}“"
 msgid "the file could not be written ({error})"
 msgstr "die Datei konnte nicht geschrieben werden ({error})"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "the file is too large"
+msgstr "die Datei ist zu groß"
+
 #: crates/rustyveg-app/src/update.rs
 msgid "the file received is not the one expected: it was deleted"
 msgstr "die empfangene Datei ist nicht die erwartete: Sie wurde gelöscht"
@@ -15349,7 +15609,7 @@ msgstr "unlesbare Datei ({error})"
 msgid "unreadable file: {error}"
 msgstr "unlesbare Datei: {error}"
 
-#: crates/rveg-media/src/video.rs
+#: crates/rveg-media/src/texture.rs crates/rveg-media/src/video.rs
 msgid "unreadable image ({error})"
 msgstr "unlesbares Bild ({error})"
 
@@ -15738,6 +15998,12 @@ msgid "{n} file not found"
 msgid_plural "{n} files not found"
 msgstr[0] "{n} Datei nicht gefunden"
 msgstr[1] "{n} Dateien nicht gefunden"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "{n} flare or element added from “{name}”"
+msgid_plural "{n} flares and elements added from “{name}”"
+msgstr[0] "{n} Flare oder Element aus „{name}“ hinzugefügt"
+msgstr[1] "{n} Flares und Elemente aus „{name}“ hinzugefügt"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "{n} frame analyzed."
@@ -16215,6 +16481,14 @@ msgstr "„{name}“ hinzugefügt: Fenster in der Vorschau platzieren (ziehen, d
 msgid "“{name}” copied: Paste adds it to another chain"
 msgstr "„{name}“ kopiert: Einfügen fügt ihn einer anderen Kette hinzu"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "“{name}” could not be read: {error}"
+msgstr "„{name}“ konnte nicht gelesen werden: {error}"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "“{name}” could not be written: {error}"
+msgstr "„{name}“ konnte nicht geschrieben werden: {error}"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” has been modified."
 msgstr "„{name}“ wurde geändert."
@@ -16271,6 +16545,10 @@ msgstr "„{name}“ ist die Musik der Montage: Die Schnitte liegen auf ihren Sc
 msgid "“{name}” is the name of another template"
 msgstr "„{name}“ heißt schon eine andere Vorlage"
 
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "“{name}” kept: it is in “Add element”, under “My elements”"
+msgstr "„{name}“ behalten: zu finden in „Element hinzufügen“ unter „Meine Elemente“"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "“{name}” kept: it is under its media, ready to be placed"
 msgstr "„{name}“ behalten: liegt unter seinem Medium, bereit zum Platzieren"
@@ -16292,6 +16570,10 @@ msgstr "„{name}“ platziert: schlägt bei {time} ein"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” saved among your flares"
 msgstr "„{name}“ unter Ihren Flares gespeichert"
+
+#: crates/rustyveg-app/src/flare_ui.rs
+msgid "“{name}” written: whoever drops it on their window has these flares"
+msgstr "„{name}“ geschrieben: Wer die Datei auf seinem Fenster ablegt, hat diese Flares"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "“{name}” {value}"

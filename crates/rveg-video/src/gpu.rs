@@ -76,9 +76,10 @@ pub enum FxKernel {
     Rays { threshold: f32, knee: f32, passes: Vec<crate::transition::SmearPass>, weight: [f32; 3] },
     /// Lens flare: the light (pixels), the frame height, its tint and its ghosts.
     Flare { x: f32, y: f32, hf: f32, tint: [f32; 3], ghosts: Vec<[f32; 6]> },
-    /// Open Flare (`fx_open_flare`), after what it reads in the picture around its light, if
-    /// anything (`sense`, the parameters of `fx_flare_sense`).
-    OpenFlare { sense: Option<Vec<f32>>, params: Vec<f32>, table: Vec<f32> },
+    /// Open Flare (`fx_open_flare`), after what it reads in the picture, if anything (`sense`: the
+    /// parameters of `fx_flare_cells` and of what follows), and for several lights the lists of
+    /// shapes made on the card (`bins`: the size of what `fx_flare_bins` writes).
+    OpenFlare { sense: Option<Vec<f32>>, bins: Option<(u32, u32)>, params: Vec<f32>, table: Vec<f32> },
     /// Chromatic aberration (`optics::Fringe::params`).
     Chromatic([f32; 6]),
     /// One pass of the kernel `entry` over the picture, with its parameters and table

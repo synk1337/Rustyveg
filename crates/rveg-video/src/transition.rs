@@ -22,7 +22,9 @@ use rveg_core::i18n::n_;
 use rveg_core::{ParamSpec, ParamValue, Params, PluginInfo};
 
 use crate::flow::{Flow, flow_size};
+use crate::flare;
 use crate::fx::{FxContext, gaussian_blur};
+use crate::gpu::FxKernel;
 use crate::{Frame, Rgba};
 
 /// Direction in which the pictures move.
@@ -212,7 +214,9 @@ pub enum Transition {
     Strobe { flashes: u32, strength: f32, color: Rgba },
     /// A light shines into the lens at `center` (sliding a little across the frame), with its
     /// halo, streak and ghosts, and burns in at the cut.
-    LensFlare { center: Center, color: Rgba, strength: f32 },
+    /// The light at `center`, going across by `travel` (× the width), burns the frame in; the flare
+    /// itself is laid over it ([`FlareTransition`]).
+    LensFlare { center: Center, travel: f32, color: Rgba, burn: f32 },
     /// The bright parts of the pictures cast rays away from `center`, longest at the cut;
     /// `length`: fraction of the way to the center.
     LightRays { center: Center, length: f32, color: Rgba, strength: f32 },
@@ -598,11 +602,12 @@ impl Transition {
                     Rgba { r: ca.r + (cb.r - ca.r) * m[0], g: ca.g + (cb.g - ca.g) * m[1], b: ca.b + (cb.b - ca.b) * m[2], a: ca.a + (cb.a - ca.a) * m[3] }
                 })
             }
-            Transition::LensFlare { center, color, strength } => {
-                let f = flare_stage(center, color, strength, p, wf, hf);
+            Transition::LensFlare { center, travel, color, burn } => {
+                let s = flood_stage(center, travel, burn, p, wf, hf);
                 par_frame(w, h, |x, y| {
-                    let k = f.light(x as f32 + 0.5, y as f32 + 0.5, hf);
-                    expose(a.get(x, y).lerp(b.get(x, y), f.m), k.map(|k| 1.0 - (-k).exp()))
+                    let (dx, dy) = ((x as f32 + 0.5 - s.sx) / hf, (y as f32 + 0.5 - s.sy) / hf);
+                    let k = s.burn * (0.4 + (-(dx * dx + dy * dy) / 0.49).exp());
+                    expose(a.get(x, y).lerp(b.get(x, y), s.m), [color.r, color.g, color.b].map(|c| 1.0 - (-k * c).exp()))
                 })
             }
             Transition::LightRays { center, length, color, strength } => {
@@ -995,12 +1000,9 @@ impl Transition {
                 params.extend(color_phase(spread, reverse, p));
                 params
             }
-            Transition::LensFlare { center, color, strength } => {
-                let f = flare_stage(center, color, strength, p, wf, hf);
-                let table = f.ghosts.iter().flatten().copied().collect();
-                let mut params = vec![38.0, progress, f.m, f.sx, f.sy, f.ghosts.len() as f32, f.burn];
-                params.extend(f.tint);
-                return (params, table);
+            Transition::LensFlare { center, travel, color, burn } => {
+                let s = flood_stage(center, travel, burn, p, wf, hf);
+                vec![38.0, progress, s.m, s.sx, s.sy, s.burn, color.r, color.g, color.b]
             }
             Transition::LightRays { center, length, color, strength } => {
                 let r = rays_stage(center, length, strength, p, wf, hf);
@@ -2162,23 +2164,33 @@ fn color_phase(spread: f32, reverse: bool, p: f32) -> [f32; 4] {
     [r, g, b, (r + g + b) / 3.0]
 }
 
-/// A lens flare at one instant (pixels): `b` dissolves in under the burn, while the light, at
-/// (`sx`, `sy`), slides a little across the frame.
-pub(crate) struct FlareStage {
+/// The lens flare transition at one instant: the crossfade, hidden by the light that burns the
+/// frame in, the most around itself, at (`sx`, `sy`) (pixels).
+struct FloodStage {
     m: f32,
-    pub(crate) sx: f32,
-    pub(crate) sy: f32,
-    /// The core, halo, ring and streak, per channel, and the burn over the whole frame.
-    pub(crate) tint: [f32; 3],
+    sx: f32,
+    sy: f32,
     burn: f32,
-    /// x, y, radius (pixels) and color of each ghost.
-    pub(crate) ghosts: Vec<[f32; 6]>,
 }
 
-/// The flare of the lens flare effect (`optics::LensFlare`): this transition's at its brightest,
-/// without burning the whole frame in.
-pub(crate) fn still_flare(center: Center, color: Rgba, strength: f32, wf: f32, hf: f32) -> FlareStage {
-    FlareStage { burn: 0.0, ..flare_stage(center, color, strength, 0.5, wf, hf) }
+fn flood_stage(center: Center, travel: f32, burn: f32, p: f32, wf: f32, hf: f32) -> FloodStage {
+    let env = flare_rise(p);
+    FloodStage { m: smooth(((p - 0.5) / 0.16 + 0.5).clamp(0.0, 1.0)), sx: (0.5 + center[0] + travel * (p - 0.5)) * wf, sy: (0.5 + center[1]) * hf, burn: 1.4 * burn * env * env * env }
+}
+
+/// How lit the flare of the transition is: whole at the cut.
+fn flare_rise(p: f32) -> f32 {
+    smooth(1.0 - (2.0 * p - 1.0).abs())
+}
+
+/// The former lens flare effect (`optics::LensFlare`), in pixels.
+pub(crate) struct FlareStage {
+    pub(crate) sx: f32,
+    pub(crate) sy: f32,
+    /// The core, halo, ring and streak, per channel.
+    pub(crate) tint: [f32; 3],
+    /// x, y, radius (pixels) and color of each ghost.
+    pub(crate) ghosts: Vec<[f32; 6]>,
 }
 
 /// The ghosts of a lens flare: where along the line from the light to the center of the frame
@@ -2192,10 +2204,8 @@ const GHOSTS: [(f32, f32, [f32; 3]); 6] = [
     (2.4, 0.05, [1.0, 0.5, 0.4]),
 ];
 
-fn flare_stage(center: Center, color: Rgba, strength: f32, p: f32, wf: f32, hf: f32) -> FlareStage {
-    let env = smooth(1.0 - (2.0 * p - 1.0).abs());
-    let (sx, sy) = ((0.5 + center[0] + 0.2 * (p - 0.5)) * wf, (0.5 + center[1]) * hf);
-    let k = env * strength;
+pub(crate) fn still_flare(center: Center, color: Rgba, k: f32, wf: f32, hf: f32) -> FlareStage {
+    let (sx, sy) = ((0.5 + center[0]) * wf, (0.5 + center[1]) * hf);
     let tint = [color.r, color.g, color.b].map(|c| c * k);
     let ghosts = GHOSTS
         .iter()
@@ -2205,7 +2215,7 @@ fn flare_stage(center: Center, color: Rgba, strength: f32, p: f32, wf: f32, hf: 
             [x, y, radius * hf, r, gg, b]
         })
         .collect();
-    FlareStage { m: smooth(((p - 0.5) / 0.16 + 0.5).clamp(0.0, 1.0)), sx, sy, tint, burn: 1.4 * env * env * env, ghosts }
+    FlareStage { sx, sy, tint, ghosts }
 }
 
 impl FlareStage {
@@ -2217,9 +2227,7 @@ impl FlareStage {
         let halo = 0.9 * (-(r / 0.3) * (r / 0.3)).exp();
         let ring = 0.2 * (-((r - 0.35) / 0.015) * ((r - 0.35) / 0.015)).exp();
         let streak = 1.5 * (-(dy / 0.006) * (dy / 0.006)).exp() * (-dx.abs() / 0.7).exp();
-        // At the cut, the light burns the whole frame in, the most around itself.
-        let burn = self.burn * (0.4 + (-(r / 0.7) * (r / 0.7)).exp());
-        let glow = core + halo + ring + streak + burn;
+        let glow = core + halo + ring + streak;
         let mut k = self.tint.map(|t| t * glow);
         for g in &self.ghosts {
             let d = ((x - g[0]) * (x - g[0]) + (y - g[1]) * (y - g[1])).sqrt();
@@ -2669,6 +2677,10 @@ pub trait TransitionFx: Debug + Send + Sync {
     fn reversed(&self, _p: &Params) -> bool {
         false
     }
+    /// What the GPU engine then lays over the picture of [`TransitionFx::builtin`].
+    fn over(&self, _p: &Params, _ctx: &FxContext, _progress: f32, _w: u32, _h: u32) -> Option<FxKernel> {
+        None
+    }
 }
 
 /// Built-in plug-in: builds the [`Transition`] from the parameters.
@@ -2691,6 +2703,58 @@ impl TransitionFx for BuiltinTransition {
     }
     fn reversed(&self, p: &Params) -> bool {
         self.info.params.iter().any(|s| s.id == REVERSE.id) && p.toggle(REVERSE.id)
+    }
+}
+
+/// The lens flare transition: a flare of Open Flare lights up, goes across and burns the frame in,
+/// which hides the cut. Its values hold which one ([`flare::carried`]): one of the library, or the
+/// elements of one of the user's.
+#[derive(Debug)]
+struct FlareTransition;
+
+impl FlareTransition {
+    fn flare(p: &Params, ctx: &FxContext, progress: f32, w: u32, h: u32) -> Option<flare::Flare> {
+        let q = progress.clamp(0.0, 1.0);
+        let lit = flare_rise(q) * p.float("strength", ctx.time);
+        if lit <= 1e-3 {
+            return None;
+        }
+        let mut v = flare::carried(p.values());
+        let c = center(p, ctx);
+        let x = c[0] + p.float("travel", ctx.time) / 100.0 * (q - 0.5);
+        for (id, value) in [("center_x", x * 100.0), ("center_y", c[1] * 100.0), ("lens_x", 0.0), ("lens_y", 0.0), ("intensity", lit * 100.0), ("size", p.float("size", ctx.time))] {
+            v.insert(id.to_owned(), value.into());
+        }
+        v.insert("blend".to_owned(), ParamValue::Choice(0));
+        let color = p.color("color");
+        if let Some(ParamValue::Color(t)) = v.get_mut("tint") {
+            (0..3).for_each(|i| t[i] *= color[i]);
+        } else {
+            v.insert("tint".to_owned(), ParamValue::Color(color));
+        }
+        let f = flare::layout(&Params::new(flare::OpenFlare::INFO.params, &v), ctx, w, h);
+        (!f.shapes.is_empty()).then_some(f)
+    }
+}
+
+impl TransitionFx for FlareTransition {
+    fn info(&self) -> &'static PluginInfo {
+        &LENS_FLARE
+    }
+    fn apply(&self, a: &Frame, b: &Frame, progress: f32, p: &Params, ctx: &FxContext) -> Frame {
+        let out = self.builtin(p, ctx).expect("a dissolve").apply(a, b, progress);
+        match Self::flare(p, ctx, progress, out.width(), out.height()) {
+            Some(f) => flare::draw(&out, &f),
+            None => out,
+        }
+    }
+    fn builtin(&self, p: &Params, ctx: &FxContext) -> Option<Transition> {
+        let (c, own) = (p.color("color"), flare::hue_of(&flare::carried(p.values())));
+        let burn = p.float("burn", ctx.time) / 100.0 * p.float("strength", ctx.time).min(1.5);
+        Some(Transition::LensFlare { center: center(p, ctx), travel: p.float("travel", ctx.time) / 100.0, color: Rgba::rgb(c[0] * own[0], c[1] * own[1], c[2] * own[2]), burn })
+    }
+    fn over(&self, p: &Params, ctx: &FxContext, progress: f32, w: u32, h: u32) -> Option<FxKernel> {
+        Self::flare(p, ctx, progress, w, h).map(|f| flare::kernel(&f, w, h))
     }
 }
 
@@ -2965,15 +3029,20 @@ static COLOR_PHASE: PluginInfo = PluginInfo {
     category: STYLIZED,
     params: &[ParamSpec::float("spread", n_("Spread"), "%", 0.0, 90.0, 35.0), ParamSpec::choice("order", n_("Order"), PHASE_ORDERS, 0)],
 };
+/// Id of the transition that Open Flare lights ([`FlareTransition`]).
+pub const FLARE_ID: &str = "rveg.lens_flare";
 static LENS_FLARE: PluginInfo = PluginInfo {
-    id: "rveg.lens_flare",
+    id: FLARE_ID,
     name: n_("Lens flare"),
     category: LIGHT,
     params: &[
         ParamSpec::float(CENTER_X.id, CENTER_X.label, "%", -50.0, 50.0, -25.0),
         ParamSpec::float(CENTER_Y.id, CENTER_Y.label, "%", -50.0, 50.0, -25.0),
-        ParamSpec::color("color", n_("Color"), [1.0, 0.85, 0.65, 1.0]),
+        ParamSpec::float("travel", n_("Travel"), "%", -200.0, 200.0, 20.0),
+        ParamSpec::float("size", n_("Size"), "%", 10.0, 400.0, 100.0),
+        ParamSpec::color("color", n_("Tint"), [1.0; 4]),
         ParamSpec::float("strength", n_("Intensity"), "", 0.0, 3.0, 1.0),
+        ParamSpec::float("burn", n_("Burn"), "%", 0.0, 200.0, 100.0),
     ],
 };
 static LIGHT_RAYS: PluginInfo = PluginInfo {
@@ -3177,7 +3246,7 @@ pub fn builtin() -> Vec<Arc<dyn TransitionFx>> {
             seed: count(p, "variation", ctx),
         }),
         t(&COLOR_PHASE, |p, ctx| Transition::ColorPhase { spread: p.float("spread", ctx.time) / 100.0, reverse: p.choice("order") == 1 }),
-        t(&LENS_FLARE, |p, ctx| Transition::LensFlare { center: center(p, ctx), color: rgba(p, "color"), strength: p.float("strength", ctx.time) }),
+        Arc::new(FlareTransition),
         t(&LIGHT_RAYS, |p, ctx| Transition::LightRays {
             center: center(p, ctx),
             length: p.float("length", ctx.time) / 100.0,
@@ -3301,7 +3370,7 @@ impl From<PresetValue> for ParamValue {
     }
 }
 
-use PresetValue::{Choice, Color, Float, Toggle};
+use PresetValue::{Choice, Color, Float, Text, Toggle};
 
 /// Built-in presets.
 pub const PRESETS: &[Preset] = &[
@@ -3324,9 +3393,12 @@ pub const PRESETS: &[Preset] = &[
         id: "preset.sun_flare",
         name: n_("Sun flare"),
         transition: "rveg.lens_flare",
-        values: &[("center_x", Float(30.0)), ("center_y", Float(-35.0)), ("color", Color([1.0, 0.75, 0.45, 1.0])), ("strength", Float(1.4))],
+        values: &[("center_x", Float(30.0)), ("center_y", Float(-35.0)), ("look", Text("flare.golden_hour")), ("strength", Float(1.4))],
     },
-    Preset { id: "preset.blue_flare", name: n_("Blue anamorphic flare"), transition: "rveg.lens_flare", values: &[("center_y", Float(0.0)), ("color", Color([0.45, 0.7, 1.0, 1.0]))] },
+    Preset { id: "preset.blue_flare", name: n_("Blue anamorphic flare"), transition: "rveg.lens_flare", values: &[("center_x", Float(0.0)), ("center_y", Float(-5.0)), ("travel", Float(120.0)), ("look", Text("flare.blue_line")), ("strength", Float(1.3))] },
+    Preset { id: "preset.film_flare", name: n_("Flare across the lens"), transition: "rveg.lens_flare", values: &[("center_x", Float(0.0)), ("center_y", Float(-20.0)), ("travel", Float(-150.0)), ("look", Text("flare.widescreen")), ("size", Float(130.0)), ("strength", Float(1.5))] },
+    Preset { id: "preset.flashbang", name: n_("Flashbang"), transition: "rveg.lens_flare", values: &[("center_x", Float(0.0)), ("center_y", Float(0.0)), ("travel", Float(0.0)), ("look", Text("flare.flashbang")), ("burn", Float(200.0)), ("strength", Float(1.4))] },
+    Preset { id: "preset.electric_flare", name: n_("Electric discharge"), transition: "rveg.lens_flare", values: &[("center_x", Float(0.0)), ("center_y", Float(0.0)), ("travel", Float(0.0)), ("look", Text("flare.electric")), ("size", Float(160.0)), ("burn", Float(60.0)), ("strength", Float(1.5))] },
     Preset { id: "preset.rays_from_above", name: n_("Rays from above"), transition: "rveg.light_rays", values: &[("center_y", Float(-50.0)), ("length", Float(90.0))] },
     Preset { id: "preset.burst_of_rays", name: n_("Burst of rays"), transition: "rveg.light_rays", values: &[("center_y", Float(0.0)), ("strength", Float(2.2)), ("color", Color([1.0, 0.85, 0.6, 1.0]))] },
     Preset { id: "preset.wipe_down", name: n_("Wipe down"), transition: "rveg.linear_wipe", values: &[("angle", Float(90.0)), ("feather", Float(0.05))] },
@@ -3489,8 +3561,8 @@ mod tests {
         Transition::FilmBurn { color: Rgba::rgb(1.0, 0.45, 0.1), strength: 1.0, size: 3.0, seed: 1 },
         Transition::LightSweep { angle: 20.0, width: 0.15, color: Rgba::WHITE, strength: 1.2 },
         Transition::Strobe { flashes: 3, strength: 1.5, color: Rgba::WHITE },
-        Transition::LensFlare { center: [-0.25, -0.25], color: Rgba::WHITE, strength: 1.0 },
-        Transition::LensFlare { center: [0.3, 0.1], color: Rgba::rgb(0.4, 0.7, 1.0), strength: 2.0 },
+        Transition::LensFlare { center: [-0.25, -0.25], travel: 0.2, color: Rgba::WHITE, burn: 1.0 },
+        Transition::LensFlare { center: [0.3, 0.1], travel: -1.0, color: Rgba::rgb(0.4, 0.7, 1.0), burn: 2.0 },
         Transition::LightRays { center: [0.0, -0.2], length: 0.6, color: Rgba::WHITE, strength: 1.2 },
         Transition::LightRays { center: [0.4, 0.4], length: 1.0, color: Rgba::rgb(1.0, 0.8, 0.5), strength: 2.5 },
         Transition::Bounce { direction: Direction::Down, blur: 0.4 },
@@ -3573,7 +3645,13 @@ mod tests {
         assert_eq!(ids.len(), PRESETS.len());
         for preset in PRESETS {
             let t = all.iter().find(|t| t.info().id == preset.transition).unwrap_or_else(|| panic!("{}", preset.id));
-            for (id, _) in preset.values {
+            for (id, v) in preset.values {
+                // The flare that the transition carries is not one of its settings.
+                if let ("look", Text(look)) = (*id, v) {
+                    assert_eq!(preset.transition, FLARE_ID);
+                    assert!(flare::LOOKS.iter().any(|l| l.id == *look), "{}: {look}", preset.id);
+                    continue;
+                }
                 assert!(t.info().params.iter().any(|p| p.id == *id), "{}: {id}", preset.id);
             }
         }
@@ -3863,10 +3941,14 @@ mod tests {
     fn the_lens_flare_burns_in_at_its_light_and_hides_the_cut() {
         let a = Frame::filled(160, 90, Rgba::rgb(0.2, 0.2, 0.2));
         let b = Frame::filled(160, 90, Rgba::rgb(0.1, 0.1, 0.3));
-        let flare = Transition::LensFlare { center: [-0.25, -0.25], color: Rgba::WHITE, strength: 1.0 };
-        assert_eq!(flare.apply(&a, &b, 0.0).pixels(), a.pixels());
-        assert_eq!(flare.apply(&a, &b, 1.0).pixels(), b.pixels());
-        let mid = flare.apply(&a, &b, 0.5);
+        let ctx = FxContext::at(rveg_core::Time::ZERO);
+        let run = |set: &[(&str, ParamValue)], at: f32| {
+            let v: rveg_core::ParamValues = set.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect();
+            FlareTransition.apply(&a, &b, at, &Params::new(LENS_FLARE.params, &v), &ctx)
+        };
+        assert_eq!(run(&[], 0.0).pixels(), a.pixels());
+        assert_eq!(run(&[], 1.0).pixels(), b.pixels());
+        let mid = run(&[], 0.5);
         // The light, at a quarter of the frame from the top left corner (sliding a little).
         let core = mid.get(40, 22);
         assert!(core.r > 0.95 && core.g > 0.95, "{core:?}");
@@ -3876,6 +3958,18 @@ mod tests {
         // Along the line through the center, the ghosts tint the far side.
         let line = (0..60).map(|t| mid.get(80 + t, 45 + t * 45 / 80)).map(|c| (c.r - c.b).abs()).fold(0.0, f32::max);
         assert!(line > 0.02, "ghosts: {line}");
+        // Another flare of the library is another picture; across the frame, the light starts on the
+        // left and ends on the right.
+        assert_ne!(run(&[("look", "flare.electric".into())], 0.5).pixels(), mid.pixels());
+        let across = [("center_x", 0.0.into()), ("center_y", 0.0.into()), ("travel", 120.0.into()), ("burn", 0.0.into())];
+        let side = |f: &Frame| (0..80).map(|x| f.get(x, 45).g - f.get(159 - x, 45).g).sum::<f32>();
+        assert!(side(&run(&across, 0.3)) > 1.0 && side(&run(&across, 0.7)) < -1.0, "{} {}", side(&run(&across, 0.3)), side(&run(&across, 0.7)));
+        // One of the user's: its elements are in the values.
+        let mut own = rveg_core::params::values([("look", "user:Mine".into())]);
+        flare::set_elements(&mut own, &[flare::Element { values: rveg_core::params::values([("color", ParamValue::Color([0.0, 1.0, 0.0, 1.0])), ("color_2", ParamValue::Color([0.0, 1.0, 0.0, 1.0]))]), ..flare::Element::new(flare::Kind::Glow) }]);
+        let set: Vec<(&str, ParamValue)> = own.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
+        let green = run(&set, 0.5).get(70, 30);
+        assert!(green.g > green.r + 0.1, "{green:?}");
     }
 
     #[test]

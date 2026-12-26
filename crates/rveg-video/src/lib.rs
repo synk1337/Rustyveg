@@ -53,6 +53,7 @@ pub mod faces;
 pub mod exposure;
 pub mod flare;
 mod flare_looks;
+pub mod flare_matter;
 pub mod flow;
 pub mod frame;
 pub mod fx;

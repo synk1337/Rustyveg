@@ -17,6 +17,7 @@ pub mod proxy;
 pub mod shots;
 pub mod speech;
 mod store;
+mod texture;
 mod tools;
 mod video;
 
@@ -34,6 +35,7 @@ pub use probe::{AudioInfo, MediaInfo, VideoInfo, probe};
 pub use proxy::Proxy;
 pub use shots::find_shots;
 pub use store::{forget_sounds, keep_sounds_in, kept_sounds};
+pub use texture::texture;
 pub use tools::{NO_FFMPEG, Tools, command, free_space, tools};
 pub use video::{FfmpegVideo, StillImage};
 
@@ -544,6 +546,24 @@ mod tests {
         // The same pixels each time, not a copy.
         assert_eq!(small.shared().0, photo.frame_for(9, (120, 80), false).shared().0);
         assert_eq!(whole.shared().0, photo.frame(3).shared().0);
+    }
+
+    #[test]
+    fn a_picture_is_made_small_for_a_project() {
+        let Some(d) = dir() else { return };
+        let path = d.join("a flare.png");
+        // Red, half transparent: over black, half as bright.
+        ffmpeg(&["-f", "lavfi", "-i", "color=c=red@0.5:s=900x300,format=rgba", "-frames:v", "1", path.to_str().unwrap()]);
+        let small = d.join("small.png");
+        std::fs::write(&small, texture(&path, 512).unwrap()).unwrap();
+        let info = probe(&small).unwrap().video.unwrap();
+        assert!((info.width, info.height) == (512, 171) || (info.width, info.height) == (512, 170), "{} {}", info.width, info.height);
+        let back = open(&small, 48_000, 2, FrameRate::FPS_25).unwrap().video.unwrap().frame(0).get(200, 80);
+        assert!((back.r - 0.5).abs() < 0.02 && back.g < 0.02 && back.a > 0.99, "{back:?}");
+        // One already small stays as it is.
+        std::fs::write(&small, texture(&small, 512).unwrap()).unwrap();
+        assert_eq!(probe(&small).unwrap().video.unwrap().width, 512);
+        assert!(texture(&d.join("none.png"), 512).is_err());
     }
 
     #[test]

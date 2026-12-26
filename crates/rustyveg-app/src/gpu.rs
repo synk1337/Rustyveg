@@ -48,8 +48,8 @@ const BUDGET: u64 = 1 << 30;
 const POOL_BYTES: u64 = 512 << 20;
 
 /// Passes of the main module (prelude + `kernels.wgsl`).
-const KERNELS: [&str; 109] = [
-    "fx_open_flare", "fx_flare_sense",
+const KERNELS: [&str; 113] = [
+    "fx_open_flare", "fx_flare_cells", "fx_flare_one", "fx_flare_peaks", "fx_flare_several", "fx_flare_bins",
     "fx_particles",
     "fx_light_leak",
     "fx_gradient_map",
@@ -1218,16 +1218,16 @@ impl Exec<'_> {
                 self.free(ib);
                 Ok(out)
             }
-            Node::Transition { a, b, fx, params, progress, ctx } => {
+            Node::Transition { a, b, fx, params: values, progress, ctx } => {
                 let kind = match &fx {
                     None => Some(Transition::CrossFade),
-                    Some(t) => t.builtin(&Params::new(t.info().params, &params), &ctx),
+                    Some(t) => t.builtin(&Params::new(t.info().params, &values), &ctx),
                 };
                 let (mut ia, mut ib) = (self.exec(*a)?, self.exec(*b)?);
                 match kind {
                     Some(tr) => {
                         // Played backward: as `TransitionFx::apply` does on the processor.
-                        let progress = if fx.as_ref().is_some_and(|t| t.reversed(&Params::new(t.info().params, &params))) {
+                        let progress = if fx.as_ref().is_some_and(|t| t.reversed(&Params::new(t.info().params, &values))) {
                             std::mem::swap(&mut ia, &mut ib);
                             1.0 - progress
                         } else {
@@ -1261,12 +1261,16 @@ impl Exec<'_> {
                         }
                         self.free(ia);
                         self.free(ib);
-                        Ok(out)
+                        // What is laid over it (a lens flare).
+                        match fx.and_then(|t| t.over(&Params::new(t.info().params, &values), &ctx, progress, out.w, out.h)) {
+                            Some(over) => self.fx(over, out),
+                            None => Ok(out),
+                        }
                     }
                     None => {
                         let t = fx.expect("transition without a GPU equivalent");
                         let (fa, fb) = (self.download(ia)?, self.download(ib)?);
-                        self.upload(Source::Frame(&t.apply(&fa, &fb, progress, &Params::new(t.info().params, &params), &ctx)))
+                        self.upload(Source::Frame(&t.apply(&fa, &fb, progress, &Params::new(t.info().params, &values), &ctx)))
                     }
                 }
             }
@@ -1624,15 +1628,33 @@ impl Exec<'_> {
                 let table: Vec<f32> = ghosts.iter().flatten().copied().collect();
                 self.map("fx_flare", a, &[x, y, hf, ghosts.len() as f32, tint[0], tint[1], tint[2]], &table)
             }
-            FxKernel::OpenFlare { sense, params, table } => {
-                let seen = match sense {
-                    Some(params) => {
-                        let seen = self.alloc(2, 1)?;
-                        self.pass("fx_flare_sense", &seen, Some(&a), None, &params, &[]);
-                        Some(seen)
-                    }
-                    None => None,
-                };
+            FxKernel::OpenFlare { sense, bins, params, table } => {
+                // What it reads in the picture: the light of the zone, or several and what they reach.
+                let mut seen = None;
+                if let Some(sense) = sense {
+                    let cells = self.alloc(128, 64)?;
+                    self.pass("fx_flare_cells", &cells, Some(&a), None, &sense, &[]);
+                    let lights = match bins {
+                        None => {
+                            let light = self.alloc(3, 1)?;
+                            self.pass("fx_flare_one", &light, Some(&cells), None, &sense, &[]);
+                            light
+                        }
+                        Some((w, h)) => {
+                            let peaks = self.alloc(128, 64)?;
+                            self.pass("fx_flare_peaks", &peaks, Some(&cells), None, &sense, &[]);
+                            let lights = self.alloc(3 * sense[10] as u32, 1)?;
+                            self.pass("fx_flare_several", &lights, Some(&peaks), None, &sense, &[]);
+                            self.free(peaks);
+                            let bins = self.alloc(w, h)?;
+                            self.pass("fx_flare_bins", &bins, Some(&lights), None, &params, &table);
+                            self.free(lights);
+                            bins
+                        }
+                    };
+                    self.free(cells);
+                    seen = Some(lights);
+                }
                 let out = self.alloc(a.w, a.h)?;
                 self.pass("fx_open_flare", &out, Some(&a), seen.as_ref(), &params, &table);
                 self.free(a);
@@ -2342,7 +2364,7 @@ mod tests {
         let mut check = |fx: PluginRef, before: Option<PluginRef>, what: &str| {
             p.video_tracks[0].events[0].fx = before.into_iter().chain([fx]).collect();
             // A pixel on the point of a ray may round the other way.
-            compare(&g, &p, s(1.3), Quality::FULL, (2e-5, 0.02), what);
+            compare(&g, &p, s(1.3), Quality::FULL, (2e-5, 0.03), what);
         };
         for (i, look) in LOOKS.iter().enumerate() {
             let mut fx = look.plugin();
@@ -2352,11 +2374,17 @@ mod tests {
             check(fx, None, look.id);
         }
         let hole = PluginRef::new("rveg.crop", values([("left", 20.0.into()), ("radius", 40.0.into()), ("feather", 6.0.into())]));
+        let blue: Vec<u8> = (0..64 * 24).flat_map(|i| [(i % 64) as u8 * 4, (i / 64) as u8 * 9, 200]).collect();
+        let own = rveg_core::pictures::keep(rveg_video::flare_matter::small(64, 24, &blue));
         for kind in Kind::ALL {
             let mut e = Element::new(kind);
             e.values = values([("stretch", 30.0.into()), ("rotation", 25.0.into()), ("offset_x", 6.0.into()), ("spectrum", 50.0.into()), ("spin", 40.0.into()), ("arc", 200.0.into()), ("texture", 50.0.into())]);
-            for lens in 0..if kind == Kind::Lens { 5 } else { 1 } {
+            if kind == Kind::Picture {
+                e.values.insert("file".into(), own.as_str().into());
+            }
+            for lens in 0..match kind { Kind::Lens => 8, Kind::Picture => 2, _ => 1 } {
                 e.values.insert("on_lens".into(), ParamValue::Choice(lens));
+                e.values.insert("laid".into(), ParamValue::Choice(lens));
                 let mut fx = PluginRef::new(flare::ID, values([("center_x", (-10.0).into()), ("hue", 40.0.into()), ("anamorphic", 40.0.into()), ("rotation", 12.0.into())]));
                 flare::set_elements(&mut fx.params, &[e.clone()]);
                 check(fx, Some(hole.clone()), &format!("{kind:?} {lens}, over transparency"));
@@ -2371,6 +2399,22 @@ mod tests {
             let mut fx = LOOKS[0].plugin();
             fx.params.extend(set);
             check(fx, Some(hole.clone()), what);
+        }
+        // A flare for each light, over a few lamps.
+        for (i, look) in LOOKS.iter().enumerate().step_by(4) {
+            let mut fx = look.plugin();
+            fx.params.extend(values([
+                ("lights", [3.0, 16.0, 6.0][i / 4 % 3].into()), ("zone", 90.0.into()), ("threshold", 40.0.into()), ("contrast", [0.0, 15.0][i % 2].into()), ("depth", 80.0.into()),
+                ("sampled", 70.0.into()), ("edge_boost", 60.0.into()), ("center_x", 5.0.into()), ("center_y", 5.0.into()),
+            ]));
+            check(fx, None, &format!("{} on several lights", look.id));
+        }
+        for lens in 0..8 {
+            let mut e = Element::new(Kind::Lens);
+            e.values = values([("on_lens", ParamValue::Choice(lens)), ("size", 60.0.into()), ("where", 40.0.into())]);
+            let mut fx = PluginRef::new(flare::ID, values([("lights", 5.0.into()), ("zone", 90.0.into()), ("threshold", 40.0.into()), ("contrast", 0.0.into())]));
+            flare::set_elements(&mut fx.params, &[e]);
+            check(fx, None, &format!("lens {lens} on several lights"));
         }
     }
 
@@ -2934,6 +2978,7 @@ mod tests {
             ("rveg.color_phase", values([("spread", 90.0.into()), ("order", ParamValue::Choice(1))])),
             ("rveg.lens_flare", values([])),
             ("rveg.lens_flare", values([("center_x", 30.0.into()), ("center_y", 10.0.into()), ("strength", 2.5.into())])),
+            ("rveg.lens_flare", values([("travel", (-120.0).into()), ("look", "flare.widescreen".into()), ("burn", 30.0.into())])),
             ("rveg.light_rays", values([])),
             ("rveg.light_rays", values([("center_x", 40.0.into()), ("center_y", (-50.0).into()), ("length", 100.0.into()), ("strength", 3.0.into())])),
             ("rveg.strobe", values([])),

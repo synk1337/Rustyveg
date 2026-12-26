@@ -553,8 +553,8 @@ fn kaleidoscope_source(x: f32, y: f32) -> vec2<f32> {
 }
 
 /// The light of a lens flare at pixel center (x, y), per channel (`FlareStage::light`): the light
-/// at (sx, sy), n ghosts in T (x, y, radius, color), the burn, the tint of the core.
-fn flare_light(x: f32, y: f32, hf: f32, sx: f32, sy: f32, n: u32, burn: f32, tint: vec3<f32>) -> vec3<f32> {
+/// at (sx, sy), n ghosts in T (x, y, radius, color), the tint of the core.
+fn flare_light(x: f32, y: f32, hf: f32, sx: f32, sy: f32, n: u32, tint: vec3<f32>) -> vec3<f32> {
     let dx = (x - sx) / hf;
     let dy = (y - sy) / hf;
     let r = sqrt(dx * dx + dy * dy);
@@ -562,8 +562,7 @@ fn flare_light(x: f32, y: f32, hf: f32, sx: f32, sy: f32, n: u32, burn: f32, tin
     let halo = 0.9 * exp(-(r / 0.3) * (r / 0.3));
     let ring = 0.2 * exp(-((r - 0.35) / 0.015) * ((r - 0.35) / 0.015));
     let streak = 1.5 * exp(-(dy / 0.006) * (dy / 0.006)) * exp(-abs(dx) / 0.7);
-    let glow = burn * (0.4 + exp(-(r / 0.7) * (r / 0.7)));
-    var k = tint * (core + halo + ring + streak + glow);
+    var k = tint * (core + halo + ring + streak);
     for (var g = 0u; g < n; g++) {
         let j = 6u * g;
         let gx = x - T[j];
@@ -1255,8 +1254,10 @@ fn transition(@builtin(global_invocation_id) id: vec3<u32>) {
             r = a + (img_b[i] - a) * p4(K + 2u);
         }
         case 38u: {
-            let k = flare_light(x, y, hf, pf(K + 3u), pf(K + 4u), pu(K + 5u), pf(K + 6u), p3(K + 7u));
-            r = expose(lerp4(img_a[i], img_b[i], pf(K + 2u)), vec3<f32>(1.0) - exp(-k));
+            let dx = (x - pf(K + 3u)) / hf;
+            let dy = (y - pf(K + 4u)) / hf;
+            let k = pf(K + 5u) * (0.4 + exp(-(dx * dx + dy * dy) / 0.49));
+            r = expose(lerp4(img_a[i], img_b[i], pf(K + 2u)), vec3<f32>(1.0) - exp(-k * p3(K + 6u)));
         }
         case 39u: {
             let m = pf(K + 2u);
@@ -3823,7 +3824,7 @@ fn fx_chromatic(@builtin(global_invocation_id) id: vec3<u32>) {
 fn fx_flare(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!pixel_index(id)) { return; }
     let i = id.y * out_w() + id.x;
-    let k = flare_light(f32(id.x) + 0.5, f32(id.y) + 0.5, pf(K + 2u), pf(K), pf(K + 1u), pu(K + 3u), 0.0, p3(K + 4u));
+    let k = flare_light(f32(id.x) + 0.5, f32(id.y) + 0.5, pf(K + 2u), pf(K), pf(K + 1u), pu(K + 3u), p3(K + 4u));
     img_out[i] = expose(img_a[i], vec3<f32>(1.0) - exp(-k));
 }
 

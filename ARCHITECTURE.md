@@ -539,9 +539,10 @@ Rendering quality, where most editors show their seams:
 - **Light** is added in exposure, never painted over: leaks, burns and sweeps push each channel
   toward white by 1 − e^(−light), so highlights burn out first and the colors of the clip stay
   under the glow. Leaks and burns are shaped by smooth value noise, with a **Variation** setting
-  for another pattern. The **lens flare** puts a light at its center (sliding a little across the
-  frame): core, halo, ring, an anamorphic streak and six colored ghosts along the line through the
-  middle of the frame, all burning in at the cut where `b` dissolves in. **Light rays** gather, for
+  for another pattern. The **lens flare** carries a flare of Open Flare (any of the library, or one of the
+  user's, whose elements are then among its values: `flare::carried`): it lights up, goes across the
+  frame and floods it at the cut, where `b` dissolves in (`TransitionFx::over`: what the graphics card
+  lays over the picture of the transition). **Light rays** gather, for
   each pixel, 24 samples toward the light of what is brighter than a threshold (lower at the cut),
   so the rays come from the bright parts of the pictures themselves.
 - **Smooth cut**, for jump cuts (the same shot with a moment taken out, an interview): instead of
@@ -1370,13 +1371,20 @@ across a night scene, its trail or its steps behind it.
 the dedicated tools of the studios, with 61 of our own, in eight families (natural light, cinema,
 gaming, energy, lamps, vintage, subtle, titles…).
 
-- **A flare is a stack of elements**, 60 at most, of 16 kinds. Of the light: glow, light rays, glint,
-  star of the iris, burst (a gunshot, new at each frame), streak, shimmer, sparks, plasma. Of the
-  lens: a ghost, a row of ghosts, halo, hoop, crescent, bokeh, dirty lens (dust, scratches, drops,
-  smudges, frost). Each has its settings, all animatable, and can be hidden, put in solo, named,
+- **A flare is a stack of elements**, 60 at most, of 18 kinds. Of the light: glow, light rays, glint,
+  star of the iris, burst (a gunshot, new at each frame), streak, shimmer, sparks, plasma, diffraction
+  star, picture. Of the lens: a ghost, a row of ghosts, halo, hoop, crescent, bokeh, dirty lens (dust,
+  scratches, drops, smudges, frost, grime, fingerprints, hairs). Each has its settings, all animatable, and can be hidden, put in solo, named,
   moved. They are declared like those of an effect, so sliders, keyframe lanes ("Ghost 2 · Size"),
   history and damaged files need nothing special; in the project they are values of the effect
   (`03.kind`, `03.size`), and a setting at its default is not written.
+- **Matter** (`flare_matter`): what is only computed looks too clean. The diffraction star is not drawn: it
+  is the Fourier transform of an iris with its blades and the dust on its glass, larger for red than for
+  blue, as in a real lens. Grime, fingerprints and hairs are pictures of a lens out of focus, revealed by
+  the light near them. Each is made once, in several sizes.
+- **The user's own pictures** (`ParamKind::Picture`, `rveg_core::pictures`): made small through FFmpeg
+  (512 pixels), named by their content. A setting only holds the name; the content is once in memory,
+  and goes with every file that names it (project, autosave, history, template, presets, shared flares).
 - **The whole flare**: the light and the center of the lens (the ghosts line up through it), color,
   anamorphic stretch, color fringes, flicker (gentle, nervous, failing lamp), a flash as the light
   reaches the edge of the picture, how far out of it the light still shows.
@@ -1384,6 +1392,10 @@ gaming, energy, lamps, vintage, subtle, titles…).
   a light there (it lights up with a shot or a lamp, and goes out when something dark passes), where
   exactly (it sticks to it), of what color; or whether the light is behind the opaque part of its clip
   (letters, a cut-out character).
+- **On every light**: with more than one light, the picture is cut in 64 × 64 cells; the brightest cells
+  that stand out from what surrounds them are the lights, sixteen at most, the strongest first, those
+  that touch counted as one. Each gets the whole flare, at the size and in the color of its light. "Where I
+  put it", "On its light" and "On every light" set all of it at once; the zone shows on the stage.
 - **It goes with an object** like any point of an effect (§ 4.3): a button on the stage of the panel, then
   a click on the object. The size of the flare can follow that of the object.
 - **Rendering**: in linear light, without a ceiling, so that a strong colored light goes to white by itself,
@@ -1394,7 +1406,10 @@ gaming, energy, lamps, vintage, subtle, titles…).
   docked: the library (hover: seen in the preview; click: takes the place of the flare there is, its
   light and its keyframes kept; drag: onto a clip, a track, or an empty spot where it becomes an
   adjustment clip), the stage (the flare on the picture it goes over, with handles), the stack, the
-  settings. A die draws another flare like it; "My flares" keeps the user's own. While the project
+  settings. An element is dragged to its place in the stack; one that is kept is there for the other flares
+  ("My elements"). A die draws another flare like it; "My flares" keeps the user's own. Both can be given
+  to someone in one `.rvegf` file, dropped on the window to be read: only flares are taken from it, and what
+  has the name of another one gets a number. While the project
   plays, the stage stands still: reading its pictures too would slow the playback down.
 - The **former lens flare** (`rveg.fx_lens_flare`) is no longer offered (`fx::retired`). A project that has
   one renders as before, and a button turns it into an Open Flare with its light, its brightness, its
@@ -1801,7 +1816,8 @@ opacity, the 4 kinds of track matte, the light wrap, adjustment clips (with Pan/
 blend mode, at ½ preview), the echo in its three modes, the choppy frame rate and the strobe
 (mixed and masked), the frosted glass, the 7 kinds of particles and the light leaks in every
 style (also at ½ preview and on an adjustment clip), Open Flare (the 61 flares, each kind of
-element, the five marks on the lens, the reactions to the picture), the creative color effects in every palette,
+element, the eight marks on the lens, a picture of the user, the reactions to the picture, several
+lights), the creative color effects in every palette,
 filter and channel and their four styles, noise reduction, skin smoothing, clarity and dehaze both
 ways (also at ½ preview) and their four styles, oil paint, watercolor, the halftone in its three
 inks and three shapes, the retro screen with its three masks, pixel art in levels and palettes

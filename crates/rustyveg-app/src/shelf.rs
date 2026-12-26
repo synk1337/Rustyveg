@@ -63,15 +63,17 @@ impl Shelf {
             _ => Vec::new(),
         };
         self.favorites = list("favorites").iter().filter_map(|v| v.as_str().map(str::to_owned)).collect();
-        self.presets = list("presets").iter().filter_map(|v| Some(UserPreset { name: v["name"].as_str()?.to_owned(), chain: serde_json::from_value(v["effects"].clone()).ok()? })).collect();
+        self.presets = presets_in(&list("presets"));
+        // The pictures that its flares lay.
+        bring_pictures(&mut all);
         self.rest = all;
     }
 
     fn text(&self) -> String {
         let mut all = self.rest.clone();
         all.insert("favorites".into(), json!(self.favorites));
-        all.insert("presets".into(), self.presets.iter().map(|p| json!({ "name": p.name, "effects": p.chain })).collect());
-        serde_json::to_string_pretty(&all).unwrap_or_default()
+        all.insert("presets".into(), list_of(&self.presets));
+        with_pictures(all)
     }
 
     fn save(&self) {
@@ -136,6 +138,21 @@ impl Shelf {
         key
     }
 
+    /// The name under which `preset`, from a shared file, can join the others: its own, or another one
+    /// if it is taken by something else. `None`: it is already there.
+    pub fn free_name(&self, preset: &UserPreset, same: impl Fn(&[PluginRef], &[PluginRef]) -> bool) -> Option<String> {
+        let base = preset.name.trim();
+        for n in 1.. {
+            let name = if n == 1 { base.to_owned() } else { format!("{base} {n}") };
+            match self.presets.iter().find(|p| p.name == name) {
+                None => return Some(name),
+                Some(p) if same(&p.chain, &preset.chain) => return None,
+                Some(_) => {}
+            }
+        }
+        None
+    }
+
     /// Removes the preset `name`, from the favorites too. Returns its key.
     pub fn remove_preset(&mut self, name: &str) -> String {
         let key = key_of(name);
@@ -151,6 +168,34 @@ impl Shelf {
         let presets = &self.presets;
         theme::name_menu(ui, &mut self.draft, &mut self.menu_frame, suggestion, |name| presets.iter().any(|p| p.name == name))
     }
+}
+
+/// Presets as a file holds them.
+pub fn list_of(presets: &[UserPreset]) -> Value {
+    presets.iter().map(|p| json!({ "name": p.name, "effects": p.chain })).collect()
+}
+
+/// The presets of a list of a file; what is not one is left out.
+pub fn presets_in(list: &[Value]) -> Vec<UserPreset> {
+    list.iter().filter_map(|v| Some(UserPreset { name: v["name"].as_str()?.to_owned(), chain: serde_json::from_value(v["effects"].clone()).ok()? })).collect()
+}
+
+/// Keeps the pictures that a file brings ([`with_pictures`]).
+pub fn bring_pictures(all: &mut Map<String, Value>) {
+    if let Some(held) = all.remove("pictures").and_then(|v| serde_json::from_value(v).ok()) {
+        rveg_core::pictures::bring(&held);
+    }
+}
+
+/// The text of a file, with the pictures that it names.
+pub fn with_pictures(mut all: Map<String, Value>) -> String {
+    let text = serde_json::to_string_pretty(&all).unwrap_or_default();
+    let held = rveg_core::pictures::used(&text);
+    if held.is_empty() {
+        return text;
+    }
+    all.insert("pictures".into(), json!(held));
+    serde_json::to_string_pretty(&all).unwrap_or_default()
 }
 
 #[cfg(test)]

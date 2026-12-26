@@ -15,17 +15,27 @@
 //! ([`layout`]: a series of ghosts is one shape per ghost), and lists which ones reach each tile of
 //! the picture. The graphics card (`fx_open_flare`) and the processor ([`draw`]) then add the light
 //! of the same shapes with the same formulas, in linear light and without a ceiling: a strong
-//! colored light goes to white by itself, as on film. What the flare reads in the picture (is the
-//! light hidden, does it flash) is measured first, on a few points around the light ([`sense`],
-//! `fx_flare_sense`).
+//! colored light goes to white by itself, as on film. What formulas draw too cleanly (the star of a
+//! real iris, the dirt of the lens, a picture of the user) is read from pictures
+//! ([`crate::flare_matter`]).
+//!
+//! **What the flare reads in the picture** is measured first ([`sense`]): every pixel of the zone,
+//! gathered in cells ([`cells`]), then the one light of the zone ([`one`]), or the brightest points of
+//! it ([`several`]), each with its flare: where it is, how large it looks, its color ([`Light`]). A
+//! light is what stands out from what is around it: a lamp, a shot, not a white wall. On the graphics
+//! card: `fx_flare_cells`, `fx_flare_one`, `fx_flare_peaks` and `fx_flare_several`; with several
+//! lights, `fx_flare_bins` then lists which shapes reach each tile, since only the card knows where
+//! they are.
 
 use std::f32::consts::{PI, TAU};
+use std::sync::Arc;
 
 use rveg_core::i18n::n_;
 use rveg_core::{ParamSpec, ParamValue, ParamValues, Params, PluginInfo, PluginRef};
 
 use crate::color::{display_decode, display_encode, luma709 as luma};
 pub use crate::flare_looks::LOOKS;
+use crate::flare_matter::{Dirt, Matter, Recipe, made};
 use crate::fx::{FxContext, VideoFx, plugin, value_noise};
 use crate::gpu::FxKernel;
 use crate::stylize::{hash3, unit};
@@ -44,6 +54,9 @@ pub const ELEMENT: &str = "rveg.open_flare.element";
 
 /// Most elements a flare has.
 pub const MOST: usize = 60;
+
+/// Most lights a flare finds in the picture.
+pub const LIGHTS: usize = 16;
 
 plugin!(OpenFlare, "rveg.open_flare", n_("Open Flare"), n_("Light"), [
     ParamSpec::float("center_x", n_("Light X"), "%", -150.0, 150.0, -25.0),
@@ -67,10 +80,14 @@ plugin!(OpenFlare, "rveg.open_flare", n_("Open Flare"), n_("Light"), [
     ParamSpec::float("edge_width", n_("Edge width"), "%", 1.0, 60.0, 18.0),
     ParamSpec::float("outside", n_("Off-screen"), "%", 0.0, 200.0, 60.0),
     ParamSpec::choice("react", n_("Reacts to"), &[n_("Nothing"), n_("The light of the picture"), n_("What is in front")], 0),
-    ParamSpec::float("zone", n_("Zone"), "%", 0.5, 60.0, 5.0),
-    ParamSpec::float("threshold", n_("Threshold"), "%", 0.0, 100.0, 70.0),
+    ParamSpec::count("lights", n_("Lights"), 1.0, LIGHTS as f32, 1.0),
+    ParamSpec::float("zone", n_("Zone"), "%", 0.5, 150.0, 5.0),
+    ParamSpec::float("threshold", n_("Threshold"), "%", 0.0, 100.0, 60.0),
     ParamSpec::float("smoothness", n_("Smoothness"), "%", 1.0, 100.0, 20.0),
+    ParamSpec::float("contrast", n_("Stands out"), "%", 0.0, 100.0, 25.0),
+    ParamSpec::float("smallest", n_("Smallest light"), "%", 0.1, 20.0, 1.0),
     ParamSpec::toggle("stick", n_("Stick to the light"), false),
+    ParamSpec::float("depth", n_("Depth"), "%", 0.0, 100.0, 50.0),
     ParamSpec::float("sampled", n_("Color of the picture"), "%", 0.0, 100.0, 0.0),
 ]);
 
@@ -92,8 +109,12 @@ pub fn tip(param: &str) -> Option<&'static str> {
         "edge_boost" => n_("The flare grows brighter as the light reaches the edge of the picture, like a real lens"),
         "outside" => n_("How far out of the picture the light still makes a flare (in % of the height)"),
         "react" => n_("The light of the picture: the flare lights up when the picture is bright around it (a shot, a lamp that goes on) and goes out when something dark passes in front. What is in front: hidden by the parts of the clip that are not transparent"),
+        "lights" => n_("Above 1, the flare looks for the lights of the picture by itself, this many at most, and each gets its own: the lamps of a street, the windows of a tower. The zone says where it looks"),
         "zone" => n_("How far around the light the picture is looked at (in % of the height)"),
         "threshold" => n_("From this brightness on, the picture counts as a light"),
+        "contrast" => n_("How much brighter than what is around it a light must be. A white wall or the sky does not stand out: raise it if the flare lights up on them"),
+        "smallest" => n_("Lights smaller than this (in % of the height) count less and less: raise it to leave out glints and small writings"),
+        "depth" => n_("A light that looks small, far away, makes a smaller flare; it grows as the light comes nearer. For a flare that sticks to the light, or for several lights"),
         "stick" => n_("The flare moves onto the brightest part of the zone"),
         "sampled" => n_("The flare takes the color of the light in the picture"),
         _ => return None,
@@ -122,6 +143,8 @@ pub enum Kind {
     Caustic,
     Orbs,
     Lens,
+    Diffraction,
+    Picture,
 }
 
 /// The settings every element has, around its own ones.
@@ -283,10 +306,25 @@ element!(ORBS, light: 22.0, size: 9.0, colors: ORANGE, SKY, at: 60.0, toward: fa
     FRINGE,
 ]);
 element!(LENS, light: 60.0, size: 160.0, colors: WARM, ORANGE, at: 0.0, toward: false, [
-    ParamSpec::choice("on_lens", n_("On the lens"), &[n_("Dust"), n_("Scratches"), n_("Drops"), n_("Smudges"), n_("Frost")], 0),
+    ParamSpec::choice("on_lens", n_("On the lens"), &[n_("Dust"), n_("Scratches"), n_("Drops"), n_("Smudges"), n_("Frost"), n_("Grime"), n_("Fingerprints"), n_("Hairs")], 0),
     ParamSpec::float("amount", n_("Quantity"), "%", 1.0, 100.0, 50.0),
     ParamSpec::float("grain", n_("Size of the marks"), "%", 5.0, 500.0, 100.0),
     SEED,
+]);
+
+element!(DIFFRACTION, light: 100.0, size: 110.0, colors: WHITE, WHITE, at: 0.0, toward: false, [
+    ParamSpec::count("blades", n_("Blades of the iris"), 0.0, 16.0, 7.0),
+    ROUNDNESS,
+    ParamSpec::float("dust", n_("Dust on the glass"), "%", 0.0, 100.0, 40.0),
+    ParamSpec::float("reach", n_("Length of the rays"), "%", 0.0, 100.0, 60.0),
+    ParamSpec::float("natural", n_("Its own colors"), "%", 0.0, 100.0, 100.0),
+    SEED,
+]);
+element!(PICTURE, light: 100.0, size: 100.0, colors: WHITE, WHITE, at: 0.0, toward: false, [
+    ParamSpec::picture("file", n_("Picture")),
+    ParamSpec::choice("laid", n_("Laid"), &[n_("At its place on the axis"), n_("Over the whole lens")], 0),
+    ParamSpec::float("feather", n_("Soft edges"), "%", 0.0, 100.0, 0.0),
+    ParamSpec::float("natural", n_("Its own colors"), "%", 0.0, 100.0, 100.0),
 ]);
 
 /// The section of an element's settings where it goes and how it turns (see
@@ -313,16 +351,20 @@ pub fn element_tip(param: &str) -> Option<&'static str> {
         "changes" => n_("The shape changes this many times a second: a burst of fire. 0: it stays the same"),
         "irregularity" => n_("How different they are from one another"),
         "hollow" => n_("The part left empty around the light"),
+        "dust" => n_("Dust and scratches bend the light too: they add fine rays between the branches"),
+        "natural" => n_("At 0 %, grey: only the colors chosen above show"),
+        "laid" => n_("Over the whole lens: the picture covers everything and only shows near the light, like dirt on the glass. The size is then how far the light reveals it"),
         _ => return None,
     })
 }
 
 impl Kind {
-    pub const ALL: [Kind; 16] = [
+    pub const ALL: [Kind; 18] = [
         Kind::Glow,
         Kind::Rays,
         Kind::Glint,
         Kind::Starburst,
+        Kind::Diffraction,
         Kind::Burst,
         Kind::Streak,
         Kind::Shimmer,
@@ -335,6 +377,7 @@ impl Kind {
         Kind::Caustic,
         Kind::Orbs,
         Kind::Lens,
+        Kind::Picture,
     ];
 
     /// Its name in a project.
@@ -356,6 +399,8 @@ impl Kind {
             Kind::Caustic => "caustic",
             Kind::Orbs => "orbs",
             Kind::Lens => "lens",
+            Kind::Diffraction => "diffraction",
+            Kind::Picture => "picture",
         }
     }
 
@@ -382,6 +427,8 @@ impl Kind {
             Kind::Caustic => n_("Crescent"),
             Kind::Orbs => n_("Bokeh"),
             Kind::Lens => n_("Dirty lens"),
+            Kind::Diffraction => n_("Diffraction"),
+            Kind::Picture => n_("Your picture"),
         }
     }
 
@@ -403,13 +450,15 @@ impl Kind {
             Kind::Hoop => n_("A wide arc made of fine rays, on the side of the lens center"),
             Kind::Caustic => n_("A bright crescent, the light bent by the edge of a lens"),
             Kind::Orbs => n_("Out-of-focus discs scattered in the picture"),
-            Kind::Lens => n_("Dust, scratches, drops, smudges or frost, lit by the light"),
+            Kind::Lens => n_("Dust, scratches, drops, smudges, frost, grime, fingerprints or hairs, lit by the light"),
+            Kind::Diffraction => n_("The star of a real lens, worked out from its iris and the dust on its glass"),
+            Kind::Picture => n_("An image of yours laid in the light: a texture, a photo of dirt, a logo"),
         }
     }
 
     /// Whether it is made by the lens (reflections, dirt), not by the light itself.
     pub fn is_lens(self) -> bool {
-        matches!(self, Kind::Ghost | Kind::Ghosts | Kind::Halo | Kind::Hoop | Kind::Caustic | Kind::Orbs | Kind::Lens)
+        matches!(self, Kind::Ghost | Kind::Ghosts | Kind::Halo | Kind::Hoop | Kind::Caustic | Kind::Orbs | Kind::Lens | Kind::Picture)
     }
 
     /// Its settings.
@@ -431,6 +480,8 @@ impl Kind {
             Kind::Caustic => CAUSTIC,
             Kind::Orbs => ORBS,
             Kind::Lens => LENS,
+            Kind::Diffraction => DIFFRACTION,
+            Kind::Picture => PICTURE,
         }
     }
 }
@@ -551,6 +602,10 @@ pub fn names(list: &[Element]) -> Vec<String> {
 pub fn unmoved(values: &ParamValues) -> ParamValues {
     let mut out = values.clone();
     out.insert("react".to_owned(), ParamValue::Choice(0));
+    out.insert("stick".to_owned(), false.into());
+    for (id, v) in [("lights", 1.0), ("sampled", 0.0)] {
+        out.insert(id.to_owned(), v.into());
+    }
     out
 }
 
@@ -636,6 +691,46 @@ pub fn set_look(values: &mut ParamValues, key: &str) {
     values.insert(LOOK.to_owned(), key.into());
 }
 
+/// The flare that the values of something else carry (the lens flare transition): elements of its
+/// own, or the ready-made one whose name is there; at rest, it reads nothing in the picture.
+pub fn carried(values: &ParamValues) -> ParamValues {
+    let own = values.keys().any(|k| k == EMPTY || split_key(k).is_some());
+    let named = |id: &str| LOOKS.iter().find(|l| l.id == id);
+    let v = if own { values.clone() } else { named(carried_look(values)).or(named(CARRIED)).unwrap_or(&LOOKS[0]).values() };
+    unmoved(&v)
+}
+
+/// The flare carried when nothing says which.
+const CARRIED: &str = "flare.midday_sun";
+
+/// The key in the library of the flare that `values` carry.
+pub fn carried_look(values: &ParamValues) -> &str {
+    match values.get(LOOK) {
+        Some(ParamValue::Text(id)) => id,
+        _ => CARRIED,
+    }
+}
+
+/// Puts the flare `new` among the values of something that carries one, in the place of the one there
+/// is: its elements and the settings of the whole, except those that say where it is.
+pub fn carry(values: &mut ParamValues, new: &ParamValues, own: &[ParamSpec]) {
+    let settings = |k: &str| k == LOOK || OpenFlare::INFO.params.iter().any(|s| s.id == k);
+    let theirs = |k: &str| own.iter().any(|s| s.id == k);
+    values.retain(|k, _| k != EMPTY && split_key(k).is_none() && (theirs(k) || !settings(k)));
+    values.extend(new.iter().filter(|(k, _)| !theirs(k) && !PLACE.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())));
+}
+
+/// The color of a flare on the whole: that of its first glow, mostly around it, at full brightness.
+pub fn hue_of(values: &ParamValues) -> [f32; 3] {
+    let list = elements(values);
+    let Some(e) = list.iter().find(|e| e.on && e.kind == Kind::Glow).or(list.first()) else { return [1.0; 3] };
+    let p = e.params();
+    let (a, b) = (p.color("color"), p.color("color_2"));
+    let c: [f32; 3] = std::array::from_fn(|i| 0.3 * a[i] + 0.7 * b[i]);
+    let top = c[0].max(c[1]).max(c[2]).max(1e-3);
+    c.map(|v| (v / top).powf(1.3))
+}
+
 /// A family of ready-made flares.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Family {
@@ -701,7 +796,8 @@ impl Look {
 
 /// The settings that say where the flare is and how it is laid, kept when another ready-made flare
 /// takes its place.
-pub const PLACE: [&str; 14] = ["mix", "center_x", "center_y", "lens_x", "lens_y", "intensity", "size", "blend", "react", "zone", "threshold", "smoothness", "stick", "sampled"];
+pub const PLACE: [&str; 18] =
+    ["mix", "center_x", "center_y", "lens_x", "lens_y", "intensity", "size", "blend", "react", "lights", "zone", "threshold", "smoothness", "contrast", "smallest", "stick", "depth", "sampled"];
 
 /// `new` (a ready-made flare, or one of the user's) put in the place of the flare `old`: its light
 /// stays where it is, with its keyframes.
@@ -729,17 +825,33 @@ const S_RING: u32 = 4;
 const S_CAUSTIC: u32 = 5;
 const S_PLASMA: u32 = 6;
 const S_LENS: u32 = 7;
+const S_PICTURE: u32 = 8;
 
 /// Values per shape in the table of `fx_open_flare`, in the order of [`Shape::table`].
-pub const STRIDE: usize = 26;
+pub const STRIDE: usize = 32;
 /// Values per ray ([`Shape::rays`]): how far off its place (in steps), the cosine and sine of its
 /// angle, its length, its half width, its brightness, and where it starts.
 pub const RAY: usize = 7;
 
+/// A mark on the lens: it stays where it is, and each light reveals it from nearer or farther.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Mark {
+    /// Not one: a shape that goes with its light.
+    No,
+    /// Lit as a whole.
+    Speck,
+    /// A scratch, which shines when it runs around the light, as those of a car's paint.
+    Scratch,
+    /// One picture over the whole lens, lit point by point.
+    Sheet,
+}
+
 /// One shape as drawn: its center (pixels), the matrix that turns pixels into its own coordinates
 /// (reach 1), how much of the light's shift it follows, its inner and outer colors times its
 /// brightness (linear light), how much of the rainbow, the values of its form, its rays, and how
-/// far it reaches from its center.
+/// far it reaches from its center. Then what depends on where the light is: whether it turns to the
+/// center of the lens, how much it keeps to the middle or to the edges, and for a mark of the lens
+/// how far the light reveals it (pixels). Last, the picture it lays, and the size of it to read.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shape {
     pub form: u32,
@@ -753,19 +865,37 @@ pub struct Shape {
     pub p: [f32; 9],
     pub rays: Vec<[f32; RAY]>,
     pub reach: [f32; 2],
+    toward: bool,
+    shown: f32,
+    mark: Mark,
+    reveal: f32,
+    picture: Option<(Arc<Matter>, usize)>,
 }
 
 impl Shape {
-    fn table(&self, rays: usize) -> [f32; STRIDE] {
+    fn table(&self, rays: usize, picture: usize) -> [f32; STRIDE] {
         let mut t = [0f32; STRIDE];
         t[..8].copy_from_slice(&[self.form as f32, self.x, self.y, self.m[0], self.m[1], self.m[2], self.m[3], self.follow]);
         t[8..11].copy_from_slice(&self.c1);
         t[11..14].copy_from_slice(&self.c2);
         t[14] = self.spectrum;
         t[15..24].copy_from_slice(&self.p);
+        if let Some((m, level)) = &self.picture {
+            let size = &m.levels[*level];
+            t[15..18].copy_from_slice(&[picture as f32, size.w as f32, size.h as f32]);
+        }
         t[24] = rays as f32;
         t[25] = self.rays.len() as f32;
+        t[26] = self.shown;
+        t[27] = self.reveal;
+        t[28] = self.mark as u32 as f32;
+        t[29..31].copy_from_slice(&self.reach);
+        t[31] = if self.toward { 1.0 } else { 0.0 };
         t
+    }
+
+    fn is_mark(&self) -> bool {
+        self.mark != Mark::No
     }
 }
 
@@ -783,7 +913,7 @@ fn bump(u: f32, center: f32, width: f32) -> f32 {
 }
 
 /// The color of the rainbow at `u`, violet (0) to red (1) (`of_spectral`).
-fn spectral(u: f32) -> [f32; 3] {
+pub(crate) fn spectral(u: f32) -> [f32; 3] {
     [1.7 * bump(u, 0.82, 0.36) + 0.5 * bump(u, 0.02, 0.16), 1.45 * bump(u, 0.5, 0.31), 1.8 * bump(u, 0.18, 0.28)]
 }
 
@@ -818,10 +948,60 @@ fn iris(lx: f32, ly: f32, r: f32, blades: f32, roundness: f32) -> f32 {
     flat + (r - flat) * roundness
 }
 
-/// The light of a shape at the pixel center (`x`, `y`), the light being shifted by `shift`
-/// (`of_shape` in WGSL).
-fn shape_light(s: &Shape, x: f32, y: f32, shift: [f32; 2]) -> [f32; 3] {
-    let (dx, dy) = (x - s.x - shift[0] * s.follow, y - s.y - shift[1] * s.follow);
+/// How much an element that keeps to the middle or to the edges shows, for a light `away` from the
+/// center of the lens (`of_there`).
+fn there(shown: f32, away: f32) -> f32 {
+    let c = smooth01(away);
+    if shown >= 0.0 { 1.0 - shown + shown * c } else { 1.0 + shown - shown * (1.0 - c) }
+}
+
+/// How much the light, at `at` in the picture and showing as `l`, reveals the mark `s` at (`x`, `y`)
+/// (`of_reveal`).
+fn reveal(s: &Shape, l: &Light, at: [f32; 2], x: f32, y: f32) -> f32 {
+    let (cx, cy) = if s.mark == Mark::Sheet { (x, y) } else { (s.x, s.y) };
+    let (dx, dy) = (cx - at[0] - l.shift[0], cy - at[1] - l.shift[1]);
+    let d = (dx * dx + dy * dy).sqrt();
+    let far = d / (s.reveal * l.scale).max(1.0);
+    let mut k = (1.0 - far * far).max(0.0);
+    k *= k;
+    if s.mark == Mark::Scratch {
+        let long = (s.m[0] * s.m[0] + s.m[1] * s.m[1]).sqrt().max(1e-9);
+        let across = (s.m[0] * dy - s.m[1] * dx).abs() / (long * d.max(1e-3));
+        k *= across * across * across * across;
+    }
+    k
+}
+
+/// The light that `s` brings at the pixel center (`x`, `y`): that of the light `l`, or for a mark of
+/// the lens that of all of them. `at`: where the light is without its shift (`of_lit`).
+fn lit(s: &Shape, x: f32, y: f32, l: &Light, all: &[Light], at: [f32; 2]) -> [f32; 3] {
+    let mut c = shape_light(s, x, y, l);
+    if c == [0.0; 3] {
+        return c;
+    }
+    if s.is_mark() {
+        let mut sum = [0f32; 3];
+        for l in all {
+            let k = there(s.shown, l.away) * reveal(s, l, at, x, y);
+            (0..3).for_each(|i| sum[i] += l.color[i] * k);
+        }
+        (0..3).for_each(|i| c[i] *= sum[i]);
+    } else {
+        let k = there(s.shown, l.away);
+        (0..3).for_each(|i| c[i] *= l.color[i] * k);
+    }
+    c
+}
+
+/// What the form of `s` brings at the pixel center (`x`, `y`) for the light `l` (`of_shape`).
+fn shape_light(s: &Shape, x: f32, y: f32, l: &Light) -> [f32; 3] {
+    let (mut dx, mut dy) = (x - s.x, y - s.y);
+    if !s.is_mark() {
+        (dx, dy) = ((dx - l.shift[0] * s.follow) / l.scale, (dy - l.shift[1] * s.follow) / l.scale);
+        if s.toward {
+            (dx, dy) = (dx * l.turn[0] + dy * l.turn[1], dy * l.turn[0] - dx * l.turn[1]);
+        }
+    }
     let (lx, ly) = (s.m[0] * dx + s.m[1] * dy, s.m[2] * dx + s.m[3] * dy);
     let r = (lx * lx + ly * ly).sqrt();
     let p = &s.p;
@@ -963,6 +1143,15 @@ fn shape_light(s: &Shape, x: f32, y: f32, shift: [f32; 2]) -> [f32; 3] {
             let v = body * (1.0 - p[1] + p[1] * 2.2 * fine_pow(n.max(0.0), 3.0 + 9.0 * p[1]));
             color(s, r * 1.3, r).map(|c| c * v)
         }
+        S_PICTURE => {
+            let side = lx.abs().max(ly.abs());
+            let Some((m, level)) = s.picture.as_ref().filter(|_| side < 1.0) else { return none };
+            let v = m.levels[*level].at(lx * 0.5 + 0.5, ly * 0.5 + 0.5);
+            let grey = (v[0] + v[1] + v[2]) / 3.0;
+            let k = if p[4] > 0.0 { 1.0 - ramp(side, 1.0 - p[4], 1.0) } else { 1.0 };
+            let c = color(s, r, r);
+            std::array::from_fn(|i| c[i] * (grey + (v[i] - grey) * p[3]) * k)
+        }
         _ => {
             if r >= 1.0 {
                 return none;
@@ -1018,31 +1207,95 @@ fn fine_pow(v: f32, e: f32) -> f32 {
 // ---------------------------------------------------------------------------------------------
 // The flare at an instant
 
-/// What the flare reads in the picture around the light ([`sense`]): the light and the zone
-/// (pixels), the threshold and how soft it is, what is read (1: the light, 2: the transparency),
-/// whether the flare goes onto the brightest part, and how much of its color it takes.
+/// What the flare looks for in the picture ([`sense`]). Distances are in pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sense {
-    pub x: f32,
-    pub y: f32,
+    /// The light of the settings, and how far around it to look.
+    pub at: [f32; 2],
     pub zone: f32,
+    /// From which brightness on it is a light, how soft the limit is, how much it stands out.
     pub threshold: f32,
     pub soft: f32,
+    pub contrast: f32,
+    /// Radius from which a light counts whole.
+    pub smallest: f32,
+    /// What is read: 1, the light; 2, the transparency.
     pub mode: u32,
+    /// Whether the flare goes onto the light, how much its size follows that of the light, how much
+    /// of its color it takes.
     pub stick: bool,
+    pub depth: f32,
     pub color: f32,
+    /// How many lights to find.
+    pub count: usize,
+    /// The center of the lens, and the size of the picture.
+    pub lens: [f32; 2],
+    pub size: [f32; 2],
+    /// How much brighter at the edges of the picture, and how wide those are (in heights).
+    pub edge: [f32; 2],
 }
 
-/// What was read: how much of the light shows, where it is from the point given, and its color.
+impl Sense {
+    /// Its values for the shaders.
+    fn table(&self) -> Vec<f32> {
+        let flag = |b: bool| if b { 1.0 } else { 0.0 };
+        vec![
+            self.at[0], self.at[1], self.zone, self.threshold, self.soft, self.contrast, self.mode as f32, flag(self.stick), self.depth, self.color,
+            self.count as f32, self.lens[0], self.lens[1], self.size[0], self.size[1], self.edge[0], self.edge[1],
+            self.smallest,
+        ]
+    }
+
+    fn several(&self) -> bool {
+        self.count > 1
+    }
+
+    /// Whether the flare moves and changes size with what it finds.
+    fn moves(&self) -> bool {
+        self.stick || self.several()
+    }
+
+    /// Half the side of the square looked at. For one light, a little more than the zone: what is
+    /// around it says whether it stands out.
+    fn half(&self) -> f32 {
+        if self.several() { self.zone } else { self.zone * AROUND }
+    }
+
+    /// The side of a cell.
+    fn cell(&self) -> f32 {
+        2.0 * self.half() / CELLS as f32
+    }
+}
+
+/// A light and how its flare shows: how far it is from the light of the settings (pixels), how large
+/// its flare is, how far from the center of the lens (0 to 1), its color times how much it shows, and
+/// the turn (cosine, sine) of what faces the center of the lens.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Sensed {
-    pub shows: f32,
+pub struct Light {
     pub shift: [f32; 2],
+    pub scale: f32,
+    pub away: f32,
     pub color: [f32; 3],
+    pub turn: [f32; 2],
 }
 
-impl Sensed {
-    const PLAIN: Sensed = Sensed { shows: 1.0, shift: [0.0; 2], color: [1.0; 3] };
+impl Light {
+    /// Values per light in the tables of the shaders ([`Light::table`]).
+    const SIZE: usize = 9;
+    const NONE: Light = Light { shift: [0.0; 2], scale: 1.0, away: 0.0, color: [0.0; 3], turn: [1.0, 0.0] };
+
+    /// The one of the settings.
+    fn plain(away: f32) -> Light {
+        Light { away, color: [1.0; 3], ..Light::NONE }
+    }
+
+    fn table(&self) -> [f32; Light::SIZE] {
+        [self.shift[0], self.shift[1], self.scale, self.away, self.color[0], self.color[1], self.color[2], self.turn[0], self.turn[1]]
+    }
+
+    fn shows(&self) -> bool {
+        self.color.iter().any(|c| *c > 1e-4)
+    }
 }
 
 /// A flare at an instant, for a picture of a given size.
@@ -1051,6 +1304,9 @@ pub struct Flare {
     pub shapes: Vec<Shape>,
     pub blend: u32,
     pub sense: Option<Sense>,
+    /// Where the light of the settings is (pixels), and how it shows.
+    pub at: [f32; 2],
+    pub light: Light,
 }
 
 /// The settings of the whole flare at an instant.
@@ -1069,9 +1325,8 @@ struct Whole {
     tint: [f32; 3],
     hue: f32,
     saturation: f32,
-    /// 0 when the light is on the center of the lens, 1 toward the edges.
-    away: f32,
-    zone: f32,
+    /// The flare is drawn for lights found in the picture: they may be anywhere.
+    anywhere: bool,
 }
 
 impl Whole {
@@ -1148,17 +1403,27 @@ pub fn layout(p: &Params, ctx: &FxContext, w: u32, h: u32) -> Flare {
     let boost = percent("edge_boost") * near;
     let flick = flicker(p.choice("flicker_style"), percent("flicker"), p.float("flicker_speed", t), p.float("flicker_seed", t).max(0.0) as u32, secs);
     let squeeze = (percent("anamorphic") * 0.5).exp2();
-    let mode = p.choice("react");
+    let count = (p.float("lights", t).round().max(1.0) as usize).min(LIGHTS);
+    let mode = if count > 1 { 1 } else { p.choice("react") };
     let sense = (mode > 0 || p.toggle("stick") || percent("sampled") > 0.0).then(|| Sense {
-        x: light[0],
-        y: light[1],
+        at: light,
         zone: (percent("zone") * hf).max(1.0),
         threshold: percent("threshold"),
         soft: percent("smoothness") * 0.5,
+        contrast: percent("contrast"),
+        smallest: (0.5 * percent("smallest") * hf).max(0.5),
         mode,
         stick: p.toggle("stick"),
+        depth: percent("depth"),
         color: percent("sampled"),
+        count,
+        lens,
+        size: [wf, hf],
+        edge: [percent("edge_boost"), percent("edge_width")],
     });
+    // Lights found in the picture swell at its edges by themselves.
+    let boost = if sense.is_some_and(|s| s.moves()) { 0.0 } else { boost };
+    let gone = if count > 1 { 1.0 } else { gone };
     let tint = p.color("tint");
     let whole = Whole {
         secs,
@@ -1174,24 +1439,26 @@ pub fn layout(p: &Params, ctx: &FxContext, w: u32, h: u32) -> Flare {
         tint: [display_decode(tint[0]), display_decode(tint[1]), display_decode(tint[2])],
         hue: p.float("hue", t),
         saturation: percent("saturation"),
-        away: ((light[0] - lens[0]).hypot(light[1] - lens[1]) / (0.75 * hf)).min(1.0),
-        zone: sense.filter(|s| s.stick).map_or(0.0, |s| s.zone),
+        anywhere: sense.is_some_and(|s| s.moves()),
     };
     let list = elements(p.values());
     let solo = list.iter().any(|e| e.solo && e.on);
     let mut shapes = Vec::new();
     if whole.bright > 1e-4 {
         for (i, e) in list.iter().enumerate().filter(|(_, e)| e.on && (!solo || e.solo)) {
-            build(&whole, e, i as u32, t, &mut shapes);
+            // Its draws are its own among those of its kind, wherever it is in the stack.
+            let nth = list[..i].iter().filter(|o| o.kind == e.kind).count() as u32;
+            build(&whole, e, e.kind as u32 * 64 + nth, t, &mut shapes);
         }
     }
     shapes.retain(|s| {
         let lit = s.c1.iter().chain(&s.c2).any(|c| *c > 1e-5);
-        // Out of the picture, wherever the light goes in its zone.
-        let slack = whole.zone * s.follow.abs();
-        lit && s.x + s.reach[0] + slack > 0.0 && s.x - s.reach[0] - slack < wf && s.y + s.reach[1] + slack > 0.0 && s.y - s.reach[1] - slack < hf
+        // Out of the picture, wherever the light goes.
+        let inside = s.x + s.reach[0] > 0.0 && s.x - s.reach[0] < wf && s.y + s.reach[1] > 0.0 && s.y - s.reach[1] < hf;
+        lit && (inside || whole.anywhere && !s.is_mark())
     });
-    Flare { shapes, blend: p.choice("blend"), sense }
+    let away = ((light[0] - lens[0]).hypot(light[1] - lens[1]) / (0.75 * hf)).min(1.0);
+    Flare { shapes, blend: p.choice("blend"), sense, at: light, light: Light::plain(away) }
 }
 
 /// Where a shape goes: its center (pixels), half sizes (pixels), turn (radians), and how much of
@@ -1203,15 +1470,14 @@ struct Place {
     follow: f32,
 }
 
-/// Adds the shapes of the element `e` (the `index`-th) to `out`.
-fn build(g: &Whole, e: &Element, index: u32, t: rveg_core::Time, out: &mut Vec<Shape>) {
+/// Adds the shapes of the element `e` to `out`. `own`: what makes its draws different from those of
+/// the others.
+fn build(g: &Whole, e: &Element, own: u32, t: rveg_core::Time, out: &mut Vec<Shape>) {
     let p = e.params();
     let f = |id: &str| p.float(id, t);
     let pc = |id: &str| p.float(id, t) / 100.0;
     let shown = pc("where");
-    let c = smooth01(g.away);
-    let there = if shown >= 0.0 { 1.0 - shown + shown * c } else { 1.0 + shown - shown * (1.0 - c) };
-    let bright = pc("brightness") * g.bright * there;
+    let bright = pc("brightness") * g.bright;
     if bright <= 1e-5 {
         return;
     }
@@ -1231,9 +1497,9 @@ fn build(g: &Whole, e: &Element, index: u32, t: rveg_core::Time, out: &mut Vec<S
         follow: 1.0 - d,
     };
     let seed = if p.declares("seed") { f("seed").max(0.0) as u32 } else { 0 };
-    let seed = seed.wrapping_mul(97).wrapping_add(index.wrapping_mul(7919));
+    let seed = seed.wrapping_mul(97).wrapping_add(own.wrapping_mul(7919));
     let times = |c: [f32; 3], k: f32| c.map(|v| v * k);
-    let mut add = |form: u32, at: Place, colors: ([f32; 3], [f32; 3]), k: f32, reach: [f32; 2], v: &[f32], rays: Vec<[f32; RAY]>| {
+    let shape = |form: u32, at: Place, colors: ([f32; 3], [f32; 3]), k: f32, reach: [f32; 2], v: &[f32], rays: Vec<[f32; RAY]>, out: &mut Vec<Shape>| {
         let (sin, cos) = at.turn.sin_cos();
         let (hx, hy) = (at.half[0].max(0.25), at.half[1].max(0.25));
         let (qx, qy) = (g.squeeze[0], g.squeeze[1]);
@@ -1251,6 +1517,11 @@ fn build(g: &Whole, e: &Element, index: u32, t: rveg_core::Time, out: &mut Vec<S
             p: values,
             rays,
             reach: [qx * (cos.abs() * hx * reach[0] + sin.abs() * hy * reach[1]), qy * (sin.abs() * hx * reach[0] + cos.abs() * hy * reach[1])],
+            toward: p.toggle("toward"),
+            shown,
+            mark: Mark::No,
+            reveal: 0.0,
+            picture: None,
         });
     };
     // Rays: `count` of them, each given its place, length, width, brightness and start.
@@ -1265,7 +1536,7 @@ fn build(g: &Whole, e: &Element, index: u32, t: rveg_core::Time, out: &mut Vec<S
     match e.kind {
         Kind::Glow => {
             let s = pc("softness");
-            add(S_GLOW, place(along, radius), (c1, c2), 1.0, whole, &[0.012 + 0.75 * s * s], Vec::new());
+            shape(S_GLOW, place(along, radius), (c1, c2), 1.0, whole, &[0.012 + 0.75 * s * s], Vec::new(), out);
         }
         Kind::Rays | Kind::Shimmer => {
             let n = f("count").round().max(2.0) as u32;
@@ -1280,7 +1551,7 @@ fn build(g: &Whole, e: &Element, index: u32, t: rveg_core::Time, out: &mut Vec<S
                 })
                 .collect();
             // A hollow ring of rays fades at both ends.
-            add(S_RAYS, place(along, radius), (c1, c2), 1.0, whole, &[if hollow > 0.0 { 0.7 } else { 0.0 }, hair, 1.4, if hollow > 0.0 { 0.45 } else { 0.0 }], rays);
+            shape(S_RAYS, place(along, radius), (c1, c2), 1.0, whole, &[if hollow > 0.0 { 0.7 } else { 0.0 }, hair, 1.4, if hollow > 0.0 { 0.45 } else { 0.0 }], rays, out);
         }
         Kind::Glint => {
             let n = f("count").round().max(2.0) as u32;
@@ -1289,7 +1560,7 @@ fn build(g: &Whole, e: &Element, index: u32, t: rveg_core::Time, out: &mut Vec<S
                 let len = if i % 2 == 1 { second.max(0.02) } else { 1.0 };
                 ray(i, n, 0.0, len * shimmer(i, k * 0.7, speed), thick * 0.16 * len.sqrt(), 2.2, 0.0)
             });
-            add(S_RAYS, place(along, radius), (c1, c2), 1.0, whole, &[0.0, hair, 2.2], rays.collect());
+            shape(S_RAYS, place(along, radius), (c1, c2), 1.0, whole, &[0.0, hair, 2.2], rays.collect(), out);
         }
         Kind::Starburst => {
             let blades = f("blades").round().max(3.0) as u32;
@@ -1304,7 +1575,7 @@ fn build(g: &Whole, e: &Element, index: u32, t: rveg_core::Time, out: &mut Vec<S
                 let off = if i % 2 == 0 { 0.5 - 0.5 * split } else { -0.5 + 0.5 * split };
                 ray(i, n, off, len, thick * 0.9 / points as f32, 1.3 * lerp(1.0, 0.5 + r(5), irregular), 0.0)
             });
-            add(S_RAYS, place(along, radius), (c1, c2), 1.0, whole, &[0.0, hair, 2.0], rays.collect());
+            shape(S_RAYS, place(along, radius), (c1, c2), 1.0, whole, &[0.0, hair, 2.0], rays.collect(), out);
         }
         Kind::Burst => {
             let n = f("count").round().max(3.0) as u32;
@@ -1315,7 +1586,7 @@ fn build(g: &Whole, e: &Element, index: u32, t: rveg_core::Time, out: &mut Vec<S
                 let len = lerp(1.0, 0.3 + 0.7 * r(2), irregular);
                 ray(i, n, (r(1) - 0.5) * 0.8 * irregular, len, thick * 0.9 / n as f32 * 1.6 * lerp(1.0, 0.5 + r(4), irregular) * len, 1.6, 0.0)
             });
-            add(S_RAYS, place(along, radius), (c1, c2), 1.0, whole, &[0.8, hair, 0.7], rays.collect());
+            shape(S_RAYS, place(along, radius), (c1, c2), 1.0, whole, &[0.8, hair, 0.7], rays.collect(), out);
         }
         Kind::Sparkle => {
             let n = f("count").round().max(3.0) as u32;
@@ -1326,7 +1597,7 @@ fn build(g: &Whole, e: &Element, index: u32, t: rveg_core::Time, out: &mut Vec<S
                 let start = lerp(hollow, (1.0 - long).max(hollow), r(2) * r(7).sqrt());
                 ray(i, n, (r(1) - 0.5) * 0.9, start + long, thick * 0.05 * (0.35 + 0.65 * r(4)) * length.sqrt(), 2.4 * r(5) * r(5) * (1.0 - 0.75 * start) * shimmer(i, k, speed * 2.0), start)
             });
-            add(S_RAYS, place(along, radius), (c1, c2), 1.0, whole, &[1.0, hair * 0.8, 1.2], rays.collect());
+            shape(S_RAYS, place(along, radius), (c1, c2), 1.0, whole, &[1.0, hair * 0.8, 1.2], rays.collect(), out);
         }
         Kind::Streak => {
             let half = pc("thickness") * 0.5 * g.h * g.size;
@@ -1337,24 +1608,24 @@ fn build(g: &Whole, e: &Element, index: u32, t: rveg_core::Time, out: &mut Vec<S
             };
             let base = place(along, radius);
             let (at, k) = line(base.at, radius, half * 3.0);
-            add(S_STREAK, at, (c1, c2), k * 1.6, whole, &[pc("halo")], Vec::new());
+            shape(S_STREAK, at, (c1, c2), k * 1.6, whole, &[pc("halo")], Vec::new(), out);
             let (sin, cos) = turn.sin_cos();
             for i in 0..f("lines").round().max(0.0) as u32 {
                 let r = |salt| random(i, seed, salt);
                 let off = (r(1) + r(2) - 1.0) * pc("spread") * 0.5 * g.h * g.size;
                 let slide = (r(6) - 0.5) * 0.25 * radius;
                 let (at, k) = line([base.at[0] - sin * off + cos * slide, base.at[1] + cos * off + sin * slide], radius * (0.25 + 0.75 * r(3)), half * (0.35 + 0.65 * r(4)));
-                add(S_STREAK, at, (c1, c2), k * (0.15 + 0.6 * r(5)), whole, &[0.0], Vec::new());
+                shape(S_STREAK, at, (c1, c2), k * (0.15 + 0.6 * r(5)), whole, &[0.0], Vec::new(), out);
             }
         }
         Kind::Plasma => {
             let slide = ((g.secs * pc("speed") as f64 * 0.45) % 4096.0) as f32;
-            add(S_PLASMA, place(along, radius), (c1, c2), 1.6, whole, &[1.5 + 8.0 * pc("detail"), pc("contrast"), slide, 0.35, (seed % 65_536) as f32], Vec::new());
+            shape(S_PLASMA, place(along, radius), (c1, c2), 1.6, whole, &[1.5 + 8.0 * pc("detail"), pc("contrast"), slide, 0.35, (seed % 65_536) as f32], Vec::new(), out);
         }
         Kind::Ghost => {
             let mut v = iris_values(&p, t, g.fringe, radius);
             v[8] = 0.2;
-            add(S_IRIS, place(along, radius), (c1, c2), 1.0, [1.0 + v[5]; 2], &v, Vec::new());
+            shape(S_IRIS, place(along, radius), (c1, c2), 1.0, [1.0 + v[5]; 2], &v, Vec::new(), out);
         }
         Kind::Ghosts => {
             let n = f("count").round().max(1.0) as u32;
@@ -1373,18 +1644,18 @@ fn build(g: &Whole, e: &Element, index: u32, t: rveg_core::Time, out: &mut Vec<S
                 let mix = r(3);
                 let c = [lerp(c1[0], c2[0], mix), lerp(c1[1], c2[1], mix), lerp(c1[2], c2[2], mix)];
                 // The small ones are the brightest: the same light in less room.
-                add(S_IRIS, at, (own(c), own(c)), (0.25 + 1.1 * r(5)) / (0.45 + 0.55 * big), [1.0 + v[5]; 2], &v, Vec::new());
+                shape(S_IRIS, at, (own(c), own(c)), (0.25 + 1.1 * r(5)) / (0.45 + 0.55 * big), [1.0 + v[5]; 2], &v, Vec::new(), out);
             }
         }
         Kind::Halo | Kind::Hoop => {
             let thick = (pc("thickness") * 0.5).clamp(0.004, 0.5).max(1.2 / radius.max(1.0));
             let arc = (f("arc") * 0.5).to_radians();
             let v = [thick, arc, (arc * pc("arc_softness")).max(0.01), pc("texture"), f("count").round().max(8.0), (seed % 65_536) as f32];
-            add(S_RING, place(along, radius), (c1, c2), 1.0, whole, &v, Vec::new());
+            shape(S_RING, place(along, radius), (c1, c2), 1.0, whole, &v, Vec::new(), out);
         }
         Kind::Caustic => {
             let fringe = (pc("fringe") * 0.16 * g.fringe).min(0.5);
-            add(S_CAUSTIC, place(along, radius), (c1, c2), 2.0, [1.0 + fringe; 2], &[2.0 + 22.0 * pc("sharpness"), 1.0 + 12.0 * (1.0 - pc("opening")), pc("fill") * 0.5, 0.0, fringe], Vec::new());
+            shape(S_CAUSTIC, place(along, radius), (c1, c2), 2.0, [1.0 + fringe; 2], &[2.0 + 22.0 * pc("sharpness"), 1.0 + 12.0 * (1.0 - pc("opening")), pc("fill") * 0.5, 0.0, fringe], Vec::new(), out);
         }
         Kind::Orbs => {
             let n = f("count").round().max(1.0) as u32;
@@ -1399,73 +1670,119 @@ fn build(g: &Whole, e: &Element, index: u32, t: rveg_core::Time, out: &mut Vec<S
                 let v = iris_values(&p, t, g.fringe, radius * big);
                 let mix = r(4);
                 let c = varied([lerp(c1[0], c2[0], mix), lerp(c1[1], c2[1], mix), lerp(c1[2], c2[2], mix)], colors, r(6), r(7));
-                add(S_IRIS, at, (c, c), 0.3 + 0.9 * r(5), [1.0 + v[5]; 2], &v, Vec::new());
+                shape(S_IRIS, at, (c, c), 0.3 + 0.9 * r(5), [1.0 + v[5]; 2], &v, Vec::new(), out);
             }
         }
         Kind::Lens => {
             let (amount, grain) = (pc("amount"), pc("grain"));
             let (sizes, kind) = (g.h * grain, p.choice("on_lens"));
             // The marks stay where they are on the lens: the light only reveals those near it.
-            let lit = |x: f32, y: f32| {
-                let d = (x - g.light[0] - axis[0] * along).hypot(y - g.light[1] - axis[1] * along) / radius.max(1.0);
-                let k = (1.0 - d * d).max(0.0);
-                k * k
-            };
+            let dark = |x: f32, y: f32| !g.anywhere && (x - g.light[0]).hypot(y - g.light[1]) > radius * 0.95;
             let spot = |x: f32, y: f32, half: [f32; 2], turn: f32| Place { at: [x, y], half, turn, follow: 0.0 };
+            let from = out.len();
+            let mut mark = Mark::Speck;
+            let mut add = |form: u32, at: Place, k: f32, reach: f32, v: &[f32]| shape(form, at, (c1, c2), k, [reach; 2], v, Vec::new(), out);
             match kind {
                 0 => {
                     for i in 0..(260.0 * amount) as u32 {
                         let r = |salt| random(i, seed, salt);
                         let (x, y) = (r(1) * g.w, r(2) * g.h);
-                        let k = lit(x, y);
-                        if k < 0.01 {
+                        if dark(x, y) {
                             continue;
                         }
                         let big = (0.0022 + 0.02 * r(3).powi(5)) * sizes;
                         let half = [big * (0.8 + 0.4 * r(4)), big];
                         let soft = 0.35 + 0.6 * r(6);
-                        add(S_IRIS, spot(x, y, half, r(5) * TAU), (c1, c2), k * (0.15 + 0.85 * r(7) * r(7)) * 0.9, whole, &[0.0, 1.0, soft, 0.3 * r(8), 0.5, 0.0, 0.8, 0.12], Vec::new());
+                        add(S_IRIS, spot(x, y, half, r(5) * TAU), (0.15 + 0.85 * r(7) * r(7)) * 0.9, 1.0, &[0.0, 1.0, soft, 0.3 * r(8), 0.5, 0.0, 0.8, 0.12]);
                     }
                 }
                 1 => {
+                    mark = Mark::Scratch;
                     for i in 0..(90.0 * amount) as u32 {
                         let r = |salt| random(i, seed, salt);
                         let (x, y) = (r(1) * g.w, r(2) * g.h);
-                        let a = r(3) * PI;
-                        // A scratch shines when it runs around the light, as those of a car's paint.
-                        let to = (y - g.light[1]).atan2(x - g.light[0]);
-                        let across = (a - to).sin().abs();
-                        let k = lit(x, y) * across.powi(4);
-                        if k < 0.01 {
+                        if dark(x, y) {
                             continue;
                         }
                         let half = (0.0011 * (0.5 + r(5)) * sizes).max(1.2);
-                        add(S_STREAK, spot(x, y, [(0.02 + 0.1 * r(4) * r(4)) * sizes, half], a), (c1, c2), k * (0.2 + 0.8 * r(6)) * 0.8, whole, &[0.1], Vec::new());
+                        add(S_STREAK, spot(x, y, [(0.02 + 0.1 * r(4) * r(4)) * sizes, half], r(3) * PI), (0.2 + 0.8 * r(6)) * 0.8, 1.0, &[0.1]);
                     }
                 }
                 2 => {
                     for i in 0..(120.0 * amount) as u32 {
                         let r = |salt| random(i, seed, salt);
                         let (x, y) = (r(1) * g.w, r(2) * g.h);
-                        let k = lit(x, y);
-                        if k < 0.01 {
+                        if dark(x, y) {
                             continue;
                         }
                         // Bright on the side away from the light, as a small lens.
                         let to = (y - g.light[1]).atan2(x - g.light[0]);
                         let big = (0.005 + 0.03 * r(3).powi(3)) * sizes;
-                        add(S_CAUSTIC, spot(x, y, [big, big * (0.85 + 0.3 * r(4))], to), (c1, c2), k * (0.6 + 1.2 * r(5)), [1.08; 2], &[3.0 + 4.0 * r(6), 1.5, 0.1, 0.0, 0.05], Vec::new());
+                        add(S_CAUSTIC, spot(x, y, [big, big * (0.85 + 0.3 * r(4))], to), 0.6 + 1.2 * r(5), 1.08, &[3.0 + 4.0 * r(6), 1.5, 0.1, 0.0, 0.05]);
                     }
                 }
-                _ => {
+                3 | 4 => {
                     let at = Place { at: place(along, radius).at, half: [radius * stretch, radius / stretch], turn, follow: 1.0 - along };
                     let frost = kind == 4;
-                    let k = if frost { 1.3 } else { 0.7 };
-                    add(S_LENS, at, (c1, c2), k, whole, &[if frost { 5.0 } else { 3.2 } / sizes.max(1.0), if frost { 1.0 } else { 0.0 }, amount, 0.0, (seed % 65_536) as f32], Vec::new());
+                    add(S_LENS, at, if frost { 1.3 } else { 0.7 }, 1.0, &[if frost { 5.0 } else { 3.2 } / sizes.max(1.0), if frost { 1.0 } else { 0.0 }, amount, 0.0, (seed % 65_536) as f32]);
+                    return;
+                }
+                _ => {
+                    mark = Mark::Sheet;
+                    let kind = [Dirt::Grime, Dirt::Fingerprints, Dirt::Hairs][(kind as usize - 5).min(2)];
+                    let whole = |v: f32| (v * 100.0).round() as u32;
+                    if let Some(m) = made(&Recipe::Marks { kind, amount: whole(amount), grain: whole(grain), seed, ratio: whole(g.w / g.h) }) {
+                        let at = over(g, m.ratio());
+                        let level = m.level(2.0 * at.half[0] * g.squeeze[0]);
+                        add(S_PICTURE, at, 1.4, 1.0, &[0.0, 0.0, 0.0, 1.0, 0.0]);
+                        out.iter_mut().skip(from).for_each(|s| s.picture = Some((m.clone(), level)));
+                    }
+                }
+            }
+            for s in out.iter_mut().skip(from) {
+                (s.mark, s.reveal) = (mark, radius);
+            }
+        }
+        Kind::Diffraction => {
+            let recipe = Recipe::Star {
+                blades: f("blades").round().max(0.0) as u32,
+                roundness: f("roundness").round() as u32,
+                dust: f("dust").round() as u32,
+                reach: f("reach").round() as u32,
+                seed: f("seed").max(0.0) as u32,
+            };
+            let Some(m) = made(&recipe) else { return };
+            // Its rays fade well before the edge of its picture.
+            let at = place(along, radius * 1.25);
+            let level = m.level(2.0 * at.half[0].max(at.half[1]));
+            shape(S_PICTURE, at, (c1, c2), 1.6, whole, &[0.0, 0.0, 0.0, pc("natural"), 0.0], Vec::new(), out);
+            out.iter_mut().rev().take(1).for_each(|s| s.picture = Some((m.clone(), level)));
+        }
+        Kind::Picture => {
+            let Some(m) = made(&Recipe::Own(p.text("file").to_owned())) else { return };
+            let sheet = p.choice("laid") == 1;
+            let at = if sheet {
+                over(g, m.ratio())
+            } else {
+                let at = place(along, radius);
+                Place { half: [at.half[0] * m.ratio(), at.half[1]], ..at }
+            };
+            let level = m.level(2.0 * at.half[0]);
+            shape(S_PICTURE, at, (c1, c2), 1.0, whole, &[0.0, 0.0, 0.0, pc("natural"), pc("feather")], Vec::new(), out);
+            for s in out.iter_mut().rev().take(1) {
+                s.picture = Some((m.clone(), level));
+                if sheet {
+                    (s.mark, s.reveal) = (Mark::Sheet, radius);
                 }
             }
         }
     }
+}
+
+/// Where a picture `ratio` times as wide as it is high covers the whole lens.
+fn over(g: &Whole, ratio: f32) -> Place {
+    let half = (0.5 * g.w / ratio).max(0.5 * g.h);
+    Place { at: [0.5 * g.w, 0.5 * g.h], half: [half * ratio / g.squeeze[0], half / g.squeeze[1]], turn: 0.0, follow: 0.0 }
 }
 
 /// The values of an iris of radius `radius` (pixels): blades, roundness, softness, rim, gradient,
@@ -1495,6 +1812,12 @@ fn varied(c: [f32; 3], amount: f32, a: f32, b: f32) -> [f32; 3] {
 // ---------------------------------------------------------------------------------------------
 // Drawing
 
+/// The side of the tiles of a picture (pixels), and how many across and down.
+fn grid(w: u32, h: u32) -> (usize, usize, usize) {
+    let side = (w.max(h).div_ceil(72)).max(16) as usize;
+    (side, (w as usize).div_ceil(side), (h as usize).div_ceil(side))
+}
+
 /// Which shapes reach each tile of the picture: the side of the tiles (pixels), how many across,
 /// where the list of each tile starts, and the lists.
 struct Tiles {
@@ -1504,31 +1827,52 @@ struct Tiles {
     lists: Vec<u32>,
 }
 
-fn tiles(f: &Flare, w: u32, h: u32) -> Tiles {
-    let side = (w.max(h).div_ceil(72)).max(16) as usize;
-    let (across, down) = ((w as usize).div_ceil(side), (h as usize).div_ceil(side));
-    let slack = f.sense.filter(|s| s.stick).map_or(0.0, |s| s.zone);
+/// Where a shape is, as far as the tiles are concerned: what the lists call it, its center, how far
+/// it reaches, and whether it leaves the corners of its box empty.
+struct Spot {
+    id: u32,
+    at: [f32; 2],
+    reach: [f32; 2],
+    round: bool,
+}
+
+impl Shape {
+    /// Its place for the light `l`.
+    fn spot(&self, id: usize, l: &Light) -> Spot {
+        let (scale, k) = if self.is_mark() { (1.0, 0.0) } else { (l.scale, self.follow) };
+        // What turns with the light reaches as far on all sides.
+        let far = self.reach[0].max(self.reach[1]);
+        let turned = self.toward && l.turn[1].abs() > 1e-4;
+        let reach = if turned { [far * std::f32::consts::SQRT_2; 2] } else { self.reach };
+        Spot {
+            id: id as u32,
+            at: [self.x + l.shift[0] * k, self.y + l.shift[1] * k],
+            reach: reach.map(|r| r * scale),
+            round: !turned && !matches!(self.form, S_STREAK | S_PICTURE) && (reach[0] - reach[1]).abs() < 0.01 * reach[0],
+        }
+    }
+}
+
+fn tiles(spots: impl Iterator<Item = Spot>, w: u32, h: u32) -> Tiles {
+    let (side, across, down) = grid(w, h);
     let mut lists: Vec<Vec<u32>> = vec![Vec::new(); across * down];
-    for (i, s) in f.shapes.iter().enumerate() {
-        let more = slack * s.follow.abs() + 1.0;
+    for s in spots {
         let span = |c: f32, r: f32, n: usize| {
-            let from = ((c - r - more) / side as f32).floor().clamp(0.0, n as f32) as usize;
-            let to = ((c + r + more) / side as f32).floor().clamp(-1.0, n as f32 - 1.0) as i64;
+            let from = ((c - r - 1.0) / side as f32).floor().clamp(0.0, n as f32) as usize;
+            let to = ((c + r + 1.0) / side as f32).floor().clamp(-1.0, n as f32 - 1.0) as i64;
             (from as i64, to)
         };
-        let ((x0, x1), (y0, y1)) = (span(s.x, s.reach[0], across), span(s.y, s.reach[1], down));
-        // The corners of the box around a round shape are empty.
-        let round = !matches!(s.form, S_STREAK) && (s.reach[0] - s.reach[1]).abs() < 0.01 * s.reach[0];
+        let ((x0, x1), (y0, y1)) = (span(s.at[0], s.reach[0], across), span(s.at[1], s.reach[1], down));
         for y in y0..=y1 {
             for x in x0..=x1 {
-                if round {
+                if s.round {
                     let away = |c: f32, k: i64| (k as f32 * side as f32 - c).max(c - (k + 1) as f32 * side as f32).max(0.0);
-                    let r = s.reach[0] + more;
-                    if away(s.x, x).powi(2) + away(s.y, y).powi(2) > r * r {
+                    let r = s.reach[0] + 1.0;
+                    if away(s.at[0], x).powi(2) + away(s.at[1], y).powi(2) > r * r {
                         continue;
                     }
                 }
-                lists[y as usize * across + x as usize].push(i as u32);
+                lists[y as usize * across + x as usize].push(s.id);
             }
         }
     }
@@ -1573,103 +1917,348 @@ fn laid(s: Rgba, l: [f32; 3], blend: u32) -> Rgba {
     Rgba { r: out[0], g: out[1], b: out[2], a: s.a + most * (1.0 - s.a).max(0.0) }
 }
 
-/// Points looked at across the zone.
-const POINTS: i32 = 24;
+// ---------------------------------------------------------------------------------------------
+// The lights of the picture
 
-/// What the flare reads in the picture (`fx_flare_sense`).
-pub fn sense(src: &Frame, s: &Sense) -> Sensed {
-    let (w, h) = (src.width() as i32, src.height() as i32);
-    let (mut weight, mut lit, mut at, mut color, mut sum) = (0f32, 0f32, [0f32; 2], [0f32; 3], 0f32);
-    for j in 0..POINTS {
-        for i in 0..POINTS {
-            let (u, v) = ((i as f32 + 0.5) / POINTS as f32 * 2.0 - 1.0, (j as f32 + 0.5) / POINTS as f32 * 2.0 - 1.0);
-            let d = u * u + v * v;
-            if d >= 1.0 {
-                continue;
-            }
-            let k = 1.0 - d;
-            let x = (s.x + u * s.zone).floor().clamp(0.0, w as f32 - 1.0) as u32;
-            let y = (s.y + v * s.zone).floor().clamp(0.0, h as f32 - 1.0) as u32;
-            let px = src.get(x, y);
-            let bright = luma([px.r, px.g, px.b]);
-            let seen = if s.mode == 2 { 1.0 - px.a } else { ramp(bright, s.threshold - s.soft, s.threshold + s.soft) };
-            weight += k;
-            lit += k * seen;
-            // The brightest part counts most.
-            let pull = k * seen * seen * (0.02 + bright * bright);
-            sum += pull;
-            at[0] += pull * u;
-            at[1] += pull * v;
-            color[0] += pull * px.r;
-            color[1] += pull * px.g;
-            color[2] += pull * px.b;
-        }
-    }
-    sensed(s, weight, lit, at, color, sum)
+/// Cells across the square looked at, and points of the picture read across a cell, at most.
+const CELLS: usize = 64;
+/// Lights looked at, at most, from the top of the square (two are three cells apart: there cannot be
+/// more).
+const PEAKS: usize = 512;
+const POINTS: f32 = 24.0;
+/// For one light, how far the square goes past the zone.
+const AROUND: f32 = 1.6;
+/// Radius of a light whose flare is as large as set (in heights of the picture).
+const USUAL: f32 = 0.02;
+
+/// What a cell of the square holds of light: how much, where (times how much, from the light of the
+/// settings), how bright it is on the whole (below zero: out of the picture); its color (times how
+/// much), and the area lit (square pixels).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Cell {
+    lit: f32,
+    at: [f32; 2],
+    mean: f32,
+    color: [f32; 3],
+    area: f32,
 }
 
-fn sensed(s: &Sense, weight: f32, lit: f32, at: [f32; 2], color: [f32; 3], sum: f32) -> Sensed {
-    // A lamp is small in the zone: from a twelfth of it on, the flare is whole.
-    let share = lit / weight.max(1e-6);
-    let shows = if s.mode == 0 { 1.0 } else if s.mode == 2 { share } else { (share * 12.0).min(1.0) };
-    let mut out = Sensed { shows, ..Sensed::PLAIN };
-    if sum > 1e-6 {
-        if s.stick {
-            out.shift = [at[0] / sum * s.zone, at[1] / sum * s.zone];
+/// How bright a color looks as a light: a red lamp or a blue neon is one, though its luminance is
+/// low (`of_bright`).
+fn bright(c: [f32; 3]) -> f32 {
+    0.4 * luma(c) + 0.6 * c[0].max(c[1]).max(c[2])
+}
+
+/// The square around the light, cell by cell (`fx_flare_cells`).
+fn cells(src: &Frame, s: &Sense) -> Vec<Cell> {
+    let (w, h) = (src.width() as f32, src.height() as f32);
+    let (half, cell) = (s.half(), s.cell());
+    let n = cell.ceil().clamp(1.0, POINTS);
+    // One line of cells is one pixel of a frame `CELLS` high: shared between the cores.
+    let mut out = vec![Cell::default(); CELLS * CELLS];
+    let line = |y: usize, line: &mut [Cell]| {
+        for (x, out) in line.iter_mut().enumerate() {
+            let mut c = Cell::default();
+            let mut seen_points = 0.0;
+            for j in 0..n as u32 {
+                for i in 0..n as u32 {
+                    let dx = (x as f32 + (i as f32 + 0.5) / n) * cell - half;
+                    let dy = (y as f32 + (j as f32 + 0.5) / n) * cell - half;
+                    let (px, py) = ((s.at[0] + dx).floor(), (s.at[1] + dy).floor());
+                    if px < 0.0 || py < 0.0 || px >= w || py >= h {
+                        continue;
+                    }
+                    let p = src.get(px as u32, py as u32);
+                    let b = bright([p.r, p.g, p.b]);
+                    let seen = if s.mode == 2 { 1.0 - p.a } else { ramp(b, s.threshold - s.soft, s.threshold + s.soft) };
+                    // The brightest part counts most.
+                    let pull = seen * seen * (0.02 + b * b * b * b);
+                    seen_points += 1.0;
+                    c.lit += pull;
+                    c.at[0] += pull * dx;
+                    c.at[1] += pull * dy;
+                    c.mean += b;
+                    c.color[0] += pull * p.r;
+                    c.color[1] += pull * p.g;
+                    c.color[2] += pull * p.b;
+                    c.area += seen;
+                }
+            }
+            c.mean = if seen_points > 0.0 { c.mean / seen_points } else { -1.0 };
+            c.area *= cell * cell / (n * n);
+            *out = c;
         }
-        // Its hue only: how bright the flare is does not change.
-        let c = color.map(|v| v / sum);
-        let top = c[0].max(c[1]).max(c[2]).max(1e-4);
-        out.color = c.map(|v| 1.0 + (display_decode((v / top).clamp(0.0, 1.0)) - 1.0) * s.color);
+    };
+    let line = &line;
+    let threads = std::thread::available_parallelism().map_or(1, |t| t.get()).min(16);
+    let threads = if n * n * (CELLS * CELLS) as f32 > 200_000.0 { threads } else { 1 };
+    std::thread::scope(|scope| {
+        let rows = CELLS.div_ceil(threads);
+        for (k, part) in out.chunks_mut(rows * CELLS).enumerate() {
+            let mut work = move || part.chunks_mut(CELLS).enumerate().for_each(|(y, l)| line(k * rows + y, l));
+            if threads == 1 { work() } else { drop(scope.spawn(work)) }
+        }
+    });
+    out
+}
+
+/// How much a light of brightness `lit` stands out from what is around it.
+fn stands(s: &Sense, lit: f32, around: f32) -> f32 {
+    if s.contrast <= 0.0 { 1.0 } else { ramp(lit - around, 0.5 * s.contrast, 1.5 * s.contrast) }
+}
+
+/// The light found `shift` away from that of the settings, showing by `gain`, of `area` square
+/// pixels, its color being `color` (`of_found`).
+fn found(s: &Sense, shift: [f32; 2], gain: f32, area: f32, color: [f32; 3]) -> Light {
+    let (w, h) = (s.size[0], s.size[1]);
+    let at = [s.at[0] + shift[0], s.at[1] + shift[1]];
+    let mut out = Light { shift, ..Light::NONE };
+    let mut gain = gain;
+    if s.moves() {
+        let size = ((area / PI).sqrt() / (h * USUAL)).sqrt().clamp(0.4, 1.5);
+        let inside = at[0].min(w - at[0]).min(at[1]).min(h - at[1]) / h;
+        let boost = s.edge[0] * (1.0 - ramp(inside, 0.0, s.edge[1]));
+        out.scale = (size.log2() * s.depth).exp2() * (1.0 + 0.3 * boost);
+        gain *= 1.0 + boost;
+    }
+    // To the center of the lens, from here and from the light of the settings.
+    let (a, b) = ([s.lens[0] - s.at[0], s.lens[1] - s.at[1]], [s.lens[0] - at[0], s.lens[1] - at[1]]);
+    let (la, lb) = ((a[0] * a[0] + a[1] * a[1]).sqrt(), (b[0] * b[0] + b[1] * b[1]).sqrt());
+    out.away = (lb / (0.75 * h)).min(1.0);
+    if la > 1e-3 && lb > 1e-3 {
+        out.turn = [(a[0] * b[0] + a[1] * b[1]) / (la * lb), (a[0] * b[1] - a[1] * b[0]) / (la * lb)];
+    }
+    // Its hue only: how bright the flare is does not change.
+    let top = color[0].max(color[1]).max(color[2]).max(1e-4);
+    out.color = color.map(|v| (1.0 + (display_decode((v / top).clamp(0.0, 1.0)) - 1.0) * s.color) * gain);
+    out
+}
+
+/// Where the middle of the cell (`x`, `y`) is, the middle of the square being 0 and its sides 1.
+fn middle(x: usize, y: usize) -> (f32, f32) {
+    ((x as f32 + 0.5) / CELLS as f32 * 2.0 - 1.0, (y as f32 + 0.5) / CELLS as f32 * 2.0 - 1.0)
+}
+
+/// The light of the zone, all of it as one (`fx_flare_one`).
+fn one(cells: &[Cell], s: &Sense) -> Light {
+    let (mut weight, mut lit, mut area, mut sum, mut at, mut color) = (0f32, 0f32, 0f32, 0f32, [0f32; 2], [0f32; 3]);
+    let (mut ring, mut ring_cells) = (0f32, 0f32);
+    for (i, c) in cells.iter().enumerate() {
+        let (u, v) = middle(i % CELLS, i / CELLS);
+        let d = (u * u + v * v) * AROUND * AROUND;
+        if d < 1.0 {
+            let k = 1.0 - d;
+            weight += k;
+            lit += k * c.area;
+            area += c.area;
+            sum += k * c.lit;
+            at = [at[0] + k * c.at[0], at[1] + k * c.at[1]];
+            (0..3).for_each(|i| color[i] += k * c.color[i]);
+        } else if d > 1.3 && c.mean >= 0.0 {
+            ring += c.mean;
+            ring_cells += 1.0;
+        }
+    }
+    let room = weight * s.cell() * s.cell();
+    if sum <= 1e-6 {
+        let gain = if s.mode == 0 { 1.0 } else if s.mode == 2 { lit / room } else { 0.0 };
+        return found(s, [0.0; 2], gain, PI * (s.size[1] * USUAL).powi(2), [1.0; 3]);
+    }
+    let color = color.map(|v| v / sum);
+    // A lamp is small in the zone: from a twelfth of it on, or a few pixels, the flare is whole.
+    let gain = match s.mode {
+        0 => 1.0,
+        2 => lit / room,
+        _ => {
+            let apart = if ring_cells > 0.0 { stands(s, bright(color), ring / ring_cells) } else { 1.0 };
+            (lit / (room / 12.0).min(PI * (1.5 * s.smallest).powi(2))).min(1.0) * apart
+        }
+    };
+    found(s, if s.stick { at.map(|v| v / sum) } else { [0.0; 2] }, gain, area, color)
+}
+
+/// The light centered on the cell (`x`, `y`), if there is one (`fx_flare_peaks`).
+fn peak(cells: &[Cell], s: &Sense, x: usize, y: usize) -> Option<Peak> {
+    let n = CELLS as i32;
+    let (x, y) = (x as i32, y as i32);
+    let get = |i: i32, j: i32| if i < 0 || j < 0 || i >= n || j >= n { Cell { mean: -1.0, ..Cell::default() } } else { cells[(j * n + i) as usize] };
+    let (u, v) = middle(x as usize, y as usize);
+    let d = (u * u + v * v).sqrt();
+    if d >= 1.0 {
+        return None;
+    }
+    // The light here and beside it: a lamp may be over several cells.
+    let near = |i: i32, j: i32| {
+        let mut sum = 0.0;
+        for b in -1..=1i32 {
+            for a in -1..=1i32 {
+                sum += get(i + a, j + b).lit * [1.0, 0.5, 0.25][(a.abs() + b.abs()) as usize];
+            }
+        }
+        sum
+    };
+    let here = near(x, y);
+    if here <= 1e-6 {
+        return None;
+    }
+    for b in -2..=2i32 {
+        for a in -2..=2i32 {
+            if a == 0 && b == 0 {
+                continue;
+            }
+            let other = near(x + a, y + b);
+            let first = b < 0 || b == 0 && a < 0;
+            if other > here || first && other == here {
+                return None;
+            }
+        }
+    }
+    let (mut sum, mut at, mut color, mut area) = (0f32, [0f32; 2], [0f32; 3], 0f32);
+    let (mut ring, mut ring_cells) = (0f32, 0f32);
+    for b in -4..=4i32 {
+        for a in -4..=4i32 {
+            let c = get(x + a, y + b);
+            let far = a.abs().max(b.abs());
+            if far <= 1 {
+                sum += c.lit;
+                at = [at[0] + c.at[0], at[1] + c.at[1]];
+                (0..3).for_each(|i| color[i] += c.color[i]);
+                area += c.area;
+            } else if far >= 3 && c.mean >= 0.0 {
+                ring += c.mean;
+                ring_cells += 1.0;
+            }
+        }
+    }
+    let color = color.map(|v| v / sum);
+    let lit = bright(color);
+    let apart = if ring_cells > 0.0 { stands(s, lit, ring / ring_cells) } else { 1.0 };
+    // It goes out gently at the edge of the zone.
+    let gain = (area / (PI * s.smallest * s.smallest)).min(1.0) * apart * (1.0 - ramp(d, 0.85, 1.0));
+    let score = gain * lit * (0.2 + ((area / PI).sqrt() / (USUAL * s.size[1])).min(2.0));
+    (score > 1e-4).then(|| Peak { score, at: at.map(|v| v / sum), gain, area, color })
+}
+
+/// A light found among the cells: how strong it is among the others, where (from the light of the
+/// settings), how much it shows, its area, its color.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Peak {
+    score: f32,
+    at: [f32; 2],
+    gain: f32,
+    area: f32,
+    color: [f32; 3],
+}
+
+/// How much is left of what is `far` pixels away from the light `p`, stronger: a lamp seen from
+/// close is over many cells, and is one light all the same (`of_apart`).
+fn left(p: &Peak, far: f32, cell: f32) -> f32 {
+    let filled = (p.area / (9.0 * cell * cell)).min(1.0).powi(2);
+    ramp(far / cell, 2.0 + 4.0 * filled, 3.0 + 6.0 * filled)
+}
+
+/// The strongest lights of the zone, the first one first (`fx_flare_several`).
+fn several(cells: &[Cell], s: &Sense) -> Vec<Light> {
+    let mut all: Vec<Peak> = (0..CELLS * CELLS).filter_map(|i| peak(cells, s, i % CELLS, i / CELLS)).take(PEAKS).collect();
+    let mut out = Vec::new();
+    while out.len() < s.count {
+        let Some(best) = (0..all.len()).reduce(|a, b| if all[b].score > all[a].score { b } else { a }).filter(|b| all[*b].score > 1e-4) else { break };
+        let best = all[best];
+        for p in &mut all {
+            let k = left(&best, (p.at[0] - best.at[0]).hypot(p.at[1] - best.at[1]), s.cell());
+            p.score *= k;
+            p.gain *= k;
+        }
+        out.push(found(s, best.at, best.gain, best.area, best.color));
     }
     out
+}
+
+/// The lights that the flare finds in the picture.
+pub fn sense(src: &Frame, s: &Sense) -> Vec<Light> {
+    let cells = cells(src, s);
+    if s.several() { several(&cells, s) } else { vec![one(&cells, s)] }
 }
 
 /// The flare over `src`.
 pub fn draw(src: &Frame, f: &Flare) -> Frame {
     let (w, h) = src.size();
-    let t = tiles(f, w, h);
-    let seen = f.sense.as_ref().map_or(Sensed::PLAIN, |s| sense(src, s));
+    let lights = f.sense.as_ref().map_or_else(|| vec![f.light], |s| sense(src, s));
+    let n = f.shapes.len();
+    // The marks of the lens once, for all the lights.
+    let spots = lights.iter().enumerate().filter(|(_, l)| l.shows()).flat_map(|(k, l)| f.shapes.iter().enumerate().filter(move |(_, s)| k == 0 || !s.is_mark()).map(move |(i, s)| s.spot(k * n + i, l)));
+    let t = tiles(spots, w, h);
     par_frame(w, h, |x, y| {
         let tile = (y as usize / t.side) * t.across + x as usize / t.side;
         let mut l = [0f32; 3];
         for &i in &t.lists[t.starts[tile] as usize..t.starts[tile + 1] as usize] {
-            let c = shape_light(&f.shapes[i as usize], x as f32 + 0.5, y as f32 + 0.5, seen.shift);
+            let c = lit(&f.shapes[i as usize % n], x as f32 + 0.5, y as f32 + 0.5, &lights[i as usize / n], &lights, f.at);
             for (l, c) in l.iter_mut().zip(c) {
                 *l += c;
             }
-        }
-        for (l, c) in l.iter_mut().zip(seen.color) {
-            *l *= c * seen.shows;
         }
         laid(src.get(x, y), l, f.blend)
     })
 }
 
+/// Shapes named by a pixel of the lists of `fx_flare_bins`: four numbers of 24 bits.
+const NAMED: usize = 96;
+
 /// The flare for the graphics card (`fx_open_flare`).
-fn kernel(f: &Flare, w: u32, h: u32) -> FxKernel {
+pub(crate) fn kernel(f: &Flare, w: u32, h: u32) -> FxKernel {
     if f.shapes.is_empty() && f.blend != 3 {
         return FxKernel::Identity;
     }
-    let t = tiles(f, w, h);
     let mut table: Vec<f32> = Vec::new();
     let first = f.shapes.len() * STRIDE;
+    let total: usize = f.shapes.iter().map(|s| s.rays.len()).sum();
+    // The pictures after the rays, each once.
+    let mut pictures: Vec<(&Arc<Matter>, usize, usize)> = Vec::new();
+    let mut end = first + total * RAY;
+    for (m, level) in f.shapes.iter().filter_map(|s| s.picture.as_ref()) {
+        if !pictures.iter().any(|(o, l, _)| Arc::ptr_eq(o, m) && l == level) {
+            pictures.push((m, *level, end));
+            end += m.levels[*level].texels.len();
+        }
+    }
     let mut rays = 0;
     for s in &f.shapes {
-        table.extend(s.table(first + rays * RAY));
+        let picture = s.picture.as_ref().and_then(|(m, level)| pictures.iter().find(|(o, l, _)| Arc::ptr_eq(o, m) && l == level)).map_or(0, |p| p.2);
+        table.extend(s.table(first + rays * RAY, picture));
         rays += s.rays.len();
     }
     table.extend(f.shapes.iter().flat_map(|s| s.rays.iter().flatten()));
-    let starts = table.len();
-    table.extend(t.starts.iter().map(|v| *v as f32));
-    let lists = table.len();
-    table.extend(t.lists.iter().map(|v| *v as f32));
+    pictures.iter().for_each(|(m, level, _)| table.extend_from_slice(&m.levels[*level].texels));
+    let (side, across, down) = grid(w, h);
+    let (starts, mut lists) = (table.len(), 0);
+    let several = f.sense.filter(|s| s.several());
+    let wide = several.map_or(0, |s| (s.count * f.shapes.len()).div_ceil(NAMED).max(1));
+    if several.is_none() {
+        // Wherever the light goes in its zone, and as large as the flare may be there.
+        let (slack, most) = f.sense.filter(|s| s.stick).map_or((0.0, 1.0), |s| (s.zone, 1.5 * (1.0 + 0.3 * s.edge[0])));
+        let spots = f.shapes.iter().enumerate().map(|(i, s)| {
+            let turn = if slack > 0.0 { [0.0, 1.0] } else { [1.0, 0.0] };
+            let mut spot = s.spot(i, &Light { scale: most, turn, ..Light::NONE });
+            if !s.is_mark() {
+                spot.reach = spot.reach.map(|r| r + slack * s.follow.abs());
+            }
+            spot
+        });
+        let t = tiles(spots, w, h);
+        table.extend(t.starts.iter().map(|v| *v as f32));
+        lists = table.len();
+        table.extend(t.lists.iter().map(|v| *v as f32));
+    }
     if table.is_empty() {
         table.push(0.0);
     }
-    let params = vec![t.side as f32, t.across as f32, starts as f32, lists as f32, f.blend as f32, if f.sense.is_some() { 1.0 } else { 0.0 }];
-    let sense = f.sense.map(|s| vec![s.x, s.y, s.zone, s.threshold, s.soft, s.mode as f32, if s.stick { 1.0 } else { 0.0 }, s.color]);
-    FxKernel::OpenFlare { sense, params, table }
+    let found = if several.is_some() { 2.0 } else if f.sense.is_some() { 1.0 } else { 0.0 };
+    let mut params = vec![side as f32, across as f32, starts as f32, lists as f32, f.blend as f32, found];
+    params.extend(f.light.table());
+    params.extend([f.at[0], f.at[1], f.shapes.len() as f32, f.sense.map_or(1, |s| s.count) as f32, wide as f32, if several.is_some() { down as f32 } else { 0.0 }]);
+    // The lists of the tiles, and on a last line the lights.
+    let bins = several.map(|s| ((across * wide).max(3 * s.count) as u32, down as u32 + 1));
+    FxKernel::OpenFlare { sense: f.sense.map(|s| s.table()), bins, params, table }
 }
 
 impl VideoFx for OpenFlare {
@@ -1726,7 +2315,7 @@ mod tests {
         // Written and read again, in the order of the stack, past ten.
         let list: Vec<Element> = (0..13)
             .map(|i| {
-                let kind = Kind::ALL[i % 16];
+                let kind = Kind::ALL[i % 18];
                 let mut e = Element { name: if i == 3 { "Mine".into() } else { String::new() }, on: i != 5, solo: i == 7, ..Element::new(kind) };
                 e.values.insert("size".into(), (i as f32 + 1.0).into());
                 e
@@ -1827,9 +2416,14 @@ mod tests {
 
     #[test]
     fn each_kind_of_element_shines_and_none_reaches_past_its_box() {
+        let own = rveg_core::pictures::keep(crate::flare_matter::small(32, 16, &[200; 32 * 16 * 3]));
         for kind in Kind::ALL {
-            let v = alone(kind, values([("rotation", 20.0.into()), ("stretch", 20.0.into())]));
-            let mut v = v;
+            let mut set = values([("rotation", 20.0.into()), ("stretch", 20.0.into())]);
+            if kind == Kind::Picture {
+                assert_eq!(light(&over(Rgba::BLACK, &alone(kind, set.clone()), 0.5)), 0.0, "none chosen yet");
+                set.insert("file".into(), own.as_str().into());
+            }
+            let mut v = alone(kind, set);
             v.insert("anamorphic".into(), 30.0.into());
             v.insert("center_x".into(), (-20.0).into());
             assert!(light(&over(Rgba::BLACK, &v, 0.5)) > 0.5, "{kind:?}");
@@ -1840,7 +2434,7 @@ mod tests {
                     let (sin, cos) = (k as f32 / 64.0 * TAU).sin_cos();
                     let m = cos.abs().max(sin.abs());
                     let (x, y) = (s.x + cos / m * (s.reach[0] + 0.01), s.y + sin / m * (s.reach[1] + 0.01));
-                    assert_eq!(shape_light(s, x, y, [0.0; 2]), [0.0; 3], "{kind:?}");
+                    assert_eq!(shape_light(s, x, y, &f.light), [0.0; 3], "{kind:?}");
                 }
             }
         }
@@ -1890,17 +2484,113 @@ mod tests {
             }
             f
         };
-        let s = Sense { x: 48.0, y: 27.0, zone: 12.0, threshold: 0.4, soft: 0.1, mode: 1, stick: true, color: 1.0 };
-        let (dark, bright) = (sense(&lit(0.1), &s), sense(&lit(0.9), &s));
-        assert_eq!(dark.shows, 0.0);
-        assert!(bright.shows > 0.9, "{bright:?}");
+        let s = Sense {
+            at: [48.0, 27.0], zone: 12.0, threshold: 0.4, soft: 0.1, contrast: 0.25, smallest: 0.3, mode: 1, stick: true, depth: 0.0, color: 1.0, count: 1, lens: [48.0, 27.0], size: [96.0, 54.0], edge: [0.0, 0.1],
+        };
+        let one = |f: &Frame, s: &Sense| sense(f, s)[0];
+        let (dark, bright) = (one(&lit(0.1), &s), one(&lit(0.9), &s));
+        assert_eq!(dark.color, [0.0; 3]);
         // Onto the square, in its color.
-        assert!((bright.shift[0] - 5.0).abs() < 1.0 && bright.shift[1].abs() < 1.0, "{bright:?}");
-        assert!(bright.color[0] > 0.99 && bright.color[1] < 0.5);
+        assert!((bright.shift[0] - 5.0).abs() < 0.5 && bright.shift[1].abs() < 0.5, "{bright:?}");
+        assert!(bright.color[0] > 0.9 && bright.color[1] < 0.5, "{bright:?}");
+        assert_eq!(bright.scale, 1.0);
+        // A wall as bright all around is not a light, unless it is said to be.
+        let wall = Frame::filled(96, 54, Rgba::rgb(0.9, 0.9, 0.9));
+        assert_eq!(one(&wall, &s).color, [0.0; 3]);
+        assert!(one(&wall, &Sense { contrast: 0.0, ..s }).color[0] > 0.99);
+        // A blue neon is one.
+        let mut neon = Frame::filled(96, 54, Rgba::rgb(0.05, 0.05, 0.05));
+        (40..56).for_each(|x| (26..28).for_each(|y| neon.set(x, y, Rgba::rgb(0.1, 0.2, 1.0))));
+        assert!(one(&neon, &s).color[2] > 0.9);
         // Behind an opaque clip, hidden.
-        let front = Sense { mode: 2, ..s };
-        assert_eq!(sense(&lit(0.9), &front).shows, 0.0);
-        assert_eq!(sense(&Frame::filled(96, 54, Rgba::TRANSPARENT), &front).shows, 1.0);
+        let front = Sense { mode: 2, stick: false, color: 0.0, ..s };
+        assert_eq!(one(&lit(0.9), &front).color, [0.0; 3]);
+        assert!((one(&Frame::filled(96, 54, Rgba::TRANSPARENT), &front).color[0] - 1.0).abs() < 1e-3);
+    }
+
+    /// A dark picture, 480 × 270, with a square lamp at each place, of each half size.
+    fn street(lamps: &[(i32, i32, i32)]) -> Frame {
+        let mut f = Frame::filled(480, 270, Rgba::rgb(0.08, 0.08, 0.1));
+        for &(x, y, r) in lamps {
+            for j in y - r..y + r {
+                for i in x - r..x + r {
+                    if (0..480).contains(&i) && (0..270).contains(&j) {
+                        f.set(i as u32, j as u32, Rgba::rgb(1.0, 0.8, 0.5));
+                    }
+                }
+            }
+        }
+        f
+    }
+
+    #[test]
+    fn each_lamp_of_the_street_gets_its_flare() {
+        let lamps = [(60, 60, 6), (180, 80, 4), (260, 95, 3), (300, 100, 2), (420, 200, 5)];
+        let f = street(&lamps);
+        let s = Sense {
+            at: [240.0, 135.0], zone: 300.0, threshold: 0.6, soft: 0.1, contrast: 0.25, smallest: 1.35, mode: 1, stick: false, depth: 1.0, color: 0.0, count: 8, lens: [240.0, 135.0], size: [480.0, 270.0], edge: [0.0, 0.1],
+        };
+        let found = sense(&f, &s);
+        assert_eq!(found.len(), lamps.len());
+        // Each on its lamp, within a pixel, and the larger the lamp the larger its flare.
+        for (x, y, r) in lamps {
+            let near = |l: &Light| (240.0 + l.shift[0] - x as f32).hypot(135.0 + l.shift[1] - y as f32);
+            let l = found.iter().min_by(|a, b| near(a).total_cmp(&near(b))).unwrap();
+            assert!(near(l) < 1.0, "{x} {y} {l:?}");
+            assert!(l.color[0] > if r > 2 { 0.99 } else { 0.7 }, "{r} {l:?}");
+        }
+        assert!(found.windows(2).all(|w| w[0].scale >= w[1].scale), "{found:?}");
+        // Fewer are wanted: the strongest ones.
+        let two = sense(&f, &Sense { count: 2, ..s });
+        assert_eq!(two, found[..2]);
+        // Out of the zone, none.
+        assert_eq!(sense(&f, &Sense { at: [60.0, 60.0], zone: 50.0, ..s }).len(), 1);
+        // Small ones left out.
+        let large = sense(&f, &Sense { smallest: 9.0, ..s });
+        assert!(large.iter().filter(|l| l.color[0] > 0.45).count() == 1 && large.iter().all(|l| l.color[0] < 0.7), "{large:?}");
+        // Seen from close, one lamp has one flare, all over the picture as it may be.
+        for r in [20, 40, 60] {
+            let l = sense(&street(&[(230, 130, r)]), &s);
+            assert_eq!(l.iter().filter(|l| l.color[0] > 0.05).count(), 1, "{r}: {l:?}");
+        }
+        // A lamp that moves by a third of a pixel at a time: its flare follows without a jump.
+        let mut last: Option<[f32; 2]> = None;
+        for k in 0..60 {
+            let mut f = street(&[]);
+            let x = 100.0 + k as f32 / 3.0;
+            for j in 95..106 {
+                for i in 80..140 {
+                    let d = (i as f32 + 0.5 - x).hypot(j as f32 + 0.5 - 100.0);
+                    let v = (4.5 - d).clamp(0.0, 1.0);
+                    f.set(i, j, Rgba::rgb(0.08 + 0.92 * v, 0.08 + 0.8 * v, 0.1 + 0.5 * v));
+                }
+            }
+            let l = sense(&f, &s);
+            assert_eq!(l.len(), 1, "{k}");
+            if let Some(last) = last.replace(l[0].shift) {
+                assert!((l[0].shift[0] - last[0] - 1.0 / 3.0).abs() < 0.3 && (l[0].shift[1] - last[1]).abs() < 0.1, "{k}: {last:?} {:?}", l[0].shift);
+            }
+        }
+    }
+
+    #[test]
+    fn a_flare_for_each_light_adds_up() {
+        let mut v = alone(Kind::Glow, values([("size", 20.0.into())]));
+        v.extend(values([("zone", 120.0.into()), ("depth", 0.0.into()), ("lights", 6.0.into())]));
+        let added = |v: &ParamValues, lamps: &[(i32, i32, i32)]| {
+            let mut f = street(lamps);
+            let before = light(&f);
+            OpenFlare.apply(&mut f, &Params::new(SPECS, v), &at(0.0));
+            light(&f) - before
+        };
+        let (one, two) = (added(&v, &[(100, 100, 6)]), added(&v, &[(100, 100, 6), (330, 150, 6)]));
+        assert!(one > 100.0 && (two / one - 2.0).abs() < 0.02, "{one} {two}");
+        assert_eq!(added(&v, &[]), 0.0);
+        // Dust on the lens, lit by each of the two.
+        let marks = alone(Kind::Lens, values([("size", 60.0.into()), ("on_lens", ParamValue::Choice(5))]));
+        v.retain(|k, _| split_key(k).is_none());
+        v.extend(marks.into_iter().filter(|(k, _)| split_key(k).is_some()));
+        assert!(added(&v, &[(100, 100, 6), (330, 150, 6)]) > 1.4 * added(&v, &[(100, 100, 6)]));
     }
 
     #[test]

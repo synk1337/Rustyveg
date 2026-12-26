@@ -206,7 +206,7 @@ fn specs_ui(ui: &mut egui::Ui, id: (&'static str, usize), specs: &[&rveg_core::P
                     | (ParamKind::Toggle { .. }, ParamValue::Toggle(_))
                     | (ParamKind::Color { .. }, ParamValue::Color(_))
                     | (ParamKind::Choice { .. }, ParamValue::Choice(_))
-                    | (ParamKind::Text { .. } | ParamKind::Font { .. }, ParamValue::Text(_))
+                    | (ParamKind::Text { .. } | ParamKind::Font { .. } | ParamKind::Picture, ParamValue::Text(_))
             ));
             let mut value = if ok { stored.cloned().unwrap_or_else(|| spec.default_value()) } else { spec.default_value() };
             let before = changed;
@@ -236,6 +236,7 @@ fn specs_ui(ui: &mut egui::Ui, id: (&'static str, usize), specs: &[&rveg_core::P
                 }
                 (ParamKind::Text { .. }, ParamValue::Text(s)) => changed |= ui.add(egui::TextEdit::multiline(s).desired_rows(2).desired_width(f32::INFINITY)).changed(),
                 (ParamKind::Font { .. }, ParamValue::Text(s)) => changed |= crate::font_picker::pick(ui, (id.0, spec.id), s),
+                (ParamKind::Picture, ParamValue::Text(s)) => changed |= crate::picture_ui::pick(ui, (id.0, spec.id), s),
                 _ => {}
             }
             if changed {
@@ -1072,7 +1073,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
             let Some(tr) = e.fade_transition_mut(fade_in).as_mut() else { continue };
             let Some(info) = rt.registry.info(&tr.plugin) else { continue };
             let title = if fade_in { tr!("{name}, from black", name = i18n::tr(info.name)) } else { tr!("{name}, to black", name = i18n::tr(info.name)) };
-            if theme::subfold(ui, ("fade transition", fade_in), &title, false) && params_ui(ui, info, &mut tr.params, local, rate) {
+            if theme::subfold(ui, ("fade transition", fade_in), &title, false) && ui.push_id(("fade settings", fade_in), |ui| plays_ui(ui, info, &mut tr.params, &mut st.flares, local, rate)).inner {
                 changed = Some(n_("Fade"));
             }
         }
@@ -1083,7 +1084,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     if let Some(overlap) = previous_overlap
         && theme::fold(ui, "transition", tr!("Transition (with the previous event)"), None, true)
     {
-        let with = TransitionTools { registry: &rt.registry, library: &mut st.library, status: &mut st.status, copied: st.transitions.copied.is_some() };
+        let with = TransitionTools { registry: &rt.registry, library: &mut st.library, flares: &mut st.flares, status: &mut st.status, copied: st.transitions.copied.is_some() };
         request = transition_settings(ui, with, e, &overlap, local, rate, &mut changed);
     }
 
@@ -1113,6 +1114,12 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     changed
 }
 
+/// The settings of a transition, after the flare it carries if it has one.
+fn plays_ui(ui: &mut egui::Ui, info: &PluginInfo, values: &mut ParamValues, flares: &mut crate::flare_ui::Flares, t: Time, rate: FrameRate) -> bool {
+    let chosen = info.id == rveg_video::transition::FLARE_ID && crate::flare_ui::carried_ui(ui, flares, values, info.params);
+    params_ui(ui, info, values, t, rate) || chosen
+}
+
 /// Asked from the transition settings, done once the event is no longer borrowed.
 enum TransitionRequest {
     /// New length of the overlap.
@@ -1128,6 +1135,7 @@ enum TransitionRequest {
 struct TransitionTools<'a> {
     registry: &'a Registry,
     library: &'a mut crate::library::Library,
+    flares: &'a mut crate::flare_ui::Flares,
     status: &'a mut String,
     /// A transition was copied: it can be pasted.
     copied: bool,
@@ -1136,7 +1144,7 @@ struct TransitionTools<'a> {
 /// The settings of the transition that `e` carries over `overlap`: which one, how long, its
 /// progress, its own settings.
 fn transition_settings(ui: &mut egui::Ui, with: TransitionTools, e: &mut VideoEvent, overlap: &Overlap, local: Time, rate: FrameRate, changed: &mut Changed) -> Option<TransitionRequest> {
-    let TransitionTools { registry, library, status, copied } = with;
+    let TransitionTools { registry, library, flares, status, copied } = with;
     let mut request = None;
     theme::flow(ui, |ui| {
         // Grouped as in the library.
@@ -1223,7 +1231,7 @@ fn transition_settings(ui: &mut egui::Ui, with: TransitionTools, e: &mut VideoEv
                     *changed = Some(n_("Transition"));
                 }
             });
-            if params_ui(ui, info, &mut tr.params, local, rate) {
+            if plays_ui(ui, info, &mut tr.params, flares, local, rate) {
                 *changed = Some(n_("Transition"));
             }
         }
@@ -1260,7 +1268,7 @@ fn transition_ui(ui: &mut egui::Ui, st: &mut State, overlap: Overlap) -> Changed
     ui.add_space(4.0);
     let mut changed = None;
     let local = (cursor - e.start).max(Time::ZERO).min(e.length);
-    let with = TransitionTools { registry: &rt.registry, library: &mut st.library, status: &mut st.status, copied: st.transitions.copied.is_some() };
+    let with = TransitionTools { registry: &rt.registry, library: &mut st.library, flares: &mut st.flares, status: &mut st.status, copied: st.transitions.copied.is_some() };
     let request = transition_settings(ui, with, e, &overlap, local, rate, &mut changed);
     transition_done(ui, st, &overlap, request).or(changed)
 }

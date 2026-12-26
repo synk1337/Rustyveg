@@ -290,6 +290,7 @@ impl Robot<'_> {
                 ParamKind::Color { .. } => ParamValue::Color(std::array::from_fn(|_| self.dice.between(0.0, 1.0) as f32)),
                 ParamKind::Choice { options, .. } => ParamValue::Choice(self.dice.below(options.len()) as u32),
                 ParamKind::Text { .. } => ParamValue::Text((*self.dice.pick(&["", "A", "Été 🎬\nligne 2", "00:00:01;02", "   ", "مرحبا 你好", "{\\an8}<b>x"])).into()),
+                ParamKind::Picture => ParamValue::Text((*self.dice.pick(&["", "picture:0123456789abcdef"])).into()),
                 ParamKind::Font { .. } => ParamValue::Text((*self.dice.pick(&["", "Arial", "No such font"])).into()),
             };
             values.insert(s.id.into(), v);

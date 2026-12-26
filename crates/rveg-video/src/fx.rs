@@ -378,6 +378,8 @@ pub fn tip(plugin: &str, param: &str) -> Option<&'static str> {
         ("rveg.title", "highlight_at") => n_("How far through the letters the highlight is: with keyframes, each word lights up when it is said. 0: it goes evenly through the clip"),
         (crate::flare::ID, _) => return crate::flare::tip(param),
         (crate::flare::ELEMENT, _) => return crate::flare::element_tip(param),
+        (crate::transition::FLARE_ID, "travel") => n_("How far the light goes across the picture during the transition, in % of its width; below zero, from right to left"),
+        (crate::transition::FLARE_ID, "burn") => n_("How much the light floods the whole picture at the cut, which it hides"),
         ("rveg.mask", "view") => n_("Matte: what is kept in white, to check the edge"),
         _ => return None,
     })

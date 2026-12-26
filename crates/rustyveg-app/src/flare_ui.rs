@@ -3,7 +3,8 @@
 //!
 //! It works on the Open Flare of the clip, track or output that the Effects panel shows, or else of
 //! the clip at the cursor. The library has the ready-made flares by family, the favorites and the
-//! user's own ones (`%APPDATA%\Rustyveg\flares.json`): hovering one shows it in the preview, a click
+//! user's own ones (`%APPDATA%\Rustyveg\flares.json`, and the elements kept apart in
+//! `flare_elements.json`; both can be given to someone in one file, [`EXTENSION`]): hovering one shows it in the preview, a click
 //! puts it there, in the place of the flare there is. The stage shows it on the picture it goes over,
 //! or alone, its light and the center of its lens to drag. Under it, the stack of its elements; then
 //! the settings of the chosen one, or of the whole flare.
@@ -14,6 +15,7 @@
 
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
+use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, UiBuilder, pos2, vec2};
@@ -28,8 +30,13 @@ use rveg_video::{Frame, Rgba};
 use crate::app::{FxTarget, Payload, State};
 use crate::dock::Tab;
 use crate::fx_library::{self, Pick, Target};
-use crate::shelf::Shelf;
-use crate::{icons, theme};
+use crate::shelf::{self, Shelf, UserPreset};
+use crate::{icons, outside, theme};
+
+/// Extension of the files of flares, to give to someone.
+pub const EXTENSION: &str = "rvegf";
+/// Largest file of flares read.
+const MOST_BYTES: u64 = 64 << 20;
 
 /// Size of a thumbnail of the library, and of those of the elements.
 const TILE: (u32, u32) = (256, 144);
@@ -94,16 +101,77 @@ enum Ask {
     Brightness(usize, f32),
     Name(usize, String),
     Double(usize),
+    /// From one place in the stack to another.
     Move(usize, usize),
     Copy(usize),
     Remove(usize),
     Paste,
     Add(Kind),
+    /// Joins the user's elements, under this name.
+    Keep(usize, String),
+    /// One of the user's elements.
+    Own(Element),
+    Forget(String),
+}
+
+/// How a flare holds to the picture.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+enum Hold {
+    /// Where it is put.
+    Hand,
+    /// On the light near where it is put.
+    Light,
+    /// One flare for each light of the picture.
+    Each,
+}
+
+impl Hold {
+    fn of(values: &ParamValues, t: Time) -> Hold {
+        let p = Params::new(OpenFlare::INFO.params, values);
+        if p.float("lights", t) >= 1.5 {
+            Hold::Each
+        } else if p.toggle("stick") {
+            Hold::Light
+        } else {
+            Hold::Hand
+        }
+    }
+
+    /// The settings that go with it: they are only a start.
+    fn settings(self) -> &'static [(&'static str, f32)] {
+        match self {
+            Hold::Hand => &[],
+            Hold::Light => &[("zone", 20.0)],
+            // The whole picture, only what is really bright, and flares that leave room for one another.
+            Hold::Each => &[("zone", 150.0), ("threshold", 85.0), ("contrast", 40.0), ("depth", 80.0), ("size", 50.0)],
+        }
+    }
+
+    /// From one way to another: what was set by hand stays.
+    fn set(self, values: &mut ParamValues, t: Time) {
+        let first = |id: &str| OpenFlare::INFO.params.iter().find(|s| s.id == id).map(|s| s.default_value()).unwrap_or(0.0.into());
+        for (id, v) in Hold::of(values, t).settings() {
+            if values.get(*id) == Some(&(*v).into()) {
+                values.insert((*id).to_owned(), first(id));
+            }
+        }
+        for (id, v) in self.settings() {
+            if values.get(*id).is_none_or(|now| *now == first(id)) {
+                values.insert((*id).to_owned(), (*v).into());
+            }
+        }
+        values.insert("lights".to_owned(), if self == Hold::Each { 8.0 } else { 1.0 }.into());
+        values.insert("stick".to_owned(), (self == Hold::Light).into());
+    }
 }
 
 pub struct Flares {
     shelf: Shelf,
+    /// The elements kept to be used again: a flare with one element each.
+    own: Shelf,
     search: String,
+    /// What is typed to find a flare for something that carries one.
+    sought: String,
     page: Page,
     /// Which one of the flares of the chain, if there are several.
     nth: usize,
@@ -137,7 +205,9 @@ impl Default for Flares {
     fn default() -> Self {
         Flares {
             shelf: Shelf::new("flares.json"),
+            own: Shelf::new("flare_elements.json"),
             search: String::new(),
+            sought: String::new(),
             page: Page::default(),
             nth: 0,
             at: None,
@@ -243,6 +313,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
 
 impl Flares {
     fn load(&mut self) {
+        self.own.load();
         if self.shelf.load() {
             self.over = self.shelf.setting("stage") != Some("alone");
         }
@@ -397,8 +468,12 @@ impl Flares {
 
     /// What the flare `values` is called: the one of the library it comes from.
     fn name_of(&self, values: &ParamValues) -> String {
-        let key = flare::look(values).unwrap_or_default();
-        LOOKS.iter().find(|l| l.id == key).map(|l| i18n::tr(l.name).to_owned()).or_else(|| self.shelf.presets().iter().find(|p| p.key() == key).map(|p| p.name.clone())).unwrap_or_else(|| tr!("Open Flare").to_owned())
+        self.called(flare::look(values).unwrap_or_default()).unwrap_or_else(|| tr!("Open Flare").to_owned())
+    }
+
+    /// The name of the flare `key` of the library.
+    fn called(&self, key: &str) -> Option<String> {
+        LOOKS.iter().find(|l| l.id == key).map(|l| i18n::tr(l.name).to_owned()).or_else(|| self.shelf.presets().iter().find(|p| p.key() == key).map(|p| p.name.clone()))
     }
 
     /// The flare at `place` joins those of the user, as `name`.
@@ -427,8 +502,10 @@ impl Flares {
 
     fn library(&mut self, ui: &mut egui::Ui, st: &mut State, place: Option<(FxTarget, usize)>) {
         ui.horizontal(|ui| {
-            let width = theme::beside(ui, 1);
+            let width = theme::beside(ui, 2);
             theme::search(ui, &mut self.search, tr!("Search flares"), width);
+            let more = theme::tool(ui, icons::OPTIONS, tr!("Give your flares to someone, or take theirs"));
+            egui::Popup::menu(&more).show(|ui| self.sharing(ui, st));
             theme::help(ui, tr!("Hover a flare to see it in the preview, click it to put it there. It can also be dragged onto a clip, a track header or an empty spot of a track, where it becomes a clip of its own. Right-click: more."));
         });
         let on = aim_name(st, &aim(st));
@@ -436,6 +513,62 @@ impl Flares {
         theme::line(ui, theme::note(&hint)).on_hover_text(hint);
         ui.add_space(3.0);
         theme::scroll(ui, "flares", |ui| self.grid(ui, st, place));
+    }
+
+    /// What can be done with all of the user's flares.
+    fn sharing(&mut self, ui: &mut egui::Ui, st: &mut State) {
+        if ui.button(icons::with(icons::FOLDER, tr!("Import flares…"))).on_hover_text(tr!("From a file someone gave you. It can also be dropped on the window")).clicked() {
+            ui.close();
+            let dialog = rfd::FileDialog::new().set_title(tr!("Import flares")).add_filter(tr!("Rustyveg flares"), &[EXTENSION]);
+            if let Some(path) = outside::pick_file(dialog) {
+                self.bring(st, &path);
+            }
+        }
+        let (flares, elements) = (self.shelf.presets(), self.own.presets());
+        let button = ui.add_enabled(!flares.is_empty() || !elements.is_empty(), egui::Button::new(icons::with(icons::EXPORT, tr!("Export my flares…"))));
+        let tip = tr!("All your flares and all the elements you kept, in one file, with their pictures");
+        if button.on_hover_text(tip).on_disabled_hover_text(tr!("Save a flare first: it joins “My flares”")).clicked() {
+            ui.close();
+            give(st, tr!("My flares"), flares, elements);
+        }
+    }
+
+    /// The flares and the elements of the file `path` join those of the user.
+    fn bring(&mut self, st: &mut State, path: &Path) {
+        self.load();
+        let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let (flares, elements) = match read(path) {
+            Ok(all) => all,
+            Err(e) => {
+                st.status = tr!("“{name}” could not be read: {error}", name = name, error = e);
+                return;
+            }
+        };
+        // The same flare, whatever it is called.
+        let same = |a: &[PluginRef], b: &[PluginRef]| {
+            let bare = |c: &[PluginRef]| c.first().map(|f| {
+                let mut v = f.params.clone();
+                flare::set_look(&mut v, "");
+                v
+            });
+            bare(a) == bare(b)
+        };
+        let (all, mut new) = (flares.len() + elements.len(), 0);
+        for (shelf, list, whole) in [(&mut self.shelf, flares, true), (&mut self.own, elements, false)] {
+            for preset in list {
+                let Some(name) = shelf.free_name(&preset, same) else { continue };
+                let mut chain = preset.chain;
+                if whole {
+                    chain.iter_mut().for_each(|f| flare::set_look(&mut f.params, &format!("user:{name}")));
+                }
+                shelf.add_preset(&name, &chain);
+                new += 1;
+            }
+        }
+        st.status = match new {
+            0 if all > 0 => tr!("You already have everything “{name}” holds", name = name),
+            _ => trn!("{n} flare or element added from “{name}”", "{n} flares and elements added from “{name}”", new, name = name),
+        };
     }
 
     fn grid(&mut self, ui: &mut egui::Ui, st: &mut State, place: Option<(FxTarget, usize)>) {
@@ -510,6 +643,10 @@ impl Flares {
                     return;
                 }
                 Asked::Favorite => self.shelf.toggle_favorite(&item.key),
+                Asked::Share => {
+                    let one: Vec<UserPreset> = self.shelf.presets().iter().filter(|p| p.key() == item.key).cloned().collect();
+                    give(st, &item.name, &one, &[]);
+                }
                 Asked::Delete => {
                     self.shelf.remove_preset(&item.name);
                     self.tiles.forget(&item.key);
@@ -606,9 +743,16 @@ impl Flares {
                 asked = Some(Asked::Favorite);
                 ui.close();
             }
-            if e.family.is_none() && ui.button(tr!("Delete this flare")).clicked() {
-                asked = Some(Asked::Delete);
-                ui.close();
+            if e.family.is_none() {
+                if ui.button(tr!("Export this flare…")).on_hover_text(tr!("A file to give to someone, with its pictures")).clicked() {
+                    asked = Some(Asked::Share);
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button(tr!("Delete this flare")).clicked() {
+                    asked = Some(Asked::Delete);
+                    ui.close();
+                }
             }
         });
         (hot, asked)
@@ -767,6 +911,21 @@ impl Flares {
                 set(v, "lens_y", y);
             });
         }
+        // Where it looks for a light.
+        let reads = p.float("lights", local) >= 1.5 || p.choice("react") > 0 || p.toggle("stick") || p.float("sampled", local) > 0.0;
+        if reads && self.chosen.is_none() {
+            let r = p.float("zone", local) / 100.0 * rect.height();
+            let resp = grab(ui, "zone", light + vec2(r, 0.0), tr!("The zone where the flare looks for its light: drag to make it larger or smaller"));
+            let hot = resp.hovered() || resp.dragged();
+            for (width, color) in [(3.0, Color32::from_black_alpha(90)), (1.2, if hot { theme::MARK } else { Color32::from_white_alpha(120) })] {
+                painter.circle_stroke(light, r, Stroke::new(width, color));
+            }
+            let knob = Rect::from_center_size(edge.clamp(light + vec2(r, 0.0)), vec2(8.0, 8.0));
+            painter.rect(knob, 1.0, if hot { theme::MARK } else { Color32::WHITE }, Stroke::new(1.0, Color32::from_black_alpha(160)), StrokeKind::Outside);
+            if let Some(pos) = resp.interact_pointer_pos().filter(|_| resp.dragged()) {
+                self.change(st, place, n_("Zone of the flare"), |v| set(v, "zone", (pos - light).length() / rect.height() * 100.0));
+            }
+        }
         // The chosen element, along the axis.
         if let Some(i) = self.chosen
             && let Some(e) = flare::elements(values).get(i)
@@ -832,8 +991,36 @@ impl Flares {
             asks.push(Ask::Choose(None));
         }
         let solo = list.iter().any(|e| e.solo && e.on);
+        let mut rows: Vec<Rect> = Vec::with_capacity(list.len());
+        let mut held = None;
         for (i, e) in list.iter().enumerate() {
-            ui.push_id(("element", i), |ui| self.row(ui, (i, list.len()), e, &names[i], (&values, solo, local), &mut asks));
+            let resp = ui.push_id(("element", i), |ui| self.row(ui, (i, list.len()), e, &names[i], (&values, solo, local), &mut asks)).inner;
+            if resp.dragged() || resp.drag_stopped() {
+                held = Some((i, resp.drag_stopped()));
+            }
+            rows.push(resp.rect);
+        }
+        // One is dragged to another place of the stack.
+        if let Some((from, dropped)) = held
+            && let Some(pos) = ui.ctx().pointer_latest_pos()
+        {
+            let slot = rows.iter().filter(|r| r.center().y < pos.y).count();
+            let to = if slot > from { slot - 1 } else { slot };
+            if dropped {
+                if to != from {
+                    asks.push(Ask::Move(from, to));
+                }
+            } else {
+                let gap = ui.spacing().item_spacing.y / 2.0;
+                let y = rows.get(slot).map_or_else(|| rows[rows.len() - 1].bottom() + gap, |r| r.top() - gap);
+                ui.painter().hline(rows[from].x_range(), y, Stroke::new(2.0, theme::MARK));
+                let over = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, ui.scope_id().with("dragged element")));
+                theme::dragged_at(&over, pos + vec2(12.0, 6.0), &icons::with(icons::FLARE, &names[from]));
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                if !ui.clip_rect().y_range().contains(pos.y) {
+                    ui.scroll_to_rect(Rect::from_center_size(pos, vec2(1.0, 60.0)), None);
+                }
+            }
         }
         ui.add_space(3.0);
         theme::flow(ui, |ui| {
@@ -855,11 +1042,11 @@ impl Flares {
     }
 
     /// An element of the stack: its picture, on or off, alone or not, its name, its brightness.
-    fn row(&mut self, ui: &mut egui::Ui, (i, n): (usize, usize), e: &Element, name: &str, (all, solo, local): (&ParamValues, bool, Time), asks: &mut Vec<Ask>) {
+    fn row(&mut self, ui: &mut egui::Ui, (i, n): (usize, usize), e: &Element, name: &str, (all, solo, local): (&ParamValues, bool, Time), asks: &mut Vec<Ask>) -> egui::Response {
         let chosen = self.chosen == Some(i);
-        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
+        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click_and_drag());
         if !ui.is_rect_visible(rect) {
-            return;
+            return resp;
         }
         self.strip(ui, rect, resp.hovered(), chosen);
         let painter = ui.painter_at(rect);
@@ -910,6 +1097,7 @@ impl Flares {
             asks.push(Ask::Brightness(i, bright));
         }
         let button = child(ui, more).add(egui::Button::new(icons::OPTIONS).frame(false)).on_hover_text(tr!("What can be done with it"));
+        let mut kept = None;
         let mut menu = |ui: &mut egui::Ui| {
             let mut entry = |ui: &mut egui::Ui, on: bool, text: &str, ask: Ask| {
                 if ui.add_enabled(on, egui::Button::new(text)).clicked() {
@@ -923,6 +1111,7 @@ impl Flares {
             }
             entry(ui, n < flare::MOST, tr!("Duplicate"), Ask::Double(i));
             entry(ui, true, tr!("Copy"), Ask::Copy(i));
+            ui.menu_button(tr!("Keep this element…"), |ui| kept = self.own.name_menu(ui, name).or(kept.take())).response.on_hover_text(tr!("It joins “My elements”, in “Add element”, for your other flares"));
             entry(ui, i > 0, tr!("Move up"), Ask::Move(i, i.saturating_sub(1)));
             entry(ui, i + 1 < n, tr!("Move down"), Ask::Move(i, i + 1));
             ui.separator();
@@ -931,49 +1120,85 @@ impl Flares {
         egui::Popup::menu(&button).show(&mut menu);
         let resp = resp.on_hover_text(i18n::tr(e.kind.hint()));
         resp.context_menu(&mut menu);
+        asks.extend(kept.map(|name| Ask::Keep(i, name)));
         if resp.double_clicked() {
             self.renamed = Some((i, e.name.clone()));
         } else if resp.clicked() {
             asks.push(Ask::Choose(Some(i)));
         }
+        resp
     }
 
-    /// The kinds of elements, each with its picture.
+    /// The elements that the user kept, then every kind, each with its picture.
     fn kinds(&mut self, ui: &mut egui::Ui, asks: &mut Vec<Ask>) {
-        const WIDTH: f32 = 104.0;
-        let high = WIDTH * TILE.1 as f32 / TILE.0 as f32;
-        for (title, lens) in [(tr!("Of the light"), false), (tr!("Of the lens"), true)] {
-            ui.label(theme::note(title));
-            let kinds: Vec<Kind> = Kind::ALL.into_iter().filter(|k| k.is_lens() == lens).collect();
-            for row in kinds.chunks(4) {
+        let high = ui.ctx().content_rect().height() * 0.7;
+        egui::ScrollArea::vertical().max_height(high).show(ui, |ui| {
+            let own: Vec<(String, Element)> = self.own.presets().iter().filter_map(|p| Some((p.name.clone(), flare::elements(&p.chain.first()?.params).into_iter().next()?))).collect();
+            if !own.is_empty() {
+                ui.label(theme::note(tr!("My elements")));
+            }
+            for row in own.chunks(4) {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = theme::TILE_GAP;
-                    for &kind in row {
-                        let (rect, resp) = ui.allocate_exact_size(vec2(WIDTH, high + 20.0), Sense::click());
-                        let thumb = Rect::from_min_size(rect.min, vec2(WIDTH, high));
-                        let painter = ui.painter();
-                        self.tiles.paint(painter, thumb, kind.id(), 0, TILE, || {
-                            let mut v = rveg_core::params::defaults(OpenFlare::INFO.params);
-                            flare::set_elements(&mut v, &[Element::new(kind)]);
-                            if !kind.is_lens() {
-                                for id in ["center_x", "center_y"] {
-                                    v.insert(id.to_owned(), 0.0.into());
-                                }
+                    for (name, e) in row {
+                        let values = with_one(e.clone());
+                        let (rect, resp) = self.picture(ui, &format!("own {name}"), hash_of(&values), name, false, || values.clone());
+                        if ui.rect_contains_pointer(rect) {
+                            let at = Rect::from_min_size(rect.right_top() + vec2(-22.0, 2.0), vec2(20.0, 20.0));
+                            let forget = ui.interact(at, ui.scope_id().with(("forget", name)), Sense::click()).on_hover_text(tr!("Remove from my elements"));
+                            ui.painter().rect_filled(at, theme::ROUND, Color32::from_black_alpha(170));
+                            ui.painter().text(at.center(), Align2::CENTER_CENTER, icons::TRASH, theme::font(13.0), if forget.hovered() { theme::BRIGHT } else { theme::TEXT });
+                            if forget.clicked() {
+                                asks.push(Ask::Forget(name.clone()));
                             }
-                            v
-                        });
-                        theme::tile_outline(painter, thumb, resp.hovered(), false);
-                        let color = if resp.hovered() { theme::BRIGHT } else { theme::TEXT };
-                        painter.galley(pos2(thumb.left() + 1.0, thumb.bottom() + 2.0), theme::cut(painter, i18n::tr(kind.name()), theme::font(12.0), color, WIDTH - 2.0), color);
-                        if resp.on_hover_text(i18n::tr(kind.hint())).clicked() {
-                            asks.push(Ask::Add(kind));
+                        }
+                        if resp.on_hover_text(format!("{name}\n{}", i18n::tr(e.kind.name()))).clicked() {
+                            asks.push(Ask::Own(e.clone()));
                             ui.close();
                         }
                     }
                 });
             }
-            ui.add_space(4.0);
+            if !own.is_empty() {
+                ui.add_space(4.0);
+            }
+            for (title, lens) in [(tr!("Of the light"), false), (tr!("Of the lens"), true)] {
+                ui.label(theme::note(title));
+                let kinds: Vec<Kind> = Kind::ALL.into_iter().filter(|k| k.is_lens() == lens).collect();
+                for row in kinds.chunks(4) {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = theme::TILE_GAP;
+                        for &kind in row {
+                            let (rect, resp) = self.picture(ui, kind.id(), 0, i18n::tr(kind.name()), false, || with_one(Element::new(kind)));
+                            if kind == Kind::Picture {
+                                ui.painter().text(rect.center(), Align2::CENTER_CENTER, icons::IMAGE, theme::font(24.0), if resp.hovered() { theme::BRIGHT } else { theme::DIM });
+                            }
+                            if resp.on_hover_text(i18n::tr(kind.hint())).clicked() {
+                                asks.push(Ask::Add(kind));
+                                ui.close();
+                            }
+                        }
+                    });
+                }
+                ui.add_space(4.0);
+            }
+        });
+    }
+
+    /// A small tile: the picture of `values`, and what it is called.
+    fn picture(&mut self, ui: &mut egui::Ui, key: &str, number: u64, name: &str, chosen: bool, values: impl FnOnce() -> ParamValues) -> (Rect, egui::Response) {
+        const WIDTH: f32 = 104.0;
+        let high = WIDTH * TILE.1 as f32 / TILE.0 as f32;
+        let (rect, resp) = ui.allocate_exact_size(vec2(WIDTH, high + 20.0), Sense::click());
+        let thumb = Rect::from_min_size(rect.min, vec2(WIDTH, high));
+        if ui.is_rect_visible(rect) {
+            let painter = ui.painter();
+            self.tiles.paint(painter, thumb, key, number, TILE, values);
+            theme::tile_outline(painter, thumb, resp.hovered(), chosen);
+            let color = if resp.hovered() || chosen { theme::BRIGHT } else { theme::TEXT };
+            painter.galley(pos2(thumb.left() + 1.0, thumb.bottom() + 2.0), theme::cut(painter, name, theme::font(12.0), color, WIDTH - 2.0), color);
         }
+        (thumb, resp)
     }
 
     fn answer(&mut self, st: &mut State, place: (FxTarget, usize), ask: Ask, local: Time) {
@@ -986,6 +1211,19 @@ impl Flares {
             Ask::Copy(i) => {
                 self.copied = list.get(i).cloned();
                 st.status = tr!("Element copied: Paste adds it to another flare").to_owned();
+                return;
+            }
+            Ask::Keep(i, name) => {
+                let Some(e) = list.into_iter().nth(i) else { return };
+                let mut values = ParamValues::new();
+                flare::set_elements(&mut values, &[Element { name: name.trim().to_owned(), on: true, solo: false, ..e }]);
+                self.own.add_preset(&name, &[PluginRef::new(flare::ID, values)]);
+                st.status = tr!("“{name}” kept: it is in “Add element”, under “My elements”", name = name.trim());
+                return;
+            }
+            Ask::Forget(name) => {
+                self.own.remove_preset(&name);
+                self.tiles.forget(&format!("own {name}"));
                 return;
             }
             Ask::On(i) => {
@@ -1020,8 +1258,16 @@ impl Flares {
                 n_("Duplicate an element of the flare")
             }
             Ask::Move(from, to) => {
-                list.swap(from, to);
-                self.chosen = self.chosen.map(|c| if c == from { to } else if c == to { from } else { c });
+                let e = list.remove(from);
+                list.insert(to, e);
+                self.chosen = self.chosen.map(|c| {
+                    if c == from {
+                        to
+                    } else {
+                        // Those in between make room.
+                        c - usize::from(from < c && c <= to) + usize::from(to <= c && c < from)
+                    }
+                });
                 n_("Move an element of the flare")
             }
             Ask::Remove(i) => {
@@ -1029,9 +1275,19 @@ impl Flares {
                 self.chosen = self.chosen.filter(|c| *c != i).map(|c| if c > i { c - 1 } else { c });
                 n_("Delete an element of the flare")
             }
-            Ask::Paste | Ask::Add(_) => {
+            Ask::Paste | Ask::Add(_) | Ask::Own(_) => {
                 let e = match (ask, &self.copied) {
+                    // Which one, to begin with: without it, nothing shows.
+                    (Ask::Add(Kind::Picture), _) => match crate::picture_ui::choose() {
+                        Some(Ok(name)) => Element { values: rveg_core::params::values([("file", name.as_str().into())]), ..Element::new(Kind::Picture) },
+                        Some(Err(e)) => {
+                            st.status = tr!("This picture could not be read: {error}", error = e);
+                            return;
+                        }
+                        None => return,
+                    },
                     (Ask::Add(kind), _) => Element::new(kind),
+                    (Ask::Own(e), _) => e,
                     (_, Some(e)) => e.clone(),
                     _ => return,
                 };
@@ -1047,10 +1303,27 @@ impl Flares {
     // -----------------------------------------------------------------------------------------
     // Settings
 
+    /// Where the flare is: put by hand, on a light of the picture, or on each of them.
+    fn hold(&self, ui: &mut egui::Ui, st: &mut State, place: (FxTarget, usize)) {
+        let local = crate::color_ui::local_time(st, place.0);
+        let Some(now) = self.effect(st, place).map(|f| Hold::of(&f.params, local)) else { return };
+        let mut chosen = now;
+        let options = [
+            (Hold::Hand, tr!("Where I put it"), tr!("Its light stays where you put it, or follows its keyframes, or its object")),
+            (Hold::Light, tr!("On its light"), tr!("Put it near a lamp, a headlight, the sun: it settles on it and follows it, as long as it stays in the zone (the circle, on the picture)")),
+            (Hold::Each, tr!("On every light"), tr!("It looks for the lights of the picture by itself, and each one gets its flare. Threshold and “Stands out” say what counts as a light")),
+        ];
+        if theme::choice(ui, &mut chosen, &options) && chosen != now {
+            self.change(st, place, n_("Where the flare is"), |v| chosen.set(v, local));
+        }
+        ui.add_space(4.0);
+    }
+
     /// The settings of the chosen element, or of the whole flare.
     fn settings(&mut self, ui: &mut egui::Ui, st: &mut State, place: (FxTarget, usize)) {
         let Some(i) = self.chosen else {
             theme::section(ui, tr!("The whole flare"));
+            self.hold(ui, st, place);
             if ui.push_id("whole", |ui| crate::inspector::effect_ui(ui, st, place.0, place.1)).inner {
                 st.live(n_("Open Flare"));
             }
@@ -1067,6 +1340,160 @@ impl Flares {
             self.change(st, place, n_("Element of the flare"), |v| flare::set_elements(v, &list));
         }
     }
+}
+
+/// A flare with the element `e` alone, for its picture: the light in the middle, unless it shows
+/// something of the lens.
+fn with_one(e: Element) -> ParamValues {
+    let mut v = rveg_core::params::defaults(OpenFlare::INFO.params);
+    if !e.kind.is_lens() {
+        for id in ["center_x", "center_y"] {
+            v.insert(id.to_owned(), 0.0.into());
+        }
+    }
+    flare::set_elements(&mut v, &[Element { name: String::new(), ..e }]);
+    v
+}
+
+/// The flare that something else carries (the lens flare transition, whose own settings are
+/// `own`): which one, to change among those of the library and the user's. `true`: another one.
+pub fn carried_ui(ui: &mut egui::Ui, flares: &mut Flares, values: &mut ParamValues, own: &[rveg_core::ParamSpec]) -> bool {
+    flares.load();
+    flares.tiles.receive(ui.ctx());
+    let key = flare::carried_look(values).to_owned();
+    let name = flares.called(&key).unwrap_or_else(|| key.strip_prefix("user:").unwrap_or(tr!("Open Flare")).to_owned());
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width().min(320.0), 50.0), Sense::click());
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, theme::ROUND, if resp.hovered() { theme::HOVER } else { theme::RAISED });
+    let thumb = Rect::from_min_size(rect.min + vec2(4.0, 4.0), vec2(42.0 * TILE.0 as f32 / TILE.1 as f32, 42.0));
+    let shown = flare::carried(values);
+    flares.tiles.paint(&painter, thumb, "carried", hash_of(&shown), TILE, || shown.clone());
+    theme::tile_outline(&painter, thumb, resp.hovered(), false);
+    let left = thumb.right() + 10.0;
+    painter.text(pos2(left, rect.top() + 9.0), Align2::LEFT_TOP, tr!("Flare"), theme::font(theme::SMALL), theme::DIM);
+    let text = theme::cut(&painter, &name, theme::font(theme::BODY), theme::BRIGHT, rect.right() - left - 26.0);
+    painter.galley(pos2(left, rect.top() + 23.0), text, theme::BRIGHT);
+    painter.text(pos2(rect.right() - 13.0, rect.center().y), Align2::CENTER_CENTER, icons::CHEVRON_DOWN, theme::font(12.0), theme::TEXT);
+    let mut chosen = None;
+    let popup = egui::Popup::menu(&resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+    popup.show(|ui| {
+        // Four tiles, and the scroll bar.
+        let width = 4.0 * 104.0 + 3.0 * theme::TILE_GAP + 14.0;
+        ui.set_width(width);
+        theme::search(ui, &mut flares.sought, tr!("Search flares"), width);
+        ui.add_space(3.0);
+        let query = crate::library::folded(flares.sought.trim());
+        let high = ui.ctx().content_rect().height() * 0.6;
+        egui::ScrollArea::vertical().max_height(high).auto_shrink([false, true]).show(ui, |ui| {
+            let items = flares.items();
+            let groups = [None].into_iter().chain(Family::ALL.map(Some));
+            for family in groups {
+                let title = family.map_or(tr!("My flares"), |f| i18n::tr(f.name()));
+                let of = |i: &&Item| i.family == family && (query.is_empty() || [i.name.as_str(), title].into_iter().any(|w| crate::library::folded(w).contains(&query)));
+                let list: Vec<&Item> = items.iter().filter(of).collect();
+                if list.is_empty() {
+                    continue;
+                }
+                ui.label(theme::note(title));
+                for row in list.chunks(4) {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = theme::TILE_GAP;
+                        for item in row {
+                            let number = match &item.from {
+                                Source::Look(_) => 0,
+                                Source::Own(v) => hash_of(v),
+                            };
+                            let (_, resp) = flares.picture(ui, &item.key, number, &item.name, item.key == key, || flare::unmoved(&item.values()));
+                            if resp.on_hover_text(item.name.as_str()).clicked() {
+                                chosen = Some(item.values());
+                                ui.close();
+                            }
+                        }
+                    });
+                }
+                ui.add_space(4.0);
+            }
+        });
+    });
+    resp.on_hover_text(tr!("Which flare crosses the picture: one of the library, or one of yours (Open Flare panel, “Save this flare”)"));
+    ui.add_space(4.0);
+    let Some(new) = chosen else { return false };
+    flare::carry(values, &new, own);
+    true
+}
+
+// ---------------------------------------------------------------------------------------------
+// Files
+
+/// Whether `path` is a file of flares.
+pub fn is_flares(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION))
+}
+
+/// The flares of the file `path`, dropped on the window, join those of the user.
+pub fn bring(st: &mut State, path: &Path) {
+    let mut f = std::mem::take(&mut st.flares);
+    f.bring(st, path);
+    st.flares = f;
+    st.show_tab(Tab::Flare);
+}
+
+/// Asks where, and writes these flares and these elements in a file.
+fn give(st: &mut State, name: &str, flares: &[UserPreset], elements: &[UserPreset]) {
+    let name: String = name.chars().map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c }).collect();
+    let dialog = rfd::FileDialog::new().set_title(tr!("Export flares")).add_filter(tr!("Rustyveg flares"), &[EXTENSION]).set_file_name(format!("{name}.{EXTENSION}"));
+    let Some(path) = outside::save_file(dialog, EXTENSION) else { return };
+    let file = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    st.status = match std::fs::write(&path, shared(flares, elements)) {
+        Ok(()) => tr!("“{name}” written: whoever drops it on their window has these flares", name = file),
+        Err(e) => tr!("“{name}” could not be written: {error}", name = file, error = e),
+    };
+}
+
+/// The text of a file of flares.
+fn shared(flares: &[UserPreset], elements: &[UserPreset]) -> String {
+    let mut all = serde_json::Map::new();
+    all.insert("format".into(), "rustyveg-flares".into());
+    all.insert("version".into(), 1.into());
+    all.insert("flares".into(), shelf::list_of(flares));
+    all.insert("elements".into(), shelf::list_of(elements));
+    shelf::with_pictures(all)
+}
+
+/// The flares and the elements of a file. It comes from someone else: only flares are taken from it.
+fn read(path: &Path) -> Result<(Vec<UserPreset>, Vec<UserPreset>), String> {
+    if std::fs::metadata(path).map_err(|e| e.to_string())?.len() > MOST_BYTES {
+        return Err(tr!("the file is too large").to_owned());
+    }
+    held_by(&std::fs::read_to_string(path).map_err(|e| e.to_string())?).ok_or_else(|| tr!("it is not a file of flares").to_owned())
+}
+
+fn held_by(text: &str) -> Option<(Vec<UserPreset>, Vec<UserPreset>)> {
+    let Ok(serde_json::Value::Object(mut all)) = serde_json::from_str(text) else { return None };
+    if all.get("format")?.as_str()? != "rustyveg-flares" {
+        return None;
+    }
+    shelf::bring_pictures(&mut all);
+    let mut list = |key: &str, one: bool| -> Vec<UserPreset> {
+        let Some(serde_json::Value::Array(list)) = all.remove(key) else { return Vec::new() };
+        let mut out = shelf::presets_in(&list);
+        out.retain_mut(|p| {
+            p.chain.retain(|f| f.plugin == flare::ID);
+            p.chain.truncate(1);
+            p.name = p.name.trim().chars().filter(|c| !c.is_control()).take(80).collect();
+            for f in &mut p.chain {
+                f.enabled = true;
+                f.mask.clear();
+                f.attach.clear();
+                let mut list = flare::elements(&f.params);
+                list.truncate(if one { 1 } else { flare::MOST });
+                flare::set_elements(&mut f.params, &list);
+            }
+            !p.chain.is_empty() && !p.name.is_empty()
+        });
+        out
+    };
+    Some((list("flares", false), list("elements", true)))
 }
 
 /// The center of the lens: a small cross.
@@ -1101,6 +1528,8 @@ enum Asked {
     /// In the place of the flare there is, or as one more.
     Put { another: bool },
     Favorite,
+    /// In a file to give to someone.
+    Share,
     Delete,
 }
 
@@ -1274,7 +1703,7 @@ impl Pictures {
 
 /// Automated checks: words separated by commas. `library`, `edit`, `use=ID` (a flare of the library),
 /// `try=ID` (as if it was hovered), `pick=N` (an element, from 1; 0: the whole flare), `add=KIND`,
-/// `solo=N`, `search=WORD`.
+/// `solo=N`, `search=WORD`, `hold=hand|light|each`, `save=NAME`, `keep=N` (an element).
 pub fn automate(st: &mut State, text: &str) {
     let mut f = std::mem::take(&mut st.flares);
     f.load();
@@ -1290,6 +1719,16 @@ pub fn automate(st: &mut State, text: &str) {
             ("use", Some(item), _) => f.apply(st, &item.name, &item.values(), false),
             ("try", Some(item), _) => f.tried = Some((item, u64::MAX)),
             ("pick", _, place) => (f.at, f.chosen) = (place, n.checked_sub(1)),
+            ("hold", _, Some(place)) => {
+                let to = [("light", Hold::Light), ("each", Hold::Each)].iter().find(|h| h.0 == value).map_or(Hold::Hand, |h| h.1);
+                f.change(st, place, n_("Where the flare is"), |v| to.set(v, Time::ZERO));
+            }
+            ("save", _, Some(place)) => f.keep(st, place, &value.replace('_', " ")),
+            ("keep", _, Some(place)) => {
+                let i = n.saturating_sub(1);
+                let name = f.effect(st, place).and_then(|x| flare::names(&flare::elements(&x.params)).get(i).cloned());
+                name.into_iter().for_each(|name| f.answer(st, place, Ask::Keep(i, name), Time::ZERO));
+            }
             ("solo", _, Some(place)) => f.answer(st, place, Ask::Solo(n.saturating_sub(1)), Time::ZERO),
             ("add", _, Some(place)) => {
                 f.at = Some(place);
@@ -1392,6 +1831,97 @@ mod tests {
             st.doc.undo();
         });
         assert_eq!(list(&st), first);
+    }
+
+    #[test]
+    fn an_element_dragged_goes_where_it_is_dropped() {
+        let (mut st, id) = demo();
+        use_look(&mut st, "flare.golden_hour", false);
+        let list = |st: &State| flare::elements(&flares(st, id)[0]);
+        let first = list(&st);
+        ask(&mut st, Ask::Choose(Some(2)));
+        ask(&mut st, Ask::Move(0, 3));
+        let mut moved = first.clone();
+        moved[..4].rotate_left(1);
+        assert_eq!((list(&st), st.flares.chosen), (moved, Some(1)));
+        ask(&mut st, Ask::Move(3, 0));
+        assert_eq!((list(&st), st.flares.chosen), (first.clone(), Some(2)));
+        ask(&mut st, Ask::Move(2, 0));
+        assert_eq!((list(&st)[0].clone(), st.flares.chosen), (first[2].clone(), Some(0)));
+    }
+
+    #[test]
+    fn an_element_kept_is_there_for_other_flares() {
+        let (mut st, id) = demo();
+        use_look(&mut st, "flare.golden_hour", false);
+        ask(&mut st, Ask::Brightness(1, 33.0));
+        ask(&mut st, Ask::Solo(1));
+        let mine = flare::elements(&flares(&st, id)[0])[1].clone();
+        let steps = st.doc.history.labels().count();
+        ask(&mut st, Ask::Keep(1, " Mine ".to_owned()));
+        assert_eq!(st.doc.history.labels().count(), steps);
+        use_look(&mut st, "flare.electric", false);
+        let kept = flare::elements(&st.flares.own.presets()[0].chain[0].params);
+        assert_eq!(kept, [Element { name: "Mine".to_owned(), solo: false, ..mine }]);
+        ask(&mut st, Ask::Own(kept[0].clone()));
+        assert_eq!(flare::elements(&flares(&st, id)[0]).last(), Some(&kept[0]));
+        ask(&mut st, Ask::Forget("Mine".to_owned()));
+        assert!(st.flares.own.presets().is_empty());
+    }
+
+    #[test]
+    fn flares_given_in_a_file_are_the_same_for_someone_else() {
+        let picture = rveg_core::pictures::keep(rveg_video::png::encode_rgb8(2, 1, &[255, 0, 0, 0, 9, 255]));
+        let element = |name: &str, light: f32| {
+            let mut v = ParamValues::new();
+            let e = Element { name: name.to_owned(), values: rveg_core::params::values([("file", picture.as_str().into()), ("brightness", light.into())]), ..Element::new(Kind::Picture) };
+            flare::set_elements(&mut v, &[e]);
+            [PluginRef::new(flare::ID, v)]
+        };
+        let mut mine = Flares::default();
+        for (name, look) in [("Sunset", "flare.golden_hour"), ("Storm", "flare.electric")] {
+            let mut values = LOOKS.iter().find(|l| l.id == look).unwrap().values();
+            flare::set_look(&mut values, &format!("user:{name}"));
+            mine.shelf.add_preset(name, &[PluginRef::new(flare::ID, values)]);
+        }
+        mine.own.add_preset("Logo", &element("Logo", 80.0));
+        let text = shared(mine.shelf.presets(), mine.own.presets());
+        assert!(text.contains(&picture) && text.contains("\"pictures\""));
+        assert_eq!(held_by(&text), Some((mine.shelf.presets().to_vec(), mine.own.presets().to_vec())));
+        // Someone who has another "Storm", and the same "Sunset".
+        let path = std::env::temp_dir().join(format!("rustyveg-flares-{}.{EXTENSION}", std::process::id()));
+        std::fs::write(&path, &text).unwrap();
+        let (mut st, _) = demo();
+        let mut theirs = Flares::default();
+        theirs.shelf.add_preset("Storm", &[PluginRef::new(flare::ID, LOOKS[3].values())]);
+        theirs.shelf.add_preset("Sunset", &mine.shelf.presets()[0].chain);
+        theirs.bring(&mut st, &path);
+        let names = |f: &Flares| f.shelf.presets().iter().map(|p| p.name.clone()).collect::<Vec<_>>();
+        assert_eq!((names(&theirs), theirs.own.presets().len()), (vec!["Storm".to_owned(), "Sunset".to_owned(), "Storm 2".to_owned()], 1));
+        assert_eq!(flare::look(&theirs.shelf.presets()[2].chain[0].params), Some("user:Storm 2"));
+        // The same file again brings nothing.
+        theirs.bring(&mut st, &path);
+        assert_eq!((names(&theirs).len(), theirs.own.presets().len()), (3, 1));
+        std::fs::remove_file(&path).unwrap();
+        // What is not a flare is left out.
+        assert_eq!(held_by("{}"), None);
+        let odd = r#"{"format": "rustyveg-flares", "flares": [{"name": "x", "effects": [{"plugin": "rveg.invert", "params": {}}]}, 3], "elements": "?"}"#;
+        assert_eq!(held_by(odd), Some((Vec::new(), Vec::new())));
+    }
+
+    #[test]
+    fn on_every_light_and_back_leaves_what_was_set_by_hand() {
+        let first = LOOKS[0].values();
+        let get = |v: &ParamValues, id: &str| Params::new(OpenFlare::INFO.params, v).float(id, Time::ZERO);
+        let mut v = first.clone();
+        Hold::Each.set(&mut v, Time::ZERO);
+        assert_eq!((Hold::of(&v, Time::ZERO), get(&v, "zone"), get(&v, "threshold")), (Hold::Each, 150.0, 85.0));
+        v.insert("threshold".to_owned(), 90.0.into());
+        Hold::Light.set(&mut v, Time::ZERO);
+        assert_eq!((Hold::of(&v, Time::ZERO), get(&v, "zone"), get(&v, "threshold")), (Hold::Light, 20.0, 90.0));
+        Hold::Hand.set(&mut v, Time::ZERO);
+        v.insert("threshold".to_owned(), first["threshold"].clone());
+        assert_eq!(v, first);
     }
 
     #[test]

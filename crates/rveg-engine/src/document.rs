@@ -20,12 +20,12 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
-use rveg_core::Time;
 use rveg_core::i18n::n_;
-use rveg_core::tr;
+use rveg_core::{Time, pictures, tr};
 
 use crate::model::{Id, Project};
 
@@ -64,6 +64,9 @@ struct FileOut<'a> {
     project: &'a Project,
     #[serde(skip_serializing_if = "View::is_default")]
     view: &'a View,
+    /// The pictures of the user that settings hold ([`rveg_core::pictures`]).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pictures: BTreeMap<String, String>,
 }
 
 /// What an autosave says of itself. It is a project file like any other, which opens as such.
@@ -116,6 +119,8 @@ struct FileIn {
     project: Project,
     #[serde(default)]
     view: View,
+    #[serde(default)]
+    pictures: BTreeMap<String, String>,
 }
 
 /// Project → file text.
@@ -129,8 +134,11 @@ pub fn to_json_with_view(project: &Project, view: &View) -> String {
 }
 
 fn file_text(project: &Project, view: &View, autosave: Option<&Autosave>) -> String {
-    let out = FileOut { format: FORMAT, version: VERSION, generator: format!("Rustyveg {}", env!("CARGO_PKG_VERSION")), autosave, project, view };
-    serde_json::to_string_pretty(&out).expect("a project is always serializable")
+    let mut out = FileOut { format: FORMAT, version: VERSION, generator: format!("Rustyveg {}", env!("CARGO_PKG_VERSION")), autosave, project, view, pictures: BTreeMap::new() };
+    let write = |out: &FileOut| serde_json::to_string_pretty(out).expect("a project is always serializable");
+    let text = write(&out);
+    out.pictures = pictures::used(&text);
+    if out.pictures.is_empty() { text } else { write(&out) }
 }
 
 /// File text → project.
@@ -160,6 +168,7 @@ fn read(text: &str) -> Result<(Project, View, usize), String> {
     let mut all: serde_json::Value = serde_json::from_str(text).map_err(damaged)?;
     let tamed = crate::repair::tame(&mut all);
     let file: FileIn = serde_json::from_value(all).map_err(damaged)?;
+    pictures::bring(&file.pictures);
     let mut project = file.project;
     let mut view = file.view;
     // An empty or reversed region is useless.
@@ -252,6 +261,8 @@ struct HistoryFile {
     undo: Vec<StepFile>,
     /// From nearest to farthest, same principle.
     redo: Vec<StepFile>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pictures: BTreeMap<String, String>,
 }
 
 fn json(p: &Project) -> String {
@@ -411,6 +422,7 @@ impl History {
     pub fn to_file(&self, current: &Project) -> String {
         // Three hundred states of a long project are a gigabyte of text: several threads, each
         // with two states at a time.
+        let held = Mutex::new(BTreeMap::new());
         let chain = |stack: &[(String, Project)]| -> Vec<StepFile> {
             let all: Vec<&(String, Project)> = stack.iter().rev().collect();
             let part = all.len().div_ceil(hands()).max(1);
@@ -418,11 +430,16 @@ impl History {
                 let parts: Vec<_> = (0..all.len())
                     .step_by(part)
                     .map(|from| {
-                        let all = &all;
+                        let (all, held) = (&all, &held);
                         s.spawn(move || {
                             let mut before = json(if from == 0 { current } else { &all[from - 1].1 });
                             let steps = all[from..].iter().take(part).map(|(label, p)| {
                                 let text = json(p);
+                                // A picture taken away since is still that of these states.
+                                let used = pictures::used(&text);
+                                if !used.is_empty() {
+                                    held.lock().unwrap_or_else(PoisonError::into_inner).extend(used);
+                                }
                                 let step = StepFile::Pieces { label: label.clone(), size: text.len(), pieces: pieces(&before, &text) };
                                 before = text;
                                 step
@@ -434,7 +451,8 @@ impl History {
                 parts.into_iter().flat_map(|t| t.join().expect("a state of the history")).collect()
             })
         };
-        let file = HistoryFile { format: HISTORY_FORMAT.into(), version: VERSION, project: current.clone(), undo: chain(&self.undo), redo: chain(&self.redo) };
+        let file = HistoryFile { format: HISTORY_FORMAT.into(), version: VERSION, project: current.clone(), undo: chain(&self.undo), redo: chain(&self.redo), pictures: BTreeMap::new() };
+        let file = HistoryFile { pictures: held.into_inner().unwrap_or_else(PoisonError::into_inner), ..file };
         serde_json::to_string(&file).expect("a history is always serializable")
     }
 
@@ -444,6 +462,7 @@ impl History {
         if file.format != HISTORY_FORMAT || file.version > VERSION || file.project != *current {
             return None;
         }
+        pictures::bring(&file.pictures);
         let unchain = |steps: &[StepFile]| -> Option<Vec<(String, Project)>> {
             let mut before = match steps.first() {
                 Some(StepFile::Lines { .. }) => serde_json::to_string_pretty(current).ok()?,
@@ -718,6 +737,38 @@ mod tests {
         );
         p.video_tracks.push(t);
         p
+    }
+
+    #[test]
+    fn the_pictures_of_the_user_go_with_the_project() {
+        let dir = std::env::temp_dir().join(format!("rustyveg-pictures-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("p.rveg");
+        let mut d = Document::new(crate::demo::build());
+        let (first, second) = (pictures::keep(b"one picture".to_vec()), pictures::keep(b"another".to_vec()));
+        for name in [&first, &second] {
+            let name = name.clone();
+            d.edit("Picture", |p| {
+                let mut fx = rveg_core::PluginRef::new("rveg.open_flare", Default::default());
+                fx.params.insert("e01.picture.file".into(), name.as_str().into());
+                p.video_output_fx = vec![fx];
+            });
+        }
+        d.save_as(&path).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        let held: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let names: Vec<&String> = held["pictures"].as_object().unwrap().keys().collect();
+        // The one it shows, and in its history the one it showed before.
+        assert_eq!(names, [&second]);
+        let past: serde_json::Value = serde_json::from_str(&fs::read_to_string(history_path(&path)).unwrap()).unwrap();
+        assert!(past["pictures"].as_object().unwrap().contains_key(&first));
+        let mut back = Document::open(&path).unwrap();
+        assert_eq!((&back.project, back.damage), (&d.project, None));
+        assert!(back.undo().is_some());
+        // Without any, nothing more in the file.
+        back.edit("None", |p| p.video_output_fx.clear());
+        assert!(!to_json(&back.project).contains("pictures"));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -158,7 +158,9 @@ impl Library {
         if !self.persist {
             return;
         }
-        let Some(json) = std::fs::read_to_string(saved_path()).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { return };
+        let Some(mut json) = std::fs::read_to_string(saved_path()).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { return };
+        // Those that the flares of its presets lay.
+        json.as_object_mut().into_iter().for_each(crate::shelf::bring_pictures);
         if let Some(list) = json["favorites"].as_array() {
             self.favorites = list.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect();
         }
@@ -180,11 +182,12 @@ impl Library {
         let presets: Vec<serde_json::Value> = self.presets.iter().map(|p| serde_json::json!({ "name": p.name, "transition": p.transition })).collect();
         let preview = if self.on_cut { "cut" } else { "samples" };
         let json = serde_json::json!({ "favorites": self.favorites, "presets": presets, "default": self.default, "length": self.seconds, "preview": preview });
+        let serde_json::Value::Object(json) = json else { return };
         let path = saved_path();
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        let _ = std::fs::write(path, serde_json::to_string_pretty(&json).unwrap_or_default());
+        let _ = std::fs::write(path, crate::shelf::with_pictures(json));
     }
 
     /// Automated checks: the thumbnails play on the cut at the cursor.

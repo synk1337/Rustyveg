@@ -1521,6 +1521,10 @@ impl App {
         for path in templates {
             crate::templates_ui::add(&mut self.st, path);
         }
+        let (flares, paths): (Vec<PathBuf>, Vec<PathBuf>) = paths.into_iter().partition(|p| crate::flare_ui::is_flares(p));
+        for path in flares {
+            crate::flare_ui::bring(&mut self.st, &path);
+        }
         if let Some(project) = paths.iter().find(|p| file_drop::is_project(p)) {
             self.request(Pending::Open(Some(project.clone())), ctx);
             return;

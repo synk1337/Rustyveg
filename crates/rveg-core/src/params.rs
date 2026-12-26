@@ -26,6 +26,8 @@ pub enum ParamKind {
     Text { default: &'static str },
     /// The name of a font family, stored as a text (the fonts of the computer are offered).
     Font { default: &'static str },
+    /// A picture of the user, stored as a text: its name in [`crate::pictures`]; empty, none.
+    Picture,
 }
 
 /// Declaration of a parameter.
@@ -68,6 +70,10 @@ impl ParamSpec {
         ParamSpec { id, label, unit: "", kind: ParamKind::Font { default } }
     }
 
+    pub const fn picture(id: &'static str, label: &'static str) -> Self {
+        ParamSpec { id, label, unit: "", kind: ParamKind::Picture }
+    }
+
     /// Default value, in the form stored in a project.
     pub fn default_value(&self) -> ParamValue {
         match &self.kind {
@@ -76,6 +82,7 @@ impl ParamSpec {
             ParamKind::Color { default } => ParamValue::Color(*default),
             ParamKind::Choice { default, .. } => ParamValue::Choice(*default),
             ParamKind::Text { default } | ParamKind::Font { default } => ParamValue::Text((*default).to_owned()),
+            ParamKind::Picture => ParamValue::Text(String::new()),
         }
     }
 }
@@ -223,6 +230,7 @@ impl<'a> Params<'a> {
         match (self.values.get(id), &self.spec(id).kind) {
             (Some(ParamValue::Text(s)), _) => s,
             (_, ParamKind::Text { default } | ParamKind::Font { default }) => default,
+            (_, ParamKind::Picture) => "",
             _ => panic!("“{id}” is not a text"),
         }
     }
