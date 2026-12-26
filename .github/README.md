@@ -131,6 +131,7 @@ behind what hides them, and use your own pictures.
 - **Vertical version**: a 16:9 project becomes 9:16, 4:5 or 1:1, and the frame follows whoever is filmed. Six
   layouts, with the player's camera above, below or over the game. The wide one stays as it is.
 - While you trim, the preview shows the very frame you are cutting on.
+- The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
 - Any panel can leave the editor for a window of its own, and fill another screen.
 - Optical flow for smooth slow motion, and sources up to 1000 frames per second.
 

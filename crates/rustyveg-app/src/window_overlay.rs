@@ -546,7 +546,7 @@ pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Windo
         }
     }
     let mut step: Option<&'static str> = None;
-    if resp.drag_started() {
+    if resp.drag_started_by(egui::PointerButton::Primary) {
         let origin = ui.input(|i| i.pointer.press_origin());
         grab = origin.and_then(|q| hit(q, windows).or_else(|| free.and(sel).map(|i| (i, Grab::Around(q)))));
         if let Some((i, Grab::Point(k))) = &mut grab {
@@ -591,7 +591,7 @@ pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Windo
     if elsewhere && !egui::Popup::is_any_open(ui.ctx()) {
         points.chosen.clear();
     }
-    if resp.dragged()
+    if resp.dragged_by(egui::PointerButton::Primary)
         && let (Some((i, g)), Some(q)) = (grab, resp.interact_pointer_pos())
     {
         ui.ctx().set_cursor_icon(if g == Grab::Size { egui::CursorIcon::ResizeNwSe } else { egui::CursorIcon::Grabbing });

@@ -212,6 +212,14 @@ is caught by its distance to the mouse (`line_distance`), not by its height at t
 ramp is as easy to click as a flat one. The envelopes of the tracks and the volume line of the clips
 offer their curves the same way.
 
+**The preview is looked at from closer** (`close_view`, shared with the Pan/Crop window). The wheel
+zooms around the mouse, the middle button held moves the view, a button in the corner shows the whole
+picture again; the wheel stops there on its way, and goes farther, to reach what is outside the frame,
+when it is turned again. Masks, titles, crosses and targets are set on it as on the whole picture: only
+the rectangle they are given changes. The preview keeps its quality: when it has fewer pixels than the
+screen shows, the frame at the cursor is rendered again with more by a second one (`preview::Finer`),
+once everything is at rest. Neither playback nor the RAM preview pays for it.
+
 **What is trimmed is seen** (`edge_view` module). While an edge is dragged, the preview shows the frame
 of that edge, not the one under the playhead, which stays where it is: the first frame of the clip, or
 its last one. When two pictures change they are side by side: both sides of a cut that rolls or of a

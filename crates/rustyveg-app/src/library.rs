@@ -758,13 +758,13 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
     let resp = ui
         .interact(Rect::from_center_size(at, vec2(26.0, 26.0)), ui.scope_id().with(("transition center", carrier)), Sense::click_and_drag())
         .on_hover_text(tr!("Center of “{name}”: drag it. Double-click: back to the middle", name = tr(info.name)));
-    let hot = resp.hovered() || resp.dragged();
+    let hot = resp.hovered() || resp.dragged_by(egui::PointerButton::Primary);
     if hot {
-        ui.ctx().set_cursor_icon(if resp.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
+        ui.ctx().set_cursor_icon(if resp.dragged_by(egui::PointerButton::Primary) { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
     }
     let moved = if resp.double_clicked() {
         Some((0.0, 0.0))
-    } else if resp.dragged() {
+    } else if resp.dragged_by(egui::PointerButton::Primary) {
         resp.interact_pointer_pos().map(|p| ((((p.x - img.left()) / img.width() - 0.5) * 100.0).clamp(-50.0, 50.0), (((p.y - img.top()) / img.height() - 0.5) * 100.0).clamp(-50.0, 50.0)))
     } else {
         None

@@ -2245,7 +2245,7 @@ msgstr "クリック：「{name}」のフレアと入れ替え"
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "クリック：カーソル · ドラッグ：キーフレームを選択（Ctrl：追加） · ダブルクリック：キーフレーム · 右クリック：オプション · ホイール：ズーム（Shift：スクロール）"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/close_view.rs
 msgid "Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view."
 msgstr "クリック：画像全体に戻る。マウスホイール：近づく、遠ざかる。中ボタンを押したまま：表示を移動。"
 
@@ -7665,6 +7665,10 @@ msgstr "モーションブラーは「最高画質」と書き出し時にのみ
 msgid "Mouse"
 msgstr "マウス"
 
+#: crates/rustyveg-app/src/masks.rs
+msgid "Mouse wheel: closer or farther"
+msgstr "マウスホイール：近づく、遠ざかる"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Mouse wheel: zoom   ·   Ctrl, or over the track headers: up and down   ·   Shift: sideways   ·   middle button held: moves the view;"
 msgstr "マウスホイール：ズーム   ·   Ctrl、またはトラックヘッダー上：上下   ·   Shift：左右   ·   中ボタンを押したまま：表示を移動。"
@@ -9050,8 +9054,8 @@ msgid "Pan/Crop copied: right-click other clips to paste it"
 msgstr "パン/クロップをコピーしました。ほかのクリップを右クリックして貼り付けます"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame"
-msgstr "パン/クロップパネル：マウスホイール：表示をズーム   ·   中ボタンを押したまま：表示を移動   ·   Ctrl＋ホイール：フレームの大きさ"
+msgid "Pan/Crop panel: Ctrl + wheel: size of the frame"
+msgstr "パン/クロップパネル：Ctrl＋ホイール：フレームの大きさ"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop pasted on {n} clip"
@@ -9587,6 +9591,10 @@ msgstr "プレビュー"
 #: crates/rustyveg-app/src/app.rs
 msgid "Preview (½)"
 msgstr "プレビュー（½）"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Preview and Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it;"
+msgstr "プレビューとパン/クロップパネル：マウスホイール：表示をズーム   ·   中ボタンを押したまま：表示を移動。"
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Preview of the blend mode “{name}” · click it to apply it"
@@ -14489,7 +14497,7 @@ msgstr "動画、画像、音（Ctrl+I）。ファイルやフォルダーをウ
 msgid "View"
 msgstr "表示"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/close_view.rs
 msgid "View {value}%"
 msgstr "表示 {value}%"
 

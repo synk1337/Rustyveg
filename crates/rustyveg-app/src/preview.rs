@@ -487,6 +487,8 @@ pub struct Preview {
     cache: BTreeMap<i64, (Picture, bool)>,
     /// How many are kept at most: they weigh what the project and the quality make them.
     most: usize,
+    /// Its part of the memory for them: one out of so many.
+    part: usize,
     /// Frame at the cursor made from copies, and since when.
     resting: Option<(u64, i64, Instant)>,
     /// What the preview shows, and whether it is the project itself.
@@ -527,7 +529,7 @@ impl Preview {
                 std::thread::Builder::new().name(format!("preview-{i}")).spawn(move || worker(&shared, &tx, &ctx, &gpu)).expect("render thread")
             })
             .collect();
-        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, resting: None, content: None, ram: None, still: (0, Instant::now()), late: None, chased: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, part: 1, resting: None, content: None, ram: None, still: (0, Instant::now()), late: None, chased: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
     }
 
     /// Sets the content to render; `revision` changes with every change to the project. `own`: it is
@@ -542,7 +544,7 @@ impl Preview {
         let (project, rt) = project();
         let s = &project.settings;
         let pixels = (s.width as f64 * s.height as f64 * (quality.scale as f64).powi(2)) as usize;
-        self.most = most_ready(rooms().0, pixels, s.hdr.is_some());
+        self.most = most_ready(rooms().0 / self.part, pixels, s.hdr.is_some());
         // Frames of another rate are not at the same times.
         self.ram.take_if(|r| r.rate != s.frame_rate);
         let content = Arc::new(Snapshot { project, rt, quality, pixels, generation: self.generation });
@@ -581,6 +583,12 @@ impl Preview {
         jobs.snapshot = None;
         jobs.wanted.clear();
         jobs.in_flight.clear();
+    }
+
+    /// What it renders, and of which revision.
+    fn content(&self) -> Option<(u64, Quality, &Arc<Project>, &Arc<Runtime>)> {
+        let ((revision, quality), (snap, _)) = (self.key?, self.content.as_ref()?);
+        Some((revision, quality, &snap.project, &snap.rt))
     }
 
     /// Recomputes the frames (same content: those on screen stay until the new ones).
@@ -790,6 +798,70 @@ impl Preview {
     }
 }
 
+/// The frame at the cursor, rendered with more pixels while the preview is looked at from closer
+/// than they allow ([`crate::close_view`]). The preview itself keeps its quality, and its RAM
+/// preview; this one works once everything is at rest.
+#[derive(Default)]
+pub struct Finer {
+    preview: Option<Preview>,
+    /// The revision, the quality and the frame, and since when they are the same.
+    at: Option<((u64, Quality, i64), Instant)>,
+}
+
+/// The quality `q`, with enough pixels for a frame `wide` times as wide on screen as in the project.
+fn closer(q: Quality, wide: f32) -> Option<Quality> {
+    let scale = if wide <= 0.51 { 0.5 } else { 1.0 };
+    (scale > q.scale).then_some(Quality { scale, ..q })
+}
+
+impl Finer {
+    /// Renders `frame` of what `of` shows, once it is at rest; `wide`: how wide it is on screen, in
+    /// project widths, when it is looked at from closer.
+    pub fn follow(&mut self, ctx: &egui::Context, gpu: &gpu::Shared, of: &Preview, frame: i64, wide: Option<f32>) {
+        let wanted = wide.and_then(|w| of.content().and_then(|(revision, q, project, rt)| Some((revision, closer(q, w)?, project, rt))));
+        let Some((revision, quality, project, rt)) = wanted else {
+            self.at = None;
+            if let Some(p) = &mut self.preview {
+                p.clear();
+            }
+            return;
+        };
+        let at = (revision, quality, frame);
+        let since = match self.at {
+            Some((was, since)) if was == at => since,
+            _ => self.at.insert((at, Instant::now())).1,
+        };
+        let left = REST.saturating_sub(since.elapsed());
+        if !left.is_zero() {
+            ctx.request_repaint_after(left);
+            return;
+        }
+        let preview = self.preview.get_or_insert_with(|| {
+            // Beside the preview, it keeps fewer frames.
+            let mut p = Preview::new(ctx, gpu.clone());
+            p.part = 8;
+            p
+        });
+        preview.set_content(revision, quality, false, || (project.clone(), rt.clone()));
+        preview.request(ctx, &[frame], Use::Still);
+    }
+
+    /// The one to show in place of `of` at `frame`, once it is ready.
+    pub fn over(&mut self, of: &Preview, frame: i64) -> Option<&mut Preview> {
+        let ((revision, quality, _), _) = self.at?;
+        let (r, q, ..) = of.content()?;
+        let same = (revision, quality) == (r, Quality { scale: quality.scale, ..q });
+        self.preview.as_mut().filter(|p| same && p.key == Some((revision, quality)) && p.is_ready(frame))
+    }
+
+    /// Recomputes the frame.
+    pub fn invalidate(&mut self) {
+        if let Some(p) = &mut self.preview {
+            p.invalidate();
+        }
+    }
+}
+
 impl Drop for Preview {
     fn drop(&mut self) {
         self.shared.jobs.lock().expect("render queue").quit = true;
@@ -858,6 +930,46 @@ mod tests {
     /// A 10 × 10 frame: 400 bytes.
     fn picture() -> Picture {
         (egui::ColorImage::filled([10, 10], egui::Color32::WHITE), None)
+    }
+
+    #[test]
+    fn looked_at_from_close_the_frame_gets_its_pixels_once_at_rest() {
+        let draft = Quality::preview(0.25);
+        assert_eq!([0.2, 0.5, 0.8, 3.0].map(|w| closer(draft, w).map(|q| q.scale)), [Some(0.5), Some(0.5), Some(1.0), Some(1.0)]);
+        assert_eq!(closer(Quality::preview(1.0), 3.0), None);
+
+        let ctx = egui::Context::default();
+        let gpu = gpu::Shared::default();
+        let mut project = rveg_engine::demo::build();
+        (project.settings.width, project.settings.height) = (320, 180);
+        let (project, rt) = (Arc::new(project), Arc::new(Runtime::for_project(&rveg_engine::demo::build())));
+        let mut shown = Preview::new(&ctx, gpu.clone());
+        let mut finer = Finer::default();
+        let width = |p: Option<&mut Preview>| p.and_then(|p| p.texture(&ctx, 60).map(|t| t.resolution()[0]));
+        // Follows it until it is there.
+        let wait = |finer: &mut Finer, shown: &Preview| {
+            let start = Instant::now();
+            while finer.over(shown, 60).is_none() {
+                assert!(start.elapsed() < Duration::from_secs(60), "too long");
+                finer.follow(&ctx, &gpu, shown, 60, Some(2.0));
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            start.elapsed()
+        };
+        shown.set_content(1, draft, true, || (project.clone(), rt.clone()));
+        assert!(wait(&mut finer, &shown) >= REST);
+        assert_eq!(width(finer.over(&shown, 60)), Some(320));
+        // Another frame, a change, a comparison: not the one to show any more.
+        assert!(finer.over(&shown, 61).is_none());
+        shown.set_content(2, draft, true, || (project.clone(), rt.clone()));
+        assert!(finer.over(&shown, 60).is_none());
+        wait(&mut finer, &shown);
+        shown.set_content(2, Quality { compare: Some(0.5), ..draft }, true, || (project.clone(), rt.clone()));
+        assert!(finer.over(&shown, 60).is_none());
+        wait(&mut finer, &shown);
+        // The whole picture again: nothing is kept.
+        finer.follow(&ctx, &gpu, &shown, 60, None);
+        assert!(finer.over(&shown, 60).is_none());
     }
 
     #[test]

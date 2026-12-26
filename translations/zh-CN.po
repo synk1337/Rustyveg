@@ -2254,7 +2254,7 @@ msgstr "单击：替换“{name}”的光晕"
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "单击：光标 · 拖动：选择关键帧（Ctrl：添加） · 双击：关键帧 · 右键：选项 · 滚轮：缩放（Shift：滚动）"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/close_view.rs
 msgid "Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view."
 msgstr "点击：重新显示整幅画面。鼠标滚轮：拉近或拉远。按住中键：移动视图。"
 
@@ -7674,6 +7674,10 @@ msgstr "运动模糊仅在“最佳”质量和导出中显示。"
 msgid "Mouse"
 msgstr "鼠标"
 
+#: crates/rustyveg-app/src/masks.rs
+msgid "Mouse wheel: closer or farther"
+msgstr "鼠标滚轮：拉近或拉远"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Mouse wheel: zoom   ·   Ctrl, or over the track headers: up and down   ·   Shift: sideways   ·   middle button held: moves the view;"
 msgstr "鼠标滚轮：缩放   ·   Ctrl，或在轨道头上：上下   ·   Shift：左右   ·   按住中键：移动视图；"
@@ -9059,8 +9063,8 @@ msgid "Pan/Crop copied: right-click other clips to paste it"
 msgstr "已复制平移/裁剪：右键单击其他剪辑即可粘贴"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame"
-msgstr "平移/裁剪面板：鼠标滚轮：缩放视图   ·   按住中键：移动视图   ·   Ctrl + 滚轮：取景框大小"
+msgid "Pan/Crop panel: Ctrl + wheel: size of the frame"
+msgstr "平移/裁剪面板：Ctrl + 滚轮：取景框大小"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop pasted on {n} clip"
@@ -9596,6 +9600,10 @@ msgstr "预览"
 #: crates/rustyveg-app/src/app.rs
 msgid "Preview (½)"
 msgstr "预览（½）"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Preview and Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it;"
+msgstr "预览和平移/裁剪面板：鼠标滚轮：缩放视图   ·   按住中键：移动视图；"
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Preview of the blend mode “{name}” · click it to apply it"
@@ -14498,7 +14506,7 @@ msgstr "视频、图片、声音（Ctrl+I）；也可以将文件和文件夹拖
 msgid "View"
 msgstr "视图"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/close_view.rs
 msgid "View {value}%"
 msgstr "视图 {value}%"
 

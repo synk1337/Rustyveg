@@ -459,11 +459,11 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) -> bool
             both(&painter, line);
         }
     }
-    hint(&painter, pos2(img.center().x, img.bottom().min(area.bottom()) - 12.0), help(d.tool), area.width() - 24.0);
+    hint(&painter, img.intersect(area), &format!("{}   ·   {}", help(d.tool), tr!("Mouse wheel: closer or farther")), area.width() - 24.0);
     if done {
         // Within two points on screen of what the hand drew.
         let height = (map.screen([0.0, 1.0]) - map.screen([0.0, 0.0])).length().max(1.0);
-        finish(st, (2.0 / height).clamp(0.0015, 0.02));
+        finish(st, (2.0 / height).clamp(0.0002, 0.02));
         ui.ctx().request_repaint();
     }
     true
@@ -506,8 +506,9 @@ fn draw_pen(painter: &egui::Painter, map: &Map, points: &[PathPoint], mouse: Opt
     }
 }
 
-/// A few words at the bottom of the preview, on several lines if needed.
-pub(crate) fn hint(painter: &egui::Painter, bottom: Pos2, text: &str, width: f32) {
+/// A few words at the bottom of what is `seen` of the preview, on several lines if needed.
+pub(crate) fn hint(painter: &egui::Painter, seen: Rect, text: &str, width: f32) {
+    let bottom = seen.center_bottom() - vec2(0.0, 12.0);
     let mut job = egui::text::LayoutJob::simple(text.to_owned(), theme::font(theme::SMALL), theme::BRIGHT, width);
     job.halign = egui::Align::Center;
     let galley = painter.layout_job(job);

@@ -612,7 +612,7 @@ pub fn pick_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect, te
     }
     let resp = ui.interact(area, ui.scope_id().with("object to follow"), Sense::click());
     let painter = ui.painter_at(area);
-    crate::masks::hint(&painter, pos2(img.center().x, img.bottom().min(area.bottom()) - 12.0), asked(), area.width() - 24.0);
+    crate::masks::hint(&painter, img.intersect(area), asked(), area.width() - 24.0);
     if let Some(q) = resp.hover_pos().filter(|q| img.contains(*q)) {
         ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
         loupe(&painter, tex, img, area, q);
@@ -878,7 +878,7 @@ pub fn overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect, tex: Op
     if let Some(job) = &st.crosses.job {
         let share = job.done() as f32 / job.total().max(1) as f32;
         let text = tr!("Following the object: {share}% · Esc: stop", share = format!("{:.0}", 100.0 * share));
-        crate::masks::hint(&painter, pos2(img.center().x, img.bottom().min(area.bottom()) - 12.0), &text, area.width() - 24.0);
+        crate::masks::hint(&painter, img.intersect(area), &text, area.width() - 24.0);
     }
     if shown.is_empty() {
         st.crosses.held = None;
@@ -946,10 +946,10 @@ fn one(ui: &mut egui::Ui, st: &mut State, (e, id): (&VideoEvent, Id), map: &Map,
         let text = if seen { tr!("{name}: drag it back onto the object where it drifted, and only that stretch is followed again. Alt: what is under it. Right-click: more", name = name) } else { tr!("{name}: the object is out of sight here. Drag it onto the object if it is there", name = name) };
         hot |= resp.hovered();
         menu_of(&resp, st, e.media, id);
-        if resp.drag_started() {
+        if resp.drag_started_by(egui::PointerButton::Primary) {
             st.crosses.held = Some((e.media, id, [own.x, own.y]));
         }
-        if resp.dragged()
+        if resp.dragged_by(egui::PointerButton::Primary)
             && let (Some(q), Some(h)) = (ui.input(|i| i.pointer.interact_pos()), &mut st.crosses.held)
         {
             // Slowly with Shift.

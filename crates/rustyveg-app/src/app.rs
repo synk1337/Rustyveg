@@ -16,6 +16,7 @@ use rveg_engine::{Document, Id, Project, Quality, Runtime, document};
 use eframe::egui::{self, Color32, Key, Modifiers};
 
 use crate::autosave::{self, Autosaves};
+use crate::close_view::{CloseView, Stage};
 use crate::color_ui::{self, ColorPanel, Pick};
 use crate::dock::{Dock, Tab};
 use crate::export_ui::ExportDialog;
@@ -27,7 +28,7 @@ use crate::mixer::Mixer;
 use crate::pancrop_ui::PanCropEditor;
 use crate::playback::Playback;
 use crate::edge_view::{self, Side};
-use crate::preview::Preview;
+use crate::preview::{Finer, Preview};
 use crate::robot::{Robot, Wish};
 use crate::scopes::{self, Scopes};
 use crate::source_viewer::Viewer;
@@ -634,6 +635,11 @@ pub struct App {
     /// trimmed; the second one has a preview of its own.
     sides: Vec<Side>,
     second: Option<Preview>,
+    /// How close the preview is looked at, its frame with the pixels this takes, and how wide it is
+    /// on screen (in project widths) when it is closer.
+    close: CloseView,
+    finer: Finer,
+    wide: Option<f32>,
     playback: Playback,
         /// Second output for the Audio FX library's ▶ (opened the first time), and the project
         /// it is playing.
@@ -811,6 +817,9 @@ impl App {
             preview: Preview::new(&cc.egui_ctx, gpu.clone()),
             sides: Vec::new(),
             second: None,
+            close: CloseView::default(),
+            finer: Finer::default(),
+            wide: None,
             playback,
             listener: None,
             viewer: Viewer::default(),
@@ -1387,6 +1396,7 @@ impl App {
         self.settled_region = self.st.region;
         self.fit = true;
         self.pancrop = PanCropEditor::new(self.pancrop.wheel_frame);
+        self.close = CloseView::default();
         self.snapshot = (u64::MAX, self.snapshot.1.clone());
         let p = self.project_arc();
         self.playback.update(p, self.st.rt.clone());
@@ -2138,6 +2148,7 @@ impl App {
             self.updater.set_gpu(choice);
             // Same frame: only the speed changes, recompute to show it.
             self.preview.invalidate();
+            self.finer.invalidate();
         }
     }
 
@@ -2227,7 +2238,7 @@ impl App {
         let (area, _) = ui.allocate_exact_size(egui::vec2(avail.width(), (avail.height() - bar_h).max(40.0)), egui::Sense::hover());
         ui.painter().rect_filled(area, 0.0, theme::STAGE);
         let k = (area.width() / w).min(area.height() / h);
-        let img = egui::Rect::from_center_size(area.center(), egui::vec2(w * k, h * k));
+        let whole = egui::Rect::from_center_size(area.center(), egui::vec2(w * k, h * k));
         let ctx = ui.ctx().clone();
         let bar = egui::Rect::from_min_max(egui::pos2(area.left() + 8.0, area.bottom()), egui::pos2(area.right() - 8.0, avail.bottom()));
         if !self.sides.is_empty() {
@@ -2238,7 +2249,24 @@ impl App {
             }
             return self.transport(&mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center))), frame);
         }
+        // Looked at from closer; not in the middle of a gesture, which counts from where it started.
+        let over = ctx.input(|i| i.pointer.hover_pos()).filter(|_| ui.rect_contains_pointer(area));
+        let busy = ctx.input(|i| i.pointer.primary_down() || i.pointer.secondary_down());
+        self.close.steer(ui, over, Stage { area, whole, reach: [0.5; 2] }, busy, None);
+        let img = self.close.place(whole);
+        let seen = img.intersect(area);
+        self.wide = (self.close.zoom() > 1.0 && !self.playback.is_playing()).then(|| img.width() * ctx.pixels_per_point() / w);
+        let mut stage = ui.new_child(egui::UiBuilder::new().id_salt("stage").max_rect(area));
+        stage.shrink_clip_rect(area);
         let shown = self.preview.texture(&ctx, frame).map(|tex| tex.id());
+        let shown = self.finer.over(&self.preview, frame).and_then(|p| p.texture(&ctx, frame)).map(|tex| tex.id()).or(shown);
+        self.on_stage(&mut stage, frame, img, seen, area, shown);
+        self.close.button(&mut stage, area);
+        self.transport(&mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center))), frame);
+    }
+
+    /// The frame, at `img`, and what is set on it with the mouse; `seen`: its part within `area`.
+    fn on_stage(&mut self, ui: &mut egui::Ui, frame: i64, img: egui::Rect, seen: egui::Rect, area: egui::Rect, shown: Option<egui::TextureId>) {
         if let Some(tex) = shown {
             ui.painter().image(tex, img, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
         }
@@ -2255,7 +2283,7 @@ impl App {
                 crate::window_overlay::mask_overlay(ui, &mut self.st, img, area);
             }
         }
-        self.color_overlays(ui, img);
+        self.color_overlays(ui, frame, img, seen);
         if !self.playback.is_playing() && self.st.pick.is_none() && !drawing {
             crate::library::center_overlay(ui, &mut self.st, img);
             let effects = self.dock.is_visible(Tab::Fx) || self.dock.is_visible(Tab::Flare);
@@ -2265,22 +2293,26 @@ impl App {
             let panels = (effects, self.dock.is_visible(Tab::Color));
             crate::crosses::overlay(ui, &mut self.st, img, area, shown, panels);
         }
-        crate::fx_library::audition_overlay(ui, &self.st, img);
-        crate::compositing_ui::hover_overlay(ui, &self.st, img);
-        crate::fx_library::eyedropper_overlay(ui, &mut self.st, img);
-        self.transport(&mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center))), frame);
+        crate::fx_library::audition_overlay(ui, &self.st, seen);
+        crate::compositing_ui::hover_overlay(ui, &self.st, seen);
+        crate::fx_library::eyedropper_overlay(ui, &mut self.st, seen);
     }
 
     /// Over the preview: zebras, before / after curtain, eyedropper.
-    fn color_overlays(&mut self, ui: &mut egui::Ui, img: egui::Rect) {
+    fn color_overlays(&mut self, ui: &mut egui::Ui, frame: i64, img: egui::Rect, seen: egui::Rect) {
         let ctx = ui.ctx().clone();
         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+        // What is on screen, and its number among those of both.
+        let (front, of) = match self.finer.over(&self.preview, frame) {
+            Some(p) => (&*p, 1 << 63),
+            None => (&self.preview, 0),
+        };
         if self.st.zebra {
-            if let Some((stamp, image)) = self.preview.shown() {
+            if let Some((stamp, image)) = front.shown() {
                 // In HDR, zebras read the frame's signal (what touches the peak).
                 let hdr = self.st.doc.project.settings.hdr;
-                let levels = self.preview.shown_signal().filter(|_| hdr.is_some()).unwrap_or(image);
-                let tex = self.scopes.zebra(&ctx, stamp, levels, scopes::zebra_threshold(hdr.as_ref()));
+                let levels = front.shown_signal().filter(|_| hdr.is_some()).unwrap_or(image);
+                let tex = self.scopes.zebra(&ctx, stamp | of, levels, scopes::zebra_threshold(hdr.as_ref()));
                 ui.painter().image(tex.id(), img, uv, Color32::WHITE);
             }
         }
@@ -2307,9 +2339,11 @@ impl App {
             }
             let painter = ui.painter();
             painter.line_segment([egui::pos2(x, img.top()), egui::pos2(x, img.bottom())], egui::Stroke::new(2.0, Color32::from_white_alpha(230)));
-            painter.circle(egui::pos2(x, img.center().y), 7.0, theme::POPUP, egui::Stroke::new(2.0, Color32::WHITE));
+            painter.circle(egui::pos2(x, seen.center().y), 7.0, theme::POPUP, egui::Stroke::new(2.0, Color32::WHITE));
             let (left, right) = if self.st.compare_ref.is_some() { (tr!("Reference"), tr!("Shot")) } else { (tr!("Before"), tr!("After")) };
-            for (text, pos, align) in [(left, img.left_top() + egui::vec2(8.0, 8.0), egui::Align2::LEFT_TOP), (right, img.right_top() + egui::vec2(-8.0, 8.0), egui::Align2::RIGHT_TOP)] {
+            // Under the button of the view, in the same corner.
+            let under = if self.close.is_whole() { 8.0 } else { theme::ROW + 14.0 };
+            for (text, pos, align) in [(left, seen.left_top() + egui::vec2(8.0, 8.0), egui::Align2::LEFT_TOP), (right, seen.right_top() + egui::vec2(-8.0, under), egui::Align2::RIGHT_TOP)] {
                 theme::badge(painter, pos, align, text, theme::BRIGHT);
             }
         }
@@ -2319,7 +2353,7 @@ impl App {
                 ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
             }
             if resp.clicked() {
-                if let (Some(p), Some((_, image))) = (resp.interact_pointer_pos(), self.preview.shown()) {
+                if let (Some(p), Some((_, image))) = (resp.interact_pointer_pos(), front.shown()) {
                     let rgb = scopes::sample(image, (p.x - img.left()) / img.width(), (p.y - img.top()) / img.height());
                     // In HDR, the preview is softened: the frame's color is restored.
                     let rgb = self.st.doc.project.settings.hdr.map_or(rgb, |h| h.from_sdr(rgb));
@@ -2718,6 +2752,7 @@ impl eframe::App for App {
             let mut show = |ui: &mut egui::Ui, tab: Tab| panels.show(ui, tab);
             self.dock.side_panels(ui, &mut show);
         }
+        self.wide = None;
         let center = egui::CentralPanel::default().frame(egui::Frame::new().fill(theme::PANEL)).show(ui, |ui| self.preview_panel(ui)).response.rect;
         self.dock.center_targets(center);
         {
@@ -2905,6 +2940,7 @@ impl eframe::App for App {
         };
         let used = if self.playback.is_playing() { preview_use(rate, self.playback.speed()) } else { crate::preview::Use::Still };
         self.preview.request(&ctx, &frames, used);
+        self.finer.follow(&ctx, &self.gpu, &self.preview, current, self.wide);
         self.ram_preview_poll();
 
         // Region and cursor leave with the project; a changed region marks it "modified".
@@ -3051,7 +3087,10 @@ const MOUSE_HELP: &[&[&str]] = &[
         n_("Drag a clip past the last track: a new track; a video above the first one: the same"),
         n_("from a track to another, a clip holds on to the moment it was at: move further aside, or Shift, to let go"),
     ],
-    &[n_("Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame")],
+    &[
+        n_("Preview and Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it;"),
+        n_("Pan/Crop panel: Ctrl + wheel: size of the frame"),
+    ],
     &[n_("Keyframes of Pan/Crop and effects: select them, Ctrl+C, then Ctrl+V on another clip")],
     &[
         n_("Track envelopes (V, P or right-click the header): drag the line = raise / lower; double-click = point;"),

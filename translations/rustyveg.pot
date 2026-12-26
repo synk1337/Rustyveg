@@ -2214,7 +2214,7 @@ msgstr ""
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr ""
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/close_view.rs
 msgid "Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view."
 msgstr ""
 
@@ -7638,6 +7638,10 @@ msgstr ""
 msgid "Mouse"
 msgstr ""
 
+#: crates/rustyveg-app/src/masks.rs
+msgid "Mouse wheel: closer or farther"
+msgstr ""
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Mouse wheel: zoom   ·   Ctrl, or over the track headers: up and down   ·   Shift: sideways   ·   middle button held: moves the view;"
 msgstr ""
@@ -9031,7 +9035,7 @@ msgid "Pan/Crop copied: right-click other clips to paste it"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame"
+msgid "Pan/Crop panel: Ctrl + wheel: size of the frame"
 msgstr ""
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
@@ -9568,6 +9572,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Preview (½)"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Preview and Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it;"
 msgstr ""
 
 #: crates/rustyveg-app/src/compositing_ui.rs
@@ -14472,7 +14480,7 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/close_view.rs
 msgid "View {value}%"
 msgstr ""
 

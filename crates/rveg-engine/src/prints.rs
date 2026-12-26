@@ -243,8 +243,9 @@ pub fn frame_prints(project: &Project, rt: &Runtime, q: Quality, first: i64, ste
             let span = span(e);
             for (k, n) in span.clone().zip(&here[span.clone()]) {
                 prints[k] = mix(prints[k], print);
-                // Several at once: a transition, for as long as they overlap.
-                if *n > 1 {
+                // Several at once: a transition, for as long as they overlap. One that ends while the
+                // shutter is open: it shows for a part of it.
+                if *n > 1 || end <= times[k] + open {
                     prints[k] = mix(prints[k], end.0 as u64);
                 }
             }
@@ -379,6 +380,14 @@ mod tests {
         assert_eq!(of(&p, &|p| p.video_tracks[0].events[0].opacity = 0.5.into()), (10..20).collect::<Vec<_>>());
         p.video_tracks[0].events[0].start = s(1.04);
         assert_eq!(of(&p, &|p| p.video_tracks[0].events[0].opacity = 0.5.into()), (10..=20).collect::<Vec<_>>());
+        // A clip that ends while the shutter is open: how long it shows counts.
+        let ends = |at: f64| {
+            let mut p = p.clone();
+            p.video_tracks[1].events[2].length = s(at - 2.0);
+            p
+        };
+        assert_eq!(changed(&ends(2.92), Q, |p| *p = ends(2.94)), [29]);
+        assert!(changed(&ends(2.96), Q, |p| *p = ends(2.98)).is_empty(), "it is closed by then");
     }
 
     #[test]

@@ -32,7 +32,7 @@ use rveg_video::{Bars, CropRect, PanCrop, VideoSource};
 use eframe::egui::{self, Color32, PointerButton, Pos2, Rect, Sense, Stroke, pos2, vec2};
 
 use crate::app::{FxTarget, State};
-use crate::close_view::CloseView;
+use crate::close_view::{CloseView, Stage};
 use crate::crosses::Request;
 use crate::{icons, theme};
 use crate::keys_clip::{self, Place};
@@ -105,8 +105,6 @@ pub struct PanCropEditor {
     /// How close the picture is looked at, and of which clip.
     view: CloseView,
     viewed: Option<Id>,
-    /// The view held by the middle button.
-    sliding: bool,
     /// The mouse wheel sizes the frame, and zooms the view with Ctrl; otherwise the reverse.
     pub wheel_frame: bool,
     drag: Option<Drag>,
@@ -128,7 +126,7 @@ pub struct PanCropEditor {
 
 impl PanCropEditor {
     pub fn new(wheel_frame: bool) -> Self {
-        PanCropEditor { mode: Mode::Frame, texture: None, finer: None, detail: 0.0, since: 0.0, view: CloseView::default(), viewed: None, sliding: false, wheel_frame, drag: None, lock_aspect: true, copied: None, point: None, keys: KeysView::default(), bottom: 0.0, scrolled: false, row_h: 24.0 }
+        PanCropEditor { mode: Mode::Frame, texture: None, finer: None, detail: 0.0, since: 0.0, view: CloseView::default(), viewed: None, wheel_frame, drag: None, lock_aspect: true, copied: None, point: None, keys: KeysView::default(), bottom: 0.0, scrolled: false, row_h: 24.0 }
     }
 }
 
@@ -512,61 +510,6 @@ impl PanCropEditor {
         }
     }
 
-    /// The view on the picture, by the wheel and the middle button; `whole`: the picture as it
-    /// fits. Returns how much the wheel sizes the frame.
-    fn look(&mut self, ui: &egui::Ui, over: Option<Pos2>, canvas: Rect, whole: Rect, reach: [f64; 2]) -> Option<f64> {
-        let mut frame = None;
-        let (scroll, pinch, ctrl) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.modifiers.command));
-        if let Some(p) = over {
-            // With Ctrl, the wheel comes as a zoom.
-            let turned = if ctrl { pinch.ln() / ui.options(|o| o.input_options.scroll_zoom_speed) } else { scroll.y };
-            if scroll != egui::Vec2::ZERO {
-                // The wheel was for the picture, not for the panel around it.
-                ui.input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
-            }
-            // Not in the middle of a gesture, which counts from where it started.
-            if self.drag.is_none() {
-                if turned != 0.0 {
-                    if self.wheel_frame != ctrl {
-                        frame = Some(1.0015f64.powf(turned as f64));
-                    } else {
-                        self.view.turn(whole, p, turned);
-                    }
-                }
-                if !ctrl && pinch != 1.0 {
-                    self.view.magnify(whole, p, pinch as f64);
-                }
-                if scroll.x != 0.0 {
-                    self.view.slide(whole, vec2(scroll.x, 0.0));
-                }
-            }
-            if ui.input(|i| i.pointer.button_pressed(PointerButton::Middle)) {
-                self.sliding = self.drag.is_none();
-            }
-        }
-        self.sliding &= ui.input(|i| i.pointer.middle_down());
-        if self.sliding {
-            self.view.slide(whole, ui.input(|i| i.pointer.delta()));
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-        }
-        self.view.hold(canvas, whole, reach);
-        frame
-    }
-
-    /// How close the view is, in its corner, and the way back.
-    fn view_button(&mut self, ui: &mut egui::Ui, canvas: Rect) {
-        if self.view.is_whole() {
-            return;
-        }
-        let text = tr!("View {value}%", value = format!("{:.0}", self.view.zoom() * 100.0));
-        let size = vec2(theme::button_width(ui, &text), theme::ROW);
-        let at = Rect::from_min_size(canvas.right_top() + vec2(-size.x - 6.0, 6.0), size);
-        let mut corner = ui.new_child(egui::UiBuilder::new().max_rect(at));
-        if corner.add(egui::Button::new(text)).on_hover_text(tr!("Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view.")).clicked() {
-            self.view = CloseView::default();
-        }
-    }
-
     /// The source's picture with the frame on it, to move, size and turn.
     #[allow(clippy::too_many_arguments)]
     fn canvas(&mut self, ui: &mut egui::Ui, st: &mut State, e: &VideoEvent, pc: &PanCrop, rect: CropRect, local: Time, (sw, sh): (u32, u32), out: (u32, u32), keys_h: f32, ch: &mut Change) {
@@ -587,8 +530,9 @@ impl PanCropEditor {
         }
         // The frame, with a little room around it, may go past the picture.
         let reach = corners(&rect).iter().fold([0.5f64; 2], |far, (x, y)| [far[0].max((x / sw as f64 - 0.5).abs() * 1.1), far[1].max((y / sh as f64 - 0.5).abs() * 1.1)]);
-        if let Some(factor) = self.look(ui, over, canvas, whole, reach) {
-            ch.rect = Some(rect.zoom(factor));
+        let turned = self.view.steer(ui, over, Stage { area: canvas, whole, reach }, self.drag.is_some(), Some(self.wheel_frame));
+        if turned != 0.0 {
+            ch.rect = Some(rect.zoom(1.0015f64.powf(turned as f64)));
         }
         let (origin, k) = (self.view.place(whole).min, k * self.view.zoom());
         self.detail = (sw as f64 * k) as f32 * ui.ctx().pixels_per_point();
@@ -655,7 +599,7 @@ impl PanCropEditor {
             let (lx, ly) = to_local(&rect, x, y);
             lx.abs() <= rect.width / 2.0 && ly.abs() <= rect.height / 2.0
         };
-        if let Some(p) = over.filter(|_| self.drag.is_none() && !following && !self.sliding) {
+        if let Some(p) = over.filter(|_| self.drag.is_none() && !following && !self.view.is_held()) {
             ui.ctx().set_cursor_icon(if hover_corner(p).is_some() {
                 egui::CursorIcon::ResizeNwSe
             } else if hot.is_some() {
@@ -719,7 +663,7 @@ impl PanCropEditor {
 
         if following {
             crate::crosses::on_picture(ui, st, e, src_rect, canvas, self.texture.as_ref().map(|t| t.texture.id()));
-            self.view_button(ui, canvas);
+            self.view.button(ui, canvas);
             return;
         }
         if resp.clicked() && hot.is_some() {
@@ -732,7 +676,7 @@ impl PanCropEditor {
             resp.clone().on_hover_text(path_ui::key_hint(t, rate));
         }
 
-        self.view_button(ui, canvas);
+        self.view.button(ui, canvas);
 
         // ---- The frame's options (right-click) ----
         let keys = Keys::keys(pc);

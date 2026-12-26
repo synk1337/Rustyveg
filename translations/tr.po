@@ -2257,7 +2257,7 @@ msgstr "Tıklama: “{name}” parlamasının yerini alır"
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "Tık: imleç · sürükle: ana kareleri seç (Ctrl: ekle) · çift tık: bir ana kare · sağ tık: seçenekler · tekerlek: yakınlaştır (Shift: kaydır)"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/close_view.rs
 msgid "Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view."
 msgstr "Tıklama: yeniden tüm görüntü. Fare tekerleği: daha yakın veya daha uzak. Orta düğme basılı: görünümü taşır."
 
@@ -7697,6 +7697,10 @@ msgstr "Hareket bulanıklığı yalnızca “En iyi” kalitede ve dışa aktarm
 msgid "Mouse"
 msgstr "Fare"
 
+#: crates/rustyveg-app/src/masks.rs
+msgid "Mouse wheel: closer or farther"
+msgstr "Fare tekerleği: daha yakın veya daha uzak"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Mouse wheel: zoom   ·   Ctrl, or over the track headers: up and down   ·   Shift: sideways   ·   middle button held: moves the view;"
 msgstr "Fare tekerleği: yakınlaştırma   ·   Ctrl veya parça başlıklarının üzerinde: yukarı ve aşağı   ·   Shift: yana   ·   orta düğme basılı: görünümü taşır;"
@@ -9090,8 +9094,8 @@ msgid "Pan/Crop copied: right-click other clips to paste it"
 msgstr "Pan/Crop kopyalandı: yapıştırmak için diğer kliplere sağ tıklayın"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame"
-msgstr "Pan/Crop paneli: fare tekerleği: görünümü yakınlaştırır   ·   orta düğme basılı: taşır   ·   Ctrl + tekerlek: çerçevenin boyutu"
+msgid "Pan/Crop panel: Ctrl + wheel: size of the frame"
+msgstr "Pan/Crop paneli: Ctrl + tekerlek: çerçevenin boyutu"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop pasted on {n} clip"
@@ -9630,6 +9634,10 @@ msgstr "Önizle"
 #: crates/rustyveg-app/src/app.rs
 msgid "Preview (½)"
 msgstr "Önizleme (½)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Preview and Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it;"
+msgstr "Önizleme ve Pan/Crop paneli: fare tekerleği: görünümü yakınlaştırır   ·   orta düğme basılı: taşır;"
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Preview of the blend mode “{name}” · click it to apply it"
@@ -14541,7 +14549,7 @@ msgstr "Videolar, görüntüler, sesler (Ctrl+I); dosyaları ve klasörleri penc
 msgid "View"
 msgstr "Görünüm"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/close_view.rs
 msgid "View {value}%"
 msgstr "Görünüm %{value}"
 

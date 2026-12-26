@@ -1446,16 +1446,16 @@ pub fn center_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect) {
         // Around the cross, which is dragged by its middle.
         let reach = if p.thing.is_some() { 36.0 } else { 26.0 };
         let resp = ui.interact(Rect::from_center_size(at, vec2(reach, reach)), ui.scope_id().with(("effect point", target, p.fx, p.ids.0)), Sense::click_and_drag()).on_hover_text(tip);
-        let hot = resp.hovered() || resp.dragged();
+        let hot = resp.hovered() || resp.dragged_by(egui::PointerButton::Primary);
         if hot {
-            ui.ctx().set_cursor_icon(if resp.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
+            ui.ctx().set_cursor_icon(if resp.dragged_by(egui::PointerButton::Primary) { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
         }
         let moved = if let Some(thing) = p.thing.as_ref().filter(|_| resp.double_clicked()) {
             st.crosses.ask(crate::crosses::Request::Center(thing.clone()));
             None
         } else if resp.double_clicked() {
             Some(p.home)
-        } else if resp.dragged() {
+        } else if resp.dragged_by(egui::PointerButton::Primary) {
             resp.interact_pointer_pos().map(|pos| {
                 let [u, v] = p.carried.inverse().apply(p.map.window(pos));
                 [(u / p.aspect * 100.0).clamp(p.min[0], p.max[0]), (v * 100.0).clamp(p.min[1], p.max[1])]
@@ -1529,17 +1529,17 @@ fn title_boxes(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, l
         let rect = Rect::from_points(&corners);
         let tip = tr!("“{name}”: drag it to move it. Double-click: type its text", name = tr(name));
         let resp = ui.interact(rect.intersect(img), id, Sense::click_and_drag()).on_hover_text(tip);
-        let hot = resp.hovered() || resp.dragged() || editing > 0;
+        let hot = resp.hovered() || resp.dragged_by(egui::PointerButton::Primary) || editing > 0;
         let mut ring = corners.clone();
         ring.push(corners[0]);
         let (alpha, dash) = if hot { (230, 7.0) } else { (130, 4.0) };
         for (stroke, color) in [(3.0, Color32::from_black_alpha(alpha / 2)), (1.2, Color32::from_white_alpha(alpha))] {
             painter.extend(egui::Shape::dashed_line(&ring, Stroke::new(stroke, color), dash, 4.0));
         }
-        if resp.hovered() || resp.dragged() {
+        if resp.hovered() || resp.dragged_by(egui::PointerButton::Primary) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Move);
         }
-        if resp.dragged() {
+        if resp.dragged_by(egui::PointerButton::Primary) {
             if let Some(pos) = resp.interact_pointer_pos() {
                 let own = |q| carried.inverse().apply(map.window(q));
                 let ([u1, v1], [u0, v0]) = (own(pos), own(pos - resp.drag_delta()));
@@ -1569,7 +1569,8 @@ fn title_boxes(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, l
         }
         // The text, typed in a box under the title.
         let bottom = corners.iter().map(|p| p.y).fold(f32::MIN, f32::max);
-        let at = egui::pos2((rect.center().x - 150.0).clamp(img.left(), (img.right() - 300.0).max(img.left())), (bottom + 6.0).min(img.bottom() - 90.0));
+        let seen = img.intersect(ui.clip_rect());
+        let at = egui::pos2((rect.center().x - 150.0).clamp(seen.left(), (seen.right() - 300.0).max(seen.left())), (bottom + 6.0).min(seen.bottom() - 90.0));
         let mut typed = text.clone();
         let field = egui::Area::new(id.with("text"))
             .order(egui::Order::Foreground)
@@ -1593,7 +1594,8 @@ fn title_boxes(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect, l
                 st.live(n_("Type title text"));
             }
         }
-        if editing == 2 && (field.lost_focus() || !field.has_focus()) {
+        // Not when another program comes in front.
+        if editing == 2 && !ui.memory(|m| m.has_focus(field.id)) {
             ui.data_mut(|d| d.remove::<u8>(editing_id));
         }
     }
@@ -1656,13 +1658,13 @@ fn patch_sources(ui: &mut egui::Ui, st: &mut State, target: FxTarget, img: Rect,
         }
         let tip = tr!("Source of “{name}”: drag it onto a part of the picture like the one to cover. Double-click: back to its place", name = tr(name));
         let resp = ui.interact(Rect::from_center_size(at, vec2(26.0, 26.0)), ui.scope_id().with(("patch source", target, i)), Sense::click_and_drag()).on_hover_text(tip);
-        let hot = resp.hovered() || resp.dragged();
+        let hot = resp.hovered() || resp.dragged_by(egui::PointerButton::Primary);
         if hot {
-            ui.ctx().set_cursor_icon(if resp.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
+            ui.ctx().set_cursor_icon(if resp.dragged_by(egui::PointerButton::Primary) { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
         }
         let moved = if resp.double_clicked() {
             Some([30.0, 0.0])
-        } else if resp.dragged() {
+        } else if resp.dragged_by(egui::PointerButton::Primary) {
             resp.interact_pointer_pos().map(|pos| {
                 let [u, v] = map.window(pos);
                 [((u - s.x) * 100.0).clamp(-100.0, 100.0), ((v - s.y) * 100.0).clamp(-100.0, 100.0)]

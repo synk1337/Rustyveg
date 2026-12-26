@@ -2258,7 +2258,7 @@ msgstr "Clique: toma o lugar do flare de “{name}”"
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "Clique: o cursor · arrastar: selecionar quadros-chave (Ctrl: adicionar) · clique duplo: um quadro-chave · clique direito: opções · roda: zoom (Shift: rolar)"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/close_view.rs
 msgid "Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view."
 msgstr "Clique: ver a imagem inteira de novo. Roda do mouse: mais perto ou mais longe. Botão do meio pressionado: mover a vista."
 
@@ -7698,6 +7698,10 @@ msgstr "O desfoque de movimento só aparece na qualidade “Melhor” e nas expo
 msgid "Mouse"
 msgstr "Mouse"
 
+#: crates/rustyveg-app/src/masks.rs
+msgid "Mouse wheel: closer or farther"
+msgstr "Roda do mouse: mais perto ou mais longe"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Mouse wheel: zoom   ·   Ctrl, or over the track headers: up and down   ·   Shift: sideways   ·   middle button held: moves the view;"
 msgstr "Roda do mouse: zoom   ·   Ctrl, ou sobre os cabeçalhos das trilhas: para cima e para baixo   ·   Shift: para os lados   ·   botão do meio pressionado: move a vista;"
@@ -9091,8 +9095,8 @@ msgid "Pan/Crop copied: right-click other clips to paste it"
 msgstr "Pan/Crop copiado: clique com o botão direito em outros clipes para colar"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame"
-msgstr "Painel Pan/Crop: roda do mouse: zoom da vista   ·   botão do meio pressionado: move a vista   ·   Ctrl + roda: tamanho do enquadramento"
+msgid "Pan/Crop panel: Ctrl + wheel: size of the frame"
+msgstr "Painel Pan/Crop: Ctrl + roda: tamanho do enquadramento"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop pasted on {n} clip"
@@ -9631,6 +9635,10 @@ msgstr "Pré-visualizar"
 #: crates/rustyveg-app/src/app.rs
 msgid "Preview (½)"
 msgstr "Prévia (½)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Preview and Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it;"
+msgstr "Pré-visualização e painel Pan/Crop: roda do mouse: zoom da vista   ·   botão do meio pressionado: move a vista;"
 
 #: crates/rustyveg-app/src/compositing_ui.rs
 msgid "Preview of the blend mode “{name}” · click it to apply it"
@@ -14542,7 +14550,7 @@ msgstr "Vídeos, imagens, sons (Ctrl+I); você também pode soltar arquivos e pa
 msgid "View"
 msgstr "Exibição"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs
+#: crates/rustyveg-app/src/close_view.rs
 msgid "View {value}%"
 msgstr "Vista {value}%"
 
