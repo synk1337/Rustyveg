@@ -110,13 +110,13 @@ transitions stay, on the new beat. One file to share it.
 <tr>
 <td width="50%" valign="top">
 <img src="images/timelines.webp" alt="An episode made of three timelines, Intro, City at night and The lake, each a clip on its tracks and a tab above them"><br>
-<b>Timelines inside timelines</b> <sub>(in the next version)</sub><br>
+<b>Timelines inside timelines</b><br>
 An intro, a scene or a whole episode becomes a single clip in another timeline. Cut it, slow it down, give it
 effects. Double-click it to go inside: what you change there changes everywhere.
 </td>
 <td width="50%" valign="top">
 <img src="images/open-flare.webp" alt="Open Flare: ready-made lens flares on the left, a flare over a neon road, its elements and their settings"><br>
-<b>Open Flare</b> <sub>(in the next version)</sub><br>
+<b>Open Flare</b><br>
 Ready-made lens flares to choose from, take apart and make your own. They follow the lights of the picture, pass
 behind what hides them, and use your own pictures.
 </td>
@@ -206,9 +206,10 @@ Nine versions are out, from the first timeline to a complete editor. Five steps 
 | **0.7** | Source viewer, beat detection, optical flow, sound effects, animated titles, subtitles |
 | **0.8** | Sound that follows velocity, masks, keyframe timeline, autosave recovery, proxies |
 | **0.9** | Fast exports, OBS sound tracks, automatic subtitles, editing by the text, vertical versions, best moments, templates, tracking crosses, panels on other screens |
+| **0.9.1** | Open Flare, several timelines and timelines inside timelines, a preview that zooms |
 
 Version 0.9 brought what was planned for two versions, speed and gaming, then social videos. So 0.10 goes to
-long projects.
+long projects, and 0.9.1 already has its first two pieces.
 
 ### To come
 
@@ -223,8 +224,8 @@ long projects.
 The order can change with what you report. A crash always comes before a new feature.
 
 #### 0.10 · Long projects
-- [x] Open Flare: lens flares to choose from, take apart and make your own
-- [x] Several timelines, and timelines inside timelines
+- [x] Open Flare: lens flares to choose from, take apart and make your own (0.9.1)
+- [x] Several timelines, and timelines inside timelines (0.9.1)
 - [ ] Multicam, with cameras aligned by their sound
 - [ ] XML and EDL exchange with other editors
 - [ ] Shortcut profiles for people coming from other editors
