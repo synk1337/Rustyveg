@@ -152,6 +152,7 @@ fn hides(p: &Project, rt: &Runtime, e: &VideoEvent, at: Time) -> bool {
     let full = p.media_item(e.media).is_some_and(|m| match &m.source {
         MediaSource::File { .. } => !source.is_still(),
         MediaSource::VideoGenerator { generator, .. } => FULL.contains(&generator.plugin.as_str()),
+        MediaSource::Timeline => true,
         MediaSource::AudioGenerator { .. } => false,
     });
     if !full || e.blend != BlendMode::SourceAlpha || e.opacity.value_at(at - e.start) < 1.0 {

@@ -73,12 +73,13 @@ enum Filter {
     Images,
     Sounds,
     Generated,
+    Timelines,
     Unused,
     Offline,
 }
 
 impl Filter {
-    const ALL: [Filter; 7] = [Filter::All, Filter::Videos, Filter::Images, Filter::Sounds, Filter::Generated, Filter::Unused, Filter::Offline];
+    const ALL: [Filter; 8] = [Filter::All, Filter::Videos, Filter::Images, Filter::Sounds, Filter::Generated, Filter::Timelines, Filter::Unused, Filter::Offline];
 
     fn label(self) -> &'static str {
         match self {
@@ -87,6 +88,7 @@ impl Filter {
             Filter::Images => trc("media", "Images"),
             Filter::Sounds => trc("media", "Sounds"),
             Filter::Generated => trc("media", "Generated"),
+            Filter::Timelines => trc("media", "Timelines"),
             Filter::Unused => trc("media", "Not used yet"),
             Filter::Offline => trc("media", "Not found"),
         }
@@ -148,6 +150,7 @@ impl Look {
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 enum Kind {
+    Timeline,
     Video,
     Image,
     Sound,
@@ -161,6 +164,7 @@ enum Kind {
 impl Kind {
     fn of(st: &State, m: &MediaItem) -> Kind {
         match &m.source {
+            MediaSource::Timeline => Kind::Timeline,
             _ if st.rt.is_offline(m.id) => Kind::Offline,
             _ if st.rt.awaits_picture(m.id) => Kind::Opening,
             MediaSource::File { .. } if st.rt.has_video(m.id) && st.rt.duration(m.id).is_none() => Kind::Image,
@@ -173,6 +177,7 @@ impl Kind {
 
     fn icon(self) -> &'static str {
         match self {
+            Kind::Timeline => icons::TIMELINE,
             Kind::Video => icons::FILM,
             Kind::Image => icons::IMAGE,
             Kind::Sound => icons::MUSIC,
@@ -292,7 +297,7 @@ impl MediaPanel {
     }
 
     pub fn set_filter(&mut self, n: usize) {
-        self.filter = Filter::ALL[n.min(6)];
+        self.filter = Filter::ALL[n.min(7)];
     }
 
     pub fn set_search(&mut self, text: &str) {
@@ -440,15 +445,12 @@ pub fn remove(st: &mut State, items: &[Item], clips: bool) {
     let parts: Vec<Id> = items.iter().filter_map(|i| if let Item::Part(id) = i { Some(*id) } else { None }).collect();
     let (used, media): (Vec<Id>, Vec<Id>) = items.iter().filter_map(|i| if let Item::Media(id) = i { Some(*id) } else { None }).partition(|id| !clips && uses.contains_key(id));
     if !media.is_empty() || !parts.is_empty() {
-        st.doc.edit(if media.is_empty() { n_("Remove parts") } else { n_("Remove media") }, |p| {
-            pieces::remove(p, &parts);
-            for t in &mut p.video_tracks {
-                t.events.retain(|e| !media.contains(&e.media));
-            }
-            for t in &mut p.audio_tracks {
-                t.events.retain(|e| !media.contains(&e.media));
-            }
-            p.media.retain(|m| !media.contains(&m.id));
+        // The timeline that is open may be one of them: another one opens.
+        st.keeping_place(|d| {
+            d.edit(if media.is_empty() { n_("Remove parts") } else { n_("Remove media") }, |p| {
+                pieces::remove(p, &parts);
+                rveg_engine::timelines::remove_media(p, &media);
+            })
         });
         st.media.picked.clear();
         st.selected_media = None;
@@ -491,6 +493,12 @@ pub fn replace_file(st: &mut State, media: Id, path: &Path) {
 
 /// Selects the clips of a media and brings the first one into view.
 fn show_uses(st: &mut State, media: Id) {
+    // On another timeline if this one has none.
+    let shows = |t: rveg_engine::timelines::Tracks| t.plays().any(|m| m == media);
+    let there = st.doc.project.each_timeline().find(|t| shows(*t)).and_then(|t| t.media);
+    if let Some(there) = there.filter(|t| Some(*t) != st.doc.project.open_timeline) {
+        crate::timelines_ui::open(st, there);
+    }
     let p = &st.doc.project;
     let clips = p.video_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == media).map(|e| (e.start, e.id));
     let clips: Vec<(Time, Id)> = clips.chain(p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == media).map(|e| (e.start, e.id))).collect();
@@ -591,6 +599,7 @@ impl Entry {
         let about = match (kind, rt.error(m.id), rt.video_format(m.id)) {
             (Kind::Offline, e, _) => e.unwrap_or_default().to_owned(),
             (Kind::Opening, ..) => tr!("Reading…").to_owned(),
+            (Kind::Timeline, ..) if st.doc.project.open_timeline == Some(m.id) => tr!("Open now").to_owned(),
             (Kind::Video, _, Some((w, h, r))) => format!("{w}×{h} · {}", tr!("{fps} fps", fps = fps_label(r))),
             (_, _, Some((w, h, _))) => format!("{w}×{h}"),
             _ => String::new(),
@@ -604,7 +613,7 @@ impl Entry {
             id: m.id,
             name: m.name.clone(),
             kind,
-            length: rt.duration(m.id),
+            length: if st.doc.project.open_timeline == Some(m.id) { Some(st.doc.project.duration()) } else { rt.duration(m.id) },
             marks: st.marks.get(&m.id).copied(),
             uses: uses.get(&m.id).copied().unwrap_or(0),
             parts: m.parts.clone(),
@@ -624,7 +633,8 @@ impl Entry {
             Filter::Images => self.kind == Kind::Image,
             Filter::Sounds => matches!(self.kind, Kind::Sound | Kind::Effect),
             Filter::Generated => matches!(self.kind, Kind::Picture | Kind::Effect),
-            Filter::Unused => self.uses == 0,
+            Filter::Timelines => self.kind == Kind::Timeline,
+            Filter::Unused => self.uses == 0 && self.kind != Kind::Timeline,
             Filter::Offline => self.kind == Kind::Offline,
         }
     }
@@ -668,6 +678,7 @@ impl Cell<'_> {
 
 enum Action {
     Open(Item),
+    OpenTimeline(Id),
     Pick(Item, egui::Modifiers),
     Place(Vec<Item>, Where),
     PlaceWhole(Id),
@@ -867,6 +878,11 @@ fn generators(ui: &mut egui::Ui, st: &mut State) {
             add = Some((n_("Add sound effect"), info, MediaSource::AudioGenerator { generator: PluginRef::with_defaults(info) }));
         }
     }
+    ui.separator();
+    if ui.button(tr!("New timeline")).clicked() {
+        crate::timelines_ui::create(st);
+        ui.close();
+    }
     if let Some((label, info, source)) = add {
         let mut id = None;
         st.doc.edit(label, |p| id = Some(p.add_media(tr(info.name), source)));
@@ -905,7 +921,7 @@ fn options(ui: &mut egui::Ui, st: &mut State) {
         }
     }
     let uses = pieces::uses(&st.doc.project);
-    let unused: Vec<Item> = st.doc.project.media.iter().filter(|m| !uses.contains_key(&m.id)).map(|m| Item::Media(m.id)).collect();
+    let unused: Vec<Item> = st.doc.project.media.iter().filter(|m| !uses.contains_key(&m.id) && m.source != MediaSource::Timeline).map(|m| Item::Media(m.id)).collect();
     ui.separator();
     if ui.add_enabled(!unused.is_empty(), egui::Button::new(tr!("Remove the media not used ({n})", n = unused.len()))).clicked() {
         remove(st, &unused, false);
@@ -1072,12 +1088,14 @@ fn tile(ui: &mut egui::Ui, panel: &mut MediaPanel, cell: Cell, cells: &[Cell], s
     let on_fold = resp.interact_pointer_pos().is_some_and(|p| fold.contains(p));
     if resp.clicked() && on_fold {
         actions.push(Action::Fold(e.id));
+    } else if resp.double_clicked() && !on_fold && e.kind == Kind::Timeline && cell.part.is_none() {
+        actions.push(Action::OpenTimeline(e.id));
     } else if resp.double_clicked() && !on_fold {
         actions.push(Action::Place(vec![item], Where::Cursor));
     } else if resp.clicked() {
         let m = ui.input(|i| i.modifiers);
         actions.push(Action::Pick(item, m));
-        if !m.command && !m.shift {
+        if !m.command && !m.shift && e.kind != Kind::Timeline {
             actions.push(Action::Open(item));
         }
     }
@@ -1133,6 +1151,7 @@ fn menu(ui: &mut egui::Ui, cell: Cell, several: &[Item], actions: &mut Vec<Actio
         }
     };
     let one = several.len() == 1;
+    push(ui, one && media && e.kind == Kind::Timeline, tr!("Open this timeline"), &|| Action::OpenTimeline(e.id));
     push(ui, one, tr!("Look and trim"), &|| Action::Open(item));
     push(ui, true, tr!("Place at the cursor"), &|| Action::Place(several.to_vec(), Where::Cursor));
     push(ui, true, tr!("Insert at the cursor, pushing what follows"), &|| Action::Place(several.to_vec(), Where::Insert));
@@ -1205,6 +1224,7 @@ fn act(ctx: &egui::Context, st: &mut State, action: Action, order: &[Item]) {
             st.selected_track = track;
         }
         Action::Open(item) => source_viewer::open(st, item),
+        Action::OpenTimeline(id) => crate::timelines_ui::open(st, id),
         Action::Place(items, to) => {
             let list: Vec<Piece> = items.iter().filter_map(|i| piece_of(st, *i)).collect();
             place(st, &list, to);

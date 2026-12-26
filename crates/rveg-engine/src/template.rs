@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::archive::{self, Archive, Content};
 use crate::beats::{self, Beats};
-use crate::model::{Id, MediaSource, Project};
+use crate::model::{Id, MediaSource, Project, ProjectSettings, Shared, VideoTrack};
 use crate::runtime::Runtime;
 use crate::{document, remusic, slots};
 
@@ -102,14 +102,19 @@ impl Cover {
 }
 
 /// The files that go with a montage when it becomes a template: what stays in it and what is heard
-/// in it. Each with its media.
+/// in it. Each with its media. The timelines inside it stay as they are.
 pub fn brings(p: &Project, rt: &Runtime) -> Vec<(Id, PathBuf)> {
     let places: HashSet<Id> = slots::all(p, rt).iter().filter(|s| !s.stays).map(|s| s.media).collect();
-    let used = |id: Id| crate::sounds::uses(p, id) > 0;
-    p.media.iter().filter(|m| !places.contains(&m.id) && used(m.id)).filter_map(|m| match &m.source {
+    let (used, inside) = (p.shown_in(p.open_timeline), inside_others(p));
+    p.media.iter().filter(|m| used.contains(&m.id) && (!places.contains(&m.id) || inside.contains(&m.id))).filter_map(|m| match &m.source {
         MediaSource::File { path } => Some((m.id, rt.resolve(path))),
         _ => None,
     }).collect()
+}
+
+/// The media shown by the timelines inside the one that is open.
+fn inside_others(p: &Project) -> HashSet<Id> {
+    p.shown_in(p.open_timeline).into_iter().filter(|id| p.is_timeline(*id)).flat_map(|id| p.shown_in(Some(id))).collect()
 }
 
 /// A template ready to be written.
@@ -128,14 +133,18 @@ impl Made {
 }
 
 fn grades(p: &mut Project) -> impl Iterator<Item = &mut Grade> {
-    let tracks = p.video_tracks.iter_mut().flat_map(|t| t.grade.iter_mut().chain(t.events.iter_mut().flat_map(|e| &mut e.grade)));
-    tracks.chain(&mut p.video_output_grade)
+    fn all<'a>(tracks: &'a mut [VideoTrack], output: &'a mut Option<Grade>) -> impl Iterator<Item = &'a mut Grade> {
+        tracks.iter_mut().flat_map(|t| t.grade.iter_mut().chain(t.events.iter_mut().flat_map(|e| &mut e.grade))).chain(output)
+    }
+    let others = p.timelines.iter_mut().map(Shared::make_mut).flat_map(|t| all(&mut t.video_tracks, &mut t.video_output_grade));
+    all(&mut p.video_tracks, &mut p.video_output_grade).chain(others)
 }
 
 /// The template of a montage: empty places instead of its clips. The media `without` are left out;
 /// a metronome keeps the tempo of the music when it is one of them.
 pub fn make(p: &Project, rt: &Runtime, without: &HashSet<Id>) -> Made {
     let mut p = p.clone();
+    crate::timelines::keep_shown(&mut p);
     let music = remusic::music(&p, rt);
     // The clips go.
     let mut gone: HashSet<Id> = HashSet::new();
@@ -149,13 +158,14 @@ pub fn make(p: &Project, rt: &Runtime, without: &HashSet<Id>) -> Made {
     if let Some(m) = music.filter(|m| without.contains(m)) {
         keep_time(&mut p, m);
     }
-    gone.extend(without);
-    // A file that is not there any more cannot be given.
-    gone.extend(brings(&p, rt).into_iter().filter(|(_, path)| !path.is_file()).map(|(id, _)| id));
     p.video_tracks.iter_mut().for_each(|t| t.events.retain(|e| !gone.contains(&e.media)));
     p.audio_tracks.iter_mut().for_each(|t| t.events.retain(|e| !gone.contains(&e.media)));
-    let used: HashSet<Id> = p.video_tracks.iter().flat_map(|t| t.events.iter().map(|e| e.media)).chain(p.audio_tracks.iter().flat_map(|t| t.events.iter().map(|e| e.media))).collect();
-    p.media.retain(|m| used.contains(&m.id));
+    // A file that is not there any more cannot be given.
+    let lost = brings(&p, rt).into_iter().filter(|(_, path)| !path.is_file()).map(|(id, _)| id);
+    let nowhere: Vec<Id> = without.iter().copied().chain(lost).collect();
+    crate::timelines::remove_media(&mut p, &nowhere);
+    let used = p.shown_in(p.open_timeline);
+    p.media.retain(|m| used.contains(&m.id) || Some(m.id) == p.open_timeline);
 
     let mut files: Vec<(PathBuf, String)> = Vec::new();
     let mut named = |path: PathBuf| match files.iter().find(|(p, _)| *p == path) {
@@ -327,8 +337,7 @@ pub fn open(path: &Path, media: &Path) -> Result<(About, Project), String> {
         for clip in clips {
             slots::empty(&mut p, &rt, &[clip]);
         }
-        p.audio_tracks.iter_mut().for_each(|t| t.events.retain(|e| e.media != id));
-        p.media.retain(|m| m.id != id);
+        crate::timelines::remove_media(&mut p, &[id]);
     }
     slots::number_cards(&mut p, &rt);
     Ok((about, p))
@@ -354,22 +363,31 @@ pub fn set_text(p: &mut Project, id: Id, text: &str) {
     }
 }
 
-/// The montage put in the project `p`, which has nothing on its timeline: its settings, its media
-/// and its tracks. What `p` had among its media stays.
+/// The montage put in the project `p`, whose open timeline has nothing on it: its settings, its media
+/// and its tracks. What `p` had among its media stays, and so do its other timelines.
 pub fn pour(p: &mut Project, montage: Project) {
     // Its numbers after those that are taken.
     let shift = p.next_id;
     let mut text = serde_json::to_value(&montage).unwrap_or_default();
     renumber(&mut text, shift);
     let Ok(new) = serde_json::from_value::<Project>(text) else { return };
-    let kept = std::mem::take(&mut p.media);
-    *p = Project { media: kept.into_iter().chain(new.media).collect(), next_id: new.next_id, ..new };
+    let (kept, mut others) = (std::mem::take(&mut p.media), std::mem::take(&mut p.timelines));
+    let mut new = new;
+    if let Some(open) = p.open_timeline {
+        // It takes the place of the one open; what all of them share does not change.
+        new.media.retain(|m| Some(m.id) != new.open_timeline);
+        new.open_timeline = Some(open);
+        let ProjectSettings { frame_rate, sample_rate, channels, hdr, .. } = p.settings;
+        new.settings = ProjectSettings { frame_rate, sample_rate, channels, hdr, ..new.settings };
+    }
+    others.append(&mut new.timelines);
+    *p = Project { media: kept.into_iter().chain(new.media).collect(), timelines: others, next_id: new.next_id, ..new };
 }
 
 /// Adds `shift` to every number of a project, media, tracks, clips and crosses, where they are
 /// said and where they are referred to.
 fn renumber(v: &mut serde_json::Value, shift: u64) {
-    const NAMES: [&str; 7] = ["id", "media", "group", "next_id", "cross", "second", "track"];
+    const NAMES: [&str; 8] = ["id", "media", "group", "next_id", "cross", "second", "track", "open_timeline"];
     match v {
         serde_json::Value::Object(all) => {
             for (name, v) in all {

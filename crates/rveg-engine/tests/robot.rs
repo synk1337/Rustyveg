@@ -31,6 +31,7 @@ use rveg_engine::slots::{self, Choice};
 use rveg_engine::speed::{self, Place, SPEED_PRESETS, SpeedCurve, SpeedOptions};
 use rveg_engine::starters::STARTERS;
 use rveg_engine::subtitles::{self, Cue};
+use rveg_engine::timelines;
 use rveg_engine::*;
 use rveg_video::blend::BlendMode;
 use rveg_video::color::{Grade, Hdr, HdrTransfer, Wheel};
@@ -423,7 +424,7 @@ impl Robot<'_> {
                 self.doc.edit(label, |$p| { let _ = $do; });
             }};
         }
-        match self.dice.below(57) {
+        match self.dice.below(63) {
             0..=4 => {
                 let (media, at) = (self.media(), self.time().max(Time::ZERO));
                 let (nv, na) = (self.p().video_tracks.len() + 1, self.p().audio_tracks.len() + 1);
@@ -604,6 +605,7 @@ impl Robot<'_> {
             44 => self.settings(),
             51..=53 => self.attaching(),
             54..=56 => self.templates(),
+            57..=61 => self.timelines(),
             45 => {
                 self.new_media();
                 self.journal.note("new media".into());
@@ -966,6 +968,55 @@ impl Robot<'_> {
         });
     }
 
+    /// Timelines: a new one, a part of this one in its own, a copy, another one opened or taken away.
+    fn timelines(&mut self) {
+        let names: Vec<Id> = self.p().timeline_names().into_iter().map(|t| t.0).collect();
+        let which = (!names.is_empty()).then(|| *self.dice.pick(&names));
+        let how = self.dice.below(12);
+        // Never too many: the pictures would take forever.
+        let few = names.len() < 5;
+        let (ids, clip) = (self.selection(), self.clip());
+        self.journal.note(format!("timelines {how} {which:?} {ids:?} {clip:?}"));
+        match (how, which) {
+            (0, _) if few => {
+                let mut new = None;
+                self.doc.edit("Robot", |p| new = Some(timelines::add(p, "New")));
+                new.map(|id| self.doc.go_to(id));
+            }
+            (1..=3, _) if few => {
+                self.doc.edit("Robot", |p| drop(timelines::nest(p, &ids, "Nested")));
+            }
+            (4, _) => {
+                self.doc.edit("Robot", |p| drop(timelines::unnest(p, clip)));
+            }
+            (5, Some(id)) if few => {
+                self.doc.edit("Robot", |p| {
+                    let _ = timelines::duplicate(p, id, "Copy");
+                });
+            }
+            (6, Some(id)) => {
+                self.doc.edit("Robot", |p| timelines::remove_media(p, &[id]));
+            }
+            (7, _) if few => {
+                let mut other = self.p().clone();
+                (other.settings.width, other.settings.height) = (90, 160);
+                self.doc.edit("Robot", |p| {
+                    let _ = timelines::version(p, "Upright", other);
+                });
+            }
+            (_, Some(id)) => {
+                let (before, dirty) = (self.p().clone(), self.doc.is_dirty());
+                self.doc.go_to(id);
+                assert_eq!(self.doc.is_dirty(), dirty, "nothing to save");
+                before.open_timeline.map(|open| self.doc.go_to(open));
+                assert!(*self.p() == before, "there and back");
+                self.doc.go_to(id);
+            }
+            _ => {}
+        }
+        self.rt.sync(&self.doc.project);
+    }
+
     /// Back and forth in the history, or through a file.
     fn history(&mut self) {
         match self.dice.below(5) {
@@ -977,6 +1028,8 @@ impl Robot<'_> {
                 self.check("after undoing");
                 let again = (0..done).filter(|_| self.doc.redo().is_some()).count();
                 assert_eq!(done, again, "as many steps redone as undone");
+                // Seen where the last step was made: back where one was.
+                before.open_timeline.map(|open| self.doc.go_to(open));
                 assert!(self.doc.project == before, "redoing everything gives the project back");
                 (0..self.dice.below(n)).for_each(|_| drop(self.doc.undo()));
             }
@@ -1019,7 +1072,9 @@ impl Robot<'_> {
     fn watch(&mut self) {
         let p = &self.doc.project;
         let print = |index: i64, q: Quality| frame_prints(p, &self.rt, q, index, 1, 1)[0];
-        let again = self.watched.take().filter(|_| !self.eye.once_in(8));
+        // The timeline that is open now may be much larger.
+        let small = |q: Quality| output_size(&p.settings, q).1 <= 360;
+        let again = self.watched.take().filter(|w| !self.eye.once_in(8) && small(w.1));
         let (index, q) = match again {
             Some((index, q, before, picture)) if print(index, q) == before => {
                 self.journal.note(format!("frame {index} should be the same, {q:?}"));

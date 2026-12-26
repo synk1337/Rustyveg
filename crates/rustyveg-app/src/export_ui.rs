@@ -78,7 +78,7 @@ fn settled(order: &Order, s: &ProjectSettings) -> Order {
 #[derive(Default)]
 struct Target {
     /// The project it is about (`None` inside: not saved yet).
-    of: Option<Option<PathBuf>>,
+    of: Option<(Option<PathBuf>, Option<String>)>,
     folder: PathBuf,
     stem: String,
     /// The name was typed, for exports with this suffix: it is taken as it is.
@@ -88,15 +88,24 @@ struct Target {
 }
 
 impl Target {
-    /// Named after the project of `st`, when it is another one.
+    /// Named after the project of `st`, and its timeline that is open unless it is the first one, when
+    /// they are not the same any more.
     fn follow(&mut self, st: &State) {
-        let of = st.doc.path.clone();
+        let p = &st.doc.project;
+        let timeline = p.timeline_names().iter().skip(1).find(|t| Some(t.0) == p.open_timeline).map(|t| t.1.to_owned());
+        let of = (st.doc.path.clone(), timeline);
         if self.of.as_ref() == Some(&of) {
             return;
         }
         let own = |p: &PathBuf| Some((p.parent()?.to_path_buf(), p.file_stem()?.to_string_lossy().into_owned()));
         let videos = || std::env::var_os("USERPROFILE").map_or_else(std::env::temp_dir, |h| PathBuf::from(h).join("Videos"));
-        (self.folder, self.stem) = of.as_ref().and_then(own).unwrap_or_else(|| (videos(), tr!("Untitled").to_owned()));
+        let folder = self.of.as_ref().filter(|was| was.0 == of.0).map(|_| self.folder.clone());
+        (self.folder, self.stem) = of.0.as_ref().and_then(own).unwrap_or_else(|| (videos(), tr!("Untitled").to_owned()));
+        // Another timeline of the same project goes beside the last one.
+        self.folder = folder.unwrap_or_else(|| self.folder.clone());
+        if let Some(name) = &of.1 {
+            self.stem = format!("{} - {}", self.stem, rveg_engine::template::clean(name.trim()));
+        }
         (self.of, self.typed) = (Some(of), None);
     }
 
@@ -322,7 +331,8 @@ impl ExportDialog {
         let window = egui::Window::new(tr!("Export")).id(egui::Id::unique("export")).title_bar(false).resizable(false).pivot(Align2::CENTER_CENTER).default_pos(ctx.viewport_rect().center());
         window.show(ctx, |ui| {
             ui.set_width(WIDTH);
-            closed = theme::window_head(ui, icons::EXPORT, tr!("Export"), true);
+            let title = crate::timelines_ui::open_name(&st.doc.project).map_or_else(|| tr!("Export").to_owned(), |name| tr!("Export “{name}”", name = name));
+            closed = theme::window_head(ui, icons::EXPORT, &title, true);
             let (area, _) = ui.allocate_exact_size(vec2(WIDTH, HEIGHT), Sense::hover());
             let side = |ui: &mut egui::Ui, rect: Rect, id: &str| ui.new_child(egui::UiBuilder::new().id_salt(id).max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)));
             let line = area.left() + LEFT + 10.0;
@@ -883,6 +893,23 @@ mod tests {
         // Typed: as it is, for that place only.
         t.typed = Some(" - Discord".into());
         assert_eq!((t.path(" - Discord", "mp4"), t.path(" - YouTube", "mp4")), (PathBuf::from("D:/films/Trip v1.2.mp4"), PathBuf::from("D:/films/Trip v1.2 - YouTube.mp4")));
+    }
+
+    #[test]
+    fn a_timeline_gives_its_name_to_its_file() {
+        let mut st = State::new(rveg_engine::Document::new(rveg_engine::demo::build()));
+        st.doc.path = Some("D:/films/Trip.rveg".into());
+        let mut t = Target::default();
+        t.follow(&st);
+        assert_eq!(t.path("", "mp4"), PathBuf::from("D:/films/Trip.mp4"));
+        t.folder = "D:/exports".into();
+        crate::timelines_ui::create(&mut st);
+        t.follow(&st);
+        assert_eq!(t.path("", "mp4"), PathBuf::from("D:/exports/Trip - Timeline 2.mp4"));
+        // The main one keeps the name of the project.
+        crate::timelines_ui::next(&mut st, true);
+        t.follow(&st);
+        assert_eq!(t.path("", "mp4"), PathBuf::from("D:/exports/Trip.mp4"));
     }
 
     #[test]

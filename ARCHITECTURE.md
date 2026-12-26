@@ -1260,8 +1260,8 @@ Not yet: shaping for scripts that need it (Arabic, Indic: the glyphs are those o
 map, one per character), color emoji (drawn in one color), text along a path.
 
 **Vertical version** (**File → Vertical version…**; `rveg_engine::vertical`, `vertical_ui`). A project
-in 16:9 becomes one in 9:16, 4:5 or 1:1 whose frame goes after whoever is filmed, in one undo step or
-in a copy saved beside it. What it leaves are ordinary clips with ordinary Pan/Crop keyframes.
+in 16:9 becomes one in 9:16, 4:5 or 1:1 whose frame goes after whoever is filmed, in one undo step: in a
+second timeline of the same project (§ 5.5), or in place of the first. What it leaves are ordinary clips with ordinary Pan/Crop keyframes.
 
 - *Finding the faces* (`rveg_video::faces`). YuNet, a small network (Wu, Peng and Yu, 2023; MIT; its
   weights are `assets/yunet.f32`, 200 KB), is computed here, without any library: convolutions of 3 × 3
@@ -2099,8 +2099,42 @@ the same seed always gives the same session, so a failure can be replayed.
   the project once, and `edit::Aside` keeps in the tracks only the clips at hand. Laying two hours of
   clips on the beat takes 40 ms instead of 20 s.
 
-A short session of the first three runs with the tests (`cargo test`). For hours:
+A short session of the first three runs with the tests (`cargo test`), timelines made, nested, opened and
+deleted included. For hours:
 `RUSTYVEG_ROBOT_MINUTES=480 cargo test --release -p rveg-engine --test robot -- --nocapture`.
+
+### 5.5 Several timelines, one inside another
+
+A project may hold several timelines (`rveg_engine::timelines`), and a timeline may be a clip of another
+one, up to 8 deep (`rveg_engine::nested`).
+
+- **The project is the timeline that is open.** What edits, draws or plays a project goes on without
+  knowing that there are others: those wait in `Project::timelines`, each shared by the states of the
+  history that did not change it. Opening one exchanges it with the open one (`timelines::go_to`). That is
+  not an edit: an undo goes back to the timeline where its edit was made, and every timeline keeps its own
+  cursor, region (`document::View`), zoom and scroll.
+- **Each timeline is a media** (`MediaSource::Timeline`), which has its name. So its clips have nothing
+  special: speed, Pan/Crop, effects, transitions, crosses, cuts all work. A timeline that would end up
+  inside itself is refused wherever a media can be placed (`Project::can_place`).
+- **Its size is its own**, with its motion blur, its output effects and its master bus; the frame rate, the
+  sample rate and HDR are those of the project. That is how a vertical version lives beside the wide one.
+- **Rendering goes through it.** The graph of a frame (§ 5.1) contains that of the timelines inside it. A
+  clip zoomed in reads its sources at the size it needs, slow motion computes the very instants between two
+  frames, and the motion blur of the project sees what moves inside. The CPU and the GPU have nothing to
+  learn. A timeline shown as it is, over nothing, gives its own layers to the stack above it.
+- **Its sound** is rendered by blocks, the last twenty seconds are kept, and each place it is played from
+  has its own renderer, begun early enough for the tail of a reverb to be there.
+- **Nesting keeps what one sees and hears** (`timelines::nest`): the clips go inside with the levels,
+  mattes and effects of their tracks, and the clip that takes their place goes on a track of its own when
+  theirs would change it. A blend mode they share becomes that of the clip. `unnest` puts them back, unless
+  the clip was given something that would be lost.
+- *What only reads frames* (thumbnails, tracking, matching of colors) sees an ordinary source.
+
+Measured: an 18 s montage, flat then nested, gives the same movie to the last bit, at the same speed. Two
+hours made of 10 timelines of 200 clips take 4 ms per displayed frame, whether playing, zooming or dragging.
+
+A picture that already fills the frame dot for dot, as most clips do, is no longer resampled by Pan/Crop:
+the same picture, and exports computed on the processor are 17% faster.
 
 ## 6. In-house project format
 
@@ -2108,7 +2142,8 @@ JSON text file (`.rveg` extension; a template, `.rvegt`, is one with the files i
 and comparable line by line. It contains only **data**: effects, transitions and
 generators are referenced by plug-in identifier (`"rveg.gaussian_blur"`) with their
 parameters; the program finds them in a registry. A file of another kind, or of a later version, is
-refused with a clear message.
+refused with a clear message. A project with several timelines is written as version 2, since an earlier
+Rustyveg would lose them; with only one, it stays version 1.
 New fields are optional and left out when empty (`transition_keys`, `fade_in_transition`,
 `fade_out_transition`…), so a project that does not use them is saved as before and older
 projects open unchanged.
@@ -2315,7 +2350,7 @@ ruler ticks, Ctrl+G), region (I, O, Backspace = 5 previous regions, Ctrl+T), eve
 trimming (numpad 7 / 9, `[` / `]`, F3 / F9), tracks (Z / X mute and solo, exclusive with Shift,
 Ctrl+Q, level and pan from the keyboard, Shift+V / Shift+P), view (Ctrl+Shift+C / W / E, heights, ²,
 mouse wheel as in Vegas), windows (Alt+3…9, Ctrl+Alt+1…5, Alt+G, Alt+D then D). The features Vegas
-has and Rustyveg does not (takes, recording, bus tracks, nested timelines…) have no
+has and Rustyveg does not (takes, recording, bus tracks…) have no
 key. **Edit tools** (`tools` module: toolbar, menu, help and mouse cursors; gestures in `timeline`;
 the operations are pure functions of `edit`, tested): Vegas's Normal, Envelope, Selection and Zoom
 tools, picked from a small toolbar under the track headers, from Edit → Edit tool, or with D /

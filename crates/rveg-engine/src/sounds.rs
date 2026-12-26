@@ -137,6 +137,9 @@ fn refit_clip(e: &mut AudioEvent, old: Shape, new: Shape) {
 
 /// Gives another sound to the clip `id`, which goes on striking at the same time.
 pub fn replace(p: &mut Project, id: Id, media: Id, old: Shape, new: Shape) {
+    if !p.can_place(media) {
+        return;
+    }
     for t in &mut p.audio_tracks {
         if let Some(e) = t.events.iter_mut().find(|e| e.id == id) {
             refit_clip(e, old, new);
@@ -169,7 +172,7 @@ pub fn make_own(p: &mut Project, id: Id) -> Option<Id> {
 
 /// How many clips play this media.
 pub fn uses(p: &Project, media: Id) -> usize {
-    p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == media).count() + p.video_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == media).count()
+    p.each_timeline().flat_map(|t| t.plays()).filter(|m| *m == media).count()
 }
 
 #[cfg(test)]

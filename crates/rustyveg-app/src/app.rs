@@ -150,6 +150,9 @@ pub struct State {
     pub ram: Option<crate::preview::RamBand>,
     /// Target of the Color panel chosen by hand (track, output); otherwise the clip.
     pub color_target: Option<FxTarget>,
+    /// The tabs of the timelines, and whether another one was just opened.
+    pub timelines: crate::timelines_ui::Tabs,
+    pub turned: bool,
     /// Before / after comparison: position of the curtain in the preview (0..1).
     pub compare: Option<f32>,
     /// Gallery frame shown to the left of the curtain (in place of the "before").
@@ -279,6 +282,8 @@ impl State {
             placing: None,
             ram: None,
             color_target: None,
+            timelines: Default::default(),
+            turned: false,
             compare: None,
             compare_ref: None,
             gallery_requests: Vec::new(),
@@ -317,6 +322,30 @@ impl State {
         };
         st.sync_runtime();
         st
+    }
+
+    /// What is saved beside the project.
+    pub fn view(&self) -> document::View {
+        document::View { region: self.region, cursor: self.cursor, marks: self.marks.clone(), ..self.doc.view.clone() }
+    }
+
+    /// Something that may open another timeline (its tab, the history): one is then where one was on
+    /// it, and nothing of the one before stays aimed at.
+    pub fn keeping_place<R>(&mut self, act: impl FnOnce(&mut Document) -> R) -> R {
+        let turns = self.doc.turns();
+        self.doc.view = self.view();
+        let out = act(&mut self.doc);
+        if self.doc.turns() == turns {
+            return out;
+        }
+        (self.cursor, self.region) = (self.doc.view.cursor, self.doc.view.region);
+        (self.cursor_moved, self.turned) = (true, true);
+        (self.region_play, self.region_of_clip) = (false, None);
+        self.selection.clear();
+        (self.selected_track, self.aimed, self.trim_edge, self.trim_from) = (None, None, None, None);
+        (self.pancrop, self.fx_target, self.color_target, self.fx_mask) = (None, None, None, None);
+        self.transitions.ids.clear();
+        out
     }
 
     /// Chooses the timeline's edit tool (and the Normal tool's mode); the status bar says what
@@ -915,6 +944,17 @@ impl App {
                         media_ui::capture_shots(&mut self.st, ctx, id);
                     }
                 }
+                // nest: the selected clips in a timeline of their own; opentl:N, the N-th timeline.
+                "nest" => {
+                    let ids = self.st.selection.clone();
+                    crate::timelines_ui::nest(&mut self.st, &ids);
+                    self.st.sync_runtime();
+                }
+                "opentl" => {
+                    if let Some(id) = p.timeline_names().get(n).map(|t| t.0) {
+                        crate::timelines_ui::open(&mut self.st, id);
+                    }
+                }
                 // Answer to "Match project settings to this media?".
                 "adapt" => self.answer_match(true),
                 "keep" => self.answer_match(false),
@@ -1460,23 +1500,9 @@ impl App {
         crate::templates_ui::arrived(&mut self.st, &name);
     }
 
-    /// The vertical version was made: a copy is saved beside the project, and opened.
-    fn reshaped(&mut self, outcome: crate::vertical_ui::Outcome, ctx: &egui::Context) {
-        let crate::vertical_ui::Outcome::Copy(project) = outcome else { return };
-        let Some(path) = self.st.doc.path.as_deref() else { return };
-        let path = commands::upright_path(path, (project.settings.width, project.settings.height));
-        match document::save_with_view(&project, &self.view(), &path) {
-            Ok(()) => {
-                self.st.status = tr!("Saved: {path}", path = path.display());
-                self.request(Pending::Open(Some(path)), ctx);
-            }
-            Err(e) => self.st.status = tr!("Save failed: {error}", error = e),
-        }
-    }
-
     /// What is saved beside the project.
     fn view(&self) -> document::View {
-        document::View { region: self.st.region, cursor: self.st.cursor, marks: self.st.marks.clone() }
+        self.st.view()
     }
 
     fn save(&mut self, save_as: bool) -> bool {
@@ -1793,7 +1819,7 @@ impl App {
 
     fn undo(&mut self) {
         crate::crosses::cancel(&mut self.st);
-        match self.st.doc.undo() {
+        match self.st.keeping_place(Document::undo) {
             Some(l) => self.st.status = tr!("Undone: {action}", action = i18n::tr(&l)),
             None => self.st.status = tr!("Nothing to undo").into(),
         }
@@ -1802,7 +1828,7 @@ impl App {
 
     fn redo(&mut self) {
         crate::crosses::cancel(&mut self.st);
-        match self.st.doc.redo() {
+        match self.st.keeping_place(Document::redo) {
             Some(l) => self.st.status = tr!("Redone: {action}", action = i18n::tr(&l)),
             None => self.st.status = tr!("Nothing to redo").into(),
         }
@@ -1899,7 +1925,7 @@ impl App {
                     }
                 }
                 ui.separator();
-                for (text, cmd) in [(tr!("Split at cursor"), Cmd::Split), (tr!("Trim to region"), Cmd::TrimToRegion), (tr!("Group"), Cmd::Group), (tr!("Remove from group"), Cmd::Ungroup), (tr!("Clear group"), Cmd::ClearGroup)] {
+                for (text, cmd) in [(tr!("Split at cursor"), Cmd::Split), (tr!("Trim to region"), Cmd::TrimToRegion), (tr!("Group"), Cmd::Group), (tr!("Remove from group"), Cmd::Ungroup), (tr!("Clear group"), Cmd::ClearGroup), (tr!("Nest in a new timeline"), Cmd::Nest)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -1912,7 +1938,7 @@ impl App {
                 ui.menu_button(theme::entry(&format!("{}\t{}", tr!("Edit tool"), tools::active_name(self.st.tool, self.st.mode))), |ui| tools::tool_menu(ui, &mut self.st));
             });
             ui.menu_button(i18n::trc("menu", "Insert"), |ui| {
-                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Title"), Cmd::InsertTitle), (tr!("Automatic subtitles…"), Cmd::AutoSubtitles), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker)] {
+                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Title"), Cmd::InsertTitle), (tr!("Automatic subtitles…"), Cmd::AutoSubtitles), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker), (tr!("New timeline"), Cmd::NewTimeline)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2663,8 +2689,17 @@ impl eframe::App for App {
             }
             self.st.ram = self.preview.ram_band();
             self.st.clips_copied = self.clipboard.is_some() && !self.st.transitions.paste && !self.st.keys_clip.paste;
+            crate::timelines_ui::strip(ui, &mut self.st);
+            if self.st.turned {
+                self.timeline.turn(&self.st.doc.project);
+            }
             self.timeline.show(ui, &mut self.st);
         });
+        if std::mem::take(&mut self.st.turned) {
+            self.playback.stop();
+            self.ram_play = None;
+            ctx.request_repaint();
+        }
         self.st.playing = self.playback.is_playing();
         // The timeline takes over from the source viewer: a click there, playback, an eyedropper.
         let clicked = ctx.input(|i| i.pointer.primary_pressed().then(|| i.pointer.interact_pos()).flatten()).is_some_and(|p| self.timeline.on_lanes(p) && ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background));
@@ -2762,10 +2797,8 @@ impl eframe::App for App {
         }
         self.export.show(&ctx, &mut self.st, || (project.clone(), rt.clone()));
         self.captions.show(&ctx, &mut self.st);
-        let polled = self.vertical.poll(&mut self.st, &ctx);
-        if let Some(outcome) = polled.or_else(|| self.vertical.show(&ctx, &mut self.st, &self.gpu)) {
-            self.reshaped(outcome, &ctx);
-        }
+        self.vertical.poll(&mut self.st, &ctx);
+        self.vertical.show(&ctx, &mut self.st, &self.gpu);
         if self.playback.is_playing() {
             self.playback.update(project.clone(), rt.clone());
         }

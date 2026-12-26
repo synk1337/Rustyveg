@@ -8,13 +8,14 @@
 //! editing so fast.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use rveg_audio::stretch::Shift;
 use rveg_core::{Curve, Envelope, FrameRate, Param, PluginRef, Time, VelocityMap, tr};
 use rveg_video::PanCrop;
 use rveg_video::color::{Grade, Hdr};
 use rveg_video::stabilize::Stabilize;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub use rveg_core::{Attach, Id};
 
@@ -718,6 +719,8 @@ pub enum MediaSource {
     VideoGenerator { generator: PluginRef, width: u32, height: u32 },
         /// Audio generator (sound effect, tone…).
     AudioGenerator { generator: PluginRef },
+    /// Another timeline of the project, that of this media ([`crate::timelines`]).
+    Timeline,
 }
 
 /// A piece of a media kept aside, ready to be placed (see [`crate::pieces`]), in the media's time.
@@ -775,6 +778,92 @@ pub struct Marker {
     pub label: String,
 }
 
+/// A timeline of the project while another one is open ([`crate::timelines`]): what the project
+/// itself holds of the one that is.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Timeline {
+    /// Its media: its name, and what places it in another one.
+    pub media: Id,
+    pub width: u32,
+    pub height: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion_blur: Option<MotionBlur>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub video_tracks: Vec<VideoTrack>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub audio_tracks: Vec<AudioTrack>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub video_output_fx: Vec<PluginRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video_output_grade: Option<Grade>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub master_fx: Vec<PluginRef>,
+    pub master_volume_db: Param,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub markers: Vec<Marker>,
+}
+
+/// Something large that does not change where it is: the states of the history, and the threads
+/// that render, all hold the same one. It is written as what it holds.
+#[derive(Debug)]
+pub struct Shared<T>(Arc<T>);
+
+impl<T> Shared<T> {
+    pub fn new(value: T) -> Shared<T> {
+        Shared(Arc::new(value))
+    }
+
+    /// The very same one, not only an equal one.
+    pub fn is(&self, other: &Shared<T>) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl<T: Clone> Shared<T> {
+    pub fn take(self) -> T {
+        Arc::unwrap_or_clone(self.0)
+    }
+
+    /// To change it: the others that hold it keep it as it was.
+    pub fn make_mut(&mut self) -> &mut T {
+        Arc::make_mut(&mut self.0)
+    }
+}
+
+impl<T> Clone for Shared<T> {
+    fn clone(&self) -> Shared<T> {
+        Shared(self.0.clone())
+    }
+}
+
+impl<T> std::ops::Deref for Shared<T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T: PartialEq> PartialEq for Shared<T> {
+    fn eq(&self, other: &Shared<T>) -> bool {
+        self.is(other) || *self.0 == *other.0
+    }
+}
+
+impl<T: Serialize> Serialize for Shared<T> {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        (**self).serialize(s)
+    }
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Shared<T> {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Shared<T>, D::Error> {
+        T::deserialize(d).map(Shared::new)
+    }
+}
+
+/// The settings, the tracks, the output and the markers are those of the timeline that is open. The
+/// others wait in `timelines`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Project {
     pub settings: ProjectSettings,
@@ -797,6 +886,12 @@ pub struct Project {
     pub master_volume_db: Param,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub markers: Vec<Marker>,
+    /// The media of the timeline that is open; `None`: the project has no other one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_timeline: Option<Id>,
+    /// The other timelines, in no particular order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timelines: Vec<Shared<Timeline>>,
         /// Next free identifier.
     pub next_id: u64,
 }
@@ -819,6 +914,8 @@ impl Project {
             master_fx: Vec::new(),
             master_volume_db: 0.0.into(),
             markers: Vec::new(),
+            open_timeline: None,
+            timelines: Vec::new(),
             next_id: 1,
         }
     }
@@ -895,7 +992,7 @@ impl Project {
         for m in &self.media {
             check_id(m.id, &mut errors);
         }
-        for track in &self.video_tracks {
+        for track in self.each_timeline().flat_map(|t| t.video) {
             check_id(track.id, &mut errors);
             for (i, e) in track.events.iter().enumerate() {
                 check_id(e.id, &mut errors);
@@ -914,7 +1011,7 @@ impl Project {
                 }
             }
         }
-        for track in &self.audio_tracks {
+        for track in self.each_timeline().flat_map(|t| t.audio) {
             check_id(track.id, &mut errors);
             for (i, e) in track.events.iter().enumerate() {
                 check_id(e.id, &mut errors);
@@ -933,6 +1030,7 @@ impl Project {
                 }
             }
         }
+        errors.extend(self.timeline_errors());
         if errors.is_empty() { Ok(()) } else { Err(errors) }
     }
 

@@ -117,6 +117,7 @@ impl<'a> Scene<'a> {
         }
         let now = source_run(src, e, local);
         let pos = match (e.resample, self.shutter) {
+            _ if src.is_continuous() => now,
             (Resample::Nearest, None) => (now + 1e-6).floor(),
             // As its motion blur goes: from the picture shown, at its pace.
             (Resample::Nearest, Some(s)) => {

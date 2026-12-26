@@ -31,6 +31,7 @@ use crate::attached::{Scene, Space};
 use crate::model::{BlendMode, Id, Matte, MatteKind, Project, ProjectSettings, Resample, VideoEvent, VideoTrack};
 use rveg_video::blend;
 use rveg_video::time::{EchoMode, Temporal};
+use crate::nested::Nested;
 use crate::runtime::Runtime;
 
 /// Whether the light copies of the videos (proxies) can stand for them.
@@ -147,9 +148,10 @@ pub enum Node {
     /// `before` toward `after` by `mix`, within `mask` if there is one: the mix and the mask of
     /// an effect of time.
     Mixed { before: Box<Node>, after: Box<Node>, mix: f32, mask: Option<MaskOp> },
-        /// Tracks composited from lowest to highest, (frame, opacity, mode), then laid over black.
+        /// Tracks composited from lowest to highest, (frame, opacity, mode), then laid over black,
+    /// unless it is `clear`: a timeline inside another one, transparent where nothing is on it.
     /// Each layer can read the picture of those beneath it (blend modes, light wrap).
-    Stack { width: u32, height: u32, layers: Vec<(Node, f32, BlendMode)> },
+    Stack { width: u32, height: u32, layers: Vec<(Node, f32, BlendMode)>, clear: bool },
         /// Before / after: the columns to the left of `x` come from `before`.
     Split { before: Box<Node>, after: Box<Node>, x: u32 },
     /// Average of several times, in linear light (motion blur).
@@ -248,8 +250,8 @@ pub(crate) fn stabilization(src: &dyn VideoSource, e: &VideoEvent, local: Time) 
     let s = e.stabilize.as_ref().filter(|s| s.active())?;
     let pos = source_position(src, e, local);
     let pos = match e.resample {
-        Resample::Nearest => clamp_index(src, e, (pos + 1e-6).floor() as i64) as f64,
-        Resample::Blend | Resample::OpticalFlow => pos,
+        Resample::Nearest if !src.is_continuous() => clamp_index(src, e, (pos + 1e-6).floor() as i64) as f64,
+        _ => pos,
     };
     s.inverse_at(pos)
 }
@@ -317,12 +319,18 @@ struct Ctx<'a> {
     sizes: RefCell<HashMap<Id, Option<(u32, u32)>>>,
     /// The sources are not read: only what it would take is noted.
     reading: Option<&'a Cell<Reading>>,
+    /// The range of the output, for the timelines inside it too.
+    hdr: Option<&'a Hdr>,
+    /// A timeline inside another one: transparent where nothing is on it.
+    clear: bool,
+    /// For a small picture of the timeline: the sources are read apart from the playback.
+    thumbnail: bool,
 }
 
 impl<'a> Ctx<'a> {
     fn new(project: &'a Project, rt: &'a Runtime, q: Quality) -> Ctx<'a> {
         let (width, height) = output_size(&project.settings, q);
-        Ctx { project, rt, width, height, scale: q.scale, whole: q.whole, grades: q.grades, mask_view: None, shutter: None, copies: q.copies, sizes: RefCell::default(), reading: None }
+        Ctx { project, rt, width, height, scale: q.scale, whole: q.whole, grades: q.grades, mask_view: None, shutter: None, copies: q.copies, sizes: RefCell::default(), reading: None, hdr: project.settings.hdr.as_ref(), clear: false, thumbnail: false }
     }
 
     /// The size an event is read at from the copy of its media, if one can stand for it: `exact` is
@@ -382,7 +390,7 @@ impl<'a> Ctx<'a> {
     /// where what they are attached to brings them.
     fn grade(&self, g: &Grade, space: Space, t: Time, local: Time, detected: ColorSpace) -> GradeOp {
         let placed = self.scene().grade(g, space, t);
-        grade_op(self.rt, placed.as_ref().unwrap_or(g), local, detected, self.project.settings.hdr.as_ref())
+        grade_op(self.rt, placed.as_ref().unwrap_or(g), local, detected, self.hdr)
     }
 
         /// Mask view requested for this color grade.
@@ -506,7 +514,13 @@ fn instants(project: &Project, rt: &Runtime, t: Time, open: Time, size: (u32, u3
             let own = || moves(&e.fx[..framed], Space::Picture(e), local, Some(e.length)) || moves(&e.fx[framed..], Space::Clip(e), local, Some(e.length));
             moving = moving || own() || (before && transition(e.transition.as_ref())) || fading(true) || fading(false);
             before = true;
-            if let Some((_, _, rate)) = rt.video_format(e.media).filter(|_| !rt.is_still(e.media)) {
+            if let Some(nested) = rt.nested(e.media) {
+                // As many as what is on it asks for.
+                let (from, to) = (e.source_seconds(local), e.source_seconds((local + open).min(e.length)));
+                let settings = &nested.project().settings;
+                let inside = instants(nested.project(), nested.rt(), Time::from_seconds(from.min(to)), Time::from_seconds((to - from).abs()), (settings.width, settings.height));
+                crossed = crossed.max(f64::from(inside));
+            } else if let Some((_, _, rate)) = rt.video_format(e.media).filter(|_| !rt.is_still(e.media)) {
                 crossed = crossed.max((e.source_seconds((local + open).min(e.length)) - e.source_seconds(local)).abs() * rate.fps());
             }
         }
@@ -592,12 +606,43 @@ fn plan_instant(project: &Project, rt: &Runtime, t: Time, q: Quality, shutter: O
         return Node::Split { before: before.boxed(), after: after.boxed(), x };
     }
     let c = Ctx { mask_view: q.mask_view.filter(|_| q.grades), shutter, reading, ..Ctx::new(project, rt, q) };
-    let mut out = plan_stack(&c, &project.video_tracks, t);
+    plan_whole(&c, t)
+}
+
+/// The tracks of the project, then its output.
+fn plan_whole(c: &Ctx, t: Time) -> Node {
+    let project = c.project;
+    let mut out = plan_stack(c, &project.video_tracks, t);
     if let Some(g) = project.video_output_grade.as_ref().filter(|g| g.enabled && c.grades) {
         out = graded(out, c.grade(g, Space::Frame(None), t, t, ColorSpace::Rec709), c.view(GradeSlot::Output));
     }
     // The output's exit animation ends with the project.
     c.chain(&project.video_output_fx, Space::Frame(None), out, FxContext { length: Some(project.duration()), ..c.fx(t, c.scale) })
+}
+
+/// What a timeline inside another one shows at its time `t`, in a picture of `size`, for one of the
+/// clips of `c`.
+fn plan_nested(c: &Ctx, nested: &Nested, t: Time, size: (u32, u32), shutter: Option<Shutter>) -> Node {
+    let project = nested.project();
+    let scale = size.0 as f32 / project.settings.width.max(1) as f32;
+    let inside = Ctx { project, rt: nested.rt(), width: size.0, height: size.1, scale, mask_view: None, shutter, sizes: RefCell::default(), clear: true, ..*c };
+    plan_whole(&inside, t)
+}
+
+/// The picture of a timeline by itself, on the CPU: for what reads the media of a clip one frame
+/// after another (thumbnails, tracking, colors…).
+pub(crate) fn picture_of(nested: &Nested, t: Time, size: (u32, u32), copies: Copies, thumbnail: bool) -> Frame {
+    let q = Quality { copies, ..Quality::preview(1.0) };
+    let c = Ctx { thumbnail, ..Ctx::new(nested.project(), nested.rt(), q) };
+    run(plan_nested(&c, nested, t, size, None))
+}
+
+/// Whether what a timeline shows at time `t` can be read in no time.
+pub(crate) fn is_at_hand(nested: &Nested, t: Time, size: (u32, u32)) -> bool {
+    let found = Cell::new(Reading::default());
+    let c = Ctx { reading: Some(&found), ..Ctx::new(nested.project(), nested.rt(), Quality::preview(1.0)) };
+    drop(plan_nested(&c, nested, t, size, None));
+    !found.get().slow
 }
 
 /// `tracks` composited at time `t`, from the bottom one to the top one, over black.
@@ -620,10 +665,14 @@ fn plan_stack(c: &Ctx, tracks: &[VideoTrack], t: Time) -> Node {
                 layer = Node::Matte { input: layer.boxed(), matte: node.boxed(), luma: m.kind == MatteKind::Luma, invert: m.invert };
             }
             let opacity = track.opacity.value_at(t).clamp(0.0, 1.0);
-            layers.push((layer, opacity, track.blend));
+            match layer {
+                // A timeline shown as it is, with nothing beneath: its layers are the first ones here.
+                Node::Stack { width: w, height: h, layers: inside, clear: true } if layers.is_empty() && opacity >= 1.0 && track.blend == BlendMode::SourceAlpha && (w, h) == (width, height) => layers = inside,
+                layer => layers.push((layer, opacity, track.blend)),
+            }
         }
     }
-    Node::Stack { width, height, layers }
+    Node::Stack { width, height, layers, clear: c.clear }
 }
 
 /// Picture of a track at time `t`, its grade and effects included (`None`: nothing there).
@@ -913,7 +962,7 @@ const TIME_DEPTH: u32 = 2;
 /// up to itself (`depth`: how many effects of time asked for this one).
 fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
     let local = t - e.start;
-    let (mut node, (sw, sh), k) = plan_source(c, e, local);
+    let (mut node, (sw, sh), k, size) = plan_source(c, e, local);
     let framed = framed_from(c.rt, &e.fx);
     let place = |node: Node| {
         let s = &c.project.settings;
@@ -947,7 +996,12 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
         let covers = |r: &CropRect| Placing::new(r, fit, s.width as f64, s.height as f64).covers(src);
         let bars = pc.filter(|pc| !pc.bars.is_empty() && !(covers(&rect) && trail.as_ref().is_none_or(|(to, _)| covers(to)))).map(|pc| (pc.bars, pc.behind(src, out).scaled(k)));
         let trail = trail.map(|(to, n)| (to.scaled(k), n));
-        Node::Place { input: node.boxed(), rect: rect.scaled(k), trail, bars, fit, width: c.width, height: c.height }
+        let rect = rect.scaled(k);
+        // A picture that fills the output, dot for dot, is already there: most clips of a project.
+        if trail.is_none() && bars.is_none() && size == (c.width, c.height) && Placing::new(&rect, fit, f64::from(c.width), f64::from(c.height)).is_still() {
+            return node;
+        }
+        Node::Place { input: node.boxed(), rect, trail, bars, fit, width: c.width, height: c.height }
     };
     let mut placed = false;
     for (i, r) in e.fx[..n.min(e.fx.len())].iter().enumerate() {
@@ -1028,24 +1082,26 @@ fn plan_upto(c: &Ctx, e: &VideoEvent, t: Time, n: usize, depth: u32) -> Node {
 
 /// The picture an event starts from at local time `local`: its source (velocity, resampling,
 /// reduced for the preview, stabilized) and its color grade, or the picture beneath it for an
-/// adjustment clip. With the size of the source in project pixels and the reduction applied.
-fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) {
+/// adjustment clip. With the size of the source in project pixels, the reduction applied and the size
+/// of the picture.
+fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64, (u32, u32)) {
     let s = &c.project.settings;
-    let hdr = s.hdr.as_ref();
+    let hdr = c.hdr;
     if c.project.is_adjustment(e.media) {
         // What lies beneath, already at the output's size; graded like a source.
         let mut node = Node::Backdrop { width: c.width, height: c.height };
         if let Some(g) = e.grade.as_ref().filter(|g| g.enabled && c.grades) {
             node = graded(node, c.grade(g, Space::Picture(e), e.start + local, local, ColorSpace::Rec709), c.view(GradeSlot::Event(e.id)));
         }
-        return (node, (s.width, s.height), c.width as f64 / s.width.max(1) as f64);
+        return (node, (s.width, s.height), c.width as f64 / s.width.max(1) as f64, (c.width, c.height));
     }
     let src = c.rt.video(e.media);
     let (sw, sh) = src.size();
+    let nested = c.rt.nested(e.media);
     // Reduced preview: the source is shrunk before the effects (much faster), and
     // pixel-based parameters such as the Pan/Crop frame are scaled the same way.
     // A drawing without pixels of its own is made at the size of a larger output, the same way.
-    let reduced = if c.scale < 1.0 { !c.whole && sw > 4 && sh > 4 } else { c.scale > 1.0 && src.any_size() };
+    let reduced = if c.scale < 1.0 { !c.whole && sw > 4 && sh > 4 } else { c.scale > 1.0 && src.any_size() && nested.is_none() };
     let exact = if reduced { (((sw as f32 * c.scale).round() as u32).max(2), ((sh as f32 * c.scale).round() as u32).max(2)) } else { c.read_size(e, src.as_ref()) };
     let copy = c.copy_size(e, src.as_ref(), exact);
     let size = copy.unwrap_or(exact);
@@ -1056,6 +1112,7 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
         r.set(Reading { slow: now.slow || !src.at_hand(i, exact), copied: now.copied || copy.is_some() });
         Picture::Rgb(Frame::new(4, 4))
     };
+    let read = |i: i64| if c.thumbnail && c.reading.is_none() { Picture::Rgb(src.thumbnail(i, size.0, size.1)) } else { read(i) };
     let shrink = |picture: Picture| {
         let done = picture.size() == size;
         let node = Node::from(picture);
@@ -1069,7 +1126,7 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
         (shrink(a), shrink(b), key)
     };
     // Motion blur: each neighbor stabilized on its own, the shutter sees what motion is left.
-    let blurred = trail(c, src.as_ref(), e, local).map(|(i0, i1, exposure)| {
+    let blurred = trail(c, src.as_ref(), e, local).filter(|_| nested.is_none()).map(|(i0, i1, exposure)| {
         let (mut a, mut b, mut key) = pair(i0, i1);
         for (node, i) in [(&mut a, i0), (&mut b, i1)] {
             if let Some(inverse) = e.stabilize.as_ref().and_then(|s| s.inverse_at(i as f64)) {
@@ -1082,6 +1139,8 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
     });
     let unblurred = blurred.is_none();
     let mut node = blurred.unwrap_or_else(|| match pick(src.as_ref(), e, local) {
+        // Not one of its frames: what is on it at that very instant.
+        _ if nested.is_some() => nested.map_or_else(|| Node::Backdrop { width: size.0, height: size.1 }, |n| nested_source(c, n, e, local, size)),
         Pick::One(i) => shrink(read(i)),
         // Optical flow: both neighbors go into the graph and the frame between them is made on the
         // engine that renders (the GPU too).
@@ -1114,7 +1173,36 @@ fn plan_source(c: &Ctx, e: &VideoEvent, local: Time) -> (Node, (u32, u32), f64) 
             _ => node = graded(node, op, view),
         }
     }
-    (node, (sw, sh), k)
+    (node, (sw, sh), k, size)
+}
+
+/// What a clip of a timeline shows of it at local time `local`: slowed down, all the pictures of
+/// what is on it. Its motion blur is that of what moves on it, at the pace of the clip.
+fn nested_source(c: &Ctx, nested: &Nested, e: &VideoEvent, local: Time, size: (u32, u32)) -> Node {
+    let (rate, lasts) = (nested.project().settings.frame_rate, nested.length().seconds());
+    let at = |seconds: f64| Time::from_seconds(if e.loop_media { seconds.rem_euclid(lasts) } else { seconds });
+    let now = e.source_seconds(local);
+    let shutter = c.shutter.map(|s| {
+        let pace = ((e.source_seconds(local + s.gap) - now) / s.gap.seconds().max(1e-9)).abs();
+        Shutter { since: s.since.scale(pace), gap: s.gap.scale(pace) }
+    });
+    let plan = |seconds: f64| plan_nested(c, nested, at(seconds), size, shutter);
+    let frame = now * rate.fps();
+    let part = (frame - frame.floor()) as f32;
+    if e.resample == Resample::Nearest || shutter.is_some() || !(1e-3..=1.0 - 1e-3).contains(&part) {
+        // On a frame, but for a rounding: that one.
+        let whole = frame.round();
+        return plan(if (frame - whole).abs() < 1e-3 { rate.time_of_frame(whole as i64).seconds() } else { now });
+    }
+    // Two of its frames, and the way from one to the other.
+    let [i, j] = [frame.floor() as i64, frame.floor() as i64 + 1];
+    let [a, b] = [i, j].map(|i| plan(rate.time_of_frame(i).seconds()).boxed());
+    if e.resample == Resample::OpticalFlow {
+        let key = FlowKey { print: 0xcbf2_9ce4_8422_2325, width: size.0, height: size.1 }.with([nested.print(), i as u64, j as u64]);
+        Node::Between { a, b, progress: part, key }
+    } else {
+        Node::Transition { a, b, fx: None, params: ParamValues::default(), progress: part, ctx: c.fx(local, size.0 as f32 / nested.project().settings.width.max(1) as f32) }
+    }
 }
 
 /// An event's opacity, then its blend mode, after its effects.
@@ -1296,14 +1384,22 @@ fn run_in(node: Node, below: Option<&Frame>) -> Frame {
             frame.map_in_place(|p| p.scale(gain));
             frame
         }
-        Node::Stack { width, height, layers } => {
+        Node::Stack { width, height, layers, clear } => {
             // Over nothing, so a blend mode on the lowest layer leaves it as it is; then over black.
             let mut out = Frame::filled(width, height, Rgba::TRANSPARENT);
-            for (node, opacity, mode) in layers {
+            for (k, (node, opacity, mode)) in layers.into_iter().enumerate() {
                 let layer = run_in(node, Some(&out));
+                if k == 0 && opacity >= 1.0 && mode == BlendMode::SourceAlpha && layer.size() == out.size() {
+                    // Over nothing, it is the picture so far.
+                    out = layer;
+                    out.map_in_place(|p| if p.a > 0.0 { p } else { Rgba::TRANSPARENT });
+                    continue;
+                }
                 blend::composite(&mut out, &layer, opacity, mode);
             }
-            out.map_in_place(|p| Rgba { a: 1.0, ..p });
+            if !clear {
+                out.map_in_place(|p| Rgba { a: 1.0, ..p });
+            }
             out
         }
         Node::Split { before, after, x } => {

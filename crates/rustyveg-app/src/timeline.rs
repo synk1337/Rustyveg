@@ -542,6 +542,10 @@ type BySound<T> = HashMap<usize, (Weak<dyn rveg_audio::AudioSource>, T)>;
 
 pub struct Timeline {
     pub px_per_sec: f32,
+    /// Zoom, time and height shown of the timelines that were open, by their tracks; the tracks of
+    /// the one that is open.
+    sights: HashMap<Id, (f32, f64, f32)>,
+    open: Vec<Id>,
     /// Time (s) at the left edge of the tracks.
     pub scroll: f64,
     pub scroll_y: f32,
@@ -613,6 +617,8 @@ impl Default for Timeline {
     fn default() -> Self {
         Timeline {
             px_per_sec: 90.0,
+            sights: HashMap::new(),
+            open: Vec::new(),
             scroll: 0.0,
             scroll_y: 0.0,
             drag: Drag::None,
@@ -642,6 +648,11 @@ impl Default for Timeline {
             menu_blocked: false,
         }
     }
+}
+
+/// The tracks of the timeline that is open.
+fn tracks_of(p: &Project) -> impl Iterator<Item = Id> + '_ {
+    p.video_tracks.iter().map(|t| t.id).chain(p.audio_tracks.iter().map(|t| t.id))
 }
 
 /// `d` (s) rounded to whole frames.
@@ -819,6 +830,21 @@ impl Timeline {
             start += f.length;
         }
         painter.vline(self.x_of(lanes.left(), secs(spot.at)), lanes.y_range(), Stroke::new(2.0, color));
+    }
+
+    /// Another timeline is open: seen as it was left, whole the first time.
+    pub fn turn(&mut self, project: &Project) {
+        (self.drag, self.context) = (Drag::None, None);
+        self.env_sel.clear();
+        let left = (self.px_per_sec, self.scroll, self.scroll_y);
+        self.sights.extend(self.open.drain(..).map(|track| (track, left)));
+        match tracks_of(project).find_map(|t| self.sights.get(&t)) {
+            Some(&(zoom, scroll, y)) => (self.px_per_sec, self.scroll, self.scroll_y) = (zoom, scroll, y),
+            None => {
+                self.scroll_y = 0.0;
+                self.zoom_to_fit(project);
+            }
+        }
     }
 
     /// Adjusts the zoom to see the whole project.
@@ -1170,6 +1196,8 @@ impl Timeline {
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State) {
+        self.open.clear();
+        self.open.extend(tracks_of(&st.doc.project));
         let full = ui.available_rect_before_wrap();
         let (full, resp) = ui.allocate_exact_size(full.size(), Sense::click_and_drag());
         let painter = ui.painter_at(full);
@@ -1790,6 +1818,9 @@ impl Timeline {
                                 if generator.plugin == "rveg.gen.solid" && matches!(generator.params.get("color"), Some(rveg_core::ParamValue::Color(c)) if c[3] <= 0.0))
                         });
                         let (body, strip) = match (adjust, sel) {
+                            // A timeline: teal, to be told from a plain clip at a glance.
+                            (false, true) if project.is_timeline(e.media) => (Color32::from_rgb(38, 112, 134), Color32::from_rgb(62, 160, 188)),
+                            (false, false) if project.is_timeline(e.media) => (Color32::from_rgb(24, 74, 90), Color32::from_rgb(38, 106, 128)),
                             (false, true) => (Color32::from_rgb(86, 104, 176), Color32::from_rgb(122, 146, 228)),
                             (false, false) => (Color32::from_rgb(56, 68, 116), Color32::from_rgb(78, 96, 158)),
                             (true, true) => (Color32::from_rgb(118, 80, 168), Color32::from_rgb(158, 116, 214)),
@@ -1806,6 +1837,7 @@ impl Timeline {
                                 x += step;
                             }
                         }
+                        let nested = project.media_item(e.media).filter(|m| project.is_timeline(m.id)).map(|m| icons::with(icons::TIMELINE, &m.name));
                         // Thumbnail filmstrip.
                         let to_come = st.rt.awaits_picture(e.media);
                         let src = st.rt.video(e.media);
@@ -1821,6 +1853,11 @@ impl Timeline {
                         x = r.left() + ((x - r.left()) / thumb_w).floor() * thumb_w;
                         while x < r.right().min(clip.right()) && thumb_h > 10.0 && !adjust && !blank && !to_come {
                             let local = Time::from_seconds(((x - r.left()) / self.px_per_sec) as f64);
+                            // Past the end of the timeline it shows, there is nothing.
+                            if nested.is_some() && src.duration().is_some_and(|d| !e.loop_media && !(0.0..d.seconds()).contains(&e.source_seconds(local))) {
+                                x += thumb_w;
+                                continue;
+                            }
                             let index = source_frame(e, src.as_ref(), local);
                             if let Some(tex) = self.thumbs.get(ctx, &src, index, (px_w, px_h)) {
                                 let tr = Rect::from_min_size(pos2(x, r.top() + STRIP_H), vec2(thumb_w, thumb_h));
@@ -1844,6 +1881,7 @@ impl Timeline {
                         let body = Rect::from_min_max(pos2(r.left().max(clip.left()), r.top() + STRIP_H), pos2(r.right().min(clip.right()), r.bottom())).shrink2(vec2(5.0, 2.0));
                         let one_line = words.filter(|_| body.height() < 14.0).map(|w| w.replace('\n', " "));
                         let name = one_line.as_deref().unwrap_or(name);
+                        let name = nested.as_deref().unwrap_or(name);
                         if let Some(words) = words.filter(|_| one_line.is_none() && body.width() > 40.0) {
                             let (font, color) = (theme::font(theme::SMALL), theme::faded(theme::BRIGHT, 0.85));
                             let mut job = egui::text::LayoutJob::simple(words.replace('\n', " "), font.clone(), color, body.width());
@@ -1995,7 +2033,8 @@ impl Timeline {
                         }
                         // The effects icon at the top right; the name stops before it.
                         let edge = open_right.min(clip.right());
-                        let name = &crate::clip_sounds::clip_name(project, &st.rt, e);
+                        let name = crate::clip_sounds::clip_name(project, &st.rt, e);
+                        let name = &if project.is_timeline(e.media) { icons::with(icons::TIMELINE, &name) } else { name };
                         let fx_icon = event_icons(x0.max(clip.left()), edge, r.top())
                             .filter(|_| self.show_buttons)
                             .and_then(|[_, _, fx]| icons_shown(painter, [fx], [!e.fx.is_empty()], x0.max(clip.left()), name, zone_of(e.id).is_some())[0]);
@@ -2718,6 +2757,12 @@ impl Timeline {
                 Some(Hit { id, zone: Zone::Transition | Zone::TransitionEnd { .. }, .. }) => {
                     if let Some(o) = overlap_of(&st.doc.project, id) {
                         transition_ui::play(st, o.start, o.end);
+                    }
+                }
+                // The clip of a timeline opens it.
+                Some(Hit { id, zone: Zone::Body | Zone::Left | Zone::Right, .. }) if crate::timelines_ui::timeline_of(&st.doc.project, id).is_some() => {
+                    if let Some(media) = crate::timelines_ui::timeline_of(&st.doc.project, id) {
+                        crate::timelines_ui::open(st, media);
                     }
                 }
                 // Like Vegas: the render region takes the clip's extent, the playhead goes to its
@@ -4107,6 +4152,10 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
     }
     if rveg_engine::slots::of_clip(&st.doc.project, &st.rt, id).is_some_and(|s| !s.stays) && ui.button(tr!("Replace the clip…")).on_hover_text(tr!("Another file in its place: its cuts, speed, effects and transitions stay. Or drop one on it with Alt")).clicked() {
         crate::spots_ui::pick_for(st, id);
+        ui.close();
+    }
+    let clips = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
+    if crate::timelines_ui::clip_menu(ui, st, id, &clips) {
         ui.close();
     }
     ui.separator();

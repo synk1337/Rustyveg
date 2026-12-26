@@ -30,8 +30,23 @@ use rveg_core::{Time, pictures, tr};
 use crate::model::{Id, Project};
 
 pub const FORMAT: &str = "rustyveg-project";
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 pub const EXTENSION: &str = "rveg";
+
+/// The version of the file of a project: that of the first Rustyveg that can read it whole. 2: it has
+/// several timelines.
+fn version_of(p: &Project) -> u32 {
+    if p.open_timeline.is_some() || !p.timelines.is_empty() { 2 } else { 1 }
+}
+
+/// Where one is on a timeline that is not open.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Place {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<(Time, Time)>,
+    #[serde(default)]
+    pub cursor: Time,
+}
 
 /// What isn't the edit but is restored on reopening: the render region, the cursor position, the
 /// in and out points of the media. Outside the history: as in Vegas, Ctrl+Z does not undo the
@@ -46,11 +61,32 @@ pub struct View {
     /// In and out points chosen on the media, in their own time: what is placed of them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub marks: BTreeMap<Id, (Time, Time)>,
+    /// The timelines that have a tab, in their order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tabs: Vec<Id>,
+    /// The region and the cursor of the timelines that are not open.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub places: BTreeMap<Id, Place>,
 }
 
 impl View {
     fn is_default(&self) -> bool {
         *self == View::default()
+    }
+
+    /// Leaves the timeline `from` for `to`, where one was on it.
+    fn go_to(&mut self, from: Id, to: Id) {
+        self.places.insert(from, Place { region: self.region, cursor: self.cursor });
+        let Place { region, cursor } = self.places.remove(&to).unwrap_or_default();
+        (self.region, self.cursor) = (region, cursor);
+    }
+
+    /// The timelines that have a tab, in their order: the one open always has one. Empty: there is
+    /// only one timeline.
+    pub fn tabs_of(&self, p: &Project) -> Vec<Id> {
+        let mut tabs: Vec<Id> = self.tabs.iter().copied().filter(|id| p.is_timeline(*id)).collect();
+        tabs.extend(p.open_timeline.filter(|open| !tabs.contains(open)));
+        tabs
     }
 }
 
@@ -134,7 +170,7 @@ pub fn to_json_with_view(project: &Project, view: &View) -> String {
 }
 
 fn file_text(project: &Project, view: &View, autosave: Option<&Autosave>) -> String {
-    let mut out = FileOut { format: FORMAT, version: VERSION, generator: format!("Rustyveg {}", env!("CARGO_PKG_VERSION")), autosave, project, view, pictures: BTreeMap::new() };
+    let mut out = FileOut { format: FORMAT, version: version_of(project), generator: format!("Rustyveg {}", env!("CARGO_PKG_VERSION")), autosave, project, view, pictures: BTreeMap::new() };
     let write = |out: &FileOut| serde_json::to_string_pretty(out).expect("a project is always serializable");
     let text = write(&out);
     out.pictures = pictures::used(&text);
@@ -175,6 +211,10 @@ fn read(text: &str) -> Result<(Project, View, usize), String> {
     view.region = view.region.filter(|(a, b)| b > a && *a >= Time::ZERO);
     view.cursor = view.cursor.max(Time::ZERO);
     view.marks.retain(|_, (a, b)| *b > *a && *a >= Time::ZERO);
+    for place in view.places.values_mut() {
+        place.region = place.region.filter(|(a, b)| b > a && *a >= Time::ZERO);
+        place.cursor = place.cursor.max(Time::ZERO);
+    }
     let repaired = tamed + project.repair();
     Ok((project, view, repaired))
 }
@@ -451,7 +491,8 @@ impl History {
                 parts.into_iter().flat_map(|t| t.join().expect("a state of the history")).collect()
             })
         };
-        let file = HistoryFile { format: HISTORY_FORMAT.into(), version: VERSION, project: current.clone(), undo: chain(&self.undo), redo: chain(&self.redo), pictures: BTreeMap::new() };
+        let version = self.undo.iter().chain(&self.redo).map(|(_, p)| version_of(p)).fold(version_of(current), u32::max);
+        let file = HistoryFile { format: HISTORY_FORMAT.into(), version, project: current.clone(), undo: chain(&self.undo), redo: chain(&self.redo), pictures: BTreeMap::new() };
         let file = HistoryFile { pictures: held.into_inner().unwrap_or_else(PoisonError::into_inner), ..file };
         serde_json::to_string(&file).expect("a history is always serializable")
     }
@@ -484,6 +525,16 @@ impl History {
                     out.push((label.clone(), p?));
                 }
             }
+            // The timelines that a step did not touch are the same ones, not others alike.
+            let mut near = current;
+            for (_, p) in &mut out {
+                for t in &mut p.timelines {
+                    if let Some(same) = near.timelines.iter().find(|n| n.media == t.media && *n == t) {
+                        *t = same.clone();
+                    }
+                }
+                near = p;
+            }
             out.reverse();
             Some(out)
         };
@@ -509,6 +560,7 @@ pub struct Document {
     pub view: View,
         /// View at the last save (only the region counts for "modified").
     saved_view: View,
+    turns: u64,
         /// State at the last history point.
     baseline: Project,
     revision: u64,
@@ -550,6 +602,7 @@ impl Document {
             history: History::default(),
             view: View::default(),
             saved_view: View::default(),
+            turns: 0,
             revision,
             saved_revision: revision,
             damage: None,
@@ -637,6 +690,7 @@ impl Document {
             return false;
         }
         let before = std::mem::replace(&mut self.baseline, self.project.clone());
+        self.follow(&before);
         self.history.record(label, before);
         self.revision = next_revision();
         true
@@ -661,26 +715,85 @@ impl Document {
         if self.project == before {
             return false;
         }
+        self.follow(&before);
         self.history.record(label, before);
         self.baseline = self.project.clone();
         self.revision = next_revision();
         true
     }
 
+    /// Opens another timeline of the project: neither a step of the history nor something to save.
+    pub fn go_to(&mut self, media: Id) -> bool {
+        self.checkpoint(n_("Change"));
+        let dirty = self.is_dirty();
+        if !self.project.go_to(media) {
+            return false;
+        }
+        let before = std::mem::replace(&mut self.baseline, self.project.clone());
+        self.follow(&before);
+        self.revision = next_revision();
+        if !dirty {
+            self.saved_revision = self.revision;
+        }
+        true
+    }
+
+    /// How many times another timeline has opened, whatever opened it.
+    pub fn turns(&self) -> u64 {
+        self.turns
+    }
+
+    /// The timeline that is open may not be that of `before` any more: one is where one was on it.
+    fn follow(&mut self, before: &Project) {
+        // A project with a single timeline does not name it: the tracks tell which one it is.
+        let named = |p: &Project, other: &Project| {
+            p.open_timeline.or_else(|| {
+                let tracks = |v: &[crate::VideoTrack], a: &[crate::AudioTrack]| v.iter().map(|t| t.id).chain(a.iter().map(|t| t.id)).collect::<Vec<Id>>();
+                let own = tracks(&p.video_tracks, &p.audio_tracks);
+                let same = other.each_timeline().find(|t| tracks(t.video, t.audio).iter().any(|id| own.contains(id))).and_then(|t| t.media);
+                same.or_else(|| other.timeline_names().first().map(|t| t.0))
+            })
+        };
+        let (Some(from), Some(to)) = (named(before, &self.project), named(&self.project, before)) else { return };
+        if from == to {
+            return;
+        }
+        self.turns += 1;
+        self.view.go_to(from, to);
+        self.saved_view.go_to(from, to);
+        if self.project.open_timeline.is_some() && !self.view.tabs.contains(&to) {
+            // The one that was open keeps its tab too.
+            if !self.view.tabs.contains(&from) {
+                self.view.tabs.push(from);
+            }
+            self.view.tabs.push(to);
+        }
+    }
+
+    /// One step of the history, towards `next`: seen where it was made, whatever timeline is open
+    /// since.
+    fn step(&mut self, next: Option<Option<Id>>, step: impl Fn(&mut History, &mut Project) -> Option<String>) -> Option<String> {
+        let there = next?.or_else(|| self.project.timeline_names().first().map(|t| t.0));
+        if let Some(there) = there {
+            self.go_to(there);
+        }
+        let label = step(&mut self.history, &mut self.project)?;
+        let before = std::mem::replace(&mut self.baseline, self.project.clone());
+        self.follow(&before);
+        self.revision = next_revision();
+        Some(label)
+    }
+
     pub fn undo(&mut self) -> Option<String> {
         self.checkpoint(n_("Change"));
-        let l = self.history.undo(&mut self.project)?;
-        self.baseline = self.project.clone();
-        self.revision = next_revision();
-        Some(l)
+        let next = self.history.undo.last().map(|(_, p)| p.open_timeline);
+        self.step(next, History::undo)
     }
 
     pub fn redo(&mut self) -> Option<String> {
         self.revert_live();
-        let l = self.history.redo(&mut self.project)?;
-        self.baseline = self.project.clone();
-        self.revision = next_revision();
-        Some(l)
+        let next = self.history.redo.last().map(|(_, p)| p.open_timeline);
+        self.step(next, History::redo)
     }
 
         /// Version number of the content (changes on every modification, undo included); never
@@ -692,7 +805,9 @@ impl Document {
         /// Modified since saving? The edit, the render region or in and out points (not the
         /// cursor).
     pub fn is_dirty(&self) -> bool {
-        self.revision != self.saved_revision || self.view.region != self.saved_view.region || self.view.marks != self.saved_view.marks
+        let region = |v: &View, id: &Id| v.places.get(id).and_then(|p| p.region);
+        let elsewhere = self.view.places.keys().any(|id| region(&self.view, id) != region(&self.saved_view, id));
+        self.revision != self.saved_revision || self.view.region != self.saved_view.region || self.view.marks != self.saved_view.marks || elsewhere
     }
 
     pub fn save_as(&mut self, path: &Path) -> Result<(), String> {

@@ -177,7 +177,7 @@ fn resort(p: &mut Project) {
     p.audio_tracks.iter_mut().for_each(|t| t.sort());
 }
 
-fn shift_params(fx: &mut [PluginRef], dt: Time) {
+pub(crate) fn shift_params(fx: &mut [PluginRef], dt: Time) {
     for r in fx {
         for v in r.params.values_mut() {
             if let ParamValue::Float(env) = v {
@@ -186,6 +186,11 @@ fn shift_params(fx: &mut [PluginRef], dt: Time) {
         }
         r.mask = r.mask.iter().map(|w| w.shifted(dt)).collect();
     }
+}
+
+/// Effects whose time starts at `at`.
+pub(crate) fn params_from(fx: &[PluginRef], at: Time) -> Vec<PluginRef> {
+    split_params(fx, at).1
 }
 
 fn split_params(fx: &[PluginRef], at: Time) -> (Vec<PluginRef>, Vec<PluginRef>) {
@@ -1133,7 +1138,9 @@ pub struct Footprint {
 /// What [`place_media`] will place for `media`.
 pub fn footprint(rt: &Runtime, media: Id) -> Footprint {
     let sounds = streams::of_media(rt, media);
-    Footprint { video: rt.has_video(media) || sounds.is_empty(), sounds, length: rt.duration(media).unwrap_or(DEFAULT_STILL_LENGTH) }
+    // A timeline with nothing on it yet: room to see it.
+    let length = rt.duration(media).filter(|_| rt.nested(media).is_none_or(|n| n.project().duration() > Time::ZERO));
+    Footprint { video: rt.has_video(media) || sounds.is_empty(), sounds, length: length.unwrap_or(DEFAULT_STILL_LENGTH) }
 }
 
 /// Places a media on the timeline at `at`: a video event and an audio event for each of its
@@ -1146,8 +1153,8 @@ pub fn place_media(p: &mut Project, rt: &Runtime, media: Id, at: Time, video_tra
 /// and [`crate::pieces::insert`].
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn place_events(p: &mut Project, rt: &Runtime, media: Id, offset: Time, footprint: &Footprint, at: Time, (video_track, audio_track): (usize, usize), ripple: Ripple) -> Vec<Id> {
-    if p.media_item(media).is_none() {
-        // Removed from the project while it was carried.
+    if p.media_item(media).is_none() || !p.can_place(media) {
+        // Removed from the project while it was carried; or a timeline that would show itself.
         return Vec::new();
     }
     let Footprint { video, sounds, length } = footprint;
@@ -1162,6 +1169,8 @@ pub(crate) fn place_events(p: &mut Project, rt: &Runtime, media: Id, offset: Tim
         let id = p.new_id();
         let mut e = VideoEvent::new(id, media, at, *length);
         (e.group, e.take_offset) = (group, offset);
+        // Past its end, a timeline shows nothing: it may still get longer.
+        e.loop_media = !p.is_timeline(media);
         p.video_tracks[video_track].add(e);
         created.push(id);
     }

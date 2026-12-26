@@ -49,6 +49,11 @@ pub trait VideoSource: Debug + Send + Sync {
     fn any_size(&self) -> bool {
         false
     }
+    /// It has a picture at every instant, not only at its frames: a timeline of the project, slowed
+    /// down, shows all the pictures of what is on it.
+    fn is_continuous(&self) -> bool {
+        false
+    }
     /// Size of the light copy of this video (a proxy), if it has one: any of its frames is read in
     /// no time.
     fn copy_size(&self) -> Option<(u32, u32)> {

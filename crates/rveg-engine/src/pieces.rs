@@ -88,7 +88,8 @@ pub fn insert(p: &mut Project, rt: &Runtime, piece: &Piece, at: Time, tracks: (u
 pub fn uses(p: &Project) -> HashMap<Id, usize> {
     let mut seen = HashSet::new();
     let mut uses = HashMap::new();
-    let events = p.video_tracks.iter().flat_map(|t| &t.events).map(|e| (e.media, e.group)).chain(p.audio_tracks.iter().flat_map(|t| &t.events).map(|e| (e.media, e.group)));
+    let video = p.each_timeline().flat_map(|t| t.video).flat_map(|t| &t.events).map(|e| (e.media, e.group));
+    let events = video.chain(p.each_timeline().flat_map(|t| t.audio).flat_map(|t| &t.events).map(|e| (e.media, e.group)));
     for (media, group) in events {
         if group.is_none_or(|g| seen.insert((media, g))) {
             *uses.entry(media).or_insert(0) += 1;

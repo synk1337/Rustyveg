@@ -1598,10 +1598,11 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
     let rt = st.rt.clone();
     let rate = st.doc.project.settings.frame_rate;
     let error = rt.error(media).map(str::to_owned);
-    let duration = rt.duration(media);
+    let duration = if st.doc.project.open_timeline == Some(media) { Some(st.doc.project.duration()) } else { rt.duration(media) };
     let mut changed = None;
     let m = st.doc.project.media.iter_mut().find(|m| m.id == media)?;
     let icon = match (rt.has_video(media), rt.has_audio(media)) {
+        _ if m.source == MediaSource::Timeline => icons::TIMELINE,
         (false, true) => icons::MUSIC,
         (true, _) if duration.is_some() => icons::FILM,
         _ => icons::IMAGE,
@@ -1648,6 +1649,13 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
                 }
             }
         }
+        MediaSource::Timeline => {
+            ui.add_space(4.0);
+            let here = st.doc.project.open_timeline == Some(media);
+            if ui.add_enabled(!here, egui::Button::new(icons::with(icons::TIMELINE, tr!("Open this timeline")))).clicked() {
+                crate::timelines_ui::open(st, media);
+            }
+        }
         MediaSource::AudioGenerator { .. } => {
             theme::section(ui, tr!("Audio generator (sound effect)"));
             return sound_settings(ui, st, media).or(changed);
@@ -1661,7 +1669,10 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
 fn project_ui(ui: &mut egui::Ui, st: &mut State) -> Changed {
     let mut changed = None;
     let s = &st.doc.project.settings;
-    theme::title(ui, icons::PROJECT, tr!("Project"), "");
+    match crate::timelines_ui::open_name(&st.doc.project) {
+        Some(name) => theme::title(ui, icons::TIMELINE, &name, i18n::trc("media item", "Timeline")),
+        None => theme::title(ui, icons::PROJECT, tr!("Project"), ""),
+    };
     ui.label(theme::note(tr!("Nothing is selected.")));
     theme::line(ui, RichText::new(tr!("{width}×{height} · {fps} fps · {rate} Hz", width = s.width, height = s.height, fps = fps_label(s.frame_rate), rate = s.sample_rate)));
     if ui.button(tr!("Project properties…")).on_hover_text("Alt+Enter").on_hover_text(tr!("Format, frame rate, audio, output FX")).clicked() {
@@ -1934,6 +1945,9 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
     let p = &mut st.doc.project;
     let rate = p.settings.frame_rate;
     theme::section(ui, tr!("Format"));
+    if let Some(open) = p.open_timeline.filter(|_| !p.timelines.is_empty()).and_then(|id| p.media_item(id)) {
+        ui.label(theme::note(tr!("The frame size, the motion blur and the output effects are those of “{name}”; the rest is the same for every timeline of the project.", name = open.name)));
+    }
     grid(ui, "projet", |ui| {
         let s = &mut p.settings;
         theme::name(ui, tr!("Frame size"));

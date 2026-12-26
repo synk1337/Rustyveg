@@ -1064,7 +1064,7 @@ msgstr "오디오 트랙 {number}"
 msgid "Audio track {number} · {name}"
 msgstr "오디오 트랙 {number} · {name}"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/timelines.rs
 msgid "Audio {n}"
 msgstr "오디오 {n}"
 
@@ -3092,7 +3092,7 @@ msgstr "화면 간 지연"
 msgid "Delayed grid"
 msgstr "시간차 격자"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Delete"
 msgstr "삭제"
 
@@ -3225,6 +3225,11 @@ msgstr "윈도우 삭제"
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Delete “{name}”"
 msgstr "“{name}” 삭제"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Delete, and its clip in another timeline"
+msgid_plural "Delete, and its {n} clips in other timelines"
+msgstr[0] "삭제(다른 타임라인의 클립 {n}개 포함)"
 
 #: crates/rustyveg-app/src/audio_library.rs crates/rveg-audio/src/source.rs
 msgid "Demo music"
@@ -3484,6 +3489,10 @@ msgstr "더블클릭: 기본값"
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Double-click: neutral value"
 msgstr "더블클릭: 중립값"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Double-click: rename · drag onto the tracks: place it"
+msgstr "더블클릭: 이름 바꾸기 · 트랙으로 끌기: 배치"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Doubles the sound with slightly detuned copies: thicker and wider."
@@ -3757,9 +3766,13 @@ msgstr "드라이 레벨"
 msgid "Dry run: the verified installer would be launched ({path})."
 msgstr "모의 실행: 확인된 설치 프로그램이 실행될 것입니다 ({path})."
 
-#: crates/rustyveg-app/src/flare_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Duplicate"
 msgstr "복제"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Duplicate a timeline"
+msgstr "타임라인 복제"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Duplicate an element of the flare"
@@ -4288,6 +4301,10 @@ msgstr "이 그레이딩을 LUT로 내보내기…"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Export video"
 msgstr "비디오 내보내기"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Export “{name}”"
+msgstr "“{name}” 내보내기"
 
 #: crates/rustyveg-app/src/export_queue.rs
 msgid "Export: {error}"
@@ -6050,8 +6067,8 @@ msgid "In % of the height of the picture"
 msgstr "화면 높이의 %"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
-msgid "In a copy of the project"
-msgstr "프로젝트 사본에 만들기"
+msgid "In a timeline of its own"
+msgstr "별도의 타임라인에 만들기"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "In a window of its own"
@@ -6241,6 +6258,10 @@ msgstr "불규칙성"
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr "색 분리: 색조, 채도, 휘도"
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "It becomes a clip of the timeline that is open; or drag its tab onto the tracks"
+msgstr "열려 있는 타임라인의 클립이 됩니다. 탭을 트랙으로 끌어도 됩니다"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "다른 클립의 대상과 함께 움직입니다. 미리보기에서 대상을 클릭하면 자동으로 추적합니다"
@@ -6336,6 +6357,14 @@ msgstr "가운데가 십자 위로 옵니다"
 #: crates/rveg-video/src/flare.rs
 msgid "Its own colors"
 msgstr "원래 색"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Its own timeline, {width} × {height}: the other one stays as it was"
+msgstr "별도의 타임라인, {width} × {height}: 다른 타임라인은 그대로입니다"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Its picture does not have the size of this timeline"
+msgstr "화면 크기가 이 타임라인과 다릅니다"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Its place stays, to be filled with another one"
@@ -7259,6 +7288,10 @@ msgstr "배율"
 msgid "Magnifier"
 msgstr "돋보기"
 
+#: crates/rustyveg-app/src/vertical_ui.rs crates/rveg-engine/src/timelines.rs
+msgid "Main timeline"
+msgstr "기본 타임라인"
+
 #: crates/rveg-audio/src/effects.rs
 msgid "Mains frequency"
 msgstr "전원 주파수"
@@ -7895,6 +7928,14 @@ msgstr "네온사인"
 msgid "Nervous"
 msgstr "신경질적으로"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timelines_ui.rs
+msgid "Nest in a new timeline"
+msgstr "새 타임라인에 중첩"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Nest the selected clips in a timeline of their own: a single clip takes their place"
+msgstr "선택한 클립을 별도의 타임라인에 중첩: 하나의 클립이 그 자리를 대신합니다"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Neutral curve"
 msgstr "중립 커브"
@@ -7934,6 +7975,18 @@ msgstr "새 프로젝트: 미디어를 가져오거나 생성기를 추가하세
 #: crates/rveg-video/src/flare.rs
 msgid "New shapes per second"
 msgstr "초당 모양 수"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timelines_ui.rs
+msgid "New timeline"
+msgstr "새 타임라인"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "New timeline in this project"
+msgstr "이 프로젝트에 새 타임라인"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "New timeline, or one that was put away"
+msgstr "새 타임라인 또는 치워 둔 타임라인"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "New track"
@@ -7986,6 +8039,10 @@ msgstr "옆방 (먹먹하게)"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next ruler tick"
 msgstr "다음 눈금자 눈금"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Next timeline"
+msgstr "다음 타임라인"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Next tool"
@@ -8330,6 +8387,10 @@ msgstr "여기에는 촬영된 영상이 없습니다"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Notification"
 msgstr "알림"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Now in “{name}”: double-click its clip to open it"
+msgstr "이제 “{name}” 안에 있습니다: 클립을 더블클릭하면 열립니다"
 
 #: crates/rveg-video/src/generator.rs
 msgid "Number"
@@ -8705,6 +8766,14 @@ msgstr "열까요? GitHub의 버그 신고에 첨부하면 문제 해결에 도�
 msgid "Open its media in the source viewer"
 msgstr "원본 미디어를 소스 뷰어에서 열기"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Open now"
+msgstr "지금 열려 있음"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timelines_ui.rs
+msgid "Open this timeline"
+msgstr "이 타임라인 열기"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Opened: {path}"
 msgstr "열림: {path}"
@@ -8754,6 +8823,10 @@ msgstr "옵티컬 플로우 (부드러운 슬로 모션)"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Options"
 msgstr "옵션"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Or double-click the clip"
+msgstr "또는 클립을 더블클릭"
 
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Or press Delete"
@@ -9242,7 +9315,7 @@ msgstr "시작점과 종료점을 무시하고 전체 배치"
 msgid "Place at cursor"
 msgstr "커서 위치에 배치"
 
-#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/source_viewer.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Place at the cursor"
 msgstr "커서 위치에 배치"
 
@@ -9277,6 +9350,10 @@ msgstr "윈도우 배치"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Placed at {time}; the cursor is at the end, ready for the next one"
 msgstr "{time}에 배치함. 커서가 끝으로 이동해 다음 것을 놓을 수 있습니다"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Placed in {names}"
+msgstr "배치된 곳: {names}"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Placement"
@@ -9546,6 +9623,10 @@ msgstr "이전 구간: {start} → {end}"
 msgid "Previous ruler tick"
 msgstr "이전 눈금자 눈금"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Previous timeline"
+msgstr "이전 타임라인"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Previous tool"
 msgstr "이전 도구"
@@ -9685,6 +9766,18 @@ msgstr "여기에 넣기: 컷, 속도, 효과는 그대로입니다"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Put it near a lamp, a headlight, the sun: it settles on it and follows it, as long as it stays in the zone (the circle, on the picture)"
 msgstr "램프, 전조등, 태양 가까이에 놓으세요: 그 위에 자리 잡고, 영역(화면의 원) 안에 있는 동안 따라갑니다"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Put its clips back here"
+msgstr "안의 클립을 여기로 되돌리기"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Put its tab away"
+msgstr "탭 치우기"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Put the clips of a timeline back"
+msgstr "타임라인의 클립 되돌리기"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
@@ -10322,9 +10415,13 @@ msgstr "실수로 선택된 작은 점을 제거합니다"
 msgid "Removes the 50 or 60 Hz mains hum and its harmonics."
 msgstr "50 또는 60 Hz 전원 험과 그 배음을 제거합니다."
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename"
 msgstr "이름 바꾸기"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Rename a timeline"
+msgstr "타임라인 이름 바꾸기"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Rename an element of the flare"
@@ -10931,10 +11028,6 @@ msgstr "새 버전 저장"
 msgid "Save the montage as a template"
 msgstr "편집본을 템플릿으로 저장"
 
-#: crates/rustyveg-app/src/vertical_ui.rs
-msgid "Save the project first"
-msgstr "먼저 프로젝트를 저장하세요"
-
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Save this curve…"
 msgstr "이 곡선 저장…"
@@ -11118,6 +11211,10 @@ msgstr "이 키프레임을 붙여넣을 클립을 선택하세요"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Select the clips to match (or put the cursor on a clip)."
 msgstr "매칭할 클립을 선택하세요 (또는 커서를 클립 위에 두세요)."
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Select the clips to put in a timeline of their own"
+msgstr "별도의 타임라인에 넣을 클립을 선택하세요"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Select the events to move"
@@ -12757,6 +12854,10 @@ msgstr "이제 클립이 “{name}”을(를) 재생합니다"
 msgid "The clip's whole video track"
 msgstr "클립이 있는 비디오 트랙 전체"
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "The clips of this timeline take the place of its clip"
+msgstr "이 타임라인의 클립들이 그 클립의 자리를 대신합니다"
+
 #: crates/rveg-video/src/flare.rs
 msgid "The color goes from the first one, in the middle, to this one"
 msgstr "가운데의 첫 번째 색에서 이 색으로 바뀝니다"
@@ -12856,6 +12957,10 @@ msgstr "프레임이 가능한 한 적게 움직입니다"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The frame rests, then goes with whoever leaves it"
 msgstr "프레임은 멈춰 있다가 벗어나는 사람을 따라 움직입니다"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame size, the motion blur and the output effects are those of “{name}”; the rest is the same for every timeline of the project."
+msgstr "프레임 크기, 모션 블러, 출력 효과는 “{name}”의 것입니다. 나머지는 프로젝트의 모든 타임라인에 공통입니다."
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The frame stays close to whoever moves"
@@ -13028,6 +13133,10 @@ msgstr "밤은 이제 시작이야"
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"
 msgstr "이전 클립이 미끄러져 나감"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The one that is open stays as it is; both are in the project, each in its tab"
+msgstr "열려 있는 타임라인은 그대로 남습니다. 둘 다 프로젝트에 있고 각각 탭이 있습니다"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The outside of the window"
@@ -13278,6 +13387,10 @@ msgid "The tempo varies: {n} beat, followed one by one."
 msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] "템포가 변합니다: {n}박을 하나씩 추적했습니다."
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "The timeline stays in the project's media, and in the menu of the +"
+msgstr "타임라인은 프로젝트 미디어와 + 메뉴에 남아 있습니다"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "The title, the picture or the video goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "제목, 그림 또는 영상이 다른 클립의 대상과 함께 움직입니다. 미리보기에서 대상을 클릭하면 자동으로 추적합니다"
@@ -13418,6 +13531,10 @@ msgstr "이 클립들은 비트에 맞춰 배치할 수 없습니다: 겹치는 
 msgid "These files are already in the project"
 msgstr "이 파일들은 이미 프로젝트에 있습니다"
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "They become a single clip, to be moved, slowed down, framed or given effects as one. Nothing is lost: it opens with a double-click"
+msgstr "하나의 클립이 되어 한꺼번에 옮기고, 느리게 하고, 프레이밍하고, 효과를 줄 수 있습니다. 잃는 것은 없습니다: 더블클릭하면 열립니다"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "They can be made again at any time: no original file is touched"
 msgstr "언제든지 다시 만들 수 있습니다. 원본 파일은 그대로입니다"
@@ -13446,6 +13563,10 @@ msgstr "가장 얇게 (100)"
 msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
 msgstr "이 FFmpeg는 말을 글로 옮길 수 없습니다. 버전 8 이상의 “full” 빌드가 필요합니다."
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "This clip has its own speed, frame, effects or volume, which would be lost"
+msgstr "이 클립에는 고유한 속도, 프레임, 효과 또는 볼륨이 있어 사라지게 됩니다"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This clip is too short for a transition"
 msgstr "이 클립은 전환을 넣기에 너무 짧습니다"
@@ -13469,10 +13590,6 @@ msgstr "이 편집본"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "This picture could not be read: {error}"
 msgstr "이 이미지를 읽을 수 없습니다: {error}"
-
-#: crates/rustyveg-app/src/vertical_ui.rs
-msgid "This project stays as it is; the copy is saved beside it, and opened"
-msgstr "이 프로젝트는 그대로 두고, 사본을 옆에 저장한 뒤 엽니다"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "This sound cannot be played: {error}"
@@ -13610,6 +13727,10 @@ msgstr "타임코드"
 msgid "Timecode (HH:MM:SS:FF) or seconds:"
 msgstr "타임코드 (HH:MM:SS:FF) 또는 초:"
 
+#: crates/rveg-engine/src/timelines.rs
+msgid "Timeline {n}"
+msgstr "타임라인 {n}"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Timpani"
 msgstr "팀파니"
@@ -13685,6 +13806,10 @@ msgstr "종료점으로 (Shift+O)"
 #: crates/rveg-video/src/transition.rs
 msgid "To the right"
 msgstr "오른쪽으로"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "To try something else without losing this one"
+msgstr "이것을 잃지 않고 다른 시도를 하려면"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Today, {time}"
@@ -14335,7 +14460,7 @@ msgstr "비디오 월"
 msgid "Video wall 4 × 4"
 msgstr "비디오 월 4 × 4"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs crates/rveg-engine/src/timelines.rs
 msgid "Video {n}"
 msgstr "비디오 {n}"
 
@@ -15219,6 +15344,10 @@ msgstr "낮음"
 msgid "media"
 msgstr "미디어"
 
+#: crates/rveg-engine/src/timelines.rs
+msgid "media “{name}”: its timeline is missing"
+msgstr "미디어 “{name}”: 타임라인이 없습니다"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "mix of the others"
 msgstr "다른 소리의 믹스"
@@ -15497,6 +15626,14 @@ msgstr "Rustyveg 템플릿이 아니거나 손상되었습니다"
 msgid "this version has no verifiable installer"
 msgstr "이 버전에는 확인 가능한 설치 프로그램이 없습니다"
 
+#: crates/rveg-engine/src/timelines.rs
+msgid "timeline {id}: it is inside itself"
+msgstr "타임라인 {id}: 자기 자신 안에 들어 있습니다"
+
+#: crates/rveg-engine/src/timelines.rs
+msgid "timeline {id}: its media is missing"
+msgstr "타임라인 {id}: 미디어가 없습니다"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "to go on editing, large files"
 msgstr "편집을 이어가기 위한 용도, 큰 파일"
@@ -15504,6 +15641,10 @@ msgstr "편집을 이어가기 위한 용도, 큰 파일"
 #: crates/rveg-media/src/convert.rs
 msgid "too long for this size: export a shorter part, or allow a larger file"
 msgstr "이 크기에는 너무 깁니다: 더 짧은 부분을 내보내거나 더 큰 파일을 허용하세요"
+
+#: crates/rveg-engine/src/runtime.rs
+msgid "too many timelines inside one another"
+msgstr "타임라인이 너무 깊게 중첩되었습니다"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "too short: it starts again"
@@ -15759,6 +15900,10 @@ msgstr "{m}분 {s}초"
 msgid "{name} (bypassed)"
 msgstr "{name} (바이패스됨)"
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "{name} (copy)"
+msgstr "{name} (복사본)"
+
 #: crates/rustyveg-app/src/font_picker.rs
 msgid "{name} (not installed)"
 msgstr "{name} (설치되지 않음)"
@@ -15835,6 +15980,11 @@ msgstr[0] "클립 {n}개를 {time}에 배치함"
 msgid "{n} clip placed in the montage"
 msgid_plural "{n} clips placed in the montage"
 msgstr[0] "클립 {n}개를 편집본에 배치함"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "{n} clip put back; the timeline stays in the project's media"
+msgid_plural "{n} clips put back; the timeline stays in the project's media"
+msgstr[0] "클립 {n}개를 되돌렸습니다. 타임라인은 프로젝트 미디어에 남아 있습니다"
 
 #: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "{n} clip · {length}"
@@ -16343,6 +16493,14 @@ msgstr "“{name}” 추가됨: 미리 보기에서 남길 색상을 클릭하�
 msgid "“{name}” added: place its window in the preview (drag it, its handles resize it)"
 msgstr "“{name}” 추가됨: 미리 보기에서 윈도우를 배치하세요 (드래그로 이동, 핸들로 크기 조절)"
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” already shows the timeline that is open: only one of the two can be inside the other"
+msgstr "“{name}”에 이미 열려 있는 타임라인이 들어 있습니다: 둘 중 하나만 다른 하나 안에 들어갈 수 있습니다"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” cannot be placed here: too many timelines would be inside one another"
+msgstr "“{name}”은(는) 여기에 배치할 수 없습니다: 타임라인이 너무 깊게 중첩됩니다"
+
 #: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "“{name}” copied: Paste adds it to another chain"
 msgstr "“{name}”을(를) 복사했습니다: 붙여넣기로 다른 체인에 추가합니다"
@@ -16354,6 +16512,10 @@ msgstr "“{name}”을(를) 읽을 수 없습니다: {error}"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” could not be written: {error}"
 msgstr "“{name}”을(를) 쓸 수 없습니다: {error}"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” deleted: Ctrl+Z brings it back"
+msgstr "“{name}” 삭제됨: Ctrl+Z로 되돌릴 수 있습니다"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” has been modified."
@@ -16387,6 +16549,18 @@ msgstr "“{name}”은(는) 이미 프로젝트에 있습니다"
 msgid "“{name}” is in your templates"
 msgstr "“{name}”이(가) 내 템플릿에 있습니다"
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” is open"
+msgstr "“{name}”을(를) 열었습니다"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” is put away: it stays in the project's media"
+msgstr "“{name}”을(를) 치웠습니다: 프로젝트 미디어에 남아 있습니다"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” is ready: place it in another timeline like any media"
+msgstr "“{name}” 준비 완료: 다른 미디어처럼 다른 타임라인에 배치하세요"
+
 #: crates/rustyveg-app/src/opening.rs
 msgid "“{name}” is still being opened: it can be placed in a moment"
 msgstr "“{name}”을(를) 아직 여는 중입니다: 잠시 후 배치할 수 있습니다"
@@ -16410,6 +16584,10 @@ msgstr "“{name}”이(가) 편집본의 음악입니다: 컷이 박자에 맞�
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "“{name}” is the name of another template"
 msgstr "“{name}”은(는) 다른 템플릿의 이름입니다"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” is the timeline that is open: it cannot be placed inside itself"
+msgstr "“{name}”은(는) 열려 있는 타임라인입니다: 자기 자신 안에 배치할 수 없습니다"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” kept: it is in “Add element”, under “My elements”"
@@ -16845,6 +17023,11 @@ msgstr "소리"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgctxt "media"
+msgid "Timelines"
+msgstr "타임라인"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgctxt "media"
 msgid "Videos"
 msgstr "동영상"
 
@@ -16852,6 +17035,11 @@ msgstr "동영상"
 msgctxt "media item"
 msgid "Media"
 msgstr "미디어"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgctxt "media item"
+msgid "Timeline"
+msgstr "타임라인"
 
 #: crates/rustyveg-app/src/app.rs
 msgctxt "menu"

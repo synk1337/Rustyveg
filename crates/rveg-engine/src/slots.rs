@@ -289,7 +289,7 @@ fn paced(rate: f64, was: f64, slowed: f64) -> f64 {
 pub fn fill(p: &mut Project, rt: &Runtime, clips: &[Id], choice: &Choice) -> Option<Filled> {
     let events: Vec<VideoEvent> = clips.iter().filter_map(|id| edit::video_event(p, *id).cloned()).collect();
     let first = events.first()?;
-    if p.media_item(choice.media).is_none() || rt.awaits_picture(choice.media) {
+    if p.media_item(choice.media).is_none() || !p.can_place(choice.media) || rt.awaits_picture(choice.media) {
         return None;
     }
     let mut done = Filled::default();

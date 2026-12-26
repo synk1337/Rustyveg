@@ -1036,7 +1036,7 @@ msgstr ""
 msgid "Audio track {number} · {name}"
 msgstr ""
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/timelines.rs
 msgid "Audio {n}"
 msgstr ""
 
@@ -3064,7 +3064,7 @@ msgstr ""
 msgid "Delayed grid"
 msgstr ""
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Delete"
 msgstr ""
 
@@ -3199,6 +3199,12 @@ msgstr ""
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Delete “{name}”"
 msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Delete, and its clip in another timeline"
+msgid_plural "Delete, and its {n} clips in other timelines"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/rustyveg-app/src/audio_library.rs crates/rveg-audio/src/source.rs
 msgid "Demo music"
@@ -3451,6 +3457,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Double-click: neutral value"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Double-click: rename · drag onto the tracks: place it"
 msgstr ""
 
 #: crates/rveg-audio/src/presets.rs
@@ -3725,8 +3735,12 @@ msgstr ""
 msgid "Dry run: the verified installer would be launched ({path})."
 msgstr ""
 
-#: crates/rustyveg-app/src/flare_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Duplicate"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Duplicate a timeline"
 msgstr ""
 
 #: crates/rustyveg-app/src/flare_ui.rs
@@ -4255,6 +4269,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Export video"
+msgstr ""
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Export “{name}”"
 msgstr ""
 
 #: crates/rustyveg-app/src/export_queue.rs
@@ -6019,7 +6037,7 @@ msgid "In % of the height of the picture"
 msgstr ""
 
 #: crates/rustyveg-app/src/vertical_ui.rs
-msgid "In a copy of the project"
+msgid "In a timeline of its own"
 msgstr ""
 
 #: crates/rustyveg-app/src/dock.rs
@@ -6210,6 +6228,10 @@ msgstr ""
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr ""
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "It becomes a clip of the timeline that is open; or drag its tab onto the tracks"
+msgstr ""
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr ""
@@ -6304,6 +6326,14 @@ msgstr ""
 
 #: crates/rveg-video/src/flare.rs
 msgid "Its own colors"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Its own timeline, {width} × {height}: the other one stays as it was"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Its picture does not have the size of this timeline"
 msgstr ""
 
 #: crates/rustyveg-app/src/spots_ui.rs
@@ -7228,6 +7258,10 @@ msgstr ""
 msgid "Magnifier"
 msgstr ""
 
+#: crates/rustyveg-app/src/vertical_ui.rs crates/rveg-engine/src/timelines.rs
+msgid "Main timeline"
+msgstr ""
+
 #: crates/rveg-audio/src/effects.rs
 msgid "Mains frequency"
 msgstr ""
@@ -7868,6 +7902,14 @@ msgstr ""
 msgid "Nervous"
 msgstr ""
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timelines_ui.rs
+msgid "Nest in a new timeline"
+msgstr ""
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Nest the selected clips in a timeline of their own: a single clip takes their place"
+msgstr ""
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Neutral curve"
 msgstr ""
@@ -7906,6 +7948,18 @@ msgstr ""
 
 #: crates/rveg-video/src/flare.rs
 msgid "New shapes per second"
+msgstr ""
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timelines_ui.rs
+msgid "New timeline"
+msgstr ""
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "New timeline in this project"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "New timeline, or one that was put away"
 msgstr ""
 
 #: crates/rustyveg-app/src/timeline.rs
@@ -7958,6 +8012,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next ruler tick"
+msgstr ""
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Next timeline"
 msgstr ""
 
 #: crates/rustyveg-app/src/tools.rs
@@ -8302,6 +8360,10 @@ msgstr ""
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Notification"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Now in “{name}”: double-click its clip to open it"
 msgstr ""
 
 #: crates/rveg-video/src/generator.rs
@@ -8684,6 +8746,14 @@ msgstr ""
 msgid "Open its media in the source viewer"
 msgstr ""
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Open now"
+msgstr ""
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timelines_ui.rs
+msgid "Open this timeline"
+msgstr ""
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Opened: {path}"
 msgstr ""
@@ -8734,6 +8804,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Options"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Or double-click the clip"
 msgstr ""
 
 #: crates/rustyveg-app/src/keys_view.rs
@@ -9224,7 +9298,7 @@ msgstr ""
 msgid "Place at cursor"
 msgstr ""
 
-#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/source_viewer.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Place at the cursor"
 msgstr ""
 
@@ -9258,6 +9332,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Placed at {time}; the cursor is at the end, ready for the next one"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Placed in {names}"
 msgstr ""
 
 #: crates/rveg-video/src/flare.rs
@@ -9528,6 +9606,10 @@ msgstr ""
 msgid "Previous ruler tick"
 msgstr ""
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Previous timeline"
+msgstr ""
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Previous tool"
 msgstr ""
@@ -9666,6 +9748,18 @@ msgstr ""
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Put it near a lamp, a headlight, the sun: it settles on it and follows it, as long as it stays in the zone (the circle, on the picture)"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Put its clips back here"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Put its tab away"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Put the clips of a timeline back"
 msgstr ""
 
 #: crates/rustyveg-app/src/color_ui.rs
@@ -10308,8 +10402,12 @@ msgstr ""
 msgid "Removes the 50 or 60 Hz mains hum and its harmonics."
 msgstr ""
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Rename a timeline"
 msgstr ""
 
 #: crates/rustyveg-app/src/flare_ui.rs
@@ -10910,10 +11008,6 @@ msgstr ""
 msgid "Save the montage as a template"
 msgstr ""
 
-#: crates/rustyveg-app/src/vertical_ui.rs
-msgid "Save the project first"
-msgstr ""
-
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Save this curve…"
 msgstr ""
@@ -11096,6 +11190,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Select the clips to match (or put the cursor on a clip)."
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Select the clips to put in a timeline of their own"
 msgstr ""
 
 #: crates/rustyveg-app/src/app/commands.rs
@@ -12738,6 +12836,10 @@ msgstr ""
 msgid "The clip's whole video track"
 msgstr ""
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "The clips of this timeline take the place of its clip"
+msgstr ""
+
 #: crates/rveg-video/src/flare.rs
 msgid "The color goes from the first one, in the middle, to this one"
 msgstr ""
@@ -12836,6 +12938,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The frame rests, then goes with whoever leaves it"
+msgstr ""
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame size, the motion blur and the output effects are those of “{name}”; the rest is the same for every timeline of the project."
 msgstr ""
 
 #: crates/rustyveg-app/src/vertical_ui.rs
@@ -13008,6 +13114,10 @@ msgstr ""
 
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"
+msgstr ""
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The one that is open stays as it is; both are in the project, each in its tab"
 msgstr ""
 
 #: crates/rustyveg-app/src/layers_ui.rs
@@ -13260,6 +13370,10 @@ msgid_plural "The tempo varies: {n} beats, followed one by one."
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "The timeline stays in the project's media, and in the menu of the +"
+msgstr ""
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "The title, the picture or the video goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr ""
@@ -13400,6 +13514,10 @@ msgstr ""
 msgid "These files are already in the project"
 msgstr ""
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "They become a single clip, to be moved, slowed down, framed or given effects as one. Nothing is lost: it opens with a double-click"
+msgstr ""
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "They can be made again at any time: no original file is touched"
 msgstr ""
@@ -13428,6 +13546,10 @@ msgstr ""
 msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
 msgstr ""
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "This clip has its own speed, frame, effects or volume, which would be lost"
+msgstr ""
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This clip is too short for a transition"
 msgstr ""
@@ -13450,10 +13572,6 @@ msgstr ""
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "This picture could not be read: {error}"
-msgstr ""
-
-#: crates/rustyveg-app/src/vertical_ui.rs
-msgid "This project stays as it is; the copy is saved beside it, and opened"
 msgstr ""
 
 #: crates/rustyveg-app/src/sound_library.rs
@@ -13592,6 +13710,10 @@ msgstr ""
 msgid "Timecode (HH:MM:SS:FF) or seconds:"
 msgstr ""
 
+#: crates/rveg-engine/src/timelines.rs
+msgid "Timeline {n}"
+msgstr ""
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Timpani"
 msgstr ""
@@ -13666,6 +13788,10 @@ msgstr ""
 
 #: crates/rveg-video/src/transition.rs
 msgid "To the right"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "To try something else without losing this one"
 msgstr ""
 
 #: crates/rustyveg-app/src/autosave.rs
@@ -14318,7 +14444,7 @@ msgstr ""
 msgid "Video wall 4 × 4"
 msgstr ""
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs crates/rveg-engine/src/timelines.rs
 msgid "Video {n}"
 msgstr ""
 
@@ -15200,6 +15326,10 @@ msgstr ""
 msgid "media"
 msgstr ""
 
+#: crates/rveg-engine/src/timelines.rs
+msgid "media “{name}”: its timeline is missing"
+msgstr ""
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "mix of the others"
 msgstr ""
@@ -15480,12 +15610,24 @@ msgstr ""
 msgid "this version has no verifiable installer"
 msgstr ""
 
+#: crates/rveg-engine/src/timelines.rs
+msgid "timeline {id}: it is inside itself"
+msgstr ""
+
+#: crates/rveg-engine/src/timelines.rs
+msgid "timeline {id}: its media is missing"
+msgstr ""
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "to go on editing, large files"
 msgstr ""
 
 #: crates/rveg-media/src/convert.rs
 msgid "too long for this size: export a shorter part, or allow a larger file"
+msgstr ""
+
+#: crates/rveg-engine/src/runtime.rs
+msgid "too many timelines inside one another"
 msgstr ""
 
 #: crates/rustyveg-app/src/spots_ui.rs
@@ -15746,6 +15888,10 @@ msgstr ""
 msgid "{name} (bypassed)"
 msgstr ""
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "{name} (copy)"
+msgstr ""
+
 #: crates/rustyveg-app/src/font_picker.rs
 msgid "{name} (not installed)"
 msgstr ""
@@ -15825,6 +15971,12 @@ msgstr[1] ""
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "{n} clip placed in the montage"
 msgid_plural "{n} clips placed in the montage"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "{n} clip put back; the timeline stays in the project's media"
+msgid_plural "{n} clips put back; the timeline stays in the project's media"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -16402,6 +16554,14 @@ msgstr ""
 msgid "“{name}” added: place its window in the preview (drag it, its handles resize it)"
 msgstr ""
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” already shows the timeline that is open: only one of the two can be inside the other"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” cannot be placed here: too many timelines would be inside one another"
+msgstr ""
+
 #: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "“{name}” copied: Paste adds it to another chain"
 msgstr ""
@@ -16412,6 +16572,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” could not be written: {error}"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” deleted: Ctrl+Z brings it back"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs
@@ -16446,6 +16610,18 @@ msgstr ""
 msgid "“{name}” is in your templates"
 msgstr ""
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” is open"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” is put away: it stays in the project's media"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” is ready: place it in another timeline like any media"
+msgstr ""
+
 #: crates/rustyveg-app/src/opening.rs
 msgid "“{name}” is still being opened: it can be placed in a moment"
 msgstr ""
@@ -16468,6 +16644,10 @@ msgstr ""
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "“{name}” is the name of another template"
+msgstr ""
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” is the timeline that is open: it cannot be placed inside itself"
 msgstr ""
 
 #: crates/rustyveg-app/src/flare_ui.rs
@@ -16907,12 +17087,22 @@ msgstr ""
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgctxt "media"
+msgid "Timelines"
+msgstr ""
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgctxt "media"
 msgid "Videos"
 msgstr ""
 
 #: crates/rustyveg-app/src/inspector.rs
 msgctxt "media item"
 msgid "Media"
+msgstr ""
+
+#: crates/rustyveg-app/src/inspector.rs
+msgctxt "media item"
+msgid "Timeline"
 msgstr ""
 
 #: crates/rustyveg-app/src/app.rs

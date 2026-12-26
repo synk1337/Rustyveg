@@ -535,6 +535,12 @@ impl App {
             }
             Cmd::InsertAdjustment => self.insert_adjustment(),
             Cmd::InsertTitle => self.insert_title(),
+            Cmd::NewTimeline => crate::timelines_ui::create(&mut self.st),
+            Cmd::Nest => {
+                let ids = self.st.selection.clone();
+                crate::timelines_ui::nest(&mut self.st, &ids);
+            }
+            Cmd::PrevTimeline | Cmd::NextTimeline => crate::timelines_ui::next(&mut self.st, cmd == Cmd::NextTimeline),
             Cmd::Mute => self.toggle_track_flag(false, false),
             Cmd::MuteOnly => self.toggle_track_flag(false, true),
             Cmd::Solo => self.toggle_track_flag(true, false),
@@ -967,6 +973,11 @@ impl App {
             self.st.status = tr!("The media of the copied events are not in this project").into();
             return;
         }
+        let media: Vec<Id> = clip.video.iter().map(|(_, e)| e.media).chain(clip.audio.iter().map(|(_, e)| e.media)).collect();
+        if crate::timelines_ui::refused(&mut self.st, media) {
+            return;
+        }
+        let p = &self.st.doc.project;
         let rate = p.settings.frame_rate;
         let at = snap_to_frame(self.st.cursor, rate);
         let clicked = self.st.aimed.filter(|a| a.since_copy).and_then(|a| {
@@ -1487,14 +1498,6 @@ fn edit_points(p: &Project) -> Vec<Time> {
 pub fn event_name(p: &Project, id: Id) -> String {
     let media = edit::video_event(p, id).map(|e| e.media).or_else(|| edit::audio_event(p, id).map(|e| e.media));
     media.and_then(|m| p.media_item(m)).map_or("?".to_owned(), |m| m.name.clone())
-}
-
-/// Where the version of a project in another shape goes: `film.rveg` → `film 9x16.rveg`.
-pub(super) fn upright_path(path: &Path, (w, h): (u32, u32)) -> PathBuf {
-    let stem = path.file_stem().map_or("project".into(), |s| s.to_string_lossy().into_owned());
-    let shape = [(9, 16), (4, 5), (1, 1), (16, 9)].into_iter().find(|(x, y)| (f64::from(w) * f64::from(*y) / f64::from(h) / f64::from(*x) - 1.0).abs() < 0.01).unwrap_or((w, h));
-    let new = path.with_file_name(format!("{stem} {}x{}.{}", shape.0, shape.1, document::EXTENSION));
-    if new.exists() { next_version(&new) } else { new }
 }
 
 /// Next version of a project: `film.rveg` → `film_01.rveg`, `film_01.rveg` → `film_02.rveg`

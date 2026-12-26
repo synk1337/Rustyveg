@@ -543,13 +543,18 @@ pub fn held(p: &Project, media: Id, cross: Id) -> Vec<Thing> {
 
 /// Takes a cross away: what was attached to it stays where it is at `t`.
 pub fn remove(p: &mut Project, rt: &Runtime, media: Id, cross: Id, t: Time) {
-    for thing in held(p, media, cross) {
-        if thing.attach(p).is_some_and(|a| a.cross == cross) {
-            thing.leave(p, rt, t);
-        } else {
-            thing.with_second(p, rt, None, t);
+    // On the other timelines too: at the start of what follows it, there.
+    let open = p.open_timeline;
+    p.timelines_mut(|other| other.plays().any(|m| m == media), |p| {
+        for thing in held(p, media, cross) {
+            let t = if p.open_timeline == open { t } else { thing.extent(p).0 };
+            if thing.attach(p).is_some_and(|a| a.cross == cross) {
+                thing.leave(p, rt, t);
+            } else {
+                thing.with_second(p, rt, None, t);
+            }
         }
-    }
+    });
     if let Some(m) = p.media.iter_mut().find(|m| m.id == media) {
         m.crosses.retain(|c| c.id != cross);
     }

@@ -69,6 +69,7 @@ mod text_ui;
 mod theme;
 mod thumbs;
 mod timeline;
+mod timelines_ui;
 mod tools;
 mod transition_ui;
 mod update;

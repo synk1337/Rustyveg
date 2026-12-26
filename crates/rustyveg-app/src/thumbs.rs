@@ -29,8 +29,9 @@ struct Queue {
 
 pub struct Thumbs {
     queue: Arc<(Mutex<Queue>, Condvar)>,
-    done: Receiver<(Key, egui::ColorImage)>,
-    textures: HashMap<Key, egui::TextureHandle>,
+    done: Receiver<(Key, u32, egui::ColorImage)>,
+    /// With the height that was asked for.
+    textures: HashMap<Key, (egui::TextureHandle, u32)>,
     pending: HashSet<Key>,
     /// The sources met: as long as this reference is kept, no other source gets their address.
     sources: HashMap<usize, Weak<dyn VideoSource>>,
@@ -60,7 +61,7 @@ impl Drop for Thumbs {
     }
 }
 
-fn work(queue: &(Mutex<Queue>, Condvar), tx: &Sender<(Key, egui::ColorImage)>) {
+fn work(queue: &(Mutex<Queue>, Condvar), tx: &Sender<(Key, u32, egui::ColorImage)>) {
     let (lock, cv) = queue;
     loop {
         let job = {
@@ -79,7 +80,7 @@ fn work(queue: &(Mutex<Queue>, Condvar), tx: &Sender<(Key, egui::ColorImage)>) {
         let f = job.src.thumbnail(job.key.1, w, h);
         let rgb = f.to_rgb8(Rgba::BLACK);
         let img = egui::ColorImage::from_rgb([f.width() as usize, f.height() as usize], &rgb);
-        if tx.send((job.key, img)).is_err() {
+        if tx.send((job.key, h, img)).is_err() {
             return;
         }
         job.ctx.request_repaint();
@@ -89,9 +90,9 @@ fn work(queue: &(Mutex<Queue>, Condvar), tx: &Sender<(Key, egui::ColorImage)>) {
 impl Thumbs {
     /// Stores the thumbnails that have arrived; call once per displayed frame.
     pub fn receive(&mut self, ctx: &egui::Context) {
-        while let Ok((key, img)) = self.done.try_recv() {
+        while let Ok((key, height, img)) = self.done.try_recv() {
             self.pending.remove(&key);
-            self.textures.insert(key, ctx.load_texture("thumbnail", img, egui::TextureOptions::LINEAR));
+            self.textures.insert(key, (ctx.load_texture("thumbnail", img, egui::TextureOptions::LINEAR), height));
         }
         if self.textures.len() > MAX_TEXTURES {
             self.textures.clear();
@@ -104,11 +105,12 @@ impl Thumbs {
         }
     }
 
-    /// The thumbnail if it is ready; otherwise it is requested.
+    /// The thumbnail if it is ready; otherwise it is requested. One that has become too small (a track
+    /// made taller) is shown until its larger one is there.
     pub fn get(&mut self, ctx: &egui::Context, src: &Arc<dyn VideoSource>, index: i64, size: (u32, u32)) -> Option<&egui::TextureHandle> {
         let key = (Arc::as_ptr(src) as *const () as usize, index);
         self.sources.entry(key.0).or_insert_with(|| Arc::downgrade(src));
-        if !self.textures.contains_key(&key) && self.pending.insert(key) {
+        if self.textures.get(&key).is_none_or(|(_, height)| height * 4 < size.1 * 3) && self.pending.insert(key) {
             let (lock, cv) = &*self.queue;
             let mut q = lock.lock().unwrap_or_else(|e| e.into_inner());
             q.jobs.push(Job { key, src: src.clone(), size, ctx: ctx.clone() });
@@ -121,7 +123,7 @@ impl Thumbs {
             }
             cv.notify_one();
         }
-        self.textures.get(&key)
+        self.textures.get(&key).map(|t| &t.0)
     }
 
     /// The thumbnail, or while it is computed, the nearest one already there.
@@ -130,6 +132,38 @@ impl Thumbs {
         if self.get(ctx, src, index, size).is_none() {
             key = self.textures.keys().filter(|k| k.0 == key.0).min_by_key(|k| k.1.abs_diff(index)).copied()?;
         }
-        self.textures.get(&key)
+        self.textures.get(&key).map(|t| &t.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::*;
+
+    #[test]
+    fn a_thumbnail_becomes_larger_with_its_track() {
+        let (ctx, mut thumbs) = (egui::Context::default(), Thumbs::default());
+        let p = rveg_engine::demo::build();
+        let media = p.video_tracks.iter().flat_map(|t| &t.events).next().unwrap().media;
+        let rt = rveg_engine::Runtime::for_project(&p);
+        let src = rt.video(media);
+        let mut height = |asked: u32, wanted: usize| {
+            let start = Instant::now();
+            loop {
+                thumbs.receive(&ctx);
+                let there = thumbs.get(&ctx, &src, 0, (asked * 16 / 9, asked)).map(|t| t.resolution()[1]);
+                if there == Some(wanted) || start.elapsed() > Duration::from_secs(20) {
+                    return (there, thumbs.pending.len());
+                }
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        };
+        assert_eq!(height(40, 40), (Some(40), 0));
+        // Hardly taller, or shorter: the same one.
+        assert_eq!(height(50, 40), (Some(40), 0));
+        assert_eq!(height(20, 40), (Some(40), 0));
+        assert_eq!(height(160, 160), (Some(160), 0));
     }
 }

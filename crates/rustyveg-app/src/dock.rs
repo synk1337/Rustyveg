@@ -369,7 +369,7 @@ const MORE: f32 = 26.0;
 
 /// The tabs of a bar `room` wide that show, with their width: all of them where they fit (closer
 /// together if need be), else the first ones, and always the `front` one. `widths`: their titles.
-fn fitting(widths: &[f32], front: usize, room: f32) -> Vec<(usize, f32)> {
+pub(crate) fn fitting(widths: &[f32], front: usize, room: f32) -> Vec<(usize, f32)> {
     let total: f32 = widths.iter().sum();
     let n = widths.len() as f32;
     for pad in [22.0, 14.0] {

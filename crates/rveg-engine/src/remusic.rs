@@ -292,7 +292,7 @@ fn retime(p: &mut Project, rt: &Runtime, music: Id, map: &Map) {
 /// sound.
 pub fn change(p: &mut Project, rt: &Runtime, old: Id, new: Id, from: Time) -> Option<Changed> {
     let start = p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == old).map(|e| e.start).min()?;
-    if !rt.has_audio(new) {
+    if !rt.has_audio(new) || !p.can_place(new) {
         return None;
     }
     let lasted = p.duration();

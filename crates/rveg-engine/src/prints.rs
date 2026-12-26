@@ -115,7 +115,7 @@ impl Printer<'_> {
 
     /// What is beneath and above the tracks.
     fn whole(&mut self) -> u64 {
-        let Project { settings, media: _, video_tracks: _, audio_tracks: _, video_output_fx, video_output_grade, master_fx: _, master_volume_db: _, markers: _, next_id: _ } = self.project;
+        let Project { settings, media: _, video_tracks: _, audio_tracks: _, video_output_fx, video_output_grade, master_fx: _, master_volume_db: _, markers: _, open_timeline: _, timelines: _, next_id: _ } = self.project;
         let ProjectSettings { width, height, frame_rate, sample_rate: _, channels: _, motion_blur, hdr } = settings;
         let settings = self.of(&(width, height, frame_rate, motion_blur, hdr));
         let quality = hash(&format!("{:?}", Quality { copies: Copies::Never, ..self.q }));

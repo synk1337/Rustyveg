@@ -536,6 +536,12 @@ icons! {
         p.frame(3.4, 5.0, 14.0, 10.2, 1.0);
         p.frame(8.6, 13.8, 20.6, 19.0, 1.0);
     }
+    /// A timeline: its clips.
+    TIMELINE = p => {
+        p.frame(3.0, 5.0, 21.0, 19.0, 2.0);
+        p.block(6.2, 8.2, 13.0, 11.0, 0.7);
+        p.block(10.6, 13.0, 17.8, 15.8, 0.7);
+    }
     /// The pen that draws curves point by point: its nib.
     PEN = p => {
         p.line(&[(4.2, 19.8), (6.4, 10.6), (13.2, 6.4), (17.6, 10.8), (13.4, 17.6), (4.2, 19.8)]);

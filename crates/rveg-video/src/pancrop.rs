@@ -652,6 +652,14 @@ impl Placing {
         (self.half.0 + (dx * self.cos + dy * self.sin) / self.step.0, self.half.1 + (-dx * self.sin + dy * self.cos) / self.step.1)
     }
 
+    /// Whether a source of the size of the output is left where it is: the output is the source, pixel
+    /// for pixel.
+    pub fn is_still(&self) -> bool {
+        let same = |a: f64, b: f64, most: f64| (a - b).abs() <= most;
+        let ((sx, sy), (cx, cy), (hx, hy)) = (self.step, self.center, self.half);
+        same(sx, 1.0, 1e-9) && same(sy, 1.0, 1e-9) && same(self.sin, 0.0, 1e-9) && self.cos > 0.0 && same(cx, hx, 1e-6) && same(cy, hy, 1e-6)
+    }
+
     /// Whether the source covers the whole output: no bars.
     pub fn covers(&self, src: (u32, u32)) -> bool {
         let (w, h) = (2.0 * self.half.0, 2.0 * self.half.1);
@@ -771,6 +779,19 @@ mod tests {
         let src = quadrants(16, 8);
         let out = render_rect(&src, &CropRect::full(16, 8), Fit::KEEP, 16, 8);
         assert_eq!(out, src);
+    }
+
+    #[test]
+    fn a_picture_is_still_only_where_it_already_is() {
+        let still = |rect: CropRect, fit: Fit| Placing::new(&rect, fit, 1920.0, 1080.0).is_still();
+        let full = CropRect::full(1920, 1080);
+        assert!(still(full, Fit::KEEP) && still(CropRect::fit(1920, 1080, 1920.0 / 1080.0), Fit::KEEP));
+        // Half of a picture twice as small, as in a reduced preview.
+        assert!(Placing::new(&CropRect::full(1920, 1080).scaled(0.5), Fit::KEEP, 960.0, 540.0).is_still());
+        for moved in [full.centered_at(961.0, 540.0), full.centered_at(960.0, 540.01), full.zoom(1.0001), CropRect { rotation: 0.01, ..full }, CropRect { rotation: 180.0, ..full }] {
+            assert!(!still(moved, Fit::KEEP), "{moved:?}");
+        }
+        assert!(!still(full, Fit { flip_h: true, ..Fit::KEEP }) && !still(full, Fit { flip_v: true, ..Fit::KEEP }));
     }
 
     #[test]

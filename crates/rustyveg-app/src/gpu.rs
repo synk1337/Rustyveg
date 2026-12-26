@@ -632,7 +632,7 @@ impl Sources {
                     collect(input, out);
                     *largest = (*largest).max(image_bytes(*width, *height));
                 }
-                Node::Stack { width, height, layers } => {
+                Node::Stack { width, height, layers, .. } => {
                     layers.iter().for_each(|l| collect(&l.0, out));
                     *largest = (*largest).max(image_bytes(*width, *height));
                 }
@@ -1369,7 +1369,7 @@ impl Exec<'_> {
                 self.free(m);
                 Ok(out)
             }
-            Node::Stack { width, height, layers } => {
+            Node::Stack { width, height, layers, clear } => {
                 // Over nothing, then over black (`run`).
                 let out = self.alloc(width, height)?;
                 self.pass("fill", &out, None, None, &[0.0; 4], &[]);
@@ -1381,7 +1381,9 @@ impl Exec<'_> {
                     self.pass("composite", &out, Some(&layer), None, &[opacity, mode.gpu()], &[]);
                     self.free(layer);
                 }
-                self.pass("opaque", &out, None, None, &[], &[]);
+                if !clear {
+                    self.pass("opaque", &out, None, None, &[], &[]);
+                }
                 Ok(out)
             }
             Node::Repair { now, others, repair } => {
@@ -3028,6 +3030,44 @@ mod tests {
         let (cpu, gpu) = (run(plan_frame(&p, &rt, 20, Quality::FULL)), g.render(plan_frame(&p, &rt, 20, Quality::FULL)).unwrap());
         let (mean, max) = diff(&cpu, &gpu);
         assert!(mean <= TIGHT.0 && max <= TIGHT.1, "motion blur: {mean} {max}");
+    }
+
+    /// A timeline inside another is made on the card too, transparent where nothing is: moved, faded,
+    /// with an effect, of another size, inside another one again.
+    #[test]
+    fn timelines_inside_timelines_match_the_cpu() {
+        use rveg_engine::timelines;
+        let Some(g) = gpu() else { return };
+        let mut p = project(96, 54);
+        let (ph, ck) = (photo(&mut p), clock(&mut p));
+        let ids: Vec<Id> = (0..6).map(|_| p.new_id()).collect();
+        let mut top = VideoTrack::new(ids[0], "Top");
+        top.opacity = 0.8.into();
+        top.blend = BlendMode::Screen;
+        top.add(VideoEvent::new(ids[1], ck, s(0.5), s(3.0)).with_pan_crop(PanCrop::new(Envelope::constant(CropRect::full(160, 90).zoom(0.4).rotated(20.0)))));
+        let mut under = VideoTrack::new(ids[2], "Under");
+        under.add(VideoEvent::new(ids[3], ck, Time::ZERO, s(3.5)).with_pan_crop(PanCrop::new(Envelope::constant(CropRect::full(160, 90).zoom(0.6)))));
+        let mut back = VideoTrack::new(ids[4], "Back");
+        back.add(VideoEvent::new(ids[5], ph, Time::ZERO, s(4.0)));
+        p.video_tracks.extend([top, under, back]);
+        let made = timelines::nest(&mut p, &[ids[1], ids[3]], "Card").unwrap();
+        for (t, q) in [(0.2, Quality::FULL), (1.3, Quality::FULL), (1.3, Quality::preview(0.5))] {
+            compare(&g, &p, s(t), q, TIGHT, "a timeline over a photo");
+        }
+        let clip = rveg_engine::edit::video_event_mut(&mut p, made.clips[0]).unwrap();
+        clip.pan_crop = Some(PanCrop::new(Envelope::constant(CropRect::full(96, 54).zoom(2.5).rotated(-10.0))));
+        clip.fade_in = Fade::new(s(2.0), Curve::Smooth);
+        clip.fx.push(PluginRef::new("rveg.gaussian_blur", values([("radius", 1.0.into())])));
+        compare(&g, &p, s(1.2), Quality::FULL, TIGHT, "enlarged, turned, blurred and faded");
+        // All of it inside another one, slowed down, with a motion blur of its own.
+        let all: Vec<Id> = p.video_tracks.iter().flat_map(|t| &t.events).map(|e| e.id).collect();
+        let made = timelines::nest(&mut p, &all, "Whole").unwrap();
+        rveg_engine::edit::video_event_mut(&mut p, made.clips[0]).unwrap().playback_rate = 0.5;
+        compare(&g, &p, s(2.4), Quality::FULL, TIGHT, "two timelines deep");
+        p.settings.motion_blur = Some(MotionBlur::new(0.5));
+        compare(&g, &p, s(2.4), Quality::FULL, TIGHT, "two timelines deep, motion blur");
+        (p.settings.width, p.settings.height) = (54, 96);
+        compare(&g, &p, s(2.4), Quality::FULL, TIGHT, "in a frame of another shape");
     }
 
     #[test]

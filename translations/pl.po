@@ -1082,7 +1082,7 @@ msgstr "Ścieżka audio {number}"
 msgid "Audio track {number} · {name}"
 msgstr "Ścieżka audio {number} · {name}"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/timelines.rs
 msgid "Audio {n}"
 msgstr "Audio {n}"
 
@@ -3118,7 +3118,7 @@ msgstr "Opóźnienie między ekranami"
 msgid "Delayed grid"
 msgstr "Siatka z opóźnieniem"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/proxies.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Delete"
 msgstr "Usuń"
 
@@ -3255,6 +3255,13 @@ msgstr "Usuń okno"
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "Delete “{name}”"
 msgstr "Usuń „{name}”"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Delete, and its clip in another timeline"
+msgid_plural "Delete, and its {n} clips in other timelines"
+msgstr[0] "Usuń, razem z jej klipem na innej osi czasu"
+msgstr[1] "Usuń, razem z jej {n} klipami na innych osiach czasu"
+msgstr[2] "Usuń, razem z jej {n} klipami na innych osiach czasu"
 
 #: crates/rustyveg-app/src/audio_library.rs crates/rveg-audio/src/source.rs
 msgid "Demo music"
@@ -3516,6 +3523,10 @@ msgstr "Dwuklik: wartość domyślna"
 #: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/layers_ui.rs
 msgid "Double-click: neutral value"
 msgstr "Dwuklik: wartość neutralna"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Double-click: rename · drag onto the tracks: place it"
+msgstr "Dwukrotne kliknięcie: zmień nazwę · przeciągnij na ścieżki: umieść"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Doubles the sound with slightly detuned copies: thicker and wider."
@@ -3789,9 +3800,13 @@ msgstr "Poziom suchy"
 msgid "Dry run: the verified installer would be launched ({path})."
 msgstr "Tryb próbny: zweryfikowany instalator zostałby uruchomiony ({path})."
 
-#: crates/rustyveg-app/src/flare_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Duplicate"
 msgstr "Duplikuj"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Duplicate a timeline"
+msgstr "Duplikuj oś czasu"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Duplicate an element of the flare"
@@ -4320,6 +4335,10 @@ msgstr "Eksportuj tę korekcję jako LUT…"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Export video"
 msgstr "Eksportuj wideo"
+
+#: crates/rustyveg-app/src/export_ui.rs
+msgid "Export “{name}”"
+msgstr "Eksportuj „{name}”"
 
 #: crates/rustyveg-app/src/export_queue.rs
 msgid "Export: {error}"
@@ -6094,8 +6113,8 @@ msgid "In % of the height of the picture"
 msgstr "W % wysokości obrazu"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
-msgid "In a copy of the project"
-msgstr "W kopii projektu"
+msgid "In a timeline of its own"
+msgstr "Na osobnej osi czasu"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "In a window of its own"
@@ -6285,6 +6304,10 @@ msgstr "Nieregularność"
 msgid "Isolate a color: hue, saturation, luminance"
 msgstr "Izoluj kolor: barwa, nasycenie, luminancja"
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "It becomes a clip of the timeline that is open; or drag its tab onto the tracks"
+msgstr "Staje się klipem otwartej osi czasu; można też przeciągnąć jej kartę na ścieżki"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "Idzie z obiektem z innego klipu: kliknij obiekt na podglądzie, będzie śledzony sam"
@@ -6380,6 +6403,14 @@ msgstr "Jego środek trafia na krzyżyk"
 #: crates/rveg-video/src/flare.rs
 msgid "Its own colors"
 msgstr "Własne kolory"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "Its own timeline, {width} × {height}: the other one stays as it was"
+msgstr "Osobna oś czasu, {width} × {height}: druga pozostaje bez zmian"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Its picture does not have the size of this timeline"
+msgstr "Jej obraz nie ma rozmiaru tej osi czasu"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Its place stays, to be filled with another one"
@@ -7307,6 +7338,10 @@ msgstr "Powiększenie"
 msgid "Magnifier"
 msgstr "Lupa"
 
+#: crates/rustyveg-app/src/vertical_ui.rs crates/rveg-engine/src/timelines.rs
+msgid "Main timeline"
+msgstr "Główna oś czasu"
+
 #: crates/rveg-audio/src/effects.rs
 msgid "Mains frequency"
 msgstr "Częstotliwość sieci"
@@ -7951,6 +7986,14 @@ msgstr "Neonowy szyld"
 msgid "Nervous"
 msgstr "Nerwowe"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/timelines_ui.rs
+msgid "Nest in a new timeline"
+msgstr "Zagnieźdź na nowej osi czasu"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Nest the selected clips in a timeline of their own: a single clip takes their place"
+msgstr "Zagnieźdź wybrane klipy na ich własnej osi czasu: ich miejsce zajmuje jeden klip"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Neutral curve"
 msgstr "Krzywa neutralna"
@@ -7990,6 +8033,18 @@ msgstr "Nowy projekt: zaimportuj materiały lub dodaj generator (lewy panel)"
 #: crates/rveg-video/src/flare.rs
 msgid "New shapes per second"
 msgstr "Kształty na sek."
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timelines_ui.rs
+msgid "New timeline"
+msgstr "Nowa oś czasu"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "New timeline in this project"
+msgstr "Nowa oś czasu w tym projekcie"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "New timeline, or one that was put away"
+msgstr "Nowa oś czasu lub jedna z odłożonych"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "New track"
@@ -8042,6 +8097,10 @@ msgstr "Sąsiedni pokój (stłumiony)"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next ruler tick"
 msgstr "Następna podziałka linijki"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Next timeline"
+msgstr "Następna oś czasu"
 
 #: crates/rustyveg-app/src/tools.rs
 msgid "Next tool"
@@ -8386,6 +8445,10 @@ msgstr "Tu nic nie nagrano"
 #: crates/rveg-audio/src/sounds.rs
 msgid "Notification"
 msgstr "Powiadomienie"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Now in “{name}”: double-click its clip to open it"
+msgstr "Teraz na „{name}”: kliknij dwukrotnie jej klip, aby ją otworzyć"
 
 #: crates/rveg-video/src/generator.rs
 msgid "Number"
@@ -8773,6 +8836,14 @@ msgstr "Otworzyć go? Dołączony do zgłoszenia błędu na GitHubie pomaga rozw
 msgid "Open its media in the source viewer"
 msgstr "Otwórz jego materiał w podglądzie źródła"
 
+#: crates/rustyveg-app/src/media_ui.rs
+msgid "Open now"
+msgstr "Teraz otwarta"
+
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timelines_ui.rs
+msgid "Open this timeline"
+msgstr "Otwórz tę oś czasu"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Opened: {path}"
 msgstr "Otwarto: {path}"
@@ -8826,6 +8897,10 @@ msgstr "Przepływ optyczny (płynne spowolnienie)"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Options"
 msgstr "Opcje"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Or double-click the clip"
+msgstr "Albo kliknij klip dwukrotnie"
 
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Or press Delete"
@@ -9320,7 +9395,7 @@ msgstr "Umieść całość, pomijając punkty wejścia i wyjścia"
 msgid "Place at cursor"
 msgstr "Umieść w miejscu kursora"
 
-#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/source_viewer.rs
+#: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/source_viewer.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Place at the cursor"
 msgstr "Umieść w miejscu kursora"
 
@@ -9355,6 +9430,10 @@ msgstr "Umieść okno"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Placed at {time}; the cursor is at the end, ready for the next one"
 msgstr "Umieszczono w {time}; kursor jest na końcu, gotowy na następny"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Placed in {names}"
+msgstr "Umieszczona na {names}"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Placement"
@@ -9624,6 +9703,10 @@ msgstr "Poprzedni region: {start} → {end}"
 msgid "Previous ruler tick"
 msgstr "Poprzednia podziałka linijki"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Previous timeline"
+msgstr "Poprzednia oś czasu"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Previous tool"
 msgstr "Poprzednie narzędzie"
@@ -9763,6 +9846,18 @@ msgstr "Umieść tutaj: cięcia, prędkość i efekty zostają"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Put it near a lamp, a headlight, the sun: it settles on it and follows it, as long as it stays in the zone (the circle, on the picture)"
 msgstr "Połóż ją blisko lampy, reflektora, słońca: osiada na nim i podąża za nim, dopóki jest w strefie (okrąg na obrazie)"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Put its clips back here"
+msgstr "Przywróć tu jej klipy"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Put its tab away"
+msgstr "Odłóż jej kartę"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Put the clips of a timeline back"
+msgstr "Przywróć klipy osi czasu"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Put the cursor on a video clip (or select one): its grade shows here."
@@ -10408,9 +10503,13 @@ msgstr "Usuwa pojedyncze plamki wybrane przez pomyłkę"
 msgid "Removes the 50 or 60 Hz mains hum and its harmonics."
 msgstr "Usuwa przydźwięk sieci 50 lub 60 Hz i jego harmoniczne."
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename"
 msgstr "Zmień nazwę"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Rename a timeline"
+msgstr "Zmień nazwę osi czasu"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Rename an element of the flare"
@@ -11019,10 +11118,6 @@ msgstr "Zapisz nową wersję"
 msgid "Save the montage as a template"
 msgstr "Zapisz montaż jako szablon"
 
-#: crates/rustyveg-app/src/vertical_ui.rs
-msgid "Save the project first"
-msgstr "Najpierw zapisz projekt"
-
 #: crates/rustyveg-app/src/ramps.rs
 msgid "Save this curve…"
 msgstr "Zapisz tę krzywą…"
@@ -11206,6 +11301,10 @@ msgstr "Zaznacz klip, do którego mają trafić te klatki kluczowe"
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Select the clips to match (or put the cursor on a clip)."
 msgstr "Zaznacz klipy do dopasowania (lub umieść kursor na klipie)."
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "Select the clips to put in a timeline of their own"
+msgstr "Wybierz klipy, które mają trafić na własną oś czasu"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Select the events to move"
@@ -12849,6 +12948,10 @@ msgstr "Klip odtwarza teraz „{name}”"
 msgid "The clip's whole video track"
 msgstr "Cała ścieżka wideo klipu"
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "The clips of this timeline take the place of its clip"
+msgstr "Klipy tej osi czasu zajmują miejsce jej klipu"
+
 #: crates/rveg-video/src/flare.rs
 msgid "The color goes from the first one, in the middle, to this one"
 msgstr "Kolor przechodzi od pierwszego, w środku, do tego"
@@ -12948,6 +13051,10 @@ msgstr "Kadr porusza się jak najmniej"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The frame rests, then goes with whoever leaves it"
 msgstr "Kadr stoi, a potem podąża za tym, kto z niego wychodzi"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "The frame size, the motion blur and the output effects are those of “{name}”; the rest is the same for every timeline of the project."
+msgstr "Rozmiar klatki, rozmycie ruchu i efekty wyjścia należą do „{name}”; reszta jest wspólna dla wszystkich osi czasu projektu."
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The frame stays close to whoever moves"
@@ -13120,6 +13227,10 @@ msgstr "Noc jest młoda"
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"
 msgstr "Stary klip się wysuwa"
+
+#: crates/rustyveg-app/src/vertical_ui.rs
+msgid "The one that is open stays as it is; both are in the project, each in its tab"
+msgstr "Otwarta pozostaje bez zmian; obie są w projekcie, każda na swojej karcie"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The outside of the window"
@@ -13372,6 +13483,10 @@ msgstr[0] "Tempo się zmienia: {n} uderzenie, śledzone osobno."
 msgstr[1] "Tempo się zmienia: {n} uderzenia, śledzone osobno."
 msgstr[2] "Tempo się zmienia: {n} uderzeń, śledzonych osobno."
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "The timeline stays in the project's media, and in the menu of the +"
+msgstr "Oś czasu pozostaje w materiałach projektu i w menu przycisku +"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "The title, the picture or the video goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "Napis, obraz lub wideo idzie z obiektem z innego klipu: kliknij obiekt na podglądzie, będzie śledzony sam"
@@ -13512,6 +13627,10 @@ msgstr "Tych klipów nie można ułożyć w rytm: zbyt wiele się nakłada"
 msgid "These files are already in the project"
 msgstr "Te pliki są już w projekcie"
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "They become a single clip, to be moved, slowed down, framed or given effects as one. Nothing is lost: it opens with a double-click"
+msgstr "Stają się jednym klipem, który można w całości przesuwać, spowalniać, kadrować i opatrywać efektami. Nic nie ginie: otwiera się dwukrotnym kliknięciem"
+
 #: crates/rustyveg-app/src/proxies.rs
 msgid "They can be made again at any time: no original file is touched"
 msgstr "Można je utworzyć ponownie w każdej chwili: oryginalne pliki pozostają nietknięte"
@@ -13540,6 +13659,10 @@ msgstr "Cienka (100)"
 msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
 msgstr "Ten FFmpeg nie potrafi zapisywać mowy: potrzebna jest wersja 8 lub nowsza w wydaniu „full”."
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "This clip has its own speed, frame, effects or volume, which would be lost"
+msgstr "Ten klip ma własną prędkość, kadr, efekty lub głośność, które zostałyby utracone"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This clip is too short for a transition"
 msgstr "Ten klip jest za krótki na przejście"
@@ -13563,10 +13686,6 @@ msgstr "Ten montaż"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "This picture could not be read: {error}"
 msgstr "Nie udało się odczytać tego obrazu: {error}"
-
-#: crates/rustyveg-app/src/vertical_ui.rs
-msgid "This project stays as it is; the copy is saved beside it, and opened"
-msgstr "Ten projekt pozostaje bez zmian; kopia jest zapisywana obok i otwierana"
 
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "This sound cannot be played: {error}"
@@ -13704,6 +13823,10 @@ msgstr "Kod czasowy"
 msgid "Timecode (HH:MM:SS:FF) or seconds:"
 msgstr "Kod czasowy (GG:MM:SS:KK) lub sekundy:"
 
+#: crates/rveg-engine/src/timelines.rs
+msgid "Timeline {n}"
+msgstr "Oś czasu {n}"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Timpani"
 msgstr "Kotły"
@@ -13779,6 +13902,10 @@ msgstr "Do punktu wyjścia (Shift+O)"
 #: crates/rveg-video/src/transition.rs
 msgid "To the right"
 msgstr "W prawo"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "To try something else without losing this one"
+msgstr "Aby spróbować czegoś innego, nie tracąc tej"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "Today, {time}"
@@ -14431,7 +14558,7 @@ msgstr "Ściana wideo"
 msgid "Video wall 4 × 4"
 msgstr "Ściana wideo 4 × 4"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs crates/rveg-engine/src/timelines.rs
 msgid "Video {n}"
 msgstr "Wideo {n}"
 
@@ -15315,6 +15442,10 @@ msgstr "niska"
 msgid "media"
 msgstr "materiał"
 
+#: crates/rveg-engine/src/timelines.rs
+msgid "media “{name}”: its timeline is missing"
+msgstr "materiał „{name}”: brakuje jego osi czasu"
+
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "mix of the others"
 msgstr "miks pozostałych"
@@ -15597,6 +15728,14 @@ msgstr "to nie jest szablon Rustyveg lub jest uszkodzony"
 msgid "this version has no verifiable installer"
 msgstr "ta wersja nie ma weryfikowalnego instalatora"
 
+#: crates/rveg-engine/src/timelines.rs
+msgid "timeline {id}: it is inside itself"
+msgstr "oś czasu {id}: znajduje się wewnątrz samej siebie"
+
+#: crates/rveg-engine/src/timelines.rs
+msgid "timeline {id}: its media is missing"
+msgstr "oś czasu {id}: brakuje jej materiału"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "to go on editing, large files"
 msgstr "do dalszego montażu, duże pliki"
@@ -15604,6 +15743,10 @@ msgstr "do dalszego montażu, duże pliki"
 #: crates/rveg-media/src/convert.rs
 msgid "too long for this size: export a shorter part, or allow a larger file"
 msgstr "za długie na ten rozmiar: wyeksportuj krótszy fragment lub pozwól na większy plik"
+
+#: crates/rveg-engine/src/runtime.rs
+msgid "too many timelines inside one another"
+msgstr "zbyt wiele osi czasu jedna w drugiej"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "too short: it starts again"
@@ -15871,6 +16014,10 @@ msgstr "{m} min {s} s"
 msgid "{name} (bypassed)"
 msgstr "{name} (pominięty)"
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "{name} (copy)"
+msgstr "{name} (kopia)"
+
 #: crates/rustyveg-app/src/font_picker.rs
 msgid "{name} (not installed)"
 msgstr "{name} (niezainstalowana)"
@@ -15957,6 +16104,13 @@ msgid_plural "{n} clips placed in the montage"
 msgstr[0] "Umieszczono {n} klip w montażu"
 msgstr[1] "Umieszczono {n} klipy w montażu"
 msgstr[2] "Umieszczono {n} klipów w montażu"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "{n} clip put back; the timeline stays in the project's media"
+msgid_plural "{n} clips put back; the timeline stays in the project's media"
+msgstr[0] "Przywrócono {n} klip; oś czasu pozostaje w materiałach projektu"
+msgstr[1] "Przywrócono {n} klipy; oś czasu pozostaje w materiałach projektu"
+msgstr[2] "Przywrócono {n} klipów; oś czasu pozostaje w materiałach projektu"
 
 #: crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "{n} clip · {length}"
@@ -16599,6 +16753,14 @@ msgstr "Dodano „{name}”: kliknij w podglądzie kolor do zachowania"
 msgid "“{name}” added: place its window in the preview (drag it, its handles resize it)"
 msgstr "Dodano „{name}”: umieść jego okno w podglądzie (przeciągnij je, uchwyty zmieniają rozmiar)"
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” already shows the timeline that is open: only one of the two can be inside the other"
+msgstr "„{name}” już pokazuje otwartą oś czasu: tylko jedna z nich może być wewnątrz drugiej"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” cannot be placed here: too many timelines would be inside one another"
+msgstr "„{name}” nie można tu umieścić: zbyt wiele osi czasu byłoby jedna w drugiej"
+
 #: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "“{name}” copied: Paste adds it to another chain"
 msgstr "Skopiowano „{name}”: Wklej dodaje go do innego łańcucha"
@@ -16610,6 +16772,10 @@ msgstr "Nie udało się odczytać „{name}”: {error}"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” could not be written: {error}"
 msgstr "Nie udało się zapisać „{name}”: {error}"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” deleted: Ctrl+Z brings it back"
+msgstr "Usunięto „{name}”: Ctrl+Z przywraca"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "“{name}” has been modified."
@@ -16643,6 +16809,18 @@ msgstr "„{name}” jest już w projekcie"
 msgid "“{name}” is in your templates"
 msgstr "„{name}” jest w twoich szablonach"
 
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” is open"
+msgstr "Otwarto „{name}”"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” is put away: it stays in the project's media"
+msgstr "Odłożono „{name}”: pozostaje w materiałach projektu"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” is ready: place it in another timeline like any media"
+msgstr "„{name}” jest gotowa: umieść ją na innej osi czasu jak każdy materiał"
+
 #: crates/rustyveg-app/src/opening.rs
 msgid "“{name}” is still being opened: it can be placed in a moment"
 msgstr "„{name}” jest jeszcze otwierany: za chwilę będzie można go umieścić"
@@ -16666,6 +16844,10 @@ msgstr "„{name}” to muzyka montażu: cięcia wypadają na jej uderzeniach"
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "“{name}” is the name of another template"
 msgstr "„{name}” to nazwa innego szablonu"
+
+#: crates/rustyveg-app/src/timelines_ui.rs
+msgid "“{name}” is the timeline that is open: it cannot be placed inside itself"
+msgstr "„{name}” to otwarta oś czasu: nie można jej umieścić wewnątrz niej samej"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” kept: it is in “Add element”, under “My elements”"
@@ -17107,6 +17289,11 @@ msgstr "Dźwięki"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgctxt "media"
+msgid "Timelines"
+msgstr "Osie czasu"
+
+#: crates/rustyveg-app/src/media_ui.rs
+msgctxt "media"
 msgid "Videos"
 msgstr "Filmy"
 
@@ -17114,6 +17301,11 @@ msgstr "Filmy"
 msgctxt "media item"
 msgid "Media"
 msgstr "Materiał"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgctxt "media item"
+msgid "Timeline"
+msgstr "Oś czasu"
 
 #: crates/rustyveg-app/src/app.rs
 msgctxt "menu"

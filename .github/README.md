@@ -107,6 +107,20 @@ Turn a montage into a template. Drop other clips in, change the music: the cuts,
 transitions stay, on the new beat. One file to share it.
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+<img src="images/timelines.webp" alt="An episode made of three timelines, Intro, City at night and The lake, each a clip on its tracks and a tab above them"><br>
+<b>Timelines inside timelines</b> <sub>(in the next version)</sub><br>
+An intro, a scene or a whole episode becomes a single clip in another timeline. Cut it, slow it down, give it
+effects. Double-click it to go inside: what you change there changes everywhere.
+</td>
+<td width="50%" valign="top">
+<img src="images/open-flare.webp" alt="Open Flare: ready-made lens flares on the left, a flare over a neon road, its elements and their settings"><br>
+<b>Open Flare</b> <sub>(in the next version)</sub><br>
+Ready-made lens flares to choose from, take apart and make your own. They follow the lights of the picture, pass
+behind what hides them, and use your own pictures.
+</td>
+</tr>
 </table>
 
 **Editing**
@@ -115,7 +129,7 @@ transitions stay, on the new beat. One file to share it.
 - A source viewer to choose the best part of a clip before it reaches the timeline.
 - Pan/Crop in the preview, 20 ready-made camera moves and your own, smooth paths, stabilization.
 - **Vertical version**: a 16:9 project becomes 9:16, 4:5 or 1:1, and the frame follows whoever is filmed. Six
-  layouts, with the player's camera above, below or over the game.
+  layouts, with the player's camera above, below or over the game. The wide one stays as it is.
 - While you trim, the preview shows the very frame you are cutting on.
 - Any panel can leave the editor for a window of its own, and fill another screen.
 - Optical flow for smooth slow motion, and sources up to 1000 frames per second.
@@ -175,7 +189,7 @@ this off in the Help menu.
 
 ## Roadmap
 
-Nine versions are out, from the first timeline to a complete editor. Six steps are left before 1.0.
+Nine versions are out, from the first timeline to a complete editor. Five steps are left before 1.0.
 
 ### Done
 
@@ -192,35 +206,29 @@ Nine versions are out, from the first timeline to a complete editor. Six steps a
 | **0.9** | Fast exports, OBS sound tracks, automatic subtitles, editing by the text, vertical versions, best moments, templates, tracking crosses, panels on other screens |
 
 Version 0.9 brought what was planned for two versions, speed and gaming, then social videos. So 0.10 goes to
-the rest of the motion tracking.
+long projects.
 
 ### To come
 
 | Version | Theme | Status |
 |:--:|---|:--:|
-| **0.10** | [Motion tracking](#010--motion-tracking) | **Next** |
-| **0.11** | [Long projects](#011--long-projects) | Planned |
-| **0.12** | [AI on your own computer](#012--ai-on-your-own-computer) | Planned |
-| **0.13** | [Professional sound](#013--professional-sound) | Planned |
-| **0.14** | [Professional picture](#014--professional-picture) | Planned |
+| **0.10** | [Long projects](#010--long-projects) | **In progress** |
+| **0.11** | [AI on your own computer](#011--ai-on-your-own-computer) | Planned |
+| **0.12** | [Professional sound](#012--professional-sound) | Planned |
+| **0.13** | [Professional picture](#013--professional-picture) | Planned |
 | **1.0** | [Trust](#10--trust) | Planned |
 
 The order can change with what you report. A crash always comes before a new feature.
 
-#### 0.10 · Motion tracking
-- [x] A cross on any detail, and anything attached to it
-- [ ] A person or an object in one click, found again after being hidden
-- [ ] A surface: a picture or a video on a screen or a sign, in perspective
-- [ ] The camera in 3D: a title that stays in the scene while the camera moves
-
-#### 0.11 · Long projects
-- [ ] Several timelines, and timelines inside timelines
+#### 0.10 · Long projects
+- [x] Open Flare: lens flares to choose from, take apart and make your own
+- [x] Several timelines, and timelines inside timelines
 - [ ] Multicam, with cameras aligned by their sound
 - [ ] XML and EDL exchange with other editors
 - [ ] Shortcut profiles for people coming from other editors
 - [ ] Track folders, takes, timeline search, and a project gathered in one folder
 
-#### 0.12 · AI on your own computer
+#### 0.11 · AI on your own computer
 - [ ] Cut out a person or an object with one click
 - [ ] Voice cleanup
 - [ ] Cleaner slow motion for very fast movements
@@ -228,13 +236,14 @@ The order can change with what you report. A crash always comes before a new fea
 
 Nothing is sent online: the models run on your computer, and are downloaded only if you use them.
 
-#### 0.13 · Professional sound
+#### 0.12 · Professional sound
 - [ ] Voice recording on the timeline
 - [ ] Buses, and music that lowers itself when someone speaks
 - [ ] Loudness standards for the web and television
 - [ ] VST3 and CLAP plug-ins
 
-#### 0.14 · Professional picture
+#### 0.13 · Professional picture
+- [ ] Motion tracking of a whole object, of a surface (a screen, a sign), and of the camera in 3D
 - [ ] OFX plug-ins
 - [ ] 2D and 3D motion graphics, shapes, text on a path
 - [ ] The rest of the color tools on the graphics card

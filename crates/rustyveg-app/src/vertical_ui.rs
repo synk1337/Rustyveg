@@ -12,13 +12,14 @@ use eframe::egui::{self, Align2, Color32, CursorIcon, Pos2, Rect, Sense, Stroke,
 use rveg_core::{Time, tr};
 use rveg_core::i18n::{n_, tr};
 use rveg_engine::facecam::Part;
+use rveg_engine::timelines;
 use rveg_engine::vertical::{self, Eyes, Layout, Shown, Wish};
 use rveg_engine::watch::{Seen, watch};
 use rveg_engine::{Id, Project, Quality, Runtime, event_graded, plan_frame};
 use serde_json::{Value, json};
 
 use crate::app::State;
-use crate::{gpu, icons, theme, user_file};
+use crate::{gpu, icons, theme, timelines_ui, user_file};
 
 const FILE: &str = "vertical.json";
 /// The room for what was filmed, and for the result.
@@ -122,14 +123,6 @@ pub struct Vertical {
     go: bool,
 }
 
-/// What is to be done with the version that was asked for.
-pub enum Outcome {
-    /// It is made in the project.
-    Here,
-    /// A project of its own, to be saved beside and opened.
-    Copy(Box<Project>),
-}
-
 impl Vertical {
     /// Opens the window; `clips`: those chosen, for a project that already has its shape.
     pub fn show_for(&mut self, st: &State, clips: Vec<Id>) {
@@ -157,6 +150,7 @@ impl Vertical {
             let first = || p.video_tracks.iter().flat_map(|t| &t.events).filter(|e| vertical::filmed(p, e.media)).map(|e| e.start).min();
             self.at = if vertical::main_clip(p, &st.rt, st.cursor).is_some() { st.cursor } else { first().unwrap_or(st.cursor) };
             (self.playing, self.made) = (None, None);
+            self.learn(|eyes| eyes.forget_timelines(p));
         }
         self.open = true;
     }
@@ -243,9 +237,9 @@ impl Vertical {
         (self.pace.0 + share.0 * share.1) / (self.pace.0 + share.0 + self.pace.1).max(1.0)
     }
 
-    /// Follows what goes on in the background, called at every frame. What is to be done with the
-    /// version that is ready, when it was asked for in advance.
-    pub fn poll(&mut self, st: &mut State, ctx: &egui::Context) -> Option<Outcome> {
+    /// Follows what goes on in the background, called at every frame. The version asked for in advance
+    /// is made when it is ready.
+    pub fn poll(&mut self, st: &mut State, ctx: &egui::Context) {
         if let Some(clips) = st.upright.take() {
             self.show_for(st, clips);
         }
@@ -273,9 +267,8 @@ impl Vertical {
         }
         if self.go && self.ready() {
             self.go = false;
-            return Some(self.make(st));
+            self.make(st);
         }
-        None
     }
 
     /// Starts watching what is missing.
@@ -309,25 +302,33 @@ impl Vertical {
         });
     }
 
-    /// Makes the version, in the project or in a copy.
-    fn make(&mut self, st: &mut State) -> Outcome {
+    /// Makes the version, in a timeline of its own or in the one that is open.
+    fn make(&mut self, st: &mut State) {
         self.open = false;
         self.playing = None;
         let shape = SHAPES.iter().find(|s| (s.0 - self.wish.shape).abs() < 1e-9).map(|s| s.1);
         user_file::save(FILE, &json!({ "copy": self.copy, "calm": self.wish.calm, "shape": shape }).to_string());
         let ids = self.ids(&st.doc.project);
         let (rt, eyes, wish, above) = (st.rt.clone(), self.eyes.clone(), self.wish, self.above());
-        if self.copies(st) {
-            let mut p = st.doc.project.clone();
+        if self.copies(&st.doc.project) {
+            let (mut p, mut new) = (st.doc.project.clone(), None);
             vertical::apply(&mut p, &rt, &eyes, &wish, ids.as_deref(), above);
-            return Outcome::Copy(Box::new(p));
+            st.doc.edit(n_("Vertical version"), |project| {
+                let name = timelines_ui::open_name(project).unwrap_or_else(|| tr!("Main timeline").to_owned());
+                new = Some(timelines::version(project, &format!("{name} {}", shape.unwrap_or("9:16")), p));
+            });
+            if let Some(new) = new {
+                timelines_ui::open_version(st, None, new);
+                let s = &st.doc.project.settings;
+                st.status = tr!("Its own timeline, {width} × {height}: the other one stays as it was", width = s.width, height = s.height);
+            }
+            return;
         }
         st.doc.edit(n_("Vertical version"), |p| {
             vertical::apply(p, &rt, &eyes, &wish, ids.as_deref(), above);
         });
         let s = &st.doc.project.settings;
         st.status = tr!("The project is now {width} × {height}", width = s.width, height = s.height);
-        Outcome::Here
     }
 
     /// The name of the track it adds.
@@ -335,9 +336,9 @@ impl Vertical {
         if self.wish.layout == Layout::Two { tr!("Second person") } else { tr!("Camera") }
     }
 
-    /// Whether a project of its own is made: one that is not saved has no place beside it.
-    fn copies(&self, st: &State) -> bool {
-        self.copy && st.doc.path.is_some() && self.reshapes(&st.doc.project)
+    /// Whether a timeline of its own is made.
+    fn copies(&self, p: &Project) -> bool {
+        self.copy && self.reshapes(p)
     }
 
     /// In the bar at the bottom of the editor, while the pictures are watched and the window closed.
@@ -405,9 +406,9 @@ impl Vertical {
 
     // ---- The window -------------------------------------------------------------------------------
 
-    pub fn show(&mut self, ctx: &egui::Context, st: &mut State, gpu: &gpu::Shared) -> Option<Outcome> {
+    pub fn show(&mut self, ctx: &egui::Context, st: &mut State, gpu: &gpu::Shared) {
         if !self.open {
-            return None;
+            return;
         }
         let end = st.doc.project.duration();
         if let Some((since, from)) = self.playing {
@@ -442,7 +443,9 @@ impl Vertical {
         if closed {
             (self.open, self.playing) = (false, None);
         }
-        make.then(|| self.make(st))
+        if make {
+            self.make(st);
+        }
     }
 
     /// What was filmed, with what is kept of it.
@@ -725,13 +728,7 @@ impl Vertical {
             } else {
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     if self.reshapes(p) {
-                        let saved = st.doc.path.is_some();
-                        let mut on = self.copy && saved;
-                        let check = ui.add_enabled(saved, egui::Checkbox::new(&mut on, tr!("In a copy of the project")));
-                        let check = check.on_hover_text(tr!("This project stays as it is; the copy is saved beside it, and opened")).on_disabled_hover_text(tr!("Save the project first"));
-                        if check.changed() {
-                            self.copy = on;
-                        }
+                        ui.checkbox(&mut self.copy, tr!("In a timeline of its own")).on_hover_text(tr!("The one that is open stays as it is; both are in the project, each in its tab"));
                     }
                 });
             }
@@ -896,20 +893,22 @@ mod tests {
         let mut v = Vertical::default();
         v.show_for(&st, Vec::new());
         assert!(v.open && v.copy && v.wish.shape < 1.0 && v.reshapes(&st.doc.project));
-        // Never saved: nowhere to put a copy.
-        assert!(!v.copies(&st));
-        assert!(matches!(v.make(&mut st), Outcome::Here) && !v.open);
-        let s = &st.doc.project.settings;
-        assert_eq!((s.width, s.height), (1080, 1920));
-        assert!(st.doc.project.video_tracks[0].events.iter().all(|e| e.pan_crop.is_some()));
-        assert!(st.doc.undo().is_some());
-        assert_eq!(st.doc.project.settings.width, 1920);
-        // Saved: a copy, and the project stays.
-        st.doc.path = Some("film.rveg".into());
-        v.show_for(&st, Vec::new());
         let before = st.doc.project.clone();
-        let Outcome::Copy(p) = v.make(&mut st) else { panic!("a copy") };
-        assert!(p.settings.height == 1920 && st.doc.project == before);
+        v.copy = false;
+        v.make(&mut st);
+        let framed = |p: &Project| (p.settings.width, p.settings.height) == (1080, 1920) && p.video_tracks[0].events.iter().all(|e| e.pan_crop.is_some());
+        assert!(!v.open && framed(&st.doc.project) && st.doc.project.timelines.is_empty());
+        assert!(st.doc.undo().is_some() && st.doc.project == before);
+        // In a timeline of its own: the other one stays as it was, titles included.
+        v.copy = true;
+        v.show_for(&st, Vec::new());
+        v.make(&mut st);
+        assert!(framed(&st.doc.project) && timelines_ui::open_name(&st.doc.project).is_some_and(|n| n.ends_with(" 9:16")));
+        timelines_ui::next(&mut st, true);
+        let p = &st.doc.project;
+        assert_eq!((p.settings.width, &p.video_tracks, &p.audio_tracks), (1920, &before.video_tracks, &before.audio_tracks));
+        assert!(before.media.iter().all(|m| p.media_item(m.id) == Some(m)));
+        p.validate().unwrap();
     }
 
     #[test]
@@ -921,7 +920,7 @@ mod tests {
         v.wish.shape = 1.0;
         v.show_for(&st, vec![second]);
         assert!(!v.reshapes(&st.doc.project) && v.ids(&st.doc.project) == Some(vec![second]));
-        assert!(matches!(v.make(&mut st), Outcome::Here));
+        v.make(&mut st);
         let framed: Vec<bool> = st.doc.project.video_tracks[0].events.iter().map(|e| e.pan_crop.is_some()).collect();
         assert_eq!(framed, [false, true]);
         // Another shape is for all of them.

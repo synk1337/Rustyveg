@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::beats::{MAX_BPM, MIN_BPM};
 use crate::edit::{MAX_RATE, MIN_RATE};
-use crate::model::{Fade, Id, MAX_SEMITONES, MediaItem, MediaSource, Project, ProjectSettings};
+use crate::model::{AudioTrack, Fade, Id, MAX_SEMITONES, MediaItem, MediaSource, Project, ProjectSettings, Shared, VideoTrack};
 use crate::registry::Registry;
 
 /// Instants and identifiers beyond three years are damage: brought back to eleven days, so that
@@ -89,13 +89,12 @@ impl Project {
     /// Puts right what would make the project unusable. Returns how many things were.
     pub(crate) fn repair(&mut self) -> usize {
         let mut r = Repair(0);
-        settings(&mut r, &mut self.settings);
 
         // Identifiers: each its own, below the next one.
         let largest = |p: &Project| {
             let media = p.media.iter().flat_map(|m| std::iter::once(m.id.0).chain(m.parts.iter().map(|part| part.id.0)).chain(m.crosses.iter().map(|c| c.id.0)));
-            let video = p.video_tracks.iter().flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().flat_map(|e| std::iter::once(e.id.0).chain(e.slot.map(|s| s.id.0)))));
-            let audio = p.audio_tracks.iter().flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().map(|e| e.id.0)));
+            let video = p.each_timeline().flat_map(|t| t.video).flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().flat_map(|e| std::iter::once(e.id.0).chain(e.slot.map(|s| s.id.0)))));
+            let audio = p.each_timeline().flat_map(|t| t.audio).flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().map(|e| e.id.0)));
             media.chain(video).chain(audio).max().unwrap_or(0)
         };
         self.next_id = self.next_id.max(largest(self) + 1);
@@ -113,28 +112,30 @@ impl Project {
             m.parts.iter_mut().for_each(|part| own(&mut r, &mut part.id));
             m.crosses.iter_mut().for_each(|c| own(&mut r, &mut c.id));
         }
-        for t in &mut self.video_tracks {
-            own(&mut r, &mut t.id);
-            t.events.iter_mut().for_each(|e| own(&mut r, &mut e.id));
-        }
-        for t in &mut self.audio_tracks {
-            own(&mut r, &mut t.id);
-            t.events.iter_mut().for_each(|e| own(&mut r, &mut e.id));
+        let mut tracks = |video: &mut [VideoTrack], audio: &mut [AudioTrack]| {
+            for t in video {
+                own(&mut r, &mut t.id);
+                t.events.iter_mut().for_each(|e| own(&mut r, &mut e.id));
+            }
+            for t in audio {
+                own(&mut r, &mut t.id);
+                t.events.iter_mut().for_each(|e| own(&mut r, &mut e.id));
+            }
+        };
+        tracks(&mut self.video_tracks, &mut self.audio_tracks);
+        for t in self.timelines.iter_mut().map(Shared::make_mut) {
+            tracks(&mut t.video_tracks, &mut t.audio_tracks);
         }
         self.next_id = next;
+        r.0 += self.repair_timelines();
 
         let known = Registry::builtin();
-        let video = self.video_tracks.iter_mut().flat_map(|t| {
-            let events = t.events.iter_mut().flat_map(|e| e.fx.iter_mut().chain([&mut e.fade_in_transition, &mut e.fade_out_transition, &mut e.transition].into_iter().flatten()));
-            t.fx.iter_mut().chain(events)
-        });
-        let audio = self.audio_tracks.iter_mut().flat_map(|t| t.fx.iter_mut().chain(t.events.iter_mut().flat_map(|e| &mut e.fx)));
+        self.each_timeline_mut(|p| p.repair_tracks(&mut r, &known, &mut seen));
         let made = self.media.iter_mut().filter_map(|m| match &mut m.source {
             MediaSource::VideoGenerator { generator, .. } | MediaSource::AudioGenerator { generator } => Some(generator),
-            MediaSource::File { .. } => None,
+            MediaSource::File { .. } | MediaSource::Timeline => None,
         });
-        let outputs = self.video_output_fx.iter_mut().chain(&mut self.master_fx);
-        video.chain(audio).chain(made).chain(outputs).for_each(|fx| r.effect(&known, fx));
+        made.for_each(|fx| r.effect(&known, fx));
 
         for m in &mut self.media {
             r.keep(&mut m.parts, |part| part.end > part.start);
@@ -175,6 +176,20 @@ impl Project {
                 }
             }
         }
+        r.0
+    }
+
+    /// [`Project::repair`] for the timeline that is open: its tracks, its output, its markers.
+    /// `seen`: the numbers that are taken.
+    fn repair_tracks(&mut self, r: &mut Repair, known: &Registry, seen: &mut HashSet<Id>) {
+        settings(r, &mut self.settings);
+        let video = self.video_tracks.iter_mut().flat_map(|t| {
+            let events = t.events.iter_mut().flat_map(|e| e.fx.iter_mut().chain([&mut e.fade_in_transition, &mut e.fade_out_transition, &mut e.transition].into_iter().flatten()));
+            t.fx.iter_mut().chain(events)
+        });
+        let audio = self.audio_tracks.iter_mut().flat_map(|t| t.fx.iter_mut().chain(t.events.iter_mut().flat_map(|e| &mut e.fx)));
+        let outputs = self.video_output_fx.iter_mut().chain(&mut self.master_fx);
+        video.chain(audio).chain(outputs).for_each(|fx| r.effect(known, fx));
 
         for e in self.video_tracks.iter_mut().flat_map(|t| &mut t.events) {
             r.set(&mut e.start, |v| v.max(Time::ZERO));
@@ -250,7 +265,6 @@ impl Project {
             video.chain(self.audio_tracks.iter_mut().flat_map(|t| t.events.iter_mut().map(|e| &mut e.media))).filter(|m| **m == id).for_each(|m| *m = new);
             r.0 += 1;
         }
-        r.0
     }
 }
 

@@ -21,6 +21,7 @@ use rveg_video::VideoSource;
 use rveg_video::generator::OfflineMedia;
 
 use crate::model::{Id, MediaSource, Project, ProjectSettings};
+use crate::nested::Nested;
 use crate::registry::Registry;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -50,11 +51,13 @@ struct Entry {
     opening: bool,
     /// Its file when it was opened: size and date.
     stamp: Option<(u64, Option<SystemTime>)>,
+    /// A timeline of the project, as it was when it was last put away.
+    nested: Option<Arc<Nested>>,
 }
 
 impl Entry {
     fn empty(key: Key) -> Entry {
-        Entry { key, video: None, decoder: None, sounds: Vec::new(), chosen: None, audio: None, error: None, warning: None, opening: false, stamp: None }
+        Entry { key, video: None, decoder: None, sounds: Vec::new(), chosen: None, audio: None, error: None, warning: None, opening: false, stamp: None, nested: None }
     }
 
     /// Until the file of `key` is open. If it is the one there was `before`, for a project whose
@@ -74,6 +77,18 @@ impl Entry {
             Some(chosen) => chosen.iter().copied().filter(|i| *i < self.sounds.len()).collect(),
             None => (0..self.sounds.len()).filter(|i| self.sounds[*i].aside.is_none()).collect(),
         }
+    }
+
+    /// Whether both show and play the very same thing.
+    fn same(&self, other: &Entry) -> bool {
+        fn is<T: ?Sized>(a: &Option<Arc<T>>, b: &Option<Arc<T>>) -> bool {
+            match (a, b) {
+                (Some(a), Some(b)) => std::ptr::addr_eq(Arc::as_ptr(a), Arc::as_ptr(b)),
+                (a, b) => a.is_none() && b.is_none(),
+            }
+        }
+        let sounds = self.sounds.len() == other.sounds.len() && self.sounds.iter().zip(&other.sounds).all(|(a, b)| std::ptr::addr_eq(Arc::as_ptr(&a.audio), Arc::as_ptr(&b.audio)));
+        sounds && is(&self.video, &other.video) && is(&self.nested, &other.nested) && (&self.error, self.opening, self.stamp) == (&other.error, other.opening, other.stamp)
     }
 
     fn choose(&mut self, chosen: Option<Vec<usize>>) {
@@ -167,10 +182,93 @@ impl Runtime {
                 changed = true;
             }
         }
-        if changed {
+        // Another timeline may be open, of another size.
+        if changed || self.offline.size() != (s.width.max(2), s.height.max(2)) {
             self.offline = Arc::new(OfflineMedia::new(s.width.max(2), s.height.max(2), tr!("MEDIA NOT FOUND")));
         }
+        changed |= self.sync_timelines(project);
         (changed, files)
+    }
+
+    /// The timelines of the project that are not open are ready to be shown and heard in another
+    /// one. The one that is open stays as it was when it was last put away: nothing on it shows it.
+    fn sync_timelines(&mut self, project: &Project) -> bool {
+        let mut changed = false;
+        for (id, _) in project.timeline_names() {
+            let old = self.entries.get(&id).and_then(|e| e.nested.clone());
+            if old.is_some() && project.open_timeline == Some(id) {
+                continue;
+            }
+            let Some(content) = project.content_of(id) else { continue };
+            if old.is_some_and(|n| n.still(project, &content)) {
+                continue;
+            }
+            let beneath = self.beneath((content.width, content.height), None);
+            let nested = Nested::new(project, content, beneath);
+            self.show_timeline(id, nested);
+            changed = true;
+        }
+        self.settle_timelines() | changed
+    }
+
+    /// For the media of a timeline of this size: a runtime of its own, without any media yet. `last`:
+    /// the one it had.
+    fn beneath(&self, (w, h): (u32, u32), last: Option<&Runtime>) -> Runtime {
+        let size = (w.max(2), h.max(2));
+        let known = [Some(self), last].into_iter().flatten().map(|rt| &rt.offline).find(|o| o.size() == size);
+        let offline = known.cloned().unwrap_or_else(|| Arc::new(OfflineMedia::new(size.0, size.1, tr!("MEDIA NOT FOUND"))));
+        Runtime { registry: self.registry.clone(), base_dir: self.base_dir.clone(), entries: HashMap::new(), offline, waiting: self.waiting.clone() }
+    }
+
+    fn show_timeline(&mut self, id: Id, nested: Nested) {
+        let Some(e) = self.entries.get_mut(&id) else { return };
+        let nested = Arc::new(nested);
+        let shown = !nested.is_too_deep();
+        e.video = nested.picture().filter(|_| shown);
+        e.sounds = nested.sound().filter(|_| shown).into_iter().map(Sound::alone).collect();
+        e.error = nested.is_too_deep().then(|| tr!("too many timelines inside one another").into());
+        e.nested = Some(nested);
+        e.choose(e.chosen.clone());
+    }
+
+    /// Each timeline shows its media as they are now, those inside others first. `true`: one of them
+    /// changed.
+    fn settle_timelines(&mut self) -> bool {
+        let mut changed = false;
+        // One more turn for each timeline above another; those going round in circles stop there.
+        for _ in 0..=crate::timelines::DEEPEST {
+            let late = |n: &Nested| n.media().any(|id| match (self.entries.get(&id), n.rt().entries.get(&id)) {
+                (Some(now), Some(then)) => !now.same(then),
+                (now, then) => now.is_some() != then.is_some(),
+            });
+            let late: Vec<(Id, Arc<Nested>)> = self.entries.iter().filter_map(|(id, e)| e.nested.as_ref().filter(|n| late(n)).map(|n| (*id, n.clone()))).collect();
+            if late.is_empty() {
+                break;
+            }
+            for (id, nested) in late {
+                let s = &nested.project().settings;
+                let mut rt = self.beneath((s.width, s.height), Some(nested.rt()));
+                rt.entries = nested.media().filter_map(|m| Some((m, self.entries.get(&m)?.clone()))).collect();
+                self.show_timeline(id, nested.with(rt));
+            }
+            changed = true;
+        }
+        changed
+    }
+
+    /// The timeline that media `id` is.
+    pub fn nested(&self, id: Id) -> Option<&Arc<Nested>> {
+        self.entries.get(&id).and_then(|e| e.nested.as_ref()).filter(|n| !n.is_too_deep())
+    }
+
+    /// How many timelines there are one inside another from media `id`, if it is one.
+    pub(crate) fn nested_depth(&self, id: Id) -> Option<usize> {
+        self.entries.get(&id)?.nested.as_ref().map(|n| n.depth())
+    }
+
+    /// The media it knows.
+    pub(crate) fn known(&self) -> impl Iterator<Item = Id> + '_ {
+        self.entries.keys().copied()
     }
 
     /// Opens a few of them at the same time.
@@ -209,6 +307,7 @@ impl Runtime {
             *e = media.0;
             e.choose(chosen);
         }
+        self.settle_timelines();
         true
     }
 
@@ -217,6 +316,7 @@ impl Runtime {
         for e in self.entries.values_mut().filter(|e| e.opening) {
             (e.opening, e.error) = (false, Some(tr!("unknown error").into()));
         }
+        self.settle_timelines();
     }
 
     /// The media is still being opened: its sounds are missing, and maybe its picture.
@@ -271,6 +371,7 @@ impl Runtime {
     /// Media `id`, which has just joined the project, is this one: it is already open.
     pub fn adopt(&mut self, id: Id, ahead: Ahead) {
         self.entries.insert(id, ahead.0);
+        self.settle_timelines();
     }
 
     /// `picture`: see [`Runtime::open_file`].
@@ -291,6 +392,8 @@ impl Runtime {
                 }
                 None => entry.error = Some(tr!("unknown generator “{id}”", id = generator.plugin)),
             },
+            // Shown once its content is known: `sync_timelines`.
+            MediaSource::Timeline => {}
             MediaSource::File { path } => {
                 let path = self.resolve(path);
                 entry.stamp = std::fs::metadata(&path).ok().map(|m| (m.len(), m.modified().ok()));
@@ -351,7 +454,7 @@ impl Runtime {
     pub(crate) fn picture_print(&self, id: Id) -> u64 {
         let mut h = DefaultHasher::new();
         if let Some(e) = self.entries.get(&id) {
-            (e.video.is_some(), &e.error, e.stamp).hash(&mut h);
+            (e.video.is_some(), &e.error, e.stamp, e.nested.as_ref().map(|n| n.print())).hash(&mut h);
         }
         h.finish()
     }

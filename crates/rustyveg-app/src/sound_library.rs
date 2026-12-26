@@ -254,7 +254,7 @@ fn outline(source: &MediaSource, registry: &Registry) -> Outline {
             let small = std::fs::metadata(path).is_ok_and(|m| m.len() <= if wav { MOST.1 } else { MOST.0 });
             small.then(|| sounds::open(path, RATE).ok()).flatten()
         }
-        MediaSource::VideoGenerator { .. } => None,
+        MediaSource::VideoGenerator { .. } | MediaSource::Timeline => None,
     };
     src.map_or_else(Outline::default, |src| Outline { shape: Shape::of(src.as_ref()), bars: bars(src.as_ref()) })
 }

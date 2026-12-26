@@ -137,6 +137,12 @@ impl Eyes {
         out
     }
 
+    /// The timelines inside `p` may have changed since they were watched.
+    pub fn forget_timelines(&mut self, p: &Project) {
+        self.seen.retain(|id, _| !p.is_timeline(*id));
+        self.cams.retain(|id, _| !p.is_timeline(*id));
+    }
+
     pub fn learn(&mut self, media: Id, seen: Seen) {
         let all = self.seen.entry(media).or_default();
         all.retain(|s| !(seen.first <= s.first && s.last <= seen.last));
@@ -226,9 +232,9 @@ fn events<'a>(p: &'a Project, ids: Option<&'a [Id]>) -> impl Iterator<Item = &'a
     p.video_tracks.iter().flat_map(|t| &t.events).filter(move |e| ids.is_none_or(|ids| ids.contains(&e.id)))
 }
 
-/// It shows something that was filmed, recorded or photographed.
+/// It shows something that was filmed, recorded or photographed; or a timeline, which may well.
 pub fn filmed(p: &Project, media: Id) -> bool {
-    p.media_item(media).is_some_and(|m| matches!(m.source, MediaSource::File { .. }))
+    p.media_item(media).is_some_and(|m| matches!(m.source, MediaSource::File { .. } | MediaSource::Timeline))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -993,6 +999,7 @@ fn reseat(m: &Making, e: &mut VideoEvent, sits: Sits) {
 /// The pictures drawn at the size of the project (titles, colors) take its new one.
 fn resize_drawn(p: &mut Project, old: (u32, u32), new: (u32, u32)) {
     let mut drawn = Vec::new();
+    crate::timelines::own_media(p, |m| matches!(m.source, MediaSource::VideoGenerator { width, height, .. } if (width, height) == old));
     for item in &mut p.media {
         if let MediaSource::VideoGenerator { width, height, .. } = &mut item.source
             && (*width, *height) == old

@@ -144,6 +144,10 @@ impl State {
     /// Whether one of these media cannot be placed yet: its length and its sounds are not known.
     /// The status bar says so.
     pub(crate) fn not_ready(&mut self, media: impl IntoIterator<Item = Id>) -> bool {
+        let media: Vec<Id> = media.into_iter().collect();
+        if crate::timelines_ui::refused(self, media.iter().copied()) {
+            return true;
+        }
         let Some(id) = media.into_iter().find(|id| self.rt.is_opening(*id)) else { return false };
         let name = self.doc.project.media_item(id).map_or_else(String::new, |m| m.name.clone());
         self.status = tr!("“{name}” is still being opened: it can be placed in a moment", name = name);
