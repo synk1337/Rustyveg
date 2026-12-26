@@ -2258,6 +2258,10 @@ msgstr "Clique: toma o lugar do flare de “{name}”"
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "Clique: o cursor · arrastar: selecionar quadros-chave (Ctrl: adicionar) · clique duplo: um quadro-chave · clique direito: opções · roda: zoom (Shift: rolar)"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view."
+msgstr "Clique: ver a imagem inteira de novo. Roda do mouse: mais perto ou mais longe. Botão do meio pressionado: mover a vista."
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Click: use it · right-click: delete it"
 msgstr "clique: usar · clique direito: excluir"
@@ -8506,6 +8510,10 @@ msgstr "Fora do eixo"
 msgid "Off-screen"
 msgstr "Fora da tela"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."
+msgstr "Desmarcado: a roda do mouse dá zoom na vista, para posicionar o enquadramento com precisão. Marcado: ela diminui ou aumenta o enquadramento. Ctrl + roda faz a outra coisa."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"
 msgstr "Offline: {error}"
@@ -9081,6 +9089,10 @@ msgstr "Pan/Crop"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop copied: right-click other clips to paste it"
 msgstr "Pan/Crop copiado: clique com o botão direito em outros clipes para colar"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame"
+msgstr "Painel Pan/Crop: roda do mouse: zoom da vista   ·   botão do meio pressionado: move a vista   ·   Ctrl + roda: tamanho do enquadramento"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop pasted on {n} clip"
@@ -14530,6 +14542,10 @@ msgstr "Vídeos, imagens, sons (Ctrl+I); você também pode soltar arquivos e pa
 msgid "View"
 msgstr "Exibição"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "View {value}%"
+msgstr "Vista {value}%"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Vignette"
 msgstr "Vinheta"
@@ -14793,6 +14809,10 @@ msgstr "O que não estava salvo foi mantido: será oferecido na próxima inicial
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What you choose here goes to all of them."
 msgstr "O que for escolhido aqui vale para todas."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Wheel sizes the frame"
+msgstr "A roda ajusta o enquadramento"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"

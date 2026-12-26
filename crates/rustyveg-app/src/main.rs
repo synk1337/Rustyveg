@@ -12,6 +12,7 @@ mod audio_library;
 mod autosave;
 mod captions_ui;
 mod clip_sounds;
+mod close_view;
 mod color_ui;
 mod compositing_ui;
 mod crash;

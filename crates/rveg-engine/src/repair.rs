@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 use rveg_core::{Envelope, FLICKS_PER_SECOND, FrameRate, Lerp, ParamKind, ParamValue, PluginRef, Time};
+use rveg_video::color::{Grade, Wheel};
 use serde_json::Value;
 
 use crate::beats::{MAX_BPM, MIN_BPM};
@@ -78,6 +79,21 @@ impl Repair {
                 _ => {}
             }
         }
+    }
+
+    /// The settings of a grade and of its layers: most are powers of two, and a large one makes
+    /// light no number can hold.
+    fn grade(&mut self, g: &mut Grade) {
+        let near = |v: f32| if v.abs() > 20.0 { v.clamp(-10.0, 10.0) } else { v };
+        // The gamma is itself a power of two that light is raised to.
+        self.values(&mut g.gamma, |w| Wheel { x: w.x.clamp(-4.0, 4.0), y: w.y.clamp(-4.0, 4.0), master: w.master.clamp(-4.0, 4.0) });
+        for curve in [&mut g.exposure, &mut g.temperature, &mut g.tint, &mut g.contrast, &mut g.pivot, &mut g.saturation, &mut g.vibrance] {
+            self.values(curve, near);
+        }
+        for wheel in [&mut g.lift, &mut g.gain, &mut g.offset, &mut g.shadows, &mut g.midtones, &mut g.highlights] {
+            self.values(wheel, |w| Wheel { x: near(w.x), y: near(w.y), master: near(w.master) });
+        }
+        g.layers.iter_mut().for_each(|l| self.grade(&mut l.correction));
     }
 
     fn fade(&mut self, f: &mut Fade) {
@@ -190,6 +206,8 @@ impl Project {
         let audio = self.audio_tracks.iter_mut().flat_map(|t| t.fx.iter_mut().chain(t.events.iter_mut().flat_map(|e| &mut e.fx)));
         let outputs = self.video_output_fx.iter_mut().chain(&mut self.master_fx);
         video.chain(audio).chain(outputs).for_each(|fx| r.effect(known, fx));
+        let grades = self.video_tracks.iter_mut().flat_map(|t| t.events.iter_mut().map(|e| &mut e.grade).chain([&mut t.grade]));
+        grades.chain([&mut self.video_output_grade]).flatten().for_each(|g| r.grade(g));
 
         for e in self.video_tracks.iter_mut().flat_map(|t| &mut t.events) {
             r.set(&mut e.start, |v| v.max(Time::ZERO));
@@ -307,6 +325,8 @@ fn settings(r: &mut Repair, s: &mut ProjectSettings) {
 mod tests {
     use super::*;
     use crate::document::{from_json, to_json};
+    use rveg_core::{Curve, Keyframe};
+    use serde_json::json;
 
     #[test]
     fn a_healthy_project_is_left_alone() {
@@ -338,5 +358,124 @@ mod tests {
         let far = to_json(&crate::demo::build()).replacen("\"start\": 0", "\"start\": 9223372036854775807", 1).replacen("\"value\": 1.0", "\"value\": 1e300", 1);
         let back = from_json(&far).unwrap();
         assert!(back.validate().is_ok() && back.duration() > Time::ZERO);
+    }
+
+    /// A clip of one second that uses all there is to grade, mask and frame a picture, on a graded track.
+    fn full() -> Project {
+        use rveg_core::path::Path;
+        use rveg_core::window::{Join, Motion, Window, WindowKind};
+        use rveg_video::color::{Curves, Grade, Wheel};
+        use rveg_video::secondary::{Layer, Qualifier};
+        let second = Time::from_seconds(1.0);
+        let moving = |a: f32, b: f32| {
+            Envelope::from_keys([Keyframe::at(0.0, a, Curve::Linear), Keyframe::at(1.0, b, Curve::Linear)])
+        };
+        let wheel = |x: f32, y: f32, master: f32| Envelope::constant(Wheel { x, y, master });
+        let line = vec![[0.0, 0.02], [0.4, 0.5], [1.0, 0.95]];
+        let hues = vec![[0.1, 0.4], [0.6, 0.7]];
+        let plain = Grade {
+            exposure: moving(0.4, -0.3),
+            temperature: 0.3.into(),
+            tint: (-0.2).into(),
+            contrast: 1.2.into(),
+            saturation: 1.3.into(),
+            vibrance: 0.2.into(),
+            lift: wheel(0.02, -0.01, 0.03),
+            gamma: wheel(-0.03, 0.02, 0.1),
+            gain: wheel(0.05, 0.01, -0.1),
+            offset: wheel(0.01, 0.0, 0.02),
+            shadows: wheel(0.02, 0.01, 0.1),
+            midtones: wheel(0.01, 0.03, -0.1),
+            highlights: wheel(-0.02, 0.01, 0.1),
+            curves: Curves { master: line.clone(), red: line.clone(), hue_hue: hues.clone(), hue_sat: hues.clone(), hue_lum: hues.clone(), lum_sat: hues.clone(), sat_sat: hues, ..Curves::default() },
+            ..Grade::default()
+        };
+        let windows: Vec<Window> = WindowKind::ALL
+            .into_iter()
+            .zip([Join::Add, Join::Subtract, Join::Add, Join::Intersect])
+            .map(|(kind, join)| {
+                let mut w = Window { join, ..Window::new(kind) };
+                w.shape.each_value(|s| (s.x, s.angle, s.grow) = (0.05, 12.0, 0.01));
+                w.track = Some(Envelope::constant(Motion { x: 0.01, y: 0.02, scale: 1.1, angle: 3.0 }));
+                w
+            })
+            .collect();
+        assert_ne!(windows[2].path.value_at(Time::ZERO), Path::default());
+        let layer = |qualifier| Layer { opacity: 0.8.into(), correction: plain.clone(), qualifier, windows: windows.clone(), ..Layer::default() };
+        let picky = Qualifier { use_hue: true, use_sat: true, use_lum: true, hue_width: 0.4, sat_low: 0.1, lum_low: 0.1, blur: 0.01, clean_black: 0.05, clean_white: 0.05, ..Qualifier::default() };
+        let grade = Grade { layers: vec![layer(None), layer(Some(picky))], ..plain.clone() };
+
+        let mut p = crate::demo::build();
+        (p.settings.width, p.settings.height) = (64, 36);
+        p.audio_tracks.clear();
+        p.markers.clear();
+        p.video_tracks.truncate(1);
+        let t = &mut p.video_tracks[0];
+        t.grade = Some(grade.clone());
+        t.events.truncate(1);
+        let e = &mut t.events[0];
+        (e.start, e.length, e.grade, e.velocity) = (Time::ZERO, second, Some(grade.clone()), None);
+        let registry = crate::registry::Registry::builtin();
+        for id in ["rveg.gaussian_blur", "rveg.mask"] {
+            e.fx.push(PluginRef { mask: windows.clone(), ..PluginRef::with_defaults(registry.info(id).unwrap()) });
+        }
+        e.pan_crop = Some(rveg_video::PanCrop::default_for((640, 360), (64, 36)));
+        p.video_output_grade = Some(grade);
+        let used: HashSet<Id> = [p.video_tracks[0].events[0].media].into();
+        p.media.retain(|m| used.contains(&m.id));
+        p
+    }
+
+    /// Where the numbers of a file are.
+    fn numbers(v: &Value, at: String, all: &mut Vec<String>) {
+        match v {
+            Value::Number(_) => all.push(at),
+            Value::Array(list) => list.iter().enumerate().for_each(|(i, v)| numbers(v, format!("{at}/{i}"), all)),
+            Value::Object(list) => list.iter().for_each(|(k, v)| numbers(v, format!("{at}/{k}"), all)),
+            _ => {}
+        }
+    }
+
+    /// Each number of a project in turn made absurd (of those alike in a list, the first): it opens,
+    /// or says why not, and its picture is made of numbers.
+    #[test]
+    fn whatever_number_is_damaged_the_picture_is_a_picture() {
+        use crate::{Quality, Runtime, render_at};
+        let p = full();
+        assert_eq!(p.clone().repair(), 0);
+        let whole: Value = serde_json::from_str(&to_json(&p)).unwrap();
+        let mut places = Vec::new();
+        numbers(&whole["project"], "/project".into(), &mut places);
+        let mut alike = HashSet::new();
+        places.retain(|p| alike.insert(p.split('/').map(|k| if k.parse::<u32>().is_ok() { "N" } else { k }).collect::<Vec<_>>().join("/")));
+        assert!(places.len() > 200, "{}", places.len());
+        let registry = std::sync::Arc::new(crate::registry::Registry::builtin());
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let faults = std::sync::Mutex::new(Vec::new());
+        std::thread::scope(|s| {
+            for _ in 0..std::thread::available_parallelism().map_or(2, |n| n.get().min(8)) {
+                s.spawn(|| {
+                    while let Some(place) = places.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                        let was = whole.pointer(place).unwrap().as_f64().unwrap_or(1.0);
+                        for new in [json!(i64::MAX), json!(i64::MIN), json!(1e300), json!(4e9), json!(0), json!(-1), json!(was * 1000.0), json!(was * -1000.0)] {
+                            let mut file = whole.clone();
+                            *file.pointer_mut(place).unwrap() = new.clone();
+                            let seen = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                let Ok(p) = from_json(&file.to_string()) else { return true };
+                                let mut rt = Runtime::new(registry.clone());
+                                rt.sync(&p);
+                                let q = Quality::preview((9.0 / p.settings.height as f32).min(1.0));
+                                render_at(&p, &rt, Time::from_seconds(0.5), q).pixels().iter().all(|p| [p.r, p.g, p.b, p.a].iter().all(|v| v.is_finite()))
+                            }));
+                            if !matches!(seen, Ok(true)) {
+                                faults.lock().unwrap().push(format!("{place} = {new}"));
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        let faults = faults.into_inner().unwrap();
+        assert!(faults.is_empty(), "{} faults:\n{}", faults.len(), faults.join("\n"));
     }
 }

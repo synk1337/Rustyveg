@@ -2257,6 +2257,10 @@ msgstr "Щелчок: заменить блик клипа «{name}»"
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "Щелчок: курсор · перетаскивание: выбор ключевых кадров (Ctrl: добавить) · двойной щелчок: ключевой кадр · правый щелчок: параметры · колесо: масштаб (Shift: прокрутка)"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view."
+msgstr "Щелчок: снова весь кадр. Колёсико мыши: ближе или дальше. Зажатая средняя кнопка: перемещает вид."
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Click: use it · right-click: delete it"
 msgstr "щелчок: применить · правый щелчок: удалить"
@@ -8527,6 +8531,10 @@ msgstr "В стороне от оси"
 msgid "Off-screen"
 msgstr "За кадром"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."
+msgstr "Выключено: колёсико мыши приближает вид, чтобы точно поставить рамку. Включено: оно уменьшает или увеличивает рамку. Ctrl + колёсико делает другое из двух."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"
 msgstr "Недоступно: {error}"
@@ -9108,6 +9116,10 @@ msgstr "Pan/Crop"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop copied: right-click other clips to paste it"
 msgstr "Pan/Crop скопирован: щёлкните правой кнопкой другие клипы, чтобы вставить его"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame"
+msgstr "Панель Pan/Crop: колёсико мыши: масштаб вида   ·   зажатая средняя кнопка: перемещает его   ·   Ctrl + колёсико: размер рамки"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop pasted on {n} clip"
@@ -14569,6 +14581,10 @@ msgstr "Видео, изображения, звуки (Ctrl+I); файлы и �
 msgid "View"
 msgstr "Вид"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "View {value}%"
+msgstr "Вид {value}%"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Vignette"
 msgstr "Виньетка"
@@ -14832,6 +14848,10 @@ msgstr "Несохранённая работа не потеряна: её пр
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What you choose here goes to all of them."
 msgstr "Выбранное здесь применяется ко всем."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Wheel sizes the frame"
+msgstr "Колёсико меняет рамку"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"

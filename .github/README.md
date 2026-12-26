@@ -142,7 +142,8 @@ behind what hides them, and use your own pictures.
 - 22 audio effects, among them noise reduction, a de-esser, a compressor and a reverb, and a mixer.
 
 **Compositing**
-- Masks with a pen, a freehand tool and an edge that settles on the subject.
+- Masks with a pen, a freehand tool and an edge that settles on the subject. Their points are animated, to cut a moving
+  person out of a clip (rotoscoping) and show another one behind.
 - Chroma key, 26 blend modes, track mattes and adjustment clips.
 
 **Safe and smooth**

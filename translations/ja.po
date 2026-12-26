@@ -2245,6 +2245,10 @@ msgstr "クリック：「{name}」のフレアと入れ替え"
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "クリック：カーソル · ドラッグ：キーフレームを選択（Ctrl：追加） · ダブルクリック：キーフレーム · 右クリック：オプション · ホイール：ズーム（Shift：スクロール）"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view."
+msgstr "クリック：画像全体に戻る。マウスホイール：近づく、遠ざかる。中ボタンを押したまま：表示を移動。"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Click: use it · right-click: delete it"
 msgstr "クリック: 使う · 右クリック: 削除"
@@ -8471,6 +8475,10 @@ msgstr "軸からのずれ"
 msgid "Off-screen"
 msgstr "画面外"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."
+msgstr "オフ：マウスホイールで表示をズームし、フレームを正確に配置できます。オン：フレームを小さく、または大きくします。Ctrl＋ホイールはもう一方の動作になります。"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"
 msgstr "オフライン：{error}"
@@ -9040,6 +9048,10 @@ msgstr "パン/クロップ"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop copied: right-click other clips to paste it"
 msgstr "パン/クロップをコピーしました。ほかのクリップを右クリックして貼り付けます"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame"
+msgstr "パン/クロップパネル：マウスホイール：表示をズーム   ·   中ボタンを押したまま：表示を移動   ·   Ctrl＋ホイール：フレームの大きさ"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop pasted on {n} clip"
@@ -14477,6 +14489,10 @@ msgstr "動画、画像、音（Ctrl+I）。ファイルやフォルダーをウ
 msgid "View"
 msgstr "表示"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "View {value}%"
+msgstr "表示 {value}%"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Vignette"
 msgstr "ビネット"
@@ -14740,6 +14756,10 @@ msgstr "保存していなかった作業は残してあります。次回の起
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What you choose here goes to all of them."
 msgstr "ここで選んだものがすべてに適用されます。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Wheel sizes the frame"
+msgstr "ホイールでフレームを調整"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"

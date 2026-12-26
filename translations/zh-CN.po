@@ -2254,6 +2254,10 @@ msgstr "单击：替换“{name}”的光晕"
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "单击：光标 · 拖动：选择关键帧（Ctrl：添加） · 双击：关键帧 · 右键：选项 · 滚轮：缩放（Shift：滚动）"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view."
+msgstr "点击：重新显示整幅画面。鼠标滚轮：拉近或拉远。按住中键：移动视图。"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Click: use it · right-click: delete it"
 msgstr "单击：使用 · 右键单击：删除"
@@ -8480,6 +8484,10 @@ msgstr "偏离轴线"
 msgid "Off-screen"
 msgstr "画面外"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."
+msgstr "关闭：鼠标滚轮缩放视图，便于精确放置取景框。开启：滚轮缩小或放大取景框。Ctrl + 滚轮执行另一种操作。"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"
 msgstr "脱机：{error}"
@@ -9049,6 +9057,10 @@ msgstr "平移/裁剪"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop copied: right-click other clips to paste it"
 msgstr "已复制平移/裁剪：右键单击其他剪辑即可粘贴"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame"
+msgstr "平移/裁剪面板：鼠标滚轮：缩放视图   ·   按住中键：移动视图   ·   Ctrl + 滚轮：取景框大小"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop pasted on {n} clip"
@@ -14486,6 +14498,10 @@ msgstr "视频、图片、声音（Ctrl+I）；也可以将文件和文件夹拖
 msgid "View"
 msgstr "视图"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "View {value}%"
+msgstr "视图 {value}%"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Vignette"
 msgstr "暗角"
@@ -14749,6 +14765,10 @@ msgstr "未保存的内容已保留：下次启动时可以恢复。"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What you choose here goes to all of them."
 msgstr "此处的选择会应用到全部。"
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Wheel sizes the frame"
+msgstr "滚轮调整取景框"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"

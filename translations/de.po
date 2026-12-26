@@ -2259,6 +2259,10 @@ msgstr "Klick: ersetzt den Flare von „{name}“"
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "Klick: der Cursor · Ziehen: Keyframes auswählen (Strg: hinzufügen) · Doppelklick: ein Keyframe · Rechtsklick: Optionen · Mausrad: Zoom (Umschalt: scrollen)"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view."
+msgstr "Klick: wieder das ganze Bild. Mausrad: näher heran oder weiter weg. Mittlere Taste gedrückt: Ansicht verschieben."
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Click: use it · right-click: delete it"
 msgstr "Klick: verwenden · Rechtsklick: löschen"
@@ -8507,6 +8511,10 @@ msgstr "Neben der Achse"
 msgid "Off-screen"
 msgstr "Außerhalb"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."
+msgstr "Aus: Das Mausrad zoomt die Ansicht, um den Rahmen genau zu platzieren. Ein: Es verkleinert oder vergrößert den Rahmen. Strg + Mausrad macht jeweils das andere."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"
 msgstr "Offline: {error}"
@@ -9082,6 +9090,10 @@ msgstr "Pan/Crop"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop copied: right-click other clips to paste it"
 msgstr "Pan/Crop kopiert: Rechtsklick auf andere Clips, um es einzufügen"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame"
+msgstr "Pan/Crop-Bedienfeld: Mausrad: zoomt die Ansicht   ·   mittlere Taste gedrückt: verschiebt sie   ·   Strg + Mausrad: Größe des Rahmens"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop pasted on {n} clip"
@@ -14531,6 +14543,10 @@ msgstr "Videos, Bilder, Töne (Strg+I); Dateien und Ordner lassen sich auch auf 
 msgid "View"
 msgstr "Ansicht"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "View {value}%"
+msgstr "Ansicht {value} %"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Vignette"
 msgstr "Vignette"
@@ -14794,6 +14810,10 @@ msgstr "Was nicht gespeichert war, wurde aufbewahrt: Es wird beim nächsten Star
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What you choose here goes to all of them."
 msgstr "Was hier gewählt wird, gilt für alle."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Wheel sizes the frame"
+msgstr "Mausrad ändert den Rahmen"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"

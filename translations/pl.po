@@ -2262,6 +2262,10 @@ msgstr "Kliknięcie: zastępuje flarę klipu „{name}”"
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "Klik: kursor · przeciągnięcie: zaznacz klatki kluczowe (Ctrl: dodaj) · dwuklik: klatka kluczowa · prawy klik: opcje · kółko: powiększenie (Shift: przewijanie)"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view."
+msgstr "Kliknięcie: znów cały obraz. Kółko myszy: bliżej lub dalej. Przytrzymany środkowy przycisk: przesuwa widok."
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Click: use it · right-click: delete it"
 msgstr "kliknięcie: użyj · prawy przycisk: usuń"
@@ -8532,6 +8536,10 @@ msgstr "Poza osią"
 msgid "Off-screen"
 msgstr "Poza kadrem"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."
+msgstr "Wyłączone: kółko myszy przybliża widok, aby dokładnie ustawić kadr. Włączone: zmniejsza lub powiększa kadr. Ctrl + kółko robi to drugie."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"
 msgstr "Offline: {error}"
@@ -9113,6 +9121,10 @@ msgstr "Pan/Crop"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop copied: right-click other clips to paste it"
 msgstr "Skopiowano Pan/Crop: kliknij prawym przyciskiem inne klipy, aby go wkleić"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame"
+msgstr "Panel Pan/Crop: kółko myszy: przybliża widok   ·   przytrzymany środkowy przycisk: przesuwa go   ·   Ctrl + kółko: rozmiar kadru"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop pasted on {n} clip"
@@ -14574,6 +14586,10 @@ msgstr "Filmy, obrazy, dźwięki (Ctrl+I); możesz też upuścić pliki i folder
 msgid "View"
 msgstr "Widok"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "View {value}%"
+msgstr "Widok {value}%"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Vignette"
 msgstr "Winieta"
@@ -14837,6 +14853,10 @@ msgstr "Niezapisana praca została zachowana: pojawi się propozycja jej odzyska
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What you choose here goes to all of them."
 msgstr "To, co tu wybierzesz, dotyczy wszystkich."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Wheel sizes the frame"
+msgstr "Kółko zmienia kadr"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"

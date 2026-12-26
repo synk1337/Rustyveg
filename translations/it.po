@@ -2271,6 +2271,10 @@ msgstr "Clic: prende il posto del flare di «{name}»"
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "Clic: il cursore · trascina: seleziona fotogrammi chiave (Ctrl: aggiungi) · doppio clic: un fotogramma chiave · clic destro: opzioni · rotellina: zoom (Maiusc: scorri)"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view."
+msgstr "Clic: di nuovo tutta l'immagine. Rotellina del mouse: più vicino o più lontano. Pulsante centrale premuto: sposta la vista."
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Click: use it · right-click: delete it"
 msgstr "clic: usarlo · clic destro: eliminarlo"
@@ -8519,6 +8523,10 @@ msgstr "Fuori asse"
 msgid "Off-screen"
 msgstr "Fuori campo"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."
+msgstr "Disattivato: la rotellina del mouse ingrandisce la vista, per posizionare l'inquadratura con precisione. Attivato: riduce o ingrandisce l'inquadratura. Ctrl + rotellina fa l'altra cosa."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"
 msgstr "Offline: {error}"
@@ -9094,6 +9102,10 @@ msgstr "Pan/Crop"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop copied: right-click other clips to paste it"
 msgstr "Pan/Crop copiato: clic destro su altre clip per incollarlo"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame"
+msgstr "Pannello Pan/Crop: rotellina del mouse: zoom della vista   ·   pulsante centrale premuto: la sposta   ·   Ctrl + rotellina: dimensione dell'inquadratura"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop pasted on {n} clip"
@@ -14543,6 +14555,10 @@ msgstr "Video, immagini, suoni (Ctrl+I); puoi anche rilasciare file e cartelle s
 msgid "View"
 msgstr "Visualizza"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "View {value}%"
+msgstr "Vista {value}%"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Vignette"
 msgstr "Vignettatura"
@@ -14806,6 +14822,10 @@ msgstr "Ciò che non era salvato è stato conservato: verrà proposto al prossim
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What you choose here goes to all of them."
 msgstr "Ciò che si sceglie qui vale per tutte."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Wheel sizes the frame"
+msgstr "La rotellina regola l'inquadratura"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"

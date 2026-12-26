@@ -381,7 +381,10 @@ source. See the photo sequence on the contact sheet.
 its own right-click menu, and more: reset the frame, fit, fill, center, zoom 100 %, straighten,
 turn the picture a quarter either way (keeping the zoom), match the output's or the source's
 proportions, flips, lock aspect, stretch, copy / paste the frame, keyframe at cursor, delete the
-other keyframes, reset the whole Pan/Crop. Under the picture, the keyframes have **a timeline of
+other keyframes, reset the whole Pan/Crop. **The wheel zooms the view** on the picture, around the mouse
+(`close_view`), and the middle button held moves it: the frame is placed to the pixel, on a picture read
+again finer in the background once the cursor rests. Ctrl + wheel sizes the frame; a checkbox, kept for
+the next sessions, swaps the two. Under the picture, the keyframes have **a timeline of
 their own** (`keys_view`, shared with the effects, § 4.5), drawn like the main one: header with the cursor's timecode, ruler with timecodes
 (click or drag: the cursor), a "Position" lane where each segment shows its curve, the playhead,
 the clip's outside dimmed. The wheel zooms around the mouse (Shift: scrolls; buttons for −, + and
@@ -789,6 +792,10 @@ cut-out. It is also a clip command: right-click a clip or the preview > **Mask**
 the pen or freehand; the settings of what is outside (how much of it stays) and a black and white
 view to check the edge. Drawn over a picture zoomed by Pan/Crop, a ready shape is placed where the
 frame shows it (`window_overlay::Seen`).
+
+**Rotoscoping** is this effect with its shape animated: the key button of the shape, then, at other
+instants, its points put back on the subject. Each change sets a keyframe, and the points go from one
+to the next.
 
 **Smart edge** (`cutout::settle`) is what a rough outline lacks. Up to a distance the user sets, the
 colors on both sides of the edge are averaged apart; each pixel then goes to the side its color is

@@ -5,7 +5,9 @@
 //! - drag a corner: resize it around the center (zoom), proportions locked
 //!   by default;
 //! - drag outside the frame: rotate (Shift: by 15°);
-//! - mouse wheel: zoom;
+//! - mouse wheel: zoom the view on the picture ([`crate::close_view`]), to place the frame precisely;
+//!   middle button held: move the view. Ctrl + wheel sizes the frame, or the wheel alone if the user
+//!   prefers so ([`PanCropEditor::wheel_frame`]);
 //! - drag a keyframe on the way the frame goes ([`crate::path_ui`]): move it, wherever the cursor is;
 //! - right-click: the frame's options (reset, fit, fill, center, zoom 100 %, straighten, quarter
 //!   turns, proportions, flips, copy and paste, keyframes).
@@ -30,6 +32,7 @@ use rveg_video::{Bars, CropRect, PanCrop, VideoSource};
 use eframe::egui::{self, Color32, PointerButton, Pos2, Rect, Sense, Stroke, pos2, vec2};
 
 use crate::app::{FxTarget, State};
+use crate::close_view::CloseView;
 use crate::crosses::Request;
 use crate::{icons, theme};
 use crate::keys_clip::{self, Place};
@@ -39,6 +42,12 @@ use crate::timeline::snap_to_frame;
 
 /// The header column of the keyframes (px).
 const HEAD_W: f32 = 96.0;
+
+/// How wide the picture is read (px): at first, and at most once looked at from close.
+const READ: u32 = 720;
+const MOST: u32 = 4096;
+/// How long the cursor rests before a finer picture is read (s).
+const REST: f64 = 0.15;
 
 /// What the panel shows above the keyframes.
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
@@ -76,9 +85,30 @@ struct Change {
     paste: Option<Place>,
 }
 
+/// The picture read: of what and at which frame, how wide.
+struct Shown {
+    key: (usize, i64),
+    wide: u32,
+    texture: egui::TextureHandle,
+}
+
+/// A finer one, being read in the background.
+type Finer = std::sync::mpsc::Receiver<((usize, i64), u32, egui::ColorImage)>;
+
 pub struct PanCropEditor {
     mode: Mode,
-    texture: Option<((usize, i64), egui::TextureHandle)>,
+    texture: Option<Shown>,
+    finer: Option<Finer>,
+    /// How wide the picture is on screen (px), and since when it is the same one (s).
+    detail: f32,
+    since: f64,
+    /// How close the picture is looked at, and of which clip.
+    view: CloseView,
+    viewed: Option<Id>,
+    /// The view held by the middle button.
+    sliding: bool,
+    /// The mouse wheel sizes the frame, and zooms the view with Ctrl; otherwise the reverse.
+    pub wheel_frame: bool,
     drag: Option<Drag>,
     lock_aspect: bool,
     /// The frame copied ("Copy the frame", on the picture), to paste at another instant or on another
@@ -96,9 +126,9 @@ pub struct PanCropEditor {
     row_h: f32,
 }
 
-impl Default for PanCropEditor {
-    fn default() -> Self {
-        PanCropEditor { mode: Mode::Frame, texture: None, drag: None, lock_aspect: true, copied: None, point: None, keys: KeysView::default(), bottom: 0.0, scrolled: false, row_h: 24.0 }
+impl PanCropEditor {
+    pub fn new(wheel_frame: bool) -> Self {
+        PanCropEditor { mode: Mode::Frame, texture: None, finer: None, detail: 0.0, since: 0.0, view: CloseView::default(), viewed: None, sliding: false, wheel_frame, drag: None, lock_aspect: true, copied: None, point: None, keys: KeysView::default(), bottom: 0.0, scrolled: false, row_h: 24.0 }
     }
 }
 
@@ -109,6 +139,39 @@ fn source_index(e: &VideoEvent, src: &dyn VideoSource, local: Time) -> i64 {
         s = if e.loop_media { s.rem_euclid(d) } else { s.clamp(0.0, (d - 1e-6).max(0.0)) };
     }
     (s * src.frame_rate().fps()).floor() as i64
+}
+
+/// The size to read a picture of `size` at, `wide` pixels wide, at most `most` on its longest side.
+fn read_size((w, h): (u32, u32), wide: u32, most: u32) -> (u32, u32) {
+    let k = (wide as f64 / w.max(1) as f64).min(most as f64 / w.max(h).max(1) as f64);
+    if k >= 1.0 { (w, h) } else { [w, h].map(|v| ((v as f64 * k).round() as u32).max(1)).into() }
+}
+
+/// How wide a picture of `size` is to be read to fill `detail` pixels on screen: twice as wide each
+/// time, up to its own width.
+fn finer(detail: f32, size: (u32, u32), most: u32) -> u32 {
+    let mut wide = READ;
+    while (wide as f32) < detail && read_size(size, wide, most).0 < read_size(size, u32::MAX, most).0 {
+        wide *= 2;
+    }
+    wide
+}
+
+/// Frame `index` of a source, as the panel shows it.
+fn read(src: &dyn VideoSource, index: i64, size: (u32, u32), wide: u32) -> egui::ColorImage {
+    let (w, h) = read_size(size, wide, MOST);
+    let f = src.frame_for(index, (w, h), true);
+    image(&if (w, h) == f.size() { f } else { f.downscale(w, h) })
+}
+
+/// What lies beneath an adjustment clip, drawn over the whole source rectangle.
+fn beneath(project: &rveg_engine::Project, rt: &rveg_engine::Runtime, id: Id, t: Time, (w, _): (u32, u32), wide: u32) -> egui::ColorImage {
+    let q = rveg_engine::Quality::preview((wide as f32 / w.max(1) as f32).min(1.0));
+    image(&rveg_engine::render_beneath(project, rt, id, t, q))
+}
+
+fn image(f: &rveg_video::Frame) -> egui::ColorImage {
+    egui::ColorImage::from_rgb([f.width() as usize, f.height() as usize], &f.to_rgb8(rveg_video::Rgba::BLACK))
 }
 
 /// The corners of a frame, in source pixels.
@@ -194,6 +257,10 @@ impl PanCropEditor {
             theme::choice(ui, mode, &modes);
         }
         ui.add_space(2.0);
+        if matches!(self.mode, Mode::Moves | Mode::Options) {
+            // Not on screen: as small as it comes.
+            self.detail = 0.0;
+        }
         self.picture(ui, st, id, e, local);
         // ---- What the mode offers ----
         let keys_h = KeysView::<PanCrop>::height(1, 1) + self.row_h + 2.0 * ui.spacing().item_spacing.y + 4.0;
@@ -208,7 +275,7 @@ impl PanCropEditor {
                 let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(area));
                 inner.set_clip_rect(area.expand2(vec2(theme::MARGIN, 0.0)).intersect(ui.clip_rect()));
                 let moves = self.mode == Mode::Moves;
-                let sample = self.texture.as_ref().map(|(_, t)| crate::moves_ui::Sample { texture: t.id(), size: src_size });
+                let sample = self.texture.as_ref().map(|t| crate::moves_ui::Sample { texture: t.texture.id(), size: src_size });
                 theme::scroll(&mut inner, ("pancrop", moves), |ui| {
                     if moves {
                         if crate::moves_ui::options(ui, &mut st.moves.options) {
@@ -361,6 +428,7 @@ impl PanCropEditor {
                 ch.rect = Some(rect.centered_at(sw as f64 / 2.0, sh as f64 / 2.0));
             }
             ui.checkbox(&mut self.lock_aspect, tr!("Lock aspect ratio"));
+            ui.checkbox(&mut self.wheel_frame, tr!("Wheel sizes the frame")).on_hover_text(tr!("Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."));
         });
         theme::flow(ui, |ui| {
             let mut r = rect;
@@ -390,33 +458,112 @@ impl PanCropEditor {
     }
 
     /// Reads the source's picture at the cursor instant; for an adjustment clip, what lies beneath
-    /// it (again after each edit).
+    /// it (again after each edit). Looked at from close, it is read again finer once the cursor rests.
     fn picture(&mut self, ui: &egui::Ui, st: &State, id: Id, e: &VideoEvent, local: Time) {
         let src = st.rt.video(e.media);
-        let (sw, sh) = src.size();
+        let size = src.size();
         let rate = st.doc.project.settings.frame_rate;
         let adjust = st.doc.project.is_adjustment(e.media);
         let index = if adjust { rate.frame_at(st.cursor) } else { source_index(e, src.as_ref(), local) };
         let key = (if adjust { usize::MAX - st.doc.history.len() } else { std::sync::Arc::as_ptr(&src) as *const () as usize }, index);
-        if self.texture.as_ref().is_none_or(|(k, _)| *k != key) {
-            let (tw, th) = if sw > 720 { (720, (720.0 * sh as f32 / sw as f32) as u32) } else { (sw, sh) };
-            let small = if adjust {
-                // Already at most 720 pixels wide; drawn over the whole source rectangle.
-                let q = rveg_engine::Quality::preview((720.0 / sw.max(1) as f32).min(1.0));
-                rveg_engine::render_beneath(&st.doc.project, &st.rt, id, st.cursor, q)
-            } else {
-                let f = src.frame_for(index, (tw.max(1), th.max(1)), true);
-                if (tw, th) == f.size() { f } else { f.downscale(tw.max(1), th.max(1)) }
-            };
-            let rgb = small.to_rgb8(rveg_video::Rgba::BLACK);
-            let img = egui::ColorImage::from_rgb([small.width() as usize, small.height() as usize], &rgb);
-            match &mut self.texture {
-                Some((k, t)) => {
-                    t.set(img, egui::TextureOptions::LINEAR);
-                    *k = key;
-                }
-                None => self.texture = Some((key, ui.ctx().load_texture("pancrop", img, egui::TextureOptions::LINEAR))),
+        let now = ui.input(|i| i.time);
+        if self.texture.as_ref().is_none_or(|t| t.key != key) {
+            let image = if adjust { beneath(&st.doc.project, &st.rt, id, st.cursor, size, READ) } else { read(src.as_ref(), index, size, READ) };
+            self.show(ui.ctx(), key, READ, image);
+            self.since = now;
+        }
+        if let Some((of, wide, image)) = self.finer.as_ref().and_then(|f| f.try_recv().ok()) {
+            self.finer = None;
+            if of == key {
+                self.show(ui.ctx(), key, wide, image);
             }
+        }
+        let most = MOST.min(ui.input(|i| i.max_texture_side) as u32);
+        let wide = finer(self.detail, size, most);
+        if self.finer.is_some() || self.texture.as_ref().is_none_or(|t| wide <= t.wide) {
+            return;
+        }
+        let left = REST - (now - self.since);
+        if left > 0.0 {
+            ui.ctx().request_repaint_after_secs(left as f32);
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.finer = Some(rx);
+        let (ctx, at) = (ui.ctx().clone(), st.cursor);
+        let under = adjust.then(|| (st.doc.project.clone(), st.rt.clone()));
+        std::thread::spawn(move || {
+            let image = match &under {
+                Some((project, rt)) => beneath(project, rt, id, at, size, wide),
+                None => read(src.as_ref(), index, size, wide),
+            };
+            let _ = tx.send((key, wide, image));
+            ctx.request_repaint();
+        });
+    }
+
+    fn show(&mut self, ctx: &egui::Context, key: (usize, i64), wide: u32, image: egui::ColorImage) {
+        match &mut self.texture {
+            Some(t) => {
+                t.texture.set(image, egui::TextureOptions::LINEAR);
+                (t.key, t.wide) = (key, wide);
+            }
+            None => self.texture = Some(Shown { key, wide, texture: ctx.load_texture("pancrop", image, egui::TextureOptions::LINEAR) }),
+        }
+    }
+
+    /// The view on the picture, by the wheel and the middle button; `whole`: the picture as it
+    /// fits. Returns how much the wheel sizes the frame.
+    fn look(&mut self, ui: &egui::Ui, over: Option<Pos2>, canvas: Rect, whole: Rect, reach: [f64; 2]) -> Option<f64> {
+        let mut frame = None;
+        let (scroll, pinch, ctrl) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.modifiers.command));
+        if let Some(p) = over {
+            // With Ctrl, the wheel comes as a zoom.
+            let turned = if ctrl { pinch.ln() / ui.options(|o| o.input_options.scroll_zoom_speed) } else { scroll.y };
+            if scroll != egui::Vec2::ZERO {
+                // The wheel was for the picture, not for the panel around it.
+                ui.input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
+            }
+            // Not in the middle of a gesture, which counts from where it started.
+            if self.drag.is_none() {
+                if turned != 0.0 {
+                    if self.wheel_frame != ctrl {
+                        frame = Some(1.0015f64.powf(turned as f64));
+                    } else {
+                        self.view.turn(whole, p, turned);
+                    }
+                }
+                if !ctrl && pinch != 1.0 {
+                    self.view.magnify(whole, p, pinch as f64);
+                }
+                if scroll.x != 0.0 {
+                    self.view.slide(whole, vec2(scroll.x, 0.0));
+                }
+            }
+            if ui.input(|i| i.pointer.button_pressed(PointerButton::Middle)) {
+                self.sliding = self.drag.is_none();
+            }
+        }
+        self.sliding &= ui.input(|i| i.pointer.middle_down());
+        if self.sliding {
+            self.view.slide(whole, ui.input(|i| i.pointer.delta()));
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        }
+        self.view.hold(canvas, whole, reach);
+        frame
+    }
+
+    /// How close the view is, in its corner, and the way back.
+    fn view_button(&mut self, ui: &mut egui::Ui, canvas: Rect) {
+        if self.view.is_whole() {
+            return;
+        }
+        let text = tr!("View {value}%", value = format!("{:.0}", self.view.zoom() * 100.0));
+        let size = vec2(theme::button_width(ui, &text), theme::ROW);
+        let at = Rect::from_min_size(canvas.right_top() + vec2(-size.x - 6.0, 6.0), size);
+        let mut corner = ui.new_child(egui::UiBuilder::new().max_rect(at));
+        if corner.add(egui::Button::new(text)).on_hover_text(tr!("Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view.")).clicked() {
+            self.view = CloseView::default();
         }
     }
 
@@ -430,21 +577,32 @@ impl PanCropEditor {
         let (canvas, resp) = ui.allocate_exact_size(vec2(ui.available_width(), (self.bottom - ui.cursor().top() - keys_h).max(110.0)), Sense::click_and_drag());
         let painter = ui.painter_at(canvas);
         painter.rect_filled(canvas, theme::ROUND, theme::STAGE);
+        // While the subject is chosen or corrected, the frame only shows: the cross takes the mouse.
+        let following = self.mode == Mode::Follow;
+        let over = ui.input(|i| i.pointer.hover_pos()).filter(|_| ui.rect_contains_pointer(canvas) && (resp.hovered() || following));
         let k = (canvas.width() as f64 / (sw as f64 * 1.5)).min(canvas.height() as f64 / (sh as f64 * 1.5));
-        let origin = canvas.center() - vec2((sw as f64 * k / 2.0) as f32, (sh as f64 * k / 2.0) as f32);
+        let whole = Rect::from_center_size(canvas.center(), vec2((sw as f64 * k) as f32, (sh as f64 * k) as f32));
+        if self.viewed != Some(e.id) {
+            (self.viewed, self.view) = (Some(e.id), CloseView::default());
+        }
+        // The frame, with a little room around it, may go past the picture.
+        let reach = corners(&rect).iter().fold([0.5f64; 2], |far, (x, y)| [far[0].max((x / sw as f64 - 0.5).abs() * 1.1), far[1].max((y / sh as f64 - 0.5).abs() * 1.1)]);
+        if let Some(factor) = self.look(ui, over, canvas, whole, reach) {
+            ch.rect = Some(rect.zoom(factor));
+        }
+        let (origin, k) = (self.view.place(whole).min, k * self.view.zoom());
+        self.detail = (sw as f64 * k) as f32 * ui.ctx().pixels_per_point();
         let to_screen = |x: f64, y: f64| pos2(origin.x + (x * k) as f32, origin.y + (y * k) as f32);
         let to_src = |p: Pos2| (((p.x - origin.x) as f64) / k, ((p.y - origin.y) as f64) / k);
 
         let src_rect = Rect::from_min_max(to_screen(0.0, 0.0), to_screen(sw as f64, sh as f64));
-        if let Some((_, tex)) = &self.texture {
-            painter.image(tex.id(), src_rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::from_white_alpha(150));
+        if let Some(t) = &self.texture {
+            painter.image(t.texture.id(), src_rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::from_white_alpha(150));
         }
         painter.rect_stroke(src_rect, 0.0, Stroke::new(1.0, theme::FAINT), egui::StrokeKind::Outside);
 
         // With the motion of the object the frame goes with.
         let whole = Scene::new(&st.doc.project, &st.rt).solved_whole(e, pc).into_owned();
-        // While the subject is chosen or corrected, the frame only shows: the cross takes the mouse.
-        let following = self.mode == Mode::Follow;
         let way = Way::new(pc, e.length, rate, |t| {
             let r = whole.rect_at(t, (sw, sh), out);
             to_screen(r.center_x, r.center_y)
@@ -497,25 +655,16 @@ impl PanCropEditor {
             let (lx, ly) = to_local(&rect, x, y);
             lx.abs() <= rect.width / 2.0 && ly.abs() <= rect.height / 2.0
         };
-        let over = ui.input(|i| i.pointer.hover_pos()).filter(|_| ui.rect_contains_pointer(canvas) && (resp.hovered() || following));
-        if let Some(p) = over {
-            if self.drag.is_none() && !following {
-                ui.ctx().set_cursor_icon(if hover_corner(p).is_some() {
-                    egui::CursorIcon::ResizeNwSe
-                } else if hot.is_some() {
-                    egui::CursorIcon::Grab
-                } else if inside(p) {
-                    egui::CursorIcon::Move
-                } else {
-                    egui::CursorIcon::Alias
-                });
-            }
-            let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-            if scroll != 0.0 {
-                // The wheel was for the frame, not for the panel around it.
-                ui.input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
-                ch.rect = Some(rect.zoom(1.0015f64.powf(scroll as f64)));
-            }
+        if let Some(p) = over.filter(|_| self.drag.is_none() && !following && !self.sliding) {
+            ui.ctx().set_cursor_icon(if hover_corner(p).is_some() {
+                egui::CursorIcon::ResizeNwSe
+            } else if hot.is_some() {
+                egui::CursorIcon::Grab
+            } else if inside(p) {
+                egui::CursorIcon::Move
+            } else {
+                egui::CursorIcon::Alias
+            });
         }
         if resp.drag_started_by(PointerButton::Primary) {
             if let Some(p) = ui.input(|i| i.pointer.press_origin()) {
@@ -569,7 +718,8 @@ impl PanCropEditor {
         }
 
         if following {
-            crate::crosses::on_picture(ui, st, e, src_rect, canvas, self.texture.as_ref().map(|t| t.1.id()));
+            crate::crosses::on_picture(ui, st, e, src_rect, canvas, self.texture.as_ref().map(|t| t.texture.id()));
+            self.view_button(ui, canvas);
             return;
         }
         if resp.clicked() && hot.is_some() {
@@ -581,6 +731,8 @@ impl PanCropEditor {
         if let Some(t) = hot.filter(|_| self.drag.is_none()) {
             resp.clone().on_hover_text(path_ui::key_hint(t, rate));
         }
+
+        self.view_button(ui, canvas);
 
         // ---- The frame's options (right-click) ----
         let keys = Keys::keys(pc);
@@ -876,6 +1028,22 @@ pub fn automate(st: &mut State, id: Id) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_looked_at_from_close_is_read_finer() {
+        let hd = (1920, 1080);
+        assert_eq!([0.0, 700.0, 800.0, 1500.0, 30_000.0].map(|d| finer(d, hd, MOST)), [720, 720, 1440, 2880, 2880]);
+        assert_eq!([720, 1440, 2880].map(|w| read_size(hd, w, MOST)), [(720, 405), (1440, 810), hd]);
+        // A large photo, wide or tall: never more than the graphics card takes, nor asked for twice.
+        for photo in [(8256, 5504), (5504, 8256)] {
+            let wide = finer(1e6, photo, MOST);
+            let (w, h) = read_size(photo, wide, MOST);
+            assert_eq!(w.max(h), MOST);
+            assert!(read_size(photo, wide / 2, MOST).0 < w);
+        }
+        // A small one is whole at once.
+        assert_eq!((finer(5000.0, (320, 240), MOST), read_size((320, 240), READ, MOST)), (READ, (320, 240)));
+    }
 
     #[test]
     fn a_frame_that_follows_has_room_to_move() {

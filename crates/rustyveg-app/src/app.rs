@@ -798,6 +798,7 @@ impl App {
         let updater = Updater::new(user_file::kept());
         st.reframe.on = updater.prefs().reframe;
         st.ramps_follow = updater.prefs().ramps_follow;
+        let wheel_frame = updater.prefs().wheel_frame;
         let gpu = gpu::Shared::open(&cc.egui_ctx, updater.prefs().gpu);
         st.templates.gpu = Some(gpu.clone());
         st.import = template.map(|p| vec![p]);
@@ -814,7 +815,7 @@ impl App {
             listener: None,
             viewer: Viewer::default(),
             imports: Vec::new(),
-            pancrop: PanCropEditor::default(),
+            pancrop: PanCropEditor::new(wheel_frame),
             // Automated checks always start from the default layout.
             dock: Dock::load(user_file::kept()),
             mixer: Mixer::default(),
@@ -1385,7 +1386,7 @@ impl App {
         self.regions.clear();
         self.settled_region = self.st.region;
         self.fit = true;
-        self.pancrop = PanCropEditor::default();
+        self.pancrop = PanCropEditor::new(self.pancrop.wheel_frame);
         self.snapshot = (u64::MAX, self.snapshot.1.clone());
         let p = self.project_arc();
         self.playback.update(p, self.st.rt.clone());
@@ -2777,6 +2778,7 @@ impl eframe::App for App {
         crate::crosses::poll(&mut self.st, &ctx);
         crate::rhythm::poll(&mut self.st, &ctx);
         self.updater.set_ramps_follow(self.st.ramps_follow);
+        self.updater.set_wheel_frame(self.pancrop.wheel_frame);
         crate::sound_library::poll(&mut self.st, &ctx);
         media_ui::poll(&mut self.st, &ctx);
         crate::highlights_ui::poll(&mut self.st, &ctx);
@@ -3049,6 +3051,7 @@ const MOUSE_HELP: &[&[&str]] = &[
         n_("Drag a clip past the last track: a new track; a video above the first one: the same"),
         n_("from a track to another, a clip holds on to the moment it was at: move further aside, or Shift, to let go"),
     ],
+    &[n_("Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame")],
     &[n_("Keyframes of Pan/Crop and effects: select them, Ctrl+C, then Ctrl+V on another clip")],
     &[
         n_("Track envelopes (V, P or right-click the header): drag the line = raise / lower; double-click = point;"),

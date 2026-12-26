@@ -2257,6 +2257,10 @@ msgstr "Tıklama: “{name}” parlamasının yerini alır"
 msgid "Click: the cursor · drag: select keyframes (Ctrl: add) · double-click: a keyframe · right-click: options · wheel: zoom (Shift: scroll)"
 msgstr "Tık: imleç · sürükle: ana kareleri seç (Ctrl: ekle) · çift tık: bir ana kare · sağ tık: seçenekler · tekerlek: yakınlaştır (Shift: kaydır)"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Click: the whole picture again. Mouse wheel: closer or farther. Middle button held: move the view."
+msgstr "Tıklama: yeniden tüm görüntü. Fare tekerleği: daha yakın veya daha uzak. Orta düğme basılı: görünümü taşır."
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Click: use it · right-click: delete it"
 msgstr "tıklama: kullan · sağ tıklama: sil"
@@ -8505,6 +8509,10 @@ msgstr "Eksen dışı"
 msgid "Off-screen"
 msgstr "Ekran dışı"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Off: the mouse wheel zooms the view, to place the frame precisely. On: it makes the frame smaller or larger. Ctrl + wheel does the other one."
+msgstr "Kapalı: fare tekerleği, çerçeveyi hassas yerleştirmek için görünümü yakınlaştırır. Açık: çerçeveyi küçültür veya büyütür. Ctrl + tekerlek diğerini yapar."
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Offline: {error}"
 msgstr "Çevrimdışı: {error}"
@@ -9080,6 +9088,10 @@ msgstr "Pan/Crop"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop copied: right-click other clips to paste it"
 msgstr "Pan/Crop kopyalandı: yapıştırmak için diğer kliplere sağ tıklayın"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Pan/Crop panel: mouse wheel: zooms the view   ·   middle button held: moves it   ·   Ctrl + wheel: size of the frame"
+msgstr "Pan/Crop paneli: fare tekerleği: görünümü yakınlaştırır   ·   orta düğme basılı: taşır   ·   Ctrl + tekerlek: çerçevenin boyutu"
 
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Pan/Crop pasted on {n} clip"
@@ -14529,6 +14541,10 @@ msgstr "Videolar, görüntüler, sesler (Ctrl+I); dosyaları ve klasörleri penc
 msgid "View"
 msgstr "Görünüm"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "View {value}%"
+msgstr "Görünüm %{value}"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Vignette"
 msgstr "Vinyet"
@@ -14792,6 +14808,10 @@ msgstr "Kaydedilmeyen çalışma saklandı: bir sonraki açılışta sunulacak."
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What you choose here goes to all of them."
 msgstr "Burada seçilen hepsine uygulanır."
+
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Wheel sizes the frame"
+msgstr "Tekerlek çerçeveyi boyutlandırır"
 
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Wheels"
