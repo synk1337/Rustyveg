@@ -14410,6 +14410,10 @@ msgstr "이미지를 시계 반대 방향으로 90° 회전"
 msgid "Turn tracking into keyframes"
 msgstr "추적을 키프레임으로 변환"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Turned off, it keeps its strength: turn it off and on to compare."
+msgstr "꺼도 강도가 유지됩니다: 껐다 켜서 비교하세요."
+
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
 msgstr "회전 수"
@@ -16076,7 +16080,11 @@ msgid ""
 "       rustyveg-render EDIT.xml --save PROJECT.rveg\n"
 "       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.edl\n"
 "       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
-msgstr "사용법: rustyveg-render [프로젝트.rveg] [--out 폴더] [--video]\n       rustyveg-render 편집본.xml --save 프로젝트.rveg\n       rustyveg-render 프로젝트.rveg --save 편집본.xml|편집본.edl\n       rustyveg-render [프로젝트.rveg] --export 영상.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
+msgstr ""
+"사용법: rustyveg-render [프로젝트.rveg] [--out 폴더] [--video]\n"
+"       rustyveg-render 편집본.xml --save 프로젝트.rveg\n"
+"       rustyveg-render 프로젝트.rveg --save 편집본.xml|편집본.edl\n"
+"       rustyveg-render [프로젝트.rveg] --export 영상.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "very boosted server"

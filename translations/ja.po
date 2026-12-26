@@ -14411,6 +14411,10 @@ msgstr "画像を反時計回りに90°回転"
 msgid "Turn tracking into keyframes"
 msgstr "追跡をキーフレームに変換"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Turned off, it keeps its strength: turn it off and on to compare."
+msgstr "オフにしても強さは保たれます。オフとオンを切り替えて比較できます。"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
 msgstr "回転数"
@@ -16077,7 +16081,11 @@ msgid ""
 "       rustyveg-render EDIT.xml --save PROJECT.rveg\n"
 "       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.edl\n"
 "       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
-msgstr "使い方：rustyveg-render [プロジェクト.rveg] [--out フォルダー] [--video]\n       rustyveg-render 編集.xml --save プロジェクト.rveg\n       rustyveg-render プロジェクト.rveg --save 編集.xml|編集.edl\n       rustyveg-render [プロジェクト.rveg] --export 動画.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
+msgstr ""
+"使い方：rustyveg-render [プロジェクト.rveg] [--out フォルダー] [--video]\n"
+"       rustyveg-render 編集.xml --save プロジェクト.rveg\n"
+"       rustyveg-render プロジェクト.rveg --save 編集.xml|編集.edl\n"
+"       rustyveg-render [プロジェクト.rveg] --export 動画.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "very boosted server"

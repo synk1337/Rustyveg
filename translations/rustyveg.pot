@@ -14391,6 +14391,10 @@ msgstr ""
 msgid "Turn tracking into keyframes"
 msgstr ""
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Turned off, it keeps its strength: turn it off and on to compare."
+msgstr ""
+
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
 msgstr ""

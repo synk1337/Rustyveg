@@ -14420,6 +14420,10 @@ msgstr "将画面逆时针旋转 90°"
 msgid "Turn tracking into keyframes"
 msgstr "将跟踪转换为关键帧"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Turned off, it keeps its strength: turn it off and on to compare."
+msgstr "关闭后仍保留其强度：可反复开关以作比较。"
+
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
 msgstr "圈数"
@@ -16086,7 +16090,11 @@ msgid ""
 "       rustyveg-render EDIT.xml --save PROJECT.rveg\n"
 "       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.edl\n"
 "       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
-msgstr "用法：rustyveg-render [项目.rveg] [--out 文件夹] [--video]\n       rustyveg-render 工程.xml --save 项目.rveg\n       rustyveg-render 项目.rveg --save 工程.xml|工程.edl\n       rustyveg-render [项目.rveg] --export 影片.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
+msgstr ""
+"用法：rustyveg-render [项目.rveg] [--out 文件夹] [--video]\n"
+"       rustyveg-render 工程.xml --save 项目.rveg\n"
+"       rustyveg-render 项目.rveg --save 工程.xml|工程.edl\n"
+"       rustyveg-render [项目.rveg] --export 影片.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "very boosted server"

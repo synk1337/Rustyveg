@@ -14461,6 +14461,10 @@ msgstr "Girar la imagen 90° a la izquierda"
 msgid "Turn tracking into keyframes"
 msgstr "Convertir el seguimiento en fotogramas clave"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Turned off, it keeps its strength: turn it off and on to compare."
+msgstr "Desactivado, conserva su fuerza: desactívalo y actívalo para comparar."
+
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
 msgstr "Vueltas"
@@ -16131,7 +16135,11 @@ msgid ""
 "       rustyveg-render EDIT.xml --save PROJECT.rveg\n"
 "       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.edl\n"
 "       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
-msgstr "uso: rustyveg-render [PROYECTO.rveg] [--out CARPETA] [--video]\n       rustyveg-render MONTAJE.xml --save PROYECTO.rveg\n       rustyveg-render PROYECTO.rveg --save MONTAJE.xml|MONTAJE.edl\n       rustyveg-render [PROYECTO.rveg] --export PELÍCULA.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
+msgstr ""
+"uso: rustyveg-render [PROYECTO.rveg] [--out CARPETA] [--video]\n"
+"       rustyveg-render MONTAJE.xml --save PROYECTO.rveg\n"
+"       rustyveg-render PROYECTO.rveg --save MONTAJE.xml|MONTAJE.edl\n"
+"       rustyveg-render [PROYECTO.rveg] --export PELÍCULA.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "very boosted server"

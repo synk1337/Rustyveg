@@ -117,7 +117,9 @@ impl Printer<'_> {
     fn whole(&mut self) -> u64 {
         let Project { settings, media: _, video_tracks: _, audio_tracks: _, video_output_fx, video_output_grade, master_fx: _, master_volume_db: _, markers: _, open_timeline: _, timelines: _, next_id: _ } = self.project;
         let ProjectSettings { width, height, frame_rate, sample_rate: _, channels: _, motion_blur, hdr } = settings;
-        let settings = self.of(&(width, height, frame_rate, motion_blur, hdr));
+        // Off, or in a quality that does not show it: the same picture.
+        let open = motion_blur.filter(|_| self.q.motion_blur).map_or(0.0, |b| b.shutter);
+        let settings = self.of(&(width, height, frame_rate, open, hdr));
         let quality = hash(&format!("{:?}", Quality { copies: Copies::Never, ..self.q }));
         let fx = self.chain(video_output_fx);
         // The effects of the output know where the project ends.
@@ -376,6 +378,13 @@ mod tests {
         edit(&mut p);
         assert_eq!(of(&p, &|p| p.video_tracks[1].events[1].transition_curve = Curve::Fast), (6..10).collect::<Vec<_>>());
         assert_eq!(of(&p, &|p| p.video_tracks[1].events[0].fade_out.curve = Curve::Linear), Vec::<usize>::new());
+        // Turned off and on again, the frames are the same ones.
+        let turned = |on: bool| move |p: &mut Project| p.settings.motion_blur.as_mut().unwrap().turn(on);
+        let mut blurred = p.clone();
+        blurred.settings.motion_blur = Some(MotionBlur::new(0.7));
+        assert_eq!(changed(&blurred, Q, turned(false)).len(), 30);
+        assert!(changed(&blurred, Q, |p| (turned(false)(p), turned(true)(p)).1).is_empty());
+        assert!(changed(&blurred, Quality { motion_blur: false, ..Q }, turned(false)).is_empty());
         // With motion blur, the frame before a clip begins to show it.
         p.settings.motion_blur = Some(MotionBlur::new(0.5));
         assert_eq!(of(&p, &|p| p.video_tracks[0].events[0].opacity = 0.5.into()), (10..20).collect::<Vec<_>>());

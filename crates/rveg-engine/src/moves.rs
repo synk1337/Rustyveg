@@ -12,7 +12,7 @@ use rveg_video::{CropRect, Fit, PanCrop};
 
 use crate::beats::{self, Every};
 use crate::edit;
-use crate::model::{Id, Project};
+use crate::model::{Id, MotionBlur, Project};
 use crate::runtime::Runtime;
 
 use Curve::{Fast, Hold, Linear, Slow, Smooth};
@@ -266,7 +266,7 @@ pub fn apply(p: &mut Project, rt: &Runtime, id: Id, mv: &CameraMove, options: &M
     let stage = Stage { base, src, fit, options, length: end - start, seed: id.0 };
     let Some(frame) = mv.keys(&stage, grid.as_ref().map(|(g, first)| (g.as_slice(), *first))) else { return false };
     let Some(e) = edit::video_event_mut(p, id) else { return false };
-    e.pan_crop = Some(PanCrop { frame, even: true, motion_blur: if options.blur { 0.5 } else { 0.0 }, ..before });
+    e.pan_crop = Some(PanCrop { frame, even: true, motion_blur: if options.blur { MotionBlur::USUAL } else { 0.0 }, ..before });
     true
 }
 

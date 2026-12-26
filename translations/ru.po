@@ -14503,6 +14503,10 @@ msgstr "Повернуть изображение на 90° против час�
 msgid "Turn tracking into keyframes"
 msgstr "Превратить отслеживание в ключевые кадры"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Turned off, it keeps its strength: turn it off and on to compare."
+msgstr "В выключенном виде сохраняет свою силу: выключите и включите, чтобы сравнить."
+
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
 msgstr "Обороты"
@@ -16177,7 +16181,11 @@ msgid ""
 "       rustyveg-render EDIT.xml --save PROJECT.rveg\n"
 "       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.edl\n"
 "       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
-msgstr "использование: rustyveg-render [ПРОЕКТ.rveg] [--out ПАПКА] [--video]\n       rustyveg-render МОНТАЖ.xml --save ПРОЕКТ.rveg\n       rustyveg-render ПРОЕКТ.rveg --save МОНТАЖ.xml|МОНТАЖ.edl\n       rustyveg-render [ПРОЕКТ.rveg] --export ФИЛЬМ.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
+msgstr ""
+"использование: rustyveg-render [ПРОЕКТ.rveg] [--out ПАПКА] [--video]\n"
+"       rustyveg-render МОНТАЖ.xml --save ПРОЕКТ.rveg\n"
+"       rustyveg-render ПРОЕКТ.rveg --save МОНТАЖ.xml|МОНТАЖ.edl\n"
+"       rustyveg-render [ПРОЕКТ.rveg] --export ФИЛЬМ.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "very boosted server"

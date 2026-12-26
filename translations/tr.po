@@ -14463,6 +14463,10 @@ msgstr "Görüntüyü 90° saat yönünün tersine döndür"
 msgid "Turn tracking into keyframes"
 msgstr "İzlemeyi anahtar karelere dönüştür"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Turned off, it keeps its strength: turn it off and on to compare."
+msgstr "Kapatıldığında gücünü korur: karşılaştırmak için kapatıp açın."
+
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
 msgstr "Turlar"
@@ -16133,7 +16137,11 @@ msgid ""
 "       rustyveg-render EDIT.xml --save PROJECT.rveg\n"
 "       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.edl\n"
 "       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
-msgstr "kullanım: rustyveg-render [PROJE.rveg] [--out KLASÖR] [--video]\n       rustyveg-render KURGU.xml --save PROJE.rveg\n       rustyveg-render PROJE.rveg --save KURGU.xml|KURGU.edl\n       rustyveg-render [PROJE.rveg] --export FİLM.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
+msgstr ""
+"kullanım: rustyveg-render [PROJE.rveg] [--out KLASÖR] [--video]\n"
+"       rustyveg-render KURGU.xml --save PROJE.rveg\n"
+"       rustyveg-render PROJE.rveg --save KURGU.xml|KURGU.edl\n"
+"       rustyveg-render [PROJE.rveg] --export FİLM.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "very boosted server"

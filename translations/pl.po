@@ -14508,6 +14508,10 @@ msgstr "Obróć obraz o 90° w lewo"
 msgid "Turn tracking into keyframes"
 msgstr "Zamień śledzenie na klatki kluczowe"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "Turned off, it keeps its strength: turn it off and on to compare."
+msgstr "Po wyłączeniu zachowuje swoją siłę: wyłącz i włącz, aby porównać."
+
 #: crates/rveg-video/src/transition.rs
 msgid "Turns"
 msgstr "Obroty"
@@ -16182,7 +16186,11 @@ msgid ""
 "       rustyveg-render EDIT.xml --save PROJECT.rveg\n"
 "       rustyveg-render PROJECT.rveg --save EDIT.xml|EDIT.edl\n"
 "       rustyveg-render [PROJECT.rveg] --export MOVIE.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
-msgstr "użycie: rustyveg-render [PROJEKT.rveg] [--out FOLDER] [--video]\n       rustyveg-render MONTAŻ.xml --save PROJEKT.rveg\n       rustyveg-render PROJEKT.rveg --save MONTAŻ.xml|MONTAŻ.edl\n       rustyveg-render [PROJEKT.rveg] --export FILM.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
+msgstr ""
+"użycie: rustyveg-render [PROJEKT.rveg] [--out FOLDER] [--video]\n"
+"       rustyveg-render MONTAŻ.xml --save PROJEKT.rveg\n"
+"       rustyveg-render PROJEKT.rveg --save MONTAŻ.xml|MONTAŻ.edl\n"
+"       rustyveg-render [PROJEKT.rveg] --export FILM.mp4 [--codec h264|hevc|av1|prores] [--fast] [--crf N] [--lines N] [--shape 9:16] [--fps N] [--max-mb N] [--from S] [--to S | --region]"
 
 #: crates/rustyveg-app/src/export_presets.rs
 msgid "very boosted server"

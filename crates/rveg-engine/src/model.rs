@@ -25,13 +25,34 @@ pub struct MotionBlur {
     /// without it; the trails are continuous since, and nothing reads it.
     #[serde(default = "MotionBlur::usual_samples")]
     samples: u32,
-    /// Shutter opening as a fraction of the frame duration (0.5 = 180°).
+    /// Shutter opening as a fraction of the frame duration (0.5 = 180°). 0: it is off.
     pub shutter: f32,
+    /// The opening it had when it was turned off, and takes back once turned on again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kept: Option<f32>,
 }
 
 impl MotionBlur {
+    /// That of a film camera.
+    pub const USUAL: f32 = 0.5;
+
     pub fn new(shutter: f32) -> MotionBlur {
-        MotionBlur { samples: Self::usual_samples(), shutter }
+        MotionBlur { samples: Self::usual_samples(), shutter, kept: None }
+    }
+
+    pub fn is_on(&self) -> bool {
+        self.shutter > 0.0
+    }
+
+    /// Its opening, or the one it takes back once turned on.
+    pub fn strength(&self) -> f32 {
+        if self.is_on() { self.shutter } else { self.kept.filter(|k| *k > 0.0).unwrap_or(Self::USUAL).min(1.0) }
+    }
+
+    /// Turns it on or off; its opening is kept meanwhile.
+    pub fn turn(&mut self, on: bool) {
+        let strength = self.strength();
+        (self.shutter, self.kept) = if on { (strength, None) } else { (0.0, Some(strength)) };
     }
 
     fn usual_samples() -> u32 {
@@ -1099,5 +1120,20 @@ mod tests {
         let new: MotionBlur = serde_json::from_str(r#"{"shutter":0.7}"#).unwrap();
         assert_eq!(new, MotionBlur::new(0.7));
         assert_eq!(serde_json::to_string(&new).unwrap(), r#"{"samples":16,"shutter":0.7}"#);
+    }
+
+    #[test]
+    fn motion_blur_turned_off_and_on_again_is_as_it_was() {
+        let mut blur = MotionBlur::new(0.8);
+        blur.turn(false);
+        assert!(!blur.is_on() && blur.shutter == 0.0 && blur.strength() == 0.8);
+        // Also in a project closed in between, and turned off twice.
+        let mut blur: MotionBlur = serde_json::from_str(&serde_json::to_string(&blur).unwrap()).unwrap();
+        blur.turn(false);
+        blur.turn(true);
+        assert_eq!(blur, MotionBlur::new(0.8));
+        let mut never = MotionBlur::new(0.0);
+        never.turn(true);
+        assert_eq!(never, MotionBlur::new(MotionBlur::USUAL));
     }
 }

@@ -143,6 +143,9 @@ One instant of the project per frame is therefore enough; `render_video::instant
 an effect or a transition moves the picture meanwhile (16), or when a clip goes through several
 frames of its media while the shutter is open (one each, up to 16). The projects saved before keep
 their opening; their number of samples is still written (16), for the versions that ask for it.
+Turned off, its opening is 0 and the one it had is kept beside it, in the project too: turned on again,
+it is the same, which makes before / after possible. The same goes for the blur of a camera move, kept
+by the panel (`moves_ui`).
 The **Motion blur effect** (§ 4.5) does the same on one clip, from 0 to 300 %. Exporting 4 s of a
 moving Full HD clip at 60 fps on the graphics card (RTX 5070, Ryzen 9 9900X) takes 1.9 s without
 blur, 4.9 s with the project's at 50 %, 10.9 s with the effect at 100 %.

@@ -820,7 +820,10 @@ impl Robot<'_> {
         let (width, height) = *self.dice.pick(&[(320, 180), (180, 320), (2, 2), (128, 128), (426, 240)]);
         let frame_rate = *self.dice.pick(&[FrameRate::FPS_30, FrameRate::FPS_25, FrameRate::new(24_000, 1001), FrameRate::new(60, 1), FrameRate::new(1, 1), FrameRate::new(240, 1)]);
         let (sample_rate, channels) = *self.dice.pick(&[(48_000, 2), (44_100, 2), (8_000, 1), (96_000, 2), (48_000, 6)]);
-        let motion_blur = self.dice.once_in(4).then(|| MotionBlur::new(self.dice.between(0.0, 1.0) as f32));
+        let mut motion_blur = self.dice.once_in(4).then(|| MotionBlur::new(self.dice.between(0.0, 1.0) as f32));
+        if let Some(blur) = motion_blur.as_mut().filter(|_| self.eye.once_in(3)) {
+            blur.turn(!blur.is_on());
+        }
         let hdr = self.dice.once_in(4).then_some(Hdr { transfer: HdrTransfer::Hlg, peak: 1000.0 });
         let settings = ProjectSettings { width, height, frame_rate, sample_rate, channels, motion_blur, hdr };
         self.journal.note(format!("settings {settings:?}"));

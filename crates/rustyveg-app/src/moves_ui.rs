@@ -53,6 +53,8 @@ struct Given {
     made: PanCrop,
     /// The one the clip had before.
     before: Option<PanCrop>,
+    /// The motion blur it takes back once the option is on again.
+    blur: Option<f32>,
 }
 
 /// What the panel remembers of the moves given here: the options, and for each clip which move it
@@ -78,7 +80,7 @@ impl Moves {
     pub fn saved_as(&mut self, e: &VideoEvent, own: Named) {
         let Some(made) = e.pan_crop.clone() else { return };
         self.options.strength = 1.0;
-        self.applied.insert(e.id, Given { mv: Move::Own(own), made, before: None });
+        self.applied.insert(e.id, Given { mv: Move::Own(own), made, before: None, blur: None });
     }
 
     /// The Pan/Crop a clip had before its move, with the options (flips, bars, subject) it has now.
@@ -91,6 +93,21 @@ impl Moves {
         e.pan_crop.clone().map(|now| PanCrop { frame, ..now })
     }
 
+    /// The motion blur chosen for a clip, which its next move `mv` keeps; `None`: that of the move.
+    /// `given`: the move it has; `set`: its blur now.
+    fn blur_of(&self, given: Option<&Given>, mv: &Move, set: f32) -> Option<f32> {
+        // One of the user's own moves comes with its blur.
+        let goes_on = match (given, mv) {
+            (Some(g), _) if g.mv.is(mv) => true,
+            (_, Move::Own(_)) | (Some(Given { mv: Move::Own(_), .. }), _) => false,
+            _ => true,
+        };
+        let aside = given.and_then(|g| g.blur);
+        // Brought down to nothing by hand, it stays there.
+        let none = given.is_some() && aside.is_none() && self.options.blur;
+        Some(set).filter(|s| goes_on && (*s > 0.0 || none)).or(aside.filter(|_| goes_on))
+    }
+
     /// Gives each clip its move (`pick`: by rank); returns how many took one.
     fn give(&mut self, p: &mut Project, rt: &Runtime, ids: &[Id], own_pace: bool, pick: impl Fn(usize) -> Move) -> usize {
         let mut done = 0;
@@ -100,15 +117,18 @@ impl Moves {
             let first = if self.of(e).is_some() { self.applied.get(id).and_then(|g| g.before.clone()) } else { e.pan_crop.clone() };
             let before = self.before(p, rt, e);
             let mv = pick(done);
+            let given = self.applied.get(id).filter(|_| self.of(e).is_some());
+            let set = e.pan_crop.as_ref().map_or(0.0, |pc| pc.motion_blur);
+            let blur = self.blur_of(given, &mv, set);
+            let options = MoveOptions { blur: true, ..self.options };
             let done_here = match &mv {
-                Move::Ready(mv) => moves::apply(p, rt, *id, mv, &self.options, before.as_ref()),
+                Move::Ready(mv) => moves::apply(p, rt, *id, mv, &options, before.as_ref()),
                 Move::Own(own) => own_moves::apply(p, rt, *id, &own.mv, self.options.strength, !own_pace, before.as_ref()),
             };
             if let Some(pc) = edit::video_event_mut(p, *id).and_then(|e| e.pan_crop.as_mut()).filter(|_| done_here) {
-                if !self.options.blur {
-                    pc.motion_blur = 0.0;
-                }
-                self.applied.insert(*id, Given { mv, made: pc.clone(), before: first });
+                let blur = blur.unwrap_or(pc.motion_blur);
+                pc.motion_blur = if self.options.blur { blur } else { 0.0 };
+                self.applied.insert(*id, Given { mv, made: pc.clone(), before: first, blur: (!self.options.blur).then_some(blur) });
                 done += 1;
             }
         }
@@ -434,6 +454,44 @@ mod tests {
         move_selection(&mut st, &[id], ready_made("move.push_in"));
         edit::video_event_mut(&mut st.doc.project, id).unwrap().pan_crop.as_mut().unwrap().add_key(Time::from_seconds(0.4));
         assert_eq!(id_of(&st, &clip(&st)), None);
+    }
+
+    /// The motion blur chosen for a clip is there again once the option is, whatever changes meanwhile.
+    #[test]
+    fn the_motion_blur_of_a_move_comes_back_as_it_was() {
+        let mut st = State::new(Document::new(rveg_engine::demo::build()));
+        let id = st.doc.project.video_tracks[1].events[1].id;
+        let blur = |st: &State| edit::video_event(&st.doc.project, id).unwrap().pan_crop.as_ref().unwrap().motion_blur;
+        let set = |st: &mut State, blur: f32| edit::video_event_mut(&mut st.doc.project, id).unwrap().pan_crop.as_mut().unwrap().motion_blur = blur;
+        let turn = |st: &mut State, on: bool| {
+            st.moves.options.blur = on;
+            renew(st, id);
+        };
+        // Given without it, then with it: that of a film camera.
+        st.moves.options.blur = false;
+        move_selection(&mut st, &[id], ready_made("move.push_in"));
+        assert_eq!(blur(&st), 0.0);
+        turn(&mut st, true);
+        assert_eq!(blur(&st), 0.5);
+        set(&mut st, 0.8);
+        turn(&mut st, false);
+        assert_eq!(blur(&st), 0.0);
+        st.moves.options.strength = 0.7;
+        renew(&mut st, id);
+        turn(&mut st, true);
+        assert_eq!(blur(&st), 0.8);
+        // The strength of the move and another move leave it alone too.
+        st.moves.options.strength = 0.9;
+        renew(&mut st, id);
+        move_selection(&mut st, &[id], ready_made("move.pull_out"));
+        assert_eq!(blur(&st), 0.8);
+        set(&mut st, 0.0);
+        st.moves.options.strength = 1.0;
+        renew(&mut st, id);
+        assert_eq!(blur(&st), 0.0);
+        turn(&mut st, false);
+        turn(&mut st, true);
+        assert_eq!(blur(&st), 0.5);
     }
 
     #[test]

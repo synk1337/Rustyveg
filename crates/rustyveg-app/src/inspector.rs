@@ -1981,19 +1981,21 @@ fn project_settings(ui: &mut egui::Ui, st: &mut State) -> Changed {
         ui.end_row();
         theme::name(ui, tr!("Motion blur"));
         ui.horizontal(|ui| {
-            let mut on = s.motion_blur.is_some();
-            if ui.checkbox(&mut on, "").changed() {
-                s.motion_blur = on.then(|| MotionBlur::new(0.5));
+            let mut mb = s.motion_blur.unwrap_or(MotionBlur::new(0.0));
+            let mut on = mb.is_on();
+            if ui.checkbox(&mut on, "").on_hover_text(tr!("Turned off, it keeps its strength: turn it off and on to compare.")).changed() {
+                mb.turn(on);
+                s.motion_blur = Some(mb);
                 changed = Some(n_("Motion blur"));
             }
-            if let Some(mb) = &mut s.motion_blur {
-                let mut strength = mb.shutter * 100.0;
+            ui.add_enabled_ui(on, |ui| {
+                let mut strength = mb.strength() * 100.0;
                 let field = egui::DragValue::new(&mut strength).range(5.0..=100.0).speed(0.5).max_decimals(0).prefix(format!("{} ", tr!("Strength"))).suffix(" %");
                 if ui.add(field).on_hover_text(tr!("How long the shutter stays open: 50%, like a film camera; 100%, very strong. It applies to every video, whatever its frame rate.")).changed() {
-                    mb.shutter = strength / 100.0;
+                    s.motion_blur = Some(MotionBlur::new(strength / 100.0));
                     changed = Some(n_("Motion blur"));
                 }
-            }
+            });
         });
         ui.end_row();
         theme::name(ui, tr!("Output"));
