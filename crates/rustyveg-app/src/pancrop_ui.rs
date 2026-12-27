@@ -283,6 +283,8 @@ impl PanCropEditor {
                         crate::moves_ui::gallery(ui, st, id, sample);
                     } else {
                         options(ui, &pc, &mut ch);
+                        ui.add_space(4.0);
+                        crate::inspector::points_follow_box(ui, tr!("Keyframes follow the clip's edges"), &mut st.points_follow);
                     }
                 });
             }

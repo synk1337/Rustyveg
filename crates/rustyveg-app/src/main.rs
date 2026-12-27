@@ -37,6 +37,7 @@ mod icons;
 mod inspector;
 mod keys;
 mod keys_clip;
+mod keys_ui;
 mod keys_view;
 mod lang;
 mod library;

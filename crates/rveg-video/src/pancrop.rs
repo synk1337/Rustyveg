@@ -201,6 +201,11 @@ pub struct PanCrop {
     /// ([`PanCrop::is_still`]).
     #[serde(default, skip_serializing_if = "is_false")]
     pub still: bool,
+    /// Its keyframes were made from what the pictures show (the frame of a vertical version goes
+    /// after a person): they stay on those pictures when the clip is trimmed, instead of moving with
+    /// its edge.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub on_pictures: bool,
 }
 
 fn is_zero(x: &f32) -> bool {
@@ -213,7 +218,7 @@ fn is_false(b: &bool) -> bool {
 
 impl PanCrop {
     pub fn new(frame: Envelope<CropRect>) -> PanCrop {
-        PanCrop { frame, stretch_to_fill: false, flip_h: false, flip_v: false, even: true, motion_blur: 0.0, bars: Bars::Empty, follow: None, still: false }
+        PanCrop { frame, stretch_to_fill: false, flip_h: false, flip_v: false, even: true, motion_blur: 0.0, bars: Bars::Empty, follow: None, still: false, on_pictures: false }
     }
 
     /// The frame of the keyframes at local time `t`, before it follows its subject.
@@ -263,6 +268,7 @@ impl PanCrop {
     pub fn set_still(&mut self, still: bool, t: Time) {
         self.frame = if still { Envelope::constant(self.keyed_at(t)) } else { self.frame.clone() };
         self.still = still;
+        self.on_pictures &= !still;
     }
 
     /// Gives the keyframes `value` at `t`: that of the key within `tolerance`, or a new one. The

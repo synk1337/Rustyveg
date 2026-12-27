@@ -23,6 +23,7 @@ use rveg_engine::pieces::{self, Piece};
 use rveg_engine::{Id, MediaItem, MediaSource, Part, Project};
 use rveg_video::VideoSource;
 
+use crate::keys::{self, Cmd};
 use crate::app::{Payload, State, fps_label};
 use crate::proxies::Status;
 use crate::sound_library::length_text;
@@ -786,7 +787,7 @@ fn header(ui: &mut egui::Ui, st: &mut State) {
         // In a narrow panel, "Generate" keeps only its icon.
         let room = theme::beside(ui, 2) - theme::button_width(ui, &import) - ui.spacing().item_spacing.x;
         let generate = if theme::button_width(ui, &generate) <= room { generate } else { icons::PLUS.to_owned() };
-        if ui.button(import).on_hover_text(tr!("Videos, images, sounds (Ctrl+I); you can also drop files and folders on the window")).clicked() {
+        if ui.button(import).on_hover_text(tr!("Videos, images, sounds ({key}); you can also drop files and folders on the window", key = keys::said(Cmd::Import))).clicked() {
             st.import = crate::app::pick_media();
         }
         ui.menu_button(generate, |ui| generators(ui, st)).response.on_hover_text(tr!("A picture or a sound made by Rustyveg: a color, a title, a tone…"));

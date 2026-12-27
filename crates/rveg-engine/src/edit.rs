@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 
 use rveg_core::i18n::trc;
-use rveg_core::{Curve, Envelope, Keyframe, ParamValue, PluginRef, Time, tr};
+use rveg_core::{Curve, Envelope, Keyframe, Lerp, ParamValue, PluginRef, Time, tr};
 
 use crate::model::{AudioEvent, Fade, Id, MAX_SEMITONES, MediaSource, Pitch, Project, VideoEvent, VideoTrack};
 use crate::runtime::Runtime;
@@ -624,12 +624,12 @@ pub fn set_follows(p: &mut Project, id: Id, on: bool) {
     follow_pictures(p);
 }
 
-/// The speed curve of a clip that goes from the length `from` to `to`, by either edge: its points
-/// move with the start of the clip and keep their spacing. Those the end reaches, or that were on
-/// it, go with it while a long stretch of constant speed before them ([`give`]) can take the
-/// change; a last point that only holds the speed up to the end stays there. What does not fit is
-/// past the end: hidden, not lost. `least`: a frame.
-pub fn moved_with_edges(curve: &Envelope<f64>, from: Time, to: Time, least: Time) -> Envelope<f64> {
+/// A curve of a clip (its speed, its frame) that goes from the length `from` to `to`, by either
+/// edge: its points move with the start of the clip and keep their spacing. Those the end reaches,
+/// or that were on it, go with it while a long stretch where nothing changes before them ([`give`])
+/// can take the change; a last point that only holds its value up to the end stays there. What does
+/// not fit is past the end: hidden, not lost. `least`: a frame.
+pub fn moved_with_edges<T: Lerp + PartialEq>(curve: &Envelope<T>, from: Time, to: Time, least: Time) -> Envelope<T> {
     let all = curve.keys();
     let near_end = from - least.scale(0.5);
     let holds = match all {
@@ -647,19 +647,20 @@ pub fn moved_with_edges(curve: &Envelope<f64>, from: Time, to: Time, least: Time
     };
     let (tail, room) = give(keys, from - last, least).filter(|_| by != Time::ZERO).unwrap_or((keys.len(), Time::ZERO));
     let by = by.max(Time::ZERO - room);
-    let mut out: Vec<Keyframe<f64>> = keys.iter().enumerate().map(|(i, k)| Keyframe { time: if i < tail { k.time } else { k.time + by }, ..k.clone() }).collect();
+    let mut out: Vec<Keyframe<T>> = keys.iter().enumerate().map(|(i, k)| Keyframe { time: if i < tail { k.time } else { k.time + by }, ..k.clone() }).collect();
     if holds {
         let time = to.max(out[out.len() - 1].time + least);
         out.push(Keyframe { time, ..all[all.len() - 1].clone() });
     }
-    Envelope::from_keys(out)
+    let moved = Envelope::from_keys(out);
+    if curve.is_animated() { moved.animated() } else { moved }
 }
 
-/// The stretch of constant speed that gets shorter or longer with the clip: the first point after
-/// it, and how much shorter it may get. The longest one, if it is before every change of speed, or
+/// The stretch where nothing changes that gets shorter or longer with the clip: the first point
+/// after it, and how much shorter it may get. The longest one, if it is before every change, or
 /// lasts longer than all the changes around it (and than what is `after` the last point): between
 /// closer points, it is part of a ramp.
-fn give(keys: &[Keyframe<f64>], after: Time, least: Time) -> Option<(usize, Time)> {
+fn give<T: PartialEq>(keys: &[Keyframe<T>], after: Time, least: Time) -> Option<(usize, Time)> {
     let same = |i: usize| keys[i].value == keys[i + 1].value;
     let first = (0..keys.len() - 1).find(|i| !same(*i)).unwrap_or(keys.len());
     let mut best = (keys[0].time > Time::ZERO).then_some((keys[0].time, 0, keys[0].time));
@@ -672,6 +673,36 @@ fn give(keys: &[Keyframe<f64>], after: Time, least: Time) -> Option<(usize, Time
         }
     }
     best.map(|(_, tail, room)| (tail, room))
+}
+
+/// The points of the speed and of the frame (Pan/Crop) move with the edges of the clips trimmed
+/// between `before` and `p`: [`ramps_follow_edges`], [`frames_follow_edges`].
+pub fn points_follow_edges(before: &Project, p: &mut Project) {
+    ramps_follow_edges(before, p);
+    frames_follow_edges(before, p);
+}
+
+/// The keyframes of the frame (Pan/Crop) move with the edges of the clips trimmed between `before`
+/// and `p`, like the points of their speed ([`moved_with_edges`]): trimming the start does not take
+/// them away. Those made from what the pictures show ([`PanCrop::on_pictures`]) stay on them, those
+/// laid on the beat stay on the beat, and the subject the frame follows is where it is.
+///
+/// [`PanCrop::on_pictures`]: rveg_video::PanCrop::on_pictures
+pub fn frames_follow_edges(before: &Project, p: &mut Project) {
+    let least = p.settings.frame_rate.frame_duration();
+    for (t, track) in p.video_tracks.iter_mut().enumerate() {
+        for (i, e) in track.events.iter_mut().enumerate() {
+            let Some(pc) = e.pan_crop.as_mut().filter(|pc| !pc.on_pictures && !pc.is_still()) else { continue };
+            // Mostly where it was.
+            let was = before.video_tracks.get(t).and_then(|t| t.events.get(i)).filter(|o| o.id == e.id).or_else(|| video_event(before, e.id));
+            let Some((was, frame)) = was.and_then(|o| Some((o, &o.pan_crop.as_ref()?.frame))) else { continue };
+            // Another rate: the clip was stretched, its keyframes with it.
+            if was.length == e.length || was.length <= Time::ZERO || was.playback_rate != e.playback_rate || crate::beats::on_beats(before, e.id, frame) {
+                continue;
+            }
+            pc.frame = moved_with_edges(frame, was.length, e.length, least);
+        }
+    }
 }
 
 /// The velocity points move with the edges of the clips trimmed between `before` and `p`
@@ -1392,17 +1423,39 @@ fn close_gaps(p: &mut Project, spans: &[(Kind, usize, Time, Time)], tracks: &[(K
 /// is cut in two.
 pub fn insert_ripple(p: &mut Project, created: &[Id], at: Time, mode: Ripple) {
     let Some(len) = created.iter().filter_map(|id| span(p, *id)).map(|(_, e, _)| e - at).max() else { return };
+    let tracks = tracks_of(p, created);
+    make_room(p, &tracks, created, &[], at, len, mode);
+}
+
+/// Room for `len` right after the events `ids`, which end at `at`: what follows on the affected
+/// tracks moves back. An event that overlaps the end of one of them (a crossfade) moves too, and
+/// overlaps as much what comes there; elsewhere, what overlaps `at` is cut in two.
+pub fn room_after(p: &mut Project, ids: &[Id], at: Time, len: Time, mode: Ripple) {
+    let tracks = tracks_of(p, ids);
+    let mut next = Vec::new();
+    for &(kind, track) in &tracks {
+        let on: Vec<(Id, Time, Time)> = match kind {
+            Kind::Video => p.video_tracks[track].events.iter().map(|e| (e.id, e.start, e.end())).collect(),
+            Kind::Audio => p.audio_tracks[track].events.iter().map(|e| (e.id, e.start, e.end())).collect(),
+        };
+        let last = on.iter().filter(|e| ids.contains(&e.0)).map(|e| e.1).max();
+        next.extend(on.iter().filter(|e| !ids.contains(&e.0) && Some(e.1) > last && e.1 < at && e.2 > at).map(|e| e.0));
+    }
+    make_room(p, &tracks, ids, &next, at, len, mode);
+}
+
+/// Moves by `len` what starts at `at` or after, and `also`, but not `keep`; cuts the rest there.
+fn make_room(p: &mut Project, tracks: &[(Kind, usize)], keep: &[Id], also: &[Id], at: Time, len: Time, mode: Ripple) {
     if !mode.is_on() {
         return;
     }
-    let tracks = tracks_of(p, created);
     let straddling: Vec<Id> = p
         .video_tracks
         .iter()
         .enumerate()
         .flat_map(|(ti, t)| t.events.iter().map(move |e| (Kind::Video, ti, e.start, e.end(), e.id)))
         .chain(p.audio_tracks.iter().enumerate().flat_map(|(ti, t)| t.events.iter().map(move |e| (Kind::Audio, ti, e.start, e.end(), e.id))))
-        .filter(|(k, t, s, e, id)| in_scope(mode, &tracks, *k, *t) && *s < at && *e > at && !created.contains(id))
+        .filter(|(k, t, s, e, id)| in_scope(mode, tracks, *k, *t) && *s < at && *e > at && !keep.contains(id) && !also.contains(id))
         .map(|(.., id)| id)
         .collect();
     for id in straddling {
@@ -1411,8 +1464,8 @@ pub fn insert_ripple(p: &mut Project, created: &[Id], at: Time, mode: Ripple) {
             split(p, id, at);
         }
     }
-    shift_events(p, len, |k, t, s, id| in_scope(mode, &tracks, k, t) && s >= at && !created.contains(&id));
-    shift_lanes(p, mode, &tracks, at, len, false);
+    shift_events(p, len, |k, t, s, id| in_scope(mode, tracks, k, t) && (s >= at || also.contains(&id)) && !keep.contains(&id));
+    shift_lanes(p, mode, tracks, at, len, false);
 }
 
 /// Trimming the end (or rate change, `stretch`); when rippling, what follows tracks the end.
@@ -1443,6 +1496,57 @@ pub fn trim_start_ripple(p: &mut Project, id: Id, new_start: Time, min_len: Time
     }
     move_by(p, &[id], s0 - s1);
     follow(p, mode, &group, s0, e0, s0 - s1);
+}
+
+/// What the events `ids` hold before `t` (`before`), or after it, goes; when rippling, what follows
+/// closes the gap. A group counts once. When rippling, of two events that overlap at `t` on a track,
+/// only the one with the nearest edge is cut; and when all the tracks ripple, several events lose
+/// the same time, up to the nearest of their edges: what was together stays together.
+///
+/// Returns the instant where the picture of `t` is now, or `None` if no event is under `t`.
+pub fn cut_away(p: &mut Project, ids: &[Id], t: Time, before: bool, min_len: Time, mode: Ripple) -> Option<Time> {
+    let edge_of = |p: &Project, id: Id| span(p, id).filter(|(s, e, _)| *s < t && t < *e).map(|(s, e, _)| if before { s } else { e });
+    let nearer = |a: Time, b: Time| if before { a > b } else { a < b };
+    // The events to cut: the first of each group, with where it is and its edge.
+    let mut cut: Vec<(Id, Kind, usize, Time)> = Vec::new();
+    for id in ids {
+        let (Some(edge), Some(l)) = (edge_of(p, *id), locate(p, *id)) else { continue };
+        if cut.iter().any(|c| with_group(p, c.0).contains(id)) {
+            continue;
+        }
+        match cut.iter_mut().find(|c| mode.is_on() && (c.1, c.2) == (l.kind, l.track)) {
+            Some(c) if nearer(edge, c.3) => *c = (*id, l.kind, l.track, edge),
+            Some(_) => {}
+            None => cut.push((*id, l.kind, l.track, edge)),
+        }
+    }
+    let edge = cut.iter().map(|c| c.3).reduce(|a, b| if nearer(a, b) { a } else { b })?;
+    if mode != Ripple::All || cut.len() == 1 {
+        for (id, ..) in &cut {
+            if before {
+                trim_start_ripple(p, *id, t, min_len, mode);
+            } else {
+                trim_end_ripple(p, *id, t, min_len, false, mode);
+            }
+        }
+    } else {
+        let (a, b) = (edge.min(t), edge.max(t));
+        for (id, _, _, own) in &cut {
+            if *own != edge {
+                // It goes on beyond the nearest edge: only what the others lose goes.
+                let gone: Vec<Id> = split_all(p, *id, &[a, b]).into_iter().filter(|n| span(p, *n).is_some_and(|(s, ..)| s == a)).collect();
+                delete(p, &gone);
+            } else if before {
+                trim_start(p, *id, t, min_len);
+            } else {
+                trim_end(p, *id, t, min_len);
+            }
+        }
+        let tracks: Vec<(Kind, usize)> = cut.iter().map(|c| (c.1, c.2)).collect();
+        let spans: Vec<(Kind, usize, Time, Time)> = tracks.iter().map(|(k, i)| (*k, *i, a, b)).collect();
+        close_gaps(p, &spans, &tracks, mode, true);
+    }
+    Some(if before && mode.is_on() { edge } else { t })
 }
 
 /// Move; when rippling, what follows the moved events on their tracks (or everywhere)
@@ -1680,6 +1784,7 @@ mod tests {
     use crate::render_video::{Quality, render_at};
     use rveg_core::params::values;
     use rveg_core::{Curve, Keyframe};
+    use rveg_video::{CropRect, PanCrop};
 
     fn s(x: f64) -> Time {
         Time::from_seconds(x)
@@ -1947,6 +2052,69 @@ mod tests {
         let mut plain = p.clone();
         trim_start_ripple(&mut plain, ids[1], s(3.0), s(0.1), Ripple::Off);
         assert_eq!(spans_of(&plain, 0), [(0.0, 2.0), (3.0, 5.0), (6.0, 8.0)]);
+    }
+
+    #[test]
+    fn what_is_before_or_after_the_cursor_goes_and_the_gap_closes() {
+        let (mut p, rt, clock, tone) = project();
+        let ids = strip(&mut p, &rt, clock, 0, &[(0.0, 2.0), (2.0, 5.0), (6.0, 8.0)]);
+        let min = s(0.1);
+        let cut = |ids: &[Id], t: f64, before: bool, mode: Ripple| {
+            let mut q = p.clone();
+            let at = cut_away(&mut q, ids, s(t), before, min, mode);
+            (q, at.map(|t| t.seconds()))
+        };
+        // Before: the clip begins where it was, with what the cursor showed; the cursor goes there.
+        let (q, at) = cut(&[ids[1]], 3.0, true, Ripple::Tracks);
+        assert_eq!((spans_of(&q, 0), at), (vec![(0.0, 2.0), (2.0, 4.0), (5.0, 7.0)], Some(2.0)));
+        // After: it ends at the cursor, which stays.
+        let (q, at) = cut(&[ids[1]], 3.0, false, Ripple::Tracks);
+        assert_eq!((spans_of(&q, 0), at), (vec![(0.0, 2.0), (2.0, 3.0), (4.0, 6.0)], Some(3.0)));
+        // Without ripple, the gap stays; and nothing happens away from the clips.
+        let (q, at) = cut(&[ids[1]], 3.0, true, Ripple::Off);
+        assert_eq!((spans_of(&q, 0), at), (vec![(0.0, 2.0), (3.0, 5.0), (6.0, 8.0)], Some(3.0)));
+        assert!(cut(&ids, 5.5, true, Ripple::Tracks) == (p.clone(), None) && cut(&ids, 2.0, true, Ripple::Tracks).1.is_none());
+
+        // A picture and its sound, both selected: cut once, not twice.
+        let (mut q, rt, clock, tone2) = project();
+        let (v, a) = av_pair(&mut q, &rt, clock, tone2, 1.0, 4.0);
+        assert_eq!(cut_away(&mut q, &[v, a], s(2.0), true, min, Ripple::Tracks), Some(s(1.0)));
+        assert_eq!((spans_of(&q, 0), span(&q, a).map(|(a, b, _)| (a.seconds(), b.seconds()))), (vec![(1.0, 4.0)], Some((1.0, 4.0))));
+
+        // All the tracks: a second clip, from before the cut to after it, loses the same second, and
+        // what follows on both moves once.
+        let long = strip(&mut p, &rt, clock, 1, &[(1.0, 5.0), (6.0, 7.0)]);
+        let _ = tone;
+        for order in [[ids[1], long[0]], [long[0], ids[1]]] {
+            let mut q = p.clone();
+            assert_eq!(cut_away(&mut q, &order, s(3.0), true, min, Ripple::All), Some(s(2.0)));
+            assert_eq!(spans_of(&q, 0), [(0.0, 2.0), (2.0, 4.0), (5.0, 7.0)]);
+            assert_eq!(spans_of(&q, 1), [(1.0, 2.0), (2.0, 4.0), (5.0, 6.0)]);
+        }
+        // Two clips crossfading under the cursor: only the one that begins last is cut.
+        let mut q = p.clone();
+        let over = strip(&mut q, &rt, clock, 2, &[(0.0, 4.0), (3.0, 5.0)]);
+        assert_eq!(cut_away(&mut q, &over, s(3.5), true, min, Ripple::Tracks), Some(s(3.0)));
+        assert_eq!(spans_of(&q, 2), [(0.0, 4.0), (3.0, 4.5)]);
+    }
+
+    #[test]
+    fn room_after_a_clip_keeps_the_crossfade_that_ends_it() {
+        let (mut p, rt, clock, _) = project();
+        let ids = strip(&mut p, &rt, clock, 0, &[(0.0, 4.5), (4.0, 8.0), (9.0, 10.0)]);
+        strip(&mut p, &rt, clock, 1, &[(3.0, 6.0)]);
+        let room = |mode: Ripple| {
+            let mut q = p.clone();
+            room_after(&mut q, &ids[..1], s(4.5), s(4.5), mode);
+            q
+        };
+        // The next clip will overlap what comes in between as it overlapped this one.
+        let q = room(Ripple::Tracks);
+        assert_eq!((spans_of(&q, 0), spans_of(&q, 1)), (vec![(0.0, 4.5), (8.5, 12.5), (13.5, 14.5)], vec![(3.0, 6.0)]));
+        // On the other tracks, what is there at this moment is cut.
+        let q = room(Ripple::All);
+        assert_eq!((spans_of(&q, 0), spans_of(&q, 1)), (vec![(0.0, 4.5), (8.5, 12.5), (13.5, 14.5)], vec![(3.0, 4.5), (9.0, 10.5)]));
+        assert_eq!(room(Ripple::Off), p);
     }
 
     #[test]
@@ -2302,6 +2470,49 @@ mod tests {
         trim_start(&mut after, a, s(4.0), frame);
         ramps_follow_edges(&alone, &mut after);
         assert_eq!(velocity(&after, a).unwrap().keys().iter().map(|k| k.time).collect::<Vec<_>>(), [0.0, 1.0, 5.0, 6.0].map(s));
+    }
+
+    #[test]
+    fn keyframes_of_the_frame_follow_the_edges() {
+        let (mut p, rt, clock, tone) = project();
+        let (v, _) = av_pair(&mut p, &rt, clock, tone, 2.0, 8.0);
+        let full = CropRect::full(1920, 1080);
+        let keys = |times: &[(f64, f64)]| Envelope::from_keys(times.iter().map(|(t, zoom)| Keyframe { glide: 0.5, ..Keyframe::at(*t, full.zoom(*zoom), Curve::Smooth) }));
+        // Closer at the start, back at the end.
+        video_event_mut(&mut p, v).unwrap().pan_crop = Some(PanCrop::new(keys(&[(0.0, 1.0), (1.0, 2.0), (7.0, 2.0), (8.0, 1.0)])));
+        let frame = s(1.0 / 30.0);
+        let points = |p: &Project| video_event(p, v).unwrap().pan_crop.as_ref().unwrap().frame.keys().iter().map(|k| (k.time.seconds() * 1e6).round() / 1e6).collect::<Vec<_>>();
+        let trimmed = |p: &Project, f: &dyn Fn(&mut Project)| {
+            let mut after = p.clone();
+            f(&mut after);
+            points_follow_edges(p, &mut after);
+            assert!(after.validate().is_ok());
+            after
+        };
+        // The start pulled to the right: the keyframes go with it, as far from one another; those of
+        // the end stay on it. Back where it was: as before, their curves and their turns too.
+        let half = trimmed(&p, &|p| trim_start(p, v, s(4.0), frame));
+        assert_eq!(points(&half), [0.0, 1.0, 5.0, 6.0]);
+        assert!(trimmed(&half, &|p| trim_start(p, v, s(2.0), frame)).video_tracks == p.video_tracks);
+        let short = trimmed(&p, &|p| trim_end(p, v, s(8.0), frame));
+        assert_eq!(points(&short), points(&half));
+        let ripple = trimmed(&p, &|p| trim_start_ripple(p, v, s(4.0), frame, Ripple::Tracks));
+        assert_eq!((points(&ripple), video_event(&ripple, v).unwrap().start), (points(&half), s(2.0)));
+        // Moved or stretched: nothing to do.
+        assert_eq!(points(&trimmed(&p, &|p| move_by(p, &[v], s(1.0)))), points(&p));
+        assert_eq!(points(&trimmed(&p, &|p| stretch(p, v, false, s(18.0), frame))), [0.0, 2.0, 14.0, 16.0]);
+        // No room left: the last ones wait past the end, none is lost and none comes closer.
+        let little = trimmed(&p, &|p| trim_start(p, v, s(9.0), frame));
+        let gaps = |t: &[f64]| (t[1] - t[0], t[3] - t[2]);
+        assert_eq!((points(&little).len(), points(&little)[0], gaps(&points(&little))), (4, 0.0, (1.0, 1.0)));
+        // Made from what the pictures show, they stay on them.
+        let mut tied = p.clone();
+        video_event_mut(&mut tied, v).unwrap().pan_crop.as_mut().unwrap().on_pictures = true;
+        assert_eq!(points(&trimmed(&tied, &|p| trim_start(p, v, s(4.0), frame))), [-2.0, -1.0, 5.0, 6.0]);
+        // A single frame for the whole clip: as it was.
+        let mut still = p.clone();
+        video_event_mut(&mut still, v).unwrap().pan_crop = Some(PanCrop { still: true, ..PanCrop::new(Envelope::constant(full)) });
+        assert_eq!(points(&trimmed(&still, &|p| trim_end(p, v, s(4.0), frame))), [0.0]);
     }
 
     #[test]

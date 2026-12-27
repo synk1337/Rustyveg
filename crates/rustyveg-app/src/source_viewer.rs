@@ -20,6 +20,7 @@ use rveg_engine::pieces::{self, Piece};
 use rveg_engine::{AudioEvent, Id, Project, ProjectSettings, Quality, Runtime, VideoEvent};
 
 use crate::app::{MAX_SHUTTLE, Payload, SLOW_SHUTTLE, State, preview_step, speed_label};
+use crate::keys::{self, Cmd};
 use crate::{icons, theme};
 use crate::gpu;
 use crate::media_ui::{self, Item, MARK, Where};
@@ -339,7 +340,7 @@ impl Viewer {
 
     /// The keys of the viewer, taken before the project's shortcuts; `true` if it is shown.
     pub fn keys(&mut self, ctx: &egui::Context, st: &mut State) -> bool {
-        if !st.source.shown || ctx.egui_wants_keyboard_input() {
+        if !st.source.shown || ctx.egui_wants_keyboard_input() || keys::held(ctx) {
             return false;
         }
         let Some(media) = media_of(st) else { return false };
@@ -361,7 +362,32 @@ impl Viewer {
                 n
             })
         };
-        if press(Key::Space, false, false) + press(Key::Enter, false, false) > 0 {
+        // Its own keys, then those that do here what they do on the timeline, then those that never
+        // change: Space, the arrows, Home, End, Esc.
+        for (cmd, to) in [(Cmd::SourcePlace, Where::Cursor), (Cmd::SourceInsert, Where::Insert), (Cmd::SourceEnd, Where::End)] {
+            if keys::hit(ctx, cmd) {
+                place(st, to);
+            }
+        }
+        if keys::hit(ctx, Cmd::SourceKeep) {
+            keep(st);
+        }
+        if keys::hit(ctx, Cmd::RegionIn) {
+            mark_in(st);
+        }
+        if keys::hit(ctx, Cmd::RegionOut) {
+            mark_out(st);
+        }
+        if keys::hit(ctx, Cmd::Loop) {
+            st.source.looped ^= true;
+        }
+        if keys::hit(ctx, Cmd::ProjectStart) {
+            move_to(st, Time::ZERO);
+        }
+        if keys::hit(ctx, Cmd::ProjectEnd) {
+            move_to(st, length);
+        }
+        if press(Key::Space, false, false) + press(Key::Enter, false, false) > 0 || keys::hit(ctx, Cmd::PlayPause) || keys::hit(ctx, Cmd::PlayStop) {
             self.toggle(st);
         }
         if press(Key::Space, true, false) > 0 {
@@ -374,12 +400,6 @@ impl Viewer {
                 st.source.shown = false;
             }
         }
-        for _ in 0..press(Key::I, false, false) {
-            mark_in(st);
-        }
-        for _ in 0..press(Key::O, false, false) {
-            mark_out(st);
-        }
         if let Some((a, b)) = range(st) {
             if press(Key::I, true, false) > 0 {
                 move_to(st, a);
@@ -390,28 +410,18 @@ impl Viewer {
         }
         step_all(st, &step, press(Key::ArrowLeft, false, true), -1);
         step_all(st, &step, press(Key::ArrowRight, false, true), 1);
-        step_all(st, &step, press(Key::ArrowLeft, true, true), -10);
-        step_all(st, &step, press(Key::ArrowRight, true, true), 10);
-        if press(Key::Home, false, false) + press(Key::W, false, false) > 0 {
+        let far = match keys::shift_arrow() {
+            Cmd::FiveFramesRight => 5,
+            Cmd::SecondRight => rate.fps().round() as i64,
+            _ => 10,
+        };
+        step_all(st, &step, press(Key::ArrowLeft, true, true), -far);
+        step_all(st, &step, press(Key::ArrowRight, true, true), far);
+        if press(Key::Home, false, false) > 0 {
             move_to(st, Time::ZERO);
         }
         if press(Key::End, false, false) > 0 {
             move_to(st, length);
-        }
-        if press(Key::Q, false, false) > 0 {
-            st.source.looped ^= true;
-        }
-        if press(Key::M, false, false) > 0 {
-            keep(st);
-        }
-        if press(Key::A, false, false) > 0 {
-            place(st, Where::Cursor);
-        }
-        if press(Key::A, true, false) > 0 {
-            place(st, Where::Insert);
-        }
-        if press(Key::E, false, false) > 0 {
-            place(st, Where::End);
         }
         // J K L, as on the timeline: faster with each press; K held with J or L: slow motion.
         let (k, j, l) = ctx.input(|i| (i.key_down(Key::K), i.key_down(Key::J), i.key_down(Key::L)));
@@ -691,7 +701,7 @@ impl Viewer {
             }
         }
         let x = x_of(st.source.at.seconds());
-        theme::playhead(&painter, x, rect.y_range(), self.drag == Drag::Scrub);
+        theme::playhead(&painter, x, rect.y_range(), self.drag == Drag::Scrub, None);
         // On the times only: elsewhere it would hide the pictures.
         if resp.is_pointer_button_down_on() || !resp.hover_pos().is_some_and(bar) {
             return;
@@ -738,7 +748,7 @@ impl Viewer {
             if theme::transport(ui, icons::TO_END, false, tr!("To the out point (Shift+O)")).clicked() {
                 move_to(st, marks.map_or(length, |r| r.1) - Time(1));
             }
-            if theme::transport(ui, icons::LOOP, st.source.looped, tr!("Loop what is between the in and out points (Q)")).clicked() {
+            if theme::transport(ui, icons::LOOP, st.source.looped, &keys::with_key(tr!("Loop what is between the in and out points"), Cmd::Loop)).clicked() {
                 st.source.looped ^= true;
             }
             ui.label(RichText::new(rate.timecode(st.source.at)).font(theme::digits(17.0)).color(CURSOR));
@@ -747,10 +757,10 @@ impl Viewer {
             }
             ui.add_space(6.0);
             if has_length {
-                if theme::transport(ui, icons::MARK_IN, false, "").on_hover_text(tr!("In point: the frame shown is the first one taken (I)")).clicked() {
+                if theme::transport(ui, icons::MARK_IN, false, "").on_hover_text(keys::with_key(tr!("In point: the frame shown is the first one taken"), Cmd::RegionIn)).clicked() {
                     mark_in(st);
                 }
-                if theme::transport(ui, icons::MARK_OUT, false, "").on_hover_text(tr!("Out point: the frame shown is the last one taken (O)")).clicked() {
+                if theme::transport(ui, icons::MARK_OUT, false, "").on_hover_text(keys::with_key(tr!("Out point: the frame shown is the last one taken"), Cmd::RegionOut)).clicked() {
                     mark_out(st);
                 }
                 if marks.is_some() && matches!(st.source.item, Some(Item::Media(_))) && theme::transport(ui, icons::CLOSE, false, "").on_hover_text(tr!("Take the whole media again")).clicked() {
@@ -763,7 +773,7 @@ impl Viewer {
                 let full = icons::with(icons::SCISSORS, tr!("Keep this part"));
                 let wide = ui.painter().layout_no_wrap(full.clone(), egui::TextStyle::Button.resolve(ui.style()), Color32::WHITE).size().x + ui.spacing().button_padding.x * 2.0;
                 let text = if wide <= ui.available_width() { full } else { icons::SCISSORS.to_owned() };
-                if ui.add_enabled(marks.is_some(), egui::Button::new(text)).on_hover_text(tr!("Kept under the media, ready to be placed; then choose the next one (M)")).clicked() {
+                if ui.add_enabled(marks.is_some(), egui::Button::new(text)).on_hover_text(keys::with_key(tr!("Kept under the media, ready to be placed; then choose the next one"), Cmd::SourceKeep)).clicked() {
                     keep(st);
                 }
             } else {
@@ -799,9 +809,9 @@ impl Viewer {
                 ui.add_space(4.0);
             }
             for (to, text, help) in [
-                (Where::Cursor, tr!("Place at the cursor"), tr!("On the timeline, at the project's cursor, which then goes to its end (A)")),
-                (Where::Insert, tr!("Insert"), tr!("At the project's cursor, pushing what follows (Shift+A)")),
-                (Where::End, tr!("Add at the end"), tr!("After the last clip of the track (E)")),
+                (Where::Cursor, tr!("Place at the cursor"), keys::with_key(tr!("On the timeline, at the project's cursor, which then goes to its end"), Cmd::SourcePlace)),
+                (Where::Insert, tr!("Insert"), keys::with_key(tr!("At the project's cursor, pushing what follows"), Cmd::SourceInsert)),
+                (Where::End, tr!("Add at the end"), keys::with_key(tr!("After the last clip of the track"), Cmd::SourceEnd)),
             ] {
                 if ui.button(text).on_hover_text(help).clicked() {
                     place(st, to);

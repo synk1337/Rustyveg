@@ -403,14 +403,15 @@ fn aimed_track(rows: &[Row], kind: Kind, y: f32) -> Option<i64> {
 }
 
 /// Over the tracks, whether the playhead comes before what lies beneath it (`under`), so it can be
-/// grabbed anywhere along its height: over an event's body or edges and over the velocity and
-/// envelope lines. The small handles (points, fades, icons) keep priority, and so do Ctrl and
-/// Alt, which ask for an event action (slip, slide, roll, stretch); Ctrl + Shift draws a region.
+/// grabbed along its height: over an event's body and over the velocity and envelope lines. The
+/// edges and the small handles (points, fades, icons) keep priority: on a cut, where the playhead
+/// often is, one trims. So do Ctrl and Alt, which ask for an event action (slip, slide, roll,
+/// stretch); Ctrl + Shift draws a region.
 fn playhead_first(under: Option<Zone>, m: egui::Modifiers) -> bool {
     let ctrl = m.ctrl || m.command;
     match under {
         None => !(ctrl && m.shift),
-        Some(Zone::Body | Zone::Left | Zone::Right | Zone::VelLine | Zone::EnvLine(_)) => !ctrl && !m.alt,
+        Some(Zone::Body | Zone::VelLine | Zone::EnvLine(_)) => !ctrl && !m.alt,
         Some(_) => false,
     }
 }
@@ -963,7 +964,12 @@ impl Timeline {
     /// Whether the mouse at `p`, over the tracks with the Normal tool, takes the playhead rather
     /// than `under` (see [`playhead_first`]).
     fn on_playhead(&self, st: &State, lane_left: f32, lanes: Rect, p: Pos2, under: Option<Zone>, m: egui::Modifiers) -> bool {
-        st.tool == Tool::Normal && lanes.contains(p) && (p.x - self.x_of(lane_left, secs(st.cursor))).abs() <= CURSOR_GRAB && playhead_first(under, m)
+        self.by_playhead(st, lane_left, lanes, p) && playhead_first(under, m)
+    }
+
+    /// Whether it is close enough to the playhead to take it, were nothing beneath.
+    fn by_playhead(&self, st: &State, lane_left: f32, lanes: Rect, p: Pos2) -> bool {
+        st.tool == Tool::Normal && lanes.contains(p) && (p.x - self.x_of(lane_left, secs(st.cursor))).abs() <= CURSOR_GRAB
     }
 
     fn hit(&self, rt: &rveg_engine::Runtime, project: &Project, rows: &[Row], lane_left: f32, p: Pos2) -> Option<Hit> {
@@ -988,6 +994,10 @@ impl Timeline {
             // Part not covered by the next event (where its icons are).
             let open_right = spans.get(i + 1).map_or(x1, |n| x1.min(self.x_of(lane_left, secs(n.1))));
             if p.x < x0 - 2.0 || p.x > x1 + 2.0 {
+                continue;
+            }
+            // Just before a cut, one is on the clip that ends there: each edge has its own side.
+            if p.x < x0 && spans[..i].last().is_some_and(|s| s.2 == start) {
                 continue;
             }
             let near_top = p.y < row.top + STRIP_H + 2.0;
@@ -1346,7 +1356,13 @@ impl Timeline {
         let grab = playhead_hover || (matches!(self.drag, Drag::None) && pointer.is_some_and(|p| (p.x - cx).abs() <= CURSOR_GRAB && ruler.contains(p)));
         let hot = grab || matches!(self.drag, Drag::Scrub);
         if cx >= lane_left && cx <= rect.right() {
-            theme::playhead(&painter, cx, (ruler.top()..=tracks_area.bottom()).into(), hot);
+            // In the background while an edge or a fade it is on is under the mouse, or dragged.
+            let edge = match &self.drag {
+                Drag::None => shown_hit.is_some_and(|h| matches!(h.zone, Zone::Left | Zone::Right | Zone::FadeIn | Zone::FadeOut)),
+                drag => matches!(drag, Drag::Trim { .. } | Drag::SlipTrim { .. } | Drag::Fade { .. }),
+            };
+            let behind = edge && pointer.is_some_and(|p| self.by_playhead(st, lane_left, lanes, p));
+            theme::playhead(&painter, cx, (ruler.top()..=tracks_area.bottom()).into(), hot, behind.then_some(lanes.top()));
         }
         if grab {
             ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
@@ -2644,8 +2660,9 @@ impl Timeline {
                     let hit = self.hit(&st.rt, &st.doc.project, rows, lane_left, p);
                     let ctrl = modifiers.ctrl || modifiers.command;
                     // A click on the playhead (lit up) leaves it where it is, the event beneath
-                    // still being selected.
-                    let on_playhead = self.on_playhead(st, lane_left, lanes, p, hit.map(|h| h.zone), modifiers);
+                    // still being selected; so does one on the edge it is on.
+                    let edge = matches!(hit.map(|h| h.zone), Some(Zone::Left | Zone::Right | Zone::FadeIn | Zone::FadeOut)) && self.by_playhead(st, lane_left, lanes, p);
+                    let on_playhead = edge || self.on_playhead(st, lane_left, lanes, p, hit.map(|h| h.zone), modifiers);
                     match hit {
                         // An event's icons: open its panel, without moving the cursor.
                         Some(h) if matches!(h.zone, Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon) => {
@@ -2787,7 +2804,7 @@ impl Timeline {
                         if !st.selection.contains(&id) {
                             st.selection = vec![id];
                         }
-                        st.status = tr!("Render region on the clip: {start} → {end} ({length})  ·  Space: play it  ·  Shift+B: RAM preview", start = rate.timecode(a), end = rate.timecode(b), length = rate.timecode(b - a));
+                        st.status = tr!("Render region on the clip: {start} → {end} ({length})  ·  Space: play it  ·  {key}: RAM preview", key = keys::said(Cmd::RamPreview), start = rate.timecode(a), end = rate.timecode(b), length = rate.timecode(b - a));
                     }
                 }
                 _ => {}
@@ -4283,7 +4300,7 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
     if let Some(e) = edit::video_event(&st.doc.project, id) {
         let grade = e.grade.clone();
         ui.separator();
-        if ui.button(crate::theme::entry(tr!("Color grade…\tAlt+G"))).clicked() {
+        if ui.button(crate::theme::entry(&format!("{}\t{}", tr!("Color grade…"), keys::key_of(Cmd::ShowColor)))).clicked() {
             st.selection = vec![id];
             st.color_target = None;
             st.show_tab(Tab::Color);
@@ -4700,7 +4717,7 @@ fn video_track_groups(p: &Project, track: usize) -> Vec<Id> {
 fn toggle_linked_balance(st: &mut State, tracks: &[Id]) {
     let p = &st.doc.project;
     if tracks.is_empty() {
-        st.status = tr!("This video has no linked audio: pan is set on an audio track (select it, then press P)").into();
+        st.status = tr!("This video has no linked audio: pan is set on an audio track (select it, then press {key})", key = keys::said(Cmd::BalanceEnvelope));
         return;
     }
     let on = !tracks.iter().all(|t| env_shown(p, Kind::Audio, *t).contains(&TrackEnv::Pan));
@@ -4920,7 +4937,7 @@ fn env_menu(ui: &mut egui::Ui, st: &mut State, c: EnvContext) {
                 if volume::menu(ui, st, c.track) {
                     ui.close();
                 }
-            } else if ui.button(tr!("Hide envelope")).on_hover_text(tr!("It keeps working; V or P (or the track header menu) shows it again")).clicked() {
+            } else if ui.button(tr!("Hide envelope")).on_hover_text(tr!("It keeps working; {volume} or {balance} (or the track header menu) shows it again", volume = keys::said(Cmd::VolumeEnvelope), balance = keys::said(Cmd::BalanceEnvelope))).clicked() {
                 hide = true;
             }
         }
@@ -5144,18 +5161,18 @@ mod tests {
         assert_eq!(TrackEnv::Pan.text(-0.74), "74% left");
     }
 
-    /// Over the tracks, the playhead comes before an event's body and edges and the lines over it,
-    /// not before the small handles, nor when Ctrl or Alt ask for an event action.
+    /// Over the tracks, the playhead comes before an event's body and the lines over it, not before
+    /// its edges and the small handles, nor when Ctrl or Alt ask for an event action.
     #[test]
     fn the_playhead_comes_before_the_events_beneath_it() {
         let none = egui::Modifiers::NONE;
         let (ctrl, alt, shift) = (egui::Modifiers::CTRL, egui::Modifiers::ALT, egui::Modifiers::SHIFT);
-        for zone in [None, Some(Zone::Body), Some(Zone::Left), Some(Zone::Right), Some(Zone::VelLine), Some(Zone::EnvLine(TrackEnv::Volume))] {
+        for zone in [None, Some(Zone::Body), Some(Zone::VelLine), Some(Zone::EnvLine(TrackEnv::Volume))] {
             assert!(playhead_first(zone, none), "{zone:?}");
             // Shift only changes the snapping.
             assert!(playhead_first(zone, shift), "{zone:?}");
         }
-        for zone in [Zone::Transition, Zone::TransitionEnd { left: true }, Zone::FadeIn, Zone::FadeOut, Zone::VelKey(0), Zone::EnvKey(TrackEnv::Volume, 0), Zone::PanCropIcon, Zone::FxIcon, Zone::ColorIcon, Zone::Motion { index: 0, out: true }] {
+        for zone in [Zone::Left, Zone::Right, Zone::Transition, Zone::TransitionEnd { left: true }, Zone::FadeIn, Zone::FadeOut, Zone::VelKey(0), Zone::EnvKey(TrackEnv::Volume, 0), Zone::PanCropIcon, Zone::FxIcon, Zone::ColorIcon, Zone::Motion { index: 0, out: true }] {
             assert!(!playhead_first(Some(zone), none), "{zone:?}");
         }
         // Slip (Alt), stretch (Ctrl), slide or roll (Ctrl + Alt): the event.

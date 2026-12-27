@@ -475,8 +475,8 @@ pub fn lay_selection(st: &mut State, ids: &[Id], every: Every, lengths: Lengths)
         st.status = tr!("These clips cannot be laid on the beat: too many overlap").into();
         return;
     }
-    if st.ramps_follow {
-        edit::ramps_follow_edges(&st.doc.project, &mut project);
+    if st.points_follow {
+        edit::points_follow_edges(&st.doc.project, &mut project);
     }
     st.doc.edit(n_("Lay on the beat"), |p| *p = project);
     st.status = trn!("{n} clip laid on the beat", "{n} clips laid on the beat", n);
@@ -629,12 +629,12 @@ mod tests {
         // Option off: the points stay where they are in the picture.
         st.doc.undo();
         st.doc.undo();
-        st.ramps_follow = false;
+        st.points_follow = false;
         trim(&mut st);
         assert!(points(&st)[0] < Time::ZERO);
         // On the beat, they stay on the beat either way.
         st.doc.undo();
-        st.ramps_follow = true;
+        st.points_follow = true;
         st.rhythm.options.every = Every::Half;
         ramp_selection(&mut st, &[id], speed::preset("speed.beat_hit").unwrap());
         let on_beat: Vec<Time> = points(&st).iter().map(|t| start + *t).collect();

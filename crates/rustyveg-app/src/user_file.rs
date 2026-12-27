@@ -19,6 +19,12 @@ pub fn kept() -> bool {
     !cfg!(test) && (crate::robot::is_on() || std::env::var_os("RUSTYVEG_CAPTURE").is_none())
 }
 
+/// Is it the first time the editor starts here? What it writes as it closes, or as something is
+/// set, is not there.
+pub fn nothing_yet() -> bool {
+    kept() && ["preferences.txt", "disposition.txt", "media.json", "autosaves"].iter().all(|name| !path(name).exists())
+}
+
 pub fn read(name: &str) -> Option<String> {
     kept().then(|| std::fs::read_to_string(path(name)).ok())?
 }

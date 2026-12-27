@@ -18,7 +18,7 @@ use std::sync::Arc;
 use eframe::egui::{self, Context, Event, Key, Modifiers, PointerButton, Pos2, Rect, ViewportId};
 
 use crate::app::Payload;
-use crate::keys::{self, BINDINGS, Cmd};
+use crate::keys::{self, Cmd};
 
 /// The frames of the interface, the same count in all its windows.
 pub fn frame(ctx: &Context) -> u64 {
@@ -331,7 +331,7 @@ impl Relay {
         });
         self.keys.extend(modifiers.map(Event::ModifiersChanged));
         if typing {
-            for &(chord, cmd) in BINDINGS.iter().filter(|b| b.1.global()) {
+            for &(chord, cmd) in keys::bindings().iter().filter(|b| b.1.global()) {
                 asked.extend(std::iter::repeat_n(cmd, keys::pressed(ctx, chord, !cmd.keep_event(), cmd.repeats())));
             }
         } else {

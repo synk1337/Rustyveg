@@ -6,7 +6,7 @@
 
 use std::collections::HashSet;
 
-use rveg_core::{FrameRate, Time, tr};
+use rveg_core::{Envelope, FrameRate, Lerp, Time, tr};
 use serde::{Deserialize, Serialize};
 
 use crate::edit::{self, Aside, Cut};
@@ -225,7 +225,12 @@ pub fn grid_of_clip(p: &Project, every: Every, start: Time, end: Time) -> Option
 /// Is the velocity curve of the clip `id` laid on the beat: a point on every beat it plays over (or
 /// every other one, every bar…), three at least?
 pub fn carries(p: &Project, id: Id) -> bool {
-    let (Some(curve), Some((start, end, _))) = (edit::velocity(p, id), edit::span(p, id)) else { return false };
+    edit::velocity(p, id).is_some_and(|curve| on_beats(p, id, curve))
+}
+
+/// The same for any curve of the clip `id`, that of its frame for one.
+pub(crate) fn on_beats<T: Lerp>(p: &Project, id: Id, curve: &Envelope<T>) -> bool {
+    let Some((start, end, _)) = edit::span(p, id) else { return false };
     let beats = between(p, start, end, &[id]);
     let near = |t: Time| curve.keys().iter().any(|k| (k.time + start - t).seconds().abs() < 0.003);
     Every::ALL.iter().any(|every| {

@@ -12,7 +12,7 @@ use rveg_engine::{AudioEvent, Id, Project, VideoEvent, document, subtitles};
 use super::{AUDIO_EXT, App, IMAGE_EXT, Pending, State, VIDEO_EXT, pick_media, set_group};
 use crate::dock::Tab;
 use crate::gallery::GalleryRequest;
-use crate::keys::{self, BINDINGS, Cmd, Section};
+use crate::keys::{self, Cmd, Section};
 use crate::{exchange_ui, icons, outside, theme};
 use crate::timeline::{self, snap_to_frame};
 use crate::tools::{Mode, Tool};
@@ -45,6 +45,7 @@ pub(super) struct RamPlay {
 }
 
 /// Copied events (Ctrl+C): their track, and their times counted from the first one.
+#[derive(Clone)]
 pub(super) struct EventClip {
     video: Vec<(usize, VideoEvent)>,
     audio: Vec<(usize, AudioEvent)>,
@@ -70,13 +71,58 @@ impl EventClip {
         let room = || if insert { 0 } else { (0..).find(free).unwrap_or(0) as isize };
         (dv.unwrap_or(0), da.unwrap_or_else(room))
     }
+
+    /// Where the last of them ends.
+    fn end(&self) -> Time {
+        self.video.iter().map(|(_, e)| e.end()).chain(self.audio.iter().map(|(_, e)| e.end())).max().unwrap_or(self.origin)
+    }
+
+    /// Is there room for them on their tracks, at `at`?
+    fn fits(&self, p: &Project, at: Time) -> bool {
+        let place = |s: Time, e: Time| (at + (s - self.origin), at + (e - self.origin));
+        let free = |(a, b): (Time, Time), s: Time, e: Time| e <= a || s >= b;
+        self.video.iter().all(|(t, c)| p.video_tracks.get(*t).is_none_or(|t| t.events.iter().all(|o| free(place(c.start, c.end()), o.start, o.end()))))
+            && self.audio.iter().all(|(t, c)| p.audio_tracks.get(*t).is_none_or(|t| t.events.iter().all(|o| free(place(c.start, c.end()), o.start, o.end()))))
+    }
+
+    /// Places copies of them in `p` at `at`, `dv` and `da` tracks further down (added if need be);
+    /// returns these.
+    fn place(&self, p: &mut Project, at: Time, (dv, da): (isize, isize)) -> Vec<Id> {
+        let mut created = Vec::new();
+        let mut groups: HashMap<Id, Id> = HashMap::new();
+        for (track, mut e) in self.video.iter().cloned() {
+            let track = (track as isize + dv).max(0) as usize;
+            while p.video_tracks.len() <= track {
+                let n = p.video_tracks.len() + 1;
+                p.add_video_track(&tr!("Video {n}", n = n));
+            }
+            e.id = p.new_id();
+            e.start = at + (e.start - self.origin);
+            e.group = e.group.map(|g| *groups.entry(g).or_insert_with(|| p.new_id()));
+            created.push(e.id);
+            p.video_tracks[track].add(e);
+        }
+        for (track, mut e) in self.audio.iter().cloned() {
+            let track = (track as isize + da).max(0) as usize;
+            while p.audio_tracks.len() <= track {
+                let n = p.audio_tracks.len() + 1;
+                p.add_audio_track(&tr!("Audio {n}", n = n));
+            }
+            e.id = p.new_id();
+            e.start = at + (e.start - self.origin);
+            e.group = e.group.map(|g| *groups.entry(g).or_insert_with(|| p.new_id()));
+            created.push(e.id);
+            p.audio_tracks[track].add(e);
+        }
+        created
+    }
 }
 
 /// Alt+D waits for a second key during this time (s).
 const CHORD_DELAY: f64 = 3.0;
 
 impl App {
-    /// Frame shortcuts: those of the `keys::BINDINGS` table, Cut / Copy / Paste, and the J / K
+    /// Frame shortcuts: those of the `keys::bindings` table, Cut / Copy / Paste, and the J / K
     /// / L shuttle.
     pub(super) fn shortcuts(&mut self, ctx: &egui::Context) {
         self.layout_chord(ctx);
@@ -91,6 +137,12 @@ impl App {
             let clipboard: Vec<egui::Event> = ctx.input(|i| i.events.iter().filter(|e| matches!(e, egui::Event::Cut | egui::Event::Copy | egui::Event::Paste(_))).cloned().collect());
             for e in clipboard {
                 match e {
+                    // Windows makes Shift+Delete a "Cut": not every editor does.
+                    egui::Event::Cut if ctx.input(|i| i.modifiers.shift && !i.modifiers.ctrl) => {
+                        if let Some(cmd) = keys::shift_delete() {
+                            self.run_cmd(cmd, ctx);
+                        }
+                    }
                     egui::Event::Cut => self.run_cmd(Cmd::Cut, ctx),
                     egui::Event::Copy => self.run_cmd(Cmd::Copy, ctx),
                     egui::Event::Paste(text) if text == CLIP_TEXT => self.run_cmd(Cmd::Paste, ctx),
@@ -99,8 +151,9 @@ impl App {
             }
         }
         let mut sounds = None;
-        for &(chord, cmd) in BINDINGS {
-            if typing && !cmd.global() {
+        for &(chord, cmd) in keys::bindings().iter() {
+            // Those of the source viewer are its own (it has taken them, if it is shown).
+            if (typing && !cmd.global()) || cmd.section() == Section::Source {
                 continue;
             }
             // Without a sound to act on, the key is left to whatever else uses it.
@@ -251,7 +304,11 @@ impl App {
             Cmd::NewFromTemplate => crate::templates_ui::browse(&mut self.st),
             Cmd::SaveTemplate => crate::templates_ui::save_as(&mut self.st),
             Cmd::VerticalVersion => self.vertical.show_for(&self.st, self.st.selection.clone()),
-            Cmd::Help => self.help ^= true,
+            Cmd::Help => {
+                if !self.keys.escape(ctx) {
+                    self.keys.open = true;
+                }
+            }
 
             // ---- Windows --------------------------------------------------------------------
             Cmd::ShowMixer => self.st.tab_requests.push((Tab::Mixer, true)),
@@ -273,7 +330,7 @@ impl App {
             }
             Cmd::LayoutChord => {
                 self.layout_chord = Some(ctx.input(|i| i.time));
-                self.st.status = tr!("Alt+D, then: D or V = default layout · 1 to 5 = ready-made layouts · A = mixing · C = color grading").into();
+                self.st.status = tr!("{key}, then: D or V = default layout · 1 to 5 = ready-made layouts · A = mixing · C = color grading", key = keys::said(Cmd::LayoutChord));
             }
 
             // ---- View -----------------------------------------------------------------------
@@ -343,6 +400,10 @@ impl App {
             }
             Cmd::FrameLeft => self.step_frames(-1),
             Cmd::FrameRight => self.step_frames(1),
+            Cmd::FiveFramesLeft => self.step_frames(-5),
+            Cmd::FiveFramesRight => self.step_frames(5),
+            Cmd::SecondLeft => self.step_frames(-(rate.fps().round() as i64)),
+            Cmd::SecondRight => self.step_frames(rate.fps().round() as i64),
             Cmd::JogLeft | Cmd::JogRight => {
                 let dir = if cmd == Cmd::JogRight { 1 } else { -1 };
                 if self.st.trim_edge.is_some() {
@@ -407,6 +468,8 @@ impl App {
                     self.st.status = tr!("No region: draw one (drag in the top strip, or I and O)").into();
                 }
             }
+            Cmd::RegionOnClips => self.region_on_clips(),
+            Cmd::RegionClear => self.st.region = None,
 
             // ---- Edit -----------------------------------------------------------------------
             // The keyframes selected in the Pan/Crop or the Effects panel come first: they are let go
@@ -468,6 +531,24 @@ impl App {
                     self.st.delete_selection();
                 }
             }
+            // What Delete does, whatever is chosen, with the gap closed.
+            Cmd::RippleDelete => {
+                let ripple = self.st.ripple;
+                if !ripple.is_on() {
+                    self.st.ripple = self.st.ripple_scope;
+                }
+                self.run_cmd(Cmd::Delete, ctx);
+                self.st.ripple = ripple;
+            }
+            Cmd::Duplicate => self.duplicate(),
+            Cmd::SelectUnderCursor => match self.clip_here() {
+                Some(id) => {
+                    self.st.selection = vec![id];
+                    self.st.trim_edge = None;
+                }
+                None => self.st.status = tr!("No clip under the cursor").into(),
+            },
+            Cmd::SelectForward | Cmd::SelectForwardAll => self.select_forward(cmd == Cmd::SelectForwardAll),
             Cmd::SelectAll if self.st.tool == Tool::Envelope => self.timeline.select_all_env_points(&mut self.st),
             Cmd::SelectAll => {
                 let p = &self.st.doc.project;
@@ -480,6 +561,8 @@ impl App {
                 self.timeline.clear_env_points();
             }
             Cmd::Split => self.st.split_selection(),
+            Cmd::SplitAll => self.st.split_all_tracks(),
+            Cmd::CutBefore | Cmd::CutAfter => self.cut_away(cmd == Cmd::CutBefore),
             Cmd::AddTransition => crate::library::add_default(&mut self.st),
             Cmd::TrimToRegion => self.trim_to_region(),
             Cmd::CursorPrevSelectedEdge | Cmd::CursorNextSelectedEdge => {
@@ -513,19 +596,36 @@ impl App {
             Cmd::NextTool => self.st.set_tool(self.st.tool.cycle(1), self.st.mode),
             Cmd::PrevTool => self.st.set_tool(self.st.tool.cycle(-1), self.st.mode),
             Cmd::NormalTool => self.st.set_tool(Tool::Normal, Mode::Normal),
+            Cmd::ToolShuffle => self.st.set_tool(Tool::Normal, Mode::Shuffle),
+            Cmd::ToolSlip => self.st.set_tool(Tool::Normal, Mode::Slip),
+            Cmd::ToolSlide => self.st.set_tool(Tool::Normal, Mode::Slide),
+            Cmd::ToolStretch => self.st.set_tool(Tool::Normal, Mode::Stretch),
+            Cmd::ToolRazor => self.st.set_tool(Tool::Normal, Mode::SplitTrim),
+            Cmd::ToolEnvelope => self.st.set_tool(Tool::Envelope, self.st.mode),
+            Cmd::ToolSelection => self.st.set_tool(Tool::Selection, self.st.mode),
+            Cmd::ToolZoom => self.st.set_tool(Tool::Zoom, self.st.mode),
 
             // ---- Numpad events, keyboard trimming -------------------------------------------
             Cmd::EdgeStart => self.select_edge(false),
             Cmd::EdgeEnd => self.select_edge(true),
+            Cmd::EdgeNearest => match self.nearest_edge(self.st.selected_track.map(|t| self.clips_from(None, Some(t)))) {
+                Some((id, left)) => self.aim_edge(id, left),
+                None => self.st.status = tr!("Select an event to trim it with the keyboard").into(),
+            },
+            Cmd::EdgeToCursor => self.edge_to_cursor(),
             Cmd::EdgeExit => {
                 if self.st.trim_edge.take().is_some() {
                     self.st.status = tr!("Keyboard trimming finished").into();
                 }
             }
-            Cmd::NudgeFrameLeft | Cmd::NudgeFrameRight | Cmd::NudgePixelLeft | Cmd::NudgePixelRight => {
-                let dir = if matches!(cmd, Cmd::NudgeFrameRight | Cmd::NudgePixelRight) { 1.0 } else { -1.0 };
+            Cmd::NudgeFrameLeft | Cmd::NudgeFrameRight | Cmd::NudgeFiveLeft | Cmd::NudgeFiveRight | Cmd::NudgePixelLeft | Cmd::NudgePixelRight => {
+                let dir = if matches!(cmd, Cmd::NudgeFrameRight | Cmd::NudgeFiveRight | Cmd::NudgePixelRight) { 1.0 } else { -1.0 };
                 // A pixel is worth at least one frame: everything stays aligned to frames.
-                let frames = if matches!(cmd, Cmd::NudgePixelLeft | Cmd::NudgePixelRight) { (self.timeline.pixel() / frame.seconds()).round().max(1.0) } else { 1.0 };
+                let frames = match cmd {
+                    Cmd::NudgePixelLeft | Cmd::NudgePixelRight => (self.timeline.pixel() / frame.seconds()).round().max(1.0),
+                    Cmd::NudgeFiveLeft | Cmd::NudgeFiveRight => 5.0,
+                    _ => 1.0,
+                };
                 if self.st.trim_edge.is_some() {
                     self.st.nudge_edge(frame.seconds() * frames * dir);
                 } else {
@@ -577,7 +677,8 @@ impl App {
             Cmd::RemoveBalanceEnvelope => timeline::remove_envelope(&mut self.st, true),
 
             // ---- Playback -------------------------------------------------------------------
-            Cmd::PlayStop | Cmd::PlayAnywhere => self.toggle_play(),
+            Cmd::PlayStop => self.toggle_play(),
+            Cmd::PlayAnywhere => self.play_like_space(),
             Cmd::PlayFromStart => {
                 let from = match self.st.region {
                     Some((a, _)) if self.loop_playback => a,
@@ -586,13 +687,8 @@ impl App {
                 self.playback.stop();
                 self.start_play(from, 1.0);
             }
-            Cmd::PlayPause => {
-                if self.playback.is_playing() {
-                    self.pause_here();
-                } else {
-                    self.start_play(cursor, 1.0);
-                }
-            }
+            Cmd::PlayPause => self.play_pause(),
+            Cmd::SpacePauses => self.switch_pause(),
             // An open menu closes, and nothing else happens.
             Cmd::Stop if egui::Popup::is_any_open(ctx) => {}
             Cmd::Stop => self.escape(ctx),
@@ -608,6 +704,8 @@ impl App {
                 self.preview_until = Some(cursor + Time::from_seconds(CURSOR_PREVIEW));
             }
             Cmd::RamPreview => self.ram_preview(),
+            // The source viewer takes them itself.
+            Cmd::SourcePlace | Cmd::SourceInsert | Cmd::SourceEnd | Cmd::SourceKeep => {}
             Cmd::ClearRamPreview => self.clear_ram_preview(),
         }
         // The moved cursor stays visible.
@@ -628,8 +726,8 @@ impl App {
             self.st.status = tr!("Eyedropper canceled").into();
         } else if self.st.masks.points.escape_key(ctx) {
             // The points chosen on a free shape: none any more.
-        } else if self.help {
-            self.help = false;
+        } else if self.keys.escape(ctx) {
+            // The window of the shortcuts.
         } else if self.timeline_idle() {
             self.st.selection.clear();
             self.st.transitions.ids.clear();
@@ -660,7 +758,7 @@ impl App {
         let found = markers.iter().find(|m| m.label == label).or_else(|| markers.get(n as usize - 1)).map(|m| m.time);
         match found {
             Some(t) => self.st.set_cursor(t),
-            None => self.st.status = tr!("No marker {n} (M to add one)", n = n),
+            None => self.st.status = tr!("No marker {n} ({key} to add one)", n = n, key = keys::said(Cmd::Marker)),
         }
     }
 
@@ -944,19 +1042,48 @@ impl App {
 
     // ---- Cut, copy, paste -----------------------------------------------------------------
 
-    /// Copies the selection (with the members of its groups). `false` if nothing is selected.
-    fn copy_selection(&mut self, ctx: &egui::Context) -> bool {
+    /// These events (with the members of their groups), to be placed elsewhere.
+    fn clip_of(&self, ids: &[Id]) -> Option<EventClip> {
         let p = &self.st.doc.project;
-        let ids: Vec<Id> = self.st.selection.iter().flat_map(|id| edit::with_group(p, *id)).collect();
-        if ids.is_empty() {
-            self.st.status = tr!("Nothing to copy: select events").into();
-            return false;
-        }
+        let ids: Vec<Id> = ids.iter().flat_map(|id| edit::with_group(p, *id)).collect();
         let video: Vec<(usize, VideoEvent)> = p.video_tracks.iter().enumerate().flat_map(|(ti, t)| t.events.iter().filter(|e| ids.contains(&e.id)).map(move |e| (ti, e.clone()))).collect();
         let audio: Vec<(usize, AudioEvent)> = p.audio_tracks.iter().enumerate().flat_map(|(ti, t)| t.events.iter().filter(|e| ids.contains(&e.id)).map(move |e| (ti, e.clone()))).collect();
-        let origin = video.iter().map(|(_, e)| e.start).chain(audio.iter().map(|(_, e)| e.start)).min().unwrap_or(Time::ZERO);
-        let n = video.len() + audio.len();
-        self.clipboard = Some(EventClip { video, audio, origin });
+        let origin = video.iter().map(|(_, e)| e.start).chain(audio.iter().map(|(_, e)| e.start)).min()?;
+        Some(EventClip { video, audio, origin })
+    }
+
+    /// The selection (or the clip under the cursor) once more, right after it: in the room there
+    /// is, otherwise what follows moves.
+    fn duplicate(&mut self) {
+        let here = || self.clip_here().and_then(|id| self.clip_of(&[id]));
+        let Some(clip) = self.clip_of(&self.st.selection).or_else(here) else {
+            self.st.status = tr!("Nothing to copy: select events").into();
+            return;
+        };
+        let at = clip.end();
+        let mode = match self.st.ripple {
+            _ if clip.fits(&self.st.doc.project, at) => Ripple::Off,
+            Ripple::Off => Ripple::Tracks,
+            on => on,
+        };
+        let from: Vec<Id> = clip.video.iter().map(|(_, e)| e.id).chain(clip.audio.iter().map(|(_, e)| e.id)).collect();
+        let mut created = Vec::new();
+        self.st.doc.edit(n_("Duplicate"), |p| {
+            edit::room_after(p, &from, at, at - clip.origin, mode);
+            created = clip.place(p, at, (0, 0));
+        });
+        self.st.selection = created;
+        self.st.trim_edge = None;
+    }
+
+    /// Copies the selection (with the members of its groups). `false` if nothing is selected.
+    fn copy_selection(&mut self, ctx: &egui::Context) -> bool {
+        let Some(clip) = self.clip_of(&self.st.selection) else {
+            self.st.status = tr!("Nothing to copy: select events").into();
+            return false;
+        };
+        let n = clip.video.len() + clip.audio.len();
+        self.clipboard = Some(clip);
         // Without another click, the paste goes to the same tracks.
         if let Some(aimed) = &mut self.st.aimed {
             aimed.since_copy = false;
@@ -1007,7 +1134,7 @@ impl App {
             Some((a.kind, track?))
         });
         let (dv, da) = clip.shifts(p, at, self.st.selected_track.or(clicked), insert);
-        let (video, audio, origin) = (clip.video.clone(), clip.audio.clone(), clip.origin);
+        let clip = clip.clone();
         let mode = if !insert {
             Ripple::Off
         } else if self.st.ripple.is_on() {
@@ -1017,31 +1144,7 @@ impl App {
         };
         let mut created = Vec::new();
         self.st.doc.edit(if insert { n_("Paste insert") } else { n_("Paste") }, |p| {
-            let mut groups: HashMap<Id, Id> = HashMap::new();
-            for (track, mut e) in video {
-                let track = (track as isize + dv).max(0) as usize;
-                while p.video_tracks.len() <= track {
-                    let n = p.video_tracks.len() + 1;
-                    p.add_video_track(&tr!("Video {n}", n = n));
-                }
-                e.id = p.new_id();
-                e.start = at + (e.start - origin);
-                e.group = e.group.map(|g| *groups.entry(g).or_insert_with(|| p.new_id()));
-                created.push(e.id);
-                p.video_tracks[track].add(e);
-            }
-            for (track, mut e) in audio {
-                let track = (track as isize + da).max(0) as usize;
-                while p.audio_tracks.len() <= track {
-                    let n = p.audio_tracks.len() + 1;
-                    p.add_audio_track(&tr!("Audio {n}", n = n));
-                }
-                e.id = p.new_id();
-                e.start = at + (e.start - origin);
-                e.group = e.group.map(|g| *groups.entry(g).or_insert_with(|| p.new_id()));
-                created.push(e.id);
-                p.audio_tracks[track].add(e);
-            }
+            created = clip.place(p, at, (dv, da));
             if insert {
                 edit::insert_ripple(p, &created, at, mode);
             }
@@ -1093,12 +1196,109 @@ impl App {
         }
         let (min, ripple) = (rate.frame_duration(), self.st.ripple);
         self.st.trim(if start { n_("Trim start to cursor") } else { n_("Trim end to cursor") }, |p| {
-            for id in &ids {
-                if start {
-                    edit::trim_start_ripple(p, *id, t, min, ripple);
-                } else {
-                    edit::trim_end_ripple(p, *id, t, min, false, ripple);
-                }
+            edit::cut_away(p, &ids, t, start, min, ripple);
+        });
+    }
+
+    /// Q / W of Premiere and CapCut: what the clip has before (or after) the cursor goes and the gap
+    /// closes, whether ripple editing is on or not. The selection, otherwise [`App::clip_here`].
+    fn cut_away(&mut self, before: bool) {
+        let rate = self.st.doc.project.settings.frame_rate;
+        let t = snap_to_frame(self.st.cursor, rate);
+        let inside = |id: &Id| edit::span(&self.st.doc.project, *id).is_some_and(|(s, e, _)| s < t && t < e);
+        let mut ids: Vec<Id> = self.st.selection.iter().copied().filter(inside).collect();
+        if ids.is_empty() {
+            ids.extend(self.clip_here().filter(inside));
+        }
+        if ids.is_empty() {
+            self.st.status = tr!("Place the cursor inside a clip").into();
+            return;
+        }
+        let ripple = if self.st.ripple.is_on() { self.st.ripple } else { self.st.ripple_scope };
+        let mut at = None;
+        self.st.trim(if before { n_("Remove what is before the cursor") } else { n_("Remove what is after the cursor") }, |p| {
+            at = edit::cut_away(p, &ids, t, before, rate.frame_duration(), ripple);
+        });
+        // The picture of the cursor is now where the clip begins.
+        if let Some(at) = at.filter(|_| before) {
+            self.st.set_cursor(at);
+        }
+    }
+
+    /// The clip a command is for when none is selected: under the cursor, the one of the selected
+    /// track; otherwise the picture on top, then the first sound.
+    fn clip_here(&self) -> Option<Id> {
+        let p = &self.st.doc.project;
+        let t = snap_to_frame(self.st.cursor, p.settings.frame_rate);
+        // Where two of them overlap, the one that begins last.
+        let video = |i: usize| p.video_tracks.get(i)?.events.iter().rev().find(|e| e.start <= t && t < e.end()).map(|e| e.id);
+        let audio = |i: usize| p.audio_tracks.get(i)?.events.iter().rev().find(|e| e.start <= t && t < e.end()).map(|e| e.id);
+        let chosen = self.st.selected_track.and_then(|(kind, i)| if kind == Kind::Video { video(i) } else { audio(i) });
+        chosen.or_else(|| (0..p.video_tracks.len()).find_map(video)).or_else(|| (0..p.audio_tracks.len()).find_map(audio))
+    }
+
+    /// The events that end after `from`, on a track or on all of them.
+    fn clips_from(&self, from: Option<Time>, track: Option<(Kind, usize)>) -> Vec<Id> {
+        let p = &self.st.doc.project;
+        let video = p.video_tracks.iter().enumerate().flat_map(|(i, t)| t.events.iter().map(move |e| (Kind::Video, i, e.end(), e.id)));
+        let audio = p.audio_tracks.iter().enumerate().flat_map(|(i, t)| t.events.iter().map(move |e| (Kind::Audio, i, e.end(), e.id)));
+        let wanted = |x: &(Kind, usize, Time, Id)| from.is_none_or(|t| x.2 > t) && track.is_none_or(|t| t == (x.0, x.1));
+        video.chain(audio).filter(wanted).map(|x| x.3).collect()
+    }
+
+    /// Selects what is under the cursor and all that follows, on a track (the selected one, or the
+    /// one of the clip chosen) or on all of them.
+    fn select_forward(&mut self, all: bool) {
+        let p = &self.st.doc.project;
+        let clip = || self.st.selection.first().copied().or_else(|| self.clip_here());
+        let track = self.st.selected_track.or_else(|| edit::locate(p, clip()?).map(|l| (l.kind, l.track)));
+        let ids = if all || track.is_some() { self.clips_from(Some(snap_to_frame(self.st.cursor, p.settings.frame_rate)), track.filter(|_| !all)) } else { Vec::new() };
+        if ids.is_empty() {
+            self.st.status = tr!("No clip from the cursor on").into();
+        } else {
+            self.st.trim_edge = None;
+            self.st.selection = ids;
+        }
+    }
+
+    /// The region over the selected events, otherwise over the clip under the cursor.
+    fn region_on_clips(&mut self) {
+        let p = &self.st.doc.project;
+        let spans = |ids: &[Id]| ids.iter().filter_map(|id| edit::span(p, *id)).map(|(s, e, _)| (s, e)).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)));
+        match spans(&self.st.selection).or_else(|| spans(&self.clip_here().into_iter().collect::<Vec<_>>())).filter(|(a, b)| a < b) {
+            Some(region) => {
+                self.st.region = Some(region);
+                self.st.use_region();
+            }
+            None => self.st.status = tr!("No clip under the cursor").into(),
+        }
+    }
+
+    /// The edge nearest to the cursor, among these events or all of them: `(event, start?)`.
+    fn nearest_edge(&self, among: Option<Vec<Id>>) -> Option<(Id, bool)> {
+        let p = &self.st.doc.project;
+        let ids = among.unwrap_or_else(|| self.clips_from(None, None));
+        let edges = ids.into_iter().filter_map(|id| edit::span(p, id).map(|(s, e, _)| [(s, id, true), (e, id, false)])).flatten();
+        edges.min_by_key(|(t, ..)| (self.st.cursor - *t).0.abs()).map(|(_, id, left)| (id, left))
+    }
+
+    /// E of Premiere and Resolve: the edge being trimmed, otherwise the nearest one of the selection
+    /// (or of the clip under the cursor), comes to the cursor.
+    fn edge_to_cursor(&mut self) {
+        let p = &self.st.doc.project;
+        let clips = Some(self.st.selection.clone()).filter(|s| !s.is_empty()).or_else(|| self.clip_here().map(|id| vec![id]));
+        let edge = self.st.trim_edge.filter(|(id, _)| edit::locate(p, *id).is_some()).or_else(|| self.nearest_edge(Some(clips?)));
+        let Some((id, left)) = edge else {
+            self.st.status = tr!("Select an event to trim it with the keyboard").into();
+            return;
+        };
+        let (rate, ripple) = (p.settings.frame_rate, self.st.ripple);
+        let (t, min) = (snap_to_frame(self.st.cursor, rate), rate.frame_duration());
+        self.st.trim(if left { n_("Trim start to cursor") } else { n_("Trim end to cursor") }, |p| {
+            if left {
+                edit::trim_start_ripple(p, id, t, min, ripple);
+            } else {
+                edit::trim_end_ripple(p, id, t, min, false, ripple);
             }
         });
     }
@@ -1148,6 +1348,11 @@ impl App {
             self.st.status = tr!("Select an event to trim it with the keyboard").into();
             return;
         };
+        self.aim_edge(id, left);
+    }
+
+    /// This edge is the one the keyboard trims.
+    fn aim_edge(&mut self, id: Id, left: bool) {
         self.st.trim_edge = Some((id, left));
         self.st.trim_from = Some(self.st.cursor);
         self.st.selection = vec![id];
@@ -1265,52 +1470,14 @@ impl App {
 
     // ---- Help and "Go to" windows -----------------------------------------------------------
 
-    /// F1: all the shortcuts, by section, then the mouse.
-    pub(super) fn help_window(&mut self, ctx: &egui::Context) {
-        if !self.help {
-            return;
+    /// The windows of the shortcuts: that of F1, and the question of the first start.
+    pub(super) fn keys_windows(&mut self, ctx: &egui::Context) {
+        let now = self.updater.prefs().keys.clone().unwrap_or_default();
+        let asked = self.keys.welcome(ctx);
+        let changed = self.keys.show(ctx, &now, super::mouse_help);
+        if let Some(choice) = asked.or(changed) {
+            self.updater.set_keys(choice);
         }
-        let mut open = true;
-        let screen = ctx.viewport_rect();
-        egui::Window::new(tr!("Keyboard and mouse shortcuts"))
-            .title_bar(false)
-            .default_size([860.0, (screen.height() - 140.0).min(720.0)])
-            .pivot(egui::Align2::CENTER_CENTER)
-            .default_pos(screen.center())
-            .show(ctx, |ui| {
-            open = !theme::window_head(ui, icons::HELP, tr!("Keyboard and mouse shortcuts"), true);
-            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            ui.label(tr!("Vegas Pro shortcuts, for everything Rustyveg can do. Numpad: with Num Lock on."));
-            if keys::azerty() {
-                ui.label(theme::note(tr!("AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift.")));
-            }
-            for section in Section::ALL {
-                theme::section(ui, section.title());
-                egui::Grid::new(section.title()).num_columns(2).striped(true).min_col_width(190.0).max_col_width((ui.available_width() - 200.0).max(190.0)).show(ui, |ui| {
-                    let mut seen: Vec<Cmd> = Vec::new();
-                    for &(_, cmd) in BINDINGS {
-                        if cmd.section() != section || seen.contains(&cmd) || matches!(cmd, Cmd::GoToMarker(n) if n != 1) {
-                            continue;
-                        }
-                        seen.push(cmd);
-                        let keys = if matches!(cmd, Cmd::GoToMarker(_)) { tr!("1 … 9, 0 (not the numpad)").to_owned() } else { keys::keys_of(cmd) };
-                        ui.label(egui::RichText::new(keys).color(theme::MARK));
-                        ui.label(cmd.label());
-                        ui.end_row();
-                    }
-                    if section == Section::Playback {
-                        ui.label(egui::RichText::new("J / K / L").color(theme::MARK));
-                        ui.label(tr!("Shuttle: L = forward, J = reverse (each press doubles the speed, up to ×8), K = pause; hold K + J or L = slow motion"));
-                        ui.end_row();
-                    }
-                });
-            }
-            theme::section(ui, tr!("Mouse"));
-            let mouse: Vec<String> = super::MOUSE_HELP.iter().flat_map(|item| item.iter().enumerate().map(|(k, line)| format!("{}{}", if k > 0 { "  " } else { "" }, i18n::tr(line)))).collect();
-            ui.label(mouse.join("\n"));
-            });
-        });
-        self.help = open;
     }
 
     /// Ctrl+G: go to a typed time (timecode or seconds).
@@ -1401,7 +1568,7 @@ impl App {
         self.ram_play = None;
         self.st.status = match self.preview.ram_status() {
             Some(s) => tr!("RAM preview removed: {mb} MB freed", mb = s.bytes >> 20),
-            None => tr!("No RAM preview (Shift+B makes one)").into(),
+            None => tr!("No RAM preview ({key} makes one)", key = keys::said(Cmd::RamPreview)),
         };
         self.preview.clear_ram();
     }
@@ -1409,7 +1576,7 @@ impl App {
     /// State of the RAM preview computation in the status bar.
     fn ram_preview_status(&mut self) {
         if let Some(s) = self.preview.ram_status() {
-            self.st.status = trn!("RAM preview: {ready} / {total} frame in memory ({mb} MB)… Shift+B: stop and play", "RAM preview: {ready} / {total} frames in memory ({mb} MB)… Shift+B: stop and play", s.total, ready = s.ready, total = s.total, mb = s.bytes >> 20);
+            self.st.status = trn!("RAM preview: {ready} / {total} frame in memory ({mb} MB)… {key}: stop and play", "RAM preview: {ready} / {total} frames in memory ({mb} MB)… {key}: stop and play", s.total, ready = s.ready, total = s.total, mb = s.bytes >> 20, key = keys::said(Cmd::RamPreview));
         }
     }
 

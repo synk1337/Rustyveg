@@ -1306,7 +1306,10 @@ impl Dock {
                 ui.close();
             }
         });
-        if ui.button(crate::theme::entry(tr!("Default layout\tAlt+D, D"))).clicked() {
+        if ui.button(crate::theme::entry(&match crate::keys::key_of(Cmd::LayoutChord) {
+            key if key.is_empty() => tr!("Default layout").to_owned(),
+            key => format!("{}\t{key}, D", tr!("Default layout")),
+        })).clicked() {
             self.reset();
             ui.close();
         }
@@ -1660,7 +1663,7 @@ mod tests {
             let _ = ctx.run_ui(raw, |ui| {
                 let ctx = ui.ctx().clone();
                 dock.relay.begin(&ctx);
-                for &(chord, cmd) in crate::keys::BINDINGS.iter().filter(|b| !ctx.egui_wants_keyboard_input() || b.1.global()) {
+                for &(chord, cmd) in crate::keys::bindings().iter().filter(|b| !ctx.egui_wants_keyboard_input() || b.1.global()) {
                     run.extend(vec![cmd; crate::keys::pressed(&ctx, chord, !cmd.keep_event(), cmd.repeats())]);
                 }
                 let mut show = |ui: &mut egui::Ui, tab: Tab| {

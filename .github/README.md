@@ -126,6 +126,8 @@ behind what hides them, and use your own pictures.
 **Editing**
 - Slip, slide, ripple, rolling edits and time stretch, from the mouse or the keyboard. VEGAS Pro
   shortcuts work for everything Rustyveg can do (press <kbd>F1</kbd> for the list).
+- **The keys you already know** *(next version)*: at the first start, choose the shortcuts of VEGAS Pro, Premiere
+  Pro, DaVinci Resolve or CapCut, then change any key you like.
 - A source viewer to choose the best part of a clip before it reaches the timeline.
 - Pan/Crop in the preview, 20 ready-made camera moves and your own, smooth paths, stabilization.
 - **Vertical version**: a 16:9 project becomes 9:16, 4:5 or 1:1, and the frame follows whoever is filmed. Six
@@ -135,7 +137,9 @@ behind what hides them, and use your own pictures.
 - **From and to other editors** *(next version)*: open an XML or EDL edit made in VEGAS Pro, Premiere Pro, DaVinci
   Resolve or Final Cut Pro, or export yours to finish it there. Tracks, cuts, speeds and fades come along, and what
   does not is listed.
-- While you trim, the preview shows the very frame you are cutting on.
+- While you trim, the preview shows the very frame you are cutting on, and the points of the speed and of the
+  Pan/Crop *(next version)* move with the edge.
+- Space goes back to where playback started, or pauses in place *(next version)*: one key switches.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
 - Any panel can leave the editor for a window of its own, and fill another screen.
 - Optical flow for smooth slow motion, and sources up to 1000 frames per second.
@@ -235,7 +239,8 @@ The order can change with what you report. A crash always comes before a new fea
   another while it plays (in the next version)
 - [x] Open the XML and EDL edits of other editors (in the next version)
 - [x] Export XML and EDL edits to other editors (in the next version)
-- [ ] Shortcut profiles for people coming from other editors
+- [x] Shortcuts of VEGAS Pro, Premiere Pro, DaVinci Resolve or CapCut, chosen at the first start, and any key can
+  be changed (in the next version)
 - [ ] Track folders, takes, timeline search, and a project gathered in one folder
 
 #### 0.11 · AI on your own computer

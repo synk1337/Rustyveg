@@ -131,7 +131,7 @@ msgstr "1마디씩"
 msgid "1 beat each"
 msgstr "1박씩"
 
-#: crates/rustyveg-app/src/app/commands.rs
+#: crates/rustyveg-app/src/keys_ui.rs
 msgid "1 … 9, 0 (not the numpad)"
 msgstr "1 … 9, 0 (숫자 키패드 제외)"
 
@@ -219,6 +219,10 @@ msgstr "클립의 Pan/Crop, 효과, 컬러 그레이딩: 오른쪽 위의 아이
 #: crates/rveg-video/src/flare.rs
 msgid "A cloud of energy that boils"
 msgstr "끓어오르는 에너지 구름"
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "A command, or a key"
+msgstr "명령 또는 키"
 
 #: crates/rustyveg-app/src/autosave.rs
 msgid "A copy every"
@@ -389,7 +393,7 @@ msgstr "렌즈 중심 쪽에 가는 광선으로 이루어진 넓은 호"
 msgid "ACCESS GRANTED"
 msgstr "접근 허가"
 
-#: crates/rustyveg-app/src/app/commands.rs
+#: crates/rustyveg-app/src/keys_ui.rs
 msgid "AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift."
 msgstr "AZERTY 키보드: 키는 키보드상의 위치로 인식됩니다. [ = ^, ] = $, \\ = *, ` = ², 숫자는 Shift 없이."
 
@@ -618,8 +622,8 @@ msgid "Adds the element copied: {name}"
 msgstr "복사한 요소를 추가합니다: {name}"
 
 #: crates/rustyveg-app/src/gallery.rs
-msgid "Adds the frame at the cursor, with the clip's grade (Ctrl+Alt+G)"
-msgstr "커서 위치의 프레임을 클립의 그레이딩과 함께 추가합니다 (Ctrl+Alt+G)"
+msgid "Adds the frame at the cursor, with the clip's grade"
+msgstr "커서 위치의 프레임을 클립의 그레이딩과 함께 추가합니다"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Adds the {n} copied effect at the end of this chain"
@@ -663,8 +667,8 @@ msgid "After a change of the clip's media or of its length"
 msgstr "클립의 미디어나 길이를 바꾼 뒤에"
 
 #: crates/rustyveg-app/src/source_viewer.rs
-msgid "After the last clip of the track (E)"
-msgstr "트랙의 마지막 클립 뒤에 (E)"
+msgid "After the last clip of the track"
+msgstr "트랙의 마지막 클립 뒤에"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Airbrush"
@@ -741,14 +745,6 @@ msgstr "추가 보정"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Also select the clips to match (Ctrl+click), then right-click this shot"
 msgstr "매칭할 클립도 선택한 뒤 (Ctrl+클릭) 이 샷을 우클릭하세요"
-
-#: crates/rustyveg-app/src/app/commands.rs
-msgid "Alt+D, then: D or V = default layout · 1 to 5 = ready-made layouts · A = mixing · C = color grading"
-msgstr "Alt+D 다음: D 또는 V = 기본 레이아웃 · 1~5 = 기본 제공 레이아웃 · A = 믹싱 · C = 컬러 그레이딩"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Alt+Enter (or Ctrl+K) to open or close it"
-msgstr "Alt+Enter (또는 Ctrl+K)로 열거나 닫습니다"
 
 #: crates/rustyveg-app/src/cameras_ui.rs
 msgid "Alt+click"
@@ -1029,8 +1025,8 @@ msgid "At the cursor (a keyframe is made there if needed)"
 msgstr "커서 위치에 (필요하면 그곳에 키프레임 생성)"
 
 #: crates/rustyveg-app/src/source_viewer.rs
-msgid "At the project's cursor, pushing what follows (Shift+A)"
-msgstr "프로젝트 커서 위치에 넣고 뒤쪽을 밀어냄 (Shift+A)"
+msgid "At the project's cursor, pushing what follows"
+msgstr "프로젝트 커서 위치에 넣고 뒤쪽을 밀어냄"
 
 #: crates/rustyveg-app/src/ramps.rs
 msgid "At the start of the clip"
@@ -1192,6 +1188,10 @@ msgstr "크로스페이드 가운데에서 다시 컷으로"
 msgid "Back to a cut, in the middle of the transition"
 msgstr "전환 가운데에서 다시 컷으로"
 
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "Back to its keys in {editor}"
+msgstr "{editor}의 원래 키로 되돌리기"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Back to the Normal edit tool"
 msgstr "일반 편집 도구로 돌아가기"
@@ -1203,6 +1203,10 @@ msgstr "기본 설정으로 되돌리기"
 #: crates/rustyveg-app/src/moves_ui.rs
 msgid "Back to the frame the clip had before"
 msgstr "클립의 이전 프레임으로 되돌리기"
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "Back to the keys of {editor}"
+msgstr "{editor} 키로 되돌리기"
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Back to the previous layout"
@@ -1664,6 +1668,10 @@ msgstr "밝기 및 대비"
 msgid "Brightness of an element of the flare"
 msgstr "플레어 요소의 밝기"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Bring the edge being trimmed (or the nearest one of the selection) to the cursor"
+msgstr "트리밍 중인 가장자리(또는 선택 항목에서 가장 가까운 가장자리)를 커서로 가져오기"
+
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Brings the colors of the clip (or the selected clips) closer to this image: lift, gamma and gain wheels and saturation in the Color panel"
 msgstr "클립(또는 선택한 클립)의 색을 이 이미지에 가깝게 맞춥니다: 색상 패널의 리프트, 감마, 게인 휠과 채도"
@@ -1849,8 +1857,8 @@ msgid "Capture the preview to the gallery"
 msgstr "미리 보기를 갤러리에 캡처"
 
 #: crates/rustyveg-app/src/color_ui.rs
-msgid "Captures the preview into the gallery, with this grade (Ctrl+Alt+G): to compare other shots with it and match them"
-msgstr "이 그레이딩과 함께 미리 보기를 갤러리에 캡처합니다 (Ctrl+Alt+G): 다른 샷과 비교하고 매칭할 때 사용"
+msgid "Captures the preview into the gallery, with this grade ({key}): to compare other shots with it and match them"
+msgstr "이 그레이딩과 함께 미리 보기를 갤러리에 캡처합니다 ({key}): 다른 샷과 비교하고 매칭할 때 사용"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Capturing the preview into the gallery…"
@@ -2180,6 +2188,10 @@ msgstr "이 클립의 얼굴이나 물체를 클릭하면 그 위에 십자가 �
 msgid "Click a gray or a white in the preview."
 msgstr "미리 보기에서 회색이나 흰색을 클릭하세요."
 
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "Click a key to change it, + to give one more. Numpad: with Num Lock on."
+msgstr "키를 클릭하면 변경, +를 누르면 하나 더 추가합니다. 숫자 키패드: Num Lock을 켜세요."
+
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Click a keyframe first, or draw a frame around several"
 msgstr "먼저 키프레임을 클릭하거나 여러 개를 틀로 둘러싸세요"
@@ -2255,6 +2267,10 @@ msgstr "클릭하여 접기 또는 펼치기"
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Click to stop"
 msgstr "클릭하면 중지"
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "Click, then type another key"
+msgstr "클릭한 다음 다른 키를 누르세요"
 
 #: crates/rustyveg-app/src/masks.rs
 msgid "Click: a corner · Drag: a curve · First point or Enter: done · Backspace: undo the last point · Esc: cancel"
@@ -2485,8 +2501,8 @@ msgid "Color grade copied"
 msgstr "컬러 그레이딩 복사됨"
 
 #: crates/rustyveg-app/src/timeline.rs
-msgid "Color grade…\tAlt+G"
-msgstr "컬러 그레이딩…\tAlt+G"
+msgid "Color grade…"
+msgstr "컬러 그레이딩…"
 
 #: crates/rustyveg-app/src/keys.rs crates/rveg-engine/src/exchange/describe.rs
 msgid "Color grading (Color panel)"
@@ -2991,8 +3007,8 @@ msgid "Cursor to the previous edge of a selected event"
 msgstr "커서를 선택한 이벤트의 이전 가장자리로"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Cursor: click in the ruler or the timeline; drag the playhead"
-msgstr "커서: 눈금자나 타임라인을 클릭, 재생 헤드를 드래그"
+msgid "Cursor: click in the ruler or the timeline; drag the playhead (over the edge or the fade of a clip, the clip comes first)"
+msgstr "커서: 눈금자나 타임라인을 클릭, 재생 헤드를 드래그 (클립 가장자리나 페이드 위에서는 클립이 우선)"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Curvature"
@@ -3143,12 +3159,12 @@ msgid "Deep whoosh"
 msgstr "묵직한 휙"
 
 #: crates/rustyveg-app/src/dock.rs
-msgid "Default layout\tAlt+D, D"
-msgstr "기본 레이아웃\tAlt+D, D"
+msgid "Default layout"
+msgstr "기본 레이아웃"
 
 #: crates/rustyveg-app/src/library.rs
-msgid "Default transition (T)"
-msgstr "기본 전환 (T)"
+msgid "Default transition"
+msgstr "기본 전환"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Default window layout"
@@ -3189,6 +3205,10 @@ msgstr "모두 삭제"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Delete an element of the flare"
 msgstr "플레어 요소 삭제"
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "Delete and close the gap"
+msgstr "삭제하고 빈 곳 메우기"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Delete cross"
@@ -3259,6 +3279,10 @@ msgstr "나머지 키프레임 삭제"
 msgid "Delete the selection"
 msgstr "선택 항목 삭제"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Delete the selection and close the gap"
+msgstr "선택 항목을 삭제하고 빈 곳 메우기"
+
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Delete the {n} selected keyframe"
 msgid_plural "Delete the {n} selected keyframes"
@@ -3322,8 +3346,8 @@ msgid "Demo project"
 msgstr "데모 프로젝트"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Demo project: Space to play, S to split, Ctrl+Z to undo, F1 for shortcuts"
-msgstr "데모 프로젝트: Space로 재생, S로 분할, Ctrl+Z로 실행 취소, F1로 단축키 보기"
+msgid "Demo project: Space to play, {split} to split, Ctrl+Z to undo, F1 for shortcuts"
+msgstr "데모 프로젝트: Space로 재생, {split}로 분할, Ctrl+Z로 실행 취소, F1로 단축키 보기"
 
 #: crates/rveg-video/src/creative.rs crates/rveg-video/src/particles.rs
 msgid "Density"
@@ -3669,8 +3693,8 @@ msgid "Drag the camera of the player, or its edges, to where it is in the pictur
 msgstr "플레이어 카메라나 그 가장자리를 화면 속 위치로 드래그"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "Drag them together, split them (S), group them (G) or delete them (Delete)."
-msgstr "함께 드래그하거나, 분할(S), 그룹화(G), 삭제(Delete)할 수 있습니다."
+msgid "Drag them together, split them ({split}), group them ({group}) or delete them ({delete})."
+msgstr "함께 드래그하거나, 분할({split}), 그룹화({group}), 삭제({delete})할 수 있습니다."
 
 #: crates/rustyveg-app/src/dock.rs
 msgid "Drag to move elsewhere, even onto another screen · right-click: options"
@@ -3848,7 +3872,7 @@ msgstr "드라이 레벨"
 msgid "Dry run: the verified installer would be launched ({path})."
 msgstr "모의 실행: 확인된 설치 프로그램이 실행될 것입니다 ({path})."
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/timelines_ui.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Duplicate"
 msgstr "복제"
 
@@ -3859,6 +3883,10 @@ msgstr "타임라인 복제"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Duplicate an element of the flare"
 msgstr "플레어 요소 복제"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Duplicate the selection, right after it"
+msgstr "선택 항목을 바로 뒤에 복제"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/own_moves_ui.rs crates/rveg-video/src/animate.rs
 msgid "Duration"
@@ -4125,8 +4153,8 @@ msgid "End credits"
 msgstr "엔딩 크레딧"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "End of project (Ctrl+End)"
-msgstr "프로젝트 끝 (Ctrl+End)"
+msgid "End of project"
+msgstr "프로젝트 끝"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "End of the project"
@@ -4171,6 +4199,10 @@ msgstr "등장 애니메이션"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Envelope point"
 msgstr "엔벨로프 포인트"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Envelope tool"
+msgstr "엔벨로프 도구"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Envelopes"
@@ -4869,6 +4901,14 @@ msgstr "맞춤"
 msgid "Fit to output"
 msgstr "출력에 맞추기"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Five frames back"
+msgstr "5프레임 뒤로"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Five frames forward"
+msgstr "5프레임 앞으로"
+
 #: crates/rveg-engine/src/starters.rs
 msgid "Five moments counted down, each with its number"
 msgstr "카운트다운하는 다섯 순간, 각각 번호와 함께"
@@ -5070,6 +5110,10 @@ msgstr[0] "선택한 클립 {n}개에"
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Forget the beat"
 msgstr "비트 지우기"
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "Forgets the keys you changed in this profile"
+msgstr "이 프로필에서 바꾼 키를 모두 지웁니다"
 
 #: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Format"
@@ -5678,11 +5722,11 @@ msgstr "HDR 피크"
 msgid ""
 "HDR project: on this SDR display, highlights above white are softened in the preview.\n"
 "Scopes and export keep the full image.\n"
-"Setting: project properties (Alt+Enter)."
+"Setting: project properties ({key})."
 msgstr ""
 "HDR 프로젝트: 이 SDR 디스플레이에서는 미리 보기의 흰색보다 밝은 하이라이트가 부드럽게 줄어듭니다.\n"
 "스코프와 내보내기에는 전체 이미지가 유지됩니다.\n"
-"설정: 프로젝트 속성 (Alt+Enter)."
+"설정: 프로젝트 속성 ({key})."
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "HDR: exported as HEVC or ProRes, Rec.2020 in 10-bit. SDR titles and sources have their white at 203 cd/m²; HDR and log sources keep their highlights up to the peak. The preview softens them on this SDR screen; the scopes measure in cd/m²."
@@ -6205,8 +6249,8 @@ msgid "In place of the last ones"
 msgstr "이전 자막 대신"
 
 #: crates/rustyveg-app/src/source_viewer.rs
-msgid "In point: the frame shown is the first one taken (I)"
-msgstr "시작점: 표시된 프레임이 첫 프레임이 됩니다 (I)"
+msgid "In point: the frame shown is the first one taken"
+msgstr "시작점: 표시된 프레임이 첫 프레임이 됩니다"
 
 #: crates/rustyveg-app/src/pitch.rs
 msgid "In semitones: 12 make an octave. The length does not change."
@@ -6409,8 +6453,8 @@ msgid "It joins “My elements”, in “Add element”, for your other flares"
 msgstr "다른 플레어에서 쓸 수 있도록 “요소 추가”의 “내 요소”에 들어갑니다"
 
 #: crates/rustyveg-app/src/timeline.rs
-msgid "It keeps working; V or P (or the track header menu) shows it again"
-msgstr "계속 적용됩니다. V 또는 P(또는 트랙 헤더 메뉴)로 다시 표시합니다"
+msgid "It keeps working; {volume} or {balance} (or the track header menu) shows it again"
+msgstr "계속 적용됩니다. {volume} 또는 {balance}(또는 트랙 헤더 메뉴)로 다시 표시합니다"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "It looks for the lights of the picture by itself, and each one gets its flare. Threshold and “Stands out” say what counts as a light"
@@ -6604,6 +6648,10 @@ msgstr "이 요소 보관…"
 msgid "Keep this part"
 msgstr "이 구간 보관"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Keep what is chosen aside, under the media"
+msgstr "선택한 구간을 미디어 아래에 보관"
+
 #: crates/rveg-audio/src/presets.rs
 msgid "Keeps every peak under a ceiling, with no audible clipping."
 msgstr "모든 피크를 상한 아래로 유지해 클리핑이 들리지 않게 합니다."
@@ -6617,14 +6665,14 @@ msgid "Keeps the part of the picture inside a shape: the tracks beneath show aro
 msgstr "모양 안쪽 영상만 남깁니다: 둘레에는 아래 트랙이 보입니다"
 
 #: crates/rustyveg-app/src/source_viewer.rs
-msgid "Kept under the media, ready to be placed; then choose the next one (M)"
-msgstr "미디어 아래에 보관되어 바로 배치할 수 있습니다. 이어서 다음 구간을 고르세요 (M)"
+msgid "Kept under the media, ready to be placed; then choose the next one"
+msgstr "미디어 아래에 보관되어 바로 배치할 수 있습니다. 이어서 다음 구간을 고르세요"
 
 #: crates/rveg-video/src/keying.rs
 msgid "Key color"
 msgstr "키 색상"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys_ui.rs
 msgid "Keyboard and mouse shortcuts"
 msgstr "키보드 및 마우스 단축키"
 
@@ -6651,6 +6699,10 @@ msgstr "키보드 트리밍: 이벤트 시작 (다시 누르면: 이전 가장�
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Keyboard trimming: start of “{name}”  ·  Numpad 1 / 3: one frame · 4 / 6: one pixel · F3 / F9 · Numpad 7 / 9: other edge · Numpad 5 or Esc: finish"
 msgstr "키보드 트리밍: “{name}”의 시작  ·  숫자 키패드 1 / 3: 1프레임 · 4 / 6: 1픽셀 · F3 / F9 · 숫자 키패드 7 / 9: 반대쪽 가장자리 · 숫자 키패드 5 또는 Esc: 완료"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Keyboard trimming: the edge nearest to the cursor"
+msgstr "키보드 트리밍: 커서에 가장 가까운 가장자리"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Keyboard typing"
@@ -6680,6 +6732,10 @@ msgstr "키프레임 {time} — 드래그하여 이동, 우클릭하여 커브 �
 msgid "Keyframes"
 msgstr "키프레임"
 
+#: crates/rustyveg-app/src/pancrop_ui.rs
+msgid "Keyframes follow the clip's edges"
+msgstr "키프레임이 클립 가장자리를 따라감"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Keyframes of Pan/Crop and effects: select them, Ctrl+C, then Ctrl+V on another clip"
 msgstr "Pan/Crop과 효과의 키프레임: 선택하고 Ctrl+C, 다른 클립에서 Ctrl+V"
@@ -6692,6 +6748,10 @@ msgstr[0] "클립 {n}개에 키프레임을 붙여넣음 (시작부터 같은 �
 #: crates/rveg-video/src/keying.rs
 msgid "Keying"
 msgstr "키잉"
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "Keys as in"
+msgstr "키 배치:"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Keystone"
@@ -6861,6 +6921,10 @@ msgstr "한 박은 한쪽으로, 다음 박은 반대쪽으로 기울임"
 msgid "Leave"
 msgstr "남길 길이"
 
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "Leave it as it is"
+msgstr "그대로 두기"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Leave keyboard trimming (also Esc)"
 msgstr "키보드 트리밍 종료 (Esc도 가능)"
@@ -6890,8 +6954,8 @@ msgid "Length"
 msgstr "길이"
 
 #: crates/rustyveg-app/src/library.rs
-msgid "Length of a transition dropped on a cut or on the free end of a clip, or added with T"
-msgstr "컷 지점이나 클립의 빈 끝에 놓거나 T로 추가한 전환의 길이"
+msgid "Length of a transition dropped on a cut or on the free end of a clip, or added with {key}"
+msgstr "컷 지점이나 클립의 빈 끝에 놓거나 {key}로 추가한 전환의 길이"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Length of the rays"
@@ -7299,8 +7363,8 @@ msgid "Loop playback"
 msgstr "반복 재생"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Loop playback (Q): of the render region, if there is one"
-msgstr "반복 재생 (Q): 렌더링 구간이 있으면 그 구간을 반복"
+msgid "Loop playback ({key}): of the render region, if there is one"
+msgstr "반복 재생 ({key}): 렌더링 구간이 있으면 그 구간을 반복"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Loop playback off"
@@ -7311,8 +7375,8 @@ msgid "Loop playback on"
 msgstr "반복 재생 켬"
 
 #: crates/rustyveg-app/src/source_viewer.rs
-msgid "Loop what is between the in and out points (Q)"
-msgstr "시작점과 종료점 사이를 반복 재생 (Q)"
+msgid "Loop what is between the in and out points"
+msgstr "시작점과 종료점 사이를 반복 재생"
 
 #: crates/rveg-video/src/animate.rs
 msgid "Looping animation"
@@ -7451,8 +7515,8 @@ msgid "Make it steady"
 msgstr "일정하게"
 
 #: crates/rustyveg-app/src/library.rs
-msgid "Make it the default (T)"
-msgstr "기본값으로 설정 (T)"
+msgid "Make it the default"
+msgstr "기본값으로 설정"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Makes a voice higher or lower without changing its length."
@@ -7496,8 +7560,8 @@ msgid "Marker"
 msgstr "마커"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "Markers (M)"
-msgstr "마커 (M)"
+msgid "Markers"
+msgstr "마커"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/masks.rs crates/rveg-video/src/cutout.rs
 msgid "Mask"
@@ -7790,7 +7854,7 @@ msgstr "모션 블러"
 msgid "Motion blur only shows in “Best” quality and in exports."
 msgstr "모션 블러는 “최상” 품질과 내보내기에서만 표시됩니다."
 
-#: crates/rustyveg-app/src/app/commands.rs
+#: crates/rustyveg-app/src/keys_ui.rs
 msgid "Mouse"
 msgstr "마우스"
 
@@ -7825,6 +7889,14 @@ msgstr "아래로 이동 (나중에 적용)"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Move envelope points"
 msgstr "엔벨로프 포인트 이동"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Move five frames left (when trimming: the edge)"
+msgstr "5프레임 왼쪽으로 이동 (트리밍 중: 가장자리)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Move five frames right (when trimming: the edge)"
+msgstr "5프레임 오른쪽으로 이동 (트리밍 중: 가장자리)"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move layer"
@@ -8115,8 +8187,8 @@ msgid "New project, without opening its properties"
 msgstr "새 프로젝트, 속성 열지 않음"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "New project: import media (Ctrl+I, or drag it from File Explorer) · Ctrl+O: open a project · F1: shortcuts"
-msgstr "새 프로젝트: 미디어를 가져오세요 (Ctrl+I 또는 파일 탐색기에서 드래그) · Ctrl+O: 프로젝트 열기 · F1: 단축키"
+msgid "New project: import media ({import}, or drag it from File Explorer) · {open}: open a project · F1: shortcuts"
+msgstr "새 프로젝트: 미디어를 가져오세요 ({import} 또는 파일 탐색기에서 드래그) · {open}: 프로젝트 열기 · F1: 단축키"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "New project: import media or add a generator (left panel)"
@@ -8137,6 +8209,10 @@ msgstr "이 프로젝트에 새 타임라인"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "New timeline, or one that was put away"
 msgstr "새 타임라인 또는 치워 둔 타임라인"
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "New to editing? Keep Vegas Pro. F1 shows all the keys, at any time: it changes them one by one, or takes those of another editor."
+msgstr "편집이 처음이신가요? Vegas Pro를 그대로 두세요. F1을 누르면 언제든지 모든 키를 볼 수 있으며, 하나씩 바꾸거나 다른 프로그램의 키를 쓸 수 있습니다."
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "New track"
@@ -8227,8 +8303,8 @@ msgid "Nitro Basic, or a boosted server"
 msgstr "Nitro Basic 또는 부스트된 서버"
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "No RAM preview (Shift+B makes one)"
-msgstr "RAM 미리 보기 없음 (Shift+B로 만들기)"
+msgid "No RAM preview ({key} makes one)"
+msgstr "RAM 미리 보기 없음 ({key}로 만들기)"
 
 #: crates/rustyveg-app/src/mixer.rs
 msgid "No audio tracks"
@@ -8254,9 +8330,17 @@ msgstr "커서 위치에 클립이 없음: 샘플 이미지"
 msgid "No clip could be placed"
 msgstr "배치할 수 있는 클립이 없었습니다"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No clip from the cursor on"
+msgstr "커서 뒤에 클립이 없습니다"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "No clip shows this object: there is nothing to follow"
 msgstr "이 대상을 보여 주는 클립이 없어 추적할 것이 없습니다"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "No clip under the cursor"
+msgstr "커서 위치에 클립이 없습니다"
 
 #: crates/rustyveg-app/src/cameras_ui.rs
 msgid "No clip with several cameras here: select them in the project's media, then “{menu}” in their menu"
@@ -8311,8 +8395,8 @@ msgid "No hesitation was heard"
 msgstr "머뭇거림이 없습니다"
 
 #: crates/rustyveg-app/src/gallery.rs
-msgid "No images. Capture the preview (Ctrl+Alt+G) or import a reference image: you can then compare your shots with it, match them to it, or reuse its grade."
-msgstr "이미지가 없습니다. 미리 보기를 캡처(Ctrl+Alt+G)하거나 참조 이미지를 가져오세요: 샷을 비교하거나, 매칭하거나, 그레이딩을 재사용할 수 있습니다."
+msgid "No images. Capture the preview ({key}) or import a reference image: you can then compare your shots with it, match them to it, or reuse its grade."
+msgstr "이미지가 없습니다. 미리 보기를 캡처({key})하거나 참조 이미지를 가져오세요: 샷을 비교하거나, 매칭하거나, 그레이딩을 재사용할 수 있습니다."
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "No length of its own: it lasts {n} s once placed"
@@ -8323,8 +8407,8 @@ msgid "No look"
 msgstr "룩 없음"
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "No marker {n} (M to add one)"
-msgstr "마커 {n} 없음 (M으로 추가)"
+msgid "No marker {n} ({key} to add one)"
+msgstr "마커 {n} 없음 ({key}으로 추가)"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "No music"
@@ -8737,8 +8821,8 @@ msgid "On the picture, or alone on black"
 msgstr "화면 위에, 또는 검은 배경에 단독으로"
 
 #: crates/rustyveg-app/src/source_viewer.rs
-msgid "On the timeline, at the project's cursor, which then goes to its end (A)"
-msgstr "타임라인의 프로젝트 커서 위치에 놓고, 커서는 그 끝으로 이동합니다 (A)"
+msgid "On the timeline, at the project's cursor, which then goes to its end"
+msgstr "타임라인의 프로젝트 커서 위치에 놓고, 커서는 그 끝으로 이동합니다"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "On the timeline: double-click the green line to add a point, drag a point to adjust it, right-click a point for its curve."
@@ -8808,6 +8892,10 @@ msgstr "한 구간은 빠르게, 다음 구간은 슬로 모션"
 msgid "One more correction over the whole frame"
 msgstr "전체 화면에 보정을 하나 더 추가"
 
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "One more key for it"
+msgstr "키 하나 더 추가"
+
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One octave higher"
 msgstr "한 옥타브 높게"
@@ -8823,6 +8911,14 @@ msgstr "녹화의 소리 중 하나"
 #: crates/rveg-video/src/flare.rs
 msgid "One reflection of the iris, placed where you want on the axis"
 msgstr "조리개 반사 하나, 축의 원하는 곳에 배치"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "One second back"
+msgstr "1초 뒤로"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "One second forward"
+msgstr "1초 앞으로"
 
 #: crates/rustyveg-app/src/pitch.rs
 msgid "One semitone higher"
@@ -9075,8 +9171,8 @@ msgid "Out of focus"
 msgstr "초점 흐림"
 
 #: crates/rustyveg-app/src/source_viewer.rs
-msgid "Out point: the frame shown is the last one taken (O)"
-msgstr "종료점: 표시된 프레임이 마지막 프레임이 됩니다 (O)"
+msgid "Out point: the frame shown is the last one taken"
+msgstr "종료점: 표시된 프레임이 마지막 프레임이 됩니다"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Out-of-focus discs scattered in the picture"
@@ -9377,6 +9473,14 @@ msgstr "패치 소스"
 msgid "Pattern"
 msgstr "패턴"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Pause in place ({key}): Space stops playback where it is, then goes on from there. Off: Space goes back to where playback started, as Esc always does."
+msgstr "제자리 일시 정지 ({key}): 스페이스바가 재생을 그 자리에서 멈추고, 다시 누르면 거기서 이어집니다. 끄면 스페이스바는 재생을 시작한 지점으로 돌아갑니다. Esc는 항상 그렇게 합니다."
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Pause in place: Space stops where playback is, or goes back to where it started"
+msgstr "제자리 일시 정지: 스페이스바가 재생 위치에서 멈추거나 시작한 지점으로 돌아감"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Pause in the middle"
 msgstr "중간에 멈춤"
@@ -9542,6 +9646,10 @@ msgid "Place on the timeline"
 msgstr "타임라인에 배치"
 
 #: crates/rustyveg-app/src/app/commands.rs
+msgid "Place the cursor inside a clip"
+msgstr "클립 안에 커서를 놓으세요"
+
+#: crates/rustyveg-app/src/app/commands.rs
 msgid "Place the cursor inside a selected event"
 msgstr "선택한 이벤트 안에 커서를 놓으세요"
 
@@ -9590,8 +9698,8 @@ msgid "Play / pause (the cursor stays)"
 msgstr "재생 / 일시 정지 (커서 유지)"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Play / stop (Space)"
-msgstr "재생 / 정지 (Space)"
+msgid "Play / stop"
+msgstr "재생 / 정지"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Play / stop (back to the start point)"
@@ -9890,8 +9998,8 @@ msgid "Project set to {width}×{height} at {fps} fps, like “{name}”"
 msgstr "프로젝트를 “{name}”처럼 {width}×{height}, {fps} fps로 설정했습니다"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Project settings kept (Ctrl+K to change them)"
-msgstr "프로젝트 설정 유지 (Ctrl+K로 변경)"
+msgid "Project settings kept ({key} to change them)"
+msgstr "프로젝트 설정 유지 ({key}로 변경)"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Projects and media"
@@ -10078,12 +10186,12 @@ msgid "RAM preview"
 msgstr "RAM 미리 보기"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly. It stays, in green above the ruler, until you remove it (Ctrl+Shift+B)"
-msgstr "RAM 미리 보기 (Shift+B): 구간(없으면 커서부터 10초)을 메모리에서 계산한 뒤 끊김 없이 재생합니다. 제거할 때까지 (Ctrl+Shift+B) 눈금자 위에 녹색으로 남아 있습니다"
-
-#: crates/rustyveg-app/src/app.rs
 msgid "RAM preview (region, or 10 s from the cursor)"
 msgstr "RAM 미리 보기 (구간, 또는 커서부터 10초)"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "RAM preview ({ram}): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly. It stays, in green above the ruler, until you remove it ({unram})"
+msgstr "RAM 미리 보기 ({ram}): 구간(없으면 커서부터 10초)을 메모리에서 계산한 뒤 끊김 없이 재생합니다. 제거할 때까지 ({unram}) 눈금자 위에 녹색으로 남아 있습니다"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM preview memory"
@@ -10111,9 +10219,9 @@ msgid "RAM preview: the project is empty"
 msgstr "RAM 미리 보기: 프로젝트가 비어 있습니다"
 
 #: crates/rustyveg-app/src/app/commands.rs
-msgid "RAM preview: {ready} / {total} frame in memory ({mb} MB)… Shift+B: stop and play"
-msgid_plural "RAM preview: {ready} / {total} frames in memory ({mb} MB)… Shift+B: stop and play"
-msgstr[0] "RAM 미리 보기: 메모리에 {ready} / {total}프레임 ({mb} MB)… Shift+B: 중지 후 재생"
+msgid "RAM preview: {ready} / {total} frame in memory ({mb} MB)… {key}: stop and play"
+msgid_plural "RAM preview: {ready} / {total} frames in memory ({mb} MB)… {key}: stop and play"
+msgstr[0] "RAM 미리 보기: 메모리에 {ready} / {total}프레임 ({mb} MB)… {key}: 중지 후 재생"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "RAM preview: {ready} of {total} frame in memory, {mb} MB"
@@ -10410,6 +10518,10 @@ msgid "Region over the previous selected event"
 msgstr "이전 선택 이벤트에 구간 설정"
 
 #: crates/rustyveg-app/src/keys.rs
+msgid "Region over the selected events (or the clip under the cursor)"
+msgstr "선택한 이벤트(또는 커서 위치의 클립)에 구간 설정"
+
+#: crates/rustyveg-app/src/keys.rs
 msgid "Region start at the cursor"
 msgstr "커서 위치를 구간 시작으로"
 
@@ -10569,6 +10681,10 @@ msgstr "움직임 제거"
 msgid "Remove the pan envelope"
 msgstr "팬 엔벨로프 제거"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Remove the region"
+msgstr "구간 제거"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Remove the silences"
 msgstr "무음 제거"
@@ -10608,6 +10724,22 @@ msgstr "속도 엔벨로프 제거"
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline/volume.rs
 msgid "Remove volume envelope"
 msgstr "볼륨 엔벨로프 제거"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Remove what is after the cursor"
+msgstr "커서 뒤의 내용 제거"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Remove what is after the cursor in the clip, and close the gap"
+msgstr "클립에서 커서 뒤의 내용을 제거하고 빈 곳 메우기"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "Remove what is before the cursor"
+msgstr "커서 앞의 내용 제거"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Remove what is before the cursor in the clip, and close the gap"
+msgstr "클립에서 커서 앞의 내용을 제거하고 빈 곳 메우기"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Remove white"
@@ -10692,8 +10824,8 @@ msgid "Render region on selection"
 msgstr "선택 항목에 렌더링 구간 설정"
 
 #: crates/rustyveg-app/src/timeline.rs
-msgid "Render region on the clip: {start} → {end} ({length})  ·  Space: play it  ·  Shift+B: RAM preview"
-msgstr "클립에 렌더링 구간 설정: {start} → {end} ({length})  ·  Space: 재생  ·  Shift+B: RAM 미리 보기"
+msgid "Render region on the clip: {start} → {end} ({length})  ·  Space: play it  ·  {key}: RAM preview"
+msgstr "클립에 렌더링 구간 설정: {start} → {end} ({length})  ·  Space: 재생  ·  {key}: RAM 미리 보기"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Render region removed"
@@ -10929,11 +11061,11 @@ msgstr "리플 편집"
 
 #: crates/rustyveg-app/src/app.rs
 msgid ""
-"Ripple editing (Ctrl+L): {mode}\n"
+"Ripple editing ({key}): {mode}\n"
 "Deleting closes the gap, trimming or moving pulls what follows, dropping media inserts it.\n"
 "Right-click: scope"
 msgstr ""
-"리플 편집 (Ctrl+L): {mode}\n"
+"리플 편집 ({key}): {mode}\n"
 "삭제하면 빈 곳이 메워지고, 트리밍하거나 이동하면 뒤의 내용이 따라오며, 미디어를 놓으면 삽입됩니다.\n"
 "우클릭: 적용 범위"
 
@@ -10942,8 +11074,8 @@ msgid "Ripple editing off"
 msgstr "리플 편집 끔"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Ripple editing: {mode}  ·  deleting closes the gap, trimming or moving pulls what follows, dropping media inserts it (Ctrl+L)"
-msgstr "리플 편집: {mode}  ·  삭제하면 빈 곳이 메워지고, 트리밍하거나 이동하면 뒤의 내용이 따라오며, 미디어를 놓으면 삽입됩니다 (Ctrl+L)"
+msgid "Ripple editing: {mode}  ·  deleting closes the gap, trimming or moving pulls what follows, dropping media inserts it"
+msgstr "리플 편집: {mode}  ·  삭제하면 빈 곳이 메워지고, 트리밍하거나 이동하면 뒤의 내용이 따라오며, 미디어를 놓으면 삽입됩니다"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Ripple move"
@@ -11089,6 +11221,10 @@ msgstr "Rustyveg 템플릿"
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg update"
 msgstr "Rustyveg 업데이트"
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "Rustyveg will use the same keyboard shortcuts."
+msgstr "Rustyveg가 같은 키보드 단축키를 사용합니다."
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Rustyveg {version} available"
@@ -11418,6 +11554,14 @@ msgstr "이벤트 선택"
 msgid "Select events: their playback rate changes with their length"
 msgstr "이벤트를 선택하세요: 길이에 따라 재생 속도가 바뀝니다"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Select everything from the cursor on, on all tracks"
+msgstr "커서부터 모두 선택 (모든 트랙)"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Select everything from the cursor on, on the selected track"
+msgstr "커서부터 모두 선택 (선택한 트랙)"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Select its picture"
 msgstr "화면 선택"
@@ -11429,6 +11573,10 @@ msgstr "선택 해제"
 #: crates/rustyveg-app/src/keys_clip.rs
 msgid "Select the clip these keyframes go to"
 msgstr "이 키프레임을 붙여넣을 클립을 선택하세요"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Select the clip under the cursor"
+msgstr "커서 위치의 클립 선택"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "Select the clips to match (or put the cursor on a clip)."
@@ -11501,6 +11649,10 @@ msgstr "선택한 트랙: 팬 오른쪽"
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Selection extended to this shade."
 msgstr "선택 영역을 이 색조까지 확장했습니다."
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Selection tool: a rectangle across the tracks"
+msgstr "선택 도구: 트랙을 가로지르는 사각형"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Selection: click; Ctrl + click = add / remove; Shift + click = range (the tracks and times in between)"
@@ -11774,6 +11926,10 @@ msgstr "작아지며 등장"
 msgid "Shuffle"
 msgstr "셔플"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Shuffle tool: the clips change order, with no gap"
+msgstr "셔플 도구: 빈 곳 없이 클립의 순서를 바꿈"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Shuffle: goes in at {time}"
 msgstr "셔플: {time}에 삽입"
@@ -11786,7 +11942,7 @@ msgstr "셔틀 (J / K / L)"
 msgid "Shuttle {direction} {speed}{muted}  ·  L: forward / faster · J: reverse · K: pause · hold K + J or L: slow motion"
 msgstr "셔틀 {direction} {speed}{muted}  ·  L: 앞으로 / 더 빠르게 · J: 뒤로 · K: 일시 정지 · K + J 또는 L 누르고 있기: 슬로 모션"
 
-#: crates/rustyveg-app/src/app/commands.rs
+#: crates/rustyveg-app/src/keys_ui.rs
 msgid "Shuttle: L = forward, J = reverse (each press doubles the speed, up to ×8), K = pause; hold K + J or L = slow motion"
 msgstr "셔틀: L = 앞으로, J = 뒤로 (누를 때마다 속도 2배, 최대 ×8), K = 일시 정지, K + J 또는 L 누르고 있기 = 슬로 모션"
 
@@ -11910,6 +12066,10 @@ msgstr "왼쪽으로 밀려 나가기"
 msgid "Slide out to the right"
 msgstr "오른쪽으로 밀려 나가기"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Slide tool: the clip slides between its neighbors; a cut moves (rolling edit)"
+msgstr "슬라이드 도구: 클립이 이웃 사이에서 움직이고 컷도 함께 이동"
+
 #: crates/rveg-audio/src/sounds.rs
 msgid "Slide whistle down"
 msgstr "슬라이드 휘슬 아래로"
@@ -11925,6 +12085,10 @@ msgstr "슬라이드 {time}"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Slip"
 msgstr "슬립"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Slip tool: the media moves under the clip"
+msgstr "슬립 도구: 클립은 그대로 두고 미디어만 이동"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Slip trim"
@@ -12047,7 +12211,7 @@ msgstr "부드러움"
 msgid "Smudges"
 msgstr "얼룩"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_ui.rs
 msgid "Snapping"
 msgstr "스냅"
 
@@ -12271,6 +12435,10 @@ msgstr "“{name}”의 소스: 가릴 부분과 비슷한 곳으로 드래그�
 msgid "Source rendering"
 msgstr "소스 렌더링"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Source viewer"
+msgstr "소스 뷰어"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "Sources | clip settings"
 msgstr "소스 | 클립 설정"
@@ -12283,9 +12451,17 @@ msgstr "공간"
 msgid "Space at most"
 msgstr "최대 공간"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Space goes back to where playback started"
+msgstr "스페이스바가 재생을 시작한 지점으로 돌아갑니다"
+
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Space opera"
 msgstr "스페이스 오페라"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Space pauses where playback is, then goes on from there"
+msgstr "스페이스바가 재생 위치에서 일시 정지하고, 다시 누르면 거기서 이어집니다"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Sparkle"
@@ -12392,6 +12568,10 @@ msgstr "회전하는 휙"
 msgid "Split"
 msgstr "분할"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Split all tracks at the cursor"
+msgstr "커서 위치에서 모든 트랙 분할"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Split at cursor"
 msgstr "커서 위치에서 분할"
@@ -12400,7 +12580,7 @@ msgstr "커서 위치에서 분할"
 msgid "Split at cursor\tS"
 msgstr "커서 위치에서 분할\tS"
 
-#: crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_ui.rs
 msgid "Split at the cursor"
 msgstr "커서 위치에서 분할"
 
@@ -12415,6 +12595,10 @@ msgstr "분할 화면"
 #: crates/rveg-video/src/fx.rs
 msgid "Split screen, stacked"
 msgstr "분할 화면, 위아래"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Split tool: a click cuts at the mouse"
+msgstr "분할 도구: 클릭하면 마우스 위치에서 자름"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Split trim"
@@ -12512,13 +12696,13 @@ msgstr "시작 X"
 msgid "Start Y"
 msgstr "시작 Y"
 
-#: crates/rustyveg-app/src/exchange_ui.rs
+#: crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/keys_ui.rs
 msgid "Start editing"
 msgstr "편집 시작"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Start of project (Ctrl+Home or W)"
-msgstr "프로젝트 시작 (Ctrl+Home 또는 W)"
+msgid "Start of project"
+msgstr "프로젝트 시작"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Start of the project"
@@ -12872,10 +13056,6 @@ msgstr "신스 라이저"
 msgid "Synthwave floor"
 msgstr "신스웨이브 바닥"
 
-#: crates/rustyveg-app/src/library.rs
-msgid "T adds “{name}”"
-msgstr "T로 “{name}” 추가"
-
 #: crates/rustyveg-cli/src/main.rs
 msgid "TIMELINE TIME (S)"
 msgstr "TIMELINE TIME (S)"
@@ -12924,6 +13104,10 @@ msgstr "선택 항목을 그룹에서 빼기"
 msgid "Take the whole media again"
 msgstr "다시 미디어 전체 사용"
 
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "Take this key away from it"
+msgstr "이 키 빼기"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Takes out all the rest of the voice"
 msgstr "나머지 목소리를 모두 없앱니다"
@@ -12969,8 +13153,8 @@ msgid "Templates"
 msgstr "템플릿"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Templates (Alt+M): a montage whose clips are replaced; its cuts, speed, effects and music stay. Drop a clip on an empty place"
-msgstr "템플릿(Alt+M): 클립을 바꿔도 컷, 속도, 효과, 음악은 그대로인 편집본. 타임라인의 빈자리에"
+msgid "Templates ({templates}): a montage whose clips are replaced; its cuts, speed, effects and music stay. Drop a clip on an empty place"
+msgstr "템플릿({templates}): 클립을 바꿔도 컷, 속도, 효과, 음악은 그대로인 편집본. 타임라인의 빈자리에"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Templates: a montage whose clips are replaced"
@@ -13268,6 +13452,10 @@ msgstr "설정의 키 버튼을 누르면 애니메이션이 적용되고, 키�
 msgid "The keyframes of a mask stay with it: copy those of the settings"
 msgstr "마스크의 키프레임은 복사할 수 없습니다. 설정의 키프레임을 복사하세요"
 
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "The keys are those of {editor} again."
+msgstr "키가 다시 {editor}의 키로 바뀌었습니다."
+
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "The kills of the player, seen in the list of Counter-Strike: a moment for each series"
 msgstr "Counter-Strike 킬 로그에 표시된 플레이어의 킬: 연속 킬마다 한 순간"
@@ -13504,6 +13692,10 @@ msgstr "프로젝트의 녹화를 듣고 찾습니다: 킬, 총성, 고함, 웃�
 msgid "The result beside them"
 msgstr "옆에 결과 표시"
 
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "The same in every profile"
+msgstr "모든 프로필에서 동일"
+
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The same keyframes, at the same times from the start of the clip"
 msgstr "클립 시작부터 같은 시점에 같은 키프레임을 넣습니다"
@@ -13528,9 +13720,17 @@ msgstr "첫 박부터 마지막 박까지 같은 템포"
 msgid "The same thing in another language"
 msgstr "같은 내용의 다른 언어"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "The same, after the last clip of the track"
+msgstr "같은 구간을 트랙의 마지막 클립 뒤에"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The same, but two people too far apart are shown one above the other"
 msgstr "같지만, 너무 떨어진 두 사람은 위아래로 나누어 보여 줍니다"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "The same, inserted: what follows makes room"
+msgstr "같은 구간을 삽입: 뒤의 내용이 자리를 비켜 줌"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "The second cross goes on the same clip as the first one"
@@ -13894,8 +14094,8 @@ msgid "This video has no linked audio: pan is set on an audio track"
 msgstr "이 비디오에는 연결된 오디오가 없습니다: 팬은 오디오 트랙에서 설정합니다"
 
 #: crates/rustyveg-app/src/timeline.rs
-msgid "This video has no linked audio: pan is set on an audio track (select it, then press P)"
-msgstr "이 비디오에는 연결된 오디오가 없습니다: 팬은 오디오 트랙에서 설정합니다 (트랙을 선택한 뒤 P)"
+msgid "This video has no linked audio: pan is set on an audio track (select it, then press {key})"
+msgstr "이 비디오에는 연결된 오디오가 없습니다: 팬은 오디오 트랙에서 설정합니다 (트랙을 선택한 뒤 {key})"
 
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Those that are checked, one after another, after the last clip"
@@ -14000,6 +14200,10 @@ msgstr "시간"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Time range, all tracks"
 msgstr "시간 범위, 모든 트랙"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Time stretch tool: an edge changes the speed"
+msgstr "시간 늘이기 도구: 가장자리로 속도 변경"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Time-lapse finish"
@@ -14206,8 +14410,8 @@ msgid "Track FX (opens the Effects panel)"
 msgstr "트랙 효과 (효과 패널 열기)"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "Track envelopes (V, P or right-click the header): drag the line = raise / lower; double-click = point;"
-msgstr "트랙 엔벨로프 (V, P 또는 헤더 우클릭): 선 드래그 = 올리기 / 내리기, 더블클릭 = 포인트,"
+msgid "Track envelopes ({volume}, {balance} or right-click the header): drag the line = raise / lower; double-click = point;"
+msgstr "트랙 엔벨로프 ({volume}, {balance} 또는 헤더 우클릭): 선 드래그 = 올리기 / 내리기, 더블클릭 = 포인트,"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Track height restored"
@@ -14446,6 +14650,10 @@ msgstr "1~1000 fps 사이의 프레임 속도를 입력하고 (29.97 · 144 · 1
 msgid "Type a percentage, for example 250"
 msgstr "백분율을 입력하세요 (예: 250)"
 
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "Type the new key…"
+msgstr "새 키를 누르세요…"
+
 #: crates/rustyveg-app/src/fx_library.rs crates/rustyveg-app/src/spots_ui.rs
 msgid "Type title text"
 msgstr "제목 텍스트 입력"
@@ -14478,7 +14686,7 @@ msgstr "수중"
 msgid "Underwater wobble"
 msgstr "물속 일렁임"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/keys_ui.rs
 msgid "Undo"
 msgstr "실행 취소"
 
@@ -14606,13 +14814,13 @@ msgstr "플레어 변형"
 msgid "Vectorscope"
 msgstr "벡터스코프"
 
-#: crates/rustyveg-app/src/app/commands.rs
-msgid "Vegas Pro shortcuts, for everything Rustyveg can do. Numpad: with Num Lock on."
-msgstr "Rustyveg가 할 수 있는 모든 기능에 Vegas Pro 단축키를 사용합니다. 숫자 키패드: Num Lock을 켠 상태에서."
-
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Velocity"
 msgstr "속도"
+
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/inspector.rs
+msgid "Velocity and Pan/Crop points follow the clip's edges"
+msgstr "속도와 Pan/Crop 포인트가 클립 가장자리를 따라감"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Velocity curve"
@@ -14625,10 +14833,6 @@ msgstr "속도 엔벨로프"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Velocity point"
 msgstr "속도 포인트"
-
-#: crates/rustyveg-app/src/inspector.rs
-msgid "Velocity points follow the clip's edges"
-msgstr "속도 포인트가 클립 가장자리를 따라감"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Velocity {value}%  ·  {time}  ·  source {source}"
@@ -14767,8 +14971,8 @@ msgid "Video {width}×{height} at {fps} fps"
 msgstr "비디오 {width}×{height}, {fps} fps"
 
 #: crates/rustyveg-app/src/media_ui.rs
-msgid "Videos, images, sounds (Ctrl+I); you can also drop files and folders on the window"
-msgstr "동영상, 이미지, 소리 (Ctrl+I). 파일과 폴더를 창에 끌어다 놓아도 됩니다"
+msgid "Videos, images, sounds ({key}); you can also drop files and folders on the window"
+msgstr "동영상, 이미지, 소리 ({key}). 파일과 폴더를 창에 끌어다 놓아도 됩니다"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "View"
@@ -14935,8 +15139,8 @@ msgid "Waveform"
 msgstr "파형"
 
 #: crates/rustyveg-app/src/color_ui.rs
-msgid "Waveform, parade, vectorscope, histogram (Ctrl+Shift+O)"
-msgstr "파형, 퍼레이드, 벡터스코프, 히스토그램 (Ctrl+Shift+O)"
+msgid "Waveform, parade, vectorscope, histogram"
+msgstr "파형, 퍼레이드, 벡터스코프, 히스토그램"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Waveforms"
@@ -14989,6 +15193,10 @@ msgstr "이 요소로 할 수 있는 일"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "What is attached to it stays where it is now"
 msgstr "연결된 것은 지금 위치에 그대로 남습니다"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "What is chosen in the media, on the timeline at the cursor"
+msgstr "미디어에서 선택한 구간을 타임라인의 커서 위치에"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "What is heard when the clip is slowed down, sped up, stopped or reversed"
@@ -15055,8 +15263,8 @@ msgid "Wheels"
 msgstr "휠"
 
 #: crates/rustyveg-app/src/inspector.rs
-msgid "When a clip is trimmed, its speed points move with the edge and keep their spacing. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."
-msgstr "클립을 트리밍하면 속도 포인트가 가장자리와 함께 이동하고 간격을 유지합니다. 끄면 포인트는 같은 화면에 그대로 있고, 클립 밖으로 나간 포인트는 숨겨집니다. 비트에 맞춘 곡선은 비트에 그대로 맞습니다."
+msgid "When a clip is trimmed, the points of its speed and of its Pan/Crop move with the edge and keep their spacing. Otherwise, they stay on the same pictures, and those outside the clip are hidden. What is laid on the beat stays on the beat."
+msgstr "클립을 트리밍하면 속도와 Pan/Crop 포인트가 가장자리와 함께 이동하고 간격을 유지합니다. 끄면 포인트는 같은 화면에 그대로 있고, 클립 밖으로 나간 포인트는 숨겨집니다. 비트에 맞춘 것은 비트에 그대로 맞습니다."
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "When it is reached, the proxies unused for the longest are deleted"
@@ -15094,6 +15302,10 @@ msgstr "축에서의 위치: 0%는 빛, 100%는 렌즈 중심, 200%는 반대쪽
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Where the flare is"
 msgstr "플레어 위치"
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "Which editor do you know?"
+msgstr "어떤 편집 프로그램을 알고 계신가요?"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Which flare crosses the picture: one of the library, or one of yours (Open Flare panel, “Save this flare”)"
@@ -15230,6 +15442,10 @@ msgstr "와이프 등장"
 #: crates/rveg-video/src/fx.rs
 msgid "Wipe out"
 msgstr "와이프 퇴장"
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "With Ctrl, Alt or Shift held if you want. Esc: leave it as it is"
+msgstr "원하면 Ctrl, Alt, Shift를 누른 채로. Esc: 그대로 두기"
 
 #: crates/rustyveg-app/src/inspector.rs
 msgid "With audio"
@@ -15378,6 +15594,10 @@ msgstr "클립 전체가 보이도록 확대/축소"
 #: crates/rustyveg-app/src/keys_view.rs
 msgid "Zoom to see the whole project"
 msgstr "프로젝트 전체가 보이도록 확대/축소"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Zoom tool"
+msgstr "확대/축소 도구"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Zooms in just enough that the frame stays full; otherwise the edges show, transparent"
@@ -15731,6 +15951,10 @@ msgstr "그래픽 카드 없음 ({error})"
 msgid "no image in this file"
 msgstr "이 파일에 이미지가 없습니다"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "no key"
+msgstr "키 없음"
+
 #: crates/rustyveg-app/src/playback.rs
 msgid "no output device"
 msgstr "출력 장치 없음"
@@ -15873,8 +16097,8 @@ msgid "smaller files, 4K and HDR"
 msgstr "더 작은 파일, 4K와 HDR"
 
 #: crates/rustyveg-app/src/app.rs
-msgid "source viewer: I and O choose what is taken, M keeps that part aside, A places it at the cursor (Shift+A inserts it, E adds it at the end), Shift+Space plays it, Esc goes back to the project"
-msgstr "소스 뷰어: I와 O로 사용할 구간을 정하고, M으로 그 구간을 보관하고, A로 커서 위치에 배치합니다 (Shift+A 삽입, E 끝에 추가). Shift+스페이스바로 재생, Esc로 프로젝트로 돌아갑니다"
+msgid "source viewer: {in} and {out} choose what is taken, {keep} keeps that part aside, {place} places it at the cursor ({insert} inserts it, {end} adds it at the end), Shift+Space plays it, Esc goes back to the project"
+msgstr "소스 뷰어: {in}와 {out}로 사용할 구간을 정하고, {keep}으로 그 구간을 보관하고, {place}로 커서 위치에 배치합니다 ({insert} 삽입, {end} 끝에 추가). Shift+스페이스바로 재생, Esc로 프로젝트로 돌아갑니다"
 
 #: crates/rustyveg-app/src/pitch.rs crates/rveg-audio/src/sounds.rs
 msgid "st"
@@ -15967,8 +16191,8 @@ msgid "their ghost shows the space they will take (video, audio, length), on the
 msgstr "반투명 미리 보기로 차지할 공간(비디오, 오디오, 길이)이 대상 트랙이나 새 트랙에 표시됩니다."
 
 #: crates/rustyveg-app/src/keys.rs
-msgid "then D or V: default layout; 1 to 4: ready-made layouts"
-msgstr "이어서 D 또는 V: 기본 레이아웃, 1~4: 기본 제공 레이아웃"
+msgid "then D or V: default layout; 1 to 5: ready-made layouts"
+msgstr "이어서 D 또는 V: 기본 레이아웃, 1~5: 기본 제공 레이아웃"
 
 #: crates/rveg-engine/src/exchange/write.rs
 msgid "there is no clip to export"
@@ -16156,10 +16380,6 @@ msgstr "{at}: 미디어 {media}을(를) 찾을 수 없음"
 msgid "{at}: zero or negative length"
 msgstr "{at}: 길이가 0이거나 음수임"
 
-#: crates/rustyveg-app/src/keys.rs
-msgid "{a} or {b}"
-msgstr "{a} 또는 {b}"
-
 #: crates/rveg-video/src/color.rs
 msgid "{count} values instead of {expected}"
 msgstr "값이 {expected}개가 아니라 {count}개임"
@@ -16241,6 +16461,30 @@ msgstr "{input}% → ×{gain}"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{kbps} kb/s"
 msgstr "{kbps} kb/s"
+
+#: crates/rustyveg-app/src/library.rs
+msgid "{key} adds “{name}”"
+msgstr "{key}로 “{name}” 추가"
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "{key} does the same in every profile: it stays as it is."
+msgstr "{key} 키는 모든 프로필에서 같은 동작을 하므로 바꿀 수 없습니다."
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "{key} is now for “{new}”."
+msgstr "이제 {key} 키는 “{new}”에 쓰입니다."
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "{key} is now for “{new}”. “{old}” no longer has it."
+msgstr "이제 {key} 키는 “{new}”에 쓰입니다. “{old}”에서는 빠졌습니다."
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "{key} to open or close it"
+msgstr "{key}로 열거나 닫습니다"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "{key}, then: D or V = default layout · 1 to 5 = ready-made layouts · A = mixing · C = color grading"
+msgstr "{key} 다음: D 또는 V = 기본 레이아웃 · 1~5 = 기본 제공 레이아웃 · A = 믹싱 · C = 컬러 그레이딩"
 
 #: crates/rustyveg-app/src/gallery.rs
 msgid "{label}: {n} clip ({failed} without image), difference {before} → {after}."
@@ -16864,6 +17108,14 @@ msgstr "“data” 청크가 없습니다"
 msgid "“fmt” chunk missing"
 msgstr "“fmt” 청크가 없습니다"
 
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "“{command}” has its first keys again."
+msgstr "“{command}”의 키가 처음 상태로 돌아왔습니다."
+
+#: crates/rustyveg-app/src/keys_ui.rs
+msgid "“{command}” no longer has {key}."
+msgstr "“{command}”에서 {key} 키가 빠졌습니다."
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "“{layout}” layout (Window menu → Layouts to go back to the previous one)"
 msgstr "“{layout}” 레이아웃 (이전 레이아웃으로 돌아가려면 창 메뉴 → 레이아웃)"
@@ -17021,8 +17273,8 @@ msgid "“{name}” is still being opened: it can be placed in a moment"
 msgstr "“{name}”을(를) 아직 여는 중입니다: 잠시 후 배치할 수 있습니다"
 
 #: crates/rustyveg-app/src/library.rs
-msgid "“{name}” is the default transition: T adds it"
-msgstr "“{name}”이(가) 기본 전환입니다: T로 추가됩니다"
+msgid "“{name}” is the default transition: {key} adds it"
+msgstr "“{name}”이(가) 기본 전환입니다: {key}로 추가됩니다"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "“{name}” is the music of the montage"

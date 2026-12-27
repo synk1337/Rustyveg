@@ -16,6 +16,7 @@ use rveg_engine::edit::{self, Kind};
 use rveg_engine::{MediaSource, Project};
 use rveg_video::color::{self, ColorSpace, CurveKind, Grade, LutRef, LutStage, Rendering, Wheel};
 
+use crate::keys::{self, Cmd};
 use crate::app::{FxTarget, State};
 use crate::inspector::{half_frame, set_at};
 use crate::layers_ui;
@@ -530,11 +531,11 @@ impl ColorPanel {
             if theme::tool_if(ui, existing.is_some(), icons::RESET, false, tr!("Remove the whole grade")).clicked() {
                 step = Some((n_("Reset grade"), None));
             }
-            if theme::tool(ui, icons::CAMERA, tr!("Captures the preview into the gallery, with this grade (Ctrl+Alt+G): to compare other shots with it and match them")).clicked() {
+            if theme::tool(ui, icons::CAMERA, tr!("Captures the preview into the gallery, with this grade ({key}): to compare other shots with it and match them", key = keys::said(Cmd::GalleryCapture))).clicked() {
                 st.gallery_requests.push(crate::gallery::GalleryRequest::Capture);
                 st.show_tab(crate::dock::Tab::Gallery);
             }
-            if theme::tool(ui, icons::BEAT, tr!("Waveform, parade, vectorscope, histogram (Ctrl+Shift+O)")).clicked() {
+            if theme::tool(ui, icons::BEAT, keys::with_key(tr!("Waveform, parade, vectorscope, histogram"), Cmd::ShowScopes)).clicked() {
                 st.show_tab(crate::dock::Tab::Scopes);
             }
         });

@@ -17,6 +17,7 @@ use eframe::egui::{self, Color32, RichText};
 use rveg_video::flare;
 use rveg_video::transition::{CROSSFADE_ID, PRESETS};
 
+use crate::keys::{self, Cmd};
 use crate::app::{FxTarget, State, fps_label};
 use crate::color_ui::Pick;
 use crate::compositing_ui::{BlendTarget, blend_menu};
@@ -43,7 +44,12 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
         }
     } else if st.selection.len() > 1 {
         theme::title(ui, icons::TRACKS, &trn!("{n} event", "{n} events", st.selection.len()), "");
-        ui.label(theme::note(tr!("Drag them together, split them (S), group them (G) or delete them (Delete).")));
+        ui.label(theme::note(tr!(
+            "Drag them together, split them ({split}), group them ({group}) or delete them ({delete}).",
+            split = keys::said(Cmd::Split),
+            group = keys::said(Cmd::Group),
+            delete = keys::said(Cmd::Delete)
+        )));
         ui.add_space(4.0);
         let ids = st.selection.clone();
         theme::flow(ui, |ui| {
@@ -814,14 +820,15 @@ pub(crate) fn sound_speed_menu(ui: &mut egui::Ui, st: &mut State, ids: &[rveg_en
     true
 }
 
-/// The option of the trims ([`State::trim`]), in the Edit menu and under the velocity points.
-pub(crate) fn ramps_follow_box(ui: &mut egui::Ui, on: &mut bool) {
-    ui.checkbox(on, tr!("Velocity points follow the clip's edges"))
-        .on_hover_text(tr!("When a clip is trimmed, its speed points move with the edge and keep their spacing. Otherwise, the points stay on the same pictures, and those outside the clip are hidden. A curve laid on the beat stays on the beat."));
+/// The option of the trims ([`State::trim`]), in the Edit menu, under the velocity points and in the
+/// Pan/Crop panel.
+pub(crate) fn points_follow_box(ui: &mut egui::Ui, text: &str, on: &mut bool) {
+    ui.checkbox(on, text)
+        .on_hover_text(tr!("When a clip is trimmed, the points of its speed and of its Pan/Crop move with the edge and keep their spacing. Otherwise, they stay on the same pictures, and those outside the clip are hidden. What is laid on the beat stays on the beat."));
 }
 
 /// The velocity envelope of a clip: made in one click, then point by point. `sound`: the pitch of
-/// an audio clip; `follow`: [`ramps_follow_box`].
+/// an audio clip; `follow`: [`points_follow_box`].
 fn velocity_editor(ui: &mut egui::Ui, velocity: &mut Option<Envelope<f64>>, sound: Option<&mut Pitch>, follow: &mut bool, local: Time, rate: rveg_core::FrameRate) -> Changed {
     let mut changed = None;
     let Some(env) = velocity else {
@@ -899,7 +906,7 @@ fn velocity_editor(ui: &mut egui::Ui, velocity: &mut Option<Envelope<f64>>, soun
             changed = Some(n_("Remove velocity"));
         }
     });
-    ramps_follow_box(ui, follow);
+    points_follow_box(ui, tr!("Velocity and Pan/Crop points follow the clip's edges"), follow);
     if changed == Some(n_("Remove velocity")) {
         *velocity = None;
     }
@@ -977,7 +984,7 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let velocity = e.velocity.as_ref().map(|v| trn!("{n} point", "{n} points", v.keys().len()));
     let mut sound = None;
     if theme::fold(ui, "velocity", &icons::with(icons::SPEED, tr!("Velocity")), velocity.as_deref(), true) {
-        changed = velocity_editor(ui, &mut e.velocity, None, &mut st.ramps_follow, local, rate).or(changed);
+        changed = velocity_editor(ui, &mut e.velocity, None, &mut st.points_follow, local, rate).or(changed);
         if let Some(current) = sounds.filter(|_| !e.at_own_speed()) {
             grid(ui, "velocity sound", |ui| sound = sound_speed_row(ui, current, true));
         }
@@ -1415,7 +1422,7 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
                 }
             }
             None => {
-                changed = velocity_editor(ui, &mut e.velocity, Some(&mut e.pitch), &mut st.ramps_follow, local, rate).or(changed);
+                changed = velocity_editor(ui, &mut e.velocity, Some(&mut e.pitch), &mut st.points_follow, local, rate).or(changed);
                 if theme::subfold(ui, "sound ramps", tr!("Speed ramps"), e.velocity.is_some()) {
                     own = crate::ramps::section(ui, &mut st.own_ramps, e.velocity.as_ref(), e.length);
                     if own.is_some() {
@@ -1675,13 +1682,13 @@ fn project_ui(ui: &mut egui::Ui, st: &mut State) -> Changed {
     };
     ui.label(theme::note(tr!("Nothing is selected.")));
     theme::line(ui, RichText::new(tr!("{width}×{height} · {fps} fps · {rate} Hz", width = s.width, height = s.height, fps = fps_label(s.frame_rate), rate = s.sample_rate)));
-    if ui.button(tr!("Project properties…")).on_hover_text("Alt+Enter").on_hover_text(tr!("Format, frame rate, audio, output FX")).clicked() {
+    if ui.button(tr!("Project properties…")).on_hover_text(keys::with_key(tr!("Format, frame rate, audio, output FX"), Cmd::ProjectProperties)).clicked() {
         st.show_tab(Tab::Project);
     }
     let p = &mut st.doc.project;
     let rate = p.settings.frame_rate;
 
-    theme::section(ui, tr!("Markers (M)"));
+    theme::section(ui, &keys::with_key(tr!("Markers"), Cmd::Marker));
     let mut remove = None;
     let mut jump = None;
     for (i, m) in p.markers.iter_mut().enumerate() {
@@ -1786,7 +1793,7 @@ fn frame_rate_error(ui: &mut egui::Ui) {
 
 /// "Project" panel (Ctrl+K): format, sound, output effects.
 pub fn project_panel(ui: &mut egui::Ui, st: &mut State) {
-    ui.label(theme::note(tr!("Alt+Enter (or Ctrl+K) to open or close it")));
+    ui.label(theme::note(tr!("{key} to open or close it", key = keys::said(Cmd::ProjectProperties))));
     if let Some(label) = project_settings(ui, st) {
         st.live(label);
     }

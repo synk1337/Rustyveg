@@ -1,6 +1,7 @@
 //! The timeline's edit tools, as in Vegas Pro: Normal (and its modes: shuffle, slip, slide,
 //! time stretch, split trim), Envelope, Selection and Zoom. They are chosen in the toolbar at the
-//! bottom left of the timeline, in the Edit menu, or with D / Shift+D / Ctrl+D.
+//! bottom left of the timeline, in the Edit menu, or with
+//! D / Shift+D / Ctrl+D (each has its key in the other shortcut profiles, see `keys`).
 //!
 //! Better than Vegas:
 //! - the mouse cursor shows the active tool, and in the Normal tool the action the held keys
@@ -51,6 +52,16 @@ pub enum Mode {
 impl Tool {
     pub const ALL: [Tool; 4] = [Tool::Normal, Tool::Envelope, Tool::Selection, Tool::Zoom];
 
+    /// The shortcut that chooses it.
+    fn cmd(self) -> Cmd {
+        match self {
+            Tool::Normal => Cmd::NormalTool,
+            Tool::Envelope => Cmd::ToolEnvelope,
+            Tool::Selection => Cmd::ToolSelection,
+            Tool::Zoom => Cmd::ToolZoom,
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Tool::Normal => trc("edit tool", "Normal"),
@@ -88,6 +99,18 @@ impl Tool {
 
 impl Mode {
     pub const ALL: [Mode; 6] = [Mode::Normal, Mode::Shuffle, Mode::Slip, Mode::Slide, Mode::Stretch, Mode::SplitTrim];
+
+    /// The shortcut that chooses it.
+    fn cmd(self) -> Cmd {
+        match self {
+            Mode::Normal => Cmd::NormalTool,
+            Mode::Shuffle => Cmd::ToolShuffle,
+            Mode::Slip => Cmd::ToolSlip,
+            Mode::Slide => Cmd::ToolSlide,
+            Mode::Stretch => Cmd::ToolStretch,
+            Mode::SplitTrim => Cmd::ToolRazor,
+        }
+    }
 
     pub fn name(self) -> &'static str {
         match self {
@@ -152,15 +175,14 @@ pub fn tool_menu(ui: &mut egui::Ui, st: &mut State) {
     ui.set_min_width(230.0);
     for mode in Mode::ALL {
         let on = st.tool == Tool::Normal && st.mode == mode;
-        let key = if mode == Mode::Normal { keys::key_of(Cmd::NormalTool) } else { String::new() };
-        if glyph_item(ui, mode.glyph(), mode.name(), on, key).on_hover_text(mode.help()).clicked() {
+        if glyph_item(ui, mode.glyph(), mode.name(), on, keys::key_of(mode.cmd())).on_hover_text(mode.help()).clicked() {
             st.set_tool(Tool::Normal, mode);
             ui.close();
         }
     }
     ui.separator();
     for tool in [Tool::Envelope, Tool::Selection, Tool::Zoom] {
-        if glyph_item(ui, tool.glyph(), tool.name(), st.tool == tool, String::new()).on_hover_text(tool.help()).clicked() {
+        if glyph_item(ui, tool.glyph(), tool.name(), st.tool == tool, keys::key_of(tool.cmd())).on_hover_text(tool.help()).clicked() {
             st.set_tool(tool, st.mode);
             ui.close();
         }
@@ -179,12 +201,13 @@ pub fn tool_menu(ui: &mut egui::Ui, st: &mut State) {
 /// The timeline's toolbar, in `rect` (bottom left, under the track headers): the Normal tool
 /// with the list of its modes, then the Envelope, Selection and Zoom tools.
 pub fn toolbar(ui: &mut egui::Ui, rect: Rect, st: &mut State) {
-    let keys_hint = tr!(
-        "{next}: next tool · {prev}: previous tool · {normal}: Normal tool",
-        next = keys::key_of(Cmd::NextTool),
-        prev = keys::key_of(Cmd::PrevTool),
-        normal = keys::key_of(Cmd::NormalTool)
-    );
+    // Other editors go straight to a tool: each has its key, in the menu.
+    let keys_hint = match (keys::key_of(Cmd::NextTool), keys::key_of(Cmd::PrevTool), keys::key_of(Cmd::NormalTool)) {
+        (next, prev, normal) if !next.is_empty() && !prev.is_empty() && !normal.is_empty() => {
+            format!("\n\n{}", tr!("{next}: next tool · {prev}: previous tool · {normal}: Normal tool", next = next, prev = prev, normal = normal))
+        }
+        _ => String::new(),
+    };
     // A child that takes no room in the timeline's layout (already all allocated).
     let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(vec2(4.0, 1.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
     {
@@ -214,13 +237,13 @@ pub fn toolbar(ui: &mut egui::Ui, rect: Rect, st: &mut State) {
         let list = list.response.on_hover_text(tr!("Modes of the Normal tool"));
         egui::Popup::menu(&list).align(egui::RectAlign::TOP_START).show(|ui| tool_menu(ui, st));
         for tool in [Tool::Envelope, Tool::Selection, Tool::Zoom] {
-            if button(ui, tool.glyph(), st.tool == tool).on_hover_text(format!("{}\n\n{}\n\n{keys_hint}", tool.name(), tool.help())).clicked() {
+            if button(ui, tool.glyph(), st.tool == tool).on_hover_text(format!("{}\n\n{}{keys_hint}", keys::with_key(tool.name(), tool.cmd()), tool.help())).clicked() {
                 st.set_tool(tool, st.mode);
             }
         }
         let name = active_name(st.tool, st.mode);
         ui.add(egui::Label::new(egui::RichText::new(name).size(theme::SMALL).color(if st.tool == Tool::Normal && st.mode == Mode::Normal { theme::DIM } else { theme::MARK })).truncate())
-            .on_hover_text(format!("{}\n\n{keys_hint}", active_help(st.tool, st.mode)));
+            .on_hover_text(format!("{}{keys_hint}", active_help(st.tool, st.mode)));
     }
 }
 

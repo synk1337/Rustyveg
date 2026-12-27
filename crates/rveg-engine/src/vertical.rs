@@ -715,6 +715,7 @@ impl Keys {
             only.time = Time::ZERO;
         }
         (pc.follow, pc.bars, pc.stretch_to_fill, pc.still, pc.even) = (None, Bars::Empty, false, false, true);
+        pc.on_pictures = keys.len() > 1;
         pc.frame = Envelope::from_keys(keys);
         e.pan_crop = Some(pc);
     }
@@ -1178,6 +1179,7 @@ mod tests {
             assert!((0.25..0.8).contains(&x) && (y - 0.4).abs() < 1e-6, "{t}: {x} {y}");
         }
         let keys = e.pan_crop.as_ref().unwrap().frame.keys();
+        assert!(e.pan_crop.as_ref().unwrap().on_pictures, "trimmed, it still goes with them");
         assert!((4..12).contains(&keys.len()), "{keys:?}");
         assert!(keys.iter().any(|k| k.time == Time::from_seconds(10.0)) && keys.iter().any(|k| k.curve == Curve::Hold));
         // The whole height, and never beyond the picture.

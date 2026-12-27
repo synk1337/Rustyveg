@@ -1,10 +1,11 @@
-//! Keyboard shortcuts: those of Vegas Pro (default configuration), for everything Rustyveg
-//! can do. A single table, [`BINDINGS`], serves both to recognize keys and to
-//! display the help (F1).
+//! Keyboard shortcuts: those of Vegas Pro (default configuration), or of the editor the user
+//! comes from ([`profiles`]), for everything Rustyveg can do, with the changes they make
+//! ([`Choice`]). A single table, [`bindings`], serves to recognize the keys, to show them in the
+//! menus and the tooltips ([`key_of`], [`said`]), and to list them (F1, [`crate::keys_ui`]).
 //!
-//! Rule followed: when Vegas uses a key for a function that Rustyveg has, the
+//! Rule followed: when the editor chosen uses a key for a function that Rustyveg has, the
 //! key does the same thing here. Rustyveg's own shortcuts (Ctrl+I, Ctrl+E…) stay
-//! on keys whose Vegas function does not exist here.
+//! on keys whose function there does not exist here.
 //!
 //! Modifiers are compared exactly: Ctrl+S is not triggered by Ctrl+Shift+S.
 //!
@@ -14,7 +15,8 @@
 //! each digit came from.
 //!
 //! **AZERTY keyboard**: punctuation keys are taken at their place on a US keyboard, as egui
-//! does when the key gives no known character: `[` is the ^ key, `]` the $ key, `\` the * key.
+//! does when the key gives no known character: `[` is the ^ key, `]` the $ key, `\` the * key;
+//! `,` is the one that types it, and `.` and `/` are the : and ! keys, which take no Shift.
 //! The top-row digits count without Shift (& = 1, é = 2…).
 //!
 //! **`-` and `=`**, the two keys left of Backspace: also by the sign they give, wherever it is
@@ -25,9 +27,15 @@
 //! ' in Brazil, Ё in Russia) is always taken by its place, whatever it types, and is shown with
 //! the character printed on the user's keyboard.
 
+mod profiles;
+
+use std::sync::{Arc, LazyLock, RwLock};
+
 use eframe::egui::{self, Key, Modifiers};
 use rveg_core::i18n::{n_, tr, trc};
 use rveg_core::tr;
+
+pub use profiles::{Choice, Profile};
 
 /// Where a digit must come from.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -101,10 +109,71 @@ impl Chord {
             s += &tr!("Numpad {key}", key = key_name(self.key));
         } else if matches!(self.key, Key::Minus | Key::Equals) {
             s += &layout::sign(self.key == Key::Equals, self.shift);
+        } else if let Some(printed) = layout::mark(self.key, self.shift) {
+            s += &printed;
         } else {
             s += key_name(self.key);
         }
         s
+    }
+
+    /// As written in the preferences, whatever the language and the keyboard: "ctrl+shift+K",
+    /// "pad+4".
+    fn write(self) -> String {
+        let marks = [(self.ctrl, "ctrl+"), (self.alt, "alt+"), (self.shift, "shift+"), (self.pad == Pad::Numpad, "pad+"), (self.pad == Pad::Main, "main+")];
+        marks.iter().filter(|m| m.0).map(|m| m.1).collect::<String>() + self.key.name()
+    }
+
+    fn read(text: &str) -> Option<Chord> {
+        let mut parts = text.trim().rsplit('+');
+        let mut chord = k(Key::from_name(parts.next()?)?);
+        for part in parts {
+            match part {
+                "ctrl" => chord.ctrl = true,
+                "alt" => chord.alt = true,
+                "shift" => chord.shift = true,
+                "pad" => chord.pad = Pad::Numpad,
+                "main" => chord.pad = Pad::Main,
+                _ => return None,
+            }
+        }
+        Some(chord)
+    }
+
+    /// Would a same keystroke be for both?
+    fn meets(self, other: Chord) -> bool {
+        let same = |c: Chord| Chord { pad: Pad::Any, ..c };
+        same(self) == same(other) && (self.pad == other.pad || self.pad == Pad::Any || other.pad == Pad::Any)
+    }
+
+    /// Keys that do the same everywhere, whatever the profile: those of Windows, which egui gives
+    /// as events of their own, the shuttle, the markers and the cameras of the digits, F1, Esc.
+    pub fn is_fixed(self) -> bool {
+        let Chord { ctrl, shift, alt, .. } = self;
+        let (plain, only_ctrl) = (!ctrl && !shift && !alt, ctrl && !shift && !alt);
+        match self.key {
+            Key::X | Key::C | Key::V | Key::Z => only_ctrl,
+            Key::Insert => only_ctrl || (shift && !ctrl && !alt),
+            Key::J | Key::K | Key::L | Key::Escape | Key::F1 => plain,
+            Key::Tab | Key::Copy | Key::Cut | Key::Paste => true,
+            Key::F4 => alt && !ctrl,
+            _ => plain && digit_of(self.key).is_some() && self.pad != Pad::Numpad,
+        }
+    }
+
+    /// The chord of a keystroke, to give it to a command.
+    pub fn typed(key: Key, physical: Option<Key>, m: Modifiers) -> Chord {
+        let place = physical.filter(|p| *p == Key::Backtick || digit_of(*p).is_some() || (m.shift && by_place(*p) && !is_sign(key) && !is_letter(key)));
+        let key = place.unwrap_or(match key {
+            Key::Plus => Key::Equals,
+            other => other,
+        });
+        let pad = match digit_of(key) {
+            Some(d) if numpad(d) => Pad::Numpad,
+            Some(_) => Pad::Main,
+            None => Pad::Any,
+        };
+        Chord { key, ctrl: m.ctrl || m.command, shift: m.shift, alt: m.alt, pad }
     }
 
     fn matches(self, key: Key, physical: Option<Key>, m: Modifiers) -> bool {
@@ -121,6 +190,9 @@ impl Chord {
         } else if matches!(self.key, Key::Minus | Key::Equals) {
             let sign = key == self.key || (self.key == Key::Equals && key == Key::Plus);
             physical == Some(self.key) || (sign && physical.is_none_or(|p| digit_of(p).is_none()))
+        } else if by_place(self.key) {
+            // Shift changes what these keys type ("[" becomes "{"), and so does the layout.
+            (key == self.key && physical.is_none_or(|p| digit_of(p).is_none())) || (physical == Some(self.key) && !is_sign(key) && !is_letter(key))
         } else {
             key == self.key || (digit.is_some() && physical == Some(self.key))
         };
@@ -156,8 +228,33 @@ pub fn key_name(key: Key) -> &'static str {
         Key::CloseBracket => "]",
         Key::Backslash => "\\",
         Key::Backtick => layout::left_of_one(),
+        Key::Comma => ",",
+        Key::Period => ".",
+        Key::Slash => "/",
+        Key::Semicolon => ";",
+        Key::Colon => ":",
+        Key::Quote => "'",
+        Key::Questionmark => "?",
+        Key::Exclamationmark => "!",
+        Key::Pipe => "|",
+        Key::OpenCurlyBracket => "{",
+        Key::CloseCurlyBracket => "}",
+        Key::Plus => "+",
         other => other.name(),
     }
+}
+
+/// The punctuation also taken at its place on a US keyboard.
+fn by_place(key: Key) -> bool {
+    matches!(key, Key::OpenBracket | Key::CloseBracket | Key::Backslash | Key::Comma | Key::Period | Key::Slash)
+}
+
+fn is_sign(key: Key) -> bool {
+    matches!(key, Key::Minus | Key::Equals | Key::Plus)
+}
+
+fn is_letter(key: Key) -> bool {
+    key.name().len() == 1 && key.name().as_bytes()[0].is_ascii_alphabetic()
 }
 
 fn digit_of(key: Key) -> Option<u8> {
@@ -191,6 +288,8 @@ pub fn azerty() -> bool {
 mod layout {
     use std::sync::OnceLock;
 
+    use eframe::egui::Key;
+
     const MAPVK_VSC_TO_VK: u32 = 1;
     const MAPVK_VK_TO_CHAR: u32 = 2;
     /// Scan codes: the key left of 1, and the key of the US Q.
@@ -199,6 +298,8 @@ mod layout {
     const SC_MINUS: u32 = 0x0C;
     const SC_EQUALS: u32 = 0x0D;
     const SC_Q: u32 = 0x10;
+    /// Those of the US `,`, `.` and `/`.
+    const SC_MARKS: [(Key, char, u32); 3] = [(Key::Comma, ',', 0x33), (Key::Period, '.', 0x34), (Key::Slash, '/', 0x35)];
 
     #[link(name = "user32")]
     unsafe extern "system" {
@@ -235,6 +336,13 @@ mod layout {
         sign.or(there).unwrap_or(if equals { '=' } else { '-' }).to_string()
     }
 
+    /// Label of the keys of `,`, `.` and `/`: that mark if a key types it as it is, otherwise what
+    /// the key at its place prints. `None`: another key.
+    pub fn mark(key: Key, shift: bool) -> Option<String> {
+        let (_, c, sc) = SC_MARKS.into_iter().find(|m| m.0 == key)?;
+        Some(if !shift && plain(c) { c } else { char_of(sc).unwrap_or(c) }.to_string())
+    }
+
     pub fn azerty() -> bool {
         static AZERTY: OnceLock<bool> = OnceLock::new();
         *AZERTY.get_or_init(|| matches!(char_of(SC_Q), Some('a' | 'A')))
@@ -243,6 +351,12 @@ mod layout {
 
 #[cfg(not(windows))]
 mod layout {
+    use eframe::egui::Key;
+
+    pub fn mark(_: Key, _: bool) -> Option<String> {
+        None
+    }
+
     pub fn left_of_one() -> &'static str {
         "`"
     }
@@ -330,6 +444,9 @@ mod pad {
 /// Keystrokes of `chord` in this frame's input; `repeat`: counting the repeat of a
 /// held key. `consume`: remove them, so that nothing else sees them.
 pub fn pressed(ctx: &egui::Context, chord: Chord, consume: bool, repeat: bool) -> usize {
+    if held(ctx) {
+        return 0;
+    }
     ctx.input_mut(|i| {
         let mut n = 0;
         i.events.retain(|e| match e {
@@ -345,9 +462,33 @@ pub fn pressed(ctx: &egui::Context, chord: Chord, consume: bool, repeat: bool) -
     })
 }
 
-/// Keyboard commands.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Cmd {
+/// Declares the commands, with their names and the list of them all: none can be forgotten.
+macro_rules! commands {
+    ($($(#[$doc:meta])* $name:ident,)+) => {
+        /// Keyboard commands.
+        #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+        pub enum Cmd {
+            $($(#[$doc])* $name,)+
+            /// The marker of a digit of the keyboard (10: the 0), or the camera while several show.
+            GoToMarker(u8),
+        }
+
+        impl Cmd {
+            /// All of them, in the order of the help, but those of the digits.
+            pub const ALL: &[Cmd] = &[$(Cmd::$name),+];
+
+            /// Its name in the preferences: a command renamed here loses the keys chosen for it.
+            fn id(self) -> &'static str {
+                match self {
+                    $(Cmd::$name => stringify!($name),)+
+                    Cmd::GoToMarker(_) => "GoToMarker",
+                }
+            }
+        }
+    };
+}
+
+commands! {
     // File
     NewProject,
     NewProjectQuick,
@@ -417,6 +558,10 @@ pub enum Cmd {
     GridRight,
     FrameLeft,
     FrameRight,
+    FiveFramesLeft,
+    FiveFramesRight,
+    SecondLeft,
+    SecondRight,
     MarkerLeft,
     MarkerRight,
     EditPointLeft,
@@ -424,11 +569,12 @@ pub enum Cmd {
     JogLeft,
     JogRight,
     CursorToPlayback,
-    GoToMarker(u8),
     Cameras,
     RegionIn,
     RegionOut,
     RegionSelect,
+    RegionOnClips,
+    RegionClear,
     // Edit
     Cut,
     Copy,
@@ -437,9 +583,17 @@ pub enum Cmd {
     Undo,
     Redo,
     Delete,
+    RippleDelete,
+    Duplicate,
     SelectAll,
     SelectNone,
+    SelectUnderCursor,
+    SelectForward,
+    SelectForwardAll,
     Split,
+    SplitAll,
+    CutBefore,
+    CutAfter,
     AddTransition,
     TrimToRegion,
     CursorPrevSelectedEdge,
@@ -450,9 +604,13 @@ pub enum Cmd {
     RegionNextSelected,
     EdgeStart,
     EdgeEnd,
+    EdgeNearest,
+    EdgeToCursor,
     EdgeExit,
     NudgeFrameLeft,
     NudgeFrameRight,
+    NudgeFiveLeft,
+    NudgeFiveRight,
     NudgePixelLeft,
     NudgePixelRight,
     StretchFrameLeft,
@@ -474,6 +632,14 @@ pub enum Cmd {
     NextTool,
     PrevTool,
     NormalTool,
+    ToolShuffle,
+    ToolSlip,
+    ToolSlide,
+    ToolStretch,
+    ToolRazor,
+    ToolEnvelope,
+    ToolSelection,
+    ToolZoom,
     InsertAudioTrack,
     InsertVideoTrack,
     InsertAdjustment,
@@ -501,10 +667,17 @@ pub enum Cmd {
     PlayFromStart,
     PlayPause,
     Stop,
+    /// What Space does when it stops playback ([`Choice::set_pause`]).
+    SpacePauses,
     Loop,
     PreviewCursor,
     RamPreview,
     ClearRamPreview,
+    // Source viewer
+    SourcePlace,
+    SourceInsert,
+    SourceEnd,
+    SourceKeep,
 }
 
 /// Help sections.
@@ -518,10 +691,12 @@ pub enum Section {
     Events,
     Tracks,
     Playback,
+    Source,
 }
 
 impl Section {
-    pub const ALL: [Section; 8] = [Section::Playback, Section::Cursor, Section::Edit, Section::Events, Section::Tracks, Section::View, Section::Windows, Section::File];
+    pub const ALL: [Section; 9] =
+        [Section::Playback, Section::Cursor, Section::Edit, Section::Events, Section::Tracks, Section::View, Section::Source, Section::Windows, Section::File];
 
     pub fn title(self) -> &'static str {
         tr(match self {
@@ -534,6 +709,7 @@ impl Section {
             Section::Events => n_("Events (numpad, keyboard trimming, pitch)"),
             Section::Tracks => n_("Tracks"),
             Section::Playback => n_("Playback"),
+            Section::Source => n_("Source viewer"),
         })
     }
 }
@@ -544,7 +720,7 @@ impl Cmd {
         use Cmd::*;
         matches!(
             self,
-            ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | TallerTracks | ShorterTracks | WaveformsTaller | WaveformsShorter | PrevTrack | NextTrack | GridLeft | GridRight | FrameLeft | FrameRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | BalanceLeft | BalanceRight | NudgeFrameLeft | NudgeFrameRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown | PitchUp | PitchDown | PitchCentUp | PitchCentDown | EdgeStart | EdgeEnd | Undo | Redo
+            ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | TallerTracks | ShorterTracks | WaveformsTaller | WaveformsShorter | PrevTrack | NextTrack | GridLeft | GridRight | FrameLeft | FrameRight | FiveFramesLeft | FiveFramesRight | SecondLeft | SecondRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | BalanceLeft | BalanceRight | NudgeFrameLeft | NudgeFrameRight | NudgeFiveLeft | NudgeFiveRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown | PitchUp | PitchDown | PitchCentUp | PitchCentDown | EdgeStart | EdgeEnd | Undo | Redo
         )
     }
 
@@ -575,11 +751,12 @@ impl Cmd {
             NewProject | NewProjectQuick | CloseProject | Open | OpenEdit | Save | SaveAs | SaveVersion | ProjectProperties | Import | Export | ImportSubtitles | ExportSubtitles | ExportEdit | AutoSubtitles | VerticalVersion | FindHighlights | NewFromTemplate | SaveTemplate | Help => Section::File,
             ShowMixer | ShowMedia | ShowTransitions | ShowVideoFx | ShowAudioFx | ShowSounds | ShowTranscript | ShowHighlights | ShowTemplates | ShowFlare | ShowScopes | ShowProperties | ShowColor | GalleryCapture | LayoutChord => Section::Windows,
             ToggleEventButtons | ToggleWaveforms | ToggleEnvelopes | ZoomIn | ZoomOut | ZoomInLarge | ZoomOutLarge | ZoomFrames | ZoomAll | CenterCursor | TallerTracks | ShorterTracks | MinimizeTracks | DefaultTrackHeights | WaveformsTaller | WaveformsShorter | RebuildPeaks => Section::View,
-            GoTo | SelectionStart | SelectionEnd | ProjectStart | ProjectEnd | PreviousRegion | GridLeft | GridRight | FrameLeft | FrameRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | CursorToPlayback | GoToMarker(_) | RegionIn | RegionOut | RegionSelect => Section::Cursor,
-            Cut | Copy | Paste | PasteInsert | Undo | Redo | Delete | SelectAll | SelectNone | Split | AddTransition | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | Marker | NextTool | PrevTool | NormalTool => Section::Edit,
-            EdgeStart | EdgeEnd | EdgeExit | NudgeFrameLeft | NudgeFrameRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown | PitchUp | PitchDown | PitchCentUp | PitchCentDown | PitchOctaveUp | PitchOctaveDown | PitchReset => Section::Events,
+            GoTo | SelectionStart | SelectionEnd | ProjectStart | ProjectEnd | PreviousRegion | GridLeft | GridRight | FrameLeft | FrameRight | FiveFramesLeft | FiveFramesRight | SecondLeft | SecondRight | MarkerLeft | MarkerRight | EditPointLeft | EditPointRight | JogLeft | JogRight | CursorToPlayback | GoToMarker(_) | RegionIn | RegionOut | RegionSelect | RegionOnClips | RegionClear => Section::Cursor,
+            Cut | Copy | Paste | PasteInsert | Undo | Redo | Delete | RippleDelete | Duplicate | SelectAll | SelectNone | SelectUnderCursor | SelectForward | SelectForwardAll | Split | SplitAll | CutBefore | CutAfter | AddTransition | TrimToRegion | CursorPrevSelectedEdge | CursorNextSelectedEdge | TrimStartToCursor | TrimEndToCursor | RegionPrevSelected | RegionNextSelected | Group | Ungroup | ClearGroup | SelectGroup | Marker | NextTool | PrevTool | NormalTool | ToolShuffle | ToolSlip | ToolSlide | ToolStretch | ToolRazor | ToolEnvelope | ToolSelection | ToolZoom => Section::Edit,
+            EdgeStart | EdgeEnd | EdgeNearest | EdgeToCursor | EdgeExit | NudgeFrameLeft | NudgeFrameRight | NudgeFiveLeft | NudgeFiveRight | NudgePixelLeft | NudgePixelRight | StretchFrameLeft | StretchFrameRight | EventsTrackUp | EventsTrackDown | PitchUp | PitchDown | PitchCentUp | PitchCentDown | PitchOctaveUp | PitchOctaveDown | PitchReset => Section::Events,
             PrevTrack | NextTrack | InsertAudioTrack | InsertVideoTrack | InsertAdjustment | InsertTitle | NewTimeline | Nest | AlignSounds | Cameras | PrevTimeline | NextTimeline | Mute | MuteOnly | Solo | SoloOnly | Snapping | Ripple | VolumeEnvelope | RemoveVolumeEnvelope | BalanceEnvelope | RemoveBalanceEnvelope | BalanceLeft | BalanceRight => Section::Tracks,
-            PlayStop | PlayAnywhere | PlayFromStart | PlayPause | Stop | Loop | PreviewCursor | RamPreview | ClearRamPreview => Section::Playback,
+            PlayStop | PlayAnywhere | PlayFromStart | PlayPause | Stop | SpacePauses | Loop | PreviewCursor | RamPreview | ClearRamPreview => Section::Playback,
+            SourcePlace | SourceInsert | SourceEnd | SourceKeep => Section::Source,
         }
     }
 
@@ -621,7 +798,7 @@ impl Cmd {
             ShowProperties => n_("Event properties"),
             ShowColor => n_("Color grading (Color panel)"),
             GalleryCapture => n_("Capture the preview to the gallery"),
-            LayoutChord => n_("then D or V: default layout; 1 to 4: ready-made layouts"),
+            LayoutChord => n_("then D or V: default layout; 1 to 5: ready-made layouts"),
             ToggleEventButtons => n_("Show / hide event buttons"),
             ToggleWaveforms => n_("Show / hide waveforms"),
             ToggleEnvelopes => n_("Show / hide envelopes"),
@@ -651,6 +828,10 @@ impl Cmd {
             GridRight => n_("Next ruler tick"),
             FrameLeft => n_("Previous frame"),
             FrameRight => n_("Next frame"),
+            FiveFramesLeft => n_("Five frames back"),
+            FiveFramesRight => n_("Five frames forward"),
+            SecondLeft => n_("One second back"),
+            SecondRight => n_("One second forward"),
             MarkerLeft => n_("Previous marker (selected track: its volume / level)"),
             MarkerRight => n_("Next marker (selected track: its volume / level)"),
             EditPointLeft => n_("Previous edit point (edges, fades)"),
@@ -662,6 +843,8 @@ impl Cmd {
             RegionIn => n_("Region start at the cursor"),
             RegionOut => n_("Region end at the cursor"),
             RegionSelect => n_("Recall the region (cursor to its start, playback to its end)"),
+            RegionOnClips => n_("Region over the selected events (or the clip under the cursor)"),
+            RegionClear => n_("Remove the region"),
             Cut => n_("Cut the selected events"),
             Copy => n_("Copy the selected events"),
             Paste => n_("Paste at the cursor (on the track clicked last)"),
@@ -669,9 +852,17 @@ impl Cmd {
             Undo => n_("Undo"),
             Redo => n_("Redo"),
             Delete => n_("Delete the selection"),
+            RippleDelete => n_("Delete the selection and close the gap"),
+            Duplicate => n_("Duplicate the selection, right after it"),
             SelectAll => n_("Select all"),
             SelectNone => n_("Select none"),
+            SelectUnderCursor => n_("Select the clip under the cursor"),
+            SelectForward => n_("Select everything from the cursor on, on the selected track"),
+            SelectForwardAll => n_("Select everything from the cursor on, on all tracks"),
             Split => n_("Split at the cursor"),
+            SplitAll => n_("Split all tracks at the cursor"),
+            CutBefore => n_("Remove what is before the cursor in the clip, and close the gap"),
+            CutAfter => n_("Remove what is after the cursor in the clip, and close the gap"),
             AddTransition => n_("Add the default transition: on both ends of the selected video clips, or at the cursor"),
             TrimToRegion => n_("Trim the selection to the region"),
             CursorPrevSelectedEdge => n_("Cursor to the previous edge of a selected event"),
@@ -682,9 +873,13 @@ impl Cmd {
             RegionNextSelected => n_("Region over the next selected event"),
             EdgeStart => n_("Keyboard trimming: start of the event (again: previous edge)"),
             EdgeEnd => n_("Keyboard trimming: end of the event (again: next edge)"),
+            EdgeNearest => n_("Keyboard trimming: the edge nearest to the cursor"),
+            EdgeToCursor => n_("Bring the edge being trimmed (or the nearest one of the selection) to the cursor"),
             EdgeExit => n_("Leave keyboard trimming (also Esc)"),
             NudgeFrameLeft => n_("Move one frame left (when trimming: the edge)"),
             NudgeFrameRight => n_("Move one frame right (when trimming: the edge)"),
+            NudgeFiveLeft => n_("Move five frames left (when trimming: the edge)"),
+            NudgeFiveRight => n_("Move five frames right (when trimming: the edge)"),
             NudgePixelLeft => n_("Move one pixel left (when trimming: the edge)"),
             NudgePixelRight => n_("Move one pixel right (when trimming: the edge)"),
             StretchFrameLeft => n_("Compress by one frame (playback rate)"),
@@ -706,6 +901,14 @@ impl Cmd {
             NextTool => n_("Next edit tool (Normal, Envelope, Selection, Zoom)"),
             PrevTool => n_("Previous edit tool"),
             NormalTool => n_("Back to the Normal edit tool"),
+            ToolShuffle => n_("Shuffle tool: the clips change order, with no gap"),
+            ToolSlip => n_("Slip tool: the media moves under the clip"),
+            ToolSlide => n_("Slide tool: the clip slides between its neighbors; a cut moves (rolling edit)"),
+            ToolStretch => n_("Time stretch tool: an edge changes the speed"),
+            ToolRazor => n_("Split tool: a click cuts at the mouse"),
+            ToolEnvelope => n_("Envelope tool"),
+            ToolSelection => n_("Selection tool: a rectangle across the tracks"),
+            ToolZoom => n_("Zoom tool"),
             InsertAudioTrack => n_("Add an audio track"),
             InsertVideoTrack => n_("Add a video track"),
             InsertAdjustment => n_("Add an adjustment clip (its effects change every track beneath)"),
@@ -733,17 +936,22 @@ impl Cmd {
             PlayFromStart => n_("Play from the start (of the region when looping)"),
             PlayPause => n_("Play / pause (the cursor stays)"),
             Stop => n_("Stop (back to the start point)"),
+            SpacePauses => n_("Pause in place: Space stops where playback is, or goes back to where it started"),
             Loop => n_("Loop playback"),
             PreviewCursor => n_("Hear / see one second at the cursor"),
             RamPreview => n_("RAM preview: render the region (otherwise what follows the cursor) to memory, then play it back smoothly"),
             ClearRamPreview => n_("Remove the RAM preview"),
+            SourcePlace => n_("What is chosen in the media, on the timeline at the cursor"),
+            SourceInsert => n_("The same, inserted: what follows makes room"),
+            SourceEnd => n_("The same, after the last clip of the track"),
+            SourceKeep => n_("Keep what is chosen aside, under the media"),
         })
     }
 }
 
-/// The shortcuts, in help order. Putting the most specific first no longer matters: modifiers
-/// are compared exactly.
-pub const BINDINGS: &[(Chord, Cmd)] = &[
+/// The shortcuts of Vegas Pro. Their order does not matter, modifiers being compared exactly; the
+/// first key of a command is the one menus show.
+const VEGAS: &[(Chord, Cmd)] = &[
     // Playback (J, K, L: see the help)
     (k(Key::Space), Cmd::PlayStop),
     (k(Key::Space).ctrl(), Cmd::PlayAnywhere),
@@ -753,6 +961,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::Enter), Cmd::PlayPause),
     (k(Key::F12).ctrl(), Cmd::PlayPause),
     (k(Key::Escape), Cmd::Stop),
+    (k(Key::Space).ctrl().shift(), Cmd::SpacePauses),
     (k(Key::Q), Cmd::Loop),
     (k(Key::L).ctrl().shift(), Cmd::Loop),
     (k(Key::Num0).pad(), Cmd::PreviewCursor),
@@ -806,6 +1015,7 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::Z).ctrl().shift(), Cmd::Redo),
     (k(Key::Y).ctrl(), Cmd::Redo),
     (k(Key::Delete), Cmd::Delete),
+    (k(Key::Delete).ctrl(), Cmd::RippleDelete),
     (k(Key::A).ctrl(), Cmd::SelectAll),
     (k(Key::A).ctrl().shift(), Cmd::SelectNone),
     (k(Key::S), Cmd::Split),
@@ -920,30 +1130,87 @@ pub const BINDINGS: &[(Chord, Cmd)] = &[
     (k(Key::I).ctrl(), Cmd::Import),
     (k(Key::E).ctrl(), Cmd::Export),
     (k(Key::F1), Cmd::Help),
+    // Source viewer: it takes its keys before the project does
+    (k(Key::A), Cmd::SourcePlace),
+    (k(Key::A).shift(), Cmd::SourceInsert),
+    (k(Key::E), Cmd::SourceEnd),
+    (k(Key::M), Cmd::SourceKeep),
 ];
 
-/// The keys of a command, for menus: "Ctrl+Shift+Q", "G or Shift+G"…
-pub fn keys_of(cmd: Cmd) -> String {
-    BINDINGS.iter().filter(|(_, c)| *c == cmd).map(|(chord, _)| chord.label()).reduce(|a, b| tr!("{a} or {b}", a = a, b = b)).unwrap_or_default()
+/// The shortcuts in use.
+static TABLE: LazyLock<RwLock<Table>> = LazyLock::new(|| RwLock::new(Choice::default().table()));
+
+pub type Table = Arc<Vec<(Chord, Cmd)>>;
+
+/// The shortcuts in use: every key, with its command.
+pub fn bindings() -> Table {
+    TABLE.read().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-/// The first key of a command, for menus.
+/// These shortcuts, from now on.
+pub fn activate(choice: &Choice) {
+    *TABLE.write().unwrap_or_else(|e| e.into_inner()) = choice.table();
+}
+
+/// Holds all the shortcuts back (the next keystroke is to be given to a command), or lets them
+/// answer again.
+pub fn hold(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique("shortcuts held back"), on));
+}
+
+/// Are they held back?
+pub fn held(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp(egui::Id::unique("shortcuts held back")).unwrap_or(false))
+}
+
+/// Were the keys of this command pressed? They are removed from the events.
+pub fn hit(ctx: &egui::Context, cmd: Cmd) -> bool {
+    bindings().iter().filter(|b| b.1 == cmd).map(|b| pressed(ctx, b.0, true, false)).sum::<usize>() > 0
+}
+
+/// What Shift+Delete does: Windows makes it "Cut", other editors "Delete and close the gap".
+pub fn shift_delete() -> Option<Cmd> {
+    bindings().iter().find(|(c, _)| *c == k(Key::Delete).shift()).map(|b| b.1)
+}
+
+/// How far Shift + an arrow goes in the media of the source viewer, as on the timeline.
+pub fn shift_arrow() -> Cmd {
+    bindings().iter().find(|(c, _)| *c == k(Key::ArrowRight).shift()).map_or(Cmd::GridRight, |b| b.1)
+}
+
+/// The keys of a command, for the help: "Ctrl+Shift+Z or Ctrl+Y"; nothing if it has none.
+#[cfg(test)]
+fn keys_of(cmd: Cmd) -> String {
+    bindings().iter().filter(|(_, c)| *c == cmd).map(|(chord, _)| chord.label()).reduce(|a, b| format!("{a} or {b}")).unwrap_or_default()
+}
+
+/// The first key of a command, for menus; nothing if it has none.
 pub fn key_of(cmd: Cmd) -> String {
-    BINDINGS.iter().find(|(_, c)| *c == cmd).map_or(String::new(), |(chord, _)| chord.label())
+    bindings().iter().find(|(_, c)| *c == cmd).map_or(String::new(), |(chord, _)| chord.label())
+}
+
+/// What Space does: from one profile to another, stopping goes back to where playback started or
+/// stays there.
+pub fn play() -> Cmd {
+    bindings().iter().find(|(c, _)| *c == k(Key::Space)).map(|b| b.1).filter(|c| matches!(c, Cmd::PlayStop | Cmd::PlayPause)).unwrap_or(Cmd::PlayStop)
+}
+
+/// The first key of a command, inside a sentence.
+pub fn said(cmd: Cmd) -> String {
+    Some(key_of(cmd)).filter(|k| !k.is_empty()).unwrap_or_else(|| tr!("no key").to_owned())
+}
+
+/// `text`, with the key of the command at its end: "Play / stop (Space)"; without one, `text` alone.
+pub fn with_key(text: &str, cmd: Cmd) -> String {
+    match key_of(cmd) {
+        key if key.is_empty() => text.to_owned(),
+        key => format!("{text} ({key})"),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn no_chord_is_bound_twice() {
-        for (i, (a, ca)) in BINDINGS.iter().enumerate() {
-            for (b, cb) in &BINDINGS[i + 1..] {
-                assert!(a != b, "{} is bound to both {ca:?} and {cb:?}", a.label());
-            }
-        }
-    }
 
     #[test]
     fn modifiers_are_compared_exactly() {
@@ -995,6 +1262,49 @@ mod tests {
         assert!(!equals.shift().matches(Key::Equals, Some(Key::Num0), Modifiers::SHIFT));
         // Without a place (scripted checks), what is typed.
         assert!(minus.matches(Key::Minus, None, none) && !minus.matches(Key::Equals, None, none));
+    }
+
+    #[test]
+    fn the_punctuation_answers_by_its_place() {
+        let (comma, bracket) = (k(Key::Comma), k(Key::OpenBracket).shift());
+        let (none, shift) = (Modifiers::NONE, Modifiers::SHIFT);
+        // US: Shift turns "[" into "{".
+        assert!(bracket.matches(Key::OpenCurlyBracket, Some(Key::OpenBracket), shift) && !bracket.matches(Key::OpenBracket, Some(Key::OpenBracket), none));
+        // AZERTY: "," is on the US M; ":" and "!" are at the places of "." and "/".
+        assert!(comma.matches(Key::Comma, Some(Key::M), none) && !comma.matches(Key::M, Some(Key::Semicolon), none));
+        assert!(k(Key::Period).matches(Key::Colon, Some(Key::Period), none) && k(Key::Slash).matches(Key::Exclamationmark, Some(Key::Slash), none));
+        // A German keyboard: "-" is at the place of "/", "+" at that of "]": they stay signs.
+        assert!(!k(Key::Slash).matches(Key::Minus, Some(Key::Slash), none) && !k(Key::CloseBracket).matches(Key::Plus, Some(Key::CloseBracket), none));
+    }
+
+    #[test]
+    fn a_keystroke_gives_the_chord_it_answers_to() {
+        let (none, ctrl, shift) = (Modifiers::NONE, Modifiers { ctrl: true, command: true, ..Modifiers::NONE }, Modifiers::SHIFT);
+        for (key, place, m) in [
+            (Key::K, Some(Key::K), ctrl),
+            (Key::Minus, Some(Key::Num6), none), // The 6 of an AZERTY keyboard.
+            (Key::OpenCurlyBracket, Some(Key::OpenBracket), shift),
+            (Key::Slash, Some(Key::Period), shift), // AZERTY.
+            (Key::Plus, Some(Key::CloseBracket), none), // German.
+            (Key::Semicolon, Some(Key::Comma), none),
+            (Key::M, Some(Key::Semicolon), none),
+            (Key::ArrowLeft, None, shift),
+            (Key::Quote, Some(Key::Backtick), none),
+        ] {
+            let chord = Chord::typed(key, place, m);
+            assert!(chord.matches(key, place, m), "{key:?} at {place:?} gives {chord:?}");
+        }
+        assert_eq!(Chord::typed(Key::Minus, Some(Key::Num6), none), k(Key::Num6).main());
+        simulate_pad(7, true);
+        assert_eq!(Chord::typed(Key::Num7, Some(Key::Num7), none), k(Key::Num7).pad());
+        simulate_pad(7, false);
+        // As written in the preferences, and back.
+        for &key in Key::ALL {
+            for chord in [k(key), k(key).ctrl().alt().shift(), k(key).pad(), k(key).main().shift()] {
+                assert_eq!(Chord::read(&chord.write()), Some(chord));
+            }
+        }
+        assert_eq!((k(Key::Num4).pad().ctrl().write(), Chord::read("ctrl+Rubbish"), Chord::read("hyper+K")), ("ctrl+pad+4".into(), None, None));
     }
 
     #[test]

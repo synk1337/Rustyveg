@@ -184,7 +184,7 @@ pub fn apply(p: &mut Project, rt: &Runtime, id: Id, mv: &OwnMove, strength: f64,
     let base = if mv.fills { scene.seen(first).kept_inside(scene.src) } else { scene.base(false, (first.rotation / 90.0).round() * 90.0) };
     let Some(e) = edit::video_event_mut(p, id) else { return false };
     let pace = if whole { e.length.seconds() / mv.length.seconds() } else { 1.0 };
-    e.pan_crop = Some(PanCrop { frame: mv.frames(scene, base, strength, pace), even: mv.even, motion_blur: mv.motion_blur, still: false, ..before });
+    e.pan_crop = Some(PanCrop { frame: mv.frames(scene, base, strength, pace), even: mv.even, motion_blur: mv.motion_blur, still: false, on_pictures: false, ..before });
     true
 }
 

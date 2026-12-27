@@ -817,13 +817,20 @@ pub fn vline(painter: &egui::Painter, x: f32, y: egui::Rangef, width: f32, color
 }
 
 /// The playhead: its line over `y`, and its head at the top. `hot`: the mouse can take it.
-pub fn playhead(painter: &egui::Painter, x: f32, y: egui::Rangef, hot: bool) {
+/// `behind`: from this height down, it is in the background, to show what it is on.
+pub fn playhead(painter: &egui::Painter, x: f32, y: egui::Rangef, hot: bool, behind: Option<f32>) {
     let x = x.round();
     if hot {
         vline(painter, x, y, 8.0, faded(CURSOR, 0.22));
     }
     let color = if hot { rgb(255, 178, 104) } else { CURSOR };
-    vline(painter, x, y, 2.0, color);
+    match behind {
+        Some(from) => {
+            vline(painter, x, (y.min..=from).into(), 2.0, color);
+            vline(painter, x, (from..=y.max).into(), 2.0, faded(color, 0.25));
+        }
+        None => vline(painter, x, y, 2.0, color),
+    }
     let (w, top) = (if hot { 7.0 } else { 6.0 }, y.min);
     painter.add(egui::Shape::convex_polygon(vec![pos2(x - w, top), pos2(x + w, top), pos2(x + w, top + w * 0.9), pos2(x, top + w * 1.9), pos2(x - w, top + w * 0.9)], color, Stroke::NONE));
 }

@@ -22,6 +22,7 @@ use rveg_video::color::Grade;
 use rveg_video::matching::{ColorStats, Matched, SAMPLE, reduce};
 use rveg_video::{Frame, Rgba};
 
+use crate::keys::{self, Cmd};
 use crate::app::{FxTarget, State};
 use crate::color_ui;
 use crate::inspector::{half_frame, set_at};
@@ -330,7 +331,7 @@ impl Gallery {
     pub fn show(&mut self, ui: &mut egui::Ui, st: &mut State) {
         let ctx = ui.ctx().clone();
         theme::flow(ui, |ui| {
-            if ui.button(icons::with(icons::CAMERA, tr!("Capture preview"))).on_hover_text(tr!("Adds the frame at the cursor, with the clip's grade (Ctrl+Alt+G)")).clicked() {
+            if ui.button(icons::with(icons::CAMERA, tr!("Capture preview"))).on_hover_text(keys::with_key(tr!("Adds the frame at the cursor, with the clip's grade"), Cmd::GalleryCapture)).clicked() {
                 st.gallery_requests.push(GalleryRequest::Capture);
             }
             if ui.button(icons::with(icons::FOLDER, tr!("Import image…"))).on_hover_text(tr!("A reference image: a photo, a frame from a film…")).clicked() {
@@ -345,7 +346,7 @@ impl Gallery {
         });
         ui.add_space(4.0);
         if self.stills.is_empty() {
-            theme::empty(ui, icons::CAMERA, tr!("No images. Capture the preview (Ctrl+Alt+G) or import a reference image: you can then compare your shots with it, match them to it, or reuse its grade."));
+            theme::empty(ui, icons::CAMERA, &tr!("No images. Capture the preview ({key}) or import a reference image: you can then compare your shots with it, match them to it, or reuse its grade.", key = keys::said(Cmd::GalleryCapture)));
             return;
         }
 

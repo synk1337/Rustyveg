@@ -28,6 +28,7 @@ use rveg_video::transition::{CROSSFADE_ID, PRESETS, TransitionFx};
 use rveg_video::{Frame, Rgba};
 
 use crate::{icons, theme};
+use crate::keys::{self, Cmd};
 use crate::app::{Payload, State};
 
 /// Size of a thumbnail frame, and number of frames of its animation.
@@ -532,7 +533,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
             }
         });
         let more = tr!("On both ends of the selected video clips, or at the cursor. Right-click a transition to make it the default");
-        theme::help(ui, &format!("{}\n\n{}\n{more}", tr!("Drag a transition onto a cut, an overlap or the free end of a video clip, or double-click it to apply it at the cursor. Right-click: more."), tr!("T adds “{name}”", name = default_name)));
+        theme::help(ui, &format!("{}\n\n{}\n{more}", tr!("Drag a transition onto a cut, an overlap or the free end of a video clip, or double-click it to apply it at the cursor. Right-click: more."), tr!("{key} adds “{name}”", name = default_name, key = keys::said(Cmd::AddTransition))));
     });
     ui.horizontal(|ui| {
         // What the thumbnails play on: the samples, or the user's own cut.
@@ -553,7 +554,7 @@ pub fn show(ui: &mut egui::Ui, st: &mut State) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let drag = ui
                 .add(egui::DragValue::new(&mut seconds).range(frame..=10.0).speed(0.01).suffix(" s").fixed_decimals(2))
-                .on_hover_text(tr!("Length of a transition dropped on a cut or on the free end of a clip, or added with T"));
+                .on_hover_text(tr!("Length of a transition dropped on a cut or on the free end of a clip, or added with {key}", key = keys::said(Cmd::AddTransition)));
             if drag.changed() {
                 lib.seconds = seconds;
             }
@@ -659,7 +660,7 @@ fn tiles(ui: &mut egui::Ui, st: &mut State, all: &[Entry]) {
             }
             Action::MakeDefault(key, name) => {
                 st.library.set_default(&key);
-                st.status = tr!("“{name}” is the default transition: T adds it", name = name);
+                st.status = tr!("“{name}” is the default transition: {key} adds it", name = name, key = keys::said(Cmd::AddTransition));
             }
             Action::Favorite(key) => st.library.toggle_favorite(&key),
             Action::Delete(name) => {
@@ -906,8 +907,8 @@ fn tile(ui: &mut egui::Ui, lib: &Library, e: &Entry, now: f64, width: f32) -> (b
         }
         ui.separator();
         if lib.is_default(&e.key) {
-            ui.label(theme::note(tr!("Default transition (T)")));
-        } else if ui.button(tr!("Make it the default (T)")).clicked() {
+            ui.label(theme::note(keys::with_key(tr!("Default transition"), Cmd::AddTransition)));
+        } else if ui.button(keys::with_key(tr!("Make it the default"), Cmd::AddTransition)).clicked() {
             action = Some(Action::MakeDefault(e.key.clone(), e.name.clone()));
             ui.close();
         }

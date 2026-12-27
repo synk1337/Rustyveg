@@ -655,7 +655,7 @@ impl<D: Clone> KeysView<D> {
         let cx = x_of(local.seconds());
         let hot = ruler_resp.hovered() || matches!(self.drag, Some(Drag::Scrub));
         if cx >= lanes.left() && cx <= lanes.right() {
-            theme::playhead(&painter, cx, (ruler.top()..=lanes.bottom()).into(), hot);
+            theme::playhead(&painter, cx, (ruler.top()..=lanes.bottom()).into(), hot, None);
         }
 
         // ---- Scroll bar ----

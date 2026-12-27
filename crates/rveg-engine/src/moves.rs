@@ -266,7 +266,7 @@ pub fn apply(p: &mut Project, rt: &Runtime, id: Id, mv: &CameraMove, options: &M
     let stage = Stage { base, src, fit, options, length: end - start, seed: id.0 };
     let Some(frame) = mv.keys(&stage, grid.as_ref().map(|(g, first)| (g.as_slice(), *first))) else { return false };
     let Some(e) = edit::video_event_mut(p, id) else { return false };
-    e.pan_crop = Some(PanCrop { frame, even: true, motion_blur: if options.blur { MotionBlur::USUAL } else { 0.0 }, ..before });
+    e.pan_crop = Some(PanCrop { frame, even: true, motion_blur: if options.blur { MotionBlur::USUAL } else { 0.0 }, on_pictures: false, ..before });
     true
 }
 
@@ -377,6 +377,18 @@ mod tests {
         }
         // The keys stay around the clip.
         assert!(pc.frame.keys().iter().filter(|k| k.time < Time::ZERO).count() <= 1 && pc.frame.keys().iter().filter(|k| k.time > s(3.0)).count() <= 1);
+        // Trimmed, they stay on the beats; a move that goes once over the clip starts with it.
+        let on_beat = |p: &Project| pan_crop(p, id).frame.keys().iter().map(|k| k.time + edit::video_event(p, id).unwrap().start).collect::<Vec<_>>();
+        let trimmed = |p: &Project| {
+            let mut after = p.clone();
+            edit::trim_start(&mut after, id, s(2.6), s(1.0 / 30.0));
+            edit::points_follow_edges(p, &mut after);
+            after
+        };
+        assert_eq!(on_beat(&trimmed(&p)), on_beat(&p));
+        let mut once = p.clone();
+        assert!(apply(&mut once, &rt, id, camera_move("move.push_in").unwrap(), &MoveOptions::default(), None));
+        assert_eq!(pan_crop(&trimmed(&once), id).frame.keys()[0].time, Time::ZERO);
         // No beat known: refused, nothing changed.
         p.media[0].beats = None;
         let kept = p.clone();

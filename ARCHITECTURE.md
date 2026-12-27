@@ -17,7 +17,7 @@ The principles that guide every interface decision:
 4. **The tools are on the event.** FX and Pan/Crop buttons on the event itself.
 5. **A real audio engine.** Sample accuracy, track FX, automatic crossfades.
 6. **Keyboard first.** The Vegas shortcuts (`S` split, `J`/`K`/`L`, numeric keypad, keyboard
-   trimming…), unlimited `Ctrl+Z`, optional ripple editing.
+   trimming…) or those of the editor the user comes from, unlimited `Ctrl+Z`, optional ripple editing.
 7. **Lightweight and stable.** Instant startup, few concepts, and no crash that loses your work.
 
 What we don't take: the code, the graphic assets, the preset names, and the flaws (blocking modal
@@ -189,8 +189,9 @@ stay as they were, the others are ready to follow.
 - Below 10 % of the speed, the level goes down with it: silent when stopped. Beats and the moment
   sound effects strike follow the same map (`VelocityMap::crossings`).
 
-**The points move with the edges of their clip** (`edit::ramps_follow_edges`,
-`moved_with_edges`; an option, on by default, in the *Edit* menu and under the velocity points).
+**The points move with the edges of their clip** (`edit::points_follow_edges`, `moved_with_edges`; an
+option, on by default, in the *Edit* menu, under the velocity points and in the options of the Pan/Crop
+panel).
 Trimming a clip in Vegas cuts its velocity envelope: the points past the edge are gone from view, and
 the ramp with them. Here, when an edge goes in or out (dragged edge, slip trim, rolling edit, slide,
 keys, trim to cursor or to region, clips laid on the beat), the points move with the start of the clip
@@ -200,6 +201,12 @@ give way (`give`: the longest one, before every change of speed, or longer than 
 it); past that they wait beyond the end, hidden but kept. The frame of the edge that did not move
 stays the same, and the sound stays in sync. A curve with a point on every beat (`beats::carries`)
 stays on the beat instead. Option off: the points stay on the same pictures.
+
+The **keyframes of the frame** (Pan/Crop) follow by the same rule (`edit::frames_follow_edges`), a zoom
+on the beat staying there too. Two things stay on the pictures whatever the option: the subject the
+frame follows (`PanCrop::follow`), and the keyframes made from what is filmed, those of a vertical
+version (`PanCrop::on_pictures`). Those of the effects do not follow: masks and crosses are tied to
+the picture.
 
 **A line without corners.** The line of a clip goes from −100 % to 1000 %, 100 % at mid-height
 (`timeline::vel_y`). Up to 100 % its scale is even; above, it tightens little by little, starting at
@@ -2457,12 +2464,30 @@ added comes into sight.
 pulling anything that comes before it, trimming an edge or moving pulls what follows along (a
 trimmed start keeps the event in place), dropping media inserts it, splitting whatever straddles it;
 scope "affected tracks" or "all tracks and markers"; track envelopes follow. **Vegas shortcuts**
-(`keys` and `app::commands` modules): a single key table drives the keyboard, the menus and the help
-(F1). When Vegas uses a key for a feature that Rustyveg has, it does the same thing here; our own
+(`keys` and `app::commands` modules): a single key table drives the keyboard, the menus, the tooltips
+and the help (F1). **Profiles** (`keys::profiles`): Vegas Pro, Premiere Pro, DaVinci Resolve or CapCut,
+asked at the first start (`user_file::nothing_yet`; an installation that already has settings keeps
+Vegas's without a question) and at the top of the F1 window (`keys_ui`). A profile is a table of the
+keys its editor gives to what Rustyveg does; a command it names loses its Vegas keys, the numeric
+keypad aside; the others keep theirs if they are free, or move to a spare one (`SPARE`): tests check
+that no key is given twice and that no command of the keyboard is lost. Every key can be changed in
+place, except those that mean the same everywhere (`Chord::is_fixed`: Ctrl+Z, C, X, V, J K L, digits,
+F1, Esc); the command that had the key loses it, with an undo in the window. The changes are kept per
+profile in `preferences.txt`, by command and key names that depend neither on the language nor on the
+keyboard. No text of the interface names a key itself: `keys::key_of`, `keys::said` and
+`keys::with_key` ask the table. While a key is awaited, `keys::hold` silences the shortcuts and
+`KeysWindow::listen` takes the keyboard before anything else. What the other editors do from the
+keyboard and Vegas does not is in `edit`: `cut_away` (what a clip has before or after the cursor goes,
+and the gap closes; one group is cut once), `room_after` (a duplicate slips in after its clip, and the
+crossfade that followed is kept).
+When Vegas uses a key for a feature that Rustyveg has, it does the same thing here; our own
 shortcuts (Ctrl+I, Ctrl+E, Ctrl+K…) stay on keys with no equivalent. Modifiers are compared exactly;
 keys are taken by their position on the keyboard (AZERTY: `[` = ^, `]` = $, `\` = *, `` ` `` = ²).
 egui mixes up the numeric keypad and the top-row digits: a Windows keyboard hook specific to the
-window's thread (`SetWindowsHookExW`, no dependency) records where each digit comes from. Covered:
+window's thread (`SetWindowsHookExW`, no dependency) records where each digit comes from.
+Space goes back to where playback started (Vegas) or pauses in place (the other profiles): a button
+under the preview and Ctrl+Shift+Space give the key to the other of the two commands
+(`Choice::set_pause`), so the help and the menus always say what it does. Covered:
 playback (Space, Enter, Esc, Q, numpad 0, Shift+B), cursor (markers 1–9, Ctrl+← →, edit points,
 ruler ticks, Ctrl+G), region (I, O, Backspace = 5 previous regions, Ctrl+T), event clipboard (Ctrl+X
 / C / V, Ctrl+Shift+V to insert), numeric keypad (move by a frame, a pixel, a track) and keyboard

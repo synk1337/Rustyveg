@@ -36,7 +36,8 @@ use crate::spots_ui::To;
 use crate::theme;
 use crate::timeline::{DropSpot, Timeline, snap_to_frame};
 use crate::tools::{self, Mode, Tool};
-use crate::keys::Cmd;
+use crate::keys::{Choice, Cmd, Profile};
+use crate::keys_ui::KeysWindow;
 use crate::update::{self, Updater};
 use crate::{exchange_ui, icons, inspector, keys, outside, panels, user_file};
 
@@ -103,8 +104,9 @@ pub struct State {
     /// The timeline is to show the whole project.
     pub show_all: bool,
     pub snapping: bool,
-    /// The velocity points follow the edges of a clip that is trimmed (see [`State::trim`]).
-    pub ramps_follow: bool,
+    /// The points of the speed and of the frame (Pan/Crop) follow the edges of a clip that is
+    /// trimmed (see [`State::trim`]).
+    pub points_follow: bool,
     /// Ripple editing (Ctrl+L): what follows an edit shifts along with it.
     pub ripple: edit::Ripple,
     /// Scope chosen for rippling, restored when it is turned back on.
@@ -265,7 +267,7 @@ impl State {
             show_time: None,
             show_all: false,
             snapping: true,
-            ramps_follow: true,
+            points_follow: true,
             ripple: edit::Ripple::Off,
             ripple_scope: edit::Ripple::Tracks,
             status: String::new(),
@@ -414,21 +416,21 @@ impl State {
         }
     }
 
-    /// During a gesture that moves the edges of clips: their velocity points follow, if asked for.
+    /// During a gesture that moves the edges of clips: their points follow, if asked for.
     pub fn follow_edges(&self, project: &mut Project) {
-        if self.ramps_follow {
-            edit::ramps_follow_edges(self.doc.baseline(), project);
+        if self.points_follow {
+            edit::points_follow_edges(self.doc.baseline(), project);
         }
     }
 
     /// A step of the history that moves the edges of clips; see [`State::follow_edges`].
     pub fn trim(&mut self, label: &str, f: impl FnOnce(&mut Project)) -> bool {
-        let follow = self.ramps_follow;
+        let follow = self.points_follow;
         self.doc.edit(label, |p| {
             let before = follow.then(|| p.clone());
             f(p);
             if let Some(before) = before {
-                edit::ramps_follow_edges(&before, p);
+                edit::points_follow_edges(&before, p);
             }
         })
     }
@@ -441,9 +443,18 @@ impl State {
 
     /// Splits at the cursor (S): the selected events, or failing that all those under the cursor.
     pub fn split_selection(&mut self) {
+        self.split_at_cursor(false);
+    }
+
+    /// Splits everything at the cursor, whatever is selected.
+    pub fn split_all_tracks(&mut self) {
+        self.split_at_cursor(true);
+    }
+
+    fn split_at_cursor(&mut self, all: bool) {
         let t = snap_to_frame(self.cursor, self.doc.project.settings.frame_rate);
         let under = |p: &Project, id: Id| edit::span(p, id).is_some_and(|(s, e, _)| s < t && t < e);
-        let mut targets: Vec<Id> = self.selection.iter().copied().filter(|id| under(&self.doc.project, *id)).collect();
+        let mut targets: Vec<Id> = self.selection.iter().copied().filter(|id| !all && under(&self.doc.project, *id)).collect();
         if targets.is_empty() {
             let p = &self.doc.project;
             targets = p.video_tracks.iter().flat_map(|tr| tr.events.iter().map(|e| e.id)).chain(p.audio_tracks.iter().flat_map(|tr| tr.events.iter().map(|e| e.id))).filter(|id| under(p, *id)).collect();
@@ -488,7 +499,7 @@ impl State {
         }
         self.status = match mode {
             edit::Ripple::Off => tr!("Ripple editing off").into(),
-            m => tr!("Ripple editing: {mode}  ·  deleting closes the gap, trimming or moving pulls what follows, dropping media inserts it (Ctrl+L)", mode = m.label().to_lowercase()),
+            m => keys::with_key(&tr!("Ripple editing: {mode}  ·  deleting closes the gap, trimming or moving pulls what follows, dropping media inserts it", mode = m.label().to_lowercase()), Cmd::Ripple),
         };
     }
 
@@ -695,8 +706,8 @@ pub struct App {
     capture: Option<Capture>,
     /// The bench: gestures at random (`RUSTYVEG_ROBOT`).
     robot: Option<Robot>,
-    /// Shortcuts window (F1).
-    help: bool,
+    /// Shortcuts window (F1), and the question of the first start.
+    keys: KeysWindow,
     /// "Go to" (Ctrl+G): typed text, and whether the field has already received focus.
     goto: Option<(String, bool)>,
     /// Alt+D typed at this moment: the next key chooses a layout.
@@ -793,6 +804,10 @@ impl App {
         if std::env::var_os("RUSTYVEG_CAPTURE").is_some() {
             cc.egui_ctx.add_plugin(crate::windows::Acted::default());
         }
+        // Asked before anything is written; and the shortcuts before anything names one.
+        let first = user_file::nothing_yet();
+        let updater = Updater::new(user_file::kept());
+        keys::activate(&updater.prefs().keys.clone().unwrap_or_default());
         let empty = || Document::new(Project::new(Default::default()));
         // A template joins those of the user, and an edit of another program is read, once the window is there.
         let (template, path) = if path.as_ref().is_some_and(|p| crate::templates_ui::is_template(p) || exchange_ui::is_edit(p)) { (path, None) } else { (None, path) };
@@ -804,8 +819,12 @@ impl App {
                 }
                 Err(e) => (empty(), tr!("Could not open {path}: {error}", path = p.display(), error = e)),
             },
-            None if demo => (demo_doc(), tr!("Demo project: Space to play, S to split, Ctrl+Z to undo, F1 for shortcuts").into()),
-            None => (empty(), tr!("New project: import media (Ctrl+I, or drag it from File Explorer) · Ctrl+O: open a project · F1: shortcuts").into()),
+            None if demo => (demo_doc(), tr!("Demo project: Space to play, {split} to split, Ctrl+Z to undo, F1 for shortcuts", split = keys::said(Cmd::Split))),
+            None => (empty(), tr!(
+                "New project: import media ({import}, or drag it from File Explorer) · {open}: open a project · F1: shortcuts",
+                import = keys::said(Cmd::Import),
+                open = keys::said(Cmd::Open)
+            )),
         };
         crate::crash::step("project ready");
         let mut st = State::open(doc, Some(cc.egui_ctx.clone()));
@@ -816,9 +835,8 @@ impl App {
         crate::crash::step("audio output opened");
         crate::crash::note("Audio", audio.clone());
         st.status = tr!("{status}   ·   Audio: {device}", status = st.status, device = audio);
-        let updater = Updater::new(user_file::kept());
         st.reframe.on = updater.prefs().reframe;
-        st.ramps_follow = updater.prefs().ramps_follow;
+        st.points_follow = updater.prefs().points_follow;
         let wheel_frame = updater.prefs().wheel_frame;
         let gpu = gpu::Shared::open(&cc.egui_ctx, updater.prefs().gpu);
         st.templates.gpu = Some(gpu.clone());
@@ -863,7 +881,7 @@ impl App {
             loop_playback: false,
             loop_region: false,
             slow_shuttle: false,
-            help: false,
+            keys: KeysWindow::new(first),
             goto: None,
             layout_chord: None,
             clipboard: None,
@@ -932,6 +950,8 @@ impl App {
             let n: usize = v.parse().unwrap_or(0);
             let p = &self.st.doc.project;
             match k {
+                "welcome" => self.keys = KeysWindow::new(true),
+                "keys" => self.updater.set_keys(Choice::of(Profile::from_id(v).unwrap_or_default())),
                 "new" => self.replace_document(Document::new(Project::new(Default::default()))),
                 "exchange" => {
                     self.export_edit(PathBuf::from(v), ctx);
@@ -1408,7 +1428,7 @@ impl App {
         let audio_library = std::mem::take(&mut self.st.audio_library);
         let (fx_clipboard, audio_fx_clipboard) = (std::mem::take(&mut self.st.fx_clipboard), std::mem::take(&mut self.st.audio_fx_clipboard));
         let (tool, mode, reframe, moves) = (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options);
-        let ramps_follow = self.st.ramps_follow;
+        let points_follow = self.st.points_follow;
         self.autosaves.opened(&doc);
         let window = self.st.window.take();
         self.st = State::open(doc, window);
@@ -1425,7 +1445,7 @@ impl App {
         self.st.audio_library = audio_library;
         (self.st.fx_clipboard, self.st.audio_fx_clipboard) = (fx_clipboard, audio_fx_clipboard);
         (self.st.tool, self.st.mode, self.st.reframe.on, self.st.moves.options) = (tool, mode, reframe, moves);
-        self.st.ramps_follow = ramps_follow;
+        self.st.points_follow = points_follow;
         self.match_offer = None;
         self.export.forget_file();
         self.regions.clear();
@@ -1813,6 +1833,28 @@ impl App {
         }
     }
 
+    fn play_pause(&mut self) {
+        if self.playback.is_playing() {
+            self.pause_here();
+        } else {
+            self.start_play(self.st.cursor, 1.0);
+        }
+    }
+
+    /// Plays or stops as Space does ([`keys::play`]).
+    fn play_like_space(&mut self) {
+        if keys::play() == Cmd::PlayPause { self.play_pause() } else { self.toggle_play() }
+    }
+
+    /// Space pauses in place, or goes back to where playback started: the other one, from now on.
+    fn switch_pause(&mut self) {
+        let mut choice = self.updater.prefs().keys.clone().unwrap_or_default();
+        let stays = keys::play() != Cmd::PlayPause;
+        choice.set_pause(stays);
+        self.updater.set_keys(choice);
+        self.st.status = if stays { tr!("Space pauses where playback is, then goes on from there") } else { tr!("Space goes back to where playback started") }.into();
+    }
+
     /// Playback from `from` at `speed` (1 = normal, negative = reverse). At the end of the
     /// project, forward restarts from the start; at the start, reverse restarts from the end.
     fn start_play(&mut self, from: Time, speed: f64) {
@@ -1901,7 +1943,10 @@ impl App {
         let rate = self.st.doc.project.settings.frame_rate;
         self.playback.stop();
         let t = self.playback.position().clamp(Time::ZERO, self.st.doc.project.duration());
+        // Paused inside the region that was playing: it goes on to its end afterwards.
+        let region_play = self.st.region_play;
         self.st.set_cursor(snap_to_frame(t, rate));
+        self.st.region_play = region_play && self.st.region.is_some_and(|(a, b)| a <= self.st.cursor && self.st.cursor < b);
     }
 
     fn timeline_idle(&self) -> bool {
@@ -1999,8 +2044,8 @@ impl App {
                 if ui.add_enabled(undo.is_some(), egui::Button::new(theme::entry(&undo.unwrap_or_else(|| format!("{}\tCtrl+Z", tr!("Undo")))))).clicked() {
                     self.undo();
                 }
-                let redo = self.st.doc.history.redo_label().map(|l| format!("{}\tCtrl+Y", tr!("Redo “{action}”", action = i18n::tr(l))));
-                if ui.add_enabled(redo.is_some(), egui::Button::new(theme::entry(&redo.unwrap_or_else(|| format!("{}\tCtrl+Y", tr!("Redo")))))).clicked() {
+                let redo = self.st.doc.history.redo_label().map(|l| format!("{}\t{}", tr!("Redo “{action}”", action = i18n::tr(l)), keys::key_of(Cmd::Redo)));
+                if ui.add_enabled(redo.is_some(), egui::Button::new(theme::entry(&redo.unwrap_or_else(|| format!("{}\t{}", tr!("Redo"), keys::key_of(Cmd::Redo)))))).clicked() {
                     self.redo();
                 }
                 ui.separator();
@@ -2024,7 +2069,7 @@ impl App {
                 ui.separator();
                 ui.menu_button(theme::entry(&format!("{}\t{}", tr!("Ripple editing"), keys::key_of(Cmd::Ripple))), |ui| self.ripple_menu(ui));
                 ui.checkbox(&mut self.st.snapping, theme::entry(&format!("{}\t{}", tr!("Snapping (Shift to ignore)"), keys::key_of(Cmd::Snapping))));
-                inspector::ramps_follow_box(ui, &mut self.st.ramps_follow);
+                inspector::points_follow_box(ui, tr!("Velocity and Pan/Crop points follow the clip's edges"), &mut self.st.points_follow);
                 ui.separator();
                 ui.menu_button(theme::entry(&format!("{}\t{}", tr!("Edit tool"), tools::active_name(self.st.tool, self.st.mode))), |ui| tools::tool_menu(ui, &mut self.st));
             });
@@ -2080,7 +2125,7 @@ impl App {
             });
             ui.menu_button(i18n::trc("menu", "Help"), |ui| {
                 if item(ui, tr!("Keyboard and mouse shortcuts"), Cmd::Help) {
-                    self.help = true;
+                    self.keys.open = true;
                     ui.close();
                 }
                 ui.separator();
@@ -2104,20 +2149,23 @@ impl App {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             let playing = self.playback.is_playing();
-            if theme::transport(ui, icons::TO_START, false, tr!("Start of project (Ctrl+Home or W)")).clicked() {
+            if theme::transport(ui, icons::TO_START, false, &keys::with_key(tr!("Start of project"), Cmd::ProjectStart)).clicked() {
                 self.st.set_cursor(Time::ZERO);
             }
-            if theme::transport(ui, if playing { icons::PAUSE } else { icons::PLAY }, false, tr!("Play / stop (Space)")).clicked() {
-                self.toggle_play();
+            if theme::transport(ui, if playing { icons::PAUSE } else { icons::PLAY }, false, &keys::with_key(tr!("Play / stop"), keys::play())).clicked() {
+                self.play_like_space();
             }
             if theme::transport(ui, icons::STOP, false, tr!("Stop and return to where playback started (Esc)")).clicked() && playing {
                 self.toggle_play();
             }
-            if theme::transport(ui, icons::TO_END, false, tr!("End of project (Ctrl+End)")).clicked() {
+            if theme::transport(ui, icons::TO_END, false, &keys::with_key(tr!("End of project"), Cmd::ProjectEnd)).clicked() {
                 self.st.set_cursor(self.st.doc.project.duration());
             }
-            if theme::transport(ui, icons::LOOP, self.loop_playback, tr!("Loop playback (Q): of the render region, if there is one")).clicked() {
+            if theme::transport(ui, icons::LOOP, self.loop_playback, &tr!("Loop playback ({key}): of the render region, if there is one", key = keys::said(Cmd::Loop))).clicked() {
                 self.loop_playback ^= true;
+            }
+            if theme::transport(ui, icons::PLAY_PAUSE, keys::play() == Cmd::PlayPause, &tr!("Pause in place ({key}): Space stops playback where it is, then goes on from there. Off: Space goes back to where playback started, as Esc always does.", key = keys::said(Cmd::SpacePauses))).clicked() {
+                self.switch_pause();
             }
             if theme::transport(ui, icons::REFRAME, self.st.reframe.on, tr!("Reframe in the preview: drag the selected clip to move it, its corners to size it, its handle to turn it (Shift: no snapping, 15° steps). Right-click: more.")).clicked() {
                 self.st.reframe.on ^= true;
@@ -2185,7 +2233,7 @@ impl App {
                 }
                 if let Some(h) = hdr {
                     ui.label(egui::RichText::new(h.label()).size(theme::SMALL).color(theme::MARK))
-                        .on_hover_text(tr!("HDR project: on this SDR display, highlights above white are softened in the preview.\nScopes and export keep the full image.\nSetting: project properties (Alt+Enter)."));
+                        .on_hover_text(tr!("HDR project: on this SDR display, highlights above white are softened in the preview.\nScopes and export keep the full image.\nSetting: project properties ({key}).", key = keys::said(Cmd::ProjectProperties)));
                 }
                 // The picture's size and rate; the rest (frame, time it took, engine) on hover. Under
                 // an "i" where there is no room: never cut.
@@ -2273,11 +2321,11 @@ impl App {
 
     /// Snapping, undo and redo: on the right of the menu bar.
     fn edit_buttons(&mut self, ui: &mut egui::Ui) {
-        let redo = self.st.doc.history.redo_label().map(|l| format!("{}  (Ctrl+Y)", tr!("Redo “{action}”", action = i18n::tr(l)))).unwrap_or_else(|| tr!("Nothing to redo").into());
+        let redo = self.st.doc.history.redo_label().map(|l| keys::with_key(&tr!("Redo “{action}”", action = i18n::tr(l)), Cmd::Redo)).unwrap_or_else(|| tr!("Nothing to redo").into());
         if theme::tool_if(ui, self.st.doc.history.redo_label().is_some(), icons::REDO, false, redo).clicked() {
             self.redo();
         }
-        let undo = self.st.doc.history.undo_label().map(|l| format!("{}  (Ctrl+Z)", tr!("Undo “{action}”", action = i18n::tr(l)))).unwrap_or_else(|| tr!("Nothing to undo").into());
+        let undo = self.st.doc.history.undo_label().map(|l| keys::with_key(&tr!("Undo “{action}”", action = i18n::tr(l)), Cmd::Undo)).unwrap_or_else(|| tr!("Nothing to undo").into());
         if theme::tool_if(ui, self.st.doc.history.undo_label().is_some(), icons::UNDO, false, undo).clicked() {
             self.undo();
         }
@@ -2287,7 +2335,7 @@ impl App {
         }
         let on = self.st.ripple.is_on();
         let resp = theme::switch(ui, icons::RIPPLE, tr!("Ripple"), on)
-            .on_hover_text(tr!("Ripple editing (Ctrl+L): {mode}\nDeleting closes the gap, trimming or moving pulls what follows, dropping media inserts it.\nRight-click: scope", mode = self.st.ripple.label()));
+            .on_hover_text(tr!("Ripple editing ({key}): {mode}\nDeleting closes the gap, trimming or moving pulls what follows, dropping media inserts it.\nRight-click: scope", mode = self.st.ripple.label(), key = keys::said(Cmd::Ripple)));
         if resp.clicked() {
             self.st.toggle_ripple();
         }
@@ -2495,7 +2543,7 @@ impl App {
     fn answer_match(&mut self, accept: bool) {
         let Some(offer) = self.match_offer.take() else { return };
         if !accept {
-            self.st.status = tr!("Project settings kept (Ctrl+K to change them)").into();
+            self.st.status = tr!("Project settings kept ({key} to change them)", key = keys::said(Cmd::ProjectProperties));
             return;
         }
         let rate = offer.rate.unwrap_or(self.st.doc.project.settings.frame_rate);
@@ -2651,6 +2699,8 @@ impl App {
                 }
             }
             Some("text") => raw.events.push(egui::Event::Text(w[1..].join(" "))),
+            // What Windows makes of Ctrl+X, and of Shift+Delete.
+            Some("cut") => raw.events.push(egui::Event::Cut),
             Some("wheel") => {
                 // wheel X Y NOTCHES: wheel (with the current modifiers) at point X Y.
                 raw.events.push(egui::Event::PointerMoved(pos));
@@ -2733,7 +2783,10 @@ impl eframe::App for App {
         }
         self.receive_edit(false, &ctx);
         self.edit_written(false);
-        let asking = self.exchange.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
+        if let Some(choice) = self.keys.listen(&ctx, &self.updater.prefs().keys.clone().unwrap_or_default()) {
+            self.updater.set_keys(choice);
+        }
+        let asking = self.keys.asks() || self.exchange.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
         if !asking {
             crate::highlights_ui::keys(&ctx, &mut self.st);
             if self.viewer.keys(&ctx, &mut self.st) {
@@ -2905,7 +2958,7 @@ impl eframe::App for App {
         crate::stabilize_ui::poll(&mut self.st, &ctx);
         crate::crosses::poll(&mut self.st, &ctx);
         crate::rhythm::poll(&mut self.st, &ctx);
-        self.updater.set_ramps_follow(self.st.ramps_follow);
+        self.updater.set_points_follow(self.st.points_follow);
         self.updater.set_wheel_frame(self.pancrop.wheel_frame);
         crate::sound_library::poll(&mut self.st, &ctx);
         media_ui::poll(&mut self.st, &ctx);
@@ -3060,7 +3113,7 @@ impl eframe::App for App {
             self.st.status = tr!("Autosave failed: {error}", error = e);
         }
 
-        self.help_window(&ctx);
+        self.keys_windows(&ctx);
         self.goto_window(&ctx);
         self.close_dialog(&ctx);
         self.leaving_dialog(&ctx);
@@ -3148,16 +3201,37 @@ fn demo_doc() -> Document {
     Document::new(rveg_engine::demo::build())
 }
 
-/// The mouse, in the help (F1); the keyboard shortcuts come from `keys::BINDINGS`.
+/// The mouse, in the help (F1), one line after the other.
+fn mouse_help() -> Vec<String> {
+    let keys = [
+        ("in", Cmd::RegionIn),
+        ("out", Cmd::RegionOut),
+        ("keep", Cmd::SourceKeep),
+        ("place", Cmd::SourcePlace),
+        ("insert", Cmd::SourceInsert),
+        ("end", Cmd::SourceEnd),
+        ("ram", Cmd::RamPreview),
+        ("unram", Cmd::ClearRamPreview),
+        ("volume", Cmd::VolumeEnvelope),
+        ("balance", Cmd::BalanceEnvelope),
+        ("templates", Cmd::ShowTemplates),
+    ]
+    .map(|(name, cmd)| (name, keys::said(cmd)));
+    let named: Vec<(&str, &dyn std::fmt::Display)> = keys.iter().map(|(name, key)| (*name, key as &dyn std::fmt::Display)).collect();
+    let line = |(k, line): (usize, &&str)| format!("{}{}", if k > 0 { "  " } else { "" }, i18n::format(i18n::tr(line), &named));
+    MOUSE_HELP.iter().flat_map(|item| item.iter().enumerate().map(line)).collect()
+}
+
+/// The mouse, in the help (F1); the keyboard shortcuts come from `keys::bindings`.
 const MOUSE_HELP: &[&[&str]] = &[
-    &[n_("Cursor: click in the ruler or the timeline; drag the playhead")],
+    &[n_("Cursor: click in the ruler or the timeline; drag the playhead (over the edge or the fade of a clip, the clip comes first)")],
     &[n_("Selection: click; Ctrl + click = add / remove; Shift + click = range (the tracks and times in between)")],
     &[n_("Move: drag the event (Shift: without snapping), also to another track")],
     &[n_("Trim: drag an edge (in an overlap, the end of the covered clip comes to the front)   ·   Playback rate (slow/fast motion): Ctrl + drag the right edge")],
     &[n_("Fades: pull the top corner of an event, then drag the yellow bar; right-click it: its curve")],
     &[
         n_("Media: move the mouse over a thumbnail to skim through it; click it to open it in the source viewer; Ctrl or Shift + click: several"),
-        n_("source viewer: I and O choose what is taken, M keeps that part aside, A places it at the cursor (Shift+A inserts it, E adds it at the end), Shift+Space plays it, Esc goes back to the project"),
+        n_("source viewer: {in} and {out} choose what is taken, {keep} keeps that part aside, {place} places it at the cursor ({insert} inserts it, {end} adds it at the end), Shift+Space plays it, Esc goes back to the project"),
     ],
     &[
         n_("Transition: overlap two events (crossfade); another effect: drag it from the panel onto them"),
@@ -3174,7 +3248,7 @@ const MOUSE_HELP: &[&[&str]] = &[
         n_("their ghost shows the space they will take (video, audio, length), on the target track or on new tracks;"),
         n_("the first media file of a new project offers to match the project to it (size, frame rate)"),
     ],
-    &[n_("RAM preview (Shift+B): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly. It stays, in green above the ruler, until you remove it (Ctrl+Shift+B)")],
+    &[n_("RAM preview ({ram}): the region (otherwise 10 s from the cursor) is computed in memory, then played smoothly. It stays, in green above the ruler, until you remove it ({unram})")],
     &[
         n_("Render region: drag in the empty part of the tracks, the top strip, or Ctrl + Shift + drag over an event;"),
         n_("double-click a clip: region over the whole clip;"),
@@ -3199,7 +3273,7 @@ const MOUSE_HELP: &[&[&str]] = &[
     ],
     &[n_("Keyframes of Pan/Crop and effects: select them, Ctrl+C, then Ctrl+V on another clip")],
     &[
-        n_("Track envelopes (V, P or right-click the header): drag the line = raise / lower; double-click = point;"),
+        n_("Track envelopes ({volume}, {balance} or right-click the header): drag the line = raise / lower; double-click = point;"),
         n_("drag a point; right-click = curve, delete, hide"),
     ],
     &[n_("A clip's Pan/Crop, effects and color grading: its icons at the top right (“Pan/Crop”, “Effects”, “Color” panels)")],
@@ -3210,7 +3284,7 @@ const MOUSE_HELP: &[&[&str]] = &[
     &[n_("Gallery: “Import image…” for a reference; double-click = compare it in the preview; Match")],
     &[n_("Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)")],
     &[
-        n_("Templates (Alt+M): a montage whose clips are replaced; its cuts, speed, effects and music stay. Drop a clip on an empty place"),
+        n_("Templates ({templates}): a montage whose clips are replaced; its cuts, speed, effects and music stay. Drop a clip on an empty place"),
         n_("of the timeline to fill it, or with Alt on any clip to replace it; right-click a clip: “Replace the clip…”"),
     ],
     &[

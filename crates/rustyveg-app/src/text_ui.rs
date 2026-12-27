@@ -376,7 +376,7 @@ pub fn command(st: &mut State, cmd: Cmd, ctx: &egui::Context) -> bool {
     let mut panel = std::mem::take(&mut st.text);
     match cmd {
         // Backspace takes out what is chosen, like Delete.
-        Cmd::Delete | Cmd::PreviousRegion => panel.remove(st, false),
+        Cmd::Delete | Cmd::RippleDelete | Cmd::PreviousRegion => panel.remove(st, false),
         Cmd::Copy | Cmd::Cut => {
             ctx.copy_text(panel.range().map(|r| panel.words(r)).unwrap_or_default());
             if cmd == Cmd::Cut {
