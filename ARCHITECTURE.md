@@ -2379,7 +2379,8 @@ They ship with Rustyveg, in the folder `ai-engine` beside the editor: nothing to
 free of charge but not open source; Microsoft's terms allow it in an application for Windows, and the `README.txt` of the
 folder names the terms of each file. `packaging/ai-engine.ps1` makes that folder: it takes both libraries from the package
 that Microsoft publishes, whose fingerprint it checks, and adds the C++ runtime they need, which Windows does not have by
-itself. `package.ps1` calls it; after building from the sources, call it once, or do without the AI tools.
+itself. It also makes the files of the models (§ 5.13). `package.ps1` calls it; after building from the sources, call it
+once, or do without the AI tools.
 
 **The preview first.** The graphics card serves the programs in the order of their priority
 (`D3DKMTSetProcessSchedulingPriorityClass`). The engine is always behind the others, and while the video plays or the
@@ -2390,6 +2391,60 @@ takes 17.2 s when both are equal). Exporting a 4K edit takes the same 4 s with o
 **Checks.** `rveg_ai::check` runs two small models whose answer is known, one fed by the other: this is the **Try it** of
 the menu. `tests/engine.rs` makes the engine fall, freeze, answer late, print anything, and be stopped. `rustyveg --try-ai`
 does the same check from the command line: the release is only published if the installed copy passes it.
+
+### 5.13 An object cut out with one click
+
+Someone clicks a person, a car or a weapon in the preview: its outline is found, then followed over the whole clip, and the
+tracks beneath show around it. The model is SAM 2.1 (tiny), by Meta, under the Apache 2.0 license.
+
+**What the model does, and what the editor does.** SAM 2.1 is four graphs: *look* at a picture, *find* the object in it,
+*keep* what is worth remembering of it, *recall* that in the next picture. They come from a public ONNX export. What makes
+them follow an object, the memory of the pictures before, is `rveg_ai::cutout`: the pictures clicked on, the last three
+where the object was found, and what it looked like in the last fifteen. The model learned to remember six pictures: with three,
+the masks are the same at 99.6 % on average or better, in three quarters of the time. All of that stays on the graphics card from one
+graph to the next (`sam.rs` changes the graphs for it); only the masks come back.
+
+**45 MB instead of 165.** `rveg-ai-pack` writes the four graphs in one file: the weights on 8 bits, with a scale for each number
+they give, and only the parts that are used. The engine makes whole models of them again when it reads the file, in 16 bits for a
+graphics card, in 32 bits for a processor. The file ships in the folder `ai-engine`.
+
+**What one click means.** The model answers with three masks: the whole of something, a part, a detail. The whole comes first,
+even when the model is surer of a part: a person, before their coat. A right-click goes to the next one. A frame drawn
+around the object has one answer only.
+
+**Lost, and found again.** For each picture, the model says how sure it is that the object is there. Below a threshold it is
+hidden, and that picture is not remembered. It takes much more to believe that it is back than to believe that it is still
+there: after a cut, something else may look a bit like it. The masks are then tidied: specks and pinholes go away.
+
+**In the project.** A mask is a grid of 256 × 256 values. What is kept is its outline (`rveg_core::outline`): on which side
+each point is, and where the outline passes between two of them, written with an adaptive arithmetic coder. That is about 380 bytes
+a picture, 30 pictures a second at most: 150 kB for 10 s. Like a cross, a cutout belongs to the *media*, by the numbers
+of its pictures: cutting the clip, changing its speed or copying it breaks nothing. Rendering needs neither the engine nor the
+model.
+
+**Drawn as a window.** A window of kind `cutout` is one more shape of the masks (§ 4.5) and of the color layers: softness, expansion,
+inversion and combinations work as with the others. It reads how far each place is from the outline (`Figure`), so its edge
+is as sharp in 4K as in the preview. Between two outlines, the distances are mixed. The processor and the graphics card give the
+same pictures (`gpu::tests`). *Smart edge* stays at 0 on such a window: the outline is already on the subject, and settling it by
+the colors eats into faces.
+
+**While it works.** The object is followed forward from the click, then backward. The pictures are read ahead, squashed to
+1024 × 1024 without going through the colors of the preview. What is found enters the project every two seconds, inside the step
+of the history that made the cut-out: undo takes everything back at once. A clip made longer has its object followed on by itself.
+
+| Measured on an RTX 5070 | |
+|---|---|
+| The models read, once | 1.1 s |
+| A picture looked at when the mouse arrives, then each move of the mouse | 17 ms, then 6 ms |
+| A picture followed, 1080p | 36 ms |
+| A 10 s clip at 60 pictures per second, engine started and models read included: 1080p, 1440p | 12.5 s, 13.3 s |
+| The same picture on the processor (Ryzen 9 9900X) | 1 s |
+
+Tried without success to go faster: fewer remembered pictures loses thin slivers of a subject almost hidden; the attention of
+the model as one operation of ONNX Runtime is quicker alone, but slower inside the model with DirectML.
+
+**Checks.** `tests/cutout.rs` (ignored: it needs the models) measures it on pictures given to it. The outlines, the memory, the
+object on a clip that is cut, sped up, reversed, reframed or stabilized, and the undo steps have ordinary tests.
 
 ## 6. In-house project format
 

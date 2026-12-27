@@ -82,7 +82,7 @@ impl Models for Runtime {
                 self.forget(None);
                 back(&Answer::Done, &[]);
             }
-            Ask::Load { path } => back(&self.load(&path)?, &[]),
+            Ask::Load { path, part } => back(&self.load(&path, part)?, &[]),
             Ask::Run { model, inputs, outputs, forget } => {
                 self.forget(Some(&forget));
                 self.run(model, &inputs, &mut sent, &outputs, back)?;
@@ -192,7 +192,7 @@ mod toy {
                     back(&Answer::Done, &[]);
                     return Ok(());
                 }
-                Ask::Load { path } => {
+                Ask::Load { path, .. } => {
                     names.push(path.to_string_lossy().into_owned());
                     back(&Answer::Loaded { model: names.len() - 1, inputs: Vec::new(), outputs: Vec::new() }, &[]);
                     return Ok(());

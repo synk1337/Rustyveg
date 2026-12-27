@@ -208,6 +208,8 @@ pub(crate) fn outline(w: &Window, s: &WindowShape, t: Time, out: f32) -> Vec<[f3
         }
         WindowKind::Polygon => pushed(&local_path(w, s, t).flatten(1e-3), out),
         WindowKind::Gradient => vec![[out, -4.0], [out, 4.0]],
+        // Drawn by its own lines ([`draw_outline`]).
+        WindowKind::Cutout => Vec::new(),
     };
     local.into_iter().map(|l| to_world(s, l)).collect()
 }
@@ -322,6 +324,8 @@ fn handles(map: &Map, w: &Window, s: &WindowShape, t: Time, bounds: Rect, points
     let (a, b) = (s.width * 0.5, s.height * 0.5);
     match w.kind {
         WindowKind::Gradient => {}
+        // An object is where it is: nothing to hold.
+        WindowKind::Cutout => return out,
         WindowKind::Polygon => {
             let path = local_path(w, s, t);
             for &k in points {
@@ -426,22 +430,41 @@ pub fn mask_overlay(ui: &mut egui::Ui, st: &mut State, img: Rect, area: Rect) {
     }
 }
 
-/// The windows of `goal` attached to an object, where it brings them at the cursor. Returns their
-/// own tracking, for [`put_back`].
-pub(crate) fn carry(st: &State, goal: Goal, windows: &mut [Window]) -> Vec<(usize, Option<Envelope<Motion>>)> {
+/// What a window has of its own, while it is shown where an object brings it.
+pub(crate) enum Own {
+    /// Its tracking.
+    Track(Option<Envelope<Motion>>),
+    /// Its place, of which only the edge counts.
+    Shape(Envelope<WindowShape>),
+}
+
+/// The windows of `goal` that go with an object, or are around one, where it brings them at the cursor.
+/// Returns what they had of their own, for [`put_back`].
+pub(crate) fn carry(st: &State, goal: Goal, windows: &mut [Window]) -> Vec<(usize, Own)> {
     let mut own = Vec::new();
-    for (i, w) in windows.iter_mut().enumerate().filter(|(_, w)| w.attach.is_some()) {
-        if let Some(thing) = crate::crosses::window(goal, i) {
-            own.push((i, w.track.replace(Envelope::constant(thing.motion(&st.doc.project, &st.rt, st.cursor)))));
+    let (p, rt) = (&st.doc.project, &st.rt);
+    for (i, w) in windows.iter_mut().enumerate().filter(|(_, w)| w.attach.is_some() || w.object.is_some()) {
+        let Some(thing) = crate::crosses::window(goal, i) else { continue };
+        if let Some(object) = w.object {
+            let placed = thing.space(p, rt).and_then(|space| Scene::new(p, rt).outlined(w, &object, space, st.cursor));
+            if let Some(placed) = placed {
+                own.push((i, Own::Shape(std::mem::replace(&mut w.shape, placed.shape))));
+                w.figure = placed.figure;
+            }
+        } else {
+            own.push((i, Own::Track(w.track.replace(Envelope::constant(thing.motion(p, rt, st.cursor))))));
         }
     }
     own
 }
 
-pub(crate) fn put_back(windows: &mut [Window], own: Vec<(usize, Option<Envelope<Motion>>)>) {
-    for (i, track) in own {
+pub(crate) fn put_back(windows: &mut [Window], own: Vec<(usize, Own)>) {
+    for (i, own) in own {
         if let Some(w) = windows.get_mut(i) {
-            w.track = track;
+            match own {
+                Own::Track(track) => w.track = track,
+                Own::Shape(shape) => (w.shape, w.figure) = (shape, None),
+            }
         }
     }
 }
@@ -537,7 +560,7 @@ pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Windo
                 if let Some((_, _, p)) = on_edge {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::Copy);
                     painter.circle(p, 4.0, theme::faded(WINDOW_SELECTED, 0.35), Stroke::new(1.0, WINDOW_SELECTED));
-                } else if hit(q, windows).is_some() {
+                } else if hit(q, windows).is_some_and(|(i, _)| windows[i].kind != WindowKind::Cutout) {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::Move);
                 }
             }
@@ -619,8 +642,22 @@ pub(crate) fn windows_overlay(ui: &mut egui::Ui, map: &Map, windows: &mut [Windo
 /// The outline of a window as seen by `map`, its edge pushed `out` farther.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_outline(painter: &egui::Painter, map: &Map, w: &Window, s: &WindowShape, t: Time, out: f32, stroke: Stroke) {
+    if let Some(figure) = &w.figure {
+        // In heights of its picture, from its center.
+        let (across, down) = (s.width / figure.aspect().max(1e-3), s.height);
+        for line in figure.lines_at((out + s.grow) / down.max(1e-3)) {
+            painter.add(egui::Shape::line(line.into_iter().map(|p| map.screen(to_world(s, [p[0] * across, p[1] * down]))).collect(), stroke));
+        }
+        return;
+    }
     let pts: Vec<Pos2> = outline(w, s, t, out).into_iter().map(|p| map.screen(p)).collect();
     painter.add(if w.kind == WindowKind::Gradient { egui::Shape::line(pts, stroke) } else { egui::Shape::closed_line(pts, stroke) });
+}
+
+/// A line that shows on any picture.
+pub(crate) fn draw_line(painter: &egui::Painter, points: Vec<Pos2>, color: Color32) {
+    painter.add(egui::Shape::line(points.clone(), Stroke::new(3.0, Color32::from_black_alpha(110))));
+    painter.add(egui::Shape::line(points, Stroke::new(1.5, color)));
 }
 
 /// A point of a path: a square for a corner, a disc for a smooth one.
@@ -681,7 +718,8 @@ fn draw_handles(painter: &egui::Painter, map: &Map, w: &Window, t: Time, area: R
 /// whether something changed.
 #[allow(clippy::too_many_arguments)]
 fn drag(map: &Map, w: &mut Window, grab: Grab, chosen: &[usize], q: Pos2, moved: Vec2, (alt, shift): (bool, bool), t: Time, tol: Time) -> bool {
-    if moved == Vec2::ZERO {
+    // An object is where it is.
+    if moved == Vec2::ZERO || w.kind == WindowKind::Cutout {
         return false;
     }
     // We adjust the seen position (tracking included); the window keeps its place under the tracking.

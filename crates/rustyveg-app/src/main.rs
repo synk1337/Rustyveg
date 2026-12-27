@@ -20,6 +20,8 @@ mod color_ui;
 mod compositing_ui;
 mod crash;
 mod crosses;
+mod cutout_work;
+mod cutouts;
 mod dock;
 mod edge_view;
 mod exchange_ui;

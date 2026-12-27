@@ -48,7 +48,8 @@ pub enum Ask {
     /// Work begins: the engine stays until [`Ask::Close`].
     Open,
     Close,
-    Load { path: PathBuf },
+    /// A model, or that of this name in a file that has several ([`crate::packed`]).
+    Load { path: PathBuf, part: Option<String> },
     Run {
         model: usize,
         inputs: Vec<(String, Given)>,

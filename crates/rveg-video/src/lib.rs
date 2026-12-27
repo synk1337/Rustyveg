@@ -72,6 +72,7 @@ pub mod png;
 pub mod font;
 pub mod repair;
 pub mod secondary;
+mod squash;
 pub mod stabilize;
 pub mod time;
 pub mod stylize;

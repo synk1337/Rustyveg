@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 use crate::client::{Engine, Feed, Got, Trouble, Want};
-use crate::onnx::{Node, model};
+use crate::onnx::{Node, Setting, model};
 use crate::tensor::{Kind, Tensor};
 use crate::wire::About;
 
@@ -53,9 +53,9 @@ pub fn check(engine: &Engine, stop: &AtomicBool) -> Result<Checked, Trouble> {
     let filter = |from: usize, to: usize, seed: u32| Tensor::f32(&[to, from, 3, 3], &numbers(from * to * 9, seed, 3));
     let (w1, w2) = (filter(a, b, 1), filter(b, c, 2));
     let x = Tensor::f32(&[1, a, SIDE, SIDE], &numbers(a * SIDE * SIDE, 3, 8));
-    let conv = |inputs, outputs| Node { op: "Conv", inputs, outputs, ints: &[("kernel_shape", &[3, 3]), ("pads", &[1, 1, 1, 1])] };
+    let conv = |inputs, outputs| Node { op: "Conv", inputs, outputs, settings: &[("kernel_shape", Setting::Ints(&[3, 3])), ("pads", Setting::Ints(&[1, 1, 1, 1]))] };
     let models = [
-        ("check-1.onnx", model(&[("x", Kind::F32, &shape(a))], &[("m", Kind::F32, &shape(b))], &[("w", &w1)], &[conv(&["x", "w"], &["f"]), Node { op: "Relu", inputs: &["f"], outputs: &["m"], ints: &[] }])),
+        ("check-1.onnx", model(&[("x", Kind::F32, &shape(a))], &[("m", Kind::F32, &shape(b))], &[("w", &w1)], &[conv(&["x", "w"], &["f"]), Node { op: "Relu", inputs: &["f"], outputs: &["m"], settings: &[] }])),
         ("check-2.onnx", model(&[("m", Kind::F32, &shape(b))], &[("y", Kind::F32, &shape(c))], &[("w", &w2)], &[conv(&["m", "w"], &["y"])])),
     ];
     let folder = std::env::temp_dir().join(format!("rustyveg-ai-check-{}", std::process::id()));

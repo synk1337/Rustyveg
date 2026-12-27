@@ -153,6 +153,15 @@ impl Tensor {
         (self.kind == Kind::F16).then(|| self.view_mut())
     }
 
+    /// Its values in 32 bits, whether they are in halves or not (none if they are of another kind).
+    pub fn floats(&self) -> Vec<f32> {
+        match self.kind {
+            Kind::F32 => self.view().to_vec(),
+            Kind::F16 => self.view::<u16>().iter().map(|h| crate::packed::whole(*h)).collect(),
+            _ => Vec::new(),
+        }
+    }
+
     pub fn as_i64(&self) -> Option<&[i64]> {
         (self.kind == Kind::I64).then(|| self.view())
     }

@@ -461,6 +461,9 @@ pub(crate) struct WindowsCx<'a> {
     pub drawing: &'a mut Option<Drawing>,
     pub goal: Goal,
     pub crosses: &'a mut crate::crosses::Crosses,
+    pub cutouts: &'a mut crate::cutouts::Cutouts,
+    /// The media of the clip they are on, if they are on a clip.
+    pub media: Option<rveg_engine::Id>,
 }
 
 /// Adjusted window: the chosen one, otherwise the first (if `first_by_default`).
@@ -470,9 +473,10 @@ fn chosen(cx: &WindowsCx, n: usize) -> Option<usize> {
 
 fn windows_ui(ui: &mut egui::Ui, st: &mut State, windows: &mut Vec<Window>, layer: usize, t: Time, rate: FrameRate) -> Option<&'static str> {
     let target = color_target(st).unwrap_or(FxTarget::VideoOutput);
-    let start = if let FxTarget::Event(id) = target { edit::video_event(&st.doc.project, id).map_or(Time::ZERO, |e| e.start) } else { Time::ZERO };
+    let clip = if let FxTarget::Event(id) = target { edit::video_event(&st.doc.project, id) } else { None };
+    let (start, media) = (clip.map_or(Time::ZERO, |e| e.start), clip.map(|e| e.media));
     let (goal, seen) = (Goal::Layer(target, layer), Seen::of(st, target));
-    let mut cx = WindowsCx { selected: &mut st.color_window, first_by_default: true, start, effect: false, cut: false, seen, drawing: &mut st.masks.drawing, goal, crosses: &mut st.crosses };
+    let mut cx = WindowsCx { selected: &mut st.color_window, first_by_default: true, start, effect: false, cut: false, seen, drawing: &mut st.masks.drawing, goal, crosses: &mut st.crosses, cutouts: &mut st.cutouts, media };
     windows_list(ui, &mut cx, windows, t, rate)
 }
 
@@ -506,6 +510,7 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
                 *cx.drawing = (!on).then(|| Drawing::new(tool, cx.goal));
             }
         }
+        crate::cutouts::window_tools(ui, cx.cutouts, cx.goal, cx.media);
         if !windows.is_empty() {
             theme::help(ui, tr!("In the preview: drag a window or its handles (size, rotation). Free shape: drag its points; double-click its edge to add one, a point to make it round or sharp; Delete removes it."));
         }
@@ -541,14 +546,18 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
             let mut s = w.shape.value_at(t);
             let before = s;
             let gradient = w.kind == WindowKind::Gradient;
-            theme::row(ui, tr!("Shape"), tr!("Another shape in the same place, with its keyframes and its tracking"), |ui| {
-                let button = ui.button(format!("{}  {}", shape_name(w), icons::CHEVRON_DOWN));
-                if let Some(shape) = egui::Popup::menu(&button).show(shape_tiles).and_then(|r| r.inner) {
-                    shape.give_to(w);
-                    s = w.shape.value_at(t);
-                    changed = Some(n_("Window shape"));
-                }
-            });
+            if let Some(object) = w.object {
+                crate::cutouts::object_ui(ui, cx.cutouts, object);
+            } else {
+                theme::row(ui, tr!("Shape"), tr!("Another shape in the same place, with its keyframes and its tracking"), |ui| {
+                    let button = ui.button(format!("{}  {}", shape_name(w), icons::CHEVRON_DOWN));
+                    if let Some(shape) = egui::Popup::menu(&button).show(shape_tiles).and_then(|r| r.inner) {
+                        shape.give_to(w);
+                        s = w.shape.value_at(t);
+                        changed = Some(n_("Window shape"));
+                    }
+                });
+            }
             // The first one has nothing before it to be combined with.
             if i > 0 || w.join != Join::Add {
                 theme::row(ui, tr!("Combine"), tr!("With the windows above it in the list"), |ui| {
@@ -570,7 +579,7 @@ pub(crate) fn windows_list(ui: &mut egui::Ui, cx: &mut WindowsCx, windows: &mut 
             if !gradient {
                 plain_row(ui, tr!("Expand"), tr!("Pushes the edge outward, or inward (fraction of the frame height)"), &mut s.grow, -0.2..=0.2, 0.0, 3);
             }
-            if theme::subfold(ui, ("window position", i), tr!("Exact position"), false) {
+            if w.object.is_none() && theme::subfold(ui, ("window position", i), tr!("Exact position"), false) {
                 theme::flow(ui, |ui| {
                     let field = |ui: &mut egui::Ui, label: &str, v: &mut f32, speed: f64, suffix: &str| {
                         ui.label(label);
@@ -621,7 +630,7 @@ fn window_keys(ui: &mut egui::Ui, w: &mut Window, t: Time, rate: FrameRate) -> b
 
 /// The object window `i` goes with.
 fn tracking_ui(ui: &mut egui::Ui, cx: &mut WindowsCx, w: &mut Window, i: usize, rate: FrameRate) -> Option<&'static str> {
-    let thing = crate::crosses::window(cx.goal, i)?;
+    let thing = crate::crosses::window(cx.goal, i).filter(|_| w.object.is_none())?;
     if let Some(a) = &mut w.attach {
         return crate::crosses::settings(ui, cx.crosses, &thing, a, crate::crosses::Takes::WINDOW).then_some(n_("Follow an object"));
     }

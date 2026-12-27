@@ -135,6 +135,7 @@ impl App {
         if !typing {
             crate::masks::keys(&mut self.st, ctx);
             crate::crosses::keys(&mut self.st, ctx);
+            crate::cutouts::keys(&mut self.st, ctx);
         }
         // Ctrl+X / C / V (and Shift+Delete, Ctrl+Insert, Shift+Insert) arrive as separate
         // events.

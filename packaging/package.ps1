@@ -82,12 +82,14 @@ $texts.Add(([IO.File]::ReadAllText((Join-Path $root "crates\rveg-video\assets\yu
 $lines.Add("YuNet (face_detection_yunet_2023mar, weights converted) - MIT - [$($texts.Count)]")
 $texts.Add(([IO.File]::ReadAllText((Join-Path $root "crates\rveg-audio\assets\yamnet.LICENSE"))).Trim())
 $lines.Add("YAMNet (weights converted) - Apache-2.0 - [$($texts.Count)]")
+$texts.Add(([IO.File]::ReadAllText((Join-Path $root "LICENSE-APACHE"))).Trim())
+$lines.Add("Segment Anything Model 2.1 (tiny, by Meta; weights converted: small tables in the executables, the rest in ai-engine\cutout.models) - Apache-2.0 - [$($texts.Count)]")
 [void]$doc.AppendLine("Rustyveg $version - third-party licenses")
 [void]$doc.AppendLine("")
 [void]$doc.AppendLine("Rustyveg is distributed under the MIT or Apache-2.0 license (LICENSE-MIT, LICENSE-APACHE).")
 [void]$doc.AppendLine("It contains the following libraries; [n] refers to the n-th license text below.")
 [void]$doc.AppendLine("FFmpeg is not included: it runs as a separate program if it is installed.")
-[void]$doc.AppendLine("The folder ai-engine holds libraries of Microsoft, under their own terms: see its README.txt.")
+[void]$doc.AppendLine("The folder ai-engine holds libraries of Microsoft, under their own terms, and models: see its README.txt.")
 [void]$doc.AppendLine("")
 foreach ($l in $lines) { [void]$doc.AppendLine($l) }
 for ($i = 0; $i -lt $texts.Count; $i++) {

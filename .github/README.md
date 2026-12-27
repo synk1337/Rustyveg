@@ -135,6 +135,14 @@ Keep several versions of a shot in one clip, and compare them in place with one 
 effects do not change.
 </td>
 </tr>
+<tr>
+<td colspan="2" valign="top">
+<img src="images/cutout.webp" alt="A robot in front of a lake with a frame drawn around it and its outline found, then the same robot in front of a city at night"><br>
+<b>Cut out with one click</b> <i>(next version)</i><br>
+Click a person or an object, or drag a frame around it. Its outline is found, then followed over the whole clip, and
+another clip shows behind it. The AI is included and runs on your computer: nothing to download, nothing sent.
+</td>
+</tr>
 </table>
 
 **Editing**
@@ -171,6 +179,8 @@ effects do not change.
 - 22 audio effects, among them noise reduction, a de-esser, a compressor and a reverb, and a mixer.
 
 **Compositing**
+- **Cut out a person or an object with one click** *(next version)*: it is followed over the whole clip, and another one
+  shows behind it. The AI that finds it is included, and runs on your computer.
 - Masks with a pen, a freehand tool and an edge that settles on the subject. Their points are animated, to cut a moving
   person out of a clip (rotoscoping) and show another one behind.
 - Chroma key, 26 blend modes, track mattes and adjustment clips.
@@ -193,7 +203,7 @@ effects do not change.
   is kept when you reopen a project.
 - Robots edit at random for hours, and damaged files are opened on purpose, to find crashes before you do.
 
-**Private**: the subtitles, the best moments, the faces and the tracking are computed on your computer. No
+**Private**: the subtitles, the best moments, the faces, the cut-outs and the tracking are computed on your computer. No
 video, no sound and no text is sent anywhere.
 
 **In your language**: English, Français, Español, Português (Brasil), Deutsch, Italiano, Polski, Türkçe,
@@ -255,7 +265,7 @@ The order can change with what you report. A crash always comes before a new fea
 
 #### 0.11 · AI on your own computer
 - [x] An AI engine included in Rustyveg, in a program of its own: if it fails, your edit goes on *(next version)*
-- [ ] Cut out a person or an object with one click
+- [x] Cut out a person or an object with one click *(next version)*
 - [ ] Voice cleanup
 - [ ] Cleaner slow motion for very fast movements
 - [ ] Voice and music separation, if the license of the models allows it

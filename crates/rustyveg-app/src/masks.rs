@@ -7,7 +7,7 @@ use rveg_core::i18n::{n_, tr};
 use rveg_core::path::{Path, PathPoint, READY_SHAPES, ReadyShape};
 use rveg_core::window::{Window, WindowKind, WindowShape};
 use rveg_core::{Envelope, PluginRef, Time, tr, trn};
-use rveg_engine::{Id, edit};
+use rveg_engine::{Id, Project, edit};
 
 use crate::app::{FxTarget, State};
 use crate::color_ui::{color_target, grade_of, local_time, slot};
@@ -123,11 +123,33 @@ pub fn finish(st: &mut State, tolerance: f32) {
         st.masks.drawing = Some(Drawing { stroke: Vec::new(), closing: false, ..d });
         return;
     };
-    match d.goal {
-        Goal::Clip(id) => cut_out(st, &[id], window),
+    let step = match d.goal {
+        Goal::Clip(_) => n_("Mask"),
+        Goal::Effect(..) => n_("Draw mask"),
+        Goal::Layer(..) => n_("Draw window"),
+    };
+    give(st, d.goal, step, |_| Some(window));
+    st.status = tr!("Shape drawn: drag its points to adjust it, double-click its edge to add one").to_owned();
+}
+
+/// Gives the window that `make` makes to what it is for, in one step of the history: it is the one
+/// adjusted then.
+pub fn give(st: &mut State, goal: Goal, step: &str, make: impl FnOnce(&mut Project) -> Option<Window>) {
+    let soft = if cuts_out(st, goal) { 0.0 } else { 0.01 };
+    let make = |p: &mut Project| {
+        let mut w = make(p)?;
+        // Known to the pixel, or nearly: enough for a correction not to show where it stops.
+        if w.object.is_some() {
+            w.shape = Envelope::constant(WindowShape { soft, ..w.shape.value_at(Time::ZERO) });
+        }
+        Some(w)
+    };
+    match goal {
+        Goal::Clip(id) => cut_out_with(st, &[id], step, make),
         Goal::Effect(target, index) => {
             let mut at = None;
-            st.doc.edit(n_("Draw mask"), |p| {
+            st.doc.edit(step, |p| {
+                let Some(window) = make(p) else { return };
                 if let Some(fx) = crate::fx_library::chain_of_mut(p, target).and_then(|c| c.get_mut(index)) {
                     fx.mask.push(window);
                     at = Some((target, index, fx.mask.len() - 1));
@@ -137,7 +159,8 @@ pub fn finish(st: &mut State, tolerance: f32) {
         }
         Goal::Layer(target, layer) => {
             let mut at = None;
-            st.doc.edit(n_("Draw window"), |p| {
+            st.doc.edit(step, |p| {
+                let Some(window) = make(p) else { return };
                 if let Some(l) = slot(p, target).and_then(|g| g.as_mut()).and_then(|g| g.layers.get_mut(layer)) {
                     l.windows.push(window);
                     at = Some(l.windows.len() - 1);
@@ -146,7 +169,6 @@ pub fn finish(st: &mut State, tolerance: f32) {
             st.color_window = at.or(st.color_window);
         }
     }
-    st.status = tr!("Shape drawn: drag its points to adjust it, double-click its edge to add one").to_owned();
 }
 
 /// Whether the shapes of `goal` cut the picture out (their edge is clean).
@@ -161,10 +183,15 @@ fn cuts_out(st: &mut State, goal: Goal) -> bool {
 /// Cuts clips out along `window`, added to the Mask effect of each (which gets one, before the
 /// effects that surround the picture, if it has none): shown then in the Effects panel.
 pub fn cut_out(st: &mut State, clips: &[Id], window: Window) {
+    cut_out_with(st, clips, n_("Mask"), |_| Some(window));
+}
+
+fn cut_out_with(st: &mut State, clips: &[Id], step: &str, make: impl FnOnce(&mut Project) -> Option<Window>) {
     let rt = st.rt.clone();
     let Some(info) = rt.registry.info(MASK) else { return };
     let mut shown = None;
-    st.doc.edit(n_("Mask"), |p| {
+    st.doc.edit(step, |p| {
+        let Some(window) = make(p) else { return };
         for id in clips {
             let Some(e) = edit::video_event_mut(p, *id) else { continue };
             let index = mask_of(&e.fx).unwrap_or_else(|| {
@@ -325,6 +352,9 @@ pub fn menu(ui: &mut egui::Ui, st: &mut State, ids: &[Id]) -> bool {
     let mut done = false;
     let menu = ui.menu_button(tr!("Mask"), |ui| {
         let one = clips.len() == 1;
+        if crate::cutouts::menu(ui, st, &clips) {
+            done = true;
+        }
         for (tool, icon, text) in [(Tool::Pen, icons::PEN, tr!("Draw with the pen")), (Tool::Freehand, icons::LASSO, tr!("Draw freehand"))] {
             let b = ui.add_enabled(one, egui::Button::new(icons::with(icon, text))).on_hover_text(help(tool)).on_disabled_hover_text(tr!("One clip at a time: it is drawn over its picture"));
             if b.clicked() {

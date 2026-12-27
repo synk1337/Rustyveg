@@ -919,6 +919,9 @@ pub struct MediaItem {
     /// The details followed in its picture ([`crate::cross`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub crosses: Vec<crate::cross::Cross>,
+    /// The objects cut out of its picture ([`crate::cutout`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cutouts: Vec<crate::cutout::Cutout>,
     /// It belongs to the montage (a logo, a texture), or gives its place to another one in a
     /// template; `None`: by what it is ([`crate::slots::staying`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -927,7 +930,7 @@ pub struct MediaItem {
 
 impl MediaItem {
     pub fn new(id: Id, name: &str, source: MediaSource) -> MediaItem {
-        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), crosses: Vec::new(), stays: None }
+        MediaItem { id, name: name.to_owned(), source, beats: None, parts: Vec::new(), sounds: None, transcripts: Vec::new(), crosses: Vec::new(), cutouts: Vec::new(), stays: None }
     }
 
     /// Is it the picture of a place still to be filled?

@@ -112,7 +112,7 @@ impl Project {
 
         // Identifiers: each its own, below the next one.
         let largest = |p: &Project| {
-            let media = p.media.iter().flat_map(|m| std::iter::once(m.id.0).chain(m.parts.iter().map(|part| part.id.0)).chain(m.crosses.iter().map(|c| c.id.0)));
+            let media = p.media.iter().flat_map(|m| std::iter::once(m.id.0).chain(m.parts.iter().map(|part| part.id.0)).chain(m.crosses.iter().map(|c| c.id.0)).chain(m.cutouts.iter().map(|c| c.id.0)));
             let video = p.each_timeline().flat_map(|t| t.video).flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().flat_map(|e| std::iter::once(e.id.0).chain(e.slot.map(|s| s.id.0)).chain(take_ids(&e.takes)))));
             let audio = p.each_timeline().flat_map(|t| t.audio).flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().flat_map(|e| std::iter::once(e.id.0).chain(take_ids(&e.takes)))));
             let folders = p.folders.iter().chain(p.timelines.iter().flat_map(|t| &t.folders)).map(|f| f.id.0);
@@ -132,6 +132,7 @@ impl Project {
             own(&mut r, &mut m.id);
             m.parts.iter_mut().for_each(|part| own(&mut r, &mut part.id));
             m.crosses.iter_mut().for_each(|c| own(&mut r, &mut c.id));
+            m.cutouts.iter_mut().for_each(|c| own(&mut r, &mut c.id));
         }
         let mut tracks = |video: &mut [VideoTrack], audio: &mut [AudioTrack]| {
             for t in video {
@@ -169,6 +170,11 @@ impl Project {
                     c.fixes.sort_unstable();
                     r.0 += 1;
                 }
+            }
+            r.keep(&mut m.cutouts, |c| !c.outlines.is_empty());
+            for c in &mut m.cutouts {
+                r.set(&mut c.step, |v| v.clamp(1, 1000));
+                r.set(&mut c.first, |v| v.clamp(0, i64::from(u32::MAX)));
             }
             if let MediaSource::VideoGenerator { width, height, .. } = &mut m.source {
                 r.set(width, |v| v.clamp(1, 16_384));

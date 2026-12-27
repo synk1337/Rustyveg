@@ -36,6 +36,15 @@ impl Matrix {
             Matrix::Smpte240 => (0.212, 0.087),
         }
     }
+
+    /// From the chroma back to the colors: how much of Cr there is in the red, of Cb and of Cr in the
+    /// green, of Cb in the blue.
+    pub fn back(self) -> [f32; 4] {
+        let (kr, kb) = self.weights();
+        let kg = 1.0 - kr - kb;
+        let (rv, bu) = (2.0 * (1.0 - kr), 2.0 * (1.0 - kb));
+        [rv, -kb * bu / kg, -kr * rv / kg, bu]
+    }
 }
 
 /// How the samples of a decoded frame are laid out: the luma plane, then Cb, then Cr, without
@@ -148,16 +157,24 @@ impl Planes {
         }
     }
 
+    /// Line `y` of a plane (0: luma, 1: Cb, 2: Cr), as wide as it is.
+    pub fn line(&self, plane: usize, y: u32, out: &mut [f32]) {
+        let [ky, oy, kc, oc] = self.layout.scales();
+        let (cw, ch) = self.layout.chroma(self.width, self.height);
+        let luma = self.width as usize * self.height as usize;
+        match plane {
+            0 => self.read(0, y, ky, oy, out),
+            _ => self.read(luma + (plane - 1) * cw as usize * ch as usize, y, kc, oc, out),
+        }
+    }
+
     /// The frame in RGB: chroma brought back to every pixel with a cubic, colors kept within 0..1.
     pub fn to_frame(&self) -> Frame {
         let (w, h, l) = (self.width as usize, self.height as usize, &self.layout);
         let (cw, ch) = l.chroma(self.width, self.height);
         let (cw, luma, chroma) = (cw as usize, w * h, cw as usize * ch as usize);
         let [ky, oy, kc, oc] = l.scales();
-        let (kr, kb) = l.matrix.weights();
-        let kg = 1.0 - kr - kb;
-        let (rv, bu) = (2.0 * (1.0 - kr), 2.0 * (1.0 - kb));
-        let (gu, gv) = (-kb * bu / kg, -kr * rv / kg);
+        let [rv, gu, gv, bu] = l.matrix.back();
         let mut lines = vec![0f32; w];
         let mut one = vec![0f32; cw];
         let mut mixed = [vec![0f32; cw], vec![0f32; cw]];

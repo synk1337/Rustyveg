@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 
+use rveg_core::window::{Object, Window};
 use rveg_core::{Attach, PluginRef, Time};
 use rveg_video::color::Grade;
 use rveg_video::pancrop::PanCrop;
@@ -45,23 +46,23 @@ impl Printer<'_> {
         hash(&self.buffer)
     }
 
-    /// Print of a color grade; the file of its LUT counts with its date.
-    fn grade(&mut self, g: Option<&Grade>) -> u64 {
+    /// Print of a color grade, of a clip that shows `own` or of anything else; the file of its LUT counts with its date.
+    fn grade(&mut self, g: Option<&Grade>, own: Option<Id>) -> u64 {
         let Some(g) = g.filter(|g| g.enabled) else { return 0 };
-        let attached = g.layers.iter().flat_map(|l| &l.windows).filter_map(|w| w.attach.as_ref());
-        let grade = attached.fold(self.of(g), |all, a| mix(all, self.attached(a, 0)));
+        let print = self.of(g);
+        let grade = self.windows(g.layers.iter().flat_map(|l| &l.windows), own, print);
         let Some(lut) = &g.lut else { return grade };
         let rt = self.rt;
         let file = *self.luts.entry(rt.resolve(std::path::Path::new(&lut.path))).or_insert_with_key(|p| hash(&std::fs::metadata(p).and_then(|m| m.modified()).ok()));
         mix(grade, file)
     }
 
-    /// Print of an effect chain (0: none that shows).
-    fn chain(&mut self, chain: &[PluginRef]) -> u64 {
+    /// Print of an effect chain (0: none that shows), of a clip that shows `own` or of anything else.
+    fn chain(&mut self, chain: &[PluginRef], own: Option<Id>) -> u64 {
         chain.iter().filter(|r| r.enabled).fold(0, |all, r| {
             let print = self.of(r);
-            let attached = r.attach.values().chain(r.mask.iter().filter_map(|w| w.attach.as_ref()));
-            mix(all, attached.fold(print, |all, a| mix(all, self.attached(a, 0))))
+            let print = r.attach.values().fold(print, |all, a| mix(all, self.attached(a, 0)));
+            mix(all, self.windows(r.mask.iter(), own, print))
         })
     }
 
@@ -81,10 +82,32 @@ impl Printer<'_> {
     /// Print of what moves the thing attached by `a`: the crosses of the media, and every clip that
     /// may show it.
     fn attached(&mut self, a: &Attach, depth: u32) -> u64 {
+        let print = self.crosses(a);
+        self.shown(a.media, print, depth)
+    }
+
+    /// Print of what a window is around: the outlines of the object, and every clip that may show it
+    /// (in a clip that shows `own` itself, there is no other to look at).
+    fn object(&mut self, o: &Object, own: Option<Id>) -> u64 {
         let project = self.project;
-        let mut print = self.crosses(a);
+        let cutouts = project.media_item(o.media).map_or(&[][..], |m| &m.cutouts).iter().filter(|c| c.id == o.cutout);
+        let print = cutouts.fold(0, |all, c| mix(all, hash(&(c.first, c.step, c.outlines.iter().map(|o| o.bytes()).collect::<Vec<_>>()))));
+        if own == Some(o.media) { print } else { self.shown(o.media, print, 0) }
+    }
+
+    /// The print of what the windows are carried by, added to `print`.
+    fn windows<'w>(&mut self, windows: impl Iterator<Item = &'w Window>, own: Option<Id>, print: u64) -> u64 {
+        windows.fold(print, |print, w| {
+            let print = w.attach.as_ref().map_or(print, |a| mix(print, self.attached(a, 0)));
+            w.object.as_ref().map_or(print, |o| mix(print, self.object(o, own)))
+        })
+    }
+
+    /// `print`, with every clip that may show `media`.
+    fn shown(&mut self, media: Id, mut print: u64, depth: u32) -> u64 {
+        let project = self.project;
         for (n, track) in project.video_tracks.iter().enumerate() {
-            for e in track.events.iter().filter(|e| e.media == a.media) {
+            for e in track.events.iter().filter(|e| e.media == media) {
                 let place = self.of(&(n, e.id, e.camera, e.start, e.length, &e.stabilize, &e.attach));
                 print = mix(mix(mix(print, place), self.frame(e.pan_crop.as_ref())), self.of(&(e.take_offset, e.playback_rate, &e.velocity, e.loop_media, e.resample)));
                 if let Some(next) = e.attach.as_ref().filter(|_| depth < 3) {
@@ -121,10 +144,10 @@ impl Printer<'_> {
         let open = motion_blur.filter(|_| self.q.motion_blur).map_or(0.0, |b| b.shutter);
         let settings = self.of(&(width, height, frame_rate, open, hdr));
         let quality = hash(&format!("{:?}", Quality { copies: Copies::Never, ..self.q }));
-        let fx = self.chain(video_output_fx);
+        let fx = self.chain(video_output_fx, None);
         // The effects of the output know where the project ends.
         let end = if fx == 0 { 0 } else { self.project.duration().0 as u64 };
-        [quality, self.grade(video_output_grade.as_ref()), fx, end, rveg_video::font::edition()].into_iter().fold(settings, mix)
+        [quality, self.grade(video_output_grade.as_ref(), None), fx, end, rveg_video::font::edition()].into_iter().fold(settings, mix)
     }
 
     /// Print of a track: what applies to all its clips. `matte`: it is that of another one.
@@ -136,7 +159,7 @@ impl Printer<'_> {
         let opacity = if opacity.is_constant() { self.of(opacity) } else { 1 };
         let matte = matte_of(self.project, track).map(|(m, _)| m);
         let rest = self.of(&(blend, matte));
-        [opacity, rest, self.chain(fx), self.grade(grade.as_ref())].into_iter().fold(named, mix)
+        [opacity, rest, self.chain(fx, None), self.grade(grade.as_ref(), None)].into_iter().fold(named, mix)
     }
 
     /// Print of a clip, but for its fades and the transitions at its ends.
@@ -176,10 +199,10 @@ impl Printer<'_> {
         let picture = self.of(&(stabilize, opacity, blend));
         let picture = mix(picture, self.frame(pan_crop.as_ref()));
         let picture = attach.as_ref().map_or(picture, |a| mix(picture, self.attached(a, 0)));
-        let fx = self.chain(fx);
+        let fx = self.chain(fx, Some(*media));
         // The effects know where the clip ends.
         let length = if fx == 0 { 0 } else { length.0 as u64 };
-        [self.media(*media), camera.map_or(0, |c| c.0), time, picture, fx, length, self.grade(grade.as_ref())].into_iter().fold(named, mix)
+        [self.media(*media), camera.map_or(0, |c| c.0), time, picture, fx, length, self.grade(grade.as_ref(), Some(*media))].into_iter().fold(named, mix)
     }
 }
 

@@ -3195,6 +3195,32 @@ fn mask_polygon(base: u32, n: u32, p: vec2<f32>) -> f32 {
     return s * sqrt(d);
 }
 
+/// The weights of four neighbors for a place `t` of the way from the second to the third
+/// (`outline::smooth_weights`).
+fn cut_weights(t: f32) -> vec4<f32> {
+    let s = 1.0 - t;
+    return vec4<f32>(s * s * s, 4.0 - 6.0 * t * t + 3.0 * t * t * t, 4.0 - 6.0 * s * s + 3.0 * s * s * s, t * t * t) / 6.0;
+}
+
+/// How far a place of its picture (0..1) is from the outline of an object, whose distances at the
+/// points of a grid are in `T` from `base` (`Figure::distance`).
+fn cut_figure(base: u32, p: vec2<f32>) -> f32 {
+    let q = p * 256.0 - 0.5;
+    let whole = floor(q);
+    let wx = cut_weights(q.x - whole.x);
+    let wy = cut_weights(q.y - whole.y);
+    var sum = 0.0;
+    for (var j = 0; j < 4; j = j + 1) {
+        let y = clamp(i32(whole.y) + j - 1, 0, 255);
+        var row = 0.0;
+        for (var i = 0; i < 4; i = i + 1) {
+            row = row + wx[i] * T[base + u32(y * 256 + clamp(i32(whole.x) + i - 1, 0, 255))];
+        }
+        sum = sum + wy[j] * row;
+    }
+    return sum;
+}
+
 /// Weight (0..1) of the window packed in `T` from `base` (`MaskOp::pack`) at (u, v), in frame
 /// heights from its center (`WindowOp::weight`).
 fn mask_window(base: u32, u: f32, v: f32, pixel: f32) -> f32 {
@@ -3219,6 +3245,11 @@ fn mask_window(base: u32, u: f32, v: f32, pixel: f32) -> f32 {
         }
     } else if (kind == 2u) {
         d = mask_polygon(base + 12u, u32(T[base + 9u] + 0.5), l);
+    } else if (kind == 4u) {
+        d = cut_figure(base + 12u, l / vec2<f32>(a, b) * 0.5 + 0.5) * 2.0 * b;
+        // Nothing of it out of its picture.
+        let out = length(max(abs(l) - abs(vec2<f32>(a, b)), vec2<f32>(0.0)));
+        if (out > 0.0) { d = max(d, out); }
     }
     let soft = max(T[base + 8u], pixel);
     let m = 1.0 - smoothstep(-soft * 0.5, soft * 0.5, d - T[base + 11u]);

@@ -1971,8 +1971,10 @@ mod tests {
     use rveg_core::params::values;
     use rveg_core::{Curve, Envelope, FrameRate, ParamValue, PluginRef, Time};
     use rveg_core::path::READY_SHAPES;
-    use rveg_core::window::{Join, Motion, Window, WindowKind, WindowShape};
+    use rveg_core::outline::{Outline, SIDE};
+    use rveg_core::window::{Join, Motion, Object, Window, WindowKind, WindowShape};
     use rveg_video::stabilize::{Stabilize, StabilizeMode};
+    use rveg_engine::cutout::{Cutout, Shown};
     use rveg_engine::model::*;
     use rveg_engine::{plan_at, run};
     use rveg_video::PanCrop;
@@ -3246,7 +3248,33 @@ mod tests {
             compare(&g, &p, s(0.6), Quality::FULL, TIGHT, &format!("mask: {name}"));
             compare(&g, &p, s(0.6), Quality::preview(0.5), TIGHT, &format!("mask: {name}, at preview ½"));
         }
+        // Around an object that was cut out, between two of its outlines: alone, larger and soft, with a
+        // smart edge, outside of it, with a shape, as the area of an effect.
+        let outline = |k: f32| {
+            let place = |i: usize| (i as f32 + 0.5) / SIDE as f32;
+            let body = |x: f32, y: f32| (0.22 - (x - 0.45 - 0.05 * k).hypot(0.8 * (y - 0.5))).max(0.06 - (x - 0.7).abs().max((y - 0.3 - 0.1 * k).abs()));
+            Outline::of(&(0..SIDE * SIDE).map(|i| 40.0 * body(place(i % SIDE), place(i / SIDE))).collect::<Vec<_>>())
+        };
+        let (media, id) = (p.video_tracks[0].events[0].media, p.new_id());
+        let mut cutout = Cutout::new(id, Shown::default(), 25, outline(0.0));
+        cutout.extend(true, (1..6).map(|k| outline(k as f32)));
+        p.media.iter_mut().find(|m| m.id == media).unwrap().cutouts.push(cutout);
+        let object = Window::around(Object { media, cutout: id });
+        let edge = |grow: f32, soft: f32| Window { shape: Envelope::constant(WindowShape { grow, soft, ..object.shape.value_at(Time::ZERO) }), ..object.clone() };
+        for (name, plugin, values, mask) in [
+            ("alone", "rveg.mask", values([]), vec![object.clone()]),
+            ("larger and soft", "rveg.mask", values([("outside", 20.0.into())]), vec![edge(0.04, 0.08)]),
+            ("smaller, smart edge", "rveg.mask", values([("edge", 6.0.into())]), vec![edge(-0.02, 0.0)]),
+            ("outside, with an ellipse", "rveg.mask", values([]), vec![Window { invert: true, ..object.clone() }, Window { join: Join::Subtract, ..ellipse.clone() }]),
+            ("the area of an effect", "rveg.pixelate", values([]), vec![edge(0.0, 0.02)]),
+        ] {
+            p.video_tracks[0].events[0].fx = vec![PluginRef { mask, ..PluginRef::new(plugin, values) }];
+            compare(&g, &p, s(0.6), Quality::FULL, TIGHT, &format!("an object: {name}"));
+            compare(&g, &p, s(0.6), Quality::preview(0.5), TIGHT, &format!("an object: {name}, at preview ½"));
+        }
         p.video_tracks[0].events[0].pan_crop = Some(PanCrop::new(Envelope::constant(pip)));
+        p.video_tracks[0].events[0].fx = vec![PluginRef { mask: vec![object], ..PluginRef::new("rveg.mask", values([])) }];
+        compare(&g, &p, s(0.6), Quality::FULL, TIGHT, "an object on a picture in picture");
         p.video_tracks[0].events[0].fx = vec![PluginRef { mask: vec![ellipse], ..PluginRef::new("rveg.invert", values([])) }, PluginRef { mask: vec![inverted], ..PluginRef::new("rveg.drop_shadow", values([])) }];
         compare(&g, &p, s(0.6), Quality::FULL, TIGHT, "masked effects on a picture in picture");
         p.video_tracks[0].events[0].pan_crop = None;

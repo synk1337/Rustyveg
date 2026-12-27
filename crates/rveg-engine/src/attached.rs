@@ -8,7 +8,7 @@
 
 use std::borrow::Cow;
 
-use rveg_core::window::Window;
+use rveg_core::window::{Object, Window, WindowShape};
 use rveg_core::{Attach, Curve, Envelope, Keyframe, ParamValue, ParamValues, Params, PluginInfo, PluginRef, Time};
 use rveg_video::color::Grade;
 use rveg_video::pancrop::{Follow, PanCrop};
@@ -320,14 +320,35 @@ impl<'a> Scene<'a> {
     pub fn windows(&self, windows: &[Window], space: Space, t: Time) -> Option<Vec<Window>> {
         let place = |w: &Window| match &w.attach {
             Some(a) => Window { track: Some(Envelope::constant(self.motion(a, space, t))), attach: None, ..w.clone() },
-            None => w.clone(),
+            None => w.object.as_ref().and_then(|o| self.outlined(w, o, space, t)).unwrap_or_else(|| w.clone()),
         };
-        windows.iter().any(|w| w.attach.is_some()).then(|| windows.iter().map(place).collect())
+        windows.iter().any(carried_away).then(|| windows.iter().map(place).collect())
+    }
+
+    /// Window `w` along the outline of object `o`, where a clip shows it at time `t`. `None`: the object
+    /// is not known any more, or nothing shows it.
+    pub fn outlined(&self, w: &Window, o: &Object, space: Space, t: Time) -> Option<Window> {
+        let cutout = self.project.media_item(o.media)?.cutouts.iter().find(|c| c.id == o.cutout)?;
+        let shown = self.shown_by(o.media, space, t)?;
+        let src = self.rt.shown(shown);
+        let local = (t - shown.start).max(Time::ZERO).min((shown.length - Time(1)).max(Time::ZERO));
+        let (pw, ph) = src.size();
+        let figure = cutout.at(self.picture(src.as_ref(), shown, local), pw as f32 / ph.max(1) as f32)?;
+        let steadied = stabilization(src.as_ref(), shown, local).map(|reads| reads.inverse());
+        let map = |p: [f64; 2]| {
+            let q = p.map(|v| v as f32);
+            let q = steadied.map_or(q, |m| m.apply(q)).map(f64::from);
+            let own = matches!(space, Space::Picture(e) if e.id == shown.id);
+            let q = if own { q } else { self.to_frame(shown, shown.start + local, q, 0) };
+            if let (Space::Picture(e), false) = (space, own) { self.to_picture(e, t, q, 0) } else { q }
+        };
+        let placed = laid(figure.aspect(), map)?;
+        Some(w.outlined(figure, placed))
     }
 
     /// The same for the windows of the layers of a grade.
     pub fn grade(&self, g: &Grade, space: Space, t: Time) -> Option<Grade> {
-        if !g.layers.iter().any(|l| l.windows.iter().any(|w| w.attach.is_some())) {
+        if !g.layers.iter().any(|l| l.windows.iter().any(carried_away)) {
             return None;
         }
         let mut g = g.clone();
@@ -338,6 +359,25 @@ impl<'a> Scene<'a> {
         }
         Some(g)
     }
+}
+
+/// A window that is where something of a picture is.
+fn carried_away(w: &Window) -> bool {
+    w.attach.is_some() || w.object.is_some()
+}
+
+/// Where `map` brings a whole picture, `aspect` times wider than high: stretched, turned, or as in a
+/// mirror (its width is then below 0). `None`: nowhere.
+fn laid(aspect: f32, map: impl Fn([f64; 2]) -> [f64; 2]) -> Option<WindowShape> {
+    const ARM: f64 = 0.25;
+    let (o, across, down) = (map([0.0; 2]), map([ARM, 0.0]), map([0.0, ARM]));
+    let (across, down) = ([across[0] - o[0], across[1] - o[1]], [down[0] - o[0], down[1] - o[1]]);
+    let mirror = if across[0] * down[1] - across[1] * down[0] < 0.0 { -1.0 } else { 1.0 };
+    let (width, height) = (f64::from(aspect) * across[0].hypot(across[1]) / ARM * mirror, down[0].hypot(down[1]) / ARM);
+    let angle = (across[1] * mirror).atan2(across[0] * mirror).to_degrees();
+    let s = WindowShape { x: o[0] as f32, y: o[1] as f32, width: width as f32, height: height as f32, angle: angle as f32, ..WindowShape::default() };
+    let sane = [s.x, s.y, s.width, s.height, s.angle].iter().all(|v| v.is_finite());
+    (sane && s.width.abs() > 1e-6 && s.height > 1e-6).then_some(s)
 }
 
 /// The pose `m` seen through `map`, which keeps shapes. `None`: it brings it nowhere.
@@ -546,6 +586,75 @@ pub(crate) mod tests {
         assert_eq!(scene.placed(&c1, s(1.5)), scene.framed(&c1, s(1.5)));
     }
 
+    /// The ball of a case, cut out of its media, its outline known every `step` pictures.
+    pub fn cut(c: &mut Case, step: i64) -> Object {
+        use crate::cutout::{Cutout, Shown, tests::disc};
+        let at = |i: i64| disc([Ball::motion(i as f64).x, Ball::motion(i as f64).y], 17.5 / 270.0, W as f32 / H as f32);
+        let id = c.p.new_id();
+        let mut cutout = Cutout::new(id, Shown::default(), step, at(0));
+        cutout.extend(true, (1..=100 / step).map(|k| at(k * step)));
+        c.p.media[0].cutouts.push(cutout);
+        Object { media: c.media, cutout: id }
+    }
+
+    #[test]
+    fn a_cut_out_stays_on_its_object() {
+        let mut c = Case::new();
+        c.p.video_tracks.remove(0);
+        let ball = c.ball;
+        // How many pixels are on the wrong side of the edge at time `t`, out of those of the ball: the
+        // red of the background says how much of the clip shows.
+        let wrong = |c: &Case, masked: &Project, t: f64| {
+            let [plain, cut] = [&c.p, masked].map(|p| render_at(p, &c.rt, s(t), Quality::FULL));
+            let mut gap = [0.0f32; 2];
+            for (a, b) in plain.pixels().iter().zip(cut.pixels()).filter(|(a, _)| a.r > 0.049) {
+                let shows = (b.r / a.r).clamp(0.0, 1.0);
+                let (inside, outside) = (a.g > 0.2, a.g < 0.051);
+                gap[0] += if inside { 1.0 - shows } else if outside { shows } else { 0.0 };
+                gap[1] += f32::from(inside);
+            }
+            (gap[0], gap[1])
+        };
+        let zoomed = CropRect { center_x: 220.0, center_y: 140.0, width: 330.0, height: 185.6, rotation: 20.0 };
+        let shake: Vec<Motion> = (0..100).map(|k| k as f32).map(|t| Motion { x: 0.03 * (t * 1.7).sin(), y: 0.02 * (t * 2.3).cos(), scale: 1.0 + 0.02 * (t * 0.9).sin(), angle: 2.0 * (t * 1.3).sin() }).collect();
+        type Change<'a> = (&'a str, &'a dyn Fn(&mut VideoEvent));
+        let changes: [Change; 5] = [
+            ("as it is", &|_| {}),
+            ("cut and faster", &|e| (e.take_offset, e.playback_rate) = (s(0.6), 1.4)),
+            ("backwards", &|e| e.velocity = Some(Envelope::constant(1.0).key(s(0.0), 1.0, Curve::Linear).key(s(2.0), -1.0, Curve::Smooth))),
+            ("in a mirror, turned, larger", &|e| e.pan_crop = Some(PanCrop { flip_h: true, ..PanCrop::new(Envelope::from_keys([Keyframe::new(s(0.0), CropRect::full(W, H), Curve::Linear), Keyframe::new(s(3.0), zoomed, Curve::Linear)])) })),
+            ("stabilized", &|e| {
+                e.pan_crop = None;
+                e.stabilize = Some(rveg_video::stabilize::Stabilize { path: shake.clone(), fps: 25.0, aspect: W as f32 / H as f32, smoothing: 0.4, ..Default::default() });
+            }),
+        ];
+        let object = cut(&mut c, 1);
+        let mask = |o: Object| PluginRef { mask: vec![Window::around(o)], ..PluginRef::new("rveg.mask", Default::default()) };
+        for (what, change) in changes {
+            change(c.event(ball));
+            for on_track in [false, true] {
+                let mut masked = c.p.clone();
+                let track = &mut masked.video_tracks[0];
+                if on_track { track.fx.push(mask(object)) } else { track.events[0].fx.push(mask(object)) }
+                for t in [1.2, 1.9, 2.4, 3.3, 3.9] {
+                    let (gap, size) = wrong(&c, &masked, t);
+                    assert!(size > 500.0 && gap < 0.05 * size, "{what}, track {on_track}, at {t}: {gap} of {size}");
+                }
+            }
+        }
+        // Every other picture is enough; without its object, the whole picture shows.
+        let every_other = cut(&mut c, 2);
+        let mut masked = c.p.clone();
+        masked.video_tracks[0].events[0].fx.push(mask(every_other));
+        for t in [1.2, 2.44, 3.3] {
+            let (gap, size) = wrong(&c, &masked, t);
+            assert!(size > 500.0 && gap < 0.05 * size, "every other picture, at {t}: {gap} of {size}");
+        }
+        crate::cutout::remove(&mut masked, every_other);
+        assert!(masked.media[0].cutouts.len() == 1 && masked.video_tracks[0].events[0].fx[0].mask.is_empty());
+        assert_eq!(render_at(&masked, &c.rt, s(2.4), Quality::FULL), render_at(&c.p, &c.rt, s(2.4), Quality::FULL));
+    }
+
     #[test]
     fn it_grows_and_turns_with_two_crosses() {
         let mut c = Case::new();
@@ -656,6 +765,15 @@ pub(crate) mod tests {
         c.p.media[0].crosses.push(Cross::new(Id(999), [0.0, 0.0], 0));
         c.event(ball).fx.clear();
         assert!(changed(&c).is_empty());
+        // An object cut out counts where a window is around it.
+        let object = cut(&mut c, 1);
+        assert!(changed(&c).is_empty());
+        c.event(ball).fx.push(PluginRef { mask: vec![Window::around(object)], ..PluginRef::new("rveg.mask", values([])) });
+        let before = prints(&c);
+        let again = c.p.media[0].cutouts[0].outlines[3].clone();
+        c.p.media[0].cutouts[0].extend(true, [again]);
+        let now = prints(&c);
+        assert_eq!((0..110).filter(|i| now[*i] != before[*i]).collect::<Vec<_>>(), (25..100).collect::<Vec<_>>());
     }
 
     #[test]

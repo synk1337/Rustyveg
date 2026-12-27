@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use rveg_core::tr;
 
 use crate::serve::{FLAG, VERSION};
-use crate::tensor::{Memory, Tensor};
+use crate::tensor::{Kind, Memory, Tensor};
 use crate::wire::{About, Answer, Ask, Gave, Given, Letter, Port, receive, send};
 
 /// Where the models are run.
@@ -142,6 +142,11 @@ impl Engine {
     /// Whether its libraries are there. An editor built from the sources may do without.
     pub fn ready(&self) -> bool {
         ["onnxruntime.dll", "DirectML.dll"].iter().all(|f| self.folder.join(f).is_file())
+    }
+
+    /// A file that came with it.
+    pub fn file(&self, name: &str) -> PathBuf {
+        self.folder.join(name)
     }
 
     /// The engine whose libraries are in `folder`, run by `program`.
@@ -423,23 +428,39 @@ impl Job<'_> {
 
     /// Reads a model; at once if the engine still has it.
     pub fn load(&mut self, path: &Path) -> Result<Model, Trouble> {
-        match self.process.ask(Ask::Load { path: path.to_owned() }, &[], self.stop, self.patience)? {
+        self.read(path, None)
+    }
+
+    /// Reads one of the models of a file that has several ([`crate::pack_sam`]).
+    pub fn load_part(&mut self, path: &Path, name: &str) -> Result<Model, Trouble> {
+        self.read(path, Some(name.to_owned()))
+    }
+
+    fn read(&mut self, path: &Path, part: Option<String>) -> Result<Model, Trouble> {
+        match self.process.ask(Ask::Load { path: path.to_owned(), part }, &[], self.stop, self.patience)? {
             (Answer::Loaded { model, inputs, outputs }, _) => Ok(Model { index: model, inputs, outputs }),
             _ => Err(Trouble::Fallen(tr!("an unexpected answer").into())),
         }
     }
 
     /// Runs a model: what it is given and what is wanted of it, by the names of its inputs and outputs.
-    /// The results are in the order of `outputs`.
+    /// Numbers in 32 bits are given in halves to a model that takes them so. The results are in the
+    /// order of `outputs`.
     pub fn run(&mut self, model: &Model, inputs: &[(&str, Feed)], outputs: &[(&str, Want)]) -> Result<Vec<Got>, Trouble> {
         // Kept by an engine that fell, or during an earlier work: these numbers are gone.
         if let Some((name, _)) = inputs.iter().find(|(_, f)| matches!(f, Feed::Kept(k) if !Arc::ptr_eq(&k.unused, &self.unused))) {
             return Err(Trouble::Refused(format!("{name}: from an earlier work")));
         }
+        let in_halves = |name: &str| model.inputs.iter().any(|p| p.name == name && p.kind == Some(Kind::F16));
+        let halves: Vec<Option<Tensor>> = inputs.iter().map(|(name, f)| match f {
+            Feed::Data(t) if t.kind() == Kind::F32 && in_halves(name) => Some(crate::packed::halved(t)),
+            _ => None,
+        }).collect();
         let mut parts = Vec::new();
-        let given = inputs.iter().map(|(name, feed)| {
+        let given = inputs.iter().zip(&halves).map(|((name, feed), halves)| {
             let given = match feed {
                 Feed::Data(t) => {
+                    let t = halves.as_ref().unwrap_or(t);
                     parts.push(t.bytes());
                     Given::Sent(t.kind(), t.shape().to_vec())
                 }

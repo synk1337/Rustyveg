@@ -29,7 +29,7 @@ impl Drop for Trial {
 
 /// The engine of the editor, and its settings.
 pub struct Ai {
-    engine: Arc<Engine>,
+    pub engine: Arc<Engine>,
     trial: Option<Trial>,
     /// What the last trial found.
     found: Option<Result<Checked, Trouble>>,

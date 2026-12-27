@@ -6,9 +6,12 @@
 
 use serde::{Deserialize, Serialize};
 
+use std::sync::Arc;
+
 use crate::i18n::{n_, tr};
+use crate::outline::{Figure, SIDE};
 use crate::path::{Path, PathPoint, ReadyShape};
-use crate::{Attach, Envelope, Keyframe, Lerp, Time};
+use crate::{Attach, Envelope, Id, Keyframe, Lerp, Time};
 
 fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
@@ -93,9 +96,12 @@ pub enum WindowKind {
     /// A free shape: a closed path ([`Window::path`]).
     Polygon,
     Gradient,
+    /// The outline of an object of a media, that goes with it ([`Window::object`]).
+    Cutout,
 }
 
 impl WindowKind {
+    /// Those that are drawn by hand.
     pub const ALL: [WindowKind; 4] = [WindowKind::Ellipse, WindowKind::Rectangle, WindowKind::Polygon, WindowKind::Gradient];
 
     pub fn label(self) -> &'static str {
@@ -104,6 +110,7 @@ impl WindowKind {
             WindowKind::Rectangle => n_("Rectangle"),
             WindowKind::Polygon => n_("Free shape"),
             WindowKind::Gradient => n_("Gradient"),
+            WindowKind::Cutout => n_("Cut-out object"),
         })
     }
 }
@@ -211,6 +218,13 @@ mod path_file {
     }
 }
 
+/// An object cut out of the pictures of a media.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Object {
+    pub media: Id,
+    pub cutout: Id,
+}
+
 /// Soft window: the correction applies only inside (or outside).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -232,6 +246,13 @@ pub struct Window {
     /// A tracked detail of a clip it goes with, instead of [`track`](Self::track).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attach: Option<Attach>,
+    /// The object a [`WindowKind::Cutout`] is the outline of. Such a window has no place of its own:
+    /// it is where the object is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub object: Option<Object>,
+    /// That outline at the instant of a render. Without one, there is no window.
+    #[serde(skip)]
+    pub figure: Option<Arc<Figure>>,
 }
 
 /// A path that does not move has no time, as it is written in the files.
@@ -257,8 +278,22 @@ impl Window {
             }
             // Correction at the top of the image, fading toward the bottom (a sky).
             WindowKind::Gradient => (shape(0.6, 0.6, 90.0, 0.5), Path::default()),
+            WindowKind::Cutout => (shape(1.0, 1.0, 0.0, 0.0), Path::default()),
         };
-        Window { kind, enabled: true, invert: false, join: Join::Add, shape, path: Envelope::constant(path), track: None, attach: None }
+        Window { kind, enabled: true, invert: false, join: Join::Add, shape, path: Envelope::constant(path), track: None, attach: None, object: None, figure: None }
+    }
+
+    /// The outline of an object of a media.
+    pub fn around(object: Object) -> Window {
+        Window { object: Some(object), ..Window::new(WindowKind::Cutout) }
+    }
+
+    /// The outline of an object at an instant, `placed` where it is there: its width is that of its
+    /// whole picture (below 0 when it is seen in a mirror), its height too.
+    #[must_use]
+    pub fn outlined(&self, figure: Arc<Figure>, placed: WindowShape) -> Window {
+        let keys = self.shape.keys().iter().map(|k| Keyframe { value: WindowShape { soft: k.value.soft * placed.height, grow: k.value.grow * placed.height, ..placed }, ..k.clone() });
+        Window { shape: Envelope::from_keys(keys.collect::<Vec<_>>()), track: None, attach: None, figure: Some(figure), ..self.clone() }
     }
 
     /// A window with a ready-made free shape, `height` tall, its edge sharp.
@@ -337,7 +372,7 @@ impl Window {
 
     /// Moves over time (keyframes or tracking).
     pub fn is_animated(&self) -> bool {
-        !self.shape.is_constant() || !self.path.is_constant() || self.track.is_some() || self.attach.is_some()
+        !self.shape.is_constant() || !self.path.is_constant() || self.track.is_some() || self.attach.is_some() || self.object.is_some()
     }
 }
 
@@ -352,6 +387,8 @@ pub struct WindowOp {
     cos: f32,
     /// The free shape as a polygon, in the local frame (centered, not rotated).
     local: Vec<[f32; 2]>,
+    /// The outline of an object.
+    figure: Option<Arc<Figure>>,
 }
 
 /// How close a free shape's polygon stays to its curves (frame heights: half a pixel in 4K).
@@ -370,7 +407,7 @@ impl WindowOp {
         } else {
             Vec::new()
         };
-        WindowOp { kind: w.kind, invert: w.invert, join: w.join, shape, sin, cos, local }
+        WindowOp { kind: w.kind, invert: w.invert, join: w.join, shape, sin, cos, local, figure: w.figure.clone() }
     }
 
     pub fn kind(&self) -> WindowKind {
@@ -412,7 +449,20 @@ impl WindowOp {
                 (r - 1.0) / grad.max(1e-6)
             }
             WindowKind::Polygon => polygon_distance(&self.local, [lx, ly]),
+            WindowKind::Cutout => {
+                let Some(f) = &self.figure else { return 1.0 };
+                let (width, height) = self.whole();
+                let d = f.distance(lx / width * f.aspect(), ly / height) * height;
+                // Nothing of it out of its picture.
+                let out = (lx.abs() - width.abs() * 0.5).max(0.0).hypot((ly.abs() - height * 0.5).max(0.0));
+                if out > 0.0 { d.max(out) } else { d }
+            }
         }
+    }
+
+    /// The width of the picture an outline is in, below 0 when it is mirrored, and its height.
+    fn whole(&self) -> (f32, f32) {
+        (self.shape.width.abs().max(1e-4).copysign(self.shape.width), self.shape.height.max(1e-4))
     }
 
     /// Weight (0..1) at point (u, v); `pixel`: size of a pixel (minimum softness).
@@ -444,7 +494,8 @@ impl WindowOp {
                 let flat = sure.then(|| {
                     let (cx, cy) = (bx as f32 + bw as f32 * 0.5, (y0 + by) as f32 + bh as f32 * 0.5);
                     let d = self.distance((cx - hw) * pixel, (cy - hh) * pixel);
-                    let r = (bw as f32).hypot(bh as f32) * 0.5 * pixel;
+                    // That to an outline is a little less, or more, than it should be.
+                    let r = (bw as f32).hypot(bh as f32) * if self.kind == WindowKind::Cutout { 0.6 } else { 0.5 } * pixel;
                     (d.abs() > half + r).then(|| self.weight_at(d, pixel))
                 });
                 for y in by..by + bh {
@@ -476,7 +527,7 @@ pub struct MaskOp {
 impl MaskOp {
     /// `None` without any enabled window: the effect covers the whole frame.
     pub fn new(windows: &[Window], t: Time) -> Option<MaskOp> {
-        let windows: Vec<WindowOp> = windows.iter().filter(|w| w.enabled).map(|w| WindowOp::new(w, t)).collect();
+        let windows: Vec<WindowOp> = windows.iter().filter(|w| w.enabled && (w.kind != WindowKind::Cutout || w.figure.is_some())).map(|w| WindowOp::new(w, t)).collect();
         (!windows.is_empty()).then_some(MaskOp { windows })
     }
 
@@ -501,7 +552,7 @@ impl MaskOp {
 
     /// The windows as floats, for the graphics card: per window `kind, invert, x, y, half width,
     /// half height, sin, cos, soft, vertices, join, grow`, then the polygon's vertices (local
-    /// frame).
+    /// frame), or how far each point of a grid is from the outline (as many as two per vertex).
     pub fn pack(&self) -> Vec<f32> {
         let mut out = Vec::new();
         for w in &self.windows {
@@ -510,11 +561,17 @@ impl MaskOp {
                 WindowKind::Rectangle => 1.0,
                 WindowKind::Polygon => 2.0,
                 WindowKind::Gradient => 3.0,
+                WindowKind::Cutout => 4.0,
             };
             let s = &w.shape;
-            let n = w.local.len();
-            out.extend([kind, if w.invert { 1.0 } else { 0.0 }, s.x, s.y, (s.width * 0.5).max(1e-4), (s.height * 0.5).max(1e-4), w.sin, w.cos, s.soft, n as f32, w.join as u32 as f32, s.grow]);
-            out.extend(w.local.iter().flatten());
+            let figure = w.figure.as_ref().filter(|_| w.kind == WindowKind::Cutout);
+            let n = if figure.is_some() { SIDE * SIDE / 2 } else { w.local.len() };
+            let (a, b) = if figure.is_some() { let (w, h) = w.whole(); (w * 0.5, h * 0.5) } else { ((s.width * 0.5).max(1e-4), (s.height * 0.5).max(1e-4)) };
+            out.extend([kind, if w.invert { 1.0 } else { 0.0 }, s.x, s.y, a, b, w.sin, w.cos, s.soft, n as f32, w.join as u32 as f32, s.grow]);
+            match figure {
+                Some(f) => out.extend(f.grid()),
+                None => out.extend(w.local.iter().flatten()),
+            }
         }
         out
     }
@@ -571,6 +628,41 @@ mod tests {
         Window { shape: Envelope::constant(WindowShape { x, y, width, height, angle, soft, grow: 0.0 }), ..Window::new(kind) }
     }
 
+    /// An object of a picture 1.5 times as wide as it is tall: a disc low on its left. The picture is
+    /// `width` wide at `at`.
+    fn outlined(at: [f32; 2], width: f32, angle: f32) -> Window {
+        let values: Vec<f32> = (0..SIDE * SIDE).map(|i| {
+            let place = |k: usize| (k as f32 + 0.5) / SIDE as f32 - 0.5;
+            0.2 - (place(i % SIDE) * 1.5 + 0.4).hypot(place(i / SIDE) - 0.2)
+        }).collect();
+        let figure = Figure::of(&crate::outline::Outline::of(&values), 1.5);
+        let mut w = Window::around(Object::default());
+        w.shape = Envelope::constant(WindowShape { soft: 0.02, ..w.shape.value_at(Time::ZERO) });
+        w.outlined(Arc::new(figure), WindowShape { x: at[0], y: at[1], width, height: width.abs() / 1.5, angle, ..WindowShape::default() })
+    }
+
+    #[test]
+    fn an_object_is_where_its_picture_is() {
+        let at = |w: &Window, u: f32, v: f32| MaskOp::new(std::slice::from_ref(w), Time::ZERO).unwrap().weight(u, v, 0.001);
+        let plain = outlined([0.0, 0.0], 1.5, 0.0);
+        assert_eq!([at(&plain, -0.4, 0.2), at(&plain, 0.4, 0.2), at(&plain, -0.4, -0.2)], [1.0, 0.0, 0.0]);
+        assert!((at(&plain, -0.4, 0.0) - 0.5).abs() < 0.1, "its edge");
+        // In a mirror, half as large and elsewhere.
+        let other = outlined([0.1, -0.1], -0.75, 0.0);
+        assert_eq!([at(&other, 0.3, 0.0), at(&other, -0.1, 0.0)], [1.0, 0.0]);
+        assert_eq!(at(&outlined([0.0, 0.0], 1.5, 90.0), -0.2, -0.4), 1.0, "turned");
+        // Its softness and its growth go with its size; nothing of it leaves its picture.
+        let soft = |w: &Window| w.shape_at(Time::ZERO).soft;
+        assert!((soft(&other) - 0.5 * soft(&plain)).abs() < 1e-6);
+        let mut grown = plain.clone();
+        grown.shape = Envelope::constant(WindowShape { grow: 0.3, ..plain.shape_at(Time::ZERO) });
+        assert_eq!([at(&grown, 0.0, 0.2), at(&grown, -0.74, 0.45), at(&grown, -0.4, 0.99)], [1.0, 1.0, 0.0]);
+        // Without its outline, it is not there.
+        assert!(MaskOp::new(&[Window { figure: None, ..plain.clone() }], Time::ZERO).is_none());
+        let (file, op) = (serde_json::to_value(&plain).unwrap(), MaskOp::new(&[plain], Time::ZERO).unwrap());
+        assert_eq!((op.pack().len(), file.get("figure"), &file["object"]["cutout"]), (WINDOW_HEADER + SIDE * SIDE, None, &serde_json::json!(0)));
+    }
+
     #[test]
     fn a_frame_of_weights_is_that_of_each_pixel() {
         let star = &crate::path::READY_SHAPES[3];
@@ -583,6 +675,8 @@ mod tests {
             vec![grown, Window { join: Join::Subtract, ..window(WindowKind::Rectangle, [0.0, 0.0, 0.4, 0.3, 15.0, 0.02]) }],
             vec![Window { join: Join::Subtract, ..Window::ready(star, 0.5) }, Window { join: Join::Intersect, ..Window::new(WindowKind::Gradient) }],
             vec![Window { invert: true, ..Window::ready(star, 0.9) }],
+            vec![outlined([0.0, 0.0], 1.5, 0.0)],
+            vec![Window { join: Join::Subtract, ..outlined([0.1, 0.05], -1.2, 25.0) }, Window { join: Join::Intersect, ..Window::new(WindowKind::Gradient) }],
         ];
         let (w, h) = (150usize, 83usize);
         let pixel = 1.0 / h as f32;

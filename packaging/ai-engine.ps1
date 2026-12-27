@@ -1,8 +1,10 @@
-# Puts the libraries of the AI engine beside an editor, in its folder "ai-engine" (Windows, x64):
+# Puts the AI engine beside an editor, in its folder "ai-engine" (Windows, x64):
 #   powershell -File packaging\ai-engine.ps1 [-To target\release]
 #
 # - ONNX Runtime and DirectML, from the package that Microsoft publishes: downloaded once into
 #   target\, and checked;
+# - the models of its tools (cutout.models), from the graphs of SAM 2.1 as they are published:
+#   downloaded once into target\cutout, checked, then made lighter and put in one file;
 # - the C++ runtime they need, from Visual Studio or its Build Tools: Windows does not have it.
 #
 # Without them the editor works, but not its AI tools. package.ps1 calls this script.
@@ -18,16 +20,29 @@ if (-not [IO.Path]::IsPathRooted($To)) { $To = Join-Path $root $To }
 $url = "https://files.pythonhosted.org/packages/b7/04/816932a3ade867a687e406716ca76e0774c6b921545b45818e3ebfcc54ce/onnxruntime_directml-1.24.4-cp314-cp314-win_amd64.whl"
 $sha256 = "51d86bb949488e572b00422f344990a4a81d982416d73b6c0e4ced2bcd423d19"
 $package = Join-Path $root "target\ai-engine-1.24.4.zip"
-if (-not (Test-Path $package)) {
-    New-Item -ItemType Directory -Force (Split-Path -Parent $package) | Out-Null
-    Write-Host "Downloading ONNX Runtime and DirectML (26 MB)"
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $ProgressPreference = "SilentlyContinue"
-    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "$package.part"
-    Move-Item -Force "$package.part" $package
+
+# A file downloaded once, and checked each time.
+function Receive-File([string]$Url, [string]$Path, [string]$Sha256, [string]$What) {
+    if (-not (Test-Path $Path)) {
+        New-Item -ItemType Directory -Force (Split-Path -Parent $Path) | Out-Null
+        Write-Host "Downloading $What"
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $ProgressPreference = "SilentlyContinue"
+        Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile "$Path.part"
+        Move-Item -Force "$Path.part" $Path
+    }
+    $found = (Get-FileHash -Algorithm SHA256 $Path).Hash.ToLower()
+    if ($found -ne $Sha256) { throw "$Path is not the expected file (SHA-256 $found): delete it and try again" }
 }
-$found = (Get-FileHash -Algorithm SHA256 $package).Hash.ToLower()
-if ($found -ne $sha256) { throw "$package is not the expected file (SHA-256 $found): delete it and try again" }
+Receive-File $url $package $sha256 "ONNX Runtime and DirectML (26 MB)"
+
+# SAM 2.1 (tiny), as graphs for ONNX Runtime. The address names a version that never changes.
+$graphs = "https://huggingface.co/jax-image-tools/sam21-tiny-video-onnx/resolve/3cb090d9d0b4c897281fdcac7765c0f3a888c49f"
+$cutout = Join-Path $root "target\cutout"
+Receive-File "$graphs/vision_encoder.onnx" "$cutout\vision_encoder.onnx" "98311f41182f40c57cac2522180fff34b53931ce981412ddd8643ec27fb830e3" "the first graph of SAM 2.1 (110 MB)"
+Receive-File "$graphs/mask_decoder.onnx" "$cutout\mask_decoder.onnx" "6e75023b52586314ab1dcf5a49fb9731a983ffe2b7b2a419bd42cd2b2e77effa" "the second one (18 MB)"
+Receive-File "$graphs/memory_attention.onnx" "$cutout\memory_attention.onnx" "afd5045a8fe48628d4da49a82b77351a43f7554f1f101a5052ab74aae69e3737" "the third one (32 MB)"
+Receive-File "$graphs/memory_encoder.onnx" "$cutout\memory_encoder.onnx" "3a97e8ba25180b39e938ab52a0c4d085007b25f3e919f5672d4ecbcdd2ab9ee3" "the last one (6 MB)"
 
 $folder = Join-Path $To "ai-engine"
 New-Item -ItemType Directory -Force $folder | Out-Null
@@ -47,6 +62,14 @@ try {
     }
 } finally { $zip.Dispose() }
 
+# The models, lighter: half as many bits, only what the editor uses, in one file.
+Push-Location $root
+try {
+    cargo run --quiet --release -p rveg-ai --bin rveg-ai-pack -- $cutout (Join-Path $folder "cutout.models")
+    if ($LASTEXITCODE -ne 0) { throw "the models could not be made" }
+} finally { Pop-Location }
+Copy-Item -Force (Join-Path $root "LICENSE-APACHE") (Join-Path $folder "SAM-2.1-LICENSE.txt")
+
 # The most recent C++ runtime of this computer that may be shipped with a program.
 $crt = @(${env:ProgramFiles}, ${env:ProgramFiles(x86)}) | Where-Object { $_ } |
     ForEach-Object { Get-ChildItem -Directory (Join-Path $_ "Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT") -ErrorAction SilentlyContinue } |
@@ -57,13 +80,18 @@ foreach ($f in @("msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntim
 }
 
 $about = @(
-    "The AI engine of Rustyveg uses these files of Microsoft, shipped as they were published.",
+    "The AI engine of Rustyveg uses these files. Those of Microsoft are shipped as they were published.",
     "",
     "onnxruntime.dll (ONNX Runtime 1.24.4): MIT license, see ONNX-RUNTIME-LICENSE.txt and THIRD-PARTY-NOTICES.txt.",
     "DirectML.dll (DirectML 1.15.4): free of charge, not open source, for Windows only. Its terms:",
     "  https://www.nuget.org/packages/Microsoft.AI.DirectML/1.15.4/License",
     "msvcp140.dll, msvcp140_1.dll, vcruntime140.dll, vcruntime140_1.dll: Microsoft Visual C++ runtime. Its terms:",
     "  https://visualstudio.microsoft.com/license-terms/",
+    "",
+    "cutout.models: Segment Anything Model 2.1 (tiny), by Meta: https://github.com/facebookresearch/sam2",
+    "  Apache License 2.0, see SAM-2.1-LICENSE.txt. Changed for Rustyveg: its numbers are kept on fewer bits,",
+    "  its graphs are cut and joined otherwise, from their ONNX version:",
+    "  https://huggingface.co/jax-image-tools/sam21-tiny-video-onnx",
     "",
     "Without this folder Rustyveg works, except its AI tools."
 ) -join "`r`n"

@@ -21,8 +21,11 @@
 mod adapters;
 mod check;
 mod client;
+pub mod cutout;
 mod onnx;
 mod ort;
+mod packed;
+mod sam;
 mod serve;
 mod system;
 mod tensor;
@@ -30,6 +33,7 @@ mod wire;
 
 pub use check::{Checked, check};
 pub use client::{Device, Engine, Feed, Got, Job, Kept, Model, Trouble, Want};
+pub use sam::pack_sam;
 pub use serve::serve_if_asked;
 pub use tensor::{Kind, Tensor};
 pub use wire::{About, Port};

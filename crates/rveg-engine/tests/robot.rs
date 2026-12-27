@@ -19,11 +19,14 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use rveg_audio::AudioBuffer;
+use rveg_core::outline::{Outline, SIDE};
+use rveg_core::window::Object;
 use rveg_core::{Curve, Envelope, FrameRate, Keyframe, ParamKind, ParamSpec, ParamValue, ParamValues, PluginInfo, PluginRef, Time};
 use rveg_engine::attaching::{self, Host, Thing};
 use rveg_engine::beats::{self, Beats, Every, Lengths};
 use rveg_engine::cameras;
 use rveg_engine::cross::Cross;
+use rveg_engine::cutout::{self, Click, Cutout, Shown};
 use rveg_engine::edit::{self, EditPoint, Ripple};
 use rveg_engine::moves::{self, CAMERA_MOVES, MoveOptions};
 use rveg_engine::own_moves::{Copied, OwnMove};
@@ -606,6 +609,7 @@ impl Robot<'_> {
                 self.rt.sync(&self.doc.project);
             }
             44 => self.settings(),
+            51..=53 if self.dice.once_in(3) => self.cutting_out(),
             51..=53 => self.attaching(),
             54..=56 => self.templates(),
             57..=61 => self.timelines(),
@@ -992,6 +996,58 @@ impl Robot<'_> {
             11 => thing.leave(p, rt, t),
             12 => thing.to_keys(p, rt),
             _ => attaching::remove(p, rt, media, cross, t),
+        });
+    }
+
+    /// Objects cut out as if the engine had found them: disks, seen here and there.
+    fn cutting_out(&mut self) {
+        let clip = self.picture();
+        let media = if self.dice.once_in(10) { self.media() } else { edit::video_event(self.p(), clip).map_or(Id(999_999), |e| e.media) };
+        let objects: Vec<Object> = self.p().media.iter().flat_map(|m| m.cutouts.iter().map(|c| Object { media: m.id, cutout: c.id })).collect();
+        let object = if objects.is_empty() || self.dice.once_in(15) { Object { media, cutout: Id(999_998) } } else { *self.dice.pick(&objects) };
+        let mut outlines = |n: usize| -> Vec<Outline> {
+            let d = &mut self.dice;
+            let (x, y, radius) = (d.between(-0.1, 1.1) as f32, d.between(-0.1, 1.1) as f32, d.between(0.0, 0.7) as f32);
+            let disk = |k: usize| (0..SIDE * SIDE).map(|i| radius - ((i % SIDE) as f32 / SIDE as f32 - x - 0.01 * k as f32).hypot((i / SIDE) as f32 / SIDE as f32 - y)).collect::<Vec<_>>();
+            (0..n).map(|k| if d.once_in(6) { Outline::nothing() } else { Outline::of(&disk(k)) }).collect()
+        };
+        let (first, ahead, back) = (outlines(1), outlines(5), outlines(3));
+        let (picture, step, how) = (self.dice.below(200) as i64, 1 + self.dice.below(3) as i64, self.dice.below(8));
+        let host = *self.dice.pick(&[Host::Clip(clip), Host::Clip(clip), Host::Output]);
+        let (soft, grow, invert) = (self.dice.between(0.0, 0.5) as f32, self.dice.between(-0.2, 0.2) as f32, self.dice.once_in(4));
+        self.journal.note(format!("cutting out how={how} media={media:?} {object:?} {host:?} picture={picture} step={step} soft={soft} grow={grow} invert={invert}"));
+        self.doc.edit("Cut out an object", |p| {
+            let window = |p: &mut Project, object: Object| {
+                let around = Window::around(object);
+                let shape = WindowShape { soft, grow, ..around.shape.value_at(Time::ZERO) };
+                let mask = PluginRef { mask: vec![Window { invert, shape: Envelope::constant(shape), ..around }], ..PluginRef::new("rveg.mask", Default::default()) };
+                match host {
+                    Host::Clip(id) => edit::video_event_mut(p, id).into_iter().for_each(|e| e.fx.push(mask.clone())),
+                    _ => p.video_output_fx.push(mask),
+                }
+            };
+            match how {
+                0..=2 => {
+                    let id = p.new_id();
+                    let Some(m) = p.media.iter_mut().find(|m| m.id == media && m.cutouts.len() < 5) else { return };
+                    let shown = Shown { picture, clicks: vec![Click { at: [0.1, -0.2], out: false }], ..Shown::default() };
+                    m.cutouts.push(Cutout::new(id, shown, step, first[0].clone()));
+                    window(p, Object { media, cutout: id });
+                }
+                3 => window(p, object),
+                4..=6 => {
+                    if let Some(c) = p.media.iter_mut().flat_map(|m| &mut m.cutouts).find(|c| c.id == object.cutout && c.outlines.len() < 200) {
+                        if how != 5 {
+                            c.extend(true, ahead);
+                        }
+                        // There is nothing before the first picture of a file.
+                        let room = (c.first / c.step).max(0) as usize;
+                        c.extend(false, back.into_iter().take(room));
+                        c.stopped = invert;
+                    }
+                }
+                _ => cutout::remove(p, object),
+            }
         });
     }
 
@@ -1393,6 +1449,11 @@ fn faults(p: &Project) -> Vec<String> {
     for c in p.media.iter().flat_map(|m| &m.crosses) {
         if c.path.is_empty() || !c.path.iter().all(sane) || !c.fixes.is_sorted() || c.hidden.iter().any(|(a, b)| a > b) {
             all.push(format!("cross {:?}: {} pictures from {}, put at {:?}, hidden {:?}", c.id, c.path.len(), c.first, c.fixes, c.hidden));
+        }
+    }
+    for c in p.media.iter().flat_map(|m| &m.cutouts) {
+        if c.outlines.is_empty() || c.step < 1 || c.shown.is_empty() {
+            all.push(format!("cut-out object {:?}: {} outlines from {}, every {}, shown {:?}", c.id, c.outlines.len(), c.first, c.step, c.shown));
         }
     }
     for thing in attaching::all(p) {

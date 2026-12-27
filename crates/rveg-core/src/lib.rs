@@ -10,12 +10,14 @@
 //! - [`i18n`]: interface translations (English at the source, gettext catalogs);
 //! - [`window`]: soft windows and their tracked motion (masks of corrections and effects);
 //! - [`path`]: their free shapes, made of Bézier curves;
+//! - [`outline`]: the outline of an object cut out of a picture, and the distance to it;
 //! - [`pictures`]: the small pictures that settings hold, kept once and saved with the project.
 
 pub mod attach;
 pub mod curve;
 pub mod envelope;
 pub mod i18n;
+pub mod outline;
 pub mod params;
 pub mod path;
 pub mod pictures;

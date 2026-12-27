@@ -154,6 +154,11 @@ impl Crosses {
         self.job.is_some() || !self.queue.is_empty()
     }
 
+    /// The click is waited for no more.
+    pub fn give_up(&mut self) {
+        self.waiting = None;
+    }
+
     /// Whether there are crosses (on this media).
     fn knows(&self, of: Option<Id>) -> bool {
         self.known.iter().any(|k| of.is_none_or(|m| m == k.media))
@@ -186,7 +191,7 @@ fn known(p: &Project) -> Vec<Known> {
 
 /// There are objects to follow in this media: it is neither a title, a plain color, nor an
 /// adjustment.
-fn has_objects(p: &Project, media: Id) -> bool {
+pub(crate) fn has_objects(p: &Project, media: Id) -> bool {
     let plain = |m: &rveg_engine::MediaItem| matches!(&m.source, MediaSource::VideoGenerator { generator, .. } if ["rveg.gen.text", "rveg.gen.solid"].contains(&generator.plugin.as_str()));
     !p.is_adjustment(media) && p.media_item(media).is_some_and(|m| !plain(m))
 }
@@ -369,13 +374,13 @@ fn correct(st: &mut State, e: &VideoEvent, cross: Id, i: i64, at: [f32; 2], step
 }
 
 /// The picture of its media that clip `e` shows at the cursor.
-fn picture(st: &State, e: &VideoEvent) -> i64 {
+pub(crate) fn picture(st: &State, e: &VideoEvent) -> i64 {
     let scene = Scene::new(&st.doc.project, &st.rt);
     (scene.picture(st.rt.shown(e).as_ref(), e, st.cursor - e.start) + 1e-6).floor() as i64
 }
 
 /// The pictures of its media clip `e` shows from `from` to `to`.
-fn pictures(st: &State, e: &VideoEvent, from: Time, to: Time) -> Option<(i64, i64)> {
+pub(crate) fn pictures(st: &State, e: &VideoEvent, from: Time, to: Time) -> Option<(i64, i64)> {
     let (from, to) = (from.max(e.start), to.min(e.end()));
     let (src, rate) = (st.rt.shown(e), st.doc.project.settings.frame_rate);
     if from >= to {
@@ -395,7 +400,7 @@ fn pictures(st: &State, e: &VideoEvent, from: Time, to: Time) -> Option<(i64, i6
 }
 
 /// Seconds between two pieces of a recording that are followed in one go.
-const GAP: f64 = 3.0;
+pub(crate) const GAP: f64 = 3.0;
 /// The longest a cross that holds nothing yet is followed (seconds), around the cursor.
 const ALONE: f64 = 60.0;
 
@@ -426,7 +431,7 @@ fn needed(st: &State, e: &VideoEvent, things: &[Thing]) -> Option<(i64, i64)> {
 }
 
 /// Pictures that are in the file.
-fn within(st: &State, media: Id, a: i64, b: i64) -> (i64, i64) {
+pub(crate) fn within(st: &State, media: Id, a: i64, b: i64) -> (i64, i64) {
     let src = st.rt.video(media);
     let last = src.duration().map_or(i64::MAX / 4, |d| src.frame_rate().frame_at(d).max(1) - 1);
     (a.clamp(0, last), b.clamp(0, last))
@@ -570,7 +575,7 @@ fn asked() -> &'static str {
 }
 
 /// From the picture of clip `e` (its heights, from its center) to the preview `img`.
-fn picture_map(st: &State, e: &VideoEvent, img: Rect) -> Map {
+pub(crate) fn picture_map(st: &State, e: &VideoEvent, img: Rect) -> Map {
     let scene = Scene::new(&st.doc.project, &st.rt);
     Map::through(|p| {
         let q = scene.in_frame(e, st.cursor, p);
@@ -580,7 +585,7 @@ fn picture_map(st: &State, e: &VideoEvent, img: Rect) -> Map {
 
 /// The clip whose picture is under `q`, and where in it: the one on top. Those of `not` only
 /// when there is no other.
-fn clip_under(st: &State, q: Pos2, img: Rect, not: &[Id]) -> Option<(VideoEvent, [f32; 2])> {
+pub(crate) fn clip_under(st: &State, q: Pos2, img: Rect, not: &[Id]) -> Option<(VideoEvent, [f32; 2])> {
     let p = &st.doc.project;
     let solo = p.video_tracks.iter().any(|t| t.solo);
     let tracks = p.video_tracks.iter().filter(|t| t.plays(solo) && !rveg_engine::is_matte(p, t.id));
@@ -653,7 +658,7 @@ fn own_picture(wish: &Wish) -> Option<Id> {
 }
 
 /// A place of the picture of clip `e`, unless it is out of it.
-fn inside(st: &State, e: &VideoEvent, at: [f32; 2]) -> Option<[f32; 2]> {
+pub(crate) fn inside(st: &State, e: &VideoEvent, at: [f32; 2]) -> Option<[f32; 2]> {
     let (w, h) = st.rt.shown(e).size();
     (at[0].abs() <= 0.5 * w as f32 / h.max(1) as f32 && at[1].abs() <= 0.5).then_some(at)
 }
@@ -1476,7 +1481,7 @@ fn cross_ui(ui: &mut egui::Ui, crosses: &mut Crosses, media: Id, c: &Cross, name
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use rveg_core::{FrameRate, Params, PluginInfo, PluginRef};
     use rveg_engine::{Document, ProjectSettings, Registry, Runtime, VideoTrack};
@@ -1539,7 +1544,7 @@ mod tests {
     }
 
     /// The film from 1 s to 6 s, and above it a title from 1.4 s to 5 s; the cursor is at 2 s.
-    fn shot() -> (State, Id, Id) {
+    pub fn shot() -> (State, Id, Id) {
         let mut p = Project::new(ProjectSettings { width: W, height: H, frame_rate: FrameRate::FPS_25, ..Default::default() });
         let generator = |id: &str| MediaSource::VideoGenerator { generator: PluginRef::new(id, Default::default()), width: W, height: H };
         let (film, words) = (p.add_media("Film", generator("test.film")), p.add_media("Title", generator("rveg.gen.text")));

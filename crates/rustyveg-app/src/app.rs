@@ -207,6 +207,8 @@ pub struct State {
     pub cameras: crate::cameras_ui::Cameras,
     /// Drawing masks in the preview.
     pub masks: crate::masks::Masks,
+    /// The objects cut out of the pictures.
+    pub cutouts: crate::cutouts::Cutouts,
     /// The crosses put on objects, to follow them.
     pub crosses: crate::crosses::Crosses,
     /// Keyboard trimming (numpad 7 / 9, [ / ]): the event and its edge (`true`: the start).
@@ -326,6 +328,7 @@ impl State {
             moves: Default::default(),
             masks: Default::default(),
             crosses: Default::default(),
+            cutouts: Default::default(),
             reframe: Default::default(),
             cameras: Default::default(),
             trim_edge: None,
@@ -1334,6 +1337,13 @@ impl App {
                     let (x, y) = at.split_once(',').unwrap_or((at, "0.5"));
                     crate::crosses::automate(&mut self.st, what, [x, y].map(|n| n.parse().unwrap_or(0.5)));
                 }
+                // cutout:0.4,0.5: the object there in the preview is cut out of the selected clip; cutouthover: it is
+                // only pointed at. Two more numbers: the other corner of a frame drawn around it.
+                "cutout" | "cutouthover" => {
+                    let at: Vec<f32> = v.split(',').filter_map(|n| n.parse().ok()).collect();
+                    let point = |k: usize| Some([*at.get(k)?, *at.get(k + 1)?]);
+                    crate::cutouts::automate(&mut self.st, point(0).unwrap_or([0.5; 2]), point(2), k == "cutout", ctx);
+                }
                 // maskshape:star: a ready shape cuts the selected clip out; maskdraw:pen,X,Y,X,Y… (or
                 // freehand): a shape being drawn on it, with these points (X, Y, and where the
                 // curve leaves), closed if it ends with "done"; maskjoin:subtract: how
@@ -2010,6 +2020,7 @@ impl App {
 
     fn undo(&mut self) {
         crate::crosses::cancel(&mut self.st);
+        crate::cutouts::cancel(&mut self.st);
         match self.st.keeping_place(Document::undo) {
             Some(l) => self.st.status = tr!("Undone: {action}", action = i18n::tr(&l)),
             None => self.st.status = tr!("Nothing to undo").into(),
@@ -2019,6 +2030,7 @@ impl App {
 
     fn redo(&mut self) {
         crate::crosses::cancel(&mut self.st);
+        crate::cutouts::cancel(&mut self.st);
         match self.st.keeping_place(Document::redo) {
             Some(l) => self.st.status = tr!("Redone: {action}", action = i18n::tr(&l)),
             None => self.st.status = tr!("Nothing to redo").into(),
@@ -2469,7 +2481,7 @@ impl App {
         }
         // The selected clip, moved and sized by hand: beneath everything else that takes the mouse.
         // A shape being drawn has the mouse for itself, so does the object about to be followed.
-        let drawing = crate::masks::overlay(ui, &mut self.st, img, area) || crate::crosses::pick_overlay(ui, &mut self.st, img, area, shown);
+        let drawing = crate::masks::overlay(ui, &mut self.st, img, area) || crate::cutouts::overlay(ui, &mut self.st, img, area) || crate::crosses::pick_overlay(ui, &mut self.st, img, area, shown);
         if !self.playback.is_playing() && self.st.pick.is_none() && !drawing {
             crate::reframe::overlay(ui, &mut self.st, img, area);
         }
@@ -3046,6 +3058,7 @@ impl eframe::App for App {
         self.st.receive_media(false);
         crate::stabilize_ui::poll(&mut self.st, &ctx);
         crate::crosses::poll(&mut self.st, &ctx);
+        crate::cutouts::poll(&mut self.st, &ctx);
         crate::rhythm::poll(&mut self.st, &ctx);
         self.updater.set_points_follow(self.st.points_follow);
         self.updater.set_wheel_frame(self.pancrop.wheel_frame);
@@ -3099,7 +3112,7 @@ impl eframe::App for App {
         // The edge of a clip being trimmed, instead of the frame under the playhead.
         let sides = if self.playback.is_playing() || entering.is_some() || blend.is_some() || audition.is_some() || flare.is_some() { Vec::new() } else { edge_view::held(&self.st) };
         self.preview.chase(!sides.is_empty());
-        let tried = self.st.pick.is_some() || self.st.masks.drawing.is_some() || self.st.crosses.is_waiting() || blend.is_some() || audition.is_some() || flare.is_some();
+        let tried = self.st.pick.is_some() || self.st.masks.drawing.is_some() || self.st.crosses.is_waiting() || self.st.cutouts.is_waiting() || blend.is_some() || audition.is_some() || flare.is_some();
         match (entering, blend, audition) {
             _ if !sides.is_empty() => {
                 let quality = Quality { compare: None, mask_view: None, ..quality };
@@ -3453,7 +3466,7 @@ impl App {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
-        if self.st.crosses.busy() || self.st.speech.busy() || self.st.ai.busy() || self.st.highlights.busy() || self.st.aligning.busy() || crate::templates_ui::busy(&self.st) {
+        if self.st.crosses.busy() || self.st.cutouts.busy() || self.st.speech.busy() || self.st.ai.busy() || self.st.highlights.busy() || self.st.aligning.busy() || crate::templates_ui::busy(&self.st) {
             c.frames = 0;
             return;
         }

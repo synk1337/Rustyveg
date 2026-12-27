@@ -46,7 +46,7 @@ mod other {
 
         pub fn get_ready(&mut self) {}
 
-        pub fn load(&mut self, _: &Path) -> Result<Answer, Failure> {
+        pub fn load(&mut self, _: &Path, _: Option<String>) -> Result<Answer, Failure> {
             match *self {}
         }
 
@@ -69,6 +69,7 @@ mod windows {
     use crate::adapters;
     use crate::system::{Library, wide};
     use crate::tensor::{Kind, Memory};
+    use crate::packed::unpack;
     use crate::wire::{About, Answer, Gave, Given, Port};
 
     /// Anything of ONNX Runtime: it only gives pointers.
@@ -82,8 +83,10 @@ mod windows {
     const CREATE_ENV: usize = 3;
     const DISABLE_TELEMETRY: usize = 6;
     const CREATE_SESSION: usize = 7;
+    const CREATE_SESSION_FROM_MEMORY: usize = 8;
     const CREATE_SESSION_OPTIONS: usize = 10;
     const DISABLE_MEM_PATTERN: usize = 17;
+    const DISABLE_CPU_ARENA: usize = 19;
     const SET_LOG_SEVERITY: usize = 22;
     const SET_THREADS: usize = 24;
     const INPUT_COUNT: usize = 30;
@@ -179,6 +182,7 @@ mod windows {
 
     struct Model {
         path: PathBuf,
+        part: Option<String>,
         session: Thing,
         inputs: Vec<Port>,
         outputs: Vec<Port>,
@@ -273,6 +277,8 @@ mod windows {
                 // Half of it: the editor needs the rest.
                 let threads = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(2));
                 call!(api, SET_THREADS, options => Thing, threads as i32 => i32)?;
+                // It would hold twice the memory each time it needs more, and never give it back.
+                call!(api, DISABLE_CPU_ARENA, options => Thing)?;
             }
             Ok(Runtime { api, env, options, run, allocator, here, there, models: Vec::new(), kept: HashMap::new(), count: 0, about })
         }
@@ -327,16 +333,25 @@ mod windows {
         }
 
         /// Reads a model, unless it is there already.
-        pub fn load(&mut self, path: &Path) -> Result<Answer, Failure> {
-            let known = self.models.iter().position(|m| m.path == path);
+        pub fn load(&mut self, path: &Path, part: Option<String>) -> Result<Answer, Failure> {
+            let known = self.models.iter().position(|m| m.path == path && m.part == part);
             let model = match known {
                 Some(i) => i,
                 None => {
                     let mut session = null_mut();
-                    call!(self.api, CREATE_SESSION, self.env => Thing, wide(path).as_ptr() => *const u16, self.options => Thing, &mut session => *mut Thing)?;
+                    match &part {
+                        None => call!(self.api, CREATE_SESSION, self.env => Thing, wide(path).as_ptr() => *const u16, self.options => Thing, &mut session => *mut Thing)?,
+                        Some(part) => {
+                            let file = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+                            let model = unpack(&file, part, self.about.card.is_some())?;
+                            drop(file);
+                            // It copies what it needs of these bytes.
+                            call!(self.api, CREATE_SESSION_FROM_MEMORY, self.env => Thing, model.as_ptr() => *const u8, model.len() => usize, self.options => Thing, &mut session => *mut Thing).map_err(|e| format!("{part}: {e}"))?;
+                        }
+                    }
                     let inputs = self.ports(session, INPUT_COUNT, INPUT_NAME, INPUT_TYPE)?;
                     let outputs = self.ports(session, OUTPUT_COUNT, OUTPUT_NAME, OUTPUT_TYPE)?;
-                    self.models.push(Model { path: path.to_owned(), session, inputs, outputs });
+                    self.models.push(Model { path: path.to_owned(), part, session, inputs, outputs });
                     self.models.len() - 1
                 }
             };

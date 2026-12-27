@@ -404,6 +404,7 @@ fn let_go(p: &mut Project, rt: &Runtime, clips: &[Id], media: Id) -> usize {
             Thing::Frame(*id).leave(p, rt, start);
             gone += 1;
         }
+        gone += edit::video_event_mut(p, *id).map_or(0, |e| crate::cutout::let_go(e, media));
     }
     gone
 }

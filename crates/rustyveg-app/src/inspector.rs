@@ -299,6 +299,9 @@ struct ChainTools<'a> {
     /// The shape being drawn in the preview.
     drawing: &'a mut Option<crate::masks::Drawing>,
     crosses: &'a mut crate::crosses::Crosses,
+    cutouts: &'a mut crate::cutouts::Cutouts,
+    /// The media of the clip that has the effects.
+    media: Option<rveg_engine::Id>,
     /// The flare of the chain to open in its own panel.
     flare: &'a mut Option<usize>,
     /// What the preview shows of the picture.
@@ -507,7 +510,7 @@ fn mask_ui(ui: &mut egui::Ui, tools: &mut ChainTools, fx: &mut PluginRef, i: usi
         let before = selected;
         // Once framed, the picture is the frame.
         let seen = if i < tools.framed_from { tools.seen } else { crate::window_overlay::Seen::ALL };
-        let mut cx = crate::layers_ui::WindowsCx { selected: &mut selected, first_by_default: active, start: tools.start, effect: true, cut: owned, seen, drawing: &mut *tools.drawing, crosses: &mut *tools.crosses, goal: crate::masks::Goal::Effect(target, i) };
+        let mut cx = crate::layers_ui::WindowsCx { selected: &mut selected, first_by_default: active, start: tools.start, effect: true, cut: owned, seen, drawing: &mut *tools.drawing, crosses: &mut *tools.crosses, cutouts: &mut *tools.cutouts, media: tools.media, goal: crate::masks::Goal::Effect(target, i) };
         changed = crate::layers_ui::windows_list(ui, &mut cx, &mut fx.mask, t, rate).is_some();
         if selected != before {
             *tools.mask = match selected {
@@ -1874,6 +1877,7 @@ fn fx_settings(ui: &mut egui::Ui, st: &mut State, target: FxTarget) {
     let rate = st.doc.project.settings.frame_rate;
     let cursor = st.cursor;
     let seen = crate::window_overlay::Seen::of(st, target);
+    let media = if let FxTarget::Event(id) = target { edit::video_event(&st.doc.project, id).map(|e| e.media) } else { None };
     let p = &mut st.doc.project;
     let t_start = match target {
         FxTarget::Event(id) => edit::video_event(p, id).map_or(Time::ZERO, |e| e.start),
@@ -1933,6 +1937,8 @@ fn fx_settings(ui: &mut egui::Ui, st: &mut State, target: FxTarget) {
         mask: &mut st.fx_mask,
         drawing: &mut st.masks.drawing,
         crosses: &mut st.crosses,
+        cutouts: &mut st.cutouts,
+        media,
         seen,
         start,
         framed_from,

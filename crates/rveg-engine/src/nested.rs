@@ -37,7 +37,7 @@ pub struct Nested {
 
 /// What rendering needs to know of a media, without what is only for the editor.
 fn bare(m: &MediaItem) -> MediaItem {
-    MediaItem { sounds: m.sounds.clone(), crosses: m.crosses.clone(), ..MediaItem::new(m.id, &m.name, m.source.clone()) }
+    MediaItem { sounds: m.sounds.clone(), crosses: m.crosses.clone(), cutouts: m.cutouts.clone(), ..MediaItem::new(m.id, &m.name, m.source.clone()) }
 }
 
 impl Nested {
@@ -70,7 +70,7 @@ impl Nested {
     pub(crate) fn still(&self, project: &Project, content: &Shared<Timeline>) -> bool {
         let (ours, theirs) = (&self.project.settings, &project.settings);
         let same = (ours.frame_rate, ours.sample_rate, ours.channels, ours.hdr) == (theirs.frame_rate, theirs.sample_rate, theirs.channels, theirs.hdr);
-        let known = |m: &MediaItem| project.media_item(m.id).is_some_and(|now| (&now.source, &now.sounds, &now.crosses, &now.name) == (&m.source, &m.sounds, &m.crosses, &m.name));
+        let known = |m: &MediaItem| project.media_item(m.id).is_some_and(|now| (&now.source, &now.sounds, &now.crosses, &now.cutouts, &now.name) == (&m.source, &m.sounds, &m.crosses, &m.cutouts, &m.name));
         same && self.content == *content && self.project.media.iter().all(known)
     }
 

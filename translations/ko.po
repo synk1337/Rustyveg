@@ -316,6 +316,10 @@ msgstr "카메라마다 트랙이 하나씩 있고 서로 동기화된 새 타�
 msgid "A night shot in broad daylight: dark, bluish, low saturation."
 msgstr "대낮에 찍은 밤 장면: 어둡고 푸르스름하며 채도가 낮습니다."
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "A person, a car, a weapon… Click it in the preview: its outline is found, and followed all along the clip"
+msgstr "사람, 자동차, 무기… 미리보기에서 클릭하면 윤곽을 찾아 클립 전체에서 추적합니다"
+
 #: crates/rustyveg-app/src/picture_ui.rs
 msgid "A picture on a black background: only its light is added. It is copied into the project, the file is no longer needed."
 msgstr "검은 배경의 이미지: 빛만 더해집니다. 프로젝트에 복사되므로 파일은 더 이상 필요하지 않습니다."
@@ -2232,6 +2236,14 @@ msgstr "먼저 키프레임을 클릭하거나 여러 개를 틀로 둘러싸세
 msgid "Click a look to place it under the other layers; Ctrl+Z undoes it."
 msgstr "룩을 클릭하면 다른 레이어 아래에 놓입니다. Ctrl+Z로 취소합니다."
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click a person or an object in the preview: only it is kept, all along the clip, and the tracks beneath show around it"
+msgstr "미리보기에서 사람이나 사물을 클릭하세요: 클립 전체에서 그것만 남고, 둘레에는 아래 트랙이 보입니다"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Click a person or an object to cut it out · Drag a frame around it · Right-click: a part of it only · Esc: cancel"
+msgstr "사람이나 사물을 클릭해 오려 내기 · 끌어서 틀로 감싸기 · 오른쪽 클릭: 일부만 · Esc: 취소"
+
 #: crates/rustyveg-app/src/color_ui.rs
 msgid "Click a shade to add in the preview."
 msgstr "미리 보기에서 추가할 색조를 클릭하세요."
@@ -3110,6 +3122,18 @@ msgstr "잘라내기"
 msgid "Cut on the beat"
 msgstr "비트에 맞춰 자르기"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Cut out already: a window around the same object"
+msgstr "이미 오려 냄: 같은 대상을 감싸는 창"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Cut out an object"
+msgstr "대상 오려 내기"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Cut out: the tracks beneath show around it. Softness and Expand adjust its edge, Invert keeps the rest."
+msgstr "오려 냈습니다: 둘레에는 아래 트랙이 보입니다. 부드러움과 확장으로 가장자리를 조절하고, 반전하면 나머지가 남습니다."
+
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Cut the clips"
 msgstr "클립 자르기"
@@ -3129,6 +3153,10 @@ msgstr "이 카메라로 컷"
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Cut with the voice"
 msgstr "목소리와 함께 자르기"
+
+#: crates/rustyveg-app/src/cutouts.rs crates/rveg-core/src/window.rs
+msgid "Cut-out object"
+msgstr "오려 낸 대상"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Cyan and magenta (4)"
@@ -3310,6 +3338,10 @@ msgstr "레이어 삭제"
 msgid "Delete marker"
 msgstr "마커 삭제"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Delete object"
+msgstr "대상 삭제"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/window_overlay.rs
 msgid "Delete point"
 msgid_plural "Delete {n} points"
@@ -3363,6 +3395,10 @@ msgstr "이 키프레임 삭제"
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "Delete this move"
 msgstr "이 움직임 삭제"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Delete this object, and the windows around it"
+msgstr "이 대상과 그것을 감싸는 창 삭제"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Delete this preset"
@@ -5154,6 +5190,10 @@ msgstr "대상 따라가기"
 msgid "Follow for more"
 msgstr "팔로우해 주세요"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Follow on"
+msgstr "이어서 추적"
+
 #: crates/rveg-video/src/repair.rs
 msgid "Follow the motion"
 msgstr "움직임 따라가기"
@@ -5167,11 +5207,11 @@ msgid "Followed over {n} frame"
 msgid_plural "Followed over {n} frames"
 msgstr[0] "{n}프레임 추적됨"
 
-#: crates/rustyveg-app/src/crosses.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs
 msgid "Following the object: {share}% · Esc: stop"
 msgstr "대상 추적 중: {share}% · Esc: 중지"
 
-#: crates/rustyveg-app/src/crosses.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs
 msgid "Following the object… (Esc stops)"
 msgstr "대상 추적 중… (Esc로 중지)"
 
@@ -5227,6 +5267,10 @@ msgstr "형식, 프레임 속도, 오디오, 출력 효과"
 #: crates/rveg-video/src/title.rs
 msgid "Forward"
 msgstr "순서대로"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Found in each picture of the clip; it can be used by other effects and corrections too"
+msgstr "클립의 모든 프레임에서 찾았습니다. 다른 효과와 보정에서도 쓸 수 있습니다"
 
 #: crates/rveg-video/src/artistic.rs
 msgid "Four colors (CMYK)"
@@ -6636,6 +6680,10 @@ msgstr "항상 렌즈 중심을 바라보도록 회전합니다"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It turns with the object"
 msgstr "대상과 함께 회전합니다"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "It was stopped before the end: it goes on from there"
+msgstr "끝나기 전에 멈췄습니다: 거기서부터 이어집니다"
 
 #: crates/rustyveg-app/src/ai_ui.rs
 msgid "It works, on the processor"
@@ -8719,7 +8767,7 @@ msgstr "이 이벤트들을 옮길 아래 트랙이 없습니다"
 msgid "No transition matches “{query}”"
 msgstr "“{query}”에 해당하는 전환이 없습니다"
 
-#: crates/rustyveg-app/src/crosses.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs
 msgid "No video there: click an object of a clip that was filmed or recorded"
 msgstr "그곳에는 영상이 없습니다. 촬영하거나 녹화한 클립의 대상을 클릭하세요"
 
@@ -8791,6 +8839,10 @@ msgstr "없음"
 msgid "Nothing found"
 msgstr "찾은 항목 없음"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Nothing is cut out"
+msgstr "오려 낸 것이 없습니다"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "Nothing is cut: the picture over itself, enlarged and blurred"
 msgstr "잘리지 않음: 확대해 흐리게 한 화면 위에 전체 화면을 표시"
@@ -8822,6 +8874,10 @@ msgstr "선택된 항목이 없습니다."
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Nothing stands out in these recordings: choose the clips yourself"
 msgstr "이 녹화에는 눈에 띄는 부분이 없습니다: 클립을 직접 고르세요"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Nothing stands out there: click the middle of the object, or drag a frame around it"
+msgstr "거기에는 두드러지는 것이 없습니다: 대상의 가운데를 클릭하거나 끌어서 틀로 감싸세요"
 
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Nothing stands out: it is calm all along"
@@ -8895,15 +8951,24 @@ msgstr "외곽선"
 msgid "Object"
 msgstr "사물"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Object followed over {frames} frames ({secs} s), out of sight {n} time."
+msgid_plural "Object followed over {frames} frames ({secs} s), out of sight {n} times."
+msgstr[0] "{frames}프레임 동안 대상을 추적했습니다({secs}초). 보이지 않은 횟수: {n}."
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Object followed over {frames} frames ({secs} s), out of sight {n} time. If the cross is off, drag it back onto the object."
 msgid_plural "Object followed over {frames} frames ({secs} s), out of sight {n} times. Where the cross is off, drag it back onto the object."
 msgstr[0] "{frames}프레임 동안 대상을 추적했습니다({secs}초). 보이지 않은 횟수: {n}. 십자가 어긋난 곳에서는 대상 위로 다시 끌어 놓으세요."
 
-#: crates/rustyveg-app/src/crosses.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/cutouts.rs
 msgid "Object followed over {n} frame ({secs} s)."
 msgid_plural "Object followed over {n} frames ({secs} s)."
 msgstr[0] "{n}프레임 동안 대상을 추적했습니다({secs}초)."
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Object {number}"
+msgstr "대상 {number}"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Objects"
@@ -9110,7 +9175,7 @@ msgstr "켜짐: 바꿀 때마다 커서 위치에 키프레임이 생기고, 시
 msgid "One EDL holds one video track and two audio tracks: the other tracks are in {names}."
 msgstr "EDL 하나에는 비디오 트랙 1개와 오디오 트랙 2개가 들어갑니다: 나머지 트랙은 {names}에 있습니다."
 
-#: crates/rustyveg-app/src/masks.rs
+#: crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/masks.rs
 msgid "One clip at a time: it is drawn over its picture"
 msgstr "한 번에 클립 하나: 해당 영상 위에 그립니다"
 
@@ -9783,6 +9848,10 @@ msgstr "오각형"
 #: crates/rveg-video/src/time.rs
 msgid "Period"
 msgstr "주기"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "Person or object"
+msgstr "사람 또는 사물"
 
 #: crates/rveg-video/src/transform.rs
 msgid "Perspective"
@@ -13140,7 +13209,7 @@ msgstr "스티커"
 msgid "Sticker text"
 msgstr "스티커 글자"
 
-#: crates/rustyveg-app/src/stabilize_ui.rs
+#: crates/rustyveg-app/src/cutouts.rs crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stop"
 msgstr "중지"
 
@@ -13588,6 +13657,18 @@ msgstr "질감 유지"
 msgid "Thanks for watching"
 msgstr "시청해 주셔서 감사합니다"
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "The AI engine could not follow the object: {error}"
+msgstr "AI 엔진이 대상을 추적하지 못했습니다: {error}"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "The AI engine does not work here: {error}"
+msgstr "AI 엔진이 여기서는 작동하지 않습니다: {error}"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "The AI engine is getting ready…"
+msgstr "AI 엔진을 준비하는 중…"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The base correction: source, wheels, settings, curves, LUT"
 msgstr "기본 보정: 소스, 휠, 설정, 커브, LUT"
@@ -13991,6 +14072,10 @@ msgstr "새 샷이 빠르게 들어온 뒤 혼합이 느려집니다"
 #: crates/rveg-video/src/fx.rs
 msgid "The night is young"
 msgstr "밤은 이제 시작이야"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "The object is followed no further"
+msgstr "대상을 더 이상 추적하지 않습니다"
 
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"
@@ -14546,6 +14631,10 @@ msgstr "이 클립 자체가 다른 클립의 대상을 따라가고 있습니�
 msgid "This copy of Rustyveg came without it."
 msgstr "이 Rustyveg에는 포함되어 있지 않습니다."
 
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "This copy of Rustyveg came without the AI engine"
+msgstr "이 Rustyveg에는 AI 엔진이 포함되어 있지 않습니다"
+
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "This file does not say how many frames per second it counts in: {fps} were assumed."
 msgstr "이 파일에는 초당 프레임 수가 적혀 있지 않습니다: {fps}(으)로 가정했습니다."
@@ -14565,6 +14654,10 @@ msgstr "이 미디어는 여기에 사용할 수 없습니다"
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "This montage"
 msgstr "이 편집본"
+
+#: crates/rustyveg-app/src/cutouts.rs
+msgid "This object is not in the project any more"
+msgstr "이 대상은 더 이상 프로젝트에 없습니다"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "This picture could not be read: {error}"
