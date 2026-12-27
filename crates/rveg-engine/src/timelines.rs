@@ -14,8 +14,9 @@ use rveg_core::{Envelope, Time, tr};
 
 use crate::cameras;
 use crate::edit::{self, Kind};
-use crate::model::{AudioEvent, AudioTrack, BlendMode, Id, MediaItem, MediaSource, Project, Shared, Timeline, VideoEvent, VideoTrack};
+use crate::model::{AudioEvent, AudioTrack, BlendMode, Id, MediaItem, MediaSource, Project, Shared, Takes, Timeline, VideoEvent, VideoTrack};
 use crate::runtime::Runtime;
+use crate::takes;
 
 /// Timelines one inside another, at most.
 pub const DEEPEST: usize = 8;
@@ -30,10 +31,10 @@ pub struct Tracks<'a> {
 }
 
 impl<'a> Tracks<'a> {
-    /// The media of its clips, as many times as they are there.
+    /// The media of its clips, as many times as they are there; those of their other takes too.
     pub fn plays(self) -> impl Iterator<Item = Id> + 'a {
-        let video = self.video.iter().flat_map(|t| &t.events).map(|e| e.media);
-        video.chain(self.audio.iter().flat_map(|t| &t.events).map(|e| e.media))
+        let video = self.video.iter().flat_map(|t| &t.events).flat_map(VideoEvent::every_media);
+        video.chain(self.audio.iter().flat_map(|t| &t.events).flat_map(AudioEvent::every_media))
     }
 
     /// Where its last clip ends.
@@ -218,13 +219,14 @@ impl Project {
             master_fx: take(&mut self.master_fx),
             master_volume_db: replace(&mut self.master_volume_db, 0.0.into()),
             markers: take(&mut self.markers),
+            folders: take(&mut self.folders),
         }
     }
 
     fn put_back(&mut self, t: Timeline) {
-        let Timeline { media, width, height, motion_blur, video_tracks, audio_tracks, video_output_fx, video_output_grade, master_fx, master_volume_db, markers } = t;
+        let Timeline { media, width, height, motion_blur, video_tracks, audio_tracks, video_output_fx, video_output_grade, master_fx, master_volume_db, markers, folders } = t;
         (self.settings.width, self.settings.height, self.settings.motion_blur) = (width, height, motion_blur);
-        (self.video_tracks, self.audio_tracks, self.markers) = (video_tracks, audio_tracks, markers);
+        (self.video_tracks, self.audio_tracks, self.markers, self.folders) = (video_tracks, audio_tracks, markers, folders);
         (self.video_output_fx, self.video_output_grade) = (video_output_fx, video_output_grade);
         (self.master_fx, self.master_volume_db) = (master_fx, master_volume_db);
         self.open_timeline = Some(media);
@@ -259,8 +261,9 @@ impl Project {
     }
 }
 
-/// Takes away the clips of some media.
+/// Takes away the clips of some media. A clip that has another take plays it.
 fn without(video: &mut [VideoTrack], audio: &mut [AudioTrack], gone: impl Fn(Id) -> bool) {
+    takes::without(video, audio, &gone);
     video.iter_mut().for_each(|t| t.events.retain(|e| !gone(e.media)));
     audio.iter_mut().for_each(|t| t.events.retain(|e| !gone(e.media)));
 }
@@ -300,6 +303,7 @@ pub fn add(p: &mut Project, name: &str) -> Id {
         master_fx: Vec::new(),
         master_volume_db: 0.0.into(),
         markers: Vec::new(),
+        folders: Vec::new(),
     }));
     id
 }
@@ -352,7 +356,11 @@ pub(crate) fn own_media(p: &mut Project, change: impl Fn(&MediaItem) -> bool) {
 }
 
 fn replace_media(video: &mut [VideoTrack], audio: &mut [AudioTrack], by: &HashMap<Id, Id>) {
-    for media in video.iter_mut().flat_map(|t| &mut t.events).map(|e| &mut e.media).chain(audio.iter_mut().flat_map(|t| &mut t.events).map(|e| &mut e.media)) {
+    fn of<'a>(media: &'a mut Id, takes: &'a mut Option<Takes>) -> impl Iterator<Item = &'a mut Id> {
+        std::iter::once(media).chain(takes.iter_mut().flat_map(|t| &mut t.all).map(|t| &mut t.media))
+    }
+    let video = video.iter_mut().flat_map(|t| &mut t.events).flat_map(|e| of(&mut e.media, &mut e.takes));
+    for media in video.chain(audio.iter_mut().flat_map(|t| &mut t.events).flat_map(|e| of(&mut e.media, &mut e.takes))) {
         *media = by.get(media).copied().unwrap_or(*media);
     }
 }
@@ -489,7 +497,7 @@ pub fn nest(p: &mut Project, ids: &[Id], name: &str) -> Option<Nested> {
         renamed.insert(old.id, id);
         let (moved, stay): (Vec<VideoEvent>, Vec<VideoEvent>) = std::mem::take(&mut old.events).into_iter().partition(|e| ids.contains(&e.id));
         old.events = stay;
-        let mut new = VideoTrack { id, events: moved, fx: edit::params_from(&old.fx, start), opacity: from_there(&old.opacity), solo: false, show_opacity: old.show_opacity, ..old.clone() };
+        let mut new = VideoTrack { id, events: moved, fx: edit::params_from(&old.fx, start), opacity: from_there(&old.opacity), solo: false, show_opacity: old.show_opacity, folder: None, ..old.clone() };
         new.events.iter_mut().for_each(|e| e.start -= start);
         video.push(new);
     }
@@ -502,7 +510,7 @@ pub fn nest(p: &mut Project, ids: &[Id], name: &str) -> Option<Nested> {
         let old = &mut p.audio_tracks[*i];
         let (moved, stay): (Vec<AudioEvent>, Vec<AudioEvent>) = std::mem::take(&mut old.events).into_iter().partition(|e| ids.contains(&e.id));
         old.events = stay;
-        let mut new = AudioTrack { id, events: moved, fx: edit::params_from(&old.fx, start), volume_db: from_there(&old.volume_db), pan: from_there(&old.pan), solo: false, ..old.clone() };
+        let mut new = AudioTrack { id, events: moved, fx: edit::params_from(&old.fx, start), volume_db: from_there(&old.volume_db), pan: from_there(&old.pan), solo: false, folder: None, ..old.clone() };
         new.events.iter_mut().for_each(|e| e.start -= start);
         audio.push(new);
     }

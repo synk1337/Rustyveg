@@ -836,14 +836,14 @@ fn take_of(p: &Project, id: Id) -> Option<Take> {
 fn set_take_offset(p: &mut Project, id: Id, offset: f64) {
     let offset = Time::from_seconds(offset.max(0.0));
     if let Some(e) = video_event_mut(p, id) {
-        e.take_offset = offset;
+        e.set_offset(offset);
     } else if let Some(e) = audio_event_mut(p, id) {
-        e.take_offset = offset;
+        e.set_offset(offset);
     }
 }
 
 /// Slip (Alt + drag an event, or the slip tool): the media moves by `dt` under the event, which
-/// stays in place; its group slips along (picture and sound stay in sync). Every member keeps
+/// stays in place; its group slips along (picture and sound stay in sync), not its other takes. Every member keeps
 /// showing its own media: never before its first frame, nor past its end unless it loops.
 /// Returns the shift applied.
 pub fn slip(p: &mut Project, rt: &Runtime, id: Id, dt: Time) -> Time {

@@ -134,6 +134,9 @@ behind what hides them, and use your own pictures.
   layouts, with the player's camera above, below or over the game. The wide one stays as it is.
 - **Multicam** *(next version)*: cameras and recorders are put in time by their sound, then shown side by side.
   Click the one you want while it plays: the cuts are made for you, and stay ordinary cuts.
+- **Takes** *(next version)*: keep several versions of a shot in one clip and compare them in place, with one key.
+- **Big projects stay tidy** *(next version)*: put tracks in folders that open, close and mute together, and find
+  any clip, title, effect, marker or spoken word with <kbd>Ctrl</kbd>+<kbd>F</kbd>.
 - **From and to other editors** *(next version)*: open an XML or EDL edit made in VEGAS Pro, Premiere Pro, DaVinci
   Resolve or Final Cut Pro, or export yours to finish it there. Tracks, cuts, speeds and fades come along, and what
   does not is listed.
@@ -243,7 +246,9 @@ The order can change with what you report. A crash always comes before a new fea
 - [x] Export XML and EDL edits to other editors (in the next version)
 - [x] Shortcuts of VEGAS Pro, Premiere Pro, DaVinci Resolve or CapCut, chosen at the first start, and any key can
   be changed (in the next version)
-- [ ] Track folders, takes, timeline search, and a project gathered in one folder
+- [x] Takes: several versions of a shot in one clip (in the next version)
+- [x] Track folders, and a search over everything on the timelines (in the next version)
+- [ ] A project gathered in one folder, to archive it or move it to another computer
 
 #### 0.11 · AI on your own computer
 - [ ] Cut out a person or an object with one click

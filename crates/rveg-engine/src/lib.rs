@@ -24,6 +24,7 @@ pub mod edit;
 pub mod exchange;
 pub mod export;
 pub mod facecam;
+pub mod folders;
 pub mod highlights;
 mod lost;
 pub mod model;
@@ -41,6 +42,7 @@ pub mod render_audio;
 pub mod render_video;
 pub mod runtime;
 pub mod same_moment;
+pub mod search;
 pub mod slots;
 pub mod sounds;
 pub mod speech;
@@ -48,6 +50,7 @@ pub mod speed;
 pub mod starters;
 pub mod streams;
 pub mod subtitles;
+pub mod takes;
 pub mod template;
 pub mod timelines;
 pub mod track;
@@ -65,3 +68,12 @@ pub use render_video::{Copies, FlowKey, GradeSlot, Node, Quality, Reading, cache
 pub use runtime::Runtime;
 pub use speech::Transcript;
 pub use track::{analyze_camera, event_frames};
+
+/// What holds a project together after any change, and does nothing where nothing changed: the sounds
+/// go at the speed of their pictures, the folders hold tracks that follow one another, the takes have
+/// their media.
+pub(crate) fn settle(p: &mut Project) {
+    edit::follow_pictures(p);
+    folders::tidy(p);
+    takes::tidy(p);
+}

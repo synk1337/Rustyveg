@@ -541,6 +541,14 @@ pub fn search_as(ui: &mut Ui, id: egui::Id, text: &mut String, hint: &str, width
     resp
 }
 
+/// Selects all of a text field: what is typed takes the place of `text`.
+pub fn choose_all(ui: &Ui, id: egui::Id, text: &str) {
+    let mut state = egui::text_edit::TextEditState::load(ui.ctx(), id).unwrap_or_default();
+    let ends = [0, text.chars().count()].map(egui::text::CCursor::new);
+    state.cursor.set_char_range(Some(egui::text::CCursorRange::two(ends[0], ends[1])));
+    state.store(ui.ctx(), id);
+}
+
 /// Width [`search`] can take while `buttons` icon buttons (or an "i") follow it on the line.
 pub fn beside(ui: &Ui, buttons: usize) -> f32 {
     ui.available_width() - buttons as f32 * (26.0 + ui.spacing().item_spacing.x)

@@ -385,6 +385,7 @@ impl App {
             }
 
             // ---- Cursor and region ----------------------------------------------------------
+            Cmd::Find => crate::search_ui::open(&mut self.st),
             Cmd::GoTo => self.goto = Some((rate.timecode(cursor), false)),
             Cmd::SelectionStart => {
                 let t = self.st.region.map_or(Time::from_seconds(self.timeline.visible_span().0), |r| r.0);
@@ -597,6 +598,10 @@ impl App {
                 all.dedup();
                 self.st.selection = all;
             }
+            Cmd::NextTake | Cmd::PrevTake => {
+                let here = self.clip_here();
+                crate::takes_ui::next(&mut self.st, here, cmd == Cmd::PrevTake);
+            }
             Cmd::Marker => self.add_marker(),
             Cmd::NextTool => self.st.set_tool(self.st.tool.cycle(1), self.st.mode),
             Cmd::PrevTool => self.st.set_tool(self.st.tool.cycle(-1), self.st.mode),
@@ -665,6 +670,8 @@ impl App {
                 crate::align_ui::align(&mut self.st, &ids, None);
             }
             Cmd::PrevTimeline | Cmd::NextTimeline => crate::timelines_ui::next(&mut self.st, cmd == Cmd::NextTimeline),
+            Cmd::FolderTracks => self.timeline.put_in_folder(&mut self.st),
+            Cmd::ToggleFolders => self.timeline.toggle_folders(&mut self.st),
             Cmd::Mute => self.toggle_track_flag(false, false),
             Cmd::MuteOnly => self.toggle_track_flag(false, true),
             Cmd::Solo => self.toggle_track_flag(true, false),
@@ -977,7 +984,9 @@ impl App {
     /// Alt+Shift+↑ / ↓: previous or next track (video then audio).
     fn focus_track(&mut self, dir: isize) {
         let p = &self.st.doc.project;
-        let rows: Vec<(Kind, usize)> = (0..p.video_tracks.len()).map(|t| (Kind::Video, t)).chain((0..p.audio_tracks.len()).map(|t| (Kind::Audio, t))).collect();
+        // Not those of a closed folder.
+        let seen = |kind| rveg_engine::folders::lanes(p, kind).into_iter().enumerate().filter(|(_, l)| l.1.is_none_or(|f| !self.st.doc.view.closed.contains(&f))).map(move |(i, _)| (kind, i));
+        let rows: Vec<(Kind, usize)> = seen(Kind::Video).chain(seen(Kind::Audio)).collect();
         if rows.is_empty() {
             return;
         }
@@ -993,10 +1002,12 @@ impl App {
 
     /// Tracks targeted by Z / X: the chosen track, otherwise those of the selected events.
     fn track_targets(&self) -> Vec<(Kind, usize)> {
-        if let Some(t) = self.st.selected_track {
-            return vec![t];
-        }
         let p = &self.st.doc.project;
+        if self.st.selected_track.is_some() {
+            let picked = self.st.picked_tracks();
+            let of = |kind| rveg_engine::folders::lanes(p, kind).into_iter().enumerate().map(move |(i, l)| (l.0, (kind, i)));
+            return of(Kind::Video).chain(of(Kind::Audio)).filter(|(id, _)| picked.contains(id)).map(|(_, t)| t).collect();
+        }
         let mut v: Vec<(Kind, usize)> = self.st.selection.iter().filter_map(|id| edit::locate(p, *id)).map(|l| (l.kind, l.track)).collect();
         v.sort_by_key(|(k, t)| (*k == Kind::Audio, *t));
         v.dedup();

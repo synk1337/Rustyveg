@@ -946,10 +946,11 @@ fn video_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
     let linked = edit::linked_sounds(&st.doc.project, id);
     let sounds = (!linked.is_empty()).then(|| sound_speed_of(&st.doc.project, &linked));
     let crosses = crate::crosses::OfClip::new(&st.doc.project, id)?;
+    theme::title(ui, icons::FILM, &media_name, tr!("Video event"));
+    crate::takes_ui::section(ui, st, id);
     let e = edit::video_event_mut(&mut st.doc.project, id)?;
     let local = (cursor - e.start).max(Time::ZERO).min(e.length);
 
-    theme::title(ui, icons::FILM, &media_name, tr!("Video event"));
     if theme::fold(ui, "time", tr!("Time"), None, true) {
         grid(ui, "temps_v", |ui| {
             theme::name(ui, tr!("Start"));
@@ -1345,8 +1346,9 @@ fn audio_event(ui: &mut egui::Ui, st: &mut State, id: rveg_engine::Id) -> Change
         Some(MediaSource::AudioGenerator { generator }) => registry.info(&generator.plugin).is_some_and(|i| i.params.iter().any(|p| p.id == "pitch")),
         _ => false,
     };
-    let e = edit::audio_event_mut(&mut st.doc.project, id)?;
     theme::title(ui, icons::SPEAKER, &media_name, tr!("Audio event"));
+    crate::takes_ui::section(ui, st, id);
+    let e = edit::audio_event_mut(&mut st.doc.project, id)?;
     theme::section(ui, tr!("Settings"));
     grid(ui, "audio_ev", |ui| {
         theme::name(ui, tr!("Start"));

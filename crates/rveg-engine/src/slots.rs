@@ -324,7 +324,7 @@ pub fn fill(p: &mut Project, rt: &Runtime, clips: &[Id], choice: &Choice) -> Opt
     for id in clips {
         let Some(e) = edit::video_event_mut(p, *id) else { continue };
         e.media = choice.media;
-        e.take_offset = if still { Time::ZERO } else { moved(e.take_offset) };
+        e.set_offset(if still { Time::ZERO } else { moved(e.take_offset) });
         e.playback_rate = paced(e.playback_rate, was, slowed);
         e.slot = Some(InSlot { id: named, slowed });
         e.pan_crop = reframed(e.pan_crop.take(), sizes.0, sizes.1, out);
@@ -346,7 +346,7 @@ pub fn fill(p: &mut Project, rt: &Runtime, clips: &[Id], choice: &Choice) -> Opt
             e.stream = s.index;
         }
         e.media = choice.media;
-        e.take_offset = moved(e.take_offset);
+        e.set_offset(moved(e.take_offset));
         e.playback_rate = paced(e.playback_rate, was, slowed);
     }
     drop_card(p, old);
@@ -361,7 +361,7 @@ fn streams_of(rt: &Runtime, media: Id) -> Vec<streams::Stream> {
 }
 
 /// The size of the picture that was framed: that of the new one when it is not known.
-fn size(p: &Project, rt: &Runtime, media: Id, new: Id) -> (u32, u32) {
+pub(crate) fn size(p: &Project, rt: &Runtime, media: Id, new: Id) -> (u32, u32) {
     match p.media_item(media).map(|m| &m.source) {
         Some(MediaSource::VideoGenerator { width, height, .. }) => (*width, *height),
         _ if rt.is_offline(media) || rt.awaits_picture(media) => rt.video(new).size(),
@@ -409,7 +409,7 @@ fn let_go(p: &mut Project, rt: &Runtime, clips: &[Id], media: Id) -> usize {
 }
 
 /// The masks of the clip stay where they are: what they followed is not in the picture any more.
-fn forget_tracks(e: &mut VideoEvent) {
+pub(crate) fn forget_tracks(e: &mut VideoEvent) {
     let of_effects = e.fx.iter_mut().flat_map(|r| &mut r.mask);
     let of_layers = e.grade.iter_mut().flat_map(|g| &mut g.layers).flat_map(|l| &mut l.windows);
     of_effects.chain(of_layers).for_each(|w| w.track = None);
@@ -469,10 +469,10 @@ pub fn slide(p: &mut Project, rt: &Runtime, clips: &[Id], dt: Time) -> Time {
     ids.dedup();
     for id in ids {
         if let Some(e) = edit::video_event_mut(p, id) {
-            e.take_offset = (e.take_offset + dt).max(Time::ZERO);
+            e.set_offset((e.take_offset + dt).max(Time::ZERO));
             e.slot = Some(place);
         } else if let Some(e) = edit::audio_event_mut(p, id) {
-            e.take_offset = (e.take_offset + dt).max(Time::ZERO);
+            e.set_offset((e.take_offset + dt).max(Time::ZERO));
         }
     }
     dt

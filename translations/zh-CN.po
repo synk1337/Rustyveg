@@ -286,6 +286,10 @@ msgstr "文件…"
 msgid "A film by you"
 msgstr "你的电影"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "A folder opens, closes, mutes and moves its tracks together. Ctrl or Shift + click on the headers chooses several tracks"
+msgstr "文件夹可将其中的轨道一起展开、折叠、静音和移动。按住 Ctrl 或 Shift 单击轨道头可选择多条轨道"
+
 #: crates/rveg-video/src/fx.rs
 msgid "A handwritten note"
 msgstr "手写便条"
@@ -487,7 +491,7 @@ msgstr "向光晕添加元素"
 msgid "Add at the end"
 msgstr "添加到末尾"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Add audio track"
 msgstr "添加音频轨道"
 
@@ -518,6 +522,10 @@ msgstr "添加生成器"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Add it as one more flare"
 msgstr "作为另一个光晕添加"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Add it to the takes of this clip: what the clip shows now waits in it"
+msgstr "添加到此片段的版本中：片段当前显示的内容会保留在其中"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Add it to {target}"
@@ -575,6 +583,10 @@ msgstr "添加限定器"
 msgid "Add sound effect"
 msgstr "添加音效"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/takes_ui.rs
+msgid "Add takes"
+msgstr "添加版本"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Add the default transition: on both ends of the selected video clips, or at the cursor"
 msgstr "添加默认转场：在所选视频片段的两端，或在光标处"
@@ -611,7 +623,7 @@ msgstr "添加轨道特效"
 msgid "Add transition"
 msgstr "添加转场"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Add video track"
 msgstr "添加视频轨道"
 
@@ -1102,7 +1114,7 @@ msgstr "音频轨道 {number}"
 msgid "Audio track {number} · {name}"
 msgstr "音频轨道 {number} · {name}"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/timelines.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/takes.rs crates/rveg-engine/src/timelines.rs
 msgid "Audio {n}"
 msgstr "音频 {n}"
 
@@ -1986,6 +1998,10 @@ msgstr "仅更改此片段"
 msgid "Change playback rate"
 msgstr "更改播放速率"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Change takes"
+msgstr "切换版本"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Change the music"
 msgstr "更换音乐"
@@ -2081,6 +2097,10 @@ msgstr "选择剪辑…"
 #: crates/rustyveg-app/src/exchange_ui.rs
 msgid "Choose the folder where the files are now, or one above it: they are looked for in all its folders"
 msgstr "选择文件现在所在的文件夹，或其上级文件夹：会在所有子文件夹中查找"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Choose tracks by their headers (Ctrl or Shift + click for several) to put them in a folder"
+msgstr "请通过轨道头选择要放入文件夹的轨道（多选请按住 Ctrl 或 Shift 单击）"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Choose transition"
@@ -2324,6 +2344,10 @@ msgstr "单击：试听 · 双击：放到光标处 · 或拖到时间线"
 msgid "Click: look and trim · double-click: place at the cursor · or drag onto the timeline"
 msgstr "单击：查看并裁剪 · 双击：放到光标处 · 或拖到时间线上"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Click: play this take · double-click: rename it"
+msgstr "单击：播放此版本 · 双击：重命名"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr "单击：在鼠标处分割 · 拖动：在该处分割，并移除鼠标经过的部分（任一侧均可）。"
@@ -2352,7 +2376,7 @@ msgstr ""
 "单击：观看并在画面下方修剪 · 勾选：选取 · 拖动：放到时间线\n"
 "在查看器中，下／上箭头：下一个／上一个 · X：勾选或取消"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/search_ui.rs
 msgid "Clip"
 msgstr "片段"
 
@@ -2402,6 +2426,18 @@ msgstr "关闭"
 msgid "Close\tMiddle-click"
 msgstr "关闭\t中键单击"
 
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Close (Esc)"
+msgstr "关闭 (Esc)"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Close all the folders"
+msgstr "折叠所有文件夹"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Close all the folders of tracks, or open them"
+msgstr "折叠或展开所有轨道文件夹"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Close anyway"
 msgstr "仍然关闭"
@@ -2409,6 +2445,14 @@ msgstr "仍然关闭"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Close project"
 msgstr "关闭项目"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Close the folder"
+msgstr "折叠文件夹"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Close the folder: its tracks take a single line"
+msgstr "折叠文件夹：其中的轨道只占一行"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Close this media"
@@ -3281,6 +3325,10 @@ msgstr "删除点"
 msgid "Delete preset"
 msgstr "删除预设"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Delete the folder and its tracks"
+msgstr "删除文件夹及其轨道"
+
 #: crates/rustyveg-app/src/fx_keys.rs
 msgid "Delete the keyframes at the cursor"
 msgstr "删除光标处的关键帧"
@@ -3326,12 +3374,17 @@ msgstr "删除此预设"
 msgid "Delete this ramp"
 msgstr "删除此渐变"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Delete this track"
-msgstr "删除此轨道"
+msgid_plural "Delete these {n} tracks"
+msgstr[0] "删除这 {n} 条轨道"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Delete track"
+msgstr "删除轨道"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Delete tracks"
 msgstr "删除轨道"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
@@ -3958,6 +4011,10 @@ msgstr "每个片段大致保持原长度：剪切点移到最近的拍点"
 msgid "Each region"
 msgstr "每个区域"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Each take has its own track: the one that was playing stays on top"
+msgstr "每个版本都有自己的轨道：正在播放的留在最上面"
+
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "Each word alone, when it is said"
 msgstr "每个词单独显示，在说到它时"
@@ -4049,6 +4106,10 @@ msgstr "剪辑 | 精修"
 #: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/exchange_ui.rs
 msgid "Edits of other programs (XML, EDL)"
 msgstr "其他软件的剪辑工程（XML、EDL）"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Effect"
+msgstr "特效"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Effect center"
@@ -4803,9 +4864,17 @@ msgstr "胶片感：log 或 HDR 素材的高光平滑过渡，而不是被截断
 msgid "Filter"
 msgstr "滤镜"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Find a clip, a title, an effect, a marker or words on the timeline"
+msgstr "在时间线上查找片段、标题、特效、标记或话语"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Find edges"
 msgstr "查找边缘"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Find on the timeline…"
+msgstr "在时间线上查找…"
 
 #: crates/rustyveg-app/src/rhythm.rs crates/rustyveg-app/src/timeline.rs
 msgid "Find the beat"
@@ -4842,6 +4911,10 @@ msgstr "查找镜头（每个镜头一个选段）"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Finding the shots of “{name}”: {percent}%"
 msgstr "正在查找“{name}”的镜头：{percent}%"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Finds clips by their name, the words of their title, their effects, their takes and what is said in them (once their text was heard), markers, tracks and folders, on all the timelines"
+msgstr "在所有时间线中查找：按名称、标题文字、特效、版本以及所说的话（文字识别之后）查找片段，也能查找标记、轨道和文件夹"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Finds the tempo of the music and its beats. Cuts, clips and velocity points then snap to them, and speed ramps can follow them."
@@ -5047,9 +5120,21 @@ msgstr "焦点"
 msgid "Focus in"
 msgstr "对焦入场"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Folder for the chosen tracks"
+msgstr "所选轨道的文件夹"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Folder of sounds"
 msgstr "声音文件夹"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Folder of tracks"
+msgstr "轨道文件夹"
+
+#: crates/rveg-engine/src/folders.rs
+msgid "Folder {n}"
+msgstr "文件夹 {n}"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Follow a subject"
@@ -6634,6 +6719,10 @@ msgstr "保持大小"
 msgid "Keep one color"
 msgstr "保留单一颜色"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Keep only the one that plays"
+msgstr "只保留正在播放的"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Keep only this text"
 msgstr "仅保留这段文字"
@@ -6661,6 +6750,10 @@ msgstr "保留此元素…"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Keep this part"
 msgstr "保留此选段"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Keep this take only"
+msgstr "只保留此版本"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Keep what is chosen aside, under the media"
@@ -7569,7 +7662,7 @@ msgstr "沿轴线排列的许多光圈反射，各不相同"
 msgid "Marble"
 msgstr "大理石"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/search_ui.rs
 msgid "Marker"
 msgstr "标记"
 
@@ -7944,6 +8037,10 @@ msgstr "移动标题"
 msgid "Move tracking cross"
 msgstr "移动跟踪十字"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Move tracks"
+msgstr "移动轨道"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Move transition"
 msgstr "移动转场"
@@ -8036,6 +8133,14 @@ msgstr "静音"
 msgid "Mute / solo"
 msgstr "静音 / 独奏"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Mute a folder of tracks"
+msgstr "将轨道文件夹静音"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Mute all the tracks of this folder. Again: those that were muted before stay so"
+msgstr "将此文件夹的所有轨道静音。再次单击：之前已静音的保持不变"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Mute only this track"
 msgstr "仅将此轨道静音"
@@ -8044,7 +8149,7 @@ msgstr "仅将此轨道静音"
 msgid "Mute the selected track"
 msgstr "将所选轨道静音"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Mute track"
 msgstr "轨道静音"
 
@@ -8111,6 +8216,10 @@ msgstr "名称"
 #: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "预设名称："
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Name, title, effect, words said…"
+msgstr "名称、标题、特效、所说的话…"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Natural"
@@ -8260,7 +8369,7 @@ msgstr "下一帧"
 msgid "Next marker (selected track: its volume / level)"
 msgstr "下一个标记（选中轨道时：调整其音量 / 不透明度）"
 
-#: crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/search_ui.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Next one (Enter)"
 msgstr "下一个 (Enter)"
 
@@ -8275,6 +8384,14 @@ msgstr "隔壁房间（闷声）"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next ruler tick"
 msgstr "下一个标尺刻度"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Next take"
+msgstr "下一个版本"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Next take of the selected clips (or of the one under the cursor)"
+msgstr "所选片段（或光标处片段）的下一个版本"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next timeline"
@@ -8347,6 +8464,10 @@ msgstr "光标之后没有片段"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "No clip shows this object: there is nothing to follow"
 msgstr "没有剪辑显示此对象：无可跟踪"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "No clip to select on this timeline"
+msgstr "此时间线上没有可选择的片段"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No clip under the cursor"
@@ -8572,7 +8693,7 @@ msgstr "未独奏"
 msgid "Notch"
 msgstr "陷波"
 
-#: crates/rveg-video/src/flare.rs
+#: crates/rustyveg-app/src/search_ui.rs crates/rveg-video/src/flare.rs
 msgid "Nothing"
 msgstr "无"
 
@@ -8894,6 +9015,11 @@ msgstr "一拍一剪辑"
 msgid "One clip per beat, trimmed at its end"
 msgstr "每拍一个片段，从末尾修剪"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "One clip with {n} take: {key} plays the next one"
+msgid_plural "One clip with {n} takes: {key} plays the next one"
+msgstr[0] "一个片段，含 {n} 个版本：按 {key} 播放下一个"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "One interval fast, the next one in slow motion"
 msgstr "一段快速，下一段慢动作"
@@ -8982,6 +9108,10 @@ msgstr "只修改包络线，事件保持锁定。拖动矩形选择点，再拖
 msgid "Only the shadows (below the low range)"
 msgstr "仅阴影（低于低范围）"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Only the take that was playing is left"
+msgstr "只剩下正在播放的版本"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Only what they have in common"
 msgstr "仅保留重叠部分"
@@ -9034,6 +9164,10 @@ msgstr "打开项目或媒体文件"
 msgid "Open a template file…"
 msgstr "打开模板文件…"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Open all the folders"
+msgstr "展开所有文件夹"
+
 #: crates/rustyveg-app/src/exchange_ui.rs
 msgid "Open an edit from another program"
 msgstr "打开其他软件的剪辑工程"
@@ -9061,6 +9195,10 @@ msgstr "在源查看器中打开其媒体"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Open now"
 msgstr "当前已打开"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Open the folder"
+msgstr "展开文件夹"
 
 #: crates/rustyveg-app/src/cameras_ui.rs
 msgid "Open their timeline"
@@ -9955,6 +10093,10 @@ msgstr "上一个区域：{start} → {end}"
 msgid "Previous ruler tick"
 msgstr "上一个标尺刻度"
 
+#: crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/takes_ui.rs
+msgid "Previous take"
+msgstr "上一个版本"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Previous timeline"
 msgstr "上一条时间线"
@@ -10091,6 +10233,14 @@ msgstr "向上推移"
 msgid "Pushes the edge outward, or inward (fraction of the frame height)"
 msgstr "将边缘向外或向内推（画面高度的比例）"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Put each take on its own track"
+msgstr "将每个版本放到各自的轨道"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Put in a folder"
+msgstr "放入文件夹"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Put it here: the cuts, speed and effects stay"
 msgstr "放在这里：剪切、速度和效果保留"
@@ -10106,6 +10256,10 @@ msgstr "把其中的剪辑放回这里"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Put its tab away"
 msgstr "收起它的标签"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Put the chosen tracks in a folder"
+msgstr "将所选轨道放入文件夹"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Put the clips of a timeline back"
@@ -10130,6 +10284,11 @@ msgstr "将此面板放回主窗口中的原位"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Put this panel in a window of its own, for another screen for example"
 msgstr "将此面板放入单独的窗口，例如用于其他屏幕"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Put this track in a new folder"
+msgid_plural "Put these {n} tracks in a new folder"
+msgstr[0] "将这 {n} 条轨道放入新文件夹"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Puts the cursor where the object is next lost: the cross can be dragged back onto it"
@@ -10583,6 +10742,10 @@ msgstr "移除"
 msgid "Remove LUT"
 msgstr "移除 LUT"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Remove a folder of tracks"
+msgstr "移除轨道文件夹"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Remove a logo"
 msgstr "去除标志"
@@ -10590,6 +10753,10 @@ msgstr "去除标志"
 #: crates/rveg-video/src/fx.rs
 msgid "Remove a spot"
 msgstr "去除污点"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Remove a take"
+msgstr "移除版本"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Remove black"
@@ -10675,6 +10842,10 @@ msgstr "移除运镜"
 msgid "Remove the flare"
 msgstr "移除光晕"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Remove the folder, keep its tracks"
+msgstr "移除文件夹，保留其轨道"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Remove the hesitations"
 msgstr "删除语气词"
@@ -10727,6 +10898,10 @@ msgstr "从列表中移除此文件夹（文件保留在原处）"
 msgid "Remove this part"
 msgstr "移除此选段"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Remove this take. Its media stays in the project"
+msgstr "移除此版本。其媒体仍保留在项目中"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Remove velocity"
 msgstr "移除速度"
@@ -10775,9 +10950,13 @@ msgstr "去除误选的孤立杂点"
 msgid "Removes the 50 or 60 Hz mains hum and its harmonics."
 msgstr "去除 50 或 60 Hz 电源嗡声及其谐波。"
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timelines_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename"
 msgstr "重命名"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Rename a take"
+msgstr "重命名版本"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename a timeline"
@@ -11544,6 +11723,10 @@ msgstr "全选"
 msgid "Select all keyframes"
 msgstr "选择所有关键帧"
 
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Select all the clips found on this timeline"
+msgstr "选择此时间线上找到的所有片段"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select an audio track, or a video that has audio, to remove its pan"
 msgstr "请选择一条音频轨道或带音频的视频，以移除其声像"
@@ -11583,6 +11766,10 @@ msgstr "选择对应画面"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Select none"
 msgstr "取消全选"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Select several clips to make them the takes of one"
+msgstr "请选择多个片段，将它们变成一个片段的多个版本"
 
 #: crates/rustyveg-app/src/keys_clip.rs
 msgid "Select the clip these keyframes go to"
@@ -12353,7 +12540,7 @@ msgstr "过曝效果"
 msgid "Solid color"
 msgstr "纯色"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Solo"
 msgstr "独奏"
 
@@ -12368,6 +12555,10 @@ msgstr "独奏所选轨道"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Solo: only soloed audio tracks play"
 msgstr "独奏：仅播放独奏的音频轨道"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Solo: only the tracks of this folder play"
+msgstr "独奏：仅播放此文件夹的轨道"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Solo: only this track plays (the other audio tracks are silent); several tracks can be soloed"
@@ -12385,7 +12576,7 @@ msgstr "有人在笑"
 msgid "Someone shouts or gets excited; cheers and applause"
 msgstr "有人喊叫或激动；欢呼和掌声"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/search_ui.rs
 msgid "Sound"
 msgstr "声音"
 
@@ -12496,6 +12687,10 @@ msgstr "闪光"
 #: crates/rveg-video/src/flare.rs
 msgid "Sparks"
 msgstr "火花"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Speech"
+msgstr "语音"
 
 #: crates/rveg-core/src/path.rs
 msgid "Speech bubble"
@@ -12669,6 +12864,10 @@ msgstr "防抖已停止：片段未改变。"
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stabilize"
 msgstr "防抖处理"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Stack as takes"
+msgstr "叠放为版本"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Stadium"
@@ -13094,6 +13293,10 @@ msgstr "顶部文字"
 msgid "TV wall"
 msgstr "电视墙"
 
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Take"
+msgstr "版本"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Take a sentence out of the text, and the video is cut with it. The voice of this track is first to be written down, on this computer."
 msgstr "从文字中删去一句话，视频也随之剪切。首先需要在本机上将此轨道的人声转写成文字。"
@@ -13114,6 +13317,10 @@ msgstr "从列表中移除"
 msgid "Take out all the “uh” and “um” of the voice"
 msgstr "删去人声中所有的“嗯”“呃”"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Take out of the folder"
+msgstr "移出文件夹"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Take the clip out"
 msgstr "取出剪辑"
@@ -13130,9 +13337,29 @@ msgstr "恢复使用整个媒体"
 msgid "Take this key away from it"
 msgstr "移除此按键"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Take {n} of {count}: “{name}”"
+msgstr "版本 {n}/{count}：“{name}”"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Takes  {n}/{count}"
+msgstr "版本  {n}/{count}"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Takes of this clip: choose the one that plays"
+msgstr "此片段的版本：选择要播放的那个"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Takes on tracks"
+msgstr "版本展开到轨道"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Takes out all the rest of the voice"
 msgstr "删去其余全部人声"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Takes: Ctrl + drop a media on a clip adds a version to it; {take} = the next one; the mark 1/2 on the clip lists them;"
+msgstr "版本：按住 Ctrl 将媒体拖到片段上可添加一个版本；{take} = 下一个；片段上的 1/2 标记会列出它们；"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Taller waveforms"
@@ -13289,6 +13516,10 @@ msgstr "所选元素：沿轴线拖动"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "The clip"
 msgstr "片段"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "The clip becomes a clip like any other. The media of the other takes stay in the project"
+msgstr "片段恢复为普通片段。其他版本的媒体仍保留在项目中"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The clip goes back to its shaky camera, and the analysis is forgotten"
@@ -13530,6 +13761,10 @@ msgstr "光源、颜色、镜头、闪烁方式以及对画面的反应"
 msgid "The light: drag it. Double-click: back to its place"
 msgstr "光源：拖动它。双击：回到原位"
 
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "The list of all that was found"
+msgstr "所有查找结果的列表"
+
 #: crates/rveg-video/src/flare.rs
 msgid "The long line of the anamorphic lenses of cinema"
 msgstr "电影变形镜头的长光线"
@@ -13605,6 +13840,10 @@ msgstr "夜色正好"
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"
 msgstr "旧片段滑出"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "The one before (Shift+Enter)"
+msgstr "上一个 (Shift+Enter)"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The one that is open stays as it is; both are in the project, each in its tab"
@@ -14011,6 +14250,10 @@ msgstr "然后在预览中单击要吸取的颜色；此时预览显示进入此
 msgid "Then click the object in the preview: it is followed by itself. Titles, pictures and effects can be attached to it"
 msgstr "然后在预览中单击对象：会自动跟踪。标题、图片和效果都可附着其上"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "There is no folder of tracks yet: right-click the header of a track"
+msgstr "还没有轨道文件夹：请右键单击轨道头"
+
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
 msgstr "此轨道在那里没有声音"
@@ -14047,6 +14290,10 @@ msgstr "这些剪辑没有共同的声音：没有移动任何内容"
 msgid "These files are already in the project"
 msgstr "这些文件已在项目中"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "They become a single clip that plays the first of them. The others wait in it, to be compared in place: each keeps its passage and its framing"
+msgstr "它们合为一个片段，播放其中第一个。其余的留在其中，可在原处比较：各自保留所用的段落和构图"
+
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "They become a single clip, to be moved, slowed down, framed or given effects as one. Nothing is lost: it opens with a double-click"
 msgstr "它们会变成一个剪辑，可以整体移动、放慢、取景或添加效果。不会丢失任何内容：双击即可打开"
@@ -14054,6 +14301,10 @@ msgstr "它们会变成一个剪辑，可以整体移动、放慢、取景或添
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "They become a single clip, which shows one camera at a time: the preview shows them side by side, and a click cuts from one to another"
 msgstr "它们会变成一个剪辑，每次显示一个机位：预览中并排显示，单击即可从一个切到另一个"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "They become clips again, one under the other, at the same time"
+msgstr "它们重新变成片段，上下排列，时间相同"
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "They can be made again at any time: no original file is touched"
@@ -14087,6 +14338,18 @@ msgstr "此 FFmpeg 无法将语音写成文字：需要 8 或更高版本的“f
 msgid "This clip has its own speed, frame, effects or volume, which would be lost"
 msgstr "此剪辑有自己的速度、取景、效果或音量，放回后会丢失"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "This clip has only a picture: its takes need one"
+msgstr "此片段只有画面：它的版本也需要有画面"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "This clip has only one take. Drop a media on it while holding Ctrl to add one"
+msgstr "此片段只有一个版本。按住 Ctrl 将媒体拖到它上面即可添加"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "This clip is a sound: its takes need one"
+msgstr "此片段是声音：它的版本也需要有声音"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This clip is too short for a transition"
 msgstr "此片段太短，无法添加转场"
@@ -14106,6 +14369,10 @@ msgstr "此图像不能用作参考。"
 #: crates/rustyveg-app/src/keys.rs
 msgid "This list of shortcuts"
 msgstr "此快捷键列表"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "This media cannot be used here"
+msgstr "此媒体无法在此使用"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "This montage"
@@ -14267,7 +14534,7 @@ msgstr "定音鼓"
 msgid "Tint"
 msgstr "色调"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/starters.rs crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/search_ui.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/starters.rs crates/rveg-video/src/title.rs
 msgid "Title"
 msgstr "标题"
 
@@ -14427,7 +14694,7 @@ msgstr "龙卷风"
 msgid "Toxic"
 msgstr "剧毒"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/search_ui.rs
 msgid "Track"
 msgstr "轨道"
 
@@ -14446,6 +14713,10 @@ msgstr "轨道特效（打开“特效”面板）"
 #: crates/rustyveg-app/src/app.rs
 msgid "Track envelopes ({volume}, {balance} or right-click the header): drag the line = raise / lower; double-click = point;"
 msgstr "轨道包络线（{volume}、{balance} 或右键单击轨道头）：拖动线条 = 升高 / 降低；双击 = 添加点；"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Track headers: Ctrl or Shift + click = several tracks; drag = another place, or into a folder; double-click = name;"
+msgstr "轨道头：Ctrl 或 Shift + 单击 = 多条轨道；拖动 = 换位置或放入文件夹；双击 = 名称；"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Track height restored"
@@ -14475,9 +14746,17 @@ msgstr "跟踪"
 msgid "Tracks"
 msgstr "轨道"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Tracks in a folder"
+msgstr "轨道放入文件夹"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Tracks minimized ({key} to restore them)"
 msgstr "轨道已最小化（按 {key} 恢复）"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Tracks out of a folder"
+msgstr "轨道移出文件夹"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)"
@@ -14996,7 +15275,7 @@ msgstr "视频墙"
 msgid "Video wall 4 × 4"
 msgstr "视频墙 4 × 4"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/timelines.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/takes.rs crates/rveg-engine/src/timelines.rs
 msgid "Video {n}"
 msgstr "视频 {n}"
 
@@ -16122,6 +16401,10 @@ msgstr "与“{name}”相同"
 msgid "secondary layers and windows (placed in the preview), windows that follow an object; before / after"
 msgstr "二级调色图层和窗口（在预览中放置）、跟随对象的窗口；前 / 后"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "several clips selected, right-click: “Stack as takes”"
+msgstr "选中多个片段后右键单击：“叠放为版本”"
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "shaders rejected by {name}: {error}"
 msgstr "{name} 拒绝了着色器：{error}"
@@ -16464,6 +16747,14 @@ msgstr "{fade}：{curve}曲线"
 msgid "{file}: {error}"
 msgstr "{file}：{error}"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "{find}: finds a clip, a title, an effect, a marker or words that are said; Enter: the next one"
+msgstr "{find}：查找片段、标题、特效、标记或所说的话；Enter：下一个"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{folder} = the chosen tracks in a folder; its arrow opens and closes it, its M and S are for all its tracks"
+msgstr "{folder} = 将所选轨道放入文件夹；箭头可展开和折叠，其 M 和 S 对所有轨道生效"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
 msgid "{fps} fps"
 msgstr "{fps} fps"
@@ -16674,6 +16965,11 @@ msgstr[0] "{n} 个剪辑原来只播放立体声的一侧：现在两侧都能�
 msgid "{n} clip put back; the timeline stays in the project's media"
 msgid_plural "{n} clips put back; the timeline stays in the project's media"
 msgstr[0] "已放回 {n} 个剪辑；时间线仍保留在项目媒体中"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "{n} clip selected"
+msgid_plural "{n} clips selected"
+msgstr[0] "已选择 {n} 个片段"
 
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} clip shows another timeline: it is left out."
@@ -16997,6 +17293,11 @@ msgstr[0] "{n} 个太短：已放慢"
 msgid "{n} too short: it starts again"
 msgid_plural "{n} too short: they start again"
 msgstr[0] "{n} 个太短：会重新开始"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "{n} track"
+msgid_plural "{n} tracks"
+msgstr[0] "{n} 条轨道"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "{n} track muted{others}"

@@ -398,6 +398,12 @@ icons! {
         p.frame(8.4, 8.0, 19.8, 20.6, 1.4);
         p.line(&[(5.6, 16.4), (4.4, 16.4), (4.4, 3.6), (15.6, 3.6), (15.6, 4.8)]);
     }
+    /// Several versions of a picture, one behind the other.
+    TAKES = p => {
+        p.frame(3.4, 10.6, 20.6, 20.2, 1.4);
+        p.line(&[(5.6, 7.2), (18.4, 7.2)]);
+        p.line(&[(7.8, 3.8), (16.2, 3.8)]);
+    }
     /// A sheet on its board.
     PASTE = p => {
         p.line(&[(8.0, 5.4), (4.8, 5.4), (4.8, 20.4), (19.2, 20.4), (19.2, 5.4), (16.0, 5.4)]);
@@ -480,6 +486,11 @@ icons! {
     /// A zone of the picture.
     ZONE = p => {
         p.ring(12.0, 12.0, 7.6);
+    }
+    /// A marker of the ruler: its flag.
+    FLAG = p => {
+        p.line(&[(6.0, 3.6), (6.0, 20.4)]);
+        p.block(6.0, 4.2, 19.0, 12.6, 0.8);
     }
     /// A cross put on an object, to follow it.
     TARGET = p => {
@@ -566,6 +577,13 @@ icons! {
     LASSO = p => {
         p.line(&[(8.6, 15.4), (5.0, 13.4), (3.6, 9.8), (5.6, 6.2), (10.0, 4.2), (15.0, 4.4), (19.2, 6.6), (20.4, 10.2), (18.4, 13.6), (14.0, 15.4), (8.6, 15.4)]);
         p.line(&[(8.6, 15.4), (6.6, 17.2), (8.0, 19.0), (6.4, 21.0)]);
+    }
+    /// A list, one line each.
+    LIST = p => {
+        for y in [6.4, 12.0, 17.6] {
+            p.disc(4.6, y, 1.4);
+            p.line(&[(9.0, y), (20.4, y)]);
+        }
     }
     /// The whole length, from edge to edge.
     WHOLE = p => {

@@ -808,29 +808,7 @@ fn matches(e: &Entry, query: &str) -> bool {
     words.into_iter().flatten().any(|w| folded(w).contains(query))
 }
 
-/// `s` in lowercase and without its accents, to compare a search with a name: typed quickly,
-/// « ecran » finds « Écran », « lodz » finds « Łódź ».
-pub(crate) fn folded(s: &str) -> String {
-    s.to_lowercase()
-        .chars()
-        .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
-        .map(|c| match c {
-            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ą' => 'a',
-            'ç' | 'ć' | 'č' => 'c',
-            'è' | 'é' | 'ê' | 'ë' | 'ę' | 'ě' => 'e',
-            'ì' | 'í' | 'î' | 'ï' | 'ı' => 'i',
-            'ł' => 'l',
-            'ñ' | 'ń' | 'ň' => 'n',
-            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' => 'o',
-            'ś' | 'š' | 'ş' => 's',
-            'ù' | 'ú' | 'û' | 'ü' | 'ů' => 'u',
-            'ý' | 'ÿ' => 'y',
-            'ź' | 'ż' | 'ž' => 'z',
-            'ğ' => 'g',
-            other => other,
-        })
-        .collect()
-}
+pub(crate) use rveg_engine::search::folded;
 
 /// One tile: thumbnail, name, star of the favorites.
 /// Returns whether the mouse is over it, and what it asks for.

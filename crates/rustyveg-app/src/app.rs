@@ -86,6 +86,8 @@ pub struct State {
     pub cursor_moved: bool,
     pub selection: Vec<Id>,
     pub selected_track: Option<(Kind, usize)>,
+    /// The tracks chosen along with it ([`State::picked_tracks`]).
+    pub tracks: Vec<Id>,
     /// The track last clicked among the clips: what is copied goes there.
     pub aimed: Option<Aimed>,
     /// Clips are copied (Ctrl+C), ready to be pasted.
@@ -160,6 +162,9 @@ pub struct State {
     pub color_target: Option<FxTarget>,
     /// The tabs of the timelines, and whether another one was just opened.
     pub timelines: crate::timelines_ui::Tabs,
+    pub takes: crate::takes_ui::Lists,
+    /// What is looked for on the timelines.
+    pub search: crate::search_ui::Search,
     pub turned: bool,
     /// Before / after comparison: position of the curtain in the preview (0..1).
     pub compare: Option<f32>,
@@ -257,6 +262,7 @@ impl State {
             cursor_moved: true,
             selection: Vec::new(),
             selected_track: None,
+            tracks: Vec::new(),
             aimed: None,
             clips_copied: false,
             selected_media: None,
@@ -295,6 +301,8 @@ impl State {
             ram: None,
             color_target: None,
             timelines: Default::default(),
+            takes: Default::default(),
+            search: Default::default(),
             turned: false,
             compare: None,
             compare_ref: None,
@@ -1041,6 +1049,27 @@ impl App {
                 "audio" => self.st.selection = p.audio_tracks.iter().flat_map(|t| &t.events).nth(n).map(|e| e.id).into_iter().collect(),
                 "track" => self.st.selected_track = Some((Kind::Video, n)),
                 "atrack" => self.st.selected_track = Some((Kind::Audio, n)),
+                // find:TEXT, what is looked for on the timeline; findall:TEXT, with the list of the answers;
+                // vfolder:FIRST-LAST-NAME, those video tracks in a folder (afolder: sound tracks),
+                // closed if the name ends with a minus sign; takes:N, N takes of the first media
+                // in the selected clip.
+                "find" | "findall" => crate::search_ui::capture(&mut self.st, &v.replace('_', " "), k == "findall"),
+                "vfolder" | "afolder" => {
+                    let mut parts = v.splitn(3, '-');
+                    let (a, b) = (parts.next().and_then(|x| x.parse().ok()).unwrap_or(0), parts.next().and_then(|x| x.parse().ok()).unwrap_or(0));
+                    let name = parts.next().unwrap_or("").replace('_', " ");
+                    let kind = if k == "vfolder" { Kind::Video } else { Kind::Audio };
+                    let ids: Vec<Id> = rveg_engine::folders::lanes(&self.st.doc.project, kind).iter().map(|l| l.0).skip(a).take(b + 1 - a.min(b)).collect();
+                    let made = rveg_engine::folders::make(&mut self.st.doc.project, &ids, name.trim_end_matches('-'));
+                    self.st.doc.view.closed.extend(made.filter(|_| name.ends_with('-')));
+                }
+                "takes" => {
+                    let Some(id) = self.st.selection.first().copied() else { continue };
+                    let media: Vec<Id> = self.st.doc.project.media.iter().filter(|m| self.st.rt.has_video(m.id)).map(|m| m.id).take(n).collect();
+                    for m in media {
+                        crate::takes_ui::add(&mut self.st, id, &[rveg_engine::pieces::Piece::whole(m)]);
+                    }
+                }
                 "media" => self.st.selected_media = p.media.get(n).map(|m| m.id),
                 "cursor" => self.st.set_cursor(Time::from_seconds(v.parse().unwrap_or(0.0))),
                 "pancrop" => {
@@ -1742,6 +1771,7 @@ impl App {
         let p = &self.st.doc.project;
         let fresh = p.media.is_empty() && p.video_tracks.iter().all(|t| t.events.is_empty()) && p.audio_tracks.iter().all(|t| t.events.is_empty());
         let label = match (spot.is_some(), paths.len()) {
+            _ if matches!(to, Some(To::Take(_))) => n_("Add takes"),
             _ if to.as_ref().is_some_and(|t| *t != To::Music) => n_("Fill the montage"),
             (true, 1) => n_("Add media file"),
             (true, _) => n_("Add media files"),
@@ -2059,7 +2089,7 @@ impl App {
                     }
                 }
                 ui.separator();
-                for (text, cmd) in [(tr!("Select all"), Cmd::SelectAll), (tr!("Select none"), Cmd::SelectNone)] {
+                for (text, cmd) in [(tr!("Select all"), Cmd::SelectAll), (tr!("Select none"), Cmd::SelectNone), (tr!("Find on the timeline…"), Cmd::Find)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2078,7 +2108,7 @@ impl App {
                 ui.menu_button(theme::entry(&format!("{}\t{}", tr!("Edit tool"), tools::active_name(self.st.tool, self.st.mode))), |ui| tools::tool_menu(ui, &mut self.st));
             });
             ui.menu_button(i18n::trc("menu", "Insert"), |ui| {
-                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Title"), Cmd::InsertTitle), (tr!("Automatic subtitles…"), Cmd::AutoSubtitles), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker), (tr!("New timeline"), Cmd::NewTimeline)] {
+                for (text, cmd) in [(tr!("Video track"), Cmd::InsertVideoTrack), (tr!("Audio track"), Cmd::InsertAudioTrack), (tr!("Title"), Cmd::InsertTitle), (tr!("Automatic subtitles…"), Cmd::AutoSubtitles), (tr!("Adjustment clip"), Cmd::InsertAdjustment), (tr!("Marker"), Cmd::Marker), (tr!("Folder for the chosen tracks"), Cmd::FolderTracks), (tr!("New timeline"), Cmd::NewTimeline)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2792,10 +2822,11 @@ impl eframe::App for App {
             // On a place of the montage: in its line, or on its clip.
             let frame = crate::windows::frame(&ctx);
             let seen = dropped.iter().any(|p| !is_audio_file(p));
-            let alt = ctx.input(|i| i.modifiers.alt);
-            let place = at.filter(|_| seen).and_then(|p| self.st.templates.spots.place_at(frame, p).or_else(|| Some(self.timeline.replaced_at(&self.st, p, alt)?.clips)));
+            let keys = ctx.input(|i| i.modifiers);
+            let place = at.filter(|_| seen).and_then(|p| self.st.templates.spots.place_at(frame, p)).map(To::Place);
+            let place = place.or_else(|| Some(self.timeline.onto(&self.st, at?, keys, seen)?.into()));
             let spot = at.filter(|_| place.is_none()).and_then(|p| self.timeline.drop_spot(&self.st, p, self.st.snapping != ctx.input(|i| i.modifiers.shift)));
-            self.import_for(dropped, &ctx, spot, place.map(To::Place));
+            self.import_for(dropped, &ctx, spot, place);
         }
         if let Some(paths) = self.st.import.take() {
             self.import_files(paths, &ctx, None);
@@ -2896,6 +2927,7 @@ impl eframe::App for App {
             self.st.ram = self.preview.ram_band();
             self.st.clips_copied = self.clipboard.is_some() && !self.st.transitions.paste && !self.st.keys_clip.paste;
             crate::timelines_ui::strip(ui, &mut self.st);
+            crate::search_ui::bar(ui, &mut self.st);
             if self.st.turned {
                 self.timeline.turn(&self.st.doc.project);
             }
@@ -3249,6 +3281,9 @@ fn mouse_help() -> Vec<String> {
         ("unram", Cmd::ClearRamPreview),
         ("volume", Cmd::VolumeEnvelope),
         ("balance", Cmd::BalanceEnvelope),
+        ("folder", Cmd::FolderTracks),
+        ("take", Cmd::NextTake),
+        ("find", Cmd::Find),
         ("templates", Cmd::ShowTemplates),
     ]
     .map(|(name, cmd)| (name, keys::said(cmd)));
@@ -3318,6 +3353,15 @@ const MOUSE_HELP: &[&[&str]] = &[
     ],
     &[n_("Gallery: “Import image…” for a reference; double-click = compare it in the preview; Match")],
     &[n_("Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)")],
+    &[
+        n_("Track headers: Ctrl or Shift + click = several tracks; drag = another place, or into a folder; double-click = name;"),
+        n_("{folder} = the chosen tracks in a folder; its arrow opens and closes it, its M and S are for all its tracks"),
+    ],
+    &[
+        n_("Takes: Ctrl + drop a media on a clip adds a version to it; {take} = the next one; the mark 1/2 on the clip lists them;"),
+        n_("several clips selected, right-click: “Stack as takes”"),
+    ],
+    &[n_("{find}: finds a clip, a title, an effect, a marker or words that are said; Enter: the next one")],
     &[
         n_("Templates ({templates}): a montage whose clips are replaced; its cuts, speed, effects and music stay. Drop a clip on an empty place"),
         n_("of the timeline to fill it, or with Alt on any clip to replace it; right-click a clip: “Replace the clip…”"),

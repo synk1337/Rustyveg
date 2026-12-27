@@ -160,6 +160,7 @@ pub fn project(edit: Edit, found: &[Found]) -> Opened {
                 master_fx: Vec::new(),
                 master_volume_db: 0.0.into(),
                 markers,
+                folders: Vec::new(),
             }));
         }
     }

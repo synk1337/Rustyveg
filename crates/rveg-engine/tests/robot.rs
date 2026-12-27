@@ -35,6 +35,7 @@ use rveg_engine::starters::STARTERS;
 use rveg_engine::subtitles::{self, Cue};
 use rveg_engine::timelines;
 use rveg_engine::*;
+use rveg_engine::{folders, takes};
 use rveg_video::blend::BlendMode;
 use rveg_video::color::{Grade, Hdr, HdrTransfer, Wheel};
 use rveg_video::flare;
@@ -426,7 +427,7 @@ impl Robot<'_> {
                 self.doc.edit(label, |$p| { let _ = $do; });
             }};
         }
-        match self.dice.below(63) {
+        match self.dice.below(76) {
             0..=4 => {
                 let (media, at) = (self.media(), self.time().max(Time::ZERO));
                 let (nv, na) = (self.p().video_tracks.len() + 1, self.p().audio_tracks.len() + 1);
@@ -610,6 +611,8 @@ impl Robot<'_> {
             57..=61 => self.timelines(),
             62 => self.same_moment(),
             63..=65 => self.cameras(),
+            66..=69 => self.takes(),
+            70..=72 => self.folders(),
             45 => {
                 self.new_media();
                 self.journal.note("new media".into());
@@ -1011,6 +1014,91 @@ impl Robot<'_> {
         self.rt.sync(&self.doc.project);
     }
 
+    /// Several versions in a clip: one more, another one played, clips stacked or spread again.
+    fn takes(&mut self) {
+        let with: Vec<Id> = self.clips().into_iter().filter(|id| !takes::list(self.p(), *id).is_empty()).collect();
+        let how = self.dice.below(9);
+        let id = if with.is_empty() || how < 3 { self.clip() } else { *self.dice.pick(&with) };
+        let all = takes::list(self.p(), id);
+        let take = if all.is_empty() || self.dice.once_in(12) { Id(self.dice.below(400) as u64) } else { self.dice.pick(&all).id };
+        let rt = &self.rt;
+        let span = edit::span(self.p(), id).map(|s| (s.0, s.1));
+        match how {
+            0 | 1 => {
+                let media = self.media();
+                let range = self.dice.once_in(2).then(|| (self.short(), self.short())).filter(|(a, b)| b > a);
+                self.journal.note(format!("take of {id:?}: {media:?} {range:?}"));
+                let rt = &self.rt;
+                self.doc.edit("Robot", |p| if p.can_place(media) { let _ = takes::add(p, rt, id, &Piece::of(media, range), ""); });
+            }
+            2 => {
+                let ids = self.selection();
+                self.journal.note(format!("stack {ids:?}"));
+                let rt = &self.rt;
+                self.doc.edit("Robot", |p| { let _ = takes::stack(p, rt, &ids); });
+            }
+            3 => {
+                self.journal.note(format!("spread the takes of {id:?}"));
+                self.doc.edit("Robot", |p| drop(takes::spread(p, rt, id)));
+            }
+            4 => {
+                self.journal.note(format!("remove take {take:?} of {id:?}"));
+                self.doc.edit("Robot", |p| drop(takes::remove(p, rt, id, take)));
+            }
+            5 => {
+                self.journal.note(format!("keep the take that plays of {id:?}"));
+                self.doc.edit("Robot", |p| takes::keep_playing(p, id));
+            }
+            _ => {
+                // To another one and back: what plays is the same again.
+                let back = all.iter().find(|t| t.playing).map(|t| t.id);
+                self.journal.note(format!("take {take:?} of {id:?}, back={}", how == 6));
+                let before = self.p().clone();
+                self.doc.edit("Robot", |p| {
+                    drop(takes::play(p, rt, id, take));
+                    if let Some(back) = back.filter(|_| how == 6) {
+                        drop(takes::play(p, rt, id, back));
+                    }
+                });
+                if how == 6 {
+                    let place = |p: &Project| edit::video_event(p, id).map(|e| (e.media, e.take_offset, e.camera, e.pan_crop.clone(), e.takes.as_ref().map(|t| t.playing)));
+                    assert_eq!(place(&before), place(self.p()), "there and back");
+                }
+                assert_eq!(span, edit::span(self.p(), id).map(|s| (s.0, s.1)), "a take changes no length");
+            }
+        }
+        self.rt.sync(&self.doc.project);
+    }
+
+    /// Folders of tracks: made, joined, left, moved, muted, taken away.
+    fn folders(&mut self) {
+        let kind = if self.dice.once_in(2) { edit::Kind::Video } else { edit::Kind::Audio };
+        let every: Vec<Id> = [edit::Kind::Video, edit::Kind::Audio].into_iter().flat_map(|k| folders::lanes(self.p(), k)).map(|l| l.0).collect();
+        let mut ids: Vec<Id> = every.iter().copied().filter(|_| self.dice.once_in(3)).collect();
+        ids.extend(self.dice.once_in(6).then_some(Id(3)));
+        let known: Vec<Id> = self.p().folders.iter().map(|f| f.id).collect();
+        let folder = if known.is_empty() { Id(2) } else { *self.dice.pick(&known) };
+        let (how, at) = (self.dice.below(9), self.dice.below(8));
+        let into = self.dice.once_in(2).then_some(folder);
+        self.journal.note(format!("folder how={how} {folder:?} {ids:?} {kind:?} at={at} into={into:?}"));
+        let same = |p: &Project| {
+            let mut all: Vec<Id> = [edit::Kind::Video, edit::Kind::Audio].into_iter().flat_map(|k| folders::lanes(p, k)).map(|l| l.0).collect();
+            all.sort();
+            all
+        };
+        let before = same(self.p());
+        self.doc.edit("Robot", |p| match how {
+            0 | 1 => { let _ = folders::make(p, &ids, "Folder"); }
+            2 | 3 => folders::move_tracks(p, &ids, kind, at, into),
+            4 => folders::join(p, &ids, folder),
+            5 => folders::leave(p, &ids),
+            6 => folders::dissolve(p, folder),
+            7 => folders::toggle_mute(p, folder),
+            _ => folders::toggle_solo(p, folder),
+        });
+        assert_eq!(before, same(self.p()), "no track is lost");
+    }
+
     /// From one camera of a clip to another, or clips made one with cameras.
     fn cameras(&mut self) {
         let of = |s: &Self, id: Id| edit::video_event(s.p(), id).map(|e| (e.start, e.length, s.rt.cameras(e.media).iter().map(|c| c.track).collect::<Vec<Id>>())).filter(|e| e.2.len() > 1);
@@ -1294,6 +1382,22 @@ fn faults(p: &Project) -> Vec<String> {
         if let Some(a) = thing.attach(p).filter(|a| !sane(&a.from) || !(0.0..=2.0).contains(&a.smooth)) {
             all.push(format!("{thing:?}: attached as {a:?}"));
         }
+    }
+    for takes in p.video_tracks.iter().flat_map(|t| &t.events).map(|e| &e.takes).chain(p.audio_tracks.iter().flat_map(|t| &t.events).map(|e| &e.takes)).flatten() {
+        if takes.all.len() < 2 || !takes.all.iter().any(|t| t.id == takes.playing) || takes.all.iter().any(|t| t.id != takes.playing && p.media_item(t.media).is_none()) {
+            all.push(format!("takes {takes:?}"));
+        }
+    }
+    let lanes = [edit::Kind::Video, edit::Kind::Audio].map(|k| folders::lanes(p, k));
+    for f in &p.folders {
+        // Its tracks follow one another, and it has some.
+        let split = lanes.iter().any(|l| l.iter().map(|t| t.1 == Some(f.id)).collect::<Vec<_>>().chunk_by(|a, b| a == b).filter(|c| c[0]).count() > 1);
+        if split || folders::tracks(p, f.id).is_empty() {
+            all.push(format!("folder {f:?}: {lanes:?}"));
+        }
+    }
+    if lanes.iter().flatten().filter_map(|l| l.1).any(|f| folders::get(p, f).is_none()) {
+        all.push(format!("tracks in a folder that is not there: {lanes:?}"));
     }
     if p.markers.iter().any(|m| m.time < Time::ZERO) || !p.markers.is_sorted_by_key(|m| m.time) {
         all.push(format!("markers {:?}", p.markers));

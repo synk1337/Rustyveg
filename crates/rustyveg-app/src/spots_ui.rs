@@ -38,6 +38,8 @@ pub enum To {
     Place(Vec<Id>),
     Empty,
     Music,
+    /// They become takes of this clip.
+    Take(Id),
 }
 
 /// A line of the list.
@@ -177,6 +179,11 @@ fn fill(st: &mut State, pairs: &[(Vec<Id>, Choice)]) {
     st.templates.spots.analyze.extend(report.analyze);
 }
 
+/// The picture of these stabilized clips is another one: it is to be analyzed.
+pub fn analyze(st: &mut State, clips: Vec<Id>) {
+    st.templates.spots.analyze.extend(clips);
+}
+
 /// These take the empty places, in their order.
 pub fn fill_empty(st: &mut State, choices: Vec<Choice>) {
     let places = empties(&st.doc.project, &st.rt).into_iter().map(|s| s.clips);
@@ -192,6 +199,9 @@ fn choice(st: &State, media: Id) -> Choice {
 /// Files that have just joined the project go where they were meant to: part of the same step.
 /// Returns what to say of it.
 pub fn receive(st: &mut State, media: &[Id], to: &To) -> String {
+    if let To::Take(clip) = to {
+        return crate::takes_ui::receive(st, *clip, media);
+    }
     let rt = st.rt.clone();
     let seen: Vec<Id> = media.iter().copied().filter(|m| rt.has_video(*m) && !rt.is_offline(*m) && !rt.awaits_picture(*m)).collect();
     let empty = empties(&st.doc.project, &rt);

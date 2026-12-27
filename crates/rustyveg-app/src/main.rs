@@ -70,6 +70,8 @@ mod sound_library;
 mod spots_ui;
 mod source_viewer;
 mod stabilize_ui;
+mod search_ui;
+mod takes_ui;
 mod templates_ui;
 mod text_ui;
 mod theme;

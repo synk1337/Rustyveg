@@ -139,7 +139,12 @@ pub fn to_srt(cues: &[Cue]) -> String {
 
 /// The words of an event's first title, if it has one.
 pub fn title_text(e: &VideoEvent) -> Option<&str> {
-    match e.fx.iter().find(|f| f.plugin == TITLE)?.params.get("text") {
+    e.fx.iter().find(|f| f.plugin == TITLE).and_then(words_of)
+}
+
+/// The words of a title effect.
+pub fn words_of(fx: &PluginRef) -> Option<&str> {
+    match fx.params.get("text").filter(|_| fx.plugin == TITLE) {
         Some(ParamValue::Text(t)) => Some(t),
         _ => None,
     }

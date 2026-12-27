@@ -15,6 +15,7 @@ use rveg_core::{Curve, Envelope, FrameRate, Param, PluginRef, Time, VelocityMap,
 use rveg_video::PanCrop;
 use rveg_video::color::{Grade, Hdr};
 use rveg_video::stabilize::Stabilize;
+use rveg_video::tracking::Motion;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub use rveg_core::{Attach, Id};
@@ -305,6 +306,9 @@ pub struct VideoEvent {
     /// The place it has in a template ([`crate::slots`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot: Option<InSlot>,
+    /// The other versions of the shot it holds, if any ([`crate::takes`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub takes: Option<Takes>,
 }
 
 /// A clip in a place of a template, which another media can take.
@@ -317,7 +321,95 @@ pub struct InSlot {
     pub slowed: f64,
 }
 
+/// The takes of a clip, or of one of its sounds ([`crate::takes`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Takes {
+    /// The one that plays: what it plays is said by the clip itself, not by its line in `all`.
+    pub playing: Id,
+    /// All of them, in order, with the one that plays.
+    pub all: Vec<Take>,
+}
+
+/// A take of a clip.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Take {
+    /// The same for the picture and for the sounds of a clip.
+    pub id: Id,
+    /// Given by the user, or that of the piece it comes from; empty: that of its media.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    pub media: Id,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<Id>,
+    /// For a sound. One its media does not have: silence.
+    #[serde(default, skip_serializing_if = "is_first")]
+    pub stream: usize,
+    /// How much later in its media it starts than the one that plays does in its own. The clip can
+    /// be trimmed or cut: they all go on from the same moment.
+    #[serde(default, skip_serializing_if = "is_zero_time")]
+    pub later: Time,
+    /// What was its own when another one took its place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own: Option<Box<Own>>,
+}
+
+/// What a take keeps for itself, because it depends on what its picture shows. The rest (speed,
+/// effects, colors, fades, opacity) is that of the clip.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Own {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pan_crop: Option<PanCrop>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stabilize: Option<Stabilize>,
+    /// What the masks of the clip followed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tracks: Vec<OwnTrack>,
+    /// Where the clip started in its media then, and its rate: it may have been trimmed since.
+    pub from: Time,
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub rate: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OwnTrack {
+    /// The effect the mask is on; empty: a layer of the grade.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub plugin: String,
+    /// The effect (or the layer), and the mask in it, by their places.
+    pub at: (usize, usize),
+    pub track: Envelope<Motion>,
+}
+
+impl Takes {
+    pub fn get(&self, id: Id) -> Option<&Take> {
+        self.all.iter().find(|t| t.id == id)
+    }
+
+    /// Those that wait.
+    pub fn others(&self) -> impl Iterator<Item = &Take> {
+        self.all.iter().filter(|t| t.id != self.playing)
+    }
+
+    /// The one that plays starts `by` later in its media; the others stay where they are.
+    fn slipped(&mut self, by: Time) {
+        let playing = self.playing;
+        self.all.iter_mut().filter(|t| t.id != playing).for_each(|t| t.later -= by);
+    }
+}
+
 impl VideoEvent {
+    /// Shows another moment of its media: that of the take that plays only.
+    pub fn set_offset(&mut self, offset: Time) {
+        let by = offset - self.take_offset;
+        self.take_offset = offset;
+        self.takes.iter_mut().for_each(|t| t.slipped(by));
+    }
+
+    /// The media it shows, and those of its other takes.
+    pub fn every_media(&self) -> impl Iterator<Item = Id> + '_ {
+        std::iter::once(self.media).chain(self.takes.iter().flat_map(Takes::others).map(|t| t.media))
+    }
+
     pub fn new(id: Id, media: Id, start: Time, length: Time) -> VideoEvent {
         VideoEvent {
             id,
@@ -346,6 +438,7 @@ impl VideoEvent {
             opacity: opaque(),
             blend: BlendMode::SourceAlpha,
             slot: None,
+            takes: None,
         }
     }
 
@@ -478,11 +571,24 @@ pub struct VideoTrack {
     /// The track is shown only where another track's picture says (its matte).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub matte: Option<Matte>,
+    /// The folder it is in ([`crate::folders`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<Id>,
+}
+
+/// A folder of tracks: see [`crate::folders`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Folder {
+    pub id: Id,
+    pub name: String,
+    /// While the whole folder is muted, those of its tracks that already were.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub muted_before: Vec<Id>,
 }
 
 impl VideoTrack {
     pub fn new(id: Id, name: &str) -> VideoTrack {
-        VideoTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), opacity: 1.0.into(), blend: BlendMode::SourceAlpha, muted: false, solo: false, show_opacity: false, grade: None, matte: None }
+        VideoTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), opacity: 1.0.into(), blend: BlendMode::SourceAlpha, muted: false, solo: false, show_opacity: false, grade: None, matte: None, folder: None }
     }
 
         /// Is the track rendered? `any_solo`: at least one video track is soloed.
@@ -561,6 +667,9 @@ pub struct AudioEvent {
         /// (Vegas's event FX); their time is the clip's.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fx: Vec<PluginRef>,
+    /// The other versions it holds, if any ([`crate::takes`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub takes: Option<Takes>,
 }
 
 /// The speed of a clip this close to the normal one makes up for a clock that is not right: less than
@@ -608,8 +717,20 @@ fn is_smooth_curve(c: &Curve) -> bool {
 }
 
 impl AudioEvent {
+    /// Plays another moment of its media: that of the take that plays only.
+    pub fn set_offset(&mut self, offset: Time) {
+        let by = offset - self.take_offset;
+        self.take_offset = offset;
+        self.takes.iter_mut().for_each(|t| t.slipped(by));
+    }
+
+    /// The media it plays, and those of its other takes.
+    pub fn every_media(&self) -> impl Iterator<Item = Id> + '_ {
+        std::iter::once(self.media).chain(self.takes.iter().flat_map(Takes::others).map(|t| t.media))
+    }
+
     pub fn new(id: Id, media: Id, start: Time, length: Time) -> AudioEvent {
-        AudioEvent { id, media, stream: 0, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, velocity: None, follows: true, pitch: Pitch::Kept, semitones: 0.0, natural: false, gain_db: 0.0, volume: None, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast, fx: Vec::new() }
+        AudioEvent { id, media, stream: 0, start, length, group: None, take_offset: Time::ZERO, playback_rate: 1.0, velocity: None, follows: true, pitch: Pitch::Kept, semitones: 0.0, natural: false, gain_db: 0.0, volume: None, fade_in: Fade::NONE, fade_out: Fade::NONE, transition_curve: Curve::Fast, fx: Vec::new(), takes: None }
     }
 
     pub fn with_fx(mut self, fx: PluginRef) -> Self {
@@ -727,11 +848,14 @@ pub struct AudioTrack {
     pub show_volume: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub show_pan: bool,
+    /// The folder it is in ([`crate::folders`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<Id>,
 }
 
 impl AudioTrack {
     pub fn new(id: Id, name: &str) -> AudioTrack {
-        AudioTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, show_volume: false, show_pan: false }
+        AudioTrack { id, name: name.to_owned(), events: Vec::new(), fx: Vec::new(), volume_db: 0.0.into(), pan: 0.0.into(), muted: false, solo: false, show_volume: false, show_pan: false, folder: None }
     }
 
         /// Is the track heard? `any_solo`: at least one audio track is soloed.
@@ -843,6 +967,9 @@ pub struct Timeline {
     pub master_volume_db: Param,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub markers: Vec<Marker>,
+    /// The folders its tracks are in ([`crate::folders`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub folders: Vec<Folder>,
 }
 
 /// Something large that does not change where it is: the states of the history, and the threads
@@ -928,6 +1055,9 @@ pub struct Project {
     pub master_volume_db: Param,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub markers: Vec<Marker>,
+    /// The folders its tracks are in ([`crate::folders`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub folders: Vec<Folder>,
     /// The media of the timeline that is open; `None`: the project has no other one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open_timeline: Option<Id>,
@@ -956,6 +1086,7 @@ impl Project {
             master_fx: Vec::new(),
             master_volume_db: 0.0.into(),
             markers: Vec::new(),
+            folders: Vec::new(),
             open_timeline: None,
             timelines: Vec::new(),
             next_id: 1,

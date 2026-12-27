@@ -1104,16 +1104,26 @@ mod tests {
         let known = |b: usize| lock(&BLOCKS).blocks.contains_key(&(inner.id, b as u32));
         let mut out = AudioBuffer::new(2, 512);
         let mut read = |b: usize| stored(&kept).read((b * BLOCK) as i64, &mut out);
-        let wait = |b: usize| (0..300).any(|_| known(b) || { std::thread::sleep(Duration::from_millis(10)); false });
         read(2);
         std::thread::sleep(Duration::from_millis(50));
         assert!(known(2) && !known(3), "a jump: nothing yet");
-        read(3);
-        assert!(wait(4) && wait(3 + AHEAD as usize));
+        // Played from `a` to `b`, until `next` and what follows are there. Asked again from time to time, as
+        // playback does at each block: a request is dropped when the sounds of the other tests fill the queue.
+        let mut played = |a: usize, b: usize, next: [usize; 2]| {
+            (0..300).any(|i| {
+                if i % 50 == 0 {
+                    read(a);
+                    read(b);
+                }
+                next.iter().all(|b| known(*b)) || {
+                    std::thread::sleep(Duration::from_millis(10));
+                    false
+                }
+            })
+        };
+        assert!(played(2, 3, [4, 3 + AHEAD as usize]));
         // Backward.
-        read(110);
-        read(109);
-        assert!(wait(108) && wait(109 - AHEAD as usize));
+        assert!(played(110, 109, [108, 109 - AHEAD as usize]));
         // A long read leaves what is played in peace.
         let mut long = AudioBuffer::new(2, BLOCK * 12);
         stored(&kept).read((BLOCK * 80) as i64, &mut long);

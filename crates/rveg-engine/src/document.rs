@@ -15,7 +15,7 @@
 //! by its difference from the next one (a few pieces of JSON), not in full. The file is only
 //! used if it matches the open project exactly; otherwise it is ignored.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -28,6 +28,7 @@ use rveg_core::i18n::n_;
 use rveg_core::{Time, pictures, tr};
 
 use crate::model::{Id, Project};
+use crate::settle;
 
 pub const FORMAT: &str = "rustyveg-project";
 pub const VERSION: u32 = 3;
@@ -73,6 +74,9 @@ pub struct View {
     /// The region and the cursor of the timelines that are not open.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub places: BTreeMap<Id, Place>,
+    /// The folders of tracks that are closed.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub closed: BTreeSet<Id>,
 }
 
 impl View {
@@ -673,7 +677,7 @@ impl Document {
 
         /// Signals a live modification (not in the history yet).
     pub fn touch(&mut self) {
-        crate::edit::follow_pictures(&mut self.project);
+        settle(&mut self.project);
         self.revision = next_revision();
     }
 
@@ -691,7 +695,7 @@ impl Document {
 
         /// Records the live modifications as a step named `label`.
     pub fn checkpoint(&mut self, label: &str) -> bool {
-        crate::edit::follow_pictures(&mut self.project);
+        settle(&mut self.project);
         if self.project == self.baseline {
             return false;
         }
@@ -717,7 +721,7 @@ impl Document {
 
         /// Finishes a modification started on `before`.
     pub fn commit(&mut self, label: &str, before: Project) -> bool {
-        crate::edit::follow_pictures(&mut self.project);
+        settle(&mut self.project);
         if self.project == before {
             return false;
         }

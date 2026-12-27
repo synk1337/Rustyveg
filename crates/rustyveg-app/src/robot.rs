@@ -543,7 +543,7 @@ impl Robot {
             }
             97 => {
                 let (ctrl, alt) = (Modifiers::COMMAND | Modifiers::CTRL, Modifiers::ALT);
-                let (key, modifiers) = *self.dice.pick(&[(Key::N, ctrl | alt), (Key::N, alt), (Key::N, alt), (Key::PageUp, ctrl), (Key::PageDown, ctrl), (Key::PageDown, ctrl), (Key::D, ctrl | Modifiers::SHIFT), (Key::D, ctrl | Modifiers::SHIFT), (Key::Num1, Modifiers::NONE), (Key::Num2, Modifiers::NONE), (Key::Num3, Modifiers::NONE)]);
+                let (key, modifiers) = *self.dice.pick(&[(Key::N, ctrl | alt), (Key::N, alt), (Key::N, alt), (Key::PageUp, ctrl), (Key::PageDown, ctrl), (Key::PageDown, ctrl), (Key::D, ctrl | Modifiers::SHIFT), (Key::D, ctrl | Modifiers::SHIFT), (Key::Num1, Modifiers::NONE), (Key::Num2, Modifiers::NONE), (Key::Num3, Modifiers::NONE), (Key::F, ctrl), (Key::F, ctrl | Modifiers::SHIFT), (Key::F, alt), (Key::T, Modifiers::SHIFT), (Key::T, ctrl | Modifiers::SHIFT)]);
                 self.do_it(format!("timelines: {key:?} {modifiers:?}"));
                 if self.dice.once_in(4) {
                     self.key(Key::A, ctrl);

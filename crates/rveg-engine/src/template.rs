@@ -19,7 +19,7 @@ use crate::archive::{self, Archive, Content};
 use crate::beats::{self, Beats};
 use crate::model::{Id, MediaSource, Project, ProjectSettings, Shared, VideoTrack};
 use crate::runtime::Runtime;
-use crate::{document, remusic, slots};
+use crate::{document, remusic, slots, takes};
 
 /// The extension of these files.
 pub const EXTENSION: &str = "rvegt";
@@ -144,6 +144,8 @@ fn grades(p: &mut Project) -> impl Iterator<Item = &mut Grade> {
 /// a metronome keeps the tempo of the music when it is one of them.
 pub fn make(p: &Project, rt: &Runtime, without: &HashSet<Id>) -> Made {
     let mut p = p.clone();
+    // Only what plays: a template has nothing to choose from.
+    p.each_timeline_mut(takes::forget_all);
     crate::timelines::keep_shown(&mut p);
     let music = remusic::music(&p, rt);
     // The clips go.

@@ -115,7 +115,7 @@ impl Printer<'_> {
 
     /// What is beneath and above the tracks.
     fn whole(&mut self) -> u64 {
-        let Project { settings, media: _, video_tracks: _, audio_tracks: _, video_output_fx, video_output_grade, master_fx: _, master_volume_db: _, markers: _, open_timeline: _, timelines: _, next_id: _ } = self.project;
+        let Project { settings, media: _, video_tracks: _, audio_tracks: _, video_output_fx, video_output_grade, master_fx: _, master_volume_db: _, markers: _, folders: _, open_timeline: _, timelines: _, next_id: _ } = self.project;
         let ProjectSettings { width, height, frame_rate, sample_rate: _, channels: _, motion_blur, hdr } = settings;
         // Off, or in a quality that does not show it: the same picture.
         let open = motion_blur.filter(|_| self.q.motion_blur).map_or(0.0, |b| b.shutter);
@@ -130,7 +130,7 @@ impl Printer<'_> {
     /// Print of a track: what applies to all its clips. `matte`: it is that of another one.
     /// Without its opacity when that moves: see [`frame_prints`].
     fn track(&mut self, track: &VideoTrack, matte: bool) -> u64 {
-        let VideoTrack { id, name: _, events: _, fx, opacity, blend, muted: _, solo: _, show_opacity: _, grade, matte: _ } = track;
+        let VideoTrack { id, name: _, events: _, fx, opacity, blend, muted: _, solo: _, show_opacity: _, grade, matte: _, folder: _ } = track;
         // What shows a mask names the track; so does the one it is the matte of.
         let named = if matte || self.q.mask_view.is_some() { id.0 } else { 0 };
         let opacity = if opacity.is_constant() { self.of(opacity) } else { 1 };
@@ -168,6 +168,8 @@ impl Printer<'_> {
             opacity,
             blend,
             slot: _,
+            // Those that wait do not show.
+            takes: _,
         } = e;
         let named = if self.q.mask_view.is_some() { id.0 } else { 0 };
         let time = self.of(&(start, take_offset, playback_rate, velocity, loop_media, resample));

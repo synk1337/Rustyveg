@@ -2261,6 +2261,37 @@ and opens it again. An edit of 20,000 cuts opens in a second, once its media are
 `rustyveg-render EDIT.xml --save PROJECT.rveg` does the same without a window, and `PROJECT.rveg --save EDIT.xml` the
 other way.
 
+### 5.10 A big project, tidied: takes, folders, search
+
+**Takes** (`rveg_engine::takes`, `takes_ui`). A clip may hold several versions of what it shows.
+
+- *The clip is the take that plays.* The others wait in `takes`, each with what depends on its picture: its media,
+  the moment it starts at, its camera, its framing, its stabilization, what the masks followed in it. The rest
+  (length, speed, fades, transition, effects, colors, volume) is that of the clip and stays when the take changes.
+  So nothing that draws, plays or exports a clip has to know about takes.
+- A take remembers how much later than the playing one it starts, not where: the clip can be trimmed, cut or
+  slipped, and all its takes go on from the same moment.
+- The picture and its sounds change together: `family` finds, in a group, the sounds that go with a picture.
+- `stack` makes several clips the takes of the first; `spread` gives each a track of its own again, below the one
+  that plays, which stays in sight.
+- A media that only waits in a take counts as used: it is neither offered for removal nor lost when saving.
+
+**Folders of tracks** (`rveg_engine::folders`, `timeline/tracks.rs`). A track carries the identifier of its folder,
+and the tracks of a folder always follow one another: `settle` keeps that true after each edit, so no list of
+tracks has to be kept beside the tracks themselves.
+
+- *Open or closed is a view*, not an edit: it is kept with the cursor and the zoom (`document::View::closed`), saved
+  with the project, and undo does not touch it.
+- Muting a folder remembers which of its tracks were muted before, and gives that back.
+- `Timeline::layout` alone says where the lines are, folders included. Clicks, drags and drawing all read it, so
+  what is hidden in a closed folder can never be grabbed. A closed folder draws its clips in small.
+
+**Search** (`rveg_engine::search`, `search_ui`). `find` reads the project as it is: names of clips, words of titles,
+effects under their name in the language of the interface and in English, takes, words that were heard, markers,
+tracks and folders, on all the timelines. Accents and capitals do not count (`folded`). It keeps no index, which
+could be wrong. The answers come in the order of the time, those of the open timeline first, and what was found
+stays lit on the timeline while the rest dims.
+
 ## 6. In-house project format
 
 JSON text file (`.rveg` extension; a template, `.rvegt`, is one with the files it needs, § 4.5), versioned (`"version": 1` + migrations), readable

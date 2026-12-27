@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use crate::beats::{MAX_BPM, MIN_BPM};
 use crate::edit::{MAX_RATE, MIN_RATE};
-use crate::model::{AudioTrack, Fade, Id, MAX_SEMITONES, MediaItem, MediaSource, Project, ProjectSettings, Shared, VideoTrack};
+use crate::model::{AudioTrack, Fade, Id, MAX_SEMITONES, MediaItem, MediaSource, Project, ProjectSettings, Shared, Takes, VideoTrack};
 use crate::registry::Registry;
 
 /// Instants and identifiers beyond three years are damage: brought back to eleven days, so that
@@ -101,6 +101,10 @@ impl Repair {
     }
 }
 
+fn take_ids(takes: &Option<Takes>) -> impl Iterator<Item = u64> + '_ {
+    takes.iter().flat_map(|t| &t.all).map(|t| t.id.0)
+}
+
 impl Project {
     /// Puts right what would make the project unusable. Returns how many things were.
     pub(crate) fn repair(&mut self) -> usize {
@@ -109,9 +113,10 @@ impl Project {
         // Identifiers: each its own, below the next one.
         let largest = |p: &Project| {
             let media = p.media.iter().flat_map(|m| std::iter::once(m.id.0).chain(m.parts.iter().map(|part| part.id.0)).chain(m.crosses.iter().map(|c| c.id.0)));
-            let video = p.each_timeline().flat_map(|t| t.video).flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().flat_map(|e| std::iter::once(e.id.0).chain(e.slot.map(|s| s.id.0)))));
-            let audio = p.each_timeline().flat_map(|t| t.audio).flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().map(|e| e.id.0)));
-            media.chain(video).chain(audio).max().unwrap_or(0)
+            let video = p.each_timeline().flat_map(|t| t.video).flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().flat_map(|e| std::iter::once(e.id.0).chain(e.slot.map(|s| s.id.0)).chain(take_ids(&e.takes)))));
+            let audio = p.each_timeline().flat_map(|t| t.audio).flat_map(|t| std::iter::once(t.id.0).chain(t.events.iter().flat_map(|e| std::iter::once(e.id.0).chain(take_ids(&e.takes)))));
+            let folders = p.folders.iter().chain(p.timelines.iter().flat_map(|t| &t.folders)).map(|f| f.id.0);
+            media.chain(video).chain(audio).chain(folders).max().unwrap_or(0)
         };
         self.next_id = self.next_id.max(largest(self) + 1);
         let (mut seen, mut next) = (HashSet::new(), self.next_id);
@@ -251,6 +256,7 @@ impl Project {
                 r.values(v, |v| v.min(LOUD));
             }
         }
+        r.0 += crate::takes::tidy(self) + crate::folders::tidy(self);
         for t in &mut self.video_tracks {
             r.values(&mut t.opacity, |v| v.clamp(0.0, 1.0));
             r.keep(&mut t.events, |e| e.length > Time::ZERO);

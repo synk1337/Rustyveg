@@ -497,14 +497,15 @@ pub fn replace_file(st: &mut State, media: Id, path: &Path) {
 /// Selects the clips of a media and brings the first one into view.
 fn show_uses(st: &mut State, media: Id) {
     // On another timeline if this one has none.
-    let shows = |t: rveg_engine::timelines::Tracks| t.plays().any(|m| m == media);
+    let held = |takes: &Option<rveg_engine::model::Takes>| takes.iter().flat_map(|t| &t.all).any(|t| t.media == media);
+    let shows = |t: rveg_engine::timelines::Tracks| t.video.iter().flat_map(|t| &t.events).any(|e| e.media == media || held(&e.takes)) || t.audio.iter().flat_map(|t| &t.events).any(|e| e.media == media || held(&e.takes));
     let there = st.doc.project.each_timeline().find(|t| shows(*t)).and_then(|t| t.media);
     if let Some(there) = there.filter(|t| Some(*t) != st.doc.project.open_timeline) {
         crate::timelines_ui::open(st, there);
     }
     let p = &st.doc.project;
-    let clips = p.video_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == media).map(|e| (e.start, e.id));
-    let clips: Vec<(Time, Id)> = clips.chain(p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == media).map(|e| (e.start, e.id))).collect();
+    let clips = p.video_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == media || held(&e.takes)).map(|e| (e.start, e.id));
+    let clips: Vec<(Time, Id)> = clips.chain(p.audio_tracks.iter().flat_map(|t| &t.events).filter(|e| e.media == media || held(&e.takes)).map(|e| (e.start, e.id))).collect();
     st.show_time = clips.iter().map(|c| c.0).min();
     st.selection = clips.into_iter().map(|c| c.1).collect();
 }

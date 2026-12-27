@@ -56,6 +56,7 @@ use crate::thumbs::Thumbs;
 use crate::tools::{self, Glyph, Mode, Tool};
 use crate::{icons, theme, transition_ui};
 
+mod tracks;
 mod volume;
 
 pub(crate) use volume::LOUDEST as LOUDEST_CLIP;
@@ -124,6 +125,8 @@ enum Zone {
     FxIcon,
     /// The event's color grading icon (click: opens the Color panel).
     ColorIcon,
+    /// The mark of an event that has several takes (click: their list).
+    Takes,
     /// Point of a track envelope (the `Hit` then designates the track, not an event), or of the
     /// volume of a sound clip ([`TrackEnv::Clip`]: the `Hit` designates the clip).
     EnvKey(TrackEnv, usize),
@@ -182,6 +185,17 @@ fn event_icons(x0: f32, x1: f32, top: f32) -> Option<[Rect; 3]> {
     let fx = Rect::from_min_size(pos2(x1 - 13.0 - ICON_W, top + 2.0), vec2(ICON_W, STRIP_H - 4.0));
     let step = vec2(-(ICON_W + 1.0), 0.0);
     Some([fx.translate(step * 2.0), fx.translate(step), fx])
+}
+
+/// The mark of a clip that has several takes, at the left end of its strip (the corner stays to the
+/// fade), and which one plays; `x`: what is seen of it.
+fn takes_mark(project: &Project, id: Id, kind: Kind, (x0, x1): (f32, f32), top: f32) -> Option<(Rect, (usize, usize))> {
+    let takes = match kind {
+        Kind::Video => &edit::video_event(project, id)?.takes,
+        Kind::Audio => &edit::audio_event(project, id)?.takes,
+    };
+    let count = rveg_engine::takes::count(takes)?;
+    crate::takes_ui::mark_rect(x0 + 8.0, x1, top, STRIP_H, count).map(|r| (r, count))
 }
 
 /// Which `icons` of an event show: all of them beside a `name` that is whole, or under the mouse
@@ -253,22 +267,6 @@ struct Row {
     id: Id,
     top: f32,
     height: f32,
-}
-
-/// Track addition or removal requested from a header's menu.
-#[derive(Clone, Copy, Debug)]
-enum TrackChange {
-    Add(Kind),
-    Delete(Kind, usize),
-}
-
-fn delete_track(st: &mut State, kind: Kind, track: usize) {
-    st.doc.edit(n_("Delete track"), |p| match kind {
-        Kind::Video => drop(p.video_tracks.remove(track)),
-        Kind::Audio => drop(p.audio_tracks.remove(track)),
-    });
-    st.selected_track = None;
-    st.selection.clear();
 }
 
 /// Transition under the mouse: a right-click inside it offers its curve.
@@ -386,19 +384,20 @@ fn row_under(rows: &[Row], y: f32) -> Option<(Kind, usize)> {
     rows.iter().find(|r| y >= r.top && y < r.top + r.height).map(|r| (r.kind, r.track))
 }
 
-/// The track of type `kind` a clip held at height `y` goes to, `rows` being those it came from:
-/// below them all, one past the last of its type; above the first pictures, −1. `None`: tracks of
-/// the other type.
-fn aimed_track(rows: &[Row], kind: Kind, y: f32) -> Option<i64> {
-    let (first, last) = (rows.first()?, rows.last()?);
-    if y >= last.top + last.height {
-        return Some(rows.iter().filter(|r| r.kind == kind).count() as i64);
+/// The track of type `kind` a clip held at height `y` goes to, `rows` being those it came from, which
+/// end at `end`, and `count` how many there are of its type: below them all, one past the last of its
+/// type; above the first pictures, −1. `None`: tracks of the other type.
+fn aimed_track(rows: &[Row], (end, count): (f32, usize), kind: Kind, y: f32) -> Option<i64> {
+    let first = rows.first()?;
+    if y >= end {
+        return Some(count as i64);
     }
     // A little further than the edge: the mouse often goes over it during a move along the track.
     if y < first.top - ABOVE_PX && kind == Kind::Video {
         return Some(-1);
     }
-    let (under, track) = row_under(rows, y.max(first.top))?;
+    // On the line of a folder: the track above it.
+    let (under, track) = rows.iter().rev().find(|r| y >= r.top).or(Some(first)).map(|r| (r.kind, r.track))?;
     (under == kind).then_some(track as i64)
 }
 
@@ -578,6 +577,14 @@ pub struct Timeline {
     resizing: Option<(Id, f32, f32)>,
     /// Heights from before all the tracks were reduced (key left of 1), to restore them.
     saved_heights: Option<HashMap<Id, f32>>,
+    /// The folders of tracks that are closed, as of this frame, and those asked to open since.
+    closed: std::collections::BTreeSet<Id>,
+    to_open: Vec<Id>,
+    /// The lines of the folders, at the last frame.
+    heads: Vec<tracks::Head>,
+    /// Tracks held by their headers, and the name of a track or a folder being typed.
+    held: Option<tracks::Held>,
+    naming: tracks::Naming,
     /// Visible height of the tracks (previous frame).
     view_h: f32,
     /// Event buttons (color, Pan/Crop, effects) shown (Ctrl+Shift+C).
@@ -614,6 +621,24 @@ pub struct DropSpot {
     pub audio_track: usize,
 }
 
+/// What a dropped media does to the clip it is dropped on.
+#[derive(Clone, Debug)]
+pub enum Onto {
+    /// It takes its place, or that of the clips of the same place of the montage.
+    Place(rveg_engine::slots::Slot),
+    /// It becomes one of its takes.
+    Take(Id),
+}
+
+impl From<Onto> for crate::spots_ui::To {
+    fn from(onto: Onto) -> Self {
+        match onto {
+            Onto::Place(slot) => crate::spots_ui::To::Place(slot.clips),
+            Onto::Take(id) => crate::spots_ui::To::Take(id),
+        }
+    }
+}
+
 impl Default for Timeline {
     fn default() -> Self {
         Timeline {
@@ -638,6 +663,11 @@ impl Default for Timeline {
             heights: HashMap::new(),
             resizing: None,
             saved_heights: None,
+            closed: Default::default(),
+            to_open: Vec::new(),
+            heads: Vec::new(),
+            held: None,
+            naming: None,
             view_h: 300.0,
             show_buttons: true,
             show_waves: true,
@@ -703,9 +733,9 @@ impl Timeline {
     fn spot_at(&self, st: &State, rows: &[Row], lane_left: f32, p: Pos2, snapping: bool) -> DropSpot {
         let project = &st.doc.project;
         let at = self.drag_time(project, st.cursor, self.t_of(lane_left, p.x), snapping, &[]);
-        let (video_track, audio_track) = match rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height) {
-            Some(Row { kind: Kind::Video, track, .. }) => (*track, 0),
-            Some(Row { kind: Kind::Audio, track, .. }) => (0, *track),
+        let (video_track, audio_track) = match self.track_at(rows, p.y) {
+            Some((Kind::Video, track)) => (track, 0),
+            Some((Kind::Audio, track)) => (0, track),
             None => (project.video_tracks.len(), project.audio_tracks.len()),
         };
         DropSpot { at, video_track, audio_track }
@@ -718,31 +748,43 @@ impl Timeline {
         g.lanes.contains(p).then(|| self.spot_at(st, &g.rows, g.lane_left, p, snapping))
     }
 
-    /// The place of the montage a media dropped at `p` would take: that of an empty one, or with
-    /// Alt that of any clip.
-    pub fn replaced_at(&self, st: &State, p: Pos2, alt: bool) -> Option<rveg_engine::slots::Slot> {
+    /// What a media dropped at `p` would do to the clip there: fill it if it is an empty place of the
+    /// montage, or with Alt replace what any clip shows, or with Ctrl become a take of it. `None`: it
+    /// would be placed beside the others. `video`: the media has a picture; a sound replaces none.
+    pub fn onto(&self, st: &State, p: Pos2, keys: egui::Modifiers, video: bool) -> Option<Onto> {
         let g = self.geom.as_ref()?;
         let project = &st.doc.project;
+        let take = keys.ctrl || keys.command;
         // Most of the time, nothing to look for.
-        if !g.lanes.contains(p) || !(alt || crate::spots_ui::any_empty(project)) {
+        if !g.lanes.contains(p) || !(keys.alt || take || crate::spots_ui::any_empty(project)) {
             return None;
         }
-        let hit = self.hit(&st.rt, project, &g.rows, g.lane_left, p)?;
-        if !alt && !crate::spots_ui::is_card(project, hit.id) {
+        let hit = self.hit(&st.rt, project, &g.rows, g.lane_left, p).filter(|h| edit::span(project, h.id).is_some())?;
+        if take && crate::takes_ui::can(st, hit.id) {
+            return Some(Onto::Take(hit.id));
+        }
+        if !video || !(keys.alt || crate::spots_ui::is_card(project, hit.id)) {
             return None;
         }
-        rveg_engine::slots::of_clip(project, &st.rt, hit.id)
+        rveg_engine::slots::of_clip(project, &st.rt, hit.id).map(Onto::Place)
     }
 
-    /// [`Timeline::replaced_at`], for these pieces: a sound replaces no picture.
-    fn replaced_by(&self, st: &State, p: Pos2, alt: bool, list: &[(String, pieces::Piece)]) -> Option<rveg_engine::slots::Slot> {
-        list.iter().any(|(_, piece)| piece.video && st.rt.has_video(piece.media)).then(|| self.replaced_at(st, p, alt))?
+    /// [`Timeline::onto`], for these pieces.
+    fn onto_with(&self, st: &State, p: Pos2, keys: egui::Modifiers, list: &[(String, pieces::Piece)]) -> Option<Onto> {
+        if list.is_empty() {
+            return None;
+        }
+        self.onto(st, p, keys, list.iter().any(|(_, piece)| piece.video && st.rt.has_video(piece.media)))
     }
 
-    /// The clips a dropped media would replace the picture of.
-    fn paint_replaced(&self, painter: &egui::Painter, st: &State, rows: &[Row], lane_left: f32, p: Pos2, slot: &rveg_engine::slots::Slot) {
+    /// The clips a dropped media would go in.
+    fn paint_onto(&self, painter: &egui::Painter, st: &State, rows: &[Row], lane_left: f32, p: Pos2, onto: &Onto) {
         let project = &st.doc.project;
-        for id in slot.clips.iter().flat_map(|id| edit::linked_sounds(project, *id)).chain(slot.clips.iter().copied()) {
+        let clips: Vec<Id> = match onto {
+            Onto::Place(slot) => slot.clips.iter().flat_map(|id| edit::linked_sounds(project, *id)).chain(slot.clips.iter().copied()).collect(),
+            Onto::Take(id) => rveg_engine::takes::family(project, *id),
+        };
+        for id in clips {
             let track = edit::locate(project, id);
             let row = rows.iter().find(|r| track.as_ref().is_some_and(|l| r.kind == l.kind && r.track == l.track));
             if let (Some(r), Some((a, b, _))) = (row, edit::span(project, id)) {
@@ -750,7 +792,11 @@ impl Timeline {
                 painter.rect(clip, 3.0, theme::faded(theme::MARK, 0.22), Stroke::new(2.0, theme::MARK), StrokeKind::Inside);
             }
         }
-        let text = if slot.empty { tr!("Put it here: the cuts, speed and effects stay") } else { tr!("Replace the clip: its cuts, speed and effects stay") };
+        let text = match onto {
+            Onto::Place(slot) if slot.empty => tr!("Put it here: the cuts, speed and effects stay"),
+            Onto::Place(_) => tr!("Replace the clip: its cuts, speed and effects stay"),
+            Onto::Take(_) => tr!("Add it to the takes of this clip: what the clip shows now waits in it"),
+        };
         theme::tip_at(painter, p + vec2(20.0, 14.0), text.into(), TEXT);
     }
 
@@ -766,7 +812,7 @@ impl Timeline {
         let t = self.t_of(lane_left, p.x).max(0.0);
         let snapped = if snapping { self.snap(t, &Self::strike_points(project, st.cursor, &[])) } else { None };
         let at = snapped.map_or_else(|| snap_to_frame(Time::from_seconds(t), project.settings.frame_rate), Time::from_seconds);
-        let track = rows.iter().find(|r| p.y >= r.top && p.y < r.top + r.height && r.kind == Kind::Audio).map(|r| r.track);
+        let track = self.track_at(rows, p.y).filter(|t| t.0 == Kind::Audio).map(|t| t.1);
         (at, snapped.is_some(), track)
     }
 
@@ -778,8 +824,8 @@ impl Timeline {
         let shape = crate::sound_library::placed_shape(&st.sounds, pick.shape.unwrap_or(sounds::Shape { length: Time::from_seconds(1.0), moment: Time::ZERO }));
         let (start, end, _) = shape.at(at);
         let track = sounds::track_for(&st.doc.project, &st.rt, start, end, wanted);
-        let lane = track.and_then(|t| rows.iter().find(|r| r.kind == Kind::Audio && r.track == t));
-        let (top, height) = lane.map_or((rows_bottom, AUDIO_H), |r| (r.top, r.height));
+        let lane = track.and_then(|t| self.band_of(rows, Kind::Audio, t));
+        let (top, height) = lane.unwrap_or((rows_bottom, AUDIO_H));
         let (x0, x1) = (self.x_of(lanes.left(), secs(start)), self.x_of(lanes.left(), secs(end)));
         let r = Rect::from_min_max(pos2(x0, top + 3.0), pos2(x1.max(x0 + 3.0), top + height - 3.0));
         painter.rect(r, 4.0, color.gamma_multiply(0.18), Stroke::new(1.5, color), StrokeKind::Inside);
@@ -806,7 +852,7 @@ impl Timeline {
     #[allow(clippy::too_many_arguments)]
     fn paint_ghost(&self, painter: &egui::Painter, st: &State, rows: &[Row], lanes: Rect, rows_bottom: f32, p: Pos2, snapping: bool, items: &[(String, Option<edit::Footprint>)]) {
         let spot = self.spot_at(st, rows, lanes.left(), p, snapping);
-        let lane = |kind: Kind, track: usize| rows.iter().find(|r| r.kind == kind && r.track == track).map(|r| ((r.top, r.height), false));
+        let lane = |kind: Kind, track: usize| self.band_of(rows, kind, track).map(|band| (band, false));
         // Tracks to create: drawn below the others.
         let any_video = items.iter().any(|(_, f)| f.as_ref().is_none_or(|f| f.video));
         let video_lane = lane(Kind::Video, spot.video_track).unwrap_or(((rows_bottom, VIDEO_H), true));
@@ -836,6 +882,7 @@ impl Timeline {
     /// Another timeline is open: seen as it was left, whole the first time.
     pub fn turn(&mut self, project: &Project) {
         (self.drag, self.context) = (Drag::None, None);
+        (self.held, self.naming) = (None, None);
         self.env_sel.clear();
         let left = (self.px_per_sec, self.scroll, self.scroll_y);
         self.sights.extend(self.open.drain(..).map(|track| (track, left)));
@@ -937,6 +984,7 @@ impl Timeline {
 
     /// Scrolls vertically so that the track is visible.
     pub fn reveal_track(&mut self, project: &Project, kind: Kind, track: usize) {
+        self.open_folder_of(project, kind, track);
         let Some(r) = self.rows(project, 0.0).into_iter().find(|r| r.kind == kind && r.track == track) else { return };
         if r.top < self.scroll_y {
             self.scroll_y = r.top;
@@ -945,20 +993,9 @@ impl Timeline {
         }
     }
 
+    /// The tracks in sight ([`Timeline::layout`]).
     fn rows(&self, project: &Project, top: f32) -> Vec<Row> {
-        let mut y = top - self.scroll_y;
-        let mut rows = Vec::new();
-        for (track, t) in project.video_tracks.iter().enumerate() {
-            let height = self.height_of(Kind::Video, t.id);
-            rows.push(Row { kind: Kind::Video, track, id: t.id, top: y, height });
-            y += height;
-        }
-        for (track, t) in project.audio_tracks.iter().enumerate() {
-            let height = self.height_of(Kind::Audio, t.id);
-            rows.push(Row { kind: Kind::Audio, track, id: t.id, top: y, height });
-            y += height;
-        }
-        rows
+        self.layout(project, top).0
     }
 
     /// Whether the mouse at `p`, over the tracks with the Normal tool, takes the playhead rather
@@ -1001,6 +1038,9 @@ impl Timeline {
                 continue;
             }
             let near_top = p.y < row.top + STRIP_H + 2.0;
+            if near_top && takes_mark(project, id, row.kind, (x0.max(lane_left), open_right), row.top + 2.0).is_some_and(|(r, _)| r.expand(1.0).contains(p)) {
+                return Some(Hit { id, kind: row.kind, zone: Zone::Takes });
+            }
             if near_top && self.show_buttons {
                 if let Some([color, pan_crop, fx]) = event_icons(x0.max(lane_left), open_right.min(lane_left + self.lanes_width), row.top + 2.0) {
                     if row.kind == Kind::Video && color.expand(1.0).contains(p) {
@@ -1212,8 +1252,9 @@ impl Timeline {
         let (full, resp) = ui.allocate_exact_size(full.size(), Sense::click_and_drag());
         let painter = ui.painter_at(full);
         painter.rect_filled(full, 0.0, BG);
+        self.follow_folders(st);
         // The bar of the tracks is there as soon as some are out of sight.
-        let rows_height: f32 = self.rows(&st.doc.project, 0.0).iter().map(|r| r.height).sum();
+        let rows_height = self.layout(&st.doc.project, self.scroll_y).2;
         let hidden = (rows_height + BELOW_TRACKS - (full.height() - REGION_H - RULER_H - BOTTOM_H)).max(0.0);
         let rect = if hidden > 0.0 { full.with_max_x(full.right() - TRACKS_BAR_W) } else { full };
         let lane_left = rect.left() + HEADER_W;
@@ -1274,13 +1315,18 @@ impl Timeline {
         if let Some(track) = st.sounds.placed.take() {
             self.reveal_track(&st.doc.project, Kind::Audio, track);
         }
+        if let Some((kind, track)) = st.search.reveal.take() {
+            self.reveal_track(&st.doc.project, kind, track);
+            self.follow_folders(st);
+        }
         // Media, a sound or files brought over the ruler or under the tracks: they scroll too.
         let brought = resp.dnd_hover_payload::<Payload>().and_then(|_| ui.ctx().pointer_hover_pos()).or(self.file_drag.as_ref().and_then(|d| d.pos));
         if let Some(p) = brought.filter(|p| rect.contains(*p) && p.x >= lane_left) {
             self.autoscroll_tracks(ui, lanes, p);
         }
         self.scroll_y = self.scroll_y.clamp(0.0, hidden);
-        let rows = self.rows(&st.doc.project, tracks_area.top());
+        let (rows, heads, _) = self.layout(&st.doc.project, tracks_area.top());
+        self.heads = heads;
 
         // ---- Track background and headers ---------------------------------------------------
         let lane_painter = painter.with_clip_rect(lanes);
@@ -1290,15 +1336,18 @@ impl Timeline {
             lane_painter.rect_filled(r, 0.0, if i % 2 == 0 { LANE_A } else { LANE_B });
             lane_painter.rect_filled(Rect::from_x_y_ranges(lanes.x_range(), row.top + row.height - 1.0..=row.top + row.height), 0.0, theme::BG);
         }
-        let rows = if self.headers(ui, st, &rows, &head_painter, rect.left(), tracks_area) {
-            // Track added or removed: the rows no longer match the tracks.
+        self.headers(ui, st, &rows, &head_painter, rect.left(), tracks_area);
+        // Tracks may have been added, removed or moved, folders opened or closed.
+        let (rows, heads, end) = self.layout(&st.doc.project, tracks_area.top());
+        if heads != self.heads || rows.len() != self.geom.as_ref().map_or(0, |g| g.rows.len()) {
             ui.ctx().request_repaint();
-            self.rows(&st.doc.project, tracks_area.top())
-        } else {
-            rows
-        };
+        }
+        self.heads = heads;
+        for h in &self.heads {
+            self.folder_band(&lane_painter, st, h, lane_left);
+        }
         // Header column: own background and separator down to the bottom, even below the last track.
-        let rows_bottom = rows.last().map_or(tracks_area.top(), |r| r.top + r.height).max(tracks_area.top());
+        let rows_bottom = end.max(tracks_area.top());
         self.geom = Some(Geom { lanes, lane_left, rows: rows.clone() });
         if rows_bottom < tracks_area.bottom() {
             head_painter.rect_filled(Rect::from_min_max(pos2(rect.left(), rows_bottom), pos2(lane_left - 1.0, tracks_area.bottom())), 0.0, theme::PANEL);
@@ -1377,10 +1426,10 @@ impl Timeline {
         // Files dragged from Explorer: their ghost, where they would land.
         let snapping = st.snapping != ui.input(|i| i.modifiers.shift);
         let file_ghost = self.file_drag.as_ref().and_then(|d| d.pos.filter(|p| lanes.contains(*p)).map(|p| (p, &d.items)));
-        let alt = ui.input(|i| i.modifiers.alt);
-        let onto = file_ghost.filter(|(_, items)| items.iter().any(|(_, f)| f.as_ref().is_none_or(|f| f.video))).and_then(|(p, _)| self.replaced_at(st, p, alt));
-        if let (Some((p, _)), Some(slot)) = (file_ghost, &onto) {
-            self.paint_replaced(&lane_painter, st, &rows, lane_left, p, slot);
+        let keys = ui.input(|i| i.modifiers);
+        let onto = file_ghost.and_then(|(p, items)| self.onto(st, p, keys, items.iter().any(|(_, f)| f.as_ref().is_none_or(|f| f.video))));
+        if let (Some((p, _)), Some(onto)) = (file_ghost, &onto) {
+            self.paint_onto(&lane_painter, st, &rows, lane_left, p, onto);
         } else if let Some((p, items)) = file_ghost {
             self.paint_ghost(&lane_painter, st, &rows, lanes, rows_bottom, p, snapping, items);
         } else if st.doc.project.video_tracks.is_empty() && st.doc.project.audio_tracks.is_empty() && !egui::DragAndDrop::has_any_payload(ui.ctx()) {
@@ -1406,8 +1455,8 @@ impl Timeline {
                 if let Payload::Media(list) = &*payload
                     && lanes.contains(p)
                 {
-                    if let Some(slot) = self.replaced_by(st, p, alt, list) {
-                        self.paint_replaced(&lane_painter, st, &rows, lane_left, p, &slot);
+                    if let Some(onto) = self.onto_with(st, p, keys, list) {
+                        self.paint_onto(&lane_painter, st, &rows, lane_left, p, &onto);
                     } else {
                         let items: Vec<_> = list.iter().map(|(name, piece)| (name.clone(), Some(pieces::footprint(&st.doc.project, &st.rt, piece).1))).collect();
                         self.paint_ghost(&lane_painter, st, &rows, lanes, rows_bottom, p, snapping, &items);
@@ -1462,35 +1511,48 @@ impl Timeline {
         if let Some(payload) = resp.dnd_release_payload::<Payload>() {
             if let Some(p) = ui.ctx().pointer_interact_pos() {
                 let list = if let Payload::Media(list) = &*payload { list.as_slice() } else { &[] };
-                match self.replaced_by(st, p, alt, list) {
-                    Some(slot) => {
-                        let pieces: Vec<pieces::Piece> = list.iter().map(|(_, piece)| *piece).collect();
-                        crate::spots_ui::replace(st, slot.clips[0], &pieces);
-                    }
+                let pieces: Vec<pieces::Piece> = list.iter().map(|(_, piece)| *piece).collect();
+                match self.onto_with(st, p, keys, list) {
+                    Some(Onto::Place(slot)) => drop(crate::spots_ui::replace(st, slot.clips[0], &pieces)),
+                    Some(Onto::Take(id)) => crate::takes_ui::add(st, id, &pieces),
                     None => self.drop_payload(st, &rows, lane_left, p, snapping, &payload),
                 }
             }
         }
+
+        self.drag_headers(ui, st, &rows, (rect.left(), lanes), &painter);
 
         // ---- Mouse: clicks, drags ------------------------------------------------------------
         self.interact(ui, st, &resp, &rows, lane_left, region_bar, ruler, lanes, hover_hit);
         self.scroll = self.scroll.max(0.0);
     }
 
-    /// Track headers. Returns `true` if a track was added or removed.
-    fn headers(&mut self, ui: &mut egui::Ui, st: &mut State, rows: &[Row], painter: &egui::Painter, left: f32, area: Rect) -> bool {
-        // Adding and removing wait for the end of the loop: each row designates its track by its
+    /// The headers of the tracks and of the folders.
+    fn headers(&mut self, ui: &mut egui::Ui, st: &mut State, rows: &[Row], painter: &egui::Painter, left: f32, area: Rect) {
+        // What changes the tracks waits for the end of the loop: each row designates its track by its
         // index, which a removal would shift for the following rows.
-        let mut change: Option<TrackChange> = None;
+        let mut asked: Option<tracks::Asked> = None;
         // The part of a header that is out of sight does not take clicks from the ruler or the tools.
         let clip = ui.clip_rect();
         ui.set_clip_rect(clip.intersect(area));
+        for h in self.heads.clone().iter().filter(|h| h.top + tracks::HEAD_H > area.top() && h.top < area.bottom()) {
+            self.folder_header(ui, st, h, painter, left, &mut asked);
+        }
+        let picked = st.picked_tracks();
         for row in rows {
             let r = Rect::from_min_max(pos2(left, row.top), pos2(left + HEADER_W - 1.0, row.top + row.height - 1.0));
             if r.bottom() < area.top() || r.top() > area.bottom() {
                 continue;
             }
-            let selected = st.selected_track == Some((row.kind, row.track));
+            // In a folder: under its line, and a little further.
+            let inside = self.heads.iter().any(|h| h.kind == row.kind && (h.tracks.0..h.tracks.1).contains(&row.track));
+            let r = if inside {
+                painter.rect_filled(Rect::from_min_size(r.min, vec2(tracks::INDENT, r.height() + 1.0)), 0.0, theme::BAR);
+                r.with_min_x(r.left() + tracks::INDENT)
+            } else {
+                r
+            };
+            let selected = picked.contains(&row.id);
             // The track clicked last, where a paste would go, stands out a little.
             let aimed = st.selected_track.is_none() && st.aimed.is_some_and(|a| a.track == row.id);
             painter.rect_filled(r, 0.0, if selected { HEADER_SEL } else if aimed { HEADER_AIMED } else { HEADER_BG });
@@ -1521,8 +1583,6 @@ impl Timeline {
             let column = r.left() + 29.0;
             painter.text(pos2(r.left() + 16.0, r.top() + 15.0), Align2::CENTER_CENTER, number, theme::font(theme::SMALL), if selected { TEXT } else { DIM });
             let room = badge_rect.map_or(r.right() - 90.0, |b| b.left() - 4.0) - column;
-            let title = theme::cut(painter, &name, theme::bold(13.0), if selected { theme::BRIGHT } else { TEXT }, room);
-            painter.galley(pos2(column, r.top() + 15.0 - title.size().y / 2.0), title, TEXT);
             let detail = match row.kind {
                 Kind::Video => {
                     let t = &st.doc.project.video_tracks[row.track];
@@ -1550,7 +1610,15 @@ impl Timeline {
             let fx_btn = mute.translate(vec2(-28.0, 0.0));
             let id = ui.scope_id().with(("entete", row.kind as u8, row.track));
             // The whole header first: the buttons, registered afterwards, come in front of it.
-            let hresp = ui.interact(r, id, Sense::click());
+            let hresp = ui.interact(r, id, Sense::click_and_drag());
+            let named = Rect::from_min_max(pos2(column - 5.0, r.top() + 5.0), pos2(column + room, r.top() + 26.0));
+            if !self.naming_field(ui, row.id, named, &mut asked) {
+                let title = theme::cut(painter, &name, theme::bold(13.0), if selected { theme::BRIGHT } else { TEXT }, room);
+                if title.elided {
+                    hresp.clone().on_hover_text(&name);
+                }
+                painter.galley(pos2(column, r.top() + 15.0 - title.size().y / 2.0), title, TEXT);
+            }
             let solo_tip = if row.kind == Kind::Video {
                 tr!("Solo: only this track plays (the other video tracks are hidden); several tracks can be soloed")
             } else {
@@ -1593,18 +1661,15 @@ impl Timeline {
             if gresp.double_clicked() {
                 self.heights.remove(&row.id);
             }
+            // Those chosen with it do as it does.
+            let together = || if selected { picked.clone() } else { vec![row.id] };
+            if hresp.drag_started_by(egui::PointerButton::Primary) {
+                self.hold_header(st, row, &name);
+            }
             if mresp.clicked() {
-                let (kind, track) = (row.kind, row.track);
-                st.doc.edit(n_("Mute track"), |p| match kind {
-                    Kind::Video => p.video_tracks[track].muted ^= true,
-                    Kind::Audio => p.audio_tracks[track].muted ^= true,
-                });
+                asked = Some(tracks::Asked::Mute(together(), !muted));
             } else if sresp.clicked() {
-                let (kind, track) = (row.kind, row.track);
-                st.doc.edit(n_("Solo"), |p| match kind {
-                    Kind::Video => p.video_tracks[track].solo ^= true,
-                    Kind::Audio => p.audio_tracks[track].solo ^= true,
-                });
+                asked = Some(tracks::Asked::Solo(together(), !solo));
             } else if fresp.clicked() {
                 st.selected_track = Some((row.kind, row.track));
                 st.selection.clear();
@@ -1614,10 +1679,10 @@ impl Timeline {
                     Kind::Audio => FxTarget::AudioTrack(row.id),
                 });
                 st.show_tab(Tab::Fx);
+            } else if hresp.double_clicked() {
+                self.naming = Some((row.id, name.clone(), false));
             } else if hresp.clicked() {
-                st.selected_track = Some((row.kind, row.track));
-                st.selection.clear();
-                st.selected_media = None;
+                self.click_header(st, rows, row, ui.input(|i| i.modifiers));
             }
             let shown = env_shown(&st.doc.project, row.kind, row.id);
             let mut env_toggle: Option<(TrackEnv, bool)> = None;
@@ -1642,16 +1707,7 @@ impl Timeline {
                     }
                 }
                 ui.separator();
-                if ui.button(tr!("Add video track")).clicked() {
-                    change = Some(TrackChange::Add(Kind::Video));
-                }
-                if ui.button(tr!("Add audio track")).clicked() {
-                    change = Some(TrackChange::Add(Kind::Audio));
-                }
-                ui.separator();
-                if ui.button(tr!("Delete this track")).clicked() {
-                    change = Some(TrackChange::Delete(row.kind, row.track));
-                }
+                self.tracks_menu(ui, st, row, &name, &mut asked);
             });
             if let Some((env, on)) = env_toggle {
                 set_env_shown(st, row.kind, row.id, env, on);
@@ -1661,12 +1717,9 @@ impl Timeline {
             }
         }
         ui.set_clip_rect(clip);
-        match change {
-            Some(TrackChange::Add(kind)) => self.add_track(st, kind),
-            Some(TrackChange::Delete(kind, track)) => delete_track(st, kind, track),
-            None => return false,
+        if let Some(asked) = asked {
+            self.answer(st, asked);
         }
-        true
     }
 
     /// A new track after the others of its type, selected and in sight.
@@ -1931,14 +1984,18 @@ impl Timeline {
                             more.push("fx".to_owned());
                         }
                         let end = marks.iter().flatten().flatten().next().map_or(edge, |first| first.left());
-                        let left = r.left().max(clip.left()) + 4.0;
+                        let mark = takes_mark(project, e.id, Kind::Video, (r.left().max(clip.left()), end), r.top());
+                        let left = mark.map_or(r.left().max(clip.left()) + 4.0, |(m, _)| m.right() + 3.0);
+                        if let Some((m, count)) = mark {
+                            crate::takes_ui::paint_mark(painter, m, count, zone_of(e.id) == Some(Zone::Takes));
+                        }
                         match camera.filter(|_| end - left > STRIP_H + 2.0) {
                             Some((k, _)) => {
                                 painter.rect_filled(Rect::from_min_max(pos2(r.left(), r.top() + STRIP_H - 1.0), pos2(r.right(), r.top() + STRIP_H + 1.0)), 0.0, crate::cameras_ui::color(k));
                                 let after = crate::cameras_ui::number(painter, pos2(left, r.top() + (STRIP_H - 1.0) / 2.0), k, STRIP_H - 4.0);
                                 clip_name(painter, Rect::from_min_max(pos2(after - 1.0, r.top()), r.max), end, name, &more.join("  "), sel);
                             }
-                            None => clip_name(painter, r, end, name, &more.join("  "), sel),
+                            None => clip_name(painter, if mark.is_some() { r.with_min_x(left - 3.0) } else { r }, end, name, &more.join("  "), sel),
                         }
                         let fade_name = |t: &Option<PluginRef>| t.as_ref().and_then(|t| st.rt.registry.transition(&t.plugin)).map(|t| tr(t.info().name));
                         let names = [fade_name(&e.fade_in_transition), fade_name(&e.fade_out_transition)];
@@ -1959,7 +2016,7 @@ impl Timeline {
                                 icon_fx(painter, r, lit[2], zone == Some(Zone::FxIcon));
                             }
                         }
-                        painter.rect_stroke(r, 3.0, if sel { Stroke::new(2.0, theme::BRIGHT) } else { Stroke::new(1.0, theme::BG) }, StrokeKind::Inside);
+                        outline_clip(painter, r, st, e.id, sel);
                     }
                     // Transitions, over the two events that overlap, and their handles.
                     for (e, n) in events.iter().zip(events.iter().skip(1)).filter(|(e, n)| n.start < e.end()) {
@@ -2082,7 +2139,12 @@ impl Timeline {
                         if fx_icon.is_none() && !e.fx.is_empty() {
                             more.push("fx".to_owned());
                         }
-                        clip_name(painter, r, fx_icon.map_or(edge, |fx| fx.left()), name, &more.join("  "), sel);
+                        let end = fx_icon.map_or(edge, |fx| fx.left());
+                        let mark = takes_mark(project, e.id, Kind::Audio, (r.left().max(clip.left()), end), r.top());
+                        if let Some((m, count)) = mark {
+                            crate::takes_ui::paint_mark(painter, m, count, zone_of(e.id) == Some(Zone::Takes));
+                        }
+                        clip_name(painter, mark.map_or(r, |(m, _)| r.with_min_x(m.right())), end, name, &more.join("  "), sel);
                         if let Some(env) = speed_line {
                             self.paint_velocity(painter, row, e.id, (x0, x1), env);
                         }
@@ -2090,7 +2152,7 @@ impl Timeline {
                             icon_fx(painter, fx, !e.fx.is_empty(), zone_of(e.id) == Some(Zone::FxIcon));
                         }
                         self.paint_volume(painter, row, e, (x0, x1), sel, zone_of(e.id));
-                        painter.rect_stroke(r, 3.0, if sel { Stroke::new(2.0, theme::BRIGHT) } else { Stroke::new(1.0, theme::BG) }, StrokeKind::Inside);
+                        outline_clip(painter, r, st, e.id, sel);
                         self.paint_fades(painter, r, e.fade_in, e.fade_out, zone_of(e.id), edge_spot(spot, e.id), [None, None]);
                     }
                     for (e, n) in events.iter().zip(events.iter().skip(1)).filter(|(e, n)| n.start < e.end()) {
@@ -2521,8 +2583,8 @@ impl Timeline {
         // than moving or trimming, or a tool other than Normal, shows its icon by the arrow.
         let grabbed = hover.filter(|h| match st.tool {
             Tool::Normal => true,
-            Tool::Envelope => matches!(h.zone, Zone::EnvKey(..) | Zone::EnvLine(_) | Zone::VelKey(_) | Zone::VelLine | Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon),
-            Tool::Selection => matches!(h.zone, Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon) || (h.zone.is_body() && st.selection.contains(&h.id)),
+            Tool::Envelope => matches!(h.zone, Zone::EnvKey(..) | Zone::EnvLine(_) | Zone::VelKey(_) | Zone::VelLine | Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon | Zone::Takes),
+            Tool::Selection => matches!(h.zone, Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon | Zone::Takes) || (h.zone.is_body() && st.selection.contains(&h.id)),
             Tool::Zoom => false,
         });
         let mut tool_cursor: Option<(Glyph, Option<Glyph>)> = None;
@@ -2600,9 +2662,10 @@ impl Timeline {
                         resp.clone().on_hover_text_at_pointer(format!("{name} · {}\n{what}", rate.timecode(o.length())));
                     }
                 }
-                (Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon, Drag::None) => {
+                (Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon | Zone::Takes, Drag::None) => {
                     ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
                     let tip = match h.zone {
+                        Zone::Takes => tr!("Takes of this clip: choose the one that plays"),
                         Zone::PanCropIcon => tr!("Event Pan/Crop"),
                         Zone::ColorIcon => tr!("Event color grading (Color panel)"),
                         _ => tr!("Event FX"),
@@ -2665,6 +2728,13 @@ impl Timeline {
                     let on_playhead = edge || self.on_playhead(st, lane_left, lanes, p, hit.map(|h| h.zone), modifiers);
                     match hit {
                         // An event's icons: open its panel, without moving the cursor.
+                        Some(h) if h.zone == Zone::Takes => {
+                            st.selection = vec![h.id];
+                            st.selected_track = None;
+                            st.selected_media = None;
+                            crate::takes_ui::toggle(st, h.id, Rect::from_center_size(p, vec2(16.0, STRIP_H * 2.0)));
+                            icon = true;
+                        }
                         Some(h) if matches!(h.zone, Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon) => {
                             st.selection = vec![h.id];
                             st.selected_track = None;
@@ -2752,6 +2822,8 @@ impl Timeline {
             if st.region.take().is_some() {
                 st.status = tr!("Render region removed").into();
             }
+        } else if let Some(h) = resp.interact_pointer_pos().filter(|_| resp.double_clicked()).and_then(|p| self.heads.iter().find(|h| p.y >= h.top && p.y < h.top + tracks::HEAD_H).copied()) {
+            self.answer(st, tracks::Asked::Close(vec![h.folder], !h.closed));
         } else if resp.double_clicked() && st.tool != Tool::Zoom {
             let pointer = resp.interact_pointer_pos();
             match pointer.and_then(|p| self.hit(&st.rt, &st.doc.project, rows, lane_left, p)) {
@@ -2902,6 +2974,8 @@ impl Timeline {
             self.lit_speed = edit::velocity(&st.doc.project, id).and_then(|env| part_at(env, t)).map(|i| (id, i));
         }
 
+        crate::takes_ui::popup(ui, st, &mut self.thumbs);
+
         // Start of a drag.
         if resp.drag_started_by(egui::PointerButton::Middle) {
             self.drag = Drag::Pan { scroll0: (self.scroll, self.scroll_y), from: resp.interact_pointer_pos().unwrap_or_default() };
@@ -2963,7 +3037,7 @@ impl Timeline {
                         Zone::VelKey(index) => Drag::VelKey { id, index },
                         Zone::EnvKey(env, index) => Drag::EnvKey { kind: h.kind, track: id, env, index },
                         Zone::EnvLine(_) => Drag::ClipVolume(volume::Held { id, ids: st.selection.clone(), t0: t, y0: p.y, whole: modifiers.ctrl || modifiers.command }),
-                        Zone::Body | Zone::VelLine | Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon => match event_action(st.mode, Zone::Body, modifiers) {
+                        Zone::Body | Zone::VelLine | Zone::PanCropIcon | Zone::FxIcon | Zone::ColorIcon | Zone::Takes => match event_action(st.mode, Zone::Body, modifiers) {
                             Action::Slip => Drag::Slip { id, t0: t },
                             // On a crossfade, sliding moves the crossfade: its cut rolls.
                             Action::Slide => match self.fade_spot(&st.doc.project, rows, lane_left, p) {
@@ -3066,7 +3140,9 @@ impl Timeline {
                 Drag::Move { ids, anchor, t0, from } => {
                     let base = st.doc.baseline().clone();
                     // The tracks as they were: those the move makes do not count.
-                    let by = from.and_then(|(kind, track)| Some(aimed_track(&self.rows(&base, lanes.top()), kind, p.y)? - track as i64)).unwrap_or(0);
+                    let (before, _, end) = self.layout(&base, lanes.top());
+                    let count = |kind| if kind == Kind::Video { base.video_tracks.len() } else { base.audio_tracks.len() };
+                    let by = from.and_then(|(kind, track)| Some(aimed_track(&before, (end, count(kind)), kind, p.y)? - track as i64)).unwrap_or(0);
                     let made = from.is_some_and(|(kind, track)| {
                         let n = if kind == Kind::Video { base.video_tracks.len() } else { base.audio_tracks.len() };
                         !(0..n as i64).contains(&(track as i64 + by))
@@ -4184,7 +4260,7 @@ fn event_menu(ui: &mut egui::Ui, st: &mut State, id: Id) {
         ui.close();
     }
     let clips = if st.selection.contains(&id) { st.selection.clone() } else { vec![id] };
-    if crate::timelines_ui::clip_menu(ui, st, id, &clips) {
+    if crate::takes_ui::menu(ui, st, id, &clips) || crate::timelines_ui::clip_menu(ui, st, id, &clips) {
         ui.close();
     }
     ui.separator();
@@ -4383,14 +4459,18 @@ fn curve_shade(painter: &egui::Painter, x0: f32, x1: f32, top: f32, bottom: f32,
 
 /// Source frame shown by a video event at local time `local` (for the thumbnails).
 fn source_frame(e: &VideoEvent, src: &dyn VideoSource, local: Time) -> i64 {
-    let fps = src.frame_rate().fps();
-    let mut s = e.source_seconds(local);
-    if let Some(d) = src.duration() {
-        let d = d.seconds();
-        s = if e.loop_media { s.rem_euclid(d) } else { s.clamp(0.0, d) };
-    }
     // Thumbnails quantized to a tenth of a second: the cache stays small.
-    ((s * 10.0).floor() / 10.0 * fps).floor() as i64
+    ((seconds_shown(e, src, local) * 10.0).floor() / 10.0 * src.frame_rate().fps()).floor() as i64
+}
+
+/// Where a clip is in its media (s) at `local`, without going past its ends.
+pub fn seconds_shown(e: &VideoEvent, src: &dyn VideoSource, local: Time) -> f64 {
+    let s = e.source_seconds(local);
+    match src.duration().map(|d| d.seconds()) {
+        Some(d) if e.loop_media => s.rem_euclid(d),
+        Some(d) => s.clamp(0.0, d),
+        None => s,
+    }
 }
 
 /// The name of a clip in the strip at the top of its rectangle `r`, up to `right`, then `more` (its
@@ -4651,6 +4731,21 @@ fn env_row(p: &Project, rows: &[Row], env: TrackEnv, track: Id) -> Option<Row> {
 
 fn track_id(p: &Project, kind: Kind, track: usize) -> Id {
     if kind == Kind::Video { p.video_tracks[track].id } else { p.audio_tracks[track].id }
+}
+
+/// The outline of a clip. While something is looked for, those that answer are lit, the others step
+/// back.
+fn outline_clip(painter: &egui::Painter, r: Rect, st: &State, id: Id, sel: bool) {
+    let found = st.search.on().then(|| st.search.finds(id));
+    if found == Some(false) {
+        painter.rect_filled(r, 3.0, theme::faded(theme::BG, 0.62));
+    }
+    let line = match found {
+        _ if sel => Stroke::new(2.0, theme::BRIGHT),
+        Some(true) => Stroke::new(2.0, theme::MARK),
+        _ => Stroke::new(1.0, theme::BG),
+    };
+    painter.rect_stroke(r, 3.0, line, StrokeKind::Inside);
 }
 
 /// The envelopes with points drawn on the track `index`: its own, then those of its clips.
@@ -5059,7 +5154,7 @@ mod tests {
     fn a_clip_aims_at_a_track_or_at_a_new_one() {
         let row = |kind, track, top, height| Row { kind, track, id: Id(track as u64), top, height };
         let rows = [row(Kind::Video, 0, 100.0, 60.0), row(Kind::Video, 1, 160.0, 60.0), row(Kind::Audio, 0, 220.0, 50.0)];
-        let aimed = |kind, y| aimed_track(&rows, kind, y);
+        let aimed = |kind, y| aimed_track(&rows, (270.0, if kind == Kind::Video { 2 } else { 1 }), kind, y);
         assert_eq!([aimed(Kind::Video, 120.0), aimed(Kind::Video, 200.0), aimed(Kind::Audio, 230.0)], [Some(0), Some(1), Some(0)]);
         // Tracks of the other type: the clip stays on its own.
         assert_eq!([aimed(Kind::Video, 230.0), aimed(Kind::Audio, 120.0), aimed(Kind::Audio, 50.0)], [None, None, None]);

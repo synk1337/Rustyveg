@@ -277,6 +277,10 @@ msgstr "ファイル…"
 msgid "A film by you"
 msgstr "あなたの映画"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "A folder opens, closes, mutes and moves its tracks together. Ctrl or Shift + click on the headers chooses several tracks"
+msgstr "フォルダーは中のトラックをまとめて開閉、ミュート、移動します。ヘッダーを Ctrl または Shift + クリックすると複数のトラックを選べます"
+
 #: crates/rveg-video/src/fx.rs
 msgid "A handwritten note"
 msgstr "手書きのメモ"
@@ -478,7 +482,7 @@ msgstr "フレアに要素を追加"
 msgid "Add at the end"
 msgstr "最後に追加"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Add audio track"
 msgstr "オーディオトラックを追加"
 
@@ -509,6 +513,10 @@ msgstr "ジェネレーターを追加"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Add it as one more flare"
 msgstr "もう1つのフレアとして追加"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Add it to the takes of this clip: what the clip shows now waits in it"
+msgstr "このクリップのテイクに追加：いま表示しているものは中に残ります"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Add it to {target}"
@@ -566,6 +574,10 @@ msgstr "クオリファイアーを追加"
 msgid "Add sound effect"
 msgstr "効果音を追加"
 
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/takes_ui.rs
+msgid "Add takes"
+msgstr "テイクを追加"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Add the default transition: on both ends of the selected video clips, or at the cursor"
 msgstr "デフォルトのトランジションを追加：選択したビデオクリップの両端、またはカーソル位置に"
@@ -602,7 +614,7 @@ msgstr "トラックエフェクトを追加"
 msgid "Add transition"
 msgstr "トランジションを追加"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Add video track"
 msgstr "ビデオトラックを追加"
 
@@ -1093,7 +1105,7 @@ msgstr "オーディオトラック {number}"
 msgid "Audio track {number} · {name}"
 msgstr "オーディオトラック {number} · {name}"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/timelines.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/streams.rs crates/rveg-engine/src/takes.rs crates/rveg-engine/src/timelines.rs
 msgid "Audio {n}"
 msgstr "オーディオ {n}"
 
@@ -1977,6 +1989,10 @@ msgstr "このクリップだけを変更"
 msgid "Change playback rate"
 msgstr "再生レートを変更"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Change takes"
+msgstr "テイクを切り替え"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Change the music"
 msgstr "音楽を変更"
@@ -2072,6 +2088,10 @@ msgstr "クリップを選ぶ…"
 #: crates/rustyveg-app/src/exchange_ui.rs
 msgid "Choose the folder where the files are now, or one above it: they are looked for in all its folders"
 msgstr "ファイルが今あるフォルダー、またはその上のフォルダーを選んでください：中のすべてのフォルダーを探します"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Choose tracks by their headers (Ctrl or Shift + click for several) to put them in a folder"
+msgstr "フォルダーに入れるトラックをヘッダーで選択してください（複数は Ctrl または Shift + クリック）"
 
 #: crates/rustyveg-app/src/library.rs
 msgid "Choose transition"
@@ -2315,6 +2335,10 @@ msgstr "クリック：試聴 · ダブルクリック：カーソル位置に�
 msgid "Click: look and trim · double-click: place at the cursor · or drag onto the timeline"
 msgstr "クリック：確認とトリム · ダブルクリック：カーソル位置に配置 · またはタイムラインにドラッグ"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Click: play this take · double-click: rename it"
+msgstr "クリック：このテイクを再生 · ダブルクリック：名前を変更"
+
 #: crates/rustyveg-app/src/tools.rs
 msgid "Click: split at the mouse · drag: split there and remove what the mouse covers, on either side."
 msgstr "クリック：マウス位置で分割 · ドラッグ：そこで分割し、マウスが通った部分を左右どちらでも削除します。"
@@ -2343,7 +2367,7 @@ msgstr ""
 "クリック：再生して映像の下でトリミング · チェック：使う · ドラッグ：タイムラインへ\n"
 "ビューアーで下／上矢印：次／前 · X：チェックの切り替え"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/search_ui.rs
 msgid "Clip"
 msgstr "クリップ"
 
@@ -2393,6 +2417,18 @@ msgstr "閉じる"
 msgid "Close\tMiddle-click"
 msgstr "閉じる\t中クリック"
 
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Close (Esc)"
+msgstr "閉じる (Esc)"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Close all the folders"
+msgstr "すべてのフォルダーを閉じる"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Close all the folders of tracks, or open them"
+msgstr "すべてのトラックフォルダーを閉じる / 開く"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "Close anyway"
 msgstr "それでも閉じる"
@@ -2400,6 +2436,14 @@ msgstr "それでも閉じる"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Close project"
 msgstr "プロジェクトを閉じる"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Close the folder"
+msgstr "フォルダーを閉じる"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Close the folder: its tracks take a single line"
+msgstr "フォルダーを閉じる：トラックが 1 行にまとまります"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Close this media"
@@ -3272,6 +3316,10 @@ msgstr "ポイントを削除"
 msgid "Delete preset"
 msgstr "プリセットを削除"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Delete the folder and its tracks"
+msgstr "フォルダーとトラックを削除"
+
 #: crates/rustyveg-app/src/fx_keys.rs
 msgid "Delete the keyframes at the cursor"
 msgstr "カーソル位置のキーフレームを削除"
@@ -3317,12 +3365,17 @@ msgstr "このプリセットを削除"
 msgid "Delete this ramp"
 msgstr "このランプを削除"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Delete this track"
-msgstr "このトラックを削除"
+msgid_plural "Delete these {n} tracks"
+msgstr[0] "{n} 個のトラックを削除"
 
-#: crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Delete track"
+msgstr "トラックを削除"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Delete tracks"
 msgstr "トラックを削除"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/transition_ui.rs
@@ -3949,6 +4002,10 @@ msgstr "各クリップの長さをほぼ保ち、カットを最も近い拍に
 msgid "Each region"
 msgstr "領域ごと"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Each take has its own track: the one that was playing stays on top"
+msgstr "各テイクが専用のトラックに入りました。再生していたものが一番上です"
+
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "Each word alone, when it is said"
 msgstr "話された瞬間に1語だけを表示"
@@ -4040,6 +4097,10 @@ msgstr "編集 | 仕上げ"
 #: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/exchange_ui.rs
 msgid "Edits of other programs (XML, EDL)"
 msgstr "他のソフトの編集（XML、EDL）"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Effect"
+msgstr "エフェクト"
 
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "Effect center"
@@ -4794,9 +4855,17 @@ msgstr "フィルミック：Log や HDR ソースのハイライトをクリッ
 msgid "Filter"
 msgstr "フィルター"
 
+#: crates/rustyveg-app/src/keys.rs
+msgid "Find a clip, a title, an effect, a marker or words on the timeline"
+msgstr "タイムラインでクリップ、タイトル、エフェクト、マーカー、言葉を検索"
+
 #: crates/rveg-video/src/stylize.rs
 msgid "Find edges"
 msgstr "エッジ検出"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Find on the timeline…"
+msgstr "タイムラインで検索…"
 
 #: crates/rustyveg-app/src/rhythm.rs crates/rustyveg-app/src/timeline.rs
 msgid "Find the beat"
@@ -4833,6 +4902,10 @@ msgstr "ショットを検出（それぞれをパートに）"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Finding the shots of “{name}”: {percent}%"
 msgstr "「{name}」のショットを検出中：{percent}%"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Finds clips by their name, the words of their title, their effects, their takes and what is said in them (once their text was heard), markers, tracks and folders, on all the timelines"
+msgstr "すべてのタイムラインで、クリップを名前、タイトルの文字、エフェクト、テイク、話されている言葉（文字起こし済みの場合）から探し、マーカー、トラック、フォルダーも見つけます"
 
 #: crates/rustyveg-app/src/rhythm.rs
 msgid "Finds the tempo of the music and its beats. Cuts, clips and velocity points then snap to them, and speed ramps can follow them."
@@ -5038,9 +5111,21 @@ msgstr "フォーカス"
 msgid "Focus in"
 msgstr "フォーカスイン"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "Folder for the chosen tracks"
+msgstr "選択したトラックのフォルダー"
+
 #: crates/rustyveg-app/src/sound_library.rs
 msgid "Folder of sounds"
 msgstr "音のフォルダー"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Folder of tracks"
+msgstr "トラックのフォルダー"
+
+#: crates/rveg-engine/src/folders.rs
+msgid "Folder {n}"
+msgstr "フォルダー {n}"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Follow a subject"
@@ -6625,6 +6710,10 @@ msgstr "大きさを保つ"
 msgid "Keep one color"
 msgstr "1色だけ残す"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Keep only the one that plays"
+msgstr "再生中のものだけを残す"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Keep only this text"
 msgstr "このテキストだけ残す"
@@ -6652,6 +6741,10 @@ msgstr "この要素を残す…"
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Keep this part"
 msgstr "このパートを残す"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Keep this take only"
+msgstr "このテイクだけを残す"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Keep what is chosen aside, under the media"
@@ -7560,7 +7653,7 @@ msgstr "軸に並ぶ絞りの反射。すべて異なります"
 msgid "Marble"
 msgstr "大理石"
 
-#: crates/rustyveg-app/src/app.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/search_ui.rs
 msgid "Marker"
 msgstr "マーカー"
 
@@ -7935,6 +8028,10 @@ msgstr "タイトルを移動"
 msgid "Move tracking cross"
 msgstr "追跡の十字を移動"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Move tracks"
+msgstr "トラックを移動"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Move transition"
 msgstr "トランジションを移動"
@@ -8027,6 +8124,14 @@ msgstr "ミュート"
 msgid "Mute / solo"
 msgstr "ミュート / ソロ"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Mute a folder of tracks"
+msgstr "トラックのフォルダーをミュート"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Mute all the tracks of this folder. Again: those that were muted before stay so"
+msgstr "このフォルダーの全トラックをミュート。もう一度押しても、元からミュートのものはそのままです"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Mute only this track"
 msgstr "このトラックだけをミュート"
@@ -8035,7 +8140,7 @@ msgstr "このトラックだけをミュート"
 msgid "Mute the selected track"
 msgstr "選択したトラックをミュート"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Mute track"
 msgstr "トラックをミュート"
 
@@ -8102,6 +8207,10 @@ msgstr "名前"
 #: crates/rustyveg-app/src/theme.rs
 msgid "Name of the preset:"
 msgstr "プリセット名："
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Name, title, effect, words said…"
+msgstr "名前、タイトル、エフェクト、話した言葉…"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Natural"
@@ -8251,7 +8360,7 @@ msgstr "次のフレーム"
 msgid "Next marker (selected track: its volume / level)"
 msgstr "次のマーカー（選択トラック：ボリューム / レベル）"
 
-#: crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/search_ui.rs crates/rustyveg-app/src/text_ui.rs
 msgid "Next one (Enter)"
 msgstr "次へ（Enter）"
 
@@ -8266,6 +8375,14 @@ msgstr "隣の部屋（こもった音）"
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next ruler tick"
 msgstr "ルーラーの次の目盛り"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Next take"
+msgstr "次のテイク"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Next take of the selected clips (or of the one under the cursor)"
+msgstr "選択したクリップ（またはカーソル位置のクリップ）の次のテイク"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Next timeline"
@@ -8338,6 +8455,10 @@ msgstr "カーソル以降にクリップがありません"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "No clip shows this object: there is nothing to follow"
 msgstr "この対象を映しているクリップがないため、追跡できません"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "No clip to select on this timeline"
+msgstr "このタイムラインに選択できるクリップはありません"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "No clip under the cursor"
@@ -8563,7 +8684,7 @@ msgstr "ソロ対象外"
 msgid "Notch"
 msgstr "ノッチ"
 
-#: crates/rveg-video/src/flare.rs
+#: crates/rustyveg-app/src/search_ui.rs crates/rveg-video/src/flare.rs
 msgid "Nothing"
 msgstr "なし"
 
@@ -8885,6 +9006,11 @@ msgstr "1 ビート 1 クリップ"
 msgid "One clip per beat, trimmed at its end"
 msgstr "1 拍に 1 クリップ、終わりをトリム"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "One clip with {n} take: {key} plays the next one"
+msgid_plural "One clip with {n} takes: {key} plays the next one"
+msgstr[0] "{n} 個のテイクを持つ 1 つのクリップになりました：{key} で次を再生"
+
 #: crates/rveg-engine/src/speed.rs
 msgid "One interval fast, the next one in slow motion"
 msgstr "1 区間は速く、次の区間はスロー"
@@ -8973,6 +9099,10 @@ msgstr "エンベロープだけが変わり、イベントはロックされま
 msgid "Only the shadows (below the low range)"
 msgstr "シャドウのみ（ローレンジより下）"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Only the take that was playing is left"
+msgstr "再生していたテイクだけが残りました"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Only what they have in common"
 msgstr "重なっている部分だけ"
@@ -9025,6 +9155,10 @@ msgstr "プロジェクトまたはメディアファイルを開く"
 msgid "Open a template file…"
 msgstr "テンプレートファイルを開く…"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Open all the folders"
+msgstr "すべてのフォルダーを開く"
+
 #: crates/rustyveg-app/src/exchange_ui.rs
 msgid "Open an edit from another program"
 msgstr "他のソフトの編集を開く"
@@ -9052,6 +9186,10 @@ msgstr "元のメディアをソースビューアで開く"
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Open now"
 msgstr "現在開いています"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Open the folder"
+msgstr "フォルダーを開く"
 
 #: crates/rustyveg-app/src/cameras_ui.rs
 msgid "Open their timeline"
@@ -9946,6 +10084,10 @@ msgstr "前の範囲：{start} → {end}"
 msgid "Previous ruler tick"
 msgstr "ルーラーの前の目盛り"
 
+#: crates/rustyveg-app/src/keys.rs crates/rustyveg-app/src/takes_ui.rs
+msgid "Previous take"
+msgstr "前のテイク"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "Previous timeline"
 msgstr "前のタイムライン"
@@ -10082,6 +10224,14 @@ msgstr "上へプッシュ"
 msgid "Pushes the edge outward, or inward (fraction of the frame height)"
 msgstr "縁を外側または内側に動かします（フレームの高さに対する割合）"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Put each take on its own track"
+msgstr "各テイクを専用のトラックに置く"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Put in a folder"
+msgstr "フォルダーに入れる"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Put it here: the cuts, speed and effects stay"
 msgstr "ここに入れる：カット、速度、エフェクトは残ります"
@@ -10097,6 +10247,10 @@ msgstr "中のクリップをここに戻す"
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Put its tab away"
 msgstr "タブをしまう"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Put the chosen tracks in a folder"
+msgstr "選択したトラックをフォルダーに入れる"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Put the clips of a timeline back"
@@ -10121,6 +10275,11 @@ msgstr "このパネルをメインウィンドウの元の場所に戻す"
 #: crates/rustyveg-app/src/dock.rs
 msgid "Put this panel in a window of its own, for another screen for example"
 msgstr "このパネルを単独のウィンドウにする（別の画面用など）"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Put this track in a new folder"
+msgid_plural "Put these {n} tracks in a new folder"
+msgstr[0] "{n} 個のトラックを新しいフォルダーに入れる"
 
 #: crates/rustyveg-app/src/crosses.rs
 msgid "Puts the cursor where the object is next lost: the cross can be dragged back onto it"
@@ -10574,6 +10733,10 @@ msgstr "削除"
 msgid "Remove LUT"
 msgstr "LUT を削除"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Remove a folder of tracks"
+msgstr "トラックのフォルダーを外す"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Remove a logo"
 msgstr "ロゴを消す"
@@ -10581,6 +10744,10 @@ msgstr "ロゴを消す"
 #: crates/rveg-video/src/fx.rs
 msgid "Remove a spot"
 msgstr "シミを消す"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Remove a take"
+msgstr "テイクを削除"
 
 #: crates/rveg-video/src/fx.rs
 msgid "Remove black"
@@ -10666,6 +10833,10 @@ msgstr "カメラの動きを削除"
 msgid "Remove the flare"
 msgstr "フレアを取り除く"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Remove the folder, keep its tracks"
+msgstr "フォルダーを外す（トラックは残す）"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Remove the hesitations"
 msgstr "言いよどみを削除"
@@ -10718,6 +10889,10 @@ msgstr "このフォルダーをリストから外す（ファイルはそのま
 msgid "Remove this part"
 msgstr "このパートを削除"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Remove this take. Its media stays in the project"
+msgstr "このテイクを削除します。メディアはプロジェクトに残ります"
+
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/timeline.rs
 msgid "Remove velocity"
 msgstr "ベロシティを削除"
@@ -10766,9 +10941,13 @@ msgstr "誤って選択された孤立点を除去します"
 msgid "Removes the 50 or 60 Hz mains hum and its harmonics."
 msgstr "50/60 Hz の電源ハムとその倍音を取り除きます。"
 
-#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timelines_ui.rs
+#: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename"
 msgstr "名前を変更"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Rename a take"
+msgstr "テイクの名前を変更"
 
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename a timeline"
@@ -11535,6 +11714,10 @@ msgstr "すべて選択"
 msgid "Select all keyframes"
 msgstr "すべてのキーフレームを選択"
 
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Select all the clips found on this timeline"
+msgstr "このタイムラインで見つかったクリップをすべて選択"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Select an audio track, or a video that has audio, to remove its pan"
 msgstr "パンを削除するオーディオトラック、またはオーディオ付きのビデオを選択してください"
@@ -11574,6 +11757,10 @@ msgstr "映像を選択"
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/keys.rs
 msgid "Select none"
 msgstr "選択を解除"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Select several clips to make them the takes of one"
+msgstr "1 つのクリップのテイクにするには、複数のクリップを選択してください"
 
 #: crates/rustyveg-app/src/keys_clip.rs
 msgid "Select the clip these keyframes go to"
@@ -12344,7 +12531,7 @@ msgstr "ソラリゼーション風"
 msgid "Solid color"
 msgstr "単色"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/mixer.rs crates/rustyveg-app/src/timeline/tracks.rs
 msgid "Solo"
 msgstr "ソロ"
 
@@ -12359,6 +12546,10 @@ msgstr "選択したトラックをソロ"
 #: crates/rustyveg-app/src/mixer.rs
 msgid "Solo: only soloed audio tracks play"
 msgstr "ソロ：ソロのオーディオトラックのみ再生されます"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Solo: only the tracks of this folder play"
+msgstr "ソロ：このフォルダーのトラックだけを再生"
 
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Solo: only this track plays (the other audio tracks are silent); several tracks can be soloed"
@@ -12376,7 +12567,7 @@ msgstr "誰かが笑っている"
 msgid "Someone shouts or gets excited; cheers and applause"
 msgstr "誰かが叫ぶ、興奮する。歓声と拍手"
 
-#: crates/rustyveg-app/src/inspector.rs
+#: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/search_ui.rs
 msgid "Sound"
 msgstr "音"
 
@@ -12487,6 +12678,10 @@ msgstr "きらめき"
 #: crates/rveg-video/src/flare.rs
 msgid "Sparks"
 msgstr "火花"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Speech"
+msgstr "音声"
 
 #: crates/rveg-core/src/path.rs
 msgid "Speech bubble"
@@ -12660,6 +12855,10 @@ msgstr "手ぶれ補正を停止しました：クリップは変更されてい
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "Stabilize"
 msgstr "手ぶれ補正する"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Stack as takes"
+msgstr "テイクとして重ねる"
 
 #: crates/rveg-audio/src/presets.rs
 msgid "Stadium"
@@ -13085,6 +13284,10 @@ msgstr "上のテキスト"
 msgid "TV wall"
 msgstr "テレビの壁"
 
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "Take"
+msgstr "テイク"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Take a sentence out of the text, and the video is cut with it. The voice of this track is first to be written down, on this computer."
 msgstr "テキストから文を消すと、動画も一緒にカットされます。まず、このトラックの声をこのコンピューターで文字にします。"
@@ -13105,6 +13308,10 @@ msgstr "リストから外す"
 msgid "Take out all the “uh” and “um” of the voice"
 msgstr "声の「えーと」「うーん」をすべて取り除きます"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Take out of the folder"
+msgstr "フォルダーから出す"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Take the clip out"
 msgstr "クリップを外す"
@@ -13121,9 +13328,29 @@ msgstr "メディア全体に戻す"
 msgid "Take this key away from it"
 msgstr "このキーを外す"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Take {n} of {count}: “{name}”"
+msgstr "テイク {n} / {count}：「{name}」"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Takes  {n}/{count}"
+msgstr "テイク  {n}/{count}"
+
+#: crates/rustyveg-app/src/timeline.rs
+msgid "Takes of this clip: choose the one that plays"
+msgstr "このクリップのテイク：再生するものを選択"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "Takes on tracks"
+msgstr "テイクをトラックに展開"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Takes out all the rest of the voice"
 msgstr "声の残りをすべて取り除きます"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Takes: Ctrl + drop a media on a clip adds a version to it; {take} = the next one; the mark 1/2 on the clip lists them;"
+msgstr "テイク：Ctrl を押しながらメディアをクリップにドロップするとバージョンを追加。{take} = 次へ。クリップの 1/2 の印で一覧を表示。"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Taller waveforms"
@@ -13280,6 +13507,10 @@ msgstr "選択した要素：軸に沿ってドラッグ"
 #: crates/rustyveg-app/src/fx_library.rs
 msgid "The clip"
 msgstr "クリップ"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "The clip becomes a clip like any other. The media of the other takes stay in the project"
+msgstr "通常のクリップに戻ります。他のテイクのメディアはプロジェクトに残ります"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "The clip goes back to its shaky camera, and the analysis is forgotten"
@@ -13521,6 +13752,10 @@ msgstr "光、色、レンズ、ちらつき方、映像への反応"
 msgid "The light: drag it. Double-click: back to its place"
 msgstr "光：ドラッグ。ダブルクリック：元の位置に戻す"
 
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "The list of all that was found"
+msgstr "見つかったものの一覧"
+
 #: crates/rveg-video/src/flare.rs
 msgid "The long line of the anamorphic lenses of cinema"
 msgstr "映画のアナモルフィックレンズの長いライン"
@@ -13596,6 +13831,10 @@ msgstr "夜はこれから"
 #: crates/rveg-video/src/transition.rs
 msgid "The old clip slides out"
 msgstr "古いクリップがスライドアウト"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "The one before (Shift+Enter)"
+msgstr "前へ (Shift+Enter)"
 
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The one that is open stays as it is; both are in the project, each in its tab"
@@ -14002,6 +14241,10 @@ msgstr "続けてプレビューで取得する色をクリックします。そ
 msgid "Then click the object in the preview: it is followed by itself. Titles, pictures and effects can be attached to it"
 msgstr "続けてプレビューで対象をクリックすると、自動で追跡します。タイトル・画像・エフェクトを取り付けられます"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "There is no folder of tracks yet: right-click the header of a track"
+msgstr "トラックのフォルダーはまだありません。トラックのヘッダーを右クリックしてください"
+
 #: crates/rustyveg-app/src/captions_ui.rs
 msgid "There is no sound of this track there"
 msgstr "そこにはこのトラックの音声がありません"
@@ -14038,6 +14281,10 @@ msgstr "これらのクリップには共通の音声がありません：何も
 msgid "These files are already in the project"
 msgstr "これらのファイルは既にプロジェクトにあります"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "They become a single clip that plays the first of them. The others wait in it, to be compared in place: each keeps its passage and its framing"
+msgstr "最初のものを再生する 1 つのクリップになります。残りは中で待機し、その場で比較できます。それぞれの使用範囲とフレーミングは保たれます"
+
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "They become a single clip, to be moved, slowed down, framed or given effects as one. Nothing is lost: it opens with a double-click"
 msgstr "1 つのクリップになり、まとめて移動、スロー、フレーミング、エフェクトの適用ができます。何も失われません：ダブルクリックで開きます"
@@ -14045,6 +14292,10 @@ msgstr "1 つのクリップになり、まとめて移動、スロー、フレ�
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "They become a single clip, which shows one camera at a time: the preview shows them side by side, and a click cuts from one to another"
 msgstr "一度に 1 台のカメラを表示する 1 つのクリップになります。プレビューに並べて表示され、クリックで切り替えられます"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "They become clips again, one under the other, at the same time"
+msgstr "同じ時刻に上下に並んだ、元のクリップに戻ります"
 
 #: crates/rustyveg-app/src/proxies.rs
 msgid "They can be made again at any time: no original file is touched"
@@ -14078,6 +14329,18 @@ msgstr "この FFmpeg は音声を文字にできません。バージョン 8 �
 msgid "This clip has its own speed, frame, effects or volume, which would be lost"
 msgstr "このクリップには独自の速度、フレーム、エフェクト、音量があり、それらが失われます"
 
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "This clip has only a picture: its takes need one"
+msgstr "このクリップは映像のみです。テイクにも映像が必要です"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "This clip has only one take. Drop a media on it while holding Ctrl to add one"
+msgstr "このクリップのテイクは 1 つだけです。Ctrl を押しながらメディアをドロップすると追加できます"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "This clip is a sound: its takes need one"
+msgstr "このクリップは音です。テイクにも音が必要です"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "This clip is too short for a transition"
 msgstr "このクリップはトランジションには短すぎます"
@@ -14097,6 +14360,10 @@ msgstr "この画像は参照として使用できません。"
 #: crates/rustyveg-app/src/keys.rs
 msgid "This list of shortcuts"
 msgstr "このショートカット一覧"
+
+#: crates/rustyveg-app/src/takes_ui.rs
+msgid "This media cannot be used here"
+msgstr "このメディアはここでは使えません"
 
 #: crates/rustyveg-app/src/templates_ui.rs
 msgid "This montage"
@@ -14258,7 +14525,7 @@ msgstr "ティンパニ"
 msgid "Tint"
 msgstr "ティント"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/starters.rs crates/rveg-video/src/title.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/search_ui.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/starters.rs crates/rveg-video/src/title.rs
 msgid "Title"
 msgstr "タイトル"
 
@@ -14418,7 +14685,7 @@ msgstr "トルネード"
 msgid "Toxic"
 msgstr "トキシック"
 
-#: crates/rustyveg-app/src/color_ui.rs
+#: crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/search_ui.rs
 msgid "Track"
 msgstr "トラック"
 
@@ -14437,6 +14704,10 @@ msgstr "トラック FX（「エフェクト」パネルを開く）"
 #: crates/rustyveg-app/src/app.rs
 msgid "Track envelopes ({volume}, {balance} or right-click the header): drag the line = raise / lower; double-click = point;"
 msgstr "トラックエンベロープ（{volume}、{balance}、またはヘッダーを右クリック）：線をドラッグ = 上げる / 下げる。ダブルクリック = ポイント。"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Track headers: Ctrl or Shift + click = several tracks; drag = another place, or into a folder; double-click = name;"
+msgstr "トラックのヘッダー：Ctrl または Shift + クリック = 複数選択。ドラッグ = 別の場所やフォルダーの中へ。ダブルクリック = 名前。"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Track height restored"
@@ -14466,9 +14737,17 @@ msgstr "トラッキング"
 msgid "Tracks"
 msgstr "トラック"
 
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Tracks in a folder"
+msgstr "トラックをフォルダーに入れる"
+
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Tracks minimized ({key} to restore them)"
 msgstr "トラックを最小化しました（{key} で元に戻す）"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "Tracks out of a folder"
+msgstr "トラックをフォルダーから出す"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "Tracks: M = mute, S = solo, FX = track effects; height: drag the bottom edge of the header (double-click: normal)"
@@ -14987,7 +15266,7 @@ msgstr "ビデオウォール"
 msgid "Video wall 4 × 4"
 msgstr "ビデオウォール 4 × 4"
 
-#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/timelines.rs
+#: crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/timeline.rs crates/rveg-engine/src/edit.rs crates/rveg-engine/src/exchange/build.rs crates/rveg-engine/src/same_moment.rs crates/rveg-engine/src/takes.rs crates/rveg-engine/src/timelines.rs
 msgid "Video {n}"
 msgstr "ビデオ {n}"
 
@@ -16113,6 +16392,10 @@ msgstr "「{name}」と同じ"
 msgid "secondary layers and windows (placed in the preview), windows that follow an object; before / after"
 msgstr "セカンダリレイヤーとウィンドウ（プレビュー上に配置）、対象に追従するウィンドウ。適用前 / 適用後"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "several clips selected, right-click: “Stack as takes”"
+msgstr "複数のクリップを選択して右クリック：「テイクとして重ねる」"
+
 #: crates/rustyveg-app/src/gpu.rs
 msgid "shaders rejected by {name}: {error}"
 msgstr "{name} がシェーダーを拒否しました：{error}"
@@ -16455,6 +16738,14 @@ msgstr "{fade}：{curve}カーブ"
 msgid "{file}: {error}"
 msgstr "{file}：{error}"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "{find}: finds a clip, a title, an effect, a marker or words that are said; Enter: the next one"
+msgstr "{find}：クリップ、タイトル、エフェクト、マーカー、話された言葉を検索。Enter：次へ"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{folder} = the chosen tracks in a folder; its arrow opens and closes it, its M and S are for all its tracks"
+msgstr "{folder} = 選択したトラックをフォルダーに。矢印で開閉し、M と S は中の全トラックに効きます"
+
 #: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs
 msgid "{fps} fps"
 msgstr "{fps} fps"
@@ -16665,6 +16956,11 @@ msgstr[0] "{n} クリップはステレオの片側だけを鳴らしていま�
 msgid "{n} clip put back; the timeline stays in the project's media"
 msgid_plural "{n} clips put back; the timeline stays in the project's media"
 msgstr[0] "{n} 個のクリップを戻しました。タイムラインはプロジェクトメディアに残ります"
+
+#: crates/rustyveg-app/src/search_ui.rs
+msgid "{n} clip selected"
+msgid_plural "{n} clips selected"
+msgstr[0] "{n} 個のクリップを選択しました"
 
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "{n} clip shows another timeline: it is left out."
@@ -16988,6 +17284,11 @@ msgstr[0] "{n} 個は短すぎるため減速しました"
 msgid "{n} too short: it starts again"
 msgid_plural "{n} too short: they start again"
 msgstr[0] "{n} 個は短すぎるため繰り返します"
+
+#: crates/rustyveg-app/src/timeline/tracks.rs
+msgid "{n} track"
+msgid_plural "{n} tracks"
+msgstr[0] "{n} 個のトラック"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "{n} track muted{others}"

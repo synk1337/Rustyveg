@@ -329,6 +329,7 @@ const SPARE: &[(Chord, Cmd)] = &[
     (k(Key::W).alt(), ToggleWaveforms),
     (k(Key::Num3).ctrl().alt(), ShowColor),
     (k(Key::N).ctrl().alt(), NewProject),
+    (k(Key::T).alt().shift(), NextTake),
 ];
 
 /// The profile, and what was changed in each.
