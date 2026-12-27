@@ -248,7 +248,7 @@ impl State {
     /// The files are opened in the background and `window` is refreshed when they arrive.
     pub(crate) fn open(doc: Document, window: Option<egui::Context>) -> State {
         let mut rt = Runtime::new(Arc::new(rveg_engine::Registry::builtin()));
-        rt.base_dir = doc.path.as_ref().and_then(|p| p.parent().map(|d| d.to_path_buf()));
+        rt.settle_in(doc.path.as_ref().and_then(|p| p.parent().map(|d| d.to_path_buf())));
         // Render region and cursor restored as saved with the project.
         let view = doc.view.clone();
         let mut st = State {
@@ -703,6 +703,7 @@ pub struct App {
     leaving: Option<Pending>,
     /// Edits of other programs, being opened.
     exchange: exchange_ui::Exchange,
+    gather: crate::gather_ui::Gather,
     fit: bool,
     loop_playback: bool,
     /// Playback started inside the render region: looping repeats it (started outside, it plays
@@ -889,6 +890,7 @@ impl App {
             title: String::new(),
             leaving: None,
             exchange: Default::default(),
+            gather: Default::default(),
             fit: true,
             loop_playback: false,
             loop_region: false,
@@ -965,6 +967,12 @@ impl App {
                 "welcome" => self.keys = KeysWindow::new(true),
                 "keys" => self.updater.set_keys(Choice::of(Profile::from_id(v).unwrap_or_default())),
                 "new" => self.replace_document(Document::new(Project::new(Default::default()))),
+                // The window that gathers the project; "gather:used": what is shown only; "into:C:/Films": where.
+                "gather" => {
+                    self.gather_project(ctx);
+                    self.gather.wish(v == "used");
+                }
+                "into" => self.gather.put_in(PathBuf::from(v)),
                 "exchange" => {
                     self.export_edit(PathBuf::from(v), ctx);
                     self.edit_written(true);
@@ -1493,7 +1501,7 @@ impl App {
 
     /// Runs an action that closes the current project (after confirmation if needed).
     fn run(&mut self, action: Pending, ctx: &egui::Context) {
-        if matches!(action, Pending::Quit | Pending::Update(_)) && self.export.is_running() {
+        if matches!(action, Pending::Quit | Pending::Update(_)) && (self.export.is_running() || self.gather.is_running()) {
             self.leaving = Some(action);
             return;
         }
@@ -1624,6 +1632,14 @@ impl App {
         self.exchange.write(to, exchange::settled(&project, &self.st.rt).into_owned(), self.st.rt.base_dir.clone(), ctx);
     }
 
+    /// The project and its files, to be copied in one folder.
+    fn gather_project(&mut self, ctx: &egui::Context) {
+        self.st.doc.checkpoint(n_("Change"));
+        self.st.sync_runtime();
+        let project = self.project_arc();
+        self.gather.start(&self.st, project, ctx);
+    }
+
     /// The edit that was being written, once it is (`wait`: now, for captures).
     fn edit_written(&mut self, wait: bool) {
         match self.exchange.written(wait) {
@@ -1664,6 +1680,7 @@ impl App {
         self.st.doc.view = self.view();
         match self.st.doc.save_as(&path) {
             Ok(()) => {
+                self.st.settle_in(&path);
                 self.st.status = tr!("Saved: {path}", path = path.display());
                 true
             }
@@ -1786,7 +1803,7 @@ impl App {
         for (path, media) in paths.iter().zip(ready) {
             let name = path.file_name().map_or(tr!("media").into(), |n| n.to_string_lossy().into_owned());
             let id = media_of_file(&self.st, path).unwrap_or_else(|| {
-                let id = self.st.doc.project.add_media(&name, rveg_engine::MediaSource::File { path: path.clone() });
+                let id = self.st.doc.project.add_media(&name, rveg_engine::MediaSource::File { path: self.st.as_written(path.clone()) });
                 if let Some(media) = media {
                     opened.adopt(id, media);
                 }
@@ -2050,7 +2067,7 @@ impl App {
                     run = Some(Cmd::CloseProject);
                 }
                 ui.separator();
-                for (text, cmd) in [(tr!("Save"), Cmd::Save), (tr!("Save as…"), Cmd::SaveAs), (tr!("Save new version"), Cmd::SaveVersion)] {
+                for (text, cmd) in [(tr!("Save"), Cmd::Save), (tr!("Save as…"), Cmd::SaveAs), (tr!("Save new version"), Cmd::SaveVersion), (tr!("Gather the project in a folder…"), Cmd::GatherProject)] {
                     if item(ui, text, cmd) {
                         run = Some(cmd);
                     }
@@ -2597,15 +2614,22 @@ impl App {
         if self.leaving.is_none() {
             return;
         }
-        let left = self.export.queue.left();
+        let (left, gathering) = (self.export.queue.left(), self.gather.is_running());
         // The last one has just ended: nothing holds it back any more.
-        let mut choice = (left == 0).then_some(true);
+        let mut choice = (left == 0 && !gathering).then_some(true);
         egui::Modal::new(egui::Id::unique("exports left?")).show(ctx, |ui| {
             ui.set_width(400.0);
-            theme::title(ui, icons::EXPORT, tr!("Stop exporting?"), "");
-            ui.label(trn!("{n} export is not finished: closing Rustyveg gives it up.", "{n} exports are not finished: closing Rustyveg gives them up.", left));
+            if left > 0 {
+                theme::title(ui, icons::EXPORT, tr!("Stop exporting?"), "");
+                ui.label(trn!("{n} export is not finished: closing Rustyveg gives it up.", "{n} exports are not finished: closing Rustyveg gives them up.", left));
+            } else {
+                theme::title(ui, icons::PROJECT, tr!("Stop gathering the project?"), "");
+            }
+            if gathering {
+                ui.label(tr!("The project is still being copied in its folder: closing Rustyveg gives it up."));
+            }
             theme::buttons(ui, |ui| {
-                if theme::main_button(ui, true, tr!("Keep exporting")).clicked() {
+                if theme::main_button(ui, true, if left > 0 { tr!("Keep exporting") } else { tr!("Go on") }).clicked() {
                     choice = Some(false);
                 }
                 if theme::other_button(ui, tr!("Close anyway")).clicked() {
@@ -2617,6 +2641,7 @@ impl App {
             let action = self.leaving.take();
             if leave && let Some(action) = action {
                 self.export.queue.stop();
+                self.gather.stop();
                 self.run(action, ctx);
             }
         }
@@ -2787,7 +2812,7 @@ impl eframe::App for App {
         let hidden = ctx.input(|i| i.viewport().visible()) == Some(false);
         // Window closing: ask whether to save, and about the exports that are not finished. Here, for
         // the task bar closes a minimized window too: it comes back to ask.
-        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && (self.st.doc.is_dirty() || self.export.is_running()) {
+        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && (self.st.doc.is_dirty() || self.export.is_running() || self.gather.is_running()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             if hidden {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
@@ -2842,7 +2867,7 @@ impl eframe::App for App {
         if let Some(choice) = self.keys.listen(&ctx, &self.updater.prefs().keys.clone().unwrap_or_default()) {
             self.updater.set_keys(choice);
         }
-        let asking = self.keys.asks() || self.exchange.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
+        let asking = self.keys.asks() || self.exchange.asking() || self.gather.asking() || self.pending.is_some() || self.leaving.is_some() || self.match_offer.is_some() || self.autosaves.asking();
         if !asking {
             crate::highlights_ui::keys(&ctx, &mut self.st);
             if self.viewer.keys(&ctx, &mut self.st) {
@@ -2902,6 +2927,7 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     self.export.progress(ui);
+                    self.gather.progress(ui);
                     self.captions.progress(ui, &self.st);
                     self.vertical.progress(ui);
                     crate::text_ui::progress(ui, &mut self.st);
@@ -3177,6 +3203,9 @@ impl eframe::App for App {
         self.match_dialog(&ctx);
         if self.pending.is_none() {
             self.exchange.windows(&ctx);
+            if let Some(copy) = self.gather.windows(&ctx, &self.st) {
+                self.request(Pending::Open(Some(copy)), &ctx);
+            }
         }
         self.autosave_windows(&ctx);
         if let Some(update::Action::Install(setup)) = self.updater.show(&ctx) {
@@ -3192,6 +3221,7 @@ impl Drop for App {
     fn drop(&mut self) {
         let unsaved = self.st.doc.is_dirty() && !self.allow_close;
         self.dock.save();
+        self.gather.stop();
         let (autosaves, doc) = (&mut self.autosaves, &self.st.doc);
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| autosaves.end(doc, unsaved)));
     }
@@ -3388,6 +3418,7 @@ impl App {
             Wish::Empty => self.run(Pending::New { properties: false }, ctx),
             Wish::Open(path) => self.run(Pending::Open(Some(path)), ctx),
             Wish::StopExports => self.export.queue.stop(),
+            Wish::Gather => self.gather_project(ctx),
             Wish::Picture(path) => ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| save_png(&path, &img)))),
             Wish::Close => {
                 self.export.queue.stop();
@@ -3412,7 +3443,7 @@ impl App {
             return;
         }
         // Files or shots on their way.
-        if !self.imports.is_empty() || self.exchange.is_reading() || self.exchange.is_writing() || self.st.opening_progress().is_some() || self.st.media.busy() || self.st.proxies.busy() || crate::waves::are_waited_for() {
+        if !self.imports.is_empty() || self.exchange.is_reading() || self.exchange.is_writing() || self.gather.busy() || self.st.opening_progress().is_some() || self.st.media.busy() || self.st.proxies.busy() || crate::waves::are_waited_for() {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.

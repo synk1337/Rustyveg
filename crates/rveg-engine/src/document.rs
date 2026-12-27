@@ -662,6 +662,10 @@ impl Document {
             d.view = view;
             return Ok(d);
         }
+        // It has no folder any more: the files it names from there are said to be there.
+        if let Some(folder) = of.as_ref().and_then(Autosave::of).and_then(Path::parent) {
+            crate::gather::rebase(&mut project, folder, None);
+        }
         let mut d = Document::new(project);
         d.view = view;
         d.touch();
@@ -821,7 +825,19 @@ impl Document {
     }
 
     pub fn save_as(&mut self, path: &Path) -> Result<(), String> {
-        save_with_view(&self.project, &self.view, path)?;
+        // Its folder may be another one: the files it names from there stay the same.
+        let folders = self.path.as_deref().and_then(Path::parent).zip(path.parent()).filter(|(from, to)| from != to).map(|(from, to)| (from.to_owned(), to.to_owned()));
+        let revision = self.revision;
+        if let Some((from, to)) = &folders {
+            self.rebase(from, to);
+        }
+        if let Err(e) = save_with_view(&self.project, &self.view, path) {
+            if let Some((from, to)) = &folders {
+                self.rebase(to, from);
+                self.revision = revision;
+            }
+            return Err(e);
+        }
         self.path = Some(path.to_path_buf());
         self.saved_revision = self.revision;
         self.saved_view = self.view.clone();
@@ -835,6 +851,16 @@ impl Document {
             eprintln!("history not saved ({}): {e}", history.display());
         }
         Ok(())
+    }
+
+    /// Every state of the project goes from the folder `from` to `to`.
+    fn rebase(&mut self, from: &Path, to: &Path) {
+        let before = self.project.clone();
+        let states = self.history.undo.iter_mut().chain(&mut self.history.redo).map(|(_, p)| p);
+        states.chain([&mut self.project, &mut self.baseline]).for_each(|p| crate::gather::rebase(p, from, Some(to)));
+        if self.project != before {
+            self.revision = next_revision();
+        }
     }
 
     pub fn title(&self) -> String {
@@ -1225,6 +1251,12 @@ mod tests {
         fs::remove_file(&path).unwrap();
         let r = Document::recover(&auto).unwrap();
         assert_eq!((r.path.as_deref(), r.project.video_tracks[0].name.as_str(), r.is_dirty()), (None, "B", true));
+        // What it named from its folder is still there.
+        let mut gathered = d.project.clone();
+        let id = gathered.add_media("voice", crate::MediaSource::File { path: "Media/voice.wav".into() });
+        Autosave::new(Some(&path), String::new()).write(&gathered, &view, &auto).unwrap();
+        let r = Document::recover(&auto).unwrap();
+        assert_eq!(r.project.media_item(id).unwrap().source, crate::MediaSource::File { path: dir.join("Media/voice.wav") });
         // It never had one; an autosave opens as a project too.
         Autosave::new(None, String::new()).write(&d.project, &View::default(), &auto).unwrap();
         assert!(Autosave::read(&auto).unwrap().of().is_none());

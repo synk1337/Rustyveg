@@ -9,6 +9,7 @@
 mod audio;
 pub mod cards;
 pub mod convert;
+pub mod copies;
 mod encode;
 mod feed;
 mod jpeg;

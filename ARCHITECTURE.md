@@ -64,7 +64,7 @@ rustyveg/
 ├── crates/rveg-core     exact time, curves, envelopes, velocity      (0 dependencies)
 ├── crates/rveg-video    reference CPU renderer: Pan/Crop, transitions, effects, generators, color grading; WGSL shaders
 ├── crates/rveg-audio    buffers, sources, 22 effects (EQ, dynamics, noise reduction, pitch, modulation…), presets, 90 synthesized sound effects, beat detection, time stretching
-├── crates/rveg-media    import/export through out-of-process FFmpeg: probing, exact frame access, audio, encoding
+├── crates/rveg-media    import/export through out-of-process FFmpeg: probing, exact frame access, audio, encoding, exact partial copies
 ├── crates/rveg-engine   serializable project, registry, editing, undo/redo, video and audio rendering, export
 ├── crates/rustyveg-app  the editor: timeline, preview, dockable panels, mixer, Pan/Crop, Color, scopes, playback (egui + cpal), GPU engine (wgpu)
 ├── crates/rustyveg-cli  command-line rendering: PNG, WAV, Y4M, MP4/MOV export
@@ -2120,6 +2120,7 @@ the same seed always gives the same session, so a failure can be replayed.
   the widgets that egui knows of, menus and windows first. It cannot reach the rest of the computer:
   its window is off the screen and silent, its settings, caches and exports are in a folder of its
   own, and file dialogs, links and File Explorer (`outside.rs`) answer from that folder or not at all.
+  Now and then it gathers its project in a folder (§ 5.11), or opens one that was gathered.
   Its log holds each gesture before it is made, and notes every frame longer than 0.7 s.
 
 - **Thousands of clips.** One command can make ten thousand (two hours of music cut on every beat).
@@ -2291,6 +2292,43 @@ effects under their name in the language of the interface and in English, takes,
 tracks and folders, on all the timelines. Accents and capitals do not count (`folded`). It keeps no index, which
 could be wrong. The answers come in the order of the time, those of the open timeline first, and what was found
 stays lit on the timeline while the rest dims.
+
+### 5.11 A project and all its files, in one folder
+
+`rveg_engine::gather` copies a project with what it needs, to keep it or to go on with it on another computer
+(`gather_ui` is its window): `Media/`, `LUTs/`, `Fonts/`, and the project, which names them all from its own folder.
+
+- *Nothing is touched*: neither the project that is open, nor its files, nor a folder that exists. The copy goes in a
+  new folder; if it is stopped, or if the disk is full, that folder is removed.
+- `look` finds the files (media, waiting takes, LUTs, fonts of the titles) and what is
+  missing; `plan` says what goes in the folder and what it weighs, before anything is written.
+- A file that cannot be copied is reported by name, and the copy goes on; the project still points at where it was.
+- It works on the project as it was when it was asked for, in a thread of its own: editing goes on meanwhile. Closing
+  the editor asks first, then waits until nothing half-made is left.
+
+**Only what is shown.** Of an hour of recording, the moments that the timelines use can be kept alone, with a few
+seconds around (`rveg_media::copies::copy_parts`). The packets are copied by FFmpeg, never encoded again, and *every
+picture and every sound stays at its own time*: no clip, speed, keyframe or mask has to be shifted, and undoing works
+as before.
+
+- The parts are read with the concat demuxer from a second before each, since the first pictures after a key picture
+  may need earlier ones, and written in a Matroska file, which allows holes. Both ends of the file are kept: they say
+  when it starts and how long it is. Parts less than 12 s apart are joined.
+- *The copy is checked before it is used*: the same size, rate, colors and tracks, the same pictures (compared one by
+  one at the start, in the middle and at the end of the parts), the same sounds within a millisecond. If anything
+  differs, the file is copied whole, and the report says so. This happens with transport streams, fragmented MP4 and
+  AVI.
+- A file under 20 MB, or of which most is used, is copied whole.
+- Measured on an edit of eight clips from six recordings (H.264 with the uneven frame times of game recorders, HEVC,
+  MP4, MOV and MKV): the 1,800 exported frames are identical to those of the original project.
+
+**A project that has moved.** A path written from the folder of the project is found from wherever the project is.
+What is imported later from that folder is written the same way (`as_written`). When such a project is saved elsewhere,
+its paths follow, those of the undo history too (`Document::save_as`), and are put back if the save fails.
+
+**Fonts.** `rveg_video::font::come_with` adds the fonts of the `Fonts` folder of a project to those of the computer
+while the editor runs; an installed font of the same name wins. Nothing is installed in Windows. The window reminds
+that a font may have a license.
 
 ## 6. In-house project format
 

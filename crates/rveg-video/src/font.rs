@@ -17,7 +17,8 @@
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 
 /// A glyph's outline in font units (y up), as the font draws it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1187,29 +1188,85 @@ fn scan_file(path: &Path) -> Vec<FontFile> {
     out
 }
 
-/// The font families of the computer, sorted by name (read once).
-pub fn families() -> &'static [Family] {
+/// The families of font files, sorted by name.
+fn gathered(files: &[PathBuf]) -> Vec<Family> {
+    let mut by_name: HashMap<String, Family> = HashMap::new();
+    for face in files.iter().flat_map(|p| scan_file(p)) {
+        let key = face.info.family.to_lowercase();
+        let fam = by_name.entry(key).or_insert_with(|| Family { name: face.info.family.clone(), faces: Vec::new() });
+        if !fam.faces.iter().any(|f| f.info.weight == face.info.weight && f.info.italic == face.info.italic && f.info.style == face.info.style) {
+            fam.faces.push(face);
+        }
+    }
+    let mut out: Vec<Family> = by_name.into_values().collect();
+    for f in &mut out {
+        f.faces.sort_by_key(|a| (a.info.italic, a.info.weight));
+    }
+    out.sort_by_key(|f| f.name.to_lowercase());
+    out
+}
+
+/// The font families of the computer (read once).
+fn installed() -> &'static [Family] {
     static FAMILIES: OnceLock<Vec<Family>> = OnceLock::new();
     FAMILIES.get_or_init(|| {
         let mut files = Vec::new();
         for d in font_dirs() {
             font_files(&d, 0, &mut files);
         }
-        let mut by_name: HashMap<String, Family> = HashMap::new();
-        for face in files.iter().flat_map(|p| scan_file(p)) {
-            let key = face.info.family.to_lowercase();
-            let fam = by_name.entry(key).or_insert_with(|| Family { name: face.info.family.clone(), faces: Vec::new() });
-            if !fam.faces.iter().any(|f| f.info.weight == face.info.weight && f.info.italic == face.info.italic && f.info.style == face.info.style) {
-                fam.faces.push(face);
-            }
-        }
-        let mut out: Vec<Family> = by_name.into_values().collect();
-        for f in &mut out {
-            f.faces.sort_by_key(|a| (a.info.italic, a.info.weight));
-        }
-        out.sort_by_key(|f| f.name.to_lowercase());
-        out
+        gathered(&files)
     })
+}
+
+/// The folder of fonts beside a project.
+pub const FOLDER: &str = "Fonts";
+
+/// The fonts that came with projects.
+struct Brought {
+    /// The folders already read.
+    read: Vec<PathBuf>,
+    /// The families of the computer and theirs; `None`: only those of the computer.
+    all: Option<&'static [Family]>,
+}
+static BROUGHT: RwLock<Brought> = RwLock::new(Brought { read: Vec::new(), all: None });
+static EDITION: AtomicU64 = AtomicU64::new(0);
+
+/// The fonts in the folder [`FOLDER`] of `project` can be used from now on, and until the program
+/// closes: a film may still be exported when another project opens. An installed family stays as it is
+/// on this computer.
+pub fn come_with(project: &Path) {
+    let dir = project.join(FOLDER);
+    if !dir.is_dir() {
+        return;
+    }
+    let mut brought = BROUGHT.write().unwrap_or_else(PoisonError::into_inner);
+    if brought.read.contains(&dir) {
+        return;
+    }
+    let mut files = Vec::new();
+    font_files(&dir, 3, &mut files);
+    brought.read.push(dir);
+    let known = brought.all.unwrap_or_else(installed);
+    let new: Vec<Family> = gathered(&files).into_iter().filter(|f| !known.iter().any(|k| k.name.eq_ignore_ascii_case(&f.name))).collect();
+    if !new.is_empty() {
+        let mut all = [known, &new].concat();
+        all.sort_by_key(|f| f.name.to_lowercase());
+        // Families are lent for as long as the program runs.
+        brought.all = Some(all.leak());
+        EDITION.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Changes when other fonts can be used: the titles already drawn may not be right any more.
+pub fn edition() -> u64 {
+    EDITION.load(Ordering::Relaxed)
+}
+
+/// The font families that can be used, sorted by name: those of the computer, and those that came
+/// with a project ([`come_with`]).
+pub fn families() -> &'static [Family] {
+    let brought = BROUGHT.read().unwrap_or_else(PoisonError::into_inner).all;
+    brought.unwrap_or_else(installed)
 }
 
 /// The family called `name` (case ignored).
@@ -1368,6 +1425,32 @@ mod tests {
             let face = load(file).expect("a face of a collection");
             assert!(face.num_glyphs > 0);
         }
+    }
+
+    #[test]
+    fn a_font_can_come_with_a_project() {
+        // One of the computer, under another name: "Arial" becomes "Arjal" in its tables.
+        let Some(file) = family("Arial").and_then(|f| nearest(f, 400, false)) else { return };
+        let mut data = std::fs::read(&file.path).unwrap();
+        for (old, new) in [(b"Arial".to_vec(), b"Arjal".to_vec()), ("Arial".encode_utf16().flat_map(u16::to_be_bytes).collect(), "Arjal".encode_utf16().flat_map(u16::to_be_bytes).collect())] {
+            let at: Vec<usize> = data.windows(old.len()).enumerate().filter(|(_, w)| *w == old).map(|(i, _)| i).collect();
+            at.into_iter().for_each(|i| data[i..i + new.len()].copy_from_slice(&new));
+        }
+        let dir = std::env::temp_dir().join(format!("rustyveg-fonts-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join(FOLDER)).unwrap();
+        std::fs::write(dir.join(FOLDER).join("arjal.ttf"), data).unwrap();
+        let (before, count) = (edition(), families().len());
+        assert!(family("Arjal").is_none());
+        come_with(&dir.join("nowhere"));
+        assert_eq!(edition(), before);
+        come_with(&dir);
+        assert!(family("Arjal").is_some_and(|f| f.faces.len() == 1) && face("arjal", 400, false).is_some());
+        assert_eq!((families().len(), edition()), (count + 1, before + 1));
+        // Read once; what was there is still there.
+        come_with(&dir);
+        assert_eq!((families().len(), edition(), family("Arial").is_some()), (count + 1, before + 1, true));
+        assert!(families().windows(2).all(|w| w[0].name.to_lowercase() <= w[1].name.to_lowercase()));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

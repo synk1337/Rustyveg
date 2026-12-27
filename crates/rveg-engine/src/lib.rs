@@ -25,6 +25,7 @@ pub mod exchange;
 pub mod export;
 pub mod facecam;
 pub mod folders;
+pub mod gather;
 pub mod highlights;
 mod lost;
 pub mod model;

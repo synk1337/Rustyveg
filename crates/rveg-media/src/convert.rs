@@ -22,7 +22,7 @@ pub const STOPPED: &str = n_("export canceled");
 pub const TOO_LONG: &str = n_("too long for this size: export a shorter part, or allow a larger file");
 
 /// Runs FFmpeg with what `args` adds, over `seconds` of film.
-fn run(seconds: f64, tell: Tell, args: impl FnOnce(&mut Command)) -> Result<(), String> {
+pub(crate) fn run(seconds: f64, tell: Tell, args: impl FnOnce(&mut Command)) -> Result<(), String> {
     let tools = tools().ok_or_else(|| tr(NO_FFMPEG))?;
     let mut cmd = command(&tools.ffmpeg);
     cmd.env("SVT_LOG", "1").args(["-y", "-v", "error", "-nostdin", "-nostats", "-stats_period", "0.1", "-progress", "pipe:1"]);

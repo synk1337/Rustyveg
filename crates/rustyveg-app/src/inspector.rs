@@ -1633,7 +1633,7 @@ fn media_ui(ui: &mut egui::Ui, st: &mut State, media: rveg_engine::Id) -> Change
     match &mut m.source {
         MediaSource::File { path } => {
             theme::section(ui, tr!("File"));
-            ui.label(theme::note(path.display().to_string()));
+            ui.label(theme::note(rt.resolve(path).display().to_string()));
             if let Some((w, h, r)) = rt.video_format(media) {
                 let still = rt.duration(media).is_none();
                 ui.label(if still { tr!("Image {width}×{height}", width = w, height = h) } else { tr!("Video {width}×{height} at {fps} fps", width = w, height = h, fps = crate::app::fps_label(r)) });

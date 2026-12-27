@@ -31,6 +31,7 @@ mod font_picker;
 mod fx_keys;
 mod fx_library;
 mod gallery;
+mod gather_ui;
 mod gpu;
 mod highlights_ui;
 mod icons;

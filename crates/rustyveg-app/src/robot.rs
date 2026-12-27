@@ -265,6 +265,8 @@ pub enum Wish {
     Empty,
     Open(PathBuf),
     StopExports,
+    /// The window that gathers the project, which has no key.
+    Gather,
     /// Its window as it is, to see what became of it.
     Picture(PathBuf),
     Close,
@@ -375,6 +377,17 @@ impl Robot {
             }
             note("exports stopped");
             return Some(Wish::StopExports);
+        }
+        if self.gestures % 100 == 50 {
+            // One of the projects gathered so far, now and then; no more of them than the disk can take.
+            let inside = |d: PathBuf| std::fs::read_dir(d).into_iter().flatten().flatten().map(|f| f.path());
+            let made: Vec<PathBuf> = inside(folder()?).filter(|d| d.is_dir()).filter_map(|d| inside(d).find(|f| f.extension().is_some_and(|x| x == "rveg"))).collect();
+            if !made.is_empty() && (made.len() > 20 || self.dice.once_in(3)) {
+                note("another project: one that was gathered");
+                return Some(Wish::Open(self.dice.pick(&made).clone()));
+            }
+            note("the project is to be gathered");
+            return Some(Wish::Gather);
         }
         let clips: usize = project.video_tracks.iter().map(|t| t.events.len()).sum();
         let poor = clips == 0 && self.dice.once_in(60);

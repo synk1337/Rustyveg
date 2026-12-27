@@ -469,6 +469,8 @@ pub fn replace_file(st: &mut State, media: Id, path: &Path) {
     let missing: Vec<Id> = st.doc.project.media.iter().filter(|m| m.id != media && st.rt.is_offline(m.id)).map(|m| m.id).collect();
     let name_of = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let mut found = 0;
+    let (project, base) = (st.doc.project.clone(), st.rt.base_dir.clone());
+    let written = |path: PathBuf| rveg_engine::gather::as_written(&project, base.as_deref(), path);
     let beside = (!missing.is_empty()).then(|| rveg_engine::exchange::files::Beside::of(path, &[]));
     st.doc.edit(n_("Replace media file"), |p| {
         for m in &mut p.media {
@@ -488,7 +490,7 @@ pub fn replace_file(st: &mut State, media: Id, path: &Path) {
             if m.name == name_of(old) {
                 m.name = name_of(&new);
             }
-            *old = new;
+            *old = written(new);
         }
     });
     st.status = if found > 0 { trn!("File replaced, and {n} other one found in the same folder", "File replaced, and {n} other ones found in the same folder", found) } else { tr!("File replaced: the clips keep their place").into() };

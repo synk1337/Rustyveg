@@ -23,6 +23,15 @@ pub fn pick_folder(dialog: FileDialog) -> Option<PathBuf> {
     if robot::is_on() { robot::folder() } else { dialog.pick_folder() }
 }
 
+/// Where a folder goes when nobody chose a place for it: beside `path`, else in the documents.
+pub fn folder_for(path: Option<&Path>) -> PathBuf {
+    if robot::is_on() {
+        return robot::folder().unwrap_or_else(std::env::temp_dir);
+    }
+    let documents = || std::env::var_os("USERPROFILE").map_or_else(std::env::temp_dir, |h| PathBuf::from(h).join("Documents"));
+    path.and_then(Path::parent).filter(|p| !p.as_os_str().is_empty()).map_or_else(documents, Path::to_owned)
+}
+
 /// Asks where to write a file, whose name usually ends in `extension`.
 pub fn save_file(dialog: FileDialog, extension: &str) -> Option<PathBuf> {
     if robot::is_on() { robot::new_file(extension) } else { dialog.save_file() }

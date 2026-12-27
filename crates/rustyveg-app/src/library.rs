@@ -365,7 +365,7 @@ impl Library {
     /// stayed the same for [`SETTLE`], every thumbnail is made again from them.
     fn follow(&mut self, st_rt: &Arc<Runtime>, project: &Project, near: Option<NearCut>, now: f64, ctx: &egui::Context) {
         let wanted = match (&near, self.on_cut) {
-            (Some(cut), true) => cut.fingerprint(project),
+            (Some(cut), true) => cut.fingerprint(project, st_rt),
             _ => 0,
         };
         if wanted != self.wanted.0 {
@@ -451,13 +451,14 @@ impl NearCut {
     }
 
     /// Changes when the pictures would: another cut, or an edit of one of its clips (never 0).
-    fn fingerprint(&self, project: &Project) -> u64 {
+    fn fingerprint(&self, project: &Project, rt: &Runtime) -> u64 {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         for e in [&self.outgoing, &self.incoming] {
             serde_json::to_string(e).unwrap_or_default().hash(&mut h);
             project.media.iter().find(|m| m.id == e.media).map(|m| format!("{:?}", m.source)).hash(&mut h);
         }
-        (self.at_a.0, self.at_b.0, project.settings.width, project.settings.height).hash(&mut h);
+        // Two projects may name two files the same way, each from its folder.
+        (self.at_a.0, self.at_b.0, project.settings.width, project.settings.height, &rt.base_dir).hash(&mut h);
         h.finish() | 1
     }
 }

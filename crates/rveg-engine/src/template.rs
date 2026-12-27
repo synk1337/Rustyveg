@@ -132,7 +132,8 @@ impl Made {
     }
 }
 
-fn grades(p: &mut Project) -> impl Iterator<Item = &mut Grade> {
+/// Every grade of a project, on all its timelines.
+pub(crate) fn grades(p: &mut Project) -> impl Iterator<Item = &mut Grade> {
     fn all<'a>(tracks: &'a mut [VideoTrack], output: &'a mut Option<Grade>) -> impl Iterator<Item = &'a mut Grade> {
         tracks.iter_mut().flat_map(|t| t.grade.iter_mut().chain(t.events.iter_mut().flat_map(|e| &mut e.grade))).chain(output)
     }
@@ -389,7 +390,7 @@ pub fn pour(p: &mut Project, montage: Project) {
 /// Adds `shift` to every number of a project, media, tracks, clips and crosses, where they are
 /// said and where they are referred to.
 fn renumber(v: &mut serde_json::Value, shift: u64) {
-    const NAMES: [&str; 8] = ["id", "media", "group", "next_id", "cross", "second", "track", "open_timeline"];
+    const NAMES: [&str; 11] = ["id", "media", "group", "next_id", "cross", "second", "track", "open_timeline", "folder", "camera", "playing"];
     match v {
         serde_json::Value::Object(all) => {
             for (name, v) in all {
@@ -397,6 +398,8 @@ fn renumber(v: &mut serde_json::Value, shift: u64) {
                     // The settings of an effect have names of their own.
                     _ if name == "params" => {}
                     Some(n) if NAMES.contains(&name.as_str()) => *v = (n + shift).into(),
+                    // The tracks of a folder that were muted before it was.
+                    None if name == "muted_before" => v.as_array_mut().into_iter().flatten().for_each(|v| *v = v.as_u64().map_or(0, |n| n + shift).into()),
                     _ => renumber(v, shift),
                 }
             }
@@ -450,6 +453,32 @@ mod tests {
 
     fn places(p: &Project) -> Vec<Slot> {
         slots::all(p, &Runtime::new(Default::default()))
+    }
+
+    #[test]
+    fn folders_and_cameras_are_still_theirs_once_poured() {
+        let mut m = Project::default();
+        let wide = m.add_media("Wide", MediaSource::File { path: "Z:/nowhere/wide.mp4".into() });
+        let track = m.new_id();
+        m.video_tracks.push(VideoTrack::new(track, "V"));
+        let sound = m.add_audio_track("A").id;
+        let other = m.add_audio_track("B").id;
+        m.audio_tracks[1].muted = true;
+        let folder = crate::folders::make(&mut m, &[sound, other], "Voices").unwrap();
+        crate::folders::toggle_mute(&mut m, folder);
+        let mut e = VideoEvent::new(m.new_id(), wide, Time::ZERO, s(1.0));
+        e.camera = Some(track);
+        m.video_tracks[0].add(e);
+
+        let mut p = Project::default();
+        p.next_id += 7;
+        let shift = p.next_id;
+        pour(&mut p, m.clone());
+        let later = |id: Id| Id(id.0 + shift);
+        assert_eq!(p.folders.iter().map(|f| (f.id, f.muted_before.clone())).collect::<Vec<_>>(), [(later(folder), m.folders[0].muted_before.iter().map(|id| later(*id)).collect())]);
+        assert!(!m.folders[0].muted_before.is_empty());
+        assert!(p.audio_tracks.iter().all(|t| t.folder == Some(later(folder))));
+        assert_eq!((p.video_tracks[0].id, p.video_tracks[0].events[0].camera), (later(track), Some(later(track))));
     }
 
     #[test]

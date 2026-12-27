@@ -507,6 +507,8 @@ struct FieldKey {
     clip: [i32; 4],
     /// An animated title's glyphs and poses ([`key_of`]); empty at rest.
     anim: Vec<f32>,
+    /// [`font::edition`].
+    fonts: u64,
 }
 
 type Fields = Mutex<Vec<(FieldKey, Arc<Field>)>>;
@@ -934,7 +936,7 @@ pub fn prepare(p: &Params, ctx: &FxContext, w: u32, h: u32) -> (Vec<f32>, Arc<Fi
     let clip = [-m, -m, w as i32 + m, h as i32 + m];
     let text = p.text("text").to_owned();
     let anim = moving.as_ref().map_or_else(Vec::new, |(l, poses)| key_of(l, poses));
-    let key = FieldKey { text, style, center: at.center, angle: at.angle, reach, clip, anim };
+    let key = FieldKey { text, style, center: at.center, angle: at.angle, reach, clip, anim, fonts: font::edition() };
     let f = cached_field(key, || match &moving {
         Some((l, poses)) => {
             let (segs, attrs) = posed_segments(l, poses, at.center, at.angle, Some(clip));

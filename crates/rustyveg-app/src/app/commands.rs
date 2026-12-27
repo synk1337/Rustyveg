@@ -289,6 +289,7 @@ impl App {
                     self.export_edit(to, ctx);
                 }
             }
+            Cmd::GatherProject => self.gather_project(ctx),
             Cmd::AutoSubtitles => {
                 // Several clips chosen: for them; a single one may be selected by chance.
                 let clips = if self.st.selection.len() > 1 { self.st.selection.clone() } else { Vec::new() };

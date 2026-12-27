@@ -183,7 +183,7 @@ impl Takes {
 }
 
 impl Take {
-    fn new(id: Id, media: Id) -> Take {
+    pub(crate) fn new(id: Id, media: Id) -> Take {
         Take { id, name: String::new(), media, camera: None, stream: 0, later: Time::ZERO, own: None }
     }
 }

@@ -736,6 +736,10 @@ msgstr "所有文件"
 msgid "All its tracks at once, from here on"
 msgstr "从此处起同时显示其所有轨道"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "All of them"
+msgstr "全部"
+
 #: crates/rustyveg-app/src/dock.rs
 msgid "All on the right"
 msgstr "全部在右侧"
@@ -1710,7 +1714,7 @@ msgstr "让其他所选片段的颜色接近此镜头（“颜色”面板的色
 msgid "Broadcast loudness"
 msgstr "广播响度"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/gather_ui.rs
 msgid "Browse…"
 msgstr "浏览…"
 
@@ -1838,7 +1842,7 @@ msgstr "可替换"
 msgid "Can't match: the clip's image is empty or transparent."
 msgstr "无法匹配：片段的图像为空或透明。"
 
-#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
+#: crates/rustyveg-app/src/app.rs crates/rustyveg-app/src/app/commands.rs crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/color_ui.rs crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rustyveg-app/src/vertical_ui.rs
 msgid "Cancel"
 msgstr "取消"
 
@@ -2418,7 +2422,7 @@ msgstr "时钟测试图"
 msgid "Clock wipe"
 msgstr "时钟擦除"
 
-#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/update.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/update.rs
 msgid "Close"
 msgstr "关闭"
 
@@ -5181,6 +5185,10 @@ msgstr "正在跟踪对象…（Esc 停止）"
 msgid "Font"
 msgstr "字体"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Fonts"
+msgstr "字体"
+
 #: crates/rveg-media/src/speech.rs
 msgid "For a modest computer: a few more mistakes"
 msgstr "适合配置一般的电脑：错误稍多"
@@ -5462,6 +5470,30 @@ msgstr "间隙颜色"
 msgid "Gate weave"
 msgstr "画面晃动"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Gather"
+msgstr "收集"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Gather the project in a folder"
+msgstr "将项目收集到一个文件夹"
+
+#: crates/rustyveg-app/src/keys.rs
+msgid "Gather the project in a folder: a copy with all its files, to keep or to take to another computer"
+msgstr "将项目收集到一个文件夹：包含所有文件的副本，用于保存或带到另一台电脑"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Gather the project in a folder…"
+msgstr "将项目收集到一个文件夹…"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Gathering the project"
+msgstr "正在收集项目"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Gathering the project: {percent}%"
+msgstr "正在收集项目：{percent}%"
+
 #: crates/rveg-video/src/fx.rs
 msgid "Gaussian blur"
 msgstr "高斯模糊"
@@ -5594,6 +5626,14 @@ msgstr "光晕大小"
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Go"
 msgstr "转到"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Go on"
+msgstr "继续"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Go on editing"
+msgstr "继续剪辑"
 
 #: crates/rustyveg-app/src/app/commands.rs
 msgid "Go to"
@@ -6363,6 +6403,10 @@ msgstr "半音数：{values}"
 msgid "In stops, on real light (before rendering)"
 msgstr "以挡为单位，作用于真实光线（渲染前）"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "In the folder"
+msgstr "文件夹中的内容"
+
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "In the order of the recording"
 msgstr "按录像顺序"
@@ -6771,6 +6815,10 @@ msgstr "只保留低频、高频或某个频段，或去掉一个频率。"
 msgid "Keeps the part of the picture inside a shape: the tracks beneath show around it"
 msgstr "只保留形状内的画面：周围显示下方的轨道"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Kept before and after what is shown, to adjust the cuts later"
+msgstr "在显示部分的前后各保留一段，便于以后调整剪切点"
+
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "Kept under the media, ready to be placed; then choose the next one"
 msgstr "保留在媒体下方，随时可放置；然后可选择下一个"
@@ -6915,6 +6963,10 @@ msgstr "LUT 位置"
 #: crates/rveg-video/src/color.rs
 msgid "LUT_3D_SIZE or LUT_1D_SIZE missing"
 msgstr "缺少 LUT_3D_SIZE 或 LUT_1D_SIZE"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "LUTs"
+msgstr "LUT"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Laid"
@@ -7389,6 +7441,10 @@ msgstr "标志闪光"
 msgid "Long for {size}: the picture will be small. A shorter part would look better."
 msgstr "对 {size} 来说偏长：画面会变小。截取更短的片段效果更好。"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Long videos"
+msgstr "长视频"
+
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Longer than"
 msgstr "长于"
@@ -7424,6 +7480,10 @@ msgstr "风格“{name}”：可在此调整其强度，或在图层堆栈中调
 #: crates/rveg-video/src/looks.rs
 msgid "Look: {name}"
 msgstr "风格：{name}"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Looking at its files…"
+msgstr "正在查看文件…"
 
 #: crates/rustyveg-app/src/update.rs
 msgid "Looking for a new version…"
@@ -7769,6 +7829,10 @@ msgstr "遮罩：保留部分显示为白色，便于检查边缘"
 msgid "Maximum reduction"
 msgstr "最大衰减"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Media"
+msgstr "媒体"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Media added to the timeline"
 msgstr "媒体已添加到时间线"
@@ -8001,6 +8065,10 @@ msgstr "左移五帧（修剪时：移动边缘）"
 msgid "Move five frames right (when trimming: the edge)"
 msgstr "右移五帧（修剪时：移动边缘）"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Move it wherever you want, or copy it on another computer: open the project that is in it, and everything is there."
+msgstr "可以把它移到任何地方，或复制到另一台电脑：打开其中的项目，一切都在。"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Move layer"
 msgstr "移动图层"
@@ -8209,7 +8277,7 @@ msgstr "我的五佳"
 msgid "My {place} {n}"
 msgstr "我的 {place} {n}"
 
-#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/templates_ui.rs
+#: crates/rustyveg-app/src/crosses.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/layers_ui.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Name"
 msgstr "名称"
 
@@ -8677,6 +8745,10 @@ msgstr "正常速度"
 msgid "Normal track height"
 msgstr "正常轨道高度"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Not enough room: {what}"
+msgstr "空间不足：{what}"
+
 #: crates/rustyveg-app/src/cameras_ui.rs
 msgid "Not filming at this moment"
 msgstr "此刻没有拍摄"
@@ -8712,6 +8784,10 @@ msgstr "未跟踪任何对象"
 #: crates/rustyveg-app/src/clip_sounds.rs
 msgid "Nothing is heard in it"
 msgstr "其中没有任何声音"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Nothing is left of what was copied"
+msgstr "已复制的内容不会留下"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "Nothing is lost, and half the size of a WAV"
@@ -8831,6 +8907,10 @@ msgstr "海浪"
 msgid "Octagon"
 msgstr "八边形"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Of an hour of recording, only the moments that the timelines show are copied, without encoding anything again. Every clip stays as it is; past what is kept, it can no longer be made longer."
+msgstr "一小时的录像也只复制时间线上显示的片段，不重新编码。每个剪辑保持不变；超出保留的范围后，就不能再加长。"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Of the lens"
 msgstr "来自镜头"
@@ -8838,6 +8918,11 @@ msgstr "来自镜头"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Of the light"
 msgstr "来自光源"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Of {n} long video, only what is shown was copied, with {s} s before and after."
+msgid_plural "Of {n} long videos, only what is shown was copied, with {s} s before and after."
+msgstr[0] "{n} 个长视频只复制了显示的部分，前后各保留 {s} 秒。"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Off the axis"
@@ -9112,6 +9197,14 @@ msgstr "仅阴影（低于低范围）"
 msgid "Only the take that was playing is left"
 msgstr "只剩下正在播放的版本"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Only those used"
+msgstr "仅使用的"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Only what is shown"
+msgstr "仅显示的部分"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "Only what they have in common"
 msgstr "仅保留重叠部分"
@@ -9203,6 +9296,10 @@ msgstr "展开文件夹"
 #: crates/rustyveg-app/src/cameras_ui.rs
 msgid "Open their timeline"
 msgstr "打开它们的时间线"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Open this copy"
+msgstr "打开此副本"
 
 #: crates/rustyveg-app/src/inspector.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Open this timeline"
@@ -9695,6 +9792,10 @@ msgstr "从预览中拾取"
 
 #: crates/rveg-video/src/flare.rs
 msgid "Picture"
+msgstr "图片"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Pictures"
 msgstr "图片"
 
 #: crates/rveg-engine/src/exchange/report.rs
@@ -10244,6 +10345,10 @@ msgstr "放入文件夹"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Put it here: the cuts, speed and effects stay"
 msgstr "放在这里：剪切、速度和效果保留"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Put it in"
+msgstr "放在"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "Put it near a lamp, a headlight, the sun: it settles on it and follows it, as long as it stays in the zone (the circle, on the picture)"
@@ -10949,6 +11054,10 @@ msgstr "去除误选的孤立杂点"
 #: crates/rveg-audio/src/presets.rs
 msgid "Removes the 50 or 60 Hz mains hum and its harmonics."
 msgstr "去除 50 或 60 Hz 电源嗡声及其谐波。"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Removing what was copied…"
+msgstr "正在删除已复制的内容…"
 
 #: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs crates/rustyveg-app/src/timeline/tracks.rs crates/rustyveg-app/src/timelines_ui.rs
 msgid "Rename"
@@ -12075,7 +12184,7 @@ msgstr "显示包络线"
 msgid "Show in Explorer"
 msgstr "在资源管理器中显示"
 
-#: crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs
+#: crates/rustyveg-app/src/exchange_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/media_ui.rs crates/rustyveg-app/src/templates_ui.rs
 msgid "Show in File Explorer"
 msgstr "在文件资源管理器中显示"
 
@@ -12608,7 +12717,7 @@ msgstr "仅声音"
 msgid "Sound {n}"
 msgstr "声音 {n}"
 
-#: crates/rustyveg-app/src/clip_sounds.rs
+#: crates/rustyveg-app/src/clip_sounds.rs crates/rustyveg-app/src/gather_ui.rs
 msgid "Sounds"
 msgstr "声音"
 
@@ -13028,6 +13137,10 @@ msgstr "停止导出？"
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "Stop following"
 msgstr "停止跟随"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Stop gathering the project?"
+msgstr "停止收集项目？"
 
 #: crates/rustyveg-app/src/audio_library.rs
 msgid "Stop listening"
@@ -13549,6 +13662,10 @@ msgstr "此时间线中的剪辑会取代代表它的剪辑"
 msgid "The color goes from the first one, in the middle, to this one"
 msgstr "颜色从中间的第一种过渡到这一种"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "The copy goes on; the bar at the bottom says how far it is"
+msgstr "复制会继续；底部的栏会显示进度"
+
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The corrected image"
 msgstr "校正后的图像"
@@ -13620,6 +13737,10 @@ msgstr "光晕采用画面中光的颜色"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "The flares to choose from"
 msgstr "可供选择的光晕"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "The fonts of the titles, so that they look the same on another computer. A font may have a license: give it only to those who can have it."
+msgstr "标题的字体，让它们在另一台电脑上看起来一样。字体可能有许可限制：只提供给有权使用的人。"
 
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "The frame also zooms: the subject stays as large when it moves closer or farther away"
@@ -13777,7 +13898,7 @@ msgstr "蒙版本身，以黑白显示：白色 = 已校正"
 msgid "The media of the copied events are not in this project"
 msgstr "所复制事件的媒体不在此项目中"
 
-#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/text_ui.rs
+#: crates/rustyveg-app/src/captions_ui.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/text_ui.rs
 msgid "The media of the project are still being opened."
 msgstr "项目的媒体仍在打开。"
 
@@ -13929,6 +14050,15 @@ msgstr "预览尚无画面。"
 msgid "The processor encodes: slower, and a little better in what moves the most."
 msgstr "由处理器编码：较慢，但剧烈运动的画面略好一些。"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "The project and everything it needs are copied in one folder: to keep it, or to go on with it on another computer. This project does not change."
+msgstr "项目及其所需的一切都会复制到一个文件夹：用于保存，或在另一台电脑上继续。此项目不会改变。"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "The project and its {n} file are in this folder ({size}):"
+msgid_plural "The project and its {n} files are in this folder ({size}):"
+msgstr[0] "项目及其 {n} 个文件在此文件夹中（{size}）："
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "The project has no other video or photo"
 msgstr "项目中没有其他视频或照片"
@@ -13937,9 +14067,21 @@ msgstr "项目中没有其他视频或照片"
 msgid "The project has no recording with sound"
 msgstr "项目中没有带声音的录像"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "The project is gathered"
+msgstr "项目已收集"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "The project is not gathered"
+msgstr "项目未能收集"
+
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The project is now {width} × {height}"
 msgstr "项目现在为 {width} × {height}"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "The project is still being copied in its folder: closing Rustyveg gives it up."
+msgstr "项目仍在复制到它的文件夹：关闭 Rustyveg 将放弃复制。"
 
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "The project is {length} shorter"
@@ -14250,6 +14392,10 @@ msgstr "然后在预览中单击要吸取的颜色；此时预览显示进入此
 msgid "Then click the object in the preview: it is followed by itself. Titles, pictures and effects can be attached to it"
 msgstr "然后在预览中单击对象：会自动跟踪。标题、图片和效果都可附着其上"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "There is already a folder of that name: this one will be “{name}”."
+msgstr "已有同名文件夹：这个将命名为“{name}”。"
+
 #: crates/rustyveg-app/src/timeline/tracks.rs
 msgid "There is no folder of tracks yet: right-click the header of a track"
 msgstr "还没有轨道文件夹：请右键单击轨道头"
@@ -14401,6 +14547,10 @@ msgstr "此视频没有链接的音频：请在音频轨道上设置声像（选
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "Those that are checked, one after another, after the last clip"
 msgstr "将勾选的依次放在最后一个剪辑之后"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Those that no timeline uses, too: to go on editing"
+msgstr "也包括没有时间线使用的媒体：便于继续剪辑"
 
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "Those the timeline does not use yet, in their order"
@@ -14577,6 +14727,10 @@ msgstr "到黑场"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "To black with a transition: drag one here from the “Transitions” panel"
 msgstr "带转场到黑场结束：从“转场”面板拖一个到此处"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "To go on with the copy: the project that is open closes"
+msgstr "用副本继续：当前打开的项目会关闭"
 
 #: crates/rustyveg-app/src/spots_ui.rs crates/rustyveg-app/src/timeline.rs
 msgid "To look at all of it, or take another piece of it"
@@ -15039,7 +15193,7 @@ msgstr "无法读取图像：{error}"
 msgid "Unroll"
 msgstr "展开"
 
-#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/export_ui.rs crates/rveg-engine/src/document.rs
+#: crates/rustyveg-app/src/autosave.rs crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/gather_ui.rs crates/rveg-engine/src/document.rs
 msgid "Untitled"
 msgstr "未命名"
 
@@ -15282,6 +15436,10 @@ msgstr "视频 {n}"
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Video {width}×{height} at {fps} fps"
 msgstr "视频 {width}×{height}，{fps} fps"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Videos"
+msgstr "视频"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Videos, images, sounds ({key}); you can also drop files and folders on the window"
@@ -15531,6 +15689,10 @@ msgstr "项目中所说的内容写在这里，可以像文字一样编辑。请
 msgid "What it takes of the motion of the object"
 msgstr "取用对象运动的哪些部分"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "What no timeline uses is left out of the copy: to keep a project that is finished"
+msgstr "没有时间线使用的内容不会复制：用于保存已完成的项目"
+
 #: crates/rustyveg-app/src/pancrop_ui.rs
 msgid "What shows around the picture, where it does not fill the frame"
 msgstr "画面未填满时四周显示的内容"
@@ -15620,6 +15782,10 @@ msgstr "在轴线上的位置：0 % 为光源处，100 % 为镜头中心，200 %
 msgid "Where the flare is"
 msgstr "光晕的位置"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Where to put the folder of the project"
+msgstr "项目文件夹放在哪里"
+
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "Which editor do you know?"
 msgstr "您熟悉哪款剪辑软件？"
@@ -15668,6 +15834,10 @@ msgstr "白平衡：色温 {temperature}，色调 {tint}"
 msgid "White outline"
 msgstr "白色描边"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Whole"
+msgstr "完整"
+
 #: crates/rustyveg-app/src/vertical_ui.rs crates/rveg-video/src/transform.rs
 msgid "Whole picture"
 msgstr "完整画面"
@@ -15679,6 +15849,10 @@ msgstr "整个项目"
 #: crates/rustyveg-app/src/timeline.rs
 msgid "Whole tracks"
 msgstr "整条轨道"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "Whole, they weigh {size}"
+msgstr "完整大小为 {size}"
 
 #: crates/rveg-audio/src/sounds.rs
 msgid "Whoosh"
@@ -15984,6 +16158,10 @@ msgstr "无法打开 {file}：{error}"
 msgid "can't save {file}: {error}"
 msgstr "无法保存 {file}：{error}"
 
+#: crates/rveg-engine/src/gather.rs
+msgid "cannot write in {folder}: {error}"
+msgstr "无法写入 {folder}：{error}"
+
 #: crates/rustyveg-app/src/timeline.rs
 msgid "center"
 msgstr "居中"
@@ -16172,6 +16350,10 @@ msgstr "反转 Alpha"
 msgid "inverted brightness"
 msgstr "反转亮度"
 
+#: crates/rveg-media/src/copies.rs
+msgid "it changed while it was being copied"
+msgstr "复制时文件发生了变化"
+
 #: crates/rustyveg-app/src/exchange_ui.rs
 msgid "it could not be read"
 msgstr "无法读取"
@@ -16191,6 +16373,10 @@ msgstr "它不是光晕文件"
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "it stops before the last clip"
 msgstr "它在最后一个剪辑之前结束"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "its files could not be looked at"
+msgstr "无法查看它的文件"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "its handle, at the bottom of the overlap: drag = move it, its ends = longer or shorter, Delete = a cut again, Ctrl+C / Ctrl+V = the same on other cuts"
@@ -16385,7 +16571,7 @@ msgstr "读取安装程序：{error}"
 msgid "right-click: change"
 msgstr "右键单击：切换"
 
-#: crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/generator.rs
+#: crates/rustyveg-app/src/gather_ui.rs crates/rustyveg-app/src/pancrop_ui.rs crates/rustyveg-app/src/text_ui.rs crates/rveg-audio/src/sounds.rs crates/rveg-audio/src/source.rs crates/rveg-video/src/generator.rs
 msgid "s"
 msgstr "秒"
 
@@ -16425,6 +16611,10 @@ msgstr "源查看器：{in} 和 {out} 选取范围，{keep} 保留该选段，{p
 msgid "st"
 msgstr "半音"
 
+#: crates/rveg-engine/src/gather.rs
+msgid "stopped: nothing was kept"
+msgstr "已停止：没有保留任何内容"
+
 #: crates/rveg-engine/src/template.rs
 msgid "template made by a newer version of Rustyveg"
 msgstr "模板由更新版本的 Rustyveg 制作"
@@ -16453,6 +16643,14 @@ msgstr "片段“{name}”"
 msgid "the clock of {n} recording set right"
 msgid_plural "the clocks of {n} recordings set right"
 msgstr[0] "已校正 {n} 个录像的时钟"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "the copy stopped by itself"
+msgstr "复制自行停止了"
+
+#: crates/rveg-engine/src/gather.rs
+msgid "the disk is full: nothing was kept"
+msgstr "磁盘已满：没有保留任何内容"
 
 #: crates/rveg-engine/src/export.rs crates/rveg-media/src/convert.rs
 msgid "the file could not be written ({error})"
@@ -16713,6 +16911,10 @@ msgstr[0] "{done} / {total} 帧"
 #: crates/rustyveg-app/src/listening.rs
 msgid "{done} of {size} MB"
 msgstr "{done} / {size} MB"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "{done} of {total}"
+msgstr "{done} / {total}"
 
 #: crates/rustyveg-app/src/exchange_ui.rs
 msgid "{done} of {total} files"
@@ -17056,6 +17258,11 @@ msgid "{n} export is not finished: closing Rustyveg gives it up."
 msgid_plural "{n} exports are not finished: closing Rustyveg gives them up."
 msgstr[0] "{n} 个导出尚未完成：关闭 Rustyveg 将放弃它们。"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "{n} file is not found on this computer, so it will not be in the folder: {names}"
+msgid_plural "{n} files are not found on this computer, so they will not be in the folder: {names}"
+msgstr[0] "在这台电脑上找不到 {n} 个文件，因此它们不会在文件夹中：{names}"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} file not found"
 msgid_plural "{n} files not found"
@@ -17071,10 +17278,20 @@ msgid "{n} file was not found: look at its clips in the other program."
 msgid_plural "{n} files were not found: look at their clips in the other program."
 msgstr[0] "{n} 个文件未找到：请在其他软件中检查其剪辑。"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "{n} file, {size}"
+msgid_plural "{n} files, {size}"
+msgstr[0] "{n} 个文件，{size}"
+
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "{n} flare or element added from “{name}”"
 msgid_plural "{n} flares and elements added from “{name}”"
 msgstr[0] "已从“{name}”添加 {n} 个光晕和元素"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "{n} font is not installed on this computer: {names}"
+msgid_plural "{n} fonts are not installed on this computer: {names}"
+msgstr[0] "这台电脑上未安装 {n} 种字体：{names}"
 
 #: crates/rustyveg-app/src/stabilize_ui.rs
 msgid "{n} frame analyzed."
@@ -17136,6 +17353,11 @@ msgid "{n} kill"
 msgid_plural "{n} kills"
 msgstr[0] "{n} 次击杀"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "{n} long video was copied whole, because a part of it would not have been exactly the same: {names}"
+msgid_plural "{n} long videos were copied whole, because a part of them would not have been exactly the same: {names}"
+msgstr[0] "{n} 个长视频已完整复制，因为只取一部分无法完全一致：{names}"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} media"
 msgid_plural "{n} media"
@@ -17185,6 +17407,11 @@ msgid "{n} other clip plays this sound: it changes too."
 msgid_plural "{n} other clips play this sound: they change too."
 msgstr[0] "另有 {n} 个片段使用此声音：也会随之改变。"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "{n} other file could not be copied."
+msgid_plural "{n} other files could not be copied."
+msgstr[0] "另有 {n} 个文件无法复制。"
+
 #: crates/rustyveg-app/src/highlights_ui.rs
 msgid "{n} part kept under its media, in Project media"
 msgid_plural "{n} parts kept under their media, in Project media"
@@ -17218,6 +17445,11 @@ msgstr[0] "所有录像（{n}）"
 #: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/highlights_ui.rs crates/rustyveg-app/src/sound_library.rs crates/rustyveg-app/src/text_ui.rs
 msgid "{n} s"
 msgstr "{n} 秒"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "{n} shortened"
+msgid_plural "{n} shortened"
+msgstr[0] "{n} 个已缩短"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "{n} shot found in “{name}”"
@@ -17371,11 +17603,19 @@ msgstr "{rate} Hz，24 位：无损"
 msgid "{rate} Hz, {kbps} kb/s"
 msgstr "{rate} Hz，{kbps} kb/s"
 
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "{size} GB"
+msgstr "{size} GB"
+
 #: crates/rustyveg-app/src/app.rs
 msgid "{size} GB for now: the rest is left to the other programs"
 msgstr "目前为 {size} GB：其余部分留给其他程序"
 
-#: crates/rustyveg-app/src/export_ui.rs
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "{size} KB"
+msgstr "{size} KB"
+
+#: crates/rustyveg-app/src/export_ui.rs crates/rustyveg-app/src/gather_ui.rs
 msgid "{size} MB"
 msgstr "{size} MB"
 
@@ -17386,6 +17626,14 @@ msgstr "{size} MB，用时 {seconds} 秒 → {file}"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{size} in {secs} s"
 msgstr "{size}，用时 {secs} 秒"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "{size} to copy"
+msgstr "要复制 {size}"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "{size} to copy, {free} free on this disk"
+msgstr "要复制 {size}，此磁盘剩余 {free}"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{start} → {end}"
@@ -17423,7 +17671,7 @@ msgstr "右 {value}%"
 msgid "{volume} dB   pan {pan}"
 msgstr "{volume} dB   声像 {pan}"
 
-#: crates/rustyveg-app/src/export_queue.rs
+#: crates/rustyveg-app/src/export_queue.rs crates/rustyveg-app/src/gather_ui.rs
 msgid "{what} — about {time} left"
 msgstr "{what} — 剩余约 {time}"
 
@@ -17545,6 +17793,10 @@ msgstr "“{name}”不能放在这里：时间线嵌套层数会过多"
 #: crates/rustyveg-app/src/flare_ui.rs crates/rustyveg-app/src/inspector.rs
 msgid "“{name}” copied: Paste adds it to another chain"
 msgstr "已复制“{name}”：粘贴可将其添加到另一条链"
+
+#: crates/rustyveg-app/src/gather_ui.rs
+msgid "“{name}” could not be copied: {error}"
+msgstr "无法复制“{name}”：{error}"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "“{name}” could not be read: {error}"

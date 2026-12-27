@@ -56,7 +56,7 @@ impl Job {
 }
 
 /// "42 s", "3 min 05 s".
-fn duration(seconds: f64) -> String {
+pub fn duration(seconds: f64) -> String {
     let s = seconds.max(0.0).round() as u64;
     if s < 60 { tr!("{n} s", n = s) } else { tr!("{m} min {s} s", m = s / 60, s = format!("{:02}", s % 60)) }
 }

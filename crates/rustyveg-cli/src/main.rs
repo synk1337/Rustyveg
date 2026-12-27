@@ -193,7 +193,7 @@ fn load(project_path: Option<&Path>) -> Result<(Project, Runtime, document::View
 
 fn open(project_path: Option<&Path>, project: &Project) -> Runtime {
     let mut rt = Runtime::new(std::sync::Arc::new(rveg_engine::Registry::builtin()));
-    rt.base_dir = project_path.and_then(Path::parent).map(Path::to_path_buf);
+    rt.settle_in(project_path.and_then(Path::parent).map(Path::to_path_buf));
     rt.sync(project);
     for m in &project.media {
         if let Some(e) = rt.error(m.id) {

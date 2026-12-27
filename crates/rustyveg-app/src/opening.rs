@@ -85,6 +85,23 @@ impl State {
         }
     }
 
+    /// The project was saved at `path`: the files it names from its folder are there from now on.
+    pub(crate) fn settle_in(&mut self, path: &std::path::Path) {
+        let folder = path.parent().map(std::path::Path::to_path_buf);
+        if self.rt.base_dir != folder {
+            let mut rt = (*self.rt).clone();
+            rt.settle_in(folder);
+            self.rt = Arc::new(rt);
+            self.rt_revision = !self.doc.revision();
+            self.sync_runtime();
+        }
+    }
+
+    /// How the project writes the file `path` ([`rveg_engine::gather::as_written`]).
+    pub(crate) fn as_written(&self, path: std::path::PathBuf) -> std::path::PathBuf {
+        rveg_engine::gather::as_written(&self.doc.project, self.rt.base_dir.as_deref(), path)
+    }
+
     /// The same, files included: when what follows needs them.
     pub(crate) fn sync_runtime_now(&mut self) {
         if self.rt_revision == self.doc.revision() {

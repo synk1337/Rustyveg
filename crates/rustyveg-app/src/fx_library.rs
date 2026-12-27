@@ -337,7 +337,7 @@ impl FxLibrary {
     fn follow(&mut self, st_rt: &Arc<Runtime>, project: &Project, clip: Option<(VideoEvent, Time)>, now: f64) {
         let s = &project.settings;
         let wanted = match (&clip, self.on_clip) {
-            (Some((e, at)), true) => fingerprint(project, e, *at),
+            (Some((e, at)), true) => fingerprint(project, st_rt, e, *at),
             _ => {
                 let mut h = std::collections::hash_map::DefaultHasher::new();
                 (s.width, s.height, s.frame_rate.num, s.frame_rate.den).hash(&mut h);
@@ -376,11 +376,12 @@ impl FxLibrary {
 
 /// Changes when the picture would: another clip or instant, or an edit of the clip (always odd,
 /// the sample's fingerprints are even).
-fn fingerprint(project: &Project, e: &VideoEvent, at: Time) -> u64 {
+fn fingerprint(project: &Project, rt: &Runtime, e: &VideoEvent, at: Time) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     serde_json::to_string(e).unwrap_or_default().hash(&mut h);
     project.media.iter().find(|m| m.id == e.media).map(|m| format!("{:?}", m.source)).hash(&mut h);
-    (at.0, project.settings.width, project.settings.height).hash(&mut h);
+    // Two projects may name two files the same way, each from its folder.
+    (at.0, project.settings.width, project.settings.height, &rt.base_dir).hash(&mut h);
     h.finish() | 1
 }
 

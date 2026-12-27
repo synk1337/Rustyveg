@@ -269,7 +269,7 @@ impl Exchange {
 }
 
 /// Things to know, one under the other.
-fn points(ui: &mut egui::Ui, lines: &[String]) {
+pub fn points(ui: &mut egui::Ui, lines: &[String]) {
     let most = (ui.ctx().viewport_rect().height() * 0.5).max(120.0);
     egui::ScrollArea::vertical().max_height(most).show(ui, |ui| {
         for line in lines {

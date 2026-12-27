@@ -124,7 +124,7 @@ impl Printer<'_> {
         let fx = self.chain(video_output_fx);
         // The effects of the output know where the project ends.
         let end = if fx == 0 { 0 } else { self.project.duration().0 as u64 };
-        [quality, self.grade(video_output_grade.as_ref()), fx, end].into_iter().fold(settings, mix)
+        [quality, self.grade(video_output_grade.as_ref()), fx, end, rveg_video::font::edition()].into_iter().fold(settings, mix)
     }
 
     /// Print of a track: what applies to all its clips. `matte`: it is that of another one.

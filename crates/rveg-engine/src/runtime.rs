@@ -446,6 +446,15 @@ impl Runtime {
         entry
     }
 
+    /// The project is saved in the folder `dir`: its relative paths start there, and the fonts that
+    /// came with it are there.
+    pub fn settle_in(&mut self, dir: Option<PathBuf>) {
+        if let Some(dir) = &dir {
+            rveg_video::font::come_with(dir);
+        }
+        self.base_dir = dir;
+    }
+
         /// Path of a project file (relative to the `.rveg` folder).
     pub fn resolve(&self, path: &Path) -> PathBuf {
         match &self.base_dir {

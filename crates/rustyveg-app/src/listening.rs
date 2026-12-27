@@ -2,7 +2,7 @@
 //! the background, and what was heard. The automatic subtitles ([`crate::captions_ui`]) and the
 //! transcript ([`crate::text_ui`]) both ask for it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -154,6 +154,15 @@ fn length(rt: &Runtime) -> impl Fn(Id, usize) -> Option<Time> + '_ {
     |media, stream| Some(rt.sound(media, stream)?.duration().unwrap_or(Time::from_seconds(3600.0)))
 }
 
+/// Where the file `path` of the project saved at `project` is: two projects may give the same name to
+/// two files, each in its own folder.
+fn place(project: Option<&Path>, path: &Path) -> PathBuf {
+    match project.and_then(Path::parent) {
+        Some(folder) if path.is_relative() => folder.join(path),
+        _ => path.to_owned(),
+    }
+}
+
 impl Listener {
     /// The settings kept from the last time.
     pub fn load(&mut self) {
@@ -281,10 +290,13 @@ impl Listener {
         for (u, s) in parts.iter().zip(found) {
             let t = Transcript { stream: u.stream, language: s.language, model: model.to_owned(), from: u.from, to: u.to, words: s.words, sounds: s.sounds, edition: EDITION };
             match doc.project.media_item(u.media).map(|m| &m.source) {
-                Some(MediaSource::File { path }) => match self.heard.iter_mut().find(|h| h.0 == *path) {
-                    Some((_, all)) => speech::add(all, t),
-                    None => self.heard.push((path.clone(), vec![t])),
-                },
+                Some(MediaSource::File { path }) => {
+                    let path = place(doc.path.as_deref(), path);
+                    match self.heard.iter_mut().find(|h| h.0 == path) {
+                        Some((_, all)) => speech::add(all, t),
+                        None => self.heard.push((path, vec![t])),
+                    }
+                }
                 Some(_) => doc.note(|p| speech::learn(p, u.media, t.clone())),
                 None => {}
             }
@@ -298,8 +310,12 @@ impl Listener {
         if self.heard.is_empty() || self.informed == doc.revision() {
             return;
         }
+        let project = doc.path.clone();
         let of = |m: &MediaItem| match &m.source {
-            MediaSource::File { path } => self.heard.iter().find(|h| h.0 == *path).map(|h| &h.1),
+            MediaSource::File { path } => {
+                let path = place(project.as_deref(), path);
+                self.heard.iter().find(|h| h.0 == path).map(|h| &h.1)
+            }
             _ => None,
         };
         let missing: Vec<(Id, &Transcript)> = doc.project.media.iter().flat_map(|m| of(m).into_iter().flatten().filter(|t| !speech::holds(&m.transcripts, t)).map(|t| (m.id, t))).collect();
@@ -372,6 +388,15 @@ mod tests {
     fn said(text: &str) -> Vec<Spoken> {
         let words = vec![Word { start: s(1.0), end: s(1.5), text: text.into(), glued: false }];
         vec![Spoken { language: "fr".into(), words, sounds: vec![Sound { start: s(2.0), end: s(2.3), hesitation: true }] }]
+    }
+
+    #[test]
+    fn two_projects_may_name_two_files_the_same_way() {
+        let at = |project: &str, file: &str| place(Some(Path::new(project)), Path::new(file));
+        assert_ne!(at("C:/one/p.rveg", "Media/voice.wav"), at("C:/two/p.rveg", "Media/voice.wav"));
+        assert_eq!(at("C:/one/p.rveg", "Media/voice.wav"), Path::new("C:/one").join("Media/voice.wav"));
+        assert_eq!(at("C:/one/p.rveg", "D:/voice.wav"), at("C:/two/p.rveg", "D:/voice.wav"));
+        assert_eq!(place(None, Path::new("voice.wav")), Path::new("voice.wav"));
     }
 
     #[test]

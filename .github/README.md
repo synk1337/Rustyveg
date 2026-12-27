@@ -137,6 +137,9 @@ behind what hides them, and use your own pictures.
 - **Takes** *(next version)*: keep several versions of a shot in one clip and compare them in place, with one key.
 - **Big projects stay tidy** *(next version)*: put tracks in folders that open, close and mute together, and find
   any clip, title, effect, marker or spoken word with <kbd>Ctrl</kbd>+<kbd>F</kbd>.
+- **A project you can take with you** *(next version)*: gather it in one folder with its videos, sounds, pictures, LUTs
+  and fonts, to archive it or open it on another computer. Long recordings can be cut down to what the edit shows,
+  with nothing encoded again.
 - **From and to other editors** *(next version)*: open an XML or EDL edit made in VEGAS Pro, Premiere Pro, DaVinci
   Resolve or Final Cut Pro, or export yours to finish it there. Tracks, cuts, speeds and fades come along, and what
   does not is listed.
@@ -248,7 +251,7 @@ The order can change with what you report. A crash always comes before a new fea
   be changed (in the next version)
 - [x] Takes: several versions of a shot in one clip (in the next version)
 - [x] Track folders, and a search over everything on the timelines (in the next version)
-- [ ] A project gathered in one folder, to archive it or move it to another computer
+- [x] A project gathered in one folder, to archive it or move it to another computer (in the next version)
 
 #### 0.11 · AI on your own computer
 - [ ] Cut out a person or an object with one click
