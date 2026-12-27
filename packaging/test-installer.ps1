@@ -13,7 +13,7 @@ if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
 Write-Host "Installing $($setup.Name) into $dir"
 $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/CURRENTUSER", "/DIR=`"$dir`"", "/TASKS=`"`"", "/LANCER=0" -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "the installer failed (code $($p.ExitCode))" }
-foreach ($f in @("rustyveg.exe", "rustyveg-render.exe", "unins000.exe", "THIRD-PARTY-LICENSES.txt", "LICENSE-MIT", "LICENSE-APACHE")) {
+foreach ($f in @("rustyveg.exe", "rustyveg-render.exe", "unins000.exe", "THIRD-PARTY-LICENSES.txt", "LICENSE-MIT", "LICENSE-APACHE", "ai-engine\onnxruntime.dll", "ai-engine\DirectML.dll", "ai-engine\msvcp140.dll", "ai-engine\README.txt")) {
     if (-not (Test-Path (Join-Path $dir $f))) { throw "$f is missing after installation" }
 }
 $log = Join-Path $dir "version.txt"
@@ -22,6 +22,10 @@ $shown = (Get-Content $log -Raw).Trim()
 Remove-Item $log
 if ($shown -ne "Rustyveg $version") { throw "unexpected installed version: '$shown' instead of 'Rustyveg $version'" }
 Write-Host "Installed: $shown"
+$p = Start-Process (Join-Path $dir "rustyveg.exe") -ArgumentList "--try-ai" -Wait -NoNewWindow -PassThru -RedirectStandardOutput $log
+Get-Content $log
+Remove-Item $log
+if ($p.ExitCode -ne 0) { throw "the AI engine does not work once installed" }
 
 Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
 # The uninstaller restarts itself from the temporary folder: wait until it is done.

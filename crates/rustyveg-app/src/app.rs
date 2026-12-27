@@ -145,6 +145,7 @@ pub struct State {
     pub upright: Option<Vec<Id>>,
     /// Listening to the voices of the project, and its transcript.
     pub speech: crate::listening::Listener,
+    pub ai: crate::ai_ui::Ai,
     /// The edit of another program the project was made of: it is saved beside it.
     pub from_edit: Option<PathBuf>,
     pub text: crate::text_ui::TextPanel,
@@ -292,6 +293,7 @@ impl State {
             caption: None,
             upright: None,
             speech: Default::default(),
+            ai: Default::default(),
             from_edit: None,
             text: Default::default(),
             highlights: Default::default(),
@@ -1459,6 +1461,7 @@ impl App {
         let (speech, text) = (std::mem::take(&mut self.st.speech), std::mem::take(&mut self.st.text).elsewhere());
         let library = std::mem::take(&mut self.st.library);
         let media = std::mem::take(&mut self.st.media).renewed();
+        let ai = std::mem::take(&mut self.st.ai);
         let highlights = std::mem::take(&mut self.st.highlights).elsewhere();
         let templates = std::mem::take(&mut self.st.templates).elsewhere();
         let fx_library = std::mem::take(&mut self.st.fx_library);
@@ -1474,6 +1477,7 @@ impl App {
         let window = self.st.window.take();
         self.st = State::open(doc, window);
         self.st.library = library;
+        self.st.ai = ai;
         self.st.highlights = highlights;
         self.st.templates = templates;
         self.st.media = media;
@@ -2162,8 +2166,9 @@ impl App {
                     run = Some(Cmd::ClearRamPreview);
                     ui.close();
                 }
-                ui.menu_button(tr!("RAM preview memory"), |ui| self.ram_memory_menu(ui));
-                ui.menu_button(tr!("Proxies"), |ui| self.st.proxies.menu(ui, &mut self.updater));
+                theme::settings_menu(ui, tr!("RAM preview memory"), |ui| self.ram_memory_menu(ui));
+                theme::settings_menu(ui, tr!("Proxies"), |ui| self.st.proxies.menu(ui, &mut self.updater));
+                theme::settings_menu(ui, tr!("AI engine"), |ui| self.st.ai.menu(ui));
                 let mut compare = self.st.compare.is_some() && self.st.compare_ref.is_none();
                 if ui.checkbox(&mut compare, tr!("Compare before / after")).changed() {
                     self.st.compare_ref = None;
@@ -3030,6 +3035,7 @@ impl eframe::App for App {
         self.dock.save_if_changed(&ctx, idle);
 
         self.st.speech.poll(&mut self.st.doc, &ctx);
+        self.st.ai.poll(&ctx, self.playback.is_playing());
         crate::text_ui::poll(&mut self.st);
         if let Some(track) = self.captions.poll(&mut self.st) {
             self.timeline.reveal_track(&self.st.doc.project, Kind::Video, track);
@@ -3447,7 +3453,7 @@ impl App {
             c.frames = 0;
         }
         // A tracking in progress: wait for its end, then for the preview of its last frame.
-        if self.st.crosses.busy() || self.st.speech.busy() || self.st.highlights.busy() || self.st.aligning.busy() || crate::templates_ui::busy(&self.st) {
+        if self.st.crosses.busy() || self.st.speech.busy() || self.st.ai.busy() || self.st.highlights.busy() || self.st.aligning.busy() || crate::templates_ui::busy(&self.st) {
             c.frames = 0;
             return;
         }

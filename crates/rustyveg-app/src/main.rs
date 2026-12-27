@@ -7,6 +7,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai_ui;
 mod align_ui;
 mod app;
 mod audio_library;
@@ -91,9 +92,14 @@ mod windows;
 use eframe::egui;
 
 fn main() -> eframe::Result {
+    // Started by another editor to run its AI models: nothing else.
+    rveg_ai::serve_if_asked();
     if std::env::args().nth(1).as_deref() == Some("--version") {
         println!("Rustyveg {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
+    }
+    if std::env::args().nth(1).as_deref() == Some("--try-ai") {
+        std::process::exit(ai_ui::try_from_command_line());
     }
     robot::prepare();
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();

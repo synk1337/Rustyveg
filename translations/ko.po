@@ -401,6 +401,10 @@ msgstr "렌즈 중심 쪽에 가는 광선으로 이루어진 넓은 호"
 msgid "ACCESS GRANTED"
 msgstr "접근 허가"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "AI engine"
+msgstr "AI 엔진"
+
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift."
 msgstr "AZERTY 키보드: 키는 키보드상의 위치로 인식됩니다. [ = ^, ] = $, \\ = *, ` = ², 숫자는 Shift 없이."
@@ -5569,6 +5573,10 @@ msgstr[0] "타임라인의 클립 {n}개에 적용"
 msgid "Give your flares to someone, or take theirs"
 msgstr "내 플레어를 다른 사람에게 주거나 받기"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Gives it a small sum whose answer is known"
+msgstr "답을 알고 있는 작은 계산을 시켜 봅니다"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Gives this clip a sound of its own"
 msgstr "이 클립에 전용 소리를 부여합니다"
@@ -6557,6 +6565,10 @@ msgstr "색 분리: 색조, 채도, 휘도"
 msgid "It becomes a clip of the timeline that is open; or drag its tab onto the tracks"
 msgstr "열려 있는 타임라인의 클립이 됩니다. 탭을 트랙으로 끌어도 됩니다"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It does not work here: {error}"
+msgstr "여기서는 작동하지 않습니다: {error}"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "다른 클립의 대상과 함께 움직입니다. 미리보기에서 대상을 클릭하면 자동으로 추적합니다"
@@ -6597,6 +6609,10 @@ msgstr "화면의 빛을 스스로 찾아 빛마다 플레어가 붙습니다. �
 msgid "It points at your videos and sounds where they are now: leave them there, or take them along."
 msgstr "영상과 소리는 지금 있는 위치를 가리킵니다: 그대로 두거나 함께 가져가세요."
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It runs the AI tools on this computer: your pictures and sounds stay on it. It is a program of its own: if it fails, your edit goes on."
+msgstr "AI 도구를 이 컴퓨터에서 실행합니다. 영상과 소리는 이 컴퓨터를 벗어나지 않습니다. 별도의 프로그램이므로 멈추더라도 편집은 계속됩니다."
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Autosaves"
 msgstr "파일 > 자동 저장에 남아 있습니다"
@@ -6620,6 +6636,14 @@ msgstr "항상 렌즈 중심을 바라보도록 회전합니다"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It turns with the object"
 msgstr "대상과 함께 회전합니다"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It works, on the processor"
+msgstr "작동합니다 (프로세서)"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It works, on {card}"
+msgstr "작동합니다 ({card})"
 
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
@@ -8159,6 +8183,10 @@ msgstr "영화 제목"
 msgid "Moving checkerboard"
 msgstr "움직이는 체커보드"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Much slower; it leaves the graphics card alone"
+msgstr "훨씬 느리지만 그래픽 카드를 비워 둡니다"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Multicam clip"
 msgstr "멀티캠 클립"
@@ -9018,6 +9046,10 @@ msgstr "해당 빛에"
 msgid "On the beat"
 msgstr "비트에 맞춰"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the graphics card"
+msgstr "그래픽 카드에서"
+
 #: crates/rveg-video/src/flare.rs
 msgid "On the lens"
 msgstr "렌즈 위"
@@ -9025,6 +9057,14 @@ msgstr "렌즈 위"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "On the picture, or alone on black"
 msgstr "화면 위에, 또는 검은 배경에 단독으로"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the processor"
+msgstr "프로세서에서"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the processor when the card cannot"
+msgstr "카드에서 할 수 없을 때는 프로세서에서"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "On the timeline, at the project's cursor, which then goes to its end"
@@ -13796,6 +13836,10 @@ msgstr "게임을 전체 높이로 표시하고 그 위에 플레이어 카메�
 msgid "The ghosts line up from the light through this point: the center of the lens, usually the middle of the picture"
 msgstr "고스트가 빛에서 이 지점을 지나 늘어섭니다: 렌즈 중심, 보통 화면 가운데"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "The graphics card cannot run it: the processor does"
+msgstr "그래픽 카드에서 실행할 수 없어 프로세서가 대신합니다"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The graphics card encodes: several times faster, for a file of about the same size."
 msgstr "그래픽 카드로 인코딩합니다: 비슷한 파일 크기에 몇 배 빠릅니다."
@@ -14498,6 +14542,10 @@ msgstr "이 클립은 전환을 넣기에 너무 짧습니다"
 msgid "This clip itself goes with an object of another one"
 msgstr "이 클립 자체가 다른 클립의 대상을 따라가고 있습니다"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "This copy of Rustyveg came without it."
+msgstr "이 Rustyveg에는 포함되어 있지 않습니다."
+
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "This file does not say how many frames per second it counts in: {fps} were assumed."
 msgstr "이 파일에는 초당 프레임 수가 적혀 있지 않습니다: {fps}(으)로 가정했습니다."
@@ -15039,9 +15087,17 @@ msgstr "삼각대"
 msgid "True speed curves"
 msgstr "실제 속도 곡선"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Try it"
+msgstr "시험해 보기"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"
 msgstr "다시 열어 보기"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Trying it…"
+msgstr "시험하는 중…"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transform.rs
 msgid "Tunnel"
@@ -16108,6 +16164,10 @@ msgstr "“{name}”에 이미 있음"
 msgid "an envelope must have at least one point"
 msgstr "엔벨로프에는 포인트가 하나 이상 있어야 합니다"
 
+#: crates/rveg-ai/src/client.rs
+msgid "an unexpected answer"
+msgstr "예상하지 못한 응답"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "at another speed, left in place: {names}"
 msgstr "속도가 달라 그대로 둠: {names}"
@@ -16368,6 +16428,10 @@ msgstr "더 이상 갈 수 없음"
 msgid "it is not a file of flares"
 msgstr "플레어 파일이 아닙니다"
 
+#: crates/rveg-ai/src/client.rs
+msgid "it no longer answers"
+msgstr "더 이상 응답하지 않습니다"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "it stops before the last clip"
 msgstr "마지막 클립 전에 끝납니다"
@@ -16609,6 +16673,10 @@ msgstr "소스 뷰어: {in}와 {out}로 사용할 구간을 정하고, {keep}으
 msgid "st"
 msgstr "반음"
 
+#: crates/rveg-ai/src/client.rs
+msgid "stopped"
+msgstr "중지됨"
+
 #: crates/rveg-engine/src/gather.rs
 msgid "stopped: nothing was kept"
 msgstr "중단됨: 아무것도 남기지 않았습니다"
@@ -16624,6 +16692,10 @@ msgstr "임시 오디오 파일: {error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "임시 폴더: {error}"
+
+#: crates/rveg-ai/src/client.rs
+msgid "the AI engine stopped ({reason})"
+msgstr "AI 엔진이 멈췄습니다 ({reason})"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "the arrow at the end of the tabs does the same for the one in front, and puts it back"

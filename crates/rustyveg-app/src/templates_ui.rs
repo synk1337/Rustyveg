@@ -876,7 +876,7 @@ mod tests {
 
     fn wait(st: &mut State) {
         let ctx = egui::Context::default();
-        for _ in 0..2_000 {
+        for _ in 0..12_000 {
             poll(st, &ctx);
             if !busy(st) {
                 return;

@@ -413,6 +413,10 @@ msgstr "Ein weiter Bogen aus feinen Strahlen auf der Seite der Objektivmitte"
 msgid "ACCESS GRANTED"
 msgstr "ZUGRIFF GEWÄHRT"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "AI engine"
+msgstr "KI-Engine"
+
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift."
 msgstr "AZERTY-Tastatur: Tasten zählen nach ihrer Position auf der Tastatur; [ = ^, ] = $, \\ = *, ` = ², Ziffern ohne Umschalt."
@@ -5597,6 +5601,10 @@ msgstr[1] "Auf seine {n} Clips in der Timeline übertragen"
 msgid "Give your flares to someone, or take theirs"
 msgstr "Geben Sie Ihre Flares weiter, oder übernehmen Sie die von anderen"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Gives it a small sum whose answer is known"
+msgstr "Gibt ihr eine kleine Rechnung, deren Ergebnis bekannt ist"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Gives this clip a sound of its own"
 msgstr "Gibt diesem Clip einen eigenen Klang"
@@ -6587,6 +6595,10 @@ msgstr "Farbe isolieren: Farbton, Sättigung, Luminanz"
 msgid "It becomes a clip of the timeline that is open; or drag its tab onto the tracks"
 msgstr "Sie wird zu einem Clip der geöffneten Timeline; oder ziehen Sie ihren Tab auf die Spuren"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It does not work here: {error}"
+msgstr "Sie funktioniert hier nicht: {error}"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "Es geht mit einem Objekt eines anderen Clips mit: Objekt in der Vorschau anklicken, es wird von selbst verfolgt"
@@ -6627,6 +6639,10 @@ msgstr "Er sucht selbst die Lichter des Bildes, und jedes bekommt seinen Flare. 
 msgid "It points at your videos and sounds where they are now: leave them there, or take them along."
 msgstr "Sie verweist auf Ihre Videos und Töne an ihrem jetzigen Ort: Lassen Sie sie dort oder nehmen Sie sie mit."
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It runs the AI tools on this computer: your pictures and sounds stay on it. It is a program of its own: if it fails, your edit goes on."
+msgstr "Sie führt die KI-Werkzeuge auf diesem Computer aus: Ihre Bilder und Töne bleiben hier. Sie ist ein eigenes Programm: Fällt sie aus, geht Ihr Schnitt weiter."
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Autosaves"
 msgstr "Bleibt unter Datei > Automatische Sicherungen"
@@ -6650,6 +6666,14 @@ msgstr "Es dreht sich so, dass es immer zur Objektivmitte zeigt"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It turns with the object"
 msgstr "Es dreht sich mit dem Objekt"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It works, on the processor"
+msgstr "Sie funktioniert, auf dem Prozessor"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It works, on {card}"
+msgstr "Sie funktioniert, auf {card}"
 
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
@@ -8195,6 +8219,10 @@ msgstr "Filmtitel"
 msgid "Moving checkerboard"
 msgstr "Bewegtes Schachbrett"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Much slower; it leaves the graphics card alone"
+msgstr "Viel langsamer; die Grafikkarte bleibt frei"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Multicam clip"
 msgstr "Multicam-Clip"
@@ -9057,6 +9085,10 @@ msgstr "Auf seinem Licht"
 msgid "On the beat"
 msgstr "Auf den Beat"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the graphics card"
+msgstr "Auf der Grafikkarte"
+
 #: crates/rveg-video/src/flare.rs
 msgid "On the lens"
 msgstr "Auf dem Objektiv"
@@ -9064,6 +9096,14 @@ msgstr "Auf dem Objektiv"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "On the picture, or alone on black"
 msgstr "Auf dem Bild oder allein auf Schwarz"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the processor"
+msgstr "Auf dem Prozessor"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the processor when the card cannot"
+msgstr "Auf dem Prozessor, wenn die Karte es nicht kann"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "On the timeline, at the project's cursor, which then goes to its end"
@@ -13853,6 +13893,10 @@ msgstr "Das Spiel auf ganzer Höhe, darauf die Kamera des Spielers"
 msgid "The ghosts line up from the light through this point: the center of the lens, usually the middle of the picture"
 msgstr "Die Geisterbilder reihen sich vom Licht aus durch diesen Punkt auf: die Objektivmitte, meist die Bildmitte"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "The graphics card cannot run it: the processor does"
+msgstr "Die Grafikkarte kann sie nicht ausführen: Der Prozessor übernimmt"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The graphics card encodes: several times faster, for a file of about the same size."
 msgstr "Die Grafikkarte kodiert: um ein Mehrfaches schneller, bei etwa gleich großer Datei."
@@ -14557,6 +14601,10 @@ msgstr "Dieser Clip ist zu kurz für einen Übergang"
 msgid "This clip itself goes with an object of another one"
 msgstr "Dieser Clip geht selbst mit einem Objekt eines anderen mit"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "This copy of Rustyveg came without it."
+msgstr "Diese Kopie von Rustyveg wurde ohne sie geliefert."
+
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "This file does not say how many frames per second it counts in: {fps} were assumed."
 msgstr "Diese Datei sagt nicht, in wie vielen Bildern pro Sekunde sie zählt: {fps} wurden angenommen."
@@ -15099,9 +15147,17 @@ msgstr "Stativ"
 msgid "True speed curves"
 msgstr "Echte Geschwindigkeitskurven"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Try it"
+msgstr "Ausprobieren"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"
 msgstr "Erneut versuchen, sie zu öffnen"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Trying it…"
+msgstr "Wird ausprobiert…"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transform.rs
 msgid "Tunnel"
@@ -16169,6 +16225,10 @@ msgstr "schon in „{name}“"
 msgid "an envelope must have at least one point"
 msgstr "eine Hüllkurve muss mindestens einen Punkt haben"
 
+#: crates/rveg-ai/src/client.rs
+msgid "an unexpected answer"
+msgstr "eine unerwartete Antwort"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "at another speed, left in place: {names}"
 msgstr "mit anderer Geschwindigkeit, nicht verschoben: {names}"
@@ -16429,6 +16489,10 @@ msgstr "weiter geht es nicht"
 msgid "it is not a file of flares"
 msgstr "es ist keine Flare-Datei"
 
+#: crates/rveg-ai/src/client.rs
+msgid "it no longer answers"
+msgstr "sie antwortet nicht mehr"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "it stops before the last clip"
 msgstr "sie endet vor dem letzten Clip"
@@ -16671,6 +16735,10 @@ msgstr "Quellenansicht: {in} und {out} wählen, was verwendet wird, {keep} behä
 msgid "st"
 msgstr "HT"
 
+#: crates/rveg-ai/src/client.rs
+msgid "stopped"
+msgstr "angehalten"
+
 #: crates/rveg-engine/src/gather.rs
 msgid "stopped: nothing was kept"
 msgstr "abgebrochen: Nichts wurde behalten"
@@ -16686,6 +16754,10 @@ msgstr "temporäre Audiodatei: {error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "temporärer Ordner: {error}"
+
+#: crates/rveg-ai/src/client.rs
+msgid "the AI engine stopped ({reason})"
+msgstr "die KI-Engine wurde beendet ({reason})"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "the arrow at the end of the tabs does the same for the one in front, and puts it back"

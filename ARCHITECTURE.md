@@ -65,6 +65,7 @@ rustyveg/
 ├── crates/rveg-video    reference CPU renderer: Pan/Crop, transitions, effects, generators, color grading; WGSL shaders
 ├── crates/rveg-audio    buffers, sources, 22 effects (EQ, dynamics, noise reduction, pitch, modulation…), presets, 90 synthesized sound effects, beat detection, time stretching
 ├── crates/rveg-media    import/export through out-of-process FFmpeg: probing, exact frame access, audio, encoding, exact partial copies
+├── crates/rveg-ai       AI models run by ONNX Runtime in a process of its own, the graphics card first
 ├── crates/rveg-engine   serializable project, registry, editing, undo/redo, video and audio rendering, export
 ├── crates/rustyveg-app  the editor: timeline, preview, dockable panels, mixer, Pan/Crop, Color, scopes, playback (egui + cpal), GPU engine (wgpu)
 ├── crates/rustyveg-cli  command-line rendering: PNG, WAV, Y4M, MP4/MOV export
@@ -2354,6 +2355,41 @@ its paths follow, those of the undo history too (`Document::save_as`), and are p
 **Fonts.** `rveg_video::font::come_with` adds the fonts of the `Fonts` folder of a project to those of the computer
 while the editor runs; an installed font of the same name wins. Nothing is installed in Windows. The window reminds
 that a font may have a license.
+
+### 5.12 The AI engine
+
+`rveg_ai` runs AI models (ONNX files) for the tools of 0.11. A model may ask the driver of the graphics card for
+something it cannot do, or take all the memory: it never runs in the editor.
+
+**A process of its own.** The editor starts its own executable again (`--ai-engine`, looked at first in `main`), so that
+both are always of the same version. They talk through pipes: a line of JSON, then the raw numbers. The engine knows
+nothing of the tools; it loads a model, runs it, and keeps its outputs on the graphics card for the next model when it
+is asked to. What to run, and in which order, is decided on the editor's side (`Engine::work`).
+
+- It is started when there is work, by one tool at a time, and ends after a minute without any, or with the editor.
+- *It falls*: the work is started again in a new one. It falls twice on the graphics card: the processor does the work.
+- *It no longer answers*: it is ended after three minutes on the same request.
+- *It is stopped*: at once if it can, otherwise the process is ended after two seconds.
+
+**Which libraries.** ONNX Runtime 1.24.4 with DirectML 1.15.4, which works on any DirectX 12 card, NVIDIA, AMD or Intel,
+for 26 MB. CUDA only knows NVIDIA cards and weighs up to 460 MB; the WebGPU module of ONNX Runtime could not build its
+shaders on the test machine. The C interface of ONNX Runtime is called directly (`ort.rs`), without a crate.
+
+They ship with Rustyveg, in the folder `ai-engine` beside the editor: nothing to download, nothing to turn on. DirectML is
+free of charge but not open source; Microsoft's terms allow it in an application for Windows, and the `README.txt` of the
+folder names the terms of each file. `packaging/ai-engine.ps1` makes that folder: it takes both libraries from the package
+that Microsoft publishes, whose fingerprint it checks, and adds the C++ runtime they need, which Windows does not have by
+itself. `package.ps1` calls it; after building from the sources, call it once, or do without the AI tools.
+
+**The preview first.** The graphics card serves the programs in the order of their priority
+(`D3DKMTSetProcessSchedulingPriorityClass`). The engine is always behind the others, and while the video plays or the
+mouse and keyboard are in use, it only has what they leave (`Engine::give_way`). It is told in the middle of its work.
+With a card kept fully busy by another program, that program keeps the speed it has alone (9.4 s for a piece of work that
+takes 17.2 s when both are equal). Exporting a 4K edit takes the same 4 s with or without the engine at work.
+
+**Checks.** `rveg_ai::check` runs two small models whose answer is known, one fed by the other: this is the **Try it** of
+the menu. `tests/engine.rs` makes the engine fall, freeze, answer late, print anything, and be stopped. `rustyveg --try-ai`
+does the same check from the command line: the release is only published if the installed copy passes it.
 
 ## 6. In-house project format
 

@@ -254,12 +254,13 @@ Ten versions are out, from the first timeline to a complete editor. Four steps a
 The order can change with what you report. A crash always comes before a new feature.
 
 #### 0.11 · AI on your own computer
+- [x] An AI engine included in Rustyveg, in a program of its own: if it fails, your edit goes on *(next version)*
 - [ ] Cut out a person or an object with one click
 - [ ] Voice cleanup
 - [ ] Cleaner slow motion for very fast movements
 - [ ] Voice and music separation, if the license of the models allows it
 
-Nothing is sent online: the models run on your computer, and are downloaded only if you use them.
+Nothing is sent online: the models run on your computer.
 
 #### 0.12 · Professional sound
 - [ ] Voice recording on the timeline
@@ -291,7 +292,7 @@ cargo run --release -p rustyveg-app -- --demo
 ```
 
 `--demo` opens a sample project; leave it out to start on an empty one. `cargo test --workspace` runs
-the tests.
+the tests. `powershell -File packaging\ai-engine.ps1` puts the AI engine beside the editor you built.
 
 | Crate | Role |
 |---|---|
@@ -299,6 +300,7 @@ the tests.
 | `rveg-video` | Transitions, effects, color, Pan/Crop: reference CPU renderer and GPU shaders |
 | `rveg-audio` | Audio effects and sound effects |
 | `rveg-media` | Import and export through FFmpeg, kept in a separate process |
+| `rveg-ai` | AI models, run in a separate process |
 | `rveg-engine` | Projects, editing operations, undo, rendering, export |
 | `rustyveg-app` | The editor |
 | `rustyveg-cli` | Rendering from the command line |

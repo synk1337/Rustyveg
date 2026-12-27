@@ -1,0 +1,19 @@
+[package]
+name = "rveg-ai"
+description = "Rustyveg: AI models on this computer, run in a program of their own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+# The engine alone, for the tests: the editor is its own.
+[[bin]]
+name = "rveg-ai-engine"
+path = "src/main.rs"
+
+[dependencies]
+rveg-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true

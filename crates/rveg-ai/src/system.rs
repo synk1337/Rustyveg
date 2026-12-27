@@ -1,0 +1,129 @@
+//! What the engine asks of the system, for itself: to go after the editor, to die without a window, and
+//! to keep its end of the pipe out of reach of the libraries.
+
+#[cfg(windows)]
+pub use windows::*;
+
+#[cfg(windows)]
+mod windows {
+    use std::ffi::c_void;
+    use std::fs::File;
+    use std::io;
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::io::AsHandle;
+    use std::path::Path;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn SetErrorMode(mode: u32) -> u32;
+        fn GetCurrentProcess() -> *mut c_void;
+        fn TerminateProcess(process: *mut c_void, code: u32) -> i32;
+        fn LoadLibraryExW(path: *const u16, file: *mut c_void, flags: u32) -> *mut c_void;
+        fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
+        fn GetStdHandle(which: u32) -> *mut c_void;
+        fn SetStdHandle(which: u32, handle: *mut c_void) -> i32;
+    }
+
+    // The library of C, which prints for the libraries.
+    unsafe extern "C" {
+        fn _dup2(from: i32, to: i32) -> i32;
+        fn _set_abort_behavior(flags: u32, mask: u32) -> u32;
+    }
+
+    /// The path as Windows wants it.
+    pub fn wide(path: &Path) -> Vec<u16> {
+        path.as_os_str().encode_wide().chain([0]).collect()
+    }
+
+    /// A program that fails says so in its answer, not in a window.
+    pub fn settle() {
+        const FAILCRITICALERRORS: u32 = 1;
+        const NOGPFAULTERRORBOX: u32 = 2;
+        const NOOPENFILEERRORBOX: u32 = 0x8000;
+        // SAFETY: numbers only.
+        unsafe {
+            SetErrorMode(FAILCRITICALERRORS | NOGPFAULTERRORBOX | NOOPENFILEERRORBOX);
+            _set_abort_behavior(0, 1 | 4);
+        }
+    }
+
+    /// The graphics card serves the other programs first, a game or the editor; with `yes`, the engine
+    /// only has what they all leave.
+    pub fn give_way(yes: bool) {
+        const IDLE: i32 = 0;
+        const BELOW_NORMAL: i32 = 1;
+        // SAFETY: a function of the graphics kernel, of this shape since Windows Vista; numbers only.
+        unsafe {
+            let gdi = LoadLibraryExW(wide(Path::new("gdi32.dll")).as_ptr(), std::ptr::null_mut(), 0x800);
+            let set = if gdi.is_null() { gdi } else { GetProcAddress(gdi, c"D3DKMTSetProcessSchedulingPriorityClass".as_ptr().cast()) };
+            if !set.is_null() {
+                let set: unsafe extern "system" fn(*mut c_void, i32) -> i32 = std::mem::transmute(set);
+                set(GetCurrentProcess(), if yes { IDLE } else { BELOW_NORMAL });
+            }
+        }
+    }
+
+    /// The way back to the editor. From then on, what the libraries print goes with the errors: a line
+    /// in the middle of a message would spoil it.
+    pub fn way_back() -> io::Result<File> {
+        let ours = File::from(io::stdout().as_handle().try_clone_to_owned()?);
+        const OUTPUT: u32 = -11i32 as u32;
+        const ERRORS: u32 = -12i32 as u32;
+        // SAFETY: 1 and 2 are the standard output and errors of the library of C, which has its own
+        // idea of them; the others ask Windows. Without them, nothing is printed, which is as good.
+        unsafe {
+            _dup2(2, 1);
+            SetStdHandle(OUTPUT, GetStdHandle(ERRORS));
+        }
+        Ok(ours)
+    }
+
+    /// Ends the program at once: its libraries could wait for a graphics card that no longer answers.
+    pub fn leave(code: u32) -> ! {
+        // SAFETY: this very program, which has nothing left to write.
+        unsafe { TerminateProcess(GetCurrentProcess(), code) };
+        std::process::exit(code as i32)
+    }
+
+    /// A library that stays loaded, found by its whole path; those it needs, beside it or in Windows.
+    pub struct Library(*mut c_void);
+
+    impl Library {
+        pub fn open(path: &Path) -> io::Result<Library> {
+            const DLL_LOAD_DIR: u32 = 0x100;
+            const SYSTEM32: u32 = 0x800;
+            // SAFETY: a zero-terminated path.
+            let module = unsafe { LoadLibraryExW(wide(path).as_ptr(), std::ptr::null_mut(), DLL_LOAD_DIR | SYSTEM32) };
+            if module.is_null() { Err(io::Error::last_os_error()) } else { Ok(Library(module)) }
+        }
+
+        /// The address of one of its functions.
+        pub fn function(&self, name: &std::ffi::CStr) -> Option<*mut c_void> {
+            // SAFETY: a library that is never unloaded.
+            let f = unsafe { GetProcAddress(self.0, name.as_ptr().cast()) };
+            (!f.is_null()).then_some(f)
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub use other::*;
+
+#[cfg(not(windows))]
+mod other {
+    use std::fs::File;
+    use std::io;
+
+    pub fn settle() {}
+
+    pub fn give_way(_: bool) {}
+
+    pub fn way_back() -> io::Result<File> {
+        use std::os::fd::AsFd;
+        Ok(File::from(io::stdout().as_fd().try_clone_to_owned()?))
+    }
+
+    pub fn leave(code: u32) -> ! {
+        std::process::exit(code as i32)
+    }
+}

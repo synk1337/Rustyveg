@@ -1,7 +1,7 @@
 //! The sounds of a recording that keeps several apart (the game, the microphone, the chat):
 //! their names, which ones a media brings on the timeline, and which ones a clip plays.
 
-use eframe::egui::{self, containers::menu::{MenuConfig, SubMenuButton}};
+use eframe::egui;
 use rveg_audio::Aside;
 use rveg_core::i18n::n_;
 use rveg_core::{tr, trn};
@@ -98,8 +98,7 @@ pub fn menu(ui: &mut egui::Ui, st: &mut State, id: Id, ids: &[Id]) {
         return;
     }
     // Several can be ticked one after another.
-    let stays = MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
-    SubMenuButton::new(tr!("Sounds")).config(stays).ui(ui, |ui| {
+    theme::settings_menu(ui, tr!("Sounds"), |ui| {
         ui.set_min_width(180.0);
         let ids = targets(&st.doc.project, &st.rt, ids);
         if ids.len() > 1 {

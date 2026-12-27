@@ -635,6 +635,13 @@ fn progress_in(ui: &Ui, rect: Rect, fill: Color32, text: Arc<egui::Galley>, shar
     p.galley(rect.center() - text.size() / 2.0, text, BRIGHT);
 }
 
+/// A submenu of settings: it stays open while they are set, until a click elsewhere.
+pub fn settings_menu(ui: &mut Ui, text: &str, content: impl FnOnce(&mut Ui)) {
+    use egui::containers::menu::{MenuConfig, SubMenuButton};
+    let stays = MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+    SubMenuButton::new(text).config(stays).ui(ui, content);
+}
+
 /// Another button beside it, of the same height.
 pub fn other_button(ui: &mut Ui, text: &str) -> Response {
     ui.add(egui::Button::new(text).min_size(vec2(70.0, 26.0)))

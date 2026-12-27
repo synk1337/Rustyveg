@@ -2931,6 +2931,7 @@ dependencies = [
  "cpal",
  "eframe",
  "rfd",
+ "rveg-ai",
  "rveg-audio",
  "rveg-core",
  "rveg-engine",
@@ -2947,6 +2948,15 @@ dependencies = [
  "rveg-core",
  "rveg-engine",
  "rveg-video",
+]
+
+[[package]]
+name = "rveg-ai"
+version = "0.10.0"
+dependencies = [
+ "rveg-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

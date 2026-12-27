@@ -411,6 +411,10 @@ msgstr "位于镜头中心一侧、由细光线组成的宽弧"
 msgid "ACCESS GRANTED"
 msgstr "访问已授权"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "AI engine"
+msgstr "AI 引擎"
+
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift."
 msgstr "AZERTY 键盘：按键按其在键盘上的位置识别；[ = ^，] = $，\\ = *，` = ²，数字无需按 Shift。"
@@ -5579,6 +5583,10 @@ msgstr[0] "应用到时间线上的 {n} 个剪辑"
 msgid "Give your flares to someone, or take theirs"
 msgstr "把您的光晕送给别人，或使用别人的"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Gives it a small sum whose answer is known"
+msgstr "让它做一道已知答案的小计算"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Gives this clip a sound of its own"
 msgstr "让此片段拥有独立的声音"
@@ -6567,6 +6575,10 @@ msgstr "选取颜色：色相、饱和度、亮度"
 msgid "It becomes a clip of the timeline that is open; or drag its tab onto the tracks"
 msgstr "它会成为当前打开的时间线中的一个剪辑；也可以把它的标签拖到轨道上"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It does not work here: {error}"
+msgstr "在这里无法运行：{error}"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "随另一剪辑中的对象移动：在预览中单击该对象，即会自动跟踪"
@@ -6607,6 +6619,10 @@ msgstr "它会自己寻找画面中的光源，每个光源都有自己的光晕
 msgid "It points at your videos and sounds where they are now: leave them there, or take them along."
 msgstr "它引用的视频和声音仍在现在的位置：请留在原处，或一并带走。"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It runs the AI tools on this computer: your pictures and sounds stay on it. It is a program of its own: if it fails, your edit goes on."
+msgstr "它在这台电脑上运行 AI 工具：你的画面和声音都不会离开这台电脑。它是一个独立的程序：即使出错，你的剪辑也会继续。"
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Autosaves"
 msgstr "仍保留在“文件 > 自动保存”中"
@@ -6630,6 +6646,14 @@ msgstr "旋转以始终朝向镜头中心"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It turns with the object"
 msgstr "随对象一起旋转"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It works, on the processor"
+msgstr "运行正常，使用处理器"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It works, on {card}"
+msgstr "运行正常，使用 {card}"
 
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
@@ -8169,6 +8193,10 @@ msgstr "电影片名"
 msgid "Moving checkerboard"
 msgstr "移动棋盘格"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Much slower; it leaves the graphics card alone"
+msgstr "慢得多；不占用显卡"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Multicam clip"
 msgstr "多机位剪辑"
@@ -9028,6 +9056,10 @@ msgstr "在光源上"
 msgid "On the beat"
 msgstr "按节拍"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the graphics card"
+msgstr "使用显卡"
+
 #: crates/rveg-video/src/flare.rs
 msgid "On the lens"
 msgstr "镜头上"
@@ -9035,6 +9067,14 @@ msgstr "镜头上"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "On the picture, or alone on black"
 msgstr "在画面上，或单独在黑色上"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the processor"
+msgstr "使用处理器"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the processor when the card cannot"
+msgstr "显卡无法运行时使用处理器"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "On the timeline, at the project's cursor, which then goes to its end"
@@ -13806,6 +13846,10 @@ msgstr "游戏占满整个高度，玩家摄像头叠在上面"
 msgid "The ghosts line up from the light through this point: the center of the lens, usually the middle of the picture"
 msgstr "鬼影从光源穿过此点排成一线：镜头中心，通常是画面中间"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "The graphics card cannot run it: the processor does"
+msgstr "显卡无法运行它：由处理器代替"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The graphics card encodes: several times faster, for a file of about the same size."
 msgstr "由显卡编码：速度快数倍，文件大小相近。"
@@ -14508,6 +14552,10 @@ msgstr "此片段太短，无法添加转场"
 msgid "This clip itself goes with an object of another one"
 msgstr "此剪辑本身随另一剪辑中的对象移动"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "This copy of Rustyveg came without it."
+msgstr "此 Rustyveg 副本不包含它。"
+
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "This file does not say how many frames per second it counts in: {fps} were assumed."
 msgstr "此文件没有说明每秒按多少帧计算：已假定为 {fps}。"
@@ -15049,9 +15097,17 @@ msgstr "三脚架"
 msgid "True speed curves"
 msgstr "真实速度曲线"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Try it"
+msgstr "试一试"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"
 msgstr "重新尝试打开"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Trying it…"
+msgstr "正在尝试…"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transform.rs
 msgid "Tunnel"
@@ -16118,6 +16174,10 @@ msgstr "已包含在“{name}”中"
 msgid "an envelope must have at least one point"
 msgstr "包络线必须至少有一个点"
 
+#: crates/rveg-ai/src/client.rs
+msgid "an unexpected answer"
+msgstr "意外的响应"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "at another speed, left in place: {names}"
 msgstr "速度不同，保持原位：{names}"
@@ -16378,6 +16438,10 @@ msgstr "已到极限"
 msgid "it is not a file of flares"
 msgstr "它不是光晕文件"
 
+#: crates/rveg-ai/src/client.rs
+msgid "it no longer answers"
+msgstr "它不再响应"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "it stops before the last clip"
 msgstr "它在最后一个剪辑之前结束"
@@ -16619,6 +16683,10 @@ msgstr "源查看器：{in} 和 {out} 选取范围，{keep} 保留该选段，{p
 msgid "st"
 msgstr "半音"
 
+#: crates/rveg-ai/src/client.rs
+msgid "stopped"
+msgstr "已停止"
+
 #: crates/rveg-engine/src/gather.rs
 msgid "stopped: nothing was kept"
 msgstr "已停止：没有保留任何内容"
@@ -16634,6 +16702,10 @@ msgstr "临时音频文件：{error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "临时文件夹：{error}"
+
+#: crates/rveg-ai/src/client.rs
+msgid "the AI engine stopped ({reason})"
+msgstr "AI 引擎已停止（{reason}）"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "the arrow at the end of the tabs does the same for the one in front, and puts it back"

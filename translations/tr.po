@@ -411,6 +411,10 @@ msgstr "Mercek merkezi tarafında, ince ışınlardan geniş bir yay"
 msgid "ACCESS GRANTED"
 msgstr "ERİŞİM VERİLDİ"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "AI engine"
+msgstr "Yapay zekâ motoru"
+
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift."
 msgstr "AZERTY klavye: tuşlar klavyedeki konumlarına göre alınır; [ = ^, ] = $, \\ = *, ` = ², rakamlar Shift olmadan."
@@ -5595,6 +5599,10 @@ msgstr[1] "Zaman çizelgesindeki {n} klibine uygula"
 msgid "Give your flares to someone, or take theirs"
 msgstr "Parlamalarınızı birine verin veya onunkileri alın"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Gives it a small sum whose answer is known"
+msgstr "Ona yanıtı bilinen küçük bir işlem verir"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Gives this clip a sound of its own"
 msgstr "Bu klibe kendine ait bir ses verir"
@@ -6585,6 +6593,10 @@ msgstr "Bir rengi ayır: ton, doygunluk, luminans"
 msgid "It becomes a clip of the timeline that is open; or drag its tab onto the tracks"
 msgstr "Açık zaman çizelgesinin bir klibi olur; ya da sekmesini izlere sürükleyin"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It does not work here: {error}"
+msgstr "Burada çalışmıyor: {error}"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "Başka bir klipteki nesneyle birlikte gider: önizlemede nesneye tıklayın, kendiliğinden izlenir"
@@ -6625,6 +6637,10 @@ msgstr "Görüntüdeki ışıkları kendisi arar ve her biri kendi parlamasını
 msgid "It points at your videos and sounds where they are now: leave them there, or take them along."
 msgstr "Videolarınızı ve seslerinizi şu an bulundukları yerde arar: onları orada bırakın ya da birlikte götürün."
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It runs the AI tools on this computer: your pictures and sounds stay on it. It is a program of its own: if it fails, your edit goes on."
+msgstr "Yapay zekâ araçlarını bu bilgisayarda çalıştırır: görüntüleriniz ve sesleriniz burada kalır. Ayrı bir programdır: çökerse kurgunuz devam eder."
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Autosaves"
 msgstr "Dosya > Otomatik kayıtlar içinde kalır"
@@ -6648,6 +6664,14 @@ msgstr "Hep mercek merkezine bakacak şekilde döner"
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It turns with the object"
 msgstr "Nesneyle birlikte döner"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It works, on the processor"
+msgstr "Çalışıyor, işlemcide"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It works, on {card}"
+msgstr "Çalışıyor, {card} üzerinde"
 
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
@@ -8193,6 +8217,10 @@ msgstr "Film başlığı"
 msgid "Moving checkerboard"
 msgstr "Hareketli dama tahtası"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Much slower; it leaves the graphics card alone"
+msgstr "Çok daha yavaş; ekran kartını boş bırakır"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Multicam clip"
 msgstr "Çok kameralı klip"
@@ -9055,6 +9083,10 @@ msgstr "Kendi ışığının üzerinde"
 msgid "On the beat"
 msgstr "Ritme göre"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the graphics card"
+msgstr "Ekran kartında"
+
 #: crates/rveg-video/src/flare.rs
 msgid "On the lens"
 msgstr "Mercek üzerinde"
@@ -9062,6 +9094,14 @@ msgstr "Mercek üzerinde"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "On the picture, or alone on black"
 msgstr "Görüntünün üzerinde ya da siyah üzerinde tek başına"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the processor"
+msgstr "İşlemcide"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the processor when the card cannot"
+msgstr "Kart yapamadığında işlemcide"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "On the timeline, at the project's cursor, which then goes to its end"
@@ -13851,6 +13891,10 @@ msgstr "Oyun tüm yükseklikte, üzerinde oyuncunun kamerası"
 msgid "The ghosts line up from the light through this point: the center of the lens, usually the middle of the picture"
 msgstr "Hayaletler ışıktan bu noktanın içinden geçerek sıralanır: merceğin merkezi, genellikle görüntünün ortası"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "The graphics card cannot run it: the processor does"
+msgstr "Ekran kartı onu çalıştıramıyor: işlemci çalıştırıyor"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The graphics card encodes: several times faster, for a file of about the same size."
 msgstr "Ekran kartı kodlar: birkaç kat daha hızlı, dosya boyutu aşağı yukarı aynı."
@@ -14555,6 +14599,10 @@ msgstr "Bu klip bir geçiş için çok kısa"
 msgid "This clip itself goes with an object of another one"
 msgstr "Bu klibin kendisi başka bir klipteki nesneyle gidiyor"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "This copy of Rustyveg came without it."
+msgstr "Rustyveg'in bu kopyası onsuz geldi."
+
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "This file does not say how many frames per second it counts in: {fps} were assumed."
 msgstr "Bu dosya saniyede kaç kare ile saydığını söylemiyor: {fps} varsayıldı."
@@ -15097,9 +15145,17 @@ msgstr "Tripod"
 msgid "True speed curves"
 msgstr "Gerçek hız eğrileri"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Try it"
+msgstr "Dene"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"
 msgstr "Yeniden açmayı dene"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Trying it…"
+msgstr "Deneniyor…"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transform.rs
 msgid "Tunnel"
@@ -16167,6 +16223,10 @@ msgstr "“{name}” içinde zaten var"
 msgid "an envelope must have at least one point"
 msgstr "bir zarfın en az bir noktası olmalıdır"
 
+#: crates/rveg-ai/src/client.rs
+msgid "an unexpected answer"
+msgstr "beklenmeyen bir yanıt"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "at another speed, left in place: {names}"
 msgstr "farklı hızda, yerinde bırakıldı: {names}"
@@ -16427,6 +16487,10 @@ msgstr "daha ileri gitmez"
 msgid "it is not a file of flares"
 msgstr "bu bir parlama dosyası değil"
 
+#: crates/rveg-ai/src/client.rs
+msgid "it no longer answers"
+msgstr "artık yanıt vermiyor"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "it stops before the last clip"
 msgstr "son klipten önce bitiyor"
@@ -16669,6 +16733,10 @@ msgstr "kaynak görüntüleyici: {in} ve {out} alınacak bölümü seçer, {keep
 msgid "st"
 msgstr "yt"
 
+#: crates/rveg-ai/src/client.rs
+msgid "stopped"
+msgstr "durduruldu"
+
 #: crates/rveg-engine/src/gather.rs
 msgid "stopped: nothing was kept"
 msgstr "durduruldu: hiçbir şey saklanmadı"
@@ -16684,6 +16752,10 @@ msgstr "geçici ses dosyası: {error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "geçici klasör: {error}"
+
+#: crates/rveg-ai/src/client.rs
+msgid "the AI engine stopped ({reason})"
+msgstr "yapay zekâ motoru durdu ({reason})"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "the arrow at the end of the tabs does the same for the one in front, and puts it back"

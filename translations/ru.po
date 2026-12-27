@@ -408,6 +408,10 @@ msgstr "Широкая дуга из тонких лучей со стороны
 msgid "ACCESS GRANTED"
 msgstr "ДОСТУП РАЗРЕШЁН"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "AI engine"
+msgstr "Движок ИИ"
+
 #: crates/rustyveg-app/src/keys_ui.rs
 msgid "AZERTY keyboard: keys are taken by their position on the keyboard; [ = ^, ] = $, \\ = *, ` = ², digits without Shift."
 msgstr "Клавиатура AZERTY: клавиши определяются по положению на клавиатуре; [ = ^, ] = $, \\ = *, ` = ², цифры без Shift."
@@ -5608,6 +5612,10 @@ msgstr[2] "Передать их {n} клипам на таймлайне"
 msgid "Give your flares to someone, or take theirs"
 msgstr "Поделиться своими бликами или взять чужие"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Gives it a small sum whose answer is known"
+msgstr "Даёт ему небольшую задачу с известным ответом"
+
 #: crates/rustyveg-app/src/inspector.rs
 msgid "Gives this clip a sound of its own"
 msgstr "Даёт этому клипу собственный звук"
@@ -6600,6 +6608,10 @@ msgstr "Выделить цвет: тон, насыщенность, яркос�
 msgid "It becomes a clip of the timeline that is open; or drag its tab onto the tracks"
 msgstr "Он становится клипом открытого таймлайна; можно и перетащить его вкладку на дорожки"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It does not work here: {error}"
+msgstr "Здесь он не работает: {error}"
+
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It goes with an object of another clip: click the object in the preview, it is tracked by itself"
 msgstr "Движется с объектом другого клипа: щёлкните объект в просмотре, он отслеживается сам"
@@ -6640,6 +6652,10 @@ msgstr "Он сам ищет источники света в кадре, и к�
 msgid "It points at your videos and sounds where they are now: leave them there, or take them along."
 msgstr "Он ссылается на ваши видео и звуки там, где они сейчас лежат: оставьте их на месте или возьмите с собой."
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It runs the AI tools on this computer: your pictures and sounds stay on it. It is a program of its own: if it fails, your edit goes on."
+msgstr "Он запускает инструменты ИИ на этом компьютере: изображения и звук остаются на нём. Это отдельная программа: если она даст сбой, монтаж продолжится."
+
 #: crates/rustyveg-app/src/autosave.rs
 msgid "It stays in File > Autosaves"
 msgstr "Останется в «Файл > Автосохранения»"
@@ -6663,6 +6679,14 @@ msgstr "Поворачивается так, чтобы всегда смотр�
 #: crates/rustyveg-app/src/crosses.rs
 msgid "It turns with the object"
 msgstr "Поворачивается вместе с объектом"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It works, on the processor"
+msgstr "Работает, на процессоре"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "It works, on {card}"
+msgstr "Работает, на {card}"
 
 #: crates/rveg-video/src/title.rs
 msgid "Italic"
@@ -8214,6 +8238,10 @@ msgstr "Название фильма"
 msgid "Moving checkerboard"
 msgstr "Движущаяся шахматная доска"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Much slower; it leaves the graphics card alone"
+msgstr "Намного медленнее; видеокарта остаётся свободной"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "Multicam clip"
 msgstr "Мультикамерный клип"
@@ -9079,6 +9107,10 @@ msgstr "На своём источнике"
 msgid "On the beat"
 msgstr "По ритму"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the graphics card"
+msgstr "На видеокарте"
+
 #: crates/rveg-video/src/flare.rs
 msgid "On the lens"
 msgstr "На объективе"
@@ -9086,6 +9118,14 @@ msgstr "На объективе"
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "On the picture, or alone on black"
 msgstr "Поверх кадра или отдельно на чёрном"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the processor"
+msgstr "На процессоре"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "On the processor when the card cannot"
+msgstr "На процессоре, если видеокарта не может"
 
 #: crates/rustyveg-app/src/source_viewer.rs
 msgid "On the timeline, at the project's cursor, which then goes to its end"
@@ -13893,6 +13933,10 @@ msgstr "Игра на всю высоту, поверх неё камера иг
 msgid "The ghosts line up from the light through this point: the center of the lens, usually the middle of the picture"
 msgstr "Отражения выстраиваются от света через эту точку: центр объектива, обычно середину кадра"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "The graphics card cannot run it: the processor does"
+msgstr "Видеокарта не может его запустить: работает процессор"
+
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "The graphics card encodes: several times faster, for a file of about the same size."
 msgstr "Кодирует видеокарта: в несколько раз быстрее при примерно том же размере файла."
@@ -14599,6 +14643,10 @@ msgstr "Этот клип слишком короткий для переход�
 msgid "This clip itself goes with an object of another one"
 msgstr "Этот клип сам движется с объектом другого клипа"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "This copy of Rustyveg came without it."
+msgstr "В этой копии Rustyveg его нет."
+
 #: crates/rveg-engine/src/exchange/report.rs
 msgid "This file does not say how many frames per second it counts in: {fps} were assumed."
 msgstr "В этом файле не указано, сколько кадров в секунду он считает: принято {fps}."
@@ -15142,9 +15190,17 @@ msgstr "Штатив"
 msgid "True speed curves"
 msgstr "Истинные кривые скорости"
 
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Try it"
+msgstr "Проверить"
+
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"
 msgstr "Попробовать открыть снова"
+
+#: crates/rustyveg-app/src/ai_ui.rs
+msgid "Trying it…"
+msgstr "Проверка…"
 
 #: crates/rveg-video/src/fx.rs crates/rveg-video/src/transform.rs
 msgid "Tunnel"
@@ -16213,6 +16269,10 @@ msgstr "уже есть в «{name}»"
 msgid "an envelope must have at least one point"
 msgstr "огибающая должна иметь хотя бы одну точку"
 
+#: crates/rveg-ai/src/client.rs
+msgid "an unexpected answer"
+msgstr "неожиданный ответ"
+
 #: crates/rustyveg-app/src/align_ui.rs
 msgid "at another speed, left in place: {names}"
 msgstr "с другой скоростью, оставлены на месте: {names}"
@@ -16473,6 +16533,10 @@ msgstr "дальше некуда"
 msgid "it is not a file of flares"
 msgstr "это не файл с бликами"
 
+#: crates/rveg-ai/src/client.rs
+msgid "it no longer answers"
+msgstr "он больше не отвечает"
+
 #: crates/rustyveg-app/src/spots_ui.rs
 msgid "it stops before the last clip"
 msgstr "она кончается раньше последнего клипа"
@@ -16716,6 +16780,10 @@ msgstr "просмотр исходника: {in} и {out} выбирают, ч�
 msgid "st"
 msgstr "пт"
 
+#: crates/rveg-ai/src/client.rs
+msgid "stopped"
+msgstr "остановлено"
+
 #: crates/rveg-engine/src/gather.rs
 msgid "stopped: nothing was kept"
 msgstr "прервано: ничего не сохранено"
@@ -16731,6 +16799,10 @@ msgstr "временный аудиофайл: {error}"
 #: crates/rustyveg-app/src/update.rs
 msgid "temporary folder: {error}"
 msgstr "временная папка: {error}"
+
+#: crates/rveg-ai/src/client.rs
+msgid "the AI engine stopped ({reason})"
+msgstr "движок ИИ остановился ({reason})"
 
 #: crates/rustyveg-app/src/app.rs
 msgid "the arrow at the end of the tabs does the same for the one in front, and puts it back"

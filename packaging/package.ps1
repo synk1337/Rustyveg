@@ -41,6 +41,9 @@ foreach ($f in @("target\dist\rustyveg.exe", "target\dist\rustyveg-render.exe", 
     Copy-Item (Join-Path $root $f) $stage
 }
 
+# The AI engine runs in a process of its own, with these libraries.
+& (Join-Path $PSScriptRoot "ai-engine.ps1") -To $stage
+
 # Licenses of the dependencies linked into the executables: each text is written once.
 $cargoHome = $env:CARGO_HOME
 if (-not $cargoHome) { $cargoHome = Join-Path $env:USERPROFILE ".cargo" }
@@ -84,6 +87,7 @@ $lines.Add("YAMNet (weights converted) - Apache-2.0 - [$($texts.Count)]")
 [void]$doc.AppendLine("Rustyveg is distributed under the MIT or Apache-2.0 license (LICENSE-MIT, LICENSE-APACHE).")
 [void]$doc.AppendLine("It contains the following libraries; [n] refers to the n-th license text below.")
 [void]$doc.AppendLine("FFmpeg is not included: it runs as a separate program if it is installed.")
+[void]$doc.AppendLine("The folder ai-engine holds libraries of Microsoft, under their own terms: see its README.txt.")
 [void]$doc.AppendLine("")
 foreach ($l in $lines) { [void]$doc.AppendLine($l) }
 for ($i = 0; $i -lt $texts.Count; $i++) {
