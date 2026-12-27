@@ -14529,6 +14529,10 @@ msgstr "Dünn (100)"
 msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
 msgstr "Dieses FFmpeg kann Sprache nicht aufschreiben: Nötig ist Version 8 oder neuer in der Ausgabe „full“."
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "This clip comes from an earlier version or from another program: above 100%, its ramps do not have the shape their curve says. This gives it to them. What comes after a ramp may shift by a few frames."
+msgstr "Dieser Clip stammt aus einer früheren Version oder aus einem anderen Programm: Über 100 % haben seine Rampen nicht die Form, die ihre Kurve angibt. Hiermit erhalten sie sie. Was auf eine Rampe folgt, kann sich um einige Bilder verschieben."
+
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "This clip has its own speed, frame, effects or volume, which would be lost"
 msgstr "Dieser Clip hat eine eigene Geschwindigkeit, einen eigenen Ausschnitt, Effekte oder eine eigene Lautstärke, die verloren gingen"
@@ -15090,6 +15094,10 @@ msgstr "Trimmen: eine Kante ziehen (bei einer Überlappung kommt das Ende des ve
 #: crates/rveg-video/src/stabilize.rs
 msgid "Tripod"
 msgstr "Stativ"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "True speed curves"
+msgstr "Echte Geschwindigkeitskurven"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"

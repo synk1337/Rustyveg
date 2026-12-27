@@ -827,6 +827,9 @@ pub(crate) fn points_follow_box(ui: &mut egui::Ui, text: &str, on: &mut bool) {
         .on_hover_text(tr!("When a clip is trimmed, the points of its speed and of its Pan/Crop move with the edge and keep their spacing. Otherwise, they stay on the same pictures, and those outside the clip are hidden. What is laid on the beat stays on the beat."));
 }
 
+/// What gives the ramps of an earlier version the curves of this one: its name, and what it does.
+pub(crate) const TRUE_CURVES: (&str, &str) = (n_("True speed curves"), n_("This clip comes from an earlier version or from another program: above 100%, its ramps do not have the shape their curve says. This gives it to them. What comes after a ramp may shift by a few frames."));
+
 /// The velocity envelope of a clip: made in one click, then point by point. `sound`: the pitch of
 /// an audio clip; `follow`: [`points_follow_box`].
 fn velocity_editor(ui: &mut egui::Ui, velocity: &mut Option<Envelope<f64>>, sound: Option<&mut Pitch>, follow: &mut bool, local: Time, rate: rveg_core::FrameRate) -> Changed {
@@ -848,13 +851,13 @@ fn velocity_editor(ui: &mut egui::Ui, velocity: &mut Option<Envelope<f64>>, soun
             match sound {
                 None => {
                     if ui.button(tr!("Freeze frame")).clicked() {
-                        *velocity = Some(Envelope::constant(1.0).key(local, 1.0, Curve::Hold).key(local + rate.frame_duration(), 0.0, Curve::Smooth));
+                        *velocity = Some(Envelope::constant(1.0).key(local, 1.0, Curve::Hold).key(local + rate.frame_duration(), 0.0, Curve::Smooth).even());
                         changed = Some(n_("Velocity envelope"));
                     }
                 }
                 Some(pitch) => {
                     if ui.button(tr!("Record stop")).on_hover_text(tr!("From the cursor, the sound slows down until it stops, its pitch with it")).clicked() {
-                        *velocity = Some(Envelope::ramp(local, 1.0, local + Time::from_seconds(0.9), 0.0, Curve::Linear));
+                        *velocity = Some(Envelope::ramp(local, 1.0, local + Time::from_seconds(0.9), 0.0, Curve::Linear).even());
                         *pitch = Pitch::Tape;
                         changed = Some(n_("Record stop"));
                     }
@@ -874,12 +877,12 @@ fn velocity_editor(ui: &mut egui::Ui, velocity: &mut Option<Envelope<f64>>, soun
             ui.label(RichText::new(rate.timecode(k.time)).monospace().color(theme::DIM));
             let mut pct = k.value * 100.0;
             if ui.add(egui::DragValue::new(&mut pct).range(-100.0..=1000.0).speed(1.0).suffix(i18n::trc("unit suffix", "%")).fixed_decimals(0)).changed() {
-                env.move_key(i, k.time, pct / 100.0);
+                edit::move_speed_point(env, i, k.time, pct / 100.0);
                 changed = Some(n_("Velocity"));
             }
             let mut c = k.curve;
             if curve_combo(ui, &mut c, &format!("courbe_v{i}")) {
-                env.set_curve(i, c);
+                edit::set_speed_curve(env, i, c);
                 changed = Some(n_("Velocity"));
             }
             if keys.len() > 1 && theme::tool(ui, icons::CLOSE, tr!("Remove")).clicked() {
@@ -894,11 +897,15 @@ fn velocity_editor(ui: &mut egui::Ui, velocity: &mut Option<Envelope<f64>>, soun
     }
     theme::flow(ui, |ui| {
         if ui.button(icons::with(icons::KEY, tr!("Point at cursor"))).clicked() {
-            edit::add_key_keeping_value(env, local);
+            edit::add_speed_point(env, local);
             changed = Some(n_("Velocity"));
         }
+        if rveg_core::looks_uneven(env) && ui.button(i18n::tr(TRUE_CURVES.0)).on_hover_text(i18n::tr(TRUE_CURVES.1)).clicked() {
+            *env = env.clone().even();
+            changed = Some(TRUE_CURVES.0);
+        }
         let smooth = edit::smoothed(env);
-        if smooth != *env && ui.button(tr!("Smooth")).on_hover_text(tr!("Every point takes the smooth curve: the speed changes without a jolt. Freezes stay as they are.")).clicked() {
+        if edit::is_rough(env) && ui.button(tr!("Smooth")).on_hover_text(tr!("Every point takes the smooth curve: the speed changes without a jolt. Freezes stay as they are.")).clicked() {
             *env = smooth;
             changed = Some(n_("Smooth the speed curve"));
         }

@@ -41,7 +41,8 @@ pub enum Copies {
     /// Only the originals: export, RAM preview, a picture at rest.
     #[default]
     Never,
-    /// Those with enough pixels for the quality: playback.
+    /// Those with enough pixels for the quality, and those of the clips that go through their media faster
+    /// than it can be decoded ([`TOO_FAST`]): playback.
     Enough,
     /// Any of them: the cursor on the move.
     Any,
@@ -330,6 +331,19 @@ struct Ctx<'a> {
     camera: Option<(Id, &'a [Camera])>,
 }
 
+/// Pixels to decode for each second of playback beyond which the originals do not follow: a 4K clip at
+/// 60 frames per second at normal speed is below, a clip at 600 frames per second is above as soon as it
+/// goes faster than a third of its speed.
+const TOO_FAST: f64 = 6e8;
+
+/// Pixels of the media the clip `e` goes through for each second of playback, where it is the fastest: all
+/// its pictures are decoded, those that are not shown too.
+fn pixels_per_second(e: &VideoEvent, src: &dyn VideoSource) -> f64 {
+    let fastest = e.velocity.as_ref().map_or(1.0, |v| v.keys().iter().fold(0.0, |most: f64, k| most.max(k.value.abs())));
+    let (w, h) = src.size();
+    f64::from(w) * f64::from(h) * src.frame_rate().fps() * e.playback_rate.abs() * fastest
+}
+
 impl<'a> Ctx<'a> {
     fn new(project: &'a Project, rt: &'a Runtime, q: Quality) -> Ctx<'a> {
         let (width, height) = output_size(&project.settings, q);
@@ -356,7 +370,7 @@ impl<'a> Ctx<'a> {
             None => CropRect::fit(sw, sh, s.width as f64 / s.height as f64).width,
         };
         let needed = f64::from(sw) * f64::from(self.width) / shown.max(1.0);
-        (self.copies == Copies::Any || f64::from(w) >= needed * 0.99).then_some((w, h))
+        (self.copies == Copies::Any || f64::from(w) >= needed * 0.99 || pixels_per_second(e, src) > TOO_FAST).then_some((w, h))
     }
 
     /// The size the original is read at, at full quality: native, or the whole fraction of it that
@@ -2012,6 +2026,50 @@ mod tests {
         assert!(red.r > 0.99 && red.g < 0.01, "the shadow falls 3 pixels to the right of the picture: {red:?}");
         assert_eq!(f.get(6, 9), Rgba::BLACK);
         assert_eq!(framed_from(&rt, &p.video_tracks[0].events[0].fx), 1);
+    }
+
+    /// A 2560 × 1100 video at so many frames per second, with a copy half as large.
+    #[derive(Debug)]
+    struct Rapid(u32);
+    impl VideoSource for Rapid {
+        fn size(&self) -> (u32, u32) {
+            (2560, 1100)
+        }
+        fn frame_rate(&self) -> FrameRate {
+            FrameRate::new(self.0, 1)
+        }
+        fn duration(&self) -> Option<Time> {
+            Some(s(60.0))
+        }
+        fn copy_size(&self) -> Option<(u32, u32)> {
+            Some((1280, 550))
+        }
+        fn frame(&self, _: i64) -> Frame {
+            Frame::new(2560, 1100)
+        }
+    }
+
+    #[test]
+    fn a_clip_too_fast_for_its_original_plays_from_its_copy() {
+        let (mut p, mut rt, m) = counter_project();
+        (p.settings.width, p.settings.height, p.settings.frame_rate) = (2560, 1100, FrameRate::FPS_25);
+        let id = p.new_id();
+        p.add_video_track("V").add(VideoEvent::new(id, m, Time::ZERO, s(4.0)));
+        let playback = Quality { copies: Copies::Enough, ..Quality::preview(1.0) };
+        let mut copied = |fps: u32, velocity: Option<Envelope<f64>>, quality: Quality| {
+            rt.set_video(m, std::sync::Arc::new(Rapid(fps)));
+            p.video_tracks[0].events[0].velocity = velocity;
+            reading(&p, &rt, 10, quality).copied
+        };
+        // The copy has half the pixels: it stands for the original only where that one cannot follow.
+        assert!(!copied(60, None, playback));
+        assert!(copied(600, None, playback));
+        assert!(!copied(600, Some(Envelope::constant(0.25)), playback), "slowed down, it is read at 150 frames per second");
+        // For the whole clip, so that it is as sharp all along.
+        assert!(copied(600, Some(Envelope::ramp(s(2.0), 0.25, s(2.2), 4.0, Curve::Smooth)), playback));
+        assert!(copied(60, Some(Envelope::constant(-8.0)), playback));
+        // At rest and in an export, never.
+        assert!(!copied(600, None, Quality::preview(1.0)));
     }
 
     #[test]

@@ -331,8 +331,9 @@ pub fn card(ui: &mut egui::Ui, size: egui::Vec2, ramp: &Card) -> egui::Response 
     p.rect_stroke(rect, theme::ROUND, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
     let fade = if enabled { 1.0 } else { 0.35 };
     let graph = egui::Rect::from_min_max(rect.min + vec2(5.0, 5.0), pos2(rect.right() - 5.0, rect.bottom() - 18.0));
-    // −100 % at the bottom, 500 % at the top, normal speed as a thin line.
-    let y = |v: f64| graph.bottom() - (((v.max(-1.0) + 1.0) / 6.0).powf(0.6).min(1.0) as f32) * graph.height();
+    // −100 % at the bottom, 500 % at the top, normal speed as a thin line: at the heights of the line on
+    // the clip.
+    let y = |v: f64| graph.bottom() - ((rveg_core::speed_height(v.max(-1.0)) / rveg_core::speed_height(5.0)).min(1.0) as f32) * graph.height();
     p.hline(graph.x_range(), y(1.0), Stroke::new(1.0, Color32::from_white_alpha(34)));
     let env = &ramp.outline;
     if ramp.beats {

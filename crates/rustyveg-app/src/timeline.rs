@@ -236,20 +236,15 @@ fn own_velocity(p: &Project, id: Id) -> Option<&Envelope<f64>> {
     edit::velocity(p, id).filter(|_| edit::speed_owner(p, id) == id)
 }
 
-/// How soon the scale of the velocities tightens above 100 %. With this value it leaves 100 % at the
-/// very pace it reached it (`k · ln(1 + 9 / k) = 2`): a curve that crosses 100 % has no corner there.
-const VEL_BEND: f64 = 0.797_217;
-
-/// Vertical position of a velocity: −100 % at the bottom, 100 % at mid-height, 1000 % at the top.
-/// Even up to 100 %, then tighter and tighter.
+/// Vertical position of a velocity: −100 % at the bottom, 100 % at mid-height, 1000 % at the top. The
+/// curves follow this line ([`rveg_core::speed_height`]): what is drawn is what is seen.
 fn vel_y(v: f64, top: f32, bottom: f32) -> f32 {
-    let frac = if v <= 1.0 { (v + 1.0) / 4.0 } else { 0.5 + 0.5 * ((v - 1.0) / VEL_BEND).ln_1p() / (9.0 / VEL_BEND).ln_1p() };
-    bottom - frac.clamp(0.0, 1.0) as f32 * (bottom - top)
+    bottom - rveg_core::speed_height(v).clamp(0.0, 1.0) as f32 * (bottom - top)
 }
 
 fn vel_from_y(y: f32, top: f32, bottom: f32) -> f64 {
     let frac = ((bottom - y) / (bottom - top)).clamp(0.0, 1.0) as f64;
-    let v = if frac <= 0.5 { frac * 4.0 - 1.0 } else { 1.0 + VEL_BEND * ((frac - 0.5) * 2.0 * (9.0 / VEL_BEND).ln_1p()).exp_m1() };
+    let v = rveg_core::speed_at_height(frac);
     // Soft snap at 0 % and 100 %.
     for target in [0.0, 1.0] {
         if (v - target).abs() < 0.04 {
@@ -2833,7 +2828,7 @@ impl Timeline {
                         if let Some(Some(env)) = edit::velocity_mut(p, id)
                             && let Some(t) = env.keys().get(i).map(|k| k.time)
                         {
-                            env.move_key(i, t, 1.0);
+                            edit::move_speed_point(env, i, t, 1.0);
                         }
                     });
                 }
@@ -2841,7 +2836,7 @@ impl Timeline {
                     let t = st.cursor;
                     st.doc.edit(n_("Velocity point"), |p| {
                         if let (Some((a, b, _)), Some(Some(env))) = (edit::span(p, id), edit::velocity_mut(p, id)) {
-                            edit::add_key_keeping_value(env, (t - a).max(Time::ZERO).min(b - a));
+                            edit::add_speed_point(env, (t - a).max(Time::ZERO).min(b - a));
                         }
                     });
                 }
@@ -3388,7 +3383,7 @@ impl Timeline {
                         if let Some(Some(env)) = edit::velocity_mut(&mut project, id)
                             && index < env.keys().len()
                         {
-                            env.move_key(index, local, v);
+                            edit::move_speed_point(env, index, local, v);
                         }
                         let source = rate.timecode(Time::from_seconds(edit::source_at(&project, id, local).unwrap_or(0.0).max(0.0)));
                         let tip = tr!("Velocity {value}%  ·  {time}  ·  source {source}", value = format!("{:.0}", v * 100.0), time = rate.timecode(local), source = source);
@@ -4097,7 +4092,7 @@ fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize, (t
     let t = key.time;
     let set = move |v: f64| -> Change {
         Box::new(move |env: &mut Envelope<f64>| {
-            env.move_key(index, t, v);
+            edit::move_speed_point(env, index, t, v);
         })
     };
     let typed = parse_percent(text);
@@ -4156,7 +4151,7 @@ fn velocity_key_menu(ui: &mut egui::Ui, st: &mut State, id: Id, index: usize, (t
         ui.separator();
         ui.weak(tr!("Curve to next point"));
         if let Some(c) = curve_rows(ui, &env, index) {
-            change = Some(Box::new(move |env| env.set_curve(index, c)));
+            change = Some(Box::new(move |env| edit::set_speed_curve(env, index, c)));
         }
     }
     if let Some(f) = change {
@@ -4188,7 +4183,7 @@ fn velocity_line_menu(ui: &mut egui::Ui, st: &mut State, (id, t): (Id, Time)) {
         if let Some(c) = curve_rows(ui, &env, i) {
             st.doc.edit(n_("Velocity curve"), |p| {
                 if let Some(Some(env)) = edit::velocity_mut(p, id) {
-                    env.set_curve(i, c);
+                    edit::set_speed_curve(env, i, c);
                 }
             });
             st.status = tr!("Velocity: {curve} curve", curve = c.label().to_lowercase());
@@ -4200,7 +4195,7 @@ fn velocity_line_menu(ui: &mut egui::Ui, st: &mut State, (id, t): (Id, Time)) {
         let rate = st.doc.project.settings.frame_rate;
         st.doc.edit(n_("Velocity point"), |p| {
             if let (Some((a, b, _)), Some(Some(env))) = (edit::span(p, id), edit::velocity_mut(p, id)) {
-                edit::add_key_keeping_value(env, (snap_to_frame(a + t, rate) - a).max(Time::ZERO).min(b - a));
+                edit::add_speed_point(env, (snap_to_frame(a + t, rate) - a).max(Time::ZERO).min(b - a));
             }
         });
         ui.close();
@@ -4215,6 +4210,22 @@ fn velocity_line_menu(ui: &mut egui::Ui, st: &mut State, (id, t): (Id, Time)) {
 /// The speed of a clip, in its menu: its velocity envelope, the ramps, how its sound follows.
 /// `true`: done.
 fn speed_menu(ui: &mut egui::Ui, st: &mut State, id: Id, targets: &[Id]) -> bool {
+    use crate::inspector::TRUE_CURVES;
+    // Any of the clips chosen may come from before.
+    let p = &st.doc.project;
+    let mut old: Vec<Id> = targets.iter().map(|t| edit::speed_owner(p, *t)).filter(|t| edit::velocity(p, *t).is_some_and(rveg_core::looks_uneven)).collect();
+    old.sort();
+    old.dedup();
+    if !old.is_empty() && ui.button(tr(TRUE_CURVES.0)).on_hover_text(tr(TRUE_CURVES.1)).clicked() {
+        st.doc.edit(TRUE_CURVES.0, |p| {
+            for id in &old {
+                if let Some(Some(v)) = edit::velocity_mut(p, *id) {
+                    *v = v.clone().even();
+                }
+            }
+        });
+        return true;
+    }
     // The speed of a sound that follows its picture is the picture's.
     let owner = edit::speed_owner(&st.doc.project, id);
     if edit::velocity(&st.doc.project, owner).is_none() {
@@ -4224,7 +4235,7 @@ fn speed_menu(ui: &mut egui::Ui, st: &mut State, id: Id, targets: &[Id]) -> bool
             return true;
         }
     } else {
-        let rough = edit::velocity(&st.doc.project, owner).is_some_and(|v| edit::smoothed(v) != *v);
+        let rough = edit::velocity(&st.doc.project, owner).is_some_and(edit::is_rough);
         if rough && ui.button(tr!("Smooth the speed curve")).on_hover_text(tr!("Every point takes the smooth curve: the speed changes without a jolt. Freezes stay as they are.")).clicked() {
             st.doc.edit(n_("Smooth the speed curve"), |p| {
                 if let Some(Some(v)) = edit::velocity_mut(p, owner) {

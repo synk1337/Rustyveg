@@ -14471,6 +14471,10 @@ msgstr "極細 (100)"
 msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
 msgstr "この FFmpeg は音声を文字にできません。バージョン 8 以降の “full” ビルドが必要です。"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "This clip comes from an earlier version or from another program: above 100%, its ramps do not have the shape their curve says. This gives it to them. What comes after a ramp may shift by a few frames."
+msgstr "このクリップは以前のバージョンまたは他のソフトで作られたものです。100% を超えると、ランプがカーブの名前どおりの形になっていません。これで本来の形になります。ランプの後の部分は数フレームずれることがあります。"
+
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "This clip has its own speed, frame, effects or volume, which would be lost"
 msgstr "このクリップには独自の速度、フレーム、エフェクト、音量があり、それらが失われます"
@@ -15031,6 +15035,10 @@ msgstr "トリム：端をドラッグ（重なり部分では、覆われたク
 #: crates/rveg-video/src/stabilize.rs
 msgid "Tripod"
 msgstr "三脚"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "True speed curves"
+msgstr "本来の速度カーブ"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"

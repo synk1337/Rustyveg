@@ -14527,6 +14527,10 @@ msgstr "İnce (100)"
 msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
 msgstr "Bu FFmpeg konuşmayı yazıya dökemiyor: “full” sürümüyle 8 veya üzeri gerekir."
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "This clip comes from an earlier version or from another program: above 100%, its ramps do not have the shape their curve says. This gives it to them. What comes after a ramp may shift by a few frames."
+msgstr "Bu klip önceki bir sürümden veya başka bir programdan geliyor: %100'ün üzerinde rampaları, eğrilerinin belirttiği şekle sahip değil. Bu, onlara o şekli verir. Bir rampadan sonra gelenler birkaç kare kayabilir."
+
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "This clip has its own speed, frame, effects or volume, which would be lost"
 msgstr "Bu klibin kendine ait hızı, kadrajı, efektleri veya ses düzeyi var; bunlar kaybolur"
@@ -15088,6 +15092,10 @@ msgstr "Kırpma: bir kenarı sürükleyin (örtüşmede, örtülen klibin sonu �
 #: crates/rveg-video/src/stabilize.rs
 msgid "Tripod"
 msgstr "Tripod"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "True speed curves"
+msgstr "Gerçek hız eğrileri"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"

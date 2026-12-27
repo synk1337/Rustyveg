@@ -14480,6 +14480,10 @@ msgstr "极细 (100)"
 msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
 msgstr "此 FFmpeg 无法将语音写成文字：需要 8 或更高版本的“full”构建。"
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "This clip comes from an earlier version or from another program: above 100%, its ramps do not have the shape their curve says. This gives it to them. What comes after a ramp may shift by a few frames."
+msgstr "此剪辑来自较早的版本或其他软件：超过 100% 时，其渐变的形状与曲线名称不符。此操作会赋予它们正确的形状。渐变之后的内容可能会偏移几帧。"
+
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "This clip has its own speed, frame, effects or volume, which would be lost"
 msgstr "此剪辑有自己的速度、取景、效果或音量，放回后会丢失"
@@ -15040,6 +15044,10 @@ msgstr "修剪：拖动边缘（在重叠处，被覆盖片段的结尾会移到
 #: crates/rveg-video/src/stabilize.rs
 msgid "Tripod"
 msgstr "三脚架"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "True speed curves"
+msgstr "真实速度曲线"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"

@@ -105,7 +105,8 @@ impl Run {
 
     fn pace(&self) -> Pace {
         match (self.steady(), &self.velocity) {
-            (None, Some(v)) => Pace::Changing(v.envelope().keys().iter().map(|k| (k.time, self.rate * k.value, k.curve)).collect()),
+            // The other programs know plain curves only.
+            (None, Some(v)) => Pace::Changing(rveg_core::in_plain_curves(v.envelope()).keys().iter().map(|k| (k.time, self.rate * k.value, k.curve)).collect()),
             (speed, _) => Pace::Steady(speed.unwrap_or(1.0)),
         }
     }

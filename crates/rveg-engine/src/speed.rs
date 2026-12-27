@@ -152,7 +152,7 @@ impl SpeedPreset {
     }
 
     fn over_clip(&self, length: Time, strength: f64) -> Envelope<f64> {
-        Envelope::from_keys(self.points.iter().map(|(x, v, c)| Keyframe::new(length.scale(*x), stronger(*v, strength), *c)))
+        Envelope::from_keys(self.points.iter().map(|(x, v, c)| Keyframe::new(length.scale(*x), stronger(*v, strength), *c))).even()
     }
 
     /// Repeated on `grid` (instants of the clip that cover it whole); `first`: the rank of its first
@@ -172,7 +172,7 @@ impl SpeedPreset {
             keys.push(Keyframe::new(grid[grid.len() - 1], stronger(v, strength), c));
         }
         // Only the points around the clip (one on each side), as after a trim.
-        Envelope::from_keys(keys).split_at(Time::ZERO).1.split_at(length).0
+        Envelope::from_keys(keys).even().split_at(Time::ZERO).1.split_at(length).0
     }
 
     /// The envelope for a clip that lasts `length`. `grid` covers it for a preset on the beat (see
@@ -304,13 +304,13 @@ impl SpeedCurve {
                     let near = next.is_some_and(|k| (k.time - if t < from { from } else { to }).0.abs() < JOIN.0);
                     let steady = v == end.value && next.is_none_or(|k| k.value == v);
                     if t > Time::ZERO && !near && !steady {
-                        keys.push(Keyframe::new(t, v, Smooth));
+                        keys.push(Keyframe { even: true, ..Keyframe::new(t, v, Smooth) });
                     }
                 }
                 keys.extend(new.iter().map(|k| Keyframe { time: k.time + shift, ..k.clone() }));
                 // Leaving it is smooth too.
                 if let Some(k) = keys.iter_mut().find(|k| k.time == to) {
-                    k.curve = Smooth;
+                    (k.curve, k.even) = (Smooth, true);
                 }
                 Envelope::from_keys(keys)
             }

@@ -28,4 +28,4 @@ pub use curve::Curve;
 pub use envelope::{Envelope, Keyframe, Lerp, Param};
 pub use params::{ParamKind, ParamSpec, ParamValue, ParamValues, Params, PluginInfo, PluginRef};
 pub use time::{FLICKS_PER_SECOND, FrameRate, Time};
-pub use velocity::{MAX_VELOCITY, MIN_VELOCITY, VelocityMap};
+pub use velocity::{MAX_VELOCITY, MIN_VELOCITY, VelocityMap, in_plain_curves, looks_uneven, speed_at_height, speed_height};

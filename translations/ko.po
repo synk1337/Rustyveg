@@ -14470,6 +14470,10 @@ msgstr "가장 얇게 (100)"
 msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
 msgstr "이 FFmpeg는 말을 글로 옮길 수 없습니다. 버전 8 이상의 “full” 빌드가 필요합니다."
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "This clip comes from an earlier version or from another program: above 100%, its ramps do not have the shape their curve says. This gives it to them. What comes after a ramp may shift by a few frames."
+msgstr "이 클립은 이전 버전이나 다른 프로그램에서 만들어졌습니다. 100%를 넘으면 램프가 곡선 이름대로의 모양이 아닙니다. 이 기능은 그 모양을 되찾아 줍니다. 램프 뒤의 내용은 몇 프레임 밀릴 수 있습니다."
+
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "This clip has its own speed, frame, effects or volume, which would be lost"
 msgstr "이 클립에는 고유한 속도, 프레임, 효과 또는 볼륨이 있어 사라지게 됩니다"
@@ -15030,6 +15034,10 @@ msgstr "트리밍: 가장자리를 드래그 (겹친 부분에서는 가려진 �
 #: crates/rveg-video/src/stabilize.rs
 msgid "Tripod"
 msgstr "삼각대"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "True speed curves"
+msgstr "실제 속도 곡선"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"

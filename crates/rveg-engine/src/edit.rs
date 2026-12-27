@@ -478,12 +478,50 @@ pub fn stretch_end(p: &mut Project, id: Id, new_end: Time, min_len: Time) {
 /// The velocity envelope a clip starts with: normal speed. The points added to it take its curve,
 /// smooth: the speed changes without a jolt.
 pub fn normal_speed() -> Envelope<f64> {
-    Envelope::constant(1.0).key(Time::ZERO, 1.0, Curve::Smooth)
+    Envelope::constant(1.0).key(Time::ZERO, 1.0, Curve::Smooth).even()
 }
 
 /// `env` with the smooth curve at each of its points, but those that hold their speed (freezes).
 pub fn smoothed(env: &Envelope<f64>) -> Envelope<f64> {
-    Envelope::from_keys(env.keys().iter().map(|k| Keyframe { curve: if k.curve == Curve::Hold { Curve::Hold } else { Curve::Smooth }, ..k.clone() }))
+    Envelope::from_keys(env.keys().iter().map(|k| Keyframe { curve: if k.curve == Curve::Hold { Curve::Hold } else { Curve::Smooth }, ..k.clone() })).even()
+}
+
+/// Does [`smoothed`] change something in the speed curve `env`?
+pub fn is_rough(env: &Envelope<f64>) -> bool {
+    rveg_core::looks_uneven(env) || smoothed(env) != env.clone().even()
+}
+
+/// A new point on the speed curve `env`, at `t`: the speed does not change. Where it was steady, the
+/// parts on both sides are then those drawn ([`Keyframe::even`]); elsewhere, they stay what they were.
+pub fn add_speed_point(env: &mut Envelope<f64>, t: Time) {
+    add_key_keeping_value(env, t);
+    let keys = env.keys();
+    let i = keys.partition_point(|k| k.time < t);
+    let v = keys[i].value;
+    let steady = |k: Option<&Keyframe<f64>>| k.is_none_or(|k| k.value == v);
+    let (before, after) = (steady(i.checked_sub(1).map(|j| &keys[j])), steady(keys.get(i + 1)));
+    if let (true, Some(j)) = (before, i.checked_sub(1)) {
+        env.set_even(j, true);
+    }
+    if after {
+        env.set_even(i, true);
+    }
+}
+
+/// Moves the point `index` of a speed curve, and gives the parts on both sides of it the curve
+/// drawn. Returns its new number.
+pub fn move_speed_point(env: &mut Envelope<f64>, index: usize, t: Time, v: f64) -> usize {
+    let i = env.move_key(index, t, v);
+    for j in i.saturating_sub(1)..=i {
+        env.set_even(j, true);
+    }
+    i
+}
+
+/// The curve of the part of a speed curve that starts at its point `index`: the one drawn.
+pub fn set_speed_curve(env: &mut Envelope<f64>, index: usize, curve: Curve) {
+    env.set_curve(index, curve);
+    env.set_even(index, true);
 }
 
 /// Velocity envelope of an event, video or audio.
@@ -1219,8 +1257,9 @@ pub(crate) fn place_events(p: &mut Project, rt: &Runtime, media: Id, offset: Tim
 /// Adds a key to an envelope, keeping the current value at that time.
 pub fn add_key_keeping_value<T: rveg_core::Lerp>(env: &mut Envelope<T>, t: Time) {
     let v = env.value_at(t);
-    let curve = env.keys()[env.keys().partition_point(|k| k.time <= t).saturating_sub(1)].curve;
-    env.insert(rveg_core::Keyframe::new(t, v, curve));
+    let before = &env.keys()[env.keys().partition_point(|k| k.time <= t).saturating_sub(1)];
+    let (curve, even) = (before.curve, before.even);
+    env.insert(rveg_core::Keyframe { even, ..rveg_core::Keyframe::new(t, v, curve) });
 }
 
 /// The keyframe button of a setting: a key at `t` that changes nothing. Even the only one is a
@@ -1982,6 +2021,43 @@ mod tests {
         assert_eq!(env.keys().len(), 3);
         assert_eq!(env.value_at(s(1.0)), 0.5);
     }
+    #[test]
+    fn new_ramps_have_the_curve_drawn_and_old_ones_keep_theirs() {
+        let half = |env: &Envelope<f64>| rveg_core::speed_height(env.value_at(s(1.5)));
+        let drawn = (rveg_core::speed_height(1.0) + rveg_core::speed_height(4.0)) / 2.0;
+        // Made here: two points, one of them pulled up.
+        let mut env = normal_speed();
+        add_speed_point(&mut env, s(1.0));
+        add_speed_point(&mut env, s(2.0));
+        move_speed_point(&mut env, 2, s(2.0), 4.0);
+        assert!((half(&env) - drawn).abs() < 1e-9 && !rveg_core::looks_uneven(&env));
+        // A point added in the middle of it: the parts on both sides are of the same kind.
+        let speed = env.value_at(s(1.5));
+        add_speed_point(&mut env, s(1.5));
+        assert!(env.value_at(s(1.5)) == speed && env.keys().iter().all(|k| k.even));
+
+        // From a project made before: the same, until it is touched.
+        let old = Envelope::from_keys([(0.0, 1.0), (1.0, 1.0), (2.0, 4.0), (5.0, 4.0), (6.0, 0.5)].map(|(t, v)| Keyframe::at(t, v, Curve::Smooth)));
+        assert!(old.value_at(s(1.5)) == 2.5 && rveg_core::looks_uneven(&old) && is_rough(&old));
+        let mut env = old.clone();
+        add_speed_point(&mut env, s(1.5));
+        assert_eq!(env.value_at(s(1.5)), 2.5);
+        // Its ramp gets the curve chosen in the menu; the other one stays.
+        let mut env = old.clone();
+        set_speed_curve(&mut env, 1, Curve::Linear);
+        assert!((half(&env) - drawn).abs() < 1e-9);
+        assert_eq!(env.value_at(s(5.5)), old.value_at(s(5.5)));
+        // Cut, trimmed, stretched: a ramp stays what it is.
+        let ramp = env.even();
+        let (a, b) = ramp.split_at(s(1.5));
+        let longer = moved_with_edges(&ramp, s(7.0), s(9.0), s(0.04));
+        assert!([a, b, longer, ramp.stretched(2.0), ramp.shifted(s(1.0)), smoothed(&old)].iter().all(|e| e.keys().iter().all(|k| k.even)));
+        // Kept in the project, and left out when there is nothing to say.
+        let json = serde_json::to_string(&ramp).unwrap();
+        assert_eq!(serde_json::from_str::<Envelope<f64>>(&json).unwrap(), ramp);
+        assert!(!serde_json::to_string(&old).unwrap().contains("even"));
+    }
+
         /// Video track `track` made of events at the given intervals (in seconds).
     fn strip(p: &mut Project, rt: &Runtime, clock: Id, track: usize, spans: &[(f64, f64)]) -> Vec<Id> {
         spans

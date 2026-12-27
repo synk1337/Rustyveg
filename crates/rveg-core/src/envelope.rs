@@ -6,16 +6,30 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::velocity::{speed_at_height, speed_height};
 use crate::{Curve, Time};
 
 /// Linearly interpolable value; the curve shape is applied before the call.
 pub trait Lerp: Clone {
     fn lerp(a: Self, b: Self, t: f64) -> Self;
+
+    /// The same for a keyframe that is [`even`](Keyframe::even).
+    fn lerp_even(a: Self, b: Self, t: f64) -> Self {
+        Self::lerp(a, b, t)
+    }
 }
 
 impl Lerp for f64 {
     fn lerp(a: f64, b: f64, t: f64) -> f64 {
         a + (b - a) * t
+    }
+
+    fn lerp_even(a: f64, b: f64, t: f64) -> f64 {
+        // Up to 100 %, the heights are the speeds.
+        if a.max(b) <= 1.0 || t <= 0.0 || t >= 1.0 {
+            return if t >= 1.0 { b } else { f64::lerp(a, b, t.max(0.0)) };
+        }
+        speed_at_height(f64::lerp(speed_height(a), speed_height(b), t))
     }
 }
 
@@ -35,15 +49,25 @@ pub struct Keyframe<T> {
     /// 1, a curve, without a jump of its speed. The other values take no notice of it.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub glide: f32,
+    /// For a speed: the curve is the one drawn on the clip and seen in the picture, where twice as fast
+    /// is as far from 100 % as twice as slow ([`speed_height`]). `false`, the plain numbers: from
+    /// 50 % to 400 %, most of the change is then seen at once. So are the speeds of the projects made before
+    /// (their cuts stay on the same pictures) and those that come from other programs.
+    #[serde(default, skip_serializing_if = "is_off")]
+    pub even: bool,
 }
 
 fn is_zero(x: &f32) -> bool {
     *x == 0.0
 }
 
+fn is_off(x: &bool) -> bool {
+    !*x
+}
+
 impl<T> Keyframe<T> {
     pub fn new(time: Time, value: T, curve: Curve) -> Self {
-        Keyframe { time, value, curve, glide: 0.0 }
+        Keyframe { time, value, curve, glide: 0.0, even: false }
     }
 
     /// Shortcut: time given in seconds.
@@ -180,6 +204,19 @@ impl<T: Lerp> Envelope<T> {
         }
     }
 
+    /// See [`Keyframe::even`].
+    pub fn set_even(&mut self, index: usize, even: bool) {
+        if let Some(k) = self.keys.get_mut(index) {
+            k.even = even;
+        }
+    }
+
+    /// The same, all its keys [`even`](Keyframe::even): a speed whose curves are those drawn.
+    pub fn even(mut self) -> Self {
+        self.keys.iter_mut().for_each(|k| k.even = true);
+        self
+    }
+
     pub fn set_glide(&mut self, index: usize, glide: f32) {
         if let Some(k) = self.keys.get_mut(index) {
             k.glide = glide;
@@ -228,7 +265,8 @@ impl<T: Lerp> Envelope<T> {
         }
         let (a, b) = (&keys[i - 1], &keys[i]);
         let x = (t - a.time).0 as f64 / (b.time - a.time).0 as f64;
-        T::lerp(a.value.clone(), b.value.clone(), a.curve.shape(x))
+        let way = if a.even { T::lerp_even } else { T::lerp };
+        way(a.value.clone(), b.value.clone(), a.curve.shape(x))
     }
 }
 

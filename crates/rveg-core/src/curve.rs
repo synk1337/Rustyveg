@@ -56,6 +56,19 @@ impl Curve {
         }
     }
 
+    /// Where the shaped progress reaches `y`: the inverse of [`Curve::shape`] (`Hold` jumps at the end).
+    pub fn reaches(self, y: f64) -> f64 {
+        let y = y.clamp(0.0, 1.0);
+        match self {
+            Curve::Linear => y,
+            Curve::Fast => 1.0 - (1.0 - y).sqrt(),
+            Curve::Slow => y.sqrt(),
+            Curve::Smooth => 0.5 - ((1.0 - 2.0 * y).asin() / 3.0).sin(),
+            Curve::Sharp => 0.5 + ((y - 0.5) / 4.0).cbrt(),
+            Curve::Hold => 1.0,
+        }
+    }
+
     /// `f32` version, handy for fades and transitions.
     pub fn shape_f32(self, x: f32) -> f32 {
         self.shape(x as f64) as f32
@@ -99,6 +112,16 @@ mod tests {
                 let y = c.shape(i as f64 / 100.0);
                 assert!(y >= prev - 1e-12, "{c:?} is not monotonic");
                 prev = y;
+            }
+        }
+    }
+
+    #[test]
+    fn a_shape_can_be_read_backward() {
+        for c in Curve::ALL.into_iter().filter(|c| *c != Curve::Hold) {
+            for i in 0..=200 {
+                let y = i as f64 / 200.0;
+                assert!((c.shape(c.reaches(y)) - y).abs() < 1e-12, "{c:?} at {y}");
             }
         }
     }

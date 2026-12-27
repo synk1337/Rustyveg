@@ -74,7 +74,7 @@ enum From {
     AtHand,
     /// The copies with enough pixels: playback.
     Copies,
-    /// Any copy: playback backward or fast.
+    /// Any copy: playback backward, fast, or that does not follow.
     AnyCopy,
 }
 
@@ -99,6 +99,29 @@ fn in_reach(frames: &[i64], render: f32, each: f32, ready: impl Fn(i64) -> bool)
     match frames.first() {
         Some(f) if !ready(*f) => &frames[((render / each.max(0.1)).ceil() as usize).min(frames.len() / 2)..],
         _ => frames,
+    }
+}
+
+/// Whether playback follows. Once it has been late for [`Lateness::PATIENCE`], any copy will do until it
+/// stops: a picture a little less sharp is worth more than one that does not move.
+#[derive(Default)]
+struct Lateness {
+    last: Option<i64>,
+    /// Time of the frames that were not ready, less half of that of those that were (ms).
+    owed: f32,
+    any_copy: bool,
+}
+
+impl Lateness {
+    const PATIENCE: f32 = 400.0;
+
+    /// Playback asks for `frame`, which stays `each` ms on screen.
+    fn note(&mut self, frame: i64, each: f32, ready: bool) {
+        if self.last != Some(frame) {
+            self.last = Some(frame);
+            self.owed = (self.owed + if ready { -each / 2.0 } else { each }).max(0.0);
+            self.any_copy |= self.owed > Self::PATIENCE;
+        }
     }
 }
 
@@ -498,6 +521,7 @@ pub struct Preview {
     shown_image: Option<Picture>,
     stamp: u64,
     pub pace: Pace,
+    lateness: Lateness,
     /// Duration of a render lately (ms).
     usual_ms: f32,
     /// Duration of the last render (ms), for display.
@@ -518,7 +542,7 @@ impl Preview {
                 std::thread::Builder::new().name(format!("preview-{i}")).spawn(move || worker(&shared, &tx, &ctx, &gpu)).expect("render thread")
             })
             .collect();
-        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, part: 1, of_copies: false, resting: None, content: None, ram: None, watch: None, given: 0, still: (0, Instant::now()), late: None, chased: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, part: 1, of_copies: false, resting: None, content: None, ram: None, watch: None, given: 0, still: (0, Instant::now()), late: None, chased: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), lateness: Lateness::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
     }
 
     /// Another one, beside that of the project: it keeps `part` times fewer frames.
@@ -705,6 +729,10 @@ impl Preview {
         if let Some(f) = frames.first() {
             let ready = if self.in_ram(*f) { Some(true) } else { self.cache.get(f).map(|(_, exact)| *exact) };
             self.pace.note(self.generation, *f, used == Use::Still, ready);
+            match used {
+                Use::Playing { each, .. } => self.lateness.note(*f, each, ready.is_some()),
+                Use::Still => self.lateness = Lateness::default(),
+            }
         }
         // We keep a little lead and lag around the requested frames (spaced out at high
         // frame rates: one in 9 at 1000 fps).
@@ -721,8 +749,8 @@ impl Preview {
         let from = match used {
             Use::Still if self.of_copies => From::Copies,
             Use::Still => From::AtHand,
-            Use::Playing { any_copy: true, .. } => From::AnyCopy,
-            Use::Playing { any_copy: false, .. } => From::Copies,
+            Use::Playing { any_copy, .. } if any_copy || self.lateness.any_copy => From::AnyCopy,
+            Use::Playing { .. } => From::Copies,
         };
         let reached = match used {
             Use::Playing { each, .. } => in_reach(frames, self.usual_ms, each, |f| self.cache.contains_key(&f) || in_ram(&f)),
@@ -952,6 +980,23 @@ mod tests {
     /// A 10 × 10 frame: 400 bytes.
     fn picture() -> Picture {
         (egui::ColorImage::filled([10, 10], egui::Color32::WHITE), None)
+    }
+
+    #[test]
+    fn a_playback_that_does_not_follow_takes_any_copy() {
+        let each = 40.0;
+        // A frame late now and then: nothing changes.
+        let mut l = Lateness::default();
+        (0..500).for_each(|f| l.note(f, each, f % 4 != 0));
+        assert!(!l.any_copy);
+        // The same frame asked for at every refresh of the screen counts once.
+        (0..100).for_each(|_| l.note(1000, each, false));
+        assert!(!l.any_copy);
+        // Late every time: after less than half a second, and for good.
+        (1001..1011).for_each(|f| l.note(f, each, false));
+        assert!(l.any_copy);
+        (1011..1100).for_each(|f| l.note(f, each, true));
+        assert!(l.any_copy);
     }
 
     #[test]

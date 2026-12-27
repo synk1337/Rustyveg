@@ -107,6 +107,23 @@ Foundational choices that matter for what comes next:
 **Done.** Envelope from −100% to +1000% with the six curves, event playback rate, looping.
 The source position is the integral of the speed; since each curve is a polynomial of degree ≤ 3,
 Simpson's rule gives the **exact** integral of each segment (no drift, even over hours).
+
+**The curve drawn is the curve seen** (`Keyframe::even`, `velocity::speed_height`). A speed is felt by how many
+times faster it is, not by its number. Shaped in plain percents, as in Vegas, a ramp from 50 to 400 % has
+done more than two thirds of its way for the eye when it is half way in time: a linear ramp looks like a fast one, a slow one
+looks almost straight, and a smooth ramp down holds, then brakes all at once. The curve therefore
+shapes the **height of the line** on the clip, not the number: even up to 100 % (a freeze and a rewind have
+their place there), then by ratios, with no corner at 100 %. Linear is a straight line, smooth is the same
+going up and down. Below 100 %, both ways are the same thing. Above, the speed is an exponential of a
+polynomial: its integral is Gauss's, ten points on either side of 100 %, exact to a billionth. Checked on 6,960
+exported frames (6 curves, up and down, over 0.16 and 1 s, sources of 30, 60 and 600 fps), each compared
+with a calculation made apart: none is wrong.
+The mark is on each point, for the part that starts there. The projects made before do not have it: **their ramps
+play the same frames as ever**, their cuts and their beats stay where they are. A part takes the new way
+when its curve or one of its ends is changed, or all at once with *True speed curves* (Properties, the clip's menu,
+shown only where it would change something). What comes from another program keeps plain curves, and
+what goes there is told in plain ones (`in_plain_curves`).
+
 Resampling of a slowed-down clip or of another frame rate, per clip (clip properties, or the
 clip's right-click menu for every selected clip): the frame that covers each instant (sharp, the
 default for new clips, as in Premiere Pro and Resolve), a blend of the two nearest (smoother, with
@@ -209,7 +226,7 @@ version (`PanCrop::on_pictures`). Those of the effects do not follow: masks and 
 the picture.
 
 **A line without corners.** The line of a clip goes from −100 % to 1000 %, 100 % at mid-height
-(`timeline::vel_y`). Up to 100 % its scale is even; above, it tightens little by little, starting at
+(`speed_height`, which the curves follow too, § 4.1). Up to 100 % its scale is even; above, it tightens little by little, starting at
 the very pace it had below, so that a curve crossing 100 % shows no peak the speed does not have.
 Points added by hand are **smooth** from the start, and one button (Properties, the clip's menu)
 gives the smooth curve to every point of a curve but its freezes.
@@ -1789,6 +1806,10 @@ Checked by captures of the whole window, from 1200 × 800 to 2560 × 1360, in se
 Real-time playback: master audio thread → the clock requests frame *n* → cache or GPU render →
 display. When falling behind, the preview quality is lowered (Draft / Preview / Good / Best,
 full / half / quarter) as in Vegas, instead of letting the audio drift out of sync.
+The sound card asks for its samples about every 10 ms, and the position used to move by such steps: at 60 fps, a
+frame stayed on screen for 8 ms, the next one for 22. Between two buffers it now goes on with the time that passes
+(`playback::follow`), held by what the card was given (the gap is made up for over a quarter of a second, and
+it never goes back nor past the sound). At 60 fps on a 240 Hz screen, the spread went from 5.7 to 1.9 ms.
 
 ### 5.1 The GPU engine
 
@@ -1902,7 +1923,11 @@ averages of its pixels at once, which is the picture one would get by reducing t
 
 **When it is shown.** A frame plan has a quality and a rule on copies (`Copies`). An export never
 uses them. In the preview, while something moves (playback, a drag), a copy serves when it is at
-least as large as what is shown; backward and in fast playback, any copy does. Once at rest for
+least as large as what is shown; backward and in fast playback, any copy does. So does it for a clip that
+goes through its media faster than a decoder does: over 600 million pixels a second where it is the
+fastest (`pixels_per_second`), as 2560 × 1100 at 600 fps does as soon as it is not in slow motion. At full
+quality, such a clip showed 82 frames out of 182; it now shows 214 out of 217. And if the preview falls behind for
+0.4 s all the same (`preview::Lateness`), any copy does until playback stops. Once at rest for
 0.18 s, the frame is made again from the original: what is looked at closely, graded or measured is
 always the real picture, and the RAM preview is made from the originals only. Hovering over the size
 under the preview says "(proxy)" when the picture comes from one.
@@ -2386,7 +2411,8 @@ envelopes. The measured values are in the tests (`shapes_match_vegas_2026_render
 1. **Curves** — linear, smooth (3x² − 2x³) and sharp (½ + 4(x − ½)³) were already exact.
    Fast and slow are **parabolas** in Vegas (1 − (1 − x)², x²), not cubics:
    fixed, error < 1e-4. A fade-out is the complement (1 − curve), as here. Video
-   fades (8-bit) and the velocity envelope follow the same shapes.
+   fades (8-bit) and the velocity envelope follow the same shapes. *Ours go further for the
+   velocity: they shape the line that is drawn, not the percents (§ 4.1).*
 2. **Velocity** — the 300 measured frames (5 curves × 60 frames) are reproduced **to the exact
    frame**: Vegas integrates the speed exactly, as we do, and, with resampling disabled, shows
    the source frame that covers the instant (integer part), like `Resample::Nearest`.

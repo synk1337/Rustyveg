@@ -156,6 +156,8 @@ effects do not change.
   does not is listed.
 - While you trim, the preview shows the very frame you are cutting on, and the points of the speed and of the
   Pan/Crop move with the edge.
+- **Ramps that do what they say** *(next version)*: linear, smooth, fast or slow, the speed follows the very line you
+  see on the clip, as smooth on the way down as on the way up. Older projects keep their timing to the frame.
 - Space goes back to where playback started, or pauses in place: one key switches.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
 - Any panel can leave the editor for a window of its own, and fill another screen.
@@ -183,7 +185,10 @@ effects do not change.
 - Projects open at once, even with hours of recordings, and their sound does not fill the memory.
 - **A RAM preview that shares**: it plays any passage smoothly, always leaves memory to your other
   programs, and gives some back when a game needs it.
-- Proxies made in the background, so 4K plays smoothly forward and backward.
+- Proxies made in the background, so 4K plays smoothly forward and backward, and so do ramps on clips filmed at 240
+  or 600 fps *(next version)*.
+- Every picture stays on screen as long as the others *(next version)*: playback follows the sound without the small
+  jumps of the sound card.
 - After a crash or a power cut, Rustyveg offers to recover the work that was not saved. Undo history
   is kept when you reopen a project.
 - Robots edit at random for hours, and damaged files are opened on purpose, to find crashes before you do.

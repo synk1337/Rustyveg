@@ -14492,6 +14492,10 @@ msgstr "Fin (100)"
 msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
 msgstr "Ce FFmpeg ne sait pas transcrire la voix : il faut la version 8 ou plus récente, en édition « full »."
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "This clip comes from an earlier version or from another program: above 100%, its ramps do not have the shape their curve says. This gives it to them. What comes after a ramp may shift by a few frames."
+msgstr "Ce clip vient d'une version précédente ou d'un autre logiciel : au-dessus de 100 %, ses rampes n'ont pas la forme que leur courbe annonce. Ce bouton la leur donne. Ce qui suit une rampe peut se décaler de quelques images."
+
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "This clip has its own speed, frame, effects or volume, which would be lost"
 msgstr "Ce clip a sa propre vitesse, son cadre, ses effets ou son volume, qui seraient perdus"
@@ -15053,6 +15057,10 @@ msgstr "Rogner : glisser un bord (dans un chevauchement, la fin du clip recouver
 #: crates/rveg-video/src/stabilize.rs
 msgid "Tripod"
 msgstr "Trépied"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "True speed curves"
+msgstr "Vraies courbes de vitesse"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"

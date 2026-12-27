@@ -624,11 +624,14 @@ impl Robot<'_> {
     fn speed(&mut self) {
         let id = self.clip();
         let length = edit::span(self.p(), id).map_or(Time::from_seconds(1.0), |(a, b, _)| b - a);
-        let how = self.dice.below(7);
+        let how = self.dice.below(8);
         let env = self.envelope(length, |d| if d.once_in(6) { 0.0 } else { d.between(-4.0, 8.0) });
+        // Made here, or in a project of before.
+        let env = if self.dice.once_in(3) { env } else { env.even() };
+        let (which, speed, shape) = (self.dice.below(6), self.dice.between(-1.0, 10.0), *self.dice.pick(&Curve::ALL));
         let (preset, every, strength, cursor) = (self.dice.pick(SPEED_PRESETS), self.every(), self.dice.between(0.0, 2.0), self.within(id));
         let place = *self.dice.pick(&[Place::Start, Place::Cursor, Place::Whole]);
-        self.journal.note(format!("speed how={how} id={id:?} env={env:?} preset={} every={every:?} strength={strength} cursor={cursor:?} place={place:?}", preset.id));
+        self.journal.note(format!("speed how={how} id={id:?} env={env:?} preset={} every={every:?} strength={strength} cursor={cursor:?} place={place:?} which={which} speed={speed} shape={shape:?}", preset.id));
         if how == 5 {
             self.curve = SpeedCurve::of(self.p(), id).or(self.curve.take());
             return;
@@ -651,6 +654,20 @@ impl Robot<'_> {
                     && let Some(old) = edit::velocity_mut(p, id)
                 {
                     *old = Some(v);
+                }
+            }
+            7 => {
+                // By hand: a point added, moved, the curve after it chosen.
+                let owner = edit::speed_owner(p, id);
+                let Some((start, end, _)) = edit::span(p, owner) else { return };
+                if let Some(v) = edit::velocity_mut(p, owner) {
+                    let v = v.get_or_insert_with(edit::normal_speed);
+                    let at = (cursor - start).max(Time::ZERO).min(end - start);
+                    let was = v.value_at(at);
+                    edit::add_speed_point(v, at);
+                    assert_eq!(v.value_at(at), was, "a new point changes the speed");
+                    let i = edit::move_speed_point(v, which % v.keys().len(), at, speed);
+                    edit::set_speed_curve(v, i, shape);
                 }
             }
             _ => {

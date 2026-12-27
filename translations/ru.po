@@ -14571,6 +14571,10 @@ msgstr "Тонкий (100)"
 msgid "This FFmpeg cannot write speech down: that takes version 8 or later, in its “full” build."
 msgstr "Этот FFmpeg не умеет записывать речь: нужна версия 8 или новее в сборке «full»."
 
+#: crates/rustyveg-app/src/inspector.rs
+msgid "This clip comes from an earlier version or from another program: above 100%, its ramps do not have the shape their curve says. This gives it to them. What comes after a ramp may shift by a few frames."
+msgstr "Этот клип создан в более ранней версии или в другой программе: выше 100 % его рампы не имеют той формы, которую обозначает их кривая. Это придаёт им её. То, что следует за рампой, может сместиться на несколько кадров."
+
 #: crates/rustyveg-app/src/timelines_ui.rs
 msgid "This clip has its own speed, frame, effects or volume, which would be lost"
 msgstr "У этого клипа своя скорость, кадр, эффекты или громкость — они бы потерялись"
@@ -15133,6 +15137,10 @@ msgstr "Подрезка: перетащите край (при перекрыт
 #: crates/rveg-video/src/stabilize.rs
 msgid "Tripod"
 msgstr "Штатив"
+
+#: crates/rustyveg-app/src/inspector.rs
+msgid "True speed curves"
+msgstr "Истинные кривые скорости"
 
 #: crates/rustyveg-app/src/media_ui.rs
 msgid "Try to open them again"

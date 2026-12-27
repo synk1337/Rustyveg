@@ -9,12 +9,15 @@
 //!   computation. A project that is too heavy misses slices (a silence); it never blocks the
 //!   sound card.
 //!
-//! The playback position is that of the last slice sent to the sound card. The video follows
-//! it (and drops frames if the preview cannot keep up), never the other way round.
+//! The playback position is that of the sound. The card asks for it by buffers of about 10 ms: between
+//! two of them, the position goes on with the time that passes ([`follow`]), otherwise the frames of
+//! the video would stay on screen for 8 ms, then for 22. The video follows it (and drops frames if
+//! the preview cannot keep up), never the other way round.
 //!
 //! Without a usable sound card, a wall clock takes over (silent playback).
 
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::cell::Cell;
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, AtomicUsize, Ordering, fence};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -86,6 +89,73 @@ impl Ring {
     }
 }
 
+/// The buffer the sound card has just been given. One writer, the audio thread, and readers that try
+/// again when it was writing (`turn` is then odd, or has changed): no lock.
+#[derive(Default)]
+struct Given {
+    turn: AtomicU64,
+    generation: AtomicU64,
+    /// When, in nanoseconds since [`Shared::epoch`].
+    at: AtomicU64,
+    /// The project position (samples, bits of `f64`s) at its start and at its end.
+    from: AtomicU64,
+    to: AtomicU64,
+}
+
+impl Given {
+    fn write(&self, generation: u64, at: u64, from: f64, to: f64) {
+        let turn = self.turn.load(Ordering::Relaxed);
+        self.turn.store(turn + 1, Ordering::Relaxed);
+        fence(Ordering::Release);
+        self.generation.store(generation, Ordering::Relaxed);
+        self.at.store(at, Ordering::Relaxed);
+        self.from.store(from.to_bits(), Ordering::Relaxed);
+        self.to.store(to.to_bits(), Ordering::Relaxed);
+        self.turn.store(turn + 2, Ordering::Release);
+    }
+
+    /// Generation, instant, start and end; `None`: being written each time.
+    fn read(&self) -> Option<(u64, u64, f64, f64)> {
+        (0..100).find_map(|_| {
+            let turn = self.turn.load(Ordering::Acquire);
+            let read = |a: &AtomicU64| a.load(Ordering::Relaxed);
+            let all = (read(&self.generation), read(&self.at), f64::from_bits(read(&self.from)), f64::from_bits(read(&self.to)));
+            fence(Ordering::Acquire);
+            (turn % 2 == 0 && self.turn.load(Ordering::Relaxed) == turn).then_some(all)
+        })
+    }
+}
+
+/// Where the interface is in what is heard, all in seconds of playback since the start of its
+/// generation.
+#[derive(Clone, Copy)]
+struct Heard {
+    generation: u64,
+    at: Instant,
+    place: f64,
+}
+
+/// The sound card does not ask for its buffers to the exact millisecond: a gap is made up for over
+/// this time, unseen.
+const MADE_UP: f64 = 0.25;
+/// Beyond this lead of the sound, the position joins it at once.
+const LOST: f64 = 0.05;
+/// How far the position goes past the sound given: the card may be a little late, or the mix may have
+/// missed its turn, and the sound then waits.
+const PAST: f64 = 0.01;
+
+/// The place in what is heard, `dt` after it was `was`: it goes on with the time, held by the last
+/// buffer given (`from` a place `to` another, `ago`). It never goes back.
+fn follow(was: f64, dt: f64, (from, to, ago): (f64, f64, f64)) -> f64 {
+    let sound = (from + ago).min(to);
+    let next = was + dt;
+    let gap = sound - next;
+    if gap > LOST {
+        return sound;
+    }
+    (next + gap * (dt / MADE_UP).min(1.0)).min(to + PAST).max(was)
+}
+
 /// What the interface, the render thread and the audio thread share.
 struct Shared {
     ring: Ring,
@@ -95,8 +165,10 @@ struct Shared {
     /// Start (project samples) and speed (bits of an `f64`) of the current generation.
     from: AtomicI64,
     speed: AtomicU64,
-    /// Position heard, in project samples.
+    /// The last position given to the sound card, or where playback stopped, in project samples.
     position: AtomicI64,
+    given: Given,
+    epoch: Instant,
     quit: AtomicBool,
     /// Project to play: only the interface and the render thread touch it, never the audio thread.
     content: Mutex<(Arc<Project>, Arc<Runtime>)>,
@@ -113,6 +185,8 @@ impl Shared {
             from: AtomicI64::new(0),
             speed: AtomicU64::new(1f64.to_bits()),
             position: AtomicI64::new(0),
+            given: Given::default(),
+            epoch: Instant::now(),
             quit: AtomicBool::new(false),
             content: Mutex::new((project, rt)),
             levels: Mutex::new(Levels::default()),
@@ -127,6 +201,7 @@ pub struct Playback {
     pub device: String,
     /// Fallback wall clock: (start instant, start position).
     wall: Option<(Instant, i64)>,
+    heard: Cell<Option<Heard>>,
     sample_rate: u32,
     /// Speed of the current playback (1 = normal, negative = reverse).
     speed: f64,
@@ -154,7 +229,7 @@ impl Playback {
             Ok((s, r, name)) => (Some(s), Some(r), name),
             Err(e) => (None, None, tr!("no audio output ({error}): silent playback", error = e)),
         };
-        Playback { shared, stream, render, device, wall: None, sample_rate, speed: 1.0, started_at: Time::ZERO }
+        Playback { shared, stream, render, device, wall: None, heard: Cell::new(None), sample_rate, speed: 1.0, started_at: Time::ZERO }
     }
 
     pub fn is_playing(&self) -> bool {
@@ -216,6 +291,10 @@ impl Playback {
     }
 
     pub fn stop(&mut self) {
+        // It stays where it was seen.
+        if self.is_playing() && self.wall.is_none() {
+            self.shared.position.store(self.position().to_samples(self.sample_rate), Ordering::Relaxed);
+        }
         self.shared.playing.store(false, Ordering::Release);
         self.wall = None;
     }
@@ -229,9 +308,28 @@ impl Playback {
     pub fn position(&self) -> Time {
         let samples = match self.wall {
             Some((t0, p0)) => p0 + (t0.elapsed().as_secs_f64() * self.sample_rate as f64 * self.speed) as i64,
+            None if self.is_playing() => self.heard(),
             None => self.shared.position.load(Ordering::Relaxed),
         };
         Time::from_samples(samples, self.sample_rate)
+    }
+
+    /// The position of what is heard, in project samples.
+    fn heard(&self) -> i64 {
+        let sh = &self.shared;
+        let (generation, now) = (sh.generation.load(Ordering::Relaxed), Instant::now());
+        let start = sh.from.load(Ordering::Relaxed);
+        // Samples of the project per second of playback.
+        let pace = f64::from(self.sample_rate) * self.speed;
+        let was = self.heard.get().filter(|h| h.generation == generation).unwrap_or(Heard { generation, at: now, place: 0.0 });
+        let mut place = was.place;
+        if let Some((_, at, from, to)) = sh.given.read().filter(|g| g.0 == generation && pace != 0.0) {
+            let played = |p: f64| (p - start as f64) / pace;
+            let ago = now.duration_since(sh.epoch).as_secs_f64() - at as f64 / 1e9;
+            place = follow(place, now.duration_since(was.at).as_secs_f64(), (played(from), played(to), ago.max(0.0)));
+        }
+        self.heard.set(Some(Heard { generation, at: now, place }));
+        start + (place * pace) as i64
     }
 }
 
@@ -297,6 +395,7 @@ fn fill(data: &mut [f32], shared: &Shared, offset: &mut usize, mute: bool) {
     let generation = shared.generation.load(Ordering::Acquire);
     let frames = data.len() / ch;
     let mut done = 0;
+    let mut first = None;
     let mut heard = None;
     while done < frames {
         let tail = ring.tail.load(Ordering::Relaxed);
@@ -315,10 +414,11 @@ fn fill(data: &mut [f32], shared: &Shared, offset: &mut usize, mute: bool) {
         for (d, s) in data[done * ch..(done + n) * ch].iter_mut().zip(src) {
             *d = f32::from_bits(s.load(Ordering::Relaxed)).clamp(-1.0, 1.0);
         }
-        *offset += n;
-        done += n;
         let start = f64::from_bits(ring.start[slot].load(Ordering::Relaxed));
         let step = f64::from_bits(ring.step[slot].load(Ordering::Relaxed));
+        first.get_or_insert(start + *offset as f64 * step);
+        *offset += n;
+        done += n;
         heard = Some(start + *offset as f64 * step);
         if *offset == CHUNK {
             *offset = 0;
@@ -329,8 +429,9 @@ fn fill(data: &mut [f32], shared: &Shared, offset: &mut usize, mute: bool) {
         data.fill(0.0);
     }
     // No stale position if the interface has just restarted playback elsewhere.
-    if let Some(p) = heard.filter(|_| shared.generation.load(Ordering::Acquire) == generation) {
-        shared.position.store(p.round() as i64, Ordering::Relaxed);
+    if let (Some(from), Some(to)) = (first, heard.filter(|_| shared.generation.load(Ordering::Acquire) == generation)) {
+        shared.position.store(to.round() as i64, Ordering::Relaxed);
+        shared.given.write(generation, shared.epoch.elapsed().as_nanos() as u64, from, to);
     }
 }
 
@@ -474,6 +575,8 @@ mod tests {
         assert!(out.iter().all(|v| *v == 0.25), "the stale chunk is dropped");
         assert_eq!(sh.position.load(Ordering::Relaxed), 1000 - 200, "reverse: the position goes back");
         assert_eq!(offset, 100);
+        let (generation, _, from, to) = sh.given.read().unwrap();
+        assert_eq!((generation, from, to), (1, 1000.0, 800.0));
         // The rest of the same slice, then nothing: silence beyond.
         let mut long = vec![1.0f32; 2 * 300];
         fill(&mut long, &sh, &mut offset, false);
@@ -485,6 +588,41 @@ mod tests {
         sh.playing.store(false, Ordering::Relaxed);
         fill(&mut out, &sh, &mut offset, false);
         assert!(out.iter().all(|v| *v == 0.0));
+    }
+
+    /// Asks for the position at every refresh of a screen while a card takes buffers of 10 ms, `late` by
+    /// so many ms each. Returns (time, place), in seconds.
+    fn listened(refresh: f64, late: impl Fn(i64) -> f64) -> Vec<(f64, f64)> {
+        let (mut place, mut out) = (0.0, Vec::new());
+        for i in 0..(2.0 / refresh) as i64 {
+            let t = i as f64 * refresh;
+            let given = |k: i64| k as f64 * 0.01 + late(k) / 1000.0;
+            if let Some(k) = (0..=(t * 100.0) as i64 + 1).rev().find(|k| given(*k) <= t) {
+                place = follow(place, if i == 0 { 0.0 } else { refresh }, (k as f64 * 0.01, (k + 1) as f64 * 0.01, t - given(k)));
+            }
+            out.push((t, place));
+        }
+        out
+    }
+
+    #[test]
+    fn the_position_goes_on_between_two_buffers() {
+        for refresh in [1.0 / 60.0, 1.0 / 144.0, 1.0 / 240.0] {
+            // A card that asks at uneven times, up to 3 ms late.
+            let steps = listened(refresh, |k| ((k * 7919) % 31) as f64 / 10.0);
+            for pair in steps.windows(2).filter(|p| p[0].0 > 0.5) {
+                let pace = (pair[1].1 - pair[0].1) / refresh;
+                assert!((0.97..1.03).contains(&pace), "{refresh}: {pace} at {}", pair[0].0);
+            }
+            assert!(steps.iter().all(|(t, p)| (t - p).abs() < 0.01), "it stays with the sound");
+        }
+        // The mix misses its turn for 0.3 s: the position waits for the sound, then goes on with it.
+        let held = listened(1.0 / 240.0, |k| if k < 100 { 0.0 } else { 300.0 });
+        assert!(held.windows(2).all(|p| p[1].1 >= p[0].1), "never back");
+        let at = |t: f64| held[(t * 240.0) as usize].1;
+        assert!(at(1.29) <= 1.0 + PAST + 1e-9 && (at(1.9) - 1.6).abs() < 0.01, "{} {}", at(1.29), at(1.9));
+        // The sound is far ahead (the interface was stopped by something else): joined at once.
+        assert_eq!(follow(1.0, 0.004, (1.5, 1.51, 0.002)), 1.502);
     }
 
     #[test]
