@@ -36,7 +36,7 @@ It started with gaming montages, where every cut lands on the beat. The goal is 
 opens in two seconds, never loses your work, and is a pleasure to use for any video.
 
 > [!NOTE]
-> Rustyveg is at version 0.9 and moves fast. It edits real footage today, but it is not
+> Rustyveg is at version 0.10 and moves fast. It edits real footage today, but it is not
 > finished: keep copies of important projects, and [tell us](https://github.com/synk1337/Rustyveg/issues)
 > what goes wrong.
 
@@ -121,31 +121,42 @@ Ready-made lens flares to choose from, take apart and make your own. They follow
 behind what hides them, and use your own pictures.
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+<img src="images/multicam.webp" alt="Three cameras of a concert side by side under the preview, and the cuts from one to another on the timeline"><br>
+<b>Several cameras</b><br>
+Cameras and recorders are put in time by their sound, then shown side by side. Click the one you want while it
+plays: the cuts are made for you, and stay ordinary cuts.
+</td>
+<td width="50%" valign="top">
+<img src="images/takes.webp" alt="A clip with three takes: the list of its versions, with their pictures"><br>
+<b>Takes</b><br>
+Keep several versions of a shot in one clip, and compare them in place with one key. The length, the fades and the
+effects do not change.
+</td>
+</tr>
 </table>
 
 **Editing**
 - Slip, slide, ripple, rolling edits and time stretch, from the mouse or the keyboard. VEGAS Pro
   shortcuts work for everything Rustyveg can do (press <kbd>F1</kbd> for the list).
-- **The keys you already know** *(next version)*: at the first start, choose the shortcuts of VEGAS Pro, Premiere
+- **The keys you already know**: at the first start, choose the shortcuts of VEGAS Pro, Premiere
   Pro, DaVinci Resolve or CapCut, then change any key you like.
 - A source viewer to choose the best part of a clip before it reaches the timeline.
 - Pan/Crop in the preview, 20 ready-made camera moves and your own, smooth paths, stabilization.
 - **Vertical version**: a 16:9 project becomes 9:16, 4:5 or 1:1, and the frame follows whoever is filmed. Six
   layouts, with the player's camera above, below or over the game. The wide one stays as it is.
-- **Multicam** *(next version)*: cameras and recorders are put in time by their sound, then shown side by side.
-  Click the one you want while it plays: the cuts are made for you, and stay ordinary cuts.
-- **Takes** *(next version)*: keep several versions of a shot in one clip and compare them in place, with one key.
-- **Big projects stay tidy** *(next version)*: put tracks in folders that open, close and mute together, and find
+- **Big projects stay tidy**: put tracks in folders that open, close and mute together, and find
   any clip, title, effect, marker or spoken word with <kbd>Ctrl</kbd>+<kbd>F</kbd>.
-- **A project you can take with you** *(next version)*: gather it in one folder with its videos, sounds, pictures, LUTs
+- **A project you can take with you**: gather it in one folder with its videos, sounds, pictures, LUTs
   and fonts, to archive it or open it on another computer. Long recordings can be cut down to what the edit shows,
   with nothing encoded again.
-- **From and to other editors** *(next version)*: open an XML or EDL edit made in VEGAS Pro, Premiere Pro, DaVinci
+- **From and to other editors**: open an XML or EDL edit made in VEGAS Pro, Premiere Pro, DaVinci
   Resolve or Final Cut Pro, or export yours to finish it there. Tracks, cuts, speeds and fades come along, and what
   does not is listed.
 - While you trim, the preview shows the very frame you are cutting on, and the points of the speed and of the
-  Pan/Crop *(next version)* move with the edge.
-- Space goes back to where playback started, or pauses in place *(next version)*: one key switches.
+  Pan/Crop move with the edge.
+- Space goes back to where playback started, or pauses in place: one key switches.
 - The preview zooms with the mouse wheel, to place a mask, a title or a tracking cross to the pixel.
 - Any panel can leave the editor for a window of its own, and fill another screen.
 - Optical flow for smooth slow motion, and sources up to 1000 frames per second.
@@ -170,7 +181,7 @@ behind what hides them, and use your own pictures.
   presets of your own and a queue that works while you edit.
 - MP4 (H.264, HEVC, AV1), MOV (ProRes), GIF, or the sound alone, in SDR or HDR.
 - Projects open at once, even with hours of recordings, and their sound does not fill the memory.
-- **A RAM preview that shares** *(next version)*: it plays any passage smoothly, always leaves memory to your other
+- **A RAM preview that shares**: it plays any passage smoothly, always leaves memory to your other
   programs, and gives some back when a game needs it.
 - Proxies made in the background, so 4K plays smoothly forward and backward.
 - After a crash or a power cut, Rustyveg offers to recover the work that was not saved. Undo history
@@ -208,7 +219,7 @@ this off in the Help menu.
 
 ## Roadmap
 
-Nine versions are out, from the first timeline to a complete editor. Five steps are left before 1.0.
+Ten versions are out, from the first timeline to a complete editor. Four steps are left, up to 1.0.
 
 ### Done
 
@@ -224,34 +235,18 @@ Nine versions are out, from the first timeline to a complete editor. Five steps 
 | **0.8** | Sound that follows velocity, masks, keyframe timeline, autosave recovery, proxies |
 | **0.9** | Fast exports, OBS sound tracks, automatic subtitles, editing by the text, vertical versions, best moments, templates, tracking crosses, panels on other screens |
 | **0.9.1** | Open Flare, several timelines and timelines inside timelines, a preview that zooms |
-
-Version 0.9 brought what was planned for two versions, speed and gaming, then social videos. So 0.10 goes to
-long projects, and 0.9.1 already has its first two pieces.
+| **0.10** | Several cameras, takes, folders of tracks, search, XML and EDL from and to other editors, their shortcuts, projects gathered in one folder |
 
 ### To come
 
 | Version | Theme | Status |
 |:--:|---|:--:|
-| **0.10** | [Long projects](#010--long-projects) | **In progress** |
-| **0.11** | [AI on your own computer](#011--ai-on-your-own-computer) | Planned |
+| **0.11** | [AI on your own computer](#011--ai-on-your-own-computer) | **Next** |
 | **0.12** | [Professional sound](#012--professional-sound) | Planned |
 | **0.13** | [Professional picture](#013--professional-picture) | Planned |
 | **1.0** | [Trust](#10--trust) | Planned |
 
 The order can change with what you report. A crash always comes before a new feature.
-
-#### 0.10 · Long projects
-- [x] Open Flare: lens flares to choose from, take apart and make your own (0.9.1)
-- [x] Several timelines, and timelines inside timelines (0.9.1)
-- [x] Multicam: cameras put in time by their sound, shown side by side, and a click or a key to cut from one to
-  another while it plays (in the next version)
-- [x] Open the XML and EDL edits of other editors (in the next version)
-- [x] Export XML and EDL edits to other editors (in the next version)
-- [x] Shortcuts of VEGAS Pro, Premiere Pro, DaVinci Resolve or CapCut, chosen at the first start, and any key can
-  be changed (in the next version)
-- [x] Takes: several versions of a shot in one clip (in the next version)
-- [x] Track folders, and a search over everything on the timelines (in the next version)
-- [x] A project gathered in one folder, to archive it or move it to another computer (in the next version)
 
 #### 0.11 · AI on your own computer
 - [ ] Cut out a person or an object with one click
