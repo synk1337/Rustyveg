@@ -65,6 +65,10 @@ msgid " (rendering…)"
 msgstr "（レンダリング中…）"
 
 #: crates/rustyveg-app/src/app/commands.rs
+msgid " (shortened: little free memory)"
+msgstr "（空きメモリが少ないため短縮）"
+
+#: crates/rustyveg-app/src/app/commands.rs
 msgid " (stopped before the end)"
 msgstr "（途中で停止）"
 
@@ -7827,10 +7831,6 @@ msgstr "モノラル"
 msgid "Monster voice"
 msgstr "モンスターの声"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "More than the free memory: Windows may slow down while it is computed"
-msgstr "空きメモリより多い：計算中に Windows が遅くなることがあります"
-
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Morning mist"
 msgstr "朝もや"
@@ -10211,6 +10211,10 @@ msgstr "RAM プレビューを削除しました：{mb} MB を解放"
 msgid "RAM preview: no frames ready (not enough memory?)"
 msgstr "RAM プレビュー：準備できたフレームがありません（メモリ不足の可能性）"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview: not enough free memory ({free} GB, and {spare} GB must stay free)"
+msgstr "RAM プレビュー：空きメモリが足りません（{free} GB。{spare} GB は空けておく必要があります）"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "RAM preview: render the region (otherwise what follows the cursor) to memory, then play it back smoothly"
 msgstr "RAM プレビュー：範囲（なければカーソル以降）をメモリにレンダリングし、なめらかに再生"
@@ -11818,6 +11822,14 @@ msgstr "短い静止"
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Shorten all the silences of the voice: everything after comes closer, on all the tracks"
 msgstr "声の無音をすべて短くします。後ろの部分は全トラックで詰まります"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Shortened, to leave memory to the other programs. {key} computes the rest once some is free."
+msgstr "ほかのソフトにメモリを残すため短縮しました。空きができたら {key} で続きを計算します。"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Shortened: it has all the memory you allow (View > RAM preview memory)."
+msgstr "短縮しました：許可されたメモリをすべて使っています（表示 > RAM プレビューのメモリ）。"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Shorter waveforms"
@@ -13541,6 +13553,10 @@ msgstr "プロジェクトのミックス音声のみ、映像なし。"
 msgid "The model could not be downloaded: {error}"
 msgstr "モデルをダウンロードできませんでした：{error}"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "The most it takes. It always leaves {spare} GB of memory free, and gives some back when another program needs it."
+msgstr "使用するメモリの上限です。常に {spare} GB を空けておき、ほかのソフトが必要とするときは一部を返します。"
+
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The move gets faster or slower to last as long as the clip"
 msgstr "クリップと同じ長さになるように、動きが速く、または遅くなります"
@@ -13584,6 +13600,14 @@ msgstr "古いクリップがスライドアウト"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The one that is open stays as it is; both are in the project, each in its tab"
 msgstr "開いているタイムラインはそのまま残ります。どちらもプロジェクト内にあり、それぞれタブがあります"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "The other programs need memory: the RAM preview gave {mb} MB back"
+msgstr "ほかのソフトがメモリを必要としています：RAM プレビューが {mb} MB を返しました"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "The other programs need memory: the RAM preview is removed ({mb} MB)"
+msgstr "ほかのソフトがメモリを必要としています：RAM プレビューを削除しました（{mb} MB）"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The outside of the window"
@@ -15242,6 +15266,10 @@ msgstr "このクリップのフレームの動きが、どのプロジェクト
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
 msgstr "レイヤーの入力"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "What the programs have reserved is not free, even where they do not use it yet."
+msgstr "ソフトが確保したメモリは、まだ使われていなくても空きには数えません。"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "What this flare is made of, and its settings"
@@ -17032,6 +17060,10 @@ msgstr "{rate} Hz、24 ビット: 劣化なし"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{rate} Hz, {kbps} kb/s"
 msgstr "{rate} Hz、{kbps} kb/s"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{size} GB for now: the rest is left to the other programs"
+msgstr "現在は {size} GB：残りはほかのソフトのために空けておきます"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{size} MB"

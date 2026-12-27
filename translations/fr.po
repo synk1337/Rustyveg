@@ -37,6 +37,10 @@ msgid " (rendering…)"
 msgstr " (rendu…)"
 
 #: crates/rustyveg-app/src/app/commands.rs
+msgid " (shortened: little free memory)"
+msgstr " (raccourci : peu de mémoire libre)"
+
+#: crates/rustyveg-app/src/app/commands.rs
 msgid " (stopped before the end)"
 msgstr " (arrêté avant la fin)"
 
@@ -7824,10 +7828,6 @@ msgstr "Mono"
 msgid "Monster voice"
 msgstr "Voix de monstre"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "More than the free memory: Windows may slow down while it is computed"
-msgstr "Plus que la mémoire libre : Windows peut ralentir pendant le calcul"
-
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Morning mist"
 msgstr "Brume du matin"
@@ -10220,6 +10220,10 @@ msgstr "Aperçu RAM enlevé : {mb} Mo libérés"
 msgid "RAM preview: no frames ready (not enough memory?)"
 msgstr "Aperçu RAM : aucune image prête (mémoire insuffisante ?)"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview: not enough free memory ({free} GB, and {spare} GB must stay free)"
+msgstr "Aperçu RAM : pas assez de mémoire libre ({free} Go, et {spare} Go doivent rester libres)"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "RAM preview: render the region (otherwise what follows the cursor) to memory, then play it back smoothly"
 msgstr "Aperçu RAM : calculer la région (sinon la suite du curseur) en mémoire, puis la lire sans à-coups"
@@ -11831,6 +11835,14 @@ msgstr "Arrêt bref"
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Shorten all the silences of the voice: everything after comes closer, on all the tracks"
 msgstr "Raccourcir tous les silences de la voix : toute la suite se rapproche, sur toutes les pistes"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Shortened, to leave memory to the other programs. {key} computes the rest once some is free."
+msgstr "Raccourci pour laisser de la mémoire aux autres logiciels. {key} calcule la suite quand il y en a de nouveau."
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Shortened: it has all the memory you allow (View > RAM preview memory)."
+msgstr "Raccourci : il a toute la mémoire que vous lui accordez (Affichage > Mémoire de l’aperçu RAM)."
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Shorter waveforms"
@@ -13556,6 +13568,10 @@ msgstr "Le mixage du projet, sans son image."
 msgid "The model could not be downloaded: {error}"
 msgstr "Le modèle n'a pas pu être téléchargé : {error}"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "The most it takes. It always leaves {spare} GB of memory free, and gives some back when another program needs it."
+msgstr "Le maximum qu’il prend. Il laisse toujours {spare} Go de mémoire libres, et en rend quand un autre logiciel en a besoin."
+
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The move gets faster or slower to last as long as the clip"
 msgstr "Le mouvement accélère ou ralentit pour durer autant que le clip"
@@ -13599,6 +13615,14 @@ msgstr "L'ancien clip sort en glissant"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The one that is open stays as it is; both are in the project, each in its tab"
 msgstr "Celle qui est ouverte reste comme elle est ; les deux sont dans le projet, chacune dans son onglet"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "The other programs need memory: the RAM preview gave {mb} MB back"
+msgstr "Les autres logiciels ont besoin de mémoire : l’aperçu RAM a rendu {mb} Mo"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "The other programs need memory: the RAM preview is removed ({mb} MB)"
+msgstr "Les autres logiciels ont besoin de mémoire : l’aperçu RAM est enlevé ({mb} Mo)"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The outside of the window"
@@ -15259,6 +15283,10 @@ msgstr "Ce que fait le cadre de ce clip devient un mouvement de caméra, pour n�
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
 msgstr "Ce que la couche lit"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "What the programs have reserved is not free, even where they do not use it yet."
+msgstr "Ce que les logiciels ont réservé n’est pas libre, même là où ils ne s’en servent pas encore."
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "What this flare is made of, and its settings"
@@ -17143,6 +17171,10 @@ msgstr "{rate} Hz, 24 bits : rien n'est perdu"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{rate} Hz, {kbps} kb/s"
 msgstr "{rate} Hz, {kbps} kb/s"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{size} GB for now: the rest is left to the other programs"
+msgstr "{size} Go pour l’instant : le reste est laissé aux autres logiciels"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{size} MB"

@@ -2424,11 +2424,31 @@ that the shuttle is silent; the preview prepares frames in the direction and at 
 playback. **RAM preview** (Shift+B, as in Vegas, `preview` module): all the frames of the region
 (otherwise of the 10 s that follow the cursor) are computed by the render threads, at preview
 quality, on the same grid as playback (one in 9 at 1000 fps), and kept in memory; playback uses them
-as they are, with the region looping. Allocated memory (View → RAM preview memory, remembered in
-`preferences.txt`): automatic, half of the free memory (`GlobalMemoryStatusEx`) between 256 MB and
-16 GB, or chosen by half-gigabytes up to 90 % of the computer's memory; the menu shows the free
-memory, how many seconds of the project it holds at the preview quality, and warns when the choice
-is more than what is free. A range that would not fit is shortened from the start. **It stays** until it
+as they are, with the region looping. The most it takes (View → RAM preview memory, remembered in
+`preferences.txt`): automatic, half of the free memory between 256 MB and 16 GB, or chosen by
+half-gigabytes up to 90 % of the computer's memory; the menu shows the free memory and how many seconds
+of the project it holds at the preview quality.
+
+**It never fills the memory** (`memory` module). *Free* is the lesser of two figures of
+`GlobalMemoryStatusEx`: the physical memory left, and what this program can still commit, page file
+included. The second one runs out first beside a program that reserves more than it touches (a game
+engine), and an allocation that fails ends the program that asked for it, Rustyveg or the other. A tenth
+of the memory (768 MB to 4 GB) always stays free, for the other programs and the renders in progress.
+Before the computation, a range that would not fit is shortened from the start (`Budget`). During it, no
+more frames are asked for than the free memory holds, and the range ends where there is no room for the
+next one (`Ram::heed`). Once ready, it gives its last frames back as soon as a quarter of what must stay
+free is gone, as many as it takes: a thread looks every half second while there is a RAM preview
+(`memory::Watch`) and wakes the interface up, which may be at rest or minimized. A shortened range does
+not grow back by itself, it would go back and forth with the other programs: Shift+B computes what is
+missing. `RUSTYVEG_SPARE_MB` leaves another amount free, to try a computer short of memory.
+
+**Minimized**, the editor still works. `eframe` (0.38) no longer draws a window that cannot be seen, and
+the interface is what everything is followed from: the autosaves, the next export of the queue, the
+proxies, the end of the region that plays, the memory to give back. So whatever wakes it up then has it
+drawn once all the same (`App::logic`, `RequestPaintWhileHidden`), ten times a second at most; at rest,
+it costs nothing. Closed from the task bar, it comes back to ask whether to save.
+
+The RAM preview **stays** until it
 is removed (Ctrl+Shift+B, View, or the menu of the region bar), replaced by another one, whose shared
 frames are kept, or until another project is opened. Each frame is kept with its *print*
 (`rveg_engine::frame_prints`, module `prints`): a number made of everything its picture depends on —

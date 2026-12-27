@@ -1008,15 +1008,6 @@ mod tests {
         let old = Prefs::parse("maj_auto=0\nmaj_ignoree=\n");
         assert!(old.gpu);
         assert_eq!((old.ram_mb, old.copy_minutes), (0, 5));
-        // The memory chosen, never below 256 MB nor above 90 % of the computer's.
-        // Automatic: half of the free memory, which other programs (and the tests running
-        // alongside) change from one call to the next — within its bounds.
-        assert!(((256usize << 20)..=(16usize << 30)).contains(&crate::preview::ram_budget(0, 0)));
-        assert_eq!(crate::preview::ram_budget(10, 0), 256 << 20);
-        if let (_, Some(total)) = crate::preview::memory() {
-            assert_eq!(crate::preview::ram_budget(1024, 0), (1usize << 30).min(total / 10 * 9));
-            assert_eq!(crate::preview::ram_budget(u32::MAX >> 1, 0), total / 10 * 9);
-        }
     }
 
     /// A large file: whole, from where it stopped, and refused when it is another one.

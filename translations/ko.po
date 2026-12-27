@@ -64,6 +64,10 @@ msgid " (rendering…)"
 msgstr " (렌더링 중…)"
 
 #: crates/rustyveg-app/src/app/commands.rs
+msgid " (shortened: little free memory)"
+msgstr " (여유 메모리가 적어 단축됨)"
+
+#: crates/rustyveg-app/src/app/commands.rs
 msgid " (stopped before the end)"
 msgstr " (끝나기 전에 중지됨)"
 
@@ -7826,10 +7830,6 @@ msgstr "모노"
 msgid "Monster voice"
 msgstr "괴물 목소리"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "More than the free memory: Windows may slow down while it is computed"
-msgstr "여유 메모리보다 많음: 계산하는 동안 Windows가 느려질 수 있음"
-
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Morning mist"
 msgstr "아침 안개"
@@ -10210,6 +10210,10 @@ msgstr "RAM 미리 보기 제거됨: {mb} MB 확보"
 msgid "RAM preview: no frames ready (not enough memory?)"
 msgstr "RAM 미리 보기: 준비된 프레임이 없습니다 (메모리 부족?)"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview: not enough free memory ({free} GB, and {spare} GB must stay free)"
+msgstr "RAM 미리 보기: 여유 메모리가 부족합니다 ({free} GB, {spare} GB는 비워 두어야 함)"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "RAM preview: render the region (otherwise what follows the cursor) to memory, then play it back smoothly"
 msgstr "RAM 미리 보기: 구간(없으면 커서 이후)을 메모리에 렌더링한 뒤 끊김 없이 재생합니다"
@@ -11817,6 +11821,14 @@ msgstr "짧은 정지"
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Shorten all the silences of the voice: everything after comes closer, on all the tracks"
 msgstr "목소리의 모든 무음을 줄입니다. 뒤따르는 부분이 모든 트랙에서 당겨집니다"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Shortened, to leave memory to the other programs. {key} computes the rest once some is free."
+msgstr "다른 프로그램에 메모리를 남기기 위해 단축되었습니다. 여유가 생기면 {key}로 나머지를 계산합니다."
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Shortened: it has all the memory you allow (View > RAM preview memory)."
+msgstr "단축됨: 허용한 메모리를 모두 사용하고 있습니다 (보기 > RAM 미리 보기 메모리)."
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Shorter waveforms"
@@ -13540,6 +13552,10 @@ msgstr "프로젝트의 믹스만, 화면 없이."
 msgid "The model could not be downloaded: {error}"
 msgstr "모델을 다운로드할 수 없습니다: {error}"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "The most it takes. It always leaves {spare} GB of memory free, and gives some back when another program needs it."
+msgstr "최대로 사용하는 양입니다. 항상 {spare} GB의 메모리를 비워 두고, 다른 프로그램이 필요로 하면 일부를 돌려줍니다."
+
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The move gets faster or slower to last as long as the clip"
 msgstr "클립 길이에 맞게 움직임이 빨라지거나 느려집니다"
@@ -13583,6 +13599,14 @@ msgstr "이전 클립이 미끄러져 나감"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The one that is open stays as it is; both are in the project, each in its tab"
 msgstr "열려 있는 타임라인은 그대로 남습니다. 둘 다 프로젝트에 있고 각각 탭이 있습니다"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "The other programs need memory: the RAM preview gave {mb} MB back"
+msgstr "다른 프로그램에 메모리가 필요합니다: RAM 미리 보기가 {mb} MB를 돌려주었습니다"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "The other programs need memory: the RAM preview is removed ({mb} MB)"
+msgstr "다른 프로그램에 메모리가 필요합니다: RAM 미리 보기가 제거되었습니다 ({mb} MB)"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The outside of the window"
@@ -15241,6 +15265,10 @@ msgstr "이 클립의 프레임이 하는 움직임이 모든 프로젝트의 �
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
 msgstr "레이어가 읽는 이미지"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "What the programs have reserved is not free, even where they do not use it yet."
+msgstr "프로그램이 예약한 메모리는 아직 사용하지 않더라도 여유 메모리가 아닙니다."
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "What this flare is made of, and its settings"
@@ -17031,6 +17059,10 @@ msgstr "{rate} Hz, 24비트: 손실 없음"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{rate} Hz, {kbps} kb/s"
 msgstr "{rate} Hz, {kbps} kb/s"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{size} GB for now: the rest is left to the other programs"
+msgstr "지금은 {size} GB: 나머지는 다른 프로그램을 위해 남겨 둡니다"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{size} MB"

@@ -164,6 +164,8 @@ behind what hides them, and use your own pictures.
   presets of your own and a queue that works while you edit.
 - MP4 (H.264, HEVC, AV1), MOV (ProRes), GIF, or the sound alone, in SDR or HDR.
 - Projects open at once, even with hours of recordings, and their sound does not fill the memory.
+- **A RAM preview that shares** *(next version)*: it plays any passage smoothly, always leaves memory to your other
+  programs, and gives some back when a game needs it.
 - Proxies made in the background, so 4K plays smoothly forward and backward.
 - After a crash or a power cut, Rustyveg offers to recover the work that was not saved. Undo history
   is kept when you reopen a project.

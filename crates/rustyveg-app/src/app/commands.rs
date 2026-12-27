@@ -9,10 +9,12 @@ use rveg_core::{FrameRate, Time, tr, trn};
 use rveg_engine::edit::{self, Kind, Ripple};
 use rveg_engine::{AudioEvent, Id, Project, VideoEvent, document, subtitles};
 
-use super::{AUDIO_EXT, App, IMAGE_EXT, Pending, State, VIDEO_EXT, pick_media, set_group};
+use super::{AUDIO_EXT, App, IMAGE_EXT, Pending, State, VIDEO_EXT, gigabytes, pick_media, set_group};
 use crate::dock::Tab;
 use crate::gallery::GalleryRequest;
 use crate::keys::{self, Cmd, Section};
+use crate::memory::{Budget, Memory};
+use crate::preview::Cut;
 use crate::{exchange_ui, icons, outside, theme};
 use crate::timeline::{self, snap_to_frame};
 use crate::tools::{Mode, Tool};
@@ -34,6 +36,9 @@ const CURSOR_PREVIEW: f64 = 1.0;
 
 /// RAM preview without a region: the span that follows the cursor (s).
 const RAM_SPAN: f64 = 10.0;
+
+/// Less memory than this is not worth a RAM preview.
+const LEAST_RAM: usize = 64 << 20;
 
 /// RAM preview (Shift+B) being computed: what will be played once it is ready.
 #[derive(Clone, Copy, Debug)]
@@ -1548,13 +1553,19 @@ impl App {
                 (from, (from + Time::from_seconds(RAM_SPAN)).min(end), false)
             }
         };
+        let memory = Memory::now();
+        let budget = Budget::of(self.updater.prefs().ram_mb, self.preview.ram_status().map_or(0, |s| s.bytes), memory);
+        if let Some(m) = memory.filter(|_| budget.now < LEAST_RAM) {
+            self.st.status = tr!("RAM preview: not enough free memory ({free} GB, and {spare} GB must stay free)", free = gigabytes(m.free), spare = gigabytes(m.spare));
+            return;
+        }
         if self.playback.is_playing() {
             self.playback.stop();
         }
         self.preview_until = None;
         let first = rate.frame_at(from);
         let last = (rate.frame_at(to) - i64::from(rate.time_of_frame(rate.frame_at(to)) >= to)).max(first);
-        self.preview.build_ram(first, last, super::preview_step(rate, 1.0), crate::preview::ram_budget(self.updater.prefs().ram_mb, self.preview.ram_status().map_or(0, |s| s.bytes)));
+        self.preview.build_ram(first, last, super::preview_step(rate, 1.0), budget);
         self.ram_play = Some(RamPlay { from, to, region });
         self.st.set_cursor(from);
         if region {
@@ -1582,10 +1593,21 @@ impl App {
 
     /// Every frame: follows the RAM preview computation, and plays it as soon as it is ready.
     pub(super) fn ram_preview_poll(&mut self) {
+        if let Some(bytes) = self.preview.take_given() {
+            let mb = bytes >> 20;
+            self.st.status = if self.preview.ram_status().is_some() {
+                tr!("The other programs need memory: the RAM preview gave {mb} MB back", mb = mb)
+            } else {
+                tr!("The other programs need memory: the RAM preview is removed ({mb} MB)", mb = mb)
+            };
+        }
         let Some(play) = self.ram_play else { return };
         let Some(s) = self.preview.ram_status() else {
-            // The project's frame rate has changed.
+            // No memory is left for a single frame, or the project's frame rate has changed.
             self.ram_play = None;
+            if Memory::now().is_some_and(|m| m.room() == 0) {
+                self.st.status = tr!("RAM preview: no frames ready (not enough memory?)").into();
+            }
             return;
         };
         if s.building {
@@ -1600,7 +1622,7 @@ impl App {
         }
         let rate = self.st.doc.project.settings.frame_rate;
         // Whole span in memory: the region plays in a loop; otherwise, up to what is ready.
-        let complete = !s.cut;
+        let complete = s.cut.is_none();
         let until = if complete { play.to } else { rate.time_of_frame(s.last + 1).min(play.to) };
         self.start_play(play.from, 1.0);
         if play.region && complete {
@@ -1613,7 +1635,12 @@ impl App {
             "RAM preview ready: {n} frames, {mb} MB{note} · {playback}",
             s.ready,
             mb = s.bytes >> 20,
-            note = if s.full { tr!(" (memory full: shortened)") } else if !complete { tr!(" (stopped before the end)") } else { "" },
+            note = match s.cut {
+                None => "",
+                Some(Cut::Stopped) => tr!(" (stopped before the end)"),
+                Some(Cut::Most) => tr!(" (memory full: shortened)"),
+                Some(Cut::Free) => tr!(" (shortened: little free memory)"),
+            },
             playback = if play.region && complete { tr!("looped region playback") } else { tr!("playback") }
         );
     }

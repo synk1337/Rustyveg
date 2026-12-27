@@ -25,7 +25,9 @@
 //! stutter even when a frame takes longer than its duration to compute. They stay until they are
 //! removed or another range is asked for: after a change to the project, those it does not touch
 //! are still good ([`rveg_engine::frame_prints`]), the others are not shown any more and are
-//! computed again once the editor is at rest.
+//! computed again once the editor is at rest. They never fill the memory: it is looked at while
+//! they are computed and as long as they are kept, the range stops where too little would be left,
+//! and gives its last frames back when another program needs them ([`crate::memory`]).
 
 use std::collections::{BTreeMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -38,6 +40,8 @@ use rveg_video::color::Hdr;
 use rveg_video::secondary::MaskView;
 use rveg_video::{Frame, Rgba};
 use eframe::egui;
+
+use crate::memory::{self, Budget, Memory};
 
 struct Snapshot {
     project: Arc<Project>,
@@ -111,7 +115,7 @@ struct Jobs {
 /// Memory of the frames kept ready around the cursor, and of those being rendered at the same time:
 /// a part of the computer's (bytes).
 fn rooms() -> (usize, usize) {
-    let total = os::total_memory().unwrap_or(8 << 30);
+    let total = memory::total().unwrap_or(8 << 30);
     ((total / 16).clamp(512 << 20, 2 << 30), (total / 8).clamp(1 << 30, 4 << 30))
 }
 
@@ -192,6 +196,20 @@ const RAM_REST: Duration = Duration::from_millis(1000);
 /// Frames of a RAM preview at most, however small they are.
 const MOST_RAM: usize = 200_000;
 
+/// Frames given back: how long before giving others, for the memory they took to count as free.
+const GIVING: Duration = Duration::from_millis(300);
+
+/// Why a RAM preview holds less than what it was asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cut {
+    /// Stopped before the end (Shift+B during the computation).
+    Stopped,
+    /// It has all the memory it may take.
+    Most,
+    /// The rest of the memory is for the other programs.
+    Free,
+}
+
 /// Frames of a RAM preview: `asked` of them from `first` on a grid of `step` frames (one
 /// in 9 at 1000 fps: the screen shows no more), as during playback.
 struct Ram {
@@ -199,6 +217,8 @@ struct Ram {
     step: i64,
     asked: usize,
     rate: FrameRate,
+    /// Memory a frame takes.
+    size: usize,
     /// The frames kept and their prints, in order: fewer than asked for if the memory is short.
     kept: Vec<Option<(Picture, u64)>>,
     /// Prints of the frames of the project.
@@ -210,11 +230,13 @@ struct Ram {
     /// The preview shows the project, in that view: the frames computed are those to keep.
     at_home: bool,
     bytes: usize,
-    budget: usize,
+    budget: Budget,
     /// Just asked for: computed at once. Later changes wait for a rest.
     building: bool,
-    /// Stopped before the end (Shift+B during the computation).
-    stopped: bool,
+    /// Shortened for good: it does not grow back until it is asked for again.
+    cut: Option<Cut>,
+    /// When it last gave frames back.
+    gave: Option<Instant>,
     /// Since when nothing has changed.
     rest: Instant,
 }
@@ -231,10 +253,8 @@ pub struct RamStatus {
     pub bytes: usize,
     /// First computation in progress.
     pub building: bool,
-    /// Range shortened for lack of memory.
-    pub full: bool,
-    /// Range shortened: memory full, or computation stopped before the end.
-    pub cut: bool,
+    /// Range shortened, and why.
+    pub cut: Option<Cut>,
 }
 
 /// The RAM preview as the timeline shows it.
@@ -252,17 +272,18 @@ fn picture_bytes(p: &Picture) -> usize {
 }
 
 impl Ram {
-    fn new(first: i64, last: i64, step: i64, rate: FrameRate, budget: usize) -> Ram {
+    fn new(first: i64, last: i64, step: i64, rate: FrameRate, budget: Budget) -> Ram {
         let step = step.max(1);
         let first = first.div_euclid(step) * step;
         let asked = ((last.max(first) - first) / step + 1) as usize;
-        Ram { first, step, asked, rate, kept: Vec::new(), own: Vec::new(), shown: Vec::new(), view: (None, None), at_home: false, bytes: 0, budget, building: true, stopped: false, rest: Instant::now() }
+        Ram { first, step, asked, rate, size: 1, kept: Vec::new(), own: Vec::new(), shown: Vec::new(), view: (None, None), at_home: false, bytes: 0, budget, building: true, cut: None, gave: None, rest: Instant::now() }
     }
 
     /// As many frames as the memory holds, if each of them takes `size` bytes.
     fn make_room(&mut self, size: usize) {
         // What keeps a frame takes some memory too: very small ones count for more.
-        let most = (self.budget / (size + 128)).clamp(1, MOST_RAM);
+        self.size = size + 128;
+        let most = (self.budget.now / self.size).clamp(1, MOST_RAM);
         self.resize(self.asked.min(most));
     }
 
@@ -337,20 +358,52 @@ impl Ram {
     fn stop(&mut self) {
         let ready = (0..self.kept.len()).take_while(|k| self.right(*k)).count();
         self.resize(ready);
-        (self.asked, self.stopped, self.building) = (ready, true, false);
+        (self.asked, self.cut, self.building) = (ready, Some(Cut::Stopped), false);
+    }
+
+    /// Frames are still to be added, not only computed again: it will take more memory.
+    fn grows(&self) -> bool {
+        self.kept.iter().any(Option::is_none)
+    }
+
+    /// Stays within the memory that is free: gives its last frames back if another program needs
+    /// some, stops growing where too little would be left. The bytes given back.
+    fn heed(&mut self, memory: &Memory) -> usize {
+        let whole = self.kept.iter().position(Option::is_none).unwrap_or(self.kept.len());
+        if memory.owed() > 0 && self.gave.is_none_or(|t| t.elapsed() > GIVING) {
+            let (before, mut len, mut given) = (self.bytes, whole, 0);
+            while len > 0 && given < memory.owed() {
+                len -= 1;
+                given += self.kept[len].as_ref().map_or(0, |(p, _)| picture_bytes(p));
+            }
+            self.shorten(len);
+            self.gave = Some(Instant::now());
+            return before - self.bytes;
+        }
+        if whole < self.kept.len() && memory.room() < self.size {
+            self.shorten(whole);
+        }
+        0
+    }
+
+    /// Leaves the rest of the memory to the other programs.
+    fn shorten(&mut self, len: usize) {
+        self.resize(len);
+        (self.asked, self.cut) = (len, Some(Cut::Free));
     }
 
     fn ready(&self) -> usize {
         (0..self.kept.len()).filter(|k| self.right(*k)).count()
     }
 
-    fn full(&self) -> bool {
-        self.kept.len() < self.asked
+    fn cut(&self) -> Option<Cut> {
+        let why = if self.budget.now < self.budget.most { Cut::Free } else { Cut::Most };
+        if self.kept.len() < self.asked { Some(why) } else { self.cut }
     }
 
     fn status(&self) -> RamStatus {
         let (ready, total) = (self.ready(), self.kept.len());
-        RamStatus { first: self.first, last: self.frame(total) - 1, ready, total, bytes: self.bytes, building: self.building, full: self.full(), cut: self.full() || self.stopped }
+        RamStatus { first: self.first, last: self.frame(total) - 1, ready, total, bytes: self.bytes, building: self.building, cut: self.cut() }
     }
 
     fn band(&self) -> RamBand {
@@ -369,75 +422,6 @@ impl Ram {
     fn get(&self, frame: i64) -> Option<(i64, &Picture)> {
         let k = self.place(frame)?;
         self.kept[k].as_ref().filter(|(_, print)| *print == self.shown[k]).map(|(p, _)| (self.frame(k), p))
-    }
-}
-
-/// Memory allocated to the RAM preview: `chosen_mb` (at most 90 % of the computer's memory), or
-/// with 0, half of the free memory, between 256 MB and 16 GB. `held`: what it takes already.
-pub fn ram_budget(chosen_mb: u32, held: usize) -> usize {
-    if chosen_mb == 0 {
-        return auto_ram_budget(held);
-    }
-    let most = os::total_memory().map_or(usize::MAX, |t| t / 10 * 9);
-    ((chosen_mb as usize) << 20).min(most).max(256 << 20)
-}
-
-/// The automatic memory of the RAM preview: half of the free memory, between 256 MB and 16 GB.
-/// The memory it takes already (`held`) counts as free.
-pub fn auto_ram_budget(held: usize) -> usize {
-    ((os::available_memory().unwrap_or(4 << 30) + held) / 2).clamp(256 << 20, 16 << 30)
-}
-
-/// The computer's memory: free and in all (bytes), if known.
-pub fn memory() -> (Option<usize>, Option<usize>) {
-    (os::available_memory(), os::total_memory())
-}
-
-#[cfg(windows)]
-mod os {
-    #[repr(C)]
-    struct MemoryStatusEx {
-        length: u32,
-        memory_load: u32,
-        total_phys: u64,
-        avail_phys: u64,
-        total_page_file: u64,
-        avail_page_file: u64,
-        total_virtual: u64,
-        avail_virtual: u64,
-        avail_extended_virtual: u64,
-    }
-
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn GlobalMemoryStatusEx(status: *mut MemoryStatusEx) -> i32;
-    }
-
-    fn status() -> Option<MemoryStatusEx> {
-        let mut s = MemoryStatusEx { length: std::mem::size_of::<MemoryStatusEx>() as u32, memory_load: 0, total_phys: 0, avail_phys: 0, total_page_file: 0, avail_page_file: 0, total_virtual: 0, avail_virtual: 0, avail_extended_virtual: 0 };
-        // SAFETY: valid MEMORYSTATUSEX, its size filled in as Windows requires.
-        (unsafe { GlobalMemoryStatusEx(&mut s) } != 0).then_some(s)
-    }
-
-    /// Free physical memory (bytes).
-    pub fn available_memory() -> Option<usize> {
-        status().map(|s| s.avail_phys as usize)
-    }
-
-    /// Physical memory in all (bytes).
-    pub fn total_memory() -> Option<usize> {
-        status().map(|s| s.total_phys as usize)
-    }
-}
-
-#[cfg(not(windows))]
-mod os {
-    pub fn available_memory() -> Option<usize> {
-        None
-    }
-
-    pub fn total_memory() -> Option<usize> {
-        None
     }
 }
 
@@ -496,6 +480,10 @@ pub struct Preview {
     content: Option<(Arc<Snapshot>, bool)>,
     /// RAM preview (Shift+B).
     ram: Option<Ram>,
+    /// Looks at the memory while there is one.
+    watch: Option<memory::Watch>,
+    /// Memory it gave back, not told yet (bytes).
+    given: usize,
     /// Frame at the cursor, and since when it rests there.
     still: (i64, Instant),
     /// Last finished frame of an outdated generation: (generation, frame, pixels).
@@ -530,7 +518,7 @@ impl Preview {
                 std::thread::Builder::new().name(format!("preview-{i}")).spawn(move || worker(&shared, &tx, &ctx, &gpu)).expect("render thread")
             })
             .collect();
-        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, part: 1, of_copies: false, resting: None, content: None, ram: None, still: (0, Instant::now()), late: None, chased: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
+        Preview { shared, rx, generation: 0, key: None, cache: BTreeMap::new(), most: usize::MAX, part: 1, of_copies: false, resting: None, content: None, ram: None, watch: None, given: 0, still: (0, Instant::now()), late: None, chased: None, texture: None, shown: None, shown_image: None, stamp: 0, pace: Pace::default(), usual_ms: 0.0, last_ms: 0.0, last_gpu: false, workers }
     }
 
     /// Another one, beside that of the project: it keeps `part` times fewer frames.
@@ -610,9 +598,9 @@ impl Preview {
         self.key = None;
     }
 
-    /// RAM preview of frames `first..=last`, one every `step` (at most `budget` bytes),
-    /// to compute at the current quality; those already ready are kept.
-    pub fn build_ram(&mut self, first: i64, last: i64, step: i64, budget: usize) {
+    /// RAM preview of frames `first..=last`, one every `step`, to compute at the current quality; those
+    /// already ready are kept.
+    pub fn build_ram(&mut self, first: i64, last: i64, step: i64, budget: Budget) {
         let Some((content, own)) = self.content.clone() else { return };
         let mut ram = Ram::new(first, last, step, content.project.settings.frame_rate, budget);
         ram.view = (content.quality.compare, content.quality.mask_view);
@@ -633,6 +621,30 @@ impl Preview {
         }
     }
 
+    /// The memory the RAM preview has just given back to the other programs (bytes).
+    pub fn take_given(&mut self) -> Option<usize> {
+        Some(std::mem::take(&mut self.given)).filter(|b| *b > 0)
+    }
+
+    /// Keeps the RAM preview within the free memory: how many frames may be added to it.
+    fn heed_memory(&mut self, ctx: &egui::Context) -> usize {
+        let Some(ram) = &mut self.ram else {
+            self.watch = None;
+            return 0;
+        };
+        self.watch.get_or_insert_with(|| {
+            let ctx = ctx.clone();
+            memory::Watch::new(move || ctx.request_repaint())
+        });
+        let Some(memory) = Memory::now() else { return usize::MAX };
+        self.given += ram.heed(&memory);
+        let room = if ram.grows() { memory.room() / ram.size } else { usize::MAX };
+        if ram.kept.is_empty() {
+            self.ram = None;
+        }
+        room
+    }
+
     /// Frees the RAM preview.
     pub fn clear_ram(&mut self) {
         self.ram = None;
@@ -651,7 +663,7 @@ impl Preview {
     /// when it has just been asked for; those that a change has made outdated, once nothing moves
     /// any more. `busy`: something else comes first.
     fn ram_wanted(&mut self, ctx: &egui::Context, busy: bool) -> Vec<i64> {
-        let ahead = 2 * self.workers.len();
+        let ahead = self.heed_memory(ctx).min(2 * self.workers.len());
         let Some(ram) = self.ram.as_mut().filter(|r| r.at_home) else { return Vec::new() };
         let missing: Vec<i64> = ram.missing().take(ahead).collect();
         if missing.is_empty() {
@@ -999,6 +1011,7 @@ mod tests {
 
     /// A range of frames of 400 bytes, and the prints of the project: the numbers of the frames.
     fn range(first: i64, last: i64, step: i64, budget: usize) -> Ram {
+        let budget = Budget { most: budget, now: budget };
         let mut ram = Ram::new(first, last, step, FrameRate::FPS_30, budget);
         ram.make_room(400);
         let prints = (0..ram.kept.len()).map(|k| 1000 + ram.frame(k) as u64).collect();
@@ -1037,7 +1050,7 @@ mod tests {
         // Each frame read takes the one on the grid just before.
         assert_eq!([17, 18, 26, 62, 63].map(|f| ram.get(f).map(|(k, _)| k)), [None, Some(18), Some(18), Some(54), None]);
         let s = ram.status();
-        assert_eq!((s.first, s.last, s.ready, s.total, s.cut), (18, 62, 5, 5, false));
+        assert_eq!((s.first, s.last, s.ready, s.total, s.cut), (18, 62, 5, 5, None));
     }
 
     #[test]
@@ -1045,7 +1058,7 @@ mod tests {
         // Room for three frames, with what it takes to keep them.
         let mut ram = range(0, 9, 1, 3 * (400 + 128) + 100);
         assert_eq!(ram.missing().collect::<Vec<_>>(), [0, 1, 2]);
-        assert!(ram.full() && ram.status().cut);
+        assert_eq!(ram.status().cut, Some(Cut::Most));
         for f in 0..10 {
             ram.add(f, &picture());
         }
@@ -1055,9 +1068,9 @@ mod tests {
         assert_eq!((ram.kept.len(), ram.bytes), (1, 400));
         ram.make_room(1);
         assert_eq!(ram.kept.len(), 10);
-        assert!(!ram.full());
+        assert_eq!(ram.status().cut, None);
         // However small the frames are, and however long the project.
-        let mut long = Ram::new(0, i64::MAX / 4, 1, FrameRate::FPS_30, usize::MAX);
+        let mut long = Ram::new(0, i64::MAX / 4, 1, FrameRate::FPS_30, Budget { most: usize::MAX, now: usize::MAX });
         long.make_room(1);
         assert_eq!(long.kept.len(), MOST_RAM);
     }
@@ -1127,9 +1140,57 @@ mod tests {
         }
         ram.stop();
         let s = ram.status();
-        assert_eq!((s.last, s.ready, s.total, s.bytes, s.building, s.cut, s.full), (2, 3, 3, 3 * 400, false, true, false));
+        assert_eq!((s.last, s.ready, s.total, s.bytes, s.building, s.cut), (2, 3, 3, 3 * 400, false, Some(Cut::Stopped)));
         // It does not grow back.
         ram.make_room(1);
         assert_eq!(ram.kept.len(), 3);
+    }
+
+    #[test]
+    fn ram_stops_where_too_little_memory_would_be_left() {
+        let free = |free: usize| Memory { free, total: 1 << 30, spare: 100_000 };
+        // The memory at the start already tells how far it will go.
+        let mut ram = range(0, 99, 1, usize::MAX);
+        ram.budget.now = 40 * 528;
+        ram.make_room(400);
+        assert_eq!((ram.kept.len(), ram.status().cut), (40, Some(Cut::Free)));
+        // Another program takes some during the computation: what is ready stays, up to the first gap.
+        [0, 1, 2, 5].iter().for_each(|f| ram.add(*f, &picture()));
+        assert_eq!(ram.heed(&free(100_528)), 0);
+        assert_eq!(ram.kept.len(), 40);
+        assert_eq!(ram.heed(&free(100_527)), 0);
+        let s = ram.status();
+        assert_eq!((numbers(&ram), s.total, s.cut), (vec![0, 1, 2], 3, Some(Cut::Free)));
+        // It does not grow back by itself, and what an edit changes takes no more memory.
+        ram.make_room(400);
+        assert_eq!(ram.kept.len(), 3);
+        edit(&mut ram, &[1], true);
+        assert_eq!((ram.heed(&free(80_000)), ram.kept.len(), ram.grows()), (0, 3, false));
+    }
+
+    #[test]
+    fn ram_gives_back_what_the_other_programs_need() {
+        let free = |free: usize| Memory { free, total: 1 << 30, spare: 100_000 };
+        let mut ram = range(0, 99, 1, usize::MAX);
+        (0..100).for_each(|f| ram.add(f, &picture()));
+        // A little less than what must stay free is no reason to.
+        assert_eq!(ram.heed(&free(76_000)), 0);
+        // Its last frames, as many as it takes: 30,000 bytes missing, 400 each.
+        assert_eq!(ram.heed(&free(70_000)), 75 * 400);
+        let s = ram.status();
+        assert_eq!((s.last, s.ready, s.total, s.bytes, s.cut), (24, 25, 25, 25 * 400, Some(Cut::Free)));
+        // Not twice for the same need: Windows takes a moment to count them.
+        assert_eq!(ram.heed(&free(70_000)), 0);
+        ram.gave = None;
+        assert_eq!((ram.heed(&free(0)), ram.kept.len(), ram.bytes), (25 * 400, 0, 0));
+    }
+
+    #[test]
+    fn memory_running_out_ends_the_computation() {
+        let mut ram = range(0, 99, 1, usize::MAX);
+        [0, 1, 2, 3, 6].iter().for_each(|f| ram.add(*f, &picture()));
+        // 900 bytes missing: what is after the gap goes, then the last frames before it.
+        assert_eq!(ram.heed(&Memory { free: 2_300, total: 1 << 30, spare: 3_200 }), 4 * 400);
+        assert_eq!((numbers(&ram), ram.missing().count()), (vec![0], 0));
     }
 }

@@ -74,6 +74,10 @@ msgid " (rendering…)"
 msgstr "（渲染中…）"
 
 #: crates/rustyveg-app/src/app/commands.rs
+msgid " (shortened: little free memory)"
+msgstr "（可用内存不多，已缩短）"
+
+#: crates/rustyveg-app/src/app/commands.rs
 msgid " (stopped before the end)"
 msgstr "（未到结尾即停止）"
 
@@ -7836,10 +7840,6 @@ msgstr "单声道"
 msgid "Monster voice"
 msgstr "怪物嗓音"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "More than the free memory: Windows may slow down while it is computed"
-msgstr "超过可用内存：计算期间 Windows 可能变慢"
-
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Morning mist"
 msgstr "晨雾"
@@ -10220,6 +10220,10 @@ msgstr "已移除 RAM 预览：释放了 {mb} MB"
 msgid "RAM preview: no frames ready (not enough memory?)"
 msgstr "RAM 预览：没有就绪的帧（内存不足？）"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview: not enough free memory ({free} GB, and {spare} GB must stay free)"
+msgstr "RAM 预览：可用内存不足（{free} GB，其中必须保留 {spare} GB）"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "RAM preview: render the region (otherwise what follows the cursor) to memory, then play it back smoothly"
 msgstr "RAM 预览：将区域（无区域时为光标之后的内容）渲染到内存，然后流畅播放"
@@ -11827,6 +11831,14 @@ msgstr "短暂定格"
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Shorten all the silences of the voice: everything after comes closer, on all the tracks"
 msgstr "缩短人声中的所有静音：其后的内容在所有轨道上前移"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Shortened, to leave memory to the other programs. {key} computes the rest once some is free."
+msgstr "已缩短，以便为其他程序留出内存。有可用内存后，按 {key} 计算其余部分。"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Shortened: it has all the memory you allow (View > RAM preview memory)."
+msgstr "已缩短：已用完您允许的全部内存（视图 > RAM 预览内存）。"
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Shorter waveforms"
@@ -13550,6 +13562,10 @@ msgstr "项目的混音，不含画面。"
 msgid "The model could not be downloaded: {error}"
 msgstr "无法下载模型：{error}"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "The most it takes. It always leaves {spare} GB of memory free, and gives some back when another program needs it."
+msgstr "最多占用的内存。始终留出 {spare} GB 可用内存，并在其他程序需要时归还一部分。"
+
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The move gets faster or slower to last as long as the clip"
 msgstr "运镜会加快或放慢，以与剪辑等长"
@@ -13593,6 +13609,14 @@ msgstr "旧片段滑出"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The one that is open stays as it is; both are in the project, each in its tab"
 msgstr "当前打开的时间线保持不变；两条都在项目中，各有自己的标签"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "The other programs need memory: the RAM preview gave {mb} MB back"
+msgstr "其他程序需要内存：RAM 预览归还了 {mb} MB"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "The other programs need memory: the RAM preview is removed ({mb} MB)"
+msgstr "其他程序需要内存：已移除 RAM 预览（{mb} MB）"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The outside of the window"
@@ -15251,6 +15275,10 @@ msgstr "此剪辑取景框的动作会成为一个运镜，可用于任何项目
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
 msgstr "图层读取的内容"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "What the programs have reserved is not free, even where they do not use it yet."
+msgstr "程序已预留的内存不算可用内存，即使它们尚未使用。"
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "What this flare is made of, and its settings"
@@ -17041,6 +17069,10 @@ msgstr "{rate} Hz，24 位：无损"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{rate} Hz, {kbps} kb/s"
 msgstr "{rate} Hz，{kbps} kb/s"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{size} GB for now: the rest is left to the other programs"
+msgstr "目前为 {size} GB：其余部分留给其他程序"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{size} MB"

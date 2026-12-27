@@ -28,7 +28,8 @@ use crate::mixer::Mixer;
 use crate::pancrop_ui::PanCropEditor;
 use crate::playback::Playback;
 use crate::edge_view::{self, Side};
-use crate::preview::{Finer, Preview};
+use crate::memory::{Budget, Memory};
+use crate::preview::{Cut, Finer, Preview};
 use crate::robot::{Robot, Wish};
 use crate::scopes::{self, Scopes};
 use crate::source_viewer::Viewer;
@@ -686,6 +687,8 @@ pub struct App {
     autosaves: Autosaves,
     pending: Option<Pending>,
     allow_close: bool,
+    /// The window is minimized, and the interface has been asked for all the same: see `logic`.
+    unseen: bool,
     /// The title the window was given.
     title: String,
     /// What was to close the editor while there are exports: asked about.
@@ -874,6 +877,7 @@ impl App {
             autosaves,
             pending: None,
             allow_close: false,
+            unseen: false,
             title: String::new(),
             leaving: None,
             exchange: Default::default(),
@@ -2284,38 +2288,41 @@ impl App {
         }
     }
 
-    /// View → RAM preview memory: automatic (half of the free memory) or chosen, kept for the next
-    /// startups, with how much of the project it holds at the preview quality.
+    /// View → RAM preview memory: the most it takes, automatic (half of the free memory) or chosen,
+    /// kept for the next startups, with how much of the project it holds at the preview quality.
     fn ram_memory_menu(&mut self, ui: &mut egui::Ui) {
         const GB: f64 = (1u64 << 30) as f64;
-        let (free, total) = crate::preview::memory();
-        if let (Some(free), Some(total)) = (free, total) {
-            ui.label(egui::RichText::new(tr!("Free memory: {free} GB of {total} GB", free = format!("{:.1}", free as f64 / GB), total = format!("{:.0}", total as f64 / GB))).color(theme::DIM));
+        let memory = Memory::now();
+        if let Some(m) = memory {
+            ui.label(egui::RichText::new(tr!("Free memory: {free} GB of {total} GB", free = gigabytes(m.free), total = format!("{:.0}", m.total as f64 / GB))).color(theme::DIM))
+                .on_hover_text(tr!("What the programs have reserved is not free, even where they do not use it yet."));
         }
         let held = self.preview.ram_status().map_or(0, |r| r.bytes);
-        let automatic = crate::preview::auto_ram_budget(held);
+        let automatic = Budget::of(0, held, memory).most;
         let chosen = self.updater.prefs().ram_mb;
         let mut auto = chosen == 0;
-        if ui.checkbox(&mut auto, tr!("Automatic: half of the free memory ({size} GB now)", size = format!("{:.1}", automatic as f64 / GB))).changed() {
+        let tip = memory.map(|m| tr!("The most it takes. It always leaves {spare} GB of memory free, and gives some back when another program needs it.", spare = gigabytes(m.spare))).unwrap_or_default();
+        if ui.checkbox(&mut auto, tr!("Automatic: half of the free memory ({size} GB now)", size = gigabytes(automatic))).on_hover_text(&tip).changed() {
             let mb = if auto { 0 } else { (automatic >> 20) as u32 };
             self.updater.set_ram_mb(mb, true);
         }
-        let most = total.map_or(64.0, |t| (t as f64 / GB * 0.9 * 2.0).floor() / 2.0).max(0.5);
+        let most = memory.map_or(64.0, |m| (m.total as f64 / GB * 0.9 * 2.0).floor() / 2.0).max(0.5);
         let mut gb = if auto { automatic as f64 / GB } else { f64::from(chosen) / 1024.0 };
-        let slider = ui.add_enabled(!auto, egui::Slider::new(&mut gb, 0.5..=most).step_by(0.5).suffix(format!(" {}", tr!("GB"))));
-        if slider.changed() || slider.drag_stopped() {
+        let slider = ui.add_enabled(!auto, egui::Slider::new(&mut gb, 0.5..=most).step_by(0.5).suffix(format!(" {}", tr!("GB")))).on_hover_text(tip);
+        // Automatic, it only shows the size, which the slider rounds: that is not a choice.
+        if !auto && (slider.changed() || slider.drag_stopped()) {
             self.updater.set_ram_mb((gb * 1024.0).round() as u32, !slider.dragged());
         }
         // What it holds: frames of the project at the preview quality, on the playback grid.
         let s = &self.st.doc.project.settings;
         let scale = f64::from(self.quality.quality().scale);
         let frame = (f64::from(s.width) * scale).ceil() * (f64::from(s.height) * scale).ceil() * 4.0;
-        let budget = crate::preview::ram_budget(self.updater.prefs().ram_mb, held) as f64;
+        let budget = Budget::of(self.updater.prefs().ram_mb, held, memory);
         let per_second = s.frame_rate.fps() / preview_step(s.frame_rate, 1.0) as f64;
-        let seconds = budget / frame.max(1.0) / per_second.max(1.0);
+        let seconds = budget.now as f64 / frame.max(1.0) / per_second.max(1.0);
         ui.label(egui::RichText::new(tr!("About {seconds} s of the project at the preview quality ({quality})", seconds = format!("{seconds:.0}"), quality = self.quality.label())).color(theme::DIM));
-        if free.is_some_and(|f| budget > (f + held) as f64) {
-            ui.label(theme::warning(tr!("More than the free memory: Windows may slow down while it is computed")));
+        if budget.now < budget.most {
+            ui.label(egui::RichText::new(tr!("{size} GB for now: the rest is left to the other programs", size = gigabytes(budget.now))).color(theme::DIM));
         }
     }
 
@@ -2745,16 +2752,34 @@ impl eframe::App for App {
         self.dock.deliver(ctx, raw);
     }
 
+    /// Before each frame, and alone while the window is minimized: `eframe` then draws none.
+    fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        let hidden = ctx.input(|i| i.viewport().visible()) == Some(false);
+        // Window closing: ask whether to save, and about the exports that are not finished. Here, for
+        // the task bar closes a minimized window too: it comes back to ask.
+        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && (self.st.doc.is_dirty() || self.export.is_running()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            if hidden {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            }
+            self.request(Pending::Quit, ctx);
+        }
+        // Whatever wakes a minimized editor up is followed by the interface (the autosaves, the next
+        // export, the proxies, the end of the region that plays, the memory to give back): it is
+        // drawn once all the same, which `eframe` paces.
+        self.unseen = hidden && !self.unseen;
+        if self.unseen {
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaintWhileHidden);
+            ctx.request_repaint();
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let _frame_done = crate::crash::frame();
         let ctx = ui.ctx().clone();
         self.dock.relay.begin(&ctx);
 
-        // Window closing: ask whether to save, and about the exports that are not finished.
-        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && (self.st.doc.is_dirty() || self.export.is_running()) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.request(Pending::Quit, &ctx);
-        }
         // Files dragged from Explorer: their ghost on the timeline while hovering;
         // dropped on the tracks, they are placed there (elsewhere, they join the project's media).
         let scripted = self.capture.as_ref().and_then(|c| c.file_pos).or(self.robot.as_ref().and_then(Robot::pointer));
@@ -3140,9 +3165,19 @@ impl Drop for App {
     }
 }
 
+/// An amount of memory, in gigabytes.
+fn gigabytes(bytes: usize) -> String {
+    i18n::decimal(bytes as f64 / (1u64 << 30) as f64, 1)
+}
+
 /// What the RAM preview holds, and what becomes of it.
 pub fn about_ram(r: &crate::preview::RamStatus) -> String {
     let held = trn!("RAM preview: {ready} of {total} frame in memory, {mb} MB", "RAM preview: {ready} of {total} frames in memory, {mb} MB", r.total, ready = r.ready, total = r.total, mb = r.bytes >> 20);
+    let held = match r.cut {
+        Some(Cut::Most) => format!("{held}\n{}", tr!("Shortened: it has all the memory you allow (View > RAM preview memory).")),
+        Some(Cut::Free) => format!("{held}\n{}", tr!("Shortened, to leave memory to the other programs. {key} computes the rest once some is free.", key = keys::said(Cmd::RamPreview))),
+        Some(Cut::Stopped) | None => held,
+    };
     format!("{held}\n{}", tr!("It stays until you remove it ({key}) or make another one. What an edit changes is computed again by itself.", key = keys::key_of(Cmd::ClearRamPreview)))
 }
 
@@ -3360,7 +3395,7 @@ impl App {
         self.allow_close = true;
         let path = c.path.clone();
         // Final state of the project and of the history, to check the simulated gestures.
-        let report = format!("{}\n// history: {:?}\n// selection: {:?}\n// cursor: {:.3} s\n// playback: {}\n// region: {}\n// preview: {:.1} ms/frame ({})\n// RAM preview: {}\n// frames in time: {}/{}\n// waits: {:?}\n// status: {}\n", document::to_json(&self.st.doc.project), self.st.doc.history.labels().collect::<Vec<_>>(), self.st.selection, self.st.cursor.seconds(), if self.playback.is_playing() { format!("playing ×{}", self.playback.speed()) } else { "stopped".to_owned() }, self.st.region.map_or("none".to_owned(), |(a, b)| format!("{:.3} → {:.3} s", a.seconds(), b.seconds())), self.preview.last_ms, self.quality.name(), self.preview.ram_status().map_or("none".to_owned(), |r| format!("{}/{} frames ({}…{}){}{}", r.ready, r.total, r.first, r.last, if r.building { ", computing" } else { "" }, if r.full { ", memory full" } else { "" })), self.wall.preview().unwrap_or(&self.preview).pace.in_time, self.wall.preview().unwrap_or(&self.preview).pace.played, self.preview.pace.waits, self.st.status);
+        let report = format!("{}\n// history: {:?}\n// selection: {:?}\n// cursor: {:.3} s\n// playback: {}\n// region: {}\n// preview: {:.1} ms/frame ({})\n// RAM preview: {}\n// frames in time: {}/{}\n// waits: {:?}\n// status: {}\n", document::to_json(&self.st.doc.project), self.st.doc.history.labels().collect::<Vec<_>>(), self.st.selection, self.st.cursor.seconds(), if self.playback.is_playing() { format!("playing ×{}", self.playback.speed()) } else { "stopped".to_owned() }, self.st.region.map_or("none".to_owned(), |(a, b)| format!("{:.3} → {:.3} s", a.seconds(), b.seconds())), self.preview.last_ms, self.quality.name(), self.preview.ram_status().map_or("none".to_owned(), |r| format!("{}/{} frames ({}…{}){}{}", r.ready, r.total, r.first, r.last, if r.building { ", computing" } else { "" }, r.cut.map_or(String::new(), |c| format!(", {c:?}")))), self.wall.preview().unwrap_or(&self.preview).pace.in_time, self.wall.preview().unwrap_or(&self.preview).pace.played, self.preview.pace.waits, self.st.status);
         let _ = std::fs::write(path.with_extension("txt"), report);
         let ctx2 = ctx.clone();
         ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {

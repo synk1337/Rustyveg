@@ -46,6 +46,7 @@ mod layers_ui;
 mod looks_ui;
 mod masks;
 mod media_ui;
+mod memory;
 mod mixer;
 mod moves_ui;
 mod opening;

@@ -72,6 +72,10 @@ msgid " (rendering…)"
 msgstr " (render ediliyor…)"
 
 #: crates/rustyveg-app/src/app/commands.rs
+msgid " (shortened: little free memory)"
+msgstr " (kısaltıldı: boş bellek az)"
+
+#: crates/rustyveg-app/src/app/commands.rs
 msgid " (stopped before the end)"
 msgstr " (sona varmadan durdu)"
 
@@ -7859,10 +7863,6 @@ msgstr "Mono"
 msgid "Monster voice"
 msgstr "Canavar sesi"
 
-#: crates/rustyveg-app/src/app.rs
-msgid "More than the free memory: Windows may slow down while it is computed"
-msgstr "Boş bellekten fazla: hesaplama sırasında Windows yavaşlayabilir"
-
 #: crates/rveg-video/src/flare_looks.rs
 msgid "Morning mist"
 msgstr "Sabah sisi"
@@ -10255,6 +10255,10 @@ msgstr "RAM önizleme kaldırıldı: {mb} MB boşaltıldı"
 msgid "RAM preview: no frames ready (not enough memory?)"
 msgstr "RAM önizleme: hazır kare yok (bellek yetersiz mi?)"
 
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "RAM preview: not enough free memory ({free} GB, and {spare} GB must stay free)"
+msgstr "RAM önizleme: yeterli boş bellek yok ({free} GB; {spare} GB boş kalmalı)"
+
 #: crates/rustyveg-app/src/keys.rs
 msgid "RAM preview: render the region (otherwise what follows the cursor) to memory, then play it back smoothly"
 msgstr "RAM önizleme: bölgeyi (yoksa imleçten sonrasını) belleğe render edip akıcı biçimde oynat"
@@ -11866,6 +11870,14 @@ msgstr "Kısa duruş"
 #: crates/rustyveg-app/src/text_ui.rs
 msgid "Shorten all the silences of the voice: everything after comes closer, on all the tracks"
 msgstr "Sesteki tüm sessizlikleri kısalt: sonrası tüm parçalarda yaklaşır"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Shortened, to leave memory to the other programs. {key} computes the rest once some is free."
+msgstr "Diğer programlara bellek bırakmak için kısaltıldı. Yeniden yer açılınca {key} kalanını hesaplar."
+
+#: crates/rustyveg-app/src/app.rs
+msgid "Shortened: it has all the memory you allow (View > RAM preview memory)."
+msgstr "Kısaltıldı: izin verdiğiniz belleğin tamamını kullanıyor (Görünüm > RAM önizleme belleği)."
 
 #: crates/rustyveg-app/src/keys.rs
 msgid "Shorter waveforms"
@@ -13591,6 +13603,10 @@ msgstr "Projenin ses miksi, görüntüsüz."
 msgid "The model could not be downloaded: {error}"
 msgstr "Model indirilemedi: {error}"
 
+#: crates/rustyveg-app/src/app.rs
+msgid "The most it takes. It always leaves {spare} GB of memory free, and gives some back when another program needs it."
+msgstr "En fazla bu kadar yer kaplar. Her zaman {spare} GB belleği boş bırakır ve başka bir program gerek duyunca bir kısmını geri verir."
+
 #: crates/rustyveg-app/src/own_moves_ui.rs
 msgid "The move gets faster or slower to last as long as the clip"
 msgstr "Hareket, klip kadar sürmek için hızlanır veya yavaşlar"
@@ -13634,6 +13650,14 @@ msgstr "Eski klip kayarak çıkar"
 #: crates/rustyveg-app/src/vertical_ui.rs
 msgid "The one that is open stays as it is; both are in the project, each in its tab"
 msgstr "Açık olan olduğu gibi kalır; ikisi de projede, her biri kendi sekmesinde"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "The other programs need memory: the RAM preview gave {mb} MB back"
+msgstr "Diğer programların belleğe ihtiyacı var: RAM önizleme {mb} MB geri verdi"
+
+#: crates/rustyveg-app/src/app/commands.rs
+msgid "The other programs need memory: the RAM preview is removed ({mb} MB)"
+msgstr "Diğer programların belleğe ihtiyacı var: RAM önizleme kaldırıldı ({mb} MB)"
 
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "The outside of the window"
@@ -15294,6 +15318,10 @@ msgstr "Bu klibin çerçevesinin yaptığı, her projedeki her klip için bir ka
 #: crates/rustyveg-app/src/layers_ui.rs
 msgid "What the layer reads"
 msgstr "Katmanın okuduğu"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "What the programs have reserved is not free, even where they do not use it yet."
+msgstr "Programların ayırdığı bellek, henüz kullanmasalar bile boş sayılmaz."
 
 #: crates/rustyveg-app/src/flare_ui.rs
 msgid "What this flare is made of, and its settings"
@@ -17178,6 +17206,10 @@ msgstr "{rate} Hz, 24 bit: kayıpsız"
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{rate} Hz, {kbps} kb/s"
 msgstr "{rate} Hz, {kbps} kb/sn"
+
+#: crates/rustyveg-app/src/app.rs
+msgid "{size} GB for now: the rest is left to the other programs"
+msgstr "Şimdilik {size} GB: gerisi diğer programlara bırakılıyor"
 
 #: crates/rustyveg-app/src/export_ui.rs
 msgid "{size} MB"
